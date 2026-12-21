@@ -17,7 +17,15 @@ import {
   pickTicks,
   pickTime,
 } from './pick.ts';
-import { closeSettings, firstRun as shellFirstRun, openSettings, openYou, skipHealth, toTab } from './shell.ts';
+import {
+  closeSettings,
+  firstRun as shellFirstRun,
+  openSettings,
+  openYou,
+  pastStretch,
+  skipHealth,
+  toTab,
+} from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -196,10 +204,10 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await next.click();
   // Where (19 Dec), a page of its own: Gym or Home; a tap moves on, so no Next until it holds an answer.
   await expect(q).toHaveText('Where do you train?');
-  await expect(page.locator('#fl-prog')).toHaveText('Exercise · 2 of 7');
+  await expect(page.locator('#fl-prog')).toHaveText('Exercise · 2 of 8');
   await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveAttribute(
     'aria-valuetext',
-    'Exercise, page 2 of 10. Part 3 of 8.',
+    'Exercise, page 2 of 11. Part 3 of 8.',
   );
   await expect(next).toHaveCount(0);
   const where = page.getByRole('group', { name: 'Where do you train?' });
@@ -288,6 +296,8 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(q).toHaveText('Your week');
   await expect(page.getByRole('list').filter({ hasText: 'Mon' }).last()).toContainText('Long run 10 km');
   await page.getByRole('button', { name: 'Looks right' }).click();
+  // Yoga batch C: "Stretch at the end of sessions?" last, left unanswered.
+  await pastStretch(page);
 
   // Nutrition: the diet (Everything first), allergies, how food is logged and the targets, worked out from About you.
   await expect(step).toHaveText('Nutrition');
@@ -702,6 +712,7 @@ test('the flow offers every split for the days, takes feet and inches, stone and
   // Extra glute work was removed (18 Dec).
   await expect(page.getByRole('switch', { name: 'Extra glute work' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await pastStretch(page);
   // Nutrition: the calculator in feet and inches, stone and pounds.
   await pick('What do you eat?', 'Everything');
   await pickTicks(page, 'Allergies', ['None']);
@@ -780,6 +791,7 @@ test('answers in a set-up step survive a reload part-way through it (owner, 19 D
   await sheet.getByRole('button', { name: 'Done', exact: true }).click();
   await pickSplit(page, 'suggested');
   await page.getByRole('button', { name: 'Next' }).click();
+  await pastStretch(page);
   await expect(page.locator('#fl-h')).toHaveText('Nutrition');
   // Saved: what is left on the phone is only Nutrition's, and nothing for Exercise.
   const kept = await page.evaluate(() => localStorage.getItem('plantracker:setupdraft'));
@@ -816,6 +828,7 @@ test('gym days (C5): seven chips under Your workouts with the right number on, a
   // The gym time on the same page (Your week is planned too).
   await pickTime(page, 'What time do you usually go?', '18:00');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await pastStretch(page);
   // Your week: sleep and work only (owner, 20 Dec); the gym's days and time are Exercise's.
   await expect(page.locator('#fl-h')).toHaveText('Your week');
   await expect(page.getByRole('group', { name: 'Gym days' })).toHaveCount(0);
@@ -841,6 +854,7 @@ test('gym days (C5): seven chips under Your workouts with the right number on, a
   await p2.getByRole('group', { name: 'A run, usually' }).getByRole('button', { name: '30 min' }).click();
   await p2.getByRole('button', { name: 'See my week', exact: true }).click();
   await p2.getByRole('button', { name: 'Looks right', exact: true }).click();
+  await pastStretch(p2);
   await expect(p2.locator('#fl-h')).toHaveText('Your week');
   await expect(p2.getByRole('heading', { name: 'Gym' })).toHaveCount(0);
   await expect(p2.getByText('Gym time')).toHaveCount(0);
@@ -937,6 +951,7 @@ test('gym days round a Saturday long run (C6): Full body 3 gets three equal offe
   ] as const)
     await expect(week.getByRole('listitem').filter({ hasText: new RegExp(`^${d}`) })).toContainText(w);
   await page.getByRole('button', { name: 'Looks right' }).click();
+  await pastStretch(page);
   await expect(page.locator('#fl-h')).not.toHaveText('Exercise');
   await page.context().close();
 });

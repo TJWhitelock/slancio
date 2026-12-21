@@ -50,6 +50,9 @@ import { DurationField, TimeField } from '../pickers.tsx';
 import { Gone } from './parts.tsx';
 import { SheetPage } from './frame.tsx';
 import { gatesNow, runsOffered } from '../../lib/health.ts';
+import { afterForCardio } from '../../../shared/content/stretch.ts';
+import { stretchSize } from '../../lib/stretch.ts';
+import { StretchStep } from './stretch.tsx';
 
 const SPORTS: Sport[] = ['run', 'cycle', 'swim', 'row'];
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
@@ -109,6 +112,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
         : sessionName({ act: s.act, type: s.type ?? 'easy' }),
     later = d > today(),
     locked = later || isFrozen(d),
+    stepAfter = afterForCardio({ act: s.act, cls: planned?.cls }),
     got = l ? [l.mins ? `${l.mins} min` : '', l.km ? fmtDist(l.km) : '', l.at ?? ''].filter(Boolean).join(' · ') : '';
   return (
     <SheetPage
@@ -236,6 +240,14 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
           ) : null}
         </>
       )}
+      {/* Yoga batch C (item 17): the optional last step, today, once a size is chosen; none after a yoga or pilates
+          class, or while the run/walk timer runs, or before "Log something else" says what it was. */}
+      {!locked && d === today() && !timing && stretchSize() && (!extra || xact) && stepAfter !== 'none' ? (
+        <>
+          <h2 className="sect">Last step</h2>
+          <StretchStep after={stepAfter} />
+        </>
+      ) : null}
     </SheetPage>
   );
 }

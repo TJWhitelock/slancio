@@ -214,6 +214,12 @@ export interface Settings extends Record<NumSetting, number> {
   leaveOut?: ('headdown' | 'back' | 'front' | 'wrists' | 'kneeling' | 'balance')[];
   /** Yoga batch B (review): "Not for me right now" has been offered after a Stop, so it isn't offered there again. */
   pauseOffered?: true;
+  /** Yoga batch C (19 Dec, Q9): "Stretch at the end of sessions?" No (0), 5 or 10 minutes. Absent: not answered, which
+   *  is no stretch step. */
+  stretchEnd?: 0 | 5 | 10;
+  /** Yoga batch C (Q10): the answer to "Tick Stretch for today too?" after a session's stretch step: always, or keep
+   *  them separate. Absent: asked (the next time a session's stretch is finished with a Stretch habit). */
+  stretchTick?: 'always' | 'never';
   /** The calorie calculator's answers (17 Dec), kept while "Keep these answers" is on, so the targets can be worked
    *  out again as weight changes. Private to the person: never shared, never in a notification. */
   calc?: CalcAnswers;

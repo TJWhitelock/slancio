@@ -404,6 +404,8 @@ export const DEFAULTS: Record<string, PageDo> = {
       if (!(await g.getByRole('button', { pressed: true }).count())) await g.getByRole('button').first().click();
   },
   'cardio-week': async () => {},
+  // Yoga batch C: "Stretch at the end of sessions?", left unanswered (no step), then Next.
+  'ex-stretch': async () => {},
   // Nutrition (20 Dec): the main page, then the calculator's pages when it is asked for.
   'diet-main': async (page) => {
     await radio(page, 'What do you eat?', 'Everything');
@@ -520,6 +522,13 @@ export async function setupFlow(
     await expect(here, `the page "${key}" didn't move on`).toHaveCount(0);
   }
   await page.getByRole('button', { name: 'Go to Today' }).click();
+}
+/** Yoga batch C: Exercise's last page, "Stretch at the end of sessions?", left unanswered (no step): Next. */
+export async function pastStretch(page: Page): Promise<void> {
+  const here = page.locator('section.flowstep[data-page="ex-stretch"]');
+  await expect(here).toBeVisible();
+  await here.locator(':scope > button.btn:not(.tonal):not(.text)').click();
+  await expect(here).toHaveCount(0);
 }
 /** The set-up flow up to a page (its default answers, or `answers`), stopping on it. */
 export async function toPage(page: Page, key: string, answers: FlowAnswers = {}): Promise<void> {

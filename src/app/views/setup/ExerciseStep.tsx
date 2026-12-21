@@ -35,7 +35,8 @@ import { KitList } from '../../components/KitList.tsx';
 import { dbFrom } from '../../lib/kit.ts';
 import type { HomeKit } from '../../../shared/model/library.ts';
 import { DayChips } from '../../components/DayChips.tsx';
-import { ChoiceRows, OptionList, RowBtn } from '../../components/ui.tsx';
+import { ChoiceRows, OptionList, RadioGrid, RowBtn } from '../../components/ui.tsx';
+import { STRETCH_SIZES } from '../../lib/stretch.ts';
 import { TimeField, usePageSheet } from '../../components/pickers.tsx';
 import { ChevronRight } from '../../components/icons.tsx';
 import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
@@ -63,6 +64,7 @@ export function ExerciseStep({
 }): ReactNode {
   if (page === 'ex-own') return <OwnWeek d={d} set={set} />;
   if (page === 'ex-what') return <WhatToPlan d={d} set={set} />;
+  if (page === 'ex-stretch') return <StretchQuestion d={d} set={set} />;
   if (page.startsWith('gym-')) return <GymPage page={page as F.GymPage} d={d} set={set} advance={advance} />;
   return <CardioPage page={page} d={d} set={set} advance={advance} />;
 }
@@ -108,6 +110,23 @@ function WhatToPlan({ d, set }: { d: F.ExDraft; set: Set }): ReactNode {
         ))}
       </div>
     </>
+  );
+}
+
+/** Yoga batch C (Q9, mockup): "Stretch at the end of sessions?" No · 5 minutes · 10 minutes, nothing selected; Next
+ *  with none is no step. */
+function StretchQuestion({ d, set }: { d: F.ExDraft; set: Set }): ReactNode {
+  return (
+    <div data-q="ex-stretch">
+      <RadioGrid
+        className="seg tap"
+        label="Stretch at the end of sessions?"
+        items={STRETCH_SIZES}
+        value={d.stretch ?? null}
+        onPick={(v) => set({ ...d, stretch: v })}
+      />
+      <small>For flexibility. Optional.</small>
+    </div>
   );
 }
 

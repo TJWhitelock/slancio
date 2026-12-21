@@ -3,7 +3,7 @@
 // and on Today as ordinary session rows; C9 the running question on its page; C10 days and sessions a week. On a touch
 // phone.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { firstRun, setupFlow } from './shell.ts';
+import { firstRun, pastStretch, setupFlow } from './shell.ts';
 import { addSetSession, pickChip, pickOption } from './pick.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
@@ -203,6 +203,7 @@ test('C10: days you can train, a set long run on a day turned off, and the count
   await expect(q(page)).toHaveText('Your week');
   await expect(page.getByText(/Each week: .*Run · \d+(\.\d+)? km/)).toBeVisible();
   await page.getByRole('button', { name: 'Looks right' }).click();
+  await pastStretch(page);
   await expect(page.locator('#fl-h')).not.toHaveText('Exercise');
   await page.context().close();
 });

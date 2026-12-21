@@ -1,6 +1,6 @@
 // Exercise set-up rework, chunk 4 (19 Dec; the approved mockups, screens 6, 8, 9, 11 and 13). On a touch phone.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { firstRun, lastWeek, setupFlow, toTab } from './shell.ts';
+import { firstRun, lastWeek, pastStretch, setupFlow, toTab } from './shell.ts';
 import { addSetSession, pickChip, pickOption, pickSplit } from './pick.ts';
 import { addD, wkStart } from '../src/shared/model/dates.ts';
 import { defaultCfg } from '../src/shared/model/defaults.ts';
@@ -160,6 +160,7 @@ test('C13: a note on the day it concerns, with one fix; Looks right still works'
   await expect(week.getByRole('listitem').filter({ hasText: /^Wed/ })).toContainText('Tempo run 40 min');
   // Notes never block saving.
   await page.getByRole('button', { name: 'Looks right' }).click();
+  await pastStretch(page);
   await expect(page.locator('#fl-h')).not.toHaveText('Exercise');
   await page.context().close();
 });
@@ -219,6 +220,7 @@ test('C15: the last look: the cardio in the summary, new to both with two equal 
   await pickChip(page.getByRole('group', { name: 'Sessions a week', exact: true }), '2');
   await page.getByRole('button', { name: 'See my week', exact: true }).click();
   await page.getByRole('button', { name: 'Looks right' }).click();
+  await pastStretch(page);
   await expect(page.locator('#fl-h')).toHaveText('Habits');
   await page.getByRole('button', { name: 'Not now', exact: true }).click();
   await expect(page.locator('#fl-h')).toHaveText('Your plan');

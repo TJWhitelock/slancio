@@ -51,6 +51,9 @@
 // - 26: Meal preferences for recipes (`foodPrefs`, 21 Dec): Lower saturated fat, Less salt, Moderate protein and eating
 //   3 times a day, not dated: an older app keeps them when it saves. (25 is the physio list's, on main: this one comes
 //   after it, so neither release reads the other's as its own.)
+// - 27: "Stretch at the end of sessions?" and the remembered "Tick Stretch for today too?" (`stretchEnd`,
+//   `stretchTick`, yoga batch C, 21 Dec), not dated: an older app keeps them when it saves. Its own format, after the
+//   recipes branch's 26.
 //
 // A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
 // against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently
@@ -82,7 +85,7 @@ import type { Cfg } from './types.ts';
 import { cleanCfg, cleanDoc, cleanSetup } from './validate.ts';
 
 /** The format this version writes with every save (and with this phone's copy of each document). */
-export const FMT = 26;
+export const FMT = 27;
 /** The formats that introduced what is carried. */
 export const FMT_I = 1,
   FMT_L4 = 4,
@@ -108,7 +111,8 @@ export const FMT_I = 1,
   FMT_SPORT = 24,
   FMT_KIT = 24,
   FMT_PHYSIO = 25,
-  FMT_FOOD = 26;
+  FMT_FOOD = 26,
+  FMT_STRETCH = 27;
 /** The highest format a save may claim (anything above is junk, read as no format). */
 const FMT_MAX = 1000;
 
@@ -176,6 +180,9 @@ export const OWNED: readonly Owned[] = [
   top('physio', FMT_PHYSIO),
   // Meal preferences for recipes (21 Dec, format 26), not dated: an older app keeps them when it saves.
   set('foodPrefs', FMT_FOOD),
+  // Stretch at the end of sessions (21 Dec, format 27): the size and the tick answer, kept when an older app saves.
+  set('stretchEnd', FMT_STRETCH),
+  set('stretchTick', FMT_STRETCH),
 ];
 /** Parts of the plan's items later versions own, carried where the same item comes back without them: the look (a
  *  festive one read as the default by the production app), a meal option's allergens and "none of these" (same id and

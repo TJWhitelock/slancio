@@ -64,10 +64,12 @@ describe('the stored value', () => {
 
 describe('older apps', () => {
   it('format 26 owns it, and an older save keeps the stored switches', () => {
-    expect(FMT).toBe(26);
+    expect(FMT).toBe(27);
     expect(unknownTo('cfg', 24)).toContain('foodPrefs');
-    expect(unknownTo('cfg', 25)).toEqual(['foodPrefs']);
-    expect(unknownTo('cfg', 26)).toEqual([]);
+    // 27 is the stretch step's (yoga batch C), after this one: a format 26 save knows the switches, not the stretch.
+    expect(unknownTo('cfg', 25)).toEqual(['foodPrefs', 'stretchEnd', 'stretchTick']);
+    expect(unknownTo('cfg', 26)).toEqual(['stretchEnd', 'stretchTick']);
+    expect(unknownTo('cfg', 27)).toEqual([]);
     useDocs();
     const stored = { ...cfg(), settings: { ...cfg().settings, foodPrefs: { moderateProtein: true as const } } };
     const older = JSON.parse(JSON.stringify(cfg())) as Cfg;
@@ -77,6 +79,7 @@ describe('older apps', () => {
     expect((carrySave('cfg', older, stored, 25, today()) as Cfg).settings.foodPrefs).toEqual({ moderateProtein: true });
     // A save from this version with them all off keeps them off.
     expect((carrySave('cfg', older, stored, 26, today()) as Cfg).settings.foodPrefs).toBeUndefined();
+    expect((carrySave('cfg', older, stored, 27, today()) as Cfg).settings.foodPrefs).toBeUndefined();
   });
   it('a format 25 save keeps the stored switches and takes its own physio list as it is', () => {
     useDocs();

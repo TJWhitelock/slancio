@@ -19,9 +19,12 @@ import { Figure } from './demo.tsx';
 import { SheetPage } from './frame.tsx';
 import { Gone } from './parts.tsx';
 import { useEverySecond } from '../useEverySecond.ts';
+import { CAP } from '../../../shared/content/stretch.ts';
+import { lastNight, sessionSoon } from '../../lib/stretch.ts';
 
 const mmss = (s: number): string => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-const leaveNow = (): PoseKind[] => [...(cfg().settings.leaveOut ?? [])];
+/** "Anything to leave out?" as answered: for every routine and stretch (stretch.tsx too). */
+export const leaveNow = (): PoseKind[] => [...(cfg().settings.leaveOut ?? [])];
 
 /** A position drawn still: the hold, as one picture. */
 export function PoseFigure({ p, small }: { p: Position; small?: boolean }): ReactNode {
@@ -143,10 +146,15 @@ export function RoutineSheet({ id, habit }: { id: string; habit: string }): Reac
   const r = routineFor(id),
     h = cfg().habits.find((x) => x.k === habit),
     [leave, setLeave] = useState<PoseKind[]>(leaveNow),
-    [mode, setMode] = useState<'list' | 'leave' | 'timed' | 'own' | 'end'>('list'),
-    [ticked, setTicked] = useState(false);
+    [mode, setMode] = useState<'list' | 'leave' | 'timed' | 'own' | 'end' | 'read'>('list'),
+    [ticked, setTicked] = useState<'today' | 'night' | false>(false),
+    // Yoga batch C (item 18): with a session coming up, every hold is 30 s at most (no held-stretch routine before a
+    // session), said in one line. Read when the routine opens.
+    [cap] = useState(sessionSoon);
   if (!r || !h) return <Gone />;
-  const { steps, notes } = stepsOf(r, leave),
+  const all = stepsOf(r, leave),
+    steps = cap ? all.steps.map((x) => ({ ...x, secs: Math.min(x.secs, CAP) })) : all.steps,
+    notes = all.notes,
     back: Sheet = { k: 'routine', id, habit };
   if (mode === 'timed' || mode === 'own')
     return (
@@ -154,10 +162,11 @@ export function RoutineSheet({ id, habit }: { id: string; habit: string }): Reac
         r={r}
         steps={steps}
         timed={mode === 'timed'}
+        cap={cap}
         stop={() => setMode('list')}
         done={() => {
           // Always today, and never un-ticked (review): a frozen day says so and stays as it was.
-          setTicked(A.tickHabitToday(habit));
+          setTicked(A.tickHabitToday(habit) && 'today');
           setMode('end');
         }}
       />
@@ -174,10 +183,15 @@ export function RoutineSheet({ id, habit }: { id: string; habit: string }): Reac
         </button>
       </SheetPage>
     );
-  if (mode === 'leave')
+  if (mode === 'leave') return <LeaveOut leave={leave} set={setLeave} back={() => setMode('list')} />;
+  // Yoga batch C (item 20, Q11): the floor routine read first, then done with the phone down: the positions on one
+  // screen, no timer and no tone, ticked now or, until midday, for last night.
+  if (mode === 'read') {
+    const night = lastNight(habit);
     return (
       <SheetPage
-        title="Anything to leave out?"
+        title={r.name}
+        done
         size="full"
         lead={
           <button type="button" className="iconbtn" aria-label="Back to the routine" onClick={() => setMode('list')}>
@@ -185,39 +199,35 @@ export function RoutineSheet({ id, habit }: { id: string; habit: string }): Reac
           </button>
         }
       >
-        <div className="list group" role="group" aria-label="Anything to leave out?">
-          {LEAVE_KINDS.map((x) => {
-            const ticked = leave.includes(x.v);
-            return (
+        <ol className="points">
+          {steps
+            .filter((x, i) => steps[i - 1]?.pose !== x.pose)
+            .map((x, i) => {
+              const p = positionFor(x.pose);
+              return p ? <li key={`${x.pose}-${i}`}>{`${p.name}. ${p.cue}${p.sides ? ' Each side.' : ''}`}</li> : null;
+            })}
+        </ol>
+        {ticked ? (
+          <p className="m0">{`${h.label} is ticked for ${ticked === 'night' ? 'last night' : 'today'}.`}</p>
+        ) : (
+          <div className="btns col">
+            <button type="button" className="btn wide" onClick={() => setTicked(A.tickHabitToday(habit) && 'today')}>
+              {`Tick ${h.label}`}
+            </button>
+            {night ? (
               <button
-                key={x.v}
                 type="button"
-                role="checkbox"
-                aria-checked={ticked}
-                className="row rowb"
-                onClick={() => {
-                  const next = ticked ? leave.filter((y) => y !== x.v) : [...leave, x.v];
-                  setLeave(next);
-                  A.setLeaveOut(next);
-                }}
+                className="btn tonal wide"
+                onClick={() => setTicked(A.tickLastNight(habit) && 'night')}
               >
-                <span className="lbl">
-                  <span className="what">{x.l}</span>
-                </span>
-                {ticked ? (
-                  <span className="mark">
-                    <Check />
-                  </span>
-                ) : null}
+                {`Tick ${h.label} for last night`}
               </button>
-            );
-          })}
-        </div>
-        <small>
-          Positions of a kind you tick are swapped for an easier one, or left out. This applies to every routine.
-        </small>
+            ) : null}
+          </div>
+        )}
       </SheetPage>
     );
+  }
   return (
     <SheetPage
       title={r.name}
@@ -236,6 +246,7 @@ export function RoutineSheet({ id, habit }: { id: string; habit: string }): Reac
     >
       <p className="m0 muted">{`${steps.length} ${steps.length === 1 ? 'position' : 'positions'} · ${minutesOf(steps)} min`}</p>
       {notes.length ? <p className="m0">{notes.join(' ')}</p> : null}
+      {cap && all.steps.some((x) => x.secs > CAP) ? <p className="m0">{CAP_LINE}</p> : null}
       <ol className="list group rtlist">
         {steps.map((st, i) => {
           const p = positionFor(st.pose);
@@ -270,21 +281,92 @@ export function RoutineSheet({ id, habit }: { id: string; habit: string }): Reac
           At my own pace
         </button>
       </div>
+      {r.floorOnly ? (
+        <button
+          type="button"
+          className="btn text sm self-start"
+          disabled={!steps.length}
+          onClick={() => setMode('read')}
+        >
+          Read it, then put the phone down
+        </button>
+      ) : null}
+    </SheetPage>
+  );
+}
+
+/** Yoga batch C (item 18): the one line when holds are kept to 30 s because a session is coming up. */
+export const CAP_LINE = 'Holds are 30 s at most before a session.';
+
+/** "Anything to leave out?" (Q4): six kinds of position, none ticked until ticked; for every routine and stretch. */
+export function LeaveOut({
+  leave,
+  set,
+  back,
+}: {
+  leave: readonly PoseKind[];
+  set: (v: PoseKind[]) => void;
+  back: () => void;
+}): ReactNode {
+  return (
+    <SheetPage
+      title="Anything to leave out?"
+      size="full"
+      lead={
+        <button type="button" className="iconbtn" aria-label="Back to the routine" onClick={back}>
+          <ChevronLeft />
+        </button>
+      }
+    >
+      <div className="list group" role="group" aria-label="Anything to leave out?">
+        {LEAVE_KINDS.map((x) => {
+          const ticked = leave.includes(x.v);
+          return (
+            <button
+              key={x.v}
+              type="button"
+              role="checkbox"
+              aria-checked={ticked}
+              className="row rowb"
+              onClick={() => {
+                const next = ticked ? leave.filter((y) => y !== x.v) : [...leave, x.v];
+                set(next);
+                A.setLeaveOut(next);
+              }}
+            >
+              <span className="lbl">
+                <span className="what">{x.l}</span>
+              </span>
+              {ticked ? (
+                <span className="mark">
+                  <Check />
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+      <small>
+        Positions of a kind you tick are swapped for an easier one, or left out. This applies to every routine.
+      </small>
     </SheetPage>
   );
 }
 
 /** The step player: one position at a time; timed counts each hold down and moves on, at your own pace waits for Next. */
-function Player({
+export function Player({
   r,
   steps,
   timed,
+  cap = false,
   stop,
   done,
 }: {
-  r: Routine;
+  r: Pick<Routine, 'name'>;
   steps: readonly Step[];
   timed: boolean;
+  /** Holds kept to 30 s (a session coming up): no +15 s. */
+  cap?: boolean;
   stop: () => void;
   done: () => void;
 }): ReactNode {
@@ -358,7 +440,7 @@ function Player({
           {i === steps.length - 1 ? 'Finish' : 'Next'}
         </button>
       </div>
-      {timed ? (
+      {timed && !cap ? (
         <button
           type="button"
           className="btn text sm self-start"

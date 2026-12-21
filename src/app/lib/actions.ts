@@ -63,6 +63,7 @@ import * as studyCh from './changes/study.ts';
 import * as setupCh from './changes/setup.ts';
 import * as exCh from './changes/exercise.ts';
 import * as own from './ownedit.ts';
+import { lastNight, stretchHabit } from './stretch.ts';
 import type { Activity, CardioPlan, SessionType } from '../../shared/model/cardio.ts';
 import type { Cadence } from '../../shared/model/cadence.ts';
 import { AREA_NAME, needsSetup, SETUP_AREAS, setupName } from './areas.ts';
@@ -443,6 +444,35 @@ export const tickHabitOn = (d: string, k: string): boolean => {
 };
 /** Yoga batch A: a finished routine ticks its habit for today (never un-ticks); false when today can't change. */
 export const tickHabitToday = (k: string): boolean => tickHabitOn(today(), k);
+/* ----- Stretch at the end of sessions (yoga batch C) ----- */
+/** "Stretch at the end of sessions?" No (0), 5 or 10 minutes. */
+export const setStretchEnd = (v: 0 | 5 | 10 | null): void => plan.setStretchEnd(v);
+/** The remembered answer to "Tick Stretch for today too?", changed in Settings › Exercise. */
+export const setStretchTick = (v: 'always' | 'never' | null): void => plan.setStretchTick(v);
+/** A session's stretch finished: with a Stretch habit, its tick as remembered ("Yes, always" ticks it now), or the
+ *  question (asked until answered "Yes, always" or "No, keep them separate"). No Stretch habit: nothing, and none is
+ *  made. `label` is the habit's name, or null. */
+export function stretchDone(): { ask: boolean; ticked: boolean; label: string | null } {
+  const h = stretchHabit();
+  if (!h) return { ask: false, ticked: false, label: null };
+  const how = cfg().settings.stretchTick;
+  if (how === 'always') return { ask: false, ticked: tickHabitToday(h.k), label: h.label };
+  return { ask: how !== 'never', ticked: false, label: h.label };
+}
+/** The answer to "Tick Stretch for today too?": Yes, always (remembered, and ticked now), Not this time (nothing kept:
+ *  asked again next time), or No, keep them separate (remembered). */
+export function answerStretchTick(a: 'always' | 'once' | 'never'): boolean {
+  if (a === 'once') return false;
+  plan.setStretchTick(a);
+  const h = stretchHabit();
+  return a === 'always' && !!h && tickHabitToday(h.k);
+}
+/** Yoga batch C, wind-down: a read-then-do practice ticked the next morning, until midday, for last night. False when
+ *  it can't be (after midday, the habit wasn't in yesterday's plan, or yesterday can't change). */
+export function tickLastNight(k: string): boolean {
+  const y = lastNight(k);
+  return !!y && tickHabitOn(y, k);
+}
 /** Yoga batch B (review): "Not for me right now" has been offered after a Stop. */
 export const markPauseOffered = (): void => plan.markPauseOffered();
 /** Yoga batch B, "Not for me right now": the habit leaves Today from today, its reminder with it, and the app says so,

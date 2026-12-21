@@ -98,6 +98,10 @@ export type Sheet =
   | { k: 'routines'; habit: string }
   | { k: 'routine'; id: string; habit: string }
   | { k: 'pose'; id: string; back?: Sheet }
+  /** Yoga batch C: a session's stretch (after-session routine `id`, at the size chosen, if any: else picked on it),
+   *  and the stretch library (the four routines and the week's minutes per area). */
+  | { k: 'stretch'; id: string; size?: 5 | 10 }
+  | { k: 'stretches' }
   /** Yoga batch B: a Meditate habit's techniques, and one technique (its steps, then the practice), with the length
    *  picked on the list, if any. */
   | { k: 'techniques'; habit: string; mins?: number }

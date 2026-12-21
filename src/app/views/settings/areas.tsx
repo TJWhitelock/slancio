@@ -5,7 +5,10 @@ import type { ReactNode } from 'react';
 import { DIET_NAME, dietNow } from '../../lib/diet.ts';
 import { cfg } from '../../lib/docs.ts';
 import { go, openSheet, PAGES } from '../../lib/ui.ts';
-import { RowBtn } from '../../components/ui.tsx';
+import { RadioGrid, RowBtn } from '../../components/ui.tsx';
+import * as A from '../../lib/actions.ts';
+import { STRETCH_SIZES, stretchHabit } from '../../lib/stretch.ts';
+import { STRETCH_HELP } from '../../components/sheets/stretch.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { programmeValue } from '../train/Split.tsx';
 import { cardioValue } from './groups.tsx';
@@ -45,6 +48,7 @@ export function ExerciseSettings(): ReactNode {
         <Go k="programme" value={programmeValue()} />
         <Go k="cardio" value={cardioValue()} />
       </Group>
+      <StretchGroup />
       {s.track.habits || s.track.train ? (
         <section className="sgroup" aria-labelledby="ex-brisk">
           <h2 className="over" id="ex-brisk">
@@ -56,6 +60,56 @@ export function ExerciseSettings(): ReactNode {
     </>
   );
 }
+
+/** Yoga batch C (Q9, Q10, Q12): "Stretch at the end of sessions?" as in set-up (none selected until answered), the
+ *  remembered "Tick Stretch for today too?" with a Stretch habit (changeable here; none selected: asked next time), the
+ *  stretch library and "What stretching does", opened only by choice. */
+function StretchGroup(): ReactNode {
+  const s = cfg().settings,
+    habit = stretchHabit();
+  return (
+    <section className="sgroup" aria-labelledby="ex-stretch">
+      <h2 className="over" id="ex-stretch">
+        Stretch
+      </h2>
+      <div className="q">
+        <span className="ql" aria-hidden="true">
+          Stretch at the end of sessions?
+        </span>
+        <RadioGrid
+          className="seg tap"
+          label="Stretch at the end of sessions?"
+          items={STRETCH_SIZES}
+          value={s.stretchEnd ?? null}
+          onPick={(v) => A.setStretchEnd(v)}
+        />
+        <small>For flexibility. Optional.</small>
+      </div>
+      {habit ? (
+        <div className="q">
+          <span className="ql" aria-hidden="true">
+            {`Tick ${habit.label} for today too?`}
+          </span>
+          <RadioGrid
+            className="seg tap"
+            label={`Tick ${habit.label} for today too?`}
+            items={TICK_ANSWERS}
+            value={s.stretchTick ?? null}
+            onPick={(v) => A.setStretchTick(v)}
+          />
+        </div>
+      ) : null}
+      <div className="list group">
+        <RowBtn title="Stretches" chevron haspopup onClick={() => openSheet({ k: 'stretches' })} />
+        <RowBtn title="What stretching does" chevron haspopup onClick={() => openSheet(STRETCH_HELP)} />
+      </div>
+    </section>
+  );
+}
+const TICK_ANSWERS: readonly { v: 'always' | 'never'; l: string }[] = [
+  { v: 'always', l: 'Yes, always' },
+  { v: 'never', l: 'No, keep them separate' },
+];
 
 /** Settings → Nutrition: the diet (its page has meal suggestions, preferences and the protein guide), the meals, and
  *  the food targets. */
