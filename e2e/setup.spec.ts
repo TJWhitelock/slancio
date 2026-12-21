@@ -783,7 +783,7 @@ test('gym days (C5): seven chips under Your workouts with the right number on, a
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await phone(browser, baseURL, 'gymdays@example.com');
+  const page = await phone(browser, baseURL, 'gymdayschips@example.com');
   await shellFirstRun(page, { areas: ['Exercise', 'Your week'], flow: 'stay' });
   await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
