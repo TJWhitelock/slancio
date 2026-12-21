@@ -6,6 +6,7 @@ import {
   cleanItem,
   goesOf,
   type PhysioItem,
+  type PhysioStore,
   type PxOften,
   type PxUnit,
   PX_MAX,
@@ -66,17 +67,38 @@ export function saveEntry(id: string | null, f: PxForm): Outcome {
   while (!id && taken.has(nid)) nid = `px${uid()}`;
   const it = formItem(f, nid);
   if (typeof it === 'string') return refuse(it);
-  c.physio = { v: 1, items: id ? list.map((x) => (x.id === id ? it : x)) : [...list, it] };
+  // When, so of two phones' copies the one changed last wins (merge.ts).
+  it.at = Date.now();
+  c.physio = { ...store(c), items: id ? list.map((x) => (x.id === id ? it : x)) : [...list, it] };
   save('cfg');
   return done;
 }
-/** Takes an entry off the list. Days already ticked keep their ticks. */
-export function removeEntry(id: string): void {
+/** The list as kept, with its removals. */
+const store = (c: { physio?: PhysioStore }): PhysioStore =>
+  c.physio?.gone ? { v: 1, items: physioOf(c), gone: { ...c.physio.gone } } : { v: 1, items: physioOf(c) };
+/** Takes an entry off the list, remembering when, so another phone's older copy doesn't bring it back. Days already
+ *  ticked keep their ticks. Returns what puts it back (Undo), or null when there was no such entry. */
+export function removeEntry(id: string): (() => void) | null {
   const c = cfg(),
-    list = physioOf(c);
-  if (!list.some((x) => x.id === id)) return;
-  c.physio = { v: 1, items: list.filter((x) => x.id !== id) };
+    list = physioOf(c),
+    k = list.findIndex((x) => x.id === id),
+    was = list[k];
+  if (!was || (c.physio && c.physio.v !== 1)) return null;
+  const s = store(c);
+  c.physio = { v: 1, items: list.filter((x) => x.id !== id), gone: { ...s.gone, [id]: Date.now() } };
   save('cfg');
+  // Back in its place, as changed now (so it beats the removal on another phone), and its removal forgotten.
+  return () => {
+    const now = cfg(),
+      back = store(now),
+      items = [...back.items];
+    if (items.some((x) => x.id === id)) return;
+    items.splice(Math.min(k, items.length), 0, { ...was, at: Date.now() });
+    const gone = { ...back.gone };
+    delete gone[id];
+    now.physio = Object.keys(gone).length ? { v: 1, items, gone } : { v: 1, items };
+    save('cfg');
+  };
 }
 /** How many goes of an entry are ticked on the day. */
 export const pxGoes = (day: string, id: string): number => readDay(day).px?.[id] ?? 0;

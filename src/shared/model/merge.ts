@@ -9,7 +9,7 @@ import { type CoachStore, cleanCoach, loadCoach, mergeCoach } from './coach.ts';
 import { cleanGoals, type Goals, mergeGoals } from './goals.ts';
 import { cleanExercise, isPlan } from './exercise.ts';
 import { type DatedCfg, withHistory } from './history.ts';
-import { cleanPhysio } from './physio.ts';
+import { cleanPhysio, mergePhysio } from './physio.ts';
 import { mergeRewards } from './rewards.ts';
 import { plansStored, withStudyPlans } from './studyplans.ts';
 import type { Cfg } from './types.ts';
@@ -114,10 +114,13 @@ export function mergePlan(mine: Cfg, theirs: Cfg, today: string): Cfg {
       (healthGiven(ht) && healthGiven(hm) && (ht.at ?? 0) > (hm.at ?? 0)))
   )
     next.settings.health = JSON.parse(JSON.stringify(ht));
-  // "My physio's exercises" (21 Dec): a phone that never had a list takes the other device's, so entries added on one
-  // phone are never dropped by a save from one that hadn't seen them; another version there is kept as it is.
-  const pt = cleanPhysio(theirs.physio);
-  if (pt && (next.physio === undefined || pt.v !== 1)) next.physio = JSON.parse(JSON.stringify(theirs.physio));
+  // "My physio's exercises" (21 Dec): a phone that never had a list takes the other device's; another version there is
+  // kept as it is (and one on this phone only stays). With a list on both, each entry is merged on its own (review):
+  // both phones' entries kept, the one changed last where both have it, and a removal not undone by an older copy.
+  const pt = cleanPhysio(theirs.physio),
+    pm = cleanPhysio(next.physio);
+  if (pt && (pm === undefined || pt.v !== 1)) next.physio = JSON.parse(JSON.stringify(theirs.physio));
+  else if (pt && pm?.v === 1) next.physio = mergePhysio(pm, pt);
   // Phase J: nothing banked, opened or kept on either device is lost.
   if (next.rewards !== undefined || theirs.rewards !== undefined)
     next.rewards = mergeRewards(next.rewards, theirs.rewards);

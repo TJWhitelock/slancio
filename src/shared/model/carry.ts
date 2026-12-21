@@ -45,7 +45,9 @@
 //   kit in the trainer's answers and in a home plan built from it, and on a day done at home its kit and what it was
 //   picked for, and a swap to an exercise from the kit (one an older app doesn't know, so its cleaning drops it).
 // - 25: "My physio's exercises" (21 Dec): the list (`physio`, on the plan itself, not dated) and a day's ticks (`px`).
-//   Its own format, as a format 24 build (the home kit) may already be on staging without it.
+//   Its own format, as a format 24 build (the home kit) may already be on staging without it. An entry's edit time
+//   (`at`) and the list's removals (`gone`), for merging two phones' lists (merge.ts), are format 25 too: no app has
+//   the list without them, and an older app carries the whole list as it is.
 //
 // A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
 // against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently

@@ -460,10 +460,10 @@ export const savePhysio = (id: string | null, f: px.PxForm): boolean =>
   finish(px.saveEntry(id, f), id ? 'Saved' : 'Added');
 /** Takes an entry off the list, with Undo. Days already ticked keep their ticks. */
 export function removePhysio(id: string): void {
-  undoable(['cfg'], 'Removed from the list', () => {
-    px.removeEntry(id);
-    closeSheet();
-  });
+  const back = px.removeEntry(id);
+  closeSheet();
+  // Undo brings it back as changed now, so the removal, if another phone has it, doesn't win (merge.ts).
+  if (back) toast('Removed from the list', guarded(back, ['cfg']));
 }
 /** A go ticked (on) or unticked: always today, whatever day the screen shows (the list shows today's goes). */
 export const physioTick = (id: string, on: boolean): void => {

@@ -31,10 +31,14 @@ export interface PhysioItem {
   often: PxOften;
   kit?: string;
   note?: string;
+  /** When it was last added or changed (ms), so of two phones' copies the one changed last wins (merge.ts). */
+  at?: number;
 }
 export interface PhysioStore {
   v: 1;
   items: PhysioItem[];
+  /** Entries removed, by id, with when (ms): another phone's older copy doesn't bring them back (the latest PX_GONE). */
+  gone?: Record<string, number>;
 }
 /** A day's ticks: how many goes of each entry, by its id. */
 export type PhysioTicks = Record<string, number>;
@@ -52,6 +56,9 @@ export const PX_MAX = 20;
 export const PX_NAME = 60;
 export const PX_KIT = 60;
 export const PX_NOTE = 300;
+/** The most removals remembered (the latest): an entry removed longer ago than that could come back from a phone
+ *  that hasn't been opened since. */
+export const PX_GONE = 50;
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -92,6 +99,29 @@ export function cleanItem(v: unknown): PhysioItem | null {
     note = text(v.note, PX_NOTE);
   if (kit) out.kit = kit;
   if (note) out.note = note;
+  const at = when(v.at);
+  if (at) out.at = at;
+  return out;
+}
+/** A time in ms, or 0 when there is none. */
+const when = (v: unknown): number =>
+  typeof v === 'number' && Number.isFinite(v) && v > 0 && v <= 8.64e15 ? Math.round(v) : 0;
+/** The removals as kept: a time for each id, the latest PX_GONE. None for none. */
+function cleanGone(v: unknown): Record<string, number> | undefined {
+  if (!isObj(v)) return undefined;
+  const all: [string, number][] = [];
+  for (const k of Object.keys(v)) {
+    const id = pxId(k),
+      at = when(v[k]);
+    if (id && at) all.push([id, at]);
+  }
+  return keepGone(all);
+}
+/** The latest PX_GONE removals, or none. */
+function keepGone(all: [string, number][]): Record<string, number> | undefined {
+  if (!all.length) return undefined;
+  const out: Record<string, number> = {};
+  for (const [id, at] of [...all].sort((a, b) => b[1] - a[1]).slice(0, PX_GONE)) out[id] = at;
   return out;
 }
 /** The store as kept: none for none; another version (a newer app's) as it is, never cut down. */
@@ -107,7 +137,31 @@ export function cleanPhysio(v: unknown): PhysioStore | undefined {
     items.push(it);
     if (items.length >= PX_MAX) break;
   }
-  return { v: 1, items };
+  const gone = cleanGone(v.gone);
+  return gone ? { v: 1, items, gone } : { v: 1, items };
+}
+/** Two phones' lists as one (review, 21 Dec): every entry on either is kept (this phone's first, in its order, then the
+ *  other's new ones); of an entry on both, the one changed last; an entry removed on either stays removed unless it was
+ *  changed after (Undo brings one back as changed then), and both phones' removals are kept, the latest for each. */
+export function mergePhysio(mine: PhysioStore, theirs: PhysioStore): PhysioStore {
+  const gone = new Map<string, number>();
+  for (const g of [mine.gone, theirs.gone])
+    for (const [id, at] of Object.entries(g ?? {})) gone.set(id, Math.max(at, gone.get(id) ?? 0));
+  const byId = new Map<string, PhysioItem>();
+  for (const x of mine.items) byId.set(x.id, x);
+  for (const x of theirs.items) {
+    const m = byId.get(x.id);
+    if (!m || (x.at ?? 0) > (m.at ?? 0)) byId.set(x.id, x);
+  }
+  const items: PhysioItem[] = [];
+  for (const x of byId.values()) {
+    const g = gone.get(x.id);
+    if (g !== undefined && g >= (x.at ?? 0)) continue;
+    gone.delete(x.id);
+    if (items.length < PX_MAX) items.push(JSON.parse(JSON.stringify(x)) as PhysioItem);
+  }
+  const kept = keepGone([...gone]);
+  return kept ? { v: 1, items, gone: kept } : { v: 1, items };
 }
 /** The entries of a plan (none for none, or for another version this app can't read). */
 export function physioOf(c: { physio?: unknown }): PhysioItem[] {

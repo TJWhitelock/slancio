@@ -103,6 +103,36 @@ describe('adding and changing an entry', () => {
     runUndo();
     expect(entries().map((x) => x.id)).toEqual([id]);
   });
+  // Two phones (review, 21 Dec): each entry carries when it was last added or changed, and a removal its time, so the
+  // other phone's older copy can't bring it back.
+  it('adding and changing an entry say when; removing it keeps its time', () => {
+    useDocs();
+    const t0 = Date.now();
+    A.savePhysio(null, form());
+    A.savePhysio(null, form({ n: 'Calf raise' }));
+    const [a, b] = entries();
+    expect([a?.at, b?.at]).toEqual([t0, t0]);
+    vi.advanceTimersByTime(60_000);
+    A.savePhysio(a?.id ?? '', form({ sets: 2 }));
+    expect(entries().map((x) => x.at)).toEqual([t0 + 60_000, t0]);
+    vi.advanceTimersByTime(60_000);
+    A.removePhysio(b?.id ?? '');
+    expect(cfg().physio?.gone).toEqual({ [b?.id ?? '']: t0 + 120_000 });
+  });
+  it('Undo of a removal brings it back in its place as changed now, and its removal goes', () => {
+    useDocs();
+    A.savePhysio(null, form());
+    A.savePhysio(null, form({ n: 'Calf raise' }));
+    const ids = entries().map((x) => x.id),
+      t0 = Date.now();
+    vi.advanceTimersByTime(60_000);
+    A.removePhysio(ids[0] ?? '');
+    vi.advanceTimersByTime(5000);
+    runUndo();
+    expect(entries().map((x) => x.id)).toEqual(ids);
+    expect(entries()[0]?.at).toBe(t0 + 65_000);
+    expect(cfg().physio).not.toHaveProperty('gone');
+  });
 });
 
 describe('ticking each go off', () => {
