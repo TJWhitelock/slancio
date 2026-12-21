@@ -29,6 +29,7 @@ import * as A from '../../lib/actions.ts';
 import { Check, MoreIcon, RowBtn, SaveOnLeave } from '../../components/ui.tsx';
 import { ChevronDown, Play } from '../../components/icons.tsx';
 import { RestTimer } from '../../components/Overlays.tsx';
+import { PhysioInWorkout } from './Physio.tsx';
 
 /** How long the workout has been going, from the start time kept on this phone. */
 function WorkoutClock({ d }: { d: string }): ReactNode {
@@ -377,6 +378,8 @@ export function Workout(): ReactNode {
       </div>
       {e ? <ExerciseView e={e} idx={gx} n={n} g={g} /> : <p className="m0">This workout has no exercises.</p>}
       <UpNext exs={exs} gx={gx} g={g} />
+      {/* The given exercises done with gym sessions (21 Dec): after the workout, never part of it. */}
+      <PhysioInWorkout d={d} />
       <div className="wdock">
         {e ? <RestTimer next={restNext(exs, g, gx)} /> : null}
         {todo && ti !== undefined ? (

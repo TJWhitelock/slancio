@@ -39,6 +39,7 @@ import { DemoSheet } from './demo.tsx';
 import { PoseSheet, RoutineSheet, RoutinesSheet } from './routines.tsx';
 import { HabitMenuSheet, TechniqueSheet, TechniquesSheet } from './meditate.tsx';
 import { HabitSheet } from './habit.tsx';
+import { PhysioEditSheet, PhysioHoldSheet, PhysioSheet } from './physio.tsx';
 import { PickSheet } from '../pickers.tsx';
 import { CalcSheet, CalendarSheet, PlanSheet, SettingSheet, SubjectSheet } from './settings.tsx';
 import { LogTimeSheet, OldExamSheet, StudyExamSheet, StudyMenuSheet, StudyPlanSheet } from './study.tsx';
@@ -142,7 +143,13 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
     case 'weigh':
       return <WeighSheet d={sh.d} />;
     case 'habit':
-      return <HabitSheet k={sh.id} />;
+      return <HabitSheet k={sh.id} {...(sh.fill ? { fill: sh.fill } : {})} />;
+    case 'physio':
+      return <PhysioSheet id={sh.id} />;
+    case 'physioEdit':
+      return <PhysioEditSheet id={sh.id} />;
+    case 'physioHold':
+      return <PhysioHoldSheet key={sh.id} id={sh.id} />;
     case 'mfp':
       return <MfpSheet />;
     case 'food':

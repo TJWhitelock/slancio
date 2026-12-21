@@ -42,6 +42,8 @@ import { WorkoutRows, workoutDays } from './History.tsx';
 import { LiftsSection } from '../Progress.tsx';
 import { CoachCards, FinishCard, OldPlanNote } from '../../components/Coach.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
+import { physioOf } from '../../../shared/model/physio.ts';
+import { PhysioList } from './Physio.tsx';
 
 /** The plan's advice for this week (settling in, the exam fortnight): the screen's one callout, on today only. */
 function PhaseTip({ d }: { d: string }): ReactNode {
@@ -471,13 +473,22 @@ export function Train(): ReactNode {
         <YourPlan />
       </>
     );
-  if (g && workout && g.done) return <Done g={g} d={d} />;
+  const hasPx = physioOf(cfg()).length > 0;
+  if (g && workout && g.done)
+    return (
+      <>
+        <Done g={g} d={d} />
+        {hasPx ? <PhysioList d={d} /> : null}
+      </>
+    );
   return (
     <>
       <OldPlanNote where="train" />
       <FinishCard area="training" where="train" />
       <PhaseTip d={d} />
       <DayCard d={d} />
+      {/* The person's own list of given exercises (21 Dec, mockup 1): below Next up; with none yet, its add row, lower. */}
+      {hasPx ? <PhysioList d={d} /> : null}
       <CardioTicks d={d} />
       {/* The shared order (combined review, 14 Dec): do it now, this week, recent, one trend, your plan. */}
       <ThisWeek d={d} />
@@ -486,6 +497,7 @@ export function Train(): ReactNode {
       <CoachCards />
       <Recent />
       <LiftsSection max={3} />
+      {hasPx ? null : <PhysioList d={d} />}
       <YourPlan />
     </>
   );
