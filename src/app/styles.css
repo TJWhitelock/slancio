@@ -29,6 +29,11 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0}
+/* 200% text (owner, 22 Dec): a word wider than its whole line breaks at the edge rather than run off the screen. Only
+   then: break-word leaves a word whole wherever it fits, and leaves every box's size as it was. */
+body{overflow-wrap:break-word}
+/* A fieldset's width comes from its box, not from its widest word (the browser's own min-width is min-content). */
+fieldset{min-width:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:var(--t3);line-height:1.4;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;overscroll-behavior-y:contain;min-height:100dvh}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -116,6 +121,8 @@ a.btn{display:block}
 .iconbtn.x{color:var(--ink2)}
 .iconbtn.x svg.ic{width:20px;height:20px}
 .textbtn{border:0;background:transparent;color:var(--accent);font-weight:600;font-size:var(--t-head);min-height:44px;min-width:44px;padding:0 var(--s3);border-radius:var(--r-ctl)}
+/* A button or chip is never wider than the line it is on: its words wrap inside it (200% text). */
+.btn,.chip,.textbtn{max-width:100%}
 /* Chip: for filters you can pick several of. 36 tall in a 44 tap area; the chosen ones are ink. */
 .chip{position:relative;border:0;background:var(--fill);color:var(--ink);border-radius:var(--r-full);padding:var(--s2) var(--s3);font-size:var(--t-sub);line-height:calc(20 / 15);font-weight:600;white-space:nowrap;min-height:36px}
 /* 36 to look at, 44 to tap: the tap area reaches 4px above and below. */
@@ -740,6 +747,8 @@ p.foot{margin:var(--s5) 0 0;text-align:center;font-size:var(--t-cap);color:var(-
 fieldset.q{border:0;margin:0;padding:0;min-width:0}
 fieldset.q > legend{padding:0;margin-bottom:6px}
 .card.split h3{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3)}
+/* The name is a flex item of the heading, so break-word can't shrink it: a name wider than the card breaks at its edge. */
+.card.split h3{overflow-wrap:anywhere}
 /* A split's name and a coach card's title are the card's heading, not an overline. */
 .card.split h3,.coachcard h3{font-size:var(--t-body);line-height:1.3;font-weight:600;letter-spacing:normal;text-transform:none;color:var(--ink)}
 .card.split h3 .badge{font-weight:600}
