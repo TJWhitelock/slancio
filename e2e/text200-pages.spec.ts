@@ -165,12 +165,13 @@ async function tableBox(page: Page, heading: string) {
       box = t?.parentElement;
     if (!t || !box) return null;
     const b = box.getBoundingClientRect(),
-      hid = [...t.querySelectorAll('th .sr')].map((e) => e.getBoundingClientRect());
+      // A hidden column header is placed by the scrolling box, so it scrolls and is cut off with the table.
+      hid = [...t.querySelectorAll<HTMLElement>('th .sr')];
     return {
       scroll: box.classList.contains('scroll'),
       scrolls: box.scrollWidth > box.clientWidth,
       right: Math.round(b.right),
-      hiddenIn: hid.every((r) => r.left >= b.left - 0.5 && r.right <= b.right + 0.5),
+      hiddenIn: hid.every((e) => e.offsetParent === box),
       focus: box.tabIndex,
       role: box.getAttribute('role'),
       label: box.getAttribute('aria-labelledby'),
@@ -195,9 +196,10 @@ test('at 320px in dark with the largest type and 200% text, no page is wider tha
     if (['#you/trends', '#you/body', '#study', '#you/week'].includes(h))
       await page.screenshot({ path: `${SHOTS}/pages-${h.replace(/\W+/g, '-').slice(1)}.png`, fullPage: true });
   }
-  // The tables scroll inside their card, which ends on the screen; the hidden "Remove" header stays inside it.
+  // The tables scroll inside their card, which ends on the screen; a hidden column header ("Remove") goes with them.
   for (const [h, id] of [
     ['#you/trends', 'Waist and hips'],
+    ['#you/body', 'Weight'],
     ['#you/body', 'Measurements'],
   ] as const) {
     await visit(page, h);
@@ -208,9 +210,12 @@ test('at 320px in dark with the largest type and 200% text, no page is wider tha
     expect.soft(t?.right, `${h}: the card on the screen`).toBeLessThanOrEqual(320);
     expect.soft(t?.hiddenIn, `${h}: the hidden header inside the card`).toBe(true);
   }
-  // Trends' table has nothing to focus, so its card takes focus to scroll from the keyboard, named by its heading.
+  // Trends' table and Body log's weekly weights have nothing to focus, so their box takes focus to scroll from the
+  // keyboard, named by the section's heading.
   await visit(page, '#you/trends');
   expect.soft(await tableBox(page, 'Waist and hips')).toMatchObject({ focus: 0, role: 'region', label: 'wh-h' });
+  await visit(page, '#you/body');
+  expect.soft(await tableBox(page, 'Weight')).toMatchObject({ focus: 0, role: 'region', label: 'blw-h' });
   await page.context().close();
 });
 
@@ -285,6 +290,7 @@ test('at the usual text size the pages look as before', async ({ browser, baseUR
     // Each table the full width of its card.
     for (const [h, id] of [
       ['#you/trends', 'Waist and hips'],
+      ['#you/body', 'Weight'],
       ['#you/body', 'Measurements'],
     ] as const) {
       await visit(page, h);
