@@ -43,7 +43,7 @@ test('pick a vegetarian, peanut-free week, use it, undo it, and shop for it', as
   for (const w of await weeks.all()) await expect(w).not.toContainText(/chicken|beef|turkey|salmon|tuna|prawn|peanut/i);
   await expect(page.getByText(/always check the label of everything you buy/)).toBeVisible();
 
-  // Use the first week: each day's meal is pinned, so Eat shows today's from it; Undo puts it back.
+  // Use the first week: each day's meal is pinned, so Meal ideas shows today's from it; Undo puts it back.
   // The pins, as the Settings row counts them: Undo must put them back as they were (I-int r1b #9).
   const pins = async (): Promise<string | null> => {
     // Meal preferences is a row of Settings → Nutrition → Diet (14 Dec).
@@ -64,10 +64,13 @@ test('pick a vegetarian, peanut-free week, use it, undo it, and shop for it', as
   expect(await pins()).toBe(pinsBefore);
   await weeks.first().getByRole('button', { name: 'Use this week' }).click();
   expect(await pins()).not.toBe(pinsBefore);
-  await toTab(page, 'Nutrition');
-  await expect(page.locator('section:has(#mp-h)')).toContainText(
+  // Today's lunch is on Meal ideas' week (the Nutrition tab shows each meal's aim since 22 Dec).
+  await page.goto('/#food/ideas');
+  await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'This week' }).click();
+  await expect(page.locator('.ideaday').first()).toContainText(
     new RegExp(lunch.map((x) => x.replace(/[()]/g, '.')).join('|')),
   );
+  await toTab(page, 'Nutrition');
   // The shopping list: grouped by aisle, and ticks are kept on this phone.
   // From the top bar (13 Dec: the one way in).
   await page.locator('#app .topbar').getByRole('button', { name: 'Shopping list' }).click();

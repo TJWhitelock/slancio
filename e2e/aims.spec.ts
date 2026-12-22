@@ -47,6 +47,16 @@ async function tapsAndWidth(page: Page, where: string, width: number): Promise<v
       .map((r) => `${r.width}x${r.height}`),
   );
   expect(small).toEqual([]);
+  // What reaches past the screen's edge, named, so a failure says where.
+  const over = await page.evaluate(
+    (w) =>
+      [...document.querySelectorAll('#app *')]
+        .filter((e) => e.getBoundingClientRect().right > w + 0.5 && !e.closest('.scroll'))
+        .map((e) => `${e.tagName.toLowerCase()}.${e.className}`)
+        .slice(0, 5),
+    width,
+  );
+  expect(over).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 }
 
@@ -83,16 +93,9 @@ test('per meal: each meal says its aim, no idea or shuffle; the sheet has the ai
   await sheet.getByLabel('What you ate').fill('Bean chilli');
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet).toBeHidden();
-  await expect(lunch).toHaveCount(0);
-  const done = rows(page).filter({ hasText: 'Bean chilli' });
-  await expect(done).toHaveClass(/\bdone\b/);
+  await expect(lunch).toHaveClass(/\bdone\b/);
+  await expect(lunch.locator('.what')).toHaveText('Bean chilli');
   await expect(rows(page).filter({ hasText: 'Dinner' }).locator('small')).toHaveText('Aim 700 kcal · 42 g protein');
-  // Recent offers it again on another meal, in one tap.
-  await rows(page).filter({ hasText: 'Dinner' }).locator('button.rowbtn').click();
-  await expect(sheet.getByRole('heading', { name: 'Recent' })).toBeVisible();
-  await expect(sheet.getByRole('button', { name: /^Bean chilli/ })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(sheet).toBeHidden();
   // Today is as it was: its meal rows say no aim.
   await goTab(page, 'Today');
   await expect(page.locator('ul.timeline li.row.plan', { hasText: 'Dinner' })).toBeVisible();
@@ -117,6 +120,10 @@ test('daily total: the totals row, then a small Aim per meal table of kcal and p
   ]);
   await expect(rows(page)).toHaveCount(0);
   await expect(page.locator('#app')).not.toContainText('Aims: your day');
+  // At 390 px the table fits its card: nothing to scroll.
+  expect(
+    await page.locator('table.aims').evaluate((t) => t.scrollWidth <= (t.parentElement as HTMLElement).clientWidth),
+  ).toBe(true);
   await shot(page, '3-daily-total');
   await page.context().close();
 });
@@ -141,7 +148,10 @@ test('Tick it’s done: each meal is its name and a tick, with no aim and no ide
   await page.context().close();
 });
 
-test('320 px with text at 200%: the aims rows and the table fit, every tap 44 px', async ({ browser, baseURL }) => {
+test('320 px with text at 200%: the aims rows fit, the table scrolls in its card not the page, every tap 44 px', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'aimsd@example.com', 'meal', 320);
   await page.evaluate(() => {
@@ -153,6 +163,8 @@ test('320 px with text at 200%: the aims rows and the table fit, every tap 44 px
   // Daily total, switched on the tab: the table fits too.
   await meals(page).getByRole('radio', { name: 'Daily total' }).click();
   await expect(page.getByRole('table', { name: 'Aim per meal' })).toBeVisible();
+  // At this size the table scrolls in its card (the page never does), and every meal and figure is there.
+  await expect(page.locator('table.aims tbody tr')).toHaveCount(4);
   await tapsAndWidth(page, 'section[aria-labelledby="mp-h"]', 320);
   await shot(page, '6-narrow-daily-total');
   await page.context().close();

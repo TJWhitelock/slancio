@@ -402,32 +402,35 @@ function AimTable({ d }: { d: string }): ReactNode {
         <h2 id="ap-h">Aim per meal</h2>
       </div>
       <div className="surf">
-        <table className="aims" aria-labelledby="ap-h">
-          <thead>
-            <tr>
-              <td />
-              {kcal ? (
-                <th scope="col" className="r">
-                  kcal
-                </th>
-              ) : null}
-              {protein ? (
-                <th scope="col" className="r">
-                  Protein
-                </th>
-              ) : null}
-            </tr>
-          </thead>
-          <tbody>
-            {list.map(({ sl, a }) => (
-              <tr key={sl}>
-                <th scope="row">{SLOTN[sl]}</th>
-                {kcal ? <td className="r num">{a.kcal ?? ''}</td> : null}
-                {protein ? <td className="r num">{a.protein !== null ? `${a.protein} g` : ''}</td> : null}
+        {/* At 320 px with very large text the table scrolls in its card; the page never does. */}
+        <div className="scroll">
+          <table className="aims" aria-labelledby="ap-h">
+            <thead>
+              <tr>
+                <td />
+                {kcal ? (
+                  <th scope="col" className="r">
+                    kcal
+                  </th>
+                ) : null}
+                {protein ? (
+                  <th scope="col" className="r">
+                    Protein
+                  </th>
+                ) : null}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {list.map(({ sl, a }) => (
+                <tr key={sl}>
+                  <th scope="row">{SLOTN[sl]}</th>
+                  {kcal ? <td className="r num">{a.kcal ?? ''}</td> : null}
+                  {protein ? <td className="r num">{a.protein !== null ? `${a.protein} g` : ''}</td> : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
   );
