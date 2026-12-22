@@ -17,7 +17,8 @@ import { fixturePlan, seed } from './fixture.ts';
 import { pickDate } from './pick.ts';
 import { firstRun, lastWeek, toPage, toTab } from './shell.ts';
 
-const SHOTS = '/home/claude/out/race6a-shots';
+// Screenshots go with the test results, as the other specs' do.
+const SHOTS = 'test-results/race6a';
 const ok = (r: { ok: true; cfg: Cfg } | { ok: false; problem: string }): Cfg => {
   if (!r.ok) throw new Error(r.problem);
   return r.cfg;
