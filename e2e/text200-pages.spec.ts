@@ -141,7 +141,8 @@ async function wide(page: Page): Promise<{ page: number; text: string[] }> {
   });
 }
 /** The words split over two lines inside `sel` or past the screen's edge, and its buttons off the screen or under
- *  44 px. */
+ *  44 px. A word wider than its box's whole line on its own (e.g. "Milestones" at 280 px on a 276 px line) may break
+ *  at the edge, as the CSS allows. */
 async function split(page: Page, sel: string): Promise<string[]> {
   return page.evaluate((sel) => {
     const out: string[] = [],
@@ -152,6 +153,9 @@ async function split(page: Page, sel: string): Promise<string[]> {
       const name = (e.textContent ?? '').trim();
       if (r.left < -0.5 || r.right > w + 0.5) out.push(`${name}: off the screen`);
       if (e.tagName === 'BUTTON' && (r.height < 43.5 || r.width < 43.5)) out.push(`${name}: under 44px`);
+      // The line a word has: the box's width inside its padding. A word wider than that alone may break at the edge.
+      const cs = getComputedStyle(e),
+        line = e.clientWidth - Number.parseFloat(cs.paddingLeft) - Number.parseFloat(cs.paddingRight);
       const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
       for (let t = walk.nextNode(); t; t = walk.nextNode()) {
         for (const m of (t.textContent ?? '').matchAll(/\S+/g)) {
@@ -159,7 +163,9 @@ async function split(page: Page, sel: string): Promise<string[]> {
           rg.setStart(t, m.index);
           rg.setEnd(t, m.index + m[0].length);
           const rs = [...rg.getClientRects()];
-          if (new Set(rs.map((q) => Math.round(q.top))).size > 1) out.push(`${name}: "${m[0]}" split over lines`);
+          const wide = rs.reduce((a, q) => a + q.width, 0) > line + 0.5;
+          if (!wide && new Set(rs.map((q) => Math.round(q.top))).size > 1)
+            out.push(`${name}: "${m[0]}" split over lines`);
           if (rs.some((q) => q.right > w + 0.5)) out.push(`${name}: "${m[0]}" off the screen`);
         }
       }
