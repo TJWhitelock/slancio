@@ -2,7 +2,7 @@
 // food rework PR 3, 22 Dec), the Recipes list sized for your portion, its Filters sheet, and its states (loading,
 // nothing matches, diet and allergies leaving out most, a figure not known, offline); the Recipes switches and Meals a
 // day (Settings › Nutrition since 22 Dec); the recipe page and Log it (in place of Add to a day) in Track macros (per
-// meal, and Daily total adding to today's totals) and Tick it's done; the book icon offline after a reload; a recipe added to a day before PR 3 still opening from its meal. The clock is pinned (a Wednesday
+// meal, and Daily total adding to today's totals) and Tick it's done; the book icon offline after a reload; a recipe added to a day before PR 3 still opening from its meal; moderate recipes (food rework PR 9) listed only with Moderate protein on, the only snacks then. The clock is pinned (a Wednesday
 // at 12:30). The recipes are the made-up export
 // (test/recipes/export), loaded through the real import script (scripts/recipe-import.ts) into the local server's
 // throwaway database. Made-up people and recipes only.
@@ -25,7 +25,8 @@ const ENV = {
 /** Wednesday 16 Dec 2026, 12:30. */
 const AT = new Date(2026, 11, 16, 12, 30);
 const ROW = /^\d+ kcal · [\d.]+ g protein · \d+ min/;
-/** How many of the made-up export's eight dinners this test's person is offered. */
+/** How many of the made-up export's eight high-protein dinners this test's person is offered (its moderate dinner is
+ *  listed only with Moderate protein on). */
 const DINNERS = 7;
 
 /** The import script, sending its statements to the local server's stand-in for Cloudflare's D1 API. */
@@ -684,5 +685,68 @@ test('320 px with large text, dark: the recipe page, Log it, sheet titles whole,
   expect(Math.round(bar?.y ?? -1)).toBe(0);
   await page.waitForTimeout(500);
   await view(page, '23-narrow-nutrition-settings-scrolled');
+  await page.context().close();
+});
+
+test('Moderate protein: moderate recipes are listed only with it on, and Snack then lists moderate snacks only', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, {
+    user: 'moderatea@example.com',
+    tweak: (c) => {
+      c.settings.calc = { born: 1990, height: 170, weight: 75, day: 'sit', sessions: 0, aim: 'keep' };
+    },
+  });
+  await toRecipes(page);
+  const meal = async (name: string): Promise<void> =>
+    filters(page, async (s) => {
+      await s.getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name }).click();
+    });
+  const moderate = (s: ReturnType<typeof sheet>) => s.getByRole('switch', { name: 'Moderate protein' });
+  // Off: the high-protein snack only, and no moderate recipe found by name.
+  await meal('Snack');
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText('Test bowl, the 2% rule stops it shrinking');
+  const box = page.getByRole('searchbox', { name: 'Search recipes' });
+  await box.fill('moderate');
+  await expect(page.getByText('No recipes match.')).toBeVisible();
+  await box.fill('');
+  await expect(rows(page)).toHaveCount(1);
+
+  // On, in Filters: Snack stays, now with the moderate snack only, at its smallest size and saying so.
+  await filters(page, async (s) => {
+    await moderate(s).click();
+    await expect(moderate(s)).toHaveAttribute('aria-checked', 'true');
+    await expect(s.getByRole('radiogroup', { name: 'Meal' }).getByRole('radio')).toHaveText([
+      'Breakfast',
+      'Lunch',
+      'Dinner',
+      'Snack',
+    ]);
+  });
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toContainText('Test bowl, moderate snack');
+  await expect(rows(page)).toContainText('More protein than your moderate share; this is the smallest size.');
+  await tapsAndWidth(page, '#app');
+  await shot(page, '25-moderate-snack');
+
+  // Dinner: the moderate dinner joins the high-protein ones.
+  await meal('Dinner');
+  await expect(page.getByRole('heading', { name: `${DINNERS + 1} recipes · sized for you` })).toBeVisible();
+  await expect(rows(page).filter({ hasText: 'Test bowl, moderate dinner' })).toHaveCount(1);
+  await shot(page, '26-moderate-dinners');
+
+  // Off again: gone from the list, but its page still opens by its address (as a recipe logged before does).
+  await filters(page, async (s) => {
+    await moderate(s).click();
+    await expect(moderate(s)).toHaveAttribute('aria-checked', 'false');
+  });
+  await expect(page.getByRole('heading', { name: `${DINNERS} recipes · sized for you` })).toBeVisible();
+  await expect(rows(page).filter({ hasText: 'Test bowl, moderate' })).toHaveCount(0);
+  await page.goto('/#diet/recipe/t-moddin-01');
+  await expect(page.getByRole('heading', { level: 2, name: 'Test bowl, moderate dinner', exact: true })).toBeVisible();
   await page.context().close();
 });
