@@ -2,13 +2,18 @@
 // setting of that area (no Targets and dates or Goals pages repeating them). Exercise: Your programme, Cardio and
 // classes, steps. Nutrition: every diet setting (food rework, 22 Dec).
 import { type ReactNode, useEffect } from 'react';
-import { EATING_TIMES, FOOD_SWITCHES } from '../../../shared/model/foodprefs.ts';
+import { FOOD_SWITCHES } from '../../../shared/model/foodprefs.ts';
+import { EATS_CHOICES } from '../../../shared/model/defaults.ts';
+import type { EatingTimes } from '../../../shared/recipes/rules.ts';
 import { today } from '../../../shared/model/dates.ts';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/prefs.ts';
 import { LIST_WORDS, SWITCH_WORDS } from '../../../shared/recipes/words.ts';
 import { DIET_NAME, dietNow } from '../../lib/diet.ts';
 import { macrosOnDay } from '../../lib/dated.ts';
-import { switchesNow, timesNow } from '../../lib/foodprefs.ts';
+import { switchesNow } from '../../lib/foodprefs.ts';
+import { eatsNow } from '../../lib/eats.ts';
+import { largestSeen, offerWords, snackOffer } from '../../lib/largest.ts';
+import { aimFor } from '../../lib/recipes.ts';
 import { loadIdeaPrefs } from '../../lib/mealweek.ts';
 import { loadRecipeStatus, recipeStatus } from '../../lib/recipestatus.ts';
 import { cfg } from '../../lib/docs.ts';
@@ -143,24 +148,9 @@ export function NutritionSettings(): ReactNode {
         <DietPicker />
       </section>
       <Allergies recipes={recipes} />
-      {/* Meals a day: the aims follow it (Track macros), and so do recipe portions (once recipes are live). */}
-      {macros || recipes ? (
-        <section className="sgroup" aria-labelledby="nu-times">
-          <h2 className="over" id="nu-times">
-            Meals a day
-          </h2>
-          <RadioGrid
-            className="seg tap"
-            label="Meals a day"
-            items={EATING_TIMES.map((t) => ({ v: t, l: `${t} times` }))}
-            value={timesNow()}
-            onPick={(t) => A.setEatingTimes(t)}
-          />
-          <small className="foot">
-            {macros ? `${LIST_WORDS.timesNote} Your per-meal aims follow this.` : LIST_WORDS.timesNote}
-          </small>
-        </section>
-      ) : null}
+      {/* Meals a day (eating times, 22 Dec): the day's meal rows follow it (from today), and so do the aims and recipe
+          portions. A 3 4 5 6 bar with that choice's split written underneath (Q16), and the "another snack" offer. */}
+      {s.track.food !== 'off' || recipes ? <MealsADay recipes={recipes} /> : null}
       {/* Targets only with Track macros (18 Dec): "Tick it's done" weighs nothing. */}
       {macros ? (
         <Group id="nu-tg" title="Targets">
@@ -184,6 +174,49 @@ export function NutritionSettings(): ReactNode {
       {/* Recipes (21 Dec): the three switches, once an import is live. No reason is asked. */}
       {recipes ? <RecipeSwitches /> : null}
     </>
+  );
+}
+
+/** The split each number of eating times makes, written under the bar (mockup ET 1-left). */
+export const SPLIT_WORDS: Record<EatingTimes, string> = {
+  3: 'Breakfast 28%, lunch 33%, dinner 39%, no snack',
+  4: 'Breakfast 25%, lunch 30%, dinner 35%, 1 snack of 10%',
+  5: 'Breakfast 20%, lunch 25%, dinner 30%, 2 snacks of 12.5%',
+  6: 'Breakfast 20%, lunch 25%, dinner 30%, 3 snacks of 8.3%',
+};
+/** Meals a day: the bar, its split, and (cookbook users only, PR 8) one line and a button when a meal's aim is bigger
+ *  than its largest recipe size. The shake step waits until shake recipes exist. */
+function MealsADay({ recipes }: { recipes: boolean }): ReactNode {
+  const t = eatsNow(),
+    offer = recipes ? snackOffer(t, aimFor, largestSeen()) : null,
+    w = offer ? offerWords(offer) : null;
+  return (
+    <section className="sgroup" aria-labelledby="nu-times">
+      <h2 className="over" id="nu-times">
+        Meals a day
+      </h2>
+      <RadioGrid
+        className="seg tap"
+        label="Meals a day"
+        items={EATS_CHOICES.map((v) => ({ v, l: String(v), aria: `${v} times` }))}
+        value={t}
+        onPick={(v) => A.setEatingTimes(v)}
+        describedBy="nu-split"
+      />
+      <small className="foot" id="nu-split">
+        {SPLIT_WORDS[t]}
+      </small>
+      {offer && w ? (
+        <div className="snackoffer">
+          <p className="m0">
+            <b>{w.lead}</b> {w.rest}
+          </p>
+          <button type="button" className="btn tonal sm self-start" onClick={() => A.setEatingTimes(offer.next)}>
+            {w.button}
+          </button>
+        </div>
+      ) : null}
+    </section>
   );
 }
 

@@ -1,6 +1,7 @@
 import { today, wkStart } from './dates.ts';
 import { DEFAULT_PREFS } from './prefs.ts';
-import type { Block, Cfg, Exercise, Kind, Look, Slot } from './types.ts';
+import type { EatingTimes } from '../recipes/rules.ts';
+import type { Block, Cfg, DaySlot, Eats, Exercise, Kind, Look, Slot } from './types.ts';
 
 /** A plan's shape. The standard plan is 26 weeks in three blocks: the first two weeks settle in, and the last week of
  *  blocks 1 and 2 is lighter. Lighter weeks belong to the block they end. */
@@ -27,13 +28,42 @@ export const lighterIn = (week: number, s: Shape): boolean => s.lighter.includes
  *  because that is what existing saved days use; the name shown comes from settings.className. */
 export const CLASS_ID = 'pilates';
 
+/** The four meal kinds (the plan's own options and picks, and the meal ideas, go by these). Not the day's rows: a day's
+ *  meals are slotsFor(eats) (and ALL_SLOTS for reading or cleaning everything a day may hold). */
 export const SLOTS: readonly Slot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
-export const SLOTN: Record<Slot, string> = {
+/** Every slot a day may hold, in the day's order. */
+export const ALL_SLOTS: readonly DaySlot[] = ['breakfast', 'amsnack', 'lunch', 'snack', 'dinner', 'evesnack'];
+export const isDaySlot = (v: unknown): v is DaySlot =>
+  typeof v === 'string' && (ALL_SLOTS as readonly string[]).includes(v);
+export const EATS_CHOICES: readonly EatingTimes[] = [3, 4, 5, 6];
+/** The stored value read: 3, 5 or 6; anything else is 4. */
+export const eatsOf = (v: unknown): EatingTimes => (v === 3 || v === 5 || v === 6 ? v : 4);
+/** As stored: 3, 5 or 6, or nothing for 4. */
+export const storedEats = (t: EatingTimes): Eats | undefined => (t === 4 ? undefined : t);
+/** The day's meal slots for a number of eating times, in the day's order (owner, 22 Dec): 3 has no snack; the second
+ *  snack at 5 is in the morning (Q18); 6 adds one in the evening. */
+const SLOTS_FOR: Record<EatingTimes, readonly DaySlot[]> = {
+  3: ['breakfast', 'lunch', 'dinner'],
+  4: ['breakfast', 'lunch', 'snack', 'dinner'],
+  5: ['breakfast', 'amsnack', 'lunch', 'snack', 'dinner'],
+  6: ['breakfast', 'amsnack', 'lunch', 'snack', 'dinner', 'evesnack'],
+};
+export const slotsFor = (t: EatingTimes): readonly DaySlot[] => SLOTS_FOR[t];
+/** A slot's meal kind: every snack is a snack (its recipes, ideas and own options are the snack's). */
+export const kindOf = (s: DaySlot): Slot => (s === 'amsnack' || s === 'evesnack' ? 'snack' : s);
+/** A slot's name on its own (the afternoon snack is plain "Snack": slotName says "Afternoon snack" beside others). */
+export const SLOTN: Record<DaySlot, string> = {
   breakfast: 'Breakfast',
   lunch: 'Lunch',
   dinner: 'Dinner',
   snack: 'Snack',
+  amsnack: 'Morning snack',
+  evesnack: 'Evening snack',
 };
+/** A slot's name among a day's slots (Q17): the afternoon snack is "Afternoon snack" when the day has another snack,
+ *  plain "Snack" when it is the only one. */
+export const slotName = (s: DaySlot, day: readonly DaySlot[]): string =>
+  s === 'snack' && day.some((x) => x === 'amsnack' || x === 'evesnack') ? 'Afternoon snack' : SLOTN[s];
 export const KINDS: Record<Kind, string> = {
   routine: 'To do',
   study: 'Study (counts towards hours)',

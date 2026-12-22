@@ -177,7 +177,7 @@ describe('format numbers (carry.ts)', () => {
   it('reads `fmt`, L5’s `plans: 1` as 5, and anything else as an older app’s (0)', () => {
     // Phase L2 added format 7 (the name and the set-up state); Phase L3 format 8 (work hours and real times); the first
     // run's follow-ups format 9 (the set-up dated).
-    expect(saveFmt({ fmt: FMT })).toBe(30);
+    expect(saveFmt({ fmt: FMT })).toBe(31);
     expect(saveFmt({ fmt: 11 })).toBe(11);
     expect(saveFmt({ fmt: 10 })).toBe(10);
     expect(saveFmt({ fmt: 9 })).toBe(9);
@@ -227,6 +227,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'history',
       'look',
       'meal.allergens',
@@ -270,6 +271,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'meal.has',
       'block.p',
       'setup.food',
@@ -307,6 +309,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'meal.has',
       'setup.food',
       'setup.past',
@@ -342,6 +345,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'setup.food',
       'setup.past',
       'setup.flow',
@@ -374,6 +378,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'setup.food',
       'setup.past',
       'setup.flow',
@@ -405,6 +410,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'setup.past',
       'setup.flow',
       'habit.when',
@@ -435,6 +441,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'setup.flow',
       'habit.when',
       'trainer.sport',
@@ -463,6 +470,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'setup.flow',
       'habit.when',
       'trainer.sport',
@@ -490,6 +498,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'setup.flow',
       'habit.when',
       'trainer.sport',
@@ -515,6 +524,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'setup.flow',
       'habit.when',
       'trainer.sport',
@@ -539,6 +549,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'setup.flow',
       'habit.when',
       'trainer.sport',
@@ -563,6 +574,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'habit.when',
       'trainer.sport',
       'trainer.kit',
@@ -587,6 +599,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -609,6 +622,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -630,6 +644,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -650,6 +665,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -669,6 +685,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -686,6 +703,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -702,6 +720,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -718,6 +737,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -733,6 +753,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -746,6 +767,7 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'goal.more',
       'goal.6b',
       'own.sport',
@@ -755,19 +777,23 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'goal.more',
       'goal.6b',
       'own.sport',
     ]);
     // Format 26: Meal preferences for recipes (21 Dec; 25 is the physio list's, on main); 27 the stretch step's size
     // and tick answer (yoga batch C).
-    expect(unknownTo('cfg', 26)).toEqual(['stretchEnd', 'stretchTick', 'goal.more', 'goal.6b', 'own.sport']);
+    expect(unknownTo('cfg', 26)).toEqual(['stretchEnd', 'stretchTick', 'eats', 'goal.more', 'goal.6b', 'own.sport']);
     // Format 28: race plans 6a's goal parts (gym days, lined-up easier weeks, leg exercises for after the race,
     // lighter weeks).
-    expect(unknownTo('cfg', 27)).toEqual(['goal.more', 'goal.6b', 'own.sport']);
+    expect(unknownTo('cfg', 27)).toEqual(['eats', 'goal.more', 'goal.6b', 'own.sport']);
     // Format 29: race plans 6b (walk breaks, a recent time, the marathon's long run, steps, ride and swim goals).
-    expect(unknownTo('cfg', 28)).toEqual(['goal.6b', 'own.sport']);
-    expect(unknownTo('cfg', 29)).toEqual(['own.sport']);
+    expect(unknownTo('cfg', 28)).toEqual(['eats', 'goal.6b', 'own.sport']);
+    expect(unknownTo('cfg', 29)).toEqual(['eats', 'own.sport']);
+    // Format 31: eating times (22 Dec), dated.
+    expect(unknownTo('cfg', 30)).toEqual(['eats']);
+    expect(unknownTo('cfg', 31)).toEqual([]);
     expect(unknownTo('m-2026-12', 0)).toEqual([
       'skip.plan',
       'set.t',
@@ -782,6 +808,7 @@ describe('format numbers (carry.ts)', () => {
       'gym.swap',
       'px',
       'gym.swap.sport',
+      'meals.more',
       'at',
       'nokcal',
     ]);
@@ -796,6 +823,7 @@ describe('format numbers (carry.ts)', () => {
       'gym.swap',
       'px',
       'gym.swap.sport',
+      'meals.more',
       'at',
       'nokcal',
     ]);
@@ -808,13 +836,16 @@ describe('format numbers (carry.ts)', () => {
       'gym.swap',
       'px',
       'gym.swap.sport',
+      'meals.more',
     ]);
-    expect(unknownTo('m-2026-12', 8)).toEqual(['gym.homeKit', 'gym.swap', 'px', 'gym.swap.sport']);
+    expect(unknownTo('m-2026-12', 8)).toEqual(['gym.homeKit', 'gym.swap', 'px', 'gym.swap.sport', 'meals.more']);
     // Format 24: the home kit on a day (21 Dec).
-    expect(unknownTo('m-2026-12', 24)).toEqual(['px', 'gym.swap.sport']);
+    expect(unknownTo('m-2026-12', 24)).toEqual(['px', 'gym.swap.sport', 'meals.more']);
     // Format 30: a day's swap to one of Team and Racket sport's exercises (22 Dec).
-    expect(unknownTo('m-2026-12', 29)).toEqual(['gym.swap.sport']);
-    expect(unknownTo('m-2026-12', 30)).toEqual([]);
+    expect(unknownTo('m-2026-12', 29)).toEqual(['gym.swap.sport', 'meals.more']);
+    // Format 31: the morning and evening snacks on a day (eating times, 22 Dec).
+    expect(unknownTo('m-2026-12', 30)).toEqual(['meals.more']);
+    expect(unknownTo('m-2026-12', 31)).toEqual([]);
     expect(unknownTo('body', 0)).toEqual([]);
     // Phase L3: a format 7 save can't know the work hours, so the Worker reads the stored copy for it.
     expect(needsStored('cfg', 7)).toBe(true);
@@ -854,7 +885,11 @@ describe('format numbers (carry.ts)', () => {
     expect(needsStored('cfg', 28)).toBe(true);
     // (race plans 6b: format 29; Team and Racket sport's Your own: format 30).
     expect(needsStored('cfg', 29)).toBe(true);
-    expect(needsStored('cfg', 30)).toBe(false);
+    // Nor a format 30 save the eating times (22 Dec: format 31).
+    expect(needsStored('cfg', 30)).toBe(true);
+    expect(needsStored('cfg', 31)).toBe(false);
+    expect(needsStored('m-2026-12', 30)).toBe(true);
+    expect(needsStored('m-2026-12', 31)).toBe(false);
   });
   it('the ledger’s parts come with their keys: frozen days keep the exercise plan and which exam it was', () => {
     const c = account() as DatedCfg;

@@ -63,7 +63,7 @@ describe('About you asks it, once', () => {
     expect(await finishFirstRun(run(), false, deps)).toBe(true);
     expect(cfg().settings.born).toBe('1996-03');
     expect(cleanCfg(cfg()).settings.born).toBe('1996-03');
-    expect(FMT).toBe(30);
+    expect(FMT).toBe(31);
     expect(unknownTo('cfg', 17)).toContain('born');
   });
   it('is set once: a later set changes nothing', () => {

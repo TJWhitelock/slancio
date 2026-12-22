@@ -1,5 +1,5 @@
-// Meal preferences for recipes (owner, 21 Dec 2026): the three switches and eating 3 or 4 times a day, as the app reads
-// and changes them (the stored value: shared/model/foodprefs.ts). Each change saves at once. Moderate protein switched
+// Meal preferences for recipes (owner, 21 Dec 2026): the three switches, as the app reads and changes them (the stored
+// value: shared/model/foodprefs.ts), and the eating times the recipes size by (today's: eats.ts). Each change saves at once. Moderate protein switched
 // on also sets the protein target to 0.8 g per kg of the weight known, through the dated target setter (from today, so
 // a day gone by keeps its target), and while it is on a typed target is held at 1.3 g per kg (changes/plan.ts).
 import {
@@ -9,18 +9,19 @@ import {
   moderateMax,
   moderateTarget,
   switchesOf,
-  timesOf,
   withFoodPrefs,
 } from '../../shared/model/foodprefs.ts';
 import { type EatingTimes, type FoodSwitches, mealAim, moderateShareDg } from '../../shared/recipes/rules.ts';
 import type { Meal } from '../../shared/recipes/types.ts';
 import { cfg, save } from './docs.ts';
 import { weightNow } from './eat.ts';
+import { eatsNow, setEats } from './eats.ts';
 
 /** The stored preferences now (null: all the defaults). */
 export const foodPrefsNow = (): FoodPrefs | null => cleanFoodPrefs(cfg().settings.foodPrefs);
 export const switchesNow = (): FoodSwitches => switchesOf(foodPrefsNow());
-export const timesNow = (): EatingTimes => timesOf(foodPrefsNow());
+/** Today's eating times (dated: eats.ts), which recipes are sized by. */
+export const timesNow = (): EatingTimes => eatsNow();
 export const moderateOn = (): boolean => switchesNow().moderateProtein;
 
 /** The weight Moderate protein works from: the latest weekly average, else the calculator's kept answer. */
@@ -61,9 +62,5 @@ export function setFoodSwitch(k: FoodSwitch, on: boolean): { protein: number | n
   return { protein: g !== null && g !== cfg().settings.protein ? g : null };
 }
 
-/** How many times a day: 3 (no snack) or 4. */
-export function setEatingTimes(t: EatingTimes): void {
-  const now = foodPrefsNow();
-  if (timesOf(now) === t) return;
-  store(withFoodPrefs(now, { times: t }));
-}
+/** How many times a day, 3 to 6, from today (eats.ts). */
+export const setEatingTimes = (t: EatingTimes): void => setEats(t);

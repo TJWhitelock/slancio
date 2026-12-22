@@ -20,10 +20,10 @@ import {
 } from './dated.ts';
 import { workoutOfBlock } from './weekplan.ts';
 import { addD, diffD, dow, earlier, fmtS, later, mins, pad, today, wkStart } from '../../shared/model/dates.ts';
-import { CLASS_ID, SLOTS, blockIn, lighterIn, shapeFor, type Shape } from '../../shared/model/defaults.ts';
+import { ALL_SLOTS, CLASS_ID, blockIn, kindOf, lighterIn, shapeFor, type Shape } from '../../shared/model/defaults.ts';
 import { allDays, body, cfg, readDay } from './docs.ts';
 import { coachLighter, coachStore, goalShape, phaseOn } from './coaching.ts';
-import type { Block, Exercise, GymLog, Kind, Mfp, SetLog, Slot, Track } from '../../shared/model/types.ts';
+import type { Block, DaySlot, Exercise, GymLog, Kind, Mfp, SetLog, Track } from '../../shared/model/types.ts';
 import { easierOn, exerciseOn } from '../../shared/model/exerciseplan.ts';
 import {
   eventWord,
@@ -176,13 +176,15 @@ export interface MealView {
   f?: number;
   fi?: number;
 }
-export function mealFor(d: string, slot: Slot): MealView {
+export function mealFor(d: string, slot: DaySlot): MealView {
   const rec = readDay(d),
-    m = rec.meals?.[slot];
+    m = rec.meals?.[slot],
+    // Every snack shares the snack's own options and weekday picks (eating times, 22 Dec).
+    kind = kindOf(slot);
   if (m?.done) return m;
-  const pick = rec.pick?.[slot] ?? cfg().picks[dow(d)]?.[slot];
+  const pick = rec.pick?.[slot] ?? cfg().picks[dow(d)]?.[kind];
   if (pick === 'out') return { id: 'out', n: 'Eating out', kcal: 0, p: 0, out: true };
-  const opts = cfg().meals[slot] ?? [];
+  const opts = cfg().meals[kind] ?? [];
   const o = opts.find((x) => x.id === pick) ?? opts[0];
   return o ? { id: o.id, n: o.n, kcal: o.kcal, p: o.p } : { id: '', n: 'No option set', kcal: 0, p: 0 };
 }
@@ -212,7 +214,8 @@ export function foodTotals(d: string): Totals {
     est = false,
     nokcal = false;
   const x: { c: number | null; f: number | null; fi: number | null } = { c: null, f: null, fi: null };
-  for (const s of SLOTS) {
+  // Every slot the day holds (eating times, 22 Dec: up to six meals).
+  for (const s of ALL_SLOTS) {
     const m = rec.meals?.[s];
     if (m?.done) {
       kcal += m.kcal || 0;

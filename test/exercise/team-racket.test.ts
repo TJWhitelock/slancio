@@ -181,12 +181,12 @@ const older = (gym: Loose, drop: readonly string[]): Loose => {
 describe('older apps: a day’s swap to one of the new exercises (format 30)', () => {
   it('format 30, and the day key only a month knows', () => {
     // 29 is race plans 6b's; the food model's next change takes 31.
-    expect(FMT).toBe(30);
-    expect(unknownTo('m-2026-12', 29)).toEqual(['gym.swap.sport']);
-    expect(unknownTo('m-2026-12', 30)).toEqual([]);
+    expect(FMT).toBe(31);
+    expect(unknownTo('m-2026-12', 29)).toEqual(['gym.swap.sport', 'meals.more']);
+    expect(unknownTo('m-2026-12', 30)).toEqual(['meals.more']);
     // Your own (review, 22 Dec): the plan's one item key.
-    expect(unknownTo('cfg', 29)).toEqual(['own.sport']);
-    expect(unknownTo('cfg', 30)).toEqual([]);
+    expect(unknownTo('cfg', 29)).toEqual(['eats', 'own.sport']);
+    expect(unknownTo('cfg', 30)).toEqual(['eats']);
   });
   it('cleaning keeps a swap to a new exercise (this app knows it)', () => {
     expect(cleanDay({ gym: { choice: 'A', swap: { splitsquat: 'gobletside' } } }).gym?.swap).toEqual({

@@ -20,11 +20,12 @@ import { kcalInUse } from './kcalfloor.ts';
 import { activityMins, briskDaily } from './activemins.ts';
 import { habitDone, habitDue, habitOwed } from './habits.ts';
 import { addD, diffD, dow, earlier, mins, today, wkStart } from '../../shared/model/dates.ts';
-import { CLASS_ID, MAC, type MacKey, SLOTS } from '../../shared/model/defaults.ts';
+import { ALL_SLOTS, CLASS_ID, eatsOf, MAC, type MacKey, slotsFor } from '../../shared/model/defaults.ts';
 import {
   type Block,
   type Cfg,
   type Day,
+  type DaySlot,
   type Extra,
   NUM_SETTINGS,
   type SetupArea,
@@ -544,7 +545,8 @@ export function dayCounts(d: string): DayCounts {
     if (!rec.off || inn) meals.total++;
     if (inn) meals.done++;
   } else if ((tr.food === 'meals' || byMeal) && !wait('diet'))
-    for (const sl of SLOTS) {
+    // The day's eating times' meals (dated, 22 Dec), and any other meal logged that day.
+    for (const sl of daySlotsOf(d, s.eats)) {
       if (!rec.off) meals.total++;
       if (rec.meals?.[sl]?.done) {
         meals.done++;
@@ -560,6 +562,13 @@ export function dayCounts(d: string): DayCounts {
     total: sched.total + meals.total + habits.total,
     ...(byMeal ? { byMeal: true } : {}),
   };
+}
+/** A day's meal rows (eating times, 22 Dec): its eating times' slots, from that day's plan (`eats`), in the day's
+ *  order, and any other slot logged that day (a snack logged before switching down still shows and counts). */
+export function daySlotsOf(d: string, eats: unknown = planOn(d).settings.eats): DaySlot[] {
+  const want = slotsFor(eatsOf(eats)),
+    m = readDay(d).meals;
+  return ALL_SLOTS.filter((sl) => want.includes(sl) || !!m?.[sl]?.done);
 }
 /** plan.ts onPlan (frozen in the ledger for a compacted day). */
 export function onPlan(d: string): boolean | null {
@@ -917,7 +926,7 @@ export function timeline(d: string): Item[] {
     // of their own; a meal ticked sits at the time it was had.
     const w = windowsFor(c, b.base),
       meals: Item[] = [];
-    for (const sl of SLOTS) {
+    for (const sl of daySlotsOf(d, s.eats)) {
       const log = rec.meals?.[sl],
         had = !!log?.done;
       if (!rec.off || had) meals.push({ k: 'meal', slot: sl, t: mealKey(sl, log, w), done: had });
@@ -972,7 +981,7 @@ export function recordTimeline(d: string): Item[] {
     });
   for (const x of rec.extra ?? []) if (x.done) put({ k: 'extra', x, t: x.s, done: true });
   // Meals by part of the day (Phase L3), or the time they were had.
-  for (const sl of SLOTS)
+  for (const sl of ALL_SLOTS)
     if (rec.meals?.[sl]?.done) put({ k: 'meal', slot: sl, t: mealKey(sl, rec.meals[sl], DEFAULT_WINDOWS), done: true });
   // Cardio sessions done (Phase L3), at the time given.
   for (const l of rec.cardio ?? []) put({ k: 'cardio', id: l.id, label: '', t: l.at ?? '', e: '', done: true, log: l });

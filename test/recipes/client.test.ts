@@ -70,7 +70,7 @@ describe('what the search asks for', () => {
   });
   it('eating 3 times a day: the 25:30:35 proportions over the day, and no snack', () => {
     her((c) => {
-      c.settings.foodPrefs = { times: 3 };
+      c.settings.eats = 3;
     });
     expect(searchBody(dinner(), '').aim).toEqual({ by: 'kcal', value: 778 });
     expect(searchBody(noFilters('snack'), '').filters.meal).toBe('breakfast');
@@ -104,6 +104,20 @@ describe('what the search asks for', () => {
     expect(defaultMeal(12, ['breakfast', 'lunch', 'dinner'])).toBe('lunch');
     expect(defaultMeal(19, ['breakfast', 'lunch', 'dinner'])).toBe('dinner');
   });
+  it('at 5 and 6 a day, the snack between meals (eating times, 22 Dec)', () => {
+    const all = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+    expect([8, 10, 12, 15, 18, 21].map((h) => defaultMeal(h, all, 5))).toEqual([
+      'breakfast',
+      'snack',
+      'lunch',
+      'snack',
+      'dinner',
+      'dinner',
+    ]);
+    expect(defaultMeal(21, all, 6)).toBe('snack');
+    expect(defaultMeal(15, all, 4)).toBe('dinner');
+    expect(defaultMeal(10, ['breakfast', 'lunch', 'dinner'], 5)).toBe('lunch');
+  });
 });
 
 describe('the answer and its words', () => {
@@ -119,6 +133,7 @@ describe('the answer and its words', () => {
     figure_unknown: false,
     unknown_of: [],
     over_moderate: false,
+    reason: 'sized',
     ...r,
   });
   it('anything it doesn’t expect is dropped', () => {

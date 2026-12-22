@@ -72,8 +72,6 @@ export const LIST_WORDS = {
   forAsWritten: 'For one portion, as written',
   any: 'Any',
   show: (n: number): string => `Show ${n}`,
-  times: 'How many times a day do you like to eat?',
-  timesNote: '4 times adds a snack.',
 } as const;
 
 /** A nutrient's name in the Filters sheet and in "… not known". */

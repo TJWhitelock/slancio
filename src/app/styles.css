@@ -695,6 +695,8 @@ svg.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-wid
 /* A section: an overline on the page ground over a grouped list. 24 between sections (the page gap plus 12). */
 .sgroup{display:flex;flex-direction:column;gap:var(--s2);margin-top:var(--s3)}
 .sgroup > h2.over{padding:0 var(--s1)}
+/* "Another snack" under Meals a day (food rework PR 8): one line and a button. */
+.snackoffer{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s3) var(--s1) 0;border-top:1px solid var(--line)}
 /* A row's icon tile: 30px, radius 8, on the fill, ink icon at 18px. The divider starts at the title. */
 .itile{width:30px;height:30px;border-radius:8px;background:var(--fill);color:var(--ink);display:grid;place-items:center}
 .itile svg.ic{width:18px;height:18px;stroke-width:1.9}

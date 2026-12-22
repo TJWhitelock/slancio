@@ -162,7 +162,7 @@ describe('Log it: the sheet', () => {
   it('Track macros: today’s meals (4 a day), the page’s meal picked, its figures for one portion, then the button', () => {
     const h = html('LogRecipeSheet', P),
       r = radios(h);
-    expect(r.names).toEqual(['Breakfast', 'Lunch', 'Dinner', 'Snack']);
+    expect(r.names).toEqual(['Breakfast', 'Lunch', 'Snack', 'Dinner']);
     expect(r.on).toBe('Dinner');
     expect(h).toMatch(/<h2[^>]*id="sheet-title"[^>]*>Log it</);
     expect(text(h)).toContain(`Today’s dinner: ${SIZE?.kcal} kcal · ${PG} g protein`);
@@ -176,6 +176,15 @@ describe('Log it: the sheet', () => {
     const r = radios(html('LogRecipeSheet', { ...P, meal: 'snack' }));
     expect(r.names).toEqual(['Breakfast', 'Lunch', 'Dinner']);
     expect(r.on).toBe('Breakfast');
+  });
+  it('6 a day (eating times, 22 Dec): all six meals, in two columns, a snack recipe on the first open snack', () => {
+    setEatingTimes(6);
+    const h = html('LogRecipeSheet', { ...P, meal: 'snack' }),
+      r = radios(h);
+    expect(r.names).toEqual(['Breakfast', 'Morning snack', 'Lunch', 'Afternoon snack', 'Dinner', 'Evening snack']);
+    expect(r.on).toBe('Morning snack');
+    expect(h).toMatch(/<button[^>]*class="btn"[^>]*>Log as today’s morning snack<\/button>/);
+    expect(h).toMatch(/style="[^"]*--cols:2|grid-template-columns:repeat\(2/);
   });
   it('calories not tracked: protein only', () => {
     macros((c) => {

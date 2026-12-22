@@ -28,6 +28,7 @@ import {
   setListFilters,
   setListQuery,
 } from '../lib/recipes.ts';
+import { noteLargest } from '../lib/largest.ts';
 import { go, openRecipe, openSheet } from '../lib/ui.ts';
 
 const cap = (t: string): string => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
@@ -87,6 +88,8 @@ export function RecipesPage(): ReactNode {
         const r = await searchRecipes(JSON.parse(key) as typeof body, stop.signal);
         if (stop.signal.aborted) return;
         shownFor.current = key;
+        // "Another snack" (PR 8): a meal whose recipes are all at their largest size is remembered on this phone.
+        if (r.k === 'ok') noteLargest(JSON.parse(key) as typeof body, r.a);
         setRes(r);
         setBusy(false);
       },

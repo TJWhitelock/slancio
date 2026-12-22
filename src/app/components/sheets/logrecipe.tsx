@@ -1,26 +1,29 @@
 // Log it (food rework PR 3, 22 Dec 2026; mockup F2 D-2): the recipe on screen logged today, at the size shown, one
-// portion of it. Meal by meal: the meal (as many as the eating times: 3 or 4 a day), one line with that portion's
+// portion of it. Meal by meal: the meal (today's meals: as many as the eating times, 3 to 6), one line with that portion's
 // figures (Track macros only: "Tick it's done" logs a name), a meal logged already said first, then the button. With
 // Track macros counted by the day's totals (Daily total, the default, or totals entered): no meal to pick, what it adds
 // to today's totals, then the button. Undo is in the toast. Nothing about a day ahead, and nothing kept on the phone.
 import { type ReactNode, useReducer, useState } from 'react';
 import { today } from '../../../shared/model/dates.ts';
-import { SLOTN } from '../../../shared/model/defaults.ts';
-import type { Slot } from '../../../shared/model/types.ts';
-import { MEAL_WORDS, RECIPE_WORDS } from '../../../shared/recipes/words.ts';
+import { slotName } from '../../../shared/model/defaults.ts';
+import type { DaySlot } from '../../../shared/model/types.ts';
+import { RECIPE_WORDS } from '../../../shared/recipes/words.ts';
 import * as A from '../../lib/actions.ts';
 import { macrosOnDay } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
 import { macroBy } from '../../lib/macroby.ts';
 import { gramsText, shownRecipe } from '../../lib/recipepage.ts';
-import { caloriesOn, logMeals } from '../../lib/recipes.ts';
+import { caloriesOn, logMeals, startSlot } from '../../lib/recipes.ts';
 import { keptRecipe, recipeLog, totalsAdd } from '../../lib/recipestore.ts';
 import { RadioGrid } from '../ui.tsx';
 import { SheetPage } from './frame.tsx';
 
-export function LogRecipeSheet(p: { code: string; meal: Slot; pct: number }): ReactNode {
+/** "dinner", "morning snack": the meal's name in a sentence. */
+const mealWord = (s: DaySlot, day: readonly DaySlot[]): string => slotName(s, day).toLowerCase();
+
+export function LogRecipeSheet(p: { code: string; meal: DaySlot; pct: number }): ReactNode {
   const meals = logMeals(),
-    [slot, setSlot] = useState<Slot>(meals.includes(p.meal) ? p.meal : (meals[0] ?? 'dinner')),
+    [slot, setSlot] = useState<DaySlot>(() => startSlot(meals, p.meal, readDay(today()))),
     // Drawn again when the meal it would replace changed while the sheet was open (past midnight, or another phone).
     [, redraw] = useReducer((n: number) => n + 1, 0);
   const r = shownRecipe(p.code) ?? keptRecipe(p.code),
@@ -73,7 +76,8 @@ export function LogRecipeSheet(p: { code: string; meal: Slot; pct: number }): Re
         <RadioGrid
           className="seg tap"
           label={RECIPE_WORDS.meal}
-          items={meals.map((s) => ({ v: s, l: SLOTN[s] }))}
+          items={meals.map((s) => ({ v: s, l: slotName(s, meals) }))}
+          {...(meals.length > 4 ? { cols: 2 } : {})}
           value={slot}
           onPick={setSlot}
         />
@@ -81,7 +85,7 @@ export function LogRecipeSheet(p: { code: string; meal: Slot; pct: number }): Re
       {figs.length ? (
         <p className="rcsum" role="status">
           <b>
-            Today’s {MEAL_WORDS[slot]}: {figs.join(' · ')}
+            Today’s {mealWord(slot, meals)}: {figs.join(' · ')}
           </b>
         </p>
       ) : null}
@@ -99,7 +103,7 @@ export function LogRecipeSheet(p: { code: string; meal: Slot; pct: number }): Re
             if (!A.logRecipe(slot, idea, shown)) redraw();
           }}
         >
-          {RECIPE_WORDS.logAs(`today’s ${MEAL_WORDS[slot]}`)}
+          {RECIPE_WORDS.logAs(`today’s ${mealWord(slot, meals)}`)}
         </button>
       </div>
     </SheetPage>

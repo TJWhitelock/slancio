@@ -1,10 +1,11 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { fmtWeight, fmtWeightChange } from '../lib/units.ts';
 import { addD, dayFull, dayName, dow, fmtD, today } from '../../shared/model/dates.ts';
-import { SLOTN, SLOTS } from '../../shared/model/defaults.ts';
+import { ALL_SLOTS, slotName } from '../../shared/model/defaults.ts';
 import { PROTEIN_OK, foodTotals } from '../lib/plan.ts';
 import { dayCounts, dayTargets, isFrozen, trackingOn } from '../lib/dated.ts';
 import { aimLine, aimsFoot, aimsOn } from '../lib/aims.ts';
+import { daySlots } from '../lib/eats.ts';
 import { MealRow } from './today/Timeline.tsx';
 import { allDays, cfg, readDay } from '../lib/docs.ts';
 import { openSheet, ui } from '../lib/ui.ts';
@@ -160,7 +161,7 @@ function EatHero({ d }: { d: string }): ReactNode {
     noK = mfp != null && mfp.kcal == null,
     // Phase L6: meals logged from a protein-only idea have no calories, so the day's calories are short by them;
     // that is said apart from meals with no numbers at all.
-    meals = SLOTS.map((x) => readDay(d).meals?.[x]).filter((m) => m?.done),
+    meals = ALL_SLOTS.map((x) => readDay(d).meals?.[x]).filter((m) => m?.done),
     unknown = ft.nokcal ? meals.filter((m) => m?.nokcal).length : 0,
     noMacros = meals.some((m) => m?.nomac || m?.out);
   // Carbs, fat and fibre on the same line as the calories (combined review, 14 Dec: no tiles to open).
@@ -260,8 +261,10 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
     pref = macroPref(),
     // Aims per meal (food rework, 22 Dec): today and the days ahead, in place of the ideas; none on a day gone by.
     aimDay = d >= today() && !frozen,
-    aims = SLOTS.map((sl) => (aimDay ? aimsOn(d, sl) : null)),
-    aimShown = SLOTS.some((sl, i) => aims[i] && !rec.meals?.[sl]?.done);
+    // The day's meal rows follow its eating times (owner, 22 Dec: 3 to 6), with any other meal logged that day.
+    slots = daySlots(d),
+    aims = slots.map((sl) => (aimDay ? aimsOn(d, sl) : null)),
+    aimShown = slots.some((sl, i) => aims[i] && !rec.meals?.[sl]?.done);
   return (
     <>
       <EatHero d={d} />
@@ -310,13 +313,13 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
         ) : (
           // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
           <ul className="rows group meals" role="list">
-            {SLOTS.map((sl, i) => {
+            {slots.map((sl, i) => {
               const a = aims[i];
               return <MealRow key={sl} slot={sl} d={d} aim={a ? aimLine(a) : null} readOnly={frozen} />;
             })}
           </ul>
         )}
-        {aimShown && !(macros && by === 'day') ? <small className="foot">{aimsFoot()}</small> : null}
+        {aimShown && !(macros && by === 'day') ? <small className="foot">{aimsFoot(d)}</small> : null}
         {ft.mfp && macros && pref === 'meal' ? (
           <small className="foot">
             This day’s totals are entered, so they count. Clear them to count meal by meal.
@@ -384,10 +387,11 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
 /** Daily total (food rework, 22 Dec): no meal rows to carry the aims, so a small table of each meal's kcal and protein
  *  (protein alone with calories off; no snack eating 3 times a day). */
 function AimTable({ d }: { d: string }): ReactNode {
-  const list = SLOTS.flatMap((sl) => {
-    const a = aimsOn(d, sl);
-    return a ? [{ sl, a }] : [];
-  });
+  const slots = daySlots(d),
+    list = slots.flatMap((sl) => {
+      const a = aimsOn(d, sl);
+      return a ? [{ sl, a }] : [];
+    });
   if (!list.length) return null;
   const kcal = list.some((x) => x.a.kcal !== null),
     protein = list.some((x) => x.a.protein !== null),
@@ -429,7 +433,7 @@ function AimTable({ d }: { d: string }): ReactNode {
               <tr key={sl} role="row">
                 {/* biome-ignore lint/a11y/noRedundantRoles: as above */}
                 <th scope="row" role="rowheader">
-                  {SLOTN[sl]}
+                  {slotName(sl, slots)}
                 </th>
                 {kcal ? (
                   // biome-ignore lint/a11y/noRedundantRoles: as above

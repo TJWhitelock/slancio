@@ -449,7 +449,7 @@ test('Log it, Track macros: today’s meal, its figures, what it replaces, then 
   await expect(s.getByRole('heading', { name: 'Log it' })).toBeVisible();
   // Today's meals (4 a day), the recipe's meal picked; no day to pick.
   const meals = s.getByRole('radiogroup', { name: 'Meal' });
-  await expect(meals.getByRole('radio')).toHaveText(['Breakfast', 'Lunch', 'Dinner', 'Snack']);
+  await expect(meals.getByRole('radio')).toHaveText(['Breakfast', 'Lunch', 'Snack', 'Dinner']);
   await expect(meals.getByRole('radio', { name: 'Dinner' })).toHaveAttribute('aria-checked', 'true');
   await expect(s.getByRole('radiogroup', { name: 'Day' })).toHaveCount(0);
   await expect(s.getByText(new RegExp(`^Today’s dinner: ${kcal} kcal · [\\d.]+ g protein$`))).toBeVisible();
@@ -490,7 +490,7 @@ test('Log it, Tick it’s done, 3 a day: the book icon, no Snack, no figures; th
     user: 'cookbooka@example.com',
     tweak: (c) => {
       c.settings.track.food = 'meals';
-      c.settings.foodPrefs = { times: 3 };
+      c.settings.eats = 3;
     },
   });
   await page.goto('/#diet');

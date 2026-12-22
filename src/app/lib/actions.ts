@@ -27,6 +27,8 @@ import { combine, type Done } from './planchange.ts';
 import { words } from './words.ts';
 import { isFrozen, macrosOnDay } from './dated.ts';
 import { macroBy } from './macroby.ts';
+import { slotNameOn } from './eats.ts';
+import { refreshReminders } from './notify.ts';
 import { totalsAdd } from './recipestore.ts';
 import { RECIPE_WORDS } from '../../shared/recipes/words.ts';
 import * as wp from './weekplan.ts';
@@ -42,6 +44,7 @@ import type {
   NumSetting,
   Off,
   SetupArea,
+  DaySlot,
   Slot,
 } from '../../shared/model/types.ts';
 import type { Tint } from '../../shared/model/tint.ts';
@@ -689,7 +692,7 @@ export function resetPlan(): void {
 /* ----- meals ----- */
 /** Ticks or unticks a meal. Unticking one that was typed in ("Had something else", or edited) offers Undo,
  *  because it removes what was typed. */
-export function toggleMeal(s: Slot): void {
+export function toggleMeal(s: DaySlot): void {
   const d = date(),
     had = readDay(d).meals?.[s];
   if (had?.done && had.own) undoable([monthDoc(d)], 'Removed what you had', () => meals.toggleMeal(d, s), d);
@@ -727,7 +730,7 @@ export function eatingOut(d: string, s: Slot, on: boolean): void {
  *  exactly; no meal is logged. Otherwise to meal `s`: with Track macros its figures, as "I had the idea" logged them,
  *  with "Tick it's done" its name only. A meal logged already is replaced only if the sheet named it (`shown`, checked
  *  again now): if not, nothing is logged and false lets the sheet say what it would replace. */
-export function logRecipe(s: Slot, idea: mw.Idea, shown: string | null = null): boolean {
+export function logRecipe(s: DaySlot, idea: mw.Idea, shown: string | null = null): boolean {
   const t = today();
   if (macrosOnDay(t) && macroBy(t) === 'day') {
     if (frozen(t)) return false;
@@ -755,7 +758,7 @@ export function logRecipe(s: Slot, idea: mw.Idea, shown: string | null = null): 
   );
 }
 /** A meal logged for the day taken off again, with Undo. */
-export function unlogMeal(s: Slot): void {
+export function unlogMeal(s: DaySlot): void {
   const d = date();
   undoable(
     [monthDoc(d)],
@@ -769,16 +772,16 @@ export function unlogMeal(s: Slot): void {
   );
 }
 /** "I had the idea": logged exactly as typing it would. */
-export const logIdea = (s: Slot, idea: mw.Idea): boolean =>
+export const logIdea = (s: DaySlot, idea: mw.Idea): boolean =>
   logged(
     mw.logIdea(fresh(), readDay, date(), s, idea, { at: tickTime(date()) }),
     idea.out ? 'Logged: eating out' : `Logged: ${idea.n}`,
   );
 /** One of the recent meals again. */
-export const logRecent = (s: Slot, f: { n: string; kcal: number; p: number }): boolean =>
+export const logRecent = (s: DaySlot, f: { n: string; kcal: number; p: number }): boolean =>
   logged(mw.logRecent(fresh(), readDay, date(), f, s, { at: tickTime(date()) }), `Logged: ${f.n}`);
 /** What was typed, with optional numbers; kept as an option for the meal when asked, with its allergens. */
-export const logAte = (s: Slot, o: Omit<mw.AteInput, 'slot'>): boolean =>
+export const logAte = (s: DaySlot, o: Omit<mw.AteInput, 'slot'>): boolean =>
   logged(mw.logAte(fresh(), readDay, date(), { ...o, slot: s }, { at: tickTime(date()) }), 'Saved');
 /** Saves the meal preferences (with Undo when asked for), and chooses the ideas again under them from today. `focus`
  *  (selectors) is where the focus goes now, as a removed row goes, and after Undo. */
@@ -800,7 +803,7 @@ export function saveIdeaPrefs(prefs: mw.IdeaPrefs, msg?: string, focus?: { now: 
       return why;
     });
 }
-export function saveAte(s: Slot, o: meals.Ate): boolean {
+export function saveAte(s: DaySlot, o: meals.Ate): boolean {
   const ok = finish(meals.saveAte(date(), s, o), 'Saved');
   if (ok) buzz();
   return ok;
@@ -1008,8 +1011,12 @@ export function setFoodSwitch(k: FoodSwitch, on: boolean): void {
   plan.setNumSetting('protein', String(r.protein), { lowOk: true });
   toast(`Protein target: ${r.protein} g a day`, guarded(back, ['cfg']));
 }
-/** Settings › Nutrition: how many times a day (3 or 4). */
-export const setEatingTimes = (t: EatingTimes): void => fp.setEatingTimes(t);
+/** Settings › Nutrition: how many times a day, from today (eats.ts). Reminders follow: a dropped snack's stops, one
+ *  eaten again comes back. */
+export function setEatingTimes(t: EatingTimes): void {
+  fp.setEatingTimes(t);
+  void refreshReminders();
+}
 export function setNumSetting(k: NumSetting, raw: string, o: { lowOk?: boolean } = {}): void {
   // Phase L5: with several study plans, each has its own target (L5 r1 #3); with none, there is nothing to set.
   if (!plan.setNumSetting(k, raw, o)) {
@@ -1395,9 +1402,9 @@ export function setWhen(what: wk.When, hhmm: string): boolean {
   return planned(wk.setWhen(fresh(), readDay, date(), what, hhmm, today()), `Moved to ${hhmm}`);
 }
 /** "When did you have it?": the time a logged meal was had, on the day shown. */
-export function setMealTime(slot: Slot, hhmm: string): boolean {
+export function setMealTime(slot: DaySlot, hhmm: string): boolean {
   if (frozen()) return false;
-  return planned(setMealTimePure(fresh(), readDay, date(), slot, hhmm), `${SLOTN[slot]} at ${hhmm}`);
+  return planned(setMealTimePure(fresh(), readDay, date(), slot, hhmm), `${slotNameOn(slot, date())} at ${hhmm}`);
 }
 /** The one-time card's yes (Phase L3 with L6): meal blocks out of the weekly plan from today, with Undo. */
 export function moveMealBlocks(): void {

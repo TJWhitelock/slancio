@@ -6,13 +6,15 @@
 // each recipe's size with the same rules (shared/recipes/rules.ts). Nothing here reads or changes a day.
 import { ALLERGEN_NAME, type Allergen, type Diet } from '../../shared/model/prefs.ts';
 import { DIET_NAME } from '../../shared/model/diet.ts';
+import { kindOf, slotsFor } from '../../shared/model/defaults.ts';
+import type { Day, DaySlot } from '../../shared/model/types.ts';
 import {
+  type EatingTimes,
   type EquipmentFilter,
   type FoodSwitches,
   type KeepsFilter,
   type MealAim,
   mealAim,
-  mealShare,
   mealsOffered,
   type NutrientFilter,
   saltCapCg,
@@ -53,15 +55,34 @@ export const noFilters = (meal: Meal): ListFilters => ({
 export const filterCount = (f: ListFilters): number =>
   1 + (f.readyIn ? 1 : 0) + f.nutrients.length + (f.equipment ? 1 : 0) + f.keeps.length;
 
-/** The meal to start on: breakfast before 10, lunch before 3, then dinner; among the meals offered. */
-export function defaultMeal(hour: number, offered: readonly Meal[]): Meal {
-  const want: Meal = hour < 10 ? 'breakfast' : hour < 15 ? 'lunch' : 'dinner';
-  return offered.includes(want) ? want : (offered[0] ?? 'dinner');
+/** The meal to start on: breakfast before 10, lunch before 3, then dinner; among the meals offered. Eating 5 or 6
+ *  times a day (22 Dec), the snack between meals: 10 to 12 and 3 to 5, and from 9 in the evening at 6. */
+export function defaultMeal(hour: number, offered: readonly Meal[], times: EatingTimes = 4): Meal {
+  const snack = times >= 5 && ((hour >= 10 && hour < 12) || (hour >= 15 && hour < 17) || (times === 6 && hour >= 21));
+  const want: Meal = snack ? 'snack' : hour < 10 ? 'breakfast' : hour < 15 ? 'lunch' : 'dinner';
+  if (offered.includes(want)) return want;
+  // A snack not offered (Moderate protein): the meal that comes next.
+  if (snack)
+    return hour < 12 && offered.includes('lunch')
+      ? 'lunch'
+      : offered.includes('dinner')
+        ? 'dinner'
+        : (offered[0] ?? 'dinner');
+  return offered[0] ?? 'dinner';
 }
 /** The meals the list offers now: no snack when eating 3 times a day or with Moderate protein on. */
 export const mealsNow = (): Meal[] => mealsOffered(timesNow(), switchesNow());
-/** Today's meals Log it offers (food rework PR 3): the eating times' meals, 3 or 4 a day (no snack at 3). */
-export const logMeals = (): Meal[] => MEALS.filter((m) => mealShare(m, timesNow()) !== null);
+/** Today's meals Log it offers (food rework PR 3; eating times, 22 Dec): today's eating times' meals, 3 to 6 a day, in
+ *  the day's order (no snack at 3). */
+export const logMeals = (): DaySlot[] => [...slotsFor(timesNow())];
+/** The meal Log it starts on: the recipe's own meal when today has it; for a snack, the first snack not logged yet
+ *  (else the first snack); else the first of today's meals. */
+export function startSlot(meals: readonly DaySlot[], want: DaySlot, day: Day | undefined): DaySlot {
+  const kind = kindOf(want),
+    same = meals.filter((s) => kindOf(s) === kind);
+  if (kind === 'snack' && same.length) return same.find((s) => !day?.meals?.[s]?.done) ?? same[0] ?? 'snack';
+  return meals.includes(want) ? want : (meals[0] ?? 'dinner');
+}
 
 /** Whether a recipe's Log it shows: only with food tracked (its page can stay open as tracking is switched off). */
 export const logItOn = (): boolean => cfg().settings.track.food !== 'off';
@@ -70,11 +91,13 @@ export function caloriesOn(): boolean {
   const s = cfg().settings;
   return s.track.kcal === true && s.kcal > 0;
 }
-/** The meal's aim now. */
-export function aimNow(meal: Meal): MealAim {
+/** The meal's aim now, at a number of eating times (today's unless given). */
+export function aimFor(meal: Meal, times: EatingTimes = timesNow()): MealAim {
   const s = cfg().settings;
-  return mealAim(meal, timesNow(), { kcal: caloriesOn() ? s.kcal : null, proteinG: s.protein });
+  return mealAim(meal, times, { kcal: caloriesOn() ? s.kcal : null, proteinG: s.protein });
 }
+/** The meal's aim now. */
+export const aimNow = (meal: Meal): MealAim => aimFor(meal);
 
 export interface SearchBody {
   diet: Diet;
@@ -135,6 +158,8 @@ export interface ListRow {
   figure_unknown: boolean;
   unknown_of: Nutrient[];
   over_moderate: boolean;
+  /** Why this size was picked (the Worker's reason): 'up:max' is the largest size, as the aim is bigger. */
+  reason: string;
 }
 export interface SearchAnswer {
   rows: ListRow[];
@@ -162,6 +187,7 @@ function parseRow(v: unknown): ListRow | null {
     figure_unknown: v.figure_unknown === true,
     unknown_of: Array.isArray(v.unknown_of) ? NUTRIENTS.filter((n) => (v.unknown_of as unknown[]).includes(n)) : [],
     over_moderate: v.over_moderate === true,
+    reason: typeof v.reason === 'string' ? v.reason.slice(0, 40) : '',
   };
 }
 /** The Worker's answer, checked: rows it can't read are dropped. Null when it isn't a search answer at all. */
@@ -251,7 +277,7 @@ let filters: ListFilters | null = null,
 /** The list's filters now (a meal picked by the time of day the first time). */
 export function listFilters(): ListFilters {
   const offered = mealsNow();
-  if (!filters) filters = noFilters(defaultMeal(new Date().getHours(), offered));
+  if (!filters) filters = noFilters(defaultMeal(new Date().getHours(), offered, timesNow()));
   if (!offered.includes(filters.meal)) filters = { ...filters, meal: offered[0] ?? 'dinner' };
   return filters;
 }

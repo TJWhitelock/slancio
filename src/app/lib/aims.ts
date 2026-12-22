@@ -1,18 +1,23 @@
 // Aims per meal (food rework PR 1, owner 22 Dec 2026): what the Nutrition tab shows for a meal in place of an idea.
-// A meal's aim is the day's targets (dated: dayTargets) split by the eating times in use (25 : 30 : 35 : 10, or
-// 25 : 30 : 35 eating 3 times a day), kcal and protein only, and only with Track macros ("Tick it's done" shows no
-// macros). Nothing is stored.
-import { SLOTS } from '../../shared/model/defaults.ts';
-import type { Slot } from '../../shared/model/types.ts';
-import { MEAL_SPLIT, type MealAims, mealAims, mealShare } from '../../shared/recipes/rules.ts';
+// A meal's aim is the day's targets (dated: dayTargets) split by that day's eating times (dated: eats.ts; 25 : 30 :
+// 35 : 10, 25 : 30 : 35 eating 3 times a day, 20 : 25 : 30 and the snacks sharing 25% at 5 or 6), kcal and protein
+// only, and only with Track macros ("Tick it's done" shows no macros). Each snack's aim is its share (Q2). Nothing is
+// stored.
+import { kindOf, SLOTS } from '../../shared/model/defaults.ts';
+import type { DaySlot } from '../../shared/model/types.ts';
+import { MAIN_SPLIT_MORE, MEAL_SPLIT, type MealAims, mealAims, SNACKS } from '../../shared/recipes/rules.ts';
 import { dayTargets } from './dated.ts';
-import { timesNow } from './foodprefs.ts';
+import { eatsOn } from './eats.ts';
 
-/** A meal's aims on day `d`, or null (Tick it's done, a meal not eaten, or no targets). */
-export function aimsOn(d: string, slot: Slot): MealAims | null {
-  const t = dayTargets(d);
+/** A meal's aims on day `d`, or null (Tick it's done, a meal not eaten that day, or no targets). */
+export function aimsOn(d: string, slot: DaySlot): MealAims | null {
+  const t = dayTargets(d),
+    times = eatsOn(d);
   if (t.track.food !== 'mfp') return null;
-  return mealAims(slot, timesNow(), { kcal: t.track.kcal ? t.kcal : null, proteinG: t.protein });
+  // A snack logged before switching down has no share that day: no aim.
+  if (slot === 'amsnack' && times < 5) return null;
+  if (slot === 'evesnack' && times < 6) return null;
+  return mealAims(kindOf(slot), times, { kcal: t.track.kcal ? t.kcal : null, proteinG: t.protein });
 }
 
 /** "Aim 600 kcal · 36 g protein" (either part alone when only one is in use). */
@@ -21,9 +26,12 @@ export function aimLine(a: MealAims): string {
   return `Aim ${parts.filter(Boolean).join(' · ')}`;
 }
 
-/** The one line under the meals: where the aims come from. */
-export function aimsFoot(): string {
-  const times = timesNow(),
-    split = SLOTS.filter((s) => mealShare(s, times)).map((s) => MEAL_SPLIT[s]);
-  return `Aims: your day’s targets split ${split.join(' : ')}.`;
+/** The one line under the meals: where the aims come from, that day: the main meals, then each snack ("split 25 : 30
+ *  : 35 : 10"; at 6, "split 20 : 25 : 30 : 8.3 : 8.3 : 8.3"). */
+export function aimsFoot(d: string): string {
+  const times = eatsOn(d),
+    n = SNACKS[times],
+    main = times >= 5 ? Object.values(MAIN_SPLIT_MORE) : SLOTS.filter((s) => s !== 'snack').map((s) => MEAL_SPLIT[s]),
+    snack = times >= 5 ? Math.round(250 / n) / 10 : MEAL_SPLIT.snack;
+  return `Aims: your day’s targets split ${[...main, ...Array.from({ length: n }, () => snack)].join(' : ')}.`;
 }

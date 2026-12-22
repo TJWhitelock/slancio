@@ -35,6 +35,10 @@ export const RECIPES = `${LS}recipes`;
 /** Whether a recipe import was live when the server last said (lib/recipestatus.ts): '1' or '0', so the Nutrition
  *  tab's book icon still shows after a reload with no connection. Not a document and never synced. */
 export const RECIPE_LIVE = `${LS}recipelive`;
+/** "Another snack" (food rework PR 8, 22 Dec): per recipe meal type, the largest size seen in the Recipes list when
+ *  every recipe for that meal was at its largest size (lib/largest.ts), so Settings › Nutrition can offer another
+ *  snack. On this phone only, never synced. */
+export const LARGEST = `${LS}largest`;
 /** Plan keys this phone's copy lacked when read, because an older version of the app wrote it, with the values cleaning
  *  filled in (docs.ts): kept until the account's copy has been seen, so they can be taken from it then. */
 export const CARRY = `${LS}carry`;
@@ -65,6 +69,7 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   IDEAS,
   RECIPES,
   RECIPE_LIVE,
+  LARGEST,
   CARRY,
   HELD,
   MYPIC,

@@ -100,7 +100,7 @@ test('per meal: each meal says its aim, no idea or shuffle; the sheet has the ai
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'aimsa@example.com', 'meal');
   await expect(rows(page)).toHaveCount(4);
-  await expect(rows(page).locator('.what')).toHaveText(['Breakfast', 'Lunch', 'Dinner', 'Snack']);
+  await expect(rows(page).locator('.what')).toHaveText(['Breakfast', 'Lunch', 'Snack', 'Dinner']);
   await expect(rows(page).locator('small')).toHaveText([
     'Aim 500 kcal · 30 g protein',
     'Aim 600 kcal · 36 g protein',

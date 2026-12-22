@@ -1,16 +1,17 @@
 // Changes to what was eaten on a day. Every function takes the day it changes and saves it.
 import { uid } from '../../../shared/model/dates.ts';
-import type { MealLog, Mfp, Slot } from '../../../shared/model/types.ts';
+import { kindOf } from '../../../shared/model/defaults.ts';
+import type { DaySlot, MealLog, Mfp } from '../../../shared/model/types.ts';
 import { cfg, editDay, readDay, save, saveDay } from '../docs.ts';
 import { foodTotals, mealFor } from '../plan.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 
-const mealLog = (day: string, s: Slot): MealLog => {
+const mealLog = (day: string, s: DaySlot): MealLog => {
   const m = mealFor(day, s);
   return { id: m.id, n: m.n, kcal: m.kcal, p: m.p, out: !!m.out, done: true };
 };
 /** Ticks or unticks the planned meal. Returns whether it is now eaten. */
-export function toggleMeal(day: string, s: Slot): boolean {
+export function toggleMeal(day: string, s: DaySlot): boolean {
   const r = editDay(day);
   r.meals ??= {};
   const now = !r.meals[s]?.done;
@@ -30,7 +31,7 @@ export interface Ate {
   keep: boolean;
 }
 /** Something other than the plan was eaten. */
-export function saveAte(day: string, s: Slot, o: Ate): Outcome {
+export function saveAte(day: string, s: DaySlot, o: Ate): Outcome {
   const n = o.n.trim();
   if (!n) return refuse('Say what you had');
   const m: MealLog = { id: 'own', n, kcal: o.kcal ?? 0, p: o.p ?? 0, done: true, own: true };
@@ -41,7 +42,7 @@ export function saveAte(day: string, s: Slot, o: Ate): Outcome {
   (editDay(day).meals ??= {})[s] = m;
   saveDay(day);
   if (o.keep) {
-    cfg().meals[s].push({ id: uid(), n, kcal: o.kcal ?? 0, p: o.p ?? 0 });
+    cfg().meals[kindOf(s)].push({ id: uid(), n, kcal: o.kcal ?? 0, p: o.p ?? 0 });
     save('cfg');
   }
   return done;

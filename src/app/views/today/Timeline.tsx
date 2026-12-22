@@ -13,8 +13,8 @@ import {
 } from 'react';
 import { fmtD, hm, today } from '../../../shared/model/dates.ts';
 import { LEAVE_ID, shiftMins, WORK_ID } from '../../../shared/model/work.ts';
-import { CLASS_ID, SLOTN } from '../../../shared/model/defaults.ts';
-import type { Block, Day, Slot } from '../../../shared/model/types.ts';
+import { CLASS_ID } from '../../../shared/model/defaults.ts';
+import type { Block, Day, DaySlot } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { logRoute } from '../../lib/mealweek.ts';
@@ -43,6 +43,7 @@ import { habitLabel, trackingOn, waitingOn } from '../../lib/dated.ts';
 import { blockStudied } from '../../lib/studyplans.ts';
 import { range } from '../../lib/studylog.ts';
 import { mealWhen } from '../../lib/mealtimes.ts';
+import { slotNameOn } from '../../lib/eats.ts';
 
 /** "Until 17:30", or the block's own words for when it is ("After work") when it has no start time. */
 const until = (b: { s?: string; e?: string; txt?: string }): string =>
@@ -696,7 +697,7 @@ function planRow(x: Item, d: string, cls: string): ReactNode | undefined {
     return (
       <PlanRow
         at={when.at ?? ''}
-        label={SLOTN[x.slot]}
+        label={slotNameOn(x.slot, d)}
         {...(!x.done && d < today() ? { sub: 'Not logged' } : {})}
         area="eat"
         done={x.done}
@@ -742,7 +743,7 @@ const macrosFree = (m: { n: string; out?: boolean }): string => (m.out ? 'Eating
  * shuffle, and drawing it reads none of the stored pins, choices or the Meal suggestions switch (all kept as they were).
  */
 export function MealRow(p: {
-  slot: Slot;
+  slot: DaySlot;
   d: string;
   at?: string;
   /** Today's timeline (Phase L3): the part of the day ("Breakfast · morning") and, once had, the time it was had. */
@@ -754,7 +755,7 @@ export function MealRow(p: {
 }): ReactNode {
   const done = readDay(p.d).meals?.[p.slot],
     logged = done?.done ? { ...done } : null,
-    name = SLOTN[p.slot],
+    name = slotNameOn(p.slot, p.d),
     past = p.d < today(),
     // Calories as the day tracked them, not as the plan is now (I-int r3).
     kcal = trackingOn(p.d).kcal,
@@ -763,7 +764,7 @@ export function MealRow(p: {
     // Tracking macros (18 Dec): the day's totals, unless today is logged meal by meal.
     open = (): void =>
       openSheet(logRoute(cfg()) === 'mfp' && macroBy(p.d) === 'day' ? { k: 'mfp' } : { k: 'meal', slot: p.slot });
-  const when = p.part ? mealWhen(p.slot, logged ?? undefined) : null,
+  const when = p.part ? mealWhen(p.slot, logged ?? undefined, name) : null,
     at = when ? (when.at ?? '') : p.at;
   const sub = logged
     ? line(
@@ -819,7 +820,7 @@ function SavedRow({ x, d }: { x: Item; d: string }): ReactNode {
       : x.k === 'extra'
         ? x.x.label
         : x.k === 'meal'
-          ? SLOTN[x.slot]
+          ? slotNameOn(x.slot, d)
           : x.k === 'mfp'
             ? 'The day’s totals'
             : x.k === 'cardio'

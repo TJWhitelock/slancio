@@ -12,6 +12,13 @@ import type { Tint } from './tint.ts';
 export type { DocName, MonthName } from '../limits.ts';
 export type Kind = 'routine' | 'study' | 'gym' | 'optional' | 'note' | 'free';
 export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+/** The day's meal slots (eating times, 22 Dec): the four meal kinds (`snack` the afternoon snack, as logged days have
+ *  it) and the morning and evening snacks of eating 5 or 6 times a day. A day logs by slot; anything about food rather
+ *  than the day (your own options, ideas, recipes) goes by its kind (defaults.ts kindOf), so the plan's `meals` and
+ *  `picks` keep the four kinds. */
+export type DaySlot = Slot | 'amsnack' | 'evesnack';
+/** How many times a day (eating times, 22 Dec): 3, 5 or 6 stored; absent, 4. */
+export type Eats = 3 | 5 | 6;
 /** Colour palettes: two light (Berry, Sage) and two dark (Night, Ocean). The old festive pair loads as Berry or Night. */
 export type Look = 'berry' | 'night' | 'sage' | 'ocean';
 export type Off = 'Holiday' | 'Social event' | 'Sick day';
@@ -188,6 +195,10 @@ export interface Settings extends Record<NumSetting, number> {
   /** Track macros, day to day (owner, 18 Dec): 'meal' logs meal by meal; absent, the day's total. Dated, so a switch
    *  applies from today and a day gone by keeps how it was logged. */
   macroBy?: 'meal';
+  /** Eating times (owner, 22 Dec): how many times a day, 3, 5 or 6 (absent: 4). Dated, so a change applies from the
+   *  day it is made and a day gone by keeps its meal rows and count. The day's meal rows, their aims and reminders
+   *  follow it (defaults.ts slotsFor). */
+  eats?: Eats;
   /** Phase L5: the study timer starts in 25/5 mode (25 minutes of study, 5 of break) when on. */
   pom?: true;
   /** Phase L6: the diet type (Vegetarian, Vegan, Pescatarian, Anything). Dated: a change applies from today. Plans from
@@ -429,8 +440,8 @@ export interface Run {
 }
 export interface Day {
   t?: Record<string, Tick>;
-  meals?: Partial<Record<Slot, MealLog>>;
-  pick?: Partial<Record<Slot, string>>;
+  meals?: Partial<Record<DaySlot, MealLog>>;
+  pick?: Partial<Record<DaySlot, string>>;
   extra?: Extra[];
   /** A block skipped (to: '') or moved just this week (to: the day). `plan` marks a skip the plan made, not the person
    *  (Phase I): 'next', a new workout that starts next week; 'aside', a rest day's own workout set aside. */

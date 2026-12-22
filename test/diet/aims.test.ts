@@ -126,7 +126,7 @@ describe('aimsOn and its words', () => {
     const a = aimsOn(WED, 'lunch');
     expect(a).toEqual({ kcal: 600, protein: 30 });
     expect(a && aimLine(a)).toBe('Aim 600 kcal · 30 g protein');
-    expect(aimsFoot()).toBe('Aims: your day’s targets split 25 : 30 : 35 : 10.');
+    expect(aimsFoot(WED)).toBe('Aims: your day’s targets split 25 : 30 : 35 : 10.');
   });
   it('calories not tracked: protein only', () => {
     plan((c) => {
@@ -145,7 +145,7 @@ describe('aimsOn and its words', () => {
     setEatingTimes(3);
     expect(aimsOn(WED, 'snack')).toBeNull();
     expect(aimsOn(WED, 'breakfast')).toEqual({ kcal: 556, protein: 28 });
-    expect(aimsFoot()).toBe('Aims: your day’s targets split 25 : 30 : 35.');
+    expect(aimsFoot(WED)).toBe('Aims: your day’s targets split 25 : 30 : 35.');
   });
   it('"Tick it’s done": no aims (no macros in that mode)', () => {
     plan((c) => {
@@ -161,8 +161,8 @@ describe('the Nutrition tab’s meals', () => {
     expect(rows(h)).toEqual([
       'Breakfast Aim 500 kcal · 25 g protein',
       'Lunch Aim 600 kcal · 30 g protein',
-      'Dinner Aim 700 kcal · 35 g protein',
       'Snack Aim 200 kcal · 10 g protein',
+      'Dinner Aim 700 kcal · 35 g protein',
     ]);
     expect(h).not.toContain('Another idea for');
     expect(h).not.toContain('class="iconbtn shuf"');
@@ -180,14 +180,13 @@ describe('the Nutrition tab’s meals', () => {
     for (const s of ['breakfast', 'lunch', 'dinner', 'snack'] as const) A.logAte(s, { n: 'Soup', kcal: 300, p: 20 });
     expect(text(html('Food'))).not.toContain('Aims:');
   });
-  it('3 a day: the snack row stays, with no aim', () => {
+  it('3 a day: no snack row (eating times, Q8)', () => {
     setEatingTimes(3);
     const h = html('Food');
     expect(rows(h)).toEqual([
       'Breakfast Aim 556 kcal · 28 g protein',
       'Lunch Aim 667 kcal · 33 g protein',
       'Dinner Aim 778 kcal · 39 g protein',
-      'Snack · not logged yet',
     ]);
     expect(text(h)).toContain('Aims: your day’s targets split 25 : 30 : 35.');
   });
@@ -197,8 +196,8 @@ describe('the Nutrition tab’s meals', () => {
     expect(rows(h)).toEqual([
       'Breakfast · not logged',
       'Lunch · not logged',
-      'Dinner · not logged',
       'Snack · not logged',
+      'Dinner · not logged',
     ]);
     expect(text(h)).not.toContain('Aim');
   });
@@ -213,8 +212,8 @@ describe('the Nutrition tab’s meals', () => {
       ['', 'kcal', 'Protein'],
       ['Breakfast', '500', '25 g'],
       ['Lunch', '600', '30 g'],
-      ['Dinner', '700', '35 g'],
       ['Snack', '200', '10 g'],
+      ['Dinner', '700', '35 g'],
     ]);
     expect(rows(h)).toEqual([]);
   });
@@ -239,8 +238,8 @@ describe('the Nutrition tab’s meals', () => {
     expect(rows(h)).toEqual([
       'Breakfast · not logged yet',
       'Lunch · not logged yet',
-      'Dinner · not logged yet',
       'Snack · not logged yet',
+      'Dinner · not logged yet',
     ]);
     expect(text(h)).not.toContain('Aim');
     expect(h).not.toContain('Another idea for');
@@ -325,16 +324,16 @@ describe('a meal set to "Eating out" before this release', () => {
     expect(rows(html('Food'))).toEqual([
       'Breakfast Aim 500 kcal · 25 g protein',
       'Lunch Aim 600 kcal · 30 g protein',
-      'Dinner Aim 700 kcal · 35 g protein',
       'Snack Aim 200 kcal · 10 g protein',
+      'Dinner Aim 700 kcal · 35 g protein',
     ]);
     setUi({ date: THU });
     const h = html('Food', { day: true });
     expect(rows(h)).toEqual([
       'Breakfast Aim 500 kcal · 25 g protein',
       'Lunch Aim 600 kcal · 30 g protein',
-      'Dinner Aim 700 kcal · 35 g protein',
       'Snack Aim 200 kcal · 10 g protein',
+      'Dinner Aim 700 kcal · 35 g protein',
     ]);
     expect(text(h)).not.toContain('Eating out');
   });
@@ -347,7 +346,7 @@ describe('a meal set to "Eating out" before this release', () => {
     );
     A.saveIdeaPrefs({ ...ideaPrefs(), pins: [{ ...OUT_PIN, days: [...OUT_PIN.days] }] });
     localStorage.setItem(IDEAS, CHOICES);
-    expect(table(html('Food')).map((r) => r[0])).toEqual(['', 'Breakfast', 'Lunch', 'Dinner', 'Snack']);
+    expect(table(html('Food')).map((r) => r[0])).toEqual(['', 'Breakfast', 'Lunch', 'Snack', 'Dinner']);
   });
   it('today’s sheet: the aim, Recent and Type what you had, and both log; the stored eating out is kept', () => {
     for (const [slot, aim] of [
@@ -365,7 +364,7 @@ describe('a meal set to "Eating out" before this release', () => {
     expect(A.logAte('dinner', { n: 'Bean chilli', kcal: 650, p: 30 })).toBe(true);
     const r = rows(html('Food'));
     expect(r[1]).toBe('Tuna jacket potato Lunch · 520 kcal · 34 g protein');
-    expect(r[2]).toBe('Bean chilli Dinner · 650 kcal · 30 g protein');
+    expect(r[3]).toBe('Bean chilli Dinner · 650 kcal · 30 g protein');
     // Nothing stored about eating out is taken away: the pin and the saved choices stay as they were.
     expect(ideaPrefs().pins).toEqual([OUT_PIN]);
     const kept = JSON.parse(localStorage.getItem(IDEAS) ?? '{}') as { days: Record<string, { out?: string[] }> };
@@ -385,8 +384,8 @@ describe('a meal set to "Eating out" before this release', () => {
     expect(rows(html('Food', { day: true }))).toEqual([
       'Breakfast · not logged',
       'Tuna jacket potato Lunch · 520 kcal · 34 g protein',
-      'Dinner · not logged',
       'Snack · not logged',
+      'Dinner · not logged',
     ]);
   });
 });

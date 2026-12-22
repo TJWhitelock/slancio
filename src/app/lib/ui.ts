@@ -2,7 +2,7 @@
 // None of this is the person's data, and only which sections are open is kept between visits.
 import { addD, today, wkStart } from '../../shared/model/dates.ts';
 import type { MacKey } from '../../shared/model/defaults.ts';
-import type { HabitWhen, NumSetting, Slot } from '../../shared/model/types.ts';
+import type { DaySlot, HabitWhen, NumSetting, Slot } from '../../shared/model/types.ts';
 import type { Answers, SplitId } from '../../shared/model/trainer.ts';
 import { emit } from './events.ts';
 import type { Range } from './stats.ts';
@@ -83,7 +83,7 @@ export type Sheet =
   /** "My physio's exercises" (21 Dec): an entry's sheet, adding (null) or changing one, and an entry's hold timer. */
   | { k: 'physio' | 'physioHold'; id: string }
   | { k: 'physioEdit'; id: string | null }
-  | { k: 'meal' | 'ate'; slot: Slot }
+  | { k: 'meal' | 'ate'; slot: DaySlot }
   /** The exercise at position i in the workout being edited. */
   | { k: 'exercise'; i: number }
   /** The picker (a calendar, a list of choices) of field `id` on a page: set-up, the study timer. */
@@ -129,7 +129,7 @@ export type Sheet =
   | { k: 'recipeFilters' }
   /** Log it (food rework PR 3, 22 Dec): the recipe on screen, at size `pct`, logged to one of today's meals (`meal`
    *  first). */
-  | { k: 'logRecipe'; code: string; meal: Slot; pct: number }
+  | { k: 'logRecipe'; code: string; meal: DaySlot; pct: number }
   /** Phase L4, "Your own" split: the library to add to day `day`, a day's name, and moving exercise `i` to another
    *  day or taking it out (the button way of dragging). */
   | { k: 'ownAdd' | 'ownDay'; day: string }

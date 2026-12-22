@@ -4,7 +4,7 @@
 import { cleanKit, EXERCISES, type Level } from './library.ts';
 import { isMonthName } from '../limits.ts';
 import { iso, pd, uid } from './dates.ts';
-import { KINDS, LOOKS, MAX_EXTRA, OFFS, SLOTS, defaultCfg } from './defaults.ts';
+import { ALL_SLOTS, KINDS, LOOKS, MAX_EXTRA, OFFS, SLOTS, defaultCfg } from './defaults.ts';
 import { ALLERGENS, cleanPrefs } from './prefs.ts';
 import { cleanTint } from './tint.ts';
 import { cleanHistory } from './history.ts';
@@ -450,6 +450,9 @@ export function cleanCfg(raw: unknown): Cfg {
   else delete st.studyMonth;
   if (s.macroBy === 'meal') st.macroBy = 'meal';
   else delete st.macroBy;
+  // Eating times (22 Dec): 3, 5 or 6 stored; 4 (and anything else) is the default, so nothing is stored.
+  if (s.eats === 3 || s.eats === 5 || s.eats === 6) st.eats = s.eats;
+  else delete st.eats;
   if (s.pom === true) st.pom = true;
   // Phase L3: the work hours, when stored (absent: the weekly plan's own "Work" blocks are the work).
   const work = cleanWork(s.work);
@@ -637,7 +640,8 @@ export function cleanDay(raw: unknown): Day {
     }
   }
   const ml = asObject(r.meals);
-  for (const sl of SLOTS) {
+  // Every slot a day may hold (eating times, 22 Dec): a snack logged at 5 or 6 a day is kept whatever the day's count.
+  for (const sl of ALL_SLOTS) {
     if (!own(ml, sl)) continue;
     const m = asObject(ml[sl]);
     const q: MealLog = {
@@ -658,7 +662,7 @@ export function cleanDay(raw: unknown): Day {
     (o.meals ??= {})[sl] = q;
   }
   const pk = asObject(r.pick);
-  for (const sl of SLOTS) {
+  for (const sl of ALL_SLOTS) {
     const v = pk[sl] === 'out' ? 'out' : cleanId(pk[sl]);
     if (v) (o.pick ??= {})[sl] = v;
   }

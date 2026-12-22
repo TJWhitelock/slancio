@@ -151,6 +151,7 @@ describe('the stored name and set-up state', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'setup.food',
       'setup.past',
       'setup.flow',
@@ -162,7 +163,7 @@ describe('the stored name and set-up state', () => {
       'goal.6b',
       'own.sport',
     ]);
-    expect(FMT).toBe(30);
+    expect(FMT).toBe(31);
     const back = cleanCfg(carryForward('cfg', old, s, unknownTo('cfg', 6)));
     expect(back.settings.name).toBe('Sam');
     expect(back.settings.setup).toEqual(ALL);

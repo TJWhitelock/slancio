@@ -45,12 +45,13 @@ describe('cleaning keeps it', () => {
 
 describe('format 25', () => {
   it('a format 24 save can’t know the list or the ticks', () => {
-    expect(FMT).toBe(30);
+    expect(FMT).toBe(31);
     expect(unknownTo('cfg', 24)).toEqual([
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'goal.more',
       'goal.6b',
       'own.sport',
@@ -61,15 +62,17 @@ describe('format 25', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
       'goal.more',
       'goal.6b',
       'own.sport',
     ]);
     // A month's format 30 key (a day's swap to a Team or Racket sport exercise) comes after the ticks.
-    expect(unknownTo('m-2026-12', 24)).toEqual(['px', 'gym.swap.sport']);
-    expect(unknownTo('m-2026-12', 25)).toEqual(['gym.swap.sport']);
+    expect(unknownTo('m-2026-12', 24)).toEqual(['px', 'gym.swap.sport', 'meals.more']);
+    expect(unknownTo('m-2026-12', 25)).toEqual(['gym.swap.sport', 'meals.more']);
     expect(needsStored('cfg', 24)).toBe(true);
-    expect(needsStored('m-2026-12', 30)).toBe(false);
+    expect(needsStored('m-2026-12', 30)).toBe(true);
+    expect(needsStored('m-2026-12', 31)).toBe(false);
   });
   it('an older app’s save keeps the stored list; a save from this version is taken as it is', () => {
     const s = withPhysio() as unknown as Loose,

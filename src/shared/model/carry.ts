@@ -72,7 +72,12 @@
 //   put back as format 24's swaps to the home kit are (`gym.swap.sport`, SPORT_IDS). Its cleanOwn (ownsplit.ts) drops
 //   them from "Your own" the same way (its workouts keep any id): a Your own saved back as the stored one with exactly
 //   those exercises taken out gets the stored one back (`own.sport`, review 22 Dec). Nothing new is stored on the
-//   plan. (The food model's next change takes 31.)
+//   plan.
+// - 31: eating times (22 Dec): how many times a day (`eats`: 3, 5 or 6), dated as macroBy is, so an older app keeps
+//   the setting and its history entries when it saves; and on a day, the morning and evening snacks' logs and picks
+//   (`meals.amsnack`, `meals.evesnack`, `pick.amsnack`, `pick.evesnack`), which an older app's cleaning drops. It
+//   can't show those slots, so it never removed them on purpose: they are put back where its save lacks them. Days
+//   compacted already keep the meal count they had (frozen in the ledger), so no ledger part.
 //
 // A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
 // against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently
@@ -104,7 +109,7 @@ import type { Cfg } from './types.ts';
 import { cleanCfg, cleanDoc, cleanSetup } from './validate.ts';
 
 /** The format this version writes with every save (and with this phone's copy of each document). */
-export const FMT = 30;
+export const FMT = 31;
 /** The formats that introduced what is carried. */
 export const FMT_I = 1,
   FMT_L4 = 4,
@@ -137,7 +142,9 @@ export const FMT_I = 1,
   // Race plans 6b: walk breaks, a recent time, the marathon's long run, steps in hard sessions, ride and swim goals.
   FMT_6B = 29,
   // Team and Racket sport: a day's swap to one of the library's new exercises.
-  FMT_TEAM = 30;
+  FMT_TEAM = 30,
+  // Eating times: how many times a day (dated) and a day's morning and evening snacks.
+  FMT_EATS = 31;
 /** The highest format a save may claim (anything above is junk, read as no format). */
 const FMT_MAX = 1000;
 
@@ -208,6 +215,8 @@ export const OWNED: readonly Owned[] = [
   // Stretch at the end of sessions (21 Dec, format 27): the size and the tick answer, kept when an older app saves.
   set('stretchEnd', FMT_STRETCH),
   set('stretchTick', FMT_STRETCH),
+  // Eating times (22 Dec, format 31), dated: the days gone by keep their meal rows.
+  set('eats', FMT_EATS, { dated: true }),
 ];
 /** Parts of the plan's items later versions own, carried where the same item comes back without them: the look (a
  *  festive one read as the default by the production app), a meal option's allergens and "none of these" (same id and
@@ -259,7 +268,11 @@ export const OWNED_DAY: readonly { k: string; since: number }[] = [
   { k: 'gym.swap', since: FMT_KIT },
   { k: 'px', since: FMT_PHYSIO },
   { k: 'gym.swap.sport', since: FMT_TEAM },
+  // Eating times (format 31): the morning and evening snacks' logs and picks.
+  { k: 'meals.more', since: FMT_EATS },
 ];
+/** The slots format 31 added to a day (eating 5 or 6 times a day). */
+const MORE_SLOTS = ['amsnack', 'evesnack'] as const;
 /** The exercises format 30 added to the library (Team and Racket sport, 22 Dec). An app before it drops a day's swap
  *  to one of them when it saves (its cleaning keeps only ids it knows), so the stored swap is put back. sidesup and
  *  bander are home only, so format 24's own carry covers their swaps from older saves too. Its cleanOwn drops them
@@ -732,7 +745,7 @@ function carryHistory(
   return JSON.stringify(out).length <= MAX_HISTORY_BYTES ? out : null;
 }
 
-const SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+const SLOTS = ['breakfast', 'amsnack', 'lunch', 'snack', 'dinner', 'evesnack'] as const;
 function carryMonth(incoming: Obj, stored: Obj, keys: readonly string[]): Obj {
   const has = (k: string): boolean => keys.includes(k),
     mealKeys = OWNED_MEAL.filter((o) => has(o.k)).map((o) => o.k);
@@ -758,6 +771,18 @@ function carryMonth(incoming: Obj, stored: Obj, keys: readonly string[]): Obj {
       edit(d).cardio = copy(was.cardio);
     // The physio list's ticks (format 25): likewise.
     if (has('px') && !Object.hasOwn(day, 'px') && Object.hasOwn(was, 'px') && small(was.px)) edit(d).px = copy(was.px);
+    // Eating times (format 31): the morning and evening snacks, which a save that can't know them never removed.
+    if (has('meals.more'))
+      for (const f of ['meals', 'pick'] as const) {
+        const o = was[f];
+        if (!isObj(o)) continue;
+        const cur = isObj(day[f]) ? (day[f] as Obj) : {},
+          add = MORE_SLOTS.filter((sl) => Object.hasOwn(o, sl) && !Object.hasOwn(cur, sl) && small(o[sl]));
+        if (!add.length) continue;
+        const nd = edit(d),
+          now = isObj(nd[f]) ? (nd[f] as Obj) : {};
+        nd[f] = { ...now, ...Object.fromEntries(add.map((sl) => [sl, copy(o[sl])])) };
+      }
     // A tick's plan and real times (L5): the same tick, of the same kind and minutes, saved again without them.
     if (has('tick') && isObj(day.t) && isObj(was.t)) {
       let t: Obj | null = null;

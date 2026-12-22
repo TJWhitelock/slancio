@@ -437,3 +437,31 @@ describe('tracking macros meal by meal survives compaction (18 Dec)', () => {
     expect([byMeal, byDay].map((d) => [macroBy(d), stable(dated.dayCounts(d))])).toEqual(was);
   });
 });
+
+describe('eating times survive compaction (22 Dec)', () => {
+  it('a day at 5 a day and a day at 4 keep their meal counts once frozen, and after save and load', () => {
+    const snack = { id: 'own', n: 'Apple', kcal: 95, p: 1, done: true, own: true },
+      atFive = addD(MON, 3),
+      atFour = addD(MON, 10);
+    useHistory({
+      edits: [
+        [0, (c) => void (c.settings.track.food = 'meals')],
+        [2, (c) => void (c.settings.eats = 5)],
+        [9, (c) => void delete c.settings.eats],
+      ],
+      days: { [atFive]: { meals: { amsnack: snack } }, [atFour]: { meals: { lunch: snack } } },
+    });
+    const was = [atFive, atFour].map((d) => stable(dated.dayCounts(d)));
+    expect([atFive, atFour].map((d) => dated.dayCounts(d).meals)).toEqual([
+      { done: 1, total: 5 },
+      { done: 1, total: 4 },
+    ]);
+    const today = addD(MON, 60);
+    setCfg(compactHistory(cfg(), dated.ledgerJudge(today), { from: MON, today, target: 0 }));
+    expect((ledgerOf(cfg())?.until ?? '') > atFour).toBe(true);
+    expect([atFive, atFour].map((d) => stable(dated.dayCounts(d)))).toEqual(was);
+    expect(dated.recordTimeline(atFive).some((x) => x.k === 'meal' && x.slot === 'amsnack')).toBe(true);
+    setCfg(cleanCfg(JSON.parse(JSON.stringify(cfg()))));
+    expect([atFive, atFour].map((d) => stable(dated.dayCounts(d)))).toEqual(was);
+  });
+});
