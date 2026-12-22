@@ -59,8 +59,8 @@ export function Privacy(): ReactNode {
         </small>
         <h2>My physio’s exercises, if you add them</h2>
         <small>
-          The exercises, notes and ticks you add, kept on your account. They are left out of Export my profile, and
-          never in a share card, the feed, a spreadsheet, a calendar file or a notification. A full backup keeps them.
+          The exercises, notes and ticks you add, kept on your account. Never in a share card, the feed, a spreadsheet,
+          a calendar file or a notification.
         </small>
         <h2>Notifications, if you switch them on</h2>
         <small>

@@ -4,7 +4,7 @@ A private, phone-first daily planner for training, food and study. It is built w
 
 - **Login with two-factor** comes from Cloudflare Access, which sits in front of everything.
 - **The server** (a Cloudflare Worker) checks that login again on every request, then serves the app or the signed-in person's data.
-- **Each person has their own account.** It starts blank, and on first sign-in they either **import a profile** file or **set up a plan** in a two-minute guided setup. Nobody can see anyone else's data.
+- **Each person has their own account.** It starts blank, and on first sign-in they **set up a plan** in a two-minute guided setup. Nobody can see anyone else's data.
 - **Data is stored** in a Cloudflare D1 database, so it follows each person to any device. The phone also keeps an offline copy.
 
 Until its settings are filled in, the site refuses all visitors. If a setting is missing or wrong, it stays locked, not open.

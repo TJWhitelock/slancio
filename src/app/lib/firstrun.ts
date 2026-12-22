@@ -94,7 +94,7 @@ export async function finishFirstRun(
     saveProfile: typeof saveProfile;
     savePic: typeof savePic;
     makePic: typeof makePic;
-    /** The Friends profile already there (a second phone, after Restore): not saved again unchanged. */
+    /** The Friends profile already there (a second phone): not saved again unchanged. */
     me?: { handle: string; name: string } | null;
   } = { saveProfile, savePic, makePic },
 ): Promise<true | Problem> {

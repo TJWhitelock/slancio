@@ -104,7 +104,7 @@ log) and `GET /api/recipes/:code`. Each reads the live import through the pointe
 | `off`, `period`, `w`, `brisk`, `hab` | Day off, period, weight in kg, brisk minutes, habits ticked |
 
 Stored field names are short and some are historical (`pilates` is the class, whatever it is called;
-the `plantracker:` storage prefix and `plan-tracker` file tag). They are kept so existing data still loads. In code they are reached through named constants (`CLASS_ID`, `LS`) and descriptive functions.
+and the `plantracker:` storage prefix). They are kept so data already on phones still loads. In code they are reached through named constants (`CLASS_ID`, `LS`) and descriptive functions.
 
 ## Files
 

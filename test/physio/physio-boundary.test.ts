@@ -1,8 +1,7 @@
 // "My physio's exercises" is never coached and never shared (owner, 21 Dec; agreed rules "My physio's exercises" and
 // "Privacy"). Nothing that coaches, plans or suggests reads the list or its ticks: the coach's cards, easier weeks and
 // tapers, goal plans, the split builder, "Suggest a week". Nothing that leaves the phone or another person sees reads
-// them either: share cards, the feed, Export my profile (it drops the list: physio-store.test.ts), spreadsheets, the
-// calendar file, notifications. Nor does anything that judges a day. Walked through the imports, then checked by what
+// them either: share cards, the feed, spreadsheets, the calendar file, notifications. Nor does anything that judges a day. Walked through the imports, then checked by what
 // each gives with and without a list. Made-up data only.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
@@ -163,7 +162,7 @@ describe('the same with or without a list', () => {
 });
 
 describe('Settings › Your data › Privacy says so', () => {
-  it('one short part: kept on the account, never shared, left out of Export my profile', async () => {
+  it('one short part: kept on the account, never shared', async () => {
     loadDocs();
     const { createElement } = await import('react'),
       { renderToStaticMarkup } = await import('react-dom/server'),
@@ -172,7 +171,7 @@ describe('Settings › Your data › Privacy says so', () => {
     const h = renderToStaticMarkup(createElement(m.Privacy as () => null));
     expect(h).toContain('My physio’s exercises, if you add them');
     expect(h).toContain(
-      'The exercises, notes and ticks you add, kept on your account. They are left out of Export my profile, and never in a share card, the feed, a spreadsheet, a calendar file or a notification. A full backup keeps them.',
+      'The exercises, notes and ticks you add, kept on your account. Never in a share card, the feed, a spreadsheet, a calendar file or a notification.',
     );
   });
 });

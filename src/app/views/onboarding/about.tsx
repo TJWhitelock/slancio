@@ -243,7 +243,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
     offline = sync === 'offline' || (!social.loaded && !!social.failed),
     needHandle = !paused && !offline,
     me = social.loaded && !social.paused ? social.me : null;
-  // Already on Friends (a second phone, or after Restore): the profile as it is.
+  // Already on Friends (a second phone): the profile as it is.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the profile arrives
   useEffect(() => {
     if (!me) return;
