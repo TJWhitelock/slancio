@@ -395,42 +395,63 @@ function AimTable({ d }: { d: string }): ReactNode {
   });
   if (!list.length) return null;
   const kcal = list.some((x) => x.a.kcal !== null),
-    protein = list.some((x) => x.a.protein !== null);
+    protein = list.some((x) => x.a.protein !== null),
+    cols = Number(kcal) + Number(protein);
   return (
     <section className="tsec" aria-labelledby="ap-h">
       <div className="secth">
         <h2 id="ap-h">Aim per meal</h2>
       </div>
-      <div className="surf">
-        {/* At 320 px with very large text the table scrolls in its card; the page never does. */}
-        <div className="scroll">
-          <table className="aims" aria-labelledby="ap-h">
-            <thead>
-              <tr>
-                <td />
+      {/* At 320 px with very large text each meal's name goes above its figures (CSS, by the card's width), so the
+          table always fits its card and nothing scrolls. The roles keep it a table to screen readers when the rows are
+          laid out that way (Safari drops a table's own roles once its display changes). */}
+      <div className="surf aimsbox">
+        {/* biome-ignore lint/a11y/noRedundantRoles: kept when the narrow layout changes the table's display */}
+        <table className="aims" role="table" aria-labelledby="ap-h" style={{ '--cols': cols } as CSSProperties}>
+          {/* biome-ignore lint/a11y/noRedundantRoles: as above */}
+          <thead role="rowgroup">
+            {/* biome-ignore lint/a11y/noRedundantRoles: as above */}
+            <tr role="row">
+              <td />
+              {kcal ? (
+                // biome-ignore lint/a11y/noRedundantRoles: as above
+                <th scope="col" role="columnheader" className="r">
+                  kcal
+                </th>
+              ) : null}
+              {protein ? (
+                // biome-ignore lint/a11y/noRedundantRoles: as above
+                <th scope="col" role="columnheader" className="r">
+                  Protein
+                </th>
+              ) : null}
+            </tr>
+          </thead>
+          {/* biome-ignore lint/a11y/noRedundantRoles: as above */}
+          <tbody role="rowgroup">
+            {list.map(({ sl, a }) => (
+              // biome-ignore lint/a11y/noRedundantRoles: as above
+              <tr key={sl} role="row">
+                {/* biome-ignore lint/a11y/noRedundantRoles: as above */}
+                <th scope="row" role="rowheader">
+                  {SLOTN[sl]}
+                </th>
                 {kcal ? (
-                  <th scope="col" className="r">
-                    kcal
-                  </th>
+                  // biome-ignore lint/a11y/noRedundantRoles: as above
+                  <td role="cell" className="r num">
+                    {a.kcal ?? ''}
+                  </td>
                 ) : null}
                 {protein ? (
-                  <th scope="col" className="r">
-                    Protein
-                  </th>
+                  // biome-ignore lint/a11y/noRedundantRoles: as above
+                  <td role="cell" className="r num">
+                    {a.protein !== null ? `${a.protein} g` : ''}
+                  </td>
                 ) : null}
               </tr>
-            </thead>
-            <tbody>
-              {list.map(({ sl, a }) => (
-                <tr key={sl}>
-                  <th scope="row">{SLOTN[sl]}</th>
-                  {kcal ? <td className="r num">{a.kcal ?? ''}</td> : null}
-                  {protein ? <td className="r num">{a.protein !== null ? `${a.protein} g` : ''}</td> : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
       </div>
     </section>
   );
