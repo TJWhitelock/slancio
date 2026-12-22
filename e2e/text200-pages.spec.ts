@@ -255,6 +255,15 @@ test('at 320px with 200% text, headings, their actions and the choices keep whol
     expect.soft(await split(page, '#app .secth > *'), `${h} headings`).toEqual([]);
     expect.soft(await split(page, '#app .seg button'), `${h} choices`).toEqual([]);
   }
+  // A box beside something (Today's ring, an accordion's count, a list's bullets) gives way before a word breaks.
+  for (const [h, sel] of [
+    ['#today', '#app .herotext'],
+    ['#exercise/own', '#app .acch .tt'],
+    ['#feed', '#app .frwhat li'],
+  ] as const) {
+    await visit(page, h);
+    expect.soft(await split(page, sel), `${h} ${sel}`).toEqual([]);
+  }
   // The choices go one per row, each 44 px, the chosen one filled.
   await visit(page, '#more/exercise');
   const stretch = page.getByRole('radiogroup', { name: 'Stretch at the end of sessions?' });
