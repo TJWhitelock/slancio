@@ -252,10 +252,15 @@ const FIG_LABEL: Record<Figure['key'], string> = {
   fibre: 'fibre',
   salt: 'salt',
 };
-function gramsText(key: Figure['key'], g: number): string {
-  if (key === 'kcal') return String(Math.round(g));
-  if (key === 'salt') return `${Math.round(g * 10) / 10} g`;
-  return `${g >= 10 ? Math.round(g) : Math.round(g * 10) / 10} g`;
+/** A figure as the page shows it: whole kcal, salt to 0.1 g, other grams whole from 10 g. */
+export function gramsText(key: Figure['key'], g: number): string {
+  return key === 'kcal' ? String(gramsShown(key, g)) : `${gramsShown(key, g)} g`;
+}
+/** A figure as the page shows it, as a number: whole calories, salt to a tenth, grams whole from 10 g. */
+export function gramsShown(key: Figure['key'], g: number): number {
+  if (key === 'kcal') return Math.round(g);
+  if (key === 'salt' || g < 10) return Math.round(g * 10) / 10;
+  return Math.round(g);
 }
 export function figures(s: Size, kcalOn = caloriesOn()): Figure[] {
   const keys: Figure['key'][] = ['kcal', 'protein', 'carbohydrate', 'fat', 'fibre', 'salt'];

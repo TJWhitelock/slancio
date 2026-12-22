@@ -205,9 +205,9 @@ describe('Settings › Nutrition, one page', () => {
   });
 });
 
-// Until the cookbook (PR 3) and the old meal-idea screens' removal (PR 4): Tick it's done still has Meal ideas,
-// ready-made weeks and shopping, steered by pins, foods to leave out and the meal options. Their pages stay, opened
-// from Meal ideas only (not from Settings or the Nutrition tab).
+// Until the old meal-idea screens' removal (PR 4): Meal ideas, ready-made weeks and shopping keep their code, steered
+// by pins, foods to leave out and the meal options, though since the cookbook (PR 3) nothing opens Meal ideas or the
+// shopping list (their addresses open Recipes). Meals and Meal preferences keep their pages (Today's check opens Meals).
 describe('the old meal-idea pages, from Meal ideas only', () => {
   const ideasPage = (): string => {
     setUi({ settings: true, morePage: 'mealplan' });
@@ -268,15 +268,15 @@ describe('the old meal-idea pages, from Meal ideas only', () => {
     expect(sh).toContain('Switch them on in Meal ideas.');
     expect(sh).not.toContain('Settings › Nutrition');
   });
-  it('with suggestions off, Meal ideas stays in the top bar, and its Recipes row shows once an import is live', async () => {
+  it('the cookbook (PR 3): the top bar has Recipes once an import is live, meal suggestions on or off; no Meal ideas', async () => {
     useDocs();
     A.setMealSuggestions(false);
-    expect(shortcutsFor('food').map((x) => x.label)).toEqual(['Meal ideas']);
-    expect(ideasPage()).not.toContain('page-recipes');
+    await live(false);
+    expect(shortcutsFor('food').map((x) => x.label)).toEqual([]);
     await live(true);
-    expect(ideasPage()).toContain('data-opener="page-recipes"');
+    expect(shortcutsFor('food').map((x) => x.label)).toEqual(['Recipes']);
     A.setMealSuggestions(true);
-    expect(shortcutsFor('food').map((x) => x.label)).toEqual(['Shopping list', 'Meal ideas']);
+    expect(shortcutsFor('food').map((x) => x.label)).toEqual(['Recipes']);
   });
   it('the ready-made weeks’ words point to where the answers are', () => {
     const milky = MEAL_LIBRARY.find((x) => x.allergens.includes('milk'));
@@ -324,11 +324,10 @@ describe('the old meal-idea pages, from Meal ideas only', () => {
     expect(meals).toContain('Pinned favourites, foods to leave out, budget');
     expect(meals).not.toContain('foods to leave out, allergies');
   });
-  it('Today’s check of starter meals opens the Meals editor', () => {
+  it('Today’s check opens no Meals editor (food rework PR 3: its options change nothing on screen)', () => {
     useDocs();
-    const m = checkItems().find((x) => x.k === 'meals');
-    expect(m?.page).toBe('meals');
-    expect(PAGES[m?.page ?? '']).toBe('Meals');
+    expect(checkItems().some((x) => x.page === 'meals' || x.page === 'mealprefs')).toBe(false);
+    expect(PAGES.meals).toBe('Meals');
   });
 });
 

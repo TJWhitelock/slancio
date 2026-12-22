@@ -1,5 +1,6 @@
-// The recipe page and Add to a day (P5, 21 Dec) and the shopping list's recipes (P6): the choices (version 4, a recipe
-// per meal), what adding replaces and says first, Undo, the recipe as the meal's idea (offline, from this phone's
+// The recipe page and Add to a day (P5, 21 Dec; its sheet is Log it since food rework PR 3, test/recipes/logit.test.ts)
+// and the shopping list's recipes (P6): the choices (version 4, a recipe per meal, still read until PR 5), what adding
+// replaces and says first, Undo, the recipe as the meal's idea (offline, from this phone's
 // copy), logging its figures, the phone's store of recipes (capped and pruned), the size picked for your portion with
 // the same rules as the list, the page's words, and the shopping list merging recipe ingredients into whole packs.
 // Made-up people and recipes only (the made-up export).
@@ -362,13 +363,10 @@ describe('the recipe page', () => {
       1,
     );
   });
-  it('the sheet’s words: where it goes, what it replaces, and Undo’s message', () => {
-    expect(RECIPE_WORDS.addTo('Tuesday’s dinner')).toBe('Add to Tuesday’s dinner');
-    expect(RECIPE_WORDS.added('today’s dinner')).toBe('Added to today’s dinner');
-    expect(RECIPE_WORDS.onlyThis('Three-bean chilli', 'Saturday')).toBe('Three-bean chilli, for this Saturday only.');
-    expect(RECIPE_WORDS.loggedLine('dinner', 'today', 'Cheese omelette')).toBe(
-      'You logged dinner today: Cheese omelette. Adding keeps that log; the recipe becomes the idea only.',
-    );
+  it('Log it’s words (food rework PR 3): where it goes and what it replaces', () => {
+    expect(RECIPE_WORDS.logIt).toBe('Log it');
+    expect(RECIPE_WORDS.logAs('today’s dinner')).toBe('Log as today’s dinner');
+    expect(RECIPE_WORDS.replaces('Cheese omelette')).toBe('Replaces Cheese omelette.');
   });
 });
 

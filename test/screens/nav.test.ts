@@ -55,15 +55,7 @@ describe('addresses', () => {
     expect(hashOf({ tab: 'food', settings: false, morePage: null })).toBe('#diet');
     expect(hashOf({ tab: 'food', settings: true, morePage: null })).toBe('#more');
     expect(hashOf({ tab: 'food', settings: true, morePage: 'habits' })).toBe('#more/habits');
-    for (const h of [
-      '#today',
-      '#exercise',
-      '#workout',
-      '#more',
-      '#more/habits',
-      '#diet/shopping',
-      '#more/appearance',
-    ]) {
+    for (const h of ['#today', '#exercise', '#workout', '#more', '#more/habits', '#diet/recipes', '#more/appearance']) {
       const r = parseHash(h);
       expect(hashOf({ tab: 'today', settings: false, morePage: null, ...r }), h).toBe(h);
     }
@@ -82,32 +74,31 @@ describe('addresses', () => {
 });
 
 describe('Phase F: features live in their tabs, and the old addresses still open them', () => {
-  it('opens Pick a programme from Train, and meal ideas and the shopping list from Eat', () => {
+  it('opens Pick a programme from Train, and Recipes from Eat (meal ideas and the shopping list: the cookbook, 22 Dec)', () => {
     expect(parseHash('#gym/programme')).toEqual({ tab: 'gym', settings: true, morePage: 'programme' });
-    expect(parseHash('#food/ideas')).toEqual({ tab: 'food', settings: true, morePage: 'mealplan' });
-    expect(parseHash('#food/shopping')).toEqual({ tab: 'food', settings: true, morePage: 'shopping' });
+    expect(parseHash('#food/ideas')).toEqual({ tab: 'food', settings: true, morePage: 'recipes' });
+    expect(parseHash('#food/shopping')).toEqual({ tab: 'food', settings: true, morePage: 'recipes' });
     expect(hashOf({ tab: 'gym', settings: true, morePage: 'programme' })).toBe('#exercise/programme');
-    expect(hashOf({ tab: 'today', settings: true, morePage: 'mealplan' })).toBe('#diet/ideas');
-    expect(hashOf({ tab: 'food', settings: true, morePage: 'shopping' })).toBe('#diet/shopping');
+    expect(hashOf({ tab: 'today', settings: true, morePage: 'recipes' })).toBe('#diet/recipes');
   });
   it('still opens the old Settings addresses and the old page keys, on the tab the page lives in', () => {
     expect(parseHash('#more/programme')).toEqual({ tab: 'gym', settings: true, morePage: 'programme' });
-    expect(parseHash('#more/mealplan')).toEqual({ tab: 'food', settings: true, morePage: 'mealplan' });
-    expect(parseHash('#more/shopping')).toEqual({ tab: 'food', settings: true, morePage: 'shopping' });
+    expect(parseHash('#more/mealplan')).toEqual({ tab: 'food', settings: true, morePage: 'recipes' });
+    expect(parseHash('#more/shopping')).toEqual({ tab: 'food', settings: true, morePage: 'recipes' });
     expect(parseHash('#more/look')).toEqual({ settings: true, morePage: 'habits' });
     for (const k of ['programme', 'mealplan', 'shopping', 'look', 'habits']) expect(pageName(k), k).not.toBeNull();
     // Rewritten to the new address.
     for (const [old, now] of [
       ['#more/programme', '#exercise/programme'],
-      ['#more/mealplan', '#diet/ideas'],
-      ['#more/shopping', '#diet/shopping'],
+      ['#more/mealplan', '#diet/recipes'],
+      ['#more/shopping', '#diet/recipes'],
     ] as const)
       expect(hashOf({ tab: 'today', settings: false, morePage: null, ...parseHash(old) }), old).toBe(now);
   });
   it('names Back after the tab for a page that lives in one', () => {
     expect(hashTitle('#gym/programme')).toBe('Your programme');
-    expect(hashTitle('#food/shopping')).toBe('Shopping list');
-    expect(hashTitle('#food/ideas')).toBe('Meal ideas');
+    expect(hashTitle('#food/shopping')).toBe('Recipes');
+    expect(hashTitle('#food/ideas')).toBe('Recipes');
   });
   it('ignores tab addresses that name no page', () => {
     for (const h of ['#gym/nothing', '#food/constructor', '#food/__proto__', '#today/programme', '#gym/ideas'])

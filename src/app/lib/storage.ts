@@ -31,6 +31,9 @@ export const IDEAS = `${LS}ideas`;
 /** Recipes added to a day (P5, 21 Dec): each one's page and sizes, so it works offline (lib/recipestore.ts). On this
  *  phone only, never synced, like the ideas. */
 export const RECIPES = `${LS}recipes`;
+/** Whether a recipe import was live when the server last said (lib/recipestatus.ts): '1' or '0', so the Nutrition
+ *  tab's book icon still shows after a reload with no connection. Not a document and never synced. */
+export const RECIPE_LIVE = `${LS}recipelive`;
 /** Plan keys this phone's copy lacked when read, because an older version of the app wrote it, with the values cleaning
  *  filled in (docs.ts): kept until the account's copy has been seen, so they can be taken from it then. */
 export const CARRY = `${LS}carry`;
@@ -60,6 +63,7 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   SHOP,
   IDEAS,
   RECIPES,
+  RECIPE_LIVE,
   CARRY,
   HELD,
   MYPIC,

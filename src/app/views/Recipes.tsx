@@ -1,7 +1,7 @@
-// Eat → Meal ideas → Recipes (P4, 21 Dec 2026; the approved mockup, screen 1): a search box, the filters on as chips,
+// Nutrition → Recipes (P4, 21 Dec 2026; the approved mockup, screen 1): a search box, the filters on as chips,
 // and the recipes sized for your portion of the meal: "610 kcal · 38 g protein · 25 min" (calories off: no kcal). Its
 // states: loading, offline (with Try again), nothing matches, diet and allergies leaving out most, and a figure not
-// known. Opened from the search row on Meal ideas, which shows only once an import is live. A row opens the recipe's
+// known. Opened from the Nutrition tab's book icon (food rework PR 3), which shows only once an import is live. A row opens the recipe's
 // page (P5) at the size the list picked.
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import type { NutrientFilter } from '../../shared/recipes/rules.ts';

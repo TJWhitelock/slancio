@@ -12,6 +12,7 @@ import {
   type KeepsFilter,
   type MealAim,
   mealAim,
+  mealShare,
   mealsOffered,
   type NutrientFilter,
   saltCapCg,
@@ -59,7 +60,11 @@ export function defaultMeal(hour: number, offered: readonly Meal[]): Meal {
 }
 /** The meals the list offers now: no snack when eating 3 times a day or with Moderate protein on. */
 export const mealsNow = (): Meal[] => mealsOffered(timesNow(), switchesNow());
+/** Today's meals Log it offers (food rework PR 3): the eating times' meals, 3 or 4 a day (no snack at 3). */
+export const logMeals = (): Meal[] => MEALS.filter((m) => mealShare(m, timesNow()) !== null);
 
+/** Whether a recipe's Log it shows: only with food tracked (its page can stay open as tracking is switched off). */
+export const logItOn = (): boolean => cfg().settings.track.food !== 'off';
 /** Calories are tracked with a target: the aim is the meal's share of it. */
 export function caloriesOn(): boolean {
   const s = cfg().settings;

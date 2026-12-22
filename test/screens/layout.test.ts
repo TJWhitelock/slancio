@@ -49,12 +49,12 @@ describe('L1: the tabs are Today, Exercise, Study and Diet', () => {
   });
   it("opens a tab's pages at the new address and the old one", () => {
     expect(hashOf({ tab: 'gym', settings: true, morePage: 'programme' })).toBe('#exercise/programme');
-    expect(hashOf({ tab: 'food', settings: true, morePage: 'mealplan' })).toBe('#diet/ideas');
-    expect(hashOf({ tab: 'food', settings: true, morePage: 'shopping' })).toBe('#diet/shopping');
+    expect(hashOf({ tab: 'food', settings: true, morePage: 'recipes' })).toBe('#diet/recipes');
     for (const h of ['#exercise/programme', '#gym/programme', '#train/programme'])
       expect(parseHash(h), h).toEqual({ tab: 'gym', settings: true, morePage: 'programme' });
+    // Meal ideas' addresses open Recipes (the cookbook, 22 Dec).
     for (const h of ['#diet/ideas', '#food/ideas', '#eat/ideas'])
-      expect(parseHash(h), h).toEqual({ tab: 'food', settings: true, morePage: 'mealplan' });
+      expect(parseHash(h), h).toEqual({ tab: 'food', settings: true, morePage: 'recipes' });
     expect(hashTitle('#exercise/programme')).toBe('Your programme');
   });
 });

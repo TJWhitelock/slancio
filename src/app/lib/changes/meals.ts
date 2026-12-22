@@ -1,8 +1,8 @@
 // Changes to what was eaten on a day. Every function takes the day it changes and saves it.
 import { uid } from '../../../shared/model/dates.ts';
 import type { MealLog, Mfp, Slot } from '../../../shared/model/types.ts';
-import { cfg, editDay, save, saveDay } from '../docs.ts';
-import { mealFor } from '../plan.ts';
+import { cfg, editDay, readDay, save, saveDay } from '../docs.ts';
+import { foodTotals, mealFor } from '../plan.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 
 const mealLog = (day: string, s: Slot): MealLog => {
@@ -53,6 +53,23 @@ export function saveMfp(day: string, m: Mfp): Outcome {
   editDay(day).mfp = m;
   saveDay(day);
   return done;
+}
+/** Figures added to the day's totals (Log it in Daily total mode, food rework PR 3): to the totals entered, or else to
+ *  what counts now (the meals and food logged), so nothing drops out. A figure not known adds nothing; fibre is kept. */
+export function addToMfp(
+  day: string,
+  add: { kcal: number | null; p: number | null; c: number | null; f: number | null },
+): Outcome {
+  const t = foodTotals(day),
+    cur: Mfp = readDay(day).mfp ?? { kcal: t.kcal, p: t.p, c: t.c, f: t.f, fi: t.fi },
+    sum = (a: number | null, b: number | null): number | null => (b == null ? a : Math.round(((a ?? 0) + b) * 10) / 10);
+  return saveMfp(day, {
+    kcal: sum(cur.kcal, add.kcal),
+    p: sum(cur.p, add.p),
+    c: sum(cur.c, add.c),
+    f: sum(cur.f, add.f),
+    fi: cur.fi,
+  });
 }
 export function clearMfp(day: string): void {
   delete editDay(day).mfp;

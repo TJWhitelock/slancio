@@ -2,8 +2,9 @@
 // recipe was added, so the meal's idea, the recipe page, logging it and the shopping list work offline (the service
 // worker never keeps /api/ answers). Like the ideas themselves (storage IDEAS) it is never synced. At most RECIPES_MAX
 // are kept, within RECIPES_BYTES: the ones the week's choices still use first, then the latest added.
-import { type RecChoice, type RecipeIdea, setRecipeIdeas } from './mealweek.ts';
-import { parseRecipe, type RecipeData, sizeByPct } from './recipepage.ts';
+import { type Idea, type RecChoice, type RecipeIdea, setRecipeIdeas } from './mealweek.ts';
+import { gramsShown, parseRecipe, type RecipeData, sizeByPct } from './recipepage.ts';
+import type { Size } from '../../shared/recipes/types.ts';
 import { lsGet, lsPut, RECIPES } from './storage.ts';
 
 export const RECIPES_MAX = 30;
@@ -72,12 +73,8 @@ export function _rereadRecipesForTest(): void {
 const tenth = (x: number | null | undefined): number | null =>
   typeof x === 'number' && Number.isFinite(x) ? Math.round(x * 10) / 10 : null;
 
-/** A recipe added to a meal, as its idea: one portion of the size kept. */
-export function ideaOfRecipe(rec: RecChoice): RecipeIdea | null {
-  const r = keptRecipe(rec.code);
-  if (!r) return null;
-  const s = sizeByPct(r, rec.pct) ?? r.sizes.stepper[r.sizes.authored_index] ?? null;
-  if (!s) return null;
+/** One portion of a recipe's size as a meal idea: its name and figures (carbs, fat and fibre only where known). */
+function sizeIdea(r: RecipeData, s: Size, rec: RecChoice): RecipeIdea {
   const n = s.nutrition,
     kcal = s.kcal,
     p = tenth(s.protein);
@@ -95,6 +92,31 @@ export function ideaOfRecipe(rec: RecChoice): RecipeIdea | null {
     ...(p === null ? { label: true as const } : {}),
     diet: r.body.diet,
     allergens: [...r.body.allergens.contains],
+  };
+}
+/** A recipe added to a meal, as its idea: one portion of the size kept. */
+export function ideaOfRecipe(rec: RecChoice): RecipeIdea | null {
+  const r = keptRecipe(rec.code);
+  if (!r) return null;
+  const s = sizeByPct(r, rec.pct) ?? r.sizes.stepper[r.sizes.authored_index] ?? null;
+  return s ? sizeIdea(r, s, rec) : null;
+}
+/** Log it (food rework PR 3): what logging the size shown (`pct`) logs, one portion of it, as "I had the idea" logged
+ *  it. Null when the recipe has no such size. Keeps nothing on the phone. */
+export function recipeLog(r: RecipeData, pct: number): RecipeIdea | null {
+  const s = sizeByPct(r, pct);
+  return s ? sizeIdea(r, s, { code: r.code, pct, portions: 1 }) : null;
+}
+/** What Log it adds to today's totals in Daily total mode: one portion's calories, protein, carbs and fat as the recipe
+ *  page shows them (null: not known, so nothing is added). */
+export function totalsAdd(idea: Idea): { kcal: number | null; p: number | null; c: number | null; f: number | null } {
+  const g = (x: number | null | undefined): number | null =>
+    x == null || idea.label ? null : gramsShown('protein', x);
+  return {
+    kcal: idea.label || idea.noKcal ? null : gramsShown('kcal', idea.kcal),
+    p: g(idea.p),
+    c: g(idea.mac?.c),
+    f: g(idea.mac?.f),
   };
 }
 setRecipeIdeas(ideaOfRecipe);

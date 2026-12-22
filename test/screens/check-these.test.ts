@@ -18,8 +18,21 @@ describe('a plan made from the old starting point', () => {
       ['diet', 'diettype'],
       ['brisk', 'exercise'],
       ['workouts', 'programme'],
-      ['meals', 'meals'],
     ]);
+  });
+  it('lists no starter meals: since food rework PR 3 the Meals editor changes nothing on screen', () => {
+    useDocs({}, (c) => {
+      c.settings.track.food = 'meals';
+    });
+    expect(checkItems().map((x) => x.k)).not.toContain('meals');
+    expect(checkItems().map((x) => x.page)).not.toContain('meals');
+  });
+  it('starter meals still mark a plan from the old starting point, so its other things are listed', () => {
+    useDocs({}, (c) => {
+      c.settings.track.food = 'meals';
+      c.settings.track.train = false;
+    });
+    expect(showCheck().map((x) => x.k)).toEqual(['diet', 'brisk']);
   });
   it('goes for good once these are right, on every phone (kept with the plan)', () => {
     A.checkedDefaults('diet targets');
