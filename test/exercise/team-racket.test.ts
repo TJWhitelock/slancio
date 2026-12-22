@@ -5,6 +5,9 @@
 // library and the race plans' leg list. A day's swap to one of them survives an older app's save (format 30).
 // Made-up data only.
 import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { createElement, type FunctionComponent } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { carryForward, FMT, unknownTo } from '../../src/shared/model/carry.ts';
 import { meta } from '../../src/shared/model/defaults.ts';
@@ -29,7 +32,7 @@ import {
   SPLIT_KEYS,
   worksOf,
 } from '../../src/shared/model/splits.ts';
-import { alternatives } from '../../src/shared/model/trainer.ts';
+import { alternatives, cleanAnswers, recommend } from '../../src/shared/model/trainer.ts';
 import type { Exercise } from '../../src/shared/model/types.ts';
 import { cleanDay } from '../../src/shared/model/validate.ts';
 import BASELINE from './sport-baseline.json';
@@ -454,5 +457,43 @@ describe('the check, for both sports', () => {
           .slice(0, 16);
       }
     expect(out).toEqual(BASELINE);
+  });
+});
+
+/* ---------- the words on screen ---------- */
+describe('the words: the sub-lines and the one-day line, and nothing else added', () => {
+  const ADDED = [
+    'General fitness reps, heavier sets on one or two leg lifts, plus hamstring, inner-thigh and side-to-side work',
+    'General fitness reps, heavier sets on one or two leg lifts, plus shoulder, trunk and side-to-side work',
+    'One day a week has room for the shared leg work only.',
+    ...Object.values(NEW).map((x) => x.n),
+    ...Object.values(CUES),
+  ];
+  it('no claims, none of the banned words, no "Added for" line', () => {
+    for (const s of ADDED) expect(s).not.toMatch(BANNED);
+    for (const s of ADDED) expect(s).not.toMatch(/added for|nudge/i);
+    // The sub-lines name kinds of work, never a turn, a twist or grip (the KINDS test's list).
+    for (const s of ADDED.slice(0, 2)) expect(s).not.toMatch(/rotat|twist|grip/i);
+  });
+  it('the split sheet shows the one-day line after Room for cardio, only for Team or Racket sport', async () => {
+    const { SplitFacts } = (await import(
+      /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/setup/SplitPicker.tsx', import.meta.url))
+    )) as { SplitFacts: FunctionComponent<{ c: unknown }> };
+    const show = (sport: 'team' | 'racket' | 'cycle') => {
+      const c = recommend(cleanAnswers({ days: 1, aim: 'run', sport, level: 'some' })).cards.find(
+        (x) => x.id === 'fb1',
+      );
+      return renderToStaticMarkup(createElement(SplitFacts, { c: c as never }))
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ');
+    };
+    for (const sport of ['team', 'racket'] as const) {
+      const t = show(sport);
+      expect(t.indexOf('One day a week has room for the shared leg work only.')).toBeGreaterThan(
+        t.indexOf('Room for cardio:'),
+      );
+      expect(t.indexOf('Full body:')).toBeGreaterThan(t.indexOf('One day a week has room'));
+    }
+    expect(show('cycle')).not.toContain('One day a week has room');
   });
 });
