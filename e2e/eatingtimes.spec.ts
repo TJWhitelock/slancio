@@ -76,6 +76,12 @@ async function tapsAndWidth(page: Page, root = '#app'): Promise<void> {
 }
 async function shot(page: Page, name: string, full = true): Promise<void> {
   await expect(page.locator('#toast.on')).toHaveCount(0, { timeout: 15_000 });
+  // A screen with meal rows: the rows in the middle of the screen, as a phone shows them (no fixed bars over a long
+  // page).
+  if (!full)
+    await page.evaluate(() =>
+      document.querySelector('#app .snackoffer, #app ul.meals')?.scrollIntoView({ block: 'center' }),
+    );
   await page.waitForTimeout(400);
   await page.screenshot({ path: `test-results/eating-times-${name}.png`, fullPage: full });
 }
@@ -108,7 +114,7 @@ test('Track macros: 5 a day from Settings › Nutrition; Today and the Nutrition
   await expect(meals.nth(4)).toContainText('Aim 600 kcal · 36 g protein');
   await expect(app(page)).toContainText('Aims: your day’s targets split 20 : 25 : 30 : 12.5 : 12.5.');
   await tapsAndWidth(page, '#app ul.meals');
-  await shot(page, '2-nutrition-5');
+  await shot(page, '2-nutrition-5', false);
   // A snack's sheet is titled by its name, with its aim.
   await meals.nth(1).getByRole('button').click();
   const sh = page.locator('#sheet');
@@ -137,7 +143,7 @@ test('Tick it’s done at 6, then 4 from today: yesterday keeps its six rows; 3 
     named(['Breakfast', 'Morning snack', 'Lunch', 'Afternoon snack', 'Dinner', 'Evening snack']),
   );
   await expect(app(page)).not.toContainText('Aim');
-  await shot(page, '4-tick-6');
+  await shot(page, '4-tick-6', false);
   await nutrition(page);
   await expect(app(page)).toContainText('Breakfast 20%, lunch 25%, dinner 30%, 3 snacks of 8.3%');
   await bar(page).getByRole('radio', { name: '4 times' }).click();
@@ -149,7 +155,7 @@ test('Tick it’s done at 6, then 4 from today: yesterday keeps its six rows; 3 
   await expect(mealNames(page)).toHaveText(
     named(['Breakfast', 'Morning snack', 'Lunch', 'Afternoon snack', 'Dinner', 'Evening snack']),
   );
-  await shot(page, '5-yesterday-6');
+  await shot(page, '5-yesterday-6', false);
   // 3 a day: no Snack row.
   await page.goto('/');
   await nutrition(page);
@@ -236,7 +242,7 @@ test('320 px, 200% text, dark: Meals a day, its offer and six rows fit, every co
   await goTab(page, 'Nutrition');
   await expect(mealNames(page)).toHaveCount(6);
   await tapsAndWidth(page, '#app ul.meals');
-  await shot(page, '7-narrow-nutrition-6');
+  await shot(page, '7-narrow-nutrition-6', false);
   await nutrition(page);
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
