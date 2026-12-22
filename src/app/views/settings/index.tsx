@@ -202,7 +202,7 @@ export function More(): ReactNode {
       return <Schedule />;
     case 'weekday':
       return <Weekday />;
-    // The old meal-idea pages, opened from Meal ideas only until food rework PR 4 removes them with it.
+    // The old meal-idea pages: reached only by their addresses until food rework PR 4 removes them.
     case 'mealprefs':
       return <MealPrefs />;
     case 'workouts':

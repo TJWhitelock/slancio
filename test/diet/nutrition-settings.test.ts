@@ -324,11 +324,10 @@ describe('the old meal-idea pages, from Meal ideas only', () => {
     expect(meals).toContain('Pinned favourites, foods to leave out, budget');
     expect(meals).not.toContain('foods to leave out, allergies');
   });
-  it('Today’s check of starter meals opens the Meals editor', () => {
+  it('Today’s check opens no Meals editor (food rework PR 3: its options change nothing on screen)', () => {
     useDocs();
-    const m = checkItems().find((x) => x.k === 'meals');
-    expect(m?.page).toBe('meals');
-    expect(PAGES[m?.page ?? '']).toBe('Meals');
+    expect(checkItems().some((x) => x.page === 'meals' || x.page === 'mealprefs')).toBe(false);
+    expect(PAGES.meals).toBe('Meals');
   });
 });
 

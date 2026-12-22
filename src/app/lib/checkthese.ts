@@ -10,7 +10,7 @@ import { areaOn, setupOf } from './areas.ts';
 
 export const CHECK_KEY = 'check-defaults';
 export interface CheckItem {
-  k: 'diet' | 'steps' | 'brisk' | 'targets' | 'workouts' | 'meals';
+  k: 'diet' | 'steps' | 'brisk' | 'targets' | 'workouts';
   title: string;
   value: string;
   /** The Settings page that changes it. */
@@ -20,7 +20,7 @@ const STARTER_ORDER = ['lowerA', 'upper', 'lowerB'];
 
 /** What of the old starting point is still in the plan: shown only when its starter workouts or meals are (only a
  *  plan made before the set-up flow has those; a vegetarian diet or 2,000 kcal on their own can be someone's own
- *  choice), and two or more things are left. */
+ *  choice), and two or more things are left to list. */
 export function checkItems(): CheckItem[] {
   const c = cfg(),
     s = c.settings,
@@ -56,11 +56,9 @@ export function checkItems(): CheckItem[] {
   const mine = Object.values(c.meals)
     .flat()
     .filter((m) => starter.includes(`${m.id}|${m.n}`)).length;
-  // The Meals page (its options; opened from Meal ideas otherwise, until food rework PR 4). Only for Tick it's done,
-  // where the options are what is ticked.
-  if (t.food === 'meals' && mine >= 3)
-    out.push({ k: 'meals', title: 'Meals', value: `${mine} starter meals`, page: 'meals' });
-  const old = out.some((x) => x.k === 'workouts' || x.k === 'meals');
+  // Starter meals are not listed (food rework PR 3, 22 Dec): their options fed only the meal ideas, which went, so the
+  // Meals editor changes nothing on screen. With "Tick it's done" they still mark a plan made before the set-up flow.
+  const old = out.some((x) => x.k === 'workouts') || (t.food === 'meals' && mine >= 3);
   return old && out.length >= 2 ? out : [];
 }
 /** The card shows: something to check, and not yet dismissed on any phone. */

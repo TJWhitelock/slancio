@@ -271,7 +271,7 @@ export const PAGES: Record<string, string> = {
   weighins: 'Weigh-ins',
   schedule: 'Your week',
   weekday: 'Edit a day',
-  // Until food rework PR 4: opened from Meals (which Today's check of starter meals opens), not from Settings.
+  // Until food rework PR 4: reached only by its address (and from Meals, likewise), not from Settings.
   mealprefs: 'Meal preferences',
   workouts: 'Workouts',
   // Combined review, 14 Dec: one Programme page and one Change programme (the split page); the older programme list is

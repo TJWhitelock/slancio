@@ -214,7 +214,7 @@ test('Tick it’s done: the top bar has Recipes, not Meal ideas; Meal preference
   await page.waitForTimeout(700);
   await app(page).getByRole('button', { name: 'Back to Meal preferences' }).click();
   await expect(h1('Meal preferences')).toBeVisible();
-  // Meals: the options for each meal (Today's check of starter meals opens it).
+  // Meals: the options for each meal, by its address only until PR 4 removes it.
   await page.goto('/#more/meals');
   await expect(h1('Meals')).toBeVisible();
   await expect(app(page).getByRole('button', { name: 'Add an option' })).toBeVisible();
