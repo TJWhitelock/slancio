@@ -238,6 +238,8 @@ test('at 320px in dark with the largest type and 200% text, no page is wider tha
   expect.soft(await tableBox(page, 'Waist and hips')).toMatchObject({ focus: 0, role: 'region', label: 'wh-h' });
   await visit(page, '#you/body');
   expect.soft(await tableBox(page, 'Weight')).toMatchObject({ focus: 0, role: 'region', label: 'blw-h' });
+  // The measurements' box is a region named by its heading too; its × buttons take focus, so the box needn't.
+  expect.soft(await tableBox(page, 'Measurements')).toMatchObject({ role: 'region', label: 'blm-h' });
   await page.context().close();
 });
 

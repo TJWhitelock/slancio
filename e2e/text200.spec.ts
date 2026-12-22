@@ -227,10 +227,8 @@ async function trainerSheet(page: Page): Promise<void> {
     location.hash = '#gym/trainer';
   });
   // At 200% the button and a toast still up (the clock stands still) can each take half the screen, so a tap could land
-  // on the toast: the button is pressed from the keyboard's side, as "How to do it" is below.
-  await app(page)
-    .getByRole('button', { name: 'Choose Push, pull, legs, 3 days' })
-    .evaluate((b: HTMLElement) => b.click());
+  // on the toast: the button is pressed from the keyboard.
+  await app(page).getByRole('button', { name: 'Choose Push, pull, legs, 3 days' }).press('Enter');
   await expect(sheet(page).getByRole('button', { name: 'Use Push, pull, legs, 3 days' })).toBeVisible();
   await clipPage(page);
 }
