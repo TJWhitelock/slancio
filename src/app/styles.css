@@ -1158,7 +1158,7 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 .ownlist,.ownlib{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .ownex{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:0 var(--s2);min-height:52px}
 .ownex + .ownex{border-top:.5px solid var(--line)}
-.ownex .lbl{flex:1;min-width:7em;display:flex;flex-direction:column;padding:var(--s1) 0}
+.ownex .lbl{flex:1;min-width:min(7em,100%);display:flex;flex-direction:column;padding:var(--s1) 0}
 .ownex .grab{flex:none;width:44px;height:44px;margin-left:-10px;display:grid;place-items:center;color:var(--ink-3);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .ic.grip circle{fill:currentColor;stroke:none}
 .oxbtns{display:flex;flex:none;margin-left:auto}
@@ -1195,7 +1195,8 @@ ul.plans{list-style:none;margin:0;padding:0;background:var(--surface);border-rad
 .plancard .pline{display:flex;flex-direction:column;align-items:flex-start;font-size:var(--t-sub);color:var(--ink2)}
 .plancard .pline .textbtn{font-size:var(--t-sub);padding:0 var(--s2)}
 .plancard .np{display:inline-flex;align-items:center;flex-wrap:wrap}
-ul.examchips{list-style:none;margin:var(--s1) 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5em,1fr));gap:var(--s2)}
+/* An exam chip is at least 9.5em, but never wider than the card (one to a row at 200% text). */
+ul.examchips{list-style:none;margin:var(--s1) 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(9.5em,100%),1fr));gap:var(--s2)}
 .examchips li{background:var(--fill);border-radius:var(--r-ctl);padding:var(--s2) var(--s3);display:flex;flex-direction:column;gap:2px}
 .examchips b{font-size:var(--t-sub);font-weight:600;overflow-wrap:anywhere}
 .examchips small{font-size:var(--t-cap);color:var(--ink2)}
@@ -1395,7 +1396,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .wscore{margin:0;font-size:var(--t-head);font-weight:600;color:var(--ink)}
 /* Privacy's summary (combined review, 14 Dec): five rows, what then the answer. */
 .privsum{margin:0;display:flex;flex-direction:column}
-.privsum > div{display:grid;gap:2px;padding:var(--s3) 0;border-top:1px solid var(--line)}
+.privsum > div{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:var(--s3) 0;border-top:1px solid var(--line)}
 .privsum > div:first-child{border-top:0;padding-top:0}
 .privsum dt{font-weight:600;font-size:var(--t-sub)}
 .privsum dd{margin:0;color:var(--ink2);font-size:var(--t-sub)}
@@ -1604,7 +1605,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .spwhy{margin:0;color:var(--accent);font-weight:700}
 .spchips{display:flex;flex-wrap:wrap;gap:var(--s1);margin:0;padding:0;list-style:none}
 .spchips li{background:var(--fill);border-radius:var(--r-full);padding:4px 10px;font-size:var(--t2);font-weight:600}
-.wkstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:var(--t-cap);color:var(--ink2);text-align:center}
+.wkstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;font-size:var(--t-cap);color:var(--ink2);text-align:center}
 .wkstrip i{display:block;height:26px;line-height:26px;margin-top:2px;border-radius:7px;background:var(--fill);font-style:normal;font-weight:700}
 .wkstrip i.on{background:var(--accent);color:var(--accent-ink)}
 .spwork{margin:0;padding:var(--s2) var(--s3);list-style:none;background:var(--fill);border-radius:var(--r-ctl);font-size:var(--t2);display:flex;flex-direction:column;gap:var(--s1)}
