@@ -567,7 +567,7 @@ export function BodyLog(): ReactNode {
       {tr.body ? (
         <section className="tsec">
           <div className="secth">
-            <h2>Measurements</h2>
+            <h2 id="blm-h">Measurements</h2>
           </div>
           <div className="surf">
             <div className="grid2">
@@ -589,7 +589,8 @@ export function BodyLog(): ReactNode {
             </button>
             {b.meas.length ? (
               // Scrolls sideways inside the card when it is wider (200% text); its × buttons bring themselves into view.
-              <div className="scroll">
+              // A region named by the section's heading, as the other scrolling tables.
+              <div className="scroll" role="region" aria-labelledby="blm-h">
                 <table>
                   <thead>
                     <tr>
