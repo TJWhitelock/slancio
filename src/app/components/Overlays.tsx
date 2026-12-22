@@ -18,6 +18,7 @@ import {
   toastUndo,
   toastAct,
   runToastAct,
+  sheetKey,
   ui,
 } from '../lib/ui.ts';
 import { ChevronUp } from './icons.tsx';
@@ -158,18 +159,22 @@ function aboveSheet(toast: HTMLElement | null): CSSProperties | undefined {
   // Where the sheet comes to rest: its slide-in or a drag moves it only for a moment.
   const y = new DOMMatrixReadOnly(getComputedStyle(box).transform).m42,
     top = box.getBoundingClientRect().top - y,
-    // Where the screen starts while the page is scrolled up under the keyboard (keyboard.ts).
-    kbt = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kbt')) || 0,
+    root = getComputedStyle(document.documentElement),
+    // Where the screen starts while the page is scrolled up under the keyboard, and how much of its foot the keyboard
+    // covers (keyboard.ts).
+    kbt = Number.parseFloat(root.getPropertyValue('--kbt')) || 0,
+    kb = Number.parseFloat(root.getPropertyValue('--kb')) || 0,
     room = top - kbt - 8 - toast.offsetHeight;
   // A full-height sheet leaves no room above it: the toast sits just under the sheet's header, at its usual width,
   // over the top of the sheet's content and never over the header's buttons (200% text, 22 Dec: squeezed between
   // them at the top, it had room for a word a line and Undo was cut off).
-  // If the header is so tall that the toast would run off the bottom of the screen (200% text, the trainer's long
-  // action and title), it goes up over the title, never over the header's buttons.
+  // If the header is so tall that the toast would run off the bottom of the screen, or under the keyboard (200% text,
+  // the trainer's long action and title; review, 22 Dec: with the keyboard up it went behind it), it goes up over the
+  // title, never over the header's buttons.
   const head = box.querySelector<HTMLElement>('.shead');
   if (room < 8 && head) {
     const keys = Math.max(...[...head.querySelectorAll('.hl, .hr')].map((e) => e.getBoundingClientRect().bottom)),
-      under = Math.min(head.getBoundingClientRect().bottom + 4, window.innerHeight - 8 - toast.offsetHeight + y);
+      under = Math.min(head.getBoundingClientRect().bottom + 4, window.innerHeight - kb - 8 - toast.offsetHeight + y);
     return { top: `${Math.max(keys + 4, under) - y}px`, bottom: 'auto' };
   }
   // No header (none today): at the very top, narrow enough to clear the corners.
@@ -196,7 +201,8 @@ export function Toast(): ReactNode {
     // The last message, kept on screen while it fades out.
     [last, setLast] = useState(''),
     [pos, setPos] = useState<CSSProperties | undefined>(undefined);
-  const sheet = !!ui.sheet,
+  // Which sheet is open: a sheet that opens from another (Edit exercise's "How to do it") brings a new header.
+  const sheet = ui.sheet ? sheetKey(ui.sheet) : '',
     now = toastMsg,
     // The focus is on the message's Undo: when the message goes, it moves on instead of falling to the page.
     focused = useRef(false);
@@ -220,7 +226,8 @@ export function Toast(): ReactNode {
   }, [now]);
   const msg = now || last,
     out = !now && !!last;
-  // Placed again for each message, which can change the toast's height.
+  // Placed again for each message, which can change the toast's height, and for each sheet, whose header is a new one
+  // to watch (review, 22 Dec: watching only the first sheet's, the toast stayed put as the next one's header grew).
   useLayoutEffect(() => {
     if (!sheet || !msg) {
       setPos(undefined);
