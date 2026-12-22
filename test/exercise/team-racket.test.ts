@@ -4,6 +4,7 @@
 // (cable, side-lying dumbbell, band). Nothing builds them in this commit's tests: they are swaps, the own-split
 // library and the race plans' leg list. A day's swap to one of them survives an older app's save (format 30).
 // Made-up data only.
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { carryForward, FMT, unknownTo } from '../../src/shared/model/carry.ts';
 import { meta } from '../../src/shared/model/defaults.ts';
@@ -19,10 +20,19 @@ import {
   PATTERNS,
   STARTS,
 } from '../../src/shared/model/library.ts';
-import { atHome, heavyLegs, NOT_COUNTED, worksOf } from '../../src/shared/model/splits.ts';
+import {
+  atHome,
+  type BuildOpts,
+  buildSplit,
+  heavyLegs,
+  NOT_COUNTED,
+  SPLIT_KEYS,
+  worksOf,
+} from '../../src/shared/model/splits.ts';
 import { alternatives } from '../../src/shared/model/trainer.ts';
 import type { Exercise } from '../../src/shared/model/types.ts';
 import { cleanDay } from '../../src/shared/model/validate.ts';
+import BASELINE from './sport-baseline.json';
 
 // biome-ignore lint/suspicious/noExplicitAny: a saved month's JSON, read loosely
 type Loose = Record<string, any>;
@@ -200,5 +210,249 @@ describe('older apps: a day’s swap to one of the new exercises (format 30)', (
     const gym = { choice: 'A', swap: { bench: 'pushup' } };
     expect(carried(month(gym), older(gym, ['pushup']), 23)[D].gym.swap).toEqual({ bench: 'pushup' });
     expect(carried(month(gym), older(gym, ['pushup']), 29)[D].gym).not.toHaveProperty('swap');
+  });
+});
+
+/* ---------- the check: what Team and Racket sport plans get ---------- */
+const ALL_PLACES: readonly BuildOpts[] = [
+  { place: 'gym' },
+  { place: 'gym', equip: 'free' },
+  { place: 'gym', equip: 'machine' },
+  { place: 'home' },
+  { place: 'home', kit: [] },
+  { place: 'home', kit: ['dumbbells'] },
+  { place: 'home', kit: ['bands'] },
+  { place: 'home', kit: [...HOME_KITS] },
+];
+const LEVELS = ['new', 'back', 'some', 'experienced'] as const;
+type Built = NonNullable<ReturnType<typeof buildSplit>>;
+const every = (sport: 'team' | 'racket', more: Partial<BuildOpts> = {}) =>
+  ALL_PLACES.flatMap((pl) =>
+    LEVELS.flatMap((level) =>
+      [false, true].flatMap((older) =>
+        SPLIT_KEYS.map((id) => {
+          const o: BuildOpts = { aim: 'run', sport, level, ...pl, ...(older ? { older } : {}), ...more };
+          return {
+            id,
+            o,
+            b: buildSplit(id, o) as Built,
+            at: `${sport} ${id} ${JSON.stringify(pl)} ${level}${older ? ' 65+' : ''}`,
+          };
+        }),
+      ),
+    ),
+  );
+const pats = (b: Built): string[] =>
+  b.order.flatMap((k) => (b.workouts[k]?.items ?? []).map((e) => EXERCISES[e.id]?.pattern ?? ''));
+const idsOf = (b: Built): string[] => b.order.flatMap((k) => (b.workouts[k]?.items ?? []).map((e) => e.id));
+/** 65 and over at home from the kit: the long holds are the dead bug (OLDER_HOLDS). */
+const olderHome = (o: BuildOpts): boolean => !!o.older && o.place === 'home' && !!o.kit;
+
+describe('the check: Team sport', () => {
+  it('every split but one day a week has a leg curl, a side lunge, adduction and a side plank', () => {
+    for (const { id, o, b, at } of every('team')) {
+      if (id === 'fb1') continue;
+      const p = pats(b);
+      // 65 and over at home have no leg curl rung (the home kit's starts), as for every aim.
+      if (!olderHome(o)) expect(p, at).toContain('kneeflex');
+      expect(p, at).toContain('sideways');
+      expect(p, at).toContain('adduct');
+      expect(idsOf(b), at).toContain(olderHome(o) ? 'deadbug' : 'sideplank');
+      // Never the Racket sport's own work.
+      expect(p, at).not.toContain('cuff');
+      expect(idsOf(b), at).not.toContain('pallof');
+    }
+  });
+  it('the gym versions: goblet side lunge and seated hip adduction; at home with nothing, bodyweight', () => {
+    const gym = buildSplit('fb3', { aim: 'run', sport: 'team', level: 'some', place: 'gym' }) as Built;
+    expect(idsOf(gym)).toEqual(expect.arrayContaining(['gobletside', 'adduction', 'sideplank', 'legcurl']));
+    const none = buildSplit('fb3', { aim: 'run', sport: 'team', level: 'some', place: 'home', kit: [] }) as Built;
+    expect(idsOf(none)).toEqual(expect.arrayContaining(['bwside', 'sideadd', 'sideplank']));
+    const older = buildSplit('fb3', { aim: 'run', sport: 'team', level: 'some', place: 'home', kit: [], older: true });
+    expect(idsOf(older as Built)).toEqual(expect.arrayContaining(['sidesup', 'sideadd', 'deadbug']));
+  });
+  it('the mockup: Full body 3 at the gym, B gains the side lunge and adduction (2 × 10–15), A’s plank is the side plank', () => {
+    const b = buildSplit('fb3', { aim: 'run', sport: 'team', level: 'some', place: 'gym' }) as Built,
+      A = b.workouts.fba?.items ?? [],
+      B = b.workouts.fbb?.items ?? [];
+    expect(B.slice(-2).map((e) => [e.id, e.sets, e.lo, e.hi, e.rest])).toEqual([
+      ['gobletside', 2, 10, 15, 90],
+      ['adduction', 2, 10, 15, 90],
+    ]);
+    const plankAt = (
+      buildSplit('fb3', { aim: 'run', level: 'some', place: 'gym' }) as Built
+    ).workouts.fba?.items.findIndex((e) => e.id === 'plank');
+    expect(A[plankAt ?? -1]).toMatchObject({ id: 'sideplank', u: 'sec', lo: 30, hi: 45 });
+    expect(A.map((e) => e.id)).not.toContain('plank');
+  });
+});
+
+describe('the check: Racket sport', () => {
+  it('every split has a side lunge (but one day a week), rear-shoulder work and a Pallof press or side plank', () => {
+    for (const { id, o, b, at } of every('racket')) {
+      const p = pats(b),
+        ids = idsOf(b);
+      if (id !== 'fb1') expect(p, at).toContain('sideways');
+      expect(p, at).toContain('reardelt');
+      const trunk = o.place === 'gym' ? 'pallof' : olderHome(o) ? 'deadbug' : 'sideplank';
+      expect(ids, at).toContain(trunk);
+      expect(p, at).not.toContain('adduct');
+    }
+  });
+  it('outward shoulder turns wherever the kit allows: cable at the gym, dumbbells or a band at home, none with nothing', () => {
+    for (const { id, o, b, at } of every('racket')) {
+      if (id === 'fb1') {
+        expect(pats(b), at).not.toContain('cuff');
+        continue;
+      }
+      const kit = o.kit,
+        want =
+          o.place === 'gym'
+            ? o.equip === 'free'
+              ? 'dber'
+              : 'cableer'
+            : !kit || kit.includes('dumbbells')
+              ? 'dber'
+              : kit.includes('bands')
+                ? 'bander'
+                : null;
+      const cuff = idsOf(b).filter((x) => EXERCISES[x]?.pattern === 'cuff');
+      expect(cuff, at).toEqual(want ? [want] : []);
+      if (!want) continue;
+      // On a session with a pull, last, 2 light sets of 10 to 15.
+      const k = b.order.find((x) => b.workouts[x]?.items.some((e) => e.id === want)) ?? '',
+        items = b.workouts[k]?.items ?? [];
+      expect(
+        items.some((e) => ['hpull', 'vpull'].includes(EXERCISES[e.id]?.pattern ?? '')),
+        at,
+      ).toBe(true);
+      expect(items.at(-1), at).toMatchObject({ id: want, sets: 2, lo: 10, hi: 15, rest: 90 });
+    }
+  });
+  it('the mockup: Upper/lower 4 at the gym, Upper A ends with the cable turn, Lower A’s plank is the Pallof press', () => {
+    const b = buildSplit('ul4', { aim: 'run', sport: 'racket', level: 'some', place: 'gym' }) as Built,
+      run = buildSplit('ul4', { aim: 'run', level: 'some', place: 'gym' }) as Built;
+    expect(b.workouts.upa?.items.at(-1)).toMatchObject({ id: 'cableer', sets: 2, lo: 10, hi: 15 });
+    const at = run.workouts.lowa?.items.findIndex((e) => e.id === 'plank') ?? -1;
+    expect(at).toBeGreaterThan(-1);
+    expect(b.workouts.lowa?.items[at]).toMatchObject({ id: 'pallof', sets: run.workouts.lowa?.items[at]?.sets });
+    expect(b.workouts.lowa?.items[at]).not.toHaveProperty('u');
+    expect(b.workouts.lowa?.items.map((e) => e.id)).toContain('gobletside');
+    // Only the week's first plank: Upper B has none, Lower B's dead bug stays.
+    expect(b.workouts.lowb?.items.map((e) => e.id)).toContain('deadbug');
+  });
+});
+
+describe('the check, for both sports', () => {
+  it('no session over 20 sets, no exercise twice in a session, no jump, hop, Nordic or Copenhagen', () => {
+    for (const sport of ['team', 'racket'] as const)
+      for (const { b, at } of every(sport)) {
+        for (const k of b.order) {
+          const items = b.workouts[k]?.items ?? [];
+          expect(
+            items.reduce((n, e) => n + e.sets, 0),
+            `${at} ${k}`,
+          ).toBeLessThanOrEqual(20);
+          expect(new Set(items.map((e) => e.id)).size, `${at} ${k}`).toBe(items.length);
+          for (const e of items) expect(`${e.id} ${e.n}`).not.toMatch(/jump|hop|bound|plyo|nordic|copenhagen|wrist/i);
+        }
+      }
+  });
+  it('the trunk work is swapped in place: the first plank or dead bug’s spot and sets, no extra sets', () => {
+    for (const sport of ['team', 'racket'] as const)
+      for (const { id, o, b, at } of every(sport)) {
+        const plain = buildSplit(id, { ...o, sport: 'cycle' }) as Built,
+          firstAt = (x: Built) => {
+            for (const k of x.order) {
+              const i = (x.workouts[k]?.items ?? []).findIndex((e) => EXERCISES[e.id]?.pattern === 'trunk');
+              if (i >= 0) return { k, i };
+            }
+            return null;
+          },
+          was = firstAt(plain);
+        if (!was) continue;
+        // The same session, the same sets, and the same lifts before it (a lift the over-cap pass took out aside).
+        const mine = b.workouts[was.k]?.items ?? [],
+          theirs = plain.workouts[was.k]?.items ?? [],
+          i = mine.findIndex((e) => EXERCISES[e.id]?.pattern === 'trunk'),
+          now = mine[i];
+        expect(EXERCISES[now?.id ?? '']?.pattern, at).toBe('trunk');
+        expect(now?.sets, at).toBe(theirs[was.i]?.sets);
+        const prior = (xs: typeof mine, n: number, other: typeof mine) =>
+          xs
+            .slice(0, n)
+            .map((e) => e.id)
+            .filter((x) => other.some((y) => y.id === x));
+        expect(prior(mine, i, theirs), at).toEqual(prior(theirs, was.i, mine));
+        // Trunk sets for the week are the same as Cycling's: a swap, not an addition.
+        const trunkSets = (x: Built) =>
+          x.order.reduce(
+            (n, k) =>
+              n +
+              (x.workouts[k]?.items ?? [])
+                .filter((e) => EXERCISES[e.id]?.pattern === 'trunk')
+                .reduce((m, e) => m + e.sets, 0),
+            0,
+          );
+        expect(trunkSets(b), at).toBe(trunkSets(plain));
+      }
+  });
+  it('what the check adds stays at every session length', () => {
+    for (const sport of ['team', 'racket'] as const)
+      for (const length of [30, 45, 60])
+        for (const { id, b, o, at } of every(sport, { length })) {
+          const full = buildSplit(id, { ...o, length: undefined }) as Built;
+          for (const x of idsOf(full).filter((e) =>
+            ['sideways', 'adduct', 'cuff'].includes(EXERCISES[e]?.pattern ?? ''),
+          ))
+            expect(idsOf(b), `${at} ${length}`).toContain(x);
+        }
+  });
+  it('one day a week: the shared core and the trunk swap only', () => {
+    for (const sport of ['team', 'racket'] as const)
+      for (const { id, b, at } of every(sport)) {
+        if (id !== 'fb1') continue;
+        expect(pats(b), at).not.toEqual(expect.arrayContaining(['sideways']));
+        expect(
+          pats(b).filter((p) => ['sideways', 'adduct', 'cuff'].includes(p)),
+          at,
+        ).toEqual([]);
+      }
+  });
+  it('New and Back take no heavier 5 to 8 sets', () => {
+    for (const sport of ['team', 'racket'] as const)
+      for (const { o, b, at } of every(sport)) {
+        if (o.level !== 'new' && o.level !== 'back') continue;
+        for (const k of b.order)
+          for (const e of b.workouts[k]?.items ?? []) expect(e.lo === 5 && e.hi === 8, `${at} ${e.id}`).toBe(false);
+      }
+  });
+  it('Running, Cycling, Something else and every other aim build exactly as before (worked out on main, 95d2a57)', () => {
+    const places: BuildOpts[] = ALL_PLACES as BuildOpts[],
+      who: BuildOpts[] = [
+        { aim: 'general' },
+        { aim: 'strength' },
+        { aim: 'muscle' },
+        { aim: 'run' },
+        { aim: 'run', sport: 'cycle' },
+        { aim: 'run', sport: 'other' },
+      ];
+    const out: Record<string, string> = {};
+    for (const w of who)
+      for (const id of SPLIT_KEYS) {
+        const all: unknown[] = [];
+        for (const pl of places)
+          for (const level of LEVELS)
+            for (const older of [false, true])
+              for (const length of [undefined, 30, 45, 60])
+                all.push(
+                  buildSplit(id, { ...w, ...pl, level, ...(older ? { older } : {}), ...(length ? { length } : {}) }),
+                );
+        out[`${w.aim}${w.sport ? `/${w.sport}` : ''} ${id}`] = createHash('sha256')
+          .update(JSON.stringify(all))
+          .digest('hex')
+          .slice(0, 16);
+      }
+    expect(out).toEqual(BASELINE);
   });
 });

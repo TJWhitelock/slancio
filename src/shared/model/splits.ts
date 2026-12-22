@@ -9,6 +9,7 @@ import {
   bandOf,
   EXERCISES,
   type Equip,
+  type Ex,
   HOME_ORDER,
   HOME_STANDIN,
   type HomeKit,
@@ -1201,18 +1202,55 @@ function tuneSets(workouts: Record<string, Workout>, order: string[], perWeek: n
  * this", which choosing the aim asks for. No jumps. "Help with a sport" (21 Dec): the same check for every sport, the
  * bent-knee calf raise for Running only (needsFor).
  */
-const RUN_NEEDS: readonly (readonly [string, string])[] = [
-  ['squat', 'gobletsquat'],
-  ['hinge', 'dbrdl'],
-  ['single', 'splitsquat'],
-  ['calf', 'calf'],
-  ['calfbent', 'seatedcalf'],
+/** One thing the check looks for: a movement and the lift that fills it when missing. `where`: a session with heavy
+ *  legs (the default) or with a pull. `extra`: a sport's own work (Team and Racket sport), 2 sets of 10 to 15 as an
+ *  accessory, and never on one day a week (the team-racket plan Q3: no room under 20 sets). `swap`: trunk work that
+ *  takes the place of the week's first plank or dead bug (Q1), so it costs no sets. */
+interface RunNeed {
+  pattern: string;
+  base: string;
+  where?: 'legs' | 'pull';
+  extra?: true;
+  swap?: true;
+}
+const RUN_NEEDS: readonly RunNeed[] = [
+  { pattern: 'squat', base: 'gobletsquat' },
+  { pattern: 'hinge', base: 'dbrdl' },
+  { pattern: 'single', base: 'splitsquat' },
+  { pattern: 'calf', base: 'calf' },
+  { pattern: 'calfbent', base: 'seatedcalf' },
+];
+/** Every sport's shared core: Running's without the bent-knee calf raise. */
+const CORE = RUN_NEEDS.filter((n) => n.pattern !== 'calfbent');
+const coreOf = (pattern: string): RunNeed => CORE.find((n) => n.pattern === pattern) as RunNeed;
+/** Team and Racket sport (22 Dec, the team-racket plan 2.4; owner's answers all Recommended): the shared core, then a
+ *  leg curl, side lunges and inner-thigh work on a legs day (Team), or side lunges, rear-shoulder work and outward
+ *  shoulder turns on a pull day (Racket), and the week's first plank swapped for a side plank (Team) or a Pallof press
+ *  (Racket; the side plank at home). */
+const TEAM_NEEDS: readonly RunNeed[] = [
+  coreOf('squat'),
+  coreOf('hinge'),
+  coreOf('single'),
+  { pattern: 'kneeflex', base: 'legcurl', extra: true },
+  coreOf('calf'),
+  { pattern: 'sideways', base: 'gobletside', extra: true },
+  { pattern: 'adduct', base: 'adduction', extra: true },
+  { pattern: 'trunk', base: 'sideplank', swap: true },
+];
+const RACKET_NEEDS: readonly RunNeed[] = [
+  ...CORE,
+  { pattern: 'sideways', base: 'gobletside', extra: true },
+  { pattern: 'reardelt', base: 'facepull', where: 'pull', extra: true },
+  { pattern: 'cuff', base: 'cableer', where: 'pull', extra: true },
+  { pattern: 'trunk', base: 'pallof', swap: true },
 ];
 /** What the check looks for, by sport (the sport-aim research, Q1 and Q11): every sport shares Running's core of a
- *  squat or leg press, a hinge, a one-leg lift and a calf raise; only Running adds the bent-knee calf raise (Q9). Team
- *  and Racket sport's own accessories wait for their exercises (Q11). */
-const needsFor = (sport: AimSport | undefined): readonly (readonly [string, string])[] =>
-  !sport || sport === 'run' ? RUN_NEEDS : RUN_NEEDS.filter(([p]) => p !== 'calfbent');
+ *  squat or leg press, a hinge, a one-leg lift and a calf raise; only Running adds the bent-knee calf raise (Q9); Team
+ *  and Racket sport add their own work (above). */
+const needsFor = (sport: AimSport | undefined): readonly RunNeed[] =>
+  !sport || sport === 'run' ? RUN_NEEDS : sport === 'team' ? TEAM_NEEDS : sport === 'racket' ? RACKET_NEEDS : CORE;
+/** The trunk work the swap puts in (the week already having either is enough). */
+const SWAP_TRUNK = new Set(['sideplank', 'pallof']);
 function runnerCheck(workouts: Record<string, Workout>, order: readonly string[], o: BuildOpts): void {
   const level = o.level ?? 'some',
     place = o.place ?? 'gym',
@@ -1222,9 +1260,16 @@ function runnerCheck(workouts: Record<string, Workout>, order: readonly string[]
     // session keeps to the cap; the main lifts keep theirs).
     spare = (k: string): number =>
       ((workouts[k]?.items ?? []) as Tuned[]).reduce((n, e) => n + (e.role === 'hyp' ? Math.max(0, e.sets - 2) : 0), 0),
-    legs = order.filter((k) => heavyLegs(workouts[k]?.items ?? []));
-  for (const [pattern, base] of needsFor(o.sport)) {
-    if (all().some((e) => EXERCISES[e.id]?.pattern === pattern)) continue;
+    legs = order.filter((k) => heavyLegs(workouts[k]?.items ?? [])),
+    pulls = order.filter((k) =>
+      (workouts[k]?.items ?? []).some((e) => ['hpull', 'vpull'].includes(EXERCISES[e.id]?.pattern ?? '')),
+    );
+  for (const need of needsFor(o.sport)) {
+    const { pattern, base } = need;
+    // One day a week has no room for a sport's own work (Q3): the shared core and the trunk swap only.
+    if (need.extra && order.length === 1) continue;
+    if (need.swap ? all().some((e) => SWAP_TRUNK.has(e.id)) : all().some((e) => EXERCISES[e.id]?.pattern === pattern))
+      continue;
     // From the home kit with no load, Some and Lots squat on one leg (section 5): a one-leg lift is the squat.
     if (place === 'home' && o.kit && pattern === 'squat' && all().some((e) => EXERCISES[e.id]?.pattern === 'single'))
       continue;
@@ -1234,18 +1279,24 @@ function runnerCheck(workouts: Record<string, Workout>, order: readonly string[]
         ? atHome(base, hk, {
             level,
             ...(o.older ? { older: true } : {}),
-            used: new Set(all().map((x) => x.id)),
+            // A swap takes another's place, so what the week has doesn't rule its pick out.
+            ...(need.swap ? {} : { used: new Set(all().map((x) => x.id)) }),
           })
         : atPlace(place === 'gym' ? inKit(base, o.equip) : base, place),
       e = id ? EXERCISES[id] : undefined;
     if (!id || !e) continue;
-    const sc =
-        hk && (e.bw || ladderOf(id)) ? bwScheme(id, 2, 'run', level) : scheme('acc', 2, 'run', level, !!e.sec, id),
-      k = legs
+    // A sport's own work is 2 sets of 10 to 15 wherever it is done (Q11; outward turns light, said in the cue).
+    const sc = need.extra
+        ? scheme('acc', 2, 'run', level, false, id)
+        : hk && (e.bw || ladderOf(id))
+          ? bwScheme(id, 2, 'run', level)
+          : scheme('acc', 2, 'run', level, !!e.sec, id),
+      add: Tuned = { id, n: e.n, sets: sc.sets, lo: sc.lo, hi: sc.hi, w: null, step: e.step, rest: sc.rest };
+    if (need.swap && swapTrunk(workouts, order, id, e, o)) continue;
+    const k = (need.where === 'pull' ? pulls : legs)
         .filter((x) => sets(x) - spare(x) + sc.sets <= SESSION_SET_CAP && !workouts[x]?.items.some((y) => y.id === id))
         .sort((a, b) => sets(a) - sets(b))[0],
       w = k ? workouts[k] : undefined;
-    const add: Tuned = { id, n: e.n, sets: sc.sets, lo: sc.lo, hi: sc.hi, w: null, step: e.step, rest: sc.rest };
     if (!w) {
       // Running always has a calf raise (owner, 21 Dec): where none fits (one day a week), it takes the place of the
       // last accessory in a legs session, never past the cap. The bent-knee one isn't swapped in.
@@ -1299,6 +1350,47 @@ function runnerCheck(workouts: Record<string, Workout>, order: readonly string[]
       // The rest the strength scheme gives its main lifts (review of C4), not the general one.
       e.rest = scheme('main', e.sets, 'strength', level, false, e.id).rest;
     }
+}
+/**
+ * Team and Racket sport's trunk work (the team-racket plan Q1): the week's first plank or dead bug (or other trunk
+ * exercise), in week order, becomes `id` in place: the same sets, the new one's reps or hold, kept by the time trim.
+ * False when the week has no trunk exercise (the check then adds it), or the session already has `id`.
+ */
+function swapTrunk(
+  workouts: Record<string, Workout>,
+  order: readonly string[],
+  id: string,
+  e: Readonly<Ex>,
+  o: BuildOpts,
+): boolean {
+  for (const k of order) {
+    const items = (workouts[k]?.items ?? []) as Tuned[],
+      i = items.findIndex((x) => EXERCISES[x.id]?.pattern === 'trunk');
+    if (i < 0) continue;
+    const was = items[i] as Tuned;
+    if (was.id !== id && items.some((x) => x.id === id)) return true;
+    const level = o.level ?? 'some',
+      sc =
+        o.place === 'home' && o.kit && (e.bw || ladderOf(id))
+          ? bwScheme(id, was.sets, 'run', level)
+          : scheme('acc', was.sets, 'run', level, !!e.sec, id),
+      { u: _u, ...rest } = was;
+    items[i] = {
+      ...rest,
+      id,
+      n: e.n,
+      sets: was.sets,
+      lo: sc.lo,
+      hi: sc.hi,
+      step: e.step,
+      rest: sc.rest,
+      ...(e.sec ? { u: 'sec' as const } : {}),
+      role: was.role ?? 'acc',
+      run: true,
+    } as Tuned;
+    return true;
+  }
+  return false;
 }
 export interface BuiltSplit {
   workouts: Record<string, Workout>;

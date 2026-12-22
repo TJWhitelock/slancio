@@ -106,7 +106,7 @@ describe('Q9 and Q11: the shared core for every sport; the bent-knee calf raise 
       for (const o of combos('run'))
         expect(buildSplit(id, { ...o, sport: 'run' }), `${id} ${JSON.stringify(o)}`).toEqual(buildSplit(id, o));
   });
-  it('Cycling, Team sport, Racket sport and Something else: no bent-knee calf raise added, nothing else changed', () => {
+  it('Cycling, Team sport, Racket sport and Something else: no bent-knee calf raise added; Cycling and Something else change nothing else', () => {
     for (const sport of ['cycle', 'team', 'racket', 'other'] as const)
       for (const id of SPLIT_KEYS)
         for (const o of combos(sport)) {
@@ -130,7 +130,19 @@ describe('Q9 and Q11: the shared core for every sport; the bent-knee calf raise 
               [...core(run)].filter((p) => !core(b).has(p)),
               at,
             ).toEqual(['calf']);
-          else expect(core(b), at).toEqual(core(run));
+          // Team and Racket sport add their own work (22 Dec, the team-racket plan): side lunges, inner-thigh work and
+          // outward shoulder turns, beside Running's core (team-racket.test.ts has the rest). The weekly cap can then
+          // take out an accessory for the same muscle (a leg extension at New), as it does for every aim.
+          else if (sport === 'team' || sport === 'racket') {
+            for (const p of ['squat', 'hinge', 'single', 'calf'] as const)
+              if (core(run).has(p)) expect(core(b).has(p), `${at} ${p}`).toBe(true);
+            expect(
+              [...core(b)]
+                .filter((p) => !core(run).has(p))
+                .every((p) => ['sideways', 'adduct', 'cuff'].includes(p ?? '')),
+              at,
+            ).toBe(true);
+          } else expect(core(b), at).toEqual(core(run));
           const heavy = (x: ReturnType<typeof buildSplit>) =>
             x?.order.flatMap((k) =>
               (x.workouts[k]?.items ?? []).filter((e) => e.lo === 5 && e.hi === 8).map((e) => e.id),
