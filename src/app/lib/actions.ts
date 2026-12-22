@@ -27,7 +27,10 @@ import { cleanTime } from '../../shared/model/validate.ts';
 import { after, asInput, moveStudyEvery, moveStudyWeek, skipOn } from './moves.ts';
 import { combine, type Done } from './planchange.ts';
 import { words } from './words.ts';
-import { isFrozen } from './dated.ts';
+import { isFrozen, macrosOnDay } from './dated.ts';
+import { macroBy } from './macroby.ts';
+import { totalsAdd } from './recipestore.ts';
+import { RECIPE_WORDS } from '../../shared/recipes/words.ts';
 import * as wp from './weekplan.ts';
 import type { BlockInput } from './weekplan.ts';
 import { CLASS_ID, SLOTN } from '../../shared/model/defaults.ts';
@@ -739,14 +742,35 @@ export function eatingOut(d: string, s: Slot, on: boolean): void {
     return undefined;
   });
 }
-/** Log it (food rework PR 3, 22 Dec): a recipe logged to one of today's meals, whatever day is on screen: with Track
- *  macros (`macros`) one portion's figures of the size shown, as "I had the idea" logged them; with "Tick it's done"
- *  its name only. A meal logged already is replaced (and said); Undo puts it back. */
-export function logRecipe(s: Slot, idea: mw.Idea, macros: boolean): boolean {
-  const t = today(),
-    o = { at: tickTime(t) };
+/** Log it (food rework PR 3, 22 Dec): a recipe logged today, at the moment of logging, whatever day is on screen (a
+ *  sheet left open past midnight logs to the new day). With Track macros counted by the day's totals (Daily total, or
+ *  totals entered), one portion's figures of the size shown are added to today's totals, with Undo putting them back
+ *  exactly; no meal is logged. Otherwise to meal `s`: with Track macros its figures, as "I had the idea" logged them,
+ *  with "Tick it's done" its name only. A meal logged already is replaced only if the sheet named it (`shown`, checked
+ *  again now): if not, nothing is logged and false lets the sheet say what it would replace. */
+export function logRecipe(s: Slot, idea: mw.Idea, shown: string | null = null): boolean {
+  const t = today();
+  if (macrosOnDay(t) && macroBy(t) === 'day') {
+    if (frozen(t)) return false;
+    const names: DocName[] = [monthDoc(t)],
+      back = snapshot(names, t),
+      o = meals.addToMfp(t, totalsAdd(idea));
+    if (!o.ok) {
+      fail(o.problem);
+      return false;
+    }
+    buzz();
+    closeSheet();
+    toast(RECIPE_WORDS.addedTotals, guarded(back, names, t));
+    return true;
+  }
+  const had = readDay(t).meals?.[s];
+  if (had?.done && had.n !== shown) return false;
+  const o = { at: tickTime(t) };
   return logged(
-    macros ? mw.logIdea(fresh(), readDay, t, s, idea, o) : mw.logAte(fresh(), readDay, t, { n: idea.n, slot: s }, o),
+    macrosOnDay(t)
+      ? mw.logIdea(fresh(), readDay, t, s, idea, o)
+      : mw.logAte(fresh(), readDay, t, { n: idea.n, slot: s }, o),
     `Logged: ${idea.n}`,
     t,
   );

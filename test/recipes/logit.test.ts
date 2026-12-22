@@ -2,7 +2,8 @@
 // both modes once an import is live (the light bulb and the basket go); #diet/ideas and #diet/shopping open Recipes. A
 // recipe page's button is "Log it": one of today's meals (as many as the eating times: 3 or 4), and it logs the size
 // shown, one portion of it, to that meal today: with Track macros its figures, with "Tick it's done" its name. A meal
-// logged already is said first, and Undo puts it back. A recipe added to a day before this release still reads from
+// logged already is said first (and checked again as it logs), and Undo puts it back. In Daily total mode (the default)
+// it adds the figures to today's totals instead. Always today, at the moment it logs. A recipe added to a day before this release still reads from
 // what the phone kept, and logging writes nothing there. Made-up people and recipes only (the made-up export).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +16,8 @@ import { readDay } from '../../src/app/lib/docs.ts';
 import { setEatingTimes } from '../../src/app/lib/foodprefs.ts';
 import { addedRecipe } from '../../src/app/lib/ideas.ts';
 import { parseRecipe, type RecipeData, rememberRecipe } from '../../src/app/lib/recipepage.ts';
-import { loadRecipeStatus } from '../../src/app/lib/recipestatus.ts';
+import { loadRecipeStatus, recipeStatus } from '../../src/app/lib/recipestatus.ts';
+import { logItOn } from '../../src/app/lib/recipes.ts';
 import { _rereadRecipesForTest, keepRecipe, recipeLog } from '../../src/app/lib/recipestore.ts';
 import { IDEAS } from '../../src/app/lib/storage.ts';
 import { parseHash, runUndo, setUi, toastMsg, ui } from '../../src/app/lib/ui.ts';
@@ -77,12 +79,17 @@ function recipe(code: string): RecipeData {
 }
 
 const TUE = addD(MON, 1),
-  WED = addD(MON, 2);
+  WED = addD(MON, 2),
+  THU = addD(MON, 3);
 const R = recipe('t-basic-01');
 const SIZE = R.sizes.stepper.find((s) => s.pct === 90);
 const P = { code: 't-basic-01', meal: 'dinner', pct: 90 };
 /** Protein as the page shows it: whole grams from 10 g. */
-const PG = ((p) => (p >= 10 ? Math.round(p) : Math.round(p * 10) / 10))(SIZE?.protein ?? 0);
+const shownG = (g: number): number => (g >= 10 ? Math.round(g) : Math.round(g * 10) / 10);
+const PG = shownG(SIZE?.protein ?? 0);
+/** Carbs and fat as the page shows them. */
+const CG = shownG(SIZE?.nutrition.carbohydrate.value ?? 0),
+  FG = shownG(SIZE?.nutrition.fat.value ?? 0);
 /** Track macros meal by meal, 2,000 kcal and 120 g protein, any diet, unless tweaked. */
 const macros = (tweak: (c: Cfg) => void = () => {}, days: Record<string, Day> = {}): void =>
   useDocs(days, (c) => {
@@ -144,7 +151,7 @@ describe('the Nutrition tab’s top bar: the book icon, "Recipes"', () => {
     });
     expect(shortcutsFor('food')).toEqual([]);
   });
-  it('Meal ideas’ and the shopping list’s addresses open Recipes; Meals keeps its page (Today’s check opens it)', () => {
+  it('Meal ideas’ and the shopping list’s addresses open Recipes; Meals keeps its page by address until PR 4', () => {
     for (const h of ['#diet/ideas', '#food/ideas', '#eat/ideas', '#diet/shopping', '#more/mealplan', '#more/shopping'])
       expect(parseHash(h), h).toEqual({ tab: 'food', settings: true, morePage: 'recipes' });
     for (const h of ['#more/meals', '#more/mealprefs']) expect(parseHash(h)?.morePage, h).toBe(h.slice(6));
@@ -199,7 +206,7 @@ describe('Log it: what it logs', () => {
     setUi({ date: TUE });
     const idea = recipeLog(R, 90);
     if (!idea) throw new Error('no size');
-    expect(A.logRecipe('lunch', idea, true)).toBe(true);
+    expect(A.logRecipe('lunch', idea)).toBe(true);
     const m = readDay(WED).meals?.lunch;
     expect(m).toMatchObject({
       n: 'Test bowl, every unit',
@@ -221,7 +228,7 @@ describe('Log it: what it logs', () => {
     tick();
     const idea = recipeLog(R, 90);
     if (!idea) throw new Error('no size');
-    expect(A.logRecipe('dinner', idea, false)).toBe(true);
+    expect(A.logRecipe('dinner', idea)).toBe(true);
     expect(readDay(WED).meals?.dinner).toMatchObject({ n: 'Test bowl, every unit', done: true, nomac: true, kcal: 0 });
   });
   it('over a meal logged already: replaced, said in the toast; Undo puts it back', () => {
@@ -230,7 +237,7 @@ describe('Log it: what it logs', () => {
     });
     const idea = recipeLog(R, 90);
     if (!idea) throw new Error('no size');
-    A.logRecipe('dinner', idea, true);
+    A.logRecipe('dinner', idea, 'Made-up omelette');
     expect(readDay(WED).meals?.dinner?.n).toBe('Test bowl, every unit');
     expect(toastMsg).toBe('Logged: Test bowl, every unit, in place of Made-up omelette');
     runUndo();
@@ -246,8 +253,147 @@ describe('Log it: what it logs', () => {
     expect(addedRecipe(WED, 'dinner')?.rec).toEqual({ code: 't-basic-01', pct: 90, portions: 2 });
     const idea = recipeLog(R, 90);
     if (!idea) throw new Error('no size');
-    A.logRecipe('lunch', idea, true);
+    A.logRecipe('lunch', idea);
     expect(localStorage.getItem(IDEAS)).toBe(kept);
     expect(addedRecipe(WED, 'dinner')?.n).toBe('Test bowl, every unit');
+  });
+});
+
+describe('Log it: the meal it replaces is checked again when it logs', () => {
+  const omelette = { [WED]: { meals: { dinner: { id: 'own', n: 'Made-up omelette', kcal: 500, p: 30, done: true } } } };
+  it('a meal the sheet didn’t name is not replaced: the sheet is drawn again to say so', () => {
+    macros(() => {}, omelette);
+    const idea = recipeLog(R, 90);
+    if (!idea) throw new Error('no size');
+    expect(A.logRecipe('dinner', idea, null)).toBe(false);
+    expect(readDay(WED).meals?.dinner?.n).toBe('Made-up omelette');
+    expect(A.logRecipe('dinner', idea, 'Made-up omelette')).toBe(true);
+    expect(readDay(WED).meals?.dinner?.n).toBe('Test bowl, every unit');
+  });
+  it('the sheet open past midnight: it logs to the new day, where there is nothing to replace', () => {
+    macros(() => {}, omelette);
+    const idea = recipeLog(R, 90);
+    if (!idea) throw new Error('no size');
+    vi.setSystemTime(new Date(`${THU}T00:05:00`));
+    expect(A.logRecipe('dinner', idea, 'Made-up omelette')).toBe(true);
+    expect(readDay(THU).meals?.dinner?.n).toBe('Test bowl, every unit');
+    expect(readDay(WED).meals?.dinner?.n).toBe('Made-up omelette');
+    expect(toastMsg).toBe('Logged: Test bowl, every unit');
+  });
+});
+
+describe('Log it with Track macros in Daily total mode (the default): it adds to today’s totals', () => {
+  /** Daily total: the setting's default (no `macroBy`). */
+  const daily = (days: Record<string, Day> = {}): void =>
+    macros((c) => {
+      delete c.settings.macroBy;
+    }, days);
+  const idea = (): NonNullable<ReturnType<typeof recipeLog>> => {
+    const i = recipeLog(R, 90);
+    if (!i) throw new Error('no size');
+    return i;
+  };
+  it('the sheet: no meal to pick and nothing it replaces; what it adds, as the page shows it, then the button', () => {
+    daily({ [WED]: { meals: { dinner: { id: 'own', n: 'Made-up omelette', kcal: 500, p: 30, done: true } } } });
+    const h = html('LogRecipeSheet', P),
+      t = text(h);
+    expect(radios(h).names).toEqual([]);
+    expect(t).toContain(`Adds ${SIZE?.kcal} kcal · ${PG} g protein · carbs ${CG} g · fat ${FG} g`);
+    expect(h).toMatch(/<button[^>]*class="btn"[^>]*>Add to today’s totals<\/button>/);
+    expect(t).not.toContain('Log as');
+    expect(t).not.toContain('Replaces');
+  });
+  it('no totals entered: they become the recipe’s figures, no meal is logged, and Undo takes them off', () => {
+    daily();
+    expect(A.logRecipe('dinner', idea())).toBe(true);
+    expect(readDay(WED).mfp).toEqual({ kcal: SIZE?.kcal, p: PG, c: CG, f: FG, fi: null });
+    expect(readDay(WED).meals).toBeUndefined();
+    expect(toastMsg).toBe('Added to today’s totals.');
+    runUndo();
+    expect(readDay(WED).mfp).toBeUndefined();
+  });
+  it('totals entered: the figures are added to them, and Undo puts them back exactly', () => {
+    const mfp = { kcal: 1000, p: 60, c: 100, f: 30, fi: 12 };
+    daily({ [WED]: { mfp } });
+    expect(A.logRecipe('lunch', idea())).toBe(true);
+    expect(readDay(WED).mfp).toEqual({
+      kcal: 1000 + (SIZE?.kcal ?? 0),
+      p: 60 + PG,
+      c: 100 + CG,
+      f: 30 + FG,
+      fi: 12,
+    });
+    expect(toastMsg).toBe('Added to today’s totals.');
+    runUndo();
+    expect(readDay(WED).mfp).toEqual(mfp);
+  });
+  it('no totals entered but food added: the totals start from what counts now, so nothing drops out', () => {
+    daily({ [WED]: { food: [{ n: 'Made-up latte', kcal: 150, p: 8 }] } });
+    A.logRecipe('dinner', idea());
+    expect(readDay(WED).mfp).toMatchObject({ kcal: 150 + (SIZE?.kcal ?? 0), p: 8 + PG });
+    runUndo();
+    expect(readDay(WED).mfp).toBeUndefined();
+    expect(readDay(WED).food).toEqual([{ n: 'Made-up latte', kcal: 150, p: 8 }]);
+  });
+  it('always today’s, at the moment it logs: never the day on screen, and past midnight the new day', () => {
+    const tue = { kcal: 1800, p: 90, c: null, f: null, fi: null };
+    daily({ [TUE]: { mfp: tue } });
+    setUi({ date: TUE });
+    A.logRecipe('dinner', idea());
+    expect(readDay(TUE).mfp).toEqual(tue);
+    expect(readDay(WED).mfp?.p).toBe(PG);
+    vi.setSystemTime(new Date(`${THU}T00:05:00`));
+    A.logRecipe('dinner', idea());
+    expect(readDay(THU).mfp?.p).toBe(PG);
+    expect(readDay(WED).mfp?.p).toBe(PG);
+  });
+  it('Per meal with today’s totals entered: they count, so it adds to them (never opening the day on screen’s)', () => {
+    const mfp = { kcal: 1000, p: 60, c: null, f: null, fi: null };
+    macros(() => {}, { [WED]: { mfp } });
+    A.logRecipe('dinner', idea());
+    expect(readDay(WED).mfp?.p).toBe(60 + PG);
+    expect(readDay(WED).meals).toBeUndefined();
+  });
+});
+
+describe('Log it with food not tracked', () => {
+  it('the recipe page has no Log it (were it open as tracking is switched off), and logging writes nothing', () => {
+    expect(logItOn()).toBe(true);
+    macros((c) => {
+      c.settings.track.food = 'off';
+    });
+    expect(logItOn()).toBe(false);
+    const idea = recipeLog(R, 90);
+    if (!idea) throw new Error('no size');
+    expect(A.logRecipe('dinner', idea)).toBe(false);
+    expect(readDay(WED)).toEqual({});
+  });
+});
+
+describe('the book icon offline', () => {
+  it('after a reload with no connection, recipes count as live if they were last time', async () => {
+    await live(true);
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    await loadRecipeStatus(true);
+    expect(recipeStatus()).toBe(true);
+    expect(shortcutsFor('food').map((x) => x.label)).toEqual(['Recipes']);
+  });
+  it('not when the server last said no, or never answered on this phone', async () => {
+    await live(false);
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    await loadRecipeStatus(true);
+    expect(recipeStatus()).toBe(false);
+    localStorage.clear();
+    await live(true);
+    localStorage.clear();
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    await loadRecipeStatus(true);
+    expect(recipeStatus()).toBe(false);
   });
 });

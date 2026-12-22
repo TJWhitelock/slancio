@@ -165,6 +165,10 @@ export const RECIPE_WORDS = {
   meal: 'Meal',
   logAs: (when: string): string => `Log as ${when}`,
   replaces: (n: string): string => `Replaces ${n}.`,
+  // Daily total mode: the figures go on today's totals, not a meal.
+  adds: (figs: string): string => `Adds ${figs}`,
+  addTotals: 'Add to today’s totals',
+  addedTotals: 'Added to today’s totals.',
   see: 'See the recipe',
   seeSized: (meal: string): string => `sized for your ${meal}`,
   tag: 'Recipe',

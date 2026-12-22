@@ -1,8 +1,8 @@
 // Recipes, part 3 (P4, 21 Dec): the Nutrition tab's book icon, "Recipes", only once an import is live (the cookbook,
 // food rework PR 3, 22 Dec), the Recipes list sized for your portion, its Filters sheet, and its states (loading,
 // nothing matches, diet and allergies leaving out most, a figure not known, offline); the Recipes switches and Meals a
-// day (Settings › Nutrition since 22 Dec); the recipe page and Log it (in place of Add to a day) in Track macros and
-// Tick it's done; a recipe added to a day before PR 3 still opening from its meal. The clock is pinned (a Wednesday
+// day (Settings › Nutrition since 22 Dec); the recipe page and Log it (in place of Add to a day) in Track macros (per
+// meal, and Daily total adding to today's totals) and Tick it's done; the book icon offline after a reload; a recipe added to a day before PR 3 still opening from its meal. The clock is pinned (a Wednesday
 // at 12:30). The recipes are the made-up export
 // (test/recipes/export), loaded through the real import script (scripts/recipe-import.ts) into the local server's
 // throwaway database. Made-up people and recipes only.
@@ -516,6 +516,52 @@ test('Log it, Tick it’s done, 3 a day: the book icon, no Snack, no figures; th
   const row = page.locator('#app .row.meal.done').filter({ hasText: 'Dinner' });
   await expect(row).toContainText('Test bowl, every unit');
   await expect(row).not.toContainText('kcal');
+  await page.context().close();
+});
+
+test('Log it, Daily total (the default): no meal to pick; it adds to today’s totals, Undo puts them back; the book icon offline after a reload', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookbookb@example.com' });
+  const totals = page.locator('#app .row').filter({ hasText: 'Today’s totals' });
+  await page.goto('/#diet');
+  await expect(totals).toContainText('Calories, protein, carbs and fat');
+  await toRecipe(page, 'Test bowl, every unit');
+  const kcal = Number((await figure(page, 'kcal').textContent())?.replace(/\D/g, '')),
+    p = Number((await figure(page, 'protein').textContent())?.replace(/[^\d.]/g, ''));
+  await logIt(page).click();
+  const s = sheet(page);
+  await expect(s.getByRole('heading', { name: 'Log it' })).toBeVisible();
+  await expect(s.getByRole('radiogroup', { name: 'Meal' })).toHaveCount(0);
+  await expect(
+    s.getByText(new RegExp(`^Adds ${kcal} kcal · ${p} g protein · carbs [\\d.]+ g · fat [\\d.]+ g$`)),
+  ).toBeVisible();
+  await tapsAndWidth(page, '#sheet');
+  await view(page, '23-daily-log-it-sheet');
+  await s.getByRole('button', { name: 'Add to today’s totals' }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(page.locator('#toast')).toContainText('Added to today’s totals.');
+  await expect(logIt(page)).toBeFocused();
+  // Again: added to the totals now entered; Undo puts them back as they were.
+  await logIt(page).click();
+  await sheet(page).getByRole('button', { name: 'Add to today’s totals' }).click();
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await page.goto('/#diet');
+  await expect(totals).toContainText(`${kcal} kcal · ${p} g protein · carbs `);
+  await expect(page.locator('#app .row.meal')).toHaveCount(0);
+  await shot(page, '24-nutrition-after-add');
+  // No connection after a reload: recipes were live last time, so the book icon stays.
+  await fetch(`${baseURL}__mode`, { method: 'POST', body: 'down' });
+  try {
+    await page.reload();
+    await expect(page.locator('#tabs')).toBeVisible();
+    await expect(book(page)).toBeVisible();
+  } finally {
+    await fetch(`${baseURL}__mode`, { method: 'POST', body: 'ok' });
+  }
   await page.context().close();
 });
 

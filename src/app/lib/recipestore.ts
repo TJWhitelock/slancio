@@ -2,8 +2,8 @@
 // recipe was added, so the meal's idea, the recipe page, logging it and the shopping list work offline (the service
 // worker never keeps /api/ answers). Like the ideas themselves (storage IDEAS) it is never synced. At most RECIPES_MAX
 // are kept, within RECIPES_BYTES: the ones the week's choices still use first, then the latest added.
-import { type RecChoice, type RecipeIdea, setRecipeIdeas } from './mealweek.ts';
-import { parseRecipe, type RecipeData, sizeByPct } from './recipepage.ts';
+import { type Idea, type RecChoice, type RecipeIdea, setRecipeIdeas } from './mealweek.ts';
+import { gramsShown, parseRecipe, type RecipeData, sizeByPct } from './recipepage.ts';
 import type { Size } from '../../shared/recipes/types.ts';
 import { lsGet, lsPut, RECIPES } from './storage.ts';
 
@@ -106,5 +106,17 @@ export function ideaOfRecipe(rec: RecChoice): RecipeIdea | null {
 export function recipeLog(r: RecipeData, pct: number): RecipeIdea | null {
   const s = sizeByPct(r, pct);
   return s ? sizeIdea(r, s, { code: r.code, pct, portions: 1 }) : null;
+}
+/** What Log it adds to today's totals in Daily total mode: one portion's calories, protein, carbs and fat as the recipe
+ *  page shows them (null: not known, so nothing is added). */
+export function totalsAdd(idea: Idea): { kcal: number | null; p: number | null; c: number | null; f: number | null } {
+  const g = (x: number | null | undefined): number | null =>
+    x == null || idea.label ? null : gramsShown('protein', x);
+  return {
+    kcal: idea.label || idea.noKcal ? null : gramsShown('kcal', idea.kcal),
+    p: g(idea.p),
+    c: g(idea.mac?.c),
+    f: g(idea.mac?.f),
+  };
 }
 setRecipeIdeas(ideaOfRecipe);

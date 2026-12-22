@@ -25,6 +25,7 @@ import {
   rendered,
   yourMeal,
 } from '../lib/recipepage.ts';
+import { logItOn } from '../lib/recipes.ts';
 import { keptRecipe } from '../lib/recipestore.ts';
 import { openSheet, type RecipeView, ui } from '../lib/ui.ts';
 
@@ -186,17 +187,20 @@ function RecipeShown({ d, v }: { d: RecipeData; v: RecipeView }): ReactNode {
       <p className="rccredit">
         <b>{RECIPE_WORDS.creditHead}</b> {RECIPE_WORDS.creditBody}
       </p>
-      <div className="rcadd">
-        <button
-          type="button"
-          className="btn"
-          aria-haspopup="dialog"
-          disabled={ps.over}
-          onClick={() => openSheet({ k: 'logRecipe', code: d.code, meal, pct: size.pct })}
-        >
-          {RECIPE_WORDS.logIt}
-        </button>
-      </div>
+      {/* Only with food tracked (the page can stay open as tracking is switched off, here or on another phone). */}
+      {logItOn() ? (
+        <div className="rcadd">
+          <button
+            type="button"
+            className="btn"
+            aria-haspopup="dialog"
+            disabled={ps.over}
+            onClick={() => openSheet({ k: 'logRecipe', code: d.code, meal, pct: size.pct })}
+          >
+            {RECIPE_WORDS.logIt}
+          </button>
+        </div>
+      ) : null}
     </>
   );
 }
