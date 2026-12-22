@@ -456,7 +456,7 @@ test('Log it, Track macros: today’s meal, its figures, what it replaces, then 
   // Logged already: said first.
   await expect(s.getByText('Replaces Made-up omelette.')).toBeVisible();
   await tapsAndWidth(page, '#sheet');
-  await shot(page, '15-log-it-sheet');
+  await view(page, '15-log-it-sheet');
   await s.getByRole('button', { name: 'Log as today’s dinner' }).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(page.locator('#toast')).toContainText('Logged: Test bowl, every unit, in place of Made-up omelette');
@@ -509,7 +509,7 @@ test('Log it, Tick it’s done, 3 a day: the book icon, no Snack, no figures; th
     'Dinner',
   ]);
   await expect(s.getByText(/kcal|protein/)).toHaveCount(0);
-  await shot(page, '18-tick-log-it-sheet');
+  await view(page, '18-tick-log-it-sheet');
   await s.getByRole('button', { name: 'Log as today’s dinner' }).click();
   await expect(page.locator('#toast')).toContainText('Logged: Test bowl, every unit');
   await page.goto('/#diet');
@@ -561,7 +561,7 @@ test('a recipe added to a day before the cookbook still opens from its meal’s 
     const see = sheet(page).getByRole('button', { name: /^See the recipe/ });
     await expect(see).toContainText(' kcal · ');
     await expect(see).toContainText('sized for your dinner');
-    await shot(page, '19-meal-sheet-added');
+    await view(page, '19-meal-sheet-added');
     await see.click();
     await expect(
       page.getByRole('heading', { level: 2, name: 'Test bowl, a whole pouch, one wrap and patties' }),
@@ -628,7 +628,7 @@ test('320 px with large text, dark: the recipe page, Log it, sheet titles whole,
   await expect(sheet(page).getByRole('heading', { name: 'Log it' })).toBeVisible();
   await titleWhole();
   await tapsAndWidth(page, '#sheet');
-  await shot(page, '22-narrow-log-it');
+  await view(page, '22-narrow-log-it');
   await sheet(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(sheet(page)).toHaveCount(0);
 
