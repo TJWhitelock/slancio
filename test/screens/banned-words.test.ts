@@ -7,18 +7,21 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = fileURLToPath(new URL('../../src/', import.meta.url));
+const TOP = fileURLToPath(new URL('../../', import.meta.url));
+// The words outside src/ the app also shows: the page itself and the web manifest (install name, description).
+const PAGES = ['index.html', 'public/manifest.webmanifest'];
 const files = (d: string): string[] =>
   readdirSync(d).flatMap((f) => {
     const p = join(d, f);
     return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(f) ? [p] : [];
   });
-// What a file says, as one line (as no-referrals reads it): comment lines dropped, the rest joined, so copy wrapped
-// over two lines is read whole.
+// What a file says, as one line (as no-referrals reads it): comment lines (JS, JSX and HTML) dropped, the rest
+// joined, so copy wrapped over two lines is read whole.
 const said = (src: string): string =>
   src
     .split('\n')
     .map((l) => l.trim())
-    .filter((l) => !/^(\/\/|\/\*|\*)/.test(l))
+    .filter((l) => !/^(\/\/|\/\*|\*|\{\/\*|<!--)/.test(l))
     .join(' ');
 
 /** Each banned word, with what it may be as code (a stored value, a field name, a CSS name), which the app never says.
@@ -48,6 +51,9 @@ const BANNED: { what: string; re: RegExp; code?: RegExp[]; allow?: string[] }[] 
   { what: 'boost', re: /\bboost\w*/gi },
   { what: 'burn', re: /\bburn\w*/gi },
   { what: 'detox', re: /\bdetox\w*/gi },
+  // "Helps" as a claim ("...more than once a week helps"). "Help my running", "Help me choose" and the like never say
+  // "helps", so the word boundary leaves them out.
+  { what: 'helps', re: /\bhelps\b/gi },
   // Referral words, with no-referrals' own exceptions: the person's own physio list, and the word as code.
   {
     what: 'referral',
@@ -69,7 +75,10 @@ const BANNED: { what: string; re: RegExp; code?: RegExp[]; allow?: string[] }[] 
   },
 ];
 
-const texts = files(ROOT).map((f) => ({ f: f.slice(ROOT.length), t: said(readFileSync(f, 'utf8')) }));
+const texts = [
+  ...files(ROOT).map((f) => ({ f: f.slice(ROOT.length), t: said(readFileSync(f, 'utf8')) })),
+  ...PAGES.map((f) => ({ f, t: said(readFileSync(join(TOP, f), 'utf8')) })),
+];
 
 describe('banned words, app-wide', () => {
   for (const b of BANNED)

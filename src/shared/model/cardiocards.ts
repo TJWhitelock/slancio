@@ -112,7 +112,7 @@ function words(cl: Clash, s: CardioSession, other: CardioSession | undefined): {
       o = other ? lower(sessionName(other)) : 'another hard session';
     return {
       title: `${dayFull(a ?? 0)} and ${dayFull(b ?? 0)} are both hard sessions`,
-      body: `${name} is ${rel} ${/^[aeiou]/.test(o) ? 'an' : 'a'} ${o}. ${ask}`.trim(),
+      body: `${name}: ${rel} ${/^[aeiou]/.test(o) ? 'an' : 'a'} ${o}. ${ask}`.trim(),
     };
   }
   // Clashes with legs have cards of their own (legsCard).

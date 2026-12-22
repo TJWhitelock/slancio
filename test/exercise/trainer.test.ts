@@ -204,7 +204,9 @@ describe('choosing a split', () => {
     expect(p3.note).toMatch(/once a week/);
     // Facts, never a ranking (16 Dec): another split is named only for a strength aim, where it's the evidence.
     expect(p3.note).not.toMatch(/Full body|better|best/);
-    expect(choose(A({ aim: 'strength' }), 'ppl3').note).toMatch(/more than once a week helps\.$/);
+    expect(choose(A({ aim: 'strength' }), 'ppl3').note).toMatch(
+      /Strength programmes usually practise each lift more than once a week\.$/,
+    );
     expect(p3.note).not.toMatch(/ready-made/i);
     expect(choose(A({ days: 4 }), 'ppl6').note).toMatch(/six days and you have four/);
     expect(choose(A({ level: 'new', days: 6 }), 'ppl6').note).toMatch(/new/);

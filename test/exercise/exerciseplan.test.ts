@@ -331,7 +331,7 @@ describe('in the app', () => {
       id: 'cardio:back-to-back:c2',
       kind: 'cardio',
       title: 'Saturday and Sunday are both hard sessions',
-      body: 'Intervals is the day after a long run. Move intervals to Wednesday, or make Sunday an easy run?',
+      body: 'Intervals: the day after a long run. Move intervals to Wednesday, or make Sunday an easy run?',
       label: 'Move to Wed',
       alt: { label: 'Make it easy' },
     });
