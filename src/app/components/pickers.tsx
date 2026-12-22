@@ -3,7 +3,16 @@
 // days that can't be picked). Inside a sheet, the calendar and a list of choices open as a second step in place of the
 // sheet's body, with a back chevron; on a page (set-up, the study timer), they open in a sheet of their own. All hand
 // back the same "YYYY-MM-DD", "HH:MM" and option strings the plan stores.
-import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  type TouchEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { addD, pad, pd, today } from '../../shared/model/dates.ts';
 import { fieldDate, monthGrid, monthName, monthTitle, spokenDate, startTime, validTime } from '../lib/pickers.ts';
@@ -89,18 +98,61 @@ function Wheel(p: {
   const show = p.show ?? pad;
   const list = useRef<HTMLDivElement>(null),
     i = Math.max(0, p.values.indexOf(p.value)),
-    // Set while the list is being moved by code, so its own scroll events don't hand a value back mid-way.
-    moving = useRef(false),
-    timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    // Where code is moving the list to (a tap, a key, a new value), so its own scroll events on the way don't hand a
+    // value back mid-way. It ends when the list gets there or a person takes hold of it: not after a set time, which a
+    // slow glide on a busy phone outran, picking the rows it passed (flaky e2e, 22 Dec). Should it never quite get there
+    // (a row a pixel out of reach at an odd zoom), it ends when the glide does, or 1.5 s after the list last moved.
+    aim = useRef<number | null>(null),
+    timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
+    loose = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
+    // Where a finger came down on the list, while it is down.
+    finger = useRef<number | null>(null),
+    // The latest go, for the pick a moment after a turn stops: one from an earlier draw would put back the other
+    // wheel's value from then.
+    pick = useRef<(n: number) => void>(() => undefined);
+  /** Code stops moving the list: from here it picks the row the list stops on, as after a person's turn. */
+  const letGo = useCallback((): void => {
+    aim.current = null;
+    clearTimeout(loose.current);
+    clearTimeout(timer.current);
+    const el = list.current;
+    if (el) timer.current = setTimeout(() => pick.current(Math.round(el.scrollTop / ROW)), 90);
+  }, []);
+  /** Code is moving the list: it lets go 1.5 s from now if the list hasn't got there (put off by each step on the way).
+   *  Not while a finger is down (its lifting decides), nor before the list is laid out. */
+  const arm = useCallback((): void => {
+    clearTimeout(loose.current);
+    loose.current = setTimeout(() => {
+      if (aim.current !== null && finger.current === null && list.current?.clientHeight) letGo();
+    }, 1500);
+  }, [letGo]);
+  // The glide has ended short of its row (where the browser says so).
+  useEffect(() => {
+    const el = list.current;
+    if (!el) return;
+    const ended = (): void => {
+      if (aim.current !== null && finger.current === null) letGo();
+    };
+    el.addEventListener('scrollend', ended);
+    return () => el.removeEventListener('scrollend', ended);
+  }, [letGo]);
   useLayoutEffect(() => {
     const el = list.current;
-    if (!el || Math.round(el.scrollTop / ROW) === i) return;
-    moving.current = true;
+    if (!el) return;
+    // Already there (a glide on its way somewhere else stops), or close enough after a turn.
+    if (Math.abs(el.scrollTop - i * ROW) < 1) {
+      if (aim.current !== null) el.scrollTo({ top: i * ROW });
+      aim.current = null;
+      clearTimeout(loose.current);
+      return;
+    }
+    if (aim.current === null && Math.round(el.scrollTop / ROW) === i) return;
+    clearTimeout(timer.current);
+    aim.current = i * ROW;
+    arm();
     const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && el.dataset.drawn === '1';
     el.scrollTo({ top: i * ROW, behavior: smooth ? 'smooth' : 'auto' });
     el.dataset.drawn = '1';
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => (moving.current = false), smooth ? 400 : 50);
     // A wheel in a sheet's step can be drawn before the step is laid out, when it can't scroll yet: try again over the
     // next frames until it sits on its value (review, 18 Dec: an hours wheel opened one row off).
     if (smooth) return undefined;
@@ -108,19 +160,40 @@ function Wheel(p: {
       raf = 0;
     const settle = (): void => {
       if (Math.round(el.scrollTop / ROW) === i || tries++ > 20) return;
-      moving.current = true;
+      aim.current = i * ROW;
       el.scrollTop = i * ROW;
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => (moving.current = false), 50);
       raf = requestAnimationFrame(settle);
     };
     raf = requestAnimationFrame(settle);
     return () => cancelAnimationFrame(raf);
-  }, [i]);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const go = (n: number): void => {
+  }, [i, arm]);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      clearTimeout(loose.current);
+    },
+    [],
+  );
+  /** Picks the nth value; false when that is the one it holds already. */
+  const go = (n: number): boolean => {
     const v = p.values[Math.min(p.values.length - 1, Math.max(0, n))];
-    if (v !== undefined && v !== p.value) p.onChange(v);
+    if (v === undefined || v === p.value) return false;
+    p.onChange(v);
+    return true;
+  };
+  useLayoutEffect(() => {
+    pick.current = go;
+  });
+  /** The last finger off the list after a tap (a drag has let go), which can stop a glide: it goes on to its row (a tap
+   *  on another row then aims there instead). */
+  const lift = (e: TouchEvent<HTMLDivElement>): void => {
+    if (e.touches.length) return;
+    finger.current = null;
+    const el = e.currentTarget;
+    if (aim.current === null || Math.abs(el.scrollTop - aim.current) < 1) return;
+    const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ top: aim.current, behavior: smooth ? 'smooth' : 'auto' });
+    arm();
   };
   return (
     <div
@@ -135,11 +208,12 @@ function Wheel(p: {
       aria-valuetext={show(p.value)}
       onKeyDown={(e) => {
         const step = { ArrowUp: -1, ArrowDown: 1, PageUp: -p.page, PageDown: p.page }[e.key];
-        if (step !== undefined) go(i + step);
-        else if (e.key === 'Home') go(0);
-        else if (e.key === 'End') go(p.values.length - 1);
-        else return;
+        const n =
+          step !== undefined ? i + step : e.key === 'Home' ? 0 : e.key === 'End' ? p.values.length - 1 : undefined;
+        if (n === undefined) return;
         e.preventDefault();
+        // A key that moves it aims anew; one that can't (at an end) lets go, as a finger does.
+        if (!go(n)) letGo();
       }}
     >
       <div
@@ -147,11 +221,29 @@ function Wheel(p: {
         className="wlist"
         aria-hidden="true"
         style={{ height: ROWS * ROW, paddingBlock: ((ROWS - 1) / 2) * ROW }}
+        // A mouse wheel, or a finger that drags (not one that only taps): the person turns it from here.
+        onWheel={letGo}
+        onTouchStart={(e) => {
+          finger.current = e.touches[0]?.clientY ?? 0;
+        }}
+        onTouchMove={(e) => {
+          const y = e.touches[0]?.clientY;
+          if (aim.current !== null && finger.current !== null && y !== undefined && Math.abs(y - finger.current) > 6)
+            letGo();
+        }}
+        onTouchEnd={lift}
+        onTouchCancel={lift}
         onScroll={(e) => {
-          if (moving.current) return;
           const el = e.currentTarget;
+          if (aim.current !== null) {
+            if (Math.abs(el.scrollTop - aim.current) < 1) {
+              aim.current = null;
+              clearTimeout(loose.current);
+            } else arm();
+            return;
+          }
           clearTimeout(timer.current);
-          timer.current = setTimeout(() => go(Math.round(el.scrollTop / ROW)), 90);
+          timer.current = setTimeout(() => pick.current(Math.round(el.scrollTop / ROW)), 90);
         }}
       >
         {p.values.map((v, n) => (

@@ -2,7 +2,7 @@
 // finished workout, the owner seeing who and deleting a comment, and the feed and a post at 320px in dark. Made-up
 // people only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixturePlan, seed } from './fixture.ts';
+import { again, fixturePlan, seed, who } from './fixture.ts';
 import { openFriendsSettings, toWorkout } from './shell.ts';
 
 async function open(
@@ -106,6 +106,8 @@ async function samWorkedOut(
   tag: string,
   o: { size?: { width: number; height: number }; dark?: boolean } = {},
 ) {
+  // A fresh pair of people (and handles) on each run of the test.
+  tag += again();
   const a = await open(browser, baseURL, `fd${tag}a@example.com`, 'Alex', o),
     b = await open(browser, baseURL, `fd${tag}b@example.com`, 'Sam', o);
   await chooseHandle(a, `al_${tag}`);
@@ -159,15 +161,20 @@ test('the feed: a follower sees a finished workout, gives kudos and comments; th
   ).toBeVisible();
 
   // Sam: their own post, with Alex's kudos and comment.
-  await toFeed(b);
+  // Opened afresh until they show: Sam's feed was loaded on the way to Friends, before the post was made, and Feed
+  // looks again at most every 10 s (a reload stands for coming back later).
   const mine = app(b).getByRole('article', { name: /^You: Finished / });
-  await expect(mine.getByRole('button', { name: 'Kudos, 1' })).toBeVisible();
+  await expect(async () => {
+    await b.reload();
+    await toFeed(b);
+    await expect(mine.getByRole('button', { name: 'Kudos, 1' })).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 30000 });
   await mine.getByRole('button', { name: 'Comment, 1' }).click();
   await app(b)
     .getByRole('button', { name: /^Kudos from Alex$/ })
     .click();
   await expect(sheet(b).getByRole('heading', { name: 'Kudos · 1' })).toBeVisible();
-  await expect(sheet(b).getByText('@al_one')).toBeVisible();
+  await expect(sheet(b).getByText(`@al_one${again()}`)).toBeVisible();
   await sheet(b).getByRole('button', { name: 'Done' }).click();
   await app(b).getByRole('button', { name: 'Options for Alex’s comment' }).click();
   await expect(sheet(b).getByRole('button', { name: /^Remove Alex as a follower/ })).toBeVisible();
@@ -234,8 +241,8 @@ test('Home is Today | Feed: arrow keys move between them, and Friends is Feed’
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const a = await open(browser, baseURL, 'fdtabsa@example.com', 'Alex');
-  await chooseHandle(a, 'al_tabs');
+  const a = await open(browser, baseURL, who('fdtabsa@example.com'), 'Alex');
+  await chooseHandle(a, `al_tabs${again()}`);
   await toFeed(a);
   const feed = app(a).getByRole('tab', { name: 'Feed' }),
     todayTab = app(a).getByRole('tab', { name: 'Today' });

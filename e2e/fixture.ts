@@ -1,8 +1,20 @@
 // A made-up plan and month of logs for the tests, and a way to put them in a test account. The plan is the starter plan with
 // names nobody would type, so the tests can tell whose plan is on screen. It holds no real person's data.
-import type { Page } from '@playwright/test';
+import { test, type Page } from '@playwright/test';
 import { iso, wkStart } from '../src/shared/model/dates.ts';
 import { defaultCfg } from '../src/shared/model/defaults.ts';
+
+/** Letters for this run of the test: none the first time, more for a repeat (--repeat-each) or a retry. The server is
+ *  shared by a whole run, so a test run again would meet the account its first run set up (a handle already chosen, a
+ *  plan already made); with these it signs in as a fresh made-up person of its own each time. Letters only, as the local
+ *  server's test sign-in takes (letters@example.com). */
+export function again(): string {
+  const { repeatEachIndex: r, retry } = test.info(),
+    abc = (n: number): string => (n ? abc(Math.floor(n / 26)) + String.fromCharCode(97 + (n % 26)) : '');
+  return (r ? `r${abc(r)}` : '') + (retry ? `t${abc(retry)}` : '');
+}
+/** The test's own made-up person for this run: `name@example.com`, with again()'s letters before the @. */
+export const who = (email: string): string => email.replace('@', `${again()}@`);
 
 export const MARK = {
   workout: 'Fixturelift Alpha',

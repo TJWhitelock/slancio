@@ -3,7 +3,7 @@
 // with Today listing what is left. A plan from before has nothing to set up.
 // Pickers on a set-up card still open in sheets. On a touch phone.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixturePlan, seed } from './fixture.ts';
+import { again, fixturePlan, seed, who } from './fixture.ts';
 import {
   addSetSession,
   addSubject,
@@ -29,7 +29,7 @@ import {
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
+  await ctx.addCookies([{ name: 'testuser', value: who(user), url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
   return page;
@@ -91,6 +91,9 @@ test('first run for a new person: About you and the areas, then each tab’s own
 }, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'firstrun@example.com');
+  // The username comes from the names, and one taken by an earlier run of the test isn't offered: a name of its own.
+  const last = `Kerr${again()}`,
+    handle = `sam_${last.toLowerCase()}`;
   await page.getByRole('button', { name: 'Get started' }).click();
   // Two pages (onboarding redesign, 20 Dec; Fable's review S1): About you, then what to plan; the heading takes the
   // focus, and Back is in the header.
@@ -110,19 +113,19 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(page.getByText('Add your first name')).toBeVisible();
   // The username follows the names until it is typed in, and is checked as you go, in its sheet.
   await page.getByLabel('First name').fill('Sam');
-  await page.getByLabel('Last name (optional)').fill('Kerr');
+  await page.getByLabel('Last name (optional)').fill(last);
   const friends = page.getByRole('button', { name: /Username and photo, for Friends/ });
-  await expect(friends).toContainText('@sam_kerr');
+  await expect(friends).toContainText(`@${handle}`);
   await friends.click();
   const sheet = page.locator('#sheet');
   await expect(sheet.getByRole('heading', { name: 'For Friends' })).toBeVisible();
-  await expect(sheet.locator('#fr-handle')).toHaveValue('sam_kerr');
+  await expect(sheet.locator('#fr-handle')).toHaveValue(handle);
   await expect(sheet.locator('#fr-handle-s')).toHaveText('Available');
   await expect(sheet.getByText('Add a photo')).toBeVisible();
   // One level: Cancel leaves it as it was.
   await sheet.locator('#fr-handle').fill('sam_other');
   await sheet.getByRole('button', { name: 'Cancel' }).click();
-  await expect(friends).toContainText('@sam_kerr');
+  await expect(friends).toContainText(`@${handle}`);
   // Sex is required (15 Dec): a tap says so and goes there; one tap answers it.
   await next1.click();
   const sex = page.getByRole('radiogroup', { name: 'Sex' });
@@ -445,8 +448,8 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await page.goto('/#friends');
   await expect(page.locator('#app').getByRole('tab', { name: 'Following', exact: true })).toBeVisible();
   await page.goto('/#you');
-  await expect(page.locator('#app')).toContainText('Sam Kerr');
-  await expect(page.locator('#app')).toContainText('@sam_kerr');
+  await expect(page.locator('#app')).toContainText(`Sam ${last}`);
+  await expect(page.locator('#app')).toContainText(`@${handle}`);
   // Phase L5: the exam counts down on the plan's card.
   await page.goto('/#study');
   await expect(page.getByRole('list', { name: 'Exams for Course A' })).toContainText('Course A');
@@ -458,7 +461,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
     await expect(page.locator('.setupcard')).toHaveCount(0);
   }
   await openYou(page);
-  await expect(page.locator('.youprof b.clip')).toHaveText('Sam Kerr'); // The full name from About you (15 Dec)
+  await expect(page.locator('.youprof b.clip')).toHaveText(`Sam ${last}`); // The full name from About you (15 Dec)
   // Settings shows what the set-up chose.
   await page.locator('#app').getByRole('button', { name: 'Settings', exact: true }).click();
   // New, 4 a week: the suggestion is 3 full-body days (splits.ts), and that is what is saved.
@@ -534,7 +537,7 @@ test('an existing plan has nothing to set up, and You shows the account until a 
   await expect(page.getByText('Plan the week as')).toBeVisible();
   await expect(page.locator('.setupcard')).toHaveCount(0);
   await openYou(page);
-  await expect(page.locator('.youprof b')).toHaveText('oldsetup@example.com');
+  await expect(page.locator('.youprof b')).toHaveText(who('oldsetup@example.com'));
   // Names are set once in About you and only shown in Settings (owner, 16 Dec): an old plan with none says so.
   await page.locator('#app').getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Your name/ })).toHaveCount(0);
@@ -565,7 +568,7 @@ test('the set-up flow at 320px with large text: choices 44px or more to tap, not
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
-  await ctx.addCookies([{ name: 'testuser', value: 'flownarrow@example.com', url: baseURL }]);
+  await ctx.addCookies([{ name: 'testuser', value: who('flownarrow@example.com'), url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
   await shellFirstRun(page, { flow: 'stay' });
@@ -610,7 +613,7 @@ test('at 320px with large text: the day letters are 44px and wrap, and no row pu
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true });
-  await ctx.addCookies([{ name: 'testuser', value: 'daylettersnarrow@example.com', url: baseURL }]);
+  await ctx.addCookies([{ name: 'testuser', value: who('daylettersnarrow@example.com'), url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
   await shellFirstRun(page, { areas: ['Exercise', 'Your week'], flow: 'stay' });
@@ -872,7 +875,7 @@ test('gym-day chips at 320px with large text: each 44px or more, nothing spills 
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
-  await ctx.addCookies([{ name: 'testuser', value: 'gymnarrow@example.com', url: baseURL }]);
+  await ctx.addCookies([{ name: 'testuser', value: who('gymnarrow@example.com'), url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
   await shellFirstRun(page, { areas: ['Exercise'], flow: 'stay' });
