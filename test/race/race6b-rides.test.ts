@@ -8,6 +8,7 @@ import { type CardioPlan, defaultCardio, weekPlan } from '../../src/shared/model
 import { addD } from '../../src/shared/model/dates.ts';
 import {
   buildGoal,
+  finishedFrom,
   fitWords,
   type Goal,
   goalRuns,
@@ -16,6 +17,13 @@ import {
   taperWeeks,
   TARGET,
 } from '../../src/shared/model/goalplan.ts';
+import { cardioCards } from '../../src/shared/model/cardiocards.ts';
+import { emptyStore } from '../../src/shared/model/coach.ts';
+import { defaultCfg } from '../../src/shared/model/defaults.ts';
+import { exerciseOf, saveCardio } from '../../src/shared/model/exerciseplan.ts';
+import { defaultGoals } from '../../src/shared/model/goals.ts';
+import { goalKeyDays } from '../../src/shared/model/gymdays.ts';
+import type { Cfg } from '../../src/shared/model/types.ts';
 import { MON } from '../fixtures.ts';
 
 const RIDE: Goal = { dist: 'ride100', days: [2, 4, 6], longDay: 6, from: 75, start: MON };
@@ -124,5 +132,53 @@ describe('a pool-swim goal', () => {
     expect(fitWords(g, b)).toBe(
       'There are 5 weeks to go. Stepping up from your 600 m swim gets to about 1000 m by then.',
     );
+  });
+});
+
+describe('a ride or swim plan’s cards and key days', () => {
+  function withPlan(p: CardioPlan): Cfg {
+    const c = defaultCfg();
+    c.settings.start = MON;
+    c.goals = defaultGoals();
+    const r = saveCardio(c, p, MON);
+    if (!r.ok) throw new Error(r.problem);
+    return r.cfg;
+  }
+  const plan = (g: Goal): CardioPlan => ({
+    ...defaultCardio(MON),
+    own: true,
+    fixed: [{ id: 'c1', act: 'run', day: 3, type: 'easy', mins: 30 }],
+    goal: g,
+  });
+  it('Plan finished: keep these rides, with the run kept as it was; or stop the plan', () => {
+    const g: Goal = { ...RIDE, date: addD(MON, 7 * 9 + 6) },
+      c = withPlan(plan(g)),
+      t = finishedFrom(g) ?? '',
+      card = cardioCards({ cfg: c, store: emptyStore(), today: t, longest: null })[0];
+    expect(card).toMatchObject({
+      id: 'cardio:goal:done',
+      body: 'Rides on Tuesday, Thursday and Saturday, with a 1 h 15 min long ride.',
+      label: 'Keep these rides as my week',
+    });
+    expect(card?.alt?.label).toBe('Stop the plan');
+    const r = card?.accept({ cfg: c, store: emptyStore(), today: t, record: (_a, b) => b });
+    if (!r?.ok) throw new Error('not accepted');
+    const kept = exerciseOf(r.cfg).plan?.cardio;
+    expect(kept?.goal).toBeUndefined();
+    expect(kept?.fixed.map((s) => `${s.act}:${s.day}`)).toEqual(['run:3', 'cycle:2', 'cycle:4', 'cycle:6']);
+  });
+  it('no “No runs logged” rebuild for a ride plan', () => {
+    const g: Goal = { ...RIDE, date: addD(MON, 7 * 9 + 6) },
+      c = withPlan(plan(g)),
+      t = addD(MON, 21);
+    expect(
+      cardioCards({ cfg: c, store: emptyStore(), today: t, longest: null, runs: { last: null, longest: 70 } }).map(
+        (x) => x.id,
+      ),
+    ).not.toContain('cardio:goal:gap');
+  });
+  it('key days by their own names', () => {
+    expect(goalKeyDays({ ...RIDE, date: addD(MON, 7 * 9 + 6) }).map((k) => k.name)).toEqual(['hard ride', 'long ride']);
+    expect(goalKeyDays({ ...SWIM }).map((k) => k.name)).toEqual(['hard swim', 'long swim']);
   });
 });

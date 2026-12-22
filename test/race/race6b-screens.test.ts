@@ -259,3 +259,54 @@ describe('G: steps in hard sessions', () => {
     expect(text(html('CardioPlanPage'))).not.toContain('Steps in hard sessions');
   });
 });
+
+describe('ride and pool-swim goals on screen', () => {
+  const RIDE: Goal = { ...HALF, dist: 'ride100', from: 75 };
+  const SWIM: Goal = { ...HALF, dist: 'swim1500', from: 600 };
+  it('Train for something: one grouped What for list, nothing picked', () => {
+    useDocs({}, (c: Cfg) => {
+      c.settings.start = START;
+    });
+    const h = html('GoalSheet'),
+      t = text(h);
+    expect(t).toContain(
+      'What for Run 5k 10k Half marathon Marathon Ride 50 km ride 100 km ride 160 km ride Pool swim 1500 m swim 3.8 km swim',
+    );
+    expect(h).not.toContain('aria-checked="true"');
+  });
+  it('a ride goal asks for rides, with no running questions', () => {
+    withPlan(RIDE);
+    const t = text(html('GoalSheet'));
+    for (const w of [
+      'Event day',
+      'Your longest ride in the last 30 days, in minutes',
+      'Days you can ride',
+      'Long ride on',
+    ])
+      expect(t).toContain(w);
+    expect(t).not.toContain('How long you’ve been running');
+    expect(t).toContain('Long rides step up by about a fifth at most, with an easier week after every four. Rides on');
+    expect(t).toContain('Your longest ride reaches 3 h 35 min before the taper.');
+    expect(t).toContain('Long ride 3 h 35 min');
+    expect(t).toContain('Event week');
+  });
+  it('a swim goal asks in metres', () => {
+    withPlan(SWIM);
+    const t = text(html('GoalSheet'));
+    expect(t).toContain('Your longest swim without stopping in the last 30 days, in metres');
+    expect(t).toContain('Long swim 700 m');
+    expect(t).toContain('Swims on');
+  });
+  it('the plan page: the event, its weeks, and no running parts', () => {
+    withPlan(RIDE);
+    const t = text(html('CardioPlanPage'));
+    expect(t).toContain('Training for 100 km ride ·');
+    expect(t).toContain('Long ride 3 hours');
+    expect(t).toContain('Event week');
+    expect(t).toContain('Add a run, swim, row or class');
+    for (const w of ['Walk breaks', 'Pick-ups', 'recent time', 'No runs logged', 'Make this week lighter'])
+      expect(t).not.toContain(w);
+    withPlan(SWIM);
+    expect(text(html('CardioPlanPage'))).toContain('Long swim 1000 m');
+  });
+});

@@ -340,7 +340,7 @@ function GoalPlanPage({
     done = all.filter((s) => cardioDone(s.date, s.id)).length,
     gw = goalWeekAt(g, t),
     weeks = buildGoal(g).weeks,
-    others = p.fixed.filter((x) => x.act !== 'run'),
+    others = p.fixed.filter((x) => x.act !== goalAct(g.dist)),
     // Race plans 6a, C (mockup 3): in the last three weeks, the last leg session's day while it's still to come.
     phase = racePhase(g, t),
     legsAt = lastLegsDay(
@@ -350,7 +350,8 @@ function GoalPlanPage({
     lastLegs = (phase === 'eased' || legsOut(phase)) && legsAt && legsAt >= t ? legsAt : null,
     // D2 (mockup 5): the heavy-week ladder, one step at a time, never below 2 runs and 1 gym session.
     gymDays = exercisePlan().plan?.split?.weekdays.length ?? 0,
-    steps = ladderSteps(g, t, { split: gymDays > 0, days: gymDays }),
+    // 6b: the ladder's words are a run plan's, so a ride or swim plan has none.
+    steps = goalAct(g.dist) === 'run' ? ladderSteps(g, t, { split: gymDays > 0, days: gymDays }) : [],
     step = lighterStep(g, t),
     more = steps.find((x) => x > step),
     back = [...steps].reverse().find((x) => x < step) ?? 0,
@@ -384,9 +385,15 @@ function GoalPlanPage({
           {goalLine(g, t, { n: done, of: all.length })}
           {gw?.kind === 'easier' ? ' This is an easier week.' : ''}
           {gw?.kind === 'taper' || gw?.kind === 'race'
-            ? ' Running eases off before the day. That is part of the plan.'
+            ? goalAct(g.dist) === 'run'
+              ? ' Running eases off before the day. That is part of the plan.'
+              : ' Training eases off before the day. That is part of the plan.'
             : ''}
-          {gw?.kind === 'after' ? ' Easy running after the race.' : ''}
+          {gw?.kind === 'after'
+            ? goalAct(g.dist) === 'run'
+              ? ' Easy running after the race.'
+              : ' Easy sessions after the event.'
+            : ''}
         </p>
         {lastLegs ? (
           <p className="m0 lastlegs">{`Last leg session before your race: ${dayFull(dow(lastLegs))} ${fmtS(lastLegs)}.`}</p>
@@ -471,7 +478,14 @@ function GoalPlanPage({
           disabled={p.fixed.length >= 7}
           onClick={() => openSheet({ k: 'cardioFixed', id: null })}
         >
-          Add a ride, swim, row or class
+          {/* 6b: a ride or swim plan's own sessions come from the plan. */}
+          {
+            {
+              run: 'Add a ride, swim, row or class',
+              cycle: 'Add a run, swim, row or class',
+              swim: 'Add a run, ride, row or class',
+            }[goalAct(g.dist)]
+          }
         </button>
         <AddExtra p={p} />
       </section>
@@ -790,7 +804,7 @@ export function CardioPlanPage(): ReactNode {
             {goalOk ? (
               <RowBtn
                 title="Train for something"
-                meta="A 5k, 10k, half or marathon, with or without a date"
+                meta="A run, ride or pool swim, with or without a date"
                 chevron
                 haspopup
                 onClick={() => openSheet({ k: 'goal' })}
@@ -879,7 +893,7 @@ export function CardioPlanPage(): ReactNode {
           {goalOk ? (
             <RowBtn
               title="Train for something"
-              meta="A 5k, 10k, half or marathon, with or without a date"
+              meta="A run, ride or pool swim, with or without a date"
               chevron
               haspopup
               onClick={() => openSheet({ k: 'goal' })}

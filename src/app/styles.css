@@ -1855,3 +1855,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
   .segfit .seg.thumb::before{display:none}
   .segfit .seg button.on{background:var(--surface);box-shadow:var(--e1)}
 }
+/* Race plans 6b: Train for something's grouped "What for" (Run, Ride, Pool swim) and a hard session's steps. */
+.whatfor .wfhead{padding:var(--s3) 0 var(--s1)}
+.hardsteps{display:flex;flex-direction:column;gap:2px}
