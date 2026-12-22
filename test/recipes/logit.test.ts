@@ -81,6 +81,8 @@ const TUE = addD(MON, 1),
 const R = recipe('t-basic-01');
 const SIZE = R.sizes.stepper.find((s) => s.pct === 90);
 const P = { code: 't-basic-01', meal: 'dinner', pct: 90 };
+/** Protein as the page shows it: whole grams from 10 g. */
+const PG = ((p) => (p >= 10 ? Math.round(p) : Math.round(p * 10) / 10))(SIZE?.protein ?? 0);
 /** Track macros meal by meal, 2,000 kcal and 120 g protein, any diet, unless tweaked. */
 const macros = (tweak: (c: Cfg) => void = () => {}, days: Record<string, Day> = {}): void =>
   useDocs(days, (c) => {
@@ -156,7 +158,7 @@ describe('Log it: the sheet', () => {
     expect(r.names).toEqual(['Breakfast', 'Lunch', 'Dinner', 'Snack']);
     expect(r.on).toBe('Dinner');
     expect(h).toMatch(/<h2[^>]*id="sheet-title"[^>]*>Log it</);
-    expect(text(h)).toContain(`Today’s dinner: ${SIZE?.kcal} kcal · ${SIZE?.protein} g protein`);
+    expect(text(h)).toContain(`Today’s dinner: ${SIZE?.kcal} kcal · ${PG} g protein`);
     expect(h).toMatch(/<button[^>]*class="btn"[^>]*>Log as today’s dinner<\/button>/);
     // No day to pick: it is today's.
     expect(h).not.toContain('aria-label="Day"');
@@ -172,7 +174,7 @@ describe('Log it: the sheet', () => {
     macros((c) => {
       c.settings.track.kcal = false;
     });
-    expect(text(html('LogRecipeSheet', P))).toContain(`Today’s dinner: ${SIZE?.protein} g protein`);
+    expect(text(html('LogRecipeSheet', P))).toContain(`Today’s dinner: ${PG} g protein`);
   });
   it('Tick it’s done: no figures, the button only', () => {
     tick();

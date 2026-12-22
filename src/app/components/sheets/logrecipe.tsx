@@ -10,7 +10,7 @@ import { MEAL_WORDS, RECIPE_WORDS } from '../../../shared/recipes/words.ts';
 import * as A from '../../lib/actions.ts';
 import { macrosOnDay } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
-import { shownRecipe } from '../../lib/recipepage.ts';
+import { gramsText, shownRecipe } from '../../lib/recipepage.ts';
 import { caloriesOn, logMeals } from '../../lib/recipes.ts';
 import { keptRecipe, recipeLog } from '../../lib/recipestore.ts';
 import { RadioGrid } from '../ui.tsx';
@@ -33,7 +33,8 @@ export function LogRecipeSheet(p: { code: string; meal: Slot; pct: number }): Re
     figs = macros
       ? [
           ...(caloriesOn() && !idea.noKcal && !idea.label ? [`${idea.kcal} kcal`] : []),
-          ...(idea.label ? [] : [`${idea.p} g protein`]),
+          // As the page shows it ("51 g"); the log keeps the tenth.
+          ...(idea.label ? [] : [`${gramsText('protein', idea.p)} protein`]),
         ]
       : [];
   return (
