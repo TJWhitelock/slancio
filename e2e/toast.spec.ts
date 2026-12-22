@@ -2,16 +2,21 @@
 // message, and no tap ever ended that, so after one tap (on Undo, say) every later message stayed up for good.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { addToToday, said, toTab } from './shell.ts';
+import { addToToday, lastWeek, said, toTab } from './shell.ts';
+
+/** The phone's clock, the same on every run: last week's Wednesday, mid-morning. Timers still run, so messages go on
+ *  their own time. */
+const AT = lastWeek(2, 10);
 
 async function open(browser: Browser, baseURL: string, user: string, touch: boolean): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: touch, isMobile: touch });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
+  await page.clock.setFixedTime(AT);
   // Track macros meal by meal (18 Dec): its quick protein chips make no message any more (toast plan, 22 Dec).
   await seed(
     page,
-    fixturePlan(undefined, (c) => {
+    fixturePlan(AT, (c) => {
       c.settings.track.food = 'mfp';
       c.settings.macroBy = 'meal';
     }),

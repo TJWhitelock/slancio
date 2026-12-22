@@ -1,9 +1,9 @@
 // Fewer, quieter messages (toast plan, 22 Dec; the owner answered "Recommended" to all three questions). A change that
 // is there on screen (a row added) shows no message, and a screen reader still hears its words from the hidden live
 // region. A removal keeps its message with Undo, now a light card with the Undo in the accent, 44 px to tap, above the
-// tab bar. A note the screen can't show (a target that counts from next week) stays a message too, and in Night it is
-// a dark card with a faint edge whose words and Undo read clearly. The clock is a fixed date and stands still once the
-// app is open. Each test signs in as its own made-up person. Screenshots go with the test results.
+// tab bar. A note the screen can't show (a target that counts from next week, with Undo) stays a message too, and in
+// Night it is a dark card with a faint edge whose words and Undo read clearly. The clock is a fixed date and stands
+// still once the app is open. Each test signs in as its own made-up person. Screenshots go with the test results.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
 import { addToToday, lastWeek, openSettings, said, toTab } from './shell.ts';
@@ -127,7 +127,7 @@ test('a removal keeps its Undo: a light card, Undo in the accent and 44 px, abov
   await page.context().close();
 });
 
-test('in Night, a next-week note is a dark card whose words read clearly, with no Undo', async ({
+test('in Night, a next-week note is a dark card whose words read clearly, with Undo (a planned change)', async ({
   browser,
   baseURL,
 }) => {
@@ -141,8 +141,8 @@ test('in Night, a next-week note is a dark card whose words read clearly, with n
   await page.getByRole('button', { name: 'Add a workout day' }).click();
   await page.locator('#sheet').getByRole('button', { name: 'Add', exact: true }).click();
   await page.locator('#sheet').getByRole('button', { name: 'Raise to 5' }).click();
-  await expect(shown(page)).toHaveText('From next week: five workouts a week.');
-  await expect(shown(page).getByRole('button')).toHaveCount(0);
+  await expect(shown(page).locator('span')).toHaveText('From next week: five workouts a week.');
+  await expect(shown(page).getByRole('button', { name: 'Undo' })).toHaveCount(1);
   const bg = await styleOf(page, '#toast.on', 'background-color'),
     ink = await styleOf(page, '#toast.on', 'color');
   // A dark card, not a white slab: darker than its words, and its words at least 4.5:1 on it.
@@ -152,7 +152,10 @@ test('in Night, a next-week note is a dark card whose words read clearly, with n
   await page.context().close();
 });
 
-test('in Night, the Undo reads clearly on the dark card', async ({ browser, baseURL }) => {
+test('in Night, the Undo is the accent on a dark card (not an underlined word on a white slab), and reads clearly', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'toastnightb@example.com', true);
   await add(page, 'Night undo');
@@ -164,6 +167,20 @@ test('in Night, the Undo reads clearly on the dark card', async ({ browser, base
   const bg = await styleOf(page, '#toast.on', 'background-color'),
     accent = await styleOf(page, '#toast.on button', 'color'),
     ink = await styleOf(page, '#toast.on', 'color');
+  // A dark card: near black, as the page is; before, Night's bar was near-white.
+  expect(await contrast(page, bg, 'rgb(0, 0, 0)')).toBeLessThan(2);
+  // The Undo in the palette's accent, not underlined, unlike the words beside it.
+  const want = await page.evaluate(() => {
+    const probe = document.createElement('i');
+    document.body.append(probe);
+    probe.style.color = getComputedStyle(document.documentElement).getPropertyValue('--accent');
+    const c = getComputedStyle(probe).color;
+    probe.remove();
+    return c;
+  });
+  expect(accent).toBe(want);
+  expect(accent).not.toBe(ink);
+  expect(await styleOf(page, '#toast.on button', 'text-decoration-line')).toBe('none');
   expect(await contrast(page, accent, bg)).toBeGreaterThanOrEqual(4.5);
   expect(await contrast(page, ink, bg)).toBeGreaterThanOrEqual(4.5);
   await page.screenshot({ path: `${SHOTS}/390-a-night-removed.png` });
