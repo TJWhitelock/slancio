@@ -147,7 +147,8 @@ export const PROTEIN_SNACKS: readonly LibMeal[] = [
 /** What the plan is mostly for: weight training, cardio only, or neither. */
 export type PlanKind = 'gym' | 'cardio' | 'none';
 /** g/kg a day: 1.6 for gym plans and 1.4 for cardio-only plans (both conventions inside the ranges in [23][24]), the
- *  range the app offers, and about 0.3 g/kg per meal over about four meals or snacks. */
+ *  range the app offers, and about 0.3 g/kg per meal over about four meals or snacks. Moderate protein sets 0.8 g/kg
+ *  instead (MODERATE_G_PER_KG in foodprefs.ts), below this range. */
 export const PROTEIN = { gym: 1.6, cardio: 1.4, lo: 1.2, hi: 2.0, perMeal: 0.3, meals: 4 } as const;
 /** Weights the helper works from (kg); outside them it proposes nothing. */
 export const WEIGHT_RANGE = { lo: 30, hi: 300 } as const;
@@ -155,7 +156,7 @@ export interface ProteinGuide {
   /** The suggested daily figure, in grams (to the nearest 5). */
   perDay: number;
   perKg: number;
-  /** The range the app offers (1.2 to 2.0 g/kg), in grams. */
+  /** The range the app offers (1.2 to 2.0 g/kg), in grams. Moderate protein's 0.8 g/kg (foodprefs.ts) is below it. */
   lo: number;
   hi: number;
   /** About this much at each meal or snack (0.3 g/kg). */
