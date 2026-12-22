@@ -1368,9 +1368,11 @@ export let saidMsg = '';
 /** Counts what has been said, so the same words said twice are read out twice (the region gets a new node). */
 export let saidN = 0;
 let saidT: ReturnType<typeof setTimeout> | undefined;
-/** Reads `m` out to a screen reader without showing a message: the words a toast would have had. They clear after 4 s. */
+/** Reads `m` out to a screen reader without showing a message: the words a toast would have had. They clear after 4 s.
+ *  A message with Undo on show goes: its Undo would now refuse, as this change came after it (review, 22 Dec). */
 export function say(m: string): void {
   if (!m) return;
+  if (toastMsg && toastUndo) hideToast();
   saidMsg = m;
   saidN++;
   emit();
