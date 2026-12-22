@@ -1,10 +1,11 @@
 // Spreadsheet (CSV) files of what has been logged: lifts, weigh-ins, study and food. Pure reads of the store.
 // Dates are written YYYY-MM-DD so spreadsheets sort them; text that a spreadsheet could run as a formula is defused.
-import { ALL_SLOTS, CLASS_ID, slotName } from '../../shared/model/defaults.ts';
+import { ALL_SLOTS, CLASS_ID } from '../../shared/model/defaults.ts';
 import { allDays, cfg, readDay } from './docs.ts';
 import { knownExercises } from './exercises.ts';
 import { classNoun } from './plan.ts';
 import { trackingOn } from './dated.ts';
+import { slotNameOn } from './eats.ts';
 import { dow } from '../../shared/model/dates.ts';
 
 type Cell = string | number | null | undefined;
@@ -90,12 +91,13 @@ export function foodCsv(): string {
   };
   for (const d of allDays()) {
     const r = readDay(d);
-    // Every meal the day holds (eating times, 22 Dec: up to six), named as among that day's meals.
+    // Every meal the day holds (eating times, 22 Dec: up to six), named as that day names it (its eating times, and
+    // any snack logged before switching down), not by what else was logged.
     const had = ALL_SLOTS.filter((s) => r.meals?.[s]?.done);
     for (const s of had) {
       const m = r.meals?.[s];
       // Logged without numbers: blank, not zero.
-      if (m?.done) row(d, slotName(s, had), m.n, m.nomac ? null : m.p, m.c, m.f, m.fi, m.nomac ? null : m.kcal);
+      if (m?.done) row(d, slotNameOn(s, d), m.n, m.nomac ? null : m.p, m.c, m.f, m.fi, m.nomac ? null : m.kcal);
     }
     for (const x of r.food ?? []) row(d, 'Quick add', x.n, x.p, null, null, null, x.kcal);
     const t = r.mfp;

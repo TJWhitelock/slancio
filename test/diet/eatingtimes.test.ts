@@ -164,6 +164,19 @@ describe('the day follows its eating times, dated (Q2, Q7)', () => {
     expect(recordTimeline(MON).filter((x) => x.k === 'meal').length).toBe(2);
     expect(foodCsv()).toContain('Morning snack');
   });
+  it('the spreadsheet names a snack as that day’s eating times do, whatever else was logged (review, 22 Dec)', () => {
+    const only = (eats: 4 | 5 | 6): void =>
+      useDocs({ [MON]: { meals: { snack: meal('Yoghurt') } } }, (c) => {
+        c.settings.track.food = 'meals';
+        if (eats !== 4) c.settings.eats = eats;
+      });
+    only(5);
+    expect(foodCsv(), '5').toContain(`${MON},Afternoon snack,Yoghurt`);
+    only(6);
+    expect(foodCsv(), '6').toContain(`${MON},Afternoon snack,Yoghurt`);
+    only(4);
+    expect(foodCsv(), '4').toContain(`${MON},Snack,Yoghurt`);
+  });
 });
 
 describe('aims follow the day’s eating times', () => {
