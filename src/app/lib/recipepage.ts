@@ -303,7 +303,7 @@ export function rendered(d: RecipeData, s: Size, portions: number): Rendered {
 /** "Your dinner" (the meal the size is for). */
 export const yourMeal = (meal: Meal): string => RECIPE_WORDS.your(MEAL_WORDS[meal]);
 
-/** The recipes drawn on the page in this visit, so its Add to a day sheet has the one on screen. */
+/** The recipes drawn on the page in this visit, so its Log it sheet has the one on screen. */
 const shown = new Map<string, RecipeData>();
 export const rememberRecipe = (d: RecipeData): void => void shown.set(d.code, d);
 export const shownRecipe = (code: string): RecipeData | null => shown.get(code) ?? null;

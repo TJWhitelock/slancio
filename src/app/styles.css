@@ -1763,7 +1763,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 }
 /* The recipe page (P5, 21 Dec; mockup screen 3): the name and its line, "Your dinner" figures three to a row (two on a
    narrow screen or with large text), the line on why this size, Smaller | Larger, Portions, the allergens box, the
-   ingredients, method, storage and credit, and Add to a day kept at the bottom of the screen. */
+   ingredients, method, storage and credit, and Log it kept at the bottom of the screen. */
 .rchead{display:flex;flex-direction:column;gap:var(--s1);margin-top:var(--s2)}
 .rcname{margin:0;font-size:var(--t5);line-height:1.2;overflow-wrap:break-word;hyphens:auto}
 .rcfig{container-type:inline-size}
@@ -1788,10 +1788,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .rccredit b{color:var(--ink)}
 .rcadd{position:sticky;bottom:0;z-index:2;margin:var(--s3) calc(-1 * var(--s5)) 0;padding:var(--s3) var(--s5) calc(var(--s3) + env(safe-area-inset-bottom));background:var(--bg);border-top:.5px solid var(--line)}
 .rcadd .btn{width:100%}
-/* Add to a day (mockup screen 4): the day chips, two lines each, four to a row (wrapping with large text); the line
-   with the figures. */
-.rcdays{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(4.6em,64px),1fr));gap:var(--s2)}
-.rcdays .chip{white-space:pre-line;text-align:center;min-height:var(--tap);line-height:1.2;padding:var(--s1) var(--s2)}
+/* Log it (food rework PR 3): the line with the figures. */
 .rcsum{margin:0;background:var(--good-soft);border-radius:var(--r-ctl);padding:var(--s3) var(--s4);font-size:var(--t3);overflow-wrap:break-word}
 .rclist .rowbtn{width:100%}
 /* 320 px with large text (recipes part 4): a sheet's title never breaks inside a word ("Filt ers"): when Cancel, the
