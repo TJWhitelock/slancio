@@ -312,6 +312,11 @@ html.locked{overflow:hidden}
 @keyframes toastin{from{opacity:0;transform:translate(-50%,8px)}}
 @keyframes toastout{to{opacity:0;transform:translate(-50%,8px)}}
 #toast button{border:0;background:transparent;color:inherit;font-weight:600;text-decoration:underline;min-height:var(--tap);padding:0 10px;white-space:nowrap}
+/* With only Undo (200% text, 22 Dec): the words narrow beside Undo as they always have, down to their longest word;
+   past that, Undo goes under them on the right rather than out past the toast's edge. */
+#toast{flex-wrap:wrap;row-gap:0}
+#toast span{flex:1 1 0;overflow-wrap:break-word}
+#toast span + button:last-child{margin-left:auto}
 /* A message with Undo and a next step (follow-ups, 14 Dec): as wide as it needs (up to 92%), the buttons wrapping under
    the words on a narrow phone rather than each word on a line. */
 #toast:has(button+button){width:max-content;flex-wrap:wrap;row-gap:0}
