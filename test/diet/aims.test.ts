@@ -6,9 +6,11 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as A from '../../src/app/lib/actions.ts';
 import { aimLine, aimsFoot, aimsOn } from '../../src/app/lib/aims.ts';
 import { setEatingTimes } from '../../src/app/lib/foodprefs.ts';
 import { _rereadRecipesForTest } from '../../src/app/lib/recipestore.ts';
+import { IDEAS } from '../../src/app/lib/storage.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
@@ -144,5 +146,98 @@ describe('aimsOn and its words', () => {
       c.settings.track.food = 'meals';
     });
     expect(aimsOn(WED, 'lunch')).toBeNull();
+  });
+});
+
+describe('the Nutrition tab’s meals', () => {
+  it('per meal: each unlogged meal says its aim, with no idea and no shuffle, and one foot line', () => {
+    const h = html('Food');
+    expect(rows(h)).toEqual([
+      'Breakfast Aim 500 kcal · 25 g protein',
+      'Lunch Aim 600 kcal · 30 g protein',
+      'Dinner Aim 700 kcal · 35 g protein',
+      'Snack Aim 200 kcal · 10 g protein',
+    ]);
+    expect(h).not.toContain('Another idea for');
+    expect(h).not.toContain('class="iconbtn shuf"');
+    expect(text(h)).toContain('Aims: your day’s targets split 25 : 30 : 35 : 10.');
+    // No ideas chosen: nothing written to the phone's ideas.
+    expect(localStorage.getItem(IDEAS)).toBeNull();
+  });
+  it('a logged meal shows what was had, as before; the others keep their aims', () => {
+    expect(A.logAte('breakfast', { n: 'Porridge with berries', kcal: 480, p: 32 })).toBe(true);
+    const r = rows(html('Food'));
+    expect(r[0]).toBe('Porridge with berries Breakfast · 480 kcal · 32 g protein');
+    expect(r[1]).toBe('Lunch Aim 600 kcal · 30 g protein');
+  });
+  it('every meal logged: no foot line (no aim on screen)', () => {
+    for (const s of ['breakfast', 'lunch', 'dinner', 'snack'] as const) A.logAte(s, { n: 'Soup', kcal: 300, p: 20 });
+    expect(text(html('Food'))).not.toContain('Aims:');
+  });
+  it('3 a day: the snack row stays, with no aim', () => {
+    setEatingTimes(3);
+    const h = html('Food');
+    expect(rows(h)).toEqual([
+      'Breakfast Aim 556 kcal · 28 g protein',
+      'Lunch Aim 667 kcal · 33 g protein',
+      'Dinner Aim 778 kcal · 39 g protein',
+      'Snack · not logged yet',
+    ]);
+    expect(text(h)).toContain('Aims: your day’s targets split 25 : 30 : 35.');
+  });
+  it('a day gone by: "not logged", never an aim or an idea', () => {
+    setUi({ date: TUE });
+    const h = html('Food', { day: true });
+    expect(rows(h)).toEqual([
+      'Breakfast · not logged',
+      'Lunch · not logged',
+      'Dinner · not logged',
+      'Snack · not logged',
+    ]);
+    expect(text(h)).not.toContain('Aim');
+  });
+  it('daily total: the totals row, then a small Aim per meal table of kcal and protein', () => {
+    plan((c) => {
+      delete c.settings.macroBy;
+    });
+    const h = html('Food');
+    expect(text(h)).toContain('Today’s totals');
+    expect(text(h)).toContain('Aim per meal');
+    expect(table(h)).toEqual([
+      ['', 'kcal', 'Protein'],
+      ['Breakfast', '500', '25 g'],
+      ['Lunch', '600', '30 g'],
+      ['Dinner', '700', '35 g'],
+      ['Snack', '200', '10 g'],
+    ]);
+    expect(rows(h)).toEqual([]);
+  });
+  it('daily total with calories off: protein only; 3 a day: no snack row', () => {
+    plan((c) => {
+      delete c.settings.macroBy;
+      c.settings.track.kcal = false;
+    });
+    setEatingTimes(3);
+    expect(table(html('Food'))).toEqual([
+      ['', 'Protein'],
+      ['Breakfast', '28 g'],
+      ['Lunch', '33 g'],
+      ['Dinner', '39 g'],
+    ]);
+  });
+  it('"Tick it’s done": the meal and its tick only, no idea, no aim, no foot line', () => {
+    plan((c) => {
+      c.settings.track.food = 'meals';
+    });
+    const h = html('Food');
+    expect(rows(h)).toEqual([
+      'Breakfast · not logged yet',
+      'Lunch · not logged yet',
+      'Dinner · not logged yet',
+      'Snack · not logged yet',
+    ]);
+    expect(text(h)).not.toContain('Aim');
+    expect(h).not.toContain('Another idea for');
+    expect(localStorage.getItem(IDEAS)).toBeNull();
   });
 });

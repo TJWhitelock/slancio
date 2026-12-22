@@ -140,8 +140,8 @@ describe('the Meal suggestions switch', () => {
     expect(t).not.toContain('Meal ideas');
     expect(t).not.toContain('Shopping list');
     expect(t).not.toContain('See meal ideas');
-    // Logging still works: the meals are there to log, and Add food.
-    expect(t).toContain('Breakfast · not logged yet');
+    // Logging still works: the meals are there to log (each with its aim since 22 Dec), and Add food.
+    expect(t).toContain('Breakfast Aim 500 kcal');
     expect(t).toContain('Add food');
     // The meal's sheet: no idea and no "Eating out" (that only picks ideas), but typing what you had.
     const ms = text(html('MealSheet', { slot: 'lunch' }));
@@ -151,13 +151,14 @@ describe('the Meal suggestions switch', () => {
     expect(A.logAte('lunch', { n: 'Bean chilli', kcal: 500, p: 25 })).toBe(true);
     expect(readDay(WED).meals?.lunch?.n).toBe('Bean chilli');
   });
-  it('on: the ideas are there (Meal ideas and the shopping list open from the top bar, 13 Dec)', () => {
-    // The idea is the meal's line, with no "Idea:" in front (combined review, 14 Dec), and a shuffle for another.
+  it('on: the ideas are on Meal ideas, not the Diet tab (food rework, 22 Dec: the tab shows aims)', () => {
     const h = html('Food'),
       t = text(h);
-    expect(h).toContain('Another idea for breakfast');
+    expect(h).not.toContain('Another idea for');
     expect(t).not.toContain('Idea:');
     expect(t).not.toContain('Shopping list');
+    setUi({ ideasView: 'week' });
+    expect(html('MealPlan')).toContain('Another idea for breakfast');
   });
   it('off: Meal ideas and Shopping list say suggestions are off', () => {
     A.setMealSuggestions(false);
