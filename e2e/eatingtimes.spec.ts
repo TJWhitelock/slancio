@@ -230,9 +230,13 @@ test('320 px, 200% text, dark: Meals a day, its offer and six rows fit, every co
     width: 320,
     dark: true,
   });
-  // What the Recipes list saw (lib/largest.ts): every snack recipe at its largest size, 120 kcal.
+  // What the Recipes list saw at 5 a day (lib/largest.ts: it goes with the diet, allergens, recipe switches and eating
+  // times): every snack recipe at its largest size, 120 kcal.
   await page.evaluate(() => {
-    localStorage.setItem('plantracker:largest', JSON.stringify({ snack: { by: 'kcal', v: 120 } }));
+    localStorage.setItem(
+      'plantracker:largest',
+      JSON.stringify({ snack: { by: 'kcal', v: 120 }, by: JSON.stringify(['vegetarian', [], false, false, false, 5]) }),
+    );
   });
   await page.reload();
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
@@ -247,7 +251,7 @@ test('320 px, 200% text, dark: Meals a day, its offer and six rows fit, every co
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
-  // At 6 a day another snack can't help a snack: no offer.
+  // At 6 a day: nothing seen at 6, and another snack can't help a snack: no offer.
   await expect(app(page).locator('.snackoffer')).toHaveCount(0);
   await bar(page).getByRole('radio', { name: '5 times' }).click();
   await expect(app(page).locator('.snackoffer')).toContainText('At 6 times a day, each snack is 167 kcal.');

@@ -163,6 +163,34 @@ describe('another snack (Q5)', () => {
     noteLargest(body, answer([row({ reason: 'sized', kcal: 700 })]));
     expect(largestSeen()).toEqual({});
   });
+  it('forgotten when what sizes the recipes changes: diet, allergens, a recipe switch, the eating times', () => {
+    const remember = (): void => {
+      noteLargest(searchBody(noFilters('dinner'), ''), answer([row({ kcal: 620 })]));
+      expect(largestSeen()).toEqual({ dinner: { by: 'kcal', v: 620 } });
+    };
+    remember();
+    A.setDietType('vegan');
+    expect(largestSeen(), 'diet').toEqual({});
+    remember();
+    plan((c) => {
+      c.settings.diet = 'vegan';
+      c.settings.mealPrefs = { ...c.settings.mealPrefs, diet: 'vegan', allergens: ['milk'] };
+    });
+    expect(largestSeen(), 'allergens').toEqual({});
+    remember();
+    A.setFoodSwitch('lessSalt', true);
+    expect(largestSeen(), 'switch').toEqual({});
+    remember();
+    A.setEatingTimes(3);
+    expect(largestSeen(), 'times').toEqual({});
+  });
+  it('a recipe held back by salt or saturated fat neither sets nor clears the figure', () => {
+    const body = searchBody(noFilters('dinner'), '');
+    noteLargest(body, answer([row({ kcal: 620 }), row({ code: 't-b', reason: 'up:salt-share', kcal: 540 })]));
+    expect(largestSeen()).toEqual({ dinner: { by: 'kcal', v: 620 } });
+    noteLargest(body, answer([row({ reason: 'up:salt', kcal: 560 }), row({ reason: 'up:satfat-share', kcal: 500 })]));
+    expect(largestSeen()).toEqual({ dinner: { by: 'kcal', v: 620 } });
+  });
   it('which step helps: the next number up for a main meal at 3 or 4, 6 for a snack at 5, nothing else', () => {
     const seen = { dinner: { by: 'kcal' as const, v: 620 } };
     expect(snackOffer(4, aimFor, seen)).toEqual({
@@ -190,7 +218,8 @@ describe('another snack (Q5)', () => {
     });
   });
   it('Settings › Nutrition: one line and a button under Meals a day, only with recipes live; the button eats 5 a day', async () => {
-    localStorage.setItem(LARGEST, JSON.stringify({ dinner: { by: 'kcal', v: 620 } }));
+    noteLargest(searchBody(noFilters('dinner'), ''), answer([row({ kcal: 620 })]));
+    expect(JSON.parse(localStorage.getItem(LARGEST) ?? '{}')).toMatchObject({ dinner: { by: 'kcal', v: 620 } });
     await live(false);
     expect(text(html('NutritionSettings'))).not.toContain('largest dinner recipe');
     await live(true);
