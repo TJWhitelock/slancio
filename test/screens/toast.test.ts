@@ -150,11 +150,16 @@ describe('read out only', () => {
     expect(ui.saidMsg).toBe('Saved');
     expect(ui.saidN).toBe(n + 1);
   });
-  it('leaves a message on show alone, and says nothing for nothing', () => {
+  it('closes a message with Undo, whose Undo the new change would make refuse, and leaves one without Undo', () => {
     ui.toast('Removed', () => undefined);
     ui.say('Added');
-    expect(ui.toastMsg).toBe('Removed');
-    expect(ui.toastUndo).not.toBeNull();
+    expect(ui.toastMsg).toBe('');
+    expect(ui.toastUndo).toBeNull();
+    ui.toast('Rest over');
+    ui.say('Added');
+    expect(ui.toastMsg).toBe('Rest over');
+  });
+  it('says nothing for nothing', () => {
     const n = ui.saidN;
     ui.say('');
     expect(ui.saidN).toBe(n);

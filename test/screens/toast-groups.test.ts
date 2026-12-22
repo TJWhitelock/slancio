@@ -165,17 +165,71 @@ describe('group a: hard to make again by hand, so the message keeps its Undo', (
   });
 });
 
+describe('review, 22 Dec: changes a second tap or the row cannot put back keep their Undo', () => {
+  it('a workout moved every week: the weekly plan changes, so the message keeps Undo', () => {
+    start();
+    const r = A.moveWorkout({ from: GYM, id: 'g', to: TUE, mode: 'every', today: TODAY });
+    expect(r.ok).toBe(true);
+    expect(ui.toastMsg).toBe('Moved to every Tuesday');
+    expect(ui.toastUndo).not.toBeNull();
+    ui.runUndo();
+    expect(cfg().schedule[1]?.some((b) => b.id === 'g')).toBe(true);
+  });
+  it('a study block moved every week keeps Undo too; once only, it is read out', () => {
+    start();
+    expect(A.moveStudyBlock({ from: GYM, id: 's', to: TUE }, 'every')).toBe(true);
+    expect(ui.toastMsg).toBe('Moved to every Tuesday');
+    expect(ui.toastUndo).not.toBeNull();
+    start();
+    expect(A.moveStudyBlock({ from: GYM, id: 's', to: TUE }, 'week')).toBe(true);
+    saidOnly('Moved to Tuesday');
+  });
+  it('Home version today on a day with swaps: they go with it, so Undo brings them back', () => {
+    start({ [TODAY]: { gym: { choice: 'lowerA', swap: { squat: 'legpress' } } } });
+    A.homeToday(true, []);
+    expect(ui.toastMsg).toBe('Home version today');
+    expect(ui.toastUndo).not.toBeNull();
+    ui.runUndo();
+    expect(readDay(TODAY).gym?.swap).toEqual({ squat: 'legpress' });
+    expect(readDay(TODAY).gym?.home).toBeUndefined();
+  });
+  it('a workout day added with a raise that counts from next week keeps Undo for both', () => {
+    // Four workouts and the class on five days: no day spare, so a fifth workout is offered.
+    start({}, (c) => {
+      c.settings.lifts = 4;
+    });
+    expect(A.addWorkoutDay({ weekday: 2, s: '18:00' }, 5)).toBe(true);
+    expect(ui.toastMsg).toBe('From next week: five workouts a week.');
+    expect(ui.toastUndo).not.toBeNull();
+    expect(ui.saidMsg).toBe('Workout day added');
+    ui.runUndo();
+    expect(cfg().settings.lifts).toBe(4);
+    expect(cfg().schedule[2]?.some((b) => b.kind === 'gym')).toBe(false);
+  });
+  it('a change read out closes an older message with Undo, whose Undo might now refuse', () => {
+    start();
+    A.deleteBlock(1, 'a');
+    expect(ui.toastUndo).not.toBeNull();
+    A.saveHabit(null, FORM);
+    expect(ui.toastMsg).toBe('');
+    expect(ui.toastUndo).toBeNull();
+  });
+});
+
 describe('group c: what the screen does not show stays a message', () => {
   it('a weekly target raised mid-week counts from next week', () => {
     start();
     A.setNumSetting('lifts', String(cfg().settings.lifts + 1));
     expect(ui.toastMsg).toMatch(/^From next week: /);
   });
-  it('a weekly target raised in the week editor says only its next-week part, with no Undo', () => {
+  it('a weekly target raised in the week editor says its next-week part, with Undo (a planned change)', () => {
     start();
-    expect(A.setWeeklyTarget('lifts', cfg().settings.lifts + 1)).toBe(true);
+    const was = cfg().settings.lifts;
+    expect(A.setWeeklyTarget('lifts', was + 1)).toBe(true);
     expect(ui.toastMsg).toBe('From next week: four workouts a week.');
-    expect(ui.toastUndo).toBeNull();
+    expect(ui.toastUndo).not.toBeNull();
+    ui.runUndo();
+    expect(cfg().settings.lifts).toBe(was);
   });
   it('a workout moved onto a rest day says that day trains now, and the move itself is read out', () => {
     start({ [TUE]: { gym: { choice: 'none' } } });
@@ -190,7 +244,8 @@ describe('group c: what the screen does not show stays a message', () => {
     A.saveHabit(null, FORM);
     const k = cfg().habits.find((h) => h.label === FORM.label)?.k ?? '';
     A.removeHabit(k);
-    A.saveHabit(null, { ...FORM, label: 'Fixturehabit Read' });
+    // A change that says nothing (a target typed in), so the message stays up.
+    A.setNumSetting('kcal', String(cfg().settings.kcal + 100));
     ui.runUndo();
     expect(ui.toastMsg).toBe("It has changed since, so it wasn't put back");
   });
