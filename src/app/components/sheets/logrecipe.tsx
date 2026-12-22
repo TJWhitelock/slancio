@@ -9,9 +9,10 @@ import { slotName } from '../../../shared/model/defaults.ts';
 import type { DaySlot } from '../../../shared/model/types.ts';
 import { RECIPE_WORDS } from '../../../shared/recipes/words.ts';
 import * as A from '../../lib/actions.ts';
-import { macrosOnDay } from '../../lib/dated.ts';
-import { readDay } from '../../lib/docs.ts';
+import { blocksFor, macrosOnDay } from '../../lib/dated.ts';
+import { cfg, readDay } from '../../lib/docs.ts';
 import { macroBy } from '../../lib/macroby.ts';
+import { windowsFor } from '../../lib/mealtimes.ts';
 import { gramsText, shownRecipe } from '../../lib/recipepage.ts';
 import { caloriesOn, logMeals, startSlot } from '../../lib/recipes.ts';
 import { keptRecipe, recipeLog, totalsAdd } from '../../lib/recipestore.ts';
@@ -23,7 +24,9 @@ const mealWord = (s: DaySlot, day: readonly DaySlot[]): string => slotName(s, da
 
 export function LogRecipeSheet(p: { code: string; meal: DaySlot; pct: number }): ReactNode {
   const meals = logMeals(),
-    [slot, setSlot] = useState<DaySlot>(() => startSlot(meals, p.meal, readDay(today()))),
+    [slot, setSlot] = useState<DaySlot>(() =>
+      startSlot(meals, p.meal, new Date(), windowsFor(cfg(), blocksFor(today()).base)),
+    ),
     // Drawn again when the meal it would replace changed while the sheet was open (past midnight, or another phone).
     [, redraw] = useReducer((n: number) => n + 1, 0);
   const r = shownRecipe(p.code) ?? keptRecipe(p.code),

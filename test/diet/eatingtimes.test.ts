@@ -3,7 +3,7 @@
 // the totals and each row's aim follow. The setting is dated (Q7): a change applies from the day it is made, and a day
 // gone by keeps its meal rows and count. A snack logged before switching down still shows and counts that day. The
 // stored `foodPrefs.times` from #143 is ignored. Made-up data only.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aimsFoot, aimsOn } from '../../src/app/lib/aims.ts';
 import { foodCsv } from '../../src/app/lib/csv.ts';
 import { dayCounts, recordTimeline, timeline } from '../../src/app/lib/dated.ts';
@@ -196,17 +196,31 @@ describe('aims follow the day’s eating times', () => {
 });
 
 describe('Log it offers today’s meals', () => {
-  it('as many as the eating times, a snack recipe starting on the first open snack', () => {
-    useDocs({ [today()]: { meals: { amsnack: meal('Apple') } } }, (c) => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const at = (hhmm: string): void => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${addD(MON, 2)}T${hhmm}:00`));
+  };
+  it('as many as the eating times, a snack recipe starting on the snack nearest the time of day', () => {
+    at('20:30');
+    useDocs({}, (c) => {
       c.settings.track.food = 'meals';
       c.settings.eats = 6;
     });
     const m = logMeals();
     expect(m).toEqual(slotsFor(6));
-    expect(startSlot(m, 'snack', { meals: { amsnack: meal('Apple') } })).toBe('snack');
-    expect(startSlot(m, 'snack', {})).toBe('amsnack');
-    expect(startSlot(m, 'dinner', {})).toBe('dinner');
-    expect(startSlot(slotsFor(3), 'snack', {})).toBe('breakfast');
+    // In the evening: the evening snack, not the morning one (review, 22 Dec).
+    expect(startSlot(m, 'snack')).toBe('evesnack');
+    expect(startSlot(slotsFor(5), 'snack')).toBe('snack');
+    at('08:00');
+    expect(startSlot(m, 'snack')).toBe('amsnack');
+    at('15:00');
+    expect(startSlot(m, 'snack')).toBe('snack');
+    expect(startSlot(slotsFor(4), 'snack')).toBe('snack');
+    expect(startSlot(m, 'dinner')).toBe('dinner');
+    expect(startSlot(slotsFor(3), 'snack')).toBe('breakfast');
   });
 });
 

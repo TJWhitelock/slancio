@@ -7,7 +7,7 @@
 import { ALLERGEN_NAME, type Allergen, type Diet } from '../../shared/model/prefs.ts';
 import { DIET_NAME } from '../../shared/model/diet.ts';
 import { kindOf, slotsFor } from '../../shared/model/defaults.ts';
-import type { Day, DaySlot } from '../../shared/model/types.ts';
+import type { DaySlot } from '../../shared/model/types.ts';
 import {
   type EatingTimes,
   type EquipmentFilter,
@@ -26,6 +26,7 @@ import { answersNow, dietNow } from './diet.ts';
 import { cfg } from './docs.ts';
 import { emit } from './events.ts';
 import { moderateShare, switchesNow, timesNow } from './foodprefs.ts';
+import { DEFAULT_WINDOWS, type MainMeal, type MealWindow, mealAnchor } from './mealtimes.ts';
 import { account } from './sync.ts';
 
 /** Ready in: the Filters sheet's choices (and Any). */
@@ -75,12 +76,25 @@ export const mealsNow = (): Meal[] => mealsOffered(timesNow(), switchesNow());
 /** Today's meals Log it offers (food rework PR 3; eating times, 22 Dec): today's eating times' meals, 3 to 6 a day, in
  *  the day's order (no snack at 3). */
 export const logMeals = (): DaySlot[] => [...slotsFor(timesNow())];
-/** The meal Log it starts on: the recipe's own meal when today has it; for a snack, the first snack not logged yet
- *  (else the first snack); else the first of today's meals. */
-export function startSlot(meals: readonly DaySlot[], want: DaySlot, day: Day | undefined): DaySlot {
+/** The meal Log it starts on: the recipe's own meal when today has it; for a snack, today's snack nearest the time of
+ *  day (where each sits on the timeline: mealtimes.ts mealAnchor, from the day's meal windows `w`); else the first of
+ *  today's meals. */
+export function startSlot(
+  meals: readonly DaySlot[],
+  want: DaySlot,
+  now: Date = new Date(),
+  w: Record<MainMeal, MealWindow> = DEFAULT_WINDOWS,
+): DaySlot {
   const kind = kindOf(want),
     same = meals.filter((s) => kindOf(s) === kind);
-  if (kind === 'snack' && same.length) return same.find((s) => !day?.meals?.[s]?.done) ?? same[0] ?? 'snack';
+  if (kind === 'snack' && same.length) {
+    const at = now.getHours() * 60 + now.getMinutes(),
+      gap = (s: DaySlot): number => {
+        const [h = 0, m = 0] = mealAnchor(s, w).split(':').map(Number);
+        return Math.abs(h * 60 + m - at);
+      };
+    return same.reduce((a, b) => (gap(b) < gap(a) ? b : a));
+  }
   return meals.includes(want) ? want : (meals[0] ?? 'dinner');
 }
 
