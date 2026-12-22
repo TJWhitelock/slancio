@@ -347,9 +347,3 @@ export function publishNow(): void {
   sent = '';
   publishSoon(0);
 }
-export function _resetPublishForTest(): void {
-  sent = '';
-  clearTimeout(timer);
-  sending = false;
-  again = false;
-}

@@ -425,15 +425,6 @@ export function clearSplit(cfg: Cfg, today: string): PlanChange {
     return null;
   });
 }
-/** The same, on a plan being changed in place (the caller dates the change). Says whether it removed one. */
-export function dropSplit(next: Cfg): boolean {
-  const { plan } = exerciseOf(next);
-  if (!plan?.split) return false;
-  const c = clone(plan);
-  delete c.split;
-  next.exercise = c;
-  return true;
-}
 /** What the cardio plan's fixed sessions break now, with the legs days of the split now. */
 export function cardioClashes(cfg: Cfg): Clash[] {
   const p = exerciseOf(cfg).plan;

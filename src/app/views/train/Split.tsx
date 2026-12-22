@@ -13,12 +13,6 @@ import { today } from '../../../shared/model/dates.ts';
 import { NavBar } from '../../components/NavBar.tsx';
 import { kitShown, onChooseSplit, SplitChoice, startAnswers, TrainerQuestions } from '../settings/trainer.tsx';
 
-/** The split in use today in a few words: "Upper/lower, 4 days" or "Your own". Read
- *  through the dated plan, so a change dated later doesn't show early. */
-export function splitName(): string {
-  const s = exercisePlanOn(today())?.split;
-  return s && s.id !== 'own' ? SPLITS[s.id].name : 'Your own';
-}
 /** The Programme row's value: "Full body, 3 days" (the name says its days), or "Your own · 4 days" (the workouts a
  *  week in effect today). */
 export function programmeValue(): string {

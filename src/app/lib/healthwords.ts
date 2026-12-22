@@ -30,7 +30,6 @@ export const BABY = { pregnant: 'Pregnant', had: 'Had a baby', no: 'No' } as con
 export const Q_LIMIT = 'Have you been told to limit exercise?';
 export const DUE = 'Due month';
 export const DUE_SUB = 'Used to add 200 kcal a day for the last three months.';
-export const DUE_NONE = 'Choose';
 export const Q_AGO = 'How long ago?';
 export const AGO = { u6: 'Under 6 weeks', w6: '6–12 weeks', o12: 'Over 12 weeks' } as const;
 export const Q_FEED = 'Are you breastfeeding?';
@@ -81,7 +80,6 @@ export const HYPER = 'Exercises say “Stop just short of locking out.”';
 export const HIDE_NOW = 'Calories, weigh-ins, measurements and photos are off. Protein stays.';
 export const HIDE_NOW_NOTE = 'These stay off while this answer is given.';
 export const HIDE_PAST_NOTE = 'Off to start with. Switch any back on.';
-export const NO_GO_UP = 'No “go up” cards.';
 /** The switches under Eating, in the past (and Offer weight loss while breastfeeding, after six weeks). */
 export const SW_KCAL = 'Show calories';
 export const SW_WEIGH = 'Weigh-ins';

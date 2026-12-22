@@ -464,9 +464,6 @@ export interface Clash {
   canEase: boolean;
 }
 
-/** Hard runs and heavy legs on the same day at least 3 hours apart (research §2.8: more than 2 hours, plus a margin). */
-export const SAME_DAY_GAP_MINS = 180;
-
 /** The primary activity for suggestions: the first chosen that isn't a class. */
 const primary = (plan: CardioPlan): Sport | null => plan.acts.find(isSport) ?? null;
 
