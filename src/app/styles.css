@@ -931,12 +931,14 @@ h2.over,.card.hero h2.over{font-family:var(--body);font-size:var(--t-over);line-
 .tsec{display:flex;flex-direction:column;gap:var(--s2);margin-top:calc(var(--s8) - var(--s3))}
 .tsec.tight{margin-top:0}
 .secth{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);padding:0 var(--s1)}
+/* A heading and its action, count or key share a line while they fit; when they don't (200% text), the rest goes to a
+   line of its own on the right, as the sheet header does. */
+.secth{flex-wrap:wrap;justify-content:flex-end;row-gap:0}
+.secth > :first-child{margin-right:auto;min-width:0}
 .secth h2:focus{outline:none}
 /* The text button keeps its 44px tap area without making the heading row taller. */
 .secth .textbtn{margin:-11px calc(-1 * var(--s3)) -11px 0}
 .secth .cnt{font-size:var(--t-cap);color:var(--ink2)}
-/* A count beside a heading's action (Habits · "2 of 4" · Edit): the count sits by the action. */
-.secth .cnt:has(+ .textbtn),.secth .cnt:has(+ .iconbtn){margin-left:auto}
 /* A heading's + (Log body on Progress's body charts): 44px to tap, without making the heading row taller. */
 .secth .iconbtn{margin:-11px -11px -11px 0}
 /* A grouped list: white, 18 corners, no outline, rows inside the 16px padding. */
@@ -1380,6 +1382,9 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .noticerow .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .noticerow .more{flex:none;color:var(--ink2)}
 .noticerow .act{flex:none;color:var(--accent);font-weight:600}
+/* The action goes under the notice, on the right, when the two don't fit on one line (200% text). */
+.noticerow{flex-wrap:wrap;row-gap:0}
+.noticerow .act{margin-left:auto}
 .noticecards{display:flex;flex-direction:column;gap:var(--s3)}
 .row.info.anchor{min-height:48px}
 .row.info.anchor .rowbtn{padding-block:var(--s1)}
