@@ -467,7 +467,7 @@ export function pauseHabit(k: string): void {
   const h = cfg().habits.find((x) => x.k === k);
   // Already paused (review): nothing changes and nothing is said.
   if (!h || cfg().settings.show[k] === false) return;
-  undoable(['cfg'], `${h.label} and its reminder are paused.`, () => {
+  undoable(['cfg'], `${h.label} paused`, () => {
     plan.pauseHabit(k);
     closeSheet();
   });
@@ -481,7 +481,7 @@ export function removePhysio(id: string): void {
   const back = px.removeEntry(id);
   closeSheet();
   // Undo brings it back as changed now, so the removal, if another phone has it, doesn't win (merge.ts).
-  if (back) toast('Removed from the list', guarded(back, ['cfg']));
+  if (back) toast('Removed', guarded(back, ['cfg']));
 }
 /** A go ticked (on) or unticked: always today, whatever day the screen shows (the list shows today's goes). */
 export const physioTick = (id: string, on: boolean): void => {
@@ -1131,7 +1131,7 @@ export function setArea(a: SetupArea, v: boolean): void {
 export const setPlanner = (on: boolean): void => plan.setPlanner(on);
 /** Today's "Finish setting up" lines, hidden (with Undo). */
 export function hideSetupNudge(): void {
-  undoable(['cfg'], 'Hidden. The set-up stays on each tab', plan.hideSetupNudge);
+  undoable(['cfg'], 'Hidden', plan.hideSetupNudge);
 }
 /** The name shown on You. */
 export const setName = (first: string, last = ''): void => plan.setName(first, last);
@@ -1294,7 +1294,7 @@ export function changeVersion(e: Exercise, to: string): boolean {
  *  Undo for all of it. */
 export function saveHomeKit(kit: HomeKit[], dbMax: number | null): void {
   const s = exCh.kitPlan();
-  undoable(['cfg'], s ? 'Saved. Your workouts are built from it.' : 'Saved', () => {
+  const keep = (): void => {
     exCh.setHomeKit(kit, dbMax);
     if (s) exCh.chooseSplit({ id: s, kit });
     const tr = cfg().trainer;
@@ -1302,7 +1302,13 @@ export function saveHomeKit(kit: HomeKit[], dbMax: number | null): void {
       cfg().trainer = { ...cleanAnswers(tr), kit: [...kit] };
       save('cfg');
     }
-  });
+  };
+  // Workouts built again lose the person's own swaps: Undo. The kit alone is there to see: read out.
+  if (s) undoable(['cfg'], 'Saved. Workouts rebuilt', keep);
+  else {
+    keep();
+    say('Saved');
+  }
   closeSheet();
 }
 /** The words after accepting a coach's card. */
@@ -1441,7 +1447,7 @@ export function applyOwnSplit(): boolean {
     return false;
   }
   own.dropOwn();
-  toast('Your own split is in use. Your past workouts are kept.', guarded(back, ['cfg']));
+  toast('Your own split is in use', guarded(back, ['cfg']));
   return true;
 }
 /** The gym days (C5), from today: the split's days and the planner's gym blocks. The chips show them, and a tap puts
