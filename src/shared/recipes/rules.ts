@@ -26,7 +26,7 @@ import type {
 } from './types.ts';
 import { ratio, rhu } from './units.ts';
 
-export type EatingTimes = 3 | 4;
+export type EatingTimes = 3 | 4 | 5 | 6;
 /** Each meal's share of the day, in percent, when eating 4 times a day. */
 export const MEAL_SPLIT: Record<Meal, number> = { breakfast: 25, lunch: 30, dinner: 35, snack: 10 };
 export const SALT_DAY_G = 6;
@@ -55,10 +55,20 @@ export interface Share {
   den: number;
 }
 
-/** The meal's share: 25/30/35/10 for 4 times a day; for 3, the same 25:30:35 proportions out of 90 and no snack. */
+/** Each meal's share of the day, in percent, when eating 5 or 6 times a day: the snacks share 25% between them. */
+export const MAIN_SPLIT_MORE: Record<Exclude<Meal, 'snack'>, number> = { breakfast: 20, lunch: 25, dinner: 30 };
+/** How many snacks a day each number of eating times has. */
+export const SNACKS: Record<EatingTimes, number> = { 3: 0, 4: 1, 5: 2, 6: 3 };
+
+/** The meal's share: 25/30/35/10 for 4 times a day; for 3, the same 25:30:35 proportions out of 90 and no snack; for
+ *  5 and 6 (owner, 22 Dec), 20/25/30 and the snacks sharing 25% exactly (12.5% each at 5, a third of 25% each at 6), as
+ *  exact fractions so a day's shares add up to exactly the day. Every snack of a day has the same share. */
 export function mealShare(meal: Meal, times: EatingTimes): Share | null {
   if (times === 3) return meal === 'snack' ? null : { num: MEAL_SPLIT[meal], den: 90 };
-  return { num: MEAL_SPLIT[meal], den: 100 };
+  if (times === 4) return { num: MEAL_SPLIT[meal], den: 100 };
+  const n = SNACKS[times],
+    den = 100 * n;
+  return meal === 'snack' ? { num: 25, den } : { num: MAIN_SPLIT_MORE[meal] * n, den };
 }
 
 /** The meals offered: no snack when eating 3 times a day, or with Moderate protein on (no snack fits a moderate share). */
