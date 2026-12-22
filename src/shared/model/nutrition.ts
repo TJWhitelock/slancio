@@ -237,7 +237,7 @@ const PLANT_OMEGA: Nutrient = { k: 'omega3', name: 'Omega-3', line: 'Linseed, ch
 const IRON: Nutrient = {
   k: 'iron',
   name: 'Iron',
-  line: 'Vitamin C with meals helps; tea and coffee are better between meals.',
+  line: 'Beans, lentils, tofu, dark leafy greens and fortified cereals.',
 };
 const ZINC: Nutrient = { k: 'zinc', name: 'Zinc', line: 'Absorbed less well from plant foods.' };
 export const NUTRIENTS: Record<Diet, readonly Nutrient[]> = {

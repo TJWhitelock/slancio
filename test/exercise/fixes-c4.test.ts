@@ -67,7 +67,7 @@ describe('a hard Other gets the clash cards a hard class gets', () => {
     const c = withPlan([LONG_SAT], [match]),
       card = cards(c).find((x) => x.id === 'cardio:back-to-back:e1');
     expect(card).toMatchObject({ title: 'Saturday and Sunday are both hard sessions', note: true });
-    expect(card?.body).toBe('Football the day after a long run is tough to recover from.');
+    expect(card?.body).toBe('Football is the day after a long run.');
   });
   it('the day before legs: the legs card (gym side), with Keep it, never moving the match', () => {
     const c = withPlan([], [match], true),

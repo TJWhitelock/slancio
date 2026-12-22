@@ -935,8 +935,8 @@ export function lighterWeek(i: CoachInput): Card[] {
   const when = target === thisMon ? 'this week' : 'next week',
     how = 'same exercises and weights, half the sets, and stop each set with three or more reps to spare.';
   const why = byTime
-    ? `You've trained for ${numWord(since)} weeks since your last lighter week or break. A lighter week now helps you recover: ${how}`
-    : `${list(stuck)} have stalled together, and a lighter week often helps more than pushing on: ${how}`;
+    ? `You've trained for ${numWord(since)} weeks since your last lighter week or break. The lighter week: ${how}`
+    : `${list(stuck)} have stalled together. The lighter week: ${how}`;
   const card: Card = {
     id: 'lighter',
     kind: 'lighter',

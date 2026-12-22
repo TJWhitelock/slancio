@@ -272,7 +272,7 @@ export function MoveSheet({ id, d }: { id: string; d: string }): ReactNode {
           <>
             <p className="m0">
               {then.r.thisWeek.lost
-                ? `${dayFull(dow(then.r.thisWeek.weekDate))} has gone this week, so this week would miss ${label}.`
+                ? `${dayFull(dow(then.r.thisWeek.weekDate))} has gone this week, so there'd be no ${label} this week.`
                 : `You've done ${label} this week already, so it would show again on ${dayFull(dow(then.r.thisWeek.weekDate))}.`}
             </p>
             <div className="list">
