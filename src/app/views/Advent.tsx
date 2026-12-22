@@ -149,9 +149,7 @@ export function AdventPage(): ReactNode {
   return (
     <>
       <NavBar title="Advent calendar" />
-      <p className="hsub advent-intro">
-        A door a day to Christmas. Missed one? It stays open until the end of December.
-      </p>
+      <p className="hsub advent-intro">A door a day to Christmas. Each one stays open until the end of December.</p>
       <div className="doors" role="group" aria-label="Doors">
         {grid.map((d) => (
           <button

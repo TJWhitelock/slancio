@@ -7,8 +7,7 @@
 // (`physio`), so a change of split, "Suggest a week" or an older copy of the app never drops it (carry.ts). The ticks
 // are on the day (`px`, a count of goes per entry), only ever for today, so a day gone by never changes.
 //
-// Private to the person: never in a profile file, a share card, the feed, a CSV, a calendar file or a notification. A
-// full backup keeps it (it is everything, for the person themselves).
+// Private to the person: never in a share card, the feed, a CSV, a calendar file or a notification.
 
 /** Reps, seconds, or reps with a hold. */
 export type PxUnit = 'reps' | 'sec' | 'both';

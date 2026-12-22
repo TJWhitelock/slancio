@@ -9,7 +9,6 @@ export type Place = 'gym' | 'home';
 /** The kit a person would rather use at the gym (owner, 18 Dec 23:08): free weights, machines and cables, or a mix
  *  (the split as built). */
 export type Equip = 'free' | 'machine' | 'mix';
-export const isEquip = (v: unknown): v is Equip => v === 'free' || v === 'machine' || v === 'mix';
 /** Minutes a session, when asked. */
 export type Length = 30 | 45 | 60;
 /** Free weights (barbells, dumbbells, kettlebells), a machine or cable, or the body alone. */
@@ -61,7 +60,6 @@ export const PATTERNS: readonly Pattern[] = [
  *  a wall only: nothing is assumed (agreed rule J). */
 export type HomeKit = 'bands' | 'bar' | 'dumbbells' | 'kettlebell' | 'bench' | 'chair' | 'rucksack';
 export const HOME_KITS: readonly HomeKit[] = ['bands', 'bar', 'dumbbells', 'kettlebell', 'bench', 'chair', 'rucksack'];
-export const isHomeKit = (v: unknown): v is HomeKit => (HOME_KITS as readonly unknown[]).includes(v);
 /** The kit as set-up and Settings list it, and as a row's value says it ("Chair or step, Rucksack"). */
 export const KIT_WORDS: Readonly<Record<HomeKit, { l: string; short: string }>> = {
   bands: { l: 'Resistance bands', short: 'Bands' },

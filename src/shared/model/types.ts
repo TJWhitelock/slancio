@@ -301,8 +301,8 @@ export interface Cfg {
    *  plan. A dated part of the plan (history.ts). Absent until one is chosen; another version is kept as it is. */
   exercise?: unknown;
   /** "My physio's exercises" (owner, 21 Dec; physio.ts PhysioStore): the person's physio's list, held exactly as given,
-   *  in its own part of the plan so a change of split never drops it. Not dated. Private: never in a profile file, a
-   *  share card, the feed, a CSV, a calendar file or a notification. Absent: never used. */
+   *  in its own part of the plan so a change of split never drops it. Not dated. Private: never in a share card, the
+   *  feed, a CSV, a calendar file or a notification. Absent: never used. */
   physio?: PhysioStore;
 }
 

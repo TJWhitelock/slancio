@@ -112,7 +112,7 @@ function words(cl: Clash, s: CardioSession, other: CardioSession | undefined): {
       o = other ? lower(sessionName(other)) : 'another hard session';
     return {
       title: `${dayFull(a ?? 0)} and ${dayFull(b ?? 0)} are both hard sessions`,
-      body: `${name} ${rel} ${/^[aeiou]/.test(o) ? 'an' : 'a'} ${o} is tough to recover from. ${ask}`.trim(),
+      body: `${name}: ${rel} ${/^[aeiou]/.test(o) ? 'an' : 'a'} ${o}. ${ask}`.trim(),
     };
   }
   // Clashes with legs have cards of their own (legsCard).
@@ -208,7 +208,7 @@ function legsCard(
         : cl.kind === 'before-legs'
           ? {
               title: `Legs the day after your ${what}`,
-              body: `${dayFull(s.day)} is your ${title} and ${dayFull(legsDay)} is legs, which makes both harder to recover from.`,
+              body: `${dayFull(s.day)} is your ${title} and ${dayFull(legsDay)} is legs.`,
             }
           : {
               title: `Legs on the same day as your ${what}`,

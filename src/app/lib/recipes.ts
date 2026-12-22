@@ -259,8 +259,3 @@ export function setListQuery(q: string): void {
   query = q;
   emit();
 }
-/** For tests: back to no filters and no words. */
-export function _resetRecipesForTest(): void {
-  filters = null;
-  query = '';
-}

@@ -187,7 +187,7 @@ test('Move…: just this week or every week, a swap, the reasons a day can’t b
     .click();
   await expect(dayRow(/^Every Wednesday/)).toBeDisabled();
   await dayRow(/^Every Tuesday/).click();
-  // This week's Tuesday has gone, so this week would miss it: it asks, and this week's stays on Wednesday.
+  // This week's Tuesday has gone, so there'd be no session this week: it asks, and this week's stays on Wednesday.
   await expect(sheet(page).getByRole('heading', { name: 'This week' })).toBeVisible();
   await sheet(page).getByRole('button', { name: "Keep this week's on Wednesday" }).click();
   await expect(toast(page)).toContainText('Moved to every Tuesday');

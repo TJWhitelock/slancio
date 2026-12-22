@@ -58,11 +58,6 @@ export function parts(stage: number): Part[] {
 }
 /** A session's minutes in all. */
 export const stageMins = (stage: number): number => parts(stage).reduce((n, p) => n + p.m, 0);
-/** Minutes of running in a session. */
-export const runMins = (stage: number): number =>
-  parts(stage)
-    .filter((p) => p.k === 'run')
-    .reduce((n, p) => n + p.m, 0);
 const times = (n: number): string => (n === 2 ? 'twice' : `${n} times`);
 /** The block in a few words: "run 5 min, walk 2 min, 4 times", "run 12 min, walk 2 min, run 10 min", "run 30 min". */
 export function blockText(stage: number): string {

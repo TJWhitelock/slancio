@@ -67,7 +67,19 @@ describe('a hard Other gets the clash cards a hard class gets', () => {
     const c = withPlan([LONG_SAT], [match]),
       card = cards(c).find((x) => x.id === 'cardio:back-to-back:e1');
     expect(card).toMatchObject({ title: 'Saturday and Sunday are both hard sessions', note: true });
-    expect(card?.body).toBe('Football the day after a long run is tough to recover from.');
+    expect(card?.body).toBe('Football: the day after a long run.');
+  });
+  // Review, 22 Dec: the back-to-back line reads right for plural, singular and user-named session names alike.
+  it('the back-to-back line for plural, singular and user-named sessions', () => {
+    const body = (s: CardioSession | null, e: CardioExtra[] = []) =>
+      cards(withPlan(s ? [LONG_SAT, s] : [LONG_SAT], e)).find((x) => x.id.startsWith('cardio:back-to-back:'))?.body;
+    expect(body({ id: 'c2', day: 0, act: 'run', type: 'hills', km: 6 })).toMatch(
+      /^Hill repeats: the day after a long run\./,
+    );
+    expect(body({ id: 'c2', day: 0, act: 'run', type: 'tempo', km: 6 })).toMatch(
+      /^Tempo run: the day after a long run\./,
+    );
+    expect(body(null, [{ ...match, name: 'Park sprints' }])).toBe('Park sprints: the day after a long run.');
   });
   it('the day before legs: the legs card (gym side), with Keep it, never moving the match', () => {
     const c = withPlan([], [match], true),

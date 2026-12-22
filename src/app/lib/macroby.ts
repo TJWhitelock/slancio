@@ -7,8 +7,6 @@ import { dayTargets } from './dated.ts';
 import { cfg, readDay, save } from './docs.ts';
 
 export type MacroBy = 'day' | 'meal';
-/** Whether macros are tracked (the "Track macros" choice; stored as the old MyFitnessPal value). */
-export const macrosOn = (): boolean => cfg().settings.track.food === 'mfp';
 /** The choice as it is now (the day's total unless switched). */
 export const macroPref = (): MacroBy => (cfg().settings.macroBy === 'meal' ? 'meal' : 'day');
 /** How a day is logged: by its totals when entered, else as that day's plan had it (frozen in the ledger once the day

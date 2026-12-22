@@ -174,9 +174,7 @@ function aboutTrends(tr: Shown): string[] {
     tr.body
       ? `Waist and hips: the change since your first measurement, in ${unitsNow().m === 'in' ? 'inches' : 'cm'}.`
       : '',
-    tr.habits
-      ? 'Activity minutes (brisk walking and cardio): the dashed line is your weekly target, for a healthy heart.'
-      : '',
+    tr.habits ? 'Activity minutes (brisk walking and cardio): the dashed line is your weekly target.' : '',
   ].filter(Boolean);
 }
 

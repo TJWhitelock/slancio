@@ -135,7 +135,7 @@ describe('private', () => {
     const src = readFileSync(new URL('../../src/app/views/settings/privacy.tsx', import.meta.url), 'utf8');
     expect(src).toMatch(/health answers/i);
   });
-  it('a full backup keeps them (it is everything, for the person)', () => {
+  it('the account’s own copy keeps them (it is everything, for the person)', () => {
     useDocs({}, (c) => {
       c.settings.health = FULL;
     });

@@ -9,7 +9,6 @@ export const LINE_FIXED = 'Made as written: baked in a fixed dish.';
 export const LINE_MODERATE = 'More protein than your moderate share; this is the smallest size.';
 export const LINE_PORTIONS = 'Times and pan sizes are for one portion.';
 export const LINE_OVERNIGHT = 'plus overnight in the fridge';
-export const LINE_FIGURE_UNKNOWN = 'Not known for every ingredient';
 
 /** The three Meal preferences switches: a label and one line on what each does. No reason is asked for any. */
 export const SWITCH_WORDS = {

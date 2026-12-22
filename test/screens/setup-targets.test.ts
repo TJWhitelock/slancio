@@ -1,6 +1,7 @@
 // Suggested starting food targets (lib/setup.ts), the research's method (owner, 17 Dec): resting energy by
 // Mifflin-St Jeor, an activity level from your day and your sessions, a pace, the answer as a range, protein by aim
 // and body. Made-up people only.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   bodyOf,
@@ -9,6 +10,7 @@ import {
   palOf,
   proteinKg,
   proteinPerKg,
+  proteinWhy,
   sessionsOf,
   suggestTargets,
 } from '../../src/app/lib/setup.ts';
@@ -55,7 +57,7 @@ describe('suggested food targets', () => {
     expect(paceWords(-0.25)).toBe('Likely about 0.25 kg a week down.');
     expect(paceWords(0)).toBe('Your weight should stay about the same.');
   });
-  it('protein by aim and body: 1.0 / 1.4 / 1.6 / 1.8 g per kg, at least 1.2 from 65, of a healthy weight from BMI 30', () => {
+  it('protein by aim and body: 1.0 / 1.4 / 1.6 / 1.8 g per kg, at least 1.2 from 65, of the weight at BMI 25 from BMI 30', () => {
     expect(proteinPerKg('keep', false, 30)).toBe(1.0);
     expect(proteinPerKg('lose', false, 30)).toBe(1.4);
     expect(proteinPerKg('keep', true, 30)).toBe(1.6);
@@ -65,6 +67,16 @@ describe('suggested food targets', () => {
     // 110 kg at 165 cm is BMI 40: protein from the weight at BMI 25, 68.1 kg.
     expect(proteinKg(110, 165)).toBe(68.1);
     expect(suggestTargets({ ...jo, aim: 'keep', lifts: true })?.protein).toBe(95);
+  });
+  it('says plainly which weight protein is worked from (22 Dec): the weight at BMI 25, from BMI 30', () => {
+    const big = { ...jo, weight: 110, aim: 'keep' as const, lifts: false },
+      r = suggestTargets(big);
+    if (!r) throw new Error('no suggestion');
+    expect(proteinWhy(r, big)).toContain('of 68.1 kg, the weight at BMI 25 for your height');
+    const info = readFileSync(new URL('../../src/app/views/onboarding/fields.tsx', import.meta.url), 'utf8');
+    expect(info).toContain(
+      "'Protein is set by your aim and whether you lift: 1.0 to 1.8 g per kg, at least 1.2 from 65. From BMI 30 it is worked from the weight at BMI 25 for your height.'",
+    );
   });
   it('never suggests fewer calories than the resting estimate', () => {
     const r = suggestTargets({

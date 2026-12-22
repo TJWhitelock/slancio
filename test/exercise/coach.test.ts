@@ -599,7 +599,9 @@ describe('stall: no better reps or load for 3 sessions', () => {
     });
     // The last taper week is D(49)'s, so the count restarts on D(56): six weeks by D(98).
     const [card] = lighterWeek(input(taper, log(e), D(98)));
-    expect(card?.body).toMatch(/six weeks/);
+    expect(card?.body).toBe(
+      "You've trained for six weeks since your last lighter week or break. The lighter week: same exercises and weights, half the sets, and stop each set with three or more reps to spare. It isn't a step back.",
+    );
   });
   it('stalls bring a lighter week only from three weeks after the last one', () => {
     const store = { ...emptyStore(), lighter: [D(0)] };
@@ -610,7 +612,9 @@ describe('stall: no better reps or load for 3 sessions', () => {
     expect(stall(input(plan(), two, D(21), { store }))).toHaveLength(2);
     expect(lighterWeek(input(plan(), two, D(21), { store, level: 'new' }))).toEqual([]);
     // Three weeks on: it comes.
-    expect(lighterWeek(input(plan(), log(e), D(28), { store, level: 'new' }))).toHaveLength(1);
+    const due = lighterWeek(input(plan(), log(e), D(28), { store, level: 'new' }));
+    expect(due).toHaveLength(1);
+    expect(due[0]?.body).toMatch(/^\S.* have stalled together\. The lighter week: same exercises and weights, /);
   });
   it('a goal set with a start in the past: its back-dated lighter weeks were never taken', () => {
     // Set on D(42), starting on MON with a lighter week 4 (D(21)) that never happened.

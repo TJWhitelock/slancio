@@ -456,7 +456,7 @@ export function suggestTargets(b: BodyIn): Suggested | null {
 /** Why protein is what it is, in a few words. */
 export function proteinWhy(r: Suggested, b: Pick<BodyIn, 'aim' | 'lifts' | 'age' | 'weight' | 'moderate'>): string {
   const per = `${r.perKg} g per kg`,
-    of = r.refKg !== b.weight ? ` of ${r.refKg} kg, a healthy weight for your height` : '';
+    of = r.refKg !== b.weight ? ` of ${r.refKg} kg, the weight at BMI 25 for your height` : '';
   const why = b.moderate
     ? 'as Moderate protein is on'
     : b.lifts

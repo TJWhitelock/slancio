@@ -421,16 +421,12 @@ html{-webkit-tap-highlight-color:transparent}
 .m0{margin:0}
 .fs9{font-size:var(--t2)}
 .row .idx{width:18px;flex:none;padding-top:2px}
-.row.exrow{align-items:flex-start;min-height:48px}
 .btns.mt{margin-top:8px}
-.acch .wmins{font-family:var(--body);font-weight:400;font-size:var(--t2);color:var(--ink2)}
 .self-start{align-self:flex-start}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--ink2)}
 .boot p{margin:0;padding:0 24px;text-align:center}
 .boot h1{margin:0;font-size:var(--t-title2);color:var(--ink)}
-.wordmark{display:flex;align-items:center;gap:8px}
-.wordmark svg{width:22px;height:22px;flex:none;border-radius:8px}
 .sheet .in:focus{outline:none}
 .chart text.tiptext{fill:var(--bg);font-size:12px;font-weight:600}
 .chart .hit{cursor:pointer}
@@ -518,8 +514,6 @@ td.r{white-space:nowrap}
 /* ---------- Home ---------- */
 .card.hero .eyebrow{color:var(--accent)}
 .card.hero h2{margin:0;font-family:var(--display);font-size:var(--t5)}
-.card .row1{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.card .row1 h2{margin:0}
 .pwline{margin:0;font-weight:600}
 
 /* ---------- Train ---------- */
@@ -626,18 +620,6 @@ body:has(#wip) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 body:has(.fab):has(#wip) #toast{bottom:calc(190px + env(safe-area-inset-bottom))}
 
 /* ---------- Eat ---------- */
-.pweek{list-style:none;margin:0;padding:2.6em 0 0;display:grid;grid-template-columns:repeat(7,1fr);gap:0;align-items:end}
-.pweek li{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
-.pweek .plot{position:relative;display:flex;align-items:flex-end;justify-content:center;width:100%}
-.pweek .tl{position:absolute;left:0;right:0;height:0;border-top:2px dashed var(--ink2)}
-.pweek b{flex:none;display:block;width:70%;max-width:30px;border-radius:6px 6px 2px 2px;background:var(--ink2)}
-.pweek li.ok b{background:var(--eat)}
-.pweek li.none b{height:6px;background:transparent;border:1.5px dashed var(--line)}
-.pweek .pv{position:absolute;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;padding:0 1px;border-radius:4px;background:var(--card);font-size:min(var(--t1),3.3vw);color:var(--ink2);white-space:nowrap;line-height:1.2}
-.pweek .pv .ck{color:var(--eat);font-weight:700}
-.pweek li.ok .pv{color:var(--ink);font-weight:600}
-.pweek .pd{font-size:var(--t1);font-weight:600;color:var(--ink2)}
-.pweek li.today .pd{color:var(--ink)}
 .macros{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 
 /* ---------- Progress ---------- */
@@ -703,12 +685,6 @@ svg.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .row .val .clip{max-width:11em}
 .row .val:has(.clip){min-width:0;flex:0 1 auto}
 .swatch{display:block;width:22px;height:22px;border-radius:var(--r-full)}
-/* The account at the top of the hub: initial, email, and whether it is saved. */
-.group.acct{display:flex;align-items:center;gap:var(--s4);padding:var(--s4);margin-top:var(--s2)}
-.acct .av{flex:none;width:56px;height:56px;border-radius:var(--r-full);background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:var(--t-title2);font-weight:700}
-.acct .lbl{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--s1)}
-.acct b{font-size:var(--t-head);font-weight:600}
-.acct .badge{font-weight:400;color:var(--ink2);white-space:normal}
 .group.acctnote{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s4)}
 /* At very large text a badge or an email may not fit one line: they wrap rather than push the page sideways. */
 .acctnote .badge{white-space:normal}
@@ -1066,7 +1042,7 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 /* Phase J: the Logbook, the Advent calendar and the seasonal games (kept thin until Phase L's "You" page). Every
    target is 44px or more, nothing needs hover, and nothing moves with reduced motion. */
 .emo{font-size:calc(1.25rem*var(--fs));line-height:1}
-.group.seasonal,.group.logrow{margin-top:var(--s3)}
+.group.seasonal{margin-top:var(--s3)}
 .doors{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s2);margin-top:var(--s3)}
 .door{min-height:52px;aspect-ratio:1;border:0;border-radius:var(--r-ctl);background:var(--surface);color:var(--ink);font-weight:600;font-size:var(--t-head);display:grid;place-items:center;padding:0}
 .door:active{background:var(--fill-2)}
@@ -1114,17 +1090,6 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 /* The whole width when it needs it (large text): the row wraps rather than cut the subject short (L1 r1a #14). */
 .chip.pickchip{display:inline-flex;align-items:center;gap:var(--s1);max-width:100%}
 .chip.pickchip svg.ic{width:16px;height:16px}
-/* You: the body's figure and line, and a reward's number in a small tile. */
-.youbody{gap:var(--s2)}
-.youbody .yb-fig{margin:0;display:flex;align-items:baseline;justify-content:space-between;gap:var(--s2);flex-wrap:wrap}
-.youbody .yb-fig b{font-size:var(--t-title2);font-weight:700;letter-spacing:-.015em}
-.youbody .btn{align-self:flex-start}
-.bodyline{display:block;width:100%;height:48px}
-.bodyline polyline{fill:none;stroke:var(--move);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-.ytile{width:30px;height:30px;border-radius:8px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:var(--t-cap);font-weight:700}
-.row .lead:has(> .ytile){width:30px}
-.row:has(> .lead > .ytile){--inset:42px}
-.ytile.emo{background:var(--fill);font-size:calc(1rem*var(--fs))}
 /* A day page's goal week and phase that day (L1 r1b #6), under its bar. */
 .dayctx{color:var(--ink2)}
 /* Phase L3: the work hours' editor (a row a day that opens in place), the next two weeks, and Plan week's days. */
@@ -1454,7 +1419,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* Welcome, revamped (owner, 17 Dec): the whole screen, the areas in their tab colours, Get started at the foot. */
 .welcome3{display:flex;flex-direction:column;gap:var(--s5);min-height:calc(100dvh - 24px - env(safe-area-inset-top));padding:var(--s3) var(--s5) 0;box-sizing:border-box;max-width:560px;margin:0 auto}
 .welcome3 .whead{display:flex;flex-direction:column;gap:var(--s2)}
-.welcome3 .whead .logo{width:40px;height:40px}
 .welcome3 .whead h1{font-size:var(--t6);line-height:1.15;margin:var(--s3) 0 0}
 .welcome3 .whead p{margin:0;color:var(--ink2)}
 .wareas{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s4)}
@@ -1554,10 +1518,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .fsec > h2.over{margin:0;padding:0 var(--s4);font-size:var(--t-over)}
 .fsec > h2.over.secdot{display:flex;align-items:center;gap:var(--s2)}
 .fsec > h2.over.secdot > .sdot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--area,var(--ink2))}
-.spchosen .sphead{flex-wrap:nowrap}
-.spchosen .lbl{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
-.spchosen .what{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);font-weight:600}
-.spchosen small{color:var(--ink2)}
 .fgroup{display:flex;flex-direction:column}
 .fgroup > *{padding:var(--s3) 0}
 .fgroup > * + *{border-top:.5px solid var(--line)}
@@ -1578,8 +1538,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .fgroup > .fhelp{padding-top:0;border-top:0;color:var(--ink2)}
 .fgroup > .fwrap{display:flex;flex-direction:column;gap:var(--s1);padding:0}
 .fgroup > .fwrap > small{padding-bottom:var(--s3)}
-.fnote{margin-top:calc(-1 * var(--s2));padding:0 var(--s4);color:var(--ink2)}
-.calcres{margin:0;font-weight:600;color:var(--ink)}
 /* The calculator's answer (17 Dec): a white card, the calories large, then protein, then how it was worked out. */
 .calccard{background:var(--surface);border-radius:var(--r-card);padding:var(--s4);display:flex;flex-direction:column;gap:2px}
 .calccard p{margin:0}
@@ -1604,19 +1562,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .daychips .cell{display:flex;flex-direction:column;align-items:center;gap:2px}
 .daychips .cell small{font-size:var(--t-cap);color:var(--ink2);min-height:1.3em;line-height:1.3}
 .gymhint:empty{margin:0}
-/* Your workouts in set-up (16 Dec): a short list, the suggestion open as a card. */
-.spsets{margin:0;padding:var(--s2) var(--s3);background:var(--fill);border-radius:var(--r-ctl);font-weight:600}
-.spick{display:flex;flex-direction:column;gap:var(--s2)}
-.sprow{border:1.5px solid var(--line);border-radius:var(--r-card);background:var(--surface);padding:var(--s2) var(--s3)}
-.sprow.on{border-color:var(--accent);border-width:2px}
-.sphead{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
-.spradio{flex:1 1 12em;display:flex;align-items:center;gap:var(--s3);min-height:var(--tap);padding:var(--s1) 0;background:none;border:0;color:var(--ink);text-align:left;font:inherit}
-.spradio .dot{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--ink2)}
-.spradio[aria-checked="true"] .dot{border:7px solid var(--accent)}
-.spradio .lbl{display:flex;flex-direction:column;gap:2px;min-width:0}
-.spradio .what{font-weight:700;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
-.spradio small{color:var(--ink2)}
-.spabout{flex:none;min-height:var(--tap);margin-left:auto}
+/* A split's facts card (Your workouts, in set-up and settings): why it's suggested, chips, week strip, workouts. */
 .spfacts{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s1) 0 var(--s2)}
 .spwhy{margin:0;color:var(--accent);font-weight:700}
 .spchips{display:flex;flex-wrap:wrap;gap:var(--s1);margin:0;padding:0;list-style:none}
@@ -1658,7 +1604,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .stepbtns .iconbtn{width:var(--tap);height:var(--tap);border-radius:50%;background:var(--fill);font-size:20px;font-weight:700}
 .stepbtns .iconbtn:disabled{opacity:.4}
 .stepbtns output{min-width:4.5em;text-align:center;font-weight:700}
-.spmore{flex:none;margin-left:auto;width:var(--tap);height:var(--tap);color:var(--ink2)}
 .spfacts.short{padding-left:var(--s6)}
 
 /* How you'll log food (18 Dec): one line under the two-way choice. */
@@ -1673,13 +1618,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* Race plans 6a: a gym-days row says its days, then whether it fits, each on its own line. */
 .gymdays,.gymline{display:block}
 .fgroup div.f > span small.fsub{display:block;color:var(--ink2);font-size:var(--t-cap);margin-top:2px}
-.spsheet{display:flex;flex-direction:column;gap:var(--s3)}
-/* Set-up rework C12: the suggested week, read-only, and the switch note (approved mockups, screens 6 and 9). */
-.prevwk{list-style:none;margin:0;padding:0}
-.prevwk li{display:grid;grid-template-columns:3em 1fr;gap:var(--s2);padding:var(--s2) 0;font-size:var(--t-sub)}
-.prevwk li + li{border-top:.5px solid var(--line)}
-.prevwk li > span{color:var(--ink2)}
-.fgroup > .prevedit{align-self:flex-start;padding-left:0;border-top:0}
+/* Set-up rework C12: the switch note (approved mockups, screen 9). */
 .switchnote{margin-top:var(--s2)}
 .switchnote .btns.eq{display:flex;gap:var(--s2)}
 .switchnote .btns.eq .btn{flex:1}

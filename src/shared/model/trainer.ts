@@ -500,10 +500,11 @@ export function choose(answers: Answers, id: SplitId): { card: SplitCard; recomm
       `${name} uses ${numWord(days)} of your ${numWord(a.days)} days, which still meets the NHS guidance; the other days suit walking or cardio.`,
     );
   // Facts, never a ranking (research §1.8, H): at the same weekly sets the split makes little difference to growth.
-  // For strength, practising a lift twice a week does help (§1.3.4), so that's said with a strength aim.
+  // For strength, practising a lift twice a week does help (§1.3.4), so with a strength aim the note says how strength
+  // programmes are usually set out, as a fact, not a claim.
   if (id === 'ppl3')
     out.push(
-      `${name} works each muscle once a week, so a skipped day leaves that group until next week.${a.aim === 'strength' ? ' For strength, practising each movement more than once a week helps.' : ''}`,
+      `${name} works each muscle once a week, so a skipped day leaves that group until next week.${a.aim === 'strength' ? ' Strength programmes usually practise each lift more than once a week.' : ''}`,
     );
   if (id === 'ppl6' && a.level !== 'experienced')
     out.push(
