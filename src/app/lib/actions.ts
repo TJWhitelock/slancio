@@ -607,9 +607,13 @@ export function addWorkoutDay(o: wp.AddWorkoutDay, raise: number | null): boolea
   if (raise != null && r.target.suggested === raise) {
     const t = wp.setWeeklyTarget(r.cfg, r.target.key, raise, { today: today() });
     if (t.ok) {
-      stored(combine(r, t), 'Workout day added');
-      // The new row is there to see; that the raise waits for next week is not.
-      if (t.fromNextWeek) toast(`From next week: ${perWeek(r.target.key, raise)}.`);
+      const both = combine(r, t);
+      if (t.fromNextWeek) {
+        // The new row is there to see, so it is read out; the raise waits for next week, a planned change: it stays a
+        // message, with one Undo for both.
+        say('Workout day added');
+        stored(both, `From next week: ${perWeek(r.target.key, raise)}.`, true);
+      } else stored(both, 'Workout day added');
       return true;
     }
   }
@@ -626,12 +630,8 @@ export function setWeeklyTarget(key: 'lifts' | 'pilates', n: number): boolean {
     fail(r.problem);
     return false;
   }
-  if (r.fromNextWeek) {
-    // Not to be seen this week, so it stays a message.
-    commit(r);
-    closeSheet();
-    toast(`From next week: ${perWeek(key, r.now)}.`);
-  } else stored(r, 'Saved');
+  // A raise that waits for next week is a planned change, not to be seen this week: a message, with Undo.
+  stored(r, r.fromNextWeek ? `From next week: ${perWeek(key, r.now)}.` : 'Saved', r.fromNextWeek);
   return true;
 }
 
@@ -641,10 +641,16 @@ export function moveWorkout(o: wp.MoveWorkout, also?: (r: Done) => Done | null):
   const r = wp.moveWorkout(fresh(), readDay, o);
   if (!r.ok) return r;
   const extra = also ? also(r) : null,
-    t = moveText(r);
-  // Where it went is on the row ("Moved to …", with its own Undo), so it is read out; what that means for the week
-  // isn't to be seen, so that part stays a message.
-  stored(extra ? combine(r, extra) : r, t.what);
+    t = moveText(r),
+    done = extra ? combine(r, extra) : r;
+  // Every week changes the weekly plan, which the row's own Undo doesn't cover: a message with Undo (review, 22 Dec).
+  if (r.kind === 'every') {
+    stored(done, t.what, true);
+    return r;
+  }
+  // Just this once: where it went is on the row ("Moved to …", with its own Undo), so it is read out; what that means
+  // for the week isn't to be seen, so that part stays a message.
+  stored(done, t.what);
   if (t.more) toast(t.more);
   return r;
 }
@@ -676,9 +682,11 @@ export function moveStudyBlock(o: { from: string; id: string; to: string }, mode
     fail(r.problem);
     return false;
   }
+  // Every week changes the weekly plan: Undo. Just this once, the row says where it went: read out.
   stored(
     r,
     mode === 'every' ? `Moved to every ${dayFull(dow(o.to))}` : `Moved to ${o.to === t ? 'today' : dayFull(dow(o.to))}`,
+    mode === 'every',
   );
   return true;
 }
@@ -1364,11 +1372,18 @@ export function swapFromNow(id: string, to: string): boolean {
   return true;
 }
 /** "Home workout today": the day's workout in its home version, or back to the gym's. The same button puts it back,
- *  so there is no Undo bar (toast plan Q3); the sheet closes, so it is read out. */
+ *  so there is no Undo bar (toast plan Q3) and, as the sheet closes, it is read out; but the home version replaces the
+ *  day's own swaps, which the button doesn't bring back, so then it says so with Undo (review, 22 Dec). */
 export function homeToday(on: boolean, kit: readonly HomeKit[] | undefined = cfg().settings.homeKit): boolean {
-  if (!gym.homeToday(date(), on, kit)) return false;
+  const d = date(),
+    names: DocName[] = [monthDoc(d)],
+    back = snapshot(names, d),
+    swaps = on && !!Object.keys(readDay(d).gym?.swap ?? {}).length;
+  if (!gym.homeToday(d, on, kit)) return false;
   closeSheet();
-  say(on ? 'Home version today' : 'Gym version today');
+  const m = on ? 'Home version today' : 'Gym version today';
+  if (swaps) toast(m, guarded(back, names, d));
+  else say(m);
   return true;
 }
 /** "Home workout today" the first time (home-kit plan, answer 10): the kit asked in the sheet, kept for next time,

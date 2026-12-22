@@ -67,7 +67,7 @@ async function moveMenu(p: Page): Promise<void> {
   await expect(sheet(p).getByRole('heading', { name: /^Move (?!Gym session)\S/ })).toBeVisible();
 }
 
-test('Your week: edit a day, copy it, add a workout day with Raise, Undo on a delete; past days keep theirs', {
+test('Your week: edit a day, copy it, add a workout day with Keep or Raise, Undo on a delete and a raise; past days keep theirs', {
   tag: '@smoke',
 }, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
@@ -117,15 +117,20 @@ test('Your week: edit a day, copy it, add a workout day with Raise, Undo on a de
   await expect(sheet(page).getByRole('heading', { name: 'Workouts a week' })).toBeVisible();
   await expect(sheet(page).getByRole('button', { name: 'Keep 4' })).toBeVisible();
   await sheet(page).getByRole('button', { name: 'Raise to 5' }).click();
-  // Raised mid-week, the new target counts from next week: that part isn't to be seen this week, so it stays a
-  // message (with no Undo); the new day is there to see, so "Workout day added" is read out only.
-  await expect(toast(page)).toHaveText('From next week: five workouts a week.');
-  await expect(toast(page).getByRole('button')).toHaveCount(0);
+  // Raised mid-week, the new target counts from next week: a planned change, so it stays a message with Undo; the new
+  // day is there to see, so "Workout day added" is read out.
+  await expect(toast(page)).toContainText('From next week: five workouts a week.');
   await expect(said(page)).toContainText('Workout day added');
   await expect(page.getByRole('button', { name: /^Tuesday/ })).toContainText('Workout');
-  // Kept, as no Undo came: six days for the five workouts now planned.
+  await undo(page);
+  await expect(page.getByRole('button', { name: /^Tuesday/ })).not.toContainText('Workout');
+  await expect(page.locator('#app')).toContainText('for four workouts');
+  await page.getByRole('button', { name: 'Add a workout day' }).click();
+  await sheet(page).getByRole('button', { name: 'Add', exact: true }).click();
+  await sheet(page).getByRole('button', { name: 'Keep 4' }).click();
+  await expect(said(page)).toContainText('Workout day added');
   await expect(page.locator('#app')).toContainText(
-    'Six workout days for five workouts and one Fixtureclass Barre class a week.',
+    'Six workout days for four workouts and one Fixtureclass Barre class a week, with room to spare.',
   );
   // Last Tuesday is as it was; next Tuesday has the new block and the workout.
   expect(await rowsOn(page, -1, 1)).toEqual(lastTue);
@@ -180,7 +185,8 @@ test('Move…: just this week or every week, a swap, the reasons a day can’t b
   await expect(gymRow(page)).toHaveCount(1); // Friday's workout is today's now
   await page.locator('ul.timeline li.row.moved').first().getByRole('button', { name: /^Undo/ }).click();
   await expect(page.locator('ul.timeline li.row.moved')).toHaveCount(0);
-  // Every week: to Tuesdays, from today; Your week shows it, with no message to undo it (toast plan, 22 Dec).
+  // Every week: to Tuesdays, from today (the weekly plan changes, so the message keeps Undo); Your week shows it, and
+  // Undo puts it back.
   await moveMenu(page);
   await sheet(page)
     .getByRole('button', { name: /^Every week/ })
@@ -190,12 +196,13 @@ test('Move…: just this week or every week, a swap, the reasons a day can’t b
   // This week's Tuesday has gone, so there'd be no session this week: it asks, and this week's stays on Wednesday.
   await expect(sheet(page).getByRole('heading', { name: 'This week' })).toBeVisible();
   await sheet(page).getByRole('button', { name: "Keep this week's on Wednesday" }).click();
-  await expect(said(page)).toContainText('Moved to every Tuesday');
-  await expect(page.locator('#toast.on')).toHaveCount(0);
+  await expect(toast(page)).toContainText('Moved to every Tuesday');
   await expect(gymRow(page)).toHaveCount(1);
   await settings(page, /^Your week/); // Settings' Your week row opens the week (14 Dec)
   await expect(page.getByRole('button', { name: /^Tuesday/ })).toContainText('Workout');
   await expect(page.getByRole('button', { name: /^Wednesday/ })).not.toContainText('Workout');
+  await undo(page);
+  await expect(page.getByRole('button', { name: /^Wednesday/ })).toContainText('Workout');
   // Exercise's card offers Move… and the week's plan too (I-int r1a #1), behind its "···" since Phase L1.
   await page.goto('/#gym');
   const more = page.locator('#app .traincard').getByRole('button', { name: 'More for this workout' });
