@@ -193,6 +193,16 @@ test('at 320px in dark with the largest type and 200% text, no page is wider tha
     const r = await wide(page);
     expect.soft(r.page, `${h}: wider than the screen by`).toBeLessThanOrEqual(0);
     expect.soft(r.text, `${h}: text past the screen`).toEqual([]);
+    // Segmented choices, a hero's main button and the split picker's week strip keep whole words: they go one per
+    // row, the "···" to a line of its own, four days to a row.
+    expect
+      .soft(
+        (await split(page, '#app .seg button, #app .heroact > .btn, #app .wkstrip i')).filter(
+          (x) => !x.endsWith('under 44px'),
+        ),
+        `${h}: choices`,
+      )
+      .toEqual([]);
     if (['#you/trends', '#you/body', '#study', '#you/week'].includes(h))
       await page.screenshot({ path: `${SHOTS}/pages-${h.replace(/\W+/g, '-').slice(1)}.png`, fullPage: true });
   }
