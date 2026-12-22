@@ -128,6 +128,9 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     later = d > today(),
     locked = later || isFrozen(d),
     stepAfter = afterForCardio({ act: s.act, cls: planned?.cls }),
+    // Review of 6b: a ride says rides, a swim swims (a ride or swim plan's sessions); a class, or something not yet
+    // said, sessions; a run as before.
+    many = s.act === 'class' || (extra && !xact) ? 'sessions' : ACT_WORDS[s.act].many,
     got = l ? [l.mins ? `${l.mins} min` : '', l.km ? fmtDist(l.km) : '', l.at ?? ''].filter(Boolean).join(' · ') : '';
   return (
     <SheetPage
@@ -259,7 +262,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
           </div>
           <TimeField label="When did you go?" value={at} onChange={setAt} optional />
           {!at && placed?.s ? <small>Planned for {placed.s}. Leave it blank to keep it there.</small> : null}
-          <small>Saving ticks it off. Your runs can stay in Strava: this is only for the plan's next steps.</small>
+          <small>Saving ticks it off. Your {many} can stay in Strava: this is only for the plan's next steps.</small>
           {l ? (
             <button
               type="button"

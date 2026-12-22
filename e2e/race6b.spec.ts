@@ -34,7 +34,16 @@ const half = (at: Date, o: Partial<Goal> = {}): Goal => {
   const start = wkStart(iso(at));
   return { dist: 'half', date: addD(start, 7 * 13 + 6), days: [2, 4, 6], longDay: 6, from: 60, start, ...o };
 };
-async function open(browser: Browser, baseURL: string, user: string, text: string, at: Date, w = 390, h = 844) {
+async function open(
+  browser: Browser,
+  baseURL: string,
+  user: string,
+  text: string,
+  at: Date,
+  w = 390,
+  h = 844,
+  init?: () => void,
+) {
   const ctx = await browser.newContext({
     viewport: { width: w, height: h },
     hasTouch: true,
@@ -43,6 +52,7 @@ async function open(browser: Browser, baseURL: string, user: string, text: strin
   });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
+  if (init) await page.addInitScript(init);
   await page.clock.install({ time: at });
   await seed(page, text);
   await page.goto('/');
@@ -196,6 +206,105 @@ test('walk breaks in long runs: the switch, Run and walk, and the long run’s t
   await expect(s.getByRole('button', { name: 'Carry on' })).toBeVisible();
   await s.getByRole('button', { name: 'Stop the timer' }).tap();
   await expect(s.getByRole('button', { name: 'Start the timer' })).toBeVisible();
+  await page.context().close();
+});
+
+/** The phone's sound, counted: each tone the timer plays adds one to `window.tones` (made in the page, before it
+ *  loads). */
+function countTones(): void {
+  const w = window as unknown as { tones: number; AudioContext: unknown };
+  w.tones = 0;
+  const node = <T extends object>(o: T) => ({ ...o, connect: (x: unknown) => x });
+  w.AudioContext = class {
+    currentTime = 0;
+    destination = {};
+    resume = () => Promise.resolve();
+    close = () => Promise.resolve();
+    createOscillator() {
+      w.tones += 1;
+      return node({ frequency: { value: 0 }, start: () => undefined, stop: () => undefined });
+    }
+    createGain() {
+      return node({ gain: { value: 0 } });
+    }
+  };
+}
+const tones = (p: Page): Promise<number> => p.evaluate(() => (window as unknown as { tones: number }).tones);
+
+for (const beeps of [false, true])
+  test(`the long run’s timer: ${beeps ? 'a tone at each change with Beeps at each change on' : 'no tones with Beeps at each change off'}`, async ({
+    browser,
+    baseURL,
+  }) => {
+    if (!baseURL) throw new Error('no baseURL');
+    // A Saturday, the long run's day, with walk breaks at 4 and 1 and the run/walk start's beeps on or off.
+    const at = clock(5),
+      mon = wkStart(iso(at)),
+      cardio: Partial<CardioPlan> = {
+        own: true,
+        goal: half(at, { wr: [4, 1] }),
+        rw: { stage: 3, since: mon, ...(beeps ? { beeps: true as const } : {}) },
+      },
+      page = await open(
+        browser,
+        baseURL,
+        `racesixbbeep${beeps ? 'on' : 'off'}@example.com`,
+        plan(at, cardio),
+        at,
+        390,
+        844,
+        countTones,
+      );
+    await openSession(page, 'Long run');
+    const s = sheet(page);
+    await s.getByRole('button', { name: 'Start the timer' }).tap();
+    await expect(s.locator('.rwnow')).toHaveText('Run');
+    expect(await tones(page)).toBe(0);
+    await page.clock.runFor(4 * 60_000 + 2_000);
+    await expect(s.locator('.rwnow')).toHaveText('Walk');
+    expect(await tones(page)).toBe(beeps ? 1 : 0);
+    await page.clock.runFor(60_000);
+    await expect(s.locator('.rwnow')).toHaveText('Run');
+    expect(await tones(page)).toBe(beeps ? 2 : 0);
+    await page.context().close();
+  });
+
+test('a walk-break finish plan with its breaks off: saved again they stay off; picked again they come back', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  // A Tuesday; race day the Saturday of the tenth week, so from a 1-hour run the plan is short.
+  const at = clock(1),
+    start = wkStart(iso(at)),
+    goal = half(at, { date: addD(start, 9 * 7 + 5), walk: true, wrOff: true }),
+    page = await open(browser, baseURL, 'racesixbrepick@example.com', plan(at, { own: true, goal }), at);
+  await cardioPage(page);
+  const sw = app(page).getByRole('switch', { name: 'Walk breaks in long runs' });
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  // Changed with nothing touched: the walk-break finish stays picked and its breaks stay off.
+  await app(page).getByRole('button', { name: 'Change the plan' }).click();
+  const s = sheet(page),
+    walk = s
+      .getByRole('radiogroup', { name: 'Choose one' })
+      .getByRole('radio', { name: /^Finish with planned walk breaks/ });
+  await expect(walk).toHaveAttribute('aria-checked', 'true');
+  await s.getByRole('button', { name: 'Save' }).tap();
+  await expect(toast(page)).toContainText('Plan changed');
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  // An answer changed clears the choice; picking the walk-break finish again turns its breaks on.
+  await app(page).getByRole('button', { name: 'Change the plan' }).click();
+  const days = s.getByRole('group', { name: 'Days you can run' });
+  await days.getByRole('button', { name: 'Thu' }).tap();
+  await days.getByRole('button', { name: 'Thu' }).tap();
+  await expect(walk).toHaveAttribute('aria-checked', 'false');
+  await walk.tap();
+  await s.getByRole('button', { name: 'Save' }).tap();
+  await expect(toast(page)).toContainText('Plan changed');
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await expect(app(page).getByRole('button', { name: /^Run and walk/ })).toContainText('9 min, 1 min');
   await page.context().close();
 });
 

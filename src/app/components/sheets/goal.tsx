@@ -19,6 +19,7 @@ import {
   goalTop,
   laterFit,
   type RecentTime,
+  walkFinish,
   recentOk,
   recentWords,
   runningFor,
@@ -61,13 +62,19 @@ export function GoalSheet(): ReactNode {
     base: CardioPlan = exercisePlan().plan?.cardio ?? { ...defaultCardio(t), own: true },
     cur = base.goal,
     logged = longestOf(t, cur ? goalAct(cur.dist) : 'run'),
-    [choice, setChoice] = useState<Choice | null>(cur?.walk ? 'walk' : null),
+    [choice, setChoiceRaw] = useState<Choice | null>(cur?.walk ? 'walk' : null),
+    // Review of 6b: a choice tapped on the sheet, not the one the plan being changed came with.
+    [picked, setPicked] = useState(false),
+    setChoice = (c: Choice): void => {
+      setChoiceRaw(c);
+      setPicked(true);
+    },
     // Any change to the answers clears the choice: it was made for another plan (review #4).
     reset =
       <T,>(set: (v: T) => void) =>
       (v: T): void => {
         set(v);
-        setChoice(null);
+        setChoiceRaw(null);
       },
     [dist, setDistRaw] = useState<GoalDist | null>(cur?.dist ?? null),
     [dated, setDatedRaw] = useState<'date' | 'none' | null>(cur ? (cur.date ? 'date' : 'none') : null),
@@ -138,7 +145,7 @@ export function GoalSheet(): ReactNode {
     if (!short) return goal;
     if (choice === 'later' && later) return { ...goal, date: later };
     if (choice === 'shorter' && shorter) return { ...goal, dist: shorter };
-    if (built.fit === 'short' && choice === 'walk' && run) return { ...goal, walk: true };
+    if (built.fit === 'short' && choice === 'walk' && run) return walkFinish(goal, picked);
     if (built.fit === 'short' && choice === 'keep') return goal;
     return null;
   };

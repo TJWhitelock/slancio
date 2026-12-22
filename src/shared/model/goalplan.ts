@@ -309,6 +309,13 @@ export function walkFlip(g: Goal): Goal {
   if (walksOn(g)) return g.walk ? { ...rest, walk: true, wrOff: true } : rest;
   return { ...rest, ...(g.walk ? { walk: true as const } : {}), wr: [9, 1] };
 }
+/** "Finish with planned walk breaks" (review of 6b): picked on the sheet, walk breaks are on, even on a plan that had
+ *  them switched off (the plan being changed carries `wrOff`); saved again untouched, they stay as they were. */
+export function walkFinish(g: Goal, picked: boolean): Goal {
+  if (!picked) return { ...g, walk: true };
+  const { wrOff: _o, ...rest } = g;
+  return { ...rest, walk: true };
+}
 /** 6b: a race word for the goal: a run plan's race, a ride's or swim's event (review). */
 export const eventWord = (g: Pick<Goal, 'dist'> | null | undefined): 'race' | 'event' =>
   !g || goalAct(g.dist) === 'run' ? 'race' : 'event';

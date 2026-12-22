@@ -25,11 +25,12 @@ import {
   goalStart,
   goalTop,
   recentWords,
+  walkFinish,
   walkFlip,
   walksOn,
 } from '../../src/shared/model/goalplan.ts';
 import { gymDayOptions } from '../../src/shared/model/gymdays.ts';
-import type { Cfg } from '../../src/shared/model/types.ts';
+import type { CardioLog, Cfg } from '../../src/shared/model/types.ts';
 import { useDocs as setDocs } from '../fixtures.ts';
 
 type Screen = FunctionComponent<Record<string, unknown>>;
@@ -45,6 +46,7 @@ beforeAll(async () => {
   await load('views/train/Cardio.tsx', 'plannedTitle');
   await load('components/sheets/goal.tsx', 'GoalSheet');
   await load('components/sheets/own.tsx', 'RaceAddSheet');
+  await load('components/sheets/cardio.tsx', 'CardioLogSheet');
 });
 const html = (name: string, props: Record<string, unknown> = {}): string =>
   renderToStaticMarkup(createElement(S[name] as Screen, props));
@@ -150,6 +152,26 @@ describe('a walk-break finish plan with its walk breaks switched off', () => {
   });
 });
 
+describe('a walk-break finish plan with its breaks off, changed and the walk-break finish picked again', () => {
+  const W: Goal = { dist: 'half', date: addD(T, 70), days: [2, 4, 6], longDay: 6, from: 60, start: wkStart(T) };
+  const off = walkFlip({ ...W, walk: true });
+  // What the sheet builds: the answers, with what the plan being changed carries (goalCarry keeps `wrOff`).
+  const built: Goal = { ...W, ...goalCarry(off, 'half') };
+  it('picked again: walk breaks back on, at 9 and 1', () => {
+    expect(built.wrOff).toBe(true);
+    const g = walkFinish(built, true);
+    expect(g.walk).toBe(true);
+    expect(g.wrOff).toBeUndefined();
+    expect(walksOn(g)).toBe(true);
+    expect(cleanGoal(g)).toEqual(g);
+  });
+  it('saved again untouched: its walk breaks stay off', () => {
+    const g = walkFinish(built, false);
+    expect(g).toEqual({ ...W, walk: true, wrOff: true });
+    expect(walksOn(g)).toBe(false);
+  });
+});
+
 /** A person on Push, pull, legs with a `dist` goal `days` from today (a Wednesday), as 6a's near-the-race tests. */
 function near(dist: Goal['dist'], days: number): string {
   pin();
@@ -225,6 +247,34 @@ describe('ride and swim plans speak of the event, run plans of the race', () => 
   });
 });
 
+describe('a session ticked off on a ride or swim plan: its own word for Strava', () => {
+  /** A `dist` goal plan with a session done today (made up), its sheet's words. */
+  const sheetFor = (dist: Goal['dist'], act: CardioLog['act']): string => {
+    pin();
+    setDocs({ [T]: { cardio: [{ id: 'g1', act, mins: 40 }] } }, (c) => {
+      const g: Goal = { dist, date: addD(T, 90), days: [2, 4, 6], longDay: 6, from: 90, start: wkStart(T) };
+      Object.assign(c, ok(saveCardio(c, { ...defaultCardio(wkStart(T)), own: true, goal: g }, wkStart(T))));
+    });
+    return text(html('CardioLogSheet', { d: T, id: 'g1' }));
+  };
+  it('a ride says rides, a swim swims, a class sessions; never runs', () => {
+    expect(sheetFor('ride100', 'cycle')).toContain('Your rides can stay in Strava');
+    expect(sheetFor('swim1500', 'swim')).toContain('Your swims can stay in Strava');
+    expect(sheetFor('ride100', 'class')).toContain('Your sessions can stay in Strava');
+    for (const [d, a] of [
+      ['ride100', 'cycle'],
+      ['swim1500', 'swim'],
+      ['ride100', 'class'],
+    ] as const)
+      expect(sheetFor(d, a)).not.toContain('Your runs');
+  });
+  it('a run plan’s run as before', () => {
+    expect(sheetFor('half', 'run')).toContain(
+      "Saving ticks it off. Your runs can stay in Strava: this is only for the plan's next steps.",
+    );
+  });
+});
+
 describe('the no-running gate (6 to 12 weeks after the birth)', () => {
   const plan = (dist: Goal['dist']): CardioPlan => ({
     ...defaultCardio(T),
@@ -238,6 +288,25 @@ describe('the no-running gate (6 to 12 weeks after the birth)', () => {
     expect(cardioWanted({ ...plan('swim1500'), goal: { ...plan('swim1500').goal, from: 800 } as Goal }, g)).toBeNull();
     // A stop still takes every goal.
     expect(cardioWanted(plan('ride100'), { ...NO_GATES, stop: true })?.goal).toBeUndefined();
+  });
+  it('Train for something offers no run while the gate is on, from the answers and the clock; after it, runs again', () => {
+    // A birth said "6 to 12 weeks ago" a week before T: no runs until five weeks after T.
+    const sheetOn = (d: string): string => {
+      pin(d);
+      setDocs({}, (c) => {
+        c.settings.sex = 'female';
+        c.settings.health = { v: 1, baby: 'had', ago: 'w6', agoOn: addD(T, -7) };
+      });
+      return text(html('GoalSheet'));
+    };
+    const during = sheetOn(T);
+    for (const w of ['5k', '10k', 'Half marathon', 'Marathon']) expect(during).not.toContain(w);
+    expect(during).toContain('100 km ride');
+    expect(during).toContain('1500 m swim');
+    // The day before the gate ends, still none; on that day the Run choices are back.
+    expect(sheetOn(addD(T, 34))).not.toContain('Half marathon');
+    const after = sheetOn(addD(T, 35));
+    for (const w of ['5k', '10k', 'Half marathon', 'Marathon', '100 km ride']) expect(after).toContain(w);
   });
 });
 
