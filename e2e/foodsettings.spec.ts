@@ -75,7 +75,7 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: `test-results/food-settings-${name}.png`, fullPage: true });
 }
 const STEERS_NOTHING =
-  /Meal suggestions|Meal preferences|Pinned favourites|Quick on weekdays|Protein-focused|Breakfast|Budget|Time to cook|Foods to leave out|Ideas for each meal/;
+  /Meal suggestions|Meal preferences|Pinned favourites|Quick on weekdays|Protein-focused|Breakfast(?! \d)|Budget|Time to cook|Foods to leave out|Ideas for each meal/;
 
 test('Track macros, recipes live: one page with every diet setting, in order; changes kept; nothing that steers nothing', async ({
   browser,
@@ -100,7 +100,7 @@ test('Track macros, recipes live: one page with every diet setting, in order; ch
   await expect(app(page)).toContainText(
     'Recipes with these are never shown. Ingredients differ between brands: check the label.',
   );
-  await expect(app(page)).toContainText('4 times adds a snack. Your per-meal aims follow this.');
+  await expect(app(page)).toContainText('Breakfast 25%, lunch 30%, dinner 35%, 1 snack of 10%');
   await tapsAndWidth(page);
   await shot(page, '1-macros');
 
@@ -113,12 +113,13 @@ test('Track macros, recipes live: one page with every diet setting, in order; ch
   await expect(app(page).getByRole('button', { name: 'Peanuts', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(times.getByRole('radio', { name: '3 times' })).toHaveAttribute('aria-checked', 'true');
   await expect(app(page).getByRole('switch', { name: 'Less salt' })).toHaveAttribute('aria-checked', 'true');
-  // The tab's meals follow: eating 3 times a day, the snack has no aim.
+  // The tab's meals follow: eating 3 times a day, no Snack row (eating times, 22 Dec).
   await closeSettings(page);
   await goTab(page, 'Nutrition');
   const meals = page.getByRole('region', { name: 'Meals today' }).locator('li.row.meal');
   await expect(meals.filter({ hasText: 'Breakfast' })).toContainText('Aim 556 kcal');
-  await expect(meals.filter({ hasText: 'Snack' })).not.toContainText('Aim');
+  await expect(meals).toHaveCount(3);
+  await expect(meals.filter({ hasText: 'Snack' })).toHaveCount(0);
   await page.context().close();
 });
 
@@ -134,9 +135,9 @@ test('the Nutrition tab ends with no "Diet and meals" row; Tick it’s done show
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'test-results/food-settings-3-tab-bottom.png' });
-  // No recipes live and no macros: no Meals a day, Targets, Protein or Recipes.
+  // No recipes live and no macros: no Targets, Protein or Recipes; Meals a day all the same (the day's rows follow it).
   await nutrition(page);
-  expect(await headings(page)).toEqual(['Diet', 'Allergies', 'Worth watching']);
+  expect(await headings(page)).toEqual(['Diet', 'Allergies', 'Meals a day', 'Worth watching']);
   await expect(app(page)).not.toContainText(STEERS_NOTHING);
   await tapsAndWidth(page);
   await shot(page, '2-tick');

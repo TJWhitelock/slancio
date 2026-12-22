@@ -246,21 +246,26 @@ function withKept(meals: Partial<Record<MealSlot, string>>, endpoint: string): P
 async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
   const keys = sub.toJSON().keys ?? {},
     zone = tz(),
-    sent = mealsToSend(want.meals);
-  const r = await call('PUT', '/api/push', {
-    endpoint: sub.endpoint,
-    keys: { p256dh: keys.p256dh, auth: keys.auth },
-    tz: zone,
-    morning: want.morning,
-    evening: want.evening,
-    meals: sent,
-    friends: want.friends,
-    work: want.work,
-    paused: want.paused,
-    weigh: want.weigh,
-    study: want.study,
-    habits: want.habits,
-  });
+    sent = mealsToSend(want.meals),
+    // Only a snack no longer eaten is on (eating times, 22 Dec): nothing to send, so the server forgets this phone
+    // for now (it takes no phone with nothing on), and the kept times stay here for when that snack is eaten again.
+    nothing = !anyOn({ ...want, meals: sent });
+  const r = nothing
+    ? await call('DELETE', '/api/push', { endpoint: sub.endpoint })
+    : await call('PUT', '/api/push', {
+        endpoint: sub.endpoint,
+        keys: { p256dh: keys.p256dh, auth: keys.auth },
+        tz: zone,
+        morning: want.morning,
+        evening: want.evening,
+        meals: sent,
+        friends: want.friends,
+        work: want.work,
+        paused: want.paused,
+        weigh: want.weigh,
+        study: want.study,
+        habits: want.habits,
+      });
   const kept = {
     morning: want.morning,
     evening: want.evening,
