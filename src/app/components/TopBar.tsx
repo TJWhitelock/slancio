@@ -1,7 +1,7 @@
 import { type KeyboardEvent, type ReactNode, useEffect } from 'react';
 import { addD, dayName, dow, fmtD, pd, today, wkStart } from '../../shared/model/dates.ts';
 import { dayCounts } from '../lib/plan.ts';
-import { cfg, readDay } from '../lib/docs.ts';
+import { readDay } from '../lib/docs.ts';
 import { longDate } from '../lib/pickers.ts';
 import {
   claimFocus,
@@ -17,24 +17,12 @@ import {
 } from '../lib/ui.ts';
 import { areaOn } from '../lib/areas.ts';
 import { trackingOn } from '../lib/dated.ts';
-import { suggestionsOn } from '../lib/diet.ts';
+import { loadRecipeStatus, recipeStatus } from '../lib/recipestatus.ts';
 import { goDay, shiftDay } from '../lib/actions.ts';
 import { loadSocialSoon, social } from '../lib/social.ts';
 import { Bell, FindButton } from './Bell.tsx';
 import { MoreIcon } from './ui.tsx';
-import {
-  Basket,
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  Gear,
-  History,
-  Lightbulb,
-  People,
-  Route,
-  Target,
-} from './icons.tsx';
+import { Book, Calendar, ChevronLeft, ChevronRight, Clock, Gear, History, People, Route, Target } from './icons.tsx';
 
 /** Screens where you can move between days (the week strip): Today, and the Body log page. Exercise and Diet show
  *  today only (Phase L1). */
@@ -68,8 +56,7 @@ function logTime(): void {
  * - Today: Plan week, the Planner's (Phase L2), for the week on show (Planner on).
  * - Exercise: the workouts done (History) and the cardio plan.
  * - Study: Log time (its sheet) and Plans and exams (the Settings page).
- * - Diet: the shopping list and meal ideas: only with meals logged here and meal suggestions on (both are made from the
- *   ideas; Phase L6).
+ * - Nutrition: Recipes (the book icon, food rework PR 3), with food tracked and once a recipe import is live.
  * - Feed: the magnifying glass (Friends, its search ready) and Notifications once you have a handle; Friends before
  *   one (14 Dec).
  * - You: Settings.
@@ -104,15 +91,10 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
         { label: 'Plans and exams', icon: <Target />, opener: 'tb-plans', go: () => go('more', 'studyset') },
       ];
     case 'food':
-      // Meal ideas stays with suggestions off (22 Dec): its page has their switch and, once an import is live, Recipes.
-      // The shopping list is made from the ideas, so it shows only while they are on.
-      return trackingOn(t).food === 'meals'
-        ? [
-            ...(suggestionsOn(cfg(), t)
-              ? [{ label: 'Shopping list', icon: <Basket />, opener: 'tb-shopping', go: () => go('more', 'shopping') }]
-              : []),
-            { label: 'Meal ideas', icon: <Lightbulb />, opener: 'tb-ideas', go: () => go('more', 'mealplan') },
-          ]
+      // The cookbook (food rework PR 3, 22 Dec): one book icon, "Recipes", in both modes, once an import is live (the
+      // light bulb and the shopping list went with the meal ideas).
+      return trackingOn(t).food !== 'off' && recipeStatus() === true
+        ? [{ label: 'Recipes', icon: <Book />, opener: 'tb-recipes', go: () => go('more', 'recipes') }]
         : [];
     case 'feed':
       // Friends (layout D: it was on You). No dot of its own (the owner, 13 Dec: one is enough): requests are at the
@@ -138,6 +120,10 @@ export function TopBar(): ReactNode {
   // at most once a minute.
   useEffect(() => {
     loadSocialSoon();
+  });
+  // Whether a recipe import is live, for Nutrition's Recipes (asked once a session).
+  useEffect(() => {
+    if (tab === 'food') void loadRecipeStatus();
   });
   return (
     <header className={`topbar a-${tab}`}>

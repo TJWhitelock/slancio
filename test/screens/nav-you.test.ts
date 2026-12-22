@@ -97,7 +97,8 @@ describe('the top bar', () => {
       feed: ['Friends'],
       gym: ['Past workouts', 'Cardio plan'],
       study: ['Log time', 'Plans and exams'],
-      food: ['Shopping list', 'Meal ideas'],
+      // Recipes (the book icon) only once a recipe import is live: none here (test/recipes/logit.test.ts).
+      food: [],
       you: ['Settings'],
     } as const;
     for (const [tab, labels] of Object.entries(want)) {
@@ -107,7 +108,7 @@ describe('the top bar', () => {
       expect(shortcuts(html('TopBar')), tab).toEqual(home ? [...labels, 'Notifications'] : [...labels]);
     }
   });
-  it('leaves out Plan week without the Planner (Today then has only This day), and the list while meal suggestions are off (Meal ideas stays: its switch is there)', () => {
+  it('leaves out Plan week without the Planner (Today then has only This day); meal suggestions off changes nothing on Nutrition', () => {
     useDocs({}, (c) => {
       c.settings.setup = { todo: [], planner: false, nudge: true };
       c.settings.show = { ...c.settings.show, mealIdeas: false };
@@ -115,7 +116,7 @@ describe('the top bar', () => {
     setUi({ tab: 'today' });
     expect(shortcuts(html('TopBar'))).toEqual(['This day', 'Notifications']);
     setUi({ tab: 'food' });
-    expect(shortcuts(html('TopBar'))).toEqual(['Meal ideas']);
+    expect(shortcuts(html('TopBar'))).toEqual([]);
   });
 });
 

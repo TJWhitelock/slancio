@@ -42,7 +42,7 @@ import { HomeKitSheet, VersionSheet } from './homekit.tsx';
 import { PlanAtSheet, WorkDaySheet } from './planner.tsx';
 import { CardioActsSheet, CardioCountSheet, CardioFixedSheet, CardioLogSheet } from './cardio.tsx';
 import { GoalSheet, RecentSheet } from './goal.tsx';
-import { AddRecipeSheet } from './addrecipe.tsx';
+import { LogRecipeSheet } from './logrecipe.tsx';
 import { RecipeFiltersSheet } from './recipefilters.tsx';
 import { OwnAddSheet, RaceAddSheet, OwnDaySheet, OwnExSheet } from './own.tsx';
 import {
@@ -95,8 +95,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <MoveSheet id={sh.id} d={sh.d} />;
     case 'recipeFilters':
       return <RecipeFiltersSheet />;
-    case 'addRecipe':
-      return <AddRecipeSheet code={sh.code} meal={sh.meal} pct={sh.pct} portions={sh.portions} />;
+    case 'logRecipe':
+      return <LogRecipeSheet code={sh.code} meal={sh.meal} pct={sh.pct} />;
     case 'pin':
       return <PinSheet {...(sh.i != null ? { i: sh.i } : {})} />;
     case 'extra':

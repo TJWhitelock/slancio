@@ -1,9 +1,10 @@
-// Eat → Meal ideas → Recipes → a recipe (P5, 21 Dec 2026; the approved mockup, screen 3): "Your dinner" figures for
-// your portion, Smaller | Larger through the sizes within your caps, Portions 1 · 2 · 4 (times and pan sizes stay for
-// one portion), the allergens from its ingredients and "Check labels", the ingredients, method, storage and what to do
-// with the rest of a pack, the Slancio kitchen and CoFID licence credit, and Add to a day fixed at the bottom. Opened
-// from a row of the Recipes list, or from a meal's sheet ("See the recipe") with the size and portions added; an added
-// recipe opens from this phone's copy when there is no connection.
+// Nutrition → Recipes (the book icon) → a recipe (P5, 21 Dec 2026; the approved mockup, screen 3): "Your dinner"
+// figures for your portion, Smaller | Larger through the sizes within your caps, Portions 1 · 2 · 4 (times and pan sizes
+// stay for one portion), the allergens from its ingredients and "Check labels", the ingredients, method, storage and
+// what to do with the rest of a pack, the Slancio kitchen and CoFID licence credit, and Log it fixed at the bottom (food
+// rework PR 3, 22 Dec: one of today's meals, the size shown). Opened from a row of the Recipes list, or from a meal's
+// sheet ("See the recipe", a recipe added to a day before PR 3) with the size and portions added; an added recipe opens
+// from this phone's copy when there is no connection.
 import { type ReactNode, useEffect, useState } from 'react';
 import { LINE_PORTIONS, RECIPE_WORDS } from '../../shared/recipes/words.ts';
 import { NavBar } from '../components/NavBar.tsx';
@@ -191,9 +192,9 @@ function RecipeShown({ d, v }: { d: RecipeData; v: RecipeView }): ReactNode {
           className="btn"
           aria-haspopup="dialog"
           disabled={ps.over}
-          onClick={() => openSheet({ k: 'addRecipe', code: d.code, meal, pct: size.pct, portions })}
+          onClick={() => openSheet({ k: 'logRecipe', code: d.code, meal, pct: size.pct })}
         >
-          {RECIPE_WORDS.add}
+          {RECIPE_WORDS.logIt}
         </button>
       </div>
     </>

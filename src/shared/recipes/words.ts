@@ -137,8 +137,8 @@ export function rowFigures(size: Size, minutes: number, caloriesOn: boolean, ove
   return parts.join(' · ');
 }
 
-/** The recipe page (P5, the approved mockup, screen 3), its Add to a day sheet (screen 4) and the meal sheet's row
- *  (screen 5). The figures are always for one portion; Portions 2 and 4 only change the amounts to cook. */
+/** The recipe page (P5, the approved mockup, screen 3), its Log it sheet (food rework PR 3, F2 D-2) and the meal
+ *  sheet's row (screen 5). The figures are always for one portion; Portions 2 and 4 only change the amounts to cook. */
 export const RECIPE_WORDS = {
   your: (meal: string): string => `Your ${meal}`,
   smaller: 'Smaller',
@@ -156,24 +156,15 @@ export const RECIPE_WORDS = {
   notKnown: 'not known',
   atLeast: 'at least',
   about: 'about',
-  add: 'Add to a day',
   loading: 'Loading the recipe…',
   offline: 'Couldn’t load this recipe. Check your connection.',
   error: 'Couldn’t load this recipe right now.',
   gone: 'This recipe is no longer in the list.',
-  day: 'Day',
+  // Log it (food rework PR 3, 22 Dec): one of today's meals, and the size shown logged to it.
+  logIt: 'Log it',
   meal: 'Meal',
-  today: 'Today',
-  addTo: (when: string): string => `Add to ${when}`,
-  added: (when: string): string => `Added to ${when}`,
-  logged: 'Logged already',
-  loggedLine: (meal: string, day: string, n: string): string =>
-    `You logged ${meal} ${day}: ${n}. Adding keeps that log; the recipe becomes the idea only.`,
-  pin: 'Replaces your pinned favourite',
-  recipe: 'Replaces a recipe',
-  out: 'Replaces eating out',
-  onlyThis: (n: string, day: string): string => `${n}, for this ${day} only.`,
-  outOnly: (day: string): string => `For this ${day} only.`,
+  logAs: (when: string): string => `Log as ${when}`,
+  replaces: (n: string): string => `Replaces ${n}.`,
   see: 'See the recipe',
   seeSized: (meal: string): string => `sized for your ${meal}`,
   tag: 'Recipe',

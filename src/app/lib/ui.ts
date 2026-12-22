@@ -129,8 +129,9 @@ export type Sheet =
   | { k: 'recent' }
   /** The Recipes list's Filters (P4, 21 Dec). */
   | { k: 'recipeFilters' }
-  /** Add to a day (P5, 21 Dec): the recipe on screen, at size `pct`, for `portions`, with its figures for one portion. */
-  | { k: 'addRecipe'; code: string; meal: Slot; pct: number; portions: 1 | 2 | 4 }
+  /** Log it (food rework PR 3, 22 Dec): the recipe on screen, at size `pct`, logged to one of today's meals (`meal`
+   *  first). */
+  | { k: 'logRecipe'; code: string; meal: Slot; pct: number }
   /** Phase L4, "Your own" split: the library to add to day `day`, a day's name, and moving exercise `i` to another
    *  day or taking it out (the button way of dragging). */
   | { k: 'ownAdd' | 'ownDay'; day: string }
@@ -270,7 +271,7 @@ export const PAGES: Record<string, string> = {
   weighins: 'Weigh-ins',
   schedule: 'Your week',
   weekday: 'Edit a day',
-  // Until the cookbook replaces meal ideas (food rework PR 4): opened from Meal ideas only, not from Settings.
+  // Until food rework PR 4: opened from Meals (which Today's check of starter meals opens), not from Settings.
   mealprefs: 'Meal preferences',
   workouts: 'Workouts',
   // Combined review, 14 Dec: one Programme page and one Change programme (the split page); the older programme list is
@@ -279,12 +280,11 @@ export const PAGES: Record<string, string> = {
   exercise: 'Exercise',
   nutrition: 'Nutrition',
   meals: 'Meals',
-  mealplan: 'Meal ideas',
-  // P4 (21 Dec): the Recipes list, from the search row on Meal ideas.
+  // P4 (21 Dec): the Recipes list; since the cookbook (food rework PR 3) from the Nutrition tab's book icon. Meal ideas'
+  // and the shopping list's keys are its aliases now.
   recipes: 'Recipes',
   // P5 (21 Dec): one recipe, from the Recipes list or a meal's sheet (#diet/recipe/<code>).
   recipe: 'Recipe',
-  shopping: 'Shopping list',
   habits: 'Habits',
   notify: 'Notification settings',
   data: 'Export and delete',
@@ -336,7 +336,7 @@ const isFriendPage = (p: string | null | undefined): boolean => !!p && FRIEND_PA
 /**
  * Pages that belong to a tab, not to Settings: they open from that tab, their address names it (#gym/programme), and
  * Back goes to it. They are drawn like Settings pages (full screen with a back chevron). Their keys are the old Settings
- * page keys, so #more/programme and go('more', 'shopping') still open them.
+ * page keys, so #more/programme and go('more', 'programme') still open them.
  */
 export const TAB_PAGES: Record<string, { tab: TabName; slug: string }> = {
   programme: { tab: 'gym', slug: 'programme' },
@@ -346,10 +346,8 @@ export const TAB_PAGES: Record<string, { tab: TabName; slug: string }> = {
   cardioplan: { tab: 'gym', slug: 'cardio' },
   cardiofixed: { tab: 'gym', slug: 'fixed' },
   exhistory: { tab: 'gym', slug: 'history' },
-  mealplan: { tab: 'food', slug: 'ideas' },
   recipes: { tab: 'food', slug: 'recipes' },
   recipe: { tab: 'food', slug: 'recipe' },
-  shopping: { tab: 'food', slug: 'shopping' },
   // The Advent calendar opens from Today's seasonal card (and from You in December).
   advent: { tab: 'today', slug: 'advent' },
   // Phase L1: planning the week, from Today's top bar (it was "Plan the week as" on Progress's week).
@@ -390,8 +388,12 @@ const ALIASES: Record<string, string> = {
   weights: 'programme',
   // Find people's search is on Friends (decision 6A, 14 Dec).
   findpeople: 'friends',
-  // Food rework (22 Dec): the Diet page is part of Settings › Nutrition.
+  // Food rework (22 Dec): the Diet page is part of Settings › Nutrition. Since the cookbook (PR 3), Meal ideas
+  // (#diet/ideas) and the shopping list made from its ideas open Recipes.
   diettype: 'nutrition',
+  mealplan: 'recipes',
+  ideas: 'recipes',
+  shopping: 'recipes',
 };
 /** Each tab's name as a segment (Today and Feed are Home's; Exercise and Nutrition, Diet's new name, are Health's). */
 export const TAB_TITLES: Record<TabName, string> = {
@@ -1086,7 +1088,7 @@ export function openWeekPage(page: 'planweek' | 'week', ws = wkStart(today())): 
   openSettings(page);
 }
 /** A recipe's page (P5, 21 Dec): from the Recipes list (the size it picked) or a meal's sheet (the size and portions
- *  added). An entry of its own, over the Recipes list or Meal ideas. */
+ *  added). An entry of its own, over the Recipes list. */
 export function openRecipe(v: RecipeView): void {
   const code = recipeCode(v.code);
   if (!code) return;

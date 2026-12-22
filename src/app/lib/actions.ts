@@ -18,9 +18,7 @@ import type { Allergen } from '../../shared/model/prefs.ts';
 import { commit, compactIfDue } from './changes/dated.ts';
 import { targetsOn } from './history.ts';
 import type { Used } from './setup.ts';
-import { addRecipeTo, freshIdeas, setOut } from './ideas.ts';
-import type { RecipeData } from './recipepage.ts';
-import { RECIPE_WORDS } from '../../shared/recipes/words.ts';
+import { freshIdeas, setOut } from './ideas.ts';
 import * as mw from './mealweek.ts';
 import { migrateMealBlocks, setMealTime as setMealTimePure, tickTime } from './mealtimes.ts';
 import * as wk from './workplan.ts';
@@ -717,8 +715,8 @@ export function toggleMeal(s: Slot): void {
 }
 /* ----- meals as ideas (Phase I): nothing is logged until the person says what they had ----- */
 /** Stores a log, or says why not; in MyFitnessPal mode it opens the totals instead. */
-function logged(r: ReturnType<typeof mw.logAte>, msg: string): boolean {
-  if (frozen()) return false;
+function logged(r: ReturnType<typeof mw.logAte>, msg: string, d = date()): boolean {
+  if (frozen(d)) return false;
   if (!r.ok) {
     if (r.reason === 'mfp-mode') {
       openSheet({ k: 'mfp' });
@@ -741,20 +739,17 @@ export function eatingOut(d: string, s: Slot, on: boolean): void {
     return undefined;
   });
 }
-/** Add to a day (P5): the recipe becomes that meal's idea on day `d` (logs nothing); back on Meal ideas, with Undo.
- *  `when` is "Tuesday’s dinner". */
-export function addRecipeToDay(d: string, s: Slot, rec: mw.RecChoice, r: RecipeData, when: string): void {
-  const undo = addRecipeTo(d, s, rec, r);
-  closeSheet();
-  if (!undo) {
-    toast(mw.IDEAS_READ_ONLY);
-    return;
-  }
-  go('more', 'mealplan');
-  toast(RECIPE_WORDS.added(when), () => {
-    undo();
-    return undefined;
-  });
+/** Log it (food rework PR 3, 22 Dec): a recipe logged to one of today's meals, whatever day is on screen: with Track
+ *  macros (`macros`) one portion's figures of the size shown, as "I had the idea" logged them; with "Tick it's done"
+ *  its name only. A meal logged already is replaced (and said); Undo puts it back. */
+export function logRecipe(s: Slot, idea: mw.Idea, macros: boolean): boolean {
+  const t = today(),
+    o = { at: tickTime(t) };
+  return logged(
+    macros ? mw.logIdea(fresh(), readDay, t, s, idea, o) : mw.logAte(fresh(), readDay, t, { n: idea.n, slot: s }, o),
+    `Logged: ${idea.n}`,
+    t,
+  );
 }
 /** A meal logged for the day taken off again, with Undo. */
 export function unlogMeal(s: Slot): void {

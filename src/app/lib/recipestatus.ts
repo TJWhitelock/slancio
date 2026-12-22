@@ -1,5 +1,5 @@
-// Whether a recipe import is live (GET /api/recipes/status, P2): the search row on Meal ideas, and the recipe parts of
-// Meal preferences, show only then, so production shows nothing of recipes until its own import has run. Asked once a
+// Whether a recipe import is live (GET /api/recipes/status, P2): the Nutrition tab's Recipes (the book icon) and the
+// Recipes switches in Settings › Nutrition show only then, so production shows nothing of recipes until its own import has run. Asked once a
 // session (no answer reads as not live).
 import { emit } from './events.ts';
 
