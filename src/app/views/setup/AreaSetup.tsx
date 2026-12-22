@@ -329,7 +329,7 @@ function StudySetup(): ReactNode {
   );
 }
 
-/** Diet: the diet type, meal suggestions, how food is logged, the day's targets and the weigh-in days. */
+/** Diet: the diet type, how food is logged, the day's targets and the weigh-in days. */
 function DietSetup(): ReactNode {
   const [a, set, setA] = useAnswers(),
     track = (p: Partial<SetupAnswers['track']>): void => setA((o) => ({ ...o, track: { ...o.track, ...p } }));
@@ -346,13 +346,6 @@ function DietSetup(): ReactNode {
             />
           ))}
         </ChoiceRows>
-        <SwitchRow
-          id="su-ideas"
-          t="Meal suggestions"
-          d="Ideas for each meal. Off: you just log what you eat"
-          on={a.mealIdeas !== false}
-          flip={() => set('mealIdeas', a.mealIdeas === false)}
-        />
         <ChoiceRows label="How you log food" className="group">
           {FOOD.map((f) => (
             <RowBtn
