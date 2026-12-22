@@ -12,6 +12,7 @@ import {
   type Activity,
   type CardioPlan,
   type CardioSession,
+  COOL_DOWN,
   defaultCardio,
   isSport,
   MAX_EXTRA_SESSIONS,
@@ -21,6 +22,7 @@ import {
   startRunsNow,
   toOwn,
   totalsBy,
+  WARM_UP,
 } from '../../../shared/model/cardio.ts';
 import { bigJump, splitBackOffer } from '../../../shared/model/cardiocards.ts';
 import {
@@ -235,11 +237,22 @@ function AddExtra({ p }: { p: CardioPlan }): ReactNode {
   );
 }
 /** A switch row in the set-up group. */
-function SwitchRow({ on, title, flip }: { on: boolean; title: string; flip: () => void }): ReactNode {
+function SwitchRow({
+  on,
+  title,
+  meta,
+  flip,
+}: {
+  on: boolean;
+  title: string;
+  meta?: string;
+  flip: () => void;
+}): ReactNode {
   return (
     <button type="button" className="row rowb" role="switch" aria-checked={on} onClick={flip}>
       <span className="lbl">
         <span className="what">{title}</span>
+        {meta ? <small>{meta}</small> : null}
       </span>
       <span className={`switch${on ? ' on' : ''}`} aria-hidden="true" />
     </button>
@@ -474,6 +487,7 @@ function GoalPlanPage({
           />
         </div>
       ) : null}
+      {weeks.some((w) => w.hard) && !p.easyOnly ? <StepsSection p={p} save={save} /> : null}
       {goalAct(g.dist) === 'run' ? <WalkBreaks p={p} g={g} save={save} /> : null}
       {weeks.some((w) => w.hard) || goalAct(g.dist) !== 'run' ? null : (
         <div className="list group">
@@ -517,6 +531,40 @@ function GoalPlanPage({
   );
 }
 
+/**
+ * Race plans 6b, G (mockup 8, Recommended): "Steps in hard sessions", two switches (both on to start) that hide the
+ * easy start with its pick-ups, or the easy minutes after, on a hard session's sheet.
+ */
+function StepsSection({ p, save }: { p: CardioPlan; save: (next: CardioPlan, msg: string) => void }): ReactNode {
+  const st = p.steps ?? {},
+    flip = (k: 'noStart' | 'noAfter', msg: string): void => {
+      const { [k]: was, ...rest } = st,
+        next = was ? rest : { ...rest, [k]: true as const },
+        { steps: _s, ...plan } = p;
+      save(Object.keys(next).length ? { ...plan, steps: next } : plan, msg);
+    };
+  return (
+    <section className="sgroup" aria-labelledby="cp-steps">
+      <h2 className="sect" id="cp-steps">
+        Steps in hard sessions
+      </h2>
+      <div className="list group">
+        <SwitchRow
+          on={!st.noStart}
+          title="Easy start and pick-ups"
+          meta={`${WARM_UP} min easy, then 3 pick-ups`}
+          flip={() => flip('noStart', st.noStart ? 'Easy start and pick-ups on' : 'Easy start and pick-ups off')}
+        />
+        <SwitchRow
+          on={!st.noAfter}
+          title="Easy minutes after"
+          meta={`${COOL_DOWN} min, if you like`}
+          flip={() => flip('noAfter', st.noAfter ? 'Easy minutes after on' : 'Easy minutes after off')}
+        />
+      </div>
+    </section>
+  );
+}
 /** "9 min, 1 min": a walk-break ratio as the plan page shows it. */
 const ratioWords = (r: readonly [number, number]): string => `${r[0]} min, ${r[1]} min`;
 /**
@@ -799,6 +847,7 @@ export function CardioPlanPage(): ReactNode {
           <CardList all={cards} first={3} after="cp-setup" />
         </section>
       ) : null}
+      {p.easyOnly ? null : <StepsSection p={p} save={save} />}
       <section className="sgroup" aria-labelledby="cp-setup">
         <h2 className="sect" id="cp-setup">
           Set-up

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { hardSteps } from '../../src/app/lib/cardiowords.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { type CardioPlan, defaultCardio, startRunsNow, weekPlan } from '../../src/shared/model/cardio.ts';
 import { addD, dow, wkStart } from '../../src/shared/model/dates.ts';
@@ -193,5 +194,68 @@ describe('F4: from set-up into Train for something', () => {
     expect(days.every((d) => d >= rs)).toBe(true);
     expect(days.length).toBe(2);
     expect(startRunsNow(plan, TODAY).goal?.start).toBe(wkStart(TODAY));
+  });
+});
+
+describe('G: steps in hard sessions', () => {
+  const TUE = addD(TODAY, 3);
+  const onTue = (): void => {
+    vi.setSystemTime(new Date(`${TUE}T08:00:00`));
+    setUi({ date: TUE, sheet: null });
+  };
+  const hard = {
+    act: 'run' as const,
+    type: 'intervals' as const,
+    fmt: 'i400' as const,
+    hard: true,
+    desc: '6 × 400 m, 90 s rest',
+  };
+  it('the steps, the last one “if you like”; either switch hides its part', () => {
+    expect(hardSteps(hard, undefined)).toBe(
+      '10 min easy · 3 pick-ups · 6 × 400 m, 90 s rest · 5 min easy, if you like',
+    );
+    expect(hardSteps(hard, { noStart: true })).toBe('6 × 400 m, 90 s rest · 5 min easy, if you like');
+    expect(hardSteps(hard, { noAfter: true })).toBe('10 min easy · 3 pick-ups · 6 × 400 m, 90 s rest');
+    expect(hardSteps(hard, { noStart: true, noAfter: true })).toBeNull();
+    const tempo = { ...hard, type: 'tempo' as const, desc: '20 min steady but hard, short phrases only' };
+    expect(hardSteps({ ...tempo, fmt: undefined }, undefined)).toContain('· 20 min steady but hard');
+    // Your own week's hard effort, an easy run, a class and the race have none.
+    expect(hardSteps({ ...tempo, fmt: undefined, desc: 'hard effort' }, undefined)).toBeNull();
+    expect(hardSteps({ ...hard, type: 'easy', hard: false }, undefined)).toBeNull();
+    expect(hardSteps({ ...hard, act: 'class' }, undefined)).toBeNull();
+    expect(hardSteps({ ...hard, id: 'race' }, undefined)).toBeNull();
+  });
+  it('on the hard session’s sheet, above Done as planned, which needs none of them', () => {
+    onTue();
+    withPlan(HALF);
+    const h = html('CardioLogSheet', { d: TUE, id: 'g2' }),
+      t = text(h);
+    expect(t).toContain(
+      'Steps 10 min easy · 3 pick-ups · 20 min steady but hard, short phrases only · 5 min easy, if you like',
+    );
+    expect(t.indexOf('Steps')).toBeLessThan(t.indexOf('Done as planned'));
+    withPlan(HALF, { steps: { noStart: true } });
+    expect(text(html('CardioLogSheet', { d: TUE, id: 'g2' }))).toContain(
+      'Steps 20 min steady but hard, short phrases only · 5 min easy, if you like',
+    );
+    // An easy run's sheet has no steps.
+    expect(text(html('CardioLogSheet', { d: addD(TUE, 2), id: 'g4' }))).not.toContain('Steps');
+  });
+  it('two switches on the plan page, on to start', () => {
+    withPlan(HALF);
+    const h = html('CardioPlanPage');
+    expect(text(h)).toContain(
+      'Steps in hard sessions Easy start and pick-ups 10 min easy, then 3 pick-ups Easy minutes after 5 min, if you like',
+    );
+    expect(h.match(/role="switch" aria-checked="true"[^>]*><span class="lbl"><span class="what">Easy/g)?.length).toBe(
+      2,
+    );
+    withPlan(HALF, { steps: { noAfter: true } });
+    expect(html('CardioPlanPage')).toMatch(
+      /role="switch" aria-checked="false"[^>]*><span class="lbl"><span class="what">Easy minutes after/,
+    );
+    // A plan with no hard session (a newer runner's) has no switches.
+    withPlan({ ...HALF, dist: '10k', from: 40, newer: true });
+    expect(text(html('CardioPlanPage'))).not.toContain('Steps in hard sessions');
   });
 });

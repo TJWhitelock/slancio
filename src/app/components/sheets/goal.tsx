@@ -4,7 +4,7 @@
 // reaches and four equal choices, nothing picked; far too short, the plan isn't built for that distance and date.
 import { type ReactNode, useState } from 'react';
 import { type CardioPlan, defaultCardio } from '../../../shared/model/cardio.ts';
-import { addD, DN, dayFull, fmtD, today, wkStart } from '../../../shared/model/dates.ts';
+import { addD, DN, dayFull, fmtD, today } from '../../../shared/model/dates.ts';
 import {
   buildGoal,
   easierWeekNos,
