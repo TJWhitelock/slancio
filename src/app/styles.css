@@ -426,6 +426,9 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 .acch-h{margin:0;font-size:inherit;font-weight:inherit;letter-spacing:0;text-transform:none;color:inherit}
 .acch{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;border:0;background:transparent;padding:0;margin:0;color:var(--ink);font-family:var(--display);font-weight:600;font-size:var(--t4);min-height:48px;text-align:left;border-radius:var(--r1)}
 .acch .tt{min-width:0}
+/* An accordion's count and +/− go under its title when 6em of title no longer fits beside them (200% text). */
+.acch{flex-wrap:wrap}
+.acch .tt{flex:1 1 6em}
 .acch svg.ic{color:var(--ink2)}
 .acch .sum{margin-left:auto;font-family:var(--body);font-weight:600;font-size:var(--t2);color:var(--ink2);text-align:right}
 .accb{display:flex;flex-direction:column;gap:10px}
@@ -907,6 +910,11 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
 :is(.todayhero,.tabhero){gap:var(--s4)}
 :is(.todayhero,.tabhero) .herohead{display:flex;align-items:flex-start;gap:var(--s4)}
 :is(.todayhero,.tabhero) .herotext{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--s1)}
+/* When 7em of text no longer fits beside the ring (200% text), the ring goes under it on the right, so a word
+   ("Christmas") keeps whole. At the usual sizes the text fills the rest of the row beside the ring, as before. */
+:is(.todayhero,.tabhero) .herohead{flex-wrap:wrap}
+:is(.todayhero,.tabhero) .herohead > .herotext{flex:1 1 7em}
+:is(.todayhero,.tabhero) .herohead > .herotext ~ *{margin-left:auto}
 :is(.todayhero,.tabhero) .over.hl{color:var(--accent)}
 :is(.todayhero,.tabhero) h2.daytitle{margin:0;font-size:var(--t-title2);font-weight:700;line-height:calc(28 / 22);letter-spacing:-.015em;overflow-wrap:anywhere}
 :is(.todayhero,.tabhero) .hsub{margin:0;color:var(--ink2);font-size:var(--t-sub);line-height:calc(20 / 15)}
@@ -1474,7 +1482,8 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .postbest{margin:var(--s2) 0 0;font-size:var(--t-sub)}
 .postlast{margin:var(--s2) 0 0;font-size:var(--t-sub);color:var(--ink2);overflow-wrap:anywhere}
 .postlast b{color:var(--ink)}
-.frwhat{margin:var(--s2) 0;padding-left:1.2em;color:var(--ink2)}
+/* The bullets' indent stops growing at 32px, so at 200% text a word ("workouts,") still fits the line. */
+.frwhat{margin:var(--s2) 0;padding-left:min(1.2em,32px);color:var(--ink2)}
 .frwhat li+li{margin-top:var(--s1)}
 /* A narrow phone: Log time is its clock only, so the tab's name keeps its room (the name stays its label). */
 @media (max-width:360px){.topbar .iconbtn.tbtext{width:44px;padding:0}.topbar .iconbtn.tbtext span{display:none}}
