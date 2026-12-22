@@ -1140,7 +1140,12 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 /* ---------- Phase L1: Option A shell ---------- */
 /* A hero's actions: its one main button, and "···" for the rest, a square on the fill as tall as the button. */
 .heroact{display:flex;gap:var(--s2);align-items:stretch}
-.heroact > .btn:first-child{flex:1;min-width:0}
+.heroact > .btn:first-child{flex:1 1 8em;min-width:0}
+/* When 8em of button (in its own text size) no longer fits beside the "···" (200% text), the "···" goes to a line of its
+   own on the right and the button takes the whole line. At the usual sizes they share the line as before, the button
+   filling the rest whatever its words. */
+.heroact{flex-wrap:wrap}
+.heroact > .btn.more{margin-left:auto}
 .btn.more{flex:none;width:var(--tap);padding:0;display:grid;place-items:center}
 .btn.more.sm{width:var(--tap)}
 .btn.more svg{fill:currentColor}
@@ -1628,6 +1633,9 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .gymhint:empty{margin:0}
 /* A split's facts card (Your workouts, in set-up and settings): why it's suggested, chips, week strip, workouts. */
 .spfacts{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s1) 0 var(--s2)}
+/* The week strip goes four days to a row when a day's workout ("FB") no longer fits a seventh of the card (200% text). */
+.spfacts{container-type:inline-size}
+@container (max-width:7.5em){.spfacts .wkstrip{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .spwhy{margin:0;color:var(--accent);font-weight:700}
 .spchips{display:flex;flex-wrap:wrap;gap:var(--s1);margin:0;padding:0;list-style:none}
 .spchips li{background:var(--fill);border-radius:var(--r-full);padding:4px 10px;font-size:var(--t2);font-weight:600}
