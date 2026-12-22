@@ -33,10 +33,13 @@ async function open(browser: Browser, baseURL: string, user: string, mode: Mode,
 }
 const meals = (p: Page) => p.getByRole('region', { name: 'Meals today' });
 const rows = (p: Page) => meals(p).locator('ul.meals li.row.meal');
-async function shot(page: Page, name: string): Promise<void> {
+/** A screen for the owner, as a phone shows it: `at` (the meals) in the middle of the screen, unless a sheet is open. */
+async function shot(page: Page, name: string, at = 'section[aria-labelledby="mp-h"]'): Promise<void> {
   await expect(page.locator('#toast.on')).toHaveCount(0, { timeout: 15_000 });
+  if (!(await page.locator('#sheet').isVisible()))
+    await page.locator(at).evaluate((e) => e.scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(400);
-  await page.screenshot({ path: `test-results/aims-${name}.png`, fullPage: true });
+  await page.screenshot({ path: `test-results/aims-${name}.png` });
 }
 /** Every button in `where` is 44px or more each way, and nothing is wider than the screen. */
 async function tapsAndWidth(page: Page, where: string, width: number): Promise<void> {
@@ -166,6 +169,6 @@ test('320 px with text at 200%: the aims rows fit, the table scrolls in its card
   // At this size the table scrolls in its card (the page never does), and every meal and figure is there.
   await expect(page.locator('table.aims tbody tr')).toHaveCount(4);
   await tapsAndWidth(page, 'section[aria-labelledby="mp-h"]', 320);
-  await shot(page, '6-narrow-daily-total');
+  await shot(page, '6-narrow-daily-total', 'table.aims');
   await page.context().close();
 });
