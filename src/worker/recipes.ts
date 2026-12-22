@@ -181,8 +181,10 @@ export const likeText = (q: string): string => `%${q.replace(/[\\%_]/g, (c) => `
 
 const LIVE = 'JOIN recipe_live l ON l.one = 1 AND r.import_id = l.import_id';
 /** A moderate-protein recipe: its search row (as the import checked and wrote it) has a protein floor of 0. A floor
- *  not given (null) is not moderate. */
-const MODERATE = "json_extract(r.summary, '$.protein_floor_g') IS 0";
+ *  not given (null, or no key) is not moderate. A row that isn't JSON is not moderate either, rather than failing the
+ *  whole search (json_extract throws on it; CASE reads it only when valid): it is skipped below, as any unreadable
+ *  row is. */
+const MODERATE = "(CASE WHEN json_valid(r.summary) THEN json_extract(r.summary, '$.protein_floor_g') END) IS 0";
 
 async function liveId(db: Db): Promise<string | null> {
   return (

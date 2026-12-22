@@ -448,6 +448,51 @@ describe('search: what it finds', () => {
       't-modsnack-01',
     ]);
   });
+  it('takes a recipe whose search row has no protein floor at all (no key) as high-protein', async () => {
+    seed('imp-a', [{ e: byCode('t-rule2-01') }, { e: byCode('t-modsnack-01') }], true);
+    sqlite
+      .prepare("UPDATE recipes SET summary = json_remove(summary, '$.protein_floor_g') WHERE code = ?")
+      .run('t-rule2-01');
+    const stored = sqlite.prepare('SELECT summary FROM recipes WHERE code = ?').get('t-rule2-01') as {
+      summary: string;
+    };
+    expect(Object.hasOwn(JSON.parse(stored.summary), 'protein_floor_g')).toBe(false);
+    expect(j(await search({ ...BASIC, filters: { meal: 'snack' } })).rows.map((r) => r.code)).toEqual(['t-rule2-01']);
+    expect(j(await search({ ...BASIC, moderateDg: 60, filters: { meal: 'snack' } })).rows.map((r) => r.code)).toEqual([
+      't-modsnack-01',
+    ]);
+  });
+  it('skips a recipe whose search row is not JSON, and still lists the rest, with Moderate protein off or on', async () => {
+    const bad = HIGH.find((e) => e.row.meal === 'dinner') as ExportEntry;
+    seed('imp-a', all(), true);
+    sqlite.prepare("UPDATE recipes SET summary = '{not json' WHERE code = ?").run(bad.code);
+    const off = await search({ ...BASIC, filters: { meal: 'dinner' } });
+    expect(off.status).toBe(200);
+    expect(
+      j(off)
+        .rows.map((r) => r.code)
+        .sort(),
+    ).toEqual(
+      HIGH.filter((e) => e.row.meal === 'dinner' && e.code !== bad.code)
+        .map((e) => e.code)
+        .sort(),
+    );
+    const on = await search({ ...BASIC, moderateDg: 210, filters: { meal: 'dinner' } });
+    expect(on.status).toBe(200);
+    expect(
+      j(on)
+        .rows.map((r) => r.code)
+        .sort(),
+    ).toEqual(
+      ENTRIES.filter((e) => e.row.meal === 'dinner' && e.code !== bad.code)
+        .map((e) => e.code)
+        .sort(),
+    );
+    // The moderate snack is still found with the bad row in the same import.
+    expect(j(await search({ ...BASIC, moderate: true, filters: { meal: 'snack' } })).rows.map((r) => r.code)).toEqual([
+      't-modsnack-01',
+    ]);
+  });
   it(`returns at most ${SEARCH_ROWS} recipes, and how many matched`, async () => {
     const many = Array.from({ length: 64 }, (_, i) => {
       const e = HIGH[i % HIGH.length] as ExportEntry;
