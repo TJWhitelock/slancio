@@ -3,7 +3,7 @@
 // "When did you go?" for a tick, meals by part of the day with the time they were had). Made-up data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, MARK, seed } from './fixture.ts';
-import { finishWorkout, hadIdea, openSettings, toTab, toWorkout } from './shell.ts';
+import { finishWorkout, logMeal, openSettings, toTab, toWorkout } from './shell.ts';
 import { pickChoice, pickTime } from './pick.ts';
 
 /** Monday of this week at a time: the test plan has work 09:00–17:30, the gym at 18:00 and study at 19:30. */
@@ -151,7 +151,7 @@ test('real times: a workout at the time it started, "When did you go?" for a tic
   expect(order.indexOf(MARK.block)).toBeLessThan(order.indexOf('Wake up'));
   // A meal logged (on Diet: Today is a day plan, option A, 16 Dec): Today shows it at the time it was had, which can
   // be changed in its sheet on Diet.
-  await hadIdea(page);
+  await logMeal(page);
   await expect(timeOf(page, 'Breakfast')).toHaveText('19:10');
   await expect(row(page, 'Breakfast')).toContainText('Logged');
   await row(page, 'Breakfast').locator('button.rowbtn').tap();

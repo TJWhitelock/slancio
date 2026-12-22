@@ -4,7 +4,7 @@
 // tick. Made-up plan only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { fixturePlan, MARK, seed } from './fixture.ts';
-import { goTab, hadIdea, here, lastWeek } from './shell.ts';
+import { goTab, logMeal, here, lastWeek } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, width = 390): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true });
@@ -46,7 +46,7 @@ test('Today is a day plan: Start and Finish work, meals and study open their tab
   await expect(page.locator('#tabs button.t-study')).toHaveAttribute('aria-current', 'page');
   await goTab(page, 'Today');
   // Logged on Diet: Today says so, in place, dimmed.
-  await hadIdea(page);
+  await logMeal(page);
   await expect(row(page, 'Breakfast')).toHaveClass(/\bdone\b/);
   await expect(row(page, 'Breakfast').getByRole('button')).toHaveAccessibleName(/Breakfast.*Logged/);
   // A block that lives only on Today keeps its tick.

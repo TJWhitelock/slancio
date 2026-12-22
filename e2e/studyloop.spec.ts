@@ -2,7 +2,7 @@
 // subjects (Phase L5: behind the timer's "···"; the plan is the hero's chip).
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { hadIdea, lastWeek, toTab, youStudy } from './shell.ts';
+import { logMeal, lastWeek, toTab, youStudy } from './shell.ts';
 
 /** Monday of last week at a time (lastWeek in shell.ts): the test plan has study from 19:30 to 20:30 on weekdays. */
 function monday(h: number, m: number): Date {
@@ -70,7 +70,7 @@ test('Today offers the timer for the study block coming up, shows it running, an
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'studytoday@example.com', [19, 22]);
-  await hadIdea(page); // past day one
+  await logMeal(page); // past day one
   const hero = page.locator('.todayhero');
   // One main button (L1 r1a #3): "Start timer", with "Mark as done" behind "···".
   await expect(hero.getByRole('button', { name: 'Mark as done' })).toHaveCount(0);

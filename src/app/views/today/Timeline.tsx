@@ -760,12 +760,21 @@ export function MealRow(p: {
   readOnly?: boolean;
   /** Meal ideas' week (combined review, 14 Dec): the meal's name and its idea, with no tick (nothing to tick ahead). */
   compact?: boolean;
+  /** The Nutrition tab (food rework, 22 Dec): no idea and no shuffle; an unlogged meal says its aim ("Aim 600 kcal ·
+   *  36 g protein"), or null for none (Tick it's done, a day gone by, a meal with no aim). */
+  aim?: string | null;
 }): ReactNode {
   // After a shuffle, the new idea is read out (a polite status), as the button itself says nothing new (I-int r1a #4).
   // Kept with the day it was for, so moving to another day says nothing (I-int r2 #7).
   const [saidOn, setSaidOn] = useState(''),
     said = saidOn === p.d;
-  const r = rowFor(p.d, p.slot, p.ideas ?? mealIdeas()),
+  const plain = p.aim !== undefined,
+    done = plain ? readDay(p.d).meals?.[p.slot] : undefined,
+    r = plain
+      ? done?.done
+        ? { logged: { ...done }, idea: null }
+        : { logged: null, idea: null, quiet: true as const }
+      : rowFor(p.d, p.slot, p.ideas ?? mealIdeas()),
     name = SLOTN[p.slot],
     logged = r.logged,
     idea = r.idea,
@@ -795,15 +804,17 @@ export function MealRow(p: {
       ? when
         ? 'Not logged'
         : undefined
-      : idea
-        ? idea.out
-          ? 'Eating out'
-          : // Each meal says its protein (combined review, 14 Dec), the measure Nutrition counts.
-            line(idea.n, idea.note, macros && idea.p > 0 ? `${idea.p} g protein` : '')
-        : // Meal suggestions off (Phase L6): only "not logged", with no idea and no "nothing fits".
-          'quiet' in r
-          ? undefined
-          : 'No idea fits your preferences';
+      : plain
+        ? (p.aim ?? undefined)
+        : idea
+          ? idea.out
+            ? 'Eating out'
+            : // Each meal says its protein (combined review, 14 Dec), the measure Nutrition counts.
+              line(idea.n, idea.note, macros && idea.p > 0 ? `${idea.p} g protein` : '')
+          : // Meal suggestions off (Phase L6): only "not logged", with no idea and no "nothing fits".
+            'quiet' in r
+            ? undefined
+            : 'No idea fits your preferences';
   return (
     <li className={`row meal${logged ? ' done' : ''}`}>
       {p.readOnly ? (
@@ -822,7 +833,7 @@ export function MealRow(p: {
           <span className="lbl">
             <span className="what">
               {/* The meal's name (combined review, 14 Dec): no "· morning", no "not logged yet" on a row that is a tick. */}
-              {logged ? logged.n : when || p.compact ? name : `${name} · not logged${past ? '' : ' yet'}`}
+              {logged ? logged.n : when || p.compact || p.aim ? name : `${name} · not logged${past ? '' : ' yet'}`}
             </span>
             <Meta area="eat" sub={sub} />
             {/* P5 (21 Dec): on Meal ideas only (nothing new on Today), a recipe added to the day says so. */}

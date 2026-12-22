@@ -248,27 +248,12 @@ test('a workout moved to today is today’s workout: on Today’s schedule and r
   await page.context().close();
 });
 
-test('meals are ideas: eating out and back in logs nothing, preferences and allergens decide the ideas, the week of ideas and the shopping list follow', async ({
+test('meals are ideas: preferences and allergens decide the ideas, the week of ideas and the shopping list follow (the meal sheet has no eating out since 22 Dec)', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'planmeals@example.com', day(2, 7));
-  // Meals are chosen and logged on Diet (option A, 16 Dec: Today is a day plan to read).
-  await goTab(page, 'Nutrition');
-  const breakfast = page.locator('#app li.row.meal', { hasText: 'Breakfast' });
-  // Eating out today, then eating in again: the idea changes, nothing is logged.
-  await breakfast.locator('button.rowbtn').click();
-  await sheet(page)
-    .getByRole('button', { name: /^Eating out today/ })
-    .click();
-  await expect(breakfast).toContainText('Eating out');
-  await expect(toast(page)).toContainText('Breakfast: eating out');
-  await expect(breakfast).not.toHaveClass(/\bdone\b/);
-  await breakfast.locator('button.rowbtn').click();
-  await expect(sheet(page).getByRole('button', { name: /^I ate out/ })).toBeVisible();
-  await sheet(page).getByRole('button', { name: 'Eating in today' }).click();
-  await expect(breakfast).not.toContainText('Eating out');
   // Pin the yoghurt breakfast on every day: it is the idea.
   await settings(page, /^Nutrition/, /^Diet/, /^Meal preferences/);
   await page.getByRole('button', { name: 'Pin a favourite' }).click();

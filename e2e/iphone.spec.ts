@@ -2,7 +2,7 @@
 // what is happening now, week-1 notes folded, and wording that follows the plan's own settings.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, MARK, seed } from './fixture.ts';
-import { hadIdea, toTab, openSettings } from './shell.ts';
+import { logMeal, toTab, openSettings } from './shell.ts';
 
 const USER = 'phone@example.com';
 
@@ -140,9 +140,9 @@ test('ticks are readable in dark mode', async ({ browser, baseURL }) => {
   const page = await phone(browser, baseURL, true);
   // Check it really is showing a dark palette, so this test can't quietly end up testing a light one.
   expect(await page.evaluate(() => document.documentElement.getAttribute('data-mode'))).toBe('dark');
-  // Breakfast logged (its idea): Today is a day plan (option A, 16 Dec), so Today's row says "Logged" and the tick is
+  // Breakfast logged: Today is a day plan (option A, 16 Dec), so Today's row says "Logged" and the tick is
   // on Eat.
-  await hadIdea(page);
+  await logMeal(page);
   await expect(page.locator('ul.timeline li.row.plan.done', { hasText: 'Breakfast' })).toContainText('Logged');
   // "Logged" is readable: its text on its own ground.
   expect(await markContrast(page, 'ul.timeline li.row.plan.done .okmark')).toBeGreaterThanOrEqual(4.5);

@@ -373,6 +373,23 @@ table{width:100%;border-collapse:collapse;font-size:var(--t2)}
 td,th{padding:7px 4px;border-top:1px solid var(--line);text-align:left}
 th{font-size:var(--t1);color:var(--ink2);border-top:0}
 td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+/* Aim per meal (food rework, 22 Dec): each meal's name as plain text, its figures to the right. */
+.aims tbody th{color:var(--ink);font-size:var(--t2);font-weight:600;border-top:1px solid var(--line)}
+.aims tr > :first-child{padding-left:0}
+.aims tr > :last-child{padding-right:0}
+.aims tbody th{overflow-wrap:anywhere}
+/* Too narrow for the name and its figures on one line (a small phone with large text): the name goes above them, and
+   the figures share the width under the headers, so the table fits its card with nothing to scroll. In em, so it grows
+   with the text size. */
+.aimsbox{container-type:inline-size}
+@container (max-width:13em){
+  .aims,.aims thead,.aims tbody{display:block}
+  .aims tr{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));column-gap:var(--s2)}
+  .aims thead td{display:none}
+  .aims tbody th{grid-column:1 / -1;padding:7px 0 0}
+  .aims tbody td{border-top:0;padding:0 0 7px}
+  .aims tr > td:first-of-type,.aims thead th:first-of-type{padding-left:0}
+}
 .scroll{overflow-x:auto}
 
 .acch-h{margin:0;font-size:inherit;font-weight:inherit;letter-spacing:0;text-transform:none;color:inherit}

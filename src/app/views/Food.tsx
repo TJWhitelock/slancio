@@ -1,10 +1,10 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { fmtWeight, fmtWeightChange } from '../lib/units.ts';
 import { addD, dayFull, dayName, dow, fmtD, today } from '../../shared/model/dates.ts';
-import { SLOTS } from '../../shared/model/defaults.ts';
+import { SLOTN, SLOTS } from '../../shared/model/defaults.ts';
 import { PROTEIN_OK, foodTotals } from '../lib/plan.ts';
 import { dayCounts, dayTargets, isFrozen, trackingOn } from '../lib/dated.ts';
-import { mealIdeas } from '../lib/ideas.ts';
+import { aimLine, aimsFoot, aimsOn } from '../lib/aims.ts';
 import { MealRow } from './today/Timeline.tsx';
 import { allDays, cfg, readDay } from '../lib/docs.ts';
 import { go, openSheet, ui } from '../lib/ui.ts';
@@ -243,13 +243,12 @@ export function DietDayPage(): ReactNode {
   );
 }
 
-/** Diet: today on the tab; with `day`, the day on its own page, without the parts that are about today (ideas, the
+/** Diet: today on the tab; with `day`, the day on its own page, without the parts that are about today (the
  *  shopping list, the food by week and the tips). */
 export function Food({ day = false }: { day?: boolean }): ReactNode {
   const d = ui.date,
     // A day saved as it was (Phase I): shown, not changed.
     frozen = isFrozen(d),
-    ideas = mealIdeas(),
     rec = readDay(d),
     ft = foodTotals(d),
     isToday = d === today(),
@@ -259,7 +258,11 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
     macros = tr.food === 'mfp',
     by = macroBy(d),
     // The switch shows the choice from today on (dated); a day with its totals entered counts them whatever it says.
-    pref = macroPref();
+    pref = macroPref(),
+    // Aims per meal (food rework, 22 Dec): today and the days ahead, in place of the ideas; none on a day gone by.
+    aimDay = d >= today() && !frozen,
+    aims = SLOTS.map((sl) => (aimDay ? aimsOn(d, sl) : null)),
+    aimShown = SLOTS.some((sl, i) => aims[i] && !rec.meals?.[sl]?.done);
   return (
     <>
       <EatHero d={d} />
@@ -308,17 +311,20 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
         ) : (
           // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
           <ul className="rows group meals" role="list">
-            {SLOTS.map((sl) => (
-              <MealRow key={sl} slot={sl} d={d} ideas={ideas} readOnly={frozen} />
-            ))}
+            {SLOTS.map((sl, i) => {
+              const a = aims[i];
+              return <MealRow key={sl} slot={sl} d={d} aim={a ? aimLine(a) : null} readOnly={frozen} />;
+            })}
           </ul>
         )}
+        {aimShown && !(macros && by === 'day') ? <small className="foot">{aimsFoot()}</small> : null}
         {ft.mfp && macros && pref === 'meal' ? (
           <small className="foot">
             This day’s totals are entered, so they count. Clear them to count meal by meal.
           </small>
         ) : null}
       </section>
+      {macros && by === 'day' && !frozen && aimDay ? <AimTable d={d} /> : null}
       {/* Meal ideas and the shopping list are the top bar's (13 Dec: the one way in, no copy here). */}
       <section className="tsec" aria-labelledby="ae-h">
         <div className="secth">
@@ -377,6 +383,77 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
         </>
       )}
     </>
+  );
+}
+
+/** Daily total (food rework, 22 Dec): no meal rows to carry the aims, so a small table of each meal's kcal and protein
+ *  (protein alone with calories off; no snack eating 3 times a day). */
+function AimTable({ d }: { d: string }): ReactNode {
+  const list = SLOTS.flatMap((sl) => {
+    const a = aimsOn(d, sl);
+    return a ? [{ sl, a }] : [];
+  });
+  if (!list.length) return null;
+  const kcal = list.some((x) => x.a.kcal !== null),
+    protein = list.some((x) => x.a.protein !== null),
+    cols = Number(kcal) + Number(protein);
+  return (
+    <section className="tsec" aria-labelledby="ap-h">
+      <div className="secth">
+        <h2 id="ap-h">Aim per meal</h2>
+      </div>
+      {/* At 320 px with very large text each meal's name goes above its figures (CSS, by the card's width), so the
+          table always fits its card and nothing scrolls. The roles keep it a table to screen readers when the rows are
+          laid out that way (Safari drops a table's own roles once its display changes). */}
+      <div className="surf aimsbox">
+        {/* biome-ignore lint/a11y/noRedundantRoles: kept when the narrow layout changes the table's display */}
+        <table className="aims" role="table" aria-labelledby="ap-h" style={{ '--cols': cols } as CSSProperties}>
+          {/* biome-ignore lint/a11y/noRedundantRoles: as above */}
+          <thead role="rowgroup">
+            {/* biome-ignore lint/a11y/noRedundantRoles: as above */}
+            <tr role="row">
+              <td />
+              {kcal ? (
+                // biome-ignore lint/a11y/noRedundantRoles: as above
+                <th scope="col" role="columnheader" className="r">
+                  kcal
+                </th>
+              ) : null}
+              {protein ? (
+                // biome-ignore lint/a11y/noRedundantRoles: as above
+                <th scope="col" role="columnheader" className="r">
+                  Protein
+                </th>
+              ) : null}
+            </tr>
+          </thead>
+          {/* biome-ignore lint/a11y/noRedundantRoles: as above */}
+          <tbody role="rowgroup">
+            {list.map(({ sl, a }) => (
+              // biome-ignore lint/a11y/noRedundantRoles: as above
+              <tr key={sl} role="row">
+                {/* biome-ignore lint/a11y/noRedundantRoles: as above */}
+                <th scope="row" role="rowheader">
+                  {SLOTN[sl]}
+                </th>
+                {kcal ? (
+                  // biome-ignore lint/a11y/noRedundantRoles: as above
+                  <td role="cell" className="r num">
+                    {a.kcal ?? ''}
+                  </td>
+                ) : null}
+                {protein ? (
+                  // biome-ignore lint/a11y/noRedundantRoles: as above
+                  <td role="cell" className="r num">
+                    {a.protein !== null ? `${a.protein} g` : ''}
+                  </td>
+                ) : null}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 
