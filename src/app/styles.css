@@ -302,16 +302,18 @@ html.locked{overflow:hidden}
 .ticklist .optlist button[aria-checked=true]::after{content:"";position:absolute;right:6px;top:50%;width:12px;height:6px;margin-top:-6px;border:solid var(--accent);border-width:0 0 2.5px 2.5px;transform:rotate(-45deg)}
 
 /* ---------- Toast ---------- */
-/* Ink, 15/600, one at a time; up 8px with a fade (200ms), out in 120ms. While a sheet is open it sits above the
-   sheet's top edge, or under its header when there is no room above (Overlays.tsx), never over the sheet's buttons. */
-#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:var(--s1) var(--s2) var(--s1) var(--s4);border-radius:var(--r-ctl);font-size:var(--t-sub);font-weight:600;z-index:30;box-shadow:var(--e2);width:max-content;max-width:92%;align-items:center;gap:var(--s2);min-height:var(--tap)}
-#toast:not(.on):not(.out){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);padding:0;min-height:0}
+/* Quieter (toast plan, 22 Dec): a light card on the surface colour with a hairline edge, 15/400 ink, Undo in the accent;
+   in a dark palette a dark card with a faint edge. Its padding is 1px less for the edge, so it is as tall as before.
+   One at a time; up 8px with a fade (200ms), out in 120ms. While a sheet is open it sits above the sheet's top edge,
+   or under its header when there is no room above (Overlays.tsx), never over the sheet's buttons. */
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--surface);color:var(--ink);border:1px solid var(--line);padding:calc(var(--s1) - 1px) var(--s2) calc(var(--s1) - 1px) var(--s4);border-radius:var(--r-ctl);font-size:var(--t-sub);font-weight:400;z-index:30;box-shadow:var(--e2);width:max-content;max-width:min(92%,calc(100% - 32px));align-items:center;gap:var(--s2);min-height:var(--tap)}
+#toast:not(.on):not(.out){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);padding:0;min-height:0;border:0}
 #toast.on,#toast.out{display:flex}
 #toast.on{animation:toastin var(--d2) var(--ease-out)}
 #toast.out{animation:toastout var(--d1) var(--ease-in-out) forwards;pointer-events:none}
 @keyframes toastin{from{opacity:0;transform:translate(-50%,8px)}}
 @keyframes toastout{to{opacity:0;transform:translate(-50%,8px)}}
-#toast button{border:0;background:transparent;color:inherit;font-weight:600;text-decoration:underline;min-height:var(--tap);padding:0 10px;white-space:nowrap}
+#toast button{border:0;background:transparent;color:var(--accent);font-weight:600;text-decoration:none;min-height:var(--tap);min-width:var(--tap);padding:0 10px;white-space:nowrap}
 /* With only Undo (200% text, 22 Dec): the words narrow beside Undo as they always have, down to their longest word;
    past that, Undo goes under them on the right rather than out past the toast's edge. */
 #toast{flex-wrap:wrap;row-gap:0}
