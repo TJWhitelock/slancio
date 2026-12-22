@@ -104,6 +104,9 @@ export async function toTab(page: Page, name: string): Promise<void> {
   await closeSettings(page);
   await goTab(page, name);
 }
+/** What is read out only (toast plan, 22 Dec): a change that is there on screen shows no message, and its words go to
+ *  this hidden live region for screen readers. */
+export const said = (p: Page): Locator => p.locator('#said');
 /** Where you are: the segment chosen under the top bar, or You, or (no segments) the Health or Study tab. Its text is
  *  the old tab's name (Today, Feed, Exercise, Nutrition or You), or Health, or Study. */
 export const here = (p: Page): Locator =>
