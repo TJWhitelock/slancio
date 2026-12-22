@@ -334,34 +334,39 @@ function Stats(): ReactNode {
             <Empty>Measurements in this period show here.</Empty>
           )}
           {all.length > 1 && f0 && f1 ? (
-            <table>
-              <thead>
-                <tr>
-                  <th>
-                    <span className="sr">Measurement</span>
-                  </th>
-                  <th className="r">First</th>
-                  <th className="r">Latest</th>
-                  <th className="r">Change</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(['waist', 'hips'] as const).map((k) => {
-                  const a = f0[k],
-                    b = f1[k];
-                  if (!a || !b) return null;
-                  const ch = Math.round((b - a) * 10) / 10;
-                  return (
-                    <tr key={k}>
-                      <td>{k === 'waist' ? 'Waist' : 'Hips'}</td>
-                      <td className="r">{lax.of(a)}</td>
-                      <td className="r">{lax.of(b)}</td>
-                      <td className="r">{(ch > 0 ? '+' : ch < 0 ? '−' : '') + fmtLen(Math.abs(ch))}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            // Scrolls sideways inside the card when it is wider (200% text), as Blood results' table does. Nothing in
+            // the table takes focus, so the box does, named by the section's heading.
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs focus to scroll from the keyboard
+            <div className="scroll" tabIndex={0} role="region" aria-labelledby="wh-h">
+              <table>
+                <thead>
+                  <tr>
+                    <th>
+                      <span className="sr">Measurement</span>
+                    </th>
+                    <th className="r">First</th>
+                    <th className="r">Latest</th>
+                    <th className="r">Change</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(['waist', 'hips'] as const).map((k) => {
+                    const a = f0[k],
+                      b = f1[k];
+                    if (!a || !b) return null;
+                    const ch = Math.round((b - a) * 10) / 10;
+                    return (
+                      <tr key={k}>
+                        <td>{k === 'waist' ? 'Waist' : 'Hips'}</td>
+                        <td className="r">{lax.of(a)}</td>
+                        <td className="r">{lax.of(b)}</td>
+                        <td className="r">{(ch > 0 ? '+' : ch < 0 ? '−' : '') + fmtLen(Math.abs(ch))}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           ) : null}
         </Sec>
       ) : null}
@@ -484,7 +489,7 @@ export function BodyLog(): ReactNode {
       {tr.weight ? (
         <section className="tsec">
           <div className="secth">
-            <h2>Weight</h2>
+            <h2 id="blw-h">Weight</h2>
           </div>
           <div className="surf">
             {/* In the person's units (Settings → Units, 16 Dec): kg or pounds in the box; stone and pounds in the
@@ -527,24 +532,29 @@ export function BodyLog(): ReactNode {
               </small>
             ) : null}
             {wa.length ? (
-              <table>
-                <thead>
-                  <tr>
-                    <th>Week of</th>
-                    <th className="r">Average</th>
-                    <th className="r">Weigh-ins</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {wa.map((x) => (
-                    <tr key={x.d}>
-                      <td>{fmtS(x.d)}</td>
-                      <td className="r">{fmtWeight(x.v)}</td>
-                      <td className="r">{x.n}</td>
+              // Scrolls sideways inside the card when it is wider (200% text). Nothing in the table takes focus, so the box
+              // does, named by the section's heading.
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs focus to scroll from the keyboard
+              <div className="scroll" tabIndex={0} role="region" aria-labelledby="blw-h">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Week of</th>
+                      <th className="r">Average</th>
+                      <th className="r">Weigh-ins</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {wa.map((x) => (
+                      <tr key={x.d}>
+                        <td>{fmtS(x.d)}</td>
+                        <td className="r">{fmtWeight(x.v)}</td>
+                        <td className="r">{x.n}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             ) : (
               <Empty>Weekly averages appear after your first weigh-in.</Empty>
             )}
@@ -575,40 +585,43 @@ export function BodyLog(): ReactNode {
               Save for {fmtS(d)}
             </button>
             {b.meas.length ? (
-              <table>
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th className="r">Waist</th>
-                    <th className="r">Hips</th>
-                    <th>
-                      <span className="sr">Remove</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {b.meas
-                    .slice()
-                    .reverse()
-                    .map((x) => (
-                      <tr key={x.d}>
-                        <td>{fmtS(x.d)}</td>
-                        <td className="r">{x.waist != null ? fmtLen(x.waist) : '–'}</td>
-                        <td className="r">{x.hips != null ? fmtLen(x.hips) : '–'}</td>
-                        <td className="r">
-                          <button
-                            type="button"
-                            className="iconbtn x"
-                            onClick={() => A.deleteMeasure(x.d)}
-                            aria-label={`Remove measurements for ${fmtS(x.d)}`}
-                          >
-                            ×
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
+              // Scrolls sideways inside the card when it is wider (200% text); its × buttons bring themselves into view.
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th className="r">Waist</th>
+                      <th className="r">Hips</th>
+                      <th>
+                        <span className="sr">Remove</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {b.meas
+                      .slice()
+                      .reverse()
+                      .map((x) => (
+                        <tr key={x.d}>
+                          <td>{fmtS(x.d)}</td>
+                          <td className="r">{x.waist != null ? fmtLen(x.waist) : '–'}</td>
+                          <td className="r">{x.hips != null ? fmtLen(x.hips) : '–'}</td>
+                          <td className="r">
+                            <button
+                              type="button"
+                              className="iconbtn x"
+                              onClick={() => A.deleteMeasure(x.d)}
+                              aria-label={`Remove measurements for ${fmtS(x.d)}`}
+                            >
+                              ×
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
             ) : null}
           </div>
         </section>

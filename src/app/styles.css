@@ -409,7 +409,9 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
   .aims tbody td{border-top:0;padding:0 0 7px}
   .aims tr > td:first-of-type,.aims thead th:first-of-type{padding-left:0}
 }
-.scroll{overflow-x:auto}
+/* A table that scrolls sideways in its card. Relative, so a hidden column header (.sr) is placed inside it, not at its
+   unscrolled place outside the card. */
+.scroll{overflow-x:auto;position:relative}
 
 .acch-h{margin:0;font-size:inherit;font-weight:inherit;letter-spacing:0;text-transform:none;color:inherit}
 .acch{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;border:0;background:transparent;padding:0;margin:0;color:var(--ink);font-family:var(--display);font-weight:600;font-size:var(--t4);min-height:48px;text-align:left;border-radius:var(--r1)}
