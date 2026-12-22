@@ -163,8 +163,6 @@ export interface Ui {
   settings: boolean;
   date: string;
   open: Record<string, boolean>;
-  /** Meal ideas' view (combined review, 14 Dec): the week of ideas or the ready-made weeks. */
-  ideasView: 'week' | 'ready';
   range: Range;
   macro: MacKey;
   sheet: Sheet | null;
@@ -216,7 +214,6 @@ export const ui: Ui = {
   settings: false,
   date: today(),
   open: {},
-  ideasView: 'week',
   range: '1m',
   macro: 'p',
   sheet: null,

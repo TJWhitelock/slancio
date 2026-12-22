@@ -247,7 +247,8 @@ export function RecipesPage(): ReactNode {
   );
 }
 
-/** Diet and allergies, always on, in the Filters sheet: "Vegetarian, no peanuts. Change them in Meal preferences." */
+/** Diet and allergies, always on, in the Filters sheet: "Vegetarian, no peanuts. Change them in Settings ›
+ *  Nutrition." */
 export function dietAlways(): string {
   const prefs = answersNow(cfg()),
     line = dietLine(dietNow(cfg()), prefs.allergens) || 'Anything.';

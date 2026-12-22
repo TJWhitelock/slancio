@@ -90,15 +90,6 @@ export const Reset = (): ReactNode => <Svg d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 
 export const Trash = (): ReactNode => (
   <Svg d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
 );
-export const Lightbulb = (): ReactNode => (
-  <Svg d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4" />
-);
-export const Basket = (): ReactNode => (
-  <Svg d="M2 3h2l2.7 12.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L22 7H5.1">
-    <circle cx="8" cy="21" r="1" />
-    <circle cx="19" cy="21" r="1" />
-  </Svg>
-);
 export const User = (): ReactNode => (
   <Svg d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2">
     <circle cx="12" cy="7" r="4" />

@@ -1,14 +1,16 @@
-// Phase L6 (screens): the diet type picker (Settings › Nutrition since 22 Dec, the Diet set-up card), the Meal
-// suggestions switch (on Meal ideas since 22 Dec) and what the Diet tab shows with it off, ideas that follow the diet
-// (pins flagged, protein-only and "Check the pack" ideas), "What's in it" ticks for the person's own meals, the protein suggestion (shown, used
-// only on "Use it", with Undo) and the nutrients note. Past days keep their diet and ideas. Made-up data only.
+// Phase L6 (screens): the diet type picker (Settings › Nutrition since 22 Dec, the Diet set-up card), what the Diet
+// tab shows with meal suggestions off (their switch went with Meal ideas in food rework PR 4; the stored value is
+// kept), ideas that follow the diet (protein-only and "Check the pack" ideas), "What's in it" stored for the person's
+// own meals, the protein suggestion (shown, used only on "Use it", with Undo) and the nutrients note. Past days keep
+// their diet and ideas. Made-up data only.
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { allDocs, cfg, readDay } from '../../src/app/lib/docs.ts';
-import { dietNow, dietOn, suggestionsOn } from '../../src/app/lib/diet.ts';
+import { commit } from '../../src/app/lib/changes/dated.ts';
+import { dietNow, dietOn, setSuggestions, suggestionsOn } from '../../src/app/lib/diet.ts';
 import { ideaMacros, weightNow } from '../../src/app/lib/eat.ts';
 import { ideaPrefs, mealIdeas } from '../../src/app/lib/ideas.ts';
 import { ideaPool, type IdeaPrefs, mealRow } from '../../src/app/lib/mealweek.ts';
@@ -65,8 +67,6 @@ const stamp = (): number => allDocs().cfg?.t ?? 0;
 
 beforeAll(async () => {
   await load('views/settings/areas.tsx', 'NutritionSettings');
-  await load('views/settings/mealplan.tsx', 'MealPlan');
-  await load('views/settings/shopping.tsx', 'Shopping');
   await load('views/Food.tsx', 'Food');
   await load('views/setup/AreaSetup.tsx', 'AreaSetup');
   await load('components/sheets/food.tsx', 'MealSheet');
@@ -115,14 +115,18 @@ describe('the diet type picker', () => {
   });
 });
 
-describe('the Meal suggestions switch', () => {
-  it('is not on Settings › Nutrition (food rework, 22 Dec: it is on Meal ideas)', () => {
-    A.setMealSuggestions(false);
+// The switch itself went with Meal ideas (food rework PR 4); its stored value is kept and still read.
+const suggestionsOff = (): void => {
+  commit(setSuggestions(cfg(), false, WED));
+};
+describe('Meal suggestions, as stored', () => {
+  it('is not on Settings › Nutrition (food rework, 22 Dec)', () => {
+    suggestionsOff();
     expect(text(html('NutritionSettings'))).not.toContain('Meal suggestions');
     expect(suggestionsOn(cfg(), WED)).toBe(false);
   });
   it('off: the Diet tab shows no ideas, no "No idea fits", no shuffle, no Meal ideas or Shopping list rows', () => {
-    A.setMealSuggestions(false);
+    suggestionsOff();
     const h = html('Food'),
       t = text(h);
     expect(t).not.toContain('Idea:');
@@ -142,22 +146,15 @@ describe('the Meal suggestions switch', () => {
     expect(A.logAte('lunch', { n: 'Bean chilli', kcal: 500, p: 25 })).toBe(true);
     expect(readDay(WED).meals?.lunch?.n).toBe('Bean chilli');
   });
-  it('on: the ideas are on Meal ideas, not the Diet tab (food rework, 22 Dec: the tab shows aims)', () => {
+  it('on: the Diet tab shows no ideas either (food rework, 22 Dec: the tab shows aims)', () => {
     const h = html('Food'),
       t = text(h);
     expect(h).not.toContain('Another idea for');
     expect(t).not.toContain('Idea:');
     expect(t).not.toContain('Shopping list');
-    setUi({ ideasView: 'week' });
-    expect(html('MealPlan')).toContain('Another idea for breakfast');
-  });
-  it('off: Meal ideas and Shopping list say suggestions are off', () => {
-    A.setMealSuggestions(false);
-    expect(text(html('MealPlan'))).toContain('Meal suggestions are off');
-    expect(text(html('Shopping'))).toContain('Meal suggestions are off');
   });
   it('off from today: days gone by keep their ideas', () => {
-    A.setMealSuggestions(false);
+    suggestionsOff();
     expect(suggestionsOn(cfg(), TUE)).toBe(true);
     expect(suggestionsOn(cfg(), WED)).toBe(false);
     const m = mealIdeas();

@@ -1,7 +1,6 @@
 // Today's schedule as a timeline: a time column, a tick (or a dot for notes), the title with a line under it, and the
 // row's "···" menu. Done rows stay where they are, ticked and dimmed. On today, a line marks now. Row is also used by
 // the Study tab.
-import { RECIPE_WORDS } from '../../../shared/recipes/words.ts';
 import { macroBy } from '../../lib/macroby.ts';
 import { shownLabel } from '../../lib/hidenumbers.ts';
 import { fmtDist, inDist } from '../../lib/units.ts';
@@ -758,8 +757,6 @@ export function MealRow(p: {
   part?: boolean;
   ideas?: ReturnType<typeof mealIdeas> | undefined;
   readOnly?: boolean;
-  /** Meal ideas' week (combined review, 14 Dec): the meal's name and its idea, with no tick (nothing to tick ahead). */
-  compact?: boolean;
   /** The Nutrition tab (food rework, 22 Dec): no idea and no shuffle; an unlogged meal says its aim ("Aim 600 kcal ·
    *  36 g protein"), or null for none (Tick it's done, a day gone by, a meal with no aim). */
   aim?: string | null;
@@ -829,15 +826,13 @@ export function MealRow(p: {
       ) : (
         <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={open}>
           <At at={at} />
-          {p.compact && !logged ? null : <TickBox on={!!logged} />}
+          <TickBox on={!!logged} />
           <span className="lbl">
             <span className="what">
               {/* The meal's name (combined review, 14 Dec): no "· morning", no "not logged yet" on a row that is a tick. */}
-              {logged ? logged.n : when || p.compact || p.aim ? name : `${name} · not logged${past ? '' : ' yet'}`}
+              {logged ? logged.n : when || p.aim ? name : `${name} · not logged${past ? '' : ' yet'}`}
             </span>
             <Meta area="eat" sub={sub} />
-            {/* P5 (21 Dec): on Meal ideas only (nothing new on Today), a recipe added to the day says so. */}
-            {p.compact && !logged && idea?.from === 'recipe' ? <span className="rctag">{RECIPE_WORDS.tag}</span> : null}
           </span>
         </button>
       )}

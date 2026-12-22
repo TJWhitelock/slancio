@@ -171,5 +171,4 @@ export const RECIPE_WORDS = {
   addedTotals: 'Added to today’s totals.',
   see: 'See the recipe',
   seeSized: (meal: string): string => `sized for your ${meal}`,
-  tag: 'Recipe',
 } as const;

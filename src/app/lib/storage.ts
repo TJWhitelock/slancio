@@ -23,7 +23,8 @@ export const REMIND_SENT = `${LS}remindsent`;
  *  here so an older copy's value is never taken for a document. */
 export const REMIND_MANY = `${LS}remindmany`;
 export const DISCREET = `${LS}discreet`;
-/** What has been ticked off on this week's shopping list (shopping.tsx). Not a document and never synced. */
+/** What was ticked off on the shopping list (its page went in food rework PR 4; lib/shopping.ts still reads it until
+ *  PR 5, and the ticks age out). Not a document and never synced. */
 export const SHOP = `${LS}shop`;
 /** The meal ideas chosen for the next seven days, shuffles and "Eating out" (lib/ideas.ts). On this phone only, never
  *  synced: an idea is only a suggestion. */

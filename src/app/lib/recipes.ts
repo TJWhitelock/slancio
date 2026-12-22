@@ -1,6 +1,6 @@
-// The Recipes list's client (P4, 21 Dec 2026): whether an import is live (GET /api/recipes/status: the search row on
-// Meal ideas shows only then), and the search (POST /api/recipes/search, a JSON body, so the words searched for are
-// never in an address). What the search asks for is worked out here from the plan as it is now: the meal's aim (its
+// The Recipes list's client (P4, 21 Dec 2026): whether an import is live (GET /api/recipes/status: the Nutrition
+// tab's book icon shows only then), and the search (POST /api/recipes/search, a JSON body, so the words searched for
+// are never in an address). What the search asks for is worked out here from the plan as it is now: the meal's aim (its
 // share of the calorie target, or of protein with calories off), the salt and saturated-fat caps from the switches,
 // the moderate protein share with Moderate protein on, diet and allergies (always on), and the filters. The Worker picks
 // each recipe's size with the same rules (shared/recipes/rules.ts). Nothing here reads or changes a day.
