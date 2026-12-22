@@ -24,11 +24,14 @@ export function Misfits({
   meals,
   prefs,
   onMeals = false,
+  weeks = true,
 }: {
   meals: LibMeal[];
   prefs: MealPrefs;
   /** Shown on the Meals page itself (else on Meal ideas' ready-made weeks). */
   onMeals?: boolean;
+  /** Whether a ready-made week can be picked (some fit, and meal suggestions are on). */
+  weeks?: boolean;
 }): ReactNode {
   const why = (x: LibMeal) => x.allergens.filter((a) => prefs.allergens.includes(a));
   const sorted = [...meals].sort((a, b) => why(b).length - why(a).length);
@@ -48,9 +51,13 @@ export function Misfits({
         ))}
       </ul>
       <p className="m0">
-        {onMeals
-          ? 'Pick a new week in Meal ideas, or change them here.'
-          : 'Pick another week below, or change them in Meals.'}
+        {!weeks
+          ? onMeals
+            ? 'Change them here.'
+            : 'Change them in Meals.'
+          : onMeals
+            ? 'Pick a new week in Meal ideas, or change them here.'
+            : 'Pick another week below, or change them in Meals.'}
       </p>
     </div>
   );
@@ -202,7 +209,7 @@ function ReadyWeeks(): ReactNode {
         Weeks of meals that fit your preferences. Using one pins each day's meal; you can change any of them afterwards.
         If you have an allergy, always check the label of everything you buy.
       </small>
-      {stale.length ? <Misfits meals={stale} prefs={p} /> : null}
+      {stale.length ? <Misfits meals={stale} prefs={p} weeks={list.length > 0} /> : null}
       {list.length ? (
         <>
           {empty.length ? (

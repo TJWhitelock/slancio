@@ -306,6 +306,24 @@ describe('the old meal-idea pages, from Meal ideas only', () => {
     );
     setUi({ ideasView: 'week' });
   });
+  it('the misfit note only offers a week when one can be picked, and the Meals row no longer names allergies', async () => {
+    await load('views/settings/mealplan.tsx', 'Misfits');
+    const milky = MEAL_LIBRARY.find((x) => x.allergens.includes('milk'));
+    if (!milky) throw new Error('no meal with milk');
+    useDocs();
+    const prefs = { ...cfg().settings.mealPrefs, allergens: ['milk'] };
+    const note = (props: Record<string, unknown>) => text(html('Misfits', { meals: [milky], prefs, ...props }));
+    // No week fits (or suggestions are off): nothing below to pick.
+    expect(note({ weeks: false })).toContain('Change them in Meals.');
+    expect(note({ weeks: false })).not.toContain('Pick another week');
+    expect(note({ weeks: false, onMeals: true })).toContain('Change them here.');
+    expect(note({ weeks: false, onMeals: true })).not.toContain('Pick a new week');
+    expect(note({})).toContain('Pick another week below, or change them in Meals.');
+    await load('views/settings/meals.tsx', 'Meals');
+    const meals = text(html('Meals'));
+    expect(meals).toContain('Pinned favourites, foods to leave out, budget');
+    expect(meals).not.toContain('foods to leave out, allergies');
+  });
   it('Today’s check of starter meals opens the Meals editor', () => {
     useDocs();
     const m = checkItems().find((x) => x.k === 'meals');
