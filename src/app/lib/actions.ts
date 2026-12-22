@@ -113,6 +113,7 @@ import {
   openDay,
   openWeekPage,
   openWorkout,
+  say,
   setUi,
   startRest,
   stopRest,
@@ -140,7 +141,8 @@ function guarded(back: () => void, names: DocName[], day?: string): () => string
     return undefined;
   };
 }
-/** A form was submitted: show the problem beside it, or close it and confirm. */
+/** A form was submitted: show the problem beside it, or close it. What it saved is there to see, so `message` is
+ *  only read out (toast plan, 22 Dec). */
 function finish(o: Outcome, message?: string, at = 'sheet'): boolean {
   if (!o.ok) {
     fail(o.problem, at);
@@ -148,7 +150,7 @@ function finish(o: Outcome, message?: string, at = 'sheet'): boolean {
   }
   if (at === 'sheet') closeSheet();
   else clearFail();
-  if (message) toast(message);
+  if (message) say(message);
   return true;
 }
 /** The short buzz for ticking something (design review 3.5). Only these actions buzz for a tick. */
@@ -294,40 +296,40 @@ export function stopStudy(on?: string): void {
   toast(`Logged ${hm(m)} of study`, guarded(back, names, r.day));
 }
 /** Phase L5, "Log time": study done on the day shown, `m` minutes from `start` (HH:MM; the sheet suggests
- *  studylog.ts logStart, now less the minutes), for a plan and subject, with Undo. It attaches to the planned block it
+ *  studylog.ts logStart, now less the minutes), for a plan and subject. It attaches to the planned block it
  *  overlaps, or shows as its own row at those times. */
 export function logStudy(m: number, start: string, p?: string, sub?: string): boolean {
   const d = date();
   if (frozen(d)) return false;
-  const names: DocName[] = [monthDoc(d)],
-    back = snapshot(names, d),
-    o = studyCh.logStudy(d, m, start, p, sub);
+  const o = studyCh.logStudy(d, m, start, p, sub);
   if (!finish(o)) return false;
-  toast(`Logged ${hm(m)} of study`, guarded(back, names, d));
+  say(`Logged ${hm(m)} of study`);
   return true;
 }
-/** Phase L5: a change to the study plans (studyCh), from today, with Undo. The study goal follows the next exam, as
- *  with the single exam (saveExam). */
-function planChange(o: () => Outcome, message: string): boolean {
+/** Phase L5: a change to the study plans (studyCh), from today. The study goal follows the next exam, as with the
+ *  single exam (saveExam). A removal says so with Undo (`undo`); anything else is there to see, so it is read out. */
+function planChange(o: () => Outcome, message: string, undo = false): boolean {
   const back = snapshot(['cfg']),
     was = cfg().settings.exam;
   if (!finish(o())) return false;
   if (cfg().settings.exam !== was) goalsCh.followExam();
-  toast(message, guarded(back, ['cfg']));
+  if (undo) toast(message, guarded(back, ['cfg']));
+  else say(message);
   return true;
 }
 export const addStudyPlan = (f: studyCh.PlanForm): boolean => planChange(() => studyCh.addPlan(f), 'Study plan added');
 export const editStudyPlan = (id: string, f: Partial<studyCh.PlanForm>): boolean =>
   planChange(() => studyCh.editPlan(id, f), 'Study plan saved');
-export const removeStudyPlan = (id: string): boolean => planChange(() => studyCh.removePlan(id), 'Study plan removed');
-/** Pauses a study plan, or picks it up again (ranked list 7), with Undo. */
+export const removeStudyPlan = (id: string): boolean =>
+  planChange(() => studyCh.removePlan(id), 'Study plan removed', true);
+/** Pauses a study plan, or picks it up again (ranked list 7). */
 export const pauseStudyPlan = (id: string, on: boolean): boolean =>
   planChange(() => studyCh.setPaused(id, on), on ? 'Plan paused' : 'Plan picked up again');
 /** Adds an exam to a plan, or changes one (`examId`). */
 export const saveStudyExam = (planId: string, name: string, date: string, examId?: string): boolean =>
   planChange(() => studyCh.saveExam(planId, name, date, examId), examId ? 'Exam saved' : 'Exam added');
 export const removeStudyExam = (planId: string, examId: string): boolean =>
-  planChange(() => studyCh.removeExam(planId, examId), 'Exam removed');
+  planChange(() => studyCh.removeExam(planId, examId), 'Exam removed', true);
 /** The study timer's 25/5 mode, for the next session. */
 export const setStudyPom = (on: boolean): void => studyCh.setPom(on);
 /** Throws a timer away (the latest, or the one started on day `on`), with Undo. */
@@ -367,7 +369,7 @@ export function setStudyMinutes(id: string, m: number): void {
     return;
   }
   clearFail();
-  toast(`Study time saved: ${Math.round(m)} min`);
+  say(`Study time saved: ${Math.round(m)} min`);
 }
 export function addItem(o: day.NewItem): boolean {
   // Every week (or onto a weekday in the editor): a change to the weekday from today on.
@@ -551,19 +553,22 @@ function fresh(): Cfg {
   compactIfDue();
   return cfg();
 }
-/** Stores a Phase I change, closes the sheet, and says so with Undo. */
-function stored(r: Done, msg: string): void {
+/** Stores a Phase I change and closes the sheet. With `undo` (a deletion, a copy over other days) it says so with
+ *  Undo; otherwise the change is there to see, so `msg` is only read out (toast plan, 22 Dec). */
+function stored(r: Done, msg: string, undo = false): void {
   closeSheet();
-  toast(msg, commit(r));
+  const back = commit(r);
+  if (undo) toast(msg, back);
+  else say(msg);
 }
 /** Sets a weekday's blocks from today on (weekplan.ts setWeekday). Shows the problem beside the form if refused. */
-function setDay(weekday: number, blocks: BlockInput[], msg: string): boolean {
+function setDay(weekday: number, blocks: BlockInput[], msg: string, undo = false): boolean {
   const r = wp.setWeekday(fresh(), weekday, blocks, { today: today(), dayOf: readDay });
   if (!r.ok) {
     fail(r.problem);
     return false;
   }
-  stored(r, msg);
+  stored(r, msg, undo);
   return true;
 }
 export function saveBlock(
@@ -581,7 +586,7 @@ export function saveBlock(
   return setDay(weekday, blocks, 'Saved');
 }
 export function deleteBlock(weekday: number, id: string): void {
-  setDay(weekday, (cfg().schedule[weekday] ?? []).filter((b) => b.id !== id).map(asInput), 'Deleted');
+  setDay(weekday, (cfg().schedule[weekday] ?? []).filter((b) => b.id !== id).map(asInput), 'Deleted', true);
 }
 /** "Copy to other days…": the weekday's blocks on each day picked, from today on. */
 export function copyDays(from: number, to: number[]): boolean {
@@ -590,7 +595,7 @@ export function copyDays(from: number, to: number[]): boolean {
     fail(r.problem);
     return false;
   }
-  stored(r, 'Copied');
+  stored(r, 'Copied', true);
   return true;
 }
 /** "Add a workout day": a workout on a weekday from today on, and (when the logic suggests it and the person chose to)
@@ -604,10 +609,9 @@ export function addWorkoutDay(o: wp.AddWorkoutDay, raise: number | null): boolea
   if (raise != null && r.target.suggested === raise) {
     const t = wp.setWeeklyTarget(r.cfg, r.target.key, raise, { today: today() });
     if (t.ok) {
-      stored(
-        combine(r, t),
-        t.fromNextWeek ? `Workout day added. From next week: ${perWeek(r.target.key, raise)}.` : 'Workout day added',
-      );
+      stored(combine(r, t), 'Workout day added');
+      // The new row is there to see; that the raise waits for next week is not.
+      if (t.fromNextWeek) toast(`From next week: ${perWeek(r.target.key, raise)}.`);
       return true;
     }
   }
@@ -624,7 +628,12 @@ export function setWeeklyTarget(key: 'lifts' | 'pilates', n: number): boolean {
     fail(r.problem);
     return false;
   }
-  stored(r, r.fromNextWeek ? `From next week: ${perWeek(key, r.now)}.` : 'Saved');
+  if (r.fromNextWeek) {
+    // Not to be seen this week, so it stays a message.
+    commit(r);
+    closeSheet();
+    toast(`From next week: ${perWeek(key, r.now)}.`);
+  } else stored(r, 'Saved');
   return true;
 }
 
@@ -633,22 +642,25 @@ export function setWeeklyTarget(key: 'lifts' | 'pilates', n: number): boolean {
 export function moveWorkout(o: wp.MoveWorkout, also?: (r: Done) => Done | null): wp.MoveResult {
   const r = wp.moveWorkout(fresh(), readDay, o);
   if (!r.ok) return r;
-  const extra = also ? also(r) : null;
-  stored(extra ? combine(r, extra) : r, moveText(r));
+  const extra = also ? also(r) : null,
+    t = moveText(r);
+  // Where it went is on the row ("Moved to …", with its own Undo), so it is read out; what that means for the week
+  // isn't to be seen, so that part stays a message.
+  stored(extra ? combine(r, extra) : r, t.what);
+  if (t.more) toast(t.more);
   return r;
 }
 /** What a move says: where it went, and what that means for the week. */
-function moveText(r: Exclude<wp.MoveResult, { ok: false }>): string {
-  if (r.kind === 'every') return `Moved to every ${dayFull(r.to)}`;
+function moveText(r: Exclude<wp.MoveResult, { ok: false }>): { what: string; more: string } {
+  if (r.kind === 'every') return { what: `Moved to every ${dayFull(r.to)}`, more: '' };
   const day = r.to === today() ? 'today' : dayFull(dow(r.to));
   const what = r.kind === 'back' ? `Back on ${day}` : r.swapped ? `Swapped with ${day}` : `Moved to ${day}`;
-  return [
+  return {
     what,
-    r.restCleared ? `${cap(day)} is a workout day now` : '',
-    r.crossesWeek ? 'It counts towards that week' : '',
-  ]
-    .filter(Boolean)
-    .join('. ');
+    more: [r.restCleared ? `${cap(day)} is a workout day now` : '', r.crossesWeek ? 'It counts towards that week' : '']
+      .filter(Boolean)
+      .join('. '),
+  };
 }
 /** Skips a weekly block on a day, as a change to combine with a move. */
 export const skipAlso =
@@ -679,7 +691,9 @@ export function unmoveWorkout(d: string, id: string): void {
     toast(r.problem);
     return;
   }
-  toast(r.swapped ? 'Both put back' : 'Put back', commit(r));
+  commit(r);
+  // The row is back where it was: read out.
+  say(r.swapped ? 'Both put back' : 'Put back');
 }
 /** Puts the plan back to the blank starter plan, with Undo. History stays. */
 export function resetPlan(): void {
@@ -711,10 +725,13 @@ function logged(r: ReturnType<typeof mw.logAte>, msg: string, d = date()): boole
     return false;
   }
   buzz();
-  stored(r, r.replaced ? `${msg}, in place of ${r.replaced.n}` : msg);
+  // A meal logged in place of another loses that one: Undo. Otherwise the tick shows it.
+  if (r.replaced) stored(r, `${msg}, in place of ${r.replaced.n}`, true);
+  else stored(r, msg);
   return true;
 }
-/** "Eating out" for a meal on a day (or eating in again): only the idea changes, nothing is logged. With Undo. */
+/** "Eating out" for a meal on a day (or eating in again): only the idea changes, nothing is logged. The same button
+ *  puts it back, so there is no Undo bar (toast plan Q3); the sheet closes, so it is read out. */
 export function eatingOut(d: string, s: Slot, on: boolean): void {
   setOut(d, s, on);
   closeSheet();
@@ -824,14 +841,12 @@ export function clearMfp(): void {
 }
 export const addFood = (n: string, kcal: number | null, p: number | null): boolean =>
   finish(meals.addFood(date(), n, kcal, p));
-/** One tap on Eat: adds a quick protein amount or a recent food to the day, says so, and offers Undo. */
+/** One tap on Eat: adds a quick protein amount or a recent food to the day, and reads it out. */
 export function quickFood(n: string, kcal: number, p: number): void {
-  const d = date(),
-    names: DocName[] = [monthDoc(d)],
-    back = snapshot(names, d);
-  if (!meals.addFood(d, n, kcal, p).ok) return;
+  if (!meals.addFood(date(), n, kcal, p).ok) return;
   buzz();
-  toast(`Added ${QUICK.test(n) ? `${p} g protein` : n}`, guarded(back, names, d));
+  // The totals move on screen, and the line can be deleted: read out.
+  say(`Added ${QUICK.test(n) ? `${p} g protein` : n}`);
 }
 export function deleteFood(i: number): void {
   // Not "Removed" with an Undo on a day saved as it was: the store keeps it as it was.
@@ -933,7 +948,7 @@ export function toggleGymDone(): void {
   stopRest();
   buzz([30, 40, 30]);
   if (choice === CLASS_ID || !back) {
-    toast(choice === CLASS_ID ? `${classLabel()} class logged` : 'Workout saved');
+    say(choice === CLASS_ID ? `${classLabel()} class logged` : 'Workout saved');
     return;
   }
   toast(
@@ -987,7 +1002,7 @@ export function deleteMeasure(d: string): void {
 }
 export function logPhotos(): void {
   body.logPhotos(date());
-  toast('Photos logged');
+  say('Photos logged');
 }
 export function deletePhoto(d: string): void {
   undoable(['body'], 'Photo date removed', () => body.deletePhoto(d));
@@ -1180,14 +1195,15 @@ export function setCardio(perWeek: number, act: 'run' | 'cycle' | 'swim' | 'row'
     toast(o.problem);
     return;
   }
-  toast(perWeek ? 'Cardio plan saved' : 'No cardio plan', guarded(back, ['cfg']));
+  if (perWeek) say('Cardio plan saved');
+  else toast('No cardio plan', guarded(back, ['cfg']));
 }
 
 export const addExercise = (): number => plan.addExercise(ui.editingWorkout);
 export function saveExercise(i: number, o: plan.ExerciseEdit, workout = ui.editingWorkout): void {
   plan.saveExercise(workout, i, o);
   closeSheet();
-  toast('Saved');
+  say('Saved');
 }
 /** Settings › Workouts' Save: or, for a leg lift added near a race, Add after the race · Add now first, by the rule
  *  and sheet the own-split editor uses (race plans 6a, C; review). */
@@ -1240,15 +1256,17 @@ export const saveCalendar = (): void =>
   void saveFile('slancio-week.ics', files.calendarText(today(), new Date()), 'text/calendar');
 
 /* ----- Phase K: goals, the personal trainer and the coach's cards ----- */
-/** A change to the goals with Undo, or the reason it can't be made. */
-function goalChange(msg: string, fn: () => Outcome): boolean {
+/** A change to the goals, or the reason it can't be made. With `undo` (a split, a card put off) it says so with Undo;
+ *  a goal's length or end, which the page shows, is only read out (toast plan, 22 Dec). */
+function goalChange(msg: string, fn: () => Outcome, undo = false): boolean {
   const back = snapshot(['cfg']),
     o = fn();
   if (!o.ok) {
     toast(o.problem);
     return false;
   }
-  toast(msg, guarded(back, ['cfg']));
+  if (undo) toast(msg, guarded(back, ['cfg']));
+  else say(msg);
   return true;
 }
 /** Settings → Goals, training: ongoing (0) or a block of so many weeks. */
@@ -1260,17 +1278,21 @@ export const restoreGoal = (area: Area): boolean =>
   goalChange('Your end date is back', () => goalsCh.restoreDated(area));
 export const setStudyExam = (date: string): boolean =>
   goalChange('Study: until your exam', () => goalsCh.setStudyExam(date));
-/** The old plan's one-off note. */
-export const keepEndDate = (): boolean => goalChange('Your end date is kept', () => goalsCh.keepEndDate());
-export const noEndDate = (): boolean => goalChange('No end date', () => goalsCh.noThanks());
-/** The end of a dated goal: run it again, or carry on with no end date. */
+/** The old plan's one-off note: answered, it goes for good, so its answer keeps Undo. */
+export const keepEndDate = (): boolean => goalChange('Your end date is kept', () => goalsCh.keepEndDate(), true);
+export const noEndDate = (): boolean => goalChange('No end date', () => goalsCh.noThanks(), true);
+/** The end of a dated goal: run it again, or carry on with no end date. The card goes with the answer: Undo. */
 export const finishGoal = (area: Area, choice: 'again' | 'ongoing'): boolean =>
-  goalChange(choice === 'again' ? 'Running it again' : 'Carrying on, no end date', () =>
-    goalsCh.finishWith(area, choice),
+  goalChange(
+    choice === 'again' ? 'Running it again' : 'Carrying on, no end date',
+    () => goalsCh.finishWith(area, choice),
+    true,
   );
 /** The personal trainer: use a split, ongoing (weeks 0) or for a block of weeks, with one Undo for all of it. */
 export function applySplit(a: Answers, id: SplitId, weeks: number, weekdays?: number[]): boolean {
-  if (!goalChange('Done. Your past workouts are kept.', () => goalsCh.applySplit(a, id, weeks, today(), weekdays)))
+  if (
+    !goalChange('Done. Your past workouts are kept.', () => goalsCh.applySplit(a, id, weeks, today(), weekdays), true)
+  )
     return false;
   closeSheet();
   go('gym');
@@ -1327,19 +1349,17 @@ export function acceptAlt(card: Card): boolean {
   toast(card.alt?.done ?? (card.kind === 'cardio' ? 'Made it an easy session' : ACCEPTED[card.kind]), r.undo);
   return true;
 }
-export const notNowCard = (card: Card): boolean => goalChange('Hidden for now', () => goalsCh.dismissCard(card));
+export const notNowCard = (card: Card): boolean => goalChange('Hidden for now', () => goalsCh.dismissCard(card), true);
 /** C7: a card's own "Keep it": put off as "Not now" is, while what it was worked out from is the same. */
-export const keepCard = (card: Card): boolean => goalChange('Kept as it is', () => goalsCh.dismissCard(card));
+export const keepCard = (card: Card): boolean => goalChange('Kept as it is', () => goalsCh.dismissCard(card), true);
 /** A note card's "Got it": put off as "Not now" is, but it says it was noted (K-int r2 #8). */
-export const gotItCard = (card: Card): boolean => goalChange('OK, noted', () => goalsCh.dismissCard(card));
-/** Swap an exercise in today's workout for another (owner, 18 Dec 23:08): today only, with Undo. */
+export const gotItCard = (card: Card): boolean => goalChange('OK, noted', () => goalsCh.dismissCard(card), true);
+/** Swap an exercise in today's workout for another (owner, 18 Dec 23:08): today only. */
 export function swapToday(id: string, to: string): boolean {
-  const d = date(),
-    names: DocName[] = [monthDoc(d)],
-    back = snapshot(names, d);
-  if (!gym.swapToday(d, id, to)) return false;
+  if (!gym.swapToday(date(), id, to)) return false;
   closeSheet();
-  toast(`Swapped for ${EXERCISES[to]?.n ?? 'another'} today`, guarded(back, names, d));
+  // The exercise on screen changes: read out.
+  say(`Swapped for ${EXERCISES[to]?.n ?? 'another'} today`);
   return true;
 }
 /** The same swap from now on: the plan changes from today (the coach's swap), and today's own swap goes. */
@@ -1460,8 +1480,10 @@ export function setGymCadence(c: Cadence): void {
   }
   toast(`Easier week: every ${c + 1}th week`, guarded(back, ['cfg']));
 }
-/** A change to the cardio plan from today (null stops it), with Undo. Closes the sheet it came from. */
-export function saveCardioPlan(p: CardioPlan | null, msg: string): boolean {
+/** A change to the cardio plan from today (null stops it). Closes the sheet it came from. With `undo` (a session
+ *  removed, the plan stopped, a week chosen for you) it says so with Undo; otherwise the change is there to see, so
+ *  `msg` is only read out (toast plan, 22 Dec). */
+export function saveCardioPlan(p: CardioPlan | null, msg: string, undo = false): boolean {
   const back = snapshot(['cfg']),
     o = exCh.saveCardio(p);
   if (!o.ok) {
@@ -1469,7 +1491,8 @@ export function saveCardioPlan(p: CardioPlan | null, msg: string): boolean {
     return false;
   }
   closeSheet();
-  toast(msg, guarded(back, ['cfg']));
+  if (undo) toast(msg, guarded(back, ['cfg']));
+  else say(msg);
   return true;
 }
 /** Race plans 6a, C (Q8): a leg exercise added "after the race" (`<workout>:<exercise>`), left out until then. */

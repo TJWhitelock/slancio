@@ -24,7 +24,7 @@ import {
   testReminder,
   watchReminders,
 } from '../../lib/notify.ts';
-import { openSheet, toast } from '../../lib/ui.ts';
+import { openSheet, say, toast } from '../../lib/ui.ts';
 import { addD, today } from '../../../shared/model/dates.ts';
 import { trackingOn } from '../../lib/dated.ts';
 import { eveningStart, hhmm, inQuiet, quietNight } from '../../lib/remind.ts';
@@ -223,7 +223,8 @@ export function Notify(): ReactNode {
     setSt(r);
     if (r.k === 'ready') {
       last.current = r;
-      toast(
+      // The switches show it: read out.
+      say(
         r.paused !== wasOff
           ? r.paused
             ? 'Notifications are off on this phone.'

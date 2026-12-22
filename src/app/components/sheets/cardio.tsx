@@ -961,7 +961,7 @@ function OwnSessionSheet({ id, onlyExtras = false }: { id: string | null; onlyEx
           className="btn text bad self-start"
           onClick={() => {
             const next = removeExtra(p, curX.id);
-            if (next) A.saveCardioPlan(next, 'Session removed');
+            if (next) A.saveCardioPlan(next, 'Session removed', true);
             else closeSheet();
           }}
         >
@@ -974,7 +974,7 @@ function OwnSessionSheet({ id, onlyExtras = false }: { id: string | null; onlyEx
           className="btn text bad self-start"
           onClick={() => {
             const next = removeFixed(p, cur.id);
-            if (next) A.saveCardioPlan({ ...next, perWeek: Math.max(1, next.fixed.length) }, 'Session removed');
+            if (next) A.saveCardioPlan({ ...next, perWeek: Math.max(1, next.fixed.length) }, 'Session removed', true);
             else closeSheet();
           }}
         >
@@ -1088,7 +1088,7 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
           className="btn text bad self-start"
           onClick={() => {
             const next = removeFixed(p, cur.id);
-            if (next) A.saveCardioPlan(next, 'Fixed session removed');
+            if (next) A.saveCardioPlan(next, 'Fixed session removed', true);
             else closeSheet();
           }}
         >

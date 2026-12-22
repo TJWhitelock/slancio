@@ -37,6 +37,7 @@ import {
   openFriends,
   openPost,
   openSheet,
+  say,
   toast,
   ui,
 } from '../lib/ui.ts';
@@ -81,11 +82,11 @@ function PersonRow({ p, children, wrap }: { p: Person; children?: ReactNode; wra
   );
 }
 
-/** A change, then a message if it didn't happen. */
+/** A change, then a message if it didn't happen. When it did, the row goes, so `done` is only read out. */
 async function doing(act: () => Promise<true | string>, done?: string): Promise<void> {
   const r = await act();
   if (r === true) {
-    if (done) toast(done);
+    if (done) say(done);
   } else toast(r);
 }
 
@@ -490,7 +491,7 @@ export function PostPage(): ReactNode {
     setBusy(false);
     if (r === true) {
       setText('');
-      toast('Comment posted');
+      say('Comment posted');
     } else toast(r);
   };
   return (
@@ -705,7 +706,7 @@ function StateButton(p: { f: Found; big?: boolean; onState?: (s: Standing) => vo
     void socialAct(what, f.handle)
       .then((r) => {
         if (r !== true) return toast(r);
-        toast(done);
+        say(done);
         p.onState?.(what === 'request' ? 'requested' : 'none');
       })
       .finally(() => setBusy(false));
@@ -998,7 +999,8 @@ export function NotificationsPage(): ReactNode {
   };
   const answer = async (x: BellItem, what: 'approve' | 'decline'): Promise<void> => {
     const r = await socialAct(what, x.handle);
-    toast(r === true ? (what === 'approve' ? `${x.name} now follows you` : `Declined ${x.name}`) : r);
+    if (r === true) say(what === 'approve' ? `${x.name} now follows you` : `Declined ${x.name}`);
+    else toast(r);
     if (r === true) await loadActivity();
     // The buttons went with the request: the focus goes to the list, or the page's heading if that was the last one
     // (review r1). If it failed they are still there, and so is the focus.

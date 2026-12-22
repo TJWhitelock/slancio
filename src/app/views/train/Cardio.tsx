@@ -265,7 +265,13 @@ function SwitchRow({
  * Running batch 2: the run/walk start on the cardio plan. The stage, what it is and how many times it's been done,
  * with a move either way at any time (the stage menu; Q1), and "Beeps at each change" (Q2: off until switched on).
  */
-function RunWalkSection({ p, save }: { p: CardioPlan; save: (next: CardioPlan, msg: string) => void }): ReactNode {
+function RunWalkSection({
+  p,
+  save,
+}: {
+  p: CardioPlan;
+  save: (next: CardioPlan, msg: string, undo?: boolean) => void;
+}): ReactNode {
   const rw = p.rw;
   if (!rw) return null;
   const t = today(),
@@ -333,7 +339,7 @@ function GoalPlanPage({
 }: {
   p: CardioPlan;
   g: Goal;
-  save: (next: CardioPlan, msg: string) => void;
+  save: (next: CardioPlan, msg: string, undo?: boolean) => void;
   cards: Card[];
 }): ReactNode {
   const t = today(),
@@ -370,7 +376,8 @@ function GoalPlanPage({
         lighter = { ...(g.lighter ?? {}) };
       if (n) lighter[wkStart(t)] = n;
       else delete lighter[wkStart(t)];
-      save({ ...p, goal: Object.keys(lighter).length ? { ...rest, lighter } : rest }, msg);
+      // The week's sessions change below the card, away from the button: Undo.
+      save({ ...p, goal: Object.keys(lighter).length ? { ...rest, lighter } : rest }, msg, true);
     };
   useEffect(() => {
     if (asking) askAt.current?.focus();
@@ -554,7 +561,13 @@ const stepsIn = (ss: readonly Planned[] | undefined): boolean => !!ss?.some((s) 
  * Race plans 6b, G (mockup 8, Recommended): "Steps in hard sessions", two switches (both on to start) that hide the
  * easy start with its pick-ups, or the easy minutes after, on a hard session's sheet.
  */
-function StepsSection({ p, save }: { p: CardioPlan; save: (next: CardioPlan, msg: string) => void }): ReactNode {
+function StepsSection({
+  p,
+  save,
+}: {
+  p: CardioPlan;
+  save: (next: CardioPlan, msg: string, undo?: boolean) => void;
+}): ReactNode {
   const st = p.steps ?? {},
     flip = (k: 'noStart' | 'noAfter', msg: string): void => {
       const { [k]: was, ...rest } = st,
@@ -597,7 +610,7 @@ function WalkBreaks({
 }: {
   p: CardioPlan;
   g: Goal;
-  save: (next: CardioPlan, msg: string) => void;
+  save: (next: CardioPlan, msg: string, undo?: boolean) => void;
 }): ReactNode {
   const id = useId(),
     on = walksOn(g),
@@ -645,7 +658,13 @@ function WalkBreaks({
 
 /** Review of C12–C16: while running waits ("Start running in two weeks" on the last look), when it starts, with
  *  Start now to undo it. On the cardio plan only, never on Today. */
-function RunsStart({ p, save }: { p: CardioPlan; save: (next: CardioPlan, msg: string) => void }): ReactNode {
+function RunsStart({
+  p,
+  save,
+}: {
+  p: CardioPlan;
+  save: (next: CardioPlan, msg: string, undo?: boolean) => void;
+}): ReactNode {
   const line = runsStartText(p, today());
   if (!line) return null;
   return (
@@ -708,8 +727,8 @@ export function CardioPlanPage(): ReactNode {
     week = cardioWeekOf(t),
     cards = cardsAllowed(cardioCardsNow(t), g),
     totals = totalsLines(totalsBy(week?.sessions ?? []));
-  const save = (next: CardioPlan, msg: string): void => {
-    A.saveCardioPlan(next, msg);
+  const save = (next: CardioPlan, msg: string, undo = false): void => {
+    A.saveCardioPlan(next, msg, undo);
   };
   if (p.goal) return <GoalPlanPage p={p} g={p.goal} save={save} cards={cards} />;
   if (p.own) {
@@ -819,7 +838,7 @@ export function CardioPlanPage(): ReactNode {
               <RowBtn
                 title="Suggest a week for me"
                 meta="Sessions a week and lengths; your set-day sessions stay"
-                onClick={() => save(suggestedFor(p, g), 'The app suggests your week')}
+                onClick={() => save(suggestedFor(p, g), 'The app suggests your week', true)}
               />
             ) : null}
           </div>
@@ -829,7 +848,11 @@ export function CardioPlanPage(): ReactNode {
           </small>
         </section>
         <div className="list group">
-          <RowBtn title="Stop the cardio plan" bad onClick={() => A.saveCardioPlan(null, 'Cardio plan stopped')} />
+          <RowBtn
+            title="Stop the cardio plan"
+            bad
+            onClick={() => A.saveCardioPlan(null, 'Cardio plan stopped', true)}
+          />
         </div>
       </>
     );
@@ -945,7 +968,7 @@ export function CardioPlanPage(): ReactNode {
         </small>
       </section>
       <div className="list group">
-        <RowBtn title="Stop the cardio plan" bad onClick={() => A.saveCardioPlan(null, 'Cardio plan stopped')} />
+        <RowBtn title="Stop the cardio plan" bad onClick={() => A.saveCardioPlan(null, 'Cardio plan stopped', true)} />
       </div>
     </>
   );
