@@ -422,14 +422,7 @@ function PeriodCard({ d }: { d: string }): ReactNode {
           </p>
         ) : null}
         {rec.period || frozenDay(d) ? null : (
-          <button
-            type="button"
-            className="btn tonal"
-            onClick={() => {
-              const undo = A.periodStarted(d);
-              if (undo) toast(`Period started on ${fmtD(d)}`, undo);
-            }}
-          >
+          <button type="button" className="btn tonal" onClick={() => A.periodStarted(d)}>
             Period started
           </button>
         )}

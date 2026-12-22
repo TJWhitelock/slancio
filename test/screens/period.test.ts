@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { cfg, readDay } from '../../src/app/lib/docs.ts';
 import { cycleNow, cycleStarts, lastCycleWeight, periodOffered, periodOn } from '../../src/app/lib/period.ts';
+import { saidMsg, toastUndo } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { useDocs } from '../fixtures.ts';
 
@@ -85,10 +86,12 @@ describe('the switch', () => {
 
 describe('marking and removing', () => {
   beforeEach(() => useDocs());
-  it('"Period started" marks the day, and Undo takes it off', () => {
-    const undo = A.periodStarted(T);
+  it('"Period started" marks the day, and a tap on the day takes it off (no Undo bar: toast plan Q3)', () => {
+    expect(A.periodStarted(T)).toBe(true);
     expect(readDay(T).period).toBe(true);
-    expect(undo?.()).toBeUndefined();
+    expect(toastUndo).toBeNull();
+    expect(saidMsg).toMatch(/^Period started on /);
+    A.togglePeriodOn(T);
     expect(readDay(T).period).toBeFalsy();
   });
   it('"Remove period days" clears every marked day, and Undo puts them back', () => {

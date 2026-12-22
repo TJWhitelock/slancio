@@ -75,7 +75,7 @@ import { AREA_NAME, needsSetup, SETUP_AREAS, setupName } from './areas.ts';
 import { OFFER_KEY } from './remindoffer.ts';
 import { CHECK_KEY } from './checkthese.ts';
 import { cleanSetup } from '../../shared/model/validate.ts';
-import { DIET_NAME, setDiet } from './diet.ts';
+import { setDiet } from './diet.ts';
 import type { PlannerAnswers, SetupAnswers } from './setup.ts';
 import type { Diet } from '../../shared/model/diet.ts';
 import type { Card } from './coach.ts';
@@ -401,15 +401,13 @@ export const togglePeriod = (): void => {
 };
 /** Period tracking (15 Dec): one day of Body log's strip. */
 export const togglePeriodOn = (d: string): void => day.togglePeriod(d);
-/** "Period started" on a day: marks it, and gives back its Undo. Null on a day saved as it was (it can't change). */
-export function periodStarted(d: string): (() => string | undefined) | null {
-  if (frozenDay(d)) return null;
-  const was = !!readDay(d).period;
+/** "Period started" on a day: marks it, and reads it out ("Day 1" shows; a tap on the day's toggle takes it off, so
+ *  there is no Undo bar: toast plan Q3). False on a day saved as it was (it can't change). */
+export function periodStarted(d: string): boolean {
+  if (frozenDay(d)) return false;
   day.setPeriod(d, true);
-  return () => {
-    if (!was) day.setPeriod(d, false);
-    return undefined;
-  };
+  say(`Period started on ${fmtD(d)}`);
+  return true;
 }
 /** "Remove period days": every marked day, older days saved as they were included (period review, 15 Dec), with an
  *  Undo that puts them back. */
@@ -736,10 +734,7 @@ export function eatingOut(d: string, s: Slot, on: boolean): void {
   setOut(d, s, on);
   closeSheet();
   // "Breakfast: eating out" (I-int r1a decision).
-  toast(`${SLOTN[s]}: ${on ? 'eating out' : 'eating in'}`, () => {
-    setOut(d, s, !on);
-    return undefined;
-  });
+  say(`${SLOTN[s]}: ${on ? 'eating out' : 'eating in'}`);
 }
 /** Log it (food rework PR 3, 22 Dec): a recipe logged today, at the moment of logging, whatever day is on screen (a
  *  sheet left open past midnight logs to the new day). With Track macros counted by the day's totals (Daily total, or
@@ -1160,17 +1155,9 @@ export function setDietType(d: Diet): void {
     toast(r.problem);
     return;
   }
-  const undo = commit(r);
+  commit(r);
   freshIdeas();
-  toast(`Diet: ${DIET_NAME[d]}`, () => {
-    const m = undo();
-    freshIdeas();
-    // The focus goes back to the diet in use again (the Undo button goes with the message).
-    // A frame on, as the page is drawn again after Undo.
-    if (!m && typeof requestAnimationFrame !== 'undefined')
-      requestAnimationFrame(() => focusWhenDrawn('[role="radiogroup"][aria-label="Diet"] [aria-checked="true"]'));
-    return m;
-  });
+  // The radio shows it and a tap on the old one puts it back, so there is no message (toast plan Q3).
 }
 /** Settings → Diet: the protein suggestion's "Use it" (Phase L6): the target from today (days gone by keep theirs),
  *  with Undo. Only ever on the person's tap; the same figure again does nothing. The focus goes to the target line,
@@ -1370,14 +1357,12 @@ export function swapFromNow(id: string, to: string): boolean {
   gym.swapToday(date(), id, null);
   return true;
 }
-/** "Home workout today": the day's workout in its home version, or back to the gym's, with Undo. */
+/** "Home workout today": the day's workout in its home version, or back to the gym's. The same button puts it back,
+ *  so there is no Undo bar (toast plan Q3); the sheet closes, so it is read out. */
 export function homeToday(on: boolean, kit: readonly HomeKit[] | undefined = cfg().settings.homeKit): boolean {
-  const d = date(),
-    names: DocName[] = [monthDoc(d)],
-    back = snapshot(names, d);
-  if (!gym.homeToday(d, on, kit)) return false;
+  if (!gym.homeToday(date(), on, kit)) return false;
   closeSheet();
-  toast(on ? 'Home version today' : 'Gym version today', guarded(back, names, d));
+  say(on ? 'Home version today' : 'Gym version today');
   return true;
 }
 /** "Home workout today" the first time (home-kit plan, answer 10): the kit asked in the sheet, kept for next time,
@@ -1459,26 +1444,20 @@ export function applyOwnSplit(): boolean {
   toast('Your own split is in use. Your past workouts are kept.', guarded(back, ['cfg']));
   return true;
 }
-/** The gym days (C5), from today, with Undo putting back both the split's days and the planner's gym blocks. */
+/** The gym days (C5), from today: the split's days and the planner's gym blocks. The chips show them, and a tap puts
+ *  one back, so there is no message (toast plan Q3). */
 export function setGymDays(days: readonly number[]): boolean {
-  const back = snapshot(['cfg']),
-    o = exCh.setGymDays(days);
+  const o = exCh.setGymDays(days);
   if (!o.ok) {
     toast(o.problem);
     return false;
   }
-  toast('Gym days changed', guarded(back, ['cfg']));
   return true;
 }
-/** The gym split's easier week: every 4th, 5th or 6th week, from today, with Undo. */
+/** The gym split's easier week: every 4th, 5th or 6th week, from today. The choice shows it: no message. */
 export function setGymCadence(c: Cadence): void {
-  const back = snapshot(['cfg']),
-    o = exCh.setGymCadence(c);
-  if (!o.ok) {
-    toast(o.problem);
-    return;
-  }
-  toast(`Easier week: every ${c + 1}th week`, guarded(back, ['cfg']));
+  const o = exCh.setGymCadence(c);
+  if (!o.ok) toast(o.problem);
 }
 /** A change to the cardio plan from today (null stops it). Closes the sheet it came from. With `undo` (a session
  *  removed, the plan stopped, a week chosen for you) it says so with Undo; otherwise the change is there to see, so
