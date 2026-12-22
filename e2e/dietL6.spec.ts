@@ -1,7 +1,8 @@
 // Phase L6 (screens), on a touch phone: Settings › Nutrition (one page since the food rework, 22 Dec: the diet type
 // with Undo, the allergies, the protein suggestion used only on "Use it", the nutrients note; no Meal suggestions
 // switch), the Nutrition tab with no idea rows (logging still works), "What you had" with no options to keep, and,
-// from Meal ideas (their one way in until food rework PR 4), "What's in it" ticks on an own meal option at 320px and a
+// on the old Meals and Meal preferences pages (by their addresses: Meal ideas, which opened them, went with the
+// cookbook, 22 Dec; PR 4 removes them), "What's in it" ticks on an own meal option at 320px and a
 // pinned favourite changed in Meal preferences, with the focus where it should be after sheets and Undo. Made-up data
 // only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
@@ -45,15 +46,9 @@ async function dietPage(page: Page): Promise<void> {
     .tap();
   await expect(app(page).locator('.navbar h1', { hasText: 'Nutrition' })).toBeVisible();
 }
-/** Meal ideas (the Nutrition tab's top bar), then one of its rows: Meal preferences or Meals. */
+/** Meal preferences or Meals, by its address (Meal ideas, which opened them, went with the cookbook, 22 Dec). */
 async function fromIdeas(page: Page, row: 'Meal preferences' | 'Meals'): Promise<void> {
-  await toTab(page, 'Nutrition');
-  await page.locator('#app .topbar').getByRole('button', { name: 'Meal ideas', exact: true }).tap();
-  await expect(app(page).locator('.navbar h1', { hasText: 'Meal ideas' })).toBeVisible();
-  await app(page)
-    .getByRole('button', { name: new RegExp(`^${row}`) })
-    .first()
-    .tap();
+  await page.goto(row === 'Meals' ? '/#more/meals' : '/#more/mealprefs');
   await expect(app(page).locator('.navbar h1', { hasText: row })).toBeVisible();
 }
 
@@ -126,8 +121,8 @@ test('the Nutrition tab has no idea rows, and logging a meal still works', async
   // The meal rows show no idea and no shuffle (food rework, 22 Dec), suggestions on or off.
   await expect(app(page).locator('li.row.meal').first()).toBeVisible();
   await expect(app(page).getByRole('button', { name: /^Another idea for/ })).toHaveCount(0);
-  // Meal ideas opens from the top bar only (13 Dec: no copy under the meals).
-  await expect(page.locator('#app .topbar').getByRole('button', { name: 'Meal ideas' })).toBeVisible();
+  // No Meal ideas any more (the cookbook, 22 Dec): the top bar has Recipes only once an import is live.
+  await expect(page.locator('#app .topbar').getByRole('button', { name: 'Meal ideas' })).toHaveCount(0);
   await expect(app(page)).not.toContainText('No idea fits');
   // No way to diet settings on the tab (food rework, 22 Dec): they are in Settings only.
   await expect(app(page).getByRole('button', { name: 'Diet and meals' })).toHaveCount(0);
@@ -147,13 +142,13 @@ test('the Nutrition tab has no idea rows, and logging a meal still works', async
   await page.context().close();
 });
 
-test('"What\'s in it" on an own meal option at 320px (Meals, from Meal ideas); "What you had" offers none to keep', async ({
+test('"What\'s in it" on an own meal option at 320px (Meals); "What you had" offers none to keep', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'dietticks@example.com', { width: 320, height: 640 });
-  // Settings › Nutrition has no Meals row (food rework, 22 Dec): Meals opens from Meal ideas until PR 4.
+  // Settings › Nutrition has no Meals row (food rework, 22 Dec): Meals keeps its page until PR 4.
   await dietPage(page);
   await expect(app(page).getByRole('button', { name: 'Meals', exact: true })).toHaveCount(0);
   await fromIdeas(page, 'Meals');

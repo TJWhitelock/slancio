@@ -55,7 +55,8 @@ test('three tabs (layout D), You last; a top bar on every tab with its name and 
     ['Feed', 'Home', ['Friends']],
     ['Exercise', 'Health', ['Past workouts', 'Cardio plan']],
     ['Study', 'Study', ['Log time', 'Plans and exams']],
-    ['Nutrition', 'Health', ['Shopping list', 'Meal ideas']],
+    // Recipes (the book icon) only once a recipe import is live: e2e/recipes.spec.ts.
+    ['Nutrition', 'Health', []],
     ['You', 'You', ['Settings']],
   ];
   for (const [name, title, labels] of want) {
@@ -108,8 +109,6 @@ test('each shortcut opens the page or sheet the app already has, and Back comes 
     ['Exercise', 'Past workouts', 'Past workouts', '#exercise'],
     ['Exercise', 'Cardio plan', 'Cardio plan', '#exercise'],
     ['Study', 'Plans and exams', 'Plans and exams', '#study'],
-    ['Nutrition', 'Shopping list', 'Shopping list', '#diet'],
-    ['Nutrition', 'Meal ideas', 'Meal ideas', '#diet'],
     ['You', 'Settings', 'Settings', '#you'],
     // (Friends, on You since 13 Dec, opens its handle sheet the first time: e2e/shortcuts.spec.ts.)
   ];

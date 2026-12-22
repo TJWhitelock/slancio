@@ -102,7 +102,7 @@ test('old Settings addresses still open their pages, and the new pages have addr
     ['#more/track', 'What you track'],
     ['#more/schedule', 'Your week'],
     ['#more/workouts', 'Workouts'],
-    // Meals and Meal preferences keep their pages until food rework PR 4 (opened from Meal ideas).
+    // Meals and Meal preferences keep their pages until food rework PR 4.
     ['#more/meals', 'Meals'],
     ['#more/mealprefs', 'Meal preferences'],
     ['#more/look', 'Habits'],

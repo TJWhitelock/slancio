@@ -46,10 +46,11 @@ test('each shortcut is the one way in: no copy of it on the page, and what has n
   await goTab(p, 'Study');
   await expect(bar(p).getByRole('button', { name: 'Log time', exact: true })).toBeVisible();
   await expect(body(p).getByRole('button', { name: 'Log time', exact: true })).toHaveCount(0);
-  // Diet: Meal ideas and Shopping list only in the bar.
+  // Nutrition: Recipes (the book icon) only once a recipe import is live (e2e/recipes.spec.ts), none here; no Meal
+  // ideas or Shopping list anywhere (the cookbook, 22 Dec).
   await goTab(p, 'Nutrition');
-  await expect(bar(p).getByRole('button', { name: 'Meal ideas', exact: true })).toBeVisible();
-  await expect(body(p).getByRole('button', { name: /^(Meal ideas|Shopping list)/ })).toHaveCount(0);
+  await expect(bar(p).getByRole('button')).toHaveCount(0);
+  await expect(p.locator('#app').getByRole('button', { name: /^(Meal ideas|Shopping list|Recipes)/ })).toHaveCount(0);
   // Settings: no Plan week row (Planner) and no Study plans row on Targets; Plans and exams stays under Study.
   await tab(p, 'You').click();
   await bar(p).getByRole('button', { name: 'Settings', exact: true }).click();

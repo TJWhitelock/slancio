@@ -65,14 +65,15 @@ test('Back closes the sheet, then the page, then Settings, and stays in the app'
   await goTab(page, 'Today');
   await expect(current(page)).toHaveText('Today');
 
-  // The chevron goes back the same way, to where the page was opened from: the shopping list from Eat goes back to Eat.
-  await goTab(page, 'Nutrition');
-  await page.locator('#app .topbar').getByRole('button', { name: 'Shopping list' }).click();
-  await expect(title(page, 'Shopping list')).toBeVisible();
-  expect(page.url()).toMatch(/#diet\/shopping$/);
-  await page.getByRole('button', { name: 'Back to Nutrition' }).click();
-  await expect(current(page)).toHaveText('Nutrition');
-  expect(page.url()).toMatch(/#diet$/);
+  // The chevron goes back the same way, to where the page was opened from: Past workouts from Exercise goes back to
+  // Exercise (the shopping list was the example until the cookbook, 22 Dec).
+  await goTab(page, 'Exercise');
+  await page.locator('#app .topbar').getByRole('button', { name: 'Past workouts' }).click();
+  await expect(title(page, 'Past workouts')).toBeVisible();
+  expect(page.url()).toMatch(/#exercise\/history$/);
+  await page.getByRole('button', { name: 'Back to Exercise' }).click();
+  await expect(current(page)).toHaveText('Exercise');
+  expect(page.url()).toMatch(/#exercise$/);
   // Settings › Nutrition: the chevron goes back one page at a time, then the hub's back button closes Settings, back to
   // You (the tab it opens from since the owner's navigation, 11 Dec). Nutrition is one page since 22 Dec.
   await toHub(page);
@@ -265,16 +266,16 @@ test('closing a page puts the focus back on the button that opened it, and Back 
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  await goTab(page, 'Nutrition');
+  await goTab(page, 'Exercise');
   // The top bar's shortcut (13 Dec: the one way in).
-  const shop = page.locator('#app .topbar').getByRole('button', { name: 'Shopping list' });
+  const shop = page.locator('#app .topbar').getByRole('button', { name: 'Past workouts' });
   await shop.click();
-  await expect(title(page, 'Shopping list')).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Nutrition' }).click();
+  await expect(title(page, 'Past workouts')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to Exercise' }).click();
   await expect(shop).toBeFocused();
   // Escape closes the page too, with the same focus.
   await shop.click();
-  await expect(title(page, 'Shopping list')).toBeVisible();
+  await expect(title(page, 'Past workouts')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(shop).toBeFocused();
   // Settings opened over You (its only way in since 11 Dec), then reloaded: Back still goes back to You.

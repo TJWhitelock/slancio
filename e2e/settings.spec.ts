@@ -439,18 +439,17 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   await expect(app.getByRole('radiogroup', { name: 'Workout' })).toBeVisible();
   await page.keyboard.press('Escape');
 
-  // Eat → Meal ideas, Shopping list.
+  // Nutrition: Meal ideas' and the shopping list's addresses open Recipes (the cookbook, 22 Dec; its book icon shows
+  // once an import is live, e2e/recipes.spec.ts).
   await goTab(page, 'Nutrition');
-  await page.locator('#app .topbar').getByRole('button', { name: 'Meal ideas', exact: true }).click();
-  await expect(title(page, 'Meal ideas')).toBeVisible();
-  expect(page.url()).toMatch(/#diet\/ideas$/);
-  await app.getByRole('button', { name: 'Back to Nutrition' }).click();
-  await page.locator('#app .topbar').getByRole('button', { name: 'Shopping list' }).click();
-  await expect(title(page, 'Shopping list')).toBeVisible();
-  expect(page.url()).toMatch(/#diet\/shopping$/);
-  // A reload stays, and Back with nothing behind goes up to Eat.
+  await page.goto('/#diet/ideas');
+  await expect(title(page, 'Recipes')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#diet/recipes');
+  await page.goto('/#diet/shopping');
+  await expect(title(page, 'Recipes')).toBeVisible();
+  // A reload stays, and Back with nothing behind goes up to Nutrition.
   await page.reload();
-  await expect(title(page, 'Shopping list')).toBeVisible();
+  await expect(title(page, 'Recipes')).toBeVisible();
   await app.getByRole('button', { name: 'Back to Nutrition' }).click();
   await expect(title(page, 'Health')).toBeVisible();
   await expect(here(page)).toHaveText('Nutrition');
@@ -497,10 +496,11 @@ test('old addresses and page keys still open the pages, in their new homes', asy
   const page = await open(browser, baseURL, 'oldroutes@example.com');
   for (const [old, now, name, back] of [
     ['#more/programme', '#exercise/programme', 'Your programme', 'Exercise'],
-    ['#more/mealplan', '#diet/ideas', 'Meal ideas', 'Nutrition'],
-    ['#more/shopping', '#diet/shopping', 'Shopping list', 'Nutrition'],
+    // Meal ideas and the shopping list: Recipes since the cookbook (22 Dec).
+    ['#more/mealplan', '#diet/recipes', 'Recipes', 'Nutrition'],
+    ['#more/shopping', '#diet/recipes', 'Recipes', 'Nutrition'],
     ['#gym/programme', '#exercise/programme', 'Your programme', 'Exercise'],
-    ['#food/shopping', '#diet/shopping', 'Shopping list', 'Nutrition'],
+    ['#food/shopping', '#diet/recipes', 'Recipes', 'Nutrition'],
     ['#more/look', '#more/habits', 'Habits', 'Settings'],
     ['#more/data', '#more/data', 'Export and delete', 'Settings'],
   ] as const) {
