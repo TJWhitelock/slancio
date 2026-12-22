@@ -35,7 +35,7 @@ const MACROS = /kcal|calorie|\b\d+ ?g\b|protein (target|a day|line)|of protein|p
 const SCREENS: [string, string, Record<string, unknown>?][] = [
   ['views/Food.tsx', 'Food'],
   ['views/Today.tsx', 'Today'],
-  ['views/settings/diet.tsx', 'DietType'],
+  ['views/settings/areas.tsx', 'NutritionSettings'],
   ['views/settings/meals.tsx', 'Meals'],
   ['views/settings/mealplan.tsx', 'MealPlan'],
   ['components/sheets/gym.tsx', 'MealOptionSheet', { i: 0 }],

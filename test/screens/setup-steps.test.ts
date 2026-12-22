@@ -663,12 +663,11 @@ describe('Settings: one row per area, each opening one page with all its setting
     expect(hb).toContain('>Steps<');
     expect(hb).not.toContain('Activity minutes a week');
     const nu = page('nutrition');
-    for (const x of ['Diet', 'Meals']) expect(nu, x).toContain(`>${x}<`);
+    for (const x of ['Diet', 'Allergies', 'Worth watching']) expect(nu, x).toContain(`>${x}<`);
     // Targets only with Track macros (18 Dec).
     expect(nu).not.toContain('>Protein a day<');
-    // Meal suggestions and preferences are on Diet's page only (one home each).
+    // Food rework (22 Dec): one page; Meal suggestions is off the screens.
     expect(nu).not.toContain('Meal suggestions');
-    expect(page('diettype')).toContain('Meal suggestions');
     const pg = page('programme');
     for (const x of ['Change programme', 'Workouts', 'Rules for every session', 'How long it runs'])
       expect(pg, x).toContain(`>${x}<`);

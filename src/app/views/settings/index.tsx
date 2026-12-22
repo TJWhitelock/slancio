@@ -29,11 +29,9 @@ import { go, openSheet, PAGES, ui } from '../../lib/ui.ts';
 
 import { WorkPage, workValue } from './work.tsx';
 import { Schedule, Weekday } from './schedule.tsx';
-import { MealPrefs } from './mealprefs.tsx';
 import { ProgrammePage } from '../train/Programme.tsx';
 import { ExerciseSettings, exerciseValue, NutritionSettings, nutritionValue } from './areas.tsx';
 import { Workouts } from './workouts.tsx';
-import { Meals } from './meals.tsx';
 import { Look } from './look.tsx';
 import { Track, WeighIns } from './track.tsx';
 import { Data } from './data.tsx';
@@ -62,7 +60,6 @@ import { AdventPage } from '../Advent.tsx';
 import { FriendPage, FriendsPage, NotificationsPage, PostPage } from '../Friends.tsx';
 import { Group, Tile } from './parts.tsx';
 import { StudySet } from './plans.tsx';
-import { DietType } from './diet.tsx';
 import { Cardio, plansValue } from './groups.tsx';
 import { areaOn, fullName, SETUP_AREAS } from '../../lib/areas.ts';
 
@@ -203,8 +200,6 @@ export function More(): ReactNode {
       return <Schedule />;
     case 'weekday':
       return <Weekday />;
-    case 'mealprefs':
-      return <MealPrefs />;
     case 'workouts':
       return <Workouts />;
     case 'programme':
@@ -213,8 +208,6 @@ export function More(): ReactNode {
       return <ExerciseSettings />;
     case 'nutrition':
       return <NutritionSettings />;
-    case 'meals':
-      return <Meals />;
     case 'habits':
       return <Look />;
     case 'track':
@@ -263,8 +256,6 @@ export function More(): ReactNode {
       return <Cardio />;
     case 'studyset':
       return <StudySet />;
-    case 'diettype':
-      return <DietType />;
     case 'work':
       return <WorkPage />;
     case 'split':
