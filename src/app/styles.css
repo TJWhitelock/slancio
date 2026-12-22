@@ -194,6 +194,16 @@ label.f,div.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t-cap);
   .daysbox .seg.days button{min-height:44px}
   .daysbox .seg.days button.on{background:var(--surface);box-shadow:var(--e1)}
 }
+/* Any other choices in a settings group or a You view: one per row when their words no longer fit side by side (200%
+   text; in em, so it follows the text size), 44px each, the chosen one filled rather than a sliding thumb. */
+.sgroup,.youpanel{container:segs / inline-size}
+@container segs (max-width:12em){
+  /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
+  .seg{grid-template-columns:minmax(0,1fr) !important;gap:4px}
+  .seg.thumb::before,.seg button::after{display:none}
+  .seg button{min-height:var(--tap)}
+  .seg button.on{background:var(--surface);box-shadow:var(--e1)}
+}
 /* Five short choices (Progress's macro): tighter, so "Calories" fits a fifth of a phone's width. */
 .seg.sm button{padding:var(--s2) 2px;font-size:var(--t-cap)}
 .seg:not(.thumb) button.on{background:var(--surface)}
