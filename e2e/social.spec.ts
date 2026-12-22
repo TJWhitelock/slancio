@@ -5,7 +5,7 @@
 // Made-up people only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { openFriendsSettings } from './shell.ts';
+import { said, openFriendsSettings } from './shell.ts';
 
 /** Signs in as `user` (letters only, @example.com) on a phone with the test plan, its Slancio name set to `name`. */
 async function open(
@@ -83,7 +83,6 @@ async function search(page: Page, q: string): Promise<void> {
   await box.fill('');
   await box.fill(q);
 }
-const toast = (page: Page) => page.locator('#toast');
 
 test('choose handles, find each other, ask, cancel, ask again, the dot, approve, a profile, unfollow', {
   tag: '@smoke',
@@ -167,7 +166,7 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   await toFollowers(b);
   await expect(app(b).getByRole('heading', { name: 'Requests' })).toBeVisible();
   await app(b).getByRole('button', { name: 'Approve Alex' }).click();
-  await expect(toast(b)).toContainText('Alex now follows you');
+  await expect(said(b)).toContainText('Alex now follows you');
   await expect(followers(b, 1)).toBeVisible();
   await expect(app(b).getByRole('heading', { name: 'Requests' })).toHaveCount(0);
   await app(b).getByRole('button', { name: 'Back to Feed' }).click();
@@ -180,7 +179,7 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   await expect(following(a, 1)).toBeVisible();
   await app(a).getByRole('button', { name: 'More for Sam' }).click();
   await sheet(a).getByRole('button', { name: 'Unfollow' }).click();
-  await expect(toast(a)).toContainText('You no longer follow Sam');
+  await expect(said(a)).toContainText('You no longer follow Sam');
   await expect(following(a, 0)).toBeVisible();
   await expect(app(a).getByText('You don’t follow anyone yet.', { exact: false })).toBeVisible();
   // No email address anywhere on either screen.
@@ -219,7 +218,7 @@ test('remove a follower, block (they aren’t told and can’t find you), and un
     .getByRole('button', { name: /^Remove follower/ })
     .click();
   expect((await removing).postDataJSON()).toEqual({ handle: 'sc_jo', since: expect.any(Number) });
-  await expect(toast(c)).toContainText('Jo no longer follows you');
+  await expect(said(c)).toContainText('Jo no longer follows you');
   await expect(followers(c, 0)).toBeVisible();
   await toFriends(d);
   await expect(following(d, 0)).toBeVisible();
@@ -231,7 +230,7 @@ test('remove a follower, block (they aren’t told and can’t find you), and un
     .getByRole('button', { name: /^Block/ })
     .click();
   expect((await blocking).postDataJSON()).toEqual({ handle: 'sc_jo', since: expect.any(Number) });
-  await expect(toast(c)).toContainText('Blocked Jo');
+  await expect(said(c)).toContainText('Blocked Jo');
   await expect(followers(c, 0)).toBeVisible();
   // Jo isn't told: Kim simply can't be found any more.
   await toFriends(d);
@@ -244,7 +243,7 @@ test('remove a follower, block (they aren’t told and can’t find you), and un
   await openFriendsSettings(c);
   await expect(sheet(c).getByRole('heading', { name: 'Blocked' })).toBeVisible();
   await sheet(c).getByRole('button', { name: 'Unblock Jo' }).click();
-  await expect(toast(c)).toContainText('Unblocked Jo');
+  await expect(said(c)).toContainText('Unblocked Jo');
   await expect(sheet(c).getByRole('heading', { name: 'Blocked' })).toHaveCount(0);
   await search(d, 'sc_k');
   await expect(d.getByRole('button', { name: 'Request to follow Kim' })).toBeVisible();

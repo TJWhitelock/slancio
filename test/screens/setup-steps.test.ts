@@ -28,7 +28,18 @@ import { commit } from '../../src/app/lib/changes/dated.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { buildPlan, chosenAreas, defaultAnswers, plannerFrom, plannerSchedule } from '../../src/app/lib/setup.ts';
 import { plansOn, studyPlans } from '../../src/app/lib/studyplans.ts';
-import { followHash, hashOf, openDay, PAGES, parseHash, runUndo, setUi, toastMsg, ui } from '../../src/app/lib/ui.ts';
+import {
+  closeToast,
+  followHash,
+  hashOf,
+  openDay,
+  PAGES,
+  parseHash,
+  runUndo,
+  setUi,
+  toastMsg,
+  ui,
+} from '../../src/app/lib/ui.ts';
 import { carryForward, FMT, unknownTo } from '../../src/shared/model/carry.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
@@ -693,10 +704,12 @@ describe('Settings: one row per area, each opening one page with all its setting
     expect(PAGES.goals).toBeUndefined();
   });
   it('changes the diet type from its page, from today', () => {
+    closeToast();
     A.setDietType('pescatarian');
     expect(cfg().settings.diet).toBe('pescatarian');
-    expect(toastMsg).toBe('Diet: Pescatarian');
-    runUndo();
+    // The radio shows it, and a tap on the old one puts it back: no message (toast plan Q3).
+    expect(toastMsg).toBe('');
+    A.setDietType('vegetarian');
     expect(cfg().settings.diet).toBe('vegetarian');
   });
 });

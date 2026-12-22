@@ -61,7 +61,9 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
   // Nutrition: every diet setting on one page (food rework, 22 Dec): the diet type, from today; the row shows it after.
   await app.getByRole('button', { name: /^Nutrition/ }).tap();
   await app.getByRole('radio', { name: 'Pescatarian' }).tap();
-  await expect(page.locator('#toast')).toContainText('Diet: Pescatarian');
+  // The radio shows it, and a tap on the old one puts it back: no message (toast plan Q3).
+  await expect(app.getByRole('radio', { name: 'Pescatarian' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#toast.on')).toHaveCount(0);
   // No Meal suggestions switch any more, and no Diet or Meals rows: they are this page.
   await expect(app.getByRole('switch', { name: /^Meal suggestions/ })).toHaveCount(0);
   await expect(app.getByRole('button', { name: /^Diet, / })).toHaveCount(0);

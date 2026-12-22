@@ -3,7 +3,7 @@
 // timer, days gone by unchanged, and the names a screen reader hears. Made-up data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixtureLogs, seed } from './fixture.ts';
-import { lastWeek, openSettings, toTab, here } from './shell.ts';
+import { said, lastWeek, openSettings, toTab, here } from './shell.ts';
 import { pickDate, pickTime, timeField } from './pick.ts';
 
 /** This week's Monday plus `dayOffset` days at a time: the fixture has study from 19:30 to 20:30 on weekdays. */
@@ -55,7 +55,7 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
   await expect(sheet(page)).not.toContainText('Changes apply from today.');
   await sheet(page).getByRole('button', { name: 'Add', exact: true }).tap();
   await expect(sheet(page)).toHaveCount(0);
-  await expect(page.locator('#toast')).toContainText('Study plan added');
+  await expect(said(page)).toContainText('Study plan added');
   const spanish = plans.locator('.plancard', { hasText: 'Spanish' });
   await expect(spanish).toContainText('Daily · 30 min · no exam');
   await expect(spanish).toContainText('0 of 30 min today');
@@ -129,7 +129,7 @@ test('Log time: inside a block it adds to it, outside it is a session of its own
   await expect(sheet(page).getByRole('button', { name: 'Log', exact: true })).toBeDisabled();
   await sheet(page).getByLabel('Minutes', { exact: true }).fill('45');
   await sheet(page).getByRole('button', { name: 'Log', exact: true }).tap();
-  await expect(page.locator('#toast')).toContainText('Logged 45 min of study');
+  await expect(said(page)).toContainText('Logged 45 min of study');
   const block = today.locator('li.row', { hasText: '19:30' });
   await expect(block.locator('button.rowbtn')).toHaveAttribute('aria-pressed', 'true');
   await expect(block).toContainText('Studied 45 min · 20:15–21:00');
@@ -218,14 +218,14 @@ test('pausing a plan: no target or study proposed, Paused on Study, and picked u
   await expect(sheet(page)).toContainText('No target, pace or reminders while it’s paused.');
   expect((await pause.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   await pause.tap();
-  await expect(page.locator('#toast')).toContainText('Plan paused');
+  await expect(said(page)).toContainText('Plan paused');
   await page.keyboard.press('Escape');
   const paused = page.getByRole('button', { name: /^Practice Exam, paused, edit plan$/ });
   await expect(paused).toContainText('Paused');
-  // Picked up again from the same sheet, with Undo on the way.
+  // Picked up again from the same sheet.
   await paused.tap();
   await sheet(page).getByRole('button', { name: 'Pick this plan up again' }).tap();
-  await expect(page.locator('#toast')).toContainText('Plan picked up again');
+  await expect(said(page)).toContainText('Plan picked up again');
   await page.keyboard.press('Escape');
   await expect(card).toBeVisible();
   await page.context().close();

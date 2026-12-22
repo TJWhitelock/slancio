@@ -574,14 +574,17 @@ describe('logging study: blocks are windows, sessions keep their real times', ()
     setNow(D(1), '09:00');
     expect(S.logStudy(MON, 60, '23:30', 'sp').ok).toBe(true);
     expect(readDay(MON).extra?.[1]).toMatchObject({ s: '23:30', e: '00:30', mins: 60 });
-    // The action logs on the day shown, with Undo.
+    // The action logs on the day shown; the new row is there to see, so it is read out (toast plan, 22 Dec), and it
+    // can be removed as any added row is, with Undo.
     setNow(MON, '22:00');
     U.setUi({ date: MON });
     expect(A.logStudy(20, '07:00', 'sp')).toBe(true);
     expect(readDay(MON).extra).toHaveLength(3);
-    expect(U.toastMsg).toBe('Logged 20 min of study');
-    U.runUndo();
+    expect(U.saidMsg).toBe('Logged 20 min of study');
+    A.removeExtra(readDay(MON).extra?.[2]?.id ?? '');
     expect(readDay(MON).extra).toHaveLength(2);
+    U.runUndo();
+    expect(readDay(MON).extra).toHaveLength(3);
   });
 
   it('a full day takes no new session, and words for what happened', () => {

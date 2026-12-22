@@ -3,6 +3,7 @@
 // the bell, Feed and Home. Escape or a tap outside closes it. Feed itself is just the posts. Made-up people.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
+import { said } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, name: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -92,7 +93,7 @@ test('a request in Notifications: the dots, shaded as new, Approve there, and se
   await expect(list.locator('li:not(:has(.ntic))')).toHaveCount(1);
   await expect(list.locator('li.new')).toHaveCount(0);
   await list.getByRole('button', { name: 'Approve Sam' }).click();
-  await expect(a.locator('#toast')).toContainText('Sam now follows you');
+  await expect(said(a)).toContainText('Sam now follows you');
   // Nothing from Friends (in December the Advent door can be here too: the bell holds it, 16 Dec).
   await expect(app(a).locator('.empty[aria-busy]')).toHaveCount(0);
   await expect(app(a).getByText(/wants to follow you|New kudos|New comment/)).toHaveCount(0);

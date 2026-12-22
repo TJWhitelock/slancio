@@ -5,6 +5,7 @@ import { pickTime } from './pick.ts';
 import { test, expect, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
 import { fixturePlan, MARK, seed } from './fixture.ts';
 import {
+  said,
   addToToday,
   closeSettings,
   swapWorkout,
@@ -726,16 +727,18 @@ test('Undo can be reached and kept: Ctrl+Z, a pause while focused, and Tab from 
   await expect(undo).toHaveAttribute('aria-keyshortcuts', 'Control+Z Meta+Z');
   await page.keyboard.press('Control+z');
   await expect(page.locator('ul.timeline li.row', { hasText: 'Undo by keys' })).toHaveCount(1);
-  // A new message while the pointer rests on the old one is held too.
+  // A message the pointer rests on is held past its 7 s; Ctrl+Z then puts the row back, and the message goes, as the
+  // row is there again: "Put back" is read out only (toast plan, 22 Dec).
   await remove('Undo by keys');
   const tb = await page.locator('#toast').boundingBox();
   if (!tb) throw new Error('no toast');
-  // The middle, which stays under the pointer when the message changes width.
   await page.mouse.move(tb.x + tb.width / 2, tb.y + tb.height / 2);
+  await page.waitForTimeout(7600);
+  await expect(page.locator('#toast.on')).toHaveCount(1);
   await page.keyboard.press('Control+z');
-  await expect(page.locator('#toast')).toHaveText('Put back');
-  await page.waitForTimeout(4600);
-  await expect(page.locator('#toast.on')).toHaveText('Put back');
+  await expect(page.locator('ul.timeline li.row', { hasText: 'Undo by keys' })).toHaveCount(1);
+  await expect(page.locator('#toast.on')).toHaveCount(0);
+  await expect(said(page)).toHaveText('Put back');
   await page.mouse.move(5, 5);
   // Ctrl+Z inside a box being typed in undoes the typing, not the last change.
   await remove('Undo by keys');

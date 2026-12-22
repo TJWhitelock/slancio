@@ -174,10 +174,10 @@ test('a Meditate habit: techniques from its menu, steps first, breathing counts,
   await expect(sheet).toContainText('Stopped in the first minute.');
   await expect(sheet.getByRole('button', { name: /^Not for me right now/ })).toHaveCount(0);
   await sheet.getByRole('button', { name: 'Close', exact: true }).tap();
-  // From the row's menu: paused, said in a short toast.
+  // From the row's menu: paused, said in a short toast (shortened, 22 Dec).
   await menu.tap();
   await sheet.getByRole('button', { name: /^Not for me right now/ }).tap();
-  await expect(page.locator('#toast')).toContainText('Meditate and its reminder are paused.');
+  await expect(page.locator('#toast')).toContainText('Meditate paused');
   await expect(sheet).toHaveCount(0);
   await page.screenshot({ path: 'test-results/med-paused-toast.png' });
   const box = await page.locator('#toast').boundingBox();

@@ -3,7 +3,7 @@
 import { deflateSync } from 'node:zlib';
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { openFriendsSettings, openYou } from './shell.ts';
+import { said, openFriendsSettings, openYou } from './shell.ts';
 
 /** Signs in as `user` (letters only, @example.com) on a phone with the test plan, its Slancio name set to `name`. */
 async function open(
@@ -67,7 +67,6 @@ async function search(page: Page, q: string): Promise<void> {
   await box.fill('');
   await box.fill(q);
 }
-const toast = (page: Page) => page.locator('#toast');
 
 /** A photo as a phone would have it: a PNG, wider than tall (the app takes its middle square). */
 function photo(w = 400, h = 300): Buffer {
@@ -116,7 +115,7 @@ test('a profile picture: chosen from a photo, made small and square, seen by oth
   const sent = a.waitForRequest((r) => r.method() === 'PUT' && new URL(r.url()).pathname === '/api/social/pic');
   await sheet(a).getByLabel('Choose a photo').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: photo() });
   const req = await sent;
-  await expect(toast(a)).toContainText('Profile picture saved');
+  await expect(said(a)).toContainText('Profile picture saved');
   // What went: a 192-pixel JPEG and nothing else (no EXIF or other metadata).
   const img = Buffer.from(JSON.parse(req.postData() ?? '{}').img, 'base64');
   expect([...img.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
@@ -140,7 +139,7 @@ test('a profile picture: chosen from a photo, made small and square, seen by oth
   // Removed: the letter again.
   await openFriendsSettings(a);
   await sheet(a).getByRole('button', { name: 'Remove' }).click();
-  await expect(toast(a)).toContainText('Profile picture removed');
+  await expect(said(a)).toContainText('Profile picture removed');
   await expect(sheet(a).getByLabel('Choose a photo')).toBeAttached();
   // By keyboard, the hidden picker shows its focus on its button.
   const pick = sheet(a).locator('.picrow label.btn');

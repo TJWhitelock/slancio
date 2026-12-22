@@ -103,14 +103,15 @@ describe('the diet type picker', () => {
     // Today's ideas may now have meat or fish; Tuesday's never.
     expect(pool(WED).length).toBeGreaterThan(0);
     expect(pool(TUE)).toEqual([]);
-    expect(toastMsg).toBe('Diet: Anything');
-    runUndo();
+    // The radio shows it, and a tap on the old one puts it back: no message (toast plan Q3).
+    expect(toastMsg).toBe('');
+    A.setDietType('vegetarian');
     expect(dietNow(cfg())).toBe('vegetarian');
     expect(pool(WED)).toEqual([]);
   });
-  it('picking a diet keeps the meal preferences’ diet in step, with Undo (no silent save)', () => {
+  it('picking a diet keeps the meal preferences’ diet in step, saved on the tap with no Undo bar', () => {
     A.setDietType('vegan');
-    expect(toastUndo).not.toBeNull();
+    expect(toastUndo).toBeNull();
     expect(cfg().settings.mealPrefs.diet).toBe('vegan');
   });
 });

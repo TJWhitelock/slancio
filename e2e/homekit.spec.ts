@@ -3,7 +3,7 @@
 // listed; one Move up accepted; Home workout today asked once. Made-up people only.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { aboutYou, goTab, lastWeek, setupFlow, toPage } from './shell.ts';
+import { said, aboutYou, goTab, lastWeek, setupFlow, toPage } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string, w = 390, h = 844): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
@@ -138,7 +138,7 @@ test('Settings: changing what you have at home lists what changes, then Save reb
     /exercises? change: .*Dumbbell floor press.* Your own swaps go\./,
   );
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(toast(page)).toContainText('Saved. Your workouts are built from it.');
+  await expect(toast(page)).toContainText('Saved. Workouts rebuilt');
   await expect(row).toContainText('Dumbbells');
   await toast(page).getByRole('button', { name: 'Undo' }).click();
   await expect(row).toContainText('Dumbbells, Bench');
@@ -188,6 +188,8 @@ test('Home workout today asks what you have the first time, then shows the home 
     .getByRole('button', { name: 'Nothing' })
     .click();
   await sheet.getByRole('button', { name: 'Start at home' }).click();
-  await expect(toast(page)).toContainText('Home version today');
+  // The same row puts it back, so no Undo bar (toast plan Q3); the sheet closes, so it is read out.
+  await expect(said(page)).toContainText('Home version today');
+  await expect(page.locator('#toast.on')).toHaveCount(0);
   await expect(page.locator('#app, .wex, body').first()).toContainText(/push-up|squat|lunge|towel row hold/i);
 });

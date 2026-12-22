@@ -3,7 +3,7 @@
 // people only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { again, fixturePlan, seed, who } from './fixture.ts';
-import { openFriendsSettings, toWorkout } from './shell.ts';
+import { said, openFriendsSettings, toWorkout } from './shell.ts';
 
 async function open(
   browser: Browser,
@@ -71,7 +71,7 @@ async function follow(a: Page, b: Page, bHandle: string, bName: string, aName: s
   await app(b)
     .getByRole('button', { name: `Approve ${aName}` })
     .click();
-  await expect(toast(b)).toContainText(`${aName} now follows you`);
+  await expect(said(b)).toContainText(`${aName} now follows you`);
 }
 /** Friends settings → What I share. */
 async function whatIShare(page: Page): Promise<void> {
@@ -117,7 +117,7 @@ async function samWorkedOut(
   // Every switch starts off (ranked list 12, 17 Dec): finished workouts on, for the feed.
   await sheet(b).getByRole('switch', { name: 'Finished workouts' }).click();
   await sheet(b).getByRole('button', { name: 'Save' }).click();
-  await expect(toast(b)).toContainText('Saved');
+  await expect(said(b)).toContainText('Saved');
   await finishAWorkout(b);
   return { a, b };
 }
@@ -181,7 +181,7 @@ test('the feed: a follower sees a finished workout, gives kudos and comments; th
   await sheet(b)
     .getByRole('button', { name: /^Delete comment/ })
     .click();
-  await expect(toast(b)).toContainText('Comment deleted');
+  await expect(said(b)).toContainText('Comment deleted');
   await expect(app(b).getByText('No comments yet.')).toBeVisible();
   await a.context().close();
   await b.context().close();
@@ -217,7 +217,7 @@ test('deleting your own post: “···” on it, Delete post, gone for you and 
   await sheet(b)
     .getByRole('button', { name: /^Delete post/ })
     .click();
-  await expect(toast(b)).toContainText('Post deleted');
+  await expect(said(b)).toContainText('Post deleted');
   await expect(b).toHaveURL(/#feed$/);
   await expect(app(b).getByRole('article', { name: /^You: Finished / })).toHaveCount(0);
   // Opening the app again sends the card again: the post doesn't come back.

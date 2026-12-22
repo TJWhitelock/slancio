@@ -20,7 +20,7 @@ import { loadRecipeStatus, recipeStatus } from '../../src/app/lib/recipestatus.t
 import { logItOn } from '../../src/app/lib/recipes.ts';
 import { _rereadRecipesForTest, keepRecipe, recipeLog } from '../../src/app/lib/recipestore.ts';
 import { IDEAS } from '../../src/app/lib/storage.ts';
-import { parseHash, runUndo, setUi, toastMsg, ui } from '../../src/app/lib/ui.ts';
+import { closeToast, parseHash, runUndo, saidMsg, setUi, toastMsg, ui } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { RECIPE_WORDS } from '../../src/shared/recipes/words.ts';
@@ -229,8 +229,10 @@ describe('Log it: what it logs', () => {
     // Fibre is only "at least" for this bowl: not logged as a figure it isn't.
     expect(m?.fi).toBeUndefined();
     expect(readDay(TUE).meals?.lunch).toBeUndefined();
-    expect(toastMsg).toBe('Logged: Test bowl, every unit');
-    runUndo();
+    // The tick shows it: read out, no message (toast plan, 22 Dec). It comes off as any logged meal does.
+    expect([toastMsg, saidMsg]).toEqual(['', 'Logged: Test bowl, every unit']);
+    setUi({ date: WED });
+    A.unlogMeal('lunch');
     expect(readDay(WED).meals?.lunch).toBeUndefined();
   });
   it('Tick it’s done: the meal is done, with the recipe’s name and no figures', () => {
@@ -284,10 +286,12 @@ describe('Log it: the meal it replaces is checked again when it logs', () => {
     const idea = recipeLog(R, 90);
     if (!idea) throw new Error('no size');
     vi.setSystemTime(new Date(`${THU}T00:05:00`));
+    closeToast();
     expect(A.logRecipe('dinner', idea, 'Made-up omelette')).toBe(true);
     expect(readDay(THU).meals?.dinner?.n).toBe('Test bowl, every unit');
     expect(readDay(WED).meals?.dinner?.n).toBe('Made-up omelette');
-    expect(toastMsg).toBe('Logged: Test bowl, every unit');
+    // Nothing replaced, so no "in place of" message with Undo: only read out.
+    expect([toastMsg, saidMsg]).toEqual(['', 'Logged: Test bowl, every unit']);
   });
 });
 

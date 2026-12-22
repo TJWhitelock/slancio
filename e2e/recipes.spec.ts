@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { main } from '../scripts/recipe-import.ts';
 import { fixturePlan, seed } from './fixture.ts';
+import { said } from './shell.ts';
 
 test.use({ actionTimeout: 15_000 });
 
@@ -472,7 +473,8 @@ test('Log it, Track macros: today’s meal, its figures, what it replaces, then 
   await expect(sheet(page).getByText(`Today’s lunch: ${kcal} kcal · `)).toBeVisible();
   await expect(sheet(page).getByText(/^Replaces/)).toHaveCount(0);
   await sheet(page).getByRole('button', { name: 'Log as today’s lunch' }).click();
-  await expect(page.locator('#toast')).toContainText('Logged: Test bowl, every unit');
+  // Nothing replaced: the tick is the confirmation, read out only (toast plan, 22 Dec).
+  await expect(said(page)).toContainText('Logged: Test bowl, every unit');
   await page.goto('/#diet');
   await expect(mealRow(page, 'Lunch')).toContainText('Test bowl, every unit');
   await expect(mealRow(page, 'Lunch')).toContainText(`${kcal} kcal`);
@@ -509,7 +511,7 @@ test('Log it, Tick it’s done, 3 a day: the book icon, no Snack, no figures; th
   await expect(s.getByText(/kcal|protein/)).toHaveCount(0);
   await view(page, '18-tick-log-it-sheet');
   await s.getByRole('button', { name: 'Log as today’s dinner' }).click();
-  await expect(page.locator('#toast')).toContainText('Logged: Test bowl, every unit');
+  await expect(said(page)).toContainText('Logged: Test bowl, every unit');
   await page.goto('/#diet');
   const row = page.locator('#app .row.meal.done').filter({ hasText: 'Dinner' });
   await expect(row).toContainText('Test bowl, every unit');

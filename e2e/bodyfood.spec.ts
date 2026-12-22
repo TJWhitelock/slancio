@@ -2,7 +2,7 @@
 // meals first with protein up front; quick protein adds; and one weigh-in sheet used from Today and Progress.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { closeSettings, openSettings, toTab, toTrends, weighFromYou, weighToday, firstRun } from './shell.ts';
+import { said, closeSettings, openSettings, toTab, toTrends, weighFromYou, weighToday, firstRun } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, macros = false): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -192,10 +192,9 @@ test('Eat puts the meals first, protein up front, and the rest of the macros on 
   await page.getByRole('button', { name: '+20 g protein' }).click();
   await expect(p).not.toHaveText(before);
   await expect(p).toHaveText(/^20 of /);
-  // It says so, with Undo, which takes it off again.
-  await expect(page.locator('#toast')).toContainText('Added 20 g protein');
-  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
-  await expect(p).toHaveText(before);
+  // The total moving is the confirmation: no message (toast plan, 22 Dec); a screen reader hears it.
+  await expect(said(page)).toContainText('Added 20 g protein');
+  await expect(page.locator('#toast.on')).toHaveCount(0);
   await page.context().close();
 });
 

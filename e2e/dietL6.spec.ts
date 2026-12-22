@@ -60,14 +60,15 @@ test('Settings › Nutrition: the diet with Undo, allergies, protein only on "Us
   await expect(watch).toContainText('B12');
   await expect(watch).not.toContainText('Calcium');
 
-  // Vegan from today, then Undo: the focus comes back to the diet in use.
+  // Vegan from today: the radio shows it, with no message, and a tap on Vegetarian puts it back (toast plan Q3).
   await diet.getByRole('radio', { name: 'Vegan' }).tap();
-  await expect(page.locator('#toast')).toContainText('Diet: Vegan');
   await expect(diet.getByRole('radio', { name: 'Vegan' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#toast.on')).toHaveCount(0);
   await expect(watch).toContainText('Calcium');
   await expect(watch).not.toContainText(/GP|pharmacist/);
-  await undo(page).tap();
+  await diet.getByRole('radio', { name: 'Vegetarian' }).tap();
   await expect(diet.getByRole('radio', { name: 'Vegetarian' })).toHaveAttribute('aria-checked', 'true');
+  await expect(watch).not.toContainText('Calcium');
   await expect(diet.getByRole('radio', { name: 'Vegetarian' })).toBeFocused();
 
   // Protein: a suggestion beside the target, used only on "Use it", with Undo.

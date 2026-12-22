@@ -4,7 +4,7 @@
 // now), shown on the Exercise tab once ticked. Made-up data only.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { lastWeek, openSettings, toTab } from './shell.ts';
+import { said, lastWeek, openSettings, toTab } from './shell.ts';
 import { pickChoice, pickTime, timeField } from './pick.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
@@ -140,7 +140,7 @@ test('the cardio sheet: the planned time only as a hint, never later than now, a
   await sheet(page).getByRole('radiogroup', { name: 'Kind of session' }).getByRole('radio', { name: 'Long' }).tap();
   await sheet(page).getByLabel('Distance in km (optional)').fill('10');
   await sheet(page).getByRole('button', { name: 'Save' }).tap();
-  await expect(page.locator('#toast')).toContainText('Fixed session added');
+  await expect(said(page)).toContainText('Fixed session added');
   await page.getByRole('button', { name: 'Back to Cardio plan' }).click();
   await expect(app(page).locator('.navbar h1')).toHaveText('Cardio plan');
   await page.getByRole('button', { name: 'Back to Exercise' }).click();

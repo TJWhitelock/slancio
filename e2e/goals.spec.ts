@@ -4,7 +4,7 @@
 // target() no longer raising weights by itself; the end of a dated goal; and past days unchanged by goal changes.
 import { test, expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { lastWeek, goTab, openNotices, firstRun, switchOn } from './shell.ts';
+import { said, lastWeek, goTab, openNotices, firstRun, switchOn } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
@@ -76,17 +76,19 @@ test('goals: ongoing by default; Settings → Goals makes training dated and bac
   await expect(page.getByRole('heading', { level: 1, name: 'Your programme' })).toBeVisible();
   const training = app(page).getByRole('radiogroup', { name: 'How long it runs' });
   await expect(training.getByRole('radio', { name: 'Ongoing' })).toHaveAttribute('aria-checked', 'true');
-  // Dated: 12 weeks from this week, with Undo.
+  // Dated: 12 weeks from this week. The choice shows on the page, so it is read out with no message (toast plan,
+  // 22 Dec); a tap on Ongoing puts it back.
   await training.getByRole('radio', { name: '12 weeks' }).click();
-  await expect(toast(page)).toContainText('Training: 12 weeks');
+  await expect(said(page)).toContainText('Training: 12 weeks');
+  await expect(page.locator('#toast.on')).toHaveCount(0);
   await expect(app(page)).toContainText('Today: Week 1 of 12.');
-  await undo(page);
+  await training.getByRole('radio', { name: 'Ongoing' }).click();
   await expect(training.getByRole('radio', { name: 'Ongoing' })).toHaveAttribute('aria-checked', 'true');
   await training.getByRole('radio', { name: '12 weeks' }).click();
   await expect(app(page)).toContainText('Today: Week 1 of 12.');
   // Back to ongoing loses nothing: the dated goal can be brought back.
   await training.getByRole('radio', { name: 'Ongoing' }).click();
-  await expect(toast(page)).toContainText('Training: ongoing');
+  await expect(said(page)).toContainText('Training: ongoing');
   await app(page)
     .getByRole('button', { name: /^Back to your end date/ })
     .click();
@@ -129,11 +131,13 @@ test('a plan from before goals: the one-off note, and "Keep my end date" gives t
   await expect(await lineOn(page, 'exercise')).toContainText(/Today: Week 3 of 26\b/);
   await page.goto('/#exercise');
   await expect(page.locator('.traincard')).toContainText('Block 1');
-  // Undo brings the note back.
+  // Ongoing, then "Back to your end date" brings the dated goal back as it was.
   await page.goto('/#today');
   await page.goto('/#exercise/programme');
   await page.getByRole('radiogroup', { name: 'How long it runs' }).getByRole('radio', { name: 'Ongoing' }).click();
-  await undo(page);
+  await app(page)
+    .getByRole('button', { name: /^Back to your end date/ })
+    .click();
   await expect(await lineOn(page, 'exercise')).toContainText(/Today: Week 3 of 26\b/);
   await page.context().close();
 });
@@ -415,7 +419,7 @@ test('workout mode has no "This hurts": "Swap this exercise" swaps it today only
   // Owner, 21 Dec: the row went; swapping is up to the person.
   await expect(sheet(page).getByRole('button', { name: /This hurts/ })).toHaveCount(0);
   await expect(sheet(page)).not.toContainText(/hurt/i);
-  // Today only, with Undo.
+  // Today only: the exercise on screen changes, so it is read out with no message (toast plan, 22 Dec).
   await sheet(page)
     .getByRole('button', { name: /^Swap this exercise/ })
     .click();
@@ -424,11 +428,10 @@ test('workout mode has no "This hurts": "Swap this exercise" swaps it today only
   await first.click();
   await sheet(page).getByRole('button', { name: 'Today only' }).click();
   await expect(sheet(page)).toHaveCount(0);
-  await expect(toast(page)).toContainText(`Swapped for ${today} today`);
+  await expect(said(page)).toContainText(`Swapped for ${today} today`);
+  await expect(page.locator('#toast.on')).toHaveCount(0);
   await expect(page.locator('#wex-h')).toHaveText(today);
-  await undo(page);
-  await expect(page.locator('#wex-h')).toHaveText(name);
-  // From now on: the plan's workout changes, with Undo.
+  // From now on (from the swap of today, which it replaces): the plan's workout changes, with Undo.
   await more();
   await sheet(page)
     .getByRole('button', { name: /^Swap this exercise/ })
@@ -442,7 +445,8 @@ test('workout mode has no "This hurts": "Swap this exercise" swaps it today only
   await expect(page.locator('#wex-h')).toHaveText(kept);
   await page.goto('/#more/workouts');
   await expect(app(page)).toContainText(kept);
-  await expect(app(page)).not.toContainText(name);
+  // Not as a name of its own (the one kept can begin with the same words).
+  await expect(app(page).getByText(name, { exact: true })).toHaveCount(0);
   await page.context().close();
 });
 
