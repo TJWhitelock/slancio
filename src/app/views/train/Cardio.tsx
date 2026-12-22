@@ -38,7 +38,7 @@ import {
   runWalkDays,
 } from '../../lib/exercise.ts';
 import { legsDays } from '../../../shared/model/exerciseplan.ts';
-import { lighterWords, runsStartText } from '../../lib/cardiowords.ts';
+import { hardSteps, lighterWords, runsStartText } from '../../lib/cardiowords.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
 import { closeSheet, go, openSheet } from '../../lib/ui.ts';
@@ -76,6 +76,8 @@ import {
   recentWords,
   WALK_RATIOS,
   walksOn,
+  walkFlip,
+  eventWord,
 } from '../../../shared/model/goalplan.ts';
 import { blockText, doneOnStage, LAST_STAGE, stageName, toStage } from '../../../shared/model/runwalk.ts';
 
@@ -115,7 +117,7 @@ export function plannedTitle(
   s: Pick<CardioSession, 'id' | 'act' | 'type' | 'cls' | 'km' | 'mins' | 'rw'>,
   own: boolean,
 ): string {
-  if (s.id === 'race') return 'Race day';
+  if (s.id === 'race') return s.act === 'run' ? 'Race day' : 'Event day';
   return own && s.id[0] !== 'g' ? ownTitle(s) : sessionTitle(s);
 }
 /** "3 runs a week, plus spin": the plan in one line (fixed classes said apart). */
@@ -396,7 +398,7 @@ function GoalPlanPage({
             : ''}
         </p>
         {lastLegs ? (
-          <p className="m0 lastlegs">{`Last leg session before your race: ${dayFull(dow(lastLegs))} ${fmtS(lastLegs)}.`}</p>
+          <p className="m0 lastlegs">{`Last leg session before your ${eventWord(g)}: ${dayFull(dow(lastLegs))} ${fmtS(lastLegs)}.`}</p>
         ) : null}
       </section>
       <section className="sgroup" aria-labelledby="cp-week">
@@ -545,6 +547,9 @@ function GoalPlanPage({
   );
 }
 
+/** Review of 6b: whether a suggested or own week has a hard session that lists its steps (the switches show only
+ *  then; a goal plan asks the same of its weeks). */
+const stepsIn = (ss: readonly Planned[] | undefined): boolean => !!ss?.some((s) => hardSteps(s, undefined) != null);
 /**
  * Race plans 6b, G (mockup 8, Recommended): "Steps in hard sessions", two switches (both on to start) that hide the
  * easy start with its pick-ups, or the easy minutes after, on a hard session's sheet.
@@ -622,10 +627,8 @@ function WalkBreaks({
       <SwitchRow
         on={on}
         title="Walk breaks in long runs"
-        flip={() => {
-          const { walk: _w, wr: _r, ...rest } = g;
-          save({ ...p, goal: on ? rest : { ...rest, wr: [9, 1] } }, on ? 'Walk breaks off' : 'Walk breaks on');
-        }}
+        // Review of 6b: off on a walk-break finish plan keeps it without hard sessions (walkFlip).
+        flip={() => save({ ...p, goal: walkFlip(g) }, on ? 'Walk breaks off' : 'Walk breaks on')}
       />
       {on ? (
         <RowBtn
@@ -774,6 +777,8 @@ export function CardioPlanPage(): ReactNode {
             Add a session
           </button>
         </section>
+        {/* Review of 6b: your own week's hard sessions list their steps too, so it has the switches. */}
+        {stepsIn(all) ? <StepsSection p={p} save={save} /> : null}
         <section className="sgroup" aria-labelledby="cp-setup">
           <h2 className="sect" id="cp-setup">
             Set-up
@@ -861,7 +866,7 @@ export function CardioPlanPage(): ReactNode {
           <CardList all={cards} first={3} after="cp-setup" />
         </section>
       ) : null}
-      {p.easyOnly ? null : <StepsSection p={p} save={save} />}
+      {p.easyOnly || !stepsIn(week?.sessions) ? null : <StepsSection p={p} save={save} />}
       <section className="sgroup" aria-labelledby="cp-setup">
         <h2 className="sect" id="cp-setup">
           Set-up

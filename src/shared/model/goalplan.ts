@@ -83,6 +83,9 @@ export interface Goal {
   /** Race plans 6b, F2 ("Walk breaks in long runs", a switch on any run plan): the long run's run and walk minutes, 9
    *  and 1 to start. A plan with `walk` has walk breaks too, at `wr` or 9 and 1. Format 29. */
   wr?: WalkRatio;
+  /** Review of 6b: a walk-break finish plan (`walk`) with "Walk breaks in long runs" switched off. Its long runs have
+   *  no walk breaks, and it still has no hard session: the plan was built walk-first. Only with `walk`. Format 29. */
+  wrOff?: true;
   /** F3: a recent time, on 10k and half plans only ("Add a recent time"): read back as an "about" line, never
    *  compared. Format 29. */
   recent?: RecentTime;
@@ -254,9 +257,10 @@ export function runningFor(
   if (level === 'new') return ago < 91 ? 'newer' : null;
   return null;
 }
-/** F4 (C15): a goal plan made while running waits ("Start running in two weeks") starts the week running starts. */
-export const goalStart = (today: string, runStart: string | undefined): string =>
-  wkStart(runStart && runStart > today ? runStart : today);
+/** F4 (C15): a run plan made while running waits ("Start running in two weeks") starts the week running starts; a
+ *  ride or swim plan starts this week (review of 6b). */
+export const goalStart = (today: string, runStart: string | undefined, dist: GoalDist): string =>
+  wkStart(runStart && runStart > today && goalAct(dist) === 'run' ? runStart : today);
 /** F3 (mockup 6, Recommended): a recent time read back as an "about" line for the plan's distance (the Riegel formula
  *  with 1.07, calibrated for 10k and half: Vickers 2016), never compared with anything: "About 63 minutes for 10k, on a
  *  similar course." With the race's course hillier or flatter than the one run, the line says the figure is for a
@@ -268,18 +272,24 @@ export function recentWords(r: RecentTime, dist: GoalDist): string {
     d = dist === 'half' ? 'a half marathon' : GOAL_WORDS[dist];
   return r.course === 'same'
     ? `About ${t} for ${d}, on a similar course.`
-    : `About ${t} for ${d}, on a course like the one you ran.`;
+    : `About ${t} for ${d}, on a course like that one.`;
 }
 /** F3: the plans a recent time is offered on (Q7: none for a marathon). */
 export const recentOk = (g: Pick<Goal, 'dist'>): boolean => g.dist === '10k' || g.dist === 'half';
 /** F1 (owner Q2: new goals only): the long run a marathon goal being saved aims for. A new marathon plan (or one
- *  changed from another distance) gets 210 minutes or about 32 km at the logged pace; a marathon plan being changed
- *  keeps what it had (195 for one made before). */
+ *  changed from another distance, or made after a finished one: race day before `today`) gets 210 minutes or about
+ *  32 km at the logged pace; a marathon plan being changed keeps what it had (195 for one made before). */
 export const goalTop = (
-  cur: Pick<Goal, 'dist' | 'top'> | undefined,
+  cur: Pick<Goal, 'dist' | 'top' | 'date'> | undefined,
   dist: GoalDist,
   pace: number | null,
-): number | undefined => (dist !== 'marathon' ? undefined : cur?.dist === 'marathon' ? cur.top : marathonTop(pace));
+  today: string,
+): number | undefined =>
+  dist !== 'marathon'
+    ? undefined
+    : cur?.dist === 'marathon' && !(cur.date && cur.date < today)
+      ? cur.top
+      : marathonTop(pace);
 /** F1: "about 32 km" beside a marathon long run that reaches the plan's own top when 32 km came first. */
 export const aboutKm = (g: Pick<Goal, 'dist' | 'top'>, long: number | undefined): number | null =>
   g.dist === 'marathon' && g.top && g.top < MARATHON_TOP && long === g.top ? MARATHON_KM : null;
@@ -290,8 +300,54 @@ export const goalAmt = (g: Pick<Goal, 'dist'>, n: number): string =>
 export const longWord = (g: Pick<Goal, 'dist'>): string =>
   ({ run: 'long run', cycle: 'long ride', swim: 'long swim' })[goalAct(g.dist)];
 /** F2: whether long runs have walk breaks, and their run and walk minutes. */
-export const walksOn = (g: Pick<Goal, 'walk' | 'wr'>): boolean => !!g.walk || !!g.wr;
+export const walksOn = (g: Pick<Goal, 'walk' | 'wr' | 'wrOff'>): boolean => !g.wrOff && (!!g.walk || !!g.wr);
 export const ratioOf = (g: Pick<Goal, 'wr'>): WalkRatio => g.wr ?? [9, 1];
+/** F2: "Walk breaks in long runs" switched. On: at 9 and 1. Off: none; a walk-break finish plan keeps `walk`, so it
+ *  stays without hard sessions (review of 6b), with `wrOff` saying its breaks are off. */
+export function walkFlip(g: Goal): Goal {
+  const { walk: _w, wr: _r, wrOff: _o, ...rest } = g;
+  if (walksOn(g)) return g.walk ? { ...rest, walk: true, wrOff: true } : rest;
+  return { ...rest, ...(g.walk ? { walk: true as const } : {}), wr: [9, 1] };
+}
+/** 6b: a race word for the goal: a run plan's race, a ride's or swim's event (review). */
+export const eventWord = (g: Pick<Goal, 'dist'> | null | undefined): 'race' | 'event' =>
+  !g || goalAct(g.dist) === 'run' ? 'race' : 'event';
+/** Train for something (review of 6b): the longest-session box when a distance is picked. Kept while the activity
+ *  stays the same (nothing picked yet reads as a run, as its label does); another activity asks its own, the plan's
+ *  when it is in that activity, or from its logs, or blank. */
+export function fromOnPick(
+  prev: GoalDist | null,
+  next: GoalDist,
+  from: string,
+  cur: Pick<Goal, 'dist' | 'from'> | undefined,
+  logged: (a: GoalAct) => number | null,
+): string {
+  const a = goalAct(next);
+  if (a === (prev ? goalAct(prev) : 'run')) return from;
+  if (cur && goalAct(cur.dist) === a) return String(cur.from);
+  const l = logged(a);
+  return l ? String(l) : '';
+}
+/** Train for something: what a goal being changed keeps for the new one. Running's own parts go only to a run plan;
+ *  the gym days and leg exercises for after the race stay; lighter weeks (the heavy-week ladder, a run plan's) only
+ *  while the activity stays the same (review of 6b). */
+export function goalCarry(
+  cur: Goal | undefined,
+  dist: GoalDist,
+): Partial<Pick<Goal, 'pickups' | 'wr' | 'wrOff' | 'recent' | 'gym' | 'later' | 'lighter'>> {
+  if (!cur) return {};
+  const run = goalAct(dist) === 'run',
+    same = goalAct(cur.dist) === goalAct(dist);
+  return {
+    ...(run && cur.pickups ? { pickups: true as const } : {}),
+    ...(run && cur.wr ? { wr: cur.wr } : {}),
+    ...(run && cur.wrOff ? { wrOff: true as const } : {}),
+    ...(run && cur.recent ? { recent: cur.recent } : {}),
+    ...(cur.gym ? { gym: cur.gym } : {}),
+    ...(cur.later ? { later: [...cur.later] } : {}),
+    ...(same && cur.lighter ? { lighter: { ...cur.lighter } } : {}),
+  };
+}
 
 export interface Step {
   long: number;
@@ -774,6 +830,7 @@ export function cleanGoal(raw: unknown): Goal | undefined {
     const w = Array.isArray(r.wr) && r.wr.length === 2 ? (r.wr as unknown[]) : null,
       wr = w ? WALK_RATIOS.find((x) => x[0] === w[0] && x[1] === w[1]) : undefined;
     if (wr) out.wr = wr;
+    if (r.wrOff === true && out.walk) out.wrOff = true;
     const rec = cleanRecent(r.recent);
     if (rec && (out.dist === '10k' || out.dist === 'half')) out.recent = rec;
   }

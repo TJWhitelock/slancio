@@ -10,7 +10,9 @@ import {
   easierWeekNos,
   fitWords,
   FROM_RANGE,
+  fromOnPick,
   goalAct,
+  goalCarry,
   goalAmt,
   goalRuns,
   goalStart,
@@ -37,6 +39,7 @@ import { cfg } from '../../lib/docs.ts';
 import { gymDayOptions, splitWord } from '../../../shared/model/gymdays.ts';
 import { weekWords } from '../../lib/cardiowords.ts';
 import { fail } from '../../lib/ui.ts';
+import { gatesNow } from '../../lib/health.ts';
 import { DateField } from '../pickers.tsx';
 import { ChoiceRows, Input, RadioGrid, RowBtn } from '../ui.tsx';
 import { DayPicker } from '../../views/onboarding/fields.tsx';
@@ -81,12 +84,10 @@ export function GoalSheet(): ReactNode {
     // the plan leaves the gym as it is until a row is picked.
     [gymN, setGymN] = useState<number | null>(null),
     [lineUp, setLineUp] = useState<'yes' | 'no' | null>(cur ? (cur.lineUp ? 'yes' : null) : null),
-    // 6b: another activity (a run to a ride) asks its own longest session, from its logs.
+    // 6b: another activity (a run to a ride) asks its own longest session, from its logs; a value typed for the same
+    // activity stays (review).
     setDist = reset((d: GoalDist) => {
-      if (!dist || goalAct(d) !== goalAct(dist)) {
-        const l = longestOf(t, goalAct(d));
-        setFromRaw(cur && goalAct(cur.dist) === goalAct(d) ? String(cur.from) : l ? String(l) : '');
-      }
+      setFromRaw(fromOnPick(dist, d, from, cur, (a) => longestOf(t, a)));
       setDistRaw(d);
     }),
     setDated = reset(setDatedRaw),
@@ -96,7 +97,8 @@ export function GoalSheet(): ReactNode {
     setDays = reset(setDaysRaw),
     setLongDay = reset(setLongDayRaw),
     setTaper2 = reset(setTaper2Raw);
-  const top = dist ? goalTop(cur, dist, dist === 'marathon' ? paceNow(t) : null) : undefined,
+  const noRun = !!gatesNow(t).noRun;
+  const top = dist ? goalTop(cur, dist, dist === 'marathon' ? paceNow(t) : null, t) : undefined,
     // 6b: the goal's activity, and its words ("ride", "Long ride on").
     act = dist ? goalAct(dist) : 'run',
     run = act === 'run',
@@ -113,21 +115,17 @@ export function GoalSheet(): ReactNode {
           days: [...days].sort((a, b) => a - b),
           longDay: ld,
           from: Math.round(mins),
-          // F4: built from this week, or from the week running starts while it waits ("Start running in two weeks").
-          start: goalStart(t, base.runStart),
+          // F4: built from this week, or (a run plan) from the week running starts while it waits ("Start running in
+          // two weeks").
+          start: goalStart(t, base.runStart, dist),
           ...(run && newer === 'newer' ? { newer: true as const } : {}),
           ...(dist === 'marathon' && taper2 === 'two' ? { taper2: true as const } : {}),
           // F1 (owner Q2): a new marathon plan's long run, 210 minutes or about 32 km at your pace; one being changed
           // keeps its own.
           ...(top ? { top } : {}),
-          ...(run && cur?.pickups ? { pickups: true as const } : {}),
-          // Walk breaks and a recent time are kept from the run plan being changed (cleanGoal keeps what fits).
-          ...(run && cur?.wr ? { wr: cur.wr } : {}),
-          ...(run && cur?.recent ? { recent: cur.recent } : {}),
-          // Kept from the plan being changed: its gym days, leg exercises for after the race and lighter weeks.
-          ...(cur?.gym ? { gym: cur.gym } : {}),
-          ...(cur?.later ? { later: [...cur.later] } : {}),
-          ...(cur?.lighter ? { lighter: { ...cur.lighter } } : {}),
+          // Kept from the plan being changed: a run plan's pick-ups, walk breaks and recent time (cleanGoal keeps what
+          // fits), its gym days, leg exercises for after the race, and lighter weeks in the same activity.
+          ...goalCarry(cur, dist),
         }
       : null,
     built = goal ? buildGoal(goal) : null,
@@ -219,7 +217,8 @@ export function GoalSheet(): ReactNode {
         <ChoiceRows label="What for" className="group">
           {(
             [
-              ['Run', RUN_DISTS],
+              // Health answers: 6 to 12 weeks after the birth no runs are suggested, so no run goal either.
+              ...(noRun ? [] : [['Run', RUN_DISTS] as const]),
               ['Ride', RIDE_DISTS],
               ['Pool swim', SWIM_DISTS],
             ] as const
@@ -255,7 +254,7 @@ export function GoalSheet(): ReactNode {
         type="number"
         label={
           act === 'swim'
-            ? 'Your longest swim without stopping in the last 30 days, in metres'
+            ? 'Longest swim without stopping, last 30 days (metres)'
             : `Your longest ${noun} in the last 30 days, in minutes`
         }
         value={from}
@@ -394,7 +393,7 @@ export function GoalSheet(): ReactNode {
           {lined.length && (!short || final()) ? (
             <div className="f">
               <span aria-hidden="true">Line up your gym easier weeks with the plan’s?</span>
-              <small>{`Gym easier weeks would fall in ${lined.length === 1 ? 'week' : 'weeks'} ${andList(lined.map(String))}, the same as the runs.`}</small>
+              <small>{`Gym easier weeks would fall in ${lined.length === 1 ? 'week' : 'weeks'} ${andList(lined.map(String))}, the same as the ${noun}s.`}</small>
               <RadioGrid
                 label="Line up your gym easier weeks with the plan’s?"
                 items={[
@@ -407,7 +406,7 @@ export function GoalSheet(): ReactNode {
             </div>
           ) : null}
           <small className="foot">
-            {`Long ${noun}s step up by about ${act === 'cycle' ? 'a fifth' : 'a tenth'} at most, with an easier week after every four. ${{ run: 'Runs', cycle: 'Rides', swim: 'Swims' }[act]} on ${days.map((d) => dayFull(d)).join(', ')}.`}
+            {`Long ${noun}s step up by about ${act === 'cycle' ? 'a fifth' : 'a tenth'}, with an easier week after every four. ${{ run: 'Runs', cycle: 'Rides', swim: 'Swims' }[act]} on ${days.map((d) => dayFull(d)).join(', ')}.`}
           </small>
         </section>
       ) : null}

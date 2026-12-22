@@ -580,7 +580,10 @@ export function gymDayOptions(cfg: Cfg, goal: Goal, today: string): GymDaysOptio
     older = !!cfg.settings.born && ageFrom(cfg.settings.born, today) >= ONE_DAY_UNDER,
     built = (): BuildOpts =>
       ({ aim: s.aim, level: s.level, place: s.place, ...(s.sport ? { sport: s.sport } : {}) }) as BuildOpts,
-    out: GymDaysOption[] = [];
+    out: GymDaysOption[] = [],
+    // Review of 6b: a ride or swim plan's key days can be the person's runs too, so its lines speak of sessions.
+    run = goalAct(goal.dist) === 'run',
+    round = run ? 'your runs' : 'your sessions';
   const option = (n: GymDaysOption['n'], k: SplitKey | 'own', start: number[], legs: boolean[], chosen: boolean) => {
     const p = placeGym(legs, start, keys, chosen, afterHard),
       words = wordsOf(plan, cfg, k, p.days.length),
@@ -588,9 +591,9 @@ export function gymDayOptions(cfg: Cfg, goal: Goal, today: string): GymDaysOptio
         ? (p.note ?? '')
         : n === 0
           ? p.changed === 'rotated'
-            ? 'Your days, turned round to fit round your runs.'
-            : 'Your days as they are: they fit round your runs.'
-          : 'Fits: no legs on or the day before a hard or long run.';
+            ? `Your days, turned round to fit round ${round}.`
+            : `Your days as they are: they fit round ${round}.`
+          : `Fits: no legs on or the day before a hard or long ${run ? 'run' : 'session'}.`;
     out.push({ n, split: k, days: p.days, meta: metaOf(p.days, words), line, fits: p.fits });
   };
   for (const n of [1, 2, 3] as const) {

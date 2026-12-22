@@ -27,6 +27,7 @@ import { dated } from './changes/dated.ts';
 import * as exCh from './changes/exercise.ts';
 import { exerciseOf } from '../../shared/model/exerciseplan.ts';
 import { type CardioPlan, toSuggested } from '../../shared/model/cardio.ts';
+import { goalAct } from '../../shared/model/goalplan.ts';
 import type { Card } from '../../shared/model/coach.ts';
 import { cfg, save } from './docs.ts';
 import { kcalCheck, kcalFloor, type KcalRule } from './kcalfloor.ts';
@@ -356,7 +357,8 @@ export function cardioWanted(c: CardioPlan, g: Gates): CardioPlan | null {
     delete n.rw;
     delete n.runStart;
   } else if (g.noRun) {
-    if (n.goal) delete n.goal;
+    // A running goal goes; a ride or swim goal stays (no runs suggested is all this gate asks).
+    if (n.goal && goalAct(n.goal.dist) === 'run') delete n.goal;
     delete n.rw;
     if (!n.own) {
       n.acts = n.acts.filter((a) => a !== 'run');

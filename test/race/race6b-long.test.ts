@@ -23,12 +23,12 @@ describe('the marathon’s long run', () => {
     expect(marathonTop(6.2)).toBe(195);
   });
   it('only a goal being made gets it: changing a marathon plan keeps what it had', () => {
-    expect(goalTop(undefined, 'marathon', null)).toBe(210);
-    expect(goalTop(undefined, 'marathon', 6)).toBe(190);
-    expect(goalTop({ dist: 'half' }, 'marathon', null)).toBe(210);
-    expect(goalTop({ dist: 'marathon' }, 'marathon', 6)).toBeUndefined();
-    expect(goalTop({ dist: 'marathon', top: 200 }, 'marathon', null)).toBe(200);
-    expect(goalTop(undefined, 'half', 6)).toBeUndefined();
+    expect(goalTop(undefined, 'marathon', null, MON)).toBe(210);
+    expect(goalTop(undefined, 'marathon', 6, MON)).toBe(190);
+    expect(goalTop({ dist: 'half' }, 'marathon', null, MON)).toBe(210);
+    expect(goalTop({ dist: 'marathon' }, 'marathon', 6, MON)).toBeUndefined();
+    expect(goalTop({ dist: 'marathon', top: 200 }, 'marathon', null, MON)).toBe(200);
+    expect(goalTop(undefined, 'half', 6, MON)).toBeUndefined();
   });
   it('the pace from runs logged with a time and a distance, once they add up to 5 km; never a race', () => {
     const logs: Record<string, CardioLog[]> = {

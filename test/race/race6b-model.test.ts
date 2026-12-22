@@ -77,7 +77,7 @@ function older(s: Loose): Loose {
     if (!c) return;
     delete c.steps;
     if (c.goal && !['5k', '10k', 'half', 'marathon'].includes(c.goal.dist)) delete c.goal;
-    else if (c.goal) for (const k of ['wr', 'recent', 'top']) delete c.goal[k];
+    else if (c.goal) for (const k of ['wr', 'wrOff', 'recent', 'top']) delete c.goal[k];
   };
   strip(x.exercise.cardio);
   for (const ch of x.history?.changes ?? []) strip(ch.before?.exercise?.cardio);
@@ -105,6 +105,12 @@ describe('format 29 carries them for an older app', () => {
     // And it survives the app's own cleaning.
     expect((cleanCfg(out) as unknown as Loose).exercise.cardio.goal).toMatchObject(NEW);
   });
+  it('a walk-break finish plan’s walk breaks switched off stay off after a format 28 save', () => {
+    const s = stored({ ...HALF, walk: true, wrOff: true }),
+      out = carryForward('cfg', older(s), s, unknownTo('cfg', 28)) as Loose;
+    expect(out.exercise.cardio.goal).toMatchObject({ walk: true, wrOff: true });
+    for (const c of copies(out)) expect(c.goal.wrOff).toBe(true);
+  });
   it('a ride goal the older app deleted comes back whole, live and in the history', () => {
     const s = stored(RIDE),
       o = older(s);
@@ -112,6 +118,31 @@ describe('format 29 carries them for an older app', () => {
     const out = carryForward('cfg', o, s, unknownTo('cfg', 28)) as Loose;
     expect(out.exercise.cardio.goal).toEqual({ ...RIDE, lineUp: true });
     expect(copies(out).every((c) => c.goal?.dist === 'ride100')).toBe(true);
+  });
+  it('an older app changing the plan on a new date: that change’s copy keeps the ride goal and 6b’s parts', () => {
+    // Review (6b): the new dated change has no stored twin, so the days before it read the plan as stored now.
+    const later = (s: Loose): Loose => {
+      const o = older(s);
+      const r = saveCardio(o as never, { ...o.exercise.cardio, easyMins: 35 }, addD(MON, 14));
+      if (!r.ok) throw new Error(r.problem);
+      return JSON.parse(JSON.stringify(r.cfg)) as Loose;
+    };
+    const s = stored(RIDE),
+      o = later(s);
+    expect(o.history.changes.some((c: Loose) => c.on === addD(MON, 14))).toBe(true);
+    const out = carryForward('cfg', o, s, unknownTo('cfg', 28)) as Loose;
+    const cs = copies(out);
+    expect(cs.length).toBeGreaterThanOrEqual(2);
+    for (const c of cs) {
+      expect(c.goal?.dist).toBe('ride100');
+      expect(c.steps).toEqual({ noAfter: true });
+    }
+    const h = stored({ ...HALF, ...NEW }),
+      ho = later(h);
+    for (const c of copies(carryForward('cfg', ho, h, unknownTo('cfg', 28)) as Loose)) {
+      expect(c.goal).toMatchObject(NEW);
+      expect(c.steps).toEqual({ noAfter: true });
+    }
   });
   it('a format 27 save gets both format 28’s parts and 6b’s back', () => {
     const s = stored({ ...RIDE, gym: { n: 2 } }),

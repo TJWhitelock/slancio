@@ -208,7 +208,12 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
           ) : null}
           {/* F2 (mockup 7): a goal plan's long run with walk breaks has the run/walk timer too, today. */}
           {walkLong && d === today() ? (
-            <button type="button" className="btn tonal wide" onClick={() => setTiming({ ctx: null })}>
+            // Review of 6b: the run/walk timer's beeps, when "Beeps at each change" is on for the run/walk start.
+            <button
+              type="button"
+              className="btn tonal wide"
+              onClick={() => setTiming({ ctx: dated?.rw?.beeps ? soundOn() : null })}
+            >
               Start the timer
             </button>
           ) : null}

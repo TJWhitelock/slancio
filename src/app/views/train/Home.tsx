@@ -17,7 +17,7 @@ import {
   classNoun,
   examFortnight,
   exFor,
-  legsLeftOut,
+  legsOutLine,
   freedGym,
   freedStudy,
   isWorkout,
@@ -127,8 +127,8 @@ function NextCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
       {sub ? <p className="hsub">{sub}</p> : null}
       {sg.warn ? <p className="hsub">{sg.warn}</p> : null}
       {/* Race plans 6a, C (mockup 3): one line when the race leaves leg lifts out of this workout. */}
-      {on && sg.choice !== CLASS_ID && legsLeftOut(sg.choice, d) ? (
-        <p className="hsub">Leg lifts are left out until after your race.</p>
+      {on && sg.choice !== CLASS_ID && legsOutLine(sg.choice, d) ? (
+        <p className="hsub">{legsOutLine(sg.choice, d)}</p>
       ) : null}
       {on ? (
         // One main button (Phase L1); choosing another, not training, moving it and the week are behind "···".

@@ -112,7 +112,7 @@ test('Train for something: one grouped What for list, then a 100 km ride with a 
   await expect(yours).toContainText('Long ride 4 hours');
   await expect(yours).toContainText('Easing off · long ride 2 h 25 min');
   await expect(yours).toContainText('Event week');
-  await expect(yours).toContainText('Long rides step up by about a fifth at most');
+  await expect(yours).toContainText('Long rides step up by about a fifth, with');
   await yours.scrollIntoViewIfNeeded();
   await settle(page);
   await s.screenshot({ path: `${SHOTS}/02-ride-preview.png` });

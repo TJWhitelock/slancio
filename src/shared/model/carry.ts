@@ -60,9 +60,10 @@
 //   same goal comes back without them (same distance, start, date, days and long-run day), on the plan and in each
 //   dated change's copy, so a week gone by keeps what it had. Main has 25 (physio) and 26 (recipes' Meal
 //   preferences), yoga batch C 27 (stretch): 6a takes 28.
-// - 29: race plans batch 6b (22 Dec): a goal's walk breaks in long runs (`wr`), its recent time (`recent`) and a new
-//   marathon plan's long run (`top`), and the cardio plan's steps in hard sessions (`steps`). An older app drops them;
-//   they are put back as format 28's goal parts are. A ride or swim goal (6b's new distances) is unknown to an older
+// - 29: race plans batch 6b (22 Dec): a goal's walk breaks in long runs (`wr`, and `wrOff` on a walk-break finish
+//   plan with them switched off), its recent time (`recent`) and a new marathon plan's long run (`top`), and the
+//   cardio plan's steps in hard sessions (`steps`). An older app drops them; they are put back as format 28's goal
+//   parts are (a change it makes on a new date has no stored twin, so its copy reads the stored plan). A ride or swim goal (6b's new distances) is unknown to an older
 //   app's cleanGoal, which deletes it: a save below 29 with no goal gets the stored ride or swim goal back whole, on
 //   the plan and in each dated change's copy, so it never loses one it couldn't show.
 //
@@ -385,7 +386,7 @@ function withGoalMore(cardio: unknown, was: unknown): unknown {
   return add.length ? { ...cardio, goal: { ...g, ...Object.fromEntries(add.map((k) => [k, copy(w[k])])) } } : cardio;
 }
 /** The goal's parts format 29 added, and the distances an older app knows (6b's rides and swims it deletes). */
-const GOAL_6B = ['wr', 'recent', 'top'] as const;
+const GOAL_6B = ['wr', 'wrOff', 'recent', 'top'] as const;
 const RUN_GOALS: readonly unknown[] = ['5k', '10k', 'half', 'marathon'];
 /** A cardio plan with format 29's parts put back from `was`: a ride or swim goal the older app deleted (no goal at
  *  all in its save), the same goal's walk breaks, recent time and long run, and the steps in hard sessions. */
@@ -409,7 +410,7 @@ function with6b(cardio: unknown, was: unknown): unknown {
   return out;
 }
 /** A goal plan's parts an older app drops (`fix`: a format's own), put back on the plan and in each dated change's
- *  copy of the cardio plan (the same change by date). */
+ *  copy of the cardio plan (the same change by date, or the stored plan for a change that is new in this save). */
 function carryGoal(out: Obj & { settings: Obj }, stored: Obj, fix = withGoalMore): void {
   if (isObj(out.exercise) && isObj(stored.exercise)) {
     const c = fix(out.exercise.cardio, stored.exercise.cardio);
@@ -427,8 +428,9 @@ function carryGoal(out: Obj & { settings: Obj }, stored: Obj, fix = withGoalMore
       const o = was.find((x) => isObj(x) && x.on === c.on && isObj(x.before) && isObj(x.before.exercise)) as
         | Obj
         | undefined;
-      const oex = o && isObj(o.before) && isObj(o.before.exercise) ? o.before.exercise : null;
-      if (!oex) return c;
+      // A change the older app made on a new date has no stored twin: what it had before it is the stored plan.
+      const oex = o && isObj(o.before) && isObj(o.before.exercise) ? o.before.exercise : stored.exercise;
+      if (!isObj(oex)) return c;
       const cardio = fix(ex.cardio, oex.cardio);
       return cardio === ex.cardio ? c : { ...c, before: { ...c.before, exercise: { ...ex, cardio } } };
     }),

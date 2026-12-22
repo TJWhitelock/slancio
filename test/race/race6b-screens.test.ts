@@ -13,7 +13,7 @@ import { saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import { type Goal, goalStart, recentWords, runningFor } from '../../src/shared/model/goalplan.ts';
 import { walkParts, whereIn } from '../../src/shared/model/runwalk.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
-import { MON, useDocs } from '../fixtures.ts';
+import { MON, useDocs as setDocs } from '../fixtures.ts';
 
 type Screen = FunctionComponent<Record<string, unknown>>;
 const S: Record<string, Screen> = {};
@@ -50,7 +50,7 @@ afterEach(() => vi.useRealTimers());
 
 const HALF: Goal = { dist: 'half', date: addD(START, 7 * 13 + 6), days: [2, 4, 6], longDay: 6, from: 60, start: START };
 function withPlan(goal: Goal, more: Partial<CardioPlan> = {}): void {
-  useDocs({}, (c: Cfg) => {
+  setDocs({}, (c: Cfg) => {
     c.settings.start = START;
     const r = saveCardio(c, { ...defaultCardio(START), own: true, goal, ...more }, START);
     if (!r.ok) throw new Error(r.problem);
@@ -117,9 +117,7 @@ describe('F3: a recent time', () => {
       'About 2 h 20 min for a half marathon, on a similar course.',
     );
     expect(recentWords({ ...R, d: '10k', mins: 63 }, '10k')).toBe('About 63 minutes for 10k, on a similar course.');
-    expect(recentWords({ ...R, course: 'hilly' }, '10k')).toBe(
-      'About 63 minutes for 10k, on a course like the one you ran.',
-    );
+    expect(recentWords({ ...R, course: 'hilly' }, '10k')).toBe('About 63 minutes for 10k, on a course like that one.');
   });
   it('on 10k and half plans only: Add a recent time, then the line on its row', () => {
     withPlan(HALF);
@@ -171,22 +169,22 @@ describe('F4: from set-up into Train for something', () => {
     expect(runningFor(undefined, undefined, TODAY)).toBeNull();
   });
   it('the goal sheet starts with it picked when there is no plan yet', () => {
-    useDocs({}, (c: Cfg) => {
+    setDocs({}, (c: Cfg) => {
       c.settings.start = START;
       const r = saveCardio(c, { ...defaultCardio(START), runLevel: 'new', runFrom: addD(TODAY, -7) }, START);
       if (!r.ok) throw new Error(r.problem);
       Object.assign(c, r.cfg);
     });
     expect(html('GoalSheet')).toMatch(/aria-checked="true"[^>]*>Under 6 months</);
-    useDocs({}, (c: Cfg) => {
+    setDocs({}, (c: Cfg) => {
       c.settings.start = START;
     });
     expect(html('GoalSheet')).not.toMatch(/aria-checked="true"[^>]*>(Under 6 months|6 months or more)</);
   });
   it('running that starts later: the plan starts that week, its runs before that day left out; Start now moves it', () => {
     const rs = addD(wkStart(TODAY), 9);
-    expect(goalStart(TODAY, rs)).toBe(wkStart(rs));
-    expect(goalStart(TODAY, addD(TODAY, -3))).toBe(wkStart(TODAY));
+    expect(goalStart(TODAY, rs, 'half')).toBe(wkStart(rs));
+    expect(goalStart(TODAY, addD(TODAY, -3), 'half')).toBe(wkStart(TODAY));
     // The start week: runs on the plan's days from runStart (a Wednesday) on.
     const g: Goal = { ...HALF, days: [1, 4, 6], start: wkStart(rs), date: addD(wkStart(rs), 7 * 13 + 6) },
       plan: CardioPlan = { ...defaultCardio(START), own: true, goal: g, runStart: rs };
@@ -264,7 +262,7 @@ describe('ride and pool-swim goals on screen', () => {
   const RIDE: Goal = { ...HALF, dist: 'ride100', from: 75 };
   const SWIM: Goal = { ...HALF, dist: 'swim1500', from: 600 };
   it('Train for something: one grouped What for list, nothing picked', () => {
-    useDocs({}, (c: Cfg) => {
+    setDocs({}, (c: Cfg) => {
       c.settings.start = START;
     });
     const h = html('GoalSheet'),
@@ -285,7 +283,7 @@ describe('ride and pool-swim goals on screen', () => {
     ])
       expect(t).toContain(w);
     expect(t).not.toContain('How long you’ve been running');
-    expect(t).toContain('Long rides step up by about a fifth at most, with an easier week after every four. Rides on');
+    expect(t).toContain('Long rides step up by about a fifth, with an easier week after every four. Rides on');
     expect(t).toContain('Your longest ride reaches 3 h 35 min before the taper.');
     expect(t).toContain('Long ride 3 h 35 min');
     expect(t).toContain('Event week');
@@ -293,7 +291,7 @@ describe('ride and pool-swim goals on screen', () => {
   it('a swim goal asks in metres', () => {
     withPlan(SWIM);
     const t = text(html('GoalSheet'));
-    expect(t).toContain('Your longest swim without stopping in the last 30 days, in metres');
+    expect(t).toContain('Longest swim without stopping, last 30 days (metres)');
     expect(t).toContain('Long swim 700 m');
     expect(t).toContain('Swims on');
   });
