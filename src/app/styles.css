@@ -303,7 +303,7 @@ html.locked{overflow:hidden}
 
 /* ---------- Toast ---------- */
 /* Ink, 15/600, one at a time; up 8px with a fade (200ms), out in 120ms. While a sheet is open it sits above the
-   sheet's top edge (Overlays.tsx), never over the sheet's buttons. */
+   sheet's top edge, or under its header when there is no room above (Overlays.tsx), never over the sheet's buttons. */
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:var(--s1) var(--s2) var(--s1) var(--s4);border-radius:var(--r-ctl);font-size:var(--t-sub);font-weight:600;z-index:30;box-shadow:var(--e2);width:max-content;max-width:92%;align-items:center;gap:var(--s2);min-height:var(--tap)}
 #toast:not(.on):not(.out){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);padding:0;min-height:0}
 #toast.on,#toast.out{display:flex}
@@ -312,6 +312,11 @@ html.locked{overflow:hidden}
 @keyframes toastin{from{opacity:0;transform:translate(-50%,8px)}}
 @keyframes toastout{to{opacity:0;transform:translate(-50%,8px)}}
 #toast button{border:0;background:transparent;color:inherit;font-weight:600;text-decoration:underline;min-height:var(--tap);padding:0 10px;white-space:nowrap}
+/* With only Undo (200% text, 22 Dec): the words narrow beside Undo as they always have, down to their longest word;
+   past that, Undo goes under them on the right rather than out past the toast's edge. */
+#toast{flex-wrap:wrap;row-gap:0}
+#toast span{flex:1 1 0;overflow-wrap:break-word}
+#toast span + button:last-child{margin-left:auto}
 /* A message with Undo and a next step (follow-ups, 14 Dec): as wide as it needs (up to 92%), the buttons wrapping under
    the words on a narrow phone rather than each word on a line. */
 #toast:has(button+button){width:max-content;flex-wrap:wrap;row-gap:0}
@@ -1778,12 +1783,15 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .rctag{align-self:flex-start;margin-top:2px;font-size:var(--t-cap);font-weight:600;color:var(--good);background:var(--good-soft);border-radius:var(--r-full);padding:1px var(--s2)}
 .rclist .rowbtn{width:100%}
 /* 320 px with large text (recipes part 4): a sheet's title never breaks inside a word ("Filt ers"): when Cancel, the
-   title and the header's action no longer fit on one line, the title takes a line of its own under them. */
+   title and the header's action no longer fit on one line, the title takes a line of its own under them. Cancel and
+   the action share a line while they fit; at 200% text (22 Dec) the action wraps to a line of its own on the right,
+   and a long one ("Use Push, pull, legs") wraps inside itself, rather than being cut off at the sheet's edge. */
 .spage{container-type:inline-size}
 @container (max-width:18em){
-  .shead{grid-template-columns:1fr 1fr;row-gap:0}
-  .shead .hr{grid-column:2;grid-row:1}
-  .shead h2{grid-column:1 / -1;grid-row:2;overflow-wrap:break-word;padding-top:0}
+  .shead{display:flex;flex-wrap:wrap;justify-content:space-between;column-gap:var(--s1);row-gap:0}
+  .shead .hr{order:1;margin-left:auto;max-width:100%}
+  .shead h2{order:2;flex:1 0 100%;overflow-wrap:break-word;padding-top:0}
+  .shead .hr .hb{max-width:100%;text-align:end}
 }
 /* A three-choice bar whose words no longer fit side by side (Meal preferences' Breakfast and Budget at 320 px with
    large text): one choice a line, the chosen one filled, rather than words spilling out of their buttons. */
