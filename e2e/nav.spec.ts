@@ -38,7 +38,7 @@ test('Back closes the sheet, then the page, then Settings, and stays in the app'
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL);
+  const page = await open(browser, baseURL, 'navback@example.com');
   await expect(current(page)).toHaveText('Today');
   await toHub(page);
   expect(page.url()).toMatch(/#more$/);
@@ -265,7 +265,7 @@ test('closing a page puts the focus back on the button that opened it, and Back 
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL);
+  const page = await open(browser, baseURL, 'navclose@example.com');
   await goTab(page, 'Exercise');
   // The top bar's shortcut (13 Dec: the one way in).
   const shop = page.locator('#app .topbar').getByRole('button', { name: 'Past workouts' });
