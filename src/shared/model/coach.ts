@@ -277,6 +277,10 @@ export interface Card {
   done?: string;
   /** Home-kit plan (Move up · Stay here): the two ways are the only choices, shown equal, with no "Not now". */
   two?: true;
+  /** Race plans 6a (A): a choice that opens a page instead of changing anything ("Train for something else" opens
+   *  Train for something). A card with one shows every choice equal, with no "Not now"; it stays until it is answered.
+   *  `mid`: shown second, after the first choice (else last). */
+  link?: { label: string; open: 'goal'; mid?: true };
 }
 export interface CoachInput {
   cfg: Cfg;

@@ -25,7 +25,7 @@ import { allDays, body, cfg, readDay } from './docs.ts';
 import { coachLighter, coachStore, goalShape, phaseOn } from './coaching.ts';
 import type { Block, Exercise, GymLog, Kind, Mfp, SetLog, Slot, Track } from '../../shared/model/types.ts';
 import { easierOn, exerciseOn } from '../../shared/model/exerciseplan.ts';
-import { LEG_PATTERNS, nearRace } from '../../shared/model/goalplan.ts';
+import { LEG_PATTERNS, legsOut, lighterStep, nearRace, racePhase, waitsForRace } from '../../shared/model/goalplan.ts';
 import { EXERCISES } from '../../shared/model/library.ts';
 import { getVersion } from './events.ts';
 import { setAreaShown } from './ui.ts';
@@ -360,6 +360,11 @@ export function suggestion(d: string): { choice: string; warn: string } {
   return { choice: next, warn };
 }
 
+/** Race plans 6a, B4: whether a day has a gym session planned (its gym block, or a workout moved to it). */
+export function gymPlannedOn(d: string): boolean {
+  const b = blocksFor(d);
+  return b.base.some((x) => x.kind === 'gym' && !b.skip[x.id]) || b.extra.some((x) => x.kind === 'gym');
+}
 /** The workout the day's gym block (or a workout moved to the day) names, if it names one. */
 function plannedWorkout(d: string): string | null {
   const b = blocksFor(d),
@@ -382,6 +387,17 @@ function easierWeek(d: string): boolean {
   }
   return e;
 }
+/** A leg lift (#26): squats, hinges, hip thrusts, single-leg work, knee and hip machines, calves. */
+export const isLegLift = (id: string): boolean =>
+  LEG_PATTERNS.has(EXERCISES[id as keyof typeof EXERCISES]?.pattern ?? '');
+/** D2: a main lift (a squat, hinge, single-leg move, hip thrust, press, row or pull-down); the rest are accessories. */
+const MAIN = new Set(['squat', 'hinge', 'single', 'thrust', 'hpush', 'vpush', 'hpull', 'vpull']);
+export const isMainLift = (id: string): boolean => MAIN.has(EXERCISES[id as keyof typeof EXERCISES]?.pattern ?? '');
+/** Race plans 6a, C: whether a day's workout leaves leg lifts out for the race (for the line on Next up). */
+export function legsLeftOut(key: string, d: string): boolean {
+  const goal = exerciseOn(cfg(), d)?.cardio?.goal;
+  return legsOut(racePhase(goal, d)) && (cfg().workouts[key]?.items ?? []).some((e) => isLegLift(e.id));
+}
 export function exFor(key: string, d: string): Exercise[] {
   const w = cfg().workouts[key];
   if (!w) return [];
@@ -395,15 +411,24 @@ export function exFor(key: string, d: string): Exercise[] {
     light = !!ph.light || coachLighter(d),
     easier = easierWeek(d),
     // Running batch 3 #26: in the last three weeks to a race, leg lifts at half the sets, the same weights.
-    race = nearRace(exerciseOn(cfg(), d)?.cardio?.goal, d),
+    goal = exerciseOn(cfg(), d)?.cardio?.goal,
+    race = nearRace(goal, d),
+    // Race plans 6a, C: after the last leg session's day (3, 6 or 9 days out by distance), leg lifts are left out until
+    // after the race; a leg exercise added "after the race" waits until then.
+    noLegs = legsOut(racePhase(goal, d)),
+    // D2: a week made lighter: accessories out and main lifts at 2 sets (from step 1).
+    lighter = lighterStep(goal, d) >= 1,
     // The day's own swaps and "Home workout today" (18 Dec), for the workout chosen that day.
     g = readDay(d).gym;
   return asDone(w.items, g?.choice === key ? g : null, homeForDay(g))
     .filter((e) => !e.blk || e.blk.includes(ph.blk))
+    .filter((e) => !waitsForRace(goal, d, key, e.id) && !(noLegs && isLegLift(e.id)))
+    .filter((e, _i, all) => !lighter || isMainLift(e.id) || !all.some((x) => isMainLift(x.id)))
     .map((e) => {
       const one = light || examFortnight(d) != null ? Math.max(1, e.sets - 1) : e.sets,
         legs = race && LEG_PATTERNS.has(EXERCISES[e.id as keyof typeof EXERCISES]?.pattern ?? '');
-      return { ...e, sets: easier || legs ? Math.min(one, setsOn(e.sets, true)) : one };
+      const sets = easier || legs ? Math.min(one, setsOn(e.sets, true)) : one;
+      return { ...e, sets: lighter ? Math.min(sets, 2) : sets };
     });
 }
 

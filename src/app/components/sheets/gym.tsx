@@ -241,7 +241,7 @@ export function ExerciseSheet({ i }: { i: number }): ReactNode {
     <Input type="number" key={k} label={l} value={v[k]} onChange={(x) => setV({ ...v, [k]: x })} step="0.5" />
   );
   const save = (): void => {
-    A.saveExercise(i, {
+    A.saveExerciseOrAsk(i, {
       n: v.n,
       sets: num(v.sets),
       lo: num(v.lo),

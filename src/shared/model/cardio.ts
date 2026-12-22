@@ -8,7 +8,7 @@
 import { addD, dayFull, diffD, dow, wkStart } from './dates.ts';
 import { blockWeek, type Cadence, DEFAULT_CADENCE, EASIER_VOLUME, isCadence } from './cadence.ts';
 import type { CardioLog } from './types.ts';
-import { cleanGoal, type Goal, goalRuns, goalWeekAt } from './goalplan.ts';
+import { cleanGoal, type Goal, goalRuns, goalWeekAt, lighterRuns, lighterStep } from './goalplan.ts';
 import {
   blockText,
   cleanRunWalk,
@@ -355,6 +355,11 @@ export interface CardioWeek {
   sessions: Planned[];
   hard: number;
   totals: { mins: number; km: number };
+  /** Race plans 6a, E1: the activity the hard session went to because the long session is a run (ride, row, swim). */
+  hardTo?: Sport;
+  /** E2 (R10): runs left out of a suggested week, each on the day it would have taken: the run it would sit next to
+   *  (or, with some running, the end of the two in a row), and a day turned off that would take it (null: none). */
+  r10?: { day: number; next: number; add: number | null }[];
 }
 /** A goal week with nothing hard suggested (easyOnly): each suggested hard session planned easy, its length kept. */
 function easyWeek(w: CardioWeek): CardioWeek {
@@ -581,6 +586,8 @@ export function weekPlan(input: WeekInput): CardioWeek {
     runs = plan.acts.includes('run'),
     onLadder = runs && !!plan.rw,
     newRunner = runs && plan.runLevel === 'new' && !!plan.runFrom && diffD(monday, plan.runFrom) < NEW_NO_HARD_DAYS;
+  let hardTo: Sport | undefined;
+  const r10: NonNullable<CardioWeek['r10']> = [];
   if (act) {
     let free = n - week.filter((x) => !isExtraAct(x.act)).length;
     const budget = onLadder || newRunner || plan.easyOnly ? 0 : hardBudget(n),
@@ -590,29 +597,76 @@ export function weekPlan(input: WeekInput): CardioWeek {
       slots.push('long');
     for (let h = fixedHard; h < budget && slots.length < free; h++) slots.push(h === 0 ? 'hard1' : 'hard2');
     while (slots.length < free) slots.push('easy');
+    // Race plans 6a, E1 (contradiction 16): with running picked, the long session is a run, and with a long run the
+    // hard session goes to the first other activity picked, in a fixed order: ride, row, swim.
+    const longAct: Sport = runs ? 'run' : act,
+      other = runs && slots.includes('long') ? HARD_ORDER.find((a) => plan.acts.includes(a)) : undefined,
+      hardAct: Sport = other ?? act;
+    // E2 (R10): a new runner never has a suggested run next to a run; some running, never three run days in a row.
+    const level = runs ? plan.runLevel : undefined,
+      runOn = (d: number): boolean => rules().some((x) => x.day === d && x.act === 'run'),
+      nextTo = (d: number): number | null => {
+        if (level === 'new') return runOn(prev(d)) ? prev(d) : runOn(next(d)) ? next(d) : null;
+        if (level === 'some') {
+          if (runOn(prev(d)) && runOn(prev(prev(d)))) return prev(d);
+          if (runOn(prev(d)) && runOn(next(d))) return next(d);
+          if (runOn(next(d)) && runOn(next(next(d)))) return next(d);
+        }
+        return null;
+      },
+      runFits = (x: Pick<CardioSession, 'act'>, d: number): boolean => x.act !== 'run' || nextTo(d) == null;
     let easyNo = 0;
     for (const slot of slots) {
       if (free <= 0) break;
       const s: CardioSession =
         slot === 'long'
-          ? { id: '', day: 0, act, type: 'long' }
+          ? { id: '', day: 0, act: longAct, type: 'long' }
           : slot === 'easy'
             ? { id: '', day: 0, act: easyAct(plan, act, easyNo), type: 'easy' }
-            : { id: '', day: 0, act, type: slot === 'hard1' ? 'intervals' : 'tempo' };
+            : { id: '', day: 0, act: hardAct, type: slot === 'hard1' ? 'intervals' : 'tempo' };
       let day: number | undefined;
-      if (slot === 'easy') day = PREFER.easy.find(open);
+      const easyDay = (): number | undefined => {
+        const d = PREFER.easy.find((x) => open(x) && runFits(s, x));
+        if (d != null || s.act !== 'run') return d;
+        // E2: a run that can't fit goes to another activity picked, if there is one.
+        const alt = plan.acts.filter(isSport).find((a) => a !== 'run');
+        if (alt) {
+          s.act = alt;
+          return PREFER.easy.find(open);
+        }
+        return undefined;
+      };
+      if (slot === 'easy') day = easyDay();
       else {
-        day =
-          PREFER[slot].find((d) => !closed.has(d) && !off.has(d) && keyAllowed(plan, rules(), legs, s, d, false)) ??
-          PREFER[slot].find((d) => !closed.has(d) && !off.has(d) && keyAllowed(plan, rules(), legs, s, d, true));
+        const ok = (sameDay: boolean) => (d: number) =>
+          !closed.has(d) && !off.has(d) && keyAllowed(plan, rules(), legs, s, d, sameDay) && runFits(s, d);
+        day = PREFER[slot].find(ok(false)) ?? PREFER[slot].find(ok(true));
         // Nowhere for it without breaking a rule: an easy session instead.
         if (day == null) {
           s.type = 'easy';
           s.act = easyAct(plan, act, easyNo);
-          day = PREFER.easy.find(open);
+          day = easyDay();
         }
       }
-      if (day == null) break;
+      if (day == null) {
+        // E2: a run left out says so on the day it would have taken, with a day turned off that would take it.
+        const at = s.act === 'run' ? PREFER.easy.find(open) : undefined,
+          by = at != null ? nextTo(at) : null;
+        if (at != null && by != null) {
+          if (!r10.some((x) => x.day === at))
+            r10.push({
+              day: at,
+              next: by,
+              add:
+                PREFER.easy.find(
+                  (x) => off.has(x) && !closed.has(x) && !rules().some((y) => y.day === x) && runFits(s, x),
+                ) ?? null,
+            });
+          // The other slots may still fit (another activity, or a day the rule allows).
+          continue;
+        }
+        break;
+      }
       s.day = day;
       s.id = `s${day}`;
       if (s.type === 'intervals') s.fmt = formatFor(s.act, bw.block);
@@ -622,6 +676,7 @@ export function weekPlan(input: WeekInput): CardioWeek {
         s.act = easyAct(plan, act, easyNo);
         delete s.fmt;
       }
+      if (isHard(s) && other && s.act === other) hardTo = other;
       if (s.type === 'easy') easyNo++;
       if (onLadder && s.act === 'run') {
         s.type = 'easy';
@@ -676,8 +731,12 @@ export function weekPlan(input: WeekInput): CardioWeek {
     sessions,
     hard: sessions.filter((s) => s.hard).length,
     totals,
+    ...(hardTo && sessions.some((x) => x.hard && x.act === hardTo) ? { hardTo } : {}),
+    ...(r10.length ? { r10 } : {}),
   };
 }
+/** E1: the activity a suggested hard session goes to when the long session is a run: the first picked, in this order. */
+const HARD_ORDER: readonly Sport[] = ['cycle', 'row', 'swim'];
 /** "Start now" (review of C12–C16): running starts today after all; the six easy weeks count from today. */
 export function startRunsNow(plan: CardioPlan, today: string): CardioPlan {
   const { runStart: _r, ...rest } = structuredClone(plan);
@@ -840,7 +899,8 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
     lockedDays = new Set((input.locked ?? []).map((s) => s.day)),
     easier = gw?.kind === 'easier' || gw?.kind === 'taper',
     hm = (m: number): string => `${m} min`;
-  const runs: Planned[] = goalRuns(g, input.date)
+  // Race plans 6a, D2: a week made lighter (steps 3 to 5) has fewer or shorter runs, as the week's plan says.
+  const runs: Planned[] = lighterRuns(goalRuns(g, input.date), lighterStep(g, input.date))
     .filter((r) => !closed.has(r.day) && !lockedDays.has(r.day))
     .map((r): Planned => {
       const base = {
@@ -861,16 +921,27 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
           desc: `Race day: ${distText('run', r.km ?? 0)}`,
         };
       if (r.kind === 'hard') {
-        const fmt = r.hard === 'intervals' ? formatFor('run', Math.max(1, Math.ceil((gw?.no ?? 1) / 5))) : undefined;
+        const fmt = r.hard === 'intervals' ? formatFor('run', Math.max(1, Math.ceil((gw?.no ?? 1) / 5))) : undefined,
+          // D2 step 4: half the repeats (at least two), or half the tempo minutes.
+          reps = fmt ? (r.half ? Math.max(2, Math.floor(INTERVALS[fmt].reps / 2)) : INTERVALS[fmt].reps) : 0,
+          tempo = r.half ? 10 : 20;
         return fmt
-          ? { ...base, type: 'intervals', fmt, mins: intervalMins(fmt), hard: true, key: true, desc: intervalText(fmt) }
+          ? {
+              ...base,
+              type: 'intervals',
+              fmt,
+              mins: intervalMins(fmt, reps),
+              hard: true,
+              key: true,
+              desc: intervalText(fmt, reps),
+            }
           : {
               ...base,
               type: 'tempo',
-              mins: 20 + WARM_UP + COOL_DOWN,
+              mins: tempo + WARM_UP + COOL_DOWN,
               hard: true,
               key: true,
-              desc: '20 min steady but hard, short phrases only',
+              desc: `${tempo} min steady but hard, short phrases only`,
             };
       }
       const m = r.mins ?? 30;

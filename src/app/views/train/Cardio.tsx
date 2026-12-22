@@ -5,8 +5,8 @@
 // with an optional time or distance: runs live in Strava, so nothing is timed here. Every change applies from today,
 // with Undo; days gone by keep the sessions they had (exerciseplan.ts cardioWeek).
 import { fmtDist, inDist } from '../../lib/units.ts';
-import type { ReactNode } from 'react';
-import { dayFull, DN, dow, fmtD, today } from '../../../shared/model/dates.ts';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { dayFull, DN, dow, fmtD, fmtS, today, wkStart } from '../../../shared/model/dates.ts';
 import type { Card } from '../../../shared/model/coach.ts';
 import {
   type Activity,
@@ -22,7 +22,7 @@ import {
   toOwn,
   totalsBy,
 } from '../../../shared/model/cardio.ts';
-import { bigJump } from '../../../shared/model/cardiocards.ts';
+import { bigJump, splitBackOffer } from '../../../shared/model/cardiocards.ts';
 import {
   cardioCalendar,
   cardioCardsNow,
@@ -36,7 +36,7 @@ import {
   runWalkDays,
 } from '../../lib/exercise.ts';
 import { legsDays } from '../../../shared/model/exerciseplan.ts';
-import { runsStartText } from '../../lib/cardiowords.ts';
+import { lighterWords, runsStartText } from '../../lib/cardiowords.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
 import { go, openSheet } from '../../lib/ui.ts';
@@ -56,7 +56,18 @@ import {
   totalsLines,
   weekWords,
 } from '../../lib/cardiowords.ts';
-import { buildGoal, GOAL_WORDS, type Goal, goalWeekAt } from '../../../shared/model/goalplan.ts';
+import {
+  buildGoal,
+  GOAL_WORDS,
+  type Goal,
+  goalWeekAt,
+  LADDER,
+  ladderSteps,
+  lastLegsDay,
+  lighterStep,
+  legsOut,
+  racePhase,
+} from '../../../shared/model/goalplan.ts';
 import { blockText, doneOnStage, LAST_STAGE, stageName, toStage } from '../../../shared/model/runwalk.ts';
 
 export { activityLine, ownMeta, ownTitle };
@@ -309,7 +320,38 @@ function GoalPlanPage({
     done = all.filter((s) => cardioDone(s.date, s.id)).length,
     gw = goalWeekAt(g, t),
     weeks = buildGoal(g).weeks,
-    others = p.fixed.filter((x) => x.act !== 'run');
+    others = p.fixed.filter((x) => x.act !== 'run'),
+    // Race plans 6a, C (mockup 3): in the last three weeks, the last leg session's day while it's still to come.
+    phase = racePhase(g, t),
+    legsAt = lastLegsDay(
+      g,
+      legsDays(exercisePlan().plan).map((l) => l.day),
+    ),
+    lastLegs = (phase === 'eased' || legsOut(phase)) && legsAt && legsAt >= t ? legsAt : null,
+    // D2 (mockup 5): the heavy-week ladder, one step at a time, never below 2 runs and 1 gym session.
+    gymDays = exercisePlan().plan?.split?.weekdays.length ?? 0,
+    steps = ladderSteps(g, t, { split: gymDays > 0, days: gymDays }),
+    step = lighterStep(g, t),
+    more = steps.find((x) => x > step),
+    back = [...steps].reverse().find((x) => x < step) ?? 0,
+    // Review: stopping a plan that switched the split asks Back to Push, pull, legs? as the plan's end does.
+    offer = splitBackOffer(exercisePlan().plan, g),
+    [asking, setAsking] = useState(false),
+    askAt = useRef<HTMLHeadingElement>(null),
+    stop = (back: boolean): void => {
+      const { goal: _g, ...rest } = p;
+      A.stopGoalPlan({ ...rest, own: true, perWeek: Math.max(1, p.fixed.length) }, back);
+    },
+    toStep = (n: number, msg: string): void => {
+      const { lighter: _l, ...rest } = g,
+        lighter = { ...(g.lighter ?? {}) };
+      if (n) lighter[wkStart(t)] = n;
+      else delete lighter[wkStart(t)];
+      save({ ...p, goal: Object.keys(lighter).length ? { ...rest, lighter } : rest }, msg);
+    };
+  useEffect(() => {
+    if (asking) askAt.current?.focus();
+  }, [asking]);
   return (
     <>
       <NavBar title="Cardio plan" />
@@ -326,6 +368,9 @@ function GoalPlanPage({
             : ''}
           {gw?.kind === 'after' ? ' Easy running after the race.' : ''}
         </p>
+        {lastLegs ? (
+          <p className="m0 lastlegs">{`Last leg session before your race: ${dayFull(dow(lastLegs))} ${fmtS(lastLegs)}.`}</p>
+        ) : null}
       </section>
       <section className="sgroup" aria-labelledby="cp-week">
         <h2 className="sect" id="cp-week">
@@ -334,6 +379,26 @@ function GoalPlanPage({
         {week?.changed ? <small>{`Your plan changed on ${dayFull(dow(week.changed))}.`}</small> : null}
         <WeekList sessions={all} goal />
       </section>
+      {step ? (
+        <section className="card coachcard lighter" aria-labelledby="cp-light">
+          <h3 id="cp-light">{`Lighter this week · step ${step} of ${LADDER}`}</h3>
+          <p className="m0">{lighterWords(g, t, step, gymDays)}</p>
+          <div className="btns">
+            {more ? (
+              <button type="button" className="btn tonal sm" onClick={() => toStep(more, 'Lighter this week')}>
+                Cut more
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="btn tonal sm"
+              onClick={() => toStep(back, back ? 'Back a step' : 'This week as planned')}
+            >
+              Undo
+            </button>
+          </div>
+        </section>
+      ) : null}
       {cards.length ? (
         <section className="coach" aria-labelledby="cp-cards">
           <h2 className="sect" id="cp-cards">
@@ -406,16 +471,28 @@ function GoalPlanPage({
         </div>
       )}
       <div className="list group">
+        {!step && steps.length ? (
+          <RowBtn title="Make this week lighter" onClick={() => toStep(steps[0] ?? 1, 'Lighter this week')} />
+        ) : null}
         <RowBtn title="Change the plan" chevron haspopup onClick={() => openSheet({ k: 'goal' })} />
-        <RowBtn
-          title="Stop training for this"
-          bad
-          onClick={() => {
-            const { goal: _g, ...rest } = p;
-            save({ ...rest, own: true, perWeek: Math.max(1, p.fixed.length) }, 'Plan stopped: your own week');
-          }}
-        />
+        <RowBtn title="Stop training for this" bad onClick={() => (offer ? setAsking(true) : stop(false))} />
       </div>
+      {asking && offer ? (
+        <section className="card coachcard" aria-labelledby="cp-back">
+          <h3 id="cp-back" ref={askAt} tabIndex={-1}>
+            {offer.title}
+          </h3>
+          <p className="m0">{offer.body}</p>
+          <div className="btns">
+            <button type="button" className="btn tonal sm" onClick={() => stop(true)}>
+              Switch back
+            </button>
+            <button type="button" className="btn tonal sm" onClick={() => stop(false)}>
+              {offer.keep}
+            </button>
+          </div>
+        </section>
+      ) : null}
     </>
   );
 }

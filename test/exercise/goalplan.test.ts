@@ -303,13 +303,19 @@ describe('the cards', () => {
     fixed: [{ id: 'c1', act: 'cycle', day: 3, type: 'easy', mins: 45 }],
     goal: g,
   });
-  it('after race day: "Plan finished. What next?" — keep running at the pre-plan level, or stop the plan', () => {
+  it('after race day: "Plan finished. What next?" — three equal choices: keep these runs, train for something else, or stop', () => {
     const g = G({ date: sat(20) }),
       c = withPlan(plan(g)),
       t = finishedFrom(g) ?? '',
       card = cardioCards({ cfg: c, store: emptyStore(), today: t, longest: null })[0];
-    expect(card).toMatchObject({ id: 'cardio:goal:done', title: 'Plan finished. What next?', label: 'Keep running' });
-    expect(card?.alt?.label).toBe('Stop the plan');
+    expect(card).toMatchObject({
+      id: 'cardio:goal:done',
+      title: 'Plan finished. What next?',
+      body: 'Runs on Tuesday, Thursday and Saturday, with a 1 hour long run.',
+      label: 'Keep these runs as my week',
+      link: { label: 'Train for something else', open: 'goal', mid: true },
+    });
+    expect(card?.alt?.label).toBe('Stop the running plan');
     const r = card?.accept({ cfg: c, store: emptyStore(), today: t, record: (_a, b) => b });
     if (!r?.ok) throw new Error('refused');
     const cp = (r.cfg.exercise as { cardio: CardioPlan }).cardio;

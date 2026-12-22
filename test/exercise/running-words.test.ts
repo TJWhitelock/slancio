@@ -21,13 +21,32 @@ const FILES = [
   'app/views/setup/StudyStep.tsx',
   'app/views/setup/WeekStep.tsx',
   'app/views/setup/parts.tsx',
+  // Race plans 6a (chunk A): the goal sheet, gym days, and the workouts and coach near a race.
+  'app/components/sheets/goal.tsx',
+  'shared/model/gymdays.ts',
+  'app/lib/plan.ts',
+  'app/lib/coaching.ts',
 ];
 /** The file without its comments (what can reach the screen is left). */
 const code = (p: string): string =>
   readFileSync(fileURLToPath(new URL(`../../src/${p}`, import.meta.url)), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+    .replace(/(^|[^:'"`])\/\/.*$/gm, '$1')
+    // A type's tags never reach the screen (plan.ts WeekDayState's 'missed').
+    .replace(/^export type .*$/gm, '');
 const BANNED = /\bsafe(r|ly)?\b|injur|\bprevent\b|\bprotect|\bmissed\b|couch to 5k/i;
+/** Race plans 6a (owner, 21 Dec): no "behind", "on track" or "catch up", no nudges, no performance or soreness claims
+ *  ("slows", "sore", "best"), and nothing of "This hurts" (removed from the app). In what can reach the screen: the
+ *  file's strings. */
+const BANNED_6A = /\bbehind\b|on track|catch(es)? up|\bnudge|\bslows?\b|\bsore\b|\bbest\b|this hurts|knee flag/i;
+const strings = (s: string, tsx: boolean): string =>
+  (
+    s.match(
+      tsx
+        ? /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`|>[^<>{}]+</g
+        : /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g,
+    ) ?? []
+  ).join('\n');
 
 describe('running words', () => {
   it('the big jump says the usual next step, never "safer"', () => {
@@ -37,6 +56,10 @@ describe('running words', () => {
   });
   it.each(FILES)('%s says none of the banned words', (f) => {
     const hit = code(f).match(BANNED);
+    expect(hit?.[0] ?? null).toBeNull();
+  });
+  it.each(FILES)('%s: no claims, nudges or "This hurts" (race plans 6a)', (f) => {
+    const hit = strings(code(f), f.endsWith('.tsx')).match(BANNED_6A);
     expect(hit?.[0] ?? null).toBeNull();
   });
 });

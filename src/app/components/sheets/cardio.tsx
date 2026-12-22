@@ -31,7 +31,8 @@ import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { placeDay } from '../../lib/planner.ts';
 import { ACT_WORDS, ownTitle, perWeekLabel, plannedTitle, sessionTitle } from '../../views/train/Cardio.tsx';
-import { easyLines, extraTitle } from '../../lib/cardiowords.ts';
+import { easyLines, extraTitle, keyRunLine } from '../../lib/cardiowords.ts';
+import { gymPlannedOn } from '../../lib/plan.ts';
 import { ChoiceRows, Input, RadioGrid, RowBtn } from '../ui.tsx';
 import {
   parts,
@@ -159,6 +160,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
         />
       ) : !part && planned ? (
         <div className="btns col">
+          {keyRunLine(planned, gymPlannedOn(d)) ? <p className="m0">{keyRunLine(planned, gymPlannedOn(d))}</p> : null}
           {easyLines(planned).length ? (
             <ul className="easylines">
               {easyLines(planned).map((x) => (

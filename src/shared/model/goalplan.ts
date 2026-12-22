@@ -7,6 +7,9 @@
 // keep long runs to an hour (Q8). Reference: running.md §2.4–2.15. Plans are in minutes: people log by hand.
 // Pure and deterministic: the same goal and week always give the same week.
 import { addD, diffD, dow, wkStart } from './dates.ts';
+import { cleanChoice, type SplitChoice } from './exercise.ts';
+import type { Workout } from './types.ts';
+import { cleanWorkouts } from './validate.ts';
 
 export type GoalDist = '5k' | '10k' | 'half' | 'marathon';
 export const GOAL_DISTS: readonly GoalDist[] = ['5k', '10k', 'half', 'marathon'];
@@ -39,6 +42,30 @@ export interface Goal {
   taper2?: true;
   /** Pick-ups (Q9): in a plan with no hard session, only when you switch them on. */
   pickups?: true;
+  /** Race plans 6a, B3 ("Gym days during this plan"): the gym days picked when the plan started, 1, 2 or 3, or 0 for
+   *  "Keep my split" (the workouts turned round on the same days). `was`: the split before, when the plan switched it
+   *  (1 or 2 days use full-body workouts), offered back when the plan ends. Format 28 (carry.ts). */
+  gym?: GoalGym;
+  /** D1: the gym's easier weeks lined up with the plan's ("Line up your gym easier weeks with the plan's?" Yes). */
+  lineUp?: true;
+  /** C (Q8): leg exercises added "after the race", as "<workout key>:<exercise id>": left out until the day after
+   *  race day. */
+  later?: string[];
+  /** D2: the weeks made lighter, by Monday, with the step of the ladder reached (1 to 5). Dated by week, so a week gone
+   *  by keeps what it had. */
+  lighter?: Record<string, number>;
+}
+export interface GoalGym {
+  n: 0 | 1 | 2 | 3;
+  was?: { id: string; weekdays: number[]; kept?: KeptSplit };
+}
+/** Review: the split a goal plan switched from, as it was (its choice with the Monday its easier-week cycle counts
+ *  from, and its workouts with the person's swaps and edits), so "Switch back" puts it back exactly. */
+export interface KeptSplit {
+  split: SplitChoice;
+  workouts: Record<string, Workout>;
+  order: string[];
+  lifts: number;
 }
 
 /** The long run each plan aims for, and the lower end of its band (§2.6.2; minutes). */
@@ -330,6 +357,44 @@ export function goalRuns(g: Goal, date: string): GoalRun[] {
   }
   return out.sort((a, b) => ord(a.day) - ord(b.day));
 }
+/* ---------- Race plans 6a, D2: the heavy-week ladder ---------- */
+/** D2: the step a week was made lighter to (0: none). */
+export const lighterStep = (g: Goal | undefined | null, d: string): number => g?.lighter?.[wkStart(d)] ?? 0;
+/**
+ * D2 (owner, 21 Dec, Recommended: one step at a time, in a fixed order): the steps that change something this week,
+ * from 1 to 5: 1 gym accessories out and main lifts at 2 sets (with a split); 2 one gym session instead of two or more;
+ * 3 the shortest easy run out (or, at two runs, easy runs a third shorter); 4 half the hard run's repeats; 5 the long
+ * run up to a third shorter. Never below 2 runs and 1 gym session. Only in a plan's own weeks before the taper.
+ */
+export function ladderSteps(g: Goal, d: string, gym: { split: boolean; days: number }): number[] {
+  const w = goalWeekAt(g, d);
+  if (!w || w.kind === 'taper' || w.kind === 'race' || w.kind === 'after') return [];
+  const runs = goalRuns(g, d),
+    out: number[] = [];
+  if (gym.split && gym.days >= 1) out.push(1);
+  if (gym.split && gym.days >= 2) out.push(2);
+  if (runs.some((r) => r.kind === 'easy')) out.push(3);
+  if (runs.some((r) => r.kind === 'hard')) out.push(4);
+  if (runs.some((r) => r.kind === 'long')) out.push(5);
+  return out;
+}
+/**
+ * D2: a week's runs made lighter to `step` (3 and up): the shortest easy run out while at least 2 runs stay (else easy
+ * runs a third shorter), the hard run marked for half its repeats (4), and the long run a third shorter (5).
+ */
+export function lighterRuns(runs: readonly GoalRun[], step: number): (GoalRun & { half?: true })[] {
+  let out: (GoalRun & { half?: true })[] = runs.map((r) => ({ ...r }));
+  if (step >= 3) {
+    const easy = out.filter((r) => r.kind === 'easy').sort((a, b) => (a.mins ?? 0) - (b.mins ?? 0) || b.day - a.day);
+    const first = easy[0],
+      left = out.filter((r) => r.kind !== 'race').length;
+    if (first && left - 1 >= 2) out = out.filter((r) => r !== first);
+    else for (const r of easy) r.mins = round5(((r.mins ?? 30) * 2) / 3);
+  }
+  if (step >= 4) for (const r of out) if (r.kind === 'hard') r.half = true;
+  if (step >= 5) for (const r of out) if (r.kind === 'long' && r.mins) r.mins = round5((r.mins * 2) / 3);
+  return out;
+}
 /** Heavy legs the day before the long run, the hard session or the race (#25): the days of those runs. */
 export function legsBefore(g: Goal, date: string, legs: readonly number[]): number[] {
   const set = new Set(legs);
@@ -338,9 +403,55 @@ export function legsBefore(g: Goal, date: string, legs: readonly number[]): numb
     .map((r) => r.day);
 }
 
+/** Race plans 6a, D1: the plan's easier weeks by number ("weeks 4, 8, 12 and 16"), as the preview names them. */
+export const easierWeekNos = (g: Goal): number[] =>
+  buildGoal(g)
+    .weeks.filter((w) => w.kind === 'easier')
+    .map((w) => w.no);
+/** D1: with the gym's easier weeks lined up, whether a day's week is an easier one, from the plan's start to race
+ *  week (no date: while the plan runs); null outside the plan, or when not lined up (the split's own cycle then). */
+export function lineUpOn(g: Goal | undefined | null, d: string): boolean | null {
+  if (!g?.lineUp) return null;
+  const w = goalWeekAt(g, d);
+  if (!w || w.kind === 'after') return null;
+  return w.kind === 'easier';
+}
 /** The last three weeks to race day, race day included (#26: lifting near the race). */
 export const nearRace = (g: Goal | undefined | null, d: string): boolean =>
   !!g?.date && d >= addD(g.date, -20) && d <= g.date;
+/** Race plans 6a, C (#26, by distance): the last leg session falls at least this many days before race day (3, 6 or
+ *  9); after it, leg lifts are left out until the day after the race. */
+export const LEGS_OUT: Readonly<Record<GoalDist, number>> = { '5k': 3, '10k': 3, half: 6, marathon: 9 };
+/** C: after race day, weight go-ups for the legs and new exercises wait this many days. */
+export const AFTER_HOLD = 14;
+/** C: where a day stands against the race: `eased` (the last three weeks, leg lifts at half the sets), `noLegs` (after
+ *  the last leg session's day, leg lifts left out), `noLift` (the day before the race: no gym session), `afterHold` (two weeks after the race: leg go-ups and new exercises
+ *  wait); null otherwise. Read with the goal as the day had it (exerciseOn), so a day gone by never changes. */
+export type RacePhase = 'eased' | 'noLegs' | 'noLift' | 'afterHold';
+export function racePhase(g: Goal | undefined | null, d: string): RacePhase | null {
+  if (!g?.date) return null;
+  if (d > g.date) return d <= addD(g.date, AFTER_HOLD) ? 'afterHold' : null;
+  // The day before the race: no gym session at all, upper body included (`noLift`, leg lifts out as in noLegs).
+  if (d === addD(g.date, -1)) return 'noLift';
+  if (d > addD(g.date, -LEGS_OUT[g.dist])) return 'noLegs';
+  return nearRace(g, d) ? 'eased' : null;
+}
+/** C: whether leg lifts are left out on a day (after the last leg session's day, the day before the race included). */
+export const legsOut = (p: RacePhase | null): boolean => p === 'noLegs' || p === 'noLift';
+/** C: the last leg session before the race: the latest of the split's legs weekdays at least LEGS_OUT days before race
+ *  day; null with no date or no legs days. */
+export function lastLegsDay(g: Goal | undefined | null, legsWeekdays: readonly number[]): string | null {
+  if (!g?.date || !legsWeekdays.length) return null;
+  for (let k = LEGS_OUT[g.dist]; k < LEGS_OUT[g.dist] + 7; k++) {
+    const d = addD(g.date, -k);
+    if (legsWeekdays.includes(dow(d))) return d;
+  }
+  return null;
+}
+/** C (Q8): a leg exercise waiting for the race ("Add after the race") is left out of its workout until race day has
+ *  passed. */
+export const waitsForRace = (g: Goal | undefined | null, d: string, workout: string, id: string): boolean =>
+  !!g?.date && d <= g.date && !!g.later?.includes(`${workout}:${id}`);
 /** Leg lifts (#26): squats, hinges, hip thrusts, single-leg work, knee and hip machines, calves (straight and bent
  *  knee). */
 export const LEG_PATTERNS: ReadonlySet<string> = new Set([
@@ -406,5 +517,66 @@ export function cleanGoal(raw: unknown): Goal | undefined {
   if (r.walk === true) out.walk = true;
   if (r.taper2 === true && out.dist === 'marathon') out.taper2 = true;
   if (r.pickups === true) out.pickups = true;
+  const gym = cleanGym(r.gym);
+  if (gym) out.gym = gym;
+  if (r.lineUp === true) out.lineUp = true;
+  if (Array.isArray(r.later)) {
+    const later = [
+      ...new Set(
+        r.later.filter(
+          (x): x is string => typeof x === 'string' && /^[A-Za-z0-9_-]{1,24}:[A-Za-z0-9_-]{1,40}$/.test(x),
+        ),
+      ),
+    ].slice(0, MAX_LATER);
+    if (later.length) out.later = later;
+  }
+  if (r.lighter && typeof r.lighter === 'object' && !Array.isArray(r.lighter)) {
+    const kept = Object.entries(r.lighter as Record<string, unknown>)
+      .filter(
+        ([m, n]) => isDate(m) && dow(m) === 1 && Number.isInteger(n) && (n as number) >= 1 && (n as number) <= LADDER,
+      )
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .slice(-MAX_LIGHTER);
+    if (kept.length) out.lighter = Object.fromEntries(kept) as Record<string, number>;
+  }
   return out;
+}
+/** At most this many leg exercises waiting for the race, and lightened weeks kept. */
+const MAX_LATER = 20,
+  MAX_LIGHTER = 30;
+/** The heavy-week ladder's steps (D2). */
+export const LADDER = 5;
+function cleanGym(raw: unknown): GoalGym | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  if (r.n !== 0 && r.n !== 1 && r.n !== 2 && r.n !== 3) return undefined;
+  const out: GoalGym = { n: r.n };
+  const w = r.was as Record<string, unknown> | undefined;
+  if (
+    w &&
+    typeof w === 'object' &&
+    typeof w.id === 'string' &&
+    /^[a-z0-9]{1,12}$/.test(w.id) &&
+    Array.isArray(w.weekdays)
+  ) {
+    const days = w.weekdays.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6);
+    if (days.length && days.length <= 6 && new Set(days).size === days.length) {
+      out.was = { id: w.id, weekdays: days };
+      const kept = cleanKept(w.kept);
+      if (kept && kept.split.id === w.id && kept.split.weekdays.join() === days.join()) out.was.kept = kept;
+    }
+  }
+  return out;
+}
+function cleanKept(raw: unknown): KeptSplit | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>,
+    split = cleanChoice(r.split),
+    workouts = cleanWorkouts(r.workouts),
+    keys = Object.keys(workouts),
+    order = Array.isArray(r.order) ? r.order.filter((k): k is string => typeof k === 'string' && keys.includes(k)) : [];
+  if (!split || !keys.length || !Number.isInteger(r.lifts) || (r.lifts as number) < 1 || (r.lifts as number) > 7)
+    return undefined;
+  for (const k of keys) if (!order.includes(k)) order.push(k);
+  return { split, workouts, order: [...new Set(order)], lifts: r.lifts as number };
 }

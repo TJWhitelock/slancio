@@ -62,9 +62,12 @@ import { storedCoach } from './coaching.ts';
 import * as studyCh from './changes/study.ts';
 import * as setupCh from './changes/setup.ts';
 import * as exCh from './changes/exercise.ts';
+import { raceAsk } from './exercise.ts';
 import * as own from './ownedit.ts';
 import { lastNight, stretchHabit } from './stretch.ts';
 import type { Activity, CardioPlan, SessionType } from '../../shared/model/cardio.ts';
+import { exerciseOf } from '../../shared/model/exerciseplan.ts';
+import type { GymDaysOption } from '../../shared/model/gymdays.ts';
 import type { Cadence } from '../../shared/model/cadence.ts';
 import { AREA_NAME, needsSetup, SETUP_AREAS, setupName } from './areas.ts';
 import { OFFER_KEY } from './remindoffer.ts';
@@ -1188,10 +1191,18 @@ export function setCardio(perWeek: number, act: 'run' | 'cycle' | 'swim' | 'row'
 }
 
 export const addExercise = (): number => plan.addExercise(ui.editingWorkout);
-export function saveExercise(i: number, o: plan.ExerciseEdit): void {
-  plan.saveExercise(ui.editingWorkout, i, o);
+export function saveExercise(i: number, o: plan.ExerciseEdit, workout = ui.editingWorkout): void {
+  plan.saveExercise(workout, i, o);
   closeSheet();
   toast('Saved');
+}
+/** Settings › Workouts' Save: or, for a leg lift added near a race, Add after the race · Add now first, by the rule
+ *  and sheet the own-split editor uses (race plans 6a, C; review). */
+export function saveExerciseOrAsk(i: number, o: plan.ExerciseEdit): void {
+  const workout = ui.editingWorkout,
+    e = cfg().workouts[workout]?.items[i];
+  if (e && raceAsk({ id: e.id, n: o.n }, e)) openSheet({ k: 'raceAdd', workout, i, edit: o });
+  else saveExercise(i, o, workout);
 }
 export function deleteExercise(i: number): void {
   undoable(['cfg'], 'Exercise deleted', () => {
@@ -1488,6 +1499,40 @@ export function saveCardioPlan(p: CardioPlan | null, msg: string): boolean {
   }
   closeSheet();
   toast(msg, guarded(back, ['cfg']));
+  return true;
+}
+/** Race plans 6a, C (Q8): a leg exercise added "after the race" (`<workout>:<exercise>`), left out until then. */
+export function addAfterRace(workout: string, id: string): boolean {
+  const c = exerciseOf(cfg()).plan?.cardio,
+    g = c?.goal;
+  if (!c || !g) return false;
+  const key = `${workout}:${id}`,
+    o = exCh.saveCardio({ ...c, goal: { ...g, later: [...new Set([...(g.later ?? []), key])] } });
+  if (!o.ok) fail(o.problem);
+  return o.ok;
+}
+/** Race plans 6a, B3: Train for something saved with its gym days (startGoal), with Undo putting the plan back. */
+export function startGoalPlan(p: CardioPlan, pick: GymDaysOption | null, msg: string): boolean {
+  const back = snapshot(['cfg']),
+    o = exCh.startGoal(p, pick);
+  if (!o.ok) {
+    fail(o.problem);
+    return false;
+  }
+  closeSheet();
+  toast(msg, guarded(back, ['cfg']));
+  return true;
+}
+/** Review: "Stop training for this", with the old split put back when Switch back was chosen, with Undo. */
+export function stopGoalPlan(p: CardioPlan, back: boolean): boolean {
+  const snap = snapshot(['cfg']),
+    o = exCh.stopGoal(p, back);
+  if (!o.ok) {
+    fail(o.problem);
+    return false;
+  }
+  closeSheet();
+  toast('Plan stopped: your own week', guarded(snap, ['cfg']));
   return true;
 }
 /** A cardio session ticked off on its day (a tick, not timed: owner's decision), or unticked with Undo (its minutes,

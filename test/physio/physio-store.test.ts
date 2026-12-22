@@ -45,11 +45,11 @@ describe('cleaning keeps it', () => {
 
 describe('format 25', () => {
   it('a format 24 save can’t know the list or the ticks', () => {
-    expect(FMT).toBe(27);
-    expect(unknownTo('cfg', 24)).toEqual(['physio', 'foodPrefs', 'stretchEnd', 'stretchTick']);
-    // Format 26 is Meal preferences' and 27 the stretch step's (yoga batch C), after this one: a format 25 save knows
-    // the list, not the food switches or the stretch step's size and tick answer.
-    expect(unknownTo('cfg', 25)).toEqual(['foodPrefs', 'stretchEnd', 'stretchTick']);
+    expect(FMT).toBe(28);
+    expect(unknownTo('cfg', 24)).toEqual(['physio', 'foodPrefs', 'stretchEnd', 'stretchTick', 'goal.more']);
+    // Format 26 is Meal preferences', 27 the stretch step's (yoga batch C) and 28 race plans 6a's, after this one: a
+    // format 25 save knows the list, not the food switches, the stretch step's size and tick answer or the goal parts.
+    expect(unknownTo('cfg', 25)).toEqual(['foodPrefs', 'stretchEnd', 'stretchTick', 'goal.more']);
     expect(unknownTo('m-2026-12', 24)).toEqual(['px']);
     expect(unknownTo('m-2026-12', 25)).toEqual([]);
     expect(needsStored('cfg', 24)).toBe(true);

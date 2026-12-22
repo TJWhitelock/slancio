@@ -28,7 +28,7 @@ import {
 } from './goals.ts';
 import { cleanAnswers, type Answers } from './trainer.ts';
 import { easierOn, exerciseOn } from '../../shared/model/exerciseplan.ts';
-import { LEG_PATTERNS, nearRace } from '../../shared/model/goalplan.ts';
+import { LEG_PATTERNS, nearRace, racePhase } from '../../shared/model/goalplan.ts';
 import { EXERCISES } from '../../shared/model/library.ts';
 import { stillBack } from '../../shared/model/backcard.ts';
 
@@ -145,7 +145,9 @@ export function coachCards(t: string): Card[] {
   // The weekly check (ranked list 6): after "A lot" or "Too much", or during a hold, nothing asks for more weight. The
   // days card stays: it follows the person's own days and can make the plan smaller (review).
   // Running batch 3 #26: in the last three weeks to a race, no "go up" for the legs and nothing new (no freshen up).
-  const race = nearRace(exerciseOn(cfg(), t)?.cardio?.goal, t),
+  // Race plans 6a, C: and for two weeks after it (afterHold).
+  const goal = exerciseOn(cfg(), t)?.cardio?.goal,
+    race = nearRace(goal, t) || racePhase(goal, t) === 'afterHold',
     kept = race
       ? all.filter(
           (c) =>

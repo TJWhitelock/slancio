@@ -31,7 +31,11 @@ async function open(browser: Browser, baseURL: string, user: string, text: strin
   const page = await ctx.newPage();
   // The test account's plan (and any day docs) straight to the test server, as the other specs do.
   await seed(page, text);
-  await page.clock.install({ time: new Date() });
+  // The hold timer runs the clock on by several minutes, so a run started just before midnight would log its go on the
+  // next day (failed on CI at 23:53). Start half an hour earlier then; never ahead of the server's own time.
+  const now = new Date();
+  const late = now.getHours() === 23 && now.getMinutes() >= 40;
+  await page.clock.install({ time: late ? new Date(now.getTime() - 30 * 60_000) : now });
   await page.goto('/');
   await expect(page.locator('#tabs')).toBeVisible();
   return page;

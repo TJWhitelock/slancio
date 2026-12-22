@@ -17,7 +17,10 @@ import {
   setNumbers,
 } from '../../../shared/model/ownsplit.ts';
 import { editOwn, ownDraft } from '../../lib/ownedit.ts';
-import { closeSheet, fail } from '../../lib/ui.ts';
+import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
+import { type RaceAdd, raceAddChoose, raceTarget } from '../../lib/raceadd.ts';
+import { addD, dayFull, dow, fmtS } from '../../../shared/model/dates.ts';
+import { raceAsk, raceToAsk } from '../../lib/exercise.ts';
 import { Input, RadioGrid, RowBtn } from '../ui.tsx';
 import { SheetPage } from './frame.tsx';
 
@@ -47,10 +50,46 @@ export function OwnAddSheet({ day }: { day: string }): ReactNode {
               title={x.n}
               meta={has ? 'Already in this day' : x.works.map(muscleName).join(', ')}
               disabled={has}
-              onClick={() => apply((o) => addExercise(o, day, x.id), `${x.n} added to ${d.name}`)}
+              onClick={() => addOrAsk(day, x.id, `${x.n} added to ${d.name}`)}
             />
           );
         })}
+      </div>
+    </SheetPage>
+  );
+}
+
+/** Adds an exercise to a day, or (race plans 6a, C) a leg exercise near a race asks first: Add after the race · Add
+ *  now. `at`: its place in the day (dragged in). */
+export function addOrAsk(day: string, id: string, said: string, at?: number): void {
+  if (raceAsk({ id })) {
+    openSheet({ k: 'raceAdd', day, id, ...(at != null ? { at } : {}) });
+    return;
+  }
+  if (at == null) apply((o) => addExercise(o, day, id), said);
+  else editOwn((o) => addExercise(o, day, id, at), said);
+}
+/**
+ * Race plans 6a, C (Q8, mockup 3, Recommended): a leg exercise added in the last three weeks to a race, from the own
+ * split's editor or Settings › Workouts. "Add after the race" puts it in the workout now and keeps it out until the
+ * day after the race (the goal remembers it); "Add now" adds it as usual. Equal buttons; Cancel adds nothing. No claim
+ * about the legs (owner, 21 Dec).
+ */
+export function RaceAddSheet({ sh }: { sh: RaceAdd }): ReactNode {
+  const t = raceTarget(sh),
+    race = raceToAsk();
+  if (!t || !race) return gone;
+  const after = addD(race, 1);
+  return (
+    <SheetPage title={t.name} cancel>
+      <p className="m0">{`Your race is on ${dayFull(dow(race))} ${fmtS(race)}. “Add after the race” puts it in your workouts from ${dayFull(dow(after))} ${fmtS(after)}.`}</p>
+      <div className="btns col">
+        <button type="button" className="btn tonal wide" onClick={() => raceAddChoose(sh, true)}>
+          Add after the race
+        </button>
+        <button type="button" className="btn tonal wide" onClick={() => raceAddChoose(sh, false)}>
+          Add now
+        </button>
       </div>
     </SheetPage>
   );

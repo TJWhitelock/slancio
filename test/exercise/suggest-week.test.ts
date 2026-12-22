@@ -58,7 +58,8 @@ describe('C10: fixed sessions inside a suggested week', () => {
     expect(w.sessions.filter((s) => s.hard).map((s) => s.act)).toEqual(['class']);
   });
   it('M3: an activity left with no session is named', () => {
-    const p = plan({ perWeek: 2, acts: ['run', 'swim'] });
+    // One session a week (race plans 6a, E1: with two, the hard one is the swim).
+    const p = plan({ perWeek: 1, acts: ['run', 'swim'] });
     const w = weekPlan({ plan: p, date: MON });
     expect(missingActs(p, w)).toEqual(['swim']);
     expect(

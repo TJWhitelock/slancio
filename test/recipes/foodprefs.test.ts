@@ -64,12 +64,13 @@ describe('the stored value', () => {
 
 describe('older apps', () => {
   it('format 26 owns it, and an older save keeps the stored switches', () => {
-    expect(FMT).toBe(27);
+    expect(FMT).toBe(28);
     expect(unknownTo('cfg', 24)).toContain('foodPrefs');
-    // 27 is the stretch step's (yoga batch C), after this one: a format 26 save knows the switches, not the stretch.
-    expect(unknownTo('cfg', 25)).toEqual(['foodPrefs', 'stretchEnd', 'stretchTick']);
-    expect(unknownTo('cfg', 26)).toEqual(['stretchEnd', 'stretchTick']);
-    expect(unknownTo('cfg', 27)).toEqual([]);
+    // 27 is the stretch step's (yoga batch C) and 28 race plans 6a's, after this one: a format 26 save knows the
+    // switches, not the stretch or the goal parts.
+    expect(unknownTo('cfg', 25)).toEqual(['foodPrefs', 'stretchEnd', 'stretchTick', 'goal.more']);
+    expect(unknownTo('cfg', 26)).toEqual(['stretchEnd', 'stretchTick', 'goal.more']);
+    expect(unknownTo('cfg', 27)).toEqual(['goal.more']);
     useDocs();
     const stored = { ...cfg(), settings: { ...cfg().settings, foodPrefs: { moderateProtein: true as const } } };
     const older = JSON.parse(JSON.stringify(cfg())) as Cfg;

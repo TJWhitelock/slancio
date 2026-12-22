@@ -372,13 +372,17 @@ describe('the recipe page', () => {
   });
 });
 
+// The list reads the meals with the phone's own preferences (mealIdeas), so the recipes are added with those too, as
+// Add to a day does: the starter plan's Sunday dinner is a pinned Eating out, which a recipe added with no pins in its
+// preferences does not take over (22 Dec: this failed every Saturday and Sunday, when today or tomorrow is a Sunday).
+const own = (): IdeaPrefs => mealIdeas().prefs;
 describe('the shopping list with recipes (P6)', () => {
   it('adds each ingredient at the size and portions added, merged by shop name and aisle, packs rounded up', () => {
     her();
     const r = recipe('t-basic-01');
     keepRecipe(r, new Set(['t-basic-01']));
-    let st = addRecipe(cfg(), prefs(), empty(), T, T, 'dinner', { code: 't-basic-01', pct: 100, portions: 1 });
-    st = addRecipe(cfg(), prefs(), st, T, addD(T, 1), 'dinner', { code: 't-basic-01', pct: 100, portions: 2 });
+    let st = addRecipe(cfg(), own(), empty(), T, T, 'dinner', { code: 't-basic-01', pct: 100, portions: 1 });
+    st = addRecipe(cfg(), own(), st, T, addD(T, 1), 'dinner', { code: 't-basic-01', pct: 100, portions: 2 });
     localStorage.setItem(IDEAS, JSON.stringify(st));
     const l = shoppingList(T);
     const items = l.aisles.flatMap((a) => a.items.map((x) => ({ ...x, aisle: a.aisle })));
@@ -401,7 +405,7 @@ describe('the shopping list with recipes (P6)', () => {
     her();
     const r = recipe('t-basic-01');
     keepRecipe(r, new Set(['t-basic-01']));
-    const st = addRecipe(cfg(), prefs(), empty(), T, T, 'dinner', { code: 't-basic-01', pct: 100, portions: 1 });
+    const st = addRecipe(cfg(), own(), empty(), T, T, 'dinner', { code: 't-basic-01', pct: 100, portions: 1 });
     localStorage.setItem(IDEAS, JSON.stringify(st));
     const beans = shoppingList(T)
       .aisles.flatMap((a) => a.items)

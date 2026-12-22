@@ -9,7 +9,8 @@ import {
   sessionName,
 } from '../../shared/model/cardio.ts';
 import { DN, dayFull, dow, fmtS, hm, today } from '../../shared/model/dates.ts';
-import { goalHm, type GoalWeek } from '../../shared/model/goalplan.ts';
+import { type Goal, goalHm, goalRuns, type GoalWeek, lighterRuns } from '../../shared/model/goalplan.ts';
+import { numWord } from '../../shared/model/trainer.ts';
 import { fmtDist } from './units.ts';
 
 /** Your own week's names (running batch 1): "Run 10 km", "Ride 1 h 30 min", "Swim 1500 m", "Spin class". */
@@ -120,6 +121,21 @@ export function activityLine(p: CardioPlan, done?: { n: number; of: number }): s
  * slower for the first 5 minutes", and "Keep walking for a few minutes" after a long run. None for hard sessions (they
  * carry their own steps), classes, or run/walk (its words say it all).
  */
+/** Race plans 6a, B4 (owner, 21 Dec, Recommended): a goal plan's key run (its long run or hard session) on a day with
+ *  a gym session, on the session's sheet only (never on Today). */
+export const KEY_RUN_LINE = 'Run first today. Lift later, 6 hours or more apart.';
+export function keyRunLine(
+  s: Pick<CardioSession, 'act' | 'type'> & { id: string; key?: boolean },
+  gymToday: boolean,
+): string | null {
+  return gymToday &&
+    s.act === 'run' &&
+    s.key &&
+    /^g\d$/.test(s.id) &&
+    (s.type === 'long' || s.type === 'tempo' || s.type === 'intervals')
+    ? KEY_RUN_LINE
+    : null;
+}
 export function easyLines(s: Pick<CardioSession, 'act' | 'type' | 'rw'> & { id?: string; km?: number }): string[] {
   // Race day (running #27, §2.11): the warm-up and the start, by distance.
   if (s.id === 'race')
@@ -157,4 +173,38 @@ export function weekWords(w: GoalWeek): string {
 /** The cardio plan's line while running waits (review of C12–C16): "Runs start Monday 4 Jan", or null. */
 export function runsStartText(p: Pick<CardioPlan, 'runStart'>, t = today()): string | null {
   return p.runStart && p.runStart > t ? `Runs start ${dayFull(dow(p.runStart))} ${fmtS(p.runStart)}` : null;
+}
+
+/**
+ * Race plans 6a, D2 (mockup 5, Recommended): what a lighter week holds at its step, all steps so far in one body:
+ * the gym first (accessories out and main lifts at 2 sets; then one gym session), then the runs ("Runs stay the
+ * same." before step 3).
+ */
+export function lighterWords(g: Goal, d: string, step: number, gymDays: number): string {
+  const out: string[] = [];
+  if (gymDays >= 1 && step >= 1)
+    out.push(
+      step >= 2 && gymDays >= 2
+        ? `One gym session instead of ${numWord(gymDays)}, with accessories out and main lifts at 2 sets.`
+        : 'Gym accessories are out and main lifts are at 2 sets.',
+    );
+  if (step < 3) {
+    out.push('Runs stay the same.');
+    return out.join(' ');
+  }
+  const before = goalRuns(g, d),
+    after = lighterRuns(before, step),
+    gone = before.find((r) => r.kind === 'easy' && !after.some((x) => x.day === r.day));
+  // Only a week that had an easy run says what happened to it (review).
+  if (gone) out.push(`${dayFull(gone.day)}’s easy run comes out.`);
+  else if (before.some((r) => r.kind === 'easy')) out.push('Easy runs are a third shorter.');
+  const hard = after.find((r) => r.kind === 'hard');
+  if (step >= 4 && hard)
+    out.push(
+      hard.hard === 'intervals'
+        ? `${dayFull(hard.day)}’s hard run has half the repeats.`
+        : `${dayFull(hard.day)}’s hard run has half the hard minutes.`,
+    );
+  if (step >= 5 && after.some((r) => r.kind === 'long')) out.push('The long run is a third shorter.');
+  return out.join(' ');
 }
