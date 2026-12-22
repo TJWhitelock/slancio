@@ -2,7 +2,7 @@
 // late in the day; the exam line; a single count; a neutral ring at zero; and "Start here" on day one.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, MARK, seed } from './fixture.ts';
-import { hadIdea, toTab, openSettings, dayOff } from './shell.ts';
+import { logMeal, toTab, openSettings, dayOff } from './shell.ts';
 import { setExamDate } from './pick.ts';
 
 /** Monday of this week at a given time. */
@@ -33,8 +33,8 @@ test('day one starts with "Start here" and the getting-started list, until the f
   const hero = page.locator('.todayhero');
   await expect(hero.getByRole('heading', { name: 'Start here' })).toBeVisible();
   await expect(hero.getByText('Tick something on your schedule')).toBeVisible();
-  // Log breakfast (its idea); the day takes over: at 12:15 on Monday, the reading block is on now.
-  await hadIdea(page);
+  // Log breakfast; the day takes over: at 12:15 on Monday, the reading block is on now.
+  await logMeal(page);
   await expect(hero.getByRole('heading', { level: 2 })).toHaveText(MARK.block);
   await expect(hero.locator('.over')).toHaveText('Now · 12:00–12:30');
   await expect(hero.getByRole('button', { name: 'Mark as done' })).toBeVisible();
@@ -49,7 +49,7 @@ test('late in the day, the top card says what is still open, one thing at a time
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'late@example.com', [12, 15]);
-  await hadIdea(page); // past day one
+  await logMeal(page); // past day one
   // An exam date, so the top card has its fullest set of lines.
   await openSettings(page);
   // The exam is on Study's Plans and exams (Targets and dates went on 14 Dec).
@@ -84,7 +84,7 @@ test('late in the day, the top card says what is still open, one thing at a time
 test('what is happening now keeps its place when something earlier is still open', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'nowopen@example.com', [12, 15]);
-  await hadIdea(page); // past day one
+  await logMeal(page); // past day one
   // 18:15 on Monday: the reading block (12:00) is still open, and the gym session (18:00) is happening now.
   await page.clock.setFixedTime(monday(18, 15));
   await page.reload();
@@ -104,7 +104,7 @@ test('what is happening now keeps its place when something earlier is still open
 test('day off is a row in This day, and a day off clears the top card, kindly', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'dayoff@example.com', [23, 0]);
-  await hadIdea(page); // past day one
+  await logMeal(page); // past day one
   // A row with the day off as its value (no single-choice chip), in This day on the top bar (14 Dec).
   await dayOff(page);
   await page.locator('#sheet').getByRole('radio', { name: 'Sick day' }).click();
@@ -124,7 +124,7 @@ test('day off is a row in This day, and a day off clears the top card, kindly', 
 test('one count, a neutral ring at zero, and the ring explains itself on tap', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'count@example.com', [12, 15]);
-  await hadIdea(page); // past day one
+  await logMeal(page); // past day one
   const hero = page.locator('.todayhero');
   // The schedule's heading does not repeat the count.
   await expect(page.locator('section[aria-labelledby="yd-h"] .secth')).not.toContainText(/\d+ of \d+ done/);

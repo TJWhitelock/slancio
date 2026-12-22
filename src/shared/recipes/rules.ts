@@ -94,6 +94,21 @@ export function mealAim(meal: Meal, times: EatingTimes, day: DayTargets): MealAi
   return { by: 'none' };
 }
 
+/** A meal's aims (food rework, 22 Dec): the day's kcal and protein targets times its share, whole numbers half up.
+ *  Null for a target not in use (calories off, no protein target); null as a whole for a meal not eaten or with no
+ *  target at all. */
+export interface MealAims {
+  kcal: number | null;
+  protein: number | null;
+}
+export function mealAims(meal: Meal, times: EatingTimes, day: DayTargets): MealAims | null {
+  const sh = mealShare(meal, times);
+  if (!sh) return null;
+  const kcal = positive(day.kcal) ? rhu(Math.round(day.kcal) * sh.num, sh.den) : null,
+    protein = positive(day.proteinG) ? rhu(tenths(day.proteinG) * sh.num, 10 * sh.den) : null;
+  return kcal === null && protein === null ? null : { kcal, protein };
+}
+
 /** The most salt a meal's size may have, in hundredths of a gram: its share of 6 g (5 g with Less salt), at most 2 g.
  *  A cap rounds down, so the day's shares never add up to more than the day. */
 export function saltCapCg(meal: Meal, times: EatingTimes, lessSalt: boolean): number | null {

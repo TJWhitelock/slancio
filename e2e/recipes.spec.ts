@@ -518,7 +518,7 @@ test('Add to a day: the day and meal, what it replaces (logged, pinned, another 
   await page.context().close();
 });
 
-test('an added recipe works offline: the meal’s idea, See the recipe and its page, and logging its figures', async ({
+test('an added recipe works offline: See the recipe from its meal’s sheet, and its page', async ({
   browser,
   baseURL,
 }) => {
@@ -532,8 +532,9 @@ test('an added recipe works offline: the meal’s idea, See the recipe and its p
   await fetch(`${baseURL}__mode`, { method: 'POST', body: 'down' });
   try {
     await page.goto('/#diet');
-    const row = page.locator('#app .row.meal').filter({ hasText: 'Test bowl, a whole pouch, one wrap and patties' });
-    await expect(row).toBeVisible();
+    // The meal's row shows its aim, not the recipe (food rework, 22 Dec); the recipe is in its sheet.
+    const row = page.locator('#app .row.meal').filter({ hasText: 'Dinner' });
+    await expect(row).toContainText(/Aim \d+ kcal · \d+ g protein/);
     await expect(row.locator('.rctag')).toHaveCount(0);
     await row.getByRole('button').first().click();
     const s = sheet(page);
@@ -552,21 +553,12 @@ test('an added recipe works offline: the meal’s idea, See the recipe and its p
   } finally {
     await fetch(`${baseURL}__mode`, { method: 'POST', body: 'ok' });
   }
-  // "I had the idea" logs its figures for one portion.
+  // No "I had the idea" any more (food rework, 22 Dec): the sheet logs what you had, typed or recent.
   await page.goto('/#diet');
-  await page
-    .locator('#app .row.meal')
-    .filter({ hasText: 'Test bowl, a whole pouch, one wrap and patties' })
-    .getByRole('button')
-    .first()
-    .click();
-  await sheet(page)
-    .getByRole('button', { name: /^I had the idea/ })
-    .click();
-  await expect(page.locator('#toast')).toContainText('Logged: Test bowl, a whole pouch, one wrap and patties');
-  await expect(
-    page.locator('#app .row.meal.done').filter({ hasText: 'Test bowl, a whole pouch, one wrap and patties' }),
-  ).toContainText(`${kcal} kcal`);
+  await page.locator('#app .row.meal').filter({ hasText: 'Dinner' }).getByRole('button').first().click();
+  await expect(sheet(page).getByRole('button', { name: /^See the recipe/ })).toBeVisible();
+  await expect(sheet(page).getByRole('button', { name: /^I had the idea/ })).toHaveCount(0);
+  await expect(sheet(page).getByRole('button', { name: 'Type what you had' })).toBeVisible();
   await page.context().close();
 });
 

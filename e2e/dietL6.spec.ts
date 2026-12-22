@@ -110,12 +110,9 @@ test('suggestions off: the Diet tab has no idea rows, and logging a meal still w
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'dietquiet@example.com', { width: 320, height: 640 });
   await toTab(page, 'Nutrition');
-  // Each meal's idea is its line, with a shuffle for another (no "Idea:" in front since 14 Dec).
-  await expect(
-    app(page)
-      .getByRole('button', { name: /^Another idea for/ })
-      .first(),
-  ).toBeVisible();
+  // The meal rows show no idea and no shuffle (food rework, 22 Dec), suggestions on or off.
+  await expect(app(page).locator('li.row.meal').first()).toBeVisible();
+  await expect(app(page).getByRole('button', { name: /^Another idea for/ })).toHaveCount(0);
   // Meal ideas opens from the top bar only (13 Dec: no copy under the meals).
   await expect(page.locator('#app .topbar').getByRole('button', { name: 'Meal ideas' })).toBeVisible();
   await dietPage(page);
@@ -189,22 +186,15 @@ test('"What\'s in it" on an own meal at 320px: ticked from its name, changed, ke
   await expect(has.getByRole('button', { name: 'Eggs', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
   await expect(sheet(page)).toHaveCount(0);
-  // "Keep it as one of my options" offers the same ticks.
+  // "What you had" no longer offers "Keep it as one of my options" or its ticks (food rework, 22 Dec).
   await toTab(page, 'Nutrition');
   await app(page)
     .getByRole('button', { name: /^Dinner · not logged yet/ })
     .tap();
   await sheet(page).getByRole('button', { name: 'Type what you had' }).tap();
-  await expect(sheet(page).getByRole('group', { name: "What's in it", exact: true })).toHaveCount(0);
   await sheet(page).getByLabel('What you ate').fill('Chicken curry');
-  await sheet(page)
-    .getByRole('checkbox', { name: /^Keep it as one of my dinner options/ })
-    .check();
-  await expect(
-    sheet(page)
-      .getByRole('group', { name: "What's in it", exact: true })
-      .getByRole('button', { name: 'Poultry', exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet(page).getByRole('checkbox', { name: /^Keep it as one of my/ })).toHaveCount(0);
+  await expect(sheet(page).getByRole('group', { name: "What's in it", exact: true })).toHaveCount(0);
   await page.context().close();
 });
 

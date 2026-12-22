@@ -1,4 +1,4 @@
-// Eat: protein through the week, today's five bars, meals as a list with the same round tick as Today, and a menu.
+// Eat: protein through the week and today's hero. The meals (aims per meal, 22 Dec) are in aims.spec.ts.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { goTab } from './shell.ts';
 import { fixturePlan, seed } from './fixture.ts';
@@ -43,63 +43,5 @@ test('Eat shows this week as a dot a day, and protein, calories and the macros i
   await expect(hero).toContainText(/\d+ of \d+ kcal/);
   await expect(hero.locator('.herobar')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Show carbs, fat and fibre' })).toHaveCount(0);
-  await page.context().close();
-});
-
-test('meals are a list of ideas with a round tick: logging the idea counts, a shuffle never logs', async ({
-  browser,
-  baseURL,
-}) => {
-  if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL);
-  const plan = page.getByRole('region', { name: 'Meals today' });
-  const row = plan.locator('ul.meals li.row').first(),
-    rowBtn = row.locator('button.rowbtn'),
-    sheet = page.locator('#sheet');
-  // Start from a meal not yet had, even if an earlier run stopped part-way.
-  if (await row.evaluate((li) => li.classList.contains('done'))) {
-    await rowBtn.click();
-    await sheet.getByRole('button', { name: 'Not had after all' }).click();
-  }
-  // Each row names its meal, says it isn't logged yet, and has an idea; its button is named by its meal for screen
-  // readers (I-int r1b #9).
-  await expect(row.locator('.what')).toHaveText(/^(Breakfast|Lunch|Snack|Dinner) · not logged yet$/);
-  await expect(rowBtn).toHaveAccessibleName(/^(Breakfast|Lunch|Snack|Dinner)/);
-  // The idea is the row's line (no "Idea:" in front since 14 Dec).
-  await expect(row.locator('small')).toHaveText(/\S/);
-  const protein = page.getByRole('region', { name: 'Protein today' }).getByRole('heading', { level: 2 });
-  const before = await protein.innerText();
-  // A shuffle changes the idea and logs nothing.
-  const idea = (await row.locator('small').innerText()).trim();
-  await row.getByRole('button', { name: /^Another idea for / }).click();
-  await expect(row.locator('small')).not.toHaveText(idea);
-  // The new idea is read out to screen readers (I-int r1a #4).
-  await expect(row.getByRole('status')).toHaveText(/^Idea: \S/);
-  // On another day nothing is read out until a shuffle there (I-int r2 #7). Diet shows today only (Phase L1), so
-  // another day's meals are on Today: a day to come when the week has one, as it has ideas too.
-  await expect(page.locator('.daynav')).toHaveCount(0);
-  await goTab(page, 'Today');
-  const strip = page.locator('.daynav'),
-    other = strip.locator((await strip.locator('.dayb.fut').count()) ? '.dayb.fut' : '.dayb:not(.tdy)').first();
-  await other.click();
-  await expect(other).toHaveAttribute('aria-current', 'true');
-  for (const st of await page.locator('ul.timeline [role="status"]').all()) await expect(st).toHaveText('');
-  await goTab(page, 'Nutrition');
-  await expect(row).not.toHaveClass(/\bdone\b/);
-  await expect(protein).toHaveText(before);
-  // "I had the idea" logs it: the row is ticked (a round tick) and today's protein moves.
-  const shown = (await row.locator('small').innerText()).replace(/^Idea: /, '').split(' · ')[0] ?? '';
-  await rowBtn.click();
-  await sheet.getByRole('button', { name: /^I had the idea/ }).click();
-  await expect(row).toHaveClass(/\bdone\b/);
-  await expect(row.locator('.what')).toHaveText(shown);
-  const tick = row.locator('.tick');
-  const size = await tick.evaluate((t) => ({ w: (t as HTMLElement).offsetWidth, r: getComputedStyle(t).borderRadius }));
-  expect(size).toEqual({ w: 24, r: '50%' });
-  await expect(protein).not.toHaveText(before);
-  await expect(page.getByRole('region', { name: 'Protein this week' }).locator('.sample')).toHaveCount(0);
-  // Undo takes it off again; so does "Not had after all".
-  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
-  await expect(row).not.toHaveClass(/\bdone\b/);
   await page.context().close();
 });

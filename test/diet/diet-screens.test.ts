@@ -140,8 +140,8 @@ describe('the Meal suggestions switch', () => {
     expect(t).not.toContain('Meal ideas');
     expect(t).not.toContain('Shopping list');
     expect(t).not.toContain('See meal ideas');
-    // Logging still works: the meals are there to log, and Add food.
-    expect(t).toContain('Breakfast · not logged yet');
+    // Logging still works: the meals are there to log (each with its aim since 22 Dec), and Add food.
+    expect(t).toContain('Breakfast Aim 500 kcal');
     expect(t).toContain('Add food');
     // The meal's sheet: no idea and no "Eating out" (that only picks ideas), but typing what you had.
     const ms = text(html('MealSheet', { slot: 'lunch' }));
@@ -151,13 +151,14 @@ describe('the Meal suggestions switch', () => {
     expect(A.logAte('lunch', { n: 'Bean chilli', kcal: 500, p: 25 })).toBe(true);
     expect(readDay(WED).meals?.lunch?.n).toBe('Bean chilli');
   });
-  it('on: the ideas are there (Meal ideas and the shopping list open from the top bar, 13 Dec)', () => {
-    // The idea is the meal's line, with no "Idea:" in front (combined review, 14 Dec), and a shuffle for another.
+  it('on: the ideas are on Meal ideas, not the Diet tab (food rework, 22 Dec: the tab shows aims)', () => {
     const h = html('Food'),
       t = text(h);
-    expect(h).toContain('Another idea for breakfast');
+    expect(h).not.toContain('Another idea for');
     expect(t).not.toContain('Idea:');
     expect(t).not.toContain('Shopping list');
+    setUi({ ideasView: 'week' });
+    expect(html('MealPlan')).toContain('Another idea for breakfast');
   });
   it('off: Meal ideas and Shopping list say suggestions are off', () => {
     A.setMealSuggestions(false);
@@ -184,12 +185,12 @@ describe('ideas that follow the diet', () => {
     expect(ideaMacros({ kcal: 0, p: 0, label: true }, true)).toBe('Check the pack');
     expect(ideaMacros({ kcal: 450, p: 30 }, true)).toBe('About 450 kcal · 30 g protein');
     expect(ideaMacros({ kcal: 450, p: 30 }, false)).toBe('About 30 g protein');
-    // Tuna since the small fixes (11 Dec): cottage cheese has real calories now. A diet with fish, for tuna.
+    // The meal sheet no longer shows the idea or its figures (food rework, 22 Dec): its aim instead.
     A.setDietType('pescatarian');
     pinned('lib-pf-tuna');
-    expect(text(html('MealSheet', { slot: 'snack' }))).toContain('19 g protein · kcal not known');
-    pinned('lib-pf-skyr');
-    expect(text(html('MealSheet', { slot: 'snack' }))).toContain('Check the pack');
+    const ms = text(html('MealSheet', { slot: 'snack' }));
+    expect(ms).not.toContain('kcal not known');
+    expect(ms).toContain('Aim 200 kcal');
   });
   it('a meal logged from a protein-only idea says its calories are not known, never 0 kcal', () => {
     A.setDietType('pescatarian');

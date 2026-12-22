@@ -74,13 +74,14 @@ describe('no macros in tick mode', () => {
     });
   it('a portion in an idea’s name is not taken for a figure, on any day of the ideas’ round', () => {
     docs('meals');
-    setUi({ ideasView: 'ready', editingSlot: 'lunch' });
-    expect(text('Food')).toContain('Cottage cheese (100 g)');
+    // On Meal ideas' week (the Nutrition tab shows no ideas since the food rework, 22 Dec).
+    setUi({ ideasView: 'week', editingSlot: 'lunch' });
+    expect(text('MealPlan')).toContain('Cottage cheese (100 g)');
     // Three weeks of days: every snack idea comes up, the week's days and a month's end with them.
     for (let i = 0; i < 21; i++) {
       vi.setSystemTime(new Date(`${addD(DAY, i)}T13:10:00`));
       docs('meals');
-      for (const name of ['Food', 'Today']) {
+      for (const name of ['Food', 'Today', 'MealPlan']) {
         const t = withoutNames(text(name));
         expect(t.match(MACROS)?.[0] ?? null, `${addD(DAY, i)} ${name}: ${t}`).toBeNull();
       }
