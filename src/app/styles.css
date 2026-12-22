@@ -194,9 +194,10 @@ label.f,div.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t-cap);
   .daysbox .seg.days button{min-height:44px}
   .daysbox .seg.days button.on{background:var(--surface);box-shadow:var(--e1)}
 }
-/* Any other choices in a settings group or a You view: one per row when their words no longer fit side by side (200%
-   text; in em, so it follows the text size), 44px each, the chosen one filled rather than a sliding thumb. */
-.sgroup,.youpanel{container:segs / inline-size}
+/* Any other choices in a settings group, a You view, a section's card, Units or Trends' range: one per row when their
+   words no longer fit side by side (200% text; in em, so it follows the text size), 44px each, the chosen one filled
+   rather than a sliding thumb. */
+.sgroup,.youpanel,.tsec > .surf,.card.units,.segbox{container:segs / inline-size}
 @container segs (max-width:12em){
   /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
   .seg{grid-template-columns:minmax(0,1fr) !important;gap:4px}
@@ -513,7 +514,7 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;border:1px s
   #tabs div{max-width:1040px}
   #app{max-width:1040px;display:block;columns:2;column-gap:var(--sp4);padding-top:var(--sp4)}
   #app > *{break-inside:avoid;margin-bottom:var(--sp3)}
-  #app > :is(.topbar,.navbar,.daynav,.seg,.youtabs,.frtabs,.segtabs,h1:not(.sr),.callout,.chips,small,.summary){column-span:all}
+  #app > :is(.topbar,.navbar,.daynav,.seg,.segbox,.youtabs,.frtabs,.segtabs,h1:not(.sr),.callout,.chips,small,.summary){column-span:all}
   /* As wide as the bar, so nothing scrolls past at its sides once stuck; the buttons stay where they were. */
   #app > :is(.youtabs,.frtabs,.segtabs){margin-inline:calc(-1 * var(--s5));padding-inline:var(--s5)}
   #app.v-more{columns:1;max-width:640px}
@@ -1052,6 +1053,11 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
   .cardiobox .seg{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:4px}
   .cardiobox .seg.thumb::before{display:none}
   .cardiobox .seg button.on{background:var(--surface);box-shadow:var(--e1)}
+}
+/* At 200% text "None" no longer fits a third: two to a row. */
+@container (max-width:12em){
+  /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
+  .cardiobox .seg{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
 }
 /* Narrow tiles (three across a small phone, or large text): less side padding, so a label such as "Practice" fits
    on its line. */

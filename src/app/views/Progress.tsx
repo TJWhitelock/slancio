@@ -269,7 +269,10 @@ function Stats(): ReactNode {
           <b>{s.goal}</b>
         </div>
       ) : null}
-      <RadioGrid items={RANGES} value={ui.range} onPick={(v) => setUi({ range: v })} label="Time range" />
+      {/* A box of its own, so the choices can go one per row at 200% text. */}
+      <div className="segbox">
+        <RadioGrid items={RANGES} value={ui.range} onPick={(v) => setUi({ range: v })} label="Time range" />
+      </div>
       <p className="summary">
         {summ ?? 'What’s changing shows here as you log.'}{' '}
         <small className="num">
