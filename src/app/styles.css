@@ -303,7 +303,7 @@ html.locked{overflow:hidden}
 
 /* ---------- Toast ---------- */
 /* Ink, 15/600, one at a time; up 8px with a fade (200ms), out in 120ms. While a sheet is open it sits above the
-   sheet's top edge (Overlays.tsx), never over the sheet's buttons. */
+   sheet's top edge, or under its header when there is no room above (Overlays.tsx), never over the sheet's buttons. */
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:var(--s1) var(--s2) var(--s1) var(--s4);border-radius:var(--r-ctl);font-size:var(--t-sub);font-weight:600;z-index:30;box-shadow:var(--e2);width:max-content;max-width:92%;align-items:center;gap:var(--s2);min-height:var(--tap)}
 #toast:not(.on):not(.out){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);padding:0;min-height:0}
 #toast.on,#toast.out{display:flex}
