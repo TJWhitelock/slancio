@@ -5,12 +5,15 @@
 //   GET  /api/recipes/status   { live, import_id }: the app shows the Recipes row only once an import is live.
 //   POST /api/recipes/search   a JSON body (so the search text is never in an address or a log), at most 4 KB:
 //        diet and allergens (required, always on), the meal's aim, its salt and saturated-fat caps (the app works them
-//        out from the Meal preferences switches), the moderate protein share (Moderate protein on), Lower saturated
+//        out from the Meal preferences switches), whether Moderate protein is on and its share, Lower saturated
 //        fat, a name to look for, and the filters. Each recipe gets the size nearest the aim within the caps (the
 //        shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to 50 recipes, how many
 //        matched, and how many diet, allergies, the caps and the filters left out.
 //        With Moderate protein the sizes are the ones with no protein floor (sizes_nofloor), when the import has them.
+//        Moderate-protein recipes (the kitchen exports them with no protein floor: protein_floor_g 0 in the search row)
+//        are looked at only with Moderate protein on, and then they are the only snacks (owner, 22 Dec 2026).
 //   GET  /api/recipes/<code>   the recipe page's body, its sizes and sizes_nofloor (null when none), with the import id.
+//        Any live recipe, moderate or not: a recipe logged before still opens with Moderate protein off.
 // All behind Cloudflare Access like every /api route (index.ts); the search only from this site (api.ts checkWrite).
 // Every query binds its values, and the name search escapes LIKE's wildcards.
 import { ALLERGENS, type Allergen, type Diet } from '../shared/model/prefs.ts';
@@ -70,12 +73,14 @@ export interface Search {
   aim: MealAim;
   caps: Caps;
   lowerSatFat: boolean;
-  /** The meal's moderate protein share in tenths of a gram: Moderate protein is on. */
+  /** Moderate protein is on (also when a share is given). */
+  moderate: boolean;
+  /** The meal's moderate protein share in tenths of a gram, when there is one to rank by. */
   moderateDg: number | null;
   filters: Filters;
 }
 
-const SEARCH_KEYS = ['diet', 'allergens', 'q', 'aim', 'caps', 'lowerSatFat', 'moderateDg', 'filters'];
+const SEARCH_KEYS = ['diet', 'allergens', 'q', 'aim', 'caps', 'lowerSatFat', 'moderate', 'moderateDg', 'filters'];
 const FILTER_KEYS = ['meal', 'readyIn', 'nutrients', 'equipment', 'keeps'];
 const DIETS = Object.keys(DIET_ALLOWS) as Diet[];
 
@@ -155,6 +160,7 @@ export function parseSearch(v: unknown): Search | null {
     filters = parseFilters(v.filters);
   if (!aim || !caps || !filters) return null;
   if (own(v, 'lowerSatFat') && typeof v.lowerSatFat !== 'boolean') return null;
+  if (own(v, 'moderate') && typeof v.moderate !== 'boolean') return null;
   const m = v.moderateDg;
   if (!(m === undefined || m === null || isInt(m, 1, 5000))) return null;
   return {
@@ -164,6 +170,7 @@ export function parseSearch(v: unknown): Search | null {
     aim,
     caps,
     lowerSatFat: v.lowerSatFat === true,
+    moderate: v.moderate === true || typeof m === 'number',
     moderateDg: typeof m === 'number' ? m : null,
     filters,
   };
@@ -173,6 +180,9 @@ export function parseSearch(v: unknown): Search | null {
 export const likeText = (q: string): string => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
 const LIVE = 'JOIN recipe_live l ON l.one = 1 AND r.import_id = l.import_id';
+/** A moderate-protein recipe: its search row (as the import checked and wrote it) has a protein floor of 0. A floor
+ *  not given (null) is not moderate. */
+const MODERATE = "json_extract(r.summary, '$.protein_floor_g') IS 0";
 
 async function liveId(db: Db): Promise<string | null> {
   return (
@@ -230,15 +240,14 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
   await ensureRecipeTables(db);
 
   const left_out = { diet: 0, allergens: 0, caps: 0, filters: 0 };
-  // The meal, the name, and (with Moderate protein) no snacks narrow what is looked at: what they leave out was never
-  // in this list, so it isn't counted.
-  const where: string[] = [],
+  // The meal, the name and Moderate protein narrow what is looked at: what they leave out was never in this list, so
+  // it isn't counted. Moderate protein off: no moderate recipe. On: every moderate recipe, and no other snack.
+  const where: string[] = [s.moderate ? `(r.meal <> 'snack' OR ${MODERATE})` : `NOT (${MODERATE})`],
     values: unknown[] = [];
   if (s.filters.meal) {
     where.push('r.meal = ?');
     values.push(s.filters.meal);
   }
-  if (s.moderateDg !== null) where.push("r.meal <> 'snack'");
   if (s.q) {
     where.push("r.name LIKE ? ESCAPE '\\'");
     values.push(likeText(s.q));
@@ -288,7 +297,7 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     }
   }
 
-  const sw: FoodSwitches = { lowerSatFat: s.lowerSatFat, lessSalt: false, moderateProtein: s.moderateDg !== null };
+  const sw: FoodSwitches = { lowerSatFat: s.lowerSatFat, lessSalt: false, moderateProtein: s.moderate };
   const items: { row: RecipeRow; picked: Picked; unknown: boolean }[] = [];
   for (const [code, row] of rows) {
     const sz = sizes.get(code);
