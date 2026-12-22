@@ -125,6 +125,8 @@ export type Sheet =
   | { k: 'cardioActs' | 'cardioCount' }
   /** Running batch 2: "Train for something", a goal plan for the cardio plan. */
   | { k: 'goal' }
+  /** Race plans 6b, F3: "Add a recent time" on a 10k or half plan. */
+  | { k: 'recent' }
   /** The Recipes list's Filters (P4, 21 Dec). */
   | { k: 'recipeFilters' }
   /** Add to a day (P5, 21 Dec): the recipe on screen, at size `pct`, for `portions`, with its figures for one portion. */

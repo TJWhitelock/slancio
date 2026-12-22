@@ -8,7 +8,19 @@
 import { addD, dayFull, diffD, dow, wkStart } from './dates.ts';
 import { blockWeek, type Cadence, DEFAULT_CADENCE, EASIER_VOLUME, isCadence } from './cadence.ts';
 import type { CardioLog } from './types.ts';
-import { cleanGoal, type Goal, goalRuns, goalWeekAt, lighterRuns, lighterStep } from './goalplan.ts';
+import {
+  aboutKm,
+  cleanGoal,
+  type Goal,
+  GOAL_WORDS,
+  goalAct,
+  goalRuns,
+  goalWeekAt,
+  lighterRuns,
+  lighterStep,
+  ratioOf,
+  walksOn,
+} from './goalplan.ts';
 import {
   blockText,
   cleanRunWalk,
@@ -188,6 +200,13 @@ export interface CardioPlan {
    *  suggested (a suggested week's hard budget is none; a goal plan's hard sessions are planned easy). The person's own
    *  fixed sessions stay as they set them. */
   easyOnly?: true;
+  /** Race plans 6b, G ("Steps in hard sessions" on the plan page): the easy start with pick-ups, and the easy minutes
+   *  after, each shown on a hard session's sheet unless switched off. Never a gate. Format 29. */
+  steps?: HardSteps;
+}
+export interface HardSteps {
+  noStart?: true;
+  noAfter?: true;
 }
 export type Usual = Partial<Record<Sport, { mins?: number; km?: number }>>;
 /** C11 (R3): the week's totals, one entry per activity in the order met, never added across activities: its
@@ -740,6 +759,8 @@ const HARD_ORDER: readonly Sport[] = ['cycle', 'row', 'swim'];
 /** "Start now" (review of C12–C16): running starts today after all; the six easy weeks count from today. */
 export function startRunsNow(plan: CardioPlan, today: string): CardioPlan {
   const { runStart: _r, ...rest } = structuredClone(plan);
+  // F4: a goal plan waiting for running to start starts this week instead.
+  if (rest.goal && rest.goal.start > wkStart(today)) rest.goal = { ...rest.goal, start: wkStart(today) };
   return { ...rest, ...(plan.runFrom ? { runFrom: today } : {}) };
 }
 /** C15: a run before the plan's runStart, left out of the week. */
@@ -898,7 +919,11 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
     closed = new Set(input.closed ?? []),
     lockedDays = new Set((input.locked ?? []).map((s) => s.day)),
     easier = gw?.kind === 'easier' || gw?.kind === 'taper',
-    hm = (m: number): string => `${m} min`;
+    act = goalAct(g.dist),
+    hm = (m: number): string => `${m} min`,
+    [run, walk] = ratioOf(g),
+    // F1: a marathon long run capped at about 32 km at the person's own pace says so.
+    about = (m: number): string => (aboutKm(g, m) ? ` (about ${aboutKm(g, m)} km)` : '');
   // Race plans 6a, D2: a week made lighter (steps 3 to 5) has fewer or shorter runs, as the week's plan says.
   const runs: Planned[] = lighterRuns(goalRuns(g, input.date), lighterStep(g, input.date))
     .filter((r) => !closed.has(r.day) && !lockedDays.has(r.day))
@@ -906,7 +931,7 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
       const base = {
         id: r.kind === 'race' ? 'race' : `g${r.day}`,
         day: r.day,
-        act: 'run' as const,
+        act,
         date: addD(monday, (r.day + 6) % 7),
         fixed: true,
         easier,
@@ -918,10 +943,11 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
           km: r.km,
           hard: true,
           key: true,
-          desc: `Race day: ${distText('run', r.km ?? 0)}`,
+          // 6b: a ride or a swim is an event, not a race.
+          desc: act === 'run' ? `Race day: ${distText('run', r.km ?? 0)}` : `Event day: ${GOAL_WORDS[g.dist]}`,
         };
       if (r.kind === 'hard') {
-        const fmt = r.hard === 'intervals' ? formatFor('run', Math.max(1, Math.ceil((gw?.no ?? 1) / 5))) : undefined,
+        const fmt = r.hard === 'intervals' ? formatFor(act, Math.max(1, Math.ceil((gw?.no ?? 1) / 5))) : undefined,
           // D2 step 4: half the repeats (at least two), or half the tempo minutes.
           reps = fmt ? (r.half ? Math.max(2, Math.floor(INTERVALS[fmt].reps / 2)) : INTERVALS[fmt].reps) : 0,
           tempo = r.half ? 10 : 20;
@@ -945,6 +971,19 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
             };
       }
       const m = r.mins ?? 30;
+      // 6b: a swim's sessions are in metres (pool distance only).
+      if (act === 'swim')
+        return {
+          ...base,
+          type: r.kind === 'long' ? 'long' : 'easy',
+          km: m / 1000,
+          hard: false,
+          key: r.kind === 'long',
+          desc:
+            r.kind === 'long'
+              ? `${distText('swim', m / 1000)} without stopping, easy`
+              : `${distText('swim', m / 1000)}, easy`,
+        };
       return r.kind === 'long'
         ? {
             ...base,
@@ -952,7 +991,11 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
             mins: m,
             hard: false,
             key: true,
-            desc: g.walk ? `${hm(m)}: run 9 min, walk 1 min, chatty pace` : `${hm(m)}, chatty pace`,
+            // F2: walk breaks in long runs, at the plan's run and walk minutes.
+            desc:
+              act === 'run' && walksOn(g)
+                ? `${hm(m)}${about(m)}: run ${run} min, walk ${walk} min, chatty pace`
+                : `${hm(m)}${about(m)}, chatty pace`,
           }
         : {
             ...base,
@@ -962,9 +1005,11 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
             key: false,
             desc: `${hm(m)}, chatty pace${r.pickups ? ', then 3 × 20 s pick-ups' : ''}`,
           };
-    });
-  // Your other sessions, placed round the runs as your own week does.
-  const others = plan.fixed.filter((s) => s.act !== 'run'),
+    })
+    // F4: with running starting later ("Start running in two weeks"), the runs before that day are left out.
+    .filter((x) => !beforeRuns(plan, x));
+  // Your other sessions, placed round the runs as your own week does (6b: round a ride or swim plan's sessions).
+  const others = plan.fixed.filter((s) => s.act !== act),
     rest =
       others.length || plan.extra?.length
         ? ownWeek({
@@ -1357,6 +1402,20 @@ export function longestBefore(
     }
   return mins || km ? { ...(mins ? { mins } : {}), ...(km ? { km } : {}), by } : null;
 }
+/** Race plans 6b, F1: the person's own running pace in minutes a km, from runs logged with both a time and a distance
+ *  (3 km or more, never a race) in the `days` before `d`, once they add up to 5 km; null until then. Shown only as
+ *  "about". */
+export function runPace(d: string, logsOn: (d: string) => readonly CardioLog[] | undefined, days = 60): number | null {
+  let mins = 0,
+    km = 0;
+  for (let i = 1; i <= days; i++)
+    for (const l of logsOn(addD(d, -i)) ?? [])
+      if (l.act === 'run' && l.id !== 'race' && l.mins && l.km && l.km >= 3) {
+        mins += l.mins;
+        km += l.km;
+      }
+  return km >= 5 ? mins / km : null;
+}
 
 /* ---------- frozen weeks (history.ts ledger) ---------- */
 /** A planned session as the history's ledger keeps it once its week is frozen (L4 r1 #4): [id, activity, type, class
@@ -1539,6 +1598,14 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
   if (isDate(r.runFrom)) out.runFrom = r.runFrom;
   if (isDate(r.runStart)) out.runStart = r.runStart;
   if (r.easyOnly === true) out.easyOnly = true;
+  if (r.steps && typeof r.steps === 'object' && !Array.isArray(r.steps)) {
+    const st = r.steps as Record<string, unknown>,
+      steps: HardSteps = {
+        ...(st.noStart === true ? { noStart: true as const } : {}),
+        ...(st.noAfter === true ? { noAfter: true as const } : {}),
+      };
+    if (steps.noStart || steps.noAfter) out.steps = steps;
+  }
   const usual = cleanUsual(r.usual);
   if (usual) out.usual = usual;
   if (Array.isArray(r.days)) {

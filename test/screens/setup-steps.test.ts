@@ -159,8 +159,9 @@ describe('the stored name and set-up state', () => {
       'trainer.kit',
       'split.kit',
       'goal.more',
+      'goal.6b',
     ]);
-    expect(FMT).toBe(28);
+    expect(FMT).toBe(29);
     const back = cleanCfg(carryForward('cfg', old, s, unknownTo('cfg', 6)));
     expect(back.settings.name).toBe('Sam');
     expect(back.settings.setup).toEqual(ALL);

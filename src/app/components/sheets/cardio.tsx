@@ -31,10 +31,11 @@ import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { placeDay } from '../../lib/planner.ts';
 import { ACT_WORDS, ownTitle, perWeekLabel, plannedTitle, sessionTitle } from '../../views/train/Cardio.tsx';
-import { easyLines, extraTitle, keyRunLine } from '../../lib/cardiowords.ts';
+import { easyLines, extraTitle, hardSteps, keyRunLine } from '../../lib/cardiowords.ts';
 import { gymPlannedOn } from '../../lib/plan.ts';
 import { ChoiceRows, Input, RadioGrid, RowBtn } from '../ui.tsx';
 import {
+  type Part,
   parts,
   RUN_ANSWERS,
   RUN_FOR,
@@ -45,8 +46,10 @@ import {
   sessionWords,
   stageFor,
   stageName,
-  whereAt,
+  walkParts,
+  whereIn,
 } from '../../../shared/model/runwalk.ts';
+import { ratioOf, walksOn } from '../../../shared/model/goalplan.ts';
 import { DurationField, TimeField } from '../pickers.tsx';
 import { Gone } from './parts.tsx';
 import { SheetPage } from './frame.tsx';
@@ -99,6 +102,17 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     dated = exercisePlanOn(d)?.cardio,
     // A run/walk session, in your own week or (C9) a suggested one.
     rw = planned?.rw ? dated?.rw : undefined,
+    // F2: a goal plan's long run with walk breaks, and its run and walk minutes.
+    walkLong =
+      planned &&
+      !planned.rw &&
+      planned.act === 'run' &&
+      planned.type === 'long' &&
+      /^g\d$/.test(planned.id) &&
+      dated?.goal &&
+      walksOn(dated.goal)
+        ? ratioOf(dated.goal)
+        : null,
     [timing, setTiming] = useState<{ ctx: AudioContext | null } | null>(null);
   if (!planned && !l && !extra) return <Gone />;
   const s = {
@@ -114,6 +128,9 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     later = d > today(),
     locked = later || isFrozen(d),
     stepAfter = afterForCardio({ act: s.act, cls: planned?.cls }),
+    // Review of 6b: a ride says rides, a swim swims (a ride or swim plan's sessions); a class, or something not yet
+    // said, sessions; a run as before.
+    many = s.act === 'class' || (extra && !xact) ? 'sessions' : ACT_WORDS[s.act].many,
     got = l ? [l.mins ? `${l.mins} min` : '', l.km ? fmtDist(l.km) : '', l.at ?? ''].filter(Boolean).join(' · ') : '';
   return (
     <SheetPage
@@ -151,15 +168,22 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
             ? 'You can tick it off on the day.'
             : `${l ? `Done${got ? `: ${got}` : ''}.` : 'Not ticked off.'} This day is saved as it was.`}
         </small>
-      ) : !part && planned && rw && timing ? (
+      ) : !part && planned && (rw || walkLong) && timing ? (
         <RunWalkTimer
-          stage={rw.stage}
+          ps={rw ? parts(rw.stage) : walkParts(planned.mins ?? 0, walkLong ?? [9, 1])}
           ctx={timing.ctx}
           stop={() => setTiming(null)}
           done={() => A.logCardio(d, s, { mins: planned.mins ?? null, km: null, at: null })}
         />
       ) : !part && planned ? (
         <div className="btns col">
+          {/* G (mockup 8): a hard session's steps, the last one "if you like"; never a gate. */}
+          {hardSteps(planned, dated?.steps) ? (
+            <div className="hardsteps">
+              <p className="over m0">Steps</p>
+              <p className="m0">{inDist(hardSteps(planned, dated?.steps) ?? '')}</p>
+            </div>
+          ) : null}
           {keyRunLine(planned, gymPlannedOn(d)) ? <p className="m0">{keyRunLine(planned, gymPlannedOn(d))}</p> : null}
           {easyLines(planned).length ? (
             <ul className="easylines">
@@ -184,6 +208,17 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
                 </button>
               ) : null}
             </>
+          ) : null}
+          {/* F2 (mockup 7): a goal plan's long run with walk breaks has the run/walk timer too, today. */}
+          {walkLong && d === today() ? (
+            // Review of 6b: the run/walk timer's beeps, when "Beeps at each change" is on for the run/walk start.
+            <button
+              type="button"
+              className="btn tonal wide"
+              onClick={() => setTiming({ ctx: dated?.rw?.beeps ? soundOn() : null })}
+            >
+              Start the timer
+            </button>
           ) : null}
           <button
             type="button"
@@ -227,7 +262,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
           </div>
           <TimeField label="When did you go?" value={at} onChange={setAt} optional />
           {!at && placed?.s ? <small>Planned for {placed.s}. Leave it blank to keep it there.</small> : null}
-          <small>Saving ticks it off. Your runs can stay in Strava: this is only for the plan's next steps.</small>
+          <small>Saving ticks it off. Your {many} can stay in Strava: this is only for the plan's next steps.</small>
           {l ? (
             <button
               type="button"
@@ -287,12 +322,13 @@ const mmss = (sec: number): string => `${Math.floor(sec / 60)}:${String(sec % 60
  * and "Halfway" at half time. The screen stays on; beeps only when switched on. Closing the sheet stops it.
  */
 function RunWalkTimer({
-  stage,
+  ps,
   ctx,
   stop,
   done,
 }: {
-  stage: number;
+  /** The session's parts: the ladder's stage, or a long run with walk breaks (F2). */
+  ps: readonly Part[];
   /** Sound for the beeps, or null when they're off. */
   ctx: AudioContext | null;
   stop: () => void;
@@ -310,8 +346,7 @@ function RunWalkTimer({
     return () => clearInterval(h);
   }, [paused]);
   const el = Math.floor(((paused ?? now) - start) / 1000),
-    w = whereAt(stage, el),
-    ps = parts(stage),
+    w = whereIn(ps, el),
     next = ps[w.at + 1];
   useEffect(() => {
     if (w.at !== last.current) {

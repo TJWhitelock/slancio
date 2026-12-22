@@ -174,8 +174,24 @@ export interface Now {
   done: boolean;
 }
 export function whereAt(stage: number, elapsedSec: number): Now {
-  const ps = parts(stage),
-    total = ps.reduce((n, p) => n + p.m * 60, 0);
+  return whereIn(parts(stage), elapsedSec);
+}
+/** Race plans 6b, F2: a long run with walk breaks as timed parts: run and walk in turn from the start, the last part
+ *  cut to fit the run's minutes. */
+export function walkParts(mins: number, [run, walk]: readonly [number, number]): Part[] {
+  const out: Part[] = [];
+  let left = Math.max(0, Math.round(mins));
+  while (left > 0 && out.length < 400) {
+    const k: Part['k'] = out.length % 2 ? 'walk' : 'run',
+      m = Math.min(left, k === 'run' ? run : walk);
+    out.push({ k, m });
+    left -= m;
+  }
+  return out;
+}
+/** Where a timed session of these parts is, from when it started. */
+export function whereIn(ps: readonly Part[], elapsedSec: number): Now {
+  const total = ps.reduce((n, p) => n + p.m * 60, 0);
   let t = Math.max(0, elapsedSec);
   for (let i = 0; i < ps.length; i++) {
     const len = (ps[i] as Part).m * 60;

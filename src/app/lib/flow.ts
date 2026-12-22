@@ -4,6 +4,7 @@
 // what is missing; each area is saved on Next through the change Settings makes, and the flow carries on at the first
 // area still to set up, so closing the app part-way resumes there. Only new plans go through it (areas still to set
 // up, marked by the first run): an import, a plan already in use, or an area switched on later never does.
+import { goalAct } from '../../shared/model/goalplan.ts';
 import { kcalCheck, kcalCheckText, kcalStopText } from './kcalfloor.ts';
 import { applyTraining, calcHealth, gatesNow, kcalRuleNow, noLossFor, saveHealth, type Switches } from './health.ts';
 import type { Health } from '../../shared/model/healthanswers.ts';
@@ -1774,7 +1775,9 @@ export function ownDays(days: readonly OwnDay[], n: number): OwnDay[] {
 /** Race plans 6a: re-running set-up keeps a goal plan in place ("Train for something"): its runs come from the goal,
  *  and the sessions set up here are its other sessions. */
 const keepGoal = (cur: CardioPlan | null, p: CardioPlan): CardioPlan =>
-  cur?.goal && !p.goal ? { ...p, own: true, goal: cur.goal, fixed: p.fixed.filter((x) => x.act !== 'run') } : p;
+  cur?.goal && !p.goal
+    ? { ...p, own: true, goal: cur.goal, fixed: p.fixed.filter((x) => x.act !== goalAct(cur.goal?.dist ?? '5k')) }
+    : p;
 /** Set-up's suggested week is the plan as it is, so nothing is saved (no history entry, review 17 Dec): with a goal
  *  plan in place, as the goal keeps it (keepGoal; review: it is own then, so an unchanged re-run wrote it again). */
 export function sameSuggested(cur: CardioPlan | null, want: CardioPlan | null): boolean {

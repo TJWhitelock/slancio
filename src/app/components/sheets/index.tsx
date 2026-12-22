@@ -41,7 +41,7 @@ import { SplitSheet } from './trainer.tsx';
 import { HomeKitSheet, VersionSheet } from './homekit.tsx';
 import { PlanAtSheet, WorkDaySheet } from './planner.tsx';
 import { CardioActsSheet, CardioCountSheet, CardioFixedSheet, CardioLogSheet } from './cardio.tsx';
-import { GoalSheet } from './goal.tsx';
+import { GoalSheet, RecentSheet } from './goal.tsx';
 import { AddRecipeSheet } from './addrecipe.tsx';
 import { RecipeFiltersSheet } from './recipefilters.tsx';
 import { OwnAddSheet, RaceAddSheet, OwnDaySheet, OwnExSheet } from './own.tsx';
@@ -203,6 +203,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <CardioCountSheet />;
     case 'goal':
       return <GoalSheet />;
+    case 'recent':
+      return <RecentSheet />;
     case 'ownAdd':
       return <OwnAddSheet day={sh.day} />;
     case 'ownDay':

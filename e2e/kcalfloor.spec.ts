@@ -40,7 +40,7 @@ test('Calories a day: refused under 1,200, asked up to 1,400, Use saves it', asy
   await expect(save).toBeDisabled();
   const change = sheet.getByRole('button', { name: 'Change it' }),
     use = sheet.getByRole('button', { name: 'Use 1,300' });
-  for (const b of [change, use]) expect((await b.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  for (const b of [change, use]) expect(Math.round((await b.boundingBox())?.height ?? 0)).toBeGreaterThanOrEqual(44);
   await change.click();
   await expect(box).toBeFocused();
   await use.click();

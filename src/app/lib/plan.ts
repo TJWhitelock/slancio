@@ -25,7 +25,15 @@ import { allDays, body, cfg, readDay } from './docs.ts';
 import { coachLighter, coachStore, goalShape, phaseOn } from './coaching.ts';
 import type { Block, Exercise, GymLog, Kind, Mfp, SetLog, Slot, Track } from '../../shared/model/types.ts';
 import { easierOn, exerciseOn } from '../../shared/model/exerciseplan.ts';
-import { LEG_PATTERNS, legsOut, lighterStep, nearRace, racePhase, waitsForRace } from '../../shared/model/goalplan.ts';
+import {
+  eventWord,
+  LEG_PATTERNS,
+  legsOut,
+  lighterStep,
+  nearRace,
+  racePhase,
+  waitsForRace,
+} from '../../shared/model/goalplan.ts';
 import { EXERCISES } from '../../shared/model/library.ts';
 import { getVersion } from './events.ts';
 import { setAreaShown } from './ui.ts';
@@ -397,6 +405,13 @@ export const isMainLift = (id: string): boolean => MAIN.has(EXERCISES[id as keyo
 export function legsLeftOut(key: string, d: string): boolean {
   const goal = exerciseOn(cfg(), d)?.cardio?.goal;
   return legsOut(racePhase(goal, d)) && (cfg().workouts[key]?.items ?? []).some((e) => isLegLift(e.id));
+}
+/** The line on Next up when the race leaves leg lifts out of the day's workout; a ride or swim plan's event (review
+ *  of 6b). Null when none are left out. */
+export function legsOutLine(key: string, d: string): string | null {
+  return legsLeftOut(key, d)
+    ? `Leg lifts are left out until after your ${eventWord(exerciseOn(cfg(), d)?.cardio?.goal)}.`
+    : null;
 }
 export function exFor(key: string, d: string): Exercise[] {
   const w = cfg().workouts[key];

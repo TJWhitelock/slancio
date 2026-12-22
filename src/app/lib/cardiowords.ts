@@ -5,11 +5,24 @@ import {
   type CardioExtra,
   type CardioPlan,
   type CardioSession,
+  COOL_DOWN,
+  type HardSteps,
   type Planned,
   sessionName,
+  WARM_UP,
 } from '../../shared/model/cardio.ts';
 import { DN, dayFull, dow, fmtS, hm, today } from '../../shared/model/dates.ts';
-import { type Goal, goalHm, goalRuns, type GoalWeek, lighterRuns } from '../../shared/model/goalplan.ts';
+import {
+  aboutKm,
+  type Goal,
+  goalAct,
+  goalAmt,
+  goalHm,
+  goalRuns,
+  type GoalWeek,
+  lighterRuns,
+  longWord,
+} from '../../shared/model/goalplan.ts';
 import { numWord } from '../../shared/model/trainer.ts';
 import { fmtDist } from './units.ts';
 
@@ -136,7 +149,29 @@ export function keyRunLine(
     ? KEY_RUN_LINE
     : null;
 }
+/**
+ * Race plans 6b, G (mockup 8, Recommended): a hard session's steps on its sheet, the last one "if you like": "10 min
+ * easy · 3 pick-ups · 6 × 400 m, 90 s rest · 5 min easy, if you like". Never a gate (Done as planned works without
+ * them). The plan page's two switches hide the easy start with its pick-ups, or the easy minutes after. Only for a
+ * hard session with its own content (intervals, hills, the plan's tempo); null for your own week's hard effort, a
+ * class, the race, or with both switched off.
+ */
+export function hardSteps(
+  s: Pick<Planned, 'act' | 'type' | 'desc' | 'hard' | 'fmt'> & { id?: string },
+  steps: HardSteps | undefined,
+): string | null {
+  if (!s.hard || s.id === 'race' || !['run', 'cycle', 'swim', 'row'].includes(s.act)) return null;
+  const main = s.type === 'intervals' || s.type === 'hills' ? !!s.fmt : s.type === 'tempo' && /steady/.test(s.desc);
+  if (!main || (steps?.noStart && steps?.noAfter)) return null;
+  return [
+    ...(steps?.noStart ? [] : [`${WARM_UP} min easy`, '3 pick-ups']),
+    s.desc,
+    ...(steps?.noAfter ? [] : [`${COOL_DOWN} min easy, if you like`]),
+  ].join(' · ');
+}
 export function easyLines(s: Pick<CardioSession, 'act' | 'type' | 'rw'> & { id?: string; km?: number }): string[] {
+  // 6b: a ride or swim event's day has no running lines.
+  if (s.id === 'race' && s.act !== 'run') return [];
   // Race day (running #27, §2.11): the warm-up and the start, by distance.
   if (s.id === 'race')
     return (s.km ?? 0) <= 10
@@ -161,10 +196,22 @@ export function easyLines(s: Pick<CardioSession, 'act' | 'type' | 'rw'> & { id?:
 }
 
 /** A week of the plan in a few words: "Long run 70 min", "Easier week · long run 45 min", "Race day". */
-export function weekWords(w: GoalWeek): string {
-  if (w.kind === 'race') return 'Race week';
-  if (w.kind === 'after') return 'Easy runs after the race';
-  const long = w.long != null ? `long run ${goalHm(w.long)}` : '';
+export function weekWords(w: GoalWeek, g?: Pick<Goal, 'dist' | 'top'>): string {
+  // 6b: a ride or swim plan's weeks by their own names, a swim's in metres.
+  const act = g ? goalAct(g.dist) : 'run';
+  if (w.kind === 'race') return act === 'run' ? 'Race week' : 'Event week';
+  if (w.kind === 'after')
+    return act === 'run'
+      ? 'Easy runs after the race'
+      : act === 'cycle'
+        ? 'Easy rides after the event'
+        : 'Easy swims after the event';
+  // F1: "(about 32 km)" beside a marathon long run capped at 32 km at the person's own pace.
+  const km = g ? aboutKm(g, w.long) : null,
+    long =
+      w.long != null
+        ? `${g ? longWord(g) : 'long run'} ${g ? goalAmt(g, w.long) : goalHm(w.long)}${km ? ` (about ${fmtDist(km)})` : ''}`
+        : '';
   const lead =
     w.kind === 'easier' ? 'Easier week' : w.kind === 'taper' ? 'Easing off' : w.kind === 'base' ? 'Easy week' : '';
   const s = [lead, long].filter(Boolean).join(' · ');

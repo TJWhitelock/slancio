@@ -30,7 +30,9 @@ describe('the phases by distance', () => {
   // A marathon on Sunday 24 May 2026.
   const g: Goal = { dist: 'marathon', date: '2026-05-24', days: [2, 4, 6], longDay: 6, from: 120, start: '2026-01-19' };
   it('3, 6 or 9 days out', () => {
-    expect(LEGS_OUT).toEqual({ '5k': 3, '10k': 3, half: 6, marathon: 9 });
+    expect(LEGS_OUT).toMatchObject({ '5k': 3, '10k': 3, half: 6, marathon: 9 });
+    // Race plans 6b: rides by the event's length, pool swims as the shortest.
+    expect(LEGS_OUT).toMatchObject({ ride50: 3, ride100: 6, ride160: 9, swim1500: 3, swim3800: 3 });
   });
   it('eased in the last three weeks, no legs after the last leg day, a hold for two weeks after', () => {
     expect(racePhase(g, '2026-05-03')).toBeNull();

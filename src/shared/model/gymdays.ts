@@ -13,7 +13,7 @@ import {
   restoreSplit,
   saveCardio,
 } from './exerciseplan.ts';
-import { buildGoal, type Goal, type GoalGym, goalRuns } from './goalplan.ts';
+import { buildGoal, type Goal, type GoalGym, goalAct, goalRuns } from './goalplan.ts';
 import { type BuildOpts, buildSplit, legsPositions, type SplitKey, SPLITS } from './splits.ts';
 import { type ExercisePlan, planVersion } from './exercise.ts';
 import { withHistory } from './history.ts';
@@ -498,12 +498,14 @@ export function moveFor(
 /** B1: a goal plan's key runs as key days: its long run, and its hard session when the plan has one, as a build week
  *  lays them out (the same days every week; race week aside, when leg lifts are left out anyway). */
 export function goalKeyDays(g: Goal): KeyDay[] {
-  const weeks = buildGoal(g).weeks,
+  // 6b: a ride or swim plan's key sessions by their own name ("long ride").
+  const noun = { run: 'run', cycle: 'ride', swim: 'swim' }[goalAct(g.dist)],
+    weeks = buildGoal(g).weeks,
     w = weeks.find((x) => x.hard) ?? weeks.find((x) => x.kind === 'build') ?? weeks[0];
   if (!w) return [];
   return goalRuns(g, w.monday)
     .filter((r) => r.kind === 'long' || r.kind === 'hard')
-    .map((r) => ({ day: r.day, long: r.kind === 'long', name: r.kind === 'long' ? 'long run' : 'hard run' }));
+    .map((r) => ({ day: r.day, long: r.kind === 'long', name: `${r.kind === 'long' ? 'long' : 'hard'} ${noun}` }));
 }
 /** B1: the key days a cardio plan makes, the one place the goal sheet, set-up and the cards read them from: a goal
  *  plan's key runs with its other set-day sessions (rides, classes, a match), else the set-day sessions'. */
@@ -513,7 +515,9 @@ export function planKeyDays(c: Pick<CardioPlan, 'fixed' | 'extra' | 'goal'>): Ke
   const mine = goalKeyDays(c.goal);
   return [
     ...mine,
-    ...keyDays([...c.fixed.filter((x) => x.act !== 'run'), ...xs]).filter((k) => !mine.some((m) => m.day === k.day)),
+    ...keyDays([...c.fixed.filter((x) => x.act !== goalAct(c.goal?.dist ?? '5k')), ...xs]).filter(
+      (k) => !mine.some((m) => m.day === k.day),
+    ),
   ];
 }
 
@@ -576,7 +580,10 @@ export function gymDayOptions(cfg: Cfg, goal: Goal, today: string): GymDaysOptio
     older = !!cfg.settings.born && ageFrom(cfg.settings.born, today) >= ONE_DAY_UNDER,
     built = (): BuildOpts =>
       ({ aim: s.aim, level: s.level, place: s.place, ...(s.sport ? { sport: s.sport } : {}) }) as BuildOpts,
-    out: GymDaysOption[] = [];
+    out: GymDaysOption[] = [],
+    // Review of 6b: a ride or swim plan's key days can be the person's runs too, so its lines speak of sessions.
+    run = goalAct(goal.dist) === 'run',
+    round = run ? 'your runs' : 'your sessions';
   const option = (n: GymDaysOption['n'], k: SplitKey | 'own', start: number[], legs: boolean[], chosen: boolean) => {
     const p = placeGym(legs, start, keys, chosen, afterHard),
       words = wordsOf(plan, cfg, k, p.days.length),
@@ -584,9 +591,9 @@ export function gymDayOptions(cfg: Cfg, goal: Goal, today: string): GymDaysOptio
         ? (p.note ?? '')
         : n === 0
           ? p.changed === 'rotated'
-            ? 'Your days, turned round to fit round your runs.'
-            : 'Your days as they are: they fit round your runs.'
-          : 'Fits: no legs on or the day before a hard or long run.';
+            ? `Your days, turned round to fit round ${round}.`
+            : `Your days as they are: they fit round ${round}.`
+          : `Fits: no legs on or the day before a hard or long ${run ? 'run' : 'session'}.`;
     out.push({ n, split: k, days: p.days, meta: metaOf(p.days, words), line, fits: p.fits });
   };
   for (const n of [1, 2, 3] as const) {

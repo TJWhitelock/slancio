@@ -20,7 +20,8 @@ import { editOwn, ownDraft } from '../../lib/ownedit.ts';
 import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
 import { type RaceAdd, raceAddChoose, raceTarget } from '../../lib/raceadd.ts';
 import { addD, dayFull, dow, fmtS } from '../../../shared/model/dates.ts';
-import { raceAsk, raceToAsk } from '../../lib/exercise.ts';
+import { exercisePlan, raceAsk, raceToAsk } from '../../lib/exercise.ts';
+import { eventWord } from '../../../shared/model/goalplan.ts';
 import { Input, RadioGrid, RowBtn } from '../ui.tsx';
 import { SheetPage } from './frame.tsx';
 
@@ -79,13 +80,15 @@ export function RaceAddSheet({ sh }: { sh: RaceAdd }): ReactNode {
   const t = raceTarget(sh),
     race = raceToAsk();
   if (!t || !race) return gone;
-  const after = addD(race, 1);
+  const after = addD(race, 1),
+    // Review of 6b: a ride or swim plan's day is the event.
+    ev = eventWord(exercisePlan().plan?.cardio?.goal);
   return (
     <SheetPage title={t.name} cancel>
-      <p className="m0">{`Your race is on ${dayFull(dow(race))} ${fmtS(race)}. “Add after the race” puts it in your workouts from ${dayFull(dow(after))} ${fmtS(after)}.`}</p>
+      <p className="m0">{`Your ${ev} is on ${dayFull(dow(race))} ${fmtS(race)}. “Add after the ${ev}” puts it in your workouts from ${dayFull(dow(after))} ${fmtS(after)}.`}</p>
       <div className="btns col">
         <button type="button" className="btn tonal wide" onClick={() => raceAddChoose(sh, true)}>
-          Add after the race
+          {`Add after the ${ev}`}
         </button>
         <button type="button" className="btn tonal wide" onClick={() => raceAddChoose(sh, false)}>
           Add now

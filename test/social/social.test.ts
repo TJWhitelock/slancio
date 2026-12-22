@@ -648,7 +648,7 @@ describe('Delete all data: erased at once (owner, 21 Dec)', () => {
 describe('older app versions and the rest of the server', () => {
   it('stored documents and their format are unchanged: the data API answers exactly as before', async () => {
     // Social needed no new format (8 then); the first run's follow-ups made it 9, the last name 10, your own colour 11, sex 12.
-    expect(FMT).toBe(28);
+    expect(FMT).toBe(29);
     expect((await saveMonth(ALEX)).status).toBe(200);
     const before = await docsOf(ALEX);
     await four();

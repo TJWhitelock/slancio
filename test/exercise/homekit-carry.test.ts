@@ -50,7 +50,7 @@ const carried = (s: Loose, o: Loose, keys: readonly string[] = OLD): Loose =>
 describe('the format: the home kit is format 24, with the sport', () => {
   it('what a format 23 save can\u2019t know, and nothing for format 24', () => {
     // 25 is the physio list's, 26 Meal preferences for recipes', 27 the stretch step's and 28 race plans 6a's (21 Dec).
-    expect(FMT).toBe(28);
+    expect(FMT).toBe(29);
     expect(OLD).toEqual([
       'homeKit',
       'homeDbMax',
@@ -62,8 +62,9 @@ describe('the format: the home kit is format 24, with the sport', () => {
       'trainer.kit',
       'split.kit',
       'goal.more',
+      'goal.6b',
     ]);
-    expect(unknownTo('cfg', 24)).toEqual(['physio', 'foodPrefs', 'stretchEnd', 'stretchTick', 'goal.more']);
+    expect(unknownTo('cfg', 24)).toEqual(['physio', 'foodPrefs', 'stretchEnd', 'stretchTick', 'goal.more', 'goal.6b']);
     expect(unknownTo('m-2026-12', 23)).toEqual(['gym.homeKit', 'gym.swap', 'px']);
     expect(unknownTo('m-2026-12', 24)).toEqual(['px']);
     expect(needsStored('m-2026-12', 23)).toBe(true);

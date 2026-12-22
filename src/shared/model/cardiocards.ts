@@ -5,7 +5,7 @@
 // puts back the exercise plan and the history as they were. Kind words in UK English; conventions are "a common
 // approach". General guidance for healthy adults, not personal advice.
 import { dayFull, dayName, diffD, wkStart } from './dates.ts';
-import { buildGoal, finishedFrom, fitWords, type Goal, goalHm, MIN_FROM } from './goalplan.ts';
+import { buildGoal, finishedFrom, fitWords, type Goal, goalAct, goalAmt, goalHm, MIN_FROM } from './goalplan.ts';
 import { doneOnStage, finished, gapOffer, offerNext, stageName, toStage } from './runwalk.ts';
 import { numWord } from './trainer.ts';
 import { blockWeek } from './cadence.ts';
@@ -520,8 +520,10 @@ function acceptPlan(seen: string, change: (c: CardioPlan) => CardioPlan | null) 
  * the plan rebuilt from your runs since, from this week, with the date check run again (shown once, as a card).
  */
 function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goal): Card[] {
-  const seen = JSON.stringify(c),
-    others = c.fixed.filter((x) => x.act !== 'run');
+  // 6b: a ride or swim plan's own sessions are rides or swims.
+  const act = goalAct(g.dist),
+    seen = JSON.stringify(c),
+    others = c.fixed.filter((x) => x.act !== act);
   const doneFrom = finishedFrom(g);
   // Race plans 6a, B3: the split the plan switched from, offered back first (accepting "What next?" ends the goal,
   // and with it what the split was).
@@ -536,9 +538,12 @@ function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goa
         .map((d) => ({
           id: `c${++n}`,
           day: d,
-          act: 'run',
+          act,
           type: d === g.longDay ? 'long' : 'easy',
-          mins: d === g.longDay ? g.from : 30,
+          // A swim's sessions by the metre (its longest, and 400 m on the other days).
+          ...(act === 'swim'
+            ? { km: (d === g.longDay ? g.from : 400) / 1000 }
+            : { mins: d === g.longDay ? g.from : act === 'cycle' ? 45 : 30 }),
           keep: true,
         }));
       return {
@@ -554,14 +559,24 @@ function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goa
         kind: 'cardio',
         title: 'Plan finished. What next?',
         // What "these runs" are: the plan's run days, with the long run back at its length before the plan.
-        body: `Runs on ${andDays(g.days)}, with a ${goalHm(g.from)} long run.`,
+        body:
+          act === 'run'
+            ? `Runs on ${andDays(g.days)}, with a ${goalHm(g.from)} long run.`
+            : act === 'cycle'
+              ? `Rides on ${andDays(g.days)}, with a ${goalHm(g.from)} long ride.`
+              : `Swims on ${andDays(g.days)}, with a ${goalAmt(g, g.from)} long swim.`,
         sig: `done:${g.date}`,
         // Race plans 6a (A): three equal choices, the middle one opening Train for something.
-        label: 'Keep these runs as my week',
+        label:
+          act === 'run'
+            ? 'Keep these runs as my week'
+            : act === 'cycle'
+              ? 'Keep these rides as my week'
+              : 'Keep these swims as my week',
         accept: acceptPlan(seen, keep),
         link: { label: 'Train for something else', open: 'goal', mid: true },
         alt: {
-          label: 'Stop the running plan',
+          label: act === 'run' ? 'Stop the running plan' : 'Stop the plan',
           accept: acceptPlan(seen, (x) => {
             const { goal: _g, ...rest } = x;
             return { ...rest, own: true, fixed: structuredClone(others), perWeek: Math.max(1, others.length) };
@@ -574,6 +589,8 @@ function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goa
   // legs day to a free day, or keep it, all equal. The run never moves; Undo puts back the split and the planner.
   const notes: Card[] = g.date && g.date < i.today ? [] : goalLegsCards(i, plan, c, g);
   const runs = i.runs;
+  // 6b: the rebuild after two weeks with no run reads runs only, so a ride or swim plan has none.
+  if (act !== 'run') return notes;
   // A race day gone by: nothing to rebuild towards (review); "What next?" follows after the easy weeks.
   if (g.date && g.date < wkStart(i.today)) return notes;
   if (!runs || diffD(i.today, g.start) < 14 || (runs.last && diffD(i.today, runs.last) <= 14)) return notes;
@@ -684,7 +701,10 @@ function splitBack(plan: ExercisePlan, g: Goal): Card | null {
  *  hard session the day before legs" on) the day after it, through the C7 card. */
 function goalLegsCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goal): Card[] {
   const legs = new Set(legsDays(plan).map((l) => l.day)),
+    act = goalAct(g.dist),
     out: Card[] = [];
+  // 6b: a swim plan's sessions don't load the legs.
+  if (act === 'swim') return out;
   for (const k of goalKeyDays(g)) {
     const before = (k.day + 6) % 7,
       after = (k.day + 1) % 7,
@@ -696,7 +716,7 @@ function goalLegsCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g:
             ? { kind: 'before-legs', id: `g${k.day}`, day: k.day, other: after, moveTo: null, canEase: false }
             : null;
     if (!cl) continue;
-    const s: CardioSession = { id: cl.id, day: k.day, act: 'run', type: k.long ? 'long' : 'tempo' },
+    const s: CardioSession = { id: cl.id, day: k.day, act, type: k.long ? 'long' : 'tempo' },
       card = legsCard(i, plan, c, cl, s, k.name);
     if (card) out.push(card);
   }

@@ -5,13 +5,14 @@
 // with an optional time or distance: runs live in Strava, so nothing is timed here. Every change applies from today,
 // with Undo; days gone by keep the sessions they had (exerciseplan.ts cardioWeek).
 import { fmtDist, inDist } from '../../lib/units.ts';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { dayFull, DN, dow, fmtD, fmtS, today, wkStart } from '../../../shared/model/dates.ts';
 import type { Card } from '../../../shared/model/coach.ts';
 import {
   type Activity,
   type CardioPlan,
   type CardioSession,
+  COOL_DOWN,
   defaultCardio,
   isSport,
   MAX_EXTRA_SESSIONS,
@@ -21,6 +22,7 @@ import {
   startRunsNow,
   toOwn,
   totalsBy,
+  WARM_UP,
 } from '../../../shared/model/cardio.ts';
 import { bigJump, splitBackOffer } from '../../../shared/model/cardiocards.ts';
 import {
@@ -36,12 +38,13 @@ import {
   runWalkDays,
 } from '../../lib/exercise.ts';
 import { legsDays } from '../../../shared/model/exerciseplan.ts';
-import { lighterWords, runsStartText } from '../../lib/cardiowords.ts';
+import { hardSteps, lighterWords, runsStartText } from '../../lib/cardiowords.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
-import { go, openSheet } from '../../lib/ui.ts';
+import { closeSheet, go, openSheet } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
-import { RowBtn, TickRow } from '../../components/ui.tsx';
+import { RadioGrid, RowBtn, TickRow } from '../../components/ui.tsx';
+import { usePageSheet } from '../../components/pickers.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Pin } from '../../components/icons.tsx';
 import { CardList } from '../../components/Coach.tsx';
@@ -60,6 +63,7 @@ import {
   buildGoal,
   GOAL_WORDS,
   type Goal,
+  goalAct,
   goalWeekAt,
   LADDER,
   ladderSteps,
@@ -67,6 +71,13 @@ import {
   lighterStep,
   legsOut,
   racePhase,
+  ratioOf,
+  recentOk,
+  recentWords,
+  WALK_RATIOS,
+  walksOn,
+  walkFlip,
+  eventWord,
 } from '../../../shared/model/goalplan.ts';
 import { blockText, doneOnStage, LAST_STAGE, stageName, toStage } from '../../../shared/model/runwalk.ts';
 
@@ -106,7 +117,7 @@ export function plannedTitle(
   s: Pick<CardioSession, 'id' | 'act' | 'type' | 'cls' | 'km' | 'mins' | 'rw'>,
   own: boolean,
 ): string {
-  if (s.id === 'race') return 'Race day';
+  if (s.id === 'race') return s.act === 'run' ? 'Race day' : 'Event day';
   return own && s.id[0] !== 'g' ? ownTitle(s) : sessionTitle(s);
 }
 /** "3 runs a week, plus spin": the plan in one line (fixed classes said apart). */
@@ -228,11 +239,22 @@ function AddExtra({ p }: { p: CardioPlan }): ReactNode {
   );
 }
 /** A switch row in the set-up group. */
-function SwitchRow({ on, title, flip }: { on: boolean; title: string; flip: () => void }): ReactNode {
+function SwitchRow({
+  on,
+  title,
+  meta,
+  flip,
+}: {
+  on: boolean;
+  title: string;
+  meta?: string;
+  flip: () => void;
+}): ReactNode {
   return (
     <button type="button" className="row rowb" role="switch" aria-checked={on} onClick={flip}>
       <span className="lbl">
         <span className="what">{title}</span>
+        {meta ? <small>{meta}</small> : null}
       </span>
       <span className={`switch${on ? ' on' : ''}`} aria-hidden="true" />
     </button>
@@ -320,7 +342,7 @@ function GoalPlanPage({
     done = all.filter((s) => cardioDone(s.date, s.id)).length,
     gw = goalWeekAt(g, t),
     weeks = buildGoal(g).weeks,
-    others = p.fixed.filter((x) => x.act !== 'run'),
+    others = p.fixed.filter((x) => x.act !== goalAct(g.dist)),
     // Race plans 6a, C (mockup 3): in the last three weeks, the last leg session's day while it's still to come.
     phase = racePhase(g, t),
     legsAt = lastLegsDay(
@@ -330,7 +352,8 @@ function GoalPlanPage({
     lastLegs = (phase === 'eased' || legsOut(phase)) && legsAt && legsAt >= t ? legsAt : null,
     // D2 (mockup 5): the heavy-week ladder, one step at a time, never below 2 runs and 1 gym session.
     gymDays = exercisePlan().plan?.split?.weekdays.length ?? 0,
-    steps = ladderSteps(g, t, { split: gymDays > 0, days: gymDays }),
+    // 6b: the ladder's words are a run plan's, so a ride or swim plan has none.
+    steps = goalAct(g.dist) === 'run' ? ladderSteps(g, t, { split: gymDays > 0, days: gymDays }) : [],
     step = lighterStep(g, t),
     more = steps.find((x) => x > step),
     back = [...steps].reverse().find((x) => x < step) ?? 0,
@@ -364,12 +387,18 @@ function GoalPlanPage({
           {goalLine(g, t, { n: done, of: all.length })}
           {gw?.kind === 'easier' ? ' This is an easier week.' : ''}
           {gw?.kind === 'taper' || gw?.kind === 'race'
-            ? ' Running eases off before the day. That is part of the plan.'
+            ? goalAct(g.dist) === 'run'
+              ? ' Running eases off before the day. That is part of the plan.'
+              : ' Training eases off before the day. That is part of the plan.'
             : ''}
-          {gw?.kind === 'after' ? ' Easy running after the race.' : ''}
+          {gw?.kind === 'after'
+            ? goalAct(g.dist) === 'run'
+              ? ' Easy running after the race.'
+              : ' Easy sessions after the event.'
+            : ''}
         </p>
         {lastLegs ? (
-          <p className="m0 lastlegs">{`Last leg session before your race: ${dayFull(dow(lastLegs))} ${fmtS(lastLegs)}.`}</p>
+          <p className="m0 lastlegs">{`Last leg session before your ${eventWord(g)}: ${dayFull(dow(lastLegs))} ${fmtS(lastLegs)}.`}</p>
         ) : null}
       </section>
       <section className="sgroup" aria-labelledby="cp-week">
@@ -417,7 +446,7 @@ function GoalPlanPage({
             <li key={w.monday} className={`row${gw?.monday === w.monday ? ' now' : ''}`}>
               <span className="lbl">
                 <span className="what">{`Week ${w.no} · ${fmtD(w.monday)}`}</span>
-                <small>{weekWords(w)}</small>
+                <small>{weekWords(w, g)}</small>
               </span>
               {gw?.monday === w.monday ? <span className="sr">, this week</span> : null}
             </li>
@@ -451,11 +480,32 @@ function GoalPlanPage({
           disabled={p.fixed.length >= 7}
           onClick={() => openSheet({ k: 'cardioFixed', id: null })}
         >
-          Add a ride, swim, row or class
+          {/* 6b: a ride or swim plan's own sessions come from the plan. */}
+          {
+            {
+              run: 'Add a ride, swim, row or class',
+              cycle: 'Add a run, swim, row or class',
+              swim: 'Add a run, ride, row or class',
+            }[goalAct(g.dist)]
+          }
         </button>
         <AddExtra p={p} />
       </section>
-      {weeks.some((w) => w.hard) ? null : (
+      {/* F3 (mockup 6): a 10k or half plan's recent time, read back as an "about" line; none on a marathon (Q7). */}
+      {recentOk(g) ? (
+        <div className="list group">
+          <RowBtn
+            title={g.recent ? 'Recent time' : 'Add a recent time'}
+            {...(g.recent ? { meta: recentWords(g.recent, g.dist) } : {})}
+            chevron
+            haspopup
+            onClick={() => openSheet({ k: 'recent' })}
+          />
+        </div>
+      ) : null}
+      {weeks.some((w) => w.hard) && !p.easyOnly ? <StepsSection p={p} save={save} /> : null}
+      {goalAct(g.dist) === 'run' ? <WalkBreaks p={p} g={g} save={save} /> : null}
+      {weeks.some((w) => w.hard) || goalAct(g.dist) !== 'run' ? null : (
         <div className="list group">
           <SwitchRow
             on={!!g.pickups}
@@ -494,6 +544,102 @@ function GoalPlanPage({
         </section>
       ) : null}
     </>
+  );
+}
+
+/** Review of 6b: whether a suggested or own week has a hard session that lists its steps (the switches show only
+ *  then; a goal plan asks the same of its weeks). */
+const stepsIn = (ss: readonly Planned[] | undefined): boolean => !!ss?.some((s) => hardSteps(s, undefined) != null);
+/**
+ * Race plans 6b, G (mockup 8, Recommended): "Steps in hard sessions", two switches (both on to start) that hide the
+ * easy start with its pick-ups, or the easy minutes after, on a hard session's sheet.
+ */
+function StepsSection({ p, save }: { p: CardioPlan; save: (next: CardioPlan, msg: string) => void }): ReactNode {
+  const st = p.steps ?? {},
+    flip = (k: 'noStart' | 'noAfter', msg: string): void => {
+      const { [k]: was, ...rest } = st,
+        next = was ? rest : { ...rest, [k]: true as const },
+        { steps: _s, ...plan } = p;
+      save(Object.keys(next).length ? { ...plan, steps: next } : plan, msg);
+    };
+  return (
+    <section className="sgroup" aria-labelledby="cp-steps">
+      <h2 className="sect" id="cp-steps">
+        Steps in hard sessions
+      </h2>
+      <div className="list group">
+        <SwitchRow
+          on={!st.noStart}
+          title="Easy start and pick-ups"
+          meta={`${WARM_UP} min easy, then 3 pick-ups`}
+          flip={() => flip('noStart', st.noStart ? 'Easy start and pick-ups on' : 'Easy start and pick-ups off')}
+        />
+        <SwitchRow
+          on={!st.noAfter}
+          title="Easy minutes after"
+          meta={`${COOL_DOWN} min, if you like`}
+          flip={() => flip('noAfter', st.noAfter ? 'Easy minutes after on' : 'Easy minutes after off')}
+        />
+      </div>
+    </section>
+  );
+}
+/** "9 min, 1 min": a walk-break ratio as the plan page shows it. */
+const ratioWords = (r: readonly [number, number]): string => `${r[0]} min, ${r[1]} min`;
+/**
+ * Race plans 6b, F2 (mockup 7, Recommended): "Walk breaks in long runs", a switch on any run plan, with its run and
+ * walk minutes (9 and 1 to start) on a row that opens the choices. Off takes away a finish plan's walk breaks too.
+ */
+function WalkBreaks({
+  p,
+  g,
+  save,
+}: {
+  p: CardioPlan;
+  g: Goal;
+  save: (next: CardioPlan, msg: string) => void;
+}): ReactNode {
+  const id = useId(),
+    on = walksOn(g),
+    r = ratioOf(g),
+    pick = (x: readonly [number, number]): void => {
+      closeSheet();
+      if (x[0] !== r[0] || x[1] !== r[1])
+        save({ ...p, goal: { ...g, wr: x } }, `Long runs: run ${x[0]} min, walk ${x[1]} min`);
+    };
+  usePageSheet(id, {
+    title: 'Run and walk',
+    body: (
+      <div className="pick choice">
+        <RadioGrid
+          items={WALK_RATIOS.map((x) => ({ v: x.join(':'), l: ratioWords(x) }))}
+          value={r.join(':')}
+          onPick={(v) => pick(WALK_RATIOS.find((x) => x.join(':') === v) ?? [9, 1])}
+          label="Run and walk"
+          cols={1}
+          className="optlist"
+        />
+      </div>
+    ),
+  });
+  return (
+    <div className="list group">
+      <SwitchRow
+        on={on}
+        title="Walk breaks in long runs"
+        // Review of 6b: off on a walk-break finish plan keeps it without hard sessions (walkFlip).
+        flip={() => save({ ...p, goal: walkFlip(g) }, on ? 'Walk breaks off' : 'Walk breaks on')}
+      />
+      {on ? (
+        <RowBtn
+          title="Run and walk"
+          value={ratioWords(r)}
+          chevron
+          haspopup
+          onClick={() => openSheet({ k: 'pick', id })}
+        />
+      ) : null}
+    </div>
   );
 }
 
@@ -631,6 +777,8 @@ export function CardioPlanPage(): ReactNode {
             Add a session
           </button>
         </section>
+        {/* Review of 6b: your own week's hard sessions list their steps too, so it has the switches. */}
+        {stepsIn(all) ? <StepsSection p={p} save={save} /> : null}
         <section className="sgroup" aria-labelledby="cp-setup">
           <h2 className="sect" id="cp-setup">
             Set-up
@@ -661,7 +809,7 @@ export function CardioPlanPage(): ReactNode {
             {goalOk ? (
               <RowBtn
                 title="Train for something"
-                meta="A 5k, 10k, half or marathon, with or without a date"
+                meta="A run, ride or pool swim, with or without a date"
                 chevron
                 haspopup
                 onClick={() => openSheet({ k: 'goal' })}
@@ -718,6 +866,7 @@ export function CardioPlanPage(): ReactNode {
           <CardList all={cards} first={3} after="cp-setup" />
         </section>
       ) : null}
+      {p.easyOnly || !stepsIn(week?.sessions) ? null : <StepsSection p={p} save={save} />}
       <section className="sgroup" aria-labelledby="cp-setup">
         <h2 className="sect" id="cp-setup">
           Set-up
@@ -749,7 +898,7 @@ export function CardioPlanPage(): ReactNode {
           {goalOk ? (
             <RowBtn
               title="Train for something"
-              meta="A 5k, 10k, half or marathon, with or without a date"
+              meta="A run, ride or pool swim, with or without a date"
               chevron
               haspopup
               onClick={() => openSheet({ k: 'goal' })}
