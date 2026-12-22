@@ -20,8 +20,6 @@ export const ChevronUp = (): ReactNode => <Svg d="M6 15l6-6 6 6" />;
 /** "How to do it": a play triangle (Lucide's play, ISC licence). */
 export const Play = (): ReactNode => <Svg d="M7 4.5v15l12-7.5z" />;
 export const Plus = (): ReactNode => <Svg d="M12 5v14M5 12h14" />;
-/** Shuffle: another meal idea. */
-export const Shuffle = (): ReactNode => <Svg d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />;
 export const Minus = (): ReactNode => <Svg d="M5 12h14" />;
 /** A circled "i", for a button that explains a screen. */
 /** A tick, for a line that says something is as it should be ("Sized for your dinner"). */

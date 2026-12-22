@@ -8,7 +8,7 @@
 //    there is no saturated-fat cap: Lower saturated fat puts lower recipes first and drops nothing.
 //  * Moderate protein ranks recipes by how close their protein is to a moderate share (0.8 g per kg a day), and hides
 //    snacks; it never filters, because today's recipes are all above a moderate share.
-//  * Lower saturated fat, Less salt and Moderate protein are plain switches in Meal preferences: no reason is asked.
+//  * Lower saturated fat, Less salt and Moderate protein are plain switches in Settings › Nutrition: no reason is asked.
 // All the sums are on whole numbers (kcal, tenths of a gram, hundredths of a gram), half up unless a cap says otherwise.
 
 import type { Allergen, Diet } from '../model/prefs.ts';
@@ -41,7 +41,7 @@ export const MODERATE_DG_PER_KG = 8;
 /** A protein target is never above 1.3 g per kg a day with Moderate protein on, in tenths of a gram per kg. */
 export const MODERATE_MAX_DG_PER_KG = 13;
 
-/** The three Meal preferences switches. */
+/** The three Recipes switches (Settings › Nutrition). */
 export interface FoodSwitches {
   lowerSatFat: boolean;
   lessSalt: boolean;
@@ -218,7 +218,7 @@ export interface NutrientFilter {
   atLeast?: number;
   atMost?: number;
 }
-/** The Filters sheet. Diet and allergies are always on and come from Meal preferences, so they're not here. */
+/** The Filters sheet. Diet and allergies are always on and come from Settings › Nutrition, so they're not here. */
 export interface Filters {
   meal?: Meal;
   /** Ready in this many minutes or fewer (overnight recipes are never "ready in"). */
@@ -236,7 +236,7 @@ export const EQUIPMENT_ALLOWED: Record<EquipmentFilter, readonly Equipment[]> = 
   'no-cook': ['kettle', 'blender'],
 };
 const KEEPS_MAP: Record<KeepsFilter, RecipeRow['keeps'][number]> = { freezes: 'freezes', 'packed-lunch': 'packs' };
-/** The recipe diets each Meal preferences diet allows. */
+/** The recipe diets each diet (Settings › Nutrition) allows. */
 export const DIET_ALLOWS: Record<Diet, readonly RecipeDiet[]> = {
   any: ['meat', 'fish', 'vegetarian', 'vegan'],
   pescatarian: ['fish', 'vegetarian', 'vegan'],

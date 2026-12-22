@@ -11,7 +11,6 @@ import * as wc from './weekcheck.ts';
 import { BUSY_RUN_KEY } from './busyrun.ts';
 import { fmtDist, fmtWeight, unitsNow } from './units.ts';
 import type { Units } from '../../shared/model/types.ts';
-import type { MealPrefs } from '../../shared/model/rotations.ts';
 import * as csv from './csv.ts';
 import { addD, dayFull, dow, fmtD, hm, num, today, wkStart } from '../../shared/model/dates.ts';
 import { commit, compactIfDue } from './changes/dated.ts';
@@ -354,8 +353,6 @@ export function removeHabit(k: string): void {
     closeSheet();
   });
 }
-/** Saves the answers for weeks of meals (as each is changed). */
-export const saveMealPrefs = (p: MealPrefs): void => plan.saveMealPrefs(p);
 /** Removes a subject, with Undo. */
 export function removeSubject(n: string): void {
   undoable(['cfg'], `Removed ${n}`, () => plan.removeSubject(n));

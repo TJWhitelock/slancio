@@ -1058,8 +1058,6 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 .rowb:disabled .what{color:var(--ink2)}
 /* "I had the idea", with the idea's name under it. */
 .btn .btnsub{display:block;font-size:var(--t2);font-weight:400;color:inherit}
-/* A meal row's shuffle sits where a row's "···" does. */
-.row.meal .iconbtn.shuf{color:var(--ink2)}
 /* Phase J: the Logbook, the Advent calendar and the seasonal games (kept thin until Phase L's "You" page). Every
    target is 44px or more, nothing needs hover, and nothing moves with reduced motion. */
 .emo{font-size:calc(1.25rem*var(--fs));line-height:1}

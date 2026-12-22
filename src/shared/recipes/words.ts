@@ -10,7 +10,8 @@ export const LINE_MODERATE = 'More protein than your moderate share; this is the
 export const LINE_PORTIONS = 'Times and pan sizes are for one portion.';
 export const LINE_OVERNIGHT = 'plus overnight in the fridge';
 
-/** The three Meal preferences switches: a label and one line on what each does. No reason is asked for any. */
+/** The three Recipes switches (Settings › Nutrition and the Filters sheet): a label and one line on what each does.
+ *  No reason is asked for any. */
 export const SWITCH_WORDS = {
   lowerSatFat: {
     label: 'Lower saturated fat',
