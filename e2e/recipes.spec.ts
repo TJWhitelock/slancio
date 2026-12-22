@@ -305,6 +305,10 @@ test('320 px with large text, dark: the list, the Filters sheet and Meal prefere
     document.documentElement.style.fontSize = '200%';
   });
   await toRecipes(page);
+  // The list starts on the meal for the time of day (breakfast before 10), and the made-up export has no breakfasts.
+  await filters(page, async (s) => {
+    await s.getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Dinner' }).click();
+  });
   await expect(rows(page).first()).toBeVisible();
   await tapsAndWidth(page, '#app');
   await shot(page, '8-narrow-list');
