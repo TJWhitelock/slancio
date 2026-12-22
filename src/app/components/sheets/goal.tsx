@@ -11,6 +11,7 @@ import {
   fitWords,
   goalHm,
   goalRuns,
+  goalTop,
   laterFit,
   MAX_AHEAD,
   GOAL_DISTS,
@@ -22,7 +23,7 @@ import {
   shorterFit,
 } from '../../../shared/model/goalplan.ts';
 import * as A from '../../lib/actions.ts';
-import { exercisePlan, runsNow } from '../../lib/exercise.ts';
+import { exercisePlan, paceNow, runsNow } from '../../lib/exercise.ts';
 import { cfg } from '../../lib/docs.ts';
 import { gymDayOptions, splitWord } from '../../../shared/model/gymdays.ts';
 import { weekWords } from '../../lib/cardiowords.ts';
@@ -77,6 +78,7 @@ export function GoalSheet(): ReactNode {
     setDays = reset(setDaysRaw),
     setLongDay = reset(setLongDayRaw),
     setTaper2 = reset(setTaper2Raw);
+  const top = dist ? goalTop(cur, dist, dist === 'marathon' ? paceNow(t) : null) : undefined;
   const mins = Number(from),
     fromOk = from.trim() !== '' && Number.isFinite(mins) && mins >= MIN_FROM && mins <= 240,
     ld = longDay != null && days.includes(longDay) ? longDay : null,
@@ -91,6 +93,9 @@ export function GoalSheet(): ReactNode {
           start: wkStart(t),
           ...(newer === 'newer' ? { newer: true as const } : {}),
           ...(dist === 'marathon' && taper2 === 'two' ? { taper2: true as const } : {}),
+          // F1 (owner Q2): a new marathon plan's long run, 210 minutes or about 32 km at your pace; one being changed
+          // keeps its own.
+          ...(top ? { top } : {}),
           ...(cur?.pickups ? { pickups: true as const } : {}),
           // Kept from the plan being changed: its gym days, leg exercises for after the race and lighter weeks.
           ...(cur?.gym ? { gym: cur.gym } : {}),
@@ -325,7 +330,7 @@ export function GoalSheet(): ReactNode {
                 <li key={w.monday} className="row">
                   <span className="lbl">
                     <span className="what">{`Week ${w.no} · ${fmtD(w.monday)}`}</span>
-                    <small>{weekWords(w)}</small>
+                    <small>{weekWords(w, final() ?? goal ?? undefined)}</small>
                   </span>
                 </li>
               ))}

@@ -417,7 +417,7 @@ function GoalPlanPage({
             <li key={w.monday} className={`row${gw?.monday === w.monday ? ' now' : ''}`}>
               <span className="lbl">
                 <span className="what">{`Week ${w.no} · ${fmtD(w.monday)}`}</span>
-                <small>{weekWords(w)}</small>
+                <small>{weekWords(w, g)}</small>
               </span>
               {gw?.monday === w.monday ? <span className="sr">, this week</span> : null}
             </li>

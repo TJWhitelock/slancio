@@ -9,7 +9,7 @@ import {
   sessionName,
 } from '../../shared/model/cardio.ts';
 import { DN, dayFull, dow, fmtS, hm, today } from '../../shared/model/dates.ts';
-import { type Goal, goalHm, goalRuns, type GoalWeek, lighterRuns } from '../../shared/model/goalplan.ts';
+import { aboutKm, type Goal, goalHm, goalRuns, type GoalWeek, lighterRuns } from '../../shared/model/goalplan.ts';
 import { numWord } from '../../shared/model/trainer.ts';
 import { fmtDist } from './units.ts';
 
@@ -161,10 +161,12 @@ export function easyLines(s: Pick<CardioSession, 'act' | 'type' | 'rw'> & { id?:
 }
 
 /** A week of the plan in a few words: "Long run 70 min", "Easier week · long run 45 min", "Race day". */
-export function weekWords(w: GoalWeek): string {
+export function weekWords(w: GoalWeek, g?: Pick<Goal, 'dist' | 'top'>): string {
   if (w.kind === 'race') return 'Race week';
   if (w.kind === 'after') return 'Easy runs after the race';
-  const long = w.long != null ? `long run ${goalHm(w.long)}` : '';
+  // F1: "(about 32 km)" beside a marathon long run capped at 32 km at the person's own pace.
+  const km = g ? aboutKm(g, w.long) : null,
+    long = w.long != null ? `long run ${goalHm(w.long)}${km ? ` (about ${fmtDist(km)})` : ''}` : '';
   const lead =
     w.kind === 'easier' ? 'Easier week' : w.kind === 'taper' ? 'Easing off' : w.kind === 'base' ? 'Easy week' : '';
   const s = [lead, long].filter(Boolean).join(' · ');
