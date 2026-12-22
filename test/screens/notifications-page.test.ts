@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { REMIND } from '../../src/app/lib/storage.ts';
 import { PAGES, setUi, type TabName } from '../../src/app/lib/ui.ts';
 import { useDocs } from '../fixtures.ts';
 
@@ -123,5 +124,56 @@ describe('meal reminders follow the eating times (22 Dec)', () => {
       snack: '16:00',
       amsnack: '10:30',
     });
+  });
+});
+
+describe('a reminder only for a snack no longer eaten (review, 22 Dec)', () => {
+  function fakeStorage(): Storage {
+    const m = new Map<string, string>();
+    return {
+      get length() {
+        return m.size;
+      },
+      key: (i: number) => [...m.keys()][i] ?? null,
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+      removeItem: (k: string) => void m.delete(k),
+      clear: () => m.clear(),
+    };
+  }
+  /** This phone saved only a morning snack's reminder, which isn't sent at 4 a day, so the server has no row. */
+  const savedOnlyKept = (paused: boolean): void =>
+    localStorage.setItem(
+      REMIND,
+      JSON.stringify({ account: '', endpoint: 'https://push.example/e1', meals: { amsnack: '10:30' }, paused }),
+    );
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', fakeStorage());
+    useDocs();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  it('the main switch reads Off: nothing is sent', () => {
+    savedOnlyKept(false);
+    expect(html('Notify')).toMatch(/aria-checked="false"[^>]*aria-labelledby="ntf-on"/);
+  });
+  it('switched off, it stays off after a reload: paused comes back from this phone when the server has no row', async () => {
+    savedOnlyKept(true);
+    const sub = { endpoint: 'https://push.example/e1', options: {} };
+    const reg = { pushManager: { getSubscription: async () => sub } };
+    vi.stubGlobal('navigator', {
+      userAgent: 'test',
+      platform: 'Linux',
+      maxTouchPoints: 0,
+      serviceWorker: { ready: Promise.resolve(reg) },
+    });
+    vi.stubGlobal('Notification', { permission: 'granted' });
+    vi.stubGlobal('window', { PushManager: {}, Notification: {} });
+    vi.stubGlobal('fetch', async (path: string) =>
+      Response.json(path === '/api/push/key' ? { key: 'AAAA' } : { sub: null }),
+    );
+    const { loadReminders } = await import('../../src/app/lib/notify.ts');
+    expect(await loadReminders()).toMatchObject({ k: 'ready', meals: { amsnack: '10:30' }, paused: true });
   });
 });

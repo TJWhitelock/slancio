@@ -95,6 +95,9 @@ export const anyOn = (r: Reminders): boolean =>
     r.study !== null ||
     Object.keys(r.habits).length
   );
+/** Whether anything is sent (paused or not): as anyOn, but a reminder for a snack no longer eaten, kept and not sent
+ *  (Q20), doesn't count. */
+export const sendsAny = (r: Reminders): boolean => anyOn({ ...r, meals: mealsToSend(r.meals) });
 export const NONE: Reminders = {
   morning: null,
   evening: null,
@@ -215,6 +218,9 @@ export async function loadReminders(): Promise<ReminderState> {
     const res = await call('POST', '/api/push/get', { endpoint: sub.endpoint });
     if (!res.ok) return { k: 'error' };
     const v = (await res.json()) as Partial<Reminders> & { sub?: null };
+    // No row on the server: only a snack no longer eaten is on (send, below), so the main switch is as this phone kept it.
+    const was = readJson(SAVED),
+      kept = v.sub === null && was.account === account && was.endpoint === sub.endpoint;
     return {
       k: 'ready',
       morning: v.morning ?? null,
@@ -222,7 +228,7 @@ export async function loadReminders(): Promise<ReminderState> {
       meals: withKept(mealTimes(v.meals), sub.endpoint),
       friends: friendsOf(v.friends),
       work: leadOf(v.work),
-      paused: v.paused === true,
+      paused: kept ? was.paused === true : v.paused === true,
       weigh: v.weigh === true,
       study: studyOf(v.study),
       habits: habitTimes(v.habits),

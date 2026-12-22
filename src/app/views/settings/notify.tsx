@@ -5,7 +5,6 @@ import { cfg } from '../../lib/docs.ts';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ChoiceField, TimeField } from '../../components/pickers.tsx';
 import {
-  anyOn,
   EVENING,
   type FriendSwitch,
   friendsOf,
@@ -21,6 +20,7 @@ import {
   type SaveResult,
   saveReminders,
   savedReminders,
+  sendsAny,
   testReminder,
   watchReminders,
 } from '../../lib/notify.ts';
@@ -228,7 +228,7 @@ export function Notify(): ReactNode {
           ? r.paused
             ? 'Notifications are off on this phone.'
             : 'Notifications are on.'
-          : !anyOn(r)
+          : !sendsAny(r)
             ? 'Nothing chosen yet.'
             : 'Notifications saved.',
       );
@@ -236,8 +236,9 @@ export function Notify(): ReactNode {
   };
   // The main switch (17 Dec). With something chosen, off keeps the choices and sends nothing (the server's "paused");
   // with nothing chosen yet, on asks the phone for permission at once (from the tap) and shows the sections.
+  // Only a snack no longer eaten on counts as nothing chosen: nothing is sent (Q20).
   const flipMain = async (r: Reminders, isOn: boolean): Promise<void> => {
-    if (anyOn(r)) return save({ ...r, paused: isOn });
+    if (sendsAny(r)) return save({ ...r, paused: isOn });
     if (isOn) return setOpen(false);
     if (Notification.permission !== 'granted') {
       const p = await Notification.requestPermission();
@@ -247,13 +248,15 @@ export function Notify(): ReactNode {
         return;
       }
     }
+    // Switched on: the next switch chosen is sent, not kept paused.
+    if (r.paused) setSt({ k: 'ready', ...r, paused: false });
     setOpen(true);
   };
   // While checking, the page shows what this phone last saved, inert, not greyed: no flash of "all off" before the real
   // state (owner, 17 Dec; greyed "all off" from the combined review).
   const checking = st.k === 'loading',
     ready = st.k === 'ready' ? st : checking ? { k: 'ready' as const, ...savedReminders() } : null,
-    mainOn = ready ? (anyOn(ready) ? !ready.paused : open) : false,
+    mainOn = ready ? (sendsAny(ready) ? !ready.paused : open) : false,
     t = today(),
     // Tonight's quiet hours (remind.ts quietNight), for the line under Quiet hours and the notes beside times.
     quiet = quietNight(t),
@@ -469,7 +472,7 @@ export function Notify(): ReactNode {
                   </Row>
                 </Group>
               ) : null}
-              {anyOn(ready) ? (
+              {sendsAny(ready) ? (
                 // Only while testing (owner, 17 Dec): it goes once testing is finished.
                 <button
                   type="button"
