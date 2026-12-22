@@ -62,7 +62,7 @@ export function defaultMeal(hour: number, offered: readonly Meal[], times: Eatin
   const snack = times >= 5 && ((hour >= 10 && hour < 12) || (hour >= 15 && hour < 17) || (times === 6 && hour >= 21));
   const want: Meal = snack ? 'snack' : hour < 10 ? 'breakfast' : hour < 15 ? 'lunch' : 'dinner';
   if (offered.includes(want)) return want;
-  // A snack not offered (Moderate protein): the meal that comes next.
+  // A snack not offered (eating 3 times a day): the meal that comes next.
   if (snack)
     return hour < 12 && offered.includes('lunch')
       ? 'lunch'
@@ -71,8 +71,8 @@ export function defaultMeal(hour: number, offered: readonly Meal[], times: Eatin
         : (offered[0] ?? 'dinner');
   return offered[0] ?? 'dinner';
 }
-/** The meals the list offers now: no snack when eating 3 times a day or with Moderate protein on. */
-export const mealsNow = (): Meal[] => mealsOffered(timesNow(), switchesNow());
+/** The meals the list offers now: no snack when eating 3 times a day (with Moderate protein on, moderate snacks only). */
+export const mealsNow = (): Meal[] => mealsOffered(timesNow());
 /** Today's meals Log it offers (food rework PR 3; eating times, 22 Dec): today's eating times' meals, 3 to 6 a day, in
  *  the day's order (no snack at 3). */
 export const logMeals = (): DaySlot[] => [...slotsFor(timesNow())];
@@ -120,6 +120,9 @@ export interface SearchBody {
   aim: MealAim;
   caps: { saltCg: number | null; satFatDg: number | null };
   lowerSatFat: boolean;
+  /** Moderate protein is on: moderate recipes are listed, and they are the only snacks. */
+  moderate?: true;
+  /** Its share for the meal, in tenths of a gram, when there is one to rank by. */
   moderateDg?: number;
   filters: {
     meal: Meal;
@@ -135,7 +138,7 @@ export interface SearchBody {
 export function searchBody(f: ListFilters, q: string, sw: FoodSwitches = switchesNow()): SearchBody {
   const s = cfg().settings,
     times = timesNow(),
-    offered = mealsOffered(times, sw),
+    offered = mealsOffered(times),
     meal = offered.includes(f.meal) ? f.meal : (offered[0] ?? 'dinner'),
     moderate = sw.moderateProtein ? moderateShare(meal) : null;
   const filters: SearchBody['filters'] = { meal };
@@ -153,6 +156,7 @@ export function searchBody(f: ListFilters, q: string, sw: FoodSwitches = switche
       satFatDg: satFatCapDg(meal, times, caloriesOn() ? s.kcal : null, sw.lowerSatFat),
     },
     lowerSatFat: sw.lowerSatFat,
+    ...(sw.moderateProtein ? { moderate: true as const } : {}),
     ...(moderate !== null ? { moderateDg: moderate } : {}),
     filters,
   };

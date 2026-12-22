@@ -53,9 +53,9 @@ describe('meal split', () => {
     expect(mealsOffered(3)).toEqual(['breakfast', 'lunch', 'dinner']);
   });
 
-  it('hides snacks with Moderate protein on', () => {
-    expect(mealsOffered(4, { ...NO_SWITCHES, moderateProtein: true })).toEqual(['breakfast', 'lunch', 'dinner']);
-    expect(mealsOffered(6, { ...NO_SWITCHES, moderateProtein: true })).toEqual(['breakfast', 'lunch', 'dinner']);
+  it('offers Snack with Moderate protein on too: the Worker lists moderate snacks only (owner, 22 Dec)', () => {
+    expect(mealsOffered(4)).toEqual(['breakfast', 'lunch', 'dinner', 'snack']);
+    expect(mealsOffered(3)).toEqual(['breakfast', 'lunch', 'dinner']);
   });
 
   // Eating times (owner, 22 Dec, Q19): 5 = 20/25/30 and two snacks of 12.5; 6 = 20/25/30 and three snacks of 25/3.

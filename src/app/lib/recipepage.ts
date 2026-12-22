@@ -181,7 +181,7 @@ export function sizeByPct(d: RecipeData, pct: number): Size | null {
  *  pick, or the size kept with a recipe added to a day). */
 export function pageSizes(d: RecipeData, meal: Meal): PageSizes {
   const sw = switchesNow(),
-    moderate = sw.moderateProtein && meal !== 'snack' ? moderateShare(meal) : null,
+    moderate = sw.moderateProtein ? moderateShare(meal) : null,
     base = moderate !== null && d.nofloor ? d.nofloor : d.sizes,
     full: Sizes = { ...base, evaluated: [] },
     caps = capsNow(meal),

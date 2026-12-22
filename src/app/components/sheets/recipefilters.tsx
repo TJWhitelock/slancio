@@ -93,7 +93,7 @@ export function RecipeFiltersSheet(): ReactNode {
     [sw, setSw] = useState<FoodSwitches>(() => switchesNow()),
     [step, setStep] = useState<FilterNutrient | null>(null),
     [n, setN] = useState<number | null>(null);
-  const offered = mealsOffered(timesNow(), sw),
+  const offered = mealsOffered(timesNow()),
     meal = offered.includes(d.meal) ? d.meal : (offered[0] ?? 'dinner'),
     draft = { ...d, meal },
     key = JSON.stringify(searchBody(draft, listQuery(), sw));

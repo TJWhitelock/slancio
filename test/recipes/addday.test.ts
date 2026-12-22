@@ -45,7 +45,7 @@ import { IDEAS, RECIPES } from '../../src/app/lib/storage.ts';
 import { addD, dow, today } from '../../src/shared/model/dates.ts';
 import { pickModerate, pickSize, saltCapCg, satFatCapDg } from '../../src/shared/recipes/rules.ts';
 import type { Sizes } from '../../src/shared/recipes/types.ts';
-import { LINE_PORTIONS, RECIPE_WORDS } from '../../src/shared/recipes/words.ts';
+import { LINE_MODERATE, LINE_PORTIONS, RECIPE_WORDS } from '../../src/shared/recipes/words.ts';
 import { useDocs } from '../fixtures.ts';
 
 interface EntryJ {
@@ -315,6 +315,20 @@ describe('the recipe page', () => {
     const want = pickModerate({ ...(r.nofloor as Sizes), evaluated: [] }, 112, { saltCg: 200, satFatDg: 77 });
     expect(ps.list[0]?.pct).toBe(75);
     expect(ps.list[ps.at]?.pct).toBe(want?.size.pct);
+  });
+  it('with Moderate protein, a snack too is sized by its moderate share, from the smallest size', () => {
+    her((c) => {
+      c.settings.foodPrefs = { moderateProtein: true };
+      c.settings.calc = { born: 1990, height: 170, weight: 75, day: 'sit', sessions: 0, aim: 'keep' };
+    });
+    const r = recipe('t-modsnack-01'),
+      ps = pageSizes(r, 'snack');
+    // 0.8 g per kg of 75 kg, the snack's 10%: 6.0 g; the made-up snack's smallest size is 12 g.
+    expect(ps.aim).toEqual({ by: 'protein', value: 6 });
+    expect(ps.floorG).toBe(0);
+    expect(ps.at).toBe(0);
+    expect(ps.list[0]?.pct).toBe(r.sizes.stepper[0]?.pct);
+    expect(ps.line(0)?.t).toBe(LINE_MODERATE);
   });
   it('every size over your share (Less salt tightened): the smallest, one line, never over 2 g salt, no Add', () => {
     her((c) => {

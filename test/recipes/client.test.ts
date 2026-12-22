@@ -55,8 +55,32 @@ describe('what the search asks for', () => {
     const b = searchBody(dinner(), 'bowl');
     expect(b.caps).toEqual({ saltCg: 175, satFatDg: 54 });
     expect(b.lowerSatFat).toBe(true);
+    expect(b.moderate).toBe(true);
     expect(b.moderateDg).toBe(210);
     expect(b.q).toBe('bowl');
+  });
+  it('Moderate protein: Snack stays (moderate snacks only, from the Worker), and the switch is sent with no share too', () => {
+    her((c) => {
+      c.settings.foodPrefs = { moderateProtein: true };
+      c.settings.calc = { born: 1990, height: 170, weight: 75, day: 'sit', sessions: 0, aim: 'keep' };
+    });
+    const snack = searchBody(noFilters('snack'), '');
+    expect(snack.filters.meal).toBe('snack');
+    // 0.8 g per kg of 75 kg, the snack's 10%: 6.0 g.
+    expect(snack.moderateDg).toBe(60);
+    her((c) => {
+      c.settings.foodPrefs = { moderateProtein: true };
+      c.settings.protein = 0;
+      delete c.settings.calc;
+    });
+    const none = searchBody(noFilters('snack'), '');
+    expect(none).toMatchObject({ moderate: true, filters: { meal: 'snack' } });
+    expect(none.moderateDg).toBeUndefined();
+    // Switched off: neither.
+    her();
+    const off = searchBody(dinner(), '');
+    expect(off.moderate).toBeUndefined();
+    expect(off.moderateDg).toBeUndefined();
   });
   it('calories off: sized by protein, and no saturated-fat cap (lower first instead, nothing dropped)', () => {
     her((c) => {

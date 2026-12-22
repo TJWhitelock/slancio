@@ -6,8 +6,9 @@
 //  * Per-meal caps: salt is the meal's share of 6 g a day (5 g with Less salt), and never over 2.00 g; saturated fat is
 //    the meal's share of 10% of the day's energy (7% with Lower saturated fat), at 9 kcal a gram. With calories off
 //    there is no saturated-fat cap: Lower saturated fat puts lower recipes first and drops nothing.
-//  * Moderate protein ranks recipes by how close their protein is to a moderate share (0.8 g per kg a day), and hides
-//    snacks; it never filters, because today's recipes are all above a moderate share.
+//  * Moderate protein ranks recipes by how close their protein is to a moderate share (0.8 g per kg a day); it never
+//    filters by protein. Moderate-protein recipes (no protein floor) are listed only with it on, and then they are the
+//    only snacks, as no other snack fits a moderate share (owner, 22 Dec 2026; the Worker's search, recipes.ts).
 //  * Lower saturated fat, Less salt and Moderate protein are plain switches in Settings › Nutrition: no reason is asked.
 // All the sums are on whole numbers (kcal, tenths of a gram, hundredths of a gram), half up unless a cap says otherwise.
 
@@ -71,11 +72,9 @@ export function mealShare(meal: Meal, times: EatingTimes): Share | null {
   return meal === 'snack' ? { num: 25, den } : { num: MAIN_SPLIT_MORE[meal] * n, den };
 }
 
-/** The meals offered: no snack when eating 3 times a day, or with Moderate protein on (no snack fits a moderate share). */
-export function mealsOffered(times: EatingTimes, sw: FoodSwitches = NO_SWITCHES): Meal[] {
-  return (['breakfast', 'lunch', 'dinner', 'snack'] as const).filter(
-    (m) => mealShare(m, times) !== null && !(m === 'snack' && sw.moderateProtein),
-  );
+/** The meals offered: no snack when eating 3 times a day. With Moderate protein on, Snack lists moderate snacks only. */
+export function mealsOffered(times: EatingTimes): Meal[] {
+  return (['breakfast', 'lunch', 'dinner', 'snack'] as const).filter((m) => mealShare(m, times) !== null);
 }
 
 /** The day's targets the aim comes from: calories (when on), else protein (grams). */
