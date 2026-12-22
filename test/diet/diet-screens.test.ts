@@ -185,12 +185,12 @@ describe('ideas that follow the diet', () => {
     expect(ideaMacros({ kcal: 0, p: 0, label: true }, true)).toBe('Check the pack');
     expect(ideaMacros({ kcal: 450, p: 30 }, true)).toBe('About 450 kcal · 30 g protein');
     expect(ideaMacros({ kcal: 450, p: 30 }, false)).toBe('About 30 g protein');
-    // Tuna since the small fixes (11 Dec): cottage cheese has real calories now. A diet with fish, for tuna.
+    // The meal sheet no longer shows the idea or its figures (food rework, 22 Dec): its aim instead.
     A.setDietType('pescatarian');
     pinned('lib-pf-tuna');
-    expect(text(html('MealSheet', { slot: 'snack' }))).toContain('19 g protein · kcal not known');
-    pinned('lib-pf-skyr');
-    expect(text(html('MealSheet', { slot: 'snack' }))).toContain('Check the pack');
+    const ms = text(html('MealSheet', { slot: 'snack' }));
+    expect(ms).not.toContain('kcal not known');
+    expect(ms).toContain('Aim 200 kcal');
   });
   it('a meal logged from a protein-only idea says its calories are not known, never 0 kcal', () => {
     A.setDietType('pescatarian');

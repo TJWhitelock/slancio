@@ -1,7 +1,7 @@
 // Phase I, meals as ideas, on this phone: the ideas chosen for today to six days on (with their shuffles and "Eating
 // out") are kept here (storage IDEAS), not in the account: an idea is only a suggestion and nothing is logged until the
 // person says what they had. The logic is in mealweek.ts; this reads and keeps its state.
-import { today } from '../../shared/model/dates.ts';
+import { addD, today } from '../../shared/model/dates.ts';
 import type { Slot } from '../../shared/model/types.ts';
 import { cfg, readDay } from './docs.ts';
 import { emit } from './events.ts';
@@ -58,6 +58,14 @@ export function mealIdeas(): { prefs: IdeaPrefs; st: Choices } {
 /** A meal's row on a day: what was logged, or its idea. */
 export function rowFor(d: string, slot: Slot, m = mealIdeas()) {
   return mealRow(cfg(), m.prefs, readDay, d, slot, m.st);
+}
+/** A recipe added to a meal before the food rework (22 Dec), as its idea, or null: read from what is kept, choosing
+ *  nothing and writing nothing. Only today to six days on (older choices have aged out). */
+export function addedRecipe(d: string, slot: Slot) {
+  const t = today();
+  if (d < t || d > addD(t, 6)) return null;
+  const r = mealRow(cfg(), ideaPrefs(), readDay, d, slot, stored(t).st);
+  return r.idea?.rec ? r.idea : null;
 }
 /** Another idea for a meal on a day (today to six days on). Logs nothing. */
 export function shuffleIdea(d: string, slot: Slot): void {

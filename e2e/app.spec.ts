@@ -186,7 +186,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
 
   // Food, offline and then back online.
   await tab(a, 'Nutrition');
-  // A meal is an idea until it is logged (Phase I): its row opens its sheet, and "I had the idea" logs it.
+  // A meal's row opens its sheet, and "Type what you had" logs it (food rework, 22 Dec: no ideas).
   const firstMeal = (p: Page) => p.locator('ul.meals li.row').first();
   if (await firstMeal(a).evaluate((li) => li.classList.contains('done'))) {
     await firstMeal(a).locator('button.rowbtn').click(); // start from not had
@@ -195,10 +195,9 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   await expect(firstMeal(a)).not.toHaveClass(/\bdone\b/);
   await mode(a, 'down');
   await firstMeal(a).locator('button.rowbtn').click();
-  await a
-    .locator('#sheet')
-    .getByRole('button', { name: /^I had the idea/ })
-    .click();
+  await a.locator('#sheet').getByRole('button', { name: 'Type what you had' }).click();
+  await a.locator('#sheet').getByLabel('What you ate').fill('Porridge');
+  await a.locator('#sheet').getByRole('button', { name: 'Save' }).click();
   await a.waitForTimeout(2500);
   await tab(a, 'Settings');
   await a.click('text=Export and delete');

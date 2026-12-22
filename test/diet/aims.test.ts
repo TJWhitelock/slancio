@@ -2,13 +2,18 @@
 // (3 a day: 25 : 30 : 35, no snack), kcal and protein only. The Nutrition tab's meal rows show the aim in place of an
 // idea (no shuffle), with one foot line; Daily total gets a small table; "Tick it's done" shows the meal and its tick
 // only. The meal sheet is the aim, Recent and "Type what you had". Nothing stored changes. Made-up data only.
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { aimLine, aimsFoot, aimsOn } from '../../src/app/lib/aims.ts';
+import { allDocs } from '../../src/app/lib/docs.ts';
 import { setEatingTimes } from '../../src/app/lib/foodprefs.ts';
+import { addRecipeTo } from '../../src/app/lib/ideas.ts';
+import { parseRecipe } from '../../src/app/lib/recipepage.ts';
 import { _rereadRecipesForTest } from '../../src/app/lib/recipestore.ts';
 import { IDEAS } from '../../src/app/lib/storage.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
@@ -239,5 +244,65 @@ describe('the Nutrition tab’s meals', () => {
     expect(text(h)).not.toContain('Aim');
     expect(h).not.toContain('Another idea for');
     expect(localStorage.getItem(IDEAS)).toBeNull();
+  });
+});
+
+describe('the meal sheet', () => {
+  it('the aim, Recent and Type what you had; no idea, no Eating out, no options to edit', () => {
+    plan(() => {}, { [TUE]: { meals: { lunch: { done: true, n: 'Tuna jacket potato', kcal: 520, p: 34 } } } as Day });
+    const t = text(html('MealSheet', { slot: 'lunch' }));
+    expect(t).toContain('Aim 600 kcal · 30 g protein');
+    expect(t).toContain('Recent');
+    expect(t).toContain('Tuna jacket potato');
+    expect(t).toContain('520 kcal · 34 g protein');
+    expect(t).toContain('Type what you had');
+    expect(t).not.toContain('I had the idea');
+    expect(t).not.toContain('Eating out');
+    expect(t).not.toContain('options…');
+    expect(localStorage.getItem(IDEAS)).toBeNull();
+  });
+  it('"Tick it’s done": no aim', () => {
+    plan((c) => {
+      c.settings.track.food = 'meals';
+    });
+    const t = text(html('MealSheet', { slot: 'lunch' }));
+    expect(t).not.toContain('Aim');
+    expect(t).toContain('Type what you had');
+  });
+  it('a logged meal: what was had, as before, with no aim', () => {
+    A.logAte('lunch', { n: 'Bean chilli', kcal: 500, p: 25 });
+    const t = text(html('MealSheet', { slot: 'lunch' }));
+    expect(t).toContain('Logged: Bean chilli');
+    expect(t).not.toContain('Aim');
+  });
+  it('a recipe added before this release still opens from its meal (See the recipe)', () => {
+    const DOC = JSON.parse(
+      readFileSync(join(import.meta.dirname, '..', 'recipes', 'export', 'made-up-export.json'), 'utf8'),
+    ) as { recipes: { code: string; body: unknown; sizes: unknown; sizes_nofloor?: unknown }[] };
+    const e = DOC.recipes.find((x) => x.code === 't-basic-01');
+    const r = parseRecipe({
+      import_id: 'imp-a',
+      code: 't-basic-01',
+      body: e?.body,
+      sizes: e?.sizes,
+      sizes_nofloor: e?.sizes_nofloor ?? null,
+    });
+    if (!r) throw new Error('recipe');
+    plan((c) => {
+      c.settings.diet = 'any';
+      c.settings.mealPrefs = { ...c.settings.mealPrefs, diet: 'any' };
+    });
+    expect(addRecipeTo(WED, 'dinner', { code: 't-basic-01', pct: 100, portions: 1 }, r)).not.toBeNull();
+    const t = text(html('MealSheet', { slot: 'dinner' }));
+    expect(t).toContain('See the recipe');
+    expect(t).not.toContain('I had the idea');
+  });
+  it('"What you had" has no "Keep it as one of my options" (it only fed ideas)', () => {
+    const before = JSON.stringify(allDocs().cfg?.data.meals);
+    const t = text(html('AteSheet', { slot: 'lunch' }));
+    expect(t).toContain('What you ate');
+    expect(t).not.toContain('Keep it as one of my');
+    expect(t).not.toContain('Allergens in it');
+    expect(JSON.stringify(allDocs().cfg?.data.meals)).toBe(before);
   });
 });

@@ -1,0 +1,159 @@
+// Aims per meal (food rework PR 1, owner 22 Dec 2026): the Nutrition tab's meals show each meal's aim (the day's
+// targets split 25 : 30 : 35 : 10) in place of an idea, with no shuffle and one foot line; Daily total has a small
+// aims table; "Tick it's done" shows the meal and its tick only; the meal sheet is the aim, Recent and "Type what you
+// had". Today is unchanged. The clock is pinned (a Wednesday at 12:30), so nothing depends on the day the run is on.
+import { test, expect, type Browser, type Page } from '@playwright/test';
+import { fixturePlan, seed } from './fixture.ts';
+import { goTab } from './shell.ts';
+
+/** Wednesday 16 Dec 2026, 12:30. */
+const AT = new Date(2026, 11, 16, 12, 30);
+type Mode = 'meal' | 'day' | 'tick';
+
+async function open(browser: Browser, baseURL: string, user: string, mode: Mode, width = 390): Promise<Page> {
+  const ctx = await browser.newContext({ viewport: { width, height: 844 } });
+  await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(AT);
+  await seed(
+    page,
+    fixturePlan(AT, (c) => {
+      c.settings.kcal = 2000;
+      c.settings.protein = 120;
+      c.settings.track.kcal = true;
+      c.settings.track.food = mode === 'tick' ? 'meals' : 'mfp';
+      if (mode === 'meal') c.settings.macroBy = 'meal';
+      else delete c.settings.macroBy;
+    }),
+  );
+  await page.goto('/');
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
+  await goTab(page, 'Nutrition');
+  return page;
+}
+const meals = (p: Page) => p.getByRole('region', { name: 'Meals today' });
+const rows = (p: Page) => meals(p).locator('ul.meals li.row.meal');
+async function shot(page: Page, name: string): Promise<void> {
+  await expect(page.locator('#toast.on')).toHaveCount(0, { timeout: 15_000 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `test-results/aims-${name}.png`, fullPage: true });
+}
+/** Every button in `where` is 44px or more each way, and nothing is wider than the screen. */
+async function tapsAndWidth(page: Page, where: string, width: number): Promise<void> {
+  const small = await page.locator(where).evaluate((root) =>
+    [...root.querySelectorAll('button, [role="radio"]')]
+      .map((b) => b.getBoundingClientRect())
+      .filter((r) => r.width > 0 && r.height > 0 && (r.height < 43.5 || r.width < 43.5))
+      .map((r) => `${r.width}x${r.height}`),
+  );
+  expect(small).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+}
+
+test('per meal: each meal says its aim, no idea or shuffle; the sheet has the aim, and logging still works', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'aimsa@example.com', 'meal');
+  await expect(rows(page)).toHaveCount(4);
+  await expect(rows(page).locator('.what')).toHaveText(['Breakfast', 'Lunch', 'Dinner', 'Snack']);
+  await expect(rows(page).locator('small')).toHaveText([
+    'Aim 500 kcal · 30 g protein',
+    'Aim 600 kcal · 36 g protein',
+    'Aim 700 kcal · 42 g protein',
+    'Aim 200 kcal · 12 g protein',
+  ]);
+  await expect(meals(page).getByRole('button', { name: /^Another idea for/ })).toHaveCount(0);
+  await expect(meals(page).locator('small.foot')).toHaveText('Aims: your day’s targets split 25 : 30 : 35 : 10.');
+  await tapsAndWidth(page, 'section[aria-labelledby="mp-h"]', 390);
+  await shot(page, '1-per-meal');
+  // The sheet: the aim, then Type what you had; no idea, no eating out, no options to edit.
+  const lunch = rows(page).filter({ hasText: 'Lunch' });
+  await lunch.locator('button.rowbtn').click();
+  const sheet = page.locator('#sheet');
+  await expect(sheet).toContainText('Aim 600 kcal · 36 g protein');
+  await expect(sheet.getByRole('button', { name: /^I had the idea/ })).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: /^Eating out/ })).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: /options…$/ })).toHaveCount(0);
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+  await shot(page, '2-meal-sheet');
+  await sheet.getByRole('button', { name: 'Type what you had' }).click();
+  await expect(sheet.getByRole('checkbox', { name: /^Keep it as one of my/ })).toHaveCount(0);
+  await sheet.getByLabel('What you ate').fill('Bean chilli');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(lunch).toHaveCount(0);
+  const done = rows(page).filter({ hasText: 'Bean chilli' });
+  await expect(done).toHaveClass(/\bdone\b/);
+  await expect(rows(page).filter({ hasText: 'Dinner' }).locator('small')).toHaveText('Aim 700 kcal · 42 g protein');
+  // Recent offers it again on another meal, in one tap.
+  await rows(page).filter({ hasText: 'Dinner' }).locator('button.rowbtn').click();
+  await expect(sheet.getByRole('heading', { name: 'Recent' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /^Bean chilli/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  // Today is as it was: its meal rows say no aim.
+  await goTab(page, 'Today');
+  await expect(page.locator('ul.timeline li.row.plan', { hasText: 'Dinner' })).toBeVisible();
+  await expect(page.locator('ul.timeline')).not.toContainText('Aim');
+  await page.context().close();
+});
+
+test('daily total: the totals row, then a small Aim per meal table of kcal and protein', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'aimsb@example.com', 'day');
+  await expect(meals(page)).toContainText('Today’s totals');
+  const t = page.getByRole('table', { name: 'Aim per meal' });
+  await expect(t.locator('thead th')).toHaveText(['kcal', 'Protein']);
+  await expect(t.locator('tbody tr')).toHaveText([
+    /Breakfast\s*500\s*30 g/,
+    /Lunch\s*600\s*36 g/,
+    /Dinner\s*700\s*42 g/,
+    /Snack\s*200\s*12 g/,
+  ]);
+  await expect(rows(page)).toHaveCount(0);
+  await expect(page.locator('#app')).not.toContainText('Aims: your day');
+  await shot(page, '3-daily-total');
+  await page.context().close();
+});
+
+test('Tick it’s done: each meal is its name and a tick, with no aim and no idea', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'aimsc@example.com', 'tick');
+  await expect(rows(page).locator('.what')).toHaveText([
+    'Breakfast · not logged yet',
+    'Lunch · not logged yet',
+    'Dinner · not logged yet',
+    'Snack · not logged yet',
+  ]);
+  await expect(rows(page).locator('small')).toHaveCount(0);
+  await expect(page.locator('#app')).not.toContainText('Aim');
+  await expect(meals(page).getByRole('button', { name: /^Another idea for/ })).toHaveCount(0);
+  await rows(page).filter({ hasText: 'Lunch' }).locator('button.rowbtn').click();
+  await expect(page.locator('#sheet')).not.toContainText('Aim');
+  await expect(page.locator('#sheet').getByRole('button', { name: 'Type what you had' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await shot(page, '4-tick');
+  await page.context().close();
+});
+
+test('320 px with text at 200%: the aims rows and the table fit, every tap 44 px', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'aimsd@example.com', 'meal', 320);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  await expect(rows(page)).toHaveCount(4);
+  await tapsAndWidth(page, 'section[aria-labelledby="mp-h"]', 320);
+  await shot(page, '5-narrow-per-meal');
+  // Daily total, switched on the tab: the table fits too.
+  await meals(page).getByRole('radio', { name: 'Daily total' }).click();
+  await expect(page.getByRole('table', { name: 'Aim per meal' })).toBeVisible();
+  await tapsAndWidth(page, 'section[aria-labelledby="mp-h"]', 320);
+  await shot(page, '6-narrow-daily-total');
+  await page.context().close();
+});
