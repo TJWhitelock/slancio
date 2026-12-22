@@ -240,6 +240,23 @@ export const targetOf = (g: Pick<Goal, 'dist' | 'newer' | 'top'>): number => {
  *  that comes first, to 5 minutes; never under the band's low end's floor (FLOOR). */
 export const marathonTop = (pace: number | null): number =>
   pace && pace > 0 ? Math.max(FLOOR.marathon, Math.min(MARATHON_TOP, floor5(MARATHON_KM * pace))) : MARATHON_TOP;
+/** F4: "How long you've been running" filled from the set-up's running level, as the day it was given has it: New
+ *  (under 3 months then) is under 6 months while that can't have passed; Lots (a year or more) is 6 months or more, as
+ *  is Some (3 to 12 months) given 3 months ago or more. Otherwise nothing is picked. */
+export function runningFor(
+  level: 'new' | 'some' | 'lots' | undefined,
+  given: string | undefined,
+  today: string,
+): 'newer' | 'longer' | null {
+  const ago = given ? diffD(today, given) : 0;
+  if (level === 'lots') return 'longer';
+  if (level === 'some') return given && ago >= 91 ? 'longer' : null;
+  if (level === 'new') return ago < 91 ? 'newer' : null;
+  return null;
+}
+/** F4 (C15): a goal plan made while running waits ("Start running in two weeks") starts the week running starts. */
+export const goalStart = (today: string, runStart: string | undefined): string =>
+  wkStart(runStart && runStart > today ? runStart : today);
 /** F3 (mockup 6, Recommended): a recent time read back as an "about" line for the plan's distance (the Riegel formula
  *  with 1.07, calibrated for 10k and half: Vickers 2016), never compared with anything: "About 63 minutes for 10k, on a
  *  similar course." With the race's course hillier or flatter than the one run, the line says the figure is for a

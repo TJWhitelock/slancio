@@ -11,11 +11,13 @@ import {
   fitWords,
   goalHm,
   goalRuns,
+  goalStart,
   goalTop,
   laterFit,
   type RecentTime,
   recentOk,
   recentWords,
+  runningFor,
   MAX_AHEAD,
   GOAL_DISTS,
   GOAL_WORDS,
@@ -65,7 +67,10 @@ export function GoalSheet(): ReactNode {
     [dated, setDatedRaw] = useState<'date' | 'none' | null>(cur ? (cur.date ? 'date' : 'none') : null),
     [date, setDateRaw] = useState(cur?.date ?? ''),
     [from, setFromRaw] = useState(cur ? String(cur.from) : logged ? String(logged) : ''),
-    [newer, setNewerRaw] = useState<'newer' | 'longer' | null>(cur ? (cur.newer ? 'newer' : 'longer') : null),
+    // F4: filled from the set-up's running level when there's no plan yet.
+    [newer, setNewerRaw] = useState<'newer' | 'longer' | null>(
+      cur ? (cur.newer ? 'newer' : 'longer') : runningFor(base.runLevel, base.runFrom, t),
+    ),
     [days, setDaysRaw] = useState<number[]>(cur?.days ?? []),
     [longDay, setLongDayRaw] = useState<number | null>(cur?.longDay ?? null),
     [taper2, setTaper2Raw] = useState<'three' | 'two'>(cur?.taper2 ? 'two' : 'three'),
@@ -93,7 +98,8 @@ export function GoalSheet(): ReactNode {
           days: [...days].sort((a, b) => a - b),
           longDay: ld,
           from: Math.round(mins),
-          start: wkStart(t),
+          // F4: built from this week, or from the week running starts while it waits ("Start running in two weeks").
+          start: goalStart(t, base.runStart),
           ...(newer === 'newer' ? { newer: true as const } : {}),
           ...(dist === 'marathon' && taper2 === 'two' ? { taper2: true as const } : {}),
           // F1 (owner Q2): a new marathon plan's long run, 210 minutes or about 32 km at your pace; one being changed

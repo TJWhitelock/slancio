@@ -6,10 +6,10 @@ import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setUi } from '../../src/app/lib/ui.ts';
-import { type CardioPlan, defaultCardio } from '../../src/shared/model/cardio.ts';
-import { addD, dow } from '../../src/shared/model/dates.ts';
+import { type CardioPlan, defaultCardio, startRunsNow, weekPlan } from '../../src/shared/model/cardio.ts';
+import { addD, dow, wkStart } from '../../src/shared/model/dates.ts';
 import { saveCardio } from '../../src/shared/model/exerciseplan.ts';
-import { type Goal, recentWords } from '../../src/shared/model/goalplan.ts';
+import { type Goal, goalStart, recentWords, runningFor } from '../../src/shared/model/goalplan.ts';
 import { walkParts, whereIn } from '../../src/shared/model/runwalk.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -26,6 +26,7 @@ beforeAll(async () => {
   await load('views/train/Cardio.tsx', 'CardioPlanPage');
   await load('components/sheets/cardio.tsx', 'CardioLogSheet');
   await load('components/sheets/goal.tsx', 'RecentSheet');
+  await load('components/sheets/goal.tsx', 'GoalSheet');
 });
 const html = (name: string, props: Record<string, unknown> = {}): string =>
   renderToStaticMarkup(createElement(S[name] as Screen, props));
@@ -156,5 +157,41 @@ describe('F3: a recent time', () => {
     // Nothing on a marathon plan.
     withPlan({ ...HALF, dist: 'marathon', from: 120 });
     expect(html('RecentSheet')).toBe('');
+  });
+});
+
+describe('F4: from set-up into Train for something', () => {
+  it('How long you’ve been running from the running level, as the day it was given has it', () => {
+    expect(runningFor('new', addD(TODAY, -20), TODAY)).toBe('newer');
+    expect(runningFor('new', addD(TODAY, -120), TODAY)).toBeNull();
+    expect(runningFor('lots', addD(TODAY, -2), TODAY)).toBe('longer');
+    expect(runningFor('some', addD(TODAY, -100), TODAY)).toBe('longer');
+    expect(runningFor('some', addD(TODAY, -10), TODAY)).toBeNull();
+    expect(runningFor(undefined, undefined, TODAY)).toBeNull();
+  });
+  it('the goal sheet starts with it picked when there is no plan yet', () => {
+    useDocs({}, (c: Cfg) => {
+      c.settings.start = START;
+      const r = saveCardio(c, { ...defaultCardio(START), runLevel: 'new', runFrom: addD(TODAY, -7) }, START);
+      if (!r.ok) throw new Error(r.problem);
+      Object.assign(c, r.cfg);
+    });
+    expect(html('GoalSheet')).toMatch(/aria-checked="true"[^>]*>Under 6 months</);
+    useDocs({}, (c: Cfg) => {
+      c.settings.start = START;
+    });
+    expect(html('GoalSheet')).not.toMatch(/aria-checked="true"[^>]*>(Under 6 months|6 months or more)</);
+  });
+  it('running that starts later: the plan starts that week, its runs before that day left out; Start now moves it', () => {
+    const rs = addD(wkStart(TODAY), 9);
+    expect(goalStart(TODAY, rs)).toBe(wkStart(rs));
+    expect(goalStart(TODAY, addD(TODAY, -3))).toBe(wkStart(TODAY));
+    // The start week: runs on the plan's days from runStart (a Wednesday) on.
+    const g: Goal = { ...HALF, days: [1, 4, 6], start: wkStart(rs), date: addD(wkStart(rs), 7 * 13 + 6) },
+      plan: CardioPlan = { ...defaultCardio(START), own: true, goal: g, runStart: rs };
+    const days = weekPlan({ plan, date: rs }).sessions.map((s) => s.date);
+    expect(days.every((d) => d >= rs)).toBe(true);
+    expect(days.length).toBe(2);
+    expect(startRunsNow(plan, TODAY).goal?.start).toBe(wkStart(TODAY));
   });
 });

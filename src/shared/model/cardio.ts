@@ -759,6 +759,8 @@ const HARD_ORDER: readonly Sport[] = ['cycle', 'row', 'swim'];
 /** "Start now" (review of C12–C16): running starts today after all; the six easy weeks count from today. */
 export function startRunsNow(plan: CardioPlan, today: string): CardioPlan {
   const { runStart: _r, ...rest } = structuredClone(plan);
+  // F4: a goal plan waiting for running to start starts this week instead.
+  if (rest.goal && rest.goal.start > wkStart(today)) rest.goal = { ...rest.goal, start: wkStart(today) };
   return { ...rest, ...(plan.runFrom ? { runFrom: today } : {}) };
 }
 /** C15: a run before the plan's runStart, left out of the week. */
@@ -1003,7 +1005,9 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
             key: false,
             desc: `${hm(m)}, chatty pace${r.pickups ? ', then 3 × 20 s pick-ups' : ''}`,
           };
-    });
+    })
+    // F4: with running starting later ("Start running in two weeks"), the runs before that day are left out.
+    .filter((x) => !beforeRuns(plan, x));
   // Your other sessions, placed round the runs as your own week does (6b: round a ride or swim plan's sessions).
   const others = plan.fixed.filter((s) => s.act !== act),
     rest =
