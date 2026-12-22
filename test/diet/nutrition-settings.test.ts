@@ -14,7 +14,7 @@ import { loadIdeaPrefs } from '../../src/app/lib/mealweek.ts';
 import { loadRecipeStatus } from '../../src/app/lib/recipestatus.ts';
 import { noFilters, searchBody } from '../../src/app/lib/recipes.ts';
 import { checkItems } from '../../src/app/lib/checkthese.ts';
-import { PAGES, parseHash, runUndo, setUi } from '../../src/app/lib/ui.ts';
+import { hashOf, PAGES, parseHash, runUndo, setUi } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { MEAL_LIBRARY } from '../../src/shared/model/meals.ts';
 import { ALLERGENS } from '../../src/shared/model/prefs.ts';
@@ -213,12 +213,6 @@ describe('the old meal-idea pages, from Meal ideas only', () => {
     setUi({ settings: true, morePage: 'mealplan' });
     return html('More');
   };
-  it('Meal preferences and Meals keep their pages and addresses', () => {
-    expect(PAGES.mealprefs).toBe('Meal preferences');
-    expect(PAGES.meals).toBe('Meals');
-    expect(parseHash('#more/mealprefs')?.morePage).toBe('mealprefs');
-    expect(parseHash('#more/meals')?.morePage).toBe('meals');
-  });
   it('Meal ideas opens them; Settings › Nutrition and the Nutrition tab do not', () => {
     useDocs();
     const h = ideasPage();
@@ -230,29 +224,6 @@ describe('the old meal-idea pages, from Meal ideas only', () => {
       expect(h2).not.toContain('page-mealprefs');
       expect(h2).not.toContain('page-meals"');
     }
-  });
-  it('Meal preferences: pins and foods to leave out as before; the diet and allergies are one row to Settings › Nutrition', async () => {
-    useDocs();
-    await live(true);
-    setUi({ settings: true, morePage: 'mealprefs' });
-    const h = html('More'),
-      t = text(h);
-    for (const s of ['Pinned favourites', 'Pin a favourite', 'Foods to leave out', 'Budget', 'Time to cook'])
-      expect(t, s).toContain(s);
-    expect(h).toMatch(/data-opener="page-nutrition"[^>]*>.*?Diet and allergies/);
-    expect(h).not.toContain('aria-label="Diet"');
-    expect(h).not.toMatch(/aria-pressed="(true|false)"[^>]*>(<span[^>]*>✓ <\/span>)?Peanuts</);
-    // The Recipes answers are on Settings › Nutrition only.
-    expect(t).not.toContain('Lower saturated fat');
-    expect(h).not.toContain('aria-label="Meals a day"');
-    expect(t).not.toContain('use the buttons below');
-  });
-  it('the Meals editor still edits the options', () => {
-    useDocs();
-    setUi({ settings: true, morePage: 'meals' });
-    const h = html('More');
-    expect(h).toMatch(/<h1[^>]*>Meals</);
-    expect(text(h)).toContain('Add an option');
   });
   it('Meal suggestions is a switch on Meal ideas; off, the page says so without pointing anywhere else', () => {
     useDocs();
@@ -319,15 +290,51 @@ describe('the old meal-idea pages, from Meal ideas only', () => {
     expect(note({ weeks: false, onMeals: true })).toContain('Change them here.');
     expect(note({ weeks: false, onMeals: true })).not.toContain('Pick a new week');
     expect(note({})).toContain('Pick another week below, or change them in Meals.');
-    await load('views/settings/meals.tsx', 'Meals');
-    const meals = text(html('Meals'));
-    expect(meals).toContain('Pinned favourites, foods to leave out, budget');
-    expect(meals).not.toContain('foods to leave out, allergies');
   });
   it('Today’s check opens no Meals editor (food rework PR 3: its options change nothing on screen)', () => {
     useDocs();
     expect(checkItems().some((x) => x.page === 'meals' || x.page === 'mealprefs')).toBe(false);
-    expect(PAGES.meals).toBe('Meals');
+  });
+});
+
+// Food rework PR 4: the Meals editor and Meal preferences pages went. Their addresses (bookmarks, the back stack) open
+// Settings › Nutrition, where the diet and allergies are; their stored answers are kept as they were.
+describe('the old Meals and Meal preferences addresses', () => {
+  it('open Settings › Nutrition, under its own address', () => {
+    expect(PAGES.meals).toBeUndefined();
+    expect(PAGES.mealprefs).toBeUndefined();
+    for (const h of ['#more/meals', '#more/mealprefs']) {
+      const r = parseHash(h);
+      expect(r?.morePage, h).toBe('nutrition');
+      expect(r && hashOf({ tab: 'today', settings: true, morePage: r.morePage ?? null }), h).toBe('#more/nutrition');
+    }
+  });
+  it('the page they land on is Settings › Nutrition, with no pins or meal options', () => {
+    macros();
+    setUi({ settings: true, morePage: parseHash('#more/mealprefs')?.morePage ?? null });
+    const h = html('More'),
+      t = text(h);
+    expect(h).toMatch(/<h1[^>]*>Nutrition</);
+    expect(h).toContain('aria-label="Meals a day"');
+    for (const s of ['Pin a favourite', 'Pinned favourites', 'Add an option', 'Foods to leave out'])
+      expect(t, s).not.toContain(s);
+  });
+  it('the answers they held are kept as stored (no format change)', () => {
+    useDocs({}, (c) => {
+      c.meals.lunch = [{ id: 'own-1', n: 'Bean wrap', kcal: 400, p: 18, has: ['egg'] }];
+    });
+    A.saveIdeaPrefs({
+      ...loadIdeaPrefs(cfg()).prefs,
+      avoid: 'mushrooms',
+      budget: 'tight',
+      time: 'quick',
+      pins: [{ slot: 'dinner', id: 'out', days: [0] }],
+    });
+    const before = JSON.stringify({ p: cfg().settings.mealPrefs, m: cfg().meals });
+    setUi({ settings: true, morePage: parseHash('#more/meals')?.morePage ?? null });
+    html('More');
+    expect(JSON.stringify({ p: cfg().settings.mealPrefs, m: cfg().meals })).toBe(before);
+    expect(loadIdeaPrefs(cfg()).prefs.pins).toEqual([{ slot: 'dinner', id: 'out', days: [0] }]);
   });
 });
 

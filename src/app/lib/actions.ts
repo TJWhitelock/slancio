@@ -14,7 +14,6 @@ import type { Units } from '../../shared/model/types.ts';
 import type { MealPrefs, Rotation } from '../../shared/model/rotations.ts';
 import * as csv from './csv.ts';
 import { addD, dayFull, dow, fmtD, hm, num, today, wkStart } from '../../shared/model/dates.ts';
-import type { Allergen } from '../../shared/model/prefs.ts';
 import { commit, compactIfDue } from './changes/dated.ts';
 import { targetsOn } from './history.ts';
 import type { Used } from './setup.ts';
@@ -76,7 +75,7 @@ import { CHECK_KEY } from './checkthese.ts';
 import { cleanSetup } from '../../shared/model/validate.ts';
 import { DIET_NAME, setDiet, setSuggestions } from './diet.ts';
 import type { PlannerAnswers, SetupAnswers } from './setup.ts';
-import type { Diet, FoodTag } from '../../shared/model/diet.ts';
+import type { Diet } from '../../shared/model/diet.ts';
 import type { Card } from './coach.ts';
 import { swapFromNow as swapFromNowCard, versionChange } from '../../shared/model/coach.ts';
 import { EXERCISES } from '../../shared/model/library.ts';
@@ -1226,28 +1225,6 @@ export function saveExerciseOrAsk(i: number, o: plan.ExerciseEdit): void {
 export function deleteExercise(i: number): void {
   undoable(['cfg'], 'Exercise deleted', () => {
     plan.deleteExercise(ui.editingWorkout, i);
-    closeSheet();
-  });
-}
-export const addMealOption = (): number => plan.addMealOption(ui.editingSlot);
-export function saveMealOption(
-  i: number,
-  n: string,
-  kcal: number | null,
-  p: number | null,
-  al?: { allergens: Allergen[]; none: boolean },
-  has?: FoodTag[],
-): void {
-  const changed = plan.saveMealOption(ui.editingSlot, i, n, kcal, p, al, has);
-  closeSheet();
-  if (!changed) return;
-  // The ideas follow the options (their allergens and what's in them) from today.
-  freshIdeas();
-  toast('Saved');
-}
-export function deleteMealOption(i: number): void {
-  undoable(['cfg'], 'Option deleted', () => {
-    plan.deleteMealOption(ui.editingSlot, i);
     closeSheet();
   });
 }

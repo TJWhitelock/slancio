@@ -615,7 +615,6 @@ describe('redesign F: Settings and where features live', () => {
     for (const f of [
       'views/settings/index.tsx',
       'views/settings/schedule.tsx',
-      'views/settings/meals.tsx',
       'views/settings/workouts.tsx',
       'views/settings/mealplan.tsx',
       'views/settings/targets.tsx',

@@ -64,7 +64,8 @@ describe('addresses', () => {
     expect(hashTitle('#food')).toBe('Nutrition');
     expect(hashTitle('#gym')).toBe('Exercise');
     expect(hashTitle('#more')).toBe('Settings');
-    expect(hashTitle('#more/meals')).toBe('Meals');
+    // The Meals editor's old address is Settings › Nutrition since its page went (food rework PR 4).
+    expect(hashTitle('#more/meals')).toBe('Nutrition');
     expect(hashTitle('#more/look')).toBe('Habits');
   });
   it('opens Appearance as a Settings page', () => {

@@ -1,19 +1,16 @@
-// Phase I, "Plan your week": copying a weekday to other days, adding a workout day, moving a workout or a study block
-// (just this week or every week, then the day), and pinning a favourite meal. Every change applies from today, the
-// past keeps the plan it had, and each comes with Undo.
+// Phase I, "Plan your week": copying a weekday to other days, adding a workout day, and moving a workout or a study
+// block (just this week or every week, then the day). Every change applies from today, the past keeps the plan it had,
+// and each comes with Undo.
 import { type ReactNode, useState } from 'react';
 import { dayFull, dow, fmtD, today } from '../../../shared/model/dates.ts';
-import { CLASS_ID, SLOTN, SLOTS } from '../../../shared/model/defaults.ts';
-import type { Slot } from '../../../shared/model/types.ts';
+import { CLASS_ID } from '../../../shared/model/defaults.ts';
 import * as A from '../../lib/actions.ts';
 import { words } from '../../lib/words.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { templateOn } from '../../lib/history.ts';
-import { ideaPool, type IdeaPrefs, pinFavourite } from '../../lib/mealweek.ts';
-import { ideaPrefs } from '../../lib/ideas.ts';
 import { studyChoices } from '../../lib/moves.ts';
 import { cap, classLabel, classNoun, suggestion } from '../../lib/plan.ts';
-import { closeSheet, fail } from '../../lib/ui.ts';
+import { fail } from '../../lib/ui.ts';
 import * as wp from '../../lib/weekplan.ts';
 import { ChoiceField, TimeField } from '../pickers.tsx';
 import { RowBtn } from '../ui.tsx';
@@ -318,60 +315,6 @@ export function MoveSheet({ id, d }: { id: string; d: string }): ReactNode {
           </>
         ) : null}
       </Step>
-    </SheetPage>
-  );
-}
-
-/** Pin a favourite: a meal, which of its ideas (or eating out), and the weekdays. With `i`, that pin is changed
- *  (Phase L6: pins are shown and editable on Meal preferences). */
-export function PinSheet({ i }: { i?: number }): ReactNode {
-  const prefs: IdeaPrefs = ideaPrefs(),
-    was = i == null ? undefined : prefs.pins[i];
-  const [slot, setSlot] = useState<Slot>(was?.slot ?? 'breakfast'),
-    [id, setId] = useState(was?.id ?? ''),
-    [days, setDays] = useState<number[]>(was?.days ?? []);
-  const // The person's own options and the ideas that fit, whatever day: a pin shows whatever the diet, budget and time say.
-    pool = [
-      ...new Map(
-        WEEK.flatMap((w) =>
-          ideaPool(cfg(), { ...prefs, quickWeekdays: false, protein: false, breakfast: 'any' }, slot, w),
-        ).map((i) => [i.id, i]),
-      ).values(),
-    ],
-    items = [{ v: '', l: 'Choose' }, ...pool.map((x) => ({ v: x.id, l: x.n })), { v: 'out', l: 'Eating out' }],
-    // A pin whose meal is no longer among the choices (the diet leaves it out now) starts with none chosen.
-    fav = items.some((x) => x.v === id) ? id : '',
-    same = !!was && was.slot === slot && was.id === fav && [...was.days].sort().join() === [...days].sort().join();
-  return (
-    <SheetPage
-      title={was ? 'Change pin' : 'Pin a favourite'}
-      size="full"
-      save={{
-        l: was ? 'Save' : 'Pin',
-        off: !fav || !days.length,
-        on: () => {
-          // Nothing changed: nothing is saved.
-          if (!same) {
-            const base = was ? { ...prefs, pins: prefs.pins.filter((x) => x !== was) } : prefs;
-            A.saveIdeaPrefs(pinFavourite(base, { slot, id: fav, days }, cfg()), was ? 'Pin changed' : 'Pinned');
-          }
-          closeSheet();
-        },
-      }}
-    >
-      <ChoiceField
-        label="Meal"
-        value={slot}
-        items={SLOTS.map((x) => ({ v: x, l: SLOTN[x] }))}
-        onChange={(v) => {
-          setSlot(v);
-          setId('');
-        }}
-      />
-      <ChoiceField label="Favourite" value={fav} items={items} onChange={setId} />
-      <p className="over">On</p>
-      <DayTicks days={WEEK} on={days} set={setDays} />
-      <small>It's the idea for that meal on those days. Another pin on the same day gives way.</small>
     </SheetPage>
   );
 }

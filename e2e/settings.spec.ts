@@ -453,11 +453,6 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   await app.getByRole('button', { name: 'Back to Nutrition' }).click();
   await expect(title(page, 'Health')).toBeVisible();
   await expect(here(page)).toHaveText('Nutrition');
-  // Meals no longer has them.
-  await page.goto('/#more/meals');
-  await expect(title(page, 'Meals')).toBeVisible();
-  await expect(app.getByRole('button', { name: /^Meal ideas|^Ideas for your week/ })).toHaveCount(0);
-  await page.keyboard.press('Escape');
 
   // Habits are edited from Today's Habits section too; back returns there, to the same button.
   await goTab(page, 'Today');
@@ -499,6 +494,9 @@ test('old addresses and page keys still open the pages, in their new homes', asy
     // Meal ideas and the shopping list: Recipes since the cookbook (22 Dec).
     ['#more/mealplan', '#diet/recipes', 'Recipes', 'Nutrition'],
     ['#more/shopping', '#diet/recipes', 'Recipes', 'Nutrition'],
+    // The Meals editor and Meal preferences: Settings › Nutrition since their pages went (food rework PR 4).
+    ['#more/meals', '#more/nutrition', 'Nutrition', 'Settings'],
+    ['#more/mealprefs', '#more/nutrition', 'Nutrition', 'Settings'],
     ['#gym/programme', '#exercise/programme', 'Your programme', 'Exercise'],
     ['#food/shopping', '#diet/recipes', 'Recipes', 'Nutrition'],
     ['#more/look', '#more/habits', 'Habits', 'Settings'],
@@ -574,10 +572,7 @@ test('You has Week review and Trends; body logging is a + on the weight chart an
   await expect(app.getByLabel('Waist (cm)')).toBeVisible();
 });
 
-test('Your week and Meals: a day opens its editor (segmented days), copying is a sheet, and Meals leads to the preferences', async ({
-  browser,
-  baseURL,
-}) => {
+test('Your week: a day opens its editor (segmented days), and copying is a sheet', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'choicesheets@example.com');
   const app = page.locator('#app');
@@ -603,14 +598,6 @@ test('Your week and Meals: a day opens its editor (segmented days), copying is a
   expect(await blocks()).toEqual(wedRows);
   await expect(app.getByText('Gym session')).toBeVisible();
   await expect(app.locator('.chips')).toHaveCount(0);
-
-  await page.goto('/#more/meals');
-  const meal = app.getByRole('radiogroup', { name: 'Meal' });
-  await expect(meal).toHaveClass(/seg/);
-  // No meal for each weekday any more: pinned favourites, in the preferences, replace it (Phase I).
-  await expect(app.getByRole('button', { name: /^Monday/ })).toHaveCount(0);
-  await app.getByRole('button', { name: /^Meal preferences/ }).click();
-  await expect(title(page, 'Meal preferences')).toBeVisible();
 });
 
 /** Words split across lines inside `sel`: each word of each text is measured on its own and must sit on one line. */
