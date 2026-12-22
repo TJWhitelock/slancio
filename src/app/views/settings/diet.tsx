@@ -1,20 +1,14 @@
-// Settings › Diet (Phase L2's page; Phase L6's screens): the diet type, from today, and the pieces Meal preferences and
-// the Diet set-up card share with it.
+// The diet pieces of Settings › Nutrition (Phase L6's screens; one page since the food rework, 22 Dec): the diet type,
+// from today, the protein guide and the nutrients worth watching.
 import { WeightInput } from '../../components/UnitInputs.tsx';
 import { fmtWeight } from '../../lib/units.ts';
 import { type ReactNode, useState } from 'react';
-import { DIET_NAME, DIETS, dietNow, nutrientsFor, proteinGuide, suggestionsOn } from '../../lib/diet.ts';
+import { DIET_NAME, DIETS, dietNow, nutrientsFor, proteinGuide } from '../../lib/diet.ts';
 import { weightNow } from '../../lib/eat.ts';
 import { PROTEIN_HIGH_LINE } from '../../../shared/model/nutrition.ts';
-import { today } from '../../../shared/model/dates.ts';
-import { go } from '../../lib/ui.ts';
 import { cfg } from '../../lib/docs.ts';
-import { macrosOnDay } from '../../lib/dated.ts';
-import { loadIdeaPrefs } from '../../lib/mealweek.ts';
 import * as A from '../../lib/actions.ts';
 import { ChoiceRows, RowBtn } from '../../components/ui.tsx';
-import { NavBar } from '../../components/NavBar.tsx';
-import { Group, Switch } from './parts.tsx';
 
 /** The diet type as choice rows: picking another applies it from today, with Undo (the same diet again does
  *  nothing). */
@@ -70,8 +64,7 @@ export function ProteinCard(): ReactNode {
             <>
               <p className="m0 num">
                 Suggested: <b>{g.perDay} g a day</b>, {g.perKg} g for each kg
-                {known == null ? '' : ` of your ${fmtWeight(known)} average`}. About {g.perMeal} g at each meal or
-                snack.
+                {known == null ? '' : ` of your ${fmtWeight(known)} average`}.
               </p>
               {g.differs ? (
                 <button type="button" id="dp-use" className="btn sm self-start" onClick={() => A.takeProtein(g.perDay)}>
@@ -112,46 +105,5 @@ export function Nutrients(): ReactNode {
       </ul>
       {n.fishLine ? <small className="foot">{n.fishLine}</small> : null}
     </section>
-  );
-}
-
-/** Diet → Diet: the diet type, from today. */
-export function DietType(): ReactNode {
-  const c = cfg(),
-    on = suggestionsOn(c, today()),
-    pins = loadIdeaPrefs(c).prefs.pins.length;
-  return (
-    <>
-      <NavBar title="Diet" />
-      <section className="sgroup" aria-labelledby="dt-h">
-        <h2 className="over" id="dt-h">
-          Your diet
-        </h2>
-        <DietPicker />
-        <small className="foot">Meal ideas, ready-made weeks and shopping follow it.</small>
-      </section>
-      <Group id="dt-ideas" title="Meal ideas">
-        <Switch
-          id="dt-sugg"
-          title="Meal suggestions"
-          sub="Ideas for each meal. Off: you just log what you eat"
-          on={on}
-          flip={() => A.setMealSuggestions(!on)}
-        />
-        {on && c.settings.track.food === 'meals' ? (
-          <RowBtn
-            title="Meal preferences"
-            // How many are pinned, as Settings' row said before it moved here (14 Dec).
-            value={pins ? `${pins} pinned` : undefined}
-            meta="Pinned favourites, foods to leave out, allergies"
-            chevron
-            opener="page-mealprefs"
-            onClick={() => go('more', 'mealprefs')}
-          />
-        ) : null}
-      </Group>
-      {macrosOnDay(today()) ? <ProteinCard /> : null}
-      <Nutrients />
-    </>
   );
 }

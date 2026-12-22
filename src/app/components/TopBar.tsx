@@ -104,9 +104,13 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
         { label: 'Plans and exams', icon: <Target />, opener: 'tb-plans', go: () => go('more', 'studyset') },
       ];
     case 'food':
-      return trackingOn(t).food === 'meals' && suggestionsOn(cfg(), t)
+      // Meal ideas stays with suggestions off (22 Dec): its page has their switch and, once an import is live, Recipes.
+      // The shopping list is made from the ideas, so it shows only while they are on.
+      return trackingOn(t).food === 'meals'
         ? [
-            { label: 'Shopping list', icon: <Basket />, opener: 'tb-shopping', go: () => go('more', 'shopping') },
+            ...(suggestionsOn(cfg(), t)
+              ? [{ label: 'Shopping list', icon: <Basket />, opener: 'tb-shopping', go: () => go('more', 'shopping') }]
+              : []),
             { label: 'Meal ideas', icon: <Lightbulb />, opener: 'tb-ideas', go: () => go('more', 'mealplan') },
           ]
         : [];

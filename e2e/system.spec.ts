@@ -143,7 +143,7 @@ test('a pinned favourite is picked from lists in a sheet, and unpinning it can b
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
-  // Settings › Nutrition › Diet › Meal preferences (14 Dec).
+  // Meal preferences (opened from Meal ideas until food rework PR 4).
   await page.goto('/#more/mealprefs');
   const sheet = page.locator('#sheet');
   await page.getByRole('button', { name: 'Pin a favourite' }).click();

@@ -183,8 +183,8 @@ export function RecipesPage(): ReactNode {
               <button
                 type="button"
                 className="btn tonal sm self-start"
-                data-opener="page-mealprefs"
-                onClick={() => go('more', 'mealprefs')}
+                data-opener="page-nutrition"
+                onClick={() => go('more', 'nutrition')}
               >
                 {LIST_WORDS.mealPrefs}
               </button>

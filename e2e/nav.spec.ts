@@ -73,14 +73,10 @@ test('Back closes the sheet, then the page, then Settings, and stays in the app'
   await page.getByRole('button', { name: 'Back to Nutrition' }).click();
   await expect(current(page)).toHaveText('Nutrition');
   expect(page.url()).toMatch(/#diet$/);
-  // Settings › Meals: the chevron goes back one page at a time, then the hub's back button closes Settings, back to You (the tab it
-  // opens from since the owner's navigation, 11 Dec).
+  // Settings › Nutrition: the chevron goes back one page at a time, then the hub's back button closes Settings, back to
+  // You (the tab it opens from since the owner's navigation, 11 Dec). Nutrition is one page since 22 Dec.
   await toHub(page);
-  // Meals is under Settings › Nutrition (14 Dec).
   await page.getByRole('button', { name: /^Nutrition/ }).click();
-  await page.getByRole('button', { name: /^Meals/ }).click();
-  await expect(title(page, 'Meals')).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Nutrition' }).click();
   await expect(title(page, 'Nutrition')).toBeVisible();
   await page.waitForTimeout(700);
   await page.getByRole('button', { name: 'Back to Settings' }).click();

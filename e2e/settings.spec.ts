@@ -454,7 +454,7 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   await app.getByRole('button', { name: 'Back to Nutrition' }).click();
   await expect(title(page, 'Health')).toBeVisible();
   await expect(here(page)).toHaveText('Nutrition');
-  // Settings → Meals no longer has them.
+  // Meals no longer has them.
   await page.goto('/#more/meals');
   await expect(title(page, 'Meals')).toBeVisible();
   await expect(app.getByRole('button', { name: /^Meal ideas|^Ideas for your week/ })).toHaveCount(0);
@@ -674,14 +674,13 @@ test('at 320px with large text, rows never break mid-word and segmented controls
     expect(await r.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
     expect((await r.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44);
   }
-  // Meals: the four meals in two columns.
-  await page.goto('/#more/meals');
+  // Settings › Nutrition (one page since 22 Dec): the diet rows and allergy chips keep their words whole and fit.
+  await page.goto('/#more/nutrition');
   await big();
-  const meal = page.getByRole('radiogroup', { name: 'Meal' });
-  const boxes = await meal.getByRole('radio').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
-  expect(new Set(boxes.map(Math.round)).size).toBe(2);
-  for (const r of await meal.getByRole('radio').all())
-    expect(await r.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  expect(await brokenWords(page, '#app .row .what, #app .chip')).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
+    0,
+  );
   // At an ordinary size the days are the short names.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => document.documentElement.style.removeProperty('--fs'));

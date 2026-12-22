@@ -7,14 +7,13 @@ import { dayCounts, dayTargets, isFrozen, trackingOn } from '../lib/dated.ts';
 import { aimLine, aimsFoot, aimsOn } from '../lib/aims.ts';
 import { MealRow } from './today/Timeline.tsx';
 import { allDays, cfg, readDay } from '../lib/docs.ts';
-import { go, openSheet, ui } from '../lib/ui.ts';
+import { openSheet, ui } from '../lib/ui.ts';
 import * as A from '../lib/actions.ts';
 import { macroRows, proteinWeek, recentFoods, tipOfDay, weekLine } from '../lib/eat.ts';
 import { words } from '../lib/words.ts';
 import { Acc, RadioGrid } from '../components/ui.tsx';
 import { Spark } from './Progress.tsx';
 import { rolling7, weeklyTrend } from '../lib/progress.ts';
-import { RowBtn } from '../components/ui.tsx';
 import { type MacroBy, macroBy, macroPref, mealsWords, setMacroBy } from '../lib/macroby.ts';
 import { NavBar } from '../components/NavBar.tsx';
 import { Plus } from '../components/icons.tsx';
@@ -376,10 +375,6 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
         <>
           {tr.weight ? <BodyCard /> : null}
           <Tips d={d} />
-          {/* The tab's last row: Diet and meals, the one way to its settings (calories by week moved to Trends). */}
-          <div className="list group">
-            <RowBtn title="Diet and meals" chevron opener="page-nutrition" onClick={() => go('more', 'nutrition')} />
-          </div>
         </>
       )}
     </>

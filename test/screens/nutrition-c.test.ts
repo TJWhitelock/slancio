@@ -1,5 +1,5 @@
 // Nutrition in the shared order (combined review, 14 Dec): protein with calories, carbs, fat and fibre on one line;
-// this week as a dot a day; the meals, each with its protein; quick add; the body; and Diet and meals as the last row.
+// this week as a dot a day; the meals, each with its protein; quick add; and the body (Diet and meals went, 22 Dec).
 // Calories by week moved to Trends. Made-up data only.
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
@@ -69,12 +69,12 @@ describe('Nutrition (14 Dec)', () => {
     expect((h.match(/<li class="[^"]*"><span class="dot"/g) ?? []).length).toBe(7);
     expect(h).toContain('Monday, today:');
   });
-  it('the body: the weight’s 7-day average and Weigh in; then Diet and meals as the last row', () => {
+  it('the body: the weight’s 7-day average and Weigh in; no Diet and meals row (food rework, 22 Dec: Settings only)', () => {
     settled();
     const h = html('Food');
     expect(text(h)).toMatch(/Body \d+(\.\d)? kg 7-day average/);
     expect(h).toContain('>Weigh in<');
-    expect(h.lastIndexOf('Diet and meals')).toBeGreaterThan(h.indexOf('>Weigh in<'));
+    expect(h).not.toContain('Diet and meals');
   });
   it('the body: an old weigh-in says when; the change shows only over three weeks or more (review r1 #6)', () => {
     const at = (days: Record<string, number>) =>

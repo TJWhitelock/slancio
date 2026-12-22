@@ -1,6 +1,6 @@
-// Phase L6 (screens): the diet type picker (Settings › Diet, Meal preferences, the Diet set-up card), the Meal
-// suggestions switch and what the Diet tab shows with it off, ideas that follow the diet (pins flagged, protein-only
-// and "Check the pack" ideas), "What's in it" ticks for the person's own meals, the protein suggestion (shown, used
+// Phase L6 (screens): the diet type picker (Settings › Nutrition since 22 Dec, the Diet set-up card), the Meal
+// suggestions switch (on Meal ideas since 22 Dec) and what the Diet tab shows with it off, ideas that follow the diet
+// (pins flagged, protein-only and "Check the pack" ideas), "What's in it" ticks for the person's own meals, the protein suggestion (shown, used
 // only on "Use it", with Undo) and the nutrients note. Past days keep their diet and ideas. Made-up data only.
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
@@ -64,7 +64,7 @@ const plan = (tweak: (c: Cfg) => void = () => {}, days: Record<string, Day> = we
 const stamp = (): number => allDocs().cfg?.t ?? 0;
 
 beforeAll(async () => {
-  await load('views/settings/diet.tsx', 'DietType');
+  await load('views/settings/areas.tsx', 'NutritionSettings');
   await load('views/settings/mealprefs.tsx', 'MealPrefs');
   await load('views/settings/mealplan.tsx', 'MealPlan');
   await load('views/settings/shopping.tsx', 'Shopping');
@@ -84,16 +84,17 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('the diet type picker', () => {
-  it('Settings › Diet offers Vegetarian, Vegan, Pescatarian and Anything, the one in use checked', () => {
-    const h = html('DietType');
+  it('Settings › Nutrition offers Vegetarian, Vegan, Pescatarian and Anything, the one in use checked', () => {
+    const h = html('NutritionSettings');
     expect(radios(h, 'Diet')).toEqual(['Vegetarian*', 'Vegan', 'Pescatarian', 'Anything']);
     // "Changes apply from today" is said once, on the Settings hub (13 Dec).
     expect(text(h)).not.toContain(FROM_TODAY);
   });
-  it('Meal preferences has the picker in place of the old "all vegetarian" line and the old choices', () => {
+  it('Meal preferences has a row to the picker on Settings › Nutrition (22 Dec), not the old "all vegetarian" line', () => {
     const t = text(html('MealPrefs'));
     expect(t).not.toContain('Built-in ideas are all vegetarian.');
-    expect(radios(html('MealPrefs'), 'Diet')).toEqual(['Vegetarian*', 'Vegan', 'Pescatarian', 'Anything']);
+    expect(radios(html('MealPrefs'), 'Diet')).toEqual([]);
+    expect(html('MealPrefs')).toMatch(/data-opener="page-nutrition".*?Diet and allergies.*?Vegetarian/);
     expect(html('MealPrefs')).not.toContain('aria-label="What you eat"');
     expect(t).not.toContain(FROM_TODAY);
   });
@@ -127,8 +128,10 @@ describe('the diet type picker', () => {
 });
 
 describe('the Meal suggestions switch', () => {
-  it('is on Settings › Diet', () => {
-    expect(html('DietType')).toMatch(/role="switch" aria-checked="true"[^>]*>.*?Meal suggestions/);
+  it('is not on Settings › Nutrition (food rework, 22 Dec: it is on Meal ideas)', () => {
+    A.setMealSuggestions(false);
+    expect(text(html('NutritionSettings'))).not.toContain('Meal suggestions');
+    expect(suggestionsOn(cfg(), WED)).toBe(false);
   });
   it('off: the Diet tab shows no ideas, no "No idea fits", no shuffle, no Meal ideas or Shopping list rows', () => {
     A.setMealSuggestions(false);
@@ -315,7 +318,7 @@ describe('the protein suggestion', () => {
   it('shows the figure as a suggestion with "Use it", from the average weight, and never sets it by itself', () => {
     expect(weightNow()).toBe(70);
     const before = stamp(),
-      t = text(html('DietType'));
+      t = text(html('NutritionSettings'));
     // 1.6 g/kg of 70 kg = 112 g, to the nearest 5.
     expect(t).toContain('Suggested: 110 g a day');
     expect(t).toContain('Use it');
@@ -334,33 +337,33 @@ describe('the protein suggestion', () => {
     plan((c) => {
       c.settings.protein = 160;
     });
-    expect(text(html('DietType'))).toContain(PROTEIN_HIGH_LINE);
+    expect(text(html('NutritionSettings'))).toContain(PROTEIN_HIGH_LINE);
     plan();
-    expect(text(html('DietType'))).not.toContain(PROTEIN_HIGH_LINE);
+    expect(text(html('NutritionSettings'))).not.toContain(PROTEIN_HIGH_LINE);
   });
   it('with no weigh-ins it asks for a weight (not saved); with no training it suggests nothing', () => {
     plan(() => {}, {});
     expect(weightNow()).toBeNull();
-    const h = html('DietType');
+    const h = html('NutritionSettings');
     expect(h).toContain('Your weight in kg');
     expect(text(h)).not.toContain('Suggested:');
     plan((c) => {
       c.settings.track.train = false;
     });
-    expect(text(html('DietType'))).not.toContain('Suggested:');
+    expect(text(html('NutritionSettings'))).not.toContain('Suggested:');
   });
 });
 
 describe('the nutrients note', () => {
   it('names the nutrients for the diet, one short line each, with the fish line where it applies; no GP or pharmacist line', () => {
     A.setDietType('vegan');
-    let t = text(html('DietType'));
+    let t = text(html('NutritionSettings'));
     expect(t).toContain('B12');
     expect(t).toContain('Fortified foods; a supplement may be needed.');
     expect(t).not.toMatch(/GP|pharmacist|dietitian/);
     expect(t).not.toContain(OILY_FISH_LINE);
     A.setDietType('any');
-    t = text(html('DietType'));
+    t = text(html('NutritionSettings'));
     expect(t).toContain('Two portions of fish a week, one of them oily.');
     expect(t).toContain(OILY_FISH_LINE);
     expect(t).not.toMatch(/GP|pharmacist|dietitian/);

@@ -62,7 +62,6 @@ import { AdventPage } from '../Advent.tsx';
 import { FriendPage, FriendsPage, NotificationsPage, PostPage } from '../Friends.tsx';
 import { Group, Tile } from './parts.tsx';
 import { StudySet } from './plans.tsx';
-import { DietType } from './diet.tsx';
 import { Cardio, plansValue } from './groups.tsx';
 import { areaOn, fullName, SETUP_AREAS } from '../../lib/areas.ts';
 
@@ -203,6 +202,7 @@ export function More(): ReactNode {
       return <Schedule />;
     case 'weekday':
       return <Weekday />;
+    // The old meal-idea pages, opened from Meal ideas only until food rework PR 4 removes them with it.
     case 'mealprefs':
       return <MealPrefs />;
     case 'workouts':
@@ -263,8 +263,6 @@ export function More(): ReactNode {
       return <Cardio />;
     case 'studyset':
       return <StudySet />;
-    case 'diettype':
-      return <DietType />;
     case 'work':
       return <WorkPage />;
     case 'split':

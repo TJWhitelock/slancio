@@ -1,8 +1,16 @@
 // Settings, one home each (combined review, 14 Dec): the hub has a row per area, each opening its own page with every
 // setting of that area (no Targets and dates or Goals pages repeating them). Exercise: Your programme, Cardio and
-// classes, steps. Nutrition: diet, meal suggestions and preferences, the meals, and the food targets.
-import type { ReactNode } from 'react';
+// classes, steps. Nutrition: every diet setting (food rework, 22 Dec).
+import { type ReactNode, useEffect } from 'react';
+import { EATING_TIMES, FOOD_SWITCHES } from '../../../shared/model/foodprefs.ts';
+import { today } from '../../../shared/model/dates.ts';
+import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/prefs.ts';
+import { LIST_WORDS, SWITCH_WORDS } from '../../../shared/recipes/words.ts';
 import { DIET_NAME, dietNow } from '../../lib/diet.ts';
+import { macrosOnDay } from '../../lib/dated.ts';
+import { switchesNow, timesNow } from '../../lib/foodprefs.ts';
+import { loadIdeaPrefs } from '../../lib/mealweek.ts';
+import { loadRecipeStatus, recipeStatus } from '../../lib/recipestatus.ts';
 import { cfg } from '../../lib/docs.ts';
 import { go, openSheet, PAGES } from '../../lib/ui.ts';
 import { RadioGrid, RowBtn } from '../../components/ui.tsx';
@@ -12,7 +20,8 @@ import { STRETCH_HELP } from '../../components/sheets/stretch.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { programmeValue } from '../train/Split.tsx';
 import { cardioValue } from './groups.tsx';
-import { Group } from './parts.tsx';
+import { DietPicker, Nutrients, ProteinCard } from './diet.tsx';
+import { Group, Switch } from './parts.tsx';
 import { NumRow } from './targets.tsx';
 
 /** A row that opens page `k`. */
@@ -111,20 +120,49 @@ const TICK_ANSWERS: readonly { v: 'always' | 'never'; l: string }[] = [
   { v: 'never', l: 'No, keep them separate' },
 ];
 
-/** Settings → Nutrition: the diet (its page has meal suggestions, preferences and the protein guide), the meals, and
- *  the food targets. */
+/** Settings → Nutrition (food rework, 22 Dec): every diet setting on one page. The diet, allergies (recipes with them
+ *  are never shown), meals a day (the aims and recipe portions follow it), the targets (Track macros only), the protein
+ *  guide, the nutrients worth watching and, once a recipe import is live, the Recipes switches. The answers that only
+ *  steered meal ideas (pins, budget, time to cook, foods to leave out and the rest) are not shown; their stored values
+ *  are kept, so an older app still has them. */
 export function NutritionSettings(): ReactNode {
+  useEffect(() => {
+    void loadRecipeStatus();
+  }, []);
   const c = cfg(),
-    s = c.settings;
+    s = c.settings,
+    macros = s.track.food === 'mfp',
+    recipes = recipeStatus() === true;
   return (
     <>
       <NavBar title="Nutrition" />
-      <Group id="nu-set">
-        <Go k="diettype" title="Diet" value={DIET_NAME[dietNow(c)]} />
-        <Go k="meals" />
-      </Group>
+      <section className="sgroup" aria-labelledby="nu-diet">
+        <h2 className="over" id="nu-diet">
+          Diet
+        </h2>
+        <DietPicker />
+      </section>
+      <Allergies recipes={recipes} />
+      {/* Meals a day: the aims follow it (Track macros), and so do recipe portions (once recipes are live). */}
+      {macros || recipes ? (
+        <section className="sgroup" aria-labelledby="nu-times">
+          <h2 className="over" id="nu-times">
+            Meals a day
+          </h2>
+          <RadioGrid
+            className="seg tap"
+            label="Meals a day"
+            items={EATING_TIMES.map((t) => ({ v: t, l: `${t} times` }))}
+            value={timesNow()}
+            onPick={(t) => A.setEatingTimes(t)}
+          />
+          <small className="foot">
+            {macros ? `${LIST_WORDS.timesNote} Your per-meal aims follow this.` : LIST_WORDS.timesNote}
+          </small>
+        </section>
+      ) : null}
       {/* Targets only with Track macros (18 Dec): "Tick it's done" weighs nothing. */}
-      {s.track.food !== 'mfp' ? null : (
+      {macros ? (
         <Group id="nu-tg" title="Targets">
           {s.track.kcal ? <NumRow k="kcal" /> : null}
           <NumRow k="protein" />
@@ -140,8 +178,73 @@ export function NutritionSettings(): ReactNode {
             onClick={() => openSheet({ k: 'calc' })}
           />
         </Group>
-      )}
+      ) : null}
+      {macrosOnDay(today()) ? <ProteinCard /> : null}
+      <Nutrients />
+      {/* Recipes (21 Dec): the three switches, once an import is live. No reason is asked. */}
+      {recipes ? <RecipeSwitches /> : null}
     </>
+  );
+}
+
+/** Allergies as chips (picked: a tick as well as the colour), kept with the meal preferences as before. The foot names
+ *  recipes only once an import is live. */
+function Allergies({ recipes }: { recipes: boolean }): ReactNode {
+  const { prefs, readOnly } = loadIdeaPrefs(cfg()),
+    on = (a: Allergen): boolean => prefs.allergens.includes(a),
+    toggle = (a: Allergen): void =>
+      A.saveIdeaPrefs({
+        ...prefs,
+        allergens: on(a) ? prefs.allergens.filter((x) => x !== a) : [...prefs.allergens, a],
+      });
+  return (
+    <section className="sgroup" aria-labelledby="nu-allergies">
+      <h2 className="over" id="nu-allergies">
+        Allergies
+      </h2>
+      {readOnly ? (
+        <p className="callout" role="status">
+          These were saved by a newer version of Slancio. Update the app on this phone to change them.
+        </p>
+      ) : null}
+      <div className="chips wrap tap" role="group" aria-labelledby="nu-allergies">
+        {ALLERGENS.map((a) => (
+          <button
+            key={a}
+            type="button"
+            className={`chip${on(a) ? ' on' : ''}`}
+            aria-pressed={on(a)}
+            disabled={readOnly}
+            onClick={() => toggle(a)}
+          >
+            {on(a) ? <span aria-hidden="true">✓ </span> : null}
+            {ALLERGEN_NAME[a]}
+          </button>
+        ))}
+      </div>
+      <small className="foot">
+        {recipes ? 'Recipes with these are never shown. ' : ''}Ingredients differ between brands: check the label.
+      </small>
+    </section>
+  );
+}
+
+/** The Recipes switches: Lower saturated fat, Less salt, Moderate protein. */
+function RecipeSwitches(): ReactNode {
+  const sw = switchesNow();
+  return (
+    <Group id="nu-recipes" title={LIST_WORDS.title}>
+      {FOOD_SWITCHES.map((k) => (
+        <Switch
+          key={k}
+          id={`nu-${k}`}
+          title={SWITCH_WORDS[k].label}
+          sub={SWITCH_WORDS[k].detail}
+          on={sw[k]}
+          flip={() => A.setFoodSwitch(k, !sw[k])}
+        />
+      ))}
+    </Group>
   );
 }
 
