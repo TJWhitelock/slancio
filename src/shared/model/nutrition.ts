@@ -239,7 +239,7 @@ const IRON: Nutrient = {
   name: 'Iron',
   line: 'Beans, lentils, tofu, dark leafy greens and fortified cereals.',
 };
-const ZINC: Nutrient = { k: 'zinc', name: 'Zinc', line: 'Absorbed less well from plant foods.' };
+const ZINC: Nutrient = { k: 'zinc', name: 'Zinc', line: 'Beans, lentils, nuts, seeds and wholegrains.' };
 export const NUTRIENTS: Record<Diet, readonly Nutrient[]> = {
   any: [VIT_D, FISH_OMEGA],
   pescatarian: [VIT_D, FISH_OMEGA],

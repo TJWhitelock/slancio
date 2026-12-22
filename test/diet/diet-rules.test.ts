@@ -699,6 +699,7 @@ describe('nutrients worth watching: short lines per diet (research §4.3)', () =
     expect(NUTRIENTS.vegan[0]?.line).toMatch(/non-animal/);
     expect(nutrientLines('vegetarian')[1]).toBe('B12: Milk, cheese, eggs and fortified foods.');
     expect(nutrientLines('vegetarian')[2]).toBe('Iron: Beans, lentils, tofu, dark leafy greens and fortified cereals.');
+    expect(nutrientLines('vegetarian')[4]).toBe('Zinc: Beans, lentils, nuts, seeds and wholegrains.');
     for (const d of DIETS)
       for (const l of nutrientLines(d)) {
         expect(l.length, l).toBeLessThanOrEqual(100);
