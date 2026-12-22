@@ -374,8 +374,7 @@ function card(id: SplitId, a: Answers, ctx: BuildCtx = {}): SplitCard {
  *  once a week; a one- or two-day split that falls more than 2 sets short of the person's usual weekly sets says what
  *  it gives. New lifters are left out: they start at 2 sets on purpose, with a card for a third (fix 4). */
 function honestLine(id: SplitKey, built: NonNullable<ReturnType<typeof buildSplit>>, a: Answers): string | null {
-  if (id === 'ppl3')
-    return 'Each lift once a week, in focused sessions. For building strength, twice a week does better.';
+  if (id === 'ppl3') return 'Each lift once a week, in focused sessions.';
   if (a.level === 'new' || PREBUILT[id].days > 2) return null;
   const band = SET_BANDS[a.level],
     target = a.aim === 'muscle' ? band.muscleAim : band.aim,
