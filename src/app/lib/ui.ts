@@ -1351,7 +1351,34 @@ export function runUndo(): void {
   // The Undo button goes, and with it its focus, which leaves without a blur: that hold ends here. A mouse pointer
   // still over the message keeps holding the next one.
   heldBy = { ...heldBy, focus: false };
-  if (u) toast(u() || 'Put back');
+  if (!u) return;
+  const why = u();
+  // Refused: the message says why. Put back: the thing is there again, so the message goes and it is only read out.
+  if (why) toast(why);
+  else {
+    hideToast();
+    say('Put back');
+  }
+}
+
+/* ---------- read out only (toast plan, 22 Dec) ---------- */
+/** What was just said for screen readers, with no message on screen: a confirmation of a change that is there to see
+ *  (a new row, a sheet's save). Toast() reads it out from a visually hidden live region beside #toast. */
+export let saidMsg = '';
+/** Counts what has been said, so the same words said twice are read out twice (the region gets a new node). */
+export let saidN = 0;
+let saidT: ReturnType<typeof setTimeout> | undefined;
+/** Reads `m` out to a screen reader without showing a message: the words a toast would have had. They clear after 4 s. */
+export function say(m: string): void {
+  if (!m) return;
+  saidMsg = m;
+  saidN++;
+  emit();
+  clearTimeout(saidT);
+  saidT = setTimeout(() => {
+    saidMsg = '';
+    emit();
+  }, 4000);
 }
 
 /* ---------- problems with what was typed ---------- */

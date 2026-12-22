@@ -18,6 +18,8 @@ import {
   toastUndo,
   toastAct,
   runToastAct,
+  saidMsg,
+  saidN,
   sheetKey,
   ui,
 } from '../lib/ui.ts';
@@ -264,52 +266,59 @@ export function Toast(): ReactNode {
     return () => document.removeEventListener('keydown', onKey);
   }, [can]);
   return (
-    <div
-      id="toast"
-      ref={ref}
-      className={toastMsg ? 'on' : out ? 'out' : ''}
-      role="status"
-      style={pos}
-      // Only a mouse holds it: a finger sends no "left", so a tap would hold it for good. Keyboard focus holds it
-      // too, but not the focus a tap leaves behind.
-      onPointerEnter={(e) => {
-        if (e.pointerType === 'mouse') holdToast(true, 'pointer');
-      }}
-      onPointerLeave={(e) => {
-        if (e.pointerType === 'mouse') holdToast(false, 'pointer');
-      }}
-      onFocus={(e) => {
-        focused.current = true;
-        if (keyFocus(e.target)) holdToast(true, 'focus');
-      }}
-      onBlur={() => {
-        focused.current = false;
-        holdToast(false, 'focus');
-      }}
-      // A tap or click on the message itself closes it; Undo does its own thing.
-      onClick={(e) => {
-        if (!(e.target as Element).closest('button')) closeToast();
-      }}
-      // From the keyboard, Escape closes it (with its Undo focused).
-      // Only the message closes: the sheet behind it, if one is open, stays.
-      onKeyDown={(e) => {
-        if (e.key !== 'Escape') return;
-        e.stopPropagation();
-        e.preventDefault();
-        closeToast();
-      }}
-    >
-      {msg ? <span>{msg}</span> : null}
-      {toastMsg && toastUndo ? (
-        <button type="button" onClick={runUndo} aria-keyshortcuts="Control+Z Meta+Z">
-          Undo
-        </button>
-      ) : null}
-      {toastMsg && toastAct ? (
-        <button type="button" onClick={runToastAct}>
-          {toastAct.label}
-        </button>
-      ) : null}
-    </div>
+    <>
+      {/* What is read out only (toast plan, 22 Dec): a change that is there on screen shows no message, and a screen
+          reader still hears its words. A new node for each, so the same words said again are read out again. */}
+      <div id="said" className="sr" role="status">
+        {saidMsg ? <span key={saidN}>{saidMsg}</span> : null}
+      </div>
+      <div
+        id="toast"
+        ref={ref}
+        className={toastMsg ? 'on' : out ? 'out' : ''}
+        role="status"
+        style={pos}
+        // Only a mouse holds it: a finger sends no "left", so a tap would hold it for good. Keyboard focus holds it
+        // too, but not the focus a tap leaves behind.
+        onPointerEnter={(e) => {
+          if (e.pointerType === 'mouse') holdToast(true, 'pointer');
+        }}
+        onPointerLeave={(e) => {
+          if (e.pointerType === 'mouse') holdToast(false, 'pointer');
+        }}
+        onFocus={(e) => {
+          focused.current = true;
+          if (keyFocus(e.target)) holdToast(true, 'focus');
+        }}
+        onBlur={() => {
+          focused.current = false;
+          holdToast(false, 'focus');
+        }}
+        // A tap or click on the message itself closes it; Undo does its own thing.
+        onClick={(e) => {
+          if (!(e.target as Element).closest('button')) closeToast();
+        }}
+        // From the keyboard, Escape closes it (with its Undo focused).
+        // Only the message closes: the sheet behind it, if one is open, stays.
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape') return;
+          e.stopPropagation();
+          e.preventDefault();
+          closeToast();
+        }}
+      >
+        {msg ? <span>{msg}</span> : null}
+        {toastMsg && toastUndo ? (
+          <button type="button" onClick={runUndo} aria-keyshortcuts="Control+Z Meta+Z">
+            Undo
+          </button>
+        ) : null}
+        {toastMsg && toastAct ? (
+          <button type="button" onClick={runToastAct}>
+            {toastAct.label}
+          </button>
+        ) : null}
+      </div>
+    </>
   );
 }
