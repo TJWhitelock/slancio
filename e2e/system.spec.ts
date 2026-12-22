@@ -137,32 +137,6 @@ test('cards are neutral, the open tab keeps its colour, and arrows are drawn', a
   await page.context().close();
 });
 
-test('a pinned favourite is picked from lists in a sheet, and unpinning it can be undone', async ({
-  browser,
-  baseURL,
-}) => {
-  if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL);
-  // Settings › Nutrition › Diet › Meal preferences (14 Dec).
-  await page.goto('/#more/mealprefs');
-  const sheet = page.locator('#sheet');
-  await page.getByRole('button', { name: 'Pin a favourite' }).click();
-  await expect(sheet.getByRole('button', { name: 'Pin', exact: true })).toBeDisabled();
-  await sheet.getByRole('button', { name: /^Favourite/ }).click();
-  await sheet.getByRole('radio', { name: 'Eating out' }).click();
-  await sheet.getByLabel('Monday', { exact: true }).check();
-  await sheet.getByRole('button', { name: 'Pin', exact: true }).click();
-  await expect(sheet).toHaveCount(0);
-  // (Sunday's dinner out, from the starter plan, is a pin too.)
-  const pinned = page.locator('.row', { hasText: 'Breakfast · Mon' });
-  await expect(pinned).toContainText('Breakfast · Mon');
-  await page.getByRole('button', { name: /^Unpin Eating out \(Breakfast/ }).click();
-  await expect(pinned).toHaveCount(0);
-  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
-  await expect(pinned).toContainText('Breakfast · Mon');
-  await page.context().close();
-});
-
 test('copying a day never copies it onto itself', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);

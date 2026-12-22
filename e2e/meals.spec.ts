@@ -20,15 +20,16 @@ test('pick a vegetarian, peanut-free week, use it, undo it, and shop for it', as
   await toTab(page, 'Nutrition');
   await page.locator('#app .topbar').getByRole('button', { name: 'Meal ideas', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Meal ideas' })).toBeVisible();
+  // Meal ideas' Meal preferences row opens Settings › Nutrition, where the diet and allergies are (food rework, 22 Dec).
   await page.getByRole('button', { name: /^Meal preferences/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Meal preferences' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Nutrition' })).toBeVisible();
   await page.getByRole('radio', { name: 'Vegetarian' }).click();
   const peanuts = page.getByRole('button', { name: 'Peanuts', exact: true });
   await peanuts.click();
   await expect(peanuts).toHaveAttribute('aria-pressed', 'true');
   // The answers are kept, and a reload stays on the page.
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: 'Meal preferences' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Nutrition' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Vegetarian' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('button', { name: 'Peanuts', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: /^Back to/ }).click();
@@ -43,27 +44,16 @@ test('pick a vegetarian, peanut-free week, use it, undo it, and shop for it', as
   for (const w of await weeks.all()) await expect(w).not.toContainText(/chicken|beef|turkey|salmon|tuna|prawn|peanut/i);
   await expect(page.getByText(/always check the label of everything you buy/)).toBeVisible();
 
-  // Use the first week: each day's meal is pinned, so Meal ideas shows today's from it; Undo puts it back.
-  // The pins, as the Settings row counts them: Undo must put them back as they were (I-int r1b #9).
-  const pins = async (): Promise<string | null> => {
-    // Meal preferences is a row of Settings → Nutrition → Diet (14 Dec).
-    await page.goto('/#more/diettype');
-    const row = page.getByRole('button', { name: /^Meal preferences/ }),
-      v = (await row.locator('.val').count()) ? await row.locator('.val').innerText() : null;
-    await page.goto('/#food/ideas');
-    await expect(weeks.first()).toBeVisible();
-    return v;
-  };
-  const pinsBefore = await pins();
+  // Use the first week: each day's meal is pinned, so Meal ideas shows today's from it; Undo puts it back. (The pins
+  // are off the screens since 22 Dec; unit tests check Undo puts them back as they were, I-int r1b #9.)
   const first = weeks.first();
   const lunch = (await first.locator('li.row', { hasText: 'Lunch' }).locator('small').innerText()).split(' · ');
   await first.getByRole('button', { name: 'Use this week' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Your week of meals is set' })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('#toast')).toContainText('Put back');
-  expect(await pins()).toBe(pinsBefore);
   await weeks.first().getByRole('button', { name: 'Use this week' }).click();
-  expect(await pins()).not.toBe(pinsBefore);
+  await expect(page.getByRole('status').filter({ hasText: 'Your week of meals is set' })).toBeVisible();
   // Today's lunch is on Meal ideas' week (the Nutrition tab shows each meal's aim since 22 Dec).
   await page.goto('/#food/ideas');
   await page.getByRole('radiogroup', { name: 'Show' }).getByRole('radio', { name: 'This week' }).click();

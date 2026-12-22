@@ -58,22 +58,18 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
   await page.waitForTimeout(700);
   await app.getByRole('button', { name: 'Back to Settings' }).tap();
   await expect(app.getByRole('button', { name: /^Exercise/ })).toBeFocused();
-  // Nutrition: the diet type on its page, from today; the row shows it after. Meal suggestions is a switch in place.
+  // Nutrition: every diet setting on one page (food rework, 22 Dec): the diet type, from today; the row shows it after.
   await app.getByRole('button', { name: /^Nutrition/ }).tap();
-  await app.getByRole('button', { name: 'Diet, Vegetarian' }).tap();
   await app.getByRole('radio', { name: 'Pescatarian' }).tap();
   await expect(page.locator('#toast')).toContainText('Diet: Pescatarian');
-  // Meal suggestions is a switch on the Diet page (its only home).
-  const ideas = app.getByRole('switch', { name: /^Meal suggestions/ });
-  await expect(ideas).toHaveAttribute('aria-checked', 'true');
-  await ideas.tap();
-  await expect(ideas).toHaveAttribute('aria-checked', 'false');
-  await app.getByRole('button', { name: 'Back to Nutrition' }).tap();
-  await expect(app.getByRole('button', { name: 'Diet, Pescatarian' })).toBeFocused();
+  // No Meal suggestions switch any more, and no Diet or Meals rows: they are this page.
+  await expect(app.getByRole('switch', { name: /^Meal suggestions/ })).toHaveCount(0);
+  await expect(app.getByRole('button', { name: /^Diet, / })).toHaveCount(0);
   // Tick it's done (18 Dec): no protein target on Nutrition.
   await expect(app.getByRole('button', { name: /^Protein a day/ })).toHaveCount(0);
   await page.waitForTimeout(700);
   await app.getByRole('button', { name: 'Back to Settings' }).tap();
+  await expect(app.getByRole('button', { name: /^Nutrition, Pescatarian/ })).toBeFocused();
   // Habits: steps opens its one-value sheet (reachable with Exercise off too).
   await app.getByRole('button', { name: /^Habits,/ }).tap();
   await app.getByRole('button', { name: /^Steps/ }).tap();
@@ -106,15 +102,16 @@ test('old Settings addresses still open their pages, and the new pages have addr
     ['#more/track', 'What you track'],
     ['#more/schedule', 'Your week'],
     ['#more/workouts', 'Workouts'],
-    ['#more/meals', 'Meals'],
-    ['#more/mealprefs', 'Meal preferences'],
+    // Food rework (22 Dec): Meals, Meal preferences and Diet are one page, Settings › Nutrition.
+    ['#more/meals', 'Nutrition'],
+    ['#more/mealprefs', 'Nutrition'],
     ['#more/look', 'Habits'],
     ['#more/notify', 'Notification settings'],
     ['#more/appearance', 'Appearance'],
     ['#more/weights', 'Your programme'],
     ['#more/cardio', 'Cardio and classes'],
     ['#more/studyset', 'Plans and exams'],
-    ['#more/diettype', 'Diet'],
+    ['#more/diettype', 'Nutrition'],
   ] as const) {
     // A fresh load each time, so nothing is behind the page.
     await page.goto('about:blank');

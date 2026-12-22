@@ -454,9 +454,9 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   await app.getByRole('button', { name: 'Back to Nutrition' }).click();
   await expect(title(page, 'Health')).toBeVisible();
   await expect(here(page)).toHaveText('Nutrition');
-  // Settings → Meals no longer has them.
+  // Settings → Meals no longer has them: its old address opens Settings › Nutrition (food rework, 22 Dec).
   await page.goto('/#more/meals');
-  await expect(title(page, 'Meals')).toBeVisible();
+  await expect(title(page, 'Nutrition')).toBeVisible();
   await expect(app.getByRole('button', { name: /^Meal ideas|^Ideas for your week/ })).toHaveCount(0);
   await page.keyboard.press('Escape');
 
@@ -604,13 +604,11 @@ test('Your week and Meals: a day opens its editor (segmented days), copying is a
   await expect(app.getByText('Gym session')).toBeVisible();
   await expect(app.locator('.chips')).toHaveCount(0);
 
+  // Meals and Meal preferences are Settings › Nutrition now (food rework, 22 Dec): no meal for each weekday.
   await page.goto('/#more/meals');
-  const meal = app.getByRole('radiogroup', { name: 'Meal' });
-  await expect(meal).toHaveClass(/seg/);
-  // No meal for each weekday any more: pinned favourites, in the preferences, replace it (Phase I).
+  await expect(title(page, 'Nutrition')).toBeVisible();
   await expect(app.getByRole('button', { name: /^Monday/ })).toHaveCount(0);
-  await app.getByRole('button', { name: /^Meal preferences/ }).click();
-  await expect(title(page, 'Meal preferences')).toBeVisible();
+  await expect(app.getByRole('button', { name: /^Meal preferences/ })).toHaveCount(0);
 });
 
 /** Words split across lines inside `sel`: each word of each text is measured on its own and must sit on one line. */
@@ -674,14 +672,13 @@ test('at 320px with large text, rows never break mid-word and segmented controls
     expect(await r.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
     expect((await r.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44);
   }
-  // Meals: the four meals in two columns.
-  await page.goto('/#more/meals');
+  // Settings › Nutrition (one page since 22 Dec): the diet rows and allergy chips keep their words whole and fit.
+  await page.goto('/#more/nutrition');
   await big();
-  const meal = page.getByRole('radiogroup', { name: 'Meal' });
-  const boxes = await meal.getByRole('radio').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
-  expect(new Set(boxes.map(Math.round)).size).toBe(2);
-  for (const r of await meal.getByRole('radio').all())
-    expect(await r.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  expect(await brokenWords(page, '#app .row .what, #app .chip')).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
+    0,
+  );
   // At an ordinary size the days are the short names.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => document.documentElement.style.removeProperty('--fs'));

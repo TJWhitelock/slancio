@@ -12,7 +12,7 @@ import { answersNow } from '../../src/app/lib/changes/setup.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { loadIdeaPrefs } from '../../src/app/lib/mealweek.ts';
 import { loadRecipeStatus } from '../../src/app/lib/recipestatus.ts';
-import { PAGES, parseHash, setUi } from '../../src/app/lib/ui.ts';
+import { PAGES, parseHash, runUndo, setUi } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -180,6 +180,17 @@ describe('Settings › Nutrition, one page', () => {
       expect(parseHash(`#more/${k}`)?.morePage, k).toBe('nutrition');
       expect(PAGES[k], k).toBeUndefined();
     }
+  });
+});
+
+describe('pins, off the screens', () => {
+  it('Undo after using a ready-made week puts the stored pins back as they were (was an e2e check, I-int r1b #9)', () => {
+    useDocs();
+    const before = JSON.stringify(loadIdeaPrefs(cfg()).prefs.pins);
+    A.applyWeek('protein');
+    expect(JSON.stringify(loadIdeaPrefs(cfg()).prefs.pins)).not.toBe(before);
+    runUndo();
+    expect(JSON.stringify(loadIdeaPrefs(cfg()).prefs.pins)).toBe(before);
   });
 });
 

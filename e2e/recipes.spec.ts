@@ -1,6 +1,6 @@
 // Recipes, part 3 (P4, 21 Dec): the search row on Meal ideas only once an import is live, the Recipes list sized for
 // your portion, its Filters sheet, and its states (loading, nothing matches, diet and allergies leaving out most, a
-// figure not known, offline); the Meal preferences switches and eating times. The recipes are the made-up export
+// figure not known, offline); the Recipes switches and Meals a day (Settings › Nutrition since 22 Dec). The recipes are the made-up export
 // (test/recipes/export), loaded through the real import script (scripts/recipe-import.ts) into the local server's
 // throwaway database. Made-up people and recipes only.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -91,8 +91,8 @@ async function filters(page: Page, set: (s: ReturnType<typeof sheet>) => Promise
   await expect(sheet(page)).toHaveCount(0);
 }
 const rows = (page: Page) => page.locator('.rclist > li');
-/** What this part adds to Meal preferences: the eating times card and the Recipes switches. */
-const MP_NEW = '#app :is(.card:has(#mp-times-h), .sgroup:has(#mp-recipes))';
+/** What recipes add to Settings › Nutrition (one page since 22 Dec): Meals a day and the Recipes switches. */
+const MP_NEW = '#app :is(.sgroup:has(#nu-times), .sgroup:has(#nu-recipes))';
 /** Every button on screen (or in the sheet) is at least 44 px tall and wide, and nothing scrolls sideways. */
 async function tapsAndWidth(page: Page, where: string): Promise<void> {
   const small = await page.evaluate((sel) => {
@@ -216,7 +216,10 @@ test('no search row until an import is live; then the list sized for your dinner
   await page.context().close();
 });
 
-test('diet and allergies leaving out most say so, with the way to Meal preferences', async ({ browser, baseURL }) => {
+test('diet and allergies leaving out most say so, with the way to Settings › Nutrition', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   await importRecipes(baseURL);
   const page = await open(browser, baseURL, {
@@ -231,18 +234,22 @@ test('diet and allergies leaving out most say so, with the way to Meal preferenc
     await s.getByRole('radio', { name: 'Lunch' }).click();
     // Diet and allergies: shown, always on, not a switch here.
     await expect(s.getByText('Diet and allergies: always on')).toBeVisible();
-    await expect(s.getByText('Vegan, no peanuts. Change them in Meal preferences.')).toBeVisible();
+    await expect(s.getByText('Vegan, no peanuts. Change them in Settings › Nutrition.')).toBeVisible();
   });
   await expect(page.getByText('Your diet and allergies leave out 2 of 2 recipes.')).toBeVisible();
   await expect(page.getByText('0 are left before filters. Vegan, no peanuts.')).toBeVisible();
   await expect(page.getByText('No recipes match.')).toBeVisible();
   await shot(page, '5-diet-most');
-  await page.getByRole('button', { name: 'Meal preferences' }).click();
-  await expect(h1(page, 'Meal preferences')).toBeVisible();
+  await page.getByRole('button', { name: 'Nutrition settings' }).click();
+  await expect(h1(page, 'Nutrition')).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Diet' }).getByRole('radio', { name: 'Vegan' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
   await page.context().close();
 });
 
-test('a figure not known; the switches and eating times in Meal preferences and in Filters', async ({
+test('a figure not known; the switches and eating times in Settings › Nutrition and in Filters', async ({
   browser,
   baseURL,
 }) => {
@@ -266,10 +273,10 @@ test('a figure not known; the switches and eating times in Meal preferences and 
   ).toBeVisible();
   await shot(page, '6-not-known');
 
-  // Meal preferences: the question and the three switches, no reason asked.
-  await page.goto('/#more/mealprefs');
-  await expect(h1(page, 'Meal preferences')).toBeVisible();
-  const times = page.getByRole('radiogroup', { name: 'How many times a day do you like to eat?' });
+  // Settings › Nutrition (22 Dec: Meal preferences folded in): Meals a day and the three switches, no reason asked.
+  await page.goto('/#more/nutrition');
+  await expect(h1(page, 'Nutrition')).toBeVisible();
+  const times = page.getByRole('radiogroup', { name: 'Meals a day' });
   await expect(times.getByRole('radio', { name: '4 times' })).toHaveAttribute('aria-checked', 'true');
   await times.getByRole('radio', { name: '3 times' }).click();
   await expect(times.getByRole('radio', { name: '3 times' })).toHaveAttribute('aria-checked', 'true');
@@ -279,9 +286,9 @@ test('a figure not known; the switches and eating times in Meal preferences and 
   await expect(page.getByRole('switch', { name: 'Less salt' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByText(/why|condition/i)).toHaveCount(0);
   await tapsAndWidth(page, MP_NEW);
-  await shot(page, '7-meal-prefs');
+  await shot(page, '7-nutrition-settings');
 
-  // In Filters: no Snack when eating 3 times a day; the switches as Meal preferences has them, saved with Show.
+  // In Filters: no Snack when eating 3 times a day; the switches as Settings has them, saved with Show.
   await toRecipes(page);
   await page.getByRole('button', { name: /^Filters · \d+$/ }).click();
   const s = sheet(page);
@@ -289,12 +296,12 @@ test('a figure not known; the switches and eating times in Meal preferences and 
   await expect(s.getByRole('switch', { name: 'Less salt' })).toHaveAttribute('aria-checked', 'true');
   await s.getByRole('switch', { name: 'Lower saturated fat' }).click();
   await s.getByRole('button', { name: /^Show \d+$/ }).click();
-  await page.goto('/#more/mealprefs');
+  await page.goto('/#more/nutrition');
   await expect(page.getByRole('switch', { name: 'Lower saturated fat' })).toHaveAttribute('aria-checked', 'true');
   await page.context().close();
 });
 
-test('320 px with large text, dark: the list, the Filters sheet and Meal preferences fit, every target 44 px', async ({
+test('320 px with large text, dark: the list, the Filters sheet and Settings › Nutrition fit, every target 44 px', async ({
   browser,
   baseURL,
 }) => {
@@ -317,12 +324,12 @@ test('320 px with large text, dark: the list, the Filters sheet and Meal prefere
   await tapsAndWidth(page, '#sheet');
   await shot(page, '9-narrow-filters');
   await sheet(page).getByRole('button', { name: 'Cancel' }).click();
-  await page.goto('/#more/mealprefs');
-  await expect(h1(page, 'Meal preferences')).toBeVisible();
-  await tapsAndWidth(page, MP_NEW);
+  await page.goto('/#more/nutrition');
+  await expect(h1(page, 'Nutrition')).toBeVisible();
+  await tapsAndWidth(page, '#app');
   // A full-page picture from the top: taken scrolled down, it drew the bar where the window was, mid-page.
   await page.evaluate(() => window.scrollTo(0, 0));
-  await shot(page, '10-narrow-mealprefs');
+  await shot(page, '10-narrow-nutrition-settings');
   await page.goto('/#food/ideas');
   await expect(page.getByRole('button', { name: 'Search recipes' })).toBeVisible();
   await tapsAndWidth(page, '#app');
@@ -585,7 +592,7 @@ test('the shopping list adds an added recipe’s ingredients: whole packs, what 
   await page.context().close();
 });
 
-test('320 px with large text, dark: the recipe page, Add to a day, sheet titles whole, Meal preferences fit', async ({
+test('320 px with large text, dark: the recipe page, Add to a day, sheet titles whole, Settings › Nutrition fits', async ({
   browser,
   baseURL,
 }) => {
@@ -636,17 +643,14 @@ test('320 px with large text, dark: the recipe page, Add to a day, sheet titles 
   await sheet(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(sheet(page)).toHaveCount(0);
 
-  // Meal preferences: Breakfast and Budget keep their words inside their buttons; the bar stays at the top.
-  await page.goto('/#more/mealprefs');
-  await expect(h1(page, 'Meal preferences')).toBeVisible();
-  await tapsAndWidth(
-    page,
-    '#app :is([role="radiogroup"][aria-label="Breakfast"], [role="radiogroup"][aria-label="Budget"])',
-  );
-  await page.getByRole('heading', { name: 'Breakfast' }).scrollIntoViewIfNeeded();
+  // Settings › Nutrition: Meals a day keeps its words inside its buttons; the bar stays at the top.
+  await page.goto('/#more/nutrition');
+  await expect(h1(page, 'Nutrition')).toBeVisible();
+  await tapsAndWidth(page, '#app [role="radiogroup"][aria-label="Meals a day"]');
+  await page.getByRole('heading', { name: 'Recipes' }).scrollIntoViewIfNeeded();
   const bar = await page.locator('#app .navbar').boundingBox();
   expect(Math.round(bar?.y ?? -1)).toBe(0);
   await page.waitForTimeout(500);
-  await view(page, '23-narrow-mealprefs-scrolled');
+  await view(page, '23-narrow-nutrition-settings-scrolled');
   await page.context().close();
 });

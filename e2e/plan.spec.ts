@@ -35,7 +35,7 @@ async function open(browser: Browser, baseURL: string, user: string, at: Date, t
 const sheet = (p: Page) => p.locator('#sheet');
 const toast = (p: Page) => p.locator('#toast');
 const undo = (p: Page) => toast(p).getByRole('button', { name: 'Undo' }).click();
-/** Settings, then each row in turn (one row per area since 14 Dec: Your week; Nutrition, Diet, Meal preferences). */
+/** Settings, then each row in turn (one row per area since 14 Dec: Your week; Nutrition). */
 const settings = async (p: Page, ...rows: RegExp[]): Promise<void> => {
   await p.goto('/#today');
   await openSettings(p);
@@ -248,22 +248,25 @@ test('a workout moved to today is today’s workout: on Today’s schedule and r
   await page.context().close();
 });
 
-test('meals are ideas: preferences and allergens decide the ideas, the week of ideas and the shopping list follow (the meal sheet has no eating out since 22 Dec)', async ({
+test('meals are ideas: a kept pin and the allergies decide the ideas, the week of ideas and the shopping list follow (the meal sheet has no eating out since 22 Dec)', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'planmeals@example.com', day(2, 7));
-  // Pin the yoghurt breakfast on every day: it is the idea.
-  await settings(page, /^Nutrition/, /^Diet/, /^Meal preferences/);
-  await page.getByRole('button', { name: 'Pin a favourite' }).click();
-  await sheet(page)
-    .getByRole('button', { name: /^Favourite/ })
-    .click();
-  await sheet(page).getByRole('radio', { name: 'Greek yoghurt, fruit and granola' }).click();
-  for (const d of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
-    await sheet(page).getByLabel(d).check();
-  await sheet(page).getByRole('button', { name: 'Pin', exact: true }).click();
+  // The yoghurt breakfast pinned on every day, kept from before the food rework (22 Dec: pins are off the screens,
+  // their stored value kept): it is the idea.
+  const page = await open(
+    browser,
+    baseURL,
+    'planmeals@example.com',
+    day(2, 7),
+    profile((c) => {
+      c.settings.mealPrefs = {
+        ...c.settings.mealPrefs,
+        ideas: { v: 1, pins: [{ slot: 'breakfast', id: 'b1', days: [0, 1, 2, 3, 4, 5, 6] }] },
+      };
+    }),
+  );
   await page.goto('/#food/ideas');
   await expect(page.getByRole('heading', { level: 1, name: 'Meal ideas' })).toBeVisible();
   const ideas = page.locator('#app');
@@ -271,23 +274,17 @@ test('meals are ideas: preferences and allergens decide the ideas, the week of i
   await expect(ideas.getByRole('heading', { name: 'Tomorrow' })).toBeVisible();
   expect(await page.locator('.ideaday').count()).toBe(7);
   await expect(page.locator('.ideaday').first()).toContainText('Greek yoghurt, fruit and granola');
-  // An allergy to milk: the pinned yoghurt is never shown again, anywhere in the week (and the pin says why).
-  await settings(page, /^Nutrition/, /^Diet/, /^Meal preferences/);
+  // An allergy to milk, on Settings › Nutrition (one page since 22 Dec): the pinned yoghurt is never shown again,
+  // anywhere in the week.
+  await settings(page, /^Nutrition/);
   // The diet type picker (Phase L6, deliberately: it replaced "Built-in ideas are all vegetarian."). "Changes apply
   // from today" is said once, on the Settings hub (13 Dec).
   await expect(page.getByRole('radio', { name: 'Pescatarian' })).toBeVisible();
   await expect(page.locator('#app')).not.toContainText('Changes apply from today');
   await page.getByRole('button', { name: 'Milk', exact: true }).click();
-  // The pin is kept and flagged (Phase L6's wording, deliberately).
-  await expect(page.locator('#app')).toContainText('Not shown · Has milk');
+  await expect(page.getByRole('button', { name: 'Milk', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/#food/ideas');
   await expect(page.locator('#app')).not.toContainText('Greek yoghurt, fruit and granola');
-  // A food to leave out: its ideas go too.
-  await settings(page, /^Nutrition/, /^Diet/, /^Meal preferences/);
-  await page.getByLabel('Foods to leave out').fill('oats, porridge');
-  await page.getByLabel('Foods to leave out').press('Enter');
-  await page.goto('/#food/ideas');
-  await expect(page.locator('.ideaday')).not.toContainText([/porridge/i]);
   // Today is a day plan (option A, 16 Dec): another day's meals are named there, with no idea and no shuffle; the
   // ideas and their shuffles are on Meal ideas.
   await page.goto('/#today');
@@ -308,42 +305,6 @@ test('meals are ideas: preferences and allergens decide the ideas, the week of i
   await page.goto('/#food/shopping');
   await expect(page.locator('#app')).toContainText(/for one person: amounts rounded up to what is sold/);
   await expect(page.locator('#app')).not.toContainText(/chicken|beef|salmon|tuna|prawn/i);
-  await page.context().close();
-});
-
-test('a meal of your own: "Contains none of these" lets it show for someone with an allergy its name suggests', async ({
-  browser,
-  baseURL,
-}) => {
-  if (!baseURL) throw new Error('no baseURL');
-  const page = await open(
-    browser,
-    baseURL,
-    'planallergen@example.com',
-    day(2, 7),
-    profile((c) => {
-      c.meals.breakfast = [{ id: 'own1', n: 'Fixturemeal oat milk pancakes', kcal: 300, p: 12 }];
-      c.settings.mealPrefs = { ...c.settings.mealPrefs, allergens: ['gluten'] };
-    }),
-  );
-  // "pancakes" suggests gluten, so it is left out of the ideas.
-  await page.goto('/#food/ideas');
-  await expect(page.locator('#app')).not.toContainText('Fixturemeal');
-  // Its option: tick "Contains none of these" (nothing ticked), and it shows.
-  await page.goto('/#more/meals');
-  await page.getByRole('button', { name: /^Fixturemeal/ }).click();
-  await sheet(page).getByLabel('Contains none of these').check();
-  await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
-  await page.goto('/#food/ideas');
-  await expect(page.locator('#app')).toContainText('Fixturemeal oat milk pancakes');
-  // Ticking an allergen it has (gluten after all) keeps it out again.
-  await page.goto('/#more/meals');
-  await page.getByRole('button', { name: /^Fixturemeal/ }).click();
-  await sheet(page).getByRole('button', { name: 'Gluten', exact: true }).click();
-  await expect(sheet(page).getByLabel('Contains none of these')).not.toBeChecked();
-  await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
-  await page.goto('/#food/ideas');
-  await expect(page.locator('#app')).not.toContainText('Fixturemeal');
   await page.context().close();
 });
 
