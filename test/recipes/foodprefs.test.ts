@@ -64,7 +64,7 @@ describe('the stored value', () => {
 
 describe('older apps', () => {
   it('format 26 owns it, and an older save keeps the stored switches', () => {
-    expect(FMT).toBe(29);
+    expect(FMT).toBe(30);
     expect(unknownTo('cfg', 24)).toContain('foodPrefs');
     // 27 is the stretch step's (yoga batch C) and 28 race plans 6a's, after this one: a format 26 save knows the
     // switches, not the stretch or the goal parts.

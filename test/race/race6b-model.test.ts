@@ -88,7 +88,7 @@ const copies = (s: Loose): Loose[] =>
 
 describe('format 29 carries them for an older app', () => {
   it('the format, and what a format 28 save can’t know', () => {
-    expect(FMT).toBe(29);
+    expect(FMT).toBe(30);
     expect(unknownTo('cfg', 28)).toEqual(['goal.6b']);
   });
   it('a format 28 save of the same goal keeps walk breaks, the recent time and the steps, live and in the history', () => {

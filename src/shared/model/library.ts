@@ -33,7 +33,12 @@ export type Pattern =
   | 'vpull'
   | 'biceps'
   | 'triceps'
-  | 'trunk';
+  | 'trunk'
+  // Team and Racket sport (22 Dec, the team-racket plan Q2): side lunges, inner-thigh work and outward shoulder turns,
+  // each a movement of its own, so a swap stays within it (a side lunge never stands in for a one-leg lift).
+  | 'sideways'
+  | 'adduct'
+  | 'cuff';
 export const PATTERNS: readonly Pattern[] = [
   'squat',
   'hinge',
@@ -54,6 +59,9 @@ export const PATTERNS: readonly Pattern[] = [
   'biceps',
   'triceps',
   'trunk',
+  'sideways',
+  'adduct',
+  'cuff',
 ];
 /** What a person has at home (home-kit plan, 20 Dec; owner's answer 1): resistance bands, a pull-up bar, dumbbells, a
  *  kettlebell, a bench, a sturdy chair or step, a rucksack that can be filled. None of them ("Nothing") is the floor and
@@ -309,6 +317,26 @@ const EX: Record<string, Ex> = {
   bandraise: B('Band lateral raise', 'lateral', ['bands']),
   bandcurl: B('Band curl', 'biceps', ['bands']),
   bandext: B('Band triceps extension', 'triceps', ['bands']),
+  // Team and Racket sport (22 Dec, the team-racket plan's table; owner's answers all Recommended). The side lunge has a
+  // gym version with a weight at the chest and a bodyweight one that the gym can swap to too; at home at 65 and over,
+  // one holding a support. Hip adduction keeps the starter programme's id, so its demo, cue and history carry over.
+  // The Pallof press takes the place of a plank (the side plank at home: a band one needs an anchor). Outward shoulder
+  // turns: cable, side-lying with a dumbbell, or a band held in both hands (no anchor); none with nothing at home.
+  gobletside: { n: 'Goblet side lunge (per leg)', step: 2, kit: 'free', pattern: 'sideways', needs: ['weight'] },
+  bwside: { n: 'Side lunge (per leg)', step: 0, kit: 'body', pattern: 'sideways', needs: [] },
+  sidesup: B('Side lunge, holding a support (per leg)', 'sideways'),
+  adduction: { n: 'Seated hip adduction', step: 5, home: 'sideadd', kit: 'machine', pattern: 'adduct' },
+  sideadd: { n: 'Side-lying inner-thigh raise (per leg)', step: 0, kit: 'body', pattern: 'adduct', needs: [] },
+  pallof: { n: 'Cable Pallof press (per side)', step: 2.5, home: 'sideplank', kit: 'machine', pattern: 'trunk' },
+  cableer: { n: 'Cable external rotation (per arm)', step: 2.5, home: 'dber', kit: 'machine', pattern: 'cuff' },
+  dber: {
+    n: 'Side-lying dumbbell external rotation (per arm)',
+    step: 1,
+    kit: 'free',
+    pattern: 'cuff',
+    needs: ['dumbbells'],
+  },
+  bander: B('Band external rotation, both arms', 'cuff', ['bands']),
 };
 /** The exercise library, by id (read-only). */
 export const EXERCISES: Readonly<Record<string, Readonly<Ex>>> = EX;
@@ -346,6 +374,7 @@ export const LADDERS: Readonly<Record<string, readonly string[]>> = {
   bar: ['hang', 'negpull', 'chinup', 'pullup'],
   calf: ['calf2sup', 'calf2', 'calf1', 'slowcalf1'],
   bentcalf: ['bentcalf2', 'bentcalf1'],
+  side: ['sidesup', 'bwside'],
 };
 /** The ladder an exercise is a rung of, if any. */
 export function ladderOf(id: string): string | undefined {
@@ -367,6 +396,7 @@ export const STARTS: Readonly<Record<string, Readonly<Record<Band, readonly stri
   bar: { older: [], new: ['hang'], some: ['negpull'], lots: ['chinup'] },
   calf: { older: ['calf2sup'], new: ['calf2'], some: ['calf1'], lots: ['slowcalf1'] },
   bentcalf: { older: ['bentcalf2'], new: ['bentcalf2'], some: ['bentcalf1'], lots: ['bentcalf1'] },
+  side: { older: ['sidesup'], new: ['bwside'], some: ['bwside'], lots: ['bwside'] },
 };
 /** The level's band: 65 and over first, then New or Back, Some, Lots. */
 export const bandOf = (level: Level, older = false): Band =>
@@ -393,6 +423,9 @@ export const HOME_ORDER: Readonly<Partial<Record<Pattern, readonly string[]>>> =
   fly: ['dbfly'],
   abduct: ['sideabd'],
   trunk: ['plank', 'deadbug'],
+  sideways: ['gobletside', '@side'],
+  adduct: ['sideadd'],
+  cuff: ['dber', 'bander'],
 };
 /** A movement with nothing at home takes another's pick: no pull-down without a bar, so a row (section 4); no hinge
  *  at 65 and over with no weight (section 5), so the glute bridge (section 9's starts). */

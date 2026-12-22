@@ -193,7 +193,18 @@ const WORKS: Record<string, { primary: Muscle[]; secondary: Muscle[] }> = {
   bandraise: M(['shoulders']),
   bandcurl: M(['biceps']),
   ruckcurl: M(['biceps']),
+  // Team and Racket sport (22 Dec): side lunges as the other lunges; outward shoulder turns as the rear shoulders.
+  gobletside: M(['quads'], ['glutes']),
+  bwside: M(['quads'], ['glutes']),
+  sidesup: M(['quads'], ['glutes']),
+  pallof: M(['core']),
+  cableer: M(['rear']),
+  dber: M(['rear']),
+  bander: M(['rear']),
 };
+/** Library exercises the weekly sets don't count (the team-racket plan Q8): the inner thighs, which no muscle in the
+ *  list fits. They are left out of WORKS on purpose. */
+export const NOT_COUNTED: ReadonlySet<string> = new Set(['adduction', 'sideadd']);
 /** What an exercise works (none for an exercise added by hand). */
 export const worksOf = (id: string): { primary: Muscle[]; secondary: Muscle[] } => {
   const w = Object.hasOwn(WORKS, id) ? WORKS[id] : undefined;
@@ -237,6 +248,10 @@ const HEAVY_LEGS = new Set([
   'kbrdl',
   'ruckrdl',
   'bandrdl',
+  // Team and Racket sport (22 Dec): the side lunges, with a weight or without, are leg work like the other lunges.
+  'gobletside',
+  'bwside',
+  'sidesup',
 ]);
 /** Whether a session has heavy lower-body work: a squat, hinge, leg press or lunge pattern. */
 export const heavyLegs = (items: readonly { id: string }[]): boolean => items.some((e) => HEAVY_LEGS.has(e.id));
@@ -865,7 +880,9 @@ export function atHome(id: string, kit: readonly HomeKit[], o: HomeOpts): string
   const e = EXERCISES[id],
     ok = (x: string): boolean => allowedAt(x, kit) && !o.used?.has(x);
   if (!e) return null;
-  if (o.older && OLDER_HOLDS.has(id)) return ok('deadbug') ? 'deadbug' : ok(id) && id !== 'hollow' ? id : null;
+  // At 65 and over a hold, or an exercise whose home version is one (the Pallof press's side plank), is the dead bug.
+  if (o.older && (OLDER_HOLDS.has(id) || OLDER_HOLDS.has(e.home ?? '')))
+    return ok('deadbug') ? 'deadbug' : ok(id) && id !== 'hollow' ? id : null;
   // Trunk at Lots: the hollow hold for the plank (section 5's trunk starts).
   if (id === 'plank' && bandOf(o.level, o.older) === 'lots' && ok('hollow')) return 'hollow';
   const lad = ladderOf(id);

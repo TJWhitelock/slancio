@@ -253,7 +253,7 @@ describe('work hours are dated: changes apply from today, days gone by keep thei
       expect(versionOn(back, dd).settings.work ?? null, dd).toEqual(versionOn(stored, dd).settings.work ?? null);
     }
     // Format 8 brought the hours (FMT_L3); the follow-ups made it 9, the last name 10, your own colour 11, sex 12.
-    expect(FMT).toBe(29);
+    expect(FMT).toBe(30);
     // Sync: an older copy from before the hours were stored takes them.
     const mine = cleanCfg(structuredClone(useStarterPlan()));
     expect(mergePlan(mine, stored, TODAY).settings.work).toEqual(stored.settings.work);

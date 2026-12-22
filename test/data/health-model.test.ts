@@ -84,7 +84,7 @@ describe('not dated: no history of answers', () => {
 
 describe('older apps and two phones', () => {
   it('has its own format, and an older save keeps the stored answers', () => {
-    expect(FMT).toBe(29);
+    expect(FMT).toBe(30);
     expect(unknownTo('cfg', 22)).toContain('health');
     expect(unknownTo('cfg', 23)).not.toContain('health');
     useDocs();

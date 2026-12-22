@@ -177,7 +177,7 @@ describe('format numbers (carry.ts)', () => {
   it('reads `fmt`, L5’s `plans: 1` as 5, and anything else as an older app’s (0)', () => {
     // Phase L2 added format 7 (the name and the set-up state); Phase L3 format 8 (work hours and real times); the first
     // run's follow-ups format 9 (the set-up dated).
-    expect(saveFmt({ fmt: FMT })).toBe(29);
+    expect(saveFmt({ fmt: FMT })).toBe(30);
     expect(saveFmt({ fmt: 11 })).toBe(11);
     expect(saveFmt({ fmt: 10 })).toBe(10);
     expect(saveFmt({ fmt: 9 })).toBe(9);
@@ -745,6 +745,7 @@ describe('format numbers (carry.ts)', () => {
       'gym.homeKit',
       'gym.swap',
       'px',
+      'gym.swap.sport',
       'at',
       'nokcal',
     ]);
@@ -758,14 +759,26 @@ describe('format numbers (carry.ts)', () => {
       'gym.homeKit',
       'gym.swap',
       'px',
+      'gym.swap.sport',
       'at',
       'nokcal',
     ]);
     // Phase L3: a workout's real times, a cardio session's time and one day's times are format 8's.
-    expect(unknownTo('m-2026-12', 6)).toEqual(['gym.time', 'cardio.at', 'day.at', 'gym.homeKit', 'gym.swap', 'px']);
-    expect(unknownTo('m-2026-12', 8)).toEqual(['gym.homeKit', 'gym.swap', 'px']);
+    expect(unknownTo('m-2026-12', 6)).toEqual([
+      'gym.time',
+      'cardio.at',
+      'day.at',
+      'gym.homeKit',
+      'gym.swap',
+      'px',
+      'gym.swap.sport',
+    ]);
+    expect(unknownTo('m-2026-12', 8)).toEqual(['gym.homeKit', 'gym.swap', 'px', 'gym.swap.sport']);
     // Format 24: the home kit on a day (21 Dec).
-    expect(unknownTo('m-2026-12', 24)).toEqual(['px']);
+    expect(unknownTo('m-2026-12', 24)).toEqual(['px', 'gym.swap.sport']);
+    // Format 30: a day's swap to one of Team and Racket sport's exercises (22 Dec).
+    expect(unknownTo('m-2026-12', 29)).toEqual(['gym.swap.sport']);
+    expect(unknownTo('m-2026-12', 30)).toEqual([]);
     expect(unknownTo('body', 0)).toEqual([]);
     // Phase L3: a format 7 save can't know the work hours, so the Worker reads the stored copy for it.
     expect(needsStored('cfg', 7)).toBe(true);

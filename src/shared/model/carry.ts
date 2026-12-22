@@ -66,6 +66,11 @@
 //   parts are (a change it makes on a new date has no stored twin, so its copy reads the stored plan). A ride or swim goal (6b's new distances) is unknown to an older
 //   app's cleanGoal, which deletes it: a save below 29 with no goal gets the stored ride or swim goal back whole, on
 //   the plan and in each dated change's copy, so it never loses one it couldn't show.
+// - 30: Team and Racket sport's exercises (22 Dec): the side lunges, hip adduction and the side-lying raise, the cable
+//   Pallof press and the outward shoulder turns are new to the library. An older app's cleaning keeps a day's "this
+//   day only" swap only to an id it knows (validate.ts), so its save would drop a swap to one of them: such a swap is
+//   put back as format 24's swaps to the home kit are (`gym.swap.sport`, SPORT_SWAP_IDS). Nothing new is stored on
+//   the plan. (The food model's next change takes 31.)
 //
 // A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
 // against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently
@@ -97,7 +102,7 @@ import type { Cfg } from './types.ts';
 import { cleanCfg, cleanDoc, cleanSetup } from './validate.ts';
 
 /** The format this version writes with every save (and with this phone's copy of each document). */
-export const FMT = 29;
+export const FMT = 30;
 /** The formats that introduced what is carried. */
 export const FMT_I = 1,
   FMT_L4 = 4,
@@ -128,7 +133,9 @@ export const FMT_I = 1,
   // Race plans 6a: the goal's gym days, lined-up easier weeks, leg exercises for after the race and lighter weeks.
   FMT_GOAL = 28,
   // Race plans 6b: walk breaks, a recent time, the marathon's long run, steps in hard sessions, ride and swim goals.
-  FMT_6B = 29;
+  FMT_6B = 29,
+  // Team and Racket sport: a day's swap to one of the library's new exercises.
+  FMT_TEAM = 30;
 /** The highest format a save may claim (anything above is junk, read as no format). */
 const FMT_MAX = 1000;
 
@@ -247,7 +254,22 @@ export const OWNED_DAY: readonly { k: string; since: number }[] = [
   { k: 'gym.homeKit', since: FMT_KIT },
   { k: 'gym.swap', since: FMT_KIT },
   { k: 'px', since: FMT_PHYSIO },
+  { k: 'gym.swap.sport', since: FMT_TEAM },
 ];
+/** The exercises format 30 added to the library (Team and Racket sport, 22 Dec). An app before it drops a day's swap
+ *  to one of them when it saves (its cleaning keeps only ids it knows), so the stored swap is put back. sidesup and
+ *  bander are home only, so format 24's own carry covers them from older saves too. */
+const SPORT_SWAP_IDS: ReadonlySet<string> = new Set([
+  'gobletside',
+  'bwside',
+  'sidesup',
+  'adduction',
+  'sideadd',
+  'pallof',
+  'cableer',
+  'dber',
+  'bander',
+]);
 /** The most one carried value may take (well above what any of them needs). */
 export const MAX_CARRY_BYTES = 50_000;
 
@@ -772,10 +794,16 @@ function carryMonth(incoming: Obj, stored: Obj, keys: readonly string[]): Obj {
     }
     // A swap to an exercise from the kit (one an older app doesn't know): put back where the save has no swap of its
     // own for that exercise.
-    if (has('gym.swap') && sameGym && isObj(day.gym) && isObj(was.gym) && isObj(was.gym.swap)) {
+    // Format 30: likewise a swap to one of Team and Racket sport's exercises (SPORT_SWAP_IDS).
+    const kitSwap = has('gym.swap'),
+      sportSwap = has('gym.swap.sport');
+    if ((kitSwap || sportSwap) && sameGym && isObj(day.gym) && isObj(was.gym) && isObj(was.gym.swap)) {
       const own = isObj(day.gym.swap) ? day.gym.swap : {},
         add = Object.entries(was.gym.swap).filter(
-          ([k, to]) => !Object.hasOwn(own, k) && typeof to === 'string' && EXERCISES[to]?.hk === true,
+          ([k, to]) =>
+            !Object.hasOwn(own, k) &&
+            typeof to === 'string' &&
+            ((kitSwap && EXERCISES[to]?.hk === true) || (sportSwap && SPORT_SWAP_IDS.has(to))),
         );
       if (add.length) {
         const g = (edit(d).gym as Obj | undefined) ?? day.gym;
