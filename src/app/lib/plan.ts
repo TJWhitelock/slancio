@@ -34,7 +34,7 @@ import {
   racePhase,
   waitsForRace,
 } from '../../shared/model/goalplan.ts';
-import { EXERCISES } from '../../shared/model/library.ts';
+import { EXERCISES, libOn } from '../../shared/model/library.ts';
 import { getVersion } from './events.ts';
 import { setAreaShown } from './ui.ts';
 import { setsOn } from '../../shared/model/exercise.ts';
@@ -395,16 +395,17 @@ function easierWeek(d: string): boolean {
   }
   return e;
 }
-/** A leg lift (#26): squats, hinges, hip thrusts, single-leg work, knee and hip machines, calves. */
-export const isLegLift = (id: string): boolean =>
-  LEG_PATTERNS.has(EXERCISES[id as keyof typeof EXERCISES]?.pattern ?? '');
+/** A leg lift (#26): squats, hinges, hip thrusts, single-leg work, knee and hip machines, calves. `d`: the day, so an
+ *  exercise with no library entry yet that day isn't one (libOn: the starter's hip adduction before Team and Racket
+ *  sport, so its past race weeks read as they did). */
+export const isLegLift = (id: string, d?: string): boolean => LEG_PATTERNS.has(libOn(id, d)?.pattern ?? '');
 /** D2: a main lift (a squat, hinge, single-leg move, hip thrust, press, row or pull-down); the rest are accessories. */
 const MAIN = new Set(['squat', 'hinge', 'single', 'thrust', 'hpush', 'vpush', 'hpull', 'vpull']);
 export const isMainLift = (id: string): boolean => MAIN.has(EXERCISES[id as keyof typeof EXERCISES]?.pattern ?? '');
 /** Race plans 6a, C: whether a day's workout leaves leg lifts out for the race (for the line on Next up). */
 export function legsLeftOut(key: string, d: string): boolean {
   const goal = exerciseOn(cfg(), d)?.cardio?.goal;
-  return legsOut(racePhase(goal, d)) && (cfg().workouts[key]?.items ?? []).some((e) => isLegLift(e.id));
+  return legsOut(racePhase(goal, d)) && (cfg().workouts[key]?.items ?? []).some((e) => isLegLift(e.id, d));
 }
 /** The line on Next up when the race leaves leg lifts out of the day's workout; a ride or swim plan's event (review
  *  of 6b). Null when none are left out. */
@@ -435,13 +436,13 @@ export function exFor(key: string, d: string): Exercise[] {
     lighter = lighterStep(goal, d) >= 1,
     // The day's own swaps and "Home workout today" (18 Dec), for the workout chosen that day.
     g = readDay(d).gym;
-  return asDone(w.items, g?.choice === key ? g : null, homeForDay(g))
+  return asDone(w.items, g?.choice === key ? g : null, homeForDay(g), d)
     .filter((e) => !e.blk || e.blk.includes(ph.blk))
-    .filter((e) => !waitsForRace(goal, d, key, e.id) && !(noLegs && isLegLift(e.id)))
+    .filter((e) => !waitsForRace(goal, d, key, e.id) && !(noLegs && isLegLift(e.id, d)))
     .filter((e, _i, all) => !lighter || isMainLift(e.id) || !all.some((x) => isMainLift(x.id)))
     .map((e) => {
       const one = light || examFortnight(d) != null ? Math.max(1, e.sets - 1) : e.sets,
-        legs = race && LEG_PATTERNS.has(EXERCISES[e.id as keyof typeof EXERCISES]?.pattern ?? '');
+        legs = race && isLegLift(e.id, d);
       const sets = easier || legs ? Math.min(one, setsOn(e.sets, true)) : one;
       return { ...e, sets: lighter ? Math.min(sets, 2) : sets };
     });

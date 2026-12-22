@@ -160,6 +160,7 @@ describe('the stored name and set-up state', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     expect(FMT).toBe(30);
     const back = cleanCfg(carryForward('cfg', old, s, unknownTo('cfg', 6)));

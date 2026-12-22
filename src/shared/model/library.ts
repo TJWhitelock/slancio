@@ -342,6 +342,21 @@ const EX: Record<string, Ex> = {
 export const EXERCISES: Readonly<Record<string, Readonly<Ex>>> = EX;
 /** Every library id. */
 export const LIBRARY_IDS: readonly string[] = Object.keys(EX);
+/** The first day Team and Racket sport's library entries count on a day (review, 22 Dec: past days never change). The
+ *  starter programme's hip adduction had no entry before, so a day before this keeps it as it was: no home version (a
+ *  home day with no kit asked keeps it, so its logged sets still show; one from the kit leaves it out) and not a leg
+ *  lift for the race plans. New and re-run plans, and every day from this one, use the entry. Must not be before the
+ *  day this version reaches people. */
+export const SPORT_EX_FROM = '2026-12-23';
+/** Ids that were in a plan (the starter programme) before they had a library entry. */
+const KNOWN_FROM: Readonly<Record<string, string>> = { adduction: SPORT_EX_FROM };
+/** The library entry as a day saw it: undefined for an id that had no entry yet on day `d` (KNOWN_FROM). With no day,
+ *  as it is now. */
+export function libOn(id: string, d?: string): Readonly<Ex> | undefined {
+  const from = Object.hasOwn(KNOWN_FROM, id) ? KNOWN_FROM[id] : undefined;
+  if (d !== undefined && from !== undefined && d < from) return undefined;
+  return Object.hasOwn(EX, id) ? EX[id] : undefined;
+}
 /** Exercises that need a gym: each has a home version. */
 export const GYM_ONLY: readonly string[] = Object.keys(EX).filter((k) => EX[k]?.home);
 

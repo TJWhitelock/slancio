@@ -1251,7 +1251,14 @@ const needsFor = (sport: AimSport | undefined): readonly RunNeed[] =>
   !sport || sport === 'run' ? RUN_NEEDS : sport === 'team' ? TEAM_NEEDS : sport === 'racket' ? RACKET_NEEDS : CORE;
 /** The trunk work the swap puts in (the week already having either is enough). */
 const SWAP_TRUNK = new Set(['sideplank', 'pallof']);
-function runnerCheck(workouts: Record<string, Workout>, order: readonly string[], o: BuildOpts): void {
+/** `left`: a sport's own work the home kit has nothing for (outward shoulder turns with no dumbbells or bands), for the
+ *  gap lines. */
+function runnerCheck(
+  workouts: Record<string, Workout>,
+  order: readonly string[],
+  o: BuildOpts,
+  left?: Set<Pattern>,
+): void {
   const level = o.level ?? 'some',
     place = o.place ?? 'gym',
     all = (): Tuned[] => order.flatMap((k) => (workouts[k]?.items ?? []) as Tuned[]),
@@ -1284,7 +1291,10 @@ function runnerCheck(workouts: Record<string, Workout>, order: readonly string[]
           })
         : atPlace(place === 'gym' ? inKit(base, o.equip) : base, place),
       e = id ? EXERCISES[id] : undefined;
-    if (!id || !e) continue;
+    if (!id || !e) {
+      if (hk && need.extra) left?.add(pattern as Pattern);
+      continue;
+    }
     // A sport's own work is 2 sets of 10 to 15 wherever it is done (Q11; outward turns light, said in the cue).
     const sc = need.extra
         ? scheme('acc', 2, 'run', level, false, id)
@@ -1410,7 +1420,7 @@ export function buildSplit(id: SplitKey, o: BuildOpts = {}): BuiltSplit | null {
     left = new Set<Pattern>();
   for (const s of def.sessions) workouts[s.key] = sessionWorkout(s, o, left);
   const order = def.sessions.map((s) => s.key);
-  if (o.aim === 'run') runnerCheck(workouts, order, o);
+  if (o.aim === 'run') runnerCheck(workouts, order, o, left);
   tuneSets(workouts, order, def.days, o);
   // A movement left out in one session but done in another isn't missing from the week.
   const done = new Set(order.flatMap((k) => (workouts[k]?.items ?? []).map((e) => EXERCISES[e.id]?.pattern)));

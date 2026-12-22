@@ -89,7 +89,7 @@ const copies = (s: Loose): Loose[] =>
 describe('format 29 carries them for an older app', () => {
   it('the format, and what a format 28 save can’t know', () => {
     expect(FMT).toBe(30);
-    expect(unknownTo('cfg', 28)).toEqual(['goal.6b']);
+    expect(unknownTo('cfg', 28)).toEqual(['goal.6b', 'own.sport']);
   });
   it('a format 28 save of the same goal keeps walk breaks, the recent time and the steps, live and in the history', () => {
     const s = stored({ ...HALF, ...NEW }),
@@ -165,6 +165,7 @@ describe('format 29 carries them for an older app', () => {
   it('a format 29 save is taken as it is: a removal stays removed', () => {
     const s = stored(RIDE),
       o = older(s);
-    expect(carryForward('cfg', o, s, unknownTo('cfg', 29))).toBe(o);
+    // (Format 30's Your own carry looks at a format 29 save too, and leaves it as it is here.)
+    expect(carryForward('cfg', o, s, unknownTo('cfg', 29))).toEqual(o);
   });
 });

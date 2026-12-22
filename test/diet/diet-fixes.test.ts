@@ -273,6 +273,7 @@ describe('#5 an older app’s save keeps what this version owns (carry.ts)', () 
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     // Without carrying, the older save would read as Vegetarian and lose the reminders.
     expect(cleanCfg(old).settings.diet).toBe('vegetarian');

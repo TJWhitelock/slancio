@@ -2,7 +2,7 @@
 // trains the same movement, "Equipment not free?" takes the next one in one tap, and "Home workout today" turns the
 // day's workout into its home version. Each is for that day only (the day's gym log keeps it), with "From now on" to
 // change the plan instead. Pure: the plan is never changed here.
-import { EXERCISES, type HomeKit, type Level, ladderOf, type Place } from './library.ts';
+import { EXERCISES, type HomeKit, type Level, ladderOf, libOn, type Place } from './library.ts';
 import { type Aim, atHome, bwScheme } from './splits.ts';
 import { alternatives } from './trainer.ts';
 import type { Exercise, GymLog } from './types.ts';
@@ -22,16 +22,18 @@ export interface HomeFor {
   level?: Level;
   aim?: Aim;
 }
-/** Home-kit plan section 10: each planned lift's home version from the day's kit (null: nothing in the kit for it). */
+/** Home-kit plan section 10: each planned lift's home version from the day's kit (null: nothing in the kit for it).
+ *  `d`: the day, so a lift with no library entry yet that day is left out, as it was then (libOn). */
 export function homeMap(
   items: readonly Exercise[],
   kit: readonly HomeKit[],
   o: HomeFor = {},
+  d?: string,
 ): Map<string, string | null> {
   const used = new Set<string>(),
     out = new Map<string, string | null>();
   for (const e of items) {
-    const to = atHome(e.id, kit, { level: o.level ?? 'some', used });
+    const to = libOn(e.id, d) ? atHome(e.id, kit, { level: o.level ?? 'some', used }) : null;
     out.set(e.id, to);
     if (to) used.add(to);
   }
@@ -39,15 +41,17 @@ export function homeMap(
 }
 /** A workout's exercises as done on a day: its home version that day, then its own swaps. An exercise that would
  *  become one the workout already has is left out (two rows can share a home version). From the day's kit
- *  (home-kit plan), each takes what the kit allows, with the home version's own reps and rest for bodyweight. */
+ *  (home-kit plan), each takes what the kit allows, with the home version's own reps and rest for bodyweight. `d`:
+ *  the day, so a day before an entry existed reads as it did (libOn; review, 22 Dec). */
 export function asDone(
   items: readonly Exercise[],
   g?: Pick<GymLog, 'swap' | 'home' | 'homeKit'> | null,
   o: HomeFor = {},
+  d?: string,
 ): Exercise[] {
   if (!g?.home && !g?.swap) return items.map((e) => ({ ...e }));
   if (g.home && g.homeKit) {
-    const m = homeMap(items, g.homeKit, o),
+    const m = homeMap(items, g.homeKit, o, d),
       seen = new Set<string>(),
       out: Exercise[] = [];
     for (const e of items) {
@@ -66,7 +70,7 @@ export function asDone(
   const seen = new Set<string>(),
     out: Exercise[] = [];
   for (const e of items) {
-    const home = g.home ? (EXERCISES[e.id]?.home ?? e.id) : e.id,
+    const home = g.home ? (libOn(e.id, d)?.home ?? e.id) : e.id,
       to = g.swap?.[e.id] ?? home,
       x = to === e.id ? { ...e } : asLibrary(e, to);
     if (seen.has(x.id)) continue;
@@ -98,11 +102,12 @@ export function plannedId(
   shown: string,
   items: readonly Exercise[] = [],
   o: HomeFor = {},
+  d?: string,
 ): string {
   const from = Object.entries(g.swap ?? {}).find(([, to]) => to === shown)?.[0];
   if (from) return from;
   if (g.home && g.homeKit)
-    return [...homeMap(items, g.homeKit, o).entries()].find(([, to]) => to === shown)?.[0] ?? shown;
-  if (g.home) return items.find((x) => x.id !== shown && EXERCISES[x.id]?.home === shown)?.id ?? shown;
+    return [...homeMap(items, g.homeKit, o, d).entries()].find(([, to]) => to === shown)?.[0] ?? shown;
+  if (g.home) return items.find((x) => x.id !== shown && libOn(x.id, d)?.home === shown)?.id ?? shown;
   return shown;
 }

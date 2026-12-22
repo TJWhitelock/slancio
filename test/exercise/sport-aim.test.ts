@@ -295,8 +295,17 @@ describe('older apps: the sport is carried when a save from before it drops it',
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
-    expect(unknownTo('cfg', 24)).toEqual(['physio', 'foodPrefs', 'stretchEnd', 'stretchTick', 'goal.more', 'goal.6b']);
+    expect(unknownTo('cfg', 24)).toEqual([
+      'physio',
+      'foodPrefs',
+      'stretchEnd',
+      'stretchTick',
+      'goal.more',
+      'goal.6b',
+      'own.sport',
+    ]);
   });
   const stored = (): Record<string, unknown> => {
     const c = defaultCfg();

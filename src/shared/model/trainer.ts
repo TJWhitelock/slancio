@@ -267,7 +267,8 @@ export interface BuildCtx {
 /** A home plan from the kit (not one from before the kit was asked). */
 const fromKit = (a: Answers): boolean => a.place === 'home' && !!a.kit;
 /** Movements left out at home, as the gap line says them. Leg extensions, flyes and abduction are covered by the one-leg
- *  and push-up work (section 4), so they aren't named. */
+ *  and push-up work (section 4), so they aren't named. Racket sport's outward shoulder turns (the team-racket plan 2.5)
+ *  are named when the kit has neither dumbbells nor bands, where the card has room (with nothing at all it hasn't). */
 const LEFT_WORDS: Partial<Record<Pattern, string>> = {
   lateral: 'side shoulders',
   biceps: 'biceps',
@@ -279,6 +280,7 @@ const LEFT_WORDS: Partial<Record<Pattern, string>> = {
   thrust: 'hip thrusts',
   calf: 'calf raises',
   calfbent: 'calf raises',
+  cuff: 'outward shoulder turns',
 };
 /**
  * The gap lines under a home plan's workouts (section 4 and 8, the approved mockups): facts, each only when true, at

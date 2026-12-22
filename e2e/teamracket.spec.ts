@@ -3,7 +3,9 @@
 // the side lunge and hip adduction for Team, and one day a week's line for Racket at 320px in dark with large text;
 // a Racket plan's Upper A ends with the cable outward turn (start and end pictures only) and Lower A has the Pallof press
 // in the plank's place and the side lunge (a moving figure); a Team plan at home with nothing has the bodyweight side
-// lunge and the side plank. Each test signs in as its own made-up person; the clock is pinned.
+// lunge and the side plank. Review (22 Dec): at home with dumbbells the side-lying outward turn shows start and end
+// pictures; at 65 and over the side lunge holding a support has its own demo. Each test signs in as its own made-up
+// person; the clock is pinned.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import { iso, wkStart } from '../src/shared/model/dates.ts';
 import { chooseSplit } from '../src/shared/model/exerciseplan.ts';
@@ -55,8 +57,9 @@ async function phone(
   return page;
 }
 /** A plan on a ready-made split for a sport, built as set-up builds it (gym blocks only on the split's days). */
-function plan(id: SplitKey, sport: AimSport, at: Date, home?: HomeKit[]): string {
+function plan(id: SplitKey, sport: AimSport, at: Date, home?: HomeKit[], born?: string): string {
   return fixturePlan(at, (c) => {
+    if (born) c.settings.born = born;
     const days = [...SPLITS[id].weekdays];
     for (const d of [0, 1, 2, 3, 4, 5, 6])
       if (!days.includes(d)) c.schedule[d] = (c.schedule[d] ?? []).filter((b) => b.kind !== 'gym');
@@ -302,5 +305,62 @@ test('Team sport at home with nothing: Full body A has the bodyweight side lunge
   await page.getByRole('button', { name: 'How to do it: Side lunge (per leg)' }).click();
   await expect(sheet(page).getByRole('img', { name: 'Side lunge (per leg): one rep, start to finish' })).toBeVisible();
   await expect(sheet(page).getByText('Feet wide, toes forward, hands together at your chest.')).toBeVisible();
+  await page.context().close();
+});
+
+test('Racket sport at home with dumbbells, Upper A: the side-lying outward turn, as start and end pictures only', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'racketdber@example.com', {
+    at: MON,
+    text: plan('ul4', 'racket', MON, ['dumbbells']),
+  });
+  await toWorkout(page);
+  await expect(page.locator('.wbar .mid b')).toHaveText('Upper A');
+  const name = 'Side-lying dumbbell external rotation (per arm)';
+  const rows = upNext(page).getByRole('button');
+  await expect(rows.last()).toHaveAccessibleName(new RegExp(`^\\d+\\. ${name.replace(/[()]/g, '\\$&')}$`));
+  await rows.last().click();
+  await page.getByRole('button', { name: `How to do it: ${name}` }).click();
+  const s = sheet(page);
+  await expect(s.getByRole('group', { name: `${name}: start and end positions` })).toBeVisible();
+  await expect(s.locator('figcaption')).toHaveText(['Start', 'End']);
+  await expect(s.getByRole('button', { name: /^(Play|Pause)$/ })).toHaveCount(0);
+  await expect(s.getByText('There’s no drawing for this exercise yet.')).toHaveCount(0);
+  await expect(
+    s.getByText('Lie on your side, top elbow bent to a right angle and resting on your side.'),
+  ).toBeVisible();
+  await big(s);
+  await settle(page);
+  await s.screenshot({ path: `${SHOTS}/11-demo-side-lying-er.png` });
+  await page.context().close();
+});
+
+test('65 and over at home with nothing, Team sport: the side lunge holding a support has its own demo', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'teamsidesup@example.com', {
+    at: MON,
+    text: plan('fb3', 'team', MON, [], '1955-03'),
+  });
+  await toWorkout(page);
+  await expect(page.locator('.wbar .mid b')).toHaveText('Full body A');
+  const name = 'Side lunge, holding a support (per leg)';
+  await upNext(page)
+    .getByRole('button', { name: new RegExp(`\\. ${name.replace(/[(),]/g, '\\$&')}$`) })
+    .click();
+  await page.getByRole('button', { name: `How to do it: ${name}` }).click();
+  const s = sheet(page);
+  await expect(s.getByRole('img', { name: `${name}: one rep, start to finish` })).toBeVisible();
+  await expect(s.getByText('Feet wide, toes forward. Hold a sturdy chair or a wall in front of you.')).toBeVisible();
+  await expect(s).not.toContainText('hands together at your chest');
+  await big(s);
+  await s.getByRole('button', { name: 'Pause' }).click();
+  await settle(page);
+  await s.screenshot({ path: `${SHOTS}/12-demo-side-lunge-support.png` });
   await page.context().close();
 });

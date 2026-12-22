@@ -242,6 +242,7 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     expect(unknownTo('cfg', 4)).toEqual([
       'studyPlans',
@@ -280,6 +281,7 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     expect(unknownTo('cfg', 5)).toEqual([
       'diet',
@@ -315,6 +317,7 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     // Phase L2: a save from the L4–L6 build can't know the name or the set-up state.
     expect(unknownTo('cfg', 6)).toEqual([
@@ -348,6 +351,7 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     // Phase L3: one from the L2 build can't know the work hours, or set-up's food (screens r1 S2).
     expect(unknownTo('cfg', 7)).toEqual([
@@ -379,6 +383,7 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     // The first run's follow-ups: one from the L3 build doesn't date the set-up.
     expect(unknownTo('cfg', 8)).toEqual([
@@ -408,6 +413,7 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     // The last name (15 Dec): its own format, as a format 9 build may be on staging.
     expect(unknownTo('cfg', 9)).toEqual([
@@ -436,6 +442,7 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     // Format 11: your own colour (15 Dec).
     expect(unknownTo('cfg', 10)).toEqual([
@@ -463,6 +470,7 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     // Format 12: sex, from About you (15 Dec).
     expect(unknownTo('cfg', 11)).toEqual([
@@ -489,6 +497,7 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     expect(unknownTo('cfg', 12)).toEqual([
       'festive',
@@ -513,6 +522,7 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     expect(unknownTo('cfg', 13)).toEqual([
       'units',
@@ -536,6 +546,7 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     expect(unknownTo('cfg', 14)).toEqual([
       'units',
@@ -558,6 +569,7 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     // Format 16: Settings → Units (16 Dec).
     expect(unknownTo('cfg', 15)).toEqual([
@@ -580,6 +592,7 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     // Format 17: the calorie calculator's kept answers (17 Dec).
     expect(unknownTo('cfg', 16)).toEqual([
@@ -601,6 +614,7 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     // Format 18: the month and year of birth (17 Dec).
     expect(unknownTo('cfg', 17)).toEqual([
@@ -621,6 +635,7 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     // Format 19: Hide numbers (17 Dec).
     expect(unknownTo('cfg', 18)).toEqual([
@@ -640,6 +655,7 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     // Format 20: paused study plans (17 Dec).
     expect(unknownTo('cfg', 19)).toEqual([
@@ -658,6 +674,7 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     expect(unknownTo('cfg', 20)).toEqual([
       'studyMonth',
@@ -674,6 +691,7 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     expect(unknownTo('cfg', 21)).toEqual([
       'macroBy',
@@ -689,6 +707,7 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     // Format 22: tracking macros meal by meal (18 Dec).
     expect(unknownTo('cfg', 22)).toEqual([
@@ -704,6 +723,7 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     // Format 23: the "Your health" answers (20 Dec).
     expect(unknownTo('cfg', 23)).toEqual([
@@ -718,20 +738,36 @@ describe('format numbers (carry.ts)', () => {
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
     // Format 24: the sport of "Help with a sport" (21 Dec).
-    expect(unknownTo('cfg', 24)).toEqual(['physio', 'foodPrefs', 'stretchEnd', 'stretchTick', 'goal.more', 'goal.6b']);
+    expect(unknownTo('cfg', 24)).toEqual([
+      'physio',
+      'foodPrefs',
+      'stretchEnd',
+      'stretchTick',
+      'goal.more',
+      'goal.6b',
+      'own.sport',
+    ]);
     // Format 25: the physio list (21 Dec).
-    expect(unknownTo('cfg', 25)).toEqual(['foodPrefs', 'stretchEnd', 'stretchTick', 'goal.more', 'goal.6b']);
+    expect(unknownTo('cfg', 25)).toEqual([
+      'foodPrefs',
+      'stretchEnd',
+      'stretchTick',
+      'goal.more',
+      'goal.6b',
+      'own.sport',
+    ]);
     // Format 26: Meal preferences for recipes (21 Dec; 25 is the physio list's, on main); 27 the stretch step's size
     // and tick answer (yoga batch C).
-    expect(unknownTo('cfg', 26)).toEqual(['stretchEnd', 'stretchTick', 'goal.more', 'goal.6b']);
+    expect(unknownTo('cfg', 26)).toEqual(['stretchEnd', 'stretchTick', 'goal.more', 'goal.6b', 'own.sport']);
     // Format 28: race plans 6a's goal parts (gym days, lined-up easier weeks, leg exercises for after the race,
     // lighter weeks).
-    expect(unknownTo('cfg', 27)).toEqual(['goal.more', 'goal.6b']);
+    expect(unknownTo('cfg', 27)).toEqual(['goal.more', 'goal.6b', 'own.sport']);
     // Format 29: race plans 6b (walk breaks, a recent time, the marathon's long run, steps, ride and swim goals).
-    expect(unknownTo('cfg', 28)).toEqual(['goal.6b']);
-    expect(unknownTo('cfg', 29)).toEqual([]);
+    expect(unknownTo('cfg', 28)).toEqual(['goal.6b', 'own.sport']);
+    expect(unknownTo('cfg', 29)).toEqual(['own.sport']);
     expect(unknownTo('m-2026-12', 0)).toEqual([
       'skip.plan',
       'set.t',
@@ -816,8 +852,9 @@ describe('format numbers (carry.ts)', () => {
     // (race plans 6a: format 28).
     expect(needsStored('cfg', 27)).toBe(true);
     expect(needsStored('cfg', 28)).toBe(true);
-    // (race plans 6b: format 29).
-    expect(needsStored('cfg', 29)).toBe(false);
+    // (race plans 6b: format 29; Team and Racket sport's Your own: format 30).
+    expect(needsStored('cfg', 29)).toBe(true);
+    expect(needsStored('cfg', 30)).toBe(false);
   });
   it('the ledger’s parts come with their keys: frozen days keep the exercise plan and which exam it was', () => {
     const c = account() as DatedCfg;
