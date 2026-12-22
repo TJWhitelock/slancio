@@ -66,6 +66,13 @@
 //   parts are (a change it makes on a new date has no stored twin, so its copy reads the stored plan). A ride or swim goal (6b's new distances) is unknown to an older
 //   app's cleanGoal, which deletes it: a save below 29 with no goal gets the stored ride or swim goal back whole, on
 //   the plan and in each dated change's copy, so it never loses one it couldn't show.
+// - 30: Team and Racket sport's exercises (22 Dec): the side lunges, hip adduction and the side-lying raise, the cable
+//   Pallof press and the outward shoulder turns are new to the library. An older app's cleaning keeps a day's "this
+//   day only" swap only to an id it knows (validate.ts), so its save would drop a swap to one of them: such a swap is
+//   put back as format 24's swaps to the home kit are (`gym.swap.sport`, SPORT_IDS). Its cleanOwn (ownsplit.ts) drops
+//   them from "Your own" the same way (its workouts keep any id): a Your own saved back as the stored one with exactly
+//   those exercises taken out gets the stored one back (`own.sport`, review 22 Dec). Nothing new is stored on the
+//   plan. (The food model's next change takes 31.)
 //
 // A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
 // against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently
@@ -97,7 +104,7 @@ import type { Cfg } from './types.ts';
 import { cleanCfg, cleanDoc, cleanSetup } from './validate.ts';
 
 /** The format this version writes with every save (and with this phone's copy of each document). */
-export const FMT = 29;
+export const FMT = 30;
 /** The formats that introduced what is carried. */
 export const FMT_I = 1,
   FMT_L4 = 4,
@@ -128,7 +135,9 @@ export const FMT_I = 1,
   // Race plans 6a: the goal's gym days, lined-up easier weeks, leg exercises for after the race and lighter weeks.
   FMT_GOAL = 28,
   // Race plans 6b: walk breaks, a recent time, the marathon's long run, steps in hard sessions, ride and swim goals.
-  FMT_6B = 29;
+  FMT_6B = 29,
+  // Team and Racket sport: a day's swap to one of the library's new exercises.
+  FMT_TEAM = 30;
 /** The highest format a save may claim (anything above is junk, read as no format). */
 const FMT_MAX = 1000;
 
@@ -224,6 +233,8 @@ export const OWNED_ITEMS: readonly { k: string; since: number }[] = [
   { k: 'goal.more', since: FMT_GOAL },
   // Race plans 6b (format 29): Goal.wr, recent and top, a ride or swim goal, and CardioPlan.steps.
   { k: 'goal.6b', since: FMT_6B },
+  // Team and Racket sport (format 30): Your own's exercises new to the library, which an older app's cleanOwn drops.
+  { k: 'own.sport', since: FMT_TEAM },
 ];
 /** Fields of a logged meal later versions own: kept when the same meal is saved again without them. */
 export const OWNED_MEAL: readonly { k: string; since: number }[] = [
@@ -247,7 +258,23 @@ export const OWNED_DAY: readonly { k: string; since: number }[] = [
   { k: 'gym.homeKit', since: FMT_KIT },
   { k: 'gym.swap', since: FMT_KIT },
   { k: 'px', since: FMT_PHYSIO },
+  { k: 'gym.swap.sport', since: FMT_TEAM },
 ];
+/** The exercises format 30 added to the library (Team and Racket sport, 22 Dec). An app before it drops a day's swap
+ *  to one of them when it saves (its cleaning keeps only ids it knows), so the stored swap is put back. sidesup and
+ *  bander are home only, so format 24's own carry covers their swaps from older saves too. Its cleanOwn drops them
+ *  from Your own the same way (`own.sport`). */
+const SPORT_IDS: ReadonlySet<string> = new Set([
+  'gobletside',
+  'bwside',
+  'sidesup',
+  'adduction',
+  'sideadd',
+  'pallof',
+  'cableer',
+  'dber',
+  'bander',
+]);
 /** The most one carried value may take (well above what any of them needs). */
 export const MAX_CARRY_BYTES = 50_000;
 
@@ -537,6 +564,17 @@ function carryItems(out: Obj & { settings: Obj }, stored: Obj, keys: readonly st
   // Race plans 6b (format 29): the same, for walk breaks, a recent time, the marathon's long run and the steps in hard
   // sessions; and a ride or swim goal the older app deleted, put back whole.
   if (keys.includes('goal.6b')) carryGoal(out, stored, with6b);
+  // Team and Racket sport (format 30, review 22 Dec): "Your own" with one of the library's new exercises. An older
+  // app's cleanOwn (ownsplit.ts) keeps only the ids it knows, so its save drops them from Your own, though its workouts
+  // keep them (cleanWorkouts takes any id). Where the save's Your own is the stored one with exactly those exercises
+  // taken out (the same base, place and days, every other exercise as it was), the stored one is put back whole. One
+  // that app changed is its own: it rebuilt the workouts from what it had, so Your own and the workouts still match.
+  if (keys.includes('own.sport') && isObj(out.exercise) && isObj(stored.exercise)) {
+    const a = out.exercise.own,
+      b = stored.exercise.own;
+    if (isObj(a) && isObj(b) && small(b) && stable(a) !== stable(b) && stable(a) === stable(withoutSport(b)))
+      out.exercise = { ...out.exercise, own: copy(b) };
+  }
   if (keys.includes('exercise.rest') && isObj(out.workouts) && isObj(stored.workouts)) {
     const ws = (out.workouts = { ...out.workouts });
     for (const [k, w] of Object.entries(ws)) {
@@ -575,6 +613,17 @@ function carryItems(out: Obj & { settings: Obj }, stored: Obj, keys: readonly st
   }
 }
 
+/** A stored Your own as an older app's cleanOwn leaves it: each day without the exercises format 30 added (SPORT_IDS). */
+const withoutSport = (own: Obj): Obj => ({
+  ...own,
+  days: Array.isArray(own.days)
+    ? own.days.map((d) =>
+        isObj(d) && Array.isArray(d.items)
+          ? { ...d, items: d.items.filter((e) => !(isObj(e) && typeof e.id === 'string' && SPORT_IDS.has(e.id))) }
+          : d,
+      )
+    : own.days,
+});
 /** Each workout's exercises, by id in order (the home kit's split.kit: the plan as built is still there). */
 const exerciseIds = (ws: unknown): Record<string, unknown[]> =>
   isObj(ws)
@@ -772,10 +821,16 @@ function carryMonth(incoming: Obj, stored: Obj, keys: readonly string[]): Obj {
     }
     // A swap to an exercise from the kit (one an older app doesn't know): put back where the save has no swap of its
     // own for that exercise.
-    if (has('gym.swap') && sameGym && isObj(day.gym) && isObj(was.gym) && isObj(was.gym.swap)) {
+    // Format 30: likewise a swap to one of Team and Racket sport's exercises (SPORT_IDS).
+    const kitSwap = has('gym.swap'),
+      sportSwap = has('gym.swap.sport');
+    if ((kitSwap || sportSwap) && sameGym && isObj(day.gym) && isObj(was.gym) && isObj(was.gym.swap)) {
       const own = isObj(day.gym.swap) ? day.gym.swap : {},
         add = Object.entries(was.gym.swap).filter(
-          ([k, to]) => !Object.hasOwn(own, k) && typeof to === 'string' && EXERCISES[to]?.hk === true,
+          ([k, to]) =>
+            !Object.hasOwn(own, k) &&
+            typeof to === 'string' &&
+            ((kitSwap && EXERCISES[to]?.hk === true) || (sportSwap && SPORT_IDS.has(to))),
         );
       if (add.length) {
         const g = (edit(d).gym as Obj | undefined) ?? day.gym;

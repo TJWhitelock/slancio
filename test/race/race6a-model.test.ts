@@ -66,10 +66,10 @@ function older(s: Loose): Loose {
 
 describe('format 28 carries them for an older app', () => {
   it('the format, and what a format 27 save can’t know', () => {
-    expect(FMT).toBe(29);
-    expect(unknownTo('cfg', 27)).toEqual(['goal.more', 'goal.6b']);
-    expect(unknownTo('cfg', 28)).toEqual(['goal.6b']);
-    expect(unknownTo('cfg', 29)).toEqual([]);
+    expect(FMT).toBe(30);
+    expect(unknownTo('cfg', 27)).toEqual(['goal.more', 'goal.6b', 'own.sport']);
+    expect(unknownTo('cfg', 28)).toEqual(['goal.6b', 'own.sport']);
+    expect(unknownTo('cfg', 29)).toEqual(['own.sport']);
   });
   it('the fixture has them live and in the history', () => {
     const s = stored();

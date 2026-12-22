@@ -100,7 +100,7 @@ log) and `GET /api/recipes/:code`. Each reads the live import through the pointe
 | `skip` | Blocks skipped today, or moved (`to` is the day it moved to) |
 | `meals`, `pick` | Meals eaten, and which planned option was chosen |
 | `food`, `mfp` | Extra food, and totals copied from MyFitnessPal (these replace the estimates) |
-| `gym` | The session chosen (`choice`: a workout key, `pilates` for the class, or `none` for a rest day), `done`, and each set's weight `w`, reps done `r`, or planned reps `pr` |
+| `gym` | The session chosen (`choice`: a workout key, `pilates` for the class, or `none` for a rest day), `done`, and each set's weight `w`, reps done `r`, or planned reps `pr`; `swap`: that day's swaps, by library id. A swap to one of Team and Racket sport's exercises (format 30: the side lunges, hip adduction and the side-lying raise, the cable Pallof press, the outward shoulder turns) is put back when an older app's save drops it (and so is one in the plan's Your own, `exercise.own`, saved back with only those taken out) |
 | `off`, `period`, `w`, `brisk`, `hab` | Day off, period, weight in kg, brisk minutes, habits ticked |
 
 Stored field names are short and some are historical (`pilates` is the class, whatever it is called;

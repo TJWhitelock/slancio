@@ -121,7 +121,7 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
     [pick, setPick] = useState('');
   if (!g || !e) return <Gone />;
   // Swaps (owner, 18 Dec 23:08): from the planned exercise, at the gym or at home as today is done.
-  const planned = plannedId(g, e.id, cfg().workouts[g.choice]?.items, homeForDay(g)),
+  const planned = plannedId(g, e.id, cfg().workouts[g.choice]?.items, homeForDay(g), ui.date),
     place = g.home || cfg().settings.progPlace === 'home' ? 'home' : 'gym',
     ids = all.map((x) => x.id),
     kit = place === 'home' ? (g.home ? g.homeKit : kitNow()) : undefined,

@@ -106,7 +106,7 @@ describe('Q9 and Q11: the shared core for every sport; the bent-knee calf raise 
       for (const o of combos('run'))
         expect(buildSplit(id, { ...o, sport: 'run' }), `${id} ${JSON.stringify(o)}`).toEqual(buildSplit(id, o));
   });
-  it('Cycling, Team sport, Racket sport and Something else: no bent-knee calf raise added, nothing else changed', () => {
+  it('Cycling, Team sport, Racket sport and Something else: no bent-knee calf raise added; Cycling and Something else change nothing else', () => {
     for (const sport of ['cycle', 'team', 'racket', 'other'] as const)
       for (const id of SPLIT_KEYS)
         for (const o of combos(sport)) {
@@ -130,7 +130,19 @@ describe('Q9 and Q11: the shared core for every sport; the bent-knee calf raise 
               [...core(run)].filter((p) => !core(b).has(p)),
               at,
             ).toEqual(['calf']);
-          else expect(core(b), at).toEqual(core(run));
+          // Team and Racket sport add their own work (22 Dec, the team-racket plan): side lunges, inner-thigh work and
+          // outward shoulder turns, beside Running's core (team-racket.test.ts has the rest). The weekly cap can then
+          // take out an accessory for the same muscle (a leg extension at New), as it does for every aim.
+          else if (sport === 'team' || sport === 'racket') {
+            for (const p of ['squat', 'hinge', 'single', 'calf'] as const)
+              if (core(run).has(p)) expect(core(b).has(p), `${at} ${p}`).toBe(true);
+            expect(
+              [...core(b)]
+                .filter((p) => !core(run).has(p))
+                .every((p) => ['sideways', 'adduct', 'cuff'].includes(p ?? '')),
+              at,
+            ).toBe(true);
+          } else expect(core(b), at).toEqual(core(run));
           const heavy = (x: ReturnType<typeof buildSplit>) =>
             x?.order.flatMap((k) =>
               (x.workouts[k]?.items ?? []).filter((e) => e.lo === 5 && e.hi === 8).map((e) => e.id),
@@ -194,27 +206,28 @@ describe('"Which sport?": each line names only kinds of exercise its sport\'s pl
     { place: 'home', kit: ['dumbbells'] },
     { place: 'home', kit: [...HOME_KITS] },
   ];
-  const builds = (sport: AimSport): string[][] =>
+  const builds = (sport: AimSport, skip: readonly string[] = []): string[][] =>
     places.flatMap((pl) =>
       (['new', 'back', 'some', 'experienced'] as const).flatMap((level) =>
-        SPLIT_KEYS.map((id) =>
+        SPLIT_KEYS.filter((id) => !skip.includes(id)).map((id) =>
           ids(buildSplit(id, { aim: 'run', level, ...pl, ...(sport === 'run' ? {} : { sport }) })).map(
             (e) => EXERCISES[e]?.pattern ?? '',
           ),
         ),
       ),
     );
-  it('the Team and Racket sport lines are the shared core, as Cycling', () => {
+  it('the Team and Racket sport lines name their own work (22 Dec, the team-racket plan), never a turn or a twist', () => {
     const meta = (v: AimSport) => SPORT_CHOICES.find((c) => c.v === v)?.meta;
     expect(meta('team')).toBe(SUB.team);
     expect(meta('racket')).toBe(SUB.racket);
-    expect(meta('team')).toBe(meta('cycle'));
-    expect(meta('racket')).toBe(meta('cycle'));
-    expect(SPORT_CHOICES.map((c) => c.meta).join(' ')).not.toMatch(/hamstring|inner-thigh|side-to-side|shoulder|trunk/);
+    expect(meta('team')).toMatch(/hamstring, inner-thigh and side-to-side/);
+    expect(meta('racket')).toMatch(/shoulder, trunk and side-to-side/);
+    expect(meta('cycle')).not.toMatch(/hamstring|inner-thigh|side-to-side|shoulder|trunk/);
   });
-  it('every kind of exercise a line names is in every plan built for that sport', () => {
+  it('every kind of exercise a line names is in every plan built for that sport (one day a week: its card says so)', () => {
     for (const c of SPORT_CHOICES) {
-      const plans = builds(c.v);
+      const own = c.v === 'team' || c.v === 'racket',
+        plans = builds(c.v, own ? ['fb1'] : []);
       expect(plans.length).toBeGreaterThan(0);
       for (const [kind, needs] of KINDS) {
         if (!kind.test(c.meta)) continue;
@@ -226,6 +239,23 @@ describe('"Which sport?": each line names only kinds of exercise its sport\'s pl
             ).toBe(true);
       }
     }
+  });
+  it('one day a week for Team or Racket sport: its card says it has room for the shared leg work only', () => {
+    const LINE = 'One day a week has room for the shared leg work only.';
+    for (const sport of ['team', 'racket'] as const)
+      for (const pl of places) {
+        const r = recommend(cleanAnswers({ days: 1, aim: 'run', sport, level: 'some', ...pl }));
+        expect(r.cards.find((x) => x.id === 'fb1')?.sportNote, `${sport} ${JSON.stringify(pl)}`).toBe(LINE);
+        for (const x of r.cards.filter((y) => y.id !== 'fb1')) expect(x.sportNote, x.id).toBeUndefined();
+      }
+    for (const sport of ['run', 'cycle', 'other'] as const)
+      expect(
+        recommend(cleanAnswers({ days: 1, aim: 'run', sport, level: 'some' })).cards.find((x) => x.id === 'fb1')
+          ?.sportNote,
+      ).toBeUndefined();
+    expect(
+      recommend(cleanAnswers({ days: 1, level: 'some' })).cards.find((x) => x.id === 'fb1')?.sportNote,
+    ).toBeUndefined();
   });
 });
 
@@ -252,7 +282,7 @@ describe('Q7: legs the day after a match get the soft note a long run gets (neve
 describe('older apps: the sport is carried when a save from before it drops it', () => {
   it('a format of its own', () => {
     // 25 is the physio list's, 26 Meal preferences for recipes', 27 the stretch step's and 28 race plans 6a's (21 Dec).
-    expect(FMT).toBe(29);
+    expect(FMT).toBe(30);
     expect(unknownTo('cfg', 23)).toEqual([
       'homeKit',
       'homeDbMax',
@@ -265,8 +295,17 @@ describe('older apps: the sport is carried when a save from before it drops it',
       'split.kit',
       'goal.more',
       'goal.6b',
+      'own.sport',
     ]);
-    expect(unknownTo('cfg', 24)).toEqual(['physio', 'foodPrefs', 'stretchEnd', 'stretchTick', 'goal.more', 'goal.6b']);
+    expect(unknownTo('cfg', 24)).toEqual([
+      'physio',
+      'foodPrefs',
+      'stretchEnd',
+      'stretchTick',
+      'goal.more',
+      'goal.6b',
+      'own.sport',
+    ]);
   });
   const stored = (): Record<string, unknown> => {
     const c = defaultCfg();
@@ -377,9 +416,9 @@ const aimPage = (d: F.ExDraft): string => {
 const SUB = {
   run: 'General fitness reps, heavier sets on one or two leg lifts, calf raises',
   cycle: 'General fitness reps, heavier sets on one or two leg lifts',
-  // Team and Racket sport say only what is built: the shared core, as Cycling (owner, 21 Dec: honest sub-lines now).
-  team: 'General fitness reps, heavier sets on one or two leg lifts',
-  racket: 'General fitness reps, heavier sets on one or two leg lifts',
+  // Team and Racket sport name their own work once it is built (22 Dec, the team-racket plan 2.2).
+  team: 'General fitness reps, heavier sets on one or two leg lifts, plus hamstring, inner-thigh and side-to-side work',
+  racket: 'General fitness reps, heavier sets on one or two leg lifts, plus shoulder, trunk and side-to-side work',
   other: 'General fitness reps, heavier sets on one or two leg lifts. Not tailored to one sport.',
 };
 
@@ -530,6 +569,7 @@ describe('wording: no performance or injury claim, none of the banned words, not
       'Choose your sport',
       'During a season, one gym session a week is often enough to hold on to the strength you’ve built, as long as the weights stay heavy.',
       'Sunday follows the football',
+      'One day a week has room for the shared leg work only.',
     ].join(' ');
     expect(said).not.toMatch(
       /\bsafe(r|ly)?\b|injur|prevent|protect|missed|nudge|heart-healthy|couch to 5k|faster|power|perform|recover|match ready|tennis elbow|groin|knee pain|keeps your strength/i,

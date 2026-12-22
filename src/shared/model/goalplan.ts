@@ -757,7 +757,8 @@ export function lastLegsDay(g: Goal | undefined | null, legsWeekdays: readonly n
 export const waitsForRace = (g: Goal | undefined | null, d: string, workout: string, id: string): boolean =>
   !!g?.date && d <= g.date && !!g.later?.includes(`${workout}:${id}`);
 /** Leg lifts (#26): squats, hinges, hip thrusts, single-leg work, knee and hip machines, calves (straight and bent
- *  knee). */
+ *  knee), and Team and Racket sport's side lunges and inner-thigh work (22 Dec), so a leg cut-off before an event and
+ *  the lighter weeks include them. */
 export const LEG_PATTERNS: ReadonlySet<string> = new Set([
   'squat',
   'hinge',
@@ -768,6 +769,8 @@ export const LEG_PATTERNS: ReadonlySet<string> = new Set([
   'abduct',
   'calf',
   'calfbent',
+  'sideways',
+  'adduct',
 ]);
 
 /** What the date check says (§2.13), and the choices when it's short (nothing picked). */

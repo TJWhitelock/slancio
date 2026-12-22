@@ -140,6 +140,8 @@ export interface SplitCard {
   heavier?: string;
   /** From the home kit (section 4): what the kit can't give, as facts, at most three. */
   gaps?: string[];
+  /** Team or Racket sport on one day a week (the team-racket plan Q3): the sport's own work has no room. */
+  sportNote?: string;
 }
 export interface Recommendation {
   pick: SplitId;
@@ -265,7 +267,8 @@ export interface BuildCtx {
 /** A home plan from the kit (not one from before the kit was asked). */
 const fromKit = (a: Answers): boolean => a.place === 'home' && !!a.kit;
 /** Movements left out at home, as the gap line says them. Leg extensions, flyes and abduction are covered by the one-leg
- *  and push-up work (section 4), so they aren't named. */
+ *  and push-up work (section 4), so they aren't named. Racket sport's outward shoulder turns (the team-racket plan 2.5)
+ *  are named when the kit has neither dumbbells nor bands, where the card has room (with nothing at all it hasn't). */
 const LEFT_WORDS: Partial<Record<Pattern, string>> = {
   lateral: 'side shoulders',
   biceps: 'biceps',
@@ -277,6 +280,7 @@ const LEFT_WORDS: Partial<Record<Pattern, string>> = {
   thrust: 'hip thrusts',
   calf: 'calf raises',
   calfbent: 'calf raises',
+  cuff: 'outward shoulder turns',
 };
 /**
  * The gap lines under a home plan's workouts (section 4 and 8, the approved mockups): facts, each only when true, at
@@ -339,6 +343,8 @@ function card(id: SplitId, a: Answers, ctx: BuildCtx = {}): SplitCard {
     harder = fromKit(a)
       ? [...new Set(ws.flatMap((w) => w.items.filter((e) => e.lo === 6 && e.hi === 10).map((e) => e.n)))]
       : [];
+  if (id === 'fb1' && a.aim === 'run' && (a.sport === 'team' || a.sport === 'racket'))
+    out.sportNote = 'One day a week has room for the shared leg work only.';
   if (a.aim === 'run' && heavy.length) out.heavier = `Heavier sets of 5 to 8 reps: ${list(heavy)}.`;
   else if (a.aim === 'run' && harder.length) out.heavier = `Harder sets of 6 to 10 reps: ${list(harder)}.`;
   if (id === 'own') out.notes.push('Start from a ready-made split, then add, remove and move exercises and days.');
@@ -387,9 +393,18 @@ function honestLine(id: SplitKey, built: NonNullable<ReturnType<typeof buildSpli
 export const SPORT_CHOICES: readonly { v: AimSport; l: string; meta: string }[] = [
   { v: 'run', l: 'Running', meta: 'General fitness reps, heavier sets on one or two leg lifts, calf raises' },
   { v: 'cycle', l: 'Cycling', meta: 'General fitness reps, heavier sets on one or two leg lifts' },
-  // Team and Racket sport say only what the plan builds, the shared core (owner, 21 Dec): their own work waits (Q11).
-  { v: 'team', l: 'Team sport', meta: 'General fitness reps, heavier sets on one or two leg lifts' },
-  { v: 'racket', l: 'Racket sport', meta: 'General fitness reps, heavier sets on one or two leg lifts' },
+  // Team and Racket sport name their own work now it is built (22 Dec, the team-racket plan 2.2: the research's
+  // fact-checked wording). Every kind named is in every plan for that sport but one day a week, whose card says so.
+  {
+    v: 'team',
+    l: 'Team sport',
+    meta: 'General fitness reps, heavier sets on one or two leg lifts, plus hamstring, inner-thigh and side-to-side work',
+  },
+  {
+    v: 'racket',
+    l: 'Racket sport',
+    meta: 'General fitness reps, heavier sets on one or two leg lifts, plus shoulder, trunk and side-to-side work',
+  },
   {
     v: 'other',
     l: 'Something else',

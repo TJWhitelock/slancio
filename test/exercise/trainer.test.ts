@@ -306,7 +306,8 @@ describe('alternatives: the same movement pattern, and the home twin (fix 8, 18 
     expect(alternatives('squat')[0]?.id).toBe('gobletsquat');
   });
   it('an exercise not in the library gives none; every library one has at least one', () => {
-    expect(alternatives('deadbug').map((x) => x.id)).toEqual(['plank', 'sideplank']);
+    // The cable Pallof press (Team and Racket sport, 22 Dec) is trunk work too, after the bodyweight ones.
+    expect(alternatives('deadbug').map((x) => x.id)).toEqual(['plank', 'sideplank', 'pallof']);
     expect(alternatives('nothing-like-this')).toEqual([]);
     for (const id of Object.keys(EXERCISES)) expect(alternatives(id).length, id).toBeGreaterThan(0);
   });

@@ -102,6 +102,8 @@ export function SplitFacts({
       <p className="m0">
         <b>Room for cardio:</b> {c.cardio.charAt(0).toLowerCase() + c.cardio.slice(1)}
       </p>
+      {/* Team or Racket sport on one day a week (the team-racket plan Q3): the sport's own work has no room. */}
+      {c.sportNote ? <p className="m0">{c.sportNote}</p> : null}
       {c.workouts.length ? (
         <ul className="spwork">
           {c.workouts.map((w) => (

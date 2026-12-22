@@ -25,6 +25,10 @@ export interface Demo {
   feel: string;
   /** A position held rather than moved through (the plank). */
   hold?: boolean;
+  /** Always shown as its start and end pictures, never played (Team and Racket sport's outward turns, 22 Dec): a turn
+   *  of the forearm passes end-on mid-rep, which the figure can't draw without the forearm shrinking. The side-lying
+   *  one is drawn lying from the side, the shoulders and hips one behind the other (the figure has no side-lying view). */
+  still?: true;
   /** Two or three points that matter most. */
   points: string[];
 }
@@ -606,9 +610,217 @@ const DEMOS: Record<string, Demo> = {
       'Stand tall by driving your hips forward.',
     ],
   },
+  // Team and Racket sport (22 Dec, the team-racket plan 2.3): the side lunge from the front, feet fixed wide, the hips
+  // going down and to one side; the outward shoulder turns as start and end only (`still`), the elbows set directly
+  // (the turning one pinned at the side). No drawing for the Pallof press (the cable crosses the line of sight), the side
+  // plank or the side-lying raise (seen from the front, the stacked shoulders and hips don't read).
+  gobletside: {
+    view: 'front',
+    a: {
+      hip: [50, 56],
+      t: 0,
+      hand: [8, 10],
+      hand2: [-8, 10],
+      foot: [30, 90],
+      foot2: [70, 90],
+      elbowDir: [-1, 1],
+      elbowDir2: [1, 1],
+      kneeDir: [-1, 0],
+      kneeDir2: [1, 0],
+    },
+    b: {
+      hip: [37, 68],
+      t: 4,
+      hand: [8, 10],
+      hand2: [-8, 10],
+      foot: [30, 90],
+      foot2: [70, 90],
+      elbowDir: [-1, 1],
+      elbowDir2: [1, 1],
+      kneeDir: [-1, 0],
+      kneeDir2: [1, 0],
+    },
+    props: [{ k: 'weight', at: 'hand', r: 4, off: [-1, -1] }],
+    feel: 'The thigh and glute of the bent leg, and the inside of the straight one.',
+    points: [
+      'Feet wide, toes forward, the weight held at your chest.',
+      'Sit back and down over one foot, that knee in line with your toes; the other leg stays straight.',
+      'Push through the bent leg to come back to the middle.',
+    ],
+  },
+  bwside: {
+    view: 'front',
+    a: {
+      hip: [50, 56],
+      t: 0,
+      hand: [8, 10],
+      hand2: [-8, 10],
+      foot: [30, 90],
+      foot2: [70, 90],
+      elbowDir: [-1, 1],
+      elbowDir2: [1, 1],
+      kneeDir: [-1, 0],
+      kneeDir2: [1, 0],
+    },
+    b: {
+      hip: [37, 68],
+      t: 4,
+      hand: [8, 10],
+      hand2: [-8, 10],
+      foot: [30, 90],
+      foot2: [70, 90],
+      elbowDir: [-1, 1],
+      elbowDir2: [1, 1],
+      kneeDir: [-1, 0],
+      kneeDir2: [1, 0],
+    },
+    props: [],
+    feel: 'The thigh and glute of the bent leg, and the inside of the straight one.',
+    points: [
+      'Feet wide, toes forward, hands together at your chest.',
+      'Sit back and down over one foot, that knee in line with your toes; the other leg stays straight.',
+      'Push through the bent leg to come back to the middle.',
+    ],
+  },
+  // Holding a support (review, 22 Dec): its own demo, so it says what its cue says. Both hands rest on a chair back drawn
+  // in front, start and end.
+  sidesup: {
+    view: 'front',
+    a: {
+      hip: [50, 56],
+      t: 0,
+      hand: [2, 26],
+      hand2: [-2, 26],
+      foot: [30, 90],
+      foot2: [70, 90],
+      elbowDir: [-1, 0],
+      elbowDir2: [1, 0],
+      kneeDir: [-1, 0],
+      kneeDir2: [1, 0],
+    },
+    b: {
+      hip: [37, 68],
+      t: 4,
+      hand: [13.31, 14.43],
+      hand2: [9.35, 13.45],
+      foot: [30, 90],
+      foot2: [70, 90],
+      elbowDir: [-1, 0],
+      elbowDir2: [1, 0],
+      kneeDir: [-1, 0],
+      kneeDir2: [1, 0],
+    },
+    props: [{ k: 'box', x: 42, y: 58, w: 16, h: 32 }],
+    feel: 'The thigh and glute of the bent leg, and the inside of the straight one.',
+    points: [
+      'Feet wide, toes forward. Hold a sturdy chair or a wall in front of you.',
+      'Sit back and down over one foot, that knee in line with your toes; the other leg stays straight.',
+      'Push through the bent leg to come back to the middle.',
+    ],
+  },
+  cableer: {
+    view: 'front',
+    still: true,
+    a: {
+      hip: [50, 53],
+      t: 0,
+      elbow: [43, 43],
+      elbow2: [57.5, 43],
+      hand: [13, 15],
+      hand2: [1, 26],
+      foot: [44, 90],
+      foot2: [56, 90],
+    },
+    b: {
+      hip: [50, 53],
+      t: 0,
+      elbow: [43, 43],
+      elbow2: [57.5, 43],
+      hand: [-13, 15],
+      hand2: [1, 26],
+      foot: [44, 90],
+      foot2: [56, 90],
+    },
+    props: [{ k: 'cable', from: [96, 44], to: 'hand' }],
+    feel: 'The back of the shoulder.',
+    points: [
+      'Stand side-on to the cable, handle at elbow height, elbow at your side.',
+      'Turn your forearm out, keeping the elbow where it is.',
+      'Use a light weight and come back slowly.',
+    ],
+  },
+  bander: {
+    view: 'front',
+    still: true,
+    a: {
+      hip: [50, 53],
+      t: 0,
+      elbow: [43, 43],
+      elbow2: [57, 43],
+      hand: [3, 15],
+      hand2: [-3, 15],
+      foot: [44, 90],
+      foot2: [56, 90],
+    },
+    b: {
+      hip: [50, 53],
+      t: 0,
+      elbow: [43, 43],
+      elbow2: [57, 43],
+      hand: [-13, 15],
+      hand2: [13, 15],
+      foot: [44, 90],
+      foot2: [56, 90],
+    },
+    props: [{ k: 'bar', from: 'hand', to: 'hand2' }],
+    feel: 'The backs of your shoulders.',
+    points: [
+      'Band in both hands, elbows at your sides and bent to a right angle.',
+      'Turn your forearms out, keeping the elbows where they are.',
+      'Come back slowly.',
+    ],
+  },
+  // Side-lying (review, 22 Dec: the owner approved start and end pictures for the turns): lying from the side, head to the
+  // right on the lower arm; the top elbow rests on the side, the forearm down across the front at the start and up at the end.
+  dber: {
+    view: 'side',
+    still: true,
+    a: {
+      hip: [42, 84],
+      t: 90,
+      elbow: [52, 84],
+      hand: [-14, 5],
+      hand2: [22, 4],
+      elbowDir2: [0, -1],
+      foot: [4.5, 87.5],
+      kneeDir: [0, -1],
+    },
+    b: {
+      hip: [42, 84],
+      t: 90,
+      elbow: [52, 84],
+      hand: [-14, -13],
+      hand2: [22, 4],
+      elbowDir2: [0, -1],
+      foot: [4.5, 87.5],
+      kneeDir: [0, -1],
+    },
+    props: [{ k: 'weight', at: 'hand', r: 3 }],
+    feel: 'The back of the shoulder.',
+    points: [
+      'Lie on your side, top elbow bent to a right angle and resting on your side.',
+      'Turn your forearm up, keeping the elbow where it is.',
+      'Use a light weight and lower slowly.',
+    ],
+  },
 };
-/** Exercises that use another's demo. Home-kit plan: a supported version shares its demo. */
-const SAME: Record<string, string> = { hipthrustlight: 'hipthrust', splitsup: 'bwsplit', calf2sup: 'calf2' };
+/** Exercises that use another's demo. Home-kit plan: a supported version shares its demo (the side lunge holding a
+ *  support has its own, as the bodyweight one's hands are at the chest). */
+const SAME: Record<string, string> = {
+  hipthrustlight: 'hipthrust',
+  splitsup: 'bwsplit',
+  calf2sup: 'calf2',
+};
 
 /** The demo for an exercise, or null when there is none (for example, an exercise you added yourself). */
 export function demoFor(id: string): Demo | null {

@@ -632,6 +632,15 @@ const META: Record<string, { rest: string; warm?: boolean; cue: string }> = {
     rest: SM,
     cue: 'Stand on the band and lean forward a little, elbows by your sides. Straighten your arms back.',
   },
+  // Team and Racket sport (22 Dec, the team-racket plan 2.2): how to do each, in a line, no claims.
+  gobletside: { rest: SM, cue: 'Sit to one side, other leg straight. Push back up through the bent leg.' },
+  bwside: { rest: SM, cue: 'Feet wide. Sit to one side, other leg straight, then push back to the middle.' },
+  sidesup: { rest: SM, cue: 'Hold a sturdy chair or a wall. Sit to one side, other leg straight.' },
+  sideadd: { rest: SM, cue: 'Lying on your side, top foot in front. Lift the bottom leg a little, lower slowly.' },
+  pallof: { rest: SM, cue: 'Stand side-on to the cable, handle at your chest. Press out and back without turning.' },
+  cableer: { rest: SM, cue: 'Elbow at your side, light weight. Turn out, come back slowly.' },
+  dber: { rest: SM, cue: 'Lying on your side, elbow on your hip, light weight. Turn the forearm up, lower slowly.' },
+  bander: { rest: SM, cue: 'Band in both hands, elbows at your sides. Turn the forearms out, come back slowly.' },
 };
 export function meta(e: Exercise): { rest: string; warm: boolean; cue: string } {
   const m = META[e.id];
