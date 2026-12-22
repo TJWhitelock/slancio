@@ -247,10 +247,6 @@ test('a workout moved to today is today’s workout: on Today’s schedule and r
   await page.context().close();
 });
 
-// Meal ideas, their shopping list and the own-option allergen ticks that only fed them were walked here; the cookbook
-// (food rework PR 3, 22 Dec) took Meal ideas' place, so nothing opens them now (PR 4 removes them; their engine keeps
-// its unit tests until PR 5).
-
 test('a day saved as it was (its plan compacted away) reads "Saved as it was", shows what it holds, and changes nothing', async ({
   browser,
   baseURL,

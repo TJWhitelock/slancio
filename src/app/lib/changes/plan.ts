@@ -17,7 +17,6 @@ import type {
   Look,
   NumSetting,
   SetupArea,
-  Slot,
   Track,
 } from '../../../shared/model/types.ts';
 import {
@@ -39,8 +38,6 @@ import { historyOf } from '../../../shared/model/history.ts';
 import { cleanPrefs, type MealPrefs, type Rotation, rotations } from '../../../shared/model/rotations.ts';
 import { LOOKS, SLOTS } from '../../../shared/model/defaults.ts';
 import { cleanTint, type Tint } from '../../../shared/model/tint.ts';
-import { ALLERGENS, type Allergen } from '../../../shared/model/prefs.ts';
-import { cleanHas, type FoodTag } from '../../../shared/model/diet.ts';
 import { IDEAS_READ_ONLY, loadIdeaPrefs, pinFavourite, saveIdeaPrefs } from '../mealweek.ts';
 
 /* The weekly schedule is changed through weekplan.ts (Phase I: setWeekday, copyWeekday, addWorkoutDay), from actions.ts,
@@ -401,50 +398,6 @@ function retire(leaving: readonly Exercise[], keep: ReadonlySet<string>): void {
   for (const e of leaving)
     if (!keep.has(e.id) && (r[e.id] || Object.keys(r).length < 120))
       r[e.id] = e.u === 'sec' ? { n: e.n, u: 'sec' } : { n: e.n };
-}
-
-/* ----- meal options ----- */
-/** Adds an option to a meal slot. Returns its position. */
-export function addMealOption(s: Slot): number {
-  const it = cfg().meals[s];
-  it.push({ id: uid(), n: 'New option', kcal: 0, p: 0 });
-  save('cfg');
-  return it.length - 1;
-}
-export function saveMealOption(
-  s: Slot,
-  i: number,
-  n: string,
-  kcal: number | null,
-  p: number | null,
-  al?: { allergens: Allergen[]; none: boolean },
-  has?: FoodTag[],
-): boolean {
-  const m = cfg().meals[s][i];
-  if (!m) return false;
-  const was = JSON.stringify(m);
-  if (n.trim()) m.n = cleanText(n.trim(), 120);
-  m.kcal = kcal ?? 0;
-  m.p = p ?? 0;
-  // The allergens ticked for it (they add to what its name suggests), or a confirmed "Contains none of these", which
-  // only stands with nothing ticked (Phase I).
-  if (al) {
-    const ticked = ALLERGENS.filter((a) => al.allergens.includes(a));
-    if (ticked.length) m.allergens = ticked;
-    else delete m.allergens;
-    if (al.none && !ticked.length) m.none = true;
-    else delete m.none;
-  }
-  // Phase L6: what the person ticked it has ("What's in it"), when they ticked any; it decides its tags for the diet.
-  if (has) m.has = cleanHas(has) ?? [];
-  // Save with nothing changed writes nothing.
-  if (JSON.stringify(m) === was) return false;
-  save('cfg');
-  return true;
-}
-export function deleteMealOption(s: Slot, i: number): void {
-  cfg().meals[s].splice(i, 1);
-  save('cfg');
 }
 
 /* ----- study subjects ----- */

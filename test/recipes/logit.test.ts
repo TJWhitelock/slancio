@@ -151,10 +151,10 @@ describe('the Nutrition tab’s top bar: the book icon, "Recipes"', () => {
     });
     expect(shortcutsFor('food')).toEqual([]);
   });
-  it('Meal ideas’ and the shopping list’s addresses open Recipes; Meals keeps its page by address until PR 4', () => {
+  it('Meal ideas’ and the shopping list’s addresses open Recipes; Meals’ and Meal preferences’ Settings › Nutrition (PR 4)', () => {
     for (const h of ['#diet/ideas', '#food/ideas', '#eat/ideas', '#diet/shopping', '#more/mealplan', '#more/shopping'])
       expect(parseHash(h), h).toEqual({ tab: 'food', settings: true, morePage: 'recipes' });
-    for (const h of ['#more/meals', '#more/mealprefs']) expect(parseHash(h)?.morePage, h).toBe(h.slice(6));
+    for (const h of ['#more/meals', '#more/mealprefs']) expect(parseHash(h)?.morePage, h).toBe('nutrition');
   });
 });
 

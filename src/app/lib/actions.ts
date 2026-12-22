@@ -11,10 +11,8 @@ import * as wc from './weekcheck.ts';
 import { BUSY_RUN_KEY } from './busyrun.ts';
 import { fmtDist, fmtWeight, unitsNow } from './units.ts';
 import type { Units } from '../../shared/model/types.ts';
-import type { MealPrefs, Rotation } from '../../shared/model/rotations.ts';
 import * as csv from './csv.ts';
 import { addD, dayFull, dow, fmtD, hm, num, today, wkStart } from '../../shared/model/dates.ts';
-import type { Allergen } from '../../shared/model/prefs.ts';
 import { commit, compactIfDue } from './changes/dated.ts';
 import { targetsOn } from './history.ts';
 import type { Used } from './setup.ts';
@@ -74,9 +72,9 @@ import { AREA_NAME, needsSetup, SETUP_AREAS, setupName } from './areas.ts';
 import { OFFER_KEY } from './remindoffer.ts';
 import { CHECK_KEY } from './checkthese.ts';
 import { cleanSetup } from '../../shared/model/validate.ts';
-import { DIET_NAME, setDiet, setSuggestions } from './diet.ts';
+import { DIET_NAME, setDiet } from './diet.ts';
 import type { PlannerAnswers, SetupAnswers } from './setup.ts';
-import type { Diet, FoodTag } from '../../shared/model/diet.ts';
+import type { Diet } from '../../shared/model/diet.ts';
 import type { Card } from './coach.ts';
 import { swapFromNow as swapFromNowCard, versionChange } from '../../shared/model/coach.ts';
 import { EXERCISES } from '../../shared/model/library.ts';
@@ -353,25 +351,6 @@ export function removeHabit(k: string): void {
   undoable(['cfg'], `Removed ${h?.label ?? 'the habit'}`, () => {
     plan.removeHabit(k);
     closeSheet();
-  });
-}
-/** Saves the answers for weeks of meals (as each is changed). */
-export const saveMealPrefs = (p: MealPrefs): void => plan.saveMealPrefs(p);
-/** Uses one of the suggested weeks of meals, with Undo. */
-export function applyWeek(id: Rotation['id']): void {
-  const back = snapshot(['cfg']);
-  const r = plan.applyWeek(id);
-  if (!r.ok) {
-    fail(r.problem);
-    return;
-  }
-  // Its pins count from today: the ideas are chosen again (and again after an Undo).
-  freshIdeas();
-  const undo = guarded(back, ['cfg']);
-  toast('Your week of meals is set. See it on Nutrition.', () => {
-    const why = undo();
-    if (!why) freshIdeas();
-    return why;
   });
 }
 /** Removes a subject, with Undo. */
@@ -1019,8 +998,9 @@ export const dismissCard = (k: string): void => body.dismissCard(k, today());
 /* ----- settings and editors ----- */
 /** A number target. A weekly one raised mid-week counts from next week (this week keeps the lowest it had): it says
  *  so. */
-/** Meal preferences: one of the three switches (21 Dec). Moderate protein switched on also sets the protein target to
- *  0.8 g per kg from today when a weight is known, said with Undo (which puts back the switch and the target). */
+/** Settings › Nutrition: one of the three Recipes switches (21 Dec). Moderate protein switched on also sets the protein
+ *  target to 0.8 g per kg from today when a weight is known, said with Undo (which puts back the switch and the
+ *  target). */
 export function setFoodSwitch(k: FoodSwitch, on: boolean): void {
   const back = snapshot(['cfg']),
     r = fp.setFoodSwitch(k, on);
@@ -1028,7 +1008,7 @@ export function setFoodSwitch(k: FoodSwitch, on: boolean): void {
   plan.setNumSetting('protein', String(r.protein), { lowOk: true });
   toast(`Protein target: ${r.protein} g a day`, guarded(back, ['cfg']));
 }
-/** Meal preferences: how many times a day (3 or 4). */
+/** Settings › Nutrition: how many times a day (3 or 4). */
 export const setEatingTimes = (t: EatingTimes): void => fp.setEatingTimes(t);
 export function setNumSetting(k: NumSetting, raw: string, o: { lowOk?: boolean } = {}): void {
   // Phase L5: with several study plans, each has its own target (L5 r1 #3); with none, there is nothing to set.
@@ -1185,19 +1165,6 @@ export function takeProtein(g: number): void {
     return why;
   });
 }
-/** Settings → Diet: meal suggestions on or off, from today, with Undo. */
-export function setMealSuggestions(on: boolean): void {
-  // The switch that was flipped, to take the focus back on Undo.
-  const from = typeof document === 'undefined' ? null : document.activeElement;
-  const undo = commit(setSuggestions(cfg(), on, today()));
-  freshIdeas();
-  toast(on ? 'Meal suggestions on' : 'Meal suggestions off', () => {
-    const m = undo();
-    freshIdeas();
-    if (!m && from instanceof HTMLElement && from.isConnected) requestAnimationFrame(() => from.focus());
-    return m;
-  });
-}
 /** Settings → Cardio and classes: sessions a week (0 stops the cardio plan) and the activity, with Undo. */
 export function setCardio(perWeek: number, act: 'run' | 'cycle' | 'swim' | 'row'): void {
   const back = snapshot(['cfg']),
@@ -1226,28 +1193,6 @@ export function saveExerciseOrAsk(i: number, o: plan.ExerciseEdit): void {
 export function deleteExercise(i: number): void {
   undoable(['cfg'], 'Exercise deleted', () => {
     plan.deleteExercise(ui.editingWorkout, i);
-    closeSheet();
-  });
-}
-export const addMealOption = (): number => plan.addMealOption(ui.editingSlot);
-export function saveMealOption(
-  i: number,
-  n: string,
-  kcal: number | null,
-  p: number | null,
-  al?: { allergens: Allergen[]; none: boolean },
-  has?: FoodTag[],
-): void {
-  const changed = plan.saveMealOption(ui.editingSlot, i, n, kcal, p, al, has);
-  closeSheet();
-  if (!changed) return;
-  // The ideas follow the options (their allergens and what's in them) from today.
-  freshIdeas();
-  toast('Saved');
-}
-export function deleteMealOption(i: number): void {
-  undoable(['cfg'], 'Option deleted', () => {
-    plan.deleteMealOption(ui.editingSlot, i);
     closeSheet();
   });
 }

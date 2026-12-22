@@ -72,8 +72,6 @@ export type Sheet =
   | { k: 'addWorkoutDay' }
   /** "Move…" a workout or a study block on day `d`: just this week or every week, then the day. */
   | { k: 'move'; id: string; d: string }
-  /** Meal preferences: pin a favourite to a meal on chosen weekdays. */
-  | { k: 'pin'; i?: number }
   /** Something added to the day on screen only. */
   | { k: 'extra'; id: string }
   /** `study`: with Study chosen (Study's exam day, "Add a block anyway"). */
@@ -86,8 +84,8 @@ export type Sheet =
   | { k: 'physio' | 'physioHold'; id: string }
   | { k: 'physioEdit'; id: string | null }
   | { k: 'meal' | 'ate'; slot: Slot }
-  /** The exercise or meal option at position i in the workout or meal slot being edited. */
-  | { k: 'exercise' | 'mealOption'; i: number }
+  /** The exercise at position i in the workout being edited. */
+  | { k: 'exercise'; i: number }
   /** The picker (a calendar, a list of choices) of field `id` on a page: set-up, the study timer. */
   | { k: 'pick'; id: string }
   /** What a screen's charts or numbers mean, behind its info button (one helper line per screen, review L6). */
@@ -165,14 +163,11 @@ export interface Ui {
   settings: boolean;
   date: string;
   open: Record<string, boolean>;
-  /** Meal ideas' view (combined review, 14 Dec): the week of ideas or the ready-made weeks. */
-  ideasView: 'week' | 'ready';
   range: Range;
   macro: MacKey;
   sheet: Sheet | null;
   editingWeekday: number;
   editingWorkout: string;
-  editingSlot: Slot;
   morePage: string | null;
   /** Which exercise of the workout is on screen. */
   gymStep: number;
@@ -219,13 +214,11 @@ export const ui: Ui = {
   settings: false,
   date: today(),
   open: {},
-  ideasView: 'week',
   range: '1m',
   macro: 'p',
   sheet: null,
   editingWeekday: 1,
   editingWorkout: 'lowerA',
-  editingSlot: 'breakfast',
   morePage: null,
   // Today's workout comes back at the exercise that was on screen (kept beside the workout clock).
   gymStep: stepOf(today()) ?? 0,
@@ -271,15 +264,12 @@ export const PAGES: Record<string, string> = {
   weighins: 'Weigh-ins',
   schedule: 'Your week',
   weekday: 'Edit a day',
-  // Until food rework PR 4: reached only by its address (and from Meals, likewise), not from Settings.
-  mealprefs: 'Meal preferences',
   workouts: 'Workouts',
   // Combined review, 14 Dec: one Programme page and one Change programme (the split page); the older programme list is
   // a page of it. Exercise's and Nutrition's settings have one page each.
   programme: 'Your programme',
   exercise: 'Exercise',
   nutrition: 'Nutrition',
-  meals: 'Meals',
   // P4 (21 Dec): the Recipes list; since the cookbook (food rework PR 3) from the Nutrition tab's book icon. Meal ideas'
   // and the shopping list's keys are its aliases now.
   recipes: 'Recipes',
@@ -388,9 +378,12 @@ const ALIASES: Record<string, string> = {
   weights: 'programme',
   // Find people's search is on Friends (decision 6A, 14 Dec).
   findpeople: 'friends',
-  // Food rework (22 Dec): the Diet page is part of Settings › Nutrition. Since the cookbook (PR 3), Meal ideas
-  // (#diet/ideas) and the shopping list made from its ideas open Recipes.
+  // Food rework (22 Dec): the Diet page is part of Settings › Nutrition, and so are the Meals editor and Meal preferences
+  // since their pages went (PR 4). Since the cookbook (PR 3), Meal ideas (#diet/ideas) and the shopping list made from
+  // its ideas open Recipes.
   diettype: 'nutrition',
+  meals: 'nutrition',
+  mealprefs: 'nutrition',
   mealplan: 'recipes',
   ideas: 'recipes',
   shopping: 'recipes',

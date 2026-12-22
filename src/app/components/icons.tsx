@@ -20,8 +20,6 @@ export const ChevronUp = (): ReactNode => <Svg d="M6 15l6-6 6 6" />;
 /** "How to do it": a play triangle (Lucide's play, ISC licence). */
 export const Play = (): ReactNode => <Svg d="M7 4.5v15l12-7.5z" />;
 export const Plus = (): ReactNode => <Svg d="M12 5v14M5 12h14" />;
-/** Shuffle: another meal idea. */
-export const Shuffle = (): ReactNode => <Svg d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />;
 export const Minus = (): ReactNode => <Svg d="M5 12h14" />;
 /** A circled "i", for a button that explains a screen. */
 /** A tick, for a line that says something is as it should be ("Sized for your dinner"). */
@@ -89,15 +87,6 @@ export const Share = (): ReactNode => <Svg d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0
 export const Reset = (): ReactNode => <Svg d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5" />;
 export const Trash = (): ReactNode => (
   <Svg d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-);
-export const Lightbulb = (): ReactNode => (
-  <Svg d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4" />
-);
-export const Basket = (): ReactNode => (
-  <Svg d="M2 3h2l2.7 12.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L22 7H5.1">
-    <circle cx="8" cy="21" r="1" />
-    <circle cx="19" cy="21" r="1" />
-  </Svg>
 );
 export const User = (): ReactNode => (
   <Svg d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2">

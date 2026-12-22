@@ -1,7 +1,6 @@
-// Sheets for training and for editing the plan's workouts and meal options.
+// Sheets for training and for editing the plan's workouts.
 import { useState, type ReactNode } from 'react';
 import { num, today } from '../../../shared/model/dates.ts';
-import { macrosOnDay } from '../../lib/dated.ts';
 import { CLASS_ID, meta } from '../../../shared/model/defaults.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
@@ -13,9 +12,6 @@ import { warmText } from '../../lib/train.ts';
 import { goalShape } from '../../lib/coaching.ts';
 import { closeSheet, fail, go, openSheet, setUi, ui } from '../../lib/ui.ts';
 import { ChoiceRows, Input, RowBtn } from '../ui.tsx';
-import type { Allergen } from '../../../shared/model/prefs.ts';
-import { AllergenTicks, HasTicks } from './food.tsx';
-import type { FoodTag } from '../../../shared/model/diet.ts';
 import { SheetPage, Step } from './frame.tsx';
 import { ClearsSets, Gone } from './parts.tsx';
 import { ChoiceField } from '../pickers.tsx';
@@ -286,43 +282,6 @@ export function ExerciseSheet({ i }: { i: number }): ReactNode {
       <Input label="Form cue" value={v.cue} onChange={(x) => setV({ ...v, cue: x })} max={240} />
       <button type="button" className="btn text bad" onClick={() => A.deleteExercise(i)}>
         Delete exercise
-      </button>
-    </SheetPage>
-  );
-}
-
-export function MealOptionSheet({ i }: { i: number }): ReactNode {
-  const m = cfg().meals[ui.editingSlot][i];
-  const [n, setN] = useState(m?.n ?? ''),
-    [k, setK] = useState(String(m?.kcal ?? '')),
-    [p, setP] = useState(String(m?.p ?? '')),
-    [al, setAl] = useState<{ on: Allergen[]; none: boolean }>({ on: m?.allergens ?? [], none: !!m?.none }),
-    // Phase L6: what's in it, as ticked before, or null (its name is read) until a tick changes.
-    [has, setHas] = useState<FoodTag[] | null>(m?.has ?? null);
-  if (!m) return <Gone />;
-  return (
-    <SheetPage
-      title="Edit meal option"
-      size="full"
-      save={{
-        l: 'Save',
-        on: () => A.saveMealOption(i, n, num(k), num(p), { allergens: al.on, none: al.none }, has ?? undefined),
-      }}
-    >
-      <Input label="Meal" value={n} onChange={setN} />
-      {/* Tick it's done (18 Dec): no macros; the stored ones are kept as they are. */}
-      {macrosOnDay(today()) ? (
-        <div className={cfg().settings.track.kcal ? 'grid2' : undefined}>
-          {cfg().settings.track.kcal ? (
-            <Input type="number" label="Calories" value={k} onChange={setK} mode="numeric" />
-          ) : null}
-          <Input type="number" label="Protein (g)" value={p} onChange={setP} mode="numeric" />
-        </div>
-      ) : null}
-      <HasTicks n={n} on={has} allergens={al.on} none={al.none} set={setHas} />
-      <AllergenTicks on={al.on} none={al.none} set={(on, none) => setAl({ on, none })} />
-      <button type="button" className="btn text bad" onClick={() => A.deleteMealOption(i)}>
-        Delete option
       </button>
     </SheetPage>
   );

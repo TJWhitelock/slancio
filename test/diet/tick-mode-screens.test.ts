@@ -36,9 +36,6 @@ const SCREENS: [string, string, Record<string, unknown>?][] = [
   ['views/Food.tsx', 'Food'],
   ['views/Today.tsx', 'Today'],
   ['views/settings/areas.tsx', 'NutritionSettings'],
-  ['views/settings/meals.tsx', 'Meals'],
-  ['views/settings/mealplan.tsx', 'MealPlan'],
-  ['components/sheets/gym.tsx', 'MealOptionSheet', { i: 0 }],
 ];
 
 beforeAll(async () => {
@@ -68,20 +65,15 @@ describe('no macros in tick mode', () => {
   for (const [, name, props] of SCREENS)
     it(name, () => {
       docs('meals');
-      setUi({ ideasView: 'ready', editingSlot: 'lunch' });
       const t = withoutNames(text(name, props));
       expect(t.match(MACROS)?.[0] ?? null, t).toBeNull();
     });
-  it('a portion in an idea’s name is not taken for a figure, on any day of the ideas’ round', () => {
-    docs('meals');
-    // On Meal ideas' week (the Nutrition tab shows no ideas since the food rework, 22 Dec).
-    setUi({ ideasView: 'week', editingSlot: 'lunch' });
-    expect(text('MealPlan')).toContain('Cottage cheese (100 g)');
+  it('no figure on any day of the ideas’ round (their names may carry a portion)', () => {
     // Three weeks of days: every snack idea comes up, the week's days and a month's end with them.
     for (let i = 0; i < 21; i++) {
       vi.setSystemTime(new Date(`${addD(DAY, i)}T13:10:00`));
       docs('meals');
-      for (const name of ['Food', 'Today', 'MealPlan']) {
+      for (const name of ['Food', 'Today']) {
         const t = withoutNames(text(name));
         expect(t.match(MACROS)?.[0] ?? null, `${addD(DAY, i)} ${name}: ${t}`).toBeNull();
       }
@@ -89,9 +81,6 @@ describe('no macros in tick mode', () => {
   });
   it('Track macros still shows them', () => {
     docs('mfp');
-    setUi({ ideasView: 'week', editingSlot: 'lunch' });
     expect(text('Food')).toMatch(/protein/i);
-    expect(text('Meals')).toMatch(/g protein/);
-    expect(text('MealOptionSheet', { i: 0 })).toMatch(/Protein \(g\)/);
   });
 });

@@ -1,4 +1,4 @@
-// The bar at the top of a pushed page (a Settings page, Pick a programme, Meal ideas, the shopping list): a back
+// The bar at the top of a pushed page (a Settings page, Pick a programme, Recipes, a recipe): a back
 // chevron, the page's title in the middle, and room for one action at the end. It stays at the top as the page
 // scrolls, so the way back is always in reach.
 import type { ReactNode } from 'react';

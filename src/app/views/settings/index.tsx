@@ -1,6 +1,6 @@
 // Settings, opened from the gear in the You tab's top bar (the owner's navigation, 11 Dec): one row per area, each
 // opening the one page with all its settings (combined review, 14 Dec), then the app, your data, and Sign out. The account moved to the top of You. Each page's name in the hash (#more/habits) is in PAGES in
-// lib/ui.ts. Meal ideas and the shopping list are drawn here too, but live in their tabs (TAB_PAGES).
+// lib/ui.ts. The pages that live in a tab (TAB_PAGES: Your programme, Recipes and the rest) are drawn here too.
 import { bornText } from '../../lib/born.ts';
 import { SEX_NAMES } from '../../components/sheets/settings.tsx';
 import { type ReactNode, useEffect } from 'react';
@@ -29,11 +29,9 @@ import { go, openSheet, PAGES, ui } from '../../lib/ui.ts';
 
 import { WorkPage, workValue } from './work.tsx';
 import { Schedule, Weekday } from './schedule.tsx';
-import { MealPrefs } from './mealprefs.tsx';
 import { ProgrammePage } from '../train/Programme.tsx';
 import { ExerciseSettings, exerciseValue, NutritionSettings, nutritionValue } from './areas.tsx';
 import { Workouts } from './workouts.tsx';
-import { Meals } from './meals.tsx';
 import { Look } from './look.tsx';
 import { Track, WeighIns } from './track.tsx';
 import { Data } from './data.tsx';
@@ -43,10 +41,8 @@ import { healthGiven } from '../../../shared/model/healthanswers.ts';
 import * as HW from '../../lib/healthwords.ts';
 import { Notify } from './notify.tsx';
 import { Guide } from './guide.tsx';
-import { MealPlan } from './mealplan.tsx';
 import { RecipePage } from '../Recipe.tsx';
 import { RecipesPage } from '../Recipes.tsx';
-import { Shopping } from './shopping.tsx';
 import { Appearance, appearanceText } from './appearance.tsx';
 import { Units, unitsText } from './units.tsx';
 import { BodyLog, Trends } from '../Progress.tsx';
@@ -202,9 +198,6 @@ export function More(): ReactNode {
       return <Schedule />;
     case 'weekday':
       return <Weekday />;
-    // The old meal-idea pages: reached only by their addresses until food rework PR 4 removes them.
-    case 'mealprefs':
-      return <MealPrefs />;
     case 'workouts':
       return <Workouts />;
     case 'programme':
@@ -213,8 +206,6 @@ export function More(): ReactNode {
       return <ExerciseSettings />;
     case 'nutrition':
       return <NutritionSettings />;
-    case 'meals':
-      return <Meals />;
     case 'habits':
       return <Look />;
     case 'track':
@@ -233,14 +224,10 @@ export function More(): ReactNode {
       return cfg().copy.guide.length ? <Guide /> : <Hub />;
     case 'notify':
       return <Notify />;
-    case 'mealplan':
-      return <MealPlan />;
     case 'recipes':
       return <RecipesPage />;
     case 'recipe':
       return <RecipePage />;
-    case 'shopping':
-      return <Shopping />;
     case 'appearance':
       return <Appearance />;
     case 'units':

@@ -477,9 +477,6 @@ test('Log it, Track macros: today’s meal, its figures, what it replaces, then 
   await expect(mealRow(page, 'Lunch')).toContainText(`${kcal} kcal`);
   await expect(mealRow(page, 'Dinner')).toContainText('Made-up omelette');
   await shot(page, '16-nutrition-after-log');
-  // Today has nothing new.
-  await page.goto('/#today');
-  await expect(page.locator('#app .rctag')).toHaveCount(0);
   await page.context().close();
 });
 

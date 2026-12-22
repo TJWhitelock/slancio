@@ -1,8 +1,8 @@
 // Food rework PR 2 (owner, 22 Dec 2026): every diet setting on one page, Settings › Your plan › Nutrition. Diet,
 // Allergies, Meals a day, Targets, Protein, Worth watching and the Recipes switches; no Meal suggestions, pins or other
 // answers that steered only meal ideas; the Nutrition tab has no "Diet and meals" row, and set-up asks no "Meal
-// suggestions". Until food rework PR 4, Meal preferences and Meals keep their pages (Meal ideas, which opened them, went
-// with the cookbook, PR 3). The clock is pinned (a Wednesday at 12:30). Recipes are said to be live by a stand-in for the status
+// suggestions". Since food rework PR 4, Meal preferences' and Meals' addresses open this page (their pages went; Meal
+// ideas, which opened them, went with the cookbook, PR 3). The clock is pinned (a Wednesday at 12:30). Recipes are said to be live by a stand-in for the status
 // call, so no import is needed. Made-up people only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
@@ -178,7 +178,7 @@ test('set-up’s Nutrition card asks no "Meal suggestions"', async ({ browser, b
   await page.context().close();
 });
 
-test('Tick it’s done: the top bar has Recipes, not Meal ideas; Meal preferences and Meals keep their pages', async ({
+test('Tick it’s done: the top bar has Recipes, not Meal ideas; Meal preferences’ and Meals’ addresses open Settings › Nutrition', async ({
   browser,
   baseURL,
 }) => {
@@ -193,30 +193,16 @@ test('Tick it’s done: the top bar has Recipes, not Meal ideas; Meal preference
   await expect(bar.getByRole('button', { name: 'Recipes', exact: true })).toBeVisible();
   await bar.getByRole('button', { name: 'Recipes', exact: true }).click();
   await expect(h1('Recipes')).toBeVisible();
-  await page.goto('/#more/mealprefs');
-
-  // Meal preferences: pins and foods to leave out as before; the diet and allergies are one row to Settings › Nutrition.
-  await expect(h1('Meal preferences')).toBeVisible();
-  await expect(app(page).getByRole('button', { name: 'Pin a favourite' })).toBeVisible();
-  await expect(app(page).getByLabel('Foods to leave out')).toBeVisible();
-  await expect(app(page).getByRole('button', { name: 'Peanuts', exact: true })).toHaveCount(0);
-  await expect(app(page).getByRole('switch', { name: 'Less salt' })).toHaveCount(0);
-  // The new row is 44 px or more (the page's older Breakfast and Budget controls go with it in PR 4).
-  const dietRow = app(page).getByRole('button', { name: /^Diet and allergies/ });
-  await expect(dietRow).toContainText('Vegetarian');
-  expect((await dietRow.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-  await shot(page, '8-meal-prefs');
-  await app(page)
-    .getByRole('button', { name: /^Diet and allergies/ })
-    .click();
-  await expect(h1('Nutrition')).toBeVisible();
-  await expect(app(page).getByRole('button', { name: 'Peanuts', exact: true })).toBeVisible();
-  await page.waitForTimeout(700);
-  await app(page).getByRole('button', { name: 'Back to Meal preferences' }).click();
-  await expect(h1('Meal preferences')).toBeVisible();
-  // Meals: the options for each meal, by its address only until PR 4 removes it.
-  await page.goto('/#more/meals');
-  await expect(h1('Meals')).toBeVisible();
-  await expect(app(page).getByRole('button', { name: 'Add an option' })).toBeVisible();
+  // Food rework PR 4: the Meal preferences and Meals pages went; their old addresses open Settings › Nutrition, where
+  // the diet and allergies are, with no pins or meal options.
+  for (const h of ['#more/mealprefs', '#more/meals']) {
+    await page.goto('about:blank');
+    await page.goto(`/${h}`);
+    await expect(h1('Nutrition'), h).toBeVisible();
+    await expect.poll(() => page.evaluate(() => location.hash), h).toBe('#more/nutrition');
+    await expect(app(page).getByRole('button', { name: 'Peanuts', exact: true })).toBeVisible();
+    await expect(app(page).getByRole('button', { name: /Pin a favourite|Add an option/ })).toHaveCount(0);
+    await expect(app(page).getByLabel('Foods to leave out')).toHaveCount(0);
+  }
   await page.context().close();
 });

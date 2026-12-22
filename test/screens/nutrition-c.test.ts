@@ -28,7 +28,6 @@ const DAY = '2026-12-14';
 beforeAll(async () => {
   await load('views/Food.tsx', 'Food');
   await load('views/Progress.tsx', 'Trends');
-  await load('views/settings/mealplan.tsx', 'MealPlan');
 });
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -109,23 +108,5 @@ describe('Nutrition (14 Dec)', () => {
     const h = html('Food');
     expect(h).not.toContain('>Weigh in<');
     expect(h).not.toContain('Diet and meals');
-  });
-});
-
-describe('Meal ideas (14 Dec)', () => {
-  it('shows This week or Ready-made weeks, one at a time; the week’s meals have no tick to tick ahead', () => {
-    settled();
-    setUi({ settings: true, morePage: 'mealplan', ideasView: 'week' });
-    const h = html('MealPlan');
-    expect(h).toMatch(/role="radiogroup" aria-label="Show"/);
-    expect(h).toContain('class="rows group meals compact"');
-    const days = h.slice(h.indexOf('ideaday'));
-    expect(days).not.toContain('class="tick');
-    expect(h).not.toContain('Use this week');
-    setUi({ ideasView: 'ready' });
-    const r = html('MealPlan');
-    expect(r).not.toContain('ideaday');
-    expect(r).toContain('Use this week');
-    setUi({ ideasView: 'week' });
   });
 });

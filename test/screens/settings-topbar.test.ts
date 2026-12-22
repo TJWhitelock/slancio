@@ -51,7 +51,7 @@ describe("Settings' top bar", () => {
     expect([ui.settings, ui.tab]).toEqual([false, 'you']);
   });
   it("Escape on a tab's page still goes to that tab", () => {
-    setUi({ tab: 'food', settings: true, morePage: 'shopping' });
+    setUi({ tab: 'food', settings: true, morePage: 'recipes' });
     closeSettings();
     expect([ui.settings, ui.tab]).toEqual([false, 'food']);
   });

@@ -324,7 +324,7 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
         ) : null}
       </section>
       {macros && by === 'day' && !frozen && aimDay ? <AimTable d={d} /> : null}
-      {/* Meal ideas and the shopping list are the top bar's (13 Dec: the one way in, no copy here). */}
+      {/* Recipes is the top bar's book icon (the one way in, no copy here). */}
       <section className="tsec" aria-labelledby="ae-h">
         <div className="secth">
           <h2 id="ae-h">Anything else</h2>

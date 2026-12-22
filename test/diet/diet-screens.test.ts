@@ -1,14 +1,16 @@
-// Phase L6 (screens): the diet type picker (Settings › Nutrition since 22 Dec, the Diet set-up card), the Meal
-// suggestions switch (on Meal ideas since 22 Dec) and what the Diet tab shows with it off, ideas that follow the diet
-// (pins flagged, protein-only and "Check the pack" ideas), "What's in it" ticks for the person's own meals, the protein suggestion (shown, used
-// only on "Use it", with Undo) and the nutrients note. Past days keep their diet and ideas. Made-up data only.
+// Phase L6 (screens): the diet type picker (Settings › Nutrition since 22 Dec, the Diet set-up card), what the Diet
+// tab shows with meal suggestions off (their switch went with Meal ideas in food rework PR 4; the stored value is
+// kept), ideas that follow the diet (protein-only and "Check the pack" ideas), "What's in it" stored for the person's
+// own meals, the protein suggestion (shown, used only on "Use it", with Undo) and the nutrients note. Past days keep
+// their diet and ideas. Made-up data only.
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { allDocs, cfg, readDay } from '../../src/app/lib/docs.ts';
-import { dietNow, dietOn, suggestionsOn } from '../../src/app/lib/diet.ts';
+import { commit } from '../../src/app/lib/changes/dated.ts';
+import { dietNow, dietOn, setSuggestions, suggestionsOn } from '../../src/app/lib/diet.ts';
 import { ideaMacros, weightNow } from '../../src/app/lib/eat.ts';
 import { ideaPrefs, mealIdeas } from '../../src/app/lib/ideas.ts';
 import { ideaPool, type IdeaPrefs, mealRow } from '../../src/app/lib/mealweek.ts';
@@ -65,21 +67,16 @@ const stamp = (): number => allDocs().cfg?.t ?? 0;
 
 beforeAll(async () => {
   await load('views/settings/areas.tsx', 'NutritionSettings');
-  await load('views/settings/mealprefs.tsx', 'MealPrefs');
-  await load('views/settings/mealplan.tsx', 'MealPlan');
-  await load('views/settings/shopping.tsx', 'Shopping');
   await load('views/Food.tsx', 'Food');
   await load('views/setup/AreaSetup.tsx', 'AreaSetup');
   await load('components/sheets/food.tsx', 'MealSheet');
   await load('components/sheets/food.tsx', 'AteSheet');
-  await load('components/sheets/gym.tsx', 'MealOptionSheet');
-  await load('components/sheets/plan.tsx', 'PinSheet');
 });
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   setNow(WED);
   plan();
-  setUi({ date: WED, tab: 'food', settings: false, morePage: null, workout: false, sheet: null, editingSlot: 'lunch' });
+  setUi({ date: WED, tab: 'food', settings: false, morePage: null, workout: false, sheet: null });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -89,14 +86,6 @@ describe('the diet type picker', () => {
     expect(radios(h, 'Diet')).toEqual(['Vegetarian*', 'Vegan', 'Pescatarian', 'Anything']);
     // "Changes apply from today" is said once, on the Settings hub (13 Dec).
     expect(text(h)).not.toContain(FROM_TODAY);
-  });
-  it('Meal preferences has a row to the picker on Settings › Nutrition (22 Dec), not the old "all vegetarian" line', () => {
-    const t = text(html('MealPrefs'));
-    expect(t).not.toContain('Built-in ideas are all vegetarian.');
-    expect(radios(html('MealPrefs'), 'Diet')).toEqual([]);
-    expect(html('MealPrefs')).toMatch(/data-opener="page-nutrition".*?Diet and allergies.*?Vegetarian/);
-    expect(html('MealPrefs')).not.toContain('aria-label="What you eat"');
-    expect(t).not.toContain(FROM_TODAY);
   });
   it('the Diet set-up card no longer repeats that changes apply from today (the Settings hub says it once)', () => {
     expect(text(html('AreaSetup', { area: 'diet' }))).not.toContain(FROM_TODAY);
@@ -119,22 +108,25 @@ describe('the diet type picker', () => {
     expect(dietNow(cfg())).toBe('vegetarian');
     expect(pool(WED)).toEqual([]);
   });
-  it('the picker on Meal preferences changes the diet with Undo too (no silent save)', () => {
-    // The page's picker calls the same action as Settings › Diet.
+  it('picking a diet keeps the meal preferences’ diet in step, with Undo (no silent save)', () => {
     A.setDietType('vegan');
     expect(toastUndo).not.toBeNull();
     expect(cfg().settings.mealPrefs.diet).toBe('vegan');
   });
 });
 
-describe('the Meal suggestions switch', () => {
-  it('is not on Settings › Nutrition (food rework, 22 Dec: it is on Meal ideas)', () => {
-    A.setMealSuggestions(false);
+// The switch itself went with Meal ideas (food rework PR 4); its stored value is kept and still read.
+const suggestionsOff = (): void => {
+  commit(setSuggestions(cfg(), false, WED));
+};
+describe('Meal suggestions, as stored', () => {
+  it('is not on Settings › Nutrition (food rework, 22 Dec)', () => {
+    suggestionsOff();
     expect(text(html('NutritionSettings'))).not.toContain('Meal suggestions');
     expect(suggestionsOn(cfg(), WED)).toBe(false);
   });
   it('off: the Diet tab shows no ideas, no "No idea fits", no shuffle, no Meal ideas or Shopping list rows', () => {
-    A.setMealSuggestions(false);
+    suggestionsOff();
     const h = html('Food'),
       t = text(h);
     expect(t).not.toContain('Idea:');
@@ -154,22 +146,15 @@ describe('the Meal suggestions switch', () => {
     expect(A.logAte('lunch', { n: 'Bean chilli', kcal: 500, p: 25 })).toBe(true);
     expect(readDay(WED).meals?.lunch?.n).toBe('Bean chilli');
   });
-  it('on: the ideas are on Meal ideas, not the Diet tab (food rework, 22 Dec: the tab shows aims)', () => {
+  it('on: the Diet tab shows no ideas either (food rework, 22 Dec: the tab shows aims)', () => {
     const h = html('Food'),
       t = text(h);
     expect(h).not.toContain('Another idea for');
     expect(t).not.toContain('Idea:');
     expect(t).not.toContain('Shopping list');
-    setUi({ ideasView: 'week' });
-    expect(html('MealPlan')).toContain('Another idea for breakfast');
-  });
-  it('off: Meal ideas and Shopping list say suggestions are off', () => {
-    A.setMealSuggestions(false);
-    expect(text(html('MealPlan'))).toContain('Meal suggestions are off');
-    expect(text(html('Shopping'))).toContain('Meal suggestions are off');
   });
   it('off from today: days gone by keep their ideas', () => {
-    A.setMealSuggestions(false);
+    suggestionsOff();
     expect(suggestionsOn(cfg(), TUE)).toBe(true);
     expect(suggestionsOn(cfg(), WED)).toBe(false);
     const m = mealIdeas();
@@ -217,98 +202,34 @@ describe('ideas that follow the diet', () => {
     expect(t).toContain('Calories not known for two meals');
     expect(t).not.toContain('for 2 meals');
   });
-  it('a pin the diet leaves out is shown, flagged with the diet, and can be removed', () => {
-    A.setDietType('pescatarian');
-    pinned('lib-salmon-bagel', 'snack');
-    // A breakfast library meal with fish, pinned at breakfast while Pescatarian.
-    const p = ideaPrefs();
-    A.saveIdeaPrefs({ ...p, pins: [{ slot: 'breakfast', id: 'lib-salmon-bagel', days: [1, 2] }] });
-    A.setDietType('vegetarian');
-    const t = text(html('MealPrefs'));
-    expect(t).toContain("Doesn't fit Vegetarian · Has fish");
-    expect(html('MealPrefs')).toMatch(/aria-label="Remove [^"]+ \(Breakfast, Mon and Tue\)"/);
-  });
-  it('a pin can be changed: its sheet opens with the pin in it', () => {
-    const p = ideaPrefs(),
-      id = ideaPool(cfg(), p, 'dinner', 3)[0]?.id ?? '';
-    A.saveIdeaPrefs({ ...p, pins: [{ slot: 'dinner', id, days: [3] }] });
-    const t = text(html('PinSheet', { i: 0 }));
-    expect(t).toContain('Change pin');
-    // Wednesday is ticked, and only it.
-    expect(
-      [
-        ...html('PinSheet', { i: 0 }).matchAll(/class="what">(\w+)<\/span><\/span><input type="checkbox" checked=""/g),
-      ].map((m) => m[1]),
-    ).toEqual(['Wednesday']);
-    expect(text(html('MealPrefs'))).toContain('Dinner · Wed');
-    // The pin's row opens its sheet, named for screen readers as "Change …".
-    expect(html('MealPrefs')).toMatch(
-      /aria-haspopup="dialog"[^>]*><span class="lbl"><span class="what"><span class="sr">Change <\/span>/,
-    );
-  });
 });
 
 describe('"What\'s in it" for the person\'s own meals', () => {
-  const option = (n: string): number => {
-    const i = A.addMealOption();
-    const o = cfg().meals.lunch[i];
-    if (o) o.n = n;
-    return i;
-  };
-  it('the option sheet has ticks in plain words, pre-filled from its name', () => {
-    const i = option('Tuna salad'),
-      h = html('MealOptionSheet', { i });
-    expect(text(h)).toContain("What's in it");
-    for (const w of ['Meat', 'Poultry', 'Fish', 'Shellfish', 'Eggs', 'Dairy', 'Honey', 'Gelatine'])
-      expect(h).toContain(`>${w}</button>`);
-    expect(h).toMatch(/aria-pressed="true"[^>]*>Fish</);
-    expect(h).not.toMatch(/aria-pressed="true"[^>]*>Meat</);
-  });
-  it('ticks saved on the option decide its ideas: "Has meat" keeps it out of a Vegetarian plan', () => {
-    const i = option('Friday special');
-    const n = (): string[] => ideaPool(cfg(), ideaPrefs(), 'lunch', 3).map((x) => x.n);
-    expect(n()).toContain('Friday special');
-    A.saveMealOption(i, 'Friday special', 500, 30, { allergens: [], none: false }, ['meat']);
-    expect(cfg().meals.lunch[i]?.has).toEqual(['meat']);
-    expect(n()).not.toContain('Friday special');
-  });
-  it('Save with the ticks untouched stores none, and Save with nothing changed writes nothing', () => {
-    const i = option('Tuna salad');
-    A.saveMealOption(i, 'Tuna salad', 0, 0, { allergens: [], none: false });
-    expect(cfg().meals.lunch[i]?.has).toBeUndefined();
-    const t = stamp();
-    A.saveMealOption(i, 'Tuna salad', 0, 0, { allergens: [], none: false });
-    expect(stamp()).toBe(t);
-  });
-  // L6ui r1 S1: the ticks show what the ideas use (ownTags), not the name alone.
-  const shownTicks = (h: string): string[] =>
-    [
-      ...(h
-        .split('<legend>What&#x27;s in it</legend>')[1]
-        ?.split('</fieldset>')[0]
-        ?.matchAll(/aria-pressed="true"[^>]*>(\w+)</g) ?? []),
-    ].map((m) => m[1] ?? '');
+  // The Meals editor and its option sheet went (food rework PR 4); options stored before still steer the ideas until
+  // their engine goes (PR 5), by what was ticked for them.
+  const option = (n: string, o: Partial<Cfg['meals']['lunch'][number]> = {}): void =>
+    plan((c) => {
+      c.meals.lunch.push({ id: `own-${n}`, n, kcal: 400, p: 18, ...o });
+    });
   const offered = (n: string): boolean =>
     [0, 1, 2, 3, 4, 5, 6].some((w) => ideaPool(cfg(), ideaPrefs(), 'lunch', w).some((x) => x.n === n));
-  it('"Contains none of these": a Vegan plan may offer it, so the ticks don\'t show Dairy read from its name', () => {
-    const i = option('Cheese toastie');
-    A.saveMealOption(i, 'Cheese toastie', 400, 18, { allergens: [], none: true });
+  it('ticks stored on an option decide its ideas: "Has meat" keeps it out of a Vegetarian plan', () => {
+    option('Friday special');
+    expect(offered('Friday special')).toBe(true);
+    option('Friday special', { has: ['meat'] });
+    expect(offered('Friday special')).toBe(false);
+  });
+  it('"Contains none of these": a Vegan plan may offer it, whatever its name suggests', () => {
+    option('Cheese toastie', { none: true });
     A.setDietType('vegan');
     expect(offered('Cheese toastie')).toBe(true);
-    expect(shownTicks(html('MealOptionSheet', { i }))).toEqual([]);
   });
-  it('an allergen ticked counts in the ticks as it does in the ideas: Milk shows Dairy, Eggs shows Eggs', () => {
-    const i = option('Bean wrap');
-    A.saveMealOption(i, 'Bean wrap', 400, 18, { allergens: ['milk'], none: false });
-    expect(shownTicks(html('MealOptionSheet', { i }))).toEqual(['Dairy']);
+  it('an allergen stored on it counts as its tag: Milk keeps it out of a Vegan plan', () => {
+    option('Bean wrap', { allergens: ['milk'] });
     A.setDietType('vegan');
     expect(offered('Bean wrap')).toBe(false);
-    // Ticks already chosen still show the allergen's tag: the ideas add it too.
-    A.saveMealOption(i, 'Bean wrap', 400, 18, { allergens: ['eggs'], none: false }, ['meat']);
-    expect(shownTicks(html('MealOptionSheet', { i }))).toEqual(['Meat', 'Eggs']);
   });
-  it('"Keep it as one of my options" offers the ticks too, and keeps them with the option', () => {
-    // The sheet shows the ticks once "Keep" is ticked (the e2e test ticks it); the action keeps them.
+  it('"Keep it as one of my options" keeps the ticks with the option', () => {
     expect(A.logAte('lunch', { n: 'Ham sandwich', p: 20, keep: true, has: ['meat'] })).toBe(true);
     expect(cfg().meals.lunch.at(-1)?.has).toEqual(['meat']);
   });

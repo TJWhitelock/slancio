@@ -18,14 +18,7 @@ import {
   WeighSheet,
 } from './day.tsx';
 import { AteSheet, FoodSheet, MealSheet, MfpSheet } from './food.tsx';
-import {
-  ChangeSessionSheet,
-  ExerciseSheet,
-  FinishSheet,
-  MealOptionSheet,
-  TrainMenuSheet,
-  WorkoutMenuSheet,
-} from './gym.tsx';
+import { ChangeSessionSheet, ExerciseSheet, FinishSheet, TrainMenuSheet, WorkoutMenuSheet } from './gym.tsx';
 import { AboutSheet } from './about.tsx';
 import { DemoSheet } from './demo.tsx';
 import { PoseSheet, RoutineSheet, RoutinesSheet } from './routines.tsx';
@@ -36,7 +29,7 @@ import { PhysioEditSheet, PhysioHoldSheet, PhysioSheet } from './physio.tsx';
 import { PickSheet } from '../pickers.tsx';
 import { CalcSheet, CalendarSheet, PlanSheet, SettingSheet, SubjectSheet } from './settings.tsx';
 import { LogTimeSheet, OldExamSheet, StudyExamSheet, StudyMenuSheet, StudyPlanSheet } from './study.tsx';
-import { AddWorkoutDaySheet, CopyDaysSheet, MoveSheet, PinSheet } from './plan.tsx';
+import { AddWorkoutDaySheet, CopyDaysSheet, MoveSheet } from './plan.tsx';
 import { SplitSheet } from './trainer.tsx';
 import { HomeKitSheet, VersionSheet } from './homekit.tsx';
 import { PlanAtSheet, WorkDaySheet } from './planner.tsx';
@@ -97,8 +90,6 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <RecipeFiltersSheet />;
     case 'logRecipe':
       return <LogRecipeSheet code={sh.code} meal={sh.meal} pct={sh.pct} />;
-    case 'pin':
-      return <PinSheet {...(sh.i != null ? { i: sh.i } : {})} />;
     case 'extra':
       return <ExtraSheet id={sh.id} />;
     case 'logStudy':
@@ -171,8 +162,6 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <WorkoutMenuSheet id={sh.id} />;
     case 'exercise':
       return <ExerciseSheet i={sh.i} />;
-    case 'mealOption':
-      return <MealOptionSheet i={sh.i} />;
     case 'signOut':
       return <SignOutSheet />;
     case 'deleteAll':

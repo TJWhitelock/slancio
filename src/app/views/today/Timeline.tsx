@@ -1,7 +1,6 @@
 // Today's schedule as a timeline: a time column, a tick (or a dot for notes), the title with a line under it, and the
 // row's "···" menu. Done rows stay where they are, ticked and dimmed. On today, a line marks now. Row is also used by
 // the Study tab.
-import { RECIPE_WORDS } from '../../../shared/recipes/words.ts';
 import { macroBy } from '../../lib/macroby.ts';
 import { shownLabel } from '../../lib/hidenumbers.ts';
 import { fmtDist, inDist } from '../../lib/units.ts';
@@ -11,15 +10,13 @@ import {
   type ReactNode,
   useEffect,
   useRef,
-  useState,
 } from 'react';
-import { addD, fmtD, hm, today } from '../../../shared/model/dates.ts';
+import { fmtD, hm, today } from '../../../shared/model/dates.ts';
 import { LEAVE_ID, shiftMins, WORK_ID } from '../../../shared/model/work.ts';
 import { CLASS_ID, SLOTN } from '../../../shared/model/defaults.ts';
 import type { Block, Day, Slot } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { mealIdeas, rowFor, shuffleIdea } from '../../lib/ideas.ts';
 import { logRoute } from '../../lib/mealweek.ts';
 import { skipNote } from '../../lib/weekplan.ts';
 import {
@@ -38,7 +35,7 @@ import { isWork, WORK_END, withFinishWork } from '../../lib/dayplan.ts';
 import { go, openDay, openSheet } from '../../lib/ui.ts';
 import { needsSetup } from '../../lib/areas.ts';
 import { At, InfoRow, Meta, TickBox, TickRow } from '../../components/ui.tsx';
-import { ChevronRight, Shuffle } from '../../components/icons.tsx';
+import { ChevronRight } from '../../components/icons.tsx';
 import { type SwipeAct, type SwipeSpec, useSwipe } from '../../components/swipe.tsx';
 import { HabitRow } from './Habits.tsx';
 import { words } from '../../lib/words.ts';
@@ -303,7 +300,6 @@ export function Row({
   next = false,
   swipe = false,
   readOnly = false,
-  ideas,
   firstOfKind = false,
   plan = false,
 }: {
@@ -321,8 +317,6 @@ export function Row({
   swipe?: boolean;
   /** A day saved as it was (frozen in the plan's history): shown, never changed (Phase I). */
   readOnly?: boolean;
-  /** The meal ideas, chosen once for the whole list (lib/ideas.ts). */
-  ideas?: ReturnType<typeof mealIdeas>;
 }): ReactNode {
   const cls = next ? ' next' : '';
   if (readOnly) return <SavedRow x={x} d={d} />;
@@ -482,7 +476,7 @@ export function Row({
   // Said once, on the day's first meal (polish review: not four times).
   if (x.k === 'meal' && waitingOn('diet', d))
     return firstOfKind && needsSetup('diet') ? <SetupLine area="diet" /> : null;
-  if (x.k === 'meal') return <MealRow slot={x.slot} d={d} part ideas={ideas} readOnly={readOnly} />;
+  if (x.k === 'meal') return <MealRow slot={x.slot} d={d} part readOnly={readOnly} />;
   if (x.k === 'cardio') return <CardioRow x={x} d={d} cls={cls} />;
   if (x.k === 'mfp') {
     const ft = foodTotals(d);
@@ -556,7 +550,6 @@ export function Timeline(p: {
 }): ReactNode {
   const plan = !!p.plan && !p.readOnly,
     items = plan ? withFinishWork(p.items) : p.items,
-    ideas = !plan && items.some((x) => x.k === 'meal') && !p.readOnly ? mealIdeas() : undefined,
     at = p.now && items.length ? nowAt(items, p.now) : -1,
     nowLine = (
       <li className="nowline" key="now">
@@ -583,7 +576,6 @@ export function Timeline(p: {
             plan={plan}
             // The first row of its kind (an area not set up yet says so there, once).
             firstOfKind={i === items.findIndex((y) => sameKind(y, x))}
-            {...(ideas ? { ideas } : {})}
           />,
         ])
       ) : (
@@ -740,50 +732,34 @@ const kindOf = (x: Item): string =>
       : keyOf(x);
 const sameKind = (a: Item, b: Item): boolean => kindOf(a) === kindOf(b);
 
-/** Whether a day's meal ideas can still change: today to six days on. */
-const ideaDay = (d: string): boolean => d >= today() && d <= addD(today(), 6);
-/**
- * A meal (Phase I, meals as ideas): "Breakfast · not logged yet" with "Idea: …" and a shuffle button, or what was
- * logged. Tapping it opens its sheet, to log what you had (in MyFitnessPal mode, the day's totals). Nothing is ever
- * logged by the row itself, and a shuffle only changes the idea. Also used on Eat.
- */
 /** A ticked meal with no macros shown (18 Dec, "Tick it's done"): what it was, or that it was eaten out. */
 const macrosFree = (m: { n: string; out?: boolean }): string => (m.out ? 'Eating out' : m.n);
 
+/**
+ * A meal: what was logged, or (not logged) its name, with its aim on the Nutrition tab. Tapping it opens its sheet, to
+ * log what you had (in MyFitnessPal mode, the day's totals); nothing is ever logged by the row itself. Also used on
+ * Nutrition. Meal ideas are gone (food rework PR 4, 22 Dec): an unlogged meal never shows an idea, "Eating out" or a
+ * shuffle, and drawing it reads none of the stored pins, choices or the Meal suggestions switch (all kept as they were).
+ */
 export function MealRow(p: {
   slot: Slot;
   d: string;
   at?: string;
   /** Today's timeline (Phase L3): the part of the day ("Breakfast · morning") and, once had, the time it was had. */
   part?: boolean;
-  ideas?: ReturnType<typeof mealIdeas> | undefined;
   readOnly?: boolean;
-  /** Meal ideas' week (combined review, 14 Dec): the meal's name and its idea, with no tick (nothing to tick ahead). */
-  compact?: boolean;
-  /** The Nutrition tab (food rework, 22 Dec): no idea and no shuffle; an unlogged meal says its aim ("Aim 600 kcal ·
-   *  36 g protein"), or null for none (Tick it's done, a day gone by, a meal with no aim). */
+  /** The Nutrition tab (food rework, 22 Dec): an unlogged meal says its aim ("Aim 600 kcal · 36 g protein"), or null
+   *  for none (Tick it's done, a day gone by, a meal with no aim). Left out (the timeline): no line under it. */
   aim?: string | null;
 }): ReactNode {
-  // After a shuffle, the new idea is read out (a polite status), as the button itself says nothing new (I-int r1a #4).
-  // Kept with the day it was for, so moving to another day says nothing (I-int r2 #7).
-  const [saidOn, setSaidOn] = useState(''),
-    said = saidOn === p.d;
-  const plain = p.aim !== undefined,
-    done = plain ? readDay(p.d).meals?.[p.slot] : undefined,
-    r = plain
-      ? done?.done
-        ? { logged: { ...done }, idea: null }
-        : { logged: null, idea: null, quiet: true as const }
-      : rowFor(p.d, p.slot, p.ideas ?? mealIdeas()),
+  const done = readDay(p.d).meals?.[p.slot],
+    logged = done?.done ? { ...done } : null,
     name = SLOTN[p.slot],
-    logged = r.logged,
-    idea = r.idea,
     past = p.d < today(),
     // Calories as the day tracked them, not as the plan is now (I-int r3).
     kcal = trackingOn(p.d).kcal,
     // With "Tick it's done" (18 Dec) a meal is its name and a tick: no macros.
     macros = trackingOn(p.d).food === 'mfp',
-    shuffle = !logged && !p.readOnly && !!idea && !idea.out && ideaDay(p.d),
     // Tracking macros (18 Dec): the day's totals, unless today is logged meal by meal.
     open = (): void =>
       openSheet(logRoute(cfg()) === 'mfp' && macroBy(p.d) === 'day' ? { k: 'mfp' } : { k: 'meal', slot: p.slot });
@@ -804,17 +780,7 @@ export function MealRow(p: {
       ? when
         ? 'Not logged'
         : undefined
-      : plain
-        ? (p.aim ?? undefined)
-        : idea
-          ? idea.out
-            ? 'Eating out'
-            : // Each meal says its protein (combined review, 14 Dec), the measure Nutrition counts.
-              line(idea.n, idea.note, macros && idea.p > 0 ? `${idea.p} g protein` : '')
-          : // Meal suggestions off (Phase L6): only "not logged", with no idea and no "nothing fits".
-            'quiet' in r
-            ? undefined
-            : 'No idea fits your preferences';
+      : (p.aim ?? undefined);
   return (
     <li className={`row meal${logged ? ' done' : ''}`}>
       {p.readOnly ? (
@@ -829,34 +795,16 @@ export function MealRow(p: {
       ) : (
         <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={open}>
           <At at={at} />
-          {p.compact && !logged ? null : <TickBox on={!!logged} />}
+          <TickBox on={!!logged} />
           <span className="lbl">
             <span className="what">
               {/* The meal's name (combined review, 14 Dec): no "· morning", no "not logged yet" on a row that is a tick. */}
-              {logged ? logged.n : when || p.compact || p.aim ? name : `${name} · not logged${past ? '' : ' yet'}`}
+              {logged ? logged.n : when || p.aim ? name : `${name} · not logged${past ? '' : ' yet'}`}
             </span>
             <Meta area="eat" sub={sub} />
-            {/* P5 (21 Dec): on Meal ideas only (nothing new on Today), a recipe added to the day says so. */}
-            {p.compact && !logged && idea?.from === 'recipe' ? <span className="rctag">{RECIPE_WORDS.tag}</span> : null}
           </span>
         </button>
       )}
-      {shuffle ? (
-        <button
-          type="button"
-          className="iconbtn shuf"
-          aria-label={`Another idea for ${name.toLowerCase()}`}
-          onClick={() => {
-            shuffleIdea(p.d, p.slot);
-            setSaidOn(p.d);
-          }}
-        >
-          <Shuffle />
-        </button>
-      ) : null}
-      <span className="sr" role="status">
-        {said && idea && !logged ? (idea.out ? 'Idea: eating out' : `Idea: ${idea.n}`) : ''}
-      </span>
     </li>
   );
 }
