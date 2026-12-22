@@ -110,14 +110,11 @@ describe('F2: walk breaks in long runs', () => {
 });
 
 describe('F3: a recent time', () => {
-  const R = { d: '5k' as const, mins: 30, on: addD(TODAY, -9), course: 'same' as const };
-  it('an “about” line for the plan’s distance, never compared', () => {
-    expect(recentWords(R, '10k')).toBe('About 63 minutes for 10k, on a similar course.');
-    expect(recentWords({ ...R, d: '10k', mins: 63 }, 'half')).toBe(
-      'About 2 h 20 min for a half marathon, on a similar course.',
-    );
-    expect(recentWords({ ...R, d: '10k', mins: 63 }, '10k')).toBe('About 63 minutes for 10k, on a similar course.');
-    expect(recentWords({ ...R, course: 'hilly' }, '10k')).toBe('About 63 minutes for 10k, on a course like that one.');
+  const R = { d: '5k' as const, mins: 30, on: addD(TODAY, -9) };
+  it('an “about” line for the plan’s distance, never compared, with nothing about the course', () => {
+    expect(recentWords(R, '10k')).toBe('About 63 minutes for 10k.');
+    expect(recentWords({ ...R, d: '10k', mins: 63 }, 'half')).toBe('About 2 h 20 min for a half marathon.');
+    expect(recentWords({ ...R, d: '10k', mins: 63 }, '10k')).toBe('About 63 minutes for 10k.');
   });
   it('on 10k and half plans only: Add a recent time, then the line on its row', () => {
     withPlan(HALF);
@@ -130,27 +127,17 @@ describe('F3: a recent time', () => {
     expect(text(html('CardioPlanPage'))).not.toContain('recent time');
     withPlan({ ...HALF, recent: { ...R, d: '10k', mins: 63 } });
     const t = text(html('CardioPlanPage'));
-    expect(t).toContain('Recent time About 2 h 20 min for a half marathon, on a similar course.');
+    expect(t).toContain('Recent time About 2 h 20 min for a half marathon.');
+    expect(t).not.toContain('course');
     expect(t).not.toContain('Add a recent time');
   });
-  it('the sheet: distance, time, when and course, with the line once there is a time', () => {
+  it('the sheet: distance, time and when, no course question, with the line once there is a time', () => {
     withPlan({ ...HALF, recent: { ...R, d: '10k', mins: 63 } });
     const t = text(html('RecentSheet'));
-    for (const w of [
-      'Add a recent time',
-      'Distance',
-      '5k',
-      '10k',
-      'Half',
-      'Time in minutes',
-      'When',
-      'Course',
-      'Similar',
-      'Hillier',
-      'Flatter',
-    ])
+    for (const w of ['Add a recent time', 'Distance', '5k', '10k', 'Half', 'Time in minutes', 'When'])
       expect(t).toContain(w);
-    expect(t).toContain('About 2 h 20 min for a half marathon, on a similar course.');
+    for (const w of ['Course', 'Similar', 'Hillier', 'Flatter', 'course']) expect(t).not.toContain(w);
+    expect(t).toContain('About 2 h 20 min for a half marathon.');
     withPlan(HALF);
     expect(text(html('RecentSheet'))).not.toContain('About');
     // Nothing on a marathon plan.

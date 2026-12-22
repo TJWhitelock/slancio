@@ -24,6 +24,7 @@ import {
   goalCarry,
   goalStart,
   goalTop,
+  type RecentTime,
   recentWords,
   walkFinish,
   walkFlip,
@@ -341,10 +342,12 @@ describe('Steps in hard sessions: the switches only with a hard session, in ever
 });
 
 describe('strings', () => {
-  it('a hillier or flatter course: “on a course like that one”', () => {
-    expect(recentWords({ d: '10k', mins: 60, on: T, course: 'hilly' }, '10k')).toBe(
-      'About 60 minutes for 10k, on a course like that one.',
-    );
+  it('an old stored course (cut, owner 22 Dec) is read harmlessly and changes nothing', () => {
+    const old = { d: '10k', mins: 60, on: T, course: 'hilly' } as unknown as RecentTime;
+    expect(recentWords(old, '10k')).toBe('About 60 minutes for 10k.');
+    expect(
+      cleanGoal({ dist: '10k', days: [2, 4, 6], longDay: 6, from: 40, start: wkStart(T), recent: old })?.recent,
+    ).toEqual({ d: '10k', mins: 60, on: T });
   });
   it('the swim’s label, and the footer without “at most”', () => {
     near('swim1500', 60);

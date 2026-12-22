@@ -324,18 +324,15 @@ test('Add a recent time on a 10k plan: an about line, saved on its row', async (
   await expect(s.locator('h1, h2').first()).toContainText('Add a recent time');
   await s.getByRole('radiogroup', { name: 'Distance' }).getByRole('radio', { name: '5k' }).tap();
   await s.getByLabel('Time in minutes').fill('30');
-  await expect(s.getByRole('radiogroup', { name: 'Course' }).getByRole('radio', { name: 'Similar' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
-  await expect(s).toContainText('About 63 minutes for 10k, on a similar course.');
+  await expect(s.getByRole('radiogroup', { name: 'Course' })).toHaveCount(0);
+  await expect(s).toContainText('About 63 minutes for 10k.');
   await big(s);
   await settle(page);
   await s.screenshot({ path: `${SHOTS}/06-recent-time.png` });
   await s.getByRole('button', { name: 'Save' }).tap();
   await expect(toast(page)).toContainText('Recent time saved');
   const row = app(page).getByRole('button', { name: /^Recent time/ });
-  await expect(row).toContainText('About 63 minutes for 10k, on a similar course.');
+  await expect(row).toContainText('About 63 minutes for 10k.');
   await row.scrollIntoViewIfNeeded();
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/07-recent-row.png` });
@@ -426,11 +423,7 @@ test('at 320px in dark with large text: walk breaks, steps and a recent time fit
       browser,
       baseURL,
       'racesixbnarrow@example.com',
-      plan(
-        at,
-        { own: true, goal: half(at, { wr: [9, 1], recent: { d: '10k', mins: 63, on: iso(at), course: 'same' } }) },
-        true,
-      ),
+      plan(at, { own: true, goal: half(at, { wr: [9, 1], recent: { d: '10k', mins: 63, on: iso(at) } }) }, true),
       at,
       320,
       640,

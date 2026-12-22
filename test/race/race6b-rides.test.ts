@@ -1,8 +1,8 @@
 // Race plans 6b, ride and pool-swim goals (mockup 10, Recommended: one grouped "What for" list). A ride's long ride
-// steps up by 20% or 15 minutes (in an event plan only, owner Q5) to about 80% of the event's time, past 3 hours for
-// the 100 and 160 km rides, with a 14-day taper for those events over 3 hours; a swim's long swim is in metres, 10% or
-// 100 m (200 m past 1000 m), to the full distance without stopping. No hard session in the first four weeks. Made-up
-// data only.
+// steps up by 20% or 15 minutes (owner Q5; without a date too, owner 22 Dec) to about 80% of the event's time, past 3
+// hours for the 100 and 160 km rides, with a 14-day taper for those events over 3 hours; a swim's long swim is in
+// metres, 10% or 100 m (200 m past 1000 m), to the full distance without stopping. No hard session in the first four
+// weeks. Made-up data only.
 import { describe, expect, it } from 'vitest';
 import { type CardioPlan, defaultCardio, weekPlan } from '../../src/shared/model/cardio.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -50,6 +50,18 @@ describe('a ride goal', () => {
         .slice(0, 3)
         .map((s) => s.long),
     ).toEqual([80, 85, 90]);
+  });
+  it('without a date, long rides step up by about a fifth past 3 hours too (owner, 22 Dec), then hold', () => {
+    const g: Goal = { ...RIDE, from: 150 },
+      w = buildGoal(g).weeks;
+    expect(g.date).toBeUndefined();
+    expect(w.map((x) => [x.kind, x.long])).toEqual([
+      ['build', 180],
+      ['build', 215],
+      ['build', 240],
+      ['hold', 240],
+    ]);
+    expect(longs({ ...RIDE, dist: 'ride160', from: 180 })).toEqual([215, 255, 305, 360, '(240)']);
   });
   it('a 14-day taper for the events over 3 hours, a week for the 50 km ride', () => {
     expect(taperWeeks({ dist: 'ride100' })).toBe(2);

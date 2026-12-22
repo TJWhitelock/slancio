@@ -17,7 +17,7 @@ type Loose = Record<string, any>;
 const HALF: Goal = { dist: 'half', date: addD(MON, 7 * 12 + 6), days: [2, 4, 6], longDay: 6, from: 60, start: MON };
 const NEW: Pick<Goal, 'wr' | 'recent'> = {
   wr: [4, 1],
-  recent: { d: '10k', mins: 63, on: addD(MON, -10), course: 'same' },
+  recent: { d: '10k', mins: 63, on: addD(MON, -10) },
 };
 const RIDE: Goal = { dist: 'ride100', date: addD(MON, 7 * 12 + 6), days: [2, 4, 6], longDay: 6, from: 75, start: MON };
 
@@ -28,7 +28,7 @@ describe('the goal’s 6b parts', () => {
     expect(cleanGoal(m)).toEqual(m);
   });
   it('junk goes: a ratio not offered, a recent time out of range, a top not on 5 minutes or past 210', () => {
-    const g = cleanGoal({ ...HALF, wr: [7, 3], recent: { d: 'marathon', mins: 200, on: MON, course: 'same' } });
+    const g = cleanGoal({ ...HALF, wr: [7, 3], recent: { d: 'marathon', mins: 200, on: MON } });
     expect(g?.wr).toBeUndefined();
     expect(g?.recent).toBeUndefined();
     expect(cleanGoal({ ...HALF, recent: { ...NEW.recent, mins: 5 } })?.recent).toBeUndefined();

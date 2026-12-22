@@ -56,12 +56,12 @@ export const WALK_RATIOS: readonly WalkRatio[] = [
   [4, 1],
   [3, 1],
 ];
-/** 6b (F3): a recent time for a distance, when it was run, and the course it was on against the race's. */
+/** 6b (F3): a recent time for a distance and when it was run. (Its course question was cut, owner 22 Dec: it changed
+ *  no figure; a course stored before is read and dropped.) */
 export interface RecentTime {
   d: '5k' | '10k' | 'half';
   mins: number;
   on: string;
-  course: 'same' | 'hilly' | 'flat';
 }
 export interface Goal {
   dist: GoalDist;
@@ -262,17 +262,13 @@ export function runningFor(
 export const goalStart = (today: string, runStart: string | undefined, dist: GoalDist): string =>
   wkStart(runStart && runStart > today && goalAct(dist) === 'run' ? runStart : today);
 /** F3 (mockup 6, Recommended): a recent time read back as an "about" line for the plan's distance (the Riegel formula
- *  with 1.07, calibrated for 10k and half: Vickers 2016), never compared with anything: "About 63 minutes for 10k, on a
- *  similar course." With the race's course hillier or flatter than the one run, the line says the figure is for a
- *  course like the one run, and no figure is changed. */
+ *  with 1.07, calibrated for 10k and half: Vickers 2016), never compared with anything: "About 63 minutes for 10k." */
 export function recentWords(r: RecentTime, dist: GoalDist): string {
   const km = { '5k': 5, '10k': 10, half: 21.1 }[r.d],
     m = Math.round(r.mins * (GOAL_KM[dist] / km) ** 1.07),
     t = m < 120 ? `${m} minutes` : goalHm(m),
     d = dist === 'half' ? 'a half marathon' : GOAL_WORDS[dist];
-  return r.course === 'same'
-    ? `About ${t} for ${d}, on a similar course.`
-    : `About ${t} for ${d}, on a course like that one.`;
+  return `About ${t} for ${d}.`;
 }
 /** F3: the plans a recent time is offered on (Q7: none for a marathon). */
 export const recentOk = (g: Pick<Goal, 'dist'>): boolean => g.dist === '10k' || g.dist === 'half';
@@ -381,8 +377,8 @@ export function longSteps(from: number, target: number, act: GoalAct = 'run'): S
   }
   return out;
 }
-/** One long-session step (agreed row 6): runs 10% or 5 minutes; 6b, in an event plan only (owner Q5), rides 20% or 15
- *  minutes; swims 10% or 100 m (200 m once past 1000 m), to 50 m. */
+/** One long-session step (agreed row 6): runs 10% or 5 minutes; 6b (owner Q5), rides 20% or 15 minutes, with a date
+ *  or without (owner, 22 Dec); swims 10% or 100 m (200 m once past 1000 m), to 50 m. */
 function stepOf(act: GoalAct, cur: number): number {
   if (act === 'cycle') return Math.max(15, floor5(cur * 0.2));
   if (act === 'swim') return Math.max(cur >= 1000 ? 200 : 100, floor50(cur * 0.1));
@@ -875,15 +871,15 @@ export function cleanGoal(raw: unknown): Goal | undefined {
   }
   return out;
 }
-/** F3: a stored recent time, made safe: a distance, whole minutes from 10 to 300, a real day and a course. */
+/** F3: a stored recent time, made safe: a distance, whole minutes from 10 to 300 and a real day (a course stored
+ *  before the question was cut is left behind). */
 function cleanRecent(raw: unknown): RecentTime | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const r = raw as Record<string, unknown>;
   if (r.d !== '5k' && r.d !== '10k' && r.d !== 'half') return undefined;
   if (typeof r.mins !== 'number' || !Number.isInteger(r.mins) || r.mins < 10 || r.mins > 300) return undefined;
   if (typeof r.on !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(r.on) || addD(r.on, 0) !== r.on) return undefined;
-  if (r.course !== 'same' && r.course !== 'hilly' && r.course !== 'flat') return undefined;
-  return { d: r.d, mins: r.mins, on: r.on, course: r.course };
+  return { d: r.d, mins: r.mins, on: r.on };
 }
 /** At most this many leg exercises waiting for the race, and lightened weeks kept. */
 const MAX_LATER = 20,
