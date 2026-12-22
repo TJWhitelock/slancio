@@ -801,6 +801,14 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
 .targets .lbl{display:flex;justify-content:space-between;gap:8px;font-size:var(--t2)}
 /* A figure ("0 of 7") stays on one line (G r2 #2). */
 .targets .lbl b{white-space:nowrap}
+/* When a label and its figure no longer fit on one line (200% text), the figure goes under the label on the right, and
+   "of 5 h" under "55 min" only if the figure alone is too wide. G r2 #2 still holds at the usual sizes. */
+.targets{container-type:inline-size}
+@container (max-width:14em){
+  .targets .lbl{flex-wrap:wrap}
+  .targets .lbl b{margin-left:auto;white-space:normal;text-align:right}
+  .targets .lbl b small{white-space:nowrap}
+}
 .weekgrid thead td{background:transparent}
 
 /* Set-up: combined steps and the week check. */
