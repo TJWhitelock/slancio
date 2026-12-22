@@ -35,6 +35,7 @@ import { easyLines, extraTitle, keyRunLine } from '../../lib/cardiowords.ts';
 import { gymPlannedOn } from '../../lib/plan.ts';
 import { ChoiceRows, Input, RadioGrid, RowBtn } from '../ui.tsx';
 import {
+  type Part,
   parts,
   RUN_ANSWERS,
   RUN_FOR,
@@ -45,8 +46,10 @@ import {
   sessionWords,
   stageFor,
   stageName,
-  whereAt,
+  walkParts,
+  whereIn,
 } from '../../../shared/model/runwalk.ts';
+import { ratioOf, walksOn } from '../../../shared/model/goalplan.ts';
 import { DurationField, TimeField } from '../pickers.tsx';
 import { Gone } from './parts.tsx';
 import { SheetPage } from './frame.tsx';
@@ -99,6 +102,17 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     dated = exercisePlanOn(d)?.cardio,
     // A run/walk session, in your own week or (C9) a suggested one.
     rw = planned?.rw ? dated?.rw : undefined,
+    // F2: a goal plan's long run with walk breaks, and its run and walk minutes.
+    walkLong =
+      planned &&
+      !planned.rw &&
+      planned.act === 'run' &&
+      planned.type === 'long' &&
+      /^g\d$/.test(planned.id) &&
+      dated?.goal &&
+      walksOn(dated.goal)
+        ? ratioOf(dated.goal)
+        : null,
     [timing, setTiming] = useState<{ ctx: AudioContext | null } | null>(null);
   if (!planned && !l && !extra) return <Gone />;
   const s = {
@@ -151,9 +165,9 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
             ? 'You can tick it off on the day.'
             : `${l ? `Done${got ? `: ${got}` : ''}.` : 'Not ticked off.'} This day is saved as it was.`}
         </small>
-      ) : !part && planned && rw && timing ? (
+      ) : !part && planned && (rw || walkLong) && timing ? (
         <RunWalkTimer
-          stage={rw.stage}
+          ps={rw ? parts(rw.stage) : walkParts(planned.mins ?? 0, walkLong ?? [9, 1])}
           ctx={timing.ctx}
           stop={() => setTiming(null)}
           done={() => A.logCardio(d, s, { mins: planned.mins ?? null, km: null, at: null })}
@@ -184,6 +198,12 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
                 </button>
               ) : null}
             </>
+          ) : null}
+          {/* F2 (mockup 7): a goal plan's long run with walk breaks has the run/walk timer too, today. */}
+          {walkLong && d === today() ? (
+            <button type="button" className="btn tonal wide" onClick={() => setTiming({ ctx: null })}>
+              Start the timer
+            </button>
           ) : null}
           <button
             type="button"
@@ -287,12 +307,13 @@ const mmss = (sec: number): string => `${Math.floor(sec / 60)}:${String(sec % 60
  * and "Halfway" at half time. The screen stays on; beeps only when switched on. Closing the sheet stops it.
  */
 function RunWalkTimer({
-  stage,
+  ps,
   ctx,
   stop,
   done,
 }: {
-  stage: number;
+  /** The session's parts: the ladder's stage, or a long run with walk breaks (F2). */
+  ps: readonly Part[];
   /** Sound for the beeps, or null when they're off. */
   ctx: AudioContext | null;
   stop: () => void;
@@ -310,8 +331,7 @@ function RunWalkTimer({
     return () => clearInterval(h);
   }, [paused]);
   const el = Math.floor(((paused ?? now) - start) / 1000),
-    w = whereAt(stage, el),
-    ps = parts(stage),
+    w = whereIn(ps, el),
     next = ps[w.at + 1];
   useEffect(() => {
     if (w.at !== last.current) {

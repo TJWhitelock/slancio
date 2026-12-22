@@ -5,7 +5,7 @@
 // with an optional time or distance: runs live in Strava, so nothing is timed here. Every change applies from today,
 // with Undo; days gone by keep the sessions they had (exerciseplan.ts cardioWeek).
 import { fmtDist, inDist } from '../../lib/units.ts';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { dayFull, DN, dow, fmtD, fmtS, today, wkStart } from '../../../shared/model/dates.ts';
 import type { Card } from '../../../shared/model/coach.ts';
 import {
@@ -39,9 +39,10 @@ import { legsDays } from '../../../shared/model/exerciseplan.ts';
 import { lighterWords, runsStartText } from '../../lib/cardiowords.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
-import { go, openSheet } from '../../lib/ui.ts';
+import { closeSheet, go, openSheet } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
-import { RowBtn, TickRow } from '../../components/ui.tsx';
+import { RadioGrid, RowBtn, TickRow } from '../../components/ui.tsx';
+import { usePageSheet } from '../../components/pickers.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Pin } from '../../components/icons.tsx';
 import { CardList } from '../../components/Coach.tsx';
@@ -60,6 +61,7 @@ import {
   buildGoal,
   GOAL_WORDS,
   type Goal,
+  goalAct,
   goalWeekAt,
   LADDER,
   ladderSteps,
@@ -67,6 +69,9 @@ import {
   lighterStep,
   legsOut,
   racePhase,
+  ratioOf,
+  WALK_RATIOS,
+  walksOn,
 } from '../../../shared/model/goalplan.ts';
 import { blockText, doneOnStage, LAST_STAGE, stageName, toStage } from '../../../shared/model/runwalk.ts';
 
@@ -455,7 +460,8 @@ function GoalPlanPage({
         </button>
         <AddExtra p={p} />
       </section>
-      {weeks.some((w) => w.hard) ? null : (
+      {goalAct(g.dist) === 'run' ? <WalkBreaks p={p} g={g} save={save} /> : null}
+      {weeks.some((w) => w.hard) || goalAct(g.dist) !== 'run' ? null : (
         <div className="list group">
           <SwitchRow
             on={!!g.pickups}
@@ -494,6 +500,67 @@ function GoalPlanPage({
         </section>
       ) : null}
     </>
+  );
+}
+
+/** "9 min, 1 min": a walk-break ratio as the plan page shows it. */
+const ratioWords = (r: readonly [number, number]): string => `${r[0]} min, ${r[1]} min`;
+/**
+ * Race plans 6b, F2 (mockup 7, Recommended): "Walk breaks in long runs", a switch on any run plan, with its run and
+ * walk minutes (9 and 1 to start) on a row that opens the choices. Off takes away a finish plan's walk breaks too.
+ */
+function WalkBreaks({
+  p,
+  g,
+  save,
+}: {
+  p: CardioPlan;
+  g: Goal;
+  save: (next: CardioPlan, msg: string) => void;
+}): ReactNode {
+  const id = useId(),
+    on = walksOn(g),
+    r = ratioOf(g),
+    pick = (x: readonly [number, number]): void => {
+      closeSheet();
+      if (x[0] !== r[0] || x[1] !== r[1])
+        save({ ...p, goal: { ...g, wr: x } }, `Long runs: run ${x[0]} min, walk ${x[1]} min`);
+    };
+  usePageSheet(id, {
+    title: 'Run and walk',
+    body: (
+      <div className="pick choice">
+        <RadioGrid
+          items={WALK_RATIOS.map((x) => ({ v: x.join(':'), l: ratioWords(x) }))}
+          value={r.join(':')}
+          onPick={(v) => pick(WALK_RATIOS.find((x) => x.join(':') === v) ?? [9, 1])}
+          label="Run and walk"
+          cols={1}
+          className="optlist"
+        />
+      </div>
+    ),
+  });
+  return (
+    <div className="list group">
+      <SwitchRow
+        on={on}
+        title="Walk breaks in long runs"
+        flip={() => {
+          const { walk: _w, wr: _r, ...rest } = g;
+          save({ ...p, goal: on ? rest : { ...rest, wr: [9, 1] } }, on ? 'Walk breaks off' : 'Walk breaks on');
+        }}
+      />
+      {on ? (
+        <RowBtn
+          title="Run and walk"
+          value={ratioWords(r)}
+          chevron
+          haspopup
+          onClick={() => openSheet({ k: 'pick', id })}
+        />
+      ) : null}
+    </div>
   );
 }
 
