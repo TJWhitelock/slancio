@@ -14,6 +14,9 @@ import { type AimSport, SPLITS, type SplitKey } from '../src/shared/model/splits
 import { fixturePlan, seed } from './fixture.ts';
 import { aboutYou, setupFlow, toWorkout } from './shell.ts';
 
+/** A name as a literal in a RegExp (every special character escaped, backslash included). */
+const esc = (x: string): string => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 const SHOTS = 'test-results/teamracket';
 const TEAM =
   'General fitness reps, heavier sets on one or two leg lifts, plus hamstring, inner-thigh and side-to-side work';
@@ -321,7 +324,7 @@ test('Racket sport at home with dumbbells, Upper A: the side-lying outward turn,
   await expect(page.locator('.wbar .mid b')).toHaveText('Upper A');
   const name = 'Side-lying dumbbell external rotation (per arm)';
   const rows = upNext(page).getByRole('button');
-  await expect(rows.last()).toHaveAccessibleName(new RegExp(`^\\d+\\. ${name.replace(/[()]/g, '\\$&')}$`));
+  await expect(rows.last()).toHaveAccessibleName(new RegExp(`^\\d+\\. ${esc(name)}$`));
   await rows.last().click();
   await page.getByRole('button', { name: `How to do it: ${name}` }).click();
   const s = sheet(page);
@@ -351,7 +354,7 @@ test('65 and over at home with nothing, Team sport: the side lunge holding a sup
   await expect(page.locator('.wbar .mid b')).toHaveText('Full body A');
   const name = 'Side lunge, holding a support (per leg)';
   await upNext(page)
-    .getByRole('button', { name: new RegExp(`\\. ${name.replace(/[(),]/g, '\\$&')}$`) })
+    .getByRole('button', { name: new RegExp(`\\. ${esc(name)}$`) })
     .click();
   await page.getByRole('button', { name: `How to do it: ${name}` }).click();
   const s = sheet(page);
