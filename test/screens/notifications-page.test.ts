@@ -91,3 +91,37 @@ describe('Notification settings', () => {
       expect(src(f), f).not.toMatch(/in Reminders|› Reminders|and Reminders|>Reminders|'Reminders /);
   });
 });
+
+describe('meal reminders follow the eating times (22 Dec)', () => {
+  it('a row for each meal eaten now, named as the day names them', async () => {
+    const { mealRows, mealsToSend } = await import('../../src/app/lib/notify.ts');
+    expect(src('views/settings/notify.tsx')).toContain('{mealRows().map((m) => {');
+    useDocs({}, (c) => {
+      c.settings.eats = 6;
+    });
+    expect(mealRows()).toEqual([
+      { k: 'breakfast', t: 'Breakfast' },
+      { k: 'amsnack', t: 'Morning snack' },
+      { k: 'lunch', t: 'Lunch' },
+      { k: 'snack', t: 'Afternoon snack' },
+      { k: 'dinner', t: 'Dinner' },
+      { k: 'evesnack', t: 'Evening snack' },
+    ]);
+    useDocs();
+    expect(mealRows().map((r) => r.t)).toEqual(['Breakfast', 'Lunch', 'Snack', 'Dinner']);
+    useDocs({}, (c) => {
+      c.settings.eats = 3;
+    });
+    expect(mealRows().map((r) => r.t)).toEqual(['Breakfast', 'Lunch', 'Dinner']);
+    // A reminder for a snack no longer eaten is kept but not sent (Q20).
+    expect(mealsToSend({ breakfast: '08:00', snack: '16:00', amsnack: '10:30' })).toEqual({ breakfast: '08:00' });
+    useDocs({}, (c) => {
+      c.settings.eats = 5;
+    });
+    expect(mealsToSend({ breakfast: '08:00', snack: '16:00', amsnack: '10:30', evesnack: '21:00' })).toEqual({
+      breakfast: '08:00',
+      snack: '16:00',
+      amsnack: '10:30',
+    });
+  });
+});

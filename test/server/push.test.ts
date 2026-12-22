@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import worker from '../../src/worker/index.ts';
 import {
   _resetPushTableForTest,
+  cleanMeals,
   due,
   encrypt,
   fromB64u,
@@ -189,6 +190,17 @@ describe('when a reminder is due', () => {
     expect(due(m({ morning: '08:00' }), at('2026-12-08T08:05:00Z'))).toEqual(['m', 'b']);
     for (const junk of ['{', '[]', '"x"', JSON.stringify({ lunch: '25:00', brunch: '11:00' })])
       expect(due(m({ meals: junk }), at('2026-12-08T12:45:00Z')), junk).toEqual([]);
+  });
+  it('the morning and evening snacks (eating 5 or 6 times a day): their own letters, in the order of the day', () => {
+    const meals = JSON.stringify({ amsnack: '10:30', snack: '16:00', evesnack: '21:00', breakfast: '10:30' });
+    const m = (o: Partial<Sub> = {}) => s({ morning: null, meals, ...o });
+    expect(cleanMeals({ amsnack: '10:30', evesnack: '21:00' })).toEqual({ amsnack: '10:30', evesnack: '21:00' });
+    expect(cleanMeals({ amsnack: '10:30', supper: '21:00' })).toBeNull();
+    expect(due(m(), at('2026-12-08T10:35:00Z'))).toEqual(['b', 'ma']);
+    expect(due(m(), at('2026-12-08T21:05:00Z'))).toEqual(['me']);
+    expect(due(m({ meals_sent: JSON.stringify({ evesnack: '2026-12-08' }) }), at('2026-12-08T21:05:00Z'))).toEqual([]);
+    // The words: the snack's own.
+    expect([NOTES.ma, NOTES.me]).toEqual([NOTES.s, NOTES.s]);
   });
 });
 

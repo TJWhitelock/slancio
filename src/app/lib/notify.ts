@@ -5,8 +5,11 @@ import { DISCREET, lsDel, lsGet, lsPut, readJson, REMIND, REMIND_MANY, REMIND_SE
 import { account, booted } from './sync.ts';
 import { subscribe } from './events.ts';
 import { planSchedule } from './remind.ts';
+import { cfg } from './docs.ts';
+import { eatsOf, slotName, slotsFor } from '../../shared/model/defaults.ts';
 
-export type MealSlot = 'breakfast' | 'lunch' | 'snack' | 'dinner';
+/** The meals a reminder can be for, in the order of the day (eating times, 22 Dec: the morning and evening snacks). */
+export type MealSlot = 'breakfast' | 'amsnack' | 'lunch' | 'snack' | 'dinner' | 'evesnack';
 export type Reminders = {
   morning: string | null;
   evening: string | null;
@@ -39,13 +42,15 @@ export function friendsOf(v: unknown): string {
 /** Meal reminders' first times, when one is switched on. */
 export const MEAL_AT: Record<MealSlot, string> = {
   breakfast: '08:00',
+  amsnack: '10:30',
   lunch: '12:30',
   snack: '16:00',
   dinner: '19:00',
+  evesnack: '21:00',
 };
 const MEAL_SLOTS = Object.keys(MEAL_AT) as MealSlot[];
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-/** Meal times as stored or sent back: only the four meals, each "HH:MM". */
+/** Meal times as stored or sent back: only the six meals, each "HH:MM". */
 export function mealTimes(v: unknown): Partial<Record<MealSlot, string>> {
   const out: Partial<Record<MealSlot, string>> = {};
   if (!v || typeof v !== 'object') return out;
@@ -54,6 +59,22 @@ export function mealTimes(v: unknown): Partial<Record<MealSlot, string>> {
     if (typeof at === 'string' && TIME.test(at)) out[m] = at;
   }
   return out;
+}
+/** The meals eaten now (eating times, 22 Dec), whose reminders are sent. */
+export const mealsEaten = (): readonly MealSlot[] => slotsFor(eatsOf(cfg().settings.eats));
+/** Notification settings' meal rows: the meals eaten now, named as the day names them. A reminder for a snack no
+ *  longer eaten is kept but not sent, and not shown (Q20). */
+export function mealRows(): { k: MealSlot; t: string }[] {
+  const eaten = mealsEaten();
+  return eaten.map((k) => ({ k, t: slotName(k, eaten) }));
+}
+/** What is sent of the meal reminders: only the meals eaten now. A reminder for a snack no longer eaten is kept on this
+ *  phone but not sent (Q20), and is sent again once that snack is eaten again. */
+export function mealsToSend(
+  meals: Partial<Record<MealSlot, string>>,
+  eaten: readonly MealSlot[] = mealsEaten(),
+): Partial<Record<MealSlot, string>> {
+  return Object.fromEntries(Object.entries(meals).filter(([k]) => eaten.includes(k as MealSlot)));
 }
 /** Habit reminder times as stored or sent back: at most 12, each a habit key and "HH:MM". */
 export function habitTimes(v: unknown): Record<string, string> {
@@ -198,7 +219,7 @@ export async function loadReminders(): Promise<ReminderState> {
       k: 'ready',
       morning: v.morning ?? null,
       evening: v.evening ?? null,
-      meals: mealTimes(v.meals),
+      meals: withKept(mealTimes(v.meals), sub.endpoint),
       friends: friendsOf(v.friends),
       work: leadOf(v.work),
       paused: v.paused === true,
@@ -213,17 +234,26 @@ export async function loadReminders(): Promise<ReminderState> {
 
 /** Nothing on. */
 const offHere = (): Reminders => ({ ...NONE });
+/** The server's meal times with this phone's kept ones for meals not eaten now (sent again once they are). */
+function withKept(meals: Partial<Record<MealSlot, string>>, endpoint: string): Partial<Record<MealSlot, string>> {
+  const was = readJson(SAVED);
+  if (was.account !== account || was.endpoint !== endpoint) return meals;
+  const eaten = mealsEaten(),
+    kept = Object.entries(mealTimes(was.meals)).filter(([k]) => !eaten.includes(k as MealSlot) && !(k in meals));
+  return { ...meals, ...Object.fromEntries(kept) };
+}
 /** Sends this phone's subscription and times to the server, and remembers what was sent. */
 async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
   const keys = sub.toJSON().keys ?? {},
-    zone = tz();
+    zone = tz(),
+    sent = mealsToSend(want.meals);
   const r = await call('PUT', '/api/push', {
     endpoint: sub.endpoint,
     keys: { p256dh: keys.p256dh, auth: keys.auth },
     tz: zone,
     morning: want.morning,
     evening: want.evening,
-    meals: want.meals,
+    meals: sent,
     friends: want.friends,
     work: want.work,
     paused: want.paused,
@@ -243,7 +273,8 @@ async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
     habits: want.habits,
   };
   // `at`: when it was last sent, so the app sends it again once a day (WebKit can drop subscriptions: Fable's review).
-  if (r.ok) lsPut(SAVED, JSON.stringify({ account, endpoint: sub.endpoint, tz: zone, at: Date.now(), ...kept }));
+  // Every meal time is kept (`meals`), with what was sent (`sent`), so a snack eaten again gets its reminder back.
+  if (r.ok) lsPut(SAVED, JSON.stringify({ account, endpoint: sub.endpoint, tz: zone, at: Date.now(), ...kept, sent }));
   if (r.ok && (want.work || want.evening || want.study !== null || Object.keys(want.habits).length)) {
     // Kept up to date from now on, in this visit too (review).
     watchSchedule();
@@ -385,8 +416,10 @@ export async function refreshReminders(): Promise<void> {
       sub = null;
     }
     sub ??= await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64u(k) });
-    const stale = typeof was.at !== 'number' || Date.now() - was.at > DAY_MS;
-    if ((sub.endpoint !== was.endpoint || tz() !== was.tz || stale) && (await send(sub, want)))
+    const stale = typeof was.at !== 'number' || Date.now() - was.at > DAY_MS,
+      // The meals eaten changed since (eating times, 22 Dec): a snack's reminder stops, or comes back.
+      meals = JSON.stringify(mealsToSend(want.meals)) !== JSON.stringify(mealTimes(was.sent ?? was.meals));
+    if ((sub.endpoint !== was.endpoint || tz() !== was.tz || stale || meals) && (await send(sub, want)))
       for (const f of watchers) f();
   } catch {
     /* tried again next time the app opens */

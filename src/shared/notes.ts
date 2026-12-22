@@ -20,6 +20,9 @@ export const NOTES: Readonly<Record<string, Note>> = {
   b: { title: 'Breakfast', body: 'Time for breakfast.' },
   l: { title: 'Lunch', body: 'Time for lunch.' },
   s: { title: 'Snack', body: 'Time for a snack.' },
+  // The morning and evening snacks (eating 5 or 6 times a day, 22 Dec): the same words as the snack's.
+  ma: { title: 'Snack', body: 'Time for a snack.' },
+  me: { title: 'Snack', body: 'Time for a snack.' },
   d: { title: 'Dinner', body: 'Time for dinner.' },
   // Friends (stage 4): which kind only, never who (the lock screen can be seen by anyone). No body (F6): "Open
   // Slancio to see who" reads as a teaser.

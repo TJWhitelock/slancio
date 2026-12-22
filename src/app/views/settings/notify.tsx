@@ -13,6 +13,7 @@ import {
   LEADS,
   loadReminders,
   MEAL_AT,
+  mealRows,
   type MealSlot,
   MORNING,
   type Reminders,
@@ -45,12 +46,6 @@ const FRIENDS: { k: FriendSwitch; t: string }[] = [
   { k: 'r', t: 'Follow requests' },
   { k: 'k', t: 'Kudos on your posts' },
   { k: 'c', t: 'Comments on your posts' },
-];
-const MEALS: { k: MealSlot; t: string }[] = [
-  { k: 'breakfast', t: 'Breakfast' },
-  { k: 'lunch', t: 'Lunch' },
-  { k: 'snack', t: 'Snack' },
-  { k: 'dinner', t: 'Dinner' },
 ];
 /** The meals with `slot` set to `at`, or taken out (null). */
 const withMeal = (r: Reminders, slot: MealSlot, at: string | null): Reminders => {
@@ -391,7 +386,7 @@ export function Notify(): ReactNode {
                 </Row>
               </Group>
               <Group id="ntf-nutrition" title="Nutrition">
-                {MEALS.map((m) => {
+                {mealRows().map((m) => {
                   const at = ready.meals[m.k];
                   return [
                     <Row

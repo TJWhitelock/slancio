@@ -38,15 +38,20 @@ export type FriendKind = 'fr' | 'fk' | 'fc';
 export type FriendSwitch = 'r' | 'k' | 'c';
 /** A phone's Friends switches: letters from "rkc", each once (none: off). */
 export const isFriends = (v: unknown): v is string => typeof v === 'string' && /^(?!.*(.).*\1)[rkc]{0,3}$/.test(v);
-/** Meal reminders: each push says only which meal it is (breakfast, lunch, snack, dinner); the words are on the phone. */
-export type MealKind = 'b' | 'l' | 's' | 'd';
-export const MEAL_KINDS = { breakfast: 'b', lunch: 'l', snack: 's', dinner: 'd' } as const satisfies Record<
-  string,
-  MealKind
->;
+/** Meal reminders: each push says only which meal it is (breakfast, lunch, snack, dinner, and the morning and evening
+ *  snacks of eating 5 or 6 times a day, 22 Dec); the words are on the phone. In the order of the day. */
+export type MealKind = 'b' | 'l' | 's' | 'd' | 'ma' | 'me';
+export const MEAL_KINDS = {
+  breakfast: 'b',
+  amsnack: 'ma',
+  lunch: 'l',
+  snack: 's',
+  dinner: 'd',
+  evesnack: 'me',
+} as const satisfies Record<string, MealKind>;
 export type MealSlot = keyof typeof MEAL_KINDS;
 const MEAL_SLOTS = Object.keys(MEAL_KINDS) as MealSlot[];
-/** A phone's meal reminder times, as sent: an object of meal → "HH:MM", only the four meals. Null if anything is off. */
+/** A phone's meal reminder times, as sent: an object of meal → "HH:MM", only the six meals. Null if anything is off. */
 export function cleanMeals(v: unknown): Partial<Record<MealSlot, string>> | null {
   if (v === undefined) return {};
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
