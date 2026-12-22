@@ -2,15 +2,35 @@
 // the phone's own time box, one segmented control for single choices, and keyboard focus that stays put when the day
 // changes.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixturePlan, seed } from './fixture.ts';
+import { fixturePlan, seed, who } from './fixture.ts';
 import { addToToday, openSettings, toTab } from './shell.ts';
 import { pickDate, pickTime, spoken, timeField } from './pick.ts';
 
 const USER = 'pick@example.com';
 
-async function open(browser: Browser, baseURL: string): Promise<Page> {
+async function open(browser: Browser, baseURL: string, user = USER, slowGlide = false): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  await ctx.addCookies([{ name: 'testuser', value: USER, url: baseURL }]);
+  await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
+  // A busy phone: a wheel's smooth glide to a row takes 1.2 s, in jumps 200 ms apart, not the usual quick glide.
+  if (slowGlide)
+    await ctx.addInitScript(() => {
+      const scrollTo = Element.prototype.scrollTo,
+        // A new glide stops the one before, as the browser's own does.
+        gliding = new WeakMap<Element, ReturnType<typeof setInterval>>();
+      Element.prototype.scrollTo = function (this: Element, ...a: unknown[]) {
+        clearInterval(gliding.get(this));
+        const o = a[0] as ScrollToOptions | undefined;
+        if (o?.behavior !== 'smooth' || o.top === undefined) return Reflect.apply(scrollTo, this, a);
+        const from = this.scrollTop,
+          to = o.top;
+        let n = 0;
+        const t = setInterval(() => {
+          this.scrollTop = from + ((to - from) * ++n) / 6;
+          if (n === 6) clearInterval(t);
+        }, 200);
+        gliding.set(this, t);
+      };
+    });
   const page = await ctx.newPage();
   await seed(
     page,
@@ -23,7 +43,7 @@ async function open(browser: Browser, baseURL: string): Promise<Page> {
   await expect
     .poll(async () =>
       ((await (await page.request.get('/__db')).json()) as { user: string; name: string }[]).some(
-        (r) => r.user === USER && r.name === 'cfg',
+        (r) => r.user === user && r.name === 'cfg',
       ),
     )
     .toBe(true);
@@ -73,6 +93,61 @@ test('a time is two wheels: tapped or turned by keyboard, read out, cancelled an
   await expect(timeField(page, 'Start', 'Not set')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Add to your day' })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.context().close();
+});
+
+test('the wheels hold what was tapped on a busy phone, where a wheel glides to its row slowly (flaky e2e, 22 Dec)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, who('wheelslow@example.com'), true);
+  // It is 18:30, so the wheels open there (a time not set opens on now).
+  const now = new Date();
+  now.setHours(18, 30, 0, 0);
+  await page.clock.setFixedTime(now);
+  await toTab(page, 'Today');
+  await addToToday(page);
+  await timeField(page, 'Start', 'Not set').click();
+  const hours = page.getByRole('spinbutton', { name: 'Hours', exact: true }),
+    minutes = page.getByRole('spinbutton', { name: 'Minutes', exact: true });
+  await expect(hours).toHaveAttribute('aria-valuetext', '18');
+  await expect(minutes).toHaveAttribute('aria-valuetext', '30');
+  /** What the wheels read, every 25 ms for 1.6 s (longer than a glide). */
+  const watch = (): Promise<string[]> =>
+    page.evaluate(async () => {
+      const seen = new Set<string>();
+      for (let n = 0; n < 64; n++) {
+        const w = [...document.querySelectorAll('#sheet [role="spinbutton"]')];
+        seen.add(w.map((e) => e.getAttribute('aria-valuetext')).join(':'));
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      return [...seen];
+    });
+  // A tap far up the hours, then one on the minutes while the hours are still on their way: all through the glides
+  // each wheel holds what was tapped (it took the rows passed on the way for a turn, and Set then saved one of them).
+  // (Tapped in the page, so the watch starts as the glides do.)
+  await page.evaluate(async () => {
+    for (const [w, v] of [
+      ['Hours', '02'],
+      ['Minutes', '55'],
+    ]) {
+      document.querySelector<HTMLElement>(`#sheet [aria-label="${w}"] [data-v="${v}"]`)?.click();
+      await new Promise(requestAnimationFrame);
+    }
+  });
+  expect(await watch()).toEqual(['02:55']);
+  // A turn of the hours (a person's scroll: it picks the row it stops on a moment later), and a tap on the minutes in
+  // that moment: the minutes keep the tap (the hours put back the minutes they had when the turn began).
+  await hours.locator('.wlist').evaluate(async (el) => {
+    el.scrollTop = 5 * 44;
+    await new Promise(requestAnimationFrame);
+    document.querySelector<HTMLElement>('#sheet [aria-label="Minutes"] [data-v="10"]')?.click();
+  });
+  await expect(hours).toHaveAttribute('aria-valuetext', '05');
+  expect(await watch()).toEqual(['05:10']);
+  await page.locator('#sheet').getByRole('button', { name: 'Set', exact: true }).click();
+  await expect(timeField(page, 'Start', '05:10')).toBeVisible();
   await page.context().close();
 });
 

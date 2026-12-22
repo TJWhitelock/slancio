@@ -2,11 +2,12 @@
 // beside Undo, each at least 44px, on a 390px and a 320px phone; the button goes there and the focus goes to that
 // page's title. Made-up people only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
+import { who } from './fixture.ts';
 import { firstRun, switchOn } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string, width: number): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width, height: 760 } });
-  await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
+  await ctx.addCookies([{ name: 'testuser', value: who(user), url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
   return page;

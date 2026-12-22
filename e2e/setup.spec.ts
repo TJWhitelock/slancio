@@ -3,7 +3,7 @@
 // with Today listing what is left. A plan from before has nothing to set up.
 // Pickers on a set-up card still open in sheets. On a touch phone.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixturePlan, seed } from './fixture.ts';
+import { fixturePlan, seed, who } from './fixture.ts';
 import {
   addSetSession,
   addSubject,
@@ -29,7 +29,7 @@ import {
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
+  await ctx.addCookies([{ name: 'testuser', value: who(user), url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
   return page;
@@ -534,7 +534,7 @@ test('an existing plan has nothing to set up, and You shows the account until a 
   await expect(page.getByText('Plan the week as')).toBeVisible();
   await expect(page.locator('.setupcard')).toHaveCount(0);
   await openYou(page);
-  await expect(page.locator('.youprof b')).toHaveText('oldsetup@example.com');
+  await expect(page.locator('.youprof b')).toHaveText(who('oldsetup@example.com'));
   // Names are set once in About you and only shown in Settings (owner, 16 Dec): an old plan with none says so.
   await page.locator('#app').getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Your name/ })).toHaveCount(0);
@@ -565,7 +565,7 @@ test('the set-up flow at 320px with large text: choices 44px or more to tap, not
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
-  await ctx.addCookies([{ name: 'testuser', value: 'flownarrow@example.com', url: baseURL }]);
+  await ctx.addCookies([{ name: 'testuser', value: who('flownarrow@example.com'), url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
   await shellFirstRun(page, { flow: 'stay' });
@@ -610,7 +610,7 @@ test('at 320px with large text: the day letters are 44px and wrap, and no row pu
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true });
-  await ctx.addCookies([{ name: 'testuser', value: 'daylettersnarrow@example.com', url: baseURL }]);
+  await ctx.addCookies([{ name: 'testuser', value: who('daylettersnarrow@example.com'), url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
   await shellFirstRun(page, { areas: ['Exercise', 'Your week'], flow: 'stay' });
@@ -872,7 +872,7 @@ test('gym-day chips at 320px with large text: each 44px or more, nothing spills 
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
-  await ctx.addCookies([{ name: 'testuser', value: 'gymnarrow@example.com', url: baseURL }]);
+  await ctx.addCookies([{ name: 'testuser', value: who('gymnarrow@example.com'), url: baseURL }]);
   const page = await ctx.newPage();
   await page.goto('/');
   await shellFirstRun(page, { areas: ['Exercise'], flow: 'stay' });

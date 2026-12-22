@@ -89,18 +89,29 @@ function Wheel(p: {
   const show = p.show ?? pad;
   const list = useRef<HTMLDivElement>(null),
     i = Math.max(0, p.values.indexOf(p.value)),
-    // Set while the list is being moved by code, so its own scroll events don't hand a value back mid-way.
-    moving = useRef(false),
-    timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    // Where code is moving the list to (a tap, a key, a new value), so its own scroll events on the way don't hand a
+    // value back mid-way. It ends when the list gets there or a person takes hold of it: not after a set time, which a
+    // slow glide on a busy phone outran, picking the rows it passed (flaky e2e, 22 Dec).
+    aim = useRef<number | null>(null),
+    timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
+    // The latest go, for the pick a moment after a turn stops: one from an earlier draw would put back the other
+    // wheel's value from then.
+    pick = useRef<(n: number) => void>(() => undefined);
   useLayoutEffect(() => {
     const el = list.current;
-    if (!el || Math.round(el.scrollTop / ROW) === i) return;
-    moving.current = true;
+    if (!el) return;
+    // Already there (a glide on its way somewhere else stops), or close enough after a turn.
+    if (Math.abs(el.scrollTop - i * ROW) < 1) {
+      if (aim.current !== null) el.scrollTo({ top: i * ROW });
+      aim.current = null;
+      return;
+    }
+    if (aim.current === null && Math.round(el.scrollTop / ROW) === i) return;
+    clearTimeout(timer.current);
+    aim.current = i * ROW;
     const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && el.dataset.drawn === '1';
     el.scrollTo({ top: i * ROW, behavior: smooth ? 'smooth' : 'auto' });
     el.dataset.drawn = '1';
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => (moving.current = false), smooth ? 400 : 50);
     // A wheel in a sheet's step can be drawn before the step is laid out, when it can't scroll yet: try again over the
     // next frames until it sits on its value (review, 18 Dec: an hours wheel opened one row off).
     if (smooth) return undefined;
@@ -108,10 +119,8 @@ function Wheel(p: {
       raf = 0;
     const settle = (): void => {
       if (Math.round(el.scrollTop / ROW) === i || tries++ > 20) return;
-      moving.current = true;
+      aim.current = i * ROW;
       el.scrollTop = i * ROW;
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => (moving.current = false), 50);
       raf = requestAnimationFrame(settle);
     };
     raf = requestAnimationFrame(settle);
@@ -121,6 +130,13 @@ function Wheel(p: {
   const go = (n: number): void => {
     const v = p.values[Math.min(p.values.length - 1, Math.max(0, n))];
     if (v !== undefined && v !== p.value) p.onChange(v);
+  };
+  useLayoutEffect(() => {
+    pick.current = go;
+  });
+  // A finger or a mouse wheel on the list: the person turns it from here.
+  const hold = (): void => {
+    aim.current = null;
   };
   return (
     <div
@@ -147,11 +163,16 @@ function Wheel(p: {
         className="wlist"
         aria-hidden="true"
         style={{ height: ROWS * ROW, paddingBlock: ((ROWS - 1) / 2) * ROW }}
+        onTouchStart={hold}
+        onWheel={hold}
         onScroll={(e) => {
-          if (moving.current) return;
           const el = e.currentTarget;
+          if (aim.current !== null) {
+            if (Math.abs(el.scrollTop - aim.current) < 1) aim.current = null;
+            return;
+          }
           clearTimeout(timer.current);
-          timer.current = setTimeout(() => go(Math.round(el.scrollTop / ROW)), 90);
+          timer.current = setTimeout(() => pick.current(Math.round(el.scrollTop / ROW)), 90);
         }}
       >
         {p.values.map((v, n) => (
