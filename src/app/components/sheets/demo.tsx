@@ -37,9 +37,10 @@ export function Figure({ d, f }: { d: Demo; f: number }): ReactNode {
   );
 }
 
-/** Plays one rep a few times; still pictures instead when the phone asks for reduced motion. */
+/** Plays one rep a few times; still pictures instead when the phone asks for reduced motion, or for a demo that is
+ *  always shown still (an outward turn: the figure can't draw its middle). */
 export function Moving({ d, label }: { d: Demo; label: string }): ReactNode {
-  const still = reduced();
+  const still = !!d.still || reduced();
   const box = useMemo(() => frameFor(repShapes(d)).join(' '), [d]);
   const [f, setF] = useState(0),
     [playing, setPlaying] = useState(!still),

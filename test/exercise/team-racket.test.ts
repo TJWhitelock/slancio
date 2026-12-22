@@ -497,3 +497,40 @@ describe('the words: the sub-lines and the one-day line, and nothing else added'
     expect(show('cycle')).not.toContain('One day a week has room');
   });
 });
+
+/* ---------- the demo sheet ---------- */
+describe('the demo sheet', () => {
+  const sheetText = async (id: string, name: string): Promise<string> => {
+    const { DemoSheet } = (await import(
+      /* @vite-ignore */ fileURLToPath(new URL('../../src/app/components/sheets/demo.tsx', import.meta.url))
+    )) as { DemoSheet: FunctionComponent<{ id: string; name: string; cue?: string }> };
+    return renderToStaticMarkup(createElement(DemoSheet, { id, name, cue: CUES[id] }));
+  };
+  it('a still demo shows Start and End, with no Play or Pause even when motion is allowed', async () => {
+    const html = await sheetText('cableer', 'Cable external rotation (per arm)');
+    expect(html).toContain('<figcaption>Start</figcaption>');
+    expect(html).toContain('<figcaption>End</figcaption>');
+    expect(html).not.toMatch(/>(Play|Pause)</);
+    expect(html).toContain('Where you feel it: </b>The back of the shoulder.');
+    expect(html).toContain(CUES.cableer);
+  });
+  it('the goblet side lunge moves (one rep, slowly, with Pause), as the mockup', async () => {
+    const html = await sheetText('gobletside', 'Goblet side lunge (per leg)');
+    expect(html).toContain('One rep, slowly.');
+    expect(html).toMatch(/>Pause</);
+    expect(html).toContain('The thigh and glute of the bent leg, and the inside of the straight one.');
+  });
+  it('the Pallof press: no drawing, the cue and the video link', async () => {
+    const html = await sheetText('pallof', 'Cable Pallof press (per side)');
+    expect(html).toContain('There’s no drawing for this exercise yet.');
+    expect(html).toContain(CUES.pallof);
+    expect(html).toContain('Watch a video');
+  });
+  it('the demo texts make no claims', async () => {
+    const { ALL_DEMOS } = await import('../../src/shared/content/demos.ts');
+    for (const id of ['gobletside', 'bwside', 'cableer', 'bander']) {
+      const d = ALL_DEMOS[id];
+      expect(`${d?.feel} ${d?.points.join(' ')}`, id).not.toMatch(BANNED);
+    }
+  });
+});

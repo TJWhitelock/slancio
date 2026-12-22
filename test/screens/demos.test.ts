@@ -68,8 +68,10 @@ describe('each demo', () => {
       };
       const s0 = at(0).seg,
         s1 = at(1).seg;
-      for (let i = 0; i <= 20; i++) {
-        const { p, seg } = at(i / 20);
+      // A still demo (Team and Racket sport's outward turns, 22 Dec) is only ever drawn at its start and end.
+      for (const f of d.still ? [0, 1] : Array.from({ length: 21 }, (_, i) => i / 20)) {
+        const i = f * 20;
+        const { p, seg } = at(f);
         const free = {
           upperArm: !p.elbow,
           forearm: !p.elbow,
@@ -103,6 +105,8 @@ describe('each demo', () => {
       }
     });
     it(`${id}: moves smoothly, with no joint jumping between moments`, () => {
+      // A still demo never moves: its two pictures only.
+      if (d.still) return;
       let prev = joints(blendPose(d.a, d.b, 0), d.view);
       for (let i = 1; i <= 100; i++) {
         const j = joints(blendPose(d.a, d.b, i / 100), d.view);
@@ -120,6 +124,53 @@ describe('each demo', () => {
         }
     });
   }
+});
+
+describe('Team and Racket sport (22 Dec, the team-racket plan 2.3)', () => {
+  it('the side lunges move; the outward turns are start and end only; no drawing for the Pallof press or side-lying work', () => {
+    for (const id of ['gobletside', 'bwside']) {
+      expect(ALL_DEMOS[id], id).toBeDefined();
+      expect(ALL_DEMOS[id]?.still, id).toBeUndefined();
+      expect(ALL_DEMOS[id]?.view, id).toBe('front');
+    }
+    expect(DEMO_ALIASES.sidesup).toBe('bwside');
+    expect(demoFor('sidesup')).toBe(ALL_DEMOS.bwside);
+    for (const id of ['cableer', 'bander']) expect(ALL_DEMOS[id]?.still, id).toBe(true);
+    for (const id of ['pallof', 'dber', 'sideadd', 'sideplank']) expect(demoFor(id), id).toBeNull();
+    // Only these two are still: every other demo moves as before.
+    expect(
+      Object.entries(ALL_DEMOS)
+        .filter(([, d]) => d.still)
+        .map(([k]) => k)
+        .sort(),
+    ).toEqual(['bander', 'cableer']);
+    // The goblet side lunge holds a weight at the chest; the bodyweight one doesn't.
+    expect(ALL_DEMOS.gobletside?.props.some((p) => p.k === 'weight')).toBe(true);
+    expect(ALL_DEMOS.bwside?.props).toEqual([]);
+  });
+  it('a still demo’s elbow stays pinned at the side, its forearm its true length when turned out', () => {
+    for (const id of ['cableer', 'bander']) {
+      const d = ALL_DEMOS[id];
+      if (!d) throw new Error(id);
+      const a = joints(d.a, d.view),
+        b = joints(d.b, d.view);
+      expect(a.elbow, id).toEqual(b.elbow);
+      expect(dist(b.elbow, b.hand), id).toBeCloseTo(LEN.forearm, 0);
+      expect(dist(a.shoulder, a.elbow), id).toBeCloseTo(LEN.upperArm, 3);
+      // Turned out: the hand ends further from the body's middle than it starts.
+      expect(Math.abs(b.hand[0] - 50), id).toBeGreaterThan(Math.abs(a.hand[0] - 50));
+    }
+  });
+  it('the side lunge: the feet stay put, the hips go down and to one side', () => {
+    for (const id of ['gobletside', 'bwside']) {
+      const d = ALL_DEMOS[id];
+      if (!d) throw new Error(id);
+      expect(d.a.foot, id).toEqual(d.b.foot);
+      expect(d.a.foot2, id).toEqual(d.b.foot2);
+      expect(d.b.hip[1], id).toBeGreaterThan(d.a.hip[1] + 8);
+      expect(Math.abs(d.b.hip[0] - d.a.hip[0]), id).toBeGreaterThan(8);
+    }
+  });
 });
 
 describe('the figure engine', () => {
