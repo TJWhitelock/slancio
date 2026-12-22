@@ -13,54 +13,56 @@ import { fixtureLogs, seed, who } from './fixture.ts';
 const SHOTS = 'test-results/text200';
 /** Tuesday 15 Dec 2026, 08:08, as text200.spec.ts. */
 const AT = new Date(2026, 11, 15, 8, 8);
-/** Every page: the tabs, You's views and pages, the tabs' own pages, two day pages, Friends and Settings' pages. */
-const PAGES = [
-  '#today',
-  '#feed',
-  '#exercise',
-  '#study',
-  '#diet',
-  '#you',
-  '#you/history',
-  '#you/week',
-  '#you/trends',
-  '#you/body',
-  '#today/plan',
-  '#today/advent',
-  '#exercise/programme',
-  '#exercise/workouts',
-  '#exercise/split',
-  '#exercise/own',
-  '#exercise/cardio',
-  '#exercise/fixed',
-  '#exercise/history',
-  '#diet/recipes',
-  '#exercise/day/2026-12-14',
-  '#diet/day/2026-12-14',
-  '#friends',
-  '#friends/notifications',
-  '#more',
-  '#more/track',
-  '#more/weighins',
-  '#more/schedule',
-  '#more/exercise',
-  '#more/nutrition',
-  '#more/habits',
-  '#more/notify',
-  '#more/data',
-  '#more/privacy',
-  '#more/health',
-  '#more/guide',
-  '#more/appearance',
-  '#more/units',
-  '#more/cardio',
-  '#more/studyset',
-  '#more/work',
-] as const;
+/** Every page: the tabs, You's views and pages, the tabs' own pages, two day pages, Friends and Settings' pages; each
+ *  with its heading, and the tab chosen where two share a heading, to know the page is drawn before it is measured. */
+const PAGES: Record<string, readonly [heading: string, tab?: string]> = {
+  '#today': ['Tue 15 Dec', 'Today'],
+  '#feed': ['Home', 'Feed'],
+  '#exercise': ['Health', 'Exercise'],
+  '#study': ['Study'],
+  '#diet': ['Health', 'Nutrition'],
+  '#you': ['You', 'Progress'],
+  '#you/history': ['You', 'History'],
+  '#you/week': ['Week review'],
+  '#you/trends': ['Trends'],
+  '#you/body': ['Body log'],
+  '#today/plan': ['Plan week'],
+  '#today/advent': ['Advent calendar'],
+  '#exercise/programme': ['Your programme'],
+  '#exercise/workouts': ['Workouts'],
+  '#exercise/split': ['Change programme'],
+  '#exercise/own': ['Your own split'],
+  '#exercise/cardio': ['Cardio plan'],
+  '#exercise/fixed': ['Fixed sessions'],
+  '#exercise/history': ['Past workouts'],
+  '#diet/recipes': ['Recipes'],
+  '#exercise/day/2026-12-14': ['Exercise · Mon 14 Dec'],
+  '#diet/day/2026-12-14': ['Nutrition · Mon 14 Dec'],
+  '#friends': ['Friends'],
+  '#friends/notifications': ['Notifications'],
+  '#more': ['Settings'],
+  '#more/track': ['What you track'],
+  '#more/weighins': ['Weigh-ins'],
+  '#more/schedule': ['Your week'],
+  '#more/exercise': ['Exercise'],
+  '#more/nutrition': ['Nutrition'],
+  '#more/habits': ['Habits'],
+  '#more/notify': ['Notification settings'],
+  '#more/data': ['Export and delete'],
+  '#more/privacy': ['Privacy'],
+  '#more/health': ['Health answers'],
+  '#more/guide': ['The plan in one page'],
+  '#more/appearance': ['Appearance'],
+  '#more/units': ['Units'],
+  '#more/cardio': ['Cardio and classes'],
+  '#more/studyset': ['Plans and exams'],
+  '#more/work': ['Work'],
+};
 
-/** The month of logs in dark, with a line in the plan's one-page guide (its page shows only when there is one). */
-function docs(): string {
-  const o = JSON.parse(fixtureLogs(iso(AT))) as {
+/** The month of logs in dark, with a line in the plan's one-page guide (its page shows only when there is one). With
+ *  `food` 'mfp', the food is counted in calories and macros (Nutrition's long "Calories, daily average by week"). */
+function docs(food: 'meals' | 'mfp' = 'meals'): string {
+  const o = JSON.parse(fixtureLogs(iso(AT), food)) as {
     docs: { cfg: { data: { settings: Record<string, unknown>; copy: { guide: unknown[] } } } };
   };
   o.docs.cfg.data.settings.look = 'night';
@@ -69,7 +71,14 @@ function docs(): string {
   o.docs.cfg.data.copy.guide = [{ t: 'Fixtureguide', b: 'A made-up line for the test.' }];
   return JSON.stringify(o);
 }
-async function open(browser: Browser, baseURL: string, user: string, w: number, h: number): Promise<Page> {
+async function open(
+  browser: Browser,
+  baseURL: string,
+  user: string,
+  w: number,
+  h: number,
+  food: 'meals' | 'mfp' = 'meals',
+): Promise<Page> {
   const ctx = await browser.newContext({
     viewport: { width: w, height: h },
     hasTouch: true,
@@ -79,7 +88,7 @@ async function open(browser: Browser, baseURL: string, user: string, w: number, 
   await ctx.addCookies([{ name: 'testuser', value: who(user), url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.install({ time: AT });
-  await seed(page, docs());
+  await seed(page, docs(food));
   await page.goto('/');
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   await page.clock.pauseAt(new Date(AT.getTime() + 60_000));
@@ -92,12 +101,16 @@ async function big(page: Page): Promise<void> {
     document.documentElement.style.fontSize = '200%';
   });
 }
+/** Opens a page by its address and waits until its heading (and tab) shows, then lets the clock run on 400 ms. */
 async function visit(page: Page, hash: string): Promise<void> {
   await page.evaluate((h) => {
     location.hash = h;
   }, hash);
+  const [heading, tab] = PAGES[hash] ?? [];
+  if (!heading) throw new Error(`no heading for ${hash}`);
+  await expect(page.locator('#app h1').first()).toHaveText(heading);
+  if (tab) await expect(page.locator('#app').getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
   await page.clock.runFor(400);
-  await page.waitForTimeout(150);
 }
 /** How far the page goes past the screen's width, and each piece of text that ends past the screen's right edge:
  *  text that runs out of its box leaves the box inside the screen, so the text itself is measured. Text cut off by a
@@ -187,9 +200,8 @@ test('at 320px in dark with the largest type and 200% text, no page is wider tha
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'textwidea@example.com', 320, 640);
   await big(page);
-  for (const h of PAGES) {
+  for (const h of Object.keys(PAGES)) {
     await visit(page, h);
-    if (h === '#more/guide') await expect(page.locator('#app .navbar h1')).toHaveText('The plan in one page');
     const r = await wide(page);
     expect.soft(r.page, `${h}: wider than the screen by`).toBeLessThanOrEqual(0);
     expect.soft(r.text, `${h}: text past the screen`).toEqual([]);
@@ -249,8 +261,22 @@ test('at 320px with 200% text, headings, their actions and the choices keep whol
     .evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top)));
   expect(new Set(tops).size, 'Stretch one per row').toBe(tops.length);
   await page.screenshot({ path: `${SHOTS}/pages-more-exercise.png`, fullPage: true });
+  // Stacked, Up and Down move one choice at a time (History's Show is two by two at the usual size).
+  await visit(page, '#you/history');
+  await showStep(page, 'Workouts');
   await page.context().close();
 });
+
+/** History's Show from All: Down picks the choice under it as laid out now, and Up comes back to All. */
+async function showStep(page: Page, below: string): Promise<void> {
+  const show = page.getByRole('radiogroup', { name: 'Show' });
+  await show.getByRole('radio', { name: 'All' }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(show.getByRole('radio', { name: below }), `Down from All`).toHaveAttribute('aria-checked', 'true');
+  await expect(show.getByRole('radio', { name: below })).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(show.getByRole('radio', { name: 'All' }), 'Up back to All').toHaveAttribute('aria-checked', 'true');
+}
 
 test('at the usual text size the pages look as before', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
@@ -258,7 +284,7 @@ test('at the usual text size the pages look as before', async ({ browser, baseUR
     [390, 'textwidec@example.com'],
     [320, 'textwided@example.com'],
   ] as const) {
-    const page = await open(browser, baseURL, user, w, 844);
+    const page = await open(browser, baseURL, user, w, 844, 'mfp');
     /** The middles of the children of `sel` are on one line. */
     const oneRow = async (sel: string): Promise<number> =>
       page.locator(sel).evaluate((e) => {
@@ -317,9 +343,28 @@ test('at the usual text size the pages look as before', async ({ browser, baseUR
       }, id);
       expect.soft(fit, `${w} ${h} table the card's width`).toBe(0);
     }
-    // And none of these pages is wider than the screen.
-    for (const h of ['#you', '#today', '#today/plan', '#more/exercise', '#you/history', '#you/week', '#you/trends'])
-      expect.soft((await visit(page, h).then(() => wide(page))).page, `${w} ${h} wider`).toBeLessThanOrEqual(0);
+    // Up and Down still move a row in History's two by two Show.
+    await visit(page, '#you/history');
+    await showStep(page, 'Study');
+    // On every page, no page wider than the screen, and each heading row on one line: a long heading wraps beside its
+    // count or action, which stay on its row.
+    for (const h of Object.keys(PAGES)) {
+      await visit(page, h);
+      expect.soft((await wide(page)).page, `${w} ${h} wider`).toBeLessThanOrEqual(0);
+      const rows = await page.locator('#app .secth').evaluateAll((hs) =>
+        hs
+          .map((e) => {
+            const mids = [...e.children]
+              .map((c) => c.getBoundingClientRect())
+              .filter((r) => r.width)
+              .map((r) => r.top + r.height / 2);
+            return { t: e.textContent ?? '', off: Math.round(Math.max(...mids) - Math.min(...mids)) };
+          })
+          .filter((x) => x.off > 1)
+          .map((x) => x.t),
+      );
+      expect.soft(rows, `${w} ${h} heading rows on one line`).toEqual([]);
+    }
     await page.screenshot({ path: `${SHOTS}/usual-${w}-pages-trends.png`, fullPage: true });
     await page.context().close();
   }
