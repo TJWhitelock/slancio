@@ -240,6 +240,21 @@ export const targetOf = (g: Pick<Goal, 'dist' | 'newer' | 'top'>): number => {
  *  that comes first, to 5 minutes; never under the band's low end's floor (FLOOR). */
 export const marathonTop = (pace: number | null): number =>
   pace && pace > 0 ? Math.max(FLOOR.marathon, Math.min(MARATHON_TOP, floor5(MARATHON_KM * pace))) : MARATHON_TOP;
+/** F3 (mockup 6, Recommended): a recent time read back as an "about" line for the plan's distance (the Riegel formula
+ *  with 1.07, calibrated for 10k and half: Vickers 2016), never compared with anything: "About 63 minutes for 10k, on a
+ *  similar course." With the race's course hillier or flatter than the one run, the line says the figure is for a
+ *  course like the one run, and no figure is changed. */
+export function recentWords(r: RecentTime, dist: GoalDist): string {
+  const km = { '5k': 5, '10k': 10, half: 21.1 }[r.d],
+    m = Math.round(r.mins * (GOAL_KM[dist] / km) ** 1.07),
+    t = m < 120 ? `${m} minutes` : goalHm(m),
+    d = dist === 'half' ? 'a half marathon' : GOAL_WORDS[dist];
+  return r.course === 'same'
+    ? `About ${t} for ${d}, on a similar course.`
+    : `About ${t} for ${d}, on a course like the one you ran.`;
+}
+/** F3: the plans a recent time is offered on (Q7: none for a marathon). */
+export const recentOk = (g: Pick<Goal, 'dist'>): boolean => g.dist === '10k' || g.dist === 'half';
 /** F1 (owner Q2: new goals only): the long run a marathon goal being saved aims for. A new marathon plan (or one
  *  changed from another distance) gets 210 minutes or about 32 km at the logged pace; a marathon plan being changed
  *  keeps what it had (195 for one made before). */

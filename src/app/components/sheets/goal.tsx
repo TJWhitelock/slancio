@@ -13,6 +13,9 @@ import {
   goalRuns,
   goalTop,
   laterFit,
+  type RecentTime,
+  recentOk,
+  recentWords,
   MAX_AHEAD,
   GOAL_DISTS,
   GOAL_WORDS,
@@ -357,6 +360,72 @@ export function GoalSheet(): ReactNode {
           </small>
         </section>
       ) : null}
+    </SheetPage>
+  );
+}
+
+/**
+ * Race plans 6b, F3 (mockup 6, Recommended): "Add a recent time", from a 10k or half plan's page. The distance, the
+ * time in minutes, when, and the course against the race's; it reads back one "about" line for the plan's distance,
+ * never compared with anything. Nothing is set until Save.
+ */
+export function RecentSheet(): ReactNode {
+  const t = today(),
+    p = exercisePlan().plan?.cardio,
+    g = p?.goal,
+    cur = g?.recent,
+    [d, setD] = useState<RecentTime['d']>(cur?.d ?? (g?.dist === 'half' ? '10k' : '5k')),
+    [mins, setMins] = useState(cur ? String(cur.mins) : ''),
+    [on, setOn] = useState(cur?.on ?? t),
+    [course, setCourse] = useState<RecentTime['course']>(cur?.course ?? 'same');
+  if (!p || !g || !recentOk(g)) return null;
+  const m = Number(mins),
+    ok = mins.trim() !== '' && Number.isInteger(m) && m >= 10 && m <= 300,
+    r: RecentTime | null = ok ? { d, mins: m, on, course } : null;
+  return (
+    <SheetPage
+      title="Add a recent time"
+      cancel
+      save={{
+        l: 'Save',
+        on: () => {
+          if (!r) {
+            fail('Enter the time in whole minutes, from 10 to 300.');
+            return;
+          }
+          A.saveCardioPlan({ ...p, goal: { ...g, recent: r } }, 'Recent time saved');
+        },
+      }}
+    >
+      <div className="f">
+        <span aria-hidden="true">Distance</span>
+        <RadioGrid
+          label="Distance"
+          items={[
+            { v: '5k' as const, l: '5k' },
+            { v: '10k' as const, l: '10k' },
+            { v: 'half' as const, l: 'Half' },
+          ]}
+          value={d}
+          onPick={setD}
+        />
+      </div>
+      <Input type="number" label="Time in minutes" value={mins} onChange={setMins} mode="numeric" step="1" />
+      <DateField label="When" value={on} onChange={setOn} max={t} min={addD(t, -365)} />
+      <div className="f">
+        <span aria-hidden="true">Course</span>
+        <RadioGrid
+          label="Course"
+          items={[
+            { v: 'same' as const, l: 'Similar' },
+            { v: 'hilly' as const, l: 'Hillier' },
+            { v: 'flat' as const, l: 'Flatter' },
+          ]}
+          value={course}
+          onPick={setCourse}
+        />
+      </div>
+      {r ? <p className="callout m0 recentline">{recentWords(r, g.dist)}</p> : null}
     </SheetPage>
   );
 }

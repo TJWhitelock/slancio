@@ -7,9 +7,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { type CardioPlan, defaultCardio } from '../../src/shared/model/cardio.ts';
-import { addD, dow, wkStart } from '../../src/shared/model/dates.ts';
+import { addD, dow } from '../../src/shared/model/dates.ts';
 import { saveCardio } from '../../src/shared/model/exerciseplan.ts';
-import type { Goal } from '../../src/shared/model/goalplan.ts';
+import { type Goal, recentWords } from '../../src/shared/model/goalplan.ts';
 import { walkParts, whereIn } from '../../src/shared/model/runwalk.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -25,6 +25,7 @@ const load = async (file: string, name: string): Promise<void> => {
 beforeAll(async () => {
   await load('views/train/Cardio.tsx', 'CardioPlanPage');
   await load('components/sheets/cardio.tsx', 'CardioLogSheet');
+  await load('components/sheets/goal.tsx', 'RecentSheet');
 });
 const html = (name: string, props: Record<string, unknown> = {}): string =>
   renderToStaticMarkup(createElement(S[name] as Screen, props));
@@ -105,4 +106,55 @@ describe('F2: walk breaks in long runs', () => {
     expect(text(html('CardioLogSheet', { d: addD(TODAY, 7), id }))).not.toContain('Start the timer');
   });
 });
-void wkStart;
+
+describe('F3: a recent time', () => {
+  const R = { d: '5k' as const, mins: 30, on: addD(TODAY, -9), course: 'same' as const };
+  it('an “about” line for the plan’s distance, never compared', () => {
+    expect(recentWords(R, '10k')).toBe('About 63 minutes for 10k, on a similar course.');
+    expect(recentWords({ ...R, d: '10k', mins: 63 }, 'half')).toBe(
+      'About 2 h 20 min for a half marathon, on a similar course.',
+    );
+    expect(recentWords({ ...R, d: '10k', mins: 63 }, '10k')).toBe('About 63 minutes for 10k, on a similar course.');
+    expect(recentWords({ ...R, course: 'hilly' }, '10k')).toBe(
+      'About 63 minutes for 10k, on a course like the one you ran.',
+    );
+  });
+  it('on 10k and half plans only: Add a recent time, then the line on its row', () => {
+    withPlan(HALF);
+    expect(text(html('CardioPlanPage'))).toContain('Add a recent time');
+    withPlan({ ...HALF, dist: '10k', from: 40 });
+    expect(text(html('CardioPlanPage'))).toContain('Add a recent time');
+    withPlan({ ...HALF, dist: 'marathon', from: 120 });
+    expect(text(html('CardioPlanPage'))).not.toContain('recent time');
+    withPlan({ ...HALF, dist: '5k', from: 30 });
+    expect(text(html('CardioPlanPage'))).not.toContain('recent time');
+    withPlan({ ...HALF, recent: { ...R, d: '10k', mins: 63 } });
+    const t = text(html('CardioPlanPage'));
+    expect(t).toContain('Recent time About 2 h 20 min for a half marathon, on a similar course.');
+    expect(t).not.toContain('Add a recent time');
+  });
+  it('the sheet: distance, time, when and course, with the line once there is a time', () => {
+    withPlan({ ...HALF, recent: { ...R, d: '10k', mins: 63 } });
+    const t = text(html('RecentSheet'));
+    for (const w of [
+      'Add a recent time',
+      'Distance',
+      '5k',
+      '10k',
+      'Half',
+      'Time in minutes',
+      'When',
+      'Course',
+      'Similar',
+      'Hillier',
+      'Flatter',
+    ])
+      expect(t).toContain(w);
+    expect(t).toContain('About 2 h 20 min for a half marathon, on a similar course.');
+    withPlan(HALF);
+    expect(text(html('RecentSheet'))).not.toContain('About');
+    // Nothing on a marathon plan.
+    withPlan({ ...HALF, dist: 'marathon', from: 120 });
+    expect(html('RecentSheet')).toBe('');
+  });
+});

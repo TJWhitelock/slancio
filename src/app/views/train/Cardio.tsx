@@ -70,6 +70,8 @@ import {
   legsOut,
   racePhase,
   ratioOf,
+  recentOk,
+  recentWords,
   WALK_RATIOS,
   walksOn,
 } from '../../../shared/model/goalplan.ts';
@@ -460,6 +462,18 @@ function GoalPlanPage({
         </button>
         <AddExtra p={p} />
       </section>
+      {/* F3 (mockup 6): a 10k or half plan's recent time, read back as an "about" line; none on a marathon (Q7). */}
+      {recentOk(g) ? (
+        <div className="list group">
+          <RowBtn
+            title={g.recent ? 'Recent time' : 'Add a recent time'}
+            {...(g.recent ? { meta: recentWords(g.recent, g.dist) } : {})}
+            chevron
+            haspopup
+            onClick={() => openSheet({ k: 'recent' })}
+          />
+        </div>
+      ) : null}
       {goalAct(g.dist) === 'run' ? <WalkBreaks p={p} g={g} save={save} /> : null}
       {weeks.some((w) => w.hard) || goalAct(g.dist) !== 'run' ? null : (
         <div className="list group">
