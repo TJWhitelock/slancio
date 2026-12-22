@@ -1,5 +1,5 @@
-// Settings → Meals: the options for each meal (segmented by meal), and the way to the meal preferences (pinned
-// favourites replaced the meal planned for each weekday in Phase I). Meal ideas and the shopping list live on Eat.
+// Meals: the options for each meal (segmented by meal), and the way to the meal preferences (pinned favourites replaced
+// the meal planned for each weekday in Phase I). Opened from Meal ideas only until food rework PR 4 removes both.
 import type { ReactNode } from 'react';
 import { SLOTN, SLOTS } from '../../../shared/model/defaults.ts';
 import { cfg } from '../../lib/docs.ts';
@@ -27,7 +27,7 @@ export function Meals(): ReactNode {
     <>
       <NavBar title="Meals" />
       {c.settings.track.food === 'meals' && stale.length ? (
-        <Misfits meals={stale} prefs={c.settings.mealPrefs} />
+        <Misfits meals={stale} prefs={c.settings.mealPrefs} onMeals />
       ) : null}
       <RadioGrid
         items={SLOTS.map((v) => ({ v, l: SLOTN[v].split(' ')[0] ?? v }))}

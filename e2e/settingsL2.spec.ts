@@ -102,15 +102,16 @@ test('old Settings addresses still open their pages, and the new pages have addr
     ['#more/track', 'What you track'],
     ['#more/schedule', 'Your week'],
     ['#more/workouts', 'Workouts'],
-    // Food rework (22 Dec): Meals, Meal preferences and Diet are one page, Settings › Nutrition.
-    ['#more/meals', 'Nutrition'],
-    ['#more/mealprefs', 'Nutrition'],
+    // Meals and Meal preferences keep their pages until food rework PR 4 (opened from Meal ideas).
+    ['#more/meals', 'Meals'],
+    ['#more/mealprefs', 'Meal preferences'],
     ['#more/look', 'Habits'],
     ['#more/notify', 'Notification settings'],
     ['#more/appearance', 'Appearance'],
     ['#more/weights', 'Your programme'],
     ['#more/cardio', 'Cardio and classes'],
     ['#more/studyset', 'Plans and exams'],
+    // Food rework (22 Dec): the Diet page is part of Settings › Nutrition.
     ['#more/diettype', 'Nutrition'],
   ] as const) {
     // A fresh load each time, so nothing is behind the page.

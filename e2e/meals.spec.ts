@@ -20,8 +20,11 @@ test('pick a vegetarian, peanut-free week, use it, undo it, and shop for it', as
   await toTab(page, 'Nutrition');
   await page.locator('#app .topbar').getByRole('button', { name: 'Meal ideas', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Meal ideas' })).toBeVisible();
-  // Meal ideas' Meal preferences row opens Settings › Nutrition, where the diet and allergies are (food rework, 22 Dec).
+  // Meal ideas' Meal preferences row opens its page; its Diet and allergies row opens Settings › Nutrition, where they
+  // are set (food rework, 22 Dec).
   await page.getByRole('button', { name: /^Meal preferences/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Meal preferences' })).toBeVisible();
+  await page.getByRole('button', { name: /^Diet and allergies/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Nutrition' })).toBeVisible();
   await page.getByRole('radio', { name: 'Vegetarian' }).click();
   const peanuts = page.getByRole('button', { name: 'Peanuts', exact: true });
@@ -32,6 +35,9 @@ test('pick a vegetarian, peanut-free week, use it, undo it, and shop for it', as
   await expect(page.getByRole('heading', { level: 1, name: 'Nutrition' })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Vegetarian' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('button', { name: 'Peanuts', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /^Back to/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Meal preferences' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Diet and allergies/ })).toContainText('Vegetarian');
   await page.getByRole('button', { name: /^Back to/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Meal ideas' })).toBeVisible();
   // Up to three different ready-made weeks (a week that would repeat another isn't shown twice), none with meat, fish
@@ -44,8 +50,8 @@ test('pick a vegetarian, peanut-free week, use it, undo it, and shop for it', as
   for (const w of await weeks.all()) await expect(w).not.toContainText(/chicken|beef|turkey|salmon|tuna|prawn|peanut/i);
   await expect(page.getByText(/always check the label of everything you buy/)).toBeVisible();
 
-  // Use the first week: each day's meal is pinned, so Meal ideas shows today's from it; Undo puts it back. (The pins
-  // are off the screens since 22 Dec; unit tests check Undo puts them back as they were, I-int r1b #9.)
+  // Use the first week: each day's meal is pinned, so Meal ideas shows today's from it; Undo puts it back (a unit test
+  // checks the pins come back as they were, I-int r1b #9).
   const first = weeks.first();
   const lunch = (await first.locator('li.row', { hasText: 'Lunch' }).locator('small').innerText()).split(' · ');
   await first.getByRole('button', { name: 'Use this week' }).click();

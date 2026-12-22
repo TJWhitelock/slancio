@@ -107,7 +107,7 @@ describe('the top bar', () => {
       expect(shortcuts(html('TopBar')), tab).toEqual(home ? [...labels, 'Notifications'] : [...labels]);
     }
   });
-  it('leaves out Plan week without the Planner (Today then has only This day), and the ideas and list while meal suggestions are off', () => {
+  it('leaves out Plan week without the Planner (Today then has only This day), and the list while meal suggestions are off (Meal ideas stays: its switch is there)', () => {
     useDocs({}, (c) => {
       c.settings.setup = { todo: [], planner: false, nudge: true };
       c.settings.show = { ...c.settings.show, mealIdeas: false };
@@ -115,7 +115,7 @@ describe('the top bar', () => {
     setUi({ tab: 'today' });
     expect(shortcuts(html('TopBar'))).toEqual(['This day', 'Notifications']);
     setUi({ tab: 'food' });
-    expect(shortcuts(html('TopBar'))).toEqual([]);
+    expect(shortcuts(html('TopBar'))).toEqual(['Meal ideas']);
   });
 });
 

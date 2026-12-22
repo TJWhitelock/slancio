@@ -248,13 +248,13 @@ test('a workout moved to today is today’s workout: on Today’s schedule and r
   await page.context().close();
 });
 
-test('meals are ideas: a kept pin and the allergies decide the ideas, the week of ideas and the shopping list follow (the meal sheet has no eating out since 22 Dec)', async ({
+test('meals are ideas: a kept pin, the allergies and foods to leave out decide the ideas, the week of ideas and the shopping list follow (the meal sheet has no eating out since 22 Dec)', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  // The yoghurt breakfast pinned on every day, kept from before the food rework (22 Dec: pins are off the screens,
-  // their stored value kept): it is the idea.
+  // The yoghurt breakfast pinned on every day (pinning in Meal preferences is walked in system.spec.ts): it is the
+  // idea.
   const page = await open(
     browser,
     baseURL,
@@ -285,6 +285,14 @@ test('meals are ideas: a kept pin and the allergies decide the ideas, the week o
   await expect(page.getByRole('button', { name: 'Milk', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/#food/ideas');
   await expect(page.locator('#app')).not.toContainText('Greek yoghurt, fruit and granola');
+  // Meal preferences, from Meal ideas: the pin is kept and flagged (Phase L6's wording, deliberately); a food to leave
+  // out there takes its ideas away too.
+  await page.getByRole('button', { name: /^Meal preferences/ }).click();
+  await expect(page.locator('#app')).toContainText('Not shown · Has milk');
+  await page.getByLabel('Foods to leave out').fill('oats, porridge');
+  await page.getByLabel('Foods to leave out').press('Enter');
+  await page.goto('/#food/ideas');
+  await expect(page.locator('.ideaday')).not.toContainText([/porridge/i]);
   // Today is a day plan (option A, 16 Dec): another day's meals are named there, with no idea and no shuffle; the
   // ideas and their shuffles are on Meal ideas.
   await page.goto('/#today');
@@ -305,6 +313,42 @@ test('meals are ideas: a kept pin and the allergies decide the ideas, the week o
   await page.goto('/#food/shopping');
   await expect(page.locator('#app')).toContainText(/for one person: amounts rounded up to what is sold/);
   await expect(page.locator('#app')).not.toContainText(/chicken|beef|salmon|tuna|prawn/i);
+  await page.context().close();
+});
+
+test('a meal of your own: "Contains none of these" lets it show for someone with an allergy its name suggests', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(
+    browser,
+    baseURL,
+    'planallergen@example.com',
+    day(2, 7),
+    profile((c) => {
+      c.meals.breakfast = [{ id: 'own1', n: 'Fixturemeal oat milk pancakes', kcal: 300, p: 12 }];
+      c.settings.mealPrefs = { ...c.settings.mealPrefs, allergens: ['gluten'] };
+    }),
+  );
+  // "pancakes" suggests gluten, so it is left out of the ideas.
+  await page.goto('/#food/ideas');
+  await expect(page.locator('#app')).not.toContainText('Fixturemeal');
+  // Its option: tick "Contains none of these" (nothing ticked), and it shows.
+  await page.goto('/#more/meals');
+  await page.getByRole('button', { name: /^Fixturemeal/ }).click();
+  await sheet(page).getByLabel('Contains none of these').check();
+  await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
+  await page.goto('/#food/ideas');
+  await expect(page.locator('#app')).toContainText('Fixturemeal oat milk pancakes');
+  // Ticking an allergen it has (gluten after all) keeps it out again.
+  await page.goto('/#more/meals');
+  await page.getByRole('button', { name: /^Fixturemeal/ }).click();
+  await sheet(page).getByRole('button', { name: 'Gluten', exact: true }).click();
+  await expect(sheet(page).getByLabel('Contains none of these')).not.toBeChecked();
+  await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
+  await page.goto('/#food/ideas');
+  await expect(page.locator('#app')).not.toContainText('Fixturemeal');
   await page.context().close();
 });
 

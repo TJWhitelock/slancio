@@ -1,8 +1,8 @@
 // Food rework PR 2 (owner, 22 Dec 2026): the diet settings on one page, Settings › Your plan › Nutrition. Diet,
 // Allergies, Meals a day, Targets, the Protein card (no per-meal sentence), Worth watching and the Recipes switches; the
-// answers that steer nothing now (meal suggestions, pins, quick on weekdays, protein-focused, breakfast, budget, time to
-// cook, foods to leave out) are off the screens with their stored values kept. The Nutrition tab's "Diet and meals" row
-// and set-up's "Meal suggestions" go. Made-up people only.
+// answers that only steer meal ideas (meal suggestions, pins, quick on weekdays, protein-focused, breakfast, budget,
+// time to cook, foods to leave out) are not on it, and stay on Meal ideas' own pages until PR 4 removes them together.
+// The Nutrition tab's "Diet and meals" row and set-up's "Meal suggestions" go. Made-up people only.
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -12,8 +12,12 @@ import { answersNow } from '../../src/app/lib/changes/setup.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { loadIdeaPrefs } from '../../src/app/lib/mealweek.ts';
 import { loadRecipeStatus } from '../../src/app/lib/recipestatus.ts';
+import { noFilters, searchBody } from '../../src/app/lib/recipes.ts';
+import { checkItems } from '../../src/app/lib/checkthese.ts';
 import { PAGES, parseHash, runUndo, setUi } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
+import { MEAL_LIBRARY } from '../../src/shared/model/meals.ts';
+import { ALLERGENS } from '../../src/shared/model/prefs.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
@@ -51,7 +55,12 @@ const live = async (on: boolean): Promise<void> => {
   await loadRecipeStatus(true);
 };
 
+let shortcutsFor: (tab: 'food') => { label: string }[] = () => [];
 beforeAll(async () => {
+  const tb = (await import(
+    /* @vite-ignore */ fileURLToPath(new URL('../../src/app/components/TopBar.tsx', import.meta.url))
+  )) as { shortcutsFor: typeof shortcutsFor };
+  shortcutsFor = tb.shortcutsFor;
   await load('views/settings/index.tsx', 'More');
   await load('views/Food.tsx', 'Food');
   await load('views/setup/AreaSetup.tsx', 'AreaSetup');
@@ -105,9 +114,7 @@ describe('Settings › Nutrition, one page', () => {
   it('allergies as chips, picked ones ticked; a tap saves them where they were kept', () => {
     macros();
     let h = page();
-    expect(text(h)).toContain(
-      'Recipes with these are never shown. Ingredients differ between brands: check the label.',
-    );
+    expect(text(h)).toContain('Ingredients differ between brands: check the label.');
     expect(h).toMatch(/aria-pressed="false"[^>]*>Peanuts</);
     A.saveIdeaPrefs({ ...loadIdeaPrefs(cfg()).prefs, allergens: ['peanuts'] });
     h = page();
@@ -147,7 +154,7 @@ describe('Settings › Nutrition, one page', () => {
     expect(t).toContain('Suggested:');
     expect(t).not.toContain('at each meal or snack');
   });
-  it('the answers that steer nothing now are off the screen, their stored values kept', async () => {
+  it('the answers that only steer meal ideas are not on it, their stored values kept', async () => {
     macros((c) => {
       c.settings.mealPrefs = { ...c.settings.mealPrefs, avoid: 'mushrooms', budget: 'tight' };
       c.settings.show.mealIdeas = false;
@@ -175,15 +182,139 @@ describe('Settings › Nutrition, one page', () => {
     expect(cfg().settings.mealPrefs.budget).toBe('tight');
     expect(cfg().settings.show.mealIdeas).toBe(false);
   });
-  it('the old pages’ addresses open it: Diet, Meals and Meal preferences', () => {
-    for (const k of ['diettype', 'meals', 'mealprefs']) {
-      expect(parseHash(`#more/${k}`)?.morePage, k).toBe('nutrition');
-      expect(PAGES[k], k).toBeUndefined();
-    }
+  it('the old Diet page’s address opens it', () => {
+    expect(parseHash('#more/diettype')?.morePage).toBe('nutrition');
+    expect(PAGES.diettype).toBeUndefined();
+  });
+  it('the allergies foot names recipes only once an import is live; the label line always', async () => {
+    macros();
+    let t = text(page());
+    expect(t).toContain('Ingredients differ between brands: check the label.');
+    expect(t).not.toContain('Recipes with these');
+    await live(true);
+    t = text(page());
+    expect(t).toContain('Recipes with these are never shown. Ingredients differ between brands: check the label.');
+  });
+  it('the diet and an allergy picked here reach the recipe search', () => {
+    macros();
+    A.setDietType('vegan');
+    A.saveIdeaPrefs({ ...loadIdeaPrefs(cfg()).prefs, allergens: ['sesame'] });
+    const b = searchBody(noFilters('dinner'), '');
+    expect(b.diet).toBe('vegan');
+    expect(b.allergens).toEqual(['sesame']);
   });
 });
 
-describe('pins, off the screens', () => {
+// Until the cookbook (PR 3) and the old meal-idea screens' removal (PR 4): Tick it's done still has Meal ideas,
+// ready-made weeks and shopping, steered by pins, foods to leave out and the meal options. Their pages stay, opened
+// from Meal ideas only (not from Settings or the Nutrition tab).
+describe('the old meal-idea pages, from Meal ideas only', () => {
+  const ideasPage = (): string => {
+    setUi({ settings: true, morePage: 'mealplan' });
+    return html('More');
+  };
+  it('Meal preferences and Meals keep their pages and addresses', () => {
+    expect(PAGES.mealprefs).toBe('Meal preferences');
+    expect(PAGES.meals).toBe('Meals');
+    expect(parseHash('#more/mealprefs')?.morePage).toBe('mealprefs');
+    expect(parseHash('#more/meals')?.morePage).toBe('meals');
+  });
+  it('Meal ideas opens them; Settings › Nutrition and the Nutrition tab do not', () => {
+    useDocs();
+    const h = ideasPage();
+    expect(h).toContain('data-opener="page-mealprefs"');
+    expect(h).toContain('data-opener="page-meals"');
+    expect(text(h)).toContain('Pinned favourites, foods to leave out, budget');
+    expect(text(h)).not.toContain('foods to leave out, allergies');
+    for (const h2 of [page(), html('Food')]) {
+      expect(h2).not.toContain('page-mealprefs');
+      expect(h2).not.toContain('page-meals"');
+    }
+  });
+  it('Meal preferences: pins and foods to leave out as before; the diet and allergies are one row to Settings › Nutrition', async () => {
+    useDocs();
+    await live(true);
+    setUi({ settings: true, morePage: 'mealprefs' });
+    const h = html('More'),
+      t = text(h);
+    for (const s of ['Pinned favourites', 'Pin a favourite', 'Foods to leave out', 'Budget', 'Time to cook'])
+      expect(t, s).toContain(s);
+    expect(h).toMatch(/data-opener="page-nutrition"[^>]*>.*?Diet and allergies/);
+    expect(h).not.toContain('aria-label="Diet"');
+    expect(h).not.toMatch(/aria-pressed="(true|false)"[^>]*>(<span[^>]*>✓ <\/span>)?Peanuts</);
+    // The Recipes answers are on Settings › Nutrition only.
+    expect(t).not.toContain('Lower saturated fat');
+    expect(h).not.toContain('aria-label="Meals a day"');
+    expect(t).not.toContain('use the buttons below');
+  });
+  it('the Meals editor still edits the options', () => {
+    useDocs();
+    setUi({ settings: true, morePage: 'meals' });
+    const h = html('More');
+    expect(h).toMatch(/<h1[^>]*>Meals</);
+    expect(text(h)).toContain('Add an option');
+  });
+  it('Meal suggestions is a switch on Meal ideas; off, the page says so without pointing anywhere else', () => {
+    useDocs();
+    expect(ideasPage()).toMatch(/role="switch" aria-checked="true"[^>]*>.*?Meal suggestions/);
+    A.setMealSuggestions(false);
+    const h = ideasPage();
+    expect(h).toMatch(/role="switch" aria-checked="false"[^>]*>.*?Meal suggestions/);
+    expect(text(h)).toContain('Meal suggestions are off, so there are no meal ideas.');
+    expect(text(h)).not.toContain('Settings');
+    // Shopping points to Meal ideas, where the switch is.
+    setUi({ settings: true, morePage: 'shopping' });
+    const sh = text(html('More'));
+    expect(sh).toContain('Switch them on in Meal ideas.');
+    expect(sh).not.toContain('Settings › Nutrition');
+  });
+  it('with suggestions off, Meal ideas stays in the top bar, and its Recipes row shows once an import is live', async () => {
+    useDocs();
+    A.setMealSuggestions(false);
+    expect(shortcutsFor('food').map((x) => x.label)).toEqual(['Meal ideas']);
+    expect(ideasPage()).not.toContain('page-recipes');
+    await live(true);
+    expect(ideasPage()).toContain('data-opener="page-recipes"');
+    A.setMealSuggestions(true);
+    expect(shortcutsFor('food').map((x) => x.label)).toEqual(['Shopping list', 'Meal ideas']);
+  });
+  it('the ready-made weeks’ words point to where the answers are', () => {
+    const milky = MEAL_LIBRARY.find((x) => x.allergens.includes('milk'));
+    if (!milky) throw new Error('no meal with milk');
+    useDocs({}, (c) => {
+      c.settings.mealPrefs = { ...c.settings.mealPrefs, allergens: ['milk'] };
+      c.meals[milky.slot] = [{ id: milky.id, n: milky.n, kcal: milky.kcal, p: milky.p }, ...c.meals[milky.slot]];
+    });
+    setUi({ ideasView: 'ready' });
+    const t = text(ideasPage());
+    expect(t).not.toContain('under Meals');
+    expect(t).toContain('Pick another week below, or change them in Meals.');
+    // Nothing fits (vegan, every allergy, a tight budget, 15 minutes): the way out names Meal preferences.
+    useDocs({}, (c) => {
+      c.settings.diet = 'vegan';
+      c.settings.mealPrefs = {
+        ...c.settings.mealPrefs,
+        diet: 'vegan',
+        allergens: [...ALLERGENS],
+        budget: 'tight',
+        time: 'quick',
+      };
+    });
+    setUi({ ideasView: 'ready' });
+    expect(text(ideasPage())).toContain(
+      'Nothing fits all of these. In Meal preferences, try leaving out fewer foods, a bigger budget or more time.',
+    );
+    setUi({ ideasView: 'week' });
+  });
+  it('Today’s check of starter meals opens the Meals editor', () => {
+    useDocs();
+    const m = checkItems().find((x) => x.k === 'meals');
+    expect(m?.page).toBe('meals');
+    expect(PAGES[m?.page ?? '']).toBe('Meals');
+  });
+});
+
+describe('pins', () => {
   it('Undo after using a ready-made week puts the stored pins back as they were (was an e2e check, I-int r1b #9)', () => {
     useDocs();
     const before = JSON.stringify(loadIdeaPrefs(cfg()).prefs.pins);

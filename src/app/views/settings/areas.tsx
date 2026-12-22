@@ -142,7 +142,7 @@ export function NutritionSettings(): ReactNode {
         </h2>
         <DietPicker />
       </section>
-      <Allergies />
+      <Allergies recipes={recipes} />
       {/* Meals a day: the aims follow it (Track macros), and so do recipe portions (once recipes are live). */}
       {macros || recipes ? (
         <section className="sgroup" aria-labelledby="nu-times">
@@ -187,8 +187,9 @@ export function NutritionSettings(): ReactNode {
   );
 }
 
-/** Allergies as chips (picked: a tick as well as the colour), kept with the meal preferences as before. */
-function Allergies(): ReactNode {
+/** Allergies as chips (picked: a tick as well as the colour), kept with the meal preferences as before. The foot names
+ *  recipes only once an import is live. */
+function Allergies({ recipes }: { recipes: boolean }): ReactNode {
   const { prefs, readOnly } = loadIdeaPrefs(cfg()),
     on = (a: Allergen): boolean => prefs.allergens.includes(a),
     toggle = (a: Allergen): void =>
@@ -222,7 +223,7 @@ function Allergies(): ReactNode {
         ))}
       </div>
       <small className="foot">
-        Recipes with these are never shown. Ingredients differ between brands: check the label.
+        {recipes ? 'Recipes with these are never shown. ' : ''}Ingredients differ between brands: check the label.
       </small>
     </section>
   );

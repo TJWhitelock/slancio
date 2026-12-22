@@ -270,12 +270,15 @@ export const PAGES: Record<string, string> = {
   weighins: 'Weigh-ins',
   schedule: 'Your week',
   weekday: 'Edit a day',
+  // Until the cookbook replaces meal ideas (food rework PR 4): opened from Meal ideas only, not from Settings.
+  mealprefs: 'Meal preferences',
   workouts: 'Workouts',
   // Combined review, 14 Dec: one Programme page and one Change programme (the split page); the older programme list is
   // a page of it. Exercise's and Nutrition's settings have one page each.
   programme: 'Your programme',
   exercise: 'Exercise',
   nutrition: 'Nutrition',
+  meals: 'Meals',
   mealplan: 'Meal ideas',
   // P4 (21 Dec): the Recipes list, from the search row on Meal ideas.
   recipes: 'Recipes',
@@ -387,10 +390,8 @@ const ALIASES: Record<string, string> = {
   weights: 'programme',
   // Find people's search is on Friends (decision 6A, 14 Dec).
   findpeople: 'friends',
-  // Food rework (22 Dec): Diet, Meals and Meal preferences are one page, Settings › Nutrition.
+  // Food rework (22 Dec): the Diet page is part of Settings › Nutrition.
   diettype: 'nutrition',
-  meals: 'nutrition',
-  mealprefs: 'nutrition',
 };
 /** Each tab's name as a segment (Today and Feed are Home's; Exercise and Nutrition, Diet's new name, are Health's). */
 export const TAB_TITLES: Record<TabName, string> = {

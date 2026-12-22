@@ -1,7 +1,8 @@
 // Food rework PR 2 (owner, 22 Dec 2026): every diet setting on one page, Settings › Your plan › Nutrition. Diet,
 // Allergies, Meals a day, Targets, Protein, Worth watching and the Recipes switches; no Meal suggestions, pins or other
 // answers that steered only meal ideas; the Nutrition tab has no "Diet and meals" row, and set-up asks no "Meal
-// suggestions". The clock is pinned (a Wednesday at 12:30). Recipes are said to be live by a stand-in for the status
+// suggestions". Until food rework PR 4, Tick it's done keeps Meal ideas' own Meal suggestions switch, Meal preferences
+// and Meals, opened from Meal ideas only. The clock is pinned (a Wednesday at 12:30). Recipes are said to be live by a stand-in for the status
 // call, so no import is needed. Made-up people only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
@@ -174,5 +175,77 @@ test('set-up’s Nutrition card asks no "Meal suggestions"', async ({ browser, b
   await expect(card.getByRole('switch', { name: /^Show calories/ })).toBeVisible();
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'test-results/food-settings-5-setup.png' });
+  await page.context().close();
+});
+
+test('Tick it’s done: Meal ideas keeps Meal suggestions, Meal preferences and Meals; off, Recipes stays reachable', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'foodsete@example.com', { food: 'meals', live: true });
+  const bar = page.locator('#app .topbar'),
+    h1 = (t: string) => app(page).locator('.navbar h1', { hasText: t }),
+    sw = app(page).getByRole('switch', { name: /^Meal suggestions/ });
+  await goTab(page, 'Nutrition');
+  await bar.getByRole('button', { name: 'Meal ideas', exact: true }).click();
+  await expect(h1('Meal ideas')).toBeVisible();
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await expect(app(page).getByRole('button', { name: /^Meal preferences/ })).toContainText(
+    'Pinned favourites, foods to leave out, budget',
+  );
+  await expect(app(page).getByRole('button', { name: /^Meals\b/ })).toContainText('The options for each meal');
+  await tapsAndWidth(page);
+  await shot(page, '6-ideas');
+
+  // Off: the page says so and points nowhere else; Recipes is still there (an import is live).
+  await sw.click();
+  await expect(page.locator('#toast')).toContainText('Meal suggestions off');
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await expect(app(page)).toContainText(
+    'Meal suggestions are off, so there are no meal ideas. Logging what you eat still works.',
+  );
+  await expect(app(page)).not.toContainText('Settings');
+  await expect(app(page).getByRole('button', { name: 'Search recipes' })).toBeVisible();
+  await tapsAndWidth(page);
+  await shot(page, '7-ideas-off');
+  // The tab's bar keeps Meal ideas (the switch is there); the shopping list, made from the ideas, goes.
+  await app(page).getByRole('button', { name: 'Back to Nutrition' }).click();
+  await expect(bar.getByRole('button', { name: 'Meal ideas', exact: true })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Shopping list' })).toHaveCount(0);
+  await bar.getByRole('button', { name: 'Meal ideas', exact: true }).click();
+  await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await expect(app(page).locator('.ideaday').first()).toBeVisible();
+
+  // Meal preferences: pins and foods to leave out as before; the diet and allergies are one row to Settings › Nutrition.
+  await app(page)
+    .getByRole('button', { name: /^Meal preferences/ })
+    .click();
+  await expect(h1('Meal preferences')).toBeVisible();
+  await expect(app(page).getByRole('button', { name: 'Pin a favourite' })).toBeVisible();
+  await expect(app(page).getByLabel('Foods to leave out')).toBeVisible();
+  await expect(app(page).getByRole('button', { name: 'Peanuts', exact: true })).toHaveCount(0);
+  await expect(app(page).getByRole('switch', { name: 'Less salt' })).toHaveCount(0);
+  // The new row is 44 px or more (the page's older Breakfast and Budget controls go with it in PR 4).
+  const dietRow = app(page).getByRole('button', { name: /^Diet and allergies/ });
+  await expect(dietRow).toContainText('Vegetarian');
+  expect((await dietRow.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await shot(page, '8-meal-prefs');
+  await app(page)
+    .getByRole('button', { name: /^Diet and allergies/ })
+    .click();
+  await expect(h1('Nutrition')).toBeVisible();
+  await expect(app(page).getByRole('button', { name: 'Peanuts', exact: true })).toBeVisible();
+  await page.waitForTimeout(700);
+  await app(page).getByRole('button', { name: 'Back to Meal preferences' }).click();
+  await page.waitForTimeout(700);
+  await app(page).getByRole('button', { name: 'Back to Meal ideas' }).click();
+  // Meals: the options for each meal.
+  await app(page)
+    .getByRole('button', { name: /^Meals\b/ })
+    .click();
+  await expect(h1('Meals')).toBeVisible();
+  await expect(app(page).getByRole('button', { name: 'Add an option' })).toBeVisible();
   await page.context().close();
 });

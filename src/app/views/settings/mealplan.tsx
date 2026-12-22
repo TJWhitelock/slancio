@@ -1,4 +1,5 @@
-// Eat → Meal ideas (Phase I): the week of ideas, the way to the meal preferences, and ready-made weeks of meals.
+// Eat → Meal ideas (Phase I): the week of ideas, the Meal suggestions switch and the ways to the meal preferences and
+// the meal options (their one way in until food rework PR 4 removes them with this page), and ready-made weeks.
 import { type ReactNode, useEffect } from 'react';
 import { LIST_WORDS } from '../../../shared/recipes/words.ts';
 import { loadRecipeStatus, recipeStatus } from '../../lib/recipestatus.ts';
@@ -8,6 +9,8 @@ import { SLOTN, SLOTS } from '../../../shared/model/defaults.ts';
 import { ALLERGEN_NAME, type LibMeal } from '../../../shared/model/meals.ts';
 import { type MealPrefs, misfits, rotations } from '../../../shared/model/rotations.ts';
 import { RadioGrid, RowBtn } from '../../components/ui.tsx';
+import { suggestionsOn } from '../../lib/diet.ts';
+import { Group, Switch } from './parts.tsx';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { mealIdeas } from '../../lib/ideas.ts';
@@ -17,7 +20,16 @@ import { NavBar } from '../../components/NavBar.tsx';
 import { MealRow } from '../today/Timeline.tsx';
 
 /** Meals in the plan that the answers now rule out, allergens first and named, so it's clear why. */
-export function Misfits({ meals, prefs }: { meals: LibMeal[]; prefs: MealPrefs }): ReactNode {
+export function Misfits({
+  meals,
+  prefs,
+  onMeals = false,
+}: {
+  meals: LibMeal[];
+  prefs: MealPrefs;
+  /** Shown on the Meals page itself (else on Meal ideas' ready-made weeks). */
+  onMeals?: boolean;
+}): ReactNode {
   const why = (x: LibMeal) => x.allergens.filter((a) => prefs.allergens.includes(a));
   const sorted = [...meals].sort((a, b) => why(b).length - why(a).length);
   return (
@@ -35,14 +47,41 @@ export function Misfits({ meals, prefs }: { meals: LibMeal[]; prefs: MealPrefs }
           </li>
         ))}
       </ul>
-      <p className="m0">Pick a new week in Meal ideas, or change them under Meals.</p>
+      <p className="m0">
+        {onMeals
+          ? 'Pick a new week in Meal ideas, or change them here.'
+          : 'Pick another week below, or change them in Meals.'}
+      </p>
     </div>
   );
 }
 
-/** What the ideas' pages say while meal suggestions are off. */
+/** What the ideas' pages say while meal suggestions are off. The switch is on Meal ideas (its one home since 22 Dec). */
 export const SUGGESTIONS_OFF =
-  'Meal suggestions are off, so there are no meal ideas. Logging what you eat still works. Switch them on in Settings › Nutrition.';
+  'Meal suggestions are off, so there are no meal ideas. Logging what you eat still works.';
+
+/** Meal suggestions: on, the ideas for each meal; off, just logging. With Undo. */
+function SuggestionsSwitch({ on }: { on: boolean }): ReactNode {
+  return (
+    <Switch
+      id="mi-sugg"
+      title="Meal suggestions"
+      sub="Ideas for each meal. Off: you just log what you eat"
+      on={on}
+      flip={() => A.setMealSuggestions(!on)}
+    />
+  );
+}
+
+/** The way to the Recipes list, only once an import is live (P4, 21 Dec), whether or not suggestions are on. */
+function RecipesRow(): ReactNode {
+  return recipeStatus() ? (
+    <button type="button" className="rcsearchrow" data-opener="page-recipes" onClick={() => go('more', 'recipes')}>
+      <Search />
+      <span>{LIST_WORDS.search}</span>
+    </button>
+  ) : null;
+}
 
 /** A day's name in the week of ideas: "Today", "Tomorrow", or "Thursday 10 Dec". */
 const dayTitle = (d: string): string =>
@@ -71,7 +110,8 @@ export function MealPlan(): ReactNode {
   const ideas = mealIdeas(),
     week = ideaWeek(c, ideas.prefs, today(), readDay, ideas.st),
     view = ui.ideasView === 'ready' ? 'ready' : 'week';
-  // Meal suggestions off (Phase L6): no week of ideas, and nothing to pin a ready-made week into.
+  // Meal suggestions off (Phase L6): no week of ideas, and nothing to pin a ready-made week into; the switch to turn
+  // them back on, and Recipes once an import is live.
   if (!week.shown)
     return (
       <>
@@ -79,27 +119,37 @@ export function MealPlan(): ReactNode {
         <section className="card">
           <p className="m0">{SUGGESTIONS_OFF}</p>
         </section>
+        {suggestionsOn(c, today()) ? null : (
+          <Group id="mi-set">
+            <SuggestionsSwitch on={false} />
+          </Group>
+        )}
+        <RecipesRow />
       </>
     );
   return (
     <>
       <NavBar title="Meal ideas" />
-      <div className="list group">
+      {/* The answers the ideas follow: pins and foods to leave out (Meal preferences), and the options for each meal
+          (Meals). The diet and allergies are in Settings › Nutrition. */}
+      <Group id="mi-set">
+        <SuggestionsSwitch on />
         <RowBtn
           title="Meal preferences"
-          meta="Pinned favourites, foods to leave out, allergies"
+          meta="Pinned favourites, foods to leave out, budget"
           chevron
           opener="page-mealprefs"
           onClick={() => go('more', 'mealprefs')}
         />
-      </div>
-      {/* P4 (21 Dec): the way to the Recipes list, only once an import is live. */}
-      {recipeStatus() ? (
-        <button type="button" className="rcsearchrow" data-opener="page-recipes" onClick={() => go('more', 'recipes')}>
-          <Search />
-          <span>{LIST_WORDS.search}</span>
-        </button>
-      ) : null}
+        <RowBtn
+          title="Meals"
+          meta="The options for each meal"
+          chevron
+          opener="page-meals"
+          onClick={() => go('more', 'meals')}
+        />
+      </Group>
+      <RecipesRow />
       {/* This week | Ready-made weeks (combined review, 14 Dec): one at a time, not one long page. */}
       {s.track.food === 'meals' ? (
         <RadioGrid
@@ -189,7 +239,7 @@ function ReadyWeeks(): ReactNode {
       ) : (
         <section className="card">
           <p className="m0" role="status">
-            Nothing fits all of these. Try leaving out fewer foods, or a bigger budget or more time.
+            Nothing fits all of these. In Meal preferences, try leaving out fewer foods, a bigger budget or more time.
           </p>
         </section>
       )}

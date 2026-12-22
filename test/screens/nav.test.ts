@@ -72,8 +72,7 @@ describe('addresses', () => {
     expect(hashTitle('#food')).toBe('Nutrition');
     expect(hashTitle('#gym')).toBe('Exercise');
     expect(hashTitle('#more')).toBe('Settings');
-    // Meals is one page with Nutrition's settings (food rework, 22 Dec).
-    expect(hashTitle('#more/meals')).toBe('Nutrition');
+    expect(hashTitle('#more/meals')).toBe('Meals');
     expect(hashTitle('#more/look')).toBe('Habits');
   });
   it('opens Appearance as a Settings page', () => {

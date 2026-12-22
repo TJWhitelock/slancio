@@ -56,6 +56,8 @@ export function checkItems(): CheckItem[] {
   const mine = Object.values(c.meals)
     .flat()
     .filter((m) => starter.includes(`${m.id}|${m.n}`)).length;
+  // The Meals page (its options; opened from Meal ideas otherwise, until food rework PR 4). Only for Tick it's done,
+  // where the options are what is ticked.
   if (t.food === 'meals' && mine >= 3)
     out.push({ k: 'meals', title: 'Meals', value: `${mine} starter meals`, page: 'meals' });
   const old = out.some((x) => x.k === 'workouts' || x.k === 'meals');

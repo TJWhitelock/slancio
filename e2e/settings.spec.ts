@@ -454,9 +454,9 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   await app.getByRole('button', { name: 'Back to Nutrition' }).click();
   await expect(title(page, 'Health')).toBeVisible();
   await expect(here(page)).toHaveText('Nutrition');
-  // Settings → Meals no longer has them: its old address opens Settings › Nutrition (food rework, 22 Dec).
+  // Meals no longer has them.
   await page.goto('/#more/meals');
-  await expect(title(page, 'Nutrition')).toBeVisible();
+  await expect(title(page, 'Meals')).toBeVisible();
   await expect(app.getByRole('button', { name: /^Meal ideas|^Ideas for your week/ })).toHaveCount(0);
   await page.keyboard.press('Escape');
 
@@ -604,11 +604,13 @@ test('Your week and Meals: a day opens its editor (segmented days), copying is a
   await expect(app.getByText('Gym session')).toBeVisible();
   await expect(app.locator('.chips')).toHaveCount(0);
 
-  // Meals and Meal preferences are Settings › Nutrition now (food rework, 22 Dec): no meal for each weekday.
   await page.goto('/#more/meals');
-  await expect(title(page, 'Nutrition')).toBeVisible();
+  const meal = app.getByRole('radiogroup', { name: 'Meal' });
+  await expect(meal).toHaveClass(/seg/);
+  // No meal for each weekday any more: pinned favourites, in the preferences, replace it (Phase I).
   await expect(app.getByRole('button', { name: /^Monday/ })).toHaveCount(0);
-  await expect(app.getByRole('button', { name: /^Meal preferences/ })).toHaveCount(0);
+  await app.getByRole('button', { name: /^Meal preferences/ }).click();
+  await expect(title(page, 'Meal preferences')).toBeVisible();
 });
 
 /** Words split across lines inside `sel`: each word of each text is measured on its own and must sit on one line. */

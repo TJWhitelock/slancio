@@ -108,7 +108,7 @@ export function Shopping(): ReactNode {
       ) : !suggestionsOn(cfg(), today()) ? (
         // Phase L6: the list is made from the ideas, and there are none while suggestions are off.
         <section className="card">
-          <p className="m0">{SUGGESTIONS_OFF}</p>
+          <p className="m0">{SUGGESTIONS_OFF} Switch them on in Meal ideas.</p>
         </section>
       ) : (
         <section className="card">

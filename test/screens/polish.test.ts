@@ -30,7 +30,7 @@ const DAY = '2026-12-14';
 beforeAll(async () => {
   await load('views/train/Cardio.tsx', 'CardioFixedPage');
   await load('views/settings/notify.tsx', 'Notify');
-  await load('views/settings/mealprefs.tsx', 'MealPrefs');
+  await load('views/settings/areas.tsx', 'NutritionSettings');
   await load('views/settings/privacy.tsx', 'Privacy');
   await load('views/Food.tsx', 'Food');
   await load('views/Study.tsx', 'Study');
@@ -105,13 +105,13 @@ describe('a timed hold and the day pages', () => {
 });
 
 describe('allergens and the name step', () => {
-  it('a picked allergen has a tick as well as its colour, and the picks are listed', () => {
+  it('a picked allergen has a tick as well as its colour (Settings › Nutrition since 22 Dec)', () => {
     fresh((c) => {
       c.settings.mealPrefs = { diet: 'any', budget: 'any', time: 'any', avoid: '', allergens: ['peanuts', 'milk'] };
     });
-    const h = html('MealPrefs');
-    expect(h).toMatch(/aria-pressed="true"><span aria-hidden="true">✓ <\/span>/);
-    expect(text(h)).toMatch(/Leaving out: Milk, Peanuts|Leaving out: Peanuts, Milk/);
+    const h = html('NutritionSettings');
+    expect(h).toMatch(/aria-pressed="true"[^>]*><span aria-hidden="true">✓ <\/span>Peanuts/);
+    expect(h).toMatch(/aria-pressed="true"[^>]*><span aria-hidden="true">✓ <\/span>Milk/);
   });
   it('the name step went (14 Dec): About you asks the names and @handle, with no note under them', () => {
     expect(src('views/onboarding/steps.tsx')).not.toContain('Only you see it');

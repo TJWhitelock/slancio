@@ -1,6 +1,6 @@
-// Phase L6 (screens): the diet type picker (Settings › Nutrition since 22 Dec, Meal preferences, the Diet set-up card),
-// the Meal suggestions switch (off the screens since 22 Dec, its stored value kept) and what the Diet tab shows with it off, ideas that follow the diet (pins flagged, protein-only
-// and "Check the pack" ideas), "What's in it" ticks for the person's own meals, the protein suggestion (shown, used
+// Phase L6 (screens): the diet type picker (Settings › Nutrition since 22 Dec, the Diet set-up card), the Meal
+// suggestions switch (on Meal ideas since 22 Dec) and what the Diet tab shows with it off, ideas that follow the diet
+// (pins flagged, protein-only and "Check the pack" ideas), "What's in it" ticks for the person's own meals, the protein suggestion (shown, used
 // only on "Use it", with Undo) and the nutrients note. Past days keep their diet and ideas. Made-up data only.
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
@@ -90,10 +90,11 @@ describe('the diet type picker', () => {
     // "Changes apply from today" is said once, on the Settings hub (13 Dec).
     expect(text(h)).not.toContain(FROM_TODAY);
   });
-  it('Meal preferences has the picker in place of the old "all vegetarian" line and the old choices', () => {
+  it('Meal preferences has a row to the picker on Settings › Nutrition (22 Dec), not the old "all vegetarian" line', () => {
     const t = text(html('MealPrefs'));
     expect(t).not.toContain('Built-in ideas are all vegetarian.');
-    expect(radios(html('MealPrefs'), 'Diet')).toEqual(['Vegetarian*', 'Vegan', 'Pescatarian', 'Anything']);
+    expect(radios(html('MealPrefs'), 'Diet')).toEqual([]);
+    expect(html('MealPrefs')).toMatch(/data-opener="page-nutrition".*?Diet and allergies.*?Vegetarian/);
     expect(html('MealPrefs')).not.toContain('aria-label="What you eat"');
     expect(t).not.toContain(FROM_TODAY);
   });
@@ -127,7 +128,7 @@ describe('the diet type picker', () => {
 });
 
 describe('the Meal suggestions switch', () => {
-  it('is off the screens (food rework, 22 Dec): its stored value is kept', () => {
+  it('is not on Settings › Nutrition (food rework, 22 Dec: it is on Meal ideas)', () => {
     A.setMealSuggestions(false);
     expect(text(html('NutritionSettings'))).not.toContain('Meal suggestions');
     expect(suggestionsOn(cfg(), WED)).toBe(false);
