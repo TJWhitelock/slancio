@@ -728,12 +728,27 @@ export function liftPlan(
 }
 /** The gym days a week has: each day's own plan, days off left out. */
 function availIn(ws: string): number {
-  let n = 0;
+  let n = 0,
+    open = 0;
   for (let i = 0; i < 7; i++) {
     const x = addD(ws, i);
-    if (!readDay(x).off && !raceEve(x) && (planOn(x).schedule[dow(x)] ?? []).some((b) => b.kind === 'gym')) n++;
+    if (readDay(x).off || raceEve(x)) continue;
+    open++;
+    if ((planOn(x).schedule[dow(x)] ?? []).some((b) => b.kind === 'gym')) n++;
   }
-  return n;
+  return gymDaysOf(ws, n, open);
+}
+/** The first week (readiness, 23 Dec) in which a plan with no gym block on its schedule (Exercise without Your week)
+ *  takes its workouts a week from the plan: every day open to a session counts as a gym day. Weeks before keep the 0
+ *  they were counted with, so no week gone by reads differently (as FREED_STUDY_UNTIL). */
+export const GYM_PLAN_FROM = '2026-12-21';
+/** A week's gym days: the days with a gym block, or from GYM_PLAN_FROM, with none on any day, the days open. */
+function gymDaysOf(ws: string, blocks: number, open: number): number {
+  if (blocks || ws < GYM_PLAN_FROM) return blocks;
+  const none = Array.from({ length: 7 }, (_, i) => addD(ws, i)).every(
+    (x) => !(planOn(x).schedule[dow(x)] ?? []).some((b) => b.kind === 'gym'),
+  );
+  return none ? open : 0;
 }
 /** The first week whose study gets nothing from a week eased for an exam (ranked list 1, 17 Dec: a target never rises
  *  by itself). Weeks before it add the freed gym time to study as they always did, so no day gone by reads
@@ -787,6 +802,7 @@ export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekSta
     classes = 0,
     prot = 0,
     avail = 0,
+    open = 0,
     brisk = 0,
     openToExam = 0;
   for (let i = 0; i < 7; i++) {
@@ -797,6 +813,7 @@ export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekSta
     else {
       if (!exam || x <= exam) openToExam++;
       // The day before a race has no gym session (race plans 6a, C): the week's one-session floor never lands there.
+      if (!raceEve(x)) open++;
       if (!raceEve(x) && (planOn(x).schedule[dow(x)] ?? []).some((b) => b.kind === 'gym')) avail++;
     }
     // Counting up to a day (weekScore's `now`): later days' logs left out.
@@ -808,7 +825,7 @@ export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekSta
     if (p > 0 && foodTotals(x).p >= p * PROTEIN_OK) prot++;
     brisk += activityMins(rec, x);
   }
-  const lp = liftPlan(d, avail, taperWeek(d), busy),
+  const lp = liftPlan(d, gymDaysOf(ws, avail, open), taperWeek(d), busy),
     liftTarget = lp.lifts,
     classTarget = Math.min(s.pilates, Math.max(0, avail - Math.min(s.lifts, avail))),
     freedHours = s.studyMin > 0 && openToExam > 0 && freedToStudy(d) ? lp.freed / 60 : 0;

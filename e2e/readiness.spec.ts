@@ -101,6 +101,17 @@ test('A gym plan made on a Wednesday counts its workouts that week (B1)', async 
   await page.context().close();
 });
 
+test('A gym plan without Your week counts its workouts a week', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'readyrun@example.com'),
+    app = page.locator('#app');
+  await firstRun(page, { first: 'Ash', areas: ['Exercise'], flow: 'stay' });
+  await setupFlow(page, { answers: { 'ex-what': ['Gym'], 'gym-split': 'suggested' } });
+  await goTab(page, 'Exercise');
+  await expect(app.locator('.thisweek .row', { hasText: 'Lifts' }).locator('.val')).toHaveText('0 of 3');
+  await page.context().close();
+});
+
 test('Settings, Week review, Trends and Nutrition look right with a month of data (R1, R10, R13, R15, R16, P4, P7)', async ({
   browser,
   baseURL,
