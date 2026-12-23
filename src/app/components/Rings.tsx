@@ -11,6 +11,11 @@ export const PARTS = [
   { k: 'move', l: 'Move', unit: 'habits' },
 ] as const;
 
+/** The unit for a count: "habit" for one, "habits" for more (readiness P1). */
+const unitFor = (unit: string, n: number): string => {
+  const one = unit.replace(/s$/, '');
+  return n === 1 ? one : `${one}s`;
+};
 /** "3 of 5 done", or "Nothing today" when a part has nothing in it. In MyFitnessPal mode Eat is one item: the
  *  day's totals. `t` is what the day tracked (dated.ts trackingOn), never the plan as it is now (I-int r3). */
 export const partText = (x: Count, unit: string, t: Track, byMeal = false): string =>
@@ -20,7 +25,7 @@ export const partText = (x: Count, unit: string, t: Track, byMeal = false): stri
       ? x.done
         ? 'Totals entered'
         : 'Totals not entered'
-      : `${x.done} of ${x.total}${unit === 'done' ? ' done' : ` ${unit}`}`;
+      : `${x.done} of ${x.total}${unit === 'done' ? ' done' : ` ${unitFor(unit, x.total)}`}`;
 
 /** The parts the day had switched on, in ring order. */
 const shown = (t: Track) => {

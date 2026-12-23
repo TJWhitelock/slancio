@@ -10,6 +10,7 @@ import { cfg, _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
+import type { Track } from '../../src/shared/model/types.ts';
 import { useDocs } from '../fixtures.ts';
 
 const V: Record<string, FunctionComponent<Record<string, unknown>>> = {};
@@ -225,5 +226,20 @@ describe('R17: a repeated workout day', () => {
   });
   it('other names keep their number', () => {
     expect(F.ownDays([day('Push'), day('Pull')], 3).map((d) => d.name)).toEqual(['Push', 'Pull', 'Push (2)']);
+  });
+});
+
+describe('P1: a count of one is singular', () => {
+  it('"0 of 1 habit", "1 of 2 habits", "0 of 1 workout", "0 of 2 workouts"', async () => {
+    const { partText } = (await import(
+      /* @vite-ignore */ fileURLToPath(new URL('../../src/app/components/Rings.tsx', import.meta.url))
+    )) as { partText: (x: { done: number; total: number }, unit: string, t: Track) => string };
+    const t = cfg().settings.track;
+    expect(partText({ done: 0, total: 1 }, 'habits', t)).toBe('0 of 1 habit');
+    expect(partText({ done: 1, total: 2 }, 'habits', t)).toBe('1 of 2 habits');
+    expect(partText({ done: 0, total: 1 }, 'workout', t)).toBe('0 of 1 workout');
+    expect(partText({ done: 0, total: 2 }, 'workout', t)).toBe('0 of 2 workouts');
+    expect(partText({ done: 0, total: 1 }, 'meals', { ...t, food: 'meals' })).toBe('0 of 1 meal');
+    expect(partText({ done: 2, total: 3 }, 'done', t)).toBe('2 of 3 done');
   });
 });
