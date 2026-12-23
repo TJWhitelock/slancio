@@ -6,6 +6,8 @@
 //  * no "<" or ">" in any text, and no control characters;
 //  * equipment from the app's six, or the kitchen's ['none'] (no equipment), which the checked entries carry as [];
 //  * allergens only from the app's 14 (src/shared/model/prefs.ts);
+//  * tags, when an entry has them ("Also leave out": pork, beef, alcohol, allium; src/shared/model/leaveout.ts): from
+//    those four, the same on the search row and the page (optional, so an export from before them still passes);
 //  * none of the banned foods (grapefruit, cranberry juice, kelp, sea moss, liquorice, potassium salt substitutes);
 //  * no size over 2.00 g salt;
 //  * every size worked out again by the TypeScript scaler equals the exported one (the Python scaler's), and so do
@@ -13,6 +15,7 @@
 //  * sizes_nofloor, when an entry has it (the sizes with the protein floor at 0, for Moderate protein): the same shape,
 //    floor_g 0, no size over 2.00 g salt, and every size equal to the TypeScript scaler's with the floor at 0.
 
+import { LEAVE_OUT } from '../model/leaveout.ts';
 import { ALLERGENS } from '../model/prefs.ts';
 import { cleanId } from '../model/validate.ts';
 import { amountsOf, render, shareProblems } from './render.ts';
@@ -86,6 +89,8 @@ const ROW_FIELDS = [
   'fixed',
   'portions',
 ] as const;
+/** On the search row and the page alike, when the export has them. */
+const TAGS = 'tags';
 const BODY_REQUIRED = [
   'code',
   'id',
@@ -111,7 +116,7 @@ const BODY_REQUIRED = [
   'allergens',
   'review',
 ];
-const BODY_OPTIONAL = ['counts', 'amounts', 'alongside', 'oven', 'overnight'];
+const BODY_OPTIONAL = ['counts', 'amounts', 'alongside', 'oven', 'overnight', TAGS];
 const NUTRIENT_FIELDS = [
   'value',
   'unit',
@@ -265,7 +270,8 @@ function checkFood(P: Problems, where: string, f: unknown): void {
 }
 
 function checkRow(P: Problems, where: string, r: unknown): r is RecipeRow {
-  if (!P.fields(where, r, ROW_FIELDS)) return false;
+  if (!P.fields(where, r, ROW_FIELDS, [TAGS])) return false;
+  if (Object.hasOwn(r, TAGS)) P.setOf(`${where}.tags`, r.tags, LEAVE_OUT);
   if (typeof r.code !== 'string' || r.code.length > CODE_MAX || cleanId(r.code) === null)
     P.add(`${where}.code`, `must be ${CODE_MAX} characters or fewer: letters, digits, - or _`);
   if (!(typeof r.id === 'string' && SLUG_RE.test(r.id) && r.id.length <= 64)) P.add(`${where}.id`, 'must be a slug');
@@ -299,6 +305,7 @@ function checkRow(P: Problems, where: string, r: unknown): r is RecipeRow {
 
 function checkBody(P: Problems, where: string, b: unknown): b is Obj & RecipeV2 {
   if (!P.fields(where, b, BODY_REQUIRED, BODY_OPTIONAL)) return false;
+  if (Object.hasOwn(b, TAGS)) P.setOf(`${where}.tags`, b.tags, LEAVE_OUT);
   P.int(`${where}.serves`, b.serves, 1, 1);
   if (P.fields(`${where}.scale`, b.scale, ['min', 'max'])) {
     P.num(`${where}.scale.min`, (b.scale as Obj).min, 0.75, 1);
@@ -463,6 +470,7 @@ export function checkExport(doc: unknown): ExportCheck {
       if (!sameJson(row[k], body[k])) P.add(`${where}.row.${k}`, 'must match the body');
     if (!sameJson(row.allergens, (body.allergens as unknown as Obj).contains))
       P.add(`${where}.row.allergens`, 'must match the body');
+    if (!sameJson((row as Obj).tags, body.tags)) P.add(`${where}.row.tags`, 'must match the body');
     if (row.minutes !== (body.prep_mins as number) + (body.cook_mins as number))
       P.add(`${where}.row.minutes`, 'must be prep plus cook minutes');
     if (row.overnight !== Object.hasOwn(body, 'overnight')) P.add(`${where}.row.overnight`, 'must match the body');

@@ -2,7 +2,8 @@
 // only read the live import, named by the one-row recipe_live pointer (recipesdb.ts). Each read joins that pointer in
 // the same statement, so an import going live in between never mixes two imports in one answer.
 //
-//   GET  /api/recipes/status   { live, import_id }: the app shows the Recipes row only once an import is live.
+//   GET  /api/recipes/status   { live, import_id }: the app shows the Recipes row only once an import is live; with
+//        tags: true once the live import's recipes carry their "Also leave out" tags (the ticks are offered from then).
 //   POST /api/recipes/search   a JSON body (so the search text is never in an address or a log), at most 4 KB:
 //        diet and allergens (required, always on), the meal's aim, its salt and saturated-fat caps (the app works them
 //        out from the Meal preferences switches), whether Moderate protein is on and its share, Lower saturated
@@ -10,6 +11,8 @@
 //        them narrows within the diet always on, and what it leaves out is counted as a filter). Each recipe gets the size nearest the aim within the caps (the
 //        shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to 50 recipes, how many
 //        matched, and how many diet, allergies, the caps and the filters left out.
+//        "Also leave out" (leaveOut: pork, beef, alcohol, allium; 23 Dec) leaves out a recipe whose tags name a tick,
+//        and one with no tags while any tick is on; counted with allergies. None ticked: nothing changes.
 //        With Moderate protein the sizes are the ones with no protein floor (sizes_nofloor), when the import has them.
 //        Moderate-protein recipes (the kitchen exports them with no protein floor: protein_floor_g 0 in the search row)
 //        are looked at only with Moderate protein on, and then they are the only snacks (owner, 22 Dec 2026).
@@ -17,6 +20,7 @@
 //        Any live recipe, moderate or not: a recipe logged before still opens with Moderate protein off.
 // All behind Cloudflare Access like every /api route (index.ts); the search only from this site (api.ts checkWrite).
 // Every query binds its values, and the word search escapes LIKE's wildcards.
+import { LEAVE_OUT, type LeaveOut, leaveOutAllows } from '../shared/model/leaveout.ts';
 import { ALLERGENS, type Allergen, type Diet } from '../shared/model/prefs.ts';
 import { cleanId } from '../shared/model/validate.ts';
 import { CODE_MAX } from '../shared/recipes/exportcheck.ts';
@@ -80,9 +84,22 @@ export interface Search {
   /** The meal's moderate protein share in tenths of a gram, when there is one to rank by. */
   moderateDg: number | null;
   filters: Filters;
+  /** "Also leave out" ticks (none: nothing changes). */
+  leaveOut: LeaveOut[];
 }
 
-const SEARCH_KEYS = ['diet', 'allergens', 'q', 'aim', 'caps', 'lowerSatFat', 'moderate', 'moderateDg', 'filters'];
+const SEARCH_KEYS = [
+  'diet',
+  'allergens',
+  'q',
+  'aim',
+  'caps',
+  'lowerSatFat',
+  'moderate',
+  'moderateDg',
+  'filters',
+  'leaveOut',
+];
 const FILTER_KEYS = ['meal', 'readyIn', 'nutrients', 'equipment', 'keeps', 'diet'];
 const DIETS = Object.keys(DIET_ALLOWS) as Diet[];
 
@@ -169,6 +186,7 @@ export function parseSearch(v: unknown): Search | null {
   if (own(v, 'moderate') && typeof v.moderate !== 'boolean') return null;
   const m = v.moderateDg;
   if (!(m === undefined || m === null || isInt(m, 1, 5000))) return null;
+  if (own(v, 'leaveOut') && !setOf(v.leaveOut, LEAVE_OUT)) return null;
   return {
     diet: v.diet,
     allergens: v.allergens,
@@ -179,6 +197,7 @@ export function parseSearch(v: unknown): Search | null {
     moderate: v.moderate === true || typeof m === 'number',
     moderateDg: typeof m === 'number' ? m : null,
     filters,
+    leaveOut: own(v, 'leaveOut') ? (v.leaveOut as LeaveOut[]) : [],
   };
 }
 
@@ -306,7 +325,7 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     const row = parse<RecipeRow>(r.summary);
     if (!row) continue;
     if (!allowed.includes(row.diet)) left_out.diet++;
-    else if (!dietAllows(row, s.diet, s.allergens)) left_out.allergens++;
+    else if (!dietAllows(row, s.diet, s.allergens) || !leaveOutAllows(row.tags, s.leaveOut)) left_out.allergens++;
     else if (!rowMatches(row, rowFilters)) left_out.filters++;
     else rows.set(r.code, row);
   }
@@ -372,7 +391,16 @@ async function status(db: Db, user: string): Promise<ApiResult> {
   if (overLimit(user, 'read')) return refuse(429, 'too many requests', 'rate limit');
   await ensureRecipeTables(db);
   const id = await liveId(db);
-  return { res: json(200, { live: id !== null, import_id: id }) };
+  // Whether the live import's recipes carry tags (read from the search rows the import checked and wrote).
+  const tagged =
+    id !== null &&
+    (await db
+      .prepare(
+        `SELECT 1 AS one FROM recipes r ${LIVE} WHERE json_valid(r.summary) AND json_type(r.summary, '$.tags') = 'array' LIMIT 1`,
+      )
+      .bind()
+      .first<{ one: number }>()) !== null;
+  return { res: json(200, { live: id !== null, import_id: id, ...(tagged ? { tags: true } : {}) }) };
 }
 
 async function one(db: Db, user: string, code: string): Promise<ApiResult> {
