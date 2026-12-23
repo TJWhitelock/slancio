@@ -1,0 +1,142 @@
+// The cookbook pass (UX review, 23 Dec 2026): the Log it sheet at 320 px with 200% text, Back to the list where it was,
+// Log it's result on the recipe's bar with Undo, the screen kept on while a recipe is open, the list's Meal bar, quick
+// chips and diet narrowing, the three switches in Filters changing this list only, the recipe page with its ingredients
+// and method first (amount first, tick off, the current step), recent recipes, and the line when the list stops at its
+// most. The clock is pinned (a Wednesday at 18:10: dinner). The recipes are the made-up export (test/recipes/export),
+// loaded through the real import script into the local server's throwaway database. Made-up people and recipes only.
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { type Browser, expect, type Page, test } from '@playwright/test';
+import { main } from '../scripts/recipe-import.ts';
+import { fixturePlan, seed } from './fixture.ts';
+
+test.use({ actionTimeout: 15_000 });
+
+const EXPORT = join(import.meta.dirname, '..', 'test', 'recipes', 'export', 'made-up-export.json');
+const ENV = {
+  CLOUDFLARE_API_TOKEN: 'made-up-token-for-the-test',
+  CLOUDFLARE_ACCOUNT_ID: 'ab'.repeat(16),
+  SLANCIO_D1_ID: '66666666-7777-8888-9999-000000000000',
+};
+/** Wednesday 16 Dec 2026, 18:10. */
+const AT = new Date(2026, 11, 16, 18, 10);
+
+async function importRecipes(baseURL: string): Promise<void> {
+  const out: string[] = [];
+  const dir = mkdtempSync(join(tmpdir(), 'cookbook-e2e-')),
+    file = join(dir, 'export.json');
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(EXPORT, 'utf8')), cofid_sha256: 'ab'.repeat(32) }));
+  const toLocal = ((_url: string, init?: RequestInit) => fetch(`${baseURL}__d1`, init)) as typeof fetch;
+  try {
+    const code = await main([file], ENV, { log: (s) => out.push(s), error: (s) => out.push(s) }, toLocal);
+    expect(code, out.join('\n')).toBe(0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+interface Who {
+  user: string;
+  width?: number;
+  height?: number;
+  dark?: boolean;
+  big?: boolean;
+  tweak?: Parameters<typeof fixturePlan>[1];
+  init?: () => void;
+}
+async function open(browser: Browser, baseURL: string, w: Who): Promise<Page> {
+  const ctx = await browser.newContext({
+    viewport: { width: w.width ?? 390, height: w.height ?? 844 },
+    colorScheme: w.dark ? 'dark' : 'light',
+  });
+  if (w.init) await ctx.addInitScript(w.init);
+  await ctx.addCookies([{ name: 'testuser', value: w.user, url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(AT);
+  await seed(
+    page,
+    fixturePlan(AT, (c) => {
+      c.settings.track.food = 'mfp';
+      c.settings.track.kcal = true;
+      c.settings.kcal = 2000;
+      c.settings.protein = 120;
+      c.settings.macroBy = 'meal';
+      c.settings.diet = 'any';
+      c.settings.mealPrefs = { ...c.settings.mealPrefs, diet: 'any' };
+      w.tweak?.(c);
+    }),
+  );
+  await page.goto('/');
+  await expect(page.locator('#tabs')).toBeVisible();
+  if (w.big)
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+  return page;
+}
+const h1 = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
+const book = (page: Page) => page.locator('#app .topbar').getByRole('button', { name: 'Recipes', exact: true });
+const sheet = (page: Page) => page.locator('#sheet');
+const rows = (page: Page) => page.locator('.rclist > li');
+const logIt = (page: Page) => page.getByRole('button', { name: 'Log it', exact: true });
+async function toRecipes(page: Page): Promise<void> {
+  await page.goto('/#diet');
+  await book(page).click();
+  await expect(h1(page, 'Recipes')).toBeVisible();
+  await expect(rows(page).first()).toBeVisible();
+}
+async function toRecipe(page: Page, name: string): Promise<void> {
+  await toRecipes(page);
+  await rows(page).filter({ hasText: name }).getByRole('button').click();
+  await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
+}
+/** Nothing draws over the middle and the ends of an element: what is at each point is it, or inside it. */
+async function onTop(page: Page, sel: string): Promise<string[]> {
+  return page.evaluate((s) => {
+    const el = document.querySelector(s);
+    if (!el) return ['missing'];
+    const r = el.getBoundingClientRect(),
+      bad: string[] = [];
+    for (const fx of [0.1, 0.5, 0.9])
+      for (const fy of [0.25, 0.5, 0.75]) {
+        const x = r.left + r.width * fx,
+          y = r.top + r.height * fy,
+          hit = document.elementFromPoint(x, y);
+        if (!hit || !(hit === el || el.contains(hit)))
+          bad.push(`${Math.round(x)},${Math.round(y)}: ${hit?.textContent}`);
+      }
+    return bad;
+  }, sel);
+}
+
+test.afterAll(async ({ baseURL }) => {
+  if (baseURL)
+    await fetch(`${baseURL}__d1`, {
+      method: 'POST',
+      body: JSON.stringify({ sql: 'UPDATE recipe_live SET import_id = NULL WHERE one = 1' }),
+    });
+});
+
+test('320 px, 200% text, six eating times: nothing in the Log it sheet draws over its button', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, {
+    user: 'cookrxa@example.com',
+    width: 320,
+    big: true,
+    tweak: (c) => {
+      c.settings.eats = 6;
+    },
+  });
+  await toRecipe(page, 'Test bowl, every unit');
+  await logIt(page).click();
+  await expect(sheet(page).getByRole('heading', { name: 'Log it' })).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await onTop(page, '#sheet .rcshow .btn')).toEqual([]);
+  await page.screenshot({ path: 'test-results/cookbook-1-logit-320-200.png' });
+  await page.context().close();
+});
