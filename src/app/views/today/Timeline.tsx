@@ -3,7 +3,8 @@
 // the Study tab.
 import { macroBy } from '../../lib/macroby.ts';
 import { shownLabel } from '../../lib/hidenumbers.ts';
-import { fmtDist, inDist } from '../../lib/units.ts';
+import { inDist } from '../../lib/units.ts';
+import { logDist } from '../../lib/cardiowords.ts';
 import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
@@ -855,9 +856,9 @@ function cardioName(x: Extract<Item, { k: 'cardio' }>): string {
     ? 'Class'
     : { run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row', walk: 'Walk', other: 'Other' }[a];
 }
-/** What a cardio tick logged: "32 min · 5 km". */
+/** What a cardio tick logged: "32 min · 5 km" (a row in metres, review of cardio extras). */
 const cardioDone = (x: Extract<Item, { k: 'cardio' }>): string =>
-  line(x.log?.mins ? `${x.log.mins} min` : '', x.log?.km ? fmtDist(x.log.km) : '');
+  line(x.log?.mins ? `${x.log.mins} min` : '', x.log ? logDist(x.log) : '');
 
 /**
  * A cardio session (Phase L3, from the L4 cardio plan): a tick, as the owner decided (runs live in Strava), at its

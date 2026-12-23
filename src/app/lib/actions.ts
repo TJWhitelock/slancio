@@ -67,7 +67,7 @@ import * as exCh from './changes/exercise.ts';
 import { raceAsk } from './exercise.ts';
 import * as own from './ownedit.ts';
 import { lastNight, stretchHabit } from './stretch.ts';
-import type { Activity, CardioPlan, SessionType } from '../../shared/model/cardio.ts';
+import { type Activity, type CardioPlan, MAX_ROUTES, routeFull, type SessionType } from '../../shared/model/cardio.ts';
 import { exerciseOf } from '../../shared/model/exerciseplan.ts';
 import type { GymDaysOption } from '../../shared/model/gymdays.ts';
 import type { Cadence } from '../../shared/model/cadence.ts';
@@ -1572,9 +1572,14 @@ export function logCardio(
     fail(wk.AFTER_NOW);
     return false;
   }
-  // Cardio extras (running list #30): a route is kept with its distance.
+  // Cardio extras (running list #30): a route is kept with its distance; a full list takes no new one (review: none
+  // drops off to make room).
   if (o.route && o.km == null) {
     fail('Add the distance to save the route.');
+    return false;
+  }
+  if (o.route && routeFull(cfg().settings.routes, o.route)) {
+    fail(`You can have up to ${MAX_ROUTES} routes`);
     return false;
   }
   const was = !!readDay(d).cardio?.some((l) => l.id === s.id),

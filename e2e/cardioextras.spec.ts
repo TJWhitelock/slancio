@@ -52,6 +52,23 @@ async function big(where: Locator): Promise<void> {
     expect.soft(Math.round(r.width), `${name} width`).toBeGreaterThanOrEqual(44);
   }
 }
+/** Text at 200% (review): nothing scrolls sideways, on the page or in the sheet. */
+async function fits200(page: Page, k: string): Promise<void> {
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  await settle(page);
+  const r = await page.evaluate(() => ({
+    w: document.documentElement.scrollWidth,
+    vw: window.innerWidth,
+    sheet: (() => {
+      const e = document.querySelector('#sheet .spage');
+      return e ? e.scrollWidth - e.clientWidth : 0;
+    })(),
+  }));
+  expect.soft(r.w, `${k} sideways`).toBeLessThanOrEqual(r.vw);
+  expect.soft(r.sheet, `${k} sheet sideways`).toBeLessThanOrEqual(0);
+}
 /** "Log something else" on the Exercise tab, with what was done picked. */
 async function logElse(page: Page, what: string): Promise<Locator> {
   await toTab(page, 'Exercise');
@@ -120,6 +137,13 @@ test('a ride to work, a route saved and offered next time, then removed in Setti
   await expect(chip).toHaveAttribute('aria-pressed', 'true');
   await expect(s.getByLabel('Distance in km (optional)')).toHaveValue('6');
   await expect(s.getByLabel('Route name (optional)')).toHaveValue('Canal path');
+  // 320 px with text at 200%: the chips and boxes fit, every tap 44 px.
+  await fits200(page, 'log sheet');
+  await big(s.getByRole('group', { name: 'Saved routes' }));
+  await sheet(page).screenshot({ path: `${SHOTS}/02b-routes-200.png` });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '';
+  });
   await s.getByRole('button', { name: 'Cancel' }).tap();
   // Settings › Exercise › Cardio and classes: Saved routes, with Remove and Undo.
   await openSettings(page);
@@ -134,13 +158,22 @@ test('a ride to work, a route saved and offered next time, then removed in Setti
   await big(routes);
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/03-saved-routes.png`, fullPage: true });
+  await fits200(page, 'saved routes');
+  await big(routes);
+  await page.screenshot({ path: `${SHOTS}/03b-saved-routes-200.png`, fullPage: true });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '';
+  });
   await routes.getByRole('button', { name: 'Remove Canal path' }).tap();
   await expect(toast(page)).toContainText('Route removed');
   await expect(app(page).getByRole('region', { name: 'Saved routes' })).toHaveCount(0);
+  // Undo puts it back.
+  await toast(page).getByRole('button', { name: 'Undo' }).tap();
+  await expect(app(page).getByRole('region', { name: 'Saved routes' })).toContainText('Canal path6 km');
   await page.context().close();
 });
 
-test('a row logged with a time and a distance shows its own split per 500 m', async ({ browser, baseURL }) => {
+test('a row logged in metres with a time shows its own split per 500 m', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const at = lastWeek(3, 18),
     page = await open(browser, baseURL, 'cardioxsplit@example.com', plan(at, true), at, 320, 700);
@@ -148,10 +181,11 @@ test('a row logged with a time and a distance shows its own split per 500 m', as
   await expect(s.getByLabel('Route name (optional)')).toHaveCount(0);
   await expect(s.getByRole('button', { name: 'To work' })).toHaveCount(0);
   await s.getByLabel('Minutes (optional)').fill('25');
-  await s.getByLabel('Distance in km (optional)').fill('6');
+  // Review: rows by the metre, as the row goal.
+  await s.getByLabel('Distance in metres (optional)').fill('6000');
   await s.getByRole('button', { name: 'Save' }).tap();
   await expect(said(page)).toContainText('Ticked off');
-  await expect(app(page)).toContainText('25 min, 6 km, 2:05 /500 m · done');
+  await expect(app(page)).toContainText('25 min, 6000 m, 2:05 /500 m · done');
   await settle(page);
   await page.screenshot({ path: `${SHOTS}/04-row-split.png`, fullPage: true });
   await page.context().close();

@@ -27,6 +27,10 @@ import { numWord } from '../../shared/model/trainer.ts';
 import type { CardioLog } from '../../shared/model/types.ts';
 import { fmtDist } from './units.ts';
 
+/** Review of cardio extras: a logged distance as the session's own unit: a row in metres (as the row goal), everything
+ *  else as before (km or miles). The stored km is unchanged. */
+export const logDist = (l: Pick<CardioLog, 'act' | 'km'>): string =>
+  !l.km ? '' : l.act === 'row' ? `${Math.round(l.km * 1000)} m` : fmtDist(l.km);
 /** Cardio extras (23 Dec, running list #30): a row's own split per 500 m, on a row logged with a time and a distance:
  *  "2:05 /500 m". Never a target, never compared. */
 export function rowSplit(l: Pick<CardioLog, 'act' | 'mins' | 'km'>): string | null {

@@ -38,7 +38,7 @@ import {
   runWalkDays,
 } from '../../lib/exercise.ts';
 import { legsDays } from '../../../shared/model/exerciseplan.ts';
-import { hardSteps, lighterWords, rowSplit, runsStartText } from '../../lib/cardiowords.ts';
+import { hardSteps, lighterWords, logDist, rowSplit, runsStartText } from '../../lib/cardiowords.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
 import { closeSheet, go, openSheet } from '../../lib/ui.ts';
@@ -1052,7 +1052,7 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
     return l
       ? [
           l.mins ? `${l.mins} min` : '',
-          l.km ? fmtDist(l.km) : '',
+          logDist(l),
           rowSplit(l) ?? '',
           l.work ? 'to work' : '',
           l.at ? `at ${l.at}` : '',

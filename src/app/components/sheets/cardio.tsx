@@ -32,7 +32,7 @@ import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { placeDay } from '../../lib/planner.ts';
 import { ACT_WORDS, ownTitle, perWeekLabel, plannedTitle, sessionTitle } from '../../views/train/Cardio.tsx';
-import { easyLines, extraTitle, hardSteps, keyRunLine, rowSplit } from '../../lib/cardiowords.ts';
+import { easyLines, extraTitle, hardSteps, keyRunLine, logDist, rowSplit } from '../../lib/cardiowords.ts';
 import { gymPlannedOn } from '../../lib/plan.ts';
 import { ChoiceRows, Input, RadioGrid, RowBtn } from '../ui.tsx';
 import {
@@ -92,7 +92,8 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     l = readDay(d).cardio?.find((x) => x.id === id),
     placed = placeDay(d).find((x) => x.key === `c${id}`),
     [mins, setMins] = useState(l?.mins != null ? String(l.mins) : ''),
-    seedKm = l?.km != null ? String(distIn(l.km)) : '',
+    // Review of cardio extras: a row by the metre, as the row goal (kept in km, so a day gone by reads the same).
+    seedKm = l?.km != null ? (l.act === 'row' ? String(Math.round(l.km * 1000)) : String(distIn(l.km))) : '',
     [km, setKm] = useState(seedKm),
     [at, setAt] = useState(l?.at ?? ''),
     // Cardio extras (running list #30): a saved route's name, and a ride to work.
@@ -136,13 +137,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     // said, sessions; a run as before.
     many = s.act === 'class' || (extra && !xact) ? 'sessions' : ACT_WORDS[s.act].many,
     got = l
-      ? [
-          l.mins ? `${l.mins} min` : '',
-          l.km ? fmtDist(l.km) : '',
-          rowSplit(l) ?? '',
-          l.work ? 'to work' : '',
-          l.at ?? '',
-        ]
+      ? [l.mins ? `${l.mins} min` : '', logDist(l), rowSplit(l) ?? '', l.work ? 'to work' : '', l.at ?? '']
           .filter(Boolean)
           .join(' · ')
       : '',
@@ -170,7 +165,14 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
                   const m = optNum(mins),
                     // Typed in km or miles (Settings → Units, 16 Dec), kept in km.
                     // Unchanged, it keeps the km stored (no drift through miles and back; units review #2).
-                    k = km === seedKm && l?.km != null ? l.km : kmFrom(unitsNow().d, optNum(km));
+                    k =
+                      km === seedKm && l?.km != null
+                        ? l.km
+                        : s.act === 'row'
+                          ? optNum(km) == null
+                            ? null
+                            : (optNum(km) ?? 0) / 1000
+                          : kmFrom(unitsNow().d, optNum(km));
                   if ((mins.trim() && m == null) || (km.trim() && k == null)) {
                     fail('Enter numbers, or leave a box blank.');
                     return;
@@ -268,7 +270,11 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
                   { v: 'class' as Activity, l: 'A class' },
                 ]}
                 value={xact}
-                onPick={setXact}
+                onPick={(a) => {
+                  // Metres and km don't carry over.
+                  if ((a === 'row') !== (xact === 'row')) setKm('');
+                  setXact(a);
+                }}
                 wrap
               />
             </div>
@@ -309,10 +315,10 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
             {s.act === 'class' || s.act === 'other' ? null : (
               <Input
                 type="number"
-                label={`Distance in ${distWord()} (optional)`}
+                label={`Distance in ${s.act === 'row' ? 'metres' : distWord()} (optional)`}
                 value={km}
                 onChange={setKm}
-                step="0.1"
+                step={s.act === 'row' ? '50' : '0.1'}
               />
             )}
           </div>
