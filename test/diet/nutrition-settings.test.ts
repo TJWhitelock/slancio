@@ -77,26 +77,18 @@ afterEach(() => {
 });
 
 describe('Settings › Nutrition, one page', () => {
-  it('has Diet, Allergies, Meals a day, Targets, Protein, Worth watching and Recipes, in that order', async () => {
+  it('has Diet, Allergies, Meals a day, Targets, Worth watching and Recipes, in that order (no Protein card: readiness R14)', async () => {
     macros();
     await live(true);
     const h = page(),
       at = (s: string): number => h.indexOf(s);
-    for (const s of [
-      '>Diet<',
-      '>Allergies<',
-      '>Meals a day<',
-      '>Targets<',
-      '>Protein<',
-      '>Worth watching<',
-      '>Recipes<',
-    ])
+    for (const s of ['>Diet<', '>Allergies<', '>Meals a day<', '>Targets<', '>Worth watching<', '>Recipes<'])
       expect(at(s), s).toBeGreaterThan(-1);
     expect(at('>Diet<')).toBeLessThan(at('>Allergies<'));
     expect(at('>Allergies<')).toBeLessThan(at('>Meals a day<'));
     expect(at('>Meals a day<')).toBeLessThan(at('>Targets<'));
-    expect(at('>Targets<')).toBeLessThan(at('>Protein<'));
-    expect(at('>Protein<')).toBeLessThan(at('>Worth watching<'));
+    expect(at('>Targets<')).toBeLessThan(at('>Worth watching<'));
+    expect(h).not.toContain('>Protein<');
     expect(at('>Worth watching<')).toBeLessThan(at('>Recipes<'));
   });
   it('the diet as rows, the one in use checked; picking another applies from today with Undo', () => {
@@ -153,11 +145,9 @@ describe('Settings › Nutrition, one page', () => {
     for (const s of ['Lower saturated fat', 'Less salt', 'Moderate protein'])
       expect(h, s).toMatch(new RegExp(`>${s}<`));
   });
-  it('the Protein card has no per-meal sentence (the aims split the day instead)', () => {
+  it('no per-meal protein sentence (the aims split the day instead)', () => {
     macros();
-    const t = text(page());
-    expect(t).toContain('Suggested:');
-    expect(t).not.toContain('at each meal or snack');
+    expect(text(page())).not.toContain('at each meal or snack');
   });
   it('the answers that only steer meal ideas are not on it, their stored values kept', async () => {
     macros((c) => {

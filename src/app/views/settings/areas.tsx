@@ -5,11 +5,9 @@ import { type ReactNode, useEffect } from 'react';
 import { FOOD_SWITCHES } from '../../../shared/model/foodprefs.ts';
 import { EATS_CHOICES } from '../../../shared/model/defaults.ts';
 import type { EatingTimes } from '../../../shared/recipes/rules.ts';
-import { today } from '../../../shared/model/dates.ts';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/prefs.ts';
 import { LIST_WORDS, SWITCH_WORDS } from '../../../shared/recipes/words.ts';
 import { DIET_NAME, dietNow } from '../../lib/diet.ts';
-import { macrosOnDay } from '../../lib/dated.ts';
 import { leaveOutNow, switchesNow } from '../../lib/foodprefs.ts';
 import { LEAVE_OUT, LEAVE_OUT_NAME } from '../../../shared/model/leaveout.ts';
 import { eatsNow } from '../../lib/eats.ts';
@@ -27,7 +25,7 @@ import { STRETCH_HELP } from '../../components/sheets/stretch.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { programmeValue } from '../train/Split.tsx';
 import { cardioValue } from './groups.tsx';
-import { DietPicker, Nutrients, ProteinCard } from './diet.tsx';
+import { DietPicker, Nutrients } from './diet.tsx';
 import { Group, Switch } from './parts.tsx';
 import { NumRow } from './targets.tsx';
 
@@ -185,7 +183,6 @@ export function NutritionSettings(): ReactNode {
           />
         </Group>
       ) : null}
-      {macrosOnDay(today()) ? <ProteinCard /> : null}
       <Nutrients />
       {/* Recipes (21 Dec): the three switches, once an import is live. No reason is asked. */}
       {recipes ? <RecipeSwitches /> : null}

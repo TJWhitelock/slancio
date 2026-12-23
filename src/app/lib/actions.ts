@@ -1253,21 +1253,6 @@ export function setDietType(d: Diet): void {
   freshIdeas();
   // The radio shows it and a tap on the old one puts it back, so there is no message (toast plan Q3).
 }
-/** Settings → Diet: the protein suggestion's "Use it" (Phase L6): the target from today (days gone by keep theirs),
- *  with Undo. Only ever on the person's tap; the same figure again does nothing. The focus goes to the target line,
- *  as "Use it" goes, and back to "Use it" on Undo. */
-export function takeProtein(g: number): void {
-  if (cfg().settings.protein === g) return;
-  const back = snapshot(['cfg']);
-  plan.setNumSetting('protein', String(g));
-  focusWhenDrawn('#dp-target');
-  const undo = guarded(back, ['cfg']);
-  toast(`Protein target: ${g} g a day`, () => {
-    const why = undo();
-    if (!why) focusWhenDrawn('#dp-use');
-    return why;
-  });
-}
 /** Settings → Cardio and classes: sessions a week (0 stops the cardio plan) and the activity, with Undo. */
 export function setCardio(perWeek: number, act: 'run' | 'cycle' | 'swim' | 'row'): void {
   const back = snapshot(['cfg']),

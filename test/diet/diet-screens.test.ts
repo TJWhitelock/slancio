@@ -8,16 +8,15 @@ import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
-import { allDocs, cfg, readDay } from '../../src/app/lib/docs.ts';
+import { cfg, readDay } from '../../src/app/lib/docs.ts';
 import { commit } from '../../src/app/lib/changes/dated.ts';
 import { dietNow, dietOn, setSuggestions, suggestionsOn } from '../../src/app/lib/diet.ts';
-import { ideaMacros, weightNow } from '../../src/app/lib/eat.ts';
+import { ideaMacros } from '../../src/app/lib/eat.ts';
 import { ideaPrefs, mealIdeas } from '../../src/app/lib/ideas.ts';
 import { ideaPool, type IdeaPrefs, mealRow } from '../../src/app/lib/mealweek.ts';
-import { runUndo, setUi, toastMsg, toastUndo } from '../../src/app/lib/ui.ts';
+import { setUi, toastMsg, toastUndo } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { fitsDiet } from '../../src/shared/model/diet.ts';
-import { targetsOn } from '../../src/shared/model/history.ts';
 import { OILY_FISH_LINE, PROTEIN_HIGH_LINE } from '../../src/shared/model/nutrition.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -63,8 +62,6 @@ const plan = (tweak: (c: Cfg) => void = () => {}, days: Record<string, Day> = we
     c.settings.macroBy = 'meal';
     tweak(c);
   });
-const stamp = (): number => allDocs().cfg?.t ?? 0;
-
 beforeAll(async () => {
   await load('views/settings/areas.tsx', 'NutritionSettings');
   await load('views/Food.tsx', 'Food');
@@ -237,42 +234,20 @@ describe('"What\'s in it" for the person\'s own meals', () => {
 });
 
 describe('the protein suggestion', () => {
-  it('shows the figure as a suggestion with "Use it", from the average weight, and never sets it by itself', () => {
-    expect(weightNow()).toBe(70);
-    const before = stamp(),
-      t = text(html('NutritionSettings'));
-    // 1.6 g/kg of 70 kg = 112 g, to the nearest 5.
-    expect(t).toContain('Suggested: 110 g a day');
-    expect(t).toContain('Use it');
-    expect(cfg().settings.protein).toBe(100);
-    expect(stamp()).toBe(before);
-  });
-  it('"Use it" sets the target from today with Undo; days gone by keep theirs', () => {
-    A.takeProtein(110);
-    expect(cfg().settings.protein).toBe(110);
-    expect(targetsOn(cfg(), TUE).protein).toBe(100);
-    expect(toastMsg).toBe('Protein target: 110 g a day');
-    runUndo();
-    expect(cfg().settings.protein).toBe(100);
-  });
-  it('a target above 2.0 g/kg shows the safety line', () => {
+  it('is gone (readiness R14): "Work out my targets" covers it', () => {
+    for (const p of [() => plan(), () => plan(() => {}, {})]) {
+      p();
+      const h = html('NutritionSettings'),
+        t = text(h);
+      expect(t).not.toContain('Suggested:');
+      expect(t).not.toContain('Your target:');
+      expect(h).not.toContain('Your weight in kg');
+      expect(h).not.toContain('id="dp-h"');
+    }
     plan((c) => {
       c.settings.protein = 160;
     });
-    expect(text(html('NutritionSettings'))).toContain(PROTEIN_HIGH_LINE);
-    plan();
     expect(text(html('NutritionSettings'))).not.toContain(PROTEIN_HIGH_LINE);
-  });
-  it('with no weigh-ins it asks for a weight (not saved); with no training it suggests nothing', () => {
-    plan(() => {}, {});
-    expect(weightNow()).toBeNull();
-    const h = html('NutritionSettings');
-    expect(h).toContain('Your weight in kg');
-    expect(text(h)).not.toContain('Suggested:');
-    plan((c) => {
-      c.settings.track.train = false;
-    });
-    expect(text(html('NutritionSettings'))).not.toContain('Suggested:');
   });
 });
 

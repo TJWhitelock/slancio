@@ -1,11 +1,5 @@
-// The diet pieces of Settings › Nutrition (Phase L6's screens; one page since the food rework, 22 Dec): the diet type,
-// from today, the protein guide and the nutrients worth watching.
-import { WeightInput } from '../../components/UnitInputs.tsx';
-import { fmtWeight } from '../../lib/units.ts';
-import { type ReactNode, useState } from 'react';
-import { DIET_NAME, DIETS, dietNow, nutrientsFor, proteinGuide } from '../../lib/diet.ts';
-import { weightNow } from '../../lib/eat.ts';
-import { PROTEIN_HIGH_LINE } from '../../../shared/model/nutrition.ts';
+import type { ReactNode } from 'react';
+import { DIET_NAME, DIETS, dietNow, nutrientsFor } from '../../lib/diet.ts';
 import { cfg } from '../../lib/docs.ts';
 import { today } from '../../../shared/model/dates.ts';
 import * as A from '../../lib/actions.ts';
@@ -28,59 +22,6 @@ export function DietPicker(): ReactNode {
         />
       ))}
     </ChoiceRows>
-  );
-}
-
-/**
- * Protein (Phase L6): the figure the research suggests for this plan and weight (1.6 g/kg with workouts, 1.4 for cardio
- * only), shown as a suggestion beside the target, with "Use it". Nothing changes unless it is tapped. The weight is the
- * latest weekly average; with no weigh-ins it can be typed here for the sum, and is never kept. A target above 2.0 g/kg
- * shows the research's safety line.
- */
-export function ProteinCard(): ReactNode {
-  const c = cfg(),
-    known = weightNow(),
-    [typed, setTyped] = useState<number | null>(null),
-    kg = known ?? typed ?? Number.NaN,
-    g = proteinGuide(c, kg),
-    // No training in the plan: nothing to suggest from (the sum needs workouts or cardio).
-    none = !proteinGuide(c, 70);
-  return (
-    <section className="card" aria-labelledby="dp-h">
-      <h2 id="dp-h">Protein</h2>
-      <p id="dp-target" className="m0 num">
-        Your target: <b>{c.settings.protein} g a day</b>
-      </p>
-      {none ? (
-        <small>Suggestions are for plans with workouts or cardio.</small>
-      ) : (
-        <>
-          {known == null ? (
-            <>
-              <WeightInput kg={typed} onChange={setTyped} label="Your weight" />
-              <small>Only used for this suggestion. It isn't saved.</small>
-            </>
-          ) : null}
-          {g ? (
-            <>
-              <p className="m0 num">
-                Suggested: <b>{g.perDay} g a day</b>, {g.perKg} g for each kg
-                {known == null ? '' : ` of your ${fmtWeight(known)} average`}.
-              </p>
-              {g.differs ? (
-                <button type="button" id="dp-use" className="btn sm self-start" onClick={() => A.takeProtein(g.perDay)}>
-                  Use it
-                </button>
-              ) : (
-                <small>Your target is the suggestion.</small>
-              )}
-              <small>A suggestion only: your target changes only if you use it. Not medical advice.</small>
-              {g.high ? <p className="callout warn m0">{PROTEIN_HIGH_LINE}</p> : null}
-            </>
-          ) : null}
-        </>
-      )}
-    </section>
   );
 }
 
