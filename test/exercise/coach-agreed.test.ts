@@ -135,6 +135,18 @@ describe('stall card: 4 sessions with no gain (6 for lots of experience)', () =>
   });
 });
 
+describe('a planned calorie deficit (AR "Plateau"): holding steady is the aim, so no stall or hold card', () => {
+  it('with the calculator’s aim to lose weight, neither card', () => {
+    const five = flat(5),
+      t = addD(lastOf(five), 1);
+    expect(stall(input(plan(), five, t))).toHaveLength(1);
+    const lose = plan((c) => {
+      c.settings.calc = { born: 1990, height: 170, weight: 70, day: 'sit', sessions: 2, aim: 'lose', pace: 'gentle' };
+    });
+    expect(stall(input(lose, five, t))).toEqual([]);
+  });
+});
+
 describe('hold card: first-set reps down by 2 or more at the same weight, two sessions running', () => {
   const down = log([
     [D(0), { squat: sets(80, 8, 8, 8) }],
@@ -170,7 +182,6 @@ describe('hold card: first-set reps down by 2 or more at the same weight, two se
 describe('return after a break, lifting (AR line 44)', () => {
   const last = log([[D(0), { squat: sets(80, 8, 8, 8), dbpress: sets(6, 10, 10, 10) }]]);
   it('15 to 28 days: about 10% lighter and one set fewer for a week, never applied without the tap', () => {
-    expect(returnCard(input(plan(), last, D(14)))).toEqual([]);
     const [card] = returnCard(input(plan(), last, D(21)));
     expect(card?.title).toBe('Back after three weeks');
     expect(card?.body).toBe('Start about 10% lighter, with one set fewer, for a week?');
@@ -185,6 +196,18 @@ describe('return after a break, lifting (AR line 44)', () => {
     expect(returnCard(input(plan(), last, D(21), { store: r.store }))).toEqual([]);
     const kept = { ...emptyStore(), dismissed: { [card?.id ?? '']: card?.sig ?? '' } };
     expect(returnCard(input(plan(), last, D(22), { store: kept }))).toEqual([]);
+  });
+  it('8 to 14 days: same weights, one set fewer for a week; 7 days or fewer, nothing', () => {
+    expect(returnCard(input(plan(), last, D(7)))).toEqual([]);
+    const [card] = returnCard(input(plan(), last, D(10)));
+    expect(card?.title).toBe('Back after one week');
+    expect(card?.body).toBe('Same weights, with one set fewer, for a week?');
+    expect(card?.label).toBe('One set fewer');
+    expect(card?.keep).toBe('Keep as planned');
+    expect(run(card?.accept, plan(), emptyStore(), D(10)).store.next).toEqual({
+      [`back:${D(10)}`]: { w: 1, on: D(10) },
+    });
+    expect(returnCard(input(plan(), last, D(14)))[0]?.body).toBe('Same weights, with one set fewer, for a week?');
   });
   it('29 days to 12 weeks: about 25% lighter and half the sets for a week; over 12 weeks, nothing', () => {
     const [card] = returnCard(input(plan(), last, D(35)));
