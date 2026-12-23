@@ -309,7 +309,7 @@ describe('the privacy page', () => {
     const t = text(html('Privacy'));
     expect(t).toContain('Friends, if you use it');
     for (const bit of [
-      'The username and display name you choose',
+      'Your first and last name from your plan, the username you choose',
       'your profile picture if you add one',
       'who you follow or have asked to follow, who follows you, and anyone you’ve blocked',
       'can find you by your name or username and see only your name, username, initial and picture',

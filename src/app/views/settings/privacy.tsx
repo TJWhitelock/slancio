@@ -41,9 +41,11 @@ export function Privacy(): ReactNode {
       <section className="card">
         <h2>What is kept</h2>
         <small>
-          Your email address (from sign-in), your name, sex and month and year of birth, your plan (schedule, workouts,
-          meals, targets and goal), and what you log: ticks, meals, workouts, weight, brisk minutes, period days if you
-          use that, measurements,{' '}
+          Your email address (from sign-in), your first and last name, sex and month and year of birth (set once, so
+          they can’t be changed), your plan (schedule, workouts, meals, targets and goal, habits, work hours, wake and
+          bed times, and study plans with exam names and dates), your allergies and foods to leave out, yoga positions
+          to leave out, and what you log: ticks, meals, workouts, weight, brisk minutes, period days if you use that,
+          measurements,{' '}
           {bloods
             ? 'the dates you took photos (not the photos), and blood results with any notes'
             : 'and the dates you took photos (not the photos)'}
@@ -58,20 +60,22 @@ export function Privacy(): ReactNode {
         </small>
         <h2>Notifications, if you switch them on</h2>
         <small>
-          For each phone: the reminder times, whether they are switched off, whether the morning one mentions weigh-in
-          day, the phone's time zone, the dates reminders were last sent, and the address and encryption keys its push
-          service (Apple, Google, Mozilla or Microsoft, depending on the phone) gave it for notifications. While any of
-          your phones has notifications on: the dates and times of your workouts and study blocks for the next 14 days,
-          which days still have something left, which are days off, which are weigh-in days not yet weighed, and each
-          night's quiet hours. No names, meals or weights. Which reminders were sent and when, for 2 days, so the bell
-          can list them. The notification itself says only which reminder it is, and a workout's or study block's start
-          time. It is encrypted, so the push service can see that one was sent and when, but not what it says.
+          For each phone: the reminder times, each habit’s reminder time, which Friends notifications are on, whether
+          they are switched off, whether the morning one mentions weigh-in day, the phone's time zone, the dates
+          reminders were last sent, and the address and encryption keys its push service (Apple, Google, Mozilla or
+          Microsoft, depending on the phone) gave it for notifications. While any of your phones has notifications on:
+          the dates and times of your workouts and study blocks for the next 14 days, which days still have something
+          left, which are days off, which are weigh-in days not yet weighed, which habits are still unticked each day
+          (by a code, never their names), and each night's quiet hours. No names, meals or weights. Which reminders were
+          sent and when, for 2 days, so the bell can list them. The notification itself says only which reminder it is,
+          and a workout's or study block's start time. It is encrypted, so the push service can see that one was sent
+          and when, but not what it says.
         </small>
         <h2>Friends, if you use it</h2>
         <small>
-          The username and display name you choose, your profile picture if you add one, who you follow or have asked to
-          follow, who follows you, and anyone you've blocked. People who use this Slancio can find you by your name or
-          username and see only your name, username, initial and picture.
+          Your first and last name from your plan, the username you choose, your profile picture if you add one, who you
+          follow or have asked to follow, who follows you, and anyone you've blocked. People who use this Slancio can
+          find you by your name or username and see only your name, username, initial and picture.
         </small>
         <small>
           The people you approve as followers also see what you switch on in What I share, and nothing else: a card for
@@ -97,14 +101,17 @@ export function Privacy(): ReactNode {
         <small>
           In a database at Cloudflare, the service that runs Slancio, in an account belonging to the person who set up
           this Slancio for you. This phone also keeps a copy so the app works without signal. It is removed when you
-          sign out, and after 14 days without a connection.
+          sign out, and when the app is next opened after 14 days without a connection, unless it holds changes not yet
+          saved.
         </small>
         <h2>Who can see it</h2>
         <small>
           You. Other people who use this Slancio cannot see it. The person who runs it can look at the database through
           their Cloudflare account, and Cloudflare stores it for them. Sign-in is handled by Cloudflare Access, which
-          records when you sign in, your email and your IP address. Slancio has no adverts, trackers or analytics, and
-          your data is not sold or shared.
+          records when you sign in, your email and your IP address. When a request is refused or fails, or you delete
+          your data, the server logs the kind of request, how it ended and a short code worked out from your email,
+          never the email itself. Watch a video opens a YouTube search with the exercise’s name, including names you
+          type, so YouTube sees it. Slancio has no adverts, trackers or analytics, and your data is not sold or shared.
         </small>
         <h2>How long</h2>
         <small>
