@@ -8,6 +8,7 @@
 import { type ReactNode, useEffect, useReducer, useRef, useState } from 'react';
 import { today } from '../../shared/model/dates.ts';
 import { slotName } from '../../shared/model/defaults.ts';
+import { FUEL } from '../../shared/recipes/browse.ts';
 import { LINE_PORTIONS, RECIPE_WORDS } from '../../shared/recipes/words.ts';
 import { NavBar } from '../components/NavBar.tsx';
 import { Info, Minus, Plus, Tick } from '../components/icons.tsx';
@@ -23,6 +24,7 @@ import {
   fetchRecipe,
   figures,
   headline,
+  isFuel,
   metaLine,
   nearestIndex,
   pageSizes,
@@ -143,13 +145,14 @@ function RecipeShown({ d, v }: { d: RecipeData; v: RecipeView }): ReactNode {
       <div className="rchead">
         <h2 className="rcname">{b.name}</h2>
         <small>{metaLine(b)}</small>
+        {isFuel(b) ? <small>{FUEL[b.fuel].name}</small> : null}
       </div>
       <section className="card rcfig" aria-labelledby="rc-your">
         <h3 className="over" id="rc-your">
           {yourMeal(meal)}
         </h3>
         <p className="rchero num" aria-live="polite">
-          {headline(figs)}
+          {headline(figs, isFuel(b))}
         </p>
         {/* − and + step through the sizes, the line between them saying why this one; none for a dish made as written. */}
         {ps.list.length > 1 ? (
@@ -205,7 +208,7 @@ function RecipeShown({ d, v }: { d: RecipeData; v: RecipeView }): ReactNode {
         <details className="rcnut">
           <summary>
             <span>{RECIPE_WORDS.nutrition}</span>
-            <small>{otherFigures(figs)}</small>
+            <small>{otherFigures(figs, isFuel(b))}</small>
           </summary>
           {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
           <ul className="rcgrid" role="list">

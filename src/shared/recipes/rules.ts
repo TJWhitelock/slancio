@@ -320,9 +320,14 @@ export function sizeMatches(size: Size, filters: readonly NutrientFilter[] = [])
 // --- ranking -------------------------------------------------------------------------------------------------------
 
 export interface Ranked {
-  row: Pick<RecipeRow, 'code'>;
+  /** `fuel`: a pre-training recipe, ranked by the calorie aim whatever the protein mode (fuelAim). */
+  row: Pick<RecipeRow, 'code'> & Partial<Pick<RecipeRow, 'fuel'>>;
   picked: Picked;
 }
+
+/** The aim a pre-training recipe is sized and ranked by: the meal's calories, never protein (it is listed by its band,
+ *  never as a moderate-protein or high-protein recipe; owner, 23 Dec 2026). With calories off, as written for one. */
+export const fuelAim = (aim: MealAim): MealAim => (aim.by === 'kcal' ? aim : { by: 'none' });
 
 /** Ties among near-equal fits (cookbook at scale, 23 Dec): the person's own order, and the recipes they opened. */
 export interface Fair {
@@ -361,38 +366,52 @@ export function rank<T extends Ranked>(
 ): T[] {
   const moderate = sw.moderateProtein && moderateDg !== null,
     satFat = !moderate && sw.lowerSatFat && aim.by !== 'kcal';
-  const key = (x: T): number => {
+  type Mode = 'moderate' | 'satfat' | 'kcal' | 'protein' | 'none';
+  // A pre-training recipe: by the calorie aim, else lower saturated fat first when that is on, else as it comes.
+  const mode = (x: T): Mode =>
+    x.row.fuel
+      ? aim.by === 'kcal'
+        ? 'kcal'
+        : sw.lowerSatFat
+          ? 'satfat'
+          : 'none'
+      : moderate
+        ? 'moderate'
+        : satFat
+          ? 'satfat'
+          : aim.by;
+  const key = (x: T, m: Mode): number => {
     const s = x.picked.size;
-    if (moderate) return Math.abs(dg(s.protein ?? 0) - (moderateDg as number));
-    if (satFat) {
+    if (m === 'moderate') return Math.abs(dg(s.protein ?? 0) - (moderateDg as number));
+    if (m === 'satfat') {
       const k = known(s.nutrition.saturates);
       return k === null ? Number.MAX_SAFE_INTEGER : dg(k);
     }
-    if (aim.by === 'kcal') return Math.abs((s.kcal ?? 0) - aim.value);
-    if (aim.by === 'protein') return Math.abs(dg(s.protein ?? 0) - dg(aim.value));
+    if (m === 'kcal' && aim.by === 'kcal') return Math.abs((s.kcal ?? 0) - aim.value);
+    if (m === 'protein' && aim.by === 'protein') return Math.abs(dg(s.protein ?? 0) - dg(aim.value));
     return 0;
   };
   const byCode = (a: T, b: T): number => (a.row.code < b.row.code ? -1 : a.row.code > b.row.code ? 1 : 0);
-  if (!fair) return [...items].sort((a, b) => key(a) - key(b) || byCode(a, b));
+  if (!fair) return [...items].sort((a, b) => key(a, mode(a)) - key(b, mode(b)) || byCode(a, b));
   // The band: whole tenths of the target away (the scaler's NEAR), or half grams of saturated fat.
-  const target = moderate
-    ? (moderateDg as number)
-    : aim.by === 'kcal'
-      ? aim.value
-      : aim.by === 'protein'
-        ? dg(aim.value)
-        : 0;
-  const band = (k: number): number => {
+  const target = (m: Mode): number =>
+    m === 'moderate'
+      ? (moderateDg as number)
+      : m === 'kcal' && aim.by === 'kcal'
+        ? aim.value
+        : m === 'protein' && aim.by === 'protein'
+          ? dg(aim.value)
+          : 0;
+  const band = (k: number, m: Mode): number => {
     if (k === Number.MAX_SAFE_INTEGER) return k;
-    if (satFat) return Math.floor(k / SAT_FAT_BAND_DG);
-    return target > 0 ? Math.floor((k * NEAR) / target) : 0;
+    if (m === 'satfat') return Math.floor(k / SAT_FAT_BAND_DG);
+    const t = target(m);
+    return t > 0 ? Math.floor((k * NEAR) / t) : 0;
   };
-  const keyed = items.map((x) => ({
-    x,
-    b: band(key(x)),
-    seen: fair.seen.has(x.row.code) ? 1 : 0,
-    t: tieOrder(fair.seed, x.row.code),
-  }));
+  const keyed = items.map((x) => {
+    const m = mode(x);
+    return { x, b: band(key(x, m), m), seen: fair.seen.has(x.row.code) ? 1 : 0, t: tieOrder(fair.seed, x.row.code) };
+  });
   keyed.sort((a, b) => a.b - b.b || a.seen - b.seen || a.t - b.t || byCode(a.x, b.x));
   return keyed.map((k) => k.x);
 }

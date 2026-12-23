@@ -272,6 +272,23 @@ describe('ranking without Moderate protein', () => {
     expect(after.slice(0, -3)).toEqual(alex.slice(3));
   });
 
+  it('a pre-training recipe is ranked by the calorie aim whatever the protein mode (Moderate protein, a protein aim)', () => {
+    const aim = { by: 'kcal', value: 500 } as const;
+    const one = items.find((x) => x.row.code === 'pouch') as (typeof items)[number];
+    // Its protein is far from a tiny moderate share; its kcal is the nearest of all to 500.
+    const fuel = { ...one, row: { code: 'zfuel', fuel: 'meal-3-4h' as const } };
+    const mixed = [...items, fuel];
+    const mod = rank(mixed, aim, { ...NO_SWITCHES, moderateProtein: true }, 1, { seed: 's', seen: new Set() });
+    const off = rank(mixed, aim, NO_SWITCHES, null, { seed: 's', seen: new Set() });
+    // With the switch on it stands where it stands with it off, among the nearest band by kcal.
+    const band = (r: typeof mixed) => r.findIndex((x) => x.row.code === 'zfuel');
+    expect(band(off)).toBeLessThanOrEqual(1);
+    expect(band(mod)).toBeLessThanOrEqual(1);
+    // A protein aim (calories off): no protein ranking for it; it sits in the first band.
+    const prot = rank(mixed, { by: 'protein', value: 90 }, NO_SWITCHES, null, { seed: 's', seen: new Set() });
+    expect(band(prot)).toBe(0);
+  });
+
   it('fairly, a nearer band still comes first, opened or not', () => {
     const aim = { by: 'kcal', value: 500 } as const;
     const fair = rank(items, aim, NO_SWITCHES, null, { seed: 'alex@example.com', seen: new Set(['pouch']) });

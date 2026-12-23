@@ -447,7 +447,10 @@ describe('search: what it finds', () => {
         ENTRIES.filter((e) => e.row.meal === meal && (meal !== 'snack' || isModerate(e) || e.code === FUEL_SNACK)).map(
           (e) => ({
             row: e.row,
-            picked: pickModerate(nofloorOf(e.code), 260, caps) ?? (null as never),
+            picked:
+              (e.row.fuel
+                ? pickSize(sizesOf(e.code), { by: 'kcal', value: 500 }, caps)
+                : pickModerate(nofloorOf(e.code), 260, caps)) ?? (null as never),
           }),
         ),
         { by: 'kcal', value: 500 },
@@ -541,6 +544,37 @@ describe('search: what it finds', () => {
     ]);
     // A fuel band with a floor (the dinner band) changes nothing for a dinner: listed either way, as before.
     expect(j(await search({ ...BASIC, filters: { meal: 'dinner' } })).rows.map((r) => r.code)).toContain('t-yield-01');
+  });
+  it("sizes a pre-training recipe by the meal's calories from its own sizes with Moderate protein on, never over_moderate", async () => {
+    seed('imp-a', all(), true);
+    type R = { code: string; pct: number; reason: string; over_moderate: boolean };
+    const caps = { saltCg: 200, satFatDg: null };
+    for (const [meal, code, kcal, share] of [
+      ['snack', FUEL_SNACK, 400, 60],
+      ['dinner', 't-yield-01', 700, 260],
+    ] as const) {
+      const o = JSON.parse(
+        (await search({ ...BASIC, aim: { by: 'kcal', value: kcal }, moderateDg: share, filters: { meal } })).text,
+      ) as { rows: R[] };
+      const row = o.rows.find((r) => r.code === code);
+      const want = pickSize(sizesOf(code), { by: 'kcal', value: kcal }, caps);
+      expect(row, code).toMatchObject({ pct: want?.size.pct, reason: want?.reason, over_moderate: false });
+      // As with the switch off.
+      const off = j(await search({ ...BASIC, aim: { by: 'kcal', value: kcal }, filters: { meal } }));
+      expect(off.rows.find((r) => r.code === code)?.pct).toBe(row?.pct);
+    }
+  });
+  it('with calories off, a pre-training recipe is as written for one, not pushed to its largest size by protein', async () => {
+    seed('imp-a', all(), true);
+    const o = j(await search({ ...BASIC, aim: { by: 'protein', value: 40 }, filters: { meal: 'snack' } }));
+    const fuel = o.rows.find((r) => r.code === FUEL_SNACK),
+      auth = byCode(FUEL_SNACK).sizes;
+    expect(fuel).toMatchObject({ pct: auth.stepper[auth.authored_index]?.pct, reason: 'sized' });
+    // The high-protein snack beside it is still sized by protein.
+    const other = o.rows.find((r) => r.code === 't-rule2-01');
+    expect(other?.pct).toBe(
+      pickSize(sizesOf('t-rule2-01'), { by: 'protein', value: 40 }, { saltCg: 200, satFatDg: null })?.size.pct,
+    );
   });
   it('takes a recipe with no protein floor given (null) as high-protein: listed without Moderate protein', async () => {
     seed('imp-a', [{ e: byCode('t-rule2-01'), row: { protein_floor_g: null } }, { e: byCode('t-modsnack-01') }], true);

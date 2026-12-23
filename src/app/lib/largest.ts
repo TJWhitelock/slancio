@@ -66,7 +66,8 @@ export function noteLargest(body: SearchBody, a: SearchAnswer): void {
   // The list's own switches (its Filters, 23 Dec), when they differ from Settings › Nutrition's, size it differently.
   const sw = switchesNow();
   if (body.lowerSatFat !== sw.lowerSatFat || body.caps.saltCg !== saltCapCg(f.meal, timesNow(), sw.lessSalt)) return;
-  const rows = a.rows.filter((r) => r.reason !== 'fixed' && !HELD.has(r.reason));
+  // A pre-training recipe is sized by its own rule (rules.ts fuelAim): it says nothing about the meal's largest size.
+  const rows = a.rows.filter((r) => r.reason !== 'fixed' && !HELD.has(r.reason) && !r.fuel);
   if (!rows.length) return;
   const seen = largestSeen(),
     by = aim.by,

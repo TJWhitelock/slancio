@@ -39,6 +39,7 @@ import {
   DIET_ALLOWS,
   DIET_FILTERS,
   dietAllows,
+  fuelAim,
   EQUIPMENT_ALLOWED,
   type Filters,
   type FoodSwitches,
@@ -365,7 +366,9 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     // The diet first: the word search (which reads each ingredient list) only looks at what the diet test leaves.
     sql = (cond: string): string => `${LIVE} WHERE ${[cond, ...where].join(' AND ')}`;
   // Each recipe's slim sizes come with its search row (slim.ts): a few hundred bytes, read only for what is left.
-  const slimCol = s.moderateDg !== null ? 'COALESCE(r.slim_nofloor, r.slim)' : 'r.slim';
+  // With Moderate protein, the sizes with no floor; never for a pre-training recipe, which keeps its own sizes.
+  const slimCol =
+    s.moderateDg !== null ? `CASE WHEN ${FUEL} THEN r.slim ELSE COALESCE(r.slim_nofloor, r.slim) END` : 'r.slim';
   const { results } = await db
     .prepare(`SELECT r.import_id, r.code, r.summary, ${slimCol} AS slim FROM recipes r ${sql(inDiet)}`)
     .bind(...allowed, ...values)
@@ -400,7 +403,7 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     const part = codes.slice(i, i + CHUNK);
     const got = await db
       .prepare(
-        `SELECT code, ${s.moderateDg !== null ? 'COALESCE(sizes_nofloor, sizes)' : 'sizes'} AS sizes FROM recipes WHERE import_id = ? AND code IN (${part.map(() => '?').join(', ')})`,
+        `SELECT r.code, ${s.moderateDg !== null ? `CASE WHEN ${FUEL} THEN r.sizes ELSE COALESCE(r.sizes_nofloor, r.sizes) END` : 'r.sizes'} AS sizes FROM recipes r WHERE r.import_id = ? AND r.code IN (${part.map(() => '?').join(', ')})`,
       )
       .bind(importId, ...part)
       .all<{ code: string; sizes: string }>();
@@ -417,7 +420,12 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     if (!sz) continue;
     let picked: Picked | null;
     try {
-      picked = s.moderateDg !== null ? pickModerate(sz, s.moderateDg, s.caps) : pickSize(sz, s.aim, s.caps);
+      // A pre-training recipe by the meal's calories only (as written with calories off), whatever the protein mode.
+      picked = row.fuel
+        ? pickSize(sz, fuelAim(s.aim), s.caps)
+        : s.moderateDg !== null
+          ? pickModerate(sz, s.moderateDg, s.caps)
+          : pickSize(sz, s.aim, s.caps);
     } catch {
       // A size without the figure the aim is in: the recipe as written, within the caps.
       picked = pickSize(sz, { by: 'none' }, s.caps);
@@ -443,7 +451,7 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
         x.row,
         x.picked,
         x.unknown,
-        s.moderateDg !== null && overModerateShare(x.picked, s.moderateDg),
+        s.moderateDg !== null && !x.row.fuel && overModerateShare(x.picked, s.moderateDg),
         x.unknown
           ? (s.filters.nutrients ?? []).filter((f) => sizeMatches(x.picked.size, [f]) === 'unknown').map((f) => f.key)
           : [],

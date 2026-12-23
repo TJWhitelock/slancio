@@ -196,6 +196,13 @@ describe('another snack (Q5)', () => {
     noteLargest(searchBody(noFilters('dinner', { lessSalt: false }), ''), answer([row({ kcal: 620 })]));
     expect(largestSeen()).toEqual({ dinner: { by: 'kcal', v: 620 } });
   });
+  it('a pre-training recipe (sized by its own rule) neither sets nor clears the figure', () => {
+    const body = searchBody(noFilters('dinner'), '');
+    noteLargest(body, answer([row({ kcal: 900, fuel: 'meal-3-4h', carbs: 120 })]));
+    expect(largestSeen()).toEqual({});
+    noteLargest(body, answer([row({ kcal: 620 }), row({ code: 't-f', reason: 'sized', fuel: 'meal-3-4h' })]));
+    expect(largestSeen()).toEqual({ dinner: { by: 'kcal', v: 620 } });
+  });
   it('a recipe held back by salt or saturated fat neither sets nor clears the figure', () => {
     const body = searchBody(noFilters('dinner'), '');
     noteLargest(body, answer([row({ kcal: 620 }), row({ code: 't-b', reason: 'up:salt-share', kcal: 540 })]));

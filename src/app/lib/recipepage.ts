@@ -7,10 +7,12 @@
 // to cook. Nothing here reads or changes a day.
 import { ALLERGEN_NAME, type Allergen } from '../../shared/model/prefs.ts';
 import { DIET_NAME } from '../../shared/model/diet.ts';
+import { FUEL_KEYS, type Fuel } from '../../shared/recipes/browse.ts';
 import { amountsOf, render } from '../../shared/recipes/render.ts';
 import {
   type Caps,
   type FoodSwitches,
+  fuelAim,
   overModerateShare,
   type Picked,
   pickModerate,
@@ -64,6 +66,8 @@ export interface RecipeBody extends RecipeV2 {
   portions_line: string | null;
   overnight?: number;
   allergens: { contains: string[]; labels: string[]; check_labels: string };
+  /** A pre-training recipe's band (tool version 14), else null or not there. */
+  fuel?: Fuel | null;
 }
 /** One recipe as the Worker gives it: its body, its sizes and (when the import has them) the sizes with no protein
  *  floor, from import `imp`. */
@@ -183,11 +187,18 @@ export function sizeByPct(d: RecipeData, pct: number): Size | null {
 /** The sizes for your portion of `meal` now. `pct`, when given and within the caps, is the one to start on (the list's
  *  pick, or the size kept with a recipe added to a day). `sw`: the list's switches, when opened from it. */
 export function pageSizes(d: RecipeData, meal: Meal, sw: FoodSwitches = switchesNow()): PageSizes {
-  const moderate = sw.moderateProtein ? moderateShare(meal) : null,
+  // A pre-training recipe: by the meal's calories from its own sizes (as written with calories off), whatever the
+  // protein mode, as the list sizes it (rules.ts fuelAim).
+  const fuel = isFuel(d.body),
+    moderate = sw.moderateProtein && !fuel ? moderateShare(meal) : null,
     base = moderate !== null && d.nofloor ? d.nofloor : d.sizes,
     full: Sizes = { ...base, evaluated: [] },
     caps = capsNow(meal, sw),
-    aim: MealAim = moderate !== null ? { by: 'protein', value: moderate / 10 } : aimNow(meal);
+    aim: MealAim = fuel
+      ? fuelAim(aimNow(meal))
+      : moderate !== null
+        ? { by: 'protein', value: moderate / 10 }
+        : aimNow(meal);
   let picked: Picked | null;
   try {
     picked = moderate !== null ? pickModerate(full, moderate, caps) : pickSize(full, aim, caps);
@@ -295,18 +306,23 @@ function figText(f: Figure, lead: boolean): string {
   if (lead) return f.key === 'kcal' ? `${q}${unit}` : `${q}${unit} ${name}`;
   return `${name} ${q}${unit}`;
 }
-/** The one line for your portion (UX review, 23 Dec): "about 702 kcal · 51 g protein". */
-export const headline = (figs: readonly Figure[]): string =>
+/** The figures on the one line: kcal and protein, and carbs for a pre-training recipe (as on its list row). */
+const onLine = (f: Figure, carbs: boolean): boolean =>
+  f.key === 'kcal' || f.key === 'protein' || (carbs && f.key === 'carbohydrate');
+/** The one line for your portion (UX review, 23 Dec): "about 702 kcal · 51 g protein" (with carbs: "· 72 g carbs"). */
+export const headline = (figs: readonly Figure[], carbs = false): string =>
   figs
-    .filter((f) => f.key === 'kcal' || f.key === 'protein')
+    .filter((f) => onLine(f, carbs))
     .map((f) => figText(f, true))
     .join(' · ');
 /** The rest, on the Nutrition row: "carbs about 72 g · fat 23 g · fibre at least 9.5 g · salt 1.7 g". */
-export const otherFigures = (figs: readonly Figure[]): string =>
+export const otherFigures = (figs: readonly Figure[], carbs = false): string =>
   figs
-    .filter((f) => f.key !== 'kcal' && f.key !== 'protein')
+    .filter((f) => !onLine(f, carbs))
     .map((f) => figText(f, false))
     .join(' · ');
+/** Whether a recipe's page is a pre-training recipe's (a band the app knows). */
+export const isFuel = (b: { fuel?: unknown }): b is { fuel: Fuel } => FUEL_KEYS.includes(b.fuel as Fuel);
 
 /** A time in a step ("5 to 6 minutes", "90 seconds", "1.5 hours"), shown in bold. */
 const DURATION =

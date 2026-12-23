@@ -28,6 +28,10 @@ describe('the figures for your portion', () => {
   it('the other figures in one line under Nutrition', () => {
     expect(otherFigures(figs)).toBe('carbs about 72 g · fat 23 g · fibre at least 9.5 g · salt not known');
   });
+  it('a pre-training recipe: carbs on the one line too, as on its list row, and not again under Nutrition', () => {
+    expect(headline(figs, true)).toBe('about 702 kcal · 51 g protein · about 72 g carbs');
+    expect(otherFigures(figs, true)).toBe('fat 23 g · fibre at least 9.5 g · salt not known');
+  });
 });
 
 describe('durations in the method', () => {
