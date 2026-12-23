@@ -1482,11 +1482,13 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .pdots li.today:not(.ok) .dot{border-color:var(--eat)}
 .pdots li.future .dot{border-style:dashed}
 .pdots .pd{font-size:var(--t-cap);color:var(--ink2)}
-.bodycard{display:flex;align-items:center;gap:var(--s3)}
+.bodycard{display:flex;align-items:flex-start;gap:var(--s3)}
 .bodycard .lbl{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .bodycard .what{font-size:var(--t-head);font-weight:600}
 .bodycard small{color:var(--ink2)}
 .bodycard .spark{flex:none;width:72px;height:24px}
+/* No line to draw yet (readiness P4): no gap for it. */
+.bodycard span.spark{display:none}
 .bodycard .spark polyline{stroke:var(--eat)}
 /* Study's week (combined review, 14 Dec): a bar a day. */
 .sweek{list-style:none;margin:var(--s2) 0 0;padding:0;display:grid;grid-template-columns:repeat(7,1fr)}
