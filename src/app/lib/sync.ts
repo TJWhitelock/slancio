@@ -527,7 +527,8 @@ const SIGN_OUT_MS = 10_000;
 /**
  * Signs out: true once it is leaving for Cloudflare's sign-out page, or what to tell the person. Only Cloudflare's
  * page can end the sign-in (its cookie can't be read here), so with no connection nothing is done and it says so:
- * the account stays signed in, with this phone's copy and reminders as they were. Otherwise this phone's reminders stop
+ * the account stays signed in, with this phone's copy and reminders as they were. Changes not yet saved are saved first
+ * (none is lost by signing out while the account can be reached). Otherwise this phone's reminders stop
  * first (while still signed in), then its copy goes from storage and from memory (nothing still running can write it
  * back), and the browser's caches go.
  */
@@ -549,6 +550,15 @@ export async function signOut(): Promise<true | string> {
     .catch(() => false)
     .finally(() => clearTimeout(timer));
   if (!reached) return NO_REACH;
+  // Changes not yet saved are saved first (a copy not confirmed in this visit is loaded first; a clash, combined here,
+  // goes on a second pass). If they still can't be, nothing is cleared. Only a sign-in that has already ended goes
+  // ahead without them, as the sheet warns: the account can't take them, and the next person couldn't open it.
+  for (let pass = 0; pass < 2 && pendingCount() && sync !== 'signin'; pass++) {
+    if (!confirmed) await pull();
+    while (pushing) await saving;
+    await pushAll();
+  }
+  if (pendingCount() && sync !== 'signin') return NO_REACH;
   // This phone's reminders, before the account is cleared, giving up after a few seconds (notify.ts stops them in the
   // browser first, so none arrives even if the site is slow to forget this phone).
   await Promise.race([

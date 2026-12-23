@@ -83,6 +83,56 @@ describe('signing out with no connection (B-02)', () => {
   });
 });
 
+describe('changes not yet saved (review of the security fixes)', () => {
+  const pending = async () => {
+    const { sync, docs } = await load();
+    const journal = await import('../../src/app/lib/journal.ts');
+    journal.markPending('cfg');
+    return { sync, docs, journal };
+  };
+  it('are saved to the account before signing out', async () => {
+    answer = async (path) =>
+      path === '/api/docs/cfg' ? Response.json({ ok: true, t: 10 }) : Response.json({ ok: true });
+    const { sync } = await pending();
+    sync._setConfirmedForTest(true);
+    let savedFirst = false;
+    vi.mocked(location.assign).mockImplementation(() => {
+      savedFirst = paths.includes('/api/docs/cfg');
+    });
+    expect(await sync.signOut()).toBe(true);
+    expect(savedFirst).toBe(true);
+  });
+  it('a copy not yet confirmed in this visit is loaded first, then saved', async () => {
+    answer = async (path) =>
+      path === '/api/docs'
+        ? Response.json({ user: 'alex@example.com', docs: { cfg: { t: 5, data: defaultCfg() } } })
+        : path === '/api/docs/cfg'
+          ? Response.json({ ok: true, t: 10 })
+          : Response.json({ ok: true });
+    const { sync } = await pending();
+    expect(await sync.signOut()).toBe(true);
+    expect(paths).toContain('/api/docs/cfg');
+  });
+  it('if they can’t be saved, nothing is cleared and it says so', async () => {
+    answer = (path) =>
+      path === '/api/docs/cfg' ? Promise.reject(new TypeError('Failed to fetch')) : Promise.resolve(Response.json({}));
+    const { sync, docs, journal } = await pending();
+    sync._setConfirmedForTest(true);
+    expect(await sync.signOut()).toMatch(OFFLINE);
+    expect(location.assign).not.toHaveBeenCalled();
+    expect(journal.pendingCount()).toBe(1);
+    expect(ls.getItem('plantracker:who')).toBe('alex@example.com');
+    expect(docs.hasPlan()).toBe(true);
+  });
+  it('if the sign-in has already ended, it goes ahead (the sheet says they will be lost)', async () => {
+    answer = async (path) => (path === '/api/docs/cfg' ? new Response(null, { status: 401 }) : Response.json({}));
+    const { sync } = await pending();
+    sync._setConfirmedForTest(true);
+    expect(await sync.signOut()).toBe(true);
+    expect(location.assign).toHaveBeenCalledWith('/cdn-cgi/access/logout');
+  });
+});
+
 describe('signing out when it goes ahead', () => {
   it('wipes memory too, and nothing written afterwards reaches storage (B-06)', async () => {
     const { sync, docs } = await load();
