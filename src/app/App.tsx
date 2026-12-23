@@ -6,7 +6,7 @@ import { AreaSetup } from './views/setup/AreaSetup.tsx';
 import { SetupFlow } from './views/setup/Flow.tsx';
 import { flowView } from './lib/flow.ts';
 import { ensureMigrated } from './lib/changes/goals.ts';
-import { applyGates, gatesDue } from './lib/health.ts';
+import { liftDue, liftGates } from './lib/lift.ts';
 import { getVersion, subscribe } from './lib/events.ts';
 import { booted, checking, confirmed, pull, sync } from './lib/sync.ts';
 import {
@@ -145,14 +145,12 @@ export function App(): ReactNode {
   useEffect(() => {
     if (needsGoals) ensureMigrated();
   }, [needsGoals]);
-  // Health answers (20 Dec): the calories they add (from the first day of the last three months of a pregnancy, say)
-  // reach the calorie target on the first opening from that day, from today, once. Only once the server has confirmed
-  // the account, as above.
-  // The same for any gate a plan breaks as stored (a sync from a phone with an older app, say), from today.
-  const healthDue = booted && confirmed && hasPlan() && gatesDue(today());
+  // The health answers went (22 Dec): "nothing hard suggested", the one thing they left in a cardio plan, lifts from
+  // today on opening (lib/lift.ts). Only once the server has confirmed the account, as above.
+  const lift = booted && confirmed && hasPlan() && liftDue();
   useEffect(() => {
-    if (healthDue) applyGates(today());
-  }, [healthDue]);
+    if (lift) liftGates(today());
+  }, [lift]);
   // Escape closes Settings, unless a sheet is open over it (Escape closes that first).
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
