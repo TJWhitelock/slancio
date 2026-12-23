@@ -1,0 +1,248 @@
+// Workout extras (leftovers batch 3, 23 Dec; physio ranked list item 1, exercise reference 1-L, audit item 12): a hold
+// on each rep and "each side" for any exercise, reps or seconds; "Lighter today" (half the sets, same weights, today
+// only, never a "go up"); and the optional effort tap after an exercise's last set, which can only hold a weight back.
+// An older app keeps all of it (format 33). Made-up data only.
+import { describe, expect, it } from 'vitest';
+import { carryForward, FMT, unknownTo } from '../../src/shared/model/carry.ts';
+import { emptyStore, progression, type CoachInput } from '../../src/shared/model/coach.ts';
+import { addD } from '../../src/shared/model/dates.ts';
+import { defaultCfg } from '../../src/shared/model/defaults.ts';
+import { cleanOwn, fromSplit, setForm } from '../../src/shared/model/ownsplit.ts';
+import type { Cfg, Day, Exercise, SetLog } from '../../src/shared/model/types.ts';
+import { cleanCfg, cleanDay, cleanWorkouts } from '../../src/shared/model/validate.ts';
+import * as gymCh from '../../src/app/lib/changes/gym.ts';
+import * as planCh from '../../src/app/lib/changes/plan.ts';
+import { cfg, readDay } from '../../src/app/lib/docs.ts';
+import { exFor } from '../../src/app/lib/plan.ts';
+import { MON, useDocs } from '../fixtures.ts';
+
+// biome-ignore lint/suspicious/noExplicitAny: a saved plan's JSON, read loosely
+type Loose = Record<string, any>;
+const D = (n: number): string => addD(MON, n);
+const ex = (id: string, n: string, o: Partial<Exercise> = {}): Exercise => ({
+  id,
+  n,
+  sets: 3,
+  lo: 6,
+  hi: 10,
+  w: null,
+  step: 2.5,
+  ...o,
+});
+
+describe('a hold on each rep, and each side', () => {
+  it('kept with the workout: a hold of 2, 3, 5 or 10 seconds on reps only, and each side', () => {
+    const w = cleanWorkouts({
+      a: {
+        name: 'A',
+        items: [
+          ex('split', 'Split squat', { hold: 3, side: true }),
+          ex('plank', 'Side plank', { u: 'sec', lo: 20, hi: 30, hold: 3, side: true }),
+          ex('row', 'Row', { hold: 7 }),
+          ex('curl', 'Curl', { hold: '3' as never, side: 'yes' as never }),
+        ],
+      },
+    });
+    const [a, b, c, d] = w.a?.items ?? [];
+    expect([a?.hold, a?.side]).toEqual([3, true]);
+    // Seconds are held already: no hold on top, each side kept.
+    expect([b?.hold, b?.side]).toEqual([undefined, true]);
+    expect(c).not.toHaveProperty('hold');
+    expect(d).not.toHaveProperty('hold');
+    expect(d).not.toHaveProperty('side');
+  });
+  it('Settings › Workouts: counted in reps or seconds, a hold and each side', () => {
+    useDocs();
+    const k = cfg().order[0] ?? '';
+    const base = { n: 'Hip thrust', sets: 3, lo: 8, hi: 12, w: null, step: 2.5, blk: '', cue: '' };
+    planCh.saveExercise(k, 0, { ...base, u: 'reps', hold: 3, side: true });
+    expect(cfg().workouts[k]?.items[0]).toMatchObject({ hold: 3, side: true });
+    expect(cfg().workouts[k]?.items[0]).not.toHaveProperty('u');
+    planCh.saveExercise(k, 0, { ...base, u: 'sec', lo: 20, hi: 40, hold: 3, side: false });
+    const e = cfg().workouts[k]?.items[0];
+    expect([e?.u, e?.lo, e?.hi]).toEqual(['sec', 20, 40]);
+    expect(e).not.toHaveProperty('hold');
+    expect(e).not.toHaveProperty('side');
+  });
+  it('the unit stays as it is once the exercise has logged sets, so days gone by read as they did', () => {
+    useDocs({ [D(0)]: { gym: { choice: 'lowerA', done: true, sets: { hipthrust: [{ w: 40, r: 10 }] } } } });
+    const base = { n: 'Hip thrust', sets: 3, lo: 8, hi: 12, w: null, step: 2.5, blk: '', cue: '' };
+    expect(planCh.unitFixed('hipthrust')).toBe(true);
+    expect(planCh.unitFixed('rdl')).toBe(false);
+    planCh.saveExercise('lowerA', 0, { ...base, u: 'sec', hold: null, side: true });
+    expect(cfg().workouts.lowerA?.items[0]).not.toHaveProperty('u');
+    expect(cfg().workouts.lowerA?.items[0]?.side).toBe(true);
+  });
+  it('Your own: the library’s unit, a hold on reps and each side, kept when stored', () => {
+    const own = fromSplit('fb3'),
+      day = own.days[0]?.key ?? '',
+      i = own.days[0]?.items.findIndex((e) => e.u !== 'sec') ?? 0;
+    const r = setForm(own, day, i, { hold: 5, side: true });
+    if (!r.ok) throw new Error(r.problem);
+    expect(r.own.days[0]?.items[i]).toMatchObject({ hold: 5, side: true });
+    // The split it was given is unchanged.
+    expect(own.days[0]?.items[i]).not.toHaveProperty('hold');
+    expect(cleanOwn(JSON.parse(JSON.stringify(r.own)))?.days[0]?.items[i]).toMatchObject({ hold: 5, side: true });
+    const off = setForm(r.own, day, i, { hold: null, side: false });
+    if (!off.ok) throw new Error(off.problem);
+    expect(off.own.days[0]?.items[i]).not.toHaveProperty('hold');
+    expect(off.own.days[0]?.items[i]).not.toHaveProperty('side');
+    expect(setForm(own, day, i, { hold: 4 }).ok).toBe(false);
+  });
+});
+
+describe('Lighter today', () => {
+  it('today only: half the sets at the same weights, and back to all sets', () => {
+    const d = D(0);
+    useDocs({ [d]: { gym: { choice: 'lowerA' } } });
+    const all = exFor('lowerA', d).map((e) => e.sets);
+    expect(gymCh.liteToday(d, true)).toBe(true);
+    expect(readDay(d).gym?.lite).toBe(true);
+    const lite = exFor('lowerA', d);
+    expect(lite.map((e) => e.sets)).toEqual(all.map((n) => Math.max(1, Math.ceil(n / 2))));
+    expect(lite.map((e) => e.w)).toEqual(cfg().workouts.lowerA?.items.map((e) => e.w));
+    // Another workout that day isn't made lighter.
+    expect(exFor('upper', d).map((e) => e.sets)).toEqual(cfg().workouts.upper?.items.map((e) => e.sets));
+    expect(gymCh.liteToday(d, false)).toBe(true);
+    expect(readDay(d).gym).not.toHaveProperty('lite');
+    expect(exFor('lowerA', d).map((e) => e.sets)).toEqual(all);
+  });
+  it('no workout chosen: nothing to make lighter', () => {
+    useDocs({});
+    expect(gymCh.liteToday(D(0), true)).toBe(false);
+  });
+  it('kept with the day, cleaned', () => {
+    expect(cleanDay({ gym: { choice: 'a', lite: true } } as never).gym?.lite).toBe(true);
+    expect(cleanDay({ gym: { choice: 'a', lite: 'yes' } } as never).gym).not.toHaveProperty('lite');
+  });
+});
+
+describe('the effort tap', () => {
+  it('off until switched on in Settings › Exercise', () => {
+    useDocs();
+    expect(cfg().settings.effortTap).toBeUndefined();
+    planCh.setEffortTap(true);
+    expect(cfg().settings.effortTap).toBe(true);
+    expect(cleanCfg(JSON.parse(JSON.stringify(cfg()))).settings.effortTap).toBe(true);
+    planCh.setEffortTap(false);
+    expect(cfg().settings).not.toHaveProperty('effortTap');
+  });
+  it('one answer an exercise a day; the same again clears it', () => {
+    const d = D(0);
+    useDocs({ [d]: { gym: { choice: 'lowerA' } } });
+    gymCh.setEffort(d, 'hipthrust', 'all');
+    expect(readDay(d).gym?.eff).toEqual({ hipthrust: 'all' });
+    gymCh.setEffort(d, 'hipthrust', 'right');
+    expect(readDay(d).gym?.eff).toEqual({ hipthrust: 'right' });
+    gymCh.setEffort(d, 'hipthrust', 'right');
+    expect(readDay(d).gym).not.toHaveProperty('eff');
+  });
+  it('kept with the day, known answers only', () => {
+    const g = cleanDay({
+      gym: { choice: 'a', eff: { squat: 'fail', bench: 'easy', row: 'hard', 'not an id': 'all' } },
+    } as never).gym;
+    expect(g?.eff).toEqual({ squat: 'fail', bench: 'easy' });
+    expect(cleanDay({ gym: { choice: 'a', eff: { row: 'x' } } } as never).gym).not.toHaveProperty('eff');
+  });
+});
+
+/* ----- the coach: a lighter day, and All out or Couldn't finish, never lead to "go up" ----- */
+function plan(): Cfg {
+  const c = defaultCfg();
+  c.settings.start = MON;
+  c.workouts = { a: { name: 'Day A', lower: true, mins: 45, items: [ex('squat', 'Back squat')] } };
+  c.order = ['a'];
+  c.settings.track = { ...c.settings.track, train: true };
+  c.settings.taper = false;
+  return c;
+}
+const sets = (w: number, ...reps: number[]): SetLog[] => reps.map((r) => ({ w, r }));
+const at = (more: Partial<NonNullable<Day['gym']>> = {}): Day => ({
+  gym: { choice: 'a', done: true, sets: { squat: sets(60, 10, 10, 10) }, ...more },
+});
+const input = (days: Record<string, Day>): CoachInput => ({
+  cfg: plan(),
+  days: Object.keys(days),
+  dayOf: (d) => days[d],
+  today: D(4),
+  store: emptyStore(),
+});
+describe('the coach', () => {
+  it('two sessions at the top: go up (the baseline)', () => {
+    expect(progression(input({ [D(0)]: at(), [D(3)]: at() })).map((c) => c.id)).toEqual(['progression:squat']);
+  });
+  it('a session done lighter today is left out: it never leads to a go-up card', () => {
+    expect(progression(input({ [D(0)]: at(), [D(3)]: at({ lite: true }) }))).toEqual([]);
+    expect(progression(input({ [D(0)]: at({ lite: true }), [D(3)]: at() }))).toEqual([]);
+  });
+  it('All out or Couldn’t finish on either session holds the weight back; Easy and About right don’t', () => {
+    for (const v of ['all', 'fail'] as const) {
+      expect(progression(input({ [D(0)]: at(), [D(3)]: at({ eff: { squat: v } }) }))).toEqual([]);
+      expect(progression(input({ [D(0)]: at({ eff: { squat: v } }), [D(3)]: at() }))).toEqual([]);
+    }
+    for (const v of ['easy', 'right'] as const)
+      expect(progression(input({ [D(0)]: at(), [D(3)]: at({ eff: { squat: v } }) })).length).toBe(1);
+  });
+});
+
+/* ----- older apps: format 33 ----- */
+describe('an older app keeps it all (format 33)', () => {
+  it('the format, and what a format 31 save can’t know', () => {
+    // #155 has 31 and the cardio branch takes 32: this is 33.
+    expect(FMT).toBe(33);
+    expect(unknownTo('cfg', 31)).toEqual(['effortTap', 'exercise.hold']);
+    expect(unknownTo('m-2026-11', 31)).toEqual(['gym.lite', 'gym.eff']);
+    expect(unknownTo('cfg', 33)).toEqual([]);
+  });
+  const stored = (): Loose => {
+    const c = defaultCfg() as unknown as Loose;
+    c.settings.effortTap = true;
+    c.workouts.lowerA.items[0].hold = 3;
+    c.workouts.lowerA.items[1].side = true;
+    c.exercise = { v: 1, own: fromSplit('fb3') };
+    const own = c.exercise.own;
+    own.days[0].items[0].side = true;
+    return JSON.parse(JSON.stringify(c)) as Loose;
+  };
+  const older = (s: Loose): Loose => {
+    const x = JSON.parse(JSON.stringify(s)) as Loose;
+    delete x.settings.effortTap;
+    delete x.workouts.lowerA.items[0].hold;
+    delete x.workouts.lowerA.items[1].side;
+    delete x.exercise.own.days[0].items[0].side;
+    return x;
+  };
+  it('the switch, and an exercise’s hold and each side, in the workouts and in Your own', () => {
+    const s = stored(),
+      out = carryForward('cfg', older(s), s, unknownTo('cfg', 31)) as Loose;
+    expect(out.settings.effortTap).toBe(true);
+    expect(out.workouts.lowerA.items[0].hold).toBe(3);
+    expect(out.workouts.lowerA.items[1].side).toBe(true);
+    expect(out.exercise.own.days[0].items[0].side).toBe(true);
+  });
+  it('an exercise that app changed to seconds, or a different one, is its own', () => {
+    const s = stored(),
+      o = older(s);
+    o.workouts.lowerA.items[0].u = 'sec';
+    o.workouts.lowerA.items[1].id = 'other';
+    const out = carryForward('cfg', o, s, unknownTo('cfg', 31)) as Loose;
+    expect(out.workouts.lowerA.items[0]).not.toHaveProperty('hold');
+    expect(out.workouts.lowerA.items[1]).not.toHaveProperty('side');
+  });
+  it('a format 33 save is taken as it is (a hold taken off stays off)', () => {
+    const s = stored();
+    expect(carryForward('cfg', older(s), s, unknownTo('cfg', 33))).toEqual(older(s));
+  });
+  it('a day: Lighter today and the effort taps, for the same workout', () => {
+    const was = { [D(0)]: at({ lite: true, eff: { squat: 'all' } }) },
+      o = { [D(0)]: at() },
+      out = carryForward('m-2026-11', o, was, unknownTo('m-2026-11', 31)) as Loose;
+    expect(out[D(0)].gym).toMatchObject({ lite: true, eff: { squat: 'all' } });
+    // Another workout chosen that day: that app's own.
+    const other = { [D(0)]: { gym: { choice: 'b' } } };
+    expect((carryForward('m-2026-11', other, was, unknownTo('m-2026-11', 31)) as Loose)[D(0)].gym).toEqual({
+      choice: 'b',
+    });
+    expect(carryForward('m-2026-11', o, was, unknownTo('m-2026-11', 33))).toEqual(o);
+  });
+});

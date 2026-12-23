@@ -45,7 +45,7 @@ describe('cleaning keeps it', () => {
 
 describe('format 25', () => {
   it('a format 24 save can’t know the list or the ticks', () => {
-    expect(FMT).toBe(32);
+    expect(FMT).toBe(33);
     expect(unknownTo('cfg', 24)).toEqual([
       'physio',
       'foodPrefs',
@@ -53,10 +53,12 @@ describe('format 25', () => {
       'stretchTick',
       'eats',
       'routes',
+      'effortTap',
       'goal.more',
       'goal.6b',
       'own.sport',
       'goal.row',
+      'exercise.hold',
     ]);
     // Format 26 is Meal preferences', 27 the stretch step's (yoga batch C), 28 race plans 6a's and 29 6b's, after this one: a
     // format 25 save knows the list, not the food switches, the stretch step's size and tick answer or the goal parts.
@@ -66,17 +68,21 @@ describe('format 25', () => {
       'stretchTick',
       'eats',
       'routes',
+      'effortTap',
       'goal.more',
       'goal.6b',
       'own.sport',
       'goal.row',
+      'exercise.hold',
     ]);
     // A month's format 30 key (a day's swap to a Team or Racket sport exercise) comes after the ticks.
-    expect(unknownTo('m-2026-12', 24)).toEqual(['px', 'gym.swap.sport', 'meals.more', 'cardio.work']);
-    expect(unknownTo('m-2026-12', 25)).toEqual(['gym.swap.sport', 'meals.more', 'cardio.work']);
+    expect(unknownTo('m-2026-12', 24)).toEqual(['px', 'gym.swap.sport', 'meals.more', 'cardio.work', 'gym.lite', 'gym.eff']);
+    expect(unknownTo('m-2026-12', 25)).toEqual(['gym.swap.sport', 'meals.more', 'cardio.work', 'gym.lite', 'gym.eff']);
     expect(needsStored('cfg', 24)).toBe(true);
     expect(needsStored('m-2026-12', 30)).toBe(true);
-    expect(needsStored('m-2026-12', 32)).toBe(false);
+    expect(needsStored('m-2026-12', 31)).toBe(true);
+    expect(needsStored('m-2026-12', 32)).toBe(true);
+    expect(needsStored('m-2026-12', 33)).toBe(false);
   });
   it('an older app’s save keeps the stored list; a save from this version is taken as it is', () => {
     const s = withPhysio() as unknown as Loose,

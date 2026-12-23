@@ -210,7 +210,7 @@ describe('stored', () => {
     expect(cleanCfg(c).settings.stretchTick).toBeUndefined();
   });
   it('format 27: an older app’s save keeps both (carried forward)', () => {
-    expect(FMT).toBe(32);
+    expect(FMT).toBe(33);
     for (const k of ['stretchEnd', 'stretchTick'])
       expect(OWNED.find((o) => o.k === k)).toEqual({ k, since: 27, path: ['settings', k] });
     // A save from an app before format 27 drops both; the stored answers come back. A format 25 save (the physio

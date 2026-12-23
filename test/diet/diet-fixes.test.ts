@@ -260,6 +260,7 @@ describe('#5 an older app’s save keeps what this version owns (carry.ts)', () 
       'stretchTick',
       'eats',
       'routes',
+      'effortTap',
       'meal.has',
       'exercise.rest',
       'block.p',
@@ -276,6 +277,7 @@ describe('#5 an older app’s save keeps what this version owns (carry.ts)', () 
       'goal.6b',
       'own.sport',
       'goal.row',
+      'exercise.hold',
     ]);
     // Without carrying, the older save would read as Vegetarian and lose the reminders.
     expect(cleanCfg(old).settings.diet).toBe('vegetarian');
@@ -326,6 +328,7 @@ describe('#5 an older app’s save keeps what this version owns (carry.ts)', () 
       'stretchTick',
       'eats',
       'routes',
+      'effortTap',
     ]);
     const huge = { ...s, settings: { ...s.settings, mealTimes: { v: 2, x: 'y'.repeat(MAX_CARRY_BYTES) } } };
     expect(

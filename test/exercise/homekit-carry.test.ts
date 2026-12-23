@@ -50,7 +50,7 @@ const carried = (s: Loose, o: Loose, keys: readonly string[] = OLD): Loose =>
 describe('the format: the home kit is format 24, with the sport', () => {
   it('what a format 23 save can\u2019t know, and nothing for format 24', () => {
     // 25 is the physio list's, 26 Meal preferences for recipes', 27 the stretch step's and 28 race plans 6a's (21 Dec).
-    expect(FMT).toBe(32);
+    expect(FMT).toBe(33);
     expect(OLD).toEqual([
       'homeKit',
       'homeDbMax',
@@ -60,6 +60,7 @@ describe('the format: the home kit is format 24, with the sport', () => {
       'stretchTick',
       'eats',
       'routes',
+      'effortTap',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -67,6 +68,7 @@ describe('the format: the home kit is format 24, with the sport', () => {
       'goal.6b',
       'own.sport',
       'goal.row',
+      'exercise.hold',
     ]);
     expect(unknownTo('cfg', 24)).toEqual([
       'physio',
@@ -75,10 +77,12 @@ describe('the format: the home kit is format 24, with the sport', () => {
       'stretchTick',
       'eats',
       'routes',
+      'effortTap',
       'goal.more',
       'goal.6b',
       'own.sport',
       'goal.row',
+      'exercise.hold',
     ]);
     expect(unknownTo('m-2026-12', 23)).toEqual([
       'gym.homeKit',
@@ -87,14 +91,16 @@ describe('the format: the home kit is format 24, with the sport', () => {
       'gym.swap.sport',
       'meals.more',
       'cardio.work',
+      'gym.lite',
+      'gym.eff',
     ]);
-    expect(unknownTo('m-2026-12', 24)).toEqual(['px', 'gym.swap.sport', 'meals.more', 'cardio.work']);
+    expect(unknownTo('m-2026-12', 24)).toEqual(['px', 'gym.swap.sport', 'meals.more', 'cardio.work', 'gym.lite', 'gym.eff']);
     expect(needsStored('m-2026-12', 23)).toBe(true);
     expect(needsStored('m-2026-12', 24)).toBe(true);
     expect(needsStored('m-2026-12', 25)).toBe(true);
     expect(needsStored('m-2026-12', 30)).toBe(true);
     expect(needsStored('m-2026-12', 31)).toBe(true);
-    expect(needsStored('m-2026-12', 32)).toBe(false);
+    expect(needsStored('m-2026-12', 33)).toBe(false);
   });
   it('the fixture: a home plan from the kit, everything stored', () => {
     const s = stored();
