@@ -309,10 +309,10 @@ describe('the privacy page', () => {
     const t = text(html('Privacy'));
     expect(t).toContain('Friends, if you use it');
     for (const bit of [
-      'The @handle and display name you choose',
+      'The username and display name you choose',
       'your profile picture if you add one',
       'who you follow or have asked to follow, who follows you, and anyone you’ve blocked',
-      'can find you by your name or @handle and see only your name, @handle, initial and picture',
+      'can find you by your name or username and see only your name, username, initial and picture',
       // Stage 3: posts, kudos and comments, and what you can delete.
       'kept for 8 weeks, with the kudos and comments your followers give them',
       'You can delete any of your posts, any comment on them while they’re shared, and your own comments anywhere.',
@@ -321,7 +321,7 @@ describe('the privacy page', () => {
       // Owner, 21 Dec: a delete erases at once; and the 30-day hold on a handle let go (review S5).
       'Deleting erases it at once, with your week’s card, your username, name, follows and blocks and what you share.',
       // Review r2: no claim about the hold beyond what it is.
-      'When you change your handle, the database keeps the handle you gave up, for 30 days, so nobody else can take it straight away.',
+      'When you change your username, the database keeps the username you gave up, for 30 days, so nobody else can take it straight away.',
       'and the username you gave up, for 30 days, so nobody else can take it straight away.',
       // Blocks stick (owner's decision on review B1).
       'If you block someone, the block stays even if they delete their account. If someone blocked you, that block stays after you delete.',

@@ -69,9 +69,9 @@ export function Privacy(): ReactNode {
         </small>
         <h2>Friends, if you use it</h2>
         <small>
-          The @handle and display name you choose, your profile picture if you add one, who you follow or have asked to
+          The username and display name you choose, your profile picture if you add one, who you follow or have asked to
           follow, who follows you, and anyone you've blocked. People who use this Slancio can find you by your name or
-          @handle and see only your name, @handle, initial and picture.
+          username and see only your name, username, initial and picture.
         </small>
         <small>
           The people you approve as followers also see what you switch on in What I share, and nothing else: a card for
@@ -90,7 +90,7 @@ export function Privacy(): ReactNode {
         <small>
           Nobody is shown your email address. Someone you block isn't told, and neither of you can find the other. If
           you block someone, the block stays even if they delete their account. If someone blocked you, that block stays
-          after you delete. When you change your handle, the database keeps the handle you gave up, for 30 days, so
+          after you delete. When you change your username, the database keeps the username you gave up, for 30 days, so
           nobody else can take it straight away.
         </small>
         <h2>Where</h2>

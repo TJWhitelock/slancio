@@ -175,6 +175,11 @@ describe('R11: one name for each thing', () => {
       const t = readFileSync(fileURLToPath(new URL(`../../src/${f}`, import.meta.url)), 'utf8');
       for (const o of old) expect(t, `${f}: ${o}`).not.toContain(o);
     }
+    // Privacy says username too (review of R11).
+    setUi({ settings: true, morePage: 'privacy' });
+    const priv = html('More');
+    expect(priv).not.toMatch(/\bhandles?\b/i);
+    expect(priv).toContain('username');
   });
   it('What you track calls the planner area Your week', () => {
     useDocs();
