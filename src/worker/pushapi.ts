@@ -258,15 +258,20 @@ export async function handlePush(
   )
     return refuse(400, 'bad subscription', 'bad push body');
   const existing = await db
-    .prepare('SELECT user FROM push WHERE endpoint = ?')
+    .prepare('SELECT user, p256dh, auth FROM push WHERE endpoint = ?')
     .bind(endpoint)
-    .first<{ user: string }>();
+    .first<{ user: string; p256dh: string; auth: string }>();
+  // Someone else's phone moves to whoever is signed in only as the same browser subscription: its keys, which the API
+  // never gives out (security A-5). Knowing the address alone takes nothing; the owner removes the row first.
+  if (existing && existing.user !== user && (existing.p256dh !== keys.p256dh || existing.auth !== keys.auth))
+    return refuse(409, 'phone in use', 'push in use');
   if (existing?.user !== user) {
     const n =
       (await db.prepare('SELECT COUNT(*) AS n FROM push WHERE user = ?').bind(user).first<{ n: number }>())?.n ?? 0;
     if (n >= MAX_PHONES) return refuse(507, 'too many phones', 'push limit');
   }
-  // A phone that someone else had used is taken over by whoever is signed in now; what was sent today starts again.
+  // A phone that someone else had used (the same subscription, above) is taken over by whoever is signed in now; what
+  // was sent today starts again. The same check is in the statement, so a row changed in between is never taken.
   await db
     .prepare(
       `INSERT INTO push (endpoint, user, p256dh, auth, tz, morning, evening, meals, friends, work, t, paused, weigh, study, habits)
@@ -287,7 +292,8 @@ export async function handlePush(
          meals_sent = CASE WHEN push.user = excluded.user THEN push.meals_sent ELSE NULL END,
          m_sent = CASE WHEN push.user = excluded.user THEN push.m_sent ELSE NULL END,
          e_sent = CASE WHEN push.user = excluded.user THEN push.e_sent ELSE NULL END,
-         user = excluded.user`,
+         user = excluded.user
+       WHERE push.user = excluded.user OR (push.p256dh = excluded.p256dh AND push.auth = excluded.auth)`,
     )
     .bind(
       endpoint,
