@@ -206,6 +206,7 @@ test('Friends: Your profile on first opening, the username suggested from the na
   const user = sheet.getByRole('textbox', { name: 'Username' });
   await expect(user).toHaveValue(/^robin_kerr\d?$/);
   await expect(sheet).toContainText('Name shown to friendsRobin Kerr');
+  await page.evaluate(() => Promise.all(document.getAnimations().map((x) => x.finished)));
   await page.screenshot({ path: `${SHOTS}/8-friends-profile-390-dark.png` });
   await user.fill(`slimf${Date.now().toString(36).slice(-4)}`);
   await expect(sheet.locator('#sh-herr')).toHaveText('Available');
@@ -223,6 +224,8 @@ for (const [user, width, scheme] of [
     const page = await open(browser, baseURL, user, { width, scheme });
     const tag = `${width}-${scheme}`,
       shot = async (name: string): Promise<void> => {
+        // Once any slide has settled.
+        await page.evaluate(() => Promise.all(document.getAnimations().map((x) => x.finished)));
         await page.screenshot({ path: `${SHOTS}/${name}-${tag}.png`, fullPage: true });
       };
     await page.getByRole('button', { name: 'Get started' }).click();
