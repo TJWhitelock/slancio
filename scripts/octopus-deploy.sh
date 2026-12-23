@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Octopus Deploy runs this to deploy one release to one environment. It travels inside the release package, so
-# the deploy steps are reviewed in pull requests like any other code, and Octopus only holds the settings.
+# the deploy steps are reviewed in pull requests like any other code, and Octopus only holds the settings. Octopus
+# starts it through scripts/verify-provenance.sh, held in Octopus itself, which first checks that the package was
+# built and attested by release.yml on main, and runs this only from that checked copy.
 #
 # Octopus project variables it reads, each scoped to an Octopus environment:
 #   Slancio.Target          "staging" or "production"
