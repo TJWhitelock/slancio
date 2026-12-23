@@ -229,14 +229,16 @@ export const paceProblem = (pace: ExamPace): Outcome | null =>
  * An exam's hours needed and "Plan with extra time" (study round two): `pace.h` absent or under 1 is "Not sure", and
  * clears both. Not dated (only today's pace sentence reads them), so no plan figure and no day gone by changes.
  */
-export function setExamPace(planId: string, examId: string, pace: ExamPace): Outcome {
+export function setExamPace(planId: string, examId: string, pace: ExamPace, t = todayNow()): Outcome {
   const bad = paceProblem(pace);
   if (bad) return bad;
   const s = cfg().settings,
     all = JSON.parse(JSON.stringify(s.examPace ?? {})) as ExamPaces,
-    clean = cleanPace(pace),
-    one = { ...(all[planId] ?? {}) };
-  if (clean) one[examId] = clean;
+    one = { ...(all[planId] ?? {}) },
+    was = one[examId],
+    clean = cleanPace({ ...pace, on: undefined });
+  // The same figures keep the day they were set; new ones are from today (review: study since then is taken off).
+  if (clean) one[examId] = { ...clean, on: was && was.h === clean.h && was.x === clean.x && was.on ? was.on : t };
   else delete one[examId];
   if (Object.keys(one).length) all[planId] = one;
   else delete all[planId];

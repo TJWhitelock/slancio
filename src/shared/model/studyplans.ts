@@ -288,6 +288,8 @@ export function cleanStoredPlans(raw: unknown): StudyPlan[] | null {
 export interface ExamPace {
   h?: number;
   x?: 25 | 50 | 100;
+  /** The day the figures were set (review, 23 Dec): the plan's study from then on is taken off the hours needed. */
+  on?: string;
 }
 export type ExamPaces = Record<string, Record<string, ExamPace>>;
 export const MAX_EXAM_HOURS = 5000;
@@ -297,8 +299,9 @@ export function cleanPace(raw: unknown): ExamPace | null {
   if (!isObj(raw) || typeof raw.h !== 'number' || !Number.isFinite(raw.h)) return null;
   const h = Math.round(raw.h);
   if (h < 1 || h > MAX_EXAM_HOURS) return null;
-  const x = raw.x === 25 || raw.x === 50 || raw.x === 100 ? raw.x : undefined;
-  return x ? { h, x } : { h };
+  const x = raw.x === 25 || raw.x === 50 || raw.x === 100 ? raw.x : undefined,
+    on = date(raw.on);
+  return { h, ...(x ? { x } : {}), ...(on ? { on } : {}) };
 }
 /** settings.examPace, cleaned: sound ids, at most MAX_PLANS plans of MAX_EXAMS exams, sound figures only. */
 export function cleanExamPace(raw: unknown): ExamPaces {

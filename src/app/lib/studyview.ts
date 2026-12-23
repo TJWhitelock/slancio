@@ -129,10 +129,15 @@ export interface Pace {
 export function paceFor(p: StudyPlan, e: StudyExam, t = todayNow()): Pace | null {
   const pace = cfg().settings.examPace?.[p.id]?.[e.id],
     days = diffD(e.date, t),
-    week = weeklyMins(p);
+    // The plan's hours are shared evenly between its exams still to come (review, 23 Dec: no agreed rule covers
+    // several exams in one plan).
+    ahead = Math.max(1, p.exams.filter((x) => diffD(x.date, t) > 0).length),
+    week = weeklyMins(p) / ahead;
   if (!pace?.h || days <= 0 || week <= 0) return null;
-  const cover = Math.round((week / 60) * ALLOWANCE * (days / 7) * (13 / 14)),
-    need = Math.round(pace.h * (1 + (pace.x ?? 0) / 100));
+  // Study for the plan since the figures were set (before today) is taken off what is needed, shared the same way.
+  const done = pace.on && pace.on < t ? planDone(p.id, pace.on, addD(t, -1)) / ahead : 0,
+    cover = Math.round((week / 60) * ALLOWANCE * (days / 7) * (13 / 14)),
+    need = Math.max(0, Math.round(pace.h * (1 + (pace.x ?? 0) / 100) - done / 60));
   return { cover, need, fits: cover >= need, date: e.date };
 }
 /** "At this pace you’ll cover about 80 h by 14 May." */
@@ -313,31 +318,34 @@ export function defaultPlan(t = todayNow()): string {
 export const thisWeek = (t = todayNow()): string => wkStart(t);
 
 /* ----- topic reviews (study round two, AR 44 minimal) ----- */
-/** The review steps after a topic's first session, in days. */
-export const REVIEW_DAYS = [1, 3, 7] as const;
-/** When a topic is next due for review, from the days it was studied (YYYY-MM-DD, any order) up to `t`: 1, 3 and 7 days
- *  after the first, each done by a later session on or after its day. A review not done stays due; null when there
- *  is none (never studied, or all three done). */
+/** The gaps between reviews, in days: on time, reviews fall 1, 3 and 7 days after a topic's first session. */
+export const REVIEW_GAPS = [1, 2, 4] as const;
+/** When a topic is next due for review, from the days it was studied (YYYY-MM-DD, any order) up to `t`. A review is
+ *  done by a session on or after its day, and the next one is counted on from that session (review, 23 Dec: a review
+ *  done late moves the next one on). A review not done stays due; null when there is none (never studied, or all
+ *  three done). */
 export function nextReview(days: readonly string[], t: string): string | null {
   const on = [...new Set(days.filter((d) => d <= t))].sort(),
     first = on[0];
   if (!first) return null;
-  let prev = first;
-  for (const r of REVIEW_DAYS) {
-    const due = addD(first, r),
-      hit = on.find((d) => d > prev && d >= due);
-    if (!hit) return due;
-    prev = hit;
+  let step = 0,
+    due = addD(first, REVIEW_GAPS[0]);
+  for (const d of on.slice(1)) {
+    if (d < due) continue;
+    step += 1;
+    const gap = REVIEW_GAPS[step];
+    if (gap === undefined) return null;
+    due = addD(d, gap);
   }
-  return null;
+  return due;
 }
 /** A plan's topics due for review, soonest first, at most 5 (AR 44): shown on its card only, never pushed. */
 export function reviewsFor(p: StudyPlan, t = todayNow()): { topic: string; due: string }[] {
   const topics = cfg().settings.topics?.[p.id] ?? [];
   if (!topics.length) return [];
   const days = new Map<string, string[]>(topics.map((x) => [x, []])),
-    add = (d: string, tp: string | undefined, plan: string): void => {
-      if (tp && plan === p.id) days.get(tp)?.push(d);
+    add = (d: string, tps: readonly string[] | undefined, plan: string): void => {
+      if (plan === p.id) for (const tp of tps ?? []) days.get(tp)?.push(d);
     };
   for (const d of allDays()) {
     if (d > t) continue;
