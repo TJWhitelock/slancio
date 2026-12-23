@@ -87,7 +87,7 @@ const PORTIONS = [1, 2, 4] as const;
 function RecipeShown({ d, v }: { d: RecipeData; v: RecipeView }): ReactNode {
   const b = d.body,
     meal = v.meal ?? b.meal,
-    ps = pageSizes(d, meal),
+    ps = pageSizes(d, meal, v.sw),
     many = b.portions.length > 1;
   const [i, setI] = useState(() => (v.pct !== undefined && !ps.over ? nearestIndex(ps, v.pct) : ps.at)),
     [portions, setPortions] = useState<1 | 2 | 4>(() => (many && v.portions ? v.portions : 1));

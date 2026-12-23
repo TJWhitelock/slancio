@@ -1,22 +1,25 @@
-// The Recipes list's Filters sheet (P4, 21 Dec 2026; the approved mockup, screen 2): Meal; Ready in; at least or at
-// most of each nutrient for your portion; Equipment (Microwave only, No-cook) and Keeps (Freezes, Packed lunch); the
-// three Meal preferences switches; and diet and allergies, shown, always on and not switchable here. Nothing applies
-// until "Show N", which says how many recipes it will show; Cancel leaves everything as it was. Clear takes the
-// filters off (the meal stays: the figures are for your portion of it).
+// The Recipes list's Filters sheet (P4, 21 Dec 2026; the approved mockup, screen 2; the cookbook pass, 23 Dec): Ready in;
+// Diet (Vegetarian, Vegan: only those that narrow the diet in Settings); at least or at most of each nutrient for your
+// portion; Equipment (Microwave only, No-cook) and Keeps (Freezes, Packed lunch); the three switches, for this list only
+// (they start from Settings › Nutrition and never change it); and diet and allergies, shown when there are any, always
+// on and not switchable here. The meal is on the list itself. Nothing applies until "Show N", which says how many
+// recipes it will show; Cancel leaves everything as it was. Clear takes the filters off, the switches too.
 import { type ReactNode, useEffect, useState } from 'react';
+import { DIET_NAME } from '../../../shared/model/diet.ts';
 import { FOOD_SWITCHES } from '../../../shared/model/foodprefs.ts';
-import { type FoodSwitches, mealsOffered, type NutrientFilter } from '../../../shared/recipes/rules.ts';
+import { mealsOffered, type NutrientFilter } from '../../../shared/recipes/rules.ts';
 import { FILTER_WORDS, LIST_WORDS, MEAL_WORDS, NUTRIENT_WORDS, SWITCH_WORDS } from '../../../shared/recipes/words.ts';
-import * as A from '../../lib/actions.ts';
-import { switchesNow, timesNow } from '../../lib/foodprefs.ts';
+import { timesNow } from '../../lib/foodprefs.ts';
 import {
   aimNow,
+  clearedFilters,
+  dietChoices,
   FILTER_NUTRIENTS,
   type FilterNutrient,
   type ListFilters,
   listFilters,
   listQuery,
-  noFilters,
+  listSwitches,
   READY_CHOICES,
   type ReadyIn,
   searchBody,
@@ -29,7 +32,6 @@ import { Switch } from '../../views/settings/parts.tsx';
 import { RadioGrid, RowBtn } from '../ui.tsx';
 import { SheetPage, Step } from './frame.tsx';
 
-const cap = (t: string): string => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
 type Mode = 'any' | 'least' | 'most';
 
 /** One nutrient's step: Any, At least or At most, and the figure. */
@@ -90,13 +92,15 @@ function NutrientStep(p: {
 
 export function RecipeFiltersSheet(): ReactNode {
   const [d, setD] = useState<ListFilters>(() => listFilters()),
-    [sw, setSw] = useState<FoodSwitches>(() => switchesNow()),
     [step, setStep] = useState<FilterNutrient | null>(null),
     [n, setN] = useState<number | null>(null);
   const offered = mealsOffered(timesNow()),
     meal = offered.includes(d.meal) ? d.meal : (offered[0] ?? 'dinner'),
     draft = { ...d, meal },
-    key = JSON.stringify(searchBody(draft, listQuery(), sw));
+    sw = listSwitches(d),
+    always = dietAlways(),
+    diets = dietChoices(),
+    key = JSON.stringify(searchBody(draft, listQuery()));
   // How many it will show, asked again a moment after each change.
   useEffect(() => {
     const stop = new AbortController();
@@ -115,22 +119,11 @@ export function RecipeFiltersSheet(): ReactNode {
     setD((x) => ({ ...x, nutrients: [...x.nutrients.filter((y) => y.key !== k), ...(f ? [f] : [])] }));
   const show = (): void => {
     setListFilters(draft);
-    for (const k of FOOD_SWITCHES) if (sw[k] !== switchesNow()[k]) A.setFoodSwitch(k, sw[k]);
     closeSheet();
   };
   const asWritten = aimNow(meal).by === 'none';
   return (
-    <SheetPage title={FILTER_WORDS.title} size="full" save={{ l: 'Clear', on: () => setD(noFilters(meal)) }}>
-      <h3>{FILTER_WORDS.meal}</h3>
-      <div className="rcsegbox">
-        <RadioGrid
-          className="seg tap"
-          label={FILTER_WORDS.meal}
-          items={offered.map((m) => ({ v: m, l: cap(MEAL_WORDS[m]) }))}
-          value={meal}
-          onPick={(m) => setD((x) => ({ ...x, meal: m }))}
-        />
-      </div>
+    <SheetPage title={FILTER_WORDS.title} size="full" save={{ l: 'Clear', on: () => setD(clearedFilters(meal)) }}>
       <h3>{FILTER_WORDS.readyIn}</h3>
       <div className="rcsegbox">
         <RadioGrid
@@ -141,6 +134,24 @@ export function RecipeFiltersSheet(): ReactNode {
           onPick={(v) => setD((x) => ({ ...x, readyIn: v ? (v as ReadyIn) : null }))}
         />
       </div>
+      {diets.length ? (
+        <>
+          <h3>{FILTER_WORDS.diet}</h3>
+          <div className="chips tap">
+            {diets.map((x) => (
+              <button
+                type="button"
+                key={x}
+                className={`chip${d.diet === x ? ' on' : ''}`}
+                aria-pressed={d.diet === x}
+                onClick={() => setD((y) => ({ ...y, diet: y.diet === x ? null : x }))}
+              >
+                {DIET_NAME[x]}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
       <h3>{asWritten ? LIST_WORDS.forAsWritten : LIST_WORDS.forPortion(MEAL_WORDS[meal])}</h3>
       <div className="list">
         {FILTER_NUTRIENTS.map((k) => {
@@ -202,16 +213,18 @@ export function RecipeFiltersSheet(): ReactNode {
             title={SWITCH_WORDS[k].label}
             sub={SWITCH_WORDS[k].detail}
             on={sw[k]}
-            flip={() => setSw((x) => ({ ...x, [k]: !x[k] }))}
+            flip={() => setD((x) => ({ ...x, sw: { ...x.sw, [k]: !listSwitches(x)[k] } }))}
           />
         ))}
       </div>
-      <div className="callout">
-        <p>
-          <b>{LIST_WORDS.always}</b>
-        </p>
-        <p>{dietAlways()}</p>
-      </div>
+      {always ? (
+        <div className="callout">
+          <p>
+            <b>{LIST_WORDS.always}</b>
+          </p>
+          <p>{always}</p>
+        </div>
+      ) : null}
       <div className="rcshow">
         <button type="button" className="btn" onClick={show}>
           {n === null ? 'Show' : LIST_WORDS.show(n)}

@@ -264,3 +264,96 @@ test('a list that stops at its most says how many are shown', async ({ browser, 
   await expect(page.getByText('50 of 62 shown. Narrow your filters to see the rest.')).toBeVisible();
   await page.context().close();
 });
+
+test('the list: Meal on the list, quick chips, diet that only narrows, and Clear filters when nothing matches', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookrxf@example.com' });
+  await toRecipes(page);
+  const meal = page.locator('#app').getByRole('radiogroup', { name: 'Meal' });
+  await expect(meal.getByRole('radio')).toHaveText(['Breakfast', 'Lunch', 'Dinner', 'Snack']);
+  await expect(meal.getByRole('radio', { name: 'Dinner' })).toHaveAttribute('aria-checked', 'true');
+  // The meal is not counted as a filter.
+  await expect(page.getByRole('button', { name: 'Filters', exact: true })).toBeVisible();
+  const quick = (name: string) => page.locator('#app .rcchips').getByRole('button', { name, exact: true });
+  for (const q of ['30 min', 'Vegetarian', 'Vegan', 'No-cook', 'Freezes'])
+    await expect(quick(q)).toHaveAttribute('aria-pressed', 'false');
+  // A row: time first, whole grams of protein, the diet last.
+  await expect(rows(page).first().locator('small').first()).toHaveText(
+    /^\d+ min · \d+ kcal · \d+ g protein · (Meat|Fish|Vegetarian|Vegan)$/,
+  );
+  await page.screenshot({ path: 'test-results/cookbook-7-list.png' });
+  // A quick vegan snack: two taps from the list.
+  await meal.getByRole('radio', { name: 'Snack' }).click();
+  await quick('Vegan').click();
+  await expect(quick('Vegan')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Filters · 1' })).toBeVisible();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).first()).toContainText('Test bowl, the 2% rule stops it shrinking');
+  await expect(rows(page).first().locator('small').first()).toHaveText(/^4 min · .* · Vegan$/);
+  // Dinner, still vegan: nothing, and the way out.
+  await meal.getByRole('radio', { name: 'Dinner' }).click();
+  await expect(page.getByText('No recipes match.')).toBeVisible();
+  await page.screenshot({ path: 'test-results/cookbook-7-none.png' });
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(quick('Vegan')).toHaveAttribute('aria-pressed', 'false');
+  await expect(rows(page)).toHaveCount(7);
+  // A search word alone: Clear search.
+  await page.getByRole('searchbox', { name: 'Search recipes' }).fill('nothing like this');
+  await expect(page.getByText('No recipes match.')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(rows(page)).toHaveCount(7);
+  await expect(page.getByRole('searchbox', { name: 'Search recipes' })).toHaveValue('');
+  // The diet in Settings is untouched.
+  await page.goto('/#more/nutrition');
+  await expect(page.getByRole('radiogroup', { name: 'Diet' }).getByRole('radio', { name: 'Anything' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await page.context().close();
+});
+
+test('vegetarian in Settings: only Vegan is offered to narrow; the switches in Filters change this list only', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, {
+    user: 'cookrxg@example.com',
+    tweak: (c) => {
+      c.settings.diet = 'vegetarian';
+      c.settings.mealPrefs = { ...c.settings.mealPrefs, diet: 'vegetarian' };
+      c.settings.foodPrefs = { lessSalt: true };
+    },
+  });
+  // Vegetarian in Settings: the made-up dinners are all meat, so the list is empty here.
+  await page.goto('/#diet');
+  await book(page).click();
+  await expect(h1(page, 'Recipes')).toBeVisible();
+  await expect(page.getByText('No recipes match.')).toBeVisible();
+  const chips = page.locator('#app .rcchips');
+  await expect(chips.getByRole('button', { name: 'Vegan', exact: true })).toBeVisible();
+  await expect(chips.getByRole('button', { name: 'Vegetarian', exact: true })).toHaveCount(0);
+  // Less salt is on in Settings, so the list starts with it; taking it off here leaves Settings as it was.
+  await expect(chips.getByRole('button', { name: 'Remove Less salt' })).toBeVisible();
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  const s = sheet(page);
+  await expect(s.getByRole('radiogroup', { name: 'Meal' })).toHaveCount(0);
+  await expect(s.getByRole('switch', { name: 'Less salt' })).toHaveAttribute('aria-checked', 'true');
+  await s.getByRole('switch', { name: 'Less salt' }).click();
+  await s.getByRole('switch', { name: 'Lower saturated fat' }).click();
+  await s.getByRole('button', { name: /^Show \d+$/ }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(chips.getByRole('button', { name: 'Remove Lower saturated fat' })).toBeVisible();
+  await expect(chips.getByRole('button', { name: 'Remove Less salt' })).toHaveCount(0);
+  await page.goto('/#more/nutrition');
+  await expect(page.getByRole('switch', { name: 'Less salt' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('switch', { name: 'Lower saturated fat' })).toHaveAttribute('aria-checked', 'false');
+  // No "Protein target" change, no message: nothing in the plan changed.
+  await expect(page.locator('#toast.on')).toHaveCount(0);
+  await page.context().close();
+});

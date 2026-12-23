@@ -1,5 +1,6 @@
 // Screen state (which tab, which day, which sheet is open) and the small messages shown over it.
 // None of this is the person's data, and only which sections are open is kept between visits.
+import type { FoodSwitches } from '../../shared/recipes/rules.ts';
 import { addD, today, wkStart } from '../../shared/model/dates.ts';
 import type { MacKey } from '../../shared/model/defaults.ts';
 import type { DaySlot, HabitWhen, NumSetting, Slot } from '../../shared/model/types.ts';
@@ -204,6 +205,8 @@ export interface RecipeView {
   meal?: Slot;
   pct?: number;
   portions?: 1 | 2 | 4;
+  /** From the Recipes list: the switches it used (its own, from its Filters), so the page sizes it the same way. */
+  sw?: FoodSwitches;
 }
 /** A recipe code from an address or a link: the import's rule (16 characters or fewer, letters, digits, - and _). */
 export const recipeCode = (v: unknown): string | null => {

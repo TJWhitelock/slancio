@@ -10,6 +10,7 @@ import { DIET_NAME } from '../../shared/model/diet.ts';
 import { amountsOf, render } from '../../shared/recipes/render.ts';
 import {
   type Caps,
+  type FoodSwitches,
   overModerateShare,
   type Picked,
   pickModerate,
@@ -142,11 +143,10 @@ export async function fetchRecipe(code: string, signal?: AbortSignal): Promise<R
 
 // --- the size for your portion ----------------------------------------------------------------------------------
 
-/** The caps for a meal now, as the list's search sends them. */
-export function capsNow(meal: Meal): Caps {
+/** The caps for a meal now, as the list's search sends them (with the list's switches when given). */
+export function capsNow(meal: Meal, sw: FoodSwitches = switchesNow()): Caps {
   const s = cfg().settings,
-    times = timesNow(),
-    sw = switchesNow();
+    times = timesNow();
   return {
     saltCg: saltCapCg(meal, times, sw.lessSalt),
     satFatDg: satFatCapDg(meal, times, caloriesOn() ? s.kcal : null, sw.lowerSatFat),
@@ -180,13 +180,12 @@ export function sizeByPct(d: RecipeData, pct: number): Size | null {
 }
 
 /** The sizes for your portion of `meal` now. `pct`, when given and within the caps, is the one to start on (the list's
- *  pick, or the size kept with a recipe added to a day). */
-export function pageSizes(d: RecipeData, meal: Meal): PageSizes {
-  const sw = switchesNow(),
-    moderate = sw.moderateProtein ? moderateShare(meal) : null,
+ *  pick, or the size kept with a recipe added to a day). `sw`: the list's switches, when opened from it. */
+export function pageSizes(d: RecipeData, meal: Meal, sw: FoodSwitches = switchesNow()): PageSizes {
+  const moderate = sw.moderateProtein ? moderateShare(meal) : null,
     base = moderate !== null && d.nofloor ? d.nofloor : d.sizes,
     full: Sizes = { ...base, evaluated: [] },
-    caps = capsNow(meal),
+    caps = capsNow(meal, sw),
     aim: MealAim = moderate !== null ? { by: 'protein', value: moderate / 10 } : aimNow(meal);
   let picked: Picked | null;
   try {

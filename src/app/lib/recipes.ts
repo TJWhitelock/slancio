@@ -9,6 +9,9 @@ import { DIET_NAME } from '../../shared/model/diet.ts';
 import { kindOf, slotsFor } from '../../shared/model/defaults.ts';
 import type { DaySlot } from '../../shared/model/types.ts';
 import {
+  DIET_ALLOWS,
+  DIET_FILTERS,
+  type DietFilter,
   type EatingTimes,
   type EquipmentFilter,
   type FoodSwitches,
@@ -20,7 +23,14 @@ import {
   saltCapCg,
   satFatCapDg,
 } from '../../shared/recipes/rules.ts';
-import { MEALS, type Meal, NUTRIENTS, type Nutrient } from '../../shared/recipes/types.ts';
+import {
+  MEALS,
+  type Meal,
+  NUTRIENTS,
+  type Nutrient,
+  RECIPE_DIETS,
+  type RecipeDiet,
+} from '../../shared/recipes/types.ts';
 import { LINE_OVERNIGHT, LIST_WORDS, NUTRIENT_WORDS } from '../../shared/recipes/words.ts';
 import { answersNow, dietNow } from './diet.ts';
 import { cfg } from './docs.ts';
@@ -44,17 +54,50 @@ export interface ListFilters {
   nutrients: NutrientFilter[];
   equipment: EquipmentFilter | null;
   keeps: KeepsFilter[];
+  /** Vegetarian or Vegan, within the diet in Settings (UX review, 23 Dec): it never changes Settings. */
+  diet: DietFilter | null;
+  /** The three switches for this list only (owner, 23 Dec): what differs from Settings › Nutrition, which they start
+   *  from and never change. */
+  sw: Partial<FoodSwitches>;
 }
-export const noFilters = (meal: Meal): ListFilters => ({
+/** No filters: the switches as Settings has them, or as given (Clear: all off). */
+export const noFilters = (meal: Meal, sw: Partial<FoodSwitches> = {}): ListFilters => ({
   meal,
   readyIn: null,
   nutrients: [],
   equipment: null,
   keeps: [],
+  diet: null,
+  sw: { ...sw },
 });
-/** How many filters are on, the meal included ("Filters · 2"). */
-export const filterCount = (f: ListFilters): number =>
-  1 + (f.readyIn ? 1 : 0) + f.nutrients.length + (f.equipment ? 1 : 0) + f.keeps.length;
+/** Clear: every filter off, the switches too (for this list). */
+export const clearedFilters = (meal: Meal): ListFilters =>
+  noFilters(meal, { lowerSatFat: false, lessSalt: false, moderateProtein: false });
+/** The switches the list uses: Settings › Nutrition's, with this list's own changes. */
+export const listSwitches = (f: ListFilters, base: FoodSwitches = switchesNow()): FoodSwitches => ({
+  ...base,
+  ...f.sw,
+});
+/** How many filters are on, the switches the list uses among them; the meal is not one ("Filters · 2"). */
+export const filterCount = (f: ListFilters, base: FoodSwitches = switchesNow()): number => {
+  const sw = listSwitches(f, base);
+  return (
+    (f.readyIn ? 1 : 0) +
+    f.nutrients.length +
+    (f.equipment ? 1 : 0) +
+    f.keeps.length +
+    (f.diet ? 1 : 0) +
+    (sw.lowerSatFat ? 1 : 0) +
+    (sw.lessSalt ? 1 : 0) +
+    (sw.moderateProtein ? 1 : 0)
+  );
+};
+/** A diet that narrows the one in Settings (Vegetarian narrows Anything and Pescatarian; Vegan all but Vegan). */
+export const dietNarrows = (inSettings: Diet, d: DietFilter): boolean =>
+  DIET_ALLOWS[d].length < DIET_ALLOWS[inSettings].length;
+/** The diets the list offers to narrow to now. */
+export const dietChoices = (inSettings: Diet = dietNow(cfg())): DietFilter[] =>
+  DIET_FILTERS.filter((d) => dietNarrows(inSettings, d));
 
 /** The meal to start on: breakfast before 10, lunch before 3, then dinner; among the meals offered. Eating 5 or 6
  *  times a day (22 Dec), the snack between meals: 10 to 12 and 3 to 5, and from 9 in the evening at 6. */
@@ -130,12 +173,13 @@ export interface SearchBody {
     nutrients?: NutrientFilter[];
     equipment?: EquipmentFilter;
     keeps?: KeepsFilter[];
+    diet?: DietFilter;
   };
 }
 
-/** What the search asks for, from the plan now and the filters (and the switches as the Filters sheet has them, before
- *  they are saved). A meal not offered now is the first one that is. */
-export function searchBody(f: ListFilters, q: string, sw: FoodSwitches = switchesNow()): SearchBody {
+/** What the search asks for, from the plan now and the filters, with the list's switches. A meal not offered now is the
+ *  first one that is; a diet that no longer narrows the one in Settings is left out. */
+export function searchBody(f: ListFilters, q: string, sw: FoodSwitches = listSwitches(f)): SearchBody {
   const s = cfg().settings,
     times = timesNow(),
     offered = mealsOffered(times),
@@ -146,6 +190,7 @@ export function searchBody(f: ListFilters, q: string, sw: FoodSwitches = switche
   if (f.nutrients.length) filters.nutrients = f.nutrients.map((n) => ({ ...n }));
   if (f.equipment) filters.equipment = f.equipment;
   if (f.keeps.length) filters.keeps = [...f.keeps];
+  if (f.diet && dietNarrows(dietNow(cfg()), f.diet)) filters.diet = f.diet;
   return {
     diet: dietNow(cfg()),
     allergens: answersNow(cfg()).allergens,
@@ -169,6 +214,8 @@ export interface ListRow {
   pct: number | null;
   name: string;
   meal: Meal;
+  /** Null from a Worker that doesn't send it. */
+  diet: RecipeDiet | null;
   minutes: number;
   overnight: boolean;
   kcal: number | null;
@@ -198,6 +245,7 @@ function parseRow(v: unknown): ListRow | null {
     pct: typeof v.pct === 'number' && Number.isInteger(v.pct) ? v.pct : null,
     name: v.name,
     meal: v.meal as Meal,
+    diet: RECIPE_DIETS.includes(v.diet as RecipeDiet) ? (v.diet as RecipeDiet) : null,
     minutes: Math.max(0, Math.round(v.minutes)),
     overnight: v.overnight === true,
     kcal: figure(v.kcal),
@@ -245,22 +293,29 @@ export function dietLine(diet: Diet, allergens: readonly Allergen[]): string {
   return t ? `${t.charAt(0).toUpperCase()}${t.slice(1)}.` : '';
 }
 
-/** A row's figures for your portion, each part marked when it is not known: "610 kcal · 38 g protein · 25 min". */
+/** A row's figures for your portion, each part marked when it is not known, time first and the diet last (UX review,
+ *  23 Dec): "25 min · 610 kcal · 38 g protein · Vegetarian". Protein in whole grams, as the recipe page shows it. */
 export function rowParts(r: ListRow, kcalOn: boolean): { t: string; unknown?: true }[] {
-  const g = (x: number): string => String(Math.round(x * 10) / 10);
   const no = (k: FilterNutrient): { t: string; unknown: true } => ({
     t: LIST_WORDS.notKnown(NUTRIENT_WORDS[k].toLowerCase()),
     unknown: true,
   });
-  const out: { t: string; unknown?: true }[] = [];
+  const out: { t: string; unknown?: true }[] = [{ t: `${r.minutes} min${r.overnight ? ` ${LINE_OVERNIGHT}` : ''}` }];
   if (kcalOn) out.push(r.kcal === null ? no('kcal') : { t: `${r.kcal} kcal` });
-  out.push(r.protein === null ? no('protein') : { t: `${g(r.protein)} g protein` });
-  out.push({ t: `${r.minutes} min${r.overnight ? ` ${LINE_OVERNIGHT}` : ''}` });
+  out.push(r.protein === null ? no('protein') : { t: `${Math.round(r.protein)} g protein` });
   for (const k of r.unknown_of)
     if (k !== 'kcal' && k !== 'protein' && (FILTER_NUTRIENTS as readonly string[]).includes(k))
       out.push(no(k as FilterNutrient));
+  if (r.diet) out.push({ t: DIET_WORD[r.diet] });
   return out;
 }
+/** A recipe's diet in a row or on its page. */
+export const DIET_WORD: Record<RecipeDiet, string> = {
+  meat: 'Meat',
+  fish: 'Fish',
+  vegetarian: 'Vegetarian',
+  vegan: 'Vegan',
+};
 
 // --- asking the Worker ---------------------------------------------------------------------------------------------
 
