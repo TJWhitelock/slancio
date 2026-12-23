@@ -8,7 +8,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { DIET_NAME } from '../../shared/model/diet.ts';
 import { FOOD_SWITCHES } from '../../shared/model/foodprefs.ts';
-import { FUEL } from '../../shared/recipes/browse.ts';
+import { CUISINES, FUEL } from '../../shared/recipes/browse.ts';
 import type { DietFilter, NutrientFilter } from '../../shared/recipes/rules.ts';
 import {
   FILTER_WORDS,
@@ -132,6 +132,8 @@ function chipsOf(f: ListFilters): { key: string; text: string; off: ListFilters 
       text: nutrientText(n),
       off: { ...f, nutrients: f.nutrients.filter((x) => x !== n) },
     });
+  for (const c of f.cuisines)
+    out.push({ key: `c-${c}`, text: CUISINES[c], off: { ...f, cuisines: f.cuisines.filter((x) => x !== c) } });
   if (f.equipment === 'microwave-only')
     out.push({ key: 'eq', text: FILTER_WORDS.microwaveOnly, off: { ...f, equipment: null } });
   if (f.keeps.includes('packed-lunch'))

@@ -174,3 +174,111 @@ test('Before training is not offered while no live recipe has a band', async ({ 
   await expect(page.locator('#sheet').getByRole('heading', { name: 'Filters' })).toBeVisible();
   await expect(page.locator('#sheet').getByText('Before training')).toHaveCount(0);
 });
+
+/** Every button in `sel` is 44 px or more each way, and nothing scrolls sideways. */
+async function tapsFit(page: Page, sel: string): Promise<void> {
+  await page.waitForFunction(() => document.getAnimations().every((x) => x.playState !== 'running'));
+  const small = await page.locator(sel).evaluate((root) =>
+    [...root.querySelectorAll('button')]
+      .map((b) => ({ t: (b.textContent ?? '').trim().slice(0, 24), r: b.getBoundingClientRect() }))
+      .filter(({ r }) => r.width > 0 && r.height > 0 && (r.height < 43.5 || r.width < 43.5))
+      .map(({ t, r }) => `${t} ${Math.round(r.width)}x${Math.round(r.height)}`),
+  );
+  expect(small, 'small targets').toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
+    0,
+  );
+}
+
+test('Cuisine in Filters: the cuisines the meal has, the big four first; picked ones narrow the list and show as chips', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, 'cbscalecuisine@example.com');
+  await page.goto('/#diet');
+  await app(page).locator('.topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
+  await expect(rows(page)).toHaveCount(7);
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  const sheet = page.locator('#sheet');
+  const group = sheet.getByRole('group', { name: 'Cuisine' });
+  // The made-up dinners' cuisines: the big four first (Italian, Chinese, British, Indian), then the rest by name.
+  await expect(group.getByRole('button')).toHaveText([
+    'Italian',
+    'Chinese',
+    'British',
+    'Indian',
+    'American',
+    'Mexican',
+    'Spanish',
+  ]);
+  for (const b of await group.getByRole('button').all()) await expect(b).toHaveAttribute('aria-pressed', 'false');
+  await tapsFit(page, '#sheet');
+  await group.getByRole('button', { name: 'Italian', exact: true }).click();
+  await expect(group.getByRole('button', { name: 'Italian', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: 'test-results/cb/5-cuisine-filters.png' });
+  await sheet.getByRole('button', { name: 'Show 1', exact: true }).click();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).first()).toContainText('Test bowl, a counted anchor');
+  await expect(page.getByRole('button', { name: 'Filters · 1' })).toBeVisible();
+  const remove = page.getByRole('button', { name: 'Remove Italian' });
+  await expect(remove).toBeVisible();
+  await page.screenshot({ path: 'test-results/cb/6-cuisine-list.png' });
+  await remove.click();
+  await expect(rows(page)).toHaveCount(7);
+  await expect(page.getByRole('button', { name: 'Filters', exact: true })).toBeVisible();
+});
+
+test('Cuisine past 8: More… shows the rest; at 320 px with 200% text every chip is a 44 px target', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, 'cbscalecuisinemore@example.com');
+  await page.setViewportSize({ width: 320, height: 700 });
+  // More cuisines than the made-up dinners have, added to the real answer.
+  await page.route('**/api/recipes/search', async (r) => {
+    const res = await r.fetch();
+    const j = (await res.json()) as { cuisines: string[] };
+    await r.fulfill({ response: res, json: { ...j, cuisines: [...j.cuisines, 'thai', 'greek', 'turkish'] } });
+  });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  await page.goto('/#diet');
+  await app(page).locator('.topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
+  await expect(rows(page).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  const group = page.locator('#sheet').getByRole('group', { name: 'Cuisine' });
+  await expect(group.getByRole('button')).toHaveText([
+    'Italian',
+    'Chinese',
+    'British',
+    'Indian',
+    'American',
+    'Greek',
+    'Mexican',
+    'Spanish',
+    'More…',
+  ]);
+  const more = group.getByRole('button', { name: 'More…' });
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await tapsFit(page, '#sheet');
+  await page.screenshot({ path: 'test-results/cb/7-cuisine-320-200.png' });
+  await more.click();
+  await expect(group.getByRole('button')).toHaveText([
+    'Italian',
+    'Chinese',
+    'British',
+    'Indian',
+    'American',
+    'Greek',
+    'Mexican',
+    'Spanish',
+    'Thai',
+    'Turkish',
+  ]);
+  await tapsFit(page, '#sheet');
+});

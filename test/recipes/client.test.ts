@@ -6,6 +6,7 @@ import { type cfg, cfg as cfg_ } from '../../src/app/lib/docs.ts';
 import {
   cappedLine,
   clearedFilters,
+  cuisineOrder,
   defaultMeal,
   dietChoices,
   dietLine,
@@ -180,6 +181,26 @@ describe('what the search asks for', () => {
     expect(clearedFilters('dinner').fuel).toBe(false);
     await status({ live: true, import_id: 'i' });
   });
+  it('Cuisine: the big four first, then the rest by name; each cuisine picked is a filter and goes in the search', () => {
+    her();
+    expect(
+      cuisineOrder(['thai', 'west-african', 'indian', 'american', 'italian', 'british', 'chinese', 'mexican']),
+    ).toEqual(['italian', 'chinese', 'british', 'indian', 'american', 'mexican', 'thai', 'west-african']);
+    expect(cuisineOrder(['greek', 'central-european'])).toEqual(['central-european', 'greek']);
+    expect(searchBody(dinner({ cuisines: ['italian', 'thai'] }), '').filters).toEqual({
+      meal: 'dinner',
+      cuisines: ['italian', 'thai'],
+    });
+    expect(searchBody(dinner(), '').filters).toEqual({ meal: 'dinner' });
+    expect(filterCount(dinner({ cuisines: ['italian', 'thai'] }))).toBe(2);
+    expect(clearedFilters('dinner').cuisines).toEqual([]);
+    // The answer's cuisines: only ones the app knows, each once.
+    expect(parseAnswer({ rows: [], cuisines: ['italian', 'martian', 'italian', 3, 'thai'] })?.cuisines).toEqual([
+      'italian',
+      'thai',
+    ]);
+    expect(parseAnswer({ rows: [] })?.cuisines).toEqual([]);
+  });
   it('the meal to start on follows the time of day, among the meals offered', () => {
     expect(defaultMeal(8, ['breakfast', 'lunch', 'dinner', 'snack'])).toBe('breakfast');
     expect(defaultMeal(12, ['breakfast', 'lunch', 'dinner'])).toBe('lunch');
@@ -295,6 +316,7 @@ describe('a list that stops at its most', () => {
       rows: Array.from({ length: n }, () => row),
       matched,
       left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 },
+      cuisines: [],
     });
     expect(cappedLine(a(50, 62))).toBe('50 of 62 shown. Narrow your filters to see the rest.');
     expect(cappedLine(a(50, 50))).toBeNull();
@@ -306,7 +328,7 @@ describe('the list kept for Back', () => {
   it('is the last list found, for the same question only, for 15 minutes; a problem is never kept', () => {
     const ok = {
       k: 'ok' as const,
-      a: { rows: [], matched: 0, left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 } },
+      a: { rows: [], matched: 0, left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 }, cuisines: [] },
       live: true,
     };
     keepList('a', ok, 1000);

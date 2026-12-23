@@ -1,4 +1,5 @@
-// The Recipes list's Filters sheet (P4, 21 Dec 2026; the approved mockup, screen 2; the cookbook pass, 23 Dec): Ready in;
+// The Recipes list's Filters sheet (P4, 21 Dec 2026; the approved mockup, screen 2; the cookbook pass, 23 Dec): Cuisine
+// (the cuisines the meal has, the big four first, More… past 8; owner, 23 Dec); Ready in;
 // Diet (Vegetarian, Vegan: only those that narrow the diet in Settings); at least or at most of each nutrient for your
 // portion; Equipment (Microwave only, No-cook) and Keeps (Freezes, Packed lunch); Before training (once the live
 // recipes have one); the three switches, for this list only
@@ -12,12 +13,15 @@ import { mealsOffered, type NutrientFilter } from '../../../shared/recipes/rules
 import { FILTER_WORDS, LIST_WORDS, MEAL_WORDS, NUTRIENT_WORDS, SWITCH_WORDS } from '../../../shared/recipes/words.ts';
 import { timesNow } from '../../lib/foodprefs.ts';
 import { fuelLive } from '../../lib/recipestatus.ts';
+import { CUISINES, type Cuisine } from '../../../shared/recipes/browse.ts';
 import {
   aimNow,
   clearedFilters,
+  cuisineOrder,
   dietChoices,
   FILTER_NUTRIENTS,
   type FilterNutrient,
+  keptCuisines,
   type ListFilters,
   listFilters,
   listQuery,
@@ -35,6 +39,8 @@ import { RadioGrid, RowBtn } from '../ui.tsx';
 import { SheetPage, Step } from './frame.tsx';
 
 type Mode = 'any' | 'least' | 'most';
+/** How many cuisines show before More…. */
+const CUISINES_SHOWN = 8;
 
 /** One nutrient's step: Any, At least or At most, and the figure. */
 function NutrientStep(p: {
@@ -95,7 +101,10 @@ function NutrientStep(p: {
 export function RecipeFiltersSheet(): ReactNode {
   const [d, setD] = useState<ListFilters>(() => listFilters()),
     [step, setStep] = useState<FilterNutrient | null>(null),
-    [n, setN] = useState<number | null>(null);
+    [n, setN] = useState<number | null>(null),
+    // The cuisines the meal has (within diet and allergies): the list's, then the sheet's own answer's.
+    [avail, setAvail] = useState<Cuisine[]>(keptCuisines),
+    [allCuisines, setAllCuisines] = useState(false);
   const offered = mealsOffered(timesNow()),
     meal = offered.includes(d.meal) ? d.meal : (offered[0] ?? 'dinner'),
     draft = { ...d, meal },
@@ -109,7 +118,10 @@ export function RecipeFiltersSheet(): ReactNode {
     setN(null);
     const t = setTimeout(async () => {
       const r = await searchRecipes(JSON.parse(key), stop.signal);
-      if (!stop.signal.aborted && r.k === 'ok') setN(r.a.matched);
+      if (!stop.signal.aborted && r.k === 'ok') {
+        setN(r.a.matched);
+        setAvail(r.a.cuisines);
+      }
     }, 200);
     return () => {
       clearTimeout(t);
@@ -124,8 +136,43 @@ export function RecipeFiltersSheet(): ReactNode {
     closeSheet();
   };
   const asWritten = aimNow(meal).by === 'none';
+  // Cuisine (owner, 23 Dec): the big four first, then the rest by name; past 8, More… shows the rest. One picked
+  // that the meal no longer has stays, so it can be taken off.
+  const cuisines = cuisineOrder([...new Set([...avail, ...d.cuisines])]),
+    shownCuisines =
+      allCuisines || cuisines.length <= CUISINES_SHOWN
+        ? cuisines
+        : cuisines.filter((c, i) => i < CUISINES_SHOWN || d.cuisines.includes(c));
   return (
     <SheetPage title={FILTER_WORDS.title} size="full" save={{ l: 'Clear', on: () => setD(clearedFilters(meal)) }}>
+      {cuisines.length ? (
+        <>
+          <h3 id="rf-cuisine">{FILTER_WORDS.cuisine}</h3>
+          <div className="chips tap" role="group" aria-labelledby="rf-cuisine">
+            {shownCuisines.map((c) => (
+              <button
+                type="button"
+                key={c}
+                className={`chip${d.cuisines.includes(c) ? ' on' : ''}`}
+                aria-pressed={d.cuisines.includes(c)}
+                onClick={() =>
+                  setD((x) => ({
+                    ...x,
+                    cuisines: x.cuisines.includes(c) ? x.cuisines.filter((y) => y !== c) : [...x.cuisines, c],
+                  }))
+                }
+              >
+                {CUISINES[c]}
+              </button>
+            ))}
+            {shownCuisines.length < cuisines.length ? (
+              <button type="button" className="chip" aria-expanded={false} onClick={() => setAllCuisines(true)}>
+                {FILTER_WORDS.more}
+              </button>
+            ) : null}
+          </div>
+        </>
+      ) : null}
       <h3>{FILTER_WORDS.readyIn}</h3>
       <div className="rcsegbox">
         <RadioGrid

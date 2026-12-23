@@ -12,8 +12,9 @@
 //        them narrows within the diet always on, and what it leaves out is counted as a filter; cuisines, family and
 //        Before training, fuel: true, from tool version 14's browsing fields). Each recipe gets the size nearest the
 //        aim within the caps (the shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to
-//        50 recipes (with `offset`, a page of 20 from it), how many matched, and how many diet, allergies, the caps
-//        and the filters left out.
+//        50 recipes (with `offset`, a page of 20 from it), how many matched, how many diet, allergies, the caps and
+//        the filters left out, and the cuisines the meal has within diet, allergies and the Diet filter (and the words
+//        searched for), for the Filters sheet to offer.
 //        Among near-equal fits (rules.ts rank), recipes not in `seen` (codes opened on the phone, at most 50) come
 //        first, then the signed-in person's own order, the same all week and new each Monday in London, so the same
 //        few codes don't always lead (23 Dec).
@@ -55,7 +56,7 @@ import {
   SALT_SIZE_MAX_CG,
   sizeMatches,
 } from '../shared/recipes/rules.ts';
-import { CUISINE_KEYS, FAMILY_KEYS } from '../shared/recipes/browse.ts';
+import { CUISINE_KEYS, type Cuisine, FAMILY_KEYS } from '../shared/recipes/browse.ts';
 import { fromSlim, isSlim } from '../shared/recipes/slim.ts';
 import { MEALS, NUTRIENTS, type RecipeRow, type Sizes } from '../shared/recipes/types.ts';
 import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse } from './api.ts';
@@ -383,17 +384,23 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
 
   const rowFilters: Filters = { ...s.filters, meal: undefined };
   const rows = new Map<string, RecipeRow>(),
-    sizes = new Map<string, Sizes>();
+    sizes = new Map<string, Sizes>(),
+    // The cuisines this meal has within diet, allergies and the Diet filter: what the Filters sheet offers.
+    cuisines = new Set<Cuisine>();
   for (const r of results) {
     const row = parse<RecipeRow>(r.summary);
     if (!row) continue;
     if (!allowed.includes(row.diet)) left_out.diet++;
     else if (!dietAllows(row, s.diet, s.allergens) || !leaveOutAllows(row.tags, s.leaveOut)) left_out.allergens++;
-    else if (!rowMatches(row, rowFilters)) left_out.filters++;
     else {
-      rows.set(r.code, row);
-      const sl = r.slim === null ? null : parse<unknown>(r.slim);
-      if (isSlim(sl)) sizes.set(r.code, fromSlim(sl));
+      if (row.cuisine && CUISINE_KEYS.includes(row.cuisine) && rowMatches(row, { diet: s.filters.diet }))
+        cuisines.add(row.cuisine);
+      if (!rowMatches(row, rowFilters)) left_out.filters++;
+      else {
+        rows.set(r.code, row);
+        const sl = r.slim === null ? null : parse<unknown>(r.slim);
+        if (isSlim(sl)) sizes.set(r.code, fromSlim(sl));
+      }
     }
   }
 
@@ -458,7 +465,15 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
       ),
     );
   return {
-    res: json(200, { live: true, import_id: importId, rows: out, matched: items.length, offset: from, left_out }),
+    res: json(200, {
+      live: true,
+      import_id: importId,
+      rows: out,
+      matched: items.length,
+      offset: from,
+      left_out,
+      cuisines: [...cuisines].sort(),
+    }),
   };
 }
 

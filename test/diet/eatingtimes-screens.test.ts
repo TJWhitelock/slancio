@@ -85,6 +85,7 @@ const answer = (rs: ListRow[]): SearchAnswer => ({
   rows: rs,
   matched: rs.length,
   left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 },
+  cuisines: [],
 });
 
 beforeAll(async () => {

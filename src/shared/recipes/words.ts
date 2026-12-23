@@ -45,6 +45,8 @@ export const FILTER_WORDS = {
   packedLunch: 'Packed lunch',
   always: 'Your diet and allergies always apply.',
   training: 'Training',
+  cuisine: 'Cuisine',
+  more: 'More…',
   beforeTraining: 'Before training',
   /** Under Before training, and under the list while it is on (research and owner, 23 Dec): facts, no claim. */
   beforeTrainingLine: 'Before training: mostly carbohydrate, low in fat and fibre.',

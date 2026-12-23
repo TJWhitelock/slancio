@@ -786,6 +786,34 @@ describe('search: what it finds', () => {
     expect(other).not.toHaveProperty('fuel');
     expect(other).not.toHaveProperty('carbs');
   });
+  it('says which cuisines the meal has within diet, allergies and the diet filter, whatever else is filtered', async () => {
+    seed('imp-a', all(), true);
+    const avail = async (b: Record<string, unknown>) =>
+      ((JSON.parse((await search(b)).text) as { cuisines?: string[] }).cuisines ?? []).sort();
+    const dinners = [
+      ...new Set(HIGH.filter((e) => e.row.meal === 'dinner').map((e) => e.row.cuisine as string)),
+    ].sort();
+    expect(await avail({ ...BASIC, filters: { meal: 'dinner' } })).toEqual(dinners);
+    // Other filters, the cuisines picked among them, don't change it: the Filters sheet offers the same list.
+    expect(await avail({ ...BASIC, filters: { meal: 'dinner', readyIn: 15, cuisines: ['italian'] } })).toEqual(dinners);
+    // Moderate protein adds the moderate dinner's.
+    expect(await avail({ ...BASIC, moderateDg: 260, filters: { meal: 'dinner' } })).toContain('modern');
+    expect(dinners).not.toContain('modern');
+    // Diet and allergies narrow it: every made-up dinner is meat, and the basic bowl has eggs.
+    expect(await avail({ diet: 'vegan', allergens: [], filters: { meal: 'dinner' } })).toEqual([]);
+    expect(await avail({ ...BASIC, allergens: ['eggs'], filters: { meal: 'dinner' } })).not.toContain('british');
+    expect(await avail({ ...BASIC, filters: { meal: 'dinner', diet: 'vegetarian' } })).toEqual([]);
+    // An import from before tool 14 has none, so the app offers no cuisine.
+    seed(
+      'imp-b',
+      ENTRIES.map((e) => {
+        const { cuisine: _c, family: _f, fuel: _u, ...row } = e.row;
+        return { e: { ...e, row: row as RecipeRow } };
+      }),
+      true,
+    );
+    expect(await avail({ ...BASIC, filters: { meal: 'dinner' } })).toEqual([]);
+  });
   it('searches names as plain text: % and _ are not wildcards, and quotes are just letters', async () => {
     seed(
       'imp-a',

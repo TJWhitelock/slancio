@@ -25,7 +25,7 @@ import {
   saltCapCg,
   satFatCapDg,
 } from '../../shared/recipes/rules.ts';
-import { FUEL_KEYS, type Fuel } from '../../shared/recipes/browse.ts';
+import { CUISINE_KEYS, CUISINES, type Cuisine, FUEL_KEYS, type Fuel } from '../../shared/recipes/browse.ts';
 import {
   MEALS,
   type Meal,
@@ -67,6 +67,8 @@ export interface ListFilters {
   sw: Partial<FoodSwitches>;
   /** Before training: recipes with a pre-training band only (offered once the live import has one). */
   fuel: boolean;
+  /** Any of these cuisines (offered from the cuisines the meal has; owner, 23 Dec). */
+  cuisines: Cuisine[];
 }
 /** No filters: the switches as Settings has them, or as given (Clear: all off). */
 export const noFilters = (meal: Meal, sw: Partial<FoodSwitches> = {}): ListFilters => ({
@@ -78,6 +80,7 @@ export const noFilters = (meal: Meal, sw: Partial<FoodSwitches> = {}): ListFilte
   diet: null,
   sw: { ...sw },
   fuel: false,
+  cuisines: [],
 });
 /** Clear: every filter off, the switches too (for this list). */
 export const clearedFilters = (meal: Meal): ListFilters =>
@@ -97,6 +100,7 @@ export const filterCount = (f: ListFilters, base: FoodSwitches = switchesNow()):
     f.keeps.length +
     (f.diet ? 1 : 0) +
     (f.fuel && fuelLive() ? 1 : 0) +
+    f.cuisines.length +
     (sw.lowerSatFat ? 1 : 0) +
     (sw.lessSalt ? 1 : 0) +
     (sw.moderateProtein ? 1 : 0)
@@ -186,6 +190,7 @@ export interface SearchBody {
     diet?: DietFilter;
     /** Before training, only while the live import has a pre-training recipe. */
     fuel?: true;
+    cuisines?: Cuisine[];
   };
   /** "Also leave out" (Settings › Nutrition), only when something is ticked. */
   leaveOut?: LeaveOut[];
@@ -206,6 +211,7 @@ export function searchBody(f: ListFilters, q: string, sw: FoodSwitches = listSwi
   if (f.keeps.length) filters.keeps = [...f.keeps];
   if (f.diet && dietNarrows(dietNow(cfg()), f.diet)) filters.diet = f.diet;
   if (f.fuel && fuelLive()) filters.fuel = true;
+  if (f.cuisines.length) filters.cuisines = [...f.cuisines];
   return {
     diet: dietNow(cfg()),
     allergens: answersNow(cfg()).allergens,
@@ -250,6 +256,8 @@ export interface SearchAnswer {
   rows: ListRow[];
   matched: number;
   left_out: { diet: number; allergens: number; caps: number; filters: number };
+  /** The cuisines the meal has within diet and allergies (none from an import before them). */
+  cuisines: Cuisine[];
 }
 
 type Obj = Record<string, unknown>;
@@ -291,8 +299,18 @@ export function parseAnswer(v: unknown): SearchAnswer | null {
       caps: count(lo.caps),
       filters: count(lo.filters),
     },
+    cuisines: Array.isArray(v.cuisines) ? CUISINE_KEYS.filter((c) => (v.cuisines as unknown[]).includes(c)) : [],
   };
 }
+
+/** The big four first (owner's mockup, 23 Dec; the most liked in the UK), then the rest by name. */
+const BIG_FOUR: readonly Cuisine[] = ['italian', 'chinese', 'british', 'indian'];
+export const cuisineOrder = (list: readonly Cuisine[]): Cuisine[] => [
+  ...BIG_FOUR.filter((c) => list.includes(c)),
+  ...list.filter((c) => !BIG_FOUR.includes(c)).sort((a, b) => CUISINES[a].localeCompare(CUISINES[b], 'en-GB')),
+];
+/** The cuisines of the list last found (the Filters sheet starts from them while it asks for its own). */
+export const keptCuisines = (): Cuisine[] => (lastList?.res.k === 'ok' ? lastList.res.a.cuisines : []);
 
 /** Diet and allergies left out more than half of the recipes looked at: how many, of how many, and how many are left
  *  before the filters. */
