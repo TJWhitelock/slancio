@@ -12,7 +12,7 @@ import { setUi } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { type StudyPlan, withStudyPlans } from '../../src/shared/model/studyplans.ts';
 import { cleanCfg, cleanDoc } from '../../src/shared/model/validate.ts';
-import { carryForward, FMT, unknownTo } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, FMT_STUDY2, FMT_WORKOUT, needsStored, unknownTo } from '../../src/shared/model/carry.ts';
 import * as V from '../../src/app/lib/studyview.ts';
 import { studyPlans } from '../../src/app/lib/studyplans.ts';
 import { papers, typeCounts } from '../../src/app/lib/study.ts';
@@ -354,30 +354,30 @@ describe('topics with spaced reviews (AR 44, minimal: 1, 3 and 7 days)', () => {
     let t = text(html('StudyPlanSheet', { id: 'p1' }));
     expect(t).toContain('Topics');
     expect(t).toContain('New topic');
-    expect(A.addTopic('p1', 'Contract law')).toBe(true);
-    expect(A.addTopic('p1', 'contract LAW')).toBe(false);
-    expect(A.addTopic('p1', 'Torts')).toBe(true);
-    expect(cfg().settings.topics).toEqual({ p1: ['Contract law', 'Torts'] });
+    expect(A.addTopic('p1', 'Topic A')).toBe(true);
+    expect(A.addTopic('p1', 'topic a')).toBe(false);
+    expect(A.addTopic('p1', 'Topic B')).toBe(true);
+    expect(cfg().settings.topics).toEqual({ p1: ['Topic A', 'Topic B'] });
     t = text(html('StudyPlanSheet', { id: 'p1' }));
-    expect(t).toContain('Contract law');
-    expect(html('StudyPlanSheet', { id: 'p1' })).toContain('aria-label="Remove Torts"');
-    A.removeTopic('p1', 'Torts');
-    expect(cfg().settings.topics).toEqual({ p1: ['Contract law'] });
+    expect(t).toContain('Topic A');
+    expect(html('StudyPlanSheet', { id: 'p1' })).toContain('aria-label="Remove Topic B"');
+    A.removeTopic('p1', 'Topic B');
+    expect(cfg().settings.topics).toEqual({ p1: ['Topic A'] });
     // A new plan has no topics yet: they come once it is added.
     expect(text(html('StudyPlanSheet', { id: null }))).not.toContain('New topic');
   });
   it('Log time and the timer offer the plan’s topics; the session keeps its topic', () => {
     setNow(MON, '12:00');
     expect(text(html('LogTimeSheet'))).not.toContain('Topic');
-    A.addTopic('p1', 'Contract law');
+    A.addTopic('p1', 'Topic A');
     expect(text(html('LogTimeSheet'))).toContain('Topic');
     expect(text(html('StudyMenuSheet'))).toContain('Topic');
-    expect(A.logStudy(30, '10:00', 'p1', undefined, { tp: 'Contract law' })).toBe(true);
-    expect(readDay(MON).extra?.[0]).toMatchObject({ tp: 'Contract law' });
-    A.startStudy(undefined, '', 'p1', undefined, { tp: 'Contract law', ty: 'recall' });
-    expect(readDay(MON).run).toMatchObject({ tp: 'Contract law', ty: 'recall' });
+    expect(A.logStudy(30, '10:00', 'p1', undefined, { tp: 'Topic A' })).toBe(true);
+    expect(readDay(MON).extra?.[0]).toMatchObject({ tp: 'Topic A' });
+    A.startStudy(undefined, '', 'p1', undefined, { tp: 'Topic A', ty: 'recall' });
+    expect(readDay(MON).run).toMatchObject({ tp: 'Topic A', ty: 'recall' });
     stopRun(MON, at(MON, '12:15'));
-    expect(readDay(MON).extra?.find((x) => x.mins === 15)).toMatchObject({ tp: 'Contract law', ty: 'recall' });
+    expect(readDay(MON).extra?.find((x) => x.mins === 15)).toMatchObject({ tp: 'Topic A', ty: 'recall' });
   });
   it('reviews come 1, 3 and 7 days after the first session, each done by a later session on or after its day', () => {
     expect(nextReview([], MON)).toBeNull();
@@ -390,24 +390,24 @@ describe('topics with spaced reviews (AR 44, minimal: 1, 3 and 7 days)', () => {
     expect(nextReview([MON, D(1), D(3), D(7)], D(7))).toBeNull();
   });
   it('shown on the plan card only, at most 5, in words: today, tomorrow, or the day', () => {
-    A.addTopic('p1', 'Contract law');
-    A.addTopic('p1', 'Torts');
+    A.addTopic('p1', 'Topic A');
+    A.addTopic('p1', 'Topic B');
     setNow(MON, '12:00');
-    A.logStudy(30, '10:00', 'p1', undefined, { tp: 'Contract law' });
+    A.logStudy(30, '10:00', 'p1', undefined, { tp: 'Topic A' });
     setNow(D(1), '12:00');
     setUi({ date: D(1) });
-    A.logStudy(30, '10:00', 'p1', undefined, { tp: 'Contract law' });
-    A.logStudy(30, '11:00', 'p1', undefined, { tp: 'Torts' });
+    A.logStudy(30, '10:00', 'p1', undefined, { tp: 'Topic A' });
+    A.logStudy(30, '11:00', 'p1', undefined, { tp: 'Topic B' });
     expect(reviewsFor(PRACTICE, D(1))).toEqual([
-      { topic: 'Torts', due: D(2) },
-      { topic: 'Contract law', due: D(3) },
+      { topic: 'Topic B', due: D(2) },
+      { topic: 'Topic A', due: D(3) },
     ]);
     const t = text(html('Study'));
-    expect(t).toContain('Torts · Review tomorrow');
-    expect(t).toContain('Contract law · Review on Thu');
+    expect(t).toContain('Topic B · Review tomorrow');
+    expect(t).toContain('Topic A · Review on Thu');
     setNow(D(3), '09:00');
     setUi({ date: D(3) });
-    expect(text(html('Study'))).toContain('Torts · Review today');
+    expect(text(html('Study'))).toContain('Topic B · Review today');
     // Nothing on a paused plan.
     A.pauseStudyPlan('p1', true);
     expect(text(html('Study'))).not.toContain('Review');
@@ -418,22 +418,28 @@ describe('topics with spaced reviews (AR 44, minimal: 1, 3 and 7 days)', () => {
     const doc = cleanDoc('m-2026-11', {
       t: 1,
       data: {
-        [MON]: { t: { s: { m: 30, k: 'study', l: 'Study', tp: 'Torts' } }, run: { at: at(MON, '12:00'), tp: 5 } },
+        [MON]: { t: { s: { m: 30, k: 'study', l: 'Study', tp: 'Topic B' } }, run: { at: at(MON, '12:00'), tp: 5 } },
       },
     }).data as Record<string, { t?: Record<string, { tp?: string }>; run?: { tp?: unknown } }>;
-    expect(doc[MON]?.t?.s?.tp).toBe('Torts');
+    expect(doc[MON]?.t?.s?.tp).toBe('Topic B');
     expect(doc[MON]?.run?.tp).toBeUndefined();
   });
 });
 
 describe('an older app keeps what it can’t know (format 34)', () => {
+  it('format 34 comes on top of workout extras’ 33', () => {
+    expect([FMT_WORKOUT, FMT_STUDY2, FMT]).toEqual([33, 34, 34]);
+    expect(unknownTo('cfg', FMT_WORKOUT)).toEqual(['pomLen', 'hideClock', 'examPace', 'topics']);
+    expect(unknownTo('m-2026-11', FMT_WORKOUT)).toEqual(['study.more']);
+    expect(needsStored('m-2026-11', FMT_WORKOUT)).toBe(true);
+    expect(needsStored('cfg', FMT_STUDY2)).toBe(false);
+  });
   it('the settings come back on a save from format 33; a save at 34 is taken as it is', () => {
     const stored = cleanCfg({
       settings: { pom: true, pomLen: 45, hideClock: true, examPace: { p1: { ea: { h: 60 } } }, topics: { p1: ['A'] } },
     });
     const older = cleanCfg({ settings: { pom: true } });
-    expect(FMT).toBe(34);
-    const back = cleanCfg(carryForward('cfg', older, stored, unknownTo('cfg', 33)));
+    const back = cleanCfg(carryForward('cfg', older, stored, unknownTo('cfg', FMT_WORKOUT)));
     expect(back.settings).toMatchObject({
       pomLen: 45,
       hideClock: true,
@@ -461,8 +467,8 @@ describe('an older app keeps what it can’t know (format 34)', () => {
           run: { at: run.at, pom: 1 },
         },
       };
-    expect(carryForward('m-2026-11', older, was, unknownTo('m-2026-11', 33))).toEqual(was);
+    expect(carryForward('m-2026-11', older, was, unknownTo('m-2026-11', FMT_WORKOUT))).toEqual(was);
     // At 34, a removal is the person's: taken as it is.
-    expect(carryForward('m-2026-11', older, was, unknownTo('m-2026-11', 34))).toEqual(older);
+    expect(carryForward('m-2026-11', older, was, unknownTo('m-2026-11', FMT_STUDY2))).toEqual(older);
   });
 });

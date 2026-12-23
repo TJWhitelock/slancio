@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import worker from '../../src/worker/index.ts';
 import { _resetLimitsForTest } from '../../src/worker/api.ts';
 import { readCards, weekNow } from '../../src/worker/cards.ts';
-import { FMT, FMT_WORKOUT } from '../../src/shared/model/carry.ts';
+import { FMT, FMT_WORKOUT, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { type Card, parseCard, SHARE_OFF, type Share } from '../../src/shared/social.ts';
 /** Finished workouts and the week's study target on (the page's defaults before 17 Dec; now off until chosen). */
@@ -574,7 +574,7 @@ describe('budgets and answers', () => {
 describe('older app versions', () => {
   it('nothing in the documents or their format changed: an old app simply never sends a card', async () => {
     // Social needed no new format (8 then); the first run's follow-ups made it 9, the last name 10, your own colour 11, sex 12.
-    expect(FMT).toBe(FMT_WORKOUT);
+    expect(FMT).toBe(FMT_STUDY2);
     await four();
     await follows(ALEX, SAM, 'sam_p', 'alex_k');
     await saveMonth(SAM);

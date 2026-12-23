@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { carryForward, FMT, unknownTo, FMT_WORKOUT } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, unknownTo, FMT_WORKOUT, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
 import { meta } from '../../src/shared/model/defaults.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { LEG_PATTERNS } from '../../src/shared/model/goalplan.ts';
@@ -181,12 +181,40 @@ const older = (gym: Loose, drop: readonly string[]): Loose => {
 describe('older apps: a day’s swap to one of the new exercises (format 30)', () => {
   it('format 30, and the day key only a month knows', () => {
     // 29 is race plans 6b's; the food model's next change takes 31.
-    expect(FMT).toBe(FMT_WORKOUT);
-    expect(unknownTo('m-2026-12', 29)).toEqual(['gym.swap.sport', 'meals.more', 'cardio.work', 'gym.lite', 'gym.eff']);
-    expect(unknownTo('m-2026-12', 30)).toEqual(['meals.more', 'cardio.work', 'gym.lite', 'gym.eff']);
+    expect(FMT).toBe(FMT_STUDY2);
+    expect(unknownTo('m-2026-12', 29)).toEqual([
+      'gym.swap.sport',
+      'meals.more',
+      'cardio.work',
+      'gym.lite',
+      'gym.eff',
+      'study.more',
+    ]);
+    expect(unknownTo('m-2026-12', 30)).toEqual(['meals.more', 'cardio.work', 'gym.lite', 'gym.eff', 'study.more']);
     // Your own (review, 22 Dec): the plan's one item key.
-    expect(unknownTo('cfg', 29)).toEqual(['eats', 'routes', 'effortTap', 'own.sport', 'goal.row', 'exercise.hold']);
-    expect(unknownTo('cfg', 30)).toEqual(['eats', 'routes', 'effortTap', 'goal.row', 'exercise.hold']);
+    expect(unknownTo('cfg', 29)).toEqual([
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'own.sport',
+      'goal.row',
+      'exercise.hold',
+    ]);
+    expect(unknownTo('cfg', 30)).toEqual([
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'goal.row',
+      'exercise.hold',
+    ]);
   });
   it('cleaning keeps a swap to a new exercise (this app knows it)', () => {
     expect(cleanDay({ gym: { choice: 'A', swap: { splitsquat: 'gobletside' } } }).gym?.swap).toEqual({

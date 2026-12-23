@@ -4,7 +4,7 @@
 // profile file; a profile loaded over a plan keeps the person's own list. Made-up data only.
 import { describe, expect, it } from 'vitest';
 import { cfg, putPlan } from '../../src/app/lib/docs.ts';
-import { carryForward, FMT, needsStored, unknownTo, FMT_WORKOUT } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, needsStored, unknownTo, FMT_WORKOUT, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { chooseSplit, clearSplit, saveCardio } from '../../src/shared/model/exerciseplan.ts';
@@ -45,7 +45,7 @@ describe('cleaning keeps it', () => {
 
 describe('format 25', () => {
   it('a format 24 save can’t know the list or the ticks', () => {
-    expect(FMT).toBe(FMT_WORKOUT);
+    expect(FMT).toBe(FMT_STUDY2);
     expect(unknownTo('cfg', 24)).toEqual([
       'physio',
       'foodPrefs',
@@ -54,6 +54,10 @@ describe('format 25', () => {
       'eats',
       'routes',
       'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
       'goal.more',
       'goal.6b',
       'own.sport',
@@ -69,6 +73,10 @@ describe('format 25', () => {
       'eats',
       'routes',
       'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
       'goal.more',
       'goal.6b',
       'own.sport',
@@ -83,13 +91,22 @@ describe('format 25', () => {
       'cardio.work',
       'gym.lite',
       'gym.eff',
+      'study.more',
     ]);
-    expect(unknownTo('m-2026-12', 25)).toEqual(['gym.swap.sport', 'meals.more', 'cardio.work', 'gym.lite', 'gym.eff']);
+    expect(unknownTo('m-2026-12', 25)).toEqual([
+      'gym.swap.sport',
+      'meals.more',
+      'cardio.work',
+      'gym.lite',
+      'gym.eff',
+      'study.more',
+    ]);
     expect(needsStored('cfg', 24)).toBe(true);
     expect(needsStored('m-2026-12', 30)).toBe(true);
     expect(needsStored('m-2026-12', 31)).toBe(true);
     expect(needsStored('m-2026-12', 32)).toBe(true);
-    expect(needsStored('m-2026-12', FMT_WORKOUT)).toBe(false);
+    expect(needsStored('m-2026-12', FMT_WORKOUT)).toBe(true);
+    expect(needsStored('m-2026-12', FMT_STUDY2)).toBe(false);
   });
   it('an older app’s save keeps the stored list; a save from this version is taken as it is', () => {
     const s = withPhysio() as unknown as Loose,

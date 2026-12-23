@@ -23,7 +23,7 @@ import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import { versionOn, withHistory } from '../../src/shared/model/history.ts';
 import { mergePlan } from '../../src/shared/model/merge.ts';
-import { carrySave, FMT, FMT_WORKOUT } from '../../src/shared/model/carry.ts';
+import { carrySave, FMT, FMT_WORKOUT, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
 import { cleanCfg, cleanDay } from '../../src/shared/model/validate.ts';
 import {
   cleanWork,
@@ -253,7 +253,7 @@ describe('work hours are dated: changes apply from today, days gone by keep thei
       expect(versionOn(back, dd).settings.work ?? null, dd).toEqual(versionOn(stored, dd).settings.work ?? null);
     }
     // Format 8 brought the hours (FMT_L3); the follow-ups made it 9, the last name 10, your own colour 11, sex 12.
-    expect(FMT).toBe(FMT_WORKOUT);
+    expect(FMT).toBe(FMT_STUDY2);
     // Sync: an older copy from before the hours were stored takes them.
     const mine = cleanCfg(structuredClone(useStarterPlan()));
     expect(mergePlan(mine, stored, TODAY).settings.work).toEqual(stored.settings.work);
