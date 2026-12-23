@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { carryForward, FMT, unknownTo } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, unknownTo, FMT_WORKOUT } from '../../src/shared/model/carry.ts';
 import { meta } from '../../src/shared/model/defaults.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { LEG_PATTERNS } from '../../src/shared/model/goalplan.ts';
@@ -181,7 +181,7 @@ const older = (gym: Loose, drop: readonly string[]): Loose => {
 describe('older apps: a day’s swap to one of the new exercises (format 30)', () => {
   it('format 30, and the day key only a month knows', () => {
     // 29 is race plans 6b's; the food model's next change takes 31.
-    expect(FMT).toBe(33);
+    expect(FMT).toBe(FMT_WORKOUT);
     expect(unknownTo('m-2026-12', 29)).toEqual(['gym.swap.sport', 'meals.more', 'cardio.work', 'gym.lite', 'gym.eff']);
     expect(unknownTo('m-2026-12', 30)).toEqual(['meals.more', 'cardio.work', 'gym.lite', 'gym.eff']);
     // Your own (review, 22 Dec): the plan's one item key.

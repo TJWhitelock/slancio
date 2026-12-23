@@ -12,6 +12,7 @@ import {
   saveFmt,
   settleStudy,
   unknownTo,
+  FMT_WORKOUT,
 } from '../../src/shared/model/carry.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -177,7 +178,7 @@ describe('format numbers (carry.ts)', () => {
   it('reads `fmt`, L5’s `plans: 1` as 5, and anything else as an older app’s (0)', () => {
     // Phase L2 added format 7 (the name and the set-up state); Phase L3 format 8 (work hours and real times); the first
     // run's follow-ups format 9 (the set-up dated).
-    expect(saveFmt({ fmt: FMT })).toBe(33);
+    expect(saveFmt({ fmt: FMT })).toBe(FMT_WORKOUT);
     expect(saveFmt({ fmt: 11 })).toBe(11);
     expect(saveFmt({ fmt: 10 })).toBe(10);
     expect(saveFmt({ fmt: 9 })).toBe(9);
@@ -992,11 +993,11 @@ describe('format numbers (carry.ts)', () => {
     expect(needsStored('cfg', 31)).toBe(true);
     // Nor a format 32 save the workout extras (23 Dec: format 33).
     expect(needsStored('cfg', 32)).toBe(true);
-    expect(needsStored('cfg', 33)).toBe(false);
+    expect(needsStored('cfg', FMT_WORKOUT)).toBe(false);
     expect(needsStored('m-2026-12', 30)).toBe(true);
     expect(needsStored('m-2026-12', 31)).toBe(true);
     expect(needsStored('m-2026-12', 32)).toBe(true);
-    expect(needsStored('m-2026-12', 33)).toBe(false);
+    expect(needsStored('m-2026-12', FMT_WORKOUT)).toBe(false);
   });
   it('the ledger’s parts come with their keys: frozen days keep the exercise plan and which exam it was', () => {
     const c = account() as DatedCfg;

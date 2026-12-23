@@ -16,7 +16,7 @@ import { foodTotals } from '../../src/app/lib/plan.ts';
 import { logMeals, startSlot } from '../../src/app/lib/recipes.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
 import { ALL_SLOTS, defaultCfg, kindOf, slotName, slotsFor } from '../../src/shared/model/defaults.ts';
-import { carryForward, FMT, unknownTo } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, unknownTo, FMT_WORKOUT } from '../../src/shared/model/carry.ts';
 import { cleanFoodPrefs } from '../../src/shared/model/foodprefs.ts';
 import { targetsOn, withHistory } from '../../src/shared/model/history.ts';
 import type { Cfg, Day, MealLog } from '../../src/shared/model/types.ts';
@@ -250,7 +250,7 @@ describe('an older app keeps what it can’t know (format 31)', () => {
       older = structuredClone(s) as unknown as { settings: Record<string, unknown>; history: { changes: unknown[] } };
     delete older.settings.eats;
     older.history.changes = [];
-    expect(FMT).toBe(33);
+    expect(FMT).toBe(FMT_WORKOUT);
     const back = cleanCfg(carryForward('cfg', older, s, unknownTo('cfg', 30)));
     expect(back.settings.eats).toBe(6);
     expect([targetsOn(back, MON).eats, targetsOn(back, addD(MON, 8)).eats]).toEqual([null, 6]);

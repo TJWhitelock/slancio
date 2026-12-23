@@ -3,7 +3,7 @@
 // only, never a "go up"); and the optional effort tap after an exercise's last set, which can only hold a weight back.
 // An older app keeps all of it (format 33). Made-up data only.
 import { describe, expect, it } from 'vitest';
-import { carryForward, FMT, unknownTo } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, unknownTo, FMT_WORKOUT } from '../../src/shared/model/carry.ts';
 import { emptyStore, progression, type CoachInput } from '../../src/shared/model/coach.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
@@ -13,7 +13,8 @@ import { cleanCfg, cleanDay, cleanWorkouts } from '../../src/shared/model/valida
 import * as gymCh from '../../src/app/lib/changes/gym.ts';
 import * as planCh from '../../src/app/lib/changes/plan.ts';
 import { cfg, readDay } from '../../src/app/lib/docs.ts';
-import { exFor } from '../../src/app/lib/plan.ts';
+import { exFor, lastSets, liteCuts, target } from '../../src/app/lib/plan.ts';
+import * as exCh from '../../src/app/lib/changes/exercise.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 // biome-ignore lint/suspicious/noExplicitAny: a saved plan's JSON, read loosely
@@ -51,27 +52,39 @@ describe('a hold on each rep, and each side', () => {
     expect(d).not.toHaveProperty('hold');
     expect(d).not.toHaveProperty('side');
   });
-  it('Settings › Workouts: counted in reps or seconds, a hold and each side', () => {
+  it('Settings › Workouts: a typed exercise counted in reps or seconds, a hold and each side', () => {
     useDocs();
-    const k = cfg().order[0] ?? '';
-    const base = { n: 'Hip thrust', sets: 3, lo: 8, hi: 12, w: null, step: 2.5, blk: '', cue: '' };
-    planCh.saveExercise(k, 0, { ...base, u: 'reps', hold: 3, side: true });
-    expect(cfg().workouts[k]?.items[0]).toMatchObject({ hold: 3, side: true });
-    expect(cfg().workouts[k]?.items[0]).not.toHaveProperty('u');
-    planCh.saveExercise(k, 0, { ...base, u: 'sec', lo: 20, hi: 40, hold: 3, side: false });
-    const e = cfg().workouts[k]?.items[0];
+    const k = cfg().order[0] ?? '',
+      i = planCh.addExercise(k);
+    const base = { n: 'Wall sit', sets: 3, lo: 8, hi: 12, w: null, step: 2.5, blk: '', cue: '' };
+    planCh.saveExercise(k, i, { ...base, u: 'reps', hold: 3, side: true });
+    expect(cfg().workouts[k]?.items[i]).toMatchObject({ hold: 3, side: true });
+    expect(cfg().workouts[k]?.items[i]).not.toHaveProperty('u');
+    planCh.saveExercise(k, i, { ...base, u: 'sec', lo: 20, hi: 40, hold: 3, side: false });
+    const e = cfg().workouts[k]?.items[i];
     expect([e?.u, e?.lo, e?.hi]).toEqual(['sec', 20, 40]);
     expect(e).not.toHaveProperty('hold');
     expect(e).not.toHaveProperty('side');
   });
-  it('the unit stays as it is once the exercise has logged sets, so days gone by read as they did', () => {
-    useDocs({ [D(0)]: { gym: { choice: 'lowerA', done: true, sets: { hipthrust: [{ w: 40, r: 10 }] } } } });
+  it('a library exercise keeps the library’s unit: Your own or a rebuilt split would bring it back', () => {
+    useDocs();
     const base = { n: 'Hip thrust', sets: 3, lo: 8, hi: 12, w: null, step: 2.5, blk: '', cue: '' };
     expect(planCh.unitFixed('hipthrust')).toBe(true);
-    expect(planCh.unitFixed('rdl')).toBe(false);
-    planCh.saveExercise('lowerA', 0, { ...base, u: 'sec', hold: null, side: true });
+    planCh.saveExercise('lowerA', 0, { ...base, u: 'sec', hold: 3 });
     expect(cfg().workouts.lowerA?.items[0]).not.toHaveProperty('u');
-    expect(cfg().workouts.lowerA?.items[0]?.side).toBe(true);
+    expect(cfg().workouts.lowerA?.items[0]?.hold).toBe(3);
+  });
+  it('a typed exercise’s unit stays once sets are logged, and its history keeps it when a split replaces it', () => {
+    useDocs({ [D(0)]: { gym: { choice: 'lowerA', done: true, sets: { wallsit: [{ w: null, r: 40 }] } } } }, (c) => {
+      c.workouts.lowerA?.items.push(ex('wallsit', 'Wall sit', { u: 'sec', lo: 30, hi: 45 }));
+    });
+    expect(planCh.unitFixed('wallsit')).toBe(true);
+    const i = (cfg().workouts.lowerA?.items.length ?? 0) - 1,
+      base = { n: 'Wall sit', sets: 3, lo: 30, hi: 45, w: null, step: 0, blk: '', cue: '' };
+    planCh.saveExercise('lowerA', i, { ...base, u: 'reps' });
+    expect(cfg().workouts.lowerA?.items[i]?.u).toBe('sec');
+    expect(exCh.chooseSplit({ id: 'fb3', aim: 'general', level: 'some' }, D(1)).ok).toBe(true);
+    expect(cfg().retired.wallsit).toEqual({ n: 'Wall sit', u: 'sec' });
   });
   it('Your own: the library’s unit, a hold on reps and each side, kept when stored', () => {
     const own = fromSplit('fb3'),
@@ -110,6 +123,31 @@ describe('Lighter today', () => {
   it('no workout chosen: nothing to make lighter', () => {
     useDocs({});
     expect(gymCh.liteToday(D(0), true)).toBe(false);
+  });
+  it('the next normal session reads as if a lighter day (with fewer sets) didn’t happen', () => {
+    useDocs({
+      [D(0)]: { gym: { choice: 'lowerA', done: true, sets: { hipthrust: sets(40, 12, 12, 12) } } },
+      [D(3)]: { gym: { choice: 'lowerA', done: true, lite: true, sets: { hipthrust: sets(40, 12, 12) } } },
+    });
+    const e = cfg().workouts.lowerA?.items[0] as Exercise;
+    expect(lastSets('hipthrust', D(7))?.d).toBe(D(0));
+    expect(target(e, D(7)).txt).toBe('Stay at 40 kg');
+  });
+  it('a lighter day with every set done anyway counts as it is', () => {
+    useDocs({
+      [D(3)]: { gym: { choice: 'lowerA', done: true, lite: true, sets: { hipthrust: sets(40, 12, 12, 12) } } },
+    });
+    expect(lastSets('hipthrust', D(7))?.d).toBe(D(3));
+  });
+  it('offered only when it would take sets off', () => {
+    const d = D(0);
+    useDocs({ [d]: { gym: { choice: 'lowerA' } } }, (c) => {
+      c.workouts.one = { name: 'One', lower: false, mins: 20, items: [ex('plank', 'Plank', { sets: 1 })] };
+    });
+    expect(liteCuts('lowerA', d)).toBe(true);
+    expect(liteCuts('one', d)).toBe(false);
+    expect(gymCh.liteToday(d, true)).toBe(true);
+    expect(liteCuts('lowerA', d)).toBe(true);
   });
   it('kept with the day, cleaned', () => {
     expect(cleanDay({ gym: { choice: 'a', lite: true } } as never).gym?.lite).toBe(true);
@@ -172,8 +210,16 @@ describe('the coach', () => {
     expect(progression(input({ [D(0)]: at(), [D(3)]: at() })).map((c) => c.id)).toEqual(['progression:squat']);
   });
   it('a session done lighter today is left out: it never leads to a go-up card', () => {
-    expect(progression(input({ [D(0)]: at(), [D(3)]: at({ lite: true }) }))).toEqual([]);
-    expect(progression(input({ [D(0)]: at({ lite: true }), [D(3)]: at() }))).toEqual([]);
+    const short = { lite: true as const, sets: { squat: sets(60, 10, 10) } };
+    expect(progression(input({ [D(0)]: at(), [D(3)]: at(short) }))).toEqual([]);
+    expect(progression(input({ [D(-3)]: at(), [D(0)]: at(short), [D(3)]: at() })).map((c) => c.id)).toEqual([
+      'progression:squat',
+    ]);
+  });
+  it('Lighter today tapped with every set done anyway: the session still counts', () => {
+    expect(progression(input({ [D(0)]: at(), [D(3)]: at({ lite: true }) })).length).toBe(1);
+    const short = at({ lite: true, sets: { squat: sets(60, 10, 10) } });
+    expect(progression(input({ [D(0)]: at(), [D(3)]: short }))).toEqual([]);
   });
   it('All out or Couldn’t finish on either session holds the weight back; Easy and About right don’t', () => {
     for (const v of ['all', 'fail'] as const) {
@@ -189,10 +235,10 @@ describe('the coach', () => {
 describe('an older app keeps it all (format 33)', () => {
   it('the format, and what a format 31 save can’t know', () => {
     // #155 has 31 and the cardio branch takes 32: this is 33.
-    expect(FMT).toBe(33);
+    expect(FMT).toBe(FMT_WORKOUT);
     expect(unknownTo('cfg', 31)).toEqual(['effortTap', 'exercise.hold']);
     expect(unknownTo('m-2026-11', 31)).toEqual(['gym.lite', 'gym.eff']);
-    expect(unknownTo('cfg', 33)).toEqual([]);
+    expect(unknownTo('cfg', FMT_WORKOUT)).toEqual([]);
   });
   const stored = (): Loose => {
     const c = defaultCfg() as unknown as Loose;
@@ -231,7 +277,7 @@ describe('an older app keeps it all (format 33)', () => {
   });
   it('a format 33 save is taken as it is (a hold taken off stays off)', () => {
     const s = stored();
-    expect(carryForward('cfg', older(s), s, unknownTo('cfg', 33))).toEqual(older(s));
+    expect(carryForward('cfg', older(s), s, unknownTo('cfg', FMT_WORKOUT))).toEqual(older(s));
   });
   it('a day: Lighter today and the effort taps, for the same workout', () => {
     const was = { [D(0)]: at({ lite: true, eff: { squat: 'all' } }) },
@@ -243,6 +289,6 @@ describe('an older app keeps it all (format 33)', () => {
     expect((carryForward('m-2026-11', other, was, unknownTo('m-2026-11', 31)) as Loose)[D(0)].gym).toEqual({
       choice: 'b',
     });
-    expect(carryForward('m-2026-11', o, was, unknownTo('m-2026-11', 33))).toEqual(o);
+    expect(carryForward('m-2026-11', o, was, unknownTo('m-2026-11', FMT_WORKOUT))).toEqual(o);
   });
 });

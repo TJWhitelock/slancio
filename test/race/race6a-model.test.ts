@@ -3,7 +3,7 @@
 // cleanGoal drops them, so they are carried where the same goal comes back without them, on the plan and in each dated
 // change's copy. Made-up data only.
 import { describe, expect, it } from 'vitest';
-import { carryForward, FMT, unknownTo } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, unknownTo, FMT_WORKOUT } from '../../src/shared/model/carry.ts';
 import { type CardioPlan, defaultCardio } from '../../src/shared/model/cardio.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
@@ -66,7 +66,7 @@ function older(s: Loose): Loose {
 
 describe('format 28 carries them for an older app', () => {
   it('the format, and what a format 27 save can’t know', () => {
-    expect(FMT).toBe(33);
+    expect(FMT).toBe(FMT_WORKOUT);
     expect(unknownTo('cfg', 27)).toEqual(['eats', 'routes', 'effortTap', 'goal.more', 'goal.6b', 'own.sport', 'goal.row', 'exercise.hold']);
     expect(unknownTo('cfg', 28)).toEqual(['eats', 'routes', 'effortTap', 'goal.6b', 'own.sport', 'goal.row', 'exercise.hold']);
     expect(unknownTo('cfg', 29)).toEqual(['eats', 'routes', 'effortTap', 'own.sport', 'goal.row', 'exercise.hold']);
