@@ -308,9 +308,12 @@ test('the list: Meal on the list, quick chips, diet that only narrows, and Clear
   await quick('Vegan').click();
   await expect(quick('Vegan')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Filters · 1' })).toBeVisible();
-  await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page).first()).toContainText('Test bowl, the 2% rule stops it shrinking');
-  await expect(rows(page).first().locator('small').first()).toHaveText(/^4 min · .* · Vegan$/);
+  // The high-protein vegan snack, and the made-up pre-training one (listed whichever protein switch is on).
+  await expect(rows(page)).toHaveCount(2);
+  const shrink = rows(page).filter({ hasText: 'Test bowl, the 2% rule stops it shrinking' });
+  await expect(shrink).toHaveCount(1);
+  await expect(rows(page).filter({ hasText: 'Test bowl, before training' })).toHaveCount(1);
+  await expect(shrink.locator('small').first()).toHaveText(/^4 min · .* · Vegan$/);
   // Dinner, still vegan: nothing, and the way out.
   await meal.getByRole('radio', { name: 'Dinner' }).click();
   await expect(page.getByText('No recipes match.')).toBeVisible();

@@ -15,7 +15,8 @@
 //        and one with no tags while any tick is on; counted with allergies. None ticked: nothing changes.
 //        With Moderate protein the sizes are the ones with no protein floor (sizes_nofloor), when the import has them.
 //        Moderate-protein recipes (the kitchen exports them with no protein floor: protein_floor_g 0 in the search row)
-//        are looked at only with Moderate protein on, and then they are the only snacks (owner, 22 Dec 2026).
+//        are looked at only with Moderate protein on, and then they are the only snacks (owner, 22 Dec 2026), with the
+//        pre-training ones: a recipe with a fuel band is listed whichever way the switch is (owner, 23 Dec 2026).
 //   GET  /api/recipes/<code>   the recipe page's body, its sizes and sizes_nofloor (null when none), with the import id.
 //        Any live recipe, moderate or not: a recipe logged before still opens with Moderate protein off.
 // All behind Cloudflare Access like every /api route (index.ts); the search only from this site (api.ts checkWrite).
@@ -231,6 +232,10 @@ const LIVE = 'JOIN recipe_live l ON l.one = 1 AND r.import_id = l.import_id';
  *  whole search (json_extract throws on it; CASE reads it only when valid): it is skipped below, as any unreadable
  *  row is. */
 const MODERATE = "(CASE WHEN json_valid(r.summary) THEN json_extract(r.summary, '$.protein_floor_g') END) IS 0";
+/** A pre-training recipe: a fuel band in its search row (tool version 14). It is listed by its band, never as a
+ *  moderate-protein or high-protein recipe, so the Moderate protein switch neither hides it nor counts it, whatever
+ *  its protein floor (owner, 23 Dec 2026). */
+const FUEL = "(CASE WHEN json_valid(r.summary) THEN json_type(r.summary, '$.fuel') END) IS 'text'";
 
 async function liveId(db: Db): Promise<string | null> {
   return (
@@ -289,8 +294,11 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
 
   const left_out = { diet: 0, allergens: 0, caps: 0, filters: 0 };
   // The meal, the name and Moderate protein narrow what is looked at: what they leave out was never in this list, so
-  // it isn't counted. Moderate protein off: no moderate recipe. On: every moderate recipe, and no other snack.
-  const where: string[] = [s.moderate ? `(r.meal <> 'snack' OR ${MODERATE})` : `NOT (${MODERATE})`],
+  // it isn't counted. Moderate protein off: no moderate recipe. On: every moderate recipe, and no other snack. A
+  // pre-training recipe either way.
+  const where: string[] = [
+      s.moderate ? `(r.meal <> 'snack' OR ${MODERATE} OR ${FUEL})` : `(${FUEL} OR NOT (${MODERATE}))`,
+    ],
     values: unknown[] = [];
   if (s.filters.meal) {
     where.push('r.meal = ?');

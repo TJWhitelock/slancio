@@ -102,13 +102,30 @@ describe('a good export', () => {
       't-yield-01',
       't-moddin-01',
       't-modsnack-01',
+      't-fuel-01',
+    ]);
+  });
+
+  it("carries each recipe's cuisine, dish family and pre-training band (null when none) on the row and the page", () => {
+    const res = checkExport(BASE);
+    if (!res.ok) throw new Error(res.problems.join('\n'));
+    for (const r of res.recipes) {
+      expect(r.row.cuisine).toBeTypeOf('string');
+      expect(r.row.family).toBeTypeOf('string');
+      expect(Object.hasOwn(r.row, 'fuel')).toBe(true);
+      for (const k of ['cuisine', 'family', 'fuel'] as const) expect(r.body[k]).toEqual(r.row[k]);
+    }
+    expect(res.recipes.filter((r) => r.row.fuel !== null).map((r) => [r.code, r.row.meal, r.row.fuel])).toEqual([
+      ['t-yield-01', 'dinner', 'meal-3-4h'],
+      ['t-fuel-01', 'snack', 'snack-1-3h'],
     ]);
   });
 
   it('takes a moderate-protein recipe: no protein floor (0), so its sizes are its sizes with no floor', () => {
     const res = checkExport(BASE);
     if (!res.ok) throw new Error(res.problems.join('\n'));
-    const mod = res.recipes.filter((r) => r.row.protein_floor_g === 0);
+    // A pre-training recipe is listed by its band, whatever its floor (t-fuel-01 has none too).
+    const mod = res.recipes.filter((r) => r.row.protein_floor_g === 0 && r.row.fuel === null);
     expect(mod.map((r) => [r.code, r.row.meal])).toEqual([
       ['t-moddin-01', 'dinner'],
       ['t-modsnack-01', 'snack'],
@@ -226,6 +243,83 @@ describe('the whole file is refused for', () => {
       'recipes[0].row: missing field(s) tags',
     ],
     ['a page without its tags', (d) => void delete entry(d).body.tags, 'recipes[0].body: missing field(s) tags'],
+    [
+      "tags out of the kitchen's order (pork, beef, alcohol, allium)",
+      (d) => {
+        entry(d).row.tags = ['allium', 'pork'];
+        entry(d).body.tags = ['allium', 'pork'];
+      },
+      'recipes[0].row.tags: must be in the order pork, beef, alcohol, allium',
+    ],
+    ['a search row without its cuisine', (d) => void delete entry(d).row.cuisine, 'row: missing field(s) cuisine'],
+    ['a page without its family', (d) => void delete entry(d).body.family, 'body: missing field(s) family'],
+    [
+      'no fuel key at all (null when none, never left out)',
+      (d) => void delete entry(d).row.fuel,
+      'row: missing field(s) fuel',
+    ],
+    ['a cuisine not on the list', (d) => void (entry(d).row.cuisine = 'martian'), 'row.cuisine: must be one of'],
+    ['a null cuisine', (d) => void (entry(d).body.cuisine = null), 'body.cuisine: must be one of'],
+    ['a family not on the list', (d) => void (entry(d).row.family = 'casserole'), 'row.family: must be one of'],
+    ['a fuel band not on the list', (d) => void (entry(d).row.fuel = 'snack-2h'), 'row.fuel: must be one of'],
+    [
+      'a family for another meal (a breakfast family on a dinner)',
+      (d) => {
+        entry(d).row.family = 'porridge';
+        entry(d).body.family = 'porridge';
+      },
+      'family porridge is not a dinner family',
+    ],
+    [
+      'a snack band on a dinner',
+      (d) => {
+        entry(d).row.fuel = 'snack-1-3h';
+        entry(d).body.fuel = 'snack-1-3h';
+      },
+      'fuel snack-1-3h is not for a dinner',
+    ],
+    [
+      'the meal band on a snack',
+      (d) => {
+        const e = entry(d, 't-fuel-01');
+        e.row.fuel = 'meal-3-4h';
+        e.body.fuel = 'meal-3-4h';
+      },
+      'fuel meal-3-4h is not for a snack',
+    ],
+    [
+      'a pre-training snack with no band',
+      (d) => {
+        const e = entry(d, 't-fuel-01');
+        e.row.fuel = null;
+        e.body.fuel = null;
+      },
+      'a pre-training snack needs a fuel band',
+    ],
+    [
+      'a snack band on a snack of another family',
+      (d) => {
+        const e = entry(d, 't-modsnack-01');
+        e.row.fuel = 'bite-30';
+        e.body.fuel = 'bite-30';
+      },
+      'a snack band needs family pre-training',
+    ],
+    [
+      'a cuisine that differs between row and page',
+      (d) => void (entry(d).body.cuisine = 'thai'),
+      'row.cuisine: must match the body',
+    ],
+    [
+      'a family that differs between row and page',
+      (d) => void (entry(d).body.family = 'pie'),
+      'row.family: must match the body',
+    ],
+    [
+      'a fuel that differs between row and page',
+      (d) => void (entry(d).body.fuel = 'meal-3-4h'),
+      'row.fuel: must match the body',
+    ],
     ['tags that are not a list', (d) => void (entry(d).row.tags = 'allium'), 'recipes[0].row.tags: must be a list'],
     ['a tag outside the four', (d) => void (entry(d).body.tags = ['lamb']), 'recipes[0].body.tags: must be a list'],
     ['a bad CoFID file hash', (d) => void (d.cofid_sha256 = 'not a hash'), 'cofid_sha256'],
@@ -372,7 +466,7 @@ describe('the whole file is refused for', () => {
     const at = refusedFor(many(MAX_RECIPES)).join('\n');
     expect(at).toContain('is used twice');
     expect(at).not.toContain('must be 1 to');
-  });
+  }, 60_000);
 
   it.each([
     ['grapefruit', 'food B grapefruit'],

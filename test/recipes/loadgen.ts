@@ -1,9 +1,10 @@
 // Made-up recipes in bulk, for the search load test (test/server/recipes-load.test.ts): copies of the made-up export's
 // test bowls (test/recipes/export) under new codes and names, spread over the four meals, diets, times and "Also leave
-// out" tags. Each copy keeps its bowl's ingredients and sizes, so it still passes the import check (the sizes are worked
+// out" tags, cuisines, dish families (each one of its meal's) and a few pre-training bands. Each copy keeps its bowl's ingredients and sizes, so it still passes the import check (the sizes are worked
 // out again from them). Never real recipe text.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { CUISINE_KEYS, FAMILIES, FAMILY_KEYS } from '../../src/shared/recipes/browse.ts';
 
 type Obj = Record<string, unknown>;
 interface Entry {
@@ -24,6 +25,9 @@ const MEAL_OF = ['dinner', 'lunch', 'breakfast', 'snack'] as const;
 const MEAL_SHARE = [8, 5, 4, 3];
 const DIETS = ['meat', 'fish', 'vegetarian', 'vegan'] as const;
 const TAGS = [[], ['allium'], ['allium'], ['beef', 'allium'], ['pork', 'allium'], ['alcohol', 'allium']];
+/** Each meal's families, the pre-training one apart. */
+const FAMILIES_OF = (meal: string): string[] =>
+  FAMILY_KEYS.filter((f) => f !== 'pre-training' && (FAMILIES[f].meals as readonly string[]).includes(meal));
 
 const mealAt = (i: number): (typeof MEAL_OF)[number] => {
   let k = i % 20;
@@ -55,6 +59,12 @@ export function loadDoc(n: number, opts: { moderate?: boolean } = {}): LoadDoc {
       o.meal = meal;
       o.diet = diet;
       o.tags = [...tags];
+      const fams = FAMILIES_OF(meal),
+        // One snack in 9 is for before training; one other meal in 25 has the 3 to 4 hour band.
+        pre = meal === 'snack' && i % 20 === 17 && Math.floor(i / 20) % 3 === 0;
+      o.family = pre ? 'pre-training' : (fams[i % fams.length] as string);
+      o.cuisine = CUISINE_KEYS[i % CUISINE_KEYS.length];
+      o.fuel = pre ? 'snack-1-3h' : meal !== 'snack' && i % 25 === 0 ? 'meal-3-4h' : null;
     }
     e.body.prep_mins = prep;
     e.row.minutes = prep + cook;

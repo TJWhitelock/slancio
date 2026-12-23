@@ -28,8 +28,10 @@ const byCode = (code: string): ExportEntry => {
   return e;
 };
 const sizesOf = (code: string): Sizes => ({ ...byCode(code).sizes, evaluated: [] });
-/** The made-up moderate-protein recipes (no protein floor): listed only with Moderate protein on (owner, 22 Dec). */
-const isModerate = (e: ExportEntry): boolean => e.row.protein_floor_g === 0;
+/** The made-up moderate-protein recipes (no protein floor): listed only with Moderate protein on (owner, 22 Dec). A
+ *  pre-training recipe (a fuel band) is never one, whatever its floor: it is listed by its band (owner, 23 Dec). */
+const isModerate = (e: ExportEntry): boolean => e.row.protein_floor_g === 0 && (e.row.fuel ?? null) === null;
+const FUEL_SNACK = 't-fuel-01';
 const HIGH = ENTRIES.filter((e) => !isModerate(e));
 const MODERATE = ENTRIES.filter(isModerate).map((e) => e.code);
 /** The sizes Moderate protein ranks with: the protein floor at 0. */
@@ -314,6 +316,7 @@ describe('search: what it finds', () => {
     const quick = j(await search({ ...BASIC, filters: { readyIn: 15 } }));
     expect(quick.rows.map((r) => r.code).sort()).toEqual([
       't-count-01',
+      FUEL_SNACK,
       't-narrow-01',
       't-rule2-01',
       't-usalt-01',
@@ -379,7 +382,7 @@ describe('search: what it finds', () => {
     const small = j(await search({ ...BASIC, aim: { by: 'kcal', value: 500 }, moderateDg: 100 }));
     expect(small.rows.find((r) => r.code === 't-salty-01')?.pct).toBe(75);
     const want = rank(
-      ENTRIES.filter((e) => e.row.meal !== 'snack' || isModerate(e)).map((e) => ({
+      ENTRIES.filter((e) => e.row.meal !== 'snack' || isModerate(e) || e.code === FUEL_SNACK).map((e) => ({
         row: e.row,
         picked: pickModerate(nofloorOf(e.code), 260, caps) ?? (null as never),
       })),
@@ -406,8 +409,12 @@ describe('search: what it finds', () => {
     const named = j(await search({ ...BASIC, q: 'moderate' }));
     expect(named.rows).toEqual([]);
     expect(named.left_out).toEqual({ diet: 0, allergens: 0, caps: 0, filters: 0 });
-    // The snacks: the high-protein one only.
-    expect(j(await search({ ...BASIC, filters: { meal: 'snack' } })).rows.map((r) => r.code)).toEqual(['t-rule2-01']);
+    // The snacks: the high-protein one, and the pre-training one (listed either way).
+    expect(
+      j(await search({ ...BASIC, filters: { meal: 'snack' } }))
+        .rows.map((r) => r.code)
+        .sort(),
+    ).toEqual([FUEL_SNACK, 't-rule2-01']);
     // Diet, allergies, caps and filters count high-protein recipes only (the moderate dinner is meat, the snack vegan).
     const vegan = j(await search({ diet: 'vegan', allergens: [] }));
     expect(vegan.left_out.diet).toBe(HIGH.filter((e) => e.row.diet !== 'vegan').length);
@@ -425,7 +432,7 @@ describe('search: what it finds', () => {
         .sort(),
     );
     const snk = j(await search({ ...BASIC, moderateDg: 60, filters: { meal: 'snack' } }));
-    expect(snk.rows.map((r) => r.code)).toEqual(['t-modsnack-01']);
+    expect(snk.rows.map((r) => r.code).sort()).toEqual([FUEL_SNACK, 't-modsnack-01']);
     // The high-protein snack was never in this list, so it isn't counted.
     expect(snk.left_out).toEqual({ diet: 0, allergens: 0, caps: 0, filters: 0 });
     expect(
@@ -436,12 +443,32 @@ describe('search: what it finds', () => {
     // Moderate protein on with no share to rank by (no weight, no protein target): the same recipes, sized by the aim.
     const aim = { by: 'kcal', value: 190 } as const;
     const noShare = j(await search({ ...BASIC, moderate: true, aim, filters: { meal: 'snack' } }));
-    expect(noShare.rows.map((r) => [r.code, r.pct])).toEqual([
-      ['t-modsnack-01', pickSize(sizesOf('t-modsnack-01'), aim, { saltCg: 200, satFatDg: null })?.size.pct],
+    expect(noShare.rows.map((r) => [r.code, r.pct]).sort()).toEqual(
+      [FUEL_SNACK, 't-modsnack-01'].map((c) => [
+        c,
+        pickSize(sizesOf(c), aim, { saltCg: 200, satFatDg: null })?.size.pct,
+      ]),
+    );
+    expect(
+      j(await search({ ...BASIC, moderate: false, filters: { meal: 'snack' } }))
+        .rows.map((r) => r.code)
+        .sort(),
+    ).toEqual([FUEL_SNACK, 't-rule2-01']);
+  });
+  it('lists a pre-training snack (a fuel band) with Moderate protein off or on, though it has no protein floor', async () => {
+    seed('imp-a', all(), true);
+    expect(byCode(FUEL_SNACK).row).toMatchObject({ meal: 'snack', protein_floor_g: 0, fuel: 'snack-1-3h' });
+    const off = j(await search({ ...BASIC, filters: { meal: 'snack' } }));
+    expect(off.rows.map((r) => r.code).sort()).toEqual([FUEL_SNACK, 't-rule2-01']);
+    const on = j(await search({ ...BASIC, moderateDg: 60, filters: { meal: 'snack' } }));
+    expect(on.rows.map((r) => r.code).sort()).toEqual([FUEL_SNACK, 't-modsnack-01']);
+    // Found by name either way, and never counted as left out by the switch.
+    expect(j(await search({ ...BASIC, q: 'before training' })).rows.map((r) => r.code)).toEqual([FUEL_SNACK]);
+    expect(j(await search({ ...BASIC, moderate: true, q: 'before training' })).rows.map((r) => r.code)).toEqual([
+      FUEL_SNACK,
     ]);
-    expect(j(await search({ ...BASIC, moderate: false, filters: { meal: 'snack' } })).rows.map((r) => r.code)).toEqual([
-      't-rule2-01',
-    ]);
+    // A fuel band with a floor (the dinner band) changes nothing for a dinner: listed either way, as before.
+    expect(j(await search({ ...BASIC, filters: { meal: 'dinner' } })).rows.map((r) => r.code)).toContain('t-yield-01');
   });
   it('takes a recipe with no protein floor given (null) as high-protein: listed without Moderate protein', async () => {
     seed('imp-a', [{ e: byCode('t-rule2-01'), row: { protein_floor_g: null } }, { e: byCode('t-modsnack-01') }], true);
@@ -490,10 +517,12 @@ describe('search: what it finds', () => {
         .map((e) => e.code)
         .sort(),
     );
-    // The moderate snack is still found with the bad row in the same import.
-    expect(j(await search({ ...BASIC, moderate: true, filters: { meal: 'snack' } })).rows.map((r) => r.code)).toEqual([
-      't-modsnack-01',
-    ]);
+    // The moderate snack (and the pre-training one) still found with the bad row in the same import.
+    expect(
+      j(await search({ ...BASIC, moderate: true, filters: { meal: 'snack' } }))
+        .rows.map((r) => r.code)
+        .sort(),
+    ).toEqual([FUEL_SNACK, 't-modsnack-01']);
   });
   it(`returns at most ${SEARCH_ROWS} recipes, and how many matched`, async () => {
     const many = Array.from({ length: 64 }, (_, i) => {

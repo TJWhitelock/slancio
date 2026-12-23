@@ -32,8 +32,9 @@ type Doc = Record<string, unknown> & {
 const FILE = join(import.meta.dirname, '..', 'recipes', 'export', 'made-up-export.json');
 const fresh = (): Doc => ({ ...JSON.parse(readFileSync(FILE, 'utf8')), cofid_sha256: 'ab'.repeat(32) });
 const N = fresh().recipes.length;
-/** How many a search lists with Moderate protein off: every recipe but the moderate ones (no protein floor). */
-const LISTED = fresh().recipes.filter((e) => e.row.protein_floor_g !== 0).length;
+/** How many a search lists with Moderate protein off: every recipe but the moderate ones (no protein floor and no
+ *  pre-training band). */
+const LISTED = fresh().recipes.filter((e) => e.row.protein_floor_g !== 0 || e.row.fuel !== null).length;
 
 /** Runs literal SQL on the test database, as the D1 HTTP API does on the real one. Records each statement. */
 const ran: string[] = [];

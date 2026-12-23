@@ -42,7 +42,11 @@ The import refuses the whole file on any problem, and then writes nothing. It re
 - any missing or extra field, and any length, value or number outside its allowed range;
 - an export from any tool version but `14`;
 - an entry without `tags` ("Also leave out") on its row and page, or with tags outside `pork`, `beef`, `alcohol`,
-  `allium` or different between the two;
+  `allium`, out of that order, or different between the two;
+- an entry without `cuisine`, `family` and `fuel` on its row and page (`fuel` is `null` when the recipe isn't for
+  before training), with a value off the kitchen's lists (`src/shared/recipes/browse.ts`), different between the two,
+  a family that isn't one of its meal's, a snack band on anything but a `pre-training` snack, a `pre-training` snack
+  with no band, or the meal band (`meal-3-4h`) on a snack;
 - a code over 16 characters, one that fails the app's id rule, one used twice, or one that is a Worker route name
   (`status`, `search`);
 - `<` or `>`, or a control character, in any text;
