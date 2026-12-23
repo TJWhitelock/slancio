@@ -28,7 +28,7 @@ import {
 import * as A from '../lib/actions.ts';
 import { Empty, FormError, Input, RadioGrid, RowLink, SaveOnLeave } from '../components/ui.tsx';
 import { DayStrip } from '../components/TopBar.tsx';
-import { BarChart, GHOST_WEEKS, Ghost, LineChart, NumberTiles, type NumTile } from '../components/Charts.tsx';
+import { BarChart, EmptyChart, Ghost, LineChart, NumberTiles, type NumTile } from '../components/Charts.tsx';
 import { NavBar } from '../components/NavBar.tsx';
 import { Plus } from '../components/icons.tsx';
 import { InfoButton } from '../components/sheets/about.tsx';
@@ -77,14 +77,11 @@ export function Spark({ pts }: { pts: number[] }): ReactNode {
   );
 }
 
-/** Made-up points for the faint example a new person sees: a weight trend easing down, nobody's real data. */
-const GHOST_WEIGHT = [68.6, 68.5, 68.6, 68.3, 68.2, 68.2, 67.9, 67.8, 67.8, 67.6].map((y, x) => ({ x: x * 3, y }));
-
-/** Before anything is logged (review L8): faint example charts, one kind line and one action, not a page of empty boxes. */
+/** Before anything is logged (review L8): empty axes (readiness P12), one kind line and one action, not a page of
+ *  empty boxes. */
 function FirstWeek(): ReactNode {
   // Progress is about today: the plan in effect today (I-int r3), never another day's.
-  const s = planOn(today()).settings,
-    tr = s.track;
+  const s = planOn(today()).settings;
   return (
     <>
       {s.goal ? (
@@ -107,17 +104,7 @@ function FirstWeek(): ReactNode {
               </button>
             }
           >
-            {tr.weight ? (
-              <LineChart
-                label="Example"
-                series={[{ pts: GHOST_WEIGHT }]}
-                unit={weightAxis('kg').unit}
-                fmtX={() => ''}
-                minSpan={2}
-              />
-            ) : (
-              <BarChart label="Example" items={GHOST_WEEKS} unit="" />
-            )}
+            <EmptyChart />
           </Ghost>
         </div>
       </section>

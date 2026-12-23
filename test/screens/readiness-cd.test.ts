@@ -287,7 +287,7 @@ describe('P3: one way to write study time on Study and You', () => {
   });
 });
 
-describe('P11: no festive line on a first day\'s Start here', () => {
+describe("P11: no festive line on a first day's Start here", () => {
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -306,5 +306,22 @@ describe('P11: no festive line on a first day\'s Start here', () => {
       c.settings.start = '2026-12-21';
     });
     expect(html('Hero', { d: '2026-12-22', rec: {}, hhmm: '10:00', subj: null })).toContain('3 days to Christmas');
+  });
+});
+
+describe('P12: Trends with nothing logged', () => {
+  it('draws empty axes: no made-up line or bars, no numbers', () => {
+    const docs = useDocs;
+    for (const weight of [true, false]) {
+      docs({}, (c) => {
+        c.settings.track.weight = weight;
+      });
+      setUi({ tab: 'you', settings: true, morePage: 'trends' });
+      const h = html('More'),
+        art = h.slice(h.indexOf('class="sampleart"'), h.indexOf('</div>', h.indexOf('class="sampleart"')));
+      expect(h, String(weight)).toContain('Nothing to chart yet');
+      expect(art, String(weight)).toContain('<svg');
+      expect(art, String(weight)).not.toMatch(/<polyline|<path|<rect|<text/);
+    }
   });
 });

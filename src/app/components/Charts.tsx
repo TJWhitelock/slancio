@@ -469,8 +469,16 @@ export function Ghost({
   );
 }
 
-/** Made-up weekly figures for the faint examples: a gentle rise, nobody's real data. */
-export const GHOST_WEEKS = ['1', '2', '3', '4', '5', '6', '7', '8'].map((l, i) => ({
-  l,
-  v: [3, 4, 3.5, 5, 4.5, 5.5, 5, 6][i] ?? 0,
-}));
+/** The axes of a chart with nothing on them, for an empty state (readiness P12: no made-up line or figures). */
+export function EmptyChart(): ReactNode {
+  return (
+    <div className="chart">
+      <svg viewBox={`0 0 ${VW} ${VH}`} aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => {
+          const y = PT + ((VH - PT - PB) * i) / 3;
+          return <line key={i} x1={PL} x2={VW - PR} y1={y} y2={y} stroke="var(--line)" strokeWidth="1" />;
+        })}
+      </svg>
+    </div>
+  );
+}

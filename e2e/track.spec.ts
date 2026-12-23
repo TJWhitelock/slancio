@@ -170,8 +170,8 @@ test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring wit
   await page.locator('.daynav .dayb').first().click();
   expect(await ringKey(page)).toEqual(['Plan']);
   await page.getByRole('button', { name: 'Back to today' }).click();
-  // Nothing logged yet: Progress shows a faint example of a chart and one line, not a page of empty charts; with
-  // weigh-ins off, the example is a bar chart and there is no weigh-in button.
+  // Nothing logged yet: Progress shows empty axes (readiness P12) and one line, not a page of empty charts; with
+  // weigh-ins off there is no weigh-in button.
   await toTrends(page);
   await expect(page.getByRole('heading', { name: 'Nothing to chart yet' })).toBeVisible();
   await expect(page.locator('#app .sample .chart')).toBeVisible();
