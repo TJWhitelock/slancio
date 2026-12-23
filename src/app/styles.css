@@ -1010,6 +1010,14 @@ h2.over,.card.hero h2.over{font-family:var(--body);font-size:var(--t-over);line-
   .rowb:has(> .lead) > .val{padding-left:calc(24px + var(--s3))}
   .rowb:has(> .lead > .itile) > .val{padding-left:calc(30px + var(--s3))}
 }
+/* Settings' rows (readiness R13): a value too long to sit on one line beside the title goes under it, as in a narrow
+   list, row by row. The chevron keeps to the right, centred. Narrower, every value goes under (above). */
+@container (min-width:17em){
+  .rowb.hub:has(> .val){flex-wrap:wrap;row-gap:0;padding-right:calc(20px + var(--s3))}
+  .rowb.hub > .lbl{flex:1 0 auto;min-width:0}
+  .rowb.hub > .val{max-width:none;padding-left:calc(30px + var(--s3));text-align:left}
+  .rowb.hub:has(> .val) > svg.ic{position:absolute;right:0;top:50%;transform:translateY(-50%)}
+}
 /* The schedule in a narrow list: the time goes on its own line above the title, so titles keep whole words. */
 @container (max-width:17em){
   .timeline > .row:has(> .at),.timeline .rowbtn:has(> .at){flex-wrap:wrap;row-gap:0}

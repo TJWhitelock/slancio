@@ -67,6 +67,7 @@ function PageRow(p: { k: string; icon: ReactNode; value?: string; title?: string
       lead={<Tile>{icon}</Tile>}
       value={value || undefined}
       chevron
+      className="hub"
       opener={p.opener ?? `page-${k}`}
       onClick={() => go('more', k)}
     />
