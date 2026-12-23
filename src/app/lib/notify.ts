@@ -140,7 +140,13 @@ export function support(): 'ok' | 'unsupported' | 'install' {
   return iOS() && !fromHome() ? 'install' : 'unsupported';
 }
 
-async function call(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<Response> {
+/** `keepalive`: carried on if the page is left (signing out). */
+async function call(
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  body?: unknown,
+  keepalive = false,
+): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (method !== 'GET') {
     headers['X-Slancio-Account'] = account;
@@ -152,6 +158,7 @@ async function call(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, bod
     cache: 'no-store',
     redirect: 'manual',
     headers,
+    ...(keepalive ? { keepalive } : {}),
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 }
@@ -437,12 +444,19 @@ export async function refreshReminders(): Promise<void> {
   }
 }
 
-/** On signing out: stop this phone's reminders, so the next person to use it doesn't get them. */
+/** On signing out: stop this phone's reminders, so the next person to use it doesn't get them. The browser stops them
+ *  first, so none can arrive even if the site is slow or can't be told; then the site forgets this phone (kept alive
+ *  through leaving for the sign-out page). Notifications still showing are closed. */
 export async function forgetThisPhone(): Promise<void> {
   try {
     if (support() !== 'ok') return;
-    const sub = await (await registration())?.pushManager.getSubscription();
-    if (sub) await drop(sub);
+    const r = await registration(),
+      sub = await r?.pushManager.getSubscription();
+    for (const n of (await r?.getNotifications?.()) ?? []) n.close();
+    if (!sub) return;
+    const endpoint = sub.endpoint;
+    await sub.unsubscribe().catch(() => false);
+    await call('DELETE', '/api/push', { endpoint }, true).catch(() => undefined);
   } catch {
     /* signing out carries on regardless */
   }
