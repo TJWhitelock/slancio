@@ -72,6 +72,9 @@ export const LIST_WORDS = {
   forAsWritten: 'For one portion, as written',
   any: 'Any',
   show: (n: number): string => `Show ${n}`,
+  // The list stops at its most (the Worker's 50): how many of the matches are shown.
+  capped: (shown: number, matched: number): string =>
+    `${shown} of ${matched} shown. Narrow your filters to see the rest.`,
 } as const;
 
 /** A nutrient's name in the Filters sheet and in "… not known". */

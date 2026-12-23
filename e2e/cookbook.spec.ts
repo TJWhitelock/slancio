@@ -233,3 +233,34 @@ test('the screen stays on while a recipe is open, and is let go on leaving it', 
   await expect.poll(wl).toBe('on,off');
   await page.context().close();
 });
+
+test('a list that stops at its most says how many are shown', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookrxe@example.com' });
+  // The Worker's answer for more made-up recipes than one list holds.
+  await page.route('**/api/recipes/search', (r) =>
+    r.fulfill({
+      json: {
+        live: true,
+        import_id: 'imp-made-up',
+        rows: Array.from({ length: 50 }, (_, i) => ({
+          code: `t-many-${i}`,
+          name: `Made-up bowl ${i + 1}`,
+          meal: 'dinner',
+          diet: 'vegan',
+          minutes: 10,
+          kcal: 700,
+          protein: 40,
+          pct: 100,
+        })),
+        matched: 62,
+        left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 },
+      },
+    }),
+  );
+  await toRecipes(page);
+  await expect(rows(page)).toHaveCount(50);
+  await expect(page.getByText('50 of 62 shown. Narrow your filters to see the rest.')).toBeVisible();
+  await page.context().close();
+});

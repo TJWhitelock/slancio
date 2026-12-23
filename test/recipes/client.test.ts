@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { cfg } from '../../src/app/lib/docs.ts';
 import {
+  cappedLine,
   defaultMeal,
   dietLine,
   dietMost,
@@ -196,6 +197,23 @@ describe('the answer and its words', () => {
     expect(dietLine('vegetarian', ['peanuts', 'milk'])).toBe('Vegetarian, no peanuts, no milk.');
     expect(dietLine('any', ['sesame'])).toBe('No sesame.');
     expect(dietLine('vegan', [])).toBe('Vegan.');
+  });
+});
+
+describe('a list that stops at its most', () => {
+  it('says how many are shown of how many matched, and nothing when all are shown', () => {
+    const row = parseAnswer({
+      rows: [{ code: 'c1', name: 'A made-up bowl', meal: 'dinner', minutes: 10, kcal: 500, protein: 30 }],
+      matched: 1,
+    })?.rows[0] as ListRow;
+    const a = (n: number, matched: number) => ({
+      rows: Array.from({ length: n }, () => row),
+      matched,
+      left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 },
+    });
+    expect(cappedLine(a(50, 62))).toBe('50 of 62 shown. Narrow your filters to see the rest.');
+    expect(cappedLine(a(50, 50))).toBeNull();
+    expect(cappedLine(a(3, 3))).toBeNull();
   });
 });
 

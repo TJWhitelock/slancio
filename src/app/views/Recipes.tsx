@@ -13,6 +13,7 @@ import { cfg } from '../lib/docs.ts';
 import {
   aimNow,
   caloriesOn,
+  cappedLine,
   dietLine,
   dietMost,
   type FilterNutrient,
@@ -230,6 +231,7 @@ export function RecipesPage(): ReactNode {
                   </li>
                 ))}
               </ul>
+              {cappedLine(a) ? <small className="foot">{cappedLine(a)}</small> : null}
               <small className="foot">
                 {asWritten ? LIST_WORDS.footerAsWritten : LIST_WORDS.footer(MEAL_WORDS[meal])}
               </small>

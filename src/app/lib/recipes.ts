@@ -232,6 +232,9 @@ export function dietMost(a: SearchAnswer | null): { out: number; total: number; 
     total = out + a.left_out.caps + a.left_out.filters + a.matched;
   return total > 0 && out * 2 > total ? { out, total, left: total - out } : null;
 }
+/** The list stops at the Worker's most, with more matched: "50 of 62 shown. Narrow your filters to see the rest." */
+export const cappedLine = (a: SearchAnswer): string | null =>
+  a.rows.length < a.matched ? LIST_WORDS.capped(a.rows.length, a.matched) : null;
 /** "Vegetarian, no peanuts, no milk." */
 export function dietLine(diet: Diet, allergens: readonly Allergen[]): string {
   const parts = [
