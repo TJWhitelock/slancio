@@ -515,3 +515,21 @@ test('cooking: the step is read out as it moves on; ticks go at midnight with th
   await expect(page.getByText('Step 1 of 4')).toBeVisible();
   await page.context().close();
 });
+
+test('320 px, 200% text: the search box’s placeholder fits', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookrxl@example.com', width: 320, big: true });
+  await toRecipes(page);
+  const box = page.getByRole('searchbox', { name: 'Search recipes' });
+  const fits = await box.evaluate((el: HTMLInputElement) => {
+    const st = getComputedStyle(el),
+      c = document.createElement('canvas').getContext('2d');
+    if (!c) return false;
+    c.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+    const room = el.clientWidth - Number.parseFloat(st.paddingLeft) - Number.parseFloat(st.paddingRight);
+    return c.measureText(el.placeholder).width <= room;
+  });
+  expect(fits).toBe(true);
+  await page.context().close();
+});

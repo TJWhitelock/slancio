@@ -50,6 +50,8 @@ export const FILTER_WORDS = {
 export const LIST_WORDS = {
   title: 'Recipes',
   search: 'Search recipes',
+  // The box's placeholder: the app's own "Search", which fits at 320 px with 200% text (its name stays "Search recipes").
+  searchShort: 'Search',
   filters: (n: number): string => (n ? `Filters · ${n}` : 'Filters'),
   sized: (n: number): string => `${n} ${n === 1 ? 'recipe' : 'recipes'} · sized for you`,
   footer: (meal: string): string => `Figures are for your ${meal} portion. Allergens: check each recipe.`,

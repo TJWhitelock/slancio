@@ -222,7 +222,7 @@ export function RecipesPage(): ReactNode {
         <input
           type="search"
           aria-label={LIST_WORDS.search}
-          placeholder={LIST_WORDS.search}
+          placeholder={LIST_WORDS.searchShort}
           autoComplete="off"
           enterKeyHint="search"
           maxLength={60}
