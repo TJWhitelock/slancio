@@ -17,6 +17,8 @@ import {
   dietMost,
   type FilterNutrient,
   filterCount,
+  keepList,
+  keptList,
   type ListFilters,
   listFilters,
   listQuery,
@@ -73,14 +75,16 @@ export function RecipesPage(): ReactNode {
     kcalOn = caloriesOn(),
     meal = body.filters.meal,
     asWritten = aimNow(meal).by === 'none';
-  const [res, setRes] = useState<SearchResult | null>(null),
-    [busy, setBusy] = useState(true),
+  // Back from a recipe: the list as it was, drawn at once (so it comes back where it was scrolled to), not asked again.
+  const [res, setRes] = useState<SearchResult | null>(() => keptList(key)),
+    [busy, setBusy] = useState(() => keptList(key) === null),
     [tries, setTries] = useState(0),
     [text, setText] = useState(q),
-    shownFor = useRef('');
+    shownFor = useRef(keptList(key) ? key : '');
   // Each change asks again (words after a short pause); what was found stays on screen until the answer comes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `tries` asks again with the same body (Try again)
   useEffect(() => {
+    if (shownFor.current === key && !tries) return undefined;
     const stop = new AbortController();
     setBusy(true);
     const t = setTimeout(
@@ -88,6 +92,7 @@ export function RecipesPage(): ReactNode {
         const r = await searchRecipes(JSON.parse(key) as typeof body, stop.signal);
         if (stop.signal.aborted) return;
         shownFor.current = key;
+        keepList(key, r);
         // "Another snack" (PR 8): a meal whose recipes are all at their largest size is remembered on this phone.
         if (r.k === 'ok') noteLargest(JSON.parse(key) as typeof body, r.a);
         setRes(r);

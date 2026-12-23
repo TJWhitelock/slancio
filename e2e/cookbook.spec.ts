@@ -140,3 +140,39 @@ test('320 px, 200% text, six eating times: nothing in the Log it sheet draws ove
   await page.screenshot({ path: 'test-results/cookbook-1-logit-320-200.png' });
   await page.context().close();
 });
+
+test('Back from a recipe: the list is still there, where it was scrolled to, with the focus on the recipe opened', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookrxb@example.com', height: 420 });
+  await toRecipes(page);
+  const last = rows(page).last();
+  await last.scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const y = await page.evaluate(() => window.scrollY);
+  expect(y).toBeGreaterThan(100);
+  const name = (await last.locator('.what').textContent()) ?? '';
+  await last.getByRole('button').click();
+  await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
+  let asked = 0;
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/recipes/search')) asked++;
+  });
+  // The app's own back arrow, then the phone's Back.
+  await page.getByRole('button', { name: /^Back to/ }).click();
+  await expect(h1(page, 'Recipes')).toBeVisible();
+  await expect(page.getByText('Loading recipes…')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
+  await expect(last.getByRole('button')).toBeFocused();
+  await last.getByRole('button').click();
+  await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(h1(page, 'Recipes')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
+  await page.waitForTimeout(500);
+  expect(asked).toBe(0);
+  await page.context().close();
+});

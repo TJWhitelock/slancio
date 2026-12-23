@@ -288,6 +288,17 @@ export async function searchRecipes(body: SearchBody, signal?: AbortSignal): Pro
   }
 }
 
+/** The last list found, by what it asked for: Back from a recipe draws it again at once, where it was scrolled to,
+ *  without asking again (for 15 minutes; any change to what is asked for asks again). */
+let lastList: { key: string; res: SearchResult; at: number } | null = null;
+const KEEP_LIST_MS = 15 * 60_000;
+export function keptList(key: string, now = Date.now()): SearchResult | null {
+  return lastList && lastList.key === key && now - lastList.at < KEEP_LIST_MS ? lastList.res : null;
+}
+export function keepList(key: string, res: SearchResult, now = Date.now()): void {
+  if (res.k === 'ok') lastList = { key, res, at: now };
+}
+
 // --- the list's own state, shared by the page and its Filters sheet -------------------------------------------------
 
 let filters: ListFilters | null = null,

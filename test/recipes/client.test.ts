@@ -8,6 +8,8 @@ import {
   dietLine,
   dietMost,
   filterCount,
+  keepList,
+  keptList,
   type ListFilters,
   type ListRow,
   noFilters,
@@ -194,6 +196,23 @@ describe('the answer and its words', () => {
     expect(dietLine('vegetarian', ['peanuts', 'milk'])).toBe('Vegetarian, no peanuts, no milk.');
     expect(dietLine('any', ['sesame'])).toBe('No sesame.');
     expect(dietLine('vegan', [])).toBe('Vegan.');
+  });
+});
+
+describe('the list kept for Back', () => {
+  it('is the last list found, for the same question only, for 15 minutes; a problem is never kept', () => {
+    const ok = {
+      k: 'ok' as const,
+      a: { rows: [], matched: 0, left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 } },
+      live: true,
+    };
+    keepList('a', ok, 1000);
+    expect(keptList('a', 1000)).toBe(ok);
+    expect(keptList('b', 1000)).toBeNull();
+    expect(keptList('a', 1000 + 15 * 60_000 - 1)).toBe(ok);
+    expect(keptList('a', 1000 + 15 * 60_000)).toBeNull();
+    keepList('a', { k: 'offline' }, 2000);
+    expect(keptList('a', 2000)).toBe(ok);
   });
 });
 
