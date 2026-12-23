@@ -1268,11 +1268,13 @@ export function ledgerJudge(now: string = today()): Judge {
   };
 }
 
-/** The plan's first day: its start, or the first day anything was logged when that is earlier (a start moved later
+/** The plan's first day: its start, or the first day anything (but a practice paper) was logged when that is earlier (a start moved later
  *  keeps the days logged before it). */
 export function firstDay(): string {
-  const start = cfg().settings.start || today();
-  return earlier(allDays()[0] ?? start, start);
+  const start = cfg().settings.start || today(),
+    // A day holding only practice papers (study round two) doesn't count: a paper can be dated long before the plan.
+    logged = allDays().find((d) => Object.keys(readDay(d)).some((k) => k !== 'pp'));
+  return earlier(logged ?? start, start);
 }
 /** Whether a day page (Exercise or Diet on a day other than today) shows: a day the plan covers, that tracked its
  *  area or tracks it now; Diet only for a day gone by, as food is logged on the day or after it (L1 r2 #1). Today is
