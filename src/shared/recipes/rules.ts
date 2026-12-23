@@ -320,7 +320,7 @@ export function sizeMatches(size: Size, filters: readonly NutrientFilter[] = [])
 // --- ranking -------------------------------------------------------------------------------------------------------
 
 export interface Ranked {
-  /** `fuel`: a pre-training recipe, ranked by the calorie aim whatever the protein mode (fuelAim). */
+  /** `fuel`: a pre-training recipe, ranked by the calorie aim when there is one (fuelAim), else like the rest. */
   row: Pick<RecipeRow, 'code'> & Partial<Pick<RecipeRow, 'fuel'>>;
   picked: Picked;
 }
@@ -374,19 +374,10 @@ export function rank<T extends Ranked>(
   const moderate = sw.moderateProtein && moderateDg !== null,
     satFat = !moderate && sw.lowerSatFat && aim.by !== 'kcal';
   type Mode = 'moderate' | 'satfat' | 'kcal' | 'protein' | 'none';
-  // A pre-training recipe: by the calorie aim, else lower saturated fat first when that is on, else as it comes.
+  // A pre-training recipe is sized by the calorie aim (fuelAim), so it is ranked by it too; with calories off it is
+  // sized as written, and ranked by the same yardstick as the rest, so like is compared with like.
   const mode = (x: T): Mode =>
-    x.row.fuel
-      ? aim.by === 'kcal'
-        ? 'kcal'
-        : sw.lowerSatFat
-          ? 'satfat'
-          : 'none'
-      : moderate
-        ? 'moderate'
-        : satFat
-          ? 'satfat'
-          : aim.by;
+    x.row.fuel && aim.by === 'kcal' ? 'kcal' : moderate ? 'moderate' : satFat ? 'satfat' : aim.by;
   const key = (x: T, m: Mode): number => {
     const s = x.picked.size;
     if (m === 'moderate') return Math.abs(dg(s.protein ?? 0) - (moderateDg as number));

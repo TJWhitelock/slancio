@@ -284,9 +284,28 @@ describe('ranking without Moderate protein', () => {
     const band = (r: typeof mixed) => r.findIndex((x) => x.row.code === 'zfuel');
     expect(band(off)).toBeLessThanOrEqual(1);
     expect(band(mod)).toBeLessThanOrEqual(1);
-    // A protein aim (calories off): no protein ranking for it; it sits in the first band.
-    const prot = rank(mixed, { by: 'protein', value: 90 }, NO_SWITCHES, null, { seed: 's', seen: new Set() });
-    expect(band(prot)).toBe(0);
+  });
+
+  it('with calories off a pre-training recipe is ranked by the same yardstick as the rest, not always first', () => {
+    const one = items.find((x) => x.row.code === 'pouch') as (typeof items)[number];
+    // The same recipe and code, as a pre-training recipe or not: it lands in the same place (like with like).
+    const fuel = { ...one, row: { code: 'zcopy', fuel: 'meal-3-4h' as const } };
+    const plain = { ...one, row: { code: 'zcopy' } };
+    const fair = { seed: 's', seen: new Set<string>() };
+    const at = (r: { row: { code: string } }[]) => r.findIndex((x) => x.row.code === 'zcopy');
+    for (const [aim, sw, share] of [
+      [{ by: 'protein', value: 90 }, NO_SWITCHES, null],
+      [{ by: 'protein', value: 5 }, NO_SWITCHES, null],
+      [{ by: 'protein', value: 30 }, { ...NO_SWITCHES, moderateProtein: true }, 120],
+      [{ by: 'protein', value: 30 }, { ...NO_SWITCHES, moderateProtein: true, lowerSatFat: true }, 120],
+      [{ by: 'none' }, { ...NO_SWITCHES, lowerSatFat: true }, null],
+    ] as const)
+      expect(at(rank([...items, fuel], aim, sw, share, fair)), JSON.stringify([aim, sw])).toBe(
+        at(rank([...items, plain], aim, sw, share, fair)),
+      );
+    // A protein aim far above every size: the pre-training copy (the pouch's size) isn't put first.
+    const far = rank([...items, fuel], { by: 'protein', value: 90 }, NO_SWITCHES, null, fair);
+    expect(at(far)).toBeGreaterThan(0);
   });
 
   it("the person's own order does not keep sibling codes together (one batch's codes stay spread out)", () => {
