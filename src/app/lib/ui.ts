@@ -478,11 +478,11 @@ export function parseHash(hash: string): Route | null {
   // The You tab, on Progress or the Logbook; and You's pages (Phase L1). The Progress tab went: its address opens You,
   // its week and trends their pages. #more/you and #more/logbook were You and the Logbook as Settings pages.
   if (h === 'you' || h === 'progress' || h === 'more/you') return youTab('progress');
-  if (h === 'more/logbook') return youTab('progress');
+  if (h === 'more/logbook') return youTab('activity');
   const you = /^(?:you|progress)\/([a-z]+)$/.exec(h)?.[1];
-  // History (#you/history, 14 Dec) is the old Activity; the Logbook went, so its address opens Progress.
-  if (you === 'history' || you === 'activity') return youTab('activity');
-  if (you === 'logbook') return youTab('progress');
+  // History (#you/history, 14 Dec) is the old Activity; the Logbook went, and its address opens History too
+  // (readiness P13).
+  if (you === 'history' || you === 'activity' || you === 'logbook') return youTab('activity');
   if (you) return YOU_PAGES.includes(you) ? { settings: true, morePage: you } : null;
   const tab = tabNamed(h);
   if (tab === 'you') return youTab('progress');
