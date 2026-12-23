@@ -50,7 +50,6 @@ const PAGES: Record<string, readonly [heading: string, tab?: string]> = {
   '#more/notify': ['Notification settings'],
   '#more/data': ['Export and delete'],
   '#more/privacy': ['Privacy'],
-  '#more/health': ['Health answers'],
   '#more/guide': ['The plan in one page'],
   '#more/appearance': ['Appearance'],
   '#more/units': ['Units'],
