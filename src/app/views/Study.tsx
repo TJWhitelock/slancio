@@ -2,16 +2,16 @@
 // each study plan's card with its progress in its own unit, its exams and what isn't planned yet, today's study with a
 // way to log time, hours by week (all plans or one, over a range) and hours by subject. Study tracks time, not content.
 import { useEffect, useState, type ReactNode } from 'react';
-import { addD, dayFull, dayName, dow, fmtD, hm, today, wkStart } from '../../shared/model/dates.ts';
+import { addD, dayFull, dayName, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
 import { MAX_PLANS, type StudyPlan } from '../../shared/model/studyplans.ts';
 import { bySubject, papers, studyOn } from '../lib/study.ts';
 import { freedStudy } from '../lib/plan.ts';
 import { taperOffer } from '../lib/taperoffer.ts';
-import { shortHm } from '../lib/words.ts';
 import { allDays, readDay } from '../lib/docs.ts';
 import { plansOn, planWeekTargets } from '../lib/studyplans.ts';
 import {
   examsToday,
+  fig,
   quietUntil,
   hoursByWeek,
   paceFor,
@@ -221,7 +221,7 @@ function Plans(): ReactNode {
         ) : null}
       </ul>
       {freed > 0 ? (
-        <small className="foot num">{shortHm(freed)} more study this week, with one gym session fewer.</small>
+        <small className="foot num">{fig(freed)} more study this week, with one gym session fewer.</small>
       ) : null}
       <TaperOfferCard />
     </section>
@@ -301,7 +301,7 @@ function HoursByWeek(): ReactNode {
     <section className="tsec" aria-labelledby="sh-h">
       <div className="secth">
         <h2 id="sh-h">Hours by week</h2>
-        {target ? <span className="cnt num">Target {hm(target * 60)}</span> : null}
+        {target ? <span className="cnt num">Target {fig(target * 60)}</span> : null}
       </div>
       <div className="surf">
         <RadioGrid
@@ -326,7 +326,7 @@ function HoursByWeek(): ReactNode {
           items={items}
           unit=" h"
           target={target}
-          fmt={(v) => hm(v * 60)}
+          fmt={(v) => fig(v * 60)}
         />
       </div>
     </section>
@@ -349,12 +349,12 @@ function ThisWeek(): ReactNode {
       <div className="secth">
         <h2 id="sw-h">This week</h2>
         <span className="cnt num">
-          {hm(st.study)} of {hm(target)}
+          {fig(st.study)} of {fig(target)}
         </span>
       </div>
       <div className="surf">
         <p className="pwline num">
-          {st.study >= target ? 'Done for the week' : need ? `Need ${hm(need)} a day to get there` : 'No days left'}
+          {st.study >= target ? 'Done for the week' : need ? `Need ${fig(need)} a day to get there` : 'No days left'}
         </p>
         {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
         <ol className="sweek" role="list">
@@ -369,7 +369,7 @@ function ThisWeek(): ReactNode {
                   {dayName(dow(d)).slice(0, 1)}
                 </span>
                 <span className="sr">
-                  {dayFull(dow(d))}: {m ? hm(m) : d > t ? 'still to come' : 'none'}
+                  {dayFull(dow(d))}: {m ? fig(m) : d > t ? 'still to come' : 'none'}
                 </span>
               </li>
             );
@@ -399,7 +399,7 @@ function Recent(): ReactNode {
             <span className="lbl">
               <span className="what">{fmtD(d)}</span>
             </span>
-            <span className="val num">{hm(studyOn(d))}</span>
+            <span className="val num">{fig(studyOn(d))}</span>
           </li>
         ))}
       </ul>
@@ -496,7 +496,7 @@ export function Study(): ReactNode {
                 <li key={x.sub}>
                   <span className="lbl">
                     <span>{x.sub || 'No subject'}</span>
-                    <b className="num">{hm(x.m)}</b>
+                    <b className="num">{fig(x.m)}</b>
                   </span>
                   <Bar v={x.m} t={subMax} ok={false} />
                 </li>

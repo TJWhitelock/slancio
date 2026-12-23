@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { cfg, _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
@@ -257,5 +257,21 @@ describe('P2: calories read the same everywhere, with a comma', () => {
     await load('views/Food.tsx', 'Food');
     setUi({ tab: 'food' });
     expect(html('Food')).toContain('of 2,750 kcal');
+  });
+});
+
+describe('P3: one way to write study time on Study and You', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  it('"1 h 05", as You and the study figures say it, never "1 h 5 min"', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-17T10:00:00'));
+    useDocs({ '2026-11-16': { t: { s: { k: 'study', m: 65, l: 'Study', s: '19:30', e: '20:35' } } } });
+    await load('views/Study.tsx', 'Study');
+    setUi({ tab: 'study', date: '2026-11-17' });
+    const h = html('Study');
+    expect(h).toContain('1 h 05');
+    expect(h).not.toMatch(/\d h \d+ min/);
   });
 });
