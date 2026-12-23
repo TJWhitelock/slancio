@@ -167,8 +167,7 @@ export function Done({ g, d }: { g: GymLog; d: string }): ReactNode {
       </section>
       {W?.lower ? null : (
         <p className="callout">
-          Optional finisher for your heart: 10 minutes of incline walking or the bike. Add the minutes to brisk minutes
-          on Today.
+          Optional finisher: 10 minutes of incline walking or the bike. Add the minutes to brisk minutes on Today.
         </p>
       )}
       <button type="button" className="btn wide" onClick={() => go('today')}>
