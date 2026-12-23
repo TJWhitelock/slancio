@@ -2085,6 +2085,8 @@ export function quickDiet(d: DietDraft): DietDraft {
     ...d,
     food: 'mfp',
     targets: 'calc',
+    // The sessions a week Exercise planned, as the full pages follow them (DietStep), so a change there carries on.
+    sessions: planSessions()?.s ?? d.sessions,
     pace: d.pace && paces.includes(d.pace) ? d.pace : (paces[0] ?? null),
   };
 }
