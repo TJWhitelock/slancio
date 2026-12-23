@@ -5,7 +5,7 @@
 // rework PR 3, 22 Dec: one of today's meals, the size shown). Opened from a row of the Recipes list, or from a meal's
 // sheet ("See the recipe", a recipe added to a day before PR 3) with the size and portions added; an added recipe opens
 // from this phone's copy when there is no connection.
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useReducer, useRef, useState } from 'react';
 import { today } from '../../shared/model/dates.ts';
 import { slotName } from '../../shared/model/defaults.ts';
 import { LINE_PORTIONS, RECIPE_WORDS } from '../../shared/recipes/words.ts';
@@ -99,11 +99,23 @@ function RecipeShown({ d, v }: { d: RecipeData; v: RecipeView }): ReactNode {
     many = b.portions.length > 1;
   const [i, setI] = useState(() => (v.pct !== undefined && !ps.over ? nearestIndex(ps, v.pct) : ps.at)),
     [portions, setPortions] = useState<1 | 2 | 4>(() => (many && v.portions ? v.portions : 1));
-  // Ticked ingredients and the method's step, kept on this phone for today (UX review, 23 Dec).
-  const [cook, setCookState] = useState<Cooking>(() => cookNow(d.code, today()));
+  // Ticked ingredients and the method's step, kept on this phone for today (UX review, 23 Dec). A page left open past
+  // midnight starts the new day with nothing ticked: the day is read again as it is drawn, and when the phone is back
+  // in view.
+  const day = today(),
+    [held, setHeld] = useState<Cooking & { day: string }>(() => ({ day, ...cookNow(d.code, day) })),
+    cook: Cooking = held.day === day ? held : cookNow(d.code, day),
+    [, seen] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    const back = (): void => {
+      if (document.visibilityState === 'visible') seen();
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, []);
   const keepCook = (c: Cooking): void => {
-    setCookState(c);
-    setCook(d.code, today(), c);
+    setHeld({ day, ...c });
+    setCook(d.code, day, c);
   };
   // Log it's result stays on the bar, with Undo, until the page is left; the focus follows it to Undo and back.
   const done = recipeLogged(d.code, today()),
@@ -249,9 +261,11 @@ function RecipeShown({ d, v }: { d: RecipeData; v: RecipeView }): ReactNode {
       <section className="card" aria-labelledby="rc-method">
         <div className="rcmhead">
           <h3 id="rc-method">{RECIPE_WORDS.method}</h3>
-          {step < r.steps.length ? <small>{RECIPE_WORDS.stepOf(step + 1, r.steps.length)}</small> : null}
+          {/* Read out as it moves on (always there, so a reader hears the change). */}
+          <small aria-live="polite">{step < r.steps.length ? RECIPE_WORDS.stepOf(step + 1, r.steps.length) : ''}</small>
         </div>
-        <ol className="rcmethod">
+        {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+        <ol className="rcmethod" role="list">
           {r.steps.map((t, n) => (
             <li
               key={n}

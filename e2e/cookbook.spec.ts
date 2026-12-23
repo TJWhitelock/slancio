@@ -493,3 +493,25 @@ test('Recent keeps to your diet and allergies: a recipe they leave out is not sh
   await expect(recent.getByRole('button')).toHaveText(['Test bowl, the 2% rule stops it shrinking']);
   await page.context().close();
 });
+
+test('cooking: the step is read out as it moves on; ticks go at midnight with the page still open', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookrxk@example.com' });
+  await toRecipe(page, 'Test bowl, every unit');
+  await expect(page.locator('.rcmethod')).toHaveAttribute('role', 'list');
+  await expect(page.locator('.rcmhead small')).toHaveAttribute('aria-live', 'polite');
+  const ing = page.locator('.rcing [role="checkbox"]');
+  await ing.first().click();
+  await page.locator('.rcmethod [role="checkbox"]').first().click();
+  await expect(page.getByText('Step 2 of 4')).toBeVisible();
+  // Past midnight, the phone back in view: nothing ticked for the new day.
+  await page.clock.setFixedTime(new Date(2026, 11, 17, 0, 5));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(ing.first()).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByText('Step 1 of 4')).toBeVisible();
+  await page.context().close();
+});
