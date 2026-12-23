@@ -444,8 +444,8 @@ function Feed(): ReactNode {
         Loading…
       </p>
     );
-  // Nothing yet: nothing shown (owner, 17 Dec: no placeholder words).
-  if (!f.length) return null;
+  // Nothing yet: one line, as "None yet." elsewhere (readiness R8: a blank page looked broken).
+  if (!f.length) return <p className="empty">No posts yet.</p>;
   // One list, newest first: each post says its own day, so no Today / Earlier headings over them (combined review).
   return (
     <>

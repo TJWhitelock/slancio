@@ -223,7 +223,8 @@ test('deleting your own post: “···” on it, Delete post, gone for you and 
   // Opening the app again sends the card again: the post doesn't come back.
   await b.reload();
   await toFeed(b);
-  // An empty feed shows nothing at all (owner, 17 Dec: no placeholder words).
+  // An empty feed says so in one line (readiness R8).
+  await expect(app(b).getByText('No posts yet.')).toBeVisible();
   await expect(app(b).getByText('Loading…')).toHaveCount(0);
   await expect(app(b).getByText('Can’t reach your account')).toHaveCount(0);
   await expect(app(b).getByRole('article')).toHaveCount(0);
