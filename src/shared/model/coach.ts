@@ -273,6 +273,8 @@ export interface Card {
   /** C7: keeping things as they are is a choice of its own, worded ("Keep it") and shown equal to the others, in place
    *  of "Not now"; it puts the card off as "Not now" does. */
   keep?: string;
+  /** Leftovers batch 1 (AR "Plateau"): the least disruptive choice first, so the Keep choice shows before the others. */
+  keepFirst?: true;
   /** What the message says once accepted, when the kind's usual words don't fit ("Gym days changed"). */
   done?: string;
   /** Home-kit plan (Move up · Stay here): the two ways are the only choices, shown equal, with no "Not now". */
@@ -782,15 +784,27 @@ function stayPut(id: string, sig: string): (s: State) => Accepted | Refused {
 }
 
 /* ---------- stall ---------- */
-/** Sessions with no improvement in reps or load that make a stall (the spec's 3), each measured against the one
- *  before: so a stall needs a session to measure from and 3 more. */
-export const STALL_SESSIONS = 3;
+/** Sessions with no improvement in reps or load that make a stall (AR "Plateau": 4), each measured against the one
+ *  before: so a stall needs a session to measure from and 4 more. */
+export const STALL_SESSIONS = 4;
+/** The same for lots of experience (AR: 6 to 8; the low end). */
+export const STALL_SESSIONS_LOTS = 6;
+/** Of the planned sessions in a stall's span, the share that must have been done for it to count (AR "Plateau"). */
+const STALL_DONE_SHARE = 2 / 3;
 interface Stalled {
   e: Exercise;
   last: Sess;
   w: number;
   /** The weight to go to: about 10% lighter, or the same weight when one step down would be much more than 10%. */
   drop: number;
+}
+/** About 10% under `w`, to a weight the step allows; `w` itself when 10% is less than one step. */
+function tenPercentDown(e: Exercise, w: number): number {
+  const step = smallestStep(e);
+  if (step > w * 0.1) return w;
+  let drop = Math.round((w * 0.9) / step) * step;
+  if (drop >= w) drop = w - step;
+  return Math.round(drop * 100) / 100;
 }
 /** The last day of the latest lighter week (taken or planned) or exam (with the taper on) before today, or ''. A stall
  *  is only counted from sessions after it, so a lift coming back from a lighter week starts a fresh count. */
@@ -806,29 +820,44 @@ function lastBreak(i: CoachInput): string {
   for (let d = addD(i.today, -1); d > out && d >= first; d = addD(d, -1)) if (easedFor(i, d) === d) return d;
   return out;
 }
+/** An exercise's sessions that can make a stall or a hold: after a weight was last accepted and the last lighter week,
+ *  and only the run at the current working weight. Nothing at the top of the range (that is progression). */
+function flatRun(i: CoachInput, e: Exercise, brk: string): Sess[] {
+  const accepted = i.store.next[e.id]?.on ?? '',
+    since = later(accepted, brk),
+    all = sessions(i, e).filter((s) => s.d > since),
+    last = all[all.length - 1];
+  if (!last || last.top <= 0 || atTop(e, last)) return [];
+  let k = all.length;
+  while (k > 0 && all[k - 1]?.top === last.top) k--;
+  return all.slice(k);
+}
+/** At least two-thirds of the planned sessions done from the first to the last day of a run (AR "Plateau"): days with
+ *  any lifting against the weekly target over those days. */
+function doneEnough(i: CoachInput, from: string, to: string): boolean {
+  const planned = (i.cfg.settings.lifts * (diffD(to, from) + 1)) / 7;
+  if (!(planned > 0)) return true;
+  const done = i.days.filter((d) => d >= from && d <= to && liftedOn(i, d)).length;
+  return done >= planned * STALL_DONE_SHARE;
+}
 /**
- * Lifts with no improvement in reps or load for 3 sessions: a session, then 3 more at the same working weight, none of
- * which beats the best before it on total reps. Only sessions after a weight was last accepted and after the last
- * lighter week count, and only the run at the current weight, so a lift building back up after a drop or a lighter
- * week isn't stalled. Not when the top of the range is reached (that is progression), and nothing while the plan
- * holds weights.
+ * Lifts with no improvement in reps or load for 4 sessions (6 for lots of experience): a session, then 4 more at the
+ * same working weight, none of which beats the best before it on total reps, with two-thirds of the planned sessions
+ * done over them. Only sessions after a weight was last accepted and after the last lighter week count, and only the
+ * run at the current weight, so a lift building back up after a drop or a lighter week isn't stalled. Not when the top
+ * of the range is reached (that is progression), and nothing while the plan holds weights.
  */
 function stalled(i: CoachInput): Stalled[] {
   if (holding(i)) return [];
   const out: Stalled[] = [],
-    brk = lastBreak(i);
+    brk = lastBreak(i),
+    n = i.level === 'experienced' ? STALL_SESSIONS_LOTS : STALL_SESSIONS;
   for (const e of exercises(i.cfg)) {
     if (!loaded(e)) continue;
-    const accepted = i.store.next[e.id]?.on ?? '',
-      since = later(accepted, brk),
-      all = sessions(i, e).filter((s) => s.d > since),
-      last = all[all.length - 1];
-    if (!last || last.top <= 0 || atTop(e, last)) continue;
-    let k = all.length;
-    while (k > 0 && all[k - 1]?.top === last.top) k--;
-    const run = all.slice(k);
-    if (run.length < STALL_SESSIONS + 1) continue;
-    const [first, ...rest] = run.slice(-(STALL_SESSIONS + 1)) as [Sess, ...Sess[]];
+    const run = flatRun(i, e, brk),
+      last = run[run.length - 1];
+    if (!last || run.length < n + 1) continue;
+    const [first, ...rest] = run.slice(-(n + 1)) as [Sess, ...Sess[]];
     let best = first.total,
       better = false;
     for (const s of rest)
@@ -836,40 +865,64 @@ function stalled(i: CoachInput): Stalled[] {
         better = true;
         best = s.total;
       }
-    if (better) continue;
-    const step = smallestStep(e),
-      w = last.top;
-    // When 10% is less than one step (a light dumbbell, say), the next weight down is a big drop: rebuild the reps at
-    // the same weight instead.
-    if (step > w * 0.1) {
-      out.push({ e, last, w, drop: w });
-      continue;
-    }
-    let drop = Math.round((w * 0.9) / step) * step;
-    if (drop >= w) drop = w - step;
-    drop = Math.round(drop * 100) / 100;
+    if (better || !doneEnough(i, first.d, last.d)) continue;
+    const w = last.top,
+      drop = tenPercentDown(e, w);
     if (drop > 0) out.push({ e, last, w, drop });
   }
   return out;
 }
-/** No improvement for 3 sessions: drop about 10% and build back up, or rebuild the reps at the same weight. */
+/** The reps of a session's first set at its working weight. */
+const firstReps = (s: Sess): number => s.sets.find((x) => x.w === s.top)?.r ?? 0;
+/** AR "Plateau": first-set reps down by 2 or more at the same weight two sessions running, against the session before
+ *  them. A lift with a stall card gets that card instead. */
+function dropping(i: CoachInput, stuck: ReadonlySet<string>): Stalled[] {
+  if (holding(i)) return [];
+  const out: Stalled[] = [],
+    brk = lastBreak(i);
+  for (const e of exercises(i.cfg)) {
+    if (!loaded(e) || stuck.has(e.id)) continue;
+    const run = flatRun(i, e, brk);
+    if (run.length < 3) continue;
+    const [a, b, c] = run.slice(-3) as [Sess, Sess, Sess];
+    if (firstReps(b) > firstReps(a) - 2 || firstReps(c) > firstReps(a) - 2) continue;
+    const w = c.top,
+      drop = tenPercentDown(e, w);
+    // With no weight a step under it, keeping it is the only choice: no card.
+    if (drop > 0 && drop < w) out.push({ e, last: c, w, drop });
+  }
+  return out;
+}
+/** No improvement for 4 sessions: keep the weight, start the reps again, or drop about 10%, in that order (the least
+ *  disruptive first). A first set 2 or more reps down two sessions running: keep or ease. */
 export function stall(i: CoachInput): Card[] {
-  return show(
-    i,
-    stalled(i).map(({ e, last, w, drop }) => ({
-      id: `stall:${e.id}`,
-      kind: 'stall' as const,
-      title: `${e.n}: a fresh run at it`,
-      body:
-        `${e.n} has stayed at ${kg(w)} for your last three sessions, which happens to everyone. ` +
-        (drop === w
-          ? `The next weight down is a big drop, so stay at ${kg(w)}, start again from ${numWord(e.lo)} reps and ` +
-            'build back up.'
-          : `Drop to ${kg(drop)} (${Math.round(((w - drop) / w) * 100)}% lighter) and build back up from there.`),
-      sig: `${last.d}:${w}`,
-      accept: setNext(e.id, drop),
-    })),
-  );
+  const st = stalled(i),
+    n = i.level === 'experienced' ? STALL_SESSIONS_LOTS : STALL_SESSIONS;
+  const stalls: Card[] = st.map(({ e, last, w, drop }) => ({
+    id: `stall:${e.id}`,
+    kind: 'stall' as const,
+    title: `${e.n}: a fresh run at it`,
+    body: `${e.n} has stayed at ${kg(w)} for your last ${numWord(n)} sessions, which happens to everyone.`,
+    sig: `${last.d}:${w}`,
+    keep: `Keep ${kg(w)}`,
+    keepFirst: true as const,
+    label: 'Start the reps again',
+    done: 'Next time: reps start again',
+    accept: setNext(e.id, w),
+    ...(drop < w ? { alt: { label: `Drop to ${kg(drop)}`, accept: setNext(e.id, drop) } } : {}),
+  }));
+  const holds: Card[] = dropping(i, new Set(st.map((s) => s.e.id))).map(({ e, last, w, drop }) => ({
+    id: `hold:${e.id}`,
+    kind: 'stall' as const,
+    title: `Keep or ease ${e.n}?`,
+    body: `Your first set at ${kg(w)} has been two or more reps down for two sessions running.`,
+    sig: `${last.d}:${w}`,
+    keep: `Keep ${kg(w)}`,
+    keepFirst: true as const,
+    label: `Ease to ${kg(drop)}`,
+    accept: setNext(e.id, drop),
+  }));
+  return show(i, [...stalls, ...holds]);
 }
 
 /* ---------- lighter week ---------- */

@@ -382,9 +382,9 @@ describe('the working weight: the heaviest with at least half the planned sets',
       D(n),
       { squat: [{ w: 70, r: 1 }, ...sets(60, 8, 8, 8)] },
     ];
-    const [card] = stall(input(plan(), log([top(0), top(2), top(4), top(6)]), D(7)));
+    const [card] = stall(input(plan(), log([top(0), top(2), top(4), top(6), top(9)]), D(10)));
     expect(card?.body).toContain('stayed at 60 kg');
-    expect(card?.body).toContain('Drop to 55 kg');
+    expect(card?.alt?.label).toBe('Drop to 55 kg');
   });
   it('any set at the working weight short of the top blocks progression', () => {
     const d = log([
@@ -400,20 +400,22 @@ describe('the working weight: the heaviest with at least half the planned sets',
   });
 });
 
-describe('stall: no better reps or load for 3 sessions', () => {
+describe('stall: no better reps or load for 4 sessions (leftovers batch 1: AR "Plateau")', () => {
   const stuck = log([
     [D(0), { squat: sets(80, 8, 8, 8) }],
     [D(3), { squat: sets(80, 8, 8, 8) }],
     [D(7), { squat: sets(80, 8, 8, 7) }],
     [D(10), { squat: sets(80, 8, 8, 8) }],
+    [D(14), { squat: sets(80, 8, 8, 8) }],
   ]);
-  it('suggests dropping about 10%, to a weight the step allows', () => {
-    const cards = stall(input(plan(), stuck, D(11)));
+  it('offers dropping about 10%, to a weight the step allows', () => {
+    const cards = stall(input(plan(), stuck, D(15)));
     expect(cards.map((c) => c.id)).toEqual(['stall:squat']);
-    expect(cards[0]?.body).toContain('72.5 kg');
-    expect(cards[0]?.body).toMatch(/9% lighter/);
-    const r = accept(cards[0], plan(), emptyStore(), D(11));
-    expect(r.store.next.squat).toEqual({ w: 72.5, on: D(11) });
+    expect(cards[0]?.alt?.label).toBe('Drop to 72.5 kg');
+    if (!cards[0]?.alt) throw new Error('no drop');
+    const r = cards[0].alt.accept({ cfg: plan(), store: emptyStore(), today: D(15), record: keep });
+    if (!r.ok) throw new Error(r.problem);
+    expect(r.store.next.squat).toEqual({ w: 72.5, on: D(15) });
   });
   it('any improvement in reps or load in the three means no stall', () => {
     const better = log([
@@ -421,15 +423,17 @@ describe('stall: no better reps or load for 3 sessions', () => {
       [D(3), { squat: sets(80, 8, 8, 8) }],
       [D(7), { squat: sets(80, 8, 8, 7) }],
       [D(10), { squat: sets(80, 8, 8, 9) }],
+      [D(14), { squat: sets(80, 8, 8, 8) }],
     ]);
-    expect(stall(input(plan(), better, D(11)))).toEqual([]);
+    expect(stall(input(plan(), better, D(15)))).toEqual([]);
     const heavier = log([
       [D(0), { squat: sets(80, 8, 8, 8) }],
       [D(3), { squat: sets(80, 8, 8, 8) }],
       [D(7), { squat: sets(82.5, 6, 6, 6) }],
       [D(10), { squat: sets(80, 8, 8, 8) }],
+      [D(14), { squat: sets(80, 8, 8, 8) }],
     ]);
-    expect(stall(input(plan(), heavier, D(11)))).toEqual([]);
+    expect(stall(input(plan(), heavier, D(15)))).toEqual([]);
   });
   it('a lift at the top of its range is progressing, not stalled', () => {
     const top = log([
@@ -441,20 +445,22 @@ describe('stall: no better reps or load for 3 sessions', () => {
     expect(stall(input(plan(), top, D(11)))).toEqual([]);
     expect(progression(input(plan(), top, D(11))).map((c) => c.id)).toEqual(['progression:squat']);
   });
-  it('three sessions with no improvement on the one before them: four in all; three are not enough', () => {
+  it('four sessions with no improvement on the one before them: five in all; four are not enough', () => {
+    const five = log([
+      [D(0), { squat: sets(80, 8, 8, 8) }],
+      [D(3), { squat: sets(80, 8, 8, 7) }],
+      [D(7), { squat: sets(80, 8, 8, 8) }],
+      [D(10), { squat: sets(80, 8, 8, 8) }],
+      [D(14), { squat: sets(80, 8, 8, 8) }],
+    ]);
+    expect(stall(input(plan(), five, D(15))).map((c) => c.id)).toEqual(['stall:squat']);
     const four = log([
       [D(0), { squat: sets(80, 8, 8, 8) }],
       [D(3), { squat: sets(80, 8, 8, 7) }],
       [D(7), { squat: sets(80, 8, 8, 8) }],
       [D(10), { squat: sets(80, 8, 8, 8) }],
     ]);
-    expect(stall(input(plan(), four, D(11))).map((c) => c.id)).toEqual(['stall:squat']);
-    const three = log([
-      [D(0), { squat: sets(80, 8, 8, 8) }],
-      [D(3), { squat: sets(80, 8, 8, 7) }],
-      [D(7), { squat: sets(80, 8, 8, 8) }],
-    ]);
-    expect(stall(input(plan(), three, D(8)))).toEqual([]);
+    expect(stall(input(plan(), four, D(11)))).toEqual([]);
   });
   it('after an accepted drop, the next session at the new weight is not a stall', () => {
     const flat = log([
@@ -462,14 +468,16 @@ describe('stall: no better reps or load for 3 sessions', () => {
       [D(3), { squat: sets(60, 8, 8, 8) }],
       [D(7), { squat: sets(60, 8, 8, 8) }],
       [D(10), { squat: sets(60, 8, 8, 8) }],
+      [D(14), { squat: sets(60, 8, 8, 8) }],
     ]);
-    const card = stall(input(plan(), flat, D(11)))[0];
-    expect(card?.body).toContain('Drop to 55 kg');
-    const r = accept(card, plan(), emptyStore(), D(11));
-    const more = { ...flat, ...log([[D(14), { squat: sets(55, 8, 8, 8) }]]) };
-    expect(stall(input(plan(), more, D(15), { store: r.store }))).toEqual([]);
+    const card = stall(input(plan(), flat, D(15)))[0];
+    expect(card?.alt?.label).toBe('Drop to 55 kg');
+    const r = card?.alt?.accept({ cfg: plan(), store: emptyStore(), today: D(15), record: keep });
+    if (!r?.ok) throw new Error('no drop');
+    const more = { ...flat, ...log([[D(17), { squat: sets(55, 8, 8, 8) }]]) };
+    expect(stall(input(plan(), more, D(18), { store: r.store }))).toEqual([]);
     // The same with no accepted weight: a drop the person chose is building back, not a stall.
-    expect(stall(input(plan(), more, D(15)))).toEqual([]);
+    expect(stall(input(plan(), more, D(18)))).toEqual([]);
   });
   it('a session on the day a weight was accepted came before it, so it doesn’t count', () => {
     const flat = log([
@@ -524,6 +532,7 @@ describe('stall: no better reps or load for 3 sessions', () => {
       [D(3), { squat: sets(80, 8, 8, 8), bench: sets(60, 8, 8, 8) }],
       [D(7), { squat: sets(80, 8, 8, 8), bench: sets(60, 8, 8, 8) }],
       [D(10), { squat: sets(80, 8, 8, 8), bench: sets(60, 8, 8, 8) }],
+      [D(14), { squat: sets(80, 8, 8, 8), bench: sets(60, 8, 8, 8) }],
     ]);
     const now = { ...emptyStore(), lighter: [D(14)] };
     expect(stall(input(plan(), flat, D(15)))).toHaveLength(2);
@@ -543,16 +552,17 @@ describe('stall: no better reps or load for 3 sessions', () => {
     ]);
     expect(stall(input(plan(), d, D(22), { store }))).toEqual([]);
     expect(lighterWeek(input(plan(), d, D(22), { store }))).toEqual([]);
-    // Three more flat sessions after it: a stall again.
+    // Four more flat sessions after it: a stall again.
     const more = {
       ...d,
       ...log([
         [D(24), b],
         [D(28), b],
         [D(31), b],
+        [D(35), b],
       ]),
     };
-    expect(stall(input(plan(), more, D(32), { store }))).toHaveLength(2);
+    expect(stall(input(plan(), more, D(36), { store }))).toHaveLength(2);
   });
   it('after an exam with the taper on, the count starts again too', () => {
     const d = log([
@@ -560,6 +570,11 @@ describe('stall: no better reps or load for 3 sessions', () => {
       [D(3), { squat: sets(80, 8, 8, 8) }],
       [D(7), { squat: sets(80, 8, 8, 8) }],
       [D(10), { squat: sets(80, 8, 8, 8) }],
+      [D(14), { squat: sets(80, 8, 8, 8) }],
+      [D(17), { squat: sets(80, 8, 8, 8) }],
+      [D(21), { squat: sets(80, 8, 8, 8) }],
+      [D(24), { squat: sets(80, 8, 8, 8) }],
+      [D(28), { squat: sets(80, 8, 8, 8) }],
       [D(31), { squat: sets(80, 8, 8, 8) }],
     ]);
     const exam = plan((c) => {
@@ -611,7 +626,7 @@ describe('stall: no better reps or load for 3 sessions', () => {
     const flat = { squat: sets(80, 8, 8, 8), bench: sets(60, 8, 8, 8) };
     const e: [string, Record<string, SetLog[]>][] = [7, 10, 14, 17, 21, 24].map((k) => [D(k), flat]);
     // Two weeks on: the lifts have stalled, but no lighter week yet.
-    const two = log(e.filter(([d]) => d < D(21)));
+    const two = log(e.filter(([d]) => d <= D(21)));
     expect(stall(input(plan(), two, D(21), { store }))).toHaveLength(2);
     expect(lighterWeek(input(plan(), two, D(21), { store, level: 'new' }))).toEqual([]);
     // Three weeks on: it comes.
@@ -674,13 +689,14 @@ describe('stall: no better reps or load for 3 sessions', () => {
       [D(3), { dbpress: sets(6, 9, 9, 9) }],
       [D(7), { dbpress: sets(6, 9, 9, 8) }],
       [D(10), { dbpress: sets(6, 9, 9, 9) }],
+      [D(14), { dbpress: sets(6, 9, 9, 9) }],
     ]);
-    const card = stall(input(plan(), d, D(11)))[0];
-    expect(card?.body).toMatch(/stay at 6 kg/i);
-    expect(card?.body).toMatch(/from eight reps/);
-    expect(card?.body).not.toMatch(/lighter\)/);
-    const r = accept(card, plan(), emptyStore(), D(11));
-    expect(r.store.next.dbpress).toEqual({ w: 6, on: D(11) });
+    const card = stall(input(plan(), d, D(15)))[0];
+    expect(card?.keep).toBe('Keep 6 kg');
+    expect(card?.label).toBe('Start the reps again');
+    expect(card?.alt).toBeUndefined();
+    const r = accept(card, plan(), emptyStore(), D(15));
+    expect(r.store.next.dbpress).toEqual({ w: 6, on: D(15) });
   });
   it('building back up after a drop is not a stall', () => {
     const d = log([
@@ -776,8 +792,11 @@ describe('lighter week', () => {
       [D(7), { squat: sets(80, 8, 8, 8), bench: sets(60, 8, 8, 8) }],
       [D(14), { squat: sets(80, 8, 8, 7), bench: sets(60, 8, 8, 7) }],
       [D(21), { squat: sets(80, 8, 8, 8), bench: sets(60, 8, 8, 8) }],
+      [D(28), { squat: sets(80, 8, 8, 8), bench: sets(60, 8, 8, 8) }],
     ]);
-    const cards = lighterWeek(input(plan(), d, D(22), { level: 'new' }));
+    // One a week planned, so two-thirds of them were done.
+    const weekly = plan((c) => (c.settings.lifts = 1));
+    const cards = lighterWeek(input(weekly, d, D(29), { level: 'new' }));
     expect(cards.map((c) => c.kind)).toEqual(['lighter']);
     expect(cards[0]?.body).toMatch(/Back squat and Bench press/);
     // The same stalls two weeks after a lighter week: not yet.
@@ -786,9 +805,10 @@ describe('lighter week', () => {
       [D(3), { squat: sets(80, 8, 8, 8), bench: sets(60, 8, 8, 8) }],
       [D(7), { squat: sets(80, 8, 8, 7), bench: sets(60, 8, 8, 7) }],
       [D(10), { squat: sets(80, 8, 8, 8), bench: sets(60, 8, 8, 8) }],
+      [D(14), { squat: sets(80, 8, 8, 8), bench: sets(60, 8, 8, 8) }],
     ]);
-    expect(stall(input(plan(), closer, D(11)))).toHaveLength(2);
-    expect(lighterWeek(input(plan(), closer, D(11), { level: 'new' }))).toEqual([]);
+    expect(stall(input(plan(), closer, D(15)))).toHaveLength(2);
+    expect(lighterWeek(input(plan(), closer, D(15), { level: 'new' }))).toEqual([]);
   });
   it('dismissed, it stays away until it is overdue or more lifts stall', () => {
     const i = input(plan(), weeksOf(6), D(42));
@@ -888,11 +908,12 @@ describe('suggestions never apply anything', () => {
       [D(3), { squat: sets(60, 10, 10, 10), bench: sets(80, 8, 8, 8) }],
       [D(7), { squat: sets(62.5, 8, 8, 8), bench: sets(80, 8, 8, 7) }],
       [D(10), { squat: sets(62.5, 8, 8, 8), bench: sets(80, 8, 8, 8) }],
+      [D(14), { squat: sets(62.5, 8, 8, 8), bench: sets(80, 8, 8, 8) }],
     ]);
     const c = plan((x) => {
       x.settings.lifts = 2;
     });
-    const i = freeze(input(c, d, D(11), { avoid: ['lat pulldown'] }));
+    const i = freeze(input(c, d, D(15), { avoid: ['lat pulldown'] }));
     const before = JSON.stringify(i);
     const all = suggestions(i);
     expect(JSON.stringify(i)).toBe(before);
@@ -903,13 +924,16 @@ describe('suggestions never apply anything', () => {
     const d = log([
       [D(0), { squat: sets(60, 10, 10, 10), bench: sets(80, 8, 8, 8) }],
       [D(3), { squat: sets(60, 10, 10, 10), bench: sets(80, 8, 8, 8) }],
+      [D(5), { bench: sets(80, 8, 8, 8) }],
       [D(7), { squat: sets(60, 10, 10, 10), bench: sets(80, 8, 8, 7) }],
       [D(10), { squat: sets(60, 10, 10, 10), bench: sets(80, 8, 8, 8) }],
+      [D(12), { bench: sets(80, 8, 8, 8) }],
+      [D(14), { squat: sets(60, 10, 10, 10), bench: sets(80, 8, 8, 8) }],
     ]);
     const c = plan((x) => {
       x.settings.lifts = 4;
     });
-    const all = suggestions(input(c, d, D(11), { avoid: ['lat pulldown'] }));
+    const all = suggestions(input(c, d, D(15), { avoid: ['lat pulldown'] }));
     expect(all.length).toBeGreaterThanOrEqual(3);
     for (const k of all) {
       const t = `${k.title} ${k.body}`;

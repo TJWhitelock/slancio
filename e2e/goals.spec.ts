@@ -315,7 +315,7 @@ test('Exercise’s set-up reaches the trainer, and the split chosen there makes 
   await ctx.close();
 });
 
-/** Two sessions of hip thrust at the top of the range, four of leg press and Romanian deadlift stuck, seven weeks of
+/** Two sessions of hip thrust at the top of the range, five of leg press and Romanian deadlift stuck, seven weeks of
  *  training: progression, stalls and a lighter week. Face pulls avoided (a swap), and five days on a three-day split. */
 function coachProfile(): string {
   const S = (w: number, ...r: number[]) => r.map((x) => ({ w, r: x }));
@@ -325,8 +325,9 @@ function coachProfile(): string {
     days[d] ??= { gym: { choice: 'lowerA', done: true, sets: {} } };
     days[d].gym.sets[ex] = s;
   };
-  for (const k of [-12, -9, -5, -2]) add(k, 'legpress', S(100, 9, 9, 9));
-  for (const k of [-5, -2]) add(k, 'hipthrust', S(40, 12, 12, 12));
+  // Leftovers batch 1: a stall is 4 sessions after the first with no gain, with two-thirds of the planned ones done.
+  for (const k of [-12, -9, -8, -5, -2]) add(k, 'legpress', S(100, 9, 9, 9));
+  for (const k of [-10, -5, -2]) add(k, 'hipthrust', S(40, 12, 12, 12));
   for (let w = 1; w <= 7; w++) add(-7 * w - 1, 'rdl', S(50, 8, 8, 8));
   return profile((c) => {
     c.settings.start = iso(day(-56, 12));
@@ -362,14 +363,25 @@ test('the coach’s cards on Train: each Accepts with Undo and can be put off; t
   // (The lift days, with each weight, left the tab on 14 Dec; that a weight never goes up by itself is checked in
   // test/goals and in workout mode's targets.)
   // Each card: Accept, then Undo puts it back; Not now hides it, and its Undo puts it back too.
+  // The stall card (leftovers batch 1): the least disruptive choice first, all three equal.
+  const stall = card(kinds[2] as RegExp);
+  await expect(stall.getByRole('button')).toHaveText(['Keep 100 kg', 'Start the reps again', 'Drop to 90 kg']);
   for (const k of kinds) {
-    await card(k).getByRole('button', { name: 'Accept' }).click();
-    await expect(toast(page)).toContainText(/Swapped|Next time: the new weight|Lighter week planned|Programme changed/);
+    const yes = k === kinds[2] ? 'Start the reps again' : 'Accept',
+      no = k === kinds[2] ? 'Keep 100 kg' : 'Not now';
+    await card(k)
+      .getByRole('button', { name: new RegExp(`^${yes}`) })
+      .click();
+    await expect(toast(page)).toContainText(
+      /Swapped|Next time: the new weight|Next time: reps start again|Lighter week planned|Programme changed/,
+    );
     await expect(card(k)).toHaveCount(0);
     await undo(page);
     await expect(card(k)).toHaveCount(1);
-    await card(k).getByRole('button', { name: 'Not now' }).click();
-    await expect(toast(page)).toContainText('Hidden for now');
+    await card(k)
+      .getByRole('button', { name: new RegExp(`^${no}`) })
+      .click();
+    await expect(toast(page)).toContainText(k === kinds[2] ? 'Kept as it is' : 'Hidden for now');
     await expect(card(k)).toHaveCount(0);
     await undo(page);
     await expect(card(k)).toHaveCount(1);

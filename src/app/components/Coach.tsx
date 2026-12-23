@@ -148,7 +148,18 @@ export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () =
       >
         {c.link.label}
       </button>
-    ) : null;
+    ) : null,
+    // Keep (or Not now). Leftovers batch 1: first when the card puts the least disruptive choice first.
+    keep = only ? null : (
+      <button
+        type="button"
+        className="btn tonal sm"
+        aria-label={`${c.keep ?? 'Not now'}: ${c.title}`}
+        onClick={act(() => (c.keep ? A.keepCard(c) : A.notNowCard(c)))}
+      >
+        {c.keep ?? 'Not now'}
+      </button>
+    );
   return (
     <article className={`card coachcard k-${c.kind}`} aria-labelledby={h}>
       <h3 id={h}>{inDist(c.title)}</h3>
@@ -166,6 +177,7 @@ export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () =
           </button>
         ) : (
           <>
+            {c.keepFirst && keep}
             {/* C7: with its own way to keep things ("Keep it"), every choice is shown equal. */}
             <button
               type="button"
@@ -188,16 +200,7 @@ export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () =
             ) : null}
             {c.link && !c.link.mid ? link : null}
             {/* Home-kit plan (Move up · Stay here): the two ways are the only choices. */}
-            {only ? null : (
-              <button
-                type="button"
-                className="btn tonal sm"
-                aria-label={`${c.keep ?? 'Not now'}: ${c.title}`}
-                onClick={act(() => (c.keep ? A.keepCard(c) : A.notNowCard(c)))}
-              >
-                {c.keep ?? 'Not now'}
-              </button>
-            )}
+            {c.keepFirst ? null : keep}
           </>
         )}
       </div>
