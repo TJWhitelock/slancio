@@ -10,6 +10,7 @@ import { cfg, _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
+import { today } from '../../src/shared/model/dates.ts';
 import type { Track } from '../../src/shared/model/types.ts';
 import { useDocs } from '../fixtures.ts';
 
@@ -380,5 +381,18 @@ describe('P20: a sheet opening clears a message already up', () => {
     expect(U.toastMsg).toBe('Exercise added');
     U.closeSheet();
     U.closeToast();
+  });
+});
+
+describe('P21: the Nutrition tab’s meal rows', () => {
+  it('show the meal’s name only; "not logged yet" is for screen readers', async () => {
+    useDocs({}, (c) => {
+      c.settings.track.food = 'meals';
+    });
+    await load('views/Food.tsx', 'Food');
+    setUi({ tab: 'food', date: today() });
+    const h = html('Food');
+    expect(h).toContain('<span class="what">Lunch<span class="sr"> · not logged yet</span></span>');
+    expect(h).not.toMatch(/<span class="what">[A-Za-z]+ · not logged/);
   });
 });

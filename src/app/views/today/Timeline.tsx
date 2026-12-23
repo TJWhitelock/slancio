@@ -800,8 +800,18 @@ export function MealRow(p: {
           <TickBox on={!!logged} />
           <span className="lbl">
             <span className="what">
-              {/* The meal's name (combined review, 14 Dec): no "· morning", no "not logged yet" on a row that is a tick. */}
-              {logged ? logged.n : when || p.aim ? name : `${name} · not logged${past ? '' : ' yet'}`}
+              {/* The meal's name (combined review, 14 Dec): no "· morning", no "not logged yet" on a row that is a tick;
+                  the empty tick says it, and screen readers hear it (readiness P21). */}
+              {logged ? (
+                logged.n
+              ) : when || p.aim ? (
+                name
+              ) : (
+                <>
+                  {name}
+                  <span className="sr"> · not logged{past ? '' : ' yet'}</span>
+                </>
+              )}
             </span>
             <Meta area="eat" sub={sub} />
           </span>
