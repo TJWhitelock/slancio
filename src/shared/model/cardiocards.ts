@@ -264,33 +264,6 @@ export interface CardioCardInput {
    *  run in minutes in the 30 days before today. */
   runs?: { last: string | null; longest: number | null };
 }
-/** Health answers (20 Dec): with nothing hard suggested, each hard session the person set (not a class: a class is as
- *  hard as it is) gets a card to make it easy, or keep it. Kept stays away while the session is the same. The words
- *  are passed in (they live with the health words). */
-export function easyCards(
-  i: Pick<CardioCardInput, 'cfg' | 'store'>,
-  w: { title: (name: string) => string; body: string; make: string; keep: string },
-): Card[] {
-  const cur = cardioIn(i.cfg);
-  if (!cur) return [];
-  return cur.cardio.fixed
-    .filter((s) => s.act !== 'class' && isHard(s))
-    .map((s): Card => {
-      const seen = JSON.stringify(s);
-      return {
-        id: `cardio:easy:${s.id}`,
-        kind: 'cardio',
-        title: w.title(sessionName(s)),
-        body: w.body,
-        sig: seen,
-        label: w.make,
-        accept: acceptWith(s.id, seen, (c) => easeFixed(c, s.id)),
-        done: 'Made it an easy session',
-        keep: w.keep,
-      };
-    })
-    .filter((c) => i.store.dismissed[c.id] !== c.sig);
-}
 /** The cardio plan's cards now: a clash for each fixed session that breaks a rule, and the long session's step after
  *  each block. Dismissed cards stay away while what they were worked out from is the same. */
 export function cardioCards(i: CardioCardInput): Card[] {

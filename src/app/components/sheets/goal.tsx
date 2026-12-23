@@ -42,7 +42,6 @@ import { cfg } from '../../lib/docs.ts';
 import { gymDayOptions, splitWord } from '../../../shared/model/gymdays.ts';
 import { weekWords } from '../../lib/cardiowords.ts';
 import { fail } from '../../lib/ui.ts';
-import { gatesNow } from '../../lib/health.ts';
 import { DateField } from '../pickers.tsx';
 import { ChoiceRows, Input, RadioGrid, RowBtn } from '../ui.tsx';
 import { DayPicker } from '../../views/onboarding/fields.tsx';
@@ -106,7 +105,6 @@ export function GoalSheet(): ReactNode {
     setDays = reset(setDaysRaw),
     setLongDay = reset(setLongDayRaw),
     setTaper2 = reset(setTaper2Raw);
-  const noRun = !!gatesNow(t).noRun;
   const top = dist ? goalTop(cur, dist, dist === 'marathon' ? paceNow(t) : null, t) : undefined,
     // 6b: the goal's activity, and its words ("ride", "Long ride on").
     act = dist ? goalAct(dist) : 'run',
@@ -226,8 +224,7 @@ export function GoalSheet(): ReactNode {
         <ChoiceRows label="What for" className="group">
           {(
             [
-              // Health answers: 6 to 12 weeks after the birth no runs are suggested, so no run goal either.
-              ...(noRun ? [] : [['Run', RUN_DISTS] as const]),
+              ['Run', RUN_DISTS],
               ['Ride', RIDE_DISTS],
               ['Pool swim', SWIM_DISTS],
               ['Row', ROW_DISTS],

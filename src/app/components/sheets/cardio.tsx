@@ -54,7 +54,6 @@ import { ratioOf, walksOn } from '../../../shared/model/goalplan.ts';
 import { DurationField, TimeField } from '../pickers.tsx';
 import { Gone } from './parts.tsx';
 import { SheetPage } from './frame.tsx';
-import { gatesNow, runsOffered } from '../../lib/health.ts';
 import { afterForCardio } from '../../../shared/content/stretch.ts';
 import { stretchSize } from '../../lib/stretch.ts';
 import { StretchStep } from './stretch.tsx';
@@ -1018,7 +1017,7 @@ function OwnSessionSheet({ id, onlyExtras = false }: { id: string | null; onlyEx
         onlyExtras={onlyExtras}
         taken={taken}
         pick={pick}
-        run={{ ...(p.runAns ? { ans: p.runAns } : {}), onLadder: !!p.rw, noRun: !runsOffered(gatesNow(), !!p.goal) }}
+        run={{ ...(p.runAns ? { ans: p.runAns } : {}), onLadder: !!p.rw, noRun: !!p.goal }}
       />
       {curX ? (
         <button
@@ -1185,8 +1184,7 @@ export function CardioActsSheet(): ReactNode {
       }}
     >
       <div className="list">
-        {/* Health answers (review): no Run 6 to 12 weeks after the birth. */}
-        {SPORTS.filter((a) => !(a === 'run' && gatesNow().noRun)).map((a) => {
+        {SPORTS.map((a) => {
           const on = acts.includes(a);
           return (
             <button

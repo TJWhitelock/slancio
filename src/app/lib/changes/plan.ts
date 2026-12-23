@@ -1,6 +1,6 @@
 // Changes to the plan itself: the weekly schedule, targets, look, workouts and meal options. All save "cfg".
 import { kcalCheck } from '../kcalfloor.ts';
-import { gatesNow, kcalRuleNow, markAdded } from '../health.ts';
+import { kcalRuleNow } from '../noloss.ts';
 import { proteinMaxNow } from '../foodprefs.ts';
 import type { CalcAnswers, Units } from '../../../shared/model/types.ts';
 import { cleanBorn, cleanUnits } from '../../../shared/model/validate.ts';
@@ -73,7 +73,7 @@ export function setNumSetting(k: NumSetting, raw: string, o: { lowOk?: boolean }
   if (k === 'kcal') {
     // Calorie floors (17 Dec): never under the floor; under the lowest suggested only once confirmed. Each screen
     // says why before it gets here, so nothing more is said.
-    // Health answers (20 Dec): what they add, and "no loss target" holds the lowest suggested with no override.
+    // "No loss target" (under 18 or BMI under 18.5) holds the lowest suggested with no override.
     const c = kcalCheck(v, cfg().settings.sex, kcalRuleNow());
     if (c === 'stop' || (c === 'check' && !o.lowOk)) return true;
   }
@@ -85,8 +85,6 @@ export function setNumSetting(k: NumSetting, raw: string, o: { lowOk?: boolean }
   dated(() => {
     cfg().settings[k] = v;
   });
-  // A calorie target the person sets is their own number: what the health answers add now is counted as in it.
-  if (k === 'kcal') markAdded();
   save('cfg');
   return true;
 }
@@ -186,9 +184,7 @@ export function setTaper(on: boolean): void {
 }
 /** Switches areas on or off (training, study, habits) or changes how food is tracked. Anything that isn't a real
  *  choice is ignored. */
-export function setTrack(p0: Partial<Track>): void {
-  // Health answers (20 Dec, Q12): under Eating, now, calories, weigh-ins and measurements stay off (locked rows).
-  const p = gatesNow().hide === 'now' ? { ...p0, kcal: false, weight: false, body: false } : p0;
+export function setTrack(p: Partial<Track>): void {
   const was = SETUP_AREAS.filter((a) => areaOn(a));
   dated(() => {
     const t = cfg().settings.track;

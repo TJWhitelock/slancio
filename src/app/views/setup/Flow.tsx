@@ -16,8 +16,6 @@ import { DurationField } from '../../components/pickers.tsx';
 import { Minus, Plus } from '../../components/icons.tsx';
 import { ageFrom } from '../../lib/born.ts';
 import { kcalInUse } from '../../lib/kcalfloor.ts';
-import * as HW from '../../lib/healthwords.ts';
-import { HealthStep } from './Health.tsx';
 import { PageFrame, Progress } from './Page.tsx';
 import { ctxNow, type Gap, pageGaps, pagesOf, progressOf, qOf, subOf } from '../../lib/pages.ts';
 import { WeekGrid } from './AreaSetup.tsx';
@@ -71,10 +69,7 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
           ? null
           : to.k === 'page'
             ? { label: 'Back', go: () => F.goPage(area, to.key) }
-            : to.k === 'area'
-              ? { label: `Back to ${NAME[to.area]}`, go: () => F.openArea(to.area, 'last') }
-              : // Your health (20 Dec): Back from the first area opens it again, with its answers.
-                { label: `Back to ${HW.TITLE}`, go: F.openHealth }
+            : { label: `Back to ${NAME[to.area]}`, go: () => F.openArea(to.area, 'last') }
       }
       progress={<Progress p={progressOf(area, { i: at + 1, n: ps.length })} />}
       gaps={gaps}
@@ -363,7 +358,7 @@ function HabitsStep(): ReactNode {
 }
 
 /** The flow's screen: the area to set up, the habits, or the last look. */
-export function SetupFlow({ view }: { view: SetupArea | 'health' | 'habits' | 'last' }): ReactNode {
+export function SetupFlow({ view }: { view: SetupArea | 'habits' | 'last' }): ReactNode {
   // A new screen: back to the top, with the focus on its heading so a screen reader starts there.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new screen, though it does not read it
   useEffect(() => {
@@ -374,15 +369,7 @@ export function SetupFlow({ view }: { view: SetupArea | 'health' | 'habits' | 'l
   }, [view]);
   return (
     <main id="app" className="onboard">
-      {view === 'last' ? (
-        <LastLook />
-      ) : view === 'habits' ? (
-        <HabitsStep />
-      ) : view === 'health' ? (
-        <HealthStep />
-      ) : (
-        <AreaStep key={view} area={view} />
-      )}
+      {view === 'last' ? <LastLook /> : view === 'habits' ? <HabitsStep /> : <AreaStep key={view} area={view} />}
     </main>
   );
 }

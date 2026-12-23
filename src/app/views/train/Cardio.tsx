@@ -21,6 +21,7 @@ import {
   sessionName,
   startRunsNow,
   toOwn,
+  toSuggested,
   totalsBy,
   WARM_UP,
 } from '../../../shared/model/cardio.ts';
@@ -48,8 +49,6 @@ import { usePageSheet } from '../../components/pickers.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Pin } from '../../components/icons.tsx';
 import { CardList } from '../../components/Coach.tsx';
-import { cardsAllowed, gatesNow, suggestedFor } from '../../lib/health.ts';
-import * as HW from '../../lib/healthwords.ts';
 import {
   activityLine,
   extraMeta,
@@ -686,11 +685,7 @@ function RunsStart({
 export function CardioPlanPage(): ReactNode {
   const { plan, readOnly } = exercisePlan(),
     p = plan?.cardio,
-    t = today(),
-    // Health answers (20 Dec): under a stop nothing is suggested (no suggested week, no goal); 6 to 12 weeks after the
-    // birth no runs are suggested (no goal).
-    g = gatesNow(t),
-    goalOk = !g.stop && !g.noRun;
+    t = today();
   if (readOnly)
     return (
       <>
@@ -710,23 +705,19 @@ export function CardioPlanPage(): ReactNode {
           <button
             type="button"
             className="btn"
-            onClick={() =>
-              A.saveCardioPlan(g.stop ? { ...defaultCardio(t), own: true } : defaultCardio(t), 'Cardio plan started')
-            }
+            onClick={() => A.saveCardioPlan(defaultCardio(t), 'Cardio plan started')}
           >
             Start a cardio plan
           </button>
-          {goalOk ? (
-            <button type="button" className="btn tonal" aria-haspopup="dialog" onClick={() => openSheet({ k: 'goal' })}>
-              Train for something
-            </button>
-          ) : null}
+          <button type="button" className="btn tonal" aria-haspopup="dialog" onClick={() => openSheet({ k: 'goal' })}>
+            Train for something
+          </button>
         </section>
       </>
     );
   const cal = plan ? cardioCalendar(plan) : null,
     week = cardioWeekOf(t),
-    cards = cardsAllowed(cardioCardsNow(t), g),
+    cards = cardioCardsNow(t),
     totals = totalsLines(totalsBy(week?.sessions ?? []));
   const save = (next: CardioPlan, msg: string, undo = false): void => {
     A.saveCardioPlan(next, msg, undo);
@@ -748,7 +739,6 @@ export function CardioPlanPage(): ReactNode {
             {week?.easier ? ' This is an easier week.' : ''}
           </p>
         </section>
-        {g.stop ? <p className="callout">{g.until ? HW.stopUntil(g.until) : HW.STOP}</p> : null}
         <RunsStart p={p} save={save} />
         <section className="sgroup" aria-labelledby="cp-week">
           <h2 className="sect" id="cp-week">
@@ -826,22 +816,18 @@ export function CardioPlanPage(): ReactNode {
                 )
               }
             />
-            {goalOk ? (
-              <RowBtn
-                title="Train for something"
-                meta="A run, ride, pool swim or row, with or without a date"
-                chevron
-                haspopup
-                onClick={() => openSheet({ k: 'goal' })}
-              />
-            ) : null}
-            {!g.stop ? (
-              <RowBtn
-                title="Suggest a week for me"
-                meta="Sessions a week and lengths; your set-day sessions stay"
-                onClick={() => save(suggestedFor(p, g), 'The app suggests your week', true)}
-              />
-            ) : null}
+            <RowBtn
+              title="Train for something"
+              meta="A run, ride, pool swim or row, with or without a date"
+              chevron
+              haspopup
+              onClick={() => openSheet({ k: 'goal' })}
+            />
+            <RowBtn
+              title="Suggest a week for me"
+              meta="Sessions a week and lengths; your set-day sessions stay"
+              onClick={() => save(toSuggested(p), 'The app suggests your week', true)}
+            />
           </div>
           <small className="foot">
             Any-day sessions go where they break no rule: no two hard days in a row, nor next to heavy legs. Build
@@ -919,15 +905,13 @@ export function CardioPlanPage(): ReactNode {
             opener="page-cardiofixed"
             onClick={() => go('more', 'cardiofixed')}
           />
-          {goalOk ? (
-            <RowBtn
-              title="Train for something"
-              meta="A run, ride, pool swim or row, with or without a date"
-              chevron
-              haspopup
-              onClick={() => openSheet({ k: 'goal' })}
-            />
-          ) : null}
+          <RowBtn
+            title="Train for something"
+            meta="A run, ride, pool swim or row, with or without a date"
+            chevron
+            haspopup
+            onClick={() => openSheet({ k: 'goal' })}
+          />
           <RowBtn
             title="Make your own week"
             meta="List your sessions instead"

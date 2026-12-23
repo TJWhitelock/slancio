@@ -1,12 +1,9 @@
 // What a tap does: each action makes a change (in changes/) to the day on screen, then handles the screen:
 // closing the sheet, a message or Undo, a buzz, the rest timer. Only the screen code calls these.
 // The changes themselves take the day explicitly and never touch the screen, so they can be tested alone.
-import { saveHealth, type Switches } from './health.ts';
-import * as HW from './healthwords.ts';
 import * as fp from './foodprefs.ts';
 import type { FoodSwitch } from '../../shared/model/foodprefs.ts';
 import type { EatingTimes } from '../../shared/recipes/rules.ts';
-import type { Health } from '../../shared/model/healthanswers.ts';
 import * as wc from './weekcheck.ts';
 import { BUSY_RUN_KEY } from './busyrun.ts';
 import { fmtDist, fmtWeight, unitsNow } from './units.ts';
@@ -1146,16 +1143,6 @@ export const setName = (first: string, last = ''): void => plan.setName(first, l
 export const setSex = (v: 'female' | 'male' | 'unsaid'): void => plan.setSex(v);
 export const setFestive = (on: boolean): void => plan.setFestive(on);
 export const setHideNumbers = (on: boolean): void => plan.setHideNumbers(on);
-/** Settings › Health answers (20 Dec): Save, with Undo; what they change applies from today. */
-export function saveHealthAnswers(h: Health, sw: Switches): void {
-  undoable(['cfg'], HW.SAVED, () => saveHealth(h, sw));
-}
-/** Clear my answers: "Not given", with Undo. What the answers changed stops from today; switches stay as they are. */
-export function clearHealthAnswers(): void {
-  undoable(['cfg'], HW.CLEARED, () =>
-    saveHealth({ v: 1 }, { kcal: false, weigh: false, body: false, goUp: false, loss: false }),
-  );
-}
 /** Settings → Diet: the diet type, from today, with Undo. The ideas follow it. */
 export function setDietType(d: Diet): void {
   const r = setDiet(cfg(), d, today());

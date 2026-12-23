@@ -3,7 +3,7 @@
 // part goes through the change it would go through in Settings, so it is dated from today like any other change; the
 // caller (actions.ts) takes one Undo for the whole set-up.
 import { kcalCheck, kcalCheckText, kcalStopText } from '../kcalfloor.ts';
-import { applyTraining, gatesNow, kcalRuleNow } from '../health.ts';
+import { kcalRuleNow } from '../noloss.ts';
 import { defaultCardio } from '../../../shared/model/cardio.ts';
 import { today as todayNow, uid, wkStart } from '../../../shared/model/dates.ts';
 import { weeksOf } from '../../../shared/model/goals.ts';
@@ -124,9 +124,6 @@ export function setUpExercise(a: SetupAnswers, t = todayNow()): Outcome {
   if ((cfg().settings.show.steps !== false) !== steps > 0) plan.toggleShow('steps');
   const o = setCardio(a.cardio ?? 0, a.cardioAct ?? 'run', t);
   if (!o.ok) return o;
-  // Health answers (20 Dec): what was just set up follows them from today (no split suggested under a stop, nothing
-  // hard suggested while easy).
-  applyTraining(gatesNow(t), t);
   plan.setUpDone('exercise');
   return done;
 }

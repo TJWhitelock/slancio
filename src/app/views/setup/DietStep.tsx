@@ -16,8 +16,7 @@ import { Num } from '../onboarding/fields.tsx';
 import { RadioGrid } from '../../components/ui.tsx';
 import { KcalAsk } from '../../components/KcalAsk.tsx';
 import { kcalCheck } from '../../lib/kcalfloor.ts';
-import { aimsFor, gatesNow, holdFloor, kcalRuleNow, noLossFor } from '../../lib/health.ts';
-import * as HW from '../../lib/healthwords.ts';
+import { aimsFor, holdFloor, kcalRuleNow, noLossFor, noLossNow, noLossText } from '../../lib/noloss.ts';
 
 /** Height and weight in the units the person uses (owner, 16 Dec): cm or feet and inches, kg or stone and pounds.
  *  Kept in cm and kg. */
@@ -100,15 +99,11 @@ const FOOD_LOG: { v: 'meals' | 'mfp'; t: string; d: string }[] = [
 function FoodLog({
   value,
   onPick,
-  kcal = true,
 }: {
   value: 'meals' | 'mfp' | null;
   onPick: (v: 'meals' | 'mfp') => void;
-  /** Calories off (health answers, 20 Dec): Track macros is protein, by the day or meal by meal. */
-  kcal?: boolean;
 }): ReactNode {
-  const said0 = FOOD_LOG.find((x) => x.v === value),
-    said = said0 && !kcal && said0.v === 'mfp' ? { ...said0, d: 'Protein, by the day or meal by meal.' } : said0;
+  const said = FOOD_LOG.find((x) => x.v === value);
   return (
     <Grp title="How you’ll log food">
       <Seg
@@ -139,8 +134,6 @@ export function DietStep({ page, d, set }: { page: string; d: F.DietDraft; set: 
 
 /** What you eat, allergies (None beside Choose), how you'll log food and, with Track macros, the daily goal. */
 function DietMain({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
-  // Health answers (20 Dec, Mockup 4): calories left out while they are off.
-  const hid = F.dietHidden();
   return (
     <>
       <Grp title="Food">
@@ -163,30 +156,22 @@ function DietMain({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
           />
         </div>
       </Grp>
-      <FoodLog value={d.food} onPick={(v) => set({ ...d, food: v })} kcal={!hid.kcal} />
+      <FoodLog value={d.food} onPick={(v) => set({ ...d, food: v })} />
       {/* Calories and protein only with Track macros (owner, 18 Dec): "Tick it's done" weighs nothing. */}
       {d.food !== 'mfp' ? null : (
-        <Grp title={hid.kcal ? 'Protein' : 'Calories and protein'}>
+        <Grp title="Calories and protein">
           <Seg
-            label={hid.kcal ? 'A daily goal for protein' : 'A daily goal for calories and protein'}
+            label="A daily goal for calories and protein"
             wrap
             items={[
-              { v: 'calc', l: hid.kcal ? 'Work it out for me' : 'Work them out for me' },
-              { v: 'own', l: hid.kcal ? 'I know my number' : 'I know my numbers' },
+              { v: 'calc', l: 'Work them out for me' },
+              { v: 'own', l: 'I know my numbers' },
               { v: 'none', l: 'No goal' },
             ]}
             value={d.targets}
             onPick={(v: 'calc' | 'own' | 'none') => set({ ...d, targets: v })}
           />
-          {d.targets === 'own' && hid.kcal ? (
-            <Num
-              label="Protein (g)"
-              value={d.protein ?? 0}
-              blank
-              onChange={(v) => set({ ...d, protein: Math.round(v) })}
-              max={1000}
-            />
-          ) : d.targets === 'own' ? (
+          {d.targets === 'own' ? (
             <>
               <Num
                 label="Calories"
@@ -208,10 +193,9 @@ function DietMain({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
           ) : null}
         </Grp>
       )}
-      {d.food === 'mfp' && d.targets === 'own' && d.kcal && !hid.kcal ? (
+      {d.food === 'mfp' && d.targets === 'own' && d.kcal ? (
         <KcalAsk kcal={d.kcal} ok={d.kcalOk} onOk={(n) => set({ ...d, kcalOk: n })} id="fl-kcal-floor" />
       ) : null}
-      {hid.now ? <small className="fhint">{HW.DIET_HIDDEN}</small> : null}
     </>
   );
 }
@@ -277,20 +261,18 @@ function CalcDay({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }):
 
 /** 3 of 3: your aim, and how fast once it has paces; then See my targets. */
 function CalcAim({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
-  const g = gatesNow();
+  const held = noLossNow();
   return (
     <Grp>
       <Seg
         label="Your aim"
         wrap
-        items={aimsFor(g, d).map((v) => ({ v, l: AIM[v].l }))}
-        value={d.aim === 'lose' && noLossFor(g, d) ? null : d.aim}
+        items={aimsFor(held, d).map((v) => ({ v, l: AIM[v].l }))}
+        value={d.aim === 'lose' && noLossFor(held, d) ? null : d.aim}
         onPick={(v) => set({ ...d, aim: v, pace: null })}
       />
-      {/* Health answers (20 Dec): no "Lose fat" while the targets are held, said in one line. */}
-      {noLossFor(g, d) ? (
-        <small className="fhint">{HW.noLoss(holdFloor({ ...g, noLoss: true }, cfg().settings.sex))}</small>
-      ) : null}
+      {/* No "Lose fat" under 18 or under BMI 18.5, said in one line. */}
+      {noLossFor(held, d) ? <small className="fhint">{noLossText(holdFloor(cfg().settings.sex))}</small> : null}
       {paceItems(d.aim).length ? (
         <Seg
           label="How fast?"
@@ -308,16 +290,11 @@ const KEEP_Q = 'Keep your height and weight so Slancio can update your targets a
 /** Your targets (mockup 16): the result, "Keep your height and weight?" Yes or No with nothing set (owner, 20 Dec), and
  *  how often you weigh in (asked here only). */
 function CalcTargets({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
-  const hid = F.dietHidden(),
-    r = F.calcResult(d);
+  const r = F.calcResult(d);
   return (
     <>
       {r && d.aim ? (
-        <CalcResult
-          r={r}
-          b={{ aim: d.aim, lifts: F.liftsNow(), age: d.age ?? 0, weight: d.weight ?? 0 }}
-          kcal={!hid.kcal}
-        />
+        <CalcResult r={r} b={{ aim: d.aim, lifts: F.liftsNow(), age: d.age ?? 0, weight: d.weight ?? 0 }} kcal />
       ) : null}
       <Grp>
         <div className="f" data-q="keep">
@@ -338,17 +315,15 @@ function CalcTargets({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void
         </div>
       </Grp>
       {/* Weigh-ins (16 Dec): how often, nothing picked; once a week asks for the day, Saturday first. */}
-      {hid.weigh ? null : (
-        <Grp title="Weigh-ins">
-          <WeighInChoice
-            title="How often do you want to weigh in?"
-            chips
-            freq={d.weigh ?? null}
-            days={d.weighDays ?? []}
-            onPick={(days, f) => set({ ...d, weigh: f, weighDays: days })}
-          />
-        </Grp>
-      )}
+      <Grp title="Weigh-ins">
+        <WeighInChoice
+          title="How often do you want to weigh in?"
+          chips
+          freq={d.weigh ?? null}
+          days={d.weighDays ?? []}
+          onPick={(days, f) => set({ ...d, weigh: f, weighDays: days })}
+        />
+      </Grp>
     </>
   );
 }

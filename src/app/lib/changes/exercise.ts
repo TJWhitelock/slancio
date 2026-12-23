@@ -14,7 +14,6 @@ import { clone, today } from '../../../shared/model/dates.ts';
 import {
   exerciseOf,
   chooseSplit as choose,
-  clearSplit as clearSplitPure,
   type PlanChange,
   saveCardio as saveCardioPure,
   saveOwn as saveOwnPure,
@@ -76,8 +75,6 @@ export function setGymDays(weekdays: readonly number[], t = today()): Outcome {
   return done;
 }
 /** Saves the cardio plan from today, or stops it (null). */
-/** The gym split taken out from today (health answers, 20 Dec: no split suggested under a stop). */
-export const clearSplitNow = (t = today()): Outcome => put(() => clearSplitPure(cfg(), t), t);
 export const saveCardio = (plan: CardioPlan | null, t = today()): Outcome =>
   put(() => saveCardioPure(cfg(), plan, t), t);
 /** Race plans 6a, B3: a goal plan saved with the gym days picked for it (or none), in one dated change. */

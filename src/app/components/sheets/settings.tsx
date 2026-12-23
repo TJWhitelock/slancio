@@ -10,7 +10,7 @@ import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
 import { FIRST_MAX, LAST_MAX } from '../../lib/firstrun.ts';
 import { kcalCheck, kcalCheckText, kcalStopText, kcalUseText } from '../../lib/kcalfloor.ts';
-import { kcalRuleNow } from '../../lib/health.ts';
+import { kcalRuleNow } from '../../lib/noloss.ts';
 import { classesLabel } from '../../lib/plan.ts';
 import { dateLimits, fieldDate } from '../../lib/pickers.ts';
 import { renameAll } from '../../lib/rename.ts';

@@ -8,24 +8,16 @@
 import type { SetupArea } from '../../shared/model/types.ts';
 import { areaOn } from './areas.ts';
 import * as F from './flow.ts';
-import { gatesNow } from './health.ts';
 import { RUN_QUESTION } from '../../shared/model/runwalk.ts';
 
 export type PageKind = 'one' | 'form';
 export type Gap = F.Gap;
 /** What a page's branch can depend on beyond the answers on it. */
 export interface Ctx {
-  /** A health stop: your own cardio week only. */
-  stop: boolean;
-  /** 6 to 12 weeks after the birth: no running suggested. */
-  noRun: boolean;
   /** Your week is planned too (the gym days page asks the time). */
   planner: boolean;
 }
-export const ctxNow = (): Ctx => {
-  const g = gatesNow();
-  return { stop: !!g.stop, noRun: !!g.noRun, planner: areaOn('planner') };
-};
+export const ctxNow = (): Ctx => ({ planner: areaOn('planner') });
 export interface DraftOf {
   exercise: F.ExDraft;
   diet: F.DietDraft;
@@ -50,14 +42,14 @@ export interface Page<D = never> {
 }
 type Registry = { [K in SetupArea]: readonly Page<DraftOf[K]>[] };
 const always = (): boolean => true;
-const gymOn = (d: F.ExDraft, x: Ctx): boolean => !x.stop && d.gym === true;
+const gymOn = (d: F.ExDraft): boolean => d.gym === true;
 const gym = (
   key: F.GymPage,
   q: Page<F.ExDraft>['q'],
   kind: PageKind = 'one',
   when: (d: F.ExDraft, x: Ctx) => boolean = gymOn,
 ): Page<F.ExDraft> => ({ key, sub: 'Exercise', kind, q, when, gaps: (d, x) => F.gymGaps(key, d, x.planner) });
-const cardioOn = (d: F.ExDraft, x: Ctx): boolean => !x.stop && d.cardio === 'yes';
+const cardioOn = (d: F.ExDraft): boolean => d.cardio === 'yes';
 const cardio = (
   key: F.CardioPage,
   q: Page<F.ExDraft>['q'],
@@ -75,20 +67,18 @@ const calc = (key: F.DietPage, q?: string): Page<F.DietDraft> => ({
 /** Each area's pages, in order. */
 const PAGES: Registry = {
   exercise: [
-    // A health stop: your own cardio week, on one page.
-    { key: 'ex-own', sub: 'Exercise', kind: 'form', when: (_, x) => x.stop, gaps: (d) => F.ownGaps(d) },
     {
       key: 'ex-what',
       sub: 'Exercise',
       kind: 'form',
       q: 'What do you want to plan?',
-      when: (_, x) => !x.stop,
+      when: always,
       gaps: (d) => F.exWhatGaps(d),
     },
     gym('gym-where', 'Where do you train?'),
-    gym('gym-equip', 'What does your gym have?', 'one', (d, x) => gymOn(d, x) && d.place === 'gym'),
+    gym('gym-equip', 'What does your gym have?', 'one', (d) => gymOn(d) && d.place === 'gym'),
     // The home kit (home-kit plan, 20 Dec): pick all that apply, then Next.
-    gym('gym-kit', 'What do you have at home?', 'form', (d, x) => gymOn(d, x) && d.place === 'home'),
+    gym('gym-kit', 'What do you have at home?', 'form', (d) => gymOn(d) && d.place === 'home'),
     gym('gym-level', 'How much lifting have you done?'),
     // "Help with a sport" (21 Dec, mockups 1 and 3): "Which sport?" opens on the same page; Team and Racket sport stay
     // for their "Add your match or training days" link.
@@ -101,7 +91,7 @@ const PAGES: Registry = {
     gym('gym-days', (_, x) => (x.planner ? 'Which days, and what time?' : 'Which days?'), 'form'),
     cardio('cardio-acts', 'What cardio do you do, or want to do?', 'form'),
     {
-      ...cardio('cardio-run', RUN_QUESTION, 'one', (d, x) => cardioOn(d, x) && !!d.cardioActs?.includes('run')),
+      ...cardio('cardio-run', RUN_QUESTION, 'one', (d) => cardioOn(d) && !!d.cardioActs?.includes('run')),
       follow: (d) => d.cardioRun === '30' && !d.cardioRunFor,
     },
     {
@@ -113,7 +103,7 @@ const PAGES: Registry = {
         'cardio-way',
         (d) => `Shall Slancio suggest ${F.sessionsIn(d) ? 'the rest of ' : ''}your week?`,
         'one',
-        (d, x) => cardioOn(d, x) && F.suggestable(d),
+        (d) => cardioOn(d) && F.suggestable(d),
       ),
       follow: (d) => d.cardioWay === 'own' && !F.sessionsIn(d),
     },
@@ -122,7 +112,7 @@ const PAGES: Registry = {
         'cardio-days',
         'Your days and sessions',
         'form',
-        (d, x) => cardioOn(d, x) && F.suggestable(d) && d.cardioWay === 'suggest',
+        (d) => cardioOn(d) && F.suggestable(d) && d.cardioWay === 'suggest',
       ),
       next: 'See my week',
     },
@@ -134,7 +124,7 @@ const PAGES: Registry = {
       kind: 'form',
       q: 'Stretch at the end of sessions?',
       optional: true,
-      when: (d, x) => !x.stop && (d.gym === true || d.cardio === 'yes'),
+      when: (d) => d.gym === true || d.cardio === 'yes',
       gaps: () => [],
     },
   ],
@@ -180,10 +170,9 @@ export function leftLine(gaps: readonly Gap[]): string | null {
 }
 
 /* ---------- progress (Fable's review M4): every part the person will see, read out ---------- */
-export type Part = 'you' | 'health' | SetupArea | 'habits' | 'plan';
+export type Part = 'you' | SetupArea | 'habits' | 'plan';
 const PART_NAME: Record<Exclude<Part, SetupArea>, string> = {
   you: 'About you',
-  health: 'Your health',
   habits: 'Habits',
   plan: 'Your plan',
 };
@@ -193,10 +182,9 @@ const AREA_NAME: Record<SetupArea, string> = {
   study: 'Study',
   planner: 'Your week',
 };
-/** The parts of the first run: About you, Your health (only when it is asked), each area chosen in the flow's order,
- *  Habits and Your plan. */
-export function partsOf(areas: readonly SetupArea[], health: boolean): { part: Part; name: string }[] {
-  const ps: Part[] = ['you', ...(health ? (['health'] as const) : []), ...F.FLOW.filter((a) => areas.includes(a))];
+/** The parts of the first run: About you, each area chosen in the flow's order, Habits and Your plan. */
+export function partsOf(areas: readonly SetupArea[]): { part: Part; name: string }[] {
+  const ps: Part[] = ['you', ...F.FLOW.filter((a) => areas.includes(a))];
   return [...ps, 'habits' as const, 'plan' as const].map((part) => ({
     part,
     name: part in AREA_NAME ? AREA_NAME[part as SetupArea] : PART_NAME[part as Exclude<Part, SetupArea>],
@@ -215,9 +203,8 @@ export function progressOf(
   part: Part,
   page: { i: number; n: number } | null,
   areas: readonly SetupArea[] = F.flowAreas(),
-  health: boolean = F.healthAsks(),
 ): Progress {
-  const all = partsOf(areas, health),
+  const all = partsOf(areas),
     at = Math.max(
       0,
       all.findIndex((x) => x.part === part),
@@ -231,10 +218,10 @@ export function progressOf(
     fill: all.map((_, j) => (j < at ? 1 : j > at ? 0 : paged ? page.i / page.n : 1)),
   };
 }
-/** About you, before the plan exists: the parts from the areas ticked (none yet: all four, and Your health), on its
- *  page (1 or 2 of 2, onboarding redesign). */
+/** About you, before the plan exists: the parts from the areas ticked (none yet: all four), on its page (1 or 2 of 2,
+ *  onboarding redesign). */
 export function aboutProgress(ticked: Record<SetupArea, boolean>, page: 1 | 2 = 1): Progress {
   const on = F.FLOW.filter((a) => ticked[a]),
     areas = on.length ? on : F.FLOW;
-  return progressOf('you', { i: page, n: 2 }, areas, areas.includes('exercise') || areas.includes('diet'));
+  return progressOf('you', { i: page, n: 2 }, areas);
 }

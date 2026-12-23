@@ -17,8 +17,6 @@ import { fmtD, today } from '../../../shared/model/dates.ts';
 
 const whenNext = (d: string, t: string): string => (d === t ? 'due today' : `next ${fmtD(d)}`);
 import { planValue } from '../../components/sheets/settings.tsx';
-import { gatesNow } from '../../lib/health.ts';
-import * as HW from '../../lib/healthwords.ts';
 
 /** The four areas, with what each brings. */
 export const AREAS: Record<SetupArea, { t: string; d: string }> = {
@@ -41,9 +39,8 @@ export const FOOD: { k: Exclude<FoodTrack, 'off'>; t: string; d: string }[] = [
   },
 ];
 
-/** One switch row in a list. `locked`: off and not to be switched here, with the line that says why (health answers,
- *  20 Dec, Q12). */
-function SwitchRow(p: { id: string; t: string; d: string; on: boolean; flip: () => void; locked?: string }): ReactNode {
+/** One switch row in a list. */
+function SwitchRow(p: { id: string; t: string; d: string; on: boolean; flip: () => void }): ReactNode {
   return (
     <li className="row">
       <button
@@ -53,20 +50,11 @@ function SwitchRow(p: { id: string; t: string; d: string; on: boolean; flip: () 
         aria-checked={p.on}
         aria-labelledby={`trk-${p.id}`}
         aria-describedby={`trk-${p.id}-d`}
-        {...(p.locked ? { 'aria-disabled': true } : {})}
-        onClick={p.locked ? undefined : p.flip}
+        onClick={p.flip}
       >
         <span className="lbl">
           <b id={`trk-${p.id}`}>{p.t}</b>
-          <small id={`trk-${p.id}-d`}>
-            {p.d}
-            {p.locked ? (
-              <>
-                <br />
-                <b className="locked">{p.locked}</b>
-              </>
-            ) : null}
-          </small>
+          <small id={`trk-${p.id}-d`}>{p.d}</small>
         </span>
         <span className={`switch${p.on ? ' on' : ''}`} aria-hidden="true" />
       </button>
@@ -93,21 +81,11 @@ export function AreaChoices({
 
 /** The smaller things tracked, and how food is logged while Diet is on. */
 function MoreChoices({ t, set }: { t: TrackSetting; set: (p: Partial<TrackSetting>) => void }): ReactNode {
-  // Health answers (20 Dec, Q12): under Eating, now, weigh-ins, measurements and calories are off and locked.
-  const lock = gatesNow().hide === 'now' ? HW.LOCKED : undefined;
   return (
     <>
       <ul className="rows">
         {MORE.map((x) => (
-          <SwitchRow
-            key={x.k}
-            id={x.k}
-            t={x.t}
-            d={x.d}
-            on={t[x.k]}
-            flip={() => set({ [x.k]: !t[x.k] })}
-            {...(lock && x.k !== 'habits' ? { locked: lock } : {})}
-          />
+          <SwitchRow key={x.k} id={x.k} t={x.t} d={x.d} on={t[x.k]} flip={() => set({ [x.k]: !t[x.k] })} />
         ))}
       </ul>
       {t.food === 'off' ? null : (
@@ -133,13 +111,11 @@ function MoreChoices({ t, set }: { t: TrackSetting; set: (p: Partial<TrackSettin
                 d="Off for protein only: no calorie numbers or target anywhere"
                 on={t.kcal}
                 flip={() => set({ kcal: !t.kcal })}
-                {...(lock ? { locked: lock } : {})}
               />
             </ul>
           ) : null}
         </>
       )}
-      {lock ? <small>{HW.LOCKED_FOOT}</small> : null}
     </>
   );
 }

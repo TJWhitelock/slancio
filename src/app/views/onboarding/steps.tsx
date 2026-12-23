@@ -9,7 +9,7 @@ import { Num, Suggest } from './fields.tsx';
 import { KcalAsk } from '../../components/KcalAsk.tsx';
 import { cfg } from '../../lib/docs.ts';
 import { kcalCheck } from '../../lib/kcalfloor.ts';
-import { kcalRuleNow } from '../../lib/health.ts';
+import { kcalRuleNow } from '../../lib/noloss.ts';
 import { SplitChoice, TrainerQuestions } from '../settings/trainer.tsx';
 import { choose, cleanAnswers, type Answers } from '../../lib/trainer.ts';
 

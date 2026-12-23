@@ -342,10 +342,15 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
     const r = await finishFirstRun(f, needHandle, { saveProfile, savePic, makePic, me });
     if (r === true) {
       draft = null;
-      // Today from its top, with the focus on its title (as before).
+      // The next screen from its top, with the focus on its heading: the first set-up page's question (as the set-up
+      // flow's own screens), else Today's title.
       window.scrollTo(0, 0);
       go('today');
-      requestAnimationFrame(() => document.querySelector<HTMLElement>('#app h1')?.focus({ preventScroll: true }));
+      requestAnimationFrame(() =>
+        (document.querySelector<HTMLElement>('#fl-q') ?? document.querySelector<HTMLElement>('#app h1'))?.focus({
+          preventScroll: true,
+        }),
+      );
       // No answer from Friends (or too many tries): the plan is made; the username waits for Friends.
       if (needHandle && !social.me) toast('Choose your username on Friends');
       return;
