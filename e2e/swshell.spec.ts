@@ -3,6 +3,8 @@
 import { expect, test } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
 
+const DAY = new Date('2026-12-23T12:00:00');
+
 test('an icon opened in the address bar never becomes the offline page', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   // localhost is a secure context, so the app installs its real service worker there (as swreal.spec.ts).
@@ -10,7 +12,9 @@ test('an icon opened in the address bar never becomes the offline page', async (
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addCookies([{ name: 'testuser', value: 'swshell@example.com', url: local }]);
   const page = await ctx.newPage();
-  await seed(page, fixturePlan(), local);
+  // A fixed day (timers still run), so nothing here depends on when the test runs.
+  await page.clock.setFixedTime(DAY);
+  await seed(page, fixturePlan(DAY), local);
   await page.goto(`${local}/`);
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));

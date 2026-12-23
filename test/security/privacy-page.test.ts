@@ -37,6 +37,13 @@ describe('the privacy page matches the code (security D-02)', () => {
       'study plans with exam names and dates',
       'allergies and foods to leave out',
       'yoga positions to leave out',
+      // Review: what can reveal health or circumstances.
+      'days off and why (such as a sick day)',
+      'hours needed and any extra time',
+      'your diet type',
+      'the Lower saturated fat, Less salt and Moderate protein switches',
+      'exercises you said to avoid',
+      'the names of saved cardio routes',
     ])
       expect(kept, bit).toContain(bit);
   });

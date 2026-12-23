@@ -43,8 +43,10 @@ export function Privacy(): ReactNode {
         <small>
           Your email address (from sign-in), your first and last name, sex and month and year of birth (set once, so
           they can’t be changed), your plan (schedule, workouts, meals, targets and goal, habits, work hours, wake and
-          bed times, and study plans with exam names and dates), your allergies and foods to leave out, yoga positions
-          to leave out, and what you log: ticks, meals, workouts, weight, brisk minutes, period days if you use that,
+          bed times, and study plans with exam names and dates, hours needed and any extra time), your diet type,
+          allergies and foods to leave out, the Lower saturated fat, Less salt and Moderate protein switches, exercises
+          you said to avoid, yoga positions to leave out, the names of saved cardio routes, and what you log: ticks,
+          days off and why (such as a sick day), meals, workouts, weight, brisk minutes, period days if you use that,
           measurements,{' '}
           {bloods
             ? 'the dates you took photos (not the photos), and blood results with any notes'
