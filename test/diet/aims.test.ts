@@ -201,12 +201,13 @@ describe('the Nutrition tab’s meals', () => {
     ]);
     expect(text(h)).not.toContain('Aim');
   });
-  it('daily total: the totals row, then a small Aim per meal table of kcal and protein', () => {
+  it('daily total: the hero’s Enter today’s totals (no second row: readiness P5), then a small Aim per meal table', () => {
     plan((c) => {
       delete c.settings.macroBy;
     });
     const h = html('Food');
-    expect(text(h)).toContain('Today’s totals');
+    expect(text(h)).toContain('Enter today’s totals');
+    expect(text(h)).not.toContain('Today’s totals');
     expect(text(h)).toContain('Aim per meal');
     expect(table(h)).toEqual([
       ['', 'kcal', 'Protein'],

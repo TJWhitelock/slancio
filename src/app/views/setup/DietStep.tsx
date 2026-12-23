@@ -236,7 +236,8 @@ function CalcDay({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }):
         onPick={(v) => set({ ...d, day: v })}
       />
       {fromPlan ? (
-        <div className="list group">
+        // A plain box, so the field's rule above it is straight (readiness P5: a list's rounded top showed as a stray rule).
+        <div>
           <div className="row">
             <span className="lbl">
               <span className="what">Exercise</span>

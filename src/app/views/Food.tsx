@@ -289,28 +289,8 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
             className="seg tap macroby"
           />
         ) : null}
-        {macros && by === 'day' && !frozen ? (
-          <div className="list group">
-            <button type="button" className="row rowb" aria-haspopup="dialog" onClick={() => openSheet({ k: 'mfp' })}>
-              <span className="lbl">
-                <span className="what">{isToday ? 'Today’s totals' : 'The day’s totals'}</span>
-                <small className="num">
-                  {rec.mfp
-                    ? [
-                        rec.mfp.kcal != null && kcalOn ? `${rec.mfp.kcal} kcal` : '',
-                        rec.mfp.p != null ? `${rec.mfp.p} g protein` : '',
-                        rec.mfp.c != null ? `carbs ${rec.mfp.c} g` : '',
-                        rec.mfp.f != null ? `fat ${rec.mfp.f} g` : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')
-                    : 'Calories, protein, carbs and fat'}
-                </small>
-              </span>
-              <span className="val">{rec.mfp ? 'Change' : 'Add'}</span>
-            </button>
-          </div>
-        ) : (
+        {/* Track macros by the day: the hero's button enters the totals (readiness P5: no second row for it). */}
+        {macros && by === 'day' && !frozen ? null : (
           // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
           <ul className="rows group meals" role="list">
             {slots.map((sl, i) => {

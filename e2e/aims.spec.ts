@@ -136,13 +136,15 @@ test('per meal: each meal says its aim, no idea or shuffle; the sheet has the ai
   await page.context().close();
 });
 
-test('daily total: the totals row, then a small Aim per meal table of kcal and protein', async ({
+test('daily total: Enter today’s totals, then a small Aim per meal table of kcal and protein', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'aimsb@example.com', 'day');
-  await expect(meals(page)).toContainText('Today’s totals');
+  // The hero's button enters the totals: no second row for it (readiness P5).
+  await expect(page.getByRole('button', { name: 'Enter today’s totals' })).toBeVisible();
+  await expect(meals(page)).not.toContainText('Today’s totals');
   const t = page.getByRole('table', { name: 'Aim per meal' });
   await expect(t.locator('thead th')).toHaveText(['kcal', 'Protein']);
   await expect(t.locator('tbody tr')).toHaveText([
