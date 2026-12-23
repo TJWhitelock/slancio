@@ -250,8 +250,8 @@ test('Cuisine past 8: More… shows the rest and moves the focus to it; a chip u
   // More cuisines than the made-up dinners have, added to the real answer.
   await page.route('**/api/recipes/search', async (r) => {
     const res = await r.fetch();
-    const j = (await res.json()) as { cuisines: string[] };
-    await r.fulfill({ response: res, json: { ...j, cuisines: [...j.cuisines, 'thai', 'greek', 'turkish'] } });
+    const j = (await res.json()) as { cuisines?: string[] };
+    await r.fulfill({ response: res, json: { ...j, cuisines: [...(j.cuisines ?? []), 'thai', 'greek', 'turkish'] } });
   });
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
@@ -308,4 +308,5 @@ test('Cuisine past 8: More… shows the rest and moves the focus to it; a chip u
   await page.keyboard.press('Space');
   await expect(turkish).toHaveAttribute('aria-pressed', 'false');
   await expect(turkish).toBeFocused();
+  await page.context().close();
 });
