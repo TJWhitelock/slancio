@@ -235,7 +235,12 @@ export interface Filters {
   nutrients?: NutrientFilter[];
   equipment?: EquipmentFilter;
   keeps?: KeepsFilter[];
+  /** Diet, narrowing within the diet in Settings (UX review, 23 Dec): it never widens it. */
+  diet?: DietFilter;
 }
+/** The diets the list narrows to. */
+export const DIET_FILTERS = ['vegetarian', 'vegan'] as const;
+export type DietFilter = (typeof DIET_FILTERS)[number];
 export const READY_IN = [15, 20, 30, 45, 60] as const;
 
 /** What each Equipment filter allows. A kettle is allowed in both, and No-cook allows a blender, so shakes count as
@@ -262,12 +267,13 @@ export function dietAllows(
   return DIET_ALLOWS[diet].includes(row.diet) && !row.allergens.some((a) => avoid.includes(a as Allergen));
 }
 
-/** The row-level filters (meal, Ready in, Equipment, Keeps). */
+/** The row-level filters (meal, Ready in, Equipment, Keeps, Diet). */
 export function rowMatches(
-  row: Pick<RecipeRow, 'meal' | 'minutes' | 'overnight' | 'equipment' | 'keeps'>,
+  row: Pick<RecipeRow, 'meal' | 'minutes' | 'overnight' | 'equipment' | 'keeps'> & Partial<Pick<RecipeRow, 'diet'>>,
   f: Filters,
 ): boolean {
   if (f.meal && row.meal !== f.meal) return false;
+  if (f.diet && !(row.diet && DIET_ALLOWS[f.diet].includes(row.diet))) return false;
   if (f.readyIn !== undefined && (row.overnight || row.minutes > f.readyIn)) return false;
   if (f.equipment && !row.equipment.every((e) => EQUIPMENT_ALLOWED[f.equipment as EquipmentFilter].includes(e)))
     return false;

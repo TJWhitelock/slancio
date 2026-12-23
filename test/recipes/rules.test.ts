@@ -265,7 +265,9 @@ describe('ranking without Moderate protein', () => {
 });
 
 describe('filters', () => {
-  const row = (r: Partial<RecipeRow>): Pick<RecipeRow, 'meal' | 'minutes' | 'overnight' | 'equipment' | 'keeps'> => ({
+  const row = (
+    r: Partial<RecipeRow>,
+  ): Pick<RecipeRow, 'meal' | 'minutes' | 'overnight' | 'equipment' | 'keeps'> & Partial<Pick<RecipeRow, 'diet'>> => ({
     meal: 'dinner',
     minutes: 25,
     overnight: false,
@@ -280,6 +282,18 @@ describe('filters', () => {
     expect(rowMatches(row({}), { readyIn: 20 })).toBe(false);
     expect(rowMatches(row({ minutes: 5, overnight: true }), { readyIn: 60 })).toBe(false);
     expect(rowMatches(row({ minutes: 5, overnight: true }), {})).toBe(true);
+  });
+
+  it('Diet narrows within the diet in Settings only: Vegetarian allows vegan recipes too (UX review, 23 Dec)', () => {
+    const d = (diet: RecipeRow['diet']) => [
+      rowMatches(row({ diet }), { diet: 'vegetarian' }),
+      rowMatches(row({ diet }), { diet: 'vegan' }),
+    ];
+    expect(d('meat')).toEqual([false, false]);
+    expect(d('fish')).toEqual([false, false]);
+    expect(d('vegetarian')).toEqual([true, false]);
+    expect(d('vegan')).toEqual([true, true]);
+    expect(rowMatches(row({ diet: 'meat' }), {})).toBe(true);
   });
 
   it('Microwave only and No-cook both allow a kettle; No-cook a blender too, so shakes count', () => {

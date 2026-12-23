@@ -6,7 +6,8 @@
 //   POST /api/recipes/search   a JSON body (so the search text is never in an address or a log), at most 4 KB:
 //        diet and allergens (required, always on), the meal's aim, its salt and saturated-fat caps (the app works them
 //        out from the Meal preferences switches), whether Moderate protein is on and its share, Lower saturated
-//        fat, words to look for (each in the name or an ingredient's name, in any order), and the filters. Each recipe gets the size nearest the aim within the caps (the
+//        fat, words to look for (each in the name or an ingredient's name, in any order), and the filters (Diet among
+//        them narrows within the diet always on, and what it leaves out is counted as a filter). Each recipe gets the size nearest the aim within the caps (the
 //        shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to 50 recipes, how many
 //        matched, and how many diet, allergies, the caps and the filters left out.
 //        With Moderate protein the sizes are the ones with no protein floor (sizes_nofloor), when the import has them.
@@ -22,6 +23,7 @@ import { CODE_MAX } from '../shared/recipes/exportcheck.ts';
 import {
   type Caps,
   DIET_ALLOWS,
+  DIET_FILTERS,
   dietAllows,
   EQUIPMENT_ALLOWED,
   type Filters,
@@ -81,7 +83,7 @@ export interface Search {
 }
 
 const SEARCH_KEYS = ['diet', 'allergens', 'q', 'aim', 'caps', 'lowerSatFat', 'moderate', 'moderateDg', 'filters'];
-const FILTER_KEYS = ['meal', 'readyIn', 'nutrients', 'equipment', 'keeps'];
+const FILTER_KEYS = ['meal', 'readyIn', 'nutrients', 'equipment', 'keeps', 'diet'];
 const DIETS = Object.keys(DIET_ALLOWS) as Diet[];
 
 function parseAim(v: unknown): MealAim | null {
@@ -135,6 +137,10 @@ function parseFilters(v: unknown): Filters | null {
   if (own(v, 'keeps')) {
     if (!setOf(v.keeps, ['freezes', 'packed-lunch'] as const)) return null;
     f.keeps = v.keeps;
+  }
+  if (own(v, 'diet')) {
+    if (!inList(v.diet, DIET_FILTERS)) return null;
+    f.diet = v.diet;
   }
   if (own(v, 'nutrients')) {
     if (!Array.isArray(v.nutrients) || v.nutrients.length > NUTRIENTS.length) return null;

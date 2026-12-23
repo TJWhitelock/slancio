@@ -524,6 +524,28 @@ describe('search: what it finds', () => {
     expect(await names("'quoted'")).toEqual(['t-narrow-01']);
     expect(await names('\\')).toEqual([]);
   });
+  it('Diet in the filters narrows within diet and allergies, counted as a filter; anything but Vegetarian or Vegan is refused', async () => {
+    seed(
+      'imp-a',
+      [
+        { e: byCode('t-basic-01') },
+        { e: byCode('t-count-01'), row: { diet: 'vegetarian' } },
+        { e: byCode('t-packs-01'), row: { diet: 'vegan' } },
+        { e: byCode('t-pouch-01'), row: { diet: 'fish' } },
+      ],
+      true,
+    );
+    const veg = j(await search({ ...BASIC, filters: { meal: 'dinner', diet: 'vegetarian' } }));
+    expect(veg.rows.map((r) => r.code).sort()).toEqual(['t-count-01', 't-packs-01']);
+    expect(veg.left_out).toEqual({ diet: 0, allergens: 0, caps: 0, filters: 2 });
+    const vegan = j(await search({ ...BASIC, filters: { meal: 'dinner', diet: 'vegan' } }));
+    expect(vegan.rows.map((r) => r.code)).toEqual(['t-packs-01']);
+    // It never widens the diet in Settings.
+    const strict = j(await search({ diet: 'vegan', allergens: [], filters: { meal: 'dinner', diet: 'vegetarian' } }));
+    expect(strict.rows.map((r) => r.code)).toEqual(['t-packs-01']);
+    for (const diet of ['any', 'meat', 'pescatarian', 'fish', 'VEGAN', 1, null])
+      expect((await search({ ...BASIC, filters: { meal: 'dinner', diet } })).status).toBe(400);
+  });
   it('matches ingredients as well as names, each word anywhere and in any order (UX review, 23 Dec)', async () => {
     seed('imp-a', all(), true);
     const names = async (q: string) =>
