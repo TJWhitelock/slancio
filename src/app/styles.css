@@ -814,6 +814,8 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
    and text size. The grid fits the width it has (F review r2 #4): when the areas' names across the top would not fit
    (a phone, or large text), they become initials, and the full name is still read out. */
 .weekgrid-wrap{container-type:inline-size}
+/* Before the narrow layout below, which shows it (readiness R10: it came after and hid it always). */
+.wlegend{display:none;margin:var(--s2) 0 0;font-size:var(--t-cap);color:var(--ink2);text-align:center}
 .weekgrid thead .short{display:none}
 .weekgrid thead th{padding:0 0 2px;font-weight:600;color:var(--ink2);text-align:center;white-space:nowrap;overflow:hidden}
 /* With a fixed layout the first row sets the columns, so the empty corner cell carries the days' width. */
@@ -1487,7 +1489,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .sweek .pd{font-size:var(--t-cap);color:var(--ink2)}
 .sweek li.today .pd{color:var(--ink);font-weight:600}
 .topbar .iconbtn.tbtext{width:auto;grid-auto-flow:column;gap:6px;padding:0 var(--s3);font-size:var(--t-sub);font-weight:600;color:var(--accent)}
-.wlegend{display:none;margin:var(--s2) 0 0;font-size:var(--t-cap);color:var(--ink2);text-align:center}
 .yact h2 .ytot{text-transform:none;letter-spacing:0;font-weight:400}
 .postfigs{display:flex;gap:var(--s4);margin:var(--s2) 0 0}
 .postfigs div{display:flex;flex-direction:column-reverse}
