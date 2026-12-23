@@ -1208,6 +1208,17 @@ describe('format numbers (carry.ts)', () => {
     expect(needsStored('m-2026-12', FMT_STUDY2)).toBe(false);
     expect(needsStored('m-2026-12', FMT_LEAVE)).toBe(false);
   });
+  it('a format 31 to 34 save keeps the stored "Also leave out" ticks; a format 35 save takes its own', () => {
+    const stored = defaultCfg();
+    stored.settings.foodLeaveOut = ['pork', 'allium'];
+    const older = JSON.parse(JSON.stringify(stored)) as Cfg;
+    delete older.settings.foodLeaveOut;
+    const t = '2026-12-23';
+    for (const f of [31, 32, FMT_WORKOUT, FMT_STUDY2]) {
+      expect((carrySave('cfg', older, stored, f, t) as Cfg).settings.foodLeaveOut).toEqual(['pork', 'allium']);
+    }
+    expect((carrySave('cfg', older, stored, FMT_LEAVE, t) as Cfg).settings.foodLeaveOut).toBeUndefined();
+  });
   it('the ledger’s parts come with their keys: frozen days keep the exercise plan and which exam it was', () => {
     const c = account() as DatedCfg;
     const ledger = {
