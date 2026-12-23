@@ -60,10 +60,13 @@ The import refuses the whole file on any problem, and then writes nothing. It re
 
 ## Size
 
-An import takes up to 1,200 recipes (`MAX_RECIPES`). The search is measured at 1,000 made-up recipes in every test run
-(`test/server/recipes-load.test.ts`: a median of 8 ms of CPU or less a search, against the Workers free plan's 10 ms).
-Going past 1,200 needs another performance step first (for example, narrowing in the database before the Worker reads
-each row), measured on the live Worker with a real import.
+An import takes up to 1,200 recipes (`MAX_RECIPES`). In every test run, `test/server/recipes-load.test.ts` imports
+1,000 made-up recipes and times six dinner searches (dinner is the largest list): the plain list, Moderate protein,
+two nutrient filters, Lower saturated fat with words, four cuisines picked, and the second page with 50 opened codes.
+Each is measured warm (the median of 31 runs after 40, so not a cold start) as CPU time, with a stand-in for reading
+D1's rows, and held to 8 ms or less against the Workers free plan's 10 ms. Going past 1,200 needs another performance
+step first (for example, narrowing in the database before the Worker reads each row), measured on the live Worker
+with a real import.
 
 ## Writing, and the two kept imports
 

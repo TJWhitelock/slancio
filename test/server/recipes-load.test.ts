@@ -1,12 +1,15 @@
 // The recipe search at the kitchen's planned size (1,000 recipes; 1,200 is the import's most): made-up recipes in bulk
-// (test/recipes/loadgen.ts) through the real import job into the test database, then the searches the app makes.
-// It checks the answers are right at that size and measures the Worker's own CPU time per search: this process's CPU
-// time (process.cpuUsage, so other tests running at once don't count) less the database's and this test's own
-// bookkeeping (the Workers free plan allows 10 ms of CPU a request; time waiting for D1 isn't counted). The rows the
-// database gives back are also turned to text and read again, as a stand-in for what reading D1's answer costs the
-// Worker. Every search over 1,000 recipes is held to a median of 8 ms with that reading included (a margin under 10
-// ms), in every test run. Set SLANCIO_LOAD=1 to print the figures. Going past 1,200 recipes needs another performance
-// step first (docs/recipes-import.md).
+// (test/recipes/loadgen.ts) through the real import job into the test database, then six dinner searches the app
+// makes (dinner is the largest list; the search always takes one meal): the plain list, Moderate protein, two
+// nutrient filters, Lower saturated fat with words, four cuisines picked, and the second page with 50 opened codes.
+// It checks the answers are right at that size and measures each search warm (after 40 runs, so no cold start; the
+// median of 31): this process's CPU time (process.cpuUsage, so other tests running at once don't count; it includes
+// garbage collection and building the request and reading the answer, so it errs on the high side) less the
+// database's and this test's own bookkeeping. The rows the database gives back are also turned to text and read
+// again, a stand-in for what reading D1's answer costs the Worker. The Workers free plan allows 10 ms of CPU a
+// request; each of these six over 1,000 recipes is held to a median of 8 ms, reading included, in every test run.
+// Set SLANCIO_LOAD=1 to print the figures. Going past 1,200 recipes needs another performance step first
+// (docs/recipes-import.md).
 import { beforeAll, describe, expect, it } from 'vitest';
 import { type Exec, importRecipes } from '../../scripts/recipe-import.ts';
 import { _resetLimitsForTest, type Db } from '../../src/worker/api.ts';
@@ -86,7 +89,7 @@ const search = async (d: Db, body: unknown) => {
 };
 
 /** The searches measured: the largest list there is (dinner, any diet, nothing filtered: the search always takes one
- *  meal), and it with Moderate protein, filters, and words to look for. */
+ *  meal), and it with Moderate protein, filters, words to look for, cuisines, and a page with opened codes. */
 const CASES: [string, Record<string, unknown>][] = [
   [
     'dinner, aim 700 kcal',
@@ -115,6 +118,26 @@ const CASES: [string, Record<string, unknown>][] = [
   [
     'dinner, Lower saturated fat, words',
     { diet: 'any', allergens: [], lowerSatFat: true, q: 'bowl', filters: { meal: 'dinner' } },
+  ],
+  [
+    'dinner, four cuisines',
+    {
+      diet: 'any',
+      allergens: [],
+      aim: { by: 'kcal', value: 700 },
+      filters: { meal: 'dinner', cuisines: ['italian', 'chinese', 'british', 'indian'] },
+    },
+  ],
+  [
+    'dinner, page 2, 50 opened',
+    {
+      diet: 'any',
+      allergens: [],
+      aim: { by: 'kcal', value: 700 },
+      offset: 20,
+      seen: Array.from({ length: 50 }, (_, i) => `t-load-${String(i * 2).padStart(4, '0')}`),
+      filters: { meal: 'dinner' },
+    },
   ],
 ];
 
