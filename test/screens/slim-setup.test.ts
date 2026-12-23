@@ -146,9 +146,7 @@ describe('the slim pages say what is missing', () => {
       'Choose your experience',
       'Choose what you want from training',
     ]);
-    expect(F.quickExGaps('ex-training', training({ aim: 'run' })).map((g) => g.problem)).toEqual([
-      'Choose your sport',
-    ]);
+    expect(F.quickExGaps('ex-training', training({ aim: 'run' })).map((g) => g.problem)).toEqual(['Choose your sport']);
     expect(F.quickExGaps('ex-training', training())).toEqual([]);
   });
   it('Your week: the days you could train', () => {
@@ -311,6 +309,11 @@ describe('Fine-tune from Settings', () => {
     expect(F.backOf('exercise', d)).toEqual({ k: 'close' });
     F.closeFine();
     expect(F.flowView()).toBeNull();
+    // Saved from Fine-tune: back to Settings, and the next area opened isn't Settings' any more.
+    F.fineTune('exercise');
+    expect(F.saveArea('exercise', F.draftOf('exercise'))).toBeNull();
+    expect(F.flowView()).toBeNull();
+    expect(F.fineFrom()).toBeNull();
   });
   it('an area still to set up isn’t opened', async () => {
     await slim();

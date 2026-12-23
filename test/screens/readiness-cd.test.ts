@@ -112,8 +112,8 @@ const frame = (p: Record<string, unknown>): string =>
     ...p,
   });
 
-describe('R3: the set-up shows the area and the bar, with no "n of m" that changes as you go', () => {
-  it('no line under the title on any page; the bar stays', async () => {
+describe('R3: the set-up shows the area, with no "n of m" that changes as you go', () => {
+  it('no line under the title on any page; no progress bar (owner, 23 Dec)', async () => {
     await fresh();
     for (const [page, d] of [
       ['ex-what', F.exDraft()],
@@ -126,7 +126,7 @@ describe('R3: the set-up shows the area and the bar, with no "n of m" that chang
       expect(h, page).toContain('<h1 id="fl-h" tabindex="-1">Exercise</h1>');
       expect(h, page).not.toContain('id="fl-prog"');
       expect(h, page).not.toMatch(/ \d+ of \d+</);
-      expect(h, page).toContain('role="progressbar"');
+      expect(h, page).not.toContain('role="progressbar"');
     }
   });
 });
@@ -151,8 +151,8 @@ describe('R11: one name for each thing', () => {
   it('Friends calls it a username, as set-up does', async () => {
     useDocs();
     const h = html('SocialHandleSheet');
-    expect(h).toContain('Choose your username');
-    expect(h).toMatch(/<label class="f">Username</);
+    expect(h).toContain('Your profile');
+    expect(h).toMatch(/<label for="sh-handle">Username</);
     expect(h).not.toMatch(/>[^<]*[Hh]andle[^<]*</);
     const { handleProblem } = await import('../../src/shared/social.ts');
     expect(handleProblem('admin')).toBe('That username is reserved');

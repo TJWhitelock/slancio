@@ -38,8 +38,8 @@ async function chooseHandle(page: Page, handle: string, name: string): Promise<v
     .getByRole('button', { name: /^(Friends|Search people)/ })
     .click();
   await expect(page).toHaveURL(/#friends$/);
-  await expect(sheet(page).getByRole('heading', { name: 'Choose your username' })).toBeVisible();
-  await expect(sheet(page)).toContainText(`Shown as ${name}`);
+  await expect(sheet(page).getByRole('heading', { name: 'Your profile' })).toBeVisible();
+  await expect(sheet(page)).toContainText(`Name shown to friends${name}`);
   await sheet(page).getByRole('textbox', { name: 'Username' }).fill(handle);
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);

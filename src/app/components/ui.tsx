@@ -180,7 +180,7 @@ export function OptionList<T extends string | number>(p: {
             onClick={() => tap(it.v)}
           >
             <span className="lbl">
-              <span className="what" id={lid}>
+              <span className="what" {...(it.meta ? { id: lid } : {})}>
                 {it.l}
               </span>
               {it.meta ? <small id={`${lid}d`}>{it.meta}</small> : null}

@@ -1337,8 +1337,9 @@ export const quickSetPage = (d: ExDraft): boolean =>
  * The full answers a slim first run's Exercise stands for, from the rules the full pages use: the gym, its kit as
  * unanswered (a mix at a gym; Nothing at home, so bodyweight until set), workouts a week from "at most" and the days
  * you could train, the suggested split, the gym days picked from those days (gymdays.ts placeInDays, the placeGym
- * rules), cardio on the days left (all of them when none are), suggested for a run, ride, swim or row, else your own
- * week of set sessions, and one usual time. Everything else as unanswered (no stretch step, no run answer).
+ * rules), cardio on the days left (all of them when none are), suggested for a run, ride, swim or row, each at the
+ * cardio plan's starting easy minutes, else your own week of set sessions, and one usual time. Everything else as
+ * unanswered (no stretch step, no run answer).
  */
 export function quickFill(d: ExDraft): ExDraft {
   const avail = [...new Set(d.avail ?? [])].sort((a, b) => a - b),
@@ -1375,7 +1376,15 @@ export function quickFill(d: ExDraft): ExDraft {
     ...withSplit,
     gymDays: gymDays.length === lifts ? gymDays : null,
     ...(sports.length
-      ? { cardioDays: rest.length ? rest : avail, cardioPer: Math.max(1, Math.min(6, rest.length || 1)) }
+      ? {
+          cardioDays: rest.length ? rest : avail,
+          cardioPer: Math.max(1, Math.min(6, rest.length || 1)),
+          // Each one's usual session: the cardio plan's starting easy minutes (what it plans with when none is given),
+          // so Fine-tune opens with it answered.
+          cardioUsual: Object.fromEntries(
+            sports.map((a) => [a, d.cardioUsual?.[a] ?? { mins: defaultCardio(todayNow()).easyMins }]),
+          ),
+        }
       : {}),
   };
 }
@@ -2267,7 +2276,10 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
   // Opened from what is saved and nothing changed: nothing is saved (no rebuild, no history entry).
   const snap = snaps[area];
   if (snap && alike(snap, d)) {
-    if (editing === area) editing = null;
+    if (editing === area) {
+      editing = null;
+      fineFromSettings = false;
+    }
     settle();
     if (started && !inFlow()) last = true;
     emit();
@@ -2298,7 +2310,10 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
   if (quick) quickKept.add(area);
   dropStored(area);
   if (autoWeek) dropStored('planner');
-  if (editing === area) editing = null;
+  if (editing === area) {
+    editing = null;
+    fineFromSettings = false;
+  }
   // The last area saved: the last look, before Today.
   settle();
   if (started && !inFlow()) last = true;

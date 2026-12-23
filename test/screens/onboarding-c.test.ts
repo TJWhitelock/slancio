@@ -111,14 +111,14 @@ describe('9: About you in two pages', () => {
     // The title and the bar, no "1 of 2" (readiness R3's rule, as the areas' pages).
     expect(h).not.toContain('id="fl-prog"');
     expect(t).not.toContain('1 of 2');
-    expect(h).toContain('aria-valuetext="About you, page 1 of 2. Part 1 of 7."');
+    // No progress bar (owner, 23 Dec).
+    expect(h).not.toContain('role="progressbar"');
     for (const x of ['First name', 'Last name (optional)', 'Sex', 'Female', 'Male', 'Born']) expect(t, x).toContain(x);
     expect(t).toContain('Used to work out calories. Other people never see them.');
     // Read with the sex question.
     expect(h).toMatch(/role="radiogroup" aria-label="Sex" aria-describedby="fr-why"/);
-    expect(t).toContain('And a photo, for Friends');
-    expect(h).toMatch(/aria-haspopup="dialog"[^>]*>[\s\S]*Change<\/span><\/button>/);
-    // The username and the photo picker are in the sheet, not on the page; the areas are page 2.
+    // The username and photo moved to Friends' profile sheet (owner, 23 Dec); the areas are page 2.
+    expect(t).not.toContain('And a photo, for Friends');
     expect(h).not.toContain('id="fr-handle"');
     expect(h).not.toContain('type="file"');
     expect(t).not.toContain('What should Slancio plan?');
@@ -127,14 +127,19 @@ describe('9: About you in two pages', () => {
     // The old Back under the button has gone.
     expect(h).not.toContain('btn text sm self-center');
   });
-  it('page 2: what to plan, the line from the mockup, Create my plan; Create with a taken handle opens the sheet', () => {
+  it('page 2: what to plan, the three areas as Welcome names them, Next (23 Dec); no username here', () => {
     const s = src('app/views/onboarding/about.tsx');
     expect(s).toContain('Pick any. You can add or remove one later in Settings.');
     expect(s).toContain("{page === 1 ? 'About you' : 'What should Slancio plan?'}");
-    expect(s).toContain("{busy ? 'Creating…' : 'Create my plan'}");
-    // Whatever is wrong with the username (taken at Create too) opens its sheet with the words, focus on the field.
-    expect(s).toMatch(/if \(p\.field === 'handle'\) \{\s+setErr\(null\);\s+openFriends\(p\.why\);/);
-    expect(s).toContain('if (p.err) requestAnimationFrame(() => input.current?.focus());');
+    expect(s).toContain("{busy ? 'Creating…' : 'Next'}");
+    for (const x of [
+      'Gym workouts and cardio, placed on the days you can train',
+      'Calories and protein from your aim, with recipes',
+      'Study blocks and exams, fitted round your week',
+    ])
+      expect(s, x).toContain(x);
+    expect(s).not.toContain("name: 'Your week'");
+    expect(s).not.toContain('openFriends');
   });
   it('the signed-in line wraps at 320px', () => {
     expect(src('app/styles.css')).toContain('.signedin small{max-width:100%;text-align:center;overflow-wrap:anywhere}');
@@ -294,21 +299,21 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
     ]);
     expect(LL.dayRows(mon, 2)).toHaveLength(2);
   });
-  it('the last look shows the chart with its key, Your Monday in Welcome’s card, and the rows', async () => {
+  // Your first week (owner, 23 Dec; it was the last look): each day's training and study, Monday first, from the same
+  // rows as Your Monday; Change rows that open each area's full pages; Start.
+  it('Your first week: the days, Monday first, each with its rows or Rest; Change rows; Start', async () => {
     await plan();
     F.skipHabits();
     const h = renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view: 'last' })),
       t = text(h);
-    expect(h).toContain('class="wgrid"');
-    expect(t).toContain('Training, cardio and walks');
-    expect(t).toContain('Monday: Walk, Full body A, study');
-    expect(h).toMatch(
-      /<div class="exday lastday" role="group" aria-labelledby="[^"]+"><div class="exhead"><h2 id="[^"]+">Your Monday<\/h2>/,
-    );
+    expect(h).toMatch(/<h1 id="fl-h" tabindex="-1">Your first week<\/h1>/);
+    expect(h).toContain('aria-label="Your first week"');
+    expect(t).toMatch(/^\s*Your first week Everything here can be changed later\. Mon /);
     expect(t).toContain('Study · Spanish · 1 h 30 min');
     expect(t).not.toMatch(/Breakfast|Wake up|Go to bed/);
-    expect(t).toContain('Wake-up, bedtime and work');
-    expect(t).not.toContain('Wake-up, bedtime, work and gym');
+    expect(t).toMatch(/Workouts Full body, 3 days .* Change Times 18:00 each workout Change Study .* Change/);
+    expect(h).toContain('<button type="button" class="btn">Start</button>');
+    expect(t).not.toContain('Wake-up, bedtime and work');
   });
   it('Your Monday is the next Monday, or today on a Monday', () => {
     expect(LL.lookMonday('2026-12-20')).toBe('2026-12-21');
@@ -365,8 +370,8 @@ describe('fixes from the screenshots (20 Dec)', () => {
   it('set-up keeps no room under the page for a tab bar it hasn’t got', () => {
     expect(css()).toContain('#app.onboard:has(> .flowstep){padding-bottom:calc(32px + env(safe-area-inset-bottom))}');
   });
-  it('the sheet for Friends has a short title, and a long @handle ends in … on its row', () => {
-    expect(src('app/views/onboarding/about.tsx')).toContain("title: 'For Friends',");
+  it('the username and photo moved to Friends’ profile sheet (23 Dec); its row’s style stays for older screens', () => {
+    expect(src('app/components/sheets/social.tsx')).toContain('<SheetPage title="Your profile"');
     expect(css()).toContain('.friendsrow .what{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}');
   });
 });
