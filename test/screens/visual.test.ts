@@ -281,7 +281,8 @@ describe('redesign A: tokens and type', () => {
     // when Schedule's days go two rows on a narrow screen (Phase G).
     // Progress's food choices on two rows (G review, 320px) do the same, and so do the cardio sessions a week (Phase L2),
     // and the Recipes Filters sheet's Meal and Ready in on two rows (P4, 21 Dec), and other choices one per row at 200%
-    // text (22 Dec: once for settings groups, You's views and Trends' range, once for the cards).
+    // text (22 Dec: once for settings groups, You's views and Trends' range, once for the cards), and Hold each rep's
+    // five choices three or two to a row at large text (workout extras, 23 Dec).
     expect(e1.sort()).toEqual([
       '.card.hero',
       '.cardiobox .seg button.on',
@@ -290,6 +291,7 @@ describe('redesign A: tokens and type', () => {
       '.rcsegbox .seg button.on',
       '.seg button.on',
       '.seg button.on',
+      '.seg.five button.on',
       '.seg.thumb::before',
       '.todayhero',
     ]);
