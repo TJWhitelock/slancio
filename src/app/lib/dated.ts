@@ -171,7 +171,8 @@ export function weekPlan(d: string): Cfg {
     last = plans[6] as Cfg;
   if (plans.every((p) => p === last)) return last;
   const settings = { ...last.settings },
-    made = madeOn();
+    // Only from the release week (GYM_PLAN_FROM): a first week before it is counted as it was.
+    made = ws >= GYM_PLAN_FROM ? madeOn() : '';
   for (const k of NUM_SETTINGS)
     settings[k] = Math.min(
       // A target not set yet on the days before the plan was made (readiness B1) leaves the first week at 0 otherwise.
@@ -739,8 +740,10 @@ function availIn(ws: string): number {
   return gymDaysOf(ws, n, open);
 }
 /** The first week (readiness, 23 Dec) in which a plan with no gym block on its schedule (Exercise without Your week)
- *  takes its workouts a week from the plan: every day open to a session counts as a gym day. Weeks before keep the 0
- *  they were counted with, so no week gone by reads differently (as FREED_STUDY_UNTIL). */
+ *  takes its workouts a week from the plan: every day open to a session counts as a gym day; and in which a new plan's
+ *  first week leaves out the days before it was made (weekPlan). Weeks before keep the figures they were counted
+ *  with, so no week gone by reads differently (as FREED_STUDY_UNTIL). It must be the Monday of the week these changes
+ *  are released: a week already gone by when they reach people would be counted again. */
 export const GYM_PLAN_FROM = '2026-12-21';
 /** A week's gym days: the days with a gym block, or from GYM_PLAN_FROM, with none on any day, the days open. */
 function gymDaysOf(ws: string, blocks: number, open: number): number {
