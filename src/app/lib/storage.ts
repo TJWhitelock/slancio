@@ -54,6 +54,9 @@ export const MYPIC = `${LS}mypic`;
 /** Set-up answers not yet saved (owner, 19 Dec): `{v:1, exercise: {...}}`, so closing the app part-way through a
  *  set-up step keeps them. On this phone only, never synced; gone once the area is saved or dropped, or set-up ends. */
 export const SETUP_DRAFT = `${LS}setupdraft`;
+/** The recipe page while cooking (UX review, 23 Dec): the ingredients ticked and the method's step, per recipe, for
+ *  today only (lib/recipepage.ts). On this phone only, never synced. */
+export const COOK = `${LS}cook`;
 export const BOOKKEEPING: ReadonlySet<string> = new Set([
   PEND,
   WHO,
@@ -74,6 +77,7 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   HELD,
   MYPIC,
   SETUP_DRAFT,
+  COOK,
 ]);
 
 export function lsGet(k: string): string | null {

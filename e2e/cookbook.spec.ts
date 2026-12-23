@@ -357,3 +357,65 @@ test('vegetarian in Settings: only Vegan is offered to narrow; the switches in F
   await expect(page.locator('#toast.on')).toHaveCount(0);
   await page.context().close();
 });
+
+test('the recipe page: one line for your dinner, ingredients first with the amount, tick off, the step you are on', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookrxh@example.com' });
+  await toRecipe(page, 'Test bowl, every unit');
+  // Your dinner in one line; the other figures behind Nutrition; the size with − and +.
+  await expect(page.locator('.rchero')).toHaveText(/^(about )?\d+ kcal · \d+ g protein$/);
+  await expect(page.locator('.rcgrid')).toBeHidden();
+  const nutrition = page.locator('.rcnut summary');
+  await expect(nutrition).toContainText('Nutrition');
+  await expect(nutrition).toContainText(/carbs .* · fat .* · fibre .* · salt /);
+  await nutrition.click();
+  await expect(page.locator('.rcgrid')).toBeVisible();
+  await nutrition.click();
+  await expect(page.locator('.rcsize').getByRole('button', { name: 'Smaller' })).toBeVisible();
+  await expect(page.locator('.rcsize').getByRole('button', { name: 'Larger' })).toBeVisible();
+  // The ingredients start on the first screen; each leads with its amount, in bold.
+  const ing = page.locator('.rcing [role="checkbox"]');
+  await expect(ing.first()).toBeInViewport();
+  await expect(ing.first().locator('b')).toHaveText('140 g');
+  await expect(ing.first()).toContainText('food F grain');
+  await page.screenshot({ path: 'test-results/cookbook-8-recipe-top.png' });
+  // Tick one off; it stays ticked after a reload today.
+  await ing.first().click();
+  await expect(ing.first()).toHaveAttribute('aria-checked', 'true');
+  await expect(ing.nth(1)).toHaveAttribute('aria-checked', 'false');
+  // The method: step 1 is the one you're on; durations in bold; tap it when done and the next one is.
+  const steps = page.locator('.rcmethod [role="checkbox"]');
+  await expect(page.locator('.rcmethod li[aria-current="step"]')).toHaveCount(1);
+  await expect(page.locator('.rcmethod li').first()).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByText('Step 1 of 4')).toBeVisible();
+  await expect(steps.first().locator('b')).toHaveText('5 minutes');
+  await steps.first().click();
+  await expect(steps.first()).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('.rcmethod li').nth(1)).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByText('Step 2 of 4')).toBeVisible();
+  await page.locator('.rcmethod').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/cookbook-8-recipe-method.png' });
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 2, name: 'Test bowl, every unit' })).toBeVisible();
+  await expect(ing.first()).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText('Step 2 of 4')).toBeVisible();
+  // Tapping a step done takes it back to that one.
+  await steps.first().click();
+  await expect(page.getByText('Step 1 of 4')).toBeVisible();
+  // Every target 44 px; nothing scrolls sideways.
+  const small = await page.evaluate(
+    () =>
+      [...document.querySelectorAll('#app button, #app summary, #app [role="checkbox"]')]
+        .map((b) => b.getBoundingClientRect())
+        .filter((r) => r.width > 0 && (r.height < 43.5 || r.width < 43.5)).length,
+  );
+  expect(small).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
+    0,
+  );
+  await page.context().close();
+});

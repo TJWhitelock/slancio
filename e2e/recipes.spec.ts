@@ -379,6 +379,8 @@ test('the recipe page: your dinner, Smaller | Larger, Portions, allergens, ingre
   await toRecipe(page, 'Test bowl, every unit');
   await expect(page.getByText('25 min · Meat · Hob')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Your dinner' })).toBeVisible();
+  // Every figure under Nutrition (one line above it since the cookbook pass, 23 Dec).
+  await page.locator('.rcnut summary').click();
   for (const l of ['kcal', 'protein', 'carbs', 'fat', 'fibre', 'salt']) await expect(figure(page, l)).toBeVisible();
   // Log it stays at the bottom of the screen; no Add to a day.
   await expect(page.getByRole('button', { name: 'Add to a day' })).toHaveCount(0);
@@ -402,7 +404,7 @@ test('the recipe page: your dinner, Smaller | Larger, Portions, allergens, ingre
   await expect(page.locator('.rcrest').first()).toContainText(/the rest of the beans/i);
   // Portions: the amounts for 2, the figures still for one, and the line on times and pans.
   await expect(page.getByText('Times and pan sizes are for one portion.')).toHaveCount(0);
-  const grain = page.locator('.rcing .row').filter({ hasText: 'food F grain' }).locator('small');
+  const grain = page.locator('.rcing .row').filter({ hasText: 'food F grain' }).locator('.rcamt');
   const one = await grain.textContent();
   const kcalOne = await figure(page, 'kcal').textContent();
   await page.getByRole('radiogroup', { name: 'Portions' }).getByRole('radio', { name: '2' }).click();

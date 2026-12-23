@@ -45,6 +45,7 @@ import { cfg } from './docs.ts';
 import { emit } from './events.ts';
 import { moderateShare, switchesNow, timesNow } from './foodprefs.ts';
 import { aimNow, caloriesOn } from './recipes.ts';
+import { COOK, lsPut, readJson } from './storage.ts';
 import { account } from './sync.ts';
 
 export type SizesOnly = Omit<Sizes, 'evaluated'>;
@@ -279,6 +280,73 @@ export function figures(s: Size, kcalOn = caloriesOn()): Figure[] {
         return { key: k, label: `${FIG_LABEL[k]}, ${RECIPE_WORDS.atLeast}`, value: gramsText(k, e.at_least) };
       return { key: k, label: `${FIG_LABEL[k]} ${RECIPE_WORDS.notKnown}`, value: '–' };
     });
+}
+
+/** A figure in words: "about 702 kcal", "51 g protein", "fibre at least 9.5 g", "salt not known". */
+function figText(f: Figure, lead: boolean): string {
+  const name = FIG_LABEL[f.key],
+    unit = f.key === 'kcal' ? `${f.value} kcal` : f.value;
+  if (f.value === '–') return `${name} ${RECIPE_WORDS.notKnown}`;
+  const q = f.label.endsWith(`, ${RECIPE_WORDS.about}`)
+    ? `${RECIPE_WORDS.about} `
+    : f.label.endsWith(`, ${RECIPE_WORDS.atLeast}`)
+      ? `${RECIPE_WORDS.atLeast} `
+      : '';
+  if (lead) return f.key === 'kcal' ? `${q}${unit}` : `${q}${unit} ${name}`;
+  return `${name} ${q}${unit}`;
+}
+/** The one line for your portion (UX review, 23 Dec): "about 702 kcal · 51 g protein". */
+export const headline = (figs: readonly Figure[]): string =>
+  figs
+    .filter((f) => f.key === 'kcal' || f.key === 'protein')
+    .map((f) => figText(f, true))
+    .join(' · ');
+/** The rest, on the Nutrition row: "carbs about 72 g · fat 23 g · fibre at least 9.5 g · salt 1.7 g". */
+export const otherFigures = (figs: readonly Figure[]): string =>
+  figs
+    .filter((f) => f.key !== 'kcal' && f.key !== 'protein')
+    .map((f) => figText(f, false))
+    .join(' · ');
+
+/** A time in a step ("5 to 6 minutes", "90 seconds", "1.5 hours"), shown in bold. */
+const DURATION =
+  /\b\d+(?:[.,]\d+)?(?:\s*(?:to|-|–)\s*\d+(?:[.,]\d+)?)?\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\b/gi;
+/** A step's text in parts, the durations marked to be shown in bold (no timers: the phone has one, owner 23 Dec). */
+export function durationParts(text: string): { t: string; b?: true }[] {
+  const out: { t: string; b?: true }[] = [];
+  let at = 0;
+  for (const m of text.matchAll(DURATION)) {
+    const i = m.index ?? 0;
+    if (i > at) out.push({ t: text.slice(at, i) });
+    out.push({ t: m[0], b: true });
+    at = i + m[0].length;
+  }
+  if (at < text.length) out.push({ t: text.slice(at) });
+  return out;
+}
+
+/** What is ticked while cooking a recipe: its ingredients (by key) and the method's step (the first not done). */
+export interface Cooking {
+  ing: string[];
+  step: number;
+}
+const COOK_MAX = 10;
+/** Today's ticks for a recipe on this phone; nothing on another day. */
+export function cookNow(code: string, day: string): Cooking {
+  const raw = readJson(COOK),
+    by = raw.day === day && raw.by && typeof raw.by === 'object' ? (raw.by as Record<string, unknown>) : {},
+    c = by[code] as { ing?: unknown; step?: unknown } | undefined;
+  const ing = Array.isArray(c?.ing) ? c.ing.filter((x): x is string => typeof x === 'string').slice(0, 100) : [];
+  const step = typeof c?.step === 'number' && Number.isInteger(c.step) && c.step >= 0 && c.step <= 100 ? c.step : 0;
+  return { ing, step };
+}
+/** Keeps a recipe's ticks for today (another day's are dropped; at most COOK_MAX recipes). */
+export function setCook(code: string, day: string, c: Cooking): void {
+  const raw = readJson(COOK),
+    by = raw.day === day && raw.by && typeof raw.by === 'object' ? { ...(raw.by as Record<string, unknown>) } : {};
+  delete by[code];
+  const keep = Object.entries(by).slice(-(COOK_MAX - 1));
+  lsPut(COOK, JSON.stringify({ day, by: { ...Object.fromEntries(keep), [code]: { ing: c.ing, step: c.step } } }));
 }
 
 /** The allergens box: what its ingredients contain, then "Check labels" (with gluten among your allergies, the line

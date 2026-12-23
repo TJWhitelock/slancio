@@ -151,8 +151,11 @@ export const RECIPE_WORDS = {
   contains: 'Contains, from its ingredients:',
   containsNone: 'None of the 14 allergens, from its ingredients.',
   noGluten: 'No gluten-containing ingredients as written. Check every label.',
+  nutrition: 'Nutrition',
   ingredients: 'Ingredients',
   method: 'Method',
+  // The method while cooking (UX review, 23 Dec): the step you are on.
+  stepOf: (n: number, of: number): string => `Step ${n} of ${of}`,
   storage: 'Storage',
   creditHead: 'Slancio kitchen: nutrition worked out from UK food data.',
   creditBody:

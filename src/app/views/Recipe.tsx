@@ -10,15 +10,19 @@ import { today } from '../../shared/model/dates.ts';
 import { slotName } from '../../shared/model/defaults.ts';
 import { LINE_PORTIONS, RECIPE_WORDS } from '../../shared/recipes/words.ts';
 import { NavBar } from '../components/NavBar.tsx';
-import { Info, Tick } from '../components/icons.tsx';
+import { Info, Minus, Plus, Tick } from '../components/icons.tsx';
 import { RadioGrid } from '../components/ui.tsx';
 import * as A from '../lib/actions.ts';
 import { answersNow } from '../lib/diet.ts';
 import { cfg } from '../lib/docs.ts';
 import {
   allergenLines,
+  type Cooking,
+  cookNow,
+  durationParts,
   fetchRecipe,
   figures,
+  headline,
   metaLine,
   nearestIndex,
   pageSizes,
@@ -27,7 +31,9 @@ import {
   recipeLogged,
   rememberRecipe,
   setRecipeLogged,
+  otherFigures,
   rendered,
+  setCook,
   yourMeal,
 } from '../lib/recipepage.ts';
 import { logItOn, logMeals } from '../lib/recipes.ts';
@@ -91,6 +97,12 @@ function RecipeShown({ d, v }: { d: RecipeData; v: RecipeView }): ReactNode {
     many = b.portions.length > 1;
   const [i, setI] = useState(() => (v.pct !== undefined && !ps.over ? nearestIndex(ps, v.pct) : ps.at)),
     [portions, setPortions] = useState<1 | 2 | 4>(() => (many && v.portions ? v.portions : 1));
+  // Ticked ingredients and the method's step, kept on this phone for today (UX review, 23 Dec).
+  const [cook, setCookState] = useState<Cooking>(() => cookNow(d.code, today()));
+  const keepCook = (c: Cooking): void => {
+    setCookState(c);
+    setCook(d.code, today(), c);
+  };
   // Log it's result stays on the bar, with Undo, until the page is left; the focus follows it to Undo and back.
   const done = recipeLogged(d.code, today()),
     logBtn = useRef<HTMLButtonElement>(null),
@@ -110,7 +122,8 @@ function RecipeShown({ d, v }: { d: RecipeData; v: RecipeView }): ReactNode {
   const line = ps.line(at),
     r = rendered(d, size, portions),
     al = allergenLines(b, answersNow(cfg()).allergens),
-    figs = figures(size);
+    figs = figures(size),
+    step = Math.min(cook.step, r.steps.length);
   return (
     <>
       <div className="rchead">
@@ -121,29 +134,45 @@ function RecipeShown({ d, v }: { d: RecipeData; v: RecipeView }): ReactNode {
         <h3 className="over" id="rc-your">
           {yourMeal(meal)}
         </h3>
-        {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
-        <ul className="rcgrid" role="list" aria-live="polite">
-          {figs.map((f) => (
-            <li key={f.key}>
-              <b className="num">{f.value}</b>
-              <small>{f.label}</small>
-            </li>
-          ))}
-        </ul>
-        {line ? (
+        <p className="rchero num" aria-live="polite">
+          {headline(figs)}
+        </p>
+        {/* − and + step through the sizes, the line between them saying why this one; none for a dish made as written. */}
+        {ps.list.length > 1 ? (
+          <div className="rcsize">
+            <button
+              type="button"
+              className="btn tonal"
+              aria-label={RECIPE_WORDS.smaller}
+              disabled={at <= 0}
+              onClick={() => setI(at - 1)}
+            >
+              <Minus />
+            </button>
+            {line ? (
+              <p className={`rcwhy${line.sized ? ' sized' : ''}`}>
+                {line.sized ? <Tick /> : <Info />}
+                <span>{line.t}</span>
+              </p>
+            ) : (
+              <span />
+            )}
+            <button
+              type="button"
+              className="btn tonal"
+              aria-label={RECIPE_WORDS.larger}
+              disabled={at >= ps.list.length - 1}
+              onClick={() => setI(at + 1)}
+            >
+              <Plus />
+            </button>
+          </div>
+        ) : line ? (
           <p className={`rcwhy${line.sized ? ' sized' : ''}`}>
             {line.sized ? <Tick /> : <Info />}
             <span>{line.t}</span>
           </p>
         ) : null}
-        <div className="rcstep">
-          <button type="button" className="btn tonal" disabled={at <= 0} onClick={() => setI(at - 1)}>
-            {RECIPE_WORDS.smaller}
-          </button>
-          <button type="button" className="btn tonal" disabled={at >= ps.list.length - 1} onClick={() => setI(at + 1)}>
-            {RECIPE_WORDS.larger}
-          </button>
-        </div>
         {many ? (
           <>
             <h3 className="rcph">{RECIPE_WORDS.portions}</h3>
@@ -159,6 +188,21 @@ function RecipeShown({ d, v }: { d: RecipeData; v: RecipeView }): ReactNode {
             {portions > 1 ? <small>{b.portions_line ?? LINE_PORTIONS}</small> : null}
           </>
         ) : null}
+        <details className="rcnut">
+          <summary>
+            <span>{RECIPE_WORDS.nutrition}</span>
+            <small>{otherFigures(figs)}</small>
+          </summary>
+          {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+          <ul className="rcgrid" role="list">
+            {figs.map((f) => (
+              <li key={f.key}>
+                <b className="num">{f.value}</b>
+                <small>{f.label}</small>
+              </li>
+            ))}
+          </ul>
+        </details>
       </section>
       <div className="callout warn rcallergens">
         <p>
@@ -176,21 +220,56 @@ function RecipeShown({ d, v }: { d: RecipeData; v: RecipeView }): ReactNode {
         <h3 id="rc-ing">{RECIPE_WORDS.ingredients}</h3>
         {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
         <ul className="rows rcing" role="list">
-          {r.ingredients.map((x) => (
-            <li className="row" key={x.key}>
-              <span className="lbl">
-                <span className="what">{x.name}</span>
-                <small>{x.measure}</small>
-              </span>
-            </li>
-          ))}
+          {r.ingredients.map((x) => {
+            const on = cook.ing.includes(x.key);
+            return (
+              <li className={`row${on ? ' done' : ''}`} key={x.key}>
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={on}
+                  className="rctick"
+                  onClick={() =>
+                    keepCook({ ...cook, ing: on ? cook.ing.filter((k) => k !== x.key) : [...cook.ing, x.key] })
+                  }
+                >
+                  <span className="rcbox" aria-hidden="true">
+                    {on ? <Tick /> : null}
+                  </span>
+                  <b className="rcamt">{x.measure}</b>
+                  <span className="what">{x.name}</span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       </section>
       <section className="card" aria-labelledby="rc-method">
-        <h3 id="rc-method">{RECIPE_WORDS.method}</h3>
+        <div className="rcmhead">
+          <h3 id="rc-method">{RECIPE_WORDS.method}</h3>
+          {step < r.steps.length ? <small>{RECIPE_WORDS.stepOf(step + 1, r.steps.length)}</small> : null}
+        </div>
         <ol className="rcmethod">
-          {r.steps.map((s, n) => (
-            <li key={n}>{s}</li>
+          {r.steps.map((t, n) => (
+            <li
+              key={n}
+              className={n < step ? 'done' : n === step ? 'now' : undefined}
+              aria-current={n === step ? 'step' : undefined}
+            >
+              {/* Tap a step once it is done (the ones before it too); tap a done one to go back to it. */}
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={n < step}
+                className="rctick"
+                onClick={() => keepCook({ ...cook, step: n < step ? n : n + 1 })}
+              >
+                <span className="rcbox" aria-hidden="true">
+                  {n < step ? <Tick /> : n + 1}
+                </span>
+                <span>{durationParts(t).map((p, k) => (p.b ? <b key={k}>{p.t}</b> : <span key={k}>{p.t}</span>))}</span>
+              </button>
+            </li>
           ))}
         </ol>
       </section>
