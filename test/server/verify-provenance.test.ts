@@ -11,6 +11,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -117,7 +118,7 @@ beforeEach(() => {
       'done',
       'case "$url" in',
       '  https://api.github.com/*) echo "$url" >> "$FAKE_LOG/api"; cp "$FAKE_API_BODY" "$out"; printf "%s" "$FAKE_API_STATUS" ;;',
-      '  https://github.com/cli/cli/releases/download/*) echo "$url" >> "$FAKE_LOG/download"; cp "$FAKE_GH_TARBALL" "$out" ;;',
+      '  https://github.com/cli/cli/releases/download/*) echo "$url" >> "$FAKE_LOG/download"; [ -z "$FAKE_DOWNLOAD_FAIL" ] || exit 22; cp "$FAKE_GH_TARBALL" "$out" ;;',
       '  *) exit 6 ;;',
       'esac',
       '',
@@ -292,6 +293,20 @@ describe('verify-provenance: anything else runs nothing', () => {
   it("never runs a GitHub CLI download that doesn't match its pinned checksum", () => {
     expect(refused({ FAKE_GH_SHA: '' })).toMatch(/checksum/i);
     expect(logged('gh-args')).toBe('');
+  });
+
+  it('refuses when the GitHub CLI cannot be downloaded', () => {
+    expect(refused({ FAKE_DOWNLOAD_FAIL: '1' })).toMatch(/Couldn't download the GitHub CLI/);
+    expect(logged('gh-args')).toBe('');
+  });
+
+  it('refuses a verified package whose script is a link, not a file', () => {
+    const src = mkdtempSync(join(dir, 'link-'));
+    mkdirSync(join(src, 'scripts'));
+    writeFileSync(join(src, 'elsewhere.sh'), 'echo "linked ran" >> "$FAKE_LOG/inner"\n');
+    symlinkSync('../elsewhere.sh', join(src, 'scripts', 'octopus-deploy.sh'));
+    execFileSync('tar', ['-czf', join(dir, 'slancio.tar.gz'), '-C', src, 'scripts', 'elsewhere.sh']);
+    expect(refused()).toMatch(/has no scripts\/octopus-deploy\.sh/);
   });
 
   it('refuses when there is no package file, or the verified package lacks the script', () => {
