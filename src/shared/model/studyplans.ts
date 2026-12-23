@@ -281,6 +281,41 @@ export function cleanStoredPlans(raw: unknown): StudyPlan[] | null {
   return out && !out.length && Array.isArray(raw) && raw.length ? null : out;
 }
 
+/* ----- hours needed and extra time (study round two, 23 Dec) ----- */
+/** For one exam: the hours needed (absent: "Not sure") and "Plan with extra time" (+25%, +50% or +100%; absent: none).
+ *  They feed only today's pace sentence, so they are kept beside the plans (settings.examPace), not dated, by plan id
+ *  and exam id. */
+export interface ExamPace {
+  h?: number;
+  x?: 25 | 50 | 100;
+}
+export type ExamPaces = Record<string, Record<string, ExamPace>>;
+export const MAX_EXAM_HOURS = 5000;
+export const EXTRA_TIMES = [25, 50, 100] as const;
+/** One exam's figures, cleaned: whole hours from 1 to MAX_EXAM_HOURS, extra time only beside hours. Null: nothing. */
+export function cleanPace(raw: unknown): ExamPace | null {
+  if (!isObj(raw) || typeof raw.h !== 'number' || !Number.isFinite(raw.h)) return null;
+  const h = Math.round(raw.h);
+  if (h < 1 || h > MAX_EXAM_HOURS) return null;
+  const x = raw.x === 25 || raw.x === 50 || raw.x === 100 ? raw.x : undefined;
+  return x ? { h, x } : { h };
+}
+/** settings.examPace, cleaned: sound ids, at most MAX_PLANS plans of MAX_EXAMS exams, sound figures only. */
+export function cleanExamPace(raw: unknown): ExamPaces {
+  const out: ExamPaces = {};
+  if (!isObj(raw)) return out;
+  for (const [p, exams] of Object.entries(raw).slice(0, MAX_PLANS * 2)) {
+    if (!cleanId(p) || !isObj(exams) || Object.keys(out).length >= MAX_PLANS) continue;
+    const one: Record<string, ExamPace> = {};
+    for (const [e, v] of Object.entries(exams).slice(0, MAX_EXAMS * 2)) {
+      const c = cleanPace(v);
+      if (cleanId(e) && c && Object.keys(one).length < MAX_EXAMS) one[e] = c;
+    }
+    if (Object.keys(one).length) out[p] = one;
+  }
+  return out;
+}
+
 /* ----- shades ----- */
 /** A shade not yet used by any plan (the first one when all are). */
 export function freeShade(plans: readonly StudyPlan[]): number {

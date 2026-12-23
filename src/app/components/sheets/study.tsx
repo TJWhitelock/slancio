@@ -4,7 +4,9 @@
 import { loadNotes } from '../../lib/loadnotes.ts';
 import { useState, type ReactNode } from 'react';
 import { DN, earlier, fmtD, hm, today } from '../../../shared/model/dates.ts';
-import { MAX_EXAMS, type StudyPlan } from '../../../shared/model/studyplans.ts';
+import { EXTRA_TIMES, MAX_EXAMS, type StudyPlan } from '../../../shared/model/studyplans.ts';
+
+type ExtraTime = (typeof EXTRA_TIMES)[number];
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
 import { dateLimits } from '../../lib/pickers.ts';
@@ -209,7 +211,11 @@ export function StudyExamSheet(p: { plan: string | null; id: string | null } | {
     plan = plans.find((x) => x.id === planId),
     was = at.id ? plan?.exams.find((e) => e.id === at.id) : undefined,
     [name, setName] = useState(was?.name ?? ''),
-    [date, setDate] = useState(was?.date ?? '');
+    [date, setDate] = useState(was?.date ?? ''),
+    // Study round two: hours needed (empty: Not sure) and "Plan with extra time" (0: none).
+    pace = was ? cfg().settings.examPace?.[planId]?.[was.id] : undefined,
+    [hours, setHours] = useState(pace?.h ? String(pace.h) : ''),
+    [extra, setExtra] = useState<0 | ExtraTime>(pace?.x ?? 0);
   if (!plans.length)
     return (
       <SheetPage title="Exam" done>
@@ -229,8 +235,12 @@ export function StudyExamSheet(p: { plan: string | null; id: string | null } | {
     save = (): void => {
       if (was && !date) A.removeStudyExam(planId, was.id);
       else if (!date) fail('Pick a date');
-      else A.saveStudyExam(planId, name, date, was?.id);
+      else {
+        const h = Math.round(Number(hours));
+        A.saveStudyExam(planId, name, date, was?.id, h >= 1 ? { h, ...(extra ? { x: extra } : {}) } : {});
+      }
     },
+    hasHours = Math.round(Number(hours)) >= 1,
     limits = dateLimits('exam', date);
   return (
     <SheetPage title={was ? 'Exam' : 'Add an exam'} save={{ l: 'Save', on: save, off: full }}>
@@ -254,6 +264,25 @@ export function StudyExamSheet(p: { plan: string | null; id: string | null } | {
       />
       {full ? <small>Up to {MAX_EXAMS} exams a plan.</small> : null}
       {name.trim() ? null : <small>Left without a name, it goes by the plan’s.</small>}
+      <Input
+        label="Hours needed"
+        type="number"
+        mode="numeric"
+        step="1"
+        value={hours}
+        onChange={setHours}
+        placeholder="Not sure"
+      />
+      {hasHours ? (
+        <Field label="Plan with extra time">
+          <RadioGrid
+            label="Plan with extra time"
+            items={[{ v: 0, l: 'None' }, ...EXTRA_TIMES.map((v) => ({ v, l: `+${v}%` }))]}
+            value={extra}
+            onPick={(v: 0 | ExtraTime) => setExtra(v)}
+          />
+        </Field>
+      ) : null}
       {was ? (
         <button type="button" className="btn text bad self-start" onClick={() => A.removeStudyExam(planId, was.id)}>
           Remove this exam

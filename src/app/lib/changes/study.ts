@@ -3,7 +3,11 @@
 // The first change stores the plans: until then they are worked out from the old single target and exam.
 import { iso, today as todayNow, uid } from '../../../shared/model/dates.ts';
 import {
+  cleanPace,
   cleanStudyPlans,
+  type ExamPace,
+  type ExamPaces,
+  MAX_EXAM_HOURS,
   DEFAULT_PLAN_NAME,
   freeShade,
   MAX_DAY_MIN,
@@ -125,6 +129,8 @@ export function removePlan(id: string, t = todayNow()): Outcome {
   if (!plans.some((p) => p.id === id)) return refuse('That plan has gone');
   // A paused plan removed is no longer paused (validate.ts keeps only stored plans' ids).
   if (cfg().settings.pausedPlans?.includes(id)) setPaused(id, false, t);
+  // Its exams' hours needed and extra time go with it.
+  for (const e of plans.find((p) => p.id === id)?.exams ?? []) setExamPace(id, e.id, {});
   return savePlans(
     plans.filter((p) => p.id !== id),
     t,
@@ -180,8 +186,15 @@ export function setStudyMonth(id: string, month: number | null, t = todayNow()):
   save('cfg');
   return done;
 }
-/** Adds an exam to a plan, or changes one (`examId`). The name may be empty: the exam is then shown by the plan's. */
-export function saveExam(planId: string, name: string, rawDate: string, examId?: string, t = todayNow()): Outcome {
+/** Adds an exam to a plan, or changes one (`examId`). The name may be empty: the exam is then shown by the plan's.
+ *  Returns the exam's id with the outcome. */
+export function saveExam(
+  planId: string,
+  name: string,
+  rawDate: string,
+  examId?: string,
+  t = todayNow(),
+): Outcome & { id?: string } {
   const plans = current(),
     p = plans.find((x) => x.id === planId),
     date = cleanDate(rawDate);
@@ -194,13 +207,42 @@ export function saveExam(planId: string, name: string, rawDate: string, examId?:
   if (i >= 0) p.exams[i] = e;
   else p.exams.push(e);
   p.exams.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  return savePlans(plans, t);
+  const o = savePlans(plans, t);
+  return o.ok ? { ...o, id: e.id } : o;
+}
+/** What is wrong with an exam's hours needed, checked before anything is saved; null when nothing. */
+export const paceProblem = (pace: ExamPace): Outcome | null =>
+  pace.h != null && Number.isFinite(pace.h) && Math.round(pace.h) > MAX_EXAM_HOURS
+    ? refuse(`Enter up to ${MAX_EXAM_HOURS} hours`)
+    : null;
+/**
+ * An exam's hours needed and "Plan with extra time" (study round two): `pace.h` absent or under 1 is "Not sure", and
+ * clears both. Not dated (only today's pace sentence reads them), so no plan figure and no day gone by changes.
+ */
+export function setExamPace(planId: string, examId: string, pace: ExamPace): Outcome {
+  const bad = paceProblem(pace);
+  if (bad) return bad;
+  const s = cfg().settings,
+    all = JSON.parse(JSON.stringify(s.examPace ?? {})) as ExamPaces,
+    clean = cleanPace(pace),
+    one = { ...(all[planId] ?? {}) };
+  if (clean) one[examId] = clean;
+  else delete one[examId];
+  if (Object.keys(one).length) all[planId] = one;
+  else delete all[planId];
+  if (JSON.stringify(all) === JSON.stringify(s.examPace ?? {})) return done;
+  if (Object.keys(all).length) s.examPace = all;
+  else delete s.examPace;
+  save('cfg');
+  return done;
 }
 export function removeExam(planId: string, examId: string, t = todayNow()): Outcome {
   const plans = current(),
     p = plans.find((x) => x.id === planId);
   if (!p?.exams.some((e) => e.id === examId)) return refuse('That exam has gone');
   p.exams = p.exams.filter((e) => e.id !== examId);
+  // Its hours needed and extra time go with it.
+  setExamPace(planId, examId, {});
   return savePlans(plans, t);
 }
 /** The study timer's 25/5 mode, remembered for the next session (not dated: it changes no figure). */

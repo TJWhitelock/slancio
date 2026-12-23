@@ -1282,6 +1282,9 @@ ul.examchips{list-style:none;margin:var(--s1) 0 0;padding:0;display:grid;grid-te
 .examchips li{background:var(--fill);border-radius:var(--r-ctl);padding:var(--s2) var(--s3);display:flex;flex-direction:column;gap:2px}
 .examchips b{font-size:var(--t-sub);font-weight:600;overflow-wrap:anywhere}
 .examchips small{font-size:var(--t-cap);color:var(--ink2)}
+/* Study round two: an exam's pace that doesn't fit, with its three equal choices. */
+.plancard .paceopts{display:flex;flex-direction:column;gap:var(--s1)}
+.plancard .paceopts small{font-size:var(--t-sub);color:var(--ink2)}
 .plans > li > .rowb{padding:0 var(--s4);width:100%}
 /* The timer's 25/5 switch: a quiet row inside the hero. */
 .timer .pomrow{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);width:100%;min-height:44px;border:0;background:transparent;padding:0;text-align:left;color:var(--ink);border-radius:var(--r-ctl)}

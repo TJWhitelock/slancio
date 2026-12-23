@@ -47,6 +47,7 @@ import type {
   Slot,
 } from '../../shared/model/types.ts';
 import type { Tint } from '../../shared/model/tint.ts';
+import type { ExamPace } from '../../shared/model/studyplans.ts';
 import { clockOf, resetClock, setClock, startClock, stopClock, unstopClock } from './clock.ts';
 import * as body from './changes/body.ts';
 import * as day from './changes/day.ts';
@@ -325,9 +326,18 @@ export const removeStudyPlan = (id: string): boolean =>
 /** Pauses a study plan, or picks it up again (ranked list 7). */
 export const pauseStudyPlan = (id: string, on: boolean): boolean =>
   planChange(() => studyCh.setPaused(id, on), on ? 'Plan paused' : 'Plan picked up again');
-/** Adds an exam to a plan, or changes one (`examId`). */
-export const saveStudyExam = (planId: string, name: string, date: string, examId?: string): boolean =>
-  planChange(() => studyCh.saveExam(planId, name, date, examId), examId ? 'Exam saved' : 'Exam added');
+/** Adds an exam to a plan, or changes one (`examId`). Study round two: with `pace`, its hours needed and extra time
+ *  too, in the same change. */
+export const saveStudyExam = (planId: string, name: string, date: string, examId?: string, pace?: ExamPace): boolean =>
+  planChange(
+    () => {
+      const bad = pace ? studyCh.paceProblem(pace) : null;
+      if (bad) return bad;
+      const o = studyCh.saveExam(planId, name, date, examId);
+      return o.ok && o.id && pace ? studyCh.setExamPace(planId, o.id, pace) : o;
+    },
+    examId ? 'Exam saved' : 'Exam added',
+  );
 export const removeStudyExam = (planId: string, examId: string): boolean =>
   planChange(() => studyCh.removeExam(planId, examId), 'Exam removed', true);
 /** The study timer's 25/5 mode, for the next session. */

@@ -4,7 +4,7 @@ import type { HomeKit, Level } from './library.ts';
 import type { FoodPrefs } from './foodprefs.ts';
 import type { Allergen, Diet, MealPrefs } from './prefs.ts';
 import type { Rewards } from './rewards.ts';
-import type { StudyPlan } from './studyplans.ts';
+import type { ExamPaces, StudyPlan } from './studyplans.ts';
 import type { FoodTag } from './diet.ts';
 import type { Tint } from './tint.ts';
 
@@ -208,6 +208,9 @@ export interface Settings extends Record<NumSetting, number> {
    *  "Hide the clock" while it runs. Not dated: they change no figure. */
   pomLen?: 15 | 45;
   hideClock?: true;
+  /** Study round two (format 34): each exam's hours needed and extra time, by plan and exam (studyplans.ts ExamPace).
+   *  Not dated: only today's pace sentence reads them. */
+  examPace?: ExamPaces;
   /** Phase L6: the diet type (Vegetarian, Vegan, Pescatarian, Anything). Dated: a change applies from today. Plans from
    *  before it are Vegetarian (Vegan where that was the answer), as the built-in ideas were. */
   diet: Diet;

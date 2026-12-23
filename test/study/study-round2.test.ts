@@ -12,6 +12,8 @@ import { setUi } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { type StudyPlan, withStudyPlans } from '../../src/shared/model/studyplans.ts';
 import { cleanCfg, cleanDoc } from '../../src/shared/model/validate.ts';
+import * as V from '../../src/app/lib/studyview.ts';
+import { studyPlans } from '../../src/app/lib/studyplans.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 type Screen = FunctionComponent<Record<string, unknown>>;
@@ -54,6 +56,9 @@ const plans = (list: StudyPlan[] = [PRACTICE]): void =>
 
 beforeAll(async () => {
   await load('components/StudyTimer.tsx', 'StudyTimer');
+  await load('views/Study.tsx', 'Study');
+  await load('views/You.tsx', 'YouTab');
+  await load('components/sheets/study.tsx', 'StudyExamSheet');
 });
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -169,4 +174,79 @@ describe('timer presets (AR 32-33)', () => {
   });
 });
 
-void D;
+describe('plan with extra time and pace as a sentence (AR 42, 54, 56)', () => {
+  // Part A is 70 days away: 10 weeks at 10 h a week, less 15% and a half week in every 7, is about 79 h.
+  it('says nothing until hours needed are given (Not sure), and the old "on pace for" figure is gone', () => {
+    A.logStudy(60, '10:00', 'p1');
+    const t = text(html('Study'));
+    expect(t).toContain('Part A in 70 days · 25 Jan');
+    expect(t).not.toContain('At this pace');
+    expect(t).not.toContain('on pace for');
+    expect(V.paceFor(PRACTICE, PRACTICE.exams[0] as never, MON)).toBeNull();
+  });
+  it('with hours needed that fit: one sentence on the plan card and on You', () => {
+    expect(A.saveStudyExam('p1', 'Part A', D(70), 'ea', { h: 60 })).toBe(true);
+    expect(cfg().settings.examPace).toEqual({ p1: { ea: { h: 60 } } });
+    const t = text(html('Study'));
+    expect(t).toContain('At this pace you’ll cover about 79 h by 25 Jan.');
+    expect(t).not.toContain('needed');
+    expect(t).not.toContain('More hours a week');
+    expect(text(html('YouTab'))).toContain('At this pace you’ll cover about 79 h by 25 Jan.');
+  });
+  it('when it does not fit: the facts, then three equal choices', () => {
+    A.saveStudyExam('p1', 'Part A', D(70), 'ea', { h: 70, x: 25 });
+    const h = html('Study'),
+      t = text(h);
+    expect(t).toContain('At this pace you’ll cover about 79 h by 25 Jan.');
+    // 70 h with +25%.
+    expect(t).toContain('88 h needed for Part A.');
+    expect(t).toContain('More hours a week Fewer hours A later sitting');
+    expect(h).toContain('aria-label="Options for Part A"');
+    // Equal weight: all three look the same.
+    expect(h.match(/class="btn sm tonal"[^>]*>(More hours a week|Fewer hours|A later sitting)</g)?.length).toBe(3);
+  });
+  it('nothing on exam day, after it, on a paused plan, or with no target', () => {
+    A.saveStudyExam('p1', 'Part A', D(70), 'ea', { h: 200 });
+    const e = studyPlans()[0]?.exams[0];
+    if (!e) throw new Error('no exam');
+    expect(V.paceFor(studyPlans()[0] as StudyPlan, e, D(70))).toBeNull();
+    expect(V.paceFor(studyPlans()[0] as StudyPlan, e, D(71))).toBeNull();
+    expect(V.paceFor({ ...(studyPlans()[0] as StudyPlan), week: 0 }, e, MON)).toBeNull();
+    A.pauseStudyPlan('p1', true);
+    expect(text(html('Study'))).not.toContain('At this pace');
+  });
+  it('the exam sheet asks hours needed (Not sure when empty), and extra time once a figure is in', () => {
+    let h = html('StudyExamSheet', { plan: 'p1', id: 'ea' }),
+      t = text(h);
+    expect(t).toContain('Hours needed');
+    expect(h).toContain('placeholder="Not sure"');
+    expect(t).not.toContain('Plan with extra time');
+    A.saveStudyExam('p1', 'Part A', D(70), 'ea', { h: 60 });
+    h = html('StudyExamSheet', { plan: 'p1', id: 'ea' });
+    t = text(h);
+    expect(h).toContain('value="60"');
+    expect(t).toContain('Plan with extra time');
+    expect(t).toContain('None +25% +50% +100%');
+    expect(h).toMatch(/aria-checked="true"[^>]*>None</);
+    // Not sure again clears it; removing the exam takes its figures with it.
+    A.saveStudyExam('p1', 'Part A', D(70), 'ea', {});
+    expect(cfg().settings.examPace).toBeUndefined();
+    A.saveStudyExam('p1', 'Part A', D(70), 'ea', { h: 60, x: 50 });
+    A.removeStudyExam('p1', 'ea');
+    expect(cfg().settings.examPace).toBeUndefined();
+  });
+  it('a new exam gets its figures too, and cleaning keeps only sound ones', () => {
+    expect(A.saveStudyExam('p1', 'Part B', D(140), undefined, { h: 40, x: 100 })).toBe(true);
+    const id = studyPlans()[0]?.exams.find((e) => e.name === 'Part B')?.id as string;
+    expect(cfg().settings.examPace?.p1?.[id]).toEqual({ h: 40, x: 100 });
+    const c = cleanCfg({ settings: { examPace: { p1: { ea: { h: 50, x: 25 }, eb: { h: -3, x: 30 }, ec: 'x' } } } });
+    expect(c.settings.examPace).toEqual({ p1: { ea: { h: 50, x: 25 } } });
+    expect(cleanCfg({ settings: { examPace: ['x'] } }).settings.examPace).toBeUndefined();
+  });
+  it('the past never changes: the figures are about today only, and no target moves', () => {
+    const before = JSON.stringify(cfg().settings.studyPlans);
+    A.saveStudyExam('p1', 'Part A', D(70), 'ea', { h: 300, x: 100 });
+    expect(JSON.stringify(cfg().settings.studyPlans)).toBe(before);
+    expect(cfg().settings.studyMin).toBe(10);
+  });
+});

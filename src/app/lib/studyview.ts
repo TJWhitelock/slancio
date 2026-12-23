@@ -4,7 +4,14 @@
 // ("0 of 30 min today"), a WEEKLY plan against the week's ("55 min of 5 h this week"). What is left is only ever
 // counted against that target, never against a block (owner, 10 Dec 15:18).
 import { addD, diffD, DN, earlier, fmtS, hm, today as todayNow, wkStart } from '../../shared/model/dates.ts';
-import { examLabel, monthOf, type StudyExam, type StudyPlan, SHADES } from '../../shared/model/studyplans.ts';
+import {
+  examLabel,
+  monthOf,
+  type StudyExam,
+  type StudyPlan,
+  SHADES,
+  weeklyMins,
+} from '../../shared/model/studyplans.ts';
 import { blockMinutes } from './plan.ts';
 import {
   blockStudied,
@@ -21,7 +28,6 @@ import { EXAM_QUIET_DAYS } from '../../shared/model/goals.ts';
 import type { Item } from './today.ts';
 import { cfg, readDay } from './docs.ts';
 import { shortHm } from './words.ts';
-import { studyOn } from './study.ts';
 
 /** The shades' names, for the colour choice (styles.css .sh0 to .sh5 draw them, light and dark). */
 export const SHADE_NAMES = ['Violet', 'Lavender', 'Teal', 'Rust', 'Blue', 'Amber'] as const;
@@ -97,17 +103,29 @@ export function examChip(p: StudyPlan, e: StudyExam, d = todayNow()): ExamChip {
           : `in ${days} days · ${fmtS(e.date)}`;
   return { id: e.id, label: examLabel(p, e), text, days };
 }
-/** The exam pace (combined review, 14 Dec): at the last four weeks' rate, the hours more there will be by an exam
- *  `days` away ("on pace for 23 h more"); null with nothing studied in those weeks. With more than one study plan, only
- *  the exam's own plan's study counts (follow-ups, 14 Dec); with one, all study, as before. */
-export function paceText(days: number, t = todayNow(), plan?: string): string | null {
-  let m = 0;
-  if (plan && plansOn(t).length > 1) m = planDone(plan, addD(t, -27), t);
-  else for (let i = 0; i < 28; i++) m += studyOn(addD(t, -i));
-  if (m <= 0 || days <= 0) return null;
-  const h = Math.round(((m / 28) * days) / 60);
-  return h > 0 ? `on pace for ${h} h more` : null;
+/** The allowance on a plan's weekly target (AR 42): about 85% of planned study gets done. */
+export const ALLOWANCE = 0.85;
+/** An exam's pace (study round two, AR 42 and 54): the hours the plan's weekly target covers by the exam, less the
+ *  allowance and a half-target week in every 7, against the hours needed with any extra time. */
+export interface Pace {
+  cover: number;
+  need: number;
+  fits: boolean;
+  date: string;
 }
+/** Null with no hours needed ("Not sure"), no weekly target, or on and after the exam day. A paused plan's caller
+ *  shows none either. A description of the plan, never a prediction. */
+export function paceFor(p: StudyPlan, e: StudyExam, t = todayNow()): Pace | null {
+  const pace = cfg().settings.examPace?.[p.id]?.[e.id],
+    days = diffD(e.date, t),
+    week = weeklyMins(p);
+  if (!pace?.h || days <= 0 || week <= 0) return null;
+  const cover = Math.round((week / 60) * ALLOWANCE * (days / 7) * (13 / 14)),
+    need = Math.round(pace.h * (1 + (pace.x ?? 0) / 100));
+  return { cover, need, fits: cover >= need, date: e.date };
+}
+/** "At this pace you’ll cover about 80 h by 14 May." */
+export const paceSentence = (x: Pace): string => `At this pace you’ll cover about ${x.cover} h by ${fmtS(x.date)}.`;
 /** A plan's exams still to come (today included), soonest first: what the Study tab's plan cards show. */
 export const examsToCome = (p: StudyPlan, d = todayNow()): ExamChip[] =>
   p.exams.map((e) => examChip(p, e, d)).filter((x) => x.days >= 0);

@@ -14,10 +14,13 @@ import {
   examsToday,
   quietUntil,
   hoursByWeek,
-  paceText,
+  paceFor,
+  paceSentence,
   planCards,
   shadeClass,
   studyItems,
+  type Pace,
+  type PlanCard,
   type StudyItem,
   targetText,
 } from '../lib/studyview.ts';
@@ -65,6 +68,12 @@ function StudyRow({ it }: { it: StudyItem }): ReactNode {
       area={area}
     />
   );
+}
+
+/** An exam's pace on a plan card (study round two): none while the plan is paused. */
+function paceOf(c: PlanCard, examId: string): Pace | null {
+  const e = c.plan.exams.find((x) => x.id === examId);
+  return c.paused || !e ? null : paceFor(c.plan, e);
 }
 
 /** Each plan's card: its target, a bar in its own unit, what isn't planned yet (to Plan week), and its exams. */
@@ -126,16 +135,55 @@ function Plans(): ReactNode {
             {c.exams.length ? (
               // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
               <ul className="examchips" role="list" aria-label={`Exams for ${c.plan.name}`}>
-                {c.exams.map((e) => (
-                  <li key={e.id}>
-                    <b>{e.label}</b>
-                    <small className="num">
-                      {[e.text, c.paused ? null : paceText(e.days, t, c.plan.id)].filter(Boolean).join(' · ')}
-                    </small>
-                  </li>
-                ))}
+                {c.exams.map((e) => {
+                  const pace = paceOf(c, e.id);
+                  return (
+                    <li key={e.id}>
+                      <b>{e.label}</b>
+                      <small className="num">{e.text}</small>
+                      {pace ? <small className="num">{paceSentence(pace)}</small> : null}
+                    </li>
+                  );
+                })}
               </ul>
             ) : null}
+            {/* Study round two (AR 42): when it doesn't fit, the facts, then three equal choices. */}
+            {c.exams.map((e) => {
+              const pace = paceOf(c, e.id);
+              return pace && !pace.fits ? (
+                <div key={e.id} className="paceopts" role="group" aria-label={`Options for ${e.label}`}>
+                  <small className="num">
+                    {pace.need} h needed for {e.label}.
+                  </small>
+                  <div className="btns">
+                    <button
+                      type="button"
+                      className="btn sm tonal"
+                      aria-haspopup="dialog"
+                      onClick={() => openSheet({ k: 'studyPlan', id: c.plan.id })}
+                    >
+                      More hours a week
+                    </button>
+                    <button
+                      type="button"
+                      className="btn sm tonal"
+                      aria-haspopup="dialog"
+                      onClick={() => openSheet({ k: 'studyExam', plan: c.plan.id, id: e.id })}
+                    >
+                      Fewer hours
+                    </button>
+                    <button
+                      type="button"
+                      className="btn sm tonal"
+                      aria-haspopup="dialog"
+                      onClick={() => openSheet({ k: 'studyExam', plan: c.plan.id, id: e.id })}
+                    >
+                      A later sitting
+                    </button>
+                  </div>
+                </div>
+              ) : null;
+            })}
           </li>
         ))}
         {cards.length < MAX_PLANS ? (

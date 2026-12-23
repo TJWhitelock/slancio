@@ -15,7 +15,7 @@ import { cleanRewards } from './rewards.ts';
 import { cleanAnswers } from './trainer.ts';
 import { cleanLogs, cleanRoutes } from './cardio.ts';
 import { cleanExercise } from './exercise.ts';
-import { cleanStoredPlans, cleanStudyMonth } from './studyplans.ts';
+import { cleanExamPace, cleanStoredPlans, cleanStudyMonth } from './studyplans.ts';
 import { cleanDiet, cleanHas, cleanMealTimes, legacyDiet } from './diet.ts';
 import { cleanWork } from './work.ts';
 import { cleanPhysio, cleanPhysioTicks } from './physio.ts';
@@ -470,6 +470,9 @@ export function cleanCfg(raw: unknown): Cfg {
   else delete st.pomLen;
   if (s.hideClock === true) st.hideClock = true;
   else delete st.hideClock;
+  const pace = cleanExamPace(s.examPace);
+  if (Object.keys(pace).length) st.examPace = pace;
+  else delete st.examPace;
   // Phase L3: the work hours, when stored (absent: the weekly plan's own "Work" blocks are the work).
   const work = cleanWork(s.work);
   if (work) st.work = work;
