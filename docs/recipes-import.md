@@ -64,7 +64,10 @@ An import takes up to 1,200 recipes (`MAX_RECIPES`). In every test run, `test/se
 1,000 made-up recipes and times six dinner searches (dinner is the largest list): the plain list, Moderate protein,
 two nutrient filters, Lower saturated fat with words, four cuisines picked, and the second page with 50 opened codes.
 Each is measured warm (the median of 31 runs after 40, so not a cold start) as CPU time, with a stand-in for reading
-D1's rows, and held to 8 ms or less against the Workers free plan's 10 ms. Going past 1,200 needs another performance
+D1's rows. Every run holds, on any machine, that each search on the slim sizes gives the same answer as on the full
+sizes and takes at most half their time, both measured in the same run. A CI runner isn't Cloudflare's hardware, so no
+fixed number of milliseconds is held there; `SLANCIO_LOAD=1` prints the figures and also holds each search to 8 ms
+(against the Workers free plan's 10 ms), for a run on a known machine. Going past 1,200 needs another performance
 step first (for example, narrowing in the database before the Worker reads each row), measured on the live Worker
 with a real import.
 
