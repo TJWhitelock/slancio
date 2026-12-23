@@ -95,7 +95,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
     'aria-valuetext',
     'About you, page 1 of 2. Part 1 of 7.',
   );
-  await expect(page.getByText('Used for calorie floors and age rules. Other people never see them.')).toBeVisible();
+  await expect(page.getByText('Used to work out calories. Other people never see them.')).toBeVisible();
   // Not ready yet: a tap says what is missing and goes there.
   const next1 = page.getByRole('button', { name: 'Next', exact: true });
   // Never dimmed or marked switched off (Fable's review M5, 20 Dec).
@@ -106,7 +106,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   // The username follows the names until it is typed in, and is checked as you go, in its sheet.
   await page.getByLabel('First name').fill('Sam');
   await page.getByLabel('Last name (optional)').fill(last);
-  const friends = page.getByRole('button', { name: /Username and photo, for Friends/ });
+  const friends = page.getByRole('button', { name: /And a photo, for Friends/ });
   await expect(friends).toContainText(`@${handle}`);
   await friends.click();
   const sheet = page.locator('#sheet');

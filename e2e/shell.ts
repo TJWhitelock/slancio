@@ -281,7 +281,7 @@ export async function logMeal(page: Page, slot = 'Breakfast', what = 'Porridge')
 
 /** The username, in About you's sheet for Friends (onboarding redesign, 20 Dec): the row's Change, the field, Done. */
 export async function setHandle(page: Page, handle: string): Promise<void> {
-  await page.getByRole('button', { name: /Username and photo, for Friends/ }).click();
+  await page.getByRole('button', { name: /And a photo, for Friends/ }).click();
   const sheet = page.locator('#sheet');
   await sheet.locator('#fr-handle').fill(handle);
   await sheet.getByRole('button', { name: 'Done', exact: true }).click();
@@ -300,7 +300,7 @@ export async function aboutYou(
   await page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
   // Month and year of birth (17 Dec).
   await pickBorn(page, 'March', 1996);
-  if (await page.getByRole('button', { name: /Username and photo, for Friends/ }).isVisible())
+  if (await page.getByRole('button', { name: /And a photo, for Friends/ }).isVisible())
     await setHandle(page, o.handle ?? `u${Math.random().toString(36).slice(2, 12)}`);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.locator('#fl-h')).toHaveText('What should Slancio plan?');

@@ -111,10 +111,10 @@ describe('9: About you in two pages', () => {
     expect(t).toContain('About you · 1 of 2');
     expect(h).toContain('aria-valuetext="About you, page 1 of 2. Part 1 of 7."');
     for (const x of ['First name', 'Last name (optional)', 'Sex', 'Female', 'Male', 'Born']) expect(t, x).toContain(x);
-    expect(t).toContain('Used for calorie floors and age rules. Other people never see them.');
+    expect(t).toContain('Used to work out calories. Other people never see them.');
     // Read with the sex question.
     expect(h).toMatch(/role="radiogroup" aria-label="Sex" aria-describedby="fr-why"/);
-    expect(t).toContain('Username and photo, for Friends');
+    expect(t).toContain('And a photo, for Friends');
     expect(h).toMatch(/aria-haspopup="dialog"[^>]*>[\s\S]*Change<\/span><\/button>/);
     // The username and the photo picker are in the sheet, not on the page; the areas are page 2.
     expect(h).not.toContain('id="fr-handle"');

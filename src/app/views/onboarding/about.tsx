@@ -123,7 +123,7 @@ const statusOf = (typed: string | null, check: Check): string =>
 /** What the sheet hands back on Done: the handle and photo, or the problem it shows. */
 type FriendsPick = () => { handle: string; pic: Blob | null } | null;
 /**
- * Username and photo, for Friends (onboarding redesign, 20 Dec; Fable's review S1; mockup 1): one sheet, one level,
+ * The username and photo, for Friends (onboarding redesign, 20 Dec; Fable's review S1; mockup 1): one sheet, one level,
  * with the photo picker and the username checked as it is typed. Done keeps them; Cancel leaves them as they were.
  */
 function FriendsSheet(p: {
@@ -466,7 +466,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
               </div>
               {/* Why sex and born are asked (Fable's review S1, mockup 1). */}
               <small id="fr-why" className="fhelp">
-                Used for calorie floors and age rules. Other people never see them.
+                Used to work out calories. Other people never see them.
               </small>
             </div>
           </div>
@@ -485,7 +485,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
                 <span className="lbl">
                   <span className="what">{handle ? `@${handle}` : 'Username'}</span>
                   <small className={taken ? 'err' : undefined}>
-                    {taken ? 'That username is taken' : 'Username and photo, for Friends'}
+                    {taken ? 'That username is taken' : 'And a photo, for Friends'}
                   </small>
                 </span>
                 <span className="accent">Change</span>

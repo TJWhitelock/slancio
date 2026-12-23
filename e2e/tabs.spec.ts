@@ -450,7 +450,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
   await page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
   await pickBorn(page, 'March', 1996);
   await fits('About you');
-  await page.getByRole('button', { name: /Username and photo, for Friends/ }).click();
+  await page.getByRole('button', { name: /And a photo, for Friends/ }).click();
   await expect(page.locator('#sheet #fr-handle')).toBeVisible();
   await fits('For Friends');
   await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();

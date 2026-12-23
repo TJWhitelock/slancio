@@ -169,7 +169,7 @@ describe('the screens', () => {
       counts: { requests: 0, following: 0, followers: 0 },
     });
     const h = await draw('about.tsx', 'AboutYou', { onBack: () => {} });
-    for (const x of ['About you', 'First name', 'Last name (optional)', 'Username and photo, for Friends'])
+    for (const x of ['About you', 'First name', 'Last name (optional)', 'And a photo, for Friends'])
       expect(text(h), x).toContain(x);
     // Progress (Fable's review M4, 20 Dec): nothing ticked yet, so all four areas are counted.
     expect(h).toContain(
@@ -192,7 +192,7 @@ describe('the screens', () => {
       counts: { requests: 0, following: 0, followers: 0 },
     });
     const p = await draw('about.tsx', 'AboutYou', { onBack: () => {} });
-    expect(p).not.toContain('Username and photo, for Friends');
+    expect(p).not.toContain('And a photo, for Friends');
     expect(text(p)).toContain('Friends is paused while your deleted data is removed.');
   });
 });
