@@ -29,7 +29,7 @@ A JSON file written by the kitchen repo's tools. Its top-level fields are exactl
 | `cofid_file`, `cofid_sha256` | The food data file the kitchen used, and its sha256 |
 | `credit` | The credit line |
 | `count` | The number of recipes |
-| `recipes` | 1 to 2000 entries (`MAX_RECIPES`) |
+| `recipes` | 1 to 1200 entries (`MAX_RECIPES`) |
 
 Each entry has `code`, `row` (the search row), `body` (the recipe page), `sizes`, and optionally `sizes_nofloor` (the
 sizes with the protein floor at 0, which Moderate protein ranks with). The allowed fields inside `row` and `body` are
@@ -56,7 +56,14 @@ The import refuses the whole file on any problem, and then writes nothing. It re
 - a size over 2.00 g salt;
 - any size, nutrition figure, measure or limit the app's own scaler works out differently, or a size that doesn't
   render for every portion (and the same for `sizes_nofloor`, with the floor at 0);
-- a file over 64 MiB (room for 2,000 recipes written compact), or a recipe whose statement would be over D1's 100 KB.
+- a file over 64 MiB (room for well over 1,200 recipes written compact), or a recipe whose statement would be over D1's 100 KB.
+
+## Size
+
+An import takes up to 1,200 recipes (`MAX_RECIPES`). The search is measured at 1,000 made-up recipes in every test run
+(`test/server/recipes-load.test.ts`: a median of 8 ms of CPU or less a search, against the Workers free plan's 10 ms).
+Going past 1,200 needs another performance step first (for example, narrowing in the database before the Worker reads
+each row), measured on the live Worker with a real import.
 
 ## Writing, and the two kept imports
 

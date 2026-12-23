@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { checkExport, type ExportEntry } from '../../src/shared/recipes/exportcheck.ts';
+import { checkExport, type ExportEntry, MAX_RECIPES } from '../../src/shared/recipes/exportcheck.ts';
 import { pickModerate, pickSize, rank } from '../../src/shared/recipes/rules.ts';
 import { MEALS, type RecipeRow, type Sizes } from '../../src/shared/recipes/types.ts';
 import { slimSizes } from '../../src/shared/recipes/slim.ts';
@@ -731,8 +731,8 @@ describe('search: what it finds', () => {
     const legacy = j(await search(body));
     expect(legacy.rows.map((r) => r.code)).toEqual(whole.slice(0, SEARCH_ROWS));
     expect(j(await search({ ...body, offset: 64 })).rows).toEqual([]);
-    expect(j(await search({ ...body, offset: 2000 })).rows).toEqual([]);
-    for (const offset of [-1, 1.5, 2001, '20', null])
+    expect(j(await search({ ...body, offset: MAX_RECIPES })).rows).toEqual([]);
+    for (const offset of [-1, 1.5, MAX_RECIPES + 1, '20', null])
       expect((await search({ ...body, offset })).status, String(offset)).toBe(400);
   });
   it('filters by cuisines, dish family and Before training, counted as filters, across meals', async () => {

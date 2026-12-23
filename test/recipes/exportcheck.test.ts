@@ -454,8 +454,8 @@ describe('the whole file is refused for', () => {
     expect(problems.join('\n')).toContain(why);
   });
 
-  it(`takes up to ${MAX_RECIPES} recipes (the kitchen plans 1,000, with room), and refuses one more`, () => {
-    expect(MAX_RECIPES).toBe(2000);
+  it(`takes up to ${MAX_RECIPES} recipes (the kitchen plans 750, deciding 1,000 at a gate), and refuses one more`, () => {
+    expect(MAX_RECIPES).toBe(1200);
     const many = (n: number) => (d: DocJ) => {
       d.recipes = Array.from({ length: n }, () => entry(d));
       d.count = n;
