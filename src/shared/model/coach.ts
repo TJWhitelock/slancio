@@ -927,9 +927,10 @@ export function stall(i: CoachInput): Card[] {
 }
 
 /* ---------- return after a break, lifting (AR line 44; leftovers batch 1) ---------- */
-/** The store's entry for the week of fewer sets after a break, kept with the weights (`next`) so it merges and undoes
- *  as they do: `w` is 1 for one set fewer, 2 for about half the sets; `on` the day accepted, the first of its 7 days. */
-export const BACK_KEY = 'back:sets';
+/** The store's entries for weeks of fewer sets after a break, kept with the weights (`next`) so they merge and undo as
+ *  they do: one per break, under `back:<the day accepted>`, so a later break never changes an earlier week's days. `w`
+ *  is 1 for one set fewer, 2 for about half the sets; `on` the day accepted, the first of its 7 days. */
+export const BACK_PREFIX = 'back:';
 /** Days away from which the card is offered (AR: 15–28 days, then 29 days to 12 weeks). Over 12 weeks the "Back after
  *  3 months or more" level covers it. */
 const BACK_FROM = 15;
@@ -945,17 +946,21 @@ function daysAway(i: CoachInput): { last: string; days: number } {
 const backFrom = (i: CoachInput): boolean => daysAway(i).days >= BACK_FROM;
 /** The week of fewer sets after a break on a day, from the store: 0 none, 1 one set fewer, 2 about half the sets. */
 export function backSets(store: CoachStore, d: string): 0 | 1 | 2 {
-  const b = store.next[BACK_KEY];
-  if (!b || d < b.on || d > addD(b.on, 6)) return 0;
-  return b.w === 2 ? 2 : 1;
+  let out: 0 | 1 | 2 = 0;
+  for (const [k, b] of Object.entries(store.next))
+    if (k.startsWith(BACK_PREFIX) && d >= b.on && d <= addD(b.on, 6) && out < 2) out = b.w === 2 ? 2 : 1;
+  return out;
 }
+/** The day of the latest "Start lighter", or ''. */
+const lastBack = (store: CoachStore): string =>
+  Object.entries(store.next).reduce((m, [k, b]) => (k.startsWith(BACK_PREFIX) && b.on > m ? b.on : m), '');
 /** "Back after 3 weeks": one card on the first session back after 15 days to 12 weeks with no lifting, offered once.
  *  Start lighter sets each lift's next weight about 10% lighter (25% after 4 weeks), in whole steps rounded down
  *  and at least one (a lift whose step is more than twice that keeps its weight), and one set fewer (about half after 4 weeks) for 7 days from today. Keep my
  *  weights changes nothing. Never applied without a tap. */
 export function returnCard(i: CoachInput): Card[] {
   const { last, days } = daysAway(i);
-  if (days < BACK_FROM || days > BACK_TO || (i.store.next[BACK_KEY]?.on ?? '') > last) return [];
+  if (days < BACK_FROM || days > BACK_TO || lastBack(i.store) > last) return [];
   const long = days >= BACK_LONG,
     cut = long ? 0.25 : 0.1,
     fewer: 1 | 2 = long ? 2 : 1,
@@ -985,7 +990,7 @@ export function returnCard(i: CoachInput): Card[] {
     accept: (st) => {
       const store = structuredClone(st.store);
       for (const [id, w] of weights) if (inPlan(st.cfg, id)) store.next[id] = { w, on: st.today };
-      store.next[BACK_KEY] = { w: fewer, on: st.today };
+      store.next[`${BACK_PREFIX}${st.today}`] = { w: fewer, on: st.today };
       return {
         ok: true,
         cfg: st.cfg,

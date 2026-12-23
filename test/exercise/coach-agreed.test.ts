@@ -180,7 +180,7 @@ describe('return after a break, lifting (AR line 44)', () => {
     expect(returnCard(input(plan(), last, D(15)))[0]?.title).toBe('Back after two weeks');
     const r = run(card?.accept, plan(), emptyStore(), D(21));
     // A 2 kg step on 6 kg is more than the cut: that lift keeps its weight.
-    expect(r.store.next).toEqual({ squat: { w: 72.5, on: D(21) }, 'back:sets': { w: 1, on: D(21) } });
+    expect(r.store.next).toEqual({ squat: { w: 72.5, on: D(21) }, [`back:${D(21)}`]: { w: 1, on: D(21) } });
     // Offered once: accepted or kept, it stays away until the next break.
     expect(returnCard(input(plan(), last, D(21), { store: r.store }))).toEqual([]);
     const kept = { ...emptyStore(), dismissed: { [card?.id ?? '']: card?.sig ?? '' } };
@@ -195,7 +195,7 @@ describe('return after a break, lifting (AR line 44)', () => {
     expect(r.store.next).toEqual({
       squat: { w: 60, on: D(35) },
       dbpress: { w: 4, on: D(35) },
-      'back:sets': { w: 2, on: D(35) },
+      [`back:${D(35)}`]: { w: 2, on: D(35) },
     });
     expect(returnCard(input(plan(), last, D(84)))).toHaveLength(1);
     expect(returnCard(input(plan(), last, D(85)))).toEqual([]);
@@ -223,17 +223,26 @@ describe('return after a break, lifting (AR line 44)', () => {
     expect(all.some((c) => c.kind === 'stall')).toBe(false);
   });
   it('the set cut runs for 7 days from the day it was accepted', () => {
-    const store = { ...emptyStore(), next: { 'back:sets': { w: 2, on: D(21) } } };
+    const store = { ...emptyStore(), next: { [`back:${D(21)}`]: { w: 2, on: D(21) } } };
     expect(backSets(store, D(20))).toBe(0);
     expect(backSets(store, D(21))).toBe(2);
     expect(backSets(store, D(27))).toBe(2);
     expect(backSets(store, D(28))).toBe(0);
   });
+  it('a second break never changes the first one’s week: each is kept under its own date', () => {
+    const [first] = returnCard(input(plan(), last, D(21)));
+    const s1 = run(first?.accept, plan(), emptyStore(), D(21)).store;
+    const again = { ...last, ...log([[D(22), { squat: sets(72.5, 8, 8, 8) }]]) };
+    const [second] = returnCard(input(plan(), again, D(60), { store: s1 }));
+    expect(second?.title).toBe('Back after five weeks');
+    const s2 = run(second?.accept, plan(), s1, D(60)).store;
+    expect([backSets(s2, D(22)), backSets(s2, D(27)), backSets(s2, D(60)), backSets(s2, D(66))]).toEqual([1, 1, 2, 2]);
+  });
   it('in the workout: one set fewer, or about half, from that day only', () => {
     const T = addD(MON, 23);
     const wk = (w: number | null, d: string): number[] => {
       useDocs({}, (c) => {
-        c.coach = w ? { ...emptyStore(), next: { 'back:sets': { w, on: T } } } : emptyStore();
+        c.coach = w ? { ...emptyStore(), next: { [`back:${T}`]: { w, on: T } } } : emptyStore();
       });
       return exFor('lowerA', d).map((e) => e.sets);
     };
