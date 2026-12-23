@@ -22,7 +22,8 @@ import { workoutOfBlock } from './weekplan.ts';
 import { addD, diffD, dow, earlier, fmtS, later, mins, pad, today, wkStart } from '../../shared/model/dates.ts';
 import { ALL_SLOTS, CLASS_ID, blockIn, kindOf, lighterIn, shapeFor, type Shape } from '../../shared/model/defaults.ts';
 import { allDays, body, cfg, readDay } from './docs.ts';
-import { coachLighter, coachStore, goalShape, phaseOn } from './coaching.ts';
+import { coachStore, goalShape, phaseOn } from './coaching.ts';
+import { backSets } from './coach.ts';
 import type { Block, DaySlot, Exercise, GymLog, Kind, Mfp, SetLog, Track } from '../../shared/model/types.ts';
 import { easierOn, exerciseOn } from '../../shared/model/exerciseplan.ts';
 import {
@@ -426,7 +427,8 @@ export function exFor(key: string, d: string): Exercise[] {
   // its Monday planned it (exerciseplan.ts easierOn: dated, so a later change never alters a day gone by). It doesn't
   // stack with a lighter week: the bigger cut wins.
   const ph = phaseOn(d),
-    light = !!ph.light || coachLighter(d),
+    cs = coachStore(),
+    light = !!ph.light || cs.lighter.includes(wkStart(d)),
     easier = easierWeek(d),
     // Running batch 3 #26: in the last three weeks to a race, leg lifts at half the sets, the same weights.
     goal = exerciseOn(cfg(), d)?.cardio?.goal,
@@ -436,6 +438,9 @@ export function exFor(key: string, d: string): Exercise[] {
     noLegs = legsOut(racePhase(goal, d)),
     // D2: a week made lighter: accessories out and main lifts at 2 sets (from step 1).
     lighter = lighterStep(goal, d) >= 1,
+    // Leftovers batch 1: the week after "Start lighter" on the return card (dated from the day it was accepted): one
+    // set fewer, or about half after 4 weeks away. It doesn't stack with the cuts above: the bigger cut wins.
+    back = backSets(cs, d),
     // The day's own swaps and "Home workout today" (18 Dec), for the workout chosen that day.
     g = readDay(d).gym;
   return asDone(w.items, g?.choice === key ? g : null, homeForDay(g), d)
@@ -443,9 +448,9 @@ export function exFor(key: string, d: string): Exercise[] {
     .filter((e) => !waitsForRace(goal, d, key, e.id) && !(noLegs && isLegLift(e.id, d)))
     .filter((e, _i, all) => !lighter || isMainLift(e.id) || !all.some((x) => isMainLift(x.id)))
     .map((e) => {
-      const one = light || examFortnight(d) != null ? Math.max(1, e.sets - 1) : e.sets,
+      const one = light || examFortnight(d) != null || back === 1 ? Math.max(1, e.sets - 1) : e.sets,
         legs = race && isLegLift(e.id, d);
-      const sets = easier || legs ? Math.min(one, setsOn(e.sets, true)) : one;
+      const sets = easier || legs || back === 2 ? Math.min(one, setsOn(e.sets, true)) : one;
       return { ...e, sets: lighter ? Math.min(sets, 2) : sets };
     });
 }

@@ -281,6 +281,8 @@ describe('progression: every set at the top of the range two sessions running', 
       [D(7), { squat: sets(80, 8, 8) }],
       [D(10), { squat: sets(80, 8, 8) }],
       [D(14), { squat: sets(80, 8, 8, 8) }],
+      // A lift close to the day looked at, so this isn't a return after a break.
+      [D(110), { bench: sets(60, 8, 8, 8) }],
     ]);
     expect(stall(input(plan(), d, D(120)))).toHaveLength(1);
     expect(stall(input(plan(), d, D(120), { goals: fin }))).toEqual([]);

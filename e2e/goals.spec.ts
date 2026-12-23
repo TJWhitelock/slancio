@@ -411,6 +411,48 @@ test('the coach’s cards on Train: each Accepts with Undo and can be put off; t
   await page.context().close();
 });
 
+test('back after a break (leftovers batch 1): one card, Start lighter and Keep my weights equal, never applied without a tap', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const S = (w: number, ...r: number[]) => r.map((x) => ({ w, r: x }));
+  const d = iso(day(2 - 21, 12));
+  const page = await open(
+    browser,
+    baseURL,
+    'backbreak@example.com',
+    day(2, 10),
+    profile(
+      (c) => {
+        c.goals = ONGOING;
+      },
+      { [d]: { gym: { choice: 'lowerA', done: true, sets: { legpress: S(100, 9, 9, 9) } } } },
+    ),
+  );
+  await page.setViewportSize({ width: 320, height: 844 });
+  await goTab(page, 'Exercise');
+  const coach = app(page).locator('section.coach');
+  const back = coach.locator('article.coachcard', {
+    has: page.getByRole('heading', { name: 'Back after three weeks' }),
+  });
+  await expect(back).toHaveCount(1);
+  await expect(back.locator('p')).toHaveText('Start about 10% lighter, with one set fewer, for a week?');
+  await expect(back.getByRole('button')).toHaveText(['Start lighter', 'Keep my weights']);
+  for (const b of await back.getByRole('button').all())
+    expect((await b.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await back.screenshot({ path: 'test-results/back-after-break-320.png' });
+  await back.getByRole('button', { name: /^Start lighter/ }).click();
+  await expect(toast(page)).toContainText('Lighter start planned');
+  await expect(back).toHaveCount(0);
+  await undo(page);
+  await expect(back).toHaveCount(1);
+  await back.getByRole('button', { name: /^Keep my weights/ }).click();
+  await expect(toast(page)).toContainText('Kept as it is');
+  await expect(back).toHaveCount(0);
+  await page.context().close();
+});
+
 test('workout mode has no "This hurts": "Swap this exercise" swaps it today only, or from now on', async ({
   browser,
   baseURL,
