@@ -8,7 +8,8 @@
 // - The 25/5 timer (owner approved; research: scheduled breaks): 25 minutes of study, 5 of break, a longer break of 15
 //   after every fourth study part; or 15/3 or 45/10 (study round two). Only the study parts count as study; the row
 //   keeps the real start and finish.
-import { hm, pad, uid } from '../../shared/model/dates.ts';
+import { pad, uid } from '../../shared/model/dates.ts';
+import { fig } from './words.ts';
 import { MAX_EXTRA } from '../../shared/model/defaults.ts';
 import type { StudyType } from '../../shared/model/studyplans.ts';
 import type { Day } from '../../shared/model/types.ts';
@@ -237,7 +238,7 @@ const withTopic = (had: readonly string[] | undefined, tp: string | undefined): 
 export const range = (s: string, e: string): string => (s && e ? `${s}–${e}` : s);
 /** A block or study done, as it shows once done: "Studied 2 h · 18:00–20:00" (without times: "Studied 2 h"). */
 export const studiedText = (m: number, s?: string, e?: string): string =>
-  `Studied ${hm(m)}${s && e ? ` · ${range(s, e)}` : ''}`;
+  `Studied ${fig(m)}${s && e ? ` · ${range(s, e)}` : ''}`;
 /* ----- the 25/5 timer ----- */
 export const POM = { study: 25, rest: 5, long: 15, rounds: 4 } as const;
 /** The timer's presets (study round two, AR 33): 15, 25 (the default) and 45 minutes of study, with breaks of 3, 5

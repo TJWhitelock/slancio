@@ -11,7 +11,6 @@ import {
   dow,
   earlier,
   fmtS,
-  hm,
   today as todayNow,
   wkStart,
 } from '../../shared/model/dates.ts';
@@ -38,7 +37,7 @@ import { EXAM_DAY_FROM, pausedOn, timeline, weekStats } from './dated.ts';
 import { EXAM_QUIET_DAYS } from '../../shared/model/goals.ts';
 import type { Item } from './today.ts';
 import { allDays, cfg, readDay } from './docs.ts';
-import { shortHm } from './words.ts';
+import { fig } from './words.ts';
 
 /** The shades' names, for the colour choice (styles.css .sh0 to .sh5 draw them, light and dark). */
 export const SHADE_NAMES = ['Violet', 'Lavender', 'Teal', 'Rust', 'Blue', 'Amber'] as const;
@@ -46,8 +45,8 @@ export const SHADE_NAMES = ['Violet', 'Lavender', 'Teal', 'Rust', 'Blue', 'Amber
 export const shadeClass = (p: Pick<StudyPlan, 'shade'>): string =>
   `sh${Number.isInteger(p.shade) && p.shade >= 0 && p.shade < SHADES ? p.shade : 0}`;
 
-/** A figure in minutes under an hour ("55 min"), else in hours ("1 h 05"), so it never reads as hours. */
-export const fig = (m: number): string => (Math.round(m) < 60 ? `${Math.max(0, Math.round(m))} min` : shortHm(m));
+/** A figure in minutes or hours (lib/words.ts). */
+export { fig };
 /** "0 of 30 min", "55 min of 5 h", "1 h 10 of 2 h": the unit once when both are in minutes. */
 export function ofText(done: number, target: number): string {
   if (Math.round(target) < 60 && Math.round(done) < 60) return `${Math.max(0, Math.round(done))} of ${fig(target)}`;
@@ -221,7 +220,7 @@ export function studyItems(d: string): StudyItem[] {
         done: x.done,
         plan,
         label: plan?.name ?? b.label,
-        sub: [own, st ? st.text : blockMinutes(b) ? hm(blockMinutes(b)) : ''].filter(Boolean).join(' · '),
+        sub: [own, st ? st.text : blockMinutes(b) ? fig(blockMinutes(b)) : ''].filter(Boolean).join(' · '),
       });
     } else if (x.k === 'extra' && x.x.kind === 'study') {
       const e = x.x,
@@ -235,7 +234,7 @@ export function studyItems(d: string): StudyItem[] {
         done: x.done,
         plan,
         label: plan?.name ?? e.label,
-        sub: [when, e.mins ? hm(e.mins) : ''].filter(Boolean).join(' · '),
+        sub: [when, e.mins ? fig(e.mins) : ''].filter(Boolean).join(' · '),
       });
     }
   }

@@ -12,3 +12,6 @@ export const shortHm = (m: number): string => {
     r = t % 60;
   return h ? (r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} h`) : String(r);
 };
+/** A figure in minutes under an hour ("55 min"), else in hours ("1 h 05"), so it never reads as hours. The one way a
+ *  length of time is written on Study, You and History (readiness P3). */
+export const fig = (m: number): string => (Math.round(m) < 60 ? `${Math.max(0, Math.round(m))} min` : shortHm(m));

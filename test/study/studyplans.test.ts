@@ -543,7 +543,7 @@ describe('logging study: blocks are windows, sessions keep their real times', ()
     expect(readDay(MON).t?.s).toMatchObject({ m: 45, s: '18:15', e: '19:00' });
     S.logStudy(MON, 30, '20:00');
     expect(readDay(MON).t?.s).toMatchObject({ m: 75, s: '18:15', e: '20:30' });
-    expect(P.blockStudied(MON, 's')?.text).toBe('Studied 1 h 15 min · 18:15–20:30');
+    expect(P.blockStudied(MON, 's')?.text).toBe('Studied 1 h 15 · 18:15–20:30');
     expect(studyOn(MON)).toBe(75);
     useDocs({}, (c) => {
       c.schedule[1] = [{ id: 's', s: '18:00', e: '21:00', label: 'Study', kind: 'study' }];
@@ -601,7 +601,7 @@ describe('logging study: blocks are windows, sessions keep their real times', ()
     expect(placeSession(day, { s: '18:30', e: '19:00', m: 30 }, [win({ id: 's' })], 'Study')?.to).toBe('block');
     expect(day.t).toBeUndefined(); // the record given is never changed
     expect(studiedText(45)).toBe('Studied 45 min');
-    expect(studiedText(130, '18:00', '20:10')).toBe('Studied 2 h 10 min · 18:00–20:10');
+    expect(studiedText(130, '18:00', '20:10')).toBe('Studied 2 h 10 · 18:00–20:10');
   });
 
   it('the 25/5 timer: 25 minutes of study, 5 of break, 15 after the fourth; only study counts', () => {

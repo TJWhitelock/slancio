@@ -138,7 +138,7 @@ test('Log time: inside a block it adds to it, outside it is a session of its own
   await sheet(page).getByLabel('Minutes', { exact: true }).fill('20');
   await pickTime(page, 'Started at', '19:40');
   await sheet(page).getByRole('button', { name: 'Log', exact: true }).tap();
-  await expect(block).toContainText('Studied 1 h 5 min · 19:40–21:00');
+  await expect(block).toContainText('Studied 1 h 05 · 19:40–21:00');
   // Outside any block: a row of its own at its real times.
   await page.locator('#app .topbar').getByRole('button', { name: 'Log time' }).tap();
   await sheet(page).getByLabel('Minutes', { exact: true }).fill('25');

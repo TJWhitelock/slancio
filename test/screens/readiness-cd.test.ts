@@ -278,6 +278,27 @@ describe('P3: one way to write study time on Study and You', () => {
     expect(h).toContain('1 h 05');
     expect(h).not.toMatch(/\d h \d+ min/);
   });
+  it('History and the study rows the same', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-17T10:00:00'));
+    useDocs({
+      '2026-11-16': {
+        t: { s: { k: 'study', m: 65, l: 'Study', s: '19:30', e: '20:35' } },
+        cardio: [{ id: 'c1', act: 'run', mins: 65 }],
+      } as never,
+    });
+    const { activityOn } = await import('../../src/app/lib/activity.ts');
+    const subs = activityOn('2026-11-16', '2026-11-17').map((x) => x.sub);
+    expect(subs.join(' | ')).toContain('1 h 05');
+    expect(subs.join(' | ')).not.toMatch(/\d h \d+ min/);
+    const { studyItems } = await import('../../src/app/lib/studyview.ts');
+    useDocs({}, (c) => {
+      c.schedule[1] = [{ id: 'sx', s: '18:00', e: '19:05', label: 'Study', kind: 'study' }];
+    });
+    expect(studyItems('2026-11-16').map((x) => x.sub)).toEqual(['1 h 05']);
+    const { studiedText } = await import('../../src/app/lib/studylog.ts');
+    expect(studiedText(65, '19:30', '20:35')).toBe('Studied 1 h 05 · 19:30–20:35');
+  });
   it('Week review and Trends, on You, the same', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-17T10:00:00'));
