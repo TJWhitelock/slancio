@@ -5,7 +5,7 @@
 //   {dish}          the dish
 
 import { Parsed, TokenError } from './scale.ts';
-import type { RecipeV2, Rendered, Size, Sizes } from './types.ts';
+import type { Ingredient, RecipeV2, Rendered, Size, Sizes } from './types.ts';
 import { cgNumber, rhu, toCg, UnitError } from './units.ts';
 
 const TOKEN_RE = /\{(?:(ing|n|amt):([a-z][a-z0-9_]*)(?:\*(\d+)\/(\d+))?|(dish))\}/g;
@@ -126,7 +126,7 @@ export function renderText(
   return out;
 }
 
-/** A rest line shows when a pack is part-used; for other units, always, except an amount whose note names a pack it can
+/** A rest line shows when a pack (or a piece of fruit, isCutFruit) is part-used; for other units, always, except an amount whose note names a pack it can
  *  count ("from a 400 g tin"), which shows it only when the amount leaves part of a pack (so not with "1 x 400 g tin"),
  *  and a weighed amount with a yield note ("drained; a 400 g tin gives about 240 g"), which shows it only when the
  *  amount isn't a whole number of yields (so not with 240 g). */
@@ -134,8 +134,27 @@ export function restShown(p: Parsed, key: string, amounts: Record<string, number
   const u = p.units.get(key);
   if (!u) return false;
   const a = (amounts[key] ?? 0) * portions;
-  if (u.kind === 'pack') return a % 12 !== 0;
+  if (u.kind === 'pack' || isCutFruit(p, key)) return a % 12 !== 0;
   return u.partPack(a) ?? true;
+}
+
+/** A piece of fruit (a UK food code starting 14-), not a handful and with no prefix ("juice of", "zest of"): its rest
+ *  line is about the cut fruit, so like a pack's it shows only when part of a fruit is left (the kitchen's
+ *  tools/scale.py is_cut_fruit, batch 4, 23 Dec 2026). A handful leaves the bag part-used, and a juiced or zested
+ *  fruit is left over whatever the amount. The code is the food's in a checked export (`food.code`), or `cofid` in the
+ *  kitchen's own recipe files. */
+export function isCutFruit(p: Parsed, key: string): boolean {
+  const u = p.units.get(key);
+  const ing = p.ings.get(key) as (Ingredient & { cofid?: unknown }) | undefined;
+  const code = ing?.food?.code ?? ing?.cofid;
+  return (
+    u !== undefined &&
+    u.kind === 'piece' &&
+    typeof code === 'string' &&
+    code.startsWith('14-') &&
+    u.grid !== 6 &&
+    !u.raw.prefix
+  );
 }
 
 /** The ingredient list (with grams), the steps and the rest lines for one size and number of portions. */
