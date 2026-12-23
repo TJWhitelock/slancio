@@ -126,10 +126,14 @@ test('weigh-ins, body measurements and calories each have a switch', async ({ br
   const weighRow = page.locator('ul.timeline li.row', { hasText: 'Morning weigh-in' });
   await expect(weighRow).toHaveCount(1);
   await trackPage(page);
-  for (const n of ['Weigh-ins', 'Body measurements and photos', 'Show calories'])
+  for (const n of ['Body measurements and photos', 'Show calories'])
     await expect(page.getByRole('switch', { name: n })).toBeVisible();
-  await page.getByRole('switch', { name: 'Weigh-ins' }).click();
-  await expect(page.getByRole('switch', { name: 'Weigh-ins' })).toHaveAttribute('aria-checked', 'false');
+  // Weigh-ins: one row that opens their page, Never switching them off (readiness R12).
+  await expect(page.getByRole('switch', { name: 'Weigh-ins' })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Weigh-ins/ }).click();
+  await page.getByRole('radiogroup', { name: 'How often you weigh in' }).getByRole('radio', { name: 'Never' }).click();
+  await page.getByRole('button', { name: 'Back to What you track' }).click();
+  await expect(page.getByRole('button', { name: 'Weigh-ins, Off' })).toBeVisible();
   await toTab(page, 'Today');
   await expect(weighRow).toHaveCount(0);
   // Protein only: no calorie numbers on Eat.

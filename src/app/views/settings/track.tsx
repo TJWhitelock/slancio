@@ -23,11 +23,12 @@ export const AREAS: Record<SetupArea, { t: string; d: string }> = {
   exercise: { t: 'Exercise', d: 'Workouts, classes, cardio and steps' },
   study: { t: 'Study', d: 'Study plans, hours and exams' },
   diet: { t: 'Nutrition', d: 'Meals, protein and your diet type' },
-  planner: { t: 'Planner', d: 'Your week: work, waking, bedtime and when you train' },
+  planner: { t: 'Your week', d: 'Work, waking, bedtime and when you train' },
 };
-const MORE: { k: 'habits' | 'weight' | 'body'; t: string; d: string }[] = [
+// Weigh-ins are one row below that opens their page, Off one of its values (readiness R12: a switch beside it could
+// disagree with it).
+const MORE: { k: 'habits' | 'body'; t: string; d: string }[] = [
   { k: 'habits', t: 'Daily habits', d: 'Steps, brisk minutes and your own habits' },
-  { k: 'weight', t: 'Weigh-ins', d: 'A morning weigh-in on your weigh days, and the weight trend' },
   { k: 'body', t: 'Body measurements and photos', d: 'Waist and hips every 4 weeks, and reminders for photos' },
 ];
 export const FOOD: { k: Exclude<FoodTrack, 'off'>; t: string; d: string }[] = [
@@ -134,17 +135,15 @@ export function Track(): ReactNode {
         <h2 className="over">Also track</h2>
         <MoreChoices t={c.settings.track} set={A.setTrack} />
         {/* Weigh-ins on a chosen day, and measurements with them (16 Dec: its own page; it was a Today switch). */}
-        {c.settings.track.weight ? (
-          <div className="list group">
-            <RowBtn
-              title="Weigh-ins"
-              value={weighText(c.settings.weighDays, c.settings.show.weigh !== false)}
-              chevron
-              opener="page-weighins"
-              onClick={() => go('more', 'weighins')}
-            />
-          </div>
-        ) : null}
+        <div className="list group">
+          <RowBtn
+            title="Weigh-ins"
+            value={c.settings.track.weight ? weighText(c.settings.weighDays, c.settings.show.weigh !== false) : 'Off'}
+            chevron
+            opener="page-weighins"
+            onClick={() => go('more', 'weighins')}
+          />
+        </div>
         {/* Period days (15 Dec): offered when Sex is Female (or once on, to switch off). Its one home is Body log. */}
         {periodOffered() ? (
           <ul className="rows">
@@ -204,14 +203,14 @@ export function Track(): ReactNode {
 export function WeighIns(): ReactNode {
   const c = cfg(),
     s = c.settings,
-    on = s.show.weigh !== false,
+    on = s.show.weigh !== false && s.track.weight,
     days = on ? s.weighDays : [],
     t = today();
   return (
     <>
       <NavBar title="Weigh-ins" />
       <section className="card" aria-label="How often">
-        <WeighInChoice freq={weighFreq(s.weighDays, on)} days={days} onPick={(d) => A.setWeighDays(d)} />
+        <WeighInChoice freq={weighFreq(s.weighDays, on)} days={days} onPick={A.setWeighIns} />
       </section>
       <section className="card" aria-labelledby="wi-m">
         <h2 className="over" id="wi-m">

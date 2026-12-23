@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import * as A from '../../src/app/lib/actions.ts';
 import { cfg, _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
@@ -137,5 +138,40 @@ describe('R4: what is left is said only after Next is tapped with something miss
     const h = frame({ tried: true, said: { q: 'level', label: 'Experience', problem: 'Choose your experience' } });
     expect(h).toContain('<p id="fl-left" class="left">2 left: Experience, Aim</p>');
     expect(h).toMatch(/<button type="button" class="btn" aria-describedby="fl-left">Next<\/button>/);
+  });
+});
+
+describe('R11: one name for each thing', () => {
+  it('What you track calls the planner area Your week', () => {
+    useDocs();
+    setUi({ settings: true, morePage: 'track' });
+    const h = html('More');
+    expect(h).toContain('>Your week</b>');
+    expect(h).not.toContain('>Planner<');
+  });
+});
+
+describe('R12: What you track has one Weigh-ins row', () => {
+  it('no Weigh-ins switch; the row opens the page and says Off when weigh-ins are off', () => {
+    useDocs({}, (c) => {
+      c.settings.track.weight = false;
+    });
+    setUi({ settings: true, morePage: 'track' });
+    const h = html('More');
+    expect(h).not.toContain('id="trk-weight"');
+    expect(h).toMatch(/data-opener="page-weighins"[^>]*>.*?>Weigh-ins<.*?>Off</);
+  });
+  it('the page: Never switches weigh-ins off, a day switches them on', () => {
+    useDocs({}, (c) => {
+      c.settings.track.weight = false;
+    });
+    setUi({ settings: true, morePage: 'weighins' });
+    expect(html('More')).toMatch(/aria-checked="true"[^>]*>Never</);
+    A.setWeighIns([6], 'weekly');
+    expect(cfg().settings.track.weight).toBe(true);
+    expect(cfg().settings.weighDays).toEqual([6]);
+    A.setWeighIns([], 'never');
+    expect(cfg().settings.track.weight).toBe(false);
+    expect(cfg().settings.weighDays).toEqual([]);
   });
 });

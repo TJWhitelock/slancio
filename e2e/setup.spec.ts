@@ -480,7 +480,7 @@ test('areas not chosen are hidden; switching one on brings its set-up back, and 
   await expect(page.getByRole('button', { name: 'What you track, 2 of 4 areas' })).toBeVisible();
   await page.getByRole('button', { name: /^What you track/ }).click();
   await setSwitch(page, 'Study', true);
-  await setSwitch(page, 'Planner', true);
+  await setSwitch(page, 'Your week', true);
   await setSwitch(page, 'Nutrition', false);
   await page.getByRole('button', { name: 'Back to Settings' }).click();
   // One row per area that is on (14 Dec).

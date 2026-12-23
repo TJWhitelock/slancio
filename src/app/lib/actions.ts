@@ -1731,3 +1731,9 @@ export function checkedDefaults(sig: string): void {
   });
 }
 export const setWeighDays = (days: number[]): void => plan.setWeighDays(days);
+/** The Weigh-ins page (readiness R12): Never switches weigh-ins off; every day or a day of the week switches them on. */
+export function setWeighIns(days: number[], freq: 'daily' | 'weekly' | 'never'): void {
+  const on = freq !== 'never';
+  if (cfg().settings.track.weight !== on) plan.setTrack({ weight: on });
+  plan.setWeighDays(days);
+}
