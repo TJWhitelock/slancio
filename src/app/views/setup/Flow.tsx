@@ -17,7 +17,7 @@ import { Minus, Plus } from '../../components/icons.tsx';
 import { ageFrom } from '../../lib/born.ts';
 import { kcalInUse } from '../../lib/kcalfloor.ts';
 import { PageFrame, Progress } from './Page.tsx';
-import { ctxNow, type Gap, pageGaps, pagesOf, progressOf, qOf, subOf } from '../../lib/pages.ts';
+import { ctxNow, type Gap, pageGaps, pagesOf, progressOf, qOf } from '../../lib/pages.ts';
 import { WeekGrid } from './AreaSetup.tsx';
 import { DayCard } from '../../components/DayCard.tsx';
 import { dayRows, lookMonday, weekLook } from '../../lib/lastlook.ts';
@@ -28,6 +28,8 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
   const [d, setD] = useState(() => F.draftOf(area)),
     [said, setSaid] = useState<Gap | null>(null),
     [tries, setTries] = useState(0),
+    // The page where Next was tapped with something missing (readiness R4: what is left is said only from then).
+    [triedOn, setTriedOn] = useState<string | null>(null),
     x = ctxNow(),
     ps = pagesOf(area, d, x),
     key = F.pageOf(area, d),
@@ -37,7 +39,6 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
     ),
     page = ps[at],
     gaps = page ? pageGaps(page, d, x) : [],
-    sub = subOf(ps, key),
     to = F.backOf(area, d),
     set = (n: typeof d): void => {
       setSaid(null);
@@ -47,6 +48,7 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
     tap = (g: Gap | null): void => {
       setTries((n) => n + 1);
       setSaid(g);
+      if (g) setTriedOn(key);
     },
     // A one-question page answered: on to the next page, from the new answers (unless the answer opened a follow-up
     // on the page: then it stays, with Next). Only from this page: Back before the move on stays back.
@@ -60,9 +62,6 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
     <PageFrame
       area={area}
       page={key}
-      at={at + 1}
-      of={ps.length}
-      line={sub.of > 1 ? `${sub.sub} · ${sub.at} of ${sub.of}` : null}
       q={page ? qOf(page, d, x) : undefined}
       back={
         !to
@@ -75,6 +74,7 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
       gaps={gaps}
       said={said}
       tries={tries}
+      tried={triedOn === key}
       noNext={page?.kind === 'one' && gaps.length > 0 && !page.follow?.(d as never)}
       next={() => tap(F.nextFrom(area, d))}
       nextLabel={page?.next}

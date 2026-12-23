@@ -204,15 +204,16 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
     expect(F.pageOf('exercise', ready())).toBe('ex-stretch');
     expect(F.fromLast('exercise')).toBe(false);
   });
-  it('the page: no "of 1", what is left above Next, Next never switched off', () => {
+  it('the page: no "of 1", nothing "left" before Next is tapped, Next never switched off', () => {
     const h = renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view: 'exercise' }));
     expect(h).toContain('data-page="ex-what"');
     expect(h).not.toContain('id="fl-prog"');
-    expect(h).toContain('<p id="fl-left" class="left">1 left: What do you want to plan?</p>');
-    expect(h).toMatch(/<button type="button" class="btn" aria-describedby="fl-left">Next<\/button>/);
+    // Readiness R4: said only after Next is tapped with something missing.
+    expect(h).not.toContain('id="fl-left"');
+    expect(h).toMatch(/<button type="button" class="btn">Next<\/button>/);
     expect(h).not.toMatch(/aria-disabled="true"[^>]*>Next</);
   });
-  it('a page of several: "Exercise · 3 of 7", the question as a heading that takes the focus, Save and see your plan', () => {
+  it('a page of several: the question as a heading that takes the focus, what is left after Next, Save and see your plan', () => {
     const h = renderToStaticMarkup(
       el('views/setup/Page.tsx', 'PageFrame', {
         area: 'exercise',
@@ -227,16 +228,16 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
         ],
         said: { q: 'level', label: 'Experience', problem: 'Choose your experience' },
         tries: 1,
+        tried: true,
         next: () => {},
         saveAndSee: () => {},
         children: null,
       }),
     );
     expect(h).toContain('aria-labelledby="fl-q"');
-    expect(h).toContain('<p id="fl-prog" class="stepline">Exercise · 3 of 7</p>');
-    expect(h).toContain(
-      '<h2 id="fl-q" class="qh" tabindex="-1" aria-describedby="fl-prog">How much have you lifted?</h2>',
-    );
+    // Readiness R3: no "3 of 7" under the title.
+    expect(h).not.toContain('id="fl-prog"');
+    expect(h).toContain('<h2 id="fl-q" class="qh" tabindex="-1">How much have you lifted?</h2>');
     expect(h).toContain('<p class="err" role="alert">Choose your experience</p>');
     expect(h).toContain('2 left: Experience, Aim');
     expect(h).toContain('aria-label="Back"');

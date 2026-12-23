@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { cfg } from '../../src/app/lib/docs.ts';
+import { cfg, _setDocsForTest } from '../../src/app/lib/docs.ts';
+import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
+import * as F from '../../src/app/lib/flow.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { useDocs } from '../fixtures.ts';
 
@@ -20,6 +22,8 @@ const html = (name: string, p: Record<string, unknown> = {}): string =>
 beforeAll(async () => {
   await load('views/settings/index.tsx', 'More');
   await load('components/sheets/settings.tsx', 'SettingSheet');
+  await load('views/setup/Page.tsx', 'PageFrame');
+  await load('views/setup/Flow.tsx', 'SetupFlow');
 }, 120_000);
 beforeEach(() => {
   setUi({ settings: false, morePage: null, tab: 'today', sheet: null });
@@ -62,5 +66,76 @@ describe('R2: Your name, Sex and Born on a plan made before About you', () => {
     expect(h).toContain('Born');
     expect(h).toContain('Not set');
     expect(cfg().settings.born).toBeUndefined();
+  });
+});
+
+/** A first run just finished with every area ticked, so the set-up flow opens on Exercise. */
+async function fresh(): Promise<void> {
+  _setDocsForTest({});
+  F._resetFlowForTest();
+  await finishFirstRun(
+    {
+      first: 'Sam',
+      last: 'Kerr',
+      handle: '',
+      sex: 'female',
+      born: '1996-03',
+      areas: { exercise: true, diet: true, study: true, planner: true },
+      pic: null,
+    },
+    false,
+    { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null },
+  );
+  F.flowView();
+}
+const frame = (p: Record<string, unknown>): string =>
+  html('PageFrame', {
+    area: 'exercise',
+    page: 'gym-level',
+    q: 'How much have you lifted?',
+    back: { label: 'Back', go: () => {} },
+    gaps: [
+      { q: 'level', label: 'Experience', problem: 'Choose your experience' },
+      { q: 'aim', label: 'Aim', problem: 'Choose what you want from training' },
+    ],
+    said: null,
+    tries: 0,
+    next: () => {},
+    children: null,
+    ...p,
+  });
+
+describe('R3: the set-up shows the area and the bar, with no "n of m" that changes as you go', () => {
+  it('no line under the title on any page; the bar stays', async () => {
+    await fresh();
+    for (const [page, d] of [
+      ['ex-what', F.exDraft()],
+      ['gym-where', { ...F.exDraft(), gym: true }],
+      ['cardio-run', { ...F.exDraft(), cardio: true, cardioActs: ['run'] }],
+    ] as const) {
+      F.keepDraft('exercise', d as never);
+      F.goPage('exercise', page);
+      const h = html('SetupFlow', { view: 'exercise' });
+      expect(h, page).toContain('<h1 id="fl-h" tabindex="-1">Exercise</h1>');
+      expect(h, page).not.toContain('id="fl-prog"');
+      expect(h, page).not.toMatch(/ \d+ of \d+</);
+      expect(h, page).toContain('role="progressbar"');
+    }
+  });
+});
+
+describe('R4: what is left is said only after Next is tapped with something missing', () => {
+  it('untouched: no "n left" line', async () => {
+    await fresh();
+    const h = html('SetupFlow', { view: 'exercise' });
+    expect(h).toContain('data-page="ex-what"');
+    expect(h).not.toContain('id="fl-left"');
+    expect(h).not.toContain('1 left');
+    expect(frame({})).not.toContain('2 left');
+  });
+  it('after Next: the line above Next, with the alert', () => {
+    const h = frame({ tried: true, said: { q: 'level', label: 'Experience', problem: 'Choose your experience' } });
+    expect(h).toContain('<p id="fl-left" class="left">2 left: Experience, Aim</p>');
+    expect(h).toMatch(/<button type="button" class="btn" aria-describedby="fl-left">Next<\/button>/);
   });
 });

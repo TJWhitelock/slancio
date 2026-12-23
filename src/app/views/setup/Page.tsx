@@ -1,7 +1,8 @@
 // One page of the set-up flow (onboarding redesign, 20 Dec; Fable's review M4, M5; mockups 2 and 3): the area's name
-// with Back, "Exercise · 3 of 7", the progress, the page's question as a heading that takes the focus, its answers,
-// "2 left: Experience, Aim" above Next, and Next in full colour. Tapped with something missing, Next says the first
-// thing and moves to it; it never looks switched off.
+// with Back, the progress (no "3 of 7" under the title, readiness R3: its label and total changed as you went), the
+// page's question as a heading that takes the focus, its answers, and Next in full colour. Tapped with something
+// missing, Next says the first thing and moves to it, and "2 left: Experience, Aim" shows above it (readiness R4: not
+// before); it never looks switched off.
 import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
 import type { SetupArea } from '../../../shared/model/types.ts';
 import { type Gap, leftLine, type Progress as ProgressInfo } from '../../lib/pages.ts';
@@ -21,11 +22,6 @@ export function PageFrame(p: {
   area: SetupArea;
   /** The page's key (data-page, for tests and the e2e walk). */
   page: string;
-  /** Its place in the area, from 1, and the area's pages. */
-  at: number;
-  of: number;
-  /** The words under the title ("Cardio · 2 of 6"); left out: the area's name and the page's place in it. */
-  line?: string | null;
   /** The page's question; none: the area's title is the heading. */
   q?: string | undefined;
   /** A one-question page not answered yet: a tap on an answer moves on, so there is no Next (and nothing "left"). */
@@ -38,6 +34,8 @@ export function PageFrame(p: {
   /** What Next said, and a count of the taps, so the same words are read again. */
   said: Gap | null;
   tries: number;
+  /** Next was tapped on this page with something missing: what is left is said from then on. */
+  tried?: boolean;
   next: () => void;
   nextLabel?: string | undefined;
   /** "Save and see your plan", opened from the last look. */
@@ -47,8 +45,7 @@ export function PageFrame(p: {
   children: ReactNode;
 }): ReactNode {
   const ref = useRef<HTMLElement>(null),
-    left = p.noNext ? null : leftLine(p.gaps),
-    prog = p.line !== undefined ? p.line : p.of > 1 ? `${NAME[p.area]} · ${p.at} of ${p.of}` : null;
+    left = p.noNext || !p.tried ? null : leftLine(p.gaps);
   // A new page in the same area: back to the top, the focus on its question (or the title), as a new screen does.
   const shown = useRef(p.page);
   useEffect(() => {
@@ -79,14 +76,9 @@ export function PageFrame(p: {
           {NAME[p.area]}
         </h1>
       </div>
-      {prog ? (
-        <p id="fl-prog" className="stepline">
-          {prog}
-        </p>
-      ) : null}
       {p.progress}
       {p.q ? (
-        <h2 id="fl-q" className="qh" tabIndex={-1} {...(prog ? { 'aria-describedby': 'fl-prog' } : {})}>
+        <h2 id="fl-q" className="qh" tabIndex={-1}>
           {p.q}
         </h2>
       ) : null}

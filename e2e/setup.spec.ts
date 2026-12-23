@@ -182,9 +182,9 @@ test('first run for a new person: About you and the areas, then each tab’s own
   const what = page.getByRole('group', { name: 'What do you want to plan?' });
   await expect(what.getByRole('button')).toHaveText(['Gym', 'Cardio']);
   for (const b of await what.getByRole('button').all()) await expect(b).toHaveAttribute('aria-pressed', 'false');
-  // Next in full colour (Fable's review M5, 20 Dec), with what is left above it.
+  // Next in full colour (Fable's review M5, 20 Dec); what is left only once Next is tapped (readiness R4).
   await expect(next).not.toHaveAttribute('aria-disabled');
-  await expect(page.locator('#fl-left')).toHaveText('1 left: What do you want to plan?');
+  await expect(page.locator('#fl-left')).toHaveCount(0);
   // Progress read out (Fable's review M4): About you, the four areas, Habits and Your plan.
   await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveAttribute(
     'aria-valuetext',
@@ -192,12 +192,14 @@ test('first run for a new person: About you and the areas, then each tab’s own
   );
   await next.click();
   await expect(page.getByRole('alert')).toHaveText('Choose Gym, Cardio or both');
+  await expect(page.locator('#fl-left')).toHaveText('1 left: What do you want to plan?');
   await what.getByRole('button', { name: 'Gym' }).click();
   await what.getByRole('button', { name: 'Cardio' }).click();
   await next.click();
   // Where (19 Dec), a page of its own: Gym or Home; a tap moves on, so no Next until it holds an answer.
   await expect(q).toHaveText('Where do you train?');
-  await expect(page.locator('#fl-prog')).toHaveText('Exercise · 2 of 8');
+  // No "n of m" under the title (readiness R3): the area's name and the bar.
+  await expect(page.locator('#fl-prog')).toHaveCount(0);
   await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveAttribute(
     'aria-valuetext',
     'Exercise, page 2 of 11. Part 2 of 7.',
@@ -252,7 +254,6 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(page.getByRole('switch', { name: 'Extra glute work' })).toHaveCount(0);
   // Cardio as short pages (onboarding redesign, 20 Dec; Fable's review section 5): what you do first, nothing picked.
   await expect(q).toHaveText('What cardio do you do, or want to do?');
-  await expect(page.locator('#fl-prog')).toHaveText('Cardio · 1 of 3');
   const cardio = page.getByRole('group', { name: 'What cardio do you do, or want to do?' });
   await expect(cardio.getByRole('button')).toHaveText([
     'Run',
@@ -311,7 +312,6 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await next.click();
   // The calculator as pages (Fable's S7): your height and weight, your day, your aim, then your targets.
   await expect(q).toHaveText('Your height and weight');
-  await expect(page.locator('#fl-prog')).toHaveText('Calories and protein · 1 of 3');
   // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
   await expect(page.getByLabel('Age')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Born / })).toHaveCount(0);
@@ -332,9 +332,10 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(page.getByRole('region', { name: 'Your targets' })).toContainText(/\d+ g protein/);
   // Keeping height and weight asked with nothing set, and weigh-ins (16 Dec): how often, nothing picked; once a week
   // asks the day, Saturday first.
-  await expect(page.locator('#fl-left')).toHaveText('2 left: Keep your height and weight, Weigh-ins');
+  await expect(page.locator('#fl-left')).toHaveCount(0);
   await next.click();
   await expect(page.getByRole('alert')).toHaveText('Choose whether to keep your height and weight');
+  await expect(page.locator('#fl-left')).toHaveText('2 left: Keep your height and weight, Weigh-ins');
   await pick('Keep your height and weight so Slancio can update your targets as your weight changes?', 'Yes');
   await next.click();
   await expect(page.getByRole('alert')).toHaveText('Choose how often you weigh in');

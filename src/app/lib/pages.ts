@@ -149,12 +149,6 @@ export function pagesOf(area: SetupArea, d: unknown, x: Ctx = ctxNow()): AnyPage
 /** A page's question, for these answers. */
 export const qOf = (p: AnyPage, d: unknown, x: Ctx = ctxNow()): string | undefined =>
   typeof p.q === 'function' ? p.q(d as never, x) : p.q;
-/** "Cardio · 2 of 6": where a page is among the area's pages with the same words under the title. */
-export function subOf(ps: readonly AnyPage[], key: string): { sub: string; at: number; of: number } {
-  const p = ps.find((x) => x.key === key),
-    same = ps.filter((x) => x.sub === p?.sub);
-  return { sub: p?.sub ?? '', at: same.findIndex((x) => x.key === key) + 1, of: same.length };
-}
 /** What a page is missing. */
 export const pageGaps = (p: AnyPage, d: unknown, x: Ctx = ctxNow()): Gap[] => p.gaps(d as never, x);
 /** What an area is missing, its pages' gaps in page order. */

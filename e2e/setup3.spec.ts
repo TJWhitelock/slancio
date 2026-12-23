@@ -130,7 +130,6 @@ test('C9: the running question on its page; 30 or more asks how long you have ru
   const page = await phone(browser, baseURL, 'suggestrun@example.com');
   await start(page, 'Run');
   await expect(q(page)).toHaveText(RUN_Q);
-  await expect(page.locator('#fl-prog')).toHaveText('Cardio · 2 of 5');
   const list = page.getByRole('group', { name: RUN_Q, exact: true });
   await expect(list.getByRole('button')).toHaveCount(6);
   for (const r of await list.getByRole('button').all()) await expect(r).toHaveAttribute('aria-pressed', 'false');
@@ -139,11 +138,12 @@ test('C9: the running question on its page; 30 or more asks how long you have ru
   await pickOption(page, RUN_Q, '30 minutes or more');
   const more = page.getByRole('group', { name: 'Running regularly for', exact: true });
   await expect(more.getByRole('button')).toHaveText(['Under 3 months', '3–12 months', 'A year or more']);
-  await expect(page.locator('#fl-left')).toHaveText('1 left: Running regularly for');
+  await expect(page.locator('#fl-left')).toHaveCount(0);
   // Next says what's missing (never disabled), and moves to it: pressed from the keyboard, as a person can.
   await page.getByRole('button', { name: 'Next', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('alert')).toHaveText('Choose how long you’ve been running regularly');
+  await expect(page.locator('#fl-left')).toHaveText('1 left: Running regularly for');
   await expect(more.getByRole('button').first()).toBeFocused();
   await pickOption(page, 'Running regularly for', 'Under 3 months');
   await expect(q(page)).toHaveText('Do you have sessions on set days?');
