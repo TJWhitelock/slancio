@@ -871,9 +871,26 @@ describe('format numbers (carry.ts)', () => {
     ]);
     // Format 28: race plans 6a's goal parts (gym days, lined-up easier weeks, leg exercises for after the race,
     // lighter weeks).
-    expect(unknownTo('cfg', 27)).toEqual(['eats', 'routes', 'effortTap', 'goal.more', 'goal.6b', 'own.sport', 'goal.row', 'exercise.hold']);
+    expect(unknownTo('cfg', 27)).toEqual([
+      'eats',
+      'routes',
+      'effortTap',
+      'goal.more',
+      'goal.6b',
+      'own.sport',
+      'goal.row',
+      'exercise.hold',
+    ]);
     // Format 29: race plans 6b (walk breaks, a recent time, the marathon's long run, steps, ride and swim goals).
-    expect(unknownTo('cfg', 28)).toEqual(['eats', 'routes', 'effortTap', 'goal.6b', 'own.sport', 'goal.row', 'exercise.hold']);
+    expect(unknownTo('cfg', 28)).toEqual([
+      'eats',
+      'routes',
+      'effortTap',
+      'goal.6b',
+      'own.sport',
+      'goal.row',
+      'exercise.hold',
+    ]);
     expect(unknownTo('cfg', 29)).toEqual(['eats', 'routes', 'effortTap', 'own.sport', 'goal.row', 'exercise.hold']);
     // Format 31: eating times (22 Dec), dated.
     expect(unknownTo('cfg', 30)).toEqual(['eats', 'routes', 'effortTap', 'goal.row', 'exercise.hold']);
@@ -942,7 +959,14 @@ describe('format numbers (carry.ts)', () => {
       'gym.eff',
     ]);
     // Format 24: the home kit on a day (21 Dec).
-    expect(unknownTo('m-2026-12', 24)).toEqual(['px', 'gym.swap.sport', 'meals.more', 'cardio.work', 'gym.lite', 'gym.eff']);
+    expect(unknownTo('m-2026-12', 24)).toEqual([
+      'px',
+      'gym.swap.sport',
+      'meals.more',
+      'cardio.work',
+      'gym.lite',
+      'gym.eff',
+    ]);
     // Format 30: a day's swap to one of Team and Racket sport's exercises (22 Dec).
     expect(unknownTo('m-2026-12', 29)).toEqual(['gym.swap.sport', 'meals.more', 'cardio.work', 'gym.lite', 'gym.eff']);
     // Format 31: the morning and evening snacks on a day (eating times, 22 Dec).

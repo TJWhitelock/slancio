@@ -89,7 +89,15 @@ const copies = (s: Loose): Loose[] =>
 describe('format 29 carries them for an older app', () => {
   it('the format, and what a format 28 save can’t know', () => {
     expect(FMT).toBe(FMT_WORKOUT);
-    expect(unknownTo('cfg', 28)).toEqual(['eats', 'routes', 'effortTap', 'goal.6b', 'own.sport', 'goal.row', 'exercise.hold']);
+    expect(unknownTo('cfg', 28)).toEqual([
+      'eats',
+      'routes',
+      'effortTap',
+      'goal.6b',
+      'own.sport',
+      'goal.row',
+      'exercise.hold',
+    ]);
   });
   it('a format 28 save of the same goal keeps walk breaks, the recent time and the steps, live and in the history', () => {
     const s = stored({ ...HALF, ...NEW }),

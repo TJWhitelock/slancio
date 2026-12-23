@@ -90,7 +90,16 @@ describe('older apps', () => {
       'goal.row',
       'exercise.hold',
     ]);
-    expect(unknownTo('cfg', 27)).toEqual(['eats', 'routes', 'effortTap', 'goal.more', 'goal.6b', 'own.sport', 'goal.row', 'exercise.hold']);
+    expect(unknownTo('cfg', 27)).toEqual([
+      'eats',
+      'routes',
+      'effortTap',
+      'goal.more',
+      'goal.6b',
+      'own.sport',
+      'goal.row',
+      'exercise.hold',
+    ]);
     useDocs();
     const stored = { ...cfg(), settings: { ...cfg().settings, foodPrefs: { moderateProtein: true as const } } };
     const older = JSON.parse(JSON.stringify(cfg())) as Cfg;

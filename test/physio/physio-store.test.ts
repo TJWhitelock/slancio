@@ -76,7 +76,14 @@ describe('format 25', () => {
       'exercise.hold',
     ]);
     // A month's format 30 key (a day's swap to a Team or Racket sport exercise) comes after the ticks.
-    expect(unknownTo('m-2026-12', 24)).toEqual(['px', 'gym.swap.sport', 'meals.more', 'cardio.work', 'gym.lite', 'gym.eff']);
+    expect(unknownTo('m-2026-12', 24)).toEqual([
+      'px',
+      'gym.swap.sport',
+      'meals.more',
+      'cardio.work',
+      'gym.lite',
+      'gym.eff',
+    ]);
     expect(unknownTo('m-2026-12', 25)).toEqual(['gym.swap.sport', 'meals.more', 'cardio.work', 'gym.lite', 'gym.eff']);
     expect(needsStored('cfg', 24)).toBe(true);
     expect(needsStored('m-2026-12', 30)).toBe(true);

@@ -3,7 +3,7 @@
 // only, never a "go up"); and the optional effort tap after an exercise's last set, which can only hold a weight back.
 // An older app keeps all of it (format 33). Made-up data only.
 import { describe, expect, it } from 'vitest';
-import { carryForward, FMT, unknownTo, FMT_WORKOUT } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, FMT_ROW, unknownTo, FMT_WORKOUT } from '../../src/shared/model/carry.ts';
 import { emptyStore, progression, type CoachInput } from '../../src/shared/model/coach.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
@@ -233,11 +233,15 @@ describe('the coach', () => {
 
 /* ----- older apps: format 33 ----- */
 describe('an older app keeps it all (format 33)', () => {
-  it('the format, and what a format 31 save can’t know', () => {
-    // #155 has 31 and the cardio branch takes 32: this is 33.
+  it('the format, and what a format 32 or 31 save can’t know', () => {
+    // Eating times is 31 and cardio extras 32: this is 33, on top of them.
     expect(FMT).toBe(FMT_WORKOUT);
-    expect(unknownTo('cfg', 31)).toEqual(['effortTap', 'exercise.hold']);
-    expect(unknownTo('m-2026-11', 31)).toEqual(['gym.lite', 'gym.eff']);
+    expect(FMT_ROW).toBe(FMT_WORKOUT - 1);
+    expect(unknownTo('cfg', FMT_ROW)).toEqual(['effortTap', 'exercise.hold']);
+    expect(unknownTo('m-2026-11', FMT_ROW)).toEqual(['gym.lite', 'gym.eff']);
+    // A format 31 save knows neither: cardio's parts are carried with these.
+    expect(unknownTo('cfg', 31)).toEqual(['routes', 'effortTap', 'goal.row', 'exercise.hold']);
+    expect(unknownTo('m-2026-11', 31)).toEqual(['cardio.work', 'gym.lite', 'gym.eff']);
     expect(unknownTo('cfg', FMT_WORKOUT)).toEqual([]);
   });
   const stored = (): Loose => {
@@ -260,7 +264,7 @@ describe('an older app keeps it all (format 33)', () => {
   };
   it('the switch, and an exercise’s hold and each side, in the workouts and in Your own', () => {
     const s = stored(),
-      out = carryForward('cfg', older(s), s, unknownTo('cfg', 31)) as Loose;
+      out = carryForward('cfg', older(s), s, unknownTo('cfg', FMT_ROW)) as Loose;
     expect(out.settings.effortTap).toBe(true);
     expect(out.workouts.lowerA.items[0].hold).toBe(3);
     expect(out.workouts.lowerA.items[1].side).toBe(true);
@@ -271,9 +275,31 @@ describe('an older app keeps it all (format 33)', () => {
       o = older(s);
     o.workouts.lowerA.items[0].u = 'sec';
     o.workouts.lowerA.items[1].id = 'other';
-    const out = carryForward('cfg', o, s, unknownTo('cfg', 31)) as Loose;
+    const out = carryForward('cfg', o, s, unknownTo('cfg', FMT_ROW)) as Loose;
     expect(out.workouts.lowerA.items[0]).not.toHaveProperty('hold');
     expect(out.workouts.lowerA.items[1]).not.toHaveProperty('side');
+  });
+  it('a format 31 save gets cardio extras’ parts back with these; a format 32 save keeps its own routes', () => {
+    const s = stored();
+    s.settings.routes = [{ n: 'Park loop', km: 5.2 }];
+    const o31 = older(s);
+    delete o31.settings.routes;
+    const out = carryForward('cfg', o31, s, unknownTo('cfg', 31)) as Loose;
+    expect(out.settings.routes).toEqual([{ n: 'Park loop', km: 5.2 }]);
+    expect(out.settings.effortTap).toBe(true);
+    expect(out.workouts.lowerA.items[0].hold).toBe(3);
+    // Format 32 knows routes: taken off there, they stay off; the workout extras still come back.
+    const out32 = carryForward('cfg', o31, s, unknownTo('cfg', FMT_ROW)) as Loose;
+    expect(out32.settings).not.toHaveProperty('routes');
+    expect(out32.workouts.lowerA.items[1].side).toBe(true);
+    // A day: a ride to work and Lighter today, both from a format 31 save.
+    const was = {
+        [D(0)]: { ...at({ lite: true }), cardio: [{ id: 'c1', act: 'cycle', type: 'easy', mins: 30, work: true }] },
+      },
+      o = { [D(0)]: { ...at(), cardio: [{ id: 'c1', act: 'cycle', type: 'easy', mins: 30 }] } },
+      day = (carryForward('m-2026-11', o, was, unknownTo('m-2026-11', 31)) as Loose)[D(0)];
+    expect(day.gym.lite).toBe(true);
+    expect(day.cardio[0].work).toBe(true);
   });
   it('a format 33 save is taken as it is (a hold taken off stays off)', () => {
     const s = stored();
@@ -282,11 +308,11 @@ describe('an older app keeps it all (format 33)', () => {
   it('a day: Lighter today and the effort taps, for the same workout', () => {
     const was = { [D(0)]: at({ lite: true, eff: { squat: 'all' } }) },
       o = { [D(0)]: at() },
-      out = carryForward('m-2026-11', o, was, unknownTo('m-2026-11', 31)) as Loose;
+      out = carryForward('m-2026-11', o, was, unknownTo('m-2026-11', FMT_ROW)) as Loose;
     expect(out[D(0)].gym).toMatchObject({ lite: true, eff: { squat: 'all' } });
     // Another workout chosen that day: that app's own.
     const other = { [D(0)]: { gym: { choice: 'b' } } };
-    expect((carryForward('m-2026-11', other, was, unknownTo('m-2026-11', 31)) as Loose)[D(0)].gym).toEqual({
+    expect((carryForward('m-2026-11', other, was, unknownTo('m-2026-11', FMT_ROW)) as Loose)[D(0)].gym).toEqual({
       choice: 'b',
     });
     expect(carryForward('m-2026-11', o, was, unknownTo('m-2026-11', FMT_WORKOUT))).toEqual(o);

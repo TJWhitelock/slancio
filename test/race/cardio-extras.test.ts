@@ -5,7 +5,7 @@
 // planned (#30, §5.3.5). Format 32 (#155 has 31) carries the row goal, the routes and the tick for an older app. Made-up
 // data only.
 import { describe, expect, it } from 'vitest';
-import { carryForward, FMT, unknownTo } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, FMT_WORKOUT, unknownTo } from '../../src/shared/model/carry.ts';
 import {
   type CardioPlan,
   cleanLog,
@@ -263,9 +263,10 @@ function older(s: Loose): Loose {
 
 describe('format 32 carries them for an older app', () => {
   it('the format, and what a format 31 save can’t know', () => {
-    expect(FMT).toBe(32);
-    expect(unknownTo('cfg', 31)).toEqual(['routes', 'goal.row']);
-    expect(unknownTo('m-2026-12', 31)).toEqual(['cardio.work']);
+    // Workout extras (33) come after: a format 31 save can't know theirs either.
+    expect(FMT).toBe(FMT_WORKOUT);
+    expect(unknownTo('cfg', 31)).toEqual(['routes', 'effortTap', 'goal.row', 'exercise.hold']);
+    expect(unknownTo('m-2026-12', 31)).toEqual(['cardio.work', 'gym.lite', 'gym.eff']);
   });
   it('a row goal the older app deleted comes back whole, live and in the history; the routes stay', () => {
     const s = stored(),

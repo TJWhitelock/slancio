@@ -94,7 +94,14 @@ describe('the format: the home kit is format 24, with the sport', () => {
       'gym.lite',
       'gym.eff',
     ]);
-    expect(unknownTo('m-2026-12', 24)).toEqual(['px', 'gym.swap.sport', 'meals.more', 'cardio.work', 'gym.lite', 'gym.eff']);
+    expect(unknownTo('m-2026-12', 24)).toEqual([
+      'px',
+      'gym.swap.sport',
+      'meals.more',
+      'cardio.work',
+      'gym.lite',
+      'gym.eff',
+    ]);
     expect(needsStored('m-2026-12', 23)).toBe(true);
     expect(needsStored('m-2026-12', 24)).toBe(true);
     expect(needsStored('m-2026-12', 25)).toBe(true);

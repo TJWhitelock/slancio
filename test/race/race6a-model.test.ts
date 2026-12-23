@@ -67,8 +67,25 @@ function older(s: Loose): Loose {
 describe('format 28 carries them for an older app', () => {
   it('the format, and what a format 27 save can’t know', () => {
     expect(FMT).toBe(FMT_WORKOUT);
-    expect(unknownTo('cfg', 27)).toEqual(['eats', 'routes', 'effortTap', 'goal.more', 'goal.6b', 'own.sport', 'goal.row', 'exercise.hold']);
-    expect(unknownTo('cfg', 28)).toEqual(['eats', 'routes', 'effortTap', 'goal.6b', 'own.sport', 'goal.row', 'exercise.hold']);
+    expect(unknownTo('cfg', 27)).toEqual([
+      'eats',
+      'routes',
+      'effortTap',
+      'goal.more',
+      'goal.6b',
+      'own.sport',
+      'goal.row',
+      'exercise.hold',
+    ]);
+    expect(unknownTo('cfg', 28)).toEqual([
+      'eats',
+      'routes',
+      'effortTap',
+      'goal.6b',
+      'own.sport',
+      'goal.row',
+      'exercise.hold',
+    ]);
     expect(unknownTo('cfg', 29)).toEqual(['eats', 'routes', 'effortTap', 'own.sport', 'goal.row', 'exercise.hold']);
   });
   it('the fixture has them live and in the history', () => {
