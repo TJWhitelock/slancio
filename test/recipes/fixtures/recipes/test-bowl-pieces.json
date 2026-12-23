@@ -18,7 +18,8 @@
     "herb": "Keep the rest of the food K herb in its bag in the fridge and use it within 2 days.",
     "lemon": "Wrap the squeezed food A lemon and keep it in the fridge for up to 2 days.",
     "meat": "Keep the rest of the food M meat covered at the bottom of the fridge and cook it within 24 hours.",
-    "beet": "Keep the rest of the food A beetroot covered in the fridge, or sooner if the pack says so."
+    "beet": "Keep the rest of the food A beetroot covered in the fridge, or sooner if the pack says so.",
+    "steak": "Keep the rest of the food M steak covered at the bottom of the fridge and cook it within 24 hours."
   },
   "food_safety": [
     "storage-stated"
@@ -126,10 +127,24 @@
       },
       "aisle": "veg",
       "shop": "food A beetroot"
+    },
+    {
+      "key": "steak",
+      "cofid": "F-M",
+      "cofid_name": "Food M, lean meat, raw",
+      "name": "food M steak",
+      "grams": 90,
+      "unit": {
+        "kind": "grams",
+        "g": 90,
+        "note": "trimmed; a 135 g steak gives about 90 g"
+      },
+      "aisle": "meat",
+      "shop": "food M steak"
     }
   ],
   "steps": [
-    "Fry the food M meat and the food H pepper for 5 minutes.",
+    "Fry the food M meat, the food M steak and the food H pepper for 5 minutes.",
     "Stir in {ing:grain} of food F grain, the food A beetroot and the food K herb for 3 minutes, then squeeze over the food A lemon."
   ],
   "step_mins": [

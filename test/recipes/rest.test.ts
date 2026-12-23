@@ -73,3 +73,29 @@ describe('a cut piece of fresh produce is treated like a pack', () => {
     }
   });
 });
+
+describe('a yield note ("trimmed; a 135 g piece gives about 90 g")', () => {
+  const yieldBowl = (aisle: string): Parsed =>
+    (() => {
+      const r = structuredClone(BOWL);
+      const first = r.ingredients[0] as unknown as Ing;
+      first.unit = { kind: 'grams', g: 90, note: 'trimmed; a 135 g piece gives about 90 g' };
+      first.grams = 90;
+      first.aisle = aisle;
+      r.rest = { ...r.rest, grain: LINE };
+      const p = new Parsed(r);
+      expect(p.errors).toEqual([]);
+      return p;
+    })();
+  it('hides the rest line at a whole number of yields, outside the meat aisle', () => {
+    const p = yieldBowl('cupboard');
+    expect(shown(p, 1)).toBe(false);
+    expect(shown(p, 2)).toBe(false);
+    expect(shown(p, 1, 6000)).toBe(true);
+  });
+  it('never hides it in the meat aisle (meat and fish): raw meat left in a pack needs its line at every size', () => {
+    const p = yieldBowl('meat');
+    for (const n of [1, 2, 4]) expect(shown(p, n), String(n)).toBe(true);
+    expect(shown(p, 1, 6000)).toBe(true);
+  });
+});

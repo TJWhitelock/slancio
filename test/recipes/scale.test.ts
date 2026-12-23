@@ -15,7 +15,8 @@ const FIX = join(import.meta.dirname, 'fixtures');
 const read = (p: string) => readFileSync(join(FIX, p), 'utf8');
 
 // The fixtures as copied from the kitchen repo's tools/fixtures/ (main at 951df60, tool version 13, 21 Dec 2026; with
-// test-bowl-pieces and its case from kitchen-batch-4 at 0ca0c67, 23 Dec 2026, the rest lines of pieces), pinned by sha256 in
+// test-bowl-pieces and its case from kitchen-batch-4 at fcaa960, 23 Dec 2026, the rest lines of pieces and meat with
+// a yield note), pinned by sha256 in
 // scripts/recipe-fixtures.sha256 (kept out of test/ so the privacy test's key scan stays strict). When the Python scaler
 // changes there, copy the folder again and rewrite that file in the same commit, so the two never drift:
 //   cd test/recipes/fixtures && find . -type f | sed 's|^./||' | sort | xargs sha256sum > ../../../scripts/recipe-fixtures.sha256
