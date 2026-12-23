@@ -141,7 +141,7 @@ test('320 px, 200% text, six eating times: nothing in the Log it sheet draws ove
   await page.context().close();
 });
 
-test('Back from a recipe: the list is still there, where it was scrolled to, with the focus on the recipe opened', async ({
+test('Back from a recipe: the list is still there, where it was on screen, with the focus on the recipe opened', async ({
   browser,
   baseURL,
 }) => {
@@ -150,10 +150,22 @@ test('Back from a recipe: the list is still there, where it was scrolled to, wit
   const page = await open(browser, baseURL, { user: 'cookrxb@example.com', height: 420 });
   await toRecipes(page);
   const last = rows(page).last();
-  await last.scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  const y = await page.evaluate(() => window.scrollY);
-  expect(y).toBeGreaterThan(100);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+  const top = async (): Promise<number> => Math.round((await last.boundingBox())?.y ?? -1);
+  // Where the row is on screen at the moment it is tapped (the tap itself may first scroll it into view).
+  await page.evaluate(() =>
+    document.addEventListener(
+      'click',
+      (e) => {
+        const li = (e.target as Element).closest('li');
+        if (li) (window as unknown as { tapped: number }).tapped = li.getBoundingClientRect().top;
+      },
+      true,
+    ),
+  );
+  const tapped = async (): Promise<number> =>
+    Math.round(await page.evaluate(() => (window as unknown as { tapped: number }).tapped));
   const name = (await last.locator('.what').textContent()) ?? '';
   await last.getByRole('button').click();
   await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
@@ -165,15 +177,18 @@ test('Back from a recipe: the list is still there, where it was scrolled to, wit
   await page.getByRole('button', { name: /^Back to/ }).click();
   await expect(h1(page, 'Recipes')).toBeVisible();
   await expect(page.getByText('Loading recipes…')).toHaveCount(0);
-  // Recent stays as it was drawn, so nothing above the list moves it.
-  await expect(page.locator('#app section[aria-labelledby="rc-recent"]')).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
+  // Recent now has the recipe just opened, above the list; the row opened is still where it was on screen.
+  await expect(page.locator('#app .rcrecent')).toContainText(name);
+  // (Within a pixel: the page can come back at a fraction of one.)
+  const was = await tapped();
+  await expect.poll(async () => Math.abs((await top()) - was)).toBeLessThanOrEqual(1);
   await expect(last.getByRole('button')).toBeFocused();
   await last.getByRole('button').click();
   await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
   await page.goBack();
   await expect(h1(page, 'Recipes')).toBeVisible();
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
+  const again = await tapped();
+  await expect.poll(async () => Math.abs((await top()) - again)).toBeLessThanOrEqual(1);
   await page.waitForTimeout(500);
   expect(asked).toBe(0);
   await page.context().close();
@@ -422,7 +437,7 @@ test('the recipe page: one line for your dinner, ingredients first with the amou
   await page.context().close();
 });
 
-test('recent recipes: the ones opened lately, above the list, one tap back to them; not while searching', async ({
+test('recent recipes: the ones opened lately, above the list straight away, one tap back to them; not while searching', async ({
   browser,
   baseURL,
 }) => {
@@ -432,13 +447,11 @@ test('recent recipes: the ones opened lately, above the list, one tap back to th
   await toRecipes(page);
   const recent = page.locator('#app section[aria-labelledby="rc-recent"]');
   await expect(recent).toHaveCount(0);
-  await toRecipe(page, 'Test bowl, a counted anchor');
-  // Opened again later (the app closed since): Recent, above the list.
-  await page.goto('/#diet');
-  await page.reload();
-  await expect(page.locator('#tabs')).toBeVisible();
-  await book(page).click();
-  await expect(rows(page).first()).toBeVisible();
+  await rows(page).filter({ hasText: 'Test bowl, a counted anchor' }).getByRole('button').click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Test bowl, a counted anchor', exact: true })).toBeVisible();
+  // Back, with the list kept as it was: Recent has it at once.
+  await page.getByRole('button', { name: /^Back to/ }).click();
+  await expect(h1(page, 'Recipes')).toBeVisible();
   await expect(recent.getByRole('heading', { name: 'Recent' })).toBeVisible();
   await expect(recent.getByRole('button')).toHaveText(['Test bowl, a counted anchor']);
   const box = (await recent.boundingBox())?.y ?? 0,
@@ -448,7 +461,35 @@ test('recent recipes: the ones opened lately, above the list, one tap back to th
   await page.getByRole('searchbox', { name: 'Search recipes' }).fill('bowl');
   await expect(recent).toHaveCount(0);
   await page.getByRole('searchbox', { name: 'Search recipes' }).fill('');
+  // After a reload too (only the codes are on the phone).
+  await page.reload();
+  await expect(h1(page, 'Recipes')).toBeVisible();
+  await expect(recent.getByRole('button')).toHaveText(['Test bowl, a counted anchor']);
+  expect(await page.evaluate(() => localStorage.getItem('plantracker:recentrecipes'))).toBe('{"list":["t-count-01"]}');
   await recent.getByRole('button', { name: 'Test bowl, a counted anchor' }).click();
   await expect(page.getByRole('heading', { level: 2, name: 'Test bowl, a counted anchor', exact: true })).toBeVisible();
+  await page.context().close();
+});
+
+test('Recent keeps to your diet and allergies: a recipe they leave out is not shown', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookrxj@example.com' });
+  await toRecipe(page, 'Test bowl, every unit');
+  await page.getByRole('button', { name: /^Back to/ }).click();
+  await page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Snack' }).click();
+  await rows(page).filter({ hasText: 'Test bowl, the 2% rule stops it shrinking' }).getByRole('button').click();
+  await page.getByRole('button', { name: /^Back to/ }).click();
+  const recent = page.locator('#app .rcrecent');
+  await expect(recent.getByRole('button')).toHaveText([
+    'Test bowl, the 2% rule stops it shrinking',
+    'Test bowl, every unit',
+  ]);
+  await page.goto('/#more/nutrition');
+  await page.getByRole('radiogroup', { name: 'Diet' }).getByRole('radio', { name: 'Vegetarian' }).click();
+  await page.goto('/#diet');
+  await book(page).click();
+  await expect(h1(page, 'Recipes')).toBeVisible();
+  await expect(recent.getByRole('button')).toHaveText(['Test bowl, the 2% rule stops it shrinking']);
   await page.context().close();
 });

@@ -49,6 +49,8 @@ export function RecipePage(): ReactNode {
   // biome-ignore lint/correctness/useExhaustiveDependencies: `tries` asks again (Try again)
   useEffect(() => {
     if (!code) return undefined;
+    // First in Recent as soon as it is opened (only its code is kept on the phone).
+    noteRecent(code);
     const stop = new AbortController();
     setRes(null);
     void fetchRecipe(code, stop.signal).then((r) => {
@@ -56,10 +58,7 @@ export function RecipePage(): ReactNode {
       // No connection (or a problem): this phone's copy of a recipe added to a day.
       const kept = r.k === 'offline' || r.k === 'error' ? keptRecipe(code) : null;
       const out: RecipeResult = kept ? { k: 'ok', r: kept } : r;
-      if (out.k === 'ok') {
-        rememberRecipe(out.r);
-        noteRecent({ code: out.r.code, name: out.r.body.name, meal: out.r.body.meal });
-      }
+      if (out.k === 'ok') rememberRecipe(out.r);
       setRes(out);
     });
     return () => stop.abort();

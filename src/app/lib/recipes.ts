@@ -11,6 +11,7 @@ import type { DaySlot } from '../../shared/model/types.ts';
 import {
   DIET_ALLOWS,
   DIET_FILTERS,
+  dietAllows,
   type DietFilter,
   type EatingTimes,
   type EquipmentFilter,
@@ -36,6 +37,7 @@ import { answersNow, dietNow } from './diet.ts';
 import { cfg } from './docs.ts';
 import { emit } from './events.ts';
 import { moderateShare, switchesNow, timesNow } from './foodprefs.ts';
+import type { RecipeData } from './recipepage.ts';
 import { DEFAULT_WINDOWS, type MainMeal, type MealWindow, mealAnchor } from './mealtimes.ts';
 import { lsPut, RECENT, readJson } from './storage.ts';
 import { account } from './sync.ts';
@@ -368,33 +370,36 @@ export interface Recent {
 }
 const RECENT_MAX = 3;
 const CODE_RE = /^[A-Za-z0-9_-]{1,16}$/;
-/** The last few recipes opened on this phone, newest first. */
-export function recentRecipes(): Recent[] {
+/** The codes of the last few recipes opened on this phone, newest first (only the codes are kept). */
+export function recentCodes(): string[] {
   const list = readJson(RECENT).list;
   if (!Array.isArray(list)) return [];
-  return list
-    .filter(
-      (r): r is Recent =>
-        !!r &&
-        typeof r.code === 'string' &&
-        CODE_RE.test(r.code) &&
-        typeof r.name === 'string' &&
-        r.name.length <= 200 &&
-        MEALS.includes(r.meal),
-    )
-    .slice(0, RECENT_MAX)
-    .map((r) => ({ code: r.code, name: r.name, meal: r.meal }));
+  const out: string[] = [];
+  for (const c of list)
+    if (typeof c === 'string' && CODE_RE.test(c) && !out.includes(c) && out.length < RECENT_MAX) out.push(c);
+  return out;
 }
-/** A recipe opened: first in Recent. */
-export function noteRecent(r: Recent): void {
-  const list = [{ code: r.code, name: r.name, meal: r.meal }, ...recentRecipes().filter((x) => x.code !== r.code)];
-  lsPut(RECENT, JSON.stringify({ list: list.slice(0, RECENT_MAX) }));
+/** A recipe opened: first in Recent, at once. */
+export function noteRecent(code: string): void {
+  if (!CODE_RE.test(code)) return;
+  lsPut(RECENT, JSON.stringify({ list: [code, ...recentCodes().filter((c) => c !== code)].slice(0, RECENT_MAX) }));
 }
-/** Recent as the list last drew it: Back from a recipe draws the same, so the list stays where it was scrolled to. */
-let recentShown: Recent[] | null = null;
-export function recentForList(fromKept: boolean): Recent[] {
-  if (!fromKept || !recentShown) recentShown = recentRecipes();
-  return recentShown;
+/** Recent as the list shows it: each code's name and meal from the phone's copy of its page (`find`), and only those
+ *  the diet and allergies always on allow, as the list itself. One with no copy yet is left out until it has one. */
+export function recentRows(
+  codes: readonly string[],
+  find: (code: string) => RecipeData | null,
+  diet: Diet,
+  allergens: readonly Allergen[],
+): Recent[] {
+  const out: Recent[] = [];
+  for (const code of codes) {
+    const b = find(code)?.body;
+    if (!b || !MEALS.includes(b.meal)) continue;
+    if (!dietAllows({ diet: b.diet, allergens: b.allergens.contains }, diet, allergens)) continue;
+    out.push({ code, name: b.name, meal: b.meal });
+  }
+  return out;
 }
 
 // --- the list's own state, shared by the page and its Filters sheet -------------------------------------------------

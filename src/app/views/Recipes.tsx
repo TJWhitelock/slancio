@@ -4,7 +4,7 @@
 // states: loading, offline (with Try again), nothing matches, diet and allergies leaving out most, and a figure not
 // known. Opened from the Nutrition tab's book icon (food rework PR 3), which shows only once an import is live. A row opens the recipe's
 // page (P5) at the size the list picked.
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { DIET_NAME } from '../../shared/model/diet.ts';
 import { FOOD_SWITCHES } from '../../shared/model/foodprefs.ts';
 import type { DietFilter, NutrientFilter } from '../../shared/recipes/rules.ts';
@@ -38,7 +38,8 @@ import {
   listQuery,
   listSwitches,
   mealsNow,
-  recentForList,
+  recentCodes,
+  recentRows,
   rowParts,
   type SearchResult,
   searchBody,
@@ -47,9 +48,18 @@ import {
   setListQuery,
 } from '../lib/recipes.ts';
 import { noteLargest } from '../lib/largest.ts';
+import { fetchRecipe, rememberRecipe, shownRecipe } from '../lib/recipepage.ts';
+import { keptRecipe } from '../lib/recipestore.ts';
 import { go, openRecipe, openSheet } from '../lib/ui.ts';
 
 const cap = (t: string): string => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
+/** Recent codes already fetched once this visit (one that failed isn't asked again until the app opens again). */
+const triedRecent = new Set<string>();
+/** The row last opened and where it was on screen, for Back to a kept list (see RecipesPage). */
+let opened: { key: string; top: number } | null = null;
+const noteOpened = (el: Element): void => {
+  opened = { key: el.getAttribute('data-opener') ?? '', top: el.getBoundingClientRect().top };
+};
 /** A nutrient filter in words: "Protein at least 30 g", "Calories at most 600 kcal". */
 export function nutrientText(f: NutrientFilter, lower = true): string {
   const name = NUTRIENT_WORDS[f.key as FilterNutrient] ?? f.key,
@@ -135,7 +145,42 @@ export function RecipesPage(): ReactNode {
     [tries, setTries] = useState(0),
     [text, setText] = useState(q),
     shownFor = useRef(keptList(key) ? key : ''),
-    [recent] = useState(() => recentForList(keptList(key) !== null));
+    fromKept = useRef(keptList(key) !== null),
+    [, redraw] = useReducer((n: number) => n + 1, 0);
+  // Recent, from the codes kept now and each recipe's copy on the phone (the page drawn this visit, or one added to a
+  // day), within your diet and allergies. A recipe with no copy yet is fetched once, then shown.
+  const codes = recentCodes(),
+    recent = recentRows(codes, (c) => shownRecipe(c) ?? keptRecipe(c), dietNow(cfg()), answersNow(cfg()).allergens);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: asked again only when the codes change
+  useEffect(() => {
+    const stop = new AbortController();
+    for (const c of codes)
+      if (!shownRecipe(c) && !keptRecipe(c) && !triedRecent.has(c)) {
+        triedRecent.add(c);
+        void fetchRecipe(c, stop.signal).then((r) => {
+          if (r.k !== 'ok') return;
+          rememberRecipe(r.r);
+          if (!stop.signal.aborted) redraw();
+        });
+      }
+    return () => stop.abort();
+  }, [codes.join(' ')]);
+  // Back to a kept list: the row opened goes back where it was on screen, whatever changed above it (Recent). After
+  // the screen's own scroll is put back (App.tsx), hence the next frames.
+  useLayoutEffect(() => {
+    if (!fromKept.current) return;
+    fromKept.current = false;
+    const o = opened;
+    if (!o) return;
+    const fix = (): void => {
+      const el = document.querySelector(`[data-opener="${o.key}"]`);
+      if (el) window.scrollBy(0, el.getBoundingClientRect().top - o.top);
+    };
+    requestAnimationFrame(() => {
+      fix();
+      requestAnimationFrame(fix);
+    });
+  }, []);
   // Each change asks again (words after a short pause); what was found stays on screen until the answer comes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `tries` asks again with the same body (Try again)
   useEffect(() => {
@@ -278,7 +323,10 @@ export function RecipesPage(): ReactNode {
                       type="button"
                       className="rowbtn"
                       data-opener={`rr-${r.code}`}
-                      onClick={() => openRecipe({ code: r.code, meal: r.meal, sw: listSwitches(f) })}
+                      onClick={(e) => {
+                        noteOpened(e.currentTarget);
+                        openRecipe({ code: r.code, meal: r.meal, sw: listSwitches(f) });
+                      }}
                     >
                       <span className="lbl">
                         <span className="what">{r.name}</span>
@@ -303,14 +351,15 @@ export function RecipesPage(): ReactNode {
                       type="button"
                       className="rowbtn"
                       data-opener={`rc-${r.code}`}
-                      onClick={() =>
+                      onClick={(e) => {
+                        noteOpened(e.currentTarget);
                         openRecipe({
                           code: r.code,
                           meal,
                           sw: listSwitches(f),
                           ...(r.pct !== null ? { pct: r.pct } : {}),
-                        })
-                      }
+                        });
+                      }}
                     >
                       <span className="lbl">
                         <span className="what">{r.name}</span>
