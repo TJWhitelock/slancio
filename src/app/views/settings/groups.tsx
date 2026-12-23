@@ -100,7 +100,10 @@ export function Cardio(): ReactNode {
         <div className="list group">
           <Go k="cardioplan" title="Cardio plan" value={cardio ? planTitle(cardio) : 'None'} />
         </div>
-        <div className="cardiobox">
+        <div className="cardiobox q">
+          <span className="ql" aria-hidden="true">
+            Sessions a week
+          </span>
           <RadioGrid
             label="Cardio sessions a week"
             className="seg tap"
