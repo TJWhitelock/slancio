@@ -678,8 +678,16 @@ export function meta(e: Exercise): { rest: string; warm: boolean; cue: string } 
 }
 export const restSeconds = (e: Exercise): number => e.rest ?? (meta(e).rest === BIG ? 150 : 75);
 
+/** The effort line by level (AR "Effort", leftovers batch 1): new lifters and those back after 3 months or more stop
+ *  each set with 2 to 4 reps left, others 2 or 3, and 3 or more in an easier or lighter week. */
+export function effortLine(level: string | undefined, easier: boolean): string {
+  if (easier) return 'Stop each set with 3 or more reps left.';
+  return level === 'new' || level === 'back'
+    ? 'Stop each set with 2 to 4 reps left.'
+    : 'Stop each set with 2 or 3 reps left.';
+}
 export const RULES0 = [
-  { t: 'Effort', b: 'Stop each set with 2 or 3 reps left.' },
+  { t: 'Effort', b: effortLine(undefined, false) },
   { t: 'Rest', b: '2 to 3 minutes on big lifts, 60 to 90 seconds on the rest.' },
   // As the coach works (Phase K, r1a #4): two sessions at the top of the range, and only ever a suggestion.
   {

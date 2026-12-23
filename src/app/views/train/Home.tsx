@@ -7,7 +7,7 @@ import { ActivityCard } from '../../components/ActivityCard.tsx';
 import type { ReactNode } from 'react';
 import { addD, fmtD, today, wkStart } from '../../../shared/model/dates.ts';
 import { areaLabel } from '../../../shared/model/goals.ts';
-import { CLASS_ID, RULES0 } from '../../../shared/model/defaults.ts';
+import { CLASS_ID, effortLine, RULES0 } from '../../../shared/model/defaults.ts';
 import type { GymLog } from '../../../shared/model/types.ts';
 import {
   activeGym,
@@ -24,7 +24,7 @@ import {
   setsDone,
   suggestion,
 } from '../../lib/plan.ts';
-import { goals, phaseOn } from '../../lib/coaching.ts';
+import { answers, coachLighter, goals, phaseOn } from '../../lib/coaching.ts';
 import { sessionTotals } from '../../lib/train.ts';
 import { isFrozen, weekPlan } from '../../lib/dated.ts';
 import { cfg } from '../../lib/docs.ts';
@@ -46,6 +46,10 @@ import { NavBar } from '../../components/NavBar.tsx';
 import { physioOf } from '../../../shared/model/physio.ts';
 import { PhysioList } from './Physio.tsx';
 
+/** The effort line for the person's level on a day (AR "Effort"): 3 or more reps left in an easier or lighter week. */
+const effortOn = (d: string): string =>
+  effortLine(answers()?.level, !!phaseOn(d).light || coachLighter(d) || easierWeekOn(d));
+
 /** The plan's advice for this week (settling in, the exam fortnight): the screen's one callout, on today only. */
 function PhaseTip({ d }: { d: string }): ReactNode {
   const ph = phaseOn(d),
@@ -66,7 +70,7 @@ function PhaseTip({ d }: { d: string }): ReactNode {
   return (
     <p className="callout">
       <b>{ph.name}. </b>
-      {ph.tip}
+      {`${ph.tip} ${effortOn(d)}`}
     </p>
   );
 }
@@ -378,7 +382,7 @@ export function Rules(): ReactNode {
   return (
     <Acc k="rules" title="Rules for every session">
       <ul className="rows">
-        {(r.length ? r : RULES0).map((x, i) => (
+        {(r.length ? r : RULES0.map((x) => (x.t === 'Effort' ? { ...x, b: effortOn(today()) } : x))).map((x, i) => (
           <li key={i} className="row plain">
             <span className="lbl">
               <span>

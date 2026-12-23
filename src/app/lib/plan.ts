@@ -79,8 +79,7 @@ export const planShape = (): Shape => shapeFor(cfg().settings.weeks);
 export function phase(w: number): Phase {
   const s = planShape();
   if (w < 1) return { name: `Starts ${fmtS(planStart())}`, blk: 1 };
-  if (w <= s.settleIn)
-    return { name: 'Settle in', blk: 1, tip: 'Use your current weights. Stop every set with 2 reps left.' };
+  if (w <= s.settleIn) return { name: 'Settle in', blk: 1, tip: 'Use your current weights.' };
   if (lighterIn(w, s)) return { name: 'Lighter week', blk: blockIn(w, s), light: true };
   if (w <= s.weeks) return { name: `Block ${blockIn(w, s)}`, blk: blockIn(w, s) };
   return { name: 'Plan complete', blk: blockIn(s.weeks, s) };

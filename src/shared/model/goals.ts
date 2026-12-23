@@ -178,8 +178,7 @@ export function phaseOn(g: Goal, d: string, area: Area = 'training'): Phase | nu
     at = (n: number): number => blkOf(blockNo(n, p.lighter));
   if (w < 1) return { name: `Starts ${fmtS(firstMonday(g))}`, blk: 1 };
   if (d > g.end) return { name: 'Plan complete', blk: at(weeks) };
-  if (w <= p.settleIn)
-    return { name: 'Settle in', blk: 1, tip: 'Use your current weights. Stop every set with 2 reps left.' };
+  if (w <= p.settleIn) return { name: 'Settle in', blk: 1, tip: 'Use your current weights.' };
   if (p.lighter.includes(w)) return { name: 'Lighter week', blk: at(w), light: true };
   if (p.revision && w > weeks - p.revision) return { name: 'Revision', blk: at(w) };
   if (area === 'study') return { name: 'Study weeks', blk: at(w) };

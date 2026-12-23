@@ -3,9 +3,10 @@
 // return-after-a-break card; the "go up" card's 14-day reset, wider range and line; effort words by level. Made-up data.
 import { describe, expect, it } from 'vitest';
 import { addD } from '../../src/shared/model/dates.ts';
-import { defaultCfg } from '../../src/shared/model/defaults.ts';
+import { defaultCfg, effortLine } from '../../src/shared/model/defaults.ts';
 import type { Cfg, Day, Exercise, SetLog } from '../../src/shared/model/types.ts';
 import { emptyStore, progression, type Card, type CoachInput, type CoachStore } from '../../src/app/lib/coach.ts';
+import { trainingPhase, defaultGoals, setDated } from '../../src/app/lib/goals.ts';
 import { MON } from '../fixtures.ts';
 
 const ex = (id: string, n: string, step: number, o: Partial<Exercise> = {}): Exercise => ({
@@ -90,5 +91,26 @@ describe('the "go up" card, finished (audit 14)', () => {
     ]);
     const [up] = progression(input(r.cfg, wide, D(11)));
     expect(up?.title).toBe('Time to go up on Seated dumbbell overhead press');
+  });
+});
+
+describe('effort words by level (AR line 42)', () => {
+  it('new and back: 2 to 4; others 2 or 3; an easier week 3 or more', () => {
+    expect(effortLine('new', false)).toBe('Stop each set with 2 to 4 reps left.');
+    expect(effortLine('back', false)).toBe('Stop each set with 2 to 4 reps left.');
+    expect(effortLine('some', false)).toBe('Stop each set with 2 or 3 reps left.');
+    expect(effortLine('experienced', false)).toBe('Stop each set with 2 or 3 reps left.');
+    expect(effortLine(undefined, false)).toBe('Stop each set with 2 or 3 reps left.');
+    expect(effortLine('new', true)).toBe('Stop each set with 3 or more reps left.');
+  });
+  it('the Settle in tip leaves the reps to the effort line', () => {
+    const g = setDated(
+      defaultGoals(),
+      'training',
+      { start: MON, end: D(83), phases: { settleIn: 1, lighter: [] } },
+      MON,
+    );
+    if (!g.ok) throw new Error(g.problem);
+    expect(trainingPhase(g.goals, D(1))).toMatchObject({ name: 'Settle in', tip: 'Use your current weights.' });
   });
 });
