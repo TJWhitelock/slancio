@@ -453,6 +453,108 @@ test('back after a break (leftovers batch 1): one card, Start lighter and Keep m
   await page.context().close();
 });
 
+/** Problems with a coach card at large text: a button under 44 px or outside its card, a word broken over two lines,
+ *  or the card wider than the screen. */
+async function cardProblems(card: Locator): Promise<string[]> {
+  return card.evaluate((el) => {
+    const out: string[] = [],
+      c = el.getBoundingClientRect();
+    if (c.right > document.documentElement.clientWidth + 0.5) out.push('card off the screen');
+    for (const b of el.querySelectorAll('button')) {
+      const r = b.getBoundingClientRect();
+      if (r.height < 43.5) out.push(`${b.textContent}: under 44px`);
+      if (r.left < c.left - 0.5 || r.right > c.right + 0.5) out.push(`${b.textContent}: outside the card`);
+    }
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let t = walk.nextNode(); t; t = walk.nextNode())
+      for (const m of (t.textContent ?? '').matchAll(/\S+/g)) {
+        const rg = document.createRange();
+        rg.setStart(t, m.index);
+        rg.setEnd(t, m.index + m[0].length);
+        if (new Set([...rg.getClientRects()].map((q) => Math.round(q.top))).size > 1) out.push(`"${m[0]}" split`);
+      }
+    return out;
+  });
+}
+/** Night look, 320 px, the app's largest type and the phone's text at 200%. */
+async function bigDark(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--fs', '1.35');
+    document.documentElement.style.fontSize = '200%';
+  });
+}
+/** A card's background is dark and its words light (relative luminance). */
+async function darkCard(card: Locator): Promise<[boolean, boolean]> {
+  return card.evaluate((el) => {
+    const lum = (c: string): number => {
+      const [r, g, b] = (c.match(/[\d.]+/g) ?? []).slice(0, 3).map((x) => Number(x) / 255);
+      const f = (v: number): number => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * f(r ?? 0) + 0.7152 * f(g ?? 0) + 0.0722 * f(b ?? 0);
+    };
+    const s = getComputedStyle(el);
+    return [lum(s.backgroundColor) < 0.2, lum(s.color) > 0.5];
+  });
+}
+
+test('the new coach cards at 320 px, 200% text, in dark: 44 px buttons, whole words, nothing off the screen', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const S = (w: number, ...r: number[]) => r.map((x) => ({ w, r: x }));
+  const days: Record<string, Loose> = {};
+  const add = (n: number, ex: string, s: Loose[]): void => {
+    const d = iso(day(2 + n, 12));
+    days[d] ??= { gym: { choice: 'lowerA', done: true, sets: {} } };
+    days[d].gym.sets[ex] = s;
+  };
+  // Leg press flat for five sessions (the stall card); hip thrust two reps down twice (the hold card).
+  for (const k of [-12, -9, -8, -5, -2]) add(k, 'legpress', S(100, 9, 9, 9));
+  add(-9, 'hipthrust', S(40, 10, 10, 10));
+  for (const k of [-5, -2]) add(k, 'hipthrust', S(40, 8, 8, 8));
+  const night = (c: Loose): void => {
+    c.goals = ONGOING;
+    c.settings.look = 'night';
+    c.settings.lifts = 3;
+  };
+  const page = await open(browser, baseURL, 'coachbiga@example.com', day(2, 10), profile(night, days));
+  await goTab(page, 'Exercise');
+  await bigDark(page);
+  const coach = app(page).locator('section.coach');
+  const more = coach.getByRole('button', { name: /more from your trainer$/ });
+  if (await more.count()) await more.click();
+  const stall = coach.locator('article.coachcard', { has: page.getByRole('heading', { name: 'Leg press at 100 kg' }) }),
+    hold = coach.locator('article.coachcard', { has: page.getByRole('heading', { name: 'Keep or ease Hip thrust?' }) });
+  for (const c of [stall, hold]) {
+    await expect(c).toHaveCount(1);
+    expect(await cardProblems(c)).toEqual([]);
+    expect(await darkCard(c)).toEqual([true, true]);
+  }
+  await expect(hold.getByRole('button')).toHaveText(['Keep 40 kg', 'Ease to 35 kg']);
+  await stall.scrollIntoViewIfNeeded();
+  await stall.screenshot({ path: 'test-results/coach-big-dark-stall.png' });
+  await hold.scrollIntoViewIfNeeded();
+  await hold.screenshot({ path: 'test-results/coach-big-dark-hold.png' });
+  await page.context().close();
+  // The return card, in its own account: 3 weeks away.
+  const away = {
+    [iso(day(2 - 21, 12))]: { gym: { choice: 'lowerA', done: true, sets: { legpress: S(100, 9, 9, 9) } } },
+  };
+  const p2 = await open(browser, baseURL, 'coachbigb@example.com', day(2, 10), profile(night, away));
+  await goTab(p2, 'Exercise');
+  await bigDark(p2);
+  const back = app(p2)
+    .locator('section.coach')
+    .locator('article.coachcard', { has: p2.getByRole('heading', { name: 'Back after three weeks' }) });
+  await expect(back).toHaveCount(1);
+  expect(await cardProblems(back)).toEqual([]);
+  expect(await darkCard(back)).toEqual([true, true]);
+  await back.scrollIntoViewIfNeeded();
+  await back.screenshot({ path: 'test-results/coach-big-dark-back.png' });
+  await p2.context().close();
+});
+
 test('workout mode has no "This hurts": "Swap this exercise" swaps it today only, or from now on', async ({
   browser,
   baseURL,
