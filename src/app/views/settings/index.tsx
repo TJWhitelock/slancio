@@ -74,9 +74,9 @@ function PageRow(p: { k: string; icon: ReactNode; value?: string; title?: string
   );
 }
 /** A value to read, not to change: no button, no chevron. */
-function InfoRow(p: { title: string; icon: ReactNode; value: string }): ReactNode {
+function InfoRow(p: { title: string; icon: ReactNode; value: string; id?: string }): ReactNode {
   return (
-    <div className="row rowb info">
+    <div className="row rowb info" id={p.id}>
       <span className="lead">
         <Tile>{p.icon}</Tile>
       </span>
@@ -89,7 +89,8 @@ function InfoRow(p: { title: string; icon: ReactNode; value: string }): ReactNod
 }
 /** Your name, Sex or Born: a value to read once set; until then a row that opens its one-value sheet. */
 function OnceRow(p: { title: string; k: 'name' | 'sex' | 'born'; value: string }): ReactNode {
-  if (p.value) return <InfoRow title={p.title} icon={<User />} value={p.value} />;
+  // Its id: where the focus goes once its sheet's Save makes it a value to read.
+  if (p.value) return <InfoRow title={p.title} icon={<User />} value={p.value} id={`st-${p.k}-row`} />;
   return (
     <RowBtn
       title={p.title}

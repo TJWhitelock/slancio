@@ -735,6 +735,10 @@ describe('You shows the name', () => {
     expect(initialOf('', 'alex@example.com')).toBe('A');
     expect(initialOf('élodie', '')).toBe('É');
     expect(initialOf('', '')).toBe('');
+    // Set once: trimmed when given, never changed after (owner, 16 Dec).
+    plan.setName('  Alex  ');
+    expect(cfg().settings.name).toBe('Sam');
+    useDocs();
     plan.setName('  Alex  ');
     expect(cfg().settings.name).toBe('Alex');
   });

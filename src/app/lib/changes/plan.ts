@@ -283,6 +283,8 @@ export function setName(first: string, last = ''): void {
   const s = cfg().settings,
     f = cleanName(first),
     l = cleanName(last);
+  // Set once (owner, 16 Dec): a name already given is never changed.
+  if (s.name) return;
   if ((s.name ?? '') === f && (s.lastName ?? '') === l) return;
   s.name = f;
   // Only when it changed: an older copy waiting for the account's last name keeps waiting for it (review nit 9).
@@ -315,7 +317,8 @@ export function setEffortTap(on: boolean): void {
 /** Sex (15 Dec), set or changed in Settings: one of the three answers. */
 export function setSex(v: 'female' | 'male' | 'unsaid'): void {
   const s = cfg().settings;
-  if ((v !== 'female' && v !== 'male' && v !== 'unsaid') || s.sex === v) return;
+  // Set once (owner, 16 Dec), as Born: a sex already given is never changed.
+  if (s.sex || (v !== 'female' && v !== 'male' && v !== 'unsaid')) return;
   s.sex = v;
   save('cfg');
 }

@@ -539,6 +539,8 @@ test('an existing plan has nothing to set up, and You shows the account until a 
   await page.locator('#sheet').getByRole('button', { name: 'Save' }).click();
   await expect(page.locator('#sheet')).toHaveCount(0);
   await expect(page.locator('#app')).toContainText('SexFemale');
+  // The focus lands on the row, now a value to read.
+  await expect(page.locator('#st-sex-row')).toBeFocused();
   await expect(page.getByRole('button', { name: /^Sex/ })).toHaveCount(0);
   // Born (17 Dec): an old plan has none; the calculator asks it once, and then it's kept and shown here.
   await expect(page.locator('#app')).toContainText('BornNot set');

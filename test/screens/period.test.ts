@@ -75,7 +75,9 @@ describe('the switch', () => {
     expect(periodOffered()).toBe(false);
     A.setSex('female');
     expect(periodOffered()).toBe(true);
-    A.setSex('male');
+    useDocs({}, (c) => {
+      c.settings.sex = 'male';
+    });
     expect(periodOffered()).toBe(false);
     useDocs({}, (c) => {
       c.settings.show.period = true;

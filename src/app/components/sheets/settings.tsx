@@ -14,7 +14,7 @@ import { kcalRuleNow } from '../../lib/noloss.ts';
 import { classesLabel } from '../../lib/plan.ts';
 import { dateLimits, fieldDate } from '../../lib/pickers.ts';
 import { renameAll } from '../../lib/rename.ts';
-import { closeSheet, fail, go, type SettingKey, toast } from '../../lib/ui.ts';
+import { closeSheet, fail, focusWhenDrawn, go, type SettingKey, toast } from '../../lib/ui.ts';
 import { BornField, DateField } from '../pickers.tsx';
 import { Input, RadioGrid } from '../ui.tsx';
 import { Suggest } from '../../views/onboarding/fields.tsx';
@@ -170,10 +170,11 @@ function NameSheet(): ReactNode {
             fail('Enter a name without @');
             return;
           }
-          // One name everywhere (15 Dec): Friends gets it too, with Undo for both.
+          // One name everywhere (15 Dec): Friends gets it too. Set once, so no Undo; the focus goes to the row.
           closeSheet();
+          focusWhenDrawn('#st-name-row');
           void renameAll(first, last).then((r) => {
-            if (r.friends === 'saved') toast('Name saved, Friends too', r.undo);
+            if (r.friends === 'saved') toast('Name saved, Friends too');
             else if (r.friends !== 'none') toast(`Name saved. ${r.friends}`);
           });
         },
@@ -198,6 +199,7 @@ function SexSheet(): ReactNode {
         on: () => {
           if (v) A.setSex(v);
           closeSheet();
+          focusWhenDrawn('#st-sex-row');
         },
       }}
     >
@@ -224,6 +226,7 @@ function BornSheet(): ReactNode {
         on: () => {
           A.setBorn(v);
           closeSheet();
+          focusWhenDrawn('#st-born-row');
         },
       }}
     >

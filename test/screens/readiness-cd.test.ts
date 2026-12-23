@@ -56,6 +56,8 @@ describe('R2: Your name, Sex and Born on a plan made before About you', () => {
     const h = html('More');
     for (const o of ['st-name', 'st-sex', 'st-born']) expect(h, o).not.toContain(`data-opener="${o}"`);
     expect(h).toMatch(/>Sex<\/span><\/span><span class="val num">Female</);
+    // Where the focus goes after the set-once Save: the row, now a value to read.
+    for (const k of ['name', 'sex', 'born']) expect(h, k).toContain(`id="st-${k}-row"`);
     expect(h).toMatch(/>Born<\/span><\/span><span class="val num">March 1996</);
   });
   it('the Sex sheet offers Female and Male only', () => {
@@ -438,5 +440,20 @@ describe('P2 (review): calories with a comma in the day’s totals and a logged 
       c.settings.macroBy = 'meal';
     });
     expect(html('MealRow', { slot: 'lunch', d: day, part: true })).toContain('1,200 kcal · 40 g protein');
+  });
+});
+
+describe('R2 (review): set once on this phone too', () => {
+  it('Sex and Your name, once set, are not changed by a later set; one never set is', () => {
+    useDocs();
+    A.setSex('female');
+    A.setSex('male');
+    expect(cfg().settings.sex).toBe('female');
+    A.setName('Robin', 'Kerr');
+    A.setName('Sam', 'Hale');
+    expect([cfg().settings.name, cfg().settings.lastName]).toEqual(['Robin', 'Kerr']);
+    A.setBorn('1996-03');
+    A.setBorn('1990-01');
+    expect(cfg().settings.born).toBe('1996-03');
   });
 });

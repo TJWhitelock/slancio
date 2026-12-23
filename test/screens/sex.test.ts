@@ -64,13 +64,13 @@ describe('the stored sex', () => {
         'male',
       );
   });
-  it('can be set and changed in Settings, for plans made before it was asked', () => {
+  it('can be set once in Settings, for plans made before it was asked, and not changed after', () => {
     expect(cfg().settings.sex).toBeUndefined();
-    A.setSex('unsaid');
-    expect(cfg().settings.sex).toBe('unsaid');
+    A.setSex('nonsense' as never);
+    expect(cfg().settings.sex).toBeUndefined();
     A.setSex('female');
     expect(cfg().settings.sex).toBe('female');
-    A.setSex('nonsense' as never);
+    A.setSex('male');
     expect(cfg().settings.sex).toBe('female');
   });
 });
