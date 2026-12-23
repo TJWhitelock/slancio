@@ -171,6 +171,17 @@ describe('on screen', () => {
     expect(p).not.toContain('Weigh-in');
     expect(p).not.toContain('Brisk minutes');
   });
+  it('the Habits page keeps to the first figure (readiness P14): no 4-week or since-it-began counts', () => {
+    useDocs({}, (c) => {
+      c.settings.start = addD(MON, -40);
+      c.habits = [{ k: 'walk', label: 'Walk', sub: '' }];
+    });
+    for (const i of [0, 1, 2, 10, 20, 30]) tick(addD(MON, -i), 'walk');
+    const p = page();
+    expect(p).toMatch(/\d of 7 days/);
+    expect(p).not.toContain('in 4 weeks');
+    expect(p).not.toContain('times since');
+  });
   it('ready-made starts arrive with no number (ranked list 8, 17 Dec): Steps and Water counted, the rest ticks', () => {
     for (const x of HABIT_STARTS) expect(x.goal, x.l).toBeUndefined();
     expect(HABIT_STARTS.filter((x) => x.t === 'count').map((x) => x.l)).toEqual(['Steps', 'Water']);
