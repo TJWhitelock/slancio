@@ -186,16 +186,17 @@ describe('R11: one name for each thing', () => {
 });
 
 describe('R12: What you track has one Weigh-ins row', () => {
-  it('no Weigh-ins switch; the row opens the page and says Off when weigh-ins are off', () => {
+  it('no Weigh-ins switch; the row opens the page and says how often, Never with none', () => {
     useDocs({}, (c) => {
       c.settings.track.weight = false;
     });
     setUi({ settings: true, morePage: 'track' });
     const h = html('More');
     expect(h).not.toContain('id="trk-weight"');
-    expect(h).toMatch(/data-opener="page-weighins"[^>]*>.*?>Weigh-ins<.*?>Off</);
+    expect(h).toMatch(/data-opener="page-weighins"[^>]*>.*?>Weigh-ins<.*?>Never</);
+    expect(h).not.toMatch(/>Weigh-ins<.*?>Off</);
   });
-  it('the page: Never switches weigh-ins off, a day switches them on', () => {
+  it('the page: Never stops the weigh-in days only (weight is still tracked); a day switches tracking on', () => {
     useDocs({}, (c) => {
       c.settings.track.weight = false;
     });
@@ -205,8 +206,10 @@ describe('R12: What you track has one Weigh-ins row', () => {
     expect(cfg().settings.track.weight).toBe(true);
     expect(cfg().settings.weighDays).toEqual([6]);
     A.setWeighIns([], 'never');
-    expect(cfg().settings.track.weight).toBe(false);
+    expect(cfg().settings.track.weight).toBe(true);
     expect(cfg().settings.weighDays).toEqual([]);
+    setUi({ settings: true, morePage: 'track' });
+    expect(html('More')).toMatch(/>Weigh-ins<.*?>Never</);
   });
 });
 

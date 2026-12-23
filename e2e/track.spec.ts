@@ -161,7 +161,7 @@ test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring wit
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
   await setSwitch(page, 'Daily habits', false);
-  // Weigh-ins are one row that opens their page (readiness R12): Never switches them off.
+  // Weigh-ins are one row that opens their page (readiness R12): Never leaves no weigh-in days.
   await page.getByRole('button', { name: /^Weigh-ins/ }).click();
   await page.getByRole('radiogroup', { name: 'How often you weigh in' }).getByRole('radio', { name: 'Never' }).click();
   await toTab(page, 'Today');

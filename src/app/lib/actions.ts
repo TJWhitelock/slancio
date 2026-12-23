@@ -1716,9 +1716,9 @@ export function checkedDefaults(sig: string): void {
   });
 }
 export const setWeighDays = (days: number[]): void => plan.setWeighDays(days);
-/** The Weigh-ins page (readiness R12): Never switches weigh-ins off; every day or a day of the week switches them on. */
+/** The Weigh-ins page (readiness R12): every day or a day of the week switches weight tracking on if it was off, as
+ *  set-up does; Never leaves no weigh-in days (no reminders) and the weight is still tracked. */
 export function setWeighIns(days: number[], freq: 'daily' | 'weekly' | 'never'): void {
-  const on = freq !== 'never';
-  if (cfg().settings.track.weight !== on) plan.setTrack({ weight: on });
+  if (freq !== 'never' && !cfg().settings.track.weight) plan.setTrack({ weight: true });
   plan.setWeighDays(days);
 }

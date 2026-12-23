@@ -25,8 +25,8 @@ export const AREAS: Record<SetupArea, { t: string; d: string }> = {
   diet: { t: 'Nutrition', d: 'Meals, protein and your diet type' },
   planner: { t: 'Your week', d: 'Work, waking, bedtime and when you train' },
 };
-// Weigh-ins are one row below that opens their page, Off one of its values (readiness R12: a switch beside it could
-// disagree with it).
+// Weigh-ins are one row below that opens their page (readiness R12: a switch beside it could disagree with it). Never
+// there means no weigh-in days; the weight is still tracked.
 const MORE: { k: 'habits' | 'body'; t: string; d: string }[] = [
   { k: 'habits', t: 'Daily habits', d: 'Steps, brisk minutes and your own habits' },
   { k: 'body', t: 'Body measurements and photos', d: 'Waist and hips every 4 weeks, and reminders for photos' },
@@ -138,7 +138,7 @@ export function Track(): ReactNode {
         <div className="list group">
           <RowBtn
             title="Weigh-ins"
-            value={c.settings.track.weight ? weighText(c.settings.weighDays, c.settings.show.weigh !== false) : 'Off'}
+            value={weighText(c.settings.weighDays, c.settings.show.weigh !== false && c.settings.track.weight)}
             chevron
             opener="page-weighins"
             onClick={() => go('more', 'weighins')}
