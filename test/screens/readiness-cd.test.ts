@@ -286,3 +286,25 @@ describe('P3: one way to write study time on Study and You', () => {
     }
   });
 });
+
+describe('P11: no festive line on a first day\'s Start here', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  it('Start here has no "days to Christmas"; a day with data still has it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-22T10:00:00'));
+    useDocs({}, (c) => {
+      c.settings.start = '2026-12-21';
+    });
+    await load('views/today/Hero.tsx', 'Hero');
+    setUi({ tab: 'today', date: '2026-12-22' });
+    const h = html('Hero', { d: '2026-12-22', rec: {}, hhmm: '10:00', subj: null });
+    expect(h).toContain('Start here');
+    expect(h).not.toContain('days to Christmas');
+    useDocs({ '2026-12-21': { brisk: 20 } }, (c) => {
+      c.settings.start = '2026-12-21';
+    });
+    expect(html('Hero', { d: '2026-12-22', rec: {}, hhmm: '10:00', subj: null })).toContain('3 days to Christmas');
+  });
+});
