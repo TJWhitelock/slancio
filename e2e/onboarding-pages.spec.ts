@@ -2,7 +2,7 @@
 // the main walk, one screen a page, 320px with large text, keys, focus, progress read out, Back, a reload, the gym
 // days' message and the gym time reaching Today. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { addSetSession, addSubject, logFood, pickBorn, pickOption, pickTicks, pickTime } from './pick.ts';
+import { addSetSession, addSubject, pickBorn, pickOption, pickTime } from './pick.ts';
 import { DEFAULTS, firstRun, goTab, setupFlow } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string, w = 390, h = 844): Promise<Page> {
@@ -48,16 +48,17 @@ async function type(page: Page, label: string, v: string): Promise<void> {
   await page.getByLabel(label, { exact: true }).click();
   await page.getByLabel(label, { exact: true }).fill(v);
 }
-/** About you, as the mockup counts it: the name, sex, born, Next; all four areas; Create my plan. */
+/** About you, as the mockup counts it: the name, sex, born, Next; the three areas; Next (the slim first run follows,
+ *  23 Dec). */
 async function about(page: Page, first: string): Promise<void> {
   await page.getByRole('button', { name: 'Get started' }).click();
   await type(page, 'First name', first);
   await page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
   await pickBorn(page, 'March', 1996);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
+  for (const a of ['Exercise', 'Nutrition', 'Study'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
-  await page.getByRole('button', { name: 'Create my plan' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
 }
 const pages: Record<string, { h: number; vh: number }> = {};
 /** Each page's height at 390×844 as the walk passes it (the taller of before and after its answers). */
@@ -67,32 +68,21 @@ const measured = (page: Page, k: string, f: () => Promise<void>) => async () => 
   const b = await size(page).catch(() => a);
   pages[k] = { h: Math.max(a.h, pages[k]?.h ?? 0, (await key(page)) === k ? b.h : 0), vh: a.vh };
 };
-const tickIt = async (page: Page): Promise<void> => {
-  await page.getByRole('radiogroup', { name: 'What do you eat?' }).getByRole('radio', { name: 'Everything' }).click();
-  await pickTicks(page, 'Allergies', ['None']);
-  await logFood(page, 'Tick it’s done');
-};
 const mine = (page: Page, keys: string[], own: Record<string, () => Promise<void>> = {}) =>
   Object.fromEntries(keys.map((k) => [k, measured(page, k, own[k] ?? (async () => DEFAULTS[k]?.(page, {})))]));
 
-test('the main walk: about 40 taps for the whole run', async ({ browser, baseURL }) => {
+test('the main walk: about 40 taps for the whole run (the slim first run, 23 Dec)', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
-  // Gym only, all four areas, tick-it food (the mockup's main walk).
+  // Gym, the three areas (the slim first run: Exercise and Nutrition in two pages each, Study, Your first week).
   const page = await phone(browser, baseURL, 'obtapsa@example.com');
   await about(page, 'Robin');
   let exStart = 0;
-  const GYM = ['gym-where', 'gym-equip', 'gym-level', 'gym-aim', 'gym-lifts', 'gym-split', 'gym-days'];
   await setupFlow(page, {
-    on: mine(page, ['ex-what', ...GYM, 'diet-main', 'study', 'week'], {
-      'ex-what': async () => {
+    on: mine(page, ['ex-training', 'ex-week', 'food-what', 'food-targets', 'study'], {
+      'ex-training': async () => {
         exStart = await taps(page);
-        await page
-          .getByRole('group', { name: 'What do you want to plan?' })
-          .getByRole('button', { name: 'Gym' })
-          .click();
+        await DEFAULTS['ex-training']?.(page, {});
       },
-      'gym-split': async () => DEFAULTS['gym-split']?.(page, { 'gym-split': 'suggested' }),
-      'diet-main': async () => tickIt(page),
       study: async () => addSubject(page, 'Spanish', 'Week', 5, 0),
     }),
   });
@@ -100,7 +90,7 @@ test('the main walk: about 40 taps for the whole run', async ({ browser, baseURL
   const whole = await taps(page),
     wh = await wheel(page);
   console.log(
-    `TAPS whole run (Gym only, all four areas, tick-it food): ${whole}, of which ${wh} on wheel values; ${whole - wh} as the mockup counts (target about 40, from 48)`,
+    `TAPS whole run (the slim first run, the three areas): ${whole}, of which ${wh} on wheel values; ${whole - wh} as the mockup counts (target about 40, from 48)`,
   );
   expect(exStart).toBeGreaterThan(0);
   expect(whole - wh).toBeLessThanOrEqual(48);
@@ -110,6 +100,9 @@ test('the main walk: about 40 taps for the whole run', async ({ browser, baseURL
 test('Gym and Cardio together: about 40 taps; one screen a page at 390×844', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const GYM = ['gym-where', 'gym-equip', 'gym-level', 'gym-aim', 'gym-lifts', 'gym-split', 'gym-days'];
+  // One screen a page is the full pages' rule (20 Dec): the slim first run's combined pages (the walk above) are
+  // allowed to scroll, so only this walk's pages are measured.
+  for (const k of Object.keys(pages)) delete pages[k];
   // Gym and Cardio: a run of 30 minutes or more on a set day, Slancio suggesting the rest.
   const p2 = await phone(browser, baseURL, 'obtapsb@example.com');
   await firstRun(p2, { first: 'Sam', areas: ['Exercise', 'Your week'], flow: 'stay' });
@@ -144,7 +137,7 @@ test('Gym and Cardio together: about 40 taps; one screen a page at 390×844', as
             .getByRole('button', { name: 'Run' })
             .click(),
         'cardio-set': async () => {
-          await pickOption(p2, 'Do you have sessions on set days?', 'Yes, add them');
+          await pickOption(p2, 'Matches, team training or classes on set days?', 'Yes, add them');
           await addSetSession(p2, { act: 'Run', day: 'Tuesday', how: 'Easy' });
         },
         'cardio-week': async () => {
@@ -232,21 +225,21 @@ test('at 320px with large text: no page scrolls sideways and the day letters nev
   await page.context().close();
 });
 
-test('keys, focus and progress: Tab and Enter on an option move on, arrows don’t; the question takes the focus; Back keeps answers', async ({
+test('keys and focus: Enter on an option picks it, arrows don’t; Next moves on; the question takes the focus; Back keeps answers', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'obkeys@example.com');
   await firstRun(page, { first: 'Kim', areas: ['Exercise', 'Your week'], flow: 'stay' });
-  const q = page.locator('#fl-q'),
-    bar = page.getByRole('progressbar', { name: 'Set-up' });
+  const q = page.locator('#fl-q');
   await expect(q).toBeFocused();
+  // No progress bar (owner, 23 Dec).
+  await expect(page.getByRole('progressbar')).toHaveCount(0);
   await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(q).toHaveText('Where do you train?');
   await expect(q).toBeFocused();
-  await expect(bar).toHaveAttribute('aria-valuetext', /^Exercise, page 2 of \d+\. Part 2 of 5\.$/);
   // Tab to the first option; an arrow key moves the focus nowhere new and the page stays.
   await page.keyboard.press('Tab');
   const gym = page.getByRole('group', { name: 'Where do you train?' }).getByRole('button', { name: 'Gym' });
@@ -256,12 +249,15 @@ test('keys, focus and progress: Tab and Enter on an option move on, arrows don�
   await page.waitForTimeout(400);
   await expect(q).toHaveText('Where do you train?');
   await expect(gym).toHaveAttribute('aria-pressed', 'false');
-  // Enter picks it and moves on, the focus on the next question.
+  // Enter picks it and the page stays (Next on every page, 23 Dec); Next moves on, the focus on the next question.
   await gym.focus();
   await page.keyboard.press('Enter');
+  await expect(gym).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(400);
+  await expect(q).toHaveText('Where do you train?');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(q).toHaveText('What does your gym have?');
   await expect(q).toBeFocused();
-  await expect(bar).toHaveAttribute('aria-valuetext', /^Exercise, page 3 of \d+\. Part 2 of 5\.$/);
   await pickOption(page, 'What does your gym have?', 'Mix');
   await expect(q).toHaveText('How much lifting have you done?');
   await expect(q).toBeFocused();

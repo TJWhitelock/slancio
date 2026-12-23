@@ -106,33 +106,52 @@ export async function pickChoice(page: Page, label: string, option: string | Reg
   await list.getByRole('radio', { name: option, exact: typeof option === 'string' }).click();
   await expect(list).toHaveCount(0);
 }
+/** Answers that open a follow-up on the same page, so the page stays (lib/pages.ts `follow`): Help with a sport
+ *  (Which sport?), Team or Racket sport (its match link), 30 minutes or more (Running regularly for), Yes to set
+ *  sessions (their sheet), Just my own (its list). */
+const STAYS = /^(Help with a sport|Team sport|Racket sport|30 minutes or more|Yes, add them|Just my own)/;
 /** An answer on a one-question page of set-up (onboarding redesign, 20 Dec): its button in the group the page's
- *  question names (pressed or not; a tap moves the page on). */
+ *  question names (pressed or not). Next on every page (23 Dec): when the group is the page's own question and the
+ *  answer opens nothing more on the page, Next is pressed, as a person now does after a tap. */
 export async function pickOption(page: Page, question: string, name: string | RegExp): Promise<void> {
-  await page
+  const b = page
     .getByRole('group', { name: question, exact: true })
-    .getByRole('button', { name, exact: typeof name === 'string' })
-    .click();
+    .getByRole('button', { name, exact: typeof name === 'string' });
+  await b.click();
+  const fq = page.locator('#fl-q'),
+    // The page's own question, or a follow-up opened on it (Which sport?, Running regularly for).
+    own =
+      (await fq.count()) > 0 &&
+      ((await fq.textContent({ timeout: 1000 }).catch(() => null)) === question ||
+        question === 'Which sport?' ||
+        question === 'Running regularly for'),
+    said = ((await b.textContent({ timeout: 1000 }).catch(() => '')) ?? '').trim();
+  if (!own || STAYS.test(said) || (await page.locator('#sheet').count())) {
+    // Just my own with sessions already added opens nothing more (no list to add to): Next.
+    if (!/^Just my own/.test(said) || (await page.getByRole('button', { name: /^\+ Add/ }).count())) return;
+  }
+  await page.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();
 }
 /** A chip in a group of chips (pick any, or one of a few). */
 export async function pickChip(group: Locator, name: string | RegExp): Promise<void> {
   await group.getByRole('button', { name, exact: typeof name === 'string' }).click();
 }
 /** "Your workouts" (onboarding redesign, 20 Dec: a page): "Use {the suggestion}" (for "suggested", or when it is the
- *  one named), else one of the others ("I'll build my own") under See others. Either moves the page on. */
+ *  one named), else one of the others ("I'll build my own") under See others; then Next (23 Dec). */
 export async function pickSplit(page: Page, option: 'suggested' | string | RegExp): Promise<void> {
   const app = page.locator('#app');
   // The page may still be on its way (a tap on the page before moves on a moment later).
   await expect(page.locator('#fl-q')).toHaveText('Your workouts');
   const use = app.getByRole('button', { name: /^Use / }),
     name = ((await use.textContent()) ?? '').replace(/^Use /, '');
-  if (option === 'suggested' || (typeof option === 'string' ? name === option : option.test(name))) {
-    await use.click();
-    return;
+  if (option === 'suggested' || (typeof option === 'string' ? name === option : option.test(name))) await use.click();
+  else {
+    const more = app.getByRole('button', { name: 'See others' });
+    if (await more.isVisible()) await more.click();
+    await app.getByRole('group', { name: 'Others', exact: true }).getByRole('button', { name: option }).click();
   }
-  const more = app.getByRole('button', { name: 'See others' });
-  if (await more.isVisible()) await more.click();
-  await app.getByRole('group', { name: 'Others', exact: true }).getByRole('button', { name: option }).click();
+  // Next on every page (23 Dec), as a person now does after picking.
+  await page.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();
 }
 /**
  * A session in set-up's lighter sheet (onboarding redesign, 20 Dec): "+ Add a session" (or "+ Add another") unless the

@@ -33,14 +33,13 @@ test('C8: a walk every day beside three runs, set up at once, and on Today as a 
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'dailywalk@example.com');
-  await start(page, 'Run', 'Walk');
-  // The running question on its own page, then the set sessions: a walk picked is one to add, so no Yes or No.
+  // Walk left set-up's cardio choices (owner, 23 Dec: steps cover it); one can still be added as a set session.
+  await start(page, 'Run');
+  // The running question on its own page, then the set sessions: Yes, add them.
   await pickOption(page, RUN_Q, '30 minutes or more');
   await pickOption(page, 'Running regularly for', 'A year or more');
-  await expect(q(page)).toHaveText('Do you have sessions on set days?');
-  await expect(page.getByRole('group', { name: 'Do you have sessions on set days?' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(page.getByRole('alert')).toHaveText('Add your walk');
+  await expect(q(page)).toHaveText('Matches, team training or classes on set days?');
+  await pickOption(page, 'Matches, team training or classes on set days?', 'Yes, add them');
   for (const day of ['Monday', 'Wednesday', 'Saturday'])
     await addSetSession(page, { act: 'Run', day, how: 'Easy', mins: 30, build: true });
   // The walk: Every day in one tap, outside the one-a-day limit.
@@ -133,8 +132,8 @@ test('C9: the running question on its page; 30 or more asks how long you have ru
   const list = page.getByRole('group', { name: RUN_Q, exact: true });
   await expect(list.getByRole('button')).toHaveCount(6);
   for (const r of await list.getByRole('button').all()) await expect(r).toHaveAttribute('aria-pressed', 'false');
-  // A tap moves on, so no Next until it holds an answer.
-  await expect(page.getByRole('button', { name: 'Next', exact: true })).toHaveCount(0);
+  // Next on every page (23 Dec): there from the start; a tap never moves on by itself.
+  await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeVisible();
   await pickOption(page, RUN_Q, '30 minutes or more');
   const more = page.getByRole('group', { name: 'Running regularly for', exact: true });
   await expect(more.getByRole('button')).toHaveText(['Under 3 months', '3–12 months', 'A year or more']);
@@ -146,7 +145,7 @@ test('C9: the running question on its page; 30 or more asks how long you have ru
   await expect(page.locator('#fl-left')).toHaveText('1 left: Running regularly for');
   await expect(more.getByRole('button').first()).toBeFocused();
   await pickOption(page, 'Running regularly for', 'Under 3 months');
-  await expect(q(page)).toHaveText('Do you have sessions on set days?');
+  await expect(q(page)).toHaveText('Matches, team training or classes on set days?');
   // Back keeps both answers.
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(more.getByRole('button', { name: 'Under 3 months' })).toHaveAttribute('aria-pressed', 'true');
@@ -164,7 +163,7 @@ test('C10: days you can train, a set long run on a day turned off, and the count
   await pickOption(page, 'Running regularly for', '3–12 months');
   // Set sessions: Yes opens the lighter sheet (no Any day, nothing to keep or build until More, no running question
   // again).
-  await pickOption(page, 'Do you have sessions on set days?', 'Yes, add them');
+  await pickOption(page, 'Matches, team training or classes on set days?', 'Yes, add them');
   const ss = sheet(page);
   await ss.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: 'Run' }).click();
   await expect(ss.getByRole('radio', { name: 'Any day' })).toHaveCount(0);

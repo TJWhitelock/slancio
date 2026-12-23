@@ -1954,5 +1954,5 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .uname small.err{color:var(--bad)}
 .uname{display:flex;flex-direction:column;gap:var(--s1);min-width:0}
 .uname .athandle input{flex:1;min-width:0;width:100%}
-.flowstep > .stepper{flex-direction:row;align-items:center;justify-content:space-between;gap:var(--s3)}
-.flowstep > .stepper output{font-size:var(--t-title2);color:var(--ink)}
+.flowstep > .stepper{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2) var(--s3)}
+.flowstep > .stepper output{font-size:var(--t-title2);color:var(--ink);min-width:2.5em}

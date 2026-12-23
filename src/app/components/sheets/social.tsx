@@ -160,11 +160,12 @@ export function SocialHandleSheet(): ReactNode {
             }}
           />
         </span>
-        <small id="sh-herr" className={hBad ? 'err' : check === 'free' ? 'ok' : ''}>
+        {/* What Save found wrong is an alert; the check as it is typed is quiet, and only a taken one is read out. */}
+        <small id="sh-herr" className={hBad ? 'err' : check === 'free' ? 'ok' : ''} role={hErr ? 'alert' : undefined}>
           {status || 'How friends find you. You can change it.'}
         </small>
         <span className="sr" role="status">
-          {hErr || (check === 'taken' ? 'That username is taken' : '')}
+          {!hErr && check === 'taken' ? 'That username is taken' : ''}
         </span>
       </div>
       {given ? (

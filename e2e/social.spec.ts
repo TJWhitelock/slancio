@@ -274,7 +274,7 @@ test('everyone can be found: What I share has no search switch, and a new person
   await sheet(f)
     .getByRole('button', { name: /^Username and name/ })
     .click();
-  await expect(sheet(f).getByRole('heading', { name: 'Your username' })).toBeVisible();
+  await expect(sheet(f).getByRole('heading', { name: 'Your profile' })).toBeVisible();
   await sheet(f).getByRole('textbox', { name: 'Username' }).fill('se_samuel');
   await sheet(f).getByRole('button', { name: 'Save' }).click();
   await expect(app(f).getByText('@se_samuel', { exact: true })).toBeVisible();

@@ -88,7 +88,7 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await pickOption(page, 'Lifting so far', 'Some');
   await pickOption(page, 'Main aim', 'Help with a sport');
   // Help with a sport keeps Which sport? on the page.
-  await pickOption(page, 'Which sport?', 'Cycling');
+  await page.getByRole('group', { name: 'Which sport?', exact: true }).getByRole('button', { name: 'Cycling' }).click();
   await page.waitForTimeout(400);
   await expect(q(page)).toHaveText('Your training');
   await next(page).click();

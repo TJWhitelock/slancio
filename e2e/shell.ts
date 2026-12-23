@@ -313,7 +313,7 @@ export async function aboutYou(
   // The full pages: the slim marker taken away, and the app opened again where the flow is.
   const h = page.locator('#fl-h');
   await expect(h).not.toHaveText('What should Slancio plan?', { timeout: 15000 });
-  await page.evaluate(() => localStorage.removeItem('slancio:setupquick'));
+  await page.evaluate(() => localStorage.removeItem('plantracker:setupquick'));
   await page.reload();
   await expect(page.locator('section.flowstep')).toBeVisible({ timeout: 15000 });
 }
@@ -330,7 +330,14 @@ export async function firstRun(
     quick?: boolean;
   } = {},
 ): Promise<void> {
-  await aboutYou(page, o);
+  // Only Your week (no longer a choice, 23 Dec: it is in every plan): Study is picked, then "Don't plan Study" on its
+  // first page, so the plan has Your week alone with Study still to set up if it is switched on later, as before.
+  const plannerOnly = !!o.areas?.length && o.areas.every((a) => a === 'Your week');
+  await aboutYou(page, plannerOnly ? { ...o, areas: ['Study'] } : o);
+  if (plannerOnly) {
+    await page.getByRole('button', { name: /^Don’t plan Study/ }).click();
+    await expect(page.locator('section.flowstep[data-page="week"]')).toBeVisible();
+  }
   if (o.flow === 'stay') {
     const h = page.locator('#fl-h');
     await expect(h).toBeVisible();
@@ -526,8 +533,14 @@ export async function setupFlow(
     if (mine) await mine(page);
     else if (dflt) await dflt(page, answers);
     else throw new Error(`setupFlow: no answer for the page "${key}"`);
-    // Next on every page (23 Dec): nothing moves on by itself.
+    // Next on every page (23 Dec): nothing moves on by itself, but an answer helper (pickOption, pickSplit) presses
+    // Next as a person does; otherwise it is pressed here.
     const here = page.locator(`section.flowstep[data-page="${key}"]`);
+    const moved = await here
+      .waitFor({ state: 'detached', timeout: 300 })
+      .then(() => true)
+      .catch(() => false);
+    if (moved) continue;
     await page.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();
     await expect(here, `the page "${key}" didn't move on`).toHaveCount(0);
   }
