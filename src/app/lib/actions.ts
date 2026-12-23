@@ -18,7 +18,7 @@ import * as mw from './mealweek.ts';
 import { migrateMealBlocks, setMealTime as setMealTimePure, tickTime } from './mealtimes.ts';
 import * as wk from './workplan.ts';
 import type { OneOff, WorkHours, WorkWeek } from '../../shared/model/work.ts';
-import { cleanTime } from '../../shared/model/validate.ts';
+import { cleanDate, cleanTime } from '../../shared/model/validate.ts';
 import { after, asInput, moveStudyEvery, moveStudyWeek, skipOn } from './moves.ts';
 import { combine, type Done } from './planchange.ts';
 import { words } from './words.ts';
@@ -47,7 +47,7 @@ import type {
   Slot,
 } from '../../shared/model/types.ts';
 import type { Tint } from '../../shared/model/tint.ts';
-import type { ExamPace } from '../../shared/model/studyplans.ts';
+import type { ExamPace, StudyType } from '../../shared/model/studyplans.ts';
 import { clockOf, resetClock, setClock, startClock, stopClock, unstopClock } from './clock.ts';
 import * as body from './changes/body.ts';
 import * as day from './changes/day.ts';
@@ -270,14 +270,19 @@ export function endHold(): void {
 export const markReviewed = (sunday: string): void => day.markReviewed(sunday);
 /** Starts the study timer today, for a study block or extra (`id`) and a subject. Phase L5: for a study plan (`p`),
  *  and in 25/5 mode (`pom`; left out: the mode last chosen, setStudyPom). */
-export function startStudy(id?: string, sub?: string, p?: string, pom?: boolean): void {
+export function startStudy(id?: string, sub?: string, p?: string, pom?: boolean, tags: { ty?: StudyType } = {}): void {
   const t = today();
   if (running(t)) {
     toast('A study timer is already running');
     return;
   }
   const st = cfg().settings;
-  day.startRun(t, Date.now(), id, sub, { ...(p ? { p } : {}), pom: pom ?? !!st.pom, pl: st.pomLen ?? 25 });
+  day.startRun(t, Date.now(), id, sub, {
+    ...(p ? { p } : {}),
+    pom: pom ?? !!st.pom,
+    pl: st.pomLen ?? 25,
+    ...(tags.ty ? { ty: tags.ty } : {}),
+  });
   closeSheet();
   buzz();
 }
@@ -299,10 +304,10 @@ export function stopStudy(on?: string): void {
 /** Phase L5, "Log time": study done on the day shown, `m` minutes from `start` (HH:MM; the sheet suggests
  *  studylog.ts logStart, now less the minutes), for a plan and subject. It attaches to the planned block it
  *  overlaps, or shows as its own row at those times. */
-export function logStudy(m: number, start: string, p?: string, sub?: string): boolean {
+export function logStudy(m: number, start: string, p?: string, sub?: string, tags: { ty?: StudyType } = {}): boolean {
   const d = date();
   if (frozen(d)) return false;
-  const o = studyCh.logStudy(d, m, start, p, sub);
+  const o = studyCh.logStudy(d, m, start, p, sub, Date.now(), tags);
   if (!finish(o)) return false;
   say(`Logged ${hm(m)} of study`);
   return true;
@@ -346,6 +351,26 @@ export const setStudyPom = (on: boolean): void => studyCh.setPom(on);
 export const setStudyPomLen = (len: 15 | 25 | 45): void => studyCh.setPomLen(len);
 /** "Hide the clock" on the running timer. */
 export const setStudyHideClock = (on: boolean): void => studyCh.setHideClock(on);
+/** A practice paper logged, or changed (`was`), with Undo (study round two). Undo puts back each day it touched. */
+export function savePaper(f: studyCh.PaperForm, was?: { day: string; id: string }): boolean {
+  const days = [...new Set([cleanDate(f.d) ?? '', was?.day ?? ''].filter(Boolean))];
+  if (days.some((x) => frozen(x))) return false;
+  const backs = days.map((x) => snapshot([monthDoc(x)], x)),
+    fp = (): string => days.map((x) => fingerprint([monthDoc(x)], x)).join('|');
+  if (!finish(studyCh.savePaper(f, was))) return false;
+  const after = fp();
+  toast(was ? 'Paper saved' : 'Paper logged', () => {
+    if (fp() !== after) return "It has changed since, so it wasn't put back";
+    for (const b of backs) b();
+    return undefined;
+  });
+  return true;
+}
+/** Removes a practice paper, with Undo. */
+export function removePaper(day: string, id: string): void {
+  if (frozen(day)) return;
+  undoable([monthDoc(day)], 'Paper removed', () => finish(studyCh.removePaper(day, id)), day);
+}
 /** "Add 5 minutes" to the running timer's study part. */
 export function addStudyFive(): void {
   const r = running(today());

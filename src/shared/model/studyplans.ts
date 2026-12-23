@@ -316,6 +316,38 @@ export function cleanExamPace(raw: unknown): ExamPaces {
   return out;
 }
 
+/* ----- block types and practice papers (study round two, 23 Dec) ----- */
+/** What kind of study a logged session was (AR 46): optional, counted only in the weekly check. */
+export type StudyType = 'read' | 'recall' | 'q' | 'paper';
+export const STUDY_TYPES: readonly { v: StudyType; l: string }[] = [
+  { v: 'read', l: 'Read' },
+  { v: 'recall', l: 'Recall' },
+  { v: 'q', l: 'Questions' },
+  { v: 'paper', l: 'Timed paper' },
+];
+export const isStudyType = (v: unknown): v is StudyType => STUDY_TYPES.some((x) => x.v === v);
+/** A practice paper, on the day it was done (AR 45): its name and, if given, its score as written ("54/80", "62%"). */
+export interface Paper {
+  id: string;
+  n: string;
+  sc?: string;
+}
+export const MAX_PAPER_NAME = 60;
+export const MAX_SCORE = 12;
+export const MAX_PAPERS_A_DAY = 10;
+/** A day's practice papers, cleaned: a sound id once, a name, a score only as short text. */
+export function cleanPapers(raw: unknown): Paper[] {
+  const out: Paper[] = [];
+  for (const x of Array.isArray(raw) ? raw.slice(0, MAX_PAPERS_A_DAY * 2) : []) {
+    if (out.length >= MAX_PAPERS_A_DAY || !isObj(x)) continue;
+    const id = cleanId(x.id),
+      n = text(x.n, MAX_PAPER_NAME),
+      sc = text(x.sc, MAX_SCORE);
+    if (id && n && !out.some((p) => p.id === id)) out.push(sc ? { id, n, sc } : { id, n });
+  }
+  return out;
+}
+
 /* ----- shades ----- */
 /** A shade not yet used by any plan (the first one when all are). */
 export function freeShade(plans: readonly StudyPlan[]): number {

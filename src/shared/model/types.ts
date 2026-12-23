@@ -4,7 +4,7 @@ import type { HomeKit, Level } from './library.ts';
 import type { FoodPrefs } from './foodprefs.ts';
 import type { Allergen, Diet, MealPrefs } from './prefs.ts';
 import type { Rewards } from './rewards.ts';
-import type { ExamPaces, StudyPlan } from './studyplans.ts';
+import type { ExamPaces, Paper, StudyPlan, StudyType } from './studyplans.ts';
 import type { FoodTag } from './diet.ts';
 import type { Tint } from './tint.ts';
 
@@ -381,6 +381,8 @@ export interface Extra {
   sub?: string;
   /** For study (Phase L5): the study plan it counts for. None: the day's first plan. */
   p?: string;
+  /** Study round two (format 34): what kind of study it was, if said. */
+  ty?: StudyType;
 }
 export interface SetLog {
   w?: number | null;
@@ -445,6 +447,8 @@ export interface Tick {
   p?: string;
   s?: string;
   e?: string;
+  /** Study round two (format 34): what kind of study it was, if said. */
+  ty?: StudyType;
 }
 /** A study session timer that is running: when it started (ms since 1970), the study block it is for, the subject. */
 export interface Run {
@@ -458,6 +462,8 @@ export interface Run {
    *  (a part's number once for each 5 minutes). */
   pl?: 15 | 45;
   plus?: number[];
+  /** What kind of study the session is, picked before it started. */
+  ty?: StudyType;
   /** The block or extra it was started for already held study when it started (L5 r2 #4): it is added to, never
    *  replaced. */
   had?: 1;
@@ -491,6 +497,8 @@ export interface Day {
   /** "My physio's exercises" (21 Dec): how many goes of each entry were ticked, by entry id (physio.ts PhysioTicks).
    *  Only ever today's; nothing that judges a day reads it. */
   px?: PhysioTicks;
+  /** Study round two (format 34): practice papers done that day (AR 45), a plain log with no verdict. */
+  pp?: Paper[];
 }
 /** A cardio session ticked off (cardio.ts cleans it): the planned session's id (or one for an unplanned session), the
  *  activity and kind of session, and the minutes or km if given. */

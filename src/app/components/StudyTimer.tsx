@@ -4,6 +4,7 @@
 // (25 minutes of study, then a 5-minute break; only the study parts count) is a switch on the card.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { fmtD, today } from '../../shared/model/dates.ts';
+import { STUDY_TYPES, type StudyType } from '../../shared/model/studyplans.ts';
 import { RUN_MAX } from '../lib/changes/day.ts';
 import * as A from '../lib/actions.ts';
 import { cfg } from '../lib/docs.ts';
@@ -106,7 +107,7 @@ function SubjectField({
 
 /** What the next session is for, chosen on the hero (the plan) and in its "···" (the subject). Null: not chosen yet, so
  *  the plan of the next study planned today, and the subject studied last. Kept while the app is open. */
-export const timerPick: { p: string | null; sub: string | null } = { p: null, sub: null };
+export const timerPick: { p: string | null; sub: string | null; ty?: StudyType | null } = { p: null, sub: null };
 export function setTimerPick(v: Partial<typeof timerPick>): void {
   Object.assign(timerPick, v);
   emit();
@@ -292,7 +293,9 @@ export function StudyTimer(): ReactNode {
     next = timerFor(t, planId, hhmm),
     ahead = next ? null : studyAhead(t, planId, hhmm),
     pomOn = !!cfg().settings.pom,
-    len: PomLen = cfg().settings.pomLen ?? 25;
+    len: PomLen = cfg().settings.pomLen ?? 25,
+    ty = timerPick.ty ?? undefined,
+    tyName = STUDY_TYPES.find((x) => x.v === ty)?.l;
   return (
     <section className={`card hero tabhero timer ${shadeClass(plan ?? { shade: 0 })}`} aria-labelledby="tm-h">
       {/* The plan is a chip in the corner (design): the card's one button is Start. */}
@@ -321,6 +324,7 @@ export function StudyTimer(): ReactNode {
             ? `Next: ${ahead.label}${ahead.at ? ` at ${ahead.at}` : ''}`
             : 'Logs as a session of its own'}
         {sub ? ` · ${sub}` : ''}
+        {tyName ? ` · ${tyName}` : ''}
       </p>
       <PomSwitch />
       <HeroActions menuLabel="More for the study timer" onMenu={() => openSheet({ k: 'studyMenu' })}>
@@ -328,7 +332,7 @@ export function StudyTimer(): ReactNode {
           type="button"
           className="btn"
           ref={main}
-          onClick={mine(() => A.startStudy(next?.id, sub, planId || undefined))}
+          onClick={mine(() => A.startStudy(next?.id, sub, planId || undefined, undefined, ty ? { ty } : {}))}
         >
           Start timer
         </button>

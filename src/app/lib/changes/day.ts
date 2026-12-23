@@ -7,6 +7,7 @@ import { blockMinutes } from '../plan.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 import { templateOn } from '../history.ts';
 import { plansOn } from '../studyplans.ts';
+import type { StudyType } from '../../../shared/model/studyplans.ts';
 import { type PomLen, pomAt, pomMinutes, type Session } from '../studylog.ts';
 import { logSession } from './study.ts';
 import { MAX_HABIT_NUM } from '../../../shared/model/validate.ts';
@@ -221,7 +222,7 @@ export function startRun(
   now: number,
   id?: string,
   sub?: string,
-  o: { p?: string; pom?: boolean; pl?: PomLen } = {},
+  o: { p?: string; pom?: boolean; pl?: PomLen; ty?: StudyType } = {},
 ): boolean {
   if (readDay(day).run) return false;
   const run: NonNullable<ReturnType<typeof readDay>['run']> = { at: now };
@@ -230,6 +231,7 @@ export function startRun(
   if (o.p && plansOn(day).some((x) => x.id === o.p)) run.p = o.p;
   if (o.pom) run.pom = 1;
   if (o.pom && (o.pl === 15 || o.pl === 45)) run.pl = o.pl;
+  if (o.ty) run.ty = o.ty;
   // Started for study already logged (ticked, or done): the timer's time is added to it, never put in its place.
   const rec = readDay(day);
   if (id && (rec.t?.[id]?.k === 'study' || (rec.extra ?? []).some((x) => x.id === id && x.done))) run.had = 1;
@@ -265,6 +267,7 @@ export function stopRun(day: string, now: number): number | null {
   if (run.p) ses.p = run.p;
   if (run.sub) ses.sub = run.sub;
   if (run.had) ses.had = true;
+  if (run.ty) ses.ty = run.ty;
   return logSession(day, ses, true) ? m : null;
 }
 /** "Add 5 minutes" (study round two): the running timer's study part under way at `now` is PLUS_MIN (5) minutes longer. Only

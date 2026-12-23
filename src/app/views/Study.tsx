@@ -4,7 +4,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { addD, dayFull, dayName, dow, fmtD, hm, today, wkStart } from '../../shared/model/dates.ts';
 import { MAX_PLANS } from '../../shared/model/studyplans.ts';
-import { bySubject, studyOn } from '../lib/study.ts';
+import { bySubject, papers, studyOn } from '../lib/study.ts';
 import { freedStudy } from '../lib/plan.ts';
 import { taperOffer } from '../lib/taperoffer.ts';
 import { shortHm } from '../lib/words.ts';
@@ -386,6 +386,41 @@ function Recent(): ReactNode {
   );
 }
 
+/** Practice papers (study round two, AR 45): a plain list, newest first, once one is logged. No trend, no verdict. */
+function Papers(): ReactNode {
+  const list = papers();
+  if (!list.length) return null;
+  return (
+    <section className="tsec" aria-labelledby="pp-h">
+      <div className="secth">
+        <h2 id="pp-h">Practice papers</h2>
+      </div>
+      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+      <ul className="rows group" role="list">
+        {list.map((x) => (
+          <li key={`${x.day}-${x.id}`}>
+            <RowBtn
+              title={x.n}
+              meta={[fmtD(x.day), x.sc].filter(Boolean).join(' · ')}
+              chevron
+              haspopup
+              onClick={() => openSheet({ k: 'paper', day: x.day, id: x.id })}
+            />
+          </li>
+        ))}
+        <li>
+          <RowBtn
+            title="Log a practice paper"
+            lead={<Plus />}
+            haspopup
+            onClick={() => openSheet({ k: 'paper', day: null, id: null })}
+          />
+        </li>
+      </ul>
+    </section>
+  );
+}
+
 export function Study(): ReactNode {
   const t = today(),
     rec = readDay(t),
@@ -425,6 +460,7 @@ export function Study(): ReactNode {
       </section>
       <ThisWeek />
       <Recent />
+      <Papers />
       <HoursByWeek />
       {subs.some((x) => x.sub) ? (
         <section className="tsec" aria-labelledby="sj-h">

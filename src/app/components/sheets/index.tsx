@@ -35,7 +35,7 @@ import { HabitSheet } from './habit.tsx';
 import { PhysioEditSheet, PhysioHoldSheet, PhysioSheet } from './physio.tsx';
 import { PickSheet } from '../pickers.tsx';
 import { CalcSheet, CalendarSheet, PlanSheet, SettingSheet, SubjectSheet } from './settings.tsx';
-import { LogTimeSheet, OldExamSheet, StudyExamSheet, StudyMenuSheet, StudyPlanSheet } from './study.tsx';
+import { LogTimeSheet, OldExamSheet, StudyExamSheet, StudyMenuSheet, PaperSheet, StudyPlanSheet } from './study.tsx';
 import { AddWorkoutDaySheet, CopyDaysSheet, MoveSheet } from './plan.tsx';
 import { SplitSheet } from './trainer.tsx';
 import { HomeKitSheet, VersionSheet } from './homekit.tsx';
@@ -81,6 +81,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <StudyExamSheet plan={sh.plan} id={sh.id} />;
     case 'studyMenu':
       return <StudyMenuSheet />;
+    case 'paper':
+      return <PaperSheet day={sh.day} id={sh.id} />;
     case 'subject':
       return <SubjectSheet />;
     case 'calendar':

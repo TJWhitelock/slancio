@@ -3,12 +3,21 @@
 // today (the owner's rule: the past never changes), with Undo.
 import { loadNotes } from '../../lib/loadnotes.ts';
 import { useState, type ReactNode } from 'react';
-import { DN, earlier, fmtD, hm, today } from '../../../shared/model/dates.ts';
-import { EXTRA_TIMES, MAX_EXAMS, type StudyPlan } from '../../../shared/model/studyplans.ts';
+import { addD, DN, earlier, fmtD, hm, today } from '../../../shared/model/dates.ts';
+import {
+  EXTRA_TIMES,
+  isStudyType,
+  MAX_EXAMS,
+  MAX_PAPER_NAME,
+  MAX_SCORE,
+  STUDY_TYPES,
+  type StudyPlan,
+  type StudyType,
+} from '../../../shared/model/studyplans.ts';
 
 type ExtraTime = (typeof EXTRA_TIMES)[number];
 import * as A from '../../lib/actions.ts';
-import { cfg } from '../../lib/docs.ts';
+import { cfg, readDay } from '../../lib/docs.ts';
 import { dateLimits } from '../../lib/pickers.ts';
 import { examsAhead, plansOn, studyPlans } from '../../lib/studyplans.ts';
 import { endOf, logStart } from '../../lib/studylog.ts';
@@ -309,7 +318,8 @@ export function LogTimeSheet(): ReactNode {
     [planId, setPlan] = useState(() => (d === t ? defaultPlan(t) : (plans[0]?.id ?? ''))),
     [m, setM] = useState(() => String(Math.min(30, cap))),
     [start, setStart] = useState<string | null>(null),
-    [sub, setSub] = useState('');
+    [sub, setSub] = useState(''),
+    [ty, setTy] = useState<StudyType | ''>('');
   const mins = Math.round(Number(m)),
     ok = Number.isFinite(mins) && mins >= 1,
     // The start follows the minutes until it is changed by hand.
@@ -325,7 +335,11 @@ export function LogTimeSheet(): ReactNode {
   return (
     <SheetPage
       title={d === t ? 'Log study time' : `Log study for ${fmtD(d)}`}
-      save={{ l: 'Log', on: () => A.logStudy(mins, from, planId || undefined, sub || undefined), off: !ok || over }}
+      save={{
+        l: 'Log',
+        on: () => A.logStudy(mins, from, planId || undefined, sub || undefined, ty ? { ty } : {}),
+        off: !ok || over,
+      }}
     >
       {plans.length > 1 ? (
         <ChoiceField
@@ -360,7 +374,20 @@ export function LogTimeSheet(): ReactNode {
           onChange={setSub}
         />
       ) : null}
+      <TypeField value={ty} onChange={setTy} />
     </SheetPage>
+  );
+}
+
+/** What kind of study a session is (study round two, AR 46): optional, counted only in the weekly check. */
+function TypeField({ value, onChange }: { value: StudyType | ''; onChange: (v: StudyType | '') => void }): ReactNode {
+  return (
+    <ChoiceField
+      label="Type"
+      value={value}
+      items={[{ v: '', l: 'No type' }, ...STUDY_TYPES]}
+      onChange={(v) => onChange(isStudyType(v) ? v : '')}
+    />
   );
 }
 
@@ -376,6 +403,7 @@ export function StudyMenuSheet(): ReactNode {
         items={[{ v: '', l: 'No subject' }, ...subjects.map((x) => ({ v: x, l: x }))]}
         onChange={(v) => setTimerPick({ sub: v })}
       />
+      <TypeField value={timerPick.ty ?? ''} onChange={(v) => setTimerPick({ ty: v || null })} />
       <div className="list">
         <RowBtn
           title="Add a subject"
@@ -391,7 +419,45 @@ export function StudyMenuSheet(): ReactNode {
           haspopup
           onClick={() => openSheet({ k: 'logStudy' })}
         />
+        <RowBtn
+          title="Log a practice paper"
+          chevron
+          haspopup
+          onClick={() => openSheet({ k: 'paper', day: null, id: null })}
+        />
       </div>
+    </SheetPage>
+  );
+}
+
+/** A practice paper (study round two, AR 45): its name, the day it was done and its score as written, all in a plain
+ *  log. A new one (`id` null) is for today unless another day is picked. */
+export function PaperSheet({ day, id }: { day: string | null; id: string | null }): ReactNode {
+  const t = today(),
+    was = day && id ? (readDay(day).pp ?? []).find((x) => x.id === id) : undefined,
+    [n, setN] = useState(was?.n ?? ''),
+    [d, setD] = useState(day ?? t),
+    [sc, setSc] = useState(was?.sc ?? '');
+  if (id && !was)
+    return (
+      <SheetPage title="Practice paper" done>
+        <p>That paper has gone.</p>
+      </SheetPage>
+    );
+  const at = was && day && id ? { day, id } : undefined;
+  return (
+    <SheetPage
+      title={was ? 'Practice paper' : 'Log a practice paper'}
+      save={{ l: was ? 'Save' : 'Log', on: () => A.savePaper({ n, d, sc }, at) }}
+    >
+      <Input label="Paper" value={n} onChange={setN} max={MAX_PAPER_NAME} placeholder="e.g. 2024 Paper 1" />
+      <DateField label="Date" value={d} onChange={setD} max={t} min={earlier(addD(t, -730), d)} />
+      <Input label="Score" value={sc} onChange={setSc} max={MAX_SCORE} placeholder="e.g. 62/80" />
+      {at ? (
+        <button type="button" className="btn text bad self-start" onClick={() => A.removePaper(at.day, at.id)}>
+          Remove this paper
+        </button>
+      ) : null}
     </SheetPage>
   );
 }

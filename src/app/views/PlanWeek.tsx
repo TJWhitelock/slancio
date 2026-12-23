@@ -3,7 +3,7 @@
 // hours, with the gym, cardio, classes and study fitted around work, waking and bedtime. Nothing moves by itself (the
 // owner's rule): what doesn't fit says why and offers a free time, for that day only.
 import type { ReactNode } from 'react';
-import { addD, dayFull, dow, fmtD, later, today, wkStart } from '../../shared/model/dates.ts';
+import { addD, dayFull, dow, earlier, fmtD, later, today, wkStart } from '../../shared/model/dates.ts';
 import { readWork, weekFor } from '../../shared/model/work.ts';
 import { weekPlan } from '../lib/changes/plan.ts';
 import { weekChoices } from '../lib/week.ts';
@@ -21,6 +21,8 @@ import { WeekNav } from './Week.tsx';
 import { needsSetup } from '../lib/areas.ts';
 import { busyNextOffer, busyRunAsk } from '../lib/busyrun.ts';
 import { checkWeek, holdOn, holdWhy, LOADS, loadOf, SLEEPS, sleepOf } from '../lib/weekcheck.ts';
+import { typeCounts } from '../lib/study.ts';
+import { STUDY_TYPES } from '../../shared/model/studyplans.ts';
 import { AreaSetup } from './setup/AreaSetup.tsx';
 
 /** "Leave", or the day's hours, or Off. */
@@ -226,7 +228,11 @@ function WeekCheck(): ReactNode {
     sleep = w ? sleepOf(w) : undefined,
     // Busy offered for the week after the one answered: next week from Friday, this week on Monday or Tuesday.
     busyFor = w ? addD(w, 7) : '',
-    offerBusy = load === 'too' && !!busyFor && weekPlan(busyFor, t) === 'normal';
+    offerBusy = load === 'too' && !!busyFor && weekPlan(busyFor, t) === 'normal',
+    counts = w ? typeCounts(w, earlier(addD(w, 6), t)) : {},
+    mix = STUDY_TYPES.filter((x) => counts[x.v])
+      .map((x) => `${x.l} ${counts[x.v]}`)
+      .join(' · ');
   return (
     <>
       {holdOn() ? (
@@ -268,6 +274,13 @@ function WeekCheck(): ReactNode {
             value={sleep ?? null}
             onPick={(v) => A.answerWeekCheck(w, 'sleep', v)}
           />
+          {/* Study round two (AR 46): the week's mix by block type, as counts, once a session has a type. */}
+          {mix ? (
+            <>
+              <span className="ql">{thisWeek ? 'Study this week' : 'Study last week'}</span>
+              <p className="num m0">{mix}</p>
+            </>
+          ) : null}
           {offerBusy ? (
             <button type="button" className="btn sm tonal self-start" onClick={() => A.planWeek(busyFor, 'busy')}>
               {thisWeek ? 'Plan next week as Busy' : 'Plan this week as Busy'}

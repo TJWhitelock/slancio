@@ -14,6 +14,7 @@ import { type StudyPlan, withStudyPlans } from '../../src/shared/model/studyplan
 import { cleanCfg, cleanDoc } from '../../src/shared/model/validate.ts';
 import * as V from '../../src/app/lib/studyview.ts';
 import { studyPlans } from '../../src/app/lib/studyplans.ts';
+import { papers, typeCounts } from '../../src/app/lib/study.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 type Screen = FunctionComponent<Record<string, unknown>>;
@@ -54,11 +55,19 @@ const plans = (list: StudyPlan[] = [PRACTICE]): void =>
     for (let d = 0; d < 7; d++) c.schedule[d] = (c.schedule[d] ?? []).filter((x) => x.kind !== 'study');
   });
 
+/** The study timer's choice for the next session (StudyTimer.tsx timerPick), loaded as the screens are. */
+let setTimerPick: (v: { ty?: string | null }) => void = () => {};
 beforeAll(async () => {
   await load('components/StudyTimer.tsx', 'StudyTimer');
+  await load('components/StudyTimer.tsx', 'setTimerPick');
+  setTimerPick = S.setTimerPick as unknown as typeof setTimerPick;
   await load('views/Study.tsx', 'Study');
   await load('views/You.tsx', 'YouTab');
   await load('components/sheets/study.tsx', 'StudyExamSheet');
+  await load('components/sheets/study.tsx', 'LogTimeSheet');
+  await load('components/sheets/study.tsx', 'StudyMenuSheet');
+  await load('components/sheets/study.tsx', 'PaperSheet');
+  await load('views/PlanWeek.tsx', 'PlanWeekPage');
 });
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -248,5 +257,91 @@ describe('plan with extra time and pace as a sentence (AR 42, 54, 56)', () => {
     A.saveStudyExam('p1', 'Part A', D(70), 'ea', { h: 300, x: 100 });
     expect(JSON.stringify(cfg().settings.studyPlans)).toBe(before);
     expect(cfg().settings.studyMin).toBe(10);
+  });
+});
+
+describe('block types and practice papers (audit "next in line"; AR 45, 46)', () => {
+  it('Log time and the timer take an optional type; the session keeps it', () => {
+    setNow(MON, '12:00');
+    expect(text(html('LogTimeSheet'))).toContain('Type');
+    expect(html('LogTimeSheet')).toContain('No type');
+    expect(A.logStudy(30, '10:00', 'p1', undefined, { ty: 'recall' })).toBe(true);
+    expect(readDay(MON).extra?.[0]).toMatchObject({ mins: 30, ty: 'recall' });
+    // The timer: picked in its "···", for the next session.
+    expect(text(html('StudyMenuSheet'))).toContain('Type');
+    setTimerPick({ ty: 'q' });
+    expect(text(html('StudyTimer'))).toContain('Questions');
+    A.startStudy(undefined, '', 'p1', undefined, { ty: 'q' });
+    expect(readDay(MON).run?.ty).toBe('q');
+    expect(stopRun(MON, at(MON, '12:20'))).toBe(20);
+    expect(readDay(MON).extra?.find((x) => x.mins === 20)?.ty).toBe('q');
+    setTimerPick({ ty: null });
+  });
+  it('the week’s mix as counts in the weekly check, only once a session has a type', () => {
+    setNow(D(4), '20:00');
+    setUi({ date: D(4), week: MON });
+    expect(text(html('PlanWeekPage'))).not.toContain('Study this week');
+    A.logStudy(30, '09:00', 'p1', undefined, { ty: 'read' });
+    A.logStudy(30, '10:00', 'p1', undefined, { ty: 'q' });
+    A.logStudy(30, '11:00', 'p1', undefined, { ty: 'q' });
+    A.logStudy(30, '12:00', 'p1');
+    setUi({ date: D(2) });
+    A.logStudy(60, '18:00', 'p1', undefined, { ty: 'paper' });
+    expect(typeCounts(MON, D(4))).toEqual({ read: 1, q: 2, paper: 1 });
+    expect(text(html('PlanWeekPage'))).toContain('Study this week Read 1 · Questions 2 · Timed paper 1');
+    // Last week's, on Monday.
+    setNow(D(7), '09:00');
+    setUi({ date: D(7), week: D(7) });
+    expect(text(html('PlanWeekPage'))).toContain('Study last week Read 1 · Questions 2 · Timed paper 1');
+  });
+  it('a practice paper: logged with its date and score, listed plainly on Study, changed and removed with Undo', () => {
+    setNow(D(3), '12:00');
+    setUi({ date: D(3) });
+    expect(text(html('Study'))).not.toContain('Practice papers');
+    expect(text(html('StudyMenuSheet'))).toContain('Log a practice paper');
+    const blank = text(html('PaperSheet', { day: null, id: null }));
+    expect(blank).toContain('Log a practice paper');
+    expect(blank).toContain('Paper');
+    expect(blank).toContain('Score');
+    expect(A.savePaper({ n: '2024 Paper 1', d: D(1), sc: '54/80' })).toBe(true);
+    expect(A.savePaper({ n: '2023 Paper 2', d: D(3) })).toBe(true);
+    expect(readDay(D(1)).pp).toEqual([{ id: expect.any(String), n: '2024 Paper 1', sc: '54/80' }]);
+    expect(papers().map((x) => x.n)).toEqual(['2023 Paper 2', '2024 Paper 1']);
+    let t = text(html('Study'));
+    expect(t).toContain('Practice papers');
+    expect(t).toMatch(/2023 Paper 2 Thu 19 Nov .*2024 Paper 1 Tue 17 Nov · 54\/80/);
+    // No trend, no verdict.
+    expect(t).not.toMatch(/trend|improv|better|worse|pass/i);
+    // Moved to another day: it leaves the first.
+    const id = readDay(D(1)).pp?.[0]?.id as string;
+    expect(A.savePaper({ n: '2024 Paper 1', d: D(2), sc: '60/80' }, { day: D(1), id })).toBe(true);
+    expect(readDay(D(1)).pp).toBeUndefined();
+    expect(readDay(D(2)).pp?.[0]).toMatchObject({ n: '2024 Paper 1', sc: '60/80' });
+    expect(text(html('PaperSheet', { day: D(2), id }))).toContain('Remove this paper');
+    A.removePaper(D(2), id);
+    expect(readDay(D(2)).pp).toBeUndefined();
+    t = text(html('Study'));
+    expect(t).not.toContain('2024 Paper 1');
+    // Refused: no name, or a date still to come.
+    expect(A.savePaper({ n: ' ', d: D(1) })).toBe(false);
+    expect(A.savePaper({ n: 'Later', d: D(4) })).toBe(false);
+  });
+  it('cleaning keeps types and papers, and drops junk', () => {
+    const doc = cleanDoc('m-2026-11', {
+      t: 1,
+      data: {
+        [MON]: {
+          t: { s: { m: 30, k: 'study', l: 'Study', ty: 'read' } },
+          extra: [{ id: 'x1', label: 'Study', kind: 'study', mins: 20, s: '10:00', e: '10:20', ty: 'nope' }],
+          pp: [{ id: 'a1', n: 'Paper 1', sc: '62%' }, { id: 'a2', n: '' }, 'x'],
+          run: { at: at(MON, '12:00'), ty: 'paper' },
+        },
+      },
+    }).data as Record<string, Record<string, unknown>>;
+    const day = doc[MON] as { t?: Record<string, { ty?: string }>; extra?: { ty?: string }[]; pp?: unknown[] };
+    expect(day.t?.s?.ty).toBe('read');
+    expect(day.extra?.[0]?.ty).toBeUndefined();
+    expect(day.pp).toEqual([{ id: 'a1', n: 'Paper 1', sc: '62%' }]);
+    expect((doc[MON]?.run as { ty?: string }).ty).toBe('paper');
   });
 });

@@ -3,6 +3,13 @@
 // The first change stores the plans: until then they are worked out from the old single target and exam.
 import { iso, today as todayNow, uid } from '../../../shared/model/dates.ts';
 import {
+  cleanPapers,
+  isStudyType,
+  MAX_PAPER_NAME,
+  MAX_SCORE,
+  MAX_PAPERS_A_DAY,
+  type Paper,
+  type StudyType,
   cleanPace,
   cleanStudyPlans,
   type ExamPace,
@@ -307,6 +314,8 @@ export function logStudy(
   p?: string,
   sub?: string,
   nowMs: number = Date.now(),
+  /** Study round two: what kind of study it was. */
+  tags: { ty?: StudyType } = {},
 ): Outcome {
   if (!Number.isFinite(m) || m < 1 || m > 1440) return refuse('Enter between 1 minute and 24 hours.');
   const s = cleanTime(start);
@@ -319,5 +328,51 @@ export function logStudy(
   if (p && plansOn(day).some((x) => x.id === p)) ses.p = p;
   const sb = cleanText(sub ?? '', 40).trim();
   if (sb) ses.sub = sb;
+  if (isStudyType(tags.ty)) ses.ty = tags.ty;
   return logSession(day, ses) ? done : refuse('That day is full. Remove something added to it first.');
+}
+
+/* ----- practice papers (study round two, AR 45) ----- */
+export interface PaperForm {
+  n: string;
+  /** The day it was done, YYYY-MM-DD: not after today. */
+  d: string;
+  sc?: string;
+}
+/**
+ * Logs a practice paper on the day it was done, or changes one (`was`: where it is now, by day and id). Moved to
+ * another day, it leaves the first. A plain log: a name, a date and a score as written; nothing reads it but the list.
+ */
+export function savePaper(f: PaperForm, was?: { day: string; id: string }, t = todayNow()): Outcome {
+  const n = cleanText(f.n, MAX_PAPER_NAME).trim(),
+    sc = cleanText(f.sc ?? '', MAX_SCORE).trim(),
+    d = cleanDate(f.d);
+  if (!n) return refuse('Give the paper a name');
+  if (!d) return refuse('Pick a date');
+  if (d > t) return refuse('A paper can be logged once it is done');
+  const old = was ? (readDay(was.day).pp ?? []).find((x) => x.id === was.id) : undefined;
+  if (was && !old) return refuse('That paper has gone');
+  const id = old?.id ?? uid(),
+    paper: Paper = sc ? { id, n, sc } : { id, n },
+    here = (readDay(d).pp ?? []).filter((x) => x.id !== id);
+  if (!old || was?.day !== d) {
+    if (here.length >= MAX_PAPERS_A_DAY) return refuse(`Up to ${MAX_PAPERS_A_DAY} papers a day`);
+    if (was) dropPaper(was.day, id);
+    editDay(d).pp = cleanPapers([...here, paper]);
+  } else editDay(d).pp = (readDay(d).pp ?? []).map((x) => (x.id === id ? paper : x));
+  saveDay(d);
+  return done;
+}
+function dropPaper(day: string, id: string): void {
+  const left = (readDay(day).pp ?? []).filter((x) => x.id !== id),
+    r = editDay(day);
+  if (left.length) r.pp = left;
+  else delete r.pp;
+  saveDay(day);
+}
+/** Removes a practice paper from its day. */
+export function removePaper(day: string, id: string): Outcome {
+  if (!(readDay(day).pp ?? []).some((x) => x.id === id)) return refuse('That paper has gone');
+  dropPaper(day, id);
+  return done;
 }

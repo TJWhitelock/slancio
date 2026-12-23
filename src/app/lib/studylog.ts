@@ -10,6 +10,7 @@
 //   keeps the real start and finish.
 import { hm, pad, uid } from '../../shared/model/dates.ts';
 import { MAX_EXTRA } from '../../shared/model/defaults.ts';
+import type { StudyType } from '../../shared/model/studyplans.ts';
 import type { Day } from '../../shared/model/types.ts';
 
 /** A study session to log: its real start and finish (HH:MM; a finish before the start is past midnight), the
@@ -23,6 +24,8 @@ export interface Session {
   id?: string;
   /** What it was started for already held study when it started: add to it, never replace it (L5 r2 #4). */
   had?: boolean;
+  /** Study round two: what kind of study it was, if said. */
+  ty?: StudyType;
 }
 /** A planned study window on the day: a block of the weekly plan (not skipped), or study added to the day. */
 export interface Window {
@@ -136,9 +139,19 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
       // tick.
       fresh = !was || (!timed && ses.id === w.id && !ses.had),
       sub = ses.sub || was?.sub,
-      plan = p ?? was?.p;
+      plan = p ?? was?.p,
+      ty = ses.ty ?? was?.ty;
     if (fresh)
-      t[w.id] = { m, k: 'study', l: w.label, ...(sub ? { sub } : {}), ...(p ? { p } : {}), s: ses.s, e: ses.e };
+      t[w.id] = {
+        m,
+        k: 'study',
+        l: w.label,
+        ...(sub ? { sub } : {}),
+        ...(p ? { p } : {}),
+        s: ses.s,
+        e: ses.e,
+        ...(ses.ty ? { ty: ses.ty } : {}),
+      };
     else if (timed && was?.s && was.e) {
       const [s, e] = widen(was.s, was.e, ses.s, ses.e),
         sp = span(s, e, 0),
@@ -151,6 +164,7 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
         ...(plan ? { p: plan } : {}),
         s,
         e,
+        ...(ty ? { ty } : {}),
       };
     } else if (was) {
       // A plain tick (the window, no times): never more than the window and the session together span, so the same
@@ -163,6 +177,7 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
         m: Math.min(1440, Math.max(was.m, Math.min(was.m + m, most))),
         ...(sub ? { sub } : {}),
         ...(plan ? { p: plan } : {}),
+        ...(ty ? { ty } : {}),
       };
     }
     return { day, to: 'block', id: w.id };
@@ -185,6 +200,7 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
     x.done = true;
     if (ses.sub) x.sub = ses.sub;
     if (p) x.p = p;
+    if (ses.ty) x.ty = ses.ty;
     return { day, to: 'extra', id: x.id };
   }
   if ((day.extra ?? []).length >= MAX_EXTRA) return null;
@@ -199,6 +215,7 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
     done: true,
     ...(ses.sub ? { sub: ses.sub } : {}),
     ...(p ? { p } : {}),
+    ...(ses.ty ? { ty: ses.ty } : {}),
   });
   return { day, to: 'session', id };
 }

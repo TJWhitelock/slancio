@@ -69,6 +69,8 @@ export type Sheet =
   /** Phase L5: a study plan (null: a new one) and one of its exams (null: a new one, `plan` null: the first plan's). */
   | { k: 'studyPlan'; id: string | null }
   | { k: 'studyExam'; plan: string | null; id: string | null }
+  /** Study round two: a practice paper (`day` and `id` null: a new one). */
+  | { k: 'paper'; day: string | null; id: string | null }
   /** Your week: copy a weekday's blocks to other days ("Copy to other days…"). */
   | { k: 'copyDays'; weekday: number }
   /** Your week: add a workout day, and (when it fits) one more workout a week. */

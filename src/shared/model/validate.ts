@@ -15,7 +15,7 @@ import { cleanRewards } from './rewards.ts';
 import { cleanAnswers } from './trainer.ts';
 import { cleanLogs, cleanRoutes } from './cardio.ts';
 import { cleanExercise } from './exercise.ts';
-import { cleanExamPace, cleanStoredPlans, cleanStudyMonth } from './studyplans.ts';
+import { cleanExamPace, cleanPapers, cleanStoredPlans, cleanStudyMonth, isStudyType } from './studyplans.ts';
 import { cleanDiet, cleanHas, cleanMealTimes, legacyDiet } from './diet.ts';
 import { cleanWork } from './work.ts';
 import { cleanPhysio, cleanPhysioTicks } from './physio.ts';
@@ -656,6 +656,8 @@ export function cleanDay(raw: unknown): Day {
         te = cleanTime(x.e);
       if (p) o.t[k].p = p;
       if (ts && te) Object.assign(o.t[k], { s: ts, e: te });
+      // Study round two: what kind of study it was.
+      if (o.t[k].k === 'study' && isStudyType(x.ty)) o.t[k].ty = x.ty;
     }
   }
   const ml = asObject(r.meals);
@@ -706,6 +708,7 @@ export function cleanDay(raw: unknown): Day {
       if (sub) q.sub = sub;
       const p = cleanId(x.p);
       if (p && q.kind === 'study') q.p = p;
+      if (q.kind === 'study' && isStudyType(x.ty)) q.ty = x.ty;
       return q;
     });
   }
@@ -738,6 +741,7 @@ export function cleanDay(raw: unknown): Day {
     if (p) o.run.p = p;
     if (run.pom === 1) o.run.pom = 1;
     if (run.pl === 15 || run.pl === 45) o.run.pl = run.pl;
+    if (isStudyType(run.ty)) o.run.ty = run.ty;
     const plus = asList(run.plus, 24).filter(
       (x): x is number => Number.isInteger(x) && (x as number) >= 1 && (x as number) <= 1000,
     );
@@ -851,6 +855,9 @@ export function cleanDay(raw: unknown): Day {
   // "My physio's exercises" (21 Dec): goes ticked, by entry.
   const px = cleanPhysioTicks(r.px);
   if (px) o.px = px;
+  // Study round two: practice papers.
+  const pp = cleanPapers(r.pp);
+  if (pp.length) o.pp = pp;
   if (r.mfp && typeof r.mfp === 'object') {
     const m = asObject(r.mfp);
     o.mfp = {
