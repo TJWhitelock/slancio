@@ -15,7 +15,7 @@ import { recalcOffer } from '../../src/app/lib/recalc.ts';
 import { loadRecipeStatus, tagsLive } from '../../src/app/lib/recipestatus.ts';
 import { dietLine, noFilters, recentRows, searchBody } from '../../src/app/lib/recipes.ts';
 import { bodyOf, suggestTargets } from '../../src/app/lib/setup.ts';
-import { setUi } from '../../src/app/lib/ui.ts';
+import { saidMsg, setUi, toastMsg, toastUndo } from '../../src/app/lib/ui.ts';
 import { FMT, OWNED } from '../../src/shared/model/carry.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
@@ -160,8 +160,9 @@ const LAST_MON = MON,
   THIS_MON = addD(MON, 7);
 const week = (): Record<string, Day> => {
   const out: Record<string, Day> = {};
+  // Thursday: nothing logged (it doesn't count as a day at all).
   [130, 90, 125, null, 140, 60, 121].forEach((p, i) => {
-    out[addD(LAST_MON, i)] = { mfp: { kcal: p == null ? null : 1800 + i * 50, p, c: null, f: null, fi: null } } as Day;
+    if (p !== null) out[addD(LAST_MON, i)] = { mfp: { kcal: 1800 + i * 50, p, c: null, f: null, fi: null } } as Day;
   });
   // Weigh-ins: about 71 two weeks before last Sunday, about 70.4 by it.
   out[addD(LAST_MON, -8)] = { ...out[addD(LAST_MON, -8)], w: 71 } as Day;
@@ -179,10 +180,10 @@ describe('the weekly food summary', () => {
   it('on a Monday: days at the protein target, average calories and the 2-week weight change, as figures', () => {
     macros();
     at(THIS_MON);
-    expect(foodWeek(THIS_MON)).toEqual({ protein: { on: 4, of: 7 }, kcal: 1950, weight: -0.6 });
+    expect(foodWeek(THIS_MON)).toEqual({ protein: { on: 4, of: 6 }, kcal: 1950, weight: -0.6 });
     const t = tab(THIS_MON);
     expect(t).toContain('Last week');
-    expect(t).toContain('Protein target 4 of 7 days');
+    expect(t).toContain('Protein target 4 of 6 days');
     expect(t).toContain('Calories 1,950 a day on average');
     expect(t).toContain('Weight −0.6 kg in 2 weeks');
     expect(t).not.toMatch(/missed|great|well done|try/i);
@@ -209,13 +210,22 @@ describe('the weekly food summary', () => {
       expect(tab(THIS_MON)).not.toContain('Last week');
     }
   });
+  it('only the days with something logged count, and with nothing logged all week there is no card', () => {
+    setDocs({ [addD(LAST_MON, -8)]: { w: 71 } as Day, [addD(LAST_MON, 6)]: { w: 70.4 } as Day }, (c) => {
+      c.settings.track.food = 'mfp';
+      c.settings.protein = 120;
+    });
+    at(THIS_MON);
+    expect(foodWeek(THIS_MON)).toBeNull();
+    expect(tab(THIS_MON)).not.toContain('Last week');
+  });
   it('calories only while counted, and a part with nothing to show is left out', () => {
     macros((c) => {
       c.settings.track.kcal = false;
       c.settings.track.weight = false;
     });
     at(THIS_MON);
-    expect(foodWeek(THIS_MON)).toEqual({ protein: { on: 4, of: 7 }, kcal: null, weight: null });
+    expect(foodWeek(THIS_MON)).toEqual({ protein: { on: 4, of: 6 }, kcal: null, weight: null });
     expect(tab(THIS_MON)).not.toContain('a day on average');
   });
   it('the days gone by keep their own target: a new target today changes nothing', () => {
@@ -223,7 +233,7 @@ describe('the weekly food summary', () => {
     at(THIS_MON);
     A.setNumSetting('protein', '135');
     expect(cfg().settings.protein).toBe(135);
-    expect(foodWeek(THIS_MON)?.protein).toEqual({ on: 4, of: 7 });
+    expect(foodWeek(THIS_MON)?.protein).toEqual({ on: 4, of: 6 });
   });
 });
 
@@ -257,11 +267,16 @@ describe('recalculate with today’s weight', () => {
     expect(t).toContain('Use it');
     expect(t).toContain('Keep mine');
   });
-  it('protein only when calories are off', () => {
+  it('protein only when calories are off, and Use it then changes only protein', () => {
     kept({ [addD(TODAY, -1)]: 77 }, (c) => {
       c.settings.track.kcal = false;
     });
     expect(tab(TODAY)).toMatch(/With today’s weight the calculator gives about \d+ g protein\./);
+    const kcal = cfg().settings.kcal,
+      o = recalcOffer(TODAY);
+    A.takeRecalc();
+    expect(cfg().settings.kcal).toBe(kcal);
+    expect(cfg().settings.protein).toBe(o?.protein);
   });
   it('never without kept answers, Born, an adult, Track macros, or on a day other than today', () => {
     for (const tw of [
@@ -277,6 +292,14 @@ describe('recalculate with today’s weight', () => {
       (c: Cfg) => {
         c.settings.track.food = 'meals';
       },
+      (c: Cfg) => {
+        c.settings.hideNumbers = true;
+      },
+      // A kept "Faster" no longer offered now the level is "experienced": the calculator would ask the pace again.
+      (c: Cfg) => {
+        c.settings.calc = { born: 1990, height: 168, weight: 74, day: 'sit', sessions: 1, aim: 'gain', pace: 'faster' };
+        c.trainer = { level: 'experienced' } as never;
+      },
     ]) {
       kept({ [addD(TODAY, -1)]: 70 }, tw);
       expect(recalcOffer(TODAY)).toBeNull();
@@ -289,7 +312,11 @@ describe('recalculate with today’s weight', () => {
     const before = cfg().settings.kcal,
       o = recalcOffer(TODAY);
     expect(cfg().settings.kcal).toBe(before);
+    const { carbs, fat, fibre } = cfg().settings;
     A.takeRecalc();
+    expect(toastMsg).toBe('Targets updated');
+    expect(toastUndo).not.toBeNull();
+    expect([cfg().settings.carbs, cfg().settings.fat, cfg().settings.fibre]).toEqual([carbs, fat, fibre]);
     expect(cfg().settings.kcal).toBe(o?.kcal);
     expect(cfg().settings.protein).toBe(o?.protein);
     expect(cfg().settings.calc?.weight).toBe(71);
@@ -299,6 +326,8 @@ describe('recalculate with today’s weight', () => {
     kept({ [addD(TODAY, -1)]: 71 });
     const before = cfg().settings.kcal;
     A.keepTargets();
+    expect(toastMsg).not.toBe('Targets kept');
+    expect(saidMsg).toBe('Targets kept');
     expect(cfg().settings.kcal).toBe(before);
     expect(recalcOffer(TODAY)).toBeNull();
     expect(tab(TODAY)).not.toContain('With today’s weight');

@@ -93,8 +93,9 @@ test('last week on the Nutrition tab on a Monday, as plain figures; nothing of i
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const days: Record<string, unknown> = {};
+  // Thursday: nothing logged, so not counted.
   [130, 90, 125, null, 140, 60, 121].forEach((p, i) => {
-    days[`2026-12-${14 + i}`] = { mfp: { kcal: p == null ? null : 1800 + i * 50, p, c: null, f: null, fi: null } };
+    if (p !== null) days[`2026-12-${14 + i}`] = { mfp: { kcal: 1800 + i * 50, p, c: null, f: null, fi: null } };
   });
   days['2026-12-06'] = { w: 71 };
   days['2026-12-20'] = { ...(days['2026-12-20'] as object), w: 70.4 };
@@ -102,7 +103,7 @@ test('last week on the Nutrition tab on a Monday, as plain figures; nothing of i
   await goTab(page, 'Nutrition');
   const card = page.getByRole('region', { name: 'Last week' });
   await expect(card).toBeVisible();
-  await expect(card).toContainText('Protein target4 of 7 days');
+  await expect(card).toContainText('Protein target4 of 6 days');
   await expect(card).toContainText('Calories1,950 a day on average');
   await expect(card).toContainText('Weight−0.6 kg in 2 weeks');
   await tapsAndWidth(page, card);
@@ -110,7 +111,7 @@ test('last week on the Nutrition tab on a Monday, as plain figures; nothing of i
   await expect(app(page)).not.toContainText('Last week');
 });
 
-test('today’s weight 2 kg from the calculator’s: offered, never applied; Keep mine hides it with Undo', async ({
+test('today’s weight 2 kg from the calculator’s: offered, never applied; Use it with Undo; Keep mine hides it', async ({
   browser,
   baseURL,
 }) => {
@@ -132,13 +133,21 @@ test('today’s weight 2 kg from the calculator’s: offered, never applied; Kee
   await expect(page.locator('.eathero')).toContainText('of 120 g');
   await expect(page.locator('.eathero')).toContainText('of 2000 kcal');
   await tapsAndWidth(page, offer);
-  await offer.getByRole('button', { name: 'Keep mine' }).click();
-  await expect(offer).toHaveCount(0);
-  await expect(page.locator('#toast.on')).toContainText('Targets kept');
-  await page.locator('#toast.on').getByRole('button', { name: 'Undo' }).click();
-  await expect(offer).toBeVisible();
+  // Use it: the calories and protein it named, with Undo, which puts them back.
   await offer.getByRole('button', { name: 'Use it' }).click();
   await expect(offer).toHaveCount(0);
   await expect(page.locator('#toast.on')).toContainText('Targets updated');
   await expect(page.locator('.eathero')).not.toContainText('of 120 g');
+  await page.locator('#toast.on').getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('.eathero')).toContainText('of 120 g');
+  await expect(offer).toBeVisible();
+  // Keep mine: the offer goes, read out only, with no message on screen.
+  await expect(page.locator('#toast.on')).toHaveCount(0, { timeout: 15_000 });
+  await offer.getByRole('button', { name: 'Keep mine' }).click();
+  await expect(offer).toHaveCount(0);
+  await expect(page.locator('#toast.on')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.eathero')).toContainText('of 120 g');
+  await expect(offer).toHaveCount(0);
 });

@@ -1136,23 +1136,22 @@ export function setFoodTargets(v: Used): void {
   plan.setCalc(v.kept);
   toast('Targets updated', guarded(back, ['cfg']));
 }
-/** The Nutrition tab's "Use it" (recalculate with today's weight): the calculator's targets with the weight now, and
- *  its kept answers with that weight, with Undo. */
+/** The Nutrition tab's "Use it" (recalculate with today's weight): the calorie and protein targets the calculator
+ *  gives with the weight now, and its kept answers with that weight, with Undo. */
 export function takeRecalc(): void {
-  const o = recalcOffer(today());
-  if (o) setFoodTargets(o);
+  const o = recalcOffer(today()),
+    s = cfg().settings;
+  // Only what the offer names: calories (when counted) and protein.
+  if (o) setFoodTargets({ ...o, kcal: s.track.kcal ? o.kcal : s.kcal, carbs: s.carbs, fat: s.fat, fibre: s.fibre });
 }
-/** The Nutrition tab's "Keep mine": no offer again until the weight moves another 2 kg, with Undo. */
+/** The Nutrition tab's "Keep mine": no offer again until the weight moves another 2 kg. The offer going is there to
+ *  see, so it is only read out. */
 export function keepTargets(): void {
   const o = recalcOffer(today());
   if (!o) return;
-  if (storedCoach().readOnly) {
-    toast(goalsCh.COACH_READ_ONLY);
-    return;
-  }
-  undoable(['cfg'], 'Targets kept', () => {
-    goalsCh.dismissKey(RECALC_KEY, keptValue(today(), o.kg));
-  });
+  const r = goalsCh.dismissKey(RECALC_KEY, keptValue(today(), o.kg));
+  if (!r.ok) toast(r.problem);
+  else say('Targets kept');
 }
 const WEEKLY = new Set<NumSetting>(['studyMin', 'brisk', 'lifts', 'pilates']);
 const NUM_WORDS: Partial<Record<NumSetting, (n: number) => string>> = {

@@ -2,7 +2,9 @@
 // latest weekly weight average is 2 kg or more from the weight the calorie calculator kept, the Nutrition tab offers
 // what the calculator gives with it, "Use it" or "Keep mine". Nothing changes without a tap. The sum is the
 // calculator's own, from its kept answers (setup.ts), so the floors and the no-loss-target rules stay as they are; it
-// needs Born, and is for adults only, as the calculator is. Only with Track macros (where the targets are).
+// needs Born, and is for adults only, as the calculator is. Only with Track macros (where the targets are), and not
+// with Hide numbers.
+// "Use it" changes only what the offer names: calories (when counted) and protein; carbs, fat and fibre stay.
 // "Keep mine" is kept in the coach's store (`recalc`: "<date>:<kg>"), so the offer comes back only once the weight has
 // moved another 2 kg from there.
 import { ageFrom } from '../../shared/model/dates.ts';
@@ -10,7 +12,9 @@ import { storedCoach } from './coaching.ts';
 import { cfg } from './docs.ts';
 import { weightNow } from './eat.ts';
 import { liftsNow } from './flow.ts';
+import { answers } from './coaching.ts';
 import { moderateOn } from './foodprefs.ts';
+import { numbersHidden } from './hidenumbers.ts';
 import { calcHealth } from './health.ts';
 import { bodyOf, keptOf, suggestTargets, type Used } from './setup.ts';
 
@@ -31,7 +35,10 @@ export function recalcOffer(t: string): (Used & { kg: number }) | null {
   const s = cfg().settings,
     k = s.calc,
     kg = weightNow(t);
-  if (!k || kg == null || !s.born || !s.sex || s.track.food !== 'mfp') return null;
+  if (!k || kg == null || !s.born || !s.sex || s.track.food !== 'mfp' || numbersHidden()) return null;
+  // A kept pace the calculator no longer offers ("Faster" once experienced, CalcParts.tsx paceItems): it would ask
+  // the pace again, so there is nothing to offer here.
+  if (k.pace === 'faster' && answers()?.level === 'experienced') return null;
   if (Math.abs(kg - k.weight) < RECALC_KG) return null;
   const was = keptAt();
   if (was !== null && Math.abs(kg - was) < RECALC_KG) return null;
