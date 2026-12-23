@@ -333,3 +333,32 @@ describe('P16, P17: Exercise settings words', () => {
     expect(html('More')).not.toContain('Blocks come with');
   });
 });
+
+describe('P18: Plan week with no work pattern', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  it('one Work pattern link, no seven Off rows, no "· Work Off" on each day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-17T10:00:00'));
+    useDocs({}, (c) => {
+      for (const d of Object.keys(c.schedule))
+        c.schedule[Number(d)] = (c.schedule[Number(d)] ?? []).filter((b) => b.label !== 'Work');
+      delete c.settings.work;
+    });
+    setUi({ settings: true, morePage: 'planweek', week: '2026-11-16', date: '2026-11-17' });
+    const h = html('More');
+    expect(h).toContain('Work pattern');
+    expect(h).not.toContain('data-opener="pw-work-');
+    expect(h).not.toContain('· Work Off');
+  });
+  it('with work, the days and their hours as before', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-17T10:00:00'));
+    useDocs();
+    setUi({ settings: true, morePage: 'planweek', week: '2026-11-16', date: '2026-11-17' });
+    const h = html('More');
+    expect(h).toContain('data-opener="pw-work-2026-11-17"');
+    expect(h).toContain('· Work ');
+  });
+});
