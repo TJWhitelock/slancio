@@ -1262,6 +1262,9 @@ export const openSheet = (s: Sheet | null): void => {
     return;
   }
   errMsg = '';
+  // A message already up would cover the sheet's first field (readiness P20): it goes. One said by the tap that opens
+  // the sheet (an Undo for what it just did) stays.
+  if (s && toastMsg && Date.now() - toastAt > TOAST_SAME_TAP) hideToast();
   setUi({ sheet: s });
 };
 export const closeSheet = (): void => {
@@ -1276,6 +1279,9 @@ export let toastUndo: (() => string | undefined) | null = null;
 /** When set, the message carries a second button that closes it and does this: the next thing to do (follow-ups,
  *  14 Dec: "Set up Nutrition" after Exercise's set-up). */
 export let toastAct: { label: string; run: () => void } | null = null;
+/** When the message on show was said, and how soon after a sheet opening counts as the same tap (P20). */
+let toastAt = 0;
+const TOAST_SAME_TAP = 300;
 let toastT: ReturnType<typeof setTimeout> | undefined,
   // Each message goes after TOAST_MAX at the latest, held or not, so nothing can keep one up for good.
   toastCap: ReturnType<typeof setTimeout> | undefined,
@@ -1308,6 +1314,7 @@ export function toast(
   // Nothing to say (e.g. an answer for the last person on this phone): no toast.
   if (!m) return;
   toastMsg = m;
+  toastAt = Date.now();
   toastUndo = undo ?? null;
   toastAct = act ?? null;
   // Without a button there is nothing left to hold the focus, so a focus hold ends with the old message.

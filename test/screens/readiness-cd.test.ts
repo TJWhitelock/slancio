@@ -362,3 +362,23 @@ describe('P18: Plan week with no work pattern', () => {
     expect(h).toContain('· Work ');
   });
 });
+
+describe('P20: a sheet opening clears a message already up', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  it('a message from before goes when a sheet opens; one said by the same tap that opens it stays', async () => {
+    const U = await import('../../src/app/lib/ui.ts');
+    vi.useFakeTimers();
+    U.toast('Saved');
+    vi.advanceTimersByTime(1000);
+    U.openSheet({ k: 'plan' });
+    expect(U.toastMsg).toBe('');
+    U.closeSheet();
+    U.toast('Exercise added', () => undefined);
+    U.openSheet({ k: 'plan' });
+    expect(U.toastMsg).toBe('Exercise added');
+    U.closeSheet();
+    U.closeToast();
+  });
+});
