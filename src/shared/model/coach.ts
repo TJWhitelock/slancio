@@ -451,7 +451,16 @@ function setNext(id: string, w: number): (s: State) => Accepted | Refused {
 }
 
 /* ---------- progression ---------- */
-/** Every set at the top of the rep range in the last two sessions, at the same weight: add the smallest step. */
+/** The top of the range to build to before a step over 10% (exercise reference 1-E's step check): reps at the weight
+ *  now that match the bottom of the range at the next one, ⌊30 × (1 + step ÷ weight) × (1 + bottom ÷ 30) − 30⌋, at
+ *  most 20 (25 for bodyweight). */
+export function widerTop(e: Exercise, w: number, step: number): number {
+  const top = Math.floor(30 * (1 + step / w) * (1 + e.lo / 30) - 30 + 1e-9);
+  return Math.min(top, EXERCISES[e.id]?.bw ? 25 : 20);
+}
+/** Every set at the top of the range in the last two sessions, at the same weight, within 14 days of each other and
+ *  the last within 14 days of today (the count starts again after that, 1-F): add the smallest step. A step over 10%
+ *  widens the range first (1-E). */
 export function progression(i: CoachInput): Card[] {
   if (holding(i)) return [];
   const out: Card[] = [];
@@ -461,6 +470,7 @@ export function progression(i: CoachInput): Card[] {
       a = ss[ss.length - 2],
       b = ss[ss.length - 1];
     if (!a || !b || b.top <= 0 || a.top !== b.top || !atTop(e, a) || !atTop(e, b) || pending(i, e.id, b)) continue;
+    if (diffD(b.d, a.d) > RESET_DAYS || diffD(i.today, b.d) > RESET_DAYS) continue;
     const step = smallestStep(e),
       next = Math.round((b.top + step) * 100) / 100,
       big = step / b.top > 0.1;
@@ -483,16 +493,26 @@ export function progression(i: CoachInput): Card[] {
       });
       continue;
     }
+    const wide = big ? widerTop(e, b.top, step) : 0;
+    if (wide > e.hi) {
+      out.push({
+        id: `progression:${e.id}`,
+        kind: 'progression',
+        title: `Ready for more on ${e.n}`,
+        body: `The next weight, ${kg(next)}, is a big jump. Build to ${numWord(wide)} reps first, then move up.`,
+        sig: `${b.d}:${b.top}:${e.hi}`,
+        done: 'Rep range changed',
+        accept: stayHere(e.id, wide),
+      });
+      continue;
+    }
     out.push({
       id: `progression:${e.id}`,
       kind: 'progression',
       title: `Time to go up on ${e.n}`,
       body:
         `You did ${numWord(e.hi)} reps on every set at ${kg(b.top)} two sessions running. Next time, try ${kg(next)} ` +
-        `and build the reps back up from ${numWord(e.lo)}.` +
-        (big
-          ? ' If that jump feels big, first add a set, two or three more reps, or a slow three-second lowering.'
-          : ''),
+        `and build the reps back up from ${numWord(e.lo)}. Fewer reps at the new weight is normal.`,
       sig: `${b.d}:${b.top}`,
       accept: setNext(e.id, next),
     });

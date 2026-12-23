@@ -203,12 +203,14 @@ describe('progression: every set at the top of the range two sessions running', 
     ]);
     expect(progression(input(plan(), backoff, D(4)))).toEqual([]);
   });
-  it('a dumbbell jump over 10% suggests more reps or a slower lowering first', () => {
+  it('a dumbbell jump over 10% widens the range first (leftovers batch 1, 1-E)', () => {
     const d = log([
       [D(0), { dbpress: sets(8, 12, 12, 12) }],
       [D(3), { dbpress: sets(8, 12, 12, 12) }],
     ]);
-    expect(progression(input(plan(), d, D(4)))[0]?.body).toMatch(/three-second lowering/);
+    expect(progression(input(plan(), d, D(4)))[0]?.body).toBe(
+      'The next weight, 10 kg, is a big jump. Build to seventeen reps first, then move up.',
+    );
   });
   it('a jump over a quarter of the weight (a step set by hand) suggests no new weight: more reps or a set first (K-int r1a #9)', () => {
     const c = plan((x) => {
@@ -295,10 +297,11 @@ describe('progression: every set at the top of the range two sessions running', 
       c.settings.exam = D(20);
     });
     expect(progression(input(exam, log([top(7), top(10)]), D(21)))).toEqual([]);
-    // A finished plan's lighter week (week 2), looked at long after.
+    // A finished plan's lighter week (week 2), looked at after it finished: within 14 days of the last session, as
+    // the count starts again after that (leftovers batch 1).
     const fin = finished();
-    expect(progression(input(plan(), log([top(7), top(10)]), D(120)))).toHaveLength(1);
-    expect(progression(input(plan(), log([top(7), top(10)]), D(120), { goals: fin }))).toEqual([]);
+    expect(progression(input(plan(), log([top(7), top(10)]), D(14)))).toHaveLength(1);
+    expect(progression(input(plan(), log([top(7), top(10)]), D(14), { goals: fin }))).toEqual([]);
   });
   it('accepted on the day of the last session, the card waits for the next one', () => {
     const two = log([
