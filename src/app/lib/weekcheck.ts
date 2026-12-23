@@ -8,6 +8,7 @@
 // Answers are kept in the coach's store (its dismissed keys), by week.
 import { addD, dow, wkStart } from '../../shared/model/dates.ts';
 import { storedCoach } from './coaching.ts';
+import { firstDay } from './dated.ts';
 
 export type Load = 'fine' | 'alot' | 'too';
 export type Sleep = 'fine' | 'time' | 'hard';
@@ -40,13 +41,13 @@ export const sleepOf = (ws: string): Sleep | undefined => {
 };
 
 /** The week asked about on day `t`: this week from Friday, last week on Monday and Tuesday, none midweek (a week is
- *  judged near its end). Null when the coach store was saved by a newer app (the answer couldn't be kept). */
+ *  judged near its end), and none before the plan's first day (readiness R7). Null when the coach store was saved by a
+ *  newer app (the answer couldn't be kept). */
 export function checkWeek(t: string): string | null {
   if (storedCoach().readOnly) return null;
-  const n = dow(t);
-  if (n === 5 || n === 6 || n === 0) return wkStart(t);
-  if (n === 1 || n === 2) return addD(wkStart(t), -7);
-  return null;
+  const n = dow(t),
+    w = n === 5 || n === 6 || n === 0 ? wkStart(t) : n === 1 || n === 2 ? addD(wkStart(t), -7) : null;
+  return w && addD(w, 6) >= firstDay() ? w : null;
 }
 /** What starts a hold from week `ws`'s answers: "Too much" or "Hard to sleep" that week and the week before. */
 export const holdCause = (ws: string): 'too' | 'hard' | null => {
