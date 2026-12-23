@@ -11,7 +11,7 @@ import { keyDays, placeInDays, splitLegs } from '../../src/shared/model/gymdays.
 import { SPLITS, type SplitKey } from '../../src/shared/model/splits.ts';
 import { splitWhy } from '../../src/shared/model/trainer.ts';
 import type { CardioSession } from '../../src/shared/model/cardio.ts';
-import { useDocs } from '../fixtures.ts';
+import { useDocs as loadDocs } from '../fixtures.ts';
 import { lookMonday, weekRows } from '../../src/app/lib/lastlook.ts';
 import { addD, dow } from '../../src/shared/model/dates.ts';
 
@@ -29,7 +29,7 @@ const run = (o: Partial<FirstRun> = {}): FirstRun => ({
 const deps = { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null };
 const keys = (d: F.ExDraft): string[] => pagesOf('exercise', d).map((p) => p.key);
 async function slim(areas: FirstRun['areas'] = ALL): Promise<void> {
-  useDocs();
+  loadDocs();
   F._resetFlowForTest();
   F.startQuick();
   expect(await finishFirstRun(run({ areas }), false, deps)).toBe(true);
@@ -129,7 +129,7 @@ describe('who sees the slim pages', () => {
     expect(keys({ ...F.exDraft(), cardioMore: ['class'] })).toEqual(['ex-training', 'ex-week', 'cardio-set']);
   });
   it('a first run started before (no marker): the full pages, as they were', async () => {
-    useDocs();
+    loadDocs();
     F._resetFlowForTest();
     expect(await finishFirstRun(run({ areas: { ...ALL, planner: true } }), false, deps)).toBe(true);
     expect(F.quickNow()).toBe(false);

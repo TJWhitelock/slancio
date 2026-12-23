@@ -73,7 +73,6 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
   }, []);
   const me = social.loaded && !social.paused ? social.me : null;
   // Already on Friends (a second phone): the names as the profile has them.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the profile arrives
   useEffect(() => {
     if (!me) return;
     const [f = '', ...rest] = me.name.split(' ');

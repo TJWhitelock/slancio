@@ -7,15 +7,10 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { pagesOf } from '../../src/app/lib/pages.ts';
-import { areaOn, needsSetup } from '../../src/app/lib/areas.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
-import { keyDays, placeInDays, splitLegs } from '../../src/shared/model/gymdays.ts';
+import { placeInDays, splitLegs } from '../../src/shared/model/gymdays.ts';
 import { SPLITS, type SplitKey } from '../../src/shared/model/splits.ts';
-import { splitWhy } from '../../src/shared/model/trainer.ts';
-import type { CardioSession } from '../../src/shared/model/cardio.ts';
-import { useDocs } from '../fixtures.ts';
-import { lookMonday, weekRows } from '../../src/app/lib/lastlook.ts';
-import { addD, dow } from '../../src/shared/model/dates.ts';
+import { useDocs as loadDocs } from '../fixtures.ts';
 
 const ALL = { exercise: true, study: false, diet: true, planner: false };
 const run = (o: Partial<FirstRun> = {}): FirstRun => ({
@@ -29,9 +24,9 @@ const run = (o: Partial<FirstRun> = {}): FirstRun => ({
   ...o,
 });
 const deps = { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null };
-const keys = (d: F.ExDraft): string[] => pagesOf('exercise', d).map((p) => p.key);
+const _keys = (d: F.ExDraft): string[] => pagesOf('exercise', d).map((p) => p.key);
 async function slim(areas: FirstRun['areas'] = ALL, born = '1996-03'): Promise<void> {
-  useDocs();
+  loadDocs();
   F._resetFlowForTest();
   F.startQuick();
   expect(await finishFirstRun(run({ areas, born }), false, deps)).toBe(true);
@@ -327,7 +322,7 @@ describe('Today as it would have been', () => {
     expect(F.saveArea('exercise', d)).toBeNull();
     const slimmed = pick();
     // The full pages (a first run started before), given the answers the slim run stands for.
-    useDocs();
+    loadDocs();
     F._resetFlowForTest();
     expect(await finishFirstRun(run({ areas: ALL }), false, deps)).toBe(true);
     expect(F.saveArea('exercise', F.quickFill(d))).toBeNull();
