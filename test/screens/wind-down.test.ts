@@ -15,13 +15,7 @@ import {
   WIND_FROM,
 } from '../../src/app/lib/planner.ts';
 import { addD } from '../../src/shared/model/dates.ts';
-import * as A from '../../src/app/lib/actions.ts';
-import { storedCoach } from '../../src/app/lib/coaching.ts';
-import { cfg } from '../../src/app/lib/docs.ts';
-import { INBED_KEY, inBedAsk, inBedSig, type Night, nightText, shortestNight } from '../../src/app/lib/inbed.ts';
-import { runUndo } from '../../src/app/lib/ui.ts';
-import type { Cfg } from '../../src/shared/model/types.ts';
-import { MON, useDocs } from '../fixtures.ts';
+import { useDocs } from '../fixtures.ts';
 
 const frame = (o: Partial<Frame> = {}): Frame => ({
   wake: 7 * 60,
@@ -69,72 +63,5 @@ describe('the wind-down', () => {
     useDocs();
     expect(frameOf(addD(WIND_FROM, -1)).wind).toBeUndefined();
     expect(frameOf(WIND_FROM).wind).toBe(WIND_DOWN);
-  });
-});
-
-describe('a night under 7 hours in bed (asked once on Plan week)', () => {
-  // The fixture's Monday wakes at 07:00; this plan goes to bed at 23:30 on Mondays and wakes at 06:00 on Tuesdays.
-  const short = (c: Cfg) => {
-    c.schedule[1] = [...(c.schedule[1] ?? []), { id: 'bed1', s: '23:30', e: '', label: 'Go to bed', kind: 'note' }];
-    c.schedule[2] = [{ id: 'wake2', s: '06:00', e: '', label: 'Wake up', kind: 'note' }];
-  };
-  it('finds the shortest night from today on, in bed, never sleep', () => {
-    useDocs({}, short);
-    const n = shortestNight(MON, MON);
-    expect(n).toMatchObject({ d: MON, len: 6 * 60 + 30 });
-    expect(nightText(n as Night)).toBe('Mon 23:30–06:00');
-    expect(inBedAsk(MON, MON)).toMatchObject({ d: MON });
-    // From Tuesday on, the short night has gone by.
-    expect(inBedAsk(MON, addD(MON, 1))).toBeNull();
-  });
-  it('asks nothing when every night is 7 hours or more', () => {
-    useDocs();
-    expect(inBedAsk(MON, MON)).toBeNull();
-  });
-  it('an answer is kept for 90 days, or until bed or wake moves by 30 minutes', () => {
-    useDocs({}, short);
-    const n = inBedAsk(MON, MON) as Night;
-    cfg().coach = { v: 1, dismissed: { [INBED_KEY]: inBedSig(n, MON) }, next: {}, lighter: [] };
-    expect(inBedAsk(MON, MON)).toBeNull();
-    expect(inBedAsk(addD(MON, 84), addD(MON, 84))).toBeNull();
-    expect(inBedAsk(addD(MON, 91), addD(MON, 91))).toMatchObject({ len: 390 });
-    // A wake time moved by 30 minutes asks again; by 20 it doesn't.
-    const w = cfg().schedule[2]?.find((x) => x.id === 'wake2');
-    if (!w) throw new Error('no wake');
-    w.s = '05:40';
-    expect(inBedAsk(MON, MON)).toBeNull();
-    w.s = '05:30';
-    expect(inBedAsk(MON, MON)).toMatchObject({ len: 360 });
-    w.s = '06:00';
-    const b = cfg().schedule[1]?.find((x) => x.id === 'bed1');
-    if (!b) throw new Error('no bed');
-    b.s = '23:50';
-    expect(inBedAsk(MON, MON)).toBeNull();
-    b.s = '00:00';
-    expect(inBedAsk(MON, MON)).toMatchObject({ len: 360 });
-  });
-  it('answering keeps it, with Undo, and changes nothing else', () => {
-    useDocs({}, short);
-    const n = inBedAsk(MON, MON) as Night,
-      before = JSON.stringify({ ...cfg(), coach: undefined });
-    A.answerInBed(n);
-    expect(storedCoach().store.dismissed[INBED_KEY]).toMatch(/^1410-360@/);
-    expect(JSON.stringify({ ...cfg(), coach: undefined })).toBe(before);
-    runUndo();
-    expect(storedCoach().store.dismissed[INBED_KEY]).toBeUndefined();
-  });
-  it('isn’t asked when the coach’s store was saved by a newer app (it couldn’t keep the answer)', () => {
-    useDocs({}, (c) => {
-      short(c);
-      c.coach = { v: 2, dismissed: {} };
-    });
-    expect(inBedAsk(MON, MON)).toBeNull();
-  });
-  it('isn’t asked while the Planner is off', () => {
-    useDocs({}, (c) => {
-      short(c);
-      c.settings.setup = { todo: [], planner: false, nudge: false };
-    });
-    expect(inBedAsk(MON, MON)).toBeNull();
   });
 });

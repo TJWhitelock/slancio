@@ -61,7 +61,6 @@ import * as plan from './changes/plan.ts';
 import * as px from './changes/physio.ts';
 import * as goalsCh from './changes/goals.ts';
 import type { TaperOffer } from './taperoffer.ts';
-import { INBED_KEY, inBedSig, type Night } from './inbed.ts';
 import { storedCoach } from './coaching.ts';
 import * as studyCh from './changes/study.ts';
 import * as setupCh from './changes/setup.ts';
@@ -1696,17 +1695,6 @@ export function answerTaper(o: TaperOffer, ease: boolean): void {
   undoable(['cfg'], ease ? 'Training eases for the last 2 weeks' : 'Training stays as it is', () => {
     if (o.on !== ease) plan.setTaper(ease);
     goalsCh.dismissKey(o.key, o.date);
-  });
-}
-/** Plan week's question about a night under 7 hours in bed (ranked list 3, 17 Dec): the answer is only kept, with
- *  Undo; nothing else changes. */
-export function answerInBed(n: Night): void {
-  if (storedCoach().readOnly) {
-    toast(goalsCh.COACH_READ_ONLY);
-    return;
-  }
-  undoable(['cfg'], 'Noted', () => {
-    goalsCh.dismissKey(INBED_KEY, inBedSig(n, today()));
   });
 }
 /** First run phase 2: Today's check of a plan's old defaults, "These are right" (with Undo). */

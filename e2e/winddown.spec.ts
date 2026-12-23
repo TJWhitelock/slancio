@@ -1,9 +1,10 @@
 // Ranked list 3 (17 Dec): the wind-down is protected. Plan week says when study sits in the hour before bed (with a
-// free time, never moved by itself), and asks once about a night under 7 hours in bed; the answer is only kept.
+// free time, never moved by itself). A short night in bed is not asked about (final walkthrough, 23 Dec: no health
+// questions).
 import { test, expect } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
 
-test('Plan week: study in the wind-down says so, and a short night in bed is asked about once', async ({
+test('Plan week: study in the wind-down says so, and a short night in bed is not asked about', async ({
   browser,
   baseURL,
 }) => {
@@ -30,13 +31,7 @@ test('Plan week: study in the wind-down says so, and a short night in bed is ask
   await expect(page.locator('#tabs')).toBeVisible();
   await page.locator('#app .topbar').getByRole('button', { name: 'Plan week' }).click();
   await expect(page.locator('#app')).toContainText('In wind-down');
-  const ask = page.getByRole('group', { name: 'In bed Thu 23:45–06:00' });
-  await expect(ask).toContainText('That’s under 7 hours. Is this your usual sleep, or the time you’re in bed?');
-  await ask.getByRole('button', { name: 'Time in bed' }).click();
-  await expect(ask).toHaveCount(0);
-  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
-  await expect(ask).toBeVisible();
-  await ask.getByRole('button', { name: 'Usual sleep' }).click();
-  await expect(ask).toHaveCount(0);
+  await expect(page.locator('#app')).not.toContainText('In bed Thu');
+  await expect(page.locator('#app')).not.toContainText(/under 7 hours|usual sleep/i);
   await ctx.close();
 });
