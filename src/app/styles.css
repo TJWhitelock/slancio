@@ -251,6 +251,11 @@ button.row,label.row{width:100%;border:0;background:transparent;color:var(--ink)
 /* Exercise's This week: a count never breaks a letter a line (13 Dec, 320px with large text): it may wrap between
    words ("0 of" / "3") at the largest sizes, never inside one. */
 .thisweek .row .val{min-width:min-content;overflow-wrap:normal}
+/* At the usual sizes the name gives way, down to its longest word, so the count keeps to one line (readiness P6:
+   "1 of 3" went onto three at 320px). */
+@container (min-width:15em){
+  .thisweek .row .lbl{min-width:min-content}
+}
 .rowb > svg.ic{flex:none;color:var(--ink-3)}
 .rowb.bad .what{color:var(--bad)}
 .rowb .mark svg{display:block;width:22px;height:22px;fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
