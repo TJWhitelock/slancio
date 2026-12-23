@@ -528,10 +528,17 @@ test('an existing plan has nothing to set up, and You shows the account until a 
   await expect(page.locator('.setupcard')).toHaveCount(0);
   await openYou(page);
   await expect(page.locator('.youprof b')).toHaveText(who('oldsetup@example.com'));
-  // Names are set once in About you and only shown in Settings (owner, 16 Dec): an old plan with none says so.
+  // Names are set once in About you and only shown in Settings (owner, 16 Dec): an old plan with none sets each once
+  // here (readiness R2), and then it is a value to read.
   await page.locator('#app').getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(page.getByRole('button', { name: /^Your name/ })).toHaveCount(0);
-  await expect(page.locator('#app')).toContainText('Your nameNot set');
+  await expect(page.getByRole('button', { name: 'Your name Not set' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sex Not set' }).click();
+  await expect(page.locator('#sheet').getByRole('radio')).toHaveText(['Female', 'Male']);
+  await page.locator('#sheet').getByRole('radio', { name: 'Female', exact: true }).click();
+  await page.locator('#sheet').getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('#sheet')).toHaveCount(0);
+  await expect(page.locator('#app')).toContainText('SexFemale');
+  await expect(page.getByRole('button', { name: /^Sex/ })).toHaveCount(0);
   // Born (17 Dec): an old plan has none; the calculator asks it once, and then it's kept and shown here.
   await expect(page.locator('#app')).toContainText('BornNot set');
   await page.getByRole('button', { name: /^Nutrition/ }).click();

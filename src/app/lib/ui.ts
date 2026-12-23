@@ -159,7 +159,7 @@ export interface HabitFill {
   when?: HabitWhen;
 }
 /** What a one-value Settings sheet can change (see sheets/settings.tsx). */
-export type SettingKey = NumSetting | 'className' | 'goal' | 'name' | 'sex';
+export type SettingKey = NumSetting | 'className' | 'goal' | 'name' | 'sex' | 'born';
 /** Changes whenever a different sheet opens, so its form starts fresh. */
 export const sheetKey = (s: Sheet): string => JSON.stringify(s);
 export interface Ui {

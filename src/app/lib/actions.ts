@@ -1237,6 +1237,8 @@ export function hideSetupNudge(): void {
 /** The name shown on You. */
 export const setName = (first: string, last = ''): void => plan.setName(first, last);
 export const setSex = (v: 'female' | 'male' | 'unsaid'): void => plan.setSex(v);
+/** The month and year of birth, set once. */
+export const setBorn = (v: string): void => plan.setBorn(v);
 export const setFestive = (on: boolean): void => plan.setFestive(on);
 export const setHideNumbers = (on: boolean): void => plan.setHideNumbers(on);
 export const setEffortTap = (on: boolean): void => plan.setEffortTap(on);

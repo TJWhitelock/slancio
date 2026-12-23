@@ -87,7 +87,25 @@ function InfoRow(p: { title: string; icon: ReactNode; value: string }): ReactNod
     </div>
   );
 }
-/** A switch in place, with its icon. */
+/** Your name, Sex or Born: a value to read once set; until then a row that opens its one-value sheet. */
+function OnceRow(p: { title: string; k: 'name' | 'sex' | 'born'; value: string }): ReactNode {
+  if (p.value) return <InfoRow title={p.title} icon={<User />} value={p.value} />;
+  return (
+    <RowBtn
+      title={p.title}
+      lead={
+        <Tile>
+          <User />
+        </Tile>
+      }
+      value="Not set"
+      chevron
+      haspopup
+      opener={`st-${p.k}`}
+      onClick={() => openSheet({ k: 'setting', key: p.k })}
+    />
+  );
+}
 
 /** The rows' values: short, and only what is true now. */
 function values(): Record<string, string> {
@@ -161,10 +179,11 @@ function Hub(): ReactNode {
         />
       </Group>
       <Group id="st-data" title="Your data">
-        {/* Set once in About you and shown here only (owner, 16 Dec): they can't be changed. */}
-        <InfoRow title="Your name" icon={<User />} value={fullName(cfg(), social.me?.name) || 'Not set'} />
-        <InfoRow title="Sex" icon={<User />} value={c.settings.sex ? SEX_NAMES[c.settings.sex] : 'Not set'} />
-        <InfoRow title="Born" icon={<User />} value={c.settings.born ? bornText(c.settings.born) : 'Not set'} />
+        {/* Set once in About you and shown here only (owner, 16 Dec): they can't be changed. A plan made before About
+            asked them sets each once here (readiness R2), then it is a value to read. */}
+        <OnceRow title="Your name" k="name" value={fullName(cfg(), social.me?.name)} />
+        <OnceRow title="Sex" k="sex" value={c.settings.sex ? SEX_NAMES[c.settings.sex] : ''} />
+        <OnceRow title="Born" k="born" value={c.settings.born ? bornText(c.settings.born) : ''} />
         {/* Delete all my data lives in Export and delete only (14 Dec: one home each). */}
         <PageRow k="data" icon={<Download />} />
         <PageRow k="privacy" icon={<Shield />} />

@@ -15,7 +15,7 @@ import { classesLabel } from '../../lib/plan.ts';
 import { dateLimits, fieldDate } from '../../lib/pickers.ts';
 import { renameAll } from '../../lib/rename.ts';
 import { closeSheet, fail, go, type SettingKey, toast } from '../../lib/ui.ts';
-import { DateField } from '../pickers.tsx';
+import { BornField, DateField } from '../pickers.tsx';
 import { Input, RadioGrid } from '../ui.tsx';
 import { Suggest } from '../../views/onboarding/fields.tsx';
 import { SheetPage } from './frame.tsx';
@@ -37,7 +37,8 @@ const TEXTS = {
   className: { t: 'Name of your class', max: 30 },
   goal: { t: 'Your goal', max: 200 },
 } as const;
-const isNum = (k: SettingKey): k is NumSetting => k !== 'className' && k !== 'goal' && k !== 'name' && k !== 'sex';
+const isNum = (k: SettingKey): k is NumSetting =>
+  k !== 'className' && k !== 'goal' && k !== 'name' && k !== 'sex' && k !== 'born';
 
 /** One number, the class's name or the goal. */
 export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
@@ -135,6 +136,7 @@ export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
   }
   if (k === 'name') return <NameSheet />;
   if (k === 'sex') return <SexSheet />;
+  if (k === 'born') return <BornSheet />;
   const m = TEXTS[k];
   return (
     <SheetPage
@@ -184,9 +186,9 @@ function NameSheet(): ReactNode {
 }
 
 export const SEX_NAMES = { female: 'Female', male: 'Male', unsaid: 'Prefer not to say' } as const;
-/** Sex (15 Dec), as About you asks it: for plans made before it was asked, or to change it. */
+/** Sex (15 Dec), as About you asks it (Female or Male): set once, for a plan made before it was asked. */
 function SexSheet(): ReactNode {
-  const [v, setV] = useState(cfg().settings.sex ?? null);
+  const [v, setV] = useState<'female' | 'male' | null>(null);
   return (
     <SheetPage
       title="Sex"
@@ -200,12 +202,32 @@ function SexSheet(): ReactNode {
       }}
     >
       <RadioGrid
-        items={(Object.keys(SEX_NAMES) as (keyof typeof SEX_NAMES)[]).map((x) => ({ v: x, l: SEX_NAMES[x] }))}
+        items={(['female', 'male'] as const).map((x) => ({ v: x, l: SEX_NAMES[x] }))}
         value={v}
         onPick={setV}
         label="Sex"
         wrap
       />
+    </SheetPage>
+  );
+}
+
+/** Born (17 Dec), as About you asks it: set once, for a plan made before it was asked. */
+function BornSheet(): ReactNode {
+  const [v, setV] = useState('');
+  return (
+    <SheetPage
+      title="Born"
+      save={{
+        l: 'Save',
+        off: !v,
+        on: () => {
+          A.setBorn(v);
+          closeSheet();
+        },
+      }}
+    >
+      <BornField label="Born" value={v} onChange={setV} />
     </SheetPage>
   );
 }
