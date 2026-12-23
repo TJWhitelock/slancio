@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { carryForward, FMT, unknownTo, FMT_WORKOUT, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, unknownTo, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
 import { meta } from '../../src/shared/model/defaults.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { LEG_PATTERNS } from '../../src/shared/model/goalplan.ts';

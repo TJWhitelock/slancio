@@ -23,7 +23,7 @@ import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import { versionOn, withHistory } from '../../src/shared/model/history.ts';
 import { mergePlan } from '../../src/shared/model/merge.ts';
-import { carrySave, FMT, FMT_WORKOUT, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
+import { carrySave, FMT, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
 import { cleanCfg, cleanDay } from '../../src/shared/model/validate.ts';
 import {
   cleanWork,

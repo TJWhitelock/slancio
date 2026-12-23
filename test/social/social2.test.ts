@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import worker from '../../src/worker/index.ts';
 import { _resetLimitsForTest } from '../../src/worker/api.ts';
 import { readCards, weekNow } from '../../src/worker/cards.ts';
-import { FMT, FMT_WORKOUT, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
+import { FMT, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { type Card, parseCard, SHARE_OFF, type Share } from '../../src/shared/social.ts';
 /** Finished workouts and the week's study target on (the page's defaults before 17 Dec; now off until chosen). */

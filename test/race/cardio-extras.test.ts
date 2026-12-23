@@ -5,7 +5,7 @@
 // planned (#30, §5.3.5). Format 32 (#155 has 31) carries the row goal, the routes and the tick for an older app. Made-up
 // data only.
 import { describe, expect, it } from 'vitest';
-import { carryForward, FMT, FMT_WORKOUT, unknownTo, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, unknownTo, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
 import {
   type CardioPlan,
   cleanLog,

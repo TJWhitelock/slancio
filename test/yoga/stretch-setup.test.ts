@@ -14,7 +14,7 @@ import * as F from '../../src/app/lib/flow.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { areaGaps, pageGaps, pagesOf, qOf, registryOf } from '../../src/app/lib/pages.ts';
 import * as A from '../../src/app/lib/actions.ts';
-import { carryForward, FMT, OWNED, unknownTo, FMT_WORKOUT, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, OWNED, unknownTo, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';

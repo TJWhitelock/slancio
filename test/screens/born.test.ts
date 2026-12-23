@@ -8,7 +8,7 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { _setDocsForTest } from '../../src/app/lib/docs.ts';
-import { FMT, unknownTo, FMT_WORKOUT, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
+import { FMT, unknownTo, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
 import { cleanBorn, cleanCfg } from '../../src/shared/model/validate.ts';
 import { useDocs } from '../fixtures.ts';
 

@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../../src/worker/index.ts';
 import { _resetLimitsForTest, overLimit } from '../../src/worker/api.ts';
-import { FMT, FMT_WORKOUT, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
+import { FMT, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
 import { call, setUpServerTests, sqlite, token } from '../harness.ts';
 
 setUpServerTests();

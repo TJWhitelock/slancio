@@ -29,7 +29,7 @@ import {
   SPLIT_KEYS,
 } from '../../src/shared/model/splits.ts';
 import { cleanAnswers, recommend, SPORT_CHOICES } from '../../src/shared/model/trainer.ts';
-import { carryForward, FMT, unknownTo, FMT_WORKOUT, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, unknownTo, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 const docs = useDocs;

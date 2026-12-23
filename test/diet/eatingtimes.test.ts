@@ -16,7 +16,7 @@ import { foodTotals } from '../../src/app/lib/plan.ts';
 import { logMeals, startSlot } from '../../src/app/lib/recipes.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
 import { ALL_SLOTS, defaultCfg, kindOf, slotName, slotsFor } from '../../src/shared/model/defaults.ts';
-import { carryForward, FMT, unknownTo, FMT_WORKOUT, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, unknownTo, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
 import { cleanFoodPrefs } from '../../src/shared/model/foodprefs.ts';
 import { targetsOn, withHistory } from '../../src/shared/model/history.ts';
 import type { Cfg, Day, MealLog } from '../../src/shared/model/types.ts';

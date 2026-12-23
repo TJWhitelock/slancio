@@ -11,7 +11,7 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { foodPrefsNow, moderateShare, recipeWeight } from '../../src/app/lib/foodprefs.ts';
 import { suggestTargets } from '../../src/app/lib/setup.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
-import { carrySave, FMT, unknownTo, FMT_WORKOUT, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
+import { carrySave, FMT, unknownTo, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
 import {
   cleanFoodPrefs,
   moderateMax,

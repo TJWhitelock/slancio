@@ -3,7 +3,7 @@
 // Format 29: an older app's cleanGoal drops the new parts and deletes a ride or swim goal (its distance unknown), so
 // they are carried back where its save comes without them, on the plan and in each dated change's copy. Made-up data.
 import { describe, expect, it } from 'vitest';
-import { carryForward, FMT, unknownTo, FMT_WORKOUT, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, unknownTo, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
 import { type CardioPlan, cleanCardio, defaultCardio } from '../../src/shared/model/cardio.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
