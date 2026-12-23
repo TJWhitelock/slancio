@@ -243,3 +243,19 @@ describe('P1: a count of one is singular', () => {
     expect(partText({ done: 2, total: 3 }, 'done', t)).toBe('2 of 3 done');
   });
 });
+
+describe('P2: calories read the same everywhere, with a comma', () => {
+  it('the target row and the Nutrition tab both say 2,750 kcal', async () => {
+    useDocs({}, (c) => {
+      c.settings.kcal = 2750;
+      c.settings.track.food = 'mfp';
+    });
+    const m = (await import(
+      /* @vite-ignore */ fileURLToPath(new URL('../../src/app/components/sheets/settings.tsx', import.meta.url))
+    )) as { NUMS: Record<string, { v: (n: number) => string }> };
+    expect(m.NUMS.kcal?.v(2750)).toBe('2,750 kcal');
+    await load('views/Food.tsx', 'Food');
+    setUi({ tab: 'food' });
+    expect(html('Food')).toContain('of 2,750 kcal');
+  });
+});

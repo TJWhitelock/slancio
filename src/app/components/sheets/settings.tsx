@@ -22,7 +22,7 @@ import { SheetPage } from './frame.tsx';
 
 /** Each number's name (the row's title and the sheet's), the box's label, and how its value reads in the row. */
 export const NUMS: Record<NumSetting, { t: () => string; f: string; v: (n: number) => string; step?: string }> = {
-  kcal: { t: () => 'Calories a day', f: 'Calories a day (kcal)', v: (n) => `${n} kcal` },
+  kcal: { t: () => 'Calories a day', f: 'Calories a day (kcal)', v: (n) => `${n.toLocaleString('en-GB')} kcal` },
   protein: { t: () => 'Protein a day', f: 'Protein a day (g)', v: (n) => `${n} g` },
   carbs: { t: () => 'Carbs a day', f: 'Carbs a day (g)', v: (n) => `${n} g` },
   fat: { t: () => 'Fat a day', f: 'Fat a day (g)', v: (n) => `${n} g` },

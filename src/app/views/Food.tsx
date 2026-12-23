@@ -226,7 +226,11 @@ function EatHero({ d }: { d: string }): ReactNode {
     .map((r) => `${r.label} ${Math.round(r.v ?? 0)} g`)
     .join(' · ');
   const sub = [
-    kcalOn ? (noK ? 'Calories not entered' : `${Math.round(ft.kcal)}${s.kcal > 0 ? ` of ${s.kcal}` : ''} kcal`) : '',
+    kcalOn
+      ? noK
+        ? 'Calories not entered'
+        : `${Math.round(ft.kcal).toLocaleString('en-GB')}${s.kcal > 0 ? ` of ${s.kcal.toLocaleString('en-GB')}` : ''} kcal`
+      : '',
     macs,
     ft.mfp ? 'The day’s totals' : '',
     !ft.mfp && unknown && kcalOn ? `Calories not known for ${words(unknown)} ${unknown === 1 ? 'meal' : 'meals'}` : '',
@@ -378,7 +382,9 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
                   {/* Its macros only with Track macros (18 Dec). */}
                   {macros ? (
                     <small className="num">
-                      {[kcalOn ? `${f.kcal || 0} kcal` : '', `${f.p || 0} g protein`].filter(Boolean).join(' · ')}
+                      {[kcalOn ? `${(f.kcal || 0).toLocaleString('en-GB')} kcal` : '', `${f.p || 0} g protein`]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </small>
                   ) : null}
                 </span>

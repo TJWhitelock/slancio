@@ -45,12 +45,12 @@ test('Calories a day: refused under 1,200, asked up to 1,400, Use saves it', asy
   await expect(box).toBeFocused();
   await use.click();
   await expect(sheet).toHaveCount(0);
-  await expect(p.getByRole('button', { name: /^Calories a day/ })).toContainText('1300 kcal');
+  await expect(p.getByRole('button', { name: /^Calories a day/ })).toContainText('1,300 kcal');
   // 1,400 and over: saved as before.
   await p.getByRole('button', { name: /^Calories a day/ }).click();
   await box.fill('1800');
   await expect(sheet.getByText(/won’t set|lowest Slancio suggests/)).toHaveCount(0);
   await save.click();
-  await expect(p.getByRole('button', { name: /^Calories a day/ })).toContainText('1800 kcal');
+  await expect(p.getByRole('button', { name: /^Calories a day/ })).toContainText('1,800 kcal');
   await ctx.close();
 });

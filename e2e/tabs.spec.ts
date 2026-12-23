@@ -317,7 +317,7 @@ test('G review: Eat says when MyFitnessPal totals leave out protein or calories,
   await toTab(page, 'Nutrition');
   // A unit after a target has its space: "of 2000 kcal" (r1b #8; the macro tiles went on 14 Dec). Track macros only
   // (18 Dec).
-  await expect(page.locator('.eathero .hsub')).toContainText(/of \d+ kcal/);
+  await expect(page.locator('.eathero .hsub')).toContainText(/of [\d,]+ kcal/);
   // An empty week in this mode has no "See meal ideas" (r1b #2), and no example (14 Dec).
   await expect(page.locator('#app .sample')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'See meal ideas' })).toHaveCount(0);
