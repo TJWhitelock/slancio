@@ -5,9 +5,9 @@ import { finishWorkout, toWorkout } from './shell.ts';
 
 const USER = 'train@example.com';
 
-async function open(browser: Browser, baseURL: string): Promise<Page> {
+async function open(browser: Browser, baseURL: string, user = USER): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  await ctx.addCookies([{ name: 'testuser', value: USER, url: baseURL }]);
+  await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await seed(page, fixturePlan());
   await page.goto('/');
@@ -87,7 +87,8 @@ test('"Workout saved" never covers Back to Today, wherever the page is scrolled 
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL);
+  // Its own account: the workout left open by the test above can't change what Exercise offers here.
+  const page = await open(browser, baseURL, 'trainsaved@example.com');
   await toWorkout(page);
   await page.getByRole('button', { name: 'Set 1 done' }).click();
   await finishWorkout(page);
