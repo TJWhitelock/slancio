@@ -56,7 +56,7 @@ The import refuses the whole file on any problem, and then writes nothing. It re
 - a size over 2.00 g salt;
 - any size, nutrition figure, measure or limit the app's own scaler works out differently, or a size that doesn't
   render for every portion (and the same for `sizes_nofloor`, with the floor at 0);
-- a file over 32 MB, or a recipe whose statement would be over D1's 100 KB.
+- a file over 64 MiB (room for 2,000 recipes written compact), or a recipe whose statement would be over D1's 100 KB.
 
 ## Writing, and the two kept imports
 

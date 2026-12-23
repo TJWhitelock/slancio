@@ -31,7 +31,7 @@ import { addRecipeColumns, RECIPE_TABLES } from '../src/worker/recipesdb.ts';
 /** D1's largest SQL statement, in bytes. */
 export const STATEMENT_MAX_BYTES = 100_000;
 /** The largest export file read. */
-export const FILE_MAX_BYTES = 32 * 1024 * 1024;
+export const FILE_MAX_BYTES = 64 * 1024 * 1024;
 /** Codes no recipe may have: the Worker's own routes under /api/recipes/. */
 export const RESERVED_CODES: readonly string[] = ['status', 'search'];
 

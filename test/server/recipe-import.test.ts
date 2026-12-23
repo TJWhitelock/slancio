@@ -19,7 +19,7 @@ import {
   sqlText,
   switchBack,
 } from '../../scripts/recipe-import.ts';
-import { checkExport, type ExportEntry } from '../../src/shared/recipes/exportcheck.ts';
+import { checkExport, type ExportEntry, MAX_RECIPES } from '../../src/shared/recipes/exportcheck.ts';
 import { slimSizes } from '../../src/shared/recipes/slim.ts';
 import { _resetRecipeTablesForTest, RECIPE_TABLES } from '../../src/worker/recipesdb.ts';
 import { loadDoc } from '../recipes/loadgen.ts';
@@ -383,8 +383,11 @@ describe('the command', () => {
     const doc = loadDoc(1000),
       text = JSON.stringify(doc),
       bytes = Buffer.byteLength(text);
-    expect(FILE_MAX_BYTES).toBe(32 * 1024 * 1024);
+    expect(FILE_MAX_BYTES).toBe(64 * 1024 * 1024);
     expect(bytes).toBeLessThan(FILE_MAX_BYTES);
+    // Room for the most recipes an import takes at the kitchen's measured size: 3,947,511 bytes for its 161 recipes
+    // written compact with every tool 14 field (about 24.5 KB each), so the file limit never binds before the count.
+    expect(Math.ceil((3_947_511 / 161) * MAX_RECIPES)).toBeLessThan(FILE_MAX_BYTES);
     const file = join(dir, 'thousand.json');
     writeFileSync(file, text);
     expect(await main(['--check', file], {}, io)).toBe(0);
@@ -393,7 +396,7 @@ describe('the command', () => {
   it('refuses a file over the size limit, and a file that is not there, before reading it as JSON', async () => {
     const big = join(dir, 'big.json');
     writeFileSync(big, '');
-    truncateSync(big, FILE_MAX_BYTES + 1); // sparse: no real 32 MB written
+    truncateSync(big, FILE_MAX_BYTES + 1); // sparse: no real 64 MB written
     expect(await main(['--check', big], {}, io)).toBe(1);
     expect(out.join('\n')).toContain(`over ${FILE_MAX_BYTES} bytes`);
     out.length = 0;
