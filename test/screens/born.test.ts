@@ -8,7 +8,7 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { _setDocsForTest } from '../../src/app/lib/docs.ts';
-import { FMT, unknownTo, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
+import { FMT, unknownTo, FMT_LEAVE } from '../../src/shared/model/carry.ts';
 import { cleanBorn, cleanCfg } from '../../src/shared/model/validate.ts';
 import { useDocs } from '../fixtures.ts';
 
@@ -63,7 +63,7 @@ describe('About you asks it, once', () => {
     expect(await finishFirstRun(run(), false, deps)).toBe(true);
     expect(cfg().settings.born).toBe('1996-03');
     expect(cleanCfg(cfg()).settings.born).toBe('1996-03');
-    expect(FMT).toBe(FMT_STUDY2);
+    expect(FMT).toBe(FMT_LEAVE);
     expect(unknownTo('cfg', 17)).toContain('born');
   });
   it('is set once: a later set changes nothing', () => {

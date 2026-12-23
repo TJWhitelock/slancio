@@ -14,6 +14,7 @@ import {
   unknownTo,
   FMT_WORKOUT,
   FMT_STUDY2,
+  FMT_LEAVE,
 } from '../../src/shared/model/carry.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -179,7 +180,7 @@ describe('format numbers (carry.ts)', () => {
   it('reads `fmt`, L5’s `plans: 1` as 5, and anything else as an older app’s (0)', () => {
     // Phase L2 added format 7 (the name and the set-up state); Phase L3 format 8 (work hours and real times); the first
     // run's follow-ups format 9 (the set-up dated).
-    expect(saveFmt({ fmt: FMT })).toBe(FMT_STUDY2);
+    expect(saveFmt({ fmt: FMT })).toBe(FMT_LEAVE);
     expect(saveFmt({ fmt: 11 })).toBe(11);
     expect(saveFmt({ fmt: 10 })).toBe(10);
     expect(saveFmt({ fmt: 9 })).toBe(9);
@@ -235,6 +236,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'history',
       'look',
       'meal.allergens',
@@ -286,6 +288,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'meal.has',
       'block.p',
       'setup.food',
@@ -331,6 +334,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'meal.has',
       'setup.food',
       'setup.past',
@@ -374,6 +378,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'setup.food',
       'setup.past',
       'setup.flow',
@@ -414,6 +419,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'setup.food',
       'setup.past',
       'setup.flow',
@@ -453,6 +459,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'setup.past',
       'setup.flow',
       'habit.when',
@@ -491,6 +498,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'setup.flow',
       'habit.when',
       'trainer.sport',
@@ -527,6 +535,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'setup.flow',
       'habit.when',
       'trainer.sport',
@@ -562,6 +571,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'setup.flow',
       'habit.when',
       'trainer.sport',
@@ -595,6 +605,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'setup.flow',
       'habit.when',
       'trainer.sport',
@@ -627,6 +638,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'setup.flow',
       'habit.when',
       'trainer.sport',
@@ -659,6 +671,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'habit.when',
       'trainer.sport',
       'trainer.kit',
@@ -691,6 +704,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -721,6 +735,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -750,6 +765,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -778,6 +794,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -805,6 +822,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -830,6 +848,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -854,6 +873,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -878,6 +898,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -902,6 +923,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -924,6 +946,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'goal.more',
       'goal.6b',
       'own.sport',
@@ -942,6 +965,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'goal.more',
       'goal.6b',
       'own.sport',
@@ -960,6 +984,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'goal.more',
       'goal.6b',
       'own.sport',
@@ -976,6 +1001,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'goal.more',
       'goal.6b',
       'own.sport',
@@ -991,6 +1017,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'goal.6b',
       'own.sport',
       'goal.row',
@@ -1004,6 +1031,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'own.sport',
       'goal.row',
       'exercise.hold',
@@ -1017,6 +1045,7 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'goal.row',
       'exercise.hold',
     ]);
@@ -1027,9 +1056,13 @@ describe('format numbers (carry.ts)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'goal.row',
       'exercise.hold',
     ]);
+    // Format 35: the "Also leave out" ticks (23 Dec), not dated.
+    expect(unknownTo('cfg', FMT_STUDY2)).toEqual(['foodLeaveOut']);
+    expect(unknownTo('cfg', FMT_LEAVE)).toEqual([]);
     expect(unknownTo('m-2026-12', 0)).toEqual([
       'skip.plan',
       'set.t',
@@ -1165,12 +1198,15 @@ describe('format numbers (carry.ts)', () => {
     // Nor a format 32 save the workout extras (23 Dec: format 33).
     expect(needsStored('cfg', 32)).toBe(true);
     expect(needsStored('cfg', FMT_WORKOUT)).toBe(true);
-    expect(needsStored('cfg', FMT_STUDY2)).toBe(false);
+    // Nor a format 34 save the "Also leave out" ticks (23 Dec: format 35).
+    expect(needsStored('cfg', FMT_STUDY2)).toBe(true);
+    expect(needsStored('cfg', FMT_LEAVE)).toBe(false);
     expect(needsStored('m-2026-12', 30)).toBe(true);
     expect(needsStored('m-2026-12', 31)).toBe(true);
     expect(needsStored('m-2026-12', 32)).toBe(true);
     expect(needsStored('m-2026-12', FMT_WORKOUT)).toBe(true);
     expect(needsStored('m-2026-12', FMT_STUDY2)).toBe(false);
+    expect(needsStored('m-2026-12', FMT_LEAVE)).toBe(false);
   });
   it('the ledger’s parts come with their keys: frozen days keep the exercise plan and which exam it was', () => {
     const c = account() as DatedCfg;

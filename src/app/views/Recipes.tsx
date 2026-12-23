@@ -20,6 +20,7 @@ import { NavBar } from '../components/NavBar.tsx';
 import { ChevronRight, Search } from '../components/icons.tsx';
 import { RadioGrid } from '../components/ui.tsx';
 import { answersNow, dietNow } from '../lib/diet.ts';
+import { leaveOutNow } from '../lib/foodprefs.ts';
 import { cfg } from '../lib/docs.ts';
 import {
   aimNow,
@@ -150,7 +151,13 @@ export function RecipesPage(): ReactNode {
   // Recent, from the codes kept now and each recipe's copy on the phone (the page drawn this visit, or one added to a
   // day), within your diet and allergies. A recipe with no copy yet is fetched once, then shown.
   const codes = recentCodes(),
-    recent = recentRows(codes, (c) => shownRecipe(c) ?? keptRecipe(c), dietNow(cfg()), answersNow(cfg()).allergens);
+    recent = recentRows(
+      codes,
+      (c) => shownRecipe(c) ?? keptRecipe(c),
+      dietNow(cfg()),
+      answersNow(cfg()).allergens,
+      leaveOutNow(),
+    );
   // biome-ignore lint/correctness/useExhaustiveDependencies: asked again only when the codes change
   useEffect(() => {
     const stop = new AbortController();
@@ -298,7 +305,7 @@ export function RecipesPage(): ReactNode {
                 <b>{LIST_WORDS.dietMost(most.out, most.total)}</b>
               </p>
               <p>
-                {LIST_WORDS.left(most.left)} {dietLine(dietNow(cfg()), prefs.allergens)}
+                {LIST_WORDS.left(most.left)} {dietLine(dietNow(cfg()), prefs.allergens, leaveOutNow())}
               </p>
               <button
                 type="button"
@@ -420,7 +427,7 @@ export function RecipesPage(): ReactNode {
  *  Nutrition."; null when there are none. */
 export function dietAlways(): string | null {
   const prefs = answersNow(cfg()),
-    line = dietLine(dietNow(cfg()), prefs.allergens);
+    line = dietLine(dietNow(cfg()), prefs.allergens, leaveOutNow());
   // Nothing to say with diet Anything and no allergies (UX review, 23 Dec).
   return line ? `${line} ${LIST_WORDS.changeThem}` : null;
 }

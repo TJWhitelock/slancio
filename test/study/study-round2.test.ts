@@ -435,7 +435,7 @@ describe('topics with spaced reviews (AR 44, minimal: 1, 3 and 7 days)', () => {
 describe('an older app keeps what it can’t know (format 34)', () => {
   it('format 34 comes on top of workout extras’ 33', () => {
     expect([FMT_WORKOUT, FMT_STUDY2, FMT]).toEqual([33, 34, 34]);
-    expect(unknownTo('cfg', FMT_WORKOUT)).toEqual(['pomLen', 'hideClock', 'examPace', 'topics']);
+    expect(unknownTo('cfg', FMT_WORKOUT)).toEqual(['pomLen', 'hideClock', 'examPace', 'topics', 'foodLeaveOut']);
     expect(unknownTo('m-2026-11', FMT_WORKOUT)).toEqual(['study.more']);
     expect(needsStored('m-2026-11', FMT_WORKOUT)).toBe(true);
     expect(needsStored('cfg', FMT_STUDY2)).toBe(false);

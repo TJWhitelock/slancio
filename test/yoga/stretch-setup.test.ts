@@ -14,7 +14,7 @@ import * as F from '../../src/app/lib/flow.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { areaGaps, pageGaps, pagesOf, qOf, registryOf } from '../../src/app/lib/pages.ts';
 import * as A from '../../src/app/lib/actions.ts';
-import { carryForward, FMT, OWNED, unknownTo, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, OWNED, unknownTo, FMT_LEAVE } from '../../src/shared/model/carry.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
@@ -210,7 +210,7 @@ describe('stored', () => {
     expect(cleanCfg(c).settings.stretchTick).toBeUndefined();
   });
   it('format 27: an older app’s save keeps both (carried forward)', () => {
-    expect(FMT).toBe(FMT_STUDY2);
+    expect(FMT).toBe(FMT_LEAVE);
     for (const k of ['stretchEnd', 'stretchTick'])
       expect(OWNED.find((o) => o.k === k)).toEqual({ k, since: 27, path: ['settings', k] });
     // A save from an app before format 27 drops both; the stored answers come back. A format 25 save (the physio

@@ -4,7 +4,7 @@
 // export from each ingredient; until an import has them the ticks aren't offered. A recipe with no tags is left out
 // while any tick is on (fail closed), as the kitchen can't vouch for it.
 //
-// Stored as settings.leaveOut, only when something is ticked. Not dated: it only changes which recipes are listed,
+// Stored as settings.foodLeaveOut (settings.leaveOut is yoga's), only when something is ticked. Not dated: it only changes which recipes are listed,
 // from now on. An older app keeps it when it saves (carry.ts, format 35).
 
 export const LEAVE_OUT = ['pork', 'beef', 'alcohol', 'allium'] as const;

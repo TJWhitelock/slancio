@@ -11,6 +11,7 @@ import {
   switchesOf,
   withFoodPrefs,
 } from '../../shared/model/foodprefs.ts';
+import { cleanLeaveOut, type LeaveOut } from '../../shared/model/leaveout.ts';
 import { type EatingTimes, type FoodSwitches, mealAim, moderateShareDg } from '../../shared/recipes/rules.ts';
 import type { Meal } from '../../shared/recipes/types.ts';
 import { cfg, save } from './docs.ts';
@@ -60,6 +61,19 @@ export function setFoodSwitch(k: FoodSwitch, on: boolean): { protein: number | n
   const kg = recipeWeight(),
     g = kg === null ? null : moderateTarget(kg);
   return { protein: g !== null && g !== cfg().settings.protein ? g : null };
+}
+
+/** "Also leave out" ticks now (23 Dec): none when nothing is ticked. */
+export const leaveOutNow = (): LeaveOut[] => cleanLeaveOut(cfg().settings.foodLeaveOut) ?? [];
+/** Ticks one on or off; saved at once, not dated (it only changes which recipes are listed). */
+export function setLeaveOut(k: LeaveOut, on: boolean): void {
+  const now = leaveOutNow();
+  if (now.includes(k) === on) return;
+  const next = cleanLeaveOut(on ? [...now, k] : now.filter((x) => x !== k)),
+    s = cfg().settings;
+  if (next) s.foodLeaveOut = next;
+  else delete s.foodLeaveOut;
+  save('cfg');
 }
 
 /** How many times a day, 3 to 6, from today (eats.ts). */

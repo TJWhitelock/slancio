@@ -3,7 +3,7 @@
 // only, never a "go up"); and the optional effort tap after an exercise's last set, which can only hold a weight back.
 // An older app keeps all of it (format 33). Made-up data only.
 import { describe, expect, it } from 'vitest';
-import { carryForward, FMT, FMT_ROW, unknownTo, FMT_WORKOUT, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, FMT_ROW, unknownTo, FMT_WORKOUT, FMT_STUDY2, FMT_LEAVE } from '../../src/shared/model/carry.ts';
 import { emptyStore, progression, type CoachInput } from '../../src/shared/model/coach.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
@@ -235,7 +235,7 @@ describe('the coach', () => {
 describe('an older app keeps it all (format 33)', () => {
   it('the format, and what a format 32 or 31 save can’t know', () => {
     // Eating times is 31 and cardio extras 32: this is 33, on top of them.
-    expect(FMT).toBe(FMT_STUDY2);
+    expect(FMT).toBe(FMT_LEAVE);
     expect(FMT_ROW).toBe(FMT_WORKOUT - 1);
     expect(unknownTo('cfg', FMT_ROW)).toEqual([
       'effortTap',
@@ -243,6 +243,7 @@ describe('an older app keeps it all (format 33)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'exercise.hold',
     ]);
     expect(unknownTo('m-2026-11', FMT_ROW)).toEqual(['gym.lite', 'gym.eff', 'study.more']);
@@ -254,12 +255,13 @@ describe('an older app keeps it all (format 33)', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'goal.row',
       'exercise.hold',
     ]);
     expect(unknownTo('m-2026-11', 31)).toEqual(['cardio.work', 'gym.lite', 'gym.eff', 'study.more']);
     // Study round two (format 34) comes after this one.
-    expect(unknownTo('cfg', FMT_WORKOUT)).toEqual(['pomLen', 'hideClock', 'examPace', 'topics']);
+    expect(unknownTo('cfg', FMT_WORKOUT)).toEqual(['pomLen', 'hideClock', 'examPace', 'topics', 'foodLeaveOut']);
     expect(unknownTo('cfg', FMT_STUDY2)).toEqual([]);
   });
   const stored = (): Loose => {

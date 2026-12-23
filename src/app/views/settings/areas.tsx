@@ -10,12 +10,13 @@ import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/p
 import { LIST_WORDS, SWITCH_WORDS } from '../../../shared/recipes/words.ts';
 import { DIET_NAME, dietNow } from '../../lib/diet.ts';
 import { macrosOnDay } from '../../lib/dated.ts';
-import { switchesNow } from '../../lib/foodprefs.ts';
+import { leaveOutNow, switchesNow } from '../../lib/foodprefs.ts';
+import { LEAVE_OUT, LEAVE_OUT_NAME } from '../../../shared/model/leaveout.ts';
 import { eatsNow } from '../../lib/eats.ts';
 import { largestSeen, offerWords, snackOffer } from '../../lib/largest.ts';
 import { aimFor } from '../../lib/recipes.ts';
 import { loadIdeaPrefs } from '../../lib/mealweek.ts';
-import { loadRecipeStatus, recipeStatus } from '../../lib/recipestatus.ts';
+import { loadRecipeStatus, recipeStatus, tagsLive } from '../../lib/recipestatus.ts';
 import { cfg } from '../../lib/docs.ts';
 import { hasGymPlan } from '../../lib/areas.ts';
 import { go, openSheet, PAGES } from '../../lib/ui.ts';
@@ -160,6 +161,8 @@ export function NutritionSettings(): ReactNode {
         </h2>
         <DietPicker />
       </section>
+      {/* "Also leave out" (23 Dec): once the recipes carry their tags, or while a tick is on (so it can come off). */}
+      {recipes && (tagsLive() || leaveOutNow().length) ? <LeaveOutTicks /> : null}
       <Allergies recipes={recipes} />
       {/* Meals a day (eating times, 22 Dec): the day's meal rows follow it (from today), and so do the aims and recipe
           portions. A 3 4 5 6 bar with that choice's split written underneath (Q16), and the "another snack" offer. */}
@@ -271,6 +274,35 @@ function Allergies({ recipes }: { recipes: boolean }): ReactNode {
       <small className="foot">
         {recipes ? 'Recipes with these are never shown. ' : ''}Ingredients differ between brands: check the label.
       </small>
+    </section>
+  );
+}
+
+/** "Also leave out": pork, beef, alcohol in cooking, onion and garlic, none ticked to start with. Each tap saves. */
+function LeaveOutTicks(): ReactNode {
+  const now = leaveOutNow();
+  return (
+    <section className="sgroup" aria-labelledby="nu-leave">
+      <h2 className="over" id="nu-leave">
+        Also leave out
+      </h2>
+      <div className="chips wrap tap" role="group" aria-labelledby="nu-leave">
+        {LEAVE_OUT.map((k) => {
+          const on = now.includes(k);
+          return (
+            <button
+              key={k}
+              type="button"
+              className={`chip${on ? ' on' : ''}`}
+              aria-pressed={on}
+              onClick={() => A.setFoodLeaveOut(k, !on)}
+            >
+              {on ? <span aria-hidden="true">✓ </span> : null}
+              {LEAVE_OUT_NAME[k]}
+            </button>
+          );
+        })}
+      </div>
     </section>
   );
 }

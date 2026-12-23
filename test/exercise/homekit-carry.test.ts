@@ -4,7 +4,7 @@
 // and a swap to an exercise from the kit. Each is carried the way the sport is (carry.ts), and only where that app
 // can't have changed it. Made-up data only.
 import { describe, expect, it } from 'vitest';
-import { carryForward, FMT, needsStored, unknownTo, FMT_WORKOUT, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, needsStored, unknownTo, FMT_WORKOUT, FMT_STUDY2, FMT_LEAVE } from '../../src/shared/model/carry.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { chooseSplit } from '../../src/shared/model/exerciseplan.ts';
 import { EXERCISES } from '../../src/shared/model/library.ts';
@@ -50,7 +50,7 @@ const carried = (s: Loose, o: Loose, keys: readonly string[] = OLD): Loose =>
 describe('the format: the home kit is format 24, with the sport', () => {
   it('what a format 23 save can\u2019t know, and nothing for format 24', () => {
     // 25 is the physio list's, 26 Meal preferences for recipes', 27 the stretch step's and 28 race plans 6a's (21 Dec).
-    expect(FMT).toBe(FMT_STUDY2);
+    expect(FMT).toBe(FMT_LEAVE);
     expect(OLD).toEqual([
       'homeKit',
       'homeDbMax',
@@ -65,6 +65,7 @@ describe('the format: the home kit is format 24, with the sport', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
@@ -86,6 +87,7 @@ describe('the format: the home kit is format 24, with the sport', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'goal.more',
       'goal.6b',
       'own.sport',

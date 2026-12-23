@@ -2,6 +2,7 @@
 // closing the sheet, a message or Undo, a buzz, the rest timer. Only the screen code calls these.
 // The changes themselves take the day explicitly and never touch the screen, so they can be tested alone.
 import * as fp from './foodprefs.ts';
+import type { LeaveOut } from '../../shared/model/leaveout.ts';
 import type { FoodSwitch } from '../../shared/model/foodprefs.ts';
 import type { EatingTimes } from '../../shared/recipes/rules.ts';
 import * as wc from './weekcheck.ts';
@@ -1101,6 +1102,8 @@ export function setFoodSwitch(k: FoodSwitch, on: boolean): void {
   plan.setNumSetting('protein', String(r.protein), { lowOk: true });
   toast(`Protein target: ${r.protein} g a day`, guarded(back, ['cfg']));
 }
+/** Settings › Nutrition › Also leave out: one tick on or off, saved at once. No message: the tick is there to see. */
+export const setFoodLeaveOut = (k: LeaveOut, on: boolean): void => fp.setLeaveOut(k, on);
 /** Settings › Nutrition: how many times a day, from today (eats.ts). Reminders follow: a dropped snack's stops, one
  *  eaten again comes back. */
 export function setEatingTimes(t: EatingTimes): void {

@@ -470,7 +470,7 @@ export function checkExport(doc: unknown): ExportCheck {
       if (!sameJson(row[k], body[k])) P.add(`${where}.row.${k}`, 'must match the body');
     if (!sameJson(row.allergens, (body.allergens as unknown as Obj).contains))
       P.add(`${where}.row.allergens`, 'must match the body');
-    if (!sameJson((row as Obj).tags, body.tags)) P.add(`${where}.row.tags`, 'must match the body');
+    if (!sameJson(row.tags, body.tags)) P.add(`${where}.row.tags`, 'must match the body');
     if (row.minutes !== (body.prep_mins as number) + (body.cook_mins as number))
       P.add(`${where}.row.minutes`, 'must be prep plus cook minutes');
     if (row.overnight !== Object.hasOwn(body, 'overnight')) P.add(`${where}.row.overnight`, 'must match the body');

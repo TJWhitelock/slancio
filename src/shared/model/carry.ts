@@ -91,6 +91,8 @@
 //   needed and extra time (`examPace`) and each plan's topics (`topics`), none dated; and on a day, practice papers
 //   (`pp`), a study tick's or extra's type and topic (`ty`, `tp`), and a running timer's preset, added minutes, type and
 //   topic (`pl`, `plus`, `ty`, `tp`). Workout extras have 33: this takes 34.
+// - 35: "Also leave out" (`foodLeaveOut`, 23 Dec): pork, beef, alcohol in cooking, onion and garlic, left out of the
+//   recipes; not dated, so an older app keeps the ticks when it saves. Study round two has 34: this takes 35.
 //
 // A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
 // against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently
@@ -122,7 +124,7 @@ import type { Cfg } from './types.ts';
 import { cleanCfg, cleanDoc, cleanSetup } from './validate.ts';
 
 /** The format this version writes with every save (and with this phone's copy of each document). */
-export const FMT = 34;
+export const FMT = 35;
 /** The formats that introduced what is carried. */
 export const FMT_I = 1,
   FMT_L4 = 4,
@@ -162,7 +164,9 @@ export const FMT_I = 1,
   // Workout extras: the effort tap's switch, an exercise's hold and each side, a day's Lighter today and effort taps.
   FMT_WORKOUT = 33,
   // Study round two: timer presets, hours needed and extra time, topics, block types and practice papers.
-  FMT_STUDY2 = 34;
+  FMT_STUDY2 = 34,
+  // "Also leave out": the ticks.
+  FMT_LEAVE = 35;
 /** The highest format a save may claim (anything above is junk, read as no format). */
 const FMT_MAX = 1000;
 
@@ -242,6 +246,8 @@ export const OWNED: readonly Owned[] = [
   set('hideClock', FMT_STUDY2),
   set('examPace', FMT_STUDY2),
   set('topics', FMT_STUDY2),
+  // "Also leave out" (23 Dec, format 35), not dated: an older app keeps the ticks when it saves.
+  set('foodLeaveOut', FMT_LEAVE),
 ];
 /** Parts of the plan's items later versions own, carried where the same item comes back without them: the look (a
  *  festive one read as the default by the production app), a meal option's allergens and "none of these" (same id and

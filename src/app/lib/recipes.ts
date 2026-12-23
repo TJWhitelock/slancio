@@ -4,6 +4,7 @@
 // share of the calorie target, or of protein with calories off), the salt and saturated-fat caps from the switches,
 // the moderate protein share with Moderate protein on, diet and allergies (always on), and the filters. The Worker picks
 // each recipe's size with the same rules (shared/recipes/rules.ts). Nothing here reads or changes a day.
+import { LEAVE_OUT_LINE, type LeaveOut, leaveOutAllows } from '../../shared/model/leaveout.ts';
 import { ALLERGEN_NAME, type Allergen, type Diet } from '../../shared/model/prefs.ts';
 import { DIET_NAME } from '../../shared/model/diet.ts';
 import { kindOf, slotsFor } from '../../shared/model/defaults.ts';
@@ -36,7 +37,7 @@ import { LINE_OVERNIGHT, LIST_WORDS, NUTRIENT_WORDS } from '../../shared/recipes
 import { answersNow, dietNow } from './diet.ts';
 import { cfg } from './docs.ts';
 import { emit } from './events.ts';
-import { moderateShare, switchesNow, timesNow } from './foodprefs.ts';
+import { leaveOutNow, moderateShare, switchesNow, timesNow } from './foodprefs.ts';
 import type { RecipeData } from './recipepage.ts';
 import { DEFAULT_WINDOWS, type MainMeal, type MealWindow, mealAnchor } from './mealtimes.ts';
 import { lsPut, RECENT, readJson } from './storage.ts';
@@ -178,6 +179,8 @@ export interface SearchBody {
     keeps?: KeepsFilter[];
     diet?: DietFilter;
   };
+  /** "Also leave out" (Settings › Nutrition), only when something is ticked. */
+  leaveOut?: LeaveOut[];
 }
 
 /** What the search asks for, from the plan now and the filters, with the list's switches. A meal not offered now is the
@@ -207,6 +210,7 @@ export function searchBody(f: ListFilters, q: string, sw: FoodSwitches = listSwi
     ...(sw.moderateProtein ? { moderate: true as const } : {}),
     ...(moderate !== null ? { moderateDg: moderate } : {}),
     filters,
+    ...(leaveOutNow().length ? { leaveOut: leaveOutNow() } : {}),
   };
 }
 
@@ -286,11 +290,12 @@ export function dietMost(a: SearchAnswer | null): { out: number; total: number; 
 /** The list stops at the Worker's most, with more matched: "50 of 62 shown. Narrow your filters to see the rest." */
 export const cappedLine = (a: SearchAnswer): string | null =>
   a.rows.length < a.matched ? LIST_WORDS.capped(a.rows.length, a.matched) : null;
-/** "Vegetarian, no peanuts, no milk." */
-export function dietLine(diet: Diet, allergens: readonly Allergen[]): string {
+/** "Vegetarian, no peanuts, no milk, no onion or garlic." */
+export function dietLine(diet: Diet, allergens: readonly Allergen[], leave: readonly LeaveOut[] = []): string {
   const parts = [
     ...(diet === 'any' ? [] : [DIET_NAME[diet]]),
     ...allergens.map((a) => `no ${ALLERGEN_NAME[a].toLowerCase()}`),
+    ...leave.map((k) => LEAVE_OUT_LINE[k]),
   ];
   const t = parts.join(', ');
   return t ? `${t.charAt(0).toUpperCase()}${t.slice(1)}.` : '';
@@ -385,18 +390,21 @@ export function noteRecent(code: string): void {
   lsPut(RECENT, JSON.stringify({ list: [code, ...recentCodes().filter((c) => c !== code)].slice(0, RECENT_MAX) }));
 }
 /** Recent as the list shows it: each code's name and meal from the phone's copy of its page (`find`), and only those
- *  the diet and allergies always on allow, as the list itself. One with no copy yet is left out until it has one. */
+ *  the diet, allergies and "Also leave out" ticks always on allow, as the list itself. One with no copy yet is left
+ *  out until it has one. */
 export function recentRows(
   codes: readonly string[],
   find: (code: string) => RecipeData | null,
   diet: Diet,
   allergens: readonly Allergen[],
+  leave: readonly LeaveOut[] = [],
 ): Recent[] {
   const out: Recent[] = [];
   for (const code of codes) {
     const b = find(code)?.body;
     if (!b || !MEALS.includes(b.meal)) continue;
     if (!dietAllows({ diet: b.diet, allergens: b.allergens.contains }, diet, allergens)) continue;
+    if (!leaveOutAllows((b as { tags?: unknown }).tags, leave)) continue;
     out.push({ code, name: b.name, meal: b.meal });
   }
   return out;

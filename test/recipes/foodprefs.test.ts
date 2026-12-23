@@ -11,7 +11,7 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { foodPrefsNow, moderateShare, recipeWeight } from '../../src/app/lib/foodprefs.ts';
 import { suggestTargets } from '../../src/app/lib/setup.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
-import { carrySave, FMT, unknownTo, FMT_STUDY2 } from '../../src/shared/model/carry.ts';
+import { carrySave, FMT, unknownTo, FMT_LEAVE } from '../../src/shared/model/carry.ts';
 import {
   cleanFoodPrefs,
   moderateMax,
@@ -61,7 +61,7 @@ describe('the stored value', () => {
 
 describe('older apps', () => {
   it('format 26 owns it, and an older save keeps the stored switches', () => {
-    expect(FMT).toBe(FMT_STUDY2);
+    expect(FMT).toBe(FMT_LEAVE);
     expect(unknownTo('cfg', 24)).toContain('foodPrefs');
     // 27 is the stretch step's (yoga batch C) and 28 race plans 6a's, after this one: a format 26 save knows the
     // switches, not the stretch or the goal parts.
@@ -76,6 +76,7 @@ describe('older apps', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'goal.more',
       'goal.6b',
       'own.sport',
@@ -92,6 +93,7 @@ describe('older apps', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'goal.more',
       'goal.6b',
       'own.sport',
@@ -106,6 +108,7 @@ describe('older apps', () => {
       'hideClock',
       'examPace',
       'topics',
+      'foodLeaveOut',
       'goal.more',
       'goal.6b',
       'own.sport',
