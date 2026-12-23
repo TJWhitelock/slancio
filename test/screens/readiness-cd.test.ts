@@ -274,4 +274,15 @@ describe('P3: one way to write study time on Study and You', () => {
     expect(h).toContain('1 h 05');
     expect(h).not.toMatch(/\d h \d+ min/);
   });
+  it('Week review and Trends, on You, the same', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-17T10:00:00'));
+    useDocs({ '2026-11-16': { t: { s: { k: 'study', m: 65, l: 'Study', s: '19:30', e: '20:35' } } } }, (c) => {
+      c.settings.studyMin = 2.5;
+    });
+    for (const page of ['week', 'trends']) {
+      setUi({ tab: 'you', settings: true, morePage: page, date: '2026-11-17' });
+      expect(html('More'), page).not.toMatch(/\d h \d+ min/);
+    }
+  });
 });

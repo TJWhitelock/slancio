@@ -2,7 +2,8 @@ import { type ReactNode, useState } from 'react';
 import { numbersHidden } from '../lib/hidenumbers.ts';
 import type { Pt } from '../lib/stats.ts';
 import { cmFrom, fmtLen, fmtWeight, kgText, lenAxis, unitsNow, weightAxis } from '../lib/units.ts';
-import { addD, diffD, DN, fmtD, fmtS, hm, num, pd, stlb, today } from '../../shared/model/dates.ts';
+import { addD, diffD, DN, fmtD, fmtS, num, pd, stlb, today } from '../../shared/model/dates.ts';
+import { fig } from '../lib/studyview.ts';
 import { MAC, type MacKey } from '../../shared/model/defaults.ts';
 import { cap, classLabel, weeklyAvg } from '../lib/plan.ts';
 import { GOOD_WEEK, planOn, trackingOn, weekScore } from '../lib/dated.ts';
@@ -234,7 +235,7 @@ function Stats(): ReactNode {
     v: shown,
     area,
     ...(target > 0
-      ? { of: `/ ${u === ' h' ? hm(Math.round(target * 12) * 5) : `${target}${u}`}`, f: v / target, ok: v >= target }
+      ? { of: `/ ${u === ' h' ? fig(Math.round(target * 12) * 5) : `${target}${u}`}`, f: v / target, ok: v >= target }
       : {}),
   });
   const tiles: NumTile[] = [
@@ -243,7 +244,7 @@ function Stats(): ReactNode {
       ? [tile('classes', cap(classLabel()), String(tot.classes), tot.classes, tg.classes, 'train')]
       : []),
     ...(tr.study || tot.studyMin > 0
-      ? [tile('study', 'Study', hm(tot.studyMin), tot.studyMin / 60, tg.studyMin / 60, 'study', ' h')]
+      ? [tile('study', 'Study', fig(tot.studyMin), tot.studyMin / 60, tg.studyMin / 60, 'study', ' h')]
       : []),
     ...(!on.food
       ? []

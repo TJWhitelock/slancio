@@ -87,7 +87,7 @@ test('a week planned as busy has lighter targets, and away makes the days off', 
   await expect(page.locator('#toast')).toContainText('busy week');
   await toWeekReview(page);
   await expect(targets).toContainText(/Workouts\s*0\s*of 2/);
-  await expect(targets).toContainText(/Study\s*0 min\s*of 2 h 30 min/);
+  await expect(targets).toContainText(/Study\s*0 min\s*of 2 h 30/);
   await planWeek();
   await plan.getByRole('radio', { name: 'Away' }).click();
   await toWeekReview(page);

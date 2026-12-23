@@ -4,7 +4,8 @@
 // to Plan week (PlanWeek), opened from Today.
 import { numbersHidden } from '../lib/hidenumbers.ts';
 import { ActivityCard } from '../components/ActivityCard.tsx';
-import { addD, dayName, dow, fmtD, hm, today, wkStart } from '../../shared/model/dates.ts';
+import { addD, dayName, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
+import { fig } from '../lib/studyview.ts';
 import { go, setUi, ui } from '../lib/ui.ts';
 import { GOOD_WEEK, pctText, trackingOn, weekScore, weekStudy } from '../lib/dated.ts';
 import { nextWeekTip, weekDays, weekTargets } from '../lib/week.ts';
@@ -168,7 +169,7 @@ export function Week(): ReactNode {
                         <>
                           {/* Filled against a day's share of the weekly target (all of it without a target). */}
                           <Fill f={dayShare ? x.study / dayShare : 1} />
-                          <span className="sr">{hm(x.study)}</span>
+                          <span className="sr">{fig(x.study)}</span>
                         </>
                       ) : x.off ? (
                         'Off'
@@ -214,7 +215,7 @@ export function Week(): ReactNode {
                 <span className="lbl">
                   <span>{x.label}</span>
                   <b className="num">
-                    {x.unit === 'min' ? hm(x.done) : x.done} <small>of {x.unit === 'min' ? hm(x.of) : x.of}</small>
+                    {x.unit === 'min' ? fig(x.done) : x.done} <small>of {x.unit === 'min' ? fig(x.of) : x.of}</small>
                   </b>
                 </span>
                 {x.of ? <Bar v={x.done} t={x.of} /> : null}
