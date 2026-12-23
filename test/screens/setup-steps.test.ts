@@ -155,7 +155,6 @@ describe('the stored name and set-up state', () => {
       'pausedPlans',
       'studyMonth',
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',

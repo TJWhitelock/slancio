@@ -1,7 +1,7 @@
 // The health answers are gone (owner, 22 Dec: "Remove completely. I want these choices to be a conscious choice from
 // the user, not one we are prompting or steering down."). No "Your health" step in the first run, no health questions
 // anywhere, no Health answers row in Settings, and nothing the app offers or plans depends on answers stored before.
-// The answers already stored are carried as they are (cleaning, merging, older apps), to be erased in a later release.
+// The answers already stored are erased: on this phone on opening, and by the Worker on every save and read.
 // The protections worked out from what the person already entered (the calorie floors; no loss target under 18 or under
 // BMI 18.5) stay. Made-up plans only.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -52,7 +52,7 @@ const her =
     Object.assign(c, { goals: defaultGoals() });
     c.settings.sex = 'female';
     c.settings.born = born;
-    if (h) (c.settings as Record<string, unknown>).health = h;
+    if (h) (c.settings as unknown as Record<string, unknown>).health = h;
   };
 
 describe('nothing asks about health', () => {
@@ -65,8 +65,10 @@ describe('nothing asks about health', () => {
     ])
       expect(existsSync(join(ROOT, f)), f).toBe(false);
   });
-  it('no app file reads the stored answers', () => {
-    const readers = SRC.filter(({ s }) => /settings\.health\b|\bs\.health\b|healthanswers/.test(s)).map(({ f }) => f);
+  it('no app file reads the stored answers (only the erasing on opening deletes them)', () => {
+    const readers = CODE.filter(({ s }) =>
+      /settings\.health\b|\bs\.health\b|healthanswers/.test(s.replace(/delete [\w.]*\.health;/g, '')),
+    ).map(({ f }) => f);
     expect(readers).toEqual([]);
   });
   it('none of the questions, or the lines about them, is left in the app', () => {
@@ -268,8 +270,9 @@ describe('no loss target raises a calorie target under its floor, for everyone, 
 });
 
 describe('the answers already stored are erased', () => {
+  const docs = useDocs;
   const older = (h: Health): Cfg => {
-    useDocs({}, her(h));
+    docs({}, her(h));
     return JSON.parse(JSON.stringify(cfg())) as Cfg;
   };
   it('cleaning drops them, and merging never brings them back', () => {
@@ -281,7 +284,7 @@ describe('the answers already stored are erased', () => {
   it('a save from an older app that still has them: gone, and nothing else in the plan changes', () => {
     const withIt = older(PREGNANT),
       without = JSON.parse(JSON.stringify(withIt)) as Cfg;
-    delete (without.settings as Record<string, unknown>).health;
+    delete (without.settings as unknown as Record<string, unknown>).health;
     for (const fmt of [22, 23, 30, FMT]) {
       const a = carrySave('cfg', withIt, withIt, fmt, '2026-12-22') as Cfg,
         b = carrySave('cfg', without, without, fmt, '2026-12-22') as Cfg;
@@ -310,7 +313,7 @@ describe('the answers already stored are erased', () => {
       expect('health' in cfg().settings).toBe(false);
       const kept = JSON.parse(store.get(`${LS}cfg`) ?? '{}') as { t: number; fmt: number; data: Cfg };
       expect('health' in kept.data.settings).toBe(false);
-      delete (c.settings as Record<string, unknown>).health;
+      delete (c.settings as unknown as Record<string, unknown>).health;
       expect(kept).toEqual({ t: 5, data: c, fmt: 28 });
       expect(getDoc('cfg')?.t).toBe(5);
     } finally {

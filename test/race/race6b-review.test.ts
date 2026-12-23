@@ -280,7 +280,7 @@ describe('Train for something offers every distance (the health answers went, 22
     pin(T);
     setDocs({}, (c) => {
       c.settings.sex = 'female';
-      c.settings.health = { v: 1, baby: 'had', ago: 'w6', agoOn: addD(T, -7) };
+      (c.settings as unknown as Record<string, unknown>).health = { v: 1, baby: 'had', ago: 'w6', agoOn: addD(T, -7) };
     });
     const sheet = text(html('GoalSheet'));
     for (const w of ['5k', '10k', 'Half marathon', 'Marathon', '100 km ride', '1500 m swim'])

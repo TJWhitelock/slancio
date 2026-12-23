@@ -1,8 +1,7 @@
-// Nothing that judges a day reads the stored health answers (gone from the app on 22 Dec, carried until erased) or
-// "no loss target" (app/lib/noloss.ts): a protection on what is offered and typed from today, never on days gone by.
-// This test walks the imports of every module that judges days (dated.ts, the plan's history, the dated change,
-// stats, progress, the share card's counts) and fails if any of them imports noloss.ts, or reads the answers (only
-// the data's cleaning, merging and carrying touch them).
+// Nothing that judges a day reads "no loss target" (app/lib/noloss.ts): a protection on what is offered and typed,
+// and a target raised from today through the dated setter, never on days gone by. This test walks the imports of
+// every module that judges days (dated.ts, the plan's history, the dated change, stats, progress, the share card's
+// counts) and fails if any of them imports noloss.ts.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,7 +34,7 @@ function closure(from: string[]): string[] {
   return [...seen].map((f) => relative(ROOT, f)).sort();
 }
 
-describe('nothing dated reads the health answers', () => {
+describe('nothing dated reads no loss target', () => {
   const files = closure(DATED);
   it('walks a real import tree', () => {
     expect(files).toContain('src/app/lib/dated.ts');
@@ -44,13 +43,5 @@ describe('nothing dated reads the health answers', () => {
   });
   it('does not import "no loss target"', () => {
     expect(files.filter((f) => /app\/lib\/noloss\.ts$/.test(f))).toEqual([]);
-  });
-  it('reads no answer: only the cleaning touches them', () => {
-    const readers = files.filter(
-      (f) =>
-        !/shared\/model\/(validate|healthanswers|types|carry|merge)\.ts$/.test(f) &&
-        /\.health\b|healthanswers/.test(readFileSync(resolve(ROOT, f), 'utf8')),
-    );
-    expect(readers).toEqual([]);
   });
 });
