@@ -10,7 +10,7 @@ import { checkExport, type ExportEntry } from '../../src/shared/recipes/exportch
 import { pickModerate, pickSize, rank } from '../../src/shared/recipes/rules.ts';
 import type { RecipeRow, Sizes } from '../../src/shared/recipes/types.ts';
 import { _resetRecipeTablesForTest, RECIPE_TABLES } from '../../src/worker/recipesdb.ts';
-import { SEARCH_MAX_BYTES, SEARCH_ROWS } from '../../src/worker/recipes.ts';
+import { likeWord, SEARCH_MAX_BYTES, SEARCH_ROWS } from '../../src/worker/recipes.ts';
 import { call, db, sqlite, setUpServerTests, token } from '../harness.ts';
 
 setUpServerTests();
@@ -573,6 +573,17 @@ describe('search: what it finds', () => {
     expect(j(await search({ ...BASIC, q: 'pack notes', filters: { meal: 'dinner' } })).rows.map((x) => x.code)).toEqual(
       ['t-packs-01'],
     );
+  });
+  it('keeps every LIKE pattern within D1’s 50 bytes, whatever the word (UX review, 23 Dec)', async () => {
+    const bytes = (t: string): number => new TextEncoder().encode(t).length;
+    for (const w of ['a'.repeat(60), '%'.repeat(40), '_\\'.repeat(20), 'é'.repeat(40), '🍲'.repeat(20), 'beans'])
+      expect(bytes(likeWord(w)), w).toBeLessThanOrEqual(50);
+    // Cut at a whole character, never inside an escape.
+    expect(likeWord('%'.repeat(40))).toBe(`%${'\\%'.repeat(24)}%`);
+    expect(likeWord('beans')).toBe('%beans%');
+    seed('imp-a', all(), true);
+    const r = await search({ ...BASIC, q: `beans ${'z'.repeat(59 - 6)}`, filters: { meal: 'dinner' } });
+    expect(r.status).toBe(200);
   });
   it('binds every word, and takes at most 6 of them', async () => {
     seed('imp-a', all(), true);

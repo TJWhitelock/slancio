@@ -184,6 +184,19 @@ export function parseSearch(v: unknown): Search | null {
 
 /** The text for LIKE, with its wildcards (and the escape character itself) taken as letters. */
 export const likeText = (q: string): string => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+/** D1 refuses a LIKE pattern over 50 bytes (SQLite's LIKE pattern limit, as D1 sets it). */
+export const LIKE_MAX_BYTES = 50;
+const utf8 = new TextEncoder();
+/** One word's LIKE pattern, the word cut short (at a whole character, before escaping) until the pattern fits. */
+export function likeWord(w: string): string {
+  const chars = Array.from(w);
+  let t = likeText(w);
+  while (utf8.encode(t).length > LIKE_MAX_BYTES && chars.length) {
+    chars.pop();
+    t = likeText(chars.join(''));
+  }
+  return t;
+}
 /** The most words one search looks for. */
 export const Q_WORDS = 6;
 /** The words searched for: split at spaces, each once, at most Q_WORDS of them. */
@@ -267,22 +280,23 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
   // Each word of the search, anywhere in the name or in an ingredient's name (UX review, 23 Dec), in any order.
   for (const w of searchWords(s.q)) {
     where.push(`(r.name LIKE ? ESCAPE '\\' OR ${IN_INGREDIENTS})`);
-    values.push(likeText(w), likeText(w));
+    values.push(likeWord(w), likeWord(w));
   }
   // The diet narrows it in the database too, so only the summaries it allows are read; what it leaves out is counted
   // there, by the diet column the import writes from the same search row.
   const allowed = DIET_ALLOWS[s.diet],
     inDiet = `r.diet IN (${allowed.map(() => '?').join(', ')})`,
-    sql = (cond: string): string => `${LIVE} WHERE ${[...where, cond].join(' AND ')}`;
+    // The diet first: the word search (which reads each ingredient list) only looks at what the diet test leaves.
+    sql = (cond: string): string => `${LIVE} WHERE ${[cond, ...where].join(' AND ')}`;
   const { results } = await db
     .prepare(`SELECT r.import_id, r.code, r.summary FROM recipes r ${sql(inDiet)}`)
-    .bind(...values, ...allowed)
+    .bind(...allowed, ...values)
     .all<{ import_id: string; code: string; summary: string }>();
   const importId = results[0]?.import_id ?? (await liveId(db));
   if (importId === null) return { res: json(200, { live: false, import_id: null, rows: [], matched: 0, left_out }) };
   const outOfDiet = await db
     .prepare(`SELECT COUNT(*) AS n FROM recipes r ${sql(`NOT ${inDiet}`)}`)
-    .bind(...values, ...allowed)
+    .bind(...allowed, ...values)
     .first<{ n: number }>();
   left_out.diet = Number(outOfDiet?.n ?? 0);
 
