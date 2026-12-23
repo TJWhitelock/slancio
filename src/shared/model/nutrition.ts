@@ -1,7 +1,7 @@
-// Phase L6: protein-rich foods, protein guidance and the nutrients worth watching on each diet, from the Phase L
-// research brief §4 (notes/research/phaseL-research.md). Protein values are USDA FoodData Central (SR Legacy) per
-// 100 g, as the brief gives them, with a typical UK portion; foods the brief says to "use the pack label" for carry no
-// number. General guidance, not personal advice: the protein helper only proposes a figure and never changes a target.
+// Phase L6: protein-rich foods and the nutrients worth watching on each diet, from the Phase L research brief §4
+// (notes/research/phaseL-research.md). Protein values are USDA FoodData Central (SR Legacy) per 100 g, as the brief
+// gives them, with a typical UK portion; foods the brief says to "use the pack label" for carry no number. The protein
+// suggestion went with its card (readiness R14).
 import { type Diet, type FoodTag, fitsDiet } from './diet.ts';
 import type { Aisle, LibMeal } from './meals.ts';
 import type { Allergen } from './prefs.ts';
@@ -143,76 +143,8 @@ export const PROTEIN_SNACKS: readonly LibMeal[] = [
   snack('skyr', 'A pot of skyr', null, 0, 'veg', ['milk'], ['Skyr', 150, 'g', 'dairy'], { label: true }),
 ];
 
-/* ----- protein guidance (§4.2) ----- */
-/** What the plan is mostly for: weight training, cardio only, or neither. */
-export type PlanKind = 'gym' | 'cardio' | 'none';
-/** g/kg a day: 1.6 for gym plans and 1.4 for cardio-only plans (both conventions inside the ranges in [23][24]), the
- *  range the app offers, and about 0.3 g/kg per meal over about four meals or snacks. Moderate protein sets 0.8 g/kg
- *  instead (MODERATE_G_PER_KG in foodprefs.ts), below this range. */
-export const PROTEIN = { gym: 1.6, cardio: 1.4, lo: 1.2, hi: 2.0, perMeal: 0.3, meals: 4 } as const;
-/** Weights the helper works from (kg); outside them it proposes nothing. */
-export const WEIGHT_RANGE = { lo: 30, hi: 300 } as const;
-export interface ProteinGuide {
-  /** The suggested daily figure, in grams (to the nearest 5). */
-  perDay: number;
-  perKg: number;
-  /** The range the app offers (1.2 to 2.0 g/kg), in grams. Moderate protein's 0.8 g/kg (foodprefs.ts) is below it. */
-  lo: number;
-  hi: number;
-  /** About this much at each meal or snack (0.3 g/kg). */
-  perMeal: number;
-  /** The person's current target, as given, and it in g/kg. */
-  current: number | null;
-  currentPerKg: number | null;
-  /** The suggestion differs from the current target by 5 g or more: worth offering. */
-  differs: boolean;
-  /** The current target is above 2.0 g/kg: show PROTEIN_HIGH_LINE. */
-  high: boolean;
-}
-const to5 = (g: number): number => Math.round(g / 5) * 5;
-/**
- * A protein figure to propose for a weight and plan, with the range and a per-meal amount. Proposes only: the caller
- * shows it with "Use it" and the person decides; nothing here changes a target. Null for a plan with no training or a
- * weight outside 30 to 300 kg (nothing sensible to propose).
- */
-export function proteinSuggestion(
-  weightKg: number,
-  kind: PlanKind,
-  current: number | null = null,
-  /** Moderate protein on (Meal preferences, 21 Dec): this figure a kg instead (0.8), whatever the plan. */
-  moderate?: number,
-): ProteinGuide | null {
-  if (
-    (kind === 'none' && moderate === undefined) ||
-    !Number.isFinite(weightKg) ||
-    weightKg < WEIGHT_RANGE.lo ||
-    weightKg > WEIGHT_RANGE.hi
-  )
-    return null;
-  const perKg = moderate ?? PROTEIN[kind as Exclude<PlanKind, 'none'>],
-    perDay = to5(weightKg * perKg),
-    cur = current != null && Number.isFinite(current) && current > 0 ? current : null,
-    curKg = cur == null ? null : Math.round((cur / weightKg) * 10) / 10;
-  return {
-    perDay,
-    perKg,
-    lo: to5(weightKg * PROTEIN.lo),
-    hi: to5(weightKg * PROTEIN.hi),
-    perMeal: to5(weightKg * PROTEIN.perMeal),
-    current: cur,
-    currentPerKg: curKg,
-    differs: cur == null || Math.abs(cur - perDay) >= 5,
-    high: cur != null && cur / weightKg > PROTEIN.hi,
-  };
-}
-/** The plan's kind for protein: weight training when training is tracked with workouts a week, cardio only when
- *  training is tracked with cardio sessions but no workouts, else none. */
-export const planKind = (train: boolean, lifts: number, cardioSessions = 0): PlanKind =>
-  !train ? 'none' : lifts > 0 ? 'gym' : cardioSessions > 0 ? 'cardio' : 'none';
-
 /* ----- copy (§6): short lines, no lessons ----- */
 // No referral lines (owner, 16–17 Dec): no GP, dietitian or pharmacist line, and no supplement line.
-export const PROTEIN_HIGH_LINE = "Higher targets aren't right for everyone.";
 /** For Anything and Pescatarian, beside the fish line (§4.3). */
 export const OILY_FISH_LINE =
   'Pregnant, breastfeeding or might become pregnant? No more than two portions of oily fish a week.';

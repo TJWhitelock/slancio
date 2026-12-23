@@ -457,3 +457,20 @@ describe('R2 (review): set once on this phone too', () => {
     expect(cfg().settings.born).toBe('1996-03');
   });
 });
+
+describe('review: nothing left behind by R14 and P14', () => {
+  it('the protein suggestion’s and the habit history’s code went with their screens', async () => {
+    const habits = (await import('../../src/app/lib/habits.ts')) as Record<string, unknown>;
+    const diet = (await import('../../src/app/lib/diet.ts')) as Record<string, unknown>;
+    const nutrition = (await import('../../src/shared/model/nutrition.ts')) as Record<string, unknown>;
+    for (const [m, k] of [
+      [habits, 'habitLonger'],
+      [habits, 'longerText'],
+      [diet, 'proteinGuide'],
+      [nutrition, 'proteinSuggestion'],
+      [nutrition, 'planKind'],
+      [nutrition, 'PROTEIN_HIGH_LINE'],
+    ] as const)
+      expect(k in m, k).toBe(false);
+  });
+});

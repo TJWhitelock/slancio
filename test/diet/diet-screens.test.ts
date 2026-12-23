@@ -17,7 +17,7 @@ import { ideaPool, type IdeaPrefs, mealRow } from '../../src/app/lib/mealweek.ts
 import { setUi, toastMsg, toastUndo } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { fitsDiet } from '../../src/shared/model/diet.ts';
-import { OILY_FISH_LINE, PROTEIN_HIGH_LINE } from '../../src/shared/model/nutrition.ts';
+import { OILY_FISH_LINE } from '../../src/shared/model/nutrition.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
@@ -247,7 +247,7 @@ describe('the protein suggestion', () => {
     plan((c) => {
       c.settings.protein = 160;
     });
-    expect(text(html('NutritionSettings'))).not.toContain(PROTEIN_HIGH_LINE);
+    expect(text(html('NutritionSettings'))).not.toContain('Higher targets');
   });
 });
 

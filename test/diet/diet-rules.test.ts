@@ -14,7 +14,6 @@ import {
   dietNow,
   dietOn,
   nutrientsFor,
-  proteinGuide,
   setDiet,
   setSuggestions,
   suggestionsOn,
@@ -64,11 +63,8 @@ import {
   NUTRIENTS,
   nutrientLines,
   PROTEIN_FOODS,
-  PROTEIN_HIGH_LINE,
   PROTEIN_SNACKS,
-  planKind,
   proteinFoods,
-  proteinSuggestion,
 } from '../../src/shared/model/nutrition.ts';
 import { rotations } from '../../src/shared/model/rotations.ts';
 import type { Cfg, Day, Slot } from '../../src/shared/model/types.ts';
@@ -638,54 +634,6 @@ describe('protein-rich foods from the research table', () => {
     // Ready-made weeks leave them out.
     for (const r of rotations(answersNow(cfg()), 120).list)
       for (const m of Object.values(r.meals).flat()) expect(m.id.startsWith('lib-pf-')).toBe(false);
-  });
-});
-
-describe('protein guidance only proposes', () => {
-  it('1.6 g/kg for gym plans, 1.4 for cardio only, range 1.2 to 2.0, about 0.3 g/kg a meal', () => {
-    expect(proteinSuggestion(70, 'gym', 100)).toEqual({
-      perDay: 110,
-      perKg: 1.6,
-      lo: 85,
-      hi: 140,
-      perMeal: 20,
-      current: 100,
-      currentPerKg: 1.4,
-      differs: true,
-      high: false,
-    });
-    expect(proteinSuggestion(70, 'cardio')).toMatchObject({ perDay: 100, perKg: 1.4, current: null, differs: true });
-    expect(proteinSuggestion(70, 'gym', 112)?.differs).toBe(false);
-    expect(proteinSuggestion(70, 'gym', 160)?.high).toBe(true);
-    expect(proteinSuggestion(70, 'gym', 140)?.high).toBe(false);
-    expect(proteinSuggestion(70, 'none')).toBeNull();
-    expect(proteinSuggestion(20, 'gym')).toBeNull();
-    expect(proteinSuggestion(Number.NaN, 'gym')).toBeNull();
-    expect([planKind(true, 3), planKind(true, 0, 2), planKind(true, 0), planKind(false, 3)]).toEqual([
-      'gym',
-      'cardio',
-      'none',
-      'none',
-    ]);
-    // No referral line (owner, 17 Dec).
-    expect(PROTEIN_HIGH_LINE).not.toMatch(/GP|dietitian|pharmacist/);
-  });
-  it('never changes the target by itself', () => {
-    useDocs();
-    const before = JSON.stringify(cfg()),
-      g = proteinGuide(cfg(), 80);
-    expect(g).toMatchObject({ perDay: 130, current: 100, differs: true });
-    expect(JSON.stringify(cfg())).toBe(before);
-    fc.assert(
-      fc.property(fc.double({ min: 0, max: 400, noNaN: true }), fc.constantFrom('gym', 'cardio', 'none'), (w, k) => {
-        const c = defaultCfg(),
-          copy = JSON.stringify(c);
-        const r = proteinSuggestion(w, k as 'gym', c.settings.protein);
-        expect(JSON.stringify(c)).toBe(copy);
-        if (r) expect(r.perDay).toBeLessThanOrEqual(r.hi);
-        if (r) expect(r.perDay).toBeGreaterThanOrEqual(r.lo);
-      }),
-    );
   });
 });
 
