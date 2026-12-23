@@ -8,18 +8,20 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as ex from '../../src/app/lib/changes/exercise.ts';
-import { cfg } from '../../src/app/lib/docs.ts';
+import { cfg, getDoc, loadLocal } from '../../src/app/lib/docs.ts';
+import { dayTargets } from '../../src/app/lib/dated.ts';
+import { floorDue, raiseFloor } from '../../src/app/lib/noloss.ts';
+import { LS } from '../../src/app/lib/storage.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { liftDue, liftGates } from '../../src/app/lib/lift.ts';
 import * as P from '../../src/app/lib/pages.ts';
 import { PAGES } from '../../src/app/lib/ui.ts';
-import { carrySave } from '../../src/shared/model/carry.ts';
+import { carrySave, FMT } from '../../src/shared/model/carry.ts';
 import { defaultCardio, weekPlan } from '../../src/shared/model/cardio.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
 import { exerciseOf, exerciseOn } from '../../src/shared/model/exerciseplan.ts';
 import { defaultGoals } from '../../src/shared/model/goals.ts';
-import type { Health } from '../../src/shared/model/healthanswers.ts';
 import { mergePlan } from '../../src/shared/model/merge.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
@@ -40,6 +42,8 @@ const CODE = SRC.map(({ f, s }) => ({
   s: s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1'),
 }));
 /** Answers that used to stop training, hold the targets, hide tracking and add calories. */
+/** The answers as they were stored (20 Dec), for plans that still hold them. */
+type Health = { v: 1 } & Record<string, unknown>;
 const EVERY: Health = { v: 1, chest: true, told: true, cond: true, meds: true, hyper: true, eat: 'now' };
 const PREGNANT: Health = { v: 1, baby: 'pregnant', limit: true, due: '2027-03' };
 const her =
@@ -48,7 +52,7 @@ const her =
     Object.assign(c, { goals: defaultGoals() });
     c.settings.sex = 'female';
     c.settings.born = born;
-    if (h) c.settings.health = h;
+    if (h) (c.settings as Record<string, unknown>).health = h;
   };
 
 describe('nothing asks about health', () => {
@@ -210,13 +214,107 @@ describe('the gates lift from today', () => {
   });
 });
 
-describe('the answers already stored are carried until they are erased', () => {
-  it('cleaned, merged and kept by an older save as before', () => {
-    useDocs({}, her(PREGNANT));
-    expect(cleanCfg(cfg()).settings.health).toEqual(PREGNANT);
-    const none = JSON.parse(JSON.stringify(cfg())) as Cfg;
-    delete none.settings.health;
-    expect(mergePlan(none, cfg(), '2026-12-22').settings.health).toEqual(PREGNANT);
-    expect((carrySave('cfg', none, cfg(), 22, '2026-12-22') as Cfg).settings.health).toEqual(PREGNANT);
+describe('an older app puts "nothing hard suggested" back: lifted again', () => {
+  it('lifted from the day it is seen again; the days it was in the plan keep it', () => {
+    useDocs({ [MON]: { t: {} } as never }, her());
+    expect(ex.saveCardio({ ...defaultCardio(MON), perWeek: 4, easyOnly: true }, MON).ok).toBe(true);
+    liftGates(addD(MON, 7));
+    // An older app on another phone re-applies its gate later (a sync brings it back).
+    expect(ex.saveCardio({ ...defaultCardio(MON), perWeek: 4, easyOnly: true }, addD(MON, 14)).ok).toBe(true);
+    expect(liftDue()).toBe(true);
+    liftGates(addD(MON, 21));
+    expect(exerciseOf(cfg()).plan?.cardio?.easyOnly).toBeUndefined();
+    expect(exerciseOn(cfg(), addD(MON, 14))?.cardio?.easyOnly).toBe(true);
+    expect(exerciseOn(cfg(), addD(MON, 7))?.cardio?.easyOnly).toBeUndefined();
+    expect(exerciseOn(cfg(), MON)?.cardio?.easyOnly).toBe(true);
+  });
+});
+
+describe('no loss target raises a calorie target under its floor, for everyone, from today', () => {
+  const young = `${Number(today().slice(0, 4)) - 16}-01`;
+  const plan = (sex: 'female' | 'male', born: string, kcal: number, calc?: Cfg['settings']['calc']) =>
+    useDocs({ [MON]: { t: {} } as never }, (c) => {
+      Object.assign(c, { goals: defaultGoals() });
+      c.settings.sex = sex;
+      c.settings.born = born;
+      c.settings.kcal = kcal;
+      if (calc) c.settings.calc = calc;
+    });
+  it('under 18: 1,300 goes to 1,400 from today, with no answers stored; the days gone by keep 1,300; once only', () => {
+    plan('female', young, 1300);
+    expect(floorDue()).toBe(true);
+    raiseFloor(today());
+    expect(cfg().settings.kcal).toBe(1400);
+    expect(dayTargets(MON).kcal).toBe(1300);
+    expect(floorDue()).toBe(false);
+    const was = JSON.stringify(cfg());
+    raiseFloor(today());
+    expect(JSON.stringify(cfg())).toBe(was);
+  });
+  it('BMI under 18.5 from the calculator: a man’s 1,600 goes to 1,900', () => {
+    plan('male', '1996-03', 1600, { born: 1996, height: 180, weight: 58, day: 'sit', sessions: 0, aim: 'keep' });
+    expect(floorDue()).toBe(true);
+    raiseFloor(today());
+    expect(cfg().settings.kcal).toBe(1900);
+  });
+  it('nobody else: an adult’s own 1,300, no target, or one at the floor stay as they are', () => {
+    plan('female', '1996-03', 1300);
+    expect(floorDue()).toBe(false);
+    plan('female', young, 0);
+    expect(floorDue()).toBe(false);
+    plan('female', young, 1400);
+    expect(floorDue()).toBe(false);
+  });
+});
+
+describe('the answers already stored are erased', () => {
+  const older = (h: Health): Cfg => {
+    useDocs({}, her(h));
+    return JSON.parse(JSON.stringify(cfg())) as Cfg;
+  };
+  it('cleaning drops them, and merging never brings them back', () => {
+    const c = older(PREGNANT);
+    expect('health' in cleanCfg(c).settings).toBe(false);
+    useDocs({}, her());
+    expect('health' in mergePlan(cfg(), c, '2026-12-22').settings).toBe(false);
+  });
+  it('a save from an older app that still has them: gone, and nothing else in the plan changes', () => {
+    const withIt = older(PREGNANT),
+      without = JSON.parse(JSON.stringify(withIt)) as Cfg;
+    delete (without.settings as Record<string, unknown>).health;
+    for (const fmt of [22, 23, 30, FMT]) {
+      const a = carrySave('cfg', withIt, withIt, fmt, '2026-12-22') as Cfg,
+        b = carrySave('cfg', without, without, fmt, '2026-12-22') as Cfg;
+      expect('health' in a.settings, String(fmt)).toBe(false);
+      expect(a).toEqual(b);
+    }
+  });
+  it('this phone’s stored copy loses them on opening; nothing else in it changes', () => {
+    const store = new Map<string, string>();
+    const ls = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+      key: (i: number) => [...store.keys()][i] ?? null,
+      get length() {
+        return store.size;
+      },
+      clear: () => store.clear(),
+    };
+    const was = (globalThis as { localStorage?: unknown }).localStorage;
+    (globalThis as { localStorage?: unknown }).localStorage = ls;
+    try {
+      const c = older(EVERY);
+      store.set(`${LS}cfg`, JSON.stringify({ t: 5, data: c, fmt: 28 }));
+      loadLocal();
+      expect('health' in cfg().settings).toBe(false);
+      const kept = JSON.parse(store.get(`${LS}cfg`) ?? '{}') as { t: number; fmt: number; data: Cfg };
+      expect('health' in kept.data.settings).toBe(false);
+      delete (c.settings as Record<string, unknown>).health;
+      expect(kept).toEqual({ t: 5, data: c, fmt: 28 });
+      expect(getDoc('cfg')?.t).toBe(5);
+    } finally {
+      (globalThis as { localStorage?: unknown }).localStorage = was;
+    }
   });
 });
