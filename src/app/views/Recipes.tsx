@@ -38,6 +38,7 @@ import {
   listQuery,
   listSwitches,
   mealsNow,
+  recentForList,
   rowParts,
   type SearchResult,
   searchBody,
@@ -133,7 +134,8 @@ export function RecipesPage(): ReactNode {
     [busy, setBusy] = useState(() => keptList(key) === null),
     [tries, setTries] = useState(0),
     [text, setText] = useState(q),
-    shownFor = useRef(keptList(key) ? key : '');
+    shownFor = useRef(keptList(key) ? key : ''),
+    [recent] = useState(() => recentForList(keptList(key) !== null));
   // Each change asks again (words after a short pause); what was found stays on screen until the answer comes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `tries` asks again with the same body (Try again)
   useEffect(() => {
@@ -262,6 +264,31 @@ export function RecipesPage(): ReactNode {
                 {LIST_WORDS.mealPrefs}
               </button>
             </div>
+          ) : null}
+          {recent.length && !q.trim() ? (
+            <section className="sgroup" aria-labelledby="rc-recent">
+              <h2 className="over" id="rc-recent">
+                {LIST_WORDS.recent}
+              </h2>
+              {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+              <ul className="rows group rcrecent" role="list">
+                {recent.map((r) => (
+                  <li className="row" key={r.code}>
+                    <button
+                      type="button"
+                      className="rowbtn"
+                      data-opener={`rr-${r.code}`}
+                      onClick={() => openRecipe({ code: r.code, meal: r.meal, sw: listSwitches(f) })}
+                    >
+                      <span className="lbl">
+                        <span className="what">{r.name}</span>
+                      </span>
+                      <ChevronRight />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ) : null}
           {a?.rows.length ? (
             <section className="sgroup" aria-labelledby="rc-h">

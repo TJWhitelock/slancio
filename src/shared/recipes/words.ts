@@ -64,6 +64,7 @@ export const LIST_WORDS = {
   none: 'No recipes match.',
   clear: 'Clear filters',
   clearSearch: 'Clear search',
+  recent: 'Recent',
   notYet: 'No recipes yet.',
   dietMost: (out: number, total: number): string => `Your diet and allergies leave out ${out} of ${total} recipes.`,
   left: (n: number): string => `${n} ${n === 1 ? 'is' : 'are'} left before filters.`,

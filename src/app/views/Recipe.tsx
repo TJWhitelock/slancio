@@ -36,7 +36,7 @@ import {
   setCook,
   yourMeal,
 } from '../lib/recipepage.ts';
-import { logItOn, logMeals } from '../lib/recipes.ts';
+import { logItOn, logMeals, noteRecent } from '../lib/recipes.ts';
 import { keptRecipe } from '../lib/recipestore.ts';
 import { openSheet, type RecipeView, ui } from '../lib/ui.ts';
 import { holdScreen } from '../lib/wake.ts';
@@ -56,7 +56,10 @@ export function RecipePage(): ReactNode {
       // No connection (or a problem): this phone's copy of a recipe added to a day.
       const kept = r.k === 'offline' || r.k === 'error' ? keptRecipe(code) : null;
       const out: RecipeResult = kept ? { k: 'ok', r: kept } : r;
-      if (out.k === 'ok') rememberRecipe(out.r);
+      if (out.k === 'ok') {
+        rememberRecipe(out.r);
+        noteRecent({ code: out.r.code, name: out.r.body.name, meal: out.r.body.meal });
+      }
       setRes(out);
     });
     return () => stop.abort();

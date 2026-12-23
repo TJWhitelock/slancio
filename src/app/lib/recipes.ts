@@ -37,6 +37,7 @@ import { cfg } from './docs.ts';
 import { emit } from './events.ts';
 import { moderateShare, switchesNow, timesNow } from './foodprefs.ts';
 import { DEFAULT_WINDOWS, type MainMeal, type MealWindow, mealAnchor } from './mealtimes.ts';
+import { lsPut, RECENT, readJson } from './storage.ts';
 import { account } from './sync.ts';
 
 /** Ready in: the Filters sheet's choices (and Any). */
@@ -355,6 +356,45 @@ export function keptList(key: string, now = Date.now()): SearchResult | null {
 }
 export function keepList(key: string, res: SearchResult, now = Date.now()): void {
   if (res.k === 'ok') lastList = { key, res, at: now };
+}
+
+// --- recent recipes (UX review, 23 Dec) ------------------------------------------------------------------------------
+
+/** A recipe opened lately, as Recent on the list shows it. */
+export interface Recent {
+  code: string;
+  name: string;
+  meal: Meal;
+}
+const RECENT_MAX = 3;
+const CODE_RE = /^[A-Za-z0-9_-]{1,16}$/;
+/** The last few recipes opened on this phone, newest first. */
+export function recentRecipes(): Recent[] {
+  const list = readJson(RECENT).list;
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter(
+      (r): r is Recent =>
+        !!r &&
+        typeof r.code === 'string' &&
+        CODE_RE.test(r.code) &&
+        typeof r.name === 'string' &&
+        r.name.length <= 200 &&
+        MEALS.includes(r.meal),
+    )
+    .slice(0, RECENT_MAX)
+    .map((r) => ({ code: r.code, name: r.name, meal: r.meal }));
+}
+/** A recipe opened: first in Recent. */
+export function noteRecent(r: Recent): void {
+  const list = [{ code: r.code, name: r.name, meal: r.meal }, ...recentRecipes().filter((x) => x.code !== r.code)];
+  lsPut(RECENT, JSON.stringify({ list: list.slice(0, RECENT_MAX) }));
+}
+/** Recent as the list last drew it: Back from a recipe draws the same, so the list stays where it was scrolled to. */
+let recentShown: Recent[] | null = null;
+export function recentForList(fromKept: boolean): Recent[] {
+  if (!fromKept || !recentShown) recentShown = recentRecipes();
+  return recentShown;
 }
 
 // --- the list's own state, shared by the page and its Filters sheet -------------------------------------------------

@@ -3,7 +3,8 @@
 // day (never synced). Made-up text only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cookNow, durationParts, type Figure, headline, otherFigures, setCook } from '../../src/app/lib/recipepage.ts';
-import { BOOKKEEPING, COOK } from '../../src/app/lib/storage.ts';
+import { noteRecent, recentRecipes } from '../../src/app/lib/recipes.ts';
+import { BOOKKEEPING, COOK, RECENT } from '../../src/app/lib/storage.ts';
 
 const F = (key: Figure['key'], value: string, label: string): Figure => ({ key, value, label });
 
@@ -74,5 +75,44 @@ describe('ticks and the step, kept on this phone until the next day', () => {
     expect(cookNow('t-a', '2026-12-16')).toEqual({ ing: [], step: 0 });
     localStorage.setItem(COOK, 'not json');
     expect(cookNow('t-a', '2026-12-16')).toEqual({ ing: [], step: 0 });
+  });
+});
+
+describe('recent recipes, kept on this phone', () => {
+  beforeEach(() => {
+    const m = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+      removeItem: (k: string) => void m.delete(k),
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  it('the last three opened, newest first, each once, never a document', () => {
+    expect(BOOKKEEPING.has(RECENT)).toBe(true);
+    expect(recentRecipes()).toEqual([]);
+    noteRecent({ code: 't-a', name: 'Made-up bowl A', meal: 'dinner' });
+    noteRecent({ code: 't-b', name: 'Made-up bowl B', meal: 'lunch' });
+    noteRecent({ code: 't-c', name: 'Made-up bowl C', meal: 'snack' });
+    noteRecent({ code: 't-a', name: 'Made-up bowl A', meal: 'dinner' });
+    noteRecent({ code: 't-d', name: 'Made-up bowl D', meal: 'breakfast' });
+    expect(recentRecipes().map((r) => r.code)).toEqual(['t-d', 't-a', 't-c']);
+    expect(recentRecipes()[1]).toEqual({ code: 't-a', name: 'Made-up bowl A', meal: 'dinner' });
+  });
+  it('anything it can’t read is left out', () => {
+    localStorage.setItem(
+      RECENT,
+      JSON.stringify({
+        list: [
+          { code: 't-a', name: 'Ok', meal: 'dinner' },
+          { code: 'bad code!', name: 'x', meal: 'dinner' },
+          { code: 't-b', name: 3, meal: 'dinner' },
+          { code: 't-c', name: 'x', meal: 'brunch' },
+        ],
+      }),
+    );
+    expect(recentRecipes().map((r) => r.code)).toEqual(['t-a']);
+    localStorage.setItem(RECENT, 'not json');
+    expect(recentRecipes()).toEqual([]);
   });
 });

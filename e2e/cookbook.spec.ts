@@ -165,6 +165,8 @@ test('Back from a recipe: the list is still there, where it was scrolled to, wit
   await page.getByRole('button', { name: /^Back to/ }).click();
   await expect(h1(page, 'Recipes')).toBeVisible();
   await expect(page.getByText('Loading recipes…')).toHaveCount(0);
+  // Recent stays as it was drawn, so nothing above the list moves it.
+  await expect(page.locator('#app section[aria-labelledby="rc-recent"]')).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
   await expect(last.getByRole('button')).toBeFocused();
   await last.getByRole('button').click();
@@ -417,5 +419,36 @@ test('the recipe page: one line for your dinner, ingredients first with the amou
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
     0,
   );
+  await page.context().close();
+});
+
+test('recent recipes: the ones opened lately, above the list, one tap back to them; not while searching', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookrxi@example.com' });
+  await toRecipes(page);
+  const recent = page.locator('#app section[aria-labelledby="rc-recent"]');
+  await expect(recent).toHaveCount(0);
+  await toRecipe(page, 'Test bowl, a counted anchor');
+  // Opened again later (the app closed since): Recent, above the list.
+  await page.goto('/#diet');
+  await page.reload();
+  await expect(page.locator('#tabs')).toBeVisible();
+  await book(page).click();
+  await expect(rows(page).first()).toBeVisible();
+  await expect(recent.getByRole('heading', { name: 'Recent' })).toBeVisible();
+  await expect(recent.getByRole('button')).toHaveText(['Test bowl, a counted anchor']);
+  const box = (await recent.boundingBox())?.y ?? 0,
+    list = (await page.locator('.rclist').boundingBox())?.y ?? 0;
+  expect(box).toBeLessThan(list);
+  await page.screenshot({ path: 'test-results/cookbook-9-recent.png' });
+  await page.getByRole('searchbox', { name: 'Search recipes' }).fill('bowl');
+  await expect(recent).toHaveCount(0);
+  await page.getByRole('searchbox', { name: 'Search recipes' }).fill('');
+  await recent.getByRole('button', { name: 'Test bowl, a counted anchor' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Test bowl, a counted anchor', exact: true })).toBeVisible();
   await page.context().close();
 });
