@@ -16,7 +16,7 @@ export function Privacy(): ReactNode {
         <dl className="privsum">
           <div>
             <dt>What is kept</dt>
-            <dd>Your plan, what you log, health answers if you give them, and your sign-in email.</dd>
+            <dd>Your plan, what you log, and your sign-in email.</dd>
           </div>
           <div>
             <dt>Who can see it</dt>
@@ -30,7 +30,7 @@ export function Privacy(): ReactNode {
           </div>
           <div>
             <dt>Never shared</dt>
-            <dd>Your email, weight, measurements, period days, health answers and meals. No adverts or trackers.</dd>
+            <dd>Your email, weight, measurements, period days and meals. No adverts or trackers.</dd>
           </div>
           <div>
             <dt>Deleting</dt>
@@ -50,12 +50,6 @@ export function Privacy(): ReactNode {
           . If you keep the calorie calculator’s answers: your height, weight when worked out, your day and exercise
           sessions, and your aim and pace, so your targets can be worked out again. Turn “Keep these answers” off and
           they’re not kept.
-        </small>
-        <h2>Health answers, if you give them</h2>
-        <small>
-          Your answers to the Your health questions, kept on your account to shape your plan. They are never in a share
-          card, the feed, a spreadsheet, a calendar file or a notification. Change or clear them in Settings › Health
-          answers.
         </small>
         <h2>My physio’s exercises, if you add them</h2>
         <small>
