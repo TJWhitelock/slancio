@@ -185,6 +185,15 @@ describe('another snack (Q5)', () => {
     A.setEatingTimes(3);
     expect(largestSeen(), 'times').toEqual({});
   });
+  it('a list narrowed by its own diet or switches (UX review, 23 Dec) says nothing about the meal', () => {
+    noteLargest(searchBody({ ...noFilters('dinner'), diet: 'vegan' }, ''), answer([row({ kcal: 620 })]));
+    noteLargest(searchBody(noFilters('dinner', { lessSalt: true }), ''), answer([row({ kcal: 620 })]));
+    noteLargest(searchBody(noFilters('dinner', { lowerSatFat: true }), ''), answer([row({ kcal: 620 })]));
+    expect(largestSeen()).toEqual({});
+    // The same switches as Settings › Nutrition: it does.
+    noteLargest(searchBody(noFilters('dinner', { lessSalt: false }), ''), answer([row({ kcal: 620 })]));
+    expect(largestSeen()).toEqual({ dinner: { by: 'kcal', v: 620 } });
+  });
   it('a recipe held back by salt or saturated fat neither sets nor clears the figure', () => {
     const body = searchBody(noFilters('dinner'), '');
     noteLargest(body, answer([row({ kcal: 620 }), row({ code: 't-b', reason: 'up:salt-share', kcal: 540 })]));

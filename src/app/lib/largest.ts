@@ -9,7 +9,7 @@
 //
 // What is remembered goes with what sized it (review, 22 Dec): the diet, the allergens, the recipe switches and the
 // eating times. Once any of those changes, it is forgotten until the Recipes list sees the meal again.
-import type { EatingTimes, MealAim } from '../../shared/recipes/rules.ts';
+import { type EatingTimes, type MealAim, saltCapCg } from '../../shared/recipes/rules.ts';
 import { MEAL_WORDS } from '../../shared/recipes/words.ts';
 import { MEALS, type Meal } from '../../shared/recipes/types.ts';
 import { answersNow, dietNow } from './diet.ts';
@@ -54,14 +54,18 @@ export function largestSeen(): Seen {
   return out;
 }
 
-/** After a search: a plain list for one meal (no words searched for, no other filter, no Moderate protein) whose
+/** After a search: a plain list for one meal (no words searched for, no other filter, no Moderate protein, the switches
+ *  as Settings has them) whose
  *  recipes are all at their largest size is remembered, with that size; one with a recipe that fits forgets it. A
  *  recipe held back by salt or saturated fat counts for neither. */
 export function noteLargest(body: SearchBody, a: SearchAnswer): void {
   const f = body.filters,
     aim = body.aim;
-  if (body.q || f.readyIn || f.nutrients?.length || f.equipment || f.keeps?.length) return;
-  if (aim.by === 'none' || body.moderateDg !== undefined) return;
+  if (body.q || f.readyIn || f.nutrients?.length || f.equipment || f.keeps?.length || f.diet) return;
+  if (aim.by === 'none' || body.moderateDg !== undefined || body.moderate) return;
+  // The list's own switches (its Filters, 23 Dec), when they differ from Settings › Nutrition's, size it differently.
+  const sw = switchesNow();
+  if (body.lowerSatFat !== sw.lowerSatFat || body.caps.saltCg !== saltCapCg(f.meal, timesNow(), sw.lessSalt)) return;
   const rows = a.rows.filter((r) => r.reason !== 'fixed' && !HELD.has(r.reason));
   if (!rows.length) return;
   const seen = largestSeen(),
