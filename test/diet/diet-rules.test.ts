@@ -705,7 +705,7 @@ describe('nutrients worth watching: short lines per diet (research §4.3)', () =
         expect(l.length, l).toBeLessThanOrEqual(100);
         expect(l).not.toMatch(/\b(clean|guilt|cheat|detox|burn|bad food|junk|toxins?|superfood)\b/i);
       }
-    expect(nutrientsFor('any').fishLine).toMatch(/oily fish/);
-    expect(nutrientsFor('vegetarian').fishLine).toBeNull();
+    expect(nutrientsFor('any', '2026-12-01').fishLine).toMatch(/oily fish/);
+    expect(nutrientsFor('vegetarian', '2026-12-01').fishLine).toBeNull();
   });
 });

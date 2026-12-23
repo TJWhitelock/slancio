@@ -7,6 +7,7 @@ import { DIET_NAME, DIETS, dietNow, nutrientsFor, proteinGuide } from '../../lib
 import { weightNow } from '../../lib/eat.ts';
 import { PROTEIN_HIGH_LINE } from '../../../shared/model/nutrition.ts';
 import { cfg } from '../../lib/docs.ts';
+import { today } from '../../../shared/model/dates.ts';
 import * as A from '../../lib/actions.ts';
 import { ChoiceRows, RowBtn } from '../../components/ui.tsx';
 
@@ -84,9 +85,9 @@ export function ProteinCard(): ReactNode {
 }
 
 /** The nutrients worth watching on the diet now (Phase L6, research §4.3): one short line each, not a lesson, with the
- *  oily fish line where fish is eaten. No GP or pharmacist line (owner, 17 Dec). */
+ *  oily fish line where fish is eaten; vitamin D from October to March only. No GP or pharmacist line (owner, 17 Dec). */
 export function Nutrients(): ReactNode {
-  const n = nutrientsFor(dietNow(cfg()));
+  const n = nutrientsFor(dietNow(cfg()), today());
   return (
     <section className="sgroup" aria-labelledby="dn-h">
       <h2 className="over" id="dn-h">

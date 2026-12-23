@@ -68,7 +68,14 @@ export function proteinGuide(cfg: Cfg, weightKg: number, cardioSessions = exerci
   // Moderate protein (Meal preferences, 21 Dec): 0.8 g per kg, whatever the plan.
   return proteinSuggestion(weightKg, kind, s.protein, moderateOn() ? MODERATE_G_PER_KG : undefined);
 }
-/** The nutrients worth watching on the diet now, and the oily fish line where fish is eaten. */
-export function nutrientsFor(diet: Diet): { list: readonly Nutrient[]; fishLine: string | null } {
-  return { list: NUTRIENTS[diet], fishLine: diet === 'any' || diet === 'pescatarian' ? OILY_FISH_LINE : null };
+/** The months the vitamin D line shows: October to March (nutrition audit 14, 23 Dec). */
+export const VIT_D_MONTHS: readonly number[] = [10, 11, 12, 1, 2, 3];
+/** The nutrients worth watching on the diet on day `d`, and the oily fish line where fish is eaten. Vitamin D only from
+ *  October to March. */
+export function nutrientsFor(diet: Diet, d: string): { list: readonly Nutrient[]; fishLine: string | null } {
+  const vitD = VIT_D_MONTHS.includes(Number(d.slice(5, 7)));
+  return {
+    list: NUTRIENTS[diet].filter((x) => vitD || x.k !== 'vitd'),
+    fishLine: diet === 'any' || diet === 'pescatarian' ? OILY_FISH_LINE : null,
+  };
 }
