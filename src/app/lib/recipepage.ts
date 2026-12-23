@@ -39,7 +39,9 @@ import {
   RECIPE_WORDS,
   reasonLine,
 } from '../../shared/recipes/words.ts';
+import type { DaySlot } from '../../shared/model/types.ts';
 import { cfg } from './docs.ts';
+import { emit } from './events.ts';
 import { moderateShare, switchesNow, timesNow } from './foodprefs.ts';
 import { aimNow, caloriesOn } from './recipes.ts';
 import { account } from './sync.ts';
@@ -307,3 +309,19 @@ export const yourMeal = (meal: Meal): string => RECIPE_WORDS.your(MEAL_WORDS[mea
 const shown = new Map<string, RecipeData>();
 export const rememberRecipe = (d: RecipeData): void => void shown.set(d.code, d);
 export const shownRecipe = (code: string): RecipeData | null => shown.get(code) ?? null;
+
+/** What Log it just did from a recipe's page (UX review, 23 Dec): the page's bar says so, with Undo, until the page is
+ *  left. `slot` is null when it went on today's totals. */
+export interface RecipeLogged {
+  code: string;
+  day: string;
+  slot: DaySlot | null;
+  undo: () => string | undefined;
+}
+let logged: RecipeLogged | null = null;
+export function setRecipeLogged(v: RecipeLogged | null): void {
+  logged = v;
+  emit();
+}
+export const recipeLogged = (code: string, day: string): RecipeLogged | null =>
+  logged && logged.code === code && logged.day === day ? logged : null;

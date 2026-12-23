@@ -26,6 +26,7 @@ import { isFrozen, macrosOnDay } from './dated.ts';
 import { macroBy } from './macroby.ts';
 import { slotNameOn } from './eats.ts';
 import { refreshReminders } from './notify.ts';
+import { setRecipeLogged } from './recipepage.ts';
 import { totalsAdd } from './recipestore.ts';
 import { RECIPE_WORDS } from '../../shared/recipes/words.ts';
 import * as wp from './weekplan.ts';
@@ -718,7 +719,7 @@ export function toggleMeal(s: DaySlot): void {
 }
 /* ----- meals as ideas (Phase I): nothing is logged until the person says what they had ----- */
 /** Stores a log, or says why not; in MyFitnessPal mode it opens the totals instead. */
-function logged(r: ReturnType<typeof mw.logAte>, msg: string, d = date()): boolean {
+function logged(r: ReturnType<typeof mw.logAte>, msg: string, d = date(), quiet = false): boolean {
   if (frozen(d)) return false;
   if (!r.ok) {
     if (r.reason === 'mfp-mode') {
@@ -730,7 +731,8 @@ function logged(r: ReturnType<typeof mw.logAte>, msg: string, d = date()): boole
   }
   buzz();
   // A meal logged in place of another loses that one: Undo. Otherwise the tick shows it.
-  if (r.replaced) stored(r, `${msg}, in place of ${r.replaced.n}`, true);
+  // Quiet: the screen says what was logged and has its own Undo (a recipe page's bar).
+  if (r.replaced) stored(r, `${msg}, in place of ${r.replaced.n}`, !quiet);
   else stored(r, msg);
   return true;
 }
@@ -747,13 +749,14 @@ export function eatingOut(d: string, s: Slot, on: boolean): void {
  *  totals entered), one portion's figures of the size shown are added to today's totals, with Undo putting them back
  *  exactly; no meal is logged. Otherwise to meal `s`: with Track macros its figures, as "I had the idea" logged them,
  *  with "Tick it's done" its name only. A meal logged already is replaced only if the sheet named it (`shown`, checked
- *  again now): if not, nothing is logged and false lets the sheet say what it would replace. */
-export function logRecipe(s: DaySlot, idea: mw.Idea, shown: string | null = null): boolean {
-  const t = today();
+ *  again now): if not, nothing is logged and false lets the sheet say what it would replace. From a recipe's page
+ *  (`code`), the page's bar says what was logged and carries the Undo (UX review, 23 Dec), so it is only read out. */
+export function logRecipe(s: DaySlot, idea: mw.Idea, shown: string | null = null, code?: string): boolean {
+  const t = today(),
+    names: DocName[] = [monthDoc(t)];
   if (macrosOnDay(t) && macroBy(t) === 'day') {
     if (frozen(t)) return false;
-    const names: DocName[] = [monthDoc(t)],
-      back = snapshot(names, t),
+    const back = snapshot(names, t),
       o = meals.addToMfp(t, totalsAdd(idea));
     if (!o.ok) {
       fail(o.problem);
@@ -761,19 +764,33 @@ export function logRecipe(s: DaySlot, idea: mw.Idea, shown: string | null = null
     }
     buzz();
     closeSheet();
-    toast(RECIPE_WORDS.addedTotals, guarded(back, names, t));
+    const undo = guarded(back, names, t);
+    if (code) {
+      setRecipeLogged({ code, day: t, slot: null, undo });
+      say(RECIPE_WORDS.addedTotals);
+    } else toast(RECIPE_WORDS.addedTotals, undo);
     return true;
   }
   const had = readDay(t).meals?.[s];
   if (had?.done && had.n !== shown) return false;
-  const o = { at: tickTime(t) };
-  return logged(
+  const o = { at: tickTime(t) },
+    back = snapshot(names, t);
+  const ok = logged(
     macrosOnDay(t)
       ? mw.logIdea(fresh(), readDay, t, s, idea, o)
       : mw.logAte(fresh(), readDay, t, { n: idea.n, slot: s }, o),
     `Logged: ${idea.n}`,
     t,
+    !!code,
   );
+  if (ok && code) setRecipeLogged({ code, day: t, slot: s, undo: guarded(back, names, t) });
+  return ok;
+}
+/** Undo on a recipe page's bar: what Log it did, taken back (or the reason it can't be). */
+export function unlogRecipe(undo: () => string | undefined): void {
+  setRecipeLogged(null);
+  const why = undo();
+  if (why) toast(why);
 }
 /** A meal logged for the day taken off again, with Undo. */
 export function unlogMeal(s: DaySlot): void {

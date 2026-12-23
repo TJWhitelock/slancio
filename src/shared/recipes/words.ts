@@ -168,6 +168,9 @@ export const RECIPE_WORDS = {
   adds: (figs: string): string => `Adds ${figs}`,
   addTotals: 'Add to today’s totals',
   addedTotals: 'Added to today’s totals.',
+  // On the recipe's bar once logged (UX review, 23 Dec): "Logged as dinner", with Undo.
+  loggedAs: (meal: string): string => `Logged as ${meal}`,
+  undo: 'Undo',
   see: 'See the recipe',
   seeSized: (meal: string): string => `sized for your ${meal}`,
 } as const;

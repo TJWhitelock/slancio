@@ -5,11 +5,14 @@
 // rework PR 3, 22 Dec: one of today's meals, the size shown). Opened from a row of the Recipes list, or from a meal's
 // sheet ("See the recipe", a recipe added to a day before PR 3) with the size and portions added; an added recipe opens
 // from this phone's copy when there is no connection.
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { today } from '../../shared/model/dates.ts';
+import { slotName } from '../../shared/model/defaults.ts';
 import { LINE_PORTIONS, RECIPE_WORDS } from '../../shared/recipes/words.ts';
 import { NavBar } from '../components/NavBar.tsx';
 import { Info, Tick } from '../components/icons.tsx';
 import { RadioGrid } from '../components/ui.tsx';
+import * as A from '../lib/actions.ts';
 import { answersNow } from '../lib/diet.ts';
 import { cfg } from '../lib/docs.ts';
 import {
@@ -21,11 +24,13 @@ import {
   pageSizes,
   type RecipeData,
   type RecipeResult,
+  recipeLogged,
   rememberRecipe,
+  setRecipeLogged,
   rendered,
   yourMeal,
 } from '../lib/recipepage.ts';
-import { logItOn } from '../lib/recipes.ts';
+import { logItOn, logMeals } from '../lib/recipes.ts';
 import { keptRecipe } from '../lib/recipestore.ts';
 import { openSheet, type RecipeView, ui } from '../lib/ui.ts';
 
@@ -85,6 +90,17 @@ function RecipeShown({ d, v }: { d: RecipeData; v: RecipeView }): ReactNode {
     many = b.portions.length > 1;
   const [i, setI] = useState(() => (v.pct !== undefined && !ps.over ? nearestIndex(ps, v.pct) : ps.at)),
     [portions, setPortions] = useState<1 | 2 | 4>(() => (many && v.portions ? v.portions : 1));
+  // Log it's result stays on the bar, with Undo, until the page is left; the focus follows it to Undo and back.
+  const done = recipeLogged(d.code, today()),
+    logBtn = useRef<HTMLButtonElement>(null),
+    undoBtn = useRef<HTMLButtonElement>(null),
+    wasDone = useRef(!!done);
+  useEffect(() => () => setRecipeLogged(null), []);
+  useEffect(() => {
+    if (wasDone.current === !!done) return;
+    wasDone.current = !!done;
+    (done ? undoBtn : logBtn).current?.focus({ preventScroll: true });
+  }, [done]);
   const at = Math.min(i, ps.list.length - 1),
     size = ps.list[at];
   if (!size) return <p className="muted rcstate">{RECIPE_WORDS.error}</p>;
@@ -190,15 +206,32 @@ function RecipeShown({ d, v }: { d: RecipeData; v: RecipeView }): ReactNode {
       {/* Only with food tracked (the page can stay open as tracking is switched off, here or on another phone). */}
       {logItOn() ? (
         <div className="rcadd">
-          <button
-            type="button"
-            className="btn"
-            aria-haspopup="dialog"
-            disabled={ps.over}
-            onClick={() => openSheet({ k: 'logRecipe', code: d.code, meal, pct: size.pct })}
-          >
-            {RECIPE_WORDS.logIt}
-          </button>
+          {done ? (
+            <div className="rclogged">
+              <p className="m0" role="status">
+                <Tick />
+                <span>
+                  {done.slot
+                    ? RECIPE_WORDS.loggedAs(slotName(done.slot, logMeals()).toLowerCase())
+                    : RECIPE_WORDS.addedTotals}
+                </span>
+              </p>
+              <button type="button" className="btn tonal" ref={undoBtn} onClick={() => A.unlogRecipe(done.undo)}>
+                {RECIPE_WORDS.undo}
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn"
+              ref={logBtn}
+              aria-haspopup="dialog"
+              disabled={ps.over}
+              onClick={() => openSheet({ k: 'logRecipe', code: d.code, meal, pct: size.pct })}
+            >
+              {RECIPE_WORDS.logIt}
+            </button>
+          )}
         </div>
       ) : null}
     </>

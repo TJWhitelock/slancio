@@ -176,3 +176,30 @@ test('Back from a recipe: the list is still there, where it was scrolled to, wit
   expect(asked).toBe(0);
   await page.context().close();
 });
+
+test('Log it: the bar says what was logged, with Undo; Undo takes it off and brings Log it back', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookrxc@example.com' });
+  await toRecipe(page, 'Test bowl, every unit');
+  await logIt(page).click();
+  await sheet(page).getByRole('button', { name: 'Log as today’s dinner' }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  const bar = page.locator('#app .rcadd');
+  await expect(bar).toContainText('Logged as dinner');
+  await expect(logIt(page)).toHaveCount(0);
+  const undo = bar.getByRole('button', { name: 'Undo' });
+  await expect(undo).toBeFocused();
+  // The result is on the bar: no message pops up over it.
+  await expect(page.locator('#toast.on')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/cookbook-3-logged.png' });
+  await undo.click();
+  await expect(logIt(page)).toBeFocused();
+  await expect(bar).not.toContainText('Logged as');
+  await page.goto('/#diet');
+  await expect(page.locator('#app .row.meal.done')).toHaveCount(0);
+  await page.context().close();
+});

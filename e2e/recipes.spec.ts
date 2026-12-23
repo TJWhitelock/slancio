@@ -461,12 +461,15 @@ test('Log it, Track macros: today’s meal, its figures, what it replaces, then 
   await view(page, '15-log-it-sheet');
   await s.getByRole('button', { name: 'Log as today’s dinner' }).click();
   await expect(sheet(page)).toHaveCount(0);
-  await expect(page.locator('#toast')).toContainText('Logged: Test bowl, every unit, in place of Made-up omelette');
-  // Still on the recipe; the focus back on Log it.
+  // Read out; the bar shows it (UX review, 23 Dec), with Undo.
+  await expect(said(page)).toContainText('Logged: Test bowl, every unit, in place of Made-up omelette');
+  await expect(page.locator('#app .rcadd')).toContainText('Logged as dinner');
+  // Still on the recipe; the focus on the bar's Undo.
   await expect(page.getByRole('heading', { level: 2, name: 'Test bowl, every unit' })).toBeVisible();
-  await expect(logIt(page)).toBeFocused();
+  const undo = page.locator('#app .rcadd').getByRole('button', { name: 'Undo' });
+  await expect(undo).toBeFocused();
   // Undo puts the omelette back.
-  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await undo.click();
   // Lunch instead: nothing there, so nothing to replace.
   await logIt(page).click();
   await sheet(page).getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Lunch' }).click();
@@ -543,12 +546,15 @@ test('Log it, Daily total (the default): no meal to pick; it adds to today’s t
   await view(page, '23-daily-log-it-sheet');
   await s.getByRole('button', { name: 'Add to today’s totals' }).click();
   await expect(sheet(page)).toHaveCount(0);
-  await expect(page.locator('#toast')).toContainText('Added to today’s totals.');
+  // The bar says so (UX review, 23 Dec), with Undo, which puts the totals back as they were; then once more.
+  await expect(page.locator('#app .rcadd')).toContainText('Added to today’s totals.');
+  const undo = page.locator('#app .rcadd').getByRole('button', { name: 'Undo' });
+  await expect(undo).toBeFocused();
+  await undo.click();
   await expect(logIt(page)).toBeFocused();
-  // Again: added to the totals now entered; Undo puts them back as they were.
   await logIt(page).click();
   await sheet(page).getByRole('button', { name: 'Add to today’s totals' }).click();
-  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(page.locator('#app .rcadd')).toContainText('Added to today’s totals.');
   await page.goto('/#diet');
   await expect(totals).toContainText(`${kcal} kcal · ${p} g protein · carbs `);
   await expect(page.locator('#app .row.meal')).toHaveCount(0);

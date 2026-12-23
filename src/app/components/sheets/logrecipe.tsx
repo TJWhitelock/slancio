@@ -56,7 +56,7 @@ export function LogRecipeSheet(p: { code: string; meal: DaySlot; pct: number }):
           </p>
         ) : null}
         <div className="rcshow">
-          <button type="button" className="btn" onClick={() => A.logRecipe(slot, idea)}>
+          <button type="button" className="btn" onClick={() => A.logRecipe(slot, idea, null, p.code)}>
             {RECIPE_WORDS.addTotals}
           </button>
         </div>
@@ -103,7 +103,7 @@ export function LogRecipeSheet(p: { code: string; meal: DaySlot; pct: number }):
           className="btn"
           onClick={() => {
             // Checked again as it logs: a meal it would replace that this sheet didn't name stops it, and is said.
-            if (!A.logRecipe(slot, idea, shown)) redraw();
+            if (!A.logRecipe(slot, idea, shown, p.code)) redraw();
           }}
         >
           {RECIPE_WORDS.logAs(`today’s ${mealWord(slot, meals)}`)}
