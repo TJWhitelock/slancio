@@ -5,22 +5,13 @@ import type { ReactNode } from 'react';
 import { back, backTitle } from '../lib/ui.ts';
 import { ChevronLeft } from './icons.tsx';
 
-export function NavBar({
-  title,
-  trailing,
-  backText = false,
-}: {
-  title: string;
-  trailing?: ReactNode;
-  /** Says where Back goes beside the chevron ("‹ You"), as the design's Settings does (L1 r1a #16). */
-  backText?: boolean;
-}): ReactNode {
+export function NavBar({ title, trailing }: { title: string; trailing?: ReactNode }): ReactNode {
   const to = backTitle();
   return (
     <header className="navbar">
       <button
         type="button"
-        className={backText ? 'iconbtn backtext' : 'iconbtn'}
+        className="iconbtn"
         aria-label={`Back to ${to}`}
         // The second click of a double tap (detail 2) would go back a second page.
         onClick={(e) => {
@@ -28,7 +19,6 @@ export function NavBar({
         }}
       >
         <ChevronLeft />
-        {backText ? <span aria-hidden="true">{to}</span> : null}
       </button>
       <h1 tabIndex={-1}>{title}</h1>
       <span className="trail">{trailing}</span>
@@ -36,8 +26,8 @@ export function NavBar({
   );
 }
 
-/** The top of Settings itself (opened from You's gear): back to You and the title. Done went (owner, 15 Dec): it did
- *  what "‹ You" does. Escape still closes the layer. */
+/** The top of Settings itself (opened from You's gear): back to You (a bare chevron, as every other page: readiness
+ *  P9) and the title. Done went (owner, 15 Dec): it did what Back does. Escape still closes the layer. */
 export function SettingsBar(): ReactNode {
-  return <NavBar title="Settings" backText />;
+  return <NavBar title="Settings" />;
 }

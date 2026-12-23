@@ -33,6 +33,9 @@ describe("Settings' top bar", () => {
     setUi({ tab: 'you', settings: true, morePage: null });
     const h = renderToStaticMarkup(createElement(SettingsBar));
     expect(h).toContain('aria-label="Back to You"');
+    // A bare chevron, as every other page has (readiness P9): no "You" beside it.
+    expect(h).toContain('<button type="button" class="iconbtn" aria-label="Back to You">');
+    expect(h).not.toContain('<span aria-hidden="true">You</span>');
     expect(h).toContain('>Settings</h1>');
     expect(h).not.toContain('Done');
     // The title stays centred: the end of the bar is still there, empty.

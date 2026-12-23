@@ -70,7 +70,6 @@ html:has(#app > .youtabs){scroll-padding-top:calc(var(--youbar-h) + max(57px,cal
 .navbar h1{font-size:var(--t-head);line-height:calc(22 / 17);font-weight:600;letter-spacing:0;text-align:center;padding:var(--s2) 0}
 .navbar h1:focus{outline:none}
 .navbar .trail{justify-self:end;display:flex}
-.navbar .backtext{justify-self:start;display:inline-flex;align-items:center;gap:2px;width:auto;min-width:44px;padding:0 var(--s2) 0 0;color:var(--accent);font-size:var(--t-body);font-weight:400;border-radius:var(--r-ctl)}
 .iconbtn svg.ic{width:24px;height:24px}
 #app.v-more{padding-top:0}
 /* Set-up: one mark per step. */
