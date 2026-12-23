@@ -18,6 +18,10 @@ import { studyPlans } from '../../src/app/lib/studyplans.ts';
 import { papers, typeCounts } from '../../src/app/lib/study.ts';
 import { nextReview, reviewsFor } from '../../src/app/lib/studyview.ts';
 import { MON, useDocs } from '../fixtures.ts';
+import { firstDay } from '../../src/app/lib/dated.ts';
+import { placeSession } from '../../src/app/lib/studylog.ts';
+import { mergePlan } from '../../src/shared/model/merge.ts';
+import type { Cfg } from '../../src/shared/model/types.ts';
 
 type Screen = FunctionComponent<Record<string, unknown>>;
 const S: Record<string, Screen> = {};
@@ -198,7 +202,7 @@ describe('plan with extra time and pace as a sentence (AR 42, 54, 56)', () => {
   });
   it('with hours needed that fit: one sentence on the plan card and on You', () => {
     expect(A.saveStudyExam('p1', 'Part A', D(70), 'ea', { h: 60 })).toBe(true);
-    expect(cfg().settings.examPace).toEqual({ p1: { ea: { h: 60 } } });
+    expect(cfg().settings.examPace).toEqual({ p1: { ea: { h: 60, on: MON } } });
     const t = text(html('Study'));
     expect(t).toContain('At this pace you’ll cover about 79 h by 25 Jan.');
     expect(t).not.toContain('needed');
@@ -212,10 +216,12 @@ describe('plan with extra time and pace as a sentence (AR 42, 54, 56)', () => {
     expect(t).toContain('At this pace you’ll cover about 79 h by 25 Jan.');
     // 70 h with +25%.
     expect(t).toContain('88 h needed for Part A.');
-    expect(t).toContain('More hours a week Fewer hours A later sitting');
+    expect(t).toContain('More hours a week Change hours needed A later sitting');
     expect(h).toContain('aria-label="Options for Part A"');
     // Equal weight: all three look the same.
-    expect(h.match(/class="btn sm tonal"[^>]*>(More hours a week|Fewer hours|A later sitting)</g)?.length).toBe(3);
+    expect(h.match(/class="btn sm tonal"[^>]*>(More hours a week|Change hours needed|A later sitting)</g)?.length).toBe(
+      3,
+    );
   });
   it('nothing on exam day, after it, on a paused plan, or with no target', () => {
     A.saveStudyExam('p1', 'Part A', D(70), 'ea', { h: 200 });
@@ -250,7 +256,7 @@ describe('plan with extra time and pace as a sentence (AR 42, 54, 56)', () => {
   it('a new exam gets its figures too, and cleaning keeps only sound ones', () => {
     expect(A.saveStudyExam('p1', 'Part B', D(140), undefined, { h: 40, x: 100 })).toBe(true);
     const id = studyPlans()[0]?.exams.find((e) => e.name === 'Part B')?.id as string;
-    expect(cfg().settings.examPace?.p1?.[id]).toEqual({ h: 40, x: 100 });
+    expect(cfg().settings.examPace?.p1?.[id]).toEqual({ h: 40, x: 100, on: MON });
     const c = cleanCfg({ settings: { examPace: { p1: { ea: { h: 50, x: 25 }, eb: { h: -3, x: 30 }, ec: 'x' } } } });
     expect(c.settings.examPace).toEqual({ p1: { ea: { h: 50, x: 25 } } });
     expect(cleanCfg({ settings: { examPace: ['x'] } }).settings.examPace).toBeUndefined();
@@ -373,11 +379,11 @@ describe('topics with spaced reviews (AR 44, minimal: 1, 3 and 7 days)', () => {
     expect(text(html('LogTimeSheet'))).toContain('Topic');
     expect(text(html('StudyMenuSheet'))).toContain('Topic');
     expect(A.logStudy(30, '10:00', 'p1', undefined, { tp: 'Topic A' })).toBe(true);
-    expect(readDay(MON).extra?.[0]).toMatchObject({ tp: 'Topic A' });
+    expect(readDay(MON).extra?.[0]).toMatchObject({ tp: ['Topic A'] });
     A.startStudy(undefined, '', 'p1', undefined, { tp: 'Topic A', ty: 'recall' });
     expect(readDay(MON).run).toMatchObject({ tp: 'Topic A', ty: 'recall' });
     stopRun(MON, at(MON, '12:15'));
-    expect(readDay(MON).extra?.find((x) => x.mins === 15)).toMatchObject({ tp: 'Topic A', ty: 'recall' });
+    expect(readDay(MON).extra?.find((x) => x.mins === 15)).toMatchObject({ tp: ['Topic A'], ty: 'recall' });
   });
   it('reviews come 1, 3 and 7 days after the first session, each done by a later session on or after its day', () => {
     expect(nextReview([], MON)).toBeNull();
@@ -385,8 +391,8 @@ describe('topics with spaced reviews (AR 44, minimal: 1, 3 and 7 days)', () => {
     // Not done on the day: still due, never piled up.
     expect(nextReview([MON], D(2))).toBe(D(1));
     expect(nextReview([MON, D(1)], D(1))).toBe(D(3));
-    // Done late (day 5) covers the day-3 review; day 7 is next.
-    expect(nextReview([MON, D(1), D(5)], D(5))).toBe(D(7));
+    // Done late (day 5): the next is counted on from that day (review, 23 Dec).
+    expect(nextReview([MON, D(1), D(5)], D(5))).toBe(D(9));
     expect(nextReview([MON, D(1), D(3), D(7)], D(7))).toBeNull();
   });
   it('shown on the plan card only, at most 5, in words: today, tomorrow, or the day', () => {
@@ -420,8 +426,8 @@ describe('topics with spaced reviews (AR 44, minimal: 1, 3 and 7 days)', () => {
       data: {
         [MON]: { t: { s: { m: 30, k: 'study', l: 'Study', tp: 'Topic B' } }, run: { at: at(MON, '12:00'), tp: 5 } },
       },
-    }).data as Record<string, { t?: Record<string, { tp?: string }>; run?: { tp?: unknown } }>;
-    expect(doc[MON]?.t?.s?.tp).toBe('Topic B');
+    }).data as Record<string, { t?: Record<string, { tp?: string[] }>; run?: { tp?: unknown } }>;
+    expect(doc[MON]?.t?.s?.tp).toEqual(['Topic B']);
     expect(doc[MON]?.run?.tp).toBeUndefined();
   });
 });
@@ -470,5 +476,65 @@ describe('an older app keeps what it can’t know (format 34)', () => {
     expect(carryForward('m-2026-11', older, was, unknownTo('m-2026-11', FMT_WORKOUT))).toEqual(was);
     // At 34, a removal is the person's: taken as it is.
     expect(carryForward('m-2026-11', older, was, unknownTo('m-2026-11', FMT_STUDY2))).toEqual(older);
+  });
+});
+
+describe('review fixes (23 Dec)', () => {
+  it('the pace takes off the plan’s study logged since the hours were set', () => {
+    A.saveStudyExam('p1', 'Part A', D(70), 'ea', { h: 60 });
+    for (const w of [0, 7, 14, 21]) {
+      setNow(D(w), '20:00');
+      setUi({ date: D(w) });
+      expect(A.logStudy(600, '08:00', 'p1')).toBe(true);
+    }
+    setNow(D(28), '12:00');
+    setUi({ date: D(28) });
+    const p = V.paceFor(studyPlans()[0] as StudyPlan, studyPlans()[0]?.exams[0] as never, D(28));
+    // 60 h less the 40 h done; 6 weeks at 10 h a week still to come cover about 47 h.
+    expect(p).toMatchObject({ need: 20, cover: 47, fits: true });
+  });
+  it('a plan’s weekly hours are shared evenly between its exams still to come', () => {
+    plans([{ ...PRACTICE, exams: [...PRACTICE.exams, { id: 'eb', name: 'Part B', date: D(140) }] }]);
+    A.saveStudyExam('p1', 'Part A', D(70), 'ea', { h: 50 });
+    const plan = studyPlans()[0] as StudyPlan,
+      p = V.paceFor(plan, plan.exams[0] as never, MON);
+    // 5 h a week each for 10 weeks, less 15% and a half week in every 7.
+    expect(p).toMatchObject({ cover: 39, fits: false });
+  });
+  it('a review done late moves the next one on from that day', () => {
+    expect(nextReview([MON, D(9)], D(9))).toBe(D(11));
+    expect(nextReview([MON, D(1)], D(1))).toBe(D(3));
+    expect(nextReview([MON, D(1), D(3)], D(3))).toBe(D(7));
+    // A session before a review's day is not that review.
+    expect(nextReview([MON, D(1), D(2)], D(2))).toBe(D(3));
+  });
+  it('a practice paper dated before the plan began never opens days before it', () => {
+    useDocs({ [D(-300)]: { pp: [{ id: 'a1', n: 'Old paper' }] } });
+    expect(firstDay()).toBe(MON);
+  });
+  it('the doesn’t-fit choices: Change hours needed and A later sitting, stacked at full width', () => {
+    A.saveStudyExam('p1', 'Part A', D(70), 'ea', { h: 100 });
+    const t = text(html('Study'));
+    expect(t).toContain('More hours a week Change hours needed A later sitting');
+    expect(t).not.toContain('Fewer hours');
+  });
+  it('a second topic in one block keeps the first, and both get their reviews', () => {
+    const win = { id: 's', from: 'block' as const, s: '18:00', e: '20:00', m: 120, p: 'p1', label: 'Study' },
+      one = placeSession({}, { s: '18:00', e: '18:45', m: 45, tp: 'Topic A' }, [win], 'Study'),
+      two = one && placeSession(one.day, { s: '19:00', e: '19:45', m: 45, tp: 'Topic B' }, [win], 'Study');
+    expect(two?.day.t?.s?.tp).toEqual(['Topic A', 'Topic B']);
+  });
+  it('merging two phones: topics and hours needed from the other phone are kept', () => {
+    const base = cleanCfg({ settings: {} }),
+      mine = structuredClone(base) as Cfg,
+      theirs = structuredClone(base) as Cfg;
+    mine.settings = withStudyPlans(mine.settings, [PRACTICE], MON);
+    theirs.settings = withStudyPlans(theirs.settings, [PRACTICE], MON);
+    mine.settings.topics = { p1: ['Topic A'] };
+    theirs.settings.topics = { p1: ['Topic A', 'Topic B'] };
+    theirs.settings.examPace = { p1: { ea: { h: 60 } } };
+    const m = mergePlan(mine, theirs, MON);
+    expect(m.settings.topics).toEqual({ p1: ['Topic A', 'Topic B'] });
+    expect(m.settings.examPace).toEqual({ p1: { ea: { h: 60 } } });
   });
 });
