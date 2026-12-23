@@ -32,3 +32,20 @@ describe('a first week before the release week', () => {
     expect(weekStats('2026-12-14').liftTarget).toBe(3);
   });
 });
+
+describe('the release week (GYM_PLAN_FROM)', () => {
+  it('is a Monday, and a plan without Your week keeps the week before it exactly as counted', () => {
+    expect(new Date(`${GYM_PLAN_FROM}T12:00:00`).getDay()).toBe(1);
+    at('2026-12-23');
+    docs({}, (c) => {
+      c.settings.start = '2026-11-30';
+      c.settings.lifts = 3;
+      for (let d = 0; d < 7; d++) c.schedule[d] = (c.schedule[d] ?? []).filter((b) => b.kind !== 'gym');
+    });
+    const before = '2026-12-14';
+    expect(before < GYM_PLAN_FROM).toBe(true);
+    expect(weekStats(before).liftTarget).toBe(0);
+    expect(weekStats(before).classTarget).toBe(0);
+    expect(weekStats(GYM_PLAN_FROM).liftTarget).toBe(3);
+  });
+});
