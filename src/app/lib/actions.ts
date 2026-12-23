@@ -47,7 +47,7 @@ import type {
   Slot,
 } from '../../shared/model/types.ts';
 import type { Tint } from '../../shared/model/tint.ts';
-import type { ExamPace, StudyType } from '../../shared/model/studyplans.ts';
+import type { ExamPace } from '../../shared/model/studyplans.ts';
 import { clockOf, resetClock, setClock, startClock, stopClock, unstopClock } from './clock.ts';
 import * as body from './changes/body.ts';
 import * as day from './changes/day.ts';
@@ -270,7 +270,7 @@ export function endHold(): void {
 export const markReviewed = (sunday: string): void => day.markReviewed(sunday);
 /** Starts the study timer today, for a study block or extra (`id`) and a subject. Phase L5: for a study plan (`p`),
  *  and in 25/5 mode (`pom`; left out: the mode last chosen, setStudyPom). */
-export function startStudy(id?: string, sub?: string, p?: string, pom?: boolean, tags: { ty?: StudyType } = {}): void {
+export function startStudy(id?: string, sub?: string, p?: string, pom?: boolean, tags: studyCh.SessionTags = {}): void {
   const t = today();
   if (running(t)) {
     toast('A study timer is already running');
@@ -282,6 +282,7 @@ export function startStudy(id?: string, sub?: string, p?: string, pom?: boolean,
     pom: pom ?? !!st.pom,
     pl: st.pomLen ?? 25,
     ...(tags.ty ? { ty: tags.ty } : {}),
+    ...(tags.tp ? { tp: tags.tp } : {}),
   });
   closeSheet();
   buzz();
@@ -304,7 +305,7 @@ export function stopStudy(on?: string): void {
 /** Phase L5, "Log time": study done on the day shown, `m` minutes from `start` (HH:MM; the sheet suggests
  *  studylog.ts logStart, now less the minutes), for a plan and subject. It attaches to the planned block it
  *  overlaps, or shows as its own row at those times. */
-export function logStudy(m: number, start: string, p?: string, sub?: string, tags: { ty?: StudyType } = {}): boolean {
+export function logStudy(m: number, start: string, p?: string, sub?: string, tags: studyCh.SessionTags = {}): boolean {
   const d = date();
   if (frozen(d)) return false;
   const o = studyCh.logStudy(d, m, start, p, sub, Date.now(), tags);
@@ -370,6 +371,13 @@ export function savePaper(f: studyCh.PaperForm, was?: { day: string; id: string 
 export function removePaper(day: string, id: string): void {
   if (frozen(day)) return;
   undoable([monthDoc(day)], 'Paper removed', () => finish(studyCh.removePaper(day, id)), day);
+}
+/** Adds a topic to a study plan (shows the problem beside the box called `at`). */
+export const addTopic = (planId: string, name: string, at = 'topic-t'): boolean =>
+  finish(studyCh.addTopic(planId, name), undefined, at);
+/** Takes a topic off a plan, with Undo. */
+export function removeTopic(planId: string, name: string): void {
+  undoable(['cfg'], `Removed ${name}`, () => studyCh.removeTopic(planId, name));
 }
 /** "Add 5 minutes" to the running timer's study part. */
 export function addStudyFive(): void {

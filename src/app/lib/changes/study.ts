@@ -3,6 +3,8 @@
 // The first change stores the plans: until then they are worked out from the old single target and exam.
 import { iso, today as todayNow, uid } from '../../../shared/model/dates.ts';
 import {
+  MAX_TOPIC,
+  MAX_TOPICS,
   cleanPapers,
   isStudyType,
   MAX_PAPER_NAME,
@@ -136,8 +138,9 @@ export function removePlan(id: string, t = todayNow()): Outcome {
   if (!plans.some((p) => p.id === id)) return refuse('That plan has gone');
   // A paused plan removed is no longer paused (validate.ts keeps only stored plans' ids).
   if (cfg().settings.pausedPlans?.includes(id)) setPaused(id, false, t);
-  // Its exams' hours needed and extra time go with it.
+  // Its exams' hours needed and extra time, and its topics, go with it.
   for (const e of plans.find((p) => p.id === id)?.exams ?? []) setExamPace(id, e.id, {});
+  setTopics(id, []);
   return savePlans(
     plans.filter((p) => p.id !== id),
     t,
@@ -314,8 +317,8 @@ export function logStudy(
   p?: string,
   sub?: string,
   nowMs: number = Date.now(),
-  /** Study round two: what kind of study it was. */
-  tags: { ty?: StudyType } = {},
+  /** Study round two: what kind of study it was, and its plan's topic. */
+  tags: SessionTags = {},
 ): Outcome {
   if (!Number.isFinite(m) || m < 1 || m > 1440) return refuse('Enter between 1 minute and 24 hours.');
   const s = cleanTime(start);
@@ -329,6 +332,8 @@ export function logStudy(
   const sb = cleanText(sub ?? '', 40).trim();
   if (sb) ses.sub = sb;
   if (isStudyType(tags.ty)) ses.ty = tags.ty;
+  const tp = cleanText(tags.tp ?? '', MAX_TOPIC).trim();
+  if (tp) ses.tp = tp;
   return logSession(day, ses) ? done : refuse('That day is full. Remove something added to it first.');
 }
 
@@ -375,4 +380,41 @@ export function removePaper(day: string, id: string): Outcome {
   if (!(readDay(day).pp ?? []).some((x) => x.id === id)) return refuse('That paper has gone');
   dropPaper(day, id);
   return done;
+}
+
+/* ----- topics (study round two, AR 44) ----- */
+/** What a session may say about itself: its kind and its plan's topic. */
+export interface SessionTags {
+  ty?: StudyType;
+  tp?: string;
+}
+/** A plan's topics as they are. */
+export const topicsOf = (planId: string): string[] => cfg().settings.topics?.[planId] ?? [];
+function setTopics(planId: string, list: string[]): void {
+  const s = cfg().settings,
+    all = { ...(s.topics ?? {}) };
+  if (!list.length && !(planId in all)) return;
+  if (list.length) all[planId] = list;
+  else delete all[planId];
+  if (Object.keys(all).length) s.topics = all;
+  else delete s.topics;
+  save('cfg');
+}
+/** Adds a topic to a plan (not dated: sessions logged keep the topic they named). */
+export function addTopic(planId: string, raw: string): Outcome {
+  if (!current().some((p) => p.id === planId)) return refuse('That plan has gone');
+  const n = cleanText(raw, MAX_TOPIC).trim(),
+    list = topicsOf(planId);
+  if (!n) return refuse('Give the topic a name');
+  if (list.some((x) => x.toLowerCase() === n.toLowerCase())) return refuse('That topic is there already');
+  if (list.length >= MAX_TOPICS) return refuse(`Up to ${MAX_TOPICS} topics a plan`);
+  setTopics(planId, [...list, n]);
+  return done;
+}
+/** Takes a topic off a plan. Sessions logged on it keep its name. */
+export function removeTopic(planId: string, name: string): void {
+  setTopics(
+    planId,
+    topicsOf(planId).filter((x) => x !== name),
+  );
 }

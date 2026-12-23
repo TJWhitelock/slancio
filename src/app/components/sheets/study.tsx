@@ -10,6 +10,7 @@ import {
   MAX_EXAMS,
   MAX_PAPER_NAME,
   MAX_SCORE,
+  MAX_TOPIC,
   STUDY_TYPES,
   type StudyPlan,
   type StudyType,
@@ -24,10 +25,11 @@ import { endOf, logStart } from '../../lib/studylog.ts';
 import { defaultPlan, fig, logCap, SHADE_NAMES, weekFigureText } from '../../lib/studyview.ts';
 import { fail, openSheet, ui } from '../../lib/ui.ts';
 import { DateField, ChoiceField, TimeField } from '../pickers.tsx';
-import { Input, RadioGrid, RowBtn } from '../ui.tsx';
+import { FormError, Input, RadioGrid, RowBtn } from '../ui.tsx';
+import { Trash } from '../icons.tsx';
 import { DayPicker, Num, WEEK } from '../../views/onboarding/fields.tsx';
 import { SheetPage } from './frame.tsx';
-import { timerPick, setTimerPick } from '../StudyTimer.tsx';
+import { timerPick, timerPlan, setTimerPick } from '../StudyTimer.tsx';
 
 /** A choice with its label shown above it, as the boxes have (the control is named by the same words). */
 function Field({ label, children }: { label: string; children: ReactNode }): ReactNode {
@@ -185,6 +187,7 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
           </p>
         ))}
       </div>
+      {was ? <TopicsField planId={was.id} /> : null}
       {was ? (
         <>
           {/* Ranked list 7 (17 Dec): a pause in place of removing it; its exams and history stay. */}
@@ -200,6 +203,49 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
         </>
       ) : null}
     </SheetPage>
+  );
+}
+
+/** A plan's topics (study round two, AR 44): added here at once, removed with Undo. A session can name one, and the
+ *  plan card says when each is next up for review. */
+function TopicsField({ planId }: { planId: string }): ReactNode {
+  const list = cfg().settings.topics?.[planId] ?? [],
+    [name, setName] = useState('');
+  return (
+    <div className="f topics" role="group" aria-labelledby="sp-topics">
+      <span id="sp-topics">Topics</span>
+      {list.length ? (
+        // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
+        <ul className="rows group" role="list">
+          {list.map((x) => (
+            <li key={x} className="row">
+              <span className="lbl">
+                <span className="what">{x}</span>
+              </span>
+              <button
+                type="button"
+                className="iconbtn"
+                aria-label={`Remove ${x}`}
+                onClick={() => A.removeTopic(planId, x)}
+              >
+                <Trash />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <Input label="New topic" value={name} onChange={setName} placeholder="e.g. Topic A" max={MAX_TOPIC} />
+      <FormError at="topic-t" />
+      <button
+        type="button"
+        className="btn sm tonal self-start"
+        onClick={() => {
+          if (A.addTopic(planId, name)) setName('');
+        }}
+      >
+        Add
+      </button>
+    </div>
   );
 }
 
@@ -319,8 +365,10 @@ export function LogTimeSheet(): ReactNode {
     [m, setM] = useState(() => String(Math.min(30, cap))),
     [start, setStart] = useState<string | null>(null),
     [sub, setSub] = useState(''),
-    [ty, setTy] = useState<StudyType | ''>('');
-  const mins = Math.round(Number(m)),
+    [ty, setTy] = useState<StudyType | ''>(''),
+    [tp, setTp] = useState('');
+  const topics = cfg().settings.topics?.[planId] ?? [],
+    mins = Math.round(Number(m)),
     ok = Number.isFinite(mins) && mins >= 1,
     // The start follows the minutes until it is changed by hand.
     from = start ?? logStart(Date.now(), ok ? mins : 0),
@@ -337,7 +385,11 @@ export function LogTimeSheet(): ReactNode {
       title={d === t ? 'Log study time' : `Log study for ${fmtD(d)}`}
       save={{
         l: 'Log',
-        on: () => A.logStudy(mins, from, planId || undefined, sub || undefined, ty ? { ty } : {}),
+        on: () =>
+          A.logStudy(mins, from, planId || undefined, sub || undefined, {
+            ...(ty ? { ty } : {}),
+            ...(tp && topics.includes(tp) ? { tp } : {}),
+          }),
         off: !ok || over,
       }}
     >
@@ -375,6 +427,7 @@ export function LogTimeSheet(): ReactNode {
         />
       ) : null}
       <TypeField value={ty} onChange={setTy} />
+      <TopicField topics={topics} value={tp} onChange={setTp} />
     </SheetPage>
   );
 }
@@ -387,6 +440,19 @@ function TypeField({ value, onChange }: { value: StudyType | ''; onChange: (v: S
       value={value}
       items={[{ v: '', l: 'No type' }, ...STUDY_TYPES]}
       onChange={(v) => onChange(isStudyType(v) ? v : '')}
+    />
+  );
+}
+
+/** Which of the plan's topics a session was on (study round two): shown once the plan has topics. */
+function TopicField(p: { topics: readonly string[]; value: string; onChange: (v: string) => void }): ReactNode {
+  if (!p.topics.length) return null;
+  return (
+    <ChoiceField
+      label="Topic"
+      value={p.topics.includes(p.value) ? p.value : ''}
+      items={[{ v: '', l: 'No topic' }, ...p.topics.map((x) => ({ v: x, l: x }))]}
+      onChange={p.onChange}
     />
   );
 }
@@ -404,6 +470,11 @@ export function StudyMenuSheet(): ReactNode {
         onChange={(v) => setTimerPick({ sub: v })}
       />
       <TypeField value={timerPick.ty ?? ''} onChange={(v) => setTimerPick({ ty: v || null })} />
+      <TopicField
+        topics={cfg().settings.topics?.[timerPlan()] ?? []}
+        value={timerPick.tp ?? ''}
+        onChange={(v) => setTimerPick({ tp: v || null })}
+      />
       <div className="list">
         <RowBtn
           title="Add a subject"

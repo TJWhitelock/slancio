@@ -3,7 +3,7 @@
 // way to log time, hours by week (all plans or one, over a range) and hours by subject. Study tracks time, not content.
 import { useEffect, useState, type ReactNode } from 'react';
 import { addD, dayFull, dayName, dow, fmtD, hm, today, wkStart } from '../../shared/model/dates.ts';
-import { MAX_PLANS } from '../../shared/model/studyplans.ts';
+import { MAX_PLANS, type StudyPlan } from '../../shared/model/studyplans.ts';
 import { bySubject, papers, studyOn } from '../lib/study.ts';
 import { freedStudy } from '../lib/plan.ts';
 import { taperOffer } from '../lib/taperoffer.ts';
@@ -20,6 +20,8 @@ import {
   shadeClass,
   studyItems,
   type Pace,
+  reviewsFor,
+  reviewText,
   type PlanCard,
   type StudyItem,
   targetText,
@@ -67,6 +69,22 @@ function StudyRow({ it }: { it: StudyItem }): ReactNode {
       sub={it.sub || undefined}
       area={area}
     />
+  );
+}
+
+/** A plan's topics due for review (study round two): "Topic A · Review on Thu", at most 5. */
+function Reviews({ plan, t }: { plan: StudyPlan; t: string }): ReactNode {
+  const list = reviewsFor(plan, t);
+  if (!list.length) return null;
+  return (
+    // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
+    <ul className="previews num" role="list" aria-label={`Reviews for ${plan.name}`}>
+      {list.map((x) => (
+        <li key={x.topic}>
+          {x.topic} · {reviewText(x.due, t)}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -147,6 +165,8 @@ function Plans(): ReactNode {
                 })}
               </ul>
             ) : null}
+            {/* Study round two (AR 44): each topic's next review, on the plan only (never Today, never a push). */}
+            {c.paused ? null : <Reviews plan={c.plan} t={t} />}
             {/* Study round two (AR 42): when it doesn't fit, the facts, then three equal choices. */}
             {c.exams.map((e) => {
               const pace = paceOf(c, e.id);

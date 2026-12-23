@@ -15,6 +15,7 @@ import { cleanCfg, cleanDoc } from '../../src/shared/model/validate.ts';
 import * as V from '../../src/app/lib/studyview.ts';
 import { studyPlans } from '../../src/app/lib/studyplans.ts';
 import { papers, typeCounts } from '../../src/app/lib/study.ts';
+import { nextReview, reviewsFor } from '../../src/app/lib/studyview.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 type Screen = FunctionComponent<Record<string, unknown>>;
@@ -68,6 +69,7 @@ beforeAll(async () => {
   await load('components/sheets/study.tsx', 'StudyMenuSheet');
   await load('components/sheets/study.tsx', 'PaperSheet');
   await load('views/PlanWeek.tsx', 'PlanWeekPage');
+  await load('components/sheets/study.tsx', 'StudyPlanSheet');
 });
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -343,5 +345,82 @@ describe('block types and practice papers (audit "next in line"; AR 45, 46)', ()
     expect(day.extra?.[0]?.ty).toBeUndefined();
     expect(day.pp).toEqual([{ id: 'a1', n: 'Paper 1', sc: '62%' }]);
     expect((doc[MON]?.run as { ty?: string }).ty).toBe('paper');
+  });
+});
+
+describe('topics with spaced reviews (AR 44, minimal: 1, 3 and 7 days)', () => {
+  it('a plan’s topics are added and removed on its sheet, with Undo for a removal', () => {
+    let t = text(html('StudyPlanSheet', { id: 'p1' }));
+    expect(t).toContain('Topics');
+    expect(t).toContain('New topic');
+    expect(A.addTopic('p1', 'Contract law')).toBe(true);
+    expect(A.addTopic('p1', 'contract LAW')).toBe(false);
+    expect(A.addTopic('p1', 'Torts')).toBe(true);
+    expect(cfg().settings.topics).toEqual({ p1: ['Contract law', 'Torts'] });
+    t = text(html('StudyPlanSheet', { id: 'p1' }));
+    expect(t).toContain('Contract law');
+    expect(html('StudyPlanSheet', { id: 'p1' })).toContain('aria-label="Remove Torts"');
+    A.removeTopic('p1', 'Torts');
+    expect(cfg().settings.topics).toEqual({ p1: ['Contract law'] });
+    // A new plan has no topics yet: they come once it is added.
+    expect(text(html('StudyPlanSheet', { id: null }))).not.toContain('New topic');
+  });
+  it('Log time and the timer offer the plan’s topics; the session keeps its topic', () => {
+    setNow(MON, '12:00');
+    expect(text(html('LogTimeSheet'))).not.toContain('Topic');
+    A.addTopic('p1', 'Contract law');
+    expect(text(html('LogTimeSheet'))).toContain('Topic');
+    expect(text(html('StudyMenuSheet'))).toContain('Topic');
+    expect(A.logStudy(30, '10:00', 'p1', undefined, { tp: 'Contract law' })).toBe(true);
+    expect(readDay(MON).extra?.[0]).toMatchObject({ tp: 'Contract law' });
+    A.startStudy(undefined, '', 'p1', undefined, { tp: 'Contract law', ty: 'recall' });
+    expect(readDay(MON).run).toMatchObject({ tp: 'Contract law', ty: 'recall' });
+    stopRun(MON, at(MON, '12:15'));
+    expect(readDay(MON).extra?.find((x) => x.mins === 15)).toMatchObject({ tp: 'Contract law', ty: 'recall' });
+  });
+  it('reviews come 1, 3 and 7 days after the first session, each done by a later session on or after its day', () => {
+    expect(nextReview([], MON)).toBeNull();
+    expect(nextReview([MON], MON)).toBe(D(1));
+    // Not done on the day: still due, never piled up.
+    expect(nextReview([MON], D(2))).toBe(D(1));
+    expect(nextReview([MON, D(1)], D(1))).toBe(D(3));
+    // Done late (day 5) covers the day-3 review; day 7 is next.
+    expect(nextReview([MON, D(1), D(5)], D(5))).toBe(D(7));
+    expect(nextReview([MON, D(1), D(3), D(7)], D(7))).toBeNull();
+  });
+  it('shown on the plan card only, at most 5, in words: today, tomorrow, or the day', () => {
+    A.addTopic('p1', 'Contract law');
+    A.addTopic('p1', 'Torts');
+    setNow(MON, '12:00');
+    A.logStudy(30, '10:00', 'p1', undefined, { tp: 'Contract law' });
+    setNow(D(1), '12:00');
+    setUi({ date: D(1) });
+    A.logStudy(30, '10:00', 'p1', undefined, { tp: 'Contract law' });
+    A.logStudy(30, '11:00', 'p1', undefined, { tp: 'Torts' });
+    expect(reviewsFor(PRACTICE, D(1))).toEqual([
+      { topic: 'Torts', due: D(2) },
+      { topic: 'Contract law', due: D(3) },
+    ]);
+    const t = text(html('Study'));
+    expect(t).toContain('Torts · Review tomorrow');
+    expect(t).toContain('Contract law · Review on Thu');
+    setNow(D(3), '09:00');
+    setUi({ date: D(3) });
+    expect(text(html('Study'))).toContain('Torts · Review today');
+    // Nothing on a paused plan.
+    A.pauseStudyPlan('p1', true);
+    expect(text(html('Study'))).not.toContain('Review');
+  });
+  it('cleaning keeps topics and a session’s topic, and drops junk', () => {
+    const c = cleanCfg({ settings: { topics: { p1: ['A', 'a', ' B ', 7, ''], 'bad id!': ['C'] } } });
+    expect(c.settings.topics).toEqual({ p1: ['A', 'B'] });
+    const doc = cleanDoc('m-2026-11', {
+      t: 1,
+      data: {
+        [MON]: { t: { s: { m: 30, k: 'study', l: 'Study', tp: 'Torts' } }, run: { at: at(MON, '12:00'), tp: 5 } },
+      },
+    }).data as Record<string, { t?: Record<string, { tp?: string }>; run?: { tp?: unknown } }>;
+    expect(doc[MON]?.t?.s?.tp).toBe('Torts');
+    expect(doc[MON]?.run?.tp).toBeUndefined();
   });
 });

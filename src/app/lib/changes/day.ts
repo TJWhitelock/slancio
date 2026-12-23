@@ -222,7 +222,7 @@ export function startRun(
   now: number,
   id?: string,
   sub?: string,
-  o: { p?: string; pom?: boolean; pl?: PomLen; ty?: StudyType } = {},
+  o: { p?: string; pom?: boolean; pl?: PomLen; ty?: StudyType; tp?: string } = {},
 ): boolean {
   if (readDay(day).run) return false;
   const run: NonNullable<ReturnType<typeof readDay>['run']> = { at: now };
@@ -232,6 +232,7 @@ export function startRun(
   if (o.pom) run.pom = 1;
   if (o.pom && (o.pl === 15 || o.pl === 45)) run.pl = o.pl;
   if (o.ty) run.ty = o.ty;
+  if (o.tp?.trim()) run.tp = o.tp.trim().slice(0, 40);
   // Started for study already logged (ticked, or done): the timer's time is added to it, never put in its place.
   const rec = readDay(day);
   if (id && (rec.t?.[id]?.k === 'study' || (rec.extra ?? []).some((x) => x.id === id && x.done))) run.had = 1;
@@ -268,6 +269,7 @@ export function stopRun(day: string, now: number): number | null {
   if (run.sub) ses.sub = run.sub;
   if (run.had) ses.had = true;
   if (run.ty) ses.ty = run.ty;
+  if (run.tp) ses.tp = run.tp;
   return logSession(day, ses, true) ? m : null;
 }
 /** "Add 5 minutes" (study round two): the running timer's study part under way at `now` is PLUS_MIN (5) minutes longer. Only

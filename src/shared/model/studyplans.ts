@@ -348,6 +348,28 @@ export function cleanPapers(raw: unknown): Paper[] {
   return out;
 }
 
+/* ----- topics (study round two, 23 Dec) ----- */
+/** A plan's topics (AR 44, minimal): names, each once whatever its case, kept beside the plans (settings.topics), not
+ *  dated. A session can name one; reviews follow from those sessions (studyview.ts reviewsFor). */
+export type Topics = Record<string, string[]>;
+export const MAX_TOPICS = 30;
+export const MAX_TOPIC = 40;
+/** settings.topics, cleaned: sound plan ids, at most MAX_PLANS of them, MAX_TOPICS names each, each name once. */
+export function cleanTopics(raw: unknown): Topics {
+  const out: Topics = {};
+  if (!isObj(raw)) return out;
+  for (const [p, list] of Object.entries(raw).slice(0, MAX_PLANS * 2)) {
+    if (!cleanId(p) || !Array.isArray(list) || Object.keys(out).length >= MAX_PLANS) continue;
+    const names: string[] = [];
+    for (const x of list.slice(0, MAX_TOPICS * 2)) {
+      const n = typeof x === 'string' ? text(x, MAX_TOPIC) : '';
+      if (n && names.length < MAX_TOPICS && !names.some((y) => y.toLowerCase() === n.toLowerCase())) names.push(n);
+    }
+    if (names.length) out[p] = names;
+  }
+  return out;
+}
+
 /* ----- shades ----- */
 /** A shade not yet used by any plan (the first one when all are). */
 export function freeShade(plans: readonly StudyPlan[]): number {

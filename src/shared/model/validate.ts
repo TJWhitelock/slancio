@@ -15,7 +15,14 @@ import { cleanRewards } from './rewards.ts';
 import { cleanAnswers } from './trainer.ts';
 import { cleanLogs, cleanRoutes } from './cardio.ts';
 import { cleanExercise } from './exercise.ts';
-import { cleanExamPace, cleanPapers, cleanStoredPlans, cleanStudyMonth, isStudyType } from './studyplans.ts';
+import {
+  cleanExamPace,
+  cleanPapers,
+  cleanStoredPlans,
+  cleanStudyMonth,
+  cleanTopics,
+  isStudyType,
+} from './studyplans.ts';
 import { cleanDiet, cleanHas, cleanMealTimes, legacyDiet } from './diet.ts';
 import { cleanWork } from './work.ts';
 import { cleanPhysio, cleanPhysioTicks } from './physio.ts';
@@ -473,6 +480,9 @@ export function cleanCfg(raw: unknown): Cfg {
   const pace = cleanExamPace(s.examPace);
   if (Object.keys(pace).length) st.examPace = pace;
   else delete st.examPace;
+  const topics = cleanTopics(s.topics);
+  if (Object.keys(topics).length) st.topics = topics;
+  else delete st.topics;
   // Phase L3: the work hours, when stored (absent: the weekly plan's own "Work" blocks are the work).
   const work = cleanWork(s.work);
   if (work) st.work = work;
@@ -658,6 +668,8 @@ export function cleanDay(raw: unknown): Day {
       if (ts && te) Object.assign(o.t[k], { s: ts, e: te });
       // Study round two: what kind of study it was.
       if (o.t[k].k === 'study' && isStudyType(x.ty)) o.t[k].ty = x.ty;
+      const tp = cleanSub(x.tp);
+      if (o.t[k].k === 'study' && tp) o.t[k].tp = tp;
     }
   }
   const ml = asObject(r.meals);
@@ -709,6 +721,8 @@ export function cleanDay(raw: unknown): Day {
       const p = cleanId(x.p);
       if (p && q.kind === 'study') q.p = p;
       if (q.kind === 'study' && isStudyType(x.ty)) q.ty = x.ty;
+      const tp = cleanSub(x.tp);
+      if (q.kind === 'study' && tp) q.tp = tp;
       return q;
     });
   }
@@ -742,6 +756,8 @@ export function cleanDay(raw: unknown): Day {
     if (run.pom === 1) o.run.pom = 1;
     if (run.pl === 15 || run.pl === 45) o.run.pl = run.pl;
     if (isStudyType(run.ty)) o.run.ty = run.ty;
+    const tp = cleanSub(run.tp);
+    if (tp) o.run.tp = tp;
     const plus = asList(run.plus, 24).filter(
       (x): x is number => Number.isInteger(x) && (x as number) >= 1 && (x as number) <= 1000,
     );

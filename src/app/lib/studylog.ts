@@ -24,8 +24,9 @@ export interface Session {
   id?: string;
   /** What it was started for already held study when it started: add to it, never replace it (L5 r2 #4). */
   had?: boolean;
-  /** Study round two: what kind of study it was, if said. */
+  /** Study round two: what kind of study it was, and its topic, if said. */
   ty?: StudyType;
+  tp?: string;
 }
 /** A planned study window on the day: a block of the weekly plan (not skipped), or study added to the day. */
 export interface Window {
@@ -140,7 +141,8 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
       fresh = !was || (!timed && ses.id === w.id && !ses.had),
       sub = ses.sub || was?.sub,
       plan = p ?? was?.p,
-      ty = ses.ty ?? was?.ty;
+      ty = ses.ty ?? was?.ty,
+      tp = ses.tp ?? was?.tp;
     if (fresh)
       t[w.id] = {
         m,
@@ -151,6 +153,7 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
         s: ses.s,
         e: ses.e,
         ...(ses.ty ? { ty: ses.ty } : {}),
+        ...(ses.tp ? { tp: ses.tp } : {}),
       };
     else if (timed && was?.s && was.e) {
       const [s, e] = widen(was.s, was.e, ses.s, ses.e),
@@ -165,6 +168,7 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
         s,
         e,
         ...(ty ? { ty } : {}),
+        ...(tp ? { tp } : {}),
       };
     } else if (was) {
       // A plain tick (the window, no times): never more than the window and the session together span, so the same
@@ -178,6 +182,7 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
         ...(sub ? { sub } : {}),
         ...(plan ? { p: plan } : {}),
         ...(ty ? { ty } : {}),
+        ...(tp ? { tp } : {}),
       };
     }
     return { day, to: 'block', id: w.id };
@@ -201,6 +206,7 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
     if (ses.sub) x.sub = ses.sub;
     if (p) x.p = p;
     if (ses.ty) x.ty = ses.ty;
+    if (ses.tp) x.tp = ses.tp;
     return { day, to: 'extra', id: x.id };
   }
   if ((day.extra ?? []).length >= MAX_EXTRA) return null;
@@ -216,6 +222,7 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
     ...(ses.sub ? { sub: ses.sub } : {}),
     ...(p ? { p } : {}),
     ...(ses.ty ? { ty: ses.ty } : {}),
+    ...(ses.tp ? { tp: ses.tp } : {}),
   });
   return { day, to: 'session', id };
 }

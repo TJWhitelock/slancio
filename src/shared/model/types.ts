@@ -4,7 +4,7 @@ import type { HomeKit, Level } from './library.ts';
 import type { FoodPrefs } from './foodprefs.ts';
 import type { Allergen, Diet, MealPrefs } from './prefs.ts';
 import type { Rewards } from './rewards.ts';
-import type { ExamPaces, Paper, StudyPlan, StudyType } from './studyplans.ts';
+import type { ExamPaces, Paper, StudyPlan, StudyType, Topics } from './studyplans.ts';
 import type { FoodTag } from './diet.ts';
 import type { Tint } from './tint.ts';
 
@@ -211,6 +211,8 @@ export interface Settings extends Record<NumSetting, number> {
   /** Study round two (format 34): each exam's hours needed and extra time, by plan and exam (studyplans.ts ExamPace).
    *  Not dated: only today's pace sentence reads them. */
   examPace?: ExamPaces;
+  /** Study round two (format 34): each plan's topics, by plan id (studyplans.ts Topics). Not dated. */
+  topics?: Topics;
   /** Phase L6: the diet type (Vegetarian, Vegan, Pescatarian, Anything). Dated: a change applies from today. Plans from
    *  before it are Vegetarian (Vegan where that was the answer), as the built-in ideas were. */
   diet: Diet;
@@ -381,8 +383,9 @@ export interface Extra {
   sub?: string;
   /** For study (Phase L5): the study plan it counts for. None: the day's first plan. */
   p?: string;
-  /** Study round two (format 34): what kind of study it was, if said. */
+  /** Study round two (format 34): what kind of study it was, and its plan's topic, if said. */
   ty?: StudyType;
+  tp?: string;
 }
 export interface SetLog {
   w?: number | null;
@@ -447,8 +450,9 @@ export interface Tick {
   p?: string;
   s?: string;
   e?: string;
-  /** Study round two (format 34): what kind of study it was, if said. */
+  /** Study round two (format 34): what kind of study it was, and its plan's topic, if said. */
   ty?: StudyType;
+  tp?: string;
 }
 /** A study session timer that is running: when it started (ms since 1970), the study block it is for, the subject. */
 export interface Run {
@@ -462,8 +466,9 @@ export interface Run {
    *  (a part's number once for each 5 minutes). */
   pl?: 15 | 45;
   plus?: number[];
-  /** What kind of study the session is, picked before it started. */
+  /** What kind of study the session is, and its topic, picked before it started. */
   ty?: StudyType;
+  tp?: string;
   /** The block or extra it was started for already held study when it started (L5 r2 #4): it is added to, never
    *  replaced. */
   had?: 1;

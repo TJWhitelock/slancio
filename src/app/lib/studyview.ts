@@ -3,7 +3,18 @@
 // Each plan's progress is shown in the unit its person chose (owner, 9 Dec 22:32): a DAILY plan against today's minutes
 // ("0 of 30 min today"), a WEEKLY plan against the week's ("55 min of 5 h this week"). What is left is only ever
 // counted against that target, never against a block (owner, 10 Dec 15:18).
-import { addD, diffD, DN, earlier, fmtS, hm, today as todayNow, wkStart } from '../../shared/model/dates.ts';
+import {
+  addD,
+  dayName,
+  diffD,
+  DN,
+  dow,
+  earlier,
+  fmtS,
+  hm,
+  today as todayNow,
+  wkStart,
+} from '../../shared/model/dates.ts';
 import {
   examLabel,
   monthOf,
@@ -26,7 +37,7 @@ import { range } from './studylog.ts';
 import { EXAM_DAY_FROM, pausedOn, timeline, weekStats } from './dated.ts';
 import { EXAM_QUIET_DAYS } from '../../shared/model/goals.ts';
 import type { Item } from './today.ts';
-import { cfg, readDay } from './docs.ts';
+import { allDays, cfg, readDay } from './docs.ts';
 import { shortHm } from './words.ts';
 
 /** The shades' names, for the colour choice (styles.css .sh0 to .sh5 draw them, light and dark). */
@@ -300,3 +311,49 @@ export function defaultPlan(t = todayNow()): string {
 }
 /** Monday of this week, for Plan week's address. */
 export const thisWeek = (t = todayNow()): string => wkStart(t);
+
+/* ----- topic reviews (study round two, AR 44 minimal) ----- */
+/** The review steps after a topic's first session, in days. */
+export const REVIEW_DAYS = [1, 3, 7] as const;
+/** When a topic is next due for review, from the days it was studied (YYYY-MM-DD, any order) up to `t`: 1, 3 and 7 days
+ *  after the first, each done by a later session on or after its day. A review not done stays due; null when there
+ *  is none (never studied, or all three done). */
+export function nextReview(days: readonly string[], t: string): string | null {
+  const on = [...new Set(days.filter((d) => d <= t))].sort(),
+    first = on[0];
+  if (!first) return null;
+  let prev = first;
+  for (const r of REVIEW_DAYS) {
+    const due = addD(first, r),
+      hit = on.find((d) => d > prev && d >= due);
+    if (!hit) return due;
+    prev = hit;
+  }
+  return null;
+}
+/** A plan's topics due for review, soonest first, at most 5 (AR 44): shown on its card only, never pushed. */
+export function reviewsFor(p: StudyPlan, t = todayNow()): { topic: string; due: string }[] {
+  const topics = cfg().settings.topics?.[p.id] ?? [];
+  if (!topics.length) return [];
+  const days = new Map<string, string[]>(topics.map((x) => [x, []])),
+    add = (d: string, tp: string | undefined, plan: string): void => {
+      if (tp && plan === p.id) days.get(tp)?.push(d);
+    };
+  for (const d of allDays()) {
+    if (d > t) continue;
+    const r = readDay(d),
+      plans = plansOn(d);
+    for (const [id, x] of Object.entries(r.t ?? {})) if (x.k === 'study') add(d, x.tp, planOfTick(d, id, x, plans));
+    for (const e of r.extra ?? []) if (e.done && e.kind === 'study') add(d, e.tp, planOfExtra(d, e, plans));
+  }
+  return topics
+    .map((topic) => ({ topic, due: nextReview(days.get(topic) ?? [], t) ?? '' }))
+    .filter((x) => x.due)
+    .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))
+    .slice(0, 5);
+}
+/** "Review today", "Review tomorrow", "Review on Thu": a review is never more than 6 days off. */
+export function reviewText(due: string, t = todayNow()): string {
+  const n = diffD(due, t);
+  return n <= 0 ? 'Review today' : n === 1 ? 'Review tomorrow' : `Review on ${dayName(dow(due))}`;
+}
