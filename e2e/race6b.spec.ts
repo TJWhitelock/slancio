@@ -101,10 +101,11 @@ test('Train for something: one grouped What for list, then a 100 km ride with a 
   const s = sheet(page),
     what = s.getByRole('radiogroup', { name: 'What for' });
   await expect(what).toContainText(
-    'Run5k10kHalf marathonMarathonRide50 km ride100 km ride160 km ridePool swim1500 m swim3.8 km swim',
+    'Run5k10kHalf marathonMarathonRide50 km ride100 km ride160 km ridePool swim1500 m swim3.8 km swimRow2 km row',
   );
   for (const r of await what.getByRole('radio').all()) await expect(r).toHaveAttribute('aria-checked', 'false');
-  await expect(what.getByRole('radio')).toHaveCount(9);
+  // Cardio extras (23 Dec): a 2 km row too.
+  await expect(what.getByRole('radio')).toHaveCount(10);
   await big(what);
   await settle(page);
   await s.screenshot({ path: `${SHOTS}/01-what-for.png` });
