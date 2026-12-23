@@ -1880,11 +1880,14 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .rcnut[open] summary{margin-bottom:var(--s3)}
 /* Ingredients and steps: tap to tick, the amount first. */
 .rctick{display:flex;align-items:flex-start;gap:var(--s3);width:100%;min-height:var(--tap);padding:var(--s2) 0;border:0;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
-.rcbox{flex:none;display:grid;place-items:center;width:24px;height:24px;margin-top:1px;border:1.5px solid var(--ink-3);border-radius:7px;font-size:var(--t-cap);font-weight:700;color:var(--ink2)}
+.rcbox{flex:none;display:grid;place-items:center;width:max(24px,1.5em);height:max(24px,1.5em);margin-top:1px;border:1.5px solid var(--ink-3);border-radius:7px;font-size:var(--t-cap);font-weight:700;color:var(--ink2)}
 .rcbox svg{width:16px;height:16px}
 [aria-checked="true"]>.rcbox{background:var(--good);border-color:var(--good);color:var(--on-good)}
 .rcamt{flex:0 1 38%;min-width:4.5em;overflow-wrap:break-word}
 .rctick .what{flex:1;min-width:0;overflow-wrap:break-word}
+/* Narrow (320 px, large text): the name goes under the amount rather than squeezing beside it. */
+.rcing{container-type:inline-size}
+@container (max-width:20em){.rcing .rctick{flex-wrap:wrap;row-gap:0}.rcing .rcamt{flex:1 1 0}.rcing .rctick .what{flex-basis:100%;padding-inline-start:calc(max(24px,1.5em) + var(--s3))}}
 .rcing .row.done .rctick>:not(.rcbox){color:var(--ink2);text-decoration:line-through}
 .rcmhead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--s1) var(--s3)}
 .rcmhead small{color:var(--ink2)}
