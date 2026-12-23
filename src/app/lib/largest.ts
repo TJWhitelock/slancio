@@ -61,7 +61,7 @@ export function largestSeen(): Seen {
 export function noteLargest(body: SearchBody, a: SearchAnswer): void {
   const f = body.filters,
     aim = body.aim;
-  if (body.q || f.readyIn || f.nutrients?.length || f.equipment || f.keeps?.length || f.diet) return;
+  if (body.q || f.readyIn || f.nutrients?.length || f.equipment || f.keeps?.length || f.diet || f.fuel) return;
   if (aim.by === 'none' || body.moderateDg !== undefined || body.moderate) return;
   // The list's own switches (its Filters, 23 Dec), when they differ from Settings › Nutrition's, size it differently.
   const sw = switchesNow();

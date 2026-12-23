@@ -13,6 +13,7 @@
 // All the sums are on whole numbers (kcal, tenths of a gram, hundredths of a gram), half up unless a cap says otherwise.
 
 import type { Allergen, Diet } from '../model/prefs.ts';
+import type { Cuisine, Family } from './browse.ts';
 import { choose, known, NEAR } from './scale.ts';
 import type {
   ChoiceReason,
@@ -237,6 +238,12 @@ export interface Filters {
   keeps?: KeepsFilter[];
   /** Diet, narrowing within the diet in Settings (UX review, 23 Dec): it never widens it. */
   diet?: DietFilter;
+  /** Any of these cuisines (browse.ts; an empty list narrows nothing). */
+  cuisines?: Cuisine[];
+  /** This dish family. */
+  family?: Family;
+  /** Before training: only recipes with a pre-training band. */
+  fuel?: boolean;
 }
 /** The diets the list narrows to. */
 export const DIET_FILTERS = ['vegetarian', 'vegan'] as const;
@@ -267,9 +274,11 @@ export function dietAllows(
   return DIET_ALLOWS[diet].includes(row.diet) && !row.allergens.some((a) => avoid.includes(a as Allergen));
 }
 
-/** The row-level filters (meal, Ready in, Equipment, Keeps, Diet). */
+/** The row-level filters (meal, Ready in, Equipment, Keeps, Diet, and the browsing ones: a recipe imported before
+ *  tool version 14 has no cuisine, family or band, so it never matches one of those). */
 export function rowMatches(
-  row: Pick<RecipeRow, 'meal' | 'minutes' | 'overnight' | 'equipment' | 'keeps'> & Partial<Pick<RecipeRow, 'diet'>>,
+  row: Pick<RecipeRow, 'meal' | 'minutes' | 'overnight' | 'equipment' | 'keeps'> &
+    Partial<Pick<RecipeRow, 'diet' | 'cuisine' | 'family' | 'fuel'>>,
   f: Filters,
 ): boolean {
   if (f.meal && row.meal !== f.meal) return false;
@@ -278,6 +287,9 @@ export function rowMatches(
   if (f.equipment && !row.equipment.every((e) => EQUIPMENT_ALLOWED[f.equipment as EquipmentFilter].includes(e)))
     return false;
   for (const k of f.keeps ?? []) if (!row.keeps.includes(KEEPS_MAP[k])) return false;
+  if (f.cuisines?.length && !(row.cuisine && f.cuisines.includes(row.cuisine))) return false;
+  if (f.family && row.family !== f.family) return false;
+  if (f.fuel && !row.fuel) return false;
   return true;
 }
 

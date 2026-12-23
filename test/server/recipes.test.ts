@@ -110,11 +110,12 @@ describe('status', () => {
     seed('imp-a', all());
     expect(JSON.parse((await call('/api/recipes/status', { jwt: alex })).text).live).toBe(false);
     sqlite.prepare("UPDATE recipe_live SET import_id = 'imp-a'").run();
-    // The made-up export is from tool 14: its recipes carry their "Also leave out" tags.
+    // The made-up export is from tool 14: its recipes carry their "Also leave out" tags, and two have a fuel band.
     expect(JSON.parse((await call('/api/recipes/status', { jwt: alex })).text)).toEqual({
       live: true,
       import_id: 'imp-a',
       tags: true,
+      fuel: true,
     });
   });
   it('needs a sign-in, like every other route', async () => {
@@ -600,6 +601,57 @@ describe('search: what it finds', () => {
     expect(j(await search({ ...body, offset: 2000 })).rows).toEqual([]);
     for (const offset of [-1, 1.5, 2001, '20', null])
       expect((await search({ ...body, offset })).status, String(offset)).toBe(400);
+  });
+  it('filters by cuisines, dish family and Before training, counted as filters, across meals', async () => {
+    seed('imp-a', all(), true);
+    const codes = async (filters: Record<string, unknown>) => {
+      const o = j(await search({ ...BASIC, filters }));
+      return { codes: o.rows.map((r) => r.code).sort(), out: o.left_out.filters };
+    };
+    expect(await codes({ meal: 'dinner', cuisines: ['italian', 'indian'] })).toEqual({
+      codes: ['t-count-01', 't-salty-01'],
+      out: 5,
+    });
+    expect((await codes({ meal: 'dinner', family: 'stir-fry' })).codes).toEqual(['t-words-01']);
+    expect((await codes({ meal: 'dinner', fuel: true })).codes).toEqual(['t-yield-01']);
+    expect((await codes({ meal: 'snack', fuel: true })).codes).toEqual([FUEL_SNACK]);
+    expect((await codes({ fuel: true })).codes).toEqual([FUEL_SNACK, 't-yield-01']);
+    // Off is the same as not given.
+    expect((await codes({ meal: 'dinner', fuel: false })).codes).toEqual((await codes({ meal: 'dinner' })).codes);
+    // An import from before tool 14 (no browsing fields): nothing matches a browsing filter.
+    seed(
+      'imp-b',
+      ENTRIES.map((e) => {
+        const { cuisine: _c, family: _f, fuel: _u, ...row } = e.row;
+        return { e: { ...e, row: row as RecipeRow } };
+      }),
+      true,
+    );
+    expect((await codes({ fuel: true })).codes).toEqual([]);
+    for (const bad of [
+      { cuisines: ['martian'] },
+      { cuisines: ['thai', 'thai'] },
+      { cuisines: 'thai' },
+      { family: 'casserole' },
+      { family: ['pasta'] },
+      { fuel: 'snack-1-3h' },
+      { fuel: 1 },
+    ])
+      expect((await search({ ...BASIC, filters: bad })).status, JSON.stringify(bad)).toBe(400);
+  });
+  it("a pre-training recipe's row says its band and its carbohydrate for your portion; others say neither", async () => {
+    seed('imp-a', all(), true);
+    const o = JSON.parse(
+      (await search({ ...BASIC, aim: { by: 'kcal', value: 200 }, filters: { meal: 'snack' } })).text,
+    ) as {
+      rows: { code: string; fuel?: string; carbs?: number | null; pct: number }[];
+    };
+    const fuel = o.rows.find((r) => r.code === FUEL_SNACK),
+      other = o.rows.find((r) => r.code === 't-rule2-01');
+    const picked = pickSize(sizesOf(FUEL_SNACK), { by: 'kcal', value: 200 }, { saltCg: 200, satFatDg: null });
+    expect(fuel).toMatchObject({ fuel: 'snack-1-3h', carbs: picked?.size.nutrition.carbohydrate.value });
+    expect(other).not.toHaveProperty('fuel');
+    expect(other).not.toHaveProperty('carbs');
   });
   it('searches names as plain text: % and _ are not wildcards, and quotes are just letters', async () => {
     seed(

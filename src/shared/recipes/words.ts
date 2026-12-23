@@ -44,6 +44,10 @@ export const FILTER_WORDS = {
   freezes: 'Freezes',
   packedLunch: 'Packed lunch',
   always: 'Your diet and allergies always apply.',
+  training: 'Training',
+  beforeTraining: 'Before training',
+  /** Under Before training, and under the list while it is on (research and owner, 23 Dec): facts, no claim. */
+  beforeTrainingLine: 'Before training: mostly carbohydrate, low in fat and fibre.',
 } as const;
 
 /** The Recipes list (P4): its search, the line over the rows, the notes under them, and its states. */

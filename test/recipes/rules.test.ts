@@ -299,7 +299,8 @@ describe('ranking without Moderate protein', () => {
 describe('filters', () => {
   const row = (
     r: Partial<RecipeRow>,
-  ): Pick<RecipeRow, 'meal' | 'minutes' | 'overnight' | 'equipment' | 'keeps'> & Partial<Pick<RecipeRow, 'diet'>> => ({
+  ): Pick<RecipeRow, 'meal' | 'minutes' | 'overnight' | 'equipment' | 'keeps'> &
+    Partial<Pick<RecipeRow, 'diet' | 'cuisine' | 'family' | 'fuel'>> => ({
     meal: 'dinner',
     minutes: 25,
     overnight: false,
@@ -326,6 +327,22 @@ describe('filters', () => {
     expect(d('vegetarian')).toEqual([true, false]);
     expect(d('vegan')).toEqual([true, true]);
     expect(rowMatches(row({ diet: 'meat' }), {})).toBe(true);
+  });
+
+  it('cuisines, dish family and Before training (a fuel band); a recipe imported without them never matches one', () => {
+    const r = row({ cuisine: 'italian', family: 'pasta', fuel: null });
+    expect(rowMatches(r, { cuisines: ['italian', 'thai'] })).toBe(true);
+    expect(rowMatches(r, { cuisines: ['thai'] })).toBe(false);
+    expect(rowMatches(r, { cuisines: [] })).toBe(true);
+    expect(rowMatches(r, { family: 'pasta' })).toBe(true);
+    expect(rowMatches(r, { family: 'curry' })).toBe(false);
+    expect(rowMatches(r, { fuel: true })).toBe(false);
+    expect(rowMatches(row({ fuel: 'snack-1-3h', family: 'pre-training' }), { fuel: true })).toBe(true);
+    expect(rowMatches(row({ fuel: 'meal-3-4h' }), { fuel: true, family: 'pasta' })).toBe(false);
+    // An older import: no fields at all.
+    for (const f of [{ cuisines: ['italian' as const] }, { family: 'pasta' as const }, { fuel: true as const }])
+      expect(rowMatches(row({}), f)).toBe(false);
+    expect(rowMatches(row({}), {})).toBe(true);
   });
 
   it('Microwave only and No-cook both allow a kettle; No-cook a blender too, so shakes count', () => {

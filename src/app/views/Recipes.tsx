@@ -1,5 +1,6 @@
 // Nutrition → Recipes (P4, 21 Dec 2026; the approved mockup, screen 1; the cookbook pass, UX review 23 Dec): a search
-// box, the meal, quick chips (30 min, Vegetarian, Vegan, No-cook, Freezes) beside Filters, the other filters on as chips,
+// box, the meal, quick chips (30 min, Vegetarian, Vegan, No-cook, Freezes, and Before training once the live recipes
+// have one) beside Filters, the other filters on as chips,
 // and the recipes sized for your portion of the meal: "25 min · 610 kcal · 38 g protein · Vegan" (calories off: no kcal). Its
 // states: loading, offline (with Try again), nothing matches, diet and allergies leaving out most, and a figure not
 // known. Opened from the Nutrition tab's book icon (food rework PR 3), which shows only once an import is live. A row opens the recipe's
@@ -7,6 +8,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { DIET_NAME } from '../../shared/model/diet.ts';
 import { FOOD_SWITCHES } from '../../shared/model/foodprefs.ts';
+import { FUEL } from '../../shared/recipes/browse.ts';
 import type { DietFilter, NutrientFilter } from '../../shared/recipes/rules.ts';
 import {
   FILTER_WORDS,
@@ -50,6 +52,7 @@ import {
 } from '../lib/recipes.ts';
 import { noteLargest } from '../lib/largest.ts';
 import { fetchRecipe, rememberRecipe, shownRecipe } from '../lib/recipepage.ts';
+import { fuelLive } from '../lib/recipestatus.ts';
 import { keptRecipe } from '../lib/recipestore.ts';
 import { go, openRecipe, openSheet } from '../lib/ui.ts';
 
@@ -75,7 +78,7 @@ interface Quick {
   on: boolean;
   flip: () => ListFilters;
 }
-function quickOf(f: ListFilters, diets: readonly DietFilter[]): Quick[] {
+function quickOf(f: ListFilters, diets: readonly DietFilter[], fuel = fuelLive()): Quick[] {
   return [
     {
       key: 'q-30',
@@ -104,6 +107,17 @@ function quickOf(f: ListFilters, diets: readonly DietFilter[]): Quick[] {
         keeps: f.keeps.includes('freezes') ? f.keeps.filter((k) => k !== 'freezes') : [...f.keeps, 'freezes'],
       }),
     },
+    // Before training (23 Dec): only once the live import has a pre-training recipe.
+    ...(fuel
+      ? [
+          {
+            key: 'q-fuel',
+            text: FILTER_WORDS.beforeTraining,
+            on: f.fuel,
+            flip: () => ({ ...f, fuel: !f.fuel }),
+          },
+        ]
+      : []),
   ];
 }
 const QUICK_READY = 30;
@@ -379,6 +393,7 @@ export function RecipesPage(): ReactNode {
                           ))}
                         </small>
                         {r.over_moderate ? <small>{LINE_MODERATE}</small> : null}
+                        {r.fuel ? <small>{FUEL[r.fuel].name}</small> : null}
                       </span>
                       <ChevronRight />
                     </button>
@@ -386,6 +401,7 @@ export function RecipesPage(): ReactNode {
                 ))}
               </ul>
               {cappedLine(a) ? <small className="foot">{cappedLine(a)}</small> : null}
+              {body.filters.fuel ? <small className="foot">{FILTER_WORDS.beforeTrainingLine}</small> : null}
               <small className="foot">
                 {asWritten ? LIST_WORDS.footerAsWritten : LIST_WORDS.footer(MEAL_WORDS[meal])}
               </small>

@@ -33,9 +33,11 @@ function seed(id: string, list: Tagged[]): void {
     'INSERT INTO recipes (import_id, code, meal, diet, name, summary, body, sizes, sizes_nofloor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
   );
   for (const { e, tags } of list) {
-    // No tags given: as an import from before tool 14 wrote it, with none.
-    const { tags: _row, ...untagged } = e.row,
+    // No tags given: as an import from before tool 14 wrote it, with none (and no browsing fields).
+    const { tags: _row, ...tagged } = e.row,
       { tags: _body, ...page } = e.body as typeof e.body & { tags?: string[] };
+    const { cuisine: _c, family: _f, fuel: _u, ...older } = tagged;
+    const untagged = tags ? tagged : older;
     const r: RecipeRow & { tags?: string[] } = { ...untagged, ...(tags ? { tags } : {}) };
     const b = { ...page, ...(tags ? { tags } : {}) };
     ins.run(id, r.code, r.meal, r.diet, r.name, JSON.stringify(r), JSON.stringify(b), JSON.stringify(e.sizes), null);
@@ -93,12 +95,36 @@ describe('status', () => {
     });
     seed(
       'imp-b',
-      DINNERS.map((e, i) => ({ e, tags: i === 0 ? ['pork'] : [] })),
+      DINNERS.map((e, i) => ({ e: { ...e, row: { ...e.row, fuel: null } }, tags: i === 0 ? ['pork'] : [] })),
     );
     expect(JSON.parse((await call('/api/recipes/status', { jwt: alex })).text)).toEqual({
       live: true,
       import_id: 'imp-b',
       tags: true,
+    });
+  });
+});
+
+describe('status: Before training', () => {
+  it('says the import has pre-training recipes only once one of the live recipes has a band', async () => {
+    seed(
+      'imp-a',
+      ENTRIES.map((e) => ({ e: { ...e, row: { ...e.row, fuel: null } }, tags: e.row.tags })),
+    );
+    expect(JSON.parse((await call('/api/recipes/status', { jwt: alex })).text)).toEqual({
+      live: true,
+      import_id: 'imp-a',
+      tags: true,
+    });
+    seed(
+      'imp-b',
+      ENTRIES.map((e) => ({ e, tags: e.row.tags })),
+    );
+    expect(JSON.parse((await call('/api/recipes/status', { jwt: alex })).text)).toEqual({
+      live: true,
+      import_id: 'imp-b',
+      tags: true,
+      fuel: true,
     });
   });
 });

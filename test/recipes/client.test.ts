@@ -23,6 +23,7 @@ import {
   searchBody,
   searchRecipes,
 } from '../../src/app/lib/recipes.ts';
+import { loadRecipeStatus } from '../../src/app/lib/recipestatus.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
 import { useDocs } from '../fixtures.ts';
 
@@ -163,6 +164,22 @@ describe('what the search asks for', () => {
     expect(filterCount(clearedFilters('dinner'))).toBe(0);
     expect(JSON.stringify(cfg_())).toBe(before);
   });
+  it('Before training asks for recipes with a pre-training band only once the live import has one, and counts as a filter', async () => {
+    her();
+    const status = async (j: Record<string, unknown>) => {
+      vi.stubGlobal('fetch', async () => Response.json(j));
+      await loadRecipeStatus(true);
+    };
+    await status({ live: true, import_id: 'i', tags: true });
+    expect(searchBody(dinner({ fuel: true }), '').filters).toEqual({ meal: 'dinner' });
+    expect(filterCount(dinner({ fuel: true }))).toBe(0);
+    await status({ live: true, import_id: 'i', tags: true, fuel: true });
+    expect(searchBody(dinner({ fuel: true }), '').filters).toEqual({ meal: 'dinner', fuel: true });
+    expect(searchBody(dinner(), '').filters).toEqual({ meal: 'dinner' });
+    expect(filterCount(dinner({ fuel: true }))).toBe(1);
+    expect(clearedFilters('dinner').fuel).toBe(false);
+    await status({ live: true, import_id: 'i' });
+  });
   it('the meal to start on follows the time of day, among the meals offered', () => {
     expect(defaultMeal(8, ['breakfast', 'lunch', 'dinner', 'snack'])).toBe('breakfast');
     expect(defaultMeal(12, ['breakfast', 'lunch', 'dinner'])).toBe('lunch');
@@ -199,6 +216,8 @@ describe('the answer and its words', () => {
     over_moderate: false,
     reason: 'sized',
     diet: null,
+    fuel: null,
+    carbs: null,
     ...r,
   });
   it('anything it doesn’t expect is dropped', () => {
@@ -212,6 +231,27 @@ describe('the answer and its words', () => {
     });
     expect(a?.rows).toHaveLength(1);
     expect(a?.rows[0]).toEqual(row());
+  });
+  it('a pre-training row: its band and its carbohydrate for your portion, "35 g carbs" after protein', () => {
+    const a = parseAnswer({
+      rows: [
+        { ...row(), fuel: 'snack-1-3h', carbs: 35.4 },
+        { ...row(), fuel: 'nonsense', carbs: -1 },
+      ],
+    });
+    expect(a?.rows.map((r) => [r.fuel, r.carbs])).toEqual([
+      ['snack-1-3h', 35.4],
+      [null, null],
+    ]);
+    const fuel = row({ fuel: 'snack-1-3h', carbs: 35.4, diet: 'vegan' });
+    expect(rowParts(fuel, true).map((p) => p.t)).toEqual(['25 min', '610 kcal', '38 g protein', '35 g carbs', 'Vegan']);
+    expect(rowParts(row({ fuel: 'snack-1-3h', carbs: null }), false)).toEqual([
+      { t: '25 min' },
+      { t: '38 g protein' },
+      { t: 'carbs not known', unknown: true },
+    ]);
+    // Any other row: no carbs.
+    expect(rowParts(row({ carbs: 50 }), true).map((p) => p.t)).toEqual(['25 min', '610 kcal', '38 g protein']);
   });
   it('a row: "25 min · 610 kcal · 38 g protein · Vegan"; calories off leaves out kcal; a figure not known says so', () => {
     expect(rowParts(row(), true).map((p) => p.t)).toEqual(['25 min', '610 kcal', '38 g protein']);

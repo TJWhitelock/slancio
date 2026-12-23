@@ -77,6 +77,8 @@ const row = (r: Partial<ListRow>): ListRow => ({
   over_moderate: false,
   reason: 'up:max',
   diet: null,
+  fuel: null,
+  carbs: null,
   ...r,
 });
 const answer = (rs: ListRow[]): SearchAnswer => ({

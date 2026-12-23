@@ -25,6 +25,7 @@ import {
   saltCapCg,
   satFatCapDg,
 } from '../../shared/recipes/rules.ts';
+import { FUEL_KEYS, type Fuel } from '../../shared/recipes/browse.ts';
 import {
   MEALS,
   type Meal,
@@ -39,6 +40,7 @@ import { cfg } from './docs.ts';
 import { emit } from './events.ts';
 import { leaveOutNow, moderateShare, switchesNow, timesNow } from './foodprefs.ts';
 import type { RecipeData } from './recipepage.ts';
+import { fuelLive } from './recipestatus.ts';
 import { DEFAULT_WINDOWS, type MainMeal, type MealWindow, mealAnchor } from './mealtimes.ts';
 import { lsPut, RECENT, readJson } from './storage.ts';
 import { account } from './sync.ts';
@@ -63,6 +65,8 @@ export interface ListFilters {
   /** The three switches for this list only (owner, 23 Dec): what differs from Settings › Nutrition, which they start
    *  from and never change. */
   sw: Partial<FoodSwitches>;
+  /** Before training: recipes with a pre-training band only (offered once the live import has one). */
+  fuel: boolean;
 }
 /** No filters: the switches as Settings has them, or as given (Clear: all off). */
 export const noFilters = (meal: Meal, sw: Partial<FoodSwitches> = {}): ListFilters => ({
@@ -73,6 +77,7 @@ export const noFilters = (meal: Meal, sw: Partial<FoodSwitches> = {}): ListFilte
   keeps: [],
   diet: null,
   sw: { ...sw },
+  fuel: false,
 });
 /** Clear: every filter off, the switches too (for this list). */
 export const clearedFilters = (meal: Meal): ListFilters =>
@@ -91,6 +96,7 @@ export const filterCount = (f: ListFilters, base: FoodSwitches = switchesNow()):
     (f.equipment ? 1 : 0) +
     f.keeps.length +
     (f.diet ? 1 : 0) +
+    (f.fuel && fuelLive() ? 1 : 0) +
     (sw.lowerSatFat ? 1 : 0) +
     (sw.lessSalt ? 1 : 0) +
     (sw.moderateProtein ? 1 : 0)
@@ -178,6 +184,8 @@ export interface SearchBody {
     equipment?: EquipmentFilter;
     keeps?: KeepsFilter[];
     diet?: DietFilter;
+    /** Before training, only while the live import has a pre-training recipe. */
+    fuel?: true;
   };
   /** "Also leave out" (Settings › Nutrition), only when something is ticked. */
   leaveOut?: LeaveOut[];
@@ -197,6 +205,7 @@ export function searchBody(f: ListFilters, q: string, sw: FoodSwitches = listSwi
   if (f.equipment) filters.equipment = f.equipment;
   if (f.keeps.length) filters.keeps = [...f.keeps];
   if (f.diet && dietNarrows(dietNow(cfg()), f.diet)) filters.diet = f.diet;
+  if (f.fuel && fuelLive()) filters.fuel = true;
   return {
     diet: dietNow(cfg()),
     allergens: answersNow(cfg()).allergens,
@@ -232,6 +241,10 @@ export interface ListRow {
   over_moderate: boolean;
   /** Why this size was picked (the Worker's reason): 'up:max' is the largest size, as the aim is bigger. */
   reason: string;
+  /** A pre-training recipe's band, else null. */
+  fuel: Fuel | null;
+  /** Its carbohydrate for your portion, in grams (null when not known, or not a pre-training recipe). */
+  carbs: number | null;
 }
 export interface SearchAnswer {
   rows: ListRow[];
@@ -261,6 +274,8 @@ function parseRow(v: unknown): ListRow | null {
     unknown_of: Array.isArray(v.unknown_of) ? NUTRIENTS.filter((n) => (v.unknown_of as unknown[]).includes(n)) : [],
     over_moderate: v.over_moderate === true,
     reason: typeof v.reason === 'string' ? v.reason.slice(0, 40) : '',
+    fuel: FUEL_KEYS.includes(v.fuel as Fuel) ? (v.fuel as Fuel) : null,
+    carbs: FUEL_KEYS.includes(v.fuel as Fuel) ? figure(v.carbs) : null,
   };
 }
 /** The Worker's answer, checked: rows it can't read are dropped. Null when it isn't a search answer at all. */
@@ -311,6 +326,8 @@ export function rowParts(r: ListRow, kcalOn: boolean): { t: string; unknown?: tr
   const out: { t: string; unknown?: true }[] = [{ t: `${r.minutes} min${r.overnight ? ` ${LINE_OVERNIGHT}` : ''}` }];
   if (kcalOn) out.push(r.kcal === null ? no('kcal') : { t: `${r.kcal} kcal` });
   out.push(r.protein === null ? no('protein') : { t: `${Math.round(r.protein)} g protein` });
+  // A pre-training recipe: its carbohydrate too (Before training, 23 Dec).
+  if (r.fuel) out.push(r.carbs === null ? no('carbohydrate') : { t: `${Math.round(r.carbs)} g carbs` });
   for (const k of r.unknown_of)
     if (k !== 'kcal' && k !== 'protein' && (FILTER_NUTRIENTS as readonly string[]).includes(k))
       out.push(no(k as FilterNutrient));

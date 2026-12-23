@@ -1,8 +1,9 @@
 // The cookbook at scale (23 Dec 2026): an export from the kitchen's tool version 14 carries "Also leave out" tags on
 // every recipe, so once it is imported the ticks under Diet in Settings › Nutrition are offered, and a tick narrows the
-// Recipes list. The made-up export (test/recipes/export) goes through the real import script into the local server's
-// throwaway database; the status call and the search are the real Worker's. The clock is pinned (a Wednesday at 18:10:
-// dinner). Made-up people and recipes only.
+// Recipes list; with a pre-training recipe live, Before training is offered on the list and in Filters, and those rows
+// show their band and carbohydrate. The made-up export (test/recipes/export) goes through the real import script into
+// the local server's throwaway database; the status call and the search are the real Worker's. The clock is pinned (a
+// Wednesday at 18:10: dinner). Made-up people and recipes only.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -102,4 +103,74 @@ test('a tool 14 import offers the Also leave out ticks, and Onion and garlic nar
     'Test bowl, wording for kilograms, litres, whole packs and handfuls',
   ]);
   await page.screenshot({ path: 'test-results/cb/2-list-no-onion-garlic.png', fullPage: true });
+});
+
+test('Before training: a quick chip and a Filters choice once the import has a pre-training recipe; its rows show carbs', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, 'cbscalefuel@example.com');
+  await page.goto('/#diet');
+  await app(page).locator('.topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
+  await expect(rows(page).first()).toBeVisible();
+  await app(page).getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Snack' }).click();
+  await expect(rows(page)).toHaveCount(2);
+  const chip = app(page).locator('.rcchips').getByRole('button', { name: 'Before training', exact: true });
+  await expect(chip).toHaveAttribute('aria-pressed', 'false');
+  // The pre-training snack says its band in any list, with its carbohydrate.
+  const fuelRow = rows(page).filter({ hasText: 'Test bowl, before training' });
+  await expect(fuelRow).toContainText('Before training · 1 to 3 hours');
+  await expect(fuelRow.locator('small').first()).toHaveText(
+    /^\d+ min · \d+ kcal · \d+ g protein · \d+ g carbs · Vegan$/,
+  );
+  await chip.click();
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+  await expect(rows(page)).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Filters · 1' })).toBeVisible();
+  await expect(page.getByText('Before training: mostly carbohydrate, low in fat and fibre.')).toBeVisible();
+  const box = await chip.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await page.screenshot({ path: 'test-results/cb/3-before-training-list.png', fullPage: true });
+  // Dinner, still Before training: the dinner with the 3 to 4 hour band.
+  await app(page).getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Dinner' }).click();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).first()).toContainText('Before training · 3 to 4 hours');
+  // In Filters: its own choice, with the same line; Clear takes it off.
+  await page.getByRole('button', { name: 'Filters · 1' }).click();
+  const sheet = page.locator('#sheet');
+  const pick = sheet.getByRole('button', { name: 'Before training', exact: true });
+  await expect(pick).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForFunction(() => document.getAnimations().every((x) => x.playState !== 'running'));
+  // To the sheet's end, past the Show button's bar, for the picture.
+  await sheet.evaluate((root) => {
+    for (const el of [root, ...root.querySelectorAll('*')])
+      if (el.scrollHeight > el.clientHeight + 4 && getComputedStyle(el).overflowY !== 'visible') el.scrollTop = 1e6;
+  });
+  await expect(sheet.getByText('Before training: mostly carbohydrate, low in fat and fibre.')).toBeVisible();
+  await page.screenshot({ path: 'test-results/cb/4-before-training-filters.png' });
+  await sheet.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(pick).toHaveAttribute('aria-pressed', 'false');
+  // Nothing of it on Today.
+  await page.goto('/');
+  await expect(page.locator('#tabs')).toBeVisible();
+  await expect(app(page).getByText(/Before training/)).toHaveCount(0);
+});
+
+test('Before training is not offered while no live recipe has a band', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, 'cbscalenofuel@example.com');
+  await page.route('**/api/recipes/status', (r) =>
+    r.fulfill({ json: { live: true, import_id: 'made-up', tags: true } }),
+  );
+  await page.reload();
+  await page.goto('/#diet');
+  await app(page).locator('.topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
+  await expect(rows(page).first()).toBeVisible();
+  await expect(app(page).locator('.rcchips').getByRole('button', { name: 'Before training' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  await expect(page.locator('#sheet').getByRole('heading', { name: 'Filters' })).toBeVisible();
+  await expect(page.locator('#sheet').getByText('Before training')).toHaveCount(0);
 });

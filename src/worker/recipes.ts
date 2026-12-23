@@ -3,15 +3,17 @@
 // the same statement, so an import going live in between never mixes two imports in one answer.
 //
 //   GET  /api/recipes/status   { live, import_id }: the app shows the Recipes row only once an import is live; with
-//        tags: true once the live import's recipes carry their "Also leave out" tags (the ticks are offered from then).
+//        tags: true once the live import's recipes carry their "Also leave out" tags (the ticks are offered from then),
+//        and fuel: true once one of them is for before training (the Before training filter is offered from then).
 //   POST /api/recipes/search   a JSON body (so the search text is never in an address or a log), at most 4 KB:
 //        diet and allergens (required, always on), the meal's aim, its salt and saturated-fat caps (the app works them
 //        out from the Meal preferences switches), whether Moderate protein is on and its share, Lower saturated
 //        fat, words to look for (each in the name or an ingredient's name, in any order), and the filters (Diet among
-//        them narrows within the diet always on, and what it leaves out is counted as a filter). Each recipe gets the size nearest the aim within the caps (the
-//        shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to 50 recipes (with
-//        `offset`, a page of 20 from it), how many matched, and how many diet, allergies, the caps and the filters
-//        left out.
+//        them narrows within the diet always on, and what it leaves out is counted as a filter; cuisines, family and
+//        Before training, fuel: true, from tool version 14's browsing fields). Each recipe gets the size nearest the
+//        aim within the caps (the shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to
+//        50 recipes (with `offset`, a page of 20 from it), how many matched, and how many diet, allergies, the caps
+//        and the filters left out.
 //        Among near-equal fits (rules.ts rank), recipes not in `seen` (codes opened on the phone, at most 50) come
 //        first, then the signed-in person's own stable order, so the same few codes don't always lead (23 Dec).
 //        "Also leave out" (leaveOut: pork, beef, alcohol, allium; 23 Dec) leaves out a recipe whose tags name a tick,
@@ -50,6 +52,7 @@ import {
   SALT_SIZE_MAX_CG,
   sizeMatches,
 } from '../shared/recipes/rules.ts';
+import { CUISINE_KEYS, FAMILY_KEYS } from '../shared/recipes/browse.ts';
 import { fromSlim, isSlim } from '../shared/recipes/slim.ts';
 import { MEALS, NUTRIENTS, type RecipeRow, type Sizes } from '../shared/recipes/types.ts';
 import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse } from './api.ts';
@@ -117,7 +120,7 @@ const SEARCH_KEYS = [
   'seen',
   'offset',
 ];
-const FILTER_KEYS = ['meal', 'readyIn', 'nutrients', 'equipment', 'keeps', 'diet'];
+const FILTER_KEYS = ['meal', 'readyIn', 'nutrients', 'equipment', 'keeps', 'diet', 'cuisines', 'family', 'fuel'];
 const DIETS = Object.keys(DIET_ALLOWS) as Diet[];
 
 function parseAim(v: unknown): MealAim | null {
@@ -175,6 +178,18 @@ function parseFilters(v: unknown): Filters | null {
   if (own(v, 'diet')) {
     if (!inList(v.diet, DIET_FILTERS)) return null;
     f.diet = v.diet;
+  }
+  if (own(v, 'cuisines')) {
+    if (!setOf(v.cuisines, CUISINE_KEYS)) return null;
+    f.cuisines = v.cuisines;
+  }
+  if (own(v, 'family')) {
+    if (!inList(v.family, FAMILY_KEYS)) return null;
+    f.family = v.family;
+  }
+  if (own(v, 'fuel')) {
+    if (typeof v.fuel !== 'boolean') return null;
+    if (v.fuel) f.fuel = true;
   }
   if (own(v, 'nutrients')) {
     if (!Array.isArray(v.nutrients) || v.nutrients.length > NUTRIENTS.length) return null;
@@ -305,6 +320,8 @@ function listRow(row: RecipeRow, p: Picked, unknown: boolean, overModerate: bool
     // Which filtered figures are not known (an ingredient with no UK food data), for the list to say so.
     unknown_of: unknownOf,
     over_moderate: overModerate,
+    // A pre-training recipe: its band, and its carbohydrate for your portion (null when not known).
+    ...(row.fuel ? { fuel: row.fuel, carbs: s.nutrition.carbohydrate.value } : {}),
   };
 }
 
@@ -445,7 +462,23 @@ async function status(db: Db, user: string): Promise<ApiResult> {
       )
       .bind()
       .first<{ one: number }>()) !== null;
-  return { res: json(200, { live: id !== null, import_id: id, ...(tagged ? { tags: true } : {}) }) };
+  // Whether any live recipe is for before training (a fuel band): the Before training filter is offered from then.
+  const fuel =
+    id !== null &&
+    (await db
+      .prepare(
+        `SELECT 1 AS one FROM recipes r ${LIVE} WHERE json_valid(r.summary) AND json_type(r.summary, '$.fuel') = 'text' LIMIT 1`,
+      )
+      .bind()
+      .first<{ one: number }>()) !== null;
+  return {
+    res: json(200, {
+      live: id !== null,
+      import_id: id,
+      ...(tagged ? { tags: true } : {}),
+      ...(fuel ? { fuel: true } : {}),
+    }),
+  };
 }
 
 async function one(db: Db, user: string, code: string): Promise<ApiResult> {

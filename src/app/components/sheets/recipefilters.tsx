@@ -1,6 +1,7 @@
 // The Recipes list's Filters sheet (P4, 21 Dec 2026; the approved mockup, screen 2; the cookbook pass, 23 Dec): Ready in;
 // Diet (Vegetarian, Vegan: only those that narrow the diet in Settings); at least or at most of each nutrient for your
-// portion; Equipment (Microwave only, No-cook) and Keeps (Freezes, Packed lunch); the three switches, for this list only
+// portion; Equipment (Microwave only, No-cook) and Keeps (Freezes, Packed lunch); Before training (once the live
+// recipes have one); the three switches, for this list only
 // (they start from Settings › Nutrition and never change it); and diet and allergies, shown when there are any, always
 // on and not switchable here. The meal is on the list itself. Nothing applies until "Show N", which says how many
 // recipes it will show; Cancel leaves everything as it was. Clear takes the filters off, the switches too.
@@ -10,6 +11,7 @@ import { FOOD_SWITCHES } from '../../../shared/model/foodprefs.ts';
 import { mealsOffered, type NutrientFilter } from '../../../shared/recipes/rules.ts';
 import { FILTER_WORDS, LIST_WORDS, MEAL_WORDS, NUTRIENT_WORDS, SWITCH_WORDS } from '../../../shared/recipes/words.ts';
 import { timesNow } from '../../lib/foodprefs.ts';
+import { fuelLive } from '../../lib/recipestatus.ts';
 import {
   aimNow,
   clearedFilters,
@@ -205,6 +207,22 @@ export function RecipeFiltersSheet(): ReactNode {
           </button>
         ))}
       </div>
+      {fuelLive() ? (
+        <>
+          <h3>{FILTER_WORDS.training}</h3>
+          <div className="chips tap">
+            <button
+              type="button"
+              className={`chip${d.fuel ? ' on' : ''}`}
+              aria-pressed={d.fuel}
+              onClick={() => setD((x) => ({ ...x, fuel: !x.fuel }))}
+            >
+              {FILTER_WORDS.beforeTraining}
+            </button>
+          </div>
+          <small>{FILTER_WORDS.beforeTrainingLine}</small>
+        </>
+      ) : null}
       <div className="list">
         {FOOD_SWITCHES.map((k) => (
           <Switch
