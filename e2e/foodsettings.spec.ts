@@ -85,15 +85,7 @@ test('Track macros, recipes live: one page with every diet setting, in order; ch
   const page = await open(browser, baseURL, 'foodseta@example.com', { food: 'mfp', live: true });
   await nutrition(page);
   await expect(app(page).getByRole('switch', { name: 'Less salt' })).toBeVisible();
-  expect(await headings(page)).toEqual([
-    'Diet',
-    'Allergies',
-    'Meals a day',
-    'Targets',
-    'Protein',
-    'Worth watching',
-    'Recipes',
-  ]);
+  expect(await headings(page)).toEqual(['Diet', 'Allergies', 'Meals a day', 'Targets', 'Worth watching', 'Recipes']);
   await expect(app(page)).not.toContainText(STEERS_NOTHING);
   await expect(app(page)).not.toContainText('at each meal or snack');
   await expect(app(page).getByRole('button', { name: 'Meals', exact: true })).toHaveCount(0);

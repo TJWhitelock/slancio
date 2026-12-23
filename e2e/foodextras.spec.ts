@@ -131,7 +131,7 @@ test('today’s weight 2 kg from the calculator’s: offered, never applied; Use
   await expect(page.locator('#eh-o')).toBeVisible();
   // Nothing changed by itself: the targets are still 2,000 kcal and 120 g.
   await expect(page.locator('.eathero')).toContainText('of 120 g');
-  await expect(page.locator('.eathero')).toContainText('of 2000 kcal');
+  await expect(page.locator('.eathero')).toContainText('of 2,000 kcal');
   await tapsAndWidth(page, offer);
   // Use it: the calories and protein it named, with Undo, which puts them back.
   await offer.getByRole('button', { name: 'Use it' }).click();
