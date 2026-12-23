@@ -325,3 +325,11 @@ describe('P12: Trends with nothing logged', () => {
     }
   });
 });
+
+describe('P16, P17: Exercise settings words', () => {
+  it('no "Blocks come with a dated training goal" footnote with no blocks', () => {
+    useDocs();
+    setUi({ settings: true, morePage: 'workouts' });
+    expect(html('More')).not.toContain('Blocks come with');
+  });
+});

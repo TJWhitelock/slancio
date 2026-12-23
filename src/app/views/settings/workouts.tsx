@@ -17,7 +17,10 @@ export function Workouts(): ReactNode {
     keys = Object.keys(c.workouts),
     edW = c.workouts[ui.editingWorkout] ? ui.editingWorkout : (keys[0] ?? ''),
     kit = kitNow();
-  const w = c.workouts[edW];
+  const w = c.workouts[edW],
+    blocks = blockRanges()
+      .map((r, i) => `Block ${i + 1} is ${weeksText(r)}.`)
+      .join(' ');
   return (
     <>
       <NavBar title="Workouts" />
@@ -75,12 +78,9 @@ export function Workouts(): ReactNode {
           </li>
         </ul>
       </section>
-      <small className="foot">
-        {/* Training's dated goal names the blocks (r1b #3); with no end date there are none. */}
-        {blockRanges()
-          .map((r, i) => `Block ${i + 1} is ${weeksText(r)}.`)
-          .join(' ') || 'Blocks come with a dated training goal (Your programme, How long it runs).'}
-      </small>
+      {/* Training's dated goal names the blocks (r1b #3); with no end date there are none, and nothing is said
+          (readiness P16). */}
+      {blocks ? <small className="foot">{blocks}</small> : null}
     </>
   );
 }
