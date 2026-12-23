@@ -347,7 +347,8 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
       cardio = own && monCal ? { ...own, ...monCal } : own,
       start = dates[a] as string,
       end = dates[b] as string;
-    if (a > 0) changed = start;
+    // Not in the week the plan was made (readiness R6): the days before it had no plan to change.
+    if (a > 0 && plans[a - 1]) changed = start;
     if (p && cardio) {
       const w = weekPlan({
           plan: cardio,

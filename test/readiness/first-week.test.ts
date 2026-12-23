@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as F from '../../src/app/lib/flow.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { liftPlan, weekPlan } from '../../src/app/lib/dated.ts';
+import { cardioWeekOf } from '../../src/app/lib/exercise.ts';
 import { endFlow, setNumSetting } from '../../src/app/lib/changes/plan.ts';
 import { useDocs } from '../fixtures.ts';
 
@@ -78,5 +79,14 @@ describe('B1. a new plan’s first week counts its workouts', () => {
     setNumSetting('lifts', '4');
     expect(cfg().settings.lifts).toBe(4);
     expect(weekPlan(FRI).settings.lifts).toBe(3);
+  });
+});
+
+describe('R6. a cardio plan made this week is not “changed”', () => {
+  it('no “Your plan changed on …” in the week it was made', async () => {
+    await newPlan(runs);
+    const w = cardioWeekOf(WED);
+    expect(w).not.toBeNull();
+    expect(w?.changed).toBeUndefined();
   });
 });
