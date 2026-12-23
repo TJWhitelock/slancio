@@ -9,8 +9,9 @@
 // What it does, in order:
 //  1. Checks the whole file (src/shared/recipes/exportcheck.ts): any problem refuses the whole file, and nothing at all
 //     is written. So is a recipe whose statement would be over D1's 100 KB, or whose code is a route name.
-//  2. Makes the tables if they aren't there (the same statements as the Worker, src/worker/recipesdb.ts), and removes
-//     what an earlier import that stopped partway left behind (never live, so nobody can be reading it).
+//  2. Makes the tables if they aren't there, or adds the columns an older table lacks (the same statements as the
+//     Worker, src/worker/recipesdb.ts), and removes what an earlier import that stopped partway left behind (never
+//     live, so nobody can be reading it).
 //  3. Writes every recipe under a new import id, 'loading', one statement per recipe. If any write fails, it removes
 //     what it wrote and stops: the live recipes are unchanged.
 //  4. Marks the import 'ready' only if every recipe is there, then makes it live with one UPDATE of the one-row
@@ -24,7 +25,8 @@
 // into the SQL as a quoted literal (sqlText): the import's own data, checked first, never anything typed by a person.
 import { closeSync, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import { checkExport, type ExportEntry } from '../src/shared/recipes/exportcheck.ts';
-import { RECIPE_TABLES } from '../src/worker/recipesdb.ts';
+import { slimSizes } from '../src/shared/recipes/slim.ts';
+import { addRecipeColumns, RECIPE_TABLES } from '../src/worker/recipesdb.ts';
 
 /** D1's largest SQL statement, in bytes. */
 export const STATEMENT_MAX_BYTES = 100_000;
@@ -60,7 +62,8 @@ function sqlValue(v: string | number | null): string {
 const list = (vs: readonly string[]): string => vs.map(sqlText).join(', ');
 
 /** The one statement that writes a recipe: its search row, page and sizes (and the sizes with no protein floor, when
- *  the export has them) as JSON, and the columns searched on. */
+ *  the export has them) as JSON, the same sizes cut down to what the search reads (slim.ts), and the columns searched
+ *  on. */
 export function recipeStatement(id: string, e: ExportEntry): string {
   const r = e.row;
   const values = [
@@ -73,8 +76,10 @@ export function recipeStatement(id: string, e: ExportEntry): string {
     JSON.stringify(e.body),
     JSON.stringify(e.sizes),
     e.sizes_nofloor ? JSON.stringify(e.sizes_nofloor) : null,
+    JSON.stringify(slimSizes(e.sizes)),
+    e.sizes_nofloor ? JSON.stringify(slimSizes(e.sizes_nofloor)) : null,
   ];
-  const sql = `INSERT INTO recipes (import_id, code, meal, diet, name, summary, body, sizes, sizes_nofloor) VALUES (${values.map(sqlValue).join(', ')})`;
+  const sql = `INSERT INTO recipes (import_id, code, meal, diet, name, summary, body, sizes, sizes_nofloor, slim, slim_nofloor) VALUES (${values.map(sqlValue).join(', ')})`;
   const bytes = Buffer.byteLength(sql);
   if (bytes > STATEMENT_MAX_BYTES)
     throw new ImportError(`${e.code}: its statement is ${bytes} bytes, over D1's 100 KB (${STATEMENT_MAX_BYTES})`);
@@ -98,6 +103,7 @@ async function liveId(exec: Exec): Promise<string | null> {
 }
 async function ensureTables(exec: Exec): Promise<void> {
   for (const sql of RECIPE_TABLES) await exec(sql);
+  await addRecipeColumns(exec);
 }
 /** Removes an import that never went live, and its recipes. */
 async function drop(exec: Exec, id: string): Promise<void> {

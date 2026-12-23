@@ -101,11 +101,11 @@ const CASES: [string, Record<string, unknown>][] = [
 ];
 
 /** Each case run `runs` times after a warm-up: the median Worker time (all but the database's) and the rows' bytes. */
-async function measure(n: number, runs = 15) {
+async function measure(n: number, runs = 31) {
   const t = timedDb();
   const out: { name: string; worker: number; decode: number; total: number; kb: number; matched: number }[] = [];
   for (const [name, body] of CASES) {
-    for (let i = 0; i < 3; i++) await search(t.db, body);
+    for (let i = 0; i < 20; i++) await search(t.db, body);
     const w: number[] = [],
       tot: number[] = [],
       dec: number[] = [];

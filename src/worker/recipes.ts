@@ -14,6 +14,8 @@
 //        "Also leave out" (leaveOut: pork, beef, alcohol, allium; 23 Dec) leaves out a recipe whose tags name a tick,
 //        and one with no tags while any tick is on; counted with allergies. None ticked: nothing changes.
 //        With Moderate protein the sizes are the ones with no protein floor (sizes_nofloor), when the import has them.
+//        The sizes are read cut down to what the search needs (slim, slim_nofloor: src/shared/recipes/slim.ts), with
+//        the search row in the one query; a recipe written before them (an older import) has its full sizes read.
 //        Moderate-protein recipes (the kitchen exports them with no protein floor: protein_floor_g 0 in the search row)
 //        are looked at only with Moderate protein on, and then they are the only snacks (owner, 22 Dec 2026), with the
 //        pre-training ones: a recipe with a fuel band is listed whichever way the switch is (owner, 23 Dec 2026).
@@ -45,6 +47,7 @@ import {
   SALT_SIZE_MAX_CG,
   sizeMatches,
 } from '../shared/recipes/rules.ts';
+import { fromSlim, isSlim } from '../shared/recipes/slim.ts';
 import { MEALS, NUTRIENTS, type RecipeRow, type Sizes } from '../shared/recipes/types.ts';
 import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse } from './api.ts';
 import { json } from './headers.ts';
@@ -315,10 +318,12 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     inDiet = `r.diet IN (${allowed.map(() => '?').join(', ')})`,
     // The diet first: the word search (which reads each ingredient list) only looks at what the diet test leaves.
     sql = (cond: string): string => `${LIVE} WHERE ${[cond, ...where].join(' AND ')}`;
+  // Each recipe's slim sizes come with its search row (slim.ts): a few hundred bytes, read only for what is left.
+  const slimCol = s.moderateDg !== null ? 'COALESCE(r.slim_nofloor, r.slim)' : 'r.slim';
   const { results } = await db
-    .prepare(`SELECT r.import_id, r.code, r.summary FROM recipes r ${sql(inDiet)}`)
+    .prepare(`SELECT r.import_id, r.code, r.summary, ${slimCol} AS slim FROM recipes r ${sql(inDiet)}`)
     .bind(...allowed, ...values)
-    .all<{ import_id: string; code: string; summary: string }>();
+    .all<{ import_id: string; code: string; summary: string; slim: string | null }>();
   const importId = results[0]?.import_id ?? (await liveId(db));
   if (importId === null) return { res: json(200, { live: false, import_id: null, rows: [], matched: 0, left_out }) };
   const outOfDiet = await db
@@ -328,19 +333,23 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
   left_out.diet = Number(outOfDiet?.n ?? 0);
 
   const rowFilters: Filters = { ...s.filters, meal: undefined };
-  const rows = new Map<string, RecipeRow>();
+  const rows = new Map<string, RecipeRow>(),
+    sizes = new Map<string, Sizes>();
   for (const r of results) {
     const row = parse<RecipeRow>(r.summary);
     if (!row) continue;
     if (!allowed.includes(row.diet)) left_out.diet++;
     else if (!dietAllows(row, s.diet, s.allergens) || !leaveOutAllows(row.tags, s.leaveOut)) left_out.allergens++;
     else if (!rowMatches(row, rowFilters)) left_out.filters++;
-    else rows.set(r.code, row);
+    else {
+      rows.set(r.code, row);
+      const sl = r.slim === null ? null : parse<unknown>(r.slim);
+      if (isSlim(sl)) sizes.set(r.code, fromSlim(sl));
+    }
   }
 
-  // Only the sizes of what is left, from the same import.
-  const codes = [...rows.keys()],
-    sizes = new Map<string, Sizes>();
+  // The full sizes only of what is left with no slim sizes (written before them), from the same import.
+  const codes = [...rows.keys()].filter((c) => !sizes.has(c));
   for (let i = 0; i < codes.length; i += CHUNK) {
     const part = codes.slice(i, i + CHUNK);
     const got = await db

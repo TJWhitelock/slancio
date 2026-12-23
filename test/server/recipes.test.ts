@@ -9,7 +9,8 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkExport, type ExportEntry } from '../../src/shared/recipes/exportcheck.ts';
 import { pickModerate, pickSize, rank } from '../../src/shared/recipes/rules.ts';
 import type { RecipeRow, Sizes } from '../../src/shared/recipes/types.ts';
-import { _resetRecipeTablesForTest, RECIPE_TABLES } from '../../src/worker/recipesdb.ts';
+import { slimSizes } from '../../src/shared/recipes/slim.ts';
+import { _resetRecipeTablesForTest, RECIPE_COLUMNS, RECIPE_TABLES } from '../../src/worker/recipesdb.ts';
 import { likeWord, SEARCH_MAX_BYTES, SEARCH_ROWS } from '../../src/worker/recipes.ts';
 import { call, db, sqlite, setUpServerTests, token } from '../harness.ts';
 
@@ -630,6 +631,116 @@ describe('search: what it finds', () => {
         (x) => x.code,
       ),
     ).toEqual(['t-basic-01']);
+  });
+});
+
+/** The slim sizes the import writes beside the full ones (src/shared/recipes/slim.ts), for one import's recipes. */
+function addSlim(id: string): void {
+  const up = sqlite.prepare('UPDATE recipes SET slim = ?, slim_nofloor = ? WHERE import_id = ? AND code = ?');
+  for (const e of ENTRIES)
+    up.run(
+      JSON.stringify(slimSizes(e.sizes)),
+      e.sizes_nofloor ? JSON.stringify(slimSizes(e.sizes_nofloor)) : null,
+      id,
+      e.code,
+    );
+}
+/** The SQL the Worker runs during `f`. */
+async function sqlDuring(f: () => Promise<unknown>): Promise<string[]> {
+  const seen: string[] = [];
+  const prepare = db.prepare.bind(db);
+  const spy = vi.spyOn(db, 'prepare').mockImplementation((sql: string) => {
+    seen.push(sql);
+    return prepare(sql);
+  });
+  try {
+    await f();
+  } finally {
+    spy.mockRestore();
+  }
+  return seen;
+}
+const BODIES: Record<string, unknown>[] = [
+  BASIC,
+  { ...BASIC, aim: { by: 'kcal', value: 400 } },
+  { ...BASIC, aim: { by: 'kcal', value: 800 }, caps: { saltCg: 170, satFatDg: null } },
+  { ...BASIC, aim: { by: 'kcal', value: 300 }, caps: { saltCg: 200, satFatDg: 25 } },
+  { ...BASIC, aim: { by: 'protein', value: 30 }, lowerSatFat: true },
+  { ...BASIC, lowerSatFat: true },
+  { ...BASIC, aim: { by: 'kcal', value: 500 }, moderateDg: 260 },
+  { ...BASIC, aim: { by: 'kcal', value: 500 }, moderateDg: 100 },
+  { ...BASIC, moderate: true, aim: { by: 'kcal', value: 190 }, filters: { meal: 'snack' } },
+  {
+    ...BASIC,
+    aim: { by: 'kcal', value: 600 },
+    filters: {
+      meal: 'lunch',
+      nutrients: [
+        { key: 'salt', atMost: 1.5 },
+        { key: 'protein', atLeast: 20 },
+      ],
+    },
+  },
+  { ...BASIC, aim: { by: 'kcal', value: 300 }, filters: { nutrients: [{ key: 'protein', atLeast: 30 }] } },
+];
+
+describe('search: the slim sizes (1,000 recipes)', () => {
+  it('answers every search the same from the slim sizes as from the full sizes, and reads no full sizes', async () => {
+    seed('imp-a', all(), true);
+    const before: string[] = [];
+    for (const b of BODIES) before.push((await search(b)).text);
+    addSlim('imp-a');
+    for (const [i, b] of BODIES.entries()) {
+      let text = '';
+      const ran = await sqlDuring(async () => {
+        text = (await search(b)).text;
+      });
+      expect(JSON.parse(text), JSON.stringify(b)).toEqual(JSON.parse(before[i] as string));
+      expect(
+        ran.filter((q) => /\bsizes\b|sizes_nofloor/.test(q)),
+        JSON.stringify(b),
+      ).toEqual([]);
+    }
+  });
+  it('reads the full sizes only for a recipe written before the slim sizes (an older import), with the same answer', async () => {
+    seed('imp-a', all(), true);
+    const want = (await search(BODIES[1])).text;
+    addSlim('imp-a');
+    sqlite.prepare("UPDATE recipes SET slim = NULL, slim_nofloor = NULL WHERE code = 't-salty-01'").run();
+    let text = '';
+    const ran = await sqlDuring(async () => {
+      text = (await search(BODIES[1])).text;
+    });
+    expect(JSON.parse(text)).toEqual(JSON.parse(want));
+    const sizeReads = ran.filter((q) => /\bsizes\b/.test(q));
+    expect(sizeReads).toHaveLength(1);
+  });
+  it('a slim form it cannot read never fails the search: that recipe is read from its full sizes', async () => {
+    seed('imp-a', all(), true);
+    const want = (await search(BODIES[1])).text;
+    addSlim('imp-a');
+    sqlite.prepare("UPDATE recipes SET slim = '{not json' WHERE code = 't-basic-01'").run();
+    sqlite.prepare("UPDATE recipes SET slim = '{\"c\":1}' WHERE code = 't-count-01'").run();
+    const r = await search(BODIES[1]);
+    expect(r.status).toBe(200);
+    expect(JSON.parse(r.text)).toEqual(JSON.parse(want));
+  });
+  it('adds the slim columns to a recipes table made before them, on first use, keeping what it holds', async () => {
+    seed('imp-a', all(), true);
+    sqlite.exec(`CREATE TABLE recipes_old AS SELECT import_id, code, meal, diet, name, summary, body, sizes, sizes_nofloor FROM recipes;
+      DROP TABLE recipes; ALTER TABLE recipes_old RENAME TO recipes;`);
+    const cols = () => (sqlite.prepare('PRAGMA table_info(recipes)').all() as { name: string }[]).map((c) => c.name);
+    expect(cols()).not.toContain('slim');
+    _resetRecipeTablesForTest();
+    const o = j(await search(BASIC));
+    expect(o.rows.length).toBe(HIGH.length);
+    expect(cols()).toEqual(expect.arrayContaining([...RECIPE_COLUMNS]));
+    // A second instance finding them there already changes nothing.
+    _resetRecipeTablesForTest();
+    expect((await search(BASIC)).status).toBe(200);
+    sqlite.exec('DROP TABLE recipes');
+    for (const q of RECIPE_TABLES) sqlite.exec(q);
+    _resetRecipeTablesForTest();
   });
 });
 
