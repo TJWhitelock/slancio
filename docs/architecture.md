@@ -79,5 +79,9 @@ only then attests the package's provenance, so an attested package is always a t
 attestation and hands the package to Octopus Deploy, signing in with OpenID Connect so GitHub stores no Octopus key
 and no Cloudflare credential.
 Octopus deploys it to staging automatically and to production when promoted, running `scripts/octopus-deploy.sh`
-from inside the package on a fresh worker, with package install scripts turned off. Database ids are filled into a
+from inside the package on a fresh worker, with package install scripts turned off. Octopus starts it through
+`scripts/verify-provenance.sh`, which Octopus holds itself (a package can't vouch for itself): it looks up the
+package's attestation on GitHub, verifies it with a pinned GitHub CLI against the same rules (this repo,
+`release.yml`, `main`, a GitHub-hosted machine, and the repo's and owner's numeric ids), and only then unpacks that
+checked copy and runs the script inside. A package anything else put in Octopus's feed never runs. Database ids are filled into a
 git-ignored copy of `wrangler.jsonc` at deploy time (`scripts/deploy-config.ts`).

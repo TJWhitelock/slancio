@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Octopus Deploy's runbook "Import recipes" runs this to load the kitchen's recipes into one environment's database
 # (docs/recipes-import.md). It travels inside the release package, so the steps are reviewed in pull requests like any
-# other code, and Octopus only holds the settings.
+# other code, and Octopus only holds the settings. Octopus starts it through scripts/verify-provenance.sh, held in
+# Octopus itself, which first checks that the package was built and attested by release.yml on main.
 #
 # Octopus variables it reads, by name; the values live only in Octopus, each scoped to one environment:
 #   Slancio.Target              "staging" or "production"

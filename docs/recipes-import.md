@@ -11,6 +11,7 @@ content is committed (`test/server/no-recipe-content.test.ts`).
 |---|---|
 | `scripts/recipe-import.ts` | The import. `--check <file>` checks a file only (no database, no settings); `<file>` checks it, imports it and makes it live; `--switch-back` makes the previous import live again |
 | `scripts/octopus-recipe-import.sh` | The wrapper an Octopus Deploy runbook runs: it reads the settings and gives them to the import command alone |
+| `scripts/verify-provenance.sh` | Held in Octopus, not in the package: checks the `slancio` package was attested by `release.yml` on main, then runs the wrapper from that checked copy (also used for the deploy) |
 | `src/shared/recipes/exportcheck.ts` | The checks on the export file (`checkExport`) and the field lists |
 | `src/shared/recipes/scale.ts`, `render.ts` | The app's scaler and renderer, which the check runs again on every recipe |
 | `src/worker/recipesdb.ts` | The recipe tables, shared with the Worker so both make the same ones (also in `schema.sql`) |
