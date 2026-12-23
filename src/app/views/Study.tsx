@@ -175,7 +175,8 @@ function Plans(): ReactNode {
                   <small className="num">
                     {pace.need} h needed for {e.label}.
                   </small>
-                  <div className="btns">
+                  {/* Equal: stacked at full width, so none looks like the one to pick at any width or text size. */}
+                  <div className="btns col">
                     <button
                       type="button"
                       className="btn sm tonal"
@@ -190,13 +191,13 @@ function Plans(): ReactNode {
                       aria-haspopup="dialog"
                       onClick={() => openSheet({ k: 'studyExam', plan: c.plan.id, id: e.id })}
                     >
-                      Fewer hours
+                      Change hours needed
                     </button>
                     <button
                       type="button"
                       className="btn sm tonal"
                       aria-haspopup="dialog"
-                      onClick={() => openSheet({ k: 'studyExam', plan: c.plan.id, id: e.id })}
+                      onClick={() => openSheet({ k: 'studyExam', plan: c.plan.id, id: e.id, date: true })}
                     >
                       A later sitting
                     </button>

@@ -68,7 +68,8 @@ export type Sheet =
   | { k: 'plan' | 'exam' | 'subject' | 'calendar' }
   /** Phase L5: a study plan (null: a new one) and one of its exams (null: a new one, `plan` null: the first plan's). */
   | { k: 'studyPlan'; id: string | null }
-  | { k: 'studyExam'; plan: string | null; id: string | null }
+  /** `date`: open on the exam's date (Study's "A later sitting"). */
+  | { k: 'studyExam'; plan: string | null; id: string | null; date?: true }
   /** Study round two: a practice paper (`day` and `id` null: a new one). */
   | { k: 'paper'; day: string | null; id: string | null }
   /** Your week: copy a weekday's blocks to other days ("Copy to other days…"). */
