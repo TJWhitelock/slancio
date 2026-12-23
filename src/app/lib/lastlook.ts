@@ -135,5 +135,6 @@ export function weekRows(d: string, max = 3): DayRow[] {
   return [
     { at: '', label: [w.name, w.mins ? `about ${w.mins} min` : ''].filter(Boolean).join(' · '), cls: 's-train' },
     ...rows,
-  ].slice(0, max);
+    // The gym row besides the day's own (never one of them pushed off by it).
+  ];
 }

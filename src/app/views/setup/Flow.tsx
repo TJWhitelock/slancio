@@ -77,7 +77,24 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
       saveAndSee={F.fromLast(area) && at < ps.length - 1 ? () => tap(F.saveAndSee(area, d)) : undefined}
       saveLabel={F.fineFrom() ? 'Save' : undefined}
       foot={
-        F.canDrop() && at === 0 ? (
+        said?.q === 'replace' ? (
+          // Fine-tune from Settings would rebuild workouts the person changed: Cancel keeps them, Replace saves.
+          <div className="btns eq">
+            <button type="button" className="btn tonal" onClick={() => setSaid(null)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn tonal"
+              onClick={() => {
+                F.okReplace();
+                tap(F.saveAndSee(area, d));
+              }}
+            >
+              Replace
+            </button>
+          </div>
+        ) : F.canDrop() && at === 0 && !F.fineFrom() ? (
           <button type="button" className="btn text sm self-center" onClick={() => F.dropArea(area)}>
             {/* Fable's review S10 (mockup 1, "Gym or cardio"): it says the area can come back. */}
             Don’t plan {NAME[area]}. You can add it later in Settings.

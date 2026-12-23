@@ -8,12 +8,15 @@ import type { Activity } from '../../../shared/model/cardio.ts';
 import { RUN_ANSWERS, RUN_FOR, RUN_FOR_QUESTION, RUN_QUESTION } from '../../../shared/model/runwalk.ts';
 import * as F from '../../lib/flow.ts';
 import { AIM, DAY, type DayKind, SESSIONS, type Sessions } from '../../lib/setup.ts';
-import { aimsFor, holdFloor, noLossFor, noLossNow, noLossText } from '../../lib/noloss.ts';
+import { aimsFor, holdFloor, kcalRuleNow, noLossFor, noLossNow, noLossText } from '../../lib/noloss.ts';
+import { kcalCheck } from '../../lib/kcalfloor.ts';
+import { KcalAsk } from '../../components/KcalAsk.tsx';
+import { Num } from '../onboarding/fields.tsx';
 import { cfg } from '../../lib/docs.ts';
 import { ageNow } from '../../lib/born.ts';
 import { OLDER } from '../../../shared/model/trainer.ts';
 import { DayChips } from '../../components/DayChips.tsx';
-import { OptionList, RadioGrid } from '../../components/ui.tsx';
+import { OptionList, RadioGrid, RowBtn } from '../../components/ui.tsx';
 import { TickListField } from '../../components/pickers.tsx';
 import { CalcResult } from '../../components/CalcParts.tsx';
 import { Minus, Plus } from '../../components/icons.tsx';
@@ -144,7 +147,10 @@ export function quickLine(d: F.ExDraft): string {
 export function QuickWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   const id = useId(),
     avail = d.avail ?? [],
-    most = d.most ?? F.QUICK_MOST,
+    // No more than a split offers for the experience (3 for a new lifter).
+    top = F.quickMax(d),
+    most = Math.min(d.most ?? F.QUICK_MOST, top),
+    sets = F.sessionsIn(d),
     acts = d.cardioActs ?? [],
     more = d.cardioMore ?? [],
     line = quickLine(d);
@@ -169,9 +175,10 @@ export function QuickWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         value={most}
         step={1}
         min={1}
-        max={6}
+        max={top}
         onChange={(n) => set({ ...d, most: n })}
       />
+      {d.level === 'new' ? <small className="fhint">New lifters start with up to 3 a week.</small> : null}
       <div className="f">
         <span className="flab" id={`${id}c`}>
           Cardio you like (optional)
@@ -208,16 +215,28 @@ export function QuickWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         <span className="flab" id={`${id}s`}>
           Matches, team training or classes on set days?
         </span>
-        <RadioGrid
-          label="Matches, team training or classes on set days?"
-          className="seg tap"
-          items={[
-            { v: 'no' as const, l: 'No' },
-            { v: 'yes' as const, l: 'Yes, add them' },
-          ]}
-          value={F.sessionsIn(d) > 0 ? 'yes' : (d.cardioSet ?? 'no')}
-          onPick={(v) => set({ ...d, cardioSet: v })}
-        />
+        {sets ? (
+          // Sessions added: they are listed (and changed) on the next page, as the full pages do; no Yes or No here.
+          <div className="list group">
+            <RowBtn
+              title={`${sets} set ${sets === 1 ? 'session' : 'sessions'}`}
+              value="Change"
+              chevron
+              onClick={() => F.goPage('exercise', 'cardio-set')}
+            />
+          </div>
+        ) : (
+          <RadioGrid
+            label="Matches, team training or classes on set days?"
+            className="seg tap"
+            items={[
+              { v: 'no' as const, l: 'No' },
+              { v: 'yes' as const, l: 'Yes, add them' },
+            ]}
+            value={d.cardioSet ?? 'no'}
+            onPick={(v) => set({ ...d, cardioSet: v })}
+          />
+        )}
       </div>
     </>
   );
@@ -284,6 +303,57 @@ export function QuickFood({ d, set }: { d: F.DietDraft; set: SetDiet }): ReactNo
   );
 }
 
+/** Your targets under 18 or over 100 (the review, 23 Dec): the calculator isn't for those ages, so what the full pages
+ *  offer then: your own calories and protein (the calorie floors as everywhere), or No goal. */
+function OwnTargets({ d, set }: { d: F.DietDraft; set: SetDiet }): ReactNode {
+  return (
+    <>
+      <p className="m0 muted qlead">The calculator is for ages 18 to 100. Enter your own numbers, or choose No goal.</p>
+      <Grp>
+        <div data-q="targets">
+          <Seg
+            label="A daily goal for calories and protein"
+            wrap
+            items={[
+              { v: 'own' as const, l: 'I know my numbers' },
+              { v: 'none' as const, l: 'No goal' },
+            ]}
+            value={d.targets === 'own' || d.targets === 'none' ? d.targets : null}
+            onPick={(v) => set({ ...d, targets: v })}
+          />
+        </div>
+        {d.targets === 'own' ? (
+          <>
+            <div data-q="kcal">
+              <Num
+                label="Calories"
+                value={d.kcal ?? 0}
+                blank
+                onChange={(v) => set({ ...d, kcal: Math.round(v) })}
+                max={20000}
+                invalid={kcalCheck(d.kcal ?? 0, cfg().settings.sex, kcalRuleNow()) === 'stop' && (d.kcal ?? 0) >= 100}
+                describedBy="qt-kcal-floor"
+              />
+            </div>
+            <div data-q="protein">
+              <Num
+                label="Protein (g)"
+                value={d.protein ?? 0}
+                blank
+                onChange={(v) => set({ ...d, protein: Math.round(v) })}
+                max={1000}
+              />
+            </div>
+          </>
+        ) : null}
+      </Grp>
+      {d.targets === 'own' && d.kcal ? (
+        <KcalAsk kcal={d.kcal} ok={d.kcalOk} onOk={(n) => set({ ...d, kcalOk: n })} id="qt-kcal-floor" />
+      ) : null}
+    </>
+  );
+}
+
 /** "Your targets": height and weight, day to day (and exercise sessions only when Exercise isn't planned), the aim,
  *  and the targets as they are worked out. */
 export function QuickTargets({ d, set }: { d: F.DietDraft; set: SetDiet }): ReactNode {
@@ -291,6 +361,7 @@ export function QuickTargets({ d, set }: { d: F.DietDraft; set: SetDiet }): Reac
     held = noLossNow(),
     q = F.quickDiet(d),
     r = F.calcResult(q);
+  if (F.calcOutOfAge(d)) return <OwnTargets d={d} set={set} />;
   return (
     <>
       <Grp>

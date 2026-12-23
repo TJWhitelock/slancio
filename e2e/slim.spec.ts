@@ -1,12 +1,16 @@
 // The slim first run (owner, 23 Dec: "plan first, fine-tune later"): About you, what to plan, Exercise in two pages,
 // Nutrition in two, Your first week, then Today; the full pages as Fine-tune from Your first week and Settings; the
 // username and photo on Friends. Each test has its own made-up user; the clock is pinned (a Wednesday, 12:30).
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { aboutYou, openSettings, toTab } from './shell.ts';
 import { pickOption, pickTicks } from './pick.ts';
 
 const AT = new Date('2026-12-23T12:30:00');
 const SHOTS = 'test-results/slim';
+/** A picture to choose: the app's own icon. */
+const PNG = readFileSync(fileURLToPath(new URL('../public/icon-192.png', import.meta.url)));
 
 async function open(
   browser: Browser,
@@ -251,10 +255,18 @@ test('Friends: Your profile on first opening, the username suggested from the na
   await expect(sheet).toContainText('Name shown to friendsRobin Kerr');
   await page.evaluate(() => Promise.all(document.getAnimations().map((x) => x.finished)));
   await page.screenshot({ path: `${SHOTS}/8-friends-profile-390-dark.png` });
+  // "Add a photo" opens the picker (the words as well as the picture).
+  const chooser = page.waitForEvent('filechooser');
+  await sheet.locator('.profpic .textbtn').click();
+  await (await chooser).setFiles({ name: 'me.png', mimeType: 'image/png', buffer: PNG });
+  await expect(sheet.locator('.profpic .textbtn')).toHaveText('Change photo');
+  // The photo can't be saved (the server refuses it): the profile is saved, and the toast says the photo wasn't.
+  await page.route('**/api/social/pic', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
   await user.fill(`slimf${Date.now().toString(36).slice(-4)}`);
   await expect(sheet.locator('#sh-herr')).toHaveText('Available');
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet).toHaveCount(0);
+  await expect(page.locator('#toast')).toContainText('The photo wasn’t saved');
   await page.context().close();
 });
 

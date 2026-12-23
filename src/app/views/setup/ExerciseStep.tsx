@@ -357,12 +357,14 @@ function CardioPage({ page, d, set, advance }: { page: string; d: F.ExDraft; set
 /** "What cardio do you do, or want to do?" (mockup 9): pick any. */
 function CardioActs({ d, set }: { d: F.ExDraft; set: Set }): ReactNode {
   const acts = d.cardioActs ?? [],
-    more = d.cardioMore ?? [];
+    more = d.cardioMore ?? [],
+    // Walk left set-up's choices (23 Dec): shown only while a walk is planned, so it can be taken off.
+    walk = more.includes('walk') || !!d.cardioExtra?.some((x) => x.act === 'walk');
   return (
     <>
       <p className="m0 muted qlead">Pick any.</p>
       <div className="chips tap" role="group" aria-labelledby="fl-q" data-q="cardio-acts">
-        {ACTS.map((x) => {
+        {[...ACTS.slice(0, 4), ...(walk ? [{ v: 'walk' as const, l: 'Walk' }] : []), ...ACTS.slice(4)].map((x) => {
           const on = isMore(x.v) ? more.includes(x.v) : acts.includes(x.v);
           return (
             <button
@@ -432,7 +434,8 @@ function CardioSet({ d, set, advance }: { d: F.ExDraft; set: Set; advance: Set }
   return (
     <>
       <p className="m0 muted qlead">A club night, a class, parkrun, five-a-side.</p>
-      {n || d.cardioMore?.length ? null : (
+      {/* The slim first run asked it on Your week already (Yes brought this page): only the list here. */}
+      {n || d.cardioMore?.length || F.quickNow() ? null : (
         <div data-q="cardio-set">
           <OptionList
             items={[

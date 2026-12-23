@@ -43,7 +43,7 @@ import * as exCh from './changes/exercise.ts';
 import * as A from './actions.ts';
 import { areaOn, liftsNow as liftsOn, needsSetup, setupOf } from './areas.ts';
 import * as plan from './changes/plan.ts';
-import { exerciseOf } from '../../shared/model/exerciseplan.ts';
+import { chooseSplit, exerciseOf } from '../../shared/model/exerciseplan.ts';
 import {
   answersNow,
   setStepGoal as setUpSteps,
@@ -208,7 +208,36 @@ export function openArea(area: SetupArea, at: string = FIRST): void {
 export function fineTune(area: SetupArea): void {
   if (!areaOn(area) || needsSetup(area)) return;
   fineFromSettings = true;
+  replaceOk = false;
   openArea(area);
+}
+/** What Fine-tune says before it replaces workouts the person changed. */
+export const REPLACE_TEXT = 'This replaces the changes you made to your workouts.';
+/** "Replace" was chosen for this opening of Fine-tune. */
+let replaceOk = false;
+export function okReplace(): void {
+  replaceOk = true;
+}
+/** The workouts differ from what their split builds for the answers it was built from (an exercise swapped, taken out,
+ *  added or changed), or are the person's own split. */
+export function workoutsEdited(t = todayNow()): boolean {
+  const c = cfg(),
+    sp = exerciseOf(c).plan?.split;
+  if (!sp) return false;
+  if (sp.id === 'own') return true;
+  const r = chooseSplit(c, { ...sp }, t);
+  if (!r.ok) return false;
+  const items = (x: typeof c): unknown => x.order.map((k) => x.workouts[k]?.items ?? []);
+  return JSON.stringify(items(r.cfg)) !== JSON.stringify(items(c));
+}
+/** Saving Fine-tune (from Settings) would rebuild the workouts over the person's changes: a gym answer changed and the
+ *  workouts were changed, and Replace not chosen yet. */
+export function wouldReplace(area: SetupArea, d: unknown): boolean {
+  if (area !== 'exercise' || !fineFromSettings || editing !== area || replaceOk) return false;
+  const snap = snaps.exercise as ExDraft | undefined,
+    x = d as ExDraft;
+  if (!snap || !x.gym || alike(gymPart(snap), gymPart(x))) return false;
+  return workoutsEdited();
 }
 /** Fine-tune opened from Settings. */
 export const fineFrom = (): 'settings' | null => (fineFromSettings ? 'settings' : null);
@@ -267,6 +296,8 @@ function firstGap(area: SetupArea, d: unknown): Gap | null {
 function saveFrom(area: SetupArea, d: unknown): Gap | null {
   const g = firstGap(area, d);
   if (g) return g;
+  // Fine-tune from Settings would rebuild workouts the person changed: asked first (Cancel or Replace).
+  if (wouldReplace(area, d)) return { q: 'replace', label: '', problem: REPLACE_TEXT };
   const e = saveArea(area, d as AnyDraft);
   if (e) return { q: '', label: '', problem: e };
   delete pageAt[area];
@@ -404,6 +435,7 @@ export function _resetFlowForTest(): void {
   last = false;
   started = false;
   habitsAsk = false;
+  replaceOk = false;
   quickKept = new Set();
   endQuick();
   drafts = {};
@@ -834,8 +866,19 @@ function savedDraft(k: SetupArea): AnyDraft {
       protein: s.protein || null,
       weigh: f === 'custom' ? 'weekly' : f,
       weighDays: [...s.weighDays],
-      // The calculator's answers kept with the targets.
-      ...(s.calc ? { keep: true } : {}),
+      // The calculator's answers kept with the targets, and what it was worked out from (so the slim run's Your
+      // targets, opened again after a reload, keeps them).
+      ...(s.calc
+        ? {
+            keep: true,
+            height: s.calc.height,
+            weight: s.calc.weight,
+            day: s.calc.day,
+            sessions: s.calc.sessions,
+            aim: s.calc.aim,
+            ...(s.calc.pace ? { pace: s.calc.pace } : {}),
+          }
+        : {}),
     };
   }
   if (k === 'study')
@@ -973,7 +1016,15 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
       ...(o.cardioDays == null ? {} : { cardioDays: weekdaysOf(o.cardioDays) }),
       ...(o.cardioUsual == null ? {} : { cardioUsual: cleanUsual(o.cardioUsual) ?? {} }),
       cardioMins: oneOf(o.cardioMins, CARDIO_MINS),
-      cardioMore: Array.isArray(o.cardioMore) ? MORE_ACTS.filter((m) => (o.cardioMore as unknown[]).includes(m)) : [],
+      // Walk, which left set-up's choices (23 Dec), only while a walk is added.
+      cardioMore: Array.isArray(o.cardioMore)
+        ? MORE_ACTS.filter(
+            (m) =>
+              (o.cardioMore as unknown[]).includes(m) &&
+              (m !== 'walk' ||
+                (Array.isArray(o.cardioExtra) && o.cardioExtra.some((x) => (x as { act?: unknown })?.act === 'walk'))),
+          )
+        : [],
       cardioSet: oneOf(o.cardioSet, ['yes', 'no'] as const),
       stretch: oneOf(o.stretch, [0, 5, 10] as const),
       ...(o.avail == null ? {} : { avail: weekdaysOf(o.avail) }),
@@ -1206,7 +1257,8 @@ export function cardioGaps(page: CardioPage, d0: ExDraft): Gap[] {
       add('cardio-set', 'Sessions on set days', 'Choose whether you have sessions on set days');
     else if (!n && !more.length && d.cardioSet === 'yes')
       add('cardio-list', 'Your set sessions', 'Add a cardio session');
-    for (const m of more) if (!hasMore(d, m)) add('cardio-list', 'Your set sessions', ADD_YOUR[m]);
+    // Walk left set-up's choices (23 Dec): one picked before, with no walk added, never holds Next up.
+    for (const m of more) if (m !== 'walk' && !hasMore(d, m)) add('cardio-list', 'Your set sessions', ADD_YOUR[m]);
   }
   if (page === 'cardio-way') {
     if (!d.cardioWay) add('cardio-way', 'Suggest the rest', 'Choose how to plan your cardio');
@@ -1341,16 +1393,24 @@ export const quickSetPage = (d: ExDraft): boolean =>
  * cardio plan's starting easy minutes, with the run answer given inline, else your own week of set sessions.
  * Everything else as unanswered (no stretch step).
  */
+/** The most workouts a week a split offers for the experience (as suggested() picks it): 3 for a new lifter (Full
+ *  body 3 above three days), 6 otherwise. "Workouts a week, at most" goes no higher. */
+export function quickMax(d: Pick<ExDraft, 'level'>): number {
+  const lvl = liftLevel(d.level ?? 'some', ageNow());
+  let m = 1;
+  for (let n = 1; n <= 6; n++) if (SPLITS[splitForDays(n, lvl)].days === n) m = n;
+  return m;
+}
 export function quickFill(d: ExDraft): ExDraft {
   const avail = [...new Set(d.avail ?? [])].sort((a, b) => a - b),
-    lifts = Math.max(1, Math.min(6, d.most ?? QUICK_MOST, avail.length || 1)),
+    lifts0 = Math.max(1, Math.min(6, d.most ?? QUICK_MOST, avail.length || 1, quickMax(d))),
     sports = (d.cardioActs ?? []).filter(isSport),
     more = d.cardioMore ?? [],
     cardioOn = sports.length > 0 || more.length > 0 || d.cardioSet === 'yes' || sessionsIn(d) > 0,
     base: ExDraft = {
       ...d,
       gym: true,
-      lifts,
+      lifts: lifts0,
       equip: d.place === 'gym' ? (d.equip ?? 'mix') : (d.equip ?? null),
       kit: d.place === 'home' ? (d.kit ?? []) : (d.kit ?? null),
       gymOffer: null,
@@ -1360,7 +1420,10 @@ export function quickFill(d: ExDraft): ExDraft {
       cardioActs: sports,
       cardioSet: d.cardioSet ?? 'no',
     };
-  const withSplit: ExDraft = { ...base, split: suggested(base) ?? ownBase(base) },
+  const split0 = suggested(base) ?? ownBase(base),
+    // Never more workouts than the split has days (it decides how many it can place).
+    lifts = Math.min(lifts0, SPLITS[split0].days),
+    withSplit: ExDraft = { ...base, lifts, split: split0 },
     k = withSplit.split as SplitKey,
     afterHard = exerciseOf(cfg()).plan?.cardio?.noHardBeforeLegs ?? true,
     gymDays = placeInDays(
@@ -1370,14 +1433,21 @@ export function quickFill(d: ExDraft): ExDraft {
       draftKeys(withSplit),
       afterHard,
     ),
-    rest = avail.filter((x) => !gymDays.includes(x));
+    // Every day you could train taken: one is left with nothing (the last of the days left).
+    rest0 = avail.filter((x) => !gymDays.includes(x)),
+    rest = gymDays.length + rest0.length >= 7 ? rest0.slice(0, -1) : rest0,
+    // A new runner (the run/walk start, or New): at most the cardio plan's starting three sessions a week, so the
+    // run/walk rest days have room.
+    runner = sports.includes('run') && !!d.cardioRun && runLevelFor(d.cardioRun, d.cardioRunFor) === 'new',
+    perMax = runner ? defaultCardio(todayNow()).perWeek : 6;
   return {
     ...withSplit,
     gymDays: gymDays.length === lifts ? gymDays : null,
     ...(sports.length
       ? {
-          cardioDays: rest.length ? rest : avail,
-          cardioPer: Math.max(1, Math.min(6, rest.length || 1)),
+          // No day left: cardio shares the lifting days, so the day left with nothing stays free.
+          cardioDays: rest.length ? rest : gymDays.length ? gymDays : avail,
+          cardioPer: Math.max(1, Math.min(perMax, rest.length || 1)),
           // Each one's usual session: the cardio plan's starting easy minutes (what it plans with when none is given),
           // so Fine-tune opens with it answered.
           // On the run/walk start the stage says how long a run is, so none is set for runs (as the full pages ask none).
@@ -2081,8 +2151,14 @@ export const dietProblem = (d: DietDraft): string | null => areaGaps('diet', d)[
 export type QuickDietPage = 'food-what' | 'food-targets';
 /** The full answers a slim first run's Nutrition stands for: Track macros, worked out, at the first pace the aim offers
  *  (Gentle, Slow), height and weight kept; weigh-ins as they are (as unanswered on the full pages). */
+/** The calculator is for adults up to 100 (dietGaps calc-body): outside that, Your targets offers what the full pages
+ *  do for those ages, your own numbers or No goal. */
+export const calcOutOfAge = (d: Pick<DietDraft, 'age'>): boolean => d.age != null && (d.age < 18 || d.age > 100);
 export function quickDiet(d: DietDraft): DietDraft {
   const paces = pacesFor(d.aim);
+  // Under 18 or over 100: the goal as chosen here (own numbers, or No goal), never the calculator.
+  if (calcOutOfAge(d))
+    return { ...d, food: 'mfp', targets: d.targets === 'own' || d.targets === 'none' ? d.targets : null };
   return {
     ...d,
     food: 'mfp',
@@ -2097,6 +2173,8 @@ export function quickDiet(d: DietDraft): DietDraft {
 export function quickDietGaps(page: QuickDietPage, d: DietDraft): Gap[] {
   if (page === 'food-what') return dietGaps('diet-main', { ...d, food: 'meals' });
   const q = quickDiet(d);
+  // Outside the calculator's ages: the goal, and own numbers as the full pages check them (floors included).
+  if (calcOutOfAge(d)) return dietGaps('diet-main', q);
   return [...dietGaps('calc-body', q), ...dietGaps('calc-day', q), ...dietGaps('calc-aim', q)];
 }
 function saveDiet(d0: DietDraft): Outcome {
@@ -2324,6 +2402,7 @@ export function dropArea(area: SetupArea): void {
   dropStored(area);
   delete pageAt[area];
   if (editing === area) editing = null;
+  fineFromSettings = false;
   settle();
   emit();
 }

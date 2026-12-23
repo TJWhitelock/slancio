@@ -377,7 +377,8 @@ export function placeInDays(
   const free = [...new Set(avail)].filter((d) => d >= 0 && d <= 6),
     n = legs.length;
   if (!n || !free.length) return [];
-  if (free.length <= n) return inSessionOrder(free, usual);
+  // Fewer days than workouts: all of them. As many: still turned below, so legs never fall on days in a row.
+  if (free.length < n) return inSessionOrder(free, usual);
   const pick = (set: number[]): { days: number[]; cost: number } => {
       let best: { days: number[]; cost: number } | null = null;
       for (const r of rotations(inSessionOrder(set, usual))) {

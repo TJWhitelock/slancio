@@ -206,7 +206,9 @@ describe('7: Cardio, short pages', () => {
       'Choose at least one kind of cardio',
       'Choose whether you have sessions on set days',
     ]);
-    expect(gaps(cardio({ cardioMore: ['walk'] }))).toEqual(['Add your walk']);
+    // Walk left set-up's choices (23 Dec, the review): one picked with no walk added never holds Next up.
+    expect(gaps(cardio({ cardioMore: ['walk'] }))).toEqual([]);
+    expect(gaps(cardio({ cardioMore: ['class'] }))).toEqual(['Add your class']);
     expect(gaps(cardio({ cardioMore: ['walk'], cardioExtra: [WALKS] }))).toEqual([]);
     expect(gaps(cardio({ cardioActs: ['cycle'], cardioSet: 'no', cardioWay: 'own' }))).toEqual([
       'Add a session, or let Slancio suggest',

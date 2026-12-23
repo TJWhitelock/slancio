@@ -83,14 +83,16 @@ export function SocialHandleSheet(): ReactNode {
     void (same ? Promise.resolve(true as const) : saveProfile(h, n)).then(async (r) => {
       if (r === true) {
         // The photo, once there is a profile: one that can't be used or saved never stops the profile.
+        // The photo, once there is a profile. Not saved (or not usable): said, with the profile saved all the same.
+        let picDone: true | string = true;
         if (pic) {
           const img = await makePic(pic);
-          if (img) await savePic(img);
-          else toast('That photo can’t be used. Try another.');
+          picDone = img ? await savePic(img) : 'That photo can’t be used. Try another.';
         }
         setBusy(false);
         closeSheet();
-        say(me ? 'Saved' : `You're @${h}`);
+        if (picDone !== true) toast(`${me ? 'Saved' : `You're @${h}`}. The photo wasn’t saved: ${picDone}`);
+        else say(me ? 'Saved' : `You're @${h}`);
         return;
       }
       setBusy(false);
@@ -105,9 +107,9 @@ export function SocialHandleSheet(): ReactNode {
     status = hErr || statusOf(typed, check);
   return (
     <SheetPage title="Your profile" save={{ l: 'Save', on: save, off: busy }}>
-      <div className="profpic">
-        <label className="profav">
-          <span className="sr">{pic || me?.pic ? 'Change photo' : 'Add a photo'}</span>
+      {/* The photo and its words are one label: a tap on either opens the picker. */}
+      <label className="profpic">
+        <span className="profav">
           {pic ? (
             <span className="av big" aria-hidden="true">
               {initialOf(given || name, '')}
@@ -124,20 +126,18 @@ export function SocialHandleSheet(): ReactNode {
           <span className="cam" aria-hidden="true">
             <Camera />
           </span>
-          <input
-            type="file"
-            accept="image/*"
-            onChange={(e) => {
-              const f = e.currentTarget.files?.[0];
-              e.currentTarget.value = '';
-              if (f) setPic(f);
-            }}
-          />
-        </label>
-        <span className="textbtn" aria-hidden="true">
-          {pic || me?.pic ? 'Change photo' : 'Add a photo'}
         </span>
-      </div>
+        <span className="textbtn">{pic || me?.pic ? 'Change photo' : 'Add a photo'}</span>
+        <input
+          type="file"
+          accept="image/*"
+          onChange={(e) => {
+            const f = e.currentTarget.files?.[0];
+            e.currentTarget.value = '';
+            if (f) setPic(f);
+          }}
+        />
+      </label>
       <div className="f uname">
         <label htmlFor="sh-handle">Username</label>
         <span className="athandle">
