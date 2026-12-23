@@ -168,7 +168,11 @@ describe('What I share', () => {
   });
   it('needs a profile, not paused', async () => {
     expect((await share(ALEX, ALL)).status).toBe(409);
-    expect((await api(ALEX, '/api/social/share')).status).toBe(409);
+  });
+  it('asked with no profile yet: nothing shared, not an error (readiness R18)', async () => {
+    const r = await api(ALEX, '/api/social/share');
+    expect(r.status).toBe(200);
+    expect(j(r)).toEqual({ share: null });
   });
 });
 

@@ -342,9 +342,10 @@ async function pic(db: Db, url: URL, user: string, handle: string): Promise<ApiR
 }
 
 /* ---------- stage 2: what you share ---------- */
-/** GET /api/social/share. */
+/** GET /api/social/share. With no profile yet nothing is shared: null, not an error (readiness R18). */
 async function getShare(db: Db, user: string): Promise<ApiResult> {
   if (overLimit(user, 'read')) return refuse(429, 'too many requests', 'rate limit');
+  if (!(await readMe(db, user))) return ok({ share: null });
   const me = await needMe(db, user);
   if (failed(me)) return me;
   return ok({ share: await readShare(db, user) });
