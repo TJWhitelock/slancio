@@ -78,7 +78,7 @@ import {
   walkFlip,
   eventWord,
 } from '../../../shared/model/goalplan.ts';
-import { blockText, doneOnStage, LAST_STAGE, stageName, toStage } from '../../../shared/model/runwalk.ts';
+import { blockText, clampStage, doneOnStage, LAST_STAGE, stageName, toStage } from '../../../shared/model/runwalk.ts';
 
 export { activityLine, ownMeta, ownTitle };
 
@@ -97,7 +97,9 @@ const actsOf = (p: CardioPlan): Sport[] => p.acts.filter(isSport);
 /** "runs" for a running plan, "sessions" for a mix. */
 function sessionsWord(p: CardioPlan, n: number): string {
   const acts = actsOf(p),
-    w = acts.length === 1 && acts[0] ? ACT_WORDS[acts[0]] : null;
+    // The run/walk start's walking stage (readiness R5): "2 walks a week".
+    one = acts.length === 1 && acts[0] === 'run' && p.rw && clampStage(p.rw.stage) === 0 ? 'walk' : acts[0],
+    w = acts.length === 1 && one ? ACT_WORDS[one] : null;
   return w ? (n === 1 ? w.one : w.many) : n === 1 ? 'session' : 'sessions';
 }
 /** "Runs a week" (the set-up row's name). */

@@ -24,6 +24,7 @@ import {
 } from './goalplan.ts';
 import {
   blockText,
+  clampStage,
   cleanRunWalk,
   type RunAnswer,
   type RunFor,
@@ -214,15 +215,18 @@ export type Usual = Partial<Record<Sport, { mins?: number; km?: number }>>;
 /** C11 (R3): the week's totals, one entry per activity in the order met, never added across activities: its
  *  distance, and minutes from the sessions with a time and no distance. */
 export function totalsBy(
-  sessions: readonly (Pick<CardioSession, 'act' | 'km' | 'mins'> & Partial<Pick<CardioSession, 'name' | 'cls'>>)[],
+  sessions: readonly (Pick<CardioSession, 'act' | 'km' | 'mins'> &
+    Partial<Pick<CardioSession, 'name' | 'cls'>> & { walkStage?: true })[],
 ): { act: Activity; km: number; mins: number; name?: string; cls?: ClassKind }[] {
   const out: { act: Activity; km: number; mins: number; name?: string; cls?: ClassKind }[] = [];
   // Review of C8–C11: each Other by its name and each class by its kind, never added together.
   const same = (x: (typeof out)[number], s: (typeof sessions)[number]): boolean =>
     x.act === s.act &&
     (s.act === 'other' ? (x.name ?? '') === (s.name ?? '') : s.act === 'class' ? x.cls === (s.cls ?? 'other') : true);
-  for (const s of sessions) {
-    let t = out.find((x) => same(x, s));
+  for (const x of sessions) {
+    // The walking stage's sessions count as walks (readiness R5).
+    const s = x.walkStage ? { ...x, act: 'walk' as const } : x;
+    let t = out.find((y) => same(y, s));
     if (!t) {
       t = {
         act: s.act,
@@ -366,6 +370,8 @@ export interface Planned extends CardioSession {
   /** Running batch 1 (Q11): a run more than double the longest run in the last 30 days, that longest, and the usual
    *  next step (the 10% one). Size only: never a block. */
   double?: { longest: number; next: number; unit: 'km' | 'min' };
+  /** A run/walk session on the walking stage (readiness R5): named and counted as a brisk walk. */
+  walkStage?: true;
 }
 export interface CardioWeek {
   monday: string;
@@ -484,10 +490,10 @@ function detail(
     /** C14: a fixed session accepted shorter for this week. */
     taken?: boolean;
   },
-): Pick<Planned, 'mins' | 'km' | 'fmt' | 'desc' | 'over'> {
+): Pick<Planned, 'mins' | 'km' | 'fmt' | 'desc' | 'over' | 'walkStage'> {
   const { fixed, plan, cap } = o,
     easier = o.easier && (!fixed || EASIER_SHORTENS_FIXED || !!o.taken),
-    out: Pick<Planned, 'mins' | 'km' | 'fmt' | 'desc' | 'over'> = { desc: '' };
+    out: Pick<Planned, 'mins' | 'km' | 'fmt' | 'desc' | 'over' | 'walkStage'> = { desc: '' };
   const scale = (m: number): number => (easier ? round5(m * EASIER_VOLUME) : m),
     scaleKm = (k: number): number => (easier ? easierKm(s.act, k) : k);
   if (s.act === 'class') {
@@ -506,6 +512,7 @@ function detail(
     const st = plan.rw?.stage ?? 1;
     out.mins = stageMins(st);
     out.desc = `${stageName(st)}: ${blockText(st)}`;
+    if (clampStage(st) === 0) out.walkStage = true;
     return out;
   }
   if (s.type === 'intervals' || s.type === 'hills') {
@@ -1129,7 +1136,10 @@ export function clashes(plan: CardioPlan, legs: readonly LegsDay[] = []): Clash[
 /** "Saturday", for a weekday. */
 export const dayWord = (d: number): string => dayFull(d);
 /** A session's name: "Intervals", "Long run", "Easy ride", "Spin class". */
-export function sessionName(s: Pick<CardioSession, 'act' | 'type' | 'cls'> & { name?: string }): string {
+export function sessionName(
+  s: Pick<CardioSession, 'act' | 'type' | 'cls'> & { name?: string; walkStage?: true },
+): string {
+  if (s.walkStage) return 'Brisk walk';
   if (s.act === 'walk') return 'Walk';
   if (s.act === 'other') return s.name || 'Other';
   if (s.act === 'class') {

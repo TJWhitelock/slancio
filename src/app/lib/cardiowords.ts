@@ -40,8 +40,10 @@ export function rowSplit(l: Pick<CardioLog, 'act' | 'mins' | 'km'>): string | nu
 }
 
 /** Your own week's names (running batch 1): "Run 10 km", "Ride 1 h 30 min", "Swim 1500 m", "Spin class". */
-export function ownTitle(s: Pick<CardioSession, 'act' | 'type' | 'cls' | 'km' | 'mins' | 'rw' | 'name'>): string {
-  if (s.act === 'class' || s.act === 'walk' || s.act === 'other') return sessionName(s);
+export function ownTitle(
+  s: Pick<CardioSession, 'act' | 'type' | 'cls' | 'km' | 'mins' | 'rw' | 'name'> & { walkStage?: true },
+): string {
+  if (s.act === 'class' || s.act === 'walk' || s.act === 'other' || s.walkStage) return sessionName(s);
   if (s.rw) return 'Run/walk';
   // C12: a suggested week's intervals kept in your own week say what they are.
   if (s.type === 'intervals' || s.type === 'hills') return sessionName(s);
