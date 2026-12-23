@@ -41,6 +41,11 @@ function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 const TODAY = '2026-12-23';
+/** How far the page goes past the screen's width (0 when nothing scrolls sideways). On a phone a page too wide makes
+ *  the layout wider than the screen, so the screen's own width is the measure. Polled: a page sliding in is wider for
+ *  a moment. */
+const pastEdge = (page: Page): Promise<number> =>
+  page.evaluate(() => Math.max(document.documentElement.scrollWidth, innerWidth) - screen.width);
 
 test('A cardio-only plan starting with walking: no gym screens, walks named as walks (B2, R5)', async ({
   browser,
@@ -79,10 +84,12 @@ test('A cardio-only plan starting with walking: no gym screens, walks named as w
   await expect.soft(app).toContainText('Thursday: Brisk walk');
   await expect.soft(app).toContainText('This week: Walk · 1 h');
   await expect.soft(app).not.toContainText(/Easy run|runs a week|Run · /);
+  await expect.poll(() => pastEdge(page), { message: 'Cardio plan wider than the screen by' }).toBeLessThanOrEqual(0);
   await page.screenshot({ path: 'test-results/ready-r5-cardioplan.png', fullPage: true });
   // Settings: the Exercise row has no gym programme in it.
   await openSettings(page);
   await expect.soft(app.getByRole('button', { name: /^Exercise/ })).not.toContainText('Your own');
+  await expect.poll(() => pastEdge(page), { message: 'Settings wider than the screen by' }).toBeLessThanOrEqual(0);
   await page.screenshot({ path: 'test-results/ready-b2-settings.png', fullPage: true });
   await toTab(page, 'Today');
   await page.context().close();
@@ -121,6 +128,7 @@ test('Settings, Week review, Trends and Nutrition look right with a month of dat
     app = page.locator('#app');
   // R13: at 390px a hub row's value is on one line beside the title, or under it; never two lines beside it.
   await openSettings(page);
+  await expect.poll(() => pastEdge(page), { message: 'Settings wider than the screen by' }).toBeLessThanOrEqual(0);
   await page.screenshot({ path: 'test-results/ready-r13-settings.png', fullPage: true });
   const rows = await app.locator('.group button.rowb:has(> .val)').evaluateAll((els) =>
     els.map((el) => {
@@ -146,6 +154,12 @@ test('Settings, Week review, Trends and Nutrition look right with a month of dat
   await app.getByRole('button', { name: /^Exercise/ }).click();
   await app.getByRole('button', { name: /^Cardio and classes/ }).click();
   await expect.soft(app.getByText('Sessions a week', { exact: true })).toBeVisible();
+  // With the usual space under the Cardio plan row's card, as between a section's parts.
+  const space = await app.getByText('Sessions a week', { exact: true }).evaluate((el) => {
+    const card = el.closest('.sgroup')?.querySelector('.list') as HTMLElement;
+    return el.getBoundingClientRect().top - card.getBoundingClientRect().bottom;
+  });
+  expect.soft(space).toBeGreaterThanOrEqual(16);
   await page.screenshot({ path: 'test-results/ready-r16-cardio.png', fullPage: true });
   // R15: no "Ongoing · no end date" over "No cardio plan yet".
   await app.getByRole('button', { name: /^Cardio plan/ }).click();
@@ -155,6 +169,7 @@ test('Settings, Week review, Trends and Nutrition look right with a month of dat
   // R10: Week review's letters have their key.
   await toWeekReview(page);
   await expect.soft(app.locator('.wlegend')).toBeVisible();
+  await expect.poll(() => pastEdge(page), { message: 'Week review wider than the screen by' }).toBeLessThanOrEqual(0);
   await page.screenshot({ path: 'test-results/ready-r10-week.png', fullPage: true });
   // P7: Trends' "About these charts" is in the top bar.
   await toTrends(page);
@@ -281,5 +296,53 @@ test('The calculator’s day page has no stray rule above Exercise (P5)', async 
   await expect(row).toBeVisible();
   await expect(row.locator('xpath=..')).toHaveCSS('border-top-left-radius', '0px');
   await page.locator('section.flowstep').screenshot({ path: 'test-results/ready-p5-calcday.png' });
+  await page.context().close();
+});
+
+test('Dark mode: the chosen weigh-in days can be read (R1)', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'readydarkweigh@example.com', { dark: true, docs: fixtureLogs(TODAY) }),
+    app = page.locator('#app');
+  await openSettings(page);
+  await app.getByRole('button', { name: /^What you track/ }).click();
+  await app.getByRole('button', { name: /^Weigh-ins/ }).click();
+  const on = app.getByRole('radiogroup', { name: 'How often you weigh in' }).getByRole('radio', { checked: true });
+  await expect(on).toHaveText('Mon, Wed, Fri');
+  const [fg, bg] = await on.evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor]);
+  expect(contrast(fg ?? '', bg ?? ''), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+  await page.screenshot({ path: 'test-results/ready-r1-weighins-dark.png' });
+  await page.context().close();
+});
+
+test('At 320px with the largest type and 200% text, the changed screens fit the screen', async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(480_000);
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'readybigtext@example.com', { w: 320, docs: fixtureLogs(TODAY, 'mfp') });
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--fs', '1.35');
+    document.documentElement.style.fontSize = '200%';
+  });
+  const pages: Record<string, string> = {
+    '#today': 'Wed 23 Dec',
+    '#exercise': 'Health',
+    '#diet': 'Health',
+    '#exercise/cardio': 'Cardio plan',
+    '#you/week': 'Week review',
+    '#you/trends': 'Trends',
+    '#more': 'Settings',
+    '#more/weighins': 'Weigh-ins',
+    '#more/cardio': 'Cardio and classes',
+  };
+  for (const [h, heading] of Object.entries(pages)) {
+    await page.evaluate((x) => {
+      location.hash = x;
+    }, h);
+    await expect(page.locator('#app h1').first()).toHaveText(heading);
+    await expect.poll(() => pastEdge(page), { message: `${h}: wider than the screen by` }).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `test-results/ready-200-${h.replace(/\W+/g, '-').slice(1)}.png`, fullPage: true });
+  }
   await page.context().close();
 });
