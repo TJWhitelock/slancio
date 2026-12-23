@@ -289,6 +289,29 @@ describe('ranking without Moderate protein', () => {
     expect(band(prot)).toBe(0);
   });
 
+  it("the person's own order does not keep sibling codes together (one batch's codes stay spread out)", () => {
+    // Made-up codes shaped like a kitchen batch: 10 groups of 6 siblings ("t-g2-04").
+    const codes = Array.from({ length: 60 }, (_, i) => `t-g${Math.floor(i / 6)}-${String(i % 6).padStart(2, '0')}`);
+    const base = items[0] as (typeof items)[number];
+    const same = codes.map((code) => ({ ...base, row: { code } }));
+    let pairs = 0,
+      sibling = 0;
+    for (let w = 0; w < 52; w++) {
+      const top = rank(same, { by: 'kcal', value: 500 }, NO_SWITCHES, null, {
+        seed: `alex@example.com\n2026-W${w}`,
+        seen: new Set(),
+      })
+        .slice(0, 20)
+        .map((x) => x.row.code);
+      for (let i = 1; i < top.length; i++) {
+        pairs++;
+        if ((top[i] as string).slice(0, 4) === (top[i - 1] as string).slice(0, 4)) sibling++;
+      }
+    }
+    // At random about 8.5% of neighbours share a group (5 of 59 others); well under 20% here.
+    expect(sibling / pairs).toBeLessThan(0.2);
+  });
+
   it('fairly, a nearer band still comes first, opened or not', () => {
     const aim = { by: 'kcal', value: 500 } as const;
     const fair = rank(items, aim, NO_SWITCHES, null, { seed: 'alex@example.com', seen: new Set(['pouch']) });

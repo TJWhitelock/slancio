@@ -339,7 +339,7 @@ export interface Fair {
 /** Lower saturated fat with calories off: bands of half a gram, in tenths. */
 const SAT_FAT_BAND_DG = 5;
 
-/** A stable number for a person and a recipe (32-bit FNV-1a): their own order, not the codes'. */
+/** A stable number for a person and a recipe (32-bit FNV-1a, then a final mix): their own order, not the codes'. */
 export function tieOrder(seed: string, code: string): number {
   let h = 0x811c9dc5;
   const s = `${seed}\u0000${code}`;
@@ -347,7 +347,14 @@ export function tieOrder(seed: string, code: string): number {
     h ^= s.charCodeAt(i);
     h = Math.imul(h, 0x01000193) >>> 0;
   }
-  return h;
+  // A final mix (murmur3's fmix32): without it codes that differ only at the end ("-01", "-02") get neighbouring
+  // numbers, and one batch's recipes stay together.
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b) >>> 0;
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35) >>> 0;
+  h ^= h >>> 16;
+  return h >>> 0;
 }
 
 /**
