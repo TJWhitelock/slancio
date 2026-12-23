@@ -786,7 +786,7 @@ describe('search: what it finds', () => {
     expect(other).not.toHaveProperty('fuel');
     expect(other).not.toHaveProperty('carbs');
   });
-  it('says which cuisines the meal has within diet, allergies and the diet filter, whatever else is filtered', async () => {
+  it('says which cuisines have a recipe within diet, allergies, the caps and the other filters (not the cuisines picked)', async () => {
     seed('imp-a', all(), true);
     const avail = async (b: Record<string, unknown>) =>
       ((JSON.parse((await search(b)).text) as { cuisines?: string[] }).cuisines ?? []).sort();
@@ -794,8 +794,23 @@ describe('search: what it finds', () => {
       ...new Set(HIGH.filter((e) => e.row.meal === 'dinner').map((e) => e.row.cuisine as string)),
     ].sort();
     expect(await avail({ ...BASIC, filters: { meal: 'dinner' } })).toEqual(dinners);
-    // Other filters, the cuisines picked among them, don't change it: the Filters sheet offers the same list.
-    expect(await avail({ ...BASIC, filters: { meal: 'dinner', readyIn: 15, cuisines: ['italian'] } })).toEqual(dinners);
+    // The cuisines picked don't change it; the other filters and the caps do, so a cuisine offered always has a
+    // recipe ("Show 0" never follows a tap on one).
+    expect(await avail({ ...BASIC, filters: { meal: 'dinner', cuisines: ['italian'] } })).toEqual(dinners);
+    expect(await avail({ ...BASIC, filters: { meal: 'dinner', readyIn: 15, cuisines: ['thai'] } })).toEqual([
+      'italian',
+      'spanish',
+    ]);
+    expect(await avail({ ...BASIC, caps: { saltCg: 0, satFatDg: null }, filters: { meal: 'dinner' } })).toEqual([]);
+    expect(
+      await avail({ ...BASIC, filters: { meal: 'dinner', nutrients: [{ key: 'protein', atLeast: 400 }] } }),
+    ).toEqual([]);
+    for (const c of dinners) {
+      const o = j(await search({ ...BASIC, filters: { meal: 'dinner', readyIn: 20, cuisines: [c] } }));
+      const offered = await avail({ ...BASIC, filters: { meal: 'dinner', readyIn: 20 } });
+      if (offered.includes(c)) expect(o.matched, c).toBeGreaterThan(0);
+      else expect(o.matched, c).toBe(0);
+    }
     // Moderate protein adds the moderate dinner's.
     expect(await avail({ ...BASIC, moderateDg: 260, filters: { meal: 'dinner' } })).toContain('modern');
     expect(dinners).not.toContain('modern');

@@ -13,8 +13,8 @@
 //        Before training, fuel: true, from tool version 14's browsing fields). Each recipe gets the size nearest the
 //        aim within the caps (the shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to
 //        50 recipes (with `offset`, a page of 20 from it), how many matched, how many diet, allergies, the caps and
-//        the filters left out, and the cuisines the meal has within diet, allergies and the Diet filter (and the words
-//        searched for), for the Filters sheet to offer.
+//        the filters left out, and the cuisines with a recipe under everything else asked (all but the cuisines
+//        picked), for the Filters sheet to offer.
 //        Among near-equal fits (rules.ts rank), recipes not in `seen` (codes opened on the phone, at most 50) come
 //        first, then the signed-in person's own order, the same all week and new each Monday in London, so the same
 //        few codes don't always lead (23 Dec).
@@ -382,25 +382,23 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     .first<{ n: number }>();
   left_out.diet = Number(outOfDiet?.n ?? 0);
 
-  const rowFilters: Filters = { ...s.filters, meal: undefined };
+  // Every filter but the cuisines picked: a recipe they leave is sized, so the cuisines offered (the Filters sheet's
+  // Cuisine) are the ones with a recipe under everything else, and a tap on one never leads to "Show 0".
+  const rowFilters: Filters = { ...s.filters, meal: undefined, cuisines: undefined };
+  const cuisineOk = (row: RecipeRow): boolean => rowMatches(row, { cuisines: s.filters.cuisines });
   const rows = new Map<string, RecipeRow>(),
     sizes = new Map<string, Sizes>(),
-    // The cuisines this meal has within diet, allergies and the Diet filter: what the Filters sheet offers.
     cuisines = new Set<Cuisine>();
   for (const r of results) {
     const row = parse<RecipeRow>(r.summary);
     if (!row) continue;
     if (!allowed.includes(row.diet)) left_out.diet++;
     else if (!dietAllows(row, s.diet, s.allergens) || !leaveOutAllows(row.tags, s.leaveOut)) left_out.allergens++;
+    else if (!rowMatches(row, rowFilters)) left_out.filters++;
     else {
-      if (row.cuisine && CUISINE_KEYS.includes(row.cuisine) && rowMatches(row, { diet: s.filters.diet }))
-        cuisines.add(row.cuisine);
-      if (!rowMatches(row, rowFilters)) left_out.filters++;
-      else {
-        rows.set(r.code, row);
-        const sl = r.slim === null ? null : parse<unknown>(r.slim);
-        if (isSlim(sl)) sizes.set(r.code, fromSlim(sl));
-      }
+      rows.set(r.code, row);
+      const sl = r.slim === null ? null : parse<unknown>(r.slim);
+      if (isSlim(sl)) sizes.set(r.code, fromSlim(sl));
     }
   }
 
@@ -437,12 +435,20 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
       // A size without the figure the aim is in: the recipe as written, within the caps.
       picked = pickSize(sz, { by: 'none' }, s.caps);
     }
+    // A recipe the cuisines picked leave out counts with the filters, whatever else would leave it out.
+    const inCuisine = cuisineOk(row);
     if (!picked) {
-      left_out.caps++;
+      if (inCuisine) left_out.caps++;
+      else left_out.filters++;
       continue;
     }
     const v = sizeMatches(picked.size, s.filters.nutrients);
     if (v === 'no') {
+      left_out.filters++;
+      continue;
+    }
+    if (row.cuisine && CUISINE_KEYS.includes(row.cuisine)) cuisines.add(row.cuisine);
+    if (!inCuisine) {
       left_out.filters++;
       continue;
     }
