@@ -531,9 +531,10 @@ test('Log it, Daily total (the default): no meal to pick; it adds to today’s t
   if (!baseURL) throw new Error('no baseURL');
   await importRecipes(baseURL);
   const page = await open(browser, baseURL, { user: 'cookbookb@example.com' });
-  const totals = page.locator('#app .row').filter({ hasText: 'Today’s totals' });
+  // The hero's button enters the day's totals, and the hero shows them (readiness P5: no second row for them).
+  const hero = page.locator('#app .eathero');
   await page.goto('/#diet');
-  await expect(totals).toContainText('Calories, protein, carbs and fat');
+  await expect(hero.getByRole('button', { name: 'Enter today’s totals' })).toBeVisible();
   await toRecipe(page, 'Test bowl, every unit');
   const kcal = Number((await figure(page, 'kcal').textContent())?.replace(/\D/g, '')),
     p = Number((await figure(page, 'protein').textContent())?.replace(/[^\d.]/g, ''));
@@ -558,7 +559,10 @@ test('Log it, Daily total (the default): no meal to pick; it adds to today’s t
   await sheet(page).getByRole('button', { name: 'Add to today’s totals' }).click();
   await expect(page.locator('#app .rcadd')).toContainText('Added to today’s totals.');
   await page.goto('/#diet');
-  await expect(totals).toContainText(`${kcal} kcal · ${p} g protein · carbs `);
+  await expect(hero.getByRole('button', { name: 'Change today’s totals' })).toBeVisible();
+  await expect(hero.locator('h2')).toContainText(`${Math.round(p)} `);
+  await expect(hero.locator('.hsub')).toContainText(`${kcal} `);
+  await expect(hero.locator('.hsub')).toContainText('The day’s totals');
   await expect(page.locator('#app .row.meal')).toHaveCount(0);
   await shot(page, '24-nutrition-after-add');
   // No connection after a reload: recipes were live last time, so the book icon stays.
