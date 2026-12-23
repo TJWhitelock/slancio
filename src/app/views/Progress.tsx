@@ -180,7 +180,13 @@ function aboutTrends(tr: Shown): string[] {
 }
 
 function Stats(): ReactNode {
-  if (!hasAnyData()) return <FirstWeek />;
+  if (!hasAnyData())
+    return (
+      <>
+        <NavBar title="Trends" />
+        <FirstWeek />
+      </>
+    );
   const t = today(),
     s = planOn(t).settings,
     tr = s.track,
@@ -264,6 +270,8 @@ function Stats(): ReactNode {
     inL = (pts: Pt[]): Pt[] => pts.map((p) => ({ ...p, y: lax.of(p.y) }));
   return (
     <>
+      {/* How the figures and charts are counted, in the top bar's right (readiness P7). */}
+      <NavBar title="Trends" trailing={<InfoButton title="About these charts" lines={aboutTrends(on)} />} />
       {s.goal ? (
         <div className="callout goal">
           <span className="over">Your goal</span>
@@ -281,10 +289,6 @@ function Stats(): ReactNode {
         </small>
       </p>
       <NumberTiles tiles={tiles} label="This period" />
-      {/* The hero's line is the screen's one helper line; how the figures and charts are counted is behind this. */}
-      <div className="infoline end">
-        <InfoButton title="About these charts" lines={aboutTrends(on)} />
-      </div>
       {/* Phase J slot: the logbook (good weeks, momentum, stamps) goes here, under the figures. */}
       {on.weight ? (
         <Sec id="wt-h" title="Weight trend" cnt={wch} action={<LogBody />}>
@@ -753,12 +757,7 @@ function BloodRows({ x, onDelete }: { x: ReturnType<typeof body>['bloods'][numbe
 /** Trends (#you/trends), opened from You: the figures for a time range, weight, waist and hips, your weekly
  *  scores and brisk minutes. Each area's own charts are on its tab. */
 export function Trends(): ReactNode {
-  return (
-    <>
-      <NavBar title="Trends" />
-      <Stats />
-    </>
-  );
+  return <Stats />;
 }
 
 /** Exercise's progress (Phase L1, from Progress's Trends): each lift's best set over its range (a month, three, all),
