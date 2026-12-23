@@ -1097,6 +1097,8 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 /* Phase L2: cardio sessions a week (None and 1 to 5): one row on a phone, two rows of three when that doesn't fit (a
    small phone with large text). */
 .cardiobox{container-type:inline-size}
+/* Its question under the Cardio plan row's card: the space a section's parts have, not tight under it. */
+.sgroup > .list + .cardiobox{margin-top:var(--s3)}
 @container (max-width:22em){
   /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
   .cardiobox .seg{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:4px}
