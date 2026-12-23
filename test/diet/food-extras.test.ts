@@ -16,7 +16,7 @@ import { loadRecipeStatus, tagsLive } from '../../src/app/lib/recipestatus.ts';
 import { dietLine, noFilters, recentRows, searchBody } from '../../src/app/lib/recipes.ts';
 import { bodyOf, suggestTargets } from '../../src/app/lib/setup.ts';
 import { saidMsg, setUi, toastMsg, toastUndo } from '../../src/app/lib/ui.ts';
-import { FMT, OWNED } from '../../src/shared/model/carry.ts';
+import { FMT, FMT_LEAVE, OWNED } from '../../src/shared/model/carry.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
@@ -121,8 +121,8 @@ describe('Also leave out', () => {
     expect(dietLine('any', [], ['alcohol', 'allium'])).toBe('No alcohol in cooking, no onion or garlic.');
   });
   it('is kept by older apps (format 35) and cleaned like any setting', () => {
-    expect(FMT).toBe(35);
-    expect(OWNED.find((o) => o.k === 'foodLeaveOut')).toMatchObject({ since: 35, path: ['settings', 'foodLeaveOut'] });
+    expect(FMT).toBe(FMT_LEAVE);
+    expect(OWNED.find((o) => o.k === 'foodLeaveOut')).toMatchObject({ since: FMT_LEAVE, path: ['settings', 'foodLeaveOut'] });
     useDocs();
     const c = structuredClone(cfg()) as Cfg;
     (c.settings as unknown as Record<string, unknown>).foodLeaveOut = ['pork', 'lamb', 'pork', 'allium'];
@@ -321,6 +321,32 @@ describe('recalculate with today’s weight', () => {
     expect(cfg().settings.protein).toBe(o?.protein);
     expect(cfg().settings.calc?.weight).toBe(71);
     expect(recalcOffer(TODAY)).toBeNull();
+  });
+  it('no loss target (BMI under 18.5 with today’s weight): the offer stays at 1,400 / 1,900 or more, and never Lose fat', () => {
+    // 150 cm, aged 76, sitting: the calculator gives under the plain 1,200 floor, so it offers 1,200 at most there.
+    const small = (aim: 'keep' | 'lose', sex: 'female' | 'male') => (c: Cfg) => {
+      c.settings.sex = sex;
+      c.settings.born = '1950-05';
+      c.settings.calc =
+        aim === 'keep'
+          ? { born: 1950, height: 150, weight: 44, day: 'sit', sessions: 0, aim }
+          : { born: 1950, height: 150, weight: 44, day: 'sit', sessions: 0, aim, pace: 'gentle' };
+    };
+    kept({ [addD(TODAY, -1)]: 41 }, small('keep', 'female'));
+    expect(recalcOffer(TODAY)?.kcal).toBe(1400);
+    kept({ [addD(TODAY, -1)]: 41 }, small('keep', 'male'));
+    expect(recalcOffer(TODAY)?.kcal).toBe(1900);
+    // A kept Lose fat: nothing offered (the calculator asks the aim again).
+    kept({ [addD(TODAY, -1)]: 41 }, small('lose', 'female'));
+    expect(recalcOffer(TODAY)).toBeNull();
+    // The plain floor, BMI 18.5 or more with today's weight: 150 cm at 47 kg.
+    kept({ [addD(TODAY, -1)]: 47 }, (c) => {
+      small('keep', 'female')(c);
+      if (c.settings.calc) c.settings.calc.weight = 50;
+    });
+    const o = recalcOffer(TODAY);
+    expect(o?.kcal).toBeGreaterThanOrEqual(1200);
+    expect(o?.kcal).toBeLessThan(1400);
   });
   it('Keep mine hides it until the weight moves another 2 kg', () => {
     kept({ [addD(TODAY, -1)]: 71 });

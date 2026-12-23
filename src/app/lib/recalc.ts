@@ -15,7 +15,8 @@ import { liftsNow } from './flow.ts';
 import { answers } from './coaching.ts';
 import { moderateOn } from './foodprefs.ts';
 import { numbersHidden } from './hidenumbers.ts';
-import { calcHealth } from './health.ts';
+import { noLossNow } from './noloss.ts';
+
 import { bodyOf, keptOf, suggestTargets, type Used } from './setup.ts';
 
 /** How far the weight moves before the offer comes, in kg. */
@@ -44,7 +45,9 @@ export function recalcOffer(t: string): (Used & { kg: number }) | null {
   if (was !== null && Math.abs(kg - was) < RECALC_KG) return null;
   const age = ageFrom(s.born, t);
   if (age < 18) return null;
-  const body = { ...bodyOf(k, s.sex, kg), age, lifts: liftsNow(), ...calcHealth(t), moderate: moderateOn() },
+  // No loss target (noloss.ts: under 18, or BMI under 18.5 with this weight): nothing under 1,400 / 1,900, and no
+  // Lose fat, as in the calculator.
+  const body = { ...bodyOf(k, s.sex, kg), age, lifts: liftsNow(), hold: noLossNow(t), moderate: moderateOn() },
     r = suggestTargets(body);
   if (!r) return null;
   if ((!s.track.kcal || r.kcal === s.kcal) && r.protein === s.protein) return null;
