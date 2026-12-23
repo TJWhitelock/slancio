@@ -9,19 +9,16 @@
 import type { Settings } from '../../shared/model/types.ts';
 
 type Sex = Settings['sex'];
-/** What the health answers add to the floors (app/lib/health.ts kcalRule, 20 Dec; passed in, never read here, as the
- *  day judging reads this file): `add` calories a day on both, and `hold` for "no loss target": the lowest suggested
- *  becomes the floor, with no "use anyway". Left out: the plain floors. */
+/** "No loss target" (app/lib/noloss.ts kcalRuleNow, worked out from Born and the calculator; passed in, never read
+ *  here, as the day judging reads this file): `hold` makes the lowest suggested the floor, with no "use anyway". Left
+ *  out: the plain floors. */
 export interface KcalRule {
-  add: number;
   hold: boolean;
 }
-/** The floor (refused under it) and the check (asked under it) for this sex, with the health answers' rule. */
+/** The floor (refused under it) and the check (asked under it) for this sex, with "no loss target". */
 export function kcalFloor(sex: Sex, r?: KcalRule): { stop: number; check: number } {
-  const f = sex === 'female' ? { stop: 1200, check: 1400 } : { stop: 1500, check: 1900 },
-    add = r?.add ?? 0,
-    check = f.check + add;
-  return { stop: r?.hold ? check : f.stop + add, check };
+  const f = sex === 'female' ? { stop: 1200, check: 1400 } : { stop: 1500, check: 1900 };
+  return { stop: r?.hold ? f.check : f.stop, check: f.check };
 }
 export type KcalCheck = 'ok' | 'stop' | 'check';
 /** Where a typed target stands: 0 (no target) and anything at or above the check are fine. */

@@ -331,9 +331,8 @@ export interface BodyIn {
   pace?: Pace | null;
   /** Lifts weights (protein 1.6, or 1.8 while losing). */
   lifts?: boolean;
-  /** Health answers (20 Dec; app/lib/health.ts, passed in): calories a day added to maintenance and the floors, and
-   *  "no loss target" (Lose fat is not offered, and nothing goes under 1,400 / 1,900 plus what is added). */
-  extra?: number;
+  /** "No loss target" (app/lib/noloss.ts, passed in: under 18 or BMI under 18.5): Lose fat is not offered, and
+   *  nothing goes under 1,400 / 1,900. */
   hold?: boolean;
   /** Moderate protein is on (Meal preferences, 21 Dec): protein at 0.8 g per kg. */
   moderate?: boolean;
@@ -417,15 +416,14 @@ export function suggestTargets(b: BodyIn): Suggested | null {
     return null;
   // Mifflin–St Jeor adds 5 for men and takes 161 for women; "Prefer not to say" uses the middle of the two.
   const bmr = 10 * b.weight + 6.25 * b.height - 5 * b.age + (b.sex === 'male' ? 5 : b.sex === 'female' ? -161 : -78);
-  const extra = b.extra && b.extra > 0 ? b.extra : 0,
-    tdee = bmr * palOf(b.day, b.sessions) + extra;
+  const tdee = bmr * palOf(b.day, b.sessions);
   const r50 = (n: number) => Math.round(n / 50) * 50,
     r5 = (n: number) => Math.round(n / 5) * 5,
     up50 = (n: number) => Math.ceil(n / 50) * 50;
   // Losing: never more than 600 under maintenance, nor under 1,400 / 1,900, which itself never goes above maintenance
   // (review, 15 Dec: a floor is no surplus). Never under resting energy, nor under the hard floor (17 Dec).
-  const floor = Math.min((b.sex === 'female' ? 1400 : 1900) + extra, up50(tdee)),
-    rule = { add: extra, hold: !!b.hold },
+  const floor = Math.min(b.sex === 'female' ? 1400 : 1900, up50(tdee)),
+    rule = { hold: !!b.hold },
     stop = kcalFloor(b.sex, rule).stop,
     x = b.aim === 'keep' || !b.pace ? 1 : PACE[b.pace].x,
     // The lowest the calculator allows; the range shown never goes under it either (review, 17 Dec).
