@@ -257,6 +257,19 @@ function forget(request: Request, url: URL, user: string): ApiResult {
   return { res: clearCache(json(200, { ok: true })) };
 }
 
+/** Your name, Sex and Born are set once (owner, 16 Dec): one the account holds wins over any save, whatever the app
+ *  sends; one never set is taken from a save, once. */
+const SET_ONCE = ['name', 'lastName', 'sex', 'born'] as const;
+function keepSetOnce(clean: unknown, stored: unknown): void {
+  const s = isObj(clean) && isObj(clean.settings) ? clean.settings : null,
+    was = isObj(stored) && isObj(stored.settings) ? stored.settings : null;
+  if (!s || !was) return;
+  for (const k of SET_ONCE) {
+    const v = was[k];
+    if (typeof v === 'string' && v) s[k] = v;
+  }
+}
+
 /** The body of a save: { t, data, base? }. */
 function isSave(
   v: unknown,
@@ -294,6 +307,7 @@ async function putDoc(request: Request, db: Db, url: URL, user: string, name: Do
   const clean = stored
     ? carrySave(name, v.data, stored, fmt, londonToday())
     : cleanDoc(name, { t: 1, data: v.data }).data;
+  if (name === 'cfg' && existing) keepSetOnce(clean, storedData(existing.data));
   const data = JSON.stringify(clean);
   if (data.length > MAX_DOC_BYTES) return refuse(413, 'too large', 'too large');
 
