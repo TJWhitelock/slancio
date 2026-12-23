@@ -1,6 +1,7 @@
 // "What you have at home" as a sheet (home-kit plan, 20 Dec, section 11; mockup 6): the eight rows with what is kept
-// ticked, the heaviest dumbbell with Dumbbells, and, for a ready-made plan at home, what changes before Save. Save keeps
-// it (Settings, "Home workout today") and builds a home plan again; Undo as elsewhere.
+// ticked, the heaviest dumbbell with Dumbbells, and, for a ready-made plan at home, what changes before Save (in the
+// header, as other sheets: readiness P10). Save keeps it (Settings, "Home workout today") and builds a home plan again;
+// Undo as elsewhere.
 import { type ReactNode, useId, useState } from 'react';
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
@@ -31,7 +32,19 @@ export function HomeKitSheet(): ReactNode {
     [db, setDb] = useState(cfg().settings.homeDbMax ? String(cfg().settings.homeDbMax) : ''),
     changes = kit ? kitChanges(kit) : null;
   return (
-    <SheetPage title="What you have at home">
+    <SheetPage
+      title="What you have at home"
+      save={{
+        l: 'Save',
+        on: () => {
+          if (!kit) {
+            fail('Choose what you have at home');
+            return;
+          }
+          A.saveHomeKit(kit, dbFrom(db));
+        },
+      }}
+    >
       <span className="sr" id={id}>
         What you have at home
       </span>
@@ -41,19 +54,6 @@ export function HomeKitSheet(): ReactNode {
           {changes}
         </p>
       ) : null}
-      <button
-        type="button"
-        className="btn wide"
-        onClick={() => {
-          if (!kit) {
-            fail('Choose what you have at home');
-            return;
-          }
-          A.saveHomeKit(kit, dbFrom(db));
-        }}
-      >
-        Save
-      </button>
     </SheetPage>
   );
 }

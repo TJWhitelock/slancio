@@ -80,7 +80,12 @@ describe('a change of kit', () => {
     expect(t).toContain(
       'Nothing Resistance bands Pull-up bar Dumbbells Kettlebell Bench Sturdy chair or step Rucksack you can fill',
     );
-    expect(t).toContain('Save');
+    // Save in the header with Cancel, as other sheets (readiness P10), not at the bottom.
+    const h = renderToStaticMarkup(createElement(V.HomeKitSheet as FunctionComponent<Record<string, unknown>>, {}));
+    expect(h).toMatch(
+      /<header class="shead">.*>Cancel<.*<button type="button" class="btn text sm hb save">Save<\/button>.*<\/header>/,
+    );
+    expect(h).not.toContain('class="btn wide"');
   });
   it('Save rebuilds a home plan from the kit, keeps it, and Undo puts it all back', () => {
     homePlan();
