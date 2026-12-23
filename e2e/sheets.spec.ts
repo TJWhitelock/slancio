@@ -3,7 +3,7 @@ import { pickTime } from './pick.ts';
 // toasts kept off its buttons), a "···" menu on Today's rows that never changes every week in one tap, the phone's own
 // time box, the calendar as a step with a back chevron, ticks that draw themselves in place, and reduced motion.
 import { test, expect, type Browser, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
-import { fixturePlan, MARK, seed } from './fixture.ts';
+import { fixturePlan, MARK, seed, who } from './fixture.ts';
 import {
   said,
   addToToday,
@@ -794,32 +794,45 @@ test('a full sheet is full height, and a step never makes a sheet shorter', asyn
 
 test('one sheet opening another does not slide in again, and every close slides away', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'sheetundo@example.com');
+  const page = await open(browser, baseURL, who('sheetundo@example.com'));
   await toTab(page, 'Today');
   const weekday = await page.evaluate(() => new Date().toLocaleDateString('en-GB', { weekday: 'long' }));
   await menuOf(page).click();
-  await page.waitForTimeout(400);
+  // Once it has slid up (its animation finished, not a fixed wait), the panel is marked.
   await sheet(page)
     .locator('.in')
-    .evaluate((el) => el.setAttribute('data-was', '1'));
+    .evaluate(async (el) => {
+      await Promise.all(el.getAnimations().map((a) => a.finished));
+      el.setAttribute('data-was', '1');
+    });
   await sheet(page)
     .getByRole('button', { name: `Edit ${weekday}s…` })
     .click();
   await expect(sheet(page).getByText(`Changes every ${weekday}`)).toBeVisible();
   // The same panel, so it does not replay its slide up.
   await expect(sheet(page).locator('.in[data-was="1"]')).toHaveCount(1);
-  // Cancel: the sheet goes at once for the app (and screen readers), and a copy slides away.
+  // Cancel: the sheet goes at once for the app (and screen readers), and a copy slides away. The copy lives for 0.2s,
+  // less than a round trip to a busy browser, so the page notes each copy as it is added rather than the test looking
+  // for it afterwards.
+  await page.evaluate(() => {
+    const w = window as unknown as { ghosts: (string | null)[][] };
+    w.ghosts = [];
+    new MutationObserver((list) => {
+      for (const m of list)
+        for (const n of m.addedNodes)
+          if (n instanceof HTMLElement && n.matches('.sheet.out'))
+            w.ghosts.push([
+              n.getAttribute('aria-hidden'),
+              getComputedStyle(n.querySelector('.in') as Element).animationName,
+            ]);
+    }).observe(document.body, { childList: true });
+  });
   await sheet(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(sheet(page)).toHaveCount(0);
-  const ghost = page.locator('.sheet.out');
-  expect(await ghost.count()).toBe(1);
-  expect(
-    await ghost.evaluate((el) => [
-      el.getAttribute('aria-hidden'),
-      getComputedStyle(el.querySelector('.in') as Element).animationName,
-    ]),
-  ).toEqual(['true', 'down']);
-  await expect(ghost).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { ghosts: unknown[] }).ghosts))
+    .toEqual([['true', 'down']]);
+  await expect(page.locator('.sheet.out')).toHaveCount(0);
   await page.context().close();
 });
 
