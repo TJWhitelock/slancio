@@ -25,10 +25,11 @@ export function DietPicker(): ReactNode {
   );
 }
 
-/** The nutrients worth watching on the diet now (Phase L6, research §4.3): one short line each, not a lesson, with the
- *  oily fish line where fish is eaten; vitamin D from October to March only. No GP or pharmacist line (owner, 17 Dec). */
+/** The nutrients worth watching on the diet now (Phase L6, research §4.3): one short line each, not a lesson; vitamin D
+ *  from October to March only. No GP or pharmacist line (owner, 17 Dec), and no pregnancy question (final walkthrough,
+ *  23 Dec). */
 export function Nutrients(): ReactNode {
-  const n = nutrientsFor(dietNow(cfg()), today());
+  const list = nutrientsFor(dietNow(cfg()), today()).list;
   return (
     <section className="sgroup" aria-labelledby="dn-h">
       <h2 className="over" id="dn-h">
@@ -36,7 +37,7 @@ export function Nutrients(): ReactNode {
       </h2>
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
       <ul className="rows group" role="list">
-        {n.list.map((x) => (
+        {list.map((x) => (
           <li key={x.k} className="row plain">
             <span className="lbl">
               <span className="what">{x.name}</span>
@@ -45,7 +46,6 @@ export function Nutrients(): ReactNode {
           </li>
         ))}
       </ul>
-      {n.fishLine ? <small className="foot">{n.fishLine}</small> : null}
     </section>
   );
 }

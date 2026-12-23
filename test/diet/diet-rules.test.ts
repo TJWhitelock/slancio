@@ -9,15 +9,7 @@ import { dayCounts, weekStats } from '../../src/app/lib/plan.ts';
 import { proteinWeek } from '../../src/app/lib/eat.ts';
 import { foodTotals } from '../../src/app/lib/plan.ts';
 import { shoppingList } from '../../src/app/lib/shopping.ts';
-import {
-  answersNow,
-  dietNow,
-  dietOn,
-  nutrientsFor,
-  setDiet,
-  setSuggestions,
-  suggestionsOn,
-} from '../../src/app/lib/diet.ts';
+import { answersNow, dietNow, dietOn, setDiet, setSuggestions, suggestionsOn } from '../../src/app/lib/diet.ts';
 import {
   type Choices,
   chooseIdeas,
@@ -653,7 +645,6 @@ describe('nutrients worth watching: short lines per diet (research §4.3)', () =
         expect(l.length, l).toBeLessThanOrEqual(100);
         expect(l).not.toMatch(/\b(clean|guilt|cheat|detox|burn|bad food|junk|toxins?|superfood)\b/i);
       }
-    expect(nutrientsFor('any', '2026-12-01').fishLine).toMatch(/oily fish/);
-    expect(nutrientsFor('vegetarian', '2026-12-01').fishLine).toBeNull();
+    for (const d of DIETS) for (const l of nutrientLines(d)) expect(l).not.toMatch(/pregnan|breastfe/i);
   });
 });

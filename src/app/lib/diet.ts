@@ -1,6 +1,6 @@
 import { cleanDiet, type Diet, legacyDiet } from '../../shared/model/diet.ts';
 import { historyOf, versionOn } from '../../shared/model/history.ts';
-import { NUTRIENTS, type Nutrient, OILY_FISH_LINE } from '../../shared/model/nutrition.ts';
+import { NUTRIENTS, type Nutrient } from '../../shared/model/nutrition.ts';
 import { cleanPrefs } from '../../shared/model/prefs.ts';
 import type { Cfg } from '../../shared/model/types.ts';
 import { type Done, draft, type Refused, refused } from './planchange.ts';
@@ -47,15 +47,11 @@ export function setSuggestions(cfg: Cfg, on: boolean, today: string): Done {
 /** The answers to suggest weeks of meals from, with the plan's diet type now (whatever an older copy saved). */
 export const answersNow = (cfg: Cfg) => ({ ...cleanPrefs(cfg.settings.mealPrefs), diet: dietNow(cfg) });
 
-/* ----- guidance: proposals and short lines only ----- */
+/* ----- guidance: short lines only ----- */
 /** The months the vitamin D line shows: October to March (nutrition audit 14, 23 Dec). */
 export const VIT_D_MONTHS: readonly number[] = [10, 11, 12, 1, 2, 3];
-/** The nutrients worth watching on the diet on day `d`, and the oily fish line where fish is eaten. Vitamin D only from
- *  October to March. */
-export function nutrientsFor(diet: Diet, d: string): { list: readonly Nutrient[]; fishLine: string | null } {
+/** The nutrients worth watching on the diet on day `d`. Vitamin D only from October to March. */
+export function nutrientsFor(diet: Diet, d: string): { list: readonly Nutrient[] } {
   const vitD = VIT_D_MONTHS.includes(Number(d.slice(5, 7)));
-  return {
-    list: NUTRIENTS[diet].filter((x) => vitD || x.k !== 'vitd'),
-    fishLine: diet === 'any' || diet === 'pescatarian' ? OILY_FISH_LINE : null,
-  };
+  return { list: NUTRIENTS[diet].filter((x) => vitD || x.k !== 'vitd') };
 }

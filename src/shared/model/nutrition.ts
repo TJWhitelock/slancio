@@ -144,10 +144,8 @@ export const PROTEIN_SNACKS: readonly LibMeal[] = [
 ];
 
 /* ----- copy (§6): short lines, no lessons ----- */
-// No referral lines (owner, 16–17 Dec): no GP, dietitian or pharmacist line, and no supplement line.
-/** For Anything and Pescatarian, beside the fish line (§4.3). */
-export const OILY_FISH_LINE =
-  'Pregnant, breastfeeding or might become pregnant? No more than two portions of oily fish a week.';
+// No referral lines (owner, 16–17 Dec): no GP, dietitian or pharmacist line, and no supplement line. No health
+// questions (final walkthrough, 23 Dec): the oily fish line that asked about pregnancy went.
 
 /* ----- nutrients worth watching (§4.3): one short line each ----- */
 export interface Nutrient {

@@ -17,7 +17,6 @@ import { ideaPool, type IdeaPrefs, mealRow } from '../../src/app/lib/mealweek.ts
 import { setUi, toastMsg, toastUndo } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { fitsDiet } from '../../src/shared/model/diet.ts';
-import { OILY_FISH_LINE } from '../../src/shared/model/nutrition.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
@@ -252,17 +251,20 @@ describe('the protein suggestion', () => {
 });
 
 describe('the nutrients note', () => {
-  it('names the nutrients for the diet, one short line each, with the fish line where it applies; no GP or pharmacist line', () => {
+  it('names the nutrients for the diet, one short line each; no GP or pharmacist line, and no pregnancy question', () => {
     A.setDietType('vegan');
     let t = text(html('NutritionSettings'));
     expect(t).toContain('B12');
     expect(t).toContain('Fortified foods; a supplement may be needed.');
     expect(t).not.toMatch(/GP|pharmacist|dietitian/);
-    expect(t).not.toContain(OILY_FISH_LINE);
     A.setDietType('any');
     t = text(html('NutritionSettings'));
     expect(t).toContain('Two portions of fish a week, one of them oily.');
-    expect(t).toContain(OILY_FISH_LINE);
     expect(t).not.toMatch(/GP|pharmacist|dietitian/);
+    // No health question, and no advice that hangs on one (final walkthrough, 23 Dec).
+    for (const d of ['any', 'pescatarian', 'vegetarian', 'vegan'] as const) {
+      A.setDietType(d);
+      expect(text(html('NutritionSettings'))).not.toMatch(/pregnan|breastfe/i);
+    }
   });
 });
