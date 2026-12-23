@@ -87,8 +87,8 @@ describe('creating the plan', () => {
   });
   it('a handle taken meanwhile stops it, nothing made, so another can be chosen', async () => {
     const d = deps();
-    d.saveProfile.mockResolvedValue('That handle is taken');
-    expect(await finishFirstRun(ok(), true, d)).toEqual({ field: 'handle', why: 'That handle is taken' });
+    d.saveProfile.mockResolvedValue('That username is taken');
+    expect(await finishFirstRun(ok(), true, d)).toEqual({ field: 'handle', why: 'That username is taken' });
     expect(hasPlan()).toBe(false);
   });
   it('a name refused stops it too', async () => {

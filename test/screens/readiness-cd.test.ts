@@ -1,5 +1,6 @@
 // Readiness review, batches C and D (23 Dec): set-up and Settings consistency, wording and housekeeping. Made-up
 // people only.
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -25,6 +26,7 @@ beforeAll(async () => {
   await load('components/sheets/settings.tsx', 'SettingSheet');
   await load('views/setup/Page.tsx', 'PageFrame');
   await load('views/setup/Flow.tsx', 'SetupFlow');
+  await load('components/sheets/social.tsx', 'SocialHandleSheet');
 }, 120_000);
 beforeEach(() => {
   setUi({ settings: false, morePage: null, tab: 'today', sheet: null });
@@ -142,6 +144,36 @@ describe('R4: what is left is said only after Next is tapped with something miss
 });
 
 describe('R11: one name for each thing', () => {
+  it('Friends calls it a username, as set-up does', async () => {
+    useDocs();
+    const h = html('SocialHandleSheet');
+    expect(h).toContain('Choose your username');
+    expect(h).toMatch(/<label class="f">Username</);
+    expect(h).not.toMatch(/>[^<]*[Hh]andle[^<]*</);
+    const { handleProblem } = await import('../../src/shared/social.ts');
+    expect(handleProblem('admin')).toBe('That username is reserved');
+    const old = [
+      'Choose your @handle',
+      'Your handle',
+      'That handle',
+      'Search by name or @handle',
+      'their @handle',
+      'their handle.',
+      'so your handle',
+      'name, @handle and photo',
+      'Handle and name',
+    ];
+    for (const f of [
+      'app/views/Friends.tsx',
+      'app/components/sheets/social.tsx',
+      'app/lib/social.ts',
+      'app/views/onboarding/about.tsx',
+      'app/views/onboarding/welcome.tsx',
+    ]) {
+      const t = readFileSync(fileURLToPath(new URL(`../../src/${f}`, import.meta.url)), 'utf8');
+      for (const o of old) expect(t, `${f}: ${o}`).not.toContain(o);
+    }
+  });
   it('What you track calls the planner area Your week', () => {
     useDocs();
     setUi({ settings: true, morePage: 'track' });

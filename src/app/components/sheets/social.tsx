@@ -66,7 +66,8 @@ export function SocialHandleSheet(): ReactNode {
       if (r === true) {
         closeSheet();
         say(me ? 'Saved' : `You're @${h}`);
-      } else if (r === 'That handle is taken' || r === 'That handle can’t be used') setErr({ at: 'handle', msg: r });
+      } else if (r === 'That username is taken' || r === 'That username can’t be used')
+        setErr({ at: 'handle', msg: r });
       else if (r === 'Enter a name without @') setErr({ at: 'name', msg: r });
       else toast(r);
     });
@@ -74,9 +75,9 @@ export function SocialHandleSheet(): ReactNode {
   const hErr = err?.at === 'handle' ? err.msg : '',
     nErr = err?.at === 'name' ? err.msg : '';
   return (
-    <SheetPage title={me ? 'Your handle' : 'Choose your handle'} save={{ l: 'Save', on: save, off: busy }}>
+    <SheetPage title={me ? 'Your username' : 'Choose your username'} save={{ l: 'Save', on: save, off: busy }}>
       <label className="f">
-        Handle
+        Username
         <span className="athandle">
           <span aria-hidden="true">@</span>
           <input
@@ -136,7 +137,7 @@ export function SocialSettingsSheet(): ReactNode {
   if (!me)
     return (
       <SheetPage title="Friends settings" done>
-        <small>Choose your @handle first.</small>
+        <small>Choose your username first.</small>
       </SheetPage>
     );
   return (
@@ -150,7 +151,7 @@ export function SocialSettingsSheet(): ReactNode {
           onClick={() => openSheet({ k: 'socialShare' })}
         />
         <RowBtn
-          title="Handle and name"
+          title="Username and name"
           value={`@${me.handle}`}
           chevron
           haspopup
@@ -292,7 +293,7 @@ export function ShareSheet(): ReactNode {
   if (!me)
     return (
       <SheetPage title="What I share" done>
-        <small>Choose your @handle first.</small>
+        <small>Choose your username first.</small>
       </SheetPage>
     );
   const flip = (k: ShareKey) => (): void => setEdits({ ...on, [k]: !on[k] });

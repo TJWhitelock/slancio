@@ -92,7 +92,7 @@ describe('S2: an email typed into Find people never leaves the phone', () => {
   it('findPeople sends nothing for one, and says to search by name or @handle', async () => {
     const { social, calls } = await signedIn(ALEX, [ok({ results: [] })]);
     const before = calls.length;
-    expect(await social.findPeople('bob@example.com')).toBe('Search by name or @handle, not email');
+    expect(await social.findPeople('bob@example.com')).toBe('Search by name or username, not email');
     expect(await social.findPeople('a')).toBe('Type at least two characters');
     expect(calls.length).toBe(before);
     expect(await social.findPeople('@Sam')).toEqual([]);
@@ -191,7 +191,7 @@ describe('N1 and N2: the name and handle rules shared with the server', () => {
       'y0u',
       'friends_',
     ])
-      expect([isHandle(h), handleProblem(h)], h).toEqual([false, 'That handle is reserved']);
+      expect([isHandle(h), handleProblem(h)], h).toEqual([false, 'That username is reserved']);
     for (const h of ['slancy', 'admiral', 'helper', 'mel', 'youth', 'friend', 'supper', 'alex_k'])
       expect([isHandle(h), handleProblem(h)], h).toEqual([true, null]);
   });
@@ -279,7 +279,7 @@ describe('review r2: the name and handle rules shared with the server', () => {
   });
   it('a handle is reserved if it reads as one with 1 as i or as l', () => {
     for (const h of ['adm1n', 'sett1ngs', 'fr1ends', 'slancl0', 'he1p', 'h3lp', 'sl4ncio'])
-      expect([isHandle(h), handleProblem(h)], h).toEqual([false, 'That handle is reserved']);
+      expect([isHandle(h), handleProblem(h)], h).toEqual([false, 'That username is reserved']);
     for (const h of ['adm1ral', 'he1per', 'a1ex_k', 'fr1end'])
       expect([isHandle(h), handleProblem(h)], h).toEqual([true, null]);
   });

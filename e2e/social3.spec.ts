@@ -38,18 +38,18 @@ async function toFriends(page: Page): Promise<void> {
     .click();
   await expect(page).toHaveURL(/#friends$/);
   // Friends with a handle (its tabs), or the first time (choosing a handle).
-  const tabs = app(page).getByRole('searchbox', { name: 'Search by name or @handle' });
-  await expect(tabs.or(sheet(page).getByRole('heading', { name: 'Choose your handle' }))).toBeVisible();
+  const tabs = app(page).getByRole('searchbox', { name: 'Search by name or username' });
+  await expect(tabs.or(sheet(page).getByRole('heading', { name: 'Choose your username' }))).toBeVisible();
   if (await tabs.isVisible()) await toPeople(page);
 }
 /** Friends shows the people (layout D: no Feed | People tabs; the feed is on Home). */
 async function toPeople(page: Page): Promise<void> {
-  await expect(app(page).getByRole('searchbox', { name: 'Search by name or @handle' })).toBeVisible();
+  await expect(app(page).getByRole('searchbox', { name: 'Search by name or username' })).toBeVisible();
 }
 async function chooseHandle(page: Page, handle: string): Promise<void> {
   await toFriends(page);
-  await expect(sheet(page).getByRole('heading', { name: 'Choose your handle' })).toBeVisible();
-  await sheet(page).getByRole('textbox', { name: 'Handle' }).fill(handle);
+  await expect(sheet(page).getByRole('heading', { name: 'Choose your username' })).toBeVisible();
+  await sheet(page).getByRole('textbox', { name: 'Username' }).fill(handle);
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
   // Friends has no profile header since 17 Dec: its Following tab shows once the handle is saved.
@@ -59,8 +59,8 @@ async function chooseHandle(page: Page, handle: string): Promise<void> {
 /** `a` asks to follow `b` (handle bHandle, name bName); `b` approves. */
 async function follow(a: Page, b: Page, bHandle: string, bName: string, aName: string): Promise<void> {
   await toFriends(a);
-  await app(a).getByRole('searchbox', { name: 'Search by name or @handle' }).click();
-  await app(a).getByRole('searchbox', { name: 'Search by name or @handle' }).fill(bHandle);
+  await app(a).getByRole('searchbox', { name: 'Search by name or username' }).click();
+  await app(a).getByRole('searchbox', { name: 'Search by name or username' }).fill(bHandle);
   await app(a)
     .getByRole('button', { name: `Request to follow ${bName}` })
     .click();

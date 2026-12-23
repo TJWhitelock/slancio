@@ -34,7 +34,7 @@ export function handleProblem(v: string): string | null {
   if (v.length > HANDLE_MAX) return 'Use 20 characters at most';
   if (!/^[a-z]/.test(v)) return 'Start with a letter';
   if (!/^[a-z0-9_]+$/.test(v)) return 'Use only lowercase letters, numbers and _';
-  if (isReserved(v)) return 'That handle is reserved';
+  if (isReserved(v)) return 'That username is reserved';
   return null;
 }
 

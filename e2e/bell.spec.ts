@@ -24,8 +24,8 @@ async function chooseHandle(p: Page, handle: string): Promise<void> {
   await bar(p)
     .getByRole('button', { name: /^(Friends|Search people)/ })
     .click();
-  await expect(sheet(p).getByRole('heading', { name: 'Choose your handle' })).toBeVisible();
-  await sheet(p).getByRole('textbox', { name: 'Handle' }).fill(handle);
+  await expect(sheet(p).getByRole('heading', { name: 'Choose your username' })).toBeVisible();
+  await sheet(p).getByRole('textbox', { name: 'Username' }).fill(handle);
   // A named plan only shows its name (owner, 16 Dec); one with none types it here. The sheet is open (above).
   const name = sheet(p).getByLabel('Display name');
   if (await name.count()) await name.fill('Kim');
@@ -57,7 +57,7 @@ test('a request in Notifications: the dots, shaded as new, Approve there, and se
   // Sam asks to follow Alex, from Friends' search (Feed's magnifying glass: ready to type, 14 Dec).
   await b.goto('/#feed');
   await bar(b).getByRole('button', { name: 'Search people' }).click();
-  const search = app(b).getByRole('searchbox', { name: 'Search by name or @handle' });
+  const search = app(b).getByRole('searchbox', { name: 'Search by name or username' });
   await expect(search).toBeFocused();
   await search.fill('bl_alex');
   await app(b).getByRole('button', { name: 'Request to follow Alex' }).click();

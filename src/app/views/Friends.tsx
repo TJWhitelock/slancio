@@ -102,7 +102,7 @@ function ChooseHandle({ auto = true }: { auto?: boolean }): ReactNode {
   }, [auto]);
   return (
     <section className="card" aria-labelledby="fr-choose">
-      <h2 id="fr-choose">{auto ? 'Choose your @handle' : 'A small, private feed'}</h2>
+      <h2 id="fr-choose">{auto ? 'Choose your username' : 'A small, private feed'}</h2>
       {auto ? null : (
         // What it is before you join (combined review, 14 Dec): what can be shared, what never is, and who sees it.
         <ul className="frwhat">
@@ -129,7 +129,7 @@ function Paused(): ReactNode {
   return (
     <section className="card" aria-labelledby="fr-paused">
       <h2 id="fr-paused">Friends is paused</h2>
-      <small>You deleted your data, so your handle, follows and blocks are being removed.</small>
+      <small>You deleted your data, so your username, follows and blocks are being removed.</small>
     </section>
   );
 }
@@ -801,8 +801,8 @@ function PeopleSearch(): ReactNode {
         <input
           ref={box}
           type="search"
-          aria-label="Search by name or @handle"
-          placeholder="Search by name or @handle"
+          aria-label="Search by name or username"
+          placeholder="Search by name or username"
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
@@ -814,7 +814,7 @@ function PeopleSearch(): ReactNode {
       </div>
       {q.trim() && query === null ? (
         <small className="frhint">
-          {looksLikeEmail(q) ? 'Search by name or @handle, not email' : 'Type at least two characters'}
+          {looksLikeEmail(q) ? 'Search by name or username, not email' : 'Type at least two characters'}
         </small>
       ) : null}
       <p className="sr" role="status">
@@ -843,7 +843,7 @@ function PeopleSearch(): ReactNode {
           ))}
         </div>
       ) : results && query !== null ? (
-        <p className="empty">No one found. Check the spelling, or ask them for their @handle.</p>
+        <p className="empty">No one found. Check the spelling, or ask them for their username.</p>
       ) : null}
     </>
   );
@@ -867,7 +867,7 @@ export function FriendPage(): ReactNode {
       ) : f === null ? (
         <section className="card">
           <h2>This person can’t be found</h2>
-          <small>They may have changed their handle.</small>
+          <small>They may have changed their username.</small>
         </section>
       ) : (
         <>

@@ -64,7 +64,7 @@ test('the bell is on Home only, the last button; it lists reminders sent with th
   await expect(rows.locator('button')).toHaveCount(0);
   await expect(page.locator('.ntlist li.new')).toHaveCount(0);
   // No Friends handle: no "choose a handle" here; the bell is still useful.
-  await expect(page.getByText(/Choose your handle/)).toHaveCount(0);
+  await expect(page.getByText(/Choose your username/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to Feed' }).click();
   await expect(page.getByRole('tab', { name: 'Feed', selected: true })).toBeVisible();
   await page.context().close();

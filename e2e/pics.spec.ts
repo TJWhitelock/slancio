@@ -38,9 +38,9 @@ async function chooseHandle(page: Page, handle: string, name: string): Promise<v
     .getByRole('button', { name: /^(Friends|Search people)/ })
     .click();
   await expect(page).toHaveURL(/#friends$/);
-  await expect(sheet(page).getByRole('heading', { name: 'Choose your handle' })).toBeVisible();
+  await expect(sheet(page).getByRole('heading', { name: 'Choose your username' })).toBeVisible();
   await expect(sheet(page)).toContainText(`Shown as ${name}`);
-  await sheet(page).getByRole('textbox', { name: 'Handle' }).fill(handle);
+  await sheet(page).getByRole('textbox', { name: 'Username' }).fill(handle);
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
   // Friends has no profile header since 17 Dec: its Following tab shows once the handle is saved.
@@ -59,11 +59,11 @@ async function toFriends(page: Page): Promise<void> {
 async function search(page: Page, q: string): Promise<void> {
   if (!/#friends$/.test(page.url())) {
     await toFriends(page);
-    await app(page).getByRole('searchbox', { name: 'Search by name or @handle' }).click();
+    await app(page).getByRole('searchbox', { name: 'Search by name or username' }).click();
   }
   await expect(page).toHaveURL(/#friends$/);
   // Cleared first, so the same search again looks again.
-  const box = app(page).getByRole('searchbox', { name: 'Search by name or @handle' });
+  const box = app(page).getByRole('searchbox', { name: 'Search by name or username' });
   await box.fill('');
   await box.fill(q);
 }

@@ -108,12 +108,12 @@ export function Privacy(): ReactNode {
         </small>
         <h2>How long</h2>
         <small>
-          Until you delete it. Deleting erases it at once, with your week's card, your handle, name, follows and blocks
-          and what you share. After that the database keeps only your email and a count of how many times you've deleted
-          your data, so a phone with an old copy can't bring your data back; your email in any block someone else placed
-          on you, so it still applies if you come back; and the handle you gave up, for 30 days, so nobody else can take
-          it straight away. Once your data is erased, Cloudflare's database recovery (D1 Time Travel) can keep it for up
-          to about 30 days before it is gone everywhere.
+          Until you delete it. Deleting erases it at once, with your week's card, your username, name, follows and
+          blocks and what you share. After that the database keeps only your email and a count of how many times you've
+          deleted your data, so a phone with an old copy can't bring your data back; your email in any block someone
+          else placed on you, so it still applies if you come back; and the username you gave up, for 30 days, so nobody
+          else can take it straight away. Once your data is erased, Cloudflare's database recovery (D1 Time Travel) can
+          keep it for up to about 30 days before it is gone everywhere.
         </small>
         <h2>Your choices</h2>
         <small>

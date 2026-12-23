@@ -117,7 +117,7 @@ const statusOf = (typed: string | null, check: Check): string =>
     : check === 'free'
       ? 'Available'
       : check === 'taken'
-        ? 'That handle is taken'
+        ? 'That username is taken'
         : '');
 
 /** What the sheet hands back on Done: the handle and photo, or the problem it shows. */
@@ -149,7 +149,7 @@ function FriendsSheet(p: {
     toast('That photo can’t be used. Try another.');
   }, []);
   p.pick.current = () => {
-    const problem = !h ? 'Choose a username' : (typed ?? (check === 'taken' ? 'That handle is taken' : null));
+    const problem = !h ? 'Choose a username' : (typed ?? (check === 'taken' ? 'That username is taken' : null));
     if (problem) {
       setErr(problem);
       input.current?.focus();
@@ -206,7 +206,7 @@ function FriendsSheet(p: {
           {err ?? statusOf(typed, check)}
         </small>
         <span className="sr" role="status">
-          {check === 'taken' ? 'That handle is taken' : ''}
+          {check === 'taken' ? 'That username is taken' : ''}
         </span>
       </div>
     </div>
@@ -298,7 +298,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
   const f = { first, last, handle: needHandle ? handle : '', sex, born, areas, pic };
   const problem: Problem | null =
     firstRunProblem(f, needHandle) ??
-    (needHandle && check === 'taken' ? { field: 'handle', why: 'That handle is taken' } : null);
+    (needHandle && check === 'taken' ? { field: 'handle', why: 'That username is taken' } : null);
   // The field takes the focus once it says what's wrong, so a screen reader reads both (review, 14 Dec). The username
   // is in its sheet, which opens with what is wrong.
   const say = (p: Problem): void => {
@@ -485,7 +485,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
                 <span className="lbl">
                   <span className="what">{handle ? `@${handle}` : 'Username'}</span>
                   <small className={taken ? 'err' : undefined}>
-                    {taken ? 'That handle is taken' : 'Username and photo, for Friends'}
+                    {taken ? 'That username is taken' : 'Username and photo, for Friends'}
                   </small>
                 </span>
                 <span className="accent">Change</span>
