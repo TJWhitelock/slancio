@@ -27,6 +27,10 @@ export const setupOf = (c: Cfg = cfg()): Setup => cleanSetup(c.settings.setup);
 /** Whether the person lifts (Exercise on, with workouts a week): the one test for gym questions and gym blocks
  *  (review of C5–C7: Your week's set-up and its card read the same). */
 export const liftsNow = (c: Cfg = cfg()): boolean => areaOn('exercise', c) && c.settings.lifts > 0;
+/** Whether the plan has a gym plan (readiness B2): workouts a week, or a gym block on the schedule. Without one (cardio
+ *  only) the gym's card, rows and chart stay hidden. */
+export const hasGymPlan = (c: Cfg = cfg()): boolean =>
+  c.settings.lifts > 0 || Object.values(c.schedule).some((day) => day.some((b) => b.kind === 'gym'));
 export function areaOn(area: SetupArea, c: Cfg = cfg()): boolean {
   const t = c.settings.track;
   if (area === 'exercise') return t.train;

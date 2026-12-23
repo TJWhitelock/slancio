@@ -34,6 +34,7 @@ import * as A from '../../lib/actions.ts';
 import { Acc, Check, HeroActions, RowBtn } from '../../components/ui.tsx';
 import { cardioDone, cardioWeekOf, easierWeekOn } from '../../lib/exercise.ts';
 import { planOn, trackingOn, weekStats } from '../../lib/dated.ts';
+import { hasGymPlan } from '../../lib/areas.ts';
 import { readDay } from '../../lib/docs.ts';
 import { habitDone, habitOwed } from '../../lib/habits.ts';
 import { CardioTicks } from './Cardio.tsx';
@@ -261,7 +262,7 @@ function ClassCard({ d, g }: { d: string; g: GymLog }): ReactNode {
 /** The tab's last row (combined review, 14 Dec, the shared order): Your programme, the one way to the plan's settings.
  *  About the plan as it is now, so only with today on show (the past-figures test draws other days). */
 function YourPlan(): ReactNode {
-  if (ui.date !== today()) return null;
+  if (ui.date !== today() || !hasGymPlan()) return null;
   return (
     <div className="list group">
       <RowBtn
@@ -323,7 +324,7 @@ function ThisWeek({ d }: { d: string }): ReactNode {
       </h2>
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
       <ul className="rows group thisweek" role="list">
-        {trackingOn(d).train ? (
+        {trackingOn(d).train && (hasGymPlan(weekPlan(d)) || st.lifts > 0) ? (
           <li className="row">
             <span className="dot a-gym" aria-hidden="true" />
             <span className="lbl">
@@ -495,7 +496,7 @@ export function Train(): ReactNode {
       <OldPlanNote where="train" />
       <FinishCard area="training" where="train" />
       <PhaseTip d={d} />
-      <DayCard d={d} />
+      {g || hasGymPlan(planOn(d)) ? <DayCard d={d} /> : null}
       {/* The person's own list of given exercises (21 Dec, mockup 1): below Next up; with none yet, its add row, lower. */}
       {hasPx ? <PhysioList d={d} /> : null}
       <CardioTicks d={d} />

@@ -17,6 +17,7 @@ import { aimFor } from '../../lib/recipes.ts';
 import { loadIdeaPrefs } from '../../lib/mealweek.ts';
 import { loadRecipeStatus, recipeStatus } from '../../lib/recipestatus.ts';
 import { cfg } from '../../lib/docs.ts';
+import { hasGymPlan } from '../../lib/areas.ts';
 import { go, openSheet, PAGES } from '../../lib/ui.ts';
 import { RadioGrid, RowBtn } from '../../components/ui.tsx';
 import * as A from '../../lib/actions.ts';
@@ -297,7 +298,9 @@ function RecipeSwitches(): ReactNode {
 export function exerciseValue(): string {
   const s = cfg().settings,
     cardio = cardioValue();
-  return [s.track.train ? programmeValue() : '', cardio === 'None' ? '' : cardio].filter(Boolean).join(' · ');
+  return [s.track.train && hasGymPlan() ? programmeValue() : '', cardio === 'None' ? '' : cardio]
+    .filter(Boolean)
+    .join(' · ');
 }
 export const nutritionValue = (): string => {
   const c = cfg();

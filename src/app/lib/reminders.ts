@@ -4,6 +4,7 @@ import { diffD, today as now } from '../../shared/model/dates.ts';
 import type { Card } from '../../shared/model/types.ts';
 import { allDays, body, cfg, readDay } from './docs.ts';
 import { trackingOn } from './dated.ts';
+import { hasGymPlan } from './areas.ts';
 import { lastMeasure, lastPhoto, totalsIn, weekNo } from './plan.ts';
 import { measureDue } from './weighins.ts';
 
@@ -40,7 +41,7 @@ export function starterItems(): StarterItem[] {
       on: days.some((d) => Object.values(readDay(d).meals ?? {}).some((m) => m?.done)),
     });
   if (t.food === 'mfp') out.push({ l: 'Enter a day’s totals', on: days.some((d) => totalsIn(readDay(d).mfp)) });
-  if (t.train)
+  if (t.train && hasGymPlan())
     out.push({
       l: 'Start a workout from the Exercise tab',
       on: days.some((d) => !!readDay(d).gym?.choice && readDay(d).gym?.choice !== 'none'),

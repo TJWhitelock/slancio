@@ -6,6 +6,7 @@ import { addD, diffD, DN, fmtD, fmtS, hm, num, pd, stlb, today } from '../../sha
 import { MAC, type MacKey } from '../../shared/model/defaults.ts';
 import { cap, classLabel, weeklyAvg } from '../lib/plan.ts';
 import { GOOD_WEEK, planOn, trackingOn, weekScore } from '../lib/dated.ts';
+import { hasGymPlan } from '../lib/areas.ts';
 import { body, cfg, frozenDay, readDay } from '../lib/docs.ts';
 import { savedWeeks } from '../lib/rewards.ts';
 import { go, isOpen, openSheet, setUi, toggleOpen, ui } from '../lib/ui.ts';
@@ -770,7 +771,7 @@ export function LiftsSection({ trends = false, max = 6 }: { trends?: boolean; ma
   if (ui.date !== t && !trends) return null;
   const lifts = liftTrends(rangeStart(range, t), t),
     showAll = isOpen('pg-lifts');
-  if (!lifts.length && !trackingOn(t).train) return null;
+  if (!lifts.length && !(trackingOn(t).train && hasGymPlan())) return null;
   return (
     <Sec id="lifts-h" title="Lifts" cnt={RANGE_CNT[range]}>
       {trends ? null : <AreaRange />}
