@@ -229,6 +229,11 @@ describe('return after a break, lifting (AR line 44)', () => {
     expect(backSets(store, D(27))).toBe(2);
     expect(backSets(store, D(28))).toBe(0);
   });
+  it('gone once today has any lifting logged: the session done is never cut, nor judged by weights from before', () => {
+    expect(returnCard(input(plan(), last, D(21)))).toHaveLength(1);
+    const today = { ...last, ...log([[D(21), { bench: sets(50, 8) }]]) };
+    expect(returnCard(input(plan(), today, D(21)))).toEqual([]);
+  });
   it('a second break never changes the first one’s week: each is kept under its own date', () => {
     const [first] = returnCard(input(plan(), last, D(21)));
     const s1 = run(first?.accept, plan(), emptyStore(), D(21)).store;

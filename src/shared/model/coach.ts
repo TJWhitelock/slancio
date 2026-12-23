@@ -954,13 +954,15 @@ export function backSets(store: CoachStore, d: string): 0 | 1 | 2 {
 /** The day of the latest "Start lighter", or ''. */
 const lastBack = (store: CoachStore): string =>
   Object.entries(store.next).reduce((m, [k, b]) => (k.startsWith(BACK_PREFIX) && b.on > m ? b.on : m), '');
-/** "Back after 3 weeks": one card on the first session back after 15 days to 12 weeks with no lifting, offered once.
+/** "Back after 3 weeks": one card on the first session back after 15 days to 12 weeks with no lifting, offered once
+ *  and only until anything is lifted that day.
  *  Start lighter sets each lift's next weight about 10% lighter (25% after 4 weeks), in whole steps rounded down
  *  and at least one (a lift whose step is more than twice that keeps its weight), and one set fewer (about half after 4 weeks) for 7 days from today. Keep my
  *  weights changes nothing. Never applied without a tap. */
 export function returnCard(i: CoachInput): Card[] {
   const { last, days } = daysAway(i);
-  if (days < BACK_FROM || days > BACK_TO || lastBack(i.store) > last) return [];
+  // Once today has any lifting logged the first session back is done: nothing to cut or lighten in it.
+  if (days < BACK_FROM || days > BACK_TO || lastBack(i.store) > last || liftedOn(i, i.today)) return [];
   const long = days >= BACK_LONG,
     cut = long ? 0.25 : 0.1,
     fewer: 1 | 2 = long ? 2 : 1,
