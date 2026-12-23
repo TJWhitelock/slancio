@@ -2,6 +2,7 @@
 // closing the sheet, a message or Undo, a buzz, the rest timer. Only the screen code calls these.
 // The changes themselves take the day explicitly and never touch the screen, so they can be tested alone.
 import * as fp from './foodprefs.ts';
+import { keptValue, RECALC_KEY, recalcOffer } from './recalc.ts';
 import type { LeaveOut } from '../../shared/model/leaveout.ts';
 import type { FoodSwitch } from '../../shared/model/foodprefs.ts';
 import type { EatingTimes } from '../../shared/recipes/rules.ts';
@@ -1134,6 +1135,24 @@ export function setFoodTargets(v: Used): void {
     if (cfg().settings[k] !== v[k]) plan.setNumSetting(k, String(v[k]), { lowOk: true });
   plan.setCalc(v.kept);
   toast('Targets updated', guarded(back, ['cfg']));
+}
+/** The Nutrition tab's "Use it" (recalculate with today's weight): the calculator's targets with the weight now, and
+ *  its kept answers with that weight, with Undo. */
+export function takeRecalc(): void {
+  const o = recalcOffer(today());
+  if (o) setFoodTargets(o);
+}
+/** The Nutrition tab's "Keep mine": no offer again until the weight moves another 2 kg, with Undo. */
+export function keepTargets(): void {
+  const o = recalcOffer(today());
+  if (!o) return;
+  if (storedCoach().readOnly) {
+    toast(goalsCh.COACH_READ_ONLY);
+    return;
+  }
+  undoable(['cfg'], 'Targets kept', () => {
+    goalsCh.dismissKey(RECALC_KEY, keptValue(today(), o.kg));
+  });
 }
 const WEEKLY = new Set<NumSetting>(['studyMin', 'brisk', 'lifts', 'pilates']);
 const NUM_WORDS: Partial<Record<NumSetting, (n: number) => string>> = {

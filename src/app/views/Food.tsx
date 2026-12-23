@@ -18,6 +18,8 @@ import { rolling7, weeklyTrend } from '../lib/progress.ts';
 import { type MacroBy, macroBy, macroPref, mealsWords, setMacroBy } from '../lib/macroby.ts';
 import { NavBar } from '../components/NavBar.tsx';
 import { Plus } from '../components/icons.tsx';
+import { foodWeek } from '../lib/foodweek.ts';
+import { recalcOffer } from '../lib/recalc.ts';
 
 /** This week (combined review, 14 Dec): a line on how it went and a dot a day, filled on a day at the protein target. */
 function ProteinWeek({ d }: { d: string }): ReactNode {
@@ -104,6 +106,60 @@ function BodyCard(): ReactNode {
         </button>
       </div>
     </section>
+  );
+}
+
+/** Last week's food on a Monday (backlog batch 2, 23 Dec): plain figures, no advice (foodweek.ts). */
+function LastWeek({ d }: { d: string }): ReactNode {
+  const w = foodWeek(d);
+  if (!w) return null;
+  const rows: [string, string][] = [];
+  if (w.protein)
+    rows.push(['Protein target', `${w.protein.on} of ${w.protein.of} ${w.protein.of === 1 ? 'day' : 'days'}`]);
+  if (w.kcal !== null) rows.push(['Calories', `${w.kcal.toLocaleString('en-GB')} a day on average`]);
+  if (w.weight !== null)
+    rows.push(['Weight', `${w.weight > 0 ? '+' : w.weight < 0 ? '−' : '±'}${fmtWeightChange(w.weight)} in 2 weeks`]);
+  return (
+    <section className="tsec" aria-labelledby="lw-h">
+      <div className="secth">
+        <h2 id="lw-h">Last week</h2>
+      </div>
+      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+      <ul className="rows group" role="list">
+        {rows.map(([k, v]) => (
+          <li key={k} className="row plain">
+            <span className="lbl">
+              <span className="what">{k}</span>
+            </span>
+            <span className="val num">{v}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** "Recalculate with today's weight" (backlog batch 2, 23 Dec): the calculator's figures with the weight now, offered
+ *  and never applied without a tap (recalc.ts). */
+function Recalc({ d }: { d: string }): ReactNode {
+  const o = recalcOffer(d);
+  if (!o) return null;
+  const kcal = dayTargets(d).track.kcal;
+  return (
+    <div className="callout" role="group" aria-labelledby="rc-line">
+      <p id="rc-line" className="m0 num">
+        With today’s weight the calculator gives about{' '}
+        {kcal ? `${o.kcal.toLocaleString('en-GB')} kcal and ${o.protein} g protein` : `${o.protein} g protein`}.
+      </p>
+      <div className="btns">
+        <button type="button" className="btn sm tonal" onClick={() => A.takeRecalc()}>
+          Use it
+        </button>
+        <button type="button" className="btn sm tonal" onClick={() => A.keepTargets()}>
+          Keep mine
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -356,7 +412,9 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
       </section>
       {day || !isToday ? null : (
         <>
+          <LastWeek d={d} />
           {tr.weight ? <BodyCard /> : null}
+          <Recalc d={d} />
           <Tips d={d} />
         </>
       )}
