@@ -155,22 +155,22 @@ test('weigh-ins, body measurements and calories each have a switch', async ({ br
   await page.getByRole('button', { name: /^Nutrition/ }).click();
   await expect(page.getByRole('button', { name: /^Calories a day/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Protein a day/ })).toBeVisible();
-  // With weigh-ins and measurements both off, Progress has no body charts, so no + to log the body.
+  // Weigh-ins Never stops the weigh-in days only (review of R12): the weight is still tracked, so Progress keeps its +
+  // to log the body, with measurements off too.
   await trackPage(page);
   const bodySw = page.getByRole('switch', { name: 'Body measurements and photos' });
   await expect(bodySw).toHaveAttribute('aria-checked', 'true'); // the test plan predates the switch
   await bodySw.click();
   await expect(bodySw).toHaveAttribute('aria-checked', 'false');
   await toTrends(page);
-  await expect(page.getByRole('button', { name: 'Log body' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Weight trend' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Log body' })).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Waist and hips' })).toHaveCount(0);
-  // Measurements back on: the Body log page shows them, and no weight box.
+  // Measurements back on: the Body log page shows them, with the weight.
   await trackPage(page);
   await page.getByRole('switch', { name: 'Body measurements and photos' }).click();
   await page.goto('/#progress/body');
   await expect(page.getByLabel('Waist (cm)')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Weight', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Weight', exact: true })).toHaveCount(1);
   await page.context().close();
 });
 

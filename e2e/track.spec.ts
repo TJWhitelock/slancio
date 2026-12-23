@@ -140,7 +140,7 @@ test('in MyFitnessPal mode, food on Today is one row for the day’s totals', as
   await page.context().close();
 });
 
-test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring with just the plan', async ({
+test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring with the plan (and Move, the weight tracked)', async ({
   browser,
   baseURL,
 }) => {
@@ -168,7 +168,8 @@ test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring wit
   // A day's ring (next week's Monday: today is day one, whose ring counts the getting-started steps, L1 r1a #9).
   await page.getByRole('button', { name: /^Next week/ }).click();
   await page.locator('.daynav .dayb').first().click();
-  expect(await ringKey(page)).toEqual(['Plan']);
+  // The weight is still tracked with weigh-ins Never (review of R12), so Move stays in the ring.
+  expect(await ringKey(page)).toEqual(['Plan', 'Move']);
   await page.getByRole('button', { name: 'Back to today' }).click();
   // Nothing logged yet: Progress shows empty axes (readiness P12) and one line, not a page of empty charts; with
   // weigh-ins off there is no weigh-in button.
