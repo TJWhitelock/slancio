@@ -356,7 +356,7 @@ test('the coach’s cards on Train: each Accepts with Undo and can be put off; t
   const kinds = [
     /^Swap Face pulls\?$/,
     /^Time to go up on Hip thrust$/,
-    /^Leg press: a fresh run at it$/,
+    /^Leg press at 100 kg$/,
     /^Make next week a lighter week$/,
   ];
   for (const k of kinds) await expect(card(k)).toHaveCount(1);

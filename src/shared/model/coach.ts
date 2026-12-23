@@ -902,8 +902,8 @@ export function stall(i: CoachInput): Card[] {
   const stalls: Card[] = st.map(({ e, last, w, drop }) => ({
     id: `stall:${e.id}`,
     kind: 'stall' as const,
-    title: `${e.n}: a fresh run at it`,
-    body: `${e.n} has stayed at ${kg(w)} for your last ${numWord(n)} sessions, which happens to everyone.`,
+    title: `${e.n} at ${kg(w)}`,
+    body: `No added reps or weight for your last ${numWord(n)} sessions.`,
     sig: `${last.d}:${w}`,
     keep: `Keep ${kg(w)}`,
     keepFirst: true as const,

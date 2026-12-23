@@ -91,7 +91,7 @@ describe('stall card: 4 sessions with no gain (6 for lots of experience)', () =>
       seven = flat(7);
     expect(stall(input(plan(), six, addD(lastOf(six), 1), { level: 'experienced' }))).toEqual([]);
     const [card] = stall(input(plan(), seven, addD(lastOf(seven), 1), { level: 'experienced' }));
-    expect(card?.body).toBe('Back squat has stayed at 80 kg for your last six sessions, which happens to everyone.');
+    expect(card?.body).toBe('No added reps or weight for your last six sessions.');
   });
   it('only when two-thirds of planned sessions were done', () => {
     // Five sessions a week apart: 5 of 8.6 planned at 2 a week is under two-thirds.
@@ -112,7 +112,8 @@ describe('stall card: 4 sessions with no gain (6 for lots of experience)', () =>
     const five = flat(5),
       t = addD(lastOf(five), 1);
     const [card] = stall(input(plan(), five, t));
-    expect(card?.body).toBe('Back squat has stayed at 80 kg for your last four sessions, which happens to everyone.');
+    expect(card?.title).toBe('Back squat at 80 kg');
+    expect(card?.body).toBe('No added reps or weight for your last four sessions.');
     expect(card?.keep).toBe('Keep 80 kg');
     expect(card?.keepFirst).toBe(true);
     expect(card?.label).toBe('Start the reps again');

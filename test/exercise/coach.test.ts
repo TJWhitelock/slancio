@@ -385,7 +385,7 @@ describe('the working weight: the heaviest with at least half the planned sets',
       { squat: [{ w: 70, r: 1 }, ...sets(60, 8, 8, 8)] },
     ];
     const [card] = stall(input(plan(), log([top(0), top(2), top(4), top(6), top(9)]), D(10)));
-    expect(card?.body).toContain('stayed at 60 kg');
+    expect(card?.title).toBe('Back squat at 60 kg');
     expect(card?.alt?.label).toBe('Drop to 55 kg');
   });
   it('any set at the working weight short of the top blocks progression', () => {
