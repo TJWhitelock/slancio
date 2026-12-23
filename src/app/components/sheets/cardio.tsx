@@ -12,6 +12,7 @@ import {
   type ExtraAct,
   isExtraAct,
   MAX_EXTRA_NAME,
+  MAX_ROUTE_NAME,
   removeExtra,
   removeFixed,
   setExtra,
@@ -24,14 +25,14 @@ import {
 import { dayFull, DN, fmtD, num, today } from '../../../shared/model/dates.ts';
 import { DayChip, DayChips } from '../DayChips.tsx';
 import * as A from '../../lib/actions.ts';
-import { readDay } from '../../lib/docs.ts';
+import { cfg, readDay } from '../../lib/docs.ts';
 import { cardioPlannedOn, exercisePlan, exercisePlanOn } from '../../lib/exercise.ts';
 import { holdScreen } from '../../lib/wake.ts';
 import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { placeDay } from '../../lib/planner.ts';
 import { ACT_WORDS, ownTitle, perWeekLabel, plannedTitle, sessionTitle } from '../../views/train/Cardio.tsx';
-import { easyLines, extraTitle, hardSteps, keyRunLine } from '../../lib/cardiowords.ts';
+import { easyLines, extraTitle, hardSteps, keyRunLine, rowSplit } from '../../lib/cardiowords.ts';
 import { gymPlannedOn } from '../../lib/plan.ts';
 import { ChoiceRows, Input, RadioGrid, RowBtn } from '../ui.tsx';
 import {
@@ -94,6 +95,9 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     seedKm = l?.km != null ? String(distIn(l.km)) : '',
     [km, setKm] = useState(seedKm),
     [at, setAt] = useState(l?.at ?? ''),
+    // Cardio extras (running list #30): a saved route's name, and a ride to work.
+    [route, setRoute] = useState(''),
+    [work, setWork] = useState(!!l?.work),
     // Running batch 1, item 6: one tap for "Done as planned"; the boxes for "Did part of it" or something else.
     extra = !planned && !l && /^x\d{1,2}$/.test(id),
     [part, setPart] = useState(!!l || extra || !planned),
@@ -131,7 +135,22 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     // Review of 6b: a ride says rides, a swim swims (a ride or swim plan's sessions); a class, or something not yet
     // said, sessions; a run as before.
     many = s.act === 'class' || (extra && !xact) ? 'sessions' : ACT_WORDS[s.act].many,
-    got = l ? [l.mins ? `${l.mins} min` : '', l.km ? fmtDist(l.km) : '', l.at ?? ''].filter(Boolean).join(' · ') : '';
+    got = l
+      ? [
+          l.mins ? `${l.mins} min` : '',
+          l.km ? fmtDist(l.km) : '',
+          rowSplit(l) ?? '',
+          l.work ? 'to work' : '',
+          l.at ?? '',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : '',
+    // Cardio extras: saved routes on a run, ride or walk (rows and swims are by the metre), once it says what it was;
+    // "To work" on a ride that isn't a planned session (never planned, never traded for one).
+    onRoute = !['swim', 'row', 'class', 'other'].includes(s.act) && (!extra || !!xact),
+    routes = onRoute ? (cfg().settings.routes ?? []) : [],
+    toWork = s.act === 'cycle' && !planned;
   return (
     <SheetPage
       title={title}
@@ -156,7 +175,13 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
                     fail('Enter numbers, or leave a box blank.');
                     return;
                   }
-                  A.logCardio(d, s, { mins: m, km: s.act === 'class' || s.act === 'other' ? null : k, at: at || null });
+                  A.logCardio(d, s, {
+                    mins: m,
+                    km: s.act === 'class' || s.act === 'other' ? null : k,
+                    at: at || null,
+                    work: toWork && work,
+                    route: onRoute && route.trim() ? route.trim() : null,
+                  });
                 },
               }
       }
@@ -248,6 +273,37 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
               />
             </div>
           ) : null}
+          {toWork ? (
+            <div className="chips tap workchip">
+              <button
+                type="button"
+                className={`chip${work ? ' on' : ''}`}
+                aria-pressed={work}
+                onClick={() => setWork(!work)}
+              >
+                {work ? <span aria-hidden="true">✓ </span> : null}
+                To work
+              </button>
+            </div>
+          ) : null}
+          {routes.length ? (
+            <div className="chips tap routechips" role="group" aria-label="Saved routes">
+              {routes.map((r) => (
+                <button
+                  key={r.n}
+                  type="button"
+                  className={`chip${route.trim().toLowerCase() === r.n.toLowerCase() ? ' on' : ''}`}
+                  aria-pressed={route.trim().toLowerCase() === r.n.toLowerCase()}
+                  onClick={() => {
+                    setRoute(r.n);
+                    setKm(String(distIn(r.km)));
+                  }}
+                >
+                  {`${r.n} · ${fmtDist(r.km)}`}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <div className="grid2">
             <Input type="number" label="Minutes (optional)" value={mins} onChange={setMins} mode="numeric" step="1" />
             {s.act === 'class' || s.act === 'other' ? null : (
@@ -260,6 +316,9 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
               />
             )}
           </div>
+          {onRoute ? (
+            <Input label="Route name (optional)" value={route} onChange={setRoute} max={MAX_ROUTE_NAME} />
+          ) : null}
           <TimeField label="When did you go?" value={at} onChange={setAt} optional />
           {!at && placed?.s ? <small>Planned for {placed.s}. Leave it blank to keep it there.</small> : null}
           <small>Saving ticks it off. Your {many} can stay in Strava: this is only for the plan's next steps.</small>

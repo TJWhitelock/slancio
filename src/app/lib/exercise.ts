@@ -136,9 +136,9 @@ export function runsNow(t: string): { last: string | null; longest: number | nul
 }
 /** Race plans 6b: the longest session of a goal's activity in the last 30 days, from the logs: minutes for a run or a
  *  ride, metres for a swim (pool distance); null when none was logged. */
-export function longestOf(t: string, act: 'run' | 'cycle' | 'swim'): number | null {
+export function longestOf(t: string, act: 'run' | 'cycle' | 'swim' | 'row'): number | null {
   const by = longestBefore(t, logsOn)?.by?.[act];
-  if (act === 'swim') return by?.km ? Math.round((by.km * 1000) / 50) * 50 : null;
+  if (act === 'swim' || act === 'row') return by?.km ? Math.round((by.km * 1000) / 50) * 50 : null;
   return by?.mins ?? null;
 }
 /** Race plans 6b, F1: the person's own running pace from their logs (minutes a km), or null. */

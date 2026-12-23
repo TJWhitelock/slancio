@@ -24,7 +24,16 @@ import {
   longWord,
 } from '../../shared/model/goalplan.ts';
 import { numWord } from '../../shared/model/trainer.ts';
+import type { CardioLog } from '../../shared/model/types.ts';
 import { fmtDist } from './units.ts';
+
+/** Cardio extras (23 Dec, running list #30): a row's own split per 500 m, on a row logged with a time and a distance:
+ *  "2:05 /500 m". Never a target, never compared. */
+export function rowSplit(l: Pick<CardioLog, 'act' | 'mins' | 'km'>): string | null {
+  if (l.act !== 'row' || !l.mins || !l.km) return null;
+  const s = Math.round((l.mins * 60 * 0.5) / l.km);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} /500 m`;
+}
 
 /** Your own week's names (running batch 1): "Run 10 km", "Ride 1 h 30 min", "Swim 1500 m", "Spin class". */
 export function ownTitle(s: Pick<CardioSession, 'act' | 'type' | 'cls' | 'km' | 'mins' | 'rw' | 'name'>): string {
@@ -205,7 +214,9 @@ export function weekWords(w: GoalWeek, g?: Pick<Goal, 'dist' | 'top'>): string {
       ? 'Easy runs after the race'
       : act === 'cycle'
         ? 'Easy rides after the event'
-        : 'Easy swims after the event';
+        : act === 'row'
+          ? 'Easy rows after the event'
+          : 'Easy swims after the event';
   // F1: "(about 32 km)" beside a marathon long run capped at 32 km at the person's own pace.
   const km = g ? aboutKm(g, w.long) : null,
     long =

@@ -1553,7 +1553,7 @@ export function untickCardio(d: string, id: string): void {
 export function logCardio(
   d: string,
   s: { id: string; act: Activity; type?: SessionType },
-  o: { mins: number | null; km: number | null; at?: string | null },
+  o: { mins: number | null; km: number | null; at?: string | null; work?: boolean; route?: string | null },
 ): boolean {
   if (frozen(d)) return false;
   if (d > today()) {
@@ -1572,10 +1572,22 @@ export function logCardio(
     fail(wk.AFTER_NOW);
     return false;
   }
+  // Cardio extras (running list #30): a route is kept with its distance.
+  if (o.route && o.km == null) {
+    fail('Add the distance to save the route.');
+    return false;
+  }
   const was = !!readDay(d).cardio?.some((l) => l.id === s.id),
     r = exCh.tickCardio(d, s, o);
+  if (r.ok && o.route && o.km != null) exCh.keepRoute(o.route, o.km);
   if (r.ok && !was) buzz(TICK_BUZZ);
   return finish(r, was ? 'Saved' : 'Ticked off');
+}
+/** Cardio extras: a saved route taken off the list, with Undo (Settings › Cardio and classes). */
+export function removeRoute(name: string): void {
+  undoable(['cfg'], 'Route removed', () => {
+    exCh.removeRoute(name);
+  });
 }
 
 /** The reminder offer's "No thanks" (16 Dec): hidden for good, on every phone, with Undo. */

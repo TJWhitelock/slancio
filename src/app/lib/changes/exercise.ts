@@ -1,7 +1,14 @@
 // Phase L4 changes: choosing a gym split (a ready-made one or "Your own"), saving "Your own" split, the cardio plan,
 // ticking cardio off, and whether eating and classes follow training's dates. Each applies from today (the plan's
 // dated history), so days gone by keep what they had. Each returns an Outcome; the caller shows it.
-import { type CardioPlan, type SessionType, tickLog, untickLog, type Activity } from '../../../shared/model/cardio.ts';
+import {
+  type Activity,
+  type CardioPlan,
+  keepRoute as keepRoutePure,
+  type SessionType,
+  tickLog,
+  untickLog,
+} from '../../../shared/model/cardio.ts';
 import type { Cadence } from '../../../shared/model/cadence.ts';
 import { clone, today } from '../../../shared/model/dates.ts';
 import {
@@ -89,7 +96,7 @@ export const setFollow = (area: Follower, on: boolean, t = today()): Outcome =>
 export function tickCardio(
   d: string,
   s: { id: string; act: Activity; type?: SessionType },
-  o: { mins?: number | null; km?: number | null; at?: string | null } = {},
+  o: { mins?: number | null; km?: number | null; at?: string | null; work?: boolean } = {},
 ): Outcome {
   const day = clone(readDay(d)),
     logs = tickLog(day.cardio, s, o);
@@ -97,6 +104,23 @@ export function tickCardio(
   day.cardio = logs;
   putDay(d, day);
   return done;
+}
+/** Cardio extras: a route kept from logging (its name and distance; the same name takes the new distance). */
+export function keepRoute(name: string, km: number): void {
+  const s = cfg().settings,
+    next = keepRoutePure(s.routes, name, km);
+  if (JSON.stringify(next) === JSON.stringify(s.routes ?? [])) return;
+  if (next.length) s.routes = next;
+  else delete s.routes;
+  save('cfg');
+}
+/** Cardio extras: a saved route taken off the list. */
+export function removeRoute(name: string): void {
+  const s = cfg().settings,
+    next = (s.routes ?? []).filter((r) => r.n !== name);
+  if (next.length) s.routes = next;
+  else delete s.routes;
+  save('cfg');
 }
 /** Unticks a cardio session on a day. */
 export function untickCardio(d: string, id: string): Outcome {

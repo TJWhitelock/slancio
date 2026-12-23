@@ -38,7 +38,7 @@ import {
   runWalkDays,
 } from '../../lib/exercise.ts';
 import { legsDays } from '../../../shared/model/exerciseplan.ts';
-import { hardSteps, lighterWords, runsStartText } from '../../lib/cardiowords.ts';
+import { hardSteps, lighterWords, rowSplit, runsStartText } from '../../lib/cardiowords.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
 import { closeSheet, go, openSheet } from '../../lib/ui.ts';
@@ -493,6 +493,7 @@ function GoalPlanPage({
               run: 'Add a ride, swim, row or class',
               cycle: 'Add a run, swim, row or class',
               swim: 'Add a run, ride, row or class',
+              row: 'Add a run, ride, swim or class',
             }[goalAct(g.dist)]
           }
         </button>
@@ -828,7 +829,7 @@ export function CardioPlanPage(): ReactNode {
             {goalOk ? (
               <RowBtn
                 title="Train for something"
-                meta="A run, ride or pool swim, with or without a date"
+                meta="A run, ride, pool swim or row, with or without a date"
                 chevron
                 haspopup
                 onClick={() => openSheet({ k: 'goal' })}
@@ -921,7 +922,7 @@ export function CardioPlanPage(): ReactNode {
           {goalOk ? (
             <RowBtn
               title="Train for something"
-              meta="A run, ride or pool swim, with or without a date"
+              meta="A run, ride, pool swim or row, with or without a date"
               chevron
               haspopup
               onClick={() => openSheet({ k: 'goal' })}
@@ -1044,11 +1045,20 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
   // Logged sessions not in the plan (an older plan's, or one added another way) show too.
   const extra = logs.filter((l) => !planned.some((s) => s.id === l.id));
   // What was logged: minutes, distance and when it was done (as Today shows it). Never the Planner's suggested time:
-  // this is no timeline, and a plan shown here would read as what happened.
+  // this is no timeline, and a plan shown here would read as what happened. Cardio extras: a row's own split, and a
+  // ride to work.
   const logText = (id: string): string => {
     const l = logs.find((x) => x.id === id);
     return l
-      ? [l.mins ? `${l.mins} min` : '', l.km ? fmtDist(l.km) : '', l.at ? `at ${l.at}` : ''].filter(Boolean).join(', ')
+      ? [
+          l.mins ? `${l.mins} min` : '',
+          l.km ? fmtDist(l.km) : '',
+          rowSplit(l) ?? '',
+          l.work ? 'to work' : '',
+          l.at ? `at ${l.at}` : '',
+        ]
+          .filter(Boolean)
+          .join(', ')
       : '';
   };
   return (
