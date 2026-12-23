@@ -328,9 +328,12 @@ export const DIET_WORD: Record<RecipeDiet, string> = {
 // --- asking the Worker ---------------------------------------------------------------------------------------------
 
 export type SearchResult = { k: 'ok'; a: SearchAnswer; live: boolean } | { k: 'offline' } | { k: 'error' };
-/** One search. No answer at all is offline; any other problem is an error (Try again). */
+/** One search, with the codes of the recipes opened on this phone (they go after the rest of their band; not part of
+ *  what the list is kept by, so Back keeps the list as it was). No answer at all is offline; any other problem is an
+ *  error (Try again). */
 export async function searchRecipes(body: SearchBody, signal?: AbortSignal): Promise<SearchResult> {
   let r: Response;
+  const seen = openedCodes();
   try {
     r = await fetch('/api/recipes/search', {
       method: 'POST',
@@ -338,7 +341,7 @@ export async function searchRecipes(body: SearchBody, signal?: AbortSignal): Pro
       cache: 'no-store',
       redirect: 'manual',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Slancio-Account': account },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ ...body, ...(seen.length ? { seen } : {}) }),
       ...(signal ? { signal } : {}),
     });
   } catch {
@@ -374,20 +377,24 @@ export interface Recent {
   meal: Meal;
 }
 const RECENT_MAX = 3;
+/** How many opened codes are kept, for the search to put after the rest of their band (the Worker's SEEN_MAX). */
+const OPENED_MAX = 50;
 const CODE_RE = /^[A-Za-z0-9_-]{1,16}$/;
-/** The codes of the last few recipes opened on this phone, newest first (only the codes are kept). */
-export function recentCodes(): string[] {
+/** The codes of the recipes opened lately on this phone, newest first, at most OPENED_MAX (only the codes are kept). */
+export function openedCodes(): string[] {
   const list = readJson(RECENT).list;
   if (!Array.isArray(list)) return [];
   const out: string[] = [];
   for (const c of list)
-    if (typeof c === 'string' && CODE_RE.test(c) && !out.includes(c) && out.length < RECENT_MAX) out.push(c);
+    if (typeof c === 'string' && CODE_RE.test(c) && !out.includes(c) && out.length < OPENED_MAX) out.push(c);
   return out;
 }
+/** The codes of the last few recipes opened on this phone, newest first: Recent. */
+export const recentCodes = (): string[] => openedCodes().slice(0, RECENT_MAX);
 /** A recipe opened: first in Recent, at once. */
 export function noteRecent(code: string): void {
   if (!CODE_RE.test(code)) return;
-  lsPut(RECENT, JSON.stringify({ list: [code, ...recentCodes().filter((c) => c !== code)].slice(0, RECENT_MAX) }));
+  lsPut(RECENT, JSON.stringify({ list: [code, ...openedCodes().filter((c) => c !== code)].slice(0, OPENED_MAX) }));
 }
 /** Recent as the list shows it: each code's name and meal from the phone's copy of its page (`find`), and only those
  *  the diet, allergies and "Also leave out" ticks always on allow, as the list itself. One with no copy yet is left

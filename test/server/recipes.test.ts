@@ -81,6 +81,8 @@ interface Out {
   left_out: { diet: number; allergens: number; caps: number; filters: number };
 }
 const j = (r: { text: string }): Out => JSON.parse(r.text) as Out;
+/** Ties among near-equal fits: the signed-in person's own order (alex@example.com), nothing opened. */
+const FAIR = { seed: 'alex@example.com', seen: new Set<string>() };
 
 describe('tables', () => {
   it('has the same create statements in schema.sql as the Worker makes on first use', () => {
@@ -285,12 +287,18 @@ describe('search: what it finds', () => {
       }),
       aim,
       { lowerSatFat: false, lessSalt: false, moderateProtein: false },
+      null,
+      FAIR,
     );
     expect(o.rows.map((r) => [r.code, r.pct, r.kcal, r.reason])).toEqual(
       want.map((w) => [w.row.code, w.picked.size.pct, w.picked.size.kcal, w.picked.reason]),
     );
-    // By hand: the pouch's 406 kcal size is the nearest to 400, so it comes first.
-    expect(o.rows[0]).toMatchObject({ code: 't-pouch-01', pct: 85, kcal: 406 });
+    // By hand: the pouch's 406 kcal size is within a tenth of 400, so it is in the first band, with whatever else is.
+    const near = (r: { kcal: number | null }) => Math.abs((r.kcal ?? 0) - 400) * 10 < 400;
+    const n = o.rows.filter(near).length;
+    expect(o.rows.find((r) => r.code === 't-pouch-01')).toMatchObject({ pct: 85, kcal: 406 });
+    expect(o.rows.slice(0, n).every(near)).toBe(true);
+    expect(o.rows.slice(0, n).map((r) => r.code)).toContain('t-pouch-01');
   });
   it('leaves out sizes over the salt and saturated-fat caps, and recipes with no size left', async () => {
     seed('imp-a', all(), true);
@@ -390,6 +398,7 @@ describe('search: what it finds', () => {
       { by: 'kcal', value: 500 },
       { lowerSatFat: false, lessSalt: false, moderateProtein: true },
       260,
+      FAIR,
     );
     expect(o.rows.map((r) => [r.code, r.pct])).toEqual(want.map((w) => [w.row.code, w.picked.size.pct]));
   });
@@ -534,6 +543,38 @@ describe('search: what it finds', () => {
     const o = j(await search(BASIC));
     expect(o.rows.length).toBe(SEARCH_ROWS);
     expect(o.matched).toBe(64);
+  });
+  it("puts recipes opened on the phone (seen, in the body) after the rest of their band, in the person's own order", async () => {
+    // Twenty copies of one recipe: one band, so only being opened and the person's order tell them apart.
+    const many = Array.from({ length: 20 }, (_, i) => ({
+      e: byCode('t-count-01'),
+      row: { code: `t-same-${String(i).padStart(2, '0')}` },
+    }));
+    seed('imp-a', many, true);
+    const codes = async (b: Record<string, unknown>) => j(await search(b)).rows.map((r) => r.code);
+    const plain = await codes({ ...BASIC, aim: { by: 'kcal', value: 400 } });
+    expect(plain).not.toEqual([...plain].sort());
+    expect(await codes({ ...BASIC, aim: { by: 'kcal', value: 400 } })).toEqual(plain);
+    const opened = plain.slice(0, 2);
+    const after = await codes({ ...BASIC, aim: { by: 'kcal', value: 400 }, seen: opened });
+    expect(after.slice(-2)).toEqual(opened);
+    expect(after.slice(0, -2)).toEqual(plain.slice(2));
+    // Another person's order differs.
+    const sam = await call('/api/recipes/search', {
+      method: 'POST',
+      jwt: await token({ email: 'sam@example.com' }),
+      body: JSON.stringify({ ...BASIC, aim: { by: 'kcal', value: 400 } }),
+      headers: { 'X-Slancio-Account': 'sam@example.com' },
+    });
+    expect(j(sam).rows.map((r) => r.code)).not.toEqual(plain);
+  });
+  it('takes at most 50 opened codes, each a code, each once', async () => {
+    seed('imp-a', all(), true);
+    const codes50 = Array.from({ length: 50 }, (_, i) => `t-x-${i}`);
+    expect((await search({ ...BASIC, seen: codes50 })).status).toBe(200);
+    expect((await search({ ...BASIC, seen: [] })).status).toBe(200);
+    for (const seen of [[...codes50, 't-x-50'], ['t-a', 't-a'], ['bad code!'], ['x'.repeat(17)], 't-a', [3], null])
+      expect((await search({ ...BASIC, seen })).status, JSON.stringify(seen)).toBe(400);
   });
   it('searches names as plain text: % and _ are not wildcards, and quotes are just letters', async () => {
     seed(

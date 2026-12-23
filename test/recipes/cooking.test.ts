@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cookNow, durationParts, type Figure, headline, otherFigures, setCook } from '../../src/app/lib/recipepage.ts';
 import type { RecipeData } from '../../src/app/lib/recipepage.ts';
-import { noteRecent, recentCodes, recentRows } from '../../src/app/lib/recipes.ts';
+import { noteRecent, openedCodes, recentCodes, recentRows } from '../../src/app/lib/recipes.ts';
 import { BOOKKEEPING, COOK, RECENT } from '../../src/app/lib/storage.ts';
 
 const F = (key: Figure['key'], value: string, label: string): Figure => ({ key, value, label });
@@ -95,7 +95,18 @@ describe('recent recipes, kept on this phone', () => {
     expect(recentCodes()).toEqual([]);
     for (const c of ['t-a', 't-b', 't-c', 't-a', 't-d']) noteRecent(c);
     expect(recentCodes()).toEqual(['t-d', 't-a', 't-c']);
-    expect(JSON.parse(store.get(RECENT) ?? '{}')).toEqual({ list: ['t-d', 't-a', 't-c'] });
+    expect(JSON.parse(store.get(RECENT) ?? '{}')).toEqual({ list: ['t-d', 't-a', 't-c', 't-b'] });
+  });
+  it('keeps the last 50 opened for the list to put after the rest of their band; Recent still shows three', () => {
+    for (let i = 0; i < 60; i++) noteRecent(`t-${i}`);
+    expect(recentCodes()).toEqual(['t-59', 't-58', 't-57']);
+    const opened = openedCodes();
+    expect(opened).toHaveLength(50);
+    expect(opened[0]).toBe('t-59');
+    expect(opened.at(-1)).toBe('t-10');
+    noteRecent('t-30');
+    expect(openedCodes().slice(0, 2)).toEqual(['t-30', 't-59']);
+    expect(openedCodes()).toHaveLength(50);
   });
   it('anything it can’t read is left out', () => {
     store.set(RECENT, JSON.stringify({ list: ['t-a', 'bad code!', 3, { code: 't-b' }, 't-a'] }));

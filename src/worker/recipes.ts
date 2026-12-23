@@ -11,6 +11,8 @@
 //        them narrows within the diet always on, and what it leaves out is counted as a filter). Each recipe gets the size nearest the aim within the caps (the
 //        shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to 50 recipes, how many
 //        matched, and how many diet, allergies, the caps and the filters left out.
+//        Among near-equal fits (rules.ts rank), recipes not in `seen` (codes opened on the phone, at most 50) come
+//        first, then the signed-in person's own stable order, so the same few codes don't always lead (23 Dec).
 //        "Also leave out" (leaveOut: pork, beef, alcohol, allium; 23 Dec) leaves out a recipe whose tags name a tick,
 //        and one with no tags while any tick is on; counted with allergies. None ticked: nothing changes.
 //        With Moderate protein the sizes are the ones with no protein floor (sizes_nofloor), when the import has them.
@@ -59,6 +61,8 @@ export const SEARCH_MAX_BYTES = 4096;
 export const SEARCH_ROWS = 50;
 /** The longest name search. */
 export const Q_MAX = 60;
+/** The most codes of recipes opened on the phone a search takes (`seen`). */
+export const SEEN_MAX = 50;
 /** How many codes go in one IN (...) list: D1 allows 100 bound values a statement. */
 const CHUNK = 90;
 
@@ -90,6 +94,8 @@ export interface Search {
   filters: Filters;
   /** "Also leave out" ticks (none: nothing changes). */
   leaveOut: LeaveOut[];
+  /** Codes of recipes opened on the phone: after the rest of their band in the ranking. */
+  seen: string[];
 }
 
 const SEARCH_KEYS = [
@@ -103,6 +109,7 @@ const SEARCH_KEYS = [
   'moderateDg',
   'filters',
   'leaveOut',
+  'seen',
 ];
 const FILTER_KEYS = ['meal', 'readyIn', 'nutrients', 'equipment', 'keeps', 'diet'];
 const DIETS = Object.keys(DIET_ALLOWS) as Diet[];
@@ -191,6 +198,14 @@ export function parseSearch(v: unknown): Search | null {
   const m = v.moderateDg;
   if (!(m === undefined || m === null || isInt(m, 1, 5000))) return null;
   if (own(v, 'leaveOut') && !setOf(v.leaveOut, LEAVE_OUT)) return null;
+  const seen = own(v, 'seen') ? v.seen : [];
+  if (
+    !Array.isArray(seen) ||
+    seen.length > SEEN_MAX ||
+    new Set(seen).size !== seen.length ||
+    !seen.every((c) => typeof c === 'string' && c.length <= CODE_MAX && cleanId(c) !== null)
+  )
+    return null;
   return {
     diet: v.diet,
     allergens: v.allergens,
@@ -202,6 +217,7 @@ export function parseSearch(v: unknown): Search | null {
     moderateDg: typeof m === 'number' ? m : null,
     filters,
     leaveOut: own(v, 'leaveOut') ? (v.leaveOut as LeaveOut[]) : [],
+    seen: seen as string[],
   };
 }
 
@@ -387,7 +403,8 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     }
     items.push({ row, picked, unknown: v === 'unknown' });
   }
-  const ranked = rank(items, s.aim, sw, s.moderateDg);
+  // Near-equal fits: what wasn't opened first, then this person's own order (rules.ts rank).
+  const ranked = rank(items, s.aim, sw, s.moderateDg, { seed: user, seen: new Set(s.seen) });
   const out = ranked
     .slice(0, SEARCH_ROWS)
     .map((x) =>

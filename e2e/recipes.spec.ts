@@ -196,6 +196,8 @@ test('no book icon until an import is live; then the list sized for your dinner,
   await expect(page.getByRole('button', { name: 'Filters · 1' })).toBeVisible();
   const chip = page.getByRole('button', { name: 'Remove Protein at least 50 g' });
   await expect(chip).toBeVisible();
+  // The list stays on screen until the new answer comes: wait for it.
+  await expect(rows(page)).not.toHaveCount(DINNERS);
   const n = await rows(page).count();
   expect(n).toBeLessThan(DINNERS);
   await chip.click();

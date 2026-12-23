@@ -252,6 +252,38 @@ describe('ranking without Moderate protein', () => {
     ]);
   });
 
+  it('fairly, among near-equal fits (within a tenth of the aim): not opened first, then a per-person order, not by code', () => {
+    // Twenty made-up recipes, all the same distance band from the aim (the same sizes), coded a to t.
+    const base = items[0] as (typeof items)[number];
+    const same = Array.from({ length: 20 }, (_, i) => ({ ...base, row: { code: String.fromCharCode(97 + i) } }));
+    const aim = { by: 'kcal', value: 500 } as const;
+    const order = (seed: string, seen: string[] = []) =>
+      rank(same, aim, NO_SWITCHES, null, { seed, seen: new Set(seen) }).map((r) => r.row.code);
+    const alex = order('alex@example.com');
+    // Stable for one person, not the codes' order, and another person's differs.
+    expect(order('alex@example.com')).toEqual(alex);
+    expect(alex).not.toEqual([...alex].sort());
+    expect(order('sam@example.com')).not.toEqual(alex);
+    expect([...alex].sort()).toEqual(same.map((x) => x.row.code));
+    // What was opened goes after the rest of its band, in the same per-person order.
+    const opened = alex.slice(0, 3);
+    const after = order('alex@example.com', opened);
+    expect(after.slice(-3)).toEqual(opened);
+    expect(after.slice(0, -3)).toEqual(alex.slice(3));
+  });
+
+  it('fairly, a nearer band still comes first, opened or not', () => {
+    const aim = { by: 'kcal', value: 500 } as const;
+    const fair = rank(items, aim, NO_SWITCHES, null, { seed: 'alex@example.com', seen: new Set(['pouch']) });
+    const kcal = (code: string) => items.find((x) => x.row.code === code)?.picked.size.kcal ?? 0;
+    const band = (code: string) => Math.floor((Math.abs(kcal(code) - 500) * 10) / 500);
+    const bands = fair.map((r) => band(r.row.code));
+    expect(bands).toEqual([...bands].sort((x, y) => x - y));
+    // The pouch (opened) is alone in the nearest band, so still first.
+    expect(band('pouch')).toBeLessThan(Math.min(...['basic', 'count', 'salty'].map(band)));
+    expect(fair[0]?.row.code).toBe('pouch');
+  });
+
   it('with Lower saturated fat and calories off puts lower saturated fat first and drops nothing', () => {
     const off = ['basic', 'count', 'pouch', 'salty'].map((code) => {
       const picked = pickSize(sizesOf(code), { by: 'protein', value: 30 }, NO_CAPS);

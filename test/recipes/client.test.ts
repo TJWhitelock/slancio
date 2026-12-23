@@ -17,6 +17,7 @@ import {
   listSwitches,
   type ListRow,
   noFilters,
+  noteRecent,
   parseAnswer,
   rowParts,
   searchBody,
@@ -298,6 +299,29 @@ describe('asking the Worker', () => {
     expect((await searchRecipes(searchBody(dinner(), ''))).k).toBe('offline');
     vi.stubGlobal('fetch', async () => Response.json({ error: 'too many requests' }, { status: 429 }));
     expect((await searchRecipes(searchBody(dinner(), ''))).k).toBe('error');
+  });
+  it('sends the recipes opened on this phone (codes only, in the body), and none when there are none', async () => {
+    her();
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    });
+    const bodies: Record<string, unknown>[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      expect(url).toBe('/api/recipes/search');
+      bodies.push(JSON.parse(String(init.body)));
+      return Response.json({ live: true, import_id: 'i', matched: 0, left_out: {}, rows: [] });
+    });
+    const body = searchBody(dinner(), '');
+    expect(body).not.toHaveProperty('seen');
+    await searchRecipes(body);
+    expect(bodies[0]).not.toHaveProperty('seen');
+    noteRecent('t-basic-01');
+    noteRecent('t-count-01');
+    await searchRecipes(body);
+    expect(bodies[1]?.seen).toEqual(['t-count-01', 't-basic-01']);
   });
   it('past days are never asked about: only today’s targets go in', () => {
     her();

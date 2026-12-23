@@ -13,7 +13,7 @@
 // All the sums are on whole numbers (kcal, tenths of a gram, hundredths of a gram), half up unless a cap says otherwise.
 
 import type { Allergen, Diet } from '../model/prefs.ts';
-import { choose, known } from './scale.ts';
+import { choose, known, NEAR } from './scale.ts';
 import type {
   ChoiceReason,
   Equipment,
@@ -312,20 +312,47 @@ export interface Ranked {
   picked: Picked;
 }
 
+/** Ties among near-equal fits (cookbook at scale, 23 Dec): the person's own order, and the recipes they opened. */
+export interface Fair {
+  /** Whose order: the signed-in person (never shown or kept). */
+  seed: string;
+  /** Codes opened on their phone: after the rest of their band. */
+  seen: ReadonlySet<string>;
+}
+/** Lower saturated fat with calories off: bands of half a gram, in tenths. */
+const SAT_FAT_BAND_DG = 5;
+
+/** A stable number for a person and a recipe (32-bit FNV-1a): their own order, not the codes'. */
+export function tieOrder(seed: string, code: string): number {
+  let h = 0x811c9dc5;
+  const s = `${seed}\u0000${code}`;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h;
+}
+
 /**
  * The order of the Recipes list. Moderate protein: nearest the moderate share first. Lower saturated fat with calories
  * off: lower saturated fat first (drops nothing). Otherwise nearest the aim first. Ties by code, so the order is stable.
+ * With `fair` (the Worker's search), near-equal fits share a band (within a tenth of the aim or share, as the scaler
+ * counts a size near enough; half a gram of saturated fat), and within a band what wasn't opened comes first, then the
+ * person's own order: so the same few codes don't always lead.
  */
 export function rank<T extends Ranked>(
   items: readonly T[],
   aim: MealAim,
   sw: FoodSwitches,
   moderateDg: number | null = null,
+  fair?: Fair,
 ): T[] {
+  const moderate = sw.moderateProtein && moderateDg !== null,
+    satFat = !moderate && sw.lowerSatFat && aim.by !== 'kcal';
   const key = (x: T): number => {
     const s = x.picked.size;
-    if (sw.moderateProtein && moderateDg !== null) return Math.abs(dg(s.protein ?? 0) - moderateDg);
-    if (sw.lowerSatFat && aim.by !== 'kcal') {
+    if (moderate) return Math.abs(dg(s.protein ?? 0) - (moderateDg as number));
+    if (satFat) {
       const k = known(s.nutrition.saturates);
       return k === null ? Number.MAX_SAFE_INTEGER : dg(k);
     }
@@ -333,5 +360,27 @@ export function rank<T extends Ranked>(
     if (aim.by === 'protein') return Math.abs(dg(s.protein ?? 0) - dg(aim.value));
     return 0;
   };
-  return [...items].sort((a, b) => key(a) - key(b) || (a.row.code < b.row.code ? -1 : a.row.code > b.row.code ? 1 : 0));
+  const byCode = (a: T, b: T): number => (a.row.code < b.row.code ? -1 : a.row.code > b.row.code ? 1 : 0);
+  if (!fair) return [...items].sort((a, b) => key(a) - key(b) || byCode(a, b));
+  // The band: whole tenths of the target away (the scaler's NEAR), or half grams of saturated fat.
+  const target = moderate
+    ? (moderateDg as number)
+    : aim.by === 'kcal'
+      ? aim.value
+      : aim.by === 'protein'
+        ? dg(aim.value)
+        : 0;
+  const band = (k: number): number => {
+    if (k === Number.MAX_SAFE_INTEGER) return k;
+    if (satFat) return Math.floor(k / SAT_FAT_BAND_DG);
+    return target > 0 ? Math.floor((k * NEAR) / target) : 0;
+  };
+  const keyed = items.map((x) => ({
+    x,
+    b: band(key(x)),
+    seen: fair.seen.has(x.row.code) ? 1 : 0,
+    t: tieOrder(fair.seed, x.row.code),
+  }));
+  keyed.sort((a, b) => a.b - b.b || a.seen - b.seen || a.t - b.t || byCode(a.x, b.x));
+  return keyed.map((k) => k.x);
 }
