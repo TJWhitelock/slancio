@@ -34,6 +34,7 @@ import { CLASS_ID, SLOTN } from '../../shared/model/defaults.ts';
 import type {
   Cfg,
   DocName,
+  Effort,
   Exercise,
   Feel,
   Kind,
@@ -972,6 +973,10 @@ function setsToday(d = date()): boolean {
   return false;
 }
 export const setFeel = (feel: Feel): void => gym.setFeel(date(), feel);
+/** The effort tap after an exercise's last set (23 Dec), today only; the same answer again clears it. */
+export function setEffort(ex: string, v: Effort): void {
+  if (date() === today() && !frozen()) gym.setEffort(date(), ex, v);
+}
 /** Last time's set, put into this set in one tap. */
 export function fillSet(ex: string, i: number, w: number | null, reps: number): void {
   if (setsToday()) gym.fillSet(date(), ex, i, w, reps);
@@ -1143,6 +1148,7 @@ export const setName = (first: string, last = ''): void => plan.setName(first, l
 export const setSex = (v: 'female' | 'male' | 'unsaid'): void => plan.setSex(v);
 export const setFestive = (on: boolean): void => plan.setFestive(on);
 export const setHideNumbers = (on: boolean): void => plan.setHideNumbers(on);
+export const setEffortTap = (on: boolean): void => plan.setEffortTap(on);
 /** Settings → Diet: the diet type, from today, with Undo. The ideas follow it. */
 export function setDietType(d: Diet): void {
   const r = setDiet(cfg(), d, today());
@@ -1371,6 +1377,18 @@ export function homeToday(on: boolean, kit: readonly HomeKit[] | undefined = cfg
   const m = on ? 'Home version today' : 'Gym version today';
   if (swaps) toast(m, guarded(back, names, d));
   else say(m);
+  return true;
+}
+/** "Lighter today" (23 Dec, exercise reference 1-L): half the sets at the same weights, today only, said once with Undo.
+ *  Back to all sets is said as the sheet closes. */
+export function liteToday(on: boolean): boolean {
+  const d = date(),
+    names: DocName[] = [monthDoc(d)],
+    back = snapshot(names, d);
+  if (d !== today() || !gym.liteToday(d, on)) return false;
+  closeSheet();
+  if (on) toast('Half the sets today, same weights', guarded(back, names, d));
+  else say('All sets today');
   return true;
 }
 /** "Home workout today" the first time (home-kit plan, answer 10): the kit asked in the sheet, kept for next time,

@@ -53,6 +53,8 @@ export type Sheet =
   | { k: 'block'; id: string; weekday?: number }
   /** Workout mode's "···": form tips for exercise `id`, editing the workout, swapping or cancelling it. */
   | { k: 'workoutMenu'; id: string }
+  /** Workout mode's timer for one set of a held exercise (workout extras, 23 Dec): exercise `id`, set `i`. */
+  | { k: 'setHold'; id: string; i: number }
   /** The "···" menu of a schedule row on Today: skip or move it today, or go on to edit it for every week. */
   | { k: 'blockMenu'; id: string }
   /** Deleting a schedule block from every week, from a swipe: it asks first, as the row menu's Delete does. */

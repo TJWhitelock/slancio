@@ -2,7 +2,7 @@
 import { kcalCheck } from '../kcalfloor.ts';
 import { kcalRuleNow } from '../noloss.ts';
 import { proteinMaxNow } from '../foodprefs.ts';
-import type { CalcAnswers, Units } from '../../../shared/model/types.ts';
+import { type CalcAnswers, HOLDS, type Units } from '../../../shared/model/types.ts';
 import { cleanBorn, cleanUnits } from '../../../shared/model/validate.ts';
 import { METRIC } from '../units.ts';
 
@@ -30,7 +30,7 @@ import {
   SETUP_AREAS,
 } from '../../../shared/model/validate.ts';
 import { areaOn } from '../areas.ts';
-import { cfg, readDay, save } from '../docs.ts';
+import { allDays, cfg, readDay, save } from '../docs.ts';
 import { setOff } from './day.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 import { dated } from './dated.ts';
@@ -303,6 +303,14 @@ export function setHideNumbers(on: boolean): void {
   else delete s.hideNumbers;
   save('cfg');
 }
+/** The effort tap's switch (23 Dec, Settings › Exercise): not dated, as it changes no figure. */
+export function setEffortTap(on: boolean): void {
+  const s = cfg().settings;
+  if (!!s.effortTap === on) return;
+  if (on) s.effortTap = true;
+  else delete s.effortTap;
+  save('cfg');
+}
 /** Sex (15 Dec), set or changed in Settings: one of the three answers. */
 export function setSex(v: 'female' | 'male' | 'unsaid'): void {
   const s = cfg().settings;
@@ -364,7 +372,15 @@ export interface ExerciseEdit {
   /** Which blocks it is in, as "1,3"; empty for all. */
   blk: string;
   cue: string;
+  /** Workout extras (23 Dec): counted in reps or seconds (left as it is once sets are logged: unitFixed), a hold on
+   *  each rep (reps only; null for none) and each side. Left out: unchanged. */
+  u?: 'reps' | 'sec';
+  hold?: number | null;
+  side?: boolean;
 }
+/** Sets are logged for the exercise, so its unit stays as it is: the days gone by read as they did. */
+export const unitFixed = (id: string): boolean =>
+  allDays().some((d) => (readDay(d).gym?.sets?.[id] ?? []).some((x) => (x?.r ?? 0) > 0));
 export function saveExercise(workout: string, i: number, o: ExerciseEdit): void {
   const e = cfg().workouts[workout]?.items[i];
   if (!e) return;
@@ -378,6 +394,19 @@ export function saveExercise(workout: string, i: number, o: ExerciseEdit): void 
   if (o.blk) e.blk = o.blk.split(',').map(Number);
   else delete e.blk;
   e.cue = cleanText(o.cue, 240);
+  if (o.u && !unitFixed(e.id)) {
+    if (o.u === 'sec') e.u = 'sec';
+    else delete e.u;
+  }
+  if (o.hold !== undefined) {
+    if (o.hold != null && e.u !== 'sec' && HOLDS.includes(o.hold)) e.hold = o.hold;
+    else delete e.hold;
+  }
+  if (e.u === 'sec') delete e.hold;
+  if (o.side !== undefined) {
+    if (o.side) e.side = true;
+    else delete e.side;
+  }
   save('cfg');
 }
 export function deleteExercise(workout: string, i: number): void {

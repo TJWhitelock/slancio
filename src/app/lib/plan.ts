@@ -442,7 +442,9 @@ export function exFor(key: string, d: string): Exercise[] {
     // set fewer, or about half after 4 weeks away. It doesn't stack with the cuts above: the bigger cut wins.
     back = backSets(cs, d),
     // The day's own swaps and "Home workout today" (18 Dec), for the workout chosen that day.
-    g = readDay(d).gym;
+    g = readDay(d).gym,
+    // "Lighter today" (23 Dec): half the sets at the same weights, as an easier week (the bigger cut wins).
+    lite = g?.choice === key && g.lite === true;
   return asDone(w.items, g?.choice === key ? g : null, homeForDay(g), d)
     .filter((e) => !e.blk || e.blk.includes(ph.blk))
     .filter((e) => !waitsForRace(goal, d, key, e.id) && !(noLegs && isLegLift(e.id, d)))
@@ -450,7 +452,7 @@ export function exFor(key: string, d: string): Exercise[] {
     .map((e) => {
       const one = light || examFortnight(d) != null || back === 1 ? Math.max(1, e.sets - 1) : e.sets,
         legs = race && isLegLift(e.id, d);
-      const sets = easier || legs || back === 2 ? Math.min(one, setsOn(e.sets, true)) : one;
+      const sets = easier || legs || back === 2 || lite ? Math.min(one, setsOn(e.sets, true)) : one;
       return { ...e, sets: lighter ? Math.min(sets, 2) : sets };
     });
 }
