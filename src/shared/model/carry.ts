@@ -87,6 +87,10 @@
 //   each side (`hold`, `side`), in the workouts and in "Your own", put back where the same exercise (same workout or
 //   day, same id, same unit) comes back without them; and on a day, Lighter today (`gym.lite`) and the effort taps
 //   (`gym.eff`), for the same workout. An older app can't show any of them, so it never removed them on purpose.
+// - 34: study round two (23 Dec): the timer's preset and "Hide the clock" (`pomLen`, `hideClock`), each exam's hours
+//   needed and extra time (`examPace`) and each plan's topics (`topics`), none dated; and on a day, practice papers
+//   (`pp`), a study tick's or extra's type and topic (`ty`, `tp`), and a running timer's preset, added minutes, type and
+//   topic (`pl`, `plus`, `ty`, `tp`). Workout extras have 33: this takes 34.
 //
 // A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
 // against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently
@@ -118,7 +122,7 @@ import type { Cfg } from './types.ts';
 import { cleanCfg, cleanDoc, cleanSetup } from './validate.ts';
 
 /** The format this version writes with every save (and with this phone's copy of each document). */
-export const FMT = 33;
+export const FMT = 34;
 /** The formats that introduced what is carried. */
 export const FMT_I = 1,
   FMT_L4 = 4,
@@ -156,7 +160,9 @@ export const FMT_I = 1,
   // Cardio extras: a 2 km row goal, saved routes and a ride to work.
   FMT_ROW = 32,
   // Workout extras: the effort tap's switch, an exercise's hold and each side, a day's Lighter today and effort taps.
-  FMT_WORKOUT = 33;
+  FMT_WORKOUT = 33,
+  // Study round two: timer presets, hours needed and extra time, topics, block types and practice papers.
+  FMT_STUDY2 = 34;
 /** The highest format a save may claim (anything above is junk, read as no format). */
 const FMT_MAX = 1000;
 
@@ -231,6 +237,11 @@ export const OWNED: readonly Owned[] = [
   set('routes', FMT_ROW),
   // Workout extras (23 Dec, format 33): the effort tap's switch, not dated.
   set('effortTap', FMT_WORKOUT),
+  // Study round two (23 Dec, format 34), not dated: an older app keeps them when it saves.
+  set('pomLen', FMT_STUDY2),
+  set('hideClock', FMT_STUDY2),
+  set('examPace', FMT_STUDY2),
+  set('topics', FMT_STUDY2),
 ];
 /** Parts of the plan's items later versions own, carried where the same item comes back without them: the look (a
  *  festive one read as the default by the production app), a meal option's allergens and "none of these" (same id and
@@ -293,6 +304,8 @@ export const OWNED_DAY: readonly { k: string; since: number }[] = [
   // Workout extras (format 33): Lighter today and the effort taps.
   { k: 'gym.lite', since: FMT_WORKOUT },
   { k: 'gym.eff', since: FMT_WORKOUT },
+  // Study round two (format 34): practice papers, a session's type and topic, a running timer's preset and added time.
+  { k: 'study.more', since: FMT_STUDY2 },
 ];
 /** The slots format 31 added to a day (eating 5 or 6 times a day). */
 const MORE_SLOTS = ['amsnack', 'evesnack'] as const;
@@ -837,6 +850,9 @@ function carryMonth(incoming: Obj, stored: Obj, keys: readonly string[]): Obj {
       edit(d).cardio = copy(was.cardio);
     // The physio list's ticks (format 25): likewise.
     if (has('px') && !Object.hasOwn(day, 'px') && Object.hasOwn(was, 'px') && small(was.px)) edit(d).px = copy(was.px);
+    // Study round two (format 34): practice papers, likewise.
+    const more = has('study.more');
+    if (more && !Object.hasOwn(day, 'pp') && Object.hasOwn(was, 'pp') && small(was.pp)) edit(d).pp = copy(was.pp);
     // Eating times (format 31): the morning and evening snacks, which a save that can't know them never removed.
     if (has('meals.more'))
       for (const f of ['meals', 'pick'] as const) {
@@ -849,25 +865,30 @@ function carryMonth(incoming: Obj, stored: Obj, keys: readonly string[]): Obj {
           now = isObj(nd[f]) ? (nd[f] as Obj) : {};
         nd[f] = { ...now, ...Object.fromEntries(add.map((sl) => [sl, copy(o[sl])])) };
       }
-    // A tick's plan and real times (L5): the same tick, of the same kind and minutes, saved again without them.
-    if (has('tick') && isObj(day.t) && isObj(was.t)) {
+    // A tick's plan and real times (L5), and its type and topic (format 34): the same tick, of the same kind and
+    // minutes, saved again without them.
+    const tickFs = [...(has('tick') ? ['p', 's', 'e'] : []), ...(more ? ['ty', 'tp'] : [])];
+    if (tickFs.length && isObj(day.t) && isObj(was.t)) {
       let t: Obj | null = null;
       for (const [id, x] of Object.entries(day.t)) {
         const o = was.t[id];
         if (!isObj(x) || !isObj(o) || x.k !== o.k || x.m !== o.m) continue;
-        const add = missing(x, o, ['p', 's', 'e']);
+        const add = missing(x, o, tickFs);
         if (add.length) (t ??= { ...day.t })[id] = withFields(x, o, add);
       }
       if (t) edit(d).t = t;
     }
-    // An extra's plan (L5): the same extra (id and kind) saved again without it.
-    if (has('extra.p') && Array.isArray(day.extra) && Array.isArray(was.extra)) {
+    // An extra's plan (L5), and its type and topic (format 34): the same extra (id and kind) saved again without them.
+    const extraFs = [...(has('extra.p') ? ['p'] : []), ...(more ? ['ty', 'tp'] : [])];
+    if (extraFs.length && Array.isArray(day.extra) && Array.isArray(was.extra)) {
       let changed = false;
       const list = day.extra.map((x) => {
         const o = (was.extra as unknown[]).find((y) => isObj(y) && isObj(x) && y.id === x.id && y.kind === x.kind);
-        if (!isObj(x) || !isObj(o) || !missing(x, o, ['p']).length) return x;
+        if (!isObj(x) || !isObj(o)) return x;
+        const add = missing(x, o, extraFs);
+        if (!add.length) return x;
         changed = true;
-        return withFields(x, o, ['p']);
+        return withFields(x, o, add);
       });
       if (changed) edit(d).extra = list;
     }
@@ -881,9 +902,11 @@ function carryMonth(incoming: Obj, stored: Obj, keys: readonly string[]): Obj {
       }
       if (sk) edit(d).skip = sk;
     }
-    // A running timer's plan, 25/5 mode and what it was started on (L5): the same timer (same start).
-    if (has('run') && isObj(day.run) && isObj(was.run) && day.run.at === was.run.at) {
-      const add = missing(day.run, was.run, ['p', 'pom', 'had']);
+    // A running timer's plan, 25/5 mode and what it was started on (L5), and its preset, added minutes, type and topic
+    // (format 34): the same timer (same start).
+    const runFs = [...(has('run') ? ['p', 'pom', 'had'] : []), ...(more ? ['pl', 'plus', 'ty', 'tp'] : [])];
+    if (runFs.length && isObj(day.run) && isObj(was.run) && day.run.at === was.run.at) {
+      const add = missing(day.run, was.run, runFs);
       if (add.length) edit(d).run = withFields(day.run, was.run, add);
     }
     // Phase L3: a workout's real start and finish: the same workout (same choice) saved again without them.
