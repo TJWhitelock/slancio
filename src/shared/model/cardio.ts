@@ -1691,20 +1691,29 @@ export interface Route {
   km: number;
 }
 /** Stored routes, made safe: a name (trimmed, 1 to 40 characters, each once in any case) and a distance in km from
- *  0.01 to 500, to 10 m; at most 12. */
+ *  0.01 to 1000 (as a log's, review), to 10 m; at most 12. */
 export function cleanRoutes(raw: unknown): Route[] {
   const out: Route[] = [];
   for (const x of Array.isArray(raw) ? raw.slice(0, MAX_ROUTES * 2) : []) {
     if (!x || typeof x !== 'object' || Array.isArray(x)) continue;
     const r = x as Record<string, unknown>,
       n = typeof r.n === 'string' ? r.n.trim() : '',
-      km = num(r.km, 0.01, 500);
+      km = num(r.km, 0.01, 1000);
     if (!n || n.length > MAX_ROUTE_NAME || km == null) continue;
     if (out.some((y) => y.n.toLowerCase() === n.toLowerCase())) continue;
     if (out.length < MAX_ROUTES) out.push({ n, km: Math.round(km * 100) / 100 });
   }
   return out;
 }
-/** A route kept when logging: first in the list; the same name (any case) takes the new name and distance. */
-export const keepRoute = (list: readonly Route[] | undefined, name: string, km: number): Route[] =>
-  cleanRoutes([{ n: name.trim(), km }, ...(list ?? []).filter((r) => r.n.toLowerCase() !== name.trim().toLowerCase())]);
+/** Whether a route of this name is new and the list already holds 12 (review: none drops off to make room). */
+export const routeFull = (list: readonly Route[] | undefined, name: string): boolean =>
+  (list ?? []).length >= MAX_ROUTES && !(list ?? []).some((r) => r.n.toLowerCase() === name.trim().toLowerCase());
+/** A route kept when logging: first in the list; the same name (any case) takes the new name and distance. A name or
+ *  distance a route can't keep, or a new route on a full list, leaves the list as it was (review: saving never
+ *  deletes a route). */
+export function keepRoute(list: readonly Route[] | undefined, name: string, km: number): Route[] {
+  const was = cleanRoutes(list),
+    one = cleanRoutes([{ n: name, km }])[0];
+  if (!one || routeFull(was, one.n)) return was;
+  return cleanRoutes([one, ...was.filter((r) => r.n.toLowerCase() !== one.n.toLowerCase())]);
+}

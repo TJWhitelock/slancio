@@ -12,6 +12,7 @@ import {
   defaultCardio,
   keepRoute,
   MAX_ROUTES,
+  routeFull,
   tickLog,
   weekPlan,
 } from '../../src/shared/model/cardio.ts';
@@ -35,8 +36,9 @@ import {
 import { defaultGoals } from '../../src/shared/model/goals.ts';
 import { goalKeyDays } from '../../src/shared/model/gymdays.ts';
 import { cleanCfg, cleanDay } from '../../src/shared/model/validate.ts';
-import { rowSplit, weekWords } from '../../src/app/lib/cardiowords.ts';
-import { MON } from '../fixtures.ts';
+import { logDist, rowSplit, weekWords } from '../../src/app/lib/cardiowords.ts';
+import { longestOf } from '../../src/app/lib/exercise.ts';
+import { MON, useDocs } from '../fixtures.ts';
 
 // biome-ignore lint/suspicious/noExplicitAny: a saved plan's JSON, read loosely
 type Loose = Record<string, any>;
@@ -150,6 +152,20 @@ describe('a row’s split', () => {
   });
 });
 
+describe('review: rows by the metre when logged too', () => {
+  it('a row’s logged distance reads in metres; a run’s in km', () => {
+    expect(logDist({ act: 'row', km: 6 })).toBe('6000 m');
+    expect(logDist({ act: 'row', km: 2.25 })).toBe('2250 m');
+    expect(logDist({ act: 'run', km: 5 })).toBe('5 km');
+  });
+  it('a logged row over 5000 m fills the row goal’s longest row at 5000, so Save works', () => {
+    useDocs({ '2026-12-14': { cardio: [{ id: 'x1', act: 'row', mins: 25, km: 6 }] } });
+    expect(longestOf('2026-12-16', 'row')).toBe(5000);
+    useDocs({ '2026-12-14': { cardio: [{ id: 'x1', act: 'row', mins: 10, km: 2.1 }] } });
+    expect(longestOf('2026-12-16', 'row')).toBe(2100);
+  });
+});
+
 describe('rides to work', () => {
   it('a ride logged as to work is kept as an easy ride', () => {
     expect(cleanLog({ id: 'x1', act: 'cycle', type: 'easy', mins: 25, work: true })).toEqual({
@@ -203,9 +219,20 @@ describe('saved routes', () => {
       { n: 'park LOOP', km: 5.4 },
       { n: 'Canal', km: 8 },
     ]);
+  });
+  it('review: a full list takes no new route (none drops off); the same name still takes its new distance', () => {
     const full = Array.from({ length: 12 }, (_, i) => ({ n: `R${i}`, km: 1 }));
-    expect(keepRoute(full, 'New', 2)).toHaveLength(12);
-    expect(keepRoute(full, 'New', 2)[0]).toEqual({ n: 'New', km: 2 });
+    expect(keepRoute(full, 'New', 2)).toEqual(full);
+    expect(keepRoute(full, 'R5', 2)[0]).toEqual({ n: 'R5', km: 2 });
+    expect(keepRoute(full, 'R5', 2)).toHaveLength(12);
+    expect(routeFull(full, 'New')).toBe(true);
+    expect(routeFull(full, 'r5')).toBe(false);
+  });
+  it('review: a distance the route can’t keep never deletes the route of that name; routes go as far as logs', () => {
+    const a = keepRoute(undefined, 'Park loop', 5.2);
+    expect(keepRoute(a, 'Park loop', 1500)).toEqual(a);
+    expect(keepRoute(a, 'Park loop', 0)).toEqual(a);
+    expect(keepRoute(a, 'Park loop', 800)).toEqual([{ n: 'Park loop', km: 800 }]);
   });
 });
 

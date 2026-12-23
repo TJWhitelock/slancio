@@ -7,7 +7,7 @@ import { cardioCards } from '../../shared/model/cardiocards.ts';
 import { type Longest, longestBefore, type Planned, runPace } from '../../shared/model/cardio.ts';
 import type { DatedWeek } from '../../shared/model/exerciseplan.ts';
 import { addD, today, wkStart } from '../../shared/model/dates.ts';
-import { nearRace } from '../../shared/model/goalplan.ts';
+import { FROM_RANGE, nearRace } from '../../shared/model/goalplan.ts';
 import type { ExercisePlan } from '../../shared/model/exercise.ts';
 import { EXERCISES, type HomeKit } from '../../shared/model/library.ts';
 import { buildSplit, liftLevel, OLDER } from '../../shared/model/splits.ts';
@@ -138,7 +138,9 @@ export function runsNow(t: string): { last: string | null; longest: number | nul
  *  ride, metres for a swim (pool distance); null when none was logged. */
 export function longestOf(t: string, act: 'run' | 'cycle' | 'swim' | 'row'): number | null {
   const by = longestBefore(t, logsOn)?.by?.[act];
-  if (act === 'swim' || act === 'row') return by?.km ? Math.round((by.km * 1000) / 50) * 50 : null;
+  // A swim or a row in metres, to 50 m, at most what the goal sheet takes (review: a 6 km row filled 6000).
+  if (act === 'swim' || act === 'row')
+    return by?.km ? Math.min(FROM_RANGE[act][1], Math.round((by.km * 1000) / 50) * 50) : null;
   return by?.mins ?? null;
 }
 /** Race plans 6b, F1: the person's own running pace from their logs (minutes a km), or null. */
