@@ -18,7 +18,14 @@ import {
   WeighSheet,
 } from './day.tsx';
 import { AteSheet, FoodSheet, MealSheet, MfpSheet } from './food.tsx';
-import { ChangeSessionSheet, ExerciseSheet, FinishSheet, TrainMenuSheet, WorkoutMenuSheet } from './gym.tsx';
+import {
+  ChangeSessionSheet,
+  ExerciseSheet,
+  FinishSheet,
+  SetHoldSheet,
+  TrainMenuSheet,
+  WorkoutMenuSheet,
+} from './gym.tsx';
 import { AboutSheet } from './about.tsx';
 import { DemoSheet } from './demo.tsx';
 import { PoseSheet, RoutineSheet, RoutinesSheet } from './routines.tsx';
@@ -144,6 +151,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <PhysioEditSheet id={sh.id} />;
     case 'physioHold':
       return <PhysioHoldSheet key={sh.id} id={sh.id} />;
+    case 'setHold':
+      return <SetHoldSheet key={`${sh.id}-${sh.i}`} id={sh.id} i={sh.i} />;
     case 'mfp':
       return <MfpSheet />;
     case 'food':

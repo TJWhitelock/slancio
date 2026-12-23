@@ -62,6 +62,18 @@ export function ExerciseSettings(): ReactNode {
         <Go k="programme" value={programmeValue()} />
         <Go k="cardio" value={cardioValue()} />
       </Group>
+      {/* Workout extras (23 Dec, audit item 12): the optional effort tap, off until switched on. */}
+      {s.track.train ? (
+        <div className="list group">
+          <Switch
+            id="ex-effort"
+            title="Effort tap"
+            sub="After an exercise’s last set"
+            on={!!s.effortTap}
+            flip={() => A.setEffortTap(!s.effortTap)}
+          />
+        </div>
+      ) : null}
       <StretchGroup />
       {s.track.habits || s.track.train ? (
         <section className="sgroup" aria-labelledby="ex-brisk">
