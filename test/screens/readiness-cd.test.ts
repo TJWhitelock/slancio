@@ -415,3 +415,23 @@ describe('P21: the Nutrition tab’s meal rows', () => {
     expect(h).not.toMatch(/<span class="what">[A-Za-z]+ · not logged/);
   });
 });
+
+describe('P2 (review): calories with a comma in the day’s totals and a logged meal, on Nutrition and Today', () => {
+  it('"1,850" and "1,200 kcal · 40 g protein"', async () => {
+    const day = today();
+    useDocs({ [day]: { mfp: { kcal: 1850, p: 95 } } as never }, (c) => {
+      c.settings.track.food = 'mfp';
+      delete c.settings.macroBy;
+    });
+    await load('views/Food.tsx', 'Food');
+    setUi({ tab: 'food', date: day });
+    // The totals row went (readiness P5): the hero says them.
+    expect(html('Food')).toContain('1,850');
+    await load('views/today/Timeline.tsx', 'MealRow');
+    useDocs({ [day]: { meals: { lunch: { done: true, n: 'Lunch', kcal: 1200, p: 40 } } } as never }, (c) => {
+      c.settings.track.food = 'mfp';
+      c.settings.macroBy = 'meal';
+    });
+    expect(html('MealRow', { slot: 'lunch', d: day, part: true })).toContain('1,200 kcal · 40 g protein');
+  });
+});

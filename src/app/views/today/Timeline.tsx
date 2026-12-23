@@ -493,7 +493,7 @@ export function Row({
               area="eat"
               sub={
                 x.done
-                  ? `${ft.kcal && trackingOn(d).kcal ? `${Math.round(ft.kcal)} kcal · ` : ''}${Math.round(ft.p)} g protein`
+                  ? `${ft.kcal && trackingOn(d).kcal ? `${Math.round(ft.kcal).toLocaleString('en-GB')} kcal · ` : ''}${Math.round(ft.p)} g protein`
                   : 'Not entered yet'
               }
             />
@@ -776,7 +776,7 @@ export function MealRow(p: {
             ? 'no macros entered'
             : logged.nokcal
               ? `${logged.p} g protein${kcal ? ' · kcal not known' : ''}`
-              : `${kcal ? `${logged.kcal} kcal · ` : ''}${logged.p} g protein`,
+              : `${kcal ? `${logged.kcal.toLocaleString('en-GB')} kcal · ` : ''}${logged.p} g protein`,
       )
     : past
       ? when

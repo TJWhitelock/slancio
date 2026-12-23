@@ -127,7 +127,7 @@ test('in MyFitnessPal mode, food on Today is one row for the day’s totals', as
   await page.locator('#sheet').getByLabel('Protein (g)').fill('95');
   await page.locator('#sheet').getByRole('button', { name: 'Save', exact: true }).click();
   // Entered totals are done: the row stays where it was, ticked, with the totals.
-  await expect(food.locator('li.row.done').getByText('1850 kcal · 95 g protein')).toBeVisible();
+  await expect(food.locator('li.row.done').getByText('1,850 kcal · 95 g protein')).toBeVisible();
   // Eat offers the totals in this mode, and not when meals are ticked.
   await toTab(page, 'Nutrition');
   await expect(page.getByRole('button', { name: 'Change today’s totals', exact: true })).toHaveCount(1);
