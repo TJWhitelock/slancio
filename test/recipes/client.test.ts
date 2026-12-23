@@ -13,6 +13,7 @@ import {
   dietMost,
   filterCount,
   keepList,
+  keptCuisines,
   keptList,
   type ListFilters,
   listSwitches,
@@ -20,12 +21,14 @@ import {
   noFilters,
   noteRecent,
   parseAnswer,
+  pruneCuisines,
   rowParts,
   searchBody,
   searchRecipes,
 } from '../../src/app/lib/recipes.ts';
 import { loadRecipeStatus } from '../../src/app/lib/recipestatus.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
+import type { Cuisine } from '../../src/shared/recipes/browse.ts';
 import { useDocs } from '../fixtures.ts';
 
 const dinner = (more: Partial<ListFilters> = {}): ListFilters => ({ ...noFilters('dinner'), ...more });
@@ -200,6 +203,25 @@ describe('what the search asks for', () => {
       'thai',
     ]);
     expect(parseAnswer({ rows: [] })?.cuisines).toEqual([]);
+  });
+  it('a new meal quietly drops the cuisines picked that it has none of; an answer offering none drops nothing', () => {
+    const f = dinner({ cuisines: ['italian', 'thai'] });
+    expect(pruneCuisines(f, ['italian', 'british'])?.cuisines).toEqual(['italian']);
+    expect(pruneCuisines(f, ['british'])?.cuisines).toEqual([]);
+    expect(pruneCuisines(f, ['italian', 'thai', 'british'])).toBeNull();
+    expect(pruneCuisines(f, [])).toBeNull();
+    expect(pruneCuisines(dinner(), ['italian'])).toBeNull();
+  });
+  it('the Filters sheet starts from the cuisines of the list it was opened from, never another list’s', () => {
+    const answer = (cuisines: Cuisine[]) => ({
+      k: 'ok' as const,
+      a: { rows: [], matched: 0, left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 }, cuisines },
+      live: true,
+    });
+    keepList('dinner-list', answer(['italian', 'british']), 1000);
+    expect(keptCuisines('dinner-list', 1000)).toEqual(['italian', 'british']);
+    expect(keptCuisines('lunch-list', 1000)).toEqual([]);
+    expect(keptCuisines('dinner-list', 1000 + 16 * 60_000)).toEqual([]);
   });
   it('the meal to start on follows the time of day, among the meals offered', () => {
     expect(defaultMeal(8, ['breakfast', 'lunch', 'dinner', 'snack'])).toBe('breakfast');

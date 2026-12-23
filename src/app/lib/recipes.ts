@@ -309,8 +309,19 @@ export const cuisineOrder = (list: readonly Cuisine[]): Cuisine[] => [
   ...BIG_FOUR.filter((c) => list.includes(c)),
   ...list.filter((c) => !BIG_FOUR.includes(c)).sort((a, b) => CUISINES[a].localeCompare(CUISINES[b], 'en-GB')),
 ];
-/** The cuisines of the list last found (the Filters sheet starts from them while it asks for its own). */
-export const keptCuisines = (): Cuisine[] => (lastList?.res.k === 'ok' ? lastList.res.a.cuisines : []);
+/** After the meal changes: the cuisines picked that the new meal has none of (under the other filters) are dropped,
+ *  quietly, so its list isn't empty for a cuisine it never had. Null when nothing changes, or when the answer offers
+ *  no cuisine at all (an import without them, or nothing left under the other filters). */
+export function pruneCuisines(f: ListFilters, offered: readonly Cuisine[]): ListFilters | null {
+  if (!offered.length || f.cuisines.every((c) => offered.includes(c))) return null;
+  return { ...f, cuisines: f.cuisines.filter((c) => offered.includes(c)) };
+}
+/** The cuisines of the list kept for `key` (what the list shows now), else none: the Filters sheet starts from them
+ *  while it asks for its own, and never from another meal's. */
+export function keptCuisines(key: string, now = Date.now()): Cuisine[] {
+  const r = keptList(key, now);
+  return r?.k === 'ok' ? r.a.cuisines : [];
+}
 
 /** Diet and allergies left out more than half of the recipes looked at: how many, of how many, and how many are left
  *  before the filters. */

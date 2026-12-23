@@ -6,7 +6,7 @@
 // (they start from Settings › Nutrition and never change it); and diet and allergies, shown when there are any, always
 // on and not switchable here. The meal is on the list itself. Nothing applies until "Show N", which says how many
 // recipes it will show; Cancel leaves everything as it was. Clear takes the filters off, the switches too.
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { DIET_NAME } from '../../../shared/model/diet.ts';
 import { FOOD_SWITCHES } from '../../../shared/model/foodprefs.ts';
 import { mealsOffered, type NutrientFilter } from '../../../shared/recipes/rules.ts';
@@ -102,9 +102,15 @@ export function RecipeFiltersSheet(): ReactNode {
   const [d, setD] = useState<ListFilters>(() => listFilters()),
     [step, setStep] = useState<FilterNutrient | null>(null),
     [n, setN] = useState<number | null>(null),
-    // The cuisines the meal has (within diet and allergies): the list's, then the sheet's own answer's.
-    [avail, setAvail] = useState<Cuisine[]>(keptCuisines),
-    [allCuisines, setAllCuisines] = useState(false);
+    // The cuisines offered (with a recipe under the other filters): the list's answer for what it shows now (none while
+    // it is still asking, so another meal's never show), then the sheet's own answer's.
+    [avail, setAvail] = useState<Cuisine[]>(() => keptCuisines(JSON.stringify(searchBody(listFilters(), listQuery())))),
+    // Picked when the sheet opened, or tapped since: they stay until it closes, so a chip never goes from under the
+    // finger or the keyboard focus.
+    [touched, setTouched] = useState<Cuisine[]>(() => listFilters().cuisines),
+    [allCuisines, setAllCuisines] = useState(false),
+    focusCuisine = useRef<Cuisine | null>(null),
+    cuisineGroup = useRef<HTMLDivElement>(null);
   const offered = mealsOffered(timesNow()),
     meal = offered.includes(d.meal) ? d.meal : (offered[0] ?? 'dinner'),
     draft = { ...d, meal },
@@ -138,35 +144,51 @@ export function RecipeFiltersSheet(): ReactNode {
   const asWritten = aimNow(meal).by === 'none';
   // Cuisine (owner, 23 Dec): the big four first, then the rest by name; past 8, More… shows the rest. One picked
   // that the meal no longer has stays, so it can be taken off.
-  const cuisines = cuisineOrder([...new Set([...avail, ...d.cuisines])]),
+  const cuisines = cuisineOrder([...new Set([...avail, ...touched, ...d.cuisines])]),
     shownCuisines =
       allCuisines || cuisines.length <= CUISINES_SHOWN
         ? cuisines
-        : cuisines.filter((c, i) => i < CUISINES_SHOWN || d.cuisines.includes(c));
+        : cuisines.filter((c, i) => i < CUISINES_SHOWN || touched.includes(c) || d.cuisines.includes(c));
+  // More…: the keyboard and screen reader go on to the first cuisine it showed.
+  useEffect(() => {
+    const c = focusCuisine.current;
+    if (!c || !allCuisines) return;
+    focusCuisine.current = null;
+    cuisineGroup.current?.querySelector<HTMLButtonElement>(`[data-cuisine="${c}"]`)?.focus();
+  }, [allCuisines]);
   return (
     <SheetPage title={FILTER_WORDS.title} size="full" save={{ l: 'Clear', on: () => setD(clearedFilters(meal)) }}>
       {cuisines.length ? (
         <>
           <h3 id="rf-cuisine">{FILTER_WORDS.cuisine}</h3>
-          <div className="chips tap" role="group" aria-labelledby="rf-cuisine">
+          <div className="chips tap" role="group" aria-labelledby="rf-cuisine" ref={cuisineGroup}>
             {shownCuisines.map((c) => (
               <button
                 type="button"
                 key={c}
+                data-cuisine={c}
                 className={`chip${d.cuisines.includes(c) ? ' on' : ''}`}
                 aria-pressed={d.cuisines.includes(c)}
-                onClick={() =>
+                onClick={() => {
+                  setTouched((t) => (t.includes(c) ? t : [...t, c]));
                   setD((x) => ({
                     ...x,
                     cuisines: x.cuisines.includes(c) ? x.cuisines.filter((y) => y !== c) : [...x.cuisines, c],
-                  }))
-                }
+                  }));
+                }}
               >
                 {CUISINES[c]}
               </button>
             ))}
             {shownCuisines.length < cuisines.length ? (
-              <button type="button" className="chip" aria-expanded={false} onClick={() => setAllCuisines(true)}>
+              <button
+                type="button"
+                className="chip"
+                onClick={() => {
+                  focusCuisine.current = cuisines.find((c) => !shownCuisines.includes(c)) ?? null;
+                  setAllCuisines(true);
+                }}
+              >
                 {FILTER_WORDS.more}
               </button>
             ) : null}

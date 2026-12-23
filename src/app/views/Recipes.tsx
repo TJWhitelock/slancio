@@ -41,6 +41,7 @@ import {
   listQuery,
   listSwitches,
   mealsNow,
+  pruneCuisines,
   recentCodes,
   recentRows,
   rowParts,
@@ -163,6 +164,7 @@ export function RecipesPage(): ReactNode {
     [text, setText] = useState(q),
     shownFor = useRef(keptList(key) ? key : ''),
     fromKept = useRef(keptList(key) !== null),
+    answeredMeal = useRef(meal),
     [, redraw] = useReducer((n: number) => n + 1, 0);
   // Recent, from the codes kept now and each recipe's copy on the phone (the page drawn this visit, or one added to a
   // day), within your diet and allergies. A recipe with no copy yet is fetched once, then shown.
@@ -216,6 +218,13 @@ export function RecipesPage(): ReactNode {
         if (stop.signal.aborted) return;
         shownFor.current = key;
         keepList(key, r);
+        // A new meal: the cuisines picked that it has none of go, quietly (with no words searched for).
+        const asked = (JSON.parse(key) as typeof body).filters.meal;
+        if (r.k === 'ok' && asked !== answeredMeal.current) {
+          answeredMeal.current = asked;
+          const next = listQuery().trim() ? null : pruneCuisines(listFilters(), r.a.cuisines);
+          if (next) setListFilters(next);
+        }
         // "Another snack" (PR 8): a meal whose recipes are all at their largest size is remembered on this phone.
         if (r.k === 'ok') noteLargest(JSON.parse(key) as typeof body, r.a);
         setRes(r);

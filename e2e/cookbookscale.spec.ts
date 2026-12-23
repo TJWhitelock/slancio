@@ -228,9 +228,18 @@ test('Cuisine in Filters: the cuisines the meal has, the big four first; picked 
   await remove.click();
   await expect(rows(page)).toHaveCount(7);
   await expect(page.getByRole('button', { name: 'Filters', exact: true })).toBeVisible();
+  // Italian again, then Lunch: the made-up lunches have no Italian, so it goes quietly and Lunch lists its recipes.
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  await sheet.getByRole('group', { name: 'Cuisine' }).getByRole('button', { name: 'Italian', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Show 1', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Remove Italian' })).toBeVisible();
+  await app(page).getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Lunch' }).click();
+  await expect(page.getByRole('button', { name: 'Remove Italian' })).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(2);
+  await expect(page.getByText('No recipes match.')).toHaveCount(0);
 });
 
-test('Cuisine past 8: More… shows the rest; at 320 px with 200% text every chip is a 44 px target', async ({
+test('Cuisine past 8: More… shows the rest and moves the focus to it; a chip unpicked keeps the focus; 320 px, 200% text', async ({
   browser,
   baseURL,
 }) => {
@@ -264,10 +273,12 @@ test('Cuisine past 8: More… shows the rest; at 320 px with 200% text every chi
     'More…',
   ]);
   const more = group.getByRole('button', { name: 'More…' });
-  await expect(more).toHaveAttribute('aria-expanded', 'false');
   await tapsFit(page, '#sheet');
   await page.screenshot({ path: 'test-results/cb/7-cuisine-320-200.png' });
-  await more.click();
+  // By keyboard: More… shows the rest and the focus goes on to the first of them.
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await expect(group.getByRole('button', { name: 'Thai', exact: true })).toBeFocused();
   await expect(group.getByRole('button')).toHaveText([
     'Italian',
     'Chinese',
@@ -281,4 +292,20 @@ test('Cuisine past 8: More… shows the rest; at 320 px with 200% text every chi
     'Turkish',
   ]);
   await tapsFit(page, '#sheet');
+  // Turkish (past the first 8) picked by keyboard and shown; opened again, the list is collapsed with Turkish kept.
+  await group.getByRole('button', { name: 'Turkish', exact: true }).focus();
+  await page.keyboard.press('Space');
+  await expect(group.getByRole('button', { name: 'Turkish', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#sheet').getByRole('button', { name: /^Show/ }).click();
+  await expect(page.getByRole('button', { name: 'Remove Turkish' })).toBeVisible();
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  const again = page.locator('#sheet').getByRole('group', { name: 'Cuisine' });
+  const turkish = again.getByRole('button', { name: 'Turkish', exact: true });
+  await expect(again.getByRole('button', { name: 'More…' })).toBeVisible();
+  await expect(turkish).toHaveAttribute('aria-pressed', 'true');
+  // Unpicked by keyboard: it stays where it is, with the focus on it, until the sheet closes.
+  await turkish.focus();
+  await page.keyboard.press('Space');
+  await expect(turkish).toHaveAttribute('aria-pressed', 'false');
+  await expect(turkish).toBeFocused();
 });
