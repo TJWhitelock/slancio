@@ -46,6 +46,10 @@ export interface Exercise {
   step: number;
   blk?: number[];
   u?: 'sec';
+  /** Workout extras (23 Dec): reps with a hold, the seconds each rep is held (2, 3, 5 or 10; never with `u: 'sec'`, so an
+   *  older app reads it as plain reps), and done on each side. */
+  hold?: number;
+  side?: true;
   cue?: string;
   /** Rest between sets in seconds, when the exercise came with its own (the prebuilt splits, Phase L4). Without it the
    *  rest comes from the exercise library (defaults.ts restSeconds). */
@@ -244,6 +248,8 @@ export interface Settings extends Record<NumSetting, number> {
   /** "Hide numbers" (ranked list 10, 17 Dec, the habits research): hides the weekly score and its "Good week" label, the
    *  good weeks' total, wins and milestones with a number in them, habit counts and goals, and kg totals. Absent: off. */
   hideNumbers?: boolean;
+  /** The effort tap after an exercise's last set (23 Dec), Settings › Exercise. Absent: off. */
+  effortTap?: true;
   /** Phase L2: the short set-up (setup.ts in the app). Always set by this version; a plan saved before it reads as
    *  fully set up, with Planner on. */
   setup?: Setup;
@@ -378,6 +384,11 @@ export interface SetLog {
 }
 /** How a workout felt, asked on the finished screen. */
 export type Feel = 'easy' | 'right' | 'hard';
+/** The optional effort tap after an exercise's last set (23 Dec): Easy, About right, All out, Couldn't finish. */
+export type Effort = 'easy' | 'right' | 'all' | 'fail';
+export const EFFORTS: readonly Effort[] = ['easy', 'right', 'all', 'fail'];
+/** The holds a rep can have, in seconds (workout extras, 23 Dec). */
+export const HOLDS: readonly number[] = [2, 3, 5, 10];
 export interface GymLog {
   choice: string;
   done?: boolean;
@@ -398,6 +409,10 @@ export interface GymLog {
   /** The level and aim the home version was picked for that day (with homeKit), so a later change to the answers
    *  never alters it; left out, as they are now. */
   homeAs?: { level?: Level; aim?: 'strength' | 'muscle' | 'general' | 'run' };
+  /** "Lighter today" (23 Dec): half the sets at the same weights, this day only. The coach leaves the session out. */
+  lite?: true;
+  /** The effort tap, by exercise id (23 Dec): it only ever holds a weight back. Never counted or shared. */
+  eff?: Record<string, Effort>;
 }
 export interface Mfp {
   kcal: number | null;

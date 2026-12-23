@@ -330,6 +330,8 @@ interface Sess {
   /** The working weight that day (workWeight), and the reps of all sets at it added up. */
   top: number;
   total: number;
+  /** The effort tap said All out or Couldn't finish (23 Dec): it holds the weight back. */
+  hard?: true;
 }
 /**
  * The weight a session was worked at: the heaviest weight with at least half the planned sets (rounded up), counting
@@ -356,9 +358,17 @@ function sessions(i: CoachInput, e: Exercise): Sess[] {
     const done = (i.dayOf(d)?.gym?.sets?.[e.id] ?? [])
       .filter((x) => x && (x.r ?? 0) > 0)
       .map((x) => ({ w: x.w ?? 0, r: x.r ?? 0 }));
-    if (!done.length || heldOn(i, d)) continue;
-    const top = workWeight(done, e.sets, e.lo);
-    out.push({ d, sets: done, top, total: done.filter((x) => x.w === top).reduce((n, x) => n + x.r, 0) });
+    // "Lighter today" (23 Dec) is left out as a lighter week is.
+    if (!done.length || heldOn(i, d) || i.dayOf(d)?.gym?.lite) continue;
+    const top = workWeight(done, e.sets, e.lo),
+      eff = i.dayOf(d)?.gym?.eff?.[e.id];
+    out.push({
+      d,
+      sets: done,
+      top,
+      total: done.filter((x) => x.w === top).reduce((n, x) => n + x.r, 0),
+      ...(eff === 'all' || eff === 'fail' ? { hard: true as const } : {}),
+    });
   }
   return out;
 }
@@ -437,6 +447,9 @@ function atTop(e: Exercise, s: Sess): boolean {
   const work = s.sets.filter((x) => x.w === s.top);
   return work.length >= e.sets && work.every((x) => x.r >= e.hi);
 }
+/** At the top, and not All out or Couldn't finish: a session that can count towards going up (the effort tap only
+ *  ever holds a weight back). */
+const upOk = (e: Exercise, s: Sess): boolean => atTop(e, s) && !s.hard;
 function setNext(id: string, w: number): (s: State) => Accepted | Refused {
   return (st) => {
     if (!inPlan(st.cfg, id)) return changed;
@@ -471,7 +484,7 @@ export function progression(i: CoachInput): Card[] {
     const ss = sessions(i, e),
       a = ss[ss.length - 2],
       b = ss[ss.length - 1];
-    if (!a || !b || b.top <= 0 || a.top !== b.top || !atTop(e, a) || !atTop(e, b) || pending(i, e.id, b)) continue;
+    if (!a || !b || b.top <= 0 || a.top !== b.top || !upOk(e, a) || !upOk(e, b) || pending(i, e.id, b)) continue;
     if (diffD(b.d, a.d) > RESET_DAYS || diffD(i.today, b.d) > RESET_DAYS) continue;
     const step = smallestStep(e),
       next = Math.round((b.top + step) * 100) / 100,
@@ -647,7 +660,7 @@ export function ladderCards(i: CoachInput): Card[] {
       b = ss[ss.length - 1],
       unit = e.u === 'sec' ? 'seconds' : 'reps',
       did = e.u === 'sec' ? `You held ${e.hi} seconds` : `You did ${e.hi} reps`,
-      two = !!a && !!b && recent(b) && diffD(b.d, a.d) <= RESET_DAYS && atTop(e, a) && atTop(e, b),
+      two = !!a && !!b && recent(b) && diffD(b.d, a.d) <= RESET_DAYS && upOk(e, a) && upOk(e, b),
       x = EXERCISES[e.id];
     // Back a version: moved up, and the first set short of the range two sessions running since.
     const up = i.store.dismissed[`up:${e.id}`]?.split(' ');

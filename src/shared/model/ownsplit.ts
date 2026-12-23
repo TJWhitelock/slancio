@@ -15,7 +15,7 @@ import {
   MUSCLES,
 } from './splits.ts';
 import { muscleName, type SplitKey, SPLIT_KEYS, SPLITS, scheme, weeklySets, worksOf } from './splits.ts';
-import type { Exercise, Workout } from './types.ts';
+import { type Exercise, HOLDS, type Workout } from './types.ts';
 
 export interface OwnDay {
   /** The workout's key in the plan: "own1", "own2" and so on, never reused within a split. */
@@ -184,6 +184,33 @@ export function setNumbers(
   return ok(next);
 }
 
+/** Workout extras (23 Dec): a hold on each rep (2, 3, 5 or 10 seconds, reps exercises only; null takes it off) and
+ *  each side (false takes it off). The unit stays the library's. */
+export function setForm(
+  own: OwnSplit,
+  day: string,
+  index: number,
+  o: { hold?: number | null; side?: boolean },
+): OwnChange {
+  const d = dayAt(own, day);
+  if (d < 0) return no('no-day', 'That day is no longer in your split.');
+  const e = own.days[d]?.items[index];
+  if (!e) return no('no-exercise', 'That exercise is no longer there.');
+  if (o.hold != null && (e.u === 'sec' || !HOLDS.includes(o.hold))) return no('bad-numbers', 'Check the hold.');
+  const x = { ...e };
+  if (o.hold !== undefined) {
+    if (o.hold == null) delete x.hold;
+    else x.hold = o.hold;
+  }
+  if (o.side !== undefined) {
+    if (o.side) x.side = true;
+    else delete x.side;
+  }
+  const next = copy(own);
+  (next.days[d] as OwnDay).items[index] = x;
+  return ok(next);
+}
+
 /* ---------- days ---------- */
 /** The next free day key: one more than the highest used, so a removed day's key isn't given to a new one. */
 const nextKey = (own: OwnSplit): string => `own${Math.max(0, ...own.days.map((d) => Number(d.key.slice(3)) || 0)) + 1}`;
@@ -303,6 +330,8 @@ function cleanItem(raw: unknown): Exercise | null {
     step: lib.step,
     ...(rest != null ? { rest } : {}),
     ...(sec ? { u: 'sec' as const } : {}),
+    ...(!sec && typeof r.hold === 'number' && HOLDS.includes(r.hold) ? { hold: r.hold } : {}),
+    ...(r.side === true ? { side: true as const } : {}),
   };
 }
 /** A stored "Your own" split from anywhere, made safe: a known base split, up to 6 days with unique "ownN" keys and

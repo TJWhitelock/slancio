@@ -33,6 +33,9 @@ import {
   type Cfg,
   type Day,
   type DocName,
+  type Effort,
+  EFFORTS,
+  HOLDS,
   type Docs,
   type Exercise,
   type GymLog,
@@ -310,6 +313,9 @@ export function cleanWorkouts(raw: unknown): Record<string, Workout> {
           .map(Math.round);
         if (bl.length) r.blk = bl;
         if (e.u === 'sec') r.u = 'sec';
+        // Workout extras (23 Dec): a hold on each rep (reps only) and each side.
+        else if (typeof e.hold === 'number' && HOLDS.includes(e.hold)) r.hold = e.hold;
+        if (e.side === true) r.side = true;
         if (typeof e.cue === 'string') r.cue = cleanText(e.cue, 240);
         // Its own rest between sets (Phase L4's splits): whole seconds, 15 s to 10 minutes.
         const rest = cleanNum(e.rest, 15, 600);
@@ -430,6 +436,9 @@ export function cleanCfg(raw: unknown): Cfg {
   // Hide numbers (17 Dec): on, or nothing.
   if (s.hideNumbers === true) st.hideNumbers = true;
   else delete st.hideNumbers;
+  // The effort tap (23 Dec): on, or nothing.
+  if (s.effortTap === true) st.effortTap = true;
+  else delete st.effortTap;
   st.setup = cleanSetup(s.setup);
   // Phase L5: the study plans, when stored (absent: worked out from studyMin, exam and examName), and the 25/5 timer.
   const plans = cleanStoredPlans(s.studyPlans);
@@ -772,6 +781,15 @@ export function cleanDay(raw: unknown): Day {
       if (typeof ha.aim === 'string' && ['strength', 'muscle', 'general', 'run'].includes(ha.aim))
         as.aim = ha.aim as NonNullable<typeof as.aim>;
       if (isObj) o.gym.homeAs = as;
+      // Workout extras (23 Dec): Lighter today, and the effort taps (known answers, by exercise id).
+      if (g.lite === true) o.gym.lite = true;
+      const ef = asObject(g.eff),
+        eff: Record<string, Effort> = {};
+      for (const k of Object.keys(ef).slice(0, 60)) {
+        const v = ef[k];
+        if (cleanId(k) && typeof v === 'string' && (EFFORTS as readonly string[]).includes(v)) eff[k] = v as Effort;
+      }
+      if (Object.keys(eff).length) o.gym.eff = eff;
       const st = asObject(g.sets),
         ks = Object.keys(st).slice(0, 60);
       if (ks.length) {
