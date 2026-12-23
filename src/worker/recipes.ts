@@ -6,9 +6,9 @@
 //        tags: true once the live import's recipes carry their "Also leave out" tags (the ticks are offered from then),
 //        and fuel: true once one of them is for before training (the Before training filter is offered from then).
 //   POST /api/recipes/search   a JSON body (so the search text is never in an address or a log), at most 4 KB:
-//        diet and allergens (required, always on), the meal's aim, its salt and saturated-fat caps (the app works them
-//        out from the Meal preferences switches), whether Moderate protein is on and its share, Lower saturated
-//        fat, words to look for (each in the name or an ingredient's name, in any order), and the filters (Diet among
+//        diet and allergens (required, always on), the meal (required, filters.meal: one meal's list at a time), the
+//        meal's aim, its salt and saturated-fat caps (the app works them out from the Meal preferences switches),
+//        whether Moderate protein is on and its share, Lower saturated fat, words to look for (each in the name or an ingredient's name, in any order), and the filters (Diet among
 //        them narrows within the diet always on, and what it leaves out is counted as a filter; cuisines, family and
 //        Before training, fuel: true, from tool version 14's browsing fields). Each recipe gets the size nearest the
 //        aim within the caps (the shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to
@@ -155,14 +155,10 @@ function parseNutrient(v: unknown): NutrientFilter | null {
   return f.atLeast === undefined && f.atMost === undefined ? null : f;
 }
 
+/** The filters, with the meal always: one meal's list at a time, as the app asks, so no search reads every recipe. */
 function parseFilters(v: unknown): Filters | null {
-  if (v === undefined) return {};
-  if (!isObj(v) || !onlyKeys(v, FILTER_KEYS)) return null;
-  const f: Filters = {};
-  if (own(v, 'meal')) {
-    if (!inList(v.meal, MEALS)) return null;
-    f.meal = v.meal;
-  }
+  if (!isObj(v) || !onlyKeys(v, FILTER_KEYS) || !inList(v.meal, MEALS)) return null;
+  const f: Filters = { meal: v.meal };
   if (own(v, 'readyIn')) {
     if (!(READY_IN as readonly unknown[]).includes(v.readyIn)) return null;
     f.readyIn = v.readyIn as number;

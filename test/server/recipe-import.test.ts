@@ -35,7 +35,9 @@ const fresh = (): Doc => ({ ...JSON.parse(readFileSync(FILE, 'utf8')), cofid_sha
 const N = fresh().recipes.length;
 /** How many a search lists with Moderate protein off: every recipe but the moderate ones (no protein floor and no
  *  pre-training band). */
-const LISTED = fresh().recipes.filter((e) => e.row.protein_floor_g !== 0 || e.row.fuel !== null).length;
+const LISTED = fresh().recipes.filter((e) => e.row.protein_floor_g !== 0 || e.row.fuel !== null);
+/** The dinners among them: a search is for one meal. */
+const LISTED_DINNERS = LISTED.filter((e) => e.row.meal === 'dinner').length;
 
 /** Runs literal SQL on the test database, as the D1 HTTP API does on the real one. Records each statement. */
 const ran: string[] = [];
@@ -122,7 +124,7 @@ describe('import', () => {
             await call('/api/recipes/search', {
               method: 'POST',
               jwt: alex,
-              body: JSON.stringify({ diet: 'any', allergens: [] }),
+              body: JSON.stringify({ diet: 'any', allergens: [], filters: { meal: 'dinner' } }),
             })
           ).text,
         );
@@ -132,7 +134,7 @@ describe('import', () => {
     };
     const r = await importRecipes(watching, fresh(), { now: next() });
     if (!r.ok) throw new Error('refused');
-    expect(new Set(seen)).toEqual(new Set([`${first.id}:${LISTED}`]));
+    expect(new Set(seen)).toEqual(new Set([`${first.id}:${LISTED_DINNERS}`]));
     expect(await appStatus()).toEqual({ live: true, import_id: r.id, tags: true, fuel: true });
   });
 
@@ -272,7 +274,7 @@ describe('quoting', () => {
         await call('/api/recipes/search', {
           method: 'POST',
           jwt: alex,
-          body: JSON.stringify({ diet: 'any', allergens: [], q: "kim's “quoted”" }),
+          body: JSON.stringify({ diet: 'any', allergens: [], q: "kim's “quoted”", filters: { meal: 'dinner' } }),
         })
       ).text,
     );

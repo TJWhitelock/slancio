@@ -3,7 +3,7 @@
 // It checks the answers are right at that size and measures the Worker's own time per search: everything but the
 // database's (the Workers free plan allows 10 ms of CPU a request; time waiting for D1 isn't counted). The rows the
 // database gives back are also turned to text and read again, as a stand-in for what reading D1's answer costs the
-// Worker. Set SLANCIO_LOAD=1 to print the figures and hold each meal's search to the 10 ms budget.
+// Worker. Set SLANCIO_LOAD=1 to print the figures and hold every search to the 10 ms budget.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { type Exec, importRecipes } from '../../scripts/recipe-import.ts';
 import { _resetLimitsForTest, type Db } from '../../src/worker/api.ts';
@@ -71,7 +71,8 @@ const search = async (d: Db, body: unknown) => {
   return JSON.parse(await r.res.text()) as { rows: { code: string }[]; matched: number };
 };
 
-/** The searches measured: the app's largest list (dinner, any diet, nothing filtered) and the API's (no meal). */
+/** The searches measured: the largest list there is (dinner, any diet, nothing filtered: the search always takes one
+ *  meal), and it with Moderate protein, filters, and words to look for. */
 const CASES: [string, Record<string, unknown>][] = [
   [
     'dinner, aim 700 kcal',
@@ -97,7 +98,10 @@ const CASES: [string, Record<string, unknown>][] = [
       },
     },
   ],
-  ['every meal (no meal given)', { diet: 'any', allergens: [], aim: { by: 'kcal', value: 600 } }],
+  [
+    'dinner, Lower saturated fat, words',
+    { diet: 'any', allergens: [], lowerSatFat: true, q: 'bowl', filters: { meal: 'dinner' } },
+  ],
 ];
 
 /** Each case run `runs` times after a warm-up: the median Worker time (all but the database's) and the rows' bytes. */
@@ -105,7 +109,6 @@ async function measure(n: number, runs = 31) {
   const t = timedDb();
   const out: {
     name: string;
-    meal: boolean;
     worker: number;
     decode: number;
     total: number;
@@ -134,8 +137,7 @@ async function measure(n: number, runs = 31) {
       dec.push(performance.now() - d0);
     }
     const med = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)] as number;
-    const meal = Boolean((body.filters as { meal?: string } | undefined)?.meal);
-    out.push({ name, meal, worker: med(w), decode: med(dec), total: med(tot), kb, matched });
+    out.push({ name, worker: med(w), decode: med(dec), total: med(tot), kb, matched });
   }
   if (LOUD) {
     console.info(`\n${n} recipes:`);
@@ -163,7 +165,6 @@ describe('search at size', () => {
       const m = await measure(n);
       const dinners = loadDoc(n).recipes.filter((e) => e.row.meal === 'dinner').length;
       expect(m[0]?.matched).toBe(dinners);
-      // The app always asks for one meal; a search with none (the API allows it) is printed, not held to the budget.
-      if (LOUD) for (const o of m.filter((x) => x.meal)) expect(o.worker + o.decode, o.name).toBeLessThan(10);
+      if (LOUD) for (const o of m) expect(o.worker + o.decode, o.name).toBeLessThan(10);
     });
 });
