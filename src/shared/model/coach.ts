@@ -950,8 +950,8 @@ export function backSets(store: CoachStore, d: string): 0 | 1 | 2 {
   return b.w === 2 ? 2 : 1;
 }
 /** "Back after 3 weeks": one card on the first session back after 15 days to 12 weeks with no lifting, offered once.
- *  Start lighter sets each lift's next weight about 10% lighter (25% after 4 weeks), to the nearest step (a lift
- *  where that is its own weight keeps it), and one set fewer (about half after 4 weeks) for 7 days from today. Keep my
+ *  Start lighter sets each lift's next weight about 10% lighter (25% after 4 weeks), in whole steps rounded down
+ *  and at least one (a lift whose step is more than twice that keeps its weight), and one set fewer (about half after 4 weeks) for 7 days from today. Keep my
  *  weights changes nothing. Never applied without a tap. */
 export function returnCard(i: CoachInput): Card[] {
   const { last, days } = daysAway(i);
@@ -966,9 +966,12 @@ export function returnCard(i: CoachInput): Card[] {
       .filter((x) => x.d < i.today)
       .at(-1)?.top;
     if (!w || w <= 0) continue;
+    // The cut in whole steps, rounded down, and at least one; a lift whose one step is more than twice the cut keeps
+    // its weight, so no lift ends up much lighter than the card says.
     const step = smallestStep(e),
-      to = Math.round(Math.round((w * (1 - cut)) / step) * step * 100) / 100;
-    if (to > 0 && to < w) weights.push([e.id, to]);
+      steps = Math.max(1, Math.floor((w * cut) / step + 1e-9)),
+      to = Math.round((w - steps * step) * 100) / 100;
+    if (step <= w * cut * 2 && to > 0) weights.push([e.id, to]);
   }
   const card: Card = {
     id: 'back:return',

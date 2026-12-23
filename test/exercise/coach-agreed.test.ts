@@ -200,6 +200,21 @@ describe('return after a break, lifting (AR line 44)', () => {
     expect(returnCard(input(plan(), last, D(84)))).toHaveLength(1);
     expect(returnCard(input(plan(), last, D(85)))).toEqual([]);
   });
+  it('each lift gets lighter by whole steps, rounded down, at least one: never much more than the line says', () => {
+    const d = log([[D(0), { squat: sets(85, 8, 8, 8), bench: sets(14, 8, 8, 8), dbpress: sets(12, 10, 10, 10) }]]);
+    const c = plan((x) => {
+      const b = x.workouts.a?.items[1];
+      if (b) b.step = 2;
+    });
+    // 10%: 85 kg down 3 steps (7.5 kg); 12 kg down one 2 kg step (17%, within twice the 10%); 14 kg one step.
+    const [ten] = returnCard(input(c, d, D(21)));
+    const a = run(ten?.accept, c, emptyStore(), D(21)).store.next;
+    expect([a.squat?.w, a.bench?.w, a.dbpress?.w]).toEqual([77.5, 12, 10]);
+    // 25%: 14 kg down one step to 12 kg (rounding to the nearest would give 10 kg, 29% lighter).
+    const [quarter] = returnCard(input(c, d, D(35)));
+    const b = run(quarter?.accept, c, emptyStore(), D(35)).store.next;
+    expect([b.squat?.w, b.bench?.w, b.dbpress?.w]).toEqual([65, 12, 10]);
+  });
   it('comes first, and no stall card while it is offered', () => {
     const five = flat(5),
       t = addD(lastOf(five), 21);
