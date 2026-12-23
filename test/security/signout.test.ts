@@ -1,7 +1,7 @@
-// Security B-02, B-05, B-06: signing out. It never says it worked when it didn't: with no connection it changes nothing
-// and says so (the Cloudflare sign-in would still be alive, so the next person could open the account). When it goes
-// ahead, this phone's reminders stop before anything else is cleared, and the documents go from memory as well as from
-// storage, so nothing still running can write them back.
+// Security B-02, B-06: signing out. It never says it worked when it didn't: with no connection it changes nothing and
+// says so (the Cloudflare sign-in would still be alive, so the next person could open the account), and changes not yet
+// saved are saved first. When it goes ahead, the documents go from memory as well as from storage, so nothing still
+// running can write them back. (B-05, the reminders: signout-push.test.ts.)
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 
@@ -84,19 +84,6 @@ describe('signing out with no connection (B-02)', () => {
 });
 
 describe('signing out when it goes ahead', () => {
-  it('stops this phone’s reminders before the account is cleared (B-05)', async () => {
-    let whoAtPush: string | null = 'not called';
-    vi.doMock('../../src/app/lib/notify.ts', () => ({
-      forgetThisPhone: async () => {
-        whoAtPush = ls.getItem('plantracker:who');
-      },
-      unsubscribeOnly: async () => undefined,
-    }));
-    const { sync } = await load();
-    expect(await sync.signOut()).toBe(true);
-    expect(whoAtPush).toBe('alex@example.com');
-    expect(ls.getItem('plantracker:who')).toBeNull();
-  });
   it('wipes memory too, and nothing written afterwards reaches storage (B-06)', async () => {
     const { sync, docs } = await load();
     const storage = await import('../../src/app/lib/storage.ts');

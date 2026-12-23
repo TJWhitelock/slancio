@@ -452,7 +452,12 @@ export async function forgetThisPhone(): Promise<void> {
     if (support() !== 'ok') return;
     const r = await registration(),
       sub = await r?.pushManager.getSubscription();
-    for (const n of (await r?.getNotifications?.()) ?? []) n.close();
+    // Closing what is showing never stops the unsubscribe.
+    try {
+      for (const n of (await r?.getNotifications?.()) ?? []) n.close();
+    } catch {
+      /* nothing showing that can be closed */
+    }
     if (!sub) return;
     const endpoint = sub.endpoint;
     await sub.unsubscribe().catch(() => false);
