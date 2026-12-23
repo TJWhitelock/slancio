@@ -395,10 +395,8 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
           {page === 1 ? 'About you' : 'What should Slancio plan?'}
         </h1>
       </div>
-      <p id="fl-prog" className="stepline">
-        About you · {page} of 2
-      </p>
-      {/* Progress (Fable's review M4, 20 Dec): the parts from the areas ticked, all of them until one is. */}
+      {/* Progress (Fable's review M4, 20 Dec): the parts from the areas ticked, all of them until one is. The title and
+          the bar only, no "1 of 2" (readiness R3's rule, as the areas' pages). */}
       <Progress p={aboutProgress(areas, page)} />
       {page === 1 ? (
         <>

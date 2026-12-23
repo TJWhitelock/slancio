@@ -90,7 +90,8 @@ test('first run for a new person: About you and the areas, then each tab’s own
   // Two pages (onboarding redesign, 20 Dec; Fable's review S1): About you, then what to plan; the heading takes the
   // focus, and Back is in the header.
   await expect(h1(page, 'About you')).toBeFocused();
-  await expect(page.locator('#fl-prog')).toHaveText('About you · 1 of 2');
+  // The title and the bar, no "1 of 2" (readiness R3's rule).
+  await expect(page.locator('#fl-prog')).toHaveCount(0);
   await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveAttribute(
     'aria-valuetext',
     'About you, page 1 of 2. Part 1 of 7.',

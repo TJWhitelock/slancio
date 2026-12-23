@@ -108,7 +108,9 @@ describe('9: About you in two pages', () => {
     const h = renderToStaticMarkup(el('views/onboarding/about.tsx', 'AboutYou', { onBack: () => {} })),
       t = text(h);
     expect(h).toMatch(/<h1 id="fl-h" tabindex="-1">About you<\/h1>/i);
-    expect(t).toContain('About you · 1 of 2');
+    // The title and the bar, no "1 of 2" (readiness R3's rule, as the areas' pages).
+    expect(h).not.toContain('id="fl-prog"');
+    expect(t).not.toContain('1 of 2');
     expect(h).toContain('aria-valuetext="About you, page 1 of 2. Part 1 of 7."');
     for (const x of ['First name', 'Last name (optional)', 'Sex', 'Female', 'Male', 'Born']) expect(t, x).toContain(x);
     expect(t).toContain('Used to work out calories. Other people never see them.');

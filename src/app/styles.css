@@ -1625,7 +1625,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .flowbar i.part{background:linear-gradient(90deg,var(--accent) var(--p),var(--fill) var(--p))}
 /* The page system (20 Dec, mockups 2 and 3): "Exercise · 3 of 7" under the title, the page's question as its heading,
    and what is left above Next, which stays in full colour (Fable's review M5: dimmed, its text was 2.45:1). */
-.stepline{margin:calc(-1 * var(--s2)) 0 0;font-size:var(--t-sub);color:var(--ink2);font-weight:600}
 .about h2.qh{margin:var(--s1) 0 0;font-size:var(--t-title2);line-height:1.25;font-weight:700}
 .about h2.qh:focus{outline:none}
 .about .qlead{margin-top:calc(-1 * var(--s2))}
