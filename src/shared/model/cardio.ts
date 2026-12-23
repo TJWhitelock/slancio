@@ -18,6 +18,7 @@ import {
   goalWeekAt,
   lighterRuns,
   lighterStep,
+  byMetre,
   ratioOf,
   walksOn,
 } from './goalplan.ts';
@@ -968,8 +969,8 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
             };
       }
       const m = r.mins ?? 30;
-      // 6b: a swim's sessions are in metres (pool distance only).
-      if (act === 'swim')
+      // 6b: a swim's sessions are in metres (pool distance only); cardio extras, a row's too.
+      if (byMetre(act))
         return {
           ...base,
           type: r.kind === 'long' ? 'long' : 'easy',
@@ -978,8 +979,8 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
           key: r.kind === 'long',
           desc:
             r.kind === 'long'
-              ? `${distText('swim', m / 1000)} without stopping, easy`
-              : `${distText('swim', m / 1000)}, easy`,
+              ? `${distText(act, m / 1000)} without stopping, easy`
+              : `${distText(act, m / 1000)}, easy`,
         };
       return r.kind === 'long'
         ? {
@@ -1364,11 +1365,21 @@ export const MAX_LOGS_A_DAY = 6;
 export function tickLog(
   logs: readonly CardioLog[] | undefined,
   s: { id: string; act: Activity; type?: SessionType },
-  o: { mins?: number | null; km?: number | null; at?: string | null } = {},
+  o: { mins?: number | null; km?: number | null; at?: string | null; work?: boolean } = {},
 ): CardioLog[] | null {
   // Phase L3, "When did you go?": `at` left out keeps the time given before (changing the minutes keeps it).
   const at = o.at === undefined ? logs?.find((x) => x.id === s.id)?.at : (o.at ?? undefined),
-    entry = cleanLog({ id: s.id, act: s.act, type: s.type, mins: o.mins ?? undefined, km: o.km ?? undefined, at });
+    // Cardio extras: a ride to work is an easy ride.
+    work = o.work && s.act === 'cycle',
+    entry = cleanLog({
+      id: s.id,
+      act: s.act,
+      type: work ? 'easy' : s.type,
+      mins: o.mins ?? undefined,
+      km: o.km ?? undefined,
+      at,
+      ...(work ? { work: true } : {}),
+    });
   if (!entry) return null;
   const rest = (logs ?? []).filter((x) => x.id !== entry.id);
   if (rest.length >= MAX_LOGS_A_DAY) return null;
@@ -1657,6 +1668,8 @@ export function cleanLog(raw: unknown): CardioLog | null {
   if (km != null) out.km = Math.round(km * 100) / 100;
   // Phase L3: when it was done ("When did you go?").
   if (typeof r.at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.at)) out.at = r.at;
+  // Cardio extras: a ride to work (rides only).
+  if (r.work === true && out.act === 'cycle') out.work = true;
   return out;
 }
 /** A day's logs, made safe: up to six, each id once. */
@@ -1668,3 +1681,30 @@ export function cleanLogs(raw: unknown): CardioLog[] {
   }
   return out;
 }
+
+/* ---------- cardio extras: saved routes ---------- */
+/** Cardio extras (23 Dec, running list #30): saved routes kept, and the longest name. */
+export const MAX_ROUTES = 12;
+export const MAX_ROUTE_NAME = 40;
+export interface Route {
+  n: string;
+  km: number;
+}
+/** Stored routes, made safe: a name (trimmed, 1 to 40 characters, each once in any case) and a distance in km from
+ *  0.01 to 500, to 10 m; at most 12. */
+export function cleanRoutes(raw: unknown): Route[] {
+  const out: Route[] = [];
+  for (const x of Array.isArray(raw) ? raw.slice(0, MAX_ROUTES * 2) : []) {
+    if (!x || typeof x !== 'object' || Array.isArray(x)) continue;
+    const r = x as Record<string, unknown>,
+      n = typeof r.n === 'string' ? r.n.trim() : '',
+      km = num(r.km, 0.01, 500);
+    if (!n || n.length > MAX_ROUTE_NAME || km == null) continue;
+    if (out.some((y) => y.n.toLowerCase() === n.toLowerCase())) continue;
+    if (out.length < MAX_ROUTES) out.push({ n, km: Math.round(km * 100) / 100 });
+  }
+  return out;
+}
+/** A route kept when logging: first in the list; the same name (any case) takes the new name and distance. */
+export const keepRoute = (list: readonly Route[] | undefined, name: string, km: number): Route[] =>
+  cleanRoutes([{ n: name.trim(), km }, ...(list ?? []).filter((r) => r.n.toLowerCase() !== name.trim().toLowerCase())]);

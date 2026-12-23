@@ -231,6 +231,9 @@ export interface Settings extends Record<NumSetting, number> {
   /** Yoga batch C (Q10): the answer to "Tick Stretch for today too?" after a session's stretch step: always, or keep
    *  them separate. Absent: asked (the next time a session's stretch is finished with a Stretch habit). */
   stretchTick?: 'always' | 'never';
+  /** Cardio extras (23 Dec, running list #30): saved routes, a name and a distance in km, newest first, offered when
+   *  logging a run, ride or walk. No map, no location. Format 32. */
+  routes?: { n: string; km: number }[];
   /** The calorie calculator's answers (17 Dec), kept while "Keep these answers" is on, so the targets can be worked
    *  out again as weight changes. Private to the person: never shared, never in a notification. */
   calc?: CalcAnswers;
@@ -478,6 +481,9 @@ export interface CardioLog {
   km?: number;
   /** Phase L3: when it was done ("HH:MM", "When did you go?"). Without it the row keeps its planned time. */
   at?: string;
+  /** Cardio extras (23 Dec, running list #30): a ride to work, logged as an easy ride. Rides only; never planned.
+   *  Format 32. */
+  work?: true;
 }
 export type Month = Record<string, Day>;
 

@@ -5,7 +5,17 @@
 // puts back the exercise plan and the history as they were. Kind words in UK English; conventions are "a common
 // approach". General guidance for healthy adults, not personal advice.
 import { dayFull, dayName, diffD, wkStart } from './dates.ts';
-import { buildGoal, finishedFrom, fitWords, type Goal, goalAct, goalAmt, goalHm, MIN_FROM } from './goalplan.ts';
+import {
+  buildGoal,
+  byMetre,
+  finishedFrom,
+  fitWords,
+  type Goal,
+  goalAct,
+  goalAmt,
+  goalHm,
+  MIN_FROM,
+} from './goalplan.ts';
 import { doneOnStage, finished, gapOffer, offerNext, stageName, toStage } from './runwalk.ts';
 import { numWord } from './trainer.ts';
 import { blockWeek } from './cadence.ts';
@@ -540,8 +550,8 @@ function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goa
           day: d,
           act,
           type: d === g.longDay ? 'long' : 'easy',
-          // A swim's sessions by the metre (its longest, and 400 m on the other days).
-          ...(act === 'swim'
+          // A swim's or a row's sessions by the metre (its longest, and 400 m on the other days).
+          ...(byMetre(act)
             ? { km: (d === g.longDay ? g.from : 400) / 1000 }
             : { mins: d === g.longDay ? g.from : act === 'cycle' ? 45 : 30 }),
           keep: true,
@@ -564,7 +574,9 @@ function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goa
             ? `Runs on ${andDays(g.days)}, with a ${goalHm(g.from)} long run.`
             : act === 'cycle'
               ? `Rides on ${andDays(g.days)}, with a ${goalHm(g.from)} long ride.`
-              : `Swims on ${andDays(g.days)}, with a ${goalAmt(g, g.from)} long swim.`,
+              : act === 'row'
+                ? `Rows on ${andDays(g.days)}, with a ${goalAmt(g, g.from)} long row.`
+                : `Swims on ${andDays(g.days)}, with a ${goalAmt(g, g.from)} long swim.`,
         sig: `done:${g.date}`,
         // Race plans 6a (A): three equal choices, the middle one opening Train for something.
         label:
@@ -572,7 +584,9 @@ function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goa
             ? 'Keep these runs as my week'
             : act === 'cycle'
               ? 'Keep these rides as my week'
-              : 'Keep these swims as my week',
+              : act === 'row'
+                ? 'Keep these rows as my week'
+                : 'Keep these swims as my week',
         accept: acceptPlan(seen, keep),
         link: { label: 'Train for something else', open: 'goal', mid: true },
         alt: {

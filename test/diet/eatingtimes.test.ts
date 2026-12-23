@@ -250,7 +250,7 @@ describe('an older app keeps what it can’t know (format 31)', () => {
       older = structuredClone(s) as unknown as { settings: Record<string, unknown>; history: { changes: unknown[] } };
     delete older.settings.eats;
     older.history.changes = [];
-    expect(FMT).toBe(31);
+    expect(FMT).toBe(32);
     const back = cleanCfg(carryForward('cfg', older, s, unknownTo('cfg', 30)));
     expect(back.settings.eats).toBe(6);
     expect([targetsOn(back, MON).eats, targetsOn(back, addD(MON, 8)).eats]).toEqual([null, 6]);

@@ -13,7 +13,7 @@ import { cleanCoach } from './coach.ts';
 import { cleanGoals } from './goals.ts';
 import { cleanRewards } from './rewards.ts';
 import { cleanAnswers } from './trainer.ts';
-import { cleanLogs } from './cardio.ts';
+import { cleanLogs, cleanRoutes } from './cardio.ts';
 import { cleanExercise } from './exercise.ts';
 import { cleanStoredPlans, cleanStudyMonth } from './studyplans.ts';
 import { cleanDiet, cleanHas, cleanMealTimes, legacyDiet } from './diet.ts';
@@ -403,6 +403,10 @@ export function cleanCfg(raw: unknown): Cfg {
   else delete st.stretchEnd;
   if (s.stretchTick === 'always' || s.stretchTick === 'never') st.stretchTick = s.stretchTick;
   else delete st.stretchTick;
+  // Cardio extras: saved routes, a name and a distance each, or none.
+  const routes = cleanRoutes(s.routes);
+  if (routes.length) st.routes = routes;
+  else delete st.routes;
   // The calculator's answers (17 Dec): kept whole and in range, or not at all.
   const calc = cleanCalc(s.calc);
   if (calc) st.calc = calc;
