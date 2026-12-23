@@ -17,15 +17,7 @@ import {
   pickTicks,
   pickTime,
 } from './pick.ts';
-import {
-  closeSettings,
-  firstRun as shellFirstRun,
-  openSettings,
-  openYou,
-  pastStretch,
-  skipHealth,
-  toTab,
-} from './shell.ts';
+import { closeSettings, firstRun as shellFirstRun, openSettings, openYou, pastStretch, toTab } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -101,7 +93,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(page.locator('#fl-prog')).toHaveText('About you · 1 of 2');
   await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveAttribute(
     'aria-valuetext',
-    'About you, page 1 of 2. Part 1 of 8.',
+    'About you, page 1 of 2. Part 1 of 7.',
   );
   await expect(page.getByText('Used for calorie floors and age rules. Other people never see them.')).toBeVisible();
   // Not ready yet: a tap says what is missing and goes there.
@@ -148,7 +140,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(h1(page, 'What should Slancio plan?')).toBeFocused();
   await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveAttribute(
     'aria-valuetext',
-    'About you, page 2 of 2. Part 1 of 8.',
+    'About you, page 2 of 2. Part 1 of 7.',
   );
   for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
     await expect(page.getByRole('checkbox', { name: new RegExp(`^${a}`) })).toHaveAttribute('aria-checked', 'false');
@@ -171,8 +163,6 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await next1.click();
   await expect(page.getByRole('checkbox', { name: /^Study/ })).toHaveAttribute('aria-checked', 'true');
   await create.click();
-  // Your health (20 Dec): skipped here (e2e/health.spec.ts answers it).
-  await skipHealth(page);
 
   // The set-up flow (first run phase 1, 15 Dec): one area per screen, Exercise first, nothing chosen; Next says what is
   // missing. No tabs and no Later until it is done.
@@ -195,10 +185,10 @@ test('first run for a new person: About you and the areas, then each tab’s own
   // Next in full colour (Fable's review M5, 20 Dec), with what is left above it.
   await expect(next).not.toHaveAttribute('aria-disabled');
   await expect(page.locator('#fl-left')).toHaveText('1 left: What do you want to plan?');
-  // Progress read out (Fable's review M4): About you, Your health, the four areas, Habits and Your plan.
+  // Progress read out (Fable's review M4): About you, the four areas, Habits and Your plan.
   await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveAttribute(
     'aria-valuetext',
-    'Exercise. Part 3 of 8.',
+    'Exercise. Part 2 of 7.',
   );
   await next.click();
   await expect(page.getByRole('alert')).toHaveText('Choose Gym, Cardio or both');
@@ -210,7 +200,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(page.locator('#fl-prog')).toHaveText('Exercise · 2 of 8');
   await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveAttribute(
     'aria-valuetext',
-    'Exercise, page 2 of 11. Part 3 of 8.',
+    'Exercise, page 2 of 11. Part 2 of 7.',
   );
   await expect(next).toHaveCount(0);
   const where = page.getByRole('group', { name: 'Where do you train?' });

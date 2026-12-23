@@ -247,7 +247,7 @@ test('keys, focus and progress: Tab and Enter on an option move on, arrows donâ€
   await expect(q).toHaveText('Where do you train?');
   await expect(q).toBeFocused();
   await expect(page.locator('#fl-prog')).toHaveText(/^Exercise Â· 2 of \d$/);
-  await expect(bar).toHaveAttribute('aria-valuetext', /^Exercise, page 2 of \d+\. Part 3 of 6\.$/);
+  await expect(bar).toHaveAttribute('aria-valuetext', /^Exercise, page 2 of \d+\. Part 2 of 5\.$/);
   // Tab to the first option; an arrow key moves the focus nowhere new and the page stays.
   await page.keyboard.press('Tab');
   const gym = page.getByRole('group', { name: 'Where do you train?' }).getByRole('button', { name: 'Gym' });
@@ -262,7 +262,7 @@ test('keys, focus and progress: Tab and Enter on an option move on, arrows donâ€
   await page.keyboard.press('Enter');
   await expect(q).toHaveText('What does your gym have?');
   await expect(q).toBeFocused();
-  await expect(bar).toHaveAttribute('aria-valuetext', /^Exercise, page 3 of \d+\. Part 3 of 6\.$/);
+  await expect(bar).toHaveAttribute('aria-valuetext', /^Exercise, page 3 of \d+\. Part 2 of 5\.$/);
   await pickOption(page, 'What does your gym have?', 'Mix');
   await expect(q).toHaveText('How much lifting have you done?');
   await expect(q).toBeFocused();
