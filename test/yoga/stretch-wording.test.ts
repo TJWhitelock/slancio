@@ -21,15 +21,14 @@ const screens = (): string =>
 const words = (): string =>
   [...screens().matchAll(/'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`|(?<!=)>([^<>{}]+)</g)]
     .map((m) => m[1] ?? m[2] ?? m[3] ?? m[4] ?? '')
-    .join('\n')
-    .replace('It makes little difference to soreness.', '');
+    .join('\n');
 
 describe("Stretch's words", () => {
-  it('says what it is for and that it is optional, and the agreed help lines', () => {
+  it('says what it is for and that it is optional; no help lines about what stretching does (readiness P15)', () => {
     const s = words();
     expect(s).toContain('For flexibility. Optional.');
-    expect(s).toContain('Stretching builds range.');
-    expect(src('src/app/components/sheets/stretch.tsx')).toContain('It makes little difference to soreness.');
+    expect(s).not.toContain('Stretching builds range.');
+    expect(s).not.toContain('What stretching does');
   });
   it('makes no claims and calls nothing required or safe', () => {
     expect(words()).not.toMatch(

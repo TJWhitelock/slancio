@@ -165,14 +165,14 @@ describe('Next before the stretch page (review: an earlier answer still missing)
 });
 
 describe('Settings › Exercise', () => {
-  it('the same question, none selected until answered, with the library and the help screen', () => {
+  it('the same question, none selected until answered, with the library (no help screen: readiness P15)', () => {
     useDocs();
     let h = html('ExerciseSettings');
     expect(h).toContain('Stretch at the end of sessions?');
     expect(h).toContain('For flexibility. Optional.');
     expect(h).not.toMatch(/aria-checked="true"[^>]*>(No|5 minutes|10 minutes)</);
     expect(h).toContain('Stretches');
-    expect(h).toContain('What stretching does');
+    expect(h).not.toContain('What stretching does');
     A.setStretchEnd(5);
     h = html('ExerciseSettings');
     expect(h).toMatch(/aria-checked="true"[^>]*>5 minutes</);

@@ -266,12 +266,12 @@ describe('item 20: wind-down, read then do, ticked until midday', () => {
 });
 
 describe('item 21: help screens, opened only by choice', () => {
-  it('Meditate has “What the research says” as a row; the stretch library has “What stretching does”', () => {
+  it('Meditate has “What the research says” as a row; the stretch library has no “What stretching does” (readiness P15)', () => {
     docs({}, (c) => {
       c.habits.push({ k: 'hm', label: 'Meditate', sub: '', routine: 'meditate' });
     });
     expect(html('TechniquesSheet', { habit: 'hm' })).toContain('What the research says');
-    expect(html('StretchesSheet')).toContain('What stretching does');
+    expect(html('StretchesSheet')).not.toContain('What stretching does');
   });
 });
 

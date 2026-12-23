@@ -21,7 +21,6 @@ import { go, openSheet, PAGES } from '../../lib/ui.ts';
 import { RadioGrid, RowBtn } from '../../components/ui.tsx';
 import * as A from '../../lib/actions.ts';
 import { STRETCH_SIZES, stretchHabit } from '../../lib/stretch.ts';
-import { STRETCH_HELP } from '../../components/sheets/stretch.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { programmeValue } from '../train/Split.tsx';
 import { cardioValue } from './groups.tsx';
@@ -89,7 +88,7 @@ export function ExerciseSettings(): ReactNode {
 
 /** Yoga batch C (Q9, Q10, Q12): "Stretch at the end of sessions?" as in set-up (none selected until answered), the
  *  remembered "Tick Stretch for today too?" with a Stretch habit (changeable here; none selected: asked next time), the
- *  stretch library and "What stretching does", opened only by choice. */
+ *  stretch library, opened only by choice ("What stretching does" went: readiness P15). */
 function StretchGroup(): ReactNode {
   const s = cfg().settings,
     habit = stretchHabit();
@@ -127,7 +126,6 @@ function StretchGroup(): ReactNode {
       ) : null}
       <div className="list group">
         <RowBtn title="Stretches" chevron haspopup onClick={() => openSheet({ k: 'stretches' })} />
-        <RowBtn title="What stretching does" chevron haspopup onClick={() => openSheet(STRETCH_HELP)} />
       </div>
     </section>
   );
