@@ -44,7 +44,7 @@ import {
   serverVersion,
   setServerVersion,
 } from './journal.ts';
-import { SEEN, WHO, lsClear, lsGet, lsPut } from './storage.ts';
+import { SEEN, WHO, freezeStorage, lsClear, lsGet, lsPut } from './storage.ts';
 import { toast } from './ui.ts';
 
 /** connecting: first check not finished. offline: no network. error: the server answered with a problem. */
@@ -522,29 +522,57 @@ export async function deleteAccountData(): Promise<true | string> {
 }
 /** How long Delete all my data waits for its answer before reloading anyway. */
 const DELETE_MS = 20_000;
-export async function signOut(): Promise<void> {
-  // Stop this phone's reminders first (while still signed in), giving up after a few seconds.
-  // And, at the same time, other people's pictures out of this browser's cache (the site's answer says so). Each gives
-  // up after a few seconds.
-  const within = (p: Promise<unknown>) =>
-    Promise.race([p, new Promise((ok) => setTimeout(ok, 3000))]).catch(() => undefined);
-  await Promise.all([
-    within(import('./notify.ts').then((m) => m.forgetThisPhone())),
-    account
-      ? within(
-          fetch('/api/forget', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'X-Slancio-Account': account },
-          }),
-        )
-      : undefined,
-  ]);
+/** How long sign-out waits for the site's answer before saying there is no connection. */
+const SIGN_OUT_MS = 10_000;
+/**
+ * Signs out: true once it is leaving for Cloudflare's sign-out page, or what to tell the person. Only Cloudflare's
+ * page can end the sign-in (its cookie can't be read here), so with no connection nothing is done and it says so:
+ * the account stays signed in, with this phone's copy and reminders as they were. Otherwise this phone's reminders stop
+ * first (while still signed in), then its copy goes from storage and from memory (nothing still running can write it
+ * back), and the browser's caches go.
+ */
+export async function signOut(): Promise<true | string> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return NO_REACH;
+  // Asking the site to clear this browser's cache (other people's pictures) is also the check that it can be reached.
+  // Any answer counts, a redirect to Cloudflare's sign-in page included (the sign-in has already ended).
+  const stop = new AbortController(),
+    timer = setTimeout(() => stop.abort(), SIGN_OUT_MS);
+  const reached = await fetch('/api/forget', {
+    method: 'POST',
+    credentials: 'same-origin',
+    cache: 'no-store',
+    redirect: 'manual',
+    headers: account ? { 'X-Slancio-Account': account } : {},
+    signal: stop.signal,
+  })
+    .then(() => true)
+    .catch(() => false)
+    .finally(() => clearTimeout(timer));
+  if (!reached) return NO_REACH;
+  // This phone's reminders, before the account is cleared, giving up after a few seconds (notify.ts stops them in the
+  // browser first, so none arrives even if the site is slow to forget this phone).
+  await Promise.race([
+    import('./notify.ts').then((m) => m.forgetThisPhone()),
+    new Promise((ok) => setTimeout(ok, 3000)),
+  ]).catch(() => undefined);
+  clearTimeout(pushT);
+  freezeStorage();
+  forgetPhoneCopy();
+  confirmed = false;
   lsClear();
   try {
     for (const k of await caches.keys()) await caches.delete(k);
   } catch {
     /* ignore */
   }
+  // Back to this page from the sign-out page (the browser's back button can bring it back from memory): load afresh.
+  try {
+    addEventListener('pageshow', (e) => {
+      if ((e as PageTransitionEvent).persisted) location.reload();
+    });
+  } catch {
+    /* not in a browser (tests) */
+  }
   location.assign('/cdn-cgi/access/logout');
+  return true;
 }

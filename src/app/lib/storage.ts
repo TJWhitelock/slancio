@@ -91,7 +91,14 @@ export function lsGet(k: string): string | null {
     return null;
   }
 }
+/** Signing out (sync.ts): from then on nothing is written, so a load, a timer or another tab finishing late can't put
+ *  the copy that has just gone back on this phone. The page then leaves (or reloads), which ends it. */
+let frozen = false;
+export function freezeStorage(): void {
+  frozen = true;
+}
 export function lsPut(k: string, v: string): boolean {
+  if (frozen) return false;
   try {
     localStorage.setItem(k, v);
     return true;

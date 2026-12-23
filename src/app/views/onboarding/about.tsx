@@ -16,7 +16,7 @@ import {
 import { handleFree, loadSocial, savePic, saveProfile, social } from '../../lib/social.ts';
 import { makePic } from '../../lib/pics.ts';
 import { account, shownAccount, signOut, sync, whenAccountChanges } from '../../lib/sync.ts';
-import { closeSheet, go, openSheet, toast } from '../../lib/ui.ts';
+import { closeSheet, fail, go, openSheet, toast } from '../../lib/ui.ts';
 import { initialOf } from '../../lib/areas.ts';
 import { RadioGrid } from '../../components/ui.tsx';
 import { BornField, usePageSheet } from '../../components/pickers.tsx';
@@ -502,7 +502,11 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
           {account ? (
             <div className="signedin">
               <small>Signed in as {shownAccount()}</small>
-              <button type="button" className="textbtn sm" onClick={() => void signOut()}>
+              <button
+                type="button"
+                className="textbtn sm"
+                onClick={() => void signOut().then((r) => r === true || fail(r))}
+              >
                 Not you? Sign out
               </button>
             </div>

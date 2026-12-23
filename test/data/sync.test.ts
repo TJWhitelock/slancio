@@ -527,19 +527,19 @@ describe('signing out (review leftovers, 13 Dec)', () => {
     expect(askedBeforeLeaving).toBe(true);
     expect(location.assign).toHaveBeenCalledWith('/cdn-cgi/access/logout');
   });
-  it('with no one signed in on this phone, signs out without asking the site to clear anything', async () => {
+  it('with no one signed in on this phone, signs out once the site answers, naming no account', async () => {
     vi.useRealTimers();
-    const calls = fakeServer(Array.from({ length: 6 }, () => ok({ ok: true })));
+    const calls = fakeServer(Array.from({ length: 6 }, () => ok({ error: 'account missing' }, 400)));
     const sync = await import('../../src/app/lib/sync.ts');
-    await sync.signOut();
-    expect(calls.some((c) => c.path === '/api/forget')).toBe(false);
+    expect(await sync.signOut()).toBe(true);
+    expect(calls.find((c) => c.path === '/api/forget')?.headers['X-Slancio-Account']).toBeUndefined();
     expect(location.assign).toHaveBeenCalledWith('/cdn-cgi/access/logout');
   });
-  it('still signs out if the site can’t be reached', async () => {
+  it('doesn’t sign out if the site can’t be reached, and says so (security B-02)', async () => {
     vi.useRealTimers();
     fakeServer(Array.from({ length: 6 }, () => down()));
     const sync = await import('../../src/app/lib/sync.ts');
-    await sync.signOut();
-    expect(location.assign).toHaveBeenCalledWith('/cdn-cgi/access/logout');
+    expect(await sync.signOut()).toMatch(/connection/);
+    expect(location.assign).not.toHaveBeenCalled();
   });
 });
