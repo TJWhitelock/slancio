@@ -2,7 +2,7 @@
 // back lifts from today: the one thing they left stored in a plan that can be lifted is the cardio plan's "nothing
 // hard suggested" (easyOnly), taken off through the dated cardio setter on opening, so the days gone by keep their
 // easy weeks. A split cleared, a goal removed or tracking switched off are left as they are: the person sets them
-// again if they want them. To be removed with the stored answers in a later release.
+// again if they want them.
 import { exerciseOf } from '../../shared/model/exerciseplan.ts';
 import { saveCardio } from './changes/exercise.ts';
 import { cfg } from './docs.ts';

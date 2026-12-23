@@ -150,6 +150,18 @@ const conflict = (row: Row | null): ApiResult => ({
   reason: 'conflict',
 });
 
+/** The "Your health" answers (20 Dec), erased on 22 Dec: taken out of a stored plan as it is read, and the row written
+ *  back without them at the same version (nothing else in it changes, so no phone sees a new copy). Only if the row is
+ *  still the one read, on the same generation. Every save drops them too (validate.ts). */
+async function eraseHealth(db: Db, user: string, gen: number, row: Row, doc: { data: unknown }): Promise<void> {
+  const s = isObj(doc.data) && isObj(doc.data.settings) ? doc.data.settings : null;
+  if (!s || !('health' in s)) return;
+  delete s.health;
+  await db
+    .prepare(`UPDATE docs SET data = ? WHERE user = ? AND name = 'cfg' AND t = ? AND data = ? AND ${ON_GEN}`)
+    .bind(JSON.stringify(doc.data), user, row.t, row.data, user, gen)
+    .run();
+}
 /** GET /api/docs: all of the signed-in person's documents. */
 async function getDocs(db: Db, user: string): Promise<ApiResult> {
   if (overLimit(user, 'read')) return refuse(429, 'too many requests', 'rate limit');
@@ -164,6 +176,7 @@ async function getDocs(db: Db, user: string): Promise<ApiResult> {
   const docs: Record<string, { t: number; data: unknown }> = Object.create(null);
   for (const row of results) {
     const doc = isDocName(row.name) ? parseRow(row) : null;
+    if (doc && row.name === 'cfg') await eraseHealth(db, user, gen, row, doc);
     if (doc) docs[row.name] = doc;
   }
   // The account name goes back so the app can tell if a different person is now using this phone, or if its copy is

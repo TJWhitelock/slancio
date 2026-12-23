@@ -38,7 +38,7 @@
 // - 21: monthly study targets (`studyMonth`, 18 Dec). The plan itself stays weekly with the month's weekly share, so an
 //   older app plans it the same; only the month figure is carried.
 // - 22: tracking macros meal by meal (`macroBy`, 18 Dec), dated: an older app logs by the day's total.
-// - 23: the "Your health" answers (`health`, 20 Dec), not dated: an older app keeps them when it saves.
+// - 23: the "Your health" answers (`health`, 20 Dec). Erased on 22 Dec: no longer carried; cleaning drops them.
 // - 24: the sport of "Help with a sport" (`sport` in the trainer's answers and the stored split, 21 Dec). The aim stays
 //   'run', which an older app reads as "Help my running"; the sport is put back where its save drops it. The home kit
 //   (20 Dec) ships in the same release, so format 24 is its too: what there is at home and the heaviest dumbbell, the
@@ -136,7 +136,6 @@ export const FMT_I = 1,
   FMT_PAUSE = 20,
   FMT_MONTH = 21,
   FMT_MACRO = 22,
-  FMT_HEALTH = 23,
   FMT_SPORT = 24,
   FMT_KIT = 24,
   FMT_PHYSIO = 25,
@@ -210,8 +209,6 @@ export const OWNED: readonly Owned[] = [
   set('pausedPlans', FMT_PAUSE, { dated: true }),
   set('studyMonth', FMT_MONTH, { dated: true }),
   set('macroBy', FMT_MACRO, { dated: true, ledger: 'macro' }),
-  // The "Your health" answers (20 Dec), not dated: an older app keeps them when it saves.
-  set('health', FMT_HEALTH),
   // The home kit (20 Dec, format 24): what there is at home and the heaviest dumbbell. An older app can't change them.
   set('homeKit', FMT_KIT),
   set('homeDbMax', FMT_KIT),

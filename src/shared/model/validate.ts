@@ -18,7 +18,6 @@ import { cleanExercise } from './exercise.ts';
 import { cleanStoredPlans, cleanStudyMonth } from './studyplans.ts';
 import { cleanDiet, cleanHas, cleanMealTimes, legacyDiet } from './diet.ts';
 import { cleanWork } from './work.ts';
-import { cleanHealth } from './healthanswers.ts';
 import { cleanPhysio, cleanPhysioTicks } from './physio.ts';
 import { cleanFoodPrefs } from './foodprefs.ts';
 import {
@@ -419,10 +418,9 @@ export function cleanCfg(raw: unknown): Cfg {
   if (typeof s.homeDbMax === 'number' && s.homeDbMax >= 1 && s.homeDbMax <= 100 && Number.isInteger(s.homeDbMax * 2))
     st.homeDbMax = s.homeDbMax;
   else delete st.homeDbMax;
-  // "Your health" answers (20 Dec): each to a known value, or not there at all (never clamped).
-  const health = cleanHealth(s.health);
-  if (health) st.health = health;
-  else delete st.health;
+  // The "Your health" answers (20 Dec) were erased on 22 Dec: dropped wherever a plan is cleaned (this phone, a sync,
+  // every save the Worker takes, an older app's included).
+  delete (st as Record<string, unknown>).health;
   // Meal preferences for recipes (21 Dec): each switch on, eating 3 times a day, or not there at all.
   const foodPrefs = cleanFoodPrefs(s.foodPrefs);
   if (foodPrefs) st.foodPrefs = foodPrefs;
