@@ -95,7 +95,7 @@ import {
 } from './docs.ts';
 import type { HomeKit } from '../../shared/model/library.ts';
 import { cleanAnswers } from '../../shared/model/trainer.ts';
-import { activeGym, cap, classLabel, isWorkout, setsIn, workoutUnderWay } from './plan.ts';
+import { activeGym, cap, classLabel, isWorkout, liteCuts, setsIn, workoutUnderWay } from './plan.ts';
 import { QUICK } from './eat.ts';
 import { running, runs } from './study.ts';
 import { hasAnyData } from './progress.ts';
@@ -1385,7 +1385,8 @@ export function liteToday(on: boolean): boolean {
   const d = date(),
     names: DocName[] = [monthDoc(d)],
     back = snapshot(names, d);
-  if (d !== today() || !gym.liteToday(d, on)) return false;
+  const key = readDay(d).gym?.choice ?? '';
+  if (d !== today() || (on && !liteCuts(key, d)) || !gym.liteToday(d, on)) return false;
   closeSheet();
   if (on) toast('Half the sets today, same weights', guarded(back, names, d));
   else say('All sets today');

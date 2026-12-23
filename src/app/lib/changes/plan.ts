@@ -31,6 +31,7 @@ import {
 } from '../../../shared/model/validate.ts';
 import { areaOn } from '../areas.ts';
 import { allDays, cfg, readDay, save } from '../docs.ts';
+import { EXERCISES } from '../../../shared/model/library.ts';
 import { setOff } from './day.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 import { dated } from './dated.ts';
@@ -378,8 +379,10 @@ export interface ExerciseEdit {
   hold?: number | null;
   side?: boolean;
 }
-/** Sets are logged for the exercise, so its unit stays as it is: the days gone by read as they did. */
+/** The exercise's unit stays as it is, so the days gone by read as they did: a library exercise keeps the library's
+ *  (Your own and a rebuilt split bring it back), and any exercise with sets logged keeps its own. */
 export const unitFixed = (id: string): boolean =>
+  Object.hasOwn(EXERCISES, id) ||
   allDays().some((d) => (readDay(d).gym?.sets?.[id] ?? []).some((x) => (x?.r ?? 0) > 0));
 export function saveExercise(workout: string, i: number, o: ExerciseEdit): void {
   const e = cfg().workouts[workout]?.items[i];

@@ -358,8 +358,8 @@ function sessions(i: CoachInput, e: Exercise): Sess[] {
     const done = (i.dayOf(d)?.gym?.sets?.[e.id] ?? [])
       .filter((x) => x && (x.r ?? 0) > 0)
       .map((x) => ({ w: x.w ?? 0, r: x.r ?? 0 }));
-    // "Lighter today" (23 Dec) is left out as a lighter week is.
-    if (!done.length || heldOn(i, d) || i.dayOf(d)?.gym?.lite) continue;
+    // "Lighter today" (23 Dec) with fewer sets than planned is left out as a lighter week is.
+    if (!done.length || heldOn(i, d) || (i.dayOf(d)?.gym?.lite && done.length < e.sets)) continue;
     const top = workWeight(done, e.sets, e.lo),
       eff = i.dayOf(d)?.gym?.eff?.[e.id];
     out.push({

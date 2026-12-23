@@ -327,7 +327,10 @@ export function lastSets(exId: string, before: string): { d: string; sets: SetLo
   for (let i = ds.length - 1; i >= 0; i--) {
     const day = ds[i] as string;
     if (day >= before) continue;
-    const s = readDay(day).gym?.sets?.[exId]?.filter((x) => x && (x.r ?? 0) > 0);
+    const g = readDay(day).gym,
+      s = g?.sets?.[exId]?.filter((x) => x && (x.r ?? 0) > 0);
+    // "Lighter today" with fewer sets than planned (23 Dec): the next session reads as if it hadn't happened.
+    if (g?.lite && s && s.length < (cfg().workouts[g.choice]?.items.find((e) => e.id === exId)?.sets ?? 99)) continue;
     if (s?.length) return { d: day, sets: s };
   }
   return null;
@@ -417,7 +420,11 @@ export function legsOutLine(key: string, d: string): string | null {
     ? `Leg lifts are left out until after your ${eventWord(exerciseOn(cfg(), d)?.cardio?.goal)}.`
     : null;
 }
-export function exFor(key: string, d: string): Exercise[] {
+/** "Lighter today" would take sets off the workout that day (23 Dec): not for one-set exercises or an easier week's
+ *  sets, where it would change nothing. */
+export const liteCuts = (key: string, d: string): boolean =>
+  exFor(key, d, true).reduce((n, e) => n + e.sets, 0) < exFor(key, d, false).reduce((n, e) => n + e.sets, 0);
+export function exFor(key: string, d: string, asLite?: boolean): Exercise[] {
   const w = cfg().workouts[key];
   if (!w) return [];
   // Phase K: the phase comes from the goals (coaching.ts phaseOn): the old plan's before the plan moved to goals, a
@@ -444,7 +451,7 @@ export function exFor(key: string, d: string): Exercise[] {
     // The day's own swaps and "Home workout today" (18 Dec), for the workout chosen that day.
     g = readDay(d).gym,
     // "Lighter today" (23 Dec): half the sets at the same weights, as an easier week (the bigger cut wins).
-    lite = g?.choice === key && g.lite === true;
+    lite = asLite ?? (g?.choice === key && g.lite === true);
   return asDone(w.items, g?.choice === key ? g : null, homeForDay(g), d)
     .filter((e) => !e.blk || e.blk.includes(ph.blk))
     .filter((e) => !waitsForRace(goal, d, key, e.id) && !(noLegs && isLegLift(e.id, d)))
