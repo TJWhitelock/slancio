@@ -7,6 +7,7 @@ import { SetupFlow } from './views/setup/Flow.tsx';
 import { flowView } from './lib/flow.ts';
 import { ensureMigrated } from './lib/changes/goals.ts';
 import { liftDue, liftGates } from './lib/lift.ts';
+import { floorDue, raiseFloor } from './lib/noloss.ts';
 import { getVersion, subscribe } from './lib/events.ts';
 import { booted, checking, confirmed, pull, sync } from './lib/sync.ts';
 import {
@@ -151,6 +152,12 @@ export function App(): ReactNode {
   useEffect(() => {
     if (lift) liftGates(today());
   }, [lift]);
+  // No loss target (under 18 from Born, or BMI under 18.5 from the calculator): a calorie target under its floor goes
+  // up to it from today, on opening or after a sync (lib/noloss.ts). Only once the server has confirmed the account.
+  const floor = booted && confirmed && hasPlan() && floorDue(today());
+  useEffect(() => {
+    if (floor) raiseFloor(today());
+  }, [floor]);
   // Escape closes Settings, unless a sheet is open over it (Escape closes that first).
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {

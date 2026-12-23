@@ -5,9 +5,10 @@
 // apply to everyone. Nothing that judges a day imports this file.
 import { ageFrom, today as todayNow } from '../../shared/model/dates.ts';
 import type { CalcAnswers, Settings } from '../../shared/model/types.ts';
-import { cfg } from './docs.ts';
+import { dated } from './changes/dated.ts';
+import { cfg, save } from './docs.ts';
 import { weightNow } from './eat.ts';
-import { kcalFloor, type KcalRule } from './kcalfloor.ts';
+import { kcalCheck, kcalFloor, type KcalRule } from './kcalfloor.ts';
 
 /** BMI for a height in cm and a weight in kg, or null. */
 export const bmiFor = (height: number | null | undefined, weight: number | null | undefined): number | null =>
@@ -26,6 +27,21 @@ export function noLossOf(p: Pick<Settings, 'born' | 'calc'>, t: string, kg?: num
 export const noLossNow = (t = todayNow()): boolean => noLossOf(cfg().settings, t, weightNow(t));
 /** The floors on a typed target now: held at the lowest suggested under "no loss target". */
 export const kcalRuleNow = (t = todayNow()): KcalRule => ({ hold: noLossNow(t) });
+/** A calorie target under the held floor while there is no loss target (Born says under 18, or the calculator BMI
+ *  under 18.5): it goes up to the floor from today, on opening or after a sync. No target (0) stays none. */
+export function floorDue(t = todayNow()): boolean {
+  const s = cfg().settings;
+  return s.kcal > 0 && noLossNow(t) && kcalCheck(s.kcal, s.sex, { hold: true }) === 'stop';
+}
+/** Raises it, through the dated setter: the days gone by keep the target they had. Nothing when not due. */
+export function raiseFloor(t = todayNow()): void {
+  if (!floorDue(t)) return;
+  const floor = kcalFloor(cfg().settings.sex, { hold: true }).stop;
+  dated(() => {
+    cfg().settings.kcal = floor;
+  });
+  save('cfg');
+}
 /** No loss target now, or from a height and weight being typed (BMI under 18.5, before anything is kept). */
 export const noLossFor = (noLoss: boolean, body?: { height?: number | null; weight?: number | null }): boolean => {
   const b = bmiFor(body?.height, body?.weight);
