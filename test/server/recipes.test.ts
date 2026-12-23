@@ -524,6 +524,49 @@ describe('search: what it finds', () => {
     expect(await names("'quoted'")).toEqual(['t-narrow-01']);
     expect(await names('\\')).toEqual([]);
   });
+  it('matches ingredients as well as names, each word anywhere and in any order (UX review, 23 Dec)', async () => {
+    seed('imp-a', all(), true);
+    const names = async (q: string) =>
+      j(await search({ ...BASIC, q, filters: { meal: 'dinner' } }))
+        .rows.map((r) => r.code)
+        .sort();
+    // "food G beans" and "food A beans" are ingredients, in no dinner's name.
+    expect(await names('beans')).toEqual(['t-basic-01', 't-packs-01', 't-salty-01', 't-yield-01']);
+    expect(await names('BEANS drained')).toEqual(['t-yield-01']);
+    // Words in any order, from the name, or one from the name and one from an ingredient.
+    expect(await names('unit every')).toEqual(['t-basic-01']);
+    expect(await names('every eggs')).toEqual(['t-basic-01']);
+    expect(await names('  unit   every  ')).toEqual(['t-basic-01']);
+    expect(await names('every nothing')).toEqual([]);
+    // Ingredient words are plain text too.
+    expect(await names('food%beans')).toEqual([]);
+    expect(await names('G_beans')).toEqual([]);
+  });
+  it('an ingredient list it cannot read never fails the search: that recipe is matched by its name only', async () => {
+    seed('imp-a', [{ e: byCode('t-basic-01') }, { e: byCode('t-packs-01') }], true);
+    sqlite.prepare("UPDATE recipes SET body = 'not json' WHERE code = 't-packs-01'").run();
+    const r = await search({ ...BASIC, q: 'beans', filters: { meal: 'dinner' } });
+    expect(r.status).toBe(200);
+    expect(j(r).rows.map((x) => x.code)).toEqual(['t-basic-01']);
+    expect(j(await search({ ...BASIC, q: 'pack notes', filters: { meal: 'dinner' } })).rows.map((x) => x.code)).toEqual(
+      ['t-packs-01'],
+    );
+  });
+  it('binds every word, and takes at most 6 of them', async () => {
+    seed('imp-a', all(), true);
+    const r = await search({ ...BASIC, q: "zz yy xx ww vv uu' OR 1=1 --", filters: { meal: 'dinner' } });
+    expect(r.status).toBe(200);
+    expect(j(r).rows).toEqual([]);
+    // Seven words where the seventh matches nothing: only the first six are looked for.
+    expect(
+      (await search({ ...BASIC, q: 'test bowl every unit food beans zzzz', filters: { meal: 'dinner' } })).status,
+    ).toBe(200);
+    expect(
+      j(await search({ ...BASIC, q: 'test bowl every unit food beans zzzz', filters: { meal: 'dinner' } })).rows.map(
+        (x) => x.code,
+      ),
+    ).toEqual(['t-basic-01']);
+  });
 });
 
 describe('one recipe', () => {

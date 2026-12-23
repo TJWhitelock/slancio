@@ -6,7 +6,7 @@
 //   POST /api/recipes/search   a JSON body (so the search text is never in an address or a log), at most 4 KB:
 //        diet and allergens (required, always on), the meal's aim, its salt and saturated-fat caps (the app works them
 //        out from the Meal preferences switches), whether Moderate protein is on and its share, Lower saturated
-//        fat, a name to look for, and the filters. Each recipe gets the size nearest the aim within the caps (the
+//        fat, words to look for (each in the name or an ingredient's name, in any order), and the filters. Each recipe gets the size nearest the aim within the caps (the
 //        shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to 50 recipes, how many
 //        matched, and how many diet, allergies, the caps and the filters left out.
 //        With Moderate protein the sizes are the ones with no protein floor (sizes_nofloor), when the import has them.
@@ -15,7 +15,7 @@
 //   GET  /api/recipes/<code>   the recipe page's body, its sizes and sizes_nofloor (null when none), with the import id.
 //        Any live recipe, moderate or not: a recipe logged before still opens with Moderate protein off.
 // All behind Cloudflare Access like every /api route (index.ts); the search only from this site (api.ts checkWrite).
-// Every query binds its values, and the name search escapes LIKE's wildcards.
+// Every query binds its values, and the word search escapes LIKE's wildcards.
 import { ALLERGENS, type Allergen, type Diet } from '../shared/model/prefs.ts';
 import { cleanId } from '../shared/model/validate.ts';
 import { CODE_MAX } from '../shared/recipes/exportcheck.ts';
@@ -178,6 +178,14 @@ export function parseSearch(v: unknown): Search | null {
 
 /** The text for LIKE, with its wildcards (and the escape character itself) taken as letters. */
 export const likeText = (q: string): string => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+/** The most words one search looks for. */
+export const Q_WORDS = 6;
+/** The words searched for: split at spaces, each once, at most Q_WORDS of them. */
+export const searchWords = (q: string): string[] => [...new Set(q.split(/\s+/).filter(Boolean))].slice(0, Q_WORDS);
+/** One word in an ingredient's name, from the recipe page's body as the import checked it. A body that isn't JSON
+ *  has no ingredients here (json_each throws on it), so its recipe is matched by its name only. */
+const IN_INGREDIENTS =
+  "EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(r.body) THEN r.body ELSE '{}' END, '$.ingredients') i WHERE json_extract(i.value, '$.name') LIKE ? ESCAPE '\\')";
 
 const LIVE = 'JOIN recipe_live l ON l.one = 1 AND r.import_id = l.import_id';
 /** A moderate-protein recipe: its search row (as the import checked and wrote it) has a protein floor of 0. A floor
@@ -250,9 +258,10 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     where.push('r.meal = ?');
     values.push(s.filters.meal);
   }
-  if (s.q) {
-    where.push("r.name LIKE ? ESCAPE '\\'");
-    values.push(likeText(s.q));
+  // Each word of the search, anywhere in the name or in an ingredient's name (UX review, 23 Dec), in any order.
+  for (const w of searchWords(s.q)) {
+    where.push(`(r.name LIKE ? ESCAPE '\\' OR ${IN_INGREDIENTS})`);
+    values.push(likeText(w), likeText(w));
   }
   // The diet narrows it in the database too, so only the summaries it allows are read; what it leaves out is counted
   // there, by the diet column the import writes from the same search row.
