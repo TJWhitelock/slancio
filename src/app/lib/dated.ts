@@ -170,9 +170,25 @@ export function weekPlan(d: string): Cfg {
     plans = Array.from({ length: 7 }, (_, i) => planOn(addD(ws, i))),
     last = plans[6] as Cfg;
   if (plans.every((p) => p === last)) return last;
-  const settings = { ...last.settings };
-  for (const k of NUM_SETTINGS) settings[k] = Math.min(...plans.map((p) => p.settings[k]));
+  const settings = { ...last.settings },
+    made = madeOn();
+  for (const k of NUM_SETTINGS)
+    settings[k] = Math.min(
+      // A target not set yet on the days before the plan was made (readiness B1) leaves the first week at 0 otherwise.
+      ...plans.filter((p, i) => !(addD(ws, i) < made && p.settings[k] === 0)).map((p) => p.settings[k]),
+      last.settings[k],
+    );
   return { ...last, settings };
+}
+/** The day a new plan was made, when that was after its first Monday: the first change in its history, when it falls
+ *  in the plan's first week with nothing logged before it (a first run's split is dated from that day). '' otherwise. */
+function madeOn(): string {
+  const h = historyOf(cfg()),
+    first = h?.ledger ? '' : (h?.changes[0]?.on ?? ''),
+    start = cfg().settings.start;
+  if (!first || !start || wkStart(first) !== wkStart(start)) return '';
+  const logged = allDays()[0];
+  return logged && logged < first ? '' : first;
 }
 /** The areas tracked, as the ledger keeps them. */
 const trackBits = (t: Track): number =>
