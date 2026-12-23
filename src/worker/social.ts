@@ -37,12 +37,12 @@ import {
   isHandle,
   parseCard,
   parseShare,
+  planFriendsName,
   SEARCH_CAP,
   searchQuery,
   socialName,
   fold,
 } from '../shared/social.ts';
-import { cleanName } from '../shared/model/validate.ts';
 import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse, sameGen } from './api.ts';
 import { readCards, readShare, weekNow, writeCard, writeShare } from './cards.ts';
 import { json } from './headers.ts';
@@ -178,26 +178,17 @@ async function mine(db: Db, user: string): Promise<ApiResult> {
   });
 }
 
-/** One name everywhere, set once (owner, 15 and 16 Dec; security B-04): the name in the person's plan, as Friends
- *  shows it, or null while the plan has none (or one Friends can't show), when the name typed for Friends is taken.
- *  Built as the app builds it (areas.ts fullName): an older plan with a first name only keeps a Friends name that
- *  starts with it. */
+/** The name Friends show for the person's stored plan (shared/social.ts planFriendsName), or null. */
 async function planName(db: Db, user: string, had: string | undefined): Promise<string | null> {
   const row = await db
     .prepare("SELECT data FROM docs WHERE user = ? AND name = 'cfg'")
     .bind(user)
     .first<{ data: string }>();
-  let s: Record<string, unknown> = {};
   try {
-    const c = JSON.parse(row?.data ?? '{}') as { settings?: unknown };
-    if (c.settings && typeof c.settings === 'object') s = c.settings as Record<string, unknown>;
+    return planFriendsName((JSON.parse(row?.data ?? '{}') as { settings?: unknown }).settings, had);
   } catch {
     return null;
   }
-  const first = cleanName(s.name);
-  if (!first) return null;
-  if (s.lastName === undefined && had?.startsWith(`${first} `)) return socialName(had);
-  return socialName([first, cleanName(s.lastName)].filter(Boolean).join(' '));
 }
 
 /** PUT /api/social/me. */

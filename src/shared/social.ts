@@ -66,6 +66,17 @@ export function socialName(v: unknown): string | null {
   return shows && !hasAt(n) ? n : null;
 }
 
+/** One name everywhere, set once (owner, 15 and 16 Dec; security B-04): the name Friends show for a plan's settings,
+ *  or null while the plan has none (or one Friends can't show). Built as the app builds it (app areas.ts fullName): an
+ *  older plan with a first name only keeps a Friends name (`had`) that starts with it. */
+export function planFriendsName(settings: unknown, had: string | undefined): string | null {
+  const s = settings && typeof settings === 'object' ? (settings as Record<string, unknown>) : {};
+  const first = cleanName(s.name);
+  if (!first) return null;
+  if (s.lastName === undefined && had?.startsWith(`${first} `)) return socialName(had);
+  return socialName([first, cleanName(s.lastName)].filter(Boolean).join(' '));
+}
+
 /** A name or handle folded for search: lower case, in one Unicode form, so "ZOË" finds "Zoë". */
 export const fold = (s: string): string => s.normalize('NFC').toLowerCase();
 

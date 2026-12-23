@@ -85,6 +85,6 @@ describe('the one-off sweep of stored health answers', () => {
     const sweep = seen.find((s) => /json_remove/i.test(s)) ?? '';
     expect(sweep).toMatch(/UPDATE docs/);
     expect(sweep).not.toMatch(/health|'cfg'/);
-    expect(sqlite.prepare('SELECT COUNT(*) AS n FROM oneoff').get()).toEqual({ n: 1 });
+    expect(sqlite.prepare("SELECT COUNT(*) AS n FROM oneoff WHERE job = 'erase-health-22dec'").get()).toEqual({ n: 1 });
   });
 });
