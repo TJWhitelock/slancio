@@ -21,6 +21,7 @@ import {
 } from '../../scripts/recipe-import.ts';
 import { checkExport, type ExportEntry } from '../../src/shared/recipes/exportcheck.ts';
 import { _resetRecipeTablesForTest } from '../../src/worker/recipesdb.ts';
+import { loadDoc } from '../recipes/loadgen.ts';
 import { call, setUpServerTests, sqlite, token } from '../harness.ts';
 
 setUpServerTests();
@@ -340,6 +341,17 @@ describe('the command', () => {
     writeFileSync(bad, '{not json');
     expect(await main(['--check', bad], {}, io)).toBe(1);
   });
+  it('takes 1,000 recipes in one file well within the size limit, written compact as the kitchen writes it', async () => {
+    const doc = loadDoc(1000),
+      text = JSON.stringify(doc),
+      bytes = Buffer.byteLength(text);
+    expect(FILE_MAX_BYTES).toBe(32 * 1024 * 1024);
+    expect(bytes).toBeLessThan(FILE_MAX_BYTES);
+    const file = join(dir, 'thousand.json');
+    writeFileSync(file, text);
+    expect(await main(['--check', file], {}, io)).toBe(0);
+    expect(out.join('\n')).toContain('Checked: 1000 recipes');
+  }, 60_000);
   it('refuses a file over the size limit, and a file that is not there, before reading it as JSON', async () => {
     const big = join(dir, 'big.json');
     writeFileSync(big, '');

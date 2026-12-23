@@ -11,7 +11,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BANNED_FOODS, checkExport, sameJson, TOOL_VERSION } from '../../src/shared/recipes/exportcheck.ts';
+import {
+  BANNED_FOODS,
+  checkExport,
+  MAX_RECIPES,
+  sameJson,
+  TOOL_VERSION,
+} from '../../src/shared/recipes/exportcheck.ts';
 
 interface SizeJ {
   pct: number;
@@ -352,6 +358,20 @@ describe('the whole file is refused for', () => {
     const problems = refusedFor(change);
     expect(problems.length, 'refused').toBeGreaterThan(0);
     expect(problems.join('\n')).toContain(why);
+  });
+
+  it(`takes up to ${MAX_RECIPES} recipes (the kitchen plans 1,000, with room), and refuses one more`, () => {
+    expect(MAX_RECIPES).toBe(2000);
+    const many = (n: number) => (d: DocJ) => {
+      d.recipes = Array.from({ length: n }, () => entry(d));
+      d.count = n;
+    };
+    // The count itself: refused over the most before any recipe is looked at.
+    expect(refusedFor(many(MAX_RECIPES + 1))).toEqual([`file.recipes: must be 1 to ${MAX_RECIPES} recipes`]);
+    // At the most, only the repeated codes are refused, not the count.
+    const at = refusedFor(many(MAX_RECIPES)).join('\n');
+    expect(at).toContain('is used twice');
+    expect(at).not.toContain('must be 1 to');
   });
 
   it.each([

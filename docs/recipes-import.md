@@ -29,7 +29,7 @@ A JSON file written by the kitchen repo's tools. Its top-level fields are exactl
 | `cofid_file`, `cofid_sha256` | The food data file the kitchen used, and its sha256 |
 | `credit` | The credit line |
 | `count` | The number of recipes |
-| `recipes` | 1 to 1000 entries |
+| `recipes` | 1 to 2000 entries (`MAX_RECIPES`) |
 
 Each entry has `code`, `row` (the search row), `body` (the recipe page), `sizes`, and optionally `sizes_nofloor` (the
 sizes with the protein floor at 0, which Moderate protein ranks with). The allowed fields inside `row` and `body` are

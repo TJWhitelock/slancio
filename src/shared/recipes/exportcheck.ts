@@ -41,7 +41,7 @@ export const EXPORT_FORMAT = 1;
 export const TOOL_VERSION = '14';
 export const RECIPE_FORMAT = 2;
 export const CODE_MAX = 16;
-export const MAX_RECIPES = 1000;
+export const MAX_RECIPES = 2000;
 export const SALT_MAX_CG = 200;
 
 /** Foods no recipe may contain, in any name or step: they interact with common medicines or carry too much iodine or
