@@ -5,7 +5,7 @@
 //   {dish}          the dish
 
 import { Parsed, TokenError } from './scale.ts';
-import type { Ingredient, RecipeV2, Rendered, Size, Sizes } from './types.ts';
+import type { RecipeV2, Rendered, Size, Sizes } from './types.ts';
 import { cgNumber, rhu, toCg, UnitError } from './units.ts';
 
 const TOKEN_RE = /\{(?:(ing|n|amt):([a-z][a-z0-9_]*)(?:\*(\d+)\/(\d+))?|(dish))\}/g;
@@ -126,35 +126,35 @@ export function renderText(
   return out;
 }
 
-/** A rest line shows when a pack (or a piece of fruit, isCutFruit) is part-used; for other units, always, except an amount whose note names a pack it can
- *  count ("from a 400 g tin"), which shows it only when the amount leaves part of a pack (so not with "1 x 400 g tin"),
- *  and a weighed amount with a yield note ("drained; a 400 g tin gives about 240 g"), which shows it only when the
- *  amount isn't a whole number of yields (so not with 240 g). */
+/** A rest line shows when a pack (or a cut piece, isCutPiece) is part-used; for other units, always, except an amount
+ *  whose note names a pack it can count ("from a 400 g tin"), which shows it only when the amount leaves part of a pack
+ *  (so not with "1 x 400 g tin"), and a weighed amount with a yield note ("drained; a 400 g tin gives about 240 g"),
+ *  which shows it only when the amount isn't a whole number of yields (so not with 240 g). */
 export function restShown(p: Parsed, key: string, amounts: Record<string, number>, portions = 1): boolean {
   const u = p.units.get(key);
   if (!u) return false;
   const a = (amounts[key] ?? 0) * portions;
-  if (u.kind === 'pack' || isCutFruit(p, key)) return a % 12 !== 0;
+  if (u.kind === 'pack' || isCutPiece(p, key)) return a % 12 !== 0;
   return u.partPack(a) ?? true;
 }
 
-/** A piece of fruit (a UK food code starting 14-), not a handful and with no prefix ("juice of", "zest of"): its rest
- *  line is about the cut fruit, so like a pack's it shows only when part of a fruit is left (the kitchen's
- *  tools/scale.py is_cut_fruit, batch 4, 23 Dec 2026). A handful leaves the bag part-used, and a juiced or zested
- *  fruit is left over whatever the amount. The code is the food's in a checked export (`food.code`), or `cofid` in the
- *  kitchen's own recipe files. */
-export function isCutFruit(p: Parsed, key: string): boolean {
+/** A rest line that names a pack is about the pack, not a cut piece (the rest of a pack of chicken breasts or cooked
+ *  beetroot, a bag of bagels), so it always shows (the kitchen's tools/scale.py PACK_WORD_RE). */
+const PACK_WORD_RE = /\b(?:packs?|bags?|tins?|cans?|jars?|tubs?|pots?|cartons?|pouch(?:es)?|punnets?|use-by)\b/i;
+
+/** A cut piece of fresh produce (aisle veg: half a pepper, three-quarters of an aubergine, half a banana) that isn't a
+ *  handful, has no prefix ("juice of", "zest of") and whose rest line names no pack: its rest line is about the cut
+ *  piece, so, like a pack's, it shows only when part of a piece is left (the kitchen's tools/scale.py is_cut_piece,
+ *  kitchen-batch-4 0ca0c67, 23 Dec 2026; the golden fixture test-bowl-pieces pins it). A handful leaves the bag
+ *  part-used, a juiced or zested fruit is left over whatever the amount, and a piece from another aisle or from a pack
+ *  (a raw chicken breast: the rest of the pack is about food safety) leaves the rest of the pack, so theirs always
+ *  show. */
+export function isCutPiece(p: Parsed, key: string): boolean {
   const u = p.units.get(key);
-  const ing = p.ings.get(key) as (Ingredient & { cofid?: unknown }) | undefined;
-  const code = ing?.food?.code ?? ing?.cofid;
-  return (
-    u !== undefined &&
-    u.kind === 'piece' &&
-    typeof code === 'string' &&
-    code.startsWith('14-') &&
-    u.grid !== 6 &&
-    !u.raw.prefix
-  );
+  if (u?.kind !== 'piece' || u.grid === 6 || u.raw.prefix) return false;
+  if (p.ings.get(key)?.aisle !== 'veg') return false;
+  const line = p.recipe.rest?.[key];
+  return !PACK_WORD_RE.test(typeof line === 'string' ? line : '');
 }
 
 /** The ingredient list (with grams), the steps and the rest lines for one size and number of portions. */
