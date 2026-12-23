@@ -323,7 +323,7 @@ const EFFORT: Record<Effort, string> = {
  *  same tap again clears it. It only ever holds a weight back, and is never counted or shared. */
 function EffortTap({ e, g }: { e: Exercise; g: GymLog }): ReactNode {
   return (
-    <div className="q">
+    <div className="q segbox">
       <span className="ql" aria-hidden="true">
         Effort
       </span>

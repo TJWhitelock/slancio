@@ -162,9 +162,10 @@ export function OwnExSheet({ day, i }: { day: string; i: number }): ReactNode {
       </div>
       {/* Workout extras (23 Dec): a hold on each rep (reps exercises) and each side; the unit is the library's. */}
       {e.u === 'sec' ? null : (
-        <div className="f">
+        <div className="f segbox">
           <span aria-hidden="true">Hold each rep</span>
           <RadioGrid
+            className="seg five"
             label="Hold each rep"
             items={HOLD_CHOICES}
             value={String(e.hold ?? 0)}

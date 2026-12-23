@@ -11,6 +11,7 @@ import {
   exFor,
   homeForDay,
   lastSets,
+  liteCuts,
   setsDone,
   setVals,
   target,
@@ -179,7 +180,7 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
           />
         ) : null}
         {/* Workout extras (23 Dec, exercise reference 1-L): today only, half the sets at the same weights. */}
-        {on ? (
+        {on && (g.lite || liteCuts(g.choice, ui.date)) ? (
           <RowBtn
             title={g.lite ? 'Back to all sets' : 'Lighter today'}
             meta={g.lite ? undefined : 'Today only'}
@@ -292,7 +293,7 @@ export function ExerciseSheet({ i }: { i: number }): ReactNode {
         </button>
       )}
       <Input label="Name" value={v.n} onChange={(x) => setV({ ...v, n: x })} max={80} />
-      <div className="q">
+      <div className="q segbox">
         <span className="ql" aria-hidden="true">
           Counted in
         </span>
@@ -313,12 +314,12 @@ export function ExerciseSheet({ i }: { i: number }): ReactNode {
         {f('hi', sec ? 'Seconds to' : 'Reps to')}
       </div>
       {sec ? null : (
-        <div className="q">
+        <div className="q segbox">
           <span className="ql" aria-hidden="true">
             Hold each rep
           </span>
           <RadioGrid
-            className="seg tap"
+            className="seg tap five"
             label="Hold each rep"
             items={HOLD_CHOICES}
             value={v.hold}

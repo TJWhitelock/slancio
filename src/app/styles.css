@@ -199,6 +199,19 @@ label.f,div.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t-cap);
    rather than a sliding thumb. The cards' choices (Units, the lifts' range) are shorter words in a padded box, so they
    go at a narrower width: at the app's largest type they still fit side by side. */
 .sgroup,.youpanel,.segbox{container:segs / inline-size}
+/* Hold each rep's five choices (workout extras, 23 Dec): three to a row once five no longer fit (large text), two at
+   200%. */
+@container segs (max-width:20em){
+  /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
+  .seg.five{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:4px}
+  .seg.five.thumb::before,.seg.five button::after{display:none}
+  .seg.five button{min-height:var(--tap)}
+  .seg.five button.on{background:var(--surface);box-shadow:var(--e1)}
+}
+@container segs (max-width:12em){
+  /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
+  .seg.five{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+}
 .tsec > .surf,.card.units{container:segsin / inline-size}
 @container segs (max-width:12em){
   /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */

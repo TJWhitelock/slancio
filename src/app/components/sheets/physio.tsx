@@ -296,6 +296,8 @@ export function HoldView(p: {
     cur = steps[st.i],
     end = st.phase === 'end',
     head = end ? '' : [sideWord(cur?.side), cur?.reps ? `Rep ${st.r + 1} of ${cur.reps}` : ''].filter(Boolean),
+    // With no side or reps to name, the set: so each step is still said (23 Dec review).
+    said = end ? 'Logged' : (head as string[]).join(' · ') || `Set ${p.setNo ?? cur?.set ?? 1}`,
     each = it.side ? ' each side' : '',
     // Workout mode's timer is for one set, named in the list below: no count of sets.
     sets = p.setNo ? '' : `${it.sets} ${it.sets === 1 ? 'set' : 'sets'} · `,
@@ -310,7 +312,7 @@ export function HoldView(p: {
       <section className="pxhold" aria-label="Timer">
         {/* One announcement a step: the side and rep, never each second. */}
         <p className="pxwho" aria-live="polite">
-          {end ? 'Logged' : (head as string[]).join(' · ')}
+          {said}
         </p>
         <Ring part={end ? 1 : st.phase === 'ready' ? 1 : st.left / (cur?.secs || 1)}>
           {end ? (
