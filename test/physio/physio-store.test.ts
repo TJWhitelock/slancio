@@ -4,7 +4,15 @@
 // profile file; a profile loaded over a plan keeps the person's own list. Made-up data only.
 import { describe, expect, it } from 'vitest';
 import { cfg, putPlan } from '../../src/app/lib/docs.ts';
-import { carryForward, FMT, needsStored, unknownTo, FMT_WORKOUT, FMT_STUDY2, FMT_LEAVE } from '../../src/shared/model/carry.ts';
+import {
+  carryForward,
+  FMT,
+  needsStored,
+  unknownTo,
+  FMT_WORKOUT,
+  FMT_STUDY2,
+  FMT_LEAVE,
+} from '../../src/shared/model/carry.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { chooseSplit, clearSplit, saveCardio } from '../../src/shared/model/exerciseplan.ts';

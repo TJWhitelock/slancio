@@ -4,7 +4,15 @@
 // and a swap to an exercise from the kit. Each is carried the way the sport is (carry.ts), and only where that app
 // can't have changed it. Made-up data only.
 import { describe, expect, it } from 'vitest';
-import { carryForward, FMT, needsStored, unknownTo, FMT_WORKOUT, FMT_STUDY2, FMT_LEAVE } from '../../src/shared/model/carry.ts';
+import {
+  carryForward,
+  FMT,
+  needsStored,
+  unknownTo,
+  FMT_WORKOUT,
+  FMT_STUDY2,
+  FMT_LEAVE,
+} from '../../src/shared/model/carry.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { chooseSplit } from '../../src/shared/model/exerciseplan.ts';
 import { EXERCISES } from '../../src/shared/model/library.ts';

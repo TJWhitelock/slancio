@@ -3,7 +3,15 @@
 // only, never a "go up"); and the optional effort tap after an exercise's last set, which can only hold a weight back.
 // An older app keeps all of it (format 33). Made-up data only.
 import { describe, expect, it } from 'vitest';
-import { carryForward, FMT, FMT_ROW, unknownTo, FMT_WORKOUT, FMT_STUDY2, FMT_LEAVE } from '../../src/shared/model/carry.ts';
+import {
+  carryForward,
+  FMT,
+  FMT_ROW,
+  unknownTo,
+  FMT_WORKOUT,
+  FMT_STUDY2,
+  FMT_LEAVE,
+} from '../../src/shared/model/carry.ts';
 import { emptyStore, progression, type CoachInput } from '../../src/shared/model/coach.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';

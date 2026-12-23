@@ -122,7 +122,10 @@ describe('Also leave out', () => {
   });
   it('is kept by older apps (format 35) and cleaned like any setting', () => {
     expect(FMT).toBe(FMT_LEAVE);
-    expect(OWNED.find((o) => o.k === 'foodLeaveOut')).toMatchObject({ since: FMT_LEAVE, path: ['settings', 'foodLeaveOut'] });
+    expect(OWNED.find((o) => o.k === 'foodLeaveOut')).toMatchObject({
+      since: FMT_LEAVE,
+      path: ['settings', 'foodLeaveOut'],
+    });
     useDocs();
     const c = structuredClone(cfg()) as Cfg;
     (c.settings as unknown as Record<string, unknown>).foodLeaveOut = ['pork', 'lamb', 'pork', 'allium'];
