@@ -37,13 +37,15 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/cdn-cgi/')) return;
 
-  // The page: always try the network first so sign-in and updates work; fall back to the saved copy offline.
+  // The page: always try the network first so sign-in and updates work; fall back to the saved copy offline. Only the
+  // app's own page, from its own address, is saved: an icon, a file or any other address opened in the address bar
+  // never replaces it (security C-01).
   if (req.mode === 'navigate') {
     e.respondWith(
       (async () => {
         try {
           const r = await fetch(req);
-          if (okToKeep(r)) {
+          if (okToKeep(r) && url.pathname === '/' && !isFile(r)) {
             const c = await caches.open(CACHE);
             await c.put('/', r.clone());
           }
