@@ -3,6 +3,7 @@ import {
   type CSSProperties,
   isValidElement,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -140,7 +141,8 @@ export function OptionList<T extends string | number>(p: {
   /** Short answers (numbers, Yes and No) as round chips in a row, 44px each (mockup 4). */
   chips?: boolean;
 }): ReactNode {
-  const [t] = useState(optionTap);
+  const [t] = useState(optionTap),
+    uid = useId();
   useEffect(() => () => t.stop(), [t]);
   const tap = (v: T): void => t.tap(v, p.onPick, p.onDone);
   if (p.chips)
@@ -164,13 +166,24 @@ export function OptionList<T extends string | number>(p: {
     );
   return (
     <div className="list group optlist" role="group" aria-labelledby={p.labelledBy ?? 'fl-q'}>
-      {p.items.map((it) => {
-        const on = it.v === p.value;
+      {p.items.map((it, i) => {
+        const on = it.v === p.value,
+          // The answer is the button's name; its line under it is read after it (owner, 23 Dec: a line under each).
+          lid = `${uid}-${i}`;
         return (
-          <button key={String(it.v)} type="button" className="row rowb" aria-pressed={on} onClick={() => tap(it.v)}>
+          <button
+            key={String(it.v)}
+            type="button"
+            className="row rowb"
+            aria-pressed={on}
+            {...(it.meta ? { 'aria-labelledby': lid, 'aria-describedby': `${lid}d` } : {})}
+            onClick={() => tap(it.v)}
+          >
             <span className="lbl">
-              <span className="what">{it.l}</span>
-              {it.meta ? <small>{it.meta}</small> : null}
+              <span className="what" id={lid}>
+                {it.l}
+              </span>
+              {it.meta ? <small id={`${lid}d`}>{it.meta}</small> : null}
             </span>
             {on ? (
               <span className="mark">

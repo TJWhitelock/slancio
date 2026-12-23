@@ -547,3 +547,21 @@ export function weeklySetsLine(a: Pick<Answers, 'level' | 'aim'>, age?: number |
     b = SET_BANDS[lv];
   return `About ${a.aim === 'muscle' ? b.muscleAim : b.aim} hard sets for each main muscle a week ${lv !== a.level ? 'at 65 and over' : 'at your level'}, whichever you pick.`;
 }
+/**
+ * "Why this?" under a suggested split (owner, 23 Dec, point 6): how often it trains each muscle at that many workouts a
+ * week, beside the research's twice a week or more when it reaches it, then the sets for the level (weeklySetsLine).
+ */
+export function splitWhy(
+  c: Pick<SplitCard, 'days' | 'perMuscle'>,
+  a: Pick<Answers, 'level' | 'aim'>,
+  age?: number | null,
+): string {
+  const n = c.days,
+    often = c.perMuscle.toLowerCase(),
+    known = /^(twice|three times|once)/.test(often),
+    twice = /^(twice|three times)/.test(often),
+    freq = !known
+      ? ''
+      : `At ${n} ${n === 1 ? 'workout' : 'workouts'} a week it trains each muscle ${often}${twice ? ', and twice a week or more is what the research suggests' : ''}.`;
+  return [freq, weeklySetsLine(a, age)].filter(Boolean).join(' ');
+}

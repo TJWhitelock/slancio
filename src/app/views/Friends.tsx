@@ -102,7 +102,7 @@ function ChooseHandle({ auto = true }: { auto?: boolean }): ReactNode {
   }, [auto]);
   return (
     <section className="card" aria-labelledby="fr-choose">
-      <h2 id="fr-choose">{auto ? 'Choose your username' : 'A small, private feed'}</h2>
+      <h2 id="fr-choose">{auto ? 'Your profile' : 'A small, private feed'}</h2>
       {auto ? null : (
         // What it is before you join (combined review, 14 Dec): what can be shared, what never is, and who sees it.
         <ul className="frwhat">
@@ -118,7 +118,7 @@ function ChooseHandle({ auto = true }: { auto?: boolean }): ReactNode {
         data-opener="fr-handle"
         onClick={() => openSheet({ k: 'socialHandle' })}
       >
-        Choose a handle
+        Set up your profile
       </button>
     </section>
   );

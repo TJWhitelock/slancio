@@ -288,11 +288,13 @@ export async function setHandle(page: Page, handle: string): Promise<void> {
   await expect(sheet).toBeHidden();
 }
 
-/** About you (14 Dec; two pages from 20 Dec): Get started; names, sex, born and a username (in its sheet), Next; the
- *  areas (all four unless given), and Create my plan. */
+/** About you (14 Dec; two pages from 20 Dec; slimmed 23 Dec): Get started; names, sex and born, Next; the areas (all
+ *  three unless given; "Your week" is no longer one, it is always planned), and Next. The username is set on Friends.
+ *  `quick`: the slim first run's pages follow; otherwise the phone's slim marker is taken away and the page reloaded,
+ *  so the full pages follow (as an account part-way through the full first run sees them, and as Fine-tune does). */
 export async function aboutYou(
   page: Page,
-  o: { first?: string; last?: string; handle?: string; areas?: string[] } = {},
+  o: { first?: string; last?: string; handle?: string; areas?: string[]; quick?: boolean } = {},
 ): Promise<void> {
   await page.getByRole('button', { name: 'Get started' }).click();
   await page.getByLabel('First name').fill(o.first ?? 'Robin');
@@ -304,9 +306,16 @@ export async function aboutYou(
     await setHandle(page, o.handle ?? `u${Math.random().toString(36).slice(2, 12)}`);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.locator('#fl-h')).toHaveText('What should Slancio plan?');
-  for (const a of o.areas ?? ['Exercise', 'Nutrition', 'Study', 'Your week'])
+  for (const a of (o.areas ?? ['Exercise', 'Nutrition', 'Study']).filter((x) => x !== 'Your week'))
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
-  await page.getByRole('button', { name: 'Create my plan' }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  if (o.quick) return;
+  // The full pages: the slim marker taken away, and the app opened again where the flow is.
+  const h = page.locator('#fl-h');
+  await expect(h).not.toHaveText('What should Slancio plan?', { timeout: 15000 });
+  await page.evaluate(() => localStorage.removeItem('slancio:setupquick'));
+  await page.reload();
+  await expect(page.locator('section.flowstep')).toBeVisible({ timeout: 15000 });
 }
 
 /** The first run (14 Dec): About you, then the set-up flow, landing on Today. */
@@ -318,6 +327,7 @@ export async function firstRun(
     handle?: string;
     areas?: string[];
     flow?: 'finish' | 'stay';
+    quick?: boolean;
   } = {},
 ): Promise<void> {
   await aboutYou(page, o);
@@ -382,7 +392,7 @@ export const DEFAULTS: Record<string, PageDo> = {
     if (await more.isVisible())
       await pickOption(page, 'Running regularly for', String(a['cardio-run-for'] ?? '3–12 months'));
   },
-  'cardio-set': one('Do you have sessions on set days?', 'cardio-set', 'No'),
+  'cardio-set': one('Matches, team training or classes on set days?', 'cardio-set', 'No'),
   'cardio-way': async (page, a) => {
     await expect(page.locator('#fl-q')).toHaveText(/^Shall Slancio suggest/);
     await pickOption(
@@ -423,6 +433,32 @@ export const DEFAULTS: Record<string, PageDo> = {
     if (await how.count()) await how.getByRole('radio', { name: 'Never', exact: true }).click();
   },
   study: async (page) => addSubject(page, 'Study', 'Week', 5, 0),
+  // The slim first run (23 Dec): the gym, Some, General fitness; Monday, Wednesday and Friday, 3 at most, no cardio;
+  // no diet restriction or allergies; 170 cm, 70 kg, on my feet, hold steady.
+  'ex-training': async (page, a) => {
+    await radio(page, 'Where', String(a['ex-where'] ?? 'Gym'));
+    await pickOption(page, 'Lifting so far', String(a['ex-level'] ?? 'Some'));
+    await pickOption(page, 'Main aim', String(a['ex-aim'] ?? 'General fitness'));
+  },
+  'ex-week': async (page, a) => {
+    const days = page.getByRole('group', { name: 'Days you could train', exact: true });
+    for (const d of [a['ex-days'] ?? ['Monday', 'Wednesday', 'Friday']].flat())
+      await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();
+    const likes = page.getByRole('group', { name: 'Cardio you like (optional)', exact: true });
+    for (const c of [a['ex-cardio'] ?? []].flat()) await pickChip(likes, c);
+  },
+  'food-what': async (page) => {
+    await radio(page, 'Diet', 'Everything');
+    await pickTicks(page, 'Allergies', ['None']);
+  },
+  'food-targets': async (page) => {
+    await page.getByLabel('Height (cm)').fill('170');
+    await page.getByLabel('Weight (kg)').fill('70');
+    await radio(page, 'Day to day', 'On my feet');
+    const ask = page.getByRole('radiogroup', { name: 'Exercise sessions a week' });
+    if (await ask.isVisible()) await ask.getByRole('radio', { name: '1–2', exact: true }).click();
+    await radio(page, 'Aim', 'Hold steady');
+  },
   week: async (page) => {
     await pickTime(page, 'Wake up', '07:00');
     await pickTime(page, 'Go to bed', '22:30');
@@ -478,7 +514,7 @@ export async function setupFlow(
   for (let i = 0; i < 60; i++) {
     const key = await pageNow(page);
     if (key === o.until) return;
-    if (key === 'Your plan') break;
+    if (key === 'Your first week') break;
     // Habits (17 Dec): the step before the last look; none picked here.
     if (key === 'Habits') {
       await page.getByRole('button', { name: 'Not now', exact: true }).click();
@@ -490,17 +526,12 @@ export async function setupFlow(
     if (mine) await mine(page);
     else if (dflt) await dflt(page, answers);
     else throw new Error(`setupFlow: no answer for the page "${key}"`);
-    // A one-question page moves on by itself once answered; any other is moved on with its main button.
+    // Next on every page (23 Dec): nothing moves on by itself.
     const here = page.locator(`section.flowstep[data-page="${key}"]`);
-    const moved = await here
-      .waitFor({ state: 'detached', timeout: 700 })
-      .then(() => true)
-      .catch(() => false);
-    if (moved) continue;
     await page.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();
     await expect(here, `the page "${key}" didn't move on`).toHaveCount(0);
   }
-  await page.getByRole('button', { name: 'Go to Today' }).click();
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
 }
 /** Yoga batch C: Exercise's last page, "Stretch at the end of sessions?", left unanswered (no step): Next. */
 export async function pastStretch(page: Page): Promise<void> {

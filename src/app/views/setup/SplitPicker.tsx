@@ -5,7 +5,7 @@
 import { type ReactNode, useId, useState } from 'react';
 import { DN } from '../../../shared/model/dates.ts';
 import type { SplitKey } from '../../../shared/model/splits.ts';
-import { type Answers, recommend, type SplitCard, weeklySetsLine } from '../../lib/trainer.ts';
+import { type Answers, recommend, type SplitCard, splitWhy, weeklySetsLine } from '../../lib/trainer.ts';
 import { ageNow } from '../../lib/born.ts';
 import { usePageSheet } from '../../components/pickers.tsx';
 import { OptionList } from '../../components/ui.tsx';
@@ -170,7 +170,7 @@ export function SplitPage(p: {
   });
   return (
     <>
-      <p className="m0 muted qlead">{weeklySetsLine(p.a, ageNow())}</p>
+      {fc && first ? null : <p className="m0 muted qlead">{weeklySetsLine(p.a, ageNow())}</p>}
       {fc && first ? (
         <div className="card spsugg">
           <p className="m0">
@@ -180,6 +180,10 @@ export function SplitPage(p: {
             <b>{fc.name}</b>
           </p>
           <p className="m0 muted">{lineOf(fc)}</p>
+          {/* Why this split (owner, 23 Dec, point 6): how often each muscle, and the sets for the level. */}
+          <p className="m0 small spwhyline">
+            <b>Why this?</b> {splitWhy(fc, p.a, ageNow())}
+          </p>
           <button
             type="button"
             className="btn"

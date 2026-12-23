@@ -1,0 +1,302 @@
+// The slim first run's pages (owner, 23 Dec: "plan first, fine-tune later"; mockups r3 to r6): Exercise as "Your
+// training" and "Your week", Nutrition as "What you eat" and "Your targets". What they don't ask comes from the rules
+// the full pages use (lib/flow.ts quickFill, quickDiet); the full pages stay as Fine-tune.
+import { type ReactNode, useId } from 'react';
+import { DN } from '../../../shared/model/dates.ts';
+import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/meals.ts';
+import type { Activity } from '../../../shared/model/cardio.ts';
+import * as F from '../../lib/flow.ts';
+import { AIM, DAY, type DayKind, SESSIONS, type Sessions } from '../../lib/setup.ts';
+import { aimsFor, holdFloor, noLossFor, noLossNow, noLossText } from '../../lib/noloss.ts';
+import { cfg } from '../../lib/docs.ts';
+import { ageNow } from '../../lib/born.ts';
+import { OLDER } from '../../../shared/model/trainer.ts';
+import { DayChips } from '../../components/DayChips.tsx';
+import { OptionList, RadioGrid } from '../../components/ui.tsx';
+import { TickListField } from '../../components/pickers.tsx';
+import { CalcResult } from '../../components/CalcParts.tsx';
+import { Minus, Plus } from '../../components/icons.tsx';
+import { AimPage, LEVELS } from './ExerciseStep.tsx';
+import { BodyUnits } from './DietStep.tsx';
+import { dietLabel, DIET_ORDER, Grp, Seg } from './parts.tsx';
+
+type SetEx = (d: F.ExDraft) => void;
+type SetDiet = (d: F.DietDraft) => void;
+const noMove = (): void => {};
+
+/** A number with minus and plus (44px each), for a suggested amount the person can change. */
+export function Stepper(p: {
+  label: string;
+  value: number;
+  step: number;
+  min: number;
+  max: number;
+  show?: (n: number) => string;
+  onChange: (n: number) => void;
+}): ReactNode {
+  const show = p.show ?? ((n: number) => n.toLocaleString('en-GB')),
+    // An id without spaces: aria-labelledby reads a space as a list of ids.
+    lab = useId();
+  return (
+    <div className="f stepper">
+      <span className="flab" id={lab}>
+        {p.label}
+      </span>
+      <div className="stepbtns" role="group" aria-labelledby={lab}>
+        <button
+          type="button"
+          className="iconbtn"
+          aria-label={`Fewer, ${p.label.toLowerCase()}`}
+          disabled={p.value - p.step < p.min}
+          onClick={() => p.onChange(Math.max(p.min, p.value - p.step))}
+        >
+          <Minus />
+        </button>
+        <output className="num" aria-live="polite">
+          {show(p.value)}
+        </output>
+        <button
+          type="button"
+          className="iconbtn"
+          aria-label={`More, ${p.label.toLowerCase()}`}
+          disabled={p.value + p.step > p.max}
+          onClick={() => p.onChange(Math.min(p.max, p.value + p.step))}
+        >
+          <Plus />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** "Your training": where, lifting so far and the main aim (Help with a sport keeps Which sport?), each with a line
+ *  under it. A new place or experience chooses the split again, as on the full pages. */
+export function QuickTraining({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const id = useId(),
+    age = ageNow(),
+    older = age != null && age >= OLDER;
+  return (
+    <>
+      <div className="f" data-q="place">
+        <span className="flab" id={`${id}w`}>
+          Where
+        </span>
+        <RadioGrid
+          label="Where"
+          className="seg tap"
+          items={[
+            { v: 'gym' as const, l: 'Gym' },
+            { v: 'home' as const, l: 'Home' },
+          ]}
+          value={d.place}
+          onPick={(v) => set(v === d.place ? d : { ...d, place: v, split: null })}
+        />
+      </div>
+      <div className="f" data-q="level">
+        <span className="flab" id={`${id}l`}>
+          Lifting so far
+        </span>
+        <OptionList
+          labelledBy={`${id}l`}
+          items={LEVELS}
+          value={d.level}
+          onPick={(v) => set(v === d.level ? d : { ...d, level: v, split: null })}
+        />
+        {older ? <small className="fhint">Gentler start at 65 and over</small> : null}
+      </div>
+      <div className="f">
+        <span className="flab" id={`${id}a`}>
+          Main aim
+        </span>
+        <AimPage d={d} set={set} advance={noMove} labelledBy={`${id}a`} />
+      </div>
+    </>
+  );
+}
+
+/** The cardio offered in the slim first run (Walk left: steps cover it; a class is a set session). */
+const LIKES: { v: Activity | 'class'; l: string }[] = [
+  { v: 'run', l: 'Run' },
+  { v: 'cycle', l: 'Cycle' },
+  { v: 'swim', l: 'Swim' },
+  { v: 'row', l: 'Row' },
+  { v: 'class', l: 'Classes' },
+];
+const daysWords = (ds: readonly number[]): string =>
+  [...ds]
+    .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
+    .map((x) => DN[x])
+    .join(', ');
+/** What the answers plan, in a line: "Lifting Mon, Wed, Fri · cardio Tue, Sat". */
+export function quickLine(d: F.ExDraft): string {
+  if (!d.avail?.length || !d.place || !d.level) return '';
+  const q = F.quickFill(d),
+    gym = q.gymDays ?? [],
+    cardio = q.cardio === 'yes' && q.cardioWay === 'suggest' ? (q.cardioDays ?? []) : [];
+  return [gym.length ? `Lifting ${daysWords(gym)}` : '', cardio.length ? `cardio ${daysWords(cardio)}` : '']
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** "Your week": the days you could train (Slancio picks the gym days from them and puts cardio on the rest), workouts
+ *  a week at most, cardio you like, and set sessions (Yes adds them on the next page). */
+export function QuickWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const id = useId(),
+    avail = d.avail ?? [],
+    most = d.most ?? F.QUICK_MOST,
+    acts = d.cardioActs ?? [],
+    more = d.cardioMore ?? [],
+    line = quickLine(d);
+  return (
+    <>
+      <div className="f" data-q="avail">
+        <span className="flab" id={`${id}d`}>
+          Days you could train
+        </span>
+        <DayChips
+          label="Days you could train"
+          labelledBy={`${id}d`}
+          value={avail}
+          onTap={(day, on) => set({ ...d, avail: on ? avail.filter((x) => x !== day) : [...avail, day] })}
+        />
+        <small className="fhint" role="status">
+          {line || 'Slancio picks your lifting and cardio days from these.'}
+        </small>
+      </div>
+      <Stepper
+        label="Workouts a week, at most"
+        value={most}
+        step={1}
+        min={1}
+        max={6}
+        onChange={(n) => set({ ...d, most: n })}
+      />
+      <div className="f">
+        <span className="flab" id={`${id}c`}>
+          Cardio you like (optional)
+        </span>
+        <div className="chips tap" role="group" aria-labelledby={`${id}c`} data-q="cardio-acts">
+          {LIKES.map((x) => {
+            const on = x.v === 'class' ? more.includes('class') : acts.includes(x.v);
+            return (
+              <button
+                key={x.v}
+                type="button"
+                className={`chip${on ? ' on' : ''}`}
+                aria-pressed={on}
+                onClick={() =>
+                  set(
+                    x.v === 'class'
+                      ? { ...d, cardioMore: F.MORE_ACTS.filter((m) => (m === 'class' ? !on : more.includes(m))) }
+                      : {
+                          ...d,
+                          cardioActs: on ? acts.filter((a) => a !== x.v) : [...acts, x.v as Activity],
+                        },
+                  )
+                }
+              >
+                {on ? <span aria-hidden="true">✓ </span> : null}
+                {x.l}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="f" data-q="cardio-set">
+        <span className="flab" id={`${id}s`}>
+          Matches, team training or classes on set days?
+        </span>
+        <RadioGrid
+          label="Matches, team training or classes on set days?"
+          className="seg tap"
+          items={[
+            { v: 'no' as const, l: 'No' },
+            { v: 'yes' as const, l: 'Yes, add them' },
+          ]}
+          value={F.sessionsIn(d) > 0 ? 'yes' : (d.cardioSet ?? 'no')}
+          onPick={(v) => set({ ...d, cardioSet: v })}
+        />
+      </div>
+    </>
+  );
+}
+
+/** "What you eat": the diet, and allergies (None beside Choose). */
+export function QuickFood({ d, set }: { d: F.DietDraft; set: SetDiet }): ReactNode {
+  return (
+    <Grp>
+      <div data-q="diet">
+        <Seg
+          label="Diet"
+          wrap
+          items={DIET_ORDER.map((v) => ({ v, l: dietLabel(v) }))}
+          value={d.diet}
+          onPick={(v) => set({ ...d, diet: v })}
+        />
+      </div>
+      <div data-q="allergens">
+        <TickListField
+          label="Allergies"
+          items={ALLERGENS.map((a) => ({ v: a, l: ALLERGEN_NAME[a] }))}
+          none="None"
+          noneChip
+          value={d.allergens}
+          onChange={(v: Allergen[]) => set({ ...d, allergens: v })}
+        />
+      </div>
+    </Grp>
+  );
+}
+
+/** "Your targets": height and weight, day to day (and exercise sessions only when Exercise isn't planned), the aim,
+ *  and the targets as they are worked out. */
+export function QuickTargets({ d, set }: { d: F.DietDraft; set: SetDiet }): ReactNode {
+  const fromPlan = F.planSessions(),
+    held = noLossNow(),
+    q = F.quickDiet(d),
+    r = F.calcResult(q);
+  return (
+    <>
+      <Grp>
+        <div data-q="body">
+          <BodyUnits d={d} set={set} />
+        </div>
+      </Grp>
+      <Grp>
+        <div data-q="day">
+          <Seg
+            label="Day to day"
+            wrap
+            items={(Object.keys(DAY) as DayKind[]).map((v) => ({ v, l: DAY[v].l }))}
+            value={d.day}
+            onPick={(v) => set({ ...d, day: v })}
+          />
+        </div>
+        {fromPlan ? null : (
+          <div data-q="sessions">
+            <Seg
+              label="Exercise sessions a week"
+              wrap
+              items={SESSIONS.map((x) => ({ v: x.v as Sessions, l: x.l }))}
+              value={d.sessions}
+              onPick={(v) => set({ ...d, sessions: v })}
+            />
+          </div>
+        )}
+        <div data-q="aim">
+          <Seg
+            label="Aim"
+            wrap
+            items={aimsFor(held, d).map((v) => ({ v, l: AIM[v].l }))}
+            value={d.aim === 'lose' && noLossFor(held, d) ? null : d.aim}
+            onPick={(v) => set({ ...d, aim: v, pace: null })}
+          />
+        </div>
+        {noLossFor(held, d) ? <small className="fhint">{noLossText(holdFloor(cfg().settings.sex))}</small> : null}
+      </Grp>
+      {r && q.aim ? (
+        <CalcResult r={r} b={{ aim: q.aim, lifts: F.liftsNow(), age: q.age ?? 0, weight: q.weight ?? 0 }} kcal />
+      ) : null}
+    </>
+  );
+}

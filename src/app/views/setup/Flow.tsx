@@ -5,23 +5,23 @@ import { ExerciseStep } from './ExerciseStep.tsx';
 import { DietStep } from './DietStep.tsx';
 import { StudyStep } from './StudyStep.tsx';
 import { WeekStep } from './WeekStep.tsx';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { QuickFood, QuickTargets, QuickTraining, QuickWeek, Stepper } from './QuickSteps.tsx';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { SetupArea } from '../../../shared/model/types.ts';
-import { dayFull, today } from '../../../shared/model/dates.ts';
+import { addD, DN, dow, today } from '../../../shared/model/dates.ts';
 import { cfg } from '../../lib/docs.ts';
 import * as F from '../../lib/flow.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { targetText } from '../../lib/studyview.ts';
 import { DurationField } from '../../components/pickers.tsx';
-import { Minus, Plus } from '../../components/icons.tsx';
 import { ageFrom } from '../../lib/born.ts';
 import { kcalInUse } from '../../lib/kcalfloor.ts';
-import { PageFrame, Progress } from './Page.tsx';
-import { ctxNow, type Gap, pageGaps, pagesOf, progressOf, qOf } from '../../lib/pages.ts';
-import { WeekGrid } from './AreaSetup.tsx';
-import { DayCard } from '../../components/DayCard.tsx';
-import { dayRows, lookMonday, weekLook } from '../../lib/lastlook.ts';
+import { PageFrame } from './Page.tsx';
+import { ctxNow, type Gap, pageGaps, pagesOf, qOf } from '../../lib/pages.ts';
+import { dayRows, lookMonday } from '../../lib/lastlook.ts';
 
+/** The slim first run's own pages (QuickSteps.tsx). */
+const QUICK = new Set(['ex-training', 'ex-week', 'food-what', 'food-targets']);
 /** One page of an area (lib/pages.ts): its question, what is missing, Next (none on a one-question page not answered
  *  yet: a tap moves on), and "Don't plan {area}" on its first page. */
 function AreaStep({ area }: { area: SetupArea }): ReactNode {
@@ -50,13 +50,9 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
       setSaid(g);
       if (g) setTriedOn(key);
     },
-    // A one-question page answered: on to the next page, from the new answers (unless the answer opened a follow-up
-    // on the page: then it stays, with Next). Only from this page: Back before the move on stays back.
-    advance = (n: typeof d): void => {
-      if (page?.follow?.(n as never)) return;
-      const g = F.advanceFrom(area, key, n);
-      if (g !== undefined) tap(g);
-    };
+    // Next on every page (owner, 23 Dec): a tap on an answer never moves on by itself (F.advanceFrom stays for the
+    // pages' own tests).
+    advance = (_n: typeof d): void => {};
   useEffect(() => F.pinPage(area, key), [area, key]);
   return (
     <PageFrame
@@ -68,17 +64,18 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
           ? null
           : to.k === 'page'
             ? { label: 'Back', go: () => F.goPage(area, to.key) }
-            : { label: `Back to ${NAME[to.area]}`, go: () => F.openArea(to.area, 'last') }
+            : to.k === 'close'
+              ? { label: 'Back to Settings', go: F.closeFine }
+              : { label: `Back to ${NAME[to.area]}`, go: () => F.openArea(to.area, 'last') }
       }
-      progress={<Progress p={progressOf(area, { i: at + 1, n: ps.length })} />}
       gaps={gaps}
       said={said}
       tries={tries}
       tried={triedOn === key}
-      noNext={page?.kind === 'one' && gaps.length > 0 && !page.follow?.(d as never)}
       next={() => tap(F.nextFrom(area, d))}
-      nextLabel={page?.next}
+      nextLabel={at === ps.length - 1 && F.fineFrom() ? 'Save' : page?.next}
       saveAndSee={F.fromLast(area) && at < ps.length - 1 ? () => tap(F.saveAndSee(area, d)) : undefined}
+      saveLabel={F.fineFrom() ? 'Save' : undefined}
       foot={
         F.canDrop() && at === 0 ? (
           <button type="button" className="btn text sm self-center" onClick={() => F.dropArea(area)}>
@@ -93,10 +90,16 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
         ) : null
       }
     >
-      {area === 'exercise' ? (
+      {key === 'ex-training' ? <QuickTraining d={d as F.ExDraft} set={set as never} /> : null}
+      {key === 'ex-week' ? <QuickWeek d={d as F.ExDraft} set={set as never} /> : null}
+      {key === 'food-what' ? <QuickFood d={d as F.DietDraft} set={set as never} /> : null}
+      {key === 'food-targets' ? <QuickTargets d={d as F.DietDraft} set={set as never} /> : null}
+      {area === 'exercise' && !QUICK.has(key) ? (
         <ExerciseStep key={key} page={key} d={d as F.ExDraft} set={set as never} advance={advance as never} />
       ) : null}
-      {area === 'diet' ? <DietStep key={key} page={key} d={d as F.DietDraft} set={set as never} /> : null}
+      {area === 'diet' && !QUICK.has(key) ? (
+        <DietStep key={key} page={key} d={d as F.DietDraft} set={set as never} />
+      ) : null}
       {area === 'study' ? <StudyStep d={d as F.StudyDraft} set={set as never} /> : null}
       {area === 'planner' ? <WeekStep d={d as F.WeekDraft} set={set as never} /> : null}
     </PageFrame>
@@ -121,44 +124,93 @@ function summary(area: SetupArea): string {
   return 'Wake-up, bedtime and work';
 }
 
-/** The last look: the week the answers made, a row per area that opens it again, then Today. */
+/** The gym time on Your week's gym blocks, in a line ("18:00 every gym day"), or '' without any. */
+function timesLine(): string {
+  const sch = cfg().schedule,
+    times = new Set<string>();
+  for (const day of [1, 2, 3, 4, 5, 6, 0]) for (const b of sch[day] ?? []) if (b.kind === 'gym' && b.s) times.add(b.s);
+  const t = [...times];
+  return t.length === 1 ? `${t[0]} each workout` : t.length ? t.join(', ') : '';
+}
+
+/** One day of Your first week: its training and study, or Rest. */
+function WeekDay({ date }: { date: string }): ReactNode {
+  const rows = dayRows(date, 3),
+    day = dow(date);
+  return (
+    <li className="fwday">
+      <b className="fwd">{DN[day]}</b>
+      {rows.length ? (
+        <span className="fwrows">
+          {rows.map((r, i) => (
+            <span key={`${r.at}${r.label}${i}`} className={`fwrow ${r.cls}`}>
+              <span>
+                <i aria-hidden="true" />
+                {r.label}
+              </span>
+              {r.at ? <small className="num">{r.at}</small> : null}
+            </span>
+          ))}
+        </span>
+      ) : (
+        <span className="fwrest">Rest</span>
+      )}
+    </li>
+  );
+}
+
+/** A Change row on Your first week: what is planned, and the Fine-tune page that changes it. */
+function ChangeRow({ what, line, open }: { what: string; line: string; open: () => void }): ReactNode {
+  return (
+    <button type="button" className="row rowb" aria-label={`Change ${what.toLowerCase()}. ${line}`} onClick={open}>
+      <span className="lbl">
+        <span className="what">{what}</span>
+        {line ? <small>{line}</small> : null}
+      </span>
+      <span className="accent">Change</span>
+    </button>
+  );
+}
+
+/**
+ * Your first week (owner, 23 Dec: "plan first, fine-tune later"; it was the last look): the coming week, Monday first,
+ * from the same timeline as Today; a Change row for the workouts, their times, the food and study, each opening that
+ * area's full pages (Fine-tune); then Start.
+ */
 function LastLook(): ReactNode {
   const [err, setErr] = useState<string | null>(null),
-    // The coming week from the same timeline as Today (Fable's review M6): cardio, walks and study, not only the
-    // weekly blocks; and Your Monday (S9) in Welcome's card.
     mon = lookMonday(),
-    wk = weekLook(mon),
-    drawn = Object.values(wk.schedule).some((l) => l.some((b) => !!b.e)),
-    rows = dayRows(mon);
+    areas = F.flowAreas(),
+    lifts = cfg().settings.lifts > 0,
+    times = timesLine();
   return (
     <section className="about flowstep" aria-labelledby="fl-h">
       <h1 id="fl-h" tabIndex={-1}>
-        Your plan
+        Your first week
       </h1>
-      <Progress p={progressOf('plan', null)} />
-      {drawn ? (
-        <WeekGrid
-          schedule={wk.schedule}
-          text={wk.text}
-          {...(wk.cardio ? { train: wk.walk ? 'Training, cardio and walks' : 'Training and cardio' } : {})}
-        />
-      ) : null}
-      {rows.length ? <DayCard title={`Your ${dayFull(1)}`} rows={rows} className="lastday" /> : null}
-      <div className="list group">
-        {F.flowAreas().map((a) => (
-          <button key={a} type="button" className="row rowb" onClick={() => F.openArea(a)}>
-            <span className="lbl">
-              <span className="what">{NAME[a]}</span>
-              <small>{summary(a)}</small>
-            </span>
-            <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M9 5l7 7-7 7" />
-            </svg>
-          </button>
+      <p className="m0 muted qlead">Everything here can be changed later.</p>
+      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+      <ul className="group fweek" role="list" aria-label="Your first week">
+        {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+          <WeekDay key={i} date={addD(mon, i)} />
         ))}
+      </ul>
+      <div className="list group">
+        {areas.includes('exercise') ? (
+          <ChangeRow what="Workouts" line={summary('exercise')} open={() => F.openArea('exercise', 'gym-split')} />
+        ) : null}
+        {areas.includes('exercise') && lifts && times ? (
+          <ChangeRow what="Times" line={times} open={() => F.openArea('exercise', 'gym-days')} />
+        ) : null}
+        {areas.includes('diet') ? (
+          <ChangeRow what="Food" line={summary('diet')} open={() => F.openArea('diet')} />
+        ) : null}
+        {areas.includes('study') ? (
+          <ChangeRow what="Study" line={summary('study')} open={() => F.openArea('study')} />
+        ) : null}
       </div>
       {/* C15 (Fable's Q3): Train for something stays out of set-up; one link, opened after Today. */}
-      {F.flowAreas().includes('exercise') ? (
+      {areas.includes('exercise') ? (
         <button type="button" className="btn text sm self-start lastlink" onClick={F.trainForEvent}>
           Training for an event?
         </button>
@@ -183,54 +235,9 @@ function LastLook(): ReactNode {
         </div>
       ) : null}
       <button type="button" className="btn" onClick={F.finishFlow}>
-        Go to Today
+        Start
       </button>
     </section>
-  );
-}
-
-/** A number with minus and plus (44px each), for a suggested amount the person can change. */
-function Stepper(p: {
-  label: string;
-  value: number;
-  step: number;
-  min: number;
-  max: number;
-  show?: (n: number) => string;
-  onChange: (n: number) => void;
-}): ReactNode {
-  const show = p.show ?? ((n: number) => n.toLocaleString('en-GB')),
-    // An id without spaces: aria-labelledby reads a space as a list of ids.
-    lab = useId();
-  return (
-    <div className="f stepper">
-      <span className="flab" id={lab}>
-        {p.label}
-      </span>
-      <div className="stepbtns" role="group" aria-labelledby={lab}>
-        <button
-          type="button"
-          className="iconbtn"
-          aria-label={`Fewer, ${p.label.toLowerCase()}`}
-          disabled={p.value - p.step < p.min}
-          onClick={() => p.onChange(Math.max(p.min, p.value - p.step))}
-        >
-          <Minus />
-        </button>
-        <output className="num" aria-live="polite">
-          {show(p.value)}
-        </output>
-        <button
-          type="button"
-          className="iconbtn"
-          aria-label={`More, ${p.label.toLowerCase()}`}
-          disabled={p.value + p.step > p.max}
-          onClick={() => p.onChange(Math.min(p.max, p.value + p.step))}
-        >
-          <Plus />
-        </button>
-      </div>
-    </div>
   );
 }
 
@@ -269,7 +276,6 @@ function HabitsStep(): ReactNode {
           Habits
         </h1>
       </div>
-      <Progress p={progressOf('habits', null)} />
       <p className="m0">
         Anything you’d like to do most days? One to three is a good start. You can add more any time.
       </p>

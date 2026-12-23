@@ -1929,3 +1929,26 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* Race plans 6b: Train for something's grouped "What for" (Run, Ride, Pool swim) and a hard session's steps. */
 .whatfor .wfhead{padding:var(--s3) 0 var(--s1)}
 .hardsteps{display:flex;flex-direction:column;gap:2px}
+/* The slim set-up (23 Dec): Your first week's days, and Your profile's photo on Friends. */
+.fweek{list-style:none;margin:0;padding:0 var(--s4)}
+.fwday{display:grid;grid-template-columns:44px 1fr;gap:var(--s2);align-items:center;min-height:46px;padding:var(--s2) 0}
+.fwday + .fwday{border-top:.5px solid var(--line)}
+.fwd{font-size:var(--t-sub);color:var(--ink2);font-weight:600}
+.fwrows{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fwrow{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s2)}
+.fwrow > span{min-width:0;overflow-wrap:anywhere}
+.fwrow i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c, var(--accent));margin-right:6px;vertical-align:1px}
+.fwrow small{color:var(--ink2);flex:none}
+.fwrest{color:var(--ink2)}
+.spwhyline{color:var(--ink2)}
+.spwhyline b{color:var(--ink)}
+.profpic{display:flex;flex-direction:column;align-items:center;gap:var(--s1)}
+.profav{position:relative;display:inline-grid;cursor:pointer;border-radius:50%}
+.profav input{position:absolute;width:1px;height:1px;opacity:0}
+.profav:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+.profav .av canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}
+.profav .cam{position:absolute;right:-2px;bottom:-2px;width:32px;height:32px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;border:2px solid var(--surface)}
+.profav .cam svg{width:18px;height:18px}
+.profpic .textbtn{color:var(--accent);font-weight:600}
+.uname small.ok{color:var(--good)}
+.uname small.err{color:var(--bad)}

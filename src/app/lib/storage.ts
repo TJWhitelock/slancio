@@ -54,6 +54,9 @@ export const MYPIC = `${LS}mypic`;
 /** Set-up answers not yet saved (owner, 19 Dec): `{v:1, exercise: {...}}`, so closing the app part-way through a
  *  set-up step keeps them. On this phone only, never synced; gone once the area is saved or dropped, or set-up ends. */
 export const SETUP_DRAFT = `${LS}setupdraft`;
+/** The slim first run (23 Dec): '1' while this phone's first run shows the short pages (lib/flow.ts quickNow). On this
+ *  phone only, never synced; gone when the set-up flow ends. */
+export const SETUP_QUICK = `${LS}setupquick`;
 /** The recipe page while cooking (UX review, 23 Dec): the ingredients ticked and the method's step, per recipe, for
  *  today only (lib/recipepage.ts). On this phone only, never synced. */
 export const COOK = `${LS}cook`;
@@ -80,6 +83,7 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   HELD,
   MYPIC,
   SETUP_DRAFT,
+  SETUP_QUICK,
   COOK,
   RECENT,
 ]);

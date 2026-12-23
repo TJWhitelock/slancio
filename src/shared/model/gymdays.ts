@@ -360,6 +360,57 @@ export function placeGym(
   if (soft) return out(soft, soft === turns[0] ? 'none' : 'rotated');
   return out(start, 'none');
 }
+/**
+ * The slim set-up (23 Dec): the gym days picked from the days someone could train, `n` of them, by the same rules as
+ * placeGym (judge: never legs the day before a key day or on it; with "No hard session the day before legs" on, never
+ * the day after a hard one; no legs days in a row; no soft note), then as many of the split's usual days as are free,
+ * then a rest day between gym days where the days allow, then nearer midweek. In session order, starting from the split's usual
+ * order. With fewer days than `n`, all of them.
+ */
+export function placeInDays(
+  legs: readonly boolean[],
+  avail: readonly number[],
+  usual: readonly number[],
+  keys: readonly KeyDay[],
+  afterHard = false,
+): number[] {
+  const free = [...new Set(avail)].filter((d) => d >= 0 && d <= 6),
+    n = legs.length;
+  if (!n || !free.length) return [];
+  if (free.length <= n) return inSessionOrder(free, usual);
+  const pick = (set: number[]): { days: number[]; cost: number } => {
+      let best: { days: number[]; cost: number } | null = null;
+      for (const r of rotations(inSessionOrder(set, usual))) {
+        const j = judge(legs, r, keys, afterHard),
+          inRow = r.filter((d) => r.includes((d + 1) % 7)).length,
+          kept = r.filter((d) => usual.includes(d)).length,
+          cost =
+            (j.hard ? 1e6 : 0) +
+            j.soft.length * 1e4 +
+            j.adj * 1e3 +
+            (r.length - kept) * 100 +
+            inRow * 10 +
+            set.reduce((t, d) => t + Math.abs(monPos(d) - 2), 0) * 0.1;
+        if (!best || cost < best.cost) best = { days: r, cost };
+      }
+      return (best as { days: number[]; cost: number } | null) ?? { days: set, cost: 1e9 };
+    },
+    sets: number[][] = [];
+  const go = (from: number, cur: number[]): void => {
+    if (cur.length === n) {
+      sets.push(cur);
+      return;
+    }
+    for (let i = from; i < free.length; i++) go(i + 1, [...cur, free[i] as number]);
+  };
+  go(0, []);
+  let best: { days: number[]; cost: number } | null = null;
+  for (const s of sets) {
+    const p = pick(s);
+    if (!best || p.cost < best.cost) best = p;
+  }
+  return (best as { days: number[]; cost: number } | null)?.days ?? [];
+}
 /** What still breaks a rule on a layout, or its soft note, in one line. */
 function noteOf(
   j: Judged,
