@@ -532,8 +532,8 @@ test('an existing plan has nothing to set up, and You shows the account until a 
   // Names are set once in About you and only shown in Settings (owner, 16 Dec): an old plan with none sets each once
   // here (readiness R2), and then it is a value to read.
   await page.locator('#app').getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Your name Not set' })).toBeVisible();
-  await page.getByRole('button', { name: 'Sex Not set' }).click();
+  await expect(page.getByRole('button', { name: 'Your name, Not set' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sex, Not set' }).click();
   await expect(page.locator('#sheet').getByRole('radio')).toHaveText(['Female', 'Male']);
   await page.locator('#sheet').getByRole('radio', { name: 'Female', exact: true }).click();
   await page.locator('#sheet').getByRole('button', { name: 'Save' }).click();

@@ -329,7 +329,7 @@ test('G review: Eat says when MyFitnessPal totals leave out protein or calories,
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(hero.getByRole('heading', { level: 2 })).toHaveText('Protein not entered');
   await expect(hero.locator('.herobar')).toHaveCount(0);
-  await expect(hero).toContainText('1500 of');
+  await expect(hero).toContainText('1,500 of');
   // ...and with protein only, calories are.
   await page.getByRole('button', { name: 'Change today’s totals' }).click();
   await sheet.getByLabel('Calories', { exact: true }).fill('');
