@@ -69,7 +69,10 @@ test('hours needed and Plan with extra time: the pace sentence, and three equal 
   await expect(plans).not.toContainText('on pace for');
   await openSettings(page);
   await page.getByRole('button', { name: /^Study, / }).tap();
-  await page.getByRole('button', { name: /^Exam / }).first().tap();
+  await page
+    .getByRole('button', { name: /^Exam / })
+    .first()
+    .tap();
   await expect(sheet(page).getByLabel('Hours needed')).toHaveAttribute('placeholder', 'Not sure');
   await expect(sheet(page)).not.toContainText('Plan with extra time');
   await sheet(page).getByLabel('Hours needed').fill('30');
@@ -84,8 +87,14 @@ test('hours needed and Plan with extra time: the pace sentence, and three equal 
   // 30 h with +25% doesn't fit.
   await openSettings(page);
   await page.getByRole('button', { name: /^Study, / }).tap();
-  await page.getByRole('button', { name: /^Exam / }).first().tap();
-  await sheet(page).getByRole('radiogroup', { name: 'Plan with extra time' }).getByRole('radio', { name: '+25%' }).tap();
+  await page
+    .getByRole('button', { name: /^Exam / })
+    .first()
+    .tap();
+  await sheet(page)
+    .getByRole('radiogroup', { name: 'Plan with extra time' })
+    .getByRole('radio', { name: '+25%' })
+    .tap();
   await sheet(page).getByRole('button', { name: 'Save', exact: true }).tap();
   await toTab(page, 'Study');
   const opts = plans.getByRole('group', { name: /^Options for / });
@@ -103,10 +112,11 @@ test('a type on a logged session, and a practice paper in a plain list', async (
   const page = await open(browser, baseURL, 'studypapers@example.com', lastWeek(2, 12, 0));
   await toTab(page, 'Study');
   await page.locator('#app .topbar').getByRole('button', { name: 'Log time' }).tap();
-  await sheet(page).getByRole('radiogroup', { name: 'Minutes studied' }).getByRole('radio', { name: '30 min', exact: true }).tap();
   await sheet(page)
-    .getByRole('button', { name: /^Type/ })
+    .getByRole('radiogroup', { name: 'Minutes studied' })
+    .getByRole('radio', { name: '30 min', exact: true })
     .tap();
+  await sheet(page).getByRole('button', { name: /^Type/ }).tap();
   await sheet(page).getByRole('radio', { name: 'Questions' }).tap();
   await sheet(page).getByRole('button', { name: 'Log', exact: true }).tap();
   await expect(sheet(page)).toHaveCount(0);
@@ -138,7 +148,10 @@ test('a plan’s topics: added on its sheet, named on a session, and its review 
   const page = await open(browser, baseURL, 'studytopics@example.com', lastWeek(2, 12, 0));
   await toTab(page, 'Study');
   const plans = page.getByRole('region', { name: 'Plans', exact: true });
-  await plans.getByRole('button', { name: /edit plan$/ }).first().tap();
+  await plans
+    .getByRole('button', { name: /edit plan$/ })
+    .first()
+    .tap();
   await sheet(page).getByLabel('New topic').fill('Topic A');
   await sheet(page).getByRole('button', { name: 'Add', exact: true }).tap();
   await expect(sheet(page).getByRole('button', { name: 'Remove Topic A' })).toBeVisible();
