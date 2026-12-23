@@ -10,7 +10,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { hardSteps } from '../../src/app/lib/cardiowords.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
-import { cardioWanted, NO_GATES } from '../../src/app/lib/health.ts';
 import { isLegLift, legsOutLine } from '../../src/app/lib/plan.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { type CardioPlan, defaultCardio, weekPlan } from '../../src/shared/model/cardio.ts';
@@ -276,38 +275,16 @@ describe('a session ticked off on a ride or swim plan: its own word for Strava',
   });
 });
 
-describe('the no-running gate (6 to 12 weeks after the birth)', () => {
-  const plan = (dist: Goal['dist']): CardioPlan => ({
-    ...defaultCardio(T),
-    own: true,
-    goal: { dist, date: addD(T, 90), days: [2, 4, 6], longDay: 6, from: 90, start: wkStart(T) },
-  });
-  it('takes away a running goal only: a ride or swim goal stays', () => {
-    const g = { ...NO_GATES, noRun: addD(T, 30) };
-    expect(cardioWanted(plan('half'), g)?.goal).toBeUndefined();
-    expect(cardioWanted(plan('ride100'), g)).toBeNull();
-    expect(cardioWanted({ ...plan('swim1500'), goal: { ...plan('swim1500').goal, from: 800 } as Goal }, g)).toBeNull();
-    // A stop still takes every goal.
-    expect(cardioWanted(plan('ride100'), { ...NO_GATES, stop: true })?.goal).toBeUndefined();
-  });
-  it('Train for something offers no run while the gate is on, from the answers and the clock; after it, runs again', () => {
-    // A birth said "6 to 12 weeks ago" a week before T: no runs until five weeks after T.
-    const sheetOn = (d: string): string => {
-      pin(d);
-      setDocs({}, (c) => {
-        c.settings.sex = 'female';
-        c.settings.health = { v: 1, baby: 'had', ago: 'w6', agoOn: addD(T, -7) };
-      });
-      return text(html('GoalSheet'));
-    };
-    const during = sheetOn(T);
-    for (const w of ['5k', '10k', 'Half marathon', 'Marathon']) expect(during).not.toContain(w);
-    expect(during).toContain('100 km ride');
-    expect(during).toContain('1500 m swim');
-    // The day before the gate ends, still none; on that day the Run choices are back.
-    expect(sheetOn(addD(T, 34))).not.toContain('Half marathon');
-    const after = sheetOn(addD(T, 35));
-    for (const w of ['5k', '10k', 'Half marathon', 'Marathon', '100 km ride']) expect(after).toContain(w);
+describe('Train for something offers every distance (the health answers went, 22 Dec)', () => {
+  it('runs too, whatever answers were stored before', () => {
+    pin(T);
+    setDocs({}, (c) => {
+      c.settings.sex = 'female';
+      c.settings.health = { v: 1, baby: 'had', ago: 'w6', agoOn: addD(T, -7) };
+    });
+    const sheet = text(html('GoalSheet'));
+    for (const w of ['5k', '10k', 'Half marathon', 'Marathon', '100 km ride', '1500 m swim'])
+      expect(sheet).toContain(w);
   });
 });
 

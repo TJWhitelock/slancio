@@ -171,9 +171,9 @@ describe('the screens', () => {
     const h = await draw('about.tsx', 'AboutYou', { onBack: () => {} });
     for (const x of ['About you', 'First name', 'Last name (optional)', 'Username and photo, for Friends'])
       expect(text(h), x).toContain(x);
-    // Progress (Fable's review M4, 20 Dec): nothing ticked yet, so all four areas and Your health are counted.
+    // Progress (Fable's review M4, 20 Dec): nothing ticked yet, so all four areas are counted.
     expect(h).toContain(
-      'role="progressbar" aria-label="Set-up" aria-valuemin="0" aria-valuemax="8" aria-valuenow="1" aria-valuetext="About you, page 1 of 2. Part 1 of 8."',
+      'role="progressbar" aria-label="Set-up" aria-valuemin="0" aria-valuemax="7" aria-valuenow="1" aria-valuetext="About you, page 1 of 2. Part 1 of 7."',
     );
     // Never dimmed (Fable's review M5, 20 Dec): tapped, it says what is missing.
     expect(h).toMatch(/<button type="button" class="btn">Next</);

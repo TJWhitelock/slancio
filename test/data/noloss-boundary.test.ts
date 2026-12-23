@@ -1,8 +1,8 @@
-// Health answers (20 Dec): nothing that judges a day may read them. What they change reaches a day only through the
-// existing dated setters, from the day they are saved; so the past never changes when an answer does. This test walks
-// the imports of every module that judges days (dated.ts, the plan's history, the dated change, stats, progress, the
-// share card's counts) and fails if any of them imports the gates (app/lib/health.ts) or their words, or reads the
-// answers themselves (only the data's cleaning, in validate.ts, may touch them).
+// Nothing that judges a day reads the stored health answers (gone from the app on 22 Dec, carried until erased) or
+// "no loss target" (app/lib/noloss.ts): a protection on what is offered and typed from today, never on days gone by.
+// This test walks the imports of every module that judges days (dated.ts, the plan's history, the dated change,
+// stats, progress, the share card's counts) and fails if any of them imports noloss.ts, or reads the answers (only
+// the data's cleaning, merging and carrying touch them).
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,8 +42,8 @@ describe('nothing dated reads the health answers', () => {
     expect(files).toContain('src/shared/model/validate.ts');
     expect(files.length).toBeGreaterThan(40);
   });
-  it('imports neither the gates nor their words', () => {
-    expect(files.filter((f) => /app\/lib\/health(words)?\.ts$/.test(f))).toEqual([]);
+  it('does not import "no loss target"', () => {
+    expect(files.filter((f) => /app\/lib\/noloss\.ts$/.test(f))).toEqual([]);
   });
   it('reads no answer: only the cleaning touches them', () => {
     const readers = files.filter(

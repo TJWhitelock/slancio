@@ -35,7 +35,6 @@ async function fresh(areas: Partial<FirstRun['areas']>): Promise<void> {
       makePic: async () => null,
     }),
   ).toBe(true);
-  F.skipHealth();
 }
 
 describe('a one-question page’s answers: 180 ms on, once, and never after the page has gone', () => {

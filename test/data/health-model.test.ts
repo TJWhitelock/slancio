@@ -1,7 +1,7 @@
-// "Your health" answers (backlog C1–C4, owner, 20 Dec): the data, its cleaning and where it may go. Not dated (no
-// history of answers); private (never in a share card, CSV, calendar or reminder
-// schedule); carried for older apps; merged so a phone that never had answers takes the other device's.
-import { readFileSync } from 'node:fs';
+// "Your health" answers (20 Dec; gone from the app on 22 Dec, carried until they are erased in a later release): the
+// data, its cleaning and where it may go. Not dated (no history of answers); private (never in a share card, CSV,
+// calendar or reminder schedule); carried for older apps; merged so a phone that never had answers takes the other
+// device's.
 import { describe, expect, it } from 'vitest';
 import { dated } from '../../src/app/lib/changes/dated.ts';
 import { cfg, _setDocsForTest, allDocs } from '../../src/app/lib/docs.ts';
@@ -130,10 +130,6 @@ describe('private', () => {
     });
     expect(outputs()).toBe(without);
     expect(outputs()).not.toMatch(/health|pregnan|eat"/i);
-  });
-  it('the Privacy page lists it', () => {
-    const src = readFileSync(new URL('../../src/app/views/settings/privacy.tsx', import.meta.url), 'utf8');
-    expect(src).toMatch(/health answers/i);
   });
   it('the account’s own copy keeps them (it is everything, for the person)', () => {
     useDocs({}, (c) => {

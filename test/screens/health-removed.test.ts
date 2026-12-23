@@ -15,7 +15,7 @@ import { liftDue, liftGates } from '../../src/app/lib/lift.ts';
 import * as P from '../../src/app/lib/pages.ts';
 import { PAGES } from '../../src/app/lib/ui.ts';
 import { carrySave } from '../../src/shared/model/carry.ts';
-import { defaultCardio } from '../../src/shared/model/cardio.ts';
+import { defaultCardio, weekPlan } from '../../src/shared/model/cardio.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
 import { exerciseOf, exerciseOn } from '../../src/shared/model/exerciseplan.ts';
 import { defaultGoals } from '../../src/shared/model/goals.ts';
@@ -34,15 +34,22 @@ function files(dir: string): string[] {
   });
 }
 const SRC = files(APP).map((f) => ({ f: f.slice(ROOT.length + 1), s: readFileSync(f, 'utf8') }));
+/** The code without its comments: what can reach the screen. */
+const CODE = SRC.map(({ f, s }) => ({
+  f,
+  s: s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1'),
+}));
 /** Answers that used to stop training, hold the targets, hide tracking and add calories. */
 const EVERY: Health = { v: 1, chest: true, told: true, cond: true, meds: true, hyper: true, eat: 'now' };
 const PREGNANT: Health = { v: 1, baby: 'pregnant', limit: true, due: '2027-03' };
-const her = (h?: Health, born = '1996-03') => (c: Cfg) => {
-  Object.assign(c, { goals: defaultGoals() });
-  c.settings.sex = 'female';
-  c.settings.born = born;
-  if (h) c.settings.health = h;
-};
+const her =
+  (h?: Health, born = '1996-03') =>
+  (c: Cfg) => {
+    Object.assign(c, { goals: defaultGoals() });
+    c.settings.sex = 'female';
+    c.settings.born = born;
+    if (h) c.settings.health = h;
+  };
 
 describe('nothing asks about health', () => {
   it('the step, the Settings page, the gates and their words are gone', () => {
@@ -61,7 +68,7 @@ describe('nothing asks about health', () => {
   it('none of the questions, or the lines about them, is left in the app', () => {
     const asks =
       /Your health|Health answers|Have you been told|pregnan|breastfeed|had a baby|Hypermobility|ME\/CFS|about eating|chest pain|Stop just short of locking out|Due month/i;
-    const left = SRC.filter(({ s }) => asks.test(s)).map(({ f }) => `${f}: ${s.match(asks)?.[0]}`);
+    const left = CODE.filter(({ s }) => asks.test(s)).map(({ f, s }) => `${f}: ${s.match(asks)?.[0]}`);
     expect(left).toEqual([]);
   });
   it('Settings has no Health answers page', () => {
@@ -82,11 +89,15 @@ describe('the first run', () => {
       areas: { exercise: true, diet: true, study: false, planner: false },
       pic: null,
     };
-    const deps = { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null };
+    const deps = {
+      saveProfile: async () => true as const,
+      savePic: async () => true as const,
+      makePic: async () => null,
+    };
     expect(await finishFirstRun(run, false, deps)).toBe(true);
     expect(F.flowView()).toBe('exercise');
     const all = { exercise: true, diet: true, study: true, planner: true };
-    expect(P.aboutProgress(all).parts).toBe(7 - 1);
+    expect(P.aboutProgress(all).parts).toBe(7);
     expect(P.partsOf(['exercise', 'diet']).map((p) => p.name)).toEqual([
       'About you',
       'Exercise',
@@ -135,7 +146,8 @@ describe('answers stored before change nothing', () => {
       expect(pages).toContain('gym-level');
       // Lose fat is offered and worked out, with nothing added for the answers.
       expect(F.calcResult(calc)).not.toBeNull();
-      const without = (useDocs({}, her()), F.calcResult(calc));
+      useDocs({}, her());
+      const without = F.calcResult(calc);
       useDocs({}, her(h));
       expect(F.calcResult(calc)).toEqual(without);
       // A typed 1,300 is the person's to choose (asked once), not refused.
@@ -179,18 +191,20 @@ describe('the gates lift from today', () => {
   it('nothing hard suggested (set by an answer before) goes from today; the days gone by keep it', () => {
     useDocs({ [MON]: { t: {} } as never }, her(EVERY));
     expect(ex.saveCardio({ ...defaultCardio(MON), perWeek: 4, easyOnly: true }, MON).ok).toBe(true);
-    expect(liftDue(today())).toBe(true);
+    expect(liftDue()).toBe(true);
     liftGates(today());
     expect(exerciseOf(cfg()).plan?.cardio?.easyOnly).toBeUndefined();
     expect(exerciseOn(cfg(), MON)?.cardio?.easyOnly).toBe(true);
-    expect(liftDue(today())).toBe(false);
+    expect(liftDue()).toBe(false);
+    // A week gone by with it still plans nothing hard.
+    expect(weekPlan({ plan: { ...defaultCardio(MON), perWeek: 4, easyOnly: true }, date: MON }).hard).toBe(0);
   });
   it('a calorie target with calories added for an answer keeps its number', () => {
     useDocs({}, (c) => {
       her({ v: 1, baby: 'had', ago: 'o12', agoOn: addD(today(), -100), feed: true, added: 330 })(c);
       c.settings.kcal = 2330;
     });
-    expect(liftDue(today())).toBe(false);
+    expect(liftDue()).toBe(false);
     liftGates(today());
     expect(cfg().settings.kcal).toBe(2330);
   });

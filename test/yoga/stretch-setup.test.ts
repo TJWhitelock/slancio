@@ -69,7 +69,7 @@ const gym = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({
   split: 'ppl3',
   ...p,
 });
-const ctx = { stop: false, noRun: false, planner: false };
+const ctx = { planner: false };
 
 describe('the set-up page', () => {
   it('is the Exercise flow’s last page, asked once the sessions are known, and only with gym or cardio', () => {
@@ -81,8 +81,6 @@ describe('the set-up page', () => {
     expect(pagesOf('exercise', gym(), ctx).at(-1)?.key).toBe('ex-stretch');
     expect(pagesOf('exercise', { ...F.exDraft(), cardio: 'yes' }, ctx).at(-1)?.key).toBe('ex-stretch');
     expect(pagesOf('exercise', F.exDraft(), ctx).map((x) => x.key)).not.toContain('ex-stretch');
-    // A health stop: your own cardio week only, on one page.
-    expect(pagesOf('exercise', gym(), { ...ctx, stop: true }).map((x) => x.key)).toEqual(['ex-own']);
   });
   it('needs no answer: nothing selected is no step', () => {
     const p = registryOf('exercise').find((x) => x.key === 'ex-stretch');

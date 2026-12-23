@@ -10,7 +10,6 @@ import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { areaGaps, pagesOf, problemOf } from '../../src/app/lib/pages.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
-import { saveHealth } from '../../src/app/lib/health.ts';
 import { useDocs as docs } from '../fixtures.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 
@@ -36,7 +35,6 @@ async function fresh(areas: FirstRun['areas'] = ALL): Promise<void> {
       makePic: async () => null,
     }),
   ).toBe(true);
-  F.skipHealth();
 }
 /** The flow's screen for an area at a page, as markup. */
 function at(area: 'exercise' | 'diet' | 'planner', page: string, d: unknown): string {
@@ -87,11 +85,6 @@ describe('6: the gym, a page a question', () => {
     expect(problemOf('exercise', { ...ready(), gymTime: '' })).toBe('Choose your gym time');
     await fresh({ exercise: true, study: false, diet: false, planner: false });
     expect(problemOf('exercise', { ...ready(), gymTime: '' })).toBeNull();
-  });
-  it('a health stop: your own week, one page', () => {
-    saveHealth({ v: 1, eat: 'now' }, { kcal: false, weigh: false, body: false, goUp: false, loss: false });
-    expect(pagesOf('exercise', ready()).map((p) => p.key)).toEqual(['ex-own']);
-    expect(problemOf('exercise', ready())).toBe('Add a cardio session');
   });
   it('a one-question page: its answers as buttons named by the question, no Next until it holds an answer', () => {
     F.flowView();

@@ -40,7 +40,6 @@ async function fresh(): Promise<void> {
       makePic: async () => null,
     }),
   ).toBe(true);
-  F.skipHealth();
 }
 const text = (d: Partial<F.ExDraft>, page: string): string => {
   F.keepDraft('exercise', { ...F.exDraft(), ...d } as never);
