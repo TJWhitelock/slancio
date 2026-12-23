@@ -92,7 +92,9 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
     [chosen, setChosen] = useState<number[]>(WEEK.filter((d) => (start.days[d] ?? 0) > 0)),
     // Different minutes on different days: each day's own box.
     [perDay, setPerDay] = useState(on.some((m) => m !== on[0])),
-    [days, setDays] = useState<number[]>([...start.days]);
+    [days, setDays] = useState<number[]>([...start.days]),
+    // A topic typed and not yet added: Save adds it too (review), so it is never lost.
+    [topic, setTopic] = useState('');
   if (id && !was)
     return (
       <SheetPage title="Study plan" done>
@@ -107,6 +109,10 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
         return;
       }
       const f = { name, target, shade, ...(daily ? { days: dayMins } : { week: Math.round(hours * 60) }) };
+      if (was && topic.trim()) {
+        if (!A.addTopic(was.id, topic)) return;
+        setTopic('');
+      }
       if (was) A.editStudyPlan(was.id, f);
       else A.addStudyPlan(f);
     };
@@ -187,7 +193,7 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
           </p>
         ))}
       </div>
-      {was ? <TopicsField planId={was.id} /> : null}
+      {was ? <TopicsField planId={was.id} name={topic} setName={setTopic} /> : null}
       {was ? (
         <>
           {/* Ranked list 7 (17 Dec): a pause in place of removing it; its exams and history stay. */}
@@ -208,9 +214,9 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
 
 /** A plan's topics (study round two, AR 44): added here at once, removed with Undo. A session can name one, and the
  *  plan card says when each is next up for review. */
-function TopicsField({ planId }: { planId: string }): ReactNode {
-  const list = cfg().settings.topics?.[planId] ?? [],
-    [name, setName] = useState('');
+function TopicsField(p: { planId: string; name: string; setName: (v: string) => void }): ReactNode {
+  const { planId, name, setName } = p,
+    list = cfg().settings.topics?.[planId] ?? [];
   return (
     <div className="f topics" role="group" aria-labelledby="sp-topics">
       <span id="sp-topics">Topics</span>
@@ -259,7 +265,9 @@ function examNow(): { plan: string | null; id: string | null } {
  * One exam of a study plan: its name (optional: an unnamed exam goes by its plan's name) and date. A new exam picks its
  * plan when there are several. Clearing the date of an exam, or Remove, takes it away.
  */
-export function StudyExamSheet(p: { plan: string | null; id: string | null } | { legacy: true }): ReactNode {
+export function StudyExamSheet(
+  p: { plan: string | null; id: string | null; date?: true } | { legacy: true },
+): ReactNode {
   const at = 'legacy' in p ? examNow() : p,
     plans = studyPlans(),
     [planId, setPlan] = useState(at.plan ?? plans[0]?.id ?? ''),
@@ -316,6 +324,8 @@ export function StudyExamSheet(p: { plan: string | null; id: string | null } | {
         {...limits}
         // An exam gone by can still be corrected or removed: its own date stays pickable.
         min={date ? earlier(limits.min, date) : limits.min}
+        // Study's "A later sitting" opens straight on the date.
+        startOpen={'date' in p && !!p.date}
       />
       {full ? <small>Up to {MAX_EXAMS} exams a plan.</small> : null}
       {name.trim() ? null : <small>Left without a name, it goes by the plan’s.</small>}

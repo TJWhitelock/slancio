@@ -72,6 +72,12 @@ const OLD_LOOKS: Record<string, Look> = { festive: 'berry', festiveDark: 'night'
 
 /** A study subject: text only, trimmed, at most 40 characters ('' if none). */
 const cleanSub = (v: unknown): string => (typeof v === 'string' ? cleanText(v, 40).trim() : '');
+/** A study session's topics (study round two): names, each once, at most 10; one name on its own is read as a list. */
+const cleanTopicList = (v: unknown): string[] =>
+  (Array.isArray(v) ? v.slice(0, 20) : [v])
+    .map(cleanSub)
+    .filter((x, i, a) => x && a.indexOf(x) === i)
+    .slice(0, 10);
 export const cleanText = (v: unknown, n = 120): string =>
   (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '')
     // biome-ignore lint/suspicious/noControlCharactersInRegex: removing control characters is the point of this line
@@ -668,8 +674,8 @@ export function cleanDay(raw: unknown): Day {
       if (ts && te) Object.assign(o.t[k], { s: ts, e: te });
       // Study round two: what kind of study it was.
       if (o.t[k].k === 'study' && isStudyType(x.ty)) o.t[k].ty = x.ty;
-      const tp = cleanSub(x.tp);
-      if (o.t[k].k === 'study' && tp) o.t[k].tp = tp;
+      const tp = cleanTopicList(x.tp);
+      if (o.t[k].k === 'study' && tp.length) o.t[k].tp = tp;
     }
   }
   const ml = asObject(r.meals);
@@ -721,8 +727,8 @@ export function cleanDay(raw: unknown): Day {
       const p = cleanId(x.p);
       if (p && q.kind === 'study') q.p = p;
       if (q.kind === 'study' && isStudyType(x.ty)) q.ty = x.ty;
-      const tp = cleanSub(x.tp);
-      if (q.kind === 'study' && tp) q.tp = tp;
+      const tp = cleanTopicList(x.tp);
+      if (q.kind === 'study' && tp.length) q.tp = tp;
       return q;
     });
   }

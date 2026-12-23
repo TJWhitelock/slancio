@@ -142,7 +142,7 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
       sub = ses.sub || was?.sub,
       plan = p ?? was?.p,
       ty = ses.ty ?? was?.ty,
-      tp = ses.tp ?? was?.tp;
+      tp = withTopic(was?.tp, ses.tp);
     if (fresh)
       t[w.id] = {
         m,
@@ -153,7 +153,7 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
         s: ses.s,
         e: ses.e,
         ...(ses.ty ? { ty: ses.ty } : {}),
-        ...(ses.tp ? { tp: ses.tp } : {}),
+        ...(ses.tp ? { tp: [ses.tp] } : {}),
       };
     else if (timed && was?.s && was.e) {
       const [s, e] = widen(was.s, was.e, ses.s, ses.e),
@@ -168,7 +168,7 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
         s,
         e,
         ...(ty ? { ty } : {}),
-        ...(tp ? { tp } : {}),
+        ...(tp.length ? { tp } : {}),
       };
     } else if (was) {
       // A plain tick (the window, no times): never more than the window and the session together span, so the same
@@ -182,7 +182,7 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
         ...(sub ? { sub } : {}),
         ...(plan ? { p: plan } : {}),
         ...(ty ? { ty } : {}),
-        ...(tp ? { tp } : {}),
+        ...(tp.length ? { tp } : {}),
       };
     }
     return { day, to: 'block', id: w.id };
@@ -206,7 +206,8 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
     if (ses.sub) x.sub = ses.sub;
     if (p) x.p = p;
     if (ses.ty) x.ty = ses.ty;
-    if (ses.tp) x.tp = ses.tp;
+    const tps = withTopic(x.tp, ses.tp);
+    if (tps.length) x.tp = tps;
     return { day, to: 'extra', id: x.id };
   }
   if ((day.extra ?? []).length >= MAX_EXTRA) return null;
@@ -222,10 +223,14 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
     ...(ses.sub ? { sub: ses.sub } : {}),
     ...(p ? { p } : {}),
     ...(ses.ty ? { ty: ses.ty } : {}),
-    ...(ses.tp ? { tp: ses.tp } : {}),
+    ...(ses.tp ? { tp: [ses.tp] } : {}),
   });
   return { day, to: 'session', id };
 }
+
+/** A block's or study's topics with one more session's (each once, in order): a second topic keeps the first. */
+const withTopic = (had: readonly string[] | undefined, tp: string | undefined): string[] =>
+  [...(had ?? []), ...(tp ? [tp] : [])].filter((x, i, a) => a.indexOf(x) === i).slice(0, 10);
 
 /* ----- words ----- */
 /** A range of times, "18:00–20:00". */

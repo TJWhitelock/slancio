@@ -383,9 +383,10 @@ export interface Extra {
   sub?: string;
   /** For study (Phase L5): the study plan it counts for. None: the day's first plan. */
   p?: string;
-  /** Study round two (format 34): what kind of study it was, and its plan's topic, if said. */
+  /** Study round two (format 34): what kind of study it was, and its plan's topics, if said (each session there adds
+   *  its own, so a second topic never replaces the first). */
   ty?: StudyType;
-  tp?: string;
+  tp?: string[];
 }
 export interface SetLog {
   w?: number | null;
@@ -450,9 +451,10 @@ export interface Tick {
   p?: string;
   s?: string;
   e?: string;
-  /** Study round two (format 34): what kind of study it was, and its plan's topic, if said. */
+  /** Study round two (format 34): what kind of study it was, and its plan's topics, if said (each session there adds
+   *  its own, so a second topic never replaces the first). */
   ty?: StudyType;
-  tp?: string;
+  tp?: string[];
 }
 /** A study session timer that is running: when it started (ms since 1970), the study block it is for, the subject. */
 export interface Run {
