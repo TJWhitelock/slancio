@@ -203,3 +203,33 @@ test('Log it: the bar says what was logged, with Undo; Undo takes it off and bri
   await expect(page.locator('#app .row.meal.done')).toHaveCount(0);
   await page.context().close();
 });
+
+test('the screen stays on while a recipe is open, and is let go on leaving it', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, {
+    user: 'cookrxd@example.com',
+    init: () => {
+      const w = window as unknown as { wl: string[] };
+      w.wl = [];
+      Object.defineProperty(navigator, 'wakeLock', {
+        value: {
+          request: async () => {
+            w.wl.push('on');
+            return { release: async () => void w.wl.push('off') };
+          },
+        },
+      });
+    },
+  });
+  const wl = () => page.evaluate(() => (window as unknown as { wl: string[] }).wl.join(','));
+  await toRecipes(page);
+  expect(await wl()).toBe('');
+  await rows(page).filter({ hasText: 'Test bowl, every unit' }).getByRole('button').click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Test bowl, every unit' })).toBeVisible();
+  await expect.poll(wl).toBe('on');
+  await page.getByRole('button', { name: /^Back to/ }).click();
+  await expect(h1(page, 'Recipes')).toBeVisible();
+  await expect.poll(wl).toBe('on,off');
+  await page.context().close();
+});

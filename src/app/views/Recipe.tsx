@@ -33,6 +33,7 @@ import {
 import { logItOn, logMeals } from '../lib/recipes.ts';
 import { keptRecipe } from '../lib/recipestore.ts';
 import { openSheet, type RecipeView, ui } from '../lib/ui.ts';
+import { holdScreen } from '../lib/wake.ts';
 
 export function RecipePage(): ReactNode {
   const v = ui.recipe,
@@ -96,6 +97,8 @@ function RecipeShown({ d, v }: { d: RecipeData; v: RecipeView }): ReactNode {
     undoBtn = useRef<HTMLButtonElement>(null),
     wasDone = useRef(!!done);
   useEffect(() => () => setRecipeLogged(null), []);
+  // The screen stays on while a recipe is open, as it does in a workout (UX review, 23 Dec).
+  useEffect(() => holdScreen(), []);
   useEffect(() => {
     if (wasDone.current === !!done) return;
     wasDone.current = !!done;
