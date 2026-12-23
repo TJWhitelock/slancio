@@ -99,10 +99,21 @@ test('hours needed and Plan with extra time: the pace sentence, and three equal 
   await toTab(page, 'Study');
   const opts = plans.getByRole('group', { name: /^Options for / });
   await expect(opts).toContainText(/38 h needed for /);
-  for (const n of ['More hours a week', 'Fewer hours', 'A later sitting'])
-    await expect(opts.getByRole('button', { name: n })).toHaveClass('btn sm tonal');
-  await opts.getByRole('button', { name: 'Fewer hours' }).tap();
+  // Equal: the same look and the same width, stacked.
+  const widths: number[] = [];
+  for (const n of ['More hours a week', 'Change hours needed', 'A later sitting']) {
+    const b = opts.getByRole('button', { name: n });
+    await expect(b).toHaveClass('btn sm tonal');
+    widths.push(Math.round((await b.boundingBox())?.width ?? 0));
+  }
+  expect(new Set(widths).size).toBe(1);
+  await opts.getByRole('button', { name: 'Change hours needed' }).tap();
   await expect(sheet(page).getByLabel('Hours needed')).toHaveValue('30');
+  await sheet(page).getByRole('button', { name: 'Cancel', exact: true }).tap();
+  await expect(sheet(page)).toHaveCount(0);
+  // A later sitting opens on the exam's date.
+  await opts.getByRole('button', { name: 'A later sitting' }).tap();
+  await expect(sheet(page).getByRole('group', { name: 'Exam date: choose a date' })).toBeVisible();
   await page.screenshot({ path: 'test-results/studyround2-pace.png' });
   await page.context().close();
 });
@@ -157,6 +168,15 @@ test('a plan’s topics: added on its sheet, named on a session, and its review 
   await expect(sheet(page).getByRole('button', { name: 'Remove Topic A' })).toBeVisible();
   const rm = await sheet(page).getByRole('button', { name: 'Remove Topic A' }).boundingBox();
   expect(rm?.height ?? 0).toBeGreaterThanOrEqual(44);
+  // Typed and not added: Save adds it too (review).
+  await sheet(page).getByLabel('New topic').fill('Topic B');
+  await sheet(page).getByRole('button', { name: 'Save', exact: true }).tap();
+  await expect(sheet(page)).toHaveCount(0);
+  await plans
+    .getByRole('button', { name: /edit plan$/ })
+    .first()
+    .tap();
+  await expect(sheet(page).getByRole('button', { name: 'Remove Topic B' })).toBeVisible();
   await sheet(page).getByRole('button', { name: 'Save', exact: true }).tap();
   await page.locator('#app .topbar').getByRole('button', { name: 'Log time' }).tap();
   await sheet(page)
