@@ -15,7 +15,8 @@
 //        50 recipes (with `offset`, a page of 20 from it), how many matched, and how many diet, allergies, the caps
 //        and the filters left out.
 //        Among near-equal fits (rules.ts rank), recipes not in `seen` (codes opened on the phone, at most 50) come
-//        first, then the signed-in person's own stable order, so the same few codes don't always lead (23 Dec).
+//        first, then the signed-in person's own order, the same all week and new each Monday in London, so the same
+//        few codes don't always lead (23 Dec).
 //        "Also leave out" (leaveOut: pork, beef, alcohol, allium; 23 Dec) leaves out a recipe whose tags name a tick,
 //        and one with no tags while any tick is on; counted with allergies. None ticked: nothing changes.
 //        With Moderate protein the sizes are the ones with no protein floor (sizes_nofloor), when the import has them.
@@ -30,6 +31,7 @@
 // Every query binds its values, and the word search escapes LIKE's wildcards.
 import { LEAVE_OUT, type LeaveOut, leaveOutAllows } from '../shared/model/leaveout.ts';
 import { ALLERGENS, type Allergen, type Diet } from '../shared/model/prefs.ts';
+import { wkStart } from '../shared/model/dates.ts';
 import { cleanId } from '../shared/model/validate.ts';
 import { CODE_MAX, MAX_RECIPES } from '../shared/recipes/exportcheck.ts';
 import {
@@ -57,6 +59,7 @@ import { fromSlim, isSlim } from '../shared/recipes/slim.ts';
 import { MEALS, NUTRIENTS, type RecipeRow, type Sizes } from '../shared/recipes/types.ts';
 import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse } from './api.ts';
 import { json } from './headers.ts';
+import { localNow } from './push.ts';
 import { ensureRecipeTables } from './recipesdb.ts';
 
 /** The largest search body. */
@@ -275,6 +278,12 @@ const MODERATE = "(CASE WHEN json_valid(r.summary) THEN json_extract(r.summary, 
  *  its protein floor (owner, 23 Dec 2026). */
 const FUEL = "(CASE WHEN json_valid(r.summary) THEN json_type(r.summary, '$.fuel') END) IS 'text'";
 
+/** Whose order near-equal fits take, and for which week: the signed-in person and this week's Monday in London (the
+ *  ISO week, where the app's days are), so the order holds all week, Back and new searches alike, and changes each
+ *  Monday. */
+export const rankSeed = (user: string, now: number = Date.now()): string =>
+  `${user}\n${wkStart(localNow(new Date(now), 'Europe/London').date)}`;
+
 async function liveId(db: Db): Promise<string | null> {
   return (
     (await db.prepare('SELECT import_id FROM recipe_live WHERE one = 1').bind().first<{ import_id: string | null }>())
@@ -424,8 +433,8 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     }
     items.push({ row, picked, unknown: v === 'unknown' });
   }
-  // Near-equal fits: what wasn't opened first, then this person's own order (rules.ts rank).
-  const ranked = rank(items, s.aim, sw, s.moderateDg, { seed: user, seen: new Set(s.seen) });
+  // Near-equal fits: what wasn't opened first, then this person's own order for this week (rules.ts rank).
+  const ranked = rank(items, s.aim, sw, s.moderateDg, { seed: rankSeed(user), seen: new Set(s.seen) });
   const from = s.offset ?? 0;
   const out = ranked
     .slice(from, from + (s.offset === null ? SEARCH_ROWS : PAGE_ROWS))

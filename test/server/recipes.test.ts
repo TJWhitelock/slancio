@@ -5,14 +5,14 @@
 // here: the import job has its own tests (test/server/recipe-import.test.ts).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkExport, type ExportEntry } from '../../src/shared/recipes/exportcheck.ts';
 import { pickModerate, pickSize, rank } from '../../src/shared/recipes/rules.ts';
 import { MEALS, type RecipeRow, type Sizes } from '../../src/shared/recipes/types.ts';
 import { slimSizes } from '../../src/shared/recipes/slim.ts';
 import { _resetRecipeTablesForTest, RECIPE_COLUMNS, RECIPE_TABLES } from '../../src/worker/recipesdb.ts';
 import { _resetLimitsForTest } from '../../src/worker/api.ts';
-import { likeWord, PAGE_ROWS, SEARCH_MAX_BYTES, SEARCH_ROWS } from '../../src/worker/recipes.ts';
+import { likeWord, PAGE_ROWS, rankSeed, SEARCH_MAX_BYTES, SEARCH_ROWS } from '../../src/worker/recipes.ts';
 import { call, db, sqlite, setUpServerTests, token } from '../harness.ts';
 
 setUpServerTests();
@@ -58,9 +58,16 @@ function seed(id: string, list: { e: ExportEntry; row?: Partial<RecipeRow>; noFl
 }
 const all = (): { e: ExportEntry }[] => ENTRIES.map((e) => ({ e }));
 
+/** The clock, pinned: Wednesday 23 Dec 2026, noon in London (the order of near-equal fits changes each week). */
+const NOW = Date.UTC(2026, 11, 23, 12);
 let alex = '';
 beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
   alex = await token();
+});
+afterAll(() => {
+  vi.useRealTimers();
 });
 beforeEach(() => {
   for (const t of ['recipes', 'recipe_imports']) sqlite.exec(`DELETE FROM ${t}`);
@@ -112,8 +119,8 @@ interface Out {
   left_out: { diet: number; allergens: number; caps: number; filters: number };
 }
 const j = (r: { text: string }): Out => JSON.parse(r.text) as Out;
-/** Ties among near-equal fits: the signed-in person's own order (alex@example.com), nothing opened. */
-const FAIR = { seed: 'alex@example.com', seen: new Set<string>() };
+/** Ties among near-equal fits: the signed-in person's own order this week (alex@example.com), nothing opened. */
+const FAIR = { seed: rankSeed('alex@example.com', NOW), seen: new Set<string>() };
 
 describe('tables', () => {
   it('has the same create statements in schema.sql as the Worker makes on first use', () => {
@@ -624,6 +631,42 @@ describe('search: what it finds', () => {
       headers: { 'X-Slancio-Account': 'sam@example.com' },
     });
     expect(j(sam).rows.map((r) => r.code)).not.toEqual(plain);
+  });
+  it("the person's own order holds all week (Back or a new search keeps it) and changes with London's week", async () => {
+    const many = Array.from({ length: 20 }, (_, i) => ({
+      e: byCode('t-count-01'),
+      row: { code: `t-same-${String(i).padStart(2, '0')}` },
+    }));
+    seed('imp-a', many, true);
+    const dinner = { ...BASIC, aim: { by: 'kcal', value: 400 }, filters: { meal: 'dinner' } };
+    const at = async (t: number) => {
+      vi.setSystemTime(t);
+      try {
+        // A sign-in from that moment (one from the pinned day would have run out).
+        const r = await call('/api/recipes/search', {
+          method: 'POST',
+          jwt: await token(),
+          body: JSON.stringify(dinner),
+        });
+        return j(r).rows.map((x) => x.code);
+      } finally {
+        vi.setSystemTime(NOW);
+      }
+    };
+    const wed = await at(NOW);
+    // Monday 21 Dec 00:00 to Sunday 27 Dec 23:59 in London (GMT in December): the same week, the same order.
+    expect(await at(Date.UTC(2026, 11, 21, 0, 0))).toEqual(wed);
+    expect(await at(Date.UTC(2026, 11, 27, 23, 59))).toEqual(wed);
+    // The next Monday: a new order, the same recipes.
+    const next = await at(Date.UTC(2026, 11, 28, 0, 0));
+    expect(next).not.toEqual(wed);
+    expect([...next].sort()).toEqual([...wed].sort());
+  });
+  it('takes the week in London: in summer it turns at midnight there, an hour before midnight UTC', () => {
+    // Sunday 27 June 2027, 23:30 UTC is Monday 28 June, 00:30 in London (BST).
+    expect(rankSeed('alex@example.com', Date.UTC(2027, 5, 27, 23, 30))).toBe('alex@example.com\n2027-06-28');
+    expect(rankSeed('alex@example.com', Date.UTC(2027, 5, 27, 22, 30))).toBe('alex@example.com\n2027-06-21');
+    expect(rankSeed('alex@example.com', NOW)).toBe('alex@example.com\n2026-12-21');
   });
   it('takes at most 50 opened codes, each a code, each once', async () => {
     seed('imp-a', all(), true);
