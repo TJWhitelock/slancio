@@ -92,7 +92,25 @@ describe('a good export', () => {
       't-usalt-01',
       't-words-01',
       't-yield-01',
+      't-moddin-01',
+      't-modsnack-01',
     ]);
+  });
+
+  it('takes a moderate-protein recipe: no protein floor (0), so its sizes are its sizes with no floor', () => {
+    const res = checkExport(BASE);
+    if (!res.ok) throw new Error(res.problems.join('\n'));
+    const mod = res.recipes.filter((r) => r.row.protein_floor_g === 0);
+    expect(mod.map((r) => [r.code, r.row.meal])).toEqual([
+      ['t-moddin-01', 'dinner'],
+      ['t-modsnack-01', 'snack'],
+    ]);
+    for (const r of mod) {
+      expect(r.sizes.floor_g).toBe(0);
+      expect(r.sizes_nofloor).toEqual(r.sizes);
+    }
+    // Every other made-up recipe keeps a floor.
+    expect(res.recipes.filter((r) => r.row.protein_floor_g !== 0).every((r) => (r.sizes.floor_g ?? 0) > 0)).toBe(true);
   });
 
   it('is at the tool version the TypeScript side implements, with its pack, litre and handful words', () => {

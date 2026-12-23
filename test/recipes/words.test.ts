@@ -72,7 +72,6 @@ describe('reason lines, word for word', () => {
     expect(words.SWITCH_WORDS.lowerSatFat.detail).toBe('Saturated fat: up to 7% of your calories, not 10%.');
     expect(words.SWITCH_WORDS.lessSalt.detail).toBe('Salt: up to 5 g a day across your meals.');
     expect(words.SWITCH_WORDS.moderateProtein.detail).toBe('Protein: 0.8 g per kg of body weight a day.');
-    expect(words.LIST_WORDS.timesNote).toBe('4 times adds a snack.');
     expect(words.FILTER_WORDS.kettleNote).toBe('Both allow a kettle; No-cook a blender too.');
     expect(words.overShareLine('salt')).toBe('Takes salt over your share for this meal.');
     expect(words.overShareLine('satfat')).toBe('Takes saturated fat over your share for this meal.');

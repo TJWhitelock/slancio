@@ -50,7 +50,9 @@ describe('Change programme', () => {
   it('Gym: the row sits lower, for Home workout today, optional', () => {
     docs({});
     const t = text('TrainerQuestions', { a: cleanAnswers({ days: 3 }), set: () => {} });
-    expect(t).toContain('At home, for Home workout today Not set');
+    // Readiness P17: "Kit at home", not "At home, for Home workout today".
+    expect(t).toContain('Kit at home Not set');
+    expect(t).not.toContain('At home, for Home workout today');
     expect(t).not.toContain('What you have at home');
   });
 });
@@ -80,7 +82,12 @@ describe('a change of kit', () => {
     expect(t).toContain(
       'Nothing Resistance bands Pull-up bar Dumbbells Kettlebell Bench Sturdy chair or step Rucksack you can fill',
     );
-    expect(t).toContain('Save');
+    // Save in the header with Cancel, as other sheets (readiness P10), not at the bottom.
+    const h = renderToStaticMarkup(createElement(V.HomeKitSheet as FunctionComponent<Record<string, unknown>>, {}));
+    expect(h).toMatch(
+      /<header class="shead">.*>Cancel<.*<button type="button" class="btn text sm hb save">Save<\/button>.*<\/header>/,
+    );
+    expect(h).not.toContain('class="btn wide"');
   });
   it('Save rebuilds a home plan from the kit, keeps it, and Undo puts it all back', () => {
     homePlan();

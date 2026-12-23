@@ -100,12 +100,12 @@ test('per meal: each meal says its aim, no idea or shuffle; the sheet has the ai
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'aimsa@example.com', 'meal');
   await expect(rows(page)).toHaveCount(4);
-  await expect(rows(page).locator('.what')).toHaveText(['Breakfast', 'Lunch', 'Dinner', 'Snack']);
+  await expect(rows(page).locator('.what')).toHaveText(['Breakfast', 'Lunch', 'Snack', 'Dinner']);
   await expect(rows(page).locator('small')).toHaveText([
     'Aim 500 kcal · 30 g protein',
     'Aim 600 kcal · 36 g protein',
-    'Aim 700 kcal · 42 g protein',
     'Aim 200 kcal · 12 g protein',
+    'Aim 700 kcal · 42 g protein',
   ]);
   await expect(meals(page).getByRole('button', { name: /^Another idea for/ })).toHaveCount(0);
   await expect(meals(page).locator('small.foot')).toHaveText('Aims: your day’s targets split 25 : 30 : 35 : 10.');
@@ -136,20 +136,22 @@ test('per meal: each meal says its aim, no idea or shuffle; the sheet has the ai
   await page.context().close();
 });
 
-test('daily total: the totals row, then a small Aim per meal table of kcal and protein', async ({
+test('daily total: Enter today’s totals, then a small Aim per meal table of kcal and protein', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'aimsb@example.com', 'day');
-  await expect(meals(page)).toContainText('Today’s totals');
+  // The hero's button enters the totals: no second row for it (readiness P5).
+  await expect(page.getByRole('button', { name: 'Enter today’s totals' })).toBeVisible();
+  await expect(meals(page)).not.toContainText('Today’s totals');
   const t = page.getByRole('table', { name: 'Aim per meal' });
   await expect(t.locator('thead th')).toHaveText(['kcal', 'Protein']);
   await expect(t.locator('tbody tr')).toHaveText([
     /Breakfast\s*500\s*30 g/,
     /Lunch\s*600\s*36 g/,
-    /Dinner\s*700\s*42 g/,
     /Snack\s*200\s*12 g/,
+    /Dinner\s*700\s*42 g/,
   ]);
   await expect(rows(page)).toHaveCount(0);
   await expect(page.locator('#app')).not.toContainText('Aims: your day');
@@ -167,8 +169,8 @@ test('Tick it’s done: each meal is its name and a tick, with no aim and no ide
   await expect(rows(page).locator('.what')).toHaveText([
     'Breakfast · not logged yet',
     'Lunch · not logged yet',
-    'Dinner · not logged yet',
     'Snack · not logged yet',
+    'Dinner · not logged yet',
   ]);
   await expect(rows(page).locator('small')).toHaveCount(0);
   await expect(page.locator('#app')).not.toContainText('Aim');
@@ -227,8 +229,8 @@ test('a meal saved or pinned as Eating out before this release: its aim, Recent 
   await expect(rows(page).locator('small')).toHaveText([
     'Aim 500 kcal · 30 g protein',
     'Aim 600 kcal · 36 g protein',
-    'Aim 700 kcal · 42 g protein',
     'Aim 200 kcal · 12 g protein',
+    'Aim 700 kcal · 42 g protein',
   ]);
   await expect(meals(page)).not.toContainText('Eating out');
   const sheet = page.locator('#sheet');

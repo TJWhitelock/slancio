@@ -63,6 +63,8 @@ export const DATED_SETTINGS = [
   'studyMonth',
   // Track macros meal by meal or by the day's total (18 Dec), from the day it was switched.
   'macroBy',
+  // Eating times (22 Dec): the day's meal rows and count, from the day it was changed (null in a change: 4).
+  'eats',
 ] as const;
 export type DatedKey = (typeof DATED_SETTINGS)[number];
 export type DatedSettings = Pick<Settings, DatedKey>;
@@ -552,6 +554,7 @@ export function cleanHistory(raw: unknown, v = PLAN_V): History | undefined | { 
         else if (k === 'studyMonth')
           out2.studyMonth = (st.studyMonth == null ? null : cleanStudyMonth(st.studyMonth)) as never;
         else if (k === 'macroBy') out2.macroBy = (st.macroBy === 'meal' ? 'meal' : null) as never;
+        else if (k === 'eats') out2.eats = (st.eats === 3 || st.eats === 5 || st.eats === 6 ? st.eats : null) as never;
         else if (k === 'diet') out2.diet = cleanDiet(st.diet) ?? EXISTING_DIET;
         else if (k === 'work') out2.work = cleanWork(st.work);
         else if (k === 'setup') out2.setup = (st.setup === null ? null : cleanSetup(st.setup)) as never;

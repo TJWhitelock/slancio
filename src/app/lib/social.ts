@@ -205,8 +205,8 @@ function whyNot(a: Answer | null): string {
   if (a.status === -1) return '';
   const e = a.json.error;
   if (a.status === 429) return 'Too many tries. Wait a minute, then try again.';
-  if (e === 'handle taken') return 'That handle is taken';
-  if (e === 'bad handle') return 'That handle can’t be used';
+  if (e === 'handle taken') return 'That username is taken';
+  if (e === 'bad handle') return 'That username can’t be used';
   if (e === 'bad name') return 'Enter a name without @';
   if (e === 'paused') return 'Friends is paused while your deleted data is removed';
   if (e === 'not found') return 'That person can’t be found';
@@ -363,7 +363,7 @@ export async function handleFree(h: string): Promise<boolean | null> {
 export async function findPeople(q: string): Promise<Found[] | string> {
   const query = searchQuery(q);
   if (query === null)
-    return looksLikeEmail(q) ? 'Search by name or @handle, not email' : 'Type at least two characters';
+    return looksLikeEmail(q) ? 'Search by name or username, not email' : 'Type at least two characters';
   const a = await ask('GET', `/api/social/search?q=${encodeURIComponent(query)}`);
   if (a?.status !== 200) return whyNot(a);
   const list = Array.isArray(a.json.results) ? (a.json.results as Record<string, unknown>[]) : [];

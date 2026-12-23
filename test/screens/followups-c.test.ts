@@ -14,7 +14,7 @@ import { answersNow } from '../../src/app/lib/changes/setup.ts';
 import { compactHistory } from '../../src/app/lib/history.ts';
 import { judgeFor } from '../../src/app/lib/changes/dated.ts';
 import { putPlan } from '../../src/app/lib/docs.ts';
-import { paceText } from '../../src/app/lib/studyview.ts';
+import { paceFor } from '../../src/app/lib/studyview.ts';
 import { PAGES, runToastAct, runUndo, setUi, toastAct, toastMsg, ui } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { SLOTS } from '../../src/shared/model/defaults.ts';
@@ -258,27 +258,37 @@ describe('2. no score for a plan with nothing to score', () => {
 });
 
 describe('3. each exam’s pace from its own plan', () => {
-  const tick = (m: number, p: string): Day => ({ t: { s: { m, k: 'study', l: 'Study', p } } });
-  const two = (): void =>
-    useDocs({ [addD(MON2, -1)]: tick(28 * 60, 'p1'), [addD(MON2, -2)]: tick(56 * 60, 'p2') }, (c) => {
+  // Study round two (23 Dec): the pace is a sentence from the plan's own target and the hours needed
+  // (test/study/study-round2.test.ts); the last four weeks' "on pace for" figure went.
+  it('with two plans, an exam’s pace reads only its own plan’s target', () => {
+    const exam = { id: 'e', name: '', date: addD(MON2, 28) };
+    useDocs({}, (c) => {
       c.settings.studyPlans = [
-        { id: 'p1', name: 'Spanish', shade: 0, target: 'daily', week: 0, days: [0, 60, 0, 0, 0, 0, 0], exams: [] },
-        { id: 'p2', name: 'Part A', shade: 1, target: 'daily', week: 0, days: [0, 45, 0, 0, 0, 0, 0], exams: [] },
+        {
+          id: 'p1',
+          name: 'Spanish',
+          shade: 0,
+          target: 'weekly',
+          week: 600,
+          days: [0, 0, 0, 0, 0, 0, 0],
+          exams: [exam],
+        },
+        {
+          id: 'p2',
+          name: 'Part A',
+          shade: 1,
+          target: 'weekly',
+          week: 1200,
+          days: [0, 0, 0, 0, 0, 0, 0],
+          exams: [exam],
+        },
       ];
+      c.settings.examPace = { p1: { e: { h: 10 } }, p2: { e: { h: 10 } } };
     });
-  it('with two plans, an exam’s pace counts only its plan’s study', () => {
-    two();
-    expect(paceText(28, MON2, 'p1')).toBe('on pace for 28 h more');
-    expect(paceText(28, MON2, 'p2')).toBe('on pace for 56 h more');
-  });
-  it('a plan with nothing studied has no pace', () => {
-    two();
-    expect(paceText(28, MON2, 'p3')).toBeNull();
-  });
-  it('with one plan, all study counts, as before', () => {
-    useDocs({ [addD(MON2, -1)]: { t: { s: { m: 28 * 60, k: 'study', l: 'Study' } } } });
-    expect(paceText(28, MON2, 'p1')).toBe('on pace for 28 h more');
-    expect(paceText(28, MON2)).toBe('on pace for 28 h more');
+    const [a, b] = cfg().settings.studyPlans ?? [];
+    if (!a || !b) throw new Error('no plans');
+    expect(paceFor(a, exam, MON2)?.cover).toBe(32);
+    expect(paceFor(b, exam, MON2)?.cover).toBe(63);
   });
 });
 

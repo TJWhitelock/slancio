@@ -5,6 +5,7 @@
 import { verifyAccess } from './access.ts';
 import { handleApi, type Db } from './api.ts';
 import { purgeKept } from './gen.ts';
+import { runOneOffs } from './oneoff.ts';
 import { purgeRemind, type PushEnv, runReminders, sendFriendPush } from './push.ts';
 import { handlePush } from './pushapi.ts';
 import { handleRecipes } from './recipes.ts';
@@ -118,8 +119,9 @@ export default {
     }
   },
   /** Every minute (16 Dec: a reminder before a workout can't wait 15): send the reminders that are due. Every 15
-   *  minutes: erase anything kept by deletes before 21 Dec (gen.ts) and days gone from the plan schedules. Needs no
-   *  sign-in: it reads only the reminders tables, and erases only by date or what is no longer kept. */
+   *  minutes: erase anything kept by deletes before 21 Dec (gen.ts) and days gone from the plan schedules, and run any
+   *  one-off data job not yet run (oneoff.ts). Needs no sign-in: it reads only the reminders tables, and erases only by
+   *  date, what is no longer kept, or what a one-off job names. */
   async scheduled(
     event: { scheduledTime?: number } | undefined,
     env: Env,
@@ -132,6 +134,7 @@ export default {
     const t = event?.scheduledTime;
     if (env.DB && (typeof t !== 'number' || new Date(t).getUTCMinutes() % 15 === 0)) {
       ctx.waitUntil(purgeKept(env.DB).catch(failed('kept')));
+      ctx.waitUntil(runOneOffs(env.DB).catch(failed('oneoff')));
       ctx.waitUntil(purgeRemind(env.DB, new Date(t ?? Date.now())).catch(failed('remind')));
     }
   },

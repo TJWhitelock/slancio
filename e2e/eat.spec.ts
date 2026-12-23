@@ -40,7 +40,7 @@ test('Eat shows this week as a dot a day, and protein, calories and the macros i
   // Protein in the hero with its bar, and calories with carbs, fat and fibre on one line (combined review, 14 Dec).
   const hero = page.getByRole('region', { name: 'Protein today' });
   await expect(hero).toContainText('Protein today');
-  await expect(hero).toContainText(/\d+ of \d+ kcal/);
+  await expect(hero).toContainText(/[\d,]+ of [\d,]+ kcal/);
   await expect(hero.locator('.herobar')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Show carbs, fat and fibre' })).toHaveCount(0);
   await page.context().close();

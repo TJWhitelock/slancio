@@ -12,7 +12,7 @@ import type { Goal } from '../src/shared/model/goalplan.ts';
 import type { Cfg } from '../src/shared/model/types.ts';
 import { fixturePlan, seed } from './fixture.ts';
 import { pickDate } from './pick.ts';
-import { lastWeek, toTab } from './shell.ts';
+import { said, lastWeek, toTab } from './shell.ts';
 
 const SHOTS = 'test-results/race6b';
 const ok = (r: { ok: true; cfg: Cfg } | { ok: false; problem: string }): Cfg => {
@@ -101,10 +101,11 @@ test('Train for something: one grouped What for list, then a 100 km ride with a 
   const s = sheet(page),
     what = s.getByRole('radiogroup', { name: 'What for' });
   await expect(what).toContainText(
-    'Run5k10kHalf marathonMarathonRide50 km ride100 km ride160 km ridePool swim1500 m swim3.8 km swim',
+    'Run5k10kHalf marathonMarathonRide50 km ride100 km ride160 km ridePool swim1500 m swim3.8 km swimRow2 km row',
   );
   for (const r of await what.getByRole('radio').all()) await expect(r).toHaveAttribute('aria-checked', 'false');
-  await expect(what.getByRole('radio')).toHaveCount(9);
+  // Cardio extras (23 Dec): a 2 km row too.
+  await expect(what.getByRole('radio')).toHaveCount(10);
   await big(what);
   await settle(page);
   await s.screenshot({ path: `${SHOTS}/01-what-for.png` });
@@ -176,7 +177,7 @@ test('walk breaks in long runs: the switch, Run and walk, and the long run’s t
   await expect(sw).toHaveAttribute('aria-checked', 'false');
   await expect(app(page)).not.toContainText('Run and walk');
   await sw.tap();
-  await expect(toast(page)).toContainText('Walk breaks on');
+  await expect(said(page)).toContainText('Walk breaks on');
   await expect(sw).toHaveAttribute('aria-checked', 'true');
   const ratio = app(page).getByRole('button', { name: /^Run and walk/ });
   await expect(ratio).toContainText('9 min, 1 min');
@@ -187,7 +188,7 @@ test('walk breaks in long runs: the switch, Run and walk, and the long run’s t
   await page.screenshot({ path: `${SHOTS}/04-walk-breaks.png` });
   await ratio.click();
   await sheet(page).getByRole('radio', { name: '4 min, 1 min' }).tap();
-  await expect(toast(page)).toContainText('Long runs: run 4 min, walk 1 min');
+  await expect(said(page)).toContainText('Long runs: run 4 min, walk 1 min');
   await expect(ratio).toContainText('4 min, 1 min');
   // The long run today: Start the timer, never a gate.
   await openSession(page, 'Long run');
@@ -330,7 +331,7 @@ test('Add a recent time on a 10k plan: an about line, saved on its row', async (
   await settle(page);
   await s.screenshot({ path: `${SHOTS}/06-recent-time.png` });
   await s.getByRole('button', { name: 'Save' }).tap();
-  await expect(toast(page)).toContainText('Recent time saved');
+  await expect(said(page)).toContainText('Recent time saved');
   const row = app(page).getByRole('button', { name: /^Recent time/ });
   await expect(row).toContainText('About 63 minutes for 10k.');
   await row.scrollIntoViewIfNeeded();
@@ -366,7 +367,7 @@ test('steps in a hard session, the last one if you like, and the two switches on
   await expect(steps).toContainText('5 min, if you like');
   await big(steps);
   await start.tap();
-  await expect(toast(page)).toContainText('Easy start and pick-ups off');
+  await expect(said(page)).toContainText('Easy start and pick-ups off');
   await expect(start).toHaveAttribute('aria-checked', 'false');
   await steps.scrollIntoViewIfNeeded();
   await settle(page);

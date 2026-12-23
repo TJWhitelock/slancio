@@ -273,6 +273,8 @@ export interface Card {
   /** C7: keeping things as they are is a choice of its own, worded ("Keep it") and shown equal to the others, in place
    *  of "Not now"; it puts the card off as "Not now" does. */
   keep?: string;
+  /** Leftovers batch 1 (AR "Plateau"): the least disruptive choice first, so the Keep choice shows before the others. */
+  keepFirst?: true;
   /** What the message says once accepted, when the kind's usual words don't fit ("Gym days changed"). */
   done?: string;
   /** Home-kit plan (Move up · Stay here): the two ways are the only choices, shown equal, with no "Not now". */
@@ -328,6 +330,8 @@ interface Sess {
   /** The working weight that day (workWeight), and the reps of all sets at it added up. */
   top: number;
   total: number;
+  /** The effort tap said All out or Couldn't finish (23 Dec): it holds the weight back. */
+  hard?: true;
 }
 /**
  * The weight a session was worked at: the heaviest weight with at least half the planned sets (rounded up), counting
@@ -354,9 +358,17 @@ function sessions(i: CoachInput, e: Exercise): Sess[] {
     const done = (i.dayOf(d)?.gym?.sets?.[e.id] ?? [])
       .filter((x) => x && (x.r ?? 0) > 0)
       .map((x) => ({ w: x.w ?? 0, r: x.r ?? 0 }));
-    if (!done.length || heldOn(i, d)) continue;
-    const top = workWeight(done, e.sets, e.lo);
-    out.push({ d, sets: done, top, total: done.filter((x) => x.w === top).reduce((n, x) => n + x.r, 0) });
+    // "Lighter today" (23 Dec) with fewer sets than planned is left out as a lighter week is.
+    if (!done.length || heldOn(i, d) || (i.dayOf(d)?.gym?.lite && done.length < e.sets)) continue;
+    const top = workWeight(done, e.sets, e.lo),
+      eff = i.dayOf(d)?.gym?.eff?.[e.id];
+    out.push({
+      d,
+      sets: done,
+      top,
+      total: done.filter((x) => x.w === top).reduce((n, x) => n + x.r, 0),
+      ...(eff === 'all' || eff === 'fail' ? { hard: true as const } : {}),
+    });
   }
   return out;
 }
@@ -435,6 +447,9 @@ function atTop(e: Exercise, s: Sess): boolean {
   const work = s.sets.filter((x) => x.w === s.top);
   return work.length >= e.sets && work.every((x) => x.r >= e.hi);
 }
+/** At the top, and not All out or Couldn't finish: a session that can count towards going up (the effort tap only
+ *  ever holds a weight back). */
+const upOk = (e: Exercise, s: Sess): boolean => atTop(e, s) && !s.hard;
 function setNext(id: string, w: number): (s: State) => Accepted | Refused {
   return (st) => {
     if (!inPlan(st.cfg, id)) return changed;
@@ -451,7 +466,16 @@ function setNext(id: string, w: number): (s: State) => Accepted | Refused {
 }
 
 /* ---------- progression ---------- */
-/** Every set at the top of the rep range in the last two sessions, at the same weight: add the smallest step. */
+/** The top of the range to build to before a step over 10% (exercise reference 1-E's step check): reps at the weight
+ *  now that match the bottom of the range at the next one, ⌊30 × (1 + step ÷ weight) × (1 + bottom ÷ 30) − 30⌋, at
+ *  most 20 (25 for bodyweight). */
+export function widerTop(e: Exercise, w: number, step: number): number {
+  const top = Math.floor(30 * (1 + step / w) * (1 + e.lo / 30) - 30 + 1e-9);
+  return Math.min(top, EXERCISES[e.id]?.bw ? 25 : 20);
+}
+/** Every set at the top of the range in the last two sessions, at the same weight, within 14 days of each other and
+ *  the last within 14 days of today (the count starts again after that, 1-F): add the smallest step. A step over 10%
+ *  widens the range first (1-E). */
 export function progression(i: CoachInput): Card[] {
   if (holding(i)) return [];
   const out: Card[] = [];
@@ -460,7 +484,8 @@ export function progression(i: CoachInput): Card[] {
     const ss = sessions(i, e),
       a = ss[ss.length - 2],
       b = ss[ss.length - 1];
-    if (!a || !b || b.top <= 0 || a.top !== b.top || !atTop(e, a) || !atTop(e, b) || pending(i, e.id, b)) continue;
+    if (!a || !b || b.top <= 0 || a.top !== b.top || !upOk(e, a) || !upOk(e, b) || pending(i, e.id, b)) continue;
+    if (diffD(b.d, a.d) > RESET_DAYS || diffD(i.today, b.d) > RESET_DAYS) continue;
     const step = smallestStep(e),
       next = Math.round((b.top + step) * 100) / 100,
       big = step / b.top > 0.1;
@@ -483,16 +508,26 @@ export function progression(i: CoachInput): Card[] {
       });
       continue;
     }
+    const wide = big ? widerTop(e, b.top, step) : 0;
+    if (wide > e.hi) {
+      out.push({
+        id: `progression:${e.id}`,
+        kind: 'progression',
+        title: `Ready for more on ${e.n}`,
+        body: `The next weight, ${kg(next)}, is a big jump. Build to ${numWord(wide)} reps first, then move up.`,
+        sig: `${b.d}:${b.top}:${e.hi}`,
+        done: 'Rep range changed',
+        accept: stayHere(e.id, wide),
+      });
+      continue;
+    }
     out.push({
       id: `progression:${e.id}`,
       kind: 'progression',
       title: `Time to go up on ${e.n}`,
       body:
         `You did ${numWord(e.hi)} reps on every set at ${kg(b.top)} two sessions running. Next time, try ${kg(next)} ` +
-        `and build the reps back up from ${numWord(e.lo)}.` +
-        (big
-          ? ' If that jump feels big, first add a set, two or three more reps, or a slow three-second lowering.'
-          : ''),
+        `and build the reps back up from ${numWord(e.lo)}. Fewer reps at the new weight is normal.`,
       sig: `${b.d}:${b.top}`,
       accept: setNext(e.id, next),
     });
@@ -625,7 +660,7 @@ export function ladderCards(i: CoachInput): Card[] {
       b = ss[ss.length - 1],
       unit = e.u === 'sec' ? 'seconds' : 'reps',
       did = e.u === 'sec' ? `You held ${e.hi} seconds` : `You did ${e.hi} reps`,
-      two = !!a && !!b && recent(b) && diffD(b.d, a.d) <= RESET_DAYS && atTop(e, a) && atTop(e, b),
+      two = !!a && !!b && recent(b) && diffD(b.d, a.d) <= RESET_DAYS && upOk(e, a) && upOk(e, b),
       x = EXERCISES[e.id];
     // Back a version: moved up, and the first set short of the range two sessions running since.
     const up = i.store.dismissed[`up:${e.id}`]?.split(' ');
@@ -762,15 +797,27 @@ function stayPut(id: string, sig: string): (s: State) => Accepted | Refused {
 }
 
 /* ---------- stall ---------- */
-/** Sessions with no improvement in reps or load that make a stall (the spec's 3), each measured against the one
- *  before: so a stall needs a session to measure from and 3 more. */
-export const STALL_SESSIONS = 3;
+/** Sessions with no improvement in reps or load that make a stall (AR "Plateau": 4), each measured against the one
+ *  before: so a stall needs a session to measure from and 4 more. */
+export const STALL_SESSIONS = 4;
+/** The same for lots of experience (AR: 6 to 8; the low end). */
+export const STALL_SESSIONS_LOTS = 6;
+/** Of the planned sessions in a stall's span, the share that must have been done for it to count (AR "Plateau"). */
+const STALL_DONE_SHARE = 2 / 3;
 interface Stalled {
   e: Exercise;
   last: Sess;
   w: number;
   /** The weight to go to: about 10% lighter, or the same weight when one step down would be much more than 10%. */
   drop: number;
+}
+/** About 10% under `w`, to a weight the step allows; `w` itself when 10% is less than one step. */
+function tenPercentDown(e: Exercise, w: number): number {
+  const step = smallestStep(e);
+  if (step > w * 0.1) return w;
+  let drop = Math.round((w * 0.9) / step) * step;
+  if (drop >= w) drop = w - step;
+  return Math.round(drop * 100) / 100;
 }
 /** The last day of the latest lighter week (taken or planned) or exam (with the taper on) before today, or ''. A stall
  *  is only counted from sessions after it, so a lift coming back from a lighter week starts a fresh count. */
@@ -786,29 +833,45 @@ function lastBreak(i: CoachInput): string {
   for (let d = addD(i.today, -1); d > out && d >= first; d = addD(d, -1)) if (easedFor(i, d) === d) return d;
   return out;
 }
+/** An exercise's sessions that can make a stall or a hold: after a weight was last accepted and the last lighter week,
+ *  and only the run at the current working weight. Nothing at the top of the range (that is progression). */
+function flatRun(i: CoachInput, e: Exercise, brk: string): Sess[] {
+  const accepted = i.store.next[e.id]?.on ?? '',
+    since = later(accepted, brk),
+    all = sessions(i, e).filter((s) => s.d > since),
+    last = all[all.length - 1];
+  if (!last || last.top <= 0 || atTop(e, last)) return [];
+  let k = all.length;
+  while (k > 0 && all[k - 1]?.top === last.top) k--;
+  return all.slice(k);
+}
+/** At least two-thirds of the planned sessions done from the first to the last day of a run (AR "Plateau"): days with
+ *  any lifting against the weekly target over those days. */
+function doneEnough(i: CoachInput, from: string, to: string): boolean {
+  const planned = (i.cfg.settings.lifts * (diffD(to, from) + 1)) / 7;
+  if (!(planned > 0)) return true;
+  const done = i.days.filter((d) => d >= from && d <= to && liftedOn(i, d)).length;
+  return done >= planned * STALL_DONE_SHARE;
+}
 /**
- * Lifts with no improvement in reps or load for 3 sessions: a session, then 3 more at the same working weight, none of
- * which beats the best before it on total reps. Only sessions after a weight was last accepted and after the last
- * lighter week count, and only the run at the current weight, so a lift building back up after a drop or a lighter
- * week isn't stalled. Not when the top of the range is reached (that is progression), and nothing while the plan
- * holds weights.
+ * Lifts with no improvement in reps or load for 4 sessions (6 for lots of experience): a session, then 4 more at the
+ * same working weight, none of which beats the best before it on total reps, with two-thirds of the planned sessions
+ * done over them. Only sessions after a weight was last accepted and after the last lighter week count, and only the
+ * run at the current weight, so a lift building back up after a drop or a lighter week isn't stalled. Not when the top
+ * of the range is reached (that is progression), nothing while the plan holds weights, and nothing while the
+ * return-after-a-break card is offered.
  */
 function stalled(i: CoachInput): Stalled[] {
-  if (holding(i)) return [];
+  if (holding(i) || backFrom(i) || deficit(i)) return [];
   const out: Stalled[] = [],
-    brk = lastBreak(i);
+    brk = lastBreak(i),
+    n = i.level === 'experienced' ? STALL_SESSIONS_LOTS : STALL_SESSIONS;
   for (const e of exercises(i.cfg)) {
     if (!loaded(e)) continue;
-    const accepted = i.store.next[e.id]?.on ?? '',
-      since = later(accepted, brk),
-      all = sessions(i, e).filter((s) => s.d > since),
-      last = all[all.length - 1];
-    if (!last || last.top <= 0 || atTop(e, last)) continue;
-    let k = all.length;
-    while (k > 0 && all[k - 1]?.top === last.top) k--;
-    const run = all.slice(k);
-    if (run.length < STALL_SESSIONS + 1) continue;
-    const [first, ...rest] = run.slice(-(STALL_SESSIONS + 1)) as [Sess, ...Sess[]];
+    const run = flatRun(i, e, brk),
+      last = run[run.length - 1];
+    if (!last || run.length < n + 1) continue;
+    const [first, ...rest] = run.slice(-(n + 1)) as [Sess, ...Sess[]];
     let best = first.total,
       better = false;
     for (const s of rest)
@@ -816,40 +879,152 @@ function stalled(i: CoachInput): Stalled[] {
         better = true;
         best = s.total;
       }
-    if (better) continue;
-    const step = smallestStep(e),
-      w = last.top;
-    // When 10% is less than one step (a light dumbbell, say), the next weight down is a big drop: rebuild the reps at
-    // the same weight instead.
-    if (step > w * 0.1) {
-      out.push({ e, last, w, drop: w });
-      continue;
-    }
-    let drop = Math.round((w * 0.9) / step) * step;
-    if (drop >= w) drop = w - step;
-    drop = Math.round(drop * 100) / 100;
+    if (better || !doneEnough(i, first.d, last.d)) continue;
+    const w = last.top,
+      drop = tenPercentDown(e, w);
     if (drop > 0) out.push({ e, last, w, drop });
   }
   return out;
 }
-/** No improvement for 3 sessions: drop about 10% and build back up, or rebuild the reps at the same weight. */
+/** A planned calorie deficit: the calculator's aim, as the person set it, is to lose weight. Holding steady is the
+ *  aim then, so no stall or hold card (AR "Plateau"). The illness part of that rule needs a health answer, which the
+ *  app no longer asks for (22 Dec), so it isn't applied. */
+const deficit = (i: CoachInput): boolean => i.cfg.settings.calc?.aim === 'lose';
+/** The reps of a session's first set at its working weight. */
+const firstReps = (s: Sess): number => s.sets.find((x) => x.w === s.top)?.r ?? 0;
+/** AR "Plateau": first-set reps down by 2 or more at the same weight two sessions running, against the session before
+ *  them. A lift with a stall card gets that card instead. */
+function dropping(i: CoachInput, stuck: ReadonlySet<string>): Stalled[] {
+  if (holding(i) || backFrom(i) || deficit(i)) return [];
+  const out: Stalled[] = [],
+    brk = lastBreak(i);
+  for (const e of exercises(i.cfg)) {
+    if (!loaded(e) || stuck.has(e.id)) continue;
+    const run = flatRun(i, e, brk);
+    if (run.length < 3) continue;
+    const [a, b, c] = run.slice(-3) as [Sess, Sess, Sess];
+    if (firstReps(b) > firstReps(a) - 2 || firstReps(c) > firstReps(a) - 2) continue;
+    const w = c.top,
+      drop = tenPercentDown(e, w);
+    // With no weight a step under it, keeping it is the only choice: no card.
+    if (drop > 0 && drop < w) out.push({ e, last: c, w, drop });
+  }
+  return out;
+}
+/** No improvement for 4 sessions: keep the weight, start the reps again, or drop about 10%, in that order (the least
+ *  disruptive first). A first set 2 or more reps down two sessions running: keep or ease. */
 export function stall(i: CoachInput): Card[] {
-  return show(
-    i,
-    stalled(i).map(({ e, last, w, drop }) => ({
-      id: `stall:${e.id}`,
-      kind: 'stall' as const,
-      title: `${e.n}: a fresh run at it`,
-      body:
-        `${e.n} has stayed at ${kg(w)} for your last three sessions, which happens to everyone. ` +
-        (drop === w
-          ? `The next weight down is a big drop, so stay at ${kg(w)}, start again from ${numWord(e.lo)} reps and ` +
-            'build back up.'
-          : `Drop to ${kg(drop)} (${Math.round(((w - drop) / w) * 100)}% lighter) and build back up from there.`),
-      sig: `${last.d}:${w}`,
-      accept: setNext(e.id, drop),
-    })),
-  );
+  const st = stalled(i),
+    n = i.level === 'experienced' ? STALL_SESSIONS_LOTS : STALL_SESSIONS;
+  const stalls: Card[] = st.map(({ e, last, w, drop }) => ({
+    id: `stall:${e.id}`,
+    kind: 'stall' as const,
+    title: `${e.n} at ${kg(w)}`,
+    body: `No added reps or weight for your last ${numWord(n)} sessions.`,
+    sig: `${last.d}:${w}`,
+    keep: `Keep ${kg(w)}`,
+    keepFirst: true as const,
+    label: 'Start the reps again',
+    done: 'Next time: reps start again',
+    accept: setNext(e.id, w),
+    ...(drop < w ? { alt: { label: `Drop to ${kg(drop)}`, accept: setNext(e.id, drop) } } : {}),
+  }));
+  const holds: Card[] = dropping(i, new Set(st.map((s) => s.e.id))).map(({ e, last, w, drop }) => ({
+    id: `hold:${e.id}`,
+    kind: 'stall' as const,
+    title: `Keep or ease ${e.n}?`,
+    body: `Your first set at ${kg(w)} has been two or more reps down for two sessions running.`,
+    sig: `${last.d}:${w}`,
+    keep: `Keep ${kg(w)}`,
+    keepFirst: true as const,
+    label: `Ease to ${kg(drop)}`,
+    accept: setNext(e.id, drop),
+  }));
+  return show(i, [...stalls, ...holds]);
+}
+
+/* ---------- return after a break, lifting (AR line 44; leftovers batch 1) ---------- */
+/** The store's entries for weeks of fewer sets after a break, kept with the weights (`next`) so they merge and undo as
+ *  they do: one per break, under `back:<the day accepted>`, so a later break never changes an earlier week's days. `w`
+ *  is 1 for one set fewer, 2 for about half the sets; `on` the day accepted, the first of its 7 days. */
+export const BACK_PREFIX = 'back:';
+/** Days away from which the card is offered (AR: 8–14 days, 15–28 days, then 29 days to 12 weeks). Over 12 weeks the
+ *  "Back after 3 months or more" level covers it. */
+const BACK_FROM = 8;
+const BACK_MID = 15;
+const BACK_LONG = 29;
+const BACK_TO = 84;
+/** Days since the last day with lifting before today; 0 with none. */
+function daysAway(i: CoachInput): { last: string; days: number } {
+  let last = '';
+  for (const d of i.days) if (d < i.today && d > last && liftedOn(i, d)) last = d;
+  return { last, days: last ? diffD(i.today, last) : 0 };
+}
+/** Back from a break (the return card's days): a stall or hold card would read the sessions from before it. */
+const backFrom = (i: CoachInput): boolean => daysAway(i).days >= BACK_FROM;
+/** The week of fewer sets after a break on a day, from the store: 0 none, 1 one set fewer, 2 about half the sets. */
+export function backSets(store: CoachStore, d: string): 0 | 1 | 2 {
+  let out: 0 | 1 | 2 = 0;
+  for (const [k, b] of Object.entries(store.next))
+    if (k.startsWith(BACK_PREFIX) && d >= b.on && d <= addD(b.on, 6) && out < 2) out = b.w === 2 ? 2 : 1;
+  return out;
+}
+/** The day of the latest "Start lighter", or ''. */
+const lastBack = (store: CoachStore): string =>
+  Object.entries(store.next).reduce((m, [k, b]) => (k.startsWith(BACK_PREFIX) && b.on > m ? b.on : m), '');
+/** "Back after 3 weeks": one card on the first session back after 8 days to 12 weeks with no lifting, offered once
+ *  and only until anything is lifted that day.
+ *  Start lighter sets each lift's next weight about 10% lighter (25% after 4 weeks), in whole steps rounded down
+ *  and at least one (a lift whose step is more than twice that keeps its weight), and one set fewer (about half after 4 weeks) for 7 days from today. Keep my
+ *  weights changes nothing. After 8 to 14 days the weights stay and only the sets change. Never applied without a tap. */
+export function returnCard(i: CoachInput): Card[] {
+  const { last, days } = daysAway(i);
+  // Once today has any lifting logged the first session back is done: nothing to cut or lighten in it.
+  if (days < BACK_FROM || days > BACK_TO || lastBack(i.store) > last || liftedOn(i, i.today)) return [];
+  const long = days >= BACK_LONG,
+    cut = long ? 0.25 : days >= BACK_MID ? 0.1 : 0,
+    fewer: 1 | 2 = long ? 2 : 1,
+    weights: [string, number][] = [];
+  for (const e of cut ? exercises(i.cfg) : []) {
+    if (!loaded(e)) continue;
+    const w = sessions(i, e)
+      .filter((x) => x.d < i.today)
+      .at(-1)?.top;
+    if (!w || w <= 0) continue;
+    // The cut in whole steps, rounded down, and at least one; a lift whose one step is more than twice the cut keeps
+    // its weight, so no lift ends up much lighter than the card says.
+    const step = smallestStep(e),
+      steps = Math.max(1, Math.floor((w * cut) / step + 1e-9)),
+      to = Math.round((w - steps * step) * 100) / 100;
+    if (step <= w * cut * 2 && to > 0) weights.push([e.id, to]);
+  }
+  const weeks = Math.floor(days / 7);
+  const card: Card = {
+    id: 'back:return',
+    kind: 'sets',
+    title: `Back after ${weeks === 1 ? 'one week' : `${numWord(weeks)} weeks`}`,
+    // 8 to 14 days: the same weights (AR), so only the sets change.
+    body: cut
+      ? `Start about ${Math.round(cut * 100)}% lighter, with ${long ? 'half the sets' : 'one set fewer'}, for a week?`
+      : 'Same weights, with one set fewer, for a week?',
+    sig: last,
+    label: cut ? 'Start lighter' : 'One set fewer',
+    keep: cut ? 'Keep my weights' : 'Keep as planned',
+    done: 'Lighter start planned',
+    accept: (st) => {
+      const store = structuredClone(st.store);
+      for (const [id, w] of weights) if (inPlan(st.cfg, id)) store.next[id] = { w, on: st.today };
+      store.next[`${BACK_PREFIX}${st.today}`] = { w: fewer, on: st.today };
+      return {
+        ok: true,
+        cfg: st.cfg,
+        store,
+        undo: { store: structuredClone(st.store) },
+        touches: { cfg: false, store: true },
+      };
+    },
+  };
+  return show(i, [card]);
 }
 
 /* ---------- lighter week ---------- */
@@ -1202,8 +1377,9 @@ function freshList(pairs: readonly { from: Exercise; to: Exercise }[]): string {
 }
 
 /* ---------- all of them, dismissing and undo ---------- */
-/** Every card: swaps first, then progression, stalls, a lighter week and a third set. */
+/** Every card: back after a break first, then swaps, progression, stalls, a lighter week and a third set. */
 export const suggestions = (i: CoachInput): Card[] => [
+  ...returnCard(i),
   ...swaps(i),
   ...progression(i),
   ...ladderCards(i),

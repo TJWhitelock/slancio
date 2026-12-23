@@ -87,8 +87,8 @@ describe('creating the plan', () => {
   });
   it('a handle taken meanwhile stops it, nothing made, so another can be chosen', async () => {
     const d = deps();
-    d.saveProfile.mockResolvedValue('That handle is taken');
-    expect(await finishFirstRun(ok(), true, d)).toEqual({ field: 'handle', why: 'That handle is taken' });
+    d.saveProfile.mockResolvedValue('That username is taken');
+    expect(await finishFirstRun(ok(), true, d)).toEqual({ field: 'handle', why: 'That username is taken' });
     expect(hasPlan()).toBe(false);
   });
   it('a name refused stops it too', async () => {
@@ -169,11 +169,11 @@ describe('the screens', () => {
       counts: { requests: 0, following: 0, followers: 0 },
     });
     const h = await draw('about.tsx', 'AboutYou', { onBack: () => {} });
-    for (const x of ['About you', 'First name', 'Last name (optional)', 'Username and photo, for Friends'])
+    for (const x of ['About you', 'First name', 'Last name (optional)', 'And a photo, for Friends'])
       expect(text(h), x).toContain(x);
-    // Progress (Fable's review M4, 20 Dec): nothing ticked yet, so all four areas and Your health are counted.
+    // Progress (Fable's review M4, 20 Dec): nothing ticked yet, so all four areas are counted.
     expect(h).toContain(
-      'role="progressbar" aria-label="Set-up" aria-valuemin="0" aria-valuemax="8" aria-valuenow="1" aria-valuetext="About you, page 1 of 2. Part 1 of 8."',
+      'role="progressbar" aria-label="Set-up" aria-valuemin="0" aria-valuemax="7" aria-valuenow="1" aria-valuetext="About you, page 1 of 2. Part 1 of 7."',
     );
     // Never dimmed (Fable's review M5, 20 Dec): tapped, it says what is missing.
     expect(h).toMatch(/<button type="button" class="btn">Next</);
@@ -192,7 +192,7 @@ describe('the screens', () => {
       counts: { requests: 0, following: 0, followers: 0 },
     });
     const p = await draw('about.tsx', 'AboutYou', { onBack: () => {} });
-    expect(p).not.toContain('Username and photo, for Friends');
+    expect(p).not.toContain('And a photo, for Friends');
     expect(text(p)).toContain('Friends is paused while your deleted data is removed.');
   });
 });

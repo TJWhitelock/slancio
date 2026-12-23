@@ -14,8 +14,10 @@ import {
   removeDay,
   removeExercise,
   setDay,
+  setForm,
   setNumbers,
 } from '../../../shared/model/ownsplit.ts';
+import { HOLD_CHOICES } from './gym.tsx';
 import { editOwn, ownDraft } from '../../lib/ownedit.ts';
 import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
 import { type RaceAdd, raceAddChoose, raceTarget } from '../../lib/raceadd.ts';
@@ -157,6 +159,40 @@ export function OwnExSheet({ day, i }: { day: string; i: number }): ReactNode {
           value={e.sets}
           onPick={(sets) => apply((o) => setNumbers(o, day, i, { sets }), `${e.n}: ${sets} sets`)}
         />
+      </div>
+      {/* Workout extras (23 Dec): a hold on each rep (reps exercises) and each side; the unit is the library's. */}
+      {e.u === 'sec' ? null : (
+        <div className="f segbox">
+          <span aria-hidden="true">Hold each rep</span>
+          <RadioGrid
+            className="seg five"
+            label="Hold each rep"
+            items={HOLD_CHOICES}
+            value={String(e.hold ?? 0)}
+            onPick={(v) =>
+              apply(
+                (o) => setForm(o, day, i, { hold: v === '0' ? null : Number(v) }),
+                v === '0' ? `${e.n}: no hold` : `${e.n}: ${v} s hold`,
+              )
+            }
+          />
+        </div>
+      )}
+      <div className="list">
+        <button
+          type="button"
+          className="row rowb"
+          role="switch"
+          aria-checked={!!e.side}
+          onClick={() =>
+            apply((o) => setForm(o, day, i, { side: !e.side }), e.side ? `${e.n}: not each side` : `${e.n}: each side`)
+          }
+        >
+          <span className="lbl">
+            <span className="what">Each side</span>
+          </span>
+          <span className={`switch${e.side ? ' on' : ''}`} aria-hidden="true" />
+        </button>
       </div>
       <div className="list">
         {own.days

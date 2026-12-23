@@ -24,7 +24,7 @@ export const Check = (): ReactNode => (
 /** A 30px icon tile at the start of a row (review V9). */
 export const Tile = ({ children }: { children: ReactNode }): ReactNode => <span className="itile">{children}</span>;
 export const MoreIcon = (): ReactNode => (
-  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
     <circle cx="5" cy="12" r="1.8" />
     <circle cx="12" cy="12" r="1.8" />
     <circle cx="19" cy="12" r="1.8" />
@@ -255,6 +255,16 @@ export function RowLink(p: {
 /** The radio group (by its label) whose new choice should take focus once drawn: a choice can redraw the screen. */
 let focusChoice: string | null = null;
 
+/** How many of a grid's options sit on its first row as drawn (1 when that is all of them: a single row steps one at a
+ *  time), or `fallback` when nothing is laid out (no layout to read). */
+function onScreenRow(grid: HTMLElement | null, fallback: number): number {
+  const rs = [...(grid?.querySelectorAll('[role="radio"]') ?? [])].map((b) => b.getBoundingClientRect());
+  const top = rs[0]?.top;
+  if (top === undefined || !rs.some((r) => r.height)) return fallback;
+  const n = rs.filter((r) => Math.abs(r.top - top) < 1).length;
+  return n < rs.length ? n : 1;
+}
+
 /**
  * One choice from a set, as radio buttons: screen readers hear "3 months, radio, 2 of 3, checked". Arrow keys move
  * the choice (left, right, and up and down by a row), Home and End go to the ends, and only the chosen one is in the
@@ -334,12 +344,14 @@ export function RadioGrid<T extends string | number>(p: {
               if (!it.off || on) p.onPick(it.v);
             }}
             onKeyDown={(e) => {
-              // Up and Down move a row in a grid, and one step in a single row (as in any radio group).
+              // Up and Down move a row in a grid, and one step in a single row (as in any radio group). The row is the
+              // one on screen: at large text CSS can lay a grid out in fewer columns, or one per row.
+              const r = p.wrap ? row : onScreenRow(ref.current, row);
               const step: Record<string, number> = {
                 ArrowRight: 1,
                 ArrowLeft: -1,
-                ArrowDown: row,
-                ArrowUp: -row,
+                ArrowDown: r,
+                ArrowUp: -r,
                 Home: -n,
                 End: n,
               };

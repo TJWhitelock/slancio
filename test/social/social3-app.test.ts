@@ -113,10 +113,11 @@ describe('a post’s words', () => {
 });
 
 describe('Friends: Feed | People', () => {
-  it('Home’s Feed: nothing at all when there is nothing yet (owner, 17 Dec), and no lists (layout D, 13 Dec)', () => {
+  it('Home’s Feed: one line when there is nothing yet (readiness R8), and no lists (layout D, 13 Dec)', () => {
     _setSocialForTest({ ...BASE, feed: [] });
     const h = html('FeedTab'),
       t = text(h);
+    expect(h).toContain('<p class="empty">No posts yet.</p>');
     expect(t).not.toContain('Workouts, study targets and exams');
     expect(h).not.toContain('aria-label="Posts"');
     expect(t).not.toContain('Following');

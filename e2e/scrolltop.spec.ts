@@ -1,6 +1,6 @@
 // Finishing set-up puts you at the top of the new page, not where the button was (reported 12 Dec 2026).
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { goTab, firstRun, setHandle, skipHealth, switchOn } from './shell.ts';
+import { goTab, firstRun, setHandle, switchOn } from './shell.ts';
 import { pickBorn, pickOption } from './pick.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
@@ -38,8 +38,6 @@ test('Create my plan opens the set-up flow at the top, however far down the butt
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await page.getByRole('button', { name: 'Create my plan' }).click();
   // The set-up flow (15 Dec): each screen from its top, with the focus on its heading.
-  // Your health (20 Dec): skipped here (e2e/health.spec.ts answers it).
-  await skipHealth(page);
   await expect(page.locator('#fl-h')).toHaveText('Exercise');
   await atTop(page);
   // A page a question (onboarding redesign, 20 Dec): the focus on the page's question.

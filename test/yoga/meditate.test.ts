@@ -214,7 +214,7 @@ describe('review fixes', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(`${addD(MON, 2)}T10:00:00`));
     A.pauseHabit('med');
-    expect(UI.toastMsg).toBe('Meditate and its reminder are paused.');
+    expect(UI.toastMsg).toBe('Meditate paused');
     toast('something else');
     A.pauseHabit('med');
     expect(UI.toastMsg).toBe('something else');

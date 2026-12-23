@@ -20,10 +20,11 @@ import {
 } from './dated.ts';
 import { workoutOfBlock } from './weekplan.ts';
 import { addD, diffD, dow, earlier, fmtS, later, mins, pad, today, wkStart } from '../../shared/model/dates.ts';
-import { CLASS_ID, SLOTS, blockIn, lighterIn, shapeFor, type Shape } from '../../shared/model/defaults.ts';
+import { ALL_SLOTS, CLASS_ID, blockIn, kindOf, lighterIn, shapeFor, type Shape } from '../../shared/model/defaults.ts';
 import { allDays, body, cfg, readDay } from './docs.ts';
-import { coachLighter, coachStore, goalShape, phaseOn } from './coaching.ts';
-import type { Block, Exercise, GymLog, Kind, Mfp, SetLog, Slot, Track } from '../../shared/model/types.ts';
+import { coachStore, goalShape, phaseOn } from './coaching.ts';
+import { backSets } from './coach.ts';
+import type { Block, DaySlot, Exercise, GymLog, Kind, Mfp, SetLog, Track } from '../../shared/model/types.ts';
 import { easierOn, exerciseOn } from '../../shared/model/exerciseplan.ts';
 import {
   eventWord,
@@ -79,8 +80,7 @@ export const planShape = (): Shape => shapeFor(cfg().settings.weeks);
 export function phase(w: number): Phase {
   const s = planShape();
   if (w < 1) return { name: `Starts ${fmtS(planStart())}`, blk: 1 };
-  if (w <= s.settleIn)
-    return { name: 'Settle in', blk: 1, tip: 'Use your current weights. Stop every set with 2 reps left.' };
+  if (w <= s.settleIn) return { name: 'Settle in', blk: 1, tip: 'Use your current weights.' };
   if (lighterIn(w, s)) return { name: 'Lighter week', blk: blockIn(w, s), light: true };
   if (w <= s.weeks) return { name: `Block ${blockIn(w, s)}`, blk: blockIn(w, s) };
   return { name: 'Plan complete', blk: blockIn(s.weeks, s) };
@@ -176,13 +176,15 @@ export interface MealView {
   f?: number;
   fi?: number;
 }
-export function mealFor(d: string, slot: Slot): MealView {
+export function mealFor(d: string, slot: DaySlot): MealView {
   const rec = readDay(d),
-    m = rec.meals?.[slot];
+    m = rec.meals?.[slot],
+    // Every snack shares the snack's own options and weekday picks (eating times, 22 Dec).
+    kind = kindOf(slot);
   if (m?.done) return m;
-  const pick = rec.pick?.[slot] ?? cfg().picks[dow(d)]?.[slot];
+  const pick = rec.pick?.[slot] ?? cfg().picks[dow(d)]?.[kind];
   if (pick === 'out') return { id: 'out', n: 'Eating out', kcal: 0, p: 0, out: true };
-  const opts = cfg().meals[slot] ?? [];
+  const opts = cfg().meals[kind] ?? [];
   const o = opts.find((x) => x.id === pick) ?? opts[0];
   return o ? { id: o.id, n: o.n, kcal: o.kcal, p: o.p } : { id: '', n: 'No option set', kcal: 0, p: 0 };
 }
@@ -212,7 +214,8 @@ export function foodTotals(d: string): Totals {
     est = false,
     nokcal = false;
   const x: { c: number | null; f: number | null; fi: number | null } = { c: null, f: null, fi: null };
-  for (const s of SLOTS) {
+  // Every slot the day holds (eating times, 22 Dec: up to six meals).
+  for (const s of ALL_SLOTS) {
     const m = rec.meals?.[s];
     if (m?.done) {
       kcal += m.kcal || 0;
@@ -324,7 +327,10 @@ export function lastSets(exId: string, before: string): { d: string; sets: SetLo
   for (let i = ds.length - 1; i >= 0; i--) {
     const day = ds[i] as string;
     if (day >= before) continue;
-    const s = readDay(day).gym?.sets?.[exId]?.filter((x) => x && (x.r ?? 0) > 0);
+    const g = readDay(day).gym,
+      s = g?.sets?.[exId]?.filter((x) => x && (x.r ?? 0) > 0);
+    // "Lighter today" with fewer sets than planned (23 Dec): the next session reads as if it hadn't happened.
+    if (g?.lite && s && s.length < (cfg().workouts[g.choice]?.items.find((e) => e.id === exId)?.sets ?? 99)) continue;
     if (s?.length) return { d: day, sets: s };
   }
   return null;
@@ -414,7 +420,11 @@ export function legsOutLine(key: string, d: string): string | null {
     ? `Leg lifts are left out until after your ${eventWord(exerciseOn(cfg(), d)?.cardio?.goal)}.`
     : null;
 }
-export function exFor(key: string, d: string): Exercise[] {
+/** "Lighter today" would take sets off the workout that day (23 Dec): not for one-set exercises or an easier week's
+ *  sets, where it would change nothing. */
+export const liteCuts = (key: string, d: string): boolean =>
+  exFor(key, d, true).reduce((n, e) => n + e.sets, 0) < exFor(key, d, false).reduce((n, e) => n + e.sets, 0);
+export function exFor(key: string, d: string, asLite?: boolean): Exercise[] {
   const w = cfg().workouts[key];
   if (!w) return [];
   // Phase K: the phase comes from the goals (coaching.ts phaseOn): the old plan's before the plan moved to goals, a
@@ -424,7 +434,8 @@ export function exFor(key: string, d: string): Exercise[] {
   // its Monday planned it (exerciseplan.ts easierOn: dated, so a later change never alters a day gone by). It doesn't
   // stack with a lighter week: the bigger cut wins.
   const ph = phaseOn(d),
-    light = !!ph.light || coachLighter(d),
+    cs = coachStore(),
+    light = !!ph.light || cs.lighter.includes(wkStart(d)),
     easier = easierWeek(d),
     // Running batch 3 #26: in the last three weeks to a race, leg lifts at half the sets, the same weights.
     goal = exerciseOn(cfg(), d)?.cardio?.goal,
@@ -434,16 +445,21 @@ export function exFor(key: string, d: string): Exercise[] {
     noLegs = legsOut(racePhase(goal, d)),
     // D2: a week made lighter: accessories out and main lifts at 2 sets (from step 1).
     lighter = lighterStep(goal, d) >= 1,
+    // Leftovers batch 1: the week after "Start lighter" on the return card (dated from the day it was accepted): one
+    // set fewer, or about half after 4 weeks away. It doesn't stack with the cuts above: the bigger cut wins.
+    back = backSets(cs, d),
     // The day's own swaps and "Home workout today" (18 Dec), for the workout chosen that day.
-    g = readDay(d).gym;
+    g = readDay(d).gym,
+    // "Lighter today" (23 Dec): half the sets at the same weights, as an easier week (the bigger cut wins).
+    lite = asLite ?? (g?.choice === key && g.lite === true);
   return asDone(w.items, g?.choice === key ? g : null, homeForDay(g), d)
     .filter((e) => !e.blk || e.blk.includes(ph.blk))
     .filter((e) => !waitsForRace(goal, d, key, e.id) && !(noLegs && isLegLift(e.id, d)))
     .filter((e, _i, all) => !lighter || isMainLift(e.id) || !all.some((x) => isMainLift(x.id)))
     .map((e) => {
-      const one = light || examFortnight(d) != null ? Math.max(1, e.sets - 1) : e.sets,
+      const one = light || examFortnight(d) != null || back === 1 ? Math.max(1, e.sets - 1) : e.sets,
         legs = race && isLegLift(e.id, d);
-      const sets = easier || legs ? Math.min(one, setsOn(e.sets, true)) : one;
+      const sets = easier || legs || back === 2 || lite ? Math.min(one, setsOn(e.sets, true)) : one;
       return { ...e, sets: lighter ? Math.min(sets, 2) : sets };
     });
 }

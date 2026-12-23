@@ -1,9 +1,9 @@
 // The home kit batch end to end (21 Dec; home-kit plan, every Recommended answer and mockup): 44px chips on set-up's
-// first Exercise page and on Your health; set-up with Nothing at home; the kit changed in Settings with what changes
+// first Exercise page; set-up with Nothing at home; the kit changed in Settings with what changes
 // listed; one Move up accepted; Home workout today asked once. Made-up people only.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { aboutYou, goTab, lastWeek, setupFlow, toPage } from './shell.ts';
+import { said, aboutYou, goTab, lastWeek, setupFlow, toPage } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string, w = 390, h = 844): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
@@ -24,13 +24,10 @@ async function all44(g: Locator): Promise<void> {
   for (const x of sizes) expect([x.t, x.w >= 44 && x.h >= 44]).toEqual([x.t, true]);
 }
 
-test('set-up’s Gym and Cardio chips and Your health’s chips are 44px', async ({ browser, baseURL }) => {
+test('set-up’s Gym and Cardio chips are 44px', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'chipsizes@example.com');
   await aboutYou(page, { areas: ['Exercise'] });
-  await expect(page.locator('#fl-h')).toHaveText('Your health');
-  for (const g of await page.locator('.hq .chips').all()) await all44(g);
-  await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await toPage(page, 'ex-what');
   await all44(page.getByRole('group', { name: 'What do you want to plan?' }));
 });
@@ -138,7 +135,7 @@ test('Settings: changing what you have at home lists what changes, then Save reb
     /exercises? change: .*Dumbbell floor press.* Your own swaps go\./,
   );
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(toast(page)).toContainText('Saved. Your workouts are built from it.');
+  await expect(toast(page)).toContainText('Saved. Workouts rebuilt');
   await expect(row).toContainText('Dumbbells');
   await toast(page).getByRole('button', { name: 'Undo' }).click();
   await expect(row).toContainText('Dumbbells, Bench');
@@ -188,6 +185,8 @@ test('Home workout today asks what you have the first time, then shows the home 
     .getByRole('button', { name: 'Nothing' })
     .click();
   await sheet.getByRole('button', { name: 'Start at home' }).click();
-  await expect(toast(page)).toContainText('Home version today');
+  // The same row puts it back, so no Undo bar (toast plan Q3); the sheet closes, so it is read out.
+  await expect(said(page)).toContainText('Home version today');
+  await expect(page.locator('#toast.on')).toHaveCount(0);
   await expect(page.locator('#app, .wex, body').first()).toContainText(/push-up|squat|lunge|towel row hold/i);
 });

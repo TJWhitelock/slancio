@@ -4,7 +4,7 @@
 // target() no longer raising weights by itself; the end of a dated goal; and past days unchanged by goal changes.
 import { test, expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { lastWeek, goTab, openNotices, firstRun, switchOn } from './shell.ts';
+import { said, lastWeek, goTab, openNotices, firstRun, switchOn } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
@@ -76,17 +76,19 @@ test('goals: ongoing by default; Settings → Goals makes training dated and bac
   await expect(page.getByRole('heading', { level: 1, name: 'Your programme' })).toBeVisible();
   const training = app(page).getByRole('radiogroup', { name: 'How long it runs' });
   await expect(training.getByRole('radio', { name: 'Ongoing' })).toHaveAttribute('aria-checked', 'true');
-  // Dated: 12 weeks from this week, with Undo.
+  // Dated: 12 weeks from this week. The choice shows on the page, so it is read out with no message (toast plan,
+  // 22 Dec); a tap on Ongoing puts it back.
   await training.getByRole('radio', { name: '12 weeks' }).click();
-  await expect(toast(page)).toContainText('Training: 12 weeks');
+  await expect(said(page)).toContainText('Training: 12 weeks');
+  await expect(page.locator('#toast.on')).toHaveCount(0);
   await expect(app(page)).toContainText('Today: Week 1 of 12.');
-  await undo(page);
+  await training.getByRole('radio', { name: 'Ongoing' }).click();
   await expect(training.getByRole('radio', { name: 'Ongoing' })).toHaveAttribute('aria-checked', 'true');
   await training.getByRole('radio', { name: '12 weeks' }).click();
   await expect(app(page)).toContainText('Today: Week 1 of 12.');
   // Back to ongoing loses nothing: the dated goal can be brought back.
   await training.getByRole('radio', { name: 'Ongoing' }).click();
-  await expect(toast(page)).toContainText('Training: ongoing');
+  await expect(said(page)).toContainText('Training: ongoing');
   await app(page)
     .getByRole('button', { name: /^Back to your end date/ })
     .click();
@@ -129,11 +131,13 @@ test('a plan from before goals: the one-off note, and "Keep my end date" gives t
   await expect(await lineOn(page, 'exercise')).toContainText(/Today: Week 3 of 26\b/);
   await page.goto('/#exercise');
   await expect(page.locator('.traincard')).toContainText('Block 1');
-  // Undo brings the note back.
+  // Ongoing, then "Back to your end date" brings the dated goal back as it was.
   await page.goto('/#today');
   await page.goto('/#exercise/programme');
   await page.getByRole('radiogroup', { name: 'How long it runs' }).getByRole('radio', { name: 'Ongoing' }).click();
-  await undo(page);
+  await app(page)
+    .getByRole('button', { name: /^Back to your end date/ })
+    .click();
   await expect(await lineOn(page, 'exercise')).toContainText(/Today: Week 3 of 26\b/);
   await page.context().close();
 });
@@ -311,7 +315,7 @@ test('Exercise’s set-up reaches the trainer, and the split chosen there makes 
   await ctx.close();
 });
 
-/** Two sessions of hip thrust at the top of the range, four of leg press and Romanian deadlift stuck, seven weeks of
+/** Two sessions of hip thrust at the top of the range, five of leg press and Romanian deadlift stuck, seven weeks of
  *  training: progression, stalls and a lighter week. Face pulls avoided (a swap), and five days on a three-day split. */
 function coachProfile(): string {
   const S = (w: number, ...r: number[]) => r.map((x) => ({ w, r: x }));
@@ -321,8 +325,9 @@ function coachProfile(): string {
     days[d] ??= { gym: { choice: 'lowerA', done: true, sets: {} } };
     days[d].gym.sets[ex] = s;
   };
-  for (const k of [-12, -9, -5, -2]) add(k, 'legpress', S(100, 9, 9, 9));
-  for (const k of [-5, -2]) add(k, 'hipthrust', S(40, 12, 12, 12));
+  // Leftovers batch 1: a stall is 4 sessions after the first with no gain, with two-thirds of the planned ones done.
+  for (const k of [-12, -9, -8, -5, -2]) add(k, 'legpress', S(100, 9, 9, 9));
+  for (const k of [-10, -5, -2]) add(k, 'hipthrust', S(40, 12, 12, 12));
   for (let w = 1; w <= 7; w++) add(-7 * w - 1, 'rdl', S(50, 8, 8, 8));
   return profile((c) => {
     c.settings.start = iso(day(-56, 12));
@@ -351,21 +356,32 @@ test('the coach’s cards on Train: each Accepts with Undo and can be put off; t
   const kinds = [
     /^Swap Face pulls\?$/,
     /^Time to go up on Hip thrust$/,
-    /^Leg press: a fresh run at it$/,
+    /^Leg press at 100 kg$/,
     /^Make next week a lighter week$/,
   ];
   for (const k of kinds) await expect(card(k)).toHaveCount(1);
   // (The lift days, with each weight, left the tab on 14 Dec; that a weight never goes up by itself is checked in
   // test/goals and in workout mode's targets.)
   // Each card: Accept, then Undo puts it back; Not now hides it, and its Undo puts it back too.
+  // The stall card (leftovers batch 1): the least disruptive choice first, all three equal.
+  const stall = card(kinds[2] as RegExp);
+  await expect(stall.getByRole('button')).toHaveText(['Keep 100 kg', 'Start the reps again', 'Drop to 90 kg']);
   for (const k of kinds) {
-    await card(k).getByRole('button', { name: 'Accept' }).click();
-    await expect(toast(page)).toContainText(/Swapped|Next time: the new weight|Lighter week planned|Programme changed/);
+    const yes = k === kinds[2] ? 'Start the reps again' : 'Accept',
+      no = k === kinds[2] ? 'Keep 100 kg' : 'Not now';
+    await card(k)
+      .getByRole('button', { name: new RegExp(`^${yes}`) })
+      .click();
+    await expect(toast(page)).toContainText(
+      /Swapped|Next time: the new weight|Next time: reps start again|Lighter week planned|Programme changed/,
+    );
     await expect(card(k)).toHaveCount(0);
     await undo(page);
     await expect(card(k)).toHaveCount(1);
-    await card(k).getByRole('button', { name: 'Not now' }).click();
-    await expect(toast(page)).toContainText('Hidden for now');
+    await card(k)
+      .getByRole('button', { name: new RegExp(`^${no}`) })
+      .click();
+    await expect(toast(page)).toContainText(k === kinds[2] ? 'Kept as it is' : 'Hidden for now');
     await expect(card(k)).toHaveCount(0);
     await undo(page);
     await expect(card(k)).toHaveCount(1);
@@ -395,6 +411,150 @@ test('the coach’s cards on Train: each Accepts with Undo and can be put off; t
   await page.context().close();
 });
 
+test('back after a break (leftovers batch 1): one card, Start lighter and Keep my weights equal, never applied without a tap', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const S = (w: number, ...r: number[]) => r.map((x) => ({ w, r: x }));
+  const d = iso(day(2 - 21, 12));
+  const page = await open(
+    browser,
+    baseURL,
+    'backbreak@example.com',
+    day(2, 10),
+    profile(
+      (c) => {
+        c.goals = ONGOING;
+      },
+      { [d]: { gym: { choice: 'lowerA', done: true, sets: { legpress: S(100, 9, 9, 9) } } } },
+    ),
+  );
+  await page.setViewportSize({ width: 320, height: 844 });
+  await goTab(page, 'Exercise');
+  const coach = app(page).locator('section.coach');
+  const back = coach.locator('article.coachcard', {
+    has: page.getByRole('heading', { name: 'Back after three weeks' }),
+  });
+  await expect(back).toHaveCount(1);
+  await expect(back.locator('p')).toHaveText('Start about 10% lighter, with one set fewer, for a week?');
+  await expect(back.getByRole('button')).toHaveText(['Start lighter', 'Keep my weights']);
+  for (const b of await back.getByRole('button').all())
+    expect((await b.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await back.screenshot({ path: 'test-results/back-after-break-320.png' });
+  await back.getByRole('button', { name: /^Start lighter/ }).click();
+  await expect(toast(page)).toContainText('Lighter start planned');
+  await expect(back).toHaveCount(0);
+  await undo(page);
+  await expect(back).toHaveCount(1);
+  await back.getByRole('button', { name: /^Keep my weights/ }).click();
+  await expect(toast(page)).toContainText('Kept as it is');
+  await expect(back).toHaveCount(0);
+  await page.context().close();
+});
+
+/** Problems with a coach card at large text: a button under 44 px or outside its card, a word broken over two lines,
+ *  or the card wider than the screen. */
+async function cardProblems(card: Locator): Promise<string[]> {
+  return card.evaluate((el) => {
+    const out: string[] = [],
+      c = el.getBoundingClientRect();
+    if (c.right > document.documentElement.clientWidth + 0.5) out.push('card off the screen');
+    for (const b of el.querySelectorAll('button')) {
+      const r = b.getBoundingClientRect();
+      if (r.height < 43.5) out.push(`${b.textContent}: under 44px`);
+      if (r.left < c.left - 0.5 || r.right > c.right + 0.5) out.push(`${b.textContent}: outside the card`);
+    }
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let t = walk.nextNode(); t; t = walk.nextNode())
+      for (const m of (t.textContent ?? '').matchAll(/\S+/g)) {
+        const rg = document.createRange();
+        rg.setStart(t, m.index);
+        rg.setEnd(t, m.index + m[0].length);
+        if (new Set([...rg.getClientRects()].map((q) => Math.round(q.top))).size > 1) out.push(`"${m[0]}" split`);
+      }
+    return out;
+  });
+}
+/** Night look, 320 px, the app's largest type and the phone's text at 200%. */
+async function bigDark(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--fs', '1.35');
+    document.documentElement.style.fontSize = '200%';
+  });
+}
+/** A card's background is dark and its words light (relative luminance). */
+async function darkCard(card: Locator): Promise<[boolean, boolean]> {
+  return card.evaluate((el) => {
+    const lum = (c: string): number => {
+      const [r, g, b] = (c.match(/[\d.]+/g) ?? []).slice(0, 3).map((x) => Number(x) / 255);
+      const f = (v: number): number => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * f(r ?? 0) + 0.7152 * f(g ?? 0) + 0.0722 * f(b ?? 0);
+    };
+    const s = getComputedStyle(el);
+    return [lum(s.backgroundColor) < 0.2, lum(s.color) > 0.5];
+  });
+}
+
+test('the new coach cards at 320 px, 200% text, in dark: 44 px buttons, whole words, nothing off the screen', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const S = (w: number, ...r: number[]) => r.map((x) => ({ w, r: x }));
+  const days: Record<string, Loose> = {};
+  const add = (n: number, ex: string, s: Loose[]): void => {
+    const d = iso(day(2 + n, 12));
+    days[d] ??= { gym: { choice: 'lowerA', done: true, sets: {} } };
+    days[d].gym.sets[ex] = s;
+  };
+  // Leg press flat for five sessions (the stall card); hip thrust two reps down twice (the hold card).
+  for (const k of [-12, -9, -8, -5, -2]) add(k, 'legpress', S(100, 9, 9, 9));
+  add(-9, 'hipthrust', S(40, 10, 10, 10));
+  for (const k of [-5, -2]) add(k, 'hipthrust', S(40, 8, 8, 8));
+  const night = (c: Loose): void => {
+    c.goals = ONGOING;
+    c.settings.look = 'night';
+    c.settings.lifts = 3;
+  };
+  const page = await open(browser, baseURL, 'coachbiga@example.com', day(2, 10), profile(night, days));
+  await goTab(page, 'Exercise');
+  await bigDark(page);
+  const coach = app(page).locator('section.coach');
+  const more = coach.getByRole('button', { name: /more from your trainer$/ });
+  if (await more.count()) await more.click();
+  const stall = coach.locator('article.coachcard', { has: page.getByRole('heading', { name: 'Leg press at 100 kg' }) }),
+    hold = coach.locator('article.coachcard', { has: page.getByRole('heading', { name: 'Keep or ease Hip thrust?' }) });
+  for (const c of [stall, hold]) {
+    await expect(c).toHaveCount(1);
+    expect(await cardProblems(c)).toEqual([]);
+    expect(await darkCard(c)).toEqual([true, true]);
+  }
+  await expect(hold.getByRole('button')).toHaveText(['Keep 40 kg', 'Ease to 35 kg']);
+  await stall.scrollIntoViewIfNeeded();
+  await stall.screenshot({ path: 'test-results/coach-big-dark-stall.png' });
+  await hold.scrollIntoViewIfNeeded();
+  await hold.screenshot({ path: 'test-results/coach-big-dark-hold.png' });
+  await page.context().close();
+  // The return card, in its own account: 3 weeks away.
+  const away = {
+    [iso(day(2 - 21, 12))]: { gym: { choice: 'lowerA', done: true, sets: { legpress: S(100, 9, 9, 9) } } },
+  };
+  const p2 = await open(browser, baseURL, 'coachbigb@example.com', day(2, 10), profile(night, away));
+  await goTab(p2, 'Exercise');
+  await bigDark(p2);
+  const back = app(p2)
+    .locator('section.coach')
+    .locator('article.coachcard', { has: p2.getByRole('heading', { name: 'Back after three weeks' }) });
+  await expect(back).toHaveCount(1);
+  expect(await cardProblems(back)).toEqual([]);
+  expect(await darkCard(back)).toEqual([true, true]);
+  await back.scrollIntoViewIfNeeded();
+  await back.screenshot({ path: 'test-results/coach-big-dark-back.png' });
+  await p2.context().close();
+});
+
 test('workout mode has no "This hurts": "Swap this exercise" swaps it today only, or from now on', async ({
   browser,
   baseURL,
@@ -415,7 +575,7 @@ test('workout mode has no "This hurts": "Swap this exercise" swaps it today only
   // Owner, 21 Dec: the row went; swapping is up to the person.
   await expect(sheet(page).getByRole('button', { name: /This hurts/ })).toHaveCount(0);
   await expect(sheet(page)).not.toContainText(/hurt/i);
-  // Today only, with Undo.
+  // Today only: the exercise on screen changes, so it is read out with no message (toast plan, 22 Dec).
   await sheet(page)
     .getByRole('button', { name: /^Swap this exercise/ })
     .click();
@@ -424,11 +584,10 @@ test('workout mode has no "This hurts": "Swap this exercise" swaps it today only
   await first.click();
   await sheet(page).getByRole('button', { name: 'Today only' }).click();
   await expect(sheet(page)).toHaveCount(0);
-  await expect(toast(page)).toContainText(`Swapped for ${today} today`);
+  await expect(said(page)).toContainText(`Swapped for ${today} today`);
+  await expect(page.locator('#toast.on')).toHaveCount(0);
   await expect(page.locator('#wex-h')).toHaveText(today);
-  await undo(page);
-  await expect(page.locator('#wex-h')).toHaveText(name);
-  // From now on: the plan's workout changes, with Undo.
+  // From now on (from the swap of today, which it replaces): the plan's workout changes, with Undo.
   await more();
   await sheet(page)
     .getByRole('button', { name: /^Swap this exercise/ })
@@ -442,7 +601,8 @@ test('workout mode has no "This hurts": "Swap this exercise" swaps it today only
   await expect(page.locator('#wex-h')).toHaveText(kept);
   await page.goto('/#more/workouts');
   await expect(app(page)).toContainText(kept);
-  await expect(app(page)).not.toContainText(name);
+  // Not as a name of its own (the one kept can begin with the same words).
+  await expect(app(page).getByText(name, { exact: true })).toHaveCount(0);
   await page.context().close();
 });
 

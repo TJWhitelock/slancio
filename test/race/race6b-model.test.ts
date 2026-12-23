@@ -3,7 +3,7 @@
 // Format 29: an older app's cleanGoal drops the new parts and deletes a ride or swim goal (its distance unknown), so
 // they are carried back where its save comes without them, on the plan and in each dated change's copy. Made-up data.
 import { describe, expect, it } from 'vitest';
-import { carryForward, FMT, unknownTo } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, unknownTo, FMT_LEAVE } from '../../src/shared/model/carry.ts';
 import { type CardioPlan, cleanCardio, defaultCardio } from '../../src/shared/model/cardio.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
@@ -88,8 +88,21 @@ const copies = (s: Loose): Loose[] =>
 
 describe('format 29 carries them for an older app', () => {
   it('the format, and what a format 28 save can’t know', () => {
-    expect(FMT).toBe(30);
-    expect(unknownTo('cfg', 28)).toEqual(['goal.6b', 'own.sport']);
+    expect(FMT).toBe(FMT_LEAVE);
+    expect(unknownTo('cfg', 28)).toEqual([
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
+      'goal.6b',
+      'own.sport',
+      'goal.row',
+      'exercise.hold',
+    ]);
   });
   it('a format 28 save of the same goal keeps walk breaks, the recent time and the steps, live and in the history', () => {
     const s = stored({ ...HALF, ...NEW }),

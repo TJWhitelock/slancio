@@ -1,10 +1,11 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { fmtWeight, fmtWeightChange } from '../lib/units.ts';
 import { addD, dayFull, dayName, dow, fmtD, today } from '../../shared/model/dates.ts';
-import { SLOTN, SLOTS } from '../../shared/model/defaults.ts';
+import { ALL_SLOTS, slotName } from '../../shared/model/defaults.ts';
 import { PROTEIN_OK, foodTotals } from '../lib/plan.ts';
 import { dayCounts, dayTargets, isFrozen, trackingOn } from '../lib/dated.ts';
 import { aimLine, aimsFoot, aimsOn } from '../lib/aims.ts';
+import { daySlots } from '../lib/eats.ts';
 import { MealRow } from './today/Timeline.tsx';
 import { allDays, cfg, readDay } from '../lib/docs.ts';
 import { openSheet, ui } from '../lib/ui.ts';
@@ -17,6 +18,8 @@ import { rolling7, weeklyTrend } from '../lib/progress.ts';
 import { type MacroBy, macroBy, macroPref, mealsWords, setMacroBy } from '../lib/macroby.ts';
 import { NavBar } from '../components/NavBar.tsx';
 import { Plus } from '../components/icons.tsx';
+import { foodWeek } from '../lib/foodweek.ts';
+import { recalcOffer } from '../lib/recalc.ts';
 
 /** This week (combined review, 14 Dec): a line on how it went and a dot a day, filled on a day at the protein target. */
 function ProteinWeek({ d }: { d: string }): ReactNode {
@@ -106,6 +109,60 @@ function BodyCard(): ReactNode {
   );
 }
 
+/** Last week's food on a Monday (backlog batch 2, 23 Dec): plain figures, no advice (foodweek.ts). */
+function LastWeek({ d }: { d: string }): ReactNode {
+  const w = foodWeek(d);
+  if (!w) return null;
+  const rows: [string, string][] = [];
+  if (w.protein)
+    rows.push(['Protein target', `${w.protein.on} of ${w.protein.of} ${w.protein.of === 1 ? 'day' : 'days'}`]);
+  if (w.kcal !== null) rows.push(['Calories', `${w.kcal.toLocaleString('en-GB')} a day on average`]);
+  if (w.weight !== null)
+    rows.push(['Weight', `${w.weight > 0 ? '+' : w.weight < 0 ? '−' : '±'}${fmtWeightChange(w.weight)} in 2 weeks`]);
+  return (
+    <section className="tsec" aria-labelledby="lw-h">
+      <div className="secth">
+        <h2 id="lw-h">Last week</h2>
+      </div>
+      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+      <ul className="rows group" role="list">
+        {rows.map(([k, v]) => (
+          <li key={k} className="row plain">
+            <span className="lbl">
+              <span className="what">{k}</span>
+            </span>
+            <span className="val num">{v}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** "Recalculate with today's weight" (backlog batch 2, 23 Dec): the calculator's figures with the weight now, offered
+ *  and never applied without a tap (recalc.ts). */
+function Recalc({ d }: { d: string }): ReactNode {
+  const o = recalcOffer(d);
+  if (!o) return null;
+  const kcal = dayTargets(d).track.kcal;
+  return (
+    <div className="callout" role="group" aria-labelledby="rc-line">
+      <p id="rc-line" className="m0 num">
+        With today’s weight the calculator gives about{' '}
+        {kcal ? `${o.kcal.toLocaleString('en-GB')} kcal and ${o.protein} g protein` : `${o.protein} g protein`}.
+      </p>
+      <div className="btns">
+        <button type="button" className="btn sm tonal" onClick={() => A.takeRecalc()}>
+          Use it
+        </button>
+        <button type="button" className="btn sm tonal" onClick={() => A.keepTargets()}>
+          Keep mine
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** One tap to log protein: +10, +20 or +30 g, and the last few things logged here, to add again. */
 function QuickAdd({ d }: { d: string }): ReactNode {
   const recent = recentFoods(d);
@@ -160,7 +217,7 @@ function EatHero({ d }: { d: string }): ReactNode {
     noK = mfp != null && mfp.kcal == null,
     // Phase L6: meals logged from a protein-only idea have no calories, so the day's calories are short by them;
     // that is said apart from meals with no numbers at all.
-    meals = SLOTS.map((x) => readDay(d).meals?.[x]).filter((m) => m?.done),
+    meals = ALL_SLOTS.map((x) => readDay(d).meals?.[x]).filter((m) => m?.done),
     unknown = ft.nokcal ? meals.filter((m) => m?.nokcal).length : 0,
     noMacros = meals.some((m) => m?.nomac || m?.out);
   // Carbs, fat and fibre on the same line as the calories (combined review, 14 Dec: no tiles to open).
@@ -169,7 +226,11 @@ function EatHero({ d }: { d: string }): ReactNode {
     .map((r) => `${r.label} ${Math.round(r.v ?? 0)} g`)
     .join(' · ');
   const sub = [
-    kcalOn ? (noK ? 'Calories not entered' : `${Math.round(ft.kcal)}${s.kcal > 0 ? ` of ${s.kcal}` : ''} kcal`) : '',
+    kcalOn
+      ? noK
+        ? 'Calories not entered'
+        : `${Math.round(ft.kcal).toLocaleString('en-GB')}${s.kcal > 0 ? ` of ${s.kcal.toLocaleString('en-GB')}` : ''} kcal`
+      : '',
     macs,
     ft.mfp ? 'The day’s totals' : '',
     !ft.mfp && unknown && kcalOn ? `Calories not known for ${words(unknown)} ${unknown === 1 ? 'meal' : 'meals'}` : '',
@@ -195,7 +256,7 @@ function EatHero({ d }: { d: string }): ReactNode {
       </div>
       {isFrozen(d) ? null : mfpMode || ft.mfp ? (
         <button type="button" className="btn wide" onClick={() => openSheet({ k: 'mfp' })}>
-          {ft.mfp ? 'Change today’s totals' : 'Enter today’s totals'}
+          {`${ft.mfp ? 'Change' : 'Enter'} ${isToday ? 'today’s' : 'the day’s'} totals`}
         </button>
       ) : (
         <button type="button" className="btn wide" onClick={() => openSheet({ k: 'food' })}>
@@ -260,8 +321,10 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
     pref = macroPref(),
     // Aims per meal (food rework, 22 Dec): today and the days ahead, in place of the ideas; none on a day gone by.
     aimDay = d >= today() && !frozen,
-    aims = SLOTS.map((sl) => (aimDay ? aimsOn(d, sl) : null)),
-    aimShown = SLOTS.some((sl, i) => aims[i] && !rec.meals?.[sl]?.done);
+    // The day's meal rows follow its eating times (owner, 22 Dec: 3 to 6), with any other meal logged that day.
+    slots = daySlots(d),
+    aims = slots.map((sl) => (aimDay ? aimsOn(d, sl) : null)),
+    aimShown = slots.some((sl, i) => aims[i] && !rec.meals?.[sl]?.done);
   return (
     <>
       <EatHero d={d} />
@@ -286,37 +349,17 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
             className="seg tap macroby"
           />
         ) : null}
-        {macros && by === 'day' && !frozen ? (
-          <div className="list group">
-            <button type="button" className="row rowb" aria-haspopup="dialog" onClick={() => openSheet({ k: 'mfp' })}>
-              <span className="lbl">
-                <span className="what">{isToday ? 'Today’s totals' : 'The day’s totals'}</span>
-                <small className="num">
-                  {rec.mfp
-                    ? [
-                        rec.mfp.kcal != null && kcalOn ? `${rec.mfp.kcal} kcal` : '',
-                        rec.mfp.p != null ? `${rec.mfp.p} g protein` : '',
-                        rec.mfp.c != null ? `carbs ${rec.mfp.c} g` : '',
-                        rec.mfp.f != null ? `fat ${rec.mfp.f} g` : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')
-                    : 'Calories, protein, carbs and fat'}
-                </small>
-              </span>
-              <span className="val">{rec.mfp ? 'Change' : 'Add'}</span>
-            </button>
-          </div>
-        ) : (
+        {/* Track macros by the day: the hero's button enters the totals (readiness P5: no second row for it). */}
+        {macros && by === 'day' && !frozen ? null : (
           // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
           <ul className="rows group meals" role="list">
-            {SLOTS.map((sl, i) => {
+            {slots.map((sl, i) => {
               const a = aims[i];
               return <MealRow key={sl} slot={sl} d={d} aim={a ? aimLine(a) : null} readOnly={frozen} />;
             })}
           </ul>
         )}
-        {aimShown && !(macros && by === 'day') ? <small className="foot">{aimsFoot()}</small> : null}
+        {aimShown && !(macros && by === 'day') ? <small className="foot">{aimsFoot(d)}</small> : null}
         {ft.mfp && macros && pref === 'meal' ? (
           <small className="foot">
             This day’s totals are entered, so they count. Clear them to count meal by meal.
@@ -339,7 +382,9 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
                   {/* Its macros only with Track macros (18 Dec). */}
                   {macros ? (
                     <small className="num">
-                      {[kcalOn ? `${f.kcal || 0} kcal` : '', `${f.p || 0} g protein`].filter(Boolean).join(' · ')}
+                      {[kcalOn ? `${(f.kcal || 0).toLocaleString('en-GB')} kcal` : '', `${f.p || 0} g protein`]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </small>
                   ) : null}
                 </span>
@@ -373,7 +418,9 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
       </section>
       {day || !isToday ? null : (
         <>
+          <LastWeek d={d} />
           {tr.weight ? <BodyCard /> : null}
+          <Recalc d={d} />
           <Tips d={d} />
         </>
       )}
@@ -384,10 +431,11 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
 /** Daily total (food rework, 22 Dec): no meal rows to carry the aims, so a small table of each meal's kcal and protein
  *  (protein alone with calories off; no snack eating 3 times a day). */
 function AimTable({ d }: { d: string }): ReactNode {
-  const list = SLOTS.flatMap((sl) => {
-    const a = aimsOn(d, sl);
-    return a ? [{ sl, a }] : [];
-  });
+  const slots = daySlots(d),
+    list = slots.flatMap((sl) => {
+      const a = aimsOn(d, sl);
+      return a ? [{ sl, a }] : [];
+    });
   if (!list.length) return null;
   const kcal = list.some((x) => x.a.kcal !== null),
     protein = list.some((x) => x.a.protein !== null),
@@ -429,7 +477,7 @@ function AimTable({ d }: { d: string }): ReactNode {
               <tr key={sl} role="row">
                 {/* biome-ignore lint/a11y/noRedundantRoles: as above */}
                 <th scope="row" role="rowheader">
-                  {SLOTN[sl]}
+                  {slotName(sl, slots)}
                 </th>
                 {kcal ? (
                   // biome-ignore lint/a11y/noRedundantRoles: as above

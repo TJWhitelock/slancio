@@ -1,8 +1,8 @@
 // Changes to the plan itself: the weekly schedule, targets, look, workouts and meal options. All save "cfg".
 import { kcalCheck } from '../kcalfloor.ts';
-import { gatesNow, kcalRuleNow, markAdded } from '../health.ts';
+import { kcalRuleNow } from '../noloss.ts';
 import { proteinMaxNow } from '../foodprefs.ts';
-import type { CalcAnswers, Units } from '../../../shared/model/types.ts';
+import { type CalcAnswers, HOLDS, type Units } from '../../../shared/model/types.ts';
 import { cleanBorn, cleanUnits } from '../../../shared/model/validate.ts';
 import { METRIC } from '../units.ts';
 
@@ -30,7 +30,8 @@ import {
   SETUP_AREAS,
 } from '../../../shared/model/validate.ts';
 import { areaOn } from '../areas.ts';
-import { cfg, readDay, save } from '../docs.ts';
+import { allDays, cfg, readDay, save } from '../docs.ts';
+import { EXERCISES } from '../../../shared/model/library.ts';
 import { setOff } from './day.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 import { dated } from './dated.ts';
@@ -73,7 +74,7 @@ export function setNumSetting(k: NumSetting, raw: string, o: { lowOk?: boolean }
   if (k === 'kcal') {
     // Calorie floors (17 Dec): never under the floor; under the lowest suggested only once confirmed. Each screen
     // says why before it gets here, so nothing more is said.
-    // Health answers (20 Dec): what they add, and "no loss target" holds the lowest suggested with no override.
+    // "No loss target" (under 18 or BMI under 18.5) holds the lowest suggested with no override.
     const c = kcalCheck(v, cfg().settings.sex, kcalRuleNow());
     if (c === 'stop' || (c === 'check' && !o.lowOk)) return true;
   }
@@ -85,8 +86,6 @@ export function setNumSetting(k: NumSetting, raw: string, o: { lowOk?: boolean }
   dated(() => {
     cfg().settings[k] = v;
   });
-  // A calorie target the person sets is their own number: what the health answers add now is counted as in it.
-  if (k === 'kcal') markAdded();
   save('cfg');
   return true;
 }
@@ -186,9 +185,7 @@ export function setTaper(on: boolean): void {
 }
 /** Switches areas on or off (training, study, habits) or changes how food is tracked. Anything that isn't a real
  *  choice is ignored. */
-export function setTrack(p0: Partial<Track>): void {
-  // Health answers (20 Dec, Q12): under Eating, now, calories, weigh-ins and measurements stay off (locked rows).
-  const p = gatesNow().hide === 'now' ? { ...p0, kcal: false, weight: false, body: false } : p0;
+export function setTrack(p: Partial<Track>): void {
   const was = SETUP_AREAS.filter((a) => areaOn(a));
   dated(() => {
     const t = cfg().settings.track;
@@ -286,6 +283,8 @@ export function setName(first: string, last = ''): void {
   const s = cfg().settings,
     f = cleanName(first),
     l = cleanName(last);
+  // Set once (owner, 16 Dec): a name already given is never changed.
+  if (s.name) return;
   if ((s.name ?? '') === f && (s.lastName ?? '') === l) return;
   s.name = f;
   // Only when it changed: an older copy waiting for the account's last name keeps waiting for it (review nit 9).
@@ -307,10 +306,19 @@ export function setHideNumbers(on: boolean): void {
   else delete s.hideNumbers;
   save('cfg');
 }
+/** The effort tap's switch (23 Dec, Settings › Exercise): not dated, as it changes no figure. */
+export function setEffortTap(on: boolean): void {
+  const s = cfg().settings;
+  if (!!s.effortTap === on) return;
+  if (on) s.effortTap = true;
+  else delete s.effortTap;
+  save('cfg');
+}
 /** Sex (15 Dec), set or changed in Settings: one of the three answers. */
 export function setSex(v: 'female' | 'male' | 'unsaid'): void {
   const s = cfg().settings;
-  if ((v !== 'female' && v !== 'male' && v !== 'unsaid') || s.sex === v) return;
+  // Set once (owner, 16 Dec), as Born: a sex already given is never changed.
+  if (s.sex || (v !== 'female' && v !== 'male' && v !== 'unsaid')) return;
   s.sex = v;
   save('cfg');
 }
@@ -368,7 +376,17 @@ export interface ExerciseEdit {
   /** Which blocks it is in, as "1,3"; empty for all. */
   blk: string;
   cue: string;
+  /** Workout extras (23 Dec): counted in reps or seconds (left as it is once sets are logged: unitFixed), a hold on
+   *  each rep (reps only; null for none) and each side. Left out: unchanged. */
+  u?: 'reps' | 'sec';
+  hold?: number | null;
+  side?: boolean;
 }
+/** The exercise's unit stays as it is, so the days gone by read as they did: a library exercise keeps the library's
+ *  (Your own and a rebuilt split bring it back), and any exercise with sets logged keeps its own. */
+export const unitFixed = (id: string): boolean =>
+  Object.hasOwn(EXERCISES, id) ||
+  allDays().some((d) => (readDay(d).gym?.sets?.[id] ?? []).some((x) => (x?.r ?? 0) > 0));
 export function saveExercise(workout: string, i: number, o: ExerciseEdit): void {
   const e = cfg().workouts[workout]?.items[i];
   if (!e) return;
@@ -382,6 +400,19 @@ export function saveExercise(workout: string, i: number, o: ExerciseEdit): void 
   if (o.blk) e.blk = o.blk.split(',').map(Number);
   else delete e.blk;
   e.cue = cleanText(o.cue, 240);
+  if (o.u && !unitFixed(e.id)) {
+    if (o.u === 'sec') e.u = 'sec';
+    else delete e.u;
+  }
+  if (o.hold !== undefined) {
+    if (o.hold != null && e.u !== 'sec' && HOLDS.includes(o.hold)) e.hold = o.hold;
+    else delete e.hold;
+  }
+  if (e.u === 'sec') delete e.hold;
+  if (o.side !== undefined) {
+    if (o.side) e.side = true;
+    else delete e.side;
+  }
   save('cfg');
 }
 export function deleteExercise(workout: string, i: number): void {

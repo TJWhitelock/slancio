@@ -8,11 +8,7 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { today } from '../../shared/model/dates.ts';
 import * as A from '../lib/actions.ts';
 import { markShownToday } from '../lib/changes/goals.ts';
-import { coachCards, coachState, goalsState } from '../lib/coaching.ts';
-import { cardsAllowed, gatesNow } from '../lib/health.ts';
-import * as HW from '../lib/healthwords.ts';
-import { easyCards } from '../../shared/model/cardiocards.ts';
-import { cfg } from '../lib/docs.ts';
+import { coachCards, goalsState } from '../lib/coaching.ts';
 import { finishCard, oldPlanNote, type Area, type Where } from '../lib/goals.ts';
 import { go, isOpen, openSheet, toggleOpen, ui } from '../lib/ui.ts';
 import { cardioCardsNow } from '../lib/exercise.ts';
@@ -152,7 +148,18 @@ export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () =
       >
         {c.link.label}
       </button>
-    ) : null;
+    ) : null,
+    // Keep (or Not now). Leftovers batch 1: first when the card puts the least disruptive choice first.
+    keep = only ? null : (
+      <button
+        type="button"
+        className="btn tonal sm"
+        aria-label={`${c.keep ?? 'Not now'}: ${c.title}`}
+        onClick={act(() => (c.keep ? A.keepCard(c) : A.notNowCard(c)))}
+      >
+        {c.keep ?? 'Not now'}
+      </button>
+    );
   return (
     <article className={`card coachcard k-${c.kind}`} aria-labelledby={h}>
       <h3 id={h}>{inDist(c.title)}</h3>
@@ -170,6 +177,7 @@ export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () =
           </button>
         ) : (
           <>
+            {c.keepFirst && keep}
             {/* C7: with its own way to keep things ("Keep it"), every choice is shown equal. */}
             <button
               type="button"
@@ -192,16 +200,7 @@ export function CoachCard({ c, act }: { c: Card; act: (f: () => boolean) => () =
             ) : null}
             {c.link && !c.link.mid ? link : null}
             {/* Home-kit plan (Move up · Stay here): the two ways are the only choices. */}
-            {only ? null : (
-              <button
-                type="button"
-                className="btn tonal sm"
-                aria-label={`${c.keep ?? 'Not now'}: ${c.title}`}
-                onClick={act(() => (c.keep ? A.keepCard(c) : A.notNowCard(c)))}
-              >
-                {c.keep ?? 'Not now'}
-              </button>
-            )}
+            {c.keepFirst ? null : keep}
           </>
         )}
       </div>
@@ -256,18 +255,7 @@ export function CardList({ all, first, after }: { all: Card[]; first: number; af
 const FIRST = 2;
 export function CoachCards(): ReactNode {
   const t = today(),
-    // Health answers (20 Dec): none under a stop, no "go up" while those cards are off, and "Make it easy / Keep" on a
-    // hard session the person set while nothing hard is suggested.
-    g = gatesNow(t),
-    st = coachState(),
-    easy =
-      g.easy && !st.readOnly
-        ? easyCards(
-            { cfg: cfg(), store: st.store },
-            { title: HW.easyCard, body: HW.EASY_CARD_BODY, make: HW.EASY_DO, keep: HW.EASY_KEEP },
-          )
-        : [],
-    all = ui.date === t ? cardsAllowed([...coachCards(t), ...cardioCardsNow(t)], g, easy) : [];
+    all = ui.date === t ? [...coachCards(t), ...cardioCardsNow(t)] : [];
   if (!all.length) return null;
   return (
     <section className="coach" aria-labelledby="coach-h">

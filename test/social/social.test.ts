@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../../src/worker/index.ts';
 import { _resetLimitsForTest, overLimit } from '../../src/worker/api.ts';
-import { FMT } from '../../src/shared/model/carry.ts';
+import { FMT, FMT_LEAVE } from '../../src/shared/model/carry.ts';
 import { call, setUpServerTests, sqlite, token } from '../harness.ts';
 
 setUpServerTests();
@@ -648,7 +648,7 @@ describe('Delete all data: erased at once (owner, 21 Dec)', () => {
 describe('older app versions and the rest of the server', () => {
   it('stored documents and their format are unchanged: the data API answers exactly as before', async () => {
     // Social needed no new format (8 then); the first run's follow-ups made it 9, the last name 10, your own colour 11, sex 12.
-    expect(FMT).toBe(30);
+    expect(FMT).toBe(FMT_LEAVE);
     expect((await saveMonth(ALEX)).status).toBe(200);
     const before = await docsOf(ALEX);
     await four();

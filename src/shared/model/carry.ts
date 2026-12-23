@@ -38,7 +38,7 @@
 // - 21: monthly study targets (`studyMonth`, 18 Dec). The plan itself stays weekly with the month's weekly share, so an
 //   older app plans it the same; only the month figure is carried.
 // - 22: tracking macros meal by meal (`macroBy`, 18 Dec), dated: an older app logs by the day's total.
-// - 23: the "Your health" answers (`health`, 20 Dec), not dated: an older app keeps them when it saves.
+// - 23: the "Your health" answers (`health`, 20 Dec). Erased on 22 Dec: no longer carried; cleaning drops them.
 // - 24: the sport of "Help with a sport" (`sport` in the trainer's answers and the stored split, 21 Dec). The aim stays
 //   'run', which an older app reads as "Help my running"; the sport is put back where its save drops it. The home kit
 //   (20 Dec) ships in the same release, so format 24 is its too: what there is at home and the heaviest dumbbell, the
@@ -72,7 +72,27 @@
 //   put back as format 24's swaps to the home kit are (`gym.swap.sport`, SPORT_IDS). Its cleanOwn (ownsplit.ts) drops
 //   them from "Your own" the same way (its workouts keep any id): a Your own saved back as the stored one with exactly
 //   those exercises taken out gets the stored one back (`own.sport`, review 22 Dec). Nothing new is stored on the
-//   plan. (The food model's next change takes 31.)
+//   plan.
+// - 31: eating times (22 Dec): how many times a day (`eats`: 3, 5 or 6), dated as macroBy is, so an older app keeps
+//   the setting and its history entries when it saves; and on a day, the morning and evening snacks' logs and picks
+//   (`meals.amsnack`, `meals.evesnack`, `pick.amsnack`, `pick.evesnack`), which an older app's cleaning drops. It
+//   can't show those slots, so it never removed them on purpose: they are put back where its save lacks them. Days
+//   compacted already keep the meal count they had (frozen in the ledger), so no ledger part.
+// - 32: cardio extras (23 Dec): a 2 km row goal (`row2000`), unknown to an older app's cleanGoal, which deletes it: a
+//   save below 32 with no goal gets the stored row goal back whole, on the plan and in each dated change's copy, as
+//   format 29 does for rides and swims. Saved routes (`settings.routes`), kept when an older app saves. A ride to work
+//   (`work` on a day's cardio log), which an older app's cleanLog drops: put back on the same session (same id and
+//   activity) saved without it. #155 (eating times) has 31: this takes 32.
+// - 33: workout extras (23 Dec): the effort tap's switch (`effortTap`, not dated); an exercise's hold on each rep and
+//   each side (`hold`, `side`), in the workouts and in "Your own", put back where the same exercise (same workout or
+//   day, same id, same unit) comes back without them; and on a day, Lighter today (`gym.lite`) and the effort taps
+//   (`gym.eff`), for the same workout. An older app can't show any of them, so it never removed them on purpose.
+// - 34: study round two (23 Dec): the timer's preset and "Hide the clock" (`pomLen`, `hideClock`), each exam's hours
+//   needed and extra time (`examPace`) and each plan's topics (`topics`), none dated; and on a day, practice papers
+//   (`pp`), a study tick's or extra's type and topic (`ty`, `tp`), and a running timer's preset, added minutes, type and
+//   topic (`pl`, `plus`, `ty`, `tp`). Workout extras have 33: this takes 34.
+// - 35: "Also leave out" (`foodLeaveOut`, 23 Dec): pork, beef, alcohol in cooking, onion and garlic, left out of the
+//   recipes; not dated, so an older app keeps the ticks when it saves. Study round two has 34: this takes 35.
 //
 // A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
 // against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently
@@ -104,7 +124,7 @@ import type { Cfg } from './types.ts';
 import { cleanCfg, cleanDoc, cleanSetup } from './validate.ts';
 
 /** The format this version writes with every save (and with this phone's copy of each document). */
-export const FMT = 30;
+export const FMT = 35;
 /** The formats that introduced what is carried. */
 export const FMT_I = 1,
   FMT_L4 = 4,
@@ -126,7 +146,6 @@ export const FMT_I = 1,
   FMT_PAUSE = 20,
   FMT_MONTH = 21,
   FMT_MACRO = 22,
-  FMT_HEALTH = 23,
   FMT_SPORT = 24,
   FMT_KIT = 24,
   FMT_PHYSIO = 25,
@@ -137,7 +156,17 @@ export const FMT_I = 1,
   // Race plans 6b: walk breaks, a recent time, the marathon's long run, steps in hard sessions, ride and swim goals.
   FMT_6B = 29,
   // Team and Racket sport: a day's swap to one of the library's new exercises.
-  FMT_TEAM = 30;
+  FMT_TEAM = 30,
+  // Eating times: how many times a day (dated) and a day's morning and evening snacks.
+  FMT_EATS = 31,
+  // Cardio extras: a 2 km row goal, saved routes and a ride to work.
+  FMT_ROW = 32,
+  // Workout extras: the effort tap's switch, an exercise's hold and each side, a day's Lighter today and effort taps.
+  FMT_WORKOUT = 33,
+  // Study round two: timer presets, hours needed and extra time, topics, block types and practice papers.
+  FMT_STUDY2 = 34,
+  // "Also leave out": the ticks.
+  FMT_LEAVE = 35;
 /** The highest format a save may claim (anything above is junk, read as no format). */
 const FMT_MAX = 1000;
 
@@ -196,8 +225,6 @@ export const OWNED: readonly Owned[] = [
   set('pausedPlans', FMT_PAUSE, { dated: true }),
   set('studyMonth', FMT_MONTH, { dated: true }),
   set('macroBy', FMT_MACRO, { dated: true, ledger: 'macro' }),
-  // The "Your health" answers (20 Dec), not dated: an older app keeps them when it saves.
-  set('health', FMT_HEALTH),
   // The home kit (20 Dec, format 24): what there is at home and the heaviest dumbbell. An older app can't change them.
   set('homeKit', FMT_KIT),
   set('homeDbMax', FMT_KIT),
@@ -208,6 +235,19 @@ export const OWNED: readonly Owned[] = [
   // Stretch at the end of sessions (21 Dec, format 27): the size and the tick answer, kept when an older app saves.
   set('stretchEnd', FMT_STRETCH),
   set('stretchTick', FMT_STRETCH),
+  // Eating times (22 Dec, format 31), dated: the days gone by keep their meal rows.
+  set('eats', FMT_EATS, { dated: true }),
+  // Cardio extras (23 Dec, format 32): saved routes, not dated: an older app keeps them when it saves.
+  set('routes', FMT_ROW),
+  // Workout extras (23 Dec, format 33): the effort tap's switch, not dated.
+  set('effortTap', FMT_WORKOUT),
+  // Study round two (23 Dec, format 34), not dated: an older app keeps them when it saves.
+  set('pomLen', FMT_STUDY2),
+  set('hideClock', FMT_STUDY2),
+  set('examPace', FMT_STUDY2),
+  set('topics', FMT_STUDY2),
+  // "Also leave out" (23 Dec, format 35), not dated: an older app keeps the ticks when it saves.
+  set('foodLeaveOut', FMT_LEAVE),
 ];
 /** Parts of the plan's items later versions own, carried where the same item comes back without them: the look (a
  *  festive one read as the default by the production app), a meal option's allergens and "none of these" (same id and
@@ -235,6 +275,10 @@ export const OWNED_ITEMS: readonly { k: string; since: number }[] = [
   { k: 'goal.6b', since: FMT_6B },
   // Team and Racket sport (format 30): Your own's exercises new to the library, which an older app's cleanOwn drops.
   { k: 'own.sport', since: FMT_TEAM },
+  // Cardio extras (format 32): a 2 km row goal, which an older app's cleanGoal deletes.
+  { k: 'goal.row', since: FMT_ROW },
+  // Workout extras (format 33): an exercise's hold and each side, in the workouts and in Your own.
+  { k: 'exercise.hold', since: FMT_WORKOUT },
 ];
 /** Fields of a logged meal later versions own: kept when the same meal is saved again without them. */
 export const OWNED_MEAL: readonly { k: string; since: number }[] = [
@@ -259,7 +303,18 @@ export const OWNED_DAY: readonly { k: string; since: number }[] = [
   { k: 'gym.swap', since: FMT_KIT },
   { k: 'px', since: FMT_PHYSIO },
   { k: 'gym.swap.sport', since: FMT_TEAM },
+  // Eating times (format 31): the morning and evening snacks' logs and picks.
+  { k: 'meals.more', since: FMT_EATS },
+  // Cardio extras (format 32): a ride to work on a cardio log.
+  { k: 'cardio.work', since: FMT_ROW },
+  // Workout extras (format 33): Lighter today and the effort taps.
+  { k: 'gym.lite', since: FMT_WORKOUT },
+  { k: 'gym.eff', since: FMT_WORKOUT },
+  // Study round two (format 34): practice papers, a session's type and topic, a running timer's preset and added time.
+  { k: 'study.more', since: FMT_STUDY2 },
 ];
+/** The slots format 31 added to a day (eating 5 or 6 times a day). */
+const MORE_SLOTS = ['amsnack', 'evesnack'] as const;
 /** The exercises format 30 added to the library (Team and Racket sport, 22 Dec). An app before it drops a day's swap
  *  to one of them when it saves (its cleaning keeps only ids it knows), so the stored swap is put back. sidesup and
  *  bander are home only, so format 24's own carry covers their swaps from older saves too. Its cleanOwn drops them
@@ -436,6 +491,13 @@ function with6b(cardio: unknown, was: unknown): unknown {
   if (!Object.hasOwn(out, 'steps') && isObj(was.steps) && small(was.steps)) out = { ...out, steps: copy(was.steps) };
   return out;
 }
+/** Cardio extras (format 32): a cardio plan with the stored row goal put back, where the older app deleted it (no goal
+ *  at all in its save). */
+function withRow(cardio: unknown, was: unknown): unknown {
+  if (!isObj(cardio) || !isObj(was) || Object.hasOwn(cardio, 'goal')) return cardio;
+  const w = was.goal;
+  return isObj(w) && w.dist === 'row2000' && small(w) ? { ...cardio, goal: copy(w) } : cardio;
+}
 /** A goal plan's parts an older app drops (`fix`: a format's own), put back on the plan and in each dated change's
  *  copy of the cardio plan (the same change by date, or the stored plan for a change that is new in this save). */
 function carryGoal(out: Obj & { settings: Obj }, stored: Obj, fix = withGoalMore): void {
@@ -564,6 +626,8 @@ function carryItems(out: Obj & { settings: Obj }, stored: Obj, keys: readonly st
   // Race plans 6b (format 29): the same, for walk breaks, a recent time, the marathon's long run and the steps in hard
   // sessions; and a ride or swim goal the older app deleted, put back whole.
   if (keys.includes('goal.6b')) carryGoal(out, stored, with6b);
+  // Cardio extras (format 32): a row goal the older app deleted, put back whole.
+  if (keys.includes('goal.row')) carryGoal(out, stored, withRow);
   // Team and Racket sport (format 30, review 22 Dec): "Your own" with one of the library's new exercises. An older
   // app's cleanOwn (ownsplit.ts) keeps only the ids it knows, so its save drops them from Your own, though its workouts
   // keep them (cleanWorkouts takes any id). Where the save's Your own is the stored one with exactly those exercises
@@ -574,6 +638,27 @@ function carryItems(out: Obj & { settings: Obj }, stored: Obj, keys: readonly st
       b = stored.exercise.own;
     if (isObj(a) && isObj(b) && small(b) && stable(a) !== stable(b) && stable(a) === stable(withoutSport(b)))
       out.exercise = { ...out.exercise, own: copy(b) };
+  }
+  // Workout extras (format 33): an exercise's hold and each side, where the same exercise (same id, same unit) comes
+  // back without them: in each workout (same key) and in Your own (same day).
+  if (keys.includes('exercise.hold')) {
+    if (isObj(out.workouts) && isObj(stored.workouts)) {
+      const ws = (out.workouts = { ...out.workouts });
+      for (const [k, w] of Object.entries(ws)) {
+        const was = (stored.workouts as Obj)[k];
+        if (isObj(w) && isObj(was)) ws[k] = { ...w, items: withHolds(w.items, was.items) };
+      }
+    }
+    const a = isObj(out.exercise) ? out.exercise.own : undefined,
+      b = isObj(stored.exercise) ? stored.exercise.own : undefined;
+    if (isObj(out.exercise) && isObj(a) && isObj(b) && Array.isArray(a.days) && Array.isArray(b.days)) {
+      const was = b.days as unknown[];
+      const days = a.days.map((d) => {
+        const o = was.find((x) => isObj(x) && isObj(d) && x.key === d.key);
+        return isObj(d) && isObj(o) ? { ...d, items: withHolds(d.items, o.items) } : d;
+      });
+      out.exercise = { ...out.exercise, own: { ...a, days } };
+    }
   }
   if (keys.includes('exercise.rest') && isObj(out.workouts) && isObj(stored.workouts)) {
     const ws = (out.workouts = { ...out.workouts });
@@ -613,6 +698,19 @@ function carryItems(out: Obj & { settings: Obj }, stored: Obj, keys: readonly st
   }
 }
 
+/** A list of exercises with format 33's hold and each side put back from `was`: the same exercise (same id, same
+ *  unit) saved again without them. */
+function withHolds(list: unknown, was: unknown): unknown {
+  if (!Array.isArray(list) || !Array.isArray(was)) return list;
+  return list.map((e) => {
+    const o = was.find((x) => isObj(x) && isObj(e) && x.id === e.id);
+    if (!isObj(e) || !isObj(o) || (e.u === 'sec') !== (o.u === 'sec')) return e;
+    const add: Obj = {};
+    if (!Object.hasOwn(e, 'hold') && typeof o.hold === 'number' && e.u !== 'sec') add.hold = o.hold;
+    if (!Object.hasOwn(e, 'side') && o.side === true) add.side = true;
+    return Object.keys(add).length ? { ...e, ...add } : e;
+  });
+}
 /** A stored Your own as an older app's cleanOwn leaves it: each day without the exercises format 30 added (SPORT_IDS). */
 const withoutSport = (own: Obj): Obj => ({
   ...own,
@@ -732,7 +830,7 @@ function carryHistory(
   return JSON.stringify(out).length <= MAX_HISTORY_BYTES ? out : null;
 }
 
-const SLOTS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+const SLOTS = ['breakfast', 'amsnack', 'lunch', 'snack', 'dinner', 'evesnack'] as const;
 function carryMonth(incoming: Obj, stored: Obj, keys: readonly string[]): Obj {
   const has = (k: string): boolean => keys.includes(k),
     mealKeys = OWNED_MEAL.filter((o) => has(o.k)).map((o) => o.k);
@@ -758,25 +856,45 @@ function carryMonth(incoming: Obj, stored: Obj, keys: readonly string[]): Obj {
       edit(d).cardio = copy(was.cardio);
     // The physio list's ticks (format 25): likewise.
     if (has('px') && !Object.hasOwn(day, 'px') && Object.hasOwn(was, 'px') && small(was.px)) edit(d).px = copy(was.px);
-    // A tick's plan and real times (L5): the same tick, of the same kind and minutes, saved again without them.
-    if (has('tick') && isObj(day.t) && isObj(was.t)) {
+    // Study round two (format 34): practice papers, likewise.
+    const more = has('study.more');
+    if (more && !Object.hasOwn(day, 'pp') && Object.hasOwn(was, 'pp') && small(was.pp)) edit(d).pp = copy(was.pp);
+    // Eating times (format 31): the morning and evening snacks, which a save that can't know them never removed.
+    if (has('meals.more'))
+      for (const f of ['meals', 'pick'] as const) {
+        const o = was[f];
+        if (!isObj(o)) continue;
+        const cur = isObj(day[f]) ? (day[f] as Obj) : {},
+          add = MORE_SLOTS.filter((sl) => Object.hasOwn(o, sl) && !Object.hasOwn(cur, sl) && small(o[sl]));
+        if (!add.length) continue;
+        const nd = edit(d),
+          now = isObj(nd[f]) ? (nd[f] as Obj) : {};
+        nd[f] = { ...now, ...Object.fromEntries(add.map((sl) => [sl, copy(o[sl])])) };
+      }
+    // A tick's plan and real times (L5), and its type and topic (format 34): the same tick, of the same kind and
+    // minutes, saved again without them.
+    const tickFs = [...(has('tick') ? ['p', 's', 'e'] : []), ...(more ? ['ty', 'tp'] : [])];
+    if (tickFs.length && isObj(day.t) && isObj(was.t)) {
       let t: Obj | null = null;
       for (const [id, x] of Object.entries(day.t)) {
         const o = was.t[id];
         if (!isObj(x) || !isObj(o) || x.k !== o.k || x.m !== o.m) continue;
-        const add = missing(x, o, ['p', 's', 'e']);
+        const add = missing(x, o, tickFs);
         if (add.length) (t ??= { ...day.t })[id] = withFields(x, o, add);
       }
       if (t) edit(d).t = t;
     }
-    // An extra's plan (L5): the same extra (id and kind) saved again without it.
-    if (has('extra.p') && Array.isArray(day.extra) && Array.isArray(was.extra)) {
+    // An extra's plan (L5), and its type and topic (format 34): the same extra (id and kind) saved again without them.
+    const extraFs = [...(has('extra.p') ? ['p'] : []), ...(more ? ['ty', 'tp'] : [])];
+    if (extraFs.length && Array.isArray(day.extra) && Array.isArray(was.extra)) {
       let changed = false;
       const list = day.extra.map((x) => {
         const o = (was.extra as unknown[]).find((y) => isObj(y) && isObj(x) && y.id === x.id && y.kind === x.kind);
-        if (!isObj(x) || !isObj(o) || !missing(x, o, ['p']).length) return x;
+        if (!isObj(x) || !isObj(o)) return x;
+        const add = missing(x, o, extraFs);
+        if (!add.length) return x;
         changed = true;
-        return withFields(x, o, ['p']);
+        return withFields(x, o, add);
       });
       if (changed) edit(d).extra = list;
     }
@@ -790,9 +908,11 @@ function carryMonth(incoming: Obj, stored: Obj, keys: readonly string[]): Obj {
       }
       if (sk) edit(d).skip = sk;
     }
-    // A running timer's plan, 25/5 mode and what it was started on (L5): the same timer (same start).
-    if (has('run') && isObj(day.run) && isObj(was.run) && day.run.at === was.run.at) {
-      const add = missing(day.run, was.run, ['p', 'pom', 'had']);
+    // A running timer's plan, 25/5 mode and what it was started on (L5), and its preset, added minutes, type and topic
+    // (format 34): the same timer (same start).
+    const runFs = [...(has('run') ? ['p', 'pom', 'had'] : []), ...(more ? ['pl', 'plus', 'ty', 'tp'] : [])];
+    if (runFs.length && isObj(day.run) && isObj(was.run) && day.run.at === was.run.at) {
+      const add = missing(day.run, was.run, runFs);
       if (add.length) edit(d).run = withFields(day.run, was.run, add);
     }
     // Phase L3: a workout's real start and finish: the same workout (same choice) saved again without them.
@@ -837,6 +957,19 @@ function carryMonth(incoming: Obj, stored: Obj, keys: readonly string[]): Obj {
         edit(d).gym = { ...g, swap: { ...own, ...Object.fromEntries(add) } };
       }
     }
+    // Workout extras (format 33): Lighter today and the effort taps, for the same workout (same choice). That app can't
+    // show them, so it never took them off.
+    if ((has('gym.lite') || has('gym.eff')) && isObj(day.gym) && isObj(was.gym) && day.gym.choice === was.gym.choice) {
+      const g = day.gym,
+        add: Obj = {};
+      if (has('gym.lite') && !Object.hasOwn(g, 'lite') && was.gym.lite === true) add.lite = true;
+      if (has('gym.eff') && isObj(was.gym.eff)) {
+        const own = isObj(g.eff) ? g.eff : {},
+          more = Object.entries(was.gym.eff).filter(([k, v]) => !Object.hasOwn(own, k) && typeof v === 'string');
+        if (more.length) add.eff = { ...own, ...Object.fromEntries(more) };
+      }
+      if (Object.keys(add).length) edit(d).gym = { ...((edit(d).gym as Obj | undefined) ?? g), ...add };
+    }
     // Phase L3: when a cardio session was done: the same session (same id) saved again without it.
     if (has('cardio.at') && Array.isArray(day.cardio) && Array.isArray(was.cardio)) {
       let changed = false;
@@ -845,6 +978,17 @@ function carryMonth(incoming: Obj, stored: Obj, keys: readonly string[]): Obj {
         if (!isObj(x) || !isObj(o) || !missing(x, o, ['at']).length) return x;
         changed = true;
         return withFields(x, o, ['at']);
+      });
+      if (changed) edit(d).cardio = list;
+    }
+    // Cardio extras (format 32): a ride to work: the same ride (same id and activity) saved again without it.
+    if (has('cardio.work') && Array.isArray(day.cardio) && Array.isArray(was.cardio)) {
+      let changed = false;
+      const list = (day.cardio as unknown[]).map((x) => {
+        const o = (was.cardio as unknown[]).find((y) => isObj(y) && isObj(x) && y.id === x.id && y.act === x.act);
+        if (!isObj(x) || !isObj(o) || !missing(x, o, ['work']).length) return x;
+        changed = true;
+        return withFields(x, o, ['work']);
       });
       if (changed) edit(d).cardio = list;
     }

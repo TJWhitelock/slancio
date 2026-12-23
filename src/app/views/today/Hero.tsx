@@ -305,7 +305,8 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
               {sub ? <p className="hsub num">{sub}</p> : null}
             </>
           )}
-          <FestiveLine d={d} />
+          {/* Not on a first day's Start here (readiness P11): the steps come first. */}
+          {fresh && !run ? null : <FestiveLine d={d} />}
         </div>
         {fresh && !run ? (
           // Day one counts the getting-started steps, as the list under it does (L1 r1a #9).

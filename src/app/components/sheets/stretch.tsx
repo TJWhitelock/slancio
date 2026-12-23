@@ -4,7 +4,7 @@
 // chosen) and then the routines' player, timed or at your own pace. Holds are 30 s at most with a session coming up
 // (no held-stretch routine before a session). Finishing asks once, with a Stretch habit, "Tick Stretch for today too?"
 // and remembers the answer; no Stretch habit is made for anyone. The stretch library: the four routines and the week's
-// minutes per area, plainly, with no target. "What stretching does", opened only by choice. "For flexibility.
+// minutes per area, plainly, with no target ("What stretching does" went: readiness P15). "For flexibility.
 // Optional." and nothing more is said for it: no claims, never required, nothing marked when skipped.
 import { type ReactNode, useState } from 'react';
 import type { PoseKind } from '../../../shared/content/poses.ts';
@@ -27,17 +27,6 @@ import { RowBtn } from '../ui.tsx';
 import { SheetPage } from './frame.tsx';
 import { Gone } from './parts.tsx';
 import { CAP_LINE, LeaveOut, leaveNow, Player } from './routines.tsx';
-
-/** "What stretching does" (item 21, Q12): the research's agreed lines, opened only by choice. */
-export const STRETCH_HELP: Sheet = {
-  k: 'about',
-  title: 'What stretching does',
-  lines: [
-    'Stretching builds range.',
-    'It makes little difference to soreness.',
-    'It isn’t needed before training: a warm-up is easy movement and lighter sets.',
-  ],
-};
 
 /** A stretch's hold in words: "30 s each side", "2 × 30 s each side", "60 s". */
 function holdWords(group: readonly Step[]): string {
@@ -245,9 +234,6 @@ export function StretchesSheet(): ReactNode {
           </ul>
         </>
       ) : null}
-      <div className="list group">
-        <RowBtn title="What stretching does" chevron haspopup onClick={() => openSheet(STRETCH_HELP)} />
-      </div>
     </SheetPage>
   );
 }

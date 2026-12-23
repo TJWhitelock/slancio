@@ -5,14 +5,20 @@
 // to the doors, with the focus on the door played (J-int r1a #1, #2). The date is fixed in December, London time.
 // Made-up accounts only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { fixturePlan, seed } from './fixture.ts';
+import { fixtureLogs, fixturePlan, seed } from './fixture.ts';
 import { backAgain, toTab } from './shell.ts';
 import { doorContent } from '../src/app/lib/seasons.ts';
 
 /** 9 December 2026, midday in London: door 9 (Hunt, a stamp) is today's; doors 1 to 8 were missed; 10 is to come. */
 const DEC9 = new Date('2026-12-09T12:00:00Z');
 
-async function open(browser: Browser, baseURL: string, user: string, reduced = false): Promise<Page> {
+async function open(
+  browser: Browser,
+  baseURL: string,
+  user: string,
+  reduced = false,
+  docs = fixturePlan(),
+): Promise<Page> {
   const ctx = await browser.newContext({
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
@@ -23,7 +29,7 @@ async function open(browser: Browser, baseURL: string, user: string, reduced = f
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(DEC9);
-  await seed(page, fixturePlan());
+  await seed(page, docs);
   await page.goto('/');
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
@@ -300,7 +306,8 @@ test('door 24 is a reindeer stamp; festive mode is pine, with hats and the count
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'adventgold@example.com');
+  // A month of logs: a first day's Start here has no countdown (readiness P11).
+  const page = await open(browser, baseURL, 'adventgold@example.com', false, fixtureLogs('2026-12-09'));
   const blocked: string[] = [];
   page.on('console', (m) => {
     if (/Content Security Policy|Refused to load/i.test(m.text())) blocked.push(m.text());

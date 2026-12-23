@@ -1,0 +1,535 @@
+// The cookbook pass (UX review, 23 Dec 2026): the Log it sheet at 320 px with 200% text, Back to the list where it was,
+// Log it's result on the recipe's bar with Undo, the screen kept on while a recipe is open, the list's Meal bar, quick
+// chips and diet narrowing, the three switches in Filters changing this list only, the recipe page with its ingredients
+// and method first (amount first, tick off, the current step), recent recipes, and the line when the list stops at its
+// most. The clock is pinned (a Wednesday at 18:10: dinner). The recipes are the made-up export (test/recipes/export),
+// loaded through the real import script into the local server's throwaway database. Made-up people and recipes only.
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { type Browser, expect, type Page, test } from '@playwright/test';
+import { main } from '../scripts/recipe-import.ts';
+import { fixturePlan, seed } from './fixture.ts';
+
+test.use({ actionTimeout: 15_000 });
+
+const EXPORT = join(import.meta.dirname, '..', 'test', 'recipes', 'export', 'made-up-export.json');
+const ENV = {
+  CLOUDFLARE_API_TOKEN: 'made-up-token-for-the-test',
+  CLOUDFLARE_ACCOUNT_ID: 'ab'.repeat(16),
+  SLANCIO_D1_ID: '66666666-7777-8888-9999-000000000000',
+};
+/** Wednesday 16 Dec 2026, 18:10. */
+const AT = new Date(2026, 11, 16, 18, 10);
+
+async function importRecipes(baseURL: string): Promise<void> {
+  const out: string[] = [];
+  const dir = mkdtempSync(join(tmpdir(), 'cookbook-e2e-')),
+    file = join(dir, 'export.json');
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(EXPORT, 'utf8')), cofid_sha256: 'ab'.repeat(32) }));
+  const toLocal = ((_url: string, init?: RequestInit) => fetch(`${baseURL}__d1`, init)) as typeof fetch;
+  try {
+    const code = await main([file], ENV, { log: (s) => out.push(s), error: (s) => out.push(s) }, toLocal);
+    expect(code, out.join('\n')).toBe(0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+interface Who {
+  user: string;
+  width?: number;
+  height?: number;
+  dark?: boolean;
+  big?: boolean;
+  tweak?: Parameters<typeof fixturePlan>[1];
+  init?: () => void;
+}
+async function open(browser: Browser, baseURL: string, w: Who): Promise<Page> {
+  const ctx = await browser.newContext({
+    viewport: { width: w.width ?? 390, height: w.height ?? 844 },
+    colorScheme: w.dark ? 'dark' : 'light',
+  });
+  if (w.init) await ctx.addInitScript(w.init);
+  await ctx.addCookies([{ name: 'testuser', value: w.user, url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(AT);
+  await seed(
+    page,
+    fixturePlan(AT, (c) => {
+      c.settings.track.food = 'mfp';
+      c.settings.track.kcal = true;
+      c.settings.kcal = 2000;
+      c.settings.protein = 120;
+      c.settings.macroBy = 'meal';
+      c.settings.diet = 'any';
+      c.settings.mealPrefs = { ...c.settings.mealPrefs, diet: 'any' };
+      w.tweak?.(c);
+    }),
+  );
+  await page.goto('/');
+  await expect(page.locator('#tabs')).toBeVisible();
+  if (w.big)
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+  return page;
+}
+const h1 = (page: Page, name: string) => page.getByRole('heading', { level: 1, name, exact: true });
+const book = (page: Page) => page.locator('#app .topbar').getByRole('button', { name: 'Recipes', exact: true });
+const sheet = (page: Page) => page.locator('#sheet');
+const rows = (page: Page) => page.locator('.rclist > li');
+const logIt = (page: Page) => page.getByRole('button', { name: 'Log it', exact: true });
+async function toRecipes(page: Page): Promise<void> {
+  await page.goto('/#diet');
+  await book(page).click();
+  await expect(h1(page, 'Recipes')).toBeVisible();
+  await expect(rows(page).first()).toBeVisible();
+}
+async function toRecipe(page: Page, name: string): Promise<void> {
+  await toRecipes(page);
+  await rows(page).filter({ hasText: name }).getByRole('button').click();
+  await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
+}
+/** Nothing draws over the middle and the ends of an element: what is at each point is it, or inside it. */
+async function onTop(page: Page, sel: string): Promise<string[]> {
+  return page.evaluate((s) => {
+    const el = document.querySelector(s);
+    if (!el) return ['missing'];
+    const r = el.getBoundingClientRect(),
+      bad: string[] = [];
+    for (const fx of [0.1, 0.5, 0.9])
+      for (const fy of [0.25, 0.5, 0.75]) {
+        const x = r.left + r.width * fx,
+          y = r.top + r.height * fy,
+          hit = document.elementFromPoint(x, y);
+        if (!hit || !(hit === el || el.contains(hit)))
+          bad.push(`${Math.round(x)},${Math.round(y)}: ${hit?.textContent}`);
+      }
+    return bad;
+  }, sel);
+}
+
+test.afterAll(async ({ baseURL }) => {
+  if (baseURL)
+    await fetch(`${baseURL}__d1`, {
+      method: 'POST',
+      body: JSON.stringify({ sql: 'UPDATE recipe_live SET import_id = NULL WHERE one = 1' }),
+    });
+});
+
+test('320 px, 200% text, six eating times: nothing in the Log it sheet draws over its button', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, {
+    user: 'cookrxa@example.com',
+    width: 320,
+    big: true,
+    tweak: (c) => {
+      c.settings.eats = 6;
+    },
+  });
+  await toRecipe(page, 'Test bowl, every unit');
+  await logIt(page).click();
+  await expect(sheet(page).getByRole('heading', { name: 'Log it' })).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await onTop(page, '#sheet .rcshow .btn')).toEqual([]);
+  await page.screenshot({ path: 'test-results/cookbook-1-logit-320-200.png' });
+  await page.context().close();
+});
+
+test('Back from a recipe: the list is still there, where it was on screen, with the focus on the recipe opened', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookrxb@example.com', height: 420 });
+  await toRecipes(page);
+  const last = rows(page).last();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+  const top = async (): Promise<number> => Math.round((await last.boundingBox())?.y ?? -1);
+  // Where the row is on screen at the moment it is tapped (the tap itself may first scroll it into view).
+  await page.evaluate(() =>
+    document.addEventListener(
+      'click',
+      (e) => {
+        const li = (e.target as Element).closest('li');
+        if (li) (window as unknown as { tapped: number }).tapped = li.getBoundingClientRect().top;
+      },
+      true,
+    ),
+  );
+  const tapped = async (): Promise<number> =>
+    Math.round(await page.evaluate(() => (window as unknown as { tapped: number }).tapped));
+  const name = (await last.locator('.what').textContent()) ?? '';
+  await last.getByRole('button').click();
+  await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
+  let asked = 0;
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/recipes/search')) asked++;
+  });
+  // The app's own back arrow, then the phone's Back.
+  await page.getByRole('button', { name: /^Back to/ }).click();
+  await expect(h1(page, 'Recipes')).toBeVisible();
+  await expect(page.getByText('Loading recipes…')).toHaveCount(0);
+  // Recent now has the recipe just opened, above the list; the row opened is still where it was on screen.
+  await expect(page.locator('#app .rcrecent')).toContainText(name);
+  // (Within a pixel: the page can come back at a fraction of one.)
+  const was = await tapped();
+  await expect.poll(async () => Math.abs((await top()) - was)).toBeLessThanOrEqual(1);
+  await expect(last.getByRole('button')).toBeFocused();
+  await last.getByRole('button').click();
+  await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(h1(page, 'Recipes')).toBeVisible();
+  const again = await tapped();
+  await expect.poll(async () => Math.abs((await top()) - again)).toBeLessThanOrEqual(1);
+  await page.waitForTimeout(500);
+  expect(asked).toBe(0);
+  await page.context().close();
+});
+
+test('Log it: the bar says what was logged, with Undo; Undo takes it off and brings Log it back', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookrxc@example.com' });
+  await toRecipe(page, 'Test bowl, every unit');
+  await logIt(page).click();
+  await sheet(page).getByRole('button', { name: 'Log as today’s dinner' }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  const bar = page.locator('#app .rcadd');
+  await expect(bar).toContainText('Logged as dinner');
+  await expect(logIt(page)).toHaveCount(0);
+  const undo = bar.getByRole('button', { name: 'Undo' });
+  await expect(undo).toBeFocused();
+  // The result is on the bar: no message pops up over it.
+  await expect(page.locator('#toast.on')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/cookbook-3-logged.png' });
+  await undo.click();
+  await expect(logIt(page)).toBeFocused();
+  await expect(bar).not.toContainText('Logged as');
+  await page.goto('/#diet');
+  await expect(page.locator('#app .row.meal.done')).toHaveCount(0);
+  await page.context().close();
+});
+
+test('the screen stays on while a recipe is open, and is let go on leaving it', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, {
+    user: 'cookrxd@example.com',
+    init: () => {
+      const w = window as unknown as { wl: string[] };
+      w.wl = [];
+      Object.defineProperty(navigator, 'wakeLock', {
+        value: {
+          request: async () => {
+            w.wl.push('on');
+            return { release: async () => void w.wl.push('off') };
+          },
+        },
+      });
+    },
+  });
+  const wl = () => page.evaluate(() => (window as unknown as { wl: string[] }).wl.join(','));
+  await toRecipes(page);
+  expect(await wl()).toBe('');
+  await rows(page).filter({ hasText: 'Test bowl, every unit' }).getByRole('button').click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Test bowl, every unit' })).toBeVisible();
+  await expect.poll(wl).toBe('on');
+  await page.getByRole('button', { name: /^Back to/ }).click();
+  await expect(h1(page, 'Recipes')).toBeVisible();
+  await expect.poll(wl).toBe('on,off');
+  await page.context().close();
+});
+
+test('a list that stops at its most says how many are shown', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookrxe@example.com' });
+  // The Worker's answer for more made-up recipes than one list holds.
+  await page.route('**/api/recipes/search', (r) =>
+    r.fulfill({
+      json: {
+        live: true,
+        import_id: 'imp-made-up',
+        rows: Array.from({ length: 50 }, (_, i) => ({
+          code: `t-many-${i}`,
+          name: `Made-up bowl ${i + 1}`,
+          meal: 'dinner',
+          diet: 'vegan',
+          minutes: 10,
+          kcal: 700,
+          protein: 40,
+          pct: 100,
+        })),
+        matched: 62,
+        left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 },
+      },
+    }),
+  );
+  await toRecipes(page);
+  await expect(rows(page)).toHaveCount(50);
+  await expect(page.getByText('50 of 62 shown. Narrow your filters to see the rest.')).toBeVisible();
+  await page.context().close();
+});
+
+test('the list: Meal on the list, quick chips, diet that only narrows, and Clear filters when nothing matches', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookrxf@example.com' });
+  await toRecipes(page);
+  const meal = page.locator('#app').getByRole('radiogroup', { name: 'Meal' });
+  await expect(meal.getByRole('radio')).toHaveText(['Breakfast', 'Lunch', 'Dinner', 'Snack']);
+  await expect(meal.getByRole('radio', { name: 'Dinner' })).toHaveAttribute('aria-checked', 'true');
+  // The meal is not counted as a filter.
+  await expect(page.getByRole('button', { name: 'Filters', exact: true })).toBeVisible();
+  const quick = (name: string) => page.locator('#app .rcchips').getByRole('button', { name, exact: true });
+  for (const q of ['30 min', 'Vegetarian', 'Vegan', 'No-cook', 'Freezes'])
+    await expect(quick(q)).toHaveAttribute('aria-pressed', 'false');
+  // A row: time first, whole grams of protein, the diet last.
+  await expect(rows(page).first().locator('small').first()).toHaveText(
+    /^\d+ min · \d+ kcal · \d+ g protein · (Meat|Fish|Vegetarian|Vegan)$/,
+  );
+  await page.screenshot({ path: 'test-results/cookbook-7-list.png' });
+  // A quick vegan snack: two taps from the list.
+  await meal.getByRole('radio', { name: 'Snack' }).click();
+  await quick('Vegan').click();
+  await expect(quick('Vegan')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Filters · 1' })).toBeVisible();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).first()).toContainText('Test bowl, the 2% rule stops it shrinking');
+  await expect(rows(page).first().locator('small').first()).toHaveText(/^4 min · .* · Vegan$/);
+  // Dinner, still vegan: nothing, and the way out.
+  await meal.getByRole('radio', { name: 'Dinner' }).click();
+  await expect(page.getByText('No recipes match.')).toBeVisible();
+  await page.screenshot({ path: 'test-results/cookbook-7-none.png' });
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(quick('Vegan')).toHaveAttribute('aria-pressed', 'false');
+  await expect(rows(page)).toHaveCount(7);
+  // A search word alone: Clear search.
+  await page.getByRole('searchbox', { name: 'Search recipes' }).fill('nothing like this');
+  await expect(page.getByText('No recipes match.')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(rows(page)).toHaveCount(7);
+  await expect(page.getByRole('searchbox', { name: 'Search recipes' })).toHaveValue('');
+  // The diet in Settings is untouched.
+  await page.goto('/#more/nutrition');
+  await expect(page.getByRole('radiogroup', { name: 'Diet' }).getByRole('radio', { name: 'Anything' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await page.context().close();
+});
+
+test('vegetarian in Settings: only Vegan is offered to narrow; the switches in Filters change this list only', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, {
+    user: 'cookrxg@example.com',
+    tweak: (c) => {
+      c.settings.diet = 'vegetarian';
+      c.settings.mealPrefs = { ...c.settings.mealPrefs, diet: 'vegetarian' };
+      c.settings.foodPrefs = { lessSalt: true };
+    },
+  });
+  // Vegetarian in Settings: the made-up dinners are all meat, so the list is empty here.
+  await page.goto('/#diet');
+  await book(page).click();
+  await expect(h1(page, 'Recipes')).toBeVisible();
+  await expect(page.getByText('No recipes match.')).toBeVisible();
+  const chips = page.locator('#app .rcchips');
+  await expect(chips.getByRole('button', { name: 'Vegan', exact: true })).toBeVisible();
+  await expect(chips.getByRole('button', { name: 'Vegetarian', exact: true })).toHaveCount(0);
+  // Less salt is on in Settings, so the list starts with it; taking it off here leaves Settings as it was.
+  await expect(chips.getByRole('button', { name: 'Remove Less salt' })).toBeVisible();
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  const s = sheet(page);
+  await expect(s.getByRole('radiogroup', { name: 'Meal' })).toHaveCount(0);
+  await expect(s.getByRole('switch', { name: 'Less salt' })).toHaveAttribute('aria-checked', 'true');
+  await s.getByRole('switch', { name: 'Less salt' }).click();
+  await s.getByRole('switch', { name: 'Lower saturated fat' }).click();
+  await s.getByRole('button', { name: /^Show \d+$/ }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(chips.getByRole('button', { name: 'Remove Lower saturated fat' })).toBeVisible();
+  await expect(chips.getByRole('button', { name: 'Remove Less salt' })).toHaveCount(0);
+  await page.goto('/#more/nutrition');
+  await expect(page.getByRole('switch', { name: 'Less salt' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('switch', { name: 'Lower saturated fat' })).toHaveAttribute('aria-checked', 'false');
+  // No "Protein target" change, no message: nothing in the plan changed.
+  await expect(page.locator('#toast.on')).toHaveCount(0);
+  await page.context().close();
+});
+
+test('the recipe page: one line for your dinner, ingredients first with the amount, tick off, the step you are on', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookrxh@example.com' });
+  await toRecipe(page, 'Test bowl, every unit');
+  // Your dinner in one line; the other figures behind Nutrition; the size with − and +.
+  await expect(page.locator('.rchero')).toHaveText(/^(about )?\d+ kcal · \d+ g protein$/);
+  await expect(page.locator('.rcgrid')).toBeHidden();
+  const nutrition = page.locator('.rcnut summary');
+  await expect(nutrition).toContainText('Nutrition');
+  await expect(nutrition).toContainText(/carbs .* · fat .* · fibre .* · salt /);
+  await nutrition.click();
+  await expect(page.locator('.rcgrid')).toBeVisible();
+  await nutrition.click();
+  await expect(page.locator('.rcsize').getByRole('button', { name: 'Smaller' })).toBeVisible();
+  await expect(page.locator('.rcsize').getByRole('button', { name: 'Larger' })).toBeVisible();
+  // The ingredients start on the first screen; each leads with its amount, in bold.
+  const ing = page.locator('.rcing [role="checkbox"]');
+  await expect(ing.first()).toBeInViewport();
+  await expect(ing.first().locator('b')).toHaveText('140 g');
+  await expect(ing.first()).toContainText('food F grain');
+  await page.screenshot({ path: 'test-results/cookbook-8-recipe-top.png' });
+  // Tick one off; it stays ticked after a reload today.
+  await ing.first().click();
+  await expect(ing.first()).toHaveAttribute('aria-checked', 'true');
+  await expect(ing.nth(1)).toHaveAttribute('aria-checked', 'false');
+  // The method: step 1 is the one you're on; durations in bold; tap it when done and the next one is.
+  const steps = page.locator('.rcmethod [role="checkbox"]');
+  await expect(page.locator('.rcmethod li[aria-current="step"]')).toHaveCount(1);
+  await expect(page.locator('.rcmethod li').first()).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByText('Step 1 of 4')).toBeVisible();
+  await expect(steps.first().locator('b')).toHaveText('5 minutes');
+  await steps.first().click();
+  await expect(steps.first()).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('.rcmethod li').nth(1)).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByText('Step 2 of 4')).toBeVisible();
+  await page.locator('.rcmethod').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/cookbook-8-recipe-method.png' });
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 2, name: 'Test bowl, every unit' })).toBeVisible();
+  await expect(ing.first()).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText('Step 2 of 4')).toBeVisible();
+  // Tapping a step done takes it back to that one.
+  await steps.first().click();
+  await expect(page.getByText('Step 1 of 4')).toBeVisible();
+  // Every target 44 px; nothing scrolls sideways.
+  const small = await page.evaluate(
+    () =>
+      [...document.querySelectorAll('#app button, #app summary, #app [role="checkbox"]')]
+        .map((b) => b.getBoundingClientRect())
+        .filter((r) => r.width > 0 && (r.height < 43.5 || r.width < 43.5)).length,
+  );
+  expect(small).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
+    0,
+  );
+  await page.context().close();
+});
+
+test('recent recipes: the ones opened lately, above the list straight away, one tap back to them; not while searching', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookrxi@example.com' });
+  await toRecipes(page);
+  const recent = page.locator('#app section[aria-labelledby="rc-recent"]');
+  await expect(recent).toHaveCount(0);
+  await rows(page).filter({ hasText: 'Test bowl, a counted anchor' }).getByRole('button').click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Test bowl, a counted anchor', exact: true })).toBeVisible();
+  // Back, with the list kept as it was: Recent has it at once.
+  await page.getByRole('button', { name: /^Back to/ }).click();
+  await expect(h1(page, 'Recipes')).toBeVisible();
+  await expect(recent.getByRole('heading', { name: 'Recent' })).toBeVisible();
+  await expect(recent.getByRole('button')).toHaveText(['Test bowl, a counted anchor']);
+  const box = (await recent.boundingBox())?.y ?? 0,
+    list = (await page.locator('.rclist').boundingBox())?.y ?? 0;
+  expect(box).toBeLessThan(list);
+  await page.screenshot({ path: 'test-results/cookbook-9-recent.png' });
+  await page.getByRole('searchbox', { name: 'Search recipes' }).fill('bowl');
+  await expect(recent).toHaveCount(0);
+  await page.getByRole('searchbox', { name: 'Search recipes' }).fill('');
+  // After a reload too (only the codes are on the phone).
+  await page.reload();
+  await expect(h1(page, 'Recipes')).toBeVisible();
+  await expect(recent.getByRole('button')).toHaveText(['Test bowl, a counted anchor']);
+  expect(await page.evaluate(() => localStorage.getItem('plantracker:recentrecipes'))).toBe('{"list":["t-count-01"]}');
+  await recent.getByRole('button', { name: 'Test bowl, a counted anchor' }).click();
+  await expect(page.getByRole('heading', { level: 2, name: 'Test bowl, a counted anchor', exact: true })).toBeVisible();
+  await page.context().close();
+});
+
+test('Recent keeps to your diet and allergies: a recipe they leave out is not shown', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookrxj@example.com' });
+  await toRecipe(page, 'Test bowl, every unit');
+  await page.getByRole('button', { name: /^Back to/ }).click();
+  await page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Snack' }).click();
+  await rows(page).filter({ hasText: 'Test bowl, the 2% rule stops it shrinking' }).getByRole('button').click();
+  await page.getByRole('button', { name: /^Back to/ }).click();
+  const recent = page.locator('#app .rcrecent');
+  await expect(recent.getByRole('button')).toHaveText([
+    'Test bowl, the 2% rule stops it shrinking',
+    'Test bowl, every unit',
+  ]);
+  await page.goto('/#more/nutrition');
+  await page.getByRole('radiogroup', { name: 'Diet' }).getByRole('radio', { name: 'Vegetarian' }).click();
+  await page.goto('/#diet');
+  await book(page).click();
+  await expect(h1(page, 'Recipes')).toBeVisible();
+  await expect(recent.getByRole('button')).toHaveText(['Test bowl, the 2% rule stops it shrinking']);
+  await page.context().close();
+});
+
+test('cooking: the step is read out as it moves on; ticks go at midnight with the page still open', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookrxk@example.com' });
+  await toRecipe(page, 'Test bowl, every unit');
+  await expect(page.locator('.rcmethod')).toHaveAttribute('role', 'list');
+  await expect(page.locator('.rcmhead small')).toHaveAttribute('aria-live', 'polite');
+  const ing = page.locator('.rcing [role="checkbox"]');
+  await ing.first().click();
+  await page.locator('.rcmethod [role="checkbox"]').first().click();
+  await expect(page.getByText('Step 2 of 4')).toBeVisible();
+  // Past midnight, the phone back in view: nothing ticked for the new day.
+  await page.clock.setFixedTime(new Date(2026, 11, 17, 0, 5));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(ing.first()).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByText('Step 1 of 4')).toBeVisible();
+  await page.context().close();
+});
+
+test('320 px, 200% text: the search box’s placeholder fits', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookrxl@example.com', width: 320, big: true });
+  await toRecipes(page);
+  const box = page.getByRole('searchbox', { name: 'Search recipes' });
+  const fits = await box.evaluate((el: HTMLInputElement) => {
+    const st = getComputedStyle(el),
+      c = document.createElement('canvas').getContext('2d');
+    if (!c) return false;
+    c.font = `${st.fontWeight} ${st.fontSize} ${st.fontFamily}`;
+    const room = el.clientWidth - Number.parseFloat(st.paddingLeft) - Number.parseFloat(st.paddingRight);
+    return c.measureText(el.placeholder).width <= room;
+  });
+  expect(fits).toBe(true);
+  await page.context().close();
+});

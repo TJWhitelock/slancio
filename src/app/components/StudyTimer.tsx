@@ -4,18 +4,19 @@
 // (25 minutes of study, then a 5-minute break; only the study parts count) is a switch on the card.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { fmtD, today } from '../../shared/model/dates.ts';
+import { STUDY_TYPES, type StudyType } from '../../shared/model/studyplans.ts';
 import { RUN_MAX } from '../lib/changes/day.ts';
 import * as A from '../lib/actions.ts';
 import { cfg } from '../lib/docs.ts';
 import { emit } from '../lib/events.ts';
 import { lastSubject, runs, type Running } from '../lib/study.ts';
 import { plansOn } from '../lib/studyplans.ts';
-import { clockAt, POM, pomAt } from '../lib/studylog.ts';
+import { clockAt, POM_LENS, POM_SET, type PomLen, pomAt } from '../lib/studylog.ts';
 import { defaultPlan, fig, shadeClass, studyAhead, timerFor } from '../lib/studyview.ts';
 import { timeline } from '../lib/today.ts';
 import { openSheet } from '../lib/ui.ts';
 import { ChoiceField } from './pickers.tsx';
-import { FormError, HeroActions, Input } from './ui.tsx';
+import { FormError, HeroActions, Input, RadioGrid } from './ui.tsx';
 import { Plus } from './icons.tsx';
 
 /** Redraws every second while `on`. */
@@ -106,30 +107,52 @@ function SubjectField({
 
 /** What the next session is for, chosen on the hero (the plan) and in its "···" (the subject). Null: not chosen yet, so
  *  the plan of the next study planned today, and the subject studied last. Kept while the app is open. */
-export const timerPick: { p: string | null; sub: string | null } = { p: null, sub: null };
+export const timerPick: { p: string | null; sub: string | null; ty?: StudyType | null; tp?: string | null } = {
+  p: null,
+  sub: null,
+};
+/** The plan the next session is for: the one picked, else the plan of the next study planned today. */
+export function timerPlan(t = today()): string {
+  return timerPick.p !== null && plansOn(t).some((p) => p.id === timerPick.p) ? timerPick.p : defaultPlan(t);
+}
 export function setTimerPick(v: Partial<typeof timerPick>): void {
   Object.assign(timerPick, v);
   emit();
 }
 
-/** A switch on the hero: the 25/5 mode, remembered for the next session. */
+/** A switch on the hero: the mode with breaks, remembered for the next session; once on, its preset (study round two,
+ *  AR 33: 15, 25 or 45 minutes, none labelled best). */
 function PomSwitch(): ReactNode {
-  const on = !!cfg().settings.pom;
+  const s = cfg().settings,
+    on = !!s.pom,
+    len: PomLen = s.pomLen ?? 25;
   return (
-    <button
-      type="button"
-      className="pomrow"
-      role="switch"
-      aria-checked={on}
-      aria-labelledby="pom-t"
-      onClick={() => A.setStudyPom(!on)}
-    >
-      <span className="lbl">
-        {/* Spelled out (combined review, 14 Dec): "25/5" meant nothing to a new person. */}
-        <span id="pom-t">Breaks: 25 min study, 5 min rest</span>
-      </span>
-      <span className={`switch${on ? ' on' : ''}`} aria-hidden="true" />
-    </button>
+    <>
+      <button
+        type="button"
+        className="pomrow"
+        role="switch"
+        aria-checked={on}
+        aria-labelledby="pom-t"
+        onClick={() => A.setStudyPom(!on)}
+      >
+        <span className="lbl">
+          {/* Spelled out (combined review, 14 Dec): "25/5" meant nothing to a new person. */}
+          <span id="pom-t">
+            Breaks: {len} min study, {POM_SET[len].rest} min rest
+          </span>
+        </span>
+        <span className={`switch${on ? ' on' : ''}`} aria-hidden="true" />
+      </button>
+      {on ? (
+        <RadioGrid
+          label="Study block"
+          items={POM_LENS.map((v) => ({ v, l: `${v} min` }))}
+          value={len}
+          onPick={(v) => A.setStudyPomLen(v)}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -207,7 +230,8 @@ export function StudyTimer(): ReactNode {
         : undefined,
       runPlan = plans.find((p) => p.id === r.p),
       what = runPlan?.name || r.sub || (item?.k === 'block' ? item.b.label : item?.k === 'extra' ? item.x.label : ''),
-      pom = r.pom ? pomAt(now - r.at) : null;
+      pom = r.pom ? pomAt(now - r.at, r.pl ?? 25, r.plus) : null,
+      hide = !!cfg().settings.hideClock;
     return (
       <section className={`card hero tabhero timer on ${shadeClass(runPlan ?? { shade: 0 })}`} aria-labelledby="tm-h">
         <h2 id="tm-h" className="over hl">
@@ -216,20 +240,26 @@ export function StudyTimer(): ReactNode {
         </h2>
         {pom ? (
           <>
-            <p className="bigtime num" role="timer" aria-live="off">
-              <span className="sr">Time left in this part: </span>
-              {runText(pom.left)}
-            </p>
+            {hide ? null : (
+              <p className="bigtime num" role="timer" aria-live="off">
+                <span className="sr">Time left in this part: </span>
+                {runText(pom.left)}
+              </p>
+            )}
             <p className="hsub num">
-              {pom.phase === 'study' ? `${PHASE.study} ${pom.part}` : PHASE[pom.phase]} · {fig(pom.studied / 60000)}{' '}
-              studied
+              {pom.phase === 'study' ? `${PHASE.study} ${pom.part}` : PHASE[pom.phase]}
+              {hide ? '' : ` · ${fig(pom.studied / 60000)} studied`}
             </p>
+            {/* One quiet line when a block ends (AR 34): no sound, no buzz. */}
+            {pom.phase === 'study' ? null : (
+              <p className="hsub num">Block done. Break until {clockAt(now + pom.left)}.</p>
+            )}
             {/* Said once when a part or break begins, not every second. */}
             <p className="sr" aria-live="polite">
               {pom.phase === 'study' ? `${PHASE.study} ${pom.part}` : PHASE[pom.phase]}
             </p>
           </>
-        ) : (
+        ) : hide ? null : (
           <p className="bigtime num" role="timer" aria-live="off">
             <span className="sr">Time so far: </span>
             {runText(now - r.at)}
@@ -241,6 +271,17 @@ export function StudyTimer(): ReactNode {
           </p>
         ) : null}
         <SubjectField value={r.sub ?? ''} onChange={(v) => A.setStudySubject(v)} keepGone />
+        {/* AR 33: "add 5 minutes" (to a study part, with breaks on) and "hide clock". */}
+        <div className="btns">
+          {pom?.phase === 'study' ? (
+            <button type="button" className="btn sm tonal" onClick={A.addStudyFive}>
+              Add 5 minutes
+            </button>
+          ) : null}
+          <button type="button" className="btn sm tonal" onClick={() => A.setStudyHideClock(!hide)}>
+            {hide ? 'Show the clock' : 'Hide the clock'}
+          </button>
+        </div>
         <div className="btns fill">
           <button type="button" className="btn" ref={main} onClick={mine(() => A.stopStudy())}>
             Stop and log
@@ -258,7 +299,12 @@ export function StudyTimer(): ReactNode {
   const hhmm = clockAt(now),
     next = timerFor(t, planId, hhmm),
     ahead = next ? null : studyAhead(t, planId, hhmm),
-    pomOn = !!cfg().settings.pom;
+    pomOn = !!cfg().settings.pom,
+    len: PomLen = cfg().settings.pomLen ?? 25,
+    ty = timerPick.ty ?? undefined,
+    tyName = STUDY_TYPES.find((x) => x.v === ty)?.l,
+    // A topic counts only for the plan it belongs to.
+    tp = timerPick.tp && (cfg().settings.topics?.[planId] ?? []).includes(timerPick.tp) ? timerPick.tp : undefined;
   return (
     <section className={`card hero tabhero timer ${shadeClass(plan ?? { shade: 0 })}`} aria-labelledby="tm-h">
       {/* The plan is a chip in the corner (design): the card's one button is Start. */}
@@ -278,7 +324,7 @@ export function StudyTimer(): ReactNode {
       </div>
       <p className="bigtime num">
         <span className="sr">Not started: </span>
-        {pomOn ? `${POM.study}:00` : '0:00'}
+        {pomOn ? `${len}:00` : '0:00'}
       </p>
       <p className="hsub">
         {next
@@ -287,6 +333,8 @@ export function StudyTimer(): ReactNode {
             ? `Next: ${ahead.label}${ahead.at ? ` at ${ahead.at}` : ''}`
             : 'Logs as a session of its own'}
         {sub ? ` · ${sub}` : ''}
+        {tyName ? ` · ${tyName}` : ''}
+        {tp ? ` · ${tp}` : ''}
       </p>
       <PomSwitch />
       <HeroActions menuLabel="More for the study timer" onMenu={() => openSheet({ k: 'studyMenu' })}>
@@ -294,7 +342,12 @@ export function StudyTimer(): ReactNode {
           type="button"
           className="btn"
           ref={main}
-          onClick={mine(() => A.startStudy(next?.id, sub, planId || undefined))}
+          onClick={mine(() =>
+            A.startStudy(next?.id, sub, planId || undefined, undefined, {
+              ...(ty ? { ty } : {}),
+              ...(tp ? { tp } : {}),
+            }),
+          )}
         >
           Start timer
         </button>

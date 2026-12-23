@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { type PxForm, pxGoes } from '../../src/app/lib/changes/physio.ts';
 import { cfg, readDay } from '../../src/app/lib/docs.ts';
-import { errMsg, runUndo, setUi, toastMsg } from '../../src/app/lib/ui.ts';
+import { errMsg, runUndo, saidMsg, setUi, toastMsg } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { physioOf, PX_MAX } from '../../src/shared/model/physio.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -36,7 +36,8 @@ describe('adding and changing an entry', () => {
   it('adds it as given, with the note', () => {
     useDocs();
     expect(A.savePhysio(null, form())).toBe(true);
-    expect(toastMsg).toBe('Added');
+    // The new row is the confirmation: read out, no message (toast plan, 22 Dec).
+    expect([toastMsg, saidMsg]).toEqual(['', 'Added']);
     expect(entries()).toHaveLength(1);
     expect(entries()[0]).toMatchObject({
       n: 'Single-leg stand',
@@ -62,7 +63,7 @@ describe('adding and changing an entry', () => {
     A.savePhysio(null, form({ n: 'Calf raise', u: 'reps', reps: 15, hold: null, often: 'gym' }));
     const id = entries()[0]?.id ?? '';
     expect(A.savePhysio(id, form({ sets: 2, often: { week: 3 } }))).toBe(true);
-    expect(toastMsg).toBe('Saved');
+    expect([toastMsg, saidMsg]).toEqual(['', 'Saved']);
     expect(entries().map((x) => [x.id === id, x.sets, x.often])).toEqual([
       [true, 2, { week: 3 }],
       [false, 3, 'gym'],
@@ -98,7 +99,7 @@ describe('adding and changing an entry', () => {
     A.savePhysio(null, form());
     const id = entries()[0]?.id ?? '';
     A.removePhysio(id);
-    expect(toastMsg).toBe('Removed from the list');
+    expect(toastMsg).toBe('Removed');
     expect(entries()).toEqual([]);
     runUndo();
     expect(entries().map((x) => x.id)).toEqual([id]);

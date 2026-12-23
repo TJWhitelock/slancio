@@ -543,7 +543,7 @@ describe('logging study: blocks are windows, sessions keep their real times', ()
     expect(readDay(MON).t?.s).toMatchObject({ m: 45, s: '18:15', e: '19:00' });
     S.logStudy(MON, 30, '20:00');
     expect(readDay(MON).t?.s).toMatchObject({ m: 75, s: '18:15', e: '20:30' });
-    expect(P.blockStudied(MON, 's')?.text).toBe('Studied 1 h 15 min · 18:15–20:30');
+    expect(P.blockStudied(MON, 's')?.text).toBe('Studied 1 h 15 · 18:15–20:30');
     expect(studyOn(MON)).toBe(75);
     useDocs({}, (c) => {
       c.schedule[1] = [{ id: 's', s: '18:00', e: '21:00', label: 'Study', kind: 'study' }];
@@ -574,14 +574,17 @@ describe('logging study: blocks are windows, sessions keep their real times', ()
     setNow(D(1), '09:00');
     expect(S.logStudy(MON, 60, '23:30', 'sp').ok).toBe(true);
     expect(readDay(MON).extra?.[1]).toMatchObject({ s: '23:30', e: '00:30', mins: 60 });
-    // The action logs on the day shown, with Undo.
+    // The action logs on the day shown; the new row is there to see, so it is read out (toast plan, 22 Dec), and it
+    // can be removed as any added row is, with Undo.
     setNow(MON, '22:00');
     U.setUi({ date: MON });
     expect(A.logStudy(20, '07:00', 'sp')).toBe(true);
     expect(readDay(MON).extra).toHaveLength(3);
-    expect(U.toastMsg).toBe('Logged 20 min of study');
-    U.runUndo();
+    expect(U.saidMsg).toBe('Logged 20 min of study');
+    A.removeExtra(readDay(MON).extra?.[2]?.id ?? '');
     expect(readDay(MON).extra).toHaveLength(2);
+    U.runUndo();
+    expect(readDay(MON).extra).toHaveLength(3);
   });
 
   it('a full day takes no new session, and words for what happened', () => {
@@ -598,7 +601,7 @@ describe('logging study: blocks are windows, sessions keep their real times', ()
     expect(placeSession(day, { s: '18:30', e: '19:00', m: 30 }, [win({ id: 's' })], 'Study')?.to).toBe('block');
     expect(day.t).toBeUndefined(); // the record given is never changed
     expect(studiedText(45)).toBe('Studied 45 min');
-    expect(studiedText(130, '18:00', '20:10')).toBe('Studied 2 h 10 min · 18:00–20:10');
+    expect(studiedText(130, '18:00', '20:10')).toBe('Studied 2 h 10 · 18:00–20:10');
   });
 
   it('the 25/5 timer: 25 minutes of study, 5 of break, 15 after the fourth; only study counts', () => {

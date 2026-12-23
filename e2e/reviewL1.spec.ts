@@ -179,9 +179,9 @@ test('the now line, You, Settings and pages of an area switched off (r1a #4, #7,
   // You: protein against the week's days ("4 of 7 days on target", the owner's option C, 11 Dec).
   await openYou(page);
   await expect(page.locator('#app dl.figs > div.s-eat')).toContainText(/\d+ of 7\s*days on target/);
-  // Settings' Back says where it goes.
+  // Settings' Back says where it goes, to screen readers; on screen a bare chevron, as on every other page (readiness P9).
   await page.locator('#app').getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Back to You' })).toHaveText('You');
+  await expect(page.getByRole('button', { name: 'Back to You' })).toHaveText('');
   // Training and food off: their pages' addresses land on Today.
   await page.getByRole('button', { name: /^What you track/ }).click();
   // Phase L2: the areas are Exercise and Diet, each a switch.

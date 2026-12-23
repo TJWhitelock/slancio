@@ -167,4 +167,6 @@ export interface RecipeRow {
   sizes_kcal_max: number;
   fixed: boolean;
   portions: number[];
+  /** "Also leave out": which of pork, beef, alcohol and allium it has, once the kitchen's export carries them. */
+  tags?: string[];
 }

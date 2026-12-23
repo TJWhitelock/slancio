@@ -2,23 +2,32 @@
 // only read the live import, named by the one-row recipe_live pointer (recipesdb.ts). Each read joins that pointer in
 // the same statement, so an import going live in between never mixes two imports in one answer.
 //
-//   GET  /api/recipes/status   { live, import_id }: the app shows the Recipes row only once an import is live.
+//   GET  /api/recipes/status   { live, import_id }: the app shows the Recipes row only once an import is live; with
+//        tags: true once the live import's recipes carry their "Also leave out" tags (the ticks are offered from then).
 //   POST /api/recipes/search   a JSON body (so the search text is never in an address or a log), at most 4 KB:
 //        diet and allergens (required, always on), the meal's aim, its salt and saturated-fat caps (the app works them
-//        out from the Meal preferences switches), the moderate protein share (Moderate protein on), Lower saturated
-//        fat, a name to look for, and the filters. Each recipe gets the size nearest the aim within the caps (the
+//        out from the Meal preferences switches), whether Moderate protein is on and its share, Lower saturated
+//        fat, words to look for (each in the name or an ingredient's name, in any order), and the filters (Diet among
+//        them narrows within the diet always on, and what it leaves out is counted as a filter). Each recipe gets the size nearest the aim within the caps (the
 //        shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to 50 recipes, how many
 //        matched, and how many diet, allergies, the caps and the filters left out.
+//        "Also leave out" (leaveOut: pork, beef, alcohol, allium; 23 Dec) leaves out a recipe whose tags name a tick,
+//        and one with no tags while any tick is on; counted with allergies. None ticked: nothing changes.
 //        With Moderate protein the sizes are the ones with no protein floor (sizes_nofloor), when the import has them.
+//        Moderate-protein recipes (the kitchen exports them with no protein floor: protein_floor_g 0 in the search row)
+//        are looked at only with Moderate protein on, and then they are the only snacks (owner, 22 Dec 2026).
 //   GET  /api/recipes/<code>   the recipe page's body, its sizes and sizes_nofloor (null when none), with the import id.
+//        Any live recipe, moderate or not: a recipe logged before still opens with Moderate protein off.
 // All behind Cloudflare Access like every /api route (index.ts); the search only from this site (api.ts checkWrite).
-// Every query binds its values, and the name search escapes LIKE's wildcards.
+// Every query binds its values, and the word search escapes LIKE's wildcards.
+import { LEAVE_OUT, type LeaveOut, leaveOutAllows } from '../shared/model/leaveout.ts';
 import { ALLERGENS, type Allergen, type Diet } from '../shared/model/prefs.ts';
 import { cleanId } from '../shared/model/validate.ts';
 import { CODE_MAX } from '../shared/recipes/exportcheck.ts';
 import {
   type Caps,
   DIET_ALLOWS,
+  DIET_FILTERS,
   dietAllows,
   EQUIPMENT_ALLOWED,
   type Filters,
@@ -70,13 +79,28 @@ export interface Search {
   aim: MealAim;
   caps: Caps;
   lowerSatFat: boolean;
-  /** The meal's moderate protein share in tenths of a gram: Moderate protein is on. */
+  /** Moderate protein is on (also when a share is given). */
+  moderate: boolean;
+  /** The meal's moderate protein share in tenths of a gram, when there is one to rank by. */
   moderateDg: number | null;
   filters: Filters;
+  /** "Also leave out" ticks (none: nothing changes). */
+  leaveOut: LeaveOut[];
 }
 
-const SEARCH_KEYS = ['diet', 'allergens', 'q', 'aim', 'caps', 'lowerSatFat', 'moderateDg', 'filters'];
-const FILTER_KEYS = ['meal', 'readyIn', 'nutrients', 'equipment', 'keeps'];
+const SEARCH_KEYS = [
+  'diet',
+  'allergens',
+  'q',
+  'aim',
+  'caps',
+  'lowerSatFat',
+  'moderate',
+  'moderateDg',
+  'filters',
+  'leaveOut',
+];
+const FILTER_KEYS = ['meal', 'readyIn', 'nutrients', 'equipment', 'keeps', 'diet'];
 const DIETS = Object.keys(DIET_ALLOWS) as Diet[];
 
 function parseAim(v: unknown): MealAim | null {
@@ -131,6 +155,10 @@ function parseFilters(v: unknown): Filters | null {
     if (!setOf(v.keeps, ['freezes', 'packed-lunch'] as const)) return null;
     f.keeps = v.keeps;
   }
+  if (own(v, 'diet')) {
+    if (!inList(v.diet, DIET_FILTERS)) return null;
+    f.diet = v.diet;
+  }
   if (own(v, 'nutrients')) {
     if (!Array.isArray(v.nutrients) || v.nutrients.length > NUTRIENTS.length) return null;
     const list = v.nutrients.map(parseNutrient);
@@ -155,8 +183,10 @@ export function parseSearch(v: unknown): Search | null {
     filters = parseFilters(v.filters);
   if (!aim || !caps || !filters) return null;
   if (own(v, 'lowerSatFat') && typeof v.lowerSatFat !== 'boolean') return null;
+  if (own(v, 'moderate') && typeof v.moderate !== 'boolean') return null;
   const m = v.moderateDg;
   if (!(m === undefined || m === null || isInt(m, 1, 5000))) return null;
+  if (own(v, 'leaveOut') && !setOf(v.leaveOut, LEAVE_OUT)) return null;
   return {
     diet: v.diet,
     allergens: v.allergens,
@@ -164,15 +194,43 @@ export function parseSearch(v: unknown): Search | null {
     aim,
     caps,
     lowerSatFat: v.lowerSatFat === true,
+    moderate: v.moderate === true || typeof m === 'number',
     moderateDg: typeof m === 'number' ? m : null,
     filters,
+    leaveOut: own(v, 'leaveOut') ? (v.leaveOut as LeaveOut[]) : [],
   };
 }
 
 /** The text for LIKE, with its wildcards (and the escape character itself) taken as letters. */
 export const likeText = (q: string): string => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+/** D1 refuses a LIKE pattern over 50 bytes (SQLite's LIKE pattern limit, as D1 sets it). */
+export const LIKE_MAX_BYTES = 50;
+const utf8 = new TextEncoder();
+/** One word's LIKE pattern, the word cut short (at a whole character, before escaping) until the pattern fits. */
+export function likeWord(w: string): string {
+  const chars = Array.from(w);
+  let t = likeText(w);
+  while (utf8.encode(t).length > LIKE_MAX_BYTES && chars.length) {
+    chars.pop();
+    t = likeText(chars.join(''));
+  }
+  return t;
+}
+/** The most words one search looks for. */
+export const Q_WORDS = 6;
+/** The words searched for: split at spaces, each once, at most Q_WORDS of them. */
+export const searchWords = (q: string): string[] => [...new Set(q.split(/\s+/).filter(Boolean))].slice(0, Q_WORDS);
+/** One word in an ingredient's name, from the recipe page's body as the import checked it. A body that isn't JSON
+ *  has no ingredients here (json_each throws on it), so its recipe is matched by its name only. */
+const IN_INGREDIENTS =
+  "EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(r.body) THEN r.body ELSE '{}' END, '$.ingredients') i WHERE json_extract(i.value, '$.name') LIKE ? ESCAPE '\\')";
 
 const LIVE = 'JOIN recipe_live l ON l.one = 1 AND r.import_id = l.import_id';
+/** A moderate-protein recipe: its search row (as the import checked and wrote it) has a protein floor of 0. A floor
+ *  not given (null, or no key) is not moderate. A row that isn't JSON is not moderate either, rather than failing the
+ *  whole search (json_extract throws on it; CASE reads it only when valid): it is skipped below, as any unreadable
+ *  row is. */
+const MODERATE = "(CASE WHEN json_valid(r.summary) THEN json_extract(r.summary, '$.protein_floor_g') END) IS 0";
 
 async function liveId(db: Db): Promise<string | null> {
   return (
@@ -230,33 +288,34 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
   await ensureRecipeTables(db);
 
   const left_out = { diet: 0, allergens: 0, caps: 0, filters: 0 };
-  // The meal, the name, and (with Moderate protein) no snacks narrow what is looked at: what they leave out was never
-  // in this list, so it isn't counted.
-  const where: string[] = [],
+  // The meal, the name and Moderate protein narrow what is looked at: what they leave out was never in this list, so
+  // it isn't counted. Moderate protein off: no moderate recipe. On: every moderate recipe, and no other snack.
+  const where: string[] = [s.moderate ? `(r.meal <> 'snack' OR ${MODERATE})` : `NOT (${MODERATE})`],
     values: unknown[] = [];
   if (s.filters.meal) {
     where.push('r.meal = ?');
     values.push(s.filters.meal);
   }
-  if (s.moderateDg !== null) where.push("r.meal <> 'snack'");
-  if (s.q) {
-    where.push("r.name LIKE ? ESCAPE '\\'");
-    values.push(likeText(s.q));
+  // Each word of the search, anywhere in the name or in an ingredient's name (UX review, 23 Dec), in any order.
+  for (const w of searchWords(s.q)) {
+    where.push(`(r.name LIKE ? ESCAPE '\\' OR ${IN_INGREDIENTS})`);
+    values.push(likeWord(w), likeWord(w));
   }
   // The diet narrows it in the database too, so only the summaries it allows are read; what it leaves out is counted
   // there, by the diet column the import writes from the same search row.
   const allowed = DIET_ALLOWS[s.diet],
     inDiet = `r.diet IN (${allowed.map(() => '?').join(', ')})`,
-    sql = (cond: string): string => `${LIVE} WHERE ${[...where, cond].join(' AND ')}`;
+    // The diet first: the word search (which reads each ingredient list) only looks at what the diet test leaves.
+    sql = (cond: string): string => `${LIVE} WHERE ${[cond, ...where].join(' AND ')}`;
   const { results } = await db
     .prepare(`SELECT r.import_id, r.code, r.summary FROM recipes r ${sql(inDiet)}`)
-    .bind(...values, ...allowed)
+    .bind(...allowed, ...values)
     .all<{ import_id: string; code: string; summary: string }>();
   const importId = results[0]?.import_id ?? (await liveId(db));
   if (importId === null) return { res: json(200, { live: false, import_id: null, rows: [], matched: 0, left_out }) };
   const outOfDiet = await db
     .prepare(`SELECT COUNT(*) AS n FROM recipes r ${sql(`NOT ${inDiet}`)}`)
-    .bind(...values, ...allowed)
+    .bind(...allowed, ...values)
     .first<{ n: number }>();
   left_out.diet = Number(outOfDiet?.n ?? 0);
 
@@ -266,7 +325,7 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     const row = parse<RecipeRow>(r.summary);
     if (!row) continue;
     if (!allowed.includes(row.diet)) left_out.diet++;
-    else if (!dietAllows(row, s.diet, s.allergens)) left_out.allergens++;
+    else if (!dietAllows(row, s.diet, s.allergens) || !leaveOutAllows(row.tags, s.leaveOut)) left_out.allergens++;
     else if (!rowMatches(row, rowFilters)) left_out.filters++;
     else rows.set(r.code, row);
   }
@@ -288,7 +347,7 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     }
   }
 
-  const sw: FoodSwitches = { lowerSatFat: s.lowerSatFat, lessSalt: false, moderateProtein: s.moderateDg !== null };
+  const sw: FoodSwitches = { lowerSatFat: s.lowerSatFat, lessSalt: false, moderateProtein: s.moderate };
   const items: { row: RecipeRow; picked: Picked; unknown: boolean }[] = [];
   for (const [code, row] of rows) {
     const sz = sizes.get(code);
@@ -332,7 +391,16 @@ async function status(db: Db, user: string): Promise<ApiResult> {
   if (overLimit(user, 'read')) return refuse(429, 'too many requests', 'rate limit');
   await ensureRecipeTables(db);
   const id = await liveId(db);
-  return { res: json(200, { live: id !== null, import_id: id }) };
+  // Whether the live import's recipes carry tags (read from the search rows the import checked and wrote).
+  const tagged =
+    id !== null &&
+    (await db
+      .prepare(
+        `SELECT 1 AS one FROM recipes r ${LIVE} WHERE json_valid(r.summary) AND json_type(r.summary, '$.tags') = 'array' LIMIT 1`,
+      )
+      .bind()
+      .first<{ one: number }>()) !== null;
+  return { res: json(200, { live: id !== null, import_id: id, ...(tagged ? { tags: true } : {}) }) };
 }
 
 async function one(db: Db, user: string, code: string): Promise<ApiResult> {

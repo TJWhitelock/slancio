@@ -49,6 +49,10 @@ CREATE TABLE IF NOT EXISTS sent (user TEXT NOT NULL, k TEXT NOT NULL, ref TEXT N
 -- no data. The Worker also makes this table itself on first use.
 CREATE TABLE IF NOT EXISTS gens (user TEXT PRIMARY KEY, gen INTEGER NOT NULL);
 
+-- One row per one-off data job that has run (src/worker/oneoff.ts), so it never runs again. The Worker also makes this
+-- table itself on first use.
+CREATE TABLE IF NOT EXISTS oneoff (job TEXT PRIMARY KEY, at INTEGER NOT NULL);
+
 -- Social, stage 1 (src/worker/socialdb.ts): each person's @handle and display name (`findable` is no longer used:
 -- since 13 Dec everyone can be found); who follows whom (asked, or approved); and who has blocked whom. `user`,
 -- `follower`, `followee`, `blocker` and `blocked` are the signed-in email in lower case, the same key the documents use, and never leave the server:

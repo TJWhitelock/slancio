@@ -7,6 +7,7 @@ import { fail } from '../../lib/ui.ts';
 import { SheetPage } from './frame.tsx';
 
 export function SignOutSheet(): ReactNode {
+  const [busy, run] = useWhole();
   return (
     <SheetPage title="Sign out">
       <small>
@@ -17,8 +18,8 @@ export function SignOutSheet(): ReactNode {
         ) : null}
         This phone's copy is removed. Your account keeps everything.
       </small>
-      <button type="button" className="btn text bad" onClick={() => void signOut()}>
-        Sign out
+      <button type="button" className="btn text bad" disabled={busy} onClick={() => void run(signOut)}>
+        {busy ? 'Signing out…' : 'Sign out'}
       </button>
     </SheetPage>
   );

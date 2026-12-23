@@ -11,13 +11,12 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { foodPrefsNow, moderateShare, recipeWeight } from '../../src/app/lib/foodprefs.ts';
 import { suggestTargets } from '../../src/app/lib/setup.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
-import { carrySave, FMT, unknownTo } from '../../src/shared/model/carry.ts';
+import { carrySave, FMT, unknownTo, FMT_LEAVE } from '../../src/shared/model/carry.ts';
 import {
   cleanFoodPrefs,
   moderateMax,
   moderateTarget,
   switchesOf,
-  timesOf,
   withFoodPrefs,
 } from '../../src/shared/model/foodprefs.ts';
 import { DATED_SETTINGS } from '../../src/shared/model/history.ts';
@@ -37,23 +36,21 @@ describe('the stored value', () => {
   it('keeps only what differs from the defaults, each to a known value', () => {
     expect(cleanFoodPrefs({ lowerSatFat: true, lessSalt: false, moderateProtein: 'yes', times: 3 })).toEqual({
       lowerSatFat: true,
-      times: 3,
     });
     expect(cleanFoodPrefs({ times: 4 })).toBeNull();
     expect(cleanFoodPrefs({ times: 5 })).toBeNull();
     expect(cleanFoodPrefs({ condition: 'x', reason: 'y' })).toBeNull();
     for (const bad of [null, undefined, 'x', 3, [], { lessSalt: 1 }]) expect(cleanFoodPrefs(bad)).toBeNull();
     expect(switchesOf(null)).toEqual({ lowerSatFat: false, lessSalt: false, moderateProtein: false });
-    expect(timesOf(null)).toBe(4);
-    expect(timesOf({ times: 3 })).toBe(3);
     expect(withFoodPrefs({ lessSalt: true }, { lessSalt: false })).toBeNull();
-    expect(withFoodPrefs(null, { times: 3, moderateProtein: true })).toEqual({ moderateProtein: true, times: 3 });
+    // Eating times moved to its own dated setting (22 Dec): a stored times is no longer kept.
+    expect(cleanFoodPrefs({ times: 3, moderateProtein: true })).toEqual({ moderateProtein: true });
   });
   it('is cleaned with the plan (on the Worker too): junk goes, nothing is clamped', () => {
     useDocs({}, (c) => {
-      c.settings.foodPrefs = { lessSalt: true, times: 3 };
+      (c.settings as unknown as Record<string, unknown>).foodPrefs = { lessSalt: true, times: 3 };
     });
-    expect(cleanCfg(cfg()).settings.foodPrefs).toEqual({ lessSalt: true, times: 3 });
+    expect(cleanCfg(cfg()).settings.foodPrefs).toEqual({ lessSalt: true });
     const junk = cleanCfg({ ...cfg(), settings: { ...cfg().settings, foodPrefs: { times: 6, why: 'x' } } } as unknown);
     expect(junk.settings.foodPrefs).toBeUndefined();
   });
@@ -64,7 +61,7 @@ describe('the stored value', () => {
 
 describe('older apps', () => {
   it('format 26 owns it, and an older save keeps the stored switches', () => {
-    expect(FMT).toBe(30);
+    expect(FMT).toBe(FMT_LEAVE);
     expect(unknownTo('cfg', 24)).toContain('foodPrefs');
     // 27 is the stretch step's (yoga batch C) and 28 race plans 6a's, after this one: a format 26 save knows the
     // switches, not the stretch or the goal parts.
@@ -72,12 +69,52 @@ describe('older apps', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
-    expect(unknownTo('cfg', 26)).toEqual(['stretchEnd', 'stretchTick', 'goal.more', 'goal.6b', 'own.sport']);
-    expect(unknownTo('cfg', 27)).toEqual(['goal.more', 'goal.6b', 'own.sport']);
+    expect(unknownTo('cfg', 26)).toEqual([
+      'stretchEnd',
+      'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
+      'goal.more',
+      'goal.6b',
+      'own.sport',
+      'goal.row',
+      'exercise.hold',
+    ]);
+    expect(unknownTo('cfg', 27)).toEqual([
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
+      'goal.more',
+      'goal.6b',
+      'own.sport',
+      'goal.row',
+      'exercise.hold',
+    ]);
     useDocs();
     const stored = { ...cfg(), settings: { ...cfg().settings, foodPrefs: { moderateProtein: true as const } } };
     const older = JSON.parse(JSON.stringify(cfg())) as Cfg;
@@ -160,7 +197,8 @@ describe('Moderate protein', () => {
   });
   it('the moderate share for a meal is 0.8 g per kg times its share, in tenths', () => {
     useDocs(weighed(75), (c) => {
-      c.settings.foodPrefs = { moderateProtein: true, times: 3 };
+      c.settings.foodPrefs = { moderateProtein: true };
+      c.settings.eats = 3;
     });
     expect(recipeWeight()).toBe(75);
     // 60 g a day; dinner 35/90.
@@ -186,12 +224,15 @@ describe('Moderate protein', () => {
 });
 
 describe('eating times', () => {
-  it('3 or 4, saved at once', () => {
+  it('3 to 6, saved at once as their own dated setting', () => {
     useDocs();
     A.setEatingTimes(3);
-    expect(cfg().settings.foodPrefs).toEqual({ times: 3 });
-    A.setEatingTimes(4);
+    expect(cfg().settings.eats).toBe(3);
     expect(cfg().settings.foodPrefs).toBeUndefined();
+    A.setEatingTimes(6);
+    expect(cfg().settings.eats).toBe(6);
+    A.setEatingTimes(4);
+    expect(cfg().settings.eats).toBeUndefined();
   });
 });
 

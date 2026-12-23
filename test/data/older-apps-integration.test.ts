@@ -8,7 +8,6 @@ import { setFollow } from '../../src/app/lib/changes/exercise.ts';
 import { followExam, setTrainingWeeks } from '../../src/app/lib/changes/goals.ts';
 import { coachCards, goals } from '../../src/app/lib/coaching.ts';
 import { examOn } from '../../src/app/lib/dated.ts';
-import { proteinGuide } from '../../src/app/lib/diet.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { cardioPlannedOn } from '../../src/app/lib/exercise.ts';
 import { mealClash, migrateMealBlocks, windowsFor } from '../../src/app/lib/mealtimes.ts';
@@ -97,21 +96,6 @@ describe('the coach: L4’s easier weeks and L5’s exams of every plan, on a pl
     putPlanDoc(ok(chooseSplit(plan(), { id: 'fb3', cadence: 3 }, D(91))));
     expect(coachCards(D(105)).filter((c) => c.kind === 'lighter')).toEqual([]);
     expect(cfg().settings.diet).toBe('vegan');
-  });
-});
-
-describe('L6’s protein guide counts L4’s cardio plan', () => {
-  it('cardio only: 1.4 g/kg from the cardio plan; with workouts, 1.6', () => {
-    setDocs();
-    let c = cleanCfg(cfg());
-    // Training tracked with no lifts a week: no plan to go on yet.
-    c.settings.track.train = true;
-    c.settings.lifts = 0;
-    expect(proteinGuide(c, 70)).toBeNull();
-    c = ok(saveCardio(c, defaultCardio(MON), MON));
-    expect(proteinGuide(c, 70)?.perKg).toBe(1.4);
-    c = ok(chooseSplit(c, { id: 'fb3' }, MON));
-    expect(proteinGuide(c, 70)?.perKg).toBe(1.6);
   });
 });
 

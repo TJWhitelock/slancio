@@ -64,13 +64,13 @@ describe('the stored sex', () => {
         'male',
       );
   });
-  it('can be set and changed in Settings, for plans made before it was asked', () => {
+  it('can be set once in Settings, for plans made before it was asked, and not changed after', () => {
     expect(cfg().settings.sex).toBeUndefined();
-    A.setSex('unsaid');
-    expect(cfg().settings.sex).toBe('unsaid');
+    A.setSex('nonsense' as never);
+    expect(cfg().settings.sex).toBeUndefined();
     A.setSex('female');
     expect(cfg().settings.sex).toBe('female');
-    A.setSex('nonsense' as never);
+    A.setSex('male');
     expect(cfg().settings.sex).toBe('female');
   });
 });
@@ -125,7 +125,7 @@ describe('the calorie calculator', () => {
 });
 
 describe('the Settings sheet', () => {
-  it('opens with the three answers (it once crashed, read as a number setting)', async () => {
+  it('opens with Female and Male, as About you asks (it once crashed, read as a number setting)', async () => {
     useDocs();
     const m = (await import(
       /* @vite-ignore */ fileURLToPath(new URL('../../src/app/components/sheets/settings.tsx', import.meta.url))
@@ -133,7 +133,9 @@ describe('the Settings sheet', () => {
     const h = renderToStaticMarkup(
       createElement(m.SettingSheet as FunctionComponent<Record<string, unknown>>, { k: 'sex' }),
     );
-    for (const n of ['Female', 'Male', 'Prefer not to say']) expect(h).toContain(`>${n}<`);
+    for (const n of ['Female', 'Male']) expect(h).toContain(`>${n}<`);
+    // Sex is Female or Male only (readiness R2).
+    expect(h).not.toContain('Prefer not to say');
   });
 });
 

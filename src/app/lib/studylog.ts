@@ -6,9 +6,12 @@
 //   attaches to that block. Otherwise it becomes its own row on the day's timeline at its real start and finish
 //   ("Practice Exam · 21:10–21:55 · 45 min").
 // - The 25/5 timer (owner approved; research: scheduled breaks): 25 minutes of study, 5 of break, a longer break of 15
-//   after every fourth study part. Only the study parts count as study; the row keeps the real start and finish.
-import { hm, pad, uid } from '../../shared/model/dates.ts';
+//   after every fourth study part; or 15/3 or 45/10 (study round two). Only the study parts count as study; the row
+//   keeps the real start and finish.
+import { pad, uid } from '../../shared/model/dates.ts';
+import { fig } from './words.ts';
 import { MAX_EXTRA } from '../../shared/model/defaults.ts';
+import type { StudyType } from '../../shared/model/studyplans.ts';
 import type { Day } from '../../shared/model/types.ts';
 
 /** A study session to log: its real start and finish (HH:MM; a finish before the start is past midnight), the
@@ -22,6 +25,9 @@ export interface Session {
   id?: string;
   /** What it was started for already held study when it started: add to it, never replace it (L5 r2 #4). */
   had?: boolean;
+  /** Study round two: what kind of study it was, and its topic, if said. */
+  ty?: StudyType;
+  tp?: string;
 }
 /** A planned study window on the day: a block of the weekly plan (not skipped), or study added to the day. */
 export interface Window {
@@ -135,9 +141,21 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
       // tick.
       fresh = !was || (!timed && ses.id === w.id && !ses.had),
       sub = ses.sub || was?.sub,
-      plan = p ?? was?.p;
+      plan = p ?? was?.p,
+      ty = ses.ty ?? was?.ty,
+      tp = withTopic(was?.tp, ses.tp);
     if (fresh)
-      t[w.id] = { m, k: 'study', l: w.label, ...(sub ? { sub } : {}), ...(p ? { p } : {}), s: ses.s, e: ses.e };
+      t[w.id] = {
+        m,
+        k: 'study',
+        l: w.label,
+        ...(sub ? { sub } : {}),
+        ...(p ? { p } : {}),
+        s: ses.s,
+        e: ses.e,
+        ...(ses.ty ? { ty: ses.ty } : {}),
+        ...(ses.tp ? { tp: [ses.tp] } : {}),
+      };
     else if (timed && was?.s && was.e) {
       const [s, e] = widen(was.s, was.e, ses.s, ses.e),
         sp = span(s, e, 0),
@@ -150,6 +168,8 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
         ...(plan ? { p: plan } : {}),
         s,
         e,
+        ...(ty ? { ty } : {}),
+        ...(tp.length ? { tp } : {}),
       };
     } else if (was) {
       // A plain tick (the window, no times): never more than the window and the session together span, so the same
@@ -162,6 +182,8 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
         m: Math.min(1440, Math.max(was.m, Math.min(was.m + m, most))),
         ...(sub ? { sub } : {}),
         ...(plan ? { p: plan } : {}),
+        ...(ty ? { ty } : {}),
+        ...(tp.length ? { tp } : {}),
       };
     }
     return { day, to: 'block', id: w.id };
@@ -184,6 +206,9 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
     x.done = true;
     if (ses.sub) x.sub = ses.sub;
     if (p) x.p = p;
+    if (ses.ty) x.ty = ses.ty;
+    const tps = withTopic(x.tp, ses.tp);
+    if (tps.length) x.tp = tps;
     return { day, to: 'extra', id: x.id };
   }
   if ((day.extra ?? []).length >= MAX_EXTRA) return null;
@@ -198,20 +223,35 @@ export function placeSession(rec: Day, ses: Session, windows: readonly Window[],
     done: true,
     ...(ses.sub ? { sub: ses.sub } : {}),
     ...(p ? { p } : {}),
+    ...(ses.ty ? { ty: ses.ty } : {}),
+    ...(ses.tp ? { tp: [ses.tp] } : {}),
   });
   return { day, to: 'session', id };
 }
+
+/** A block's or study's topics with one more session's (each once, in order): a second topic keeps the first. */
+const withTopic = (had: readonly string[] | undefined, tp: string | undefined): string[] =>
+  [...(had ?? []), ...(tp ? [tp] : [])].filter((x, i, a) => a.indexOf(x) === i).slice(0, 10);
 
 /* ----- words ----- */
 /** A range of times, "18:00–20:00". */
 export const range = (s: string, e: string): string => (s && e ? `${s}–${e}` : s);
 /** A block or study done, as it shows once done: "Studied 2 h · 18:00–20:00" (without times: "Studied 2 h"). */
 export const studiedText = (m: number, s?: string, e?: string): string =>
-  `Studied ${hm(m)}${s && e ? ` · ${range(s, e)}` : ''}`;
+  `Studied ${fig(m)}${s && e ? ` · ${range(s, e)}` : ''}`;
 /* ----- the 25/5 timer ----- */
 export const POM = { study: 25, rest: 5, long: 15, rounds: 4 } as const;
-/** One round of four study parts with their breaks, in minutes. */
-const CYCLE = POM.rounds * POM.study + (POM.rounds - 1) * POM.rest + POM.long;
+/** The timer's presets (study round two, AR 33): 15, 25 (the default) and 45 minutes of study, with breaks of 3, 5
+ *  and 10, and a long break of 15 after about 90 minutes of study (AR 32): after 6, 4 and 2 parts. */
+export type PomLen = 15 | 25 | 45;
+export const POM_LENS: readonly PomLen[] = [15, 25, 45];
+export const POM_SET: Readonly<Record<PomLen, { rest: number; rounds: number }>> = {
+  15: { rest: 3, rounds: 6 },
+  25: { rest: POM.rest, rounds: POM.rounds },
+  45: { rest: 10, rounds: 2 },
+};
+/** What "Add 5 minutes" adds to a study part. */
+export const PLUS_MIN = 5;
 export interface PomNow {
   phase: 'study' | 'break' | 'long';
   /** Which study part this is, or the last one done (1, 2, ...). */
@@ -221,26 +261,29 @@ export interface PomNow {
   /** Milliseconds of study so far (breaks left out). */
   studied: number;
 }
-/** Where a 25/5 timer is after `ms` milliseconds. */
-export function pomAt(ms: number): PomNow {
-  const t = Math.max(0, ms) / 60000,
-    cycles = Math.floor(t / CYCLE);
-  let r = t - cycles * CYCLE;
-  const out = (phase: PomNow['phase'], i: number, left: number, inPart: number): PomNow => ({
-    phase,
-    part: cycles * POM.rounds + i + 1,
-    left: Math.round(left * 60000),
-    studied: Math.round((cycles * POM.rounds * POM.study + i * POM.study + inPart) * 60000),
-  });
-  for (let i = 0; i < POM.rounds; i++) {
-    if (r < POM.study) return out('study', i, POM.study - r, r);
-    r -= POM.study;
-    const rest = i === POM.rounds - 1 ? POM.long : POM.rest;
-    if (r < rest) return out(i === POM.rounds - 1 ? 'long' : 'break', i, rest - r, POM.study);
-    r -= rest;
+/** Where a timer with breaks is after `ms` milliseconds: `len` minutes a study part (25 when not given), and `plus`
+ *  the study parts lengthened by "Add 5 minutes" (a part once for each 5 minutes). */
+export function pomAt(ms: number, len: PomLen = 25, plus: readonly number[] = []): PomNow {
+  const { rest, rounds } = POM_SET[len] ?? POM_SET[25];
+  let r = Math.max(0, ms) / 60000,
+    studied = 0;
+  for (let part = 1; ; part++) {
+    const study = len + PLUS_MIN * plus.filter((x) => x === part).length,
+      long = part % rounds === 0,
+      brk = long ? POM.long : rest,
+      out = (phase: PomNow['phase'], left: number, s: number): PomNow => ({
+        phase,
+        part,
+        left: Math.round(left * 60000),
+        studied: Math.round(s * 60000),
+      });
+    if (r < study) return out('study', study - r, studied + r);
+    r -= study;
+    studied += study;
+    if (r < brk) return out(long ? 'long' : 'break', brk - r, studied);
+    r -= brk;
   }
-  // Not reached: the cycle's parts add up to CYCLE.
-  return out('study', 0, POM.study, 0);
 }
-/** The whole minutes of study a 25/5 timer has counted after `ms` milliseconds. */
-export const pomMinutes = (ms: number): number => Math.round(pomAt(ms).studied / 60000);
+/** The whole minutes of study a timer with breaks has counted after `ms` milliseconds. */
+export const pomMinutes = (ms: number, len: PomLen = 25, plus: readonly number[] = []): number =>
+  Math.round(pomAt(ms, len, plus).studied / 60000);

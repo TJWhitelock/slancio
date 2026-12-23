@@ -5,7 +5,17 @@
 // puts back the exercise plan and the history as they were. Kind words in UK English; conventions are "a common
 // approach". General guidance for healthy adults, not personal advice.
 import { dayFull, dayName, diffD, wkStart } from './dates.ts';
-import { buildGoal, finishedFrom, fitWords, type Goal, goalAct, goalAmt, goalHm, MIN_FROM } from './goalplan.ts';
+import {
+  buildGoal,
+  byMetre,
+  finishedFrom,
+  fitWords,
+  type Goal,
+  goalAct,
+  goalAmt,
+  goalHm,
+  MIN_FROM,
+} from './goalplan.ts';
 import { doneOnStage, finished, gapOffer, offerNext, stageName, toStage } from './runwalk.ts';
 import { numWord } from './trainer.ts';
 import { blockWeek } from './cadence.ts';
@@ -253,33 +263,6 @@ export interface CardioCardInput {
   /** Running batch 2, goal plans: the last day a run was logged (the last 60 days, before today), and the longest
    *  run in minutes in the 30 days before today. */
   runs?: { last: string | null; longest: number | null };
-}
-/** Health answers (20 Dec): with nothing hard suggested, each hard session the person set (not a class: a class is as
- *  hard as it is) gets a card to make it easy, or keep it. Kept stays away while the session is the same. The words
- *  are passed in (they live with the health words). */
-export function easyCards(
-  i: Pick<CardioCardInput, 'cfg' | 'store'>,
-  w: { title: (name: string) => string; body: string; make: string; keep: string },
-): Card[] {
-  const cur = cardioIn(i.cfg);
-  if (!cur) return [];
-  return cur.cardio.fixed
-    .filter((s) => s.act !== 'class' && isHard(s))
-    .map((s): Card => {
-      const seen = JSON.stringify(s);
-      return {
-        id: `cardio:easy:${s.id}`,
-        kind: 'cardio',
-        title: w.title(sessionName(s)),
-        body: w.body,
-        sig: seen,
-        label: w.make,
-        accept: acceptWith(s.id, seen, (c) => easeFixed(c, s.id)),
-        done: 'Made it an easy session',
-        keep: w.keep,
-      };
-    })
-    .filter((c) => i.store.dismissed[c.id] !== c.sig);
 }
 /** The cardio plan's cards now: a clash for each fixed session that breaks a rule, and the long session's step after
  *  each block. Dismissed cards stay away while what they were worked out from is the same. */
@@ -540,8 +523,8 @@ function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goa
           day: d,
           act,
           type: d === g.longDay ? 'long' : 'easy',
-          // A swim's sessions by the metre (its longest, and 400 m on the other days).
-          ...(act === 'swim'
+          // A swim's or a row's sessions by the metre (its longest, and 400 m on the other days).
+          ...(byMetre(act)
             ? { km: (d === g.longDay ? g.from : 400) / 1000 }
             : { mins: d === g.longDay ? g.from : act === 'cycle' ? 45 : 30 }),
           keep: true,
@@ -564,7 +547,9 @@ function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goa
             ? `Runs on ${andDays(g.days)}, with a ${goalHm(g.from)} long run.`
             : act === 'cycle'
               ? `Rides on ${andDays(g.days)}, with a ${goalHm(g.from)} long ride.`
-              : `Swims on ${andDays(g.days)}, with a ${goalAmt(g, g.from)} long swim.`,
+              : act === 'row'
+                ? `Rows on ${andDays(g.days)}, with a ${goalAmt(g, g.from)} long row.`
+                : `Swims on ${andDays(g.days)}, with a ${goalAmt(g, g.from)} long swim.`,
         sig: `done:${g.date}`,
         // Race plans 6a (A): three equal choices, the middle one opening Train for something.
         label:
@@ -572,7 +557,9 @@ function goalCards(i: CardioCardInput, plan: ExercisePlan, c: CardioPlan, g: Goa
             ? 'Keep these runs as my week'
             : act === 'cycle'
               ? 'Keep these rides as my week'
-              : 'Keep these swims as my week',
+              : act === 'row'
+                ? 'Keep these rows as my week'
+                : 'Keep these swims as my week',
         accept: acceptPlan(seen, keep),
         link: { label: 'Train for something else', open: 'goal', mid: true },
         alt: {

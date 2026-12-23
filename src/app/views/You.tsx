@@ -17,7 +17,7 @@ import { go, openDay, openFriends, openSheet, openWeekPage, setUi, setYouView, u
 import { DAY, refocusThen } from '../components/TopBar.tsx';
 import { activityWeeks, type ActivityItem, workoutCount } from '../lib/activity.ts';
 import { myPic, social } from '../lib/social.ts';
-import { fig, paceText, planCards } from '../lib/studyview.ts';
+import { fig, paceFor, paceSentence, planCards } from '../lib/studyview.ts';
 import { clockAt } from '../lib/studylog.ts';
 import { studyOn } from '../lib/study.ts';
 import { cfg } from '../lib/docs.ts';
@@ -291,12 +291,15 @@ function Goals(): ReactNode {
     rows: { k: string; l: string; v: string }[] = [];
   if (trackingOn(t).train) rows.push({ k: 'train', l: 'Training', v: goalsValue() });
   for (const c of planCards(clockAt(Date.now())))
-    for (const e of c.exams)
+    for (const e of c.exams) {
+      const x = c.paused ? null : c.plan.exams.find((y) => y.id === e.id),
+        pace = x ? paceFor(c.plan, x, t) : null;
       rows.push({
         k: `exam-${c.plan.id}-${e.id}`,
         l: e.label,
-        v: [e.text, c.paused ? 'Paused' : paceText(e.days, t, c.plan.id)].filter(Boolean).join(' · '),
+        v: [e.text, c.paused ? 'Paused' : pace ? paceSentence(pace) : null].filter(Boolean).join(' · '),
       });
+    }
   if (s.goal) rows.push({ k: 'own', l: 'Your goal', v: s.goal });
   if (!rows.length) return null;
   return (

@@ -4,7 +4,15 @@
 // profile file; a profile loaded over a plan keeps the person's own list. Made-up data only.
 import { describe, expect, it } from 'vitest';
 import { cfg, putPlan } from '../../src/app/lib/docs.ts';
-import { carryForward, FMT, needsStored, unknownTo } from '../../src/shared/model/carry.ts';
+import {
+  carryForward,
+  FMT,
+  needsStored,
+  unknownTo,
+  FMT_WORKOUT,
+  FMT_STUDY2,
+  FMT_LEAVE,
+} from '../../src/shared/model/carry.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { chooseSplit, clearSplit, saveCardio } from '../../src/shared/model/exerciseplan.ts';
@@ -45,15 +53,25 @@ describe('cleaning keeps it', () => {
 
 describe('format 25', () => {
   it('a format 24 save can’t know the list or the ticks', () => {
-    expect(FMT).toBe(30);
+    expect(FMT).toBe(FMT_LEAVE);
     expect(unknownTo('cfg', 24)).toEqual([
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     // Format 26 is Meal preferences', 27 the stretch step's (yoga batch C), 28 race plans 6a's and 29 6b's, after this one: a
     // format 25 save knows the list, not the food switches, the stretch step's size and tick answer or the goal parts.
@@ -61,15 +79,44 @@ describe('format 25', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     // A month's format 30 key (a day's swap to a Team or Racket sport exercise) comes after the ticks.
-    expect(unknownTo('m-2026-12', 24)).toEqual(['px', 'gym.swap.sport']);
-    expect(unknownTo('m-2026-12', 25)).toEqual(['gym.swap.sport']);
+    expect(unknownTo('m-2026-12', 24)).toEqual([
+      'px',
+      'gym.swap.sport',
+      'meals.more',
+      'cardio.work',
+      'gym.lite',
+      'gym.eff',
+      'study.more',
+    ]);
+    expect(unknownTo('m-2026-12', 25)).toEqual([
+      'gym.swap.sport',
+      'meals.more',
+      'cardio.work',
+      'gym.lite',
+      'gym.eff',
+      'study.more',
+    ]);
     expect(needsStored('cfg', 24)).toBe(true);
-    expect(needsStored('m-2026-12', 30)).toBe(false);
+    expect(needsStored('m-2026-12', 30)).toBe(true);
+    expect(needsStored('m-2026-12', 31)).toBe(true);
+    expect(needsStored('m-2026-12', 32)).toBe(true);
+    expect(needsStored('m-2026-12', FMT_WORKOUT)).toBe(true);
+    expect(needsStored('m-2026-12', FMT_STUDY2)).toBe(false);
   });
   it('an older app’s save keeps the stored list; a save from this version is taken as it is', () => {
     const s = withPhysio() as unknown as Loose,

@@ -128,7 +128,7 @@ describe('a target under the floor already in the plan (an older app, a file, a 
     expect(text(html('NumRow', { k: 'kcal' }))).toContain('Under 1,200: change it to use it');
     as('female', 1300);
     expect(dayTargets(today()).kcal).toBe(1300);
-    expect(text(html('NumRow', { k: 'kcal' }))).toContain('1300 kcal');
+    expect(text(html('NumRow', { k: 'kcal' }))).toContain('1,300 kcal');
   });
   it('a backup with 900 imports as it is (nothing rewritten)', () => {
     const c = structuredClone(cfg());

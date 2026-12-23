@@ -11,7 +11,7 @@
 //   on weekdays, protein-focused, a sweet or savoury breakfast, and pinned favourites (a meal on chosen weekdays).
 //   Pins replace the old per-weekday planned meal (Cfg.picks), which is turned into pins the first time they load.
 import { addD, dayFull, diffD, dow, today, uid } from '../../shared/model/dates.ts';
-import { defaultCfg, SLOTS } from '../../shared/model/defaults.ts';
+import { defaultCfg, eatsOf, kindOf, SLOTS, slotsFor } from '../../shared/model/defaults.ts';
 import {
   cleanHas,
   type Diet,
@@ -26,7 +26,7 @@ import { IDEA_LIBRARY, libMeal, type LibMeal } from '../../shared/model/meals.ts
 import { avoidWords, cleanPrefs, fits, type MealPrefs } from '../../shared/model/rotations.ts';
 import { cleanDate, cleanId, cleanTime } from '../../shared/model/validate.ts';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../shared/model/prefs.ts';
-import type { Cfg, Day, MealLog, Slot } from '../../shared/model/types.ts';
+import type { Cfg, Day, DaySlot, MealLog, Slot } from '../../shared/model/types.ts';
 import { cleanIdeas, cleanPins, type Pin, type StoredIdeas, type Taste } from '../../shared/model/ideas.ts';
 import { dietAllows } from '../../shared/recipes/rules.ts';
 import { dietNow, dietOn, suggestionsOn } from './diet.ts';
@@ -916,6 +916,7 @@ export function shoppingIdeas(
 
 /** Meals logged lately, newest first, each name once (whatever its case), at most `max`: what was typed or ticked for a
  *  meal, and foods under "Anything else", from the two weeks before `d`. For one-tap logging again. */
+const RECENT_ORDER: readonly DaySlot[] = ['evesnack', 'snack', 'dinner', 'lunch', 'amsnack', 'breakfast'];
 export function recentMeals(dayOf: DayOf, d: string, max = 6): { n: string; kcal: number; p: number }[] {
   const out: { n: string; kcal: number; p: number }[] = [],
     seen = new Set<string>();
@@ -928,7 +929,8 @@ export function recentMeals(dayOf: DayOf, d: string, max = 6): { n: string; kcal
   };
   for (let i = 1; i <= 14 && out.length < max; i++) {
     const day = dayOf(addD(d, -i));
-    for (const s of [...SLOTS].reverse()) {
+    // The day's meals latest first, the morning and evening snacks (eating times, 22 Dec) in their place.
+    for (const s of RECENT_ORDER) {
       const m = day?.meals?.[s];
       if (m?.done) add(m.n, m.kcal, m.p);
     }
@@ -947,7 +949,7 @@ export interface AteInput {
   f?: number | null;
   fi?: number | null;
   /** The meal it was. Left out, it goes under "Anything else" (Day.food), ticking no meal. */
-  slot?: Slot;
+  slot?: DaySlot;
   /** With a meal: also keep it as one of that meal's options in the plan. */
   keep?: boolean;
   /** With `keep`: the allergens ticked for it, stored with the option (added to what its name suggests). */
@@ -993,7 +995,7 @@ export function logAte(
   o: AteInput,
   opts: AteOpts = {},
 ):
-  | (Done & { where: 'slot' | 'other'; slot: Slot | null; replaced: MealLog | null; kept: boolean })
+  | (Done & { where: 'slot' | 'other'; slot: DaySlot | null; replaced: MealLog | null; kept: boolean })
   | Refused<AteRefusal> {
   if (!cleanDate(d)) return refused('bad-date', 'Pick a day');
   const food = cfg.settings.track.food;
@@ -1024,8 +1026,8 @@ export function logAte(
     if (at) m.at = at;
     (r.meals ??= {})[o.slot] = m;
     let kept = false;
-    if (o.keep && (cfg.meals[o.slot] ?? []).length < MAX_OPTIONS) {
-      const list = dr.meals(o.slot),
+    if (o.keep && (cfg.meals[kindOf(o.slot)] ?? []).length < MAX_OPTIONS) {
+      const list = dr.meals(kindOf(o.slot)),
         taken = new Set(list.map((x) => x.id)),
         newId = opts.newId ?? uid;
       let id = newId();
@@ -1052,9 +1054,14 @@ export function logAte(
 
 /** The meal to offer first when logging: the latest one whose time (as on Today's timeline) has come and that hasn't
  *  been had, else the first not had. Null when every meal is had, or meals aren't how food is tracked. */
-export function suggestSlot(cfg: Cfg, day: Day | undefined, hhmm: string): Slot | null {
+export function suggestSlot(
+  cfg: Cfg,
+  day: Day | undefined,
+  hhmm: string,
+  slots: readonly DaySlot[] = slotsFor(eatsOf(cfg.settings.eats)),
+): DaySlot | null {
   if (cfg.settings.track.food !== 'meals') return null;
-  const open = [...SLOTS]
+  const open = [...slots]
     .sort((a, b) => SLOT_TIME[a].localeCompare(SLOT_TIME[b]))
     .filter((s) => !day?.meals?.[s]?.done);
   return open.filter((s) => SLOT_TIME[s] <= hhmm).at(-1) ?? open[0] ?? null;
@@ -1067,7 +1074,7 @@ export function logIdea(
   cfg: Cfg,
   dayOf: DayOf,
   d: string,
-  slot: Slot,
+  slot: DaySlot,
   idea: Idea,
   opts: AteOpts = {},
 ): ReturnType<typeof logAte> {
@@ -1103,7 +1110,7 @@ export const logRecent = (
   dayOf: DayOf,
   d: string,
   food: { n: string; kcal: number; p: number },
-  slot?: Slot,
+  slot?: DaySlot,
   opts: AteOpts = {},
 ): ReturnType<typeof logAte> =>
   logAte(cfg, dayOf, d, { n: food.n, kcal: food.kcal, p: food.p, ...(slot ? { slot } : {}) }, opts);

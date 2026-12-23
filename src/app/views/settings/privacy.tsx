@@ -16,7 +16,7 @@ export function Privacy(): ReactNode {
         <dl className="privsum">
           <div>
             <dt>What is kept</dt>
-            <dd>Your plan, what you log, health answers if you give them, and your sign-in email.</dd>
+            <dd>Your plan, what you log, and your sign-in email.</dd>
           </div>
           <div>
             <dt>Who can see it</dt>
@@ -30,7 +30,7 @@ export function Privacy(): ReactNode {
           </div>
           <div>
             <dt>Never shared</dt>
-            <dd>Your email, weight, measurements, period days, health answers and meals. No adverts or trackers.</dd>
+            <dd>Your email, weight, measurements, period days and meals. No adverts or trackers.</dd>
           </div>
           <div>
             <dt>Deleting</dt>
@@ -41,21 +41,19 @@ export function Privacy(): ReactNode {
       <section className="card">
         <h2>What is kept</h2>
         <small>
-          Your email address (from sign-in), your name, sex and month and year of birth, your plan (schedule, workouts,
-          meals, targets and goal), and what you log: ticks, meals, workouts, weight, brisk minutes, period days if you
-          use that, measurements,{' '}
+          Your email address (from sign-in), your first and last name, sex and month and year of birth (set once, so
+          they can’t be changed), your plan (schedule, workouts, meals, targets and goal, habits, work hours, wake and
+          bed times, and study plans with exam names and dates, hours needed and any extra time), your diet type,
+          allergies and foods to leave out, the Lower saturated fat, Less salt and Moderate protein switches, exercises
+          you said to avoid, yoga positions to leave out, the names of saved cardio routes, and what you log: ticks,
+          days off and why (such as a sick day), meals, workouts, weight, brisk minutes, period days if you use that,
+          measurements,{' '}
           {bloods
             ? 'the dates you took photos (not the photos), and blood results with any notes'
             : 'and the dates you took photos (not the photos)'}
           . If you keep the calorie calculator’s answers: your height, weight when worked out, your day and exercise
           sessions, and your aim and pace, so your targets can be worked out again. Turn “Keep these answers” off and
           they’re not kept.
-        </small>
-        <h2>Health answers, if you give them</h2>
-        <small>
-          Your answers to the Your health questions, kept on your account to shape your plan. They are never in a share
-          card, the feed, a spreadsheet, a calendar file or a notification. Change or clear them in Settings › Health
-          answers.
         </small>
         <h2>My physio’s exercises, if you add them</h2>
         <small>
@@ -64,20 +62,22 @@ export function Privacy(): ReactNode {
         </small>
         <h2>Notifications, if you switch them on</h2>
         <small>
-          For each phone: the reminder times, whether they are switched off, whether the morning one mentions weigh-in
-          day, the phone's time zone, the dates reminders were last sent, and the address and encryption keys its push
-          service (Apple, Google, Mozilla or Microsoft, depending on the phone) gave it for notifications. While any of
-          your phones has notifications on: the dates and times of your workouts and study blocks for the next 14 days,
-          which days still have something left, which are days off, which are weigh-in days not yet weighed, and each
-          night's quiet hours. No names, meals or weights. Which reminders were sent and when, for 2 days, so the bell
-          can list them. The notification itself says only which reminder it is, and a workout's or study block's start
-          time. It is encrypted, so the push service can see that one was sent and when, but not what it says.
+          For each phone: the reminder times, each habit’s reminder time, which Friends notifications are on, whether
+          they are switched off, whether the morning one mentions weigh-in day, the phone's time zone, the dates
+          reminders were last sent, and the address and encryption keys its push service (Apple, Google, Mozilla or
+          Microsoft, depending on the phone) gave it for notifications. While any of your phones has notifications on:
+          the dates and times of your workouts and study blocks for the next 14 days, which days still have something
+          left, which are days off, which are weigh-in days not yet weighed, which habits are still unticked each day
+          (by a code, never their names), and each night's quiet hours. No names, meals or weights. Which reminders were
+          sent and when, for 2 days, so the bell can list them. The notification itself says only which reminder it is,
+          and a workout's or study block's start time. It is encrypted, so the push service can see that one was sent
+          and when, but not what it says.
         </small>
         <h2>Friends, if you use it</h2>
         <small>
-          The @handle and display name you choose, your profile picture if you add one, who you follow or have asked to
-          follow, who follows you, and anyone you've blocked. People who use this Slancio can find you by your name or
-          @handle and see only your name, @handle, initial and picture.
+          Your first and last name from your plan, the username you choose, your profile picture if you add one, who you
+          follow or have asked to follow, who follows you, and anyone you've blocked. People who use this Slancio can
+          find you by your name or username and see only your name, username, initial and picture.
         </small>
         <small>
           The people you approve as followers also see what you switch on in What I share, and nothing else: a card for
@@ -96,30 +96,33 @@ export function Privacy(): ReactNode {
         <small>
           Nobody is shown your email address. Someone you block isn't told, and neither of you can find the other. If
           you block someone, the block stays even if they delete their account. If someone blocked you, that block stays
-          after you delete. When you change your handle, the database keeps the handle you gave up, for 30 days, so
+          after you delete. When you change your username, the database keeps the username you gave up, for 30 days, so
           nobody else can take it straight away.
         </small>
         <h2>Where</h2>
         <small>
           In a database at Cloudflare, the service that runs Slancio, in an account belonging to the person who set up
           this Slancio for you. This phone also keeps a copy so the app works without signal. It is removed when you
-          sign out, and after 14 days without a connection.
+          sign out, and when the app is next opened after 14 days without a connection, unless it holds changes not yet
+          saved.
         </small>
         <h2>Who can see it</h2>
         <small>
           You. Other people who use this Slancio cannot see it. The person who runs it can look at the database through
           their Cloudflare account, and Cloudflare stores it for them. Sign-in is handled by Cloudflare Access, which
-          records when you sign in, your email and your IP address. Slancio has no adverts, trackers or analytics, and
-          your data is not sold or shared.
+          records when you sign in, your email and your IP address. When a request is refused or fails, or you delete
+          your data, the server logs the kind of request, how it ended and a short code worked out from your email,
+          never the email itself. Watch a video opens a YouTube search with the exercise’s name, including names you
+          type, so YouTube sees it. Slancio has no adverts, trackers or analytics, and your data is not sold or shared.
         </small>
         <h2>How long</h2>
         <small>
-          Until you delete it. Deleting erases it at once, with your week's card, your handle, name, follows and blocks
-          and what you share. After that the database keeps only your email and a count of how many times you've deleted
-          your data, so a phone with an old copy can't bring your data back; your email in any block someone else placed
-          on you, so it still applies if you come back; and the handle you gave up, for 30 days, so nobody else can take
-          it straight away. Once your data is erased, Cloudflare's database recovery (D1 Time Travel) can keep it for up
-          to about 30 days before it is gone everywhere.
+          Until you delete it. Deleting erases it at once, with your week's card, your username, name, follows and
+          blocks and what you share. After that the database keeps only your email and a count of how many times you've
+          deleted your data, so a phone with an old copy can't bring your data back; your email in any block someone
+          else placed on you, so it still applies if you come back; and the username you gave up, for 30 days, so nobody
+          else can take it straight away. Once your data is erased, Cloudflare's database recovery (D1 Time Travel) can
+          keep it for up to about 30 days before it is gone everywhere.
         </small>
         <h2>Your choices</h2>
         <small>

@@ -3,7 +3,7 @@
 // hours, with the gym, cardio, classes and study fitted around work, waking and bedtime. Nothing moves by itself (the
 // owner's rule): what doesn't fit says why and offers a free time, for that day only.
 import type { ReactNode } from 'react';
-import { addD, dayFull, dow, fmtD, later, today, wkStart } from '../../shared/model/dates.ts';
+import { addD, dayFull, dow, earlier, fmtD, later, today, wkStart } from '../../shared/model/dates.ts';
 import { readWork, weekFor } from '../../shared/model/work.ts';
 import { weekPlan } from '../lib/changes/plan.ts';
 import { weekChoices } from '../lib/week.ts';
@@ -21,12 +21,19 @@ import { WeekNav } from './Week.tsx';
 import { needsSetup } from '../lib/areas.ts';
 import { busyNextOffer, busyRunAsk } from '../lib/busyrun.ts';
 import { checkWeek, holdOn, holdWhy, LOADS, loadOf, SLEEPS, sleepOf } from '../lib/weekcheck.ts';
+import { typeCounts } from '../lib/study.ts';
+import { STUDY_TYPES } from '../../shared/model/studyplans.ts';
 import { AreaSetup } from './setup/AreaSetup.tsx';
 
 /** "Leave", or the day's hours, or Off. */
 function workWords(d: string): string {
   const x = workDay(d);
   return x.once?.k === 'leave' ? 'Leave' : shiftText(x.shift);
+}
+
+/** Whether the week has any work in it: hours on a day, or a one-off (readiness P18: with none, no seven Off rows). */
+function weekHasWork(ws: string): boolean {
+  return Array.from({ length: 7 }, (_, i) => workDay(addD(ws, i))).some((x) => !!x.shift || !!x.once);
 }
 
 /** The week's work: a row a day (today and later can be changed for that day only), and, for hours that change every
@@ -36,7 +43,8 @@ function WorkWeek({ ws }: { ws: string }): ReactNode {
     // The week's own plan (from today on, or the week's Monday when it is still to come), not a later change's.
     w = readWork(planOn(later(ws, t)).settings.work),
     weekly = w?.mode === 'weekly' ? weekFor(w, ws) : null,
-    days = Array.from({ length: 7 }, (_, i) => addD(ws, i));
+    days = Array.from({ length: 7 }, (_, i) => addD(ws, i)),
+    any = weekHasWork(ws);
   return (
     <section className="tsec tight" aria-labelledby="pw-work">
       <div className="secth">
@@ -47,7 +55,7 @@ function WorkWeek({ ws }: { ws: string }): ReactNode {
           Work pattern
         </button>
       </div>
-      {weekly && !weekly.set ? (
+      {any && weekly && !weekly.set ? (
         <div className="callout tight">
           <p className="m0">
             {weekly.from ? `Filled in from the week of ${fmtD(weekly.from)}.` : 'Filled in from your usual hours.'}{' '}
@@ -60,26 +68,28 @@ function WorkWeek({ ws }: { ws: string }): ReactNode {
           </div>
         </div>
       ) : null}
-      <div className="list group">
-        {days.map((d) => {
-          const x = workDay(d),
-            gone = d < t;
-          return (
-            <RowBtn
-              key={d}
-              title={fmtD(d)}
-              value={workWords(d)}
-              meta={gone ? 'Gone by' : x.once ? 'Just this day' : undefined}
-              disabled={gone}
-              chevron={!gone}
-              haspopup={!gone}
-              opener={`pw-work-${d}`}
-              label={`${dayFull(dow(d))} ${fmtD(d)}, work ${workWords(d)}${x.once ? ', just this day' : ''}`}
-              onClick={() => openSheet({ k: 'workDay', d })}
-            />
-          );
-        })}
-      </div>
+      {any ? (
+        <div className="list group">
+          {days.map((d) => {
+            const x = workDay(d),
+              gone = d < t;
+            return (
+              <RowBtn
+                key={d}
+                title={fmtD(d)}
+                value={workWords(d)}
+                meta={gone ? 'Gone by' : x.once ? 'Just this day' : undefined}
+                disabled={gone}
+                chevron={!gone}
+                haspopup={!gone}
+                opener={`pw-work-${d}`}
+                label={`${dayFull(dow(d))} ${fmtD(d)}, work ${workWords(d)}${x.once ? ', just this day' : ''}`}
+                onClick={() => openSheet({ k: 'workDay', d })}
+              />
+            );
+          })}
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -94,7 +104,7 @@ function placedMeta(p: Placed, moved: boolean): string | undefined {
 }
 
 /** One day's gym, cardio, classes and study, each at its time, with what doesn't fit and a free time that does. */
-function FitDay({ d }: { d: string }): ReactNode {
+function FitDay({ d, work }: { d: string; work: boolean }): ReactNode {
   const list = placeDay(d),
     at = readDay(d).at ?? {},
     off = !!readDay(d).off;
@@ -102,7 +112,7 @@ function FitDay({ d }: { d: string }): ReactNode {
     <li className="fitday">
       <h3 className="over" id={`pw-d-${d}`}>
         {fmtD(d)}
-        <span className="fitwork"> · Work {workWords(d)}</span>
+        {work ? <span className="fitwork"> · Work {workWords(d)}</span> : null}
       </h3>
       {off || !list.length ? (
         <small>{off ? 'A day off: nothing to fit in.' : 'Nothing to fit in.'}</small>
@@ -142,7 +152,8 @@ function FitDay({ d }: { d: string }): ReactNode {
 /** The week's sessions fitted around work, waking and bedtime: today and the days to come. */
 function Fit({ ws }: { ws: string }): ReactNode {
   const t = today(),
-    days = Array.from({ length: 7 }, (_, i) => addD(ws, i)).filter((d) => d >= t);
+    days = Array.from({ length: 7 }, (_, i) => addD(ws, i)).filter((d) => d >= t),
+    work = weekHasWork(ws);
   return (
     <section className="tsec tight" aria-labelledby="pw-fit">
       <div className="secth">
@@ -153,7 +164,7 @@ function Fit({ ws }: { ws: string }): ReactNode {
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
       <ul className="fitweek" role="list">
         {days.map((d) => (
-          <FitDay key={d} d={d} />
+          <FitDay key={d} d={d} work={work} />
         ))}
       </ul>
     </section>
@@ -226,7 +237,11 @@ function WeekCheck(): ReactNode {
     sleep = w ? sleepOf(w) : undefined,
     // Busy offered for the week after the one answered: next week from Friday, this week on Monday or Tuesday.
     busyFor = w ? addD(w, 7) : '',
-    offerBusy = load === 'too' && !!busyFor && weekPlan(busyFor, t) === 'normal';
+    offerBusy = load === 'too' && !!busyFor && weekPlan(busyFor, t) === 'normal',
+    counts = w ? typeCounts(w, earlier(addD(w, 6), t)) : {},
+    mix = STUDY_TYPES.filter((x) => counts[x.v])
+      .map((x) => `${x.l} ${counts[x.v]}`)
+      .join(' · ');
   return (
     <>
       {holdOn() ? (
@@ -268,6 +283,13 @@ function WeekCheck(): ReactNode {
             value={sleep ?? null}
             onPick={(v) => A.answerWeekCheck(w, 'sleep', v)}
           />
+          {/* Study round two (AR 46): the week's mix by block type, as counts, once a session has a type. */}
+          {mix ? (
+            <>
+              <span className="ql">{thisWeek ? 'Study this week' : 'Study last week'}</span>
+              <p className="num m0">{mix}</p>
+            </>
+          ) : null}
           {offerBusy ? (
             <button type="button" className="btn sm tonal self-start" onClick={() => A.planWeek(busyFor, 'busy')}>
               {thisWeek ? 'Plan next week as Busy' : 'Plan this week as Busy'}

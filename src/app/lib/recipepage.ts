@@ -10,6 +10,7 @@ import { DIET_NAME } from '../../shared/model/diet.ts';
 import { amountsOf, render } from '../../shared/recipes/render.ts';
 import {
   type Caps,
+  type FoodSwitches,
   overModerateShare,
   type Picked,
   pickModerate,
@@ -39,9 +40,12 @@ import {
   RECIPE_WORDS,
   reasonLine,
 } from '../../shared/recipes/words.ts';
+import type { DaySlot } from '../../shared/model/types.ts';
 import { cfg } from './docs.ts';
+import { emit } from './events.ts';
 import { moderateShare, switchesNow, timesNow } from './foodprefs.ts';
 import { aimNow, caloriesOn } from './recipes.ts';
+import { COOK, lsPut, readJson } from './storage.ts';
 import { account } from './sync.ts';
 
 export type SizesOnly = Omit<Sizes, 'evaluated'>;
@@ -140,11 +144,10 @@ export async function fetchRecipe(code: string, signal?: AbortSignal): Promise<R
 
 // --- the size for your portion ----------------------------------------------------------------------------------
 
-/** The caps for a meal now, as the list's search sends them. */
-export function capsNow(meal: Meal): Caps {
+/** The caps for a meal now, as the list's search sends them (with the list's switches when given). */
+export function capsNow(meal: Meal, sw: FoodSwitches = switchesNow()): Caps {
   const s = cfg().settings,
-    times = timesNow(),
-    sw = switchesNow();
+    times = timesNow();
   return {
     saltCg: saltCapCg(meal, times, sw.lessSalt),
     satFatDg: satFatCapDg(meal, times, caloriesOn() ? s.kcal : null, sw.lowerSatFat),
@@ -178,13 +181,12 @@ export function sizeByPct(d: RecipeData, pct: number): Size | null {
 }
 
 /** The sizes for your portion of `meal` now. `pct`, when given and within the caps, is the one to start on (the list's
- *  pick, or the size kept with a recipe added to a day). */
-export function pageSizes(d: RecipeData, meal: Meal): PageSizes {
-  const sw = switchesNow(),
-    moderate = sw.moderateProtein && meal !== 'snack' ? moderateShare(meal) : null,
+ *  pick, or the size kept with a recipe added to a day). `sw`: the list's switches, when opened from it. */
+export function pageSizes(d: RecipeData, meal: Meal, sw: FoodSwitches = switchesNow()): PageSizes {
+  const moderate = sw.moderateProtein ? moderateShare(meal) : null,
     base = moderate !== null && d.nofloor ? d.nofloor : d.sizes,
     full: Sizes = { ...base, evaluated: [] },
-    caps = capsNow(meal),
+    caps = capsNow(meal, sw),
     aim: MealAim = moderate !== null ? { by: 'protein', value: moderate / 10 } : aimNow(meal);
   let picked: Picked | null;
   try {
@@ -280,6 +282,73 @@ export function figures(s: Size, kcalOn = caloriesOn()): Figure[] {
     });
 }
 
+/** A figure in words: "about 702 kcal", "51 g protein", "fibre at least 9.5 g", "salt not known". */
+function figText(f: Figure, lead: boolean): string {
+  const name = FIG_LABEL[f.key],
+    unit = f.key === 'kcal' ? `${f.value} kcal` : f.value;
+  if (f.value === '–') return `${name} ${RECIPE_WORDS.notKnown}`;
+  const q = f.label.endsWith(`, ${RECIPE_WORDS.about}`)
+    ? `${RECIPE_WORDS.about} `
+    : f.label.endsWith(`, ${RECIPE_WORDS.atLeast}`)
+      ? `${RECIPE_WORDS.atLeast} `
+      : '';
+  if (lead) return f.key === 'kcal' ? `${q}${unit}` : `${q}${unit} ${name}`;
+  return `${name} ${q}${unit}`;
+}
+/** The one line for your portion (UX review, 23 Dec): "about 702 kcal · 51 g protein". */
+export const headline = (figs: readonly Figure[]): string =>
+  figs
+    .filter((f) => f.key === 'kcal' || f.key === 'protein')
+    .map((f) => figText(f, true))
+    .join(' · ');
+/** The rest, on the Nutrition row: "carbs about 72 g · fat 23 g · fibre at least 9.5 g · salt 1.7 g". */
+export const otherFigures = (figs: readonly Figure[]): string =>
+  figs
+    .filter((f) => f.key !== 'kcal' && f.key !== 'protein')
+    .map((f) => figText(f, false))
+    .join(' · ');
+
+/** A time in a step ("5 to 6 minutes", "90 seconds", "1.5 hours"), shown in bold. */
+const DURATION =
+  /\b\d+(?:[.,]\d+)?(?:\s*(?:to|-|–)\s*\d+(?:[.,]\d+)?)?\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?)\b/gi;
+/** A step's text in parts, the durations marked to be shown in bold (no timers: the phone has one, owner 23 Dec). */
+export function durationParts(text: string): { t: string; b?: true }[] {
+  const out: { t: string; b?: true }[] = [];
+  let at = 0;
+  for (const m of text.matchAll(DURATION)) {
+    const i = m.index ?? 0;
+    if (i > at) out.push({ t: text.slice(at, i) });
+    out.push({ t: m[0], b: true });
+    at = i + m[0].length;
+  }
+  if (at < text.length) out.push({ t: text.slice(at) });
+  return out;
+}
+
+/** What is ticked while cooking a recipe: its ingredients (by key) and the method's step (the first not done). */
+export interface Cooking {
+  ing: string[];
+  step: number;
+}
+const COOK_MAX = 10;
+/** Today's ticks for a recipe on this phone; nothing on another day. */
+export function cookNow(code: string, day: string): Cooking {
+  const raw = readJson(COOK),
+    by = raw.day === day && raw.by && typeof raw.by === 'object' ? (raw.by as Record<string, unknown>) : {},
+    c = by[code] as { ing?: unknown; step?: unknown } | undefined;
+  const ing = Array.isArray(c?.ing) ? c.ing.filter((x): x is string => typeof x === 'string').slice(0, 100) : [];
+  const step = typeof c?.step === 'number' && Number.isInteger(c.step) && c.step >= 0 && c.step <= 100 ? c.step : 0;
+  return { ing, step };
+}
+/** Keeps a recipe's ticks for today (another day's are dropped; at most COOK_MAX recipes). */
+export function setCook(code: string, day: string, c: Cooking): void {
+  const raw = readJson(COOK),
+    by = raw.day === day && raw.by && typeof raw.by === 'object' ? { ...(raw.by as Record<string, unknown>) } : {};
+  delete by[code];
+  const keep = Object.entries(by).slice(-(COOK_MAX - 1));
+  lsPut(COOK, JSON.stringify({ day, by: { ...Object.fromEntries(keep), [code]: { ing: c.ing, step: c.step } } }));
+}
+
 /** The allergens box: what its ingredients contain, then "Check labels" (with gluten among your allergies, the line
  *  that no ingredient as written has gluten). */
 export function allergenLines(b: RecipeBody, avoid: readonly Allergen[]): { contains: string | null; check: string } {
@@ -307,3 +376,19 @@ export const yourMeal = (meal: Meal): string => RECIPE_WORDS.your(MEAL_WORDS[mea
 const shown = new Map<string, RecipeData>();
 export const rememberRecipe = (d: RecipeData): void => void shown.set(d.code, d);
 export const shownRecipe = (code: string): RecipeData | null => shown.get(code) ?? null;
+
+/** What Log it just did from a recipe's page (UX review, 23 Dec): the page's bar says so, with Undo, until the page is
+ *  left. `slot` is null when it went on today's totals. */
+export interface RecipeLogged {
+  code: string;
+  day: string;
+  slot: DaySlot | null;
+  undo: () => string | undefined;
+}
+let logged: RecipeLogged | null = null;
+export function setRecipeLogged(v: RecipeLogged | null): void {
+  logged = v;
+  emit();
+}
+export const recipeLogged = (code: string, day: string): RecipeLogged | null =>
+  logged && logged.code === code && logged.day === day ? logged : null;

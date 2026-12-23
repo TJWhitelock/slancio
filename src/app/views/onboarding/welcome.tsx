@@ -27,7 +27,7 @@ const AREAS: { cls: string; icon: ReactNode; b: string; s: string }[] = [
 /** How data is handled (first-run review, 14 Dec), in a sheet from the line at the foot (17 Dec). */
 const DATA_LINES = [
   'Your plan is stored with Cloudflare until you delete it, and this phone keeps a copy so it works offline.',
-  "Other people who use Slancio can't see your plan, unless you share parts of it in What I share; anyone can find you on Friends by your name, @handle and photo.",
+  "Other people who use Slancio can't see your plan, unless you share parts of it in What I share; anyone can find you on Friends by your name, username and photo.",
   'The person who runs Slancio has admin access to the database for support.',
   'You can delete everything at any time, under Export and delete.',
 ];

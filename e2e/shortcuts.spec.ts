@@ -74,7 +74,7 @@ test('Friends lives on Feed (layout D): its button, then the magnifying glass, o
   // The first time, the handle sheet: chosen, then Friends itself.
   // The plain fixture has no name, so one is typed here (a plan named in About you only shows it).
   await p.locator('#sheet').getByLabel('Display name').fill('Robin');
-  await p.locator('#sheet').getByRole('textbox', { name: 'Handle' }).fill('sc_robin');
+  await p.locator('#sheet').getByRole('textbox', { name: 'Username' }).fill('sc_robin');
   await p.locator('#sheet').getByRole('button', { name: 'Save' }).click();
   await expect(p.locator('#sheet')).toHaveCount(0);
   await expect(p.getByRole('button', { name: 'Back to Feed' })).toBeVisible();
@@ -87,7 +87,7 @@ test('Friends lives on Feed (layout D): its button, then the magnifying glass, o
   const find = bar(p).getByRole('button', { name: 'Search people' });
   await find.click();
   await expect(p).toHaveURL(/#friends$/);
-  await expect(p.locator('#app').getByRole('searchbox', { name: 'Search by name or @handle' })).toBeFocused();
+  await expect(p.locator('#app').getByRole('searchbox', { name: 'Search by name or username' })).toBeFocused();
   await p.getByRole('button', { name: 'Back to Feed' }).click();
   await expect(find).toBeFocused();
   // A reload on Friends keeps it on Feed: its back chevron still goes to Feed.

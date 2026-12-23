@@ -1,7 +1,7 @@
 // Yoga batch C in the browser, on a phone (owner, 19 Dec: recommended answers Q9 to Q12 and their mockups). "Stretch at
 // the end of sessions?" in set-up (nothing selected; skippable) and in Settings › Exercise; the optional last step in
 // workout mode, read first and then the player; "Tick Stretch for today too?" asked once and remembered; the stretch
-// library with minutes a week per area and "What stretching does"; Meditate's "What the research says"; Before bed and
+// library with minutes a week per area; Meditate's "What the research says"; Before bed and
 // the Wind-down technique read-then-do, ticked for last night until midday. Nothing on Today. Then the step, the
 // stretch, the library and the settings at 320px in dark with large text. Every control at least 44px. And the step
 // at the end of a gym session with that session's routine, and skipped. Made-up people.
@@ -139,11 +139,8 @@ test('the last step in workout mode, the player, the tick asked once, the librar
   await still(sheet);
   await big(sheet);
   await shot(sheet, 'library');
-  await sheet.getByRole('button', { name: 'What stretching does' }).tap();
-  await expect(sheet).toContainText('Stretching builds range.');
-  await expect(sheet).toContainText('It makes little difference to soreness.');
-  await still(sheet);
-  await shot(sheet, 'help');
+  // No "What stretching does" (readiness P15).
+  await expect(sheet.getByRole('button', { name: 'What stretching does' })).toHaveCount(0);
   await sheet.getByRole('button', { name: 'Done', exact: true }).tap();
 
   // Nothing new on Today, still.

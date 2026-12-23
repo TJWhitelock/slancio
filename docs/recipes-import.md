@@ -1,112 +1,70 @@
-# Importing recipes
+# Recipe import
 
-The kitchen's recipes live in the private kitchen repo. They reach the app only through this import, never through
-this public repo: the app's database has a copy per environment, and the app reads only the copy that is live
-(`docs/data-model.md`, Recipes).
+The code that loads the kitchen's recipes into the app's database. The recipes are never in this repo: the database
+has a copy per environment, and the app reads only the copy that is live (`docs/data-model.md`, Recipes). Until the
+first import in an environment, the app there shows no recipes. A test fails if anything that looks like real recipe
+content is committed (`test/server/no-recipe-content.test.ts`).
 
-## How the pieces fit
+## Where the code lives
 
-1. **The kitchen repo's CI** checks the recipes, writes `export.json` and publishes it to Octopus Deploy as the package
-   `slancio-recipes`. (That step is in the kitchen repo's own pull request.)
-2. **This repo's release package** (`slancio`, built by `.github/workflows/release.yml`) carries the import:
-   `scripts/recipe-import.ts`, its runbook wrapper `scripts/octopus-recipe-import.sh`, and the shared code they run
-   (`src/shared`, `src/worker/recipesdb.ts`).
-3. **The Octopus runbook "Import recipes"** runs the wrapper in one environment, with that environment's own D1-only
-   token.
+| File | What it does |
+|---|---|
+| `scripts/recipe-import.ts` | The import. `--check <file>` checks a file only (no database, no settings); `<file>` checks it, imports it and makes it live; `--switch-back` makes the previous import live again |
+| `scripts/octopus-recipe-import.sh` | The wrapper an Octopus Deploy runbook runs: it reads the settings and gives them to the import command alone |
+| `src/shared/recipes/exportcheck.ts` | The checks on the export file (`checkExport`) and the field lists |
+| `src/shared/recipes/scale.ts`, `render.ts` | The app's scaler and renderer, which the check runs again on every recipe |
+| `src/worker/recipesdb.ts` | The recipe tables, shared with the Worker so both make the same ones (also in `schema.sql`) |
+| `.github/workflows/release.yml` | Builds the `slancio` release package, which carries the two scripts, `src/shared` and `src/worker/recipesdb.ts` |
 
-The import refuses the whole file on any problem (wrong or missing fields, an export from any kitchen tool version
-but the one the app's scaler matches (13, `TOOL_VERSION` in `src/shared/recipes/exportcheck.ts`), a code over 16
-characters, `<` or `>`, an unknown allergen, a banned food, a size over 2.00 g salt, or any size the app's own scaler
-works out differently). When the kitchen's tool version goes up, the app's scaler is brought up to it first.
-Then nothing is written. Otherwise it writes every recipe under a new import, makes it live with one switch, and keeps
-the previous import so you can go back to it. If anything goes wrong on the way, the live recipes stay as they were.
-Until the first import in an environment, the app there shows no recipes at all.
+## The export file
 
-## Octopus variables
+A JSON file written by the kitchen repo's tools. Its top-level fields are exactly:
 
-All in the Slancio project, each scoped to its environment. Only the names are written here: the values live only in
-Octopus.
+| Field | What |
+|---|---|
+| `export_format` | `1` (`EXPORT_FORMAT`) |
+| `recipe_format` | `2` (`RECIPE_FORMAT`) |
+| `tool_version` | The kitchen tools' version: only `"13"` is accepted (`TOOL_VERSION`), the version the app's scaler and words match exactly |
+| `cofid_file`, `cofid_sha256` | The food data file the kitchen used, and its sha256 |
+| `credit` | The credit line |
+| `count` | The number of recipes |
+| `recipes` | 1 to 1000 entries |
 
-| Name | What | Sensitive |
-|---|---|---|
-| `Slancio.Target` | `staging` or `production` (already there for deploys) | No |
-| `Slancio.D1Id` | That environment's database id (already there for deploys) | Yes |
-| `Cloudflare.AccountId` | Your Cloudflare account id (already there for deploys) | No |
-| `Slancio.RecipeImportToken` | That environment's D1-only token (below). Never the deploy token | Yes |
-| `Slancio.RecipeSwitchBack` | `false`; prompted, so you can set it to `true` when you run the runbook | No |
+Each entry has `code`, `row` (the search row), `body` (the recipe page), `sizes`, and optionally `sizes_nofloor` (the
+sizes with the protein floor at 0, which Moderate protein ranks with). The allowed fields inside `row` and `body` are
+listed in `exportcheck.ts`.
 
-The wrapper also reads `Octopus.Action.Package[slancio-recipes].ExtractedPath`, which Octopus sets itself.
+## The checks
 
-## One-time set-up (the owner)
+The import refuses the whole file on any problem, and then writes nothing. It refuses:
 
-### 1. A D1-only Cloudflare token for each environment
+- any missing or extra field, and any length, value or number outside its allowed range;
+- an export from any tool version but `13`;
+- a code over 16 characters, one that fails the app's id rule, one used twice, or one that is a Worker route name
+  (`status`, `search`);
+- `<` or `>`, or a control character, in any text;
+- equipment outside the app's six (the kitchen's `['none']` is stored as `[]`);
+- an allergen outside the app's 14 (`src/shared/model/prefs.ts`);
+- a banned food (grapefruit, cranberry juice, kelp, sea moss, liquorice, potassium salt substitutes);
+- a size over 2.00 g salt;
+- any size, nutrition figure, measure or limit the app's own scaler works out differently, or a size that doesn't
+  render for every portion (and the same for `sizes_nofloor`, with the floor at 0);
+- a file over 32 MB, or a recipe whose statement would be over D1's 100 KB.
 
-Do this twice, once for staging and once for production, so each environment has its own token:
+## Writing, and the two kept imports
 
-1. In the Cloudflare dashboard, open **My Profile → API Tokens → Create Token**, and choose **Create Custom Token**.
-2. Name it after its environment, for example "Slancio recipe import (staging)".
-3. Under **Permissions**, add exactly one: **Account → D1 → Edit**. Nothing else: no Workers, no other services.
-4. Under **Account Resources**, include only your own account.
-5. Optionally, under **Client IP Address Filtering**, allow only your Octopus workers' addresses, and set an end date
-   under **TTL** so it has to be renewed.
-6. Create it, copy the token once, and put it straight into Octopus (step 2). Don't save it anywhere else.
+The import writes every recipe under a new import id marked `loading`. If any write fails, it removes what it wrote
+and the live recipes stay as they were. Once every recipe is there it marks the import `ready`, then makes it live
+with one update of the one-row `recipe_live` pointer, so the app sees all of the old recipes or all of the new, never a
+mix. It keeps the new import and the one that was live before it, and removes any other. `--switch-back` makes the
+other kept import live with the same one update; running it again goes forward to the newer one.
 
-Cloudflare can't limit a D1 token to a single database: it can edit every D1 database in the account. That is why it
-is kept apart from the deploy token, held only in Octopus as a sensitive value, and given only to the import command.
+## Settings it reads
 
-### 2. The variables
-
-In Octopus, open the Slancio project's **Variables** and add:
-
-- `Slancio.RecipeImportToken`: change its type to **Sensitive**, then add the staging token scoped to Staging and the
-  production token scoped to Production.
-- `Slancio.RecipeSwitchBack`: the value `false`. Open its **Prompt** settings, tick "Prompt for value", and label it
-  "Go back to the previous import instead?".
-
-`Slancio.Target`, `Slancio.D1Id` and `Cloudflare.AccountId` are already there from the deploy set-up.
-
-### 3. The runbook
-
-In the Slancio project, open **Runbooks → Add Runbook**, name it "Import recipes", then in its **Process**:
-
-1. Add a **Run a Script** step named "Import recipes".
-2. Script source: **Script file inside a package**. Package feed: the built-in feed. Package ID: `slancio`. Script
-   file name: `scripts/octopus-recipe-import.sh`.
-3. Under **Referenced Packages**, add the package `slancio-recipes` from the built-in feed, with the name
-   `slancio-recipes` and **Extract package during deployment** ticked.
-4. Run it on the same worker pool as the deploy (it needs Node 24, as the deploy does), for the Staging and Production
-   environments.
-
-## Running an import
-
-1. Run "Import recipes" in **Staging**. Pick the `slancio` package version that is deployed to staging, and the
-   `slancio-recipes` version you want. Leave "Go back to the previous import instead?" as `false`.
-2. Read the log: it prints the export file's checksum (compare it with the kitchen repo's run that made it), then
-   "Checked: N recipes", then "Imported N recipes as ..., now live". A refusal lists every problem and says the live
-   recipes are unchanged.
-3. Open the staging app and look at a few recipes.
-4. Run it in **Production** with the same `slancio-recipes` version.
-
-Run one import at a time in an environment.
-
-### Going back
-
-Run "Import recipes" in that environment with "Go back to the previous import instead?" set to `true`. It makes the
-previous import live again at once. Both stay kept: running it again goes forward to the newer one. The next import
-keeps itself and whichever was live, and removes the other.
-
-### Checking an export on your own machine
-
-To check a private export before it goes anywhere, keep it outside this repo and run:
-
-```sh
-node --no-warnings scripts/recipe-import.ts --check /path/outside/the/repo/export.json
-```
-
-This needs no settings and touches no database. Never copy an export, or any real recipe, into this repo: a test
-fails if anything that looks like real recipe content is committed (`test/server/no-recipe-content.test.ts`).
-
-## Renewing or replacing a token
-
-Create the new token (step 1), replace the value of `Slancio.RecipeImportToken` for that environment in Octopus, run
-an import or a switch back to check it works, then delete the old token in Cloudflare.
+The import talks to D1 through Cloudflare's HTTP API, using `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and
+`SLANCIO_D1_ID`, and never prints them. The wrapper reads these Octopus variables by name (their values are never in
+this repo): `Slancio.Target` (`staging` or `production`), `Slancio.D1Id`, `Cloudflare.AccountId`,
+`Slancio.RecipeImportToken` (a D1-only token, never the deploy token), `Slancio.RecipeSwitchBack` (`true` runs
+`--switch-back` instead of importing) and `Octopus.Action.Package[slancio-recipes].ExtractedPath` (where the export
+package was unpacked). It prints the export file's sha256 and checks the file with no settings before it reads the
+token.

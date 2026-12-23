@@ -79,8 +79,8 @@ describe('L1: You, behind the avatar, takes what Progress had', () => {
     expect(parseHash('#progress/week')).toEqual({ settings: true, morePage: 'week' });
     expect(parseHash('#progress/trends')).toEqual({ settings: true, morePage: 'trends' });
     expect(parseHash('#progress/body')).toEqual({ settings: true, morePage: 'body' });
-    // The Logbook went (14 Dec): its old address opens Progress.
-    expect(parseHash('#progress/logbook')).toMatchObject({ tab: 'you', settings: false, you: 'progress' });
+    // The Logbook went (14 Dec): its old address opens History, which took its place (readiness P13).
+    expect(parseHash('#progress/logbook')).toMatchObject({ tab: 'you', settings: false, you: 'activity' });
     expect(parseHash('#body')).toEqual({ settings: true, morePage: 'body' });
     expect(hashOf({ tab: 'today', settings: false, morePage: null, ...parseHash('#progress/week') })).toBe('#you/week');
   });

@@ -16,7 +16,7 @@ import {
 import { handleFree, loadSocial, savePic, saveProfile, social } from '../../lib/social.ts';
 import { makePic } from '../../lib/pics.ts';
 import { account, shownAccount, signOut, sync, whenAccountChanges } from '../../lib/sync.ts';
-import { closeSheet, go, openSheet, toast } from '../../lib/ui.ts';
+import { closeSheet, fail, go, openSheet, toast } from '../../lib/ui.ts';
 import { initialOf } from '../../lib/areas.ts';
 import { RadioGrid } from '../../components/ui.tsx';
 import { BornField, usePageSheet } from '../../components/pickers.tsx';
@@ -117,13 +117,13 @@ const statusOf = (typed: string | null, check: Check): string =>
     : check === 'free'
       ? 'Available'
       : check === 'taken'
-        ? 'That handle is taken'
+        ? 'That username is taken'
         : '');
 
 /** What the sheet hands back on Done: the handle and photo, or the problem it shows. */
 type FriendsPick = () => { handle: string; pic: Blob | null } | null;
 /**
- * Username and photo, for Friends (onboarding redesign, 20 Dec; Fable's review S1; mockup 1): one sheet, one level,
+ * The username and photo, for Friends (onboarding redesign, 20 Dec; Fable's review S1; mockup 1): one sheet, one level,
  * with the photo picker and the username checked as it is typed. Done keeps them; Cancel leaves them as they were.
  */
 function FriendsSheet(p: {
@@ -149,7 +149,7 @@ function FriendsSheet(p: {
     toast('That photo can’t be used. Try another.');
   }, []);
   p.pick.current = () => {
-    const problem = !h ? 'Choose a username' : (typed ?? (check === 'taken' ? 'That handle is taken' : null));
+    const problem = !h ? 'Choose a username' : (typed ?? (check === 'taken' ? 'That username is taken' : null));
     if (problem) {
       setErr(problem);
       input.current?.focus();
@@ -206,7 +206,7 @@ function FriendsSheet(p: {
           {err ?? statusOf(typed, check)}
         </small>
         <span className="sr" role="status">
-          {check === 'taken' ? 'That handle is taken' : ''}
+          {check === 'taken' ? 'That username is taken' : ''}
         </span>
       </div>
     </div>
@@ -298,7 +298,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
   const f = { first, last, handle: needHandle ? handle : '', sex, born, areas, pic };
   const problem: Problem | null =
     firstRunProblem(f, needHandle) ??
-    (needHandle && check === 'taken' ? { field: 'handle', why: 'That handle is taken' } : null);
+    (needHandle && check === 'taken' ? { field: 'handle', why: 'That username is taken' } : null);
   // The field takes the focus once it says what's wrong, so a screen reader reads both (review, 14 Dec). The username
   // is in its sheet, which opens with what is wrong.
   const say = (p: Problem): void => {
@@ -342,10 +342,15 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
     const r = await finishFirstRun(f, needHandle, { saveProfile, savePic, makePic, me });
     if (r === true) {
       draft = null;
-      // Today from its top, with the focus on its title (as before).
+      // The next screen from its top, with the focus on its heading: the first set-up page's question (as the set-up
+      // flow's own screens), else Today's title.
       window.scrollTo(0, 0);
       go('today');
-      requestAnimationFrame(() => document.querySelector<HTMLElement>('#app h1')?.focus({ preventScroll: true }));
+      requestAnimationFrame(() =>
+        (document.querySelector<HTMLElement>('#fl-q') ?? document.querySelector<HTMLElement>('#app h1'))?.focus({
+          preventScroll: true,
+        }),
+      );
       // No answer from Friends (or too many tries): the plan is made; the username waits for Friends.
       if (needHandle && !social.me) toast('Choose your username on Friends');
       return;
@@ -390,10 +395,8 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
           {page === 1 ? 'About you' : 'What should Slancio plan?'}
         </h1>
       </div>
-      <p id="fl-prog" className="stepline">
-        About you · {page} of 2
-      </p>
-      {/* Progress (Fable's review M4, 20 Dec): the parts from the areas ticked, all of them until one is. */}
+      {/* Progress (Fable's review M4, 20 Dec): the parts from the areas ticked, all of them until one is. The title and
+          the bar only, no "1 of 2" (readiness R3's rule, as the areas' pages). */}
       <Progress p={aboutProgress(areas, page)} />
       {page === 1 ? (
         <>
@@ -461,7 +464,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
               </div>
               {/* Why sex and born are asked (Fable's review S1, mockup 1). */}
               <small id="fr-why" className="fhelp">
-                Used for calorie floors and age rules. Other people never see them.
+                Used to work out calories. Other people never see them.
               </small>
             </div>
           </div>
@@ -480,7 +483,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
                 <span className="lbl">
                   <span className="what">{handle ? `@${handle}` : 'Username'}</span>
                   <small className={taken ? 'err' : undefined}>
-                    {taken ? 'That handle is taken' : 'Username and photo, for Friends'}
+                    {taken ? 'That username is taken' : 'And a photo, for Friends'}
                   </small>
                 </span>
                 <span className="accent">Change</span>
@@ -499,7 +502,11 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
           {account ? (
             <div className="signedin">
               <small>Signed in as {shownAccount()}</small>
-              <button type="button" className="textbtn sm" onClick={() => void signOut()}>
+              <button
+                type="button"
+                className="textbtn sm"
+                onClick={() => void signOut().then((r) => r === true || fail(r))}
+              >
                 Not you? Sign out
               </button>
             </div>

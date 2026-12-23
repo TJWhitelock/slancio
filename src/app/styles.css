@@ -29,6 +29,11 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0}
+/* 200% text (owner, 22 Dec): a word wider than its whole line breaks at the edge rather than run off the screen. Only
+   then: break-word leaves a word whole wherever it fits, and leaves every box's size as it was. */
+body{overflow-wrap:break-word}
+/* A fieldset's width comes from its box, not from its widest word (the browser's own min-width is min-content). */
+fieldset{min-width:0}
 body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:var(--t3);line-height:1.4;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;overscroll-behavior-y:contain;min-height:100dvh}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
@@ -65,7 +70,6 @@ html:has(#app > .youtabs){scroll-padding-top:calc(var(--youbar-h) + max(57px,cal
 .navbar h1{font-size:var(--t-head);line-height:calc(22 / 17);font-weight:600;letter-spacing:0;text-align:center;padding:var(--s2) 0}
 .navbar h1:focus{outline:none}
 .navbar .trail{justify-self:end;display:flex}
-.navbar .backtext{justify-self:start;display:inline-flex;align-items:center;gap:2px;width:auto;min-width:44px;padding:0 var(--s2) 0 0;color:var(--accent);font-size:var(--t-body);font-weight:400;border-radius:var(--r-ctl)}
 .iconbtn svg.ic{width:24px;height:24px}
 #app.v-more{padding-top:0}
 /* Set-up: one mark per step. */
@@ -116,6 +120,8 @@ a.btn{display:block}
 .iconbtn.x{color:var(--ink2)}
 .iconbtn.x svg.ic{width:20px;height:20px}
 .textbtn{border:0;background:transparent;color:var(--accent);font-weight:600;font-size:var(--t-head);min-height:44px;min-width:44px;padding:0 var(--s3);border-radius:var(--r-ctl)}
+/* A button or chip is never wider than the line it is on: its words wrap inside it (200% text). */
+.btn,.chip,.textbtn{max-width:100%}
 /* Chip: for filters you can pick several of. 36 tall in a 44 tap area; the chosen ones are ink. */
 .chip{position:relative;border:0;background:var(--fill);color:var(--ink);border-radius:var(--r-full);padding:var(--s2) var(--s3);font-size:var(--t-sub);line-height:calc(20 / 15);font-weight:600;white-space:nowrap;min-height:36px}
 /* 36 to look at, 44 to tap: the tap area reaches 4px above and below. */
@@ -187,9 +193,44 @@ label.f,div.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t-cap);
   .daysbox .seg.days button{min-height:44px}
   .daysbox .seg.days button.on{background:var(--surface);box-shadow:var(--e1)}
 }
+/* Any other choices in a settings group, a You view, Trends' range, a section's card or Units: one per row when their
+   words no longer fit side by side (200% text; in em, so it follows the text size), 44px each, the chosen one filled
+   rather than a sliding thumb. The cards' choices (Units, the lifts' range) are shorter words in a padded box, so they
+   go at a narrower width: at the app's largest type they still fit side by side. */
+.sgroup,.youpanel,.segbox{container:segs / inline-size}
+/* Hold each rep's five choices (workout extras, 23 Dec): three to a row once five no longer fit (large text), two at
+   200%. */
+@container segs (max-width:20em){
+  /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
+  .seg.five{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:4px}
+  .seg.five.thumb::before,.seg.five button::after{display:none}
+  .seg.five button{min-height:var(--tap)}
+  .seg.five button.on{background:var(--surface);box-shadow:var(--e1)}
+}
+@container segs (max-width:12em){
+  /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
+  .seg.five{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+}
+.tsec > .surf,.card.units{container:segsin / inline-size}
+@container segs (max-width:12em){
+  /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
+  .seg{grid-template-columns:minmax(0,1fr) !important;gap:4px}
+  .seg.thumb::before,.seg button::after{display:none}
+  .seg button{min-height:var(--tap)}
+  .seg button.on{background:var(--surface);box-shadow:var(--e1)}
+}
+@container segsin (max-width:10.5em){
+  /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
+  .seg{grid-template-columns:minmax(0,1fr) !important;gap:4px}
+  .seg.thumb::before,.seg button::after{display:none}
+  .seg button{min-height:var(--tap)}
+  .seg button.on{background:var(--surface);box-shadow:var(--e1)}
+}
 /* Five short choices (Progress's macro): tighter, so "Calories" fits a fifth of a phone's width. */
 .seg.sm button{padding:var(--s2) 2px;font-size:var(--t-cap)}
 .seg:not(.thumb) button.on{background:var(--surface)}
+/* A segment's options wrapped as chips (readiness R1): the choice looks as it does in one row, not ink on ink. */
+.seg button.chip.on{background:var(--surface);box-shadow:var(--e1)}
 .seg.thumb::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px) / var(--n));border-radius:9px;background:var(--surface);box-shadow:var(--e1);transform:translateX(calc(100% * var(--at)));transition:transform var(--d2) var(--ease-out)}
 
 /* ---------- Rows ---------- */
@@ -209,6 +250,11 @@ button.row,label.row{width:100%;border:0;background:transparent;color:var(--ink)
 /* Exercise's This week: a count never breaks a letter a line (13 Dec, 320px with large text): it may wrap between
    words ("0 of" / "3") at the largest sizes, never inside one. */
 .thisweek .row .val{min-width:min-content;overflow-wrap:normal}
+/* At the usual sizes the name gives way, down to its longest word, so the count keeps to one line (readiness P6:
+   "1 of 3" went onto three at 320px). */
+@container (min-width:15em){
+  .thisweek .row .lbl{min-width:min-content}
+}
 .rowb > svg.ic{flex:none;color:var(--ink-3)}
 .rowb.bad .what{color:var(--bad)}
 .rowb .mark svg{display:block;width:22px;height:22px;fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
@@ -302,16 +348,18 @@ html.locked{overflow:hidden}
 .ticklist .optlist button[aria-checked=true]::after{content:"";position:absolute;right:6px;top:50%;width:12px;height:6px;margin-top:-6px;border:solid var(--accent);border-width:0 0 2.5px 2.5px;transform:rotate(-45deg)}
 
 /* ---------- Toast ---------- */
-/* Ink, 15/600, one at a time; up 8px with a fade (200ms), out in 120ms. While a sheet is open it sits above the
-   sheet's top edge, or under its header when there is no room above (Overlays.tsx), never over the sheet's buttons. */
-#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:var(--s1) var(--s2) var(--s1) var(--s4);border-radius:var(--r-ctl);font-size:var(--t-sub);font-weight:600;z-index:30;box-shadow:var(--e2);width:max-content;max-width:92%;align-items:center;gap:var(--s2);min-height:var(--tap)}
-#toast:not(.on):not(.out){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);padding:0;min-height:0}
+/* Quieter (toast plan, 22 Dec): a light card on the surface colour with a hairline edge, 15/400 ink, Undo in the accent;
+   in a dark palette a dark card with a faint edge. Its padding is 1px less for the edge, so it is as tall as before.
+   One at a time; up 8px with a fade (200ms), out in 120ms. While a sheet is open it sits above the sheet's top edge,
+   or under its header when there is no room above (Overlays.tsx), never over the sheet's buttons. */
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--surface);color:var(--ink);border:1px solid var(--line);padding:calc(var(--s1) - 1px) var(--s2) calc(var(--s1) - 1px) var(--s4);border-radius:var(--r-ctl);font-size:var(--t-sub);font-weight:400;z-index:30;box-shadow:var(--e2);width:max-content;max-width:min(92%,calc(100% - 32px));align-items:center;gap:var(--s2);min-height:var(--tap)}
+#toast:not(.on):not(.out){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);padding:0;min-height:0;border:0}
 #toast.on,#toast.out{display:flex}
 #toast.on{animation:toastin var(--d2) var(--ease-out)}
 #toast.out{animation:toastout var(--d1) var(--ease-in-out) forwards;pointer-events:none}
 @keyframes toastin{from{opacity:0;transform:translate(-50%,8px)}}
 @keyframes toastout{to{opacity:0;transform:translate(-50%,8px)}}
-#toast button{border:0;background:transparent;color:inherit;font-weight:600;text-decoration:underline;min-height:var(--tap);padding:0 10px;white-space:nowrap}
+#toast button{border:0;background:transparent;color:var(--accent);font-weight:600;text-decoration:none;min-height:var(--tap);min-width:var(--tap);padding:0 10px;white-space:nowrap}
 /* With only Undo (200% text, 22 Dec): the words narrow beside Undo as they always have, down to their longest word;
    past that, Undo goes under them on the right rather than out past the toast's edge. */
 #toast{flex-wrap:wrap;row-gap:0}
@@ -375,6 +423,7 @@ th{font-size:var(--t1);color:var(--ink2);border-top:0}
 td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
 /* Aim per meal (food rework, 22 Dec): each meal's name as plain text, its figures to the right. */
 .aims tbody th{color:var(--ink);font-size:var(--t2);font-weight:600;border-top:1px solid var(--line)}
+.aims thead td{border-top:0}
 .aims tr > :first-child{padding-left:0}
 .aims tr > :last-child{padding-right:0}
 .aims tbody th{overflow-wrap:anywhere}
@@ -390,11 +439,16 @@ td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
   .aims tbody td{border-top:0;padding:0 0 7px}
   .aims tr > td:first-of-type,.aims thead th:first-of-type{padding-left:0}
 }
-.scroll{overflow-x:auto}
+/* A table that scrolls sideways in its card. Relative, so a hidden column header (.sr) is placed inside it, not at its
+   unscrolled place outside the card. */
+.scroll{overflow-x:auto;position:relative}
 
 .acch-h{margin:0;font-size:inherit;font-weight:inherit;letter-spacing:0;text-transform:none;color:inherit}
 .acch{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;border:0;background:transparent;padding:0;margin:0;color:var(--ink);font-family:var(--display);font-weight:600;font-size:var(--t4);min-height:48px;text-align:left;border-radius:var(--r1)}
 .acch .tt{min-width:0}
+/* An accordion's count and +/− go under its title when 6em of title no longer fits beside them (200% text). */
+.acch{flex-wrap:wrap}
+.acch .tt{flex:1 1 6em}
 .acch svg.ic{color:var(--ink2)}
 .acch .sum{margin-left:auto;font-family:var(--body);font-weight:600;font-size:var(--t2);color:var(--ink2);text-align:right}
 .accb{display:flex;flex-direction:column;gap:10px}
@@ -492,7 +546,7 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;border:1px s
   #tabs div{max-width:1040px}
   #app{max-width:1040px;display:block;columns:2;column-gap:var(--sp4);padding-top:var(--sp4)}
   #app > *{break-inside:avoid;margin-bottom:var(--sp3)}
-  #app > :is(.topbar,.navbar,.daynav,.seg,.youtabs,.frtabs,.segtabs,h1:not(.sr),.callout,.chips,small,.summary){column-span:all}
+  #app > :is(.topbar,.navbar,.daynav,.seg,.segbox,.youtabs,.frtabs,.segtabs,h1:not(.sr),.callout,.chips,small,.summary){column-span:all}
   /* As wide as the bar, so nothing scrolls past at its sides once stuck; the buttons stay where they were. */
   #app > :is(.youtabs,.frtabs,.segtabs){margin-inline:calc(-1 * var(--s5));padding-inline:var(--s5)}
   #app.v-more{columns:1;max-width:640px}
@@ -695,6 +749,8 @@ svg.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-wid
 /* A section: an overline on the page ground over a grouped list. 24 between sections (the page gap plus 12). */
 .sgroup{display:flex;flex-direction:column;gap:var(--s2);margin-top:var(--s3)}
 .sgroup > h2.over{padding:0 var(--s1)}
+/* "Another snack" under Meals a day (food rework PR 8): one line and a button. */
+.snackoffer{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s3) var(--s1) 0;border-top:1px solid var(--line)}
 /* A row's icon tile: 30px, radius 8, on the fill, ink icon at 18px. The divider starts at the title. */
 .itile{width:30px;height:30px;border-radius:8px;background:var(--fill);color:var(--ink);display:grid;place-items:center}
 .itile svg.ic{width:18px;height:18px;stroke-width:1.9}
@@ -736,6 +792,8 @@ p.foot{margin:var(--s5) 0 0;text-align:center;font-size:var(--t-cap);color:var(-
 fieldset.q{border:0;margin:0;padding:0;min-width:0}
 fieldset.q > legend{padding:0;margin-bottom:6px}
 .card.split h3{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3)}
+/* The name is a flex item of the heading, so break-word can't shrink it: a name wider than the card breaks at its edge. */
+.card.split h3{overflow-wrap:anywhere}
 /* A split's name and a coach card's title are the card's heading, not an overline. */
 .card.split h3,.coachcard h3{font-size:var(--t-body);line-height:1.3;font-weight:600;letter-spacing:normal;text-transform:none;color:var(--ink)}
 .card.split h3 .badge{font-weight:600}
@@ -761,6 +819,8 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
    and text size. The grid fits the width it has (F review r2 #4): when the areas' names across the top would not fit
    (a phone, or large text), they become initials, and the full name is still read out. */
 .weekgrid-wrap{container-type:inline-size}
+/* Before the narrow layout below, which shows it (readiness R10: it came after and hid it always). */
+.wlegend{display:none;margin:var(--s2) 0 0;font-size:var(--t-cap);color:var(--ink2);text-align:center}
 .weekgrid thead .short{display:none}
 .weekgrid thead th{padding:0 0 2px;font-weight:600;color:var(--ink2);text-align:center;white-space:nowrap;overflow:hidden}
 /* With a fixed layout the first row sets the columns, so the empty corner cell carries the days' width. */
@@ -788,6 +848,14 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
 .targets .lbl{display:flex;justify-content:space-between;gap:8px;font-size:var(--t2)}
 /* A figure ("0 of 7") stays on one line (G r2 #2). */
 .targets .lbl b{white-space:nowrap}
+/* When a label and its figure no longer fit on one line (200% text), the figure goes under the label on the right, and
+   "of 5 h" under "55 min" only if the figure alone is too wide. G r2 #2 still holds at the usual sizes. */
+.targets{container-type:inline-size}
+@container (max-width:14em){
+  .targets .lbl{flex-wrap:wrap}
+  .targets .lbl b{margin-left:auto;white-space:normal;text-align:right}
+  .targets .lbl b small{white-space:nowrap}
+}
 .weekgrid thead td{background:transparent}
 
 /* Set-up: combined steps and the week check. */
@@ -864,6 +932,11 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
 :is(.todayhero,.tabhero){gap:var(--s4)}
 :is(.todayhero,.tabhero) .herohead{display:flex;align-items:flex-start;gap:var(--s4)}
 :is(.todayhero,.tabhero) .herotext{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--s1)}
+/* When 7em of text no longer fits beside the ring (200% text), the ring goes under it on the right, so a word
+   ("Christmas") keeps whole. At the usual sizes the text fills the rest of the row beside the ring, as before. */
+:is(.todayhero,.tabhero) .herohead{flex-wrap:wrap}
+:is(.todayhero,.tabhero) .herohead > .herotext{flex:1 1 7em}
+:is(.todayhero,.tabhero) .herohead > .herotext ~ *{margin-left:auto}
 :is(.todayhero,.tabhero) .over.hl{color:var(--accent)}
 :is(.todayhero,.tabhero) h2.daytitle{margin:0;font-size:var(--t-title2);font-weight:700;line-height:calc(28 / 22);letter-spacing:-.015em;overflow-wrap:anywhere}
 :is(.todayhero,.tabhero) .hsub{margin:0;color:var(--ink2);font-size:var(--t-sub);line-height:calc(20 / 15)}
@@ -918,12 +991,15 @@ h2.over,.card.hero h2.over{font-family:var(--body);font-size:var(--t-over);line-
 .tsec{display:flex;flex-direction:column;gap:var(--s2);margin-top:calc(var(--s8) - var(--s3))}
 .tsec.tight{margin-top:0}
 .secth{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);padding:0 var(--s1)}
+/* A heading and its action, count or key share a line while 6em of heading (in its own text size) fits beside them; when
+   it doesn't (200% text), the rest goes to a line of its own on the right, as the sheet header does. At the usual sizes
+   a long heading still wraps beside its count, filling the rest of the row. */
+.secth{flex-wrap:wrap;justify-content:flex-end;row-gap:0}
+.secth > :first-child{flex:1 1 6em;margin-right:auto;min-width:0}
 .secth h2:focus{outline:none}
 /* The text button keeps its 44px tap area without making the heading row taller. */
 .secth .textbtn{margin:-11px calc(-1 * var(--s3)) -11px 0}
 .secth .cnt{font-size:var(--t-cap);color:var(--ink2)}
-/* A count beside a heading's action (Habits · "2 of 4" · Edit): the count sits by the action. */
-.secth .cnt:has(+ .textbtn),.secth .cnt:has(+ .iconbtn){margin-left:auto}
 /* A heading's + (Log body on Progress's body charts): 44px to tap, without making the heading row taller. */
 .secth .iconbtn{margin:-11px -11px -11px 0}
 /* A grouped list: white, 18 corners, no outline, rows inside the 16px padding. */
@@ -938,6 +1014,14 @@ h2.over,.card.hero h2.over{font-family:var(--body);font-size:var(--t-over);line-
   .rowb > .val{order:3;flex:1 0 100%;max-width:none;text-align:left}
   .rowb:has(> .lead) > .val{padding-left:calc(24px + var(--s3))}
   .rowb:has(> .lead > .itile) > .val{padding-left:calc(30px + var(--s3))}
+}
+/* Settings' rows (readiness R13): a value too long to sit on one line beside the title goes under it, as in a narrow
+   list, row by row. The chevron keeps to the right, centred. Narrower, every value goes under (above). */
+@container (min-width:17em){
+  .rowb.hub:has(> .val){flex-wrap:wrap;row-gap:0;padding-right:calc(20px + var(--s3))}
+  .rowb.hub > .lbl{flex:1 0 auto;min-width:0}
+  .rowb.hub > .val{max-width:none;padding-left:calc(30px + var(--s3));text-align:left}
+  .rowb.hub:has(> .val) > svg.ic{position:absolute;right:0;top:50%;transform:translateY(-50%)}
 }
 /* The schedule in a narrow list: the time goes on its own line above the title, so titles keep whole words. */
 @container (max-width:17em){
@@ -1012,11 +1096,18 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 /* Phase L2: cardio sessions a week (None and 1 to 5): one row on a phone, two rows of three when that doesn't fit (a
    small phone with large text). */
 .cardiobox{container-type:inline-size}
+/* Its question under the Cardio plan row's card: the space a section's parts have, not tight under it. */
+.sgroup > .list + .cardiobox{margin-top:var(--s3)}
 @container (max-width:22em){
   /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
   .cardiobox .seg{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:4px}
   .cardiobox .seg.thumb::before{display:none}
   .cardiobox .seg button.on{background:var(--surface);box-shadow:var(--e1)}
+}
+/* At 200% text "None" no longer fits a third: two to a row. */
+@container (max-width:12em){
+  /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
+  .cardiobox .seg{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
 }
 /* Narrow tiles (three across a small phone, or large text): less side padding, so a label such as "Practice" fits
    on its line. */
@@ -1099,7 +1190,12 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 /* ---------- Phase L1: Option A shell ---------- */
 /* A hero's actions: its one main button, and "···" for the rest, a square on the fill as tall as the button. */
 .heroact{display:flex;gap:var(--s2);align-items:stretch}
-.heroact > .btn:first-child{flex:1;min-width:0}
+.heroact > .btn:first-child{flex:1 1 8em;min-width:0}
+/* When 8em of button (in its own text size) no longer fits beside the "···" (200% text), the "···" goes to a line of its
+   own on the right and the button takes the whole line. At the usual sizes they share the line as before, the button
+   filling the rest whatever its words. */
+.heroact{flex-wrap:wrap}
+.heroact > .btn.more{margin-left:auto}
 .btn.more{flex:none;width:var(--tap);padding:0;display:grid;place-items:center}
 .btn.more.sm{width:var(--tap)}
 .btn.more svg{fill:currentColor}
@@ -1143,7 +1239,7 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 .ownlist,.ownlib{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .ownex{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:0 var(--s2);min-height:52px}
 .ownex + .ownex{border-top:.5px solid var(--line)}
-.ownex .lbl{flex:1;min-width:7em;display:flex;flex-direction:column;padding:var(--s1) 0}
+.ownex .lbl{flex:1;min-width:min(7em,100%);display:flex;flex-direction:column;padding:var(--s1) 0}
 .ownex .grab{flex:none;width:44px;height:44px;margin-left:-10px;display:grid;place-items:center;color:var(--ink-3);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .ic.grip circle{fill:currentColor;stroke:none}
 .oxbtns{display:flex;flex:none;margin-left:auto}
@@ -1180,10 +1276,17 @@ ul.plans{list-style:none;margin:0;padding:0;background:var(--surface);border-rad
 .plancard .pline{display:flex;flex-direction:column;align-items:flex-start;font-size:var(--t-sub);color:var(--ink2)}
 .plancard .pline .textbtn{font-size:var(--t-sub);padding:0 var(--s2)}
 .plancard .np{display:inline-flex;align-items:center;flex-wrap:wrap}
-ul.examchips{list-style:none;margin:var(--s1) 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5em,1fr));gap:var(--s2)}
+/* An exam chip is at least 9.5em, but never wider than the card (one to a row at 200% text). */
+ul.examchips{list-style:none;margin:var(--s1) 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(9.5em,100%),1fr));gap:var(--s2)}
 .examchips li{background:var(--fill);border-radius:var(--r-ctl);padding:var(--s2) var(--s3);display:flex;flex-direction:column;gap:2px}
 .examchips b{font-size:var(--t-sub);font-weight:600;overflow-wrap:anywhere}
 .examchips small{font-size:var(--t-cap);color:var(--ink2)}
+/* Study round two: an exam's pace that doesn't fit, with its three equal choices. */
+.plancard .paceopts{display:flex;flex-direction:column;gap:var(--s1)}
+.plancard .paceopts small{font-size:var(--t-sub);color:var(--ink2)}
+.plancard .paceopts .btns.col{align-items:stretch}
+.plancard .paceopts .btn{white-space:normal}
+ul.previews{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;font-size:var(--t-sub);color:var(--ink2);overflow-wrap:anywhere}
 .plans > li > .rowb{padding:0 var(--s4);width:100%}
 /* The timer's 25/5 switch: a quiet row inside the hero. */
 .timer .pomrow{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);width:100%;min-height:44px;border:0;background:transparent;padding:0;text-align:left;color:var(--ink);border-radius:var(--r-ctl)}
@@ -1367,6 +1470,9 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .noticerow .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .noticerow .more{flex:none;color:var(--ink2)}
 .noticerow .act{flex:none;color:var(--accent);font-weight:600}
+/* The action goes under the notice, on the right, when the two don't fit on one line (200% text). */
+.noticerow{flex-wrap:wrap;row-gap:0}
+.noticerow .act{margin-left:auto}
 .noticecards{display:flex;flex-direction:column;gap:var(--s3)}
 .row.info.anchor{min-height:48px}
 .row.info.anchor .rowbtn{padding-block:var(--s1)}
@@ -1377,7 +1483,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .wscore{margin:0;font-size:var(--t-head);font-weight:600;color:var(--ink)}
 /* Privacy's summary (combined review, 14 Dec): five rows, what then the answer. */
 .privsum{margin:0;display:flex;flex-direction:column}
-.privsum > div{display:grid;gap:2px;padding:var(--s3) 0;border-top:1px solid var(--line)}
+.privsum > div{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:var(--s3) 0;border-top:1px solid var(--line)}
 .privsum > div:first-child{border-top:0;padding-top:0}
 .privsum dt{font-weight:600;font-size:var(--t-sub)}
 .privsum dd{margin:0;color:var(--ink2);font-size:var(--t-sub)}
@@ -1389,11 +1495,13 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .pdots li.today:not(.ok) .dot{border-color:var(--eat)}
 .pdots li.future .dot{border-style:dashed}
 .pdots .pd{font-size:var(--t-cap);color:var(--ink2)}
-.bodycard{display:flex;align-items:center;gap:var(--s3)}
+.bodycard{display:flex;align-items:flex-start;gap:var(--s3)}
 .bodycard .lbl{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .bodycard .what{font-size:var(--t-head);font-weight:600}
 .bodycard small{color:var(--ink2)}
 .bodycard .spark{flex:none;width:72px;height:24px}
+/* No line to draw yet (readiness P4): no gap for it. */
+.bodycard span.spark{display:none}
 .bodycard .spark polyline{stroke:var(--eat)}
 /* Study's week (combined review, 14 Dec): a bar a day. */
 .sweek{list-style:none;margin:var(--s2) 0 0;padding:0;display:grid;grid-template-columns:repeat(7,1fr)}
@@ -1404,7 +1512,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .sweek .pd{font-size:var(--t-cap);color:var(--ink2)}
 .sweek li.today .pd{color:var(--ink);font-weight:600}
 .topbar .iconbtn.tbtext{width:auto;grid-auto-flow:column;gap:6px;padding:0 var(--s3);font-size:var(--t-sub);font-weight:600;color:var(--accent)}
-.wlegend{display:none;margin:var(--s2) 0 0;font-size:var(--t-cap);color:var(--ink2);text-align:center}
 .yact h2 .ytot{text-transform:none;letter-spacing:0;font-weight:400}
 .postfigs{display:flex;gap:var(--s4);margin:var(--s2) 0 0}
 .postfigs div{display:flex;flex-direction:column-reverse}
@@ -1414,7 +1521,8 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .postbest{margin:var(--s2) 0 0;font-size:var(--t-sub)}
 .postlast{margin:var(--s2) 0 0;font-size:var(--t-sub);color:var(--ink2);overflow-wrap:anywhere}
 .postlast b{color:var(--ink)}
-.frwhat{margin:var(--s2) 0;padding-left:1.2em;color:var(--ink2)}
+/* The bullets' indent stops growing at 32px, so at 200% text a word ("workouts,") still fits the line. */
+.frwhat{margin:var(--s2) 0;padding-left:min(1.2em,32px);color:var(--ink2)}
 .frwhat li+li{margin-top:var(--s1)}
 /* A narrow phone: Log time is its clock only, so the tab's name keeps its room (the name stays its label). */
 @media (max-width:360px){.topbar .iconbtn.tbtext{width:44px;padding:0}.topbar .iconbtn.tbtext span{display:none}}
@@ -1517,7 +1625,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .flowbar i.part{background:linear-gradient(90deg,var(--accent) var(--p),var(--fill) var(--p))}
 /* The page system (20 Dec, mockups 2 and 3): "Exercise · 3 of 7" under the title, the page's question as its heading,
    and what is left above Next, which stays in full colour (Fable's review M5: dimmed, its text was 2.45:1). */
-.stepline{margin:calc(-1 * var(--s2)) 0 0;font-size:var(--t-sub);color:var(--ink2);font-weight:600}
 .about h2.qh{margin:var(--s1) 0 0;font-size:var(--t-title2);line-height:1.25;font-weight:700}
 .about h2.qh:focus{outline:none}
 .about .qlead{margin-top:calc(-1 * var(--s2))}
@@ -1583,10 +1690,13 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .gymhint:empty{margin:0}
 /* A split's facts card (Your workouts, in set-up and settings): why it's suggested, chips, week strip, workouts. */
 .spfacts{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s1) 0 var(--s2)}
+/* The week strip goes four days to a row when a day's workout ("FB") no longer fits a seventh of the card (200% text). */
+.spfacts{container-type:inline-size}
+@container (max-width:7.5em){.spfacts .wkstrip{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .spwhy{margin:0;color:var(--accent);font-weight:700}
 .spchips{display:flex;flex-wrap:wrap;gap:var(--s1);margin:0;padding:0;list-style:none}
 .spchips li{background:var(--fill);border-radius:var(--r-full);padding:4px 10px;font-size:var(--t2);font-weight:600}
-.wkstrip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:var(--t-cap);color:var(--ink2);text-align:center}
+.wkstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;font-size:var(--t-cap);color:var(--ink2);text-align:center}
 .wkstrip i{display:block;height:26px;line-height:26px;margin-top:2px;border-radius:7px;background:var(--fill);font-style:normal;font-weight:700}
 .wkstrip i.on{background:var(--accent);color:var(--accent-ink)}
 .spwork{margin:0;padding:var(--s2) var(--s3);list-style:none;background:var(--fill);border-radius:var(--r-ctl);font-size:var(--t2);display:flex;flex-direction:column;gap:var(--s1)}
@@ -1671,19 +1781,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .meddark .btn{min-height:44px}
 .meddark .btn.tonal,.meddark .btn.text{background:#151515;color:#9a9a9a}
 .meddark .pacer .ring{border-color:#333}
-/* Your health (20 Dec): follow-ups set in under their question, What changes as plain lines. */
-.hfollow{display:flex;flex-direction:column;margin:var(--s2) 0 0;padding-left:var(--s3);border-left:3px solid var(--line)}
-.hfollow > * + *{border-top:.5px solid var(--line)}
-.hfollow > *{padding:var(--s2) 0}
-.hq-baby{display:flex;flex-direction:column}
-.hlines{list-style:none;margin:0;padding:0 var(--s4);background:var(--card);border-radius:var(--r-card)}
-.hlines li{padding:var(--s3) 0;color:var(--ink);font-size:var(--t-body)}
-.hchanges .rows{margin-top:var(--s2)}
-.hnote{display:block;color:var(--ink2);margin-top:var(--s2)}
-.rowbtn[aria-disabled="true"]{cursor:default}
-.rowbtn[aria-disabled="true"] .switch{opacity:.5}
-.lbl small b.locked{font-weight:600;color:var(--ink2)}
-.hpage{margin-top:var(--s2)}
 
 /* Cardio's Your week (mockup 14): a row a day, the day beside what is on it, a hairline between days. */
 .wkrows{list-style:none;margin:0}
@@ -1748,7 +1845,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .rclist small .rcunk{color:var(--ink);font-weight:600}
 .rcon .val{color:var(--accent);font-weight:600}
 /* It covers the sheet body's own bottom padding and side gutters, so nothing shows under or beside it. */
-.rcshow{position:sticky;bottom:calc(-1 * (var(--s6) + env(safe-area-inset-bottom)));background:var(--surface);margin:var(--s2) calc(-1 * var(--s4)) calc(-1 * (var(--s6) + env(safe-area-inset-bottom)));padding:var(--s3) var(--s4) calc(var(--s6) + env(safe-area-inset-bottom));border-top:.5px solid var(--line)}
+.rcshow{position:sticky;z-index:2;bottom:calc(-1 * (var(--s6) + env(safe-area-inset-bottom)));background:var(--surface);margin:var(--s2) calc(-1 * var(--s4)) calc(-1 * (var(--s6) + env(safe-area-inset-bottom)));padding:var(--s3) var(--s4) calc(var(--s6) + env(safe-area-inset-bottom));border-top:.5px solid var(--line)}
 .rcshow .btn{width:100%}
 /* The Filters sheet's four-choice bars (Meal, Ready in): two rows of two when four no longer fit (a small phone or large
    text; measured in em, so it follows the text size), the chosen one filled rather than a sliding thumb. */
@@ -1773,19 +1870,48 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .rcwhy{margin:0;display:flex;gap:var(--s2);align-items:flex-start;font-size:var(--t-sub);color:var(--ink2)}
 .rcwhy svg.ic{flex:none;width:18px;height:18px;margin-top:2px}
 .rcwhy.sized{color:var(--good);font-weight:600}
-.rcstep{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(8em,100%),1fr));gap:var(--s2)}
-.rcstep .btn{min-height:var(--tap)}
-.rcstep .btn:disabled{opacity:.45}
+/* The cookbook pass (UX review, 23 Dec): your portion in one line, − and + with the why-line between, Nutrition. */
+.rchero{margin:0;font-size:var(--t5);font-weight:700;line-height:1.2;overflow-wrap:break-word}
+.rcsize{display:grid;grid-template-columns:var(--tap) minmax(0,1fr) var(--tap);align-items:center;gap:var(--s2)}
+.rcsize .btn{min-height:var(--tap);min-width:var(--tap);padding:0;font-size:var(--t5);line-height:1}
+.rcsize .btn:disabled{opacity:.45}
+.rcsize .rcwhy{justify-content:center;text-align:center}
+.rcnut{border-top:.5px solid var(--line);padding-top:var(--s2)}
+.rcnut summary{min-height:var(--tap);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s1) var(--s3);cursor:pointer;list-style:none}
+.rcnut summary::-webkit-details-marker{display:none}
+.rcnut summary>span{font-weight:600}
+.rcnut summary small{color:var(--ink2);text-align:end;overflow-wrap:break-word;min-width:0}
+.rcnut[open] summary{margin-bottom:var(--s3)}
+/* Ingredients and steps: tap to tick, the amount first. */
+.rctick{display:flex;align-items:flex-start;gap:var(--s3);width:100%;min-height:var(--tap);padding:var(--s2) 0;border:0;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.rcbox{flex:none;display:grid;place-items:center;width:max(24px,1.5em);height:max(24px,1.5em);margin-top:1px;border:1.5px solid var(--ink-3);border-radius:7px;font-size:var(--t-cap);font-weight:700;color:var(--ink2)}
+.rcbox svg{width:16px;height:16px}
+[aria-checked="true"]>.rcbox{background:var(--good);border-color:var(--good);color:var(--on-good)}
+.rcamt{flex:0 1 38%;min-width:4.5em;overflow-wrap:break-word}
+.rctick .what{flex:1;min-width:0;overflow-wrap:break-word}
+/* Narrow (320 px, large text): the name goes under the amount rather than squeezing beside it. */
+.rcing{container-type:inline-size}
+@container (max-width:20em){.rcing .rctick{flex-wrap:wrap;row-gap:0}.rcing .rcamt{flex:1 1 0}.rcing .rctick .what{flex-basis:100%;padding-inline-start:calc(max(24px,1.5em) + var(--s3))}}
+.rcing .row.done .rctick>:not(.rcbox){color:var(--ink2);text-decoration:line-through}
+.rcmhead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--s1) var(--s3)}
+.rcmhead small{color:var(--ink2)}
 .rcph{margin:var(--s1) 0 0}
 .rcallergens{margin-top:var(--s3)}
 .rcing .row{min-height:var(--tap)}
-.rcmethod{margin:0;padding-left:1.6em;display:flex;flex-direction:column;gap:var(--s3);font-size:var(--t3);line-height:1.45}
-.rcmethod li::marker{font-weight:700;color:var(--ink2)}
+.rcmethod{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:var(--s2);font-size:var(--t3);line-height:1.45}
+.rcmethod li{border-radius:var(--r-ctl);margin:0 calc(-1 * var(--s2));padding:0 var(--s2)}
+.rcmethod li.now{background:var(--good-soft)}
+.rcmethod li.done .rctick>span:last-child{color:var(--ink2)}
+.rcmethod .rctick b{font-weight:700;color:var(--ink)}
 .rcrest{color:var(--ink2);font-size:var(--t-sub)}
 .rccredit{margin:var(--s3) var(--s1) 0;font-size:var(--t-cap);color:var(--ink2);line-height:1.4}
 .rccredit b{color:var(--ink)}
 .rcadd{position:sticky;bottom:0;z-index:2;margin:var(--s3) calc(-1 * var(--s5)) 0;padding:var(--s3) var(--s5) calc(var(--s3) + env(safe-area-inset-bottom));background:var(--bg);border-top:.5px solid var(--line)}
 .rcadd .btn{width:100%}
+.rclogged{display:flex;align-items:center;gap:var(--s3)}
+.rclogged p{flex:1;min-width:0;display:flex;align-items:center;gap:var(--s2);font-weight:600}
+.rclogged p svg{flex:none;color:var(--good)}
+.rcadd .rclogged .btn{width:auto;flex:none;padding-inline:var(--s5)}
 /* Log it (food rework PR 3): the line with the figures. */
 .rcsum{margin:0;background:var(--good-soft);border-radius:var(--r-ctl);padding:var(--s3) var(--s4);font-size:var(--t3);overflow-wrap:break-word}
 .rclist .rowbtn{width:100%}

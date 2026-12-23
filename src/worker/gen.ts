@@ -10,6 +10,7 @@
 // which every version of the app answers by loading the account again; it then sees a different name and drops its
 // copy, unsaved changes included, before taking the account's (sync.ts load). So an old copy never reaches the account.
 import type { Db } from './api.ts';
+import { runOneOffs } from './oneoff.ts';
 import { purgeSocial } from './socialdb.ts';
 
 /** The account name for a generation: the email (lower case, from the sign-in), with letters counted from the end put
@@ -31,12 +32,14 @@ export function accountTag(user: string, gen: number): string {
 }
 
 /** The generations table. Deploys don't run schema.sql, so the Worker makes it on first use (once per instance), as
- *  it does the reminders table. The same statement is in schema.sql. */
+ *  it does the reminders table. The same statement is in schema.sql. The one-off data jobs (oneoff.ts) run here too:
+ *  one that fails never fails the request, and is tried again by the 15-minute run. */
 let ready = false;
 export async function ensureGenTable(db: Db): Promise<void> {
   if (ready) return;
   await db.prepare('CREATE TABLE IF NOT EXISTS gens (user TEXT PRIMARY KEY, gen INTEGER NOT NULL)').bind().run();
   ready = true;
+  await runOneOffs(db).catch(() => undefined);
 }
 export const _resetGenTableForTest = (): void => {
   ready = false;

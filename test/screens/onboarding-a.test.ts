@@ -133,7 +133,6 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
     F._resetFlowForTest();
     const run: FirstRun = { first: 'Sam', last: 'Kerr', handle: '', sex: 'female', born: '1996-03', areas, pic: null };
     expect(await finishFirstRun(run, false, deps)).toBe(true);
-    F.skipHealth();
   }
   const gym: Partial<F.ExDraft> = {
     gym: true,
@@ -195,9 +194,9 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
     expect(F.nextFrom('exercise', ready())).toBeNull();
     expect(F.flowView()).toBe('diet');
   });
-  it('Back: the area before at its last page, else Your health; opened from the last look, Save and see your plan', () => {
+  it('Back: the area before at its last page, else none; opened from the last look, Save and see your plan', () => {
     expect(F.backOf('diet', F.dietDraft())).toEqual({ k: 'area', area: 'exercise' });
-    expect(F.backOf('exercise', F.exDraft())).toEqual({ k: 'health' });
+    expect(F.backOf('exercise', F.exDraft())).toBeNull();
     F.flowView();
     expect(F.nextFrom('exercise', ready())).toBeNull();
     // In the first run an area gone back to is not "from the last look".
@@ -205,15 +204,16 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
     expect(F.pageOf('exercise', ready())).toBe('ex-stretch');
     expect(F.fromLast('exercise')).toBe(false);
   });
-  it('the page: no "of 1", what is left above Next, Next never switched off', () => {
+  it('the page: no "of 1", nothing "left" before Next is tapped, Next never switched off', () => {
     const h = renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view: 'exercise' }));
     expect(h).toContain('data-page="ex-what"');
     expect(h).not.toContain('id="fl-prog"');
-    expect(h).toContain('<p id="fl-left" class="left">1 left: What do you want to plan?</p>');
-    expect(h).toMatch(/<button type="button" class="btn" aria-describedby="fl-left">Next<\/button>/);
+    // Readiness R4: said only after Next is tapped with something missing.
+    expect(h).not.toContain('id="fl-left"');
+    expect(h).toMatch(/<button type="button" class="btn">Next<\/button>/);
     expect(h).not.toMatch(/aria-disabled="true"[^>]*>Next</);
   });
-  it('a page of several: "Exercise · 3 of 7", the question as a heading that takes the focus, Save and see your plan', () => {
+  it('a page of several: the question as a heading that takes the focus, what is left after Next, Save and see your plan', () => {
     const h = renderToStaticMarkup(
       el('views/setup/Page.tsx', 'PageFrame', {
         area: 'exercise',
@@ -228,16 +228,16 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
         ],
         said: { q: 'level', label: 'Experience', problem: 'Choose your experience' },
         tries: 1,
+        tried: true,
         next: () => {},
         saveAndSee: () => {},
         children: null,
       }),
     );
     expect(h).toContain('aria-labelledby="fl-q"');
-    expect(h).toContain('<p id="fl-prog" class="stepline">Exercise · 3 of 7</p>');
-    expect(h).toContain(
-      '<h2 id="fl-q" class="qh" tabindex="-1" aria-describedby="fl-prog">How much have you lifted?</h2>',
-    );
+    // Readiness R3: no "3 of 7" under the title.
+    expect(h).not.toContain('id="fl-prog"');
+    expect(h).toContain('<h2 id="fl-q" class="qh" tabindex="-1">How much have you lifted?</h2>');
     expect(h).toContain('<p class="err" role="alert">Choose your experience</p>');
     expect(h).toContain('2 left: Experience, Aim');
     expect(h).toContain('aria-label="Back"');
@@ -273,10 +273,9 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
 describe('M4: progress people can read and hear', () => {
   const docs = useDocs;
   const ALL4: SetupArea[] = ['exercise', 'diet', 'study', 'planner'];
-  it('parts: About you, Your health (only if asked), each area chosen, Habits, Your plan', () => {
-    expect(partsOf(ALL4, true).map((x) => x.name)).toEqual([
+  it('parts: About you, each area chosen, Habits, Your plan', () => {
+    expect(partsOf(ALL4).map((x) => x.name)).toEqual([
       'About you',
-      'Your health',
       'Exercise',
       'Nutrition',
       'Study',
@@ -284,7 +283,7 @@ describe('M4: progress people can read and hear', () => {
       'Habits',
       'Your plan',
     ]);
-    expect(partsOf(['study', 'planner'], false).map((x) => x.name)).toEqual([
+    expect(partsOf(['study', 'planner']).map((x) => x.name)).toEqual([
       'About you',
       'Study',
       'Your week',
@@ -293,20 +292,20 @@ describe('M4: progress people can read and hear', () => {
     ]);
   });
   it('where you are, in words and as the bar fills', () => {
-    const p = progressOf('exercise', { i: 3, n: 7 }, ALL4, true);
-    expect(p).toMatchObject({ parts: 8, k: 3, text: 'Exercise, page 3 of 7. Part 3 of 8.' });
-    expect(p.fill).toEqual([1, 1, 3 / 7, 0, 0, 0, 0, 0]);
-    expect(progressOf('study', null, ['study', 'planner'], false)).toMatchObject({
+    const p = progressOf('exercise', { i: 3, n: 7 }, ALL4);
+    expect(p).toMatchObject({ parts: 7, k: 2, text: 'Exercise, page 3 of 7. Part 2 of 7.' });
+    expect(p.fill).toEqual([1, 3 / 7, 0, 0, 0, 0, 0]);
+    expect(progressOf('study', null, ['study', 'planner'])).toMatchObject({
       parts: 5,
       k: 2,
       text: 'Study. Part 2 of 5.',
       fill: [1, 1, 0, 0, 0],
     });
-    expect(progressOf('plan', null, ['study'], false)).toMatchObject({ parts: 4, k: 4, fill: [1, 1, 1, 1] });
-    // About you before anything is ticked: all four areas and Your health are counted.
+    expect(progressOf('plan', null, ['study'])).toMatchObject({ parts: 4, k: 4, fill: [1, 1, 1, 1] });
+    // About you before anything is ticked: all four areas are counted.
     // About you in two pages from part C (20 Dec).
     expect(aboutProgress({ exercise: false, diet: false, study: false, planner: false }).text).toBe(
-      'About you, page 1 of 2. Part 1 of 8.',
+      'About you, page 1 of 2. Part 1 of 7.',
     );
     expect(aboutProgress({ exercise: false, diet: false, study: true, planner: false }).text).toBe(
       'About you, page 1 of 2. Part 1 of 4.',
@@ -335,14 +334,12 @@ describe('M4: progress people can read and hear', () => {
       renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view })).match(
         /<div class="flowbar" role="progressbar"[^>]*>/,
       )?.[0] ?? '';
-    expect(bar('health')).toContain('aria-valuetext="Your health. Part 2 of 8."');
-    F.skipHealth();
     expect(bar('exercise')).toBe(
-      '<div class="flowbar" role="progressbar" aria-label="Set-up" aria-valuemin="0" aria-valuemax="8" aria-valuenow="3" aria-valuetext="Exercise. Part 3 of 8.">',
+      '<div class="flowbar" role="progressbar" aria-label="Set-up" aria-valuemin="0" aria-valuemax="7" aria-valuenow="2" aria-valuetext="Exercise. Part 2 of 7.">',
     );
-    expect(bar('habits')).toContain('aria-valuetext="Habits. Part 7 of 8."');
-    expect(bar('last')).toContain('aria-valuetext="Your plan. Part 8 of 8."');
-    for (const f of ['Flow.tsx', 'Health.tsx', 'Page.tsx'])
+    expect(bar('habits')).toContain('aria-valuetext="Habits. Part 6 of 7."');
+    expect(bar('last')).toContain('aria-valuetext="Your plan. Part 7 of 7."');
+    for (const f of ['Flow.tsx', 'Page.tsx'])
       expect(src(`app/views/setup/${f}`), f).not.toContain('className="flowbar" aria-hidden');
     expect(src('app/views/onboarding/about.tsx')).toContain('<Progress p={aboutProgress(areas, page)} />');
   });

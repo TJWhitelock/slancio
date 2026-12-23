@@ -1,12 +1,10 @@
 // Workout mode: the day's workout full screen, over the tabs (design review mockup 2). One exercise at a time, with
 // its set table (last session's numbers to carry forward, a tick per set), the rest of the workout under it, and a
 // dock at the bottom with the rest timer and the way on. The chevron minimises it to the "Workout in progress" bar.
-import { gatesNow } from '../../lib/health.ts';
-import * as HW from '../../lib/healthwords.ts';
 import { useEffect, useState, type ReactNode } from 'react';
 import { fmtS, num, today } from '../../../shared/model/dates.ts';
 import { meta } from '../../../shared/model/defaults.ts';
-import type { Exercise, GymLog, SetLog } from '../../../shared/model/types.ts';
+import { EFFORTS, type Effort, type Exercise, type GymLog, type SetLog } from '../../../shared/model/types.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { exDone, exFor, lastSets, setsDone, setVals, target, type Target, workoutUnderWay } from '../../lib/plan.ts';
 import {
@@ -26,7 +24,7 @@ import { clockOf, clockText, elapsed } from '../../lib/clock.ts';
 import { closeWorkout, openSheet, setUi, ui } from '../../lib/ui.ts';
 import { holdScreen } from '../../lib/wake.ts';
 import * as A from '../../lib/actions.ts';
-import { Check, MoreIcon, RowBtn, SaveOnLeave } from '../../components/ui.tsx';
+import { Check, MoreIcon, RadioGrid, RowBtn, SaveOnLeave } from '../../components/ui.tsx';
 import { ChevronDown, Play } from '../../components/icons.tsx';
 import { RestTimer } from '../../components/Overlays.tsx';
 import { PhysioInWorkout } from './Physio.tsx';
@@ -232,10 +230,10 @@ function ExerciseView({ e, idx, n, g }: { e: Exercise; idx: number; n: number; g
           </h1>
           <p className="wsub num">
             {e.sets} {e.sets === 1 ? 'set' : 'sets'} · {range(e)}
-            {e.u === 'sec' ? '' : ' reps'} · rest {meta(e).rest}
+            {e.u === 'sec' ? '' : ' reps'}
+            {e.side ? ' each side' : ''}
+            {e.hold && e.u !== 'sec' ? ` · ${e.hold} s hold` : ''} · rest {meta(e).rest}
           </p>
-          {/* Health answers (20 Dec): the hypermobility cue, on lifts done for reps. */}
-          {e.u !== 'sec' && gatesNow().hyper ? <p className="wsub">{HW.LOCK_CUE}</p> : null}
           {/* Home-kit plan (mockup 7): where the version is on its ladder, and Change version. */}
           {lv ? (
             <div className="lvrow">
@@ -297,7 +295,47 @@ function ExerciseView({ e, idx, n, g }: { e: Exercise; idx: number; n: number; g
           <SetRow key={i} e={e} i={i} g={g} tg={tg} last={last} cur={i === open} d={d} noKg={noKg} />
         ))}
       </section>
+      {/* Workout extras (23 Dec): the hold timer for the set to do, for seconds or a hold on each rep. Today only. */}
+      {open !== undefined && d === today() && (e.u === 'sec' || e.hold) ? (
+        <button
+          type="button"
+          className="btn tonal sm self-start"
+          aria-label={`Start timer: ${e.n}, set ${open + 1}`}
+          aria-haspopup="dialog"
+          onClick={() => openSheet({ k: 'setHold', id: e.id, i: open })}
+        >
+          <Play />
+          Start timer
+        </button>
+      ) : null}
+      {open === undefined && d === today() && cfg().settings.effortTap ? <EffortTap e={e} g={g} /> : null}
     </section>
+  );
+}
+
+const EFFORT: Record<Effort, string> = {
+  easy: 'Easy',
+  right: 'About right',
+  all: 'All out',
+  fail: 'Couldn’t finish',
+};
+/** The optional effort tap after an exercise's last set (23 Dec; switched on in Settings › Exercise). One answer; the
+ *  same tap again clears it. It only ever holds a weight back, and is never counted or shared. */
+function EffortTap({ e, g }: { e: Exercise; g: GymLog }): ReactNode {
+  return (
+    <div className="q segbox">
+      <span className="ql" aria-hidden="true">
+        Effort
+      </span>
+      <RadioGrid
+        className="seg tap"
+        label={`Effort: ${e.n}`}
+        cols={2}
+        items={EFFORTS.map((v) => ({ v, l: EFFORT[v] }))}
+        value={g.eff?.[e.id] ?? null}
+        onPick={(v) => A.setEffort(e.id, v)}
+      />
+    </div>
   );
 }
 

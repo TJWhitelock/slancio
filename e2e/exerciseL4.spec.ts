@@ -6,7 +6,7 @@
 // data only.
 import { type Browser, type CDPSession, expect, type Locator, type Page, test } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { lastWeek, openSettings, toTab } from './shell.ts';
+import { said, lastWeek, openSettings, toTab } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number): Date {
@@ -307,7 +307,7 @@ test('the cardio plan: fixed sessions, the clash card, the legs switch, and a se
     await sheet(page).getByRole('radiogroup', { name: 'Kind of session' }).getByRole('radio', { name: kind }).click();
     if (km) await sheet(page).getByLabel('Distance in km (optional)').fill(km);
     await sheet(page).getByRole('button', { name: 'Save' }).click();
-    await expect(toast(page)).toContainText('Fixed session added');
+    await expect(said(page)).toContainText('Fixed session added');
   }
   await page.getByRole('button', { name: 'Back to Cardio plan' }).click();
   // This week: the fixed ones pinned.
@@ -330,7 +330,7 @@ test('the cardio plan: fixed sessions, the clash card, the legs switch, and a se
   await expect(sw).toHaveAttribute('aria-checked', 'true');
   await sw.click();
   await expect(sw).toHaveAttribute('aria-checked', 'false');
-  await expect(toast(page)).toContainText('Hard runs the day before legs allowed');
+  await expect(said(page)).toContainText('Hard runs the day before legs allowed');
   // Exercise: today's long run, ticked with one tap and its time added; This week counts it.
   await page.getByRole('button', { name: 'Back to Exercise' }).click();
   const row = app(page).locator('li.row', { hasText: '10 km long run' });
@@ -371,7 +371,7 @@ test('the legs clash card (C7): swap workouts, a free day or Keep it, all equal;
   await sheet(page).getByRole('radiogroup', { name: 'Kind of session' }).getByRole('radio', { name: 'Long' }).click();
   await sheet(page).getByLabel('Distance in km (optional)').fill('10');
   await sheet(page).getByRole('button', { name: 'Save' }).click();
-  await expect(toast(page)).toContainText('Fixed session added');
+  await expect(said(page)).toContainText('Fixed session added');
   await page.getByRole('button', { name: 'Back to Cardio plan' }).click();
   const title = 'Legs the day before your long run';
   const card = app(page).locator('.coachcard', { hasText: title });

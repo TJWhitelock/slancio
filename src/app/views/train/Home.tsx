@@ -7,7 +7,7 @@ import { ActivityCard } from '../../components/ActivityCard.tsx';
 import type { ReactNode } from 'react';
 import { addD, fmtD, today, wkStart } from '../../../shared/model/dates.ts';
 import { areaLabel } from '../../../shared/model/goals.ts';
-import { CLASS_ID, RULES0 } from '../../../shared/model/defaults.ts';
+import { CLASS_ID, effortLine, RULES0 } from '../../../shared/model/defaults.ts';
 import type { GymLog } from '../../../shared/model/types.ts';
 import {
   activeGym,
@@ -24,7 +24,7 @@ import {
   setsDone,
   suggestion,
 } from '../../lib/plan.ts';
-import { goals, phaseOn } from '../../lib/coaching.ts';
+import { answers, coachLighter, goals, phaseOn } from '../../lib/coaching.ts';
 import { sessionTotals } from '../../lib/train.ts';
 import { isFrozen, weekPlan } from '../../lib/dated.ts';
 import { cfg } from '../../lib/docs.ts';
@@ -34,6 +34,7 @@ import * as A from '../../lib/actions.ts';
 import { Acc, Check, HeroActions, RowBtn } from '../../components/ui.tsx';
 import { cardioDone, cardioWeekOf, easierWeekOn } from '../../lib/exercise.ts';
 import { planOn, trackingOn, weekStats } from '../../lib/dated.ts';
+import { hasGymPlan } from '../../lib/areas.ts';
 import { readDay } from '../../lib/docs.ts';
 import { habitDone, habitOwed } from '../../lib/habits.ts';
 import { CardioTicks } from './Cardio.tsx';
@@ -45,6 +46,10 @@ import { CoachCards, FinishCard, OldPlanNote } from '../../components/Coach.tsx'
 import { NavBar } from '../../components/NavBar.tsx';
 import { physioOf } from '../../../shared/model/physio.ts';
 import { PhysioList } from './Physio.tsx';
+
+/** The effort line for the person's level on a day (AR "Effort"): 3 or more reps left in an easier or lighter week. */
+const effortOn = (d: string): string =>
+  effortLine(answers()?.level, !!phaseOn(d).light || coachLighter(d) || easierWeekOn(d));
 
 /** The plan's advice for this week (settling in, the exam fortnight): the screen's one callout, on today only. */
 function PhaseTip({ d }: { d: string }): ReactNode {
@@ -66,7 +71,7 @@ function PhaseTip({ d }: { d: string }): ReactNode {
   return (
     <p className="callout">
       <b>{ph.name}. </b>
-      {ph.tip}
+      {`${ph.tip} ${effortOn(d)}`}
     </p>
   );
 }
@@ -257,7 +262,7 @@ function ClassCard({ d, g }: { d: string; g: GymLog }): ReactNode {
 /** The tab's last row (combined review, 14 Dec, the shared order): Your programme, the one way to the plan's settings.
  *  About the plan as it is now, so only with today on show (the past-figures test draws other days). */
 function YourPlan(): ReactNode {
-  if (ui.date !== today()) return null;
+  if (ui.date !== today() || !hasGymPlan()) return null;
   return (
     <div className="list group">
       <RowBtn
@@ -319,7 +324,7 @@ function ThisWeek({ d }: { d: string }): ReactNode {
       </h2>
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
       <ul className="rows group thisweek" role="list">
-        {trackingOn(d).train ? (
+        {trackingOn(d).train && (hasGymPlan(weekPlan(d)) || st.lifts > 0) ? (
           <li className="row">
             <span className="dot a-gym" aria-hidden="true" />
             <span className="lbl">
@@ -378,7 +383,7 @@ export function Rules(): ReactNode {
   return (
     <Acc k="rules" title="Rules for every session">
       <ul className="rows">
-        {(r.length ? r : RULES0).map((x, i) => (
+        {(r.length ? r : RULES0.map((x) => (x.t === 'Effort' ? { ...x, b: effortOn(today()) } : x))).map((x, i) => (
           <li key={i} className="row plain">
             <span className="lbl">
               <span>
@@ -491,7 +496,7 @@ export function Train(): ReactNode {
       <OldPlanNote where="train" />
       <FinishCard area="training" where="train" />
       <PhaseTip d={d} />
-      <DayCard d={d} />
+      {g || hasGymPlan(planOn(d)) ? <DayCard d={d} /> : null}
       {/* The person's own list of given exercises (21 Dec, mockup 1): below Next up; with none yet, its add row, lower. */}
       {hasPx ? <PhysioList d={d} /> : null}
       <CardioTicks d={d} />

@@ -114,6 +114,15 @@ function storedCarry(): { keys: Record<string, string>; docs: Record<string, num
     ) as Record<string, number>,
   };
 }
+/** The "Your health" answers (20 Dec), erased on 22 Dec: taken out of a stored plan copy as it is, nothing else
+ *  touched (its format stays, so what an older copy couldn't know is still worked out below). True if there were
+ *  any. */
+function eraseHealth(doc: unknown): boolean {
+  const s = (doc as { data?: { settings?: Record<string, unknown> } } | null)?.data?.settings;
+  if (!s || typeof s !== 'object' || !('health' in s)) return false;
+  delete s.health;
+  return true;
+}
 /** Reads this phone's copy from storage. */
 export function loadLocal(): void {
   const raw: Record<string, unknown> = {},
@@ -122,6 +131,7 @@ export function loadLocal(): void {
     if (!k.startsWith(LS) || BOOKKEEPING.has(k)) continue;
     try {
       const doc = JSON.parse(lsGet(k) ?? 'null') as { t?: unknown } | null;
+      if (k === `${LS}cfg` && eraseHealth(doc)) lsPut(k, JSON.stringify(doc));
       raw[k.slice(LS.length)] = doc;
       // Only a copy that holds something counts (a blank starter plan has nothing to lose).
       if (doc && typeof doc.t === 'number' && doc.t > 0) fmts[k.slice(LS.length)] = saveFmt(doc);

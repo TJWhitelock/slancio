@@ -2,13 +2,19 @@
 // from the calorie target, or protein with calories off; the salt and saturated-fat caps from the switches; the
 // moderate protein share), the filters, and the words each row and state shows. Made-up people and recipes only.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { cfg } from '../../src/app/lib/docs.ts';
+import { type cfg, cfg as cfg_ } from '../../src/app/lib/docs.ts';
 import {
+  cappedLine,
+  clearedFilters,
   defaultMeal,
+  dietChoices,
   dietLine,
   dietMost,
   filterCount,
+  keepList,
+  keptList,
   type ListFilters,
+  listSwitches,
   type ListRow,
   noFilters,
   parseAnswer,
@@ -55,8 +61,32 @@ describe('what the search asks for', () => {
     const b = searchBody(dinner(), 'bowl');
     expect(b.caps).toEqual({ saltCg: 175, satFatDg: 54 });
     expect(b.lowerSatFat).toBe(true);
+    expect(b.moderate).toBe(true);
     expect(b.moderateDg).toBe(210);
     expect(b.q).toBe('bowl');
+  });
+  it('Moderate protein: Snack stays (moderate snacks only, from the Worker), and the switch is sent with no share too', () => {
+    her((c) => {
+      c.settings.foodPrefs = { moderateProtein: true };
+      c.settings.calc = { born: 1990, height: 170, weight: 75, day: 'sit', sessions: 0, aim: 'keep' };
+    });
+    const snack = searchBody(noFilters('snack'), '');
+    expect(snack.filters.meal).toBe('snack');
+    // 0.8 g per kg of 75 kg, the snack's 10%: 6.0 g.
+    expect(snack.moderateDg).toBe(60);
+    her((c) => {
+      c.settings.foodPrefs = { moderateProtein: true };
+      c.settings.protein = 0;
+      delete c.settings.calc;
+    });
+    const none = searchBody(noFilters('snack'), '');
+    expect(none).toMatchObject({ moderate: true, filters: { meal: 'snack' } });
+    expect(none.moderateDg).toBeUndefined();
+    // Switched off: neither.
+    her();
+    const off = searchBody(dinner(), '');
+    expect(off.moderate).toBeUndefined();
+    expect(off.moderateDg).toBeUndefined();
   });
   it('calories off: sized by protein, and no saturated-fat cap (lower first instead, nothing dropped)', () => {
     her((c) => {
@@ -70,7 +100,7 @@ describe('what the search asks for', () => {
   });
   it('eating 3 times a day: the 25:30:35 proportions over the day, and no snack', () => {
     her((c) => {
-      c.settings.foodPrefs = { times: 3 };
+      c.settings.eats = 3;
     });
     expect(searchBody(dinner(), '').aim).toEqual({ by: 'kcal', value: 778 });
     expect(searchBody(noFilters('snack'), '').filters.meal).toBe('breakfast');
@@ -96,13 +126,60 @@ describe('what the search asks for', () => {
       equipment: 'no-cook',
       keeps: ['freezes', 'packed-lunch'],
     });
-    expect(filterCount(f)).toBe(7);
+    // The meal is not counted (UX review, 23 Dec).
+    expect(filterCount(f)).toBe(6);
+    expect(filterCount(dinner())).toBe(0);
+  });
+  it('Diet narrows within the diet in Settings only, and goes once it no longer narrows it', () => {
+    her(); // vegetarian
+    expect(dietChoices()).toEqual(['vegan']);
+    expect(dietChoices('any')).toEqual(['vegetarian', 'vegan']);
+    expect(dietChoices('pescatarian')).toEqual(['vegetarian', 'vegan']);
+    expect(dietChoices('vegan')).toEqual([]);
+    expect(searchBody(dinner({ diet: 'vegan' }), '').filters.diet).toBe('vegan');
+    expect(searchBody(dinner({ diet: 'vegetarian' }), '').filters).toEqual({ meal: 'dinner' });
+    expect(searchBody(dinner({ diet: 'vegetarian' }), '').diet).toBe('vegetarian');
+    expect(filterCount(dinner({ diet: 'vegan' }))).toBe(1);
+  });
+  it('the switches in Filters are this list’s own: they start from Settings, change only the search, and Clear turns them off', () => {
+    her((c) => {
+      c.settings.foodPrefs = { lessSalt: true };
+    });
+    const before = JSON.stringify(cfg_());
+    expect(listSwitches(dinner())).toEqual({ lowerSatFat: false, lessSalt: true, moderateProtein: false });
     expect(filterCount(dinner())).toBe(1);
+    const mine = dinner({ sw: { lessSalt: false, lowerSatFat: true } });
+    expect(listSwitches(mine)).toEqual({ lowerSatFat: true, lessSalt: false, moderateProtein: false });
+    expect(searchBody(mine, '').lowerSatFat).toBe(true);
+    expect(searchBody(mine, '').caps).toEqual(
+      searchBody(dinner(), '', { lowerSatFat: true, lessSalt: false, moderateProtein: false }).caps,
+    );
+    expect(listSwitches(clearedFilters('dinner'))).toEqual({
+      lowerSatFat: false,
+      lessSalt: false,
+      moderateProtein: false,
+    });
+    expect(filterCount(clearedFilters('dinner'))).toBe(0);
+    expect(JSON.stringify(cfg_())).toBe(before);
   });
   it('the meal to start on follows the time of day, among the meals offered', () => {
     expect(defaultMeal(8, ['breakfast', 'lunch', 'dinner', 'snack'])).toBe('breakfast');
     expect(defaultMeal(12, ['breakfast', 'lunch', 'dinner'])).toBe('lunch');
     expect(defaultMeal(19, ['breakfast', 'lunch', 'dinner'])).toBe('dinner');
+  });
+  it('at 5 and 6 a day, the snack between meals (eating times, 22 Dec)', () => {
+    const all = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+    expect([8, 10, 12, 15, 18, 21].map((h) => defaultMeal(h, all, 5))).toEqual([
+      'breakfast',
+      'snack',
+      'lunch',
+      'snack',
+      'dinner',
+      'dinner',
+    ]);
+    expect(defaultMeal(21, all, 6)).toBe('snack');
+    expect(defaultMeal(15, all, 4)).toBe('dinner');
+    expect(defaultMeal(10, ['breakfast', 'lunch', 'dinner'], 5)).toBe('lunch');
   });
 });
 
@@ -119,6 +196,8 @@ describe('the answer and its words', () => {
     figure_unknown: false,
     unknown_of: [],
     over_moderate: false,
+    reason: 'sized',
+    diet: null,
     ...r,
   });
   it('anything it doesn’t expect is dropped', () => {
@@ -133,19 +212,26 @@ describe('the answer and its words', () => {
     expect(a?.rows).toHaveLength(1);
     expect(a?.rows[0]).toEqual(row());
   });
-  it('a row: "610 kcal · 38 g protein · 25 min"; calories off leaves out kcal; a figure not known says so', () => {
-    expect(rowParts(row(), true).map((p) => p.t)).toEqual(['610 kcal', '38 g protein', '25 min']);
-    expect(rowParts(row(), false).map((p) => p.t)).toEqual(['38 g protein', '25 min']);
+  it('a row: "25 min · 610 kcal · 38 g protein · Vegan"; calories off leaves out kcal; a figure not known says so', () => {
+    expect(rowParts(row(), true).map((p) => p.t)).toEqual(['25 min', '610 kcal', '38 g protein']);
+    expect(rowParts(row(), false).map((p) => p.t)).toEqual(['25 min', '38 g protein']);
+    // Whole grams, as the recipe page shows them; the diet last.
+    expect(rowParts(row({ protein: 40.2, diet: 'vegan' }), true).map((p) => p.t)).toEqual([
+      '25 min',
+      '610 kcal',
+      '40 g protein',
+      'Vegan',
+    ]);
     expect(rowParts(row({ protein: null }), true)).toEqual([
+      { t: '25 min' },
       { t: '610 kcal' },
       { t: 'protein not known', unknown: true },
-      { t: '25 min' },
     ]);
     expect(rowParts(row({ figure_unknown: true, unknown_of: ['salt'] }), true).at(-1)).toEqual({
       t: 'salt not known',
       unknown: true,
     });
-    expect(rowParts(row({ overnight: true, minutes: 5 }), true).at(-1)?.t).toBe('5 min plus overnight in the fridge');
+    expect(rowParts(row({ overnight: true, minutes: 5 }), true)[0]?.t).toBe('5 min plus overnight in the fridge');
   });
   it('diet left most out: more than half of what was looked at', () => {
     const a = (diet: number, allergens: number, matched: number, filters = 0) =>
@@ -155,6 +241,40 @@ describe('the answer and its words', () => {
     expect(dietLine('vegetarian', ['peanuts', 'milk'])).toBe('Vegetarian, no peanuts, no milk.');
     expect(dietLine('any', ['sesame'])).toBe('No sesame.');
     expect(dietLine('vegan', [])).toBe('Vegan.');
+  });
+});
+
+describe('a list that stops at its most', () => {
+  it('says how many are shown of how many matched, and nothing when all are shown', () => {
+    const row = parseAnswer({
+      rows: [{ code: 'c1', name: 'A made-up bowl', meal: 'dinner', minutes: 10, kcal: 500, protein: 30 }],
+      matched: 1,
+    })?.rows[0] as ListRow;
+    const a = (n: number, matched: number) => ({
+      rows: Array.from({ length: n }, () => row),
+      matched,
+      left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 },
+    });
+    expect(cappedLine(a(50, 62))).toBe('50 of 62 shown. Narrow your filters to see the rest.');
+    expect(cappedLine(a(50, 50))).toBeNull();
+    expect(cappedLine(a(3, 3))).toBeNull();
+  });
+});
+
+describe('the list kept for Back', () => {
+  it('is the last list found, for the same question only, for 15 minutes; a problem is never kept', () => {
+    const ok = {
+      k: 'ok' as const,
+      a: { rows: [], matched: 0, left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 } },
+      live: true,
+    };
+    keepList('a', ok, 1000);
+    expect(keptList('a', 1000)).toBe(ok);
+    expect(keptList('b', 1000)).toBeNull();
+    expect(keptList('a', 1000 + 15 * 60_000 - 1)).toBe(ok);
+    expect(keptList('a', 1000 + 15 * 60_000)).toBeNull();
+    keepList('a', { k: 'offline' }, 2000);
+    expect(keptList('a', 2000)).toBe(ok);
   });
 });
 

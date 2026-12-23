@@ -28,8 +28,19 @@ import { commit } from '../../src/app/lib/changes/dated.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { buildPlan, chosenAreas, defaultAnswers, plannerFrom, plannerSchedule } from '../../src/app/lib/setup.ts';
 import { plansOn, studyPlans } from '../../src/app/lib/studyplans.ts';
-import { followHash, hashOf, openDay, PAGES, parseHash, runUndo, setUi, toastMsg, ui } from '../../src/app/lib/ui.ts';
-import { carryForward, FMT, unknownTo } from '../../src/shared/model/carry.ts';
+import {
+  closeToast,
+  followHash,
+  hashOf,
+  openDay,
+  PAGES,
+  parseHash,
+  runUndo,
+  setUi,
+  toastMsg,
+  ui,
+} from '../../src/app/lib/ui.ts';
+import { carryForward, FMT, unknownTo, FMT_LEAVE } from '../../src/shared/model/carry.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { versionOn } from '../../src/shared/model/history.ts';
@@ -144,13 +155,20 @@ describe('the stored name and set-up state', () => {
       'pausedPlans',
       'studyMonth',
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'setup.food',
       'setup.past',
       'setup.flow',
@@ -161,8 +179,10 @@ describe('the stored name and set-up state', () => {
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
-    expect(FMT).toBe(30);
+    expect(FMT).toBe(FMT_LEAVE);
     const back = cleanCfg(carryForward('cfg', old, s, unknownTo('cfg', 6)));
     expect(back.settings.name).toBe('Sam');
     expect(back.settings.setup).toEqual(ALL);
@@ -692,10 +712,12 @@ describe('Settings: one row per area, each opening one page with all its setting
     expect(PAGES.goals).toBeUndefined();
   });
   it('changes the diet type from its page, from today', () => {
+    closeToast();
     A.setDietType('pescatarian');
     expect(cfg().settings.diet).toBe('pescatarian');
-    expect(toastMsg).toBe('Diet: Pescatarian');
-    runUndo();
+    // The radio shows it, and a tap on the old one puts it back: no message (toast plan Q3).
+    expect(toastMsg).toBe('');
+    A.setDietType('vegetarian');
     expect(cfg().settings.diet).toBe('vegetarian');
   });
 });
@@ -713,6 +735,10 @@ describe('You shows the name', () => {
     expect(initialOf('', 'alex@example.com')).toBe('A');
     expect(initialOf('élodie', '')).toBe('É');
     expect(initialOf('', '')).toBe('');
+    // Set once: trimmed when given, never changed after (owner, 16 Dec).
+    plan.setName('  Alex  ');
+    expect(cfg().settings.name).toBe('Sam');
+    useDocs();
     plan.setName('  Alex  ');
     expect(cfg().settings.name).toBe('Alex');
   });

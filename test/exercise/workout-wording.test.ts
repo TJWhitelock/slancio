@@ -53,9 +53,7 @@ describe('names with their days', () => {
 describe('the honest figure', () => {
   it('Push, pull, legs, 3 days: each lift once a week, for everyone', () => {
     for (const level of ['new', 'back', 'some', 'experienced'] as const)
-      expect(card(A({ level }), 'ppl3')?.honest).toBe(
-        'Each lift once a week, in focused sessions. For building strength, twice a week does better.',
-      );
+      expect(card(A({ level }), 'ppl3')?.honest).toBe('Each lift once a week, in focused sessions.');
   });
   it('Full body, 1 day says what it gives when it falls short of the usual sets', () => {
     const c = card(A({ days: 1, level: 'experienced' }), 'fb1');

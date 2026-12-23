@@ -20,7 +20,7 @@ import { liftsNow } from '../../lib/flow.ts';
 import { CalcResult, KeepSwitch, paceItems } from '../../components/CalcParts.tsx';
 import { BornField, ChoiceField } from '../../components/pickers.tsx';
 import { ageFrom } from '../../lib/born.ts';
-import { aimsFor, calcHealth, gatesNow } from '../../lib/health.ts';
+import { aimsFor, noLossNow } from '../../lib/noloss.ts';
 import { moderateOn } from '../../lib/foodprefs.ts';
 import { setBorn as setBornOnce } from '../../lib/changes/plan.ts';
 import { InfoButton } from '../../components/sheets/about.tsx';
@@ -145,8 +145,8 @@ export function Suggest({
         lifts: liftsNow(),
       };
     const k0 = { ...bodyOf(s.calc, known ?? '', weightNow()), lifts: liftsNow() },
-      // Health answers (20 Dec): a kept "Lose fat" is asked again while the targets are held.
-      k = k0.aim === 'lose' && calcHealth().hold ? { ...k0, aim: 'keep' as const, pace: null } : k0;
+      // A kept "Lose fat" is asked again under "no loss target" (under 18 or BMI under 18.5).
+      k = k0.aim === 'lose' && noLossNow() ? { ...k0, aim: 'keep' as const, pace: null } : k0;
     // A kept pace no longer offered (e.g. "Faster" once experienced) is asked again (review, 17 Dec).
     return k.pace && !paceItems(k.aim).some((p) => p.v === k.pace) ? { ...k, pace: null } : k;
   });
@@ -155,7 +155,7 @@ export function Suggest({
     [born, setBorn] = useState(s.born ?? '');
   const body: BodyIn = {
     ...(born ? { ...b, age: ageFrom(born, today()) } : { ...b, age: 0 }),
-    ...calcHealth(),
+    hold: noLossNow(),
     moderate: moderateOn(),
   };
   // Nothing worked out until Born is known (17 Dec: never from a kept year alone); adults only, said plainly.
@@ -221,7 +221,7 @@ export function Suggest({
       {choice(
         'Your aim',
         b.aim,
-        aimsFor(gatesNow(), b).map((v) => ({ v, l: AIM[v].l })),
+        aimsFor(noLossNow(), b).map((v) => ({ v, l: AIM[v].l })),
         (v) => setB({ ...b, aim: v, pace: null }),
       )}
       {paceItems(b.aim).length

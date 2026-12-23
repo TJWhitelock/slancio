@@ -29,7 +29,7 @@ import {
 } from '../../lib/social.ts';
 import { makePic } from '../../lib/pics.ts';
 import { Face } from '../Face.tsx';
-import { afterHistory, back, closeSheet, openSheet, toast, ui } from '../../lib/ui.ts';
+import { afterHistory, back, closeSheet, openSheet, say, toast, ui } from '../../lib/ui.ts';
 import { RowBtn } from '../ui.tsx';
 import { macrosOnDay } from '../../lib/dated.ts';
 import { today } from '../../../shared/model/dates.ts';
@@ -65,8 +65,9 @@ export function SocialHandleSheet(): ReactNode {
       setBusy(false);
       if (r === true) {
         closeSheet();
-        toast(me ? 'Saved' : `You're @${h}`);
-      } else if (r === 'That handle is taken' || r === 'That handle can’t be used') setErr({ at: 'handle', msg: r });
+        say(me ? 'Saved' : `You're @${h}`);
+      } else if (r === 'That username is taken' || r === 'That username can’t be used')
+        setErr({ at: 'handle', msg: r });
       else if (r === 'Enter a name without @') setErr({ at: 'name', msg: r });
       else toast(r);
     });
@@ -74,9 +75,9 @@ export function SocialHandleSheet(): ReactNode {
   const hErr = err?.at === 'handle' ? err.msg : '',
     nErr = err?.at === 'name' ? err.msg : '';
   return (
-    <SheetPage title={me ? 'Your handle' : 'Choose your handle'} save={{ l: 'Save', on: save, off: busy }}>
+    <SheetPage title={me ? 'Your username' : 'Choose your username'} save={{ l: 'Save', on: save, off: busy }}>
       <label className="f">
-        Handle
+        Username
         <span className="athandle">
           <span aria-hidden="true">@</span>
           <input
@@ -136,7 +137,7 @@ export function SocialSettingsSheet(): ReactNode {
   if (!me)
     return (
       <SheetPage title="Friends settings" done>
-        <small>Choose your @handle first.</small>
+        <small>Choose your username first.</small>
       </SheetPage>
     );
   return (
@@ -150,7 +151,7 @@ export function SocialSettingsSheet(): ReactNode {
           onClick={() => openSheet({ k: 'socialShare' })}
         />
         <RowBtn
-          title="Handle and name"
+          title="Username and name"
           value={`@${me.handle}`}
           chevron
           haspopup
@@ -172,7 +173,9 @@ export function SocialSettingsSheet(): ReactNode {
                   type="button"
                   className="btn tonal sm"
                   aria-label={`Unblock ${blockedName(p)}`}
-                  onClick={() => void unblock(p).then((r) => toast(r === true ? `Unblocked ${blockedName(p)}` : r))}
+                  onClick={() =>
+                    void unblock(p).then((r) => (r === true ? say(`Unblocked ${blockedName(p)}`) : toast(r)))
+                  }
                 >
                   Unblock
                 </button>
@@ -201,7 +204,8 @@ function PicRow({ head = true }: { head?: boolean }): ReactNode {
     }
     const r = await savePic(made);
     setBusy(false);
-    toast(r === true ? (made === null ? 'Profile picture removed' : 'Profile picture saved') : r);
+    if (r === true) say(made === null ? 'Profile picture removed' : 'Profile picture saved');
+    else toast(r);
   };
   return (
     <>
@@ -289,7 +293,7 @@ export function ShareSheet(): ReactNode {
   if (!me)
     return (
       <SheetPage title="What I share" done>
-        <small>Choose your @handle first.</small>
+        <small>Choose your username first.</small>
       </SheetPage>
     );
   const flip = (k: ShareKey) => (): void => setEdits({ ...on, [k]: !on[k] });
@@ -303,7 +307,7 @@ export function ShareSheet(): ReactNode {
       setBusy(false);
       if (r !== true) return toast(r);
       closeSheet();
-      toast('Saved');
+      say('Saved');
     })();
   };
   const row = (k: ShareKey, title: string, desc: string): ReactNode => (
@@ -348,7 +352,7 @@ export function FriendMenuSheet(p: {
     void socialAct(what, p.handle, p.since).then((r) => {
       if (r === true) {
         closeSheet();
-        toast(done);
+        say(done);
       } else toast(r);
     });
   };
@@ -418,7 +422,7 @@ export function PostMenuSheet({ pid }: { pid: string }): ReactNode {
               closeSheet();
               // Off its page too, once the sheet's own step back has landed.
               if (onPage) afterHistory(back);
-              toast('Post deleted');
+              say('Post deleted');
             });
           }}
         />
@@ -446,7 +450,7 @@ export function CommentMenuSheet(p: {
   const done = (r: true | string, msg: string): void => {
     if (r === true) {
       closeSheet();
-      toast(msg);
+      say(msg);
     } else toast(r);
   };
   return (

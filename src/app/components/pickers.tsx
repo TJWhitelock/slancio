@@ -680,6 +680,8 @@ interface DateProps {
   min?: string;
   max?: string;
   optional?: boolean;
+  /** In a sheet: open on the calendar step at once. */
+  startOpen?: boolean;
 }
 
 /** What a field on a page shows in its own sheet: the title, the picker, and Clear for an optional value. */
@@ -741,7 +743,7 @@ export function PickSheet({ id }: { id: string }): ReactNode {
  * that is set. On a page (set-up) it opens a sheet of its own.
  */
 export function DateField(p: DateProps): ReactNode {
-  const [open, setOpen] = useState(false),
+  const [open, setOpen] = useState(!!p.startOpen),
     id = useId();
   const st = useStep(open, p.label, () => setOpen(false));
   const pick = (d: string): void => {

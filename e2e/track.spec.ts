@@ -127,7 +127,7 @@ test('in MyFitnessPal mode, food on Today is one row for the day’s totals', as
   await page.locator('#sheet').getByLabel('Protein (g)').fill('95');
   await page.locator('#sheet').getByRole('button', { name: 'Save', exact: true }).click();
   // Entered totals are done: the row stays where it was, ticked, with the totals.
-  await expect(food.locator('li.row.done').getByText('1850 kcal · 95 g protein')).toBeVisible();
+  await expect(food.locator('li.row.done').getByText('1,850 kcal · 95 g protein')).toBeVisible();
   // Eat offers the totals in this mode, and not when meals are ticked.
   await toTab(page, 'Nutrition');
   await expect(page.getByRole('button', { name: 'Change today’s totals', exact: true })).toHaveCount(1);
@@ -140,7 +140,7 @@ test('in MyFitnessPal mode, food on Today is one row for the day’s totals', as
   await page.context().close();
 });
 
-test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring with just the plan', async ({
+test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring with the plan (and Move, the weight tracked)', async ({
   browser,
   baseURL,
 }) => {
@@ -161,15 +161,18 @@ test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring wit
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
   await setSwitch(page, 'Daily habits', false);
-  await setSwitch(page, 'Weigh-ins', false);
+  // Weigh-ins are one row that opens their page (readiness R12): Never leaves no weigh-in days.
+  await page.getByRole('button', { name: /^Weigh-ins/ }).click();
+  await page.getByRole('radiogroup', { name: 'How often you weigh in' }).getByRole('radio', { name: 'Never' }).click();
   await toTab(page, 'Today');
   // A day's ring (next week's Monday: today is day one, whose ring counts the getting-started steps, L1 r1a #9).
   await page.getByRole('button', { name: /^Next week/ }).click();
   await page.locator('.daynav .dayb').first().click();
-  expect(await ringKey(page)).toEqual(['Plan']);
+  // The weight is still tracked with weigh-ins Never (review of R12), so Move stays in the ring.
+  expect(await ringKey(page)).toEqual(['Plan', 'Move']);
   await page.getByRole('button', { name: 'Back to today' }).click();
-  // Nothing logged yet: Progress shows a faint example of a chart and one line, not a page of empty charts; with
-  // weigh-ins off, the example is a bar chart and there is no weigh-in button.
+  // Nothing logged yet: Progress shows empty axes (readiness P12) and one line, not a page of empty charts; with
+  // weigh-ins off there is no weigh-in button.
   await toTrends(page);
   await expect(page.getByRole('heading', { name: 'Nothing to chart yet' })).toBeVisible();
   await expect(page.locator('#app .sample .chart')).toBeVisible();

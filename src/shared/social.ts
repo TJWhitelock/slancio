@@ -34,7 +34,7 @@ export function handleProblem(v: string): string | null {
   if (v.length > HANDLE_MAX) return 'Use 20 characters at most';
   if (!/^[a-z]/.test(v)) return 'Start with a letter';
   if (!/^[a-z0-9_]+$/.test(v)) return 'Use only lowercase letters, numbers and _';
-  if (isReserved(v)) return 'That handle is reserved';
+  if (isReserved(v)) return 'That username is reserved';
   return null;
 }
 
@@ -64,6 +64,17 @@ export function socialName(v: unknown): string | null {
   const n = cleanName(typeof v === 'string' ? v.replace(INVISIBLE, '') : v);
   const shows = n.replace(BLANK, '') !== '';
   return shows && !hasAt(n) ? n : null;
+}
+
+/** One name everywhere, set once (owner, 15 and 16 Dec; security B-04): the name Friends show for a plan's settings,
+ *  or null while the plan has none (or one Friends can't show). Built as the app builds it (app areas.ts fullName): an
+ *  older plan with a first name only keeps a Friends name (`had`) that starts with it. */
+export function planFriendsName(settings: unknown, had: string | undefined): string | null {
+  const s = settings && typeof settings === 'object' ? (settings as Record<string, unknown>) : {};
+  const first = cleanName(s.name);
+  if (!first) return null;
+  if (s.lastName === undefined && had?.startsWith(`${first} `)) return socialName(had);
+  return socialName([first, cleanName(s.lastName)].filter(Boolean).join(' '));
 }
 
 /** A name or handle folded for search: lower case, in one Unicode form, so "ZOË" finds "Zoë". */

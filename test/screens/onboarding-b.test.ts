@@ -10,7 +10,6 @@ import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { areaGaps, pagesOf, problemOf } from '../../src/app/lib/pages.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
-import { saveHealth } from '../../src/app/lib/health.ts';
 import { useDocs as docs } from '../fixtures.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 
@@ -36,7 +35,6 @@ async function fresh(areas: FirstRun['areas'] = ALL): Promise<void> {
       makePic: async () => null,
     }),
   ).toBe(true);
-  F.skipHealth();
 }
 /** The flow's screen for an area at a page, as markup. */
 function at(area: 'exercise' | 'diet' | 'planner', page: string, d: unknown): string {
@@ -88,17 +86,11 @@ describe('6: the gym, a page a question', () => {
     await fresh({ exercise: true, study: false, diet: false, planner: false });
     expect(problemOf('exercise', { ...ready(), gymTime: '' })).toBeNull();
   });
-  it('a health stop: your own week, one page', () => {
-    saveHealth({ v: 1, eat: 'now' }, { kcal: false, weigh: false, body: false, goUp: false, loss: false });
-    expect(pagesOf('exercise', ready()).map((p) => p.key)).toEqual(['ex-own']);
-    expect(problemOf('exercise', ready())).toBe('Add a cardio session');
-  });
   it('a one-question page: its answers as buttons named by the question, no Next until it holds an answer', () => {
     F.flowView();
     const h = at('exercise', 'gym-where', { ...F.exDraft(), gym: true });
     expect(h).toContain('data-page="gym-where"');
-    expect(h).toContain('<h2 id="fl-q" class="qh" tabindex="-1" aria-describedby="fl-prog">Where do you train?</h2>');
-    expect(h).toContain('<p id="fl-prog" class="stepline">Exercise · 2 of 8</p>');
+    expect(h).toContain('<h2 id="fl-q" class="qh" tabindex="-1">Where do you train?</h2>');
     expect(h).toMatch(/role="group" aria-labelledby="fl-q"/);
     expect(h).not.toMatch(/>Next</);
     expect(h).not.toContain('id="fl-left"');
@@ -137,7 +129,8 @@ describe('6: the gym, a page a question', () => {
     expect(h).toContain('Which days, and what time?');
     expect(h).toContain('Filled from Full body, 3 days. Tap a day to change it.');
     expect(h).toContain('What time do you usually go?');
-    expect(h).toContain('1 left: What time do you usually go?');
+    // What is left is said after Next is tapped (readiness R4), not before.
+    expect(h).not.toContain('1 left');
   });
   it('the gym time saved with Exercise goes to Your week, which no longer asks the gym', () => {
     F.flowView();
@@ -298,11 +291,9 @@ describe('7: Cardio, short pages', () => {
     F.flowView();
     const run = at('exercise', 'cardio-run', cardio({ cardioActs: ['run'], cardioRun: '30' }));
     expect(run).toContain(
-      'id="fl-q" class="qh" tabindex="-1" aria-describedby="fl-prog">How long can you run without stopping, at a pace where you could chat?',
+      'id="fl-q" class="qh" tabindex="-1">How long can you run without stopping, at a pace where you could chat?',
     );
-    expect(run).toContain('<p id="fl-prog" class="stepline">Cardio · 2 of 5</p>');
     expect(run).toContain('Running regularly for');
-    expect(run).toContain('1 left: Running regularly for');
     const set = at('exercise', 'cardio-set', cardio({ cardioMore: ['other'], cardioExtra: [FOOTBALL] }));
     expect(set).toContain('A club night, a class, parkrun, five-a-side.');
     expect(set).toContain('Your set sessions');
@@ -390,10 +381,9 @@ describe('8: Nutrition, and the calculator as pages', () => {
     expect(h).not.toContain('class="seg');
     expect(h).not.toContain('weigh in');
   });
-  it('the calculator’s pages: Calories and protein · 1 of 3, your targets with Yes or No and the weigh-ins', () => {
+  it('the calculator’s pages: your height and weight, your targets with Yes or No and the weigh-ins', () => {
     F.flowView();
     const body = at('diet', 'calc-body', calc({ height: null, weight: null }));
-    expect(body).toContain('<p id="fl-prog" class="stepline">Calories and protein · 1 of 3</p>');
     expect(body).toContain('Your height and weight');
     expect(body).toContain('Used only to work out your targets.');
     const aim = at('diet', 'calc-aim', calc({ aim: null }));
@@ -403,6 +393,6 @@ describe('8: Nutrition, and the calculator as pages', () => {
     expect(res).toContain('Keep your height and weight so Slancio can update your targets as your weight changes?');
     expect(res).toMatch(/aria-checked="false"[^>]*>Yes</);
     expect(res).toContain('How often do you want to weigh in?');
-    expect(res).toContain('2 left: Keep your height and weight, Weigh-ins');
+    expect(res).toContain('Weigh-ins');
   });
 });

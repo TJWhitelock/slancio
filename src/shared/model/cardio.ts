@@ -18,11 +18,13 @@ import {
   goalWeekAt,
   lighterRuns,
   lighterStep,
+  byMetre,
   ratioOf,
   walksOn,
 } from './goalplan.ts';
 import {
   blockText,
+  clampStage,
   cleanRunWalk,
   type RunAnswer,
   type RunFor,
@@ -196,9 +198,10 @@ export interface CardioPlan {
   /** C15 (Fable's M14): new to running and lifting, the day running starts (two weeks after lifting, when asked):
    *  runs before it are left out of the week. */
   runStart?: string;
-  /** Health answers (20 Dec), set through the dated cardio setter from the day they are saved: no hard session is
-   *  suggested (a suggested week's hard budget is none; a goal plan's hard sessions are planned easy). The person's own
-   *  fixed sessions stay as they set them. */
+  /** No hard session suggested (a suggested week's hard budget is none; a goal plan's hard sessions are planned easy);
+   *  the person's own fixed sessions stay as they set them. Set by the health answers (20 Dec) through the dated cardio
+   *  setter; no longer set since they went (22 Dec), lifted from today on opening (app/lib/lift.ts) and read only for
+   *  the days it was in the plan. */
   easyOnly?: true;
   /** Race plans 6b, G ("Steps in hard sessions" on the plan page): the easy start with pick-ups, and the easy minutes
    *  after, each shown on a hard session's sheet unless switched off. Never a gate. Format 29. */
@@ -212,15 +215,18 @@ export type Usual = Partial<Record<Sport, { mins?: number; km?: number }>>;
 /** C11 (R3): the week's totals, one entry per activity in the order met, never added across activities: its
  *  distance, and minutes from the sessions with a time and no distance. */
 export function totalsBy(
-  sessions: readonly (Pick<CardioSession, 'act' | 'km' | 'mins'> & Partial<Pick<CardioSession, 'name' | 'cls'>>)[],
+  sessions: readonly (Pick<CardioSession, 'act' | 'km' | 'mins'> &
+    Partial<Pick<CardioSession, 'name' | 'cls'>> & { walkStage?: true })[],
 ): { act: Activity; km: number; mins: number; name?: string; cls?: ClassKind }[] {
   const out: { act: Activity; km: number; mins: number; name?: string; cls?: ClassKind }[] = [];
   // Review of C8–C11: each Other by its name and each class by its kind, never added together.
   const same = (x: (typeof out)[number], s: (typeof sessions)[number]): boolean =>
     x.act === s.act &&
     (s.act === 'other' ? (x.name ?? '') === (s.name ?? '') : s.act === 'class' ? x.cls === (s.cls ?? 'other') : true);
-  for (const s of sessions) {
-    let t = out.find((x) => same(x, s));
+  for (const x of sessions) {
+    // The walking stage's sessions count as walks (readiness R5).
+    const s = x.walkStage ? { ...x, act: 'walk' as const } : x;
+    let t = out.find((y) => same(y, s));
     if (!t) {
       t = {
         act: s.act,
@@ -364,6 +370,8 @@ export interface Planned extends CardioSession {
   /** Running batch 1 (Q11): a run more than double the longest run in the last 30 days, that longest, and the usual
    *  next step (the 10% one). Size only: never a block. */
   double?: { longest: number; next: number; unit: 'km' | 'min' };
+  /** A run/walk session on the walking stage (readiness R5): named and counted as a brisk walk. */
+  walkStage?: true;
 }
 export interface CardioWeek {
   monday: string;
@@ -482,10 +490,10 @@ function detail(
     /** C14: a fixed session accepted shorter for this week. */
     taken?: boolean;
   },
-): Pick<Planned, 'mins' | 'km' | 'fmt' | 'desc' | 'over'> {
+): Pick<Planned, 'mins' | 'km' | 'fmt' | 'desc' | 'over' | 'walkStage'> {
   const { fixed, plan, cap } = o,
     easier = o.easier && (!fixed || EASIER_SHORTENS_FIXED || !!o.taken),
-    out: Pick<Planned, 'mins' | 'km' | 'fmt' | 'desc' | 'over'> = { desc: '' };
+    out: Pick<Planned, 'mins' | 'km' | 'fmt' | 'desc' | 'over' | 'walkStage'> = { desc: '' };
   const scale = (m: number): number => (easier ? round5(m * EASIER_VOLUME) : m),
     scaleKm = (k: number): number => (easier ? easierKm(s.act, k) : k);
   if (s.act === 'class') {
@@ -504,6 +512,7 @@ function detail(
     const st = plan.rw?.stage ?? 1;
     out.mins = stageMins(st);
     out.desc = `${stageName(st)}: ${blockText(st)}`;
+    if (clampStage(st) === 0) out.walkStage = true;
     return out;
   }
   if (s.type === 'intervals' || s.type === 'hills') {
@@ -968,8 +977,8 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
             };
       }
       const m = r.mins ?? 30;
-      // 6b: a swim's sessions are in metres (pool distance only).
-      if (act === 'swim')
+      // 6b: a swim's sessions are in metres (pool distance only); cardio extras, a row's too.
+      if (byMetre(act))
         return {
           ...base,
           type: r.kind === 'long' ? 'long' : 'easy',
@@ -978,8 +987,8 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
           key: r.kind === 'long',
           desc:
             r.kind === 'long'
-              ? `${distText('swim', m / 1000)} without stopping, easy`
-              : `${distText('swim', m / 1000)}, easy`,
+              ? `${distText(act, m / 1000)} without stopping, easy`
+              : `${distText(act, m / 1000)}, easy`,
         };
       return r.kind === 'long'
         ? {
@@ -1127,7 +1136,10 @@ export function clashes(plan: CardioPlan, legs: readonly LegsDay[] = []): Clash[
 /** "Saturday", for a weekday. */
 export const dayWord = (d: number): string => dayFull(d);
 /** A session's name: "Intervals", "Long run", "Easy ride", "Spin class". */
-export function sessionName(s: Pick<CardioSession, 'act' | 'type' | 'cls'> & { name?: string }): string {
+export function sessionName(
+  s: Pick<CardioSession, 'act' | 'type' | 'cls'> & { name?: string; walkStage?: true },
+): string {
+  if (s.walkStage) return 'Brisk walk';
   if (s.act === 'walk') return 'Walk';
   if (s.act === 'other') return s.name || 'Other';
   if (s.act === 'class') {
@@ -1364,11 +1376,21 @@ export const MAX_LOGS_A_DAY = 6;
 export function tickLog(
   logs: readonly CardioLog[] | undefined,
   s: { id: string; act: Activity; type?: SessionType },
-  o: { mins?: number | null; km?: number | null; at?: string | null } = {},
+  o: { mins?: number | null; km?: number | null; at?: string | null; work?: boolean } = {},
 ): CardioLog[] | null {
   // Phase L3, "When did you go?": `at` left out keeps the time given before (changing the minutes keeps it).
   const at = o.at === undefined ? logs?.find((x) => x.id === s.id)?.at : (o.at ?? undefined),
-    entry = cleanLog({ id: s.id, act: s.act, type: s.type, mins: o.mins ?? undefined, km: o.km ?? undefined, at });
+    // Cardio extras: a ride to work is an easy ride.
+    work = o.work && s.act === 'cycle',
+    entry = cleanLog({
+      id: s.id,
+      act: s.act,
+      type: work ? 'easy' : s.type,
+      mins: o.mins ?? undefined,
+      km: o.km ?? undefined,
+      at,
+      ...(work ? { work: true } : {}),
+    });
   if (!entry) return null;
   const rest = (logs ?? []).filter((x) => x.id !== entry.id);
   if (rest.length >= MAX_LOGS_A_DAY) return null;
@@ -1657,6 +1679,8 @@ export function cleanLog(raw: unknown): CardioLog | null {
   if (km != null) out.km = Math.round(km * 100) / 100;
   // Phase L3: when it was done ("When did you go?").
   if (typeof r.at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.at)) out.at = r.at;
+  // Cardio extras: a ride to work (rides only).
+  if (r.work === true && out.act === 'cycle') out.work = true;
   return out;
 }
 /** A day's logs, made safe: up to six, each id once. */
@@ -1667,4 +1691,40 @@ export function cleanLogs(raw: unknown): CardioLog[] {
     if (l && out.length < MAX_LOGS_A_DAY && !out.some((y) => y.id === l.id)) out.push(l);
   }
   return out;
+}
+
+/* ---------- cardio extras: saved routes ---------- */
+/** Cardio extras (23 Dec, running list #30): saved routes kept, and the longest name. */
+export const MAX_ROUTES = 12;
+export const MAX_ROUTE_NAME = 40;
+export interface Route {
+  n: string;
+  km: number;
+}
+/** Stored routes, made safe: a name (trimmed, 1 to 40 characters, each once in any case) and a distance in km from
+ *  0.01 to 1000 (as a log's, review), to 10 m; at most 12. */
+export function cleanRoutes(raw: unknown): Route[] {
+  const out: Route[] = [];
+  for (const x of Array.isArray(raw) ? raw.slice(0, MAX_ROUTES * 2) : []) {
+    if (!x || typeof x !== 'object' || Array.isArray(x)) continue;
+    const r = x as Record<string, unknown>,
+      n = typeof r.n === 'string' ? r.n.trim() : '',
+      km = num(r.km, 0.01, 1000);
+    if (!n || n.length > MAX_ROUTE_NAME || km == null) continue;
+    if (out.some((y) => y.n.toLowerCase() === n.toLowerCase())) continue;
+    if (out.length < MAX_ROUTES) out.push({ n, km: Math.round(km * 100) / 100 });
+  }
+  return out;
+}
+/** Whether a route of this name is new and the list already holds 12 (review: none drops off to make room). */
+export const routeFull = (list: readonly Route[] | undefined, name: string): boolean =>
+  (list ?? []).length >= MAX_ROUTES && !(list ?? []).some((r) => r.n.toLowerCase() === name.trim().toLowerCase());
+/** A route kept when logging: first in the list; the same name (any case) takes the new name and distance. A name or
+ *  distance a route can't keep, or a new route on a full list, leaves the list as it was (review: saving never
+ *  deletes a route). */
+export function keepRoute(list: readonly Route[] | undefined, name: string, km: number): Route[] {
+  const was = cleanRoutes(list),
+    one = cleanRoutes([{ n: name, km }])[0];
+  if (!one || routeFull(was, one.n)) return was;
+  return cleanRoutes([one, ...was.filter((r) => r.n.toLowerCase() !== one.n.toLowerCase())]);
 }

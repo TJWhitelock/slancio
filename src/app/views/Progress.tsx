@@ -2,10 +2,12 @@ import { type ReactNode, useState } from 'react';
 import { numbersHidden } from '../lib/hidenumbers.ts';
 import type { Pt } from '../lib/stats.ts';
 import { cmFrom, fmtLen, fmtWeight, kgText, lenAxis, unitsNow, weightAxis } from '../lib/units.ts';
-import { addD, diffD, DN, fmtD, fmtS, hm, num, pd, stlb, today } from '../../shared/model/dates.ts';
+import { addD, diffD, DN, fmtD, fmtS, num, pd, stlb, today } from '../../shared/model/dates.ts';
+import { fig } from '../lib/studyview.ts';
 import { MAC, type MacKey } from '../../shared/model/defaults.ts';
 import { cap, classLabel, weeklyAvg } from '../lib/plan.ts';
 import { GOOD_WEEK, planOn, trackingOn, weekScore } from '../lib/dated.ts';
+import { hasGymPlan } from '../lib/areas.ts';
 import { body, cfg, frozenDay, readDay } from '../lib/docs.ts';
 import { savedWeeks } from '../lib/rewards.ts';
 import { go, isOpen, openSheet, setUi, toggleOpen, ui } from '../lib/ui.ts';
@@ -26,7 +28,7 @@ import {
 import * as A from '../lib/actions.ts';
 import { Empty, FormError, Input, RadioGrid, RowLink, SaveOnLeave } from '../components/ui.tsx';
 import { DayStrip } from '../components/TopBar.tsx';
-import { BarChart, GHOST_WEEKS, Ghost, LineChart, NumberTiles, type NumTile } from '../components/Charts.tsx';
+import { BarChart, EmptyChart, Ghost, LineChart, NumberTiles, type NumTile } from '../components/Charts.tsx';
 import { NavBar } from '../components/NavBar.tsx';
 import { Plus } from '../components/icons.tsx';
 import { InfoButton } from '../components/sheets/about.tsx';
@@ -75,14 +77,11 @@ export function Spark({ pts }: { pts: number[] }): ReactNode {
   );
 }
 
-/** Made-up points for the faint example a new person sees: a weight trend easing down, nobody's real data. */
-const GHOST_WEIGHT = [68.6, 68.5, 68.6, 68.3, 68.2, 68.2, 67.9, 67.8, 67.8, 67.6].map((y, x) => ({ x: x * 3, y }));
-
-/** Before anything is logged (review L8): faint example charts, one kind line and one action, not a page of empty boxes. */
+/** Before anything is logged (review L8): empty axes (readiness P12), one kind line and one action, not a page of
+ *  empty boxes. */
 function FirstWeek(): ReactNode {
   // Progress is about today: the plan in effect today (I-int r3), never another day's.
-  const s = planOn(today()).settings,
-    tr = s.track;
+  const s = planOn(today()).settings;
   return (
     <>
       {s.goal ? (
@@ -105,17 +104,7 @@ function FirstWeek(): ReactNode {
               </button>
             }
           >
-            {tr.weight ? (
-              <LineChart
-                label="Example"
-                series={[{ pts: GHOST_WEIGHT }]}
-                unit={weightAxis('kg').unit}
-                fmtX={() => ''}
-                minSpan={2}
-              />
-            ) : (
-              <BarChart label="Example" items={GHOST_WEEKS} unit="" />
-            )}
+            <EmptyChart />
           </Ghost>
         </div>
       </section>
@@ -179,7 +168,13 @@ function aboutTrends(tr: Shown): string[] {
 }
 
 function Stats(): ReactNode {
-  if (!hasAnyData()) return <FirstWeek />;
+  if (!hasAnyData())
+    return (
+      <>
+        <NavBar title="Trends" />
+        <FirstWeek />
+      </>
+    );
   const t = today(),
     s = planOn(t).settings,
     tr = s.track,
@@ -227,7 +222,7 @@ function Stats(): ReactNode {
     v: shown,
     area,
     ...(target > 0
-      ? { of: `/ ${u === ' h' ? hm(Math.round(target * 12) * 5) : `${target}${u}`}`, f: v / target, ok: v >= target }
+      ? { of: `/ ${u === ' h' ? fig(Math.round(target * 12) * 5) : `${target}${u}`}`, f: v / target, ok: v >= target }
       : {}),
   });
   const tiles: NumTile[] = [
@@ -236,7 +231,7 @@ function Stats(): ReactNode {
       ? [tile('classes', cap(classLabel()), String(tot.classes), tot.classes, tg.classes, 'train')]
       : []),
     ...(tr.study || tot.studyMin > 0
-      ? [tile('study', 'Study', hm(tot.studyMin), tot.studyMin / 60, tg.studyMin / 60, 'study', ' h')]
+      ? [tile('study', 'Study', fig(tot.studyMin), tot.studyMin / 60, tg.studyMin / 60, 'study', ' h')]
       : []),
     ...(!on.food
       ? []
@@ -263,13 +258,18 @@ function Stats(): ReactNode {
     inL = (pts: Pt[]): Pt[] => pts.map((p) => ({ ...p, y: lax.of(p.y) }));
   return (
     <>
+      {/* How the figures and charts are counted, in the top bar's right (readiness P7). */}
+      <NavBar title="Trends" trailing={<InfoButton title="About these charts" lines={aboutTrends(on)} />} />
       {s.goal ? (
         <div className="callout goal">
           <span className="over">Your goal</span>
           <b>{s.goal}</b>
         </div>
       ) : null}
-      <RadioGrid items={RANGES} value={ui.range} onPick={(v) => setUi({ range: v })} label="Time range" />
+      {/* A box of its own, so the choices can go one per row at 200% text. */}
+      <div className="segbox">
+        <RadioGrid items={RANGES} value={ui.range} onPick={(v) => setUi({ range: v })} label="Time range" />
+      </div>
       <p className="summary">
         {summ ?? 'What’s changing shows here as you log.'}{' '}
         <small className="num">
@@ -277,10 +277,6 @@ function Stats(): ReactNode {
         </small>
       </p>
       <NumberTiles tiles={tiles} label="This period" />
-      {/* The hero's line is the screen's one helper line; how the figures and charts are counted is behind this. */}
-      <div className="infoline end">
-        <InfoButton title="About these charts" lines={aboutTrends(on)} />
-      </div>
       {/* Phase J slot: the logbook (good weeks, momentum, stamps) goes here, under the figures. */}
       {on.weight ? (
         <Sec id="wt-h" title="Weight trend" cnt={wch} action={<LogBody />}>
@@ -334,34 +330,39 @@ function Stats(): ReactNode {
             <Empty>Measurements in this period show here.</Empty>
           )}
           {all.length > 1 && f0 && f1 ? (
-            <table>
-              <thead>
-                <tr>
-                  <th>
-                    <span className="sr">Measurement</span>
-                  </th>
-                  <th className="r">First</th>
-                  <th className="r">Latest</th>
-                  <th className="r">Change</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(['waist', 'hips'] as const).map((k) => {
-                  const a = f0[k],
-                    b = f1[k];
-                  if (!a || !b) return null;
-                  const ch = Math.round((b - a) * 10) / 10;
-                  return (
-                    <tr key={k}>
-                      <td>{k === 'waist' ? 'Waist' : 'Hips'}</td>
-                      <td className="r">{lax.of(a)}</td>
-                      <td className="r">{lax.of(b)}</td>
-                      <td className="r">{(ch > 0 ? '+' : ch < 0 ? '−' : '') + fmtLen(Math.abs(ch))}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            // Scrolls sideways inside the card when it is wider (200% text), as Blood results' table does. Nothing in
+            // the table takes focus, so the box does, named by the section's heading.
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs focus to scroll from the keyboard
+            <div className="scroll" tabIndex={0} role="region" aria-labelledby="wh-h">
+              <table>
+                <thead>
+                  <tr>
+                    <th>
+                      <span className="sr">Measurement</span>
+                    </th>
+                    <th className="r">First</th>
+                    <th className="r">Latest</th>
+                    <th className="r">Change</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(['waist', 'hips'] as const).map((k) => {
+                    const a = f0[k],
+                      b = f1[k];
+                    if (!a || !b) return null;
+                    const ch = Math.round((b - a) * 10) / 10;
+                    return (
+                      <tr key={k}>
+                        <td>{k === 'waist' ? 'Waist' : 'Hips'}</td>
+                        <td className="r">{lax.of(a)}</td>
+                        <td className="r">{lax.of(b)}</td>
+                        <td className="r">{(ch > 0 ? '+' : ch < 0 ? '−' : '') + fmtLen(Math.abs(ch))}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           ) : null}
         </Sec>
       ) : null}
@@ -422,14 +423,7 @@ function PeriodCard({ d }: { d: string }): ReactNode {
           </p>
         ) : null}
         {rec.period || frozenDay(d) ? null : (
-          <button
-            type="button"
-            className="btn tonal"
-            onClick={() => {
-              const undo = A.periodStarted(d);
-              if (undo) toast(`Period started on ${fmtD(d)}`, undo);
-            }}
-          >
+          <button type="button" className="btn tonal" onClick={() => A.periodStarted(d)}>
             Period started
           </button>
         )}
@@ -491,7 +485,7 @@ export function BodyLog(): ReactNode {
       {tr.weight ? (
         <section className="tsec">
           <div className="secth">
-            <h2>Weight</h2>
+            <h2 id="blw-h">Weight</h2>
           </div>
           <div className="surf">
             {/* In the person's units (Settings → Units, 16 Dec): kg or pounds in the box; stone and pounds in the
@@ -534,24 +528,29 @@ export function BodyLog(): ReactNode {
               </small>
             ) : null}
             {wa.length ? (
-              <table>
-                <thead>
-                  <tr>
-                    <th>Week of</th>
-                    <th className="r">Average</th>
-                    <th className="r">Weigh-ins</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {wa.map((x) => (
-                    <tr key={x.d}>
-                      <td>{fmtS(x.d)}</td>
-                      <td className="r">{fmtWeight(x.v)}</td>
-                      <td className="r">{x.n}</td>
+              // Scrolls sideways inside the card when it is wider (200% text). Nothing in the table takes focus, so the box
+              // does, named by the section's heading.
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs focus to scroll from the keyboard
+              <div className="scroll" tabIndex={0} role="region" aria-labelledby="blw-h">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Week of</th>
+                      <th className="r">Average</th>
+                      <th className="r">Weigh-ins</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {wa.map((x) => (
+                      <tr key={x.d}>
+                        <td>{fmtS(x.d)}</td>
+                        <td className="r">{fmtWeight(x.v)}</td>
+                        <td className="r">{x.n}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             ) : (
               <Empty>Weekly averages appear after your first weigh-in.</Empty>
             )}
@@ -561,7 +560,7 @@ export function BodyLog(): ReactNode {
       {tr.body ? (
         <section className="tsec">
           <div className="secth">
-            <h2>Measurements</h2>
+            <h2 id="blm-h">Measurements</h2>
           </div>
           <div className="surf">
             <div className="grid2">
@@ -582,40 +581,44 @@ export function BodyLog(): ReactNode {
               Save for {fmtS(d)}
             </button>
             {b.meas.length ? (
-              <table>
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th className="r">Waist</th>
-                    <th className="r">Hips</th>
-                    <th>
-                      <span className="sr">Remove</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {b.meas
-                    .slice()
-                    .reverse()
-                    .map((x) => (
-                      <tr key={x.d}>
-                        <td>{fmtS(x.d)}</td>
-                        <td className="r">{x.waist != null ? fmtLen(x.waist) : '–'}</td>
-                        <td className="r">{x.hips != null ? fmtLen(x.hips) : '–'}</td>
-                        <td className="r">
-                          <button
-                            type="button"
-                            className="iconbtn x"
-                            onClick={() => A.deleteMeasure(x.d)}
-                            aria-label={`Remove measurements for ${fmtS(x.d)}`}
-                          >
-                            ×
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
+              // Scrolls sideways inside the card when it is wider (200% text); its × buttons bring themselves into view.
+              // A region named by the section's heading, as the other scrolling tables.
+              <div className="scroll" role="region" aria-labelledby="blm-h">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th className="r">Waist</th>
+                      <th className="r">Hips</th>
+                      <th>
+                        <span className="sr">Remove</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {b.meas
+                      .slice()
+                      .reverse()
+                      .map((x) => (
+                        <tr key={x.d}>
+                          <td>{fmtS(x.d)}</td>
+                          <td className="r">{x.waist != null ? fmtLen(x.waist) : '–'}</td>
+                          <td className="r">{x.hips != null ? fmtLen(x.hips) : '–'}</td>
+                          <td className="r">
+                            <button
+                              type="button"
+                              className="iconbtn x"
+                              onClick={() => A.deleteMeasure(x.d)}
+                              aria-label={`Remove measurements for ${fmtS(x.d)}`}
+                            >
+                              ×
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
             ) : null}
           </div>
         </section>
@@ -742,12 +745,7 @@ function BloodRows({ x, onDelete }: { x: ReturnType<typeof body>['bloods'][numbe
 /** Trends (#you/trends), opened from You: the figures for a time range, weight, waist and hips, your weekly
  *  scores and brisk minutes. Each area's own charts are on its tab. */
 export function Trends(): ReactNode {
-  return (
-    <>
-      <NavBar title="Trends" />
-      <Stats />
-    </>
-  );
+  return <Stats />;
 }
 
 /** Exercise's progress (Phase L1, from Progress's Trends): each lift's best set over its range (a month, three, all),
@@ -760,7 +758,7 @@ export function LiftsSection({ trends = false, max = 6 }: { trends?: boolean; ma
   if (ui.date !== t && !trends) return null;
   const lifts = liftTrends(rangeStart(range, t), t),
     showAll = isOpen('pg-lifts');
-  if (!lifts.length && !trackingOn(t).train) return null;
+  if (!lifts.length && !(trackingOn(t).train && hasGymPlan())) return null;
   return (
     <Sec id="lifts-h" title="Lifts" cnt={RANGE_CNT[range]}>
       {trends ? null : <AreaRange />}

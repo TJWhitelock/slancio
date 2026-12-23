@@ -3,20 +3,33 @@
 // today (the owner's rule: the past never changes), with Undo.
 import { loadNotes } from '../../lib/loadnotes.ts';
 import { useState, type ReactNode } from 'react';
-import { DN, earlier, fmtD, hm, today } from '../../../shared/model/dates.ts';
-import { MAX_EXAMS, type StudyPlan } from '../../../shared/model/studyplans.ts';
+import { addD, DN, earlier, fmtD, hm, today } from '../../../shared/model/dates.ts';
+import {
+  EXTRA_TIMES,
+  isStudyType,
+  MAX_EXAMS,
+  MAX_PAPER_NAME,
+  MAX_SCORE,
+  MAX_TOPIC,
+  STUDY_TYPES,
+  type StudyPlan,
+  type StudyType,
+} from '../../../shared/model/studyplans.ts';
+
+type ExtraTime = (typeof EXTRA_TIMES)[number];
 import * as A from '../../lib/actions.ts';
-import { cfg } from '../../lib/docs.ts';
+import { cfg, readDay } from '../../lib/docs.ts';
 import { dateLimits } from '../../lib/pickers.ts';
 import { examsAhead, plansOn, studyPlans } from '../../lib/studyplans.ts';
 import { endOf, logStart } from '../../lib/studylog.ts';
 import { defaultPlan, fig, logCap, SHADE_NAMES, weekFigureText } from '../../lib/studyview.ts';
 import { fail, openSheet, ui } from '../../lib/ui.ts';
 import { DateField, ChoiceField, TimeField } from '../pickers.tsx';
-import { Input, RadioGrid, RowBtn } from '../ui.tsx';
+import { FormError, Input, RadioGrid, RowBtn } from '../ui.tsx';
+import { Trash } from '../icons.tsx';
 import { DayPicker, Num, WEEK } from '../../views/onboarding/fields.tsx';
 import { SheetPage } from './frame.tsx';
-import { timerPick, setTimerPick } from '../StudyTimer.tsx';
+import { timerPick, timerPlan, setTimerPick } from '../StudyTimer.tsx';
 
 /** A choice with its label shown above it, as the boxes have (the control is named by the same words). */
 function Field({ label, children }: { label: string; children: ReactNode }): ReactNode {
@@ -79,7 +92,9 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
     [chosen, setChosen] = useState<number[]>(WEEK.filter((d) => (start.days[d] ?? 0) > 0)),
     // Different minutes on different days: each day's own box.
     [perDay, setPerDay] = useState(on.some((m) => m !== on[0])),
-    [days, setDays] = useState<number[]>([...start.days]);
+    [days, setDays] = useState<number[]>([...start.days]),
+    // A topic typed and not yet added: Save adds it too (review), so it is never lost.
+    [topic, setTopic] = useState('');
   if (id && !was)
     return (
       <SheetPage title="Study plan" done>
@@ -94,6 +109,10 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
         return;
       }
       const f = { name, target, shade, ...(daily ? { days: dayMins } : { week: Math.round(hours * 60) }) };
+      if (was && topic.trim()) {
+        if (!A.addTopic(was.id, topic)) return;
+        setTopic('');
+      }
       if (was) A.editStudyPlan(was.id, f);
       else A.addStudyPlan(f);
     };
@@ -174,6 +193,7 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
           </p>
         ))}
       </div>
+      {was ? <TopicsField planId={was.id} name={topic} setName={setTopic} /> : null}
       {was ? (
         <>
           {/* Ranked list 7 (17 Dec): a pause in place of removing it; its exams and history stay. */}
@@ -192,6 +212,49 @@ export function StudyPlanSheet({ id }: { id: string | null }): ReactNode {
   );
 }
 
+/** A plan's topics (study round two, AR 44): added here at once, removed with Undo. A session can name one, and the
+ *  plan card says when each is next up for review. */
+function TopicsField(p: { planId: string; name: string; setName: (v: string) => void }): ReactNode {
+  const { planId, name, setName } = p,
+    list = cfg().settings.topics?.[planId] ?? [];
+  return (
+    <div className="f topics" role="group" aria-labelledby="sp-topics">
+      <span id="sp-topics">Topics</span>
+      {list.length ? (
+        // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
+        <ul className="rows group" role="list">
+          {list.map((x) => (
+            <li key={x} className="row">
+              <span className="lbl">
+                <span className="what">{x}</span>
+              </span>
+              <button
+                type="button"
+                className="iconbtn"
+                aria-label={`Remove ${x}`}
+                onClick={() => A.removeTopic(planId, x)}
+              >
+                <Trash />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <Input label="New topic" value={name} onChange={setName} placeholder="e.g. Topic A" max={MAX_TOPIC} />
+      <FormError at="topic-t" />
+      <button
+        type="button"
+        className="btn sm tonal self-start"
+        onClick={() => {
+          if (A.addTopic(planId, name)) setName('');
+        }}
+      >
+        Add
+      </button>
+    </div>
+  );
+}
+
 /** Which plan and exam the old exam sheet's address means: the exam that matters today, or a new one. */
 function examNow(): { plan: string | null; id: string | null } {
   const next = examsAhead(today())[0];
@@ -202,14 +265,20 @@ function examNow(): { plan: string | null; id: string | null } {
  * One exam of a study plan: its name (optional: an unnamed exam goes by its plan's name) and date. A new exam picks its
  * plan when there are several. Clearing the date of an exam, or Remove, takes it away.
  */
-export function StudyExamSheet(p: { plan: string | null; id: string | null } | { legacy: true }): ReactNode {
+export function StudyExamSheet(
+  p: { plan: string | null; id: string | null; date?: true } | { legacy: true },
+): ReactNode {
   const at = 'legacy' in p ? examNow() : p,
     plans = studyPlans(),
     [planId, setPlan] = useState(at.plan ?? plans[0]?.id ?? ''),
     plan = plans.find((x) => x.id === planId),
     was = at.id ? plan?.exams.find((e) => e.id === at.id) : undefined,
     [name, setName] = useState(was?.name ?? ''),
-    [date, setDate] = useState(was?.date ?? '');
+    [date, setDate] = useState(was?.date ?? ''),
+    // Study round two: hours needed (empty: Not sure) and "Plan with extra time" (0: none).
+    pace = was ? cfg().settings.examPace?.[planId]?.[was.id] : undefined,
+    [hours, setHours] = useState(pace?.h ? String(pace.h) : ''),
+    [extra, setExtra] = useState<0 | ExtraTime>(pace?.x ?? 0);
   if (!plans.length)
     return (
       <SheetPage title="Exam" done>
@@ -229,8 +298,12 @@ export function StudyExamSheet(p: { plan: string | null; id: string | null } | {
     save = (): void => {
       if (was && !date) A.removeStudyExam(planId, was.id);
       else if (!date) fail('Pick a date');
-      else A.saveStudyExam(planId, name, date, was?.id);
+      else {
+        const h = Math.round(Number(hours));
+        A.saveStudyExam(planId, name, date, was?.id, h >= 1 ? { h, ...(extra ? { x: extra } : {}) } : {});
+      }
     },
+    hasHours = Math.round(Number(hours)) >= 1,
     limits = dateLimits('exam', date);
   return (
     <SheetPage title={was ? 'Exam' : 'Add an exam'} save={{ l: 'Save', on: save, off: full }}>
@@ -251,9 +324,30 @@ export function StudyExamSheet(p: { plan: string | null; id: string | null } | {
         {...limits}
         // An exam gone by can still be corrected or removed: its own date stays pickable.
         min={date ? earlier(limits.min, date) : limits.min}
+        // Study's "A later sitting" opens straight on the date.
+        startOpen={'date' in p && !!p.date}
       />
       {full ? <small>Up to {MAX_EXAMS} exams a plan.</small> : null}
       {name.trim() ? null : <small>Left without a name, it goes by the plan’s.</small>}
+      <Input
+        label="Hours needed"
+        type="number"
+        mode="numeric"
+        step="1"
+        value={hours}
+        onChange={setHours}
+        placeholder="Not sure"
+      />
+      {hasHours ? (
+        <Field label="Plan with extra time">
+          <RadioGrid
+            label="Plan with extra time"
+            items={[{ v: 0, l: 'None' }, ...EXTRA_TIMES.map((v) => ({ v, l: `+${v}%` }))]}
+            value={extra}
+            onPick={(v: 0 | ExtraTime) => setExtra(v)}
+          />
+        </Field>
+      ) : null}
       {was ? (
         <button type="button" className="btn text bad self-start" onClick={() => A.removeStudyExam(planId, was.id)}>
           Remove this exam
@@ -280,8 +374,11 @@ export function LogTimeSheet(): ReactNode {
     [planId, setPlan] = useState(() => (d === t ? defaultPlan(t) : (plans[0]?.id ?? ''))),
     [m, setM] = useState(() => String(Math.min(30, cap))),
     [start, setStart] = useState<string | null>(null),
-    [sub, setSub] = useState('');
-  const mins = Math.round(Number(m)),
+    [sub, setSub] = useState(''),
+    [ty, setTy] = useState<StudyType | ''>(''),
+    [tp, setTp] = useState('');
+  const topics = cfg().settings.topics?.[planId] ?? [],
+    mins = Math.round(Number(m)),
     ok = Number.isFinite(mins) && mins >= 1,
     // The start follows the minutes until it is changed by hand.
     from = start ?? logStart(Date.now(), ok ? mins : 0),
@@ -296,7 +393,15 @@ export function LogTimeSheet(): ReactNode {
   return (
     <SheetPage
       title={d === t ? 'Log study time' : `Log study for ${fmtD(d)}`}
-      save={{ l: 'Log', on: () => A.logStudy(mins, from, planId || undefined, sub || undefined), off: !ok || over }}
+      save={{
+        l: 'Log',
+        on: () =>
+          A.logStudy(mins, from, planId || undefined, sub || undefined, {
+            ...(ty ? { ty } : {}),
+            ...(tp && topics.includes(tp) ? { tp } : {}),
+          }),
+        off: !ok || over,
+      }}
     >
       {plans.length > 1 ? (
         <ChoiceField
@@ -331,7 +436,34 @@ export function LogTimeSheet(): ReactNode {
           onChange={setSub}
         />
       ) : null}
+      <TypeField value={ty} onChange={setTy} />
+      <TopicField topics={topics} value={tp} onChange={setTp} />
     </SheetPage>
+  );
+}
+
+/** What kind of study a session is (study round two, AR 46): optional, counted only in the weekly check. */
+function TypeField({ value, onChange }: { value: StudyType | ''; onChange: (v: StudyType | '') => void }): ReactNode {
+  return (
+    <ChoiceField
+      label="Type"
+      value={value}
+      items={[{ v: '', l: 'No type' }, ...STUDY_TYPES]}
+      onChange={(v) => onChange(isStudyType(v) ? v : '')}
+    />
+  );
+}
+
+/** Which of the plan's topics a session was on (study round two): shown once the plan has topics. */
+function TopicField(p: { topics: readonly string[]; value: string; onChange: (v: string) => void }): ReactNode {
+  if (!p.topics.length) return null;
+  return (
+    <ChoiceField
+      label="Topic"
+      value={p.topics.includes(p.value) ? p.value : ''}
+      items={[{ v: '', l: 'No topic' }, ...p.topics.map((x) => ({ v: x, l: x }))]}
+      onChange={p.onChange}
+    />
   );
 }
 
@@ -346,6 +478,12 @@ export function StudyMenuSheet(): ReactNode {
         value={sub !== null && subjects.includes(sub) ? sub : ''}
         items={[{ v: '', l: 'No subject' }, ...subjects.map((x) => ({ v: x, l: x }))]}
         onChange={(v) => setTimerPick({ sub: v })}
+      />
+      <TypeField value={timerPick.ty ?? ''} onChange={(v) => setTimerPick({ ty: v || null })} />
+      <TopicField
+        topics={cfg().settings.topics?.[timerPlan()] ?? []}
+        value={timerPick.tp ?? ''}
+        onChange={(v) => setTimerPick({ tp: v || null })}
       />
       <div className="list">
         <RowBtn
@@ -362,7 +500,45 @@ export function StudyMenuSheet(): ReactNode {
           haspopup
           onClick={() => openSheet({ k: 'logStudy' })}
         />
+        <RowBtn
+          title="Log a practice paper"
+          chevron
+          haspopup
+          onClick={() => openSheet({ k: 'paper', day: null, id: null })}
+        />
       </div>
+    </SheetPage>
+  );
+}
+
+/** A practice paper (study round two, AR 45): its name, the day it was done and its score as written, all in a plain
+ *  log. A new one (`id` null) is for today unless another day is picked. */
+export function PaperSheet({ day, id }: { day: string | null; id: string | null }): ReactNode {
+  const t = today(),
+    was = day && id ? (readDay(day).pp ?? []).find((x) => x.id === id) : undefined,
+    [n, setN] = useState(was?.n ?? ''),
+    [d, setD] = useState(day ?? t),
+    [sc, setSc] = useState(was?.sc ?? '');
+  if (id && !was)
+    return (
+      <SheetPage title="Practice paper" done>
+        <p>That paper has gone.</p>
+      </SheetPage>
+    );
+  const at = was && day && id ? { day, id } : undefined;
+  return (
+    <SheetPage
+      title={was ? 'Practice paper' : 'Log a practice paper'}
+      save={{ l: was ? 'Save' : 'Log', on: () => A.savePaper({ n, d, sc }, at) }}
+    >
+      <Input label="Paper" value={n} onChange={setN} max={MAX_PAPER_NAME} placeholder="e.g. 2024 Paper 1" />
+      <DateField label="Date" value={d} onChange={setD} max={t} min={earlier(addD(t, -730), d)} />
+      <Input label="Score" value={sc} onChange={setSc} max={MAX_SCORE} placeholder="e.g. 62/80" />
+      {at ? (
+        <button type="button" className="btn text bad self-start" onClick={() => A.removePaper(at.day, at.id)}>
+          Remove this paper
+        </button>
+      ) : null}
     </SheetPage>
   );
 }

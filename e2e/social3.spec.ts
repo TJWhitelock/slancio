@@ -3,7 +3,7 @@
 // people only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { again, fixturePlan, seed, who } from './fixture.ts';
-import { openFriendsSettings, toWorkout } from './shell.ts';
+import { said, openFriendsSettings, toWorkout } from './shell.ts';
 
 async function open(
   browser: Browser,
@@ -38,18 +38,18 @@ async function toFriends(page: Page): Promise<void> {
     .click();
   await expect(page).toHaveURL(/#friends$/);
   // Friends with a handle (its tabs), or the first time (choosing a handle).
-  const tabs = app(page).getByRole('searchbox', { name: 'Search by name or @handle' });
-  await expect(tabs.or(sheet(page).getByRole('heading', { name: 'Choose your handle' }))).toBeVisible();
+  const tabs = app(page).getByRole('searchbox', { name: 'Search by name or username' });
+  await expect(tabs.or(sheet(page).getByRole('heading', { name: 'Choose your username' }))).toBeVisible();
   if (await tabs.isVisible()) await toPeople(page);
 }
 /** Friends shows the people (layout D: no Feed | People tabs; the feed is on Home). */
 async function toPeople(page: Page): Promise<void> {
-  await expect(app(page).getByRole('searchbox', { name: 'Search by name or @handle' })).toBeVisible();
+  await expect(app(page).getByRole('searchbox', { name: 'Search by name or username' })).toBeVisible();
 }
 async function chooseHandle(page: Page, handle: string): Promise<void> {
   await toFriends(page);
-  await expect(sheet(page).getByRole('heading', { name: 'Choose your handle' })).toBeVisible();
-  await sheet(page).getByRole('textbox', { name: 'Handle' }).fill(handle);
+  await expect(sheet(page).getByRole('heading', { name: 'Choose your username' })).toBeVisible();
+  await sheet(page).getByRole('textbox', { name: 'Username' }).fill(handle);
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
   // Friends has no profile header since 17 Dec: its Following tab shows once the handle is saved.
@@ -59,8 +59,8 @@ async function chooseHandle(page: Page, handle: string): Promise<void> {
 /** `a` asks to follow `b` (handle bHandle, name bName); `b` approves. */
 async function follow(a: Page, b: Page, bHandle: string, bName: string, aName: string): Promise<void> {
   await toFriends(a);
-  await app(a).getByRole('searchbox', { name: 'Search by name or @handle' }).click();
-  await app(a).getByRole('searchbox', { name: 'Search by name or @handle' }).fill(bHandle);
+  await app(a).getByRole('searchbox', { name: 'Search by name or username' }).click();
+  await app(a).getByRole('searchbox', { name: 'Search by name or username' }).fill(bHandle);
   await app(a)
     .getByRole('button', { name: `Request to follow ${bName}` })
     .click();
@@ -71,7 +71,7 @@ async function follow(a: Page, b: Page, bHandle: string, bName: string, aName: s
   await app(b)
     .getByRole('button', { name: `Approve ${aName}` })
     .click();
-  await expect(toast(b)).toContainText(`${aName} now follows you`);
+  await expect(said(b)).toContainText(`${aName} now follows you`);
 }
 /** Friends settings → What I share. */
 async function whatIShare(page: Page): Promise<void> {
@@ -117,7 +117,7 @@ async function samWorkedOut(
   // Every switch starts off (ranked list 12, 17 Dec): finished workouts on, for the feed.
   await sheet(b).getByRole('switch', { name: 'Finished workouts' }).click();
   await sheet(b).getByRole('button', { name: 'Save' }).click();
-  await expect(toast(b)).toContainText('Saved');
+  await expect(said(b)).toContainText('Saved');
   await finishAWorkout(b);
   return { a, b };
 }
@@ -181,7 +181,7 @@ test('the feed: a follower sees a finished workout, gives kudos and comments; th
   await sheet(b)
     .getByRole('button', { name: /^Delete comment/ })
     .click();
-  await expect(toast(b)).toContainText('Comment deleted');
+  await expect(said(b)).toContainText('Comment deleted');
   await expect(app(b).getByText('No comments yet.')).toBeVisible();
   await a.context().close();
   await b.context().close();
@@ -217,13 +217,14 @@ test('deleting your own post: “···” on it, Delete post, gone for you and 
   await sheet(b)
     .getByRole('button', { name: /^Delete post/ })
     .click();
-  await expect(toast(b)).toContainText('Post deleted');
+  await expect(said(b)).toContainText('Post deleted');
   await expect(b).toHaveURL(/#feed$/);
   await expect(app(b).getByRole('article', { name: /^You: Finished / })).toHaveCount(0);
   // Opening the app again sends the card again: the post doesn't come back.
   await b.reload();
   await toFeed(b);
-  // An empty feed shows nothing at all (owner, 17 Dec: no placeholder words).
+  // An empty feed says so in one line (readiness R8).
+  await expect(app(b).getByText('No posts yet.')).toBeVisible();
   await expect(app(b).getByText('Loading…')).toHaveCount(0);
   await expect(app(b).getByText('Can’t reach your account')).toHaveCount(0);
   await expect(app(b).getByRole('article')).toHaveCount(0);

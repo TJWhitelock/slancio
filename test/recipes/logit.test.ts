@@ -20,7 +20,7 @@ import { loadRecipeStatus, recipeStatus } from '../../src/app/lib/recipestatus.t
 import { logItOn } from '../../src/app/lib/recipes.ts';
 import { _rereadRecipesForTest, keepRecipe, recipeLog } from '../../src/app/lib/recipestore.ts';
 import { IDEAS } from '../../src/app/lib/storage.ts';
-import { parseHash, runUndo, setUi, toastMsg, ui } from '../../src/app/lib/ui.ts';
+import { closeToast, parseHash, runUndo, saidMsg, setUi, toastMsg, ui } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { RECIPE_WORDS } from '../../src/shared/recipes/words.ts';
@@ -162,7 +162,7 @@ describe('Log it: the sheet', () => {
   it('Track macros: today’s meals (4 a day), the page’s meal picked, its figures for one portion, then the button', () => {
     const h = html('LogRecipeSheet', P),
       r = radios(h);
-    expect(r.names).toEqual(['Breakfast', 'Lunch', 'Dinner', 'Snack']);
+    expect(r.names).toEqual(['Breakfast', 'Lunch', 'Snack', 'Dinner']);
     expect(r.on).toBe('Dinner');
     expect(h).toMatch(/<h2[^>]*id="sheet-title"[^>]*>Log it</);
     expect(text(h)).toContain(`Today’s dinner: ${SIZE?.kcal} kcal · ${PG} g protein`);
@@ -176,6 +176,15 @@ describe('Log it: the sheet', () => {
     const r = radios(html('LogRecipeSheet', { ...P, meal: 'snack' }));
     expect(r.names).toEqual(['Breakfast', 'Lunch', 'Dinner']);
     expect(r.on).toBe('Breakfast');
+  });
+  it('6 a day (eating times, 22 Dec): all six meals, in two columns, a snack recipe on the first open snack', () => {
+    setEatingTimes(6);
+    const h = html('LogRecipeSheet', { ...P, meal: 'snack' }),
+      r = radios(h);
+    expect(r.names).toEqual(['Breakfast', 'Morning snack', 'Lunch', 'Afternoon snack', 'Dinner', 'Evening snack']);
+    expect(r.on).toBe('Morning snack');
+    expect(h).toMatch(/<button[^>]*class="btn"[^>]*>Log as today’s morning snack<\/button>/);
+    expect(h).toMatch(/style="[^"]*--cols:2|grid-template-columns:repeat\(2/);
   });
   it('calories not tracked: protein only', () => {
     macros((c) => {
@@ -220,8 +229,10 @@ describe('Log it: what it logs', () => {
     // Fibre is only "at least" for this bowl: not logged as a figure it isn't.
     expect(m?.fi).toBeUndefined();
     expect(readDay(TUE).meals?.lunch).toBeUndefined();
-    expect(toastMsg).toBe('Logged: Test bowl, every unit');
-    runUndo();
+    // The tick shows it: read out, no message (toast plan, 22 Dec). It comes off as any logged meal does.
+    expect([toastMsg, saidMsg]).toEqual(['', 'Logged: Test bowl, every unit']);
+    setUi({ date: WED });
+    A.unlogMeal('lunch');
     expect(readDay(WED).meals?.lunch).toBeUndefined();
   });
   it('Tick it’s done: the meal is done, with the recipe’s name and no figures', () => {
@@ -275,10 +286,12 @@ describe('Log it: the meal it replaces is checked again when it logs', () => {
     const idea = recipeLog(R, 90);
     if (!idea) throw new Error('no size');
     vi.setSystemTime(new Date(`${THU}T00:05:00`));
+    closeToast();
     expect(A.logRecipe('dinner', idea, 'Made-up omelette')).toBe(true);
     expect(readDay(THU).meals?.dinner?.n).toBe('Test bowl, every unit');
     expect(readDay(WED).meals?.dinner?.n).toBe('Made-up omelette');
-    expect(toastMsg).toBe('Logged: Test bowl, every unit');
+    // Nothing replaced, so no "in place of" message with Undo: only read out.
+    expect([toastMsg, saidMsg]).toEqual(['', 'Logged: Test bowl, every unit']);
   });
 });
 

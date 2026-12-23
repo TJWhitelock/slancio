@@ -1,6 +1,6 @@
 // Study: correcting how long a ticked study block took, adding study with your own minutes, and the Study tab.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { goTab, here } from './shell.ts';
+import { said, goTab, here } from './shell.ts';
 import { fixturePlan, seed } from './fixture.ts';
 
 const USER = 'study@example.com';
@@ -86,8 +86,8 @@ test('log study time for a day, and it counts straight away', async ({ browser, 
   await expect(sheet.getByRole('heading', { level: 2 })).toHaveText('Log study time');
   await sheet.getByLabel('Minutes', { exact: true }).fill('1');
   await sheet.getByRole('button', { name: 'Log', exact: true }).click();
-  await expect(page.locator('#toast')).toContainText('Logged 1 min of study');
-  // Undo takes it away again, for the next run.
-  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  // The new row is the confirmation: read out, with no message (toast plan, 22 Dec).
+  await expect(said(page)).toContainText('Logged 1 min of study');
+  await expect(page.locator('#toast.on')).toHaveCount(0);
   await page.context().close();
 });

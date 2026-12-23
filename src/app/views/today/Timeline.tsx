@@ -3,7 +3,8 @@
 // the Study tab.
 import { macroBy } from '../../lib/macroby.ts';
 import { shownLabel } from '../../lib/hidenumbers.ts';
-import { fmtDist, inDist } from '../../lib/units.ts';
+import { inDist } from '../../lib/units.ts';
+import { logDist } from '../../lib/cardiowords.ts';
 import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
@@ -13,8 +14,8 @@ import {
 } from 'react';
 import { fmtD, hm, today } from '../../../shared/model/dates.ts';
 import { LEAVE_ID, shiftMins, WORK_ID } from '../../../shared/model/work.ts';
-import { CLASS_ID, SLOTN } from '../../../shared/model/defaults.ts';
-import type { Block, Day, Slot } from '../../../shared/model/types.ts';
+import { CLASS_ID } from '../../../shared/model/defaults.ts';
+import type { Block, Day, DaySlot } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { logRoute } from '../../lib/mealweek.ts';
@@ -43,6 +44,7 @@ import { habitLabel, trackingOn, waitingOn } from '../../lib/dated.ts';
 import { blockStudied } from '../../lib/studyplans.ts';
 import { range } from '../../lib/studylog.ts';
 import { mealWhen } from '../../lib/mealtimes.ts';
+import { slotNameOn } from '../../lib/eats.ts';
 
 /** "Until 17:30", or the block's own words for when it is ("After work") when it has no start time. */
 const until = (b: { s?: string; e?: string; txt?: string }): string =>
@@ -491,7 +493,7 @@ export function Row({
               area="eat"
               sub={
                 x.done
-                  ? `${ft.kcal && trackingOn(d).kcal ? `${Math.round(ft.kcal)} kcal · ` : ''}${Math.round(ft.p)} g protein`
+                  ? `${ft.kcal && trackingOn(d).kcal ? `${Math.round(ft.kcal).toLocaleString('en-GB')} kcal · ` : ''}${Math.round(ft.p)} g protein`
                   : 'Not entered yet'
               }
             />
@@ -696,7 +698,7 @@ function planRow(x: Item, d: string, cls: string): ReactNode | undefined {
     return (
       <PlanRow
         at={when.at ?? ''}
-        label={SLOTN[x.slot]}
+        label={slotNameOn(x.slot, d)}
         {...(!x.done && d < today() ? { sub: 'Not logged' } : {})}
         area="eat"
         done={x.done}
@@ -742,7 +744,7 @@ const macrosFree = (m: { n: string; out?: boolean }): string => (m.out ? 'Eating
  * shuffle, and drawing it reads none of the stored pins, choices or the Meal suggestions switch (all kept as they were).
  */
 export function MealRow(p: {
-  slot: Slot;
+  slot: DaySlot;
   d: string;
   at?: string;
   /** Today's timeline (Phase L3): the part of the day ("Breakfast · morning") and, once had, the time it was had. */
@@ -754,7 +756,7 @@ export function MealRow(p: {
 }): ReactNode {
   const done = readDay(p.d).meals?.[p.slot],
     logged = done?.done ? { ...done } : null,
-    name = SLOTN[p.slot],
+    name = slotNameOn(p.slot, p.d),
     past = p.d < today(),
     // Calories as the day tracked them, not as the plan is now (I-int r3).
     kcal = trackingOn(p.d).kcal,
@@ -763,7 +765,7 @@ export function MealRow(p: {
     // Tracking macros (18 Dec): the day's totals, unless today is logged meal by meal.
     open = (): void =>
       openSheet(logRoute(cfg()) === 'mfp' && macroBy(p.d) === 'day' ? { k: 'mfp' } : { k: 'meal', slot: p.slot });
-  const when = p.part ? mealWhen(p.slot, logged ?? undefined) : null,
+  const when = p.part ? mealWhen(p.slot, logged ?? undefined, name) : null,
     at = when ? (when.at ?? '') : p.at;
   const sub = logged
     ? line(
@@ -774,7 +776,7 @@ export function MealRow(p: {
             ? 'no macros entered'
             : logged.nokcal
               ? `${logged.p} g protein${kcal ? ' · kcal not known' : ''}`
-              : `${kcal ? `${logged.kcal} kcal · ` : ''}${logged.p} g protein`,
+              : `${kcal ? `${logged.kcal.toLocaleString('en-GB')} kcal · ` : ''}${logged.p} g protein`,
       )
     : past
       ? when
@@ -798,8 +800,18 @@ export function MealRow(p: {
           <TickBox on={!!logged} />
           <span className="lbl">
             <span className="what">
-              {/* The meal's name (combined review, 14 Dec): no "· morning", no "not logged yet" on a row that is a tick. */}
-              {logged ? logged.n : when || p.aim ? name : `${name} · not logged${past ? '' : ' yet'}`}
+              {/* The meal's name (combined review, 14 Dec): no "· morning", no "not logged yet" on a row that is a tick;
+                  the empty tick says it, and screen readers hear it (readiness P21). */}
+              {logged ? (
+                logged.n
+              ) : when || p.aim ? (
+                name
+              ) : (
+                <>
+                  {name}
+                  <span className="sr"> · not logged{past ? '' : ' yet'}</span>
+                </>
+              )}
             </span>
             <Meta area="eat" sub={sub} />
           </span>
@@ -819,7 +831,7 @@ function SavedRow({ x, d }: { x: Item; d: string }): ReactNode {
       : x.k === 'extra'
         ? x.x.label
         : x.k === 'meal'
-          ? SLOTN[x.slot]
+          ? slotNameOn(x.slot, d)
           : x.k === 'mfp'
             ? 'The day’s totals'
             : x.k === 'cardio'
@@ -854,9 +866,9 @@ function cardioName(x: Extract<Item, { k: 'cardio' }>): string {
     ? 'Class'
     : { run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row', walk: 'Walk', other: 'Other' }[a];
 }
-/** What a cardio tick logged: "32 min · 5 km". */
+/** What a cardio tick logged: "32 min · 5 km" (a row in metres, review of cardio extras). */
 const cardioDone = (x: Extract<Item, { k: 'cardio' }>): string =>
-  line(x.log?.mins ? `${x.log.mins} min` : '', x.log?.km ? fmtDist(x.log.km) : '');
+  line(x.log?.mins ? `${x.log.mins} min` : '', x.log ? logDist(x.log) : '');
 
 /**
  * A cardio session (Phase L3, from the L4 cardio plan): a tick, as the owner decided (runs live in Strava), at its

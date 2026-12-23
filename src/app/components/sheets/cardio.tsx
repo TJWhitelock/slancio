@@ -12,6 +12,7 @@ import {
   type ExtraAct,
   isExtraAct,
   MAX_EXTRA_NAME,
+  MAX_ROUTE_NAME,
   removeExtra,
   removeFixed,
   setExtra,
@@ -24,14 +25,14 @@ import {
 import { dayFull, DN, fmtD, num, today } from '../../../shared/model/dates.ts';
 import { DayChip, DayChips } from '../DayChips.tsx';
 import * as A from '../../lib/actions.ts';
-import { readDay } from '../../lib/docs.ts';
+import { cfg, readDay } from '../../lib/docs.ts';
 import { cardioPlannedOn, exercisePlan, exercisePlanOn } from '../../lib/exercise.ts';
 import { holdScreen } from '../../lib/wake.ts';
 import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { placeDay } from '../../lib/planner.ts';
 import { ACT_WORDS, ownTitle, perWeekLabel, plannedTitle, sessionTitle } from '../../views/train/Cardio.tsx';
-import { easyLines, extraTitle, hardSteps, keyRunLine } from '../../lib/cardiowords.ts';
+import { easyLines, extraTitle, hardSteps, keyRunLine, logDist, rowSplit } from '../../lib/cardiowords.ts';
 import { gymPlannedOn } from '../../lib/plan.ts';
 import { ChoiceRows, Input, RadioGrid, RowBtn } from '../ui.tsx';
 import {
@@ -53,7 +54,6 @@ import { ratioOf, walksOn } from '../../../shared/model/goalplan.ts';
 import { DurationField, TimeField } from '../pickers.tsx';
 import { Gone } from './parts.tsx';
 import { SheetPage } from './frame.tsx';
-import { gatesNow, runsOffered } from '../../lib/health.ts';
 import { afterForCardio } from '../../../shared/content/stretch.ts';
 import { stretchSize } from '../../lib/stretch.ts';
 import { StretchStep } from './stretch.tsx';
@@ -91,9 +91,13 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     l = readDay(d).cardio?.find((x) => x.id === id),
     placed = placeDay(d).find((x) => x.key === `c${id}`),
     [mins, setMins] = useState(l?.mins != null ? String(l.mins) : ''),
-    seedKm = l?.km != null ? String(distIn(l.km)) : '',
+    // Review of cardio extras: a row by the metre, as the row goal (kept in km, so a day gone by reads the same).
+    seedKm = l?.km != null ? (l.act === 'row' ? String(Math.round(l.km * 1000)) : String(distIn(l.km))) : '',
     [km, setKm] = useState(seedKm),
     [at, setAt] = useState(l?.at ?? ''),
+    // Cardio extras (running list #30): a saved route's name, and a ride to work.
+    [route, setRoute] = useState(''),
+    [work, setWork] = useState(!!l?.work),
     // Running batch 1, item 6: one tap for "Done as planned"; the boxes for "Did part of it" or something else.
     extra = !planned && !l && /^x\d{1,2}$/.test(id),
     [part, setPart] = useState(!!l || extra || !planned),
@@ -131,7 +135,16 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     // Review of 6b: a ride says rides, a swim swims (a ride or swim plan's sessions); a class, or something not yet
     // said, sessions; a run as before.
     many = s.act === 'class' || (extra && !xact) ? 'sessions' : ACT_WORDS[s.act].many,
-    got = l ? [l.mins ? `${l.mins} min` : '', l.km ? fmtDist(l.km) : '', l.at ?? ''].filter(Boolean).join(' · ') : '';
+    got = l
+      ? [l.mins ? `${l.mins} min` : '', logDist(l), rowSplit(l) ?? '', l.work ? 'to work' : '', l.at ?? '']
+          .filter(Boolean)
+          .join(' · ')
+      : '',
+    // Cardio extras: saved routes on a run, ride or walk (rows and swims are by the metre), once it says what it was;
+    // "To work" on a ride that isn't a planned session (never planned, never traded for one).
+    onRoute = !['swim', 'row', 'class', 'other'].includes(s.act) && (!extra || !!xact),
+    routes = onRoute ? (cfg().settings.routes ?? []) : [],
+    toWork = s.act === 'cycle' && !planned;
   return (
     <SheetPage
       title={title}
@@ -151,12 +164,25 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
                   const m = optNum(mins),
                     // Typed in km or miles (Settings → Units, 16 Dec), kept in km.
                     // Unchanged, it keeps the km stored (no drift through miles and back; units review #2).
-                    k = km === seedKm && l?.km != null ? l.km : kmFrom(unitsNow().d, optNum(km));
+                    k =
+                      km === seedKm && l?.km != null
+                        ? l.km
+                        : s.act === 'row'
+                          ? optNum(km) == null
+                            ? null
+                            : (optNum(km) ?? 0) / 1000
+                          : kmFrom(unitsNow().d, optNum(km));
                   if ((mins.trim() && m == null) || (km.trim() && k == null)) {
                     fail('Enter numbers, or leave a box blank.');
                     return;
                   }
-                  A.logCardio(d, s, { mins: m, km: s.act === 'class' || s.act === 'other' ? null : k, at: at || null });
+                  A.logCardio(d, s, {
+                    mins: m,
+                    km: s.act === 'class' || s.act === 'other' ? null : k,
+                    at: at || null,
+                    work: toWork && work,
+                    route: onRoute && route.trim() ? route.trim() : null,
+                  });
                 },
               }
       }
@@ -243,9 +269,44 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
                   { v: 'class' as Activity, l: 'A class' },
                 ]}
                 value={xact}
-                onPick={setXact}
+                onPick={(a) => {
+                  // Metres and km don't carry over.
+                  if ((a === 'row') !== (xact === 'row')) setKm('');
+                  setXact(a);
+                }}
                 wrap
               />
+            </div>
+          ) : null}
+          {toWork ? (
+            <div className="chips tap workchip">
+              <button
+                type="button"
+                className={`chip${work ? ' on' : ''}`}
+                aria-pressed={work}
+                onClick={() => setWork(!work)}
+              >
+                {work ? <span aria-hidden="true">✓ </span> : null}
+                To work
+              </button>
+            </div>
+          ) : null}
+          {routes.length ? (
+            <div className="chips tap routechips" role="group" aria-label="Saved routes">
+              {routes.map((r) => (
+                <button
+                  key={r.n}
+                  type="button"
+                  className={`chip${route.trim().toLowerCase() === r.n.toLowerCase() ? ' on' : ''}`}
+                  aria-pressed={route.trim().toLowerCase() === r.n.toLowerCase()}
+                  onClick={() => {
+                    setRoute(r.n);
+                    setKm(String(distIn(r.km)));
+                  }}
+                >
+                  {`${r.n} · ${fmtDist(r.km)}`}
+                </button>
+              ))}
             </div>
           ) : null}
           <div className="grid2">
@@ -253,13 +314,16 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
             {s.act === 'class' || s.act === 'other' ? null : (
               <Input
                 type="number"
-                label={`Distance in ${distWord()} (optional)`}
+                label={`Distance in ${s.act === 'row' ? 'metres' : distWord()} (optional)`}
                 value={km}
                 onChange={setKm}
-                step="0.1"
+                step={s.act === 'row' ? '50' : '0.1'}
               />
             )}
           </div>
+          {onRoute ? (
+            <Input label="Route name (optional)" value={route} onChange={setRoute} max={MAX_ROUTE_NAME} />
+          ) : null}
           <TimeField label="When did you go?" value={at} onChange={setAt} optional />
           {!at && placed?.s ? <small>Planned for {placed.s}. Leave it blank to keep it there.</small> : null}
           <small>Saving ticks it off. Your {many} can stay in Strava: this is only for the plan's next steps.</small>
@@ -953,7 +1017,7 @@ function OwnSessionSheet({ id, onlyExtras = false }: { id: string | null; onlyEx
         onlyExtras={onlyExtras}
         taken={taken}
         pick={pick}
-        run={{ ...(p.runAns ? { ans: p.runAns } : {}), onLadder: !!p.rw, noRun: !runsOffered(gatesNow(), !!p.goal) }}
+        run={{ ...(p.runAns ? { ans: p.runAns } : {}), onLadder: !!p.rw, noRun: !!p.goal }}
       />
       {curX ? (
         <button
@@ -961,7 +1025,7 @@ function OwnSessionSheet({ id, onlyExtras = false }: { id: string | null; onlyEx
           className="btn text bad self-start"
           onClick={() => {
             const next = removeExtra(p, curX.id);
-            if (next) A.saveCardioPlan(next, 'Session removed');
+            if (next) A.saveCardioPlan(next, 'Session removed', true);
             else closeSheet();
           }}
         >
@@ -974,7 +1038,7 @@ function OwnSessionSheet({ id, onlyExtras = false }: { id: string | null; onlyEx
           className="btn text bad self-start"
           onClick={() => {
             const next = removeFixed(p, cur.id);
-            if (next) A.saveCardioPlan({ ...next, perWeek: Math.max(1, next.fixed.length) }, 'Session removed');
+            if (next) A.saveCardioPlan({ ...next, perWeek: Math.max(1, next.fixed.length) }, 'Session removed', true);
             else closeSheet();
           }}
         >
@@ -1088,7 +1152,7 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
           className="btn text bad self-start"
           onClick={() => {
             const next = removeFixed(p, cur.id);
-            if (next) A.saveCardioPlan(next, 'Fixed session removed');
+            if (next) A.saveCardioPlan(next, 'Fixed session removed', true);
             else closeSheet();
           }}
         >
@@ -1120,8 +1184,7 @@ export function CardioActsSheet(): ReactNode {
       }}
     >
       <div className="list">
-        {/* Health answers (review): no Run 6 to 12 weeks after the birth. */}
-        {SPORTS.filter((a) => !(a === 'run' && gatesNow().noRun)).map((a) => {
+        {SPORTS.map((a) => {
           const on = acts.includes(a);
           return (
             <button

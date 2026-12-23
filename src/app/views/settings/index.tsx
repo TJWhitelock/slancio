@@ -36,9 +36,6 @@ import { Look } from './look.tsx';
 import { Track, WeighIns } from './track.tsx';
 import { Data } from './data.tsx';
 import { Privacy } from './privacy.tsx';
-import { HealthAnswers } from './health.tsx';
-import { healthGiven } from '../../../shared/model/healthanswers.ts';
-import * as HW from '../../lib/healthwords.ts';
 import { Notify } from './notify.tsx';
 import { Guide } from './guide.tsx';
 import { RecipePage } from '../Recipe.tsx';
@@ -70,15 +67,16 @@ function PageRow(p: { k: string; icon: ReactNode; value?: string; title?: string
       lead={<Tile>{icon}</Tile>}
       value={value || undefined}
       chevron
+      className="hub"
       opener={p.opener ?? `page-${k}`}
       onClick={() => go('more', k)}
     />
   );
 }
 /** A value to read, not to change: no button, no chevron. */
-function InfoRow(p: { title: string; icon: ReactNode; value: string }): ReactNode {
+function InfoRow(p: { title: string; icon: ReactNode; value: string; id?: string }): ReactNode {
   return (
-    <div className="row rowb info">
+    <div className="row rowb info" id={p.id}>
       <span className="lead">
         <Tile>{p.icon}</Tile>
       </span>
@@ -89,7 +87,26 @@ function InfoRow(p: { title: string; icon: ReactNode; value: string }): ReactNod
     </div>
   );
 }
-/** A switch in place, with its icon. */
+/** Your name, Sex or Born: a value to read once set; until then a row that opens its one-value sheet. */
+function OnceRow(p: { title: string; k: 'name' | 'sex' | 'born'; value: string }): ReactNode {
+  // Its id: where the focus goes once its sheet's Save makes it a value to read.
+  if (p.value) return <InfoRow title={p.title} icon={<User />} value={p.value} id={`st-${p.k}-row`} />;
+  return (
+    <RowBtn
+      title={p.title}
+      lead={
+        <Tile>
+          <User />
+        </Tile>
+      }
+      value="Not set"
+      chevron
+      haspopup
+      opener={`st-${p.k}`}
+      onClick={() => openSheet({ k: 'setting', key: p.k })}
+    />
+  );
+}
 
 /** The rows' values: short, and only what is true now. */
 function values(): Record<string, string> {
@@ -163,12 +180,11 @@ function Hub(): ReactNode {
         />
       </Group>
       <Group id="st-data" title="Your data">
-        {/* Set once in About you and shown here only (owner, 16 Dec): they can't be changed. */}
-        <InfoRow title="Your name" icon={<User />} value={fullName(cfg(), social.me?.name) || 'Not set'} />
-        <InfoRow title="Sex" icon={<User />} value={c.settings.sex ? SEX_NAMES[c.settings.sex] : 'Not set'} />
-        <InfoRow title="Born" icon={<User />} value={c.settings.born ? bornText(c.settings.born) : 'Not set'} />
-        {/* Health answers (20 Dec): only whether they were given, never what they are. */}
-        <PageRow k="health" icon={<Shield />} value={healthGiven(c.settings.health) ? HW.GIVEN : HW.NOT_GIVEN} />
+        {/* Set once in About you and shown here only (owner, 16 Dec): they can't be changed. A plan made before About
+            asked them sets each once here (readiness R2), then it is a value to read. */}
+        <OnceRow title="Your name" k="name" value={fullName(cfg(), social.me?.name)} />
+        <OnceRow title="Sex" k="sex" value={c.settings.sex ? SEX_NAMES[c.settings.sex] : ''} />
+        <OnceRow title="Born" k="born" value={c.settings.born ? bornText(c.settings.born) : ''} />
         {/* Delete all my data lives in Export and delete only (14 Dec: one home each). */}
         <PageRow k="data" icon={<Download />} />
         <PageRow k="privacy" icon={<Shield />} />
@@ -216,8 +232,6 @@ export function More(): ReactNode {
       return <Data />;
     case 'privacy':
       return <Privacy />;
-    case 'health':
-      return <HealthAnswers />;
     // Only when the plan has one (its row shows only then): reached by its address without one, the hub (combined
     // review, 14 Dec: never an empty page).
     case 'guide':

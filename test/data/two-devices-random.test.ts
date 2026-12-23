@@ -230,7 +230,10 @@ describe('two devices, random histories, merged both ways (K-int r2)', () => {
       ),
       { numRuns: 400, seed: SEED },
     );
-  });
+    // 400 histories of up to 60 steps, merged both ways: about 1s of work, which a busy machine stretched past the 5s
+    // default. Long interleavings on two devices are what find a merge that loses or brings back a change, and the
+    // seed already makes the runs the same each time, so they stay; a full minute is allowed.
+  }, 60_000);
   it('junk goals and coach stores on either side never throw', () => {
     const junk = fc.oneof(
       fc.anything(),

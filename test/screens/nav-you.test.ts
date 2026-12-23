@@ -64,9 +64,9 @@ describe('addresses: You is a tab', () => {
   });
   it('opens every old address of You on the tab', () => {
     for (const h of ['#progress', '#more/you']) expect(parseHash(h), h).toEqual({ ...youAt, you: 'progress' });
-    // The Logbook went (14 Dec): its old addresses open Progress.
+    // The Logbook went (14 Dec): its old addresses open History, which took its place (readiness P13).
     for (const h of ['#progress/logbook', '#more/logbook', '#you/logbook'])
-      expect(parseHash(h), h).toEqual({ ...youAt, you: 'progress' });
+      expect(parseHash(h), h).toEqual({ ...youAt, you: 'activity' });
     // You's pages are still pages, at their own addresses.
     for (const p of ['week', 'trends', 'body']) {
       expect(parseHash(`#you/${p}`), p).toEqual({ settings: true, morePage: p });

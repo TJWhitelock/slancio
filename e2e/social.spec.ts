@@ -5,7 +5,7 @@
 // Made-up people only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { openFriendsSettings } from './shell.ts';
+import { said, openFriendsSettings } from './shell.ts';
 
 /** Signs in as `user` (letters only, @example.com) on a phone with the test plan, its Slancio name set to `name`. */
 async function open(
@@ -40,9 +40,9 @@ async function chooseHandle(page: Page, handle: string, name: string): Promise<v
     .getByRole('button', { name: /^(Friends|Search people)/ })
     .click();
   await expect(page).toHaveURL(/#friends$/);
-  await expect(sheet(page).getByRole('heading', { name: 'Choose your handle' })).toBeVisible();
+  await expect(sheet(page).getByRole('heading', { name: 'Choose your username' })).toBeVisible();
   await expect(sheet(page)).toContainText(`Shown as ${name}`);
-  await sheet(page).getByRole('textbox', { name: 'Handle' }).fill(handle);
+  await sheet(page).getByRole('textbox', { name: 'Username' }).fill(handle);
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
   // Friends has no profile header since 17 Dec: its Following tab shows once the handle is saved.
@@ -66,24 +66,23 @@ async function toFriends(page: Page): Promise<void> {
     .click();
   await expect(page).toHaveURL(/#friends$/);
   // Friends with a handle (its search), or the first time (choosing a handle).
-  const tabs = app(page).getByRole('searchbox', { name: 'Search by name or @handle' });
-  await expect(tabs.or(sheet(page).getByRole('heading', { name: 'Choose your handle' }))).toBeVisible();
+  const tabs = app(page).getByRole('searchbox', { name: 'Search by name or username' });
+  await expect(tabs.or(sheet(page).getByRole('heading', { name: 'Choose your username' }))).toBeVisible();
   if (await tabs.isVisible()) await toPeople(page);
 }
 /** Friends shows the people (layout D: no Feed | People tabs; the feed is on Home). */
 async function toPeople(page: Page): Promise<void> {
-  await expect(app(page).getByRole('searchbox', { name: 'Search by name or @handle' })).toBeVisible();
+  await expect(app(page).getByRole('searchbox', { name: 'Search by name or username' })).toBeVisible();
 }
 /** Friends' search box (Find people's page went, 14 Dec), and a search. */
 async function search(page: Page, q: string): Promise<void> {
   if (!/#friends$/.test(page.url())) await toFriends(page);
   await expect(page).toHaveURL(/#friends$/);
   // Cleared first, so the same search again looks again.
-  const box = app(page).getByRole('searchbox', { name: 'Search by name or @handle' });
+  const box = app(page).getByRole('searchbox', { name: 'Search by name or username' });
   await box.fill('');
   await box.fill(q);
 }
-const toast = (page: Page) => page.locator('#toast');
 
 test('choose handles, find each other, ask, cancel, ask again, the dot, approve, a profile, unfollow', {
   tag: '@smoke',
@@ -109,7 +108,7 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   await search(a, 's');
   await expect(app(a).getByText('Type at least two characters')).toBeVisible();
   await search(a, 'sam@example.com');
-  await expect(app(a).getByText('Search by name or @handle, not email')).toBeVisible();
+  await expect(app(a).getByText('Search by name or username, not email')).toBeVisible();
   await a.waitForTimeout(600);
   expect(searched).toEqual([]);
   await search(a, '@SA_S');
@@ -167,7 +166,7 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   await toFollowers(b);
   await expect(app(b).getByRole('heading', { name: 'Requests' })).toBeVisible();
   await app(b).getByRole('button', { name: 'Approve Alex' }).click();
-  await expect(toast(b)).toContainText('Alex now follows you');
+  await expect(said(b)).toContainText('Alex now follows you');
   await expect(followers(b, 1)).toBeVisible();
   await expect(app(b).getByRole('heading', { name: 'Requests' })).toHaveCount(0);
   await app(b).getByRole('button', { name: 'Back to Feed' }).click();
@@ -180,7 +179,7 @@ test('choose handles, find each other, ask, cancel, ask again, the dot, approve,
   await expect(following(a, 1)).toBeVisible();
   await app(a).getByRole('button', { name: 'More for Sam' }).click();
   await sheet(a).getByRole('button', { name: 'Unfollow' }).click();
-  await expect(toast(a)).toContainText('You no longer follow Sam');
+  await expect(said(a)).toContainText('You no longer follow Sam');
   await expect(following(a, 0)).toBeVisible();
   await expect(app(a).getByText('You don’t follow anyone yet.', { exact: false })).toBeVisible();
   // No email address anywhere on either screen.
@@ -219,7 +218,7 @@ test('remove a follower, block (they aren’t told and can’t find you), and un
     .getByRole('button', { name: /^Remove follower/ })
     .click();
   expect((await removing).postDataJSON()).toEqual({ handle: 'sc_jo', since: expect.any(Number) });
-  await expect(toast(c)).toContainText('Jo no longer follows you');
+  await expect(said(c)).toContainText('Jo no longer follows you');
   await expect(followers(c, 0)).toBeVisible();
   await toFriends(d);
   await expect(following(d, 0)).toBeVisible();
@@ -231,7 +230,7 @@ test('remove a follower, block (they aren’t told and can’t find you), and un
     .getByRole('button', { name: /^Block/ })
     .click();
   expect((await blocking).postDataJSON()).toEqual({ handle: 'sc_jo', since: expect.any(Number) });
-  await expect(toast(c)).toContainText('Blocked Jo');
+  await expect(said(c)).toContainText('Blocked Jo');
   await expect(followers(c, 0)).toBeVisible();
   // Jo isn't told: Kim simply can't be found any more.
   await toFriends(d);
@@ -244,7 +243,7 @@ test('remove a follower, block (they aren’t told and can’t find you), and un
   await openFriendsSettings(c);
   await expect(sheet(c).getByRole('heading', { name: 'Blocked' })).toBeVisible();
   await sheet(c).getByRole('button', { name: 'Unblock Jo' }).click();
-  await expect(toast(c)).toContainText('Unblocked Jo');
+  await expect(said(c)).toContainText('Unblocked Jo');
   await expect(sheet(c).getByRole('heading', { name: 'Blocked' })).toHaveCount(0);
   await search(d, 'sc_k');
   await expect(d.getByRole('button', { name: 'Request to follow Kim' })).toBeVisible();
@@ -273,10 +272,10 @@ test('everyone can be found: What I share has no search switch, and a new person
   // The handle can be changed from Friends settings.
   await openFriendsSettings(f);
   await sheet(f)
-    .getByRole('button', { name: /^Handle and name/ })
+    .getByRole('button', { name: /^Username and name/ })
     .click();
-  await expect(sheet(f).getByRole('heading', { name: 'Your handle' })).toBeVisible();
-  await sheet(f).getByRole('textbox', { name: 'Handle' }).fill('se_samuel');
+  await expect(sheet(f).getByRole('heading', { name: 'Your username' })).toBeVisible();
+  await sheet(f).getByRole('textbox', { name: 'Username' }).fill('se_samuel');
   await sheet(f).getByRole('button', { name: 'Save' }).click();
   await expect(app(f).getByText('@se_samuel', { exact: true })).toBeVisible();
 });
@@ -293,22 +292,22 @@ test('at 320px in dark: the handle sheet says what is wrong inline, everything f
   await g.goto('/#feed');
   await bar(g).getByRole('button', { name: 'Friends', exact: true }).click();
   const s = sheet(g);
-  await expect(s.getByRole('heading', { name: 'Choose your handle' })).toBeVisible();
+  await expect(s.getByRole('heading', { name: 'Choose your username' })).toBeVisible();
   await expect(s).toContainText('Shown as Practice Exam');
   for (const [typed, said] of [
     ['ab', 'Use at least three characters'],
     ['9lives', 'Start with a letter'],
-    ['admin', 'That handle is reserved'],
-    ['sg_taken', 'That handle is taken'],
+    ['admin', 'That username is reserved'],
+    ['sg_taken', 'That username is taken'],
   ] as const) {
-    await s.getByRole('textbox', { name: 'Handle' }).fill(typed);
+    await s.getByRole('textbox', { name: 'Username' }).fill(typed);
     await s.getByRole('button', { name: 'Save' }).click();
     await expect(s.getByRole('alert')).toHaveText(said);
-    await expect(s.getByRole('textbox', { name: 'Handle' })).toHaveAttribute('aria-invalid', 'true');
+    await expect(s.getByRole('textbox', { name: 'Username' })).toHaveAttribute('aria-invalid', 'true');
   }
   // Capitals and a leading @ are put right as typed.
-  await s.getByRole('textbox', { name: 'Handle' }).fill('@SG_Exam');
-  await expect(s.getByRole('textbox', { name: 'Handle' })).toHaveValue('sg_exam');
+  await s.getByRole('textbox', { name: 'Username' }).fill('@SG_Exam');
+  await expect(s.getByRole('textbox', { name: 'Username' })).toHaveValue('sg_exam');
   await s.getByRole('button', { name: 'Save' }).click();
   await expect(s).toHaveCount(0);
   await search(g, 'sg_t');

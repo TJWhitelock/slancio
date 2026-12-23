@@ -3,7 +3,20 @@
 // The first change stores the plans: until then they are worked out from the old single target and exam.
 import { iso, today as todayNow, uid } from '../../../shared/model/dates.ts';
 import {
+  MAX_TOPIC,
+  MAX_TOPICS,
+  cleanPapers,
+  isStudyType,
+  MAX_PAPER_NAME,
+  MAX_SCORE,
+  MAX_PAPERS_A_DAY,
+  type Paper,
+  type StudyType,
+  cleanPace,
   cleanStudyPlans,
+  type ExamPace,
+  type ExamPaces,
+  MAX_EXAM_HOURS,
   DEFAULT_PLAN_NAME,
   freeShade,
   MAX_DAY_MIN,
@@ -125,6 +138,9 @@ export function removePlan(id: string, t = todayNow()): Outcome {
   if (!plans.some((p) => p.id === id)) return refuse('That plan has gone');
   // A paused plan removed is no longer paused (validate.ts keeps only stored plans' ids).
   if (cfg().settings.pausedPlans?.includes(id)) setPaused(id, false, t);
+  // Its exams' hours needed and extra time, and its topics, go with it.
+  for (const e of plans.find((p) => p.id === id)?.exams ?? []) setExamPace(id, e.id, {});
+  setTopics(id, []);
   return savePlans(
     plans.filter((p) => p.id !== id),
     t,
@@ -180,8 +196,15 @@ export function setStudyMonth(id: string, month: number | null, t = todayNow()):
   save('cfg');
   return done;
 }
-/** Adds an exam to a plan, or changes one (`examId`). The name may be empty: the exam is then shown by the plan's. */
-export function saveExam(planId: string, name: string, rawDate: string, examId?: string, t = todayNow()): Outcome {
+/** Adds an exam to a plan, or changes one (`examId`). The name may be empty: the exam is then shown by the plan's.
+ *  Returns the exam's id with the outcome. */
+export function saveExam(
+  planId: string,
+  name: string,
+  rawDate: string,
+  examId?: string,
+  t = todayNow(),
+): Outcome & { id?: string } {
   const plans = current(),
     p = plans.find((x) => x.id === planId),
     date = cleanDate(rawDate);
@@ -194,13 +217,44 @@ export function saveExam(planId: string, name: string, rawDate: string, examId?:
   if (i >= 0) p.exams[i] = e;
   else p.exams.push(e);
   p.exams.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  return savePlans(plans, t);
+  const o = savePlans(plans, t);
+  return o.ok ? { ...o, id: e.id } : o;
+}
+/** What is wrong with an exam's hours needed, checked before anything is saved; null when nothing. */
+export const paceProblem = (pace: ExamPace): Outcome | null =>
+  pace.h != null && Number.isFinite(pace.h) && Math.round(pace.h) > MAX_EXAM_HOURS
+    ? refuse(`Enter up to ${MAX_EXAM_HOURS} hours`)
+    : null;
+/**
+ * An exam's hours needed and "Plan with extra time" (study round two): `pace.h` absent or under 1 is "Not sure", and
+ * clears both. Not dated (only today's pace sentence reads them), so no plan figure and no day gone by changes.
+ */
+export function setExamPace(planId: string, examId: string, pace: ExamPace, t = todayNow()): Outcome {
+  const bad = paceProblem(pace);
+  if (bad) return bad;
+  const s = cfg().settings,
+    all = JSON.parse(JSON.stringify(s.examPace ?? {})) as ExamPaces,
+    one = { ...(all[planId] ?? {}) },
+    was = one[examId],
+    clean = cleanPace({ ...pace, on: undefined });
+  // The same figures keep the day they were set; new ones are from today (review: study since then is taken off).
+  if (clean) one[examId] = { ...clean, on: was && was.h === clean.h && was.x === clean.x && was.on ? was.on : t };
+  else delete one[examId];
+  if (Object.keys(one).length) all[planId] = one;
+  else delete all[planId];
+  if (JSON.stringify(all) === JSON.stringify(s.examPace ?? {})) return done;
+  if (Object.keys(all).length) s.examPace = all;
+  else delete s.examPace;
+  save('cfg');
+  return done;
 }
 export function removeExam(planId: string, examId: string, t = todayNow()): Outcome {
   const plans = current(),
     p = plans.find((x) => x.id === planId);
   if (!p?.exams.some((e) => e.id === examId)) return refuse('That exam has gone');
   p.exams = p.exams.filter((e) => e.id !== examId);
+  // Its hours needed and extra time go with it.
+  setExamPace(planId, examId, {});
   return savePlans(plans, t);
 }
 /** The study timer's 25/5 mode, remembered for the next session (not dated: it changes no figure). */
@@ -209,6 +263,23 @@ export function setPom(on: boolean): void {
   if (!!s.pom === on) return;
   if (on) s.pom = true;
   else delete s.pom;
+  save('cfg');
+}
+
+/** The timer's preset with breaks (study round two): 15, 25 or 45 minutes of study; 25, the default, is not stored. */
+export function setPomLen(len: 15 | 25 | 45): void {
+  const s = cfg().settings;
+  if ((s.pomLen ?? 25) === len) return;
+  if (len === 25) delete s.pomLen;
+  else s.pomLen = len;
+  save('cfg');
+}
+/** "Hide the clock" on the running timer, remembered (not dated). */
+export function setHideClock(on: boolean): void {
+  const s = cfg().settings;
+  if (!!s.hideClock === on) return;
+  if (on) s.hideClock = true;
+  else delete s.hideClock;
   save('cfg');
 }
 
@@ -248,6 +319,8 @@ export function logStudy(
   p?: string,
   sub?: string,
   nowMs: number = Date.now(),
+  /** Study round two: what kind of study it was, and its plan's topic. */
+  tags: SessionTags = {},
 ): Outcome {
   if (!Number.isFinite(m) || m < 1 || m > 1440) return refuse('Enter between 1 minute and 24 hours.');
   const s = cleanTime(start);
@@ -260,5 +333,90 @@ export function logStudy(
   if (p && plansOn(day).some((x) => x.id === p)) ses.p = p;
   const sb = cleanText(sub ?? '', 40).trim();
   if (sb) ses.sub = sb;
+  if (isStudyType(tags.ty)) ses.ty = tags.ty;
+  const tp = cleanText(tags.tp ?? '', MAX_TOPIC).trim();
+  if (tp) ses.tp = tp;
   return logSession(day, ses) ? done : refuse('That day is full. Remove something added to it first.');
+}
+
+/* ----- practice papers (study round two, AR 45) ----- */
+export interface PaperForm {
+  n: string;
+  /** The day it was done, YYYY-MM-DD: not after today. */
+  d: string;
+  sc?: string;
+}
+/**
+ * Logs a practice paper on the day it was done, or changes one (`was`: where it is now, by day and id). Moved to
+ * another day, it leaves the first. A plain log: a name, a date and a score as written; nothing reads it but the list.
+ */
+export function savePaper(f: PaperForm, was?: { day: string; id: string }, t = todayNow()): Outcome {
+  const n = cleanText(f.n, MAX_PAPER_NAME).trim(),
+    sc = cleanText(f.sc ?? '', MAX_SCORE).trim(),
+    d = cleanDate(f.d);
+  if (!n) return refuse('Give the paper a name');
+  if (!d) return refuse('Pick a date');
+  if (d > t) return refuse('A paper can be logged once it is done');
+  const old = was ? (readDay(was.day).pp ?? []).find((x) => x.id === was.id) : undefined;
+  if (was && !old) return refuse('That paper has gone');
+  const id = old?.id ?? uid(),
+    paper: Paper = sc ? { id, n, sc } : { id, n },
+    here = (readDay(d).pp ?? []).filter((x) => x.id !== id);
+  if (!old || was?.day !== d) {
+    if (here.length >= MAX_PAPERS_A_DAY) return refuse(`Up to ${MAX_PAPERS_A_DAY} papers a day`);
+    if (was) dropPaper(was.day, id);
+    editDay(d).pp = cleanPapers([...here, paper]);
+  } else editDay(d).pp = (readDay(d).pp ?? []).map((x) => (x.id === id ? paper : x));
+  saveDay(d);
+  return done;
+}
+function dropPaper(day: string, id: string): void {
+  const left = (readDay(day).pp ?? []).filter((x) => x.id !== id),
+    r = editDay(day);
+  if (left.length) r.pp = left;
+  else delete r.pp;
+  saveDay(day);
+}
+/** Removes a practice paper from its day. */
+export function removePaper(day: string, id: string): Outcome {
+  if (!(readDay(day).pp ?? []).some((x) => x.id === id)) return refuse('That paper has gone');
+  dropPaper(day, id);
+  return done;
+}
+
+/* ----- topics (study round two, AR 44) ----- */
+/** What a session may say about itself: its kind and its plan's topic. */
+export interface SessionTags {
+  ty?: StudyType;
+  tp?: string;
+}
+/** A plan's topics as they are. */
+export const topicsOf = (planId: string): string[] => cfg().settings.topics?.[planId] ?? [];
+function setTopics(planId: string, list: string[]): void {
+  const s = cfg().settings,
+    all = { ...(s.topics ?? {}) };
+  if (!list.length && !(planId in all)) return;
+  if (list.length) all[planId] = list;
+  else delete all[planId];
+  if (Object.keys(all).length) s.topics = all;
+  else delete s.topics;
+  save('cfg');
+}
+/** Adds a topic to a plan (not dated: sessions logged keep the topic they named). */
+export function addTopic(planId: string, raw: string): Outcome {
+  if (!current().some((p) => p.id === planId)) return refuse('That plan has gone');
+  const n = cleanText(raw, MAX_TOPIC).trim(),
+    list = topicsOf(planId);
+  if (!n) return refuse('Give the topic a name');
+  if (list.some((x) => x.toLowerCase() === n.toLowerCase())) return refuse('That topic is there already');
+  if (list.length >= MAX_TOPICS) return refuse(`Up to ${MAX_TOPICS} topics a plan`);
+  setTopics(planId, [...list, n]);
+  return done;
+}
+/** Takes a topic off a plan. Sessions logged on it keep its name. */
+export function removeTopic(planId: string, name: string): void {
+  setTopics(
+    planId,
+    topicsOf(planId).filter((x) => x !== name),
+  );
 }

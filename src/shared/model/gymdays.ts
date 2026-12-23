@@ -499,7 +499,7 @@ export function moveFor(
  *  lays them out (the same days every week; race week aside, when leg lifts are left out anyway). */
 export function goalKeyDays(g: Goal): KeyDay[] {
   // 6b: a ride or swim plan's key sessions by their own name ("long ride").
-  const noun = { run: 'run', cycle: 'ride', swim: 'swim' }[goalAct(g.dist)],
+  const noun = { run: 'run', cycle: 'ride', swim: 'swim', row: 'row' }[goalAct(g.dist)],
     weeks = buildGoal(g).weeks,
     w = weeks.find((x) => x.hard) ?? weeks.find((x) => x.kind === 'build') ?? weeks[0];
   if (!w) return [];

@@ -132,12 +132,12 @@ const input = (c: Cfg, days: Record<string, Day>, today: string, o: Partial<Coac
   ...o,
 });
 describe('the coach judges past sessions by the exam they had (r2 #4)', () => {
-  // Part A on D(20); moved on D(25) to Part B on D(60). Sessions at 80 kg, flat: three of them in A's fortnight.
+  // Part A on D(20); moved on D(25) to Part B on D(60). Sessions at 80 kg, flat: four of them in A's fortnight.
   const A_EXAM = D(20),
     B_EXAM = D(60),
     moved = D(25);
   const flat = log(
-    [1, 8, 15, 18, 22, 25].map((n): [string, Record<string, SetLog[]>] => [D(n), { squat: sets(80, 8, 8, 8) }]),
+    [1, 4, 8, 11, 15, 18, 22, 25].map((n): [string, Record<string, SetLog[]>] => [D(n), { squat: sets(80, 8, 8, 8) }]),
   );
   const dated = (d: string) => ({ exam: d < moved ? A_EXAM : B_EXAM, taper: true, train: true });
   it('sessions eased for an exam since moved stay out of a stall, and the exam taken is a break', () => {

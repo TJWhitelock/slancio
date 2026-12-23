@@ -18,6 +18,8 @@ import {
   toastUndo,
   toastAct,
   runToastAct,
+  saidMsg,
+  saidN,
   sheetKey,
   ui,
 } from '../lib/ui.ts';
@@ -187,6 +189,21 @@ function aboveSheet(toast: HTMLElement | null): CSSProperties | undefined {
   return { bottom: `${window.innerHeight - top + 8}px` };
 }
 
+/**
+ * How far to lift the toast, off a sheet, so it doesn't cover the screen's main button (`data-main`, as Back to Today
+ * on Workout done; final walkthrough N1): just above the button while the button is where the toast would sit, else 0.
+ * `lift`: the lift now, to work out where the toast sits without it.
+ */
+function clearMain(toast: HTMLElement | null, lift: number): number {
+  const main = document.querySelector<HTMLElement>('#app [data-main]');
+  if (!toast || !main) return 0;
+  // Layout boxes, not the slide-in's transform.
+  const bottom = toast.offsetTop + toast.offsetHeight + lift,
+    top = bottom - toast.offsetHeight,
+    b = main.getBoundingClientRect();
+  return b.top < bottom && b.bottom > top ? Math.ceil(bottom - b.top + 8) : 0;
+}
+
 /** Focus from the keyboard (Tab), not the focus a tap leaves behind. Older Safari lacks :focus-visible: count it. */
 function keyFocus(el: Element): boolean {
   try {
@@ -200,7 +217,9 @@ export function Toast(): ReactNode {
   const ref = useRef<HTMLDivElement>(null),
     // The last message, kept on screen while it fades out.
     [last, setLast] = useState(''),
-    [pos, setPos] = useState<CSSProperties | undefined>(undefined);
+    [pos, setPos] = useState<CSSProperties | undefined>(undefined),
+    [lift, setLift] = useState(0),
+    lifted = useRef(0);
   // Which sheet is open: a sheet that opens from another (Edit exercise's "How to do it") brings a new header.
   const sheet = ui.sheet ? sheetKey(ui.sheet) : '',
     now = toastMsg,
@@ -249,6 +268,21 @@ export function Toast(): ReactNode {
       window.removeEventListener(KEYBOARD_MOVED, place);
     };
   }, [sheet, msg]);
+  // Off a sheet, clear of the screen's main button, again as the page scrolls or the screen changes size.
+  useLayoutEffect(() => {
+    const place = (): void => {
+      lifted.current = sheet || !msg ? 0 : clearMain(ref.current, lifted.current);
+      setLift(lifted.current);
+    };
+    place();
+    if (sheet || !msg) return undefined;
+    window.addEventListener('scroll', place, { passive: true });
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place);
+      window.removeEventListener('resize', place);
+    };
+  }, [sheet, msg]);
   // Ctrl+Z (Cmd+Z on a Mac) runs the Undo on show, from anywhere; not inside a box being typed in, where it undoes
   // the typing.
   const can = !!(now && toastUndo);
@@ -264,52 +298,59 @@ export function Toast(): ReactNode {
     return () => document.removeEventListener('keydown', onKey);
   }, [can]);
   return (
-    <div
-      id="toast"
-      ref={ref}
-      className={toastMsg ? 'on' : out ? 'out' : ''}
-      role="status"
-      style={pos}
-      // Only a mouse holds it: a finger sends no "left", so a tap would hold it for good. Keyboard focus holds it
-      // too, but not the focus a tap leaves behind.
-      onPointerEnter={(e) => {
-        if (e.pointerType === 'mouse') holdToast(true, 'pointer');
-      }}
-      onPointerLeave={(e) => {
-        if (e.pointerType === 'mouse') holdToast(false, 'pointer');
-      }}
-      onFocus={(e) => {
-        focused.current = true;
-        if (keyFocus(e.target)) holdToast(true, 'focus');
-      }}
-      onBlur={() => {
-        focused.current = false;
-        holdToast(false, 'focus');
-      }}
-      // A tap or click on the message itself closes it; Undo does its own thing.
-      onClick={(e) => {
-        if (!(e.target as Element).closest('button')) closeToast();
-      }}
-      // From the keyboard, Escape closes it (with its Undo focused).
-      // Only the message closes: the sheet behind it, if one is open, stays.
-      onKeyDown={(e) => {
-        if (e.key !== 'Escape') return;
-        e.stopPropagation();
-        e.preventDefault();
-        closeToast();
-      }}
-    >
-      {msg ? <span>{msg}</span> : null}
-      {toastMsg && toastUndo ? (
-        <button type="button" onClick={runUndo} aria-keyshortcuts="Control+Z Meta+Z">
-          Undo
-        </button>
-      ) : null}
-      {toastMsg && toastAct ? (
-        <button type="button" onClick={runToastAct}>
-          {toastAct.label}
-        </button>
-      ) : null}
-    </div>
+    <>
+      {/* What is read out only (toast plan, 22 Dec): a change that is there on screen shows no message, and a screen
+          reader still hears its words. A new node for each, so the same words said again are read out again. */}
+      <div id="said" className="sr" role="status">
+        {saidMsg ? <span key={saidN}>{saidMsg}</span> : null}
+      </div>
+      <div
+        id="toast"
+        ref={ref}
+        className={toastMsg ? 'on' : out ? 'out' : ''}
+        role="status"
+        style={lift ? { ...pos, marginBottom: lift } : pos}
+        // Only a mouse holds it: a finger sends no "left", so a tap would hold it for good. Keyboard focus holds it
+        // too, but not the focus a tap leaves behind.
+        onPointerEnter={(e) => {
+          if (e.pointerType === 'mouse') holdToast(true, 'pointer');
+        }}
+        onPointerLeave={(e) => {
+          if (e.pointerType === 'mouse') holdToast(false, 'pointer');
+        }}
+        onFocus={(e) => {
+          focused.current = true;
+          if (keyFocus(e.target)) holdToast(true, 'focus');
+        }}
+        onBlur={() => {
+          focused.current = false;
+          holdToast(false, 'focus');
+        }}
+        // A tap or click on the message itself closes it; Undo does its own thing.
+        onClick={(e) => {
+          if (!(e.target as Element).closest('button')) closeToast();
+        }}
+        // From the keyboard, Escape closes it (with its Undo focused).
+        // Only the message closes: the sheet behind it, if one is open, stays.
+        onKeyDown={(e) => {
+          if (e.key !== 'Escape') return;
+          e.stopPropagation();
+          e.preventDefault();
+          closeToast();
+        }}
+      >
+        {msg ? <span>{msg}</span> : null}
+        {toastMsg && toastUndo ? (
+          <button type="button" onClick={runUndo} aria-keyshortcuts="Control+Z Meta+Z">
+            Undo
+          </button>
+        ) : null}
+        {toastMsg && toastAct ? (
+          <button type="button" onClick={runToastAct}>
+            {toastAct.label}
+          </button>
+        ) : null}
+      </div>
+    </>
   );
 }

@@ -5,7 +5,6 @@ import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setUi } from '../../src/app/lib/ui.ts';
-import { paceText } from '../../src/app/lib/studyview.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { useDocs } from '../fixtures.ts';
 
@@ -55,12 +54,6 @@ describe('Study (14 Dec)', () => {
     settled();
     const t = text(html('Study'));
     expect(t).toMatch(/Recent Tue 15 Dec 45 min Mon 14 Dec 1 h( 00)? Mon 7 Dec 30 min/);
-  });
-  it('an exam says its pace at the last four weeks’ rate', () => {
-    settled();
-    expect(paceText(28, DAY)).toBe('on pace for 2 h more');
-    useDocs({}, () => {});
-    expect(paceText(28, DAY)).toBeNull();
   });
   it('Log time shows its name in the top bar', () => {
     settled();

@@ -6,8 +6,9 @@
 //  * Per-meal caps: salt is the meal's share of 6 g a day (5 g with Less salt), and never over 2.00 g; saturated fat is
 //    the meal's share of 10% of the day's energy (7% with Lower saturated fat), at 9 kcal a gram. With calories off
 //    there is no saturated-fat cap: Lower saturated fat puts lower recipes first and drops nothing.
-//  * Moderate protein ranks recipes by how close their protein is to a moderate share (0.8 g per kg a day), and hides
-//    snacks; it never filters, because today's recipes are all above a moderate share.
+//  * Moderate protein ranks recipes by how close their protein is to a moderate share (0.8 g per kg a day); it never
+//    filters by protein. Moderate-protein recipes (no protein floor) are listed only with it on, and then they are the
+//    only snacks, as no other snack fits a moderate share (owner, 22 Dec 2026; the Worker's search, recipes.ts).
 //  * Lower saturated fat, Less salt and Moderate protein are plain switches in Settings › Nutrition: no reason is asked.
 // All the sums are on whole numbers (kcal, tenths of a gram, hundredths of a gram), half up unless a cap says otherwise.
 
@@ -26,7 +27,7 @@ import type {
 } from './types.ts';
 import { ratio, rhu } from './units.ts';
 
-export type EatingTimes = 3 | 4;
+export type EatingTimes = 3 | 4 | 5 | 6;
 /** Each meal's share of the day, in percent, when eating 4 times a day. */
 export const MEAL_SPLIT: Record<Meal, number> = { breakfast: 25, lunch: 30, dinner: 35, snack: 10 };
 export const SALT_DAY_G = 6;
@@ -55,17 +56,25 @@ export interface Share {
   den: number;
 }
 
-/** The meal's share: 25/30/35/10 for 4 times a day; for 3, the same 25:30:35 proportions out of 90 and no snack. */
+/** Each meal's share of the day, in percent, when eating 5 or 6 times a day: the snacks share 25% between them. */
+export const MAIN_SPLIT_MORE: Record<Exclude<Meal, 'snack'>, number> = { breakfast: 20, lunch: 25, dinner: 30 };
+/** How many snacks a day each number of eating times has. */
+export const SNACKS: Record<EatingTimes, number> = { 3: 0, 4: 1, 5: 2, 6: 3 };
+
+/** The meal's share: 25/30/35/10 for 4 times a day; for 3, the same 25:30:35 proportions out of 90 and no snack; for
+ *  5 and 6 (owner, 22 Dec), 20/25/30 and the snacks sharing 25% exactly (12.5% each at 5, a third of 25% each at 6), as
+ *  exact fractions so a day's shares add up to exactly the day. Every snack of a day has the same share. */
 export function mealShare(meal: Meal, times: EatingTimes): Share | null {
   if (times === 3) return meal === 'snack' ? null : { num: MEAL_SPLIT[meal], den: 90 };
-  return { num: MEAL_SPLIT[meal], den: 100 };
+  if (times === 4) return { num: MEAL_SPLIT[meal], den: 100 };
+  const n = SNACKS[times],
+    den = 100 * n;
+  return meal === 'snack' ? { num: 25, den } : { num: MAIN_SPLIT_MORE[meal] * n, den };
 }
 
-/** The meals offered: no snack when eating 3 times a day, or with Moderate protein on (no snack fits a moderate share). */
-export function mealsOffered(times: EatingTimes, sw: FoodSwitches = NO_SWITCHES): Meal[] {
-  return (['breakfast', 'lunch', 'dinner', 'snack'] as const).filter(
-    (m) => mealShare(m, times) !== null && !(m === 'snack' && sw.moderateProtein),
-  );
+/** The meals offered: no snack when eating 3 times a day. With Moderate protein on, Snack lists moderate snacks only. */
+export function mealsOffered(times: EatingTimes): Meal[] {
+  return (['breakfast', 'lunch', 'dinner', 'snack'] as const).filter((m) => mealShare(m, times) !== null);
 }
 
 /** The day's targets the aim comes from: calories (when on), else protein (grams). */
@@ -226,7 +235,12 @@ export interface Filters {
   nutrients?: NutrientFilter[];
   equipment?: EquipmentFilter;
   keeps?: KeepsFilter[];
+  /** Diet, narrowing within the diet in Settings (UX review, 23 Dec): it never widens it. */
+  diet?: DietFilter;
 }
+/** The diets the list narrows to. */
+export const DIET_FILTERS = ['vegetarian', 'vegan'] as const;
+export type DietFilter = (typeof DIET_FILTERS)[number];
 export const READY_IN = [15, 20, 30, 45, 60] as const;
 
 /** What each Equipment filter allows. A kettle is allowed in both, and No-cook allows a blender, so shakes count as
@@ -253,12 +267,13 @@ export function dietAllows(
   return DIET_ALLOWS[diet].includes(row.diet) && !row.allergens.some((a) => avoid.includes(a as Allergen));
 }
 
-/** The row-level filters (meal, Ready in, Equipment, Keeps). */
+/** The row-level filters (meal, Ready in, Equipment, Keeps, Diet). */
 export function rowMatches(
-  row: Pick<RecipeRow, 'meal' | 'minutes' | 'overnight' | 'equipment' | 'keeps'>,
+  row: Pick<RecipeRow, 'meal' | 'minutes' | 'overnight' | 'equipment' | 'keeps'> & Partial<Pick<RecipeRow, 'diet'>>,
   f: Filters,
 ): boolean {
   if (f.meal && row.meal !== f.meal) return false;
+  if (f.diet && !(row.diet && DIET_ALLOWS[f.diet].includes(row.diet))) return false;
   if (f.readyIn !== undefined && (row.overnight || row.minutes > f.readyIn)) return false;
   if (f.equipment && !row.equipment.every((e) => EQUIPMENT_ALLOWED[f.equipment as EquipmentFilter].includes(e)))
     return false;

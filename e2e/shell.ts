@@ -104,6 +104,9 @@ export async function toTab(page: Page, name: string): Promise<void> {
   await closeSettings(page);
   await goTab(page, name);
 }
+/** What is read out only (toast plan, 22 Dec): a change that is there on screen shows no message, and its words go to
+ *  this hidden live region for screen readers. */
+export const said = (p: Page): Locator => p.locator('#said');
 /** Where you are: the segment chosen under the top bar, or You, or (no segments) the Health or Study tab. Its text is
  *  the old tab's name (Today, Feed, Exercise, Nutrition or You), or Health, or Study. */
 export const here = (p: Page): Locator =>
@@ -278,7 +281,7 @@ export async function logMeal(page: Page, slot = 'Breakfast', what = 'Porridge')
 
 /** The username, in About you's sheet for Friends (onboarding redesign, 20 Dec): the row's Change, the field, Done. */
 export async function setHandle(page: Page, handle: string): Promise<void> {
-  await page.getByRole('button', { name: /Username and photo, for Friends/ }).click();
+  await page.getByRole('button', { name: /And a photo, for Friends/ }).click();
   const sheet = page.locator('#sheet');
   await sheet.locator('#fr-handle').fill(handle);
   await sheet.getByRole('button', { name: 'Done', exact: true }).click();
@@ -297,7 +300,7 @@ export async function aboutYou(
   await page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
   // Month and year of birth (17 Dec).
   await pickBorn(page, 'March', 1996);
-  if (await page.getByRole('button', { name: /Username and photo, for Friends/ }).isVisible())
+  if (await page.getByRole('button', { name: /And a photo, for Friends/ }).isVisible())
     await setHandle(page, o.handle ?? `u${Math.random().toString(36).slice(2, 12)}`);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.locator('#fl-h')).toHaveText('What should Slancio plan?');
@@ -315,28 +318,18 @@ export async function firstRun(
     handle?: string;
     areas?: string[];
     flow?: 'finish' | 'stay';
-    /** 'stay': stop on Your health (with flow 'stay'); otherwise it is skipped. */
-    health?: 'stay';
   } = {},
 ): Promise<void> {
   await aboutYou(page, o);
   if (o.flow === 'stay') {
-    if (o.health !== 'stay') await skipHealth(page);
+    const h = page.locator('#fl-h');
+    await expect(h).toBeVisible();
+    // About you's second page has the same heading id: wait until Create my plan has moved on.
+    await expect(h).not.toHaveText('What should Slancio plan?', { timeout: 15000 });
     return;
   }
   await setupFlow(page);
   await expect(page.locator('#tabs')).toBeVisible();
-}
-
-/** Your health (20 Dec), when the first run shows it (Exercise or Nutrition chosen): Skip. */
-export async function skipHealth(page: Page): Promise<void> {
-  const h = page.locator('#fl-h');
-  await expect(h).toBeVisible();
-  // About you's second page has the same heading id: wait until Create my plan has moved on.
-  await expect(h).not.toHaveText('What should Slancio plan?', { timeout: 15000 });
-  if ((await h.textContent()) !== 'Your health') return;
-  await page.getByRole('button', { name: 'Skip', exact: true }).click();
-  await expect(h).not.toHaveText('Your health');
 }
 
 /** An answer to one page of the set-up flow, by its key (data-page): a page's default takes it from here. */
@@ -444,15 +437,14 @@ const LEGACY: Record<string, string> = {
   week: 'week',
 };
 export interface FlowOptions {
-  /** A page's own steps, by its key (or 'health'), in place of its default; the page is then moved on with its main
-   *  button unless the steps moved it on (a one-question page). */
+  /** A page's own steps, by its key, in place of its default; the page is then moved on with its main button unless
+   *  the steps moved it on (a one-question page). */
   on?: Record<string, (page: Page) => Promise<void>>;
   answers?: FlowAnswers;
   /** Stop when this page shows, before answering it. */
   until?: string;
 }
-/** The page of the set-up flow on screen (its data-page), or the heading's text for Your health, Habits and Your
- *  plan. */
+/** The page of the set-up flow on screen (its data-page), or the heading's text for Habits and Your plan. */
 async function pageNow(page: Page): Promise<string> {
   const h = page.locator('#fl-h');
   await expect(h).toBeVisible();
@@ -466,9 +458,8 @@ async function pageNow(page: Page): Promise<string> {
 }
 /**
  * The set-up flow (first run phase 1, 15 Dec; a page a question, 20 Dec): answers each page by its key with
- * `on[key]`, else its default (DEFAULTS, with `answers`), and moves on, to Go to Today. Your health is skipped unless
- * `on.health` answers it; Habits: Not now. The old form (hooks by area: health, exercise, nutrition, study, week)
- * still works: each runs on the area's first page.
+ * `on[key]`, else its default (DEFAULTS, with `answers`), and moves on, to Go to Today. Habits: Not now. The old form
+ * (hooks by area: exercise, nutrition, study, week) still works: each runs on the area's first page.
  */
 export async function setupFlow(
   page: Page,
@@ -488,37 +479,25 @@ export async function setupFlow(
     const key = await pageNow(page);
     if (key === o.until) return;
     if (key === 'Your plan') break;
-    // Your health (20 Dec): straight after About you with Exercise or Nutrition; skipped unless a test answers it.
-    if (key === 'Your health' && !on.health) {
-      await page.getByRole('button', { name: 'Skip', exact: true }).click();
-      await expect(page.locator('#fl-h')).not.toHaveText(key);
-      continue;
-    }
     // Habits (17 Dec): the step before the last look; none picked here.
     if (key === 'Habits') {
       await page.getByRole('button', { name: 'Not now', exact: true }).click();
       await expect(page.locator('#fl-h')).not.toHaveText(key);
       continue;
     }
-    const mine = on[key] ?? (key === 'Your health' ? on.health : undefined),
+    const mine = on[key],
       dflt = DEFAULTS[key];
     if (mine) await mine(page);
     else if (dflt) await dflt(page, answers);
     else throw new Error(`setupFlow: no answer for the page "${key}"`);
     // A one-question page moves on by itself once answered; any other is moved on with its main button.
-    const here =
-      key === 'Your health'
-        ? page.locator('#fl-h', { hasText: /^Your health$/ })
-        : page.locator(`section.flowstep[data-page="${key}"]`);
+    const here = page.locator(`section.flowstep[data-page="${key}"]`);
     const moved = await here
       .waitFor({ state: 'detached', timeout: 700 })
       .then(() => true)
       .catch(() => false);
     if (moved) continue;
-    await (key === 'Your health'
-      ? page.getByRole('button', { name: 'Next', exact: true })
-      : page.locator('section.flowstep > button.btn:not(.tonal):not(.text)')
-    ).click();
+    await page.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();
     await expect(here, `the page "${key}" didn't move on`).toHaveCount(0);
   }
   await page.getByRole('button', { name: 'Go to Today' }).click();

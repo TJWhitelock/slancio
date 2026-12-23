@@ -3,7 +3,7 @@
 import { deflateSync } from 'node:zlib';
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { openFriendsSettings, openYou } from './shell.ts';
+import { said, openFriendsSettings, openYou } from './shell.ts';
 
 /** Signs in as `user` (letters only, @example.com) on a phone with the test plan, its Slancio name set to `name`. */
 async function open(
@@ -38,9 +38,9 @@ async function chooseHandle(page: Page, handle: string, name: string): Promise<v
     .getByRole('button', { name: /^(Friends|Search people)/ })
     .click();
   await expect(page).toHaveURL(/#friends$/);
-  await expect(sheet(page).getByRole('heading', { name: 'Choose your handle' })).toBeVisible();
+  await expect(sheet(page).getByRole('heading', { name: 'Choose your username' })).toBeVisible();
   await expect(sheet(page)).toContainText(`Shown as ${name}`);
-  await sheet(page).getByRole('textbox', { name: 'Handle' }).fill(handle);
+  await sheet(page).getByRole('textbox', { name: 'Username' }).fill(handle);
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
   // Friends has no profile header since 17 Dec: its Following tab shows once the handle is saved.
@@ -59,15 +59,14 @@ async function toFriends(page: Page): Promise<void> {
 async function search(page: Page, q: string): Promise<void> {
   if (!/#friends$/.test(page.url())) {
     await toFriends(page);
-    await app(page).getByRole('searchbox', { name: 'Search by name or @handle' }).click();
+    await app(page).getByRole('searchbox', { name: 'Search by name or username' }).click();
   }
   await expect(page).toHaveURL(/#friends$/);
   // Cleared first, so the same search again looks again.
-  const box = app(page).getByRole('searchbox', { name: 'Search by name or @handle' });
+  const box = app(page).getByRole('searchbox', { name: 'Search by name or username' });
   await box.fill('');
   await box.fill(q);
 }
-const toast = (page: Page) => page.locator('#toast');
 
 /** A photo as a phone would have it: a PNG, wider than tall (the app takes its middle square). */
 function photo(w = 400, h = 300): Buffer {
@@ -116,7 +115,7 @@ test('a profile picture: chosen from a photo, made small and square, seen by oth
   const sent = a.waitForRequest((r) => r.method() === 'PUT' && new URL(r.url()).pathname === '/api/social/pic');
   await sheet(a).getByLabel('Choose a photo').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: photo() });
   const req = await sent;
-  await expect(toast(a)).toContainText('Profile picture saved');
+  await expect(said(a)).toContainText('Profile picture saved');
   // What went: a 192-pixel JPEG and nothing else (no EXIF or other metadata).
   const img = Buffer.from(JSON.parse(req.postData() ?? '{}').img, 'base64');
   expect([...img.subarray(0, 3)]).toEqual([0xff, 0xd8, 0xff]);
@@ -140,7 +139,7 @@ test('a profile picture: chosen from a photo, made small and square, seen by oth
   // Removed: the letter again.
   await openFriendsSettings(a);
   await sheet(a).getByRole('button', { name: 'Remove' }).click();
-  await expect(toast(a)).toContainText('Profile picture removed');
+  await expect(said(a)).toContainText('Profile picture removed');
   await expect(sheet(a).getByLabel('Choose a photo')).toBeAttached();
   // By keyboard, the hidden picker shows its focus on its button.
   const pick = sheet(a).locator('.picrow label.btn');

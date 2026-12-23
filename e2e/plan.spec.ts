@@ -3,7 +3,7 @@
 // day's workout on Today and Train, the past staying as it was after a plan change, and a day saved as it was.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, MARK, seed } from './fixture.ts';
-import { finishWorkout, lastWeek, openSettings, goTab, dayOff } from './shell.ts';
+import { said, finishWorkout, lastWeek, openSettings, goTab, dayOff } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
@@ -67,7 +67,7 @@ async function moveMenu(p: Page): Promise<void> {
   await expect(sheet(p).getByRole('heading', { name: /^Move (?!Gym session)\S/ })).toBeVisible();
 }
 
-test('Your week: edit a day, copy it, add a workout day with Keep or Raise, each with Undo; past days keep theirs', {
+test('Your week: edit a day, copy it, add a workout day with Keep or Raise, Undo on a delete and a raise; past days keep theirs', {
   tag: '@smoke',
 }, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
@@ -86,20 +86,22 @@ test('Your week: edit a day, copy it, add a workout day with Keep or Raise, each
     'Five workout days for four workouts and one Fixtureclass Barre class a week.',
   );
   await expect(page.getByRole('button', { name: /^Tuesday/ })).toContainText('Study');
-  // Edit a day: add a block to every Tuesday, with Undo.
+  // Edit a day: add a block to every Tuesday. The new row is the confirmation (toast plan, 22 Dec): read out only.
   await page.getByRole('button', { name: /^Tuesday/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Edit a day' })).toBeVisible();
-  const addBlock = async (): Promise<void> => {
-    await page.getByRole('button', { name: 'Add a block to every Tuesday' }).click();
-    await sheet(page).getByLabel('What is it').fill('Fixtureplan Piano');
-    await sheet(page).getByRole('button', { name: 'Add', exact: true }).click();
-    await expect(toast(page)).toContainText('Added');
-  };
-  await addBlock();
+  await page.getByRole('button', { name: 'Add a block to every Tuesday' }).click();
+  await sheet(page).getByLabel('What is it').fill('Fixtureplan Piano');
+  await sheet(page).getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(said(page)).toContainText('Added');
+  await expect(page.locator('#toast.on')).toHaveCount(0);
   await expect(page.locator('#app')).toContainText('Fixtureplan Piano');
-  await undo(page);
+  // Deleted from every Tuesday, with Undo, which puts it back.
+  await page.locator('#app li.row', { hasText: 'Fixtureplan Piano' }).getByRole('button').first().click();
+  await sheet(page).getByRole('button', { name: 'Delete from every Tuesday' }).click();
   await expect(page.locator('#app')).not.toContainText('Fixtureplan Piano');
-  await addBlock();
+  await expect(toast(page)).toContainText('Deleted');
+  await undo(page);
+  await expect(page.locator('#app')).toContainText('Fixtureplan Piano');
   // Copy to other days…: Tuesday onto Thursday.
   await page.getByRole('button', { name: 'Copy to other days…' }).click();
   await sheet(page).getByLabel('Thursday').check();
@@ -115,8 +117,10 @@ test('Your week: edit a day, copy it, add a workout day with Keep or Raise, each
   await expect(sheet(page).getByRole('heading', { name: 'Workouts a week' })).toBeVisible();
   await expect(sheet(page).getByRole('button', { name: 'Keep 4' })).toBeVisible();
   await sheet(page).getByRole('button', { name: 'Raise to 5' }).click();
-  // Raised mid-week, the new target counts from next week.
-  await expect(toast(page)).toContainText('Workout day added. From next week: five workouts a week.');
+  // Raised mid-week, the new target counts from next week: a planned change, so it stays a message with Undo; the new
+  // day is there to see, so "Workout day added" is read out.
+  await expect(toast(page)).toContainText('From next week: five workouts a week.');
+  await expect(said(page)).toContainText('Workout day added');
   await expect(page.getByRole('button', { name: /^Tuesday/ })).toContainText('Workout');
   await undo(page);
   await expect(page.getByRole('button', { name: /^Tuesday/ })).not.toContainText('Workout');
@@ -124,7 +128,7 @@ test('Your week: edit a day, copy it, add a workout day with Keep or Raise, each
   await page.getByRole('button', { name: 'Add a workout day' }).click();
   await sheet(page).getByRole('button', { name: 'Add', exact: true }).click();
   await sheet(page).getByRole('button', { name: 'Keep 4' }).click();
-  await expect(toast(page)).toContainText('Workout day added');
+  await expect(said(page)).toContainText('Workout day added');
   await expect(page.locator('#app')).toContainText(
     'Six workout days for four workouts and one Fixtureclass Barre class a week, with room to spare.',
   );
@@ -162,24 +166,27 @@ test('Move…: just this week or every week, a swap, the reasons a day can’t b
   await expect(dayRow(/^Fri/)).toContainText('Has a workout: swap them');
   await expect(sheet(page)).toContainText('Now on Wednesday, today.');
   await dayRow(/^Tue/).click();
-  await expect(toast(page)).toContainText('Moved to Tuesday');
+  // The row says where it went (with its own Undo): read out, no message (toast plan, 22 Dec).
+  await expect(said(page)).toContainText('Moved to Tuesday');
+  await expect(page.locator('#toast.on')).toHaveCount(0);
   // The day says where it went, and its Undo puts it back (both halves, the logic's unmove).
   const moved = page.locator('ul.timeline li.row.moved', { hasText: 'Gym session' });
   await expect(moved).toContainText('Moved to Tue');
   await moved.getByRole('button', { name: /^Undo/ }).click();
-  await expect(toast(page)).toContainText('Put back');
+  await expect(said(page)).toContainText('Put back');
   await expect(gymRow(page)).toHaveCount(1);
-  // A swap with Friday, then Undo from the message.
+  // A swap with Friday, then the row's own Undo.
   await moveMenu(page);
   await sheet(page)
     .getByRole('button', { name: /^Just this once/ })
     .click();
   await dayRow(/^Fri/).click();
-  await expect(toast(page)).toContainText('Swapped with Friday');
+  await expect(said(page)).toContainText('Swapped with Friday');
   await expect(gymRow(page)).toHaveCount(1); // Friday's workout is today's now
-  await undo(page);
+  await page.locator('ul.timeline li.row.moved').first().getByRole('button', { name: /^Undo/ }).click();
   await expect(page.locator('ul.timeline li.row.moved')).toHaveCount(0);
-  // Every week: to Tuesdays, from today; Your week shows it, and Undo puts it back.
+  // Every week: to Tuesdays, from today (the weekly plan changes, so the message keeps Undo); Your week shows it, and
+  // Undo puts it back.
   await moveMenu(page);
   await sheet(page)
     .getByRole('button', { name: /^Every week/ })
@@ -230,7 +237,7 @@ test('a workout moved to today is today’s workout: on Today’s schedule and r
   await sheet(page)
     .getByRole('button', { name: /^Today/ })
     .click();
-  await expect(toast(page)).toContainText('Moved to today');
+  await expect(said(page)).toContainText('Moved to today');
   await page.getByRole('button', { name: 'Back to today' }).click();
   // On Today: the workout row (named for its workout, opening Train), counted in the day.
   await expect(gymRow(page)).toHaveCount(1);

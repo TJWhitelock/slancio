@@ -107,7 +107,7 @@ export async function finishFirstRun(
   const same = !!deps.me && deps.me.handle === f.handle && deps.me.name === full;
   if (needHandle) {
     const r = same ? true : await within(deps.saveProfile(f.handle, full), PROFILE_MS);
-    if (r === 'That handle is taken') return { field: 'handle', why: r };
+    if (r === 'That username is taken') return { field: 'handle', why: r };
     if (r === 'Enter a name without @') return { field: 'first', why: r };
     // Saved: the photo too, if one was chosen. Neither a photo that can't be used nor one that can't be saved stops
     // the plan (it can be added on You).

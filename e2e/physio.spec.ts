@@ -5,7 +5,7 @@
 // with large text. Every control at least 44px. Made-up people only.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { toTab, toWorkout } from './shell.ts';
+import { said, toTab, toWorkout } from './shell.ts';
 
 /** Every control on show is at least 44px tall and wide (the agreed rule), counting a hit area drawn wider. */
 async function big(where: Locator): Promise<void> {
@@ -84,7 +84,7 @@ test('add, tick, the entry’s sheet, the hold timer, workout mode, a reload and
   await settle(page);
   await shot(sheet, 'add-typed');
   await save.tap();
-  await expect(page.locator('#toast')).toContainText('Added');
+  await expect(said(page)).toContainText('Added');
 
   // One from the library, with gym sessions (mockup 2, left).
   await list.getByRole('button', { name: 'Add an exercise' }).tap();

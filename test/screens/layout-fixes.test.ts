@@ -118,6 +118,9 @@ describe('r1b #1: a day other than today opens on a page of its own in Exercise 
     const h = html('ExerciseDayPage');
     expect(h).toContain('Workout done');
     expect(h).toContain('Not finished? Carry on');
+    // The finisher is offered as it is, with no health claim (final walkthrough, 23 Dec).
+    expect(h).toContain('Optional finisher: 10 minutes');
+    expect(h).not.toMatch(/heart/i);
     // Cleared in workout mode on a day gone by: its page again, not today's Exercise.
     useDocs({ [MON2]: { gym: { choice: 'upper', sets } } });
     setUi({ date: MON2, workout: true, settings: false, morePage: null, tab: 'gym' });

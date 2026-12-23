@@ -210,10 +210,10 @@ test('You is a tab: Progress | History, its rows, addresses, Back and Forward, a
   for (const [old, now, seg] of [
     ['#progress', '#you', 'Progress'],
     ['#more/you', '#you', 'Progress'],
-    // The Logbook went (14 Dec): its addresses open Progress; Activity's opens History.
-    ['#progress/logbook', '#you', 'Progress'],
-    ['#more/logbook', '#you', 'Progress'],
-    ['#you/logbook', '#you', 'Progress'],
+    // The Logbook went (14 Dec): its addresses open History, as Activity's does (readiness P13).
+    ['#progress/logbook', '#you/history', 'History'],
+    ['#more/logbook', '#you/history', 'History'],
+    ['#you/logbook', '#you/history', 'History'],
     ['#you/activity', '#you/history', 'History'],
   ] as const) {
     await page.goto(`/${old}`);

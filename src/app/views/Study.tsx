@@ -2,22 +2,27 @@
 // each study plan's card with its progress in its own unit, its exams and what isn't planned yet, today's study with a
 // way to log time, hours by week (all plans or one, over a range) and hours by subject. Study tracks time, not content.
 import { useEffect, useState, type ReactNode } from 'react';
-import { addD, dayFull, dayName, dow, fmtD, hm, today, wkStart } from '../../shared/model/dates.ts';
-import { MAX_PLANS } from '../../shared/model/studyplans.ts';
-import { bySubject, studyOn } from '../lib/study.ts';
+import { addD, dayFull, dayName, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
+import { MAX_PLANS, type StudyPlan } from '../../shared/model/studyplans.ts';
+import { bySubject, papers, studyOn } from '../lib/study.ts';
 import { freedStudy } from '../lib/plan.ts';
 import { taperOffer } from '../lib/taperoffer.ts';
-import { shortHm } from '../lib/words.ts';
 import { allDays, readDay } from '../lib/docs.ts';
 import { plansOn, planWeekTargets } from '../lib/studyplans.ts';
 import {
   examsToday,
+  fig,
   quietUntil,
   hoursByWeek,
-  paceText,
+  paceFor,
+  paceSentence,
   planCards,
   shadeClass,
   studyItems,
+  type Pace,
+  reviewsFor,
+  reviewText,
+  type PlanCard,
   type StudyItem,
   targetText,
 } from '../lib/studyview.ts';
@@ -65,6 +70,28 @@ function StudyRow({ it }: { it: StudyItem }): ReactNode {
       area={area}
     />
   );
+}
+
+/** A plan's topics due for review (study round two): "Topic A · Review on Thu", at most 5. */
+function Reviews({ plan, t }: { plan: StudyPlan; t: string }): ReactNode {
+  const list = reviewsFor(plan, t);
+  if (!list.length) return null;
+  return (
+    // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
+    <ul className="previews num" role="list" aria-label={`Reviews for ${plan.name}`}>
+      {list.map((x) => (
+        <li key={x.topic}>
+          {x.topic} · {reviewText(x.due, t)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** An exam's pace on a plan card (study round two): none while the plan is paused. */
+function paceOf(c: PlanCard, examId: string): Pace | null {
+  const e = c.plan.exams.find((x) => x.id === examId);
+  return c.paused || !e ? null : paceFor(c.plan, e);
 }
 
 /** Each plan's card: its target, a bar in its own unit, what isn't planned yet (to Plan week), and its exams. */
@@ -126,16 +153,58 @@ function Plans(): ReactNode {
             {c.exams.length ? (
               // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
               <ul className="examchips" role="list" aria-label={`Exams for ${c.plan.name}`}>
-                {c.exams.map((e) => (
-                  <li key={e.id}>
-                    <b>{e.label}</b>
-                    <small className="num">
-                      {[e.text, c.paused ? null : paceText(e.days, t, c.plan.id)].filter(Boolean).join(' · ')}
-                    </small>
-                  </li>
-                ))}
+                {c.exams.map((e) => {
+                  const pace = paceOf(c, e.id);
+                  return (
+                    <li key={e.id}>
+                      <b>{e.label}</b>
+                      <small className="num">{e.text}</small>
+                      {pace ? <small className="num">{paceSentence(pace)}</small> : null}
+                    </li>
+                  );
+                })}
               </ul>
             ) : null}
+            {/* Study round two (AR 44): each topic's next review, on the plan only (never Today, never a push). */}
+            {c.paused ? null : <Reviews plan={c.plan} t={t} />}
+            {/* Study round two (AR 42): when it doesn't fit, the facts, then three equal choices. */}
+            {c.exams.map((e) => {
+              const pace = paceOf(c, e.id);
+              return pace && !pace.fits ? (
+                <div key={e.id} className="paceopts" role="group" aria-label={`Options for ${e.label}`}>
+                  <small className="num">
+                    {pace.need} h needed for {e.label}.
+                  </small>
+                  {/* Equal: stacked at full width, so none looks like the one to pick at any width or text size. */}
+                  <div className="btns col">
+                    <button
+                      type="button"
+                      className="btn sm tonal"
+                      aria-haspopup="dialog"
+                      onClick={() => openSheet({ k: 'studyPlan', id: c.plan.id })}
+                    >
+                      More hours a week
+                    </button>
+                    <button
+                      type="button"
+                      className="btn sm tonal"
+                      aria-haspopup="dialog"
+                      onClick={() => openSheet({ k: 'studyExam', plan: c.plan.id, id: e.id })}
+                    >
+                      Change hours needed
+                    </button>
+                    <button
+                      type="button"
+                      className="btn sm tonal"
+                      aria-haspopup="dialog"
+                      onClick={() => openSheet({ k: 'studyExam', plan: c.plan.id, id: e.id, date: true })}
+                    >
+                      A later sitting
+                    </button>
+                  </div>
+                </div>
+              ) : null;
+            })}
           </li>
         ))}
         {cards.length < MAX_PLANS ? (
@@ -152,7 +221,7 @@ function Plans(): ReactNode {
         ) : null}
       </ul>
       {freed > 0 ? (
-        <small className="foot num">{shortHm(freed)} more study this week, with one gym session fewer.</small>
+        <small className="foot num">{fig(freed)} more study this week, with one gym session fewer.</small>
       ) : null}
       <TaperOfferCard />
     </section>
@@ -232,7 +301,7 @@ function HoursByWeek(): ReactNode {
     <section className="tsec" aria-labelledby="sh-h">
       <div className="secth">
         <h2 id="sh-h">Hours by week</h2>
-        {target ? <span className="cnt num">Target {hm(target * 60)}</span> : null}
+        {target ? <span className="cnt num">Target {fig(target * 60)}</span> : null}
       </div>
       <div className="surf">
         <RadioGrid
@@ -257,7 +326,7 @@ function HoursByWeek(): ReactNode {
           items={items}
           unit=" h"
           target={target}
-          fmt={(v) => hm(v * 60)}
+          fmt={(v) => fig(v * 60)}
         />
       </div>
     </section>
@@ -280,12 +349,12 @@ function ThisWeek(): ReactNode {
       <div className="secth">
         <h2 id="sw-h">This week</h2>
         <span className="cnt num">
-          {hm(st.study)} of {hm(target)}
+          {fig(st.study)} of {fig(target)}
         </span>
       </div>
       <div className="surf">
         <p className="pwline num">
-          {st.study >= target ? 'Done for the week' : need ? `Need ${hm(need)} a day to get there` : 'No days left'}
+          {st.study >= target ? 'Done for the week' : need ? `Need ${fig(need)} a day to get there` : 'No days left'}
         </p>
         {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
         <ol className="sweek" role="list">
@@ -300,7 +369,7 @@ function ThisWeek(): ReactNode {
                   {dayName(dow(d)).slice(0, 1)}
                 </span>
                 <span className="sr">
-                  {dayFull(dow(d))}: {m ? hm(m) : d > t ? 'still to come' : 'none'}
+                  {dayFull(dow(d))}: {m ? fig(m) : d > t ? 'still to come' : 'none'}
                 </span>
               </li>
             );
@@ -330,9 +399,44 @@ function Recent(): ReactNode {
             <span className="lbl">
               <span className="what">{fmtD(d)}</span>
             </span>
-            <span className="val num">{hm(studyOn(d))}</span>
+            <span className="val num">{fig(studyOn(d))}</span>
           </li>
         ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Practice papers (study round two, AR 45): a plain list, newest first, once one is logged. No trend, no verdict. */
+function Papers(): ReactNode {
+  const list = papers();
+  if (!list.length) return null;
+  return (
+    <section className="tsec" aria-labelledby="pp-h">
+      <div className="secth">
+        <h2 id="pp-h">Practice papers</h2>
+      </div>
+      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+      <ul className="rows group" role="list">
+        {list.map((x) => (
+          <li key={`${x.day}-${x.id}`}>
+            <RowBtn
+              title={x.n}
+              meta={[fmtD(x.day), x.sc].filter(Boolean).join(' · ')}
+              chevron
+              haspopup
+              onClick={() => openSheet({ k: 'paper', day: x.day, id: x.id })}
+            />
+          </li>
+        ))}
+        <li>
+          <RowBtn
+            title="Log a practice paper"
+            lead={<Plus />}
+            haspopup
+            onClick={() => openSheet({ k: 'paper', day: null, id: null })}
+          />
+        </li>
       </ul>
     </section>
   );
@@ -377,6 +481,7 @@ export function Study(): ReactNode {
       </section>
       <ThisWeek />
       <Recent />
+      <Papers />
       <HoursByWeek />
       {subs.some((x) => x.sub) ? (
         <section className="tsec" aria-labelledby="sj-h">
@@ -391,7 +496,7 @@ export function Study(): ReactNode {
                 <li key={x.sub}>
                   <span className="lbl">
                     <span>{x.sub || 'No subject'}</span>
-                    <b className="num">{hm(x.m)}</b>
+                    <b className="num">{fig(x.m)}</b>
                   </span>
                   <Bar v={x.m} t={subMax} ok={false} />
                 </li>

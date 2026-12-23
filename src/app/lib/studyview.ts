@@ -3,8 +3,15 @@
 // Each plan's progress is shown in the unit its person chose (owner, 9 Dec 22:32): a DAILY plan against today's minutes
 // ("0 of 30 min today"), a WEEKLY plan against the week's ("55 min of 5 h this week"). What is left is only ever
 // counted against that target, never against a block (owner, 10 Dec 15:18).
-import { addD, diffD, DN, earlier, fmtS, hm, today as todayNow, wkStart } from '../../shared/model/dates.ts';
-import { examLabel, monthOf, type StudyExam, type StudyPlan, SHADES } from '../../shared/model/studyplans.ts';
+import { addD, dayName, diffD, DN, dow, earlier, fmtS, today as todayNow, wkStart } from '../../shared/model/dates.ts';
+import {
+  examLabel,
+  monthOf,
+  type StudyExam,
+  type StudyPlan,
+  SHADES,
+  weeklyMins,
+} from '../../shared/model/studyplans.ts';
 import { blockMinutes } from './plan.ts';
 import {
   blockStudied,
@@ -19,9 +26,8 @@ import { range } from './studylog.ts';
 import { EXAM_DAY_FROM, pausedOn, timeline, weekStats } from './dated.ts';
 import { EXAM_QUIET_DAYS } from '../../shared/model/goals.ts';
 import type { Item } from './today.ts';
-import { cfg, readDay } from './docs.ts';
-import { shortHm } from './words.ts';
-import { studyOn } from './study.ts';
+import { allDays, cfg, readDay } from './docs.ts';
+import { fig } from './words.ts';
 
 /** The shades' names, for the colour choice (styles.css .sh0 to .sh5 draw them, light and dark). */
 export const SHADE_NAMES = ['Violet', 'Lavender', 'Teal', 'Rust', 'Blue', 'Amber'] as const;
@@ -29,8 +35,8 @@ export const SHADE_NAMES = ['Violet', 'Lavender', 'Teal', 'Rust', 'Blue', 'Amber
 export const shadeClass = (p: Pick<StudyPlan, 'shade'>): string =>
   `sh${Number.isInteger(p.shade) && p.shade >= 0 && p.shade < SHADES ? p.shade : 0}`;
 
-/** A figure in minutes under an hour ("55 min"), else in hours ("1 h 05"), so it never reads as hours. */
-export const fig = (m: number): string => (Math.round(m) < 60 ? `${Math.max(0, Math.round(m))} min` : shortHm(m));
+/** A figure in minutes or hours (lib/words.ts). */
+export { fig };
 /** "0 of 30 min", "55 min of 5 h", "1 h 10 of 2 h": the unit once when both are in minutes. */
 export function ofText(done: number, target: number): string {
   if (Math.round(target) < 60 && Math.round(done) < 60) return `${Math.max(0, Math.round(done))} of ${fig(target)}`;
@@ -97,17 +103,34 @@ export function examChip(p: StudyPlan, e: StudyExam, d = todayNow()): ExamChip {
           : `in ${days} days · ${fmtS(e.date)}`;
   return { id: e.id, label: examLabel(p, e), text, days };
 }
-/** The exam pace (combined review, 14 Dec): at the last four weeks' rate, the hours more there will be by an exam
- *  `days` away ("on pace for 23 h more"); null with nothing studied in those weeks. With more than one study plan, only
- *  the exam's own plan's study counts (follow-ups, 14 Dec); with one, all study, as before. */
-export function paceText(days: number, t = todayNow(), plan?: string): string | null {
-  let m = 0;
-  if (plan && plansOn(t).length > 1) m = planDone(plan, addD(t, -27), t);
-  else for (let i = 0; i < 28; i++) m += studyOn(addD(t, -i));
-  if (m <= 0 || days <= 0) return null;
-  const h = Math.round(((m / 28) * days) / 60);
-  return h > 0 ? `on pace for ${h} h more` : null;
+/** The allowance on a plan's weekly target (AR 42): about 85% of planned study gets done. */
+export const ALLOWANCE = 0.85;
+/** An exam's pace (study round two, AR 42 and 54): the hours the plan's weekly target covers by the exam, less the
+ *  allowance and a half-target week in every 7, against the hours needed with any extra time. */
+export interface Pace {
+  cover: number;
+  need: number;
+  fits: boolean;
+  date: string;
 }
+/** Null with no hours needed ("Not sure"), no weekly target, or on and after the exam day. A paused plan's caller
+ *  shows none either. A description of the plan, never a prediction. */
+export function paceFor(p: StudyPlan, e: StudyExam, t = todayNow()): Pace | null {
+  const pace = cfg().settings.examPace?.[p.id]?.[e.id],
+    days = diffD(e.date, t),
+    // The plan's hours are shared evenly between its exams still to come (review, 23 Dec: no agreed rule covers
+    // several exams in one plan).
+    ahead = Math.max(1, p.exams.filter((x) => diffD(x.date, t) > 0).length),
+    week = weeklyMins(p) / ahead;
+  if (!pace?.h || days <= 0 || week <= 0) return null;
+  // Study for the plan since the figures were set (before today) is taken off what is needed, shared the same way.
+  const done = pace.on && pace.on < t ? planDone(p.id, pace.on, addD(t, -1)) / ahead : 0,
+    cover = Math.round((week / 60) * ALLOWANCE * (days / 7) * (13 / 14)),
+    need = Math.max(0, Math.round(pace.h * (1 + (pace.x ?? 0) / 100) - done / 60));
+  return { cover, need, fits: cover >= need, date: e.date };
+}
+/** "At this pace you’ll cover about 80 h by 14 May." */
+export const paceSentence = (x: Pace): string => `At this pace you’ll cover about ${x.cover} h by ${fmtS(x.date)}.`;
 /** A plan's exams still to come (today included), soonest first: what the Study tab's plan cards show. */
 export const examsToCome = (p: StudyPlan, d = todayNow()): ExamChip[] =>
   p.exams.map((e) => examChip(p, e, d)).filter((x) => x.days >= 0);
@@ -187,7 +210,7 @@ export function studyItems(d: string): StudyItem[] {
         done: x.done,
         plan,
         label: plan?.name ?? b.label,
-        sub: [own, st ? st.text : blockMinutes(b) ? hm(blockMinutes(b)) : ''].filter(Boolean).join(' · '),
+        sub: [own, st ? st.text : blockMinutes(b) ? fig(blockMinutes(b)) : ''].filter(Boolean).join(' · '),
       });
     } else if (x.k === 'extra' && x.x.kind === 'study') {
       const e = x.x,
@@ -201,7 +224,7 @@ export function studyItems(d: string): StudyItem[] {
         done: x.done,
         plan,
         label: plan?.name ?? e.label,
-        sub: [when, e.mins ? hm(e.mins) : ''].filter(Boolean).join(' · '),
+        sub: [when, e.mins ? fig(e.mins) : ''].filter(Boolean).join(' · '),
       });
     }
   }
@@ -282,3 +305,52 @@ export function defaultPlan(t = todayNow()): string {
 }
 /** Monday of this week, for Plan week's address. */
 export const thisWeek = (t = todayNow()): string => wkStart(t);
+
+/* ----- topic reviews (study round two, AR 44 minimal) ----- */
+/** The gaps between reviews, in days: on time, reviews fall 1, 3 and 7 days after a topic's first session. */
+export const REVIEW_GAPS = [1, 2, 4] as const;
+/** When a topic is next due for review, from the days it was studied (YYYY-MM-DD, any order) up to `t`. A review is
+ *  done by a session on or after its day, and the next one is counted on from that session (review, 23 Dec: a review
+ *  done late moves the next one on). A review not done stays due; null when there is none (never studied, or all
+ *  three done). */
+export function nextReview(days: readonly string[], t: string): string | null {
+  const on = [...new Set(days.filter((d) => d <= t))].sort(),
+    first = on[0];
+  if (!first) return null;
+  let step = 0,
+    due = addD(first, REVIEW_GAPS[0]);
+  for (const d of on.slice(1)) {
+    if (d < due) continue;
+    step += 1;
+    const gap = REVIEW_GAPS[step];
+    if (gap === undefined) return null;
+    due = addD(d, gap);
+  }
+  return due;
+}
+/** A plan's topics due for review, soonest first, at most 5 (AR 44): shown on its card only, never pushed. */
+export function reviewsFor(p: StudyPlan, t = todayNow()): { topic: string; due: string }[] {
+  const topics = cfg().settings.topics?.[p.id] ?? [];
+  if (!topics.length) return [];
+  const days = new Map<string, string[]>(topics.map((x) => [x, []])),
+    add = (d: string, tps: readonly string[] | undefined, plan: string): void => {
+      if (plan === p.id) for (const tp of tps ?? []) days.get(tp)?.push(d);
+    };
+  for (const d of allDays()) {
+    if (d > t) continue;
+    const r = readDay(d),
+      plans = plansOn(d);
+    for (const [id, x] of Object.entries(r.t ?? {})) if (x.k === 'study') add(d, x.tp, planOfTick(d, id, x, plans));
+    for (const e of r.extra ?? []) if (e.done && e.kind === 'study') add(d, e.tp, planOfExtra(d, e, plans));
+  }
+  return topics
+    .map((topic) => ({ topic, due: nextReview(days.get(topic) ?? [], t) ?? '' }))
+    .filter((x) => x.due)
+    .sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0))
+    .slice(0, 5);
+}
+/** "Review today", "Review tomorrow", "Review on Thu": a review is never more than 6 days off. */
+export function reviewText(due: string, t = todayNow()): string {
+  const n = diffD(due, t);
+  return n <= 0 ? 'Review today' : n === 1 ? 'Review tomorrow' : `Review on ${dayName(dow(due))}`;
+}

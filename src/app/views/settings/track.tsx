@@ -17,19 +17,18 @@ import { fmtD, today } from '../../../shared/model/dates.ts';
 
 const whenNext = (d: string, t: string): string => (d === t ? 'due today' : `next ${fmtD(d)}`);
 import { planValue } from '../../components/sheets/settings.tsx';
-import { gatesNow } from '../../lib/health.ts';
-import * as HW from '../../lib/healthwords.ts';
 
 /** The four areas, with what each brings. */
 export const AREAS: Record<SetupArea, { t: string; d: string }> = {
   exercise: { t: 'Exercise', d: 'Workouts, classes, cardio and steps' },
   study: { t: 'Study', d: 'Study plans, hours and exams' },
   diet: { t: 'Nutrition', d: 'Meals, protein and your diet type' },
-  planner: { t: 'Planner', d: 'Your week: work, waking, bedtime and when you train' },
+  planner: { t: 'Your week', d: 'Work, waking, bedtime and when you train' },
 };
-const MORE: { k: 'habits' | 'weight' | 'body'; t: string; d: string }[] = [
+// Weigh-ins are one row below that opens their page (readiness R12: a switch beside it could disagree with it). Never
+// there means no weigh-in days; the weight is still tracked.
+const MORE: { k: 'habits' | 'body'; t: string; d: string }[] = [
   { k: 'habits', t: 'Daily habits', d: 'Steps, brisk minutes and your own habits' },
-  { k: 'weight', t: 'Weigh-ins', d: 'A morning weigh-in on your weigh days, and the weight trend' },
   { k: 'body', t: 'Body measurements and photos', d: 'Waist and hips every 4 weeks, and reminders for photos' },
 ];
 export const FOOD: { k: Exclude<FoodTrack, 'off'>; t: string; d: string }[] = [
@@ -41,9 +40,8 @@ export const FOOD: { k: Exclude<FoodTrack, 'off'>; t: string; d: string }[] = [
   },
 ];
 
-/** One switch row in a list. `locked`: off and not to be switched here, with the line that says why (health answers,
- *  20 Dec, Q12). */
-function SwitchRow(p: { id: string; t: string; d: string; on: boolean; flip: () => void; locked?: string }): ReactNode {
+/** One switch row in a list. */
+function SwitchRow(p: { id: string; t: string; d: string; on: boolean; flip: () => void }): ReactNode {
   return (
     <li className="row">
       <button
@@ -53,20 +51,11 @@ function SwitchRow(p: { id: string; t: string; d: string; on: boolean; flip: () 
         aria-checked={p.on}
         aria-labelledby={`trk-${p.id}`}
         aria-describedby={`trk-${p.id}-d`}
-        {...(p.locked ? { 'aria-disabled': true } : {})}
-        onClick={p.locked ? undefined : p.flip}
+        onClick={p.flip}
       >
         <span className="lbl">
           <b id={`trk-${p.id}`}>{p.t}</b>
-          <small id={`trk-${p.id}-d`}>
-            {p.d}
-            {p.locked ? (
-              <>
-                <br />
-                <b className="locked">{p.locked}</b>
-              </>
-            ) : null}
-          </small>
+          <small id={`trk-${p.id}-d`}>{p.d}</small>
         </span>
         <span className={`switch${p.on ? ' on' : ''}`} aria-hidden="true" />
       </button>
@@ -93,21 +82,11 @@ export function AreaChoices({
 
 /** The smaller things tracked, and how food is logged while Diet is on. */
 function MoreChoices({ t, set }: { t: TrackSetting; set: (p: Partial<TrackSetting>) => void }): ReactNode {
-  // Health answers (20 Dec, Q12): under Eating, now, weigh-ins, measurements and calories are off and locked.
-  const lock = gatesNow().hide === 'now' ? HW.LOCKED : undefined;
   return (
     <>
       <ul className="rows">
         {MORE.map((x) => (
-          <SwitchRow
-            key={x.k}
-            id={x.k}
-            t={x.t}
-            d={x.d}
-            on={t[x.k]}
-            flip={() => set({ [x.k]: !t[x.k] })}
-            {...(lock && x.k !== 'habits' ? { locked: lock } : {})}
-          />
+          <SwitchRow key={x.k} id={x.k} t={x.t} d={x.d} on={t[x.k]} flip={() => set({ [x.k]: !t[x.k] })} />
         ))}
       </ul>
       {t.food === 'off' ? null : (
@@ -133,13 +112,11 @@ function MoreChoices({ t, set }: { t: TrackSetting; set: (p: Partial<TrackSettin
                 d="Off for protein only: no calorie numbers or target anywhere"
                 on={t.kcal}
                 flip={() => set({ kcal: !t.kcal })}
-                {...(lock ? { locked: lock } : {})}
               />
             </ul>
           ) : null}
         </>
       )}
-      {lock ? <small>{HW.LOCKED_FOOT}</small> : null}
     </>
   );
 }
@@ -158,17 +135,15 @@ export function Track(): ReactNode {
         <h2 className="over">Also track</h2>
         <MoreChoices t={c.settings.track} set={A.setTrack} />
         {/* Weigh-ins on a chosen day, and measurements with them (16 Dec: its own page; it was a Today switch). */}
-        {c.settings.track.weight ? (
-          <div className="list group">
-            <RowBtn
-              title="Weigh-ins"
-              value={weighText(c.settings.weighDays, c.settings.show.weigh !== false)}
-              chevron
-              opener="page-weighins"
-              onClick={() => go('more', 'weighins')}
-            />
-          </div>
-        ) : null}
+        <div className="list group">
+          <RowBtn
+            title="Weigh-ins"
+            value={weighText(c.settings.weighDays, c.settings.show.weigh !== false && c.settings.track.weight)}
+            chevron
+            opener="page-weighins"
+            onClick={() => go('more', 'weighins')}
+          />
+        </div>
         {/* Period days (15 Dec): offered when Sex is Female (or once on, to switch off). Its one home is Body log. */}
         {periodOffered() ? (
           <ul className="rows">
@@ -228,14 +203,14 @@ export function Track(): ReactNode {
 export function WeighIns(): ReactNode {
   const c = cfg(),
     s = c.settings,
-    on = s.show.weigh !== false,
+    on = s.show.weigh !== false && s.track.weight,
     days = on ? s.weighDays : [],
     t = today();
   return (
     <>
       <NavBar title="Weigh-ins" />
       <section className="card" aria-label="How often">
-        <WeighInChoice freq={weighFreq(s.weighDays, on)} days={days} onPick={(d) => A.setWeighDays(d)} />
+        <WeighInChoice freq={weighFreq(s.weighDays, on)} days={days} onPick={A.setWeighIns} />
       </section>
       <section className="card" aria-labelledby="wi-m">
         <h2 className="over" id="wi-m">

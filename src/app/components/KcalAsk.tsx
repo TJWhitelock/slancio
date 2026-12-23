@@ -4,7 +4,7 @@
 import type { ReactNode } from 'react';
 import { cfg } from '../lib/docs.ts';
 import { kcalCheck, kcalCheckText, kcalStopText, kcalUseText } from '../lib/kcalfloor.ts';
-import { kcalRuleNow } from '../lib/health.ts';
+import { kcalRuleNow } from '../lib/noloss.ts';
 
 export function KcalAsk(p: {
   kcal: number;
@@ -15,7 +15,7 @@ export function KcalAsk(p: {
   kept?: number;
 }): ReactNode {
   const sex = cfg().settings.sex,
-    // Health answers (20 Dec): what they add to the floors, and the hold with no "use anyway".
+    // "No loss target" (under 18 or BMI under 18.5): the hold, with no "use anyway".
     r = kcalRuleNow(),
     c = p.kcal === p.kept || p.kcal < 100 ? 'ok' : kcalCheck(p.kcal, sex, r),
     ask = c === 'check' && p.ok !== p.kcal;

@@ -1,18 +1,7 @@
-// Phase L6, the diet type and the "Meal suggestions" switch, as the plan holds them. Pure: each takes the plan (and a
-// date), like planchange.ts and mealweek.ts.
-// - The diet type is settings.diet, dated (history.ts DATED_SETTINGS): setDiet() applies from today and past days keep
-//   the diet they had (dietOn). The answers' diet (settings.mealPrefs.diet) is kept the same, so everything that reads
-//   the answers (ready-made weeks) follows it.
-// - "Meal suggestions" is settings.show.mealIdeas, on unless false, and dated with the other rows shown. Off: no meal
-//   ideas anywhere (meal rows show only what was logged), so Diet is logging only.
-// - Protein guidance only proposes (shared/model/nutrition.ts); nothing here changes a target.
-import { moderateOn } from './foodprefs.ts';
-import { MODERATE_G_PER_KG } from '../../shared/model/foodprefs.ts';
 import { cleanDiet, type Diet, legacyDiet } from '../../shared/model/diet.ts';
 import { historyOf, versionOn } from '../../shared/model/history.ts';
-import { NUTRIENTS, type Nutrient, OILY_FISH_LINE, planKind, proteinSuggestion } from '../../shared/model/nutrition.ts';
+import { NUTRIENTS, type Nutrient } from '../../shared/model/nutrition.ts';
 import { cleanPrefs } from '../../shared/model/prefs.ts';
-import { exerciseOf } from '../../shared/model/exerciseplan.ts';
 import type { Cfg } from '../../shared/model/types.ts';
 import { type Done, draft, type Refused, refused } from './planchange.ts';
 
@@ -58,17 +47,11 @@ export function setSuggestions(cfg: Cfg, on: boolean, today: string): Done {
 /** The answers to suggest weeks of meals from, with the plan's diet type now (whatever an older copy saved). */
 export const answersNow = (cfg: Cfg) => ({ ...cleanPrefs(cfg.settings.mealPrefs), diet: dietNow(cfg) });
 
-/* ----- guidance: proposals and short lines only ----- */
-/** The protein figure to propose for a weight (kg), from the plan: 1.6 g/kg with workouts a week, 1.4 g/kg for cardio
- *  only (the cardio plan's sessions a week, Phase L4, unless given). Only a proposal: the target is never changed
- *  here; the person uses it or not (setNumSetting('protein', …) as any target). */
-export function proteinGuide(cfg: Cfg, weightKg: number, cardioSessions = exerciseOf(cfg).plan?.cardio?.perWeek ?? 0) {
-  const s = cfg.settings,
-    kind = planKind(s.track.train, s.lifts, cardioSessions);
-  // Moderate protein (Meal preferences, 21 Dec): 0.8 g per kg, whatever the plan.
-  return proteinSuggestion(weightKg, kind, s.protein, moderateOn() ? MODERATE_G_PER_KG : undefined);
-}
-/** The nutrients worth watching on the diet now, and the oily fish line where fish is eaten. */
-export function nutrientsFor(diet: Diet): { list: readonly Nutrient[]; fishLine: string | null } {
-  return { list: NUTRIENTS[diet], fishLine: diet === 'any' || diet === 'pescatarian' ? OILY_FISH_LINE : null };
+/* ----- guidance: short lines only ----- */
+/** The months the vitamin D line shows: October to March (nutrition audit 14, 23 Dec). */
+export const VIT_D_MONTHS: readonly number[] = [10, 11, 12, 1, 2, 3];
+/** The nutrients worth watching on the diet on day `d`. Vitamin D only from October to March. */
+export function nutrientsFor(diet: Diet, d: string): { list: readonly Nutrient[] } {
+  const vitD = VIT_D_MONTHS.includes(Number(d.slice(5, 7)));
+  return { list: NUTRIENTS[diet].filter((x) => vitD || x.k !== 'vitd') };
 }

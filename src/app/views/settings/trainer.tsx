@@ -2,8 +2,6 @@
 // and every split as a card with its trade-offs (Phase L4: the prebuilt splits of splits.ts, and "Your own"). It only suggests: nothing changes until a split is chosen, and then a
 // sheet asks whether it carries on with no end date (the default) or runs for a block of weeks, with Undo after.
 // Set-up's training step uses the same questions.
-import { gatesNow } from '../../lib/health.ts';
-import * as HW from '../../lib/healthwords.ts';
 import type { ReactNode } from 'react';
 import { cfg } from '../../lib/docs.ts';
 import { answers } from '../../lib/coaching.ts';
@@ -86,8 +84,7 @@ function Q({ label, children }: { label: string; children: ReactNode }): ReactNo
 /** The five questions: days, experience, aim, gym or home, and things to avoid. (Phase K asked how long a session too;
  *  since Phase L4 the prebuilt splits set their own length, so the card says it instead.) */
 export function TrainerQuestions({ a, set }: { a: Answers; set: (a: Answers) => void }): ReactNode {
-  const put = (p: Partial<Answers>): void => set(cleanAnswers({ ...a, ...p })),
-    noRun = gatesNow().noRun;
+  const put = (p: Partial<Answers>): void => set(cleanAnswers({ ...a, ...p }));
   return (
     <>
       <Q label="Days a week you can train">
@@ -100,14 +97,7 @@ export function TrainerQuestions({ a, set }: { a: Answers; set: (a: Answers) => 
         />
       </Q>
       <Q label="Your experience">
-        {/* Health answers (review): New or Back only, 6 to 12 weeks after the birth, as the first run. */}
-        <Choices
-          label="Your experience"
-          items={noRun ? LEVELS.filter((x) => x.v === 'new' || x.v === 'back') : LEVELS}
-          value={a.level}
-          onPick={(level) => put({ level })}
-        />
-        {noRun ? <small className="fhint">{HW.levelsFrom(noRun)}</small> : null}
+        <Choices label="Your experience" items={LEVELS} value={a.level} onPick={(level) => put({ level })} />
       </Q>
       <Q label="What you want from training">
         <Choices label="What you want from training" items={AIMS} value={a.aim} onPick={(aim) => put({ aim })} />
@@ -150,10 +140,10 @@ export function TrainerQuestions({ a, set }: { a: Answers; set: (a: Answers) => 
         </Q>
       ) : null}
       {a.place === 'gym' ? (
-        // For Gym the same row sits lower, for "Home workout today", optional.
+        // For Gym the same row sits lower, for "Home workout today", optional: "Kit at home" (readiness P17).
         <div className="list kitrow">
           <RowBtn
-            title="At home, for Home workout today"
+            title="Kit at home"
             value={cfg().settings.homeKit ? kitText(cfg().settings.homeKit ?? []) : 'Not set'}
             chevron
             haspopup
@@ -246,9 +236,6 @@ export function SplitChoice({
   chosen?: SplitId | null;
   own?: boolean;
 }): ReactNode {
-  // Health answers (20 Dec, Q7): under a stop no split is suggested; sessions you add, and logging, still work.
-  const g = gatesNow();
-  if (g.stop) return <p className="callout">{g.until ? HW.stopUntil(g.until) : HW.STOP}</p>;
   const r = recommend(a, ageNow()),
     by = (id: SplitId) => r.cards.find((c) => c.id === id),
     best = by(r.pick),

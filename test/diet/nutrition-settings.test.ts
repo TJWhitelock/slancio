@@ -77,26 +77,18 @@ afterEach(() => {
 });
 
 describe('Settings › Nutrition, one page', () => {
-  it('has Diet, Allergies, Meals a day, Targets, Protein, Worth watching and Recipes, in that order', async () => {
+  it('has Diet, Allergies, Meals a day, Targets, Worth watching and Recipes, in that order (no Protein card: readiness R14)', async () => {
     macros();
     await live(true);
     const h = page(),
       at = (s: string): number => h.indexOf(s);
-    for (const s of [
-      '>Diet<',
-      '>Allergies<',
-      '>Meals a day<',
-      '>Targets<',
-      '>Protein<',
-      '>Worth watching<',
-      '>Recipes<',
-    ])
+    for (const s of ['>Diet<', '>Allergies<', '>Meals a day<', '>Targets<', '>Worth watching<', '>Recipes<'])
       expect(at(s), s).toBeGreaterThan(-1);
     expect(at('>Diet<')).toBeLessThan(at('>Allergies<'));
     expect(at('>Allergies<')).toBeLessThan(at('>Meals a day<'));
     expect(at('>Meals a day<')).toBeLessThan(at('>Targets<'));
-    expect(at('>Targets<')).toBeLessThan(at('>Protein<'));
-    expect(at('>Protein<')).toBeLessThan(at('>Worth watching<'));
+    expect(at('>Targets<')).toBeLessThan(at('>Worth watching<'));
+    expect(h).not.toContain('>Protein<');
     expect(at('>Worth watching<')).toBeLessThan(at('>Recipes<'));
   });
   it('the diet as rows, the one in use checked; picking another applies from today with Undo', () => {
@@ -121,24 +113,29 @@ describe('Settings › Nutrition, one page', () => {
     expect(h).toMatch(/aria-pressed="true"[^>]*><span aria-hidden="true">✓ <\/span>Peanuts</);
     expect(cfg().settings.mealPrefs.allergens).toEqual(['peanuts']);
   });
-  it('Meals a day: 3 · 4, with the line on what it does; shown with Track macros even before recipes', () => {
+  it('Meals a day: a 3 4 5 6 bar with the split written underneath (eating times, Q16)', () => {
     macros();
     const h = page();
     expect(h).toMatch(/role="radiogroup" aria-label="Meals a day"/);
-    expect(text(h)).toContain('3 times 4 times');
-    expect(text(h)).toContain('4 times adds a snack. Your per-meal aims follow this.');
+    expect(text(h)).toContain('3 4 5 6');
+    for (const t of [3, 4, 5, 6]) expect(h).toContain(`aria-label="${t} times"`);
+    expect(text(h)).toContain('Breakfast 25%, lunch 30%, dinner 35%, 1 snack of 10%');
+    A.setEatingTimes(5);
+    expect(cfg().settings.eats).toBe(5);
+    expect(text(page())).toContain('Breakfast 20%, lunch 25%, dinner 30%, 2 snacks of 12.5%');
+    A.setEatingTimes(6);
+    expect(text(page())).toContain('Breakfast 20%, lunch 25%, dinner 30%, 3 snacks of 8.3%');
     A.setEatingTimes(3);
-    expect(cfg().settings.foodPrefs?.times).toBe(3);
+    expect(cfg().settings.eats).toBe(3);
+    expect(text(page())).toContain('Breakfast 28%, lunch 33%, dinner 39%, no snack');
   });
-  it('Tick it’s done: no targets or aims; Meals a day only once recipes are live, and without the aims line', async () => {
-    useDocs();
-    expect(page()).not.toContain('>Meals a day<');
+  it('Tick it’s done: no targets or aims; Meals a day all the same (the day’s rows follow it)', async () => {
+    useDocs({}, (c) => {
+      c.settings.track.food = 'meals';
+    });
+    expect(page()).toContain('>Meals a day<');
     expect(page()).not.toContain('>Targets<');
-    await live(true);
-    const t = text(page());
-    expect(t).toContain('Meals a day');
-    expect(t).toContain('4 times adds a snack.');
-    expect(t).not.toContain('aims follow');
+    expect(text(page())).not.toContain('Aim');
   });
   it('the Recipes switches only once an import is live', async () => {
     macros();
@@ -148,11 +145,9 @@ describe('Settings › Nutrition, one page', () => {
     for (const s of ['Lower saturated fat', 'Less salt', 'Moderate protein'])
       expect(h, s).toMatch(new RegExp(`>${s}<`));
   });
-  it('the Protein card has no per-meal sentence (the aims split the day instead)', () => {
+  it('no per-meal protein sentence (the aims split the day instead)', () => {
     macros();
-    const t = text(page());
-    expect(t).toContain('Suggested:');
-    expect(t).not.toContain('at each meal or snack');
+    expect(text(page())).not.toContain('at each meal or snack');
   });
   it('the answers that only steer meal ideas are not on it, their stored values kept', async () => {
     macros((c) => {
@@ -167,7 +162,6 @@ describe('Settings › Nutrition, one page', () => {
       'Pinned favourites',
       'Quick on weekdays',
       'Protein-focused',
-      'Breakfast',
       'Budget',
       'Time to cook',
       'Foods to leave out',
@@ -178,6 +172,7 @@ describe('Settings › Nutrition, one page', () => {
     ])
       expect(t, s).not.toContain(s);
     expect(page()).not.toContain('page-meals');
+    expect(page()).not.toMatch(/>Breakfast</);
     expect(cfg().settings.mealPrefs.avoid).toBe('mushrooms');
     expect(cfg().settings.mealPrefs.budget).toBe('tight');
     expect(cfg().settings.show.mealIdeas).toBe(false);

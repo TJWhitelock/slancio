@@ -12,6 +12,9 @@ import {
   saveFmt,
   settleStudy,
   unknownTo,
+  FMT_WORKOUT,
+  FMT_STUDY2,
+  FMT_LEAVE,
 } from '../../src/shared/model/carry.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -177,7 +180,7 @@ describe('format numbers (carry.ts)', () => {
   it('reads `fmt`, L5’s `plans: 1` as 5, and anything else as an older app’s (0)', () => {
     // Phase L2 added format 7 (the name and the set-up state); Phase L3 format 8 (work hours and real times); the first
     // run's follow-ups format 9 (the set-up dated).
-    expect(saveFmt({ fmt: FMT })).toBe(30);
+    expect(saveFmt({ fmt: FMT })).toBe(FMT_LEAVE);
     expect(saveFmt({ fmt: 11 })).toBe(11);
     expect(saveFmt({ fmt: 10 })).toBe(10);
     expect(saveFmt({ fmt: 9 })).toBe(9);
@@ -220,13 +223,20 @@ describe('format numbers (carry.ts)', () => {
       'pausedPlans',
       'studyMonth',
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'history',
       'look',
       'meal.allergens',
@@ -243,6 +253,8 @@ describe('format numbers (carry.ts)', () => {
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     expect(unknownTo('cfg', 4)).toEqual([
       'studyPlans',
@@ -263,13 +275,20 @@ describe('format numbers (carry.ts)', () => {
       'pausedPlans',
       'studyMonth',
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'meal.has',
       'block.p',
       'setup.food',
@@ -282,6 +301,8 @@ describe('format numbers (carry.ts)', () => {
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     expect(unknownTo('cfg', 5)).toEqual([
       'diet',
@@ -300,13 +321,20 @@ describe('format numbers (carry.ts)', () => {
       'pausedPlans',
       'studyMonth',
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'meal.has',
       'setup.food',
       'setup.past',
@@ -318,6 +346,8 @@ describe('format numbers (carry.ts)', () => {
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     // Phase L2: a save from the L4–L6 build can't know the name or the set-up state.
     expect(unknownTo('cfg', 6)).toEqual([
@@ -335,13 +365,20 @@ describe('format numbers (carry.ts)', () => {
       'pausedPlans',
       'studyMonth',
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'setup.food',
       'setup.past',
       'setup.flow',
@@ -352,6 +389,8 @@ describe('format numbers (carry.ts)', () => {
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     // Phase L3: one from the L2 build can't know the work hours, or set-up's food (screens r1 S2).
     expect(unknownTo('cfg', 7)).toEqual([
@@ -367,13 +406,20 @@ describe('format numbers (carry.ts)', () => {
       'pausedPlans',
       'studyMonth',
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'setup.food',
       'setup.past',
       'setup.flow',
@@ -384,6 +430,8 @@ describe('format numbers (carry.ts)', () => {
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     // The first run's follow-ups: one from the L3 build doesn't date the set-up.
     expect(unknownTo('cfg', 8)).toEqual([
@@ -398,13 +446,20 @@ describe('format numbers (carry.ts)', () => {
       'pausedPlans',
       'studyMonth',
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'setup.past',
       'setup.flow',
       'habit.when',
@@ -414,6 +469,8 @@ describe('format numbers (carry.ts)', () => {
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     // The last name (15 Dec): its own format, as a format 9 build may be on staging.
     expect(unknownTo('cfg', 9)).toEqual([
@@ -428,13 +485,20 @@ describe('format numbers (carry.ts)', () => {
       'pausedPlans',
       'studyMonth',
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'setup.flow',
       'habit.when',
       'trainer.sport',
@@ -443,6 +507,8 @@ describe('format numbers (carry.ts)', () => {
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     // Format 11: your own colour (15 Dec).
     expect(unknownTo('cfg', 10)).toEqual([
@@ -456,13 +522,20 @@ describe('format numbers (carry.ts)', () => {
       'pausedPlans',
       'studyMonth',
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'setup.flow',
       'habit.when',
       'trainer.sport',
@@ -471,6 +544,8 @@ describe('format numbers (carry.ts)', () => {
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     // Format 12: sex, from About you (15 Dec).
     expect(unknownTo('cfg', 11)).toEqual([
@@ -483,13 +558,20 @@ describe('format numbers (carry.ts)', () => {
       'pausedPlans',
       'studyMonth',
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'setup.flow',
       'habit.when',
       'trainer.sport',
@@ -498,6 +580,8 @@ describe('format numbers (carry.ts)', () => {
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     expect(unknownTo('cfg', 12)).toEqual([
       'festive',
@@ -508,13 +592,20 @@ describe('format numbers (carry.ts)', () => {
       'pausedPlans',
       'studyMonth',
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'setup.flow',
       'habit.when',
       'trainer.sport',
@@ -523,6 +614,8 @@ describe('format numbers (carry.ts)', () => {
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     expect(unknownTo('cfg', 13)).toEqual([
       'units',
@@ -532,13 +625,20 @@ describe('format numbers (carry.ts)', () => {
       'pausedPlans',
       'studyMonth',
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'setup.flow',
       'habit.when',
       'trainer.sport',
@@ -547,6 +647,8 @@ describe('format numbers (carry.ts)', () => {
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     expect(unknownTo('cfg', 14)).toEqual([
       'units',
@@ -556,13 +658,20 @@ describe('format numbers (carry.ts)', () => {
       'pausedPlans',
       'studyMonth',
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'habit.when',
       'trainer.sport',
       'trainer.kit',
@@ -570,6 +679,8 @@ describe('format numbers (carry.ts)', () => {
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     // Format 16: Settings → Units (16 Dec).
     expect(unknownTo('cfg', 15)).toEqual([
@@ -580,19 +691,28 @@ describe('format numbers (carry.ts)', () => {
       'pausedPlans',
       'studyMonth',
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     // Format 17: the calorie calculator's kept answers (17 Dec).
     expect(unknownTo('cfg', 16)).toEqual([
@@ -602,19 +722,28 @@ describe('format numbers (carry.ts)', () => {
       'pausedPlans',
       'studyMonth',
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     // Format 18: the month and year of birth (17 Dec).
     expect(unknownTo('cfg', 17)).toEqual([
@@ -623,19 +752,28 @@ describe('format numbers (carry.ts)', () => {
       'pausedPlans',
       'studyMonth',
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     // Format 19: Hide numbers (17 Dec).
     expect(unknownTo('cfg', 18)).toEqual([
@@ -643,87 +781,132 @@ describe('format numbers (carry.ts)', () => {
       'pausedPlans',
       'studyMonth',
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     // Format 20: paused study plans (17 Dec).
     expect(unknownTo('cfg', 19)).toEqual([
       'pausedPlans',
       'studyMonth',
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     expect(unknownTo('cfg', 20)).toEqual([
       'studyMonth',
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     expect(unknownTo('cfg', 21)).toEqual([
       'macroBy',
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     // Format 22: tracking macros meal by meal (18 Dec).
     expect(unknownTo('cfg', 22)).toEqual([
-      'health',
       'homeKit',
       'homeDbMax',
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     // Format 23: the "Your health" answers (20 Dec).
     expect(unknownTo('cfg', 23)).toEqual([
@@ -733,12 +916,22 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     // Format 24: the sport of "Help with a sport" (21 Dec).
     expect(unknownTo('cfg', 24)).toEqual([
@@ -746,28 +939,130 @@ describe('format numbers (carry.ts)', () => {
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     // Format 25: the physio list (21 Dec).
     expect(unknownTo('cfg', 25)).toEqual([
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     // Format 26: Meal preferences for recipes (21 Dec; 25 is the physio list's, on main); 27 the stretch step's size
     // and tick answer (yoga batch C).
-    expect(unknownTo('cfg', 26)).toEqual(['stretchEnd', 'stretchTick', 'goal.more', 'goal.6b', 'own.sport']);
+    expect(unknownTo('cfg', 26)).toEqual([
+      'stretchEnd',
+      'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
+      'goal.more',
+      'goal.6b',
+      'own.sport',
+      'goal.row',
+      'exercise.hold',
+    ]);
     // Format 28: race plans 6a's goal parts (gym days, lined-up easier weeks, leg exercises for after the race,
     // lighter weeks).
-    expect(unknownTo('cfg', 27)).toEqual(['goal.more', 'goal.6b', 'own.sport']);
+    expect(unknownTo('cfg', 27)).toEqual([
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
+      'goal.more',
+      'goal.6b',
+      'own.sport',
+      'goal.row',
+      'exercise.hold',
+    ]);
     // Format 29: race plans 6b (walk breaks, a recent time, the marathon's long run, steps, ride and swim goals).
-    expect(unknownTo('cfg', 28)).toEqual(['goal.6b', 'own.sport']);
-    expect(unknownTo('cfg', 29)).toEqual(['own.sport']);
+    expect(unknownTo('cfg', 28)).toEqual([
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
+      'goal.6b',
+      'own.sport',
+      'goal.row',
+      'exercise.hold',
+    ]);
+    expect(unknownTo('cfg', 29)).toEqual([
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
+      'own.sport',
+      'goal.row',
+      'exercise.hold',
+    ]);
+    // Format 31: eating times (22 Dec), dated.
+    expect(unknownTo('cfg', 30)).toEqual([
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
+      'goal.row',
+      'exercise.hold',
+    ]);
+    expect(unknownTo('cfg', 31)).toEqual([
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
+      'goal.row',
+      'exercise.hold',
+    ]);
+    // Format 35: the "Also leave out" ticks (23 Dec), not dated.
+    expect(unknownTo('cfg', FMT_STUDY2)).toEqual(['foodLeaveOut']);
+    expect(unknownTo('cfg', FMT_LEAVE)).toEqual([]);
     expect(unknownTo('m-2026-12', 0)).toEqual([
       'skip.plan',
       'set.t',
@@ -782,6 +1077,11 @@ describe('format numbers (carry.ts)', () => {
       'gym.swap',
       'px',
       'gym.swap.sport',
+      'meals.more',
+      'cardio.work',
+      'gym.lite',
+      'gym.eff',
+      'study.more',
       'at',
       'nokcal',
     ]);
@@ -796,6 +1096,11 @@ describe('format numbers (carry.ts)', () => {
       'gym.swap',
       'px',
       'gym.swap.sport',
+      'meals.more',
+      'cardio.work',
+      'gym.lite',
+      'gym.eff',
+      'study.more',
       'at',
       'nokcal',
     ]);
@@ -808,13 +1113,45 @@ describe('format numbers (carry.ts)', () => {
       'gym.swap',
       'px',
       'gym.swap.sport',
+      'meals.more',
+      'cardio.work',
+      'gym.lite',
+      'gym.eff',
+      'study.more',
     ]);
-    expect(unknownTo('m-2026-12', 8)).toEqual(['gym.homeKit', 'gym.swap', 'px', 'gym.swap.sport']);
+    expect(unknownTo('m-2026-12', 8)).toEqual([
+      'gym.homeKit',
+      'gym.swap',
+      'px',
+      'gym.swap.sport',
+      'meals.more',
+      'cardio.work',
+      'gym.lite',
+      'gym.eff',
+      'study.more',
+    ]);
     // Format 24: the home kit on a day (21 Dec).
-    expect(unknownTo('m-2026-12', 24)).toEqual(['px', 'gym.swap.sport']);
+    expect(unknownTo('m-2026-12', 24)).toEqual([
+      'px',
+      'gym.swap.sport',
+      'meals.more',
+      'cardio.work',
+      'gym.lite',
+      'gym.eff',
+      'study.more',
+    ]);
     // Format 30: a day's swap to one of Team and Racket sport's exercises (22 Dec).
-    expect(unknownTo('m-2026-12', 29)).toEqual(['gym.swap.sport']);
-    expect(unknownTo('m-2026-12', 30)).toEqual([]);
+    expect(unknownTo('m-2026-12', 29)).toEqual([
+      'gym.swap.sport',
+      'meals.more',
+      'cardio.work',
+      'gym.lite',
+      'gym.eff',
+      'study.more',
+    ]);
+    // Format 31: the morning and evening snacks on a day (eating times, 22 Dec).
+    expect(unknownTo('m-2026-12', 30)).toEqual(['meals.more', 'cardio.work', 'gym.lite', 'gym.eff', 'study.more']);
+    expect(unknownTo('m-2026-12', 31)).toEqual(['cardio.work', 'gym.lite', 'gym.eff', 'study.more']);
     expect(unknownTo('body', 0)).toEqual([]);
     // Phase L3: a format 7 save can't know the work hours, so the Worker reads the stored copy for it.
     expect(needsStored('cfg', 7)).toBe(true);
@@ -854,7 +1191,33 @@ describe('format numbers (carry.ts)', () => {
     expect(needsStored('cfg', 28)).toBe(true);
     // (race plans 6b: format 29; Team and Racket sport's Your own: format 30).
     expect(needsStored('cfg', 29)).toBe(true);
-    expect(needsStored('cfg', 30)).toBe(false);
+    // Nor a format 30 save the eating times (22 Dec: format 31).
+    expect(needsStored('cfg', 30)).toBe(true);
+    // Nor a format 31 save the row goal, saved routes and a ride to work (23 Dec: format 32).
+    expect(needsStored('cfg', 31)).toBe(true);
+    // Nor a format 32 save the workout extras (23 Dec: format 33).
+    expect(needsStored('cfg', 32)).toBe(true);
+    expect(needsStored('cfg', FMT_WORKOUT)).toBe(true);
+    // Nor a format 34 save the "Also leave out" ticks (23 Dec: format 35).
+    expect(needsStored('cfg', FMT_STUDY2)).toBe(true);
+    expect(needsStored('cfg', FMT_LEAVE)).toBe(false);
+    expect(needsStored('m-2026-12', 30)).toBe(true);
+    expect(needsStored('m-2026-12', 31)).toBe(true);
+    expect(needsStored('m-2026-12', 32)).toBe(true);
+    expect(needsStored('m-2026-12', FMT_WORKOUT)).toBe(true);
+    expect(needsStored('m-2026-12', FMT_STUDY2)).toBe(false);
+    expect(needsStored('m-2026-12', FMT_LEAVE)).toBe(false);
+  });
+  it('a format 31 to 34 save keeps the stored "Also leave out" ticks; a format 35 save takes its own', () => {
+    const stored = defaultCfg();
+    stored.settings.foodLeaveOut = ['pork', 'allium'];
+    const older = JSON.parse(JSON.stringify(stored)) as Cfg;
+    delete older.settings.foodLeaveOut;
+    const t = '2026-12-23';
+    for (const f of [31, 32, FMT_WORKOUT, FMT_STUDY2]) {
+      expect((carrySave('cfg', older, stored, f, t) as Cfg).settings.foodLeaveOut).toEqual(['pork', 'allium']);
+    }
+    expect((carrySave('cfg', older, stored, FMT_LEAVE, t) as Cfg).settings.foodLeaveOut).toBeUndefined();
   });
   it('the ledger’s parts come with their keys: frozen days keep the exercise plan and which exam it was', () => {
     const c = account() as DatedCfg;

@@ -88,7 +88,7 @@ describe('9: About you in two pages', () => {
     expect(e.saveProfile).not.toHaveBeenCalled();
   });
   it('progress: About you, page 1 or 2 of 2', () => {
-    expect(aboutProgress(NONE).text).toBe('About you, page 1 of 2. Part 1 of 8.');
+    expect(aboutProgress(NONE).text).toBe('About you, page 1 of 2. Part 1 of 7.');
     expect(aboutProgress({ ...NONE, study: true }, 2)).toMatchObject({
       text: 'About you, page 2 of 2. Part 1 of 4.',
       fill: [1, 0, 0, 0],
@@ -108,13 +108,15 @@ describe('9: About you in two pages', () => {
     const h = renderToStaticMarkup(el('views/onboarding/about.tsx', 'AboutYou', { onBack: () => {} })),
       t = text(h);
     expect(h).toMatch(/<h1 id="fl-h" tabindex="-1">About you<\/h1>/i);
-    expect(t).toContain('About you · 1 of 2');
-    expect(h).toContain('aria-valuetext="About you, page 1 of 2. Part 1 of 8."');
+    // The title and the bar, no "1 of 2" (readiness R3's rule, as the areas' pages).
+    expect(h).not.toContain('id="fl-prog"');
+    expect(t).not.toContain('1 of 2');
+    expect(h).toContain('aria-valuetext="About you, page 1 of 2. Part 1 of 7."');
     for (const x of ['First name', 'Last name (optional)', 'Sex', 'Female', 'Male', 'Born']) expect(t, x).toContain(x);
-    expect(t).toContain('Used for calorie floors and age rules. Other people never see them.');
+    expect(t).toContain('Used to work out calories. Other people never see them.');
     // Read with the sex question.
     expect(h).toMatch(/role="radiogroup" aria-label="Sex" aria-describedby="fr-why"/);
-    expect(t).toContain('Username and photo, for Friends');
+    expect(t).toContain('And a photo, for Friends');
     expect(h).toMatch(/aria-haspopup="dialog"[^>]*>[\s\S]*Change<\/span><\/button>/);
     // The username and the photo picker are in the sheet, not on the page; the areas are page 2.
     expect(h).not.toContain('id="fr-handle"');
@@ -151,7 +153,6 @@ describe('10: Your week', () => {
         makePic: async () => null,
       }),
     ).toBe(true);
-    F.skipHealth();
   }
   const gym = (gymTime: string): F.ExDraft => {
     const d = {
@@ -219,7 +220,6 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
         { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null },
       ),
     ).toBe(true);
-    F.skipHealth();
     const d0 = {
       ...F.exDraft(),
       gym: true,

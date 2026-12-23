@@ -71,24 +71,33 @@ describe('messages', () => {
     vi.advanceTimersByTime(200);
     expect(ui.toastMsg).toBe('');
   });
-  it('end a focus hold when Undo runs, so "Put back" and later messages go on time', () => {
+  it('end a focus hold when Undo runs, so later messages go on time; "Put back" is only read out', () => {
     ui.toast('Removed', () => undefined);
     ui.holdToast(true, 'focus');
     ui.runUndo();
-    expect(ui.toastMsg).toBe('Put back');
-    vi.advanceTimersByTime(4100);
+    // The thing is back on screen, so the message goes and the words are read out (toast plan, 22 Dec).
     expect(ui.toastMsg).toBe('');
+    expect(ui.saidMsg).toBe('Put back');
     ui.toast('Saved');
     vi.advanceTimersByTime(4100);
     expect(ui.toastMsg).toBe('');
   });
-  it('keep a mouse hold through Undo while the pointer stays, then let go as usual', () => {
-    ui.toast('Removed', () => undefined);
+  it('keep a mouse hold through a refused Undo while the pointer stays, then let go as usual', () => {
+    ui.toast('Removed', () => "It has changed since, so it wasn't put back");
     ui.holdToast(true, 'pointer');
     ui.runUndo();
     vi.advanceTimersByTime(6000);
-    expect(ui.toastMsg).toBe('Put back');
+    expect(ui.toastMsg).toBe("It has changed since, so it wasn't put back");
     ui.holdToast(false, 'pointer');
+    vi.advanceTimersByTime(4100);
+    expect(ui.toastMsg).toBe('');
+  });
+  it('close at once when Undo puts the thing back, a pointer hold with them', () => {
+    ui.toast('Removed', () => undefined);
+    ui.holdToast(true, 'pointer');
+    ui.runUndo();
+    expect(ui.toastMsg).toBe('');
+    ui.toast('Next');
     vi.advanceTimersByTime(4100);
     expect(ui.toastMsg).toBe('');
   });
@@ -118,5 +127,41 @@ describe('messages', () => {
     ui.toast('Next');
     vi.advanceTimersByTime(4100);
     expect(ui.toastMsg).toBe('');
+  });
+});
+
+// Toast plan (22 Dec, owner: Recommended): a confirmation of what is there on screen shows no message; a screen reader
+// still hears the same words, from a hidden live region beside the toast.
+describe('read out only', () => {
+  it('says the words without a message, and clears them after 4 s', () => {
+    ui.say('Habit added');
+    expect(ui.saidMsg).toBe('Habit added');
+    expect(ui.toastMsg).toBe('');
+    expect(ui.toastUndo).toBeNull();
+    vi.advanceTimersByTime(3900);
+    expect(ui.saidMsg).toBe('Habit added');
+    vi.advanceTimersByTime(200);
+    expect(ui.saidMsg).toBe('');
+  });
+  it('reads the same words out again when they are said again', () => {
+    ui.say('Saved');
+    const n = ui.saidN;
+    ui.say('Saved');
+    expect(ui.saidMsg).toBe('Saved');
+    expect(ui.saidN).toBe(n + 1);
+  });
+  it('closes a message with Undo, whose Undo the new change would make refuse, and leaves one without Undo', () => {
+    ui.toast('Removed', () => undefined);
+    ui.say('Added');
+    expect(ui.toastMsg).toBe('');
+    expect(ui.toastUndo).toBeNull();
+    ui.toast('Rest over');
+    ui.say('Added');
+    expect(ui.toastMsg).toBe('Rest over');
+  });
+  it('says nothing for nothing', () => {
+    const n = ui.saidN;
+    ui.say('');
+    expect(ui.saidN).toBe(n);
   });
 });

@@ -37,6 +37,7 @@ import {
   isHandle,
   parseCard,
   parseShare,
+  planFriendsName,
   SEARCH_CAP,
   searchQuery,
   socialName,
@@ -177,16 +178,30 @@ async function mine(db: Db, user: string): Promise<ApiResult> {
   });
 }
 
+/** The name Friends show for the person's stored plan (shared/social.ts planFriendsName), or null. */
+async function planName(db: Db, user: string, had: string | undefined): Promise<string | null> {
+  const row = await db
+    .prepare("SELECT data FROM docs WHERE user = ? AND name = 'cfg'")
+    .bind(user)
+    .first<{ data: string }>();
+  try {
+    return planFriendsName((JSON.parse(row?.data ?? '{}') as { settings?: unknown }).settings, had);
+  } catch {
+    return null;
+  }
+}
+
 /** PUT /api/social/me. */
 async function setMe(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {
   const v = await readChange(request, url, user);
   if (failed(v)) return v;
   if (!isHandle(v.handle)) return refuse(400, 'bad handle', 'bad handle');
-  const name = socialName(v.name);
-  if (name === null) return refuse(400, 'bad name', 'bad name');
+  const sent = socialName(v.name);
+  if (sent === null) return refuse(400, 'bad name', 'bad name');
   const handle = v.handle,
     me = await readMe(db, user);
   if (me && me.until !== null) return refuse(409, 'paused', 'social paused');
+  const name = (await planName(db, user, me?.name)) ?? sent;
   // Trying a handle that isn't already yours says whether it is taken: a look-up, on search's budget.
   if (handle !== me?.handle && overLimit(user, 'search')) return refuse(429, 'too many requests', 'rate limit');
   // Everyone can be found (13 Dec): the column stays 1 (older rows may say 0; nothing reads it).
@@ -342,9 +357,10 @@ async function pic(db: Db, url: URL, user: string, handle: string): Promise<ApiR
 }
 
 /* ---------- stage 2: what you share ---------- */
-/** GET /api/social/share. */
+/** GET /api/social/share. With no profile yet nothing is shared: null, not an error (readiness R18). */
 async function getShare(db: Db, user: string): Promise<ApiResult> {
   if (overLimit(user, 'read')) return refuse(429, 'too many requests', 'rate limit');
+  if (!(await readMe(db, user))) return ok({ share: null });
   const me = await needMe(db, user);
   if (failed(me)) return me;
   return ok({ share: await readShare(db, user) });

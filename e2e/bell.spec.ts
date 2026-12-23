@@ -3,6 +3,7 @@
 // the bell, Feed and Home. Escape or a tap outside closes it. Feed itself is just the posts. Made-up people.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
+import { said } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, name: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -23,8 +24,8 @@ async function chooseHandle(p: Page, handle: string): Promise<void> {
   await bar(p)
     .getByRole('button', { name: /^(Friends|Search people)/ })
     .click();
-  await expect(sheet(p).getByRole('heading', { name: 'Choose your handle' })).toBeVisible();
-  await sheet(p).getByRole('textbox', { name: 'Handle' }).fill(handle);
+  await expect(sheet(p).getByRole('heading', { name: 'Choose your username' })).toBeVisible();
+  await sheet(p).getByRole('textbox', { name: 'Username' }).fill(handle);
   // A named plan only shows its name (owner, 16 Dec); one with none types it here. The sheet is open (above).
   const name = sheet(p).getByLabel('Display name');
   if (await name.count()) await name.fill('Kim');
@@ -56,7 +57,7 @@ test('a request in Notifications: the dots, shaded as new, Approve there, and se
   // Sam asks to follow Alex, from Friends' search (Feed's magnifying glass: ready to type, 14 Dec).
   await b.goto('/#feed');
   await bar(b).getByRole('button', { name: 'Search people' }).click();
-  const search = app(b).getByRole('searchbox', { name: 'Search by name or @handle' });
+  const search = app(b).getByRole('searchbox', { name: 'Search by name or username' });
   await expect(search).toBeFocused();
   await search.fill('bl_alex');
   await app(b).getByRole('button', { name: 'Request to follow Alex' }).click();
@@ -92,7 +93,7 @@ test('a request in Notifications: the dots, shaded as new, Approve there, and se
   await expect(list.locator('li:not(:has(.ntic))')).toHaveCount(1);
   await expect(list.locator('li.new')).toHaveCount(0);
   await list.getByRole('button', { name: 'Approve Sam' }).click();
-  await expect(a.locator('#toast')).toContainText('Sam now follows you');
+  await expect(said(a)).toContainText('Sam now follows you');
   // Nothing from Friends (in December the Advent door can be here too: the bell holds it, 16 Dec).
   await expect(app(a).locator('.empty[aria-busy]')).toHaveCount(0);
   await expect(app(a).getByText(/wants to follow you|New kudos|New comment/)).toHaveCount(0);

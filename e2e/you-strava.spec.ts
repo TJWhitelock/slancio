@@ -30,8 +30,8 @@ const sheet = (page: Page) => page.locator('#sheet');
 
 async function chooseHandle(page: Page, handle: string): Promise<void> {
   await page.goto('/#friends');
-  await expect(sheet(page).getByRole('heading', { name: 'Choose your handle' })).toBeVisible();
-  await sheet(page).getByRole('textbox', { name: 'Handle' }).fill(handle);
+  await expect(sheet(page).getByRole('heading', { name: 'Choose your username' })).toBeVisible();
+  await sheet(page).getByRole('textbox', { name: 'Username' }).fill(handle);
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
 }
@@ -76,7 +76,7 @@ test('the header, the two tabs by keyboard and address, and History opening the 
   await expect(ftab('Following')).toBeFocused();
   await expect(p).toHaveURL(/#friends$/);
   await expect(app(p).getByRole('heading', { level: 1, name: 'Following' })).toBeVisible();
-  await expect(app(p).getByRole('searchbox', { name: 'Search by name or @handle' })).toBeVisible();
+  await expect(app(p).getByRole('searchbox', { name: 'Search by name or username' })).toBeVisible();
   await expect(app(p).getByRole('heading', { name: 'People you follow 0', exact: true })).toBeVisible();
   // Back goes to You, not through the tabs.
   await p.goBack();

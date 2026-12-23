@@ -18,7 +18,14 @@ import {
   WeighSheet,
 } from './day.tsx';
 import { AteSheet, FoodSheet, MealSheet, MfpSheet } from './food.tsx';
-import { ChangeSessionSheet, ExerciseSheet, FinishSheet, TrainMenuSheet, WorkoutMenuSheet } from './gym.tsx';
+import {
+  ChangeSessionSheet,
+  ExerciseSheet,
+  FinishSheet,
+  SetHoldSheet,
+  TrainMenuSheet,
+  WorkoutMenuSheet,
+} from './gym.tsx';
 import { AboutSheet } from './about.tsx';
 import { DemoSheet } from './demo.tsx';
 import { PoseSheet, RoutineSheet, RoutinesSheet } from './routines.tsx';
@@ -28,7 +35,7 @@ import { HabitSheet } from './habit.tsx';
 import { PhysioEditSheet, PhysioHoldSheet, PhysioSheet } from './physio.tsx';
 import { PickSheet } from '../pickers.tsx';
 import { CalcSheet, CalendarSheet, PlanSheet, SettingSheet, SubjectSheet } from './settings.tsx';
-import { LogTimeSheet, OldExamSheet, StudyExamSheet, StudyMenuSheet, StudyPlanSheet } from './study.tsx';
+import { LogTimeSheet, OldExamSheet, StudyExamSheet, StudyMenuSheet, PaperSheet, StudyPlanSheet } from './study.tsx';
 import { AddWorkoutDaySheet, CopyDaysSheet, MoveSheet } from './plan.tsx';
 import { SplitSheet } from './trainer.tsx';
 import { HomeKitSheet, VersionSheet } from './homekit.tsx';
@@ -71,9 +78,11 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
     case 'studyPlan':
       return <StudyPlanSheet id={sh.id} />;
     case 'studyExam':
-      return <StudyExamSheet plan={sh.plan} id={sh.id} />;
+      return <StudyExamSheet plan={sh.plan} id={sh.id} {...(sh.date ? { date: true } : {})} />;
     case 'studyMenu':
       return <StudyMenuSheet />;
+    case 'paper':
+      return <PaperSheet day={sh.day} id={sh.id} />;
     case 'subject':
       return <SubjectSheet />;
     case 'calendar':
@@ -144,6 +153,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <PhysioEditSheet id={sh.id} />;
     case 'physioHold':
       return <PhysioHoldSheet key={sh.id} id={sh.id} />;
+    case 'setHold':
+      return <SetHoldSheet key={`${sh.id}-${sh.i}`} id={sh.id} i={sh.i} />;
     case 'mfp':
       return <MfpSheet />;
     case 'food':

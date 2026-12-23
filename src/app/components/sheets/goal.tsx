@@ -7,6 +7,7 @@ import { type CardioPlan, defaultCardio } from '../../../shared/model/cardio.ts'
 import { addD, DN, dayFull, fmtD, today } from '../../../shared/model/dates.ts';
 import {
   buildGoal,
+  byMetre,
   easierWeekNos,
   fitWords,
   FROM_RANGE,
@@ -30,6 +31,7 @@ import {
   MIN_FROM,
   MIN_RUNS,
   RIDE_DISTS,
+  ROW_DISTS,
   RUN_DISTS,
   SWIM_DISTS,
   shorterFit,
@@ -40,7 +42,6 @@ import { cfg } from '../../lib/docs.ts';
 import { gymDayOptions, splitWord } from '../../../shared/model/gymdays.ts';
 import { weekWords } from '../../lib/cardiowords.ts';
 import { fail } from '../../lib/ui.ts';
-import { gatesNow } from '../../lib/health.ts';
 import { DateField } from '../pickers.tsx';
 import { ChoiceRows, Input, RadioGrid, RowBtn } from '../ui.tsx';
 import { DayPicker } from '../../views/onboarding/fields.tsx';
@@ -104,12 +105,11 @@ export function GoalSheet(): ReactNode {
     setDays = reset(setDaysRaw),
     setLongDay = reset(setLongDayRaw),
     setTaper2 = reset(setTaper2Raw);
-  const noRun = !!gatesNow(t).noRun;
   const top = dist ? goalTop(cur, dist, dist === 'marathon' ? paceNow(t) : null, t) : undefined,
     // 6b: the goal's activity, and its words ("ride", "Long ride on").
     act = dist ? goalAct(dist) : 'run',
     run = act === 'run',
-    noun = { run: 'run', cycle: 'ride', swim: 'swim' }[act],
+    noun = { run: 'run', cycle: 'ride', swim: 'swim', row: 'row' }[act],
     [lo, hi] = FROM_RANGE[act];
   const mins = Number(from),
     fromOk = from.trim() !== '' && Number.isFinite(mins) && mins >= lo && mins <= hi,
@@ -164,10 +164,10 @@ export function GoalSheet(): ReactNode {
     }
     if (!fromOk) {
       fail(
-        act === 'swim'
+        byMetre(act)
           ? mins < lo
-            ? 'Distance plans start from 400 m without stopping.'
-            : `Enter your longest swim in metres, up to ${hi}.`
+            ? `Distance plans start from ${lo} m without stopping.`
+            : `Enter your longest ${noun} in metres, up to ${hi}.`
           : act === 'cycle'
             ? `Enter your longest ride in minutes, from ${lo} to ${hi}.`
             : mins < MIN_FROM
@@ -224,10 +224,10 @@ export function GoalSheet(): ReactNode {
         <ChoiceRows label="What for" className="group">
           {(
             [
-              // Health answers: 6 to 12 weeks after the birth no runs are suggested, so no run goal either.
-              ...(noRun ? [] : [['Run', RUN_DISTS] as const]),
+              ['Run', RUN_DISTS],
               ['Ride', RIDE_DISTS],
               ['Pool swim', SWIM_DISTS],
+              ['Row', ROW_DISTS],
             ] as const
           ).map(([head, list]) => (
             <Fragment key={head}>
@@ -260,14 +260,14 @@ export function GoalSheet(): ReactNode {
       <Input
         type="number"
         label={
-          act === 'swim'
-            ? 'Longest swim without stopping, last 30 days (metres)'
+          byMetre(act)
+            ? `Longest ${noun} without stopping, last 30 days (metres)`
             : `Your longest ${noun} in the last 30 days, in minutes`
         }
         value={from}
         onChange={setFrom}
         mode="numeric"
-        step={act === 'swim' ? '50' : '5'}
+        step={byMetre(act) ? '50' : '5'}
       />
       {logged && !cur && run ? <small className="fhint">From your runs.</small> : null}
       {run ? (
@@ -316,7 +316,9 @@ export function GoalSheet(): ReactNode {
           <h2 className="sect" id="goal-gym">
             Gym days during this plan
           </h2>
-          {runsLine ? <small>{`${{ run: 'Runs', cycle: 'Rides', swim: 'Swims' }[act]}: ${runsLine}.`}</small> : null}
+          {runsLine ? (
+            <small>{`${{ run: 'Runs', cycle: 'Rides', swim: 'Swims', row: 'Rows' }[act]}: ${runsLine}.`}</small>
+          ) : null}
           <ChoiceRows label="Gym days during this plan">
             {gymOpts.map((o) => (
               <RowBtn
@@ -413,7 +415,7 @@ export function GoalSheet(): ReactNode {
             </div>
           ) : null}
           <small className="foot">
-            {`Long ${noun}s step up by about ${act === 'cycle' ? 'a fifth' : 'a tenth'}, with an easier week after every four. ${{ run: 'Runs', cycle: 'Rides', swim: 'Swims' }[act]} on ${days.map((d) => dayFull(d)).join(', ')}.`}
+            {`Long ${noun}s step up by about ${act === 'cycle' ? 'a fifth' : 'a tenth'}, with an easier week after every four. ${{ run: 'Runs', cycle: 'Rides', swim: 'Swims', row: 'Rows' }[act]} on ${days.map((d) => dayFull(d)).join(', ')}.`}
           </small>
         </section>
       ) : null}

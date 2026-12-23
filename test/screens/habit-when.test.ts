@@ -9,7 +9,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { dayCounts, timeline } from '../../src/app/lib/dated.ts';
 import { cfg, putDay, readDay } from '../../src/app/lib/docs.ts';
-import { habitDue, habitLonger, habitRecent, habitWeek, longerText } from '../../src/app/lib/habits.ts';
+import { habitDue, habitRecent, habitWeek } from '../../src/app/lib/habits.ts';
 import { carryForward, unknownTo } from '../../src/shared/model/carry.ts';
 import { cleanCfg, cleanHabits } from '../../src/shared/model/validate.ts';
 import type { Cfg, Habit } from '../../src/shared/model/types.ts';
@@ -171,6 +171,17 @@ describe('on screen', () => {
     expect(p).not.toContain('Weigh-in');
     expect(p).not.toContain('Brisk minutes');
   });
+  it('the Habits page keeps to the first figure (readiness P14): no 4-week or since-it-began counts', () => {
+    useDocs({}, (c) => {
+      c.settings.start = addD(MON, -40);
+      c.habits = [{ k: 'walk', label: 'Walk', sub: '' }];
+    });
+    for (const i of [0, 1, 2, 10, 20, 30]) tick(addD(MON, -i), 'walk');
+    const p = page();
+    expect(p).toMatch(/\d of 7 days/);
+    expect(p).not.toContain('in 4 weeks');
+    expect(p).not.toContain('times since');
+  });
   it('ready-made starts arrive with no number (ranked list 8, 17 Dec): Steps and Water counted, the rest ticks', () => {
     for (const x of HABIT_STARTS) expect(x.goal, x.l).toBeUndefined();
     expect(HABIT_STARTS.filter((x) => x.t === 'count').map((x) => x.l)).toEqual(['Steps', 'Water']);
@@ -215,49 +226,5 @@ describe('on screen', () => {
     const none = with1([]),
       water = with1([{ k: 'water', label: 'Water', sub: '', t: 'count', goal: 8 }]);
     expect(water.map((x, i) => x.total - (none[i]?.total ?? 0))).toEqual([1, 1, 1, 1, 1, 1]);
-  });
-});
-
-describe('longer history (ranked list 16)', () => {
-  const START = addD(MON, -35),
-    EVERY: Habit = { k: 'walk', label: 'Walk', sub: '' };
-  it('says nothing more while the habit is a week old', () => {
-    const asOn = (x: string): Habit | undefined => (x >= addD(MON, 2) ? STRETCH : undefined);
-    expect(habitLonger(STRETCH, addD(MON, 6), START, asOn)).toEqual({});
-  });
-  it('counts the last 4 whole weeks of due days, and every tick since it began after 4 weeks', () => {
-    const d = addD(MON, 6);
-    for (const i of [0, 1, 2, 10, 20, 30, 40]) tick(addD(d, -i), 'walk');
-    // Begun 40 days back; d is a Sunday, so the 4 weeks are its 28 days, five of them done (30 and 40 are older).
-    const r = habitLonger(EVERY, d, START, (x) => (x >= addD(d, -40) ? EVERY : undefined));
-    expect(r.four).toEqual({ done: 5, of: 28 });
-    expect(r.since).toEqual({ done: 7, first: addD(d, -40) });
-    expect(longerText(r, d)).toMatch(/^ · 5 of 28 in 4 weeks · 7 times since \d+ \w{3}$/);
-  });
-  it('a times-a-week habit never shows more done than owed, on any weekday (review)', () => {
-    const wed = addD(MON, 2);
-    for (let i = 0; i < 40; i++) tick(addD(wed, -i), 'read');
-    // Begun long ago: 3 full weeks and this one so far, 3 times each; every day ticked.
-    const old = habitLonger(READ, wed, START, () => READ);
-    expect(old.four).toEqual({ done: 12, of: 12 });
-    // Begun 10 days back (the Sunday before last): only the weeks it existed are owed.
-    const young = habitLonger(READ, wed, START, (x) => (x >= addD(wed, -10) ? READ : undefined));
-    expect(young.four).toEqual({ done: 7, of: 9 });
-    expect((young.four?.done ?? 0) <= (young.four?.of ?? 0)).toBe(true);
-  });
-  it('judges each day by the habit as that day had it (review)', () => {
-    const d = addD(MON, 6),
-      DAILY: Habit = { ...READ, when: undefined };
-    for (let i = 0; i < 14; i++) tick(addD(d, -i), 'read');
-    // Every day until this week, 3 times a week from this Monday.
-    const r = habitLonger(READ, d, START, (x) => (x >= MON ? READ : DAILY));
-    expect(r.four).toEqual({ done: 21 + 3, of: 21 + 3 });
-  });
-  it('gives the year once it is more than a year back, and never says a run, a record or a gap', () => {
-    const d = '2027-12-20';
-    expect(longerText({ since: { done: 1, first: '2026-11-02' } }, d)).toBe(' · 1 time since 2 Nov 2026');
-    expect(longerText({ four: { done: 0, of: 28 }, since: { done: 0, first: MON } }, MON)).not.toMatch(
-      /streak|row|best|record|missed|gap/i,
-    );
   });
 });

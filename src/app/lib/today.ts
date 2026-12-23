@@ -2,7 +2,7 @@
 // their times; waking up, work and going to bed are markers. The items that can be ticked are exactly the ones the day
 // ring counts (see dayCounts), so the two always agree. Pure reads of the store.
 import { addD, diffD, hm, today } from '../../shared/model/dates.ts';
-import type { Block, CardioLog, Extra, Slot } from '../../shared/model/types.ts';
+import type { Block, CardioLog, DaySlot, Extra } from '../../shared/model/types.ts';
 import type { Planned } from '../../shared/model/cardio.ts';
 import { readDay } from './docs.ts';
 import { blocksFor, gymSettled, isReminder, later30, planStart } from './plan.ts';
@@ -11,7 +11,14 @@ import { studyOn } from './study.ts';
 import { words } from './words.ts';
 
 /** When each meal sits on the timeline. */
-export const SLOT_TIME: Record<Slot, string> = { breakfast: '08:00', lunch: '12:30', snack: '16:00', dinner: '19:00' };
+export const SLOT_TIME: Record<DaySlot, string> = {
+  breakfast: '08:00',
+  amsnack: '10:30',
+  lunch: '12:30',
+  snack: '16:00',
+  dinner: '19:00',
+  evesnack: '21:00',
+};
 
 export type Item =
   /** A block from the weekly plan; `skip` when it was moved or skipped for this day; `opt` for "nice to do". */
@@ -21,7 +28,7 @@ export type Item =
   /** A reminder or free time: shown, never ticked. Waking up, work and going to bed are these. `extra` when it was
    *  added to this day only. */
   | { k: 'marker'; b: Block | Extra; label: string; t: string; extra?: boolean }
-  | { k: 'meal'; slot: Slot; t: string; done: boolean }
+  | { k: 'meal'; slot: DaySlot; t: string; done: boolean }
   /** In MyFitnessPal mode, the day's totals. */
   | { k: 'mfp'; t: string; done: boolean }
   /** A daily habit: one of the person's habits, brisk minutes, or the weigh-in. */

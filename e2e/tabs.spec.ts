@@ -317,7 +317,7 @@ test('G review: Eat says when MyFitnessPal totals leave out protein or calories,
   await toTab(page, 'Nutrition');
   // A unit after a target has its space: "of 2000 kcal" (r1b #8; the macro tiles went on 14 Dec). Track macros only
   // (18 Dec).
-  await expect(page.locator('.eathero .hsub')).toContainText(/of \d+ kcal/);
+  await expect(page.locator('.eathero .hsub')).toContainText(/of [\d,]+ kcal/);
   // An empty week in this mode has no "See meal ideas" (r1b #2), and no example (14 Dec).
   await expect(page.locator('#app .sample')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'See meal ideas' })).toHaveCount(0);
@@ -329,7 +329,7 @@ test('G review: Eat says when MyFitnessPal totals leave out protein or calories,
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(hero.getByRole('heading', { level: 2 })).toHaveText('Protein not entered');
   await expect(hero.locator('.herobar')).toHaveCount(0);
-  await expect(hero).toContainText('1500 of');
+  await expect(hero).toContainText('1,500 of');
   // ...and with protein only, calories are.
   await page.getByRole('button', { name: 'Change today’s totals' }).click();
   await sheet.getByLabel('Calories', { exact: true }).fill('');
@@ -450,7 +450,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
   await page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
   await pickBorn(page, 'March', 1996);
   await fits('About you');
-  await page.getByRole('button', { name: /Username and photo, for Friends/ }).click();
+  await page.getByRole('button', { name: /And a photo, for Friends/ }).click();
   await expect(page.locator('#sheet #fr-handle')).toBeVisible();
   await fits('For Friends');
   await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();

@@ -14,7 +14,7 @@ import * as F from '../../src/app/lib/flow.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { areaGaps, pageGaps, pagesOf, qOf, registryOf } from '../../src/app/lib/pages.ts';
 import * as A from '../../src/app/lib/actions.ts';
-import { carryForward, FMT, OWNED, unknownTo } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, OWNED, unknownTo, FMT_LEAVE } from '../../src/shared/model/carry.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
@@ -69,7 +69,7 @@ const gym = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({
   split: 'ppl3',
   ...p,
 });
-const ctx = { stop: false, noRun: false, planner: false };
+const ctx = { planner: false };
 
 describe('the set-up page', () => {
   it('is the Exercise flow’s last page, asked once the sessions are known, and only with gym or cardio', () => {
@@ -81,8 +81,6 @@ describe('the set-up page', () => {
     expect(pagesOf('exercise', gym(), ctx).at(-1)?.key).toBe('ex-stretch');
     expect(pagesOf('exercise', { ...F.exDraft(), cardio: 'yes' }, ctx).at(-1)?.key).toBe('ex-stretch');
     expect(pagesOf('exercise', F.exDraft(), ctx).map((x) => x.key)).not.toContain('ex-stretch');
-    // A health stop: your own cardio week only, on one page.
-    expect(pagesOf('exercise', gym(), { ...ctx, stop: true }).map((x) => x.key)).toEqual(['ex-own']);
   });
   it('needs no answer: nothing selected is no step', () => {
     const p = registryOf('exercise').find((x) => x.key === 'ex-stretch');
@@ -167,14 +165,14 @@ describe('Next before the stretch page (review: an earlier answer still missing)
 });
 
 describe('Settings › Exercise', () => {
-  it('the same question, none selected until answered, with the library and the help screen', () => {
+  it('the same question, none selected until answered, with the library (no help screen: readiness P15)', () => {
     useDocs();
     let h = html('ExerciseSettings');
     expect(h).toContain('Stretch at the end of sessions?');
     expect(h).toContain('For flexibility. Optional.');
     expect(h).not.toMatch(/aria-checked="true"[^>]*>(No|5 minutes|10 minutes)</);
     expect(h).toContain('Stretches');
-    expect(h).toContain('What stretching does');
+    expect(h).not.toContain('What stretching does');
     A.setStretchEnd(5);
     h = html('ExerciseSettings');
     expect(h).toMatch(/aria-checked="true"[^>]*>5 minutes</);
@@ -212,7 +210,7 @@ describe('stored', () => {
     expect(cleanCfg(c).settings.stretchTick).toBeUndefined();
   });
   it('format 27: an older app’s save keeps both (carried forward)', () => {
-    expect(FMT).toBe(30);
+    expect(FMT).toBe(FMT_LEAVE);
     for (const k of ['stretchEnd', 'stretchTick'])
       expect(OWNED.find((o) => o.k === k)).toEqual({ k, since: 27, path: ['settings', k] });
     // A save from an app before format 27 drops both; the stored answers come back. A format 25 save (the physio

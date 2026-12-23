@@ -2,7 +2,7 @@
 // meals first with protein up front; quick protein adds; and one weigh-in sheet used from Today and Progress.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { closeSettings, openSettings, toTab, toTrends, weighFromYou, weighToday, firstRun } from './shell.ts';
+import { said, closeSettings, openSettings, toTab, toTrends, weighFromYou, weighToday, firstRun } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, macros = false): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -126,10 +126,14 @@ test('weigh-ins, body measurements and calories each have a switch', async ({ br
   const weighRow = page.locator('ul.timeline li.row', { hasText: 'Morning weigh-in' });
   await expect(weighRow).toHaveCount(1);
   await trackPage(page);
-  for (const n of ['Weigh-ins', 'Body measurements and photos', 'Show calories'])
+  for (const n of ['Body measurements and photos', 'Show calories'])
     await expect(page.getByRole('switch', { name: n })).toBeVisible();
-  await page.getByRole('switch', { name: 'Weigh-ins' }).click();
-  await expect(page.getByRole('switch', { name: 'Weigh-ins' })).toHaveAttribute('aria-checked', 'false');
+  // Weigh-ins: one row that opens their page (readiness R12); Never leaves no weigh-in days.
+  await expect(page.getByRole('switch', { name: 'Weigh-ins' })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Weigh-ins/ }).click();
+  await page.getByRole('radiogroup', { name: 'How often you weigh in' }).getByRole('radio', { name: 'Never' }).click();
+  await page.getByRole('button', { name: 'Back to What you track' }).click();
+  await expect(page.getByRole('button', { name: 'Weigh-ins, Never' })).toBeVisible();
   await toTab(page, 'Today');
   await expect(weighRow).toHaveCount(0);
   // Protein only: no calorie numbers on Eat.
@@ -151,22 +155,22 @@ test('weigh-ins, body measurements and calories each have a switch', async ({ br
   await page.getByRole('button', { name: /^Nutrition/ }).click();
   await expect(page.getByRole('button', { name: /^Calories a day/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Protein a day/ })).toBeVisible();
-  // With weigh-ins and measurements both off, Progress has no body charts, so no + to log the body.
+  // Weigh-ins Never stops the weigh-in days only (review of R12): the weight is still tracked, so Progress keeps its +
+  // to log the body, with measurements off too.
   await trackPage(page);
   const bodySw = page.getByRole('switch', { name: 'Body measurements and photos' });
   await expect(bodySw).toHaveAttribute('aria-checked', 'true'); // the test plan predates the switch
   await bodySw.click();
   await expect(bodySw).toHaveAttribute('aria-checked', 'false');
   await toTrends(page);
-  await expect(page.getByRole('button', { name: 'Log body' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Weight trend' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Log body' })).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Waist and hips' })).toHaveCount(0);
-  // Measurements back on: the Body log page shows them, and no weight box.
+  // Measurements back on: the Body log page shows them, with the weight.
   await trackPage(page);
   await page.getByRole('switch', { name: 'Body measurements and photos' }).click();
   await page.goto('/#progress/body');
   await expect(page.getByLabel('Waist (cm)')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Weight', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Weight', exact: true })).toHaveCount(1);
   await page.context().close();
 });
 
@@ -192,10 +196,9 @@ test('Eat puts the meals first, protein up front, and the rest of the macros on 
   await page.getByRole('button', { name: '+20 g protein' }).click();
   await expect(p).not.toHaveText(before);
   await expect(p).toHaveText(/^20 of /);
-  // It says so, with Undo, which takes it off again.
-  await expect(page.locator('#toast')).toContainText('Added 20 g protein');
-  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
-  await expect(p).toHaveText(before);
+  // The total moving is the confirmation: no message (toast plan, 22 Dec); a screen reader hears it.
+  await expect(said(page)).toContainText('Added 20 g protein');
+  await expect(page.locator('#toast.on')).toHaveCount(0);
   await page.context().close();
 });
 

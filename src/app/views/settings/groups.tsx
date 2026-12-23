@@ -4,6 +4,7 @@
 import type { ReactNode } from 'react';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { cfg } from '../../lib/docs.ts';
+import { fmtDist } from '../../lib/units.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { go } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
@@ -49,6 +50,38 @@ function Go({ k, title, value, meta }: { k: string; title: string; value?: strin
   return <RowBtn title={title} value={value} meta={meta} chevron opener={`page-${k}`} onClick={() => go('more', k)} />;
 }
 
+/** Cardio extras (running list #30): the routes saved when logging, each with Remove (Undo). Only when there are some. */
+function Routes(): ReactNode {
+  const routes = cfg().settings.routes ?? [];
+  if (!routes.length) return null;
+  return (
+    <section className="sgroup" aria-labelledby="cd-routes">
+      <h2 className="over" id="cd-routes">
+        Saved routes
+      </h2>
+      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+      <ul className="rows group" role="list">
+        {routes.map((r) => (
+          <li key={r.n} className="row">
+            <span className="lbl">
+              <span className="what">{r.n}</span>
+              <small>{fmtDist(r.km)}</small>
+            </span>
+            <button
+              type="button"
+              className="btn text sm bad"
+              aria-label={`Remove ${r.n}`}
+              onClick={() => A.removeRoute(r.n)}
+            >
+              Remove
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** Exercise → Cardio and classes: the cardio plan (its page, Phase L4) and a quick sessions a week and activity, the
  *  class, and brisk minutes. */
 export function Cardio(): ReactNode {
@@ -67,7 +100,10 @@ export function Cardio(): ReactNode {
         <div className="list group">
           <Go k="cardioplan" title="Cardio plan" value={cardio ? planTitle(cardio) : 'None'} />
         </div>
-        <div className="cardiobox">
+        <div className="cardiobox q">
+          <span className="ql" aria-hidden="true">
+            Sessions a week
+          </span>
           <RadioGrid
             label="Cardio sessions a week"
             className="seg tap"
@@ -85,6 +121,7 @@ export function Cardio(): ReactNode {
         <ClassNameRow />
         <NumRow k="pilates" />
       </Group>
+      <Routes />
     </>
   );
 }

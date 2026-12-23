@@ -40,6 +40,7 @@ export const FILTER_WORDS = {
   noCook: 'No-cook',
   kettleNote: 'Both allow a kettle; No-cook a blender too.',
   keeps: 'Keeps',
+  diet: 'Diet',
   freezes: 'Freezes',
   packedLunch: 'Packed lunch',
   always: 'Your diet and allergies always apply.',
@@ -49,7 +50,9 @@ export const FILTER_WORDS = {
 export const LIST_WORDS = {
   title: 'Recipes',
   search: 'Search recipes',
-  filters: (n: number): string => `Filters · ${n}`,
+  // The box's placeholder: the app's own "Search", which fits at 320 px with 200% text (its name stays "Search recipes").
+  searchShort: 'Search',
+  filters: (n: number): string => (n ? `Filters · ${n}` : 'Filters'),
   sized: (n: number): string => `${n} ${n === 1 ? 'recipe' : 'recipes'} · sized for you`,
   footer: (meal: string): string => `Figures are for your ${meal} portion. Allergens: check each recipe.`,
   footerAsWritten: 'Figures are for one portion as written. Allergens: check each recipe.',
@@ -62,6 +65,8 @@ export const LIST_WORDS = {
   tryAgain: 'Try again',
   none: 'No recipes match.',
   clear: 'Clear filters',
+  clearSearch: 'Clear search',
+  recent: 'Recent',
   notYet: 'No recipes yet.',
   dietMost: (out: number, total: number): string => `Your diet and allergies leave out ${out} of ${total} recipes.`,
   left: (n: number): string => `${n} ${n === 1 ? 'is' : 'are'} left before filters.`,
@@ -72,8 +77,9 @@ export const LIST_WORDS = {
   forAsWritten: 'For one portion, as written',
   any: 'Any',
   show: (n: number): string => `Show ${n}`,
-  times: 'How many times a day do you like to eat?',
-  timesNote: '4 times adds a snack.',
+  // The list stops at its most (the Worker's 50): how many of the matches are shown.
+  capped: (shown: number, matched: number): string =>
+    `${shown} of ${matched} shown. Narrow your filters to see the rest.`,
 } as const;
 
 /** A nutrient's name in the Filters sheet and in "… not known". */
@@ -148,8 +154,11 @@ export const RECIPE_WORDS = {
   contains: 'Contains, from its ingredients:',
   containsNone: 'None of the 14 allergens, from its ingredients.',
   noGluten: 'No gluten-containing ingredients as written. Check every label.',
+  nutrition: 'Nutrition',
   ingredients: 'Ingredients',
   method: 'Method',
+  // The method while cooking (UX review, 23 Dec): the step you are on.
+  stepOf: (n: number, of: number): string => `Step ${n} of ${of}`,
   storage: 'Storage',
   creditHead: 'Slancio kitchen: nutrition worked out from UK food data.',
   creditBody:
@@ -170,6 +179,9 @@ export const RECIPE_WORDS = {
   adds: (figs: string): string => `Adds ${figs}`,
   addTotals: 'Add to today’s totals',
   addedTotals: 'Added to today’s totals.',
+  // On the recipe's bar once logged (UX review, 23 Dec): "Logged as dinner", with Undo.
+  loggedAs: (meal: string): string => `Logged as ${meal}`,
+  undo: 'Undo',
   see: 'See the recipe',
   seeSized: (meal: string): string => `sized for your ${meal}`,
 } as const;

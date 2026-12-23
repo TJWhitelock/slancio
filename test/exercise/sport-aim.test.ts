@@ -29,7 +29,7 @@ import {
   SPLIT_KEYS,
 } from '../../src/shared/model/splits.ts';
 import { cleanAnswers, recommend, SPORT_CHOICES } from '../../src/shared/model/trainer.ts';
-import { carryForward, FMT, unknownTo } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, unknownTo, FMT_LEAVE } from '../../src/shared/model/carry.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 const docs = useDocs;
@@ -282,7 +282,7 @@ describe('Q7: legs the day after a match get the soft note a long run gets (neve
 describe('older apps: the sport is carried when a save from before it drops it', () => {
   it('a format of its own', () => {
     // 25 is the physio list's, 26 Meal preferences for recipes', 27 the stretch step's and 28 race plans 6a's (21 Dec).
-    expect(FMT).toBe(30);
+    expect(FMT).toBe(FMT_LEAVE);
     expect(unknownTo('cfg', 23)).toEqual([
       'homeKit',
       'homeDbMax',
@@ -290,21 +290,41 @@ describe('older apps: the sport is carried when a save from before it drops it',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'trainer.sport',
       'trainer.kit',
       'split.kit',
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
     expect(unknownTo('cfg', 24)).toEqual([
       'physio',
       'foodPrefs',
       'stretchEnd',
       'stretchTick',
+      'eats',
+      'routes',
+      'effortTap',
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
       'goal.more',
       'goal.6b',
       'own.sport',
+      'goal.row',
+      'exercise.hold',
     ]);
   });
   const stored = (): Record<string, unknown> => {

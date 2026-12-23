@@ -11,15 +11,18 @@ import { cleanChoice, type SplitChoice } from './exercise.ts';
 import type { Workout } from './types.ts';
 import { cleanWorkouts } from './validate.ts';
 
-/** Runs (running batch 2), and race plans 6b's ride and pool-swim goals (one grouped "What for" list). */
+/** Runs (running batch 2), and race plans 6b's ride and pool-swim goals (one grouped "What for" list); a 2 km row
+ *  (cardio extras, 23 Dec: running list #29, race plan Q10 "row later"). */
 export type RunDist = '5k' | '10k' | 'half' | 'marathon';
 export type RideDist = 'ride50' | 'ride100' | 'ride160';
 export type SwimDist = 'swim1500' | 'swim3800';
-export type GoalDist = RunDist | RideDist | SwimDist;
+export type RowDist = 'row2000';
+export type GoalDist = RunDist | RideDist | SwimDist | RowDist;
 export const RUN_DISTS: readonly GoalDist[] = ['5k', '10k', 'half', 'marathon'];
 export const RIDE_DISTS: readonly GoalDist[] = ['ride50', 'ride100', 'ride160'];
 export const SWIM_DISTS: readonly GoalDist[] = ['swim1500', 'swim3800'];
-export const GOAL_DISTS: readonly GoalDist[] = [...RUN_DISTS, ...RIDE_DISTS, ...SWIM_DISTS];
+export const ROW_DISTS: readonly GoalDist[] = ['row2000'];
+export const GOAL_DISTS: readonly GoalDist[] = [...RUN_DISTS, ...RIDE_DISTS, ...SWIM_DISTS, ...ROW_DISTS];
 export const GOAL_WORDS: Readonly<Record<GoalDist, string>> = {
   '5k': '5k',
   '10k': '10k',
@@ -30,6 +33,7 @@ export const GOAL_WORDS: Readonly<Record<GoalDist, string>> = {
   ride160: '160 km ride',
   swim1500: '1500 m swim',
   swim3800: '3.8 km swim',
+  row2000: '2 km row',
 };
 /** The race's distance in km. */
 export const GOAL_KM: Readonly<Record<GoalDist, number>> = {
@@ -42,12 +46,15 @@ export const GOAL_KM: Readonly<Record<GoalDist, number>> = {
   ride160: 160,
   swim1500: 1.5,
   swim3800: 3.8,
+  row2000: 2,
 };
-/** 6b: the activity a goal is in. A swim goal's long session and `from` are in metres (pool distance only); runs and
- *  rides are in minutes. */
-export type GoalAct = 'run' | 'cycle' | 'swim';
+/** 6b: the activity a goal is in. A swim goal's long session and `from` are in metres (pool distance only), and a
+ *  row goal's (cardio extras: rows by the metre); runs and rides are in minutes. */
+export type GoalAct = 'run' | 'cycle' | 'swim' | 'row';
 export const goalAct = (d: GoalDist): GoalAct =>
-  d.startsWith('ride') ? 'cycle' : d.startsWith('swim') ? 'swim' : 'run';
+  d.startsWith('ride') ? 'cycle' : d.startsWith('swim') ? 'swim' : d.startsWith('row') ? 'row' : 'run';
+/** Whether a goal's sessions are in metres (swims and rows). */
+export const byMetre = (a: GoalAct): boolean => a === 'swim' || a === 'row';
 /** 6b (F2): walk breaks in long runs, run and walk minutes. */
 export type WalkRatio = readonly [number, number];
 export const WALK_RATIOS: readonly WalkRatio[] = [
@@ -135,6 +142,8 @@ export const TARGET: Readonly<Record<GoalDist, number>> = {
   ride160: 360,
   swim1500: 1500,
   swim3800: 3800,
+  // Cardio extras: a row's long row to the full 2000 m (§5.7.4).
+  row2000: 2000,
 };
 export const LOW: Readonly<Record<GoalDist, number>> = {
   '5k': 40,
@@ -146,6 +155,7 @@ export const LOW: Readonly<Record<GoalDist, number>> = {
   ride160: 300,
   swim1500: 1200,
   swim3800: 3000,
+  row2000: 1600,
 };
 /** Below these the plan isn't built (§2.13): the long run's top, and the weeks to go. */
 export const FLOOR: Readonly<Record<GoalDist, number>> = {
@@ -158,6 +168,7 @@ export const FLOOR: Readonly<Record<GoalDist, number>> = {
   ride160: 180,
   swim1500: 800,
   swim3800: 2000,
+  row2000: 1000,
 };
 export const MIN_WEEKS: Readonly<Record<GoalDist, number>> = {
   '5k': 0,
@@ -169,8 +180,9 @@ export const MIN_WEEKS: Readonly<Record<GoalDist, number>> = {
   ride160: 8,
   swim1500: 0,
   swim3800: 6,
+  row2000: 0,
 };
-/** The fewest runs a week each plan is built on (§2.5); rides and swims 2 (§5.5.4, §5.6.4). */
+/** The fewest runs a week each plan is built on (§2.5); rides, swims and rows 2 (§5.5.4, §5.6.4, §5.7.4). */
 export const MIN_RUNS: Readonly<Record<GoalDist, number>> = {
   '5k': 2,
   '10k': 2,
@@ -181,6 +193,7 @@ export const MIN_RUNS: Readonly<Record<GoalDist, number>> = {
   ride160: 2,
   swim1500: 2,
   swim3800: 2,
+  row2000: 2,
 };
 /** F1 (owner Q2, Recommended): a marathon plan made from now on aims for 210 minutes. */
 export const MARATHON_TOP = 210;
@@ -196,6 +209,8 @@ export const FROM_RANGE: Readonly<Record<GoalAct, readonly [number, number]>> = 
   run: [MIN_FROM, 240],
   cycle: [MIN_FROM, 480],
   swim: [400, 5000],
+  // Cardio extras: a row's longest without stopping, in metres.
+  row: [500, 5000],
 };
 /** Easy runs' minutes (§2.15.1: 30–50 on a 5k or 10k plan, 40–60 on a half or marathon); easy rides 45. A swim's easy
  *  swims are worked out from its long swim (easySwim). */
@@ -209,6 +224,7 @@ const EASY: Readonly<Record<GoalDist, number>> = {
   ride160: 45,
   swim1500: 0,
   swim3800: 0,
+  row2000: 0,
 };
 /** Easy weeks after the race before the plan asks what next (§2.12.2). */
 const AFTER: Readonly<Record<GoalDist, number>> = {
@@ -221,6 +237,7 @@ const AFTER: Readonly<Record<GoalDist, number>> = {
   ride160: 2,
   swim1500: 0,
   swim3800: 1,
+  row2000: 0,
 };
 /** Build weeks before each easier week (4+1, the agreed default). */
 const CADENCE = 4;
@@ -289,12 +306,11 @@ export const goalTop = (
 /** F1: "about 32 km" beside a marathon long run that reaches the plan's own top when 32 km came first. */
 export const aboutKm = (g: Pick<Goal, 'dist' | 'top'>, long: number | undefined): number | null =>
   g.dist === 'marathon' && g.top && g.top < MARATHON_TOP && long === g.top ? MARATHON_KM : null;
-/** A goal's long session in words: "1 h 35 min", or for a swim "1200 m". */
-export const goalAmt = (g: Pick<Goal, 'dist'>, n: number): string =>
-  goalAct(g.dist) === 'swim' ? `${n} m` : goalHm(n);
-/** The long session's name: "long run", "long ride", "long swim". */
+/** A goal's long session in words: "1 h 35 min", or for a swim or a row "1200 m". */
+export const goalAmt = (g: Pick<Goal, 'dist'>, n: number): string => (byMetre(goalAct(g.dist)) ? `${n} m` : goalHm(n));
+/** The long session's name: "long run", "long ride", "long swim", "long row". */
 export const longWord = (g: Pick<Goal, 'dist'>): string =>
-  ({ run: 'long run', cycle: 'long ride', swim: 'long swim' })[goalAct(g.dist)];
+  ({ run: 'long run', cycle: 'long ride', swim: 'long swim', row: 'long row' })[goalAct(g.dist)];
 /** F2: whether long runs have walk breaks, and their run and walk minutes. */
 export const walksOn = (g: Pick<Goal, 'walk' | 'wr' | 'wrOff'>): boolean => !g.wrOff && (!!g.walk || !!g.wr);
 export const ratioOf = (g: Pick<Goal, 'wr'>): WalkRatio => g.wr ?? [9, 1];
@@ -367,7 +383,7 @@ export function longSteps(from: number, target: number, act: GoalAct = 'run'): S
     n = 0;
   while (cur < target && out.length < 60) {
     if (n === CADENCE) {
-      out.push({ long: act === 'swim' ? round50((cur * 2) / 3) : round5((cur * 2) / 3), easier: true });
+      out.push({ long: byMetre(act) ? round50((cur * 2) / 3) : round5((cur * 2) / 3), easier: true });
       n = 0;
       continue;
     }
@@ -378,10 +394,11 @@ export function longSteps(from: number, target: number, act: GoalAct = 'run'): S
   return out;
 }
 /** One long-session step (agreed row 6): runs 10% or 5 minutes; 6b (owner Q5), rides 20% or 15 minutes, with a date
- *  or without (owner, 22 Dec); swims 10% or 100 m (200 m once past 1000 m), to 50 m. */
+ *  or without (owner, 22 Dec); swims and rows 10% or 100 m (200 m once past 1000 m), to 50 m (a row loads the back, so
+ *  not the ride's 20%: §5.7.4). */
 function stepOf(act: GoalAct, cur: number): number {
   if (act === 'cycle') return Math.max(15, floor5(cur * 0.2));
-  if (act === 'swim') return Math.max(cur >= 1000 ? 200 : 100, floor50(cur * 0.1));
+  if (byMetre(act)) return Math.max(cur >= 1000 ? 200 : 100, floor50(cur * 0.1));
   return Math.max(5, floor5(cur * 0.1));
 }
 /** A goal's long-session steps. */
@@ -453,13 +470,14 @@ export function buildGoal(g: Goal): Built {
   built.set(key, out);
   return out;
 }
-/** 6b: a swim's easy swims, from the week's long swim (about 60%, at least 300 m); runs and rides by the plan. */
+/** 6b: a swim's easy swims (and a row's easy rows), from the week's long one (about 60%, at least 300 m); runs and
+ *  rides by the plan. */
 const easyOf = (g: Goal, long: number, f: number): number =>
-  goalAct(g.dist) === 'swim' ? Math.max(300, round50(long * 0.6 * f)) : EASY[g.dist] * f;
+  byMetre(goalAct(g.dist)) ? Math.max(300, round50(long * 0.6 * f)) : EASY[g.dist] * f;
 /** A third off a long session (an easier week), to 5 minutes or 50 m. */
-const two3 = (g: Goal, n: number): number => (goalAct(g.dist) === 'swim' ? round50((n * 2) / 3) : round5((n * 2) / 3));
+const two3 = (g: Goal, n: number): number => (byMetre(goalAct(g.dist)) ? round50((n * 2) / 3) : round5((n * 2) / 3));
 /** 6b: whether a week has a hard session. Runs: some experience, no walk-break finish plan and three runs or more.
- *  Rides and swims: three sessions or more, from week 5 (none in the first four weeks, §5.5.4 and §5.6.4). */
+ *  Rides, swims and rows: three sessions or more, from week 5 (none in the first four weeks, §5.5.4, §5.6.4, §5.7.4). */
 const hardIn = (g: Goal, i: number): boolean =>
   goalAct(g.dist) === 'run' ? !g.newer && !g.walk && g.days.length >= 3 : g.days.length >= 3 && i >= 4;
 function layOut(g: Goal): Built {
@@ -468,7 +486,7 @@ function layOut(g: Goal): Built {
     tw = taperWeeks(g),
     start = wkStart(g.start),
     need = seq.length + tw,
-    swim = goalAct(g.dist) === 'swim';
+    swim = byMetre(goalAct(g.dist));
   const hardKind = hardOf(g);
   const wk = (i: number, kind: WeekKind, long: number | undefined, easy: number, of?: number): GoalWeek => ({
     monday: addD(start, i * 7),
@@ -566,7 +584,7 @@ export function goalWeekAt(g: Goal, date: string): GoalWeek | null {
   }
   // After the race: short easy runs only (§2.12.2), the marathon's first week from the Thursday.
   const after = i - b.weeks.length,
-    swim = goalAct(g.dist) === 'swim',
+    swim = byMetre(goalAct(g.dist)),
     first = goalAct(g.dist) === 'cycle' ? 30 : 20;
   return {
     monday,
@@ -576,7 +594,7 @@ export function goalWeekAt(g: Goal, date: string): GoalWeek | null {
   };
 }
 
-/** The hard session's kind: intervals for a 5k, a ride or a swim; tempo for longer runs. */
+/** The hard session's kind: intervals for a 5k, a ride, a swim or a row; tempo for longer runs. */
 const hardOf = (g: Goal): 'tempo' | 'intervals' =>
   g.dist === '5k' || goalAct(g.dist) !== 'run' ? 'intervals' : 'tempo';
 /** A no-date plan's week `i` once the steps are done: the target, with an easier week after every four, counted on
@@ -586,7 +604,7 @@ function holdAt(g: Goal, seq: readonly Step[], i: number): { kind: 'hold' | 'eas
     since = seq.length - 1 - lastEasy,
     k = i - seq.length,
     long = Math.max(targetOf(g), g.from),
-    swim = goalAct(g.dist) === 'swim',
+    swim = byMetre(goalAct(g.dist)),
     r = (n: number): number => (swim ? Math.max(300, round50(n)) : Math.max(20, round5(n)));
   return (since + k) % (CADENCE + 1) === CADENCE
     ? { kind: 'easier', long: two3(g, long), easy: r(easyOf(g, long, 0.7)) }
@@ -719,12 +737,13 @@ export const LEGS_OUT: Readonly<Record<GoalDist, number>> = {
   '10k': 3,
   half: 6,
   marathon: 9,
-  // 6b: rides by the event's length as the runs; a pool swim as the shortest.
+  // 6b: rides by the event's length as the runs; a pool swim (and a 2 km row) as the shortest.
   ride50: 3,
   ride100: 6,
   ride160: 9,
   swim1500: 3,
   swim3800: 3,
+  row2000: 3,
 };
 /** C: after race day, weight go-ups for the legs and new exercises wait this many days. */
 export const AFTER_HOLD = 14;
@@ -776,7 +795,7 @@ export const LEG_PATTERNS: ReadonlySet<string> = new Set([
 /** What the date check says (§2.13), and the choices when it's short (nothing picked). */
 export function fitWords(g: Goal, b: Built): string | null {
   const hm = (n: number): string => goalAmt(g, n),
-    noun = { run: 'run', cycle: 'ride', swim: 'swim' }[goalAct(g.dist)];
+    noun = { run: 'run', cycle: 'ride', swim: 'swim', row: 'row' }[goalAct(g.dist)];
   if (b.fit === 'far' && g.newer && targetOf(g) < LOW[g.dist])
     return `Long runs stay at an hour in your first six months of running, so I can’t build a ${GOAL_WORDS[g.dist].toLowerCase()} plan yet. Here is what I can build.`;
   if (!g.date || b.have == null) return null;
@@ -802,7 +821,7 @@ export function shorterFit(g: Goal): GoalDist | null {
 }
 /** The distances in a goal's activity, shortest first. */
 export const sameAct = (d: GoalDist): readonly GoalDist[] =>
-  ({ run: RUN_DISTS, cycle: RIDE_DISTS, swim: SWIM_DISTS })[goalAct(d)];
+  ({ run: RUN_DISTS, cycle: RIDE_DISTS, swim: SWIM_DISTS, row: ROW_DISTS })[goalAct(d)];
 
 /** A stored goal, made safe, or undefined. */
 export function cleanGoal(raw: unknown): Goal | undefined {

@@ -1,5 +1,5 @@
 // Phase L6 (screens), on a touch phone: Settings › Nutrition (one page since the food rework, 22 Dec: the diet type
-// with Undo, the allergies, the protein suggestion used only on "Use it", the nutrients note; no Meal suggestions
+// with Undo, the allergies, the nutrients note; no protein card (readiness R14) and no Meal suggestions
 // switch), the Nutrition tab with no idea rows (logging still works), and "What you had" with no options to keep.
 // The old Meals and Meal preferences pages, with their own-option ticks and pins, went in food rework PR 4. Made-up
 // data only.
@@ -33,7 +33,6 @@ async function open(
 }
 const app = (page: Page) => page.locator('#app');
 const sheet = (page: Page) => page.locator('#sheet');
-const undo = (page: Page) => page.locator('#toast').getByRole('button', { name: 'Undo' });
 const FROM_TODAY = 'Changes apply from today. Days gone by keep what they had.';
 
 async function dietPage(page: Page): Promise<void> {
@@ -60,29 +59,19 @@ test('Settings › Nutrition: the diet with Undo, allergies, protein only on "Us
   await expect(watch).toContainText('B12');
   await expect(watch).not.toContainText('Calcium');
 
-  // Vegan from today, then Undo: the focus comes back to the diet in use.
+  // Vegan from today: the radio shows it, with no message, and a tap on Vegetarian puts it back (toast plan Q3).
   await diet.getByRole('radio', { name: 'Vegan' }).tap();
-  await expect(page.locator('#toast')).toContainText('Diet: Vegan');
   await expect(diet.getByRole('radio', { name: 'Vegan' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#toast.on')).toHaveCount(0);
   await expect(watch).toContainText('Calcium');
   await expect(watch).not.toContainText(/GP|pharmacist/);
-  await undo(page).tap();
+  await diet.getByRole('radio', { name: 'Vegetarian' }).tap();
   await expect(diet.getByRole('radio', { name: 'Vegetarian' })).toHaveAttribute('aria-checked', 'true');
+  await expect(watch).not.toContainText('Calcium');
   await expect(diet.getByRole('radio', { name: 'Vegetarian' })).toBeFocused();
 
-  // Protein: a suggestion beside the target, used only on "Use it", with Undo.
-  const protein = app(page).getByRole('region', { name: 'Protein' });
-  await expect(protein).toContainText('Your target: 100 g a day');
-  await expect(protein).toContainText(/Suggested: 110 g a day, 1\.6 g for each kg of your [\d.]+ kg average/);
-  await expect(protein).toContainText('A suggestion only');
-  await protein.getByRole('button', { name: 'Use it' }).tap();
-  await expect(page.locator('#toast')).toContainText('Protein target: 110 g a day');
-  await expect(protein).toContainText('Your target: 110 g a day');
-  await expect(protein.getByRole('button', { name: 'Use it' })).toHaveCount(0);
-  await expect(page.locator('#dp-target')).toBeFocused();
-  await undo(page).tap();
-  await expect(protein).toContainText('Your target: 100 g a day');
-  await expect(protein.getByRole('button', { name: 'Use it' })).toBeFocused();
+  // No Protein card (readiness R14): "Work out my targets" covers it.
+  await expect(app(page).getByRole('region', { name: 'Protein' })).toHaveCount(0);
 
   // Allergies: a tap picks one (a tick as well as the colour), kept after a reload.
   const peanuts = app(page).getByRole('button', { name: 'Peanuts', exact: true });
@@ -98,7 +87,7 @@ test('Settings › Nutrition: the diet with Undo, allergies, protein only on "Us
   await expect(app(page).getByRole('button', { name: 'Peanuts', exact: true })).toHaveAttribute('aria-pressed', 'true');
   // Everything fits at 320 wide, each control at least 44px tall.
   await page.setViewportSize({ width: 320, height: 640 });
-  for (const b of await app(page).locator('[role="radio"], [role="switch"], #dp-use, .chip').all()) {
+  for (const b of await app(page).locator('[role="radio"], [role="switch"], .chip').all()) {
     const box = await b.boundingBox();
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   }

@@ -4,7 +4,7 @@
 import { cleanKit, EXERCISES, type Level } from './library.ts';
 import { isMonthName } from '../limits.ts';
 import { iso, pd, uid } from './dates.ts';
-import { KINDS, LOOKS, MAX_EXTRA, OFFS, SLOTS, defaultCfg } from './defaults.ts';
+import { ALL_SLOTS, KINDS, LOOKS, MAX_EXTRA, OFFS, SLOTS, defaultCfg } from './defaults.ts';
 import { ALLERGENS, cleanPrefs } from './prefs.ts';
 import { cleanTint } from './tint.ts';
 import { cleanHistory } from './history.ts';
@@ -13,14 +13,21 @@ import { cleanCoach } from './coach.ts';
 import { cleanGoals } from './goals.ts';
 import { cleanRewards } from './rewards.ts';
 import { cleanAnswers } from './trainer.ts';
-import { cleanLogs } from './cardio.ts';
+import { cleanLogs, cleanRoutes } from './cardio.ts';
 import { cleanExercise } from './exercise.ts';
-import { cleanStoredPlans, cleanStudyMonth } from './studyplans.ts';
+import {
+  cleanExamPace,
+  cleanPapers,
+  cleanStoredPlans,
+  cleanStudyMonth,
+  cleanTopics,
+  isStudyType,
+} from './studyplans.ts';
 import { cleanDiet, cleanHas, cleanMealTimes, legacyDiet } from './diet.ts';
 import { cleanWork } from './work.ts';
-import { cleanHealth } from './healthanswers.ts';
 import { cleanPhysio, cleanPhysioTicks } from './physio.ts';
 import { cleanFoodPrefs } from './foodprefs.ts';
+import { cleanLeaveOut } from './leaveout.ts';
 import {
   type CalcAnswers,
   NUM_SETTINGS,
@@ -34,6 +41,9 @@ import {
   type Cfg,
   type Day,
   type DocName,
+  type Effort,
+  EFFORTS,
+  HOLDS,
   type Docs,
   type Exercise,
   type GymLog,
@@ -63,6 +73,12 @@ const OLD_LOOKS: Record<string, Look> = { festive: 'berry', festiveDark: 'night'
 
 /** A study subject: text only, trimmed, at most 40 characters ('' if none). */
 const cleanSub = (v: unknown): string => (typeof v === 'string' ? cleanText(v, 40).trim() : '');
+/** A study session's topics (study round two): names, each once, at most 10; one name on its own is read as a list. */
+const cleanTopicList = (v: unknown): string[] =>
+  (Array.isArray(v) ? v.slice(0, 20) : [v])
+    .map(cleanSub)
+    .filter((x, i, a) => x && a.indexOf(x) === i)
+    .slice(0, 10);
 export const cleanText = (v: unknown, n = 120): string =>
   (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '')
     // biome-ignore lint/suspicious/noControlCharactersInRegex: removing control characters is the point of this line
@@ -311,6 +327,9 @@ export function cleanWorkouts(raw: unknown): Record<string, Workout> {
           .map(Math.round);
         if (bl.length) r.blk = bl;
         if (e.u === 'sec') r.u = 'sec';
+        // Workout extras (23 Dec): a hold on each rep (reps only) and each side.
+        else if (typeof e.hold === 'number' && HOLDS.includes(e.hold)) r.hold = e.hold;
+        if (e.side === true) r.side = true;
         if (typeof e.cue === 'string') r.cue = cleanText(e.cue, 240);
         // Its own rest between sets (Phase L4's splits): whole seconds, 15 s to 10 minutes.
         const rest = cleanNum(e.rest, 15, 600);
@@ -403,6 +422,10 @@ export function cleanCfg(raw: unknown): Cfg {
   else delete st.stretchEnd;
   if (s.stretchTick === 'always' || s.stretchTick === 'never') st.stretchTick = s.stretchTick;
   else delete st.stretchTick;
+  // Cardio extras: saved routes, a name and a distance each, or none.
+  const routes = cleanRoutes(s.routes);
+  if (routes.length) st.routes = routes;
+  else delete st.routes;
   // The calculator's answers (17 Dec): kept whole and in range, or not at all.
   const calc = cleanCalc(s.calc);
   if (calc) st.calc = calc;
@@ -415,19 +438,25 @@ export function cleanCfg(raw: unknown): Cfg {
   if (typeof s.homeDbMax === 'number' && s.homeDbMax >= 1 && s.homeDbMax <= 100 && Number.isInteger(s.homeDbMax * 2))
     st.homeDbMax = s.homeDbMax;
   else delete st.homeDbMax;
-  // "Your health" answers (20 Dec): each to a known value, or not there at all (never clamped).
-  const health = cleanHealth(s.health);
-  if (health) st.health = health;
-  else delete st.health;
+  // The "Your health" answers (20 Dec) were erased on 22 Dec: dropped wherever a plan is cleaned (this phone, a sync,
+  // every save the Worker takes, an older app's included).
+  delete (st as Record<string, unknown>).health;
   // Meal preferences for recipes (21 Dec): each switch on, eating 3 times a day, or not there at all.
   const foodPrefs = cleanFoodPrefs(s.foodPrefs);
   if (foodPrefs) st.foodPrefs = foodPrefs;
   else delete st.foodPrefs;
+  // "Also leave out" (23 Dec): the known ticks, each once, or not there at all.
+  const foodLeaveOut = cleanLeaveOut(s.foodLeaveOut);
+  if (foodLeaveOut) st.foodLeaveOut = foodLeaveOut;
+  else delete st.foodLeaveOut;
   // Festive mode (15 Dec): on or off, or nothing (the default).
   if (typeof s.festive === 'boolean') st.festive = s.festive;
   // Hide numbers (17 Dec): on, or nothing.
   if (s.hideNumbers === true) st.hideNumbers = true;
   else delete st.hideNumbers;
+  // The effort tap (23 Dec): on, or nothing.
+  if (s.effortTap === true) st.effortTap = true;
+  else delete st.effortTap;
   st.setup = cleanSetup(s.setup);
   // Phase L5: the study plans, when stored (absent: worked out from studyMin, exam and examName), and the 25/5 timer.
   const plans = cleanStoredPlans(s.studyPlans);
@@ -450,7 +479,21 @@ export function cleanCfg(raw: unknown): Cfg {
   else delete st.studyMonth;
   if (s.macroBy === 'meal') st.macroBy = 'meal';
   else delete st.macroBy;
+  // Eating times (22 Dec): 3, 5 or 6 stored; 4 (and anything else) is the default, so nothing is stored.
+  if (s.eats === 3 || s.eats === 5 || s.eats === 6) st.eats = s.eats;
+  else delete st.eats;
   if (s.pom === true) st.pom = true;
+  // Study round two (23 Dec): the timer's preset and "Hide the clock".
+  if (s.pomLen === 15 || s.pomLen === 45) st.pomLen = s.pomLen;
+  else delete st.pomLen;
+  if (s.hideClock === true) st.hideClock = true;
+  else delete st.hideClock;
+  const pace = cleanExamPace(s.examPace);
+  if (Object.keys(pace).length) st.examPace = pace;
+  else delete st.examPace;
+  const topics = cleanTopics(s.topics);
+  if (Object.keys(topics).length) st.topics = topics;
+  else delete st.topics;
   // Phase L3: the work hours, when stored (absent: the weekly plan's own "Work" blocks are the work).
   const work = cleanWork(s.work);
   if (work) st.work = work;
@@ -634,10 +677,15 @@ export function cleanDay(raw: unknown): Day {
         te = cleanTime(x.e);
       if (p) o.t[k].p = p;
       if (ts && te) Object.assign(o.t[k], { s: ts, e: te });
+      // Study round two: what kind of study it was.
+      if (o.t[k].k === 'study' && isStudyType(x.ty)) o.t[k].ty = x.ty;
+      const tp = cleanTopicList(x.tp);
+      if (o.t[k].k === 'study' && tp.length) o.t[k].tp = tp;
     }
   }
   const ml = asObject(r.meals);
-  for (const sl of SLOTS) {
+  // Every slot a day may hold (eating times, 22 Dec): a snack logged at 5 or 6 a day is kept whatever the day's count.
+  for (const sl of ALL_SLOTS) {
     if (!own(ml, sl)) continue;
     const m = asObject(ml[sl]);
     const q: MealLog = {
@@ -658,7 +706,7 @@ export function cleanDay(raw: unknown): Day {
     (o.meals ??= {})[sl] = q;
   }
   const pk = asObject(r.pick);
-  for (const sl of SLOTS) {
+  for (const sl of ALL_SLOTS) {
     const v = pk[sl] === 'out' ? 'out' : cleanId(pk[sl]);
     if (v) (o.pick ??= {})[sl] = v;
   }
@@ -683,6 +731,9 @@ export function cleanDay(raw: unknown): Day {
       if (sub) q.sub = sub;
       const p = cleanId(x.p);
       if (p && q.kind === 'study') q.p = p;
+      if (q.kind === 'study' && isStudyType(x.ty)) q.ty = x.ty;
+      const tp = cleanTopicList(x.tp);
+      if (q.kind === 'study' && tp.length) q.tp = tp;
       return q;
     });
   }
@@ -714,6 +765,14 @@ export function cleanDay(raw: unknown): Day {
     const p = cleanId(run.p);
     if (p) o.run.p = p;
     if (run.pom === 1) o.run.pom = 1;
+    if (run.pl === 15 || run.pl === 45) o.run.pl = run.pl;
+    if (isStudyType(run.ty)) o.run.ty = run.ty;
+    const tp = cleanSub(run.tp);
+    if (tp) o.run.tp = tp;
+    const plus = asList(run.plus, 24).filter(
+      (x): x is number => Number.isInteger(x) && (x as number) >= 1 && (x as number) <= 1000,
+    );
+    if (plus.length) o.run.plus = plus;
     if (run.had === 1) o.run.had = 1;
   }
   const w = cleanNum(r.w, 20, 300);
@@ -766,6 +825,15 @@ export function cleanDay(raw: unknown): Day {
       if (typeof ha.aim === 'string' && ['strength', 'muscle', 'general', 'run'].includes(ha.aim))
         as.aim = ha.aim as NonNullable<typeof as.aim>;
       if (isObj) o.gym.homeAs = as;
+      // Workout extras (23 Dec): Lighter today, and the effort taps (known answers, by exercise id).
+      if (g.lite === true) o.gym.lite = true;
+      const ef = asObject(g.eff),
+        eff: Record<string, Effort> = {};
+      for (const k of Object.keys(ef).slice(0, 60)) {
+        const v = ef[k];
+        if (cleanId(k) && typeof v === 'string' && (EFFORTS as readonly string[]).includes(v)) eff[k] = v as Effort;
+      }
+      if (Object.keys(eff).length) o.gym.eff = eff;
       const st = asObject(g.sets),
         ks = Object.keys(st).slice(0, 60);
       if (ks.length) {
@@ -814,6 +882,9 @@ export function cleanDay(raw: unknown): Day {
   // "My physio's exercises" (21 Dec): goes ticked, by entry.
   const px = cleanPhysioTicks(r.px);
   if (px) o.px = px;
+  // Study round two: practice papers.
+  const pp = cleanPapers(r.pp);
+  if (pp.length) o.pp = pp;
   if (r.mfp && typeof r.mfp === 'object') {
     const m = asObject(r.mfp);
     o.mfp = {

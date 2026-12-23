@@ -35,6 +35,10 @@ export const RECIPES = `${LS}recipes`;
 /** Whether a recipe import was live when the server last said (lib/recipestatus.ts): '1' or '0', so the Nutrition
  *  tab's book icon still shows after a reload with no connection. Not a document and never synced. */
 export const RECIPE_LIVE = `${LS}recipelive`;
+/** "Another snack" (food rework PR 8, 22 Dec): per recipe meal type, the largest size seen in the Recipes list when
+ *  every recipe for that meal was at its largest size (lib/largest.ts), so Settings › Nutrition can offer another
+ *  snack. On this phone only, never synced. */
+export const LARGEST = `${LS}largest`;
 /** Plan keys this phone's copy lacked when read, because an older version of the app wrote it, with the values cleaning
  *  filled in (docs.ts): kept until the account's copy has been seen, so they can be taken from it then. */
 export const CARRY = `${LS}carry`;
@@ -50,6 +54,12 @@ export const MYPIC = `${LS}mypic`;
 /** Set-up answers not yet saved (owner, 19 Dec): `{v:1, exercise: {...}}`, so closing the app part-way through a
  *  set-up step keeps them. On this phone only, never synced; gone once the area is saved or dropped, or set-up ends. */
 export const SETUP_DRAFT = `${LS}setupdraft`;
+/** The recipe page while cooking (UX review, 23 Dec): the ingredients ticked and the method's step, per recipe, for
+ *  today only (lib/recipepage.ts). On this phone only, never synced. */
+export const COOK = `${LS}cook`;
+/** The last few recipes opened (UX review, 23 Dec): code, name and meal, for Recent on the Recipes list
+ *  (lib/recipes.ts). On this phone only, never synced. */
+export const RECENT = `${LS}recentrecipes`;
 export const BOOKKEEPING: ReadonlySet<string> = new Set([
   PEND,
   WHO,
@@ -65,10 +75,13 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   IDEAS,
   RECIPES,
   RECIPE_LIVE,
+  LARGEST,
   CARRY,
   HELD,
   MYPIC,
   SETUP_DRAFT,
+  COOK,
+  RECENT,
 ]);
 
 export function lsGet(k: string): string | null {
@@ -78,7 +91,15 @@ export function lsGet(k: string): string | null {
     return null;
   }
 }
+/** Signing out (sync.ts): from then on this tab writes nothing, so a load or a timer in it finishing late can't put
+ *  the copy that has just gone back on this phone. Only this tab: another tab open on the site is not stopped. The
+ *  page then leaves (or reloads), which ends it. */
+let frozen = false;
+export function freezeStorage(): void {
+  frozen = true;
+}
 export function lsPut(k: string, v: string): boolean {
+  if (frozen) return false;
   try {
     localStorage.setItem(k, v);
     return true;

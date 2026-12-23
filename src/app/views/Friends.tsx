@@ -37,6 +37,7 @@ import {
   openFriends,
   openPost,
   openSheet,
+  say,
   toast,
   ui,
 } from '../lib/ui.ts';
@@ -81,11 +82,11 @@ function PersonRow({ p, children, wrap }: { p: Person; children?: ReactNode; wra
   );
 }
 
-/** A change, then a message if it didn't happen. */
+/** A change, then a message if it didn't happen. When it did, the row goes, so `done` is only read out. */
 async function doing(act: () => Promise<true | string>, done?: string): Promise<void> {
   const r = await act();
   if (r === true) {
-    if (done) toast(done);
+    if (done) say(done);
   } else toast(r);
 }
 
@@ -101,7 +102,7 @@ function ChooseHandle({ auto = true }: { auto?: boolean }): ReactNode {
   }, [auto]);
   return (
     <section className="card" aria-labelledby="fr-choose">
-      <h2 id="fr-choose">{auto ? 'Choose your @handle' : 'A small, private feed'}</h2>
+      <h2 id="fr-choose">{auto ? 'Choose your username' : 'A small, private feed'}</h2>
       {auto ? null : (
         // What it is before you join (combined review, 14 Dec): what can be shared, what never is, and who sees it.
         <ul className="frwhat">
@@ -128,7 +129,7 @@ function Paused(): ReactNode {
   return (
     <section className="card" aria-labelledby="fr-paused">
       <h2 id="fr-paused">Friends is paused</h2>
-      <small>You deleted your data, so your handle, follows and blocks are being removed.</small>
+      <small>You deleted your data, so your username, follows and blocks are being removed.</small>
     </section>
   );
 }
@@ -443,8 +444,8 @@ function Feed(): ReactNode {
         Loading…
       </p>
     );
-  // Nothing yet: nothing shown (owner, 17 Dec: no placeholder words).
-  if (!f.length) return null;
+  // Nothing yet: one line, as "None yet." elsewhere (readiness R8: a blank page looked broken).
+  if (!f.length) return <p className="empty">No posts yet.</p>;
   // One list, newest first: each post says its own day, so no Today / Earlier headings over them (combined review).
   return (
     <>
@@ -490,7 +491,7 @@ export function PostPage(): ReactNode {
     setBusy(false);
     if (r === true) {
       setText('');
-      toast('Comment posted');
+      say('Comment posted');
     } else toast(r);
   };
   return (
@@ -705,7 +706,7 @@ function StateButton(p: { f: Found; big?: boolean; onState?: (s: Standing) => vo
     void socialAct(what, f.handle)
       .then((r) => {
         if (r !== true) return toast(r);
-        toast(done);
+        say(done);
         p.onState?.(what === 'request' ? 'requested' : 'none');
       })
       .finally(() => setBusy(false));
@@ -800,8 +801,8 @@ function PeopleSearch(): ReactNode {
         <input
           ref={box}
           type="search"
-          aria-label="Search by name or @handle"
-          placeholder="Search by name or @handle"
+          aria-label="Search by name or username"
+          placeholder="Search by name or username"
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
@@ -813,7 +814,7 @@ function PeopleSearch(): ReactNode {
       </div>
       {q.trim() && query === null ? (
         <small className="frhint">
-          {looksLikeEmail(q) ? 'Search by name or @handle, not email' : 'Type at least two characters'}
+          {looksLikeEmail(q) ? 'Search by name or username, not email' : 'Type at least two characters'}
         </small>
       ) : null}
       <p className="sr" role="status">
@@ -842,7 +843,7 @@ function PeopleSearch(): ReactNode {
           ))}
         </div>
       ) : results && query !== null ? (
-        <p className="empty">No one found. Check the spelling, or ask them for their @handle.</p>
+        <p className="empty">No one found. Check the spelling, or ask them for their username.</p>
       ) : null}
     </>
   );
@@ -866,7 +867,7 @@ export function FriendPage(): ReactNode {
       ) : f === null ? (
         <section className="card">
           <h2>This person can’t be found</h2>
-          <small>They may have changed their handle.</small>
+          <small>They may have changed their username.</small>
         </section>
       ) : (
         <>
@@ -998,7 +999,8 @@ export function NotificationsPage(): ReactNode {
   };
   const answer = async (x: BellItem, what: 'approve' | 'decline'): Promise<void> => {
     const r = await socialAct(what, x.handle);
-    toast(r === true ? (what === 'approve' ? `${x.name} now follows you` : `Declined ${x.name}`) : r);
+    if (r === true) say(what === 'approve' ? `${x.name} now follows you` : `Declined ${x.name}`);
+    else toast(r);
     if (r === true) await loadActivity();
     // The buttons went with the request: the focus goes to the list, or the page's heading if that was the last one
     // (review r1). If it failed they are still there, and so is the focus.

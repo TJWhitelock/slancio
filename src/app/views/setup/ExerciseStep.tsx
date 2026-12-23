@@ -41,14 +41,12 @@ import { TimeField, usePageSheet } from '../../components/pickers.tsx';
 import { ChevronRight } from '../../components/icons.tsx';
 import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
 import { ageNow } from '../../lib/born.ts';
-import { gatesNow } from '../../lib/health.ts';
-import * as HW from '../../lib/healthwords.ts';
 
 type Set = (d: F.ExDraft) => void;
 /**
  * Exercise (onboarding redesign, 20 Dec; Fable's review M1, M2, S4, S5; mockups 4 to 8): a page per question.
  * "What do you want to plan?" first, then the gym's questions one a page (each moves on when tapped), its split, its
- * days and time, then Cardio. Under a health stop: the stop line and your own week only.
+ * days and time, then Cardio.
  */
 export function ExerciseStep({
   page,
@@ -62,25 +60,10 @@ export function ExerciseStep({
   /** An answer on a one-question page: the next page, from the new answers. */
   advance: Set;
 }): ReactNode {
-  if (page === 'ex-own') return <OwnWeek d={d} set={set} />;
   if (page === 'ex-what') return <WhatToPlan d={d} set={set} />;
   if (page === 'ex-stretch') return <StretchQuestion d={d} set={set} />;
   if (page.startsWith('gym-')) return <GymPage page={page as F.GymPage} d={d} set={set} advance={advance} />;
   return <CardioPage page={page} d={d} set={set} advance={advance} />;
-}
-
-/** Health answers (20 Dec, Mockup 3): under a stop, the stop line and your own week only. */
-function OwnWeek({ d, set }: { d: F.ExDraft; set: Set }): ReactNode {
-  const g = gatesNow(),
-    rn = F.setupNotes(F.exNow(d));
-  return (
-    <>
-      <p className="callout m0">{g.until ? HW.stopUntil(g.until) : HW.STOP}</p>
-      <Grp title="Your own week" area="move">
-        <OwnCardioList d={d} set={set} notes={rn.sessions} />
-      </Grp>
-    </>
-  );
 }
 
 /** "What do you want to plan?" (owner, 18 Dec): Gym, Cardio or both, nothing picked; Next. */
@@ -146,7 +129,6 @@ const AIMS: { v: NonNullable<F.ExDraft['aim']>; l: string; meta?: string }[] = [
  *  Tapping the answer already given moves on and changes nothing. */
 function GymPage({ page, d, set, advance }: { page: F.GymPage; d: F.ExDraft; set: Set; advance: Set }): ReactNode {
   const reset = (p: Partial<F.ExDraft>): F.ExDraft => ({ ...d, ...p, split: d.split === 'own' ? 'own' : null }),
-    g = gatesNow(),
     one = <T extends string | number>(
       items: readonly { v: T; l: string; meta?: string }[],
       value: T | null,
@@ -183,12 +165,7 @@ function GymPage({ page, d, set, advance }: { page: F.GymPage; d: F.ExDraft; set
       older = age != null && age >= OLDER;
     return (
       <>
-        {one(
-          LEVELS.filter((x) => F.levelsOffered().includes(x.v)),
-          d.level,
-          (v) => (v === d.level ? d : reset({ level: v })),
-        )}
-        {g.noRun ? <p className="m0 muted">{HW.levelsFrom(g.noRun)}</p> : null}
+        {one(LEVELS, d.level, (v) => (v === d.level ? d : reset({ level: v })))}
         {older ? <p className="m0 muted">Gentler start at 65 and over</p> : null}
       </>
     );
@@ -364,16 +341,15 @@ function CardioPage({ page, d, set, advance }: { page: string; d: F.ExDraft; set
   return <CardioWeek d={d} set={set} />;
 }
 
-/** "What cardio do you do, or want to do?" (mockup 9): pick any; no Run 6 to 12 weeks after the birth. */
+/** "What cardio do you do, or want to do?" (mockup 9): pick any. */
 function CardioActs({ d, set }: { d: F.ExDraft; set: Set }): ReactNode {
-  const g = gatesNow(),
-    acts = d.cardioActs ?? [],
+  const acts = d.cardioActs ?? [],
     more = d.cardioMore ?? [];
   return (
     <>
       <p className="m0 muted qlead">Pick any.</p>
       <div className="chips tap" role="group" aria-labelledby="fl-q" data-q="cardio-acts">
-        {ACTS.filter((x) => !(g.noRun && x.v === 'run')).map((x) => {
+        {ACTS.map((x) => {
           const on = isMore(x.v) ? more.includes(x.v) : acts.includes(x.v);
           return (
             <button
@@ -708,7 +684,7 @@ function useSessionSheet(
         extras={list.length < 7 || extra.length < MAX_EXTRA_SESSIONS || !!curX}
         taken={taken}
         pick={pick}
-        run={{ ...(ans ? { ans } : {}), onLadder: ans != null && stageFor(ans) != null, noRun: !!gatesNow().noRun }}
+        run={{ ...(ans ? { ans } : {}), onLadder: ans != null && stageFor(ans) != null }}
       />
     ),
     set: () => {

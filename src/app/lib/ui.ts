@@ -1,8 +1,9 @@
 // Screen state (which tab, which day, which sheet is open) and the small messages shown over it.
 // None of this is the person's data, and only which sections are open is kept between visits.
+import type { FoodSwitches } from '../../shared/recipes/rules.ts';
 import { addD, today, wkStart } from '../../shared/model/dates.ts';
 import type { MacKey } from '../../shared/model/defaults.ts';
-import type { HabitWhen, NumSetting, Slot } from '../../shared/model/types.ts';
+import type { DaySlot, HabitWhen, NumSetting, Slot } from '../../shared/model/types.ts';
 import type { Answers, SplitId } from '../../shared/model/trainer.ts';
 import { emit } from './events.ts';
 import type { Range } from './stats.ts';
@@ -53,6 +54,8 @@ export type Sheet =
   | { k: 'block'; id: string; weekday?: number }
   /** Workout mode's "···": form tips for exercise `id`, editing the workout, swapping or cancelling it. */
   | { k: 'workoutMenu'; id: string }
+  /** Workout mode's timer for one set of a held exercise (workout extras, 23 Dec): exercise `id`, set `i`. */
+  | { k: 'setHold'; id: string; i: number }
   /** The "···" menu of a schedule row on Today: skip or move it today, or go on to edit it for every week. */
   | { k: 'blockMenu'; id: string }
   /** Deleting a schedule block from every week, from a swipe: it asks first, as the row menu's Delete does. */
@@ -65,7 +68,10 @@ export type Sheet =
   | { k: 'plan' | 'exam' | 'subject' | 'calendar' }
   /** Phase L5: a study plan (null: a new one) and one of its exams (null: a new one, `plan` null: the first plan's). */
   | { k: 'studyPlan'; id: string | null }
-  | { k: 'studyExam'; plan: string | null; id: string | null }
+  /** `date`: open on the exam's date (Study's "A later sitting"). */
+  | { k: 'studyExam'; plan: string | null; id: string | null; date?: true }
+  /** Study round two: a practice paper (`day` and `id` null: a new one). */
+  | { k: 'paper'; day: string | null; id: string | null }
   /** Your week: copy a weekday's blocks to other days ("Copy to other days…"). */
   | { k: 'copyDays'; weekday: number }
   /** Your week: add a workout day, and (when it fits) one more workout a week. */
@@ -83,7 +89,7 @@ export type Sheet =
   /** "My physio's exercises" (21 Dec): an entry's sheet, adding (null) or changing one, and an entry's hold timer. */
   | { k: 'physio' | 'physioHold'; id: string }
   | { k: 'physioEdit'; id: string | null }
-  | { k: 'meal' | 'ate'; slot: Slot }
+  | { k: 'meal' | 'ate'; slot: DaySlot }
   /** The exercise at position i in the workout being edited. */
   | { k: 'exercise'; i: number }
   /** The picker (a calendar, a list of choices) of field `id` on a page: set-up, the study timer. */
@@ -129,7 +135,7 @@ export type Sheet =
   | { k: 'recipeFilters' }
   /** Log it (food rework PR 3, 22 Dec): the recipe on screen, at size `pct`, logged to one of today's meals (`meal`
    *  first). */
-  | { k: 'logRecipe'; code: string; meal: Slot; pct: number }
+  | { k: 'logRecipe'; code: string; meal: DaySlot; pct: number }
   /** Phase L4, "Your own" split: the library to add to day `day`, a day's name, and moving exercise `i` to another
    *  day or taking it out (the button way of dragging). */
   | { k: 'ownAdd' | 'ownDay'; day: string }
@@ -153,7 +159,7 @@ export interface HabitFill {
   when?: HabitWhen;
 }
 /** What a one-value Settings sheet can change (see sheets/settings.tsx). */
-export type SettingKey = NumSetting | 'className' | 'goal' | 'name' | 'sex';
+export type SettingKey = NumSetting | 'className' | 'goal' | 'name' | 'sex' | 'born';
 /** Changes whenever a different sheet opens, so its form starts fresh. */
 export const sheetKey = (s: Sheet): string => JSON.stringify(s);
 export interface Ui {
@@ -202,6 +208,8 @@ export interface RecipeView {
   meal?: Slot;
   pct?: number;
   portions?: 1 | 2 | 4;
+  /** From the Recipes list: the switches it used (its own, from its Filters), so the page sizes it the same way. */
+  sw?: FoodSwitches;
 }
 /** A recipe code from an address or a link: the import's rule (16 characters or fewer, letters, digits, - and _). */
 export const recipeCode = (v: unknown): string | null => {
@@ -279,8 +287,6 @@ export const PAGES: Record<string, string> = {
   notify: 'Notification settings',
   data: 'Export and delete',
   privacy: 'Privacy',
-  // Health answers (20 Dec): Settings › Your data.
-  health: 'Health answers',
   guide: 'The plan in one page',
   appearance: 'Appearance',
   units: 'Units',
@@ -472,11 +478,11 @@ export function parseHash(hash: string): Route | null {
   // The You tab, on Progress or the Logbook; and You's pages (Phase L1). The Progress tab went: its address opens You,
   // its week and trends their pages. #more/you and #more/logbook were You and the Logbook as Settings pages.
   if (h === 'you' || h === 'progress' || h === 'more/you') return youTab('progress');
-  if (h === 'more/logbook') return youTab('progress');
+  if (h === 'more/logbook') return youTab('activity');
   const you = /^(?:you|progress)\/([a-z]+)$/.exec(h)?.[1];
-  // History (#you/history, 14 Dec) is the old Activity; the Logbook went, so its address opens Progress.
-  if (you === 'history' || you === 'activity') return youTab('activity');
-  if (you === 'logbook') return youTab('progress');
+  // History (#you/history, 14 Dec) is the old Activity; the Logbook went, and its address opens History too
+  // (readiness P13).
+  if (you === 'history' || you === 'activity' || you === 'logbook') return youTab('activity');
   if (you) return YOU_PAGES.includes(you) ? { settings: true, morePage: you } : null;
   const tab = tabNamed(h);
   if (tab === 'you') return youTab('progress');
@@ -1256,6 +1262,9 @@ export const openSheet = (s: Sheet | null): void => {
     return;
   }
   errMsg = '';
+  // A message already up would cover the sheet's first field (readiness P20): it goes, unless it has an Undo or a
+  // button, which stays reachable from the open sheet (Tab and Ctrl+Z).
+  if (s && toastMsg && !toastUndo && !toastAct) hideToast();
   setUi({ sheet: s });
 };
 export const closeSheet = (): void => {
@@ -1351,7 +1360,36 @@ export function runUndo(): void {
   // The Undo button goes, and with it its focus, which leaves without a blur: that hold ends here. A mouse pointer
   // still over the message keeps holding the next one.
   heldBy = { ...heldBy, focus: false };
-  if (u) toast(u() || 'Put back');
+  if (!u) return;
+  const why = u();
+  // Refused: the message says why. Put back: the thing is there again, so the message goes and it is only read out.
+  if (why) toast(why);
+  else {
+    hideToast();
+    say('Put back');
+  }
+}
+
+/* ---------- read out only (toast plan, 22 Dec) ---------- */
+/** What was just said for screen readers, with no message on screen: a confirmation of a change that is there to see
+ *  (a new row, a sheet's save). Toast() reads it out from a visually hidden live region beside #toast. */
+export let saidMsg = '';
+/** Counts what has been said, so the same words said twice are read out twice (the region gets a new node). */
+export let saidN = 0;
+let saidT: ReturnType<typeof setTimeout> | undefined;
+/** Reads `m` out to a screen reader without showing a message: the words a toast would have had. They clear after 4 s.
+ *  A message with Undo on show goes: its Undo would now refuse, as this change came after it (review, 22 Dec). */
+export function say(m: string): void {
+  if (!m) return;
+  if (toastMsg && toastUndo) hideToast();
+  saidMsg = m;
+  saidN++;
+  emit();
+  clearTimeout(saidT);
+  saidT = setTimeout(() => {
+    saidMsg = '';
+    emit();
+  }, 4000);
 }
 
 /* ---------- problems with what was typed ---------- */

@@ -6,7 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import worker from '../../src/worker/index.ts';
 import { _resetLimitsForTest } from '../../src/worker/api.ts';
 import { readCards, weekNow } from '../../src/worker/cards.ts';
-import { FMT } from '../../src/shared/model/carry.ts';
+import { FMT, FMT_LEAVE } from '../../src/shared/model/carry.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { type Card, parseCard, SHARE_OFF, type Share } from '../../src/shared/social.ts';
 /** Finished workouts and the week's study target on (the page's defaults before 17 Dec; now off until chosen). */
@@ -168,7 +168,11 @@ describe('What I share', () => {
   });
   it('needs a profile, not paused', async () => {
     expect((await share(ALEX, ALL)).status).toBe(409);
-    expect((await api(ALEX, '/api/social/share')).status).toBe(409);
+  });
+  it('asked with no profile yet: nothing shared, not an error (readiness R18)', async () => {
+    const r = await api(ALEX, '/api/social/share');
+    expect(r.status).toBe(200);
+    expect(j(r)).toEqual({ share: null });
   });
 });
 
@@ -574,7 +578,7 @@ describe('budgets and answers', () => {
 describe('older app versions', () => {
   it('nothing in the documents or their format changed: an old app simply never sends a card', async () => {
     // Social needed no new format (8 then); the first run's follow-ups made it 9, the last name 10, your own colour 11, sex 12.
-    expect(FMT).toBe(30);
+    expect(FMT).toBe(FMT_LEAVE);
     await four();
     await follows(ALEX, SAM, 'sam_p', 'alex_k');
     await saveMonth(SAM);

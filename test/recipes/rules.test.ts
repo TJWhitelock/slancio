@@ -21,6 +21,7 @@ import {
   pickSize,
   rank,
   rowMatches,
+  mealAims,
   saltCapCg,
   satFatCapDg,
   satFatUnder,
@@ -52,8 +53,43 @@ describe('meal split', () => {
     expect(mealsOffered(3)).toEqual(['breakfast', 'lunch', 'dinner']);
   });
 
-  it('hides snacks with Moderate protein on', () => {
-    expect(mealsOffered(4, { ...NO_SWITCHES, moderateProtein: true })).toEqual(['breakfast', 'lunch', 'dinner']);
+  it('offers Snack with Moderate protein on too: the Worker lists moderate snacks only (owner, 22 Dec)', () => {
+    expect(mealsOffered(4)).toEqual(['breakfast', 'lunch', 'dinner', 'snack']);
+    expect(mealsOffered(3)).toEqual(['breakfast', 'lunch', 'dinner']);
+  });
+
+  // Eating times (owner, 22 Dec, Q19): 5 = 20/25/30 and two snacks of 12.5; 6 = 20/25/30 and three snacks of 25/3.
+  it('is 20/25/30 with two snacks of 12.5% for 5 times a day', () => {
+    expect(mealShare('breakfast', 5)).toEqual({ num: 40, den: 200 });
+    expect(mealShare('lunch', 5)).toEqual({ num: 50, den: 200 });
+    expect(mealShare('dinner', 5)).toEqual({ num: 60, den: 200 });
+    expect(mealShare('snack', 5)).toEqual({ num: 25, den: 200 });
+    expect(mealsOffered(5)).toEqual(['breakfast', 'lunch', 'dinner', 'snack']);
+  });
+
+  it('is 20/25/30 with three snacks of exactly a third of 25% for 6 times a day', () => {
+    expect(mealShare('breakfast', 6)).toEqual({ num: 60, den: 300 });
+    expect(mealShare('lunch', 6)).toEqual({ num: 75, den: 300 });
+    expect(mealShare('dinner', 6)).toEqual({ num: 90, den: 300 });
+    expect(mealShare('snack', 6)).toEqual({ num: 25, den: 300 });
+  });
+
+  it("each day's shares add up to exactly the day", () => {
+    const snacks = { 3: 0, 4: 1, 5: 2, 6: 3 } as const;
+    for (const t of [3, 4, 5, 6] as const) {
+      const sh = (['breakfast', 'lunch', 'dinner'] as const).map((m) => mealShare(m, t));
+      const s = mealShare('snack', t);
+      const den = sh[0]?.den ?? 0;
+      const sum = sh.reduce((n, x) => n + (x?.num ?? 0), 0) + (s?.num ?? 0) * snacks[t];
+      expect(sum).toBe(den);
+    }
+  });
+
+  it("follows the share for the snack's caps and aims at 5 and 6", () => {
+    expect(saltCapCg('snack', 6, false)).toBe(50);
+    expect(saltCapCg('snack', 5, false)).toBe(75);
+    expect(mealAims('snack', 6, { kcal: 2000, proteinG: 120 })).toEqual({ kcal: 167, protein: 10 });
+    expect(mealAims('dinner', 5, { kcal: 2000, proteinG: 120 })).toEqual({ kcal: 600, protein: 36 });
   });
 });
 
@@ -229,7 +265,9 @@ describe('ranking without Moderate protein', () => {
 });
 
 describe('filters', () => {
-  const row = (r: Partial<RecipeRow>): Pick<RecipeRow, 'meal' | 'minutes' | 'overnight' | 'equipment' | 'keeps'> => ({
+  const row = (
+    r: Partial<RecipeRow>,
+  ): Pick<RecipeRow, 'meal' | 'minutes' | 'overnight' | 'equipment' | 'keeps'> & Partial<Pick<RecipeRow, 'diet'>> => ({
     meal: 'dinner',
     minutes: 25,
     overnight: false,
@@ -244,6 +282,18 @@ describe('filters', () => {
     expect(rowMatches(row({}), { readyIn: 20 })).toBe(false);
     expect(rowMatches(row({ minutes: 5, overnight: true }), { readyIn: 60 })).toBe(false);
     expect(rowMatches(row({ minutes: 5, overnight: true }), {})).toBe(true);
+  });
+
+  it('Diet narrows within the diet in Settings only: Vegetarian allows vegan recipes too (UX review, 23 Dec)', () => {
+    const d = (diet: RecipeRow['diet']) => [
+      rowMatches(row({ diet }), { diet: 'vegetarian' }),
+      rowMatches(row({ diet }), { diet: 'vegan' }),
+    ];
+    expect(d('meat')).toEqual([false, false]);
+    expect(d('fish')).toEqual([false, false]);
+    expect(d('vegetarian')).toEqual([true, false]);
+    expect(d('vegan')).toEqual([true, true]);
+    expect(rowMatches(row({ diet: 'meat' }), {})).toBe(true);
   });
 
   it('Microwave only and No-cook both allow a kettle; No-cook a blender too, so shakes count', () => {

@@ -4,19 +4,35 @@ import { num, today } from '../../../shared/model/dates.ts';
 import { CLASS_ID, meta } from '../../../shared/model/defaults.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { blkChoices, cap, classNoun, exFor, homeForDay, setsDone, target, workoutUnderWay } from '../../lib/plan.ts';
+import {
+  blkChoices,
+  cap,
+  classNoun,
+  exFor,
+  homeForDay,
+  lastSets,
+  liteCuts,
+  setsDone,
+  setVals,
+  target,
+  workoutUnderWay,
+} from '../../lib/plan.ts';
 import { kitNow } from '../../lib/exercise.ts';
 import { KitList } from '../KitList.tsx';
 import type { HomeKit } from '../../../shared/model/library.ts';
 import { warmText } from '../../lib/train.ts';
 import { goalShape } from '../../lib/coaching.ts';
 import { closeSheet, fail, go, openSheet, setUi, ui } from '../../lib/ui.ts';
-import { ChoiceRows, Input, RowBtn } from '../ui.tsx';
+import { ChoiceRows, Input, RadioGrid, RowBtn } from '../ui.tsx';
 import { SheetPage, Step } from './frame.tsx';
 import { ClearsSets, Gone } from './parts.tsx';
 import { ChoiceField } from '../pickers.tsx';
 import { nextFree, plannedId, swapChoices } from '../../../shared/model/swaps.ts';
 import { gymBlockOn } from '../../views/train/Home.tsx';
+import { HOLDS } from '../../../shared/model/types.ts';
+import type { PhysioItem } from '../../../shared/model/physio.ts';
+import { unitFixed } from '../../lib/changes/plan.ts';
+import { HoldTimer } from './physio.tsx';
 
 /** Switch today's session to another workout or the class, or have no workout today. Either loses the sets logged,
  *  so with sets logged it asks first; it can be undone either way. */
@@ -163,6 +179,14 @@ export function WorkoutMenuSheet({ id }: { id: string }): ReactNode {
             {...(g.home || cfg().settings.homeKit ? {} : { chevron: true })}
           />
         ) : null}
+        {/* Workout extras (23 Dec, exercise reference 1-L): today only, half the sets at the same weights. */}
+        {on && (g.lite || liteCuts(g.choice, ui.date)) ? (
+          <RowBtn
+            title={g.lite ? 'Back to all sets' : 'Lighter today'}
+            meta={g.lite ? undefined : 'Today only'}
+            onClick={() => A.liteToday(!g.lite)}
+          />
+        ) : null}
         {on ? <RowBtn title="Swap workout" chevron onClick={() => openSheet({ k: 'changeSession' })} /> : null}
         <RowBtn title="Cancel workout" bad onClick={() => (A.setsLogged() ? setStep('cancel') : A.train(''))} />
       </div>
@@ -228,6 +252,9 @@ export function ExerciseSheet({ i }: { i: number }): ReactNode {
     step: str(e?.step),
     blk: e?.blk?.join(',') ?? '',
     cue: e ? meta(e).cue : '',
+    u: e?.u === 'sec' ? 'sec' : 'reps',
+    hold: String(e?.hold ?? 0),
+    side: e?.side ? '1' : '',
   };
   const [v, setV] = useState(start);
   // Leaving for the demo would lose unsaved edits, so the button shows only while nothing has changed.
@@ -246,8 +273,14 @@ export function ExerciseSheet({ i }: { i: number }): ReactNode {
       step: num(v.step),
       blk: v.blk,
       cue: v.cue,
+      u: v.u === 'sec' ? 'sec' : 'reps',
+      hold: v.u === 'sec' || v.hold === '0' ? null : num(v.hold),
+      side: v.side === '1',
     });
   };
+  // Workout extras (23 Dec): reps or seconds (left as it is once sets are logged), a hold on each rep, each side.
+  const fixed = unitFixed(e.id),
+    sec = v.u === 'sec';
   return (
     <SheetPage title="Edit exercise" save={{ l: 'Save', on: save }} size="full">
       {edited ? null : (
@@ -260,10 +293,53 @@ export function ExerciseSheet({ i }: { i: number }): ReactNode {
         </button>
       )}
       <Input label="Name" value={v.n} onChange={(x) => setV({ ...v, n: x })} max={80} />
+      <div className="q segbox">
+        <span className="ql" aria-hidden="true">
+          Counted in
+        </span>
+        <RadioGrid
+          className="seg tap"
+          label="Counted in"
+          items={[
+            { v: 'reps', l: 'Reps', off: fixed && sec },
+            { v: 'sec', l: 'Seconds', off: fixed && !sec },
+          ]}
+          value={v.u}
+          onPick={(u) => setV({ ...v, u })}
+        />
+      </div>
       <div className="grid3">
         {f('sets', 'Sets')}
-        {f('lo', 'Reps from')}
-        {f('hi', 'Reps to')}
+        {f('lo', sec ? 'Seconds from' : 'Reps from')}
+        {f('hi', sec ? 'Seconds to' : 'Reps to')}
+      </div>
+      {sec ? null : (
+        <div className="q segbox">
+          <span className="ql" aria-hidden="true">
+            Hold each rep
+          </span>
+          <RadioGrid
+            className="seg tap five"
+            label="Hold each rep"
+            items={HOLD_CHOICES}
+            value={v.hold}
+            onPick={(hold) => setV({ ...v, hold })}
+          />
+        </div>
+      )}
+      <div className="list group">
+        <button
+          type="button"
+          className="row rowb"
+          role="switch"
+          aria-checked={v.side === '1'}
+          onClick={() => setV({ ...v, side: v.side === '1' ? '' : '1' })}
+        >
+          <span className="lbl">
+            <span className="what">Each side</span>
+          </span>
+          <span className={`switch${v.side === '1' ? ' on' : ''}`} aria-hidden="true" />
+        </button>
       </div>
       <div className="grid2">
         {f('w', 'Starting weight (kg)')}
@@ -283,6 +359,48 @@ export function ExerciseSheet({ i }: { i: number }): ReactNode {
       <button type="button" className="btn text bad" onClick={() => A.deleteExercise(i)}>
         Delete exercise
       </button>
+    </SheetPage>
+  );
+}
+
+/** Hold each rep: none, or 2, 3, 5 or 10 seconds (workout extras, 23 Dec). Shared with Your own's exercise sheet. */
+export const HOLD_CHOICES: readonly { v: string; l: string }[] = [
+  { v: '0', l: 'None' },
+  ...HOLDS.map((n) => ({ v: String(n), l: `${n} s` })),
+];
+
+/** Workout mode's timer for one set of a held exercise (workout extras, 23 Dec; physio list item 1): the physio list's
+ *  hold timer, for that set alone (both sides for each side). At the end the set is ticked with its seconds or reps,
+ *  so the rest timer starts as it does for a tick. Today only. */
+export function SetHoldSheet({ id, i }: { id: string; i: number }): ReactNode {
+  const [it] = useState<{ x: PhysioItem; w: number | null; r: number } | null>(() => {
+    const g = readDay(ui.date).gym,
+      e = g && ui.date === today() ? exFor(g.choice, ui.date).find((x) => x.id === id) : undefined;
+    if (!g || !e || (e.u !== 'sec' && !e.hold)) return null;
+    const v = setVals(e, i, target(e, ui.date), g, lastSets(e.id, ui.date)),
+      x: PhysioItem = {
+        id: e.id,
+        n: e.n,
+        sets: 1,
+        u: e.u === 'sec' ? 'sec' : 'both',
+        hold: e.u === 'sec' ? v.r : (e.hold ?? 0),
+        often: 'gym',
+      };
+    if (e.u !== 'sec') x.reps = v.r;
+    if (e.side) x.side = true;
+    return { x, w: v.w, r: v.r };
+  });
+  if (!it || it.r < 1) return <Gone />;
+  return (
+    <SheetPage title={it.x.n} done size="full">
+      <HoldTimer
+        it={it.x}
+        setNo={i + 1}
+        onEnd={() => {
+          const s = readDay(ui.date).gym?.sets?.[id]?.[i];
+          if (!((s?.r ?? 0) > 0)) A.toggleSet(id, i, it.r, it.w);
+        }}
+      />
     </SheetPage>
   );
 }

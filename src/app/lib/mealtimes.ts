@@ -9,17 +9,19 @@
 import { pad } from '../../shared/model/dates.ts';
 import { SLOTN, SLOTS } from '../../shared/model/defaults.ts';
 import { type MealTimes, newerMealTimes, readMealTimes } from '../../shared/model/diet.ts';
-import type { Block, Cfg, Day, MealLog, Slot } from '../../shared/model/types.ts';
+import type { Block, Cfg, Day, DaySlot, MealLog, Slot } from '../../shared/model/types.ts';
 import { cleanTime } from '../../shared/model/validate.ts';
 import { type DayOf, type Done, draft, type Refused, refused } from './planchange.ts';
 
 /* ----- parts of the day ----- */
 export type DayPart = 'morning' | 'midday' | 'between' | 'evening';
-export const MEAL_PART: Record<Slot, DayPart> = {
+export const MEAL_PART: Record<DaySlot, DayPart> = {
   breakfast: 'morning',
+  amsnack: 'morning',
   lunch: 'midday',
   snack: 'between',
   dinner: 'evening',
+  evesnack: 'evening',
 };
 export const PART_NAME: Record<DayPart, string> = {
   morning: 'morning',
@@ -28,7 +30,7 @@ export const PART_NAME: Record<DayPart, string> = {
   evening: 'evening',
 };
 /** A meal's row label with no time: "Breakfast · morning", "Snack · between meals". */
-export const partLabel = (slot: Slot): string => `${SLOTN[slot]} · ${PART_NAME[MEAL_PART[slot]]}`;
+export const partLabel = (slot: DaySlot): string => `${SLOTN[slot]} · ${PART_NAME[MEAL_PART[slot]]}`;
 
 const toMin = (t: string): number => {
   const [h = 0, m = 0] = t.split(':').map(Number);
@@ -104,20 +106,27 @@ export function mealClash(s: string, e: string, w: Record<MainMeal, MealWindow>,
 
 /* ----- where meals sit on the timeline ----- */
 /** Where a meal with no tick time sits, for ordering only (never shown): the start of its window (breakfast at
- *  waking), the snack halfway between lunch and dinner. */
-export function mealAnchor(slot: Slot, w: Record<MainMeal, MealWindow>): string {
-  if (slot !== 'snack') return w[slot].s;
-  return toTime((toMin(w.lunch.e) + toMin(w.dinner.s)) / 2);
+ *  waking), the snack halfway between lunch and dinner, the morning snack halfway between breakfast and lunch, the
+ *  evening snack 90 minutes after dinner's window (eating times, 22 Dec). */
+export function mealAnchor(slot: DaySlot, w: Record<MainMeal, MealWindow>): string {
+  if (slot === 'snack') return toTime((toMin(w.lunch.e) + toMin(w.dinner.s)) / 2);
+  if (slot === 'amsnack') return toTime((toMin(w.breakfast.e) + toMin(w.lunch.s)) / 2);
+  if (slot === 'evesnack') return toTime(toMin(w.dinner.e) + 90);
+  return w[slot].s;
 }
 /** A meal's place on the timeline: the time it was ticked when it has one, else its anchor. */
-export const mealKey = (slot: Slot, log: MealLog | undefined, w: Record<MainMeal, MealWindow>): string =>
+export const mealKey = (slot: DaySlot, log: MealLog | undefined, w: Record<MainMeal, MealWindow>): string =>
   log?.done && cleanTime(log.at) ? (log.at as string) : mealAnchor(slot, w);
 /** What a meal row says about when: the time it was ticked ("Lunch · 13:05"), or the meal's name. A meal
  *  logged before tick times were kept (or for another day) has no time: it shows its part of the day. */
-export function mealWhen(slot: Slot, log?: MealLog): { part: DayPart; label: string; at: string | null } {
+export function mealWhen(
+  slot: DaySlot,
+  log?: MealLog,
+  name: string = SLOTN[slot],
+): { part: DayPart; label: string; at: string | null } {
   const at = log?.done ? cleanTime(log.at) || null : null;
   // The meal's name alone when it has no time (combined review, 14 Dec): no "· morning".
-  return { part: MEAL_PART[slot], label: at ? `${SLOTN[slot]} · ${at}` : SLOTN[slot], at };
+  return { part: MEAL_PART[slot], label: at ? `${name} · ${at}` : name, at };
 }
 /**
  * A day's timed items with its meals put in place: the items in time order, and each meal after every item at or
@@ -156,7 +165,7 @@ export function setMealTime(
   cfg: Cfg,
   dayOf: DayOf,
   d: string,
-  slot: Slot,
+  slot: DaySlot,
   hhmm: string,
 ): Done | Refused<'not-logged' | 'bad-time'> {
   if (!dayOf(d)?.meals?.[slot]?.done) return refused('not-logged', 'Log the meal first');

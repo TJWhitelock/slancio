@@ -1,7 +1,8 @@
 // Study: the month's target and hours, and how far behind the month is so far.
 // Pure reads of the store.
 import { addD } from '../../shared/model/dates.ts';
-import { cfg, readDay } from './docs.ts';
+import type { Paper, StudyType } from '../../shared/model/studyplans.ts';
+import { allDays, cfg, readDay } from './docs.ts';
 import { examOn, studyDueOn } from './dated.ts';
 import { planEnd, planStart } from './plan.ts';
 
@@ -82,6 +83,9 @@ export interface Running {
   /** Phase L5: the study plan it is for, and 25/5 mode (only the study parts count). */
   p?: string;
   pom?: 1;
+  /** Study round two: the preset (absent: 25) and the parts lengthened by "Add 5 minutes". */
+  pl?: 15 | 45;
+  plus?: number[];
 }
 /** Every study timer still running in the week up to `t`, latest first. Usually one; more only when one was left
  *  running and another started (on another phone, or after an Undo). */
@@ -113,4 +117,25 @@ export function lastSubject(t: string): string {
     if (last) return last;
   }
   return '';
+}
+
+/** Study round two (AR 46): how many sessions of each kind from `from` to `to`, counting only those with a type. A
+ *  block ticked by more than one session counts once, as the type it holds. */
+export function typeCounts(from: string, to: string): Partial<Record<StudyType, number>> {
+  const out: Partial<Record<StudyType, number>> = {},
+    add = (ty: StudyType | undefined): void => {
+      if (ty) out[ty] = (out[ty] ?? 0) + 1;
+    };
+  for (let x = from; x <= to; x = addD(x, 1)) {
+    const r = readDay(x);
+    for (const t of Object.values(r.t ?? {})) if (t.k === 'study') add(t.ty);
+    for (const e of r.extra ?? []) if (e.done && e.kind === 'study') add(e.ty);
+  }
+  return out;
+}
+/** Every practice paper logged (AR 45), newest first: a plain list, with no trend and no verdict. */
+export function papers(): (Paper & { day: string })[] {
+  const out: (Paper & { day: string })[] = [];
+  for (const d of [...allDays()].sort().reverse()) for (const p of readDay(d).pp ?? []) out.push({ ...p, day: d });
+  return out;
 }

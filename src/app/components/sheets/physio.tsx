@@ -288,17 +288,21 @@ export function HoldView(p: {
   setSound: (v: boolean) => void;
   setVib: (v: boolean) => void;
   flip: () => void;
+  /** Workout mode (23 Dec): the timer is for this one set of the workout, numbered as there. */
+  setNo?: number;
 }): ReactNode {
   const { it, st } = p,
     steps = holdSteps(it),
     cur = steps[st.i],
     end = st.phase === 'end',
     head = end ? '' : [sideWord(cur?.side), cur?.reps ? `Rep ${st.r + 1} of ${cur.reps}` : ''].filter(Boolean),
+    // With no side or reps to name, the set: so each step is still said (23 Dec review).
+    said = end ? 'Logged' : (head as string[]).join(' · ') || `Set ${p.setNo ?? cur?.set ?? 1}`,
     each = it.side ? ' each side' : '',
+    // Workout mode's timer is for one set, named in the list below: no count of sets.
+    sets = p.setNo ? '' : `${it.sets} ${it.sets === 1 ? 'set' : 'sets'} · `,
     sub =
-      it.u === 'both'
-        ? `${it.sets} ${it.sets === 1 ? 'set' : 'sets'} · ${it.reps ?? 0}${each} · ${it.hold ?? 0} s hold`
-        : `${it.sets} ${it.sets === 1 ? 'set' : 'sets'} · ${it.hold ?? 0} s${each}`,
+      it.u === 'both' ? `${sets}${it.reps ?? 0}${each} · ${it.hold ?? 0} s hold` : `${sets}${it.hold ?? 0} s${each}`,
     curSet = cur?.set ?? 0,
     // A set's line: what it holds, "logged" once held.
     held = (x: HoldStep): string => (x.reps ? `${x.reps} × ${x.secs} s` : `${x.secs} s`);
@@ -308,7 +312,7 @@ export function HoldView(p: {
       <section className="pxhold" aria-label="Timer">
         {/* One announcement a step: the side and rep, never each second. */}
         <p className="pxwho" aria-live="polite">
-          {end ? 'Logged' : (head as string[]).join(' · ')}
+          {said}
         </p>
         <Ring part={end ? 1 : st.phase === 'ready' ? 1 : st.left / (cur?.secs || 1)}>
           {end ? (
@@ -340,7 +344,7 @@ export function HoldView(p: {
               return of.map(({ x, i }) => (
                 <div key={`${set}-${x.side}`} className="row">
                   <span className="lbl">
-                    <span className="what">{`Set ${set} · ${sideWord(x.side)}`}</span>
+                    <span className="what">{`Set ${p.setNo ?? set} · ${sideWord(x.side)}`}</span>
                   </span>
                   <span className={`val num${i < st.i ? ' ok' : ''}`}>{i < st.i ? `${held(x)} logged` : held(x)}</span>
                 </div>
@@ -350,7 +354,7 @@ export function HoldView(p: {
             return (
               <div key={set} className="row">
                 <span className="lbl">
-                  <span className="what">{`Set ${set}`}</span>
+                  <span className="what">{`Set ${p.setNo ?? set}`}</span>
                 </span>
                 <span className={`val num${done ? ' ok' : ''}`}>
                   {done ? 'Logged' : it.side ? 'Both sides' : first ? held(first) : ''}
@@ -370,18 +374,30 @@ export function HoldView(p: {
 
 /** The timer for a hold (mockup 3), from an entry's sheet or workout mode: finishing ticks one go for today. */
 export function PhysioHoldSheet({ id }: { id: string }): ReactNode {
-  const it = entry(id),
-    steps = useMemo(() => (it ? holdSteps(it) : []), [it]),
+  const it = entry(id);
+  if (!it || !timed(it)) return <Gone />;
+  return (
+    <SheetPage title={it.n} done size="full">
+      <HoldTimer it={it} onEnd={() => A.physioGo(it.id)} />
+    </SheetPage>
+  );
+}
+
+/** The running timer (the physio list's, and workout mode's for one set, 23 Dec): `onEnd` once, at the end. */
+export function HoldTimer({ it, onEnd, setNo }: { it: PhysioItem; onEnd: () => void; setNo?: number }): ReactNode {
+  const steps = useMemo(() => holdSteps(it), [it]),
     [st, setSt] = useState<HoldState>(holdStart),
     // Off until switched on, every time (as the meditation timer): nothing is assumed about the phone.
     [sound, setSound] = useState<AudioContext | null>(null),
     [vib, setVib] = useState(false),
     logged = useRef(false),
-    cuedAt = useRef(0);
+    cuedAt = useRef(0),
+    end = useRef(onEnd);
+  end.current = onEnd;
   useEffect(() => holdScreen(), []);
   // Paused when the page goes out of view (the phone locked): "Carry on" on return, nothing logged while away.
   useEverySecond(
-    !!it && st.phase !== 'end' && !st.paused,
+    st.phase !== 'end' && !st.paused,
     (n) => setSt((s) => stepHold(s, steps, n)),
     () => setSt(holdAway),
   );
@@ -393,23 +409,21 @@ export function PhysioHoldSheet({ id }: { id: string }): ReactNode {
     if (vib) buzzNow(st.phase === 'end' ? [80, 80, 80] : 80);
   }, [st.cued, st.phase, sound, vib]);
   useEffect(() => {
-    if (st.phase !== 'end' || logged.current || !it) return;
+    if (st.phase !== 'end' || logged.current) return;
     logged.current = true;
-    A.physioGo(it.id);
-  }, [st.phase, it]);
+    end.current();
+  }, [st.phase]);
   useEffect(() => () => void sound?.close().catch(() => undefined), [sound]);
-  if (!it || !timed(it)) return <Gone />;
   return (
-    <SheetPage title={it.n} done size="full">
-      <HoldView
-        it={it}
-        st={st}
-        sound={!!sound}
-        vib={vib}
-        setSound={(v) => setSound(v ? soundOn() : null)}
-        setVib={setVib}
-        flip={() => setSt((s) => ({ ...s, paused: !s.paused }))}
-      />
-    </SheetPage>
+    <HoldView
+      it={it}
+      st={st}
+      sound={!!sound}
+      vib={vib}
+      setSound={(v) => setSound(v ? soundOn() : null)}
+      setVib={setVib}
+      flip={() => setSt((s) => ({ ...s, paused: !s.paused }))}
+      {...(setNo ? { setNo } : {})}
+    />
   );
 }

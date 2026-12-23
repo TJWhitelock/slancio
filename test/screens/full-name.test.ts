@@ -54,14 +54,17 @@ describe('your full name', () => {
     setUi({ settings: false, tab: 'you' });
     expect(html('YouTab')).toContain('>Robin Kerr<');
   });
-  it('the sheet asks for both, as About you does, and saves both', () => {
-    named('Robin', 'Kerr');
+  it('the sheet asks for both, as About you does, and saves both, once', () => {
+    useDocs();
     const h = html('SettingSheet', { k: 'name' });
     expect(h).toContain('First name');
     expect(h).toContain('Last name');
     A.setName('  Sam ', ' Hale ');
     expect(cfg().settings.name).toBe('Sam');
     expect(cfg().settings.lastName).toBe('Hale');
+    A.setName('Sam', '');
+    expect(fullName()).toBe('Sam Hale');
+    useDocs();
     A.setName('Sam', '');
     expect(fullName()).toBe('Sam');
   });

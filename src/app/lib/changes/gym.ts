@@ -1,7 +1,7 @@
 // Changes to a day's training: which session, each set's weight and reps, and finishing.
 import type { HomeKit } from '../../../shared/model/library.ts';
 import { restSeconds } from '../../../shared/model/defaults.ts';
-import type { Feel, SetLog } from '../../../shared/model/types.ts';
+import type { Effort, Feel, SetLog } from '../../../shared/model/types.ts';
 import { editDay, saveDay } from '../docs.ts';
 import { exDone, exFor, homeFor } from '../plan.ts';
 
@@ -18,7 +18,9 @@ export function train(day: string, choice: string, now?: string): void {
       s = keep ? r.gym?.s : undefined,
       e = keep ? r.gym?.e : undefined,
       swap = keep ? r.gym?.swap : undefined,
-      home = keep ? r.gym?.home : undefined;
+      home = keep ? r.gym?.home : undefined,
+      lite = keep ? r.gym?.lite : undefined,
+      eff = keep ? r.gym?.eff : undefined;
     r.gym = {
       choice,
       done: keep ? !!r.gym?.done : false,
@@ -28,6 +30,8 @@ export function train(day: string, choice: string, now?: string): void {
       ...(s && e ? { e } : {}),
       ...(swap ? { swap } : {}),
       ...(home ? { home } : {}),
+      ...(lite ? { lite } : {}),
+      ...(eff ? { eff } : {}),
     };
   }
   saveDay(day);
@@ -70,6 +74,26 @@ export function homeToday(day: string, on: boolean, kit?: readonly HomeKit[]): b
   }
   saveDay(day);
   return true;
+}
+/** "Lighter today" on or off (23 Dec): half the sets at the same weights, this day only. False with no workout chosen. */
+export function liteToday(day: string, on: boolean): boolean {
+  const r = editDay(day);
+  if (!r.gym || r.gym.choice === 'none') return false;
+  if (on) r.gym.lite = true;
+  else delete r.gym.lite;
+  saveDay(day);
+  return true;
+}
+/** The effort tap after an exercise's last set (23 Dec); the same answer again clears it. */
+export function setEffort(day: string, ex: string, v: Effort): void {
+  const r = editDay(day);
+  if (!r.gym) return;
+  const eff = { ...(r.gym.eff ?? {}) };
+  if (eff[ex] === v) delete eff[ex];
+  else eff[ex] = v;
+  if (Object.keys(eff).length) r.gym.eff = eff;
+  else delete r.gym.eff;
+  saveDay(day);
 }
 /** How the workout felt; the same answer again clears it. */
 export function setFeel(day: string, feel: Feel): void {

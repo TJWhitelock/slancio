@@ -2,8 +2,8 @@
 // classes finished, cardio sessions ticked off, and study by plan, each with its day and figures. Pure reads of your
 // own store: workout names are the ones they have now (as History shows them), study plans as that day had them.
 // Only days that hold something done are read in full, so years of history stay quick.
-import { fmtDist } from './units.ts';
-import { addD, dayName, dow, hm, mins, pd, today, wkStart } from '../../shared/model/dates.ts';
+import { logDist } from './cardiowords.ts';
+import { addD, dayName, dow, mins, pd, today, wkStart } from '../../shared/model/dates.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
 import { sessionName } from '../../shared/model/cardio.ts';
 import { allDays, cfg, readDay } from './docs.ts';
@@ -11,6 +11,7 @@ import { cardioPlannedOn } from './exercise.ts';
 import { classLabel, isWorkout } from './plan.ts';
 import { weekDates } from './sharecard.ts';
 import { studyByPlan, studyPlanOn } from './studyplans.ts';
+import { fig } from './words.ts';
 import { sessionTotals } from './train.ts';
 
 export type ActivityKind = 'gym' | 'study' | 'cardio';
@@ -78,7 +79,7 @@ export function activityOn(d: string, now: string): ActivityItem[] {
     const title = isWorkout(g.choice) ? (cfg().workouts[g.choice]?.name ?? 'Workout') : classLabel(),
       length = lengthOf(g.s, g.e),
       sets = sessionTotals(g).sets,
-      sub = [length ? hm(length) : '', sets ? plural(sets, 'set', 'sets') : ''].filter(Boolean).join(' · ');
+      sub = [length ? fig(length) : '', sets ? plural(sets, 'set', 'sets') : ''].filter(Boolean).join(' · ');
     out.push({ d, kind: 'gym', key: 'gym', when, title, sub: sub || 'Done' });
   }
   const planned = r.cardio?.length ? cardioPlannedOn(d) : [];
@@ -89,13 +90,14 @@ export function activityOn(d: string, now: string): ActivityItem[] {
         c.act === 'class' || c.act === 'walk' || c.act === 'other' || c.type
           ? sessionName({ act: c.act, type: c.type ?? 'easy', cls, ...(p?.name ? { name: p.name } : {}) })
           : { run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row' }[c.act],
-      sub = [c.km ? fmtDist(c.km) : '', c.mins ? hm(c.mins) : ''].filter(Boolean).join(' · ');
+      // A row in metres (review of cardio extras).
+      sub = [logDist(c), c.mins ? fig(c.mins) : ''].filter(Boolean).join(' · ');
     out.push({ d, kind: 'cardio', key: `c-${c.id}`, when, title, sub: sub || 'Done' });
   }
   for (const [p, m] of Object.entries(studyByPlan(d))) {
     if (m < 1) continue;
     const name = studyPlanOn(p, d)?.name;
-    out.push({ d, kind: 'study', key: `s-${p}`, when, title: name ? `Study · ${name}` : 'Study', sub: hm(m) });
+    out.push({ d, kind: 'study', key: `s-${p}`, when, title: name ? `Study · ${name}` : 'Study', sub: fig(m) });
   }
   return out;
 }

@@ -20,11 +20,12 @@ import { kcalInUse } from './kcalfloor.ts';
 import { activityMins, briskDaily } from './activemins.ts';
 import { habitDone, habitDue, habitOwed } from './habits.ts';
 import { addD, diffD, dow, earlier, mins, today, wkStart } from '../../shared/model/dates.ts';
-import { CLASS_ID, MAC, type MacKey, SLOTS } from '../../shared/model/defaults.ts';
+import { ALL_SLOTS, CLASS_ID, eatsOf, MAC, type MacKey, slotsFor } from '../../shared/model/defaults.ts';
 import {
   type Block,
   type Cfg,
   type Day,
+  type DaySlot,
   type Extra,
   NUM_SETTINGS,
   type SetupArea,
@@ -169,9 +170,26 @@ export function weekPlan(d: string): Cfg {
     plans = Array.from({ length: 7 }, (_, i) => planOn(addD(ws, i))),
     last = plans[6] as Cfg;
   if (plans.every((p) => p === last)) return last;
-  const settings = { ...last.settings };
-  for (const k of NUM_SETTINGS) settings[k] = Math.min(...plans.map((p) => p.settings[k]));
+  const settings = { ...last.settings },
+    // Only from the release week (GYM_PLAN_FROM): a first week before it is counted as it was.
+    made = ws >= GYM_PLAN_FROM ? madeOn() : '';
+  for (const k of NUM_SETTINGS)
+    settings[k] = Math.min(
+      // A target not set yet on the days before the plan was made (readiness B1) leaves the first week at 0 otherwise.
+      ...plans.filter((p, i) => !(addD(ws, i) < made && p.settings[k] === 0)).map((p) => p.settings[k]),
+      last.settings[k],
+    );
   return { ...last, settings };
+}
+/** The day a new plan was made, when that was after its first Monday: the first change in its history, when it falls
+ *  in the plan's first week with nothing logged before it (a first run's split is dated from that day). '' otherwise. */
+function madeOn(): string {
+  const h = historyOf(cfg()),
+    first = h?.ledger ? '' : (h?.changes[0]?.on ?? ''),
+    start = cfg().settings.start;
+  if (!first || !start || wkStart(first) !== wkStart(start)) return '';
+  const logged = allDays()[0];
+  return logged && logged < first ? '' : first;
 }
 /** The areas tracked, as the ledger keeps them. */
 const trackBits = (t: Track): number =>
@@ -544,7 +562,8 @@ export function dayCounts(d: string): DayCounts {
     if (!rec.off || inn) meals.total++;
     if (inn) meals.done++;
   } else if ((tr.food === 'meals' || byMeal) && !wait('diet'))
-    for (const sl of SLOTS) {
+    // The day's eating times' meals (dated, 22 Dec), and any other meal logged that day.
+    for (const sl of daySlotsOf(d, s.eats)) {
       if (!rec.off) meals.total++;
       if (rec.meals?.[sl]?.done) {
         meals.done++;
@@ -560,6 +579,13 @@ export function dayCounts(d: string): DayCounts {
     total: sched.total + meals.total + habits.total,
     ...(byMeal ? { byMeal: true } : {}),
   };
+}
+/** A day's meal rows (eating times, 22 Dec): its eating times' slots, from that day's plan (`eats`), in the day's
+ *  order, and any other slot logged that day (a snack logged before switching down still shows and counts). */
+export function daySlotsOf(d: string, eats: unknown = planOn(d).settings.eats): DaySlot[] {
+  const want = slotsFor(eatsOf(eats)),
+    m = readDay(d).meals;
+  return ALL_SLOTS.filter((sl) => want.includes(sl) || !!m?.[sl]?.done);
 }
 /** plan.ts onPlan (frozen in the ledger for a compacted day). */
 export function onPlan(d: string): boolean | null {
@@ -703,12 +729,29 @@ export function liftPlan(
 }
 /** The gym days a week has: each day's own plan, days off left out. */
 function availIn(ws: string): number {
-  let n = 0;
+  let n = 0,
+    open = 0;
   for (let i = 0; i < 7; i++) {
     const x = addD(ws, i);
-    if (!readDay(x).off && !raceEve(x) && (planOn(x).schedule[dow(x)] ?? []).some((b) => b.kind === 'gym')) n++;
+    if (readDay(x).off || raceEve(x)) continue;
+    open++;
+    if ((planOn(x).schedule[dow(x)] ?? []).some((b) => b.kind === 'gym')) n++;
   }
-  return n;
+  return gymDaysOf(ws, n, open);
+}
+/** The first week (readiness, 23 Dec) in which a plan with no gym block on its schedule (Exercise without Your week)
+ *  takes its workouts a week from the plan: every day open to a session counts as a gym day; and in which a new plan's
+ *  first week leaves out the days before it was made (weekPlan). Weeks before keep the figures they were counted
+ *  with, so no week gone by reads differently (as FREED_STUDY_UNTIL). It must be the Monday of the week these changes
+ *  are released: a week already gone by when they reach people would be counted again. */
+export const GYM_PLAN_FROM = '2026-12-21';
+/** A week's gym days: the days with a gym block, or from GYM_PLAN_FROM, with none on any day, the days open. */
+function gymDaysOf(ws: string, blocks: number, open: number): number {
+  if (blocks || ws < GYM_PLAN_FROM) return blocks;
+  const none = Array.from({ length: 7 }, (_, i) => addD(ws, i)).every(
+    (x) => !(planOn(x).schedule[dow(x)] ?? []).some((b) => b.kind === 'gym'),
+  );
+  return none ? open : 0;
 }
 /** The first week whose study gets nothing from a week eased for an exam (ranked list 1, 17 Dec: a target never rises
  *  by itself). Weeks before it add the freed gym time to study as they always did, so no day gone by reads
@@ -762,6 +805,7 @@ export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekSta
     classes = 0,
     prot = 0,
     avail = 0,
+    open = 0,
     brisk = 0,
     openToExam = 0;
   for (let i = 0; i < 7; i++) {
@@ -772,6 +816,7 @@ export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekSta
     else {
       if (!exam || x <= exam) openToExam++;
       // The day before a race has no gym session (race plans 6a, C): the week's one-session floor never lands there.
+      if (!raceEve(x)) open++;
       if (!raceEve(x) && (planOn(x).schedule[dow(x)] ?? []).some((b) => b.kind === 'gym')) avail++;
     }
     // Counting up to a day (weekScore's `now`): later days' logs left out.
@@ -783,7 +828,7 @@ export function weekStats(d: string, busy = busyWeek(d), upTo?: string): WeekSta
     if (p > 0 && foodTotals(x).p >= p * PROTEIN_OK) prot++;
     brisk += activityMins(rec, x);
   }
-  const lp = liftPlan(d, avail, taperWeek(d), busy),
+  const lp = liftPlan(d, gymDaysOf(ws, avail, open), taperWeek(d), busy),
     liftTarget = lp.lifts,
     classTarget = Math.min(s.pilates, Math.max(0, avail - Math.min(s.lifts, avail))),
     freedHours = s.studyMin > 0 && openToExam > 0 && freedToStudy(d) ? lp.freed / 60 : 0;
@@ -917,7 +962,7 @@ export function timeline(d: string): Item[] {
     // of their own; a meal ticked sits at the time it was had.
     const w = windowsFor(c, b.base),
       meals: Item[] = [];
-    for (const sl of SLOTS) {
+    for (const sl of daySlotsOf(d, s.eats)) {
       const log = rec.meals?.[sl],
         had = !!log?.done;
       if (!rec.off || had) meals.push({ k: 'meal', slot: sl, t: mealKey(sl, log, w), done: had });
@@ -972,7 +1017,7 @@ export function recordTimeline(d: string): Item[] {
     });
   for (const x of rec.extra ?? []) if (x.done) put({ k: 'extra', x, t: x.s, done: true });
   // Meals by part of the day (Phase L3), or the time they were had.
-  for (const sl of SLOTS)
+  for (const sl of ALL_SLOTS)
     if (rec.meals?.[sl]?.done) put({ k: 'meal', slot: sl, t: mealKey(sl, rec.meals[sl], DEFAULT_WINDOWS), done: true });
   // Cardio sessions done (Phase L3), at the time given.
   for (const l of rec.cardio ?? []) put({ k: 'cardio', id: l.id, label: '', t: l.at ?? '', e: '', done: true, log: l });
@@ -1223,11 +1268,13 @@ export function ledgerJudge(now: string = today()): Judge {
   };
 }
 
-/** The plan's first day: its start, or the first day anything was logged when that is earlier (a start moved later
+/** The plan's first day: its start, or the first day anything (but a practice paper) was logged when that is earlier (a start moved later
  *  keeps the days logged before it). */
 export function firstDay(): string {
-  const start = cfg().settings.start || today();
-  return earlier(allDays()[0] ?? start, start);
+  const start = cfg().settings.start || today(),
+    // A day holding only practice papers (study round two) doesn't count: a paper can be dated long before the plan.
+    logged = allDays().find((d) => Object.keys(readDay(d)).some((k) => k !== 'pp'));
+  return earlier(logged ?? start, start);
 }
 /** Whether a day page (Exercise or Diet on a day other than today) shows: a day the plan covers, that tracked its
  *  area or tracks it now; Diet only for a day gone by, as food is logged on the day or after it (L1 r2 #1). Today is

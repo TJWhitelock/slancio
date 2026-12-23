@@ -4,14 +4,13 @@
 // from this phone, and the person is told. When only the plan's rewards changed here (Phase J),
 // the other device's plan is taken and the two devices' rewards are combined.
 
-import { healthGiven } from './healthanswers.ts';
 import { type CoachStore, cleanCoach, loadCoach, mergeCoach } from './coach.ts';
 import { cleanGoals, type Goals, mergeGoals } from './goals.ts';
 import { cleanExercise, isPlan } from './exercise.ts';
 import { type DatedCfg, withHistory } from './history.ts';
 import { cleanPhysio, mergePhysio } from './physio.ts';
 import { mergeRewards } from './rewards.ts';
-import { plansStored, withStudyPlans } from './studyplans.ts';
+import { cleanExamPace, cleanTopics, MAX_TOPICS, plansStored, withStudyPlans } from './studyplans.ts';
 import type { Cfg } from './types.ts';
 import { newerWork } from './work.ts';
 
@@ -43,6 +42,31 @@ export function mergeDoc(name: string, mine: unknown, theirs: unknown, dirty: re
   if (name === 'cfg' && isObj(mine) && isObj(theirs) && dirty?.length && dirty.every((x) => x === REWARDS_PART))
     return { data: withRewardsOf(mine as unknown as Cfg, theirs as unknown as Cfg), how: 'days' };
   return { data: mine, how: 'mine' };
+}
+
+/** This phone's topics and exam figures with the other device's added (mergePlan). */
+function mergeStudyExtras(mine: Cfg['settings'], theirs: Cfg['settings']): Cfg['settings'] {
+  const ids = new Set((mine.studyPlans ?? []).map((p) => p.id)),
+    topics = cleanTopics(mine.topics),
+    pace = cleanExamPace(mine.examPace);
+  for (const [p, list] of Object.entries(cleanTopics(theirs.topics))) {
+    if (!ids.has(p)) continue;
+    const have = topics[p] ?? [];
+    topics[p] = [...have, ...list.filter((x) => !have.some((y) => y.toLowerCase() === x.toLowerCase()))].slice(
+      0,
+      MAX_TOPICS,
+    );
+  }
+  for (const [p, exams] of Object.entries(cleanExamPace(theirs.examPace))) {
+    if (!ids.has(p)) continue;
+    pace[p] = { ...exams, ...(pace[p] ?? {}) };
+  }
+  const out = { ...mine };
+  if (Object.keys(topics).length) out.topics = topics;
+  else delete out.topics;
+  if (Object.keys(pace).length) out.examPace = pace;
+  else delete out.examPace;
+  return out;
 }
 
 /** The other device's plan, whole, with this phone's rewards combined into it. */
@@ -102,18 +126,6 @@ export function mergePlan(mine: Cfg, theirs: Cfg, today: string): Cfg {
   // other device (a newer app) is kept as it is: this version can't read it, and must never overwrite it (screens r1).
   if (theirs.settings.work != null && (next.settings.work == null || newerWork(theirs.settings.work)))
     next.settings.work = JSON.parse(JSON.stringify(theirs.settings.work));
-  // The "Your health" answers (20 Dec): a phone that never had any (none at all, not a skipped or cleared screen) takes
-  // the other device's, so answers given on one phone are never dropped by a save from one that hadn't seen them.
-  // Real answers beat a skipped or cleared screen, and of two phones' real answers the newer wins (review).
-  const hm = next.settings.health,
-    ht = theirs.settings.health;
-  if (
-    ht !== undefined &&
-    (hm === undefined ||
-      (healthGiven(ht) && !healthGiven(hm)) ||
-      (healthGiven(ht) && healthGiven(hm) && (ht.at ?? 0) > (hm.at ?? 0)))
-  )
-    next.settings.health = JSON.parse(JSON.stringify(ht));
   // "My physio's exercises" (21 Dec): a phone that never had a list takes the other device's; another version there is
   // kept as it is (and one on this phone only stays). With a list on both, each entry is merged on its own (review):
   // both phones' entries kept, the one changed last where both have it, and a removal not undone by an older copy.
@@ -121,6 +133,10 @@ export function mergePlan(mine: Cfg, theirs: Cfg, today: string): Cfg {
     pm = cleanPhysio(next.physio);
   if (pt && (pm === undefined || pt.v !== 1)) next.physio = JSON.parse(JSON.stringify(theirs.physio));
   else if (pt && pm?.v === 1) next.physio = mergePhysio(pm, pt);
+  // Study round two (review, 23 Dec): the other device's topics and hours needed are kept, not overwritten: each plan's
+  // topics are both lists together (this phone's first), and an exam's figures this phone lacks are the other's. As
+  // with the rewards, nothing added on either device is lost; only plans this phone still has keep them.
+  next.settings = mergeStudyExtras(next.settings, theirs.settings);
   // Phase J: nothing banked, opened or kept on either device is lost.
   if (next.rewards !== undefined || theirs.rewards !== undefined)
     next.rewards = mergeRewards(next.rewards, theirs.rewards);

@@ -17,15 +17,7 @@ import {
   pickTicks,
   pickTime,
 } from './pick.ts';
-import {
-  closeSettings,
-  firstRun as shellFirstRun,
-  openSettings,
-  openYou,
-  pastStretch,
-  skipHealth,
-  toTab,
-} from './shell.ts';
+import { closeSettings, firstRun as shellFirstRun, openSettings, openYou, pastStretch, toTab } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -98,12 +90,13 @@ test('first run for a new person: About you and the areas, then each tab’s own
   // Two pages (onboarding redesign, 20 Dec; Fable's review S1): About you, then what to plan; the heading takes the
   // focus, and Back is in the header.
   await expect(h1(page, 'About you')).toBeFocused();
-  await expect(page.locator('#fl-prog')).toHaveText('About you · 1 of 2');
+  // The title and the bar, no "1 of 2" (readiness R3's rule).
+  await expect(page.locator('#fl-prog')).toHaveCount(0);
   await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveAttribute(
     'aria-valuetext',
-    'About you, page 1 of 2. Part 1 of 8.',
+    'About you, page 1 of 2. Part 1 of 7.',
   );
-  await expect(page.getByText('Used for calorie floors and age rules. Other people never see them.')).toBeVisible();
+  await expect(page.getByText('Used to work out calories. Other people never see them.')).toBeVisible();
   // Not ready yet: a tap says what is missing and goes there.
   const next1 = page.getByRole('button', { name: 'Next', exact: true });
   // Never dimmed or marked switched off (Fable's review M5, 20 Dec).
@@ -114,7 +107,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   // The username follows the names until it is typed in, and is checked as you go, in its sheet.
   await page.getByLabel('First name').fill('Sam');
   await page.getByLabel('Last name (optional)').fill(last);
-  const friends = page.getByRole('button', { name: /Username and photo, for Friends/ });
+  const friends = page.getByRole('button', { name: /And a photo, for Friends/ });
   await expect(friends).toContainText(`@${handle}`);
   await friends.click();
   const sheet = page.locator('#sheet');
@@ -148,7 +141,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(h1(page, 'What should Slancio plan?')).toBeFocused();
   await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveAttribute(
     'aria-valuetext',
-    'About you, page 2 of 2. Part 1 of 8.',
+    'About you, page 2 of 2. Part 1 of 7.',
   );
   for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
     await expect(page.getByRole('checkbox', { name: new RegExp(`^${a}`) })).toHaveAttribute('aria-checked', 'false');
@@ -171,8 +164,6 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await next1.click();
   await expect(page.getByRole('checkbox', { name: /^Study/ })).toHaveAttribute('aria-checked', 'true');
   await create.click();
-  // Your health (20 Dec): skipped here (e2e/health.spec.ts answers it).
-  await skipHealth(page);
 
   // The set-up flow (first run phase 1, 15 Dec): one area per screen, Exercise first, nothing chosen; Next says what is
   // missing. No tabs and no Later until it is done.
@@ -192,25 +183,27 @@ test('first run for a new person: About you and the areas, then each tab’s own
   const what = page.getByRole('group', { name: 'What do you want to plan?' });
   await expect(what.getByRole('button')).toHaveText(['Gym', 'Cardio']);
   for (const b of await what.getByRole('button').all()) await expect(b).toHaveAttribute('aria-pressed', 'false');
-  // Next in full colour (Fable's review M5, 20 Dec), with what is left above it.
+  // Next in full colour (Fable's review M5, 20 Dec); what is left only once Next is tapped (readiness R4).
   await expect(next).not.toHaveAttribute('aria-disabled');
-  await expect(page.locator('#fl-left')).toHaveText('1 left: What do you want to plan?');
-  // Progress read out (Fable's review M4): About you, Your health, the four areas, Habits and Your plan.
+  await expect(page.locator('#fl-left')).toHaveCount(0);
+  // Progress read out (Fable's review M4): About you, the four areas, Habits and Your plan.
   await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveAttribute(
     'aria-valuetext',
-    'Exercise. Part 3 of 8.',
+    'Exercise. Part 2 of 7.',
   );
   await next.click();
   await expect(page.getByRole('alert')).toHaveText('Choose Gym, Cardio or both');
+  await expect(page.locator('#fl-left')).toHaveText('1 left: What do you want to plan?');
   await what.getByRole('button', { name: 'Gym' }).click();
   await what.getByRole('button', { name: 'Cardio' }).click();
   await next.click();
   // Where (19 Dec), a page of its own: Gym or Home; a tap moves on, so no Next until it holds an answer.
   await expect(q).toHaveText('Where do you train?');
-  await expect(page.locator('#fl-prog')).toHaveText('Exercise · 2 of 8');
+  // No "n of m" under the title (readiness R3): the area's name and the bar.
+  await expect(page.locator('#fl-prog')).toHaveCount(0);
   await expect(page.getByRole('progressbar', { name: 'Set-up' })).toHaveAttribute(
     'aria-valuetext',
-    'Exercise, page 2 of 11. Part 3 of 8.',
+    'Exercise, page 2 of 11. Part 2 of 7.',
   );
   await expect(next).toHaveCount(0);
   const where = page.getByRole('group', { name: 'Where do you train?' });
@@ -262,7 +255,6 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(page.getByRole('switch', { name: 'Extra glute work' })).toHaveCount(0);
   // Cardio as short pages (onboarding redesign, 20 Dec; Fable's review section 5): what you do first, nothing picked.
   await expect(q).toHaveText('What cardio do you do, or want to do?');
-  await expect(page.locator('#fl-prog')).toHaveText('Cardio · 1 of 3');
   const cardio = page.getByRole('group', { name: 'What cardio do you do, or want to do?' });
   await expect(cardio.getByRole('button')).toHaveText([
     'Run',
@@ -321,7 +313,6 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await next.click();
   // The calculator as pages (Fable's S7): your height and weight, your day, your aim, then your targets.
   await expect(q).toHaveText('Your height and weight');
-  await expect(page.locator('#fl-prog')).toHaveText('Calories and protein · 1 of 3');
   // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
   await expect(page.getByLabel('Age')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Born / })).toHaveCount(0);
@@ -342,9 +333,10 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(page.getByRole('region', { name: 'Your targets' })).toContainText(/\d+ g protein/);
   // Keeping height and weight asked with nothing set, and weigh-ins (16 Dec): how often, nothing picked; once a week
   // asks the day, Saturday first.
-  await expect(page.locator('#fl-left')).toHaveText('2 left: Keep your height and weight, Weigh-ins');
+  await expect(page.locator('#fl-left')).toHaveCount(0);
   await next.click();
   await expect(page.getByRole('alert')).toHaveText('Choose whether to keep your height and weight');
+  await expect(page.locator('#fl-left')).toHaveText('2 left: Keep your height and weight, Weigh-ins');
   await pick('Keep your height and weight so Slancio can update your targets as your weight changes?', 'Yes');
   await next.click();
   await expect(page.getByRole('alert')).toHaveText('Choose how often you weigh in');
@@ -489,7 +481,7 @@ test('areas not chosen are hidden; switching one on brings its set-up back, and 
   await expect(page.getByRole('button', { name: 'What you track, 2 of 4 areas' })).toBeVisible();
   await page.getByRole('button', { name: /^What you track/ }).click();
   await setSwitch(page, 'Study', true);
-  await setSwitch(page, 'Planner', true);
+  await setSwitch(page, 'Your week', true);
   await setSwitch(page, 'Nutrition', false);
   await page.getByRole('button', { name: 'Back to Settings' }).click();
   // One row per area that is on (14 Dec).
@@ -538,10 +530,19 @@ test('an existing plan has nothing to set up, and You shows the account until a 
   await expect(page.locator('.setupcard')).toHaveCount(0);
   await openYou(page);
   await expect(page.locator('.youprof b')).toHaveText(who('oldsetup@example.com'));
-  // Names are set once in About you and only shown in Settings (owner, 16 Dec): an old plan with none says so.
+  // Names are set once in About you and only shown in Settings (owner, 16 Dec): an old plan with none sets each once
+  // here (readiness R2), and then it is a value to read.
   await page.locator('#app').getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(page.getByRole('button', { name: /^Your name/ })).toHaveCount(0);
-  await expect(page.locator('#app')).toContainText('Your nameNot set');
+  await expect(page.getByRole('button', { name: 'Your name, Not set' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sex, Not set' }).click();
+  await expect(page.locator('#sheet').getByRole('radio')).toHaveText(['Female', 'Male']);
+  await page.locator('#sheet').getByRole('radio', { name: 'Female', exact: true }).click();
+  await page.locator('#sheet').getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('#sheet')).toHaveCount(0);
+  await expect(page.locator('#app')).toContainText('SexFemale');
+  // The focus lands on the row, now a value to read.
+  await expect(page.locator('#st-sex-row')).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Sex/ })).toHaveCount(0);
   // Born (17 Dec): an old plan has none; the calculator asks it once, and then it's kept and shown here.
   await expect(page.locator('#app')).toContainText('BornNot set');
   await page.getByRole('button', { name: /^Nutrition/ }).click();

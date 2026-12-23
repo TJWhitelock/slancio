@@ -34,7 +34,8 @@ test('Help with a sport: Which sport? on the aim page, a match added from Team s
         for (const [i, s] of SPORTS.entries())
           await expect(sports.getByRole('button').nth(i)).toHaveText(new RegExp(`^${s}\\s*General fitness reps`));
         await expect(sports.getByRole('button', { pressed: true })).toHaveCount(0);
-        await expect(p.getByText('1 left: Which sport?')).toBeVisible();
+        // What is left only after Next (readiness R4).
+        await expect(p.getByText('1 left: Which sport?')).toHaveCount(0);
         await expect(p.locator('#fl-q')).toHaveText('What’s your aim?');
         // Team sport stays, with the link; the link opens the session sheet at Something else, nothing filled in.
         await sports.getByRole('button', { name: /^Team sport/ }).click();

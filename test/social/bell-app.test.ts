@@ -156,7 +156,7 @@ describe('the Notifications page', () => {
     vi.useFakeTimers({ now: new Date('2026-11-18T12:00:00Z'), toFake: ['Date'] });
     _setSocialForTest({ ...ME, me: null });
     const none = text(renderToStaticMarkup(createElement(NotificationsPage)));
-    expect(none).not.toContain('Choose your @handle');
+    expect(none).not.toContain('Choose your username');
     expect(none).toContain('Nothing new yet.');
     _setSocialForTest({ ...ME, paused: { until: NOW + 86_400_000 } });
     const h = text(renderToStaticMarkup(createElement(NotificationsPage)));

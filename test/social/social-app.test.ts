@@ -224,7 +224,7 @@ describe('handle rules (shared with the server)', () => {
     expect(handleProblem('a'.repeat(21))).toBe('Use 20 characters at most');
     expect(handleProblem('1abc')).toBe('Start with a letter');
     expect(handleProblem('ab-c')).toBe('Use only lowercase letters, numbers and _');
-    expect(handleProblem('admin')).toBe('That handle is reserved');
+    expect(handleProblem('admin')).toBe('That username is reserved');
     expect(handleProblem('alex_k')).toBeNull();
   });
   it('reads what is typed as a handle could be', () => {
@@ -255,7 +255,7 @@ describe('the pages', () => {
       t = text(h);
     expect(h).toMatch(/role="tab" aria-selected="true"[^>]*>Following</);
     expect(h).toMatch(/role="tab" aria-selected="false"[^>]*>Followers</);
-    expect(h).toContain('aria-label="Search by name or @handle"');
+    expect(h).toContain('aria-label="Search by name or username"');
     expect(t).toContain('People you follow 1');
     expect(t).not.toContain('Requests');
     expect(t).not.toContain('@alex_k');
@@ -270,13 +270,13 @@ describe('the pages', () => {
     expect(h).toMatch(/role="tab" aria-selected="true"[^>]*>Followers</);
     expect(t).toContain('Requests');
     expect(t).toContain('People following you 1');
-    expect(h).not.toContain('aria-label="Search by name or @handle"');
+    expect(h).not.toContain('aria-label="Search by name or username"');
     expect(labels(h)).toEqual(expect.arrayContaining(['Decline Jo', 'Approve Jo', 'More for Kim']));
     expect(labels(h)).not.toContain('More for Sam');
   });
   it('Friends with no handle yet asks for one', () => {
     setUi({ tab: 'today', settings: true, morePage: 'friends' });
-    expect(text(html('FriendsPage'))).toContain('Choose your @handle');
+    expect(text(html('FriendsPage'))).toContain('Choose your username');
   });
   it('Friends while a delete is kept says it is paused until the date', () => {
     _setSocialForTest({ ...NONE, paused: { until: new Date(`${addD(TODAY, 7)}T10:00:00`).getTime() } });
@@ -287,7 +287,7 @@ describe('the pages', () => {
     _setSocialForTest(LINKED);
     setUi({ tab: 'today', settings: true, morePage: 'friends', friendsView: 'following' });
     expect(text(html('FriendsPage'))).not.toContain('Results show');
-    expect(html('FriendsPage')).toMatch(/<input[^>]*type="search"[^>]*aria-label="Search by name or @handle"/);
+    expect(html('FriendsPage')).toMatch(/<input[^>]*type="search"[^>]*aria-label="Search by name or username"/);
   });
   it('a profile before approval: the initial, name, @handle, Request to follow and one line on approval', () => {
     _setSocialForTest({ ...LINKED, seen: { handle: 'sam_p', name: 'Sam', state: 'none' }, seenFor: 'sam_p' });
@@ -309,20 +309,20 @@ describe('the privacy page', () => {
     const t = text(html('Privacy'));
     expect(t).toContain('Friends, if you use it');
     for (const bit of [
-      'The @handle and display name you choose',
+      'Your first and last name from your plan, the username you choose',
       'your profile picture if you add one',
       'who you follow or have asked to follow, who follows you, and anyone you’ve blocked',
-      'can find you by your name or @handle and see only your name, @handle, initial and picture',
+      'can find you by your name or username and see only your name, username, initial and picture',
       // Stage 3: posts, kudos and comments, and what you can delete.
       'kept for 8 weeks, with the kudos and comments your followers give them',
       'You can delete any of your posts, any comment on them while they’re shared, and your own comments anywhere.',
       'the database keeps a fingerprint of which post it was for 8 weeks (not what it said)',
       'Nobody is shown your email address',
       // Owner, 21 Dec: a delete erases at once; and the 30-day hold on a handle let go (review S5).
-      'Deleting erases it at once, with your week’s card, your handle, name, follows and blocks and what you share.',
+      'Deleting erases it at once, with your week’s card, your username, name, follows and blocks and what you share.',
       // Review r2: no claim about the hold beyond what it is.
-      'When you change your handle, the database keeps the handle you gave up, for 30 days, so nobody else can take it straight away.',
-      'and the handle you gave up, for 30 days, so nobody else can take it straight away.',
+      'When you change your username, the database keeps the username you gave up, for 30 days, so nobody else can take it straight away.',
+      'and the username you gave up, for 30 days, so nobody else can take it straight away.',
       // Blocks stick (owner's decision on review B1).
       'If you block someone, the block stays even if they delete their account. If someone blocked you, that block stays after you delete.',
       'your email in any block someone else placed on you, so it still applies if you come back',

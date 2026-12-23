@@ -1,17 +1,24 @@
 import type { MonthName } from '../limits.ts';
-import type { Health } from './healthanswers.ts';
 import type { PhysioStore, PhysioTicks } from './physio.ts';
 import type { HomeKit, Level } from './library.ts';
 import type { FoodPrefs } from './foodprefs.ts';
+import type { LeaveOut } from './leaveout.ts';
 import type { Allergen, Diet, MealPrefs } from './prefs.ts';
 import type { Rewards } from './rewards.ts';
-import type { StudyPlan } from './studyplans.ts';
+import type { ExamPaces, Paper, StudyPlan, StudyType, Topics } from './studyplans.ts';
 import type { FoodTag } from './diet.ts';
 import type { Tint } from './tint.ts';
 
 export type { DocName, MonthName } from '../limits.ts';
 export type Kind = 'routine' | 'study' | 'gym' | 'optional' | 'note' | 'free';
 export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+/** The day's meal slots (eating times, 22 Dec): the four meal kinds (`snack` the afternoon snack, as logged days have
+ *  it) and the morning and evening snacks of eating 5 or 6 times a day. A day logs by slot; anything about food rather
+ *  than the day (your own options, ideas, recipes) goes by its kind (defaults.ts kindOf), so the plan's `meals` and
+ *  `picks` keep the four kinds. */
+export type DaySlot = Slot | 'amsnack' | 'evesnack';
+/** How many times a day (eating times, 22 Dec): 3, 5 or 6 stored; absent, 4. */
+export type Eats = 3 | 5 | 6;
 /** Colour palettes: two light (Berry, Sage) and two dark (Night, Ocean). The old festive pair loads as Berry or Night. */
 export type Look = 'berry' | 'night' | 'sage' | 'ocean';
 export type Off = 'Holiday' | 'Social event' | 'Sick day';
@@ -40,6 +47,10 @@ export interface Exercise {
   step: number;
   blk?: number[];
   u?: 'sec';
+  /** Workout extras (23 Dec): reps with a hold, the seconds each rep is held (2, 3, 5 or 10; never with `u: 'sec'`, so an
+   *  older app reads it as plain reps), and done on each side. */
+  hold?: number;
+  side?: true;
   cue?: string;
   /** Rest between sets in seconds, when the exercise came with its own (the prebuilt splits, Phase L4). Without it the
    *  rest comes from the exercise library (defaults.ts restSeconds). */
@@ -188,8 +199,21 @@ export interface Settings extends Record<NumSetting, number> {
   /** Track macros, day to day (owner, 18 Dec): 'meal' logs meal by meal; absent, the day's total. Dated, so a switch
    *  applies from today and a day gone by keeps how it was logged. */
   macroBy?: 'meal';
+  /** Eating times (owner, 22 Dec): how many times a day, 3, 5 or 6 (absent: 4). Dated, so a change applies from the
+   *  day it is made and a day gone by keeps its meal rows and count. The day's meal rows, their aims and reminders
+   *  follow it (defaults.ts slotsFor). */
+  eats?: Eats;
   /** Phase L5: the study timer starts in 25/5 mode (25 minutes of study, 5 of break) when on. */
   pom?: true;
+  /** Study round two (23 Dec, format 34): the timer's preset with breaks, 15 or 45 minutes of study (absent: 25), and
+   *  "Hide the clock" while it runs. Not dated: they change no figure. */
+  pomLen?: 15 | 45;
+  hideClock?: true;
+  /** Study round two (format 34): each exam's hours needed and extra time, by plan and exam (studyplans.ts ExamPace).
+   *  Not dated: only today's pace sentence reads them. */
+  examPace?: ExamPaces;
+  /** Study round two (format 34): each plan's topics, by plan id (studyplans.ts Topics). Not dated. */
+  topics?: Topics;
   /** Phase L6: the diet type (Vegetarian, Vegan, Pescatarian, Anything). Dated: a change applies from today. Plans from
    *  before it are Vegetarian (Vegan where that was the answer), as the built-in ideas were. */
   diet: Diet;
@@ -220,21 +244,25 @@ export interface Settings extends Record<NumSetting, number> {
   /** Yoga batch C (Q10): the answer to "Tick Stretch for today too?" after a session's stretch step: always, or keep
    *  them separate. Absent: asked (the next time a session's stretch is finished with a Stretch habit). */
   stretchTick?: 'always' | 'never';
+  /** Cardio extras (23 Dec, running list #30): saved routes, a name and a distance in km, newest first, offered when
+   *  logging a run, ride or walk. No map, no location. Format 32. */
+  routes?: { n: string; km: number }[];
   /** The calorie calculator's answers (17 Dec), kept while "Keep these answers" is on, so the targets can be worked
    *  out again as weight changes. Private to the person: never shared, never in a notification. */
   calc?: CalcAnswers;
-  /** "Your health" answers (backlog C1–C4, 20 Dec; shared/model/healthanswers.ts). Not dated: what they change goes
-   *  through the dated setters, from the day they are saved. Private: never in a share card, the feed,
-   *  a CSV, a calendar file or a notification. Absent: never asked; `{ v: 1 }`: skipped or cleared. */
-  health?: Health;
   /** Meal preferences for recipes (21 Dec; shared/model/foodprefs.ts): Lower saturated fat, Less salt, Moderate protein
    *  and eating 3 times a day, only where they differ from the defaults. Not dated. No reason is ever asked. */
   foodPrefs?: FoodPrefs;
+  /** "Also leave out" (23 Dec; shared/model/leaveout.ts): pork, beef, alcohol in cooking, onion and garlic, left out
+   *  of the recipes on top of the diet and allergies. Only when something is ticked. Not dated. */
+  foodLeaveOut?: LeaveOut[];
   /** Festive mode (15 Dec): only read in December; absent means on (or off if Seasonal fun was switched off). */
   festive?: boolean;
   /** "Hide numbers" (ranked list 10, 17 Dec, the habits research): hides the weekly score and its "Good week" label, the
    *  good weeks' total, wins and milestones with a number in them, habit counts and goals, and kg totals. Absent: off. */
   hideNumbers?: boolean;
+  /** The effort tap after an exercise's last set (23 Dec), Settings › Exercise. Absent: off. */
+  effortTap?: true;
   /** Phase L2: the short set-up (setup.ts in the app). Always set by this version; a plan saved before it reads as
    *  fully set up, with Planner on. */
   setup?: Setup;
@@ -359,6 +387,10 @@ export interface Extra {
   sub?: string;
   /** For study (Phase L5): the study plan it counts for. None: the day's first plan. */
   p?: string;
+  /** Study round two (format 34): what kind of study it was, and its plan's topics, if said (each session there adds
+   *  its own, so a second topic never replaces the first). */
+  ty?: StudyType;
+  tp?: string[];
 }
 export interface SetLog {
   w?: number | null;
@@ -369,6 +401,11 @@ export interface SetLog {
 }
 /** How a workout felt, asked on the finished screen. */
 export type Feel = 'easy' | 'right' | 'hard';
+/** The optional effort tap after an exercise's last set (23 Dec): Easy, About right, All out, Couldn't finish. */
+export type Effort = 'easy' | 'right' | 'all' | 'fail';
+export const EFFORTS: readonly Effort[] = ['easy', 'right', 'all', 'fail'];
+/** The holds a rep can have, in seconds (workout extras, 23 Dec). */
+export const HOLDS: readonly number[] = [2, 3, 5, 10];
 export interface GymLog {
   choice: string;
   done?: boolean;
@@ -389,6 +426,10 @@ export interface GymLog {
   /** The level and aim the home version was picked for that day (with homeKit), so a later change to the answers
    *  never alters it; left out, as they are now. */
   homeAs?: { level?: Level; aim?: 'strength' | 'muscle' | 'general' | 'run' };
+  /** "Lighter today" (23 Dec): half the sets at the same weights, this day only. The coach leaves the session out. */
+  lite?: true;
+  /** The effort tap, by exercise id (23 Dec): it only ever holds a weight back. Never counted or shared. */
+  eff?: Record<string, Effort>;
 }
 export interface Mfp {
   kcal: number | null;
@@ -414,6 +455,10 @@ export interface Tick {
   p?: string;
   s?: string;
   e?: string;
+  /** Study round two (format 34): what kind of study it was, and its plan's topics, if said (each session there adds
+   *  its own, so a second topic never replaces the first). */
+  ty?: StudyType;
+  tp?: string[];
 }
 /** A study session timer that is running: when it started (ms since 1970), the study block it is for, the subject. */
 export interface Run {
@@ -423,14 +468,21 @@ export interface Run {
   /** Phase L5: the study plan the session is for, and 25/5 mode (only the study parts count). */
   p?: string;
   pom?: 1;
+  /** Study round two (format 34): its preset (15 or 45; absent: 25) and the study parts lengthened by "Add 5 minutes"
+   *  (a part's number once for each 5 minutes). */
+  pl?: 15 | 45;
+  plus?: number[];
+  /** What kind of study the session is, and its topic, picked before it started. */
+  ty?: StudyType;
+  tp?: string;
   /** The block or extra it was started for already held study when it started (L5 r2 #4): it is added to, never
    *  replaced. */
   had?: 1;
 }
 export interface Day {
   t?: Record<string, Tick>;
-  meals?: Partial<Record<Slot, MealLog>>;
-  pick?: Partial<Record<Slot, string>>;
+  meals?: Partial<Record<DaySlot, MealLog>>;
+  pick?: Partial<Record<DaySlot, string>>;
   extra?: Extra[];
   /** A block skipped (to: '') or moved just this week (to: the day). `plan` marks a skip the plan made, not the person
    *  (Phase I): 'next', a new workout that starts next week; 'aside', a rest day's own workout set aside. */
@@ -456,6 +508,8 @@ export interface Day {
   /** "My physio's exercises" (21 Dec): how many goes of each entry were ticked, by entry id (physio.ts PhysioTicks).
    *  Only ever today's; nothing that judges a day reads it. */
   px?: PhysioTicks;
+  /** Study round two (format 34): practice papers done that day (AR 45), a plain log with no verdict. */
+  pp?: Paper[];
 }
 /** A cardio session ticked off (cardio.ts cleans it): the planned session's id (or one for an unplanned session), the
  *  activity and kind of session, and the minutes or km if given. */
@@ -467,6 +521,9 @@ export interface CardioLog {
   km?: number;
   /** Phase L3: when it was done ("HH:MM", "When did you go?"). Without it the row keeps its planned time. */
   at?: string;
+  /** Cardio extras (23 Dec, running list #30): a ride to work, logged as an easy ride. Rides only; never planned.
+   *  Format 32. */
+  work?: true;
 }
 export type Month = Record<string, Day>;
 

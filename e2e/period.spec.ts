@@ -3,6 +3,7 @@
 // Made-up people only.
 import { test, expect, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
+import { said } from './shell.ts';
 
 async function open(p: Page, baseURL: string, user: string, settings: Record<string, unknown>): Promise<void> {
   await p.context().addCookies([{ name: 'testuser', value: user, url: baseURL }]);
@@ -34,13 +35,15 @@ test('period days: offered for Female, logged in Body log with Undo, marked on t
   const card = page.getByRole('region', { name: 'Period' });
   await expect(card).toBeVisible();
   await card.getByRole('button', { name: 'Period started' }).click();
-  await expect(page.locator('#toast')).toContainText('Period started on');
+  // "Day 1" is the confirmation: no Undo bar (toast plan Q3), the words read out; the day's own toggle takes it off.
+  await expect(said(page)).toContainText('Period started on');
+  await expect(page.locator('#toast.on')).toHaveCount(0);
   await expect(card.getByText(/^Day 1$/)).toBeVisible();
-  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
-  await expect(card.getByText(/^Day 1$/)).toHaveCount(0);
-  await card.getByRole('button', { name: 'Period started' }).click();
   // The two weeks' toggles: 44px and pressed for the day.
   const days = card.getByRole('list', { name: /^Period days/ }).getByRole('button');
+  await days.last().click();
+  await expect(card.getByText(/^Day 1$/)).toHaveCount(0);
+  await card.getByRole('button', { name: 'Period started' }).click();
   await expect(days).toHaveCount(14);
   await expect(days.last()).toHaveAttribute('aria-pressed', 'true');
   const b = await days.first().boundingBox();

@@ -2,25 +2,29 @@
 // setting of that area (no Targets and dates or Goals pages repeating them). Exercise: Your programme, Cardio and
 // classes, steps. Nutrition: every diet setting (food rework, 22 Dec).
 import { type ReactNode, useEffect } from 'react';
-import { EATING_TIMES, FOOD_SWITCHES } from '../../../shared/model/foodprefs.ts';
-import { today } from '../../../shared/model/dates.ts';
+import { FOOD_SWITCHES } from '../../../shared/model/foodprefs.ts';
+import { EATS_CHOICES } from '../../../shared/model/defaults.ts';
+import type { EatingTimes } from '../../../shared/recipes/rules.ts';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/prefs.ts';
 import { LIST_WORDS, SWITCH_WORDS } from '../../../shared/recipes/words.ts';
 import { DIET_NAME, dietNow } from '../../lib/diet.ts';
-import { macrosOnDay } from '../../lib/dated.ts';
-import { switchesNow, timesNow } from '../../lib/foodprefs.ts';
+import { leaveOutNow, switchesNow } from '../../lib/foodprefs.ts';
+import { LEAVE_OUT, LEAVE_OUT_NAME } from '../../../shared/model/leaveout.ts';
+import { eatsNow } from '../../lib/eats.ts';
+import { largestSeen, offerWords, snackOffer } from '../../lib/largest.ts';
+import { aimFor } from '../../lib/recipes.ts';
 import { loadIdeaPrefs } from '../../lib/mealweek.ts';
-import { loadRecipeStatus, recipeStatus } from '../../lib/recipestatus.ts';
+import { loadRecipeStatus, recipeStatus, tagsLive } from '../../lib/recipestatus.ts';
 import { cfg } from '../../lib/docs.ts';
+import { hasGymPlan } from '../../lib/areas.ts';
 import { go, openSheet, PAGES } from '../../lib/ui.ts';
 import { RadioGrid, RowBtn } from '../../components/ui.tsx';
 import * as A from '../../lib/actions.ts';
 import { STRETCH_SIZES, stretchHabit } from '../../lib/stretch.ts';
-import { STRETCH_HELP } from '../../components/sheets/stretch.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { programmeValue } from '../train/Split.tsx';
 import { cardioValue } from './groups.tsx';
-import { DietPicker, Nutrients, ProteinCard } from './diet.tsx';
+import { DietPicker, Nutrients } from './diet.tsx';
 import { Group, Switch } from './parts.tsx';
 import { NumRow } from './targets.tsx';
 
@@ -57,6 +61,18 @@ export function ExerciseSettings(): ReactNode {
         <Go k="programme" value={programmeValue()} />
         <Go k="cardio" value={cardioValue()} />
       </Group>
+      {/* Workout extras (23 Dec, audit item 12): the optional effort tap, off until switched on. */}
+      {s.track.train ? (
+        <div className="list group">
+          <Switch
+            id="ex-effort"
+            title="Effort tap"
+            sub="After an exercise’s last set"
+            on={!!s.effortTap}
+            flip={() => A.setEffortTap(!s.effortTap)}
+          />
+        </div>
+      ) : null}
       <StretchGroup />
       {s.track.habits || s.track.train ? (
         <section className="sgroup" aria-labelledby="ex-brisk">
@@ -72,7 +88,7 @@ export function ExerciseSettings(): ReactNode {
 
 /** Yoga batch C (Q9, Q10, Q12): "Stretch at the end of sessions?" as in set-up (none selected until answered), the
  *  remembered "Tick Stretch for today too?" with a Stretch habit (changeable here; none selected: asked next time), the
- *  stretch library and "What stretching does", opened only by choice. */
+ *  stretch library, opened only by choice ("What stretching does" went: readiness P15). */
 function StretchGroup(): ReactNode {
   const s = cfg().settings,
     habit = stretchHabit();
@@ -110,7 +126,6 @@ function StretchGroup(): ReactNode {
       ) : null}
       <div className="list group">
         <RowBtn title="Stretches" chevron haspopup onClick={() => openSheet({ k: 'stretches' })} />
-        <RowBtn title="What stretching does" chevron haspopup onClick={() => openSheet(STRETCH_HELP)} />
       </div>
     </section>
   );
@@ -142,25 +157,12 @@ export function NutritionSettings(): ReactNode {
         </h2>
         <DietPicker />
       </section>
+      {/* "Also leave out" (23 Dec): once the recipes carry their tags, or while a tick is on (so it can come off). */}
+      {recipes && (tagsLive() || leaveOutNow().length) ? <LeaveOutTicks /> : null}
       <Allergies recipes={recipes} />
-      {/* Meals a day: the aims follow it (Track macros), and so do recipe portions (once recipes are live). */}
-      {macros || recipes ? (
-        <section className="sgroup" aria-labelledby="nu-times">
-          <h2 className="over" id="nu-times">
-            Meals a day
-          </h2>
-          <RadioGrid
-            className="seg tap"
-            label="Meals a day"
-            items={EATING_TIMES.map((t) => ({ v: t, l: `${t} times` }))}
-            value={timesNow()}
-            onPick={(t) => A.setEatingTimes(t)}
-          />
-          <small className="foot">
-            {macros ? `${LIST_WORDS.timesNote} Your per-meal aims follow this.` : LIST_WORDS.timesNote}
-          </small>
-        </section>
-      ) : null}
+      {/* Meals a day (eating times, 22 Dec): the day's meal rows follow it (from today), and so do the aims and recipe
+          portions. A 3 4 5 6 bar with that choice's split written underneath (Q16), and the "another snack" offer. */}
+      {s.track.food !== 'off' || recipes ? <MealsADay recipes={recipes} /> : null}
       {/* Targets only with Track macros (18 Dec): "Tick it's done" weighs nothing. */}
       {macros ? (
         <Group id="nu-tg" title="Targets">
@@ -179,11 +181,53 @@ export function NutritionSettings(): ReactNode {
           />
         </Group>
       ) : null}
-      {macrosOnDay(today()) ? <ProteinCard /> : null}
       <Nutrients />
       {/* Recipes (21 Dec): the three switches, once an import is live. No reason is asked. */}
       {recipes ? <RecipeSwitches /> : null}
     </>
+  );
+}
+
+/** The split each number of eating times makes, written under the bar (mockup ET 1-left). */
+export const SPLIT_WORDS: Record<EatingTimes, string> = {
+  3: 'Breakfast 28%, lunch 33%, dinner 39%, no snack',
+  4: 'Breakfast 25%, lunch 30%, dinner 35%, 1 snack of 10%',
+  5: 'Breakfast 20%, lunch 25%, dinner 30%, 2 snacks of 12.5%',
+  6: 'Breakfast 20%, lunch 25%, dinner 30%, 3 snacks of 8.3%',
+};
+/** Meals a day: the bar, its split, and (cookbook users only, PR 8) one line and a button when a meal's aim is bigger
+ *  than its largest recipe size. The shake step waits until shake recipes exist. */
+function MealsADay({ recipes }: { recipes: boolean }): ReactNode {
+  const t = eatsNow(),
+    offer = recipes ? snackOffer(t, aimFor, largestSeen()) : null,
+    w = offer ? offerWords(offer) : null;
+  return (
+    <section className="sgroup" aria-labelledby="nu-times">
+      <h2 className="over" id="nu-times">
+        Meals a day
+      </h2>
+      <RadioGrid
+        className="seg tap"
+        label="Meals a day"
+        items={EATS_CHOICES.map((v) => ({ v, l: String(v), aria: `${v} times` }))}
+        value={t}
+        onPick={(v) => A.setEatingTimes(v)}
+        describedBy="nu-split"
+      />
+      <small className="foot" id="nu-split">
+        {SPLIT_WORDS[t]}
+      </small>
+      {offer && w ? (
+        <div className="snackoffer">
+          <p className="m0">
+            <b>{w.lead}</b> {w.rest}
+          </p>
+          <button type="button" className="btn tonal sm self-start" onClick={() => A.setEatingTimes(offer.next)}>
+            {w.button}
+          </button>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -229,6 +273,35 @@ function Allergies({ recipes }: { recipes: boolean }): ReactNode {
   );
 }
 
+/** "Also leave out": pork, beef, alcohol in cooking, onion and garlic, none ticked to start with. Each tap saves. */
+function LeaveOutTicks(): ReactNode {
+  const now = leaveOutNow();
+  return (
+    <section className="sgroup" aria-labelledby="nu-leave">
+      <h2 className="over" id="nu-leave">
+        Also leave out
+      </h2>
+      <div className="chips wrap tap" role="group" aria-labelledby="nu-leave">
+        {LEAVE_OUT.map((k) => {
+          const on = now.includes(k);
+          return (
+            <button
+              key={k}
+              type="button"
+              className={`chip${on ? ' on' : ''}`}
+              aria-pressed={on}
+              onClick={() => A.setFoodLeaveOut(k, !on)}
+            >
+              {on ? <span aria-hidden="true">✓ </span> : null}
+              {LEAVE_OUT_NAME[k]}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 /** The Recipes switches: Lower saturated fat, Less salt, Moderate protein. */
 function RecipeSwitches(): ReactNode {
   const sw = switchesNow();
@@ -252,7 +325,9 @@ function RecipeSwitches(): ReactNode {
 export function exerciseValue(): string {
   const s = cfg().settings,
     cardio = cardioValue();
-  return [s.track.train ? programmeValue() : '', cardio === 'None' ? '' : cardio].filter(Boolean).join(' · ');
+  return [s.track.train && hasGymPlan() ? programmeValue() : '', cardio === 'None' ? '' : cardio]
+    .filter(Boolean)
+    .join(' · ');
 }
 export const nutritionValue = (): string => {
   const c = cfg();

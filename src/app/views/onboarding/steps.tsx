@@ -3,13 +3,13 @@
 import { useState, type ReactNode } from 'react';
 import type { SetupAnswers } from '../../lib/setup.ts';
 import { defaultAnswers, withOwn } from '../../lib/setup.ts';
-import { toast } from '../../lib/ui.ts';
+import { say } from '../../lib/ui.ts';
 
 import { Num, Suggest } from './fields.tsx';
 import { KcalAsk } from '../../components/KcalAsk.tsx';
 import { cfg } from '../../lib/docs.ts';
 import { kcalCheck } from '../../lib/kcalfloor.ts';
-import { kcalRuleNow } from '../../lib/health.ts';
+import { kcalRuleNow } from '../../lib/noloss.ts';
 import { SplitChoice, TrainerQuestions } from '../settings/trainer.tsx';
 import { choose, cleanAnswers, type Answers } from '../../lib/trainer.ts';
 
@@ -88,7 +88,8 @@ export function FoodPart({ a, set, setA }: { a: SetupAnswers; set: SetAnswer; se
           const { kept, ...t } = v;
           setA((o) => ({ ...o, ...t, kcalOk: t.kcal, calcKept: kept }));
           setUsed(true);
-          toast('Targets filled in. You can still change them.');
+          // The boxes fill in on screen: read out.
+          say('Targets filled in. You can still change them.');
         }}
       />
       {used || own || chosen ? (

@@ -389,15 +389,19 @@ describe('weigh-ins', () => {
     A.logWeight(' ');
     expect(docs.readDay(DAY).w).toBeUndefined();
   });
-  it('quick food adds say so and can be undone', async () => {
+  it('quick food adds are read out (the totals move on screen), and a line deleted can be undone', async () => {
     const { docs, ui, A } = await setup();
     A.quickFood('Protein +20 g', 80, 20);
-    expect(ui.toastMsg).toBe('Added 20 g protein');
+    expect(ui.saidMsg).toBe('Added 20 g protein');
     A.quickFood('Shake', 100, 25);
-    expect(ui.toastMsg).toBe('Added Shake');
+    expect(ui.saidMsg).toBe('Added Shake');
+    // No message on screen for an add (toast plan, 22 Dec).
+    expect(ui.toastMsg).toBe('');
     expect(docs.readDay(DAY).food?.map((f) => f.n)).toEqual(['Protein +20 g', 'Shake']);
-    ui.runUndo();
+    A.deleteFood(1);
     expect(docs.readDay(DAY).food?.map((f) => f.n)).toEqual(['Protein +20 g']);
+    ui.runUndo();
+    expect(docs.readDay(DAY).food?.map((f) => f.n)).toEqual(['Protein +20 g', 'Shake']);
   });
 });
 
