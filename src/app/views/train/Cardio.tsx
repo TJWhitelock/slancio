@@ -700,7 +700,6 @@ export function CardioPlanPage(): ReactNode {
       <>
         <NavBar title="Cardio plan" />
         <section className="card hero cphero" aria-labelledby="cp-none">
-          <p className="over">Ongoing · no end date</p>
           <h2 id="cp-none" className="exn">
             No cardio plan yet
           </h2>
