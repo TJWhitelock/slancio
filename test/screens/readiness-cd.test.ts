@@ -207,3 +207,23 @@ describe('R12: What you track has one Weigh-ins row', () => {
     expect(cfg().settings.weighDays).toEqual([]);
   });
 });
+
+describe('R17: a repeated workout day', () => {
+  const day = (name: string) => ({ key: 'x', name, lower: false, items: [] });
+  it('lettered days go on with the next letter: Full body C, not Full body A (2)', () => {
+    expect(F.ownDays([day('Full body A'), day('Full body B')], 3).map((d) => d.name)).toEqual([
+      'Full body A',
+      'Full body B',
+      'Full body C',
+    ]);
+    expect(F.ownDays([day('Full body A'), day('Full body B')], 4).map((d) => d.name)).toEqual([
+      'Full body A',
+      'Full body B',
+      'Full body C',
+      'Full body D',
+    ]);
+  });
+  it('other names keep their number', () => {
+    expect(F.ownDays([day('Push'), day('Pull')], 3).map((d) => d.name)).toEqual(['Push', 'Pull', 'Push (2)']);
+  });
+});

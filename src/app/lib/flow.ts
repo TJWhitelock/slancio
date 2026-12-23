@@ -1710,17 +1710,21 @@ function cardioDaysOf(d: ExDraft): number[] {
     .sessions.filter((s) => s.act !== 'walk')
     .map((s) => s.day);
 }
-/** As many days as workouts asked for (review, 15 Dec): cut, or made up by repeating the split's days in turn ("Full
- *  body 3" alternates two sessions over three days, so a third day is "Full body A (2)"), each with a key of its own. */
+/** As many days as workouts asked for (review, 15 Dec): cut, or made up by repeating the split's days in turn, each
+ *  with a key of its own. Days lettered A, B… go on with the next letter ("Full body 3" alternates two sessions over
+ *  three days, so a third day is "Full body C", as A: readiness R17); other names get a number ("Push (2)"). */
 export function ownDays(days: readonly OwnDay[], n: number): OwnDay[] {
   if (!days.length) return [];
+  const stem = /^(.+) A$/.exec(days[0]?.name ?? '')?.[1],
+    letter = (i: number): string => String.fromCharCode(65 + i),
+    lettered = !!stem && n <= 26 && days.every((d, j) => d.name === `${stem} ${letter(j)}`);
   return Array.from({ length: n }, (_, i) => {
     const d = days[i % days.length] as OwnDay,
       round = Math.floor(i / days.length);
     return {
       ...d,
       key: `own${i + 1}`,
-      name: round ? `${d.name} (${round + 1})` : d.name,
+      name: !round ? d.name : lettered ? `${stem} ${letter(i)}` : `${d.name} (${round + 1})`,
       items: d.items.map((x) => ({ ...x })),
     };
   });
