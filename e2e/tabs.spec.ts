@@ -476,6 +476,13 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
           await days.getByRole('button', { name: d }).click();
         const likes = page.getByRole('group', { name: 'Cardio you like (optional)' });
         for (const c of ['Run', 'Cycle', 'Swim', 'Row']) await likes.getByRole('button', { name: c }).click();
+        // Run picked: the running question and its follow-up, open, measured.
+        const runQ = 'How long can you run without stopping, at a pace where you could chat?';
+        await page.getByRole('group', { name: runQ }).getByRole('button', { name: '30 minutes or more' }).click();
+        await page
+          .getByRole('group', { name: 'Running regularly for' })
+          .getByRole('button', { name: '3–12 months' })
+          .click();
         await fits('Your week');
       },
       'food-what': async () => {

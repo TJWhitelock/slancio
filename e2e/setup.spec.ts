@@ -19,7 +19,7 @@ import {
 } from './pick.ts';
 import {
   closeSettings,
-  DEFAULTS,
+  plannerToSetUp,
   firstRun as shellFirstRun,
   openSettings,
   openYou,
@@ -133,7 +133,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await next1.click();
   // Page 2: what to plan, none ticked.
   await expect(h1(page, 'What should Slancio plan?')).toBeFocused();
-  // The three areas as Welcome names them (Your week is in every plan now, 23 Dec).
+  // The three areas as Welcome names them (Your week is no longer picked here, 23 Dec: Settings switches it on).
   await expect(page.getByRole('checkbox')).toHaveCount(3);
   for (const a of ['Exercise', 'Nutrition', 'Study'])
     await expect(page.getByRole('checkbox', { name: new RegExp(`^${a}`) })).toHaveAttribute('aria-checked', 'false');
@@ -160,6 +160,8 @@ test('first run for a new person: About you and the areas, then each tab’s own
   // taken away and the app opened again where the flow is. The slim first run has its own spec (slim.spec.ts).
   await expect(h1(page, 'What should Slancio plan?')).toHaveCount(0, { timeout: 15000 });
   await page.evaluate(() => localStorage.removeItem('plantracker:setupquick'));
+  // With Your week picked, as such a first run could (no longer a choice here).
+  await plannerToSetUp(page);
   await page.reload();
 
   // The set-up flow (first run phase 1, 15 Dec): one area per screen, Exercise first, nothing chosen; Next says what is
@@ -465,8 +467,7 @@ test('areas not chosen are hidden; switching one on brings its set-up back, and 
   const page = await phone(browser, baseURL, 'areaswitch@example.com');
   await firstRun(page, '', ['Study', 'Your week']);
   await expect(page.locator('#tabs button', { hasText: 'Study' })).toHaveCount(0);
-  // Your week is in every plan now (owner, 23 Dec): Plan week is there from the start.
-  await expect(page.locator('#app .topbar').getByRole('button', { name: 'Plan week' })).toBeVisible();
+  await expect(page.locator('#app .topbar').getByRole('button', { name: 'Plan week' })).toHaveCount(0);
   // The flow set up the two areas chosen: nothing left on Today.
   const nudge = page.getByRole('region', { name: /fill in your day|New in your plan/ });
   await expect(nudge).toHaveCount(0);
@@ -474,7 +475,7 @@ test('areas not chosen are hidden; switching one on brings its set-up back, and 
   await openSettings(page);
   await expect(page.getByRole('heading', { level: 2, name: 'Study', exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 2, name: 'Planner' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'What you track, 3 of 4 areas' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'What you track, 2 of 4 areas' })).toBeVisible();
   await page.getByRole('button', { name: /^What you track/ }).click();
   await setSwitch(page, 'Study', true);
   await setSwitch(page, 'Your week', true);
@@ -493,8 +494,7 @@ test('areas not chosen are hidden; switching one on brings its set-up back, and 
   await expect(page).toHaveURL(/#exercise$/);
   await toTab(page, 'Today');
   await expect(nudge.getByRole('button', { name: 'Set up Study' })).toBeVisible();
-  // Your week was set up in the first run: nothing to set up for it.
-  await expect(nudge.getByRole('button', { name: /^Your week$/ })).toHaveCount(0);
+  await expect(nudge.getByRole('button', { name: /^Your week$/ })).toBeVisible();
   await expect(page.locator('#app .topbar').getByRole('button', { name: 'Plan week' })).toBeVisible();
   await toTab(page, 'Study');
   await expect(card(page, 'Study')).toBeVisible();
@@ -700,8 +700,7 @@ test('the flow offers every split for the days, takes feet and inches, stone and
   await expect(page.locator('#app')).not.toContainText('If you skip a day:');
   await yours.getByRole('button', { name: /^Push, pull, legs/ }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  // Your week is in every plan (23 Dec): the gym time is asked with the days.
-  await expect(page.locator('#fl-q')).toHaveText('Which days, and what time?');
+  await expect(page.locator('#fl-q')).toHaveText('Which days?');
   // Back: the pick kept, its workouts a sheet away.
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(yours.getByRole('button', { pressed: true })).toHaveAccessibleName(/^Push, pull, legs/);
@@ -713,7 +712,6 @@ test('the flow offers every split for the days, takes feet and inches, stone and
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   // Extra glute work was removed (18 Dec).
   await expect(page.getByRole('switch', { name: 'Extra glute work' })).toHaveCount(0);
-  await pickTime(page, 'What time do you usually go?', '18:00');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await pastStretch(page);
   // Nutrition: the calculator in feet and inches, stone and pounds.
@@ -744,9 +742,7 @@ test('the flow offers every split for the days, takes feet and inches, stone and
   // Study: hours and minutes on the wheels (18 Dec).
   await addSubject(page, 'Course A', 'Week', 4, 30);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  // Your week (in every plan now, 23 Dec), then Habits, then Your first week's Change rows.
-  await DEFAULTS.week?.(page, {});
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  // Habits, then Your first week's Change rows (23 Dec).
   await page.getByRole('button', { name: 'Not now', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Change study/ })).toContainText('Course A · Weekly · 4 h 30');
   await expect(page.getByRole('button', { name: /^Change workouts/ })).toContainText('Push, pull, legs, 3 days');
@@ -796,8 +792,6 @@ test('answers in a set-up step survive a reload part-way through it (owner, 19 D
   await expect(sheet.getByText(/seated dumbbell calf raise/)).toBeVisible();
   await sheet.getByRole('button', { name: 'Done', exact: true }).click();
   await pickSplit(page, 'suggested');
-  // Your week is in every plan (23 Dec): the gym time is asked with the days.
-  await pickTime(page, 'What time do you usually go?', '18:00');
   await page.getByRole('button', { name: 'Next' }).click();
   await pastStretch(page);
   await expect(page.locator('#fl-h')).toHaveText('Nutrition');
@@ -921,8 +915,7 @@ test('gym days round a Saturday long run (C6): Full body 3 gets three equal offe
     'Wednesday, Full',
     'Friday, Full',
   ]);
-  // A 10 km long run every Saturday, a set session, on Cardio's pages (the gym time first: Your week is in every plan).
-  await pickTime(page, 'What time do you usually go?', '18:00');
+  // A 10 km long run every Saturday, a set session, on Cardio's pages.
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page
     .getByRole('group', { name: 'What cardio do you do, or want to do?' })

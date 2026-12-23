@@ -1,5 +1,6 @@
 // Helpers for the app shell: Settings opens over the tabs and hides the tab bar until it is closed.
 import { type CDPSession, expect, type Locator, type Page } from '@playwright/test';
+import { FMT } from '../src/shared/model/carry.ts';
 import {
   addSubject,
   exerciseSessions,
@@ -306,7 +307,8 @@ export async function aboutYou(
     await setHandle(page, o.handle ?? `u${Math.random().toString(36).slice(2, 12)}`);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.locator('#fl-h')).toHaveText('What should Slancio plan?');
-  for (const a of (o.areas ?? ['Exercise', 'Nutrition', 'Study']).filter((x) => x !== 'Your week'))
+  const areas = o.areas ?? ['Exercise', 'Nutrition', 'Study', 'Your week'];
+  for (const a of areas.filter((x) => x !== 'Your week'))
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   if (o.quick) return;
@@ -314,10 +316,43 @@ export async function aboutYou(
   const h = page.locator('#fl-h');
   await expect(h).not.toHaveText('What should Slancio plan?', { timeout: 15000 });
   await page.evaluate(() => localStorage.removeItem('plantracker:setupquick'));
+  // Your week picked, as a first run started before could (no longer a choice, 23 Dec): the plan made with it on and
+  // still to set up, as such a first run left it.
+  if (areas.includes('Your week')) await plannerToSetUp(page);
   await page.reload();
   await expect(page.locator('section.flowstep')).toBeVisible({ timeout: 15000 });
 }
 
+/** A new plan's Your week switched on and still to set up, on the account (as a first run started before 23 Dec, with
+ *  Your week picked, left it), through the server as the app saves. The phone takes it at its next load. */
+export async function plannerToSetUp(page: Page): Promise<void> {
+  // The plan has reached the account.
+  let doc: { t: number; data: { settings: { setup?: { todo?: string[]; planner?: boolean } } } } | undefined,
+    user = '';
+  await expect(async () => {
+    const got = await page.request.get('/api/docs', { headers: { Accept: 'application/json' } });
+    const j = (await got.json()) as { user: string; docs: Record<string, typeof doc> };
+    user = j.user;
+    doc = j.docs.cfg;
+    expect(doc).toBeTruthy();
+  }).toPass({ timeout: 15000 });
+  if (!doc) throw new Error('no plan');
+  const setup = doc.data.settings.setup ?? {};
+  doc.data.settings.setup = { ...setup, planner: true, todo: [...new Set([...(setup.todo ?? []), 'planner'])] };
+  const r = await page.request.put('/api/docs/cfg', {
+    headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin', 'X-Slancio-Account': user },
+    // This version's format, so the server takes the set-up as sent (carry.ts).
+    data: { t: Date.now(), base: doc.t, data: doc.data, fmt: FMT },
+  });
+  if (!r.ok()) throw new Error(`plannerToSetUp: PUT cfg ${r.status()} ${await r.text()}`);
+  // This phone's copy of the plan goes, so the next load takes the account's (as a second phone would).
+  await page.evaluate(() => {
+    localStorage.removeItem('plantracker:cfg');
+    const sv = JSON.parse(localStorage.getItem('plantracker:sv') ?? '{}') as Record<string, unknown>;
+    delete sv.cfg;
+    localStorage.setItem('plantracker:sv', JSON.stringify(sv));
+  });
+}
 /** The first run (14 Dec): About you, then the set-up flow, landing on Today. */
 export async function firstRun(
   page: Page,
@@ -333,7 +368,7 @@ export async function firstRun(
   // Only Your week (no longer a choice, 23 Dec: it is in every plan): Study is picked, then "Don't plan Study" on its
   // first page, so the plan has Your week alone with Study still to set up if it is switched on later, as before.
   const plannerOnly = !!o.areas?.length && o.areas.every((a) => a === 'Your week');
-  await aboutYou(page, plannerOnly ? { ...o, areas: ['Study'] } : o);
+  await aboutYou(page, plannerOnly ? { ...o, areas: ['Study', 'Your week'] } : o);
   if (plannerOnly) {
     await page.getByRole('button', { name: /^Don’t plan Study/ }).click();
     await expect(page.locator('section.flowstep[data-page="week"]')).toBeVisible();

@@ -1,8 +1,9 @@
 // The first run after Welcome (14 Dec; split in two, onboarding redesign, 20 Dec; slimmed, owner 23 Dec): About you
 // (first name, last name if wanted, sex, month and year of birth), then what Slancio should plan: Exercise, Nutrition
-// or Study, each with one line, as Welcome names them (none ticked to start). Your week is no longer picked: it is
-// planned in every plan with its usual answers (lib/flow.ts quickWeek), changed in Settings › Your week. The username
-// and photo moved to Friends (its profile sheet, the first time Friends opens). lib/firstrun.ts makes the plan.
+// or Study, each with one line, as Welcome names them (none ticked to start). Your week is no longer picked here: a
+// new plan leaves it off (so Today is as it would have been without it), and it can be switched on in Settings. The
+// username and photo moved to Friends (its profile sheet, the first time Friends opens). lib/firstrun.ts makes the
+// plan.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SetupArea } from '../../../shared/model/types.ts';
 import {
@@ -37,8 +38,8 @@ const SEXES: { v: 'female' | 'male'; l: string }[] = [
   { v: 'female', l: 'Female' },
   { v: 'male', l: 'Male' },
 ];
-/** Your week is on in every plan made here (owner, 23 Dec). */
-const NONE: Record<SetupArea, boolean> = { exercise: false, diet: false, study: false, planner: true };
+/** Nothing ticked; Your week stays off (switched on later in Settings, 23 Dec). */
+const NONE: Record<SetupArea, boolean> = { exercise: false, diet: false, study: false, planner: false };
 /** What was typed and picked, kept when Back goes to Welcome, so Get started comes back to it. */
 type Draft = {
   page: 1 | 2;
@@ -95,7 +96,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
     setLast(l);
   };
   // The username is chosen on Friends now: never needed here.
-  const f: FirstRun = { first, last, handle: '', sex, born, areas: { ...areas, planner: true }, pic: null };
+  const f: FirstRun = { first, last, handle: '', sex, born, areas: { ...areas, planner: false }, pic: null };
   const problem: Problem | null = firstRunProblem(f, false);
   // The field takes the focus once it says what's wrong, so a screen reader reads both (review, 14 Dec).
   const say = (p: Problem): void => {
@@ -120,13 +121,10 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
     setErr(null);
     setPage(2);
   };
-  // "Choose at least one": the three areas (Your week is always on, so it doesn't count).
-  const picked = AREAS.some((x) => areas[x.k]);
   const create = async (): Promise<void> => {
     if (busy) return;
-    const p = problem ?? (picked ? null : { field: 'areas' as const, why: 'Choose at least one' });
-    if (p) {
-      say(p);
+    if (problem) {
+      say(problem);
       return;
     }
     setBusy(true);

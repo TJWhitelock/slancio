@@ -1,7 +1,7 @@
 // Exercise set-up rework, chunk 4 (19 Dec; the approved mockups, screens 6, 8, 9, 11 and 13). On a touch phone.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { DEFAULTS, firstRun, lastWeek, pastStretch, setupFlow, toTab } from './shell.ts';
-import { addSetSession, pickChip, pickOption, pickSplit, pickTime } from './pick.ts';
+import { firstRun, lastWeek, pastStretch, setupFlow, toTab } from './shell.ts';
+import { addSetSession, pickChip, pickOption, pickSplit } from './pick.ts';
 import { addD, wkStart } from '../src/shared/model/dates.ts';
 import { defaultCfg } from '../src/shared/model/defaults.ts';
 import { chooseSplit } from '../src/shared/model/exerciseplan.ts';
@@ -37,9 +37,7 @@ async function gym(page: Page, level = 'Some', n = '3', split: string | RegExp =
   await pickOption(page, 'What’s your aim?', 'General fitness');
   await pickOption(page, 'How many workouts a week?', n);
   await pickSplit(page, split);
-  // Your week is in every plan (23 Dec): the gym time is asked with the days.
-  await expect(q(page)).toHaveText('Which days, and what time?');
-  await pickTime(page, 'What time do you usually go?', '18:00');
+  await expect(q(page)).toHaveText('Which days?');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
 }
 /** What cardio (Next), then the running question when Run is picked. */
@@ -223,9 +221,7 @@ test('C15: the last look: the cardio in the summary, new to both with two equal 
   await page.getByRole('button', { name: 'See my week', exact: true }).click();
   await page.getByRole('button', { name: 'Looks right' }).click();
   await pastStretch(page);
-  // Your week (in every plan now, 23 Dec), Habits, then Your first week.
-  await DEFAULTS.week?.(page, {});
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  // Habits, then Your first week (23 Dec; it was the last look).
   await expect(page.locator('#fl-h')).toHaveText('Habits');
   await page.getByRole('button', { name: 'Not now', exact: true }).click();
   await expect(page.locator('#fl-h')).toHaveText('Your first week');

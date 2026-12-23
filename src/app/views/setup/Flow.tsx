@@ -18,7 +18,7 @@ import { ageFrom } from '../../lib/born.ts';
 import { kcalInUse } from '../../lib/kcalfloor.ts';
 import { PageFrame } from './Page.tsx';
 import { ctxNow, type Gap, pageGaps, pagesOf, qOf } from '../../lib/pages.ts';
-import { dayRows, lookMonday } from '../../lib/lastlook.ts';
+import { lookMonday, weekRows } from '../../lib/lastlook.ts';
 
 /** The slim first run's own pages (QuickSteps.tsx). */
 const QUICK = new Set(['ex-training', 'ex-week', 'food-what', 'food-targets']);
@@ -135,7 +135,7 @@ function timesLine(): string {
 
 /** One day of Your first week: its training and study, or Rest. */
 function WeekDay({ date }: { date: string }): ReactNode {
-  const rows = dayRows(date, 3),
+  const rows = weekRows(date, 3),
     day = dow(date);
   return (
     <li className="fwday">

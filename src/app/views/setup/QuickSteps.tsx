@@ -5,6 +5,7 @@ import { type ReactNode, useId } from 'react';
 import { DN } from '../../../shared/model/dates.ts';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/meals.ts';
 import type { Activity } from '../../../shared/model/cardio.ts';
+import { RUN_ANSWERS, RUN_FOR, RUN_FOR_QUESTION, RUN_QUESTION } from '../../../shared/model/runwalk.ts';
 import * as F from '../../lib/flow.ts';
 import { AIM, DAY, type DayKind, SESSIONS, type Sessions } from '../../lib/setup.ts';
 import { aimsFor, holdFloor, noLossFor, noLossNow, noLossText } from '../../lib/noloss.ts';
@@ -164,7 +165,7 @@ export function QuickWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         </small>
       </div>
       <Stepper
-        label="Workouts a week, at most"
+        label={d.place === 'home' ? 'Strength workouts a week, at most' : 'Gym workouts a week, at most'}
         value={most}
         step={1}
         min={1}
@@ -202,6 +203,7 @@ export function QuickWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
           })}
         </div>
       </div>
+      {acts.includes('run') ? <QuickRun d={d} set={set} /> : null}
       <div className="f" data-q="cardio-set">
         <span className="flab" id={`${id}s`}>
           Matches, team training or classes on set days?
@@ -217,6 +219,40 @@ export function QuickWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
           onPick={(v) => set({ ...d, cardioSet: v })}
         />
       </div>
+    </>
+  );
+}
+
+/** Run liked (23 Dec): the running question under the chips, one tap, with its one follow-up for 30 minutes or more
+ *  (the same answers and rules as the cardio sheet and the full pages), so a new runner starts on run/walk. */
+function QuickRun({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const id = useId();
+  return (
+    <>
+      <div className="f" data-q="cardio-run">
+        <span className="flab" id={`${id}r`}>
+          {RUN_QUESTION}
+        </span>
+        <OptionList
+          labelledBy={`${id}r`}
+          items={RUN_ANSWERS}
+          value={d.cardioRun ?? null}
+          onPick={(v) => set({ ...d, cardioRun: v, ...(v === '30' ? {} : { cardioRunFor: null }) })}
+        />
+      </div>
+      {d.cardioRun === '30' ? (
+        <div className="f" data-q="cardio-run-for">
+          <span className="flab" id={`${id}f`}>
+            {RUN_FOR_QUESTION}
+          </span>
+          <OptionList
+            labelledBy={`${id}f`}
+            items={RUN_FOR}
+            value={d.cardioRunFor ?? null}
+            onPick={(v) => set({ ...d, cardioRunFor: v })}
+          />
+        </div>
+      ) : null}
     </>
   );
 }
