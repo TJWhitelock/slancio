@@ -9,8 +9,9 @@
 //        out from the Meal preferences switches), whether Moderate protein is on and its share, Lower saturated
 //        fat, words to look for (each in the name or an ingredient's name, in any order), and the filters (Diet among
 //        them narrows within the diet always on, and what it leaves out is counted as a filter). Each recipe gets the size nearest the aim within the caps (the
-//        shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to 50 recipes, how many
-//        matched, and how many diet, allergies, the caps and the filters left out.
+//        shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to 50 recipes (with
+//        `offset`, a page of 20 from it), how many matched, and how many diet, allergies, the caps and the filters
+//        left out.
 //        Among near-equal fits (rules.ts rank), recipes not in `seen` (codes opened on the phone, at most 50) come
 //        first, then the signed-in person's own stable order, so the same few codes don't always lead (23 Dec).
 //        "Also leave out" (leaveOut: pork, beef, alcohol, allium; 23 Dec) leaves out a recipe whose tags name a tick,
@@ -28,7 +29,7 @@
 import { LEAVE_OUT, type LeaveOut, leaveOutAllows } from '../shared/model/leaveout.ts';
 import { ALLERGENS, type Allergen, type Diet } from '../shared/model/prefs.ts';
 import { cleanId } from '../shared/model/validate.ts';
-import { CODE_MAX } from '../shared/recipes/exportcheck.ts';
+import { CODE_MAX, MAX_RECIPES } from '../shared/recipes/exportcheck.ts';
 import {
   type Caps,
   DIET_ALLOWS,
@@ -57,8 +58,10 @@ import { ensureRecipeTables } from './recipesdb.ts';
 
 /** The largest search body. */
 export const SEARCH_MAX_BYTES = 4096;
-/** The most recipes one search returns. */
+/** The most recipes one search returns with no offset (the list as it is now). */
 export const SEARCH_ROWS = 50;
+/** One page, with an offset (paging, 23 Dec). */
+export const PAGE_ROWS = 20;
 /** The longest name search. */
 export const Q_MAX = 60;
 /** The most codes of recipes opened on the phone a search takes (`seen`). */
@@ -96,6 +99,8 @@ export interface Search {
   leaveOut: LeaveOut[];
   /** Codes of recipes opened on the phone: after the rest of their band in the ranking. */
   seen: string[];
+  /** Where the page starts: null for the first SEARCH_ROWS, as before paging. */
+  offset: number | null;
 }
 
 const SEARCH_KEYS = [
@@ -110,6 +115,7 @@ const SEARCH_KEYS = [
   'filters',
   'leaveOut',
   'seen',
+  'offset',
 ];
 const FILTER_KEYS = ['meal', 'readyIn', 'nutrients', 'equipment', 'keeps', 'diet'];
 const DIETS = Object.keys(DIET_ALLOWS) as Diet[];
@@ -206,6 +212,7 @@ export function parseSearch(v: unknown): Search | null {
     !seen.every((c) => typeof c === 'string' && c.length <= CODE_MAX && cleanId(c) !== null)
   )
     return null;
+  if (own(v, 'offset') && !isInt(v.offset, 0, MAX_RECIPES)) return null;
   return {
     diet: v.diet,
     allergens: v.allergens,
@@ -218,6 +225,7 @@ export function parseSearch(v: unknown): Search | null {
     filters,
     leaveOut: own(v, 'leaveOut') ? (v.leaveOut as LeaveOut[]) : [],
     seen: seen as string[],
+    offset: own(v, 'offset') ? (v.offset as number) : null,
   };
 }
 
@@ -405,8 +413,9 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
   }
   // Near-equal fits: what wasn't opened first, then this person's own order (rules.ts rank).
   const ranked = rank(items, s.aim, sw, s.moderateDg, { seed: user, seen: new Set(s.seen) });
+  const from = s.offset ?? 0;
   const out = ranked
-    .slice(0, SEARCH_ROWS)
+    .slice(from, from + (s.offset === null ? SEARCH_ROWS : PAGE_ROWS))
     .map((x) =>
       listRow(
         x.row,
@@ -418,7 +427,9 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
           : [],
       ),
     );
-  return { res: json(200, { live: true, import_id: importId, rows: out, matched: items.length, left_out }) };
+  return {
+    res: json(200, { live: true, import_id: importId, rows: out, matched: items.length, offset: from, left_out }),
+  };
 }
 
 async function status(db: Db, user: string): Promise<ApiResult> {

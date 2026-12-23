@@ -11,7 +11,7 @@ import { pickModerate, pickSize, rank } from '../../src/shared/recipes/rules.ts'
 import type { RecipeRow, Sizes } from '../../src/shared/recipes/types.ts';
 import { slimSizes } from '../../src/shared/recipes/slim.ts';
 import { _resetRecipeTablesForTest, RECIPE_COLUMNS, RECIPE_TABLES } from '../../src/worker/recipesdb.ts';
-import { likeWord, SEARCH_MAX_BYTES, SEARCH_ROWS } from '../../src/worker/recipes.ts';
+import { likeWord, PAGE_ROWS, SEARCH_MAX_BYTES, SEARCH_ROWS } from '../../src/worker/recipes.ts';
 import { call, db, sqlite, setUpServerTests, token } from '../harness.ts';
 
 setUpServerTests();
@@ -575,6 +575,31 @@ describe('search: what it finds', () => {
     expect((await search({ ...BASIC, seen: [] })).status).toBe(200);
     for (const seen of [[...codes50, 't-x-50'], ['t-a', 't-a'], ['bad code!'], ['x'.repeat(17)], 't-a', [3], null])
       expect((await search({ ...BASIC, seen })).status, JSON.stringify(seen)).toBe(400);
+  });
+  it(`with an offset, a page of ${PAGE_ROWS} from it and how many matched; the pages add up to the whole list`, async () => {
+    const many = Array.from({ length: 64 }, (_, i) => {
+      const e = HIGH[i % HIGH.length] as ExportEntry;
+      return { e, row: { code: `t-many-${String(i).padStart(2, '0')}` } };
+    });
+    seed('imp-a', many, true);
+    const body = { ...BASIC, aim: { by: 'kcal', value: 500 } };
+    const pages: string[][] = [];
+    for (const offset of [0, 20, 40, 60]) {
+      const o = JSON.parse((await search({ ...body, offset })).text) as Out & { offset: number };
+      expect(o.matched).toBe(64);
+      expect(o.offset).toBe(offset);
+      pages.push(o.rows.map((r) => r.code));
+    }
+    expect(pages.map((p) => p.length)).toEqual([20, 20, 20, 4]);
+    const whole = pages.flat();
+    expect(new Set(whole).size).toBe(64);
+    // No offset: the first 50 as before, in the same order as the pages.
+    const legacy = j(await search(body));
+    expect(legacy.rows.map((r) => r.code)).toEqual(whole.slice(0, SEARCH_ROWS));
+    expect(j(await search({ ...body, offset: 64 })).rows).toEqual([]);
+    expect(j(await search({ ...body, offset: 2000 })).rows).toEqual([]);
+    for (const offset of [-1, 1.5, 2001, '20', null])
+      expect((await search({ ...body, offset })).status, String(offset)).toBe(400);
   });
   it('searches names as plain text: % and _ are not wildcards, and quotes are just letters', async () => {
     seed(
