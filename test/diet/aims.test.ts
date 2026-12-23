@@ -218,6 +218,20 @@ describe('the Nutrition tab’s meals', () => {
     ]);
     expect(rows(h)).toEqual([]);
   });
+  it('a day gone by: the day’s wording, and its entered carbs and fat (readiness review)', () => {
+    plan(
+      (c) => {
+        delete c.settings.macroBy;
+      },
+      { [TUE]: { mfp: { kcal: 1900, p: 95, c: 210, f: 60 } } as Day },
+    );
+    setUi({ date: TUE });
+    const h = text(html('Food'));
+    expect(h).toContain('Change the day’s totals');
+    expect(h).not.toContain('today’s totals');
+    expect(h).toContain('Carbs 210 g');
+    expect(h).toContain('Fat 60 g');
+  });
   it('daily total with calories off: protein only; 3 a day: no snack row', () => {
     plan((c) => {
       delete c.settings.macroBy;

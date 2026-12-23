@@ -196,7 +196,7 @@ function EatHero({ d }: { d: string }): ReactNode {
       </div>
       {isFrozen(d) ? null : mfpMode || ft.mfp ? (
         <button type="button" className="btn wide" onClick={() => openSheet({ k: 'mfp' })}>
-          {ft.mfp ? 'Change today’s totals' : 'Enter today’s totals'}
+          {`${ft.mfp ? 'Change' : 'Enter'} ${isToday ? 'today’s' : 'the day’s'} totals`}
         </button>
       ) : (
         <button type="button" className="btn wide" onClick={() => openSheet({ k: 'food' })}>
