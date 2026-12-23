@@ -465,6 +465,11 @@ export function cleanCfg(raw: unknown): Cfg {
   if (s.eats === 3 || s.eats === 5 || s.eats === 6) st.eats = s.eats;
   else delete st.eats;
   if (s.pom === true) st.pom = true;
+  // Study round two (23 Dec): the timer's preset and "Hide the clock".
+  if (s.pomLen === 15 || s.pomLen === 45) st.pomLen = s.pomLen;
+  else delete st.pomLen;
+  if (s.hideClock === true) st.hideClock = true;
+  else delete st.hideClock;
   // Phase L3: the work hours, when stored (absent: the weekly plan's own "Work" blocks are the work).
   const work = cleanWork(s.work);
   if (work) st.work = work;
@@ -729,6 +734,11 @@ export function cleanDay(raw: unknown): Day {
     const p = cleanId(run.p);
     if (p) o.run.p = p;
     if (run.pom === 1) o.run.pom = 1;
+    if (run.pl === 15 || run.pl === 45) o.run.pl = run.pl;
+    const plus = asList(run.plus, 24).filter(
+      (x): x is number => Number.isInteger(x) && (x as number) >= 1 && (x as number) <= 1000,
+    );
+    if (plus.length) o.run.plus = plus;
     if (run.had === 1) o.run.had = 1;
   }
   const w = cleanNum(r.w, 20, 300);

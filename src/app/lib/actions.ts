@@ -275,7 +275,8 @@ export function startStudy(id?: string, sub?: string, p?: string, pom?: boolean)
     toast('A study timer is already running');
     return;
   }
-  day.startRun(t, Date.now(), id, sub, { ...(p ? { p } : {}), pom: pom ?? !!cfg().settings.pom });
+  const st = cfg().settings;
+  day.startRun(t, Date.now(), id, sub, { ...(p ? { p } : {}), pom: pom ?? !!st.pom, pl: st.pomLen ?? 25 });
   closeSheet();
   buzz();
 }
@@ -331,6 +332,15 @@ export const removeStudyExam = (planId: string, examId: string): boolean =>
   planChange(() => studyCh.removeExam(planId, examId), 'Exam removed', true);
 /** The study timer's 25/5 mode, for the next session. */
 export const setStudyPom = (on: boolean): void => studyCh.setPom(on);
+/** The timer's preset with breaks, for the next session (study round two). */
+export const setStudyPomLen = (len: 15 | 25 | 45): void => studyCh.setPomLen(len);
+/** "Hide the clock" on the running timer. */
+export const setStudyHideClock = (on: boolean): void => studyCh.setHideClock(on);
+/** "Add 5 minutes" to the running timer's study part. */
+export function addStudyFive(): void {
+  const r = running(today());
+  if (r && day.addRunFive(r.day, Date.now())) say('5 minutes added');
+}
 /** Throws a timer away (the latest, or the one started on day `on`), with Undo. */
 export function discardStudy(on?: string): void {
   const r = on ? runs(today()).find((x) => x.day === on) : running(today());

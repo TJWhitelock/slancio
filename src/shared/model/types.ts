@@ -204,6 +204,10 @@ export interface Settings extends Record<NumSetting, number> {
   eats?: Eats;
   /** Phase L5: the study timer starts in 25/5 mode (25 minutes of study, 5 of break) when on. */
   pom?: true;
+  /** Study round two (23 Dec, format 34): the timer's preset with breaks, 15 or 45 minutes of study (absent: 25), and
+   *  "Hide the clock" while it runs. Not dated: they change no figure. */
+  pomLen?: 15 | 45;
+  hideClock?: true;
   /** Phase L6: the diet type (Vegetarian, Vegan, Pescatarian, Anything). Dated: a change applies from today. Plans from
    *  before it are Vegetarian (Vegan where that was the answer), as the built-in ideas were. */
   diet: Diet;
@@ -447,6 +451,10 @@ export interface Run {
   /** Phase L5: the study plan the session is for, and 25/5 mode (only the study parts count). */
   p?: string;
   pom?: 1;
+  /** Study round two (format 34): its preset (15 or 45; absent: 25) and the study parts lengthened by "Add 5 minutes"
+   *  (a part's number once for each 5 minutes). */
+  pl?: 15 | 45;
+  plus?: number[];
   /** The block or extra it was started for already held study when it started (L5 r2 #4): it is added to, never
    *  replaced. */
   had?: 1;

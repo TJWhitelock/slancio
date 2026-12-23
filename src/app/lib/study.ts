@@ -82,6 +82,9 @@ export interface Running {
   /** Phase L5: the study plan it is for, and 25/5 mode (only the study parts count). */
   p?: string;
   pom?: 1;
+  /** Study round two: the preset (absent: 25) and the parts lengthened by "Add 5 minutes". */
+  pl?: 15 | 45;
+  plus?: number[];
 }
 /** Every study timer still running in the week up to `t`, latest first. Usually one; more only when one was left
  *  running and another started (on another phone, or after an Undo). */

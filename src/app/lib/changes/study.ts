@@ -212,6 +212,23 @@ export function setPom(on: boolean): void {
   save('cfg');
 }
 
+/** The timer's preset with breaks (study round two): 15, 25 or 45 minutes of study; 25, the default, is not stored. */
+export function setPomLen(len: 15 | 25 | 45): void {
+  const s = cfg().settings;
+  if ((s.pomLen ?? 25) === len) return;
+  if (len === 25) delete s.pomLen;
+  else s.pomLen = len;
+  save('cfg');
+}
+/** "Hide the clock" on the running timer, remembered (not dated). */
+export function setHideClock(on: boolean): void {
+  const s = cfg().settings;
+  if (!!s.hideClock === on) return;
+  if (on) s.hideClock = true;
+  else delete s.hideClock;
+  save('cfg');
+}
+
 /** The name a session of its own takes: its plan's on that day. */
 export const planName = (day: string, p?: string): string => {
   const plans = plansOn(day);

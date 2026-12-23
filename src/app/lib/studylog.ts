@@ -6,7 +6,8 @@
 //   attaches to that block. Otherwise it becomes its own row on the day's timeline at its real start and finish
 //   ("Practice Exam · 21:10–21:55 · 45 min").
 // - The 25/5 timer (owner approved; research: scheduled breaks): 25 minutes of study, 5 of break, a longer break of 15
-//   after every fourth study part. Only the study parts count as study; the row keeps the real start and finish.
+//   after every fourth study part; or 15/3 or 45/10 (study round two). Only the study parts count as study; the row
+//   keeps the real start and finish.
 import { hm, pad, uid } from '../../shared/model/dates.ts';
 import { MAX_EXTRA } from '../../shared/model/defaults.ts';
 import type { Day } from '../../shared/model/types.ts';
@@ -210,8 +211,17 @@ export const studiedText = (m: number, s?: string, e?: string): string =>
   `Studied ${hm(m)}${s && e ? ` · ${range(s, e)}` : ''}`;
 /* ----- the 25/5 timer ----- */
 export const POM = { study: 25, rest: 5, long: 15, rounds: 4 } as const;
-/** One round of four study parts with their breaks, in minutes. */
-const CYCLE = POM.rounds * POM.study + (POM.rounds - 1) * POM.rest + POM.long;
+/** The timer's presets (study round two, AR 33): 15, 25 (the default) and 45 minutes of study, with breaks of 3, 5
+ *  and 10, and a long break of 15 after about 90 minutes of study (AR 32): after 6, 4 and 2 parts. */
+export type PomLen = 15 | 25 | 45;
+export const POM_LENS: readonly PomLen[] = [15, 25, 45];
+export const POM_SET: Readonly<Record<PomLen, { rest: number; rounds: number }>> = {
+  15: { rest: 3, rounds: 6 },
+  25: { rest: POM.rest, rounds: POM.rounds },
+  45: { rest: 10, rounds: 2 },
+};
+/** What "Add 5 minutes" adds to a study part. */
+export const PLUS_MIN = 5;
 export interface PomNow {
   phase: 'study' | 'break' | 'long';
   /** Which study part this is, or the last one done (1, 2, ...). */
@@ -221,26 +231,29 @@ export interface PomNow {
   /** Milliseconds of study so far (breaks left out). */
   studied: number;
 }
-/** Where a 25/5 timer is after `ms` milliseconds. */
-export function pomAt(ms: number): PomNow {
-  const t = Math.max(0, ms) / 60000,
-    cycles = Math.floor(t / CYCLE);
-  let r = t - cycles * CYCLE;
-  const out = (phase: PomNow['phase'], i: number, left: number, inPart: number): PomNow => ({
-    phase,
-    part: cycles * POM.rounds + i + 1,
-    left: Math.round(left * 60000),
-    studied: Math.round((cycles * POM.rounds * POM.study + i * POM.study + inPart) * 60000),
-  });
-  for (let i = 0; i < POM.rounds; i++) {
-    if (r < POM.study) return out('study', i, POM.study - r, r);
-    r -= POM.study;
-    const rest = i === POM.rounds - 1 ? POM.long : POM.rest;
-    if (r < rest) return out(i === POM.rounds - 1 ? 'long' : 'break', i, rest - r, POM.study);
-    r -= rest;
+/** Where a timer with breaks is after `ms` milliseconds: `len` minutes a study part (25 when not given), and `plus`
+ *  the study parts lengthened by "Add 5 minutes" (a part once for each 5 minutes). */
+export function pomAt(ms: number, len: PomLen = 25, plus: readonly number[] = []): PomNow {
+  const { rest, rounds } = POM_SET[len] ?? POM_SET[25];
+  let r = Math.max(0, ms) / 60000,
+    studied = 0;
+  for (let part = 1; ; part++) {
+    const study = len + PLUS_MIN * plus.filter((x) => x === part).length,
+      long = part % rounds === 0,
+      brk = long ? POM.long : rest,
+      out = (phase: PomNow['phase'], left: number, s: number): PomNow => ({
+        phase,
+        part,
+        left: Math.round(left * 60000),
+        studied: Math.round(s * 60000),
+      });
+    if (r < study) return out('study', study - r, studied + r);
+    r -= study;
+    studied += study;
+    if (r < brk) return out(long ? 'long' : 'break', brk - r, studied);
+    r -= brk;
   }
-  // Not reached: the cycle's parts add up to CYCLE.
-  return out('study', 0, POM.study, 0);
 }
-/** The whole minutes of study a 25/5 timer has counted after `ms` milliseconds. */
-export const pomMinutes = (ms: number): number => Math.round(pomAt(ms).studied / 60000);
+/** The whole minutes of study a timer with breaks has counted after `ms` milliseconds. */
+export const pomMinutes = (ms: number, len: PomLen = 25, plus: readonly number[] = []): number =>
+  Math.round(pomAt(ms, len, plus).studied / 60000);

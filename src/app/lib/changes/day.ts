@@ -7,7 +7,7 @@ import { blockMinutes } from '../plan.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 import { templateOn } from '../history.ts';
 import { plansOn } from '../studyplans.ts';
-import { pomMinutes, type Session } from '../studylog.ts';
+import { type PomLen, pomAt, pomMinutes, type Session } from '../studylog.ts';
 import { logSession } from './study.ts';
 import { MAX_HABIT_NUM } from '../../../shared/model/validate.ts';
 
@@ -221,7 +221,7 @@ export function startRun(
   now: number,
   id?: string,
   sub?: string,
-  o: { p?: string; pom?: boolean } = {},
+  o: { p?: string; pom?: boolean; pl?: PomLen } = {},
 ): boolean {
   if (readDay(day).run) return false;
   const run: NonNullable<ReturnType<typeof readDay>['run']> = { at: now };
@@ -229,6 +229,7 @@ export function startRun(
   if (sub?.trim()) run.sub = sub.trim().slice(0, 40);
   if (o.p && plansOn(day).some((x) => x.id === o.p)) run.p = o.p;
   if (o.pom) run.pom = 1;
+  if (o.pom && (o.pl === 15 || o.pl === 45)) run.pl = o.pl;
   // Started for study already logged (ticked, or done): the timer's time is added to it, never put in its place.
   const rec = readDay(day);
   if (id && (rec.t?.[id]?.k === 'study' || (rec.extra ?? []).some((x) => x.id === id && x.done))) run.had = 1;
@@ -254,7 +255,9 @@ export function stopRun(day: string, now: number): number | null {
   const run = readDay(day).run;
   if (!run) return null;
   const wall = Math.min(RUN_MAX * 60000, Math.max(0, now - run.at)),
-    m = run.pom ? Math.max(1, pomMinutes(wall)) : Math.min(RUN_MAX, Math.max(1, Math.round((now - run.at) / 60000))),
+    m = run.pom
+      ? Math.max(1, pomMinutes(wall, run.pl ?? 25, run.plus))
+      : Math.min(RUN_MAX, Math.max(1, Math.round((now - run.at) / 60000))),
     // At least the minutes logged (a 25/5 session stopped within its first minute still logs one).
     end = run.at + Math.max(run.pom ? wall : 0, m * 60000);
   const ses: Session = { s: hhmm(run.at), e: hhmm(end), m };
@@ -263,6 +266,19 @@ export function stopRun(day: string, now: number): number | null {
   if (run.sub) ses.sub = run.sub;
   if (run.had) ses.had = true;
   return logSession(day, ses, true) ? m : null;
+}
+/** "Add 5 minutes" (study round two): the running timer's study part under way at `now` is PLUS_MIN (5) minutes longer. Only
+ *  with breaks on, in a study part, and up to 24 times a session. Returns whether it changed. */
+export function addRunFive(day: string, now: number): boolean {
+  const run = readDay(day).run;
+  if (!run?.pom || (run.plus?.length ?? 0) >= 24) return false;
+  const p = pomAt(now - run.at, run.pl ?? 25, run.plus);
+  if (p.phase !== 'study') return false;
+  const r = editDay(day).run;
+  if (!r) return false;
+  r.plus = [...(r.plus ?? []), p.part];
+  saveDay(day);
+  return true;
 }
 /** Changes the subject of the running timer ('' for none). */
 export function setRunSub(day: string, sub: string): void {
