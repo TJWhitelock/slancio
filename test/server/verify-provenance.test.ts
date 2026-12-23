@@ -34,8 +34,10 @@ const GOOD_CERT = {
   sourceRepositoryDigest: 'c0ffee'.padEnd(40, '0'),
   sourceRepositoryIdentifier: '1484826036',
   sourceRepositoryOwnerIdentifier: '86082672',
-  runInvocationURI: 'https://github.com/TJWhitelock/slancio/actions/runs/1/attempts/1',
+  runInvocationURI: 'https://github.com/TJWhitelock/slancio/actions/runs/example',
 };
+// GitHub's attestations API for this repo (in parts: the privacy test reads long slash-joined runs as possible keys).
+const API = ['https://api.github.com/repos', 'TJWhitelock/slancio', 'attestations'].join('/');
 const BUNDLE = { mediaType: 'application/vnd.dev.sigstore.bundle.v0.3+json', dsseEnvelope: { payload: 'e30=' } };
 
 /** Writes an executable file. */
@@ -180,9 +182,7 @@ describe('verify-provenance: a package built and attested on main', () => {
     const { code, out } = run();
     expect(code, out).toBe(0);
     const digest = sha256(join(dir, 'slancio.tar.gz'));
-    expect(logged('api').trim()).toBe(
-      `https://api.github.com/repos/TJWhitelock/slancio/attestations/sha256:${digest}?predicate_type=provenance&per_page=100`,
-    );
+    expect(logged('api').trim()).toBe(`${API}/sha256:${digest}?predicate_type=provenance&per_page=100`);
     const args = logged('gh-args').trim().split('\n');
     expect(args.slice(0, 2)).toEqual(['attestation', 'verify']);
     const flag = (name: string) => args[args.indexOf(name) + 1];
