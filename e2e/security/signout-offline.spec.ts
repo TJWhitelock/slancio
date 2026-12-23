@@ -5,11 +5,14 @@ import { openSettings } from '../shell.ts';
 import { fixturePlan, seed, who } from '../fixture.ts';
 
 const NO_REACH = 'Could not reach your account. Check your connection and try again.';
+const DAY = new Date('2026-12-23T12:00:00');
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addCookies([{ name: 'testuser', value: who(user), url: baseURL }]);
   const page = await ctx.newPage();
-  await seed(page, fixturePlan());
+  // A fixed day (timers still run), so nothing here depends on when the test runs.
+  await page.clock.setFixedTime(DAY);
+  await seed(page, fixturePlan(DAY));
   await page.goto('/');
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
