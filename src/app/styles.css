@@ -230,6 +230,8 @@ label.f,div.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t-cap);
 /* Five short choices (Progress's macro): tighter, so "Calories" fits a fifth of a phone's width. */
 .seg.sm button{padding:var(--s2) 2px;font-size:var(--t-cap)}
 .seg:not(.thumb) button.on{background:var(--surface)}
+/* A segment's options wrapped as chips (readiness R1): the choice looks as it does in one row, not ink on ink. */
+.seg button.chip.on{background:var(--surface);box-shadow:var(--e1)}
 .seg.thumb::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px) / var(--n));border-radius:9px;background:var(--surface);box-shadow:var(--e1);transform:translateX(calc(100% * var(--at)));transition:transform var(--d2) var(--ease-out)}
 
 /* ---------- Rows ---------- */
