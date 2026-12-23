@@ -4,8 +4,10 @@
 // stand-in briefs and review records. Each entry's sizes_nofloor (the sizes with the protein floor at 0, added to the
 // export on 21 Dec) was worked out by that repo's Python scaler at the same tool version as the hash-pinned fixtures
 // (check.sizes_without_floor). Rewritten at tool version 13 from the made-up fixtures as now copied (ten of them: the
-// fixed-dish and free-only bowls stay out), so the pack, litre, handful and yield words go through the import check. Its cofid_sha256 is left out (a long hex run would trip the privacy test's key
-// scan); the test adds a made-up one.
+// fixed-dish and free-only bowls stay out), so the pack, litre, handful and yield words go through the import check.
+// Moved to tool version 14 (23 Dec) by hand: the version and made-up "Also leave out" tags on each row and page, the
+// only change tool 14 makes to an entry's shape (its scaler and words are unchanged). Its cofid_sha256 is left out (a
+// long hex run would trip the privacy test's key scan); the test adds a made-up one.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -115,7 +117,7 @@ describe('a good export', () => {
 
   it('is at the tool version the TypeScript side implements, with its pack, litre and handful words', () => {
     expect(BASE.tool_version).toBe(TOOL_VERSION);
-    expect(TOOL_VERSION).toBe('13');
+    expect(TOOL_VERSION).toBe('14');
     const measures = (code: string) => entry(BASE, code).body.measures.map((m) => m.measure);
     expect(measures('t-packs-01')).toContain('100 g (from a 400 g tin)');
     expect(measures('t-words-01')).toContain('2 handfuls');
@@ -193,25 +195,33 @@ describe('the whole file is refused for', () => {
     ['a wrong export format', (d) => void (d.export_format = 2), 'export_format'],
     ['a wrong recipe format', (d) => void (d.recipe_format = 1), 'recipe_format'],
     [
-      'an older tool version',
-      (d) => void (d.tool_version = '12'),
-      'file.tool_version: is 12, but this app reads exports from tool version 13 only',
+      'the tool version before',
+      (d) => void (d.tool_version = '13'),
+      'file.tool_version: is 13, but this app reads exports from tool version 14 only',
     ],
     [
       'the scaler at tool version 7',
       (d) => void (d.tool_version = '7'),
-      'file.tool_version: is 7, but this app reads exports from tool version 13 only',
+      'file.tool_version: is 7, but this app reads exports from tool version 14 only',
     ],
     [
       'a newer tool version',
-      (d) => void (d.tool_version = '14'),
-      'file.tool_version: is 14, but this app reads exports from tool version 13 only',
+      (d) => void (d.tool_version = '15'),
+      'file.tool_version: is 15, but this app reads exports from tool version 14 only',
     ],
     [
       'a tool version that is not text',
-      (d) => void (d.tool_version = 13),
+      (d) => void (d.tool_version = 14),
       'file.tool_version: must be a version number',
     ],
+    [
+      'a search row without its tags (every tool 14 entry has them)',
+      (d) => void delete entry(d).row.tags,
+      'recipes[0].row: missing field(s) tags',
+    ],
+    ['a page without its tags', (d) => void delete entry(d).body.tags, 'recipes[0].body: missing field(s) tags'],
+    ['tags that are not a list', (d) => void (entry(d).row.tags = 'allium'), 'recipes[0].row.tags: must be a list'],
+    ['a tag outside the four', (d) => void (entry(d).body.tags = ['lamb']), 'recipes[0].body.tags: must be a list'],
     ['a bad CoFID file hash', (d) => void (d.cofid_sha256 = 'not a hash'), 'cofid_sha256'],
     ['a wrong count', (d) => void (d.count = 8), 'count'],
     ['no recipes', (d) => void (d.recipes = []), 'must be 1 to'],

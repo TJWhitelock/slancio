@@ -105,9 +105,11 @@ describe('status', () => {
     seed('imp-a', all());
     expect(JSON.parse((await call('/api/recipes/status', { jwt: alex })).text).live).toBe(false);
     sqlite.prepare("UPDATE recipe_live SET import_id = 'imp-a'").run();
+    // The made-up export is from tool 14: its recipes carry their "Also leave out" tags.
     expect(JSON.parse((await call('/api/recipes/status', { jwt: alex })).text)).toEqual({
       live: true,
       import_id: 'imp-a',
+      tags: true,
     });
   });
   it('needs a sign-in, like every other route', async () => {

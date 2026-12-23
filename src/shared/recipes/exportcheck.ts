@@ -6,8 +6,9 @@
 //  * no "<" or ">" in any text, and no control characters;
 //  * equipment from the app's six, or the kitchen's ['none'] (no equipment), which the checked entries carry as [];
 //  * allergens only from the app's 14 (src/shared/model/prefs.ts);
-//  * tags, when an entry has them ("Also leave out": pork, beef, alcohol, allium; src/shared/model/leaveout.ts): from
-//    those four, the same on the search row and the page (optional, so an export from before them still passes);
+//  * tags ("Also leave out": pork, beef, alcohol, allium; src/shared/model/leaveout.ts) on the search row and the page:
+//    from those four, the same on both; every entry has them from tool version 14 (the kitchen's export always writes
+//    them from then; [] means none of the four);
 //  * none of the banned foods (grapefruit, cranberry juice, kelp, sea moss, liquorice, potassium salt substitutes);
 //  * no size over 2.00 g salt;
 //  * every size worked out again by the TypeScript scaler equals the exported one (the Python scaler's), and so do
@@ -37,7 +38,7 @@ import { LINE_PORTIONS } from './words.ts';
 export const EXPORT_FORMAT = 1;
 /** The kitchen tools' version the TypeScript scaler and renderer match exactly (tools/check.py TOOL_VERSION). An export
  *  from any other version is refused: its sizes or words may differ from what this app works out. */
-export const TOOL_VERSION = '13';
+export const TOOL_VERSION = '14';
 export const RECIPE_FORMAT = 2;
 export const CODE_MAX = 16;
 export const MAX_RECIPES = 1000;
@@ -89,8 +90,9 @@ const ROW_FIELDS = [
   'fixed',
   'portions',
 ] as const;
-/** On the search row and the page alike, when the export has them. */
+/** On the search row and the page alike: needed from tool version 14 (TAGS_FROM). */
 const TAGS = 'tags';
+const TAGS_FROM = 14;
 const BODY_REQUIRED = [
   'code',
   'id',
@@ -116,7 +118,7 @@ const BODY_REQUIRED = [
   'allergens',
   'review',
 ];
-const BODY_OPTIONAL = ['counts', 'amounts', 'alongside', 'oven', 'overnight', TAGS];
+const BODY_OPTIONAL = ['counts', 'amounts', 'alongside', 'oven', 'overnight'];
 const NUTRIENT_FIELDS = [
   'value',
   'unit',
@@ -269,8 +271,8 @@ function checkFood(P: Problems, where: string, f: unknown): void {
   }
 }
 
-function checkRow(P: Problems, where: string, r: unknown): r is RecipeRow {
-  if (!P.fields(where, r, ROW_FIELDS, [TAGS])) return false;
+function checkRow(P: Problems, where: string, r: unknown, tags: boolean): r is RecipeRow {
+  if (!P.fields(where, r, tags ? [...ROW_FIELDS, TAGS] : ROW_FIELDS, tags ? [] : [TAGS])) return false;
   if (Object.hasOwn(r, TAGS)) P.setOf(`${where}.tags`, r.tags, LEAVE_OUT);
   if (typeof r.code !== 'string' || r.code.length > CODE_MAX || cleanId(r.code) === null)
     P.add(`${where}.code`, `must be ${CODE_MAX} characters or fewer: letters, digits, - or _`);
@@ -303,8 +305,16 @@ function checkRow(P: Problems, where: string, r: unknown): r is RecipeRow {
   return true;
 }
 
-function checkBody(P: Problems, where: string, b: unknown): b is Obj & RecipeV2 {
-  if (!P.fields(where, b, BODY_REQUIRED, BODY_OPTIONAL)) return false;
+function checkBody(P: Problems, where: string, b: unknown, tags: boolean): b is Obj & RecipeV2 {
+  if (
+    !P.fields(
+      where,
+      b,
+      tags ? [...BODY_REQUIRED, TAGS] : BODY_REQUIRED,
+      tags ? BODY_OPTIONAL : [...BODY_OPTIONAL, TAGS],
+    )
+  )
+    return false;
   if (Object.hasOwn(b, TAGS)) P.setOf(`${where}.tags`, b.tags, LEAVE_OUT);
   P.int(`${where}.serves`, b.serves, 1, 1);
   if (P.fields(`${where}.scale`, b.scale, ['min', 'max'])) {
@@ -448,12 +458,13 @@ export function checkExport(doc: unknown): ExportCheck {
     for (const [food, re] of BANNED_FOODS) if (re.test(t)) P.add(w, `names a banned food (${food})`);
   }
 
-  const codes = new Set<string>();
+  const codes = new Set<string>(),
+    tags = Number(doc.tool_version) >= TAGS_FROM;
   recipes.forEach((e, i) => {
     const where = `recipes[${i}]`;
     if (!P.fields(where, e, ['code', 'row', 'body', 'sizes'], ['sizes_nofloor'])) return;
-    const rowOk = checkRow(P, `${where}.row`, e.row);
-    const bodyOk = checkBody(P, `${where}.body`, e.body);
+    const rowOk = checkRow(P, `${where}.row`, e.row, tags);
+    const bodyOk = checkBody(P, `${where}.body`, e.body, tags);
     const sizesOk = checkSizesShape(P, `${where}.sizes`, e.sizes);
     const nf = Object.hasOwn(e, 'sizes_nofloor');
     const nofloorOk = !nf || checkSizesShape(P, `${where}.sizes_nofloor`, e.sizes_nofloor, true);

@@ -70,6 +70,7 @@ const ok = async (doc: unknown = fresh()) => {
   if (!r.ok) throw new Error(r.problems.join('\n'));
   return r;
 };
+// The made-up export is from tool 14, so its recipes carry their "Also leave out" tags: the status says so.
 const appStatus = async () => JSON.parse((await call('/api/recipes/status', { jwt: alex })).text);
 
 describe('import', () => {
@@ -87,7 +88,7 @@ describe('import', () => {
     // The UPDATE comes after every recipe is written.
     const flip = ran.findIndex((s) => s.startsWith('UPDATE recipe_live'));
     expect(flip).toBeGreaterThan(ran.lastIndexOf(inserts.at(-1) as string));
-    expect(await appStatus()).toEqual({ live: true, import_id: r.id });
+    expect(await appStatus()).toEqual({ live: true, import_id: r.id, tags: true });
   });
 
   it('stores sizes_nofloor with each recipe when the export has it, and NULL when it does not', async () => {
@@ -128,7 +129,7 @@ describe('import', () => {
     const r = await importRecipes(watching, fresh(), { now: next() });
     if (!r.ok) throw new Error('refused');
     expect(new Set(seen)).toEqual(new Set([`${first.id}:${LISTED}`]));
-    expect(await appStatus()).toEqual({ live: true, import_id: r.id });
+    expect(await appStatus()).toEqual({ live: true, import_id: r.id, tags: true });
   });
 
   it('keeps the last two imports and removes older ones, with their recipes', async () => {
@@ -151,7 +152,7 @@ describe('import', () => {
     const back = await switchBack(exec);
     expect(back).toMatchObject({ ok: true, from: b.id, to: solo.id });
     expect(live()).toBe(solo.id);
-    expect(await appStatus()).toEqual({ live: true, import_id: solo.id });
+    expect(await appStatus()).toEqual({ live: true, import_id: solo.id, tags: true });
     // Both are still kept: switching back again goes forward to the newer one.
     expect(imports()).toEqual([solo.id, b.id]);
     // The next import keeps itself and the one that was live (the earlier), and drops the one switched away from.
@@ -199,7 +200,7 @@ describe('import', () => {
     expect(live()).toBe(good.id);
     expect(imports()).toEqual([good.id]);
     expect(countRows()).toBe(N);
-    expect(await appStatus()).toEqual({ live: true, import_id: good.id });
+    expect(await appStatus()).toEqual({ live: true, import_id: good.id, tags: true });
   });
 
   it("removes a stopped import's leftovers on the next run", async () => {
