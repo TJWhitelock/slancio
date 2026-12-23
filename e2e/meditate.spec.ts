@@ -5,7 +5,7 @@
 // "Done." and a tick the person taps. Stopping early says how long it ran, with Tick and Close; "Not for me right now"
 // takes Meditate off Today and says so. A tap on the row still just ticks it. Made-up data only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { fixturePlan, seed } from './fixture.ts';
+import { fixturePlan, seed, who } from './fixture.ts';
 import { openSettings, toTab } from './shell.ts';
 
 /** Every control on show is at least 44px tall and wide (the agreed rule), counting a chip's hit area. */
@@ -22,9 +22,12 @@ async function big(page: Page, where: string): Promise<void> {
 
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
+  await ctx.addCookies([{ name: 'testuser', value: who(user), url: baseURL }]);
   const page = await ctx.newPage();
-  await page.clock.install({ time: new Date() });
+  // 13:00 today, not the time now: the practices run the clock on nearly 4 minutes, so a test started just before
+  // midnight paused Meditate from the new day while Today still showed the old one, and its row stayed (CI, 22 Dec).
+  const now = new Date();
+  await page.clock.install({ time: new Date(now.getFullYear(), now.getMonth(), now.getDate(), 13, 0, 0) });
   await seed(page, fixturePlan());
   await page.goto('/');
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
