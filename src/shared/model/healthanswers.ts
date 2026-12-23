@@ -1,15 +1,11 @@
-// "Your health" answers (backlog C1–C4, owner, 20 Dec: every Recommended answer to the plan's 13 questions). Asked once,
-// optional, on the first run straight after About you, and changed in Settings › Your data › Health answers.
-//
-// Only the data and its cleaning live here: what the answers change is worked out in app/lib/health.ts, which nothing
-// that judges days imports (test/data/health-boundary.test.ts). The answers are NOT dated: there is no history of them.
-// Their effects on what a day counts (the calorie target, the switches for calories, weigh-ins and measurements, the
-// cardio plan) go through the existing dated setters, from the day they are saved, so the days gone by never change.
+// "Your health" answers (20 Dec). Removed from the app on 22 Dec (owner: such choices are the person's to make, not
+// the app's to prompt): nothing asks for them, shows them or reads them. Only the data and its cleaning stay, so the
+// answers already stored are carried as they are (validate.ts cleans them, merge.ts merges two phones', carry.ts keeps
+// them through an older app's save) until a later release erases them.
 //
 // Private to the person: never in a share card, the feed, a CSV, a calendar file or a notification.
 //
-// Blank is "not said": a question left blank is not stored, and changes nothing (Q2, Q6). `{ v: 1 }` alone is a
-// skipped or cleared screen: "Not given", and the first run never asks again.
+// Blank is "not said": a question left blank is not stored. `{ v: 1 }` alone was a skipped or cleared screen.
 import { iso, pd } from './dates.ts';
 
 export type Baby = 'pregnant' | 'had' | 'no';

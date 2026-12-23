@@ -237,9 +237,9 @@ export interface Settings extends Record<NumSetting, number> {
   /** The calorie calculator's answers (17 Dec), kept while "Keep these answers" is on, so the targets can be worked
    *  out again as weight changes. Private to the person: never shared, never in a notification. */
   calc?: CalcAnswers;
-  /** "Your health" answers (backlog C1–C4, 20 Dec; shared/model/healthanswers.ts). Not dated: what they change goes
-   *  through the dated setters, from the day they are saved. Private: never in a share card, the feed,
-   *  a CSV, a calendar file or a notification. Absent: never asked; `{ v: 1 }`: skipped or cleared. */
+  /** "Your health" answers (20 Dec; shared/model/healthanswers.ts). No longer asked or read (22 Dec): carried as they
+   *  are, so an older app on another phone keeps them, until they are erased in a later release. Not dated. Private:
+   *  never in a share card, the feed, a CSV, a calendar file or a notification. */
   health?: Health;
   /** Meal preferences for recipes (21 Dec; shared/model/foodprefs.ts): Lower saturated fat, Less salt, Moderate protein
    *  and eating 3 times a day, only where they differ from the defaults. Not dated. No reason is ever asked. */

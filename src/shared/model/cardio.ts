@@ -197,9 +197,10 @@ export interface CardioPlan {
   /** C15 (Fable's M14): new to running and lifting, the day running starts (two weeks after lifting, when asked):
    *  runs before it are left out of the week. */
   runStart?: string;
-  /** Health answers (20 Dec), set through the dated cardio setter from the day they are saved: no hard session is
-   *  suggested (a suggested week's hard budget is none; a goal plan's hard sessions are planned easy). The person's own
-   *  fixed sessions stay as they set them. */
+  /** No hard session suggested (a suggested week's hard budget is none; a goal plan's hard sessions are planned easy);
+   *  the person's own fixed sessions stay as they set them. Set by the health answers (20 Dec) through the dated cardio
+   *  setter; no longer set since they went (22 Dec), lifted from today on opening (app/lib/lift.ts) and read only for
+   *  the days it was in the plan. */
   easyOnly?: true;
   /** Race plans 6b, G ("Steps in hard sessions" on the plan page): the easy start with pick-ups, and the easy minutes
    *  after, each shown on a hard session's sheet unless switched off. Never a gate. Format 29. */
