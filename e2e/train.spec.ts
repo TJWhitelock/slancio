@@ -81,3 +81,44 @@ test('a workout from start to finish', async ({ browser, baseURL }) => {
   await expect(page.locator('#app.v-workout')).toBeVisible();
   await page.context().close();
 });
+
+test('"Workout saved" never covers Back to Today, wherever the page is scrolled (final walkthrough N1)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL);
+  await toWorkout(page);
+  await page.getByRole('button', { name: 'Set 1 done' }).click();
+  await finishWorkout(page);
+  await expect(page.getByRole('heading', { name: 'Workout done' })).toBeVisible();
+  const toast = page.locator('#toast');
+  await expect(toast).toContainText('Workout saved');
+  await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
+  // How far the toast overlaps the button, in px (0: apart).
+  const overlap = (): Promise<number> =>
+    page.evaluate(() => {
+      const t = document.querySelector('#toast')?.getBoundingClientRect(),
+        b = [...document.querySelectorAll('#app .btn.wide')]
+          .find((e) => e.textContent?.trim() === 'Back to Today')
+          ?.getBoundingClientRect();
+      if (!t || !b) return -1;
+      return Math.max(0, Math.min(t.bottom, b.bottom) - Math.max(t.top, b.top));
+    });
+  // A shorter phone, so the page scrolls; then the button where the toast sits (the walkthrough's view), then the top
+  // and the foot of the page.
+  await page.setViewportSize({ width: 390, height: 580 });
+  await page.evaluate(() => {
+    const t = document.querySelector('#toast')?.getBoundingClientRect(),
+      b = [...document.querySelectorAll('#app .btn.wide')]
+        .find((e) => e.textContent?.trim() === 'Back to Today')
+        ?.getBoundingClientRect();
+    if (t && b) window.scrollBy(0, b.bottom - t.bottom);
+  });
+  await expect.poll(overlap, { timeout: 2000 }).toBe(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(overlap, { timeout: 2000 }).toBe(0);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(overlap, { timeout: 2000 }).toBe(0);
+  await expect(toast).toContainText('Workout saved');
+});

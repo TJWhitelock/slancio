@@ -170,7 +170,7 @@ export function Done({ g, d }: { g: GymLog; d: string }): ReactNode {
           Optional finisher: 10 minutes of incline walking or the bike. Add the minutes to brisk minutes on Today.
         </p>
       )}
-      <button type="button" className="btn wide" onClick={() => go('today')}>
+      <button type="button" className="btn wide" data-main onClick={() => go('today')}>
         Back to Today
       </button>
       <button type="button" className="btn wide tonal" onClick={A.toggleGymDone}>
