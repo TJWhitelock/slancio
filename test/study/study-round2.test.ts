@@ -344,7 +344,7 @@ describe('block types and practice papers (audit "next in line"; AR 45, 46)', ()
     expect(day.t?.s?.ty).toBe('read');
     expect(day.extra?.[0]?.ty).toBeUndefined();
     expect(day.pp).toEqual([{ id: 'a1', n: 'Paper 1', sc: '62%' }]);
-    expect((doc[MON]?.run as { ty?: string }).ty).toBe('paper');
+    expect((doc[MON]?.run as { ty?: string } | undefined)?.ty).toBe('paper');
   });
 });
 
