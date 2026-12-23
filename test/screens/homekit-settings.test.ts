@@ -50,7 +50,9 @@ describe('Change programme', () => {
   it('Gym: the row sits lower, for Home workout today, optional', () => {
     docs({});
     const t = text('TrainerQuestions', { a: cleanAnswers({ days: 3 }), set: () => {} });
-    expect(t).toContain('At home, for Home workout today Not set');
+    // Readiness P17: "Kit at home", not "At home, for Home workout today".
+    expect(t).toContain('Kit at home Not set');
+    expect(t).not.toContain('At home, for Home workout today');
     expect(t).not.toContain('What you have at home');
   });
 });

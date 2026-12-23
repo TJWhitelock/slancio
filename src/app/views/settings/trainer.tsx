@@ -140,10 +140,10 @@ export function TrainerQuestions({ a, set }: { a: Answers; set: (a: Answers) => 
         </Q>
       ) : null}
       {a.place === 'gym' ? (
-        // For Gym the same row sits lower, for "Home workout today", optional.
+        // For Gym the same row sits lower, for "Home workout today", optional: "Kit at home" (readiness P17).
         <div className="list kitrow">
           <RowBtn
-            title="At home, for Home workout today"
+            title="Kit at home"
             value={cfg().settings.homeKit ? kitText(cfg().settings.homeKit ?? []) : 'Not set'}
             chevron
             haspopup
