@@ -91,8 +91,9 @@ export function lsGet(k: string): string | null {
     return null;
   }
 }
-/** Signing out (sync.ts): from then on nothing is written, so a load, a timer or another tab finishing late can't put
- *  the copy that has just gone back on this phone. The page then leaves (or reloads), which ends it. */
+/** Signing out (sync.ts): from then on this tab writes nothing, so a load or a timer in it finishing late can't put
+ *  the copy that has just gone back on this phone. Only this tab: another tab open on the site is not stopped. The
+ *  page then leaves (or reloads), which ends it. */
 let frozen = false;
 export function freezeStorage(): void {
   frozen = true;
