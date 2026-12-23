@@ -12,7 +12,15 @@ import { setUi } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { type StudyPlan, withStudyPlans } from '../../src/shared/model/studyplans.ts';
 import { cleanCfg, cleanDoc } from '../../src/shared/model/validate.ts';
-import { carryForward, FMT, FMT_STUDY2, FMT_WORKOUT, needsStored, unknownTo } from '../../src/shared/model/carry.ts';
+import {
+  carryForward,
+  FMT,
+  FMT_LEAVE,
+  FMT_STUDY2,
+  FMT_WORKOUT,
+  needsStored,
+  unknownTo,
+} from '../../src/shared/model/carry.ts';
 import * as V from '../../src/app/lib/studyview.ts';
 import { studyPlans } from '../../src/app/lib/studyplans.ts';
 import { papers, typeCounts } from '../../src/app/lib/study.ts';
@@ -433,12 +441,15 @@ describe('topics with spaced reviews (AR 44, minimal: 1, 3 and 7 days)', () => {
 });
 
 describe('an older app keeps what it can’t know (format 34)', () => {
-  it('format 34 comes on top of workout extras’ 33', () => {
-    expect([FMT_WORKOUT, FMT_STUDY2, FMT]).toEqual([33, 34, 34]);
+  it('format 34 comes on top of workout extras’ 33, and food extras’ 35 on top of it', () => {
+    expect([FMT_WORKOUT, FMT_STUDY2, FMT_LEAVE, FMT]).toEqual([33, 34, 35, 35]);
     expect(unknownTo('cfg', FMT_WORKOUT)).toEqual(['pomLen', 'hideClock', 'examPace', 'topics', 'foodLeaveOut']);
     expect(unknownTo('m-2026-11', FMT_WORKOUT)).toEqual(['study.more']);
     expect(needsStored('m-2026-11', FMT_WORKOUT)).toBe(true);
-    expect(needsStored('cfg', FMT_STUDY2)).toBe(false);
+    // A format 34 save can't know the "Also leave out" ticks (format 35); nothing on a day is newer than 34.
+    expect(needsStored('cfg', FMT_STUDY2)).toBe(true);
+    expect(needsStored('m-2026-11', FMT_STUDY2)).toBe(false);
+    expect(needsStored('cfg', FMT_LEAVE)).toBe(false);
   });
   it('the settings come back on a save from format 33; a save at 34 is taken as it is', () => {
     const stored = cleanCfg({

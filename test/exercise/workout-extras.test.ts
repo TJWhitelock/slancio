@@ -268,9 +268,10 @@ describe('an older app keeps it all (format 33)', () => {
       'exercise.hold',
     ]);
     expect(unknownTo('m-2026-11', 31)).toEqual(['cardio.work', 'gym.lite', 'gym.eff', 'study.more']);
-    // Study round two (format 34) comes after this one.
+    // Study round two (format 34) and food extras (format 35) come after this one.
     expect(unknownTo('cfg', FMT_WORKOUT)).toEqual(['pomLen', 'hideClock', 'examPace', 'topics', 'foodLeaveOut']);
-    expect(unknownTo('cfg', FMT_STUDY2)).toEqual([]);
+    expect(unknownTo('cfg', FMT_STUDY2)).toEqual(['foodLeaveOut']);
+    expect(unknownTo('cfg', FMT_LEAVE)).toEqual([]);
   });
   const stored = (): Loose => {
     const c = defaultCfg() as unknown as Loose;
