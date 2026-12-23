@@ -78,14 +78,13 @@ class SlimNutrition {
     this.z = z;
   }
 }
-ORDER.forEach((k, i) =>
+for (const [i, k] of ORDER.entries())
   Object.defineProperty(SlimNutrition.prototype, k, {
     get(this: SlimNutrition) {
       return fullNutrient(k, this.z[5 + i]);
     },
     enumerable: true,
-  }),
-);
+  });
 
 /** Back to the shape the shared rules take: no amounts, and each nutrient with only what the search reads. */
 export function fromSlim(s: SlimSizes): Sizes {
