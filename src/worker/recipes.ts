@@ -14,7 +14,9 @@
 //        aim within the caps (the shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to
 //        50 recipes (with `offset`, a page of 20 from it), how many matched, how many diet, allergies, the caps and
 //        the filters left out, and the cuisines with a recipe under everything else asked (all but the cuisines
-//        picked), for the Filters sheet to offer.
+//        picked), for the Filters sheet to offer; the dish families likewise (all but the family picked), each with
+//        how many recipes it has, biggest first, for the list's Dish row (24 Dec); and whether the recipes opened on
+//        the phone (`seen`) moved any recipe of this list later (`unopened_first`).
 //        Among near-equal fits (rules.ts rank), recipes not in `seen` (codes opened on the phone, at most 50) come
 //        first, then the signed-in person's own order, the same all week and new each Monday in London, so the same
 //        few codes don't always lead (23 Dec).
@@ -56,7 +58,7 @@ import {
   SALT_SIZE_MAX_CG,
   sizeMatches,
 } from '../shared/recipes/rules.ts';
-import { CUISINE_KEYS, type Cuisine, FAMILY_KEYS } from '../shared/recipes/browse.ts';
+import { CUISINE_KEYS, type Cuisine, type Family, FAMILY_KEYS } from '../shared/recipes/browse.ts';
 import { fromSlim, isSlim } from '../shared/recipes/slim.ts';
 import { MEALS, NUTRIENTS, type RecipeRow, type Sizes } from '../shared/recipes/types.ts';
 import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse } from './api.ts';
@@ -382,13 +384,16 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     .first<{ n: number }>();
   left_out.diet = Number(outOfDiet?.n ?? 0);
 
-  // Every filter but the cuisines picked: a recipe they leave is sized, so the cuisines offered (the Filters sheet's
-  // Cuisine) are the ones with a recipe under everything else, and a tap on one never leads to "Show 0".
-  const rowFilters: Filters = { ...s.filters, meal: undefined, cuisines: undefined };
+  // Every filter but the cuisines and the family picked: a recipe they leave is sized, so the cuisines offered (the
+  // Filters sheet's Cuisine) and the families (the Dish row) are the ones with a recipe under everything else, and a
+  // tap on one never leads to "Show 0".
+  const rowFilters: Filters = { ...s.filters, meal: undefined, cuisines: undefined, family: undefined };
   const cuisineOk = (row: RecipeRow): boolean => rowMatches(row, { cuisines: s.filters.cuisines });
+  const familyOk = (row: RecipeRow): boolean => rowMatches(row, { family: s.filters.family });
   const rows = new Map<string, RecipeRow>(),
     sizes = new Map<string, Sizes>(),
-    cuisines = new Set<Cuisine>();
+    cuisines = new Set<Cuisine>(),
+    families = new Map<Family, number>();
   for (const r of results) {
     const row = parse<RecipeRow>(r.summary);
     if (!row) continue;
@@ -435,10 +440,11 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
       // A size without the figure the aim is in: the recipe as written, within the caps.
       picked = pickSize(sz, { by: 'none' }, s.caps);
     }
-    // A recipe the cuisines picked leave out counts with the filters, whatever else would leave it out.
-    const inCuisine = cuisineOk(row);
+    // A recipe the cuisines or the family picked leave out counts with the filters, whatever else would leave it out.
+    const inCuisine = cuisineOk(row),
+      inFamily = familyOk(row);
     if (!picked) {
-      if (inCuisine) left_out.caps++;
+      if (inCuisine && inFamily) left_out.caps++;
       else left_out.filters++;
       continue;
     }
@@ -447,15 +453,22 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
       left_out.filters++;
       continue;
     }
-    if (row.cuisine && CUISINE_KEYS.includes(row.cuisine)) cuisines.add(row.cuisine);
-    if (!inCuisine) {
+    if (inFamily && row.cuisine && CUISINE_KEYS.includes(row.cuisine)) cuisines.add(row.cuisine);
+    if (inCuisine && row.family && FAMILY_KEYS.includes(row.family))
+      families.set(row.family, (families.get(row.family) ?? 0) + 1);
+    if (!inCuisine || !inFamily) {
       left_out.filters++;
       continue;
     }
     items.push({ row, picked, unknown: v === 'unknown' });
   }
   // Near-equal fits: what wasn't opened first, then this person's own order for this week (rules.ts rank).
-  const ranked = rank(items, s.aim, sw, s.moderateDg, { seed: rankSeed(user), seen: new Set(s.seen) });
+  const fair = { seed: rankSeed(user), seen: new Set(s.seen) };
+  const ranked = rank(items, s.aim, sw, s.moderateDg, fair);
+  // Whether the codes opened moved any recipe of this list later (the list's foot says so only then).
+  const unopenedFirst =
+    items.some((x) => fair.seen.has(x.row.code)) &&
+    rank(items, s.aim, sw, s.moderateDg, { ...fair, seen: new Set<string>() }).some((x, i) => x !== ranked[i]);
   const from = s.offset ?? 0;
   const out = ranked
     .slice(from, from + (s.offset === null ? SEARCH_ROWS : PAGE_ROWS))
@@ -479,6 +492,10 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
       offset: from,
       left_out,
       cuisines: [...cuisines].sort(),
+      families: [...families]
+        .sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1))
+        .map(([family, n]) => ({ family, n })),
+      unopened_first: unopenedFirst,
     }),
   };
 }

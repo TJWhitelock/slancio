@@ -829,6 +829,110 @@ describe('search: what it finds', () => {
     );
     expect(await avail({ ...BASIC, filters: { meal: 'dinner' } })).toEqual([]);
   });
+  it('says how many recipes each dish family has within diet, allergies, the caps and the other filters (not the family picked), biggest first', async () => {
+    // Made-up copies: 3 curries (one with eggs, one a 12-minute one), 2 pastas, 1 stew, from the dinners as written.
+    const copy = (code: string, from: string, family: string, row: Partial<RecipeRow> = {}) => ({
+      e: byCode(from),
+      row: { code, family, ...row } as Partial<RecipeRow>,
+    });
+    seed(
+      'imp-a',
+      [
+        copy('t-fam-c1', 't-salty-01', 'curry'),
+        copy('t-fam-c2', 't-salty-01', 'curry', { allergens: ['eggs'] }),
+        copy('t-fam-c3', 't-count-01', 'curry', { cuisine: 'italian' }),
+        copy('t-fam-p1', 't-count-01', 'pasta'),
+        copy('t-fam-p2', 't-salty-01', 'pasta', { cuisine: 'italian' }),
+        copy('t-fam-s1', 't-packs-01', 'stew'),
+      ],
+      true,
+    );
+    type Fam = { family: string; n: number }[];
+    const fams = async (b: Record<string, unknown>) => {
+      const o = JSON.parse((await search(b)).text) as { families?: Fam; matched: number };
+      return { families: o.families, matched: o.matched };
+    };
+    const dinner = { ...BASIC, filters: { meal: 'dinner' } };
+    // Biggest first, then by key; with no family picked they add up to what matched.
+    expect(await fams(dinner)).toEqual({
+      families: [
+        { family: 'curry', n: 3 },
+        { family: 'pasta', n: 2 },
+        { family: 'stew', n: 1 },
+      ],
+      matched: 6,
+    });
+    // The family picked narrows the list, not the counts, so another family can still be picked.
+    expect(await fams({ ...BASIC, filters: { meal: 'dinner', family: 'pasta' } })).toEqual({
+      families: [
+        { family: 'curry', n: 3 },
+        { family: 'pasta', n: 2 },
+        { family: 'stew', n: 1 },
+      ],
+      matched: 2,
+    });
+    // The cuisines offered stay within the family picked (a tap on one never leads to "Show 0").
+    expect(
+      (JSON.parse((await search({ ...BASIC, filters: { meal: 'dinner', family: 'pasta' } })).text) as { cuisines: [] })
+        .cuisines,
+    ).toEqual(['italian']);
+    // Allergies, the cuisines picked and the other filters narrow them; a family with none left isn't there.
+    expect((await fams({ ...BASIC, allergens: ['eggs'], filters: { meal: 'dinner' } })).families).toEqual([
+      { family: 'curry', n: 2 },
+      { family: 'pasta', n: 2 },
+      { family: 'stew', n: 1 },
+    ]);
+    expect((await fams({ ...BASIC, filters: { meal: 'dinner', cuisines: ['italian'] } })).families).toEqual([
+      { family: 'pasta', n: 2 },
+      { family: 'curry', n: 1 },
+    ]);
+    expect((await fams({ ...BASIC, filters: { meal: 'dinner', readyIn: 15 } })).families).toEqual([
+      { family: 'curry', n: 1 },
+      { family: 'pasta', n: 1 },
+    ]);
+    expect(
+      (await fams({ ...BASIC, caps: { saltCg: 0, satFatDg: null }, filters: { meal: 'dinner' } })).families,
+    ).toEqual([]);
+    // Another meal: its own families only.
+    expect((await fams({ ...BASIC, filters: { meal: 'lunch' } })).families).toEqual([]);
+    // What the family picked leaves out is counted with the filters, as before.
+    const o = j(await search({ ...BASIC, filters: { meal: 'dinner', family: 'stew' } }));
+    expect(o.left_out).toEqual({ diet: 0, allergens: 0, caps: 0, filters: 5 });
+    // An import from before tool 14 has none, so the app shows no Dish row.
+    seed(
+      'imp-b',
+      ENTRIES.map((e) => {
+        const { cuisine: _c, family: _f, fuel: _u, ...row } = e.row;
+        return { e: { ...e, row: row as RecipeRow } };
+      }),
+      true,
+    );
+    expect((await fams(dinner)).families).toEqual([]);
+  });
+  it('says when the recipes opened on the phone (seen) moved any recipe of this list later, and only then', async () => {
+    // Twenty copies of one recipe (one band), and a pasta and a curry far from them.
+    const many = Array.from({ length: 20 }, (_, i) => ({
+      e: byCode('t-count-01'),
+      row: { code: `t-same-${String(i).padStart(2, '0')}` },
+    }));
+    seed('imp-a', [...many, { e: byCode('t-salty-01') }], true);
+    const dinner = { ...BASIC, aim: { by: 'kcal', value: 400 }, filters: { meal: 'dinner' } };
+    const ask = async (b: Record<string, unknown>) =>
+      JSON.parse((await search(b)).text) as { unopened_first?: boolean; rows: { code: string }[] };
+    const plain = (await ask(dinner)).rows.map((r) => r.code);
+    expect((await ask(dinner)).unopened_first).toBe(false);
+    const sames = plain.filter((c) => c.startsWith('t-same-'));
+    // The first of the copies opened: it goes after the rest of its band, so the line is true.
+    expect((await ask({ ...dinner, seen: [sames[0]] })).unopened_first).toBe(true);
+    // The last of them opened, a recipe in a band of its own, a lunch or a code not in the import: nothing moves.
+    expect((await ask({ ...dinner, seen: [sames[19], 't-salty-01', 't-narrow-01', 't-gone-01'] })).unopened_first).toBe(
+      false,
+    );
+    // Only this list: a copy opened isn't in a curry list.
+    expect(
+      (await ask({ ...dinner, filters: { meal: 'dinner', family: 'curry' }, seen: [sames[0]] })).unopened_first,
+    ).toBe(false);
+  });
   it('searches names as plain text: % and _ are not wildcards, and quotes are just letters', async () => {
     seed(
       'imp-a',
