@@ -370,6 +370,21 @@ export function pruneFamily(f: ListFilters, offered: SearchAnswer['families']): 
   if (!f.family || !offered.length || offered.some((x) => x.family === f.family)) return null;
   return { ...f, family: null };
 }
+/** The Dish row's choices (owner's mockup, 24 Dec): All with the total, then each family the answer has with its count,
+ *  biggest first; one picked that the answer no longer has stays at the end, so it can be taken off. With nothing left
+ *  under the other filters, All has no count (not "All 0"). */
+export function dishChoices(
+  f: ListFilters,
+  families: SearchAnswer['families'],
+): { v: Family | 'all'; l: string; sub?: string }[] {
+  const list =
+    f.family && !families.some((x) => x.family === f.family) ? [...families, { family: f.family, n: 0 }] : families;
+  const all = families.reduce((t, x) => t + x.n, 0);
+  return [
+    { v: 'all', l: LIST_WORDS.all, ...(all ? { sub: String(all) } : {}) },
+    ...list.map((x) => ({ v: x.family, l: FAMILIES[x.family].name, sub: String(x.n) })),
+  ];
+}
 /** The cuisines of the list kept for `key` (what the list shows now), else none: the Filters sheet starts from them
  *  while it asks for its own, and never from another meal's. */
 export function keptCuisines(key: string, now = Date.now()): Cuisine[] {

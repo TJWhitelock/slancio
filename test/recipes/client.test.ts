@@ -8,6 +8,7 @@ import {
   cuisineOrder,
   defaultMeal,
   dietChoices,
+  dishChoices,
   dietLine,
   dietMost,
   filterCount,
@@ -405,6 +406,23 @@ describe('the Dish row and Show 20 more (24 Dec)', () => {
     // An answer with no families (an older import, or nothing left under the other filters) drops nothing.
     expect(pruneFamily(curry, [])).toBeNull();
     expect(pruneFamily(dinner(), [{ family: 'pasta', n: 1 }])).toBeNull();
+  });
+  it('the Dish row’s choices: All with the total, each family with its count; one picked that the list no longer has stays', () => {
+    const fams = [
+      { family: 'curry' as const, n: 5 },
+      { family: 'pasta' as const, n: 3 },
+    ];
+    expect(dishChoices(dinner(), fams)).toEqual([
+      { v: 'all', l: 'All', sub: '8' },
+      { v: 'curry', l: 'Curry and dal', sub: '5' },
+      { v: 'pasta', l: 'Pasta', sub: '3' },
+    ]);
+    expect(dishChoices(dinner({ family: 'soup' }), fams).at(-1)).toEqual({ v: 'soup', l: 'Soup', sub: '0' });
+    // Nothing left under the other filters: All without a count (not "All 0"); the dish picked stays, to take off.
+    expect(dishChoices(dinner({ family: 'curry' }), [])).toEqual([
+      { v: 'all', l: 'All' },
+      { v: 'curry', l: 'Curry and dal', sub: '0' },
+    ]);
   });
   it('the foot: "20 of 318 · Close matches you haven’t opened come first", the count while there are more, the rest only when true', () => {
     expect(footLine(answer(20, 318, true))).toBe('20 of 318 · Close matches you haven’t opened come first');

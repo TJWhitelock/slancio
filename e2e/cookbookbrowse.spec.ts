@@ -333,3 +333,79 @@ test('the same recipes imported again between pages: Show 20 more starts the lis
   expect(new Set(codes).size).toBe(40);
   await page.context().close();
 });
+
+/** A stand-in Worker for the Dish row: each meal's families and recipes, `pick(body)` saying what one search answers
+ *  (its rows' count, its families, and how long it is held back). */
+async function dishStandIn(
+  page: Page,
+  pick: (b: { filters: { meal: string; family?: string; readyIn?: number } }) => {
+    n: number;
+    families: { family: string; n: number }[];
+    wait?: number;
+  },
+): Promise<void> {
+  await page.route('**/api/recipes/status', (r) => r.fulfill({ json: { live: true, import_id: 'imp-made-up' } }));
+  await page.route('**/api/recipes/search', async (r) => {
+    const b = r.request().postDataJSON() as { offset?: number; filters: { meal: string; family?: string } },
+      how = pick(b),
+      from = b.offset ?? 0;
+    if (how.wait) await new Promise((ok) => setTimeout(ok, how.wait));
+    return r
+      .fulfill({
+        json: {
+          live: true,
+          import_id: 'imp-made-up',
+          order: 'imp-made-up 2026-12-14',
+          rows: Array.from({ length: Math.max(0, Math.min(20, how.n - from)) }, (_, i) => ({
+            code: `t-${b.filters.meal}-${b.filters.family ?? 'all'}-${from + i}`,
+            name: `Made-up ${b.filters.meal} ${b.filters.family ?? 'dish'} ${from + i + 1}`,
+            meal: b.filters.meal,
+            diet: 'vegan',
+            minutes: 10,
+            kcal: 600,
+            protein: 40,
+            pct: 100,
+          })),
+          matched: how.n,
+          left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 },
+          families: how.families,
+        },
+      })
+      .catch(() => {});
+  });
+}
+
+test('a dish picked and nothing left under the filters: All without a count, the dish still there to take off', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, { user: 'brnita@example.com' });
+  const fams = [
+    { family: 'curry', n: 30 },
+    { family: 'pasta', n: 15 },
+  ];
+  // 30 min leaves nothing for dinner.
+  await dishStandIn(page, (b) =>
+    b.filters.readyIn
+      ? { n: 0, families: [] }
+      : { n: b.filters.family === 'curry' ? 30 : b.filters.family === 'pasta' ? 15 : 45, families: fams },
+  );
+  await toRecipes(page);
+  await dish(page).getByRole('radio', { name: 'Curry and dal 30' }).click();
+  await expect(heading(page)).toHaveText('30 recipes · sized for you');
+  await page.locator('#app').getByRole('button', { name: '30 min', exact: true }).click();
+  await expect(page.locator('#app').getByText('No recipes match.')).toBeVisible();
+  // "All", not "All 0"; the dish picked, still picked, can be taken off with a tap on All.
+  await expect(dish(page).getByRole('radio')).toHaveText(['All', 'Curry and dal 0']);
+  const curry = dish(page).getByRole('radio', { name: 'Curry and dal 0' });
+  await expect(curry).toHaveAttribute('aria-checked', 'true');
+  for (const b of await dish(page).getByRole('radio').all())
+    expect((await b.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await page.screenshot({ path: 'test-results/br/6-dish-nothing-left-390.png', fullPage: true });
+  await dish(page).getByRole('radio', { name: 'All', exact: true }).click();
+  // Nothing under 30 min at all: no Dish row once nothing is picked.
+  await expect(dish(page)).toHaveCount(0);
+  await expect(page.locator('#app').getByText('No recipes match.')).toBeVisible();
+  await page.context().close();
+});

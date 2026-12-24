@@ -8,7 +8,7 @@
 import { type ReactNode, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { DIET_NAME } from '../../shared/model/diet.ts';
 import { FOOD_SWITCHES } from '../../shared/model/foodprefs.ts';
-import { CUISINES, FAMILIES, type Family, FUEL } from '../../shared/recipes/browse.ts';
+import { CUISINES, FUEL } from '../../shared/recipes/browse.ts';
 import type { DietFilter, NutrientFilter } from '../../shared/recipes/rules.ts';
 import {
   FILTER_WORDS,
@@ -31,6 +31,7 @@ import {
   dietChoices,
   dietLine,
   dietMost,
+  dishChoices,
   type FilterNutrient,
   filterCount,
   footLine,
@@ -547,12 +548,7 @@ export function RecipesPage(): ReactNode {
  *  with how many recipes, biggest first; one at a time. One picked that the list no longer has stays, so it can be
  *  taken off. */
 function DishRow({ f, families }: { f: ListFilters; families: SearchAnswer['families'] }): ReactNode {
-  const list =
-    f.family && !families.some((x) => x.family === f.family) ? [...families, { family: f.family, n: 0 }] : families;
-  const items: { v: Family | 'all'; l: string; sub: string }[] = [
-    { v: 'all', l: LIST_WORDS.all, sub: String(families.reduce((t, x) => t + x.n, 0)) },
-    ...list.map((x) => ({ v: x.family, l: FAMILIES[x.family].name, sub: String(x.n) })),
-  ];
+  const items = dishChoices(f, families);
   // The dish picked is in sight: after Back, a new meal or new counts the row is drawn from its start, and one near the
   // end would be out of view. The row itself scrolls, never the page.
   const ref = useRef<HTMLDivElement>(null),
