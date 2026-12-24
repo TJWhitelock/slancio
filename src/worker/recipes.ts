@@ -12,7 +12,7 @@
 //        them narrows within the diet always on, and what it leaves out is counted as a filter; cuisines, family and
 //        Before training, fuel: true, from tool version 14's browsing fields). Each recipe gets the size nearest the
 //        aim within the caps (the shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to
-//        50 recipes (with `offset`, a page of 20 from it), how many matched, how many diet, allergies, the caps and
+//        50 recipes (with `offset`, a page of 20 from it; `limit` asks for up to 50), how many matched, how many diet, allergies, the caps and
 //        the filters left out, and the cuisines with a recipe under everything else asked (all but the cuisines
 //        picked), for the Filters sheet to offer; the dish families likewise (all but the family picked), each with
 //        how many recipes it has, biggest first, for the list's Dish row (24 Dec); and whether the recipes opened on
@@ -112,6 +112,8 @@ export interface Search {
   seen: string[];
   /** Where the page starts: null for the first SEARCH_ROWS, as before paging. */
   offset: number | null;
+  /** How many to return, at most SEARCH_ROWS: null for SEARCH_ROWS with no offset, else PAGE_ROWS. */
+  limit: number | null;
 }
 
 const SEARCH_KEYS = [
@@ -127,6 +129,7 @@ const SEARCH_KEYS = [
   'leaveOut',
   'seen',
   'offset',
+  'limit',
 ];
 const FILTER_KEYS = ['meal', 'readyIn', 'nutrients', 'equipment', 'keeps', 'diet', 'cuisines', 'family', 'fuel'];
 const DIETS = Object.keys(DIET_ALLOWS) as Diet[];
@@ -232,6 +235,7 @@ export function parseSearch(v: unknown): Search | null {
   )
     return null;
   if (own(v, 'offset') && !isInt(v.offset, 0, MAX_RECIPES)) return null;
+  if (own(v, 'limit') && !isInt(v.limit, 1, SEARCH_ROWS)) return null;
   return {
     diet: v.diet,
     allergens: v.allergens,
@@ -245,6 +249,7 @@ export function parseSearch(v: unknown): Search | null {
     leaveOut: own(v, 'leaveOut') ? (v.leaveOut as LeaveOut[]) : [],
     seen: seen as string[],
     offset: own(v, 'offset') ? (v.offset as number) : null,
+    limit: own(v, 'limit') ? (v.limit as number) : null,
   };
 }
 
@@ -474,7 +479,7 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     rank(items, s.aim, sw, s.moderateDg, { ...fair, seen: new Set<string>() }).some((x, i) => x !== ranked[i]);
   const from = s.offset ?? 0;
   const out = ranked
-    .slice(from, from + (s.offset === null ? SEARCH_ROWS : PAGE_ROWS))
+    .slice(from, from + (s.limit ?? (s.offset === null ? SEARCH_ROWS : PAGE_ROWS)))
     .map((x) =>
       listRow(
         x.row,

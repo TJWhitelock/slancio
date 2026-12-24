@@ -57,7 +57,7 @@ import {
   setListQuery,
   withMeal,
 } from '../lib/recipes.ts';
-import { noteLargest } from '../lib/largest.ts';
+import { LARGEST_ROWS, largestNeedsMore, noteLargest } from '../lib/largest.ts';
 import { fetchRecipe, rememberRecipe, shownRecipe } from '../lib/recipepage.ts';
 import { fuelLive } from '../lib/recipestatus.ts';
 import { keptRecipe } from '../lib/recipestore.ts';
@@ -240,8 +240,17 @@ export function RecipesPage(): ReactNode {
             next = listQuery().trim() ? null : (pruneFamily(c ?? was, r.a.families) ?? c);
           if (next) setListFilters(next);
         }
-        // "Another snack" (PR 8): a meal whose recipes are all at their largest size is remembered on this phone.
-        if (r.k === 'ok') noteLargest(JSON.parse(key) as typeof body, r.a);
+        // "Another snack" (PR 8): a meal whose recipes are all at their largest size is remembered on this phone. It
+        // looks at the first 50, as before the list came 20 at a time: when this page can't settle it, it asks for them
+        // itself, with the codes this list was asked with (the list's own pages don't change).
+        if (r.k === 'ok') {
+          const asked = JSON.parse(key) as typeof body;
+          if (largestNeedsMore(asked, r.a))
+            void searchRecipes(asked, undefined, { offset: 0, limit: LARGEST_ROWS, seen: r.seen }).then((x) => {
+              if (x.k === 'ok') noteLargest(asked, x.a);
+            });
+          else noteLargest(asked, r.a);
+        }
         setRes(r);
         setBusy(false);
       },

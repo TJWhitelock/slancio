@@ -522,6 +522,10 @@ describe('asking the Worker', () => {
     expect(bodies[2]).toMatchObject({ offset: 20, seen: ['t-count-01', 't-basic-01'] });
     await searchRecipes(body, undefined, { offset: 0 });
     expect(bodies[3]).toMatchObject({ offset: 0, seen: ['t-words-01', 't-count-01', 't-basic-01'] });
+    // Another snack's own look at the list: its own limit, with the codes the list was asked with.
+    await searchRecipes(body, undefined, { offset: 0, limit: 50, seen: ['t-count-01'] });
+    expect(bodies[4]).toMatchObject({ offset: 0, limit: 50, seen: ['t-count-01'] });
+    expect(bodies[3]).not.toHaveProperty('limit');
   });
   it('past days are never asked about: only today’s targets go in', () => {
     her();

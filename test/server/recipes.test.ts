@@ -761,6 +761,13 @@ describe('search: what it finds', () => {
     expect(j(await search({ ...body, offset: MAX_RECIPES })).rows).toEqual([]);
     for (const offset of [-1, 1.5, MAX_RECIPES + 1, '20', null])
       expect((await search({ ...body, offset })).status, String(offset)).toBe(400);
+    // Its own limit (Another snack looks at the first 50 while the list pages by 20), never past SEARCH_ROWS.
+    expect(j(await search({ ...body, offset: 0, limit: SEARCH_ROWS })).rows.map((r) => r.code)).toEqual(
+      whole.slice(0, SEARCH_ROWS),
+    );
+    expect(j(await search({ ...body, offset: 60, limit: 3 })).rows.map((r) => r.code)).toEqual(whole.slice(60, 63));
+    for (const limit of [0, -1, 1.5, SEARCH_ROWS + 1, '20', null])
+      expect((await search({ ...body, offset: 0, limit })).status, String(limit)).toBe(400);
   });
   it('filters by cuisines, dish family and Before training, counted as filters, across meals', async () => {
     seed('imp-a', all(), true);

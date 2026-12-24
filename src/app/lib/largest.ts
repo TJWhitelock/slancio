@@ -54,13 +54,10 @@ export function largestSeen(): Seen {
   return out;
 }
 
-/** After a search: a plain list for one meal (no words searched for, no other filter, no Moderate protein, the switches
- *  as Settings has them) whose
- *  recipes are all at their largest size is remembered, with that size; one with a recipe that fits forgets it. A
- *  recipe held back by salt or saturated fat counts for neither. */
-export function noteLargest(body: SearchBody, a: SearchAnswer): void {
-  const f = body.filters,
-    aim = body.aim;
+/** A plain list for one meal: no words searched for, no other filter, no Moderate protein, the switches as Settings
+ *  has them. Only such a list says anything about the meal's largest size. */
+function plainList(body: SearchBody): boolean {
+  const f = body.filters;
   if (
     body.q ||
     f.readyIn ||
@@ -72,20 +69,40 @@ export function noteLargest(body: SearchBody, a: SearchAnswer): void {
     f.cuisines?.length ||
     f.family
   )
-    return;
-  if (aim.by === 'none' || body.moderateDg !== undefined || body.moderate) return;
+    return false;
+  if (body.aim.by === 'none' || body.moderateDg !== undefined || body.moderate) return false;
   // The list's own switches (its Filters, 23 Dec), when they differ from Settings › Nutrition's, size it differently.
   const sw = switchesNow();
-  if (body.lowerSatFat !== sw.lowerSatFat || body.caps.saltCg !== saltCapCg(f.meal, timesNow(), sw.lessSalt)) return;
-  // A pre-training recipe is sized by its own rule (rules.ts fuelAim): it says nothing about the meal's largest size.
-  const rows = a.rows.filter((r) => r.reason !== 'fixed' && !HELD.has(r.reason) && !r.fuel);
+  return body.lowerSatFat === sw.lowerSatFat && body.caps.saltCg === saltCapCg(f.meal, timesNow(), sw.lessSalt);
+}
+/** The rows that say something about the largest size: not fixed, not held back by salt or saturated fat, and not a
+ *  pre-training recipe (sized by its own rule, rules.ts fuelAim). */
+const telling = (a: SearchAnswer) => a.rows.filter((r) => r.reason !== 'fixed' && !HELD.has(r.reason) && !r.fuel);
+
+/** How many of a list's recipes are looked at: the first 50, as before the list came 20 at a time (the Worker's
+ *  SEARCH_ROWS, the most it returns). */
+export const LARGEST_ROWS = 50;
+/** After the list's first page `a` (20, 24 Dec): whether noteLargest needs more of the list to decide, as it looked at
+ *  the first LARGEST_ROWS before paging. Only for a plain list with more to show whose page has no recipe that fits;
+ *  one that fits settles it (it would be among the first 50 too). */
+export function largestNeedsMore(body: SearchBody, a: SearchAnswer): boolean {
+  if (!plainList(body) || a.rows.length >= Math.min(a.matched, LARGEST_ROWS)) return false;
+  return telling(a).every((r) => r.reason === 'up:max');
+}
+
+/** After a search: a plain list for one meal whose recipes are all at their largest size is remembered, with that
+ *  size; one with a recipe that fits forgets it. A recipe held back by salt or saturated fat counts for neither. */
+export function noteLargest(body: SearchBody, a: SearchAnswer): void {
+  const aim = body.aim;
+  if (!plainList(body) || aim.by === 'none') return;
+  const rows = telling(a);
   if (!rows.length) return;
   const seen = largestSeen(),
     by = aim.by,
     at = rows.every((r) => r.reason === 'up:max'),
     figs = rows.map((r) => (by === 'kcal' ? r.kcal : r.protein)).filter((x): x is number => x !== null);
-  if (at && figs.length) seen[f.meal] = { by, v: Math.max(...figs) };
-  else if (!at) delete seen[f.meal];
+  if (at && figs.length) seen[body.filters.meal] = { by, v: Math.max(...figs) };
+  else if (!at) delete seen[body.filters.meal];
   else return;
   lsPut(LARGEST, JSON.stringify({ ...seen, by: sizedBy() }));
 }

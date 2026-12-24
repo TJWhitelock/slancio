@@ -449,11 +449,11 @@ export type SearchOk = { k: 'ok'; a: SearchAnswer; live: boolean; seen: string[]
 export type SearchResult = SearchOk | { k: 'offline' } | { k: 'error' };
 /** One search, with the codes of the recipes opened on this phone (they go after the rest of their band; not part of
  *  what the list is kept by, so Back keeps the list as it was), or the ones given; from `offset` when given (a page of
- *  20). No answer at all is offline; any other problem is an error (Try again). */
+ *  20, or `limit` of them, at most 50). No answer at all is offline; any other problem is an error (Try again). */
 export async function searchRecipes(
   body: SearchBody,
   signal?: AbortSignal,
-  page: { offset?: number; seen?: string[] } = {},
+  page: { offset?: number; limit?: number; seen?: string[] } = {},
 ): Promise<SearchResult> {
   let r: Response;
   const seen = page.seen ?? openedCodes();
@@ -468,6 +468,7 @@ export async function searchRecipes(
         ...body,
         ...(seen.length ? { seen } : {}),
         ...(page.offset !== undefined ? { offset: page.offset } : {}),
+        ...(page.limit !== undefined ? { limit: page.limit } : {}),
       }),
       ...(signal ? { signal } : {}),
     });
