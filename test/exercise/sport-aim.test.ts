@@ -444,9 +444,11 @@ const SUB = {
 
 describe('set-up: "Help with a sport", then "Which sport?" on the same page (mockup 1)', () => {
   beforeEach(() => fresh());
-  it('four aims, the fourth "Help with a sport" with no line under it; no sport asked until it is picked', () => {
+  it('four aims, the fourth "Help with a sport", each with its line (23 Dec); no sport asked until it is picked', () => {
     const t = aimPage(draft());
-    expect(t).toContain('What’s your aim? Get stronger Build muscle General fitness Help with a sport');
+    expect(t).toContain(
+      'What’s your aim? Get stronger Lift heavier; fewer reps, longer rests Build muscle Bigger muscles; moderate weights, more sets General fitness A bit of everything Help with a sport Training around your matches or races',
+    );
     expect(t).not.toContain('Help my running');
     expect(t).not.toContain('Which sport?');
   });

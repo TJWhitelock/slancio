@@ -20,7 +20,7 @@ import { aimsFor, holdFloor, kcalRuleNow, noLossFor, noLossNow, noLossText } fro
 
 /** Height and weight in the units the person uses (owner, 16 Dec): cm or feet and inches, kg or stone and pounds.
  *  Kept in cm and kg. */
-function BodyUnits({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
+export function BodyUnits({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
   // Starting from Settings → Units (16 Dec); what is picked here fills that in.
   const hu = d.hUnit ?? unitsNow().h,
     wu = d.wUnit ?? (unitsNow().w === 'kg' ? 'kg' : 'st');

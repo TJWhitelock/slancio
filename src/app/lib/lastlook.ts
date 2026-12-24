@@ -5,6 +5,7 @@ import { addD, dayFull, dow, hm, mins, today as todayNow } from '../../shared/mo
 import { CLASS_ID } from '../../shared/model/defaults.ts';
 import type { Block } from '../../shared/model/types.ts';
 import { cfg } from './docs.ts';
+import { exerciseOf } from '../../shared/model/exerciseplan.ts';
 import { blockMinutes, cap, classNoun, suggestion } from './plan.ts';
 import { type Item, splitDay, timeline } from './today.ts';
 
@@ -116,4 +117,24 @@ export function dayRows(d: string, max = 5): DayRow[] {
     }
   }
   return out.slice(0, max);
+}
+
+/** Your first week's rows for a day (23 Dec): Your Monday's rows, and the gym workout the split puts on that day when
+ *  there is no gym block to show it (Your week off: no gym times), with no time, as Today shows it then. */
+export function weekRows(d: string, max = 3): DayRow[] {
+  const rows = dayRows(d, max),
+    c = cfg(),
+    split = exerciseOf(c).plan?.split,
+    i = split?.weekdays.indexOf(dow(d)) ?? -1;
+  // A gym block on the day: Your Monday's rows already show the workout.
+  const gymBlock = (c.schedule[dow(d)] ?? []).some((b) => b.kind === 'gym');
+  if (!c.settings.track.train || c.settings.lifts <= 0 || i < 0 || gymBlock) return rows;
+  const order = c.order.filter((k) => c.workouts[k]),
+    w = order.length ? c.workouts[order[i % order.length] as string] : undefined;
+  if (!w) return rows;
+  return [
+    { at: '', label: [w.name, w.mins ? `about ${w.mins} min` : ''].filter(Boolean).join(' · '), cls: 's-train' },
+    ...rows,
+    // The gym row besides the day's own (never one of them pushed off by it).
+  ];
 }

@@ -16,8 +16,11 @@ export type Gap = F.Gap;
 export interface Ctx {
   /** Your week is planned too (the gym days page asks the time). */
   planner: boolean;
+  /** The slim first run (23 Dec): its short pages show in place of the full ones (flow.ts quickNow). Leaving it out is
+   *  the full pages, as Fine-tune and a first run started before it show them. */
+  quick?: boolean;
 }
-export const ctxNow = (): Ctx => ({ planner: areaOn('planner') });
+export const ctxNow = (): Ctx => ({ planner: areaOn('planner'), quick: F.quickNow() });
 export interface DraftOf {
   exercise: F.ExDraft;
   diet: F.DietDraft;
@@ -42,6 +45,8 @@ export interface Page<D = never> {
 }
 type Registry = { [K in SetupArea]: readonly Page<DraftOf[K]>[] };
 const always = (): boolean => true;
+/** A full page (the full first run and Fine-tune): never in the slim first run. */
+const full = <D>(p: Page<D>): Page<D> => ({ ...p, when: (d, x) => !x.quick && p.when(d, x) });
 const gymOn = (d: F.ExDraft): boolean => d.gym === true;
 const gym = (
   key: F.GymPage,
@@ -65,8 +70,25 @@ const calc = (key: F.DietPage, q?: string): Page<F.DietDraft> => ({
   gaps: (d) => F.dietGaps(key, d),
 });
 /** Each area's pages, in order. */
-const PAGES: Registry = {
+const PAGES0: Registry = {
   exercise: [
+    // The slim first run (owner, 23 Dec): two pages, then the set sessions' page when they are wanted.
+    {
+      key: 'ex-training',
+      sub: 'Exercise',
+      kind: 'form',
+      q: 'Your training',
+      when: (_, x) => !!x.quick,
+      gaps: (d) => F.quickExGaps('ex-training', d),
+    },
+    {
+      key: 'ex-week',
+      sub: 'Exercise',
+      kind: 'form',
+      q: 'Your week',
+      when: (_, x) => !!x.quick,
+      gaps: (d) => F.quickExGaps('ex-week', d),
+    },
     {
       key: 'ex-what',
       sub: 'Exercise',
@@ -95,7 +117,7 @@ const PAGES: Registry = {
       follow: (d) => d.cardioRun === '30' && !d.cardioRunFor,
     },
     {
-      ...cardio('cardio-set', 'Do you have sessions on set days?'),
+      ...cardio('cardio-set', 'Matches, team training or classes on set days?'),
       follow: (d) => d.cardioSet === 'yes' || F.sessionsIn(d) > 0 || !!d.cardioMore?.length,
     },
     {
@@ -129,6 +151,23 @@ const PAGES: Registry = {
     },
   ],
   diet: [
+    // The slim first run (owner, 23 Dec): what you eat, then your targets.
+    {
+      key: 'food-what',
+      sub: 'Nutrition',
+      kind: 'form',
+      q: 'What you eat',
+      when: (_, x) => !!x.quick,
+      gaps: (d) => F.quickDietGaps('food-what', d),
+    },
+    {
+      key: 'food-targets',
+      sub: 'Nutrition',
+      kind: 'form',
+      q: 'Your targets',
+      when: (_, x) => !!x.quick,
+      gaps: (d) => F.quickDietGaps('food-targets', d),
+    },
     { key: 'diet-main', sub: 'Nutrition', kind: 'form', when: always, gaps: (d) => F.dietGaps('diet-main', d) },
     calc('calc-body', 'Your height and weight'),
     calc('calc-day', 'Your day, mostly'),
@@ -139,6 +178,26 @@ const PAGES: Registry = {
   study: [{ key: 'study', sub: 'Study', kind: 'form', when: always, gaps: (d) => F.studyGaps(d) }],
   planner: [{ key: 'week', sub: 'Your week', kind: 'form', when: always, gaps: (d) => F.weekGaps(d) }],
 };
+/** The slim first run's own pages, and the pages both runs show (Study's one page). */
+const QUICK_ONLY = new Set(['ex-training', 'ex-week', 'food-what', 'food-targets']),
+  BOTH = new Set(['study']);
+/** Each full page left out of the slim first run, but the set sessions' page, which it shows after "Your week" when
+ *  set sessions are wanted. */
+function withModes(r: Registry): Registry {
+  const mode = <D>(p: Page<D>): Page<D> =>
+    QUICK_ONLY.has(p.key) || BOTH.has(p.key)
+      ? p
+      : p.key === 'cardio-set'
+        ? { ...p, when: (d, x) => (x.quick ? F.quickSetPage(d as F.ExDraft) : p.when(d, x)) }
+        : full(p);
+  return {
+    exercise: r.exercise.map(mode),
+    diet: r.diet.map(mode),
+    study: r.study.map(mode),
+    planner: r.planner.map(mode),
+  };
+}
+const PAGES: Registry = withModes(PAGES0);
 type AnyPage = Page<F.ExDraft & F.DietDraft & F.StudyDraft & F.WeekDraft>;
 /** Every page an area has, shown or not, in order. */
 export const registryOf = (area: SetupArea): readonly AnyPage[] => PAGES[area] as readonly AnyPage[];

@@ -14,7 +14,7 @@ import {
   setupFlow,
   closeSettings,
 } from './shell.ts';
-import { addSubject, exerciseSessions, logFood, pickBorn, pickOption, pickSplit, pickTicks, pickTime } from './pick.ts';
+import { addSubject, pickBorn, pickOption, pickTicks } from './pick.ts';
 
 /** Track macros meal by meal (18 Dec): the meals list with Add food on the hero. */
 function withMacroBy(backup: string, macros: boolean): string {
@@ -450,115 +450,63 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
   await page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
   await pickBorn(page, 'March', 1996);
   await fits('About you');
-  await page.getByRole('button', { name: /And a photo, for Friends/ }).click();
-  await expect(page.locator('#sheet #fr-handle')).toBeVisible();
-  await fits('For Friends');
-  await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
+  for (const a of ['Exercise', 'Nutrition', 'Study'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
   await fits('What should Slancio plan?');
-  await page.getByRole('button', { name: 'Create my plan' }).click();
-  // ...each screen of the set-up flow (15 Dec), with every part it can show open...
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  // ...each screen of the slim first run (23 Dec), with every part it can show open...
   const pick = (g: string, n: string) =>
     page.getByRole('radiogroup', { name: g }).getByRole('radio', { name: n, exact: true }).click();
-  // Exercise a page a question (onboarding redesign, 20 Dec): each page measured.
-  const gymPage =
-    (key: string, q: string, name: string): (() => Promise<void>) =>
-    async () => {
-      await fits(key);
-      await pickOption(page, q, name);
-    };
   await setupFlow(page, {
     on: {
-      'ex-what': async () => {
-        const what = page.getByRole('group', { name: 'What do you want to plan?' });
-        await what.getByRole('button', { name: 'Gym' }).click();
-        await what.getByRole('button', { name: 'Cardio' }).click();
-        await fits('Exercise');
-      },
-      'gym-where': gymPage('gym-where', 'Where do you train?', 'Gym'),
-      'gym-equip': gymPage('gym-equip', 'What does your gym have?', 'Mix'),
-      'gym-level': gymPage('gym-level', 'How much lifting have you done?', 'Some'),
-      'gym-aim': gymPage('gym-aim', 'What’s your aim?', 'General fitness'),
-      'gym-lifts': gymPage('gym-lifts', 'How many workouts a week?', '3'),
-      'gym-split': async () => {
-        await fits('gym-split');
-        await pickSplit(page, 'suggested');
-      },
-      'gym-days': async () => {
-        await pickTime(page, 'What time do you usually go?', '18:00');
-        await fits('gym-days');
-      },
-      // Cardio's pages (20 Dec), each measured.
-      'cardio-acts': async () => {
+      'ex-training': async () => {
+        await pick('Where', 'Gym');
+        await pickOption(page, 'Lifting so far', 'Back after 3 months or more');
+        await pickOption(page, 'Main aim', 'Help with a sport');
         await page
-          .getByRole('group', { name: 'What cardio do you do, or want to do?' })
-          .getByRole('button', { name: 'Cycle' })
+          .getByRole('group', { name: 'Which sport?' })
+          .getByRole('button', { name: /^Racket sport/ })
           .click();
-        await fits('cardio-acts');
+        await fits('Your training');
       },
-      'cardio-set': async () => {
-        await fits('cardio-set');
-        await pickOption(page, 'Do you have sessions on set days?', 'No');
-      },
-      'cardio-way': async () => {
-        await fits('cardio-way');
-        await pickOption(page, 'Shall Slancio suggest your week?', 'Suggest sessions');
-      },
-      'cardio-days': async () => {
+      'ex-week': async () => {
+        const days = page.getByRole('group', { name: 'Days you could train', exact: true });
+        for (const d of ['Monday', 'Tuesday', 'Thursday', 'Friday', 'Saturday'])
+          await days.getByRole('button', { name: d }).click();
+        const likes = page.getByRole('group', { name: 'Cardio you like (optional)' });
+        for (const c of ['Run', 'Cycle', 'Swim', 'Row']) await likes.getByRole('button', { name: c }).click();
+        // Run picked: the running question and its follow-up, open, measured.
+        const runQ = 'How long can you run without stopping, at a pace where you could chat?';
+        await page.getByRole('group', { name: runQ }).getByRole('button', { name: '30 minutes or more' }).click();
         await page
-          .getByRole('group', { name: 'Sessions a week', exact: true })
-          .getByRole('button', { name: '2' })
+          .getByRole('group', { name: 'Running regularly for' })
+          .getByRole('button', { name: '3–12 months' })
           .click();
-        await page.getByRole('group', { name: 'A ride, usually' }).getByRole('button', { name: '45 min' }).click();
-        await fits('cardio-days');
+        await fits('Your week');
       },
-      'cardio-week': async () => fits('cardio-week'),
-      // Nutrition and the calculator's pages (20 Dec), each measured.
-      'diet-main': async () => {
-        await pick('What do you eat?', 'Pescatarian');
+      'food-what': async () => {
+        await pick('Diet', 'Pescatarian');
         await pickTicks(page, 'Allergies', ['None']);
-        await logFood(page, 'Track macros');
-        await pick('A daily goal for calories and protein', 'Work them out for me');
-        await fits('Nutrition');
+        await fits('What you eat');
       },
-      'calc-body': async () => {
-        // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
-        await expect(page.getByLabel('Age')).toHaveCount(0);
-        await expect(page.getByRole('button', { name: /^Born / })).toHaveCount(0);
+      'food-targets': async () => {
         await page.getByLabel('Height (cm)').fill('170');
         await page.getByLabel('Weight (kg)').fill('70');
-        await fits('calc-body');
-      },
-      'calc-day': async () => {
-        await pick('Your day, mostly', 'Physical job');
-        await exerciseSessions(page, '5 or more');
-        await fits('calc-day');
-      },
-      'calc-aim': async () => {
-        await pick('Your aim', 'Build muscle');
-        await pick('How fast?', 'Slow');
-        await fits('calc-aim');
-      },
-      'calc-result': async () => {
-        await pick('Keep your height and weight so Slancio can update your targets as your weight changes?', 'Yes');
-        await pick('How often you weigh in', 'Once a week');
-        await fits('calc-result');
+        await pick('Day to day', 'Physical job');
+        await pick('Aim', 'Build muscle');
+        await fits('Your targets');
       },
       study: async () => {
         await addSubject(page, 'Professional Certificate', 'Day', 0, 45, { days: 'Weekdays' });
         await fits('Study');
       },
-      week: async () => {
-        await pickTime(page, 'Wake up', '07:00');
-        await pickTime(page, 'Go to bed', '23:00');
-        await pick('Do you work set hours?', 'Yes');
-        await fits('Your week');
-        await pick('Do you work set hours?', 'No');
-      },
     },
+    until: 'Your first week',
   });
+  await fits('Your first week');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.locator('#tabs')).toBeVisible();
   // ...and a set-up card, for an area switched off and on again later.
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();

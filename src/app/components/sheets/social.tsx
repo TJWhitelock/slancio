@@ -2,7 +2,7 @@
 // Friends' settings (What I share, your handle, the people you've blocked), "What I share" (stage 2: what your
 // approved followers see of your week), the "···" of someone you follow or who follows you (Unfollow; Remove or
 // Block), and the sheets of the feed (who gave kudos; a comment's and your own post's "···").
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import {
   handleProblem,
   SHARE_DEFAULTS,
@@ -12,7 +12,11 @@ import {
   typedHandle,
 } from '../../../shared/social.ts';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
-import { fullName } from '../../lib/areas.ts';
+import { fullName, initialOf } from '../../lib/areas.ts';
+import { cfg } from '../../lib/docs.ts';
+import { suggestHandle } from '../../lib/firstrun.ts';
+import { Preview, statusOf, useHandleCheck } from '../ProfileParts.tsx';
+import { Camera } from '../icons.tsx';
 import { publishNow } from '../../lib/sharecard.ts';
 import {
   blockedName,
@@ -35,20 +39,34 @@ import { macrosOnDay } from '../../lib/dated.ts';
 import { today } from '../../../shared/model/dates.ts';
 import { SheetPage } from './frame.tsx';
 
-/** Choose (or change) your @handle and the name people see. The name starts as your Slancio name. */
+/**
+ * Your profile (owner, 23 Dec: moved out of set-up, mockup r8): the photo with a camera badge, the username checked as it
+ * is typed (suggested from your names the first time), and the name shown to friends. Opened the first time Friends
+ * opens, and from Friends settings. The photo is saved once the profile is.
+ */
 export function SocialHandleSheet(): ReactNode {
   const me = social.me,
-    [handle, setHandle] = useState(me?.handle ?? ''),
+    c = cfg(),
     // The name given in About you, which can't be changed (owner, 16 Dec), as Settings shows it and as Friends keeps it
     // (40 characters). A plan from before About you asked it, or a name Friends can't use, types one here as before.
     given = socialName(fullName(undefined, me?.name)) ?? '',
+    [handle, setHandle] = useState(me?.handle ?? suggestHandle(c.settings.name ?? '', c.settings.lastName ?? '')),
+    [edited, setEdited] = useState(!!me),
     [name, setName] = useState(given || (me?.name ?? '')),
+    [pic, setPic] = useState<Blob | null>(null),
     [err, setErr] = useState<{ at: 'handle' | 'name'; msg: string } | null>(null),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    // Checked while typing, but not your own username as it is; a suggestion that is taken moves on (robin_kerr2).
+    check = useHandleCheck(handle, !!handle && handle !== me?.handle, !edited, setHandle),
+    typed = handle ? handleProblem(handle) : null;
+  const dropPic = useCallback(() => {
+    setPic(null);
+    toast('That photo can’t be used. Try another.');
+  }, []);
   const save = (): void => {
     const h = typedHandle(handle),
       n = name.trim();
-    const bad = handleProblem(h);
+    const bad = !h ? 'Choose a username' : (handleProblem(h) ?? (check === 'taken' ? 'That username is taken' : null));
     const wrong: { at: 'handle' | 'name'; msg: string } | null = bad
       ? { at: 'handle', msg: bad }
       : !n
@@ -61,53 +79,103 @@ export function SocialHandleSheet(): ReactNode {
       return;
     }
     setBusy(true);
-    void saveProfile(h, n).then((r) => {
-      setBusy(false);
+    const same = !!me && me.handle === h && me.name === n;
+    void (same ? Promise.resolve(true as const) : saveProfile(h, n)).then(async (r) => {
       if (r === true) {
+        // The photo, once there is a profile: one that can't be used or saved never stops the profile.
+        // The photo, once there is a profile. Not saved (or not usable): said, with the profile saved all the same.
+        let picDone: true | string = true;
+        if (pic) {
+          const img = await makePic(pic);
+          picDone = img ? await savePic(img) : 'That photo can’t be used. Try another.';
+        }
+        setBusy(false);
         closeSheet();
-        say(me ? 'Saved' : `You're @${h}`);
-      } else if (r === 'That username is taken' || r === 'That username can’t be used')
-        setErr({ at: 'handle', msg: r });
+        if (picDone !== true) toast(`${me ? 'Saved' : `You're @${h}`}. The photo wasn’t saved: ${picDone}`);
+        else say(me ? 'Saved' : `You're @${h}`);
+        return;
+      }
+      setBusy(false);
+      if (r === 'That username is taken' || r === 'That username can’t be used') setErr({ at: 'handle', msg: r });
       else if (r === 'Enter a name without @') setErr({ at: 'name', msg: r });
       else toast(r);
     });
   };
   const hErr = err?.at === 'handle' ? err.msg : '',
-    nErr = err?.at === 'name' ? err.msg : '';
+    nErr = err?.at === 'name' ? err.msg : '',
+    hBad = !!hErr || !!typed || check === 'taken',
+    status = hErr || statusOf(typed, check);
   return (
-    <SheetPage title={me ? 'Your username' : 'Choose your username'} save={{ l: 'Save', on: save, off: busy }}>
-      <label className="f">
-        Username
+    <SheetPage title="Your profile" save={{ l: 'Save', on: save, off: busy }}>
+      {/* The photo and its words are one label: a tap on either opens the picker. */}
+      <label className="profpic">
+        <span className="profav">
+          {pic ? (
+            <span className="av big" aria-hidden="true">
+              {initialOf(given || name, '')}
+              <Preview file={pic} failed={dropPic} />
+            </span>
+          ) : (
+            <Face
+              name={given || name || handle}
+              {...(me ? { handle: me.handle } : {})}
+              {...(me?.pic ? { pic: me.pic } : {})}
+              size="big"
+            />
+          )}
+          <span className="cam" aria-hidden="true">
+            <Camera />
+          </span>
+        </span>
+        <span className="textbtn">{pic || me?.pic ? 'Change photo' : 'Add a photo'}</span>
+        <input
+          type="file"
+          accept="image/*"
+          onChange={(e) => {
+            const f = e.currentTarget.files?.[0];
+            e.currentTarget.value = '';
+            if (f) setPic(f);
+          }}
+        />
+      </label>
+      <div className="f uname">
+        <label htmlFor="sh-handle">Username</label>
         <span className="athandle">
           <span aria-hidden="true">@</span>
           <input
+            id="sh-handle"
             type="text"
             value={handle}
             maxLength={25}
             autoComplete="username"
             autoCapitalize="none"
+            autoCorrect="off"
             spellCheck={false}
-            aria-invalid={hErr ? true : undefined}
-            aria-describedby={hErr ? 'sh-herr' : undefined}
+            aria-invalid={hBad ? true : undefined}
+            aria-describedby="sh-herr"
             onChange={(e) => {
+              setEdited(true);
               setHandle(typedHandle(e.target.value));
               if (err?.at === 'handle') setErr(null);
             }}
           />
         </span>
-      </label>
-      {hErr ? (
-        <p className="err" id="sh-herr" role="alert">
-          {hErr}
-        </p>
-      ) : null}
+        {/* What Save found wrong is an alert; the check as it is typed is quiet, and only a taken one is read out. */}
+        <small id="sh-herr" className={hBad ? 'err' : check === 'free' ? 'ok' : ''} role={hErr ? 'alert' : undefined}>
+          {status || 'How friends find you. You can change it.'}
+        </small>
+        <span className="sr" role="status">
+          {!hErr && check === 'taken' ? 'That username is taken' : ''}
+        </span>
+      </div>
       {given ? (
-        <p className="m0">
-          <small>Shown as</small> <b>{given}</b>
-        </p>
+        <div className="f">
+          <span className="flab">Name shown to friends</span>
+          <b>{given}</b>
+        </div>
       ) : (
         <label className="f">
-          Display name
+          Name shown to friends
           <input
             type="text"
             value={name}

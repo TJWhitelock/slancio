@@ -100,7 +100,7 @@ describe('C1: Experience', () => {
   it('"Back after 3 months or more" in set-up and in Settings', async () => {
     await fresh();
     expect(exercise(gymDraft({ place: 'gym', level: 'back' }), 'gym-level')).toContain(
-      'How much lifting have you done? New Back after 3 months or more',
+      'How much lifting have you done? New Never lifted, or only a little Back after 3 months or more',
     );
     const s = text('TrainerQuestions', { a: cleanAnswers({ days: 3 }), set: () => {} });
     expect(s).toContain('Back after 3 months or more');
@@ -109,7 +109,7 @@ describe('C1: Experience', () => {
   it('"Gentler start at 65 and over" under the row only for someone 65 or over', async () => {
     await fresh(`${year - 70}-01`);
     expect(exercise(gymDraft({ place: 'gym', level: 'some' }), 'gym-level')).toContain(
-      'Lots Gentler start at 65 and over',
+      'Lots A year or more, and you know the main lifts Gentler start at 65 and over',
     );
     await fresh(`${year - 40}-01`);
     expect(exercise(gymDraft({ place: 'gym', level: 'some' }), 'gym-level')).not.toContain('Gentler start');
