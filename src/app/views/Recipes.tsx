@@ -232,14 +232,19 @@ export function RecipesPage(): ReactNode {
         if (stop.signal.aborted) return;
         shownFor.current = key;
         keepList(key, r);
-        // A new meal: the cuisines and the dish picked that it has none of go, quietly (with no words searched for).
+        // A new meal: the cuisines and the dish picked that it has none of go, quietly (with no words searched for),
+        // before this answer is drawn: the list for what is left is asked for at once, and "No recipes match." for
+        // the ones dropped never shows in between.
         const asked = (JSON.parse(key) as typeof body).filters.meal;
         if (r.k === 'ok' && asked !== answeredMeal.current) {
           answeredMeal.current = asked;
           const was = listFilters(),
             c = listQuery().trim() ? null : pruneCuisines(was, r.a.cuisines),
             next = listQuery().trim() ? null : (pruneFamily(c ?? was, r.a.families) ?? c);
-          if (next) setListFilters(next);
+          if (next) {
+            setListFilters(next);
+            return;
+          }
         }
         // "Another snack" (PR 8): a meal whose recipes are all at their largest size is remembered on this phone. It
         // looks at the first 50, as before the list came 20 at a time: when this page can't settle it, it asks for them

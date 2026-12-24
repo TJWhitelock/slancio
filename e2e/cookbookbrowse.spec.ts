@@ -409,3 +409,43 @@ test('a dish picked and nothing left under the filters: All without a count, the
   await expect(page.locator('#app').getByText('No recipes match.')).toBeVisible();
   await page.context().close();
 });
+
+test('a new meal without the dish picked: the dish goes before its list is drawn, with no "No recipes match." between', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, { user: 'brflash@example.com' });
+  // Dinner has curry and pasta; lunch has pasta only, and its whole list is slow to come.
+  await dishStandIn(page, (b) =>
+    b.filters.meal === 'lunch'
+      ? b.filters.family === 'curry'
+        ? { n: 0, families: [{ family: 'pasta', n: 12 }] }
+        : { n: 12, families: [{ family: 'pasta', n: 12 }], wait: 1000 }
+      : {
+          n: b.filters.family === 'curry' ? 30 : 45,
+          families: [
+            { family: 'curry', n: 30 },
+            { family: 'pasta', n: 15 },
+          ],
+        },
+  );
+  await toRecipes(page);
+  await dish(page).getByRole('radio', { name: 'Curry and dal 30' }).click();
+  await expect(heading(page)).toHaveText('30 recipes · sized for you');
+  // Whether "No recipes match." is ever drawn from here on.
+  await page.evaluate(() => {
+    const w = window as unknown as { sawNone: boolean };
+    w.sawNone = false;
+    const app = document.querySelector('#app') as HTMLElement;
+    new MutationObserver(() => {
+      if (app.textContent?.includes('No recipes match.')) w.sawNone = true;
+    }).observe(app, { subtree: true, childList: true, characterData: true });
+  });
+  await page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Lunch' }).click();
+  await expect(heading(page)).toHaveText('12 recipes · sized for you');
+  await expect(rows(page).first()).toContainText('Made-up lunch dish 1');
+  await expect(dish(page).getByRole('radio', { name: 'All 12' })).toHaveAttribute('aria-checked', 'true');
+  expect(await page.evaluate(() => (window as unknown as { sawNone: boolean }).sawNone)).toBe(false);
+  await page.context().close();
+});
