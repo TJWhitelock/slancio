@@ -19,8 +19,10 @@ import {
   sqlText,
   switchBack,
 } from '../../scripts/recipe-import.ts';
-import { checkExport, type ExportEntry } from '../../src/shared/recipes/exportcheck.ts';
-import { _resetRecipeTablesForTest } from '../../src/worker/recipesdb.ts';
+import { checkExport, type ExportEntry, MAX_RECIPES } from '../../src/shared/recipes/exportcheck.ts';
+import { slimSizes } from '../../src/shared/recipes/slim.ts';
+import { _resetRecipeTablesForTest, RECIPE_TABLES } from '../../src/worker/recipesdb.ts';
+import { loadDoc } from '../recipes/loadgen.ts';
 import { call, setUpServerTests, sqlite, token } from '../harness.ts';
 
 setUpServerTests();
@@ -31,8 +33,11 @@ type Doc = Record<string, unknown> & {
 const FILE = join(import.meta.dirname, '..', 'recipes', 'export', 'made-up-export.json');
 const fresh = (): Doc => ({ ...JSON.parse(readFileSync(FILE, 'utf8')), cofid_sha256: 'ab'.repeat(32) });
 const N = fresh().recipes.length;
-/** How many a search lists with Moderate protein off: every recipe but the moderate ones (no protein floor). */
-const LISTED = fresh().recipes.filter((e) => e.row.protein_floor_g !== 0).length;
+/** How many a search lists with Moderate protein off: every recipe but the moderate ones (no protein floor and no
+ *  pre-training band). */
+const LISTED = fresh().recipes.filter((e) => e.row.protein_floor_g !== 0 || e.row.fuel !== null);
+/** The dinners among them: a search is for one meal. */
+const LISTED_DINNERS = LISTED.filter((e) => e.row.meal === 'dinner').length;
 
 /** Runs literal SQL on the test database, as the D1 HTTP API does on the real one. Records each statement. */
 const ran: string[] = [];
@@ -70,6 +75,8 @@ const ok = async (doc: unknown = fresh()) => {
   if (!r.ok) throw new Error(r.problems.join('\n'));
   return r;
 };
+// The made-up export is from tool 14, so its recipes carry their "Also leave out" tags, and two are for before training:
+// the status says both.
 const appStatus = async () => JSON.parse((await call('/api/recipes/status', { jwt: alex })).text);
 
 describe('import', () => {
@@ -87,7 +94,7 @@ describe('import', () => {
     // The UPDATE comes after every recipe is written.
     const flip = ran.findIndex((s) => s.startsWith('UPDATE recipe_live'));
     expect(flip).toBeGreaterThan(ran.lastIndexOf(inserts.at(-1) as string));
-    expect(await appStatus()).toEqual({ live: true, import_id: r.id });
+    expect(await appStatus()).toEqual({ live: true, import_id: r.id, tags: true, fuel: true });
   });
 
   it('stores sizes_nofloor with each recipe when the export has it, and NULL when it does not', async () => {
@@ -117,7 +124,7 @@ describe('import', () => {
             await call('/api/recipes/search', {
               method: 'POST',
               jwt: alex,
-              body: JSON.stringify({ diet: 'any', allergens: [] }),
+              body: JSON.stringify({ diet: 'any', allergens: [], filters: { meal: 'dinner' } }),
             })
           ).text,
         );
@@ -127,8 +134,8 @@ describe('import', () => {
     };
     const r = await importRecipes(watching, fresh(), { now: next() });
     if (!r.ok) throw new Error('refused');
-    expect(new Set(seen)).toEqual(new Set([`${first.id}:${LISTED}`]));
-    expect(await appStatus()).toEqual({ live: true, import_id: r.id });
+    expect(new Set(seen)).toEqual(new Set([`${first.id}:${LISTED_DINNERS}`]));
+    expect(await appStatus()).toEqual({ live: true, import_id: r.id, tags: true, fuel: true });
   });
 
   it('keeps the last two imports and removes older ones, with their recipes', async () => {
@@ -151,7 +158,7 @@ describe('import', () => {
     const back = await switchBack(exec);
     expect(back).toMatchObject({ ok: true, from: b.id, to: solo.id });
     expect(live()).toBe(solo.id);
-    expect(await appStatus()).toEqual({ live: true, import_id: solo.id });
+    expect(await appStatus()).toEqual({ live: true, import_id: solo.id, tags: true, fuel: true });
     // Both are still kept: switching back again goes forward to the newer one.
     expect(imports()).toEqual([solo.id, b.id]);
     // The next import keeps itself and the one that was live (the earlier), and drops the one switched away from.
@@ -199,7 +206,7 @@ describe('import', () => {
     expect(live()).toBe(good.id);
     expect(imports()).toEqual([good.id]);
     expect(countRows()).toBe(N);
-    expect(await appStatus()).toEqual({ live: true, import_id: good.id });
+    expect(await appStatus()).toEqual({ live: true, import_id: good.id, tags: true, fuel: true });
   });
 
   it("removes a stopped import's leftovers on the next run", async () => {
@@ -267,11 +274,46 @@ describe('quoting', () => {
         await call('/api/recipes/search', {
           method: 'POST',
           jwt: alex,
-          body: JSON.stringify({ diet: 'any', allergens: [], q: "kim's “quoted”" }),
+          body: JSON.stringify({ diet: 'any', allergens: [], q: "kim's “quoted”", filters: { meal: 'dinner' } }),
         })
       ).text,
     );
     expect(found.rows.map((r: { name: string }) => r.name)).toEqual([name]);
+  });
+  it("writes each recipe's slim sizes beside its full sizes, in the same one statement", async () => {
+    const r = await ok();
+    const c = checkExport(fresh());
+    if (!c.ok) throw new Error('bad fixture');
+    const got = sqlite.prepare('SELECT code, slim, slim_nofloor FROM recipes WHERE import_id = ?').all(r.id) as {
+      code: string;
+      slim: string;
+      slim_nofloor: string | null;
+    }[];
+    expect(got).toHaveLength(N);
+    for (const e of c.recipes) {
+      const row = got.find((x) => x.code === e.code);
+      expect(JSON.parse(row?.slim ?? 'null')).toEqual(JSON.parse(JSON.stringify(slimSizes(e.sizes))));
+      expect(row?.slim_nofloor ? JSON.parse(row.slim_nofloor) : null).toEqual(
+        e.sizes_nofloor ? JSON.parse(JSON.stringify(slimSizes(e.sizes_nofloor))) : null,
+      );
+    }
+    expect(ran.filter((q) => q.startsWith('INSERT INTO recipes ')).length).toBe(N);
+  });
+  it('adds the slim columns to a recipes table made before them, and the import goes live', async () => {
+    await ok();
+    sqlite.exec(`CREATE TABLE recipes_old AS SELECT import_id, code, meal, diet, name, summary, body, sizes, sizes_nofloor FROM recipes;
+      DROP TABLE recipes; ALTER TABLE recipes_old RENAME TO recipes;`);
+    try {
+      const r = await ok();
+      expect(live()).toBe(r.id);
+      const cols = (sqlite.prepare('PRAGMA table_info(recipes)').all() as { name: string }[]).map((x) => x.name);
+      expect(cols).toEqual(expect.arrayContaining(['slim', 'slim_nofloor']));
+      // Run again with the columns there: nothing to add.
+      expect((await ok()).ok).toBe(true);
+    } finally {
+      sqlite.exec('DROP TABLE recipes');
+      for (const q of RECIPE_TABLES) sqlite.exec(q);
+    }
   });
   it('refuses a recipe whose statement would be over 100 KB', () => {
     const c = checkExport(fresh());
@@ -339,10 +381,24 @@ describe('the command', () => {
     writeFileSync(bad, '{not json');
     expect(await main(['--check', bad], {}, io)).toBe(1);
   });
+  it('takes 1,000 recipes in one file well within the size limit, written compact as the kitchen writes it', async () => {
+    const doc = loadDoc(1000),
+      text = JSON.stringify(doc),
+      bytes = Buffer.byteLength(text);
+    expect(FILE_MAX_BYTES).toBe(64 * 1024 * 1024);
+    expect(bytes).toBeLessThan(FILE_MAX_BYTES);
+    // Room for the most recipes an import takes at the kitchen's measured size: 3,947,511 bytes for its 161 recipes
+    // written compact with every tool 14 field (about 24.5 KB each), so the file limit never binds before the count.
+    expect(Math.ceil((3_947_511 / 161) * MAX_RECIPES)).toBeLessThan(FILE_MAX_BYTES);
+    const file = join(dir, 'thousand.json');
+    writeFileSync(file, text);
+    expect(await main(['--check', file], {}, io)).toBe(0);
+    expect(out.join('\n')).toContain('Checked: 1000 recipes');
+  }, 60_000);
   it('refuses a file over the size limit, and a file that is not there, before reading it as JSON', async () => {
     const big = join(dir, 'big.json');
     writeFileSync(big, '');
-    truncateSync(big, FILE_MAX_BYTES + 1); // sparse: no real 32 MB written
+    truncateSync(big, FILE_MAX_BYTES + 1); // sparse: no real 64 MB written
     expect(await main(['--check', big], {}, io)).toBe(1);
     expect(out.join('\n')).toContain(`over ${FILE_MAX_BYTES} bytes`);
     out.length = 0;

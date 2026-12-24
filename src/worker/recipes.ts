@@ -3,32 +3,47 @@
 // the same statement, so an import going live in between never mixes two imports in one answer.
 //
 //   GET  /api/recipes/status   { live, import_id }: the app shows the Recipes row only once an import is live; with
-//        tags: true once the live import's recipes carry their "Also leave out" tags (the ticks are offered from then).
+//        tags: true once the live import's recipes carry their "Also leave out" tags (the ticks are offered from then),
+//        and fuel: true once one of them is for before training (the Before training filter is offered from then).
 //   POST /api/recipes/search   a JSON body (so the search text is never in an address or a log), at most 4 KB:
-//        diet and allergens (required, always on), the meal's aim, its salt and saturated-fat caps (the app works them
-//        out from the Meal preferences switches), whether Moderate protein is on and its share, Lower saturated
-//        fat, words to look for (each in the name or an ingredient's name, in any order), and the filters (Diet among
-//        them narrows within the diet always on, and what it leaves out is counted as a filter). Each recipe gets the size nearest the aim within the caps (the
-//        shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to 50 recipes, how many
-//        matched, and how many diet, allergies, the caps and the filters left out.
+//        diet and allergens (required, always on), the meal (required, filters.meal: one meal's list at a time), the
+//        meal's aim, its salt and saturated-fat caps (the app works them out from the Meal preferences switches),
+//        whether Moderate protein is on and its share, Lower saturated fat, words to look for (each in the name or an ingredient's name, in any order), and the filters (Diet among
+//        them narrows within the diet always on, and what it leaves out is counted as a filter; cuisines, family and
+//        Before training, fuel: true, from tool version 14's browsing fields). Each recipe gets the size nearest the
+//        aim within the caps (the shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to
+//        50 recipes (with `offset`, a page of 20 from it; `limit` asks for up to 50), how many matched, how many diet,
+//        allergies, the caps and the filters left out, and the cuisines with a recipe under everything else asked (all
+//        but the cuisines picked), for the Filters sheet to offer; the dish families likewise (all but the family
+//        picked), each with how many recipes it has, biggest first, for the list's Dish row (24 Dec); and whether the
+//        recipes opened on the phone (`seen`) moved any recipe of this list later (`unopened_first`); and which order
+//        the list is in (`order`: the live import and the week), so the app notices a later page from another.
+//        Among near-equal fits (rules.ts rank), recipes not in `seen` (codes opened on the phone, at most 50) come
+//        first, then the signed-in person's own order, the same all week and new each Monday in London, so the same
+//        few codes don't always lead (23 Dec).
 //        "Also leave out" (leaveOut: pork, beef, alcohol, allium; 23 Dec) leaves out a recipe whose tags name a tick,
 //        and one with no tags while any tick is on; counted with allergies. None ticked: nothing changes.
 //        With Moderate protein the sizes are the ones with no protein floor (sizes_nofloor), when the import has them.
+//        The sizes are read cut down to what the search needs (slim, slim_nofloor: src/shared/recipes/slim.ts), with
+//        the search row in the one query; a recipe written before them (an older import) has its full sizes read.
 //        Moderate-protein recipes (the kitchen exports them with no protein floor: protein_floor_g 0 in the search row)
-//        are looked at only with Moderate protein on, and then they are the only snacks (owner, 22 Dec 2026).
+//        are looked at only with Moderate protein on, and then they are the only snacks (owner, 22 Dec 2026), with the
+//        pre-training ones: a recipe with a fuel band is listed whichever way the switch is (owner, 23 Dec 2026).
 //   GET  /api/recipes/<code>   the recipe page's body, its sizes and sizes_nofloor (null when none), with the import id.
 //        Any live recipe, moderate or not: a recipe logged before still opens with Moderate protein off.
 // All behind Cloudflare Access like every /api route (index.ts); the search only from this site (api.ts checkWrite).
 // Every query binds its values, and the word search escapes LIKE's wildcards.
 import { LEAVE_OUT, type LeaveOut, leaveOutAllows } from '../shared/model/leaveout.ts';
 import { ALLERGENS, type Allergen, type Diet } from '../shared/model/prefs.ts';
+import { wkStart } from '../shared/model/dates.ts';
 import { cleanId } from '../shared/model/validate.ts';
-import { CODE_MAX } from '../shared/recipes/exportcheck.ts';
+import { CODE_MAX, MAX_RECIPES } from '../shared/recipes/exportcheck.ts';
 import {
   type Caps,
   DIET_ALLOWS,
   DIET_FILTERS,
   dietAllows,
+  fuelAim,
   EQUIPMENT_ALLOWED,
   type Filters,
   type FoodSwitches,
@@ -44,17 +59,24 @@ import {
   SALT_SIZE_MAX_CG,
   sizeMatches,
 } from '../shared/recipes/rules.ts';
+import { CUISINE_KEYS, type Cuisine, type Family, FAMILY_KEYS } from '../shared/recipes/browse.ts';
+import { fromSlim, isSlim } from '../shared/recipes/slim.ts';
 import { MEALS, NUTRIENTS, type RecipeRow, type Sizes } from '../shared/recipes/types.ts';
 import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse } from './api.ts';
 import { json } from './headers.ts';
+import { localNow } from './push.ts';
 import { ensureRecipeTables } from './recipesdb.ts';
 
 /** The largest search body. */
 export const SEARCH_MAX_BYTES = 4096;
-/** The most recipes one search returns. */
+/** The most recipes one search returns with no offset (the list as it is now). */
 export const SEARCH_ROWS = 50;
+/** One page, with an offset (paging, 23 Dec). */
+export const PAGE_ROWS = 20;
 /** The longest name search. */
 export const Q_MAX = 60;
+/** The most codes of recipes opened on the phone a search takes (`seen`). */
+export const SEEN_MAX = 50;
 /** How many codes go in one IN (...) list: D1 allows 100 bound values a statement. */
 const CHUNK = 90;
 
@@ -86,6 +108,12 @@ export interface Search {
   filters: Filters;
   /** "Also leave out" ticks (none: nothing changes). */
   leaveOut: LeaveOut[];
+  /** Codes of recipes opened on the phone: after the rest of their band in the ranking. */
+  seen: string[];
+  /** Where the page starts: null for the first SEARCH_ROWS, as before paging. */
+  offset: number | null;
+  /** How many to return, at most SEARCH_ROWS: null for SEARCH_ROWS with no offset, else PAGE_ROWS. */
+  limit: number | null;
 }
 
 const SEARCH_KEYS = [
@@ -99,8 +127,11 @@ const SEARCH_KEYS = [
   'moderateDg',
   'filters',
   'leaveOut',
+  'seen',
+  'offset',
+  'limit',
 ];
-const FILTER_KEYS = ['meal', 'readyIn', 'nutrients', 'equipment', 'keeps', 'diet'];
+const FILTER_KEYS = ['meal', 'readyIn', 'nutrients', 'equipment', 'keeps', 'diet', 'cuisines', 'family', 'fuel'];
 const DIETS = Object.keys(DIET_ALLOWS) as Diet[];
 
 function parseAim(v: unknown): MealAim | null {
@@ -135,14 +166,10 @@ function parseNutrient(v: unknown): NutrientFilter | null {
   return f.atLeast === undefined && f.atMost === undefined ? null : f;
 }
 
+/** The filters, with the meal always: one meal's list at a time, as the app asks, so no search reads every recipe. */
 function parseFilters(v: unknown): Filters | null {
-  if (v === undefined) return {};
-  if (!isObj(v) || !onlyKeys(v, FILTER_KEYS)) return null;
-  const f: Filters = {};
-  if (own(v, 'meal')) {
-    if (!inList(v.meal, MEALS)) return null;
-    f.meal = v.meal;
-  }
+  if (!isObj(v) || !onlyKeys(v, FILTER_KEYS) || !inList(v.meal, MEALS)) return null;
+  const f: Filters = { meal: v.meal };
   if (own(v, 'readyIn')) {
     if (!(READY_IN as readonly unknown[]).includes(v.readyIn)) return null;
     f.readyIn = v.readyIn as number;
@@ -158,6 +185,18 @@ function parseFilters(v: unknown): Filters | null {
   if (own(v, 'diet')) {
     if (!inList(v.diet, DIET_FILTERS)) return null;
     f.diet = v.diet;
+  }
+  if (own(v, 'cuisines')) {
+    if (!setOf(v.cuisines, CUISINE_KEYS)) return null;
+    f.cuisines = v.cuisines;
+  }
+  if (own(v, 'family')) {
+    if (!inList(v.family, FAMILY_KEYS)) return null;
+    f.family = v.family;
+  }
+  if (own(v, 'fuel')) {
+    if (typeof v.fuel !== 'boolean') return null;
+    if (v.fuel) f.fuel = true;
   }
   if (own(v, 'nutrients')) {
     if (!Array.isArray(v.nutrients) || v.nutrients.length > NUTRIENTS.length) return null;
@@ -187,6 +226,16 @@ export function parseSearch(v: unknown): Search | null {
   const m = v.moderateDg;
   if (!(m === undefined || m === null || isInt(m, 1, 5000))) return null;
   if (own(v, 'leaveOut') && !setOf(v.leaveOut, LEAVE_OUT)) return null;
+  const seen = own(v, 'seen') ? v.seen : [];
+  if (
+    !Array.isArray(seen) ||
+    seen.length > SEEN_MAX ||
+    new Set(seen).size !== seen.length ||
+    !seen.every((c) => typeof c === 'string' && c.length <= CODE_MAX && cleanId(c) !== null)
+  )
+    return null;
+  if (own(v, 'offset') && !isInt(v.offset, 0, MAX_RECIPES)) return null;
+  if (own(v, 'limit') && !isInt(v.limit, 1, SEARCH_ROWS)) return null;
   return {
     diet: v.diet,
     allergens: v.allergens,
@@ -198,6 +247,9 @@ export function parseSearch(v: unknown): Search | null {
     moderateDg: typeof m === 'number' ? m : null,
     filters,
     leaveOut: own(v, 'leaveOut') ? (v.leaveOut as LeaveOut[]) : [],
+    seen: seen as string[],
+    offset: own(v, 'offset') ? (v.offset as number) : null,
+    limit: own(v, 'limit') ? (v.limit as number) : null,
   };
 }
 
@@ -231,6 +283,17 @@ const LIVE = 'JOIN recipe_live l ON l.one = 1 AND r.import_id = l.import_id';
  *  whole search (json_extract throws on it; CASE reads it only when valid): it is skipped below, as any unreadable
  *  row is. */
 const MODERATE = "(CASE WHEN json_valid(r.summary) THEN json_extract(r.summary, '$.protein_floor_g') END) IS 0";
+/** A pre-training recipe: a fuel band in its search row (tool version 14). It is listed by its band, never as a
+ *  moderate-protein or high-protein recipe, so the Moderate protein switch neither hides it nor counts it, whatever
+ *  its protein floor (owner, 23 Dec 2026). */
+const FUEL = "(CASE WHEN json_valid(r.summary) THEN json_type(r.summary, '$.fuel') END) IS 'text'";
+
+/** Whose order near-equal fits take, and for which week: the signed-in person and this week's Monday in London (the
+ *  ISO week, where the app's days are), so the order holds all week, Back and new searches alike, and changes each
+ *  Monday. */
+export const rankSeed = (user: string, now: number = Date.now()): string => `${user}\n${rankWeek(now)}`;
+/** The Monday of this week in London: the person's own order of near-equal fits changes with it. */
+const rankWeek = (now: number): string => wkStart(localNow(new Date(now), 'Europe/London').date);
 
 async function liveId(db: Db): Promise<string | null> {
   return (
@@ -273,6 +336,8 @@ function listRow(row: RecipeRow, p: Picked, unknown: boolean, overModerate: bool
     // Which filtered figures are not known (an ingredient with no UK food data), for the list to say so.
     unknown_of: unknownOf,
     over_moderate: overModerate,
+    // A pre-training recipe: its band, and its carbohydrate for your portion (null when not known).
+    ...(row.fuel ? { fuel: row.fuel, carbs: s.nutrition.carbohydrate.value } : {}),
   };
 }
 
@@ -289,8 +354,11 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
 
   const left_out = { diet: 0, allergens: 0, caps: 0, filters: 0 };
   // The meal, the name and Moderate protein narrow what is looked at: what they leave out was never in this list, so
-  // it isn't counted. Moderate protein off: no moderate recipe. On: every moderate recipe, and no other snack.
-  const where: string[] = [s.moderate ? `(r.meal <> 'snack' OR ${MODERATE})` : `NOT (${MODERATE})`],
+  // it isn't counted. Moderate protein off: no moderate recipe. On: every moderate recipe, and no other snack. A
+  // pre-training recipe either way.
+  const where: string[] = [
+      s.moderate ? `(r.meal <> 'snack' OR ${MODERATE} OR ${FUEL})` : `(${FUEL} OR NOT (${MODERATE}))`,
+    ],
     values: unknown[] = [];
   if (s.filters.meal) {
     where.push('r.meal = ?');
@@ -307,10 +375,14 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     inDiet = `r.diet IN (${allowed.map(() => '?').join(', ')})`,
     // The diet first: the word search (which reads each ingredient list) only looks at what the diet test leaves.
     sql = (cond: string): string => `${LIVE} WHERE ${[cond, ...where].join(' AND ')}`;
+  // Each recipe's slim sizes come with its search row (slim.ts): a few hundred bytes, read only for what is left.
+  // With Moderate protein, the sizes with no floor; never for a pre-training recipe, which keeps its own sizes.
+  const slimCol =
+    s.moderateDg !== null ? `CASE WHEN ${FUEL} THEN r.slim ELSE COALESCE(r.slim_nofloor, r.slim) END` : 'r.slim';
   const { results } = await db
-    .prepare(`SELECT r.import_id, r.code, r.summary FROM recipes r ${sql(inDiet)}`)
+    .prepare(`SELECT r.import_id, r.code, r.summary, ${slimCol} AS slim FROM recipes r ${sql(inDiet)}`)
     .bind(...allowed, ...values)
-    .all<{ import_id: string; code: string; summary: string }>();
+    .all<{ import_id: string; code: string; summary: string; slim: string | null }>();
   const importId = results[0]?.import_id ?? (await liveId(db));
   if (importId === null) return { res: json(200, { live: false, import_id: null, rows: [], matched: 0, left_out }) };
   const outOfDiet = await db
@@ -319,25 +391,36 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     .first<{ n: number }>();
   left_out.diet = Number(outOfDiet?.n ?? 0);
 
-  const rowFilters: Filters = { ...s.filters, meal: undefined };
-  const rows = new Map<string, RecipeRow>();
+  // Every filter but the cuisines and the family picked: a recipe they leave is sized, so the cuisines offered (the
+  // Filters sheet's Cuisine) and the families (the Dish row) are the ones with a recipe under everything else, and a
+  // tap on one never leads to "Show 0".
+  const rowFilters: Filters = { ...s.filters, meal: undefined, cuisines: undefined, family: undefined };
+  const cuisineOk = (row: RecipeRow): boolean => rowMatches(row, { cuisines: s.filters.cuisines });
+  const familyOk = (row: RecipeRow): boolean => rowMatches(row, { family: s.filters.family });
+  const rows = new Map<string, RecipeRow>(),
+    sizes = new Map<string, Sizes>(),
+    cuisines = new Set<Cuisine>(),
+    families = new Map<Family, number>();
   for (const r of results) {
     const row = parse<RecipeRow>(r.summary);
     if (!row) continue;
     if (!allowed.includes(row.diet)) left_out.diet++;
     else if (!dietAllows(row, s.diet, s.allergens) || !leaveOutAllows(row.tags, s.leaveOut)) left_out.allergens++;
     else if (!rowMatches(row, rowFilters)) left_out.filters++;
-    else rows.set(r.code, row);
+    else {
+      rows.set(r.code, row);
+      const sl = r.slim === null ? null : parse<unknown>(r.slim);
+      if (isSlim(sl)) sizes.set(r.code, fromSlim(sl));
+    }
   }
 
-  // Only the sizes of what is left, from the same import.
-  const codes = [...rows.keys()],
-    sizes = new Map<string, Sizes>();
+  // The full sizes only of what is left with no slim sizes (written before them), from the same import.
+  const codes = [...rows.keys()].filter((c) => !sizes.has(c));
   for (let i = 0; i < codes.length; i += CHUNK) {
     const part = codes.slice(i, i + CHUNK);
     const got = await db
       .prepare(
-        `SELECT code, ${s.moderateDg !== null ? 'COALESCE(sizes_nofloor, sizes)' : 'sizes'} AS sizes FROM recipes WHERE import_id = ? AND code IN (${part.map(() => '?').join(', ')})`,
+        `SELECT r.code, ${s.moderateDg !== null ? `CASE WHEN ${FUEL} THEN r.sizes ELSE COALESCE(r.sizes_nofloor, r.sizes) END` : 'r.sizes'} AS sizes FROM recipes r WHERE r.import_id = ? AND r.code IN (${part.map(() => '?').join(', ')})`,
       )
       .bind(importId, ...part)
       .all<{ code: string; sizes: string }>();
@@ -354,13 +437,22 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     if (!sz) continue;
     let picked: Picked | null;
     try {
-      picked = s.moderateDg !== null ? pickModerate(sz, s.moderateDg, s.caps) : pickSize(sz, s.aim, s.caps);
+      // A pre-training recipe by the meal's calories only (as written with calories off), whatever the protein mode.
+      picked = row.fuel
+        ? pickSize(sz, fuelAim(s.aim), s.caps)
+        : s.moderateDg !== null
+          ? pickModerate(sz, s.moderateDg, s.caps)
+          : pickSize(sz, s.aim, s.caps);
     } catch {
       // A size without the figure the aim is in: the recipe as written, within the caps.
       picked = pickSize(sz, { by: 'none' }, s.caps);
     }
+    // A recipe the cuisines or the family picked leave out counts with the filters, whatever else would leave it out.
+    const inCuisine = cuisineOk(row),
+      inFamily = familyOk(row);
     if (!picked) {
-      left_out.caps++;
+      if (inCuisine && inFamily) left_out.caps++;
+      else left_out.filters++;
       continue;
     }
     const v = sizeMatches(picked.size, s.filters.nutrients);
@@ -368,23 +460,54 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
       left_out.filters++;
       continue;
     }
+    if (inFamily && row.cuisine && CUISINE_KEYS.includes(row.cuisine)) cuisines.add(row.cuisine);
+    if (inCuisine && row.family && FAMILY_KEYS.includes(row.family))
+      families.set(row.family, (families.get(row.family) ?? 0) + 1);
+    if (!inCuisine || !inFamily) {
+      left_out.filters++;
+      continue;
+    }
     items.push({ row, picked, unknown: v === 'unknown' });
   }
-  const ranked = rank(items, s.aim, sw, s.moderateDg);
+  // Near-equal fits: what wasn't opened first, then this person's own order for this week (rules.ts rank).
+  const now = Date.now(),
+    fair = { seed: rankSeed(user, now), seen: new Set(s.seen) };
+  const ranked = rank(items, s.aim, sw, s.moderateDg, fair);
+  // Whether the codes opened moved any recipe of this list later (the list's foot says so only then).
+  const unopenedFirst =
+    items.some((x) => fair.seen.has(x.row.code)) &&
+    rank(items, s.aim, sw, s.moderateDg, { ...fair, seen: new Set<string>() }).some((x, i) => x !== ranked[i]);
+  const from = s.offset ?? 0;
   const out = ranked
-    .slice(0, SEARCH_ROWS)
+    .slice(from, from + (s.limit ?? (s.offset === null ? SEARCH_ROWS : PAGE_ROWS)))
     .map((x) =>
       listRow(
         x.row,
         x.picked,
         x.unknown,
-        s.moderateDg !== null && overModerateShare(x.picked, s.moderateDg),
+        s.moderateDg !== null && !x.row.fuel && overModerateShare(x.picked, s.moderateDg),
         x.unknown
           ? (s.filters.nutrients ?? []).filter((f) => sizeMatches(x.picked.size, [f]) === 'unknown').map((f) => f.key)
           : [],
       ),
     );
-  return { res: json(200, { live: true, import_id: importId, rows: out, matched: items.length, left_out }) };
+  return {
+    res: json(200, {
+      live: true,
+      import_id: importId,
+      // The order the list is in: a later page from another (a new import, or a new week) starts the list again.
+      order: `${importId} ${rankWeek(now)}`,
+      rows: out,
+      matched: items.length,
+      offset: from,
+      left_out,
+      cuisines: [...cuisines].sort(),
+      families: [...families]
+        .sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1))
+        .map(([family, n]) => ({ family, n })),
+      unopened_first: unopenedFirst,
+    }),
+  };
 }
 
 async function status(db: Db, user: string): Promise<ApiResult> {
@@ -400,7 +523,23 @@ async function status(db: Db, user: string): Promise<ApiResult> {
       )
       .bind()
       .first<{ one: number }>()) !== null;
-  return { res: json(200, { live: id !== null, import_id: id, ...(tagged ? { tags: true } : {}) }) };
+  // Whether any live recipe is for before training (a fuel band): the Before training filter is offered from then.
+  const fuel =
+    id !== null &&
+    (await db
+      .prepare(
+        `SELECT 1 AS one FROM recipes r ${LIVE} WHERE json_valid(r.summary) AND json_type(r.summary, '$.fuel') = 'text' LIMIT 1`,
+      )
+      .bind()
+      .first<{ one: number }>()) !== null;
+  return {
+    res: json(200, {
+      live: id !== null,
+      import_id: id,
+      ...(tagged ? { tags: true } : {}),
+      ...(fuel ? { fuel: true } : {}),
+    }),
+  };
 }
 
 async function one(db: Db, user: string, code: string): Promise<ApiResult> {

@@ -7,7 +7,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
-import { largestSeen, noteLargest, offerWords, snackOffer } from '../../src/app/lib/largest.ts';
+import {
+  LARGEST_ROWS,
+  largestBy,
+  largestNeedsMore,
+  largestSeen,
+  noteLargest,
+  offerWords,
+  snackOffer,
+} from '../../src/app/lib/largest.ts';
 import { aimFor, type ListRow, type SearchAnswer, searchBody, noFilters } from '../../src/app/lib/recipes.ts';
 import { loadRecipeStatus } from '../../src/app/lib/recipestatus.ts';
 import { LARGEST } from '../../src/app/lib/storage.ts';
@@ -77,12 +85,18 @@ const row = (r: Partial<ListRow>): ListRow => ({
   over_moderate: false,
   reason: 'up:max',
   diet: null,
+  fuel: null,
+  carbs: null,
   ...r,
 });
 const answer = (rs: ListRow[]): SearchAnswer => ({
   rows: rs,
   matched: rs.length,
   left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 },
+  cuisines: [],
+  families: [],
+  unopenedFirst: false,
+  order: null,
 });
 
 beforeAll(async () => {
@@ -185,13 +199,31 @@ describe('another snack (Q5)', () => {
     A.setEatingTimes(3);
     expect(largestSeen(), 'times').toEqual({});
   });
+  it('an answer asked for before the diet or allergens changed is not noted (Another snack’s own look at 50)', () => {
+    const body = searchBody(noFilters('dinner'), ''),
+      by = largestBy();
+    A.setDietType('vegan');
+    noteLargest(body, answer([row({ kcal: 620 })]), by);
+    expect(largestSeen()).toEqual({});
+    noteLargest(body, answer([row({ kcal: 620 })]), largestBy());
+    expect(largestSeen()).toEqual({ dinner: { by: 'kcal', v: 620 } });
+  });
   it('a list narrowed by its own diet or switches (UX review, 23 Dec) says nothing about the meal', () => {
     noteLargest(searchBody({ ...noFilters('dinner'), diet: 'vegan' }, ''), answer([row({ kcal: 620 })]));
     noteLargest(searchBody(noFilters('dinner', { lessSalt: true }), ''), answer([row({ kcal: 620 })]));
     noteLargest(searchBody(noFilters('dinner', { lowerSatFat: true }), ''), answer([row({ kcal: 620 })]));
+    // A dish family picked on the Dish row (24 Dec) narrows it too.
+    noteLargest(searchBody({ ...noFilters('dinner'), family: 'curry' }, ''), answer([row({ kcal: 620 })]));
     expect(largestSeen()).toEqual({});
     // The same switches as Settings › Nutrition: it does.
     noteLargest(searchBody(noFilters('dinner', { lessSalt: false }), ''), answer([row({ kcal: 620 })]));
+    expect(largestSeen()).toEqual({ dinner: { by: 'kcal', v: 620 } });
+  });
+  it('a pre-training recipe (sized by its own rule) neither sets nor clears the figure', () => {
+    const body = searchBody(noFilters('dinner'), '');
+    noteLargest(body, answer([row({ kcal: 900, fuel: 'meal-3-4h', carbs: 120 })]));
+    expect(largestSeen()).toEqual({});
+    noteLargest(body, answer([row({ kcal: 620 }), row({ code: 't-f', reason: 'sized', fuel: 'meal-3-4h' })]));
     expect(largestSeen()).toEqual({ dinner: { by: 'kcal', v: 620 } });
   });
   it('a recipe held back by salt or saturated fat neither sets nor clears the figure', () => {
@@ -200,6 +232,26 @@ describe('another snack (Q5)', () => {
     expect(largestSeen()).toEqual({ dinner: { by: 'kcal', v: 620 } });
     noteLargest(body, answer([row({ reason: 'up:salt', kcal: 560 }), row({ reason: 'up:satfat-share', kcal: 500 })]));
     expect(largestSeen()).toEqual({ dinner: { by: 'kcal', v: 620 } });
+  });
+  it('a first page of 20 (paging, 24 Dec): more of the list is asked for only when the page can’t settle it', () => {
+    const body = searchBody(noFilters('dinner'), ''),
+      page = (rs: ListRow[], matched: number): SearchAnswer => ({ ...answer(rs), matched });
+    expect(LARGEST_ROWS).toBe(50);
+    // Every recipe on the page at its largest, with more to show: the next 30 could have one that fits.
+    expect(largestNeedsMore(body, page([row({}), row({ code: 't-b' })], 45))).toBe(true);
+    // Only recipes that say nothing (held back by salt, pre-training) on the page: likewise.
+    expect(largestNeedsMore(body, page([row({ reason: 'up:salt' })], 45))).toBe(true);
+    // One that fits settles it; so does a page that is the whole list.
+    expect(largestNeedsMore(body, page([row({}), row({ code: 't-b', reason: 'sized' })], 45))).toBe(false);
+    expect(largestNeedsMore(body, page([row({}), row({ code: 't-b' })], 2))).toBe(false);
+    // Already 50 shown: no more than before paging.
+    const fifty = Array.from({ length: 50 }, (_, i) => row({ code: `t-${i}` }));
+    expect(largestNeedsMore(body, page(fifty, 80))).toBe(false);
+    // A narrower list says nothing about the meal, so nothing more is asked for.
+    expect(largestNeedsMore(searchBody(noFilters('dinner'), 'bowl'), page([row({})], 45))).toBe(false);
+    expect(largestNeedsMore(searchBody({ ...noFilters('dinner'), family: 'curry' }, ''), page([row({})], 45))).toBe(
+      false,
+    );
   });
   it('which step helps: the next number up for a main meal at 3 or 4, 6 for a snack at 5, nothing else', () => {
     const seen = { dinner: { by: 'kcal' as const, v: 620 } };

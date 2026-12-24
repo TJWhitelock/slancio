@@ -60,8 +60,9 @@ export const SETUP_QUICK = `${LS}setupquick`;
 /** The recipe page while cooking (UX review, 23 Dec): the ingredients ticked and the method's step, per recipe, for
  *  today only (lib/recipepage.ts). On this phone only, never synced. */
 export const COOK = `${LS}cook`;
-/** The last few recipes opened (UX review, 23 Dec): code, name and meal, for Recent on the Recipes list
- *  (lib/recipes.ts). On this phone only, never synced. */
+/** The recipes opened lately (UX review, 23 Dec; at most 50 from the cookbook at scale): their codes only, for Recent
+ *  on the Recipes list (the last three) and for the search to put them after the rest of their band (lib/recipes.ts).
+ *  Kept on this phone and never synced; sent with each search (in its body), and the Worker never stores or logs them. */
 export const RECENT = `${LS}recentrecipes`;
 export const BOOKKEEPING: ReadonlySet<string> = new Set([
   PEND,

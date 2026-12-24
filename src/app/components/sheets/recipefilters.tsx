@@ -1,21 +1,27 @@
-// The Recipes list's Filters sheet (P4, 21 Dec 2026; the approved mockup, screen 2; the cookbook pass, 23 Dec): Ready in;
+// The Recipes list's Filters sheet (P4, 21 Dec 2026; the approved mockup, screen 2; the cookbook pass, 23 Dec): Cuisine
+// (the cuisines the meal has, the big four first, More… past 8; owner, 23 Dec); Ready in;
 // Diet (Vegetarian, Vegan: only those that narrow the diet in Settings); at least or at most of each nutrient for your
-// portion; Equipment (Microwave only, No-cook) and Keeps (Freezes, Packed lunch); the three switches, for this list only
+// portion; Equipment (Microwave only, No-cook) and Keeps (Freezes, Packed lunch); Before training (once the live
+// recipes have one); the three switches, for this list only
 // (they start from Settings › Nutrition and never change it); and diet and allergies, shown when there are any, always
 // on and not switchable here. The meal is on the list itself. Nothing applies until "Show N", which says how many
 // recipes it will show; Cancel leaves everything as it was. Clear takes the filters off, the switches too.
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { DIET_NAME } from '../../../shared/model/diet.ts';
 import { FOOD_SWITCHES } from '../../../shared/model/foodprefs.ts';
 import { mealsOffered, type NutrientFilter } from '../../../shared/recipes/rules.ts';
 import { FILTER_WORDS, LIST_WORDS, MEAL_WORDS, NUTRIENT_WORDS, SWITCH_WORDS } from '../../../shared/recipes/words.ts';
 import { timesNow } from '../../lib/foodprefs.ts';
+import { fuelLive } from '../../lib/recipestatus.ts';
+import { CUISINES, type Cuisine } from '../../../shared/recipes/browse.ts';
 import {
   aimNow,
   clearedFilters,
+  cuisineOrder,
   dietChoices,
   FILTER_NUTRIENTS,
   type FilterNutrient,
+  keptCuisines,
   type ListFilters,
   listFilters,
   listQuery,
@@ -33,6 +39,8 @@ import { RadioGrid, RowBtn } from '../ui.tsx';
 import { SheetPage, Step } from './frame.tsx';
 
 type Mode = 'any' | 'least' | 'most';
+/** How many cuisines show before More…. */
+const CUISINES_SHOWN = 8;
 
 /** One nutrient's step: Any, At least or At most, and the figure. */
 function NutrientStep(p: {
@@ -93,7 +101,16 @@ function NutrientStep(p: {
 export function RecipeFiltersSheet(): ReactNode {
   const [d, setD] = useState<ListFilters>(() => listFilters()),
     [step, setStep] = useState<FilterNutrient | null>(null),
-    [n, setN] = useState<number | null>(null);
+    [n, setN] = useState<number | null>(null),
+    // The cuisines offered (with a recipe under the other filters): the list's answer for what it shows now (none while
+    // it is still asking, so another meal's never show), then the sheet's own answer's.
+    [avail, setAvail] = useState<Cuisine[]>(() => keptCuisines(JSON.stringify(searchBody(listFilters(), listQuery())))),
+    // Picked when the sheet opened, or tapped since: they stay until it closes, so a chip never goes from under the
+    // finger or the keyboard focus.
+    [touched, setTouched] = useState<Cuisine[]>(() => listFilters().cuisines),
+    [allCuisines, setAllCuisines] = useState(false),
+    focusCuisine = useRef<Cuisine | null>(null),
+    cuisineGroup = useRef<HTMLDivElement>(null);
   const offered = mealsOffered(timesNow()),
     meal = offered.includes(d.meal) ? d.meal : (offered[0] ?? 'dinner'),
     draft = { ...d, meal },
@@ -107,7 +124,10 @@ export function RecipeFiltersSheet(): ReactNode {
     setN(null);
     const t = setTimeout(async () => {
       const r = await searchRecipes(JSON.parse(key), stop.signal);
-      if (!stop.signal.aborted && r.k === 'ok') setN(r.a.matched);
+      if (!stop.signal.aborted && r.k === 'ok') {
+        setN(r.a.matched);
+        setAvail(r.a.cuisines);
+      }
     }, 200);
     return () => {
       clearTimeout(t);
@@ -122,8 +142,63 @@ export function RecipeFiltersSheet(): ReactNode {
     closeSheet();
   };
   const asWritten = aimNow(meal).by === 'none';
+  // Cuisine (owner, 23 Dec): the big four first, then the rest by name; past 8, More… shows the rest. One picked
+  // that the meal no longer has stays, so it can be taken off.
+  const cuisines = cuisineOrder([...new Set([...avail, ...touched, ...d.cuisines])]),
+    shownCuisines =
+      allCuisines || cuisines.length <= CUISINES_SHOWN
+        ? cuisines
+        : cuisines.filter((c, i) => i < CUISINES_SHOWN || touched.includes(c) || d.cuisines.includes(c));
+  // More…: the keyboard and screen reader go on to the first cuisine it showed.
+  useEffect(() => {
+    const c = focusCuisine.current;
+    if (!c || !allCuisines) return;
+    focusCuisine.current = null;
+    cuisineGroup.current?.querySelector<HTMLButtonElement>(`[data-cuisine="${c}"]`)?.focus();
+  }, [allCuisines]);
   return (
-    <SheetPage title={FILTER_WORDS.title} size="full" save={{ l: 'Clear', on: () => setD(clearedFilters(meal)) }}>
+    <SheetPage
+      title={FILTER_WORDS.title}
+      size="full"
+      save={{ l: 'Clear', on: () => setD({ ...clearedFilters(meal), family: d.family }) }}
+    >
+      {cuisines.length ? (
+        <>
+          <h3 id="rf-cuisine">{FILTER_WORDS.cuisine}</h3>
+          <div className="chips tap" role="group" aria-labelledby="rf-cuisine" ref={cuisineGroup}>
+            {shownCuisines.map((c) => (
+              <button
+                type="button"
+                key={c}
+                data-cuisine={c}
+                className={`chip${d.cuisines.includes(c) ? ' on' : ''}`}
+                aria-pressed={d.cuisines.includes(c)}
+                onClick={() => {
+                  setTouched((t) => (t.includes(c) ? t : [...t, c]));
+                  setD((x) => ({
+                    ...x,
+                    cuisines: x.cuisines.includes(c) ? x.cuisines.filter((y) => y !== c) : [...x.cuisines, c],
+                  }));
+                }}
+              >
+                {CUISINES[c]}
+              </button>
+            ))}
+            {shownCuisines.length < cuisines.length ? (
+              <button
+                type="button"
+                className="chip"
+                onClick={() => {
+                  focusCuisine.current = cuisines.find((c) => !shownCuisines.includes(c)) ?? null;
+                  setAllCuisines(true);
+                }}
+              >
+                {FILTER_WORDS.more}
+              </button>
+            ) : null}
+          </div>
+        </>
+      ) : null}
       <h3>{FILTER_WORDS.readyIn}</h3>
       <div className="rcsegbox">
         <RadioGrid
@@ -205,6 +280,22 @@ export function RecipeFiltersSheet(): ReactNode {
           </button>
         ))}
       </div>
+      {fuelLive() ? (
+        <>
+          <h3>{FILTER_WORDS.training}</h3>
+          <div className="chips tap">
+            <button
+              type="button"
+              className={`chip${d.fuel ? ' on' : ''}`}
+              aria-pressed={d.fuel}
+              onClick={() => setD((x) => ({ ...x, fuel: !x.fuel }))}
+            >
+              {FILTER_WORDS.beforeTraining}
+            </button>
+          </div>
+          <small>{FILTER_WORDS.beforeTrainingLine}</small>
+        </>
+      ) : null}
       <div className="list">
         {FOOD_SWITCHES.map((k) => (
           <Switch

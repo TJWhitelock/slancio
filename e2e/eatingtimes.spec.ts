@@ -218,6 +218,59 @@ test('another snack: every lunch recipe at its largest size, then one line and a
   await page.context().close();
 });
 
+test('another snack looks at the first 50 lunch recipes while the list shows 20 at a time', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'brsnack@example.com', { food: 'mfp', live: true });
+  // 45 lunch recipes, all at their largest size: up to 520 kcal in the first 20, 560 kcal at the 31st.
+  const r = (i: number) => ({
+    code: `t-big-${i}`,
+    name: `Made-up wrap ${i + 1}`,
+    meal: 'lunch',
+    minutes: 20,
+    overnight: false,
+    pct: 200,
+    kcal: i === 30 ? 560 : 400 + (i % 20) * 6,
+    protein: 30,
+    reason: 'up:max',
+  });
+  const asked: { offset?: number; limit?: number; seen?: string[] }[] = [];
+  await page.route('**/api/recipes/search', (x) => {
+    const b = x.request().postDataJSON() as { offset?: number; limit?: number; seen?: string[] };
+    asked.push(b);
+    const from = b.offset ?? 0,
+      n = b.limit ?? (b.offset === undefined ? 50 : 20);
+    return x.fulfill({
+      json: {
+        live: true,
+        import_id: 'made-up',
+        order: 'made-up 2026-12-14',
+        rows: Array.from({ length: Math.max(0, Math.min(n, 45 - from)) }, (_, i) => r(from + i)),
+        matched: 45,
+        left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 },
+      },
+    });
+  });
+  await page.evaluate(() => localStorage.setItem('plantracker:recentrecipes', JSON.stringify({ list: ['t-big-2'] })));
+  await goTab(page, 'Nutrition');
+  await page.locator('#app .topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
+  await expect(app(page).locator('.rclist > li')).toHaveCount(20);
+  await expect(app(page).getByRole('button', { name: 'Show 20 more' })).toBeVisible();
+  // The list's own page, then Another snack's look at the first 50, with the codes the list was asked with.
+  await expect.poll(() => asked.length).toBe(2);
+  expect(asked[0]).toMatchObject({ offset: 0, seen: ['t-big-2'] });
+  expect(asked[0]).not.toHaveProperty('limit');
+  expect(asked[1]).toMatchObject({ offset: 0, limit: 50, seen: ['t-big-2'] });
+  await page.goto('/#more/nutrition');
+  await expect(app(page).locator('.navbar h1', { hasText: 'Nutrition' })).toBeVisible();
+  await expect(app(page).locator('.snackoffer')).toHaveText(
+    'Lunch: 600 kcal. The largest lunch recipe is 560 kcal. At 5 times a day, lunch is 500 kcal.Eat 5 times a day',
+  );
+  await page.context().close();
+});
+
 test('320 px, 200% text, dark: Meals a day, its offer and six rows fit, every control 44 px', async ({
   browser,
   baseURL,

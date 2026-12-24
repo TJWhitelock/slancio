@@ -2,6 +2,8 @@
 // them. No recipe content lives in this repo: the recipes come from the private kitchen repo's export at import time,
 // and the tests use made-up foods ("Food A") and recipes ("Test bowl").
 
+import type { Cuisine, Family, Fuel } from './browse.ts';
+
 export type UnitKind = 'count' | 'piece' | 'pack' | 'spoon' | 'pinch' | 'grams' | 'ml' | 'free';
 /** What one unit of a size's whole-number amount means, per kind. */
 export type Base = 'item' | 'twelfth' | 'quarter_tsp' | 'cg' | 'ml' | 'fixed';
@@ -169,4 +171,9 @@ export interface RecipeRow {
   portions: number[];
   /** "Also leave out": which of pork, beef, alcohol and allium it has, once the kitchen's export carries them. */
   tags?: string[];
+  /** The browsing fields (browse.ts), from tool version 14: an import from before has none. */
+  cuisine?: Cuisine;
+  family?: Family;
+  /** The pre-training band, null when the recipe isn't for before training. */
+  fuel?: Fuel | null;
 }

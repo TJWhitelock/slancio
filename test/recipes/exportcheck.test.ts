@@ -4,12 +4,20 @@
 // stand-in briefs and review records. Each entry's sizes_nofloor (the sizes with the protein floor at 0, added to the
 // export on 21 Dec) was worked out by that repo's Python scaler at the same tool version as the hash-pinned fixtures
 // (check.sizes_without_floor). Rewritten at tool version 13 from the made-up fixtures as now copied (ten of them: the
-// fixed-dish and free-only bowls stay out), so the pack, litre, handful and yield words go through the import check. Its cofid_sha256 is left out (a long hex run would trip the privacy test's key
-// scan); the test adds a made-up one.
+// fixed-dish and free-only bowls stay out), so the pack, litre, handful and yield words go through the import check.
+// Moved to tool version 14 (23 Dec) by hand: the version and made-up "Also leave out" tags on each row and page, the
+// only change tool 14 makes to an entry's shape (its scaler and words are unchanged). Its cofid_sha256 is left out (a
+// long hex run would trip the privacy test's key scan); the test adds a made-up one.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BANNED_FOODS, checkExport, sameJson, TOOL_VERSION } from '../../src/shared/recipes/exportcheck.ts';
+import {
+  BANNED_FOODS,
+  checkExport,
+  MAX_RECIPES,
+  sameJson,
+  TOOL_VERSION,
+} from '../../src/shared/recipes/exportcheck.ts';
 
 interface SizeJ {
   pct: number;
@@ -94,13 +102,30 @@ describe('a good export', () => {
       't-yield-01',
       't-moddin-01',
       't-modsnack-01',
+      't-fuel-01',
+    ]);
+  });
+
+  it("carries each recipe's cuisine, dish family and pre-training band (null when none) on the row and the page", () => {
+    const res = checkExport(BASE);
+    if (!res.ok) throw new Error(res.problems.join('\n'));
+    for (const r of res.recipes) {
+      expect(r.row.cuisine).toBeTypeOf('string');
+      expect(r.row.family).toBeTypeOf('string');
+      expect(Object.hasOwn(r.row, 'fuel')).toBe(true);
+      for (const k of ['cuisine', 'family', 'fuel'] as const) expect(r.body[k]).toEqual(r.row[k]);
+    }
+    expect(res.recipes.filter((r) => r.row.fuel !== null).map((r) => [r.code, r.row.meal, r.row.fuel])).toEqual([
+      ['t-yield-01', 'dinner', 'meal-3-4h'],
+      ['t-fuel-01', 'snack', 'snack-1-3h'],
     ]);
   });
 
   it('takes a moderate-protein recipe: no protein floor (0), so its sizes are its sizes with no floor', () => {
     const res = checkExport(BASE);
     if (!res.ok) throw new Error(res.problems.join('\n'));
-    const mod = res.recipes.filter((r) => r.row.protein_floor_g === 0);
+    // A pre-training recipe is listed by its band, whatever its floor (t-fuel-01 has none too).
+    const mod = res.recipes.filter((r) => r.row.protein_floor_g === 0 && r.row.fuel === null);
     expect(mod.map((r) => [r.code, r.row.meal])).toEqual([
       ['t-moddin-01', 'dinner'],
       ['t-modsnack-01', 'snack'],
@@ -115,7 +140,7 @@ describe('a good export', () => {
 
   it('is at the tool version the TypeScript side implements, with its pack, litre and handful words', () => {
     expect(BASE.tool_version).toBe(TOOL_VERSION);
-    expect(TOOL_VERSION).toBe('13');
+    expect(TOOL_VERSION).toBe('14');
     const measures = (code: string) => entry(BASE, code).body.measures.map((m) => m.measure);
     expect(measures('t-packs-01')).toContain('100 g (from a 400 g tin)');
     expect(measures('t-words-01')).toContain('2 handfuls');
@@ -193,25 +218,110 @@ describe('the whole file is refused for', () => {
     ['a wrong export format', (d) => void (d.export_format = 2), 'export_format'],
     ['a wrong recipe format', (d) => void (d.recipe_format = 1), 'recipe_format'],
     [
-      'an older tool version',
-      (d) => void (d.tool_version = '12'),
-      'file.tool_version: is 12, but this app reads exports from tool version 13 only',
+      'the tool version before',
+      (d) => void (d.tool_version = '13'),
+      'file.tool_version: is 13, but this app reads exports from tool version 14 only',
     ],
     [
       'the scaler at tool version 7',
       (d) => void (d.tool_version = '7'),
-      'file.tool_version: is 7, but this app reads exports from tool version 13 only',
+      'file.tool_version: is 7, but this app reads exports from tool version 14 only',
     ],
     [
       'a newer tool version',
-      (d) => void (d.tool_version = '14'),
-      'file.tool_version: is 14, but this app reads exports from tool version 13 only',
+      (d) => void (d.tool_version = '15'),
+      'file.tool_version: is 15, but this app reads exports from tool version 14 only',
     ],
     [
       'a tool version that is not text',
-      (d) => void (d.tool_version = 13),
+      (d) => void (d.tool_version = 14),
       'file.tool_version: must be a version number',
     ],
+    [
+      'a search row without its tags (every tool 14 entry has them)',
+      (d) => void delete entry(d).row.tags,
+      'recipes[0].row: missing field(s) tags',
+    ],
+    ['a page without its tags', (d) => void delete entry(d).body.tags, 'recipes[0].body: missing field(s) tags'],
+    [
+      "tags out of the kitchen's order (pork, beef, alcohol, allium)",
+      (d) => {
+        entry(d).row.tags = ['allium', 'pork'];
+        entry(d).body.tags = ['allium', 'pork'];
+      },
+      'recipes[0].row.tags: must be in the order pork, beef, alcohol, allium',
+    ],
+    ['a search row without its cuisine', (d) => void delete entry(d).row.cuisine, 'row: missing field(s) cuisine'],
+    ['a page without its family', (d) => void delete entry(d).body.family, 'body: missing field(s) family'],
+    [
+      'no fuel key at all (null when none, never left out)',
+      (d) => void delete entry(d).row.fuel,
+      'row: missing field(s) fuel',
+    ],
+    ['a cuisine not on the list', (d) => void (entry(d).row.cuisine = 'martian'), 'row.cuisine: must be one of'],
+    ['a null cuisine', (d) => void (entry(d).body.cuisine = null), 'body.cuisine: must be one of'],
+    ['a family not on the list', (d) => void (entry(d).row.family = 'casserole'), 'row.family: must be one of'],
+    ['a fuel band not on the list', (d) => void (entry(d).row.fuel = 'snack-2h'), 'row.fuel: must be one of'],
+    [
+      'a family for another meal (a breakfast family on a dinner)',
+      (d) => {
+        entry(d).row.family = 'porridge';
+        entry(d).body.family = 'porridge';
+      },
+      'family porridge is not a dinner family',
+    ],
+    [
+      'a snack band on a dinner',
+      (d) => {
+        entry(d).row.fuel = 'snack-1-3h';
+        entry(d).body.fuel = 'snack-1-3h';
+      },
+      'fuel snack-1-3h is not for a dinner',
+    ],
+    [
+      'the meal band on a snack',
+      (d) => {
+        const e = entry(d, 't-fuel-01');
+        e.row.fuel = 'meal-3-4h';
+        e.body.fuel = 'meal-3-4h';
+      },
+      'fuel meal-3-4h is not for a snack',
+    ],
+    [
+      'a pre-training snack with no band',
+      (d) => {
+        const e = entry(d, 't-fuel-01');
+        e.row.fuel = null;
+        e.body.fuel = null;
+      },
+      'a pre-training snack needs a fuel band',
+    ],
+    [
+      'a snack band on a snack of another family',
+      (d) => {
+        const e = entry(d, 't-modsnack-01');
+        e.row.fuel = 'bite-30';
+        e.body.fuel = 'bite-30';
+      },
+      'a snack band needs family pre-training',
+    ],
+    [
+      'a cuisine that differs between row and page',
+      (d) => void (entry(d).body.cuisine = 'thai'),
+      'row.cuisine: must match the body',
+    ],
+    [
+      'a family that differs between row and page',
+      (d) => void (entry(d).body.family = 'pie'),
+      'row.family: must match the body',
+    ],
+    [
+      'a fuel that differs between row and page',
+      (d) => void (entry(d).body.fuel = 'meal-3-4h'),
+      'row.fuel: must match the body',
+    ],
+    ['tags that are not a list', (d) => void (entry(d).row.tags = 'allium'), 'recipes[0].row.tags: must be a list'],
+    ['a tag outside the four', (d) => void (entry(d).body.tags = ['lamb']), 'recipes[0].body.tags: must be a list'],
     ['a bad CoFID file hash', (d) => void (d.cofid_sha256 = 'not a hash'), 'cofid_sha256'],
     ['a wrong count', (d) => void (d.count = 8), 'count'],
     ['no recipes', (d) => void (d.recipes = []), 'must be 1 to'],
@@ -343,6 +453,20 @@ describe('the whole file is refused for', () => {
     expect(problems.length, 'refused').toBeGreaterThan(0);
     expect(problems.join('\n')).toContain(why);
   });
+
+  it(`takes up to ${MAX_RECIPES} recipes (the kitchen plans 750, deciding 1,000 at a gate), and refuses one more`, () => {
+    expect(MAX_RECIPES).toBe(1200);
+    const many = (n: number) => (d: DocJ) => {
+      d.recipes = Array.from({ length: n }, () => entry(d));
+      d.count = n;
+    };
+    // The count itself: refused over the most before any recipe is looked at.
+    expect(refusedFor(many(MAX_RECIPES + 1))).toEqual([`file.recipes: must be 1 to ${MAX_RECIPES} recipes`]);
+    // At the most, only the repeated codes are refused, not the count.
+    const at = refusedFor(many(MAX_RECIPES)).join('\n');
+    expect(at).toContain('is used twice');
+    expect(at).not.toContain('must be 1 to');
+  }, 60_000);
 
   it.each([
     ['grapefruit', 'food B grapefruit'],

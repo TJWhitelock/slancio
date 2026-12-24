@@ -1,8 +1,8 @@
 // The cookbook pass (UX review, 23 Dec 2026): the Log it sheet at 320 px with 200% text, Back to the list where it was,
 // Log it's result on the recipe's bar with Undo, the screen kept on while a recipe is open, the list's Meal bar, quick
 // chips and diet narrowing, the three switches in Filters changing this list only, the recipe page with its ingredients
-// and method first (amount first, tick off, the current step), recent recipes, and the line when the list stops at its
-// most. The clock is pinned (a Wednesday at 18:10: dinner). The recipes are the made-up export (test/recipes/export),
+// and method first (amount first, tick off, the current step), recent recipes, and the list 20 at a time with Show 20
+// more. The clock is pinned (a Wednesday at 18:10: dinner). The recipes are the made-up export (test/recipes/export),
 // loaded through the real import script into the local server's throwaway database. Made-up people and recipes only.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -251,19 +251,28 @@ test('the screen stays on while a recipe is open, and is let go on leaving it', 
   await page.context().close();
 });
 
-test('a list that stops at its most says how many are shown', async ({ browser, baseURL }) => {
+test('20 at a time: Show 20 more adds the next page, with the focus on its first row and the opened codes the list was asked with', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   await importRecipes(baseURL);
   const page = await open(browser, baseURL, { user: 'cookrxe@example.com' });
-  // The Worker's answer for more made-up recipes than one list holds.
-  await page.route('**/api/recipes/search', (r) =>
-    r.fulfill({
+  // A recipe opened on this phone before (only its code is kept).
+  await page.evaluate(() => localStorage.setItem('plantracker:recentrecipes', JSON.stringify({ list: ['t-many-3'] })));
+  // The Worker's answer, a page of 20 from the offset asked, for more made-up recipes than one page.
+  const asked: { offset?: number; seen?: string[] }[] = [];
+  await page.route('**/api/recipes/search', (r) => {
+    const b = r.request().postDataJSON() as { offset?: number; seen?: string[] };
+    asked.push(b);
+    const from = b.offset ?? 0;
+    return r.fulfill({
       json: {
         live: true,
         import_id: 'imp-made-up',
-        rows: Array.from({ length: 50 }, (_, i) => ({
-          code: `t-many-${i}`,
-          name: `Made-up bowl ${i + 1}`,
+        rows: Array.from({ length: Math.max(0, Math.min(20, 45 - from)) }, (_, i) => ({
+          code: `t-many-${from + i}`,
+          name: `Made-up bowl ${from + i + 1}`,
           meal: 'dinner',
           diet: 'vegan',
           minutes: 10,
@@ -271,14 +280,188 @@ test('a list that stops at its most says how many are shown', async ({ browser, 
           protein: 40,
           pct: 100,
         })),
-        matched: 62,
+        matched: 45,
+        offset: from,
+        order: 'imp-made-up 2026-12-14',
         left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 },
+        cuisines: [],
+        families: [],
+        unopened_first: true,
       },
-    }),
+    });
+  });
+  await toRecipes(page);
+  await expect(rows(page)).toHaveCount(20);
+  expect(asked.at(-1)?.offset).toBe(0);
+  const firstSeen = asked.at(-1)?.seen;
+  expect(firstSeen).toEqual(['t-many-3']);
+  await expect(page.getByText('20 of 45 · Close matches you haven’t opened come first')).toBeVisible();
+  // No Dish row without families.
+  await expect(page.getByRole('radiogroup', { name: 'Dish' })).toHaveCount(0);
+  // A recipe opened since: the next pages are still asked with the codes the list was asked with.
+  await page.evaluate(() =>
+    localStorage.setItem('plantracker:recentrecipes', JSON.stringify({ list: ['t-many-30', 't-many-3'] })),
+  );
+  const more = page.getByRole('button', { name: 'Show 20 more' });
+  const box = await more.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await more.click();
+  await expect(rows(page)).toHaveCount(40);
+  expect(asked.at(-1)).toMatchObject({ offset: 20, seen: firstSeen });
+  await expect(rows(page).nth(20).getByRole('button')).toBeFocused();
+  await expect(page.locator('#app > p.sr[role="status"]').filter({ hasText: '40 of 45' })).toHaveCount(1);
+  await expect(page.getByText('40 of 45 · Close matches you haven’t opened come first')).toBeVisible();
+  // The last few: says how many, then there is nothing more to show.
+  await page.getByRole('button', { name: 'Show 5 more' }).press('Enter');
+  await expect(rows(page)).toHaveCount(45);
+  await expect(rows(page).nth(40).getByRole('button')).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Show \d+ more$/ })).toHaveCount(0);
+  // All shown: the heading says how many; the foot only the order.
+  await expect(page.locator('.rcfoot')).toHaveText('Close matches you haven’t opened come first');
+  await page.context().close();
+});
+
+/** A stand-in Worker for the list: pages of 20 from the offset asked, for `n` made-up recipes per meal, each meal's
+ *  codes its own. `answer` can hold an answer back (ms), name its order, or fail it (null: no answer at all). */
+async function standIn(
+  page: Page,
+  answer: (
+    b: { offset?: number; filters: { meal: string } },
+    n: number,
+  ) => { wait?: number; order?: string } | null = () => ({}),
+): Promise<{ offset?: number; meal: string }[]> {
+  const asked: { offset?: number; meal: string }[] = [];
+  await page.route('**/api/recipes/search', async (r) => {
+    const b = r.request().postDataJSON() as { offset?: number; filters: { meal: string } },
+      n = asked.push({ offset: b.offset, meal: b.filters.meal }),
+      how = answer(b, n);
+    if (!how) return r.abort('internetdisconnected');
+    if (how.wait) await new Promise((ok) => setTimeout(ok, how.wait));
+    const from = b.offset ?? 0,
+      tag = how.order?.startsWith('imp-b') ? 'b' : '';
+    return r
+      .fulfill({
+        json: {
+          live: true,
+          import_id: 'imp-made-up',
+          order: how.order ?? 'imp-a 2026-12-14',
+          rows: Array.from({ length: Math.max(0, Math.min(20, 45 - from)) }, (_, i) => ({
+            code: `t-${b.filters.meal}${tag}-${from + i}`,
+            name: `Made-up ${b.filters.meal} bowl ${tag}${from + i + 1}`,
+            meal: b.filters.meal,
+            diet: 'vegan',
+            minutes: 10,
+            kcal: 700,
+            protein: 40,
+            pct: 100,
+          })),
+          matched: 45,
+          left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 },
+        },
+      })
+      .catch(() => {});
+  });
+  return asked;
+}
+const meals = (page: Page) => page.locator('#app').getByRole('radiogroup', { name: 'Meal' });
+
+test('Show 20 more does nothing while a new list is on its way, then works for it; a page for the list before is dropped', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, { user: 'cookrxm@example.com' });
+  await page.route('**/api/recipes/status', (r) => r.fulfill({ json: { live: true, import_id: 'imp-made-up' } }));
+  // Lunch's first page and dinner's second page are slow.
+  const asked = await standIn(page, (b) =>
+    b.filters.meal === 'lunch' && !b.offset
+      ? { wait: 800 }
+      : b.filters.meal === 'dinner' && b.offset
+        ? { wait: 1500 }
+        : {},
   );
   await toRecipes(page);
-  await expect(rows(page)).toHaveCount(50);
-  await expect(page.getByText('50 of 62 shown. Narrow your filters to see the rest.')).toBeVisible();
+  await expect(rows(page)).toHaveCount(20);
+  const more = page.getByRole('button', { name: 'Show 20 more' });
+  // A new meal asked for: a tap on Show 20 more before its list comes does nothing.
+  await meals(page).getByRole('radio', { name: 'Lunch' }).click();
+  await expect(more).toHaveAttribute('aria-disabled', 'true');
+  const tapped = await more.evaluate((b) => {
+    (b as HTMLButtonElement).click();
+    return b.getAttribute('aria-disabled');
+  });
+  expect(tapped).toBe('true');
+  await expect(rows(page).first()).toContainText('Made-up lunch bowl 1');
+  expect(
+    asked.filter((a) => a.offset === 20),
+    JSON.stringify(asked),
+  ).toEqual([]);
+  // Lunch's list: its own button works.
+  await expect(more).not.toHaveAttribute('aria-disabled');
+  await more.click();
+  await expect(rows(page)).toHaveCount(40);
+  await expect(rows(page).nth(20)).toContainText('Made-up lunch bowl 21');
+  // Dinner again; its second page answers only after the meal has changed to lunch: it is not added to lunch's list.
+  await meals(page).getByRole('radio', { name: 'Dinner' }).click();
+  await expect(rows(page).first()).toContainText('Made-up dinner bowl 1');
+  await expect(rows(page)).toHaveCount(20);
+  await more.click();
+  await meals(page).getByRole('radio', { name: 'Lunch' }).click();
+  await expect(rows(page).first()).toContainText('Made-up lunch bowl 1');
+  await page.waitForTimeout(4000);
+  await expect(rows(page)).toHaveCount(20);
+  await expect(rows(page).filter({ hasText: 'dinner' })).toHaveCount(0);
+  await expect(more).not.toHaveAttribute('aria-disabled');
+  await page.context().close();
+});
+
+test('a page from another order (a new import or a new week) starts the list again from the top, and says so', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, { user: 'cookrxn@example.com' });
+  await page.route('**/api/recipes/status', (r) => r.fulfill({ json: { live: true, import_id: 'imp-made-up' } }));
+  // From the second page on: the same count, imported again.
+  await standIn(page, (_b, n) => (n >= 2 ? { order: 'imp-b 2026-12-14' } : {}));
+  await toRecipes(page);
+  await expect(rows(page)).toHaveCount(20);
+  await page.getByRole('button', { name: 'Show 20 more' }).click();
+  // The new order's first 20, the focus on the first, and one short line, read out too.
+  await expect(rows(page).first()).toContainText('Made-up dinner bowl b1');
+  await expect(rows(page)).toHaveCount(20);
+  await expect(rows(page).first().getByRole('button')).toBeFocused();
+  await expect(page.locator('#app > p.sr[role="status"]')).toHaveText('The list was updated, so it’s back at the top.');
+  await expect(page.locator('#rc-h + small')).toHaveText('The list was updated, so it’s back at the top.');
+  // The next page is of the new order.
+  await page.getByRole('button', { name: 'Show 20 more' }).click();
+  await expect(rows(page)).toHaveCount(40);
+  await expect(rows(page).nth(20)).toContainText('Made-up dinner bowl b21');
+  await expect(page.locator('#app > p.sr[role="status"]')).toHaveText('40 of 45');
+  await expect(page.locator('#rc-h + small')).toHaveCount(0);
+  await page.context().close();
+});
+
+test('Show 20 more offline: says so where a screen reader hears it, keeps the list, and works again once back', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, { user: 'cookrxo@example.com' });
+  await page.route('**/api/recipes/status', (r) => r.fulfill({ json: { live: true, import_id: 'imp-made-up' } }));
+  let offline = true;
+  await standIn(page, (b) => (b.offset && offline ? null : {}));
+  await toRecipes(page);
+  const more = page.getByRole('button', { name: 'Show 20 more' });
+  await more.click();
+  await expect(page.locator('#app > p.sr[role="status"]')).toHaveText('Couldn’t load recipes. Check your connection.');
+  await expect(page.locator('.rcmore + small.foot')).toHaveText('Couldn’t load recipes. Check your connection.');
+  await expect(rows(page)).toHaveCount(20);
+  await expect(more).toBeFocused();
+  offline = false;
+  await more.click();
+  await expect(rows(page)).toHaveCount(40);
+  await expect(page.locator('#app > p.sr[role="status"]')).toHaveText('40 of 45');
   await page.context().close();
 });
 
@@ -308,9 +491,12 @@ test('the list: Meal on the list, quick chips, diet that only narrows, and Clear
   await quick('Vegan').click();
   await expect(quick('Vegan')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Filters · 1' })).toBeVisible();
-  await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page).first()).toContainText('Test bowl, the 2% rule stops it shrinking');
-  await expect(rows(page).first().locator('small').first()).toHaveText(/^4 min · .* · Vegan$/);
+  // The high-protein vegan snack, and the made-up pre-training one (listed whichever protein switch is on).
+  await expect(rows(page)).toHaveCount(2);
+  const shrink = rows(page).filter({ hasText: 'Test bowl, the 2% rule stops it shrinking' });
+  await expect(shrink).toHaveCount(1);
+  await expect(rows(page).filter({ hasText: 'Test bowl, before training' })).toHaveCount(1);
+  await expect(shrink.locator('small').first()).toHaveText(/^4 min · .* · Vegan$/);
   // Dinner, still vegan: nothing, and the way out.
   await meal.getByRole('radio', { name: 'Dinner' }).click();
   await expect(page.getByText('No recipes match.')).toBeVisible();

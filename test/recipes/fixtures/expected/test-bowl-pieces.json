@@ -1,0 +1,1300 @@
+{
+  "recipe": "test-bowl-pieces",
+  "floor_g": 30,
+  "sizes": {
+    "floor_g": 30,
+    "scale": {
+      "min": 75,
+      "max": 150
+    },
+    "stepper": [
+      {
+        "pct": 75,
+        "authored": false,
+        "kcal": 407,
+        "protein": 42.4,
+        "salt_most_cg": 26,
+        "amounts": [
+          {
+            "key": "grain",
+            "amount": 11000,
+            "base": "cg",
+            "grams": 110,
+            "measure": "110 g"
+          },
+          {
+            "key": "meat",
+            "amount": 9,
+            "base": "twelfth",
+            "grams": 75,
+            "measure": "three-quarters of a fillet"
+          },
+          {
+            "key": "pepper",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 80,
+            "measure": "half a pepper"
+          },
+          {
+            "key": "herb",
+            "amount": 12,
+            "base": "twelfth",
+            "grams": 20,
+            "measure": "a handful"
+          },
+          {
+            "key": "lemon",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 20,
+            "measure": "juice of half a lemon"
+          },
+          {
+            "key": "beet",
+            "amount": 9,
+            "base": "twelfth",
+            "grams": 37.5,
+            "measure": "three-quarters of a small beetroot"
+          },
+          {
+            "key": "steak",
+            "amount": 7000,
+            "base": "cg",
+            "grams": 70,
+            "measure": "70 g (trimmed; a 135 g steak gives about 90 g)"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 407,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 42.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 6.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 2.3,
+            "floor": true
+          },
+          "carbohydrate": {
+            "value": 46.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 4.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 5.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.26,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 85,
+        "authored": false,
+        "kcal": 439,
+        "protein": 44.1,
+        "salt_most_cg": 27,
+        "amounts": [
+          {
+            "key": "grain",
+            "amount": 13000,
+            "base": "cg",
+            "grams": 130,
+            "measure": "130 g"
+          },
+          {
+            "key": "meat",
+            "amount": 9,
+            "base": "twelfth",
+            "grams": 75,
+            "measure": "three-quarters of a fillet"
+          },
+          {
+            "key": "pepper",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 80,
+            "measure": "half a pepper"
+          },
+          {
+            "key": "herb",
+            "amount": 12,
+            "base": "twelfth",
+            "grams": 20,
+            "measure": "a handful"
+          },
+          {
+            "key": "lemon",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 20,
+            "measure": "juice of half a lemon"
+          },
+          {
+            "key": "beet",
+            "amount": 9,
+            "base": "twelfth",
+            "grams": 37.5,
+            "measure": "three-quarters of a small beetroot"
+          },
+          {
+            "key": "steak",
+            "amount": 7500,
+            "base": "cg",
+            "grams": 75,
+            "measure": "75 g (trimmed; a 135 g steak gives about 90 g)"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 439,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 44.1,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 6.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 2.4,
+            "floor": true
+          },
+          "carbohydrate": {
+            "value": 52.1,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 4.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 5.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.27,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 90,
+        "authored": false,
+        "kcal": 500,
+        "protein": 52.2,
+        "salt_most_cg": 32,
+        "amounts": [
+          {
+            "key": "grain",
+            "amount": 14000,
+            "base": "cg",
+            "grams": 140,
+            "measure": "140 g"
+          },
+          {
+            "key": "meat",
+            "amount": 12,
+            "base": "twelfth",
+            "grams": 100,
+            "measure": "1 fillet"
+          },
+          {
+            "key": "pepper",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 80,
+            "measure": "half a pepper"
+          },
+          {
+            "key": "herb",
+            "amount": 12,
+            "base": "twelfth",
+            "grams": 20,
+            "measure": "a handful"
+          },
+          {
+            "key": "lemon",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 20,
+            "measure": "juice of half a lemon"
+          },
+          {
+            "key": "beet",
+            "amount": 12,
+            "base": "twelfth",
+            "grams": 50,
+            "measure": "1 small beetroot"
+          },
+          {
+            "key": "steak",
+            "amount": 8000,
+            "base": "cg",
+            "grams": 80,
+            "measure": "80 g (trimmed; a 135 g steak gives about 90 g)"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 500,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 52.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 7.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 2.8,
+            "floor": true
+          },
+          "carbohydrate": {
+            "value": 56.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 4.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 6.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.32,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 100,
+        "authored": true,
+        "kcal": 525,
+        "protein": 54.7,
+        "salt_most_cg": 33,
+        "amounts": [
+          {
+            "key": "grain",
+            "amount": 15000,
+            "base": "cg",
+            "grams": 150,
+            "measure": "150 g"
+          },
+          {
+            "key": "meat",
+            "amount": 12,
+            "base": "twelfth",
+            "grams": 100,
+            "measure": "1 fillet"
+          },
+          {
+            "key": "pepper",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 80,
+            "measure": "half a pepper"
+          },
+          {
+            "key": "herb",
+            "amount": 12,
+            "base": "twelfth",
+            "grams": 20,
+            "measure": "a handful"
+          },
+          {
+            "key": "lemon",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 20,
+            "measure": "juice of half a lemon"
+          },
+          {
+            "key": "beet",
+            "amount": 12,
+            "base": "twelfth",
+            "grams": 50,
+            "measure": "1 small beetroot"
+          },
+          {
+            "key": "steak",
+            "amount": 9000,
+            "base": "cg",
+            "grams": 90,
+            "measure": "90 g (trimmed; a 135 g steak gives about 90 g)"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 525,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 54.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 8.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 3.0,
+            "floor": true
+          },
+          "carbohydrate": {
+            "value": 59.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 4.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 6.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.33,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 110,
+        "authored": false,
+        "kcal": 563,
+        "protein": 57.5,
+        "salt_most_cg": 35,
+        "amounts": [
+          {
+            "key": "grain",
+            "amount": 17000,
+            "base": "cg",
+            "grams": 170,
+            "measure": "170 g"
+          },
+          {
+            "key": "meat",
+            "amount": 12,
+            "base": "twelfth",
+            "grams": 100,
+            "measure": "1 fillet"
+          },
+          {
+            "key": "pepper",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 80,
+            "measure": "half a pepper"
+          },
+          {
+            "key": "herb",
+            "amount": 12,
+            "base": "twelfth",
+            "grams": 20,
+            "measure": "a handful"
+          },
+          {
+            "key": "lemon",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 20,
+            "measure": "juice of half a lemon"
+          },
+          {
+            "key": "beet",
+            "amount": 12,
+            "base": "twelfth",
+            "grams": 50,
+            "measure": "1 small beetroot"
+          },
+          {
+            "key": "steak",
+            "amount": 10000,
+            "base": "cg",
+            "grams": 100,
+            "measure": "100 g (trimmed; a 135 g steak gives about 90 g)"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 563,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 57.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 8.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 3.1,
+            "floor": true
+          },
+          "carbohydrate": {
+            "value": 65.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 4.9,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 6.6,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.35,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 115,
+        "authored": false,
+        "kcal": 606,
+        "protein": 64.3,
+        "salt_most_cg": 39,
+        "amounts": [
+          {
+            "key": "grain",
+            "amount": 17000,
+            "base": "cg",
+            "grams": 170,
+            "measure": "170 g"
+          },
+          {
+            "key": "meat",
+            "amount": 15,
+            "base": "twelfth",
+            "grams": 125,
+            "measure": "1 1/4 fillets"
+          },
+          {
+            "key": "pepper",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 80,
+            "measure": "half a pepper"
+          },
+          {
+            "key": "herb",
+            "amount": 12,
+            "base": "twelfth",
+            "grams": 20,
+            "measure": "a handful"
+          },
+          {
+            "key": "lemon",
+            "amount": 6,
+            "base": "twelfth",
+            "grams": 20,
+            "measure": "juice of half a lemon"
+          },
+          {
+            "key": "beet",
+            "amount": 15,
+            "base": "twelfth",
+            "grams": 62.5,
+            "measure": "1 1/4 small beetroots"
+          },
+          {
+            "key": "steak",
+            "amount": 10000,
+            "base": "cg",
+            "grams": 100,
+            "measure": "100 g (trimmed; a 135 g steak gives about 90 g)"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 606,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 64.3,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 9.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 3.5,
+            "floor": true
+          },
+          "carbohydrate": {
+            "value": 67.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 5.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 7.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.39,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 125,
+        "authored": false,
+        "kcal": 670,
+        "protein": 68.8,
+        "salt_most_cg": 42,
+        "amounts": [
+          {
+            "key": "grain",
+            "amount": 19000,
+            "base": "cg",
+            "grams": 190,
+            "measure": "190 g"
+          },
+          {
+            "key": "meat",
+            "amount": 15,
+            "base": "twelfth",
+            "grams": 125,
+            "measure": "1 1/4 fillets"
+          },
+          {
+            "key": "pepper",
+            "amount": 9,
+            "base": "twelfth",
+            "grams": 120,
+            "measure": "three-quarters of a pepper"
+          },
+          {
+            "key": "herb",
+            "amount": 18,
+            "base": "twelfth",
+            "grams": 30,
+            "measure": "1 1/2 handfuls"
+          },
+          {
+            "key": "lemon",
+            "amount": 9,
+            "base": "twelfth",
+            "grams": 30,
+            "measure": "juice of three-quarters of a lemon"
+          },
+          {
+            "key": "beet",
+            "amount": 15,
+            "base": "twelfth",
+            "grams": 62.5,
+            "measure": "1 1/4 small beetroots"
+          },
+          {
+            "key": "steak",
+            "amount": 11000,
+            "base": "cg",
+            "grams": 110,
+            "measure": "110 g (trimmed; a 135 g steak gives about 90 g)"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 670,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 68.8,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 10.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 3.7,
+            "floor": true
+          },
+          "carbohydrate": {
+            "value": 77.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 7.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 9.0,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.42,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      },
+      {
+        "pct": 140,
+        "authored": false,
+        "kcal": 762,
+        "protein": 80.5,
+        "salt_most_cg": 49,
+        "amounts": [
+          {
+            "key": "grain",
+            "amount": 21000,
+            "base": "cg",
+            "grams": 210,
+            "measure": "210 g"
+          },
+          {
+            "key": "meat",
+            "amount": 18,
+            "base": "twelfth",
+            "grams": 150,
+            "measure": "1 1/2 fillets"
+          },
+          {
+            "key": "pepper",
+            "amount": 9,
+            "base": "twelfth",
+            "grams": 120,
+            "measure": "three-quarters of a pepper"
+          },
+          {
+            "key": "herb",
+            "amount": 18,
+            "base": "twelfth",
+            "grams": 30,
+            "measure": "1 1/2 handfuls"
+          },
+          {
+            "key": "lemon",
+            "amount": 9,
+            "base": "twelfth",
+            "grams": 30,
+            "measure": "juice of three-quarters of a lemon"
+          },
+          {
+            "key": "beet",
+            "amount": 18,
+            "base": "twelfth",
+            "grams": 75,
+            "measure": "1 1/2 small beetroots"
+          },
+          {
+            "key": "steak",
+            "amount": 13000,
+            "base": "cg",
+            "grams": 130,
+            "measure": "130 g (trimmed; a 135 g steak gives about 90 g)"
+          }
+        ],
+        "nutrition": {
+          "kcal": {
+            "value": 762,
+            "unit": "kcal",
+            "status": "known"
+          },
+          "protein": {
+            "value": 80.5,
+            "unit": "g",
+            "status": "known"
+          },
+          "fat": {
+            "value": 12.2,
+            "unit": "g",
+            "status": "known"
+          },
+          "saturates": {
+            "value": null,
+            "unit": "g",
+            "status": "at least",
+            "at_least": 4.4,
+            "floor": true
+          },
+          "carbohydrate": {
+            "value": 85.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "sugars": {
+            "value": 7.4,
+            "unit": "g",
+            "status": "known"
+          },
+          "fibre": {
+            "value": 9.7,
+            "unit": "g",
+            "status": "known"
+          },
+          "salt": {
+            "value": 0.49,
+            "unit": "g",
+            "status": "known"
+          }
+        }
+      }
+    ],
+    "authored_index": 3,
+    "limits": {
+      "up": "range",
+      "down": "min"
+    },
+    "evaluated": [
+      {
+        "pct": 75,
+        "result": "kept",
+        "kcal": 407,
+        "protein": 42.4,
+        "salt_most_cg": 26
+      },
+      {
+        "pct": 80,
+        "result": "close",
+        "kcal": 420,
+        "protein": 42.7,
+        "salt_most_cg": 26
+      },
+      {
+        "pct": 85,
+        "result": "kept",
+        "kcal": 439,
+        "protein": 44.1,
+        "salt_most_cg": 27
+      },
+      {
+        "pct": 90,
+        "result": "kept",
+        "kcal": 500,
+        "protein": 52.2,
+        "salt_most_cg": 32
+      },
+      {
+        "pct": 95,
+        "result": "close",
+        "kcal": 506,
+        "protein": 53.3,
+        "salt_most_cg": 32
+      },
+      {
+        "pct": 100,
+        "result": "kept",
+        "kcal": 525,
+        "protein": 54.7,
+        "salt_most_cg": 33
+      },
+      {
+        "pct": 105,
+        "result": "close",
+        "kcal": 544,
+        "protein": 56.1,
+        "salt_most_cg": 34
+      },
+      {
+        "pct": 110,
+        "result": "kept",
+        "kcal": 563,
+        "protein": 57.5,
+        "salt_most_cg": 35
+      },
+      {
+        "pct": 115,
+        "result": "kept",
+        "kcal": 606,
+        "protein": 64.3,
+        "salt_most_cg": 39
+      },
+      {
+        "pct": 120,
+        "result": "close",
+        "kcal": 631,
+        "protein": 66.8,
+        "salt_most_cg": 40
+      },
+      {
+        "pct": 125,
+        "result": "kept",
+        "kcal": 670,
+        "protein": 68.8,
+        "salt_most_cg": 42
+      },
+      {
+        "pct": 130,
+        "result": "close",
+        "kcal": 695,
+        "protein": 71.3,
+        "salt_most_cg": 43
+      },
+      {
+        "pct": 135,
+        "result": "same",
+        "same_as": 130
+      },
+      {
+        "pct": 140,
+        "result": "kept",
+        "kcal": 762,
+        "protein": 80.5,
+        "salt_most_cg": 49
+      },
+      {
+        "pct": 145,
+        "result": "close",
+        "kcal": 775,
+        "protein": 80.8,
+        "salt_most_cg": 49
+      },
+      {
+        "pct": 150,
+        "result": "dropped",
+        "reasons": [
+          "range"
+        ],
+        "kcal": 800,
+        "protein": 83.3,
+        "salt_most_cg": 50
+      }
+    ]
+  },
+  "render": {
+    "authored": {
+      "pct": 100,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "150 g",
+          "grams": 150
+        },
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "1 fillet",
+          "grams": 100
+        },
+        {
+          "key": "pepper",
+          "name": "food H pepper",
+          "measure": "half a pepper",
+          "grams": 80
+        },
+        {
+          "key": "herb",
+          "name": "food K herb",
+          "measure": "a handful",
+          "grams": 20
+        },
+        {
+          "key": "lemon",
+          "name": "food A lemon",
+          "measure": "juice of half a lemon",
+          "grams": 20
+        },
+        {
+          "key": "beet",
+          "name": "food A beetroot",
+          "measure": "1 small beetroot",
+          "grams": 50
+        },
+        {
+          "key": "steak",
+          "name": "food M steak",
+          "measure": "90 g (trimmed; a 135 g steak gives about 90 g)",
+          "grams": 90
+        }
+      ],
+      "steps": [
+        "Fry the food M meat, the food M steak and the food H pepper for 5 minutes.",
+        "Stir in 150 g of food F grain, the food A beetroot and the food K herb for 3 minutes, then squeeze over the food A lemon."
+      ],
+      "rest": [
+        "Keep the rest of the food M meat covered at the bottom of the fridge and cook it within 24 hours.",
+        "Wrap the rest of the food H pepper and keep it in the fridge for up to 3 days.",
+        "Keep the rest of the food K herb in its bag in the fridge and use it within 2 days.",
+        "Wrap the squeezed food A lemon and keep it in the fridge for up to 2 days.",
+        "Keep the rest of the food A beetroot covered in the fridge, or sooner if the pack says so.",
+        "Keep the rest of the food M steak covered at the bottom of the fridge and cook it within 24 hours."
+      ]
+    },
+    "smallest": {
+      "pct": 75,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "110 g",
+          "grams": 110
+        },
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "three-quarters of a fillet",
+          "grams": 75
+        },
+        {
+          "key": "pepper",
+          "name": "food H pepper",
+          "measure": "half a pepper",
+          "grams": 80
+        },
+        {
+          "key": "herb",
+          "name": "food K herb",
+          "measure": "a handful",
+          "grams": 20
+        },
+        {
+          "key": "lemon",
+          "name": "food A lemon",
+          "measure": "juice of half a lemon",
+          "grams": 20
+        },
+        {
+          "key": "beet",
+          "name": "food A beetroot",
+          "measure": "three-quarters of a small beetroot",
+          "grams": 37.5
+        },
+        {
+          "key": "steak",
+          "name": "food M steak",
+          "measure": "70 g (trimmed; a 135 g steak gives about 90 g)",
+          "grams": 70
+        }
+      ],
+      "steps": [
+        "Fry the food M meat, the food M steak and the food H pepper for 5 minutes.",
+        "Stir in 110 g of food F grain, the food A beetroot and the food K herb for 3 minutes, then squeeze over the food A lemon."
+      ],
+      "rest": [
+        "Keep the rest of the food M meat covered at the bottom of the fridge and cook it within 24 hours.",
+        "Wrap the rest of the food H pepper and keep it in the fridge for up to 3 days.",
+        "Keep the rest of the food K herb in its bag in the fridge and use it within 2 days.",
+        "Wrap the squeezed food A lemon and keep it in the fridge for up to 2 days.",
+        "Keep the rest of the food A beetroot covered in the fridge, or sooner if the pack says so.",
+        "Keep the rest of the food M steak covered at the bottom of the fridge and cook it within 24 hours."
+      ]
+    },
+    "largest": {
+      "pct": 140,
+      "portions": 1,
+      "ingredients": [
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "210 g",
+          "grams": 210
+        },
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "1 1/2 fillets",
+          "grams": 150
+        },
+        {
+          "key": "pepper",
+          "name": "food H pepper",
+          "measure": "three-quarters of a pepper",
+          "grams": 120
+        },
+        {
+          "key": "herb",
+          "name": "food K herb",
+          "measure": "1 1/2 handfuls",
+          "grams": 30
+        },
+        {
+          "key": "lemon",
+          "name": "food A lemon",
+          "measure": "juice of three-quarters of a lemon",
+          "grams": 30
+        },
+        {
+          "key": "beet",
+          "name": "food A beetroot",
+          "measure": "1 1/2 small beetroots",
+          "grams": 75
+        },
+        {
+          "key": "steak",
+          "name": "food M steak",
+          "measure": "130 g (trimmed; a 135 g steak gives about 90 g)",
+          "grams": 130
+        }
+      ],
+      "steps": [
+        "Fry the food M meat, the food M steak and the food H pepper for 5 minutes.",
+        "Stir in 210 g of food F grain, the food A beetroot and the food K herb for 3 minutes, then squeeze over the food A lemon."
+      ],
+      "rest": [
+        "Keep the rest of the food M meat covered at the bottom of the fridge and cook it within 24 hours.",
+        "Wrap the rest of the food H pepper and keep it in the fridge for up to 3 days.",
+        "Keep the rest of the food K herb in its bag in the fridge and use it within 2 days.",
+        "Wrap the squeezed food A lemon and keep it in the fridge for up to 2 days.",
+        "Keep the rest of the food A beetroot covered in the fridge, or sooner if the pack says so.",
+        "Keep the rest of the food M steak covered at the bottom of the fridge and cook it within 24 hours."
+      ]
+    },
+    "portions_2": {
+      "pct": 100,
+      "portions": 2,
+      "ingredients": [
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "300 g",
+          "grams": 300
+        },
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "2 fillets",
+          "grams": 200
+        },
+        {
+          "key": "pepper",
+          "name": "food H pepper",
+          "measure": "1 pepper",
+          "grams": 160
+        },
+        {
+          "key": "herb",
+          "name": "food K herb",
+          "measure": "2 handfuls",
+          "grams": 40
+        },
+        {
+          "key": "lemon",
+          "name": "food A lemon",
+          "measure": "juice of 1 lemon",
+          "grams": 40
+        },
+        {
+          "key": "beet",
+          "name": "food A beetroot",
+          "measure": "2 small beetroots",
+          "grams": 100
+        },
+        {
+          "key": "steak",
+          "name": "food M steak",
+          "measure": "180 g (trimmed; a 135 g steak gives about 90 g)",
+          "grams": 180
+        }
+      ],
+      "steps": [
+        "Fry the food M meat, the food M steak and the food H pepper for 5 minutes.",
+        "Stir in 300 g of food F grain, the food A beetroot and the food K herb for 3 minutes, then squeeze over the food A lemon."
+      ],
+      "rest": [
+        "Keep the rest of the food M meat covered at the bottom of the fridge and cook it within 24 hours.",
+        "Keep the rest of the food K herb in its bag in the fridge and use it within 2 days.",
+        "Wrap the squeezed food A lemon and keep it in the fridge for up to 2 days.",
+        "Keep the rest of the food A beetroot covered in the fridge, or sooner if the pack says so.",
+        "Keep the rest of the food M steak covered at the bottom of the fridge and cook it within 24 hours."
+      ]
+    },
+    "portions_4": {
+      "pct": 100,
+      "portions": 4,
+      "ingredients": [
+        {
+          "key": "grain",
+          "name": "food F grain",
+          "measure": "600 g",
+          "grams": 600
+        },
+        {
+          "key": "meat",
+          "name": "food M meat",
+          "measure": "4 fillets",
+          "grams": 400
+        },
+        {
+          "key": "pepper",
+          "name": "food H pepper",
+          "measure": "2 peppers",
+          "grams": 320
+        },
+        {
+          "key": "herb",
+          "name": "food K herb",
+          "measure": "4 handfuls",
+          "grams": 80
+        },
+        {
+          "key": "lemon",
+          "name": "food A lemon",
+          "measure": "juice of 2 lemons",
+          "grams": 80
+        },
+        {
+          "key": "beet",
+          "name": "food A beetroot",
+          "measure": "4 small beetroots",
+          "grams": 200
+        },
+        {
+          "key": "steak",
+          "name": "food M steak",
+          "measure": "360 g (trimmed; a 135 g steak gives about 90 g)",
+          "grams": 360
+        }
+      ],
+      "steps": [
+        "Fry the food M meat, the food M steak and the food H pepper for 5 minutes.",
+        "Stir in 600 g of food F grain, the food A beetroot and the food K herb for 3 minutes, then squeeze over the food A lemon."
+      ],
+      "rest": [
+        "Keep the rest of the food M meat covered at the bottom of the fridge and cook it within 24 hours.",
+        "Keep the rest of the food K herb in its bag in the fridge and use it within 2 days.",
+        "Wrap the squeezed food A lemon and keep it in the fridge for up to 2 days.",
+        "Keep the rest of the food A beetroot covered in the fridge, or sooner if the pack says so.",
+        "Keep the rest of the food M steak covered at the bottom of the fridge and cook it within 24 hours."
+      ]
+    }
+  },
+  "render_every_size": [
+    [
+      "Fry the food M meat, the food M steak and the food H pepper for 5 minutes.",
+      "Stir in 110 g of food F grain, the food A beetroot and the food K herb for 3 minutes, then squeeze over the food A lemon."
+    ],
+    [
+      "Fry the food M meat, the food M steak and the food H pepper for 5 minutes.",
+      "Stir in 130 g of food F grain, the food A beetroot and the food K herb for 3 minutes, then squeeze over the food A lemon."
+    ],
+    [
+      "Fry the food M meat, the food M steak and the food H pepper for 5 minutes.",
+      "Stir in 140 g of food F grain, the food A beetroot and the food K herb for 3 minutes, then squeeze over the food A lemon."
+    ],
+    [
+      "Fry the food M meat, the food M steak and the food H pepper for 5 minutes.",
+      "Stir in 150 g of food F grain, the food A beetroot and the food K herb for 3 minutes, then squeeze over the food A lemon."
+    ],
+    [
+      "Fry the food M meat, the food M steak and the food H pepper for 5 minutes.",
+      "Stir in 170 g of food F grain, the food A beetroot and the food K herb for 3 minutes, then squeeze over the food A lemon."
+    ],
+    [
+      "Fry the food M meat, the food M steak and the food H pepper for 5 minutes.",
+      "Stir in 170 g of food F grain, the food A beetroot and the food K herb for 3 minutes, then squeeze over the food A lemon."
+    ],
+    [
+      "Fry the food M meat, the food M steak and the food H pepper for 5 minutes.",
+      "Stir in 190 g of food F grain, the food A beetroot and the food K herb for 3 minutes, then squeeze over the food A lemon."
+    ],
+    [
+      "Fry the food M meat, the food M steak and the food H pepper for 5 minutes.",
+      "Stir in 210 g of food F grain, the food A beetroot and the food K herb for 3 minutes, then squeeze over the food A lemon."
+    ]
+  ],
+  "choices": [
+    {
+      "by": "kcal",
+      "aim": 500,
+      "pct": 90,
+      "kcal": 500,
+      "reason": "sized"
+    },
+    {
+      "by": "kcal",
+      "aim": 800,
+      "pct": 140,
+      "kcal": 762,
+      "reason": "sized"
+    }
+  ],
+  "tokens": []
+}

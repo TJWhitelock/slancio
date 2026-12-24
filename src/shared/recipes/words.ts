@@ -44,6 +44,12 @@ export const FILTER_WORDS = {
   freezes: 'Freezes',
   packedLunch: 'Packed lunch',
   always: 'Your diet and allergies always apply.',
+  training: 'Training',
+  cuisine: 'Cuisine',
+  more: 'More…',
+  beforeTraining: 'Before training',
+  /** Under Before training, and under the list while it is on (research and owner, 23 Dec): facts, no claim. */
+  beforeTrainingLine: 'Before training: mostly carbohydrate, low in fat and fibre.',
 } as const;
 
 /** The Recipes list (P4): its search, the line over the rows, the notes under them, and its states. */
@@ -77,9 +83,14 @@ export const LIST_WORDS = {
   forAsWritten: 'For one portion, as written',
   any: 'Any',
   show: (n: number): string => `Show ${n}`,
-  // The list stops at its most (the Worker's 50): how many of the matches are shown.
-  capped: (shown: number, matched: number): string =>
-    `${shown} of ${matched} shown. Narrow your filters to see the rest.`,
+  // The list 20 at a time (owner's mockup, 24 Dec): the Dish row, the next page, and the foot.
+  dish: 'Dish',
+  all: 'All',
+  more: (n: number): string => `Show ${n} more`,
+  shownOf: (shown: number, matched: number): string => `${shown} of ${matched}`,
+  unopenedFirst: 'Close matches you haven’t opened come first',
+  // A later page came from another order (a new import, or a new week): the list starts again.
+  listChanged: 'The list was updated, so it’s back at the top.',
 } as const;
 
 /** A nutrient's name in the Filters sheet and in "… not known". */

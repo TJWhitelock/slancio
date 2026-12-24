@@ -196,6 +196,8 @@ test('no book icon until an import is live; then the list sized for your dinner,
   await expect(page.getByRole('button', { name: 'Filters · 1' })).toBeVisible();
   const chip = page.getByRole('button', { name: 'Remove Protein at least 50 g' });
   await expect(chip).toBeVisible();
+  // The list stays on screen until the new answer comes: wait for it.
+  await expect(rows(page)).not.toHaveCount(DINNERS);
   const n = await rows(page).count();
   expect(n).toBeLessThan(DINNERS);
   await chip.click();
@@ -717,15 +719,17 @@ test('Moderate protein: moderate recipes are listed only with it on, and Snack t
   await toRecipes(page);
   const meal = (name: string): Promise<void> => pickMeal(page, name);
   const moderate = (s: ReturnType<typeof sheet>) => s.getByRole('switch', { name: 'Moderate protein' });
-  // Off: the high-protein snack only, and no moderate recipe found by name.
+  // Off: the high-protein snack (and the pre-training one, listed either way), and no moderate recipe found by name.
+  const fuel = (): ReturnType<typeof rows> => rows(page).filter({ hasText: 'Test bowl, before training' });
   await meal('Snack');
-  await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page)).toContainText('Test bowl, the 2% rule stops it shrinking');
+  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page).filter({ hasText: 'Test bowl, the 2% rule stops it shrinking' })).toHaveCount(1);
+  await expect(fuel()).toHaveCount(1);
   const box = page.getByRole('searchbox', { name: 'Search recipes' });
   await box.fill('moderate');
   await expect(page.getByText('No recipes match.')).toBeVisible();
   await box.fill('');
-  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page)).toHaveCount(2);
 
   // On, in Filters: Snack stays, now with the moderate snack only, at its smallest size and saying so.
   await filters(page, async (s) => {
@@ -738,9 +742,11 @@ test('Moderate protein: moderate recipes are listed only with it on, and Snack t
     'Dinner',
     'Snack',
   ]);
-  await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page)).toContainText('Test bowl, moderate snack');
-  await expect(rows(page)).toContainText('More protein than your moderate share; this is the smallest size.');
+  await expect(rows(page)).toHaveCount(2);
+  await expect(fuel()).toHaveCount(1);
+  const modSnack = rows(page).filter({ hasText: 'Test bowl, moderate snack' });
+  await expect(modSnack).toHaveCount(1);
+  await expect(modSnack).toContainText('More protein than your moderate share; this is the smallest size.');
   await tapsAndWidth(page, '#app');
   await shot(page, '25-moderate-snack');
 

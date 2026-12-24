@@ -252,6 +252,97 @@ describe('ranking without Moderate protein', () => {
     ]);
   });
 
+  it('fairly, among near-equal fits (within a tenth of the aim): not opened first, then a per-person order, not by code', () => {
+    // Twenty made-up recipes, all the same distance band from the aim (the same sizes), coded a to t.
+    const base = items[0] as (typeof items)[number];
+    const same = Array.from({ length: 20 }, (_, i) => ({ ...base, row: { code: String.fromCharCode(97 + i) } }));
+    const aim = { by: 'kcal', value: 500 } as const;
+    const order = (seed: string, seen: string[] = []) =>
+      rank(same, aim, NO_SWITCHES, null, { seed, seen: new Set(seen) }).map((r) => r.row.code);
+    const alex = order('alex@example.com');
+    // Stable for one person, not the codes' order, and another person's differs.
+    expect(order('alex@example.com')).toEqual(alex);
+    expect(alex).not.toEqual([...alex].sort());
+    expect(order('sam@example.com')).not.toEqual(alex);
+    expect([...alex].sort()).toEqual(same.map((x) => x.row.code));
+    // What was opened goes after the rest of its band, in the same per-person order.
+    const opened = alex.slice(0, 3);
+    const after = order('alex@example.com', opened);
+    expect(after.slice(-3)).toEqual(opened);
+    expect(after.slice(0, -3)).toEqual(alex.slice(3));
+  });
+
+  it('a pre-training recipe is ranked by the calorie aim whatever the protein mode (Moderate protein, a protein aim)', () => {
+    const aim = { by: 'kcal', value: 500 } as const;
+    const one = items.find((x) => x.row.code === 'pouch') as (typeof items)[number];
+    // Its protein is far from a tiny moderate share; its kcal is the nearest of all to 500.
+    const fuel = { ...one, row: { code: 'zfuel', fuel: 'meal-3-4h' as const } };
+    const mixed = [...items, fuel];
+    const mod = rank(mixed, aim, { ...NO_SWITCHES, moderateProtein: true }, 1, { seed: 's', seen: new Set() });
+    const off = rank(mixed, aim, NO_SWITCHES, null, { seed: 's', seen: new Set() });
+    // With the switch on it stands where it stands with it off, among the nearest band by kcal.
+    const band = (r: typeof mixed) => r.findIndex((x) => x.row.code === 'zfuel');
+    expect(band(off)).toBeLessThanOrEqual(1);
+    expect(band(mod)).toBeLessThanOrEqual(1);
+  });
+
+  it('with calories off a pre-training recipe is ranked by the same yardstick as the rest, not always first', () => {
+    const one = items.find((x) => x.row.code === 'pouch') as (typeof items)[number];
+    // The same recipe and code, as a pre-training recipe or not: it lands in the same place (like with like).
+    const fuel = { ...one, row: { code: 'zcopy', fuel: 'meal-3-4h' as const } };
+    const plain = { ...one, row: { code: 'zcopy' } };
+    const fair = { seed: 's', seen: new Set<string>() };
+    const at = (r: { row: { code: string } }[]) => r.findIndex((x) => x.row.code === 'zcopy');
+    for (const [aim, sw, share] of [
+      [{ by: 'protein', value: 90 }, NO_SWITCHES, null],
+      [{ by: 'protein', value: 5 }, NO_SWITCHES, null],
+      [{ by: 'protein', value: 30 }, { ...NO_SWITCHES, moderateProtein: true }, 120],
+      [{ by: 'protein', value: 30 }, { ...NO_SWITCHES, moderateProtein: true, lowerSatFat: true }, 120],
+      [{ by: 'none' }, { ...NO_SWITCHES, lowerSatFat: true }, null],
+    ] as const)
+      expect(at(rank([...items, fuel], aim, sw, share, fair)), JSON.stringify([aim, sw])).toBe(
+        at(rank([...items, plain], aim, sw, share, fair)),
+      );
+    // A protein aim far above every size: the pre-training copy (the pouch's size) isn't put first.
+    const far = rank([...items, fuel], { by: 'protein', value: 90 }, NO_SWITCHES, null, fair);
+    expect(at(far)).toBeGreaterThan(0);
+  });
+
+  it("the person's own order does not keep sibling codes together (one batch's codes stay spread out)", () => {
+    // Made-up codes shaped like a kitchen batch: 10 groups of 6 siblings ("t-g2-04").
+    const codes = Array.from({ length: 60 }, (_, i) => `t-g${Math.floor(i / 6)}-${String(i % 6).padStart(2, '0')}`);
+    const base = items[0] as (typeof items)[number];
+    const same = codes.map((code) => ({ ...base, row: { code } }));
+    let pairs = 0,
+      sibling = 0;
+    for (let w = 0; w < 52; w++) {
+      const top = rank(same, { by: 'kcal', value: 500 }, NO_SWITCHES, null, {
+        seed: `alex@example.com\n2026-W${w}`,
+        seen: new Set(),
+      })
+        .slice(0, 20)
+        .map((x) => x.row.code);
+      for (let i = 1; i < top.length; i++) {
+        pairs++;
+        if ((top[i] as string).slice(0, 4) === (top[i - 1] as string).slice(0, 4)) sibling++;
+      }
+    }
+    // At random about 8.5% of neighbours share a group (5 of 59 others); well under 20% here.
+    expect(sibling / pairs).toBeLessThan(0.2);
+  });
+
+  it('fairly, a nearer band still comes first, opened or not', () => {
+    const aim = { by: 'kcal', value: 500 } as const;
+    const fair = rank(items, aim, NO_SWITCHES, null, { seed: 'alex@example.com', seen: new Set(['pouch']) });
+    const kcal = (code: string) => items.find((x) => x.row.code === code)?.picked.size.kcal ?? 0;
+    const band = (code: string) => Math.floor((Math.abs(kcal(code) - 500) * 10) / 500);
+    const bands = fair.map((r) => band(r.row.code));
+    expect(bands).toEqual([...bands].sort((x, y) => x - y));
+    // The pouch (opened) is alone in the nearest band, so still first.
+    expect(band('pouch')).toBeLessThan(Math.min(...['basic', 'count', 'salty'].map(band)));
+    expect(fair[0]?.row.code).toBe('pouch');
+  });
+
   it('with Lower saturated fat and calories off puts lower saturated fat first and drops nothing', () => {
     const off = ['basic', 'count', 'pouch', 'salty'].map((code) => {
       const picked = pickSize(sizesOf(code), { by: 'protein', value: 30 }, NO_CAPS);
@@ -267,7 +358,8 @@ describe('ranking without Moderate protein', () => {
 describe('filters', () => {
   const row = (
     r: Partial<RecipeRow>,
-  ): Pick<RecipeRow, 'meal' | 'minutes' | 'overnight' | 'equipment' | 'keeps'> & Partial<Pick<RecipeRow, 'diet'>> => ({
+  ): Pick<RecipeRow, 'meal' | 'minutes' | 'overnight' | 'equipment' | 'keeps'> &
+    Partial<Pick<RecipeRow, 'diet' | 'cuisine' | 'family' | 'fuel'>> => ({
     meal: 'dinner',
     minutes: 25,
     overnight: false,
@@ -294,6 +386,22 @@ describe('filters', () => {
     expect(d('vegetarian')).toEqual([true, false]);
     expect(d('vegan')).toEqual([true, true]);
     expect(rowMatches(row({ diet: 'meat' }), {})).toBe(true);
+  });
+
+  it('cuisines, dish family and Before training (a fuel band); a recipe imported without them never matches one', () => {
+    const r = row({ cuisine: 'italian', family: 'pasta', fuel: null });
+    expect(rowMatches(r, { cuisines: ['italian', 'thai'] })).toBe(true);
+    expect(rowMatches(r, { cuisines: ['thai'] })).toBe(false);
+    expect(rowMatches(r, { cuisines: [] })).toBe(true);
+    expect(rowMatches(r, { family: 'pasta' })).toBe(true);
+    expect(rowMatches(r, { family: 'curry' })).toBe(false);
+    expect(rowMatches(r, { fuel: true })).toBe(false);
+    expect(rowMatches(row({ fuel: 'snack-1-3h', family: 'pre-training' }), { fuel: true })).toBe(true);
+    expect(rowMatches(row({ fuel: 'meal-3-4h' }), { fuel: true, family: 'pasta' })).toBe(false);
+    // An older import: no fields at all.
+    for (const f of [{ cuisines: ['italian' as const] }, { family: 'pasta' as const }, { fuel: true as const }])
+      expect(rowMatches(row({}), f)).toBe(false);
+    expect(rowMatches(row({}), {})).toBe(true);
   });
 
   it('Microwave only and No-cook both allow a kettle; No-cook a blender too, so shakes count', () => {

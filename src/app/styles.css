@@ -377,8 +377,11 @@ html.locked{overflow:hidden}
 #app.fwd{animation:fwd var(--d3) var(--ease-out)}
 #app.bwd{animation:bwd var(--d3) var(--ease-out)}
 #app.fade{animation:fade var(--d1) var(--ease-out)}
-/* Sliding in from the side would let the screen scroll sideways for a moment. */
-html.moving{overflow-x:clip}
+/* Sliding in from the side would let the screen scroll sideways for a moment (the full-width bar at the top reaches
+   past the edge while the page is on its way in). On the root, clip still lets a focus or scrollIntoView scroll the
+   screen sideways, so the body clips too: nothing is past the edge to scroll to. Clip makes no scroll box, so the bar
+   stays stuck to the top. */
+html.moving,html.moving body{overflow-x:clip}
 @keyframes fwd{from{opacity:0;transform:translateX(24px)}}
 @keyframes bwd{from{opacity:0;transform:translateX(-24px)}}
 @keyframes fade{from{opacity:0}}
@@ -1841,6 +1844,15 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* Recipes (P4, 21 Dec): the chips under the box; a figure not known in the row; the Filters sheet's Show button stays
    at the bottom while its body scrolls. */
 .rcchips{margin-top:var(--s3)}
+.rcdish{margin-top:var(--s3);display:flex;flex-direction:column;gap:var(--s2)}
+.rcdish > .over{padding:0 var(--s1)}
+.rcdish .chips.scroll{padding-block:4px;overflow-anchor:none}
+.rcdish .chip{flex:none}
+.rcdish .chip small{font-weight:400;color:var(--ink2)}
+.rcdish .chip.on small{color:inherit}
+.btn.tonal.rcmore{color:var(--accent)}
+.rcmore[aria-disabled="true"]{opacity:.6}
+p.foot.rcfoot{margin:0}
 .rcstate{margin-top:var(--s3)}
 .rclist small .rcunk{color:var(--ink);font-weight:600}
 .rcon .val{color:var(--accent);font-weight:600}

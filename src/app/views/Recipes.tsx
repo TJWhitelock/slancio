@@ -1,12 +1,14 @@
 // Nutrition → Recipes (P4, 21 Dec 2026; the approved mockup, screen 1; the cookbook pass, UX review 23 Dec): a search
-// box, the meal, quick chips (30 min, Vegetarian, Vegan, No-cook, Freezes) beside Filters, the other filters on as chips,
-// and the recipes sized for your portion of the meal: "25 min · 610 kcal · 38 g protein · Vegan" (calories off: no kcal). Its
+// box, the meal, quick chips (30 min, Vegetarian, Vegan, No-cook, Freezes, and Before training once the live recipes
+// have one) beside Filters, the other filters on as chips, the Dish row (the meal's dish families with their counts,
+// one at a time; 24 Dec), and the recipes sized for your portion of the meal: "25 min · 610 kcal · 38 g protein · Vegan" (calories off: no kcal). Its
 // states: loading, offline (with Try again), nothing matches, diet and allergies leaving out most, and a figure not
 // known. Opened from the Nutrition tab's book icon (food rework PR 3), which shows only once an import is live. A row opens the recipe's
-// page (P5) at the size the list picked.
+// page (P5) at the size the list picked. The list comes 20 at a time, with Show 20 more (24 Dec).
 import { type ReactNode, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { DIET_NAME } from '../../shared/model/diet.ts';
 import { FOOD_SWITCHES } from '../../shared/model/foodprefs.ts';
+import { CUISINES, FUEL } from '../../shared/recipes/browse.ts';
 import type { DietFilter, NutrientFilter } from '../../shared/recipes/rules.ts';
 import {
   FILTER_WORDS,
@@ -25,13 +27,14 @@ import { cfg } from '../lib/docs.ts';
 import {
   aimNow,
   caloriesOn,
-  cappedLine,
   clearedFilters,
   dietChoices,
   dietLine,
   dietMost,
+  dishChoices,
   type FilterNutrient,
   filterCount,
+  footLine,
   keepList,
   keptList,
   type ListFilters,
@@ -39,17 +42,25 @@ import {
   listQuery,
   listSwitches,
   mealsNow,
+  nextPage,
+  PAGE,
+  pruneCuisines,
+  pruneFamily,
   recentCodes,
   recentRows,
   rowParts,
+  type SearchAnswer,
+  type SearchOk,
   type SearchResult,
   searchBody,
   searchRecipes,
   setListFilters,
   setListQuery,
+  withMeal,
 } from '../lib/recipes.ts';
-import { noteLargest } from '../lib/largest.ts';
+import { LARGEST_ROWS, largestBy, largestNeedsMore, noteLargest } from '../lib/largest.ts';
 import { fetchRecipe, rememberRecipe, shownRecipe } from '../lib/recipepage.ts';
+import { fuelLive } from '../lib/recipestatus.ts';
 import { keptRecipe } from '../lib/recipestore.ts';
 import { go, openRecipe, openSheet } from '../lib/ui.ts';
 
@@ -75,7 +86,7 @@ interface Quick {
   on: boolean;
   flip: () => ListFilters;
 }
-function quickOf(f: ListFilters, diets: readonly DietFilter[]): Quick[] {
+function quickOf(f: ListFilters, diets: readonly DietFilter[], fuel = fuelLive()): Quick[] {
   return [
     {
       key: 'q-30',
@@ -104,6 +115,17 @@ function quickOf(f: ListFilters, diets: readonly DietFilter[]): Quick[] {
         keeps: f.keeps.includes('freezes') ? f.keeps.filter((k) => k !== 'freezes') : [...f.keeps, 'freezes'],
       }),
     },
+    // Before training (23 Dec): only once the live import has a pre-training recipe.
+    ...(fuel
+      ? [
+          {
+            key: 'q-fuel',
+            text: FILTER_WORDS.beforeTraining,
+            on: f.fuel,
+            flip: () => ({ ...f, fuel: !f.fuel }),
+          },
+        ]
+      : []),
   ];
 }
 const QUICK_READY = 30;
@@ -118,6 +140,8 @@ function chipsOf(f: ListFilters): { key: string; text: string; off: ListFilters 
       text: nutrientText(n),
       off: { ...f, nutrients: f.nutrients.filter((x) => x !== n) },
     });
+  for (const c of f.cuisines)
+    out.push({ key: `c-${c}`, text: CUISINES[c], off: { ...f, cuisines: f.cuisines.filter((x) => x !== c) } });
   if (f.equipment === 'microwave-only')
     out.push({ key: 'eq', text: FILTER_WORDS.microwaveOnly, off: { ...f, equipment: null } });
   if (f.keeps.includes('packed-lunch'))
@@ -147,6 +171,12 @@ export function RecipesPage(): ReactNode {
     [text, setText] = useState(q),
     shownFor = useRef(keptList(key) ? key : ''),
     fromKept = useRef(keptList(key) !== null),
+    answeredMeal = useRef(meal),
+    // Show 20 more: asking, what went wrong, or that the list started again (a page came from another order); the row
+    // to move the focus to once the page is drawn; which ask is the current one (a new search drops any before it).
+    [more, setMore] = useState<'busy' | 'offline' | 'error' | 'again' | null>(null),
+    focusRow = useRef<string | null>(null),
+    asking = useRef(0),
     [, redraw] = useReducer((n: number) => n + 1, 0);
   // Recent, from the codes kept now and each recipe's copy on the phone (the page drawn this visit, or one added to a
   // day), within your diet and allergies. A recipe with no copy yet is fetched once, then shown.
@@ -191,17 +221,49 @@ export function RecipesPage(): ReactNode {
   // Each change asks again (words after a short pause); what was found stays on screen until the answer comes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `tries` asks again with the same body (Try again)
   useEffect(() => {
-    if (shownFor.current === key && !tries) return undefined;
+    // Back to what is on screen (a change undone before its answer came): nothing to ask, nothing on its way.
+    if (shownFor.current === key && !tries) {
+      setBusy(false);
+      return undefined;
+    }
     const stop = new AbortController();
     setBusy(true);
+    asking.current++;
+    setMore(null);
     const t = setTimeout(
       async () => {
-        const r = await searchRecipes(JSON.parse(key) as typeof body, stop.signal);
+        const r = await searchRecipes(JSON.parse(key) as typeof body, stop.signal, { offset: 0 });
         if (stop.signal.aborted) return;
+        // A new meal: the cuisines and the dish picked that it has none of go, quietly (with no words searched for),
+        // before this answer is drawn: the list for what is left is asked for at once, and "No recipes match." for
+        // the ones dropped never shows in between.
+        const askedMeal = (JSON.parse(key) as typeof body).filters.meal;
+        if (r.k === 'ok' && askedMeal !== answeredMeal.current) {
+          answeredMeal.current = askedMeal;
+          const was = listFilters(),
+            c = listQuery().trim() ? null : pruneCuisines(was, r.a.cuisines),
+            next = listQuery().trim() ? null : (pruneFamily(c ?? was, r.a.families) ?? c);
+          if (next) {
+            setListFilters(next);
+            return;
+          }
+        }
+        // Only an answer that is drawn is what the screen shows for this key (and what Back keeps).
         shownFor.current = key;
         keepList(key, r);
-        // "Another snack" (PR 8): a meal whose recipes are all at their largest size is remembered on this phone.
-        if (r.k === 'ok') noteLargest(JSON.parse(key) as typeof body, r.a);
+        // "Another snack" (PR 8): a meal whose recipes are all at their largest size is remembered on this phone. It
+        // looks at the first 50, as before the list came 20 at a time: when this page can't settle it, it asks for them
+        // itself, with the codes this list was asked with (the list's own pages don't change). Its answer is dropped
+        // if the diet, allergens, switches or eating times change while it is on its way.
+        if (r.k === 'ok') {
+          const asked = JSON.parse(key) as typeof body;
+          if (largestNeedsMore(asked, r.a)) {
+            const by = largestBy();
+            void searchRecipes(asked, undefined, { offset: 0, limit: LARGEST_ROWS, seen: r.seen }).then((x) => {
+              if (x.k === 'ok') noteLargest(asked, x.a, by);
+            });
+          } else noteLargest(asked, r.a);
+        }
         setRes(r);
         setBusy(false);
       },
@@ -216,11 +278,59 @@ export function RecipesPage(): ReactNode {
     setRes(null);
     setTries((n) => n + 1);
   };
+  // Show 20 more: the next page, asked with the opened codes the list was asked with (so the order under it stays),
+  // added to the list and kept for Back; the focus goes to the first new row. Not while a new search is on its way.
+  // A page from another order (a new import, or a new week) starts the list again from the top, with a short line.
+  const showMore = async (): Promise<void> => {
+    if (busy || res?.k !== 'ok' || more === 'busy') return;
+    const id = ++asking.current,
+      asked = JSON.parse(key) as typeof body,
+      from = res.a.rows.length;
+    setMore('busy');
+    const r = await searchRecipes(asked, undefined, { offset: from, seen: res.seen });
+    // Another search since (the list changed, or Try again): this page isn't for it.
+    if (id !== asking.current) return;
+    if (r.k !== 'ok') {
+      setMore(r.k);
+      return;
+    }
+    const added = nextPage(res, r.a);
+    let next: SearchOk;
+    if (added) next = added;
+    else {
+      const top = await searchRecipes(asked, undefined, { offset: 0 });
+      if (id !== asking.current) return;
+      if (top.k !== 'ok') {
+        setMore(top.k);
+        return;
+      }
+      next = top;
+    }
+    keepList(key, next);
+    focusRow.current = next.a.rows[added ? from : 0]?.code ?? null;
+    setRes(next);
+    setMore(added ? null : 'again');
+  };
+  useLayoutEffect(() => {
+    const c = focusRow.current;
+    if (!c) return;
+    focusRow.current = null;
+    document.querySelector<HTMLButtonElement>(`[data-opener="rc-${CSS.escape(c)}"]`)?.focus();
+  });
   const chips = chipsOf(f),
     a = res?.k === 'ok' ? res.a : null,
     most = dietMost(a),
     prefs = answersNow(cfg()),
-    unknown = !!a?.rows.some((r) => r.figure_unknown || r.kcal === null || r.protein === null);
+    unknown = !!a?.rows.some((r) => r.figure_unknown || r.kcal === null || r.protein === null),
+    // What Show 20 more has to say: it couldn't load, or the list started again.
+    moreLine =
+      more === 'offline'
+        ? LIST_WORDS.offline
+        : more === 'error'
+          ? LIST_WORDS.error
+          : more === 'again'
+            ? LIST_WORDS.listChanged
+            : null;
   return (
     <>
       <NavBar title={LIST_WORDS.title} />
@@ -246,7 +356,7 @@ export function RecipesPage(): ReactNode {
           label={FILTER_WORDS.meal}
           items={mealsNow().map((m) => ({ v: m, l: cap(MEAL_WORDS[m]) }))}
           value={meal}
-          onPick={(m) => setListFilters({ ...f, meal: m })}
+          onPick={(m) => setListFilters(withMeal(f, m))}
         />
       </div>
       <div className="chips tap rcchips">
@@ -283,8 +393,17 @@ export function RecipesPage(): ReactNode {
           </button>
         ))}
       </div>
+      {a && (a.families.length || f.family) ? <DishRow f={f} families={a.families} /> : null}
       <p className="sr" role="status">
-        {busy && !res ? LIST_WORDS.loading : a ? LIST_WORDS.sized(a.matched) : ''}
+        {busy && !res
+          ? LIST_WORDS.loading
+          : moreLine
+            ? moreLine
+            : a
+              ? a.rows.length > PAGE
+                ? LIST_WORDS.shownOf(a.rows.length, a.matched)
+                : LIST_WORDS.sized(a.matched)
+              : ''}
       </p>
       {res === null ? (
         <p className="muted rcstate">{LIST_WORDS.loading}</p>
@@ -350,6 +469,7 @@ export function RecipesPage(): ReactNode {
               <h2 className="over" id="rc-h">
                 {LIST_WORDS.sized(a.matched)}
               </h2>
+              {more === 'again' ? <small className="foot">{moreLine}</small> : null}
               {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
               <ul className="rows group rclist" role="list">
                 {a.rows.map((r) => (
@@ -379,13 +499,26 @@ export function RecipesPage(): ReactNode {
                           ))}
                         </small>
                         {r.over_moderate ? <small>{LINE_MODERATE}</small> : null}
+                        {r.fuel ? <small>{FUEL[r.fuel].name}</small> : null}
                       </span>
                       <ChevronRight />
                     </button>
                   </li>
                 ))}
               </ul>
-              {cappedLine(a) ? <small className="foot">{cappedLine(a)}</small> : null}
+              {a.rows.length < a.matched ? (
+                <button
+                  type="button"
+                  className="btn tonal wide rcmore"
+                  aria-disabled={more === 'busy' || busy ? true : undefined}
+                  onClick={() => void showMore()}
+                >
+                  {LIST_WORDS.more(Math.min(PAGE, a.matched - a.rows.length))}
+                </button>
+              ) : null}
+              {more === 'offline' || more === 'error' ? <small className="foot">{moreLine}</small> : null}
+              {footLine(a) ? <p className="foot rcfoot">{footLine(a)}</p> : null}
+              {body.filters.fuel ? <small className="foot">{FILTER_WORDS.beforeTrainingLine}</small> : null}
               <small className="foot">
                 {asWritten ? LIST_WORDS.footerAsWritten : LIST_WORDS.footer(MEAL_WORDS[meal])}
               </small>
@@ -410,7 +543,7 @@ export function RecipesPage(): ReactNode {
                 <button
                   type="button"
                   className="btn tonal sm self-start"
-                  onClick={() => setListFilters(clearedFilters(f.meal))}
+                  onClick={() => setListFilters({ ...clearedFilters(f.meal), family: f.family })}
                 >
                   {LIST_WORDS.clear}
                 </button>
@@ -420,6 +553,42 @@ export function RecipesPage(): ReactNode {
         </>
       )}
     </>
+  );
+}
+
+/** The Dish row (owner's mockup, 24 Dec): All, then the dish families the meal has under everything else asked, each
+ *  with how many recipes, biggest first; one at a time. One picked that the list no longer has stays, so it can be
+ *  taken off. */
+function DishRow({ f, families }: { f: ListFilters; families: SearchAnswer['families'] }): ReactNode {
+  const items = dishChoices(f, families);
+  // The dish picked is in sight: after Back, a new meal or new counts the row is drawn from its start, and one near the
+  // end would be out of view. The row itself scrolls, never the page.
+  const ref = useRef<HTMLDivElement>(null),
+    order = items.map((x) => x.v).join(' ');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: again when the choice or the chips' order changes
+  useLayoutEffect(() => {
+    const row = ref.current?.querySelector<HTMLElement>('[role="radiogroup"]'),
+      on = row?.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (!row || !on) return;
+    const r = row.getBoundingClientRect(),
+      c = on.getBoundingClientRect();
+    // Out of sight, even in part: to the middle of the row.
+    if (c.left < r.left || c.right > r.right) row.scrollLeft += c.left - r.left - (r.width - c.width) / 2;
+  }, [f.family, order]);
+  return (
+    <div className="rcdish" ref={ref}>
+      <p className="over" aria-hidden="true">
+        {LIST_WORDS.dish}
+      </p>
+      <RadioGrid
+        wrap
+        className="chips scroll tap"
+        label={LIST_WORDS.dish}
+        items={items}
+        value={f.family ?? 'all'}
+        onPick={(v) => setListFilters({ ...f, family: v === 'all' ? null : v })}
+      />
+    </div>
   );
 }
 

@@ -285,8 +285,9 @@ function onScreenRow(grid: HTMLElement | null, fallback: number): number {
  */
 export function RadioGrid<T extends string | number>(p: {
   /** `off` options are shown but can't be picked, and the arrow keys pass over them. `aria`, when given, is read out
-   *  instead of `l` (Schedule's "Wed" is read as "Wednesday"). */
-  items: readonly { v: T; l: string; off?: boolean; aria?: string; dot?: string }[];
+   *  instead of `l` (Schedule's "Wed" is read as "Wednesday"). `sub` follows `l` in lighter type (the Dish row's
+   *  counts). */
+  items: readonly { v: T; l: string; off?: boolean; aria?: string; dot?: string; sub?: string }[];
   value: T | null;
   onPick: (v: T) => void;
   label: string;
@@ -303,8 +304,10 @@ export function RadioGrid<T extends string | number>(p: {
     at = p.items.findIndex((x) => x.v === p.value),
     first = p.items.findIndex((x) => !x.off),
     row = cols < n ? cols : 1;
-  // After an arrow key picks, focus follows the choice, even when the pick redrew the whole screen.
-  useEffect(() => {
+  // After an arrow key picks, focus follows the choice, even when the pick redrew the whole screen. Before the browser
+  // draws (a layout effect): an effect left over from an earlier draw would otherwise take the flag and focus the
+  // choice before it.
+  useLayoutEffect(() => {
     if (focusChoice !== p.label) return;
     focusChoice = null;
     ref.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
@@ -377,6 +380,12 @@ export function RadioGrid<T extends string | number>(p: {
           >
             {it.dot ? <span className="swatch" style={{ background: it.dot }} aria-hidden="true" /> : null}
             {it.l}
+            {it.sub !== undefined ? (
+              <>
+                {' '}
+                <small>{it.sub}</small>
+              </>
+            ) : null}
           </button>
         );
       })}

@@ -299,5 +299,17 @@
         "portions": 4
       }
     ]
+  },
+  {
+    "recipe": "test-bowl-pieces",
+    "floor_g": 30,
+    "aims": [
+      {
+        "aim": 500
+      },
+      {
+        "aim": 800
+      }
+    ]
   }
 ]

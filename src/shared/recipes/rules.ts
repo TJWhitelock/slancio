@@ -13,7 +13,8 @@
 // All the sums are on whole numbers (kcal, tenths of a gram, hundredths of a gram), half up unless a cap says otherwise.
 
 import type { Allergen, Diet } from '../model/prefs.ts';
-import { choose, known } from './scale.ts';
+import type { Cuisine, Family } from './browse.ts';
+import { choose, known, NEAR } from './scale.ts';
 import type {
   ChoiceReason,
   Equipment,
@@ -237,6 +238,12 @@ export interface Filters {
   keeps?: KeepsFilter[];
   /** Diet, narrowing within the diet in Settings (UX review, 23 Dec): it never widens it. */
   diet?: DietFilter;
+  /** Any of these cuisines (browse.ts; an empty list narrows nothing). */
+  cuisines?: Cuisine[];
+  /** This dish family. */
+  family?: Family;
+  /** Before training: only recipes with a pre-training band. */
+  fuel?: boolean;
 }
 /** The diets the list narrows to. */
 export const DIET_FILTERS = ['vegetarian', 'vegan'] as const;
@@ -267,9 +274,11 @@ export function dietAllows(
   return DIET_ALLOWS[diet].includes(row.diet) && !row.allergens.some((a) => avoid.includes(a as Allergen));
 }
 
-/** The row-level filters (meal, Ready in, Equipment, Keeps, Diet). */
+/** The row-level filters (meal, Ready in, Equipment, Keeps, Diet, and the browsing ones: a recipe imported before
+ *  tool version 14 has no cuisine, family or band, so it never matches one of those). */
 export function rowMatches(
-  row: Pick<RecipeRow, 'meal' | 'minutes' | 'overnight' | 'equipment' | 'keeps'> & Partial<Pick<RecipeRow, 'diet'>>,
+  row: Pick<RecipeRow, 'meal' | 'minutes' | 'overnight' | 'equipment' | 'keeps'> &
+    Partial<Pick<RecipeRow, 'diet' | 'cuisine' | 'family' | 'fuel'>>,
   f: Filters,
 ): boolean {
   if (f.meal && row.meal !== f.meal) return false;
@@ -278,6 +287,9 @@ export function rowMatches(
   if (f.equipment && !row.equipment.every((e) => EQUIPMENT_ALLOWED[f.equipment as EquipmentFilter].includes(e)))
     return false;
   for (const k of f.keeps ?? []) if (!row.keeps.includes(KEEPS_MAP[k])) return false;
+  if (f.cuisines?.length && !(row.cuisine && f.cuisines.includes(row.cuisine))) return false;
+  if (f.family && row.family !== f.family) return false;
+  if (f.fuel && !row.fuel) return false;
   return true;
 }
 
@@ -308,30 +320,96 @@ export function sizeMatches(size: Size, filters: readonly NutrientFilter[] = [])
 // --- ranking -------------------------------------------------------------------------------------------------------
 
 export interface Ranked {
-  row: Pick<RecipeRow, 'code'>;
+  /** `fuel`: a pre-training recipe, ranked by the calorie aim when there is one (fuelAim), else like the rest. */
+  row: Pick<RecipeRow, 'code'> & Partial<Pick<RecipeRow, 'fuel'>>;
   picked: Picked;
+}
+
+/** The aim a pre-training recipe is sized and ranked by: the meal's calories, never protein (it is listed by its band,
+ *  never as a moderate-protein or high-protein recipe; owner, 23 Dec 2026). With calories off, as written for one. */
+export const fuelAim = (aim: MealAim): MealAim => (aim.by === 'kcal' ? aim : { by: 'none' });
+
+/** Ties among near-equal fits (cookbook at scale, 23 Dec): the person's own order, and the recipes they opened. */
+export interface Fair {
+  /** Whose order: the signed-in person (never shown or kept). */
+  seed: string;
+  /** Codes opened on their phone: after the rest of their band. */
+  seen: ReadonlySet<string>;
+}
+/** Lower saturated fat with calories off: bands of half a gram, in tenths. */
+const SAT_FAT_BAND_DG = 5;
+
+/** A stable number for a person and a recipe (32-bit FNV-1a, then a final mix): their own order, not the codes'. */
+export function tieOrder(seed: string, code: string): number {
+  let h = 0x811c9dc5;
+  const s = `${seed}\u0000${code}`;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  // A final mix (murmur3's fmix32): without it codes that differ only at the end ("-01", "-02") get neighbouring
+  // numbers, and one batch's recipes stay together.
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b) >>> 0;
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35) >>> 0;
+  h ^= h >>> 16;
+  return h >>> 0;
 }
 
 /**
  * The order of the Recipes list. Moderate protein: nearest the moderate share first. Lower saturated fat with calories
  * off: lower saturated fat first (drops nothing). Otherwise nearest the aim first. Ties by code, so the order is stable.
+ * With `fair` (the Worker's search), near-equal fits share a band (within a tenth of the aim or share, as the scaler
+ * counts a size near enough; half a gram of saturated fat), and within a band what wasn't opened comes first, then the
+ * person's own order: so the same few codes don't always lead.
  */
 export function rank<T extends Ranked>(
   items: readonly T[],
   aim: MealAim,
   sw: FoodSwitches,
   moderateDg: number | null = null,
+  fair?: Fair,
 ): T[] {
-  const key = (x: T): number => {
+  const moderate = sw.moderateProtein && moderateDg !== null,
+    satFat = !moderate && sw.lowerSatFat && aim.by !== 'kcal';
+  type Mode = 'moderate' | 'satfat' | 'kcal' | 'protein' | 'none';
+  // A pre-training recipe is sized by the calorie aim (fuelAim), so it is ranked by it too; with calories off it is
+  // sized as written, and ranked by the same yardstick as the rest, so like is compared with like.
+  const mode = (x: T): Mode =>
+    x.row.fuel && aim.by === 'kcal' ? 'kcal' : moderate ? 'moderate' : satFat ? 'satfat' : aim.by;
+  const key = (x: T, m: Mode): number => {
     const s = x.picked.size;
-    if (sw.moderateProtein && moderateDg !== null) return Math.abs(dg(s.protein ?? 0) - moderateDg);
-    if (sw.lowerSatFat && aim.by !== 'kcal') {
+    if (m === 'moderate') return Math.abs(dg(s.protein ?? 0) - (moderateDg as number));
+    if (m === 'satfat') {
       const k = known(s.nutrition.saturates);
       return k === null ? Number.MAX_SAFE_INTEGER : dg(k);
     }
-    if (aim.by === 'kcal') return Math.abs((s.kcal ?? 0) - aim.value);
-    if (aim.by === 'protein') return Math.abs(dg(s.protein ?? 0) - dg(aim.value));
+    if (m === 'kcal' && aim.by === 'kcal') return Math.abs((s.kcal ?? 0) - aim.value);
+    if (m === 'protein' && aim.by === 'protein') return Math.abs(dg(s.protein ?? 0) - dg(aim.value));
     return 0;
   };
-  return [...items].sort((a, b) => key(a) - key(b) || (a.row.code < b.row.code ? -1 : a.row.code > b.row.code ? 1 : 0));
+  const byCode = (a: T, b: T): number => (a.row.code < b.row.code ? -1 : a.row.code > b.row.code ? 1 : 0);
+  if (!fair) return [...items].sort((a, b) => key(a, mode(a)) - key(b, mode(b)) || byCode(a, b));
+  // The band: whole tenths of the target away (the scaler's NEAR), or half grams of saturated fat.
+  const target = (m: Mode): number =>
+    m === 'moderate'
+      ? (moderateDg as number)
+      : m === 'kcal' && aim.by === 'kcal'
+        ? aim.value
+        : m === 'protein' && aim.by === 'protein'
+          ? dg(aim.value)
+          : 0;
+  const band = (k: number, m: Mode): number => {
+    if (k === Number.MAX_SAFE_INTEGER) return k;
+    if (m === 'satfat') return Math.floor(k / SAT_FAT_BAND_DG);
+    const t = target(m);
+    return t > 0 ? Math.floor((k * NEAR) / t) : 0;
+  };
+  const keyed = items.map((x) => {
+    const m = mode(x);
+    return { x, b: band(key(x, m), m), seen: fair.seen.has(x.row.code) ? 1 : 0, t: tieOrder(fair.seed, x.row.code) };
+  });
+  keyed.sort((a, b) => a.b - b.b || a.seen - b.seen || a.t - b.t || byCode(a.x, b.x));
+  return keyed.map((k) => k.x);
 }

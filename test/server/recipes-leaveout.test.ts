@@ -1,8 +1,9 @@
 // "Also leave out" (backlog batch 2, 23 Dec): pork, beef, alcohol in cooking, onion and garlic, ticked by the person
 // on top of the diet and allergies. They need tags from the kitchen's export (`tags` on the search row and the page),
-// which today's export doesn't have yet: the status says when the live import has them, the search leaves out what a
-// tick names, and a recipe with no tags is left out while any tick is on (fail closed). With no ticks nothing changes.
-// The import check takes the tags as an optional field, so today's exports still pass. Made-up recipes only.
+// which every export from the kitchen's tool version 14 carries: the status says when the live import has them, the
+// search leaves out what a tick names, and a recipe with no tags (an import from before tool 14) is left out while any
+// tick is on (fail closed). With no ticks nothing changes. The import check needs the tags on every tool 14 entry.
+// Made-up recipes only.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -32,8 +33,13 @@ function seed(id: string, list: Tagged[]): void {
     'INSERT INTO recipes (import_id, code, meal, diet, name, summary, body, sizes, sizes_nofloor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
   );
   for (const { e, tags } of list) {
-    const r: RecipeRow & { tags?: string[] } = { ...e.row, ...(tags ? { tags } : {}) };
-    const b = { ...e.body, ...(tags ? { tags } : {}) };
+    // No tags given: as an import from before tool 14 wrote it, with none (and no browsing fields).
+    const { tags: _row, ...tagged } = e.row,
+      { tags: _body, ...page } = e.body as typeof e.body & { tags?: string[] };
+    const { cuisine: _c, family: _f, fuel: _u, ...older } = tagged;
+    const untagged = tags ? tagged : older;
+    const r: RecipeRow & { tags?: string[] } = { ...untagged, ...(tags ? { tags } : {}) };
+    const b = { ...page, ...(tags ? { tags } : {}) };
     ins.run(id, r.code, r.meal, r.diet, r.name, JSON.stringify(r), JSON.stringify(b), JSON.stringify(e.sizes), null);
   }
   sqlite.prepare('UPDATE recipe_live SET import_id = ? WHERE one = 1').run(id);
@@ -89,12 +95,36 @@ describe('status', () => {
     });
     seed(
       'imp-b',
-      DINNERS.map((e, i) => ({ e, tags: i === 0 ? ['pork'] : [] })),
+      DINNERS.map((e, i) => ({ e: { ...e, row: { ...e.row, fuel: null } }, tags: i === 0 ? ['pork'] : [] })),
     );
     expect(JSON.parse((await call('/api/recipes/status', { jwt: alex })).text)).toEqual({
       live: true,
       import_id: 'imp-b',
       tags: true,
+    });
+  });
+});
+
+describe('status: Before training', () => {
+  it('says the import has pre-training recipes only once one of the live recipes has a band', async () => {
+    seed(
+      'imp-a',
+      ENTRIES.map((e) => ({ e: { ...e, row: { ...e.row, fuel: null } }, tags: e.row.tags })),
+    );
+    expect(JSON.parse((await call('/api/recipes/status', { jwt: alex })).text)).toEqual({
+      live: true,
+      import_id: 'imp-a',
+      tags: true,
+    });
+    seed(
+      'imp-b',
+      ENTRIES.map((e) => ({ e, tags: e.row.tags })),
+    );
+    expect(JSON.parse((await call('/api/recipes/status', { jwt: alex })).text)).toEqual({
+      live: true,
+      import_id: 'imp-b',
+      tags: true,
+      fuel: true,
     });
   });
 });
@@ -142,13 +172,33 @@ describe('the import check', () => {
         : e,
     ),
   });
-  it('takes tags from the four on the row and the page, the same on both, and still takes an export without', () => {
+  it('takes tags from the four on the row and the page, the same on both, and needs them on both', () => {
     expect(checkExport(DOC).ok).toBe(true);
     const ok = checkExport(withTags(['pork', 'allium']));
     expect(ok.ok).toBe(true);
     if (ok.ok) expect(ok.recipes[0]?.row.tags).toEqual(['pork', 'allium']);
+    expect(checkExport(withTags([])).ok).toBe(true);
     expect(checkExport(withTags(['lamb'])).ok).toBe(false);
     expect(checkExport(withTags(['pork'], ['beef'])).ok).toBe(false);
     expect(checkExport(withTags(['pork'], null)).ok).toBe(false);
+  });
+  it('every entry of the made-up tool 14 export carries its tags, and the live import offers the ticks', async () => {
+    expect(DOC.tool_version).toBe('14');
+    for (const e of DOC.recipes as { row: { tags?: unknown }; body: { tags?: unknown } }[]) {
+      expect(Array.isArray(e.row.tags)).toBe(true);
+      expect(e.body.tags).toEqual(e.row.tags);
+    }
+    seed(
+      'imp-a',
+      ENTRIES.map((e) => ({ e, tags: e.row.tags })),
+    );
+    expect(JSON.parse((await call('/api/recipes/status', { jwt: alex })).text).tags).toBe(true);
+    // Onion and garlic ticked: only the made-up recipes tagged with neither.
+    const out = await search({ leaveOut: ['allium'] });
+    expect(codes(out)).toEqual(
+      DINNERS.filter((e) => !e.row.tags?.includes('allium'))
+        .map((e) => e.code)
+        .sort(),
+    );
   });
 });

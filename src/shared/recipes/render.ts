@@ -126,16 +126,39 @@ export function renderText(
   return out;
 }
 
-/** A rest line shows when a pack is part-used; for other units, always, except an amount whose note names a pack it can
- *  count ("from a 400 g tin"), which shows it only when the amount leaves part of a pack (so not with "1 x 400 g tin"),
- *  and a weighed amount with a yield note ("drained; a 400 g tin gives about 240 g"), which shows it only when the
- *  amount isn't a whole number of yields (so not with 240 g). */
+/** A rest line shows when a pack (or a cut piece, isCutPiece) is part-used; for other units, always, except an amount
+ *  whose note names a pack it can count ("from a 400 g tin"), which shows it only when the amount leaves part of a pack
+ *  (so not with "1 x 400 g tin"), and a weighed amount with a yield note ("drained; a 400 g tin gives about 240 g"),
+ *  which shows it only when the amount isn't a whole number of yields (so not with 240 g), except in the meat aisle
+ *  (always shown). */
 export function restShown(p: Parsed, key: string, amounts: Record<string, number>, portions = 1): boolean {
   const u = p.units.get(key);
   if (!u) return false;
   const a = (amounts[key] ?? 0) * portions;
-  if (u.kind === 'pack') return a % 12 !== 0;
+  if (u.kind === 'pack' || isCutPiece(p, key)) return a % 12 !== 0;
+  // A yield note never hides a line in the meat aisle (meat and fish; the kitchen's rule, 23 Dec 2026): a breast or
+  // fillet isn't a tin with a fixed yield, and raw meat or fish left in a pack needs its line at every size.
+  if (u.packBase === null && u.yieldBase !== null && p.ings.get(key)?.aisle === 'meat') return true;
   return u.partPack(a) ?? true;
+}
+
+/** A rest line that names a pack is about the pack, not a cut piece (the rest of a pack of chicken breasts or cooked
+ *  beetroot, a bag of bagels), so it always shows (the kitchen's tools/scale.py PACK_WORD_RE). */
+const PACK_WORD_RE = /\b(?:packs?|bags?|tins?|cans?|jars?|tubs?|pots?|cartons?|pouch(?:es)?|punnets?|use-by)\b/i;
+
+/** A cut piece of fresh produce (aisle veg: half a pepper, three-quarters of an aubergine, half a banana) that isn't a
+ *  handful, has no prefix ("juice of", "zest of") and whose rest line names no pack: its rest line is about the cut
+ *  piece, so, like a pack's, it shows only when part of a piece is left (the kitchen's tools/scale.py is_cut_piece,
+ *  kitchen-batch-4 0ca0c67, 23 Dec 2026; the golden fixture test-bowl-pieces pins it). A handful leaves the bag
+ *  part-used, a juiced or zested fruit is left over whatever the amount, and a piece from another aisle or from a pack
+ *  (a raw chicken breast: the rest of the pack is about food safety) leaves the rest of the pack, so theirs always
+ *  show. */
+export function isCutPiece(p: Parsed, key: string): boolean {
+  const u = p.units.get(key);
+  if (u?.kind !== 'piece' || u.grid === 6 || u.raw.prefix) return false;
+  if (p.ings.get(key)?.aisle !== 'veg') return false;
+  const line = p.recipe.rest?.[key];
+  return !PACK_WORD_RE.test(typeof line === 'string' ? line : '');
 }
 
 /** The ingredient list (with grams), the steps and the rest lines for one size and number of portions. */

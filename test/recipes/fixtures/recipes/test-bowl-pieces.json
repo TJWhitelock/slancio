@@ -1,0 +1,154 @@
+{
+  "format": 2,
+  "serves": 1,
+  "diet": "meat",
+  "meal": "dinner",
+  "dish": null,
+  "equipment": [
+    "hob"
+  ],
+  "keeps": [
+    "now"
+  ],
+  "prep_mins": 5,
+  "cook_mins": 10,
+  "storage": "Eat straight away.",
+  "rest": {
+    "pepper": "Wrap the rest of the food H pepper and keep it in the fridge for up to 3 days.",
+    "herb": "Keep the rest of the food K herb in its bag in the fridge and use it within 2 days.",
+    "lemon": "Wrap the squeezed food A lemon and keep it in the fridge for up to 2 days.",
+    "meat": "Keep the rest of the food M meat covered at the bottom of the fridge and cook it within 24 hours.",
+    "beet": "Keep the rest of the food A beetroot covered in the fridge, or sooner if the pack says so.",
+    "steak": "Keep the rest of the food M steak covered at the bottom of the fridge and cook it within 24 hours."
+  },
+  "food_safety": [
+    "storage-stated"
+  ],
+  "scale": {
+    "min": 0.75,
+    "max": 1.5
+  },
+  "id": "test-bowl-pieces",
+  "code": "t-pieces-01",
+  "name": "Test bowl, rest lines of pieces",
+  "ingredients": [
+    {
+      "key": "grain",
+      "cofid": "F-F",
+      "cofid_name": "Food F, grain, boiled",
+      "name": "food F grain",
+      "grams": 150,
+      "unit": {
+        "kind": "grams",
+        "g": 150
+      },
+      "aisle": "cupboard",
+      "shop": "food F grain"
+    },
+    {
+      "key": "meat",
+      "cofid": "F-M",
+      "cofid_name": "Food M, lean meat, raw",
+      "name": "food M meat",
+      "grams": 100,
+      "unit": {
+        "kind": "piece",
+        "share": "1",
+        "piece_g": 100,
+        "word": "fillet",
+        "plural": "fillets"
+      },
+      "aisle": "meat",
+      "shop": "food M meat",
+      "role": "anchor"
+    },
+    {
+      "key": "pepper",
+      "cofid": "F-H",
+      "cofid_name": "Food H, pepper, raw",
+      "name": "food H pepper",
+      "grams": 80,
+      "unit": {
+        "kind": "piece",
+        "share": "1/2",
+        "piece_g": 160,
+        "word": "pepper",
+        "plural": "peppers"
+      },
+      "aisle": "veg",
+      "shop": "food H pepper"
+    },
+    {
+      "key": "herb",
+      "cofid": "F-K",
+      "cofid_name": "Food K, fresh herb",
+      "name": "food K herb",
+      "grams": 20,
+      "unit": {
+        "kind": "piece",
+        "share": "1",
+        "piece_g": 20,
+        "word": "handful",
+        "plural": "handfuls",
+        "one": "a handful"
+      },
+      "aisle": "veg",
+      "shop": "food K herb"
+    },
+    {
+      "key": "lemon",
+      "cofid": "F-A",
+      "cofid_name": "Food A, cooked",
+      "name": "food A lemon",
+      "grams": 20,
+      "unit": {
+        "kind": "piece",
+        "share": "1/2",
+        "piece_g": 40,
+        "word": "lemon",
+        "plural": "lemons",
+        "prefix": "juice of"
+      },
+      "aisle": "veg",
+      "shop": "food A lemon"
+    },
+    {
+      "key": "beet",
+      "cofid": "F-A",
+      "cofid_name": "Food A, cooked",
+      "name": "food A beetroot",
+      "grams": 50,
+      "unit": {
+        "kind": "piece",
+        "share": "1",
+        "piece_g": 50,
+        "word": "small beetroot",
+        "plural": "small beetroots"
+      },
+      "aisle": "veg",
+      "shop": "food A beetroot"
+    },
+    {
+      "key": "steak",
+      "cofid": "F-M",
+      "cofid_name": "Food M, lean meat, raw",
+      "name": "food M steak",
+      "grams": 90,
+      "unit": {
+        "kind": "grams",
+        "g": 90,
+        "note": "trimmed; a 135 g steak gives about 90 g"
+      },
+      "aisle": "meat",
+      "shop": "food M steak"
+    }
+  ],
+  "steps": [
+    "Fry the food M meat, the food M steak and the food H pepper for 5 minutes.",
+    "Stir in {ing:grain} of food F grain, the food A beetroot and the food K herb for 3 minutes, then squeeze over the food A lemon."
+  ],
+  "step_mins": [
+    6,
+    4
+  ]
+}

@@ -330,6 +330,42 @@ describe('the recipe page', () => {
     expect(ps.list[0]?.pct).toBe(r.sizes.stepper[0]?.pct);
     expect(ps.line(0)?.t).toBe(LINE_MODERATE);
   });
+  it('a pre-training recipe ignores Moderate protein: sized by the meal’s calories from its own sizes, no moderate line', () => {
+    her((c) => {
+      c.settings.foodPrefs = { moderateProtein: true };
+      c.settings.calc = { born: 1990, height: 170, weight: 75, day: 'sit', sessions: 0, aim: 'keep' };
+    });
+    const r = recipe('t-fuel-01'),
+      ps = pageSizes(r, 'snack');
+    // The snack's share of 2,000 kcal at 4 a day: 200 kcal, from the sizes with the floor, as with the switch off.
+    expect(ps.aim).toEqual({ by: 'kcal', value: 200 });
+    const caps = (m: 'snack' | 'dinner') => ({
+      saltCg: saltCapCg(m, 4, false),
+      satFatDg: satFatCapDg(m, 4, 2000, false),
+    });
+    const want = pickSize({ ...r.sizes, evaluated: [] }, { by: 'kcal', value: 200 }, caps('snack'));
+    expect(ps.list[ps.at]?.pct).toBe(want?.size.pct);
+    for (let i = 0; i < ps.list.length; i++) expect(ps.line(i)?.t ?? '').not.toBe(LINE_MODERATE);
+    // The dinner with the 3 to 4 hour band too.
+    const y = recipe('t-yield-01'),
+      py = pageSizes(y, 'dinner');
+    expect(py.aim).toEqual({ by: 'kcal', value: 700 });
+    expect(py.list[py.at]?.pct).toBe(
+      pickSize({ ...y.sizes, evaluated: [] }, { by: 'kcal', value: 700 }, caps('dinner'))?.size.pct,
+    );
+  });
+  it('a pre-training recipe with calories off: as written for one, never pushed to its largest size by protein', () => {
+    her((c) => {
+      c.settings.track.kcal = false;
+    });
+    const r = recipe('t-fuel-01'),
+      ps = pageSizes(r, 'snack');
+    expect(ps.aim).toEqual({ by: 'none' });
+    expect(ps.list[ps.at]?.pct).toBe(r.sizes.stepper[r.sizes.authored_index]?.pct);
+    expect(ps.line(ps.at)?.t).toBe('As written for one.');
+    // Any other recipe still takes the protein aim with calories off.
+    expect(pageSizes(recipe('t-rule2-01'), 'snack').aim.by).toBe('protein');
+  });
   it('every size over your share (Less salt tightened): the smallest, one line, never over 2 g salt, no Add', () => {
     her((c) => {
       c.settings.foodPrefs = { lessSalt: true };
