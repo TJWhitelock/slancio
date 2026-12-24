@@ -215,15 +215,17 @@ test('320 px with 200% text, light: the Dish row scrolls on its own, nothing els
   const page = await open(browser, baseURL, { user: 'brdishc@example.com', width: 320, big: true });
   await toRecipes(page);
   await expect(dish(page)).toBeVisible();
-  // Nothing below the bar goes past the screen's edge but the Dish row's own chips, which scroll inside it. (The bar's
-  // title is outside this change.)
+  // Once the page has slid in (navslide.spec.ts has the moment it moves), nothing goes past the screen's edge but the
+  // Dish row's own chips, which scroll inside it.
+  await page.waitForFunction(() => !document.documentElement.classList.contains('moving'));
   const past = () =>
-    page.evaluate(() =>
-      [...document.querySelectorAll('#app > :not(.navbar) *, #app > :not(.navbar)')]
+    page.evaluate(() => [
+      document.documentElement.scrollWidth,
+      ...[...document.querySelectorAll('#app, #app *')]
         .filter((e) => e.getBoundingClientRect().right > 320.5 && !e.closest('[role=radiogroup][aria-label=Dish]'))
         .map((e) => `${e.tagName}.${e.className}`),
-    );
-  expect(await past()).toEqual([]);
+    ]);
+  expect(await past()).toEqual([320]);
   // The row is wider than the screen and scrolls inside itself.
   expect(await dish(page).evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   // The last family, by keyboard: it scrolls into view.
@@ -242,7 +244,7 @@ test('320 px with 200% text, light: the Dish row scrolls on its own, nothing els
   await more.scrollIntoViewIfNeeded();
   const box = await more.boundingBox();
   expect((box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 999) <= 320).toBe(true);
-  expect(await past()).toEqual([]);
+  expect(await past()).toEqual([320]);
   await page.screenshot({ path: 'test-results/br/5-show-more-320-200.png' });
   await page.context().close();
 });
