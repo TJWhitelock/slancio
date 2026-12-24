@@ -16,7 +16,8 @@
 //        the filters left out, and the cuisines with a recipe under everything else asked (all but the cuisines
 //        picked), for the Filters sheet to offer; the dish families likewise (all but the family picked), each with
 //        how many recipes it has, biggest first, for the list's Dish row (24 Dec); and whether the recipes opened on
-//        the phone (`seen`) moved any recipe of this list later (`unopened_first`).
+//        the phone (`seen`) moved any recipe of this list later (`unopened_first`); and which order the list is in
+//        (`order`: the live import and the week), so the app notices a later page from another.
 //        Among near-equal fits (rules.ts rank), recipes not in `seen` (codes opened on the phone, at most 50) come
 //        first, then the signed-in person's own order, the same all week and new each Monday in London, so the same
 //        few codes don't always lead (23 Dec).
@@ -285,8 +286,9 @@ const FUEL = "(CASE WHEN json_valid(r.summary) THEN json_type(r.summary, '$.fuel
 /** Whose order near-equal fits take, and for which week: the signed-in person and this week's Monday in London (the
  *  ISO week, where the app's days are), so the order holds all week, Back and new searches alike, and changes each
  *  Monday. */
-export const rankSeed = (user: string, now: number = Date.now()): string =>
-  `${user}\n${wkStart(localNow(new Date(now), 'Europe/London').date)}`;
+export const rankSeed = (user: string, now: number = Date.now()): string => `${user}\n${rankWeek(now)}`;
+/** The Monday of this week in London: the person's own order of near-equal fits changes with it. */
+const rankWeek = (now: number): string => wkStart(localNow(new Date(now), 'Europe/London').date);
 
 async function liveId(db: Db): Promise<string | null> {
   return (
@@ -463,7 +465,8 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     items.push({ row, picked, unknown: v === 'unknown' });
   }
   // Near-equal fits: what wasn't opened first, then this person's own order for this week (rules.ts rank).
-  const fair = { seed: rankSeed(user), seen: new Set(s.seen) };
+  const now = Date.now(),
+    fair = { seed: rankSeed(user, now), seen: new Set(s.seen) };
   const ranked = rank(items, s.aim, sw, s.moderateDg, fair);
   // Whether the codes opened moved any recipe of this list later (the list's foot says so only then).
   const unopenedFirst =
@@ -487,6 +490,8 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     res: json(200, {
       live: true,
       import_id: importId,
+      // The order the list is in: a later page from another (a new import, or a new week) starts the list again.
+      order: `${importId} ${rankWeek(now)}`,
       rows: out,
       matched: items.length,
       offset: from,

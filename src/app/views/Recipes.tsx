@@ -41,7 +41,7 @@ import {
   listQuery,
   listSwitches,
   mealsNow,
-  moreRows,
+  nextPage,
   PAGE,
   pruneCuisines,
   pruneFamily,
@@ -49,6 +49,7 @@ import {
   recentRows,
   rowParts,
   type SearchAnswer,
+  type SearchOk,
   type SearchResult,
   searchBody,
   searchRecipes,
@@ -170,12 +171,12 @@ export function RecipesPage(): ReactNode {
     shownFor = useRef(keptList(key) ? key : ''),
     fromKept = useRef(keptList(key) !== null),
     answeredMeal = useRef(meal),
-    // Show 20 more: asking, or what went wrong; the row to move the focus to once the page is drawn.
-    [more, setMore] = useState<'busy' | 'offline' | 'error' | null>(null),
+    // Show 20 more: asking, what went wrong, or that the list started again (a page came from another order); the row
+    // to move the focus to once the page is drawn; which ask is the current one (a new search drops any before it).
+    [more, setMore] = useState<'busy' | 'offline' | 'error' | 'again' | null>(null),
     focusRow = useRef<string | null>(null),
-    shown = useRef(res),
+    asking = useRef(0),
     [, redraw] = useReducer((n: number) => n + 1, 0);
-  shown.current = res;
   // Recent, from the codes kept now and each recipe's copy on the phone (the page drawn this visit, or one added to a
   // day), within your diet and allergies. A recipe with no copy yet is fetched once, then shown.
   const codes = recentCodes(),
@@ -222,6 +223,7 @@ export function RecipesPage(): ReactNode {
     if (shownFor.current === key && !tries) return undefined;
     const stop = new AbortController();
     setBusy(true);
+    asking.current++;
     setMore(null);
     const t = setTimeout(
       async () => {
@@ -255,30 +257,39 @@ export function RecipesPage(): ReactNode {
     setTries((n) => n + 1);
   };
   // Show 20 more: the next page, asked with the opened codes the list was asked with (so the order under it stays),
-  // added to the list and kept for Back; the focus goes to the first new row.
+  // added to the list and kept for Back; the focus goes to the first new row. Not while a new search is on its way.
+  // A page from another order (a new import, or a new week) starts the list again from the top, with a short line.
   const showMore = async (): Promise<void> => {
-    if (res?.k !== 'ok' || more === 'busy') return;
-    const from = res.a.rows.length;
+    if (busy || res?.k !== 'ok' || more === 'busy') return;
+    const id = ++asking.current,
+      asked = JSON.parse(key) as typeof body,
+      from = res.a.rows.length;
     setMore('busy');
-    const r = await searchRecipes(JSON.parse(key) as typeof body, undefined, { offset: from, seen: res.seen });
-    // The list changed while asking (another search, or Try again): this page isn't for it.
-    if (shown.current !== res) return;
+    const r = await searchRecipes(asked, undefined, { offset: from, seen: res.seen });
+    // Another search since (the list changed, or Try again): this page isn't for it.
+    if (id !== asking.current) return;
     if (r.k !== 'ok') {
       setMore(r.k);
       return;
     }
-    // Another import went live in between: the list again from the top.
-    if (r.a.matched !== res.a.matched) {
-      again();
-      return;
+    const added = nextPage(res, r.a);
+    let next: SearchOk;
+    if (added) next = added;
+    else {
+      const top = await searchRecipes(asked, undefined, { offset: 0 });
+      if (id !== asking.current) return;
+      if (top.k !== 'ok') {
+        setMore(top.k);
+        return;
+      }
+      next = top;
     }
-    const next = moreRows(res, r.a);
     keepList(key, next);
-    focusRow.current = next.a.rows[from]?.code ?? null;
+    focusRow.current = next.a.rows[added ? from : 0]?.code ?? null;
     setRes(next);
-    setMore(null);
+    setMore(added ? null : 'again');
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
     const c = focusRow.current;
     if (!c) return;
     focusRow.current = null;
@@ -288,7 +299,16 @@ export function RecipesPage(): ReactNode {
     a = res?.k === 'ok' ? res.a : null,
     most = dietMost(a),
     prefs = answersNow(cfg()),
-    unknown = !!a?.rows.some((r) => r.figure_unknown || r.kcal === null || r.protein === null);
+    unknown = !!a?.rows.some((r) => r.figure_unknown || r.kcal === null || r.protein === null),
+    // What Show 20 more has to say: it couldn't load, or the list started again.
+    moreLine =
+      more === 'offline'
+        ? LIST_WORDS.offline
+        : more === 'error'
+          ? LIST_WORDS.error
+          : more === 'again'
+            ? LIST_WORDS.listChanged
+            : null;
   return (
     <>
       <NavBar title={LIST_WORDS.title} />
@@ -355,11 +375,13 @@ export function RecipesPage(): ReactNode {
       <p className="sr" role="status">
         {busy && !res
           ? LIST_WORDS.loading
-          : a
-            ? a.rows.length > PAGE
-              ? LIST_WORDS.shownOf(a.rows.length, a.matched)
-              : LIST_WORDS.sized(a.matched)
-            : ''}
+          : moreLine
+            ? moreLine
+            : a
+              ? a.rows.length > PAGE
+                ? LIST_WORDS.shownOf(a.rows.length, a.matched)
+                : LIST_WORDS.sized(a.matched)
+              : ''}
       </p>
       {res === null ? (
         <p className="muted rcstate">{LIST_WORDS.loading}</p>
@@ -425,6 +447,7 @@ export function RecipesPage(): ReactNode {
               <h2 className="over" id="rc-h">
                 {LIST_WORDS.sized(a.matched)}
               </h2>
+              {more === 'again' ? <small className="foot">{moreLine}</small> : null}
               {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
               <ul className="rows group rclist" role="list">
                 {a.rows.map((r) => (
@@ -465,15 +488,13 @@ export function RecipesPage(): ReactNode {
                 <button
                   type="button"
                   className="btn tonal wide rcmore"
-                  aria-disabled={more === 'busy' ? true : undefined}
+                  aria-disabled={more === 'busy' || busy ? true : undefined}
                   onClick={() => void showMore()}
                 >
                   {LIST_WORDS.more(Math.min(PAGE, a.matched - a.rows.length))}
                 </button>
               ) : null}
-              {more === 'offline' || more === 'error' ? (
-                <small className="foot">{more === 'offline' ? LIST_WORDS.offline : LIST_WORDS.error}</small>
-              ) : null}
+              {more === 'offline' || more === 'error' ? <small className="foot">{moreLine}</small> : null}
               {footLine(a) ? <p className="foot rcfoot">{footLine(a)}</p> : null}
               {body.filters.fuel ? <small className="foot">{FILTER_WORDS.beforeTrainingLine}</small> : null}
               <small className="foot">
@@ -523,8 +544,22 @@ function DishRow({ f, families }: { f: ListFilters; families: SearchAnswer['fami
     { v: 'all', l: LIST_WORDS.all, sub: String(families.reduce((t, x) => t + x.n, 0)) },
     ...list.map((x) => ({ v: x.family, l: FAMILIES[x.family].name, sub: String(x.n) })),
   ];
+  // The dish picked is in sight: after Back, a new meal or new counts the row is drawn from its start, and one near the
+  // end would be out of view. The row itself scrolls, never the page.
+  const ref = useRef<HTMLDivElement>(null),
+    order = items.map((x) => x.v).join(' ');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: again when the choice or the chips' order changes
+  useLayoutEffect(() => {
+    const row = ref.current?.querySelector<HTMLElement>('[role="radiogroup"]'),
+      on = row?.querySelector<HTMLElement>('[aria-checked="true"]');
+    if (!row || !on) return;
+    const r = row.getBoundingClientRect(),
+      c = on.getBoundingClientRect();
+    // Out of sight, even in part: to the middle of the row.
+    if (c.left < r.left || c.right > r.right) row.scrollLeft += c.left - r.left - (r.width - c.width) / 2;
+  }, [f.family, order]);
   return (
-    <div className="rcdish">
+    <div className="rcdish" ref={ref}>
       <p className="over" aria-hidden="true">
         {LIST_WORDS.dish}
       </p>

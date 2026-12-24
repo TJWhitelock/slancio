@@ -83,6 +83,16 @@ async function choices(page: Page): Promise<[string, number][]> {
     return [m?.[1] ?? t, Number(m?.[2])];
   });
 }
+/** The dish picked is wholly in sight within its row (which scrolls) and on the screen. */
+async function pickedInSight(page: Page): Promise<boolean> {
+  return dish(page).evaluate((row) => {
+    const on = row.querySelector('[aria-checked="true"]');
+    if (!on) return false;
+    const r = row.getBoundingClientRect(),
+      c = on.getBoundingClientRect();
+    return c.left >= r.left - 0.5 && c.right <= r.right + 0.5 && c.left >= 0 && c.right <= window.innerWidth;
+  });
+}
 /** How many the heading says: "64 recipes · sized for you". */
 async function matched(page: Page): Promise<number> {
   return Number(/^(\d+) recipes?/.exec((await heading(page).textContent()) ?? '')?.[1]);
@@ -170,7 +180,7 @@ test('Show 20 more: the next 20 with the focus on the first, the status says how
   await page.getByRole('button', { name: 'Show 20 more' }).click();
   await expect(rows(page)).toHaveCount(40);
   await expect(rows(page).nth(20).getByRole('button')).toBeFocused();
-  await expect(page.getByRole('status').filter({ hasText: `40 of ${all}` })).toHaveCount(1);
+  await expect(page.locator('#app > p.sr[role="status"]').filter({ hasText: `40 of ${all}` })).toHaveCount(1);
   await expect(page.locator('.rcfoot')).toHaveText(`40 of ${all}`);
   // Each recipe once.
   const codes = await rows(page)
@@ -200,7 +210,7 @@ test('Show 20 more: the next 20 with the focus on the first, the status says how
   await page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Lunch' }).click();
   await expect(page.getByRole('radio', { name: 'Lunch' })).toHaveAttribute('aria-checked', 'true');
   await page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Dinner' }).click();
-  await expect(page.locator('.rcfoot')).toHaveText(`20 of ${all} · Recipes you haven’t opened come first`);
+  await expect(page.locator('.rcfoot')).toHaveText(`20 of ${all} · Close matches you haven’t opened come first`);
   await expect(rows(page)).toHaveCount(20);
   await page.screenshot({ path: 'test-results/br/3-opened-foot-390-dark.png', fullPage: true });
   await page.context().close();
@@ -212,7 +222,10 @@ test('320 px with 200% text, light: the Dish row scrolls on its own, nothing els
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   await importRecipes(baseURL);
-  const page = await open(browser, baseURL, { user: 'brdishc@example.com', width: 320, big: true });
+  // Run again and again (--repeat-each, for a race), each run its own made-up person: brdishc, brdishcb, brdishcc...
+  const run = test.info().repeatEachIndex,
+    tag = run ? String.fromCharCode(97 + (run % 26)).repeat(1 + Math.floor(run / 26)) : '';
+  const page = await open(browser, baseURL, { user: `brdishc${tag}@example.com`, width: 320, big: true });
   await toRecipes(page);
   await expect(dish(page)).toBeVisible();
   // Once the page has slid in (navslide.spec.ts has the moment it moves), nothing goes past the screen's edge but the
@@ -246,5 +259,77 @@ test('320 px with 200% text, light: the Dish row scrolls on its own, nothing els
   expect((box?.x ?? -1) >= 0 && (box?.x ?? 0) + (box?.width ?? 999) <= 320).toBe(true);
   expect(await past()).toEqual([320]);
   await page.screenshot({ path: 'test-results/br/5-show-more-320-200.png' });
+  await page.context().close();
+});
+
+test('the dish picked stays in sight: after Back, and after a meal with the same families; Filters › Clear keeps it', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'brdishd@example.com', width: 320 });
+  await toRecipes(page);
+  // The last family, at the far end of the row.
+  await dish(page).getByRole('radio').first().focus();
+  await page.keyboard.press('End');
+  const last = dish(page).locator('[aria-checked="true"]');
+  const name = (await last.textContent())?.replace(/ \d+$/, '') ?? '';
+  await expect.poll(() => pickedInSight(page)).toBe(true);
+  expect(await dish(page).evaluate((row) => row.scrollLeft)).toBeGreaterThan(0);
+  await expect(rows(page).first()).toBeVisible();
+  // Back from one of its recipes: the row is drawn again, with the dish picked in sight, the page where it was.
+  await rows(page).first().getByRole('button').click();
+  await expect(page.locator('#app .navbar h1')).not.toHaveText('Recipes');
+  await page.goBack();
+  await expect(rows(page).first()).toBeVisible();
+  await expect(dish(page).locator('[aria-checked="true"]')).toHaveText(new RegExp(`^${name} \\d+$`));
+  expect(await pickedInSight(page)).toBe(true);
+  await expect(rows(page).first().getByRole('button')).toBeFocused();
+  // Swiped back to the start, then Lunch, which has the same families (its own counts, in its own order): still
+  // picked, and brought back into sight.
+  await dish(page).evaluate((row) => {
+    row.scrollLeft = 0;
+  });
+  expect(await pickedInSight(page)).toBe(false);
+  await page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Lunch' }).click();
+  await expect(rows(page).first()).toContainText(/Load bowl/);
+  await expect(page.locator('#app').getByRole('radio', { name: 'Lunch' })).toHaveAttribute('aria-checked', 'true');
+  await expect(dish(page).locator('[aria-checked="true"]')).toHaveText(new RegExp(`^${name} \\d+$`));
+  await expect.poll(() => pickedInSight(page)).toBe(true);
+  // Clear in Filters is the Filters' own: the dish stays.
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  const sheet = page.locator('#sheet');
+  await sheet.getByRole('button', { name: 'Clear', exact: true }).click();
+  await sheet.getByRole('button', { name: /^Show \d+$/ }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(dish(page).locator('[aria-checked="true"]')).toHaveText(new RegExp(`^${name} \\d+$`));
+  await page.context().close();
+});
+
+test('the same recipes imported again between pages: Show 20 more starts the list again from the top, and says so', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'brdishe@example.com' });
+  await toRecipes(page);
+  const all = await matched(page);
+  await expect(rows(page)).toHaveCount(20);
+  // A correction from the kitchen: the same recipes, the same count, a new import.
+  await importRecipes(baseURL);
+  await page.getByRole('button', { name: 'Show 20 more' }).click();
+  await expect(page.locator('#app > p.sr[role="status"]')).toHaveText('The list was updated, so it’s back at the top.');
+  await expect(rows(page)).toHaveCount(20);
+  await expect(rows(page).first().getByRole('button')).toBeFocused();
+  expect(await matched(page)).toBe(all);
+  // Then it pages on as before.
+  await page.getByRole('button', { name: 'Show 20 more' }).click();
+  await expect(rows(page)).toHaveCount(40);
+  const codes = await rows(page)
+    .getByRole('button')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('data-opener')));
+  expect(new Set(codes).size).toBe(40);
   await page.context().close();
 });

@@ -88,7 +88,9 @@ export const LIST_WORDS = {
   all: 'All',
   more: (n: number): string => `Show ${n} more`,
   shownOf: (shown: number, matched: number): string => `${shown} of ${matched}`,
-  unopenedFirst: 'Recipes you haven’t opened come first',
+  unopenedFirst: 'Close matches you haven’t opened come first',
+  // A later page came from another order (a new import, or a new week): the list starts again.
+  listChanged: 'The list was updated, so it’s back at the top.',
 } as const;
 
 /** A nutrient's name in the Filters sheet and in "… not known". */

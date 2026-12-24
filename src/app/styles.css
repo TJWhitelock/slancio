@@ -1846,7 +1846,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .rcchips{margin-top:var(--s3)}
 .rcdish{margin-top:var(--s3);display:flex;flex-direction:column;gap:var(--s2)}
 .rcdish > .over{padding:0 var(--s1)}
-.rcdish .chips.scroll{padding-block:4px}
+.rcdish .chips.scroll{padding-block:4px;overflow-anchor:none}
 .rcdish .chip{flex:none}
 .rcdish .chip small{font-weight:400;color:var(--ink2)}
 .rcdish .chip.on small{color:inherit}

@@ -88,6 +88,7 @@ const answer = (rs: ListRow[]): SearchAnswer => ({
   cuisines: [],
   families: [],
   unopenedFirst: false,
+  order: null,
 });
 
 beforeAll(async () => {

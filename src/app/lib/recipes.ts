@@ -277,6 +277,9 @@ export interface SearchAnswer {
   families: { family: Family; n: number }[];
   /** The recipes opened on this phone moved a recipe of this list later: the foot says so. */
   unopenedFirst: boolean;
+  /** Which order the list is in (the live import and the week; null from an older Worker): a later page in another
+   *  starts the list again. */
+  order: string | null;
 }
 
 type Obj = Record<string, unknown>;
@@ -321,6 +324,7 @@ export function parseAnswer(v: unknown): SearchAnswer | null {
     cuisines: Array.isArray(v.cuisines) ? CUISINE_KEYS.filter((c) => (v.cuisines as unknown[]).includes(c)) : [],
     families: parseFamilies(v.families),
     unopenedFirst: v.unopened_first === true,
+    order: typeof v.order === 'string' && v.order.length <= 120 ? v.order : null,
   };
 }
 /** The answer's families: known ones, each once (the first), with a whole count of at least 1; biggest first, then by
@@ -383,19 +387,22 @@ export function dietMost(a: SearchAnswer | null): { out: number; total: number; 
 }
 /** One page of the list (the Worker's PAGE_ROWS): Show 20 more adds the next. */
 export const PAGE = 20;
-/** The list's foot (owner's mockup, 24 Dec): "20 of 318 · Recipes you haven't opened come first"; how many are shown
- *  only once there is more than one page, and the order only when the recipes opened moved one of this list later. */
+/** The list's foot (owner's mockup, 24 Dec): "20 of 318 · Close matches you haven't opened come first"; how many are
+ *  shown while there are more to show, and the order only when the recipes opened moved one of this list later. */
 export function footLine(a: SearchAnswer): string | null {
   const parts = [
-    ...(a.matched > PAGE ? [LIST_WORDS.shownOf(a.rows.length, a.matched)] : []),
+    ...(a.rows.length < a.matched ? [LIST_WORDS.shownOf(a.rows.length, a.matched)] : []),
     ...(a.unopenedFirst ? [LIST_WORDS.unopenedFirst] : []),
   ];
   return parts.length ? parts.join(' · ') : null;
 }
-/** The list with the next page's rows added after it (none twice), for the screen and for Back. */
-export function moreRows(res: SearchOk, page: SearchAnswer): SearchOk {
+/** The list with the next page's rows added after it, for the screen and for Back; null when the page is from another
+ *  order (another import or week, another count, or a recipe already shown), so the list starts again. */
+export function nextPage(res: SearchOk, page: SearchAnswer): SearchOk | null {
   const have = new Set(res.a.rows.map((r) => r.code));
-  return { ...res, a: { ...res.a, rows: [...res.a.rows, ...page.rows.filter((r) => !have.has(r.code))] } };
+  if (page.order !== res.a.order || page.matched !== res.a.matched || page.rows.some((r) => have.has(r.code)))
+    return null;
+  return { ...res, a: { ...res.a, rows: [...res.a.rows, ...page.rows] } };
 }
 /** "Vegetarian, no peanuts, no milk, no onion or garlic." */
 export function dietLine(diet: Diet, allergens: readonly Allergen[], leave: readonly LeaveOut[] = []): string {

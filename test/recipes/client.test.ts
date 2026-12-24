@@ -18,7 +18,7 @@ import {
   type ListFilters,
   listSwitches,
   type ListRow,
-  moreRows,
+  nextPage,
   noFilters,
   noteRecent,
   parseAnswer,
@@ -225,6 +225,7 @@ describe('what the search asks for', () => {
         cuisines,
         families: [],
         unopenedFirst: false,
+        order: null,
       },
       live: true,
       seen: [],
@@ -344,13 +345,20 @@ describe('the Dish row and Show 20 more (24 Dec)', () => {
     parseAnswer({
       rows: [{ code, name: `A made-up bowl ${code}`, meal: 'dinner', minutes: 10, kcal: 500, protein: 30 }],
     })?.rows[0] as ListRow;
-  const answer = (n: number, matched: number, unopenedFirst = false, from = 0) => ({
+  const answer = (
+    n: number,
+    matched: number,
+    unopenedFirst = false,
+    from = 0,
+    order: string | null = 'imp-a 2026-12-21',
+  ) => ({
     rows: Array.from({ length: n }, (_, i) => row(`c${from + i}`)),
     matched,
     left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 },
     cuisines: [] as Cuisine[],
     families: [],
     unopenedFirst,
+    order,
   });
   it('a dish family picked goes in the search; it is not one of the Filters, and none is picked to start with', () => {
     her();
@@ -398,23 +406,42 @@ describe('the Dish row and Show 20 more (24 Dec)', () => {
     expect(pruneFamily(curry, [])).toBeNull();
     expect(pruneFamily(dinner(), [{ family: 'pasta', n: 1 }])).toBeNull();
   });
-  it('the foot: "20 of 318 · Recipes you haven’t opened come first", the count only past one page, the rest only when true', () => {
-    expect(footLine(answer(20, 318, true))).toBe('20 of 318 · Recipes you haven’t opened come first');
+  it('the foot: "20 of 318 · Close matches you haven’t opened come first", the count while there are more, the rest only when true', () => {
+    expect(footLine(answer(20, 318, true))).toBe('20 of 318 · Close matches you haven’t opened come first');
     expect(footLine(answer(20, 318))).toBe('20 of 318');
-    expect(footLine(answer(318, 318))).toBe('318 of 318');
-    expect(footLine(answer(7, 7, true))).toBe('Recipes you haven’t opened come first');
+    // All shown: the heading already says how many.
+    expect(footLine(answer(318, 318))).toBeNull();
+    expect(footLine(answer(318, 318, true))).toBe('Close matches you haven’t opened come first');
+    expect(footLine(answer(7, 7, true))).toBe('Close matches you haven’t opened come first');
     expect(footLine(answer(7, 7))).toBeNull();
-    expect(footLine(answer(20, 20))).toBeNull();
   });
-  it('Show more: the next page added to the list, never a recipe twice, kept with the opened codes the list was asked with', () => {
+  it('Show more: the next page added to the list, kept with the opened codes the list was asked with', () => {
     const first = { k: 'ok' as const, a: answer(20, 30, true), live: true, seen: ['t-x-01'] };
-    const next = moreRows(first, answer(12, 30, false, 18));
-    expect(next.a.rows.map((r) => r.code)).toEqual(Array.from({ length: 30 }, (_, i) => `c${i}`));
-    expect(next.seen).toEqual(['t-x-01']);
-    expect(next.a.matched).toBe(30);
+    const next = nextPage(first, answer(10, 30, false, 20));
+    expect(next?.a.rows.map((r) => r.code)).toEqual(Array.from({ length: 30 }, (_, i) => `c${i}`));
+    expect(next?.seen).toEqual(['t-x-01']);
+    expect(next?.a.matched).toBe(30);
     // What the first page said about the order stays.
-    expect(next.a.unopenedFirst).toBe(true);
+    expect(next?.a.unopenedFirst).toBe(true);
     expect(first.a.rows).toHaveLength(20);
+  });
+  it('a page from another order (a new import, a new week, a recipe already shown, another count) is not added: the list starts again', () => {
+    const first = { k: 'ok' as const, a: answer(20, 30), live: true, seen: [] };
+    // The same count, re-imported: another import id.
+    expect(nextPage(first, answer(10, 30, false, 20, 'imp-b 2026-12-21'))).toBeNull();
+    // Monday in London: another week.
+    expect(nextPage(first, answer(10, 30, false, 20, 'imp-a 2026-12-28'))).toBeNull();
+    // An older Worker sends no order: a recipe already shown, or another count, gives it away.
+    const old = { ...first, a: answer(20, 30, false, 0, null) };
+    expect(nextPage(old, answer(10, 30, false, 18, null))).toBeNull();
+    expect(nextPage(old, answer(10, 31, false, 20, null))).toBeNull();
+    expect(nextPage(old, answer(10, 30, false, 20, null))?.a.rows).toHaveLength(30);
+  });
+  it('the answer’s order: a short string, or none', () => {
+    expect(parseAnswer({ rows: [], order: 'imp-a 2026-12-21' })?.order).toBe('imp-a 2026-12-21');
+    expect(parseAnswer({ rows: [] })?.order).toBeNull();
+    expect(parseAnswer({ rows: [], order: 3 })?.order).toBeNull();
+    expect(parseAnswer({ rows: [], order: 'x'.repeat(200) })?.order).toBeNull();
   });
 });
 
@@ -429,6 +456,7 @@ describe('the list kept for Back', () => {
         cuisines: [],
         families: [],
         unopenedFirst: false,
+        order: null,
       },
       live: true,
       seen: [],

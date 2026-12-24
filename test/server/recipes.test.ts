@@ -696,6 +696,33 @@ describe('search: what it finds', () => {
     expect(next).not.toEqual(wed);
     expect([...next].sort()).toEqual([...wed].sort());
   });
+  it('says which order the list is in (the live import and the week), so a later page from another order is noticed', async () => {
+    seed('imp-a', all(), true);
+    const dinner = { ...BASIC, filters: { meal: 'dinner' } };
+    const at = async (t: number, b: Record<string, unknown> = dinner) => {
+      vi.setSystemTime(t);
+      try {
+        const r = await call('/api/recipes/search', { method: 'POST', jwt: await token(), body: JSON.stringify(b) });
+        return JSON.parse(r.text) as { order?: string; matched: number };
+      } finally {
+        vi.setSystemTime(NOW);
+      }
+    };
+    const wed = await at(NOW);
+    expect(wed.order).toBe('imp-a 2026-12-21');
+    // The same all week, for any page, filter or opened codes; never the person's address.
+    expect((await at(Date.UTC(2026, 11, 27, 23, 59), { ...dinner, offset: 20, seen: ['t-count-01'] })).order).toBe(
+      wed.order,
+    );
+    expect(wed.order).not.toContain('@');
+    // Monday in London: another order.
+    expect((await at(Date.UTC(2026, 11, 28, 0, 0))).order).toBe('imp-a 2026-12-28');
+    // The same recipes imported again (a correction): the same count, another order.
+    seed('imp-b', all(), true);
+    const again = await at(NOW);
+    expect(again.matched).toBe(wed.matched);
+    expect(again.order).toBe('imp-b 2026-12-21');
+  });
   it('takes the week in London: in summer it turns at midnight there, an hour before midnight UTC', () => {
     // Sunday 27 June 2027, 23:30 UTC is Monday 28 June, 00:30 in London (BST).
     expect(rankSeed('alex@example.com', Date.UTC(2027, 5, 27, 23, 30))).toBe('alex@example.com\n2027-06-28');
