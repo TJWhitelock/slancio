@@ -83,7 +83,8 @@ describe('a one-question page’s answers: 180 ms on, once, and never after the 
     expect(ui).toMatch(/useEffect\(\(\) => \(\) => t\.stop\(\), \[t\]\)/);
     expect(flow).toMatch(/<ExerciseStep\s+key=\{key\}/);
     expect(flow).toMatch(/<DietStep\s+key=\{key\}/);
-    expect(flow).toMatch(/F\.advanceFrom\(area, key, /);
+    // Next on every page (owner, 23 Dec): a tap never moves the page on; F.advanceFrom stays, tested below.
+    expect(flow).not.toMatch(/F\.advanceFrom\(area, key, /);
   });
 });
 

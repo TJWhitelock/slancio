@@ -40,8 +40,8 @@ async function chooseHandle(page: Page, handle: string, name: string): Promise<v
     .getByRole('button', { name: /^(Friends|Search people)/ })
     .click();
   await expect(page).toHaveURL(/#friends$/);
-  await expect(sheet(page).getByRole('heading', { name: 'Choose your username' })).toBeVisible();
-  await expect(sheet(page)).toContainText(`Shown as ${name}`);
+  await expect(sheet(page).getByRole('heading', { name: 'Your profile' })).toBeVisible();
+  await expect(sheet(page)).toContainText(`Name shown to friends${name}`);
   await sheet(page).getByRole('textbox', { name: 'Username' }).fill(handle);
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
@@ -67,7 +67,7 @@ async function toFriends(page: Page): Promise<void> {
   await expect(page).toHaveURL(/#friends$/);
   // Friends with a handle (its search), or the first time (choosing a handle).
   const tabs = app(page).getByRole('searchbox', { name: 'Search by name or username' });
-  await expect(tabs.or(sheet(page).getByRole('heading', { name: 'Choose your username' }))).toBeVisible();
+  await expect(tabs.or(sheet(page).getByRole('heading', { name: 'Your profile' }))).toBeVisible();
   if (await tabs.isVisible()) await toPeople(page);
 }
 /** Friends shows the people (layout D: no Feed | People tabs; the feed is on Home). */
@@ -274,7 +274,7 @@ test('everyone can be found: What I share has no search switch, and a new person
   await sheet(f)
     .getByRole('button', { name: /^Username and name/ })
     .click();
-  await expect(sheet(f).getByRole('heading', { name: 'Your username' })).toBeVisible();
+  await expect(sheet(f).getByRole('heading', { name: 'Your profile' })).toBeVisible();
   await sheet(f).getByRole('textbox', { name: 'Username' }).fill('se_samuel');
   await sheet(f).getByRole('button', { name: 'Save' }).click();
   await expect(app(f).getByText('@se_samuel', { exact: true })).toBeVisible();
@@ -292,8 +292,8 @@ test('at 320px in dark: the handle sheet says what is wrong inline, everything f
   await g.goto('/#feed');
   await bar(g).getByRole('button', { name: 'Friends', exact: true }).click();
   const s = sheet(g);
-  await expect(s.getByRole('heading', { name: 'Choose your username' })).toBeVisible();
-  await expect(s).toContainText('Shown as Practice Exam');
+  await expect(s.getByRole('heading', { name: 'Your profile' })).toBeVisible();
+  await expect(s).toContainText('Name shown to friendsPractice Exam');
   for (const [typed, said] of [
     ['ab', 'Use at least three characters'],
     ['9lives', 'Start with a letter'],

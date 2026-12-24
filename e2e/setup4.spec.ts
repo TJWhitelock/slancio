@@ -54,7 +54,7 @@ async function acts(page: Page, names: string[], run?: [string, string?]): Promi
  *  usually 5 km, and on to the week. */
 async function suggestRuns(page: Page): Promise<void> {
   await acts(page, ['Run'], ['30 minutes or more', '3–12 months']);
-  await pickOption(page, 'Do you have sessions on set days?', 'Yes, add them');
+  await pickOption(page, 'Matches, team training or classes on set days?', 'Yes, add them');
   await addSetSession(page, { act: 'Run', day: 'Saturday', how: 'Long', km: 10 });
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await pickOption(page, 'Shall Slancio suggest the rest of your week?', 'Suggest sessions');
@@ -120,7 +120,7 @@ test('Just my own with nothing added asks for a session on the same page; Next s
   await start(page);
   await what(page, 'Cardio');
   await acts(page, ['Run'], ['30 minutes or more', 'A year or more']);
-  await pickOption(page, 'Do you have sessions on set days?', 'No');
+  await pickOption(page, 'Matches, team training or classes on set days?', 'No');
   await expect(q(page)).toHaveText('Shall Slancio suggest your week?');
   await pickOption(page, 'Shall Slancio suggest your week?', 'Just my own');
   await expect(q(page)).toHaveText('Shall Slancio suggest your week?');
@@ -139,7 +139,7 @@ test('C13: a note on the day it concerns, with one fix; Looks right still works'
   await start(page);
   await what(page, 'Cardio');
   await acts(page, ['Run'], ['30 minutes or more', '3–12 months']);
-  await pickOption(page, 'Do you have sessions on set days?', 'Yes, add them');
+  await pickOption(page, 'Matches, team training or classes on set days?', 'Yes, add them');
   await addSetSession(page, { act: 'Run', day: 'Saturday', how: 'Long', km: 10 });
   // Hard on Sunday, the day after the long run.
   await addSetSession(page, { act: 'Run', day: 'Sunday', how: 'Hard', mins: 40, build: true });
@@ -213,7 +213,7 @@ test('C15: the last look: the cardio in the summary, new to both with two equal 
   await what(page, 'Gym', 'Cardio');
   await gym(page, 'New', '2', 'suggested');
   await acts(page, ['Run'], ['A minute or two']);
-  await pickOption(page, 'Do you have sessions on set days?', 'No');
+  await pickOption(page, 'Matches, team training or classes on set days?', 'No');
   await pickOption(page, 'Shall Slancio suggest your week?', 'Suggest sessions');
   // On the run/walk start the stage says how long a run is: only how many.
   await expect(page.getByRole('group', { name: 'A run, usually' })).toHaveCount(0);
@@ -221,10 +221,11 @@ test('C15: the last look: the cardio in the summary, new to both with two equal 
   await page.getByRole('button', { name: 'See my week', exact: true }).click();
   await page.getByRole('button', { name: 'Looks right' }).click();
   await pastStretch(page);
+  // Habits, then Your first week (23 Dec; it was the last look).
   await expect(page.locator('#fl-h')).toHaveText('Habits');
   await page.getByRole('button', { name: 'Not now', exact: true }).click();
-  await expect(page.locator('#fl-h')).toHaveText('Your plan');
-  await expect(page.getByRole('button', { name: /^Exercise/ })).toContainText(
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await expect(page.getByRole('button', { name: /^Change workouts/ })).toContainText(
     'Full body, 2 days · Cardio: 2 sessions a week',
   );
   const both = page.getByRole('group', { name: 'New to running and lifting' });
@@ -238,7 +239,7 @@ test('C15: the last look: the cardio in the summary, new to both with two equal 
   await page.screenshot({ path: 'test-results/c15-last.png', fullPage: true });
   await later.click();
   await expect(both).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Exercise/ })).toContainText(', runs from ');
+  await expect(page.getByRole('button', { name: /^Change workouts/ })).toContainText(', runs from ');
   // One link: Train for something, opened once on Today.
   await page.getByRole('button', { name: 'Training for an event?' }).click();
   await expect(page.locator('#sheet')).toBeVisible();
@@ -267,7 +268,7 @@ test('Review of C8–C11: the last day on stays on; a day a set session holds sa
   await start(page);
   await what(page, 'Cardio');
   await acts(page, ['Cycle']);
-  await pickOption(page, 'Do you have sessions on set days?', 'No');
+  await pickOption(page, 'Matches, team training or classes on set days?', 'No');
   await pickOption(page, 'Shall Slancio suggest your week?', 'Suggest sessions');
   const days = page.getByRole('group', { name: 'Days you can train' });
   for (const d of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'])
@@ -278,8 +279,8 @@ test('Review of C8–C11: the last day on stays on; a day a set session holds sa
   // Back to the set sessions: a long ride on Saturday, a day turned off.
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(q(page)).toHaveText('Do you have sessions on set days?');
-  await pickOption(page, 'Do you have sessions on set days?', 'Yes, add them');
+  await expect(q(page)).toHaveText('Matches, team training or classes on set days?');
+  await pickOption(page, 'Matches, team training or classes on set days?', 'Yes, add them');
   await addSetSession(page, { act: 'Cycle', day: 'Saturday', how: 'Long', km: 40 });
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
