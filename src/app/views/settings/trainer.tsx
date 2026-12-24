@@ -16,6 +16,7 @@ import {
   cleanAnswers,
   numWord,
   recommend,
+  splitWhy,
   type Aim,
   type Answers,
   type SplitCard,
@@ -253,6 +254,12 @@ export function SplitChoice({
           {best?.name}
         </h2>
         <p className="hsub">{r.reason}</p>
+        {/* Why this split (owner, 23 Dec, point 6). */}
+        {best && best.id !== 'own' ? (
+          <p className="hsub">
+            <b>Why this?</b> {splitWhy(best, a, ageNow())}
+          </p>
+        ) : null}
       </section>
       {best ? card(best) : null}
       {alts.length ? (

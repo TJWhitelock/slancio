@@ -38,8 +38,9 @@ export function PageFrame(p: {
   tried?: boolean;
   next: () => void;
   nextLabel?: string | undefined;
-  /** "Save and see your plan", opened from the last look. */
+  /** "Save and see your plan", opened from the last look ("Save" from Settings). */
   saveAndSee?: (() => void) | undefined;
+  saveLabel?: string | undefined;
   /** Under Next: "Don't plan {area}" on an area's first page. */
   foot?: ReactNode;
   children: ReactNode;
@@ -100,7 +101,7 @@ export function PageFrame(p: {
       )}
       {p.saveAndSee ? (
         <button type="button" className="btn tonal" onClick={p.saveAndSee}>
-          Save and see your plan
+          {p.saveLabel ?? 'Save and see your plan'}
         </button>
       ) : null}
       {p.foot}

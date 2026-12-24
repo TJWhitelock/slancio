@@ -157,7 +157,7 @@ describe('the screens', () => {
     for (const x of ['Welcome to Slancio', 'Off until', 'Private to you', 'One ring', 'Signed in as'])
       expect(h, x).not.toContain(x);
   });
-  it('About you (page 1 of 2, 20 Dec): names, sex and born, the username in a quiet row, Next never dimmed', async () => {
+  it('About you (page 1 of 2, 20 Dec; slimmed 23 Dec): names, sex and born, no username or progress bar, Next never dimmed', async () => {
     const social = await import('../../src/app/lib/social.ts');
     social._setSocialForTest({
       loaded: true,
@@ -169,12 +169,10 @@ describe('the screens', () => {
       counts: { requests: 0, following: 0, followers: 0 },
     });
     const h = await draw('about.tsx', 'AboutYou', { onBack: () => {} });
-    for (const x of ['About you', 'First name', 'Last name (optional)', 'And a photo, for Friends'])
-      expect(text(h), x).toContain(x);
-    // Progress (Fable's review M4, 20 Dec): nothing ticked yet, so all four areas are counted.
-    expect(h).toContain(
-      'role="progressbar" aria-label="Set-up" aria-valuemin="0" aria-valuemax="7" aria-valuenow="1" aria-valuetext="About you, page 1 of 2. Part 1 of 7."',
-    );
+    for (const x of ['About you', 'First name', 'Last name (optional)']) expect(text(h), x).toContain(x);
+    // The username and photo moved to Friends, and no progress bar (owner, 23 Dec).
+    expect(h).not.toContain('And a photo, for Friends');
+    expect(h).not.toContain('role="progressbar"');
     // Never dimmed (Fable's review M5, 20 Dec): tapped, it says what is missing.
     expect(h).toMatch(/<button type="button" class="btn">Next</);
     expect(h).toContain('autoComplete="given-name"');
@@ -193,7 +191,7 @@ describe('the screens', () => {
     });
     const p = await draw('about.tsx', 'AboutYou', { onBack: () => {} });
     expect(p).not.toContain('And a photo, for Friends');
-    expect(text(p)).toContain('Friends is paused while your deleted data is removed.');
+    expect(text(p)).not.toContain('Friends is paused');
   });
 });
 

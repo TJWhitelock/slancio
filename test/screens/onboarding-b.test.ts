@@ -86,13 +86,13 @@ describe('6: the gym, a page a question', () => {
     await fresh({ exercise: true, study: false, diet: false, planner: false });
     expect(problemOf('exercise', { ...ready(), gymTime: '' })).toBeNull();
   });
-  it('a one-question page: its answers as buttons named by the question, no Next until it holds an answer', () => {
+  it('a one-question page: its answers as buttons named by the question, and Next on it from the start (23 Dec)', () => {
     F.flowView();
     const h = at('exercise', 'gym-where', { ...F.exDraft(), gym: true });
     expect(h).toContain('data-page="gym-where"');
     expect(h).toContain('<h2 id="fl-q" class="qh" tabindex="-1">Where do you train?</h2>');
     expect(h).toMatch(/role="group" aria-labelledby="fl-q"/);
-    expect(h).not.toMatch(/>Next</);
+    expect(h).toMatch(/>Next</);
     expect(h).not.toContain('id="fl-left"');
     const back = at('exercise', 'gym-where', { ...F.exDraft(), gym: true, place: 'home' });
     expect(back).toMatch(/aria-pressed="true"><span class="lbl"><span class="what">Home</);
@@ -120,7 +120,11 @@ describe('6: the gym, a page a question', () => {
     expect(h).toContain('Suggested');
     // Picked another: the others are open, it pressed.
     const o = at('exercise', 'gym-split', { ...F.exDraft(), ...gymBits, split: 'own' });
-    expect(o).toMatch(/aria-pressed="true"><span class="lbl"><span class="what">I’ll build my own</);
+    expect(o).toMatch(/aria-pressed="true"[^>]*><span class="lbl"><span class="what"[^>]*>I’ll build my own</);
+    // Why this? under the suggestion (owner, 23 Dec, point 6).
+    expect(h).toContain(
+      '<b>Why this?</b> At 3 workouts a week it trains each muscle three times a week, and twice a week or more is what the research suggests.',
+    );
     expect(o).toContain('Starts from Full body, 3 days');
   });
   it('days and time: filled from the split, the time asked here', () => {
@@ -202,7 +206,9 @@ describe('7: Cardio, short pages', () => {
       'Choose at least one kind of cardio',
       'Choose whether you have sessions on set days',
     ]);
-    expect(gaps(cardio({ cardioMore: ['walk'] }))).toEqual(['Add your walk']);
+    // Walk left set-up's choices (23 Dec, the review): one picked with no walk added never holds Next up.
+    expect(gaps(cardio({ cardioMore: ['walk'] }))).toEqual([]);
+    expect(gaps(cardio({ cardioMore: ['class'] }))).toEqual(['Add your class']);
     expect(gaps(cardio({ cardioMore: ['walk'], cardioExtra: [WALKS] }))).toEqual([]);
     expect(gaps(cardio({ cardioActs: ['cycle'], cardioSet: 'no', cardioWay: 'own' }))).toEqual([
       'Add a session, or let Slancio suggest',

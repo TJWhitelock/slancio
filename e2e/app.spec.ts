@@ -3,7 +3,7 @@
 // Every check is a soft assertion, so one run reports all of them.
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { fixturePlan, MARK, seed } from './fixture.ts';
-import { addToToday, openSettings, toTrends, goTab, here, setHandle, setupFlow } from './shell.ts';
+import { addToToday, openSettings, toTrends, goTab, here, setupFlow } from './shell.ts';
 import { pickBorn } from './pick.ts';
 
 type Row = { user: string; name: string; t: number };
@@ -98,16 +98,16 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   await t.getByLabel('Last name (optional)').fill('Lee');
   await t.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
   await pickBorn(t, 'March', 1996);
-  await setHandle(t, 'app_sam_lee');
   // Two pages (onboarding redesign, 20 Dec): then which areas.
   await t.getByRole('button', { name: 'Next', exact: true }).click();
   check(
     'and which areas',
     (await t.getByRole('heading', { level: 1, name: 'What should Slancio plan?' }).count()) === 1,
   );
-  for (const a of ['Exercise', 'Nutrition', 'Study', 'Your week'])
+  // Your week is no longer a choice (23 Dec): it is in every plan. Next makes the plan; the slim first run follows.
+  for (const a of ['Exercise', 'Nutrition', 'Study'])
     await t.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
-  await t.click('text=Create my plan');
+  await t.getByRole('button', { name: 'Next', exact: true }).click();
   // The set-up flow (15 Dec): each area chosen, one screen each, then the last look and Today.
   await setupFlow(t);
   check('the areas are set up in the flow', (await t.locator('.setupcard').count()) === 0);

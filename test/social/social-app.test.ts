@@ -274,9 +274,9 @@ describe('the pages', () => {
     expect(labels(h)).toEqual(expect.arrayContaining(['Decline Jo', 'Approve Jo', 'More for Kim']));
     expect(labels(h)).not.toContain('More for Sam');
   });
-  it('Friends with no handle yet asks for one', () => {
+  it('Friends with no handle yet asks for one (Your profile, 23 Dec)', () => {
     setUi({ tab: 'today', settings: true, morePage: 'friends' });
-    expect(text(html('FriendsPage'))).toContain('Choose your username');
+    expect(text(html('FriendsPage'))).toContain('Your profile');
   });
   it('Friends while a delete is kept says it is paused until the date', () => {
     _setSocialForTest({ ...NONE, paused: { until: new Date(`${addD(TODAY, 7)}T10:00:00`).getTime() } });

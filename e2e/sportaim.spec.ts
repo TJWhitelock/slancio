@@ -52,8 +52,9 @@ test('Help with a sport: Which sport? on the aim page, a match added from Team s
         await ss.getByRole('button', { name: 'Add', exact: true }).click();
         await expect(ss).toHaveCount(0);
         await expect(p.locator('#fl-q')).toHaveText('What’s your aim?');
-        // Cycling moves on.
+        // Cycling, then Next (Next on every page, 23 Dec).
         await sports.getByRole('button', { name: /^Cycling/ }).click();
+        await p.getByRole('button', { name: 'Next', exact: true }).click();
         await expect(p.locator('#fl-q')).toHaveText('How many workouts a week?');
       },
       'gym-lifts': async (p) => {

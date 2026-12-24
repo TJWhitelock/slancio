@@ -311,7 +311,8 @@ describe('M4: progress people can read and hear', () => {
       'About you, page 1 of 2. Part 1 of 4.',
     );
   });
-  it('a progressbar with its words on every set-up screen; no hand-built bar is left', async () => {
+  // No progress bar at all (owner, 23 Dec, point 3): progressOf and aboutProgress stay (above) but no screen draws one.
+  it('no progressbar on any set-up screen, and no hand-built bar', async () => {
     docs();
     F._resetFlowForTest();
     const run: FirstRun = {
@@ -334,13 +335,11 @@ describe('M4: progress people can read and hear', () => {
       renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view })).match(
         /<div class="flowbar" role="progressbar"[^>]*>/,
       )?.[0] ?? '';
-    expect(bar('exercise')).toBe(
-      '<div class="flowbar" role="progressbar" aria-label="Set-up" aria-valuemin="0" aria-valuemax="7" aria-valuenow="2" aria-valuetext="Exercise. Part 2 of 7.">',
-    );
-    expect(bar('habits')).toContain('aria-valuetext="Habits. Part 6 of 7."');
-    expect(bar('last')).toContain('aria-valuetext="Your plan. Part 7 of 7."');
+    expect(bar('exercise')).toBe('');
+    expect(bar('habits')).toBe('');
+    expect(bar('last')).toBe('');
     for (const f of ['Flow.tsx', 'Page.tsx'])
       expect(src(`app/views/setup/${f}`), f).not.toContain('className="flowbar" aria-hidden');
-    expect(src('app/views/onboarding/about.tsx')).toContain('<Progress p={aboutProgress(areas, page)} />');
+    expect(src('app/views/onboarding/about.tsx')).not.toContain('<Progress');
   });
 });

@@ -16,7 +16,8 @@ import { aimFor } from '../../lib/recipes.ts';
 import { loadIdeaPrefs } from '../../lib/mealweek.ts';
 import { loadRecipeStatus, recipeStatus, tagsLive } from '../../lib/recipestatus.ts';
 import { cfg } from '../../lib/docs.ts';
-import { hasGymPlan } from '../../lib/areas.ts';
+import { hasGymPlan, needsSetup } from '../../lib/areas.ts';
+import { fineTune } from '../../lib/flow.ts';
 import { go, openSheet, PAGES } from '../../lib/ui.ts';
 import { RadioGrid, RowBtn } from '../../components/ui.tsx';
 import * as A from '../../lib/actions.ts';
@@ -41,6 +42,13 @@ function Go({ k, value, title }: { k: string; value?: string; title?: string }):
   );
 }
 
+/** Fine-tune (owner, 23 Dec: "plan first, fine-tune later"): the area's set-up again, a question a page, from what
+ *  is saved. Once the area is set up. */
+function FineTune({ area }: { area: 'exercise' | 'diet' }): ReactNode {
+  if (needsSetup(area)) return null;
+  return <RowBtn title="Fine-tune set-up" chevron opener={`fine-${area}`} onClick={() => fineTune(area)} />;
+}
+
 /** Activity minutes' weekly target (16 Dec: a weekly card on Exercise; 0 leaves them out). */
 export function BriskRows(): ReactNode {
   return (
@@ -60,6 +68,7 @@ export function ExerciseSettings(): ReactNode {
       <Group id="ex-set">
         <Go k="programme" value={programmeValue()} />
         <Go k="cardio" value={cardioValue()} />
+        <FineTune area="exercise" />
       </Group>
       {/* Workout extras (23 Dec, audit item 12): the optional effort tap, off until switched on. */}
       {s.track.train ? (
@@ -151,6 +160,9 @@ export function NutritionSettings(): ReactNode {
   return (
     <>
       <NavBar title="Nutrition" />
+      <div className="list group">
+        <FineTune area="diet" />
+      </div>
       <section className="sgroup" aria-labelledby="nu-diet">
         <h2 className="over" id="nu-diet">
           Diet

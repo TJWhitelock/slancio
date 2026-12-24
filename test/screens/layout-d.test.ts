@@ -203,7 +203,7 @@ describe('review r1', () => {
     setUi({ tab: 'feed', sheet: null });
     // What it is first (combined review, 14 Dec): what is shared, what never is, who sees it; then the button.
     const t = text(html('FeedTab'));
-    for (const x of ['A small, private feed', 'Never your weight', 'Only people you approve', 'Choose a handle'])
+    for (const x of ['A small, private feed', 'Never your weight', 'Only people you approve', 'Set up your profile'])
       expect(t, x).toContain(x);
     expect(ui.sheet).toBeNull();
   });

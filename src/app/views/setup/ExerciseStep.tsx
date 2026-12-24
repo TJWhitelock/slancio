@@ -113,17 +113,18 @@ function StretchQuestion({ d, set }: { d: F.ExDraft; set: Set }): ReactNode {
   );
 }
 
-const LEVELS: { v: NonNullable<F.ExDraft['level']>; l: string }[] = [
-  { v: 'new', l: 'New' },
-  { v: 'back', l: 'Back after 3 months or more' },
-  { v: 'some', l: 'Some' },
-  { v: 'experienced', l: 'Lots' },
+/** Experience and aims, each with one line under it (owner, 23 Dec: point 5). */
+export const LEVELS: { v: NonNullable<F.ExDraft['level']>; l: string; meta: string }[] = [
+  { v: 'new', l: 'New', meta: 'Never lifted, or only a little' },
+  { v: 'back', l: 'Back after 3 months or more', meta: 'Lifted before, then stopped' },
+  { v: 'some', l: 'Some', meta: 'Lifting regularly for under a year' },
+  { v: 'experienced', l: 'Lots', meta: 'A year or more, and you know the main lifts' },
 ];
-const AIMS: { v: NonNullable<F.ExDraft['aim']>; l: string; meta?: string }[] = [
-  { v: 'strength', l: 'Get stronger' },
-  { v: 'muscle', l: 'Build muscle' },
-  { v: 'general', l: 'General fitness' },
-  { v: 'run', l: 'Help with a sport' },
+export const AIMS: { v: NonNullable<F.ExDraft['aim']>; l: string; meta: string }[] = [
+  { v: 'strength', l: 'Get stronger', meta: 'Lift heavier; fewer reps, longer rests' },
+  { v: 'muscle', l: 'Build muscle', meta: 'Bigger muscles; moderate weights, more sets' },
+  { v: 'general', l: 'General fitness', meta: 'A bit of everything' },
+  { v: 'run', l: 'Help with a sport', meta: 'Training around your matches or races' },
 ];
 /** One of the gym's pages. A new place, kit, experience or workouts a week can rule the split out: it's chosen again.
  *  Tapping the answer already given moves on and changes nothing. */
@@ -197,7 +198,18 @@ function GymPage({ page, d, set, advance }: { page: F.GymPage; d: F.ExDraft; set
  * nothing picked, each answer saying what it sets. Team and Racket sport offer "Add your match or training days", the
  * session sheet at Something else with nothing filled in; skipping it changes nothing.
  */
-function AimPage({ d, set, advance }: { d: F.ExDraft; set: Set; advance: Set }): ReactNode {
+export function AimPage({
+  d,
+  set,
+  advance,
+  labelledBy,
+}: {
+  d: F.ExDraft;
+  set: Set;
+  advance: Set;
+  /** The aims' heading, when it isn't the page's question (the slim first run's "Main aim"). */
+  labelledBy?: string;
+}): ReactNode {
   const id = useId(),
     aimTo = (v: NonNullable<F.ExDraft['aim']>): F.ExDraft => (v === d.aim ? d : { ...d, aim: v, sport: null }),
     // A match added here is a set session: Cardio comes on to keep it (and shows it, as Something else).
@@ -212,6 +224,7 @@ function AimPage({ d, set, advance }: { d: F.ExDraft; set: Set; advance: Set }):
     <>
       <div data-q="aim">
         <OptionList
+          {...(labelledBy ? { labelledBy } : {})}
           items={AIMS}
           value={d.aim ?? null}
           onPick={(v) => set(aimTo(v))}
@@ -326,7 +339,7 @@ const ACTS: { v: Activity | F.MoreAct; l: string }[] = [
   { v: 'cycle', l: 'Cycle' },
   { v: 'swim', l: 'Swim' },
   { v: 'row', l: 'Row' },
-  { v: 'walk', l: 'Walk' },
+  // Walk left set-up (owner, 23 Dec: steps cover it); walks already planned keep working (Settings › Cardio).
   { v: 'class', l: 'A class' },
   { v: 'other', l: 'Something else' },
 ];
@@ -344,12 +357,14 @@ function CardioPage({ page, d, set, advance }: { page: string; d: F.ExDraft; set
 /** "What cardio do you do, or want to do?" (mockup 9): pick any. */
 function CardioActs({ d, set }: { d: F.ExDraft; set: Set }): ReactNode {
   const acts = d.cardioActs ?? [],
-    more = d.cardioMore ?? [];
+    more = d.cardioMore ?? [],
+    // Walk left set-up's choices (23 Dec): shown only while a walk is planned, so it can be taken off.
+    walk = more.includes('walk') || !!d.cardioExtra?.some((x) => x.act === 'walk');
   return (
     <>
       <p className="m0 muted qlead">Pick any.</p>
       <div className="chips tap" role="group" aria-labelledby="fl-q" data-q="cardio-acts">
-        {ACTS.map((x) => {
+        {[...ACTS.slice(0, 4), ...(walk ? [{ v: 'walk' as const, l: 'Walk' }] : []), ...ACTS.slice(4)].map((x) => {
           const on = isMore(x.v) ? more.includes(x.v) : acts.includes(x.v);
           return (
             <button
@@ -419,12 +434,13 @@ function CardioSet({ d, set, advance }: { d: F.ExDraft; set: Set; advance: Set }
   return (
     <>
       <p className="m0 muted qlead">A club night, a class, parkrun, five-a-side.</p>
-      {n || d.cardioMore?.length ? null : (
+      {/* The slim first run asked it on Your week already (Yes brought this page): only the list here. */}
+      {n || d.cardioMore?.length || F.quickNow() ? null : (
         <div data-q="cardio-set">
           <OptionList
             items={[
-              { v: 'yes' as const, l: 'Yes, add them' },
               { v: 'no' as const, l: 'No' },
+              { v: 'yes' as const, l: 'Yes, add them' },
             ]}
             value={d.cardioSet ?? null}
             onPick={(v) => {

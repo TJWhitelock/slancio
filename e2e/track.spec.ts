@@ -147,15 +147,16 @@ test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring wit
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'setup@example.com');
   // One screen (14 Dec): only Study ticked; the set-up flow then asks about Study alone (first run phase 1).
-  await firstRun(page, { areas: ['Study'], flow: 'stay' });
+  await firstRun(page, { areas: ['Study'], flow: 'stay', quick: true });
   await expect(page.locator('#fl-h')).toHaveText('Study');
   // Food and Exercise are off: nothing about them is asked, and the one area can't be dropped.
   await expect(page.getByRole('radiogroup', { name: 'A daily goal for calories and protein' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Don’t plan/ })).toHaveCount(0);
   await addSubject(page, 'Course A', 'Week', 10, 0);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('button', { name: 'Not now', exact: true }).click();
-  await page.getByRole('button', { name: 'Go to Today' }).click();
+  // The slim first run (23 Dec): no Habits step; Your first week, then Start.
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
   expect(await tabNames(page)).toEqual(['Today', 'Study', 'You']);
   // Habits and weigh-ins off too (Settings: they are not areas of their own).
   await openSettings(page);

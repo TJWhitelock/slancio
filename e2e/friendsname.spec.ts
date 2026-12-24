@@ -31,9 +31,9 @@ test('your name and sex are shown in Settings and on Friends, and can’t be cha
   await bar(p)
     .getByRole('button', { name: /^(Friends|Search people)/ })
     .click();
-  await expect(sheet(p).getByRole('heading', { name: 'Choose your username' })).toBeVisible();
-  await expect(sheet(p)).toContainText('Shown as Alex Lee');
-  await expect(sheet(p).getByLabel('Display name')).toHaveCount(0);
+  await expect(sheet(p).getByRole('heading', { name: 'Your profile' })).toBeVisible();
+  await expect(sheet(p)).toContainText('Name shown to friendsAlex Lee');
+  await expect(sheet(p).getByLabel('Name shown to friends')).toHaveCount(0);
   // Saved: the profile on You (Friends has no header of its own since 17 Dec) keeps the name Settings shows.
   await sheet(p).getByRole('textbox', { name: 'Username' }).fill('fn_alex');
   await sheet(p).getByRole('button', { name: 'Save' }).click();
