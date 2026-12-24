@@ -291,8 +291,10 @@ export function RadioGrid<T extends string | number>(p: {
     at = p.items.findIndex((x) => x.v === p.value),
     first = p.items.findIndex((x) => !x.off),
     row = cols < n ? cols : 1;
-  // After an arrow key picks, focus follows the choice, even when the pick redrew the whole screen.
-  useEffect(() => {
+  // After an arrow key picks, focus follows the choice, even when the pick redrew the whole screen. Before the browser
+  // draws (a layout effect): an effect left over from an earlier draw would otherwise take the flag and focus the
+  // choice before it.
+  useLayoutEffect(() => {
     if (focusChoice !== p.label) return;
     focusChoice = null;
     ref.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
