@@ -86,6 +86,8 @@ const answer = (rs: ListRow[]): SearchAnswer => ({
   matched: rs.length,
   left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 },
   cuisines: [],
+  families: [],
+  unopenedFirst: false,
 });
 
 beforeAll(async () => {
@@ -192,6 +194,8 @@ describe('another snack (Q5)', () => {
     noteLargest(searchBody({ ...noFilters('dinner'), diet: 'vegan' }, ''), answer([row({ kcal: 620 })]));
     noteLargest(searchBody(noFilters('dinner', { lessSalt: true }), ''), answer([row({ kcal: 620 })]));
     noteLargest(searchBody(noFilters('dinner', { lowerSatFat: true }), ''), answer([row({ kcal: 620 })]));
+    // A dish family picked on the Dish row (24 Dec) narrows it too.
+    noteLargest(searchBody({ ...noFilters('dinner'), family: 'curry' }, ''), answer([row({ kcal: 620 })]));
     expect(largestSeen()).toEqual({});
     // The same switches as Settings › Nutrition: it does.
     noteLargest(searchBody(noFilters('dinner', { lessSalt: false }), ''), answer([row({ kcal: 620 })]));

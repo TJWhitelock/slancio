@@ -272,8 +272,9 @@ function onScreenRow(grid: HTMLElement | null, fallback: number): number {
  */
 export function RadioGrid<T extends string | number>(p: {
   /** `off` options are shown but can't be picked, and the arrow keys pass over them. `aria`, when given, is read out
-   *  instead of `l` (Schedule's "Wed" is read as "Wednesday"). */
-  items: readonly { v: T; l: string; off?: boolean; aria?: string; dot?: string }[];
+   *  instead of `l` (Schedule's "Wed" is read as "Wednesday"). `sub` follows `l` in lighter type (the Dish row's
+   *  counts). */
+  items: readonly { v: T; l: string; off?: boolean; aria?: string; dot?: string; sub?: string }[];
   value: T | null;
   onPick: (v: T) => void;
   label: string;
@@ -364,6 +365,12 @@ export function RadioGrid<T extends string | number>(p: {
           >
             {it.dot ? <span className="swatch" style={{ background: it.dot }} aria-hidden="true" /> : null}
             {it.l}
+            {it.sub !== undefined ? (
+              <>
+                {' '}
+                <small>{it.sub}</small>
+              </>
+            ) : null}
           </button>
         );
       })}

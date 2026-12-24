@@ -1,8 +1,8 @@
 // The cookbook pass (UX review, 23 Dec 2026): the Log it sheet at 320 px with 200% text, Back to the list where it was,
 // Log it's result on the recipe's bar with Undo, the screen kept on while a recipe is open, the list's Meal bar, quick
 // chips and diet narrowing, the three switches in Filters changing this list only, the recipe page with its ingredients
-// and method first (amount first, tick off, the current step), recent recipes, and the line when the list stops at its
-// most. The clock is pinned (a Wednesday at 18:10: dinner). The recipes are the made-up export (test/recipes/export),
+// and method first (amount first, tick off, the current step), recent recipes, and the list 20 at a time with Show 20
+// more. The clock is pinned (a Wednesday at 18:10: dinner). The recipes are the made-up export (test/recipes/export),
 // loaded through the real import script into the local server's throwaway database. Made-up people and recipes only.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -251,19 +251,28 @@ test('the screen stays on while a recipe is open, and is let go on leaving it', 
   await page.context().close();
 });
 
-test('a list that stops at its most says how many are shown', async ({ browser, baseURL }) => {
+test('20 at a time: Show 20 more adds the next page, with the focus on its first row and the opened codes the list was asked with', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   await importRecipes(baseURL);
   const page = await open(browser, baseURL, { user: 'cookrxe@example.com' });
-  // The Worker's answer for more made-up recipes than one list holds.
-  await page.route('**/api/recipes/search', (r) =>
-    r.fulfill({
+  // A recipe opened on this phone before (only its code is kept).
+  await page.evaluate(() => localStorage.setItem('plantracker:recentrecipes', JSON.stringify({ list: ['t-many-3'] })));
+  // The Worker's answer, a page of 20 from the offset asked, for more made-up recipes than one page.
+  const asked: { offset?: number; seen?: string[] }[] = [];
+  await page.route('**/api/recipes/search', (r) => {
+    const b = r.request().postDataJSON() as { offset?: number; seen?: string[] };
+    asked.push(b);
+    const from = b.offset ?? 0;
+    return r.fulfill({
       json: {
         live: true,
         import_id: 'imp-made-up',
-        rows: Array.from({ length: 50 }, (_, i) => ({
-          code: `t-many-${i}`,
-          name: `Made-up bowl ${i + 1}`,
+        rows: Array.from({ length: Math.max(0, Math.min(20, 45 - from)) }, (_, i) => ({
+          code: `t-many-${from + i}`,
+          name: `Made-up bowl ${from + i + 1}`,
           meal: 'dinner',
           diet: 'vegan',
           minutes: 10,
@@ -271,14 +280,42 @@ test('a list that stops at its most says how many are shown', async ({ browser, 
           protein: 40,
           pct: 100,
         })),
-        matched: 62,
+        matched: 45,
+        offset: from,
         left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 },
+        cuisines: [],
+        families: [],
+        unopened_first: true,
       },
-    }),
-  );
+    });
+  });
   await toRecipes(page);
-  await expect(rows(page)).toHaveCount(50);
-  await expect(page.getByText('50 of 62 shown. Narrow your filters to see the rest.')).toBeVisible();
+  await expect(rows(page)).toHaveCount(20);
+  expect(asked.at(-1)?.offset).toBe(0);
+  const firstSeen = asked.at(-1)?.seen;
+  expect(firstSeen).toEqual(['t-many-3']);
+  await expect(page.getByText('20 of 45 · Recipes you haven’t opened come first')).toBeVisible();
+  // No Dish row without families.
+  await expect(page.getByRole('radiogroup', { name: 'Dish' })).toHaveCount(0);
+  // A recipe opened since: the next pages are still asked with the codes the list was asked with.
+  await page.evaluate(() =>
+    localStorage.setItem('plantracker:recentrecipes', JSON.stringify({ list: ['t-many-30', 't-many-3'] })),
+  );
+  const more = page.getByRole('button', { name: 'Show 20 more' });
+  const box = await more.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await more.click();
+  await expect(rows(page)).toHaveCount(40);
+  expect(asked.at(-1)).toMatchObject({ offset: 20, seen: firstSeen });
+  await expect(rows(page).nth(20).getByRole('button')).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: '40 of 45' })).toHaveCount(1);
+  await expect(page.getByText('40 of 45 · Recipes you haven’t opened come first')).toBeVisible();
+  // The last few: says how many, then there is nothing more to show.
+  await page.getByRole('button', { name: 'Show 5 more' }).press('Enter');
+  await expect(rows(page)).toHaveCount(45);
+  await expect(rows(page).nth(40).getByRole('button')).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Show \d+ more$/ })).toHaveCount(0);
+  await expect(page.getByText('45 of 45 · Recipes you haven’t opened come first')).toBeVisible();
   await page.context().close();
 });
 

@@ -157,7 +157,11 @@ export function RecipeFiltersSheet(): ReactNode {
     cuisineGroup.current?.querySelector<HTMLButtonElement>(`[data-cuisine="${c}"]`)?.focus();
   }, [allCuisines]);
   return (
-    <SheetPage title={FILTER_WORDS.title} size="full" save={{ l: 'Clear', on: () => setD(clearedFilters(meal)) }}>
+    <SheetPage
+      title={FILTER_WORDS.title}
+      size="full"
+      save={{ l: 'Clear', on: () => setD({ ...clearedFilters(meal), family: d.family }) }}
+    >
       {cuisines.length ? (
         <>
           <h3 id="rf-cuisine">{FILTER_WORDS.cuisine}</h3>

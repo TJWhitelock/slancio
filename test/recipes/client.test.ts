@@ -4,7 +4,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type cfg, cfg as cfg_ } from '../../src/app/lib/docs.ts';
 import {
-  cappedLine,
   clearedFilters,
   cuisineOrder,
   defaultMeal,
@@ -12,19 +11,23 @@ import {
   dietLine,
   dietMost,
   filterCount,
+  footLine,
   keepList,
   keptCuisines,
   keptList,
   type ListFilters,
   listSwitches,
   type ListRow,
+  moreRows,
   noFilters,
   noteRecent,
   parseAnswer,
   pruneCuisines,
+  pruneFamily,
   rowParts,
   searchBody,
   searchRecipes,
+  withMeal,
 } from '../../src/app/lib/recipes.ts';
 import { loadRecipeStatus } from '../../src/app/lib/recipestatus.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
@@ -215,8 +218,16 @@ describe('what the search asks for', () => {
   it('the Filters sheet starts from the cuisines of the list it was opened from, never another list’s', () => {
     const answer = (cuisines: Cuisine[]) => ({
       k: 'ok' as const,
-      a: { rows: [], matched: 0, left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 }, cuisines },
+      a: {
+        rows: [],
+        matched: 0,
+        left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 },
+        cuisines,
+        families: [],
+        unopenedFirst: false,
+      },
       live: true,
+      seen: [],
     });
     keepList('dinner-list', answer(['italian', 'british']), 1000);
     expect(keptCuisines('dinner-list', 1000)).toEqual(['italian', 'british']);
@@ -328,21 +339,82 @@ describe('the answer and its words', () => {
   });
 });
 
-describe('a list that stops at its most', () => {
-  it('says how many are shown of how many matched, and nothing when all are shown', () => {
-    const row = parseAnswer({
-      rows: [{ code: 'c1', name: 'A made-up bowl', meal: 'dinner', minutes: 10, kcal: 500, protein: 30 }],
-      matched: 1,
+describe('the Dish row and Show 20 more (24 Dec)', () => {
+  const row = (code: string): ListRow =>
+    parseAnswer({
+      rows: [{ code, name: `A made-up bowl ${code}`, meal: 'dinner', minutes: 10, kcal: 500, protein: 30 }],
     })?.rows[0] as ListRow;
-    const a = (n: number, matched: number) => ({
-      rows: Array.from({ length: n }, () => row),
-      matched,
-      left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 },
-      cuisines: [],
+  const answer = (n: number, matched: number, unopenedFirst = false, from = 0) => ({
+    rows: Array.from({ length: n }, (_, i) => row(`c${from + i}`)),
+    matched,
+    left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 },
+    cuisines: [] as Cuisine[],
+    families: [],
+    unopenedFirst,
+  });
+  it('a dish family picked goes in the search; it is not one of the Filters, and none is picked to start with', () => {
+    her();
+    expect(noFilters('dinner').family).toBeNull();
+    expect(clearedFilters('dinner').family).toBeNull();
+    expect(searchBody(dinner({ family: 'curry' }), '').filters).toEqual({ meal: 'dinner', family: 'curry' });
+    expect(searchBody(dinner(), '').filters).toEqual({ meal: 'dinner' });
+    expect(filterCount(dinner({ family: 'curry' }))).toBe(0);
+  });
+  it('the answer’s families: known ones only, each once, with a count, biggest first then by name; none from an older import', () => {
+    const a = parseAnswer({
+      rows: [],
+      families: [
+        { family: 'pasta', n: 2 },
+        { family: 'curry', n: 5 },
+        { family: 'martian', n: 3 },
+        { family: 'curry', n: 1 },
+        { family: 'soup', n: 0 },
+        { family: 'stew', n: 2.5 },
+        'stir-fry',
+        { family: 'eggs', n: 2 },
+      ],
+      unopened_first: true,
     });
-    expect(cappedLine(a(50, 62))).toBe('50 of 62 shown. Narrow your filters to see the rest.');
-    expect(cappedLine(a(50, 50))).toBeNull();
-    expect(cappedLine(a(3, 3))).toBeNull();
+    expect(a?.families).toEqual([
+      { family: 'curry', n: 5 },
+      { family: 'eggs', n: 2 },
+      { family: 'pasta', n: 2 },
+    ]);
+    expect(a?.unopenedFirst).toBe(true);
+    expect(parseAnswer({ rows: [] })?.families).toEqual([]);
+    expect(parseAnswer({ rows: [], families: 'curry', unopened_first: 'yes' })).toMatchObject({
+      families: [],
+      unopenedFirst: false,
+    });
+  });
+  it('another meal: a family it is never on goes at once; after its answer, one it has none of goes, quietly', () => {
+    const curry = dinner({ family: 'curry' });
+    expect(withMeal(curry, 'lunch')).toEqual({ ...curry, meal: 'lunch' });
+    expect(withMeal(curry, 'breakfast')).toEqual({ ...curry, meal: 'breakfast', family: null });
+    expect(withMeal(dinner(), 'snack').family).toBeNull();
+    expect(pruneFamily(curry, [{ family: 'pasta', n: 1 }])?.family).toBeNull();
+    expect(pruneFamily(curry, [{ family: 'curry', n: 1 }])).toBeNull();
+    // An answer with no families (an older import, or nothing left under the other filters) drops nothing.
+    expect(pruneFamily(curry, [])).toBeNull();
+    expect(pruneFamily(dinner(), [{ family: 'pasta', n: 1 }])).toBeNull();
+  });
+  it('the foot: "20 of 318 · Recipes you haven’t opened come first", the count only past one page, the rest only when true', () => {
+    expect(footLine(answer(20, 318, true))).toBe('20 of 318 · Recipes you haven’t opened come first');
+    expect(footLine(answer(20, 318))).toBe('20 of 318');
+    expect(footLine(answer(318, 318))).toBe('318 of 318');
+    expect(footLine(answer(7, 7, true))).toBe('Recipes you haven’t opened come first');
+    expect(footLine(answer(7, 7))).toBeNull();
+    expect(footLine(answer(20, 20))).toBeNull();
+  });
+  it('Show more: the next page added to the list, never a recipe twice, kept with the opened codes the list was asked with', () => {
+    const first = { k: 'ok' as const, a: answer(20, 30, true), live: true, seen: ['t-x-01'] };
+    const next = moreRows(first, answer(12, 30, false, 18));
+    expect(next.a.rows.map((r) => r.code)).toEqual(Array.from({ length: 30 }, (_, i) => `c${i}`));
+    expect(next.seen).toEqual(['t-x-01']);
+    expect(next.a.matched).toBe(30);
+    // What the first page said about the order stays.
+    expect(next.a.unopenedFirst).toBe(true);
+    expect(first.a.rows).toHaveLength(20);
   });
 });
 
@@ -350,8 +422,16 @@ describe('the list kept for Back', () => {
   it('is the last list found, for the same question only, for 15 minutes; a problem is never kept', () => {
     const ok = {
       k: 'ok' as const,
-      a: { rows: [], matched: 0, left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 }, cuisines: [] },
+      a: {
+        rows: [],
+        matched: 0,
+        left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 },
+        cuisines: [],
+        families: [],
+        unopenedFirst: false,
+      },
       live: true,
+      seen: [],
     };
     keepList('a', ok, 1000);
     expect(keptList('a', 1000)).toBe(ok);
@@ -404,8 +484,16 @@ describe('asking the Worker', () => {
     expect(bodies[0]).not.toHaveProperty('seen');
     noteRecent('t-basic-01');
     noteRecent('t-count-01');
-    await searchRecipes(body);
+    const r = await searchRecipes(body);
     expect(bodies[1]?.seen).toEqual(['t-count-01', 't-basic-01']);
+    expect(r.k === 'ok' && r.seen).toEqual(['t-count-01', 't-basic-01']);
+    // A later page of the same list: from its offset, with the codes the list was first asked with (one opened since
+    // doesn't move the order under it).
+    noteRecent('t-words-01');
+    await searchRecipes(body, undefined, { offset: 20, seen: ['t-count-01', 't-basic-01'] });
+    expect(bodies[2]).toMatchObject({ offset: 20, seen: ['t-count-01', 't-basic-01'] });
+    await searchRecipes(body, undefined, { offset: 0 });
+    expect(bodies[3]).toMatchObject({ offset: 0, seen: ['t-words-01', 't-count-01', 't-basic-01'] });
   });
   it('past days are never asked about: only today’s targets go in', () => {
     her();

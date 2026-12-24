@@ -69,7 +69,8 @@ export function noteLargest(body: SearchBody, a: SearchAnswer): void {
     f.keeps?.length ||
     f.diet ||
     f.fuel ||
-    f.cuisines?.length
+    f.cuisines?.length ||
+    f.family
   )
     return;
   if (aim.by === 'none' || body.moderateDg !== undefined || body.moderate) return;

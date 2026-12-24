@@ -25,7 +25,16 @@ import {
   saltCapCg,
   satFatCapDg,
 } from '../../shared/recipes/rules.ts';
-import { CUISINE_KEYS, CUISINES, type Cuisine, FUEL_KEYS, type Fuel } from '../../shared/recipes/browse.ts';
+import {
+  CUISINE_KEYS,
+  CUISINES,
+  type Cuisine,
+  FAMILIES,
+  FAMILY_KEYS,
+  type Family,
+  FUEL_KEYS,
+  type Fuel,
+} from '../../shared/recipes/browse.ts';
 import {
   MEALS,
   type Meal,
@@ -69,6 +78,8 @@ export interface ListFilters {
   fuel: boolean;
   /** Any of these cuisines (offered from the cuisines the meal has; owner, 23 Dec). */
   cuisines: Cuisine[];
+  /** One dish family, from the list's Dish row (owner, 24 Dec); null is All. Not one of the Filters. */
+  family: Family | null;
 }
 /** No filters: the switches as Settings has them, or as given (Clear: all off). */
 export const noFilters = (meal: Meal, sw: Partial<FoodSwitches> = {}): ListFilters => ({
@@ -81,6 +92,7 @@ export const noFilters = (meal: Meal, sw: Partial<FoodSwitches> = {}): ListFilte
   sw: { ...sw },
   fuel: false,
   cuisines: [],
+  family: null,
 });
 /** Clear: every filter off, the switches too (for this list). */
 export const clearedFilters = (meal: Meal): ListFilters =>
@@ -191,6 +203,7 @@ export interface SearchBody {
     /** Before training, only while the live import has a pre-training recipe. */
     fuel?: true;
     cuisines?: Cuisine[];
+    family?: Family;
   };
   /** "Also leave out" (Settings › Nutrition), only when something is ticked. */
   leaveOut?: LeaveOut[];
@@ -212,6 +225,7 @@ export function searchBody(f: ListFilters, q: string, sw: FoodSwitches = listSwi
   if (f.diet && dietNarrows(dietNow(cfg()), f.diet)) filters.diet = f.diet;
   if (f.fuel && fuelLive()) filters.fuel = true;
   if (f.cuisines.length) filters.cuisines = [...f.cuisines];
+  if (f.family) filters.family = f.family;
   return {
     diet: dietNow(cfg()),
     allergens: answersNow(cfg()).allergens,
@@ -258,6 +272,11 @@ export interface SearchAnswer {
   left_out: { diet: number; allergens: number; caps: number; filters: number };
   /** The cuisines the meal has within diet and allergies (none from an import before them). */
   cuisines: Cuisine[];
+  /** The dish families the meal has under everything else asked, with how many recipes each, biggest first (none
+   *  from an import before them): the Dish row. */
+  families: { family: Family; n: number }[];
+  /** The recipes opened on this phone moved a recipe of this list later: the foot says so. */
+  unopenedFirst: boolean;
 }
 
 type Obj = Record<string, unknown>;
@@ -300,7 +319,26 @@ export function parseAnswer(v: unknown): SearchAnswer | null {
       filters: count(lo.filters),
     },
     cuisines: Array.isArray(v.cuisines) ? CUISINE_KEYS.filter((c) => (v.cuisines as unknown[]).includes(c)) : [],
+    families: parseFamilies(v.families),
+    unopenedFirst: v.unopened_first === true,
   };
+}
+/** The answer's families: known ones, each once (the first), with a whole count of at least 1; biggest first, then by
+ *  their words. */
+function parseFamilies(v: unknown): { family: Family; n: number }[] {
+  if (!Array.isArray(v)) return [];
+  const out: { family: Family; n: number }[] = [];
+  for (const x of v)
+    if (
+      isObj(x) &&
+      FAMILY_KEYS.includes(x.family as Family) &&
+      typeof x.n === 'number' &&
+      Number.isSafeInteger(x.n) &&
+      x.n > 0 &&
+      !out.some((y) => y.family === x.family)
+    )
+      out.push({ family: x.family as Family, n: x.n });
+  return out.sort((a, b) => b.n - a.n || FAMILIES[a.family].name.localeCompare(FAMILIES[b.family].name, 'en-GB'));
 }
 
 /** The big four first (owner's mockup, 23 Dec; the most liked in the UK), then the rest by name. */
@@ -315,6 +353,18 @@ export const cuisineOrder = (list: readonly Cuisine[]): Cuisine[] => [
 export function pruneCuisines(f: ListFilters, offered: readonly Cuisine[]): ListFilters | null {
   if (!offered.length || f.cuisines.every((c) => offered.includes(c))) return null;
   return { ...f, cuisines: f.cuisines.filter((c) => offered.includes(c)) };
+}
+/** Another meal: a family it is never on goes at once (lunch and dinner share theirs). */
+export const withMeal = (f: ListFilters, meal: Meal): ListFilters => ({
+  ...f,
+  meal,
+  family: f.family && (FAMILIES[f.family].meals as readonly Meal[]).includes(meal) ? f.family : null,
+});
+/** After the meal changes: the family picked goes, quietly, when the new meal has none of it under the other filters.
+ *  Null when nothing changes, or when the answer offers no family at all. */
+export function pruneFamily(f: ListFilters, offered: SearchAnswer['families']): ListFilters | null {
+  if (!f.family || !offered.length || offered.some((x) => x.family === f.family)) return null;
+  return { ...f, family: null };
 }
 /** The cuisines of the list kept for `key` (what the list shows now), else none: the Filters sheet starts from them
  *  while it asks for its own, and never from another meal's. */
@@ -331,9 +381,22 @@ export function dietMost(a: SearchAnswer | null): { out: number; total: number; 
     total = out + a.left_out.caps + a.left_out.filters + a.matched;
   return total > 0 && out * 2 > total ? { out, total, left: total - out } : null;
 }
-/** The list stops at the Worker's most, with more matched: "50 of 62 shown. Narrow your filters to see the rest." */
-export const cappedLine = (a: SearchAnswer): string | null =>
-  a.rows.length < a.matched ? LIST_WORDS.capped(a.rows.length, a.matched) : null;
+/** One page of the list (the Worker's PAGE_ROWS): Show 20 more adds the next. */
+export const PAGE = 20;
+/** The list's foot (owner's mockup, 24 Dec): "20 of 318 · Recipes you haven't opened come first"; how many are shown
+ *  only once there is more than one page, and the order only when the recipes opened moved one of this list later. */
+export function footLine(a: SearchAnswer): string | null {
+  const parts = [
+    ...(a.matched > PAGE ? [LIST_WORDS.shownOf(a.rows.length, a.matched)] : []),
+    ...(a.unopenedFirst ? [LIST_WORDS.unopenedFirst] : []),
+  ];
+  return parts.length ? parts.join(' · ') : null;
+}
+/** The list with the next page's rows added after it (none twice), for the screen and for Back. */
+export function moreRows(res: SearchOk, page: SearchAnswer): SearchOk {
+  const have = new Set(res.a.rows.map((r) => r.code));
+  return { ...res, a: { ...res.a, rows: [...res.a.rows, ...page.rows.filter((r) => !have.has(r.code))] } };
+}
 /** "Vegetarian, no peanuts, no milk, no onion or garlic." */
 export function dietLine(diet: Diet, allergens: readonly Allergen[], leave: readonly LeaveOut[] = []): string {
   const parts = [
@@ -373,13 +436,20 @@ export const DIET_WORD: Record<RecipeDiet, string> = {
 
 // --- asking the Worker ---------------------------------------------------------------------------------------------
 
-export type SearchResult = { k: 'ok'; a: SearchAnswer; live: boolean } | { k: 'offline' } | { k: 'error' };
+/** A list found, with the codes of the recipes opened that it was asked with (its later pages are asked with the same,
+ *  so the order under them stays). */
+export type SearchOk = { k: 'ok'; a: SearchAnswer; live: boolean; seen: string[] };
+export type SearchResult = SearchOk | { k: 'offline' } | { k: 'error' };
 /** One search, with the codes of the recipes opened on this phone (they go after the rest of their band; not part of
- *  what the list is kept by, so Back keeps the list as it was). No answer at all is offline; any other problem is an
- *  error (Try again). */
-export async function searchRecipes(body: SearchBody, signal?: AbortSignal): Promise<SearchResult> {
+ *  what the list is kept by, so Back keeps the list as it was), or the ones given; from `offset` when given (a page of
+ *  20). No answer at all is offline; any other problem is an error (Try again). */
+export async function searchRecipes(
+  body: SearchBody,
+  signal?: AbortSignal,
+  page: { offset?: number; seen?: string[] } = {},
+): Promise<SearchResult> {
   let r: Response;
-  const seen = openedCodes();
+  const seen = page.seen ?? openedCodes();
   try {
     r = await fetch('/api/recipes/search', {
       method: 'POST',
@@ -387,7 +457,11 @@ export async function searchRecipes(body: SearchBody, signal?: AbortSignal): Pro
       cache: 'no-store',
       redirect: 'manual',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Slancio-Account': account },
-      body: JSON.stringify({ ...body, ...(seen.length ? { seen } : {}) }),
+      body: JSON.stringify({
+        ...body,
+        ...(seen.length ? { seen } : {}),
+        ...(page.offset !== undefined ? { offset: page.offset } : {}),
+      }),
       ...(signal ? { signal } : {}),
     });
   } catch {
@@ -397,7 +471,7 @@ export async function searchRecipes(body: SearchBody, signal?: AbortSignal): Pro
   try {
     const j = (await r.json()) as unknown,
       a = parseAnswer(j);
-    return a ? { k: 'ok', a, live: isObj(j) && j.live === true } : { k: 'error' };
+    return a ? { k: 'ok', a, live: isObj(j) && j.live === true, seen } : { k: 'error' };
   } catch {
     return { k: 'error' };
   }

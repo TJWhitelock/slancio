@@ -1,14 +1,14 @@
 // Nutrition → Recipes (P4, 21 Dec 2026; the approved mockup, screen 1; the cookbook pass, UX review 23 Dec): a search
 // box, the meal, quick chips (30 min, Vegetarian, Vegan, No-cook, Freezes, and Before training once the live recipes
-// have one) beside Filters, the other filters on as chips,
-// and the recipes sized for your portion of the meal: "25 min · 610 kcal · 38 g protein · Vegan" (calories off: no kcal). Its
+// have one) beside Filters, the other filters on as chips, the Dish row (the meal's dish families with their counts,
+// one at a time; 24 Dec), and the recipes sized for your portion of the meal: "25 min · 610 kcal · 38 g protein · Vegan" (calories off: no kcal). Its
 // states: loading, offline (with Try again), nothing matches, diet and allergies leaving out most, and a figure not
 // known. Opened from the Nutrition tab's book icon (food rework PR 3), which shows only once an import is live. A row opens the recipe's
-// page (P5) at the size the list picked.
+// page (P5) at the size the list picked. The list comes 20 at a time, with Show 20 more (24 Dec).
 import { type ReactNode, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { DIET_NAME } from '../../shared/model/diet.ts';
 import { FOOD_SWITCHES } from '../../shared/model/foodprefs.ts';
-import { CUISINES, FUEL } from '../../shared/recipes/browse.ts';
+import { CUISINES, FAMILIES, type Family, FUEL } from '../../shared/recipes/browse.ts';
 import type { DietFilter, NutrientFilter } from '../../shared/recipes/rules.ts';
 import {
   FILTER_WORDS,
@@ -27,13 +27,13 @@ import { cfg } from '../lib/docs.ts';
 import {
   aimNow,
   caloriesOn,
-  cappedLine,
   clearedFilters,
   dietChoices,
   dietLine,
   dietMost,
   type FilterNutrient,
   filterCount,
+  footLine,
   keepList,
   keptList,
   type ListFilters,
@@ -41,15 +41,20 @@ import {
   listQuery,
   listSwitches,
   mealsNow,
+  moreRows,
+  PAGE,
   pruneCuisines,
+  pruneFamily,
   recentCodes,
   recentRows,
   rowParts,
+  type SearchAnswer,
   type SearchResult,
   searchBody,
   searchRecipes,
   setListFilters,
   setListQuery,
+  withMeal,
 } from '../lib/recipes.ts';
 import { noteLargest } from '../lib/largest.ts';
 import { fetchRecipe, rememberRecipe, shownRecipe } from '../lib/recipepage.ts';
@@ -165,7 +170,12 @@ export function RecipesPage(): ReactNode {
     shownFor = useRef(keptList(key) ? key : ''),
     fromKept = useRef(keptList(key) !== null),
     answeredMeal = useRef(meal),
+    // Show 20 more: asking, or what went wrong; the row to move the focus to once the page is drawn.
+    [more, setMore] = useState<'busy' | 'offline' | 'error' | null>(null),
+    focusRow = useRef<string | null>(null),
+    shown = useRef(res),
     [, redraw] = useReducer((n: number) => n + 1, 0);
+  shown.current = res;
   // Recent, from the codes kept now and each recipe's copy on the phone (the page drawn this visit, or one added to a
   // day), within your diet and allergies. A recipe with no copy yet is fetched once, then shown.
   const codes = recentCodes(),
@@ -212,17 +222,20 @@ export function RecipesPage(): ReactNode {
     if (shownFor.current === key && !tries) return undefined;
     const stop = new AbortController();
     setBusy(true);
+    setMore(null);
     const t = setTimeout(
       async () => {
-        const r = await searchRecipes(JSON.parse(key) as typeof body, stop.signal);
+        const r = await searchRecipes(JSON.parse(key) as typeof body, stop.signal, { offset: 0 });
         if (stop.signal.aborted) return;
         shownFor.current = key;
         keepList(key, r);
-        // A new meal: the cuisines picked that it has none of go, quietly (with no words searched for).
+        // A new meal: the cuisines and the dish picked that it has none of go, quietly (with no words searched for).
         const asked = (JSON.parse(key) as typeof body).filters.meal;
         if (r.k === 'ok' && asked !== answeredMeal.current) {
           answeredMeal.current = asked;
-          const next = listQuery().trim() ? null : pruneCuisines(listFilters(), r.a.cuisines);
+          const was = listFilters(),
+            c = listQuery().trim() ? null : pruneCuisines(was, r.a.cuisines),
+            next = listQuery().trim() ? null : (pruneFamily(c ?? was, r.a.families) ?? c);
           if (next) setListFilters(next);
         }
         // "Another snack" (PR 8): a meal whose recipes are all at their largest size is remembered on this phone.
@@ -241,6 +254,36 @@ export function RecipesPage(): ReactNode {
     setRes(null);
     setTries((n) => n + 1);
   };
+  // Show 20 more: the next page, asked with the opened codes the list was asked with (so the order under it stays),
+  // added to the list and kept for Back; the focus goes to the first new row.
+  const showMore = async (): Promise<void> => {
+    if (res?.k !== 'ok' || more === 'busy') return;
+    const from = res.a.rows.length;
+    setMore('busy');
+    const r = await searchRecipes(JSON.parse(key) as typeof body, undefined, { offset: from, seen: res.seen });
+    // The list changed while asking (another search, or Try again): this page isn't for it.
+    if (shown.current !== res) return;
+    if (r.k !== 'ok') {
+      setMore(r.k);
+      return;
+    }
+    // Another import went live in between: the list again from the top.
+    if (r.a.matched !== res.a.matched) {
+      again();
+      return;
+    }
+    const next = moreRows(res, r.a);
+    keepList(key, next);
+    focusRow.current = next.a.rows[from]?.code ?? null;
+    setRes(next);
+    setMore(null);
+  };
+  useEffect(() => {
+    const c = focusRow.current;
+    if (!c) return;
+    focusRow.current = null;
+    document.querySelector<HTMLButtonElement>(`[data-opener="rc-${CSS.escape(c)}"]`)?.focus();
+  });
   const chips = chipsOf(f),
     a = res?.k === 'ok' ? res.a : null,
     most = dietMost(a),
@@ -271,7 +314,7 @@ export function RecipesPage(): ReactNode {
           label={FILTER_WORDS.meal}
           items={mealsNow().map((m) => ({ v: m, l: cap(MEAL_WORDS[m]) }))}
           value={meal}
-          onPick={(m) => setListFilters({ ...f, meal: m })}
+          onPick={(m) => setListFilters(withMeal(f, m))}
         />
       </div>
       <div className="chips tap rcchips">
@@ -308,8 +351,15 @@ export function RecipesPage(): ReactNode {
           </button>
         ))}
       </div>
+      {a && (a.families.length || f.family) ? <DishRow f={f} families={a.families} /> : null}
       <p className="sr" role="status">
-        {busy && !res ? LIST_WORDS.loading : a ? LIST_WORDS.sized(a.matched) : ''}
+        {busy && !res
+          ? LIST_WORDS.loading
+          : a
+            ? a.rows.length > PAGE
+              ? LIST_WORDS.shownOf(a.rows.length, a.matched)
+              : LIST_WORDS.sized(a.matched)
+            : ''}
       </p>
       {res === null ? (
         <p className="muted rcstate">{LIST_WORDS.loading}</p>
@@ -411,7 +461,20 @@ export function RecipesPage(): ReactNode {
                   </li>
                 ))}
               </ul>
-              {cappedLine(a) ? <small className="foot">{cappedLine(a)}</small> : null}
+              {a.rows.length < a.matched ? (
+                <button
+                  type="button"
+                  className="btn tonal wide rcmore"
+                  aria-disabled={more === 'busy' ? true : undefined}
+                  onClick={() => void showMore()}
+                >
+                  {LIST_WORDS.more(Math.min(PAGE, a.matched - a.rows.length))}
+                </button>
+              ) : null}
+              {more === 'offline' || more === 'error' ? (
+                <small className="foot">{more === 'offline' ? LIST_WORDS.offline : LIST_WORDS.error}</small>
+              ) : null}
+              {footLine(a) ? <p className="foot rcfoot">{footLine(a)}</p> : null}
               {body.filters.fuel ? <small className="foot">{FILTER_WORDS.beforeTrainingLine}</small> : null}
               <small className="foot">
                 {asWritten ? LIST_WORDS.footerAsWritten : LIST_WORDS.footer(MEAL_WORDS[meal])}
@@ -437,7 +500,7 @@ export function RecipesPage(): ReactNode {
                 <button
                   type="button"
                   className="btn tonal sm self-start"
-                  onClick={() => setListFilters(clearedFilters(f.meal))}
+                  onClick={() => setListFilters({ ...clearedFilters(f.meal), family: f.family })}
                 >
                   {LIST_WORDS.clear}
                 </button>
@@ -447,6 +510,33 @@ export function RecipesPage(): ReactNode {
         </>
       )}
     </>
+  );
+}
+
+/** The Dish row (owner's mockup, 24 Dec): All, then the dish families the meal has under everything else asked, each
+ *  with how many recipes, biggest first; one at a time. One picked that the list no longer has stays, so it can be
+ *  taken off. */
+function DishRow({ f, families }: { f: ListFilters; families: SearchAnswer['families'] }): ReactNode {
+  const list =
+    f.family && !families.some((x) => x.family === f.family) ? [...families, { family: f.family, n: 0 }] : families;
+  const items: { v: Family | 'all'; l: string; sub: string }[] = [
+    { v: 'all', l: LIST_WORDS.all, sub: String(families.reduce((t, x) => t + x.n, 0)) },
+    ...list.map((x) => ({ v: x.family, l: FAMILIES[x.family].name, sub: String(x.n) })),
+  ];
+  return (
+    <div className="rcdish">
+      <p className="over" aria-hidden="true">
+        {LIST_WORDS.dish}
+      </p>
+      <RadioGrid
+        wrap
+        className="chips scroll tap"
+        label={LIST_WORDS.dish}
+        items={items}
+        value={f.family ?? 'all'}
+        onPick={(v) => setListFilters({ ...f, family: v === 'all' ? null : v })}
+      />
+    </div>
   );
 }
 
