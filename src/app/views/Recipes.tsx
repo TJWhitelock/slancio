@@ -58,7 +58,7 @@ import {
   setListQuery,
   withMeal,
 } from '../lib/recipes.ts';
-import { LARGEST_ROWS, largestNeedsMore, noteLargest } from '../lib/largest.ts';
+import { LARGEST_ROWS, largestBy, largestNeedsMore, noteLargest } from '../lib/largest.ts';
 import { fetchRecipe, rememberRecipe, shownRecipe } from '../lib/recipepage.ts';
 import { fuelLive } from '../lib/recipestatus.ts';
 import { keptRecipe } from '../lib/recipestore.ts';
@@ -221,7 +221,11 @@ export function RecipesPage(): ReactNode {
   // Each change asks again (words after a short pause); what was found stays on screen until the answer comes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `tries` asks again with the same body (Try again)
   useEffect(() => {
-    if (shownFor.current === key && !tries) return undefined;
+    // Back to what is on screen (a change undone before its answer came): nothing to ask, nothing on its way.
+    if (shownFor.current === key && !tries) {
+      setBusy(false);
+      return undefined;
+    }
     const stop = new AbortController();
     setBusy(true);
     asking.current++;
@@ -230,14 +234,12 @@ export function RecipesPage(): ReactNode {
       async () => {
         const r = await searchRecipes(JSON.parse(key) as typeof body, stop.signal, { offset: 0 });
         if (stop.signal.aborted) return;
-        shownFor.current = key;
-        keepList(key, r);
         // A new meal: the cuisines and the dish picked that it has none of go, quietly (with no words searched for),
         // before this answer is drawn: the list for what is left is asked for at once, and "No recipes match." for
         // the ones dropped never shows in between.
-        const asked = (JSON.parse(key) as typeof body).filters.meal;
-        if (r.k === 'ok' && asked !== answeredMeal.current) {
-          answeredMeal.current = asked;
+        const askedMeal = (JSON.parse(key) as typeof body).filters.meal;
+        if (r.k === 'ok' && askedMeal !== answeredMeal.current) {
+          answeredMeal.current = askedMeal;
           const was = listFilters(),
             c = listQuery().trim() ? null : pruneCuisines(was, r.a.cuisines),
             next = listQuery().trim() ? null : (pruneFamily(c ?? was, r.a.families) ?? c);
@@ -246,16 +248,21 @@ export function RecipesPage(): ReactNode {
             return;
           }
         }
+        // Only an answer that is drawn is what the screen shows for this key (and what Back keeps).
+        shownFor.current = key;
+        keepList(key, r);
         // "Another snack" (PR 8): a meal whose recipes are all at their largest size is remembered on this phone. It
         // looks at the first 50, as before the list came 20 at a time: when this page can't settle it, it asks for them
-        // itself, with the codes this list was asked with (the list's own pages don't change).
+        // itself, with the codes this list was asked with (the list's own pages don't change). Its answer is dropped
+        // if the diet, allergens, switches or eating times change while it is on its way.
         if (r.k === 'ok') {
           const asked = JSON.parse(key) as typeof body;
-          if (largestNeedsMore(asked, r.a))
+          if (largestNeedsMore(asked, r.a)) {
+            const by = largestBy();
             void searchRecipes(asked, undefined, { offset: 0, limit: LARGEST_ROWS, seen: r.seen }).then((x) => {
-              if (x.k === 'ok') noteLargest(asked, x.a);
+              if (x.k === 'ok') noteLargest(asked, x.a, by);
             });
-          else noteLargest(asked, r.a);
+          } else noteLargest(asked, r.a);
         }
         setRes(r);
         setBusy(false);

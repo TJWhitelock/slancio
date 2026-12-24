@@ -12,12 +12,12 @@
 //        them narrows within the diet always on, and what it leaves out is counted as a filter; cuisines, family and
 //        Before training, fuel: true, from tool version 14's browsing fields). Each recipe gets the size nearest the
 //        aim within the caps (the shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to
-//        50 recipes (with `offset`, a page of 20 from it; `limit` asks for up to 50), how many matched, how many diet, allergies, the caps and
-//        the filters left out, and the cuisines with a recipe under everything else asked (all but the cuisines
-//        picked), for the Filters sheet to offer; the dish families likewise (all but the family picked), each with
-//        how many recipes it has, biggest first, for the list's Dish row (24 Dec); and whether the recipes opened on
-//        the phone (`seen`) moved any recipe of this list later (`unopened_first`); and which order the list is in
-//        (`order`: the live import and the week), so the app notices a later page from another.
+//        50 recipes (with `offset`, a page of 20 from it; `limit` asks for up to 50), how many matched, how many diet,
+//        allergies, the caps and the filters left out, and the cuisines with a recipe under everything else asked (all
+//        but the cuisines picked), for the Filters sheet to offer; the dish families likewise (all but the family
+//        picked), each with how many recipes it has, biggest first, for the list's Dish row (24 Dec); and whether the
+//        recipes opened on the phone (`seen`) moved any recipe of this list later (`unopened_first`); and which order
+//        the list is in (`order`: the live import and the week), so the app notices a later page from another.
 //        Among near-equal fits (rules.ts rank), recipes not in `seen` (codes opened on the phone, at most 50) come
 //        first, then the signed-in person's own order, the same all week and new each Monday in London, so the same
 //        few codes don't always lead (23 Dec).

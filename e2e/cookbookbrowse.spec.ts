@@ -449,3 +449,58 @@ test('a new meal without the dish picked: the dish goes before its list is drawn
   expect(await page.evaluate(() => (window as unknown as { sawNone: boolean }).sawNone)).toBe(false);
   await page.context().close();
 });
+
+test('the dish picked again while a new meal’s list is on its way: that meal’s answer for it, not the old list stuck busy', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, { user: 'brcurryback@example.com' });
+  // Dinner has curry and pasta; lunch has pasta only, and its whole list is slow to come.
+  await dishStandIn(page, (b) =>
+    b.filters.meal === 'lunch'
+      ? b.filters.family === 'curry'
+        ? { n: 0, families: [{ family: 'pasta', n: 12 }] }
+        : { n: 12, families: [{ family: 'pasta', n: 12 }], wait: 2000 }
+      : {
+          n: b.filters.family === 'curry' ? 30 : 45,
+          families: [
+            { family: 'curry', n: 30 },
+            { family: 'pasta', n: 15 },
+          ],
+        },
+  );
+  await toRecipes(page);
+  await dish(page).getByRole('radio', { name: 'Curry and dal 30' }).click();
+  await expect(heading(page)).toHaveText('30 recipes · sized for you');
+  await page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Lunch' }).click();
+  // Curry dropped for lunch; dinner's counts still on screen while lunch's list comes: Curry and dal again.
+  await expect(dish(page).getByRole('radio', { name: 'All 45' })).toHaveAttribute('aria-checked', 'true');
+  await dish(page).getByRole('radio', { name: 'Curry and dal 30' }).click();
+  await expect(page.locator('#app').getByText('No recipes match.')).toBeVisible({ timeout: 5000 });
+  await expect(rows(page)).toHaveCount(0);
+  await expect(page.locator('#app').getByRole('radio', { name: 'Lunch' })).toHaveAttribute('aria-checked', 'true');
+  await page.context().close();
+});
+
+test('a change undone before its answer comes: the list as it was, not left busy', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, { user: 'brundo@example.com' });
+  // 30 min's answer is slow.
+  await dishStandIn(page, (b) =>
+    b.filters.readyIn ? { n: 5, families: [], wait: 1500 } : { n: 45, families: [{ family: 'curry', n: 45 }] },
+  );
+  await toRecipes(page);
+  const more = page.getByRole('button', { name: 'Show 20 more' });
+  await expect(more).not.toHaveAttribute('aria-disabled');
+  const quick = page.locator('#app').getByRole('button', { name: '30 min', exact: true });
+  await quick.click();
+  await expect(more).toHaveAttribute('aria-disabled', 'true');
+  await quick.click();
+  await expect(quick).toHaveAttribute('aria-pressed', 'false');
+  // Back to the list on screen: Show 20 more works again, and adds the next 20.
+  await expect(more).not.toHaveAttribute('aria-disabled', { timeout: 4000 });
+  await more.click();
+  await expect(rows(page)).toHaveCount(40);
+  await page.context().close();
+});

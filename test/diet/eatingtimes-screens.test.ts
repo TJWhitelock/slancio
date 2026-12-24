@@ -9,6 +9,7 @@ import * as A from '../../src/app/lib/actions.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import {
   LARGEST_ROWS,
+  largestBy,
   largestNeedsMore,
   largestSeen,
   noteLargest,
@@ -197,6 +198,15 @@ describe('another snack (Q5)', () => {
     remember();
     A.setEatingTimes(3);
     expect(largestSeen(), 'times').toEqual({});
+  });
+  it('an answer asked for before the diet or allergens changed is not noted (Another snack’s own look at 50)', () => {
+    const body = searchBody(noFilters('dinner'), ''),
+      by = largestBy();
+    A.setDietType('vegan');
+    noteLargest(body, answer([row({ kcal: 620 })]), by);
+    expect(largestSeen()).toEqual({});
+    noteLargest(body, answer([row({ kcal: 620 })]), largestBy());
+    expect(largestSeen()).toEqual({ dinner: { by: 'kcal', v: 620 } });
   });
   it('a list narrowed by its own diet or switches (UX review, 23 Dec) says nothing about the meal', () => {
     noteLargest(searchBody({ ...noFilters('dinner'), diet: 'vegan' }, ''), answer([row({ kcal: 620 })]));

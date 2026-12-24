@@ -26,7 +26,7 @@ export interface Largest {
 type Seen = Partial<Record<Meal, Largest>>;
 
 /** What the remembered sizes go with now: the diet, the allergens, the recipe switches and the eating times. */
-function sizedBy(): string {
+export function largestBy(): string {
   const c = cfg(),
     sw = switchesNow();
   return JSON.stringify([
@@ -45,7 +45,7 @@ const HELD = new Set(['up:salt', 'up:salt-share', 'up:satfat-share']);
 export function largestSeen(): Seen {
   const raw = readJson(LARGEST),
     out: Seen = {};
-  if (raw.by !== sizedBy()) return out;
+  if (raw.by !== largestBy()) return out;
   for (const m of MEALS) {
     const x = raw[m] as Partial<Largest> | undefined;
     if (x && (x.by === 'kcal' || x.by === 'protein') && typeof x.v === 'number' && Number.isFinite(x.v) && x.v > 0)
@@ -91,10 +91,11 @@ export function largestNeedsMore(body: SearchBody, a: SearchAnswer): boolean {
 }
 
 /** After a search: a plain list for one meal whose recipes are all at their largest size is remembered, with that
- *  size; one with a recipe that fits forgets it. A recipe held back by salt or saturated fat counts for neither. */
-export function noteLargest(body: SearchBody, a: SearchAnswer): void {
+ *  size; one with a recipe that fits forgets it. A recipe held back by salt or saturated fat counts for neither. With
+ *  `askedBy` (largestBy() when it was asked for), nothing is noted once that has changed. */
+export function noteLargest(body: SearchBody, a: SearchAnswer, askedBy: string = largestBy()): void {
   const aim = body.aim;
-  if (!plainList(body) || aim.by === 'none') return;
+  if (askedBy !== largestBy() || !plainList(body) || aim.by === 'none') return;
   const rows = telling(a);
   if (!rows.length) return;
   const seen = largestSeen(),
@@ -104,7 +105,7 @@ export function noteLargest(body: SearchBody, a: SearchAnswer): void {
   if (at && figs.length) seen[body.filters.meal] = { by, v: Math.max(...figs) };
   else if (!at) delete seen[body.filters.meal];
   else return;
-  lsPut(LARGEST, JSON.stringify({ ...seen, by: sizedBy() }));
+  lsPut(LARGEST, JSON.stringify({ ...seen, by: largestBy() }));
 }
 
 /** The offer, if any: the meal, its aim now, the largest recipe seen, the next number of times a day and the meal's
