@@ -315,6 +315,47 @@ describe('quoting', () => {
       for (const q of RECIPE_TABLES) sqlite.exec(q);
     }
   });
+  it("writes each recipe's shop names with their aisles into its search row (Cook with), each once, in the body's order", async () => {
+    const r = await ok();
+    const got = sqlite.prepare('SELECT code, summary FROM recipes WHERE import_id = ?').all(r.id) as {
+      code: string;
+      summary: string;
+    }[];
+    expect(got).toHaveLength(N);
+    for (const e of fresh().recipes) {
+      const { shops, ...rest } = JSON.parse(got.find((x) => x.code === e.code)?.summary ?? '{}');
+      // The search row as the export has it, and the shop names worked out from the body beside it.
+      expect(rest).toEqual(e.row);
+      const ings = e.body.ingredients as { shop: string; aisle: string }[];
+      expect(shops.map((s: [string, string]) => s[0])).toEqual([...new Set(ings.map((i) => i.shop))]);
+      for (const [shop, aisle] of shops) expect(ings.find((i) => i.shop === shop)?.aisle).toBe(aisle);
+    }
+    // Written out for one, word for word: "food I milk" is in the dairy aisle in this recipe.
+    const basic = JSON.parse(got.find((x) => x.code === 't-basic-01')?.summary ?? '{}');
+    expect(basic.shops).toEqual([
+      ['food F grain', 'cupboard'],
+      ['food M meat', 'meat'],
+      ['food E eggs', 'dairy'],
+      ['food H pepper', 'veg'],
+      ['food G beans', 'cupboard'],
+      ['food B oil', 'cupboard'],
+      ['food I milk', 'dairy'],
+      ['food C spice', 'cupboard'],
+      ['food K herb', 'veg'],
+      ['food J salt', 'cupboard'],
+    ]);
+  });
+  it('refuses "ingredients" as a recipe code: it is a route name (GET /api/recipes/ingredients)', async () => {
+    const d = fresh();
+    const e = d.recipes[0];
+    if (!e) throw new Error('no recipe');
+    e.code = 'ingredients';
+    e.row.code = 'ingredients';
+    e.body.code = 'ingredients';
+    const r = await importRecipes(exec, d, { now: next() });
+    expect(r).toMatchObject({ ok: false, problems: ['codes that are route names: ingredients'] });
+    expect(ran).toEqual([]);
+  });
   it('refuses a recipe whose statement would be over 100 KB', () => {
     const c = checkExport(fresh());
     if (!c.ok) throw new Error('bad fixture');

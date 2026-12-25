@@ -20,7 +20,18 @@ import { loadRecipeStatus, recipeStatus } from '../../src/app/lib/recipestatus.t
 import { logItOn } from '../../src/app/lib/recipes.ts';
 import { _rereadRecipesForTest, keepRecipe, recipeLog } from '../../src/app/lib/recipestore.ts';
 import { IDEAS } from '../../src/app/lib/storage.ts';
-import { closeToast, parseHash, runUndo, saidMsg, setUi, toastMsg, ui } from '../../src/app/lib/ui.ts';
+import {
+  back,
+  backTitle,
+  closeToast,
+  hashOf,
+  parseHash,
+  runUndo,
+  saidMsg,
+  setUi,
+  toastMsg,
+  ui,
+} from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { RECIPE_WORDS } from '../../src/shared/recipes/words.ts';
@@ -155,6 +166,45 @@ describe('the Nutrition tab’s top bar: the book icon, "Recipes"', () => {
     for (const h of ['#diet/ideas', '#food/ideas', '#eat/ideas', '#diet/shopping', '#more/mealplan', '#more/shopping'])
       expect(parseHash(h), h).toEqual({ tab: 'food', settings: true, morePage: 'recipes' });
     for (const h of ['#more/meals', '#more/mealprefs']) expect(parseHash(h)?.morePage, h).toBe('nutrition');
+  });
+  it('the Recipes page’s list and search (25 Dec) have addresses of their own; opened from one, Back goes up to Recipes', () => {
+    for (const [h, p] of [
+      ['#diet/recipelist', 'recipelist'],
+      ['#diet/recipesearch', 'recipesearch'],
+    ] as const) {
+      expect(parseHash(h), h).toEqual({ tab: 'food', settings: true, morePage: p });
+      expect(hashOf({ tab: 'food', settings: true, morePage: p })).toBe(h);
+      setUi({ tab: 'food', settings: true, morePage: p, workout: false, sheet: null });
+      expect(backTitle()).toBe('Recipes');
+    }
+    // A list's address names its meal and dish (a family, Something different's families, or a start chip).
+    const view = (v: Partial<NonNullable<Parameters<typeof hashOf>[0]['recipeList']>>) => ({
+      meal: 'dinner' as const,
+      family: null,
+      families: [],
+      start: null,
+      ...v,
+    });
+    for (const [h, v] of [
+      ['#diet/recipelist/lunch/curry', view({ meal: 'lunch', family: 'curry' })],
+      ['#diet/recipelist/dinner/other:soup+pie', view({ families: ['soup', 'pie'] })],
+      ['#diet/recipelist/dinner/freezes', view({ start: 'freezes' })],
+      ['#diet/recipelist/snack/all', view({ meal: 'snack' })],
+    ] as const) {
+      expect(parseHash(h), h).toEqual({ tab: 'food', settings: true, morePage: 'recipelist', recipeList: v });
+      expect(hashOf({ tab: 'food', settings: true, morePage: 'recipelist', recipeList: v })).toBe(h);
+    }
+    for (const h of [
+      '#diet/recipelist/lunch/martian',
+      '#diet/recipelist/supper/curry',
+      '#diet/recipelist/dinner/other:',
+      '#diet/recipelist/dinner/other:soup+soup',
+      '#diet/recipelist/dinner/constructor',
+    ])
+      expect(parseHash(h), h).toBeNull();
+    // Back is held for a moment after going up (a double tap), so once here.
+    back();
+    expect([ui.settings, ui.morePage]).toEqual([true, 'recipes']);
   });
 });
 

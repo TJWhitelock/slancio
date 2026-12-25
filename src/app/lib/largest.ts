@@ -54,7 +54,7 @@ export function largestSeen(): Seen {
   return out;
 }
 
-/** A plain list for one meal: no words searched for, no other filter, no Moderate protein, the switches as Settings
+/** A plain list for one meal, in its best-fit order: no words searched for, no other filter, no Moderate protein, the switches as Settings
  *  has them. Only such a list says anything about the meal's largest size. */
 function plainList(body: SearchBody): boolean {
   const f = body.filters;
@@ -67,7 +67,12 @@ function plainList(body: SearchBody): boolean {
     f.diet ||
     f.fuel ||
     f.cuisines?.length ||
-    f.family
+    f.family ||
+    f.families?.length ||
+    f.proteins?.length ||
+    f.cookWith?.length ||
+    f.avoid?.length ||
+    (f.sort && f.sort !== 'fit')
   )
     return false;
   if (body.aim.by === 'none' || body.moderateDg !== undefined || body.moderate) return false;

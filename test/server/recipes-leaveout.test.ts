@@ -182,8 +182,8 @@ describe('the import check', () => {
     expect(checkExport(withTags(['pork'], ['beef'])).ok).toBe(false);
     expect(checkExport(withTags(['pork'], null)).ok).toBe(false);
   });
-  it('every entry of the made-up tool 14 export carries its tags, and the live import offers the ticks', async () => {
-    expect(DOC.tool_version).toBe('14');
+  it('every entry of the made-up export (tool 15) carries its tags, and the live import offers the ticks', async () => {
+    expect(DOC.tool_version).toBe('15');
     for (const e of DOC.recipes as { row: { tags?: unknown }; body: { tags?: unknown } }[]) {
       expect(Array.isArray(e.row.tags)).toBe(true);
       expect(e.body.tags).toEqual(e.row.tags);

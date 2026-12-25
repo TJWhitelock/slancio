@@ -25,6 +25,7 @@
 // into the SQL as a quoted literal (sqlText): the import's own data, checked first, never anything typed by a person.
 import { closeSync, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import { checkExport, type ExportEntry } from '../src/shared/recipes/exportcheck.ts';
+import { shopsOf } from '../src/shared/recipes/cookwith.ts';
 import { slimSizes } from '../src/shared/recipes/slim.ts';
 import { addRecipeColumns, RECIPE_TABLES } from '../src/worker/recipesdb.ts';
 
@@ -33,7 +34,7 @@ export const STATEMENT_MAX_BYTES = 100_000;
 /** The largest export file read. */
 export const FILE_MAX_BYTES = 64 * 1024 * 1024;
 /** Codes no recipe may have: the Worker's own routes under /api/recipes/. */
-export const RESERVED_CODES: readonly string[] = ['status', 'search'];
+export const RESERVED_CODES: readonly string[] = ['status', 'search', 'ingredients'];
 
 /** Runs one SQL statement and gives back its rows. */
 export type Exec = (sql: string) => Promise<Record<string, unknown>[]>;
@@ -61,9 +62,9 @@ function sqlValue(v: string | number | null): string {
 }
 const list = (vs: readonly string[]): string => vs.map(sqlText).join(', ');
 
-/** The one statement that writes a recipe: its search row, page and sizes (and the sizes with no protein floor, when
- *  the export has them) as JSON, the same sizes cut down to what the search reads (slim.ts), and the columns searched
- *  on. */
+/** The one statement that writes a recipe: its search row (with its shop names from the body, for Cook with), page and
+ *  sizes (and the sizes with no protein floor, when the export has them) as JSON, the same sizes cut down to what the
+ *  search reads (slim.ts), and the columns searched on. */
 export function recipeStatement(id: string, e: ExportEntry): string {
   const r = e.row;
   const values = [
@@ -72,7 +73,8 @@ export function recipeStatement(id: string, e: ExportEntry): string {
     r.meal,
     r.diet,
     r.name,
-    JSON.stringify(r),
+    // The search row as checked, with the recipe's shop names worked out from its body (Cook with, 25 Dec).
+    JSON.stringify({ ...r, shops: shopsOf(e.body) }),
     JSON.stringify(e.body),
     JSON.stringify(e.sizes),
     e.sizes_nofloor ? JSON.stringify(e.sizes_nofloor) : null,

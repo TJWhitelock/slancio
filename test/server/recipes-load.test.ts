@@ -1,7 +1,8 @@
 // The recipe search at the kitchen's planned size (1,000 recipes; 1,200 is the import's most): made-up recipes in bulk
-// (test/recipes/loadgen.ts) through the real import job into the test database, then six dinner searches the app
+// (test/recipes/loadgen.ts) through the real import job into the test database, then the dinner searches the app
 // makes (dinner is the largest list; the search always takes one meal): the plain list, Moderate protein, two
-// nutrient filters, Lower saturated fat with words, four cuisines picked, and the second page with 50 opened codes.
+// nutrient filters, Lower saturated fat with words, four cuisines picked, one protein with a leave-out word, ten
+// things to cook with, and the second page with 50 opened codes.
 // Each is measured warm (after 40 runs, so no cold start; the median of 31): this process's CPU time
 // (process.cpuUsage, so other tests running at once don't count; it includes garbage collection and building the
 // request and reading the answer, so it errs on the high side) less the database's and this test's own bookkeeping,
@@ -93,8 +94,11 @@ const search = async (d: Db, body: unknown) => {
   return JSON.parse(await r.res.text()) as { rows: { code: string }[]; matched: number };
 };
 
+/** Made-up shop names the length of the kitchen's (about 20 characters). */
+const SHOP_POOL = Array.from({ length: 300 }, (_, i) => `food ${String(i).padStart(3, '0')} made-up item`);
 /** The searches measured: the largest list there is (dinner, any diet, nothing filtered: the search always takes one
- *  meal), and it with Moderate protein, filters, words to look for, cuisines, and a page with opened codes. */
+ *  meal), and it with Moderate protein, filters, words to look for, cuisines, one protein with a leave-out word
+ *  and the most protein first, and a page with opened codes. */
 const CASES: [string, Record<string, unknown>][] = [
   [
     'dinner, aim 700 kcal',
@@ -131,6 +135,33 @@ const CASES: [string, Record<string, unknown>][] = [
       allergens: [],
       aim: { by: 'kcal', value: 700 },
       filters: { meal: 'dinner', cuisines: ['italian', 'chinese', 'british', 'indian'] },
+    },
+  ],
+  [
+    // Filters (25 Dec): every dinner is read and its leave-out word worked out in the query (so the counts keep the
+    // options the words leave none of); one protein picked sizes every dinner the word allows, for the protein counts;
+    // the most protein first.
+    'dinner, one protein, out, most protein',
+    {
+      diet: 'any',
+      allergens: [],
+      aim: { by: 'kcal', value: 700 },
+      filters: { meal: 'dinner', proteins: ['chicken'], avoid: ['herb'], sort: 'protein' },
+    },
+  ],
+  [
+    // Cook with (25 Dec): ten things you have, each dinner's shop names (in its search row) counted against them, the
+    // most of yours first.
+    'dinner, cook with 10',
+    {
+      diet: 'any',
+      allergens: [],
+      aim: { by: 'kcal', value: 700 },
+      filters: {
+        meal: 'dinner',
+        // Ten of the most used: most dinners use one or more, so nearly all are sized.
+        cookWith: SHOP_POOL.slice(0, 20).filter((_, i) => i % 2 === 0),
+      },
     },
   ],
   [
@@ -226,6 +257,21 @@ async function load(n: number): Promise<string> {
   _resetRecipeTablesForTest();
   const r = await importRecipes(exec, loadDoc(n), { now: new Date(Date.UTC(2026, 11, 23, 9)) });
   if (!r.ok) throw new Error(r.problems.slice(0, 5).join('\n'));
+  // Each recipe's shop names as the kitchen's run (Cook with review, 25 Dec): 9 to 11 a recipe, each the length of a
+  // real name, from a pool of 300 (the made-up bowls have only 2 to 10 short ones).
+  const rows = sqlite.prepare('SELECT code, summary FROM recipes WHERE import_id = ?').all(r.id) as {
+    code: string;
+    summary: string;
+  }[];
+  const up = sqlite.prepare('UPDATE recipes SET summary = ? WHERE import_id = ? AND code = ?');
+  rows.forEach((x, i) => {
+    // Three from the 20 most used (onions, garlic and the like, as in a real kitchen), the rest from the other 280.
+    const shops = Array.from({ length: 9 + (i % 3) }, (_, j) => [
+      j < 3 ? SHOP_POOL[(i * 3 + j * 7) % 20] : SHOP_POOL[20 + ((i * 7 + j * 31) % 280)],
+      'cupboard',
+    ]);
+    up.run(JSON.stringify({ ...JSON.parse(x.summary), shops }), r.id, x.code);
+  });
   return r.id;
 }
 

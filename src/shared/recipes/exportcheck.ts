@@ -13,6 +13,8 @@
 //    and `family` from the kitchen's lists, never null, the family one of its meal's; `fuel` a pre-training band or
 //    null (always there), a snack band only on a pre-training snack and every pre-training snack with one, the meal
 //    band only on a breakfast, lunch or dinner;
+//  * from tool version 15, `main_protein` on the search row only (not the page): one of the kitchen's keys (browse.ts
+//    PROTEINS), or null when none stands out; always there;
 //  * none of the banned foods (grapefruit, cranberry juice, kelp, sea moss, liquorice, potassium salt substitutes);
 //  * no size over 2.00 g salt;
 //  * every size worked out again by the TypeScript scaler equals the exported one (the Python scaler's), and so do
@@ -21,7 +23,7 @@
 //    floor_g 0, no size over 2.00 g salt, and every size equal to the TypeScript scaler's with the floor at 0.
 
 import { LEAVE_OUT } from '../model/leaveout.ts';
-import { browseProblem, CUISINE_KEYS, type Family, FAMILY_KEYS, type Fuel, FUEL_KEYS } from './browse.ts';
+import { browseProblem, CUISINE_KEYS, type Family, FAMILY_KEYS, type Fuel, FUEL_KEYS, PROTEIN_KEYS } from './browse.ts';
 import { ALLERGENS } from '../model/prefs.ts';
 import { cleanId } from '../model/validate.ts';
 import { amountsOf, render, shareProblems } from './render.ts';
@@ -43,7 +45,7 @@ import { LINE_PORTIONS } from './words.ts';
 export const EXPORT_FORMAT = 1;
 /** The kitchen tools' version the TypeScript scaler and renderer match exactly (tools/check.py TOOL_VERSION). An export
  *  from any other version is refused: its sizes or words may differ from what this app works out. */
-export const TOOL_VERSION = '14';
+export const TOOL_VERSION = '15';
 export const RECIPE_FORMAT = 2;
 export const CODE_MAX = 16;
 /** The most recipes one import takes. The search is measured within the Worker's CPU time at 1,000
@@ -102,6 +104,9 @@ const TAGS = 'tags';
 const TAGS_FROM = 14;
 const BROWSE = ['cuisine', 'family', 'fuel'] as const;
 const FROM_14 = [TAGS, ...BROWSE];
+/** On the search row only, needed from tool version 15 (PROTEIN_FROM). */
+const MAIN_PROTEIN = 'main_protein';
+const PROTEIN_FROM = 15;
 const BODY_REQUIRED = [
   'code',
   'id',
@@ -298,10 +303,12 @@ function checkFood(P: Problems, where: string, f: unknown): void {
   }
 }
 
-function checkRow(P: Problems, where: string, r: unknown, tags: boolean): r is RecipeRow {
-  if (!P.fields(where, r, tags ? [...ROW_FIELDS, ...FROM_14] : ROW_FIELDS, tags ? [] : [TAGS])) return false;
+function checkRow(P: Problems, where: string, r: unknown, tags: boolean, protein: boolean): r is RecipeRow {
+  const fields = [...ROW_FIELDS, ...(tags ? FROM_14 : []), ...(protein ? [MAIN_PROTEIN] : [])];
+  if (!P.fields(where, r, fields, tags ? [] : [TAGS])) return false;
   if (Object.hasOwn(r, TAGS)) checkTags(P, `${where}.tags`, r.tags);
   if (tags) checkBrowse(P, where, r);
+  if (protein && r.main_protein !== null) P.oneOf(`${where}.main_protein`, r.main_protein, PROTEIN_KEYS);
   if (typeof r.code !== 'string' || r.code.length > CODE_MAX || cleanId(r.code) === null)
     P.add(`${where}.code`, `must be ${CODE_MAX} characters or fewer: letters, digits, - or _`);
   if (!(typeof r.id === 'string' && SLUG_RE.test(r.id) && r.id.length <= 64)) P.add(`${where}.id`, 'must be a slug');
@@ -488,11 +495,12 @@ export function checkExport(doc: unknown): ExportCheck {
   }
 
   const codes = new Set<string>(),
-    tags = Number(doc.tool_version) >= TAGS_FROM;
+    tags = Number(doc.tool_version) >= TAGS_FROM,
+    protein = Number(doc.tool_version) >= PROTEIN_FROM;
   recipes.forEach((e, i) => {
     const where = `recipes[${i}]`;
     if (!P.fields(where, e, ['code', 'row', 'body', 'sizes'], ['sizes_nofloor'])) return;
-    const rowOk = checkRow(P, `${where}.row`, e.row, tags);
+    const rowOk = checkRow(P, `${where}.row`, e.row, tags, protein);
     const bodyOk = checkBody(P, `${where}.body`, e.body, tags);
     const sizesOk = checkSizesShape(P, `${where}.sizes`, e.sizes);
     const nf = Object.hasOwn(e, 'sizes_nofloor');

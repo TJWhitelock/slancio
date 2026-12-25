@@ -274,7 +274,7 @@ export function App(): ReactNode {
   // left, and a tab fades in. A new day or exercise on the same screen is drawn afresh without moving.
   if (moved.current.key !== viewKey) {
     // The tabs (You among them), then Settings and You's pages, then Settings' pages (Friends among them), then Find
-    // people and a profile, which open from Friends.
+    // people and a profile, which open from Friends; Recipes' list and search, then a recipe, over Recipes.
     const depth = (w: string): number =>
         !w.startsWith('more/')
           ? 0
@@ -285,7 +285,12 @@ export function App(): ReactNode {
               : // Notifications under a post opened from it (13 Dec), so going to the post slides on.
                 w === 'more/notifications'
                 ? 1
-                : 2,
+                : // The Recipes page, then its list or search, then a recipe (25 Dec).
+                  w === 'more/recipelist' || w === 'more/recipesearch'
+                  ? 3
+                  : w === 'more/recipe'
+                    ? 4
+                    : 2,
       a = depth(moved.current.at),
       b = depth(at);
     // Two segments of one tab (Today and Feed, or Exercise, Study and Diet): no fade, so the top bar and the segments

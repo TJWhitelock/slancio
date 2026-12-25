@@ -39,7 +39,7 @@ import { Privacy } from './privacy.tsx';
 import { Notify } from './notify.tsx';
 import { Guide } from './guide.tsx';
 import { RecipePage } from '../Recipe.tsx';
-import { RecipesPage } from '../Recipes.tsx';
+import { RecipeListPage, RecipeSearchPage, RecipesPage } from '../Recipes.tsx';
 import { Appearance, appearanceText } from './appearance.tsx';
 import { Units, unitsText } from './units.tsx';
 import { BodyLog, Trends } from '../Progress.tsx';
@@ -240,6 +240,10 @@ export function More(): ReactNode {
       return <Notify />;
     case 'recipes':
       return <RecipesPage />;
+    case 'recipelist':
+      return <RecipeListPage />;
+    case 'recipesearch':
+      return <RecipeSearchPage />;
     case 'recipe':
       return <RecipePage />;
     case 'appearance':
