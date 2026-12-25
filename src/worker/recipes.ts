@@ -131,7 +131,18 @@ const SEARCH_KEYS = [
   'offset',
   'limit',
 ];
-const FILTER_KEYS = ['meal', 'readyIn', 'nutrients', 'equipment', 'keeps', 'diet', 'cuisines', 'family', 'fuel'];
+const FILTER_KEYS = [
+  'meal',
+  'readyIn',
+  'nutrients',
+  'equipment',
+  'keeps',
+  'diet',
+  'cuisines',
+  'family',
+  'families',
+  'fuel',
+];
 const DIETS = Object.keys(DIET_ALLOWS) as Diet[];
 
 function parseAim(v: unknown): MealAim | null {
@@ -193,6 +204,10 @@ function parseFilters(v: unknown): Filters | null {
   if (own(v, 'family')) {
     if (!inList(v.family, FAMILY_KEYS)) return null;
     f.family = v.family;
+  }
+  if (own(v, 'families')) {
+    if (!setOf(v.families, FAMILY_KEYS) || !v.families.length) return null;
+    f.families = v.families;
   }
   if (own(v, 'fuel')) {
     if (typeof v.fuel !== 'boolean') return null;
@@ -394,9 +409,16 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
   // Every filter but the cuisines and the family picked: a recipe they leave is sized, so the cuisines offered (the
   // Filters sheet's Cuisine) and the families (the Dish row) are the ones with a recipe under everything else, and a
   // tap on one never leads to "Show 0".
-  const rowFilters: Filters = { ...s.filters, meal: undefined, cuisines: undefined, family: undefined };
+  const rowFilters: Filters = {
+    ...s.filters,
+    meal: undefined,
+    cuisines: undefined,
+    family: undefined,
+    families: undefined,
+  };
   const cuisineOk = (row: RecipeRow): boolean => rowMatches(row, { cuisines: s.filters.cuisines });
-  const familyOk = (row: RecipeRow): boolean => rowMatches(row, { family: s.filters.family });
+  const familyOk = (row: RecipeRow): boolean =>
+    rowMatches(row, { family: s.filters.family, families: s.filters.families });
   const rows = new Map<string, RecipeRow>(),
     sizes = new Map<string, Sizes>(),
     cuisines = new Set<Cuisine>(),
@@ -469,6 +491,14 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     }
     items.push({ row, picked, unknown: v === 'unknown' });
   }
+  // The Recipes page's Or start from (25 Dec): how many of the list are ready in 30 minutes, freeze, and are for
+  // before training, so a chip with none isn't offered.
+  const quick = { ready30: 0, freezes: 0, fuel: 0 };
+  for (const { row } of items) {
+    if (rowMatches(row, { readyIn: 30 })) quick.ready30++;
+    if (rowMatches(row, { keeps: ['freezes'] })) quick.freezes++;
+    if (row.fuel) quick.fuel++;
+  }
   // Near-equal fits: what wasn't opened first, then this person's own order for this week (rules.ts rank).
   const now = Date.now(),
     fair = { seed: rankSeed(user, now), seen: new Set(s.seen) };
@@ -506,6 +536,7 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
         .sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1))
         .map(([family, n]) => ({ family, n })),
       unopened_first: unopenedFirst,
+      quick,
     }),
   };
 }

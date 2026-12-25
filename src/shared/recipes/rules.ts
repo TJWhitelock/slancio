@@ -242,6 +242,8 @@ export interface Filters {
   cuisines?: Cuisine[];
   /** This dish family. */
   family?: Family;
+  /** Any of these dish families (the Recipes page's Something different: the small ones, 25 Dec). */
+  families?: Family[];
   /** Before training: only recipes with a pre-training band. */
   fuel?: boolean;
 }
@@ -289,6 +291,7 @@ export function rowMatches(
   for (const k of f.keeps ?? []) if (!row.keeps.includes(KEEPS_MAP[k])) return false;
   if (f.cuisines?.length && !(row.cuisine && f.cuisines.includes(row.cuisine))) return false;
   if (f.family && row.family !== f.family) return false;
+  if (f.families?.length && !(row.family && f.families.includes(row.family))) return false;
   if (f.fuel && !row.fuel) return false;
   return true;
 }

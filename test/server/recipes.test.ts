@@ -943,6 +943,63 @@ describe('search: what it finds', () => {
     );
     expect((await fams(dinner)).families).toEqual([]);
   });
+  it('families: any of several dish families (the Recipes page’s Something different), not counted against the counts', async () => {
+    const copy = (code: string, from: string, family: string) => ({
+      e: byCode(from),
+      row: { code, family } as Partial<RecipeRow>,
+    });
+    seed(
+      'imp-a',
+      [
+        copy('t-fam-c1', 't-salty-01', 'curry'),
+        copy('t-fam-c2', 't-count-01', 'curry'),
+        copy('t-fam-c3', 't-salty-01', 'curry'),
+        copy('t-fam-p1', 't-count-01', 'pasta'),
+        copy('t-fam-s1', 't-packs-01', 'stew'),
+      ],
+      true,
+    );
+    const o = (await search({ ...BASIC, filters: { meal: 'dinner', families: ['pasta', 'stew'] } })).text;
+    const out = JSON.parse(o) as Out & { families: { family: string; n: number }[] };
+    expect(out.rows.map((r) => r.code).sort()).toEqual(['t-fam-p1', 't-fam-s1']);
+    expect(out.matched).toBe(2);
+    expect(out.left_out.filters).toBe(3);
+    // The counts are every family's, as with one family picked.
+    expect(out.families).toEqual([
+      { family: 'curry', n: 3 },
+      { family: 'pasta', n: 1 },
+      { family: 'stew', n: 1 },
+    ]);
+    for (const bad of [[], ['martian'], ['pasta', 'pasta'], 'pasta', [1]])
+      expect((await search({ ...BASIC, filters: { meal: 'dinner', families: bad } })).status, String(bad)).toBe(400);
+  });
+  it('quick: how many recipes the list has that are ready in 30 minutes, freeze, and are for before training', async () => {
+    const copy = (code: string, from: string, row: Partial<RecipeRow> = {}) => ({
+      e: byCode(from),
+      row: { code, ...row } as Partial<RecipeRow>,
+    });
+    seed(
+      'imp-a',
+      [
+        copy('t-q-1', 't-salty-01'),
+        copy('t-q-2', 't-salty-01', { minutes: 45 }),
+        copy('t-q-3', 't-count-01', { minutes: 30, keeps: ['now', 'freezes'] }),
+        copy('t-q-4', 't-salty-01', { overnight: true }),
+        copy('t-q-5', 't-yield-01', { keeps: ['now', 'freezes'], family: 'curry' }),
+      ],
+      true,
+    );
+    type Quick = { quick?: { ready30: number; freezes: number; fuel: number } };
+    const ask = async (b: Record<string, unknown>) => (JSON.parse((await search(b)).text) as Quick).quick;
+    expect(await ask({ ...BASIC, filters: { meal: 'dinner' } })).toEqual({ ready30: 3, freezes: 2, fuel: 1 });
+    // Within everything else asked: the family picked narrows them too.
+    expect(await ask({ ...BASIC, filters: { meal: 'dinner', family: 'curry' } })).toEqual({
+      ready30: 2,
+      freezes: 1,
+      fuel: 1,
+    });
+    expect(await ask({ ...BASIC, filters: { meal: 'lunch' } })).toEqual({ ready30: 0, freezes: 0, fuel: 0 });
+  });
   it('says when the recipes opened on the phone (seen) moved any recipe of this list later, and only then', async () => {
     // Twenty copies of one recipe (one band), and a pasta and a curry far from them.
     const many = Array.from({ length: 20 }, (_, i) => ({
