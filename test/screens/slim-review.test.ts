@@ -277,6 +277,37 @@ describe('the pages as drawn', () => {
     expect(yes.cardioList?.map((x) => x.id)).toEqual(['s1']);
     expect(yes.cardio).toBe('yes');
   });
+  // Classes and the Yes/No answer agree (owner, 25 Dec): the question itself says "classes on set days".
+  it('ticking Classes answers Yes and adds no class; unticking leaves the answer; No unticks Classes and keeps sessions', async () => {
+    await slim();
+    const d = training({ avail: [1, 3, 5], cardioSet: 'no' }),
+      on = F.likeClass(d, true);
+    expect(on.cardioSet).toBe('yes');
+    expect(on.cardioMore).toEqual(['class']);
+    expect(F.sessionsIn(on)).toBe(0);
+    // Unticked: the answer stays Yes.
+    expect(F.likeClass(on, false)).toEqual({ ...on, cardioMore: [] });
+    // No with Classes ticked: Classes unticked, the list hidden, the sessions kept for Yes again.
+    const added = { ...on, cardioList: [spin] },
+      no = F.setAnswer(added, 'no');
+    expect(no).toEqual({ ...added, cardioSet: 'no', cardioMore: [] });
+    expect(F.quickSets(no)).toBe(false);
+    expect(F.quickFill(no).cardioList ?? []).toEqual([]);
+    const yes = F.setAnswer(no, 'yes');
+    expect(yes.cardioSet).toBe('yes');
+    expect(F.quickFill(yes).cardioList?.map((x) => x.id)).toEqual(['s1']);
+  });
+  it('Classes liked with No (kept from before): no list, no class asked for, and no class in the plan', async () => {
+    await slim();
+    F.flowView();
+    const d = training({ avail: [1, 3, 5], cardioSet: 'no', cardioMore: ['class'], cardioList: [spin] });
+    F.keepDraft('exercise', d);
+    F.goPage('exercise', 'ex-week');
+    expect(await draw('exercise')).not.toContain('data-q="cardio-list"');
+    expect(F.quickExGaps('ex-week', d)).toEqual([]);
+    expect(F.quickFill(d).cardioMore ?? []).toEqual([]);
+    expect(F.quickFill(d).cardio).toBe('no');
+  });
   it('the slim run has no set sessions’ page after Your week, Yes or not', async () => {
     await slim();
     for (const d of [

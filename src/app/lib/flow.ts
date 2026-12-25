@@ -1381,9 +1381,21 @@ export function quickExGaps(page: QuickExPage, d: ExDraft): Gap[] {
   // Run liked: the running question, inline under the chips, with the full pages' own gaps (and its follow-up).
   return [...days, ...(d.cardioActs?.includes('run') ? cardioGaps('cardio-run', d) : []), ...quickSetGaps(d)];
 }
-/** Set sessions on Your week (owner, 25 Dec: listed on the same page, no page after it): answered Yes, or Classes liked
- *  (a class is always a set session). Otherwise the sessions added before are kept, but not used. */
-export const quickSets = (d: ExDraft): boolean => d.cardioSet === 'yes' || !!d.cardioMore?.includes('class');
+/** Set sessions on Your week (owner, 25 Dec: listed on the same page, no page after it): answered Yes. With No the
+ *  sessions added before are kept, but not used. */
+export const quickSets = (d: ExDraft): boolean => d.cardioSet === 'yes';
+/** Classes ticked under "Cardio you like": a class is on set days, so the answer is Yes (no class is added by itself).
+ *  Unticked, the answer stays as it is. */
+export function likeClass(d: ExDraft, on: boolean): ExDraft {
+  const more = (d.cardioMore ?? []).filter((m) => m !== 'class');
+  return on ? { ...d, cardioMore: [...more, 'class'], cardioSet: 'yes' } : { ...d, cardioMore: more };
+}
+/** "Matches, team training or classes on set days?": No unticks Classes too (the sessions are kept for Yes again). */
+export function setAnswer(d: ExDraft, v: 'yes' | 'no'): ExDraft {
+  return v === 'no'
+    ? { ...d, cardioSet: 'no', cardioMore: (d.cardioMore ?? []).filter((m) => m !== 'class') }
+    : { ...d, cardioSet: 'yes' };
+}
 /** Yes with none added: add one or choose No; Classes liked: add the class. */
 function quickSetGaps(d: ExDraft): Gap[] {
   if (!quickSets(d)) return [];
@@ -1424,8 +1436,10 @@ export function quickMax(d: Pick<ExDraft, 'level'>): number {
   return m;
 }
 export function quickFill(d0: ExDraft): ExDraft {
-  // Set sessions only with Yes (or Classes liked); the ones kept from before are left out with No.
-  const d: ExDraft = quickSets(d0) ? d0 : { ...d0, cardioList: [], cardioExtra: [] },
+  // Set sessions only with Yes; with No the ones kept from before are left out, and so is a class liked.
+  const d: ExDraft = quickSets(d0)
+      ? d0
+      : { ...d0, cardioList: [], cardioExtra: [], cardioMore: (d0.cardioMore ?? []).filter((m) => m !== 'class') },
     avail = [...new Set(d.avail ?? [])].sort((a, b) => a - b),
     lifts0 = Math.max(1, Math.min(6, d.most ?? QUICK_MOST, avail.length || 1, quickMax(d))),
     sports = (d.cardioActs ?? []).filter(isSport),

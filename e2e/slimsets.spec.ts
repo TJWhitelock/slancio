@@ -46,6 +46,20 @@ test('Yes lists the sessions on Your week: add two, remove one, No and Yes keep 
   const page = await phone(browser, baseURL, 'slimseta@example.com');
   await toYourWeek(page);
   await expect(list(page)).toHaveCount(0);
+  // Classes and the answer agree: ticking Classes answers Yes and shows the list, with no class added by itself;
+  // No unticks Classes and hides the list.
+  const classes = page
+      .getByRole('group', { name: 'Cardio you like (optional)', exact: true })
+      .getByRole('button', { name: 'Classes' }),
+    yesRadio = page.getByRole('radiogroup', { name: SETQ }).getByRole('radio', { name: 'Yes, add them' });
+  await classes.click();
+  await expect(yesRadio).toHaveAttribute('aria-checked', 'true');
+  await expect(list(page).getByRole('button', { name: '+ Add a session' })).toBeVisible();
+  await expect(rows(page)).toHaveCount(0);
+  await expect(page.locator('#sheet')).toHaveCount(0);
+  await yesNo(page, 'No');
+  await expect(classes).toHaveAttribute('aria-pressed', 'false');
+  await expect(list(page)).toHaveCount(0);
   await yesNo(page, 'Yes, add them');
   // Yes doesn't open the sheet: the person taps "+ Add a session".
   await page.waitForTimeout(800);
@@ -79,8 +93,16 @@ test('Yes lists the sessions on Your week: add two, remove one, No and Yes keep 
     .click();
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).locator('.what')).toHaveText(ride ?? '');
-  // No hides the list; Yes shows it again, the ride still there.
+  // Unticking Classes leaves the answer alone.
+  await classes.click();
+  await expect(classes).toHaveAttribute('aria-pressed', 'true');
+  await classes.click();
+  await expect(yesRadio).toHaveAttribute('aria-checked', 'true');
+  await expect(rows(page)).toHaveCount(1);
+  // No (with Classes ticked) unticks Classes and hides the list; Yes shows it again, the ride still there.
+  await classes.click();
   await yesNo(page, 'No');
+  await expect(classes).toHaveAttribute('aria-pressed', 'false');
   await expect(list(page)).toHaveCount(0);
   await yesNo(page, 'Yes, add them');
   await expect(rows(page).locator('.what')).toHaveText(ride ?? '');

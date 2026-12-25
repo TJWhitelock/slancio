@@ -201,8 +201,9 @@ export function QuickWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
                 aria-pressed={on}
                 onClick={() =>
                   set(
+                    // Classes ticked answers Yes below (the question says "classes on set days").
                     x.v === 'class'
-                      ? { ...d, cardioMore: F.MORE_ACTS.filter((m) => (m === 'class' ? !on : more.includes(m))) }
+                      ? F.likeClass(d, !on)
                       : {
                           ...d,
                           cardioActs: on ? acts.filter((a) => a !== x.v) : [...acts, x.v as Activity],
@@ -230,11 +231,11 @@ export function QuickWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
             { v: 'yes' as const, l: 'Yes, add them' },
           ]}
           value={d.cardioSet ?? 'no'}
-          onPick={(v) => set({ ...d, cardioSet: v })}
+          onPick={(v) => set(F.setAnswer(d, v))}
         />
       </div>
-      {/* Yes (or Classes liked): the sessions on this page (owner, 25 Dec, the Recommended mockup), each with ×, and
-          "+ Add a session" opening the session sheet over it. No hides them; they're kept for Yes again. */}
+      {/* Yes: the sessions on this page (owner, 25 Dec, the Recommended mockup), each with ×, and "+ Add a session"
+          opening the session sheet over it. No hides them (and unticks Classes); they're kept for Yes again. */}
       {F.quickSets(d) ? <OwnCardioList d={d} set={set} notes={F.setupNotes(F.exNow(d)).sessions} /> : null}
     </>
   );
