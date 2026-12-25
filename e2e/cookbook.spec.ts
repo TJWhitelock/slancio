@@ -559,8 +559,9 @@ test('vegetarian in Settings: only Vegan is offered to narrow; the switches in F
   // The snacks have a vegan one: their list, and Filters there.
   await allOf(page, 'Snack');
   const chips = page.locator('#app .rcchips');
-  // Less salt is on in Settings, so the list starts with it; taking it off here leaves Settings as it was.
-  await expect(chips.getByRole('button', { name: 'Remove Less salt' })).toBeVisible();
+  // Less salt is on in Settings, so the list starts with it (the person's own choice: no chip for it, 25 Dec); taking it
+  // off here leaves Settings as it was.
+  await expect(chips.getByRole('button', { name: 'Remove Less salt' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Add filter' }).click();
   const s = sheet(page);
   await expect(s.getByRole('radiogroup', { name: 'Meal' })).toHaveCount(0);

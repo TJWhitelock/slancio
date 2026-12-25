@@ -1850,7 +1850,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .rcfilters{display:flex;flex-direction:column;align-items:flex-start}
 .chip.rfavoid,.chip.on.rfavoid{background:var(--fill);color:var(--bad)}
 @supports (color:color-mix(in srgb,red 50%,blue)){.chip.rfavoid,.chip.on.rfavoid{background:color-mix(in srgb,var(--bad) 16%,var(--surface))}}
-.chip.rcadd{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line);border:0}
+.chip.rfadd{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line);border:0}
 .rcclearall{margin-left:calc(-1 * var(--s3));font-size:var(--t-sub)}
 .rfsec{display:flex;flex-direction:column;gap:var(--s2)}
 .rfhead{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);flex-wrap:wrap}
@@ -1859,7 +1859,8 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .rfclear{font-size:var(--t-sub);margin-right:calc(-1 * var(--s3))}
 :is(.rfsec,.rcfilters) .chip small{font-weight:400;color:var(--ink2)}
 :is(.rfsec,.rcfilters) .chip.on small{color:inherit}
-.chip.rfnone{opacity:.45;cursor:default}
+/* An option with none: dimmed and inert, a chip of the sheet's own or a Ready in choice (RadioGrid's aria-disabled). */
+.chip.rfnone,.rfsec .chip[aria-disabled="true"]:not(.on){opacity:.45;cursor:default}
 .rfword{display:flex;gap:var(--s2);align-items:stretch}
 .rfword input{flex:1;min-width:0;min-height:var(--tap);border:0;border-radius:var(--r-ctl);background:var(--fill);color:var(--ink);padding:0 var(--s3);font-size:max(var(--t3),16px)}
 .rfword .btn{min-height:var(--tap);min-width:var(--tap)}

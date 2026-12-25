@@ -4,7 +4,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type cfg, cfg as cfg_ } from '../../src/app/lib/docs.ts';
 import {
-  clearedFilters,
   clearedFor,
   cuisineOrder,
   defaultMeal,
@@ -35,6 +34,7 @@ import {
   noteRecent,
   parseAnswer,
   pageFilters,
+  pageLine,
   pickTiles,
   READY_CHOICES,
   restoreList,
@@ -45,7 +45,6 @@ import {
   setListFrom,
   setPageMeal,
   startChips,
-  startFilters,
 } from '../../src/app/lib/recipes.ts';
 import { loadRecipeStatus } from '../../src/app/lib/recipestatus.ts';
 import { largestNeedsMore } from '../../src/app/lib/largest.ts';
@@ -55,6 +54,11 @@ import type { Cuisine } from '../../src/shared/recipes/browse.ts';
 import { useDocs } from '../fixtures.ts';
 
 const dinner = (more: Partial<ListFilters> = {}): ListFilters => ({ ...noFilters('dinner'), ...more });
+/** A start chip's list with nothing else on. */
+const start_ = (meal: 'breakfast' | 'lunch' | 'dinner' | 'snack', k: 'ready30' | 'freezes' | 'fuel'): ListFilters => ({
+  ...noFilters(meal),
+  ...(k === 'ready30' ? { readyIn: 30 as const } : k === 'freezes' ? { keeps: ['freezes' as const] } : { fuel: true }),
+});
 const her = (tweak: (c: ReturnType<typeof cfg>) => void = () => {}): void =>
   useDocs({}, (c) => {
     c.settings.track.kcal = true;
@@ -180,25 +184,28 @@ describe('what the search asks for', () => {
     expect(searchBody(dinner({ diet: 'vegetarian' }), '').diet).toBe('vegetarian');
     expect(filterCount(dinner({ diet: 'vegan' }))).toBe(1);
   });
-  it('the switches in Filters are this list’s own: they start from Settings, change only the search, and Clear turns them off', () => {
+  it('the switches in Filters start from Settings and change only the search; Clear all puts them back as Settings has them', () => {
     her((c) => {
       c.settings.foodPrefs = { lessSalt: true };
     });
     const before = JSON.stringify(cfg_());
     expect(listSwitches(dinner())).toEqual({ lowerSatFat: false, lessSalt: true, moderateProtein: false });
-    expect(filterCount(dinner())).toBe(1);
+    // As Settings has them: nothing added here.
+    expect(filterCount(dinner())).toBe(0);
     const mine = dinner({ sw: { lessSalt: false, lowerSatFat: true } });
     expect(listSwitches(mine)).toEqual({ lowerSatFat: true, lessSalt: false, moderateProtein: false });
     expect(searchBody(mine, '').lowerSatFat).toBe(true);
     expect(searchBody(mine, '').caps).toEqual(
       searchBody(dinner(), '', { lowerSatFat: true, lessSalt: false, moderateProtein: false }).caps,
     );
-    expect(listSwitches(clearedFilters('dinner'))).toEqual({
-      lowerSatFat: false,
-      lessSalt: false,
-      moderateProtein: false,
-    });
-    expect(filterCount(clearedFilters('dinner'))).toBe(0);
+    // Each one that differs from Settings is one added here.
+    expect(filterCount(mine)).toBe(2);
+    // Clear all: back to Settings (the person's own choices), never all off.
+    expect(listSwitches(clearedFor(mine))).toEqual({ lowerSatFat: false, lessSalt: true, moderateProtein: false });
+    expect(filterCount(clearedFor(mine))).toBe(0);
+    // The Recipes page's line says what applies: the list's switches.
+    expect(pageLine(mine)).toBe('Vegetarian · no milk · no peanuts · lower saturated fat · sized for your dinner');
+    expect(pageLine(dinner())).toBe('Vegetarian · no milk · no peanuts · less salt · sized for your dinner');
     expect(JSON.stringify(cfg_())).toBe(before);
   });
   it('Before training asks for recipes with a pre-training band only once the live import has one, and counts as a filter', async () => {
@@ -214,7 +221,7 @@ describe('what the search asks for', () => {
     expect(searchBody(dinner({ fuel: true }), '').filters).toEqual({ meal: 'dinner', fuel: true });
     expect(searchBody(dinner(), '').filters).toEqual({ meal: 'dinner' });
     expect(filterCount(dinner({ fuel: true }))).toBe(1);
-    expect(clearedFilters('dinner').fuel).toBe(false);
+    expect(clearedFor(dinner({ fuel: true })).fuel).toBe(false);
     await status({ live: true, import_id: 'i' });
   });
   it('Cuisine: the big four first, then the rest by name; each cuisine picked is a filter and goes in the search', () => {
@@ -229,7 +236,7 @@ describe('what the search asks for', () => {
     });
     expect(searchBody(dinner(), '').filters).toEqual({ meal: 'dinner' });
     expect(filterCount(dinner({ cuisines: ['italian', 'thai'] }))).toBe(2);
-    expect(clearedFilters('dinner').cuisines).toEqual([]);
+    expect(clearedFor(dinner({ cuisines: ['thai'] })).cuisines).toEqual([]);
     // The answer's cuisines: only ones the app knows, each once.
     expect(parseAnswer({ rows: [], cuisines: ['italian', 'martian', 'italian', 3, 'thai'] })?.cuisines).toEqual([
       'italian',
@@ -366,7 +373,7 @@ describe('the Dish row and Show 20 more (24 Dec)', () => {
   it('a dish family picked goes in the search; it is not one of the Filters, and none is picked to start with', () => {
     her();
     expect(noFilters('dinner').family).toBeNull();
-    expect(clearedFilters('dinner').family).toBeNull();
+    expect(clearedFor(dinner()).family).toBeNull();
     expect(searchBody(dinner({ family: 'curry' }), '').filters).toEqual({ meal: 'dinner', family: 'curry' });
     expect(searchBody(dinner(), '').filters).toEqual({ meal: 'dinner' });
     expect(filterCount(dinner({ family: 'curry' }))).toBe(0);
@@ -572,9 +579,13 @@ describe('the Recipes page: pick first, then the list; search behind the magnifi
       ['ready30', '30 min or less'],
       ['fuel', 'Before training'],
     ]);
-    expect(startFilters('lunch', 'ready30')).toEqual({ ...noFilters('lunch'), readyIn: 30 });
-    expect(startFilters('lunch', 'freezes')).toEqual({ ...noFilters('lunch'), keeps: ['freezes'] });
-    expect(startFilters('lunch', 'fuel')).toEqual({ ...noFilters('lunch'), fuel: true });
+    setListFrom(noFilters('lunch'), null);
+    expect(dishFilters('lunch', {}, 'ready30')).toEqual({ ...noFilters('lunch'), readyIn: 30 });
+    expect(dishFilters('lunch', {}, 'freezes')).toEqual({ ...noFilters('lunch'), keeps: ['freezes'] });
+    expect(dishFilters('lunch', {}, 'fuel')).toEqual({ ...noFilters('lunch'), fuel: true });
+    // A stricter time already on stays: 30 min or less never widens 15.
+    setListFrom({ ...noFilters('lunch'), readyIn: 15 }, null);
+    expect(dishFilters('lunch', {}, 'ready30').readyIn).toBe(15);
     // No pre-training recipe live: no Before training, whatever the count.
     await status({ live: true, import_id: 'i' });
     expect(startChips({ ready30: 0, freezes: 4, fuel: 2 }).map((c) => c.key)).toEqual(['freezes']);
@@ -593,16 +604,16 @@ describe('the Recipes page: pick first, then the list; search behind the magnifi
     expect(listTitle(noFilters('snack'))).toBe('All snacks');
     expect(listTitle(dinner({ family: 'curry' }))).toBe('Curry and dal');
     expect(listTitle(dinner({ families: ['soup'] }))).toBe('Something different');
-    expect(listTitle(startFilters('dinner', 'freezes'), 'freezes')).toBe('Freezes');
+    expect(listTitle(start_('dinner', 'freezes'), 'freezes')).toBe('Freezes');
     // The start chip taken off on the list: no longer its name.
-    expect(listTitle({ ...startFilters('dinner', 'freezes'), keeps: [] }, 'freezes')).toBe('All dinners');
-    expect(listTitle(startFilters('dinner', 'ready30'), 'ready30')).toBe('30 min or less');
+    expect(listTitle({ ...start_('dinner', 'freezes'), keeps: [] }, 'freezes')).toBe('All dinners');
+    expect(listTitle(start_('dinner', 'ready30'), 'ready30')).toBe('30 min or less');
   });
   it('Filters › Clear keeps the list’s dish: its family, or Something different’s families, and the meal', () => {
     const f = dinner({ families: ['soup', 'pie'], readyIn: 30, cuisines: ['thai'] });
-    expect(clearedFor(f)).toEqual({ ...clearedFilters('dinner'), families: ['soup', 'pie'] });
+    expect(clearedFor(f)).toEqual({ ...noFilters('dinner'), families: ['soup', 'pie'] });
     expect(clearedFor(dinner({ family: 'curry', fuel: true }))).toEqual({
-      ...clearedFilters('dinner'),
+      ...noFilters('dinner'),
       family: 'curry',
     });
   });
@@ -614,10 +625,10 @@ describe('the Recipes page: pick first, then the list; search behind the magnifi
       families: [],
       start: null,
     });
-    const start = listView(startFilters('dinner', 'freezes'), 'freezes');
+    const start = listView(start_('dinner', 'freezes'), 'freezes');
     expect(start).toEqual({ meal: 'dinner', family: null, families: [], start: 'freezes' });
     // The same list whatever filters are on now (the start chip taken off stays its list).
-    expect(sameView(listView({ ...startFilters('dinner', 'freezes'), keeps: [] }, 'freezes'), start)).toBe(true);
+    expect(sameView(listView({ ...start_('dinner', 'freezes'), keeps: [] }, 'freezes'), start)).toBe(true);
     expect(sameView(listView(noFilters('dinner'), null), start)).toBe(false);
     expect(
       sameView(
@@ -638,7 +649,7 @@ describe('the Recipes page: pick first, then the list; search behind the magnifi
     restoreList(curry);
     expect(listFilters().readyIn).toBe(30);
     // A list opened in the app names its own address: nothing to put back.
-    setListFrom(startFilters('lunch', 'freezes'), 'freezes');
+    setListFrom(start_('lunch', 'freezes'), 'freezes');
     setListFilters({ ...listFilters(), keeps: [] });
     restoreList({ meal: 'lunch', family: null, families: [], start: 'freezes' });
     expect(listFilters().keeps).toEqual([]);
@@ -652,6 +663,20 @@ describe('the Recipes page: pick first, then the list; search behind the magnifi
     expect(listFilters()).toEqual({ ...noFilters('lunch'), readyIn: 30 });
     restoreList(curry);
     expect(listFilters()).toEqual({ ...noFilters('dinner'), family: 'curry', readyIn: 30 });
+  });
+  it('Forward to a dish’s list after the Recipes page changed the filters: that dish, with the filters as they are now', () => {
+    her();
+    const curry = { meal: 'dinner' as const, family: 'curry' as const, families: [], start: null };
+    setListFrom(noFilters('dinner'), null);
+    setListFrom(dishFilters('dinner', { family: 'curry' }, null), null);
+    // Back on the page: a filter added there (its chips and sheet work on the page's filters: no dish).
+    setListFilters({ ...pageFilters(), cuisines: ['indian'] });
+    restoreList(curry);
+    expect(listFilters()).toEqual({ ...noFilters('dinner'), family: 'curry', cuisines: ['indian'] });
+    // A change on the list itself keeps its address as the one put back.
+    setListFilters({ ...listFilters(), readyIn: 20 });
+    restoreList(curry);
+    expect(listFilters().readyIn).toBe(20);
   });
   it('a list’s address for a meal not offered now (snack, eating 3 times a day): put back once, then left alone', () => {
     her((c) => {
@@ -702,7 +727,7 @@ describe('Filters: removable chips, one sheet to add them, a live count (25 Dec)
     expect(filterCount(f)).toBe(5);
     expect(filterCount(dinner({ sort: 'protein' }))).toBe(0);
     // Clear all: every one of them off, the dish kept.
-    expect(clearedFor({ ...f, family: 'curry' })).toEqual({ ...clearedFilters('dinner'), family: 'curry' });
+    expect(clearedFor({ ...f, family: 'curry' })).toEqual({ ...noFilters('dinner'), family: 'curry' });
   });
   it('Ready in: 15, 20, 30, 45 or 60 minutes or less, as the Worker takes them', () => {
     expect(READY_CHOICES).toEqual([15, 20, 30, 45, 60]);
@@ -724,14 +749,14 @@ describe('Filters: removable chips, one sheet to add them, a live count (25 Dec)
       rows: [],
       facets: {
         cuisines: { indian: 9, thai: 0, martian: 3, italian: -1 },
-        readyIn: { '15': 2, '30': 8, any: 12, '25': 4 },
+        readyIn: { '15': 2, '20': 5, '30': 8, '60': 11, any: 12, '25': 4 },
         proteins: { lentils: 4, chicken: 'x' },
         good: { freezes: 5, 'no-cook': 0, budget: 3 },
       },
     });
     expect(a?.facets).toEqual({
       cuisines: { indian: 9, thai: 0 },
-      readyIn: { '15': 2, '30': 8, any: 12 },
+      readyIn: { '15': 2, '20': 5, '30': 8, '60': 11, any: 12 },
       proteins: { lentils: 4 },
       good: { freezes: 5, 'no-cook': 0 },
     });
@@ -774,6 +799,15 @@ describe('Filters: removable chips, one sheet to add them, a live count (25 Dec)
     expect(appliedChips(f, true).map((c) => c.text)).not.toContain('Freezes');
     expect(appliedChips(dinner({ readyIn: 15 }), true).map((c) => c.text)).toEqual(['15 min or less']);
     expect(appliedChips(dinner(), false)).toEqual([]);
+    // A switch is a chip only when the list turned it on; one Settings has on is the person's own (the page line says it).
+    her((c) => {
+      c.settings.foodPrefs = { lessSalt: true };
+    });
+    expect(appliedChips(dinner(), false)).toEqual([]);
+    expect(appliedChips(dinner({ sw: { lowerSatFat: true } }), false).map((c) => c.text)).toEqual([
+      'Lower saturated fat',
+    ]);
+    expect(appliedChips(dinner({ sw: { lowerSatFat: true } }), false)[0]?.off).toEqual(dinner({ sw: {} }));
   });
   it('filters carry over: to a dish’s list, a start chip’s, another meal, and the Recipes page and search ask with them', () => {
     her();
@@ -805,6 +839,9 @@ describe('Filters: removable chips, one sheet to add them, a live count (25 Dec)
     expect(LIST_WORDS.showN(8, 'dinner')).toBe('Show 8 dinners');
     expect(LIST_WORDS.showN(1, 'breakfast')).toBe('Show 1 breakfast');
     expect(LIST_WORDS.showN(0, 'snack')).toBe('Show 0 snacks');
+    // Before a count comes (or when it can't): the meal's word only.
+    expect(LIST_WORDS.showAll('dinner')).toBe('Show dinners');
+    expect(LIST_WORDS.showAll('lunch')).toBe('Show lunches');
   });
   it('Another snack learns nothing from a list narrowed by a protein, a word or another order', () => {
     her();

@@ -19,12 +19,11 @@ import { NavBar } from '../components/NavBar.tsx';
 import { ChevronLeft, ChevronRight, Search } from '../components/icons.tsx';
 import { RadioGrid } from '../components/ui.tsx';
 import { answersNow, dietNow } from '../lib/diet.ts';
-import { leaveOutNow, switchesNow } from '../lib/foodprefs.ts';
+import { leaveOutNow } from '../lib/foodprefs.ts';
 import { cfg } from '../lib/docs.ts';
 import {
-  aimNow,
   appliedChips,
-  appliedLine,
+  pageLine,
   caloriesOn,
   clearedFor,
   dietLine,
@@ -120,21 +119,39 @@ function quickOf(f: ListFilters, fuel = fuelLive()): Quick[] {
       : []),
   ];
 }
+/** Where the focus goes once the row is drawn again: the button now at the place of the chip taken off (the next
+ *  one, or "+ Add filter"), or "+ Add filter" after Clear all. Never nothing. */
+let rowFocus: number | 'add' | null = null;
+/** After the row is drawn: the button rowFocus names; with no row left (the Recipes page shows it only while a filter
+ *  is on), the page's Change. */
+function takeRowFocus(): void {
+  const at = rowFocus;
+  if (at === null) return;
+  rowFocus = null;
+  const all = [...document.querySelectorAll<HTMLButtonElement>('#app .rcchips button')],
+    add = document.querySelector<HTMLButtonElement>('#app .rcchips .rfadd');
+  const el = at === 'add' ? add : (all[Math.min(at, all.length - 1)] ?? add);
+  (el ?? document.querySelector<HTMLButtonElement>('#app .rcapplied .textbtn'))?.focus();
+}
 /** The filters on, each a chip with × that takes it off (a leave-out word as "No mushroom"), the quick chips on the
- *  list, "+ Add filter" (the Filters sheet), and Clear all while anything is on. */
+ *  list, "+ Add filter" (the Filters sheet), and Clear all while anything was added. */
 function FilterRow({ f, quick }: { f: ListFilters; quick: boolean }): ReactNode {
   const chips = appliedChips(f, quick),
     on = chips.length > 0 || filterCount(f) > 0;
+  useLayoutEffect(takeRowFocus);
   return (
     <div className="rcfilters">
       <div className="chips tap rcchips">
-        {chips.map((c) => (
+        {chips.map((c, i) => (
           <button
             type="button"
             key={c.key}
-            className={`chip on rcapplied-chip${c.avoid ? ' rfavoid' : ''}`}
+            className={`chip on${c.avoid ? ' rfavoid' : ''}`}
             aria-label={`Remove ${c.text}`}
-            onClick={() => setListFilters(c.off)}
+            onClick={() => {
+              rowFocus = i;
+              setListFilters(c.off);
+            }}
           >
             {c.text} <span aria-hidden="true">×</span>
           </button>
@@ -155,16 +172,25 @@ function FilterRow({ f, quick }: { f: ListFilters; quick: boolean }): ReactNode 
           : null}
         <button
           type="button"
-          className="chip rcadd"
+          className="chip rfadd"
           aria-haspopup="dialog"
+          aria-label={FILTER_WORDS.addFilter}
           data-opener="rfilters"
           onClick={() => openSheet({ k: 'recipeFilters' })}
         >
-          + {FILTER_WORDS.addFilter}
+          <span aria-hidden="true">+ </span>
+          {FILTER_WORDS.addFilter}
         </button>
       </div>
       {on ? (
-        <button type="button" className="textbtn rcclearall" onClick={() => setListFilters(clearedFor(f))}>
+        <button
+          type="button"
+          className="textbtn rcclearall"
+          onClick={() => {
+            rowFocus = 'add';
+            setListFilters(clearedFor(f));
+          }}
+        >
           {FILTER_WORDS.clearAll}
         </button>
       ) : null}
@@ -442,6 +468,8 @@ export function RecipesPage(): ReactNode {
     // mistake while its own answer is on its way.
     a = l.current && l.res?.k === 'ok' ? l.res.a : null,
     [, redraw] = useReducer((n: number) => n + 1, 0);
+  // The last chip taken off the page's row (the row goes with it): the focus to Change.
+  useLayoutEffect(takeRowFocus);
   // Recent, from the codes kept now and each recipe's copy on the phone (the page drawn this visit, or one added to a
   // day), within your diet and allergies. A recipe with no copy yet is fetched once, then shown.
   const codes = recentCodes(),
@@ -499,9 +527,7 @@ export function RecipesPage(): ReactNode {
         />
       </div>
       <p className="rcapplied">
-        <span>
-          {appliedLine(dietNow(cfg()), prefs.allergens, leaveOutNow(), switchesNow(), meal, aimNow(meal).by === 'none')}
-        </span>
+        <span>{pageLine(f)}</span>
         <button
           type="button"
           className="textbtn"
@@ -605,7 +631,7 @@ export function RecipesPage(): ReactNode {
                       data-opener={`rr-${r.code}`}
                       onClick={(e) => {
                         noteOpened(e.currentTarget);
-                        openRecipe({ code: r.code, meal: r.meal, sw: switchesNow() });
+                        openRecipe({ code: r.code, meal: r.meal, sw: listSwitches(f) });
                       }}
                     >
                       <span className="lbl">
@@ -802,7 +828,7 @@ export function RecipeSearchPage(): ReactNode {
               <h2 className="over" id="rc-h">
                 {LIST_WORDS.matchIn(meal, a.matched)}
               </h2>
-              <Rows l={l} a={a} body={body} sw={{}} />
+              <Rows l={l} a={a} body={body} sw={pf.sw} />
             </section>
           ) : null}
           {otherRows?.length ? (
@@ -813,7 +839,7 @@ export function RecipeSearchPage(): ReactNode {
               {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
               <ul className="rows group rcother" role="list">
                 {otherRows.map((r) => (
-                  <RecipeRow key={r.code} r={r} sw={{}} prefix="ro" name={LIST_WORDS.inMeal(r.name, r.meal)} />
+                  <RecipeRow key={r.code} r={r} sw={pf.sw} prefix="ro" name={LIST_WORDS.inMeal(r.name, r.meal)} />
                 ))}
               </ul>
             </section>

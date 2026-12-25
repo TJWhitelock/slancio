@@ -67,7 +67,6 @@ export const FILTER_WORDS = {
   bestFit: 'Best fit',
   quickest: 'Quickest',
   mostProtein: 'Most protein',
-  show: 'Show',
 } as const;
 
 /** The Recipes page, its list and its search (P4; the Recipes page, 25 Dec): the line over the rows, the notes under
@@ -116,6 +115,7 @@ export const LIST_WORDS = {
   bestFit: (n: number, meal: Meal, sort: 'fit' | 'quick' | 'protein' = 'fit'): string =>
     `${n} ${n === 1 ? MEAL_WORDS[meal] : MEAL_PLURAL[meal]} · ${SORT_FIRST[sort]}`,
   showN: (n: number, meal: Meal): string => `Show ${n} ${n === 1 ? MEAL_WORDS[meal] : MEAL_PLURAL[meal]}`,
+  showAll: (meal: Meal): string => `Show ${MEAL_PLURAL[meal]}`,
   leaveOutChip: (w: string): string => `No ${w}`,
   count: (n: number): string => `${n} ${n === 1 ? 'recipe' : 'recipes'}`,
   otherMeals: 'Other meals',

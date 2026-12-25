@@ -118,17 +118,20 @@ export const noFilters = (meal: Meal, sw: Partial<FoodSwitches> = {}): ListFilte
   avoid: [],
   sort: 'fit',
 });
-/** Clear: every filter off, the switches too (for this list). */
-export const clearedFilters = (meal: Meal): ListFilters =>
-  noFilters(meal, { lowerSatFat: false, lessSalt: false, moderateProtein: false });
 /** The switches the list uses: Settings › Nutrition's, with this list's own changes. */
 export const listSwitches = (f: ListFilters, base: FoodSwitches = switchesNow()): FoodSwitches => ({
   ...base,
   ...f.sw,
 });
-/** How many filters are on, the switches the list uses among them; the meal is not one ("Filters · 2"). */
+/** How many filters were added on the list (the meal is not one), a switch only where it differs from Settings ›
+ *  Nutrition: what Clear all would take off. */
 export const filterCount = (f: ListFilters, base: FoodSwitches = switchesNow()): number => {
-  const sw = listSwitches(f, base);
+  const on = listSwitches(f, base),
+    sw = {
+      lowerSatFat: on.lowerSatFat !== base.lowerSatFat,
+      lessSalt: on.lessSalt !== base.lessSalt,
+      moderateProtein: on.moderateProtein !== base.moderateProtein,
+    };
   return (
     (f.readyIn ? 1 : 0) +
     f.nutrients.length +
@@ -623,12 +626,16 @@ export function listFilters(): ListFilters {
 }
 export function setListFilters(f: ListFilters): void {
   filters = f;
+  // The dish dropped (the Recipes page's chips and sheet work on its filters, with no dish): the list last opened is
+  // no longer the one in memory, so its address is put back when it is shown again (Forward).
+  if (lastView && !sameView(listView(f, listStart), lastView)) lastView = null;
   emit();
 }
-/** Filters › Clear and Clear filters: every filter off, the switches too, the list's meal and dish kept (its family,
- *  or Something different's families). */
+/** Clear all and Clear filters: every filter added on the list off, the switches back as Settings › Nutrition has
+ *  them (the person's own choices: never all off; owner, 25 Dec), the list's meal and dish kept (its family, or
+ *  Something different's families). */
 export const clearedFor = (f: ListFilters): ListFilters => ({
-  ...clearedFilters(f.meal),
+  ...noFilters(f.meal),
   family: f.family,
   families: [...f.families],
 });
@@ -665,13 +672,6 @@ export function startChips(quick: Quick, fuel = fuelLive()): { key: Start; text:
     text: LIST_WORDS.start[key],
   }));
 }
-/** A start chip's list: no other filter, the switches as Settings has them. */
-export function startFilters(meal: Meal, k: Start): ListFilters {
-  const f = noFilters(meal);
-  if (k === 'ready30') return { ...f, readyIn: 30 };
-  if (k === 'freezes') return { ...f, keeps: ['freezes'] };
-  return { ...f, fuel: true };
-}
 /** Whether the start chip's filter is still on. */
 const startOn = (f: ListFilters, k: Start): boolean =>
   k === 'ready30' ? f.readyIn === 30 : k === 'freezes' ? f.keeps.includes('freezes') : f.fuel;
@@ -702,6 +702,17 @@ export function appliedLine(
   ].join(' · ');
   return `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
 }
+/** What applies on the Recipes page, from Settings and the list's switches now (so it always matches what is asked). */
+export function pageLine(f: ListFilters): string {
+  return appliedLine(
+    dietNow(cfg()),
+    answersNow(cfg()).allergens,
+    leaveOutNow(),
+    listSwitches(f),
+    f.meal,
+    aimNow(f.meal).by === 'none',
+  );
+}
 /** Where the list was opened from: a start chip names it (for its title), a tile none. */
 let listStart: Start | null = null;
 export const listFrom = (): Start | null => listStart;
@@ -724,7 +735,8 @@ export function dishFilters(
 }
 /** A start chip's filter on, the rest as they are. */
 function withStart(f: ListFilters, k: Start): ListFilters {
-  if (k === 'ready30') return { ...f, readyIn: 30 };
+  // A stricter time already on stays (30 min or less never widens 15).
+  if (k === 'ready30') return { ...f, readyIn: f.readyIn && f.readyIn < 30 ? f.readyIn : 30 };
   if (k === 'freezes') return { ...f, keeps: f.keeps.includes('freezes') ? f.keeps : [...f.keeps, 'freezes'] };
   return { ...f, fuel: true };
 }
@@ -837,9 +849,14 @@ export function appliedChips(f: ListFilters, quick: boolean, fuel = fuelLive()):
       text: nutrientText(n),
       off: { ...f, nutrients: f.nutrients.filter((x) => x !== n) },
     });
-  const sw = listSwitches(f);
+  // A switch the list turned on (one Settings has on is the person's own: the Recipes page's line says so).
+  const base = switchesNow(),
+    sw = listSwitches(f, base);
   for (const k of FOOD_SWITCHES)
-    if (sw[k]) out.push({ key: `s-${k}`, text: SWITCH_WORDS[k].label, off: { ...f, sw: { ...f.sw, [k]: false } } });
+    if (sw[k] && !base[k]) {
+      const { [k]: _off, ...rest } = f.sw;
+      out.push({ key: `s-${k}`, text: SWITCH_WORDS[k].label, off: { ...f, sw: rest } });
+    }
   for (const w of f.must)
     out.push({ key: `m-${w}`, text: capWord(w), off: { ...f, must: f.must.filter((x) => x !== w) } });
   for (const w of f.avoid)

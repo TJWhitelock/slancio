@@ -7,7 +7,7 @@
 // diet and allergies, always on. Each option says how many recipes it would give with everything else on; one with
 // none is dimmed and can't be picked unless it is on. Nothing applies until "Show N dinners", which counts as you pick;
 // Cancel leaves everything as it was; Clear all takes every filter off, the switches too (the list's dish stays).
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DIET_NAME } from '../../../shared/model/diet.ts';
 import { FOOD_SWITCHES } from '../../../shared/model/foodprefs.ts';
 import { CUISINES, type Cuisine, PROTEIN_KEYS, PROTEINS, type Protein } from '../../../shared/recipes/browse.ts';
@@ -120,7 +120,13 @@ function GroupHead(p: { id: string; title: string; any?: boolean; on: boolean; c
           type="button"
           className="textbtn rfclear"
           aria-label={`${FILTER_WORDS.clear} ${p.title}`}
-          onClick={p.clear}
+          onClick={() => {
+            p.clear();
+            // The Clear goes with what it cleared: on to the group's first option.
+            requestAnimationFrame(() =>
+              document.querySelector<HTMLElement>(`#sheet section[aria-labelledby="${p.id}"] button`)?.focus(),
+            );
+          }}
         >
           {FILTER_WORDS.clear}
         </button>
@@ -155,13 +161,29 @@ function Pick(p: { on: boolean; text: string; n: number | undefined; flip: () =>
 const toggle = <T,>(list: readonly T[], x: T): T[] => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
 
 /** Must have or Leave out: a word typed (or, leaving out, one of the often left out), each a chip that takes it off. */
-function WordsStep(p: { kind: 'must' | 'avoid'; words: string[]; set: (w: string[]) => void }): ReactNode {
-  const [text, setText] = useState(''),
+function WordsStep(p: {
+  kind: 'must' | 'avoid';
+  words: string[];
+  set: (w: string[]) => void;
+  text: string;
+  setText: (t: string) => void;
+}): ReactNode {
+  const { text, setText } = p,
     full = p.words.length >= WORDS_MAX,
+    box = useRef<HTMLInputElement>(null),
+    refocus = useRef(false),
     add = (w: string): void => {
       p.set(addWord(p.words, w));
       setText('');
+      refocus.current = true;
     };
+  // After a word goes in or comes off: the box, for the next one; with five in (the box off), the first word's chip.
+  useLayoutEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    if (box.current && !box.current.disabled) box.current.focus();
+    else box.current?.closest('.sbody')?.querySelector<HTMLElement>('.rfwords button')?.focus();
+  });
   return (
     <>
       <form
@@ -172,6 +194,7 @@ function WordsStep(p: { kind: 'must' | 'avoid'; words: string[]; set: (w: string
         }}
       >
         <input
+          ref={box}
           type="text"
           aria-label={p.kind === 'must' ? FILTER_WORDS.mustHave : FILTER_WORDS.leaveOut}
           placeholder={FILTER_WORDS.typeIngredient}
@@ -188,14 +211,17 @@ function WordsStep(p: { kind: 'must' | 'avoid'; words: string[]; set: (w: string
       </form>
       {full ? <small>{FILTER_WORDS.upTo(WORDS_MAX)}</small> : null}
       {p.words.length ? (
-        <div className="chips tap">
+        <div className="chips tap rfwords">
           {p.words.map((w) => (
             <button
               type="button"
               key={w}
               className={`chip on${p.kind === 'avoid' ? ' rfavoid' : ''}`}
               aria-label={`Remove ${cap(w)}`}
-              onClick={() => p.set(p.words.filter((x) => x !== w))}
+              onClick={() => {
+                p.set(p.words.filter((x) => x !== w));
+                refocus.current = true;
+              }}
             >
               {cap(w)} <span aria-hidden="true">×</span>
             </button>
@@ -229,6 +255,10 @@ export function RecipeFiltersSheet(): ReactNode {
   const [d, setD] = useState<ListFilters>(() => listFilters()),
     [step, setStep] = useState<FilterNutrient | 'must' | 'avoid' | null>(null),
     [n, setN] = useState<number | null>(null),
+    // The last count couldn't be had (offline, or refused): "Show dinners", and no counts on the options.
+    [failed, setFailed] = useState(false),
+    // A word typed in the Ingredients step and not yet added: added on Done, Back or Show, never lost.
+    [typed, setTyped] = useState(''),
     // How many each option gives: what the screen under the sheet was answered with, then the sheet's own answers.
     [facets, setFacets] = useState<Facets | null>(() => {
       const k = keptList(JSON.stringify(searchBody(withContext(listFilters()), wordsNow())));
@@ -242,20 +272,28 @@ export function RecipeFiltersSheet(): ReactNode {
     cuisineGroup = useRef<HTMLDivElement>(null);
   const offered = mealsOffered(timesNow()),
     meal = offered.includes(d.meal) ? d.meal : (offered[0] ?? 'dinner'),
-    draft = { ...d, meal },
+    // With the word typed in an open Ingredients step.
+    withTyped = (x: ListFilters): ListFilters =>
+      (step === 'must' || step === 'avoid') && typed.trim() ? { ...x, [step]: addWord(x[step], typed) } : x,
+    draft = withTyped({ ...d, meal }),
     sw = listSwitches(d),
     always = dietAlways(),
     diets = dietChoices(),
     key = JSON.stringify(searchBody(withContext(draft), wordsNow()));
   // How many it will show, and each option's count, asked again a moment after each change.
+  // The last count stays on the button meanwhile.
   useEffect(() => {
     const stop = new AbortController();
-    setN(null);
     const t = setTimeout(async () => {
       const r = await searchRecipes(JSON.parse(key), stop.signal, { offset: 0, limit: 1 });
-      if (!stop.signal.aborted && r.k === 'ok') {
+      if (stop.signal.aborted) return;
+      if (r.k === 'ok') {
         setN(r.a.matched);
         setFacets(r.a.facets);
+        setFailed(false);
+      } else {
+        setFailed(true);
+        setFacets(null);
       }
     }, 200);
     return () => {
@@ -315,9 +353,21 @@ export function RecipeFiltersSheet(): ReactNode {
       'microwave-only': FILTER_WORDS.microwaveOnly,
       'no-cook': FILTER_WORDS.noCook,
     },
-    showLine = n === null ? FILTER_WORDS.show : LIST_WORDS.showN(n, meal);
-  const showButton = (
+    showLine = n === null || failed ? LIST_WORDS.showAll(meal) : LIST_WORDS.showN(n, meal);
+  // The Ingredients step closing (Done, Back): the word typed goes in.
+  const leaveStep = (): void => {
+    setD((x) => withTyped(x));
+    setTyped('');
+    setStep(null);
+  };
+  // The button, and (where it is on screen) the count read out as it changes.
+  const showButton = (said: boolean): ReactNode => (
     <div className="rcshow">
+      {said ? (
+        <p className="sr" role="status" aria-live="polite">
+          {showLine}
+        </p>
+      ) : null}
       <button type="button" className="btn" onClick={show}>
         {showLine}
       </button>
@@ -497,12 +547,26 @@ export function RecipeFiltersSheet(): ReactNode {
           clear={() => setD((x) => ({ ...x, must: [], avoid: [] }))}
         />
         <div className="chips tap">
-          <button type="button" className="chip" data-opener="rf-must" onClick={() => setStep('must')}>
-            + {FILTER_WORDS.mustHave}
+          <button
+            type="button"
+            className="chip"
+            data-opener="rf-must"
+            aria-label={FILTER_WORDS.mustHave}
+            onClick={() => setStep('must')}
+          >
+            <span aria-hidden="true">+ </span>
+            {FILTER_WORDS.mustHave}
             {d.must.length ? <small> {d.must.length}</small> : null}
           </button>
-          <button type="button" className="chip" data-opener="rf-avoid" onClick={() => setStep('avoid')}>
-            − {FILTER_WORDS.leaveOut}
+          <button
+            type="button"
+            className="chip"
+            data-opener="rf-avoid"
+            aria-label={FILTER_WORDS.leaveOut}
+            onClick={() => setStep('avoid')}
+          >
+            <span aria-hidden="true">− </span>
+            {FILTER_WORDS.leaveOut}
             {d.avoid.length ? <small> {d.avoid.length}</small> : null}
           </button>
         </div>
@@ -538,15 +602,21 @@ export function RecipeFiltersSheet(): ReactNode {
           key={k}
           open={step === k}
           title={k === 'must' ? FILTER_WORDS.mustHave : FILTER_WORDS.leaveOut}
-          onBack={() => setStep(null)}
+          onBack={leaveStep}
           trail={
-            <button type="button" className="btn text sm hb save" onClick={() => setStep(null)}>
+            <button type="button" className="btn text sm hb save" onClick={leaveStep}>
               {FILTER_WORDS.done}
             </button>
           }
         >
-          <WordsStep kind={k} words={d[k]} set={(w) => setD((x) => ({ ...x, [k]: w }))} />
-          {showButton}
+          <WordsStep
+            kind={k}
+            words={d[k]}
+            set={(w) => setD((x) => ({ ...x, [k]: w }))}
+            text={typed}
+            setText={setTyped}
+          />
+          {showButton(true)}
         </Step>
       ))}
       <section className="rfsec" aria-labelledby="rf-sort">
@@ -584,7 +654,7 @@ export function RecipeFiltersSheet(): ReactNode {
           <p>{always}</p>
         </div>
       ) : null}
-      {showButton}
+      {showButton(step === null)}
     </SheetPage>
   );
 }
