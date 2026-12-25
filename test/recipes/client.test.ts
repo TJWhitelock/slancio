@@ -691,6 +691,16 @@ describe('the Recipes page: pick first, then the list; search behind the magnifi
     restoreList(snack);
     restoreList(snack);
     expect(listFilters().readyIn).toBe(30);
+    // A start chip's list there: its chip taken off stays off (the meal standing in is not another list).
+    const quick = { meal: 'snack' as const, family: null, families: [], start: 'ready30' as const };
+    restoreList(quick);
+    expect(listFilters().readyIn).toBe(30);
+    setListFilters({ ...listFilters(), readyIn: null });
+    restoreList(quick);
+    expect(listFilters().readyIn).toBeNull();
+    setListFilters(clearedFor(listFilters()));
+    restoreList(quick);
+    expect(listFilters().readyIn).toBeNull();
   });
   it('what already applies, from your settings: "Vegetarian · no peanuts · no milk · sized for your dinner"', () => {
     expect(appliedLine('vegetarian', ['peanuts', 'milk'], [], {}, 'dinner', false)).toBe(
@@ -808,6 +818,10 @@ describe('Filters: removable chips, one sheet to add them, a live count (25 Dec)
       'Lower saturated fat',
     ]);
     expect(appliedChips(dinner({ sw: { lowerSatFat: true } }), false)[0]?.off).toEqual(dinner({ sw: {} }));
+    // One Settings has on, turned off for the list: said, and its × turns it back on.
+    const off = appliedChips(dinner({ sw: { lessSalt: false } }), false);
+    expect(off.map((c) => c.text)).toEqual(['Less salt off']);
+    expect(off[0]?.off).toEqual(dinner({ sw: {} }));
   });
   it('filters carry over: to a dish’s list, a start chip’s, another meal, and the Recipes page and search ask with them', () => {
     her();

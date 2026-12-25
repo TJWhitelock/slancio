@@ -602,17 +602,20 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
   const now = Date.now(),
     fair = { seed: rankSeed(user, now), seen: new Set(s.seen) };
   const fit = rank(items, s.aim, sw, s.moderateDg, fair),
-    // Quickest: minutes, an overnight recipe after the rest; most protein: the size picked for your portion. Ties as
-    // ranked (a stable sort).
+    // Quickest: minutes, an overnight recipe after the rest; most protein: the size picked for your portion. Ties in
+    // best-fit order, said outright (not left to which list is sorted).
     at = new Map(fit.map((x, i) => [x, i])),
+    byFit = (x: (typeof items)[number], y: (typeof items)[number]): number => (at.get(x) ?? 0) - (at.get(y) ?? 0),
     ranked =
       f.sort === 'quick'
-        ? [...fit].sort((x, y) => Number(x.row.overnight) - Number(y.row.overnight) || x.row.minutes - y.row.minutes)
+        ? [...items].sort(
+            (x, y) => Number(x.row.overnight) - Number(y.row.overnight) || x.row.minutes - y.row.minutes || byFit(x, y),
+          )
         : f.sort === 'protein'
-          ? [...fit].sort(
+          ? [...items].sort(
               (x, y) =>
                 (y.picked.size.nutrition.protein.value ?? -1) - (x.picked.size.nutrition.protein.value ?? -1) ||
-                (at.get(x) ?? 0) - (at.get(y) ?? 0),
+                byFit(x, y),
             )
           : fit;
   // Whether the codes opened moved any recipe of this list later (the list's foot says so only then).

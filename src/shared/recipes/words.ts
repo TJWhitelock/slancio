@@ -117,6 +117,7 @@ export const LIST_WORDS = {
   showN: (n: number, meal: Meal): string => `Show ${n} ${n === 1 ? MEAL_WORDS[meal] : MEAL_PLURAL[meal]}`,
   showAll: (meal: Meal): string => `Show ${MEAL_PLURAL[meal]}`,
   leaveOutChip: (w: string): string => `No ${w}`,
+  switchOff: (label: string): string => `${label} off`,
   count: (n: number): string => `${n} ${n === 1 ? 'recipe' : 'recipes'}`,
   otherMeals: 'Other meals',
   matchIn: (meal: Meal, n: number): string => `${MEAL_NAME[meal]} · ${n} ${n === 1 ? 'match' : 'matches'}`,

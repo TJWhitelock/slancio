@@ -1118,7 +1118,7 @@ describe('search: what it finds', () => {
     expect(o.left_out.filters).toBe(4);
   });
   it('quickest puts overnight recipes last; most protein keeps best-fit order among equals; the unopened line only for best fit', async () => {
-    const copies = Array.from({ length: 4 }, (_, i) => ({ e: byCode('t-count-01'), row: { code: `t-same-${i}` } }));
+    const copies = Array.from({ length: 8 }, (_, i) => ({ e: byCode('t-count-01'), row: { code: `t-same-${i}` } }));
     seed(
       'imp-a',
       [
@@ -1137,10 +1137,14 @@ describe('search: what it finds', () => {
     const fit = (await ask({ filters: { meal: 'dinner' } })).rows
       .map((r) => r.code)
       .filter((c) => c.startsWith('t-same'));
+    // The person's own order of equals isn't the order they were written in, so a tie-break that dropped it shows.
+    expect(fit).not.toEqual([...fit].sort());
     const most = (await ask({ filters: { meal: 'dinner', sort: 'protein' } })).rows
       .map((r) => r.code)
       .filter((c) => c.startsWith('t-same'));
     expect(most).toEqual(fit);
+    // The same minutes: quickest keeps best-fit order too.
+    expect(quick.rows.map((r) => r.code).filter((c) => c.startsWith('t-same'))).toEqual(fit);
     // The first of the copies opened: best fit says so; another order doesn't (it isn't the order it describes).
     const seen = [fit[0]];
     expect((await ask({ seen, filters: { meal: 'dinner' } })).unopened_first).toBe(true);
@@ -1160,6 +1164,27 @@ describe('search: what it finds', () => {
     ) as { facets: { cuisines: Record<string, number> } };
     expect(got.facets.cuisines).toEqual(want);
     expect(Object.values(want).some((n) => n === 0)).toBe(true);
+    // Every other group the same way: its counts are the nutrients' list, whatever the group's own pick.
+    const dinners = ENTRIES.filter((e) => e.row.meal === 'dinner' && e.row.protein_floor_g !== 0),
+      kept = dinners.filter((e) => listed.includes(e.code));
+    type All = {
+      facets: { readyIn: Record<string, number>; proteins: Record<string, number> };
+      families: { family: string; n: number }[];
+    };
+    const ask = async (more: Record<string, unknown>) =>
+      JSON.parse((await search({ ...BASIC, filters: { meal: 'dinner', nutrients, ...more } })).text) as All;
+    const ready = (await ask({ readyIn: 15 })).facets.readyIn;
+    expect(ready.any).toBe(kept.length);
+    expect(ready['15']).toBe(kept.filter((e) => e.row.minutes <= 15).length);
+    const byProtein: Record<string, number> = {};
+    for (const e of dinners) byProtein[e.row.main_protein as string] = 0;
+    for (const e of kept) byProtein[e.row.main_protein as string] = (byProtein[e.row.main_protein as string] ?? 0) + 1;
+    expect((await ask({ proteins: ['lamb'] })).facets.proteins).toEqual(byProtein);
+    const byFamily = new Map<string, number>();
+    for (const e of kept) byFamily.set(e.row.family as string, (byFamily.get(e.row.family as string) ?? 0) + 1);
+    expect(Object.fromEntries((await ask({ family: 'curry' })).families.map((x) => [x.family, x.n]))).toEqual(
+      Object.fromEntries(byFamily),
+    );
   });
   it('facets: how many each option would give, each group counted with every other group applied', async () => {
     seed('imp-a', all(), true);

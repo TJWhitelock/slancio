@@ -233,6 +233,10 @@ test('ingredients: a leave-out word drops every recipe with it; must have keeps 
   await box.press('Enter');
   await expect(sheet(page).getByRole('button', { name: 'Remove Beans' })).toBeVisible();
   await expect(show(page)).toHaveText('Show 3 dinners');
+  // Back on the sheet, its button says how many words (screen readers hear it too).
+  await sheet(page).getByRole('button', { name: 'Done' }).click();
+  await expect(sheet(page).getByRole('button', { name: 'Leave out 1', exact: true })).toBeVisible();
+  await sheet(page).getByRole('button', { name: 'Leave out 1', exact: true }).click();
   // Often left out: a tap adds it, and it goes from the suggestions.
   const counted = page.waitForResponse('**/api/recipes/search');
   await sheet(page).getByRole('button', { name: 'Mushroom', exact: true }).click();
@@ -511,6 +515,16 @@ test('Clear all clears what was added on the list; the switches go back to Setti
   await option(page, 'Cuisine', 'Indian').click();
   await showList(page);
   await expect(app(page).getByRole('button', { name: 'Remove Lower saturated fat' })).toBeVisible();
+  // Less salt off for this list is said too; its × turns it back on.
+  const saltOff = app(page).getByRole('button', { name: 'Remove Less salt off' });
+  await expect(saltOff).toHaveText('Less salt off ×');
+  await saltOff.click();
+  await expect(saltOff).toHaveCount(0);
+  await addFilter(page);
+  await expect(sheet(page).getByRole('switch', { name: 'Less salt' })).toHaveAttribute('aria-checked', 'true');
+  await sheet(page).getByRole('switch', { name: 'Less salt' }).click();
+  await showList(page);
+  await expect(saltOff).toBeVisible();
   // The page says so, for every meal; so does the search's chips row.
   await page.getByRole('button', { name: 'Back to Recipes' }).click();
   await expect(line).toHaveText('Lower saturated fat · sized for your dinner');
@@ -556,15 +570,24 @@ test('focus goes on, never to nothing: after a chip’s ×, a group’s Clear, a
   await expect(sheet(page).getByRole('group', { name: 'Cuisine' }).getByRole('button').first()).toBeFocused();
   await option(page, 'Cuisine', 'Indian').click();
   await option(page, 'Cuisine', 'Italian').click();
-  // Often left out: the box keeps the focus, for the next word.
+  // Often left out: on to the next suggestion (never the box: on a phone that brings the keyboard up).
   await sheet(page)
     .getByRole('button', { name: /Leave out/ })
     .click();
   await sheet(page).getByRole('button', { name: 'Olives', exact: true }).click();
-  await expect(sheet(page).getByRole('textbox', { name: 'Leave out' })).toBeFocused();
-  // A word taken off: the box again.
+  await expect(sheet(page).getByRole('button', { name: 'Aubergine', exact: true })).toBeFocused();
+  await sheet(page).getByRole('button', { name: 'Aubergine', exact: true }).click();
+  await expect(sheet(page).getByRole('button', { name: 'Chilli', exact: true })).toBeFocused();
+  // A word taken off: on to the next word, then with none left to Done.
   await sheet(page).getByRole('button', { name: 'Remove Olives' }).click();
+  await expect(sheet(page).getByRole('button', { name: 'Remove Aubergine' })).toBeFocused();
+  await sheet(page).getByRole('button', { name: 'Remove Aubergine' }).click();
+  await expect(sheet(page).getByRole('button', { name: 'Done' })).toBeFocused();
+  // Typed and added: the box keeps the focus, for the next word.
+  await sheet(page).getByRole('textbox', { name: 'Leave out' }).fill('olives');
+  await sheet(page).getByRole('button', { name: 'Add', exact: true }).click();
   await expect(sheet(page).getByRole('textbox', { name: 'Leave out' })).toBeFocused();
+  await sheet(page).getByRole('button', { name: 'Remove Olives' }).click();
   await sheet(page).getByRole('button', { name: 'Done' }).click();
   await showList(page);
   // A chip's ×: on to the chip now in its place, then at the end to "+ Add filter"'s row.
@@ -629,6 +652,9 @@ test('Show keeps the last count while the next is asked for, says the meal’s w
   mode = 'down';
   await option(page, 'Cuisine', 'Italian').click();
   await expect(show(page)).toHaveText('Show dinners');
+  // The options stay, without their numbers.
+  await expect(option(page, 'Cuisine', 'Chinese')).toHaveText('Chinese');
+  await expect(option(page, 'Main protein', 'Lamb')).toHaveText('Lamb');
   // It still applies the filters picked.
   await show(page).click();
   mode = 'ok';

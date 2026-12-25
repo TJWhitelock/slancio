@@ -6,7 +6,8 @@
 // and Sort; then the three switches for this list only (they start from Settings › Nutrition and never change it), and
 // diet and allergies, always on. Each option says how many recipes it would give with everything else on; one with
 // none is dimmed and can't be picked unless it is on. Nothing applies until "Show N dinners", which counts as you pick;
-// Cancel leaves everything as it was; Clear all takes every filter off, the switches too (the list's dish stays).
+// Cancel leaves everything as it was; Clear all takes off every filter added on the list and puts the three switches
+// back as Settings › Nutrition has them (never all off; the list's dish stays).
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DIET_NAME } from '../../../shared/model/diet.ts';
 import { FOOD_SWITCHES } from '../../../shared/model/foodprefs.ts';
@@ -171,18 +172,29 @@ function WordsStep(p: {
   const { text, setText } = p,
     full = p.words.length >= WORDS_MAX,
     box = useRef<HTMLInputElement>(null),
-    refocus = useRef(false),
-    add = (w: string): void => {
+    // Where the focus goes once drawn: the box after a word typed and added; otherwise never the box (on a phone that
+    // brings the keyboard up over the suggestions and Show) but the next suggestion or word, else Done.
+    refocus = useRef<{ to: 'box' } | { to: 'sugg' | 'word'; i: number } | null>(null),
+    add = (w: string, typedIn: boolean, i = 0): void => {
       p.set(addWord(p.words, w));
-      setText('');
-      refocus.current = true;
+      if (typedIn) setText('');
+      refocus.current = typedIn ? { to: 'box' } : { to: 'sugg', i };
     };
-  // After a word goes in or comes off: the box, for the next one; with five in (the box off), the first word's chip.
   useLayoutEffect(() => {
-    if (!refocus.current) return;
-    refocus.current = false;
-    if (box.current && !box.current.disabled) box.current.focus();
-    else box.current?.closest('.sbody')?.querySelector<HTMLElement>('.rfwords button')?.focus();
+    const r = refocus.current;
+    if (!r) return;
+    refocus.current = null;
+    const body = box.current?.closest('.sbody'),
+      done = document.querySelector<HTMLElement>('#sheet .steptrail button');
+    if (r.to === 'box' && box.current && !box.current.disabled) {
+      box.current.focus();
+      return;
+    }
+    const list = [
+        ...(body?.querySelectorAll<HTMLElement>(r.to === 'word' ? '.rfwords button' : '.rfoften button') ?? []),
+      ],
+      at = r.to === 'box' ? 0 : r.i;
+    (list[at] ?? list[at - 1] ?? done)?.focus();
   });
   return (
     <>
@@ -190,7 +202,7 @@ function WordsStep(p: {
         className="rfword"
         onSubmit={(e) => {
           e.preventDefault();
-          add(text);
+          add(text, true);
         }}
       >
         <input
@@ -212,7 +224,7 @@ function WordsStep(p: {
       {full ? <small>{FILTER_WORDS.upTo(WORDS_MAX)}</small> : null}
       {p.words.length ? (
         <div className="chips tap rfwords">
-          {p.words.map((w) => (
+          {p.words.map((w, i) => (
             <button
               type="button"
               key={w}
@@ -220,7 +232,7 @@ function WordsStep(p: {
               aria-label={`Remove ${cap(w)}`}
               onClick={() => {
                 p.set(p.words.filter((x) => x !== w));
-                refocus.current = true;
+                refocus.current = { to: 'word', i };
               }}
             >
               {cap(w)} <span aria-hidden="true">×</span>
@@ -231,9 +243,9 @@ function WordsStep(p: {
       {p.kind === 'avoid' && !full && OFTEN_LEFT_OUT.some((w) => !p.words.includes(w)) ? (
         <>
           <h3 id="rf-often">{FILTER_WORDS.oftenLeftOut}</h3>
-          <div className="chips tap" role="group" aria-labelledby="rf-often">
-            {OFTEN_LEFT_OUT.filter((w) => !p.words.includes(w)).map((w) => (
-              <button type="button" key={w} className="chip" onClick={() => add(w)}>
+          <div className="chips tap rfoften" role="group" aria-labelledby="rf-often">
+            {OFTEN_LEFT_OUT.filter((w) => !p.words.includes(w)).map((w, i) => (
+              <button type="button" key={w} className="chip" onClick={() => add(w, false, i)}>
                 {cap(w)}
               </button>
             ))}
@@ -291,10 +303,7 @@ export function RecipeFiltersSheet(): ReactNode {
         setN(r.a.matched);
         setFacets(r.a.facets);
         setFailed(false);
-      } else {
-        setFailed(true);
-        setFacets(null);
-      }
+      } else setFailed(true);
     }, 200);
     return () => {
       clearTimeout(t);
@@ -354,6 +363,8 @@ export function RecipeFiltersSheet(): ReactNode {
       'no-cook': FILTER_WORDS.noCook,
     },
     showLine = n === null || failed ? LIST_WORDS.showAll(meal) : LIST_WORDS.showN(n, meal);
+  // The numbers (and the dimming) only from an answer for what is picked now: the options stay when one can't come.
+  const counts = failed ? null : facets;
   // The Ingredients step closing (Done, Back): the word typed goes in.
   const leaveStep = (): void => {
     setD((x) => withTyped(x));
@@ -395,7 +406,7 @@ export function RecipeFiltersSheet(): ReactNode {
                 data={c}
                 on={d.cuisines.includes(c)}
                 text={CUISINES[c]}
-                n={facets ? (facets.cuisines[c] ?? 0) : undefined}
+                n={counts ? (counts.cuisines[c] ?? 0) : undefined}
                 flip={() => {
                   setTouched((t) => (t.includes(c) ? t : [...t, c]));
                   setD((x) => ({ ...x, cuisines: toggle(x.cuisines, c) }));
@@ -432,11 +443,11 @@ export function RecipeFiltersSheet(): ReactNode {
             ...READY_CHOICES.map((m) => ({
               v: m as number,
               l: `${m} min`,
-              ...(facets
-                ? { sub: String(facets.readyIn[String(m)] ?? 0), off: (facets.readyIn[String(m)] ?? 0) === 0 }
+              ...(counts
+                ? { sub: String(counts.readyIn[String(m)] ?? 0), off: (counts.readyIn[String(m)] ?? 0) === 0 }
                 : {}),
             })),
-            { v: 0, l: LIST_WORDS.any, ...(facets ? { sub: String(facets.readyIn.any ?? 0) } : {}) },
+            { v: 0, l: LIST_WORDS.any, ...(counts ? { sub: String(counts.readyIn.any ?? 0) } : {}) },
           ]}
           value={d.readyIn ?? 0}
           onPick={(v) => setD((x) => ({ ...x, readyIn: v ? (v as ReadyIn) : null }))}
@@ -458,7 +469,7 @@ export function RecipeFiltersSheet(): ReactNode {
                 data={k}
                 on={d.proteins.includes(k)}
                 text={PROTEINS[k]}
-                n={facets?.proteins ? (facets.proteins[k] ?? 0) : undefined}
+                n={counts?.proteins ? (counts.proteins[k] ?? 0) : undefined}
                 flip={() => setD((x) => ({ ...x, proteins: toggle(x.proteins, k) }))}
               />
             ))}
@@ -479,7 +490,7 @@ export function RecipeFiltersSheet(): ReactNode {
               data={g}
               on={goodOn(g)}
               text={goodWords[g]}
-              n={facets ? (facets.good[g] ?? 0) : undefined}
+              n={counts ? (counts.good[g] ?? 0) : undefined}
               flip={() => flipGood(g)}
             />
           ))}
@@ -551,7 +562,7 @@ export function RecipeFiltersSheet(): ReactNode {
             type="button"
             className="chip"
             data-opener="rf-must"
-            aria-label={FILTER_WORDS.mustHave}
+            aria-label={`${FILTER_WORDS.mustHave}${d.must.length ? ` ${d.must.length}` : ''}`}
             onClick={() => setStep('must')}
           >
             <span aria-hidden="true">+ </span>
@@ -562,7 +573,7 @@ export function RecipeFiltersSheet(): ReactNode {
             type="button"
             className="chip"
             data-opener="rf-avoid"
-            aria-label={FILTER_WORDS.leaveOut}
+            aria-label={`${FILTER_WORDS.leaveOut}${d.avoid.length ? ` ${d.avoid.length}` : ''}`}
             onClick={() => setStep('avoid')}
           >
             <span aria-hidden="true">− </span>

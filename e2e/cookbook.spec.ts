@@ -573,7 +573,9 @@ test('vegetarian in Settings: only Vegan is offered to narrow; the switches in F
   await s.getByRole('button', { name: /^Show \d+ / }).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(chips.getByRole('button', { name: 'Remove Lower saturated fat' })).toBeVisible();
-  await expect(chips.getByRole('button', { name: 'Remove Less salt' })).toHaveCount(0);
+  // Less salt off for this list says so (its × turns it back on).
+  await expect(chips.getByRole('button', { name: 'Remove Less salt', exact: true })).toHaveCount(0);
+  await expect(chips.getByRole('button', { name: 'Remove Less salt off' })).toBeVisible();
   await page.goto('/#more/nutrition');
   await expect(page.getByRole('switch', { name: 'Less salt' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('switch', { name: 'Lower saturated fat' })).toHaveAttribute('aria-checked', 'false');

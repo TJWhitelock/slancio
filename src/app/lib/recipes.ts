@@ -628,7 +628,8 @@ export function setListFilters(f: ListFilters): void {
   filters = f;
   // The dish dropped (the Recipes page's chips and sheet work on its filters, with no dish): the list last opened is
   // no longer the one in memory, so its address is put back when it is shown again (Forward).
-  if (lastView && !sameView(listView(f, listStart), lastView)) lastView = null;
+  // Its dish and start only: a meal not offered now stands in for the address's (listFilters), and is not another list.
+  if (lastView && !sameView({ ...listView(f, listStart), meal: lastView.meal }, lastView)) lastView = null;
   emit();
 }
 /** Clear all and Clear filters: every filter added on the list off, the switches back as Settings › Nutrition has
@@ -852,10 +853,15 @@ export function appliedChips(f: ListFilters, quick: boolean, fuel = fuelLive()):
   // A switch the list turned on (one Settings has on is the person's own: the Recipes page's line says so).
   const base = switchesNow(),
     sw = listSwitches(f, base);
+  // One Settings has on, turned off for the list, is said too ("Less salt off"): its × turns it back on.
   for (const k of FOOD_SWITCHES)
-    if (sw[k] && !base[k]) {
+    if (sw[k] !== base[k]) {
       const { [k]: _off, ...rest } = f.sw;
-      out.push({ key: `s-${k}`, text: SWITCH_WORDS[k].label, off: { ...f, sw: rest } });
+      out.push({
+        key: `s-${k}`,
+        text: sw[k] ? SWITCH_WORDS[k].label : LIST_WORDS.switchOff(SWITCH_WORDS[k].label),
+        off: { ...f, sw: rest },
+      });
     }
   for (const w of f.must)
     out.push({ key: `m-${w}`, text: capWord(w), off: { ...f, must: f.must.filter((x) => x !== w) } });
