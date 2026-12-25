@@ -135,8 +135,9 @@ const CASES: [string, Record<string, unknown>][] = [
     },
   ],
   [
-    // Filters (25 Dec): a recipe failing one faceted group alone is still sized, for that group's counts, so one
-    // protein picked sizes nearly every dinner; with a leave-out word and the most protein first.
+    // Filters (25 Dec): every dinner is read and its leave-out word worked out in the query (so the counts keep the
+    // options the words leave none of); one protein picked sizes every dinner the word allows, for the protein counts;
+    // the most protein first.
     'dinner, one protein, out, most protein',
     {
       diet: 'any',

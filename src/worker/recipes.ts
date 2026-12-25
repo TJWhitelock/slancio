@@ -420,14 +420,19 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     values.push(likeWord(w), likeWord(w));
   }
   // Must have, the same way; leave out, in neither the name nor any ingredient's name (Filters › Ingredients, 25 Dec).
+  // Worked out for each row in the same query (words_ok), not as a condition on it, so the cuisines and proteins the
+  // meal has still come back, at 0, when the words leave none of them.
+  const wordConds: string[] = [],
+    wordVals: unknown[] = [];
   for (const w of s.filters.must ?? []) {
-    where.push(`(r.name LIKE ? ESCAPE '\\' OR ${IN_INGREDIENTS})`);
-    values.push(likeWord(w), likeWord(w));
+    wordConds.push(`(r.name LIKE ? ESCAPE '\\' OR ${IN_INGREDIENTS})`);
+    wordVals.push(likeWord(w), likeWord(w));
   }
   for (const w of s.filters.avoid ?? []) {
-    where.push(`NOT (r.name LIKE ? ESCAPE '\\' OR ${IN_INGREDIENTS})`);
-    values.push(likeWord(w), likeWord(w));
+    wordConds.push(`NOT (r.name LIKE ? ESCAPE '\\' OR ${IN_INGREDIENTS})`);
+    wordVals.push(likeWord(w), likeWord(w));
   }
+  const wordsOk = wordConds.length ? `CASE WHEN ${wordConds.join(' AND ')} THEN 1 ELSE 0 END` : '1';
   // The diet narrows it in the database too, so only the summaries it allows are read; what it leaves out is counted
   // there, by the diet column the import writes from the same search row.
   const allowed = DIET_ALLOWS[s.diet],
@@ -439,9 +444,11 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
   const slimCol =
     s.moderateDg !== null ? `CASE WHEN ${FUEL} THEN r.slim ELSE COALESCE(r.slim_nofloor, r.slim) END` : 'r.slim';
   const { results } = await db
-    .prepare(`SELECT r.import_id, r.code, r.summary, ${slimCol} AS slim FROM recipes r ${sql(inDiet)}`)
-    .bind(...allowed, ...values)
-    .all<{ import_id: string; code: string; summary: string; slim: string | null }>();
+    .prepare(
+      `SELECT r.import_id, r.code, r.summary, ${slimCol} AS slim, ${wordsOk} AS words_ok FROM recipes r ${sql(inDiet)}`,
+    )
+    .bind(...wordVals, ...allowed, ...values)
+    .all<{ import_id: string; code: string; summary: string; slim: string | null; words_ok: number }>();
   const importId = results[0]?.import_id ?? (await liveId(db));
   if (importId === null) return { res: json(200, { live: false, import_id: null, rows: [], matched: 0, left_out }) };
   const outOfDiet = await db
@@ -450,14 +457,15 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     .first<{ n: number }>();
   left_out.diet = Number(outOfDiet?.n ?? 0);
 
-  // The faceted groups (Filters, 25 Dec): cuisine, ready in, main protein, good for (keeps, before training,
-  // equipment), and the dish (the Recipes page's tiles). Each group's counts are the recipes the other groups (and
+  // The faceted groups (Filters, 25 Dec): cuisine, ready in, main protein, good for (keeps and before training, which
+  // narrow together), equipment (Microwave only or No-cook: one or the other, so counted apart from itself), and the
+  // dish (the Recipes page's tiles). Each group's counts are the recipes the other groups (and
   // every other filter) leave, so a recipe failing one group alone is still sized, for that group's counts; one
   // failing two counts nowhere and is never sized. The rest (diet narrowing, nutrients, caps) apply to every count.
   const f = s.filters,
     baseRow: Filters = { diet: f.diet },
-    goodPicked: Filters = { keeps: f.keeps, fuel: f.fuel, equipment: f.equipment };
-  const GROUPS = ['cuisine', 'ready', 'protein', 'good', 'dish'] as const;
+    goodPicked: Filters = { keeps: f.keeps, fuel: f.fuel };
+  const GROUPS = ['cuisine', 'ready', 'protein', 'good', 'equip', 'dish'] as const;
   type Group = (typeof GROUPS)[number];
   const fails = (row: RecipeRow): Group[] => {
     const out: Group[] = [];
@@ -465,6 +473,7 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     if (!rowMatches(row, { readyIn: f.readyIn })) out.push('ready');
     if (!rowMatches(row, { proteins: f.proteins })) out.push('protein');
     if (!rowMatches(row, goodPicked)) out.push('good');
+    if (!rowMatches(row, { equipment: f.equipment })) out.push('equip');
     if (!rowMatches(row, { family: f.family, families: f.families })) out.push('dish');
     return out;
   };
@@ -476,7 +485,9 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     proteinN = new Map<string, number>(),
     readyN: Record<string, number> = Object.fromEntries([...READY_IN.map((t) => [String(t), 0]), ['any', 0]]),
     GOOD = ['freezes', 'packed-lunch', 'fuel', 'microwave-only', 'no-cook'] as const,
-    goodN: Record<string, number> = Object.fromEntries(GOOD.map((g) => [g, 0]));
+    goodN: Record<string, number> = Object.fromEntries(GOOD.map((g) => [g, 0])),
+    KEEPS_FUEL = ['freezes', 'packed-lunch', 'fuel'] as const,
+    EQUIP = ['microwave-only', 'no-cook'] as const;
   let proteinsLive = false;
   for (const r of results) {
     const row = parse<RecipeRow>(r.summary);
@@ -488,7 +499,7 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
       if (Object.hasOwn(row, 'main_protein')) proteinsLive = true;
       if (row.main_protein && PROTEIN_KEYS.includes(row.main_protein) && !proteinN.has(row.main_protein))
         proteinN.set(row.main_protein, 0);
-      const fail = rowMatches(row, baseRow) ? fails(row) : null;
+      const fail = rowMatches(row, baseRow) && r.words_ok ? fails(row) : null;
       if (!fail || fail.length > 1) left_out.filters++;
       else {
         rows.set(r.code, { row, fail });
@@ -561,12 +572,13 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     }
     if (!only || only === 'dish')
       if (row.family && FAMILY_KEYS.includes(row.family)) families.set(row.family, (families.get(row.family) ?? 0) + 1);
+    if (!only || only === 'equip') for (const g of EQUIP) if (goodOk[g](row)) goodN[g] = (goodN[g] ?? 0) + 1;
     if (only) {
       left_out.filters++;
       continue;
     }
-    // Good for: what adding each would give (they narrow together, so only from the list itself).
-    for (const g of GOOD) if (goodOk[g](row)) goodN[g] = (goodN[g] ?? 0) + 1;
+    // Keeps and before training: what adding each would give (they narrow together, so only from the list itself).
+    for (const g of KEEPS_FUEL) if (goodOk[g](row)) goodN[g] = (goodN[g] ?? 0) + 1;
     items.push({ row, picked, unknown: v === 'unknown' });
   }
   const cuisines = [...cuisineN].filter(([, n]) => n > 0).map(([c]) => c);
@@ -604,7 +616,9 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
             )
           : fit;
   // Whether the codes opened moved any recipe of this list later (the list's foot says so only then).
+  // Only for best fit: it is that order it describes.
   const unopenedFirst =
+    (f.sort ?? 'fit') === 'fit' &&
     items.some((x) => fair.seen.has(x.row.code)) &&
     rank(items, s.aim, sw, s.moderateDg, { ...fair, seen: new Set<string>() }).some((x, i) => x !== fit[i]);
   const from = s.offset ?? 0;

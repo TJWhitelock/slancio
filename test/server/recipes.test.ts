@@ -1064,6 +1064,103 @@ describe('search: what it finds', () => {
     expect((await rows('fit')).map((r) => r.code)).toEqual((await rows()).map((r) => r.code));
     expect((await search({ ...BASIC, filters: { meal: 'dinner', sort: 'cheapest' } })).status).toBe(400);
   });
+  it('good for: Microwave only and No-cook (one or the other) each count what switching to it would give', async () => {
+    const copy = (code: string, from: string, row: Partial<RecipeRow>) => ({ e: byCode(from), row: { code, ...row } });
+    seed(
+      'imp-a',
+      [
+        copy('t-eq-m1', 't-count-01', { equipment: ['microwave'] }),
+        copy('t-eq-m2', 't-salty-01', { equipment: ['microwave', 'kettle'] }),
+        copy('t-eq-n1', 't-packs-01', { equipment: ['blender'] }),
+        copy('t-eq-h1', 't-words-01', { equipment: ['hob'], keeps: ['now', 'freezes'] }),
+      ],
+      true,
+    );
+    type G = { facets: { good: Record<string, number> }; matched: number };
+    const ask = async (filters: Record<string, unknown>) =>
+      JSON.parse((await search({ ...BASIC, filters: { meal: 'dinner', ...filters } })).text) as G;
+    expect((await ask({})).facets.good).toMatchObject({ 'microwave-only': 2, 'no-cook': 1, freezes: 1 });
+    // One picked: the other still says what switching would give, and the one picked its own list.
+    const micro = await ask({ equipment: 'microwave-only' });
+    expect(micro.matched).toBe(2);
+    expect(micro.facets.good).toMatchObject({ 'microwave-only': 2, 'no-cook': 1, freezes: 0 });
+    expect((await ask({ equipment: 'no-cook' })).facets.good).toMatchObject({ 'microwave-only': 2, 'no-cook': 1 });
+    // Freezes picked narrows the equipment counts (they are the list's other filters).
+    expect((await ask({ keeps: ['freezes'] })).facets.good).toMatchObject({
+      'microwave-only': 0,
+      'no-cook': 0,
+      freezes: 1,
+    });
+  });
+  it('must have and leave out never hide the cuisines and proteins the meal has: they count 0', async () => {
+    seed('imp-a', all(), true);
+    type F = { facets: { cuisines: Record<string, number>; proteins?: Record<string, number> } };
+    const facets = async (filters: Record<string, unknown>) =>
+      (JSON.parse((await search({ ...BASIC, filters: { meal: 'dinner', ...filters } })).text) as F).facets;
+    const none = await facets({ must: ['zzzz'] });
+    expect(none.cuisines).toEqual({
+      american: 0,
+      british: 0,
+      chinese: 0,
+      indian: 0,
+      italian: 0,
+      mexican: 0,
+      spanish: 0,
+    });
+    expect(none.proteins).toEqual({ chicken: 0, beef: 0, pork: 0, lamb: 0 });
+    // "beans" leaves out the Indian (and others): still there, at 0.
+    const out = await facets({ avoid: ['beans'] });
+    expect(out.cuisines.indian).toBe(0);
+    expect(out.cuisines.italian).toBe(1);
+    // The words still narrow what is listed, and count with the filters.
+    const o = j(await search({ ...BASIC, filters: { meal: 'dinner', avoid: ['beans'] } }));
+    expect(o.matched).toBe(3);
+    expect(o.left_out.filters).toBe(4);
+  });
+  it('quickest puts overnight recipes last; most protein keeps best-fit order among equals; the unopened line only for best fit', async () => {
+    const copies = Array.from({ length: 4 }, (_, i) => ({ e: byCode('t-count-01'), row: { code: `t-same-${i}` } }));
+    seed(
+      'imp-a',
+      [
+        ...copies,
+        { e: byCode('t-salty-01'), row: { code: 't-night-1', minutes: 5, overnight: true } as Partial<RecipeRow> },
+      ],
+      true,
+    );
+    const ask = async (b: Record<string, unknown>) =>
+      JSON.parse((await search({ ...BASIC, aim: { by: 'kcal', value: 400 }, ...b })).text) as {
+        rows: { code: string }[];
+        unopened_first?: boolean;
+      };
+    const quick = await ask({ filters: { meal: 'dinner', sort: 'quick' } });
+    expect(quick.rows.at(-1)?.code).toBe('t-night-1');
+    const fit = (await ask({ filters: { meal: 'dinner' } })).rows
+      .map((r) => r.code)
+      .filter((c) => c.startsWith('t-same'));
+    const most = (await ask({ filters: { meal: 'dinner', sort: 'protein' } })).rows
+      .map((r) => r.code)
+      .filter((c) => c.startsWith('t-same'));
+    expect(most).toEqual(fit);
+    // The first of the copies opened: best fit says so; another order doesn't (it isn't the order it describes).
+    const seen = [fit[0]];
+    expect((await ask({ seen, filters: { meal: 'dinner' } })).unopened_first).toBe(true);
+    expect((await ask({ seen, filters: { meal: 'dinner', sort: 'quick' } })).unopened_first).toBe(false);
+    expect((await ask({ seen, filters: { meal: 'dinner', sort: 'protein' } })).unopened_first).toBe(false);
+  });
+  it('a recipe the nutrients leave out counts in no group: the cuisine counts are the nutrients’ list by cuisine', async () => {
+    seed('imp-a', all(), true);
+    const nutrients = [{ key: 'protein', atLeast: 40 }];
+    const listed = j(await search({ ...BASIC, filters: { meal: 'dinner', nutrients } })).rows.map((r) => r.code);
+    const want: Record<string, number> = {};
+    for (const e of ENTRIES)
+      if (e.row.meal === 'dinner' && e.row.protein_floor_g !== 0)
+        want[e.row.cuisine as string] = listed.includes(e.code) ? 1 : 0;
+    const got = JSON.parse(
+      (await search({ ...BASIC, filters: { meal: 'dinner', nutrients, cuisines: ['indian'] } })).text,
+    ) as { facets: { cuisines: Record<string, number> } };
+    expect(got.facets.cuisines).toEqual(want);
+    expect(Object.values(want).some((n) => n === 0)).toBe(true);
+  });
   it('facets: how many each option would give, each group counted with every other group applied', async () => {
     seed('imp-a', all(), true);
     type Facets = {
