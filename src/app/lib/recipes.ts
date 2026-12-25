@@ -982,9 +982,9 @@ export function suggestIngredients(
     .map((y) => y.x);
 }
 /** What the box shows for what is typed: the first SUGGEST_MAX names offered and how many more; the basics it names
- *  (always counted as in); "No ingredient called that" or "Already picked" when nothing is offered; and what Enter
- *  picks: the first name offered only when it starts with what is typed, and never when a basic is typed (so "olive
- *  oil" never adds sardines in olive oil, nor "salt" prawns with no added salt). */
+ *  (always counted as in); why nothing is offered, when it isn't; and what Enter picks: a name typed in full (folded,
+ *  other spellings as the kitchen's), or the only one offered, and never when a basic is typed (so "olive oil" never
+ *  adds sardines in olive oil, "rice" never rice flour). */
 export function cookTyped(
   list: readonly Ingredient[],
   typed: string,
@@ -1017,7 +1017,9 @@ export function cookTyped(
     more: Math.max(0, all.length - SUGGEST_MAX),
     basics,
     nothing: q && !all.length && !basics.length ? (wasPicked() ? 'picked' : (why() ?? 'none')) : null,
-    enter: !basics.length && top && foldName(top.shop).startsWith(q) ? top.shop : null,
+    enter: basics.length
+      ? null
+      : (all.find((x) => foldName(x.shop) === q)?.shop ?? (all.length === 1 ? (top?.shop ?? null) : null)),
   };
 }
 /** The list with a shop name added: once whatever its case, and at most COOK_WITH_MAX. */

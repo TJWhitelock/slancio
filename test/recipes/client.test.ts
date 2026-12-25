@@ -947,6 +947,9 @@ describe('Cook with: what you have now, from the kitchen’s shop names (25 Dec)
     'fresh red chillies',
     'frozen broad beans',
     'green beans',
+    'green peppers',
+    'red peppers',
+    'mini sweet peppers',
     'Greek-style plain yogurt',
     'half-fat crème fraîche',
     'houmous',
@@ -979,6 +982,9 @@ describe('Cook with: what you have now, from the kitchen’s shop names (25 Dec)
     ['turkey mince', ['turkey breast mince']],
     ['tomato paste', ['tomato puree']],
     ['shrimp', ['raw king prawns, no added salt']],
+    ['garbanzo', ['tinned chickpeas']],
+    ['capsicum', ['green peppers', 'red peppers', 'mini sweet peppers']],
+    ['red bell pepper', ['red peppers']],
   ])('another spelling finds the kitchen’s name: %s', (typed, want) => {
     expect(offer(typed)).toEqual(want);
   });
@@ -1009,15 +1015,41 @@ describe('Cook with: what you have now, from the kitchen’s shop names (25 Dec)
     expect(cookTyped(SHOP, 'pepper', []).basics).toEqual(['ground black pepper']);
     expect(cookTyped(SHOP, 'pepper', []).nothing).toBeNull();
   });
-  it('Enter picks the first name offered only when it starts with what is typed', () => {
+  it('Enter picks only a name typed in full (after folding and other spellings), or the one name left', () => {
     expect(cookTyped(SHOP, 'eggs', []).enter).toBe('eggs');
-    expect(cookTyped(SHOP, 'tinned chick', []).enter).toBe('tinned chickpeas');
+    expect(cookTyped(SHOP, 'EGGS ', []).enter).toBe('eggs');
     expect(cookTyped(SHOP, 'hummus', []).enter).toBe('houmous');
-    // Only inside a name: tap it instead.
-    expect(cookTyped(SHOP, 'chickpeas', []).shown.map((x) => x.shop)).toEqual(['tinned chickpeas']);
-    expect(cookTyped(SHOP, 'chickpeas', []).enter).toBeNull();
-    expect(cookTyped(SHOP, 'cress', []).enter).toBeNull();
+    expect(cookTyped(SHOP, 'lamb mince', []).enter).toBe('lamb mince');
+    // The one name left, wherever the words are in it.
+    expect(cookTyped(SHOP, 'tinned chick', []).enter).toBe('tinned chickpeas');
+    expect(cookTyped(SHOP, 'chickpeas', []).enter).toBe('tinned chickpeas');
+    // More than one, none typed in full: nothing (the suggestions stay for a tap). Real names: "rice" would add rice
+    // flour, "corn" cornflakes, "chili" chilli powder.
+    const real: Ingredient[] = [
+      'rice flour',
+      'risotto rice',
+      'cornflakes',
+      'cornflour',
+      'tinned sweetcorn',
+      'chilli powder',
+      'chilli sauce',
+      'fresh red chillies',
+    ].map((shop) => ({ shop, aisle: 'cupboard' }));
+    for (const t of ['rice', 'corn', 'chili', 'chilli']) expect(cookTyped(real, t, []).enter, t).toBeNull();
+    expect(cookTyped(real, 'chilli sauce', []).enter).toBe('chilli sauce');
+    expect(cookTyped(real, 'chili sauce', []).enter).toBe('chilli sauce');
     expect(cookTyped(SHOP, 'quinoa', []).enter).toBeNull();
+    // A name typed in full that is also in a longer one: the one typed.
+    expect(
+      cookTyped(
+        [
+          { shop: 'tinned butter beans in water', aisle: 'cupboard' },
+          { shop: 'tinned butter beans', aisle: 'cupboard' },
+        ],
+        'tinned butter beans',
+        [],
+      ).enter,
+    ).toBe('tinned butter beans');
   });
   it('nothing offered: "Already picked" for one already picked, else no such ingredient', () => {
     expect(cookTyped(SHOP, 'houmous', ['houmous']).nothing).toBe('picked');

@@ -256,11 +256,12 @@ test('from the Recipes page: type, pick three, the list most of yours first with
   // One already picked is said so, never "no ingredient".
   await box(page).fill('meat');
   await expect(sheet(page).locator('.rfnosuch')).toHaveText('Already picked');
-  // Enter takes the first offered only when it starts with what is typed.
-  await box(page).fill('grain');
+  // Enter picks only a name typed in full, or the one name left: "food g" offers more than one, so nothing.
+  await box(page).fill('food g');
+  await expect(offered(page).nth(1)).toBeVisible();
   await box(page).press('Enter');
   await expect(sheet(page).locator('.rfwords button')).toHaveCount(1);
-  await box(page).fill('food f');
+  await box(page).fill('food f grain');
   await box(page).press('Enter');
   await expect(sheet(page).getByRole('button', { name: 'Remove Food F grain' })).toBeVisible();
   await pick(page, 'g bea', 'Food G beans');
@@ -458,6 +459,41 @@ test('never offers what the diet, allergies or ticks leave out; typed for only t
   await pork.context().close();
 });
 
+test('while the shop names load, + Cook with keeps its place (hidden), so Leave out never moves', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookjjj@example.com' });
+  let release: () => void = () => {};
+  const held = new Promise<void>((ok) => {
+    release = ok;
+  });
+  await page.route('**/api/recipes/ingredients', async (r) => {
+    await held;
+    await r.continue().catch(() => {});
+  });
+  await page.goto('/#diet');
+  await app(page).locator('.topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
+  await app(page).locator('.rctiles .rctile').first().click();
+  await expect(rows(page).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Add filter' }).click();
+  const leave = sheet(page).getByRole('button', { name: /^Leave out/ });
+  await expect(leave).toBeVisible();
+  // Loading: not offered (no one can reach it), but its room kept.
+  await expect(sheet(page).getByRole('button', { name: /^Cook with/ })).toHaveCount(0);
+  await expect(sheet(page).locator('[data-opener="rf-cook"]')).toHaveCount(1);
+  await expect(sheet(page).locator('[data-opener="rf-cook"]')).toBeHidden();
+  await settle(page);
+  const before = await leave.boundingBox();
+  release();
+  await expect(sheet(page).getByRole('button', { name: 'Cook with', exact: true })).toBeVisible();
+  await settle(page);
+  expect(await leave.boundingBox()).toEqual(before);
+  await page.context().close();
+});
+
 test('up to ten: the box closes at ten and says so', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   await importRecipes(baseURL);
@@ -466,7 +502,12 @@ test('up to ten: the box closes at ten and says so', async ({ browser, baseURL }
   await app(page).getByRole('button', { name: 'Cook with what I have' }).click();
   for (let i = 0; i < 10; i++) {
     await box(page).fill('food');
-    await box(page).press('Enter');
+    // Many offered, none typed in full: Enter picks nothing; a tap does.
+    if (i === 0) {
+      await box(page).press('Enter');
+      await expect(sheet(page).locator('.rfwords button')).toHaveCount(0);
+    }
+    await sheet(page).locator('.rfoffer button:visible').first().click();
     await expect(sheet(page).locator('.rfwords button')).toHaveCount(i + 1);
   }
   await expect(box(page)).toBeDisabled();

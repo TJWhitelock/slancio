@@ -775,9 +775,15 @@ async function ingredients(request: Request, db: Db, url: URL, user: string): Pr
     if (!Array.isArray(shops)) continue;
     const al = row.al ? parse<unknown>(row.al) : null,
       tags = row.tg ? parse<unknown>(row.tg) : undefined,
-      r = !(DIET_ALLOWS[diet] as readonly string[]).includes(row.diet)
+      // The search's own rules (rules.ts dietAllows, leaveout.ts): the diet alone, then with the allergies, then the
+      // ticks.
+      judged = {
+        diet: row.diet as RecipeRow['diet'],
+        allergens: Array.isArray(al) ? al.filter((a): a is string => typeof a === 'string') : [],
+      },
+      r = !dietAllows(judged, diet, [])
         ? 3
-        : Array.isArray(al) && al.some((a) => allergens.includes(a as Allergen))
+        : !dietAllows(judged, diet, allergens)
           ? 2
           : !leaveOutAllows(tags, ticks)
             ? 1

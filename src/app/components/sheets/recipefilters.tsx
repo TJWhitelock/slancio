@@ -561,11 +561,13 @@ export function RecipeFiltersSheet(): ReactNode {
           clear={() => setD((x) => ({ ...x, cookWith: [], avoid: [] }))}
         />
         <div className="chips tap">
-          {/* Only once the live import has shop names this person can have (an import from before them has none). */}
-          {ingredients?.some((x) => !x.out) ? (
+          {/* Gone once the shop names are known to hold none this person can have (an import from before them has none). */}
+          {ingredients === null || ingredients.some((x) => !x.out) ? (
             <button
               type="button"
-              className="chip"
+              // While the shop names load, its room is kept (visibility: hidden, so out of reach and unread), so Leave out
+              // never moves.
+              className={`chip${ingredients === null ? ' rfwait' : ''}`}
               data-opener="rf-cook"
               aria-label={`${FILTER_WORDS.cookWith}${d.cookWith.length ? ` ${d.cookWith.length}` : ''}`}
               onClick={() => setStep('cook')}

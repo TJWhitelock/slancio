@@ -72,10 +72,10 @@ export const FILTER_WORDS = {
   suggestions: (n: number): string => `${n} ${n === 1 ? 'suggestion' : 'suggestions'}`,
   /** A basic typed: "Olive oil is always counted as in.", "Rapeseed oil and olive oil are always counted as in." */
   basic: (...names: string[]): string => {
-    const l = names.map(String),
-      t = l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : (l[0] ?? '');
-    return `${t.charAt(0).toUpperCase()}${t.slice(1)} ${l.length > 1 ? 'are' : 'is'} always counted as in.`;
+    const t = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : `${names[0] ?? ''}`;
+    return `${t.charAt(0).toUpperCase()}${t.slice(1)} ${names.length > 1 ? 'are' : 'is'} always counted as in.`;
   },
+
   typeIngredient: 'Type an ingredient',
   add: 'Add',
   upTo: (n: number): string => `Up to ${n} words.`,

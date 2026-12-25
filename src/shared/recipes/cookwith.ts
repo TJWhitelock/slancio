@@ -64,6 +64,10 @@ export const OTHER_SPELLINGS: readonly [string, string][] = [
   ['chick pea', 'chickpea'],
   ['garbanzo beans', 'chickpeas'],
   ['garbanzos', 'chickpeas'],
+  ['garbanzo', 'chickpea'],
+  // The kitchen's sweet peppers are "red peppers", "green peppers", "mini sweet peppers".
+  ['capsicum', 'pepper'],
+  ['bell pepper', 'pepper'],
   ['chili', 'chilli'],
   ['pita', 'pitta'],
   ['chapatti', 'chapati'],

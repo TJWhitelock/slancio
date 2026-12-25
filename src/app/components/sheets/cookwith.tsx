@@ -1,6 +1,6 @@
 // Cook with (owner's Counter mockup, 25 Dec 2026): a few things you have now, picked by typing from the kitchen's own
-// shop names (GET /api/recipes/ingredients, asked once a visit). Typing offers the names with the words in them, each
-// a row; one picked becomes a chip with × (up to 10); words that are no shop name add nothing and say so. Nothing is
+// shop names (POST /api/recipes/ingredients with the diet, allergies and ticks, asked once a visit; what they leave out
+// is never offered). Typing offers the names with the words in them, each a row; one picked becomes a chip with × (up to 10); words that are no shop name add nothing and say so. Nothing is
 // saved. Two ways in: the Recipes page's "Cook with what I have" (its own sheet, for that meal, opening the list) and
 // the Filters sheet's Ingredients (a step).
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
