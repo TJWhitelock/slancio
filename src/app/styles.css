@@ -1844,6 +1844,25 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* Recipes (P4, 21 Dec): the chips under the box; a figure not known in the row; the Filters sheet's Show button stays
    at the bottom while its body scrolls. */
 .rcchips{margin-top:var(--s3)}
+/* Filters (owner's mockup, 25 Dec): the chips over the list (on, with ×; a leave-out word in red), "+ Add filter"
+   dashed, Clear all under them; in the sheet each group's heading with its own Clear, counts in lighter type, an option
+   with none dimmed; the ingredient step's box and Add. */
+.rcfilters{display:flex;flex-direction:column;align-items:flex-start}
+.chip.rfavoid,.chip.on.rfavoid{background:var(--fill);color:var(--bad)}
+@supports (color:color-mix(in srgb,red 50%,blue)){.chip.rfavoid,.chip.on.rfavoid{background:color-mix(in srgb,var(--bad) 16%,var(--surface))}}
+.chip.rcadd{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line);border:0}
+.rcclearall{margin-left:calc(-1 * var(--s3));font-size:var(--t-sub)}
+.rfsec{display:flex;flex-direction:column;gap:var(--s2)}
+.rfhead{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);flex-wrap:wrap}
+.rfhead h3{margin:0;min-width:0}
+.rfany{font-weight:400;color:var(--ink2)}
+.rfclear{font-size:var(--t-sub);margin-right:calc(-1 * var(--s3))}
+:is(.rfsec,.rcfilters) .chip small{font-weight:400;color:var(--ink2)}
+:is(.rfsec,.rcfilters) .chip.on small{color:inherit}
+.chip.rfnone{opacity:.45;cursor:default}
+.rfword{display:flex;gap:var(--s2);align-items:stretch}
+.rfword input{flex:1;min-width:0;min-height:var(--tap);border:0;border-radius:var(--r-ctl);background:var(--fill);color:var(--ink);padding:0 var(--s3);font-size:max(var(--t3),16px)}
+.rfword .btn{min-height:var(--tap);min-width:var(--tap)}
 /* The Recipes page (owner's mockup, 25 Dec): what already applies with Change, the tiles (two columns, one with large
    text on a small phone: measured in em), and the search screen's bar (Back and the box). */
 .rcapplied{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 var(--s2);margin:var(--s2) 0 0;color:var(--ink2);font-size:var(--t-sub);overflow-wrap:break-word}

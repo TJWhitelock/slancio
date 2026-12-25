@@ -98,6 +98,7 @@ const answer = (rs: ListRow[]): SearchAnswer => ({
   unopenedFirst: false,
   order: null,
   quick: { ready30: 0, freezes: 0, fuel: 0 },
+  facets: { cuisines: {}, readyIn: {}, proteins: null, good: {} },
 });
 
 beforeAll(async () => {

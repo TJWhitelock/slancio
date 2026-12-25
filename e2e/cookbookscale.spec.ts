@@ -138,7 +138,7 @@ test('Before training: a quick chip and a Filters choice once the import has a p
   await chip.click();
   await expect(chip).toHaveAttribute('aria-pressed', 'true');
   await expect(rows(page)).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Filters · 1' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Clear all' })).toBeVisible();
   await expect(page.getByText('Before training: mostly carbohydrate, low in fat and fibre.')).toBeVisible();
   const box = await chip.boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -152,9 +152,9 @@ test('Before training: a quick chip and a Filters choice once the import has a p
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first()).toContainText('Before training · 3 to 4 hours');
   // In Filters: its own choice, with the same line; Clear takes it off.
-  await page.getByRole('button', { name: 'Filters · 1' }).click();
+  await page.getByRole('button', { name: 'Add filter' }).click();
   const sheet = page.locator('#sheet');
-  const pick = sheet.getByRole('button', { name: 'Before training', exact: true });
+  const pick = sheet.getByRole('button', { name: /^Before training \d+$/ });
   await expect(pick).toHaveAttribute('aria-pressed', 'true');
   await page.waitForFunction(() => document.getAnimations().every((x) => x.playState !== 'running'));
   // To the sheet's end, past the Show button's bar, for the picture.
@@ -164,7 +164,7 @@ test('Before training: a quick chip and a Filters choice once the import has a p
   });
   await expect(sheet.getByText('Before training: mostly carbohydrate, low in fat and fibre.')).toBeVisible();
   await page.screenshot({ path: 'test-results/cb/4-before-training-filters.png' });
-  await sheet.getByRole('button', { name: 'Clear', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Clear all', exact: true }).click();
   await expect(pick).toHaveAttribute('aria-pressed', 'false');
   // Nothing of it on Today.
   await page.goto('/');
@@ -187,7 +187,7 @@ test('Before training is not offered while no live recipe has a band', async ({ 
   await app(page).locator('.rctiles .rctile').first().click();
   await expect(rows(page).first()).toBeVisible();
   await expect(app(page).locator('.rcchips').getByRole('button', { name: 'Before training' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  await page.getByRole('button', { name: 'Add filter' }).click();
   await expect(page.locator('#sheet').getByRole('heading', { name: 'Filters' })).toBeVisible();
   await expect(page.locator('#sheet').getByText('Before training')).toHaveCount(0);
 });
@@ -216,41 +216,49 @@ test('Cuisine in Filters: the cuisines the meal has, the big four first; picked 
   const page = await open(browser, baseURL, 'cbscalecuisine@example.com');
   await toList(page);
   await expect(rows(page)).toHaveCount(7);
-  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  await page.getByRole('button', { name: 'Add filter' }).click();
   const sheet = page.locator('#sheet');
   const group = sheet.getByRole('group', { name: 'Cuisine' });
   // The made-up dinners' cuisines: the big four first (Italian, Chinese, British, Indian), then the rest by name.
   await expect(group.getByRole('button')).toHaveText([
-    'Italian',
-    'Chinese',
-    'British',
-    'Indian',
-    'American',
-    'Mexican',
-    'Spanish',
+    /^Italian \d+$/,
+    /^Chinese \d+$/,
+    /^British \d+$/,
+    /^Indian \d+$/,
+    /^American \d+$/,
+    /^Mexican \d+$/,
+    /^Spanish \d+$/,
   ]);
   for (const b of await group.getByRole('button').all()) await expect(b).toHaveAttribute('aria-pressed', 'false');
   await tapsFit(page, '#sheet');
-  await group.getByRole('button', { name: 'Italian', exact: true }).click();
-  await expect(group.getByRole('button', { name: 'Italian', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await group.getByRole('button', { name: /^Italian \d+$/ }).click();
+  await expect(group.getByRole('button', { name: /^Italian \d+$/ })).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: 'test-results/cb/5-cuisine-filters.png' });
-  await sheet.getByRole('button', { name: 'Show 1', exact: true }).click();
+  await sheet.getByRole('button', { name: /^Show 1 / }).click();
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first()).toContainText('Test bowl, a counted anchor');
-  await expect(page.getByRole('button', { name: 'Filters · 1' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Clear all' })).toBeVisible();
   const remove = page.getByRole('button', { name: 'Remove Italian' });
   await expect(remove).toBeVisible();
   await page.screenshot({ path: 'test-results/cb/6-cuisine-list.png' });
   await remove.click();
   await expect(rows(page)).toHaveCount(7);
-  await expect(page.getByRole('button', { name: 'Filters', exact: true })).toBeVisible();
-  // Italian again, then Lunch's list (the made-up lunches have no Italian): a list from the Recipes page starts afresh,
-  // so Lunch lists its recipes.
-  await page.getByRole('button', { name: 'Filters', exact: true }).click();
-  await sheet.getByRole('group', { name: 'Cuisine' }).getByRole('button', { name: 'Italian', exact: true }).click();
-  await sheet.getByRole('button', { name: 'Show 1', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Clear all' })).toHaveCount(0);
+  // Italian again, then Lunch (the made-up lunches have no Italian): the filter carries over (25 Dec), so the Recipes
+  // page says nothing matches, with the chip to take it off; then Lunch lists its recipes.
+  await page.getByRole('button', { name: 'Add filter' }).click();
+  await sheet
+    .getByRole('group', { name: 'Cuisine' })
+    .getByRole('button', { name: /^Italian \d+$/ })
+    .click();
+  await sheet.getByRole('button', { name: /^Show 1 / }).click();
   await expect(page.getByRole('button', { name: 'Remove Italian' })).toBeVisible();
-  await allOf(page, 'Lunch');
+  await page.getByRole('button', { name: 'Back to Recipes' }).click();
+  await app(page).getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Lunch' }).click();
+  await expect(app(page).locator('.callout').getByText('No recipes match.')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove Italian' }).click();
+  await expect(app(page).locator('#rc-kind')).toHaveText('What kind of lunch?');
+  await app(page).locator('.rctiles .rctile').first().click();
   await expect(page.getByRole('button', { name: 'Remove Italian' })).toHaveCount(0);
   await expect(rows(page)).toHaveCount(2);
   await expect(page.getByText('No recipes match.')).toHaveCount(0);
@@ -267,24 +275,31 @@ test('Cuisine past 8: More… shows the rest and moves the focus to it; a chip u
   // More cuisines than the made-up dinners have, added to the real answer.
   await page.route('**/api/recipes/search', async (r) => {
     const res = await r.fetch();
-    const j = (await res.json()) as { cuisines?: string[] };
-    await r.fulfill({ response: res, json: { ...j, cuisines: [...(j.cuisines ?? []), 'thai', 'greek', 'turkish'] } });
+    const j = (await res.json()) as { cuisines?: string[]; facets?: { cuisines?: Record<string, number> } };
+    await r.fulfill({
+      response: res,
+      json: {
+        ...j,
+        cuisines: [...(j.cuisines ?? []), 'thai', 'greek', 'turkish'],
+        facets: { ...j.facets, cuisines: { ...j.facets?.cuisines, thai: 1, greek: 1, turkish: 1 } },
+      },
+    });
   });
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
   await toList(page);
-  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  await page.getByRole('button', { name: 'Add filter' }).click();
   const group = page.locator('#sheet').getByRole('group', { name: 'Cuisine' });
   await expect(group.getByRole('button')).toHaveText([
-    'Italian',
-    'Chinese',
-    'British',
-    'Indian',
-    'American',
-    'Greek',
-    'Mexican',
-    'Spanish',
+    /^Italian \d+$/,
+    /^Chinese \d+$/,
+    /^British \d+$/,
+    /^Indian \d+$/,
+    /^American \d+$/,
+    /^Greek \d+$/,
+    /^Mexican \d+$/,
+    /^Spanish \d+$/,
     'More…',
   ]);
   const more = group.getByRole('button', { name: 'More…' });
@@ -293,29 +308,29 @@ test('Cuisine past 8: More… shows the rest and moves the focus to it; a chip u
   // By keyboard: More… shows the rest and the focus goes on to the first of them.
   await more.focus();
   await page.keyboard.press('Enter');
-  await expect(group.getByRole('button', { name: 'Thai', exact: true })).toBeFocused();
+  await expect(group.getByRole('button', { name: /^Thai \d+$/ })).toBeFocused();
   await expect(group.getByRole('button')).toHaveText([
-    'Italian',
-    'Chinese',
-    'British',
-    'Indian',
-    'American',
-    'Greek',
-    'Mexican',
-    'Spanish',
-    'Thai',
-    'Turkish',
+    /^Italian \d+$/,
+    /^Chinese \d+$/,
+    /^British \d+$/,
+    /^Indian \d+$/,
+    /^American \d+$/,
+    /^Greek \d+$/,
+    /^Mexican \d+$/,
+    /^Spanish \d+$/,
+    /^Thai \d+$/,
+    /^Turkish \d+$/,
   ]);
   await tapsFit(page, '#sheet');
   // Turkish (past the first 8) picked by keyboard and shown; opened again, the list is collapsed with Turkish kept.
-  await group.getByRole('button', { name: 'Turkish', exact: true }).focus();
+  await group.getByRole('button', { name: /^Turkish \d+$/ }).focus();
   await page.keyboard.press('Space');
-  await expect(group.getByRole('button', { name: 'Turkish', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(group.getByRole('button', { name: /^Turkish \d+$/ })).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#sheet').getByRole('button', { name: /^Show/ }).click();
   await expect(page.getByRole('button', { name: 'Remove Turkish' })).toBeVisible();
-  await page.getByRole('button', { name: /^Filters/ }).click();
+  await page.getByRole('button', { name: 'Add filter' }).click();
   const again = page.locator('#sheet').getByRole('group', { name: 'Cuisine' });
-  const turkish = again.getByRole('button', { name: 'Turkish', exact: true });
+  const turkish = again.getByRole('button', { name: /^Turkish \d+$/ });
   await expect(again.getByRole('button', { name: 'More…' })).toBeVisible();
   await expect(turkish).toHaveAttribute('aria-pressed', 'true');
   // Unpicked by keyboard: it stays where it is, with the focus on it, until the sheet closes.

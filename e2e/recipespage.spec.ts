@@ -144,10 +144,10 @@ async function columns(page: Page, sel: string): Promise<number> {
 const meal = (page: Page, name: string) =>
   page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name });
 async function filtersClear(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /^Filters/ }).click();
+  await page.getByRole('button', { name: 'Add filter' }).click();
   const s = page.locator('#sheet');
-  await s.getByRole('button', { name: 'Clear', exact: true }).click();
-  await s.getByRole('button', { name: /^Show \d+$/ }).click();
+  await s.getByRole('button', { name: 'Clear all', exact: true }).click();
+  await s.getByRole('button', { name: /^Show \d+ / }).click();
   await expect(s).toHaveCount(0);
 }
 
@@ -226,7 +226,7 @@ test('a tile opens its list: Filters and the quick chips, the count, rows with n
   await expect(rows(page)).toHaveCount(Math.min(n, 20));
   await expect(status(page)).toHaveText(`${n} ${n === 1 ? 'dinner' : 'dinners'} · best fit first`);
   const chips = page.locator('#app .rcchips > button');
-  await expect(chips).toHaveText(['Filters', '30 min or less', 'Freezes', 'Before training']);
+  await expect(chips).toHaveText(['30 min or less', 'Freezes', 'Before training', '+ Add filter']);
   // Rows: time, calories and protein, with no diet word (your diet already applies).
   for (const t of await rows(page).locator('small.num').allTextContents())
     expect(t).toMatch(/^\d+ min · \d+ kcal · \d+ g protein( · \d+ g carbs)?$/);
@@ -241,19 +241,25 @@ test('a tile opens its list: Filters and the quick chips, the count, rows with n
   await chips.filter({ hasText: '30 min or less' }).click();
   await expect(chips.filter({ hasText: '30 min or less' })).toHaveAttribute('aria-pressed', 'true');
   if (n <= 20) await expect.poll(() => listCount(page)).toBe(quick);
-  await page.getByRole('button', { name: /^Filters/ }).click();
+  await page.getByRole('button', { name: 'Add filter' }).click();
   await expect(page.locator('#sheet').getByRole('heading', { name: 'Filters' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#sheet')).toHaveCount(0);
+  await chips.filter({ hasText: '30 min or less' }).click();
+  await expect.poll(() => listCount(page)).toBe(n);
   // Back: the page as it was, the focus on the tile opened.
   await page.getByRole('button', { name: 'Back to Recipes' }).click();
   await expect(h1(page)).toHaveText('Recipes');
   await expect(tiles(page).nth(1)).toBeFocused();
   await expect(page.getByRole('radio', { name: 'Dinner' })).toHaveAttribute('aria-checked', 'true');
-  // A tile starts its list afresh: no filter from the list before.
+  // A filter on carries over to the next tile's list (Filters, 25 Dec).
   await tiles(page).nth(1).click();
-  await expect(page.locator('#rc-h')).toHaveText(`${n} ${n === 1 ? 'dinner' : 'dinners'} · best fit first`);
-  await expect(chips.filter({ hasText: '30 min or less' })).toHaveAttribute('aria-pressed', 'false');
+  await chips.filter({ hasText: '30 min or less' }).click();
+  await page.getByRole('button', { name: 'Back to Recipes' }).click();
+  await expect(page.getByRole('button', { name: 'Remove 30 min or less' })).toBeVisible();
+  await tiles(page).first().click();
+  await expect(h1(page)).toHaveText('All dinners');
+  await expect(chips.filter({ hasText: '30 min or less' })).toHaveAttribute('aria-pressed', 'true');
   // The phone's Back too.
   await page.goBack();
   await expect(h1(page)).toHaveText('Recipes');
@@ -372,13 +378,12 @@ for (const width of [320, 390])
       await expect(rows(page).first()).toBeVisible();
       await tapsAndWidth(page);
       await page.screenshot({ path: `test-results/recipespage/6-list-${tag}.png`, fullPage: true });
-      // Filters' Ready in, the same control: whole words, two a row at 390 px.
-      await page.getByRole('button', { name: /^Filters/ }).click();
-      const ready = '#sheet .rcsegbox .seg';
-      await expect(page.locator(ready).first()).toBeVisible();
+      // The Filters sheet: whole words, every target 44 px, nothing sideways.
+      await page.getByRole('button', { name: 'Add filter' }).click();
+      await expect(page.locator('#sheet .rfsec').first()).toBeVisible();
       await page.waitForFunction(() => document.getAnimations().every((x) => x.playState !== 'running'));
-      expect(await splitWords(page, `${ready} button`)).toEqual([]);
-      if (width === 390) expect(await columns(page, ready)).toBe(2);
+      expect(await splitWords(page, '#sheet .rfsec .chip')).toEqual([]);
+      await page.screenshot({ path: `test-results/recipespage/8-filters-${tag}.png` });
       await page.keyboard.press('Escape');
       await expect(page.locator('#sheet')).toHaveCount(0);
       await page.goBack();

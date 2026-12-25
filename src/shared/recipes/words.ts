@@ -35,21 +35,39 @@ export const FILTER_WORDS = {
   nutrients: 'Nutrients for your portion',
   atLeast: 'At least',
   atMost: 'At most',
-  equipment: 'Equipment',
   microwaveOnly: 'Microwave only',
   noCook: 'No-cook',
   kettleNote: 'Both allow a kettle; No-cook a blender too.',
-  keeps: 'Keeps',
   diet: 'Diet',
   freezes: 'Freezes',
   packedLunch: 'Packed lunch',
   always: 'Your diet and allergies always apply.',
-  training: 'Training',
   cuisine: 'Cuisine',
   more: 'More…',
   beforeTraining: 'Before training',
   /** Under Before training, and under the list while it is on (research and owner, 23 Dec): facts, no claim. */
   beforeTrainingLine: 'Before training: mostly carbohydrate, low in fat and fibre.',
+  // The Filters sheet's groups and the chips over the list (owner's mockup, 25 Dec).
+  addFilter: 'Add filter',
+  clear: 'Clear',
+  clearAll: 'Clear all',
+  pickAny: 'pick any',
+  mainProtein: 'Main protein',
+  goodFor: 'Good for',
+  ingredients: 'Ingredients',
+  mustHave: 'Must have',
+  leaveOut: 'Leave out',
+  typeIngredient: 'Type an ingredient',
+  add: 'Add',
+  upTo: (n: number): string => `Up to ${n} words.`,
+  oftenLeftOut: 'Often left out',
+  wordsFoot: 'Matches ingredient names, so check labels. Allergies in Settings always apply.',
+  done: 'Done',
+  sort: 'Sort',
+  bestFit: 'Best fit',
+  quickest: 'Quickest',
+  mostProtein: 'Most protein',
+  show: 'Show',
 } as const;
 
 /** The Recipes page, its list and its search (P4; the Recipes page, 25 Dec): the line over the rows, the notes under
@@ -59,7 +77,6 @@ export const LIST_WORDS = {
   search: 'Search recipes',
   // The box's placeholder: the app's own "Search", which fits at 320 px with 200% text (its name stays "Search recipes").
   searchShort: 'Search',
-  filters: (n: number): string => (n ? `Filters · ${n}` : 'Filters'),
   footer: (meal: string): string => `Figures are for your ${meal} portion. Allergens: check each recipe.`,
   footerAsWritten: 'Figures are for one portion as written. Allergens: check each recipe.',
   notKnown: (figure: string): string => `${figure} not known`,
@@ -80,7 +97,6 @@ export const LIST_WORDS = {
   forPortion: (meal: string): string => `For your ${meal} portion`,
   forAsWritten: 'For one portion, as written',
   any: 'Any',
-  show: (n: number): string => `Show ${n}`,
   // The list 20 at a time (owner's mockup, 24 Dec): the next page, and the foot.
   more: (n: number): string => `Show ${n} more`,
   shownOf: (shown: number, matched: number): string => `${shown} of ${matched}`,
@@ -97,7 +113,10 @@ export const LIST_WORDS = {
   other: 'Something different',
   startFrom: 'Or start from',
   start: { ready30: '30 min or less', freezes: 'Freezes', fuel: 'Before training' },
-  bestFit: (n: number, meal: Meal): string => `${n} ${n === 1 ? MEAL_WORDS[meal] : MEAL_PLURAL[meal]} · best fit first`,
+  bestFit: (n: number, meal: Meal, sort: 'fit' | 'quick' | 'protein' = 'fit'): string =>
+    `${n} ${n === 1 ? MEAL_WORDS[meal] : MEAL_PLURAL[meal]} · ${SORT_FIRST[sort]}`,
+  showN: (n: number, meal: Meal): string => `Show ${n} ${n === 1 ? MEAL_WORDS[meal] : MEAL_PLURAL[meal]}`,
+  leaveOutChip: (w: string): string => `No ${w}`,
   count: (n: number): string => `${n} ${n === 1 ? 'recipe' : 'recipes'}`,
   otherMeals: 'Other meals',
   matchIn: (meal: Meal, n: number): string => `${MEAL_NAME[meal]} · ${n} ${n === 1 ? 'match' : 'matches'}`,
@@ -127,6 +146,7 @@ export const MEAL_PLURAL: Record<Meal, string> = {
   dinner: 'dinners',
   snack: 'snacks',
 };
+const SORT_FIRST = { fit: 'best fit first', quick: 'quickest first', protein: 'most protein first' } as const;
 const MEAL_NAME: Record<Meal, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' };
 
 /** Protein to 0.1 g, without a trailing ".0". */

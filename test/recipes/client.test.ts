@@ -8,16 +8,19 @@ import {
   clearedFor,
   cuisineOrder,
   defaultMeal,
+  addWord,
+  appliedChips,
   appliedLine,
   dietChoices,
   dietLine,
   dietMost,
+  dishFilters,
   filterCount,
+  ingredientWord,
   footLine,
   keepList,
   keepOther,
   keptOther,
-  keptCuisines,
   keptList,
   type ListFilters,
   listSwitches,
@@ -26,13 +29,14 @@ import {
   listFrom,
   listTitle,
   listView,
-  filtersOf,
   sameView,
   nextPage,
   noFilters,
   noteRecent,
   parseAnswer,
+  pageFilters,
   pickTiles,
+  READY_CHOICES,
   restoreList,
   rowParts,
   searchBody,
@@ -44,6 +48,8 @@ import {
   startFilters,
 } from '../../src/app/lib/recipes.ts';
 import { loadRecipeStatus } from '../../src/app/lib/recipestatus.ts';
+import { largestNeedsMore } from '../../src/app/lib/largest.ts';
+import { LIST_WORDS } from '../../src/shared/recipes/words.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
 import type { Cuisine } from '../../src/shared/recipes/browse.ts';
 import { useDocs } from '../fixtures.ts';
@@ -62,6 +68,16 @@ const her = (tweak: (c: ReturnType<typeof cfg>) => void = () => {}): void =>
 afterEach(() => {
   vi.unstubAllGlobals();
 });
+/** An answer with every recipe of its page at its largest size (so only the list's narrowing decides). */
+const parseAnswerOk = () => {
+  const a = parseAnswer({
+    rows: [
+      { code: 't-x', name: 'A made-up bowl', meal: 'dinner', minutes: 10, kcal: 500, protein: 30, reason: 'up:max' },
+    ],
+  });
+  if (!a) throw new Error('no answer');
+  return a;
+};
 
 describe('what the search asks for', () => {
   it('your dinner: 35% of the calorie target, salt within its share of 6 g, saturated fat within 10%', () => {
@@ -221,27 +237,6 @@ describe('what the search asks for', () => {
     ]);
     expect(parseAnswer({ rows: [] })?.cuisines).toEqual([]);
   });
-  it('the Filters sheet starts from the cuisines of the list it was opened from, never another list’s', () => {
-    const answer = (cuisines: Cuisine[]) => ({
-      k: 'ok' as const,
-      a: {
-        rows: [],
-        matched: 0,
-        left_out: { diet: 0, allergens: 0, caps: 0, filters: 0 },
-        cuisines,
-        families: [],
-        unopenedFirst: false,
-        order: null,
-        quick: { ready30: 0, freezes: 0, fuel: 0 },
-      },
-      live: true,
-      seen: [],
-    });
-    keepList('dinner-list', answer(['italian', 'british']), 1000);
-    expect(keptCuisines('dinner-list', 1000)).toEqual(['italian', 'british']);
-    expect(keptCuisines('lunch-list', 1000)).toEqual([]);
-    expect(keptCuisines('dinner-list', 1000 + 16 * 60_000)).toEqual([]);
-  });
   it('the meal to start on follows the time of day, among the meals offered', () => {
     expect(defaultMeal(8, ['breakfast', 'lunch', 'dinner', 'snack'])).toBe('breakfast');
     expect(defaultMeal(12, ['breakfast', 'lunch', 'dinner'])).toBe('lunch');
@@ -366,6 +361,7 @@ describe('the Dish row and Show 20 more (24 Dec)', () => {
     unopenedFirst,
     order,
     quick: { ready30: 0, freezes: 0, fuel: 0 },
+    facets: { cuisines: {}, readyIn: {}, proteins: null, good: {} },
   });
   it('a dish family picked goes in the search; it is not one of the Filters, and none is picked to start with', () => {
     her();
@@ -454,6 +450,7 @@ describe('the list kept for Back', () => {
         unopenedFirst: false,
         order: null,
         quick: { ready30: 0, freezes: 0, fuel: 0 },
+        facets: { cuisines: {}, readyIn: {}, proteins: null, good: {} },
       },
       live: true,
       seen: [],
@@ -478,6 +475,7 @@ describe('the list kept for Back', () => {
         unopenedFirst: false,
         order: null,
         quick: { ready30: 0, freezes: 0, fuel: 0 },
+        facets: { cuisines: {}, readyIn: {}, proteins: null, good: {} },
       },
       live: true,
       seen: [],
@@ -618,11 +616,6 @@ describe('the Recipes page: pick first, then the list; search behind the magnifi
     });
     const start = listView(startFilters('dinner', 'freezes'), 'freezes');
     expect(start).toEqual({ meal: 'dinner', family: null, families: [], start: 'freezes' });
-    expect(filtersOf(start)).toEqual({ f: startFilters('dinner', 'freezes'), from: 'freezes' });
-    expect(filtersOf({ meal: 'dinner', family: null, families: ['soup', 'pie'], start: null })).toEqual({
-      f: { ...noFilters('dinner'), families: ['soup', 'pie'] },
-      from: null,
-    });
     // The same list whatever filters are on now (the start chip taken off stays its list).
     expect(sameView(listView({ ...startFilters('dinner', 'freezes'), keeps: [] }, 'freezes'), start)).toBe(true);
     expect(sameView(listView(noFilters('dinner'), null), start)).toBe(false);
@@ -653,11 +646,12 @@ describe('the Recipes page: pick first, then the list; search behind the magnifi
     // Another address (Forward to another list): that one.
     restoreList(curry);
     expect(listFilters()).toEqual({ ...noFilters('dinner'), family: 'curry' }); // Another meal picked on the Recipes page, then Forward to the curry list's address: put back again.
+    // Filters stay with it (Filters, 25 Dec: they carry over between meals, dishes and the search).
     setListFilters({ ...listFilters(), readyIn: 30 });
     setPageMeal('lunch');
-    expect(listFilters()).toEqual(noFilters('lunch'));
+    expect(listFilters()).toEqual({ ...noFilters('lunch'), readyIn: 30 });
     restoreList(curry);
-    expect(listFilters()).toEqual({ ...noFilters('dinner'), family: 'curry' });
+    expect(listFilters()).toEqual({ ...noFilters('dinner'), family: 'curry', readyIn: 30 });
   });
   it('a list’s address for a meal not offered now (snack, eating 3 times a day): put back once, then left alone', () => {
     her((c) => {
@@ -683,6 +677,146 @@ describe('the Recipes page: pick first, then the list; search behind the magnifi
     expect(appliedLine('any', [], [], {}, 'snack', false)).toBe('Sized for your snack');
     // No aim (calories and protein off): as written.
     expect(appliedLine('vegan', [], [], {}, 'dinner', true)).toBe('Vegan · one portion, as written');
+  });
+});
+
+describe('Filters: removable chips, one sheet to add them, a live count (25 Dec)', () => {
+  it('main proteins, must have and leave out words and the sort go in the search; each word or protein is a filter', () => {
+    her();
+    expect(noFilters('dinner')).toMatchObject({ proteins: [], must: [], avoid: [], sort: 'fit' });
+    const f = dinner({
+      proteins: ['chicken', 'lentils'],
+      must: ['rice'],
+      avoid: ['mushroom', 'olives'],
+      sort: 'quick',
+    });
+    expect(searchBody(f, '').filters).toEqual({
+      meal: 'dinner',
+      proteins: ['chicken', 'lentils'],
+      must: ['rice'],
+      avoid: ['mushroom', 'olives'],
+      sort: 'quick',
+    });
+    // Best fit is the order as ranked: not sent, not a filter.
+    expect(searchBody(dinner({ sort: 'fit' }), '').filters).toEqual({ meal: 'dinner' });
+    expect(filterCount(f)).toBe(5);
+    expect(filterCount(dinner({ sort: 'protein' }))).toBe(0);
+    // Clear all: every one of them off, the dish kept.
+    expect(clearedFor({ ...f, family: 'curry' })).toEqual({ ...clearedFilters('dinner'), family: 'curry' });
+  });
+  it('Ready in: 15, 20, 30, 45 or 60 minutes or less, as the Worker takes them', () => {
+    expect(READY_CHOICES).toEqual([15, 20, 30, 45, 60]);
+  });
+  it('an ingredient word: trimmed, lower case, 30 characters at most; five each, each once', () => {
+    expect(ingredientWord('  Sweet   Potato ')).toBe('sweet potato');
+    expect(ingredientWord('')).toBeNull();
+    expect(ingredientWord('   ')).toBeNull();
+    expect(ingredientWord('x'.repeat(31))).toBeNull();
+    expect(ingredientWord('x'.repeat(30))).toBe('x'.repeat(30));
+    expect(ingredientWord('a\u0001b')).toBeNull();
+    expect(addWord(['onion'], 'Onion')).toEqual(['onion']);
+    expect(addWord(['onion'], 'mushroom')).toEqual(['onion', 'mushroom']);
+    expect(addWord(['a', 'b', 'c', 'd', 'e'], 'f')).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(addWord([], '  ')).toEqual([]);
+  });
+  it('the answer’s counts per option: known keys and whole numbers only; none from an older Worker', () => {
+    const a = parseAnswer({
+      rows: [],
+      facets: {
+        cuisines: { indian: 9, thai: 0, martian: 3, italian: -1 },
+        readyIn: { '15': 2, '30': 8, any: 12, '25': 4 },
+        proteins: { lentils: 4, chicken: 'x' },
+        good: { freezes: 5, 'no-cook': 0, budget: 3 },
+      },
+    });
+    expect(a?.facets).toEqual({
+      cuisines: { indian: 9, thai: 0 },
+      readyIn: { '15': 2, '30': 8, any: 12 },
+      proteins: { lentils: 4 },
+      good: { freezes: 5, 'no-cook': 0 },
+    });
+    expect(parseAnswer({ rows: [] })?.facets).toEqual({ cuisines: {}, readyIn: {}, proteins: null, good: {} });
+    expect(parseAnswer({ rows: [], facets: { cuisines: {} } })?.facets.proteins).toBeNull();
+  });
+  it('the chips over the list: each filter on, with the words it shows; × takes off that one only', () => {
+    her();
+    const f = dinner({
+      cuisines: ['indian', 'thai'],
+      readyIn: 30,
+      proteins: ['lentils'],
+      keeps: ['freezes', 'packed-lunch'],
+      equipment: 'no-cook',
+      diet: 'vegan',
+      must: ['rice'],
+      avoid: ['mushroom'],
+      nutrients: [{ key: 'protein', atLeast: 30 }],
+    });
+    const all = appliedChips(f, false);
+    expect(all.map((c) => c.text)).toEqual([
+      'Indian',
+      'Thai',
+      '30 min or less',
+      'Lentils and split peas',
+      'Freezes',
+      'Packed lunch',
+      'No-cook',
+      'Vegan',
+      'Protein at least 30 g',
+      'Rice',
+      'No mushroom',
+    ]);
+    expect(all.find((c) => c.text === 'No mushroom')?.avoid).toBe(true);
+    expect(all.find((c) => c.text === 'Thai')?.off).toEqual({ ...f, cuisines: ['indian'] });
+    expect(all.find((c) => c.text === 'No mushroom')?.off).toEqual({ ...f, avoid: [] });
+    expect(all.find((c) => c.text === '30 min or less')?.off).toEqual({ ...f, readyIn: null });
+    // On the list, the quick chips show 30 min or less, Freezes and Before training themselves.
+    expect(appliedChips(f, true).map((c) => c.text)).not.toContain('30 min or less');
+    expect(appliedChips(f, true).map((c) => c.text)).not.toContain('Freezes');
+    expect(appliedChips(dinner({ readyIn: 15 }), true).map((c) => c.text)).toEqual(['15 min or less']);
+    expect(appliedChips(dinner(), false)).toEqual([]);
+  });
+  it('filters carry over: to a dish’s list, a start chip’s, another meal, and the Recipes page and search ask with them', () => {
+    her();
+    setListFrom(dinner({ cuisines: ['indian'], avoid: ['olives'], family: 'curry' }), null);
+    // Another dish: the dish changes, the filters stay.
+    expect(dishFilters('dinner', { family: 'pasta' }, null)).toEqual(
+      dinner({ cuisines: ['indian'], avoid: ['olives'], family: 'pasta' }),
+    );
+    expect(dishFilters('dinner', { families: ['soup', 'pie'] }, null)).toEqual(
+      dinner({ cuisines: ['indian'], avoid: ['olives'], families: ['soup', 'pie'] }),
+    );
+    // A start chip adds its own.
+    expect(dishFilters('dinner', {}, 'freezes')).toEqual(
+      dinner({ cuisines: ['indian'], avoid: ['olives'], keeps: ['freezes'] }),
+    );
+    // Another meal on the Recipes page: no dish, the filters kept.
+    setPageMeal('lunch');
+    expect(listFilters()).toEqual({ ...noFilters('lunch'), cuisines: ['indian'], avoid: ['olives'] });
+    // The Recipes page asks with them, without the dish.
+    expect(pageFilters()).toEqual({ ...noFilters('lunch'), cuisines: ['indian'], avoid: ['olives'] });
+    setListFrom(dinner({ readyIn: 20, family: 'curry' }), null);
+    expect(pageFilters()).toEqual(dinner({ readyIn: 20 }));
+    expect(pageFilters('snack')).toEqual({ ...noFilters('snack'), readyIn: 20 });
+  });
+  it('the line over the list and the sheet’s button: the order, and the meal’s word for one or more', () => {
+    expect(LIST_WORDS.bestFit(14, 'dinner')).toBe('14 dinners · best fit first');
+    expect(LIST_WORDS.bestFit(14, 'dinner', 'quick')).toBe('14 dinners · quickest first');
+    expect(LIST_WORDS.bestFit(1, 'lunch', 'protein')).toBe('1 lunch · most protein first');
+    expect(LIST_WORDS.showN(8, 'dinner')).toBe('Show 8 dinners');
+    expect(LIST_WORDS.showN(1, 'breakfast')).toBe('Show 1 breakfast');
+    expect(LIST_WORDS.showN(0, 'snack')).toBe('Show 0 snacks');
+  });
+  it('Another snack learns nothing from a list narrowed by a protein, a word or another order', () => {
+    her();
+    for (const f of [
+      dinner({ proteins: ['beef'] }),
+      dinner({ must: ['rice'] }),
+      dinner({ avoid: ['olives'] }),
+      dinner({ sort: 'quick' }),
+    ])
+      expect(largestNeedsMore(searchBody(f, ''), { ...parseAnswerOk(), matched: 45 })).toBe(false);
+    // The plain list does.
+    expect(largestNeedsMore(searchBody(dinner(), ''), { ...parseAnswerOk(), matched: 45 })).toBe(true);
   });
 });
 

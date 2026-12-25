@@ -495,7 +495,7 @@ test('the Recipes page has the meal, not the diet chips; the list its quick chip
     await expect(page.locator('#app').getByRole('button', { name: q, exact: true })).toHaveCount(0);
   await allOf(page, 'Dinner');
   // The meal is not counted as a filter.
-  await expect(page.getByRole('button', { name: 'Filters', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Clear all' })).toHaveCount(0);
   const quick = (name: string) => page.locator('#app .rcchips').getByRole('button', { name, exact: true });
   for (const q of ['30 min or less', 'Freezes', 'Before training'])
     await expect(quick(q)).toHaveAttribute('aria-pressed', 'false');
@@ -505,12 +505,12 @@ test('the Recipes page has the meal, not the diet chips; the list its quick chip
   await page.screenshot({ path: 'test-results/cookbook-7-list.png' });
   // A vegan snack: All snacks, then Vegan in Filters.
   await allOf(page, 'Snack');
-  await page.getByRole('button', { name: /^Filters/ }).click();
+  await page.getByRole('button', { name: 'Add filter' }).click();
   await sheet(page).getByRole('button', { name: 'Vegan', exact: true }).click();
   await sheet(page)
-    .getByRole('button', { name: /^Show \d+$/ })
+    .getByRole('button', { name: /^Show \d+ / })
     .click();
-  await expect(page.getByRole('button', { name: 'Filters · 1' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Clear all' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove Vegan' })).toBeVisible();
   // The high-protein vegan snack, and the made-up pre-training one (listed whichever protein switch is on).
   await expect(rows(page)).toHaveCount(2);
@@ -518,17 +518,16 @@ test('the Recipes page has the meal, not the diet chips; the list its quick chip
   await expect(shrink).toHaveCount(1);
   await expect(rows(page).filter({ hasText: 'Test bowl, before training' })).toHaveCount(1);
   await expect(shrink.locator('small').first()).toHaveText(/^4 min · .* g protein$/);
-  // Dinners, vegan: nothing, and the way out.
-  await allOf(page, 'Dinner');
-  await page.getByRole('button', { name: /^Filters/ }).click();
-  await sheet(page).getByRole('button', { name: 'Vegan', exact: true }).click();
-  await sheet(page)
-    .getByRole('button', { name: /^Show \d+$/ })
-    .click();
-  await expect(page.getByText('No recipes match.')).toBeVisible();
+  // Dinner, still vegan (filters carry over, 25 Dec): the Recipes page says nothing matches, with the chip and Clear
+  // all as the way out.
+  await page.getByRole('button', { name: 'Back to Recipes' }).click();
+  await page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Dinner' }).click();
+  await expect(page.locator('#app .callout').getByText('No recipes match.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove Vegan' })).toBeVisible();
   await page.screenshot({ path: 'test-results/cookbook-7-none.png' });
-  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await page.getByRole('button', { name: 'Clear all' }).click();
   await expect(page.getByRole('button', { name: 'Remove Vegan' })).toHaveCount(0);
+  await allOf(page, 'Dinner');
   await expect(rows(page)).toHaveCount(7);
   // The diet in Settings is untouched.
   await page.goto('/#more/nutrition');
@@ -562,7 +561,7 @@ test('vegetarian in Settings: only Vegan is offered to narrow; the switches in F
   const chips = page.locator('#app .rcchips');
   // Less salt is on in Settings, so the list starts with it; taking it off here leaves Settings as it was.
   await expect(chips.getByRole('button', { name: 'Remove Less salt' })).toBeVisible();
-  await page.getByRole('button', { name: /^Filters/ }).click();
+  await page.getByRole('button', { name: 'Add filter' }).click();
   const s = sheet(page);
   await expect(s.getByRole('radiogroup', { name: 'Meal' })).toHaveCount(0);
   await expect(s.getByRole('button', { name: 'Vegan', exact: true })).toBeVisible();
@@ -570,7 +569,7 @@ test('vegetarian in Settings: only Vegan is offered to narrow; the switches in F
   await expect(s.getByRole('switch', { name: 'Less salt' })).toHaveAttribute('aria-checked', 'true');
   await s.getByRole('switch', { name: 'Less salt' }).click();
   await s.getByRole('switch', { name: 'Lower saturated fat' }).click();
-  await s.getByRole('button', { name: /^Show \d+$/ }).click();
+  await s.getByRole('button', { name: /^Show \d+ / }).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(chips.getByRole('button', { name: 'Remove Lower saturated fat' })).toBeVisible();
   await expect(chips.getByRole('button', { name: 'Remove Less salt' })).toHaveCount(0);

@@ -90,11 +90,11 @@ async function toRecipes(page: Page): Promise<void> {
 }
 const sheet = (page: Page) => page.locator('#sheet');
 async function filters(page: Page, set: (s: ReturnType<typeof sheet>) => Promise<void>): Promise<void> {
-  await page.getByRole('button', { name: /^Filters( · \d+)?$/ }).click();
+  await page.getByRole('button', { name: 'Add filter' }).click();
   const s = sheet(page);
   await expect(s.getByRole('heading', { name: 'Filters' })).toBeVisible();
   await set(s);
-  const show = s.getByRole('button', { name: /^Show \d+$/ });
+  const show = s.getByRole('button', { name: /^Show \d+ / });
   await expect(show).toBeVisible();
   await show.click();
   await expect(sheet(page)).toHaveCount(0);
@@ -194,7 +194,7 @@ test('no book icon until an import is live; then the list sized for your dinner,
   await expect(rows(page)).toHaveCount(DINNERS);
   for (const r of await rows(page).locator('small').first().all()) await expect(r).toHaveText(ROW);
   await expect(page.getByText('Figures are for your dinner portion. Allergens: check each recipe.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Filters', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Clear all' })).toHaveCount(0);
   await tapsAndWidth(page, '#app');
   await shot(page, '2-list');
 
@@ -208,7 +208,7 @@ test('no book icon until an import is live; then the list sized for your dinner,
     await tapsAndWidth(page, '#sheet');
     await shot(page, '3-filters');
   });
-  await expect(page.getByRole('button', { name: 'Filters · 1' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Clear all' })).toBeVisible();
   const chip = page.getByRole('button', { name: 'Remove Protein at least 50 g' });
   await expect(chip).toBeVisible();
   // The list stays on screen until the new answer comes: wait for it.
@@ -219,10 +219,10 @@ test('no book icon until an import is live; then the list sized for your dinner,
   await expect(rows(page)).toHaveCount(DINNERS);
 
   // Cancel leaves the filters as they were.
-  await page.getByRole('button', { name: /^Filters/ }).click();
+  await page.getByRole('button', { name: 'Add filter' }).click();
   await sheet(page).getByRole('radio', { name: '15 min' }).click();
   await sheet(page).getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByRole('button', { name: 'Filters', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Clear all' })).toHaveCount(0);
 
   // Search by name (and since 23 Dec ingredients too: "pouch" is also an ingredient), on its own screen since the
   // Recipes page (25 Dec); nothing matching says so.
@@ -319,11 +319,11 @@ test('a figure not known; the switches and eating times in Settings › Nutritio
   await toRecipes(page);
   await expect(page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio')).toHaveCount(3);
   await pickMeal(page, 'Dinner');
-  await page.getByRole('button', { name: /^Filters/ }).click();
+  await page.getByRole('button', { name: 'Add filter' }).click();
   const s = sheet(page);
   await expect(s.getByRole('switch', { name: 'Less salt' })).toHaveAttribute('aria-checked', 'true');
   await s.getByRole('switch', { name: 'Lower saturated fat' }).click();
-  await s.getByRole('button', { name: /^Show \d+$/ }).click();
+  await s.getByRole('button', { name: /^Show \d+ / }).click();
   await expect(page.getByRole('button', { name: 'Remove Lower saturated fat' })).toBeVisible();
   await page.goto('/#more/nutrition');
   await expect(page.getByRole('switch', { name: 'Lower saturated fat' })).toHaveAttribute('aria-checked', 'false');
@@ -346,8 +346,8 @@ test('320 px with large text, dark: the list, the Filters sheet and Settings ›
   await expect(rows(page).first()).toBeVisible();
   await tapsAndWidth(page, '#app');
   await shot(page, '8-narrow-list');
-  await page.getByRole('button', { name: /^Filters/ }).click();
-  await expect(sheet(page).getByRole('button', { name: /^Show \d+$/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Add filter' }).click();
+  await expect(sheet(page).getByRole('button', { name: /^Show \d+ / })).toBeVisible();
   await tapsAndWidth(page, '#sheet');
   await shot(page, '9-narrow-filters');
   await sheet(page).getByRole('button', { name: 'Cancel' }).click();
@@ -687,11 +687,11 @@ test('320 px with large text, dark: the recipe page, Log it, sheet titles whole,
   };
   await toRecipes(page);
   await pickMeal(page, 'Dinner');
-  await page.getByRole('button', { name: /^Filters/ }).click();
+  await page.getByRole('button', { name: 'Add filter' }).click();
   await titleWhole();
   await shot(page, '20-narrow-filters-title');
   await sheet(page)
-    .getByRole('button', { name: /^Show \d+$/ })
+    .getByRole('button', { name: /^Show \d+ / })
     .click();
   await rows(page).filter({ hasText: 'Test bowl, every unit' }).getByRole('button').click();
   await expect(page.getByRole('heading', { level: 2, name: 'Test bowl, every unit' })).toBeVisible();
@@ -758,13 +758,9 @@ test('Moderate protein: moderate recipes are listed only with it on, and Snack t
   await tapsAndWidth(page, '#app');
   await shot(page, '25-moderate-snack');
 
-  // Dinner: a tile's list starts as Settings has the switches (the Recipes page, 25 Dec); with Moderate protein on in
-  // its Filters, the moderate dinner joins the high-protein ones.
+  // Dinner: the list's switches carry over with the other filters (25 Dec), so the moderate dinner joins the
+  // high-protein ones.
   await meal('Dinner');
-  await expect(page.getByRole('heading', { name: `${DINNERS} dinners · best fit first` })).toBeVisible();
-  await filters(page, async (s) => {
-    await moderate(s).click();
-  });
   await expect(page.getByRole('heading', { name: `${DINNERS + 1} dinners · best fit first` })).toBeVisible();
   await expect(rows(page).filter({ hasText: 'Test bowl, moderate dinner' })).toHaveCount(1);
   await shot(page, '26-moderate-dinners');

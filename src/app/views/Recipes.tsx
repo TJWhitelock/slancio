@@ -3,26 +3,18 @@
 //  * the Recipes page: the meal, one line of what already applies from your settings (with Change), a tile for All and
 //    one for each dish family the meal has for your diet and allergies (biggest first; the small ones folded into
 //    Something different), Or start from (30 min or less, Freezes, Before training: only those with a recipe), and Recent;
-//  * the list (from a tile or a start chip): Filters and the quick chips, then the recipes sized for your portion of the
-//    meal, "25 min · 610 kcal · 38 g protein" (calories off: no kcal), 20 at a time with Show 20 more;
+//  * the list (from a tile or a start chip): the filters on as chips with ×, the quick chips, "+ Add filter" (the Filters
+//    sheet) and Clear all, then the recipes sized for your portion of the meal, "25 min · 610 kcal · 38 g protein"
+//    (calories off: no kcal), 20 at a time with Show 20 more. The filters carry over between the page, its dishes and
+//    the search (Filters, 25 Dec), and the page and the search show their chips too;
 //  * the search (from the magnifier): names and ingredients, the meal on the Recipes page first, then the other meals.
 // Their states: loading, offline (with Try again), nothing matches, diet and allergies leaving out most, and a figure
 // not known. Opened from the Nutrition tab's book icon (food rework PR 3), which shows only once an import is live. A
 // row opens the recipe's page (P5) at the size the list picked.
 import { type ReactNode, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
-import { DIET_NAME } from '../../shared/model/diet.ts';
-import { FOOD_SWITCHES } from '../../shared/model/foodprefs.ts';
-import { CUISINES, FAMILIES, FUEL } from '../../shared/recipes/browse.ts';
-import type { NutrientFilter } from '../../shared/recipes/rules.ts';
+import { FAMILIES, FUEL } from '../../shared/recipes/browse.ts';
 import type { Meal } from '../../shared/recipes/types.ts';
-import {
-  FILTER_WORDS,
-  LINE_MODERATE,
-  LIST_WORDS,
-  MEAL_WORDS,
-  NUTRIENT_WORDS,
-  SWITCH_WORDS,
-} from '../../shared/recipes/words.ts';
+import { FILTER_WORDS, LINE_MODERATE, LIST_WORDS, MEAL_WORDS } from '../../shared/recipes/words.ts';
 import { NavBar } from '../components/NavBar.tsx';
 import { ChevronLeft, ChevronRight, Search } from '../components/icons.tsx';
 import { RadioGrid } from '../components/ui.tsx';
@@ -31,12 +23,13 @@ import { leaveOutNow, switchesNow } from '../lib/foodprefs.ts';
 import { cfg } from '../lib/docs.ts';
 import {
   aimNow,
+  appliedChips,
   appliedLine,
   caloriesOn,
   clearedFor,
   dietLine,
   dietMost,
-  type FilterNutrient,
+  dishFilters,
   filterCount,
   footLine,
   keepList,
@@ -54,6 +47,7 @@ import {
   nextPage,
   noFilters,
   PAGE,
+  pageFilters,
   pickTiles,
   recentCodes,
   recentRows,
@@ -70,7 +64,6 @@ import {
   setPageMeal,
   setSearchWords,
   startChips,
-  startFilters,
 } from '../lib/recipes.ts';
 import { LARGEST_ROWS, largestBy, largestNeedsMore, noteLargest } from '../lib/largest.ts';
 import { fetchRecipe, rememberRecipe, shownRecipe } from '../lib/recipepage.ts';
@@ -86,17 +79,10 @@ let opened: { key: string; top: number } | null = null;
 const noteOpened = (el: Element): void => {
   opened = { key: el.getAttribute('data-opener') ?? '', top: el.getBoundingClientRect().top };
 };
-/** A nutrient filter in words: "Protein at least 30 g", "Calories at most 600 kcal". */
-export function nutrientText(f: NutrientFilter, lower = true): string {
-  const name = NUTRIENT_WORDS[f.key as FilterNutrient] ?? f.key,
-    unit = f.key === 'kcal' ? ' kcal' : ' g',
-    at = f.atLeast !== undefined ? `${FILTER_WORDS.atLeast} ${f.atLeast}` : `${FILTER_WORDS.atMost} ${f.atMost}`;
-  return `${name} ${lower ? at.toLowerCase() : at}${unit}`;
-}
+// --- the filters: the chips over the list, the quick chips, Add filter and Clear all (Filters, 25 Dec) ---------------
 
-// --- the list's filters: Filters, the quick chips and the filters on, in one place (a new design for them is to come)
-
-/** The quick chips beside Filters (UX review, 23 Dec; fewer since the Recipes page, 25 Dec): each on and off in one tap. */
+/** The quick chips (UX review, 23 Dec; fewer since the Recipes page, 25 Dec): each on and off in one tap, in step with
+ *  the Filters sheet. */
 interface Quick {
   key: string;
   text: string;
@@ -134,72 +120,54 @@ function quickOf(f: ListFilters, fuel = fuelLive()): Quick[] {
       : []),
   ];
 }
-/** Each other filter on, as a chip that takes it off: the ones the quick chips don't show, and the list's switches. */
-function chipsOf(f: ListFilters): { key: string; text: string; off: ListFilters }[] {
-  const out: { key: string; text: string; off: ListFilters }[] = [];
-  if (f.readyIn && f.readyIn !== QUICK_READY)
-    out.push({ key: 'ready', text: `${FILTER_WORDS.readyIn} ${f.readyIn} min`, off: { ...f, readyIn: null } });
-  if (f.diet) out.push({ key: 'diet', text: DIET_NAME[f.diet], off: { ...f, diet: null } });
-  for (const n of f.nutrients)
-    out.push({
-      key: `n-${n.key}`,
-      text: nutrientText(n),
-      off: { ...f, nutrients: f.nutrients.filter((x) => x !== n) },
-    });
-  for (const c of f.cuisines)
-    out.push({ key: `c-${c}`, text: CUISINES[c], off: { ...f, cuisines: f.cuisines.filter((x) => x !== c) } });
-  if (f.equipment)
-    out.push({
-      key: 'eq',
-      text: f.equipment === 'no-cook' ? FILTER_WORDS.noCook : FILTER_WORDS.microwaveOnly,
-      off: { ...f, equipment: null },
-    });
-  if (f.keeps.includes('packed-lunch'))
-    out.push({
-      key: 'k-packed-lunch',
-      text: FILTER_WORDS.packedLunch,
-      off: { ...f, keeps: f.keeps.filter((x) => x !== 'packed-lunch') },
-    });
-  const sw = listSwitches(f);
-  for (const k of FOOD_SWITCHES)
-    if (sw[k]) out.push({ key: `s-${k}`, text: SWITCH_WORDS[k].label, off: { ...f, sw: { ...f.sw, [k]: false } } });
-  return out;
-}
-function FilterRow({ f }: { f: ListFilters }): ReactNode {
+/** The filters on, each a chip with × that takes it off (a leave-out word as "No mushroom"), the quick chips on the
+ *  list, "+ Add filter" (the Filters sheet), and Clear all while anything is on. */
+function FilterRow({ f, quick }: { f: ListFilters; quick: boolean }): ReactNode {
+  const chips = appliedChips(f, quick),
+    on = chips.length > 0 || filterCount(f) > 0;
   return (
-    <div className="chips tap rcchips">
-      <button
-        type="button"
-        className="chip"
-        aria-haspopup="dialog"
-        data-opener="rfilters"
-        onClick={() => openSheet({ k: 'recipeFilters' })}
-      >
-        {LIST_WORDS.filters(filterCount(f))}
-      </button>
-      {quickOf(f).map((c) => (
+    <div className="rcfilters">
+      <div className="chips tap rcchips">
+        {chips.map((c) => (
+          <button
+            type="button"
+            key={c.key}
+            className={`chip on rcapplied-chip${c.avoid ? ' rfavoid' : ''}`}
+            aria-label={`Remove ${c.text}`}
+            onClick={() => setListFilters(c.off)}
+          >
+            {c.text} <span aria-hidden="true">×</span>
+          </button>
+        ))}
+        {quick
+          ? quickOf(f).map((c) => (
+              <button
+                type="button"
+                key={c.key}
+                className={`chip${c.on ? ' on' : ''}`}
+                aria-pressed={c.on}
+                onClick={() => setListFilters(c.flip())}
+              >
+                {c.text}
+                {c.on ? <span aria-hidden="true"> ×</span> : null}
+              </button>
+            ))
+          : null}
         <button
           type="button"
-          key={c.key}
-          className={`chip${c.on ? ' on' : ''}`}
-          aria-pressed={c.on}
-          onClick={() => setListFilters(c.flip())}
+          className="chip rcadd"
+          aria-haspopup="dialog"
+          data-opener="rfilters"
+          onClick={() => openSheet({ k: 'recipeFilters' })}
         >
-          {c.text}
-          {c.on ? <span aria-hidden="true"> ×</span> : null}
+          + {FILTER_WORDS.addFilter}
         </button>
-      ))}
-      {chipsOf(f).map((c) => (
-        <button
-          type="button"
-          key={c.key}
-          className="chip"
-          aria-label={`Remove ${c.text}`}
-          onClick={() => setListFilters(c.off)}
-        >
-          {c.text} <span aria-hidden="true">×</span>
+      </div>
+      {on ? (
+        <button type="button" className="textbtn rcclearall" onClick={() => setListFilters(clearedFor(f))}>
+          {FILTER_WORDS.clearAll}
         </button>
-      ))}
+      ) : null}
     </div>
   );
 }
@@ -464,8 +432,10 @@ function openList(f: ListFilters, from: Parameters<typeof setListFrom>[1]): void
 
 export function RecipesPage(): ReactNode {
   const meal = pageMeal(),
-    // Only the meal: diet, allergies and the switches as Settings has them (and so a plain list, for Another snack).
-    body = searchBody(noFilters(meal), ''),
+    // The meal, with the filters on (Filters, 25 Dec: they carry over) and no dish; with none on, a plain list (for
+    // Another snack).
+    f = pageFilters(meal),
+    body = searchBody(f, ''),
     key = JSON.stringify(body),
     l = useList(key, true),
     // Only the answer for this meal: the last meal's tiles go as soon as another is picked, so none is tapped by
@@ -542,6 +512,7 @@ export function RecipesPage(): ReactNode {
           {LIST_WORDS.change}
         </button>
       </p>
+      {appliedChips(f, false).length || filterCount(f) ? <FilterRow f={f} quick={false} /> : null}
       <p className="sr" role="status">
         {a ? LIST_WORDS.count(a.matched) : l.busy ? LIST_WORDS.loading : ''}
       </p>
@@ -569,7 +540,7 @@ export function RecipesPage(): ReactNode {
                     opener="rt-all"
                     name={LIST_WORDS.allOf(meal)}
                     n={tiles.all}
-                    onOpen={() => openList(noFilters(meal), null)}
+                    onOpen={() => openList(dishFilters(meal, {}, null), null)}
                   />
                 </li>
                 {tiles.tiles.map((t) => (
@@ -578,7 +549,7 @@ export function RecipesPage(): ReactNode {
                       opener={`rt-${t.family}`}
                       name={FAMILIES[t.family].name}
                       n={t.n}
-                      onOpen={() => openList({ ...noFilters(meal), family: t.family }, null)}
+                      onOpen={() => openList(dishFilters(meal, { family: t.family }, null), null)}
                     />
                   </li>
                 ))}
@@ -588,7 +559,7 @@ export function RecipesPage(): ReactNode {
                       opener="rt-other"
                       name={LIST_WORDS.other}
                       n={tiles.other.n}
-                      onOpen={() => openList({ ...noFilters(meal), families: tiles.other?.families ?? [] }, null)}
+                      onOpen={() => openList(dishFilters(meal, { families: tiles.other?.families ?? [] }, null), null)}
                     />
                   </li>
                 ) : null}
@@ -611,7 +582,7 @@ export function RecipesPage(): ReactNode {
                     key={c.key}
                     className="chip"
                     data-opener={`rs-${c.key}`}
-                    onClick={() => openList(startFilters(meal, c.key), c.key)}
+                    onClick={() => openList(dishFilters(meal, {}, c.key), c.key)}
                   >
                     {c.text}
                   </button>
@@ -683,15 +654,15 @@ export function RecipeListPage(): ReactNode {
   return (
     <>
       <NavBar title={listTitle(f, listFrom())} />
-      <FilterRow f={f} />
+      <FilterRow f={f} quick />
       <p className="sr" role="status">
-        {statusOf(l, (x) => LIST_WORDS.bestFit(x.matched, meal))}
+        {statusOf(l, (x) => LIST_WORDS.bestFit(x.matched, meal, f.sort))}
       </p>
       {l.res?.k === 'ok' && l.res.live && a ? (
         a.rows.length ? (
           <section className="sgroup" aria-labelledby="rc-h">
             <h2 className="over" id="rc-h">
-              {LIST_WORDS.bestFit(a.matched, meal)}
+              {LIST_WORDS.bestFit(a.matched, meal, f.sort)}
             </h2>
             <Rows l={l} a={a} body={body} sw={f.sw} />
           </section>
@@ -721,12 +692,14 @@ export function RecipeSearchPage(): ReactNode {
   const meal = pageMeal(),
     [text, setText] = useState(searchWords()),
     q = searchWords().trim(),
-    body = searchBody(noFilters(meal), q),
+    // The filters on apply here too (Filters, 25 Dec), with no dish.
+    pf = pageFilters(meal),
+    body = searchBody(pf, q),
     l = useList(q ? JSON.stringify(body) : null),
     // Only the answer for the words in the box: old results never stand for new words.
     a = l.current && l.res?.k === 'ok' ? l.res.a : null,
     others = mealsNow().filter((m) => m !== meal),
-    otherKey = q ? JSON.stringify([q, others.map((m) => searchBody(noFilters(m), q))]) : '',
+    otherKey = q ? JSON.stringify([q, others.map((m) => searchBody(pageFilters(m), q))]) : '',
     // The other meals' rows, with the words they were found for.
     [other, setOther] = useState<{ key: string; rows: ListRow[] } | null>(() => {
       const k = keptOther(otherKey);
@@ -754,7 +727,7 @@ export function RecipeSearchPage(): ReactNode {
     const stop = new AbortController();
     const t = setTimeout(async () => {
       const got = await Promise.all(
-        others.map((m) => searchRecipes(searchBody(noFilters(m), q), stop.signal, { offset: 0, limit: OTHER_ROWS })),
+        others.map((m) => searchRecipes(searchBody(pageFilters(m), q), stop.signal, { offset: 0, limit: OTHER_ROWS })),
       );
       if (stop.signal.aborted) return;
       const rows = got.flatMap((r) => (r.k === 'ok' ? r.a.rows : []));
@@ -807,6 +780,7 @@ export function RecipeSearchPage(): ReactNode {
           />
         </div>
       </header>
+      <FilterRow f={pf} quick={false} />
       <p className="sr" role="status">
         {!q
           ? ''
