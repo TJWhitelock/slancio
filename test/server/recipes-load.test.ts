@@ -1,7 +1,8 @@
 // The recipe search at the kitchen's planned size (1,000 recipes; 1,200 is the import's most): made-up recipes in bulk
-// (test/recipes/loadgen.ts) through the real import job into the test database, then six dinner searches the app
+// (test/recipes/loadgen.ts) through the real import job into the test database, then the dinner searches the app
 // makes (dinner is the largest list; the search always takes one meal): the plain list, Moderate protein, two
-// nutrient filters, Lower saturated fat with words, four cuisines picked, and the second page with 50 opened codes.
+// nutrient filters, Lower saturated fat with words, four cuisines picked, one protein with a leave-out word, ten
+// things to cook with, and the second page with 50 opened codes.
 // Each is measured warm (after 40 runs, so no cold start; the median of 31): this process's CPU time
 // (process.cpuUsage, so other tests running at once don't count; it includes garbage collection and building the
 // request and reading the answer, so it errs on the high side) less the database's and this test's own bookkeeping,
@@ -144,6 +145,31 @@ const CASES: [string, Record<string, unknown>][] = [
       allergens: [],
       aim: { by: 'kcal', value: 700 },
       filters: { meal: 'dinner', proteins: ['chicken'], avoid: ['herb'], sort: 'protein' },
+    },
+  ],
+  [
+    // Cook with (25 Dec): ten things you have, each dinner's shop names (in its search row) counted against them, the
+    // most of yours first.
+    'dinner, cook with 10',
+    {
+      diet: 'any',
+      allergens: [],
+      aim: { by: 'kcal', value: 700 },
+      filters: {
+        meal: 'dinner',
+        cookWith: [
+          'food M meat',
+          'food F grain',
+          'food G beans',
+          'food H pepper',
+          'food M mince',
+          'food A wrap',
+          'food H greens',
+          'food A pouch',
+          'food A sauce',
+          'food E eggs',
+        ],
+      },
     },
   ],
   [

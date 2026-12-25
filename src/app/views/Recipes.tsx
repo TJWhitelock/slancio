@@ -2,7 +2,8 @@
 // then the list; search behind the magnifier). Three screens, each an entry of its own so Back walks them:
 //  * the Recipes page: the meal, one line of what already applies from your settings (with Change), a tile for All and
 //    one for each dish family the meal has for your diet and allergies (biggest first; the small ones folded into
-//    Something different), Or start from (30 min or less, Freezes, Before training: only those with a recipe), and Recent;
+//    Something different), Or start from (30 min or less, Freezes, Before training: only those with a recipe; and Cook
+//    with what I have, a sheet of things you have now, once the live import has its shop names), and Recent;
 //  * the list (from a tile or a start chip): the filters on as chips with ×, the quick chips, "+ Add filter" (the Filters
 //    sheet) and Clear all, then the recipes sized for your portion of the meal, "25 min · 610 kcal · 38 g protein"
 //    (calories off: no kcal), 20 at a time with Show 20 more. The filters carry over between the page, its dishes and
@@ -55,6 +56,8 @@ import {
   type SearchBody,
   type SearchOk,
   type SearchResult,
+  keptIngredients,
+  loadIngredients,
   searchBody,
   searchRecipes,
   searchWords,
@@ -153,7 +156,10 @@ function FilterRow({ f, quick }: { f: ListFilters; quick: boolean }): ReactNode 
               setListFilters(c.off);
             }}
           >
-            {c.text} <span aria-hidden="true">×</span>
+            {/* The × never on a line of its own (a long Cook with chip wraps). */}
+            {c.text}
+            {'\u00a0'}
+            <span aria-hidden="true">×</span>
           </button>
         ))}
         {quick
@@ -395,6 +401,7 @@ function RecipeRow({ r, sw, prefix, name }: { r: ListRow; sw: ListFilters['sw'];
           </small>
           {r.over_moderate ? <small>{LINE_MODERATE}</small> : null}
           {r.fuel ? <small>{FUEL[r.fuel].name}</small> : null}
+          {r.cook ? <small className="rccook">{LIST_WORDS.uses(r.cook.uses, r.cook.more)}</small> : null}
         </span>
         <ChevronRight />
       </button>
@@ -446,6 +453,10 @@ function statusOf(l: Listed, count: (a: SearchOk['a']) => string): string {
 
 /** The meal the Recipes page is on (the list's, picked by the time of day the first time), among the meals offered. */
 const pageMeal = (): Meal => searchBody(listFilters(), '').filters.meal;
+/** Cook with what I have: the meal's list (All, no start chip) with the things picked, the other filters on kept. */
+export function openCookList(meal: Meal, cookWith: string[]): void {
+  openList({ ...dishFilters(meal, {}, null), cookWith: [...cookWith] }, null);
+}
 /** Opens the list for a tile or a start chip, from the start. */
 function openList(f: ListFilters, from: Parameters<typeof setListFrom>[1]): void {
   // A list opened afresh starts at its top, not at a recipe opened from it before.
@@ -497,7 +508,19 @@ export function RecipesPage(): ReactNode {
   const prefs = answersNow(cfg()),
     most = dietMost(a),
     tiles = a ? pickTiles(a.families, a.matched) : null,
-    starts = a ? startChips(a.quick) : [];
+    starts = a ? startChips(a.quick) : [],
+    // Cook with what I have: once the live import's shop names are here (asked once a visit), and the meal has a recipe.
+    [cookOn, setCookOn] = useState(() => !!keptIngredients()?.length),
+    cook = cookOn && !!a?.matched;
+  useEffect(() => {
+    let live = true;
+    void loadIngredients().then((x) => {
+      if (live) setCookOn(!!x?.length);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   return (
     <>
       <NavBar
@@ -596,7 +619,7 @@ export function RecipesPage(): ReactNode {
               <p>{LIST_WORDS.none}</p>
             </div>
           )}
-          {starts.length ? (
+          {starts.length || cook ? (
             <section className="sgroup" aria-labelledby="rc-start">
               <h2 className="over" id="rc-start">
                 {LIST_WORDS.startFrom}
@@ -613,6 +636,17 @@ export function RecipesPage(): ReactNode {
                     {c.text}
                   </button>
                 ))}
+                {cook ? (
+                  <button
+                    type="button"
+                    className="chip"
+                    data-opener="rs-cook"
+                    aria-haspopup="dialog"
+                    onClick={() => openSheet({ k: 'recipeCook', meal })}
+                  >
+                    {LIST_WORDS.cookStart}
+                  </button>
+                ) : null}
               </div>
             </section>
           ) : null}
@@ -676,19 +710,21 @@ export function RecipeListPage(): ReactNode {
     body = searchBody(f, ''),
     meal = body.filters.meal,
     l = useList(JSON.stringify(body)),
-    a = l.res?.k === 'ok' ? l.res.a : null;
+    a = l.res?.k === 'ok' ? l.res.a : null,
+    // With Cook with on and no other sort picked, the most of yours first.
+    order = body.filters.cookWith && f.sort === 'fit' ? 'mine' : f.sort;
   return (
     <>
       <NavBar title={listTitle(f, listFrom())} />
       <FilterRow f={f} quick />
       <p className="sr" role="status">
-        {statusOf(l, (x) => LIST_WORDS.bestFit(x.matched, meal, f.sort))}
+        {statusOf(l, (x) => LIST_WORDS.bestFit(x.matched, meal, order))}
       </p>
       {l.res?.k === 'ok' && l.res.live && a ? (
         a.rows.length ? (
           <section className="sgroup" aria-labelledby="rc-h">
             <h2 className="over" id="rc-h">
-              {LIST_WORDS.bestFit(a.matched, meal, f.sort)}
+              {LIST_WORDS.bestFit(a.matched, meal, order)}
             </h2>
             <Rows l={l} a={a} body={body} sw={f.sw} />
           </section>

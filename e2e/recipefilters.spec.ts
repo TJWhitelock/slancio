@@ -1,6 +1,6 @@
 // Filters (owner's mockup, 25 Dec 2026): the filters on as chips over the list, each with × to take it off (a leave-out
 // word as "No beans"), "+ Add filter" and Clear all; the Filters sheet's groups with a count on each option (everything
-// else applied) and an option with none dimmed; Ingredients (must have, leave out) as a step; Sort; a live "Show N
+// else applied) and an option with none dimmed; Ingredients (Cook with, leave out) as a step; Sort; a live "Show N
 // dinners". The filters carry over between the Recipes page, its dishes and the search. The made-up export (tool 15,
 // test/recipes/export) goes through the real import script into the local server's throwaway database; the search is
 // the real Worker's. The clock is pinned (a Wednesday at 18:10: dinner). Made-up people and recipes only.
@@ -210,7 +210,7 @@ test('cuisines: pick several, each option counted with the rest applied, none di
   await page.context().close();
 });
 
-test('ingredients: a leave-out word drops every recipe with it; must have keeps only those with it; often left out with a tap', async ({
+test('ingredients: a leave-out word drops every recipe with it; Cook with keeps only those using it; often left out with a tap', async ({
   browser,
   baseURL,
 }) => {
@@ -247,14 +247,15 @@ test('ingredients: a leave-out word drops every recipe with it; must have keeps 
   await page.screenshot({ path: 'test-results/recipefilters/3-leave-out-390-light.png' });
   await sheet(page).getByRole('button', { name: 'Done' }).click();
   await expect(sheet(page).getByRole('button', { name: 'Remove No beans' })).toBeVisible();
-  // Must have "grain": four dinners have it, two of them without beans.
+  // Cook with "food F grain": four dinners use it, two of them without beans.
   await sheet(page)
-    .getByRole('button', { name: /Must have/ })
+    .getByRole('button', { name: /^Cook with/ })
     .click();
-  await sheet(page).getByRole('textbox', { name: 'Must have' }).fill('grain');
-  await sheet(page).getByRole('button', { name: 'Add', exact: true }).click();
+  await sheet(page).getByRole('textbox', { name: 'Cook with' }).fill('grain');
+  await sheet(page).getByRole('button', { name: 'Food F grain' }).click();
   await expect(show(page)).toHaveText('Show 2 dinners');
   await sheet(page).getByRole('button', { name: 'Done' }).click();
+  await expect(sheet(page).getByRole('button', { name: 'Cook with 1', exact: true })).toBeVisible();
   await showList(page);
   await expect
     .poll(() => names(page))
@@ -264,7 +265,7 @@ test('ingredients: a leave-out word drops every recipe with it; must have keeps 
     ]);
   const chips = app(page).locator('.rcchips');
   await expect(chips.getByRole('button', { name: 'Remove No beans' })).toHaveClass(/rfavoid/);
-  await expect(chips.getByRole('button', { name: 'Remove Grain' })).toBeVisible();
+  await expect(chips.getByRole('button', { name: 'Remove Cook with: food F grain' })).toBeVisible();
   // Its × gives the beans back.
   await chips.getByRole('button', { name: 'Remove No beans' }).click();
   await expect(rows(page)).toHaveCount(4);
@@ -600,7 +601,7 @@ test('focus goes on, never to nothing: after a chip’s ×, a group’s Clear, a
   await page.context().close();
 });
 
-test('a word typed and not yet added is kept: added on Done, and on Show', async ({ browser, baseURL }) => {
+test('a leave-out word typed and not yet added is kept: added on Done, and on Show', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   await importRecipes(baseURL);
   const page = await open(browser, baseURL, { user: 'filtjjj@example.com' });
@@ -613,12 +614,12 @@ test('a word typed and not yet added is kept: added on Done, and on Show', async
   await sheet(page).getByRole('button', { name: 'Done' }).click();
   await expect(sheet(page).getByRole('button', { name: 'Remove No beans' })).toBeVisible();
   await sheet(page)
-    .getByRole('button', { name: /Must have/ })
+    .getByRole('button', { name: /Leave out/ })
     .click();
-  await sheet(page).getByRole('textbox', { name: 'Must have' }).fill('grain');
+  await sheet(page).getByRole('textbox', { name: 'Leave out' }).fill('mince');
   await show(page).click();
   await expect(sheet(page)).toHaveCount(0);
-  await expect(app(page).getByRole('button', { name: 'Remove Grain' })).toBeVisible();
+  await expect(app(page).getByRole('button', { name: 'Remove No mince' })).toBeVisible();
   await expect(app(page).getByRole('button', { name: 'Remove No beans' })).toBeVisible();
   await expect(rows(page)).toHaveCount(2);
   await page.context().close();

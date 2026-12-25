@@ -48,7 +48,7 @@ The import refuses the whole file on any problem, and then writes nothing. It re
   a family that isn't one of its meal's, a snack band on anything but a `pre-training` snack, a `pre-training` snack
   with no band, or the meal band (`meal-3-4h`) on a snack;
 - a code over 16 characters, one that fails the app's id rule, one used twice, or one that is a Worker route name
-  (`status`, `search`);
+  (`status`, `search`, `ingredients`);
 - `<` or `>`, or a control character, in any text;
 - equipment outside the app's six (the kitchen's `['none']` is stored as `[]`);
 - an allergen outside the app's 14 (`src/shared/model/prefs.ts`);

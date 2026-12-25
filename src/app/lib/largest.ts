@@ -70,7 +70,7 @@ function plainList(body: SearchBody): boolean {
     f.family ||
     f.families?.length ||
     f.proteins?.length ||
-    f.must?.length ||
+    f.cookWith?.length ||
     f.avoid?.length ||
     (f.sort && f.sort !== 'fit')
   )

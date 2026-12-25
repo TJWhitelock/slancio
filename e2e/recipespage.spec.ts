@@ -191,9 +191,9 @@ test('the page: the meal, what applies with Change, All then each dish biggest f
   expect(fams.reduce((t, [, n]) => t + n, 0) + last[1]).toBe(all);
   // The count is read with its word.
   await expect(tiles(page).first()).toHaveAccessibleName(`All dinners ${all} recipes`);
-  // Or start from: only chips with a recipe (no bowl of these freezes).
+  // Or start from: only chips with a recipe (no bowl of these freezes), then Cook with what I have (Cook with, 25 Dec).
   const starts = page.locator('#app .rcstarts .chip');
-  await expect(starts).toHaveText(['30 min or less', 'Before training']);
+  await expect(starts).toHaveText(['30 min or less', 'Before training', 'Cook with what I have']);
   await page.screenshot({ path: 'test-results/recipespage/1-pick-390-light.png', fullPage: true });
   // Another meal: its own tiles.
   await page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Lunch' }).click();

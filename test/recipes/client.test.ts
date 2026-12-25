@@ -45,7 +45,15 @@ import {
   setListFrom,
   setPageMeal,
   startChips,
+  addCook,
+  type Ingredient,
+  keptIngredients,
+  loadIngredients,
+  _resetIngredientsForTest,
+  SUGGEST_MAX,
+  suggestIngredients,
 } from '../../src/app/lib/recipes.ts';
+import { COOK_WITH_MAX } from '../../src/shared/recipes/cookwith.ts';
 import { loadRecipeStatus } from '../../src/app/lib/recipestatus.ts';
 import { largestNeedsMore } from '../../src/app/lib/largest.ts';
 import { LIST_WORDS } from '../../src/shared/recipes/words.ts';
@@ -282,6 +290,7 @@ describe('the answer and its words', () => {
     diet: null,
     fuel: null,
     carbs: null,
+    cook: null,
     ...r,
   });
   it('anything it doesn’t expect is dropped', () => {
@@ -716,20 +725,21 @@ describe('the Recipes page: pick first, then the list; search behind the magnifi
 });
 
 describe('Filters: removable chips, one sheet to add them, a live count (25 Dec)', () => {
-  it('main proteins, must have and leave out words and the sort go in the search; each word or protein is a filter', () => {
+  it('main proteins, leave out words, Cook with and the sort go in the search; Cook with is one filter however many', () => {
     her();
-    expect(noFilters('dinner')).toMatchObject({ proteins: [], must: [], avoid: [], sort: 'fit' });
+    expect(noFilters('dinner')).toMatchObject({ proteins: [], cookWith: [], avoid: [], sort: 'fit' });
+    expect('must' in noFilters('dinner')).toBe(false);
     const f = dinner({
       proteins: ['chicken', 'lentils'],
-      must: ['rice'],
+      cookWith: ['chickpeas', 'baby spinach'],
       avoid: ['mushroom', 'olives'],
       sort: 'quick',
     });
     expect(searchBody(f, '').filters).toEqual({
       meal: 'dinner',
       proteins: ['chicken', 'lentils'],
-      must: ['rice'],
       avoid: ['mushroom', 'olives'],
+      cookWith: ['chickpeas', 'baby spinach'],
       sort: 'quick',
     });
     // Best fit is the order as ranked: not sent, not a filter.
@@ -782,12 +792,13 @@ describe('Filters: removable chips, one sheet to add them, a live count (25 Dec)
       keeps: ['freezes', 'packed-lunch'],
       equipment: 'no-cook',
       diet: 'vegan',
-      must: ['rice'],
+      cookWith: ['chickpeas', 'baby spinach', 'basmati rice'],
       avoid: ['mushroom'],
       nutrients: [{ key: 'protein', atLeast: 30 }],
     });
     const all = appliedChips(f, false);
     expect(all.map((c) => c.text)).toEqual([
+      'Cook with: chickpeas, baby spinach +1',
       'Indian',
       'Thai',
       '30 min or less',
@@ -797,8 +808,15 @@ describe('Filters: removable chips, one sheet to add them, a live count (25 Dec)
       'No-cook',
       'Vegan',
       'Protein at least 30 g',
-      'Rice',
       'No mushroom',
+    ]);
+    // One chip for Cook with, whatever how many: its × takes them all off.
+    expect(all[0]?.off).toEqual({ ...f, cookWith: [] });
+    expect(appliedChips(dinner({ cookWith: ['chickpeas'] }), true).map((c) => c.text)).toEqual([
+      'Cook with: chickpeas',
+    ]);
+    expect(appliedChips(dinner({ cookWith: ['chickpeas', 'eggs'] }), true).map((c) => c.text)).toEqual([
+      'Cook with: chickpeas, eggs',
     ]);
     expect(all.find((c) => c.text === 'No mushroom')?.avoid).toBe(true);
     expect(all.find((c) => c.text === 'Thai')?.off).toEqual({ ...f, cuisines: ['indian'] });
@@ -850,6 +868,7 @@ describe('Filters: removable chips, one sheet to add them, a live count (25 Dec)
     expect(LIST_WORDS.bestFit(14, 'dinner')).toBe('14 dinners · best fit first');
     expect(LIST_WORDS.bestFit(14, 'dinner', 'quick')).toBe('14 dinners · quickest first');
     expect(LIST_WORDS.bestFit(1, 'lunch', 'protein')).toBe('1 lunch · most protein first');
+    expect(LIST_WORDS.bestFit(5, 'dinner', 'mine')).toBe('5 dinners · most of yours first');
     expect(LIST_WORDS.showN(8, 'dinner')).toBe('Show 8 dinners');
     expect(LIST_WORDS.showN(1, 'breakfast')).toBe('Show 1 breakfast');
     expect(LIST_WORDS.showN(0, 'snack')).toBe('Show 0 snacks');
@@ -861,13 +880,119 @@ describe('Filters: removable chips, one sheet to add them, a live count (25 Dec)
     her();
     for (const f of [
       dinner({ proteins: ['beef'] }),
-      dinner({ must: ['rice'] }),
+      dinner({ cookWith: ['basmati rice'] }),
       dinner({ avoid: ['olives'] }),
       dinner({ sort: 'quick' }),
     ])
       expect(largestNeedsMore(searchBody(f, ''), { ...parseAnswerOk(), matched: 45 })).toBe(false);
     // The plain list does.
     expect(largestNeedsMore(searchBody(dinner(), ''), { ...parseAnswerOk(), matched: 45 })).toBe(true);
+  });
+});
+
+describe('Cook with: what you have now, from the kitchen’s shop names (25 Dec)', () => {
+  const LIST: Ingredient[] = [
+    { shop: 'baby spinach', aisle: 'veg' },
+    { shop: 'basmati rice', aisle: 'cupboard' },
+    { shop: 'brown basmati rice', aisle: 'cupboard' },
+    { shop: 'pouch rice', aisle: 'cupboard' },
+    { shop: 'rice noodles', aisle: 'cupboard' },
+    { shop: 'tinned chickpeas', aisle: 'cupboard' },
+    { shop: 'Dijon mustard', aisle: 'cupboard' },
+    { shop: 'spring onions (salad onions)', aisle: 'veg' },
+    { shop: 'liquorice', aisle: 'cupboard' },
+  ];
+  it('typing offers the names with it in them: starting with it first, then a word starting with it, then the rest', () => {
+    expect(suggestIngredients(LIST, 'rice', []).map((x) => x.shop)).toEqual([
+      'rice noodles',
+      'basmati rice',
+      'brown basmati rice',
+      'pouch rice',
+      'liquorice',
+    ]);
+    expect(suggestIngredients(LIST, '  SPIN ', []).map((x) => x.shop)).toEqual(['baby spinach']);
+    expect(suggestIngredients(LIST, 'dijon', []).map((x) => x.shop)).toEqual(['Dijon mustard']);
+    expect(suggestIngredients(LIST, 'salad', []).map((x) => x.shop)).toEqual(['spring onions (salad onions)']);
+    // A word inside brackets starts a word too: ahead of the same letters inside a word.
+    expect(
+      suggestIngredients([{ shop: 'presalad mix', aisle: 'veg' }, ...LIST], 'salad', []).map((x) => x.shop),
+    ).toEqual(['spring onions (salad onions)', 'presalad mix']);
+    expect(suggestIngredients(LIST, 'basmati  rice', []).map((x) => x.shop)).toEqual([
+      'basmati rice',
+      'brown basmati rice',
+    ]);
+    // Picked already (any case): not offered again. Nothing typed, or nothing with it: nothing offered.
+    expect(suggestIngredients(LIST, 'rice', ['Basmati Rice', 'pouch rice']).map((x) => x.shop)).toEqual([
+      'rice noodles',
+      'brown basmati rice',
+      'liquorice',
+    ]);
+    expect(suggestIngredients(LIST, '', [])).toEqual([]);
+    expect(suggestIngredients(LIST, 'quinoa', [])).toEqual([]);
+    // At most SUGGEST_MAX rows, and characters that mean something in a pattern are just letters.
+    expect(suggestIngredients(LIST, 'i', [])).toHaveLength(SUGGEST_MAX);
+    expect(suggestIngredients(LIST, '(', []).map((x) => x.shop)).toEqual(['spring onions (salad onions)']);
+    expect(suggestIngredients(LIST, '.*', [])).toEqual([]);
+  });
+  it('picked: each once whatever its case, at most 10', () => {
+    expect(addCook(['chickpeas'], 'Chickpeas')).toEqual(['chickpeas']);
+    expect(addCook(['chickpeas'], 'eggs')).toEqual(['chickpeas', 'eggs']);
+    const ten = Array.from({ length: COOK_WITH_MAX }, (_, i) => `food ${i}`);
+    expect(addCook(ten, 'one more')).toEqual(ten);
+    expect(COOK_WITH_MAX).toBe(10);
+  });
+  it('the shop names are asked for once this visit (again only after a failure), the basics and anything odd dropped', async () => {
+    _resetIngredientsForTest();
+    let n = 0,
+      mode: 'down' | 'ok' = 'down';
+    const seen: { url: string; init: RequestInit }[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      n++;
+      seen.push({ url, init });
+      if (mode === 'down') throw new TypeError('offline');
+      return Response.json({
+        import_id: 'i1',
+        ingredients: [
+          { shop: 'basmati rice', aisle: 'cupboard' },
+          { shop: 'salt', aisle: 'cupboard' },
+          { shop: 'Olive oil', aisle: 'cupboard' },
+          { shop: '', aisle: 'veg' },
+          { shop: 'x'.repeat(121), aisle: 'veg' },
+          { shop: 3, aisle: 'veg' },
+          { shop: 'eggs' },
+        ],
+      });
+    });
+    expect(await loadIngredients()).toBeNull();
+    expect(keptIngredients()).toBeNull();
+    mode = 'ok';
+    const [a, b] = await Promise.all([loadIngredients(), loadIngredients()]);
+    expect(a).toEqual([
+      { shop: 'basmati rice', aisle: 'cupboard' },
+      { shop: 'eggs', aisle: '' },
+    ]);
+    expect(b).toBe(a);
+    expect(await loadIngredients()).toBe(a);
+    expect(keptIngredients()).toBe(a);
+    // Once offline, once for both at the same time, and never again.
+    expect(n).toBe(2);
+    expect(seen[1]?.url).toBe('/api/recipes/ingredients');
+    expect(seen[1]?.init.method ?? 'GET').toBe('GET');
+    _resetIngredientsForTest();
+  });
+  it('a row says how many of yours it uses and how many more to get; with Cook with off, nothing', () => {
+    const a = parseAnswer({
+      rows: [
+        { code: 'a', name: 'A', meal: 'dinner', minutes: 10, cook: { uses: 2, more: 4 } },
+        { code: 'b', name: 'B', meal: 'dinner', minutes: 10, cook: { uses: 1, more: 0 } },
+        { code: 'c', name: 'C', meal: 'dinner', minutes: 10 },
+        { code: 'd', name: 'D', meal: 'dinner', minutes: 10, cook: { uses: 'x', more: 1 } },
+      ],
+    });
+    expect(a?.rows.map((r) => r.cook)).toEqual([{ uses: 2, more: 4 }, { uses: 1, more: 0 }, null, null]);
+    expect(LIST_WORDS.uses(2, 4)).toBe('Uses 2 of yours · 4 more to get');
+    expect(LIST_WORDS.uses(1, 1)).toBe('Uses 1 of yours · 1 more to get');
+    expect(LIST_WORDS.uses(3, 0)).toBe('Uses 3 of yours · nothing more to get');
   });
 });
 

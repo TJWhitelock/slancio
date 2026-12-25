@@ -1,0 +1,436 @@
+// Cook with (owner's Counter mockup, 25 Dec 2026): a few things you have now, picked by typing from the kitchen's own
+// shop names, and the recipes using them, most of yours first, then the fewest other things to buy, each row saying
+// "Uses 2 of yours · 4 more to get". Nothing is saved. In from the Recipes page's "Cook with what I have" (a sheet of its
+// own) and from Filters › Ingredients (a step, where Must have was). The made-up export (tool 15, test/recipes/export:
+// shop names like "food M meat") goes through the real import script into the local server's throwaway database; the
+// search and the shop names are the real Worker's. The clock is pinned (a Wednesday at 18:10: dinner). Made-up people
+// and recipes only.
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { type Browser, expect, type Page, test } from '@playwright/test';
+import { main } from '../scripts/recipe-import.ts';
+import { fixturePlan, seed } from './fixture.ts';
+
+test.use({ actionTimeout: 15_000 });
+
+const EXPORT = join(import.meta.dirname, '..', 'test', 'recipes', 'export', 'made-up-export.json');
+const ENV = {
+  CLOUDFLARE_API_TOKEN: 'made-up-token-for-the-test',
+  CLOUDFLARE_ACCOUNT_ID: 'ab'.repeat(16),
+  SLANCIO_D1_ID: '66666666-7777-8888-9999-000000000000',
+};
+/** Wednesday 16 Dec 2026, 18:10. */
+const AT = new Date(2026, 11, 16, 18, 10);
+
+async function importRecipes(baseURL: string): Promise<void> {
+  const out: string[] = [];
+  const dir = mkdtempSync(join(tmpdir(), 'recipecook-e2e-')),
+    file = join(dir, 'export.json');
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(EXPORT, 'utf8')), cofid_sha256: 'ab'.repeat(32) }));
+  const toLocal = ((_url: string, init?: RequestInit) => fetch(`${baseURL}__d1`, init)) as typeof fetch;
+  try {
+    const code = await main([file], ENV, { log: (s) => out.push(s), error: (s) => out.push(s) }, toLocal);
+    expect(code, out.join('\n')).toBe(0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function open(
+  browser: Browser,
+  baseURL: string,
+  w: {
+    user: string;
+    width?: number;
+    dark?: boolean;
+    text?: number;
+    tweak?: (c: Parameters<Parameters<typeof fixturePlan>[1] & object>[0]) => void;
+  },
+): Promise<Page> {
+  const ctx = await browser.newContext({
+    viewport: { width: w.width ?? 390, height: 844 },
+    colorScheme: w.dark ? 'dark' : 'light',
+  });
+  await ctx.addCookies([{ name: 'testuser', value: w.user, url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(AT);
+  await seed(
+    page,
+    fixturePlan(AT, (c) => {
+      c.settings.track.food = 'mfp';
+      c.settings.track.kcal = true;
+      c.settings.kcal = 2000;
+      c.settings.protein = 120;
+      c.settings.diet = 'any';
+      c.settings.mealPrefs = { ...c.settings.mealPrefs, diet: 'any' };
+      w.tweak?.(c);
+    }),
+  );
+  await page.goto('/');
+  await expect(page.locator('#tabs')).toBeVisible();
+  if (w.text)
+    await page.evaluate((t) => {
+      document.documentElement.style.fontSize = `${t}%`;
+    }, w.text);
+  return page;
+}
+const app = (p: Page) => p.locator('#app');
+const sheet = (p: Page) => p.locator('#sheet');
+const rows = (p: Page) => p.locator('.rclist > li');
+const h1 = (p: Page) => p.locator('#app .navbar h1');
+/** The Recipes page, then All dinners. */
+async function toList(page: Page): Promise<void> {
+  await page.goto('/#diet');
+  await app(page).locator('.topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
+  await app(page).locator('.rctiles .rctile').first().click();
+  await expect(h1(page)).toHaveText('All dinners');
+  await expect(rows(page).first()).toBeVisible();
+}
+async function addFilter(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Add filter' }).click();
+  await expect(sheet(page).getByRole('heading', { name: 'Filters' })).toBeVisible();
+}
+const show = (page: Page) => sheet(page).locator('.rcshow:visible .btn');
+async function showList(page: Page): Promise<void> {
+  await expect(show(page)).toHaveText(/^Show \d+ /);
+  await show(page).click();
+  await expect(sheet(page)).toHaveCount(0);
+}
+/** Once nothing on screen is moving (a sheet sliding away, a chip's colour). */
+const settle = (page: Page) =>
+  page.waitForFunction(() => document.getAnimations().every((x) => x.playState !== 'running'));
+/** Words in `sel` split over two lines. */
+async function splitWords(page: Page, sel: string): Promise<string[]> {
+  return page.evaluate((sel) => {
+    const out: string[] = [];
+    for (const e of document.querySelectorAll<HTMLElement>(sel)) {
+      const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+      for (let t = walk.nextNode(); t; t = walk.nextNode())
+        for (const m of (t.textContent ?? '').matchAll(/\S+/g)) {
+          const rg = document.createRange();
+          rg.setStart(t, m.index);
+          rg.setEnd(t, m.index + m[0].length);
+          if (new Set([...rg.getClientRects()].map((q) => Math.round(q.top))).size > 1) out.push(m[0]);
+        }
+    }
+    return out;
+  }, sel);
+}
+/** Every button 44 px or more each way (a chip's tap area reaches past it), and nothing sideways. */
+async function taps(page: Page, sel: string): Promise<void> {
+  await page.waitForFunction(() => document.getAnimations().every((x) => x.playState !== 'running'));
+  const small = await page.evaluate(
+    (sel) =>
+      [...document.querySelectorAll(`${sel} button, ${sel} input`)]
+        .filter((b) => {
+          const r = b.getBoundingClientRect(),
+            a = getComputedStyle(b, '::after'),
+            px = (v: string): number => (v.endsWith('px') ? Number.parseFloat(v) : 0),
+            reach = a.content !== 'none' && a.position === 'absolute' ? -px(a.top) - px(a.bottom) : 0;
+          return r.width > 0 && r.height > 0 && (r.height + Math.max(0, reach) < 43.5 || r.width < 43.5);
+        })
+        .map((b) => (b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 30)),
+    sel,
+  );
+  expect(small).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
+    0,
+  );
+}
+
+test.afterAll(async ({ baseURL }) => {
+  if (baseURL)
+    await fetch(`${baseURL}__d1`, {
+      method: 'POST',
+      body: JSON.stringify({ sql: 'UPDATE recipe_live SET import_id = NULL WHERE one = 1' }),
+    });
+});
+
+/** Pairs of buttons in `sel` whose boxes overlap (by more than half a pixel each way). */
+async function overlaps(page: Page, sel: string): Promise<string[]> {
+  return page.evaluate((sel) => {
+    const bs = [...document.querySelectorAll<HTMLElement>(sel)].map((b) => ({
+      t: (b.textContent ?? '').trim(),
+      r: b.getBoundingClientRect(),
+    }));
+    const out: string[] = [];
+    for (let i = 0; i < bs.length; i++)
+      for (let j = i + 1; j < bs.length; j++) {
+        const a = bs[i]?.r,
+          b = bs[j]?.r;
+        if (!a || !b) continue;
+        const x = Math.min(a.right, b.right) - Math.max(a.left, b.left),
+          y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (x > 0.5 && y > 0.5) out.push(`${bs[i]?.t} / ${bs[j]?.t}`);
+      }
+    return out;
+  }, sel);
+}
+
+/** The Recipes page. */
+async function toPage(page: Page): Promise<void> {
+  await page.goto('/#diet');
+  await app(page).locator('.topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
+  await expect(app(page).locator('.rctiles .rctile').first()).toBeVisible();
+}
+const box = (page: Page) => sheet(page).getByRole('textbox', { name: 'Cook with' });
+const offered = (page: Page) => sheet(page).locator('.rfoffer button:visible .what');
+/** Types `typed` and picks `name` from what it offers. */
+async function pick(page: Page, typed: string, name: string): Promise<void> {
+  await box(page).fill(typed);
+  await sheet(page)
+    .locator('.rfoffer:visible')
+    .getByRole('button', { name: new RegExp(`^${name}`) })
+    .click();
+  await expect(sheet(page).getByRole('button', { name: `Remove ${name}` })).toBeVisible();
+}
+const cookLines = async (page: Page) =>
+  Promise.all(
+    (await rows(page).all()).map(async (r) => [
+      await r.locator('.what').textContent(),
+      await r.locator('.rccook').textContent(),
+    ]),
+  );
+
+test('from the Recipes page: type, pick three, the list most of yours first with what each uses; a chip; Clear all', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookaaa@example.com' });
+  await toPage(page);
+  const start = app(page).locator('.rcstarts').getByRole('button', { name: 'Cook with what I have' });
+  await expect(start).toBeVisible();
+  await settle(page);
+  await page.screenshot({ path: 'test-results/recipecook/1-start-390-light.png', fullPage: true });
+  await start.click();
+  await expect(sheet(page).getByRole('heading', { name: 'Cook with' })).toBeVisible();
+  await expect(box(page)).toHaveAttribute('placeholder', 'Type what you have…');
+  await expect(
+    sheet(page).getByText('Lists recipes using these, fewest other things to buy first. Nothing is saved.'),
+  ).toBeVisible();
+  // Nothing picked yet: Show can't be used.
+  await expect(show(page)).toHaveAttribute('aria-disabled', 'true');
+  // Typing offers the kitchen's names with it in them, each a row (the whole import's: steak is a lunch's too).
+  await box(page).fill('food m');
+  await expect(offered(page)).toHaveText(['Food M meat', 'Food M mince', 'Food M steak']);
+  await expect(sheet(page).locator('.rfoffer button:visible').first()).toContainText('Meat');
+  // Words that are no ingredient add nothing, and say so.
+  await box(page).fill('food zz');
+  await expect(offered(page)).toHaveCount(0);
+  await expect(sheet(page).locator('.rfnosuch')).toHaveText('No ingredient called that');
+  await box(page).press('Enter');
+  await expect(sheet(page).locator('.rfwords')).toHaveCount(0);
+  // A basic is always counted as in.
+  await box(page).fill('Olive OIL');
+  await expect(sheet(page).locator('.rfnosuch')).toHaveText('Olive oil is always counted as in.');
+  // Three picked (Enter takes the first offered): five dinners use one or more.
+  await pick(page, 'meat', 'Food M meat');
+  await expect(box(page)).toBeFocused();
+  await box(page).fill('grain');
+  await box(page).press('Enter');
+  await expect(sheet(page).getByRole('button', { name: 'Remove Food F grain' })).toBeVisible();
+  await pick(page, 'g bea', 'Food G beans');
+  await expect(show(page)).toHaveText('Show 5 dinners');
+  await expect(sheet(page).locator('.rcshow [role=status]')).toHaveText('Show 5 dinners');
+  // One taken off: four (the pouch used only the grain); the focus goes on to the next chip.
+  await sheet(page).getByRole('button', { name: 'Remove Food F grain' }).click();
+  await expect(show(page)).toHaveText('Show 4 dinners');
+  await expect(sheet(page).getByRole('button', { name: 'Remove Food G beans' })).toBeFocused();
+  await pick(page, 'grain', 'Food F grain');
+  await expect(show(page)).toHaveText('Show 5 dinners');
+  await settle(page);
+  await page.screenshot({ path: 'test-results/recipecook/2-picker-390-light.png' });
+  await showList(page);
+  await expect(h1(page)).toHaveText('All dinners');
+  await expect(page.locator('#rc-h')).toHaveText('5 dinners · most of yours first');
+  // Most of yours first, then the fewest more to get (the basics never counted).
+  await expect
+    .poll(() => cookLines(page))
+    .toEqual([
+      ['Test bowl, pack notes on weighed and spooned amounts', 'Uses 3 of yours · 2 more to get'],
+      ['Test bowl, every unit', 'Uses 3 of yours · 7 more to get'],
+      ["Test bowl, a spoon of water and a drained tin's yield", 'Uses 2 of yours · 1 more to get'],
+      ['Test bowl, wording for kilograms, litres, whole packs and handfuls', 'Uses 2 of yours · 2 more to get'],
+      ['Test bowl, a whole pouch, one wrap and patties', 'Uses 1 of yours · 2 more to get'],
+    ]);
+  const chip = app(page)
+    .locator('.rcchips')
+    .getByRole('button', { name: 'Remove Cook with: food M meat, food G beans +1' });
+  await expect(chip).toBeVisible();
+  await settle(page);
+  await page.screenshot({ path: 'test-results/recipecook/3-list-390-light.png', fullPage: true });
+  // The sheet's Sort says the list's own order while Cook with is on.
+  await page.getByRole('button', { name: 'Add filter' }).click();
+  await expect(
+    sheet(page).getByRole('radiogroup', { name: 'Sort' }).getByRole('radio', { name: 'Most of yours first' }),
+  ).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet(page).getByRole('button', { name: 'Cook with 3', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet(page)).toHaveCount(0);
+  // Clear all: Cook with goes, the list is all seven dinners again, best fit first, no lines.
+  await app(page).getByRole('button', { name: 'Clear all' }).click();
+  await expect(chip).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(7);
+  await expect(page.locator('#rc-h')).toHaveText('7 dinners · best fit first');
+  await expect(rows(page).locator('.rccook')).toHaveCount(0);
+  await page.context().close();
+});
+
+test('from Filters › Ingredients: Cook with as a step; Cancel changes nothing; a chip’s × takes it all off', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookbbb@example.com' });
+  await toList(page);
+  await addFilter(page);
+  await expect(sheet(page).getByRole('button', { name: /^Must have/ })).toHaveCount(0);
+  await sheet(page).getByRole('button', { name: 'Cook with', exact: true }).click();
+  await pick(page, 'steak', 'Food M steak');
+  await expect(show(page)).toHaveText('Show 1 dinner');
+  await sheet(page).getByRole('button', { name: 'Done' }).click();
+  await expect(sheet(page).getByRole('button', { name: 'Remove Food M steak' })).toBeVisible();
+  await showList(page);
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).locator('.rccook')).toHaveText('Uses 1 of yours · 1 more to get');
+  await expect(page.locator('#rc-h')).toHaveText('1 dinner · most of yours first');
+  // The Recipes page asks with it too; its start chip's sheet starts from it, and Cancel leaves it.
+  await page.getByRole('button', { name: 'Back to Recipes' }).click();
+  await expect(app(page).getByRole('button', { name: 'Remove Cook with: food M steak' })).toBeVisible();
+  await app(page).getByRole('button', { name: 'Cook with what I have' }).click();
+  await expect(sheet(page).getByRole('button', { name: 'Remove Food M steak' })).toBeVisible();
+  await pick(page, 'meat', 'Food M meat');
+  await sheet(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(app(page).getByRole('button', { name: 'Remove Cook with: food M steak' })).toBeVisible();
+  // The chip's × takes it off.
+  await app(page).getByRole('button', { name: 'Remove Cook with: food M steak' }).click();
+  await expect(app(page).getByRole('button', { name: /^Remove Cook with/ })).toHaveCount(0);
+  await page.context().close();
+});
+
+test('no shop names (an import from before them) or none to be had: no Cook with what I have; Try again in the picker', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  // The live import has no shop names (written before them): no chip.
+  const old = await open(browser, baseURL, { user: 'cookddd@example.com' });
+  await old.route('**/api/recipes/ingredients', (r) => r.fulfill({ json: { import_id: 'old', ingredients: [] } }));
+  await toPage(old);
+  await expect(app(old).locator('.rcstarts .chip').first()).toBeVisible();
+  await expect(app(old).getByRole('button', { name: 'Cook with what I have' })).toHaveCount(0);
+  await old.context().close();
+  // Offline: no chip either; from the Filters sheet, the picker says so, and Try again asks again.
+  const page = await open(browser, baseURL, { user: 'cookeee@example.com' });
+  let down = true;
+  await page.route('**/api/recipes/ingredients', async (r) => {
+    if (down) return r.abort('internetdisconnected');
+    await r.continue().catch(() => {});
+  });
+  await toPage(page);
+  await expect(app(page).locator('.rcstarts .chip').first()).toBeVisible();
+  await expect(app(page).getByRole('button', { name: 'Cook with what I have' })).toHaveCount(0);
+  await app(page).locator('.rctiles .rctile').first().click();
+  await expect(rows(page).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Add filter' }).click();
+  await sheet(page).getByRole('button', { name: 'Cook with', exact: true }).click();
+  await expect(sheet(page).getByText('Couldn’t load the ingredients.')).toBeVisible();
+  down = false;
+  await sheet(page).getByRole('button', { name: 'Try again' }).click();
+  await box(page).fill('meat');
+  await expect(offered(page)).toHaveText(['Food M meat']);
+  await page.context().close();
+});
+
+test('up to ten: the box closes at ten and says so', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookccc@example.com' });
+  await toPage(page);
+  await app(page).getByRole('button', { name: 'Cook with what I have' }).click();
+  for (let i = 0; i < 10; i++) {
+    await box(page).fill('food');
+    await box(page).press('Enter');
+    await expect(sheet(page).locator('.rfwords button')).toHaveCount(i + 1);
+  }
+  await expect(box(page)).toBeDisabled();
+  await expect(sheet(page).getByText('Up to 10 things.')).toBeVisible();
+  await page.context().close();
+});
+
+for (const width of [320, 360, 390])
+  test(`${width} px, 150% to 200% text: the start chip, the picker and the list's lines keep whole words, nothing overlaps, every target 44 px`, async ({
+    browser,
+    baseURL,
+  }) => {
+    if (!baseURL) throw new Error('no baseURL');
+    await importRecipes(baseURL);
+    const page = await open(browser, baseURL, {
+      user: `cookw${'abc'[[320, 360, 390].indexOf(width)]}@example.com`,
+      width,
+    });
+    await toPage(page);
+    await app(page).getByRole('button', { name: 'Cook with what I have' }).click();
+    await pick(page, 'meat', 'Food M meat');
+    await pick(page, 'grain', 'Food F grain');
+    await pick(page, 'beans', 'Food G beans');
+    await box(page).fill('food');
+    await expect(offered(page).first()).toBeVisible();
+    for (const text of [150, 175, 200]) {
+      await page.evaluate((t) => {
+        document.documentElement.style.fontSize = `${t}%`;
+      }, text);
+      expect(await splitWords(page, '#sheet .rfcook, #sheet .rcshow'), `picker at ${text}%`).toEqual([]);
+      expect(await overlaps(page, '#sheet .rfcook button'), `picker at ${text}%`).toEqual([]);
+      await taps(page, '#sheet .rfcook');
+      await taps(page, '#sheet .rcshow');
+      if (text === 200 && width === 320) {
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await settle(page);
+        await page.screenshot({ path: 'test-results/recipecook/2-picker-320-200-dark.png' });
+        await page.emulateMedia({ colorScheme: 'light' });
+      }
+    }
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '100%';
+    });
+    await box(page).fill('');
+    await showList(page);
+    await expect(rows(page)).toHaveCount(5);
+    for (const text of [150, 175, 200]) {
+      await page.evaluate((t) => {
+        document.documentElement.style.fontSize = `${t}%`;
+      }, text);
+      expect(await splitWords(page, '#app .rclist .rccook, #app .rcfilters button'), `list at ${text}%`).toEqual([]);
+      expect(await overlaps(page, '#app .rcchips button'), `list at ${text}%`).toEqual([]);
+      await taps(page, '#app .rcfilters');
+      if (text === 200 && width === 320) {
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await settle(page);
+        await page.screenshot({ path: 'test-results/recipecook/3-list-320-200-dark.png', fullPage: true });
+        await page.emulateMedia({ colorScheme: 'light' });
+      }
+    }
+    await page.getByRole('button', { name: 'Back to Recipes' }).click();
+    await expect(app(page).getByRole('button', { name: 'Cook with what I have' })).toBeVisible();
+    for (const text of [150, 175, 200]) {
+      await page.evaluate((t) => {
+        document.documentElement.style.fontSize = `${t}%`;
+      }, text);
+      expect(await splitWords(page, '#app .rcstarts button'), `start chips at ${text}%`).toEqual([]);
+      expect(await overlaps(page, '#app .rcstarts button'), `start chips at ${text}%`).toEqual([]);
+      await taps(page, '#app .rcstarts');
+      if (text === 200 && width === 320) {
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await settle(page);
+        await page.screenshot({ path: 'test-results/recipecook/1-start-320-200-dark.png', fullPage: true });
+      }
+    }
+    await page.context().close();
+  });

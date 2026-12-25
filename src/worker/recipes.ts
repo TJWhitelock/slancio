@@ -29,6 +29,11 @@
 //        Moderate-protein recipes (the kitchen exports them with no protein floor: protein_floor_g 0 in the search row)
 //        are looked at only with Moderate protein on, and then they are the only snacks (owner, 22 Dec 2026), with the
 //        pre-training ones: a recipe with a fuel band is listed whichever way the switch is (owner, 23 Dec 2026).
+//        Cook with (cookWith, 25 Dec): up to 10 of the live import's shop names (cookwith.ts), any case: only recipes
+//        using at least one, each row saying how many it uses and how many other things it needs (the basics not
+//        counted), the most of yours first, then the fewest to get, then best fit (unless another sort is picked). The
+//        shop names are in each search row (the import works them out from the body), so no body is read for it.
+//   GET  /api/recipes/ingredients   { import_id, ingredients: [{ shop, aisle }] }: the shop names Cook with offers.
 //   GET  /api/recipes/<code>   the recipe page's body, its sizes and sizes_nofloor (null when none), with the import id.
 //        Any live recipe, moderate or not: a recipe logged before still opens with Moderate protein off.
 // All behind Cloudflare Access like every /api route (index.ts); the search only from this site (api.ts checkWrite).
@@ -37,6 +42,7 @@ import { LEAVE_OUT, type LeaveOut, leaveOutAllows } from '../shared/model/leaveo
 import { ALLERGENS, type Allergen, type Diet } from '../shared/model/prefs.ts';
 import { wkStart } from '../shared/model/dates.ts';
 import { cleanId } from '../shared/model/validate.ts';
+import { COOK_WITH_MAX, cookCount, isBasic, SHOP_MAX } from '../shared/recipes/cookwith.ts';
 import { CODE_MAX, MAX_RECIPES } from '../shared/recipes/exportcheck.ts';
 import {
   type Caps,
@@ -146,12 +152,12 @@ const FILTER_KEYS = [
   'families',
   'fuel',
   'proteins',
-  'must',
   'avoid',
+  'cookWith',
   'sort',
 ];
-/** Must have and leave out words, as the app sends them: at most WORDS_MAX, each trimmed, 1 to WORD_MAX characters,
- *  no control characters, each once whatever its case. */
+/** Leave out words, as the app sends them: at most WORDS_MAX, each trimmed, 1 to WORD_MAX characters, no control
+ *  characters, each once whatever its case. */
 const isWords = (v: unknown): v is string[] =>
   Array.isArray(v) &&
   v.length <= WORDS_MAX &&
@@ -161,6 +167,23 @@ const isWords = (v: unknown): v is string[] =>
       w.length >= 1 &&
       w.length <= WORD_MAX &&
       w.trim() === w &&
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
+      !/[\u0000-\u001f\u007f]/.test(w),
+  ) &&
+  new Set(v.map((w: string) => w.toLowerCase())).size === v.length;
+/** Cook with's shop names as sent (cookwith.ts): at most COOK_WITH_MAX, each trimmed, 1 to SHOP_MAX characters, no
+ *  control characters, each once whatever its case, and no basic (never offered). Whether each is one of the live
+ *  import's is checked with the search's own queries. */
+const isShops = (v: unknown): v is string[] =>
+  Array.isArray(v) &&
+  v.length <= COOK_WITH_MAX &&
+  v.every(
+    (w) =>
+      typeof w === 'string' &&
+      w.length >= 1 &&
+      w.length <= SHOP_MAX &&
+      w.trim() === w &&
+      !isBasic(w) &&
       // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
       !/[\u0000-\u001f\u007f]/.test(w),
   ) &&
@@ -239,11 +262,14 @@ function parseFilters(v: unknown): Filters | null {
     if (!setOf(v.proteins, PROTEIN_KEYS)) return null;
     f.proteins = v.proteins;
   }
-  for (const k of ['must', 'avoid'] as const)
-    if (own(v, k)) {
-      if (!isWords(v[k])) return null;
-      f[k] = v[k] as string[];
-    }
+  if (own(v, 'avoid')) {
+    if (!isWords(v.avoid)) return null;
+    f.avoid = v.avoid;
+  }
+  if (own(v, 'cookWith')) {
+    if (!isShops(v.cookWith)) return null;
+    if (v.cookWith.length) f.cookWith = v.cookWith;
+  }
   if (own(v, 'sort')) {
     if (!inList(v.sort, SORTS)) return null;
     f.sort = v.sort;
@@ -419,15 +445,11 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     where.push(`(r.name LIKE ? ESCAPE '\\' OR ${IN_INGREDIENTS})`);
     values.push(likeWord(w), likeWord(w));
   }
-  // Must have, the same way; leave out, in neither the name nor any ingredient's name (Filters › Ingredients, 25 Dec).
-  // Worked out for each row in the same query (words_ok), not as a condition on it, so the cuisines and proteins the
-  // meal has still come back, at 0, when the words leave none of them.
+  // Leave out: in neither the name nor any ingredient's name (Filters › Ingredients, 25 Dec). Worked out for each row
+  // in the same query (words_ok), not as a condition on it, so the cuisines and proteins the meal has still come back,
+  // at 0, when the words leave none of them.
   const wordConds: string[] = [],
     wordVals: unknown[] = [];
-  for (const w of s.filters.must ?? []) {
-    wordConds.push(`(r.name LIKE ? ESCAPE '\\' OR ${IN_INGREDIENTS})`);
-    wordVals.push(likeWord(w), likeWord(w));
-  }
   for (const w of s.filters.avoid ?? []) {
     wordConds.push(`NOT (r.name LIKE ? ESCAPE '\\' OR ${IN_INGREDIENTS})`);
     wordVals.push(likeWord(w), likeWord(w));
@@ -451,10 +473,19 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     .all<{ import_id: string; code: string; summary: string; slim: string | null; words_ok: number }>();
   const importId = results[0]?.import_id ?? (await liveId(db));
   if (importId === null) return { res: json(200, { live: false, import_id: null, rows: [], matched: 0, left_out }) };
+  // Cook with: the names in lower case, each one of the live import's shop names (in any meal: the app offers the
+  // whole import's), counted in the same statement as what the diet left out, so no other query is made.
+  const have = new Set((s.filters.cookWith ?? []).map((x) => x.toLowerCase())),
+    cookLower = [...have],
+    known = cookLower.length
+      ? `, (SELECT COUNT(DISTINCT lower(json_extract(k.value, '$[0]'))) FROM recipes r2 JOIN recipe_live l2 ON l2.one = 1 AND r2.import_id = l2.import_id, json_each(CASE WHEN json_valid(r2.summary) THEN r2.summary ELSE '{}' END, '$.shops') k WHERE lower(json_extract(k.value, '$[0]')) IN (${cookLower.map(() => '?').join(', ')})) AS known`
+      : '';
   const outOfDiet = await db
-    .prepare(`SELECT COUNT(*) AS n FROM recipes r ${sql(`NOT ${inDiet}`)}`)
-    .bind(...allowed, ...values)
-    .first<{ n: number }>();
+    .prepare(`SELECT COUNT(*) AS n${known} FROM recipes r ${sql(`NOT ${inDiet}`)}`)
+    .bind(...cookLower, ...allowed, ...values)
+    .first<{ n: number; known?: number }>();
+  if (cookLower.length && Number(outOfDiet?.known ?? 0) !== cookLower.length)
+    return refuse(400, 'bad search', 'bad search');
   left_out.diet = Number(outOfDiet?.n ?? 0);
 
   // The faceted groups (Filters, 25 Dec): cuisine, ready in, main protein, good for (keeps and before training, which
@@ -477,7 +508,8 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     if (!rowMatches(row, { family: f.family, families: f.families })) out.push('dish');
     return out;
   };
-  const rows = new Map<string, { row: RecipeRow; fail: Group[] }>(),
+  type Cook = { uses: number; more: number } | null;
+  const rows = new Map<string, { row: RecipeRow; fail: Group[]; cook: Cook }>(),
     sizes = new Map<string, Sizes>(),
     families = new Map<Family, number>();
   // The options the meal has (within diet and allergies), so one other filters leave none of shows at 0.
@@ -499,10 +531,12 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
       if (Object.hasOwn(row, 'main_protein')) proteinsLive = true;
       if (row.main_protein && PROTEIN_KEYS.includes(row.main_protein) && !proteinN.has(row.main_protein))
         proteinN.set(row.main_protein, 0);
-      const fail = rowMatches(row, baseRow) && r.words_ok ? fails(row) : null;
+      // Cook with: a recipe using none of yours is left out, as a filter that applies to every count.
+      const cook = have.size ? cookCount(row, have) : null;
+      const fail = rowMatches(row, baseRow) && r.words_ok && (!cook || cook.uses > 0) ? fails(row) : null;
       if (!fail || fail.length > 1) left_out.filters++;
       else {
-        rows.set(r.code, { row, fail });
+        rows.set(r.code, { row, fail, cook });
         const sl = r.slim === null ? null : parse<unknown>(r.slim);
         if (isSlim(sl)) sizes.set(r.code, fromSlim(sl));
       }
@@ -526,7 +560,7 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
   }
 
   const sw: FoodSwitches = { lowerSatFat: s.lowerSatFat, lessSalt: false, moderateProtein: s.moderate };
-  const items: { row: RecipeRow; picked: Picked; unknown: boolean }[] = [];
+  const items: { row: RecipeRow; picked: Picked; unknown: boolean; cook: Cook }[] = [];
   const goodOk: Record<(typeof GOOD)[number], (row: RecipeRow) => boolean> = {
     freezes: (row) => row.keeps.includes('freezes'),
     'packed-lunch': (row) => row.keeps.includes('packs'),
@@ -534,7 +568,7 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     'microwave-only': (row) => rowMatches(row, { equipment: 'microwave-only' }),
     'no-cook': (row) => rowMatches(row, { equipment: 'no-cook' }),
   };
-  for (const [code, { row, fail }] of rows) {
+  for (const [code, { row, fail, cook }] of rows) {
     const sz = sizes.get(code);
     if (!sz) continue;
     let picked: Picked | null;
@@ -579,7 +613,7 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     }
     // Keeps and before training: what adding each would give (they narrow together, so only from the list itself).
     for (const g of KEEPS_FUEL) if (goodOk[g](row)) goodN[g] = (goodN[g] ?? 0) + 1;
-    items.push({ row, picked, unknown: v === 'unknown' });
+    items.push({ row, picked, unknown: v === 'unknown', cook });
   }
   const cuisines = [...cuisineN].filter(([, n]) => n > 0).map(([c]) => c);
   const facets = {
@@ -617,27 +651,35 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
                 (y.picked.size.nutrition.protein.value ?? -1) - (x.picked.size.nutrition.protein.value ?? -1) ||
                 byFit(x, y),
             )
-          : fit;
+          : have.size
+            ? // Cook with, while no other sort is picked: the most of yours first, then the fewest other things to
+              // get (the basics never counted), then best fit.
+              [...items].sort(
+                (x, y) =>
+                  (y.cook?.uses ?? 0) - (x.cook?.uses ?? 0) || (x.cook?.more ?? 0) - (y.cook?.more ?? 0) || byFit(x, y),
+              )
+            : fit;
   // Whether the codes opened moved any recipe of this list later (the list's foot says so only then).
   // Only for best fit: it is that order it describes.
   const unopenedFirst =
     (f.sort ?? 'fit') === 'fit' &&
+    !have.size &&
     items.some((x) => fair.seen.has(x.row.code)) &&
     rank(items, s.aim, sw, s.moderateDg, { ...fair, seen: new Set<string>() }).some((x, i) => x !== fit[i]);
   const from = s.offset ?? 0;
-  const out = ranked
-    .slice(from, from + (s.limit ?? (s.offset === null ? SEARCH_ROWS : PAGE_ROWS)))
-    .map((x) =>
-      listRow(
-        x.row,
-        x.picked,
-        x.unknown,
-        s.moderateDg !== null && !x.row.fuel && overModerateShare(x.picked, s.moderateDg),
-        x.unknown
-          ? (s.filters.nutrients ?? []).filter((f) => sizeMatches(x.picked.size, [f]) === 'unknown').map((f) => f.key)
-          : [],
-      ),
-    );
+  const out = ranked.slice(from, from + (s.limit ?? (s.offset === null ? SEARCH_ROWS : PAGE_ROWS))).map((x) => ({
+    ...listRow(
+      x.row,
+      x.picked,
+      x.unknown,
+      s.moderateDg !== null && !x.row.fuel && overModerateShare(x.picked, s.moderateDg),
+      x.unknown
+        ? (s.filters.nutrients ?? []).filter((f) => sizeMatches(x.picked.size, [f]) === 'unknown').map((f) => f.key)
+        : [],
+    ),
+    // Cook with: how many of yours it uses, and how many other things to get (the basics not counted).
+    ...(x.cook ? { cook: x.cook } : {}),
+  }));
   return {
     res: json(200, {
       live: true,
@@ -691,6 +733,25 @@ async function status(db: Db, user: string): Promise<ApiResult> {
   };
 }
 
+/** The shop names Cook with offers: every one the live import's search rows carry (cookwith.ts shopsOf), each once
+ *  with an aisle (the first by name, should two recipes differ), sorted whatever their case, the basics left out. One
+ *  query; a second only to name the live import when it has none. */
+async function ingredients(db: Db, user: string): Promise<ApiResult> {
+  if (overLimit(user, 'read')) return refuse(429, 'too many requests', 'rate limit');
+  await ensureRecipeTables(db);
+  const { results } = await db
+    .prepare(
+      `SELECT r.import_id AS import_id, json_extract(k.value, '$[0]') AS shop, MIN(json_extract(k.value, '$[1]')) AS aisle FROM recipes r ${LIVE}, json_each(CASE WHEN json_valid(r.summary) THEN r.summary ELSE '{}' END, '$.shops') k WHERE json_type(k.value, '$[0]') = 'text' GROUP BY shop ORDER BY lower(shop), shop`,
+    )
+    .bind()
+    .all<{ import_id: string; shop: string; aisle: unknown }>();
+  const list = results
+    .filter((x) => !isBasic(x.shop))
+    .map((x) => ({ shop: x.shop, aisle: typeof x.aisle === 'string' ? x.aisle : '' }));
+  const id = results[0]?.import_id ?? (await liveId(db));
+  return { res: json(200, { import_id: id, ingredients: list }) };
+}
+
 async function one(db: Db, user: string, code: string): Promise<ApiResult> {
   if (code.length > CODE_MAX || cleanId(code) === null) return refuse(404, 'not found', 'not found');
   if (overLimit(user, 'recipes')) return refuse(429, 'too many requests', 'rate limit');
@@ -711,7 +772,9 @@ export async function handleRecipes(request: Request, db: Db, url: URL, user: st
     method = request.method;
   if (path === '/api/recipes/status' && method === 'GET') return status(db, user);
   if (path === '/api/recipes/search' && method === 'POST') return search(request, db, url, user);
+  if (path === '/api/recipes/ingredients' && method === 'GET') return ingredients(db, user);
   const code = /^\/api\/recipes\/([^/]+)$/.exec(path)?.[1];
-  if (code !== undefined && code !== 'status' && code !== 'search' && method === 'GET') return one(db, user, code);
+  if (code !== undefined && !['status', 'search', 'ingredients'].includes(code) && method === 'GET')
+    return one(db, user, code);
   return refuse(404, 'not found', 'not found');
 }

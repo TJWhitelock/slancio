@@ -135,6 +135,8 @@ export type Sheet =
   | { k: 'recent' }
   /** The Recipes list's Filters (P4, 21 Dec). */
   | { k: 'recipeFilters' }
+  /** Cook with what I have (25 Dec): the things you have now, for the Recipes page's meal. */
+  | { k: 'recipeCook'; meal: Meal }
   /** Log it (food rework PR 3, 22 Dec): the recipe on screen, at size `pct`, logged to one of today's meals (`meal`
    *  first). */
   | { k: 'logRecipe'; code: string; meal: DaySlot; pct: number }

@@ -179,4 +179,7 @@ export interface RecipeRow {
   /** The main protein (browse.ts), from tool version 15, on the search row only: null when none stands out; an import
    *  from before has none. */
   main_protein?: Protein | null;
+  /** Its shop names with their aisles (cookwith.ts shopsOf): not in the export, worked out from the body by the import
+   *  (25 Dec), for Cook with. A row written before has none. */
+  shops?: [string, string][];
 }

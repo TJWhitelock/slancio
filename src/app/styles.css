@@ -1864,6 +1864,14 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .rfword{display:flex;gap:var(--s2);align-items:stretch}
 .rfword input{flex:1;min-width:0;min-height:var(--tap);border:0;border-radius:var(--r-ctl);background:var(--fill);color:var(--ink);padding:0 var(--s3);font-size:max(var(--t3),16px)}
 .rfword .btn{min-height:var(--tap);min-width:var(--tap)}
+/* Cook with (25 Dec): what typing offers, each a row, its aisle beside it; none picked yet, Show is dimmed. */
+.rfcook{display:flex;flex-direction:column;gap:var(--s2)}
+.rfoffer{margin:0}
+.rfoffer .rowbtn{gap:var(--s2)}
+.rfoffer .what{overflow-wrap:break-word;min-width:0}
+.rfaisle{flex:none;color:var(--ink2)}
+.rfnosuch{color:var(--ink2)}
+.rcshow .btn[aria-disabled="true"]{opacity:.5;cursor:default}
 /* The Recipes page (owner's mockup, 25 Dec): what already applies with Change, the tiles (two columns, one with large
    text on a small phone: measured in em), and the search screen's bar (Back and the box). */
 .rcapplied{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 var(--s2);margin:var(--s2) 0 0;color:var(--ink2);font-size:var(--t-sub);overflow-wrap:break-word}

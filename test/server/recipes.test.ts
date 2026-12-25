@@ -10,6 +10,7 @@ import { checkExport, type ExportEntry, MAX_RECIPES } from '../../src/shared/rec
 import { pickModerate, pickSize, rank } from '../../src/shared/recipes/rules.ts';
 import { MEALS, type RecipeRow, type Sizes } from '../../src/shared/recipes/types.ts';
 import { slimSizes } from '../../src/shared/recipes/slim.ts';
+import { BASICS, shopsOf } from '../../src/shared/recipes/cookwith.ts';
 import { _resetRecipeTablesForTest, RECIPE_COLUMNS, RECIPE_TABLES } from '../../src/worker/recipesdb.ts';
 import { _resetLimitsForTest } from '../../src/worker/api.ts';
 import { likeWord, PAGE_ROWS, rankSeed, SEARCH_MAX_BYTES, SEARCH_ROWS } from '../../src/worker/recipes.ts';
@@ -50,7 +51,9 @@ function seed(id: string, list: { e: ExportEntry; row?: Partial<RecipeRow>; noFl
     'INSERT INTO recipes (import_id, code, meal, diet, name, summary, body, sizes, sizes_nofloor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
   );
   for (const { e, row, noFloor } of list) {
-    const r = { ...e.row, ...row };
+    // Its shop names from its body, as the import writes them (Cook with, 25 Dec); `shops: undefined` is a row from
+    // before them.
+    const r = { ...e.row, shops: shopsOf(e.body), ...row };
     const nf = noFloor === false || !e.sizes_nofloor ? null : JSON.stringify(e.sizes_nofloor);
     ins.run(id, r.code, r.meal, r.diet, r.name, JSON.stringify(r), JSON.stringify(e.body), JSON.stringify(e.sizes), nf);
   }
@@ -1015,7 +1018,7 @@ describe('search: what it finds', () => {
     expect(old.facets && 'proteins' in old.facets).toBe(false);
     expect((await ask({ proteins: ['pork'] })).rows).toEqual([]);
   });
-  it('must have and leave out: each word in the name or an ingredient’s name; leave out drops any recipe with it', async () => {
+  it('leave out: in neither the name nor any ingredient’s name; must have is gone (Cook with took its place)', async () => {
     seed('imp-a', all(), true);
     const codes = async (filters: Record<string, unknown>) =>
       j(await search({ ...BASIC, filters: { meal: 'dinner', ...filters } }))
@@ -1024,13 +1027,10 @@ describe('search: what it finds', () => {
     // "beans" is an ingredient of four dinners ("food G beans, drained" among them).
     expect(await codes({ avoid: ['beans'] })).toEqual(['t-count-01', 't-pouch-01', 't-words-01']);
     expect(await codes({ avoid: ['BEANS', 'mince'] })).toEqual(['t-count-01', 't-words-01']);
-    expect(await codes({ must: ['grain'] })).toEqual(['t-basic-01', 't-packs-01', 't-pouch-01', 't-words-01']);
-    expect(await codes({ must: ['grain', 'meat'] })).toEqual(['t-basic-01', 't-packs-01', 't-words-01']);
     // In the name too.
-    expect(await codes({ must: ['counted'] })).toEqual(['t-count-01']);
     expect(await codes({ avoid: ['counted'] })).not.toContain('t-count-01');
     // LIKE's wildcards are letters; a long word in many bytes is cut to fit, never refused by the database.
-    expect(await codes({ must: ['%'] })).toEqual([]);
+    expect(await codes({ avoid: ['%'] })).toHaveLength(7);
     expect((await search({ ...BASIC, filters: { meal: 'dinner', avoid: ['é'.repeat(30)] } })).status).toBe(200);
     for (const bad of [
       ['a', 'b', 'c', 'd', 'e', 'f'],
@@ -1042,8 +1042,162 @@ describe('search: what it finds', () => {
       'beans',
       ['a\u0001b'],
     ])
-      for (const k of ['must', 'avoid'])
-        expect((await search({ ...BASIC, filters: { meal: 'dinner', [k]: bad } })).status, `${k} ${bad}`).toBe(400);
+      expect((await search({ ...BASIC, filters: { meal: 'dinner', avoid: bad } })).status, `avoid ${bad}`).toBe(400);
+    // Must have went with Cook with (25 Dec): it is refused, as any unknown filter is.
+    expect((await search({ ...BASIC, filters: { meal: 'dinner', must: ['grain'] } })).status).toBe(400);
+  });
+  /** A Cook with search for dinner: its rows (each with what it uses and needs) and counts. */
+  type Cook = {
+    rows: { code: string; cook?: { uses: number; more: number } }[];
+    matched: number;
+    left_out: Out['left_out'];
+    unopened_first: boolean;
+    facets: { cuisines: Record<string, number>; proteins?: Record<string, number>; readyIn: Record<string, number> };
+    quick: Record<string, number>;
+  };
+  const cook = async (filters: Record<string, unknown>, more: Record<string, unknown> = {}) =>
+    JSON.parse(
+      (await search({ ...BASIC, aim: { by: 'kcal', value: 700 }, ...more, filters: { meal: 'dinner', ...filters } }))
+        .text,
+    ) as Cook;
+  it('cook with: any recipe using one of yours, most of yours first, then the fewest more to get, then best fit', async () => {
+    seed('imp-a', all(), true);
+    const fit = (await cook({})).rows.map((r) => r.code);
+    // Without Cook with, no row says anything about it.
+    expect((await cook({})).rows.every((r) => !('cook' in r))).toBe(true);
+    const got = await cook({ cookWith: ['food M meat', 'food F grain'] });
+    // Uses 2: words (2 more to get), packs (3), basic (8); then uses 1, 2 more each: yield and pouch, in best-fit order.
+    expect(got.rows.map((r) => r.code)).toEqual([
+      't-words-01',
+      't-packs-01',
+      't-basic-01',
+      ...fit.filter((c) => c === 't-yield-01' || c === 't-pouch-01'),
+    ]);
+    expect(Object.fromEntries(got.rows.map((r) => [r.code, r.cook]))).toEqual({
+      't-words-01': { uses: 2, more: 2 },
+      't-packs-01': { uses: 2, more: 3 },
+      't-basic-01': { uses: 2, more: 8 },
+      't-yield-01': { uses: 1, more: 2 },
+      't-pouch-01': { uses: 1, more: 2 },
+    });
+    // A recipe using none of them is left out, counted with the filters.
+    expect(got.matched).toBe(5);
+    expect(got.left_out.filters).toBe(2);
+    // The names in any case; none of them at all: no Cook with.
+    expect((await cook({ cookWith: ['FOOD M MEAT', 'Food F Grain'] })).rows).toEqual(got.rows);
+    expect((await cook({ cookWith: [] })).rows.map((r) => r.code)).toEqual(fit);
+    // The order isn't best fit, so the unopened line never shows.
+    expect((await cook({ cookWith: ['food M meat'] }, { seen: [fit[0]] })).unopened_first).toBe(false);
+  });
+  it('cook with: a sort picked still decides the order (Quickest, Most protein), among the recipes using yours', async () => {
+    seed('imp-a', all(), true);
+    const want = ['food M meat', 'food F grain'];
+    const quick = (await cook({ cookWith: want, sort: 'quick' })).rows;
+    const plainQuick = (await cook({ sort: 'quick' })).rows.map((r) => r.code);
+    expect(quick.map((r) => r.code)).toEqual(plainQuick.filter((c) => quick.some((r) => r.code === c)));
+    expect(quick.every((r) => r.cook && r.cook.uses > 0)).toBe(true);
+    const most = (await cook({ cookWith: want, sort: 'protein' })).rows.map((r) => r.code);
+    const plainMost = (await cook({ sort: 'protein' })).rows.map((r) => r.code);
+    expect(most).toEqual(plainMost.filter((c) => most.includes(c)));
+    // Best fit picked outright is the Cook with order: it is the list's own while Cook with is on.
+    expect((await cook({ cookWith: want, sort: 'fit' })).rows).toEqual((await cook({ cookWith: want })).rows);
+  });
+  it('cook with: equals keep best-fit order (the person’s own order of near-equal fits)', async () => {
+    const copies = Array.from({ length: 8 }, (_, i) => ({ e: byCode('t-count-01'), row: { code: `t-same-${i}` } }));
+    seed('imp-a', copies, true);
+    const fit = (await cook({}, { aim: { by: 'kcal', value: 400 } })).rows.map((r) => r.code);
+    expect(fit).not.toEqual([...fit].sort());
+    const got = await cook({ cookWith: ['food M steak'] }, { aim: { by: 'kcal', value: 400 } });
+    expect(got.rows.map((r) => r.code)).toEqual(fit);
+    expect(got.rows.every((r) => r.cook?.uses === 1 && r.cook.more === 1)).toBe(true);
+  });
+  it(`cook with: the basics (${BASICS.join(', ')}) are never something more to get, nor offered to pick`, async () => {
+    const shops: [string, string][] = [
+      ['food M meat', 'meat'],
+      ['salt', 'cupboard'],
+      ['ground black pepper', 'cupboard'],
+      ['rapeseed oil', 'cupboard'],
+      ['olive oil', 'cupboard'],
+      ['water', 'cupboard'],
+      ['food H greens', 'veg'],
+    ];
+    seed('imp-a', [{ e: byCode('t-words-01'), row: { shops } }], true);
+    expect((await cook({ cookWith: ['food M meat'] })).rows[0]?.cook).toEqual({ uses: 1, more: 1 });
+    // Picking a basic is refused: it would match nearly every recipe (the ingredients list leaves them out too).
+    for (const b of BASICS)
+      expect((await search({ ...BASIC, filters: { meal: 'dinner', cookWith: [b] } })).status).toBe(400);
+  });
+  it('cook with: up to 10 known shop names, each once whatever its case; anything else is refused', async () => {
+    seed('imp-a', all(), true);
+    const status = async (cookWith: unknown) =>
+      (await search({ ...BASIC, filters: { meal: 'dinner', cookWith } })).status;
+    const known = [...new Set(ENTRIES.flatMap((e) => shopsOf(e.body).map(([s]) => s)))];
+    expect(known.length).toBeGreaterThan(10);
+    expect(await status(known.slice(0, 10))).toBe(200);
+    for (const bad of [
+      known.slice(0, 11),
+      ['food M meat', 'Food M Meat'],
+      ['food Z nothing'],
+      ['food M'],
+      ['food M meat '],
+      [''],
+      ['x'.repeat(121)],
+      ['food M meat\u0001'],
+      [3],
+      'food M meat',
+      null,
+    ])
+      expect(await status(bad), JSON.stringify(bad)).toBe(400);
+    // A name the live import has in another meal only (limes: a lunch) is known: it just matches no dinner.
+    const limes = await cook({ cookWith: ['limes'] });
+    expect(limes.matched).toBe(0);
+    // Only the live import's names: one only an older import had is unknown.
+    seed('imp-b', [{ e: byCode('t-words-01'), row: { shops: [['food Q older', 'veg']] } }]);
+    expect(await status(['food Q older'])).toBe(400);
+  });
+  it('cook with: the counts on each option and the quick chips count only recipes using yours; the options stay at 0', async () => {
+    seed('imp-a', all(), true);
+    const want = ['food G beans'];
+    const got = await cook({ cookWith: want });
+    // "food G beans": basic, packs and yield.
+    expect(got.rows.map((r) => r.code).sort()).toEqual(['t-basic-01', 't-packs-01', 't-yield-01']);
+    const byCuisine: Record<string, number> = {},
+      byProtein: Record<string, number> = {};
+    for (const e of ENTRIES.filter((x) => got.rows.some((r) => r.code === x.code))) {
+      if (e.row.cuisine) byCuisine[e.row.cuisine] = (byCuisine[e.row.cuisine] ?? 0) + 1;
+      if (e.row.main_protein) byProtein[e.row.main_protein] = (byProtein[e.row.main_protein] ?? 0) + 1;
+    }
+    for (const [c, n] of Object.entries(got.facets.cuisines)) expect(n, c).toBe(byCuisine[c] ?? 0);
+    for (const [p, n] of Object.entries(got.facets.proteins ?? {})) expect(n, p).toBe(byProtein[p] ?? 0);
+    expect(got.facets.readyIn.any).toBe(3);
+    expect(got.quick.ready30).toBe(
+      ENTRIES.filter((e) => got.rows.some((r) => r.code === e.code) && !e.row.overnight && e.row.minutes <= 30).length,
+    );
+    // A name no dinner uses: every cuisine and protein the meal has is still there, at 0.
+    const none = await cook({ cookWith: ['limes'] });
+    expect(Object.keys(none.facets.cuisines).sort()).toEqual(Object.keys((await cook({})).facets.cuisines).sort());
+    expect(Object.values(none.facets.cuisines).every((n) => n === 0)).toBe(true);
+    expect(none.facets.proteins).toEqual({ chicken: 0, beef: 0, pork: 0, lamb: 0 });
+    // It narrows with the other filters, and they with it: a cuisine's count is what picking it would give.
+    const indian = Object.entries(got.facets.cuisines).find(([, n]) => n > 0)?.[0] as string;
+    expect((await cook({ cookWith: want, cuisines: [indian] })).matched).toBe(got.facets.cuisines[indian]);
+  });
+  it('cook with: a recipe written before its shop names (an older import) uses none, and is listed as ever without Cook with', async () => {
+    seed(
+      'imp-a',
+      ENTRIES.map((e) => ({ e, row: e.code === 't-words-01' ? ({ shops: undefined } as Partial<RecipeRow>) : {} })),
+      true,
+    );
+    expect((await cook({})).rows.map((r) => r.code)).toContain('t-words-01');
+    const got = await cook({ cookWith: ['food M meat'] });
+    expect(got.rows.map((r) => r.code)).not.toContain('t-words-01');
+    expect(got.rows.map((r) => r.code).sort()).toEqual(['t-basic-01', 't-packs-01', 't-yield-01']);
+    // A search row that isn't JSON never fails a Cook with search either.
+    sqlite.prepare("UPDATE recipes SET summary = 'not json' WHERE code = 't-yield-01'").run();
+    expect((await cook({ cookWith: ['food M meat'] })).rows.map((r) => r.code).sort()).toEqual([
+      't-basic-01',
+      't-packs-01',
+    ]);
   });
   it('sort: quickest (minutes, then fit) and most protein (the size picked, then fit); best fit as before', async () => {
     seed('imp-a', all(), true);
@@ -1092,12 +1246,13 @@ describe('search: what it finds', () => {
       freezes: 1,
     });
   });
-  it('must have and leave out never hide the cuisines and proteins the meal has: they count 0', async () => {
+  it('leave out never hides the cuisines and proteins the meal has: they count 0', async () => {
     seed('imp-a', all(), true);
     type F = { facets: { cuisines: Record<string, number>; proteins?: Record<string, number> } };
     const facets = async (filters: Record<string, unknown>) =>
       (JSON.parse((await search({ ...BASIC, filters: { meal: 'dinner', ...filters } })).text) as F).facets;
-    const none = await facets({ must: ['zzzz'] });
+    // A leave-out word every dinner has ("Test" is in every name).
+    const none = await facets({ avoid: ['test'] });
     expect(none.cuisines).toEqual({
       american: 0,
       british: 0,
@@ -1481,6 +1636,88 @@ describe('search: the slim sizes (1,000 recipes)', () => {
     sqlite.exec('DROP TABLE recipes');
     for (const q of RECIPE_TABLES) sqlite.exec(q);
     _resetRecipeTablesForTest();
+  });
+});
+
+describe('the ingredients Cook with offers (GET /api/recipes/ingredients)', () => {
+  type Ing = { import_id: string | null; ingredients: { shop: string; aisle: string }[] };
+  const ingredients = async () => {
+    _resetLimitsForTest();
+    const r = await call('/api/recipes/ingredients', { jwt: alex });
+    return { status: r.status, body: JSON.parse(r.text) as Ing };
+  };
+  it('gives the live import’s shop names, each once with an aisle, sorted whatever their case, the basics left out, in one query', async () => {
+    seed('imp-b', [{ e: byCode('t-words-01'), row: { shops: [['food Q older', 'veg']] } }]);
+    seed(
+      'imp-a',
+      ENTRIES.map((e) => ({
+        e,
+        row:
+          e.code === 't-count-01'
+            ? {
+                shops: [
+                  ['food M steak', 'meat'],
+                  ['salt', 'cupboard'],
+                  ['Olive oil', 'cupboard'],
+                  ['Food Z capital', 'veg'],
+                ] as [string, string][],
+              }
+            : {},
+      })),
+      true,
+    );
+    let got: Awaited<ReturnType<typeof ingredients>> | null = null;
+    const ran = await sqlDuring(async () => {
+      got = await ingredients();
+    });
+    if (!got) throw new Error('no answer');
+    const { status, body } = got as Awaited<ReturnType<typeof ingredients>>;
+    expect(status).toBe(200);
+    expect(body.import_id).toBe('imp-a');
+    const names = body.ingredients.map((x) => x.shop);
+    const want = [
+      ...new Set([
+        ...ENTRIES.filter((e) => e.code !== 't-count-01').flatMap((e) => shopsOf(e.body).map(([s]) => s)),
+        'food M steak',
+        'Food Z capital',
+      ]),
+    ].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+    expect(names).toEqual(want);
+    expect(names).not.toContain('salt');
+    expect(names).not.toContain('Olive oil');
+    expect(names).not.toContain('food Q older');
+    // "food I milk" is in the dairy aisle in one recipe and the cupboard in another: one entry, one aisle.
+    expect(body.ingredients.filter((x) => x.shop === 'food I milk')).toHaveLength(1);
+    expect(body.ingredients.find((x) => x.shop === 'food M meat')?.aisle).toBe('meat');
+    expect(ran.filter((q) => /^\s*SELECT/i.test(q))).toHaveLength(1);
+  });
+  it('gives none before the first import, and none from rows written before their shop names', async () => {
+    expect((await ingredients()).body).toEqual({ import_id: null, ingredients: [] });
+    seed(
+      'imp-a',
+      ENTRIES.map((e) => ({ e, row: { shops: undefined } as Partial<RecipeRow> })),
+      true,
+    );
+    expect((await ingredients()).body).toEqual({ import_id: 'imp-a', ingredients: [] });
+  });
+  it('is behind the sign-in and read-only, like the other recipe routes', async () => {
+    seed('imp-a', all(), true);
+    expect((await call('/api/recipes/ingredients')).status).not.toBe(200);
+    _resetLimitsForTest();
+    expect((await call('/api/recipes/ingredients', { method: 'POST', jwt: alex, body: '{}' })).status).toBe(404);
+  });
+  it('a Cook with search asks the database no more often than any other search', async () => {
+    seed('imp-a', all(), true);
+    addSlim('imp-a');
+    // The tables are made on first use: once before counting.
+    await search({ ...BASIC, filters: { meal: 'dinner' } });
+    const plain = await sqlDuring(() => search({ ...BASIC, filters: { meal: 'dinner' } }));
+    const withCook = await sqlDuring(() =>
+      search({ ...BASIC, filters: { meal: 'dinner', cookWith: ['food M meat', 'food F grain'] } }),
+    );
+    expect(withCook.length).toBe(plain.length);
+    // Nor does it read a recipe's page (its body): the shop names are in its search row.
+    expect(withCook.some((q) => /\bbody\b/.test(q))).toBe(false);
   });
 });
 
