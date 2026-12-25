@@ -291,6 +291,146 @@ test('the slim first run at 320px with 200% text: no page scrolls sideways, from
   await page.context().close();
 });
 
+/** Words split over two lines in the page (owner, 25 Dec: "Exerc/ise", "M/o/n", "Everythin/g"), as Recipes' width
+ *  tests measure them: each word's line boxes. A hyphen, slash or dot is a place a line may break, and an email address
+ *  is not a word. */
+const splitWords = (page: Page) =>
+  page.evaluate(() => {
+    const out: string[] = [],
+      walk = document.createTreeWalker(document.getElementById('app') as Node, NodeFilter.SHOW_TEXT);
+    for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+      const el = t.parentElement;
+      if (!el || el.closest('.sr,[hidden]')) continue;
+      for (const m of (t.textContent ?? '').matchAll(/[^\s\-‐–—/·]+/g)) {
+        if (m[0].includes('@')) continue;
+        const rg = document.createRange();
+        rg.setStart(t, m.index);
+        rg.setEnd(t, m.index + m[0].length);
+        const tops = new Set([...rg.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top)));
+        if (tops.size > 1) out.push(`"${m[0]}" (${el.tagName.toLowerCase()}${el.className ? `.${el.className}` : ''})`);
+      }
+    }
+    return [...new Set(out)];
+  });
+/** The page at the app's usual type and its largest, with the phone's text at `pct`: no word split, nothing past the
+ *  phone's edge. Back to the usual sizes after, for the next tap. */
+const wholeWords = async (page: Page, pct: string, k: string) => {
+  for (const fs of ['0.9', '1.35']) {
+    await page.evaluate(
+      (o) => {
+        document.documentElement.style.setProperty('--fs', o.fs);
+        document.documentElement.style.fontSize = o.pct;
+      },
+      { fs, pct },
+    );
+    expect.soft(await splitWords(page), `${k} at ${pct}, type ${fs}: words split`).toEqual([]);
+    expect
+      .soft((await size(page)).w, `${k} at ${pct}, type ${fs}: wider than the phone`)
+      .toBeLessThanOrEqual(phoneWidth(page));
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.removeProperty('--fs');
+    document.documentElement.style.fontSize = '';
+  });
+};
+const WORD_USERS: Record<string, [string, string]> = {
+  '320 150%': ['wordsa', 'wordsb'],
+  '320 200%': ['wordsc', 'wordsd'],
+  '360 150%': ['wordse', 'wordsf'],
+  '360 200%': ['wordsg', 'wordsh'],
+  '390 150%': ['wordsi', 'wordsj'],
+  '390 200%': ['wordsk', 'wordsl'],
+};
+for (const w of [320, 360, 390])
+  for (const pct of ['150%', '200%'])
+    test(`at ${w}px with ${pct} text: every first-run and set-up page keeps whole words`, async ({
+      browser,
+      baseURL,
+    }) => {
+      if (!baseURL) throw new Error('no baseURL');
+      const [ua, ub] = WORD_USERS[`${w} ${pct}`] ?? ['', ''];
+      const look = (page: Page, k: string) => wholeWords(page, pct, k);
+      // The slim first run: the welcome, About you, the slim pages and Your first week.
+      const page = await phone(browser, baseURL, `${ua}@example.com`, w, 700);
+      await expect(page.getByRole('button', { name: 'Get started' })).toBeVisible();
+      await look(page, 'welcome');
+      await page.getByRole('button', { name: 'Get started' }).click();
+      await expect(page.locator('#fl-h')).toHaveText('About you');
+      await look(page, 'about you');
+      await type(page, 'First name', 'Robin');
+      await page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
+      await pickBorn(page, 'March', 1996);
+      await page.getByRole('button', { name: 'Next', exact: true }).click();
+      await expect(page.locator('#fl-h')).toHaveText('What should Slancio plan?');
+      await look(page, 'what should Slancio plan');
+      for (const a of ['Exercise', 'Nutrition', 'Study'])
+        await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
+      await page.getByRole('button', { name: 'Next', exact: true }).click();
+      const slim = ['ex-training', 'ex-week', 'food-what', 'food-targets', 'study'];
+      await setupFlow(page, {
+        until: 'Your first week',
+        on: Object.fromEntries(
+          slim.map((k) => [
+            k,
+            async () => {
+              await look(page, k);
+              await DEFAULTS[k]?.(page, {});
+              if ((await key(page)) === k) await look(page, `${k} answered`);
+            },
+          ]),
+        ),
+      });
+      await look(page, 'Your first week');
+      await page.context().close();
+      // The full pages: Gym and Cardio, Nutrition, Study and Your week, with Your workouts' others shown.
+      const full = await phone(browser, baseURL, `${ub}@example.com`, w, 700);
+      await firstRun(full, { first: 'Alex', areas: ['Exercise', 'Nutrition', 'Study', 'Your week'], flow: 'stay' });
+      const answers = { 'ex-what': ['Gym', 'Cardio'] };
+      const keys = [
+        'ex-what',
+        'gym-where',
+        'gym-equip',
+        'gym-level',
+        'gym-aim',
+        'gym-lifts',
+        'gym-split',
+        'gym-days',
+        'cardio-acts',
+        'cardio-run',
+        'cardio-set',
+        'cardio-way',
+        'cardio-days',
+        'cardio-week',
+        'diet-main',
+        'calc-body',
+        'calc-day',
+        'calc-aim',
+        'calc-result',
+        'study',
+        'week',
+      ];
+      await setupFlow(full, {
+        answers,
+        until: 'Your first week',
+        on: Object.fromEntries(
+          keys.map((k) => [
+            k,
+            async () => {
+              await look(full, k);
+              if (k === 'gym-split') {
+                await full.getByRole('button', { name: 'See others' }).click();
+                await look(full, 'gym-split others');
+              }
+              await DEFAULTS[k]?.(full, answers);
+              if ((await key(full)) === k) await look(full, `${k} answered`);
+            },
+          ]),
+        ),
+      });
+      await look(full, 'Your first week (full)');
+      await full.context().close();
+    });
+
 test('keys and focus: Enter on an option picks it, arrows don’t; Next moves on; the question takes the focus; Back keeps answers', async ({
   browser,
   baseURL,
