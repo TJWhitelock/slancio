@@ -54,6 +54,7 @@ async function measure(page: Page) {
       card: r(card).toJSON() as DOMRect,
       head: r(h).toJSON() as DOMRect,
       headWords: words.getBoundingClientRect().toJSON() as DOMRect,
+      pageWidth: document.documentElement.scrollWidth,
       list: r(list).toJSON() as DOMRect,
       rows: [...list.querySelectorAll(':scope > .rowb')].map((b) => {
         const what = b.querySelector('.what') as Element,
@@ -101,8 +102,9 @@ test('Others keeps its spacing at 320 px with 200% text, and stays on the screen
   const page = await toOthers(browser, baseURL, 'splitgapbig@example.com', 320, true);
   const m = await measure(page);
   check(m, '320 big');
-  // Others and its list stay on the screen (the page's title at this size is not this test's).
+  // Others, its list and the whole page stay on the phone's 320px (the set-up title wraps, 25 Dec).
   expect(m.head.right).toBeLessThanOrEqual(320);
   expect(m.list.right).toBeLessThanOrEqual(320);
+  expect(m.pageWidth).toBeLessThanOrEqual(320);
   await page.context().close();
 });

@@ -1553,13 +1553,19 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .welcome3 .whead p{margin:0;color:var(--ink2)}
 .wareas{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s4)}
 .wareas li{display:flex;gap:var(--s3);align-items:flex-start}
+/* A word wider than what's left beside the icon breaks at the edge (only with very large text, owner, 25 Dec). */
+.wareas li > span{min-width:0;overflow-wrap:anywhere}
 .wareas .wic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;flex:none;color:var(--c);background:var(--fill)}
 @supports (color:color-mix(in srgb,red 50%,blue)){.wareas .wic{background:color-mix(in srgb,var(--c) 16%,transparent)}}
 .wareas .wic .ic{width:20px;height:20px}
 .wareas b{display:block;font-size:var(--t-body)}
 .wareas small{display:block;color:var(--ink2);font-size:var(--t-sub)}
 .welcome3 .exday{margin:0;box-shadow:none;background:var(--surface)}
-.welcome3 .exday .exhead{justify-content:space-between}
+/* With very large text "Example" goes under the day rather than push the welcome past the screen (owner, 25 Dec). */
+.welcome3 .exday .exhead{justify-content:space-between;flex-wrap:wrap;row-gap:var(--s1)}
+/* And an item's words go under its time and ring when even one word won't fit beside them (12em: very large text only). */
+.welcome3 .exday{container-type:inline-size}
+@container (max-width:12em){.welcome3 .exday li{flex-wrap:wrap}}
 .welcome3 .exday .extag{position:static}
 .wfoot{margin-top:auto;display:flex;flex-direction:column;gap:var(--s2);padding:var(--s4) 0 calc(var(--s5) + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) var(--s4))}
 .wfoot .wtrust .textbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;font-size:inherit;font-weight:400;color:var(--ink2);text-decoration:underline}
@@ -1620,7 +1626,9 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 
 /* First run's set-up flow (15 Dec): Back beside the heading, a progress bar with no numbers, the calculator's result. */
 .flowtop{display:flex;align-items:center;gap:var(--s2);margin-left:calc(-1 * var(--s2))}
-.flowtop h1{margin:0}
+/* A long word wraps inside the screen, as the top bar's title (owner, 25 Dec: "Exercise" made a page 407px wide at
+   320px with 200% text). */
+.flowtop h1{margin:0;min-width:0;overflow-wrap:anywhere}
 .flowtop:not(:has(.iconbtn)){margin-left:0}
 .flowbar{display:flex;gap:6px}
 .flowbar i{flex:1;height:4px;border-radius:4px;background:var(--fill)}
@@ -1798,6 +1806,14 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* A picker row's answer gives way by whole words, never a letter a line ("Not set" at 320px with large text). */
 .fgroup div.f > .pickbtn{min-width:min-content}
 .fgroup div.f > .pickbtn .num{overflow-wrap:break-word}
+/* With the phone's text very large (12em is wider than any phone's group at the usual sizes) the answer or its box goes
+   under its question, as a narrow list's value does: the question's longest word and "18:00" or the number box no longer
+   push the page past the screen (owner, 25 Dec: 200% text at 320px). */
+@container (max-width:12em){
+  .fgroup div.f:has(> .pickbtn),.fgroup > label.f:has(> input[type=number]){flex-wrap:wrap;row-gap:0}
+  .fgroup div.f > .pickbtn{max-width:none;padding-left:0}
+  .fgroup > label.f > input[type=number]{max-width:100%;margin-bottom:var(--s1)}
+}
 /* Set-up has no tab bar or add button: no room kept for them under the page, so a page that fits the screen doesn't
    scroll (onboarding redesign: one screen a page). */
 #app.onboard:has(> .flowstep){padding-bottom:calc(32px + env(safe-area-inset-bottom))}
@@ -1947,6 +1963,12 @@ p.foot.rcfoot{margin:0}
 .hardsteps{display:flex;flex-direction:column;gap:2px}
 /* The slim set-up (23 Dec): Your first week's days, and Your profile's photo on Friends. */
 .fweek{list-style:none;margin:0;padding:0 var(--s4)}
+/* A Change row with the phone's text very large: Change goes under what it changes, as a narrow list's value does, so
+   neither runs past the screen nor breaks a word (owner, 25 Dec: 200% text at 320px). */
+@container (max-width:12em){
+  .chgrow{flex-wrap:wrap;row-gap:0}
+  .chgrow > .accent{flex:1 0 100%}
+}
 .fwday{display:grid;grid-template-columns:44px 1fr;gap:var(--s2);align-items:center;min-height:46px;padding:var(--s2) 0}
 .fwday + .fwday{border-top:.5px solid var(--line)}
 .fwd{font-size:var(--t-sub);color:var(--ink2);font-weight:600}

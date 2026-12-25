@@ -163,65 +163,131 @@ test('Gym and Cardio together: about 40 taps; one screen a page at 390×844', as
   await p2.context().close();
 });
 
-test('at 320px with large text: no page scrolls sideways and the day letters never overlap', async ({
+/** The app's largest type, and with `x2` the phone's text at 200% as well (owner, 25 Dec: a set-up page was 407px wide). */
+const large = (page: Page, x2: boolean) =>
+  page.evaluate((x) => {
+    document.documentElement.style.setProperty('--fs', '1.35');
+    if (x) document.documentElement.style.fontSize = '200%';
+  }, x2);
+/** The phone's own width. A page wider than the phone makes a mobile browser widen its layout to fit (innerWidth grows
+ *  with the page), so the page is measured against this, not against innerWidth. */
+const phoneWidth = (page: Page): number => page.viewportSize()?.width ?? 0;
+/** The deepest pieces that end past the phone's right edge, to say what made a page scroll sideways. */
+const pastEdge = (page: Page) =>
+  page.evaluate((vw) => {
+    return [...document.querySelectorAll('#app *')]
+      .filter((e) => e.getBoundingClientRect().right > vw + 0.5)
+      .filter((e) => ![...e.children].some((c) => c.getBoundingClientRect().right > vw + 0.5))
+      .map((e) => `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''} "${(e.textContent ?? '').trim().slice(0, 30)}"`)
+      .slice(0, 5);
+  }, phoneWidth(page));
+for (const x2 of [false, true])
+  test(`at 320px with large text${x2 ? ' and 200% text' : ''}: no page scrolls sideways and the day letters never overlap`, async ({
+    browser,
+    baseURL,
+  }) => {
+    if (!baseURL) throw new Error('no baseURL');
+    const page = await phone(browser, baseURL, x2 ? 'obnarrowbig@example.com' : 'obnarrow@example.com', 320, 640);
+    // 200% from the first set-up page: About you at 200% is the slim first run's test (below).
+    await large(page, false);
+    const check = (k: string) => async () => {
+      await large(page, x2);
+      const s = await size(page);
+      // At 200% a page past the screen also stops the next tap landing: said at once, naming the page.
+      (x2 ? expect : expect.soft)(s.w, `${k} sideways: ${(await pastEdge(page)).join(', ')}`).toBeLessThanOrEqual(
+        phoneWidth(page),
+      );
+      const boxes = await page
+        .locator('#app .daychips .chip')
+        .evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.top, r.right, r.bottom]));
+      for (let i = 0; i < boxes.length; i++)
+        for (let j = i + 1; j < boxes.length; j++) {
+          const [a, b] = [boxes[i] as number[], boxes[j] as number[]];
+          const hit = (a[0] ?? 0) < (b[2] ?? 0) - 0.5 && (b[0] ?? 0) < (a[2] ?? 0) - 0.5;
+          const hitV = (a[1] ?? 0) < (b[3] ?? 0) - 0.5 && (b[1] ?? 0) < (a[3] ?? 0) - 0.5;
+          expect.soft(hit && hitV, `${k}: day letters ${i} and ${j} overlap`).toBe(false);
+        }
+    };
+    await firstRun(page, { first: 'Alex', areas: ['Exercise', 'Nutrition', 'Study', 'Your week'], flow: 'stay' });
+    const keys = [
+      'ex-what',
+      'gym-where',
+      'gym-equip',
+      'gym-level',
+      'gym-aim',
+      'gym-lifts',
+      'gym-split',
+      'gym-days',
+      'cardio-acts',
+      'cardio-run',
+      'cardio-set',
+      'cardio-way',
+      'cardio-days',
+      'cardio-week',
+      'diet-main',
+      'calc-body',
+      'calc-day',
+      'calc-aim',
+      'calc-result',
+      'study',
+      'week',
+    ];
+    await setupFlow(page, {
+      answers: { 'ex-what': ['Gym', 'Cardio'] },
+      on: Object.fromEntries(
+        keys.map((k) => [
+          k,
+          async () => {
+            await check(k)();
+            await DEFAULTS[k]?.(page, { 'ex-what': ['Gym', 'Cardio'] });
+            if ((await key(page)) === k) await check(`${k} answered`)();
+          },
+        ]),
+      ),
+    });
+    await page.context().close();
+  });
+
+test('the slim first run at 320px with 200% text: no page scrolls sideways, from the welcome to Your first week', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const page = await phone(browser, baseURL, 'obnarrow@example.com', 320, 640);
-  await page.evaluate(() => document.documentElement.style.setProperty('--fs', '1.35'));
-  const check = (k: string) => async () => {
-    await page.evaluate(() => document.documentElement.style.setProperty('--fs', '1.35'));
+  const page = await phone(browser, baseURL, 'obslimbig@example.com', 320, 640);
+  const fits = async (k: string) => {
+    await large(page, true);
     const s = await size(page);
-    expect.soft(s.w, `${k} sideways`).toBeLessThanOrEqual(s.vw);
-    const boxes = await page
-      .locator('#app .daychips .chip')
-      .evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [r.left, r.top, r.right, r.bottom]));
-    for (let i = 0; i < boxes.length; i++)
-      for (let j = i + 1; j < boxes.length; j++) {
-        const [a, b] = [boxes[i] as number[], boxes[j] as number[]];
-        const hit = (a[0] ?? 0) < (b[2] ?? 0) - 0.5 && (b[0] ?? 0) < (a[2] ?? 0) - 0.5;
-        const hitV = (a[1] ?? 0) < (b[3] ?? 0) - 0.5 && (b[1] ?? 0) < (a[3] ?? 0) - 0.5;
-        expect.soft(hit && hitV, `${k}: day letters ${i} and ${j} overlap`).toBe(false);
-      }
+    expect(s.w, `${k} sideways: ${(await pastEdge(page)).join(', ')}`).toBeLessThanOrEqual(phoneWidth(page));
   };
-  await firstRun(page, { first: 'Alex', areas: ['Exercise', 'Nutrition', 'Study', 'Your week'], flow: 'stay' });
-  const keys = [
-    'ex-what',
-    'gym-where',
-    'gym-equip',
-    'gym-level',
-    'gym-aim',
-    'gym-lifts',
-    'gym-split',
-    'gym-days',
-    'cardio-acts',
-    'cardio-run',
-    'cardio-set',
-    'cardio-way',
-    'cardio-days',
-    'cardio-week',
-    'diet-main',
-    'calc-body',
-    'calc-day',
-    'calc-aim',
-    'calc-result',
-    'study',
-    'week',
-  ];
+  await expect(page.getByRole('button', { name: 'Get started' })).toBeVisible();
+  await fits('welcome');
+  await page.getByRole('button', { name: 'Get started' }).click();
+  await expect(page.locator('#fl-h')).toHaveText('About you');
+  await fits('about you');
+  await type(page, 'First name', 'Robin');
+  await page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
+  await pickBorn(page, 'March', 1996);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.locator('#fl-h')).toHaveText('What should Slancio plan?');
+  await fits('what should Slancio plan');
+  for (const a of ['Exercise', 'Nutrition', 'Study'])
+    await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
   await setupFlow(page, {
-    answers: { 'ex-what': ['Gym', 'Cardio'] },
+    until: 'Your first week',
     on: Object.fromEntries(
-      keys.map((k) => [
+      ['ex-training', 'ex-week', 'food-what', 'food-targets', 'study'].map((k) => [
         k,
         async () => {
-          await check(k)();
-          await DEFAULTS[k]?.(page, { 'ex-what': ['Gym', 'Cardio'] });
-          if ((await key(page)) === k) await check(`${k} answered`)();
+          await fits(k);
+          await DEFAULTS[k]?.(page, {});
+          if ((await key(page)) === k) await fits(`${k} answered`);
         },
       ]),
     ),
   });
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await fits('Your first week');
   await page.context().close();
 });
 
