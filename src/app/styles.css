@@ -1870,7 +1870,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .rfoffer .rowbtn{gap:var(--s2)}
 .rfoffer .what{overflow-wrap:break-word;min-width:0}
 .rfaisle{flex:none;color:var(--ink2)}
-.rfnosuch{color:var(--ink2)}
+.rfnosuch,.rfmore{color:var(--ink2)}
 .rcshow .btn[aria-disabled="true"]{opacity:.5;cursor:default}
 /* The Recipes page (owner's mockup, 25 Dec): what already applies with Change, the tiles (two columns, one with large
    text on a small phone: measured in em), and the search screen's bar (Back and the box). */

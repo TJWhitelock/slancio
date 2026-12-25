@@ -29,7 +29,8 @@
 //        Moderate-protein recipes (the kitchen exports them with no protein floor: protein_floor_g 0 in the search row)
 //        are looked at only with Moderate protein on, and then they are the only snacks (owner, 22 Dec 2026), with the
 //        pre-training ones: a recipe with a fuel band is listed whichever way the switch is (owner, 23 Dec 2026).
-//        Cook with (cookWith, 25 Dec): up to 10 of the live import's shop names (cookwith.ts), any case: only recipes
+//        Cook with (cookWith, 25 Dec): up to 10 shop names (cookwith.ts), any case (one the live import doesn't have
+//        matches nothing): only recipes
 //        using at least one, each row saying how many it uses and how many other things it needs (the basics not
 //        counted), the most of yours first, then the fewest to get, then best fit (unless another sort is picked). The
 //        shop names are in each search row (the import works them out from the body), so no body is read for it.
@@ -172,8 +173,8 @@ const isWords = (v: unknown): v is string[] =>
   ) &&
   new Set(v.map((w: string) => w.toLowerCase())).size === v.length;
 /** Cook with's shop names as sent (cookwith.ts): at most COOK_WITH_MAX, each trimmed, 1 to SHOP_MAX characters, no
- *  control characters, each once whatever its case, and no basic (never offered). Whether each is one of the live
- *  import's is checked with the search's own queries. */
+ *  control characters, each once whatever its case, and no basic (never offered). A name the live import doesn't have
+ *  matches nothing. */
 const isShops = (v: unknown): v is string[] =>
   Array.isArray(v) &&
   v.length <= COOK_WITH_MAX &&
@@ -473,19 +474,13 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     .all<{ import_id: string; code: string; summary: string; slim: string | null; words_ok: number }>();
   const importId = results[0]?.import_id ?? (await liveId(db));
   if (importId === null) return { res: json(200, { live: false, import_id: null, rows: [], matched: 0, left_out }) };
-  // Cook with: the names in lower case, each one of the live import's shop names (in any meal: the app offers the
-  // whole import's), counted in the same statement as what the diet left out, so no other query is made.
-  const have = new Set((s.filters.cookWith ?? []).map((x) => x.toLowerCase())),
-    cookLower = [...have],
-    known = cookLower.length
-      ? `, (SELECT COUNT(DISTINCT lower(json_extract(k.value, '$[0]'))) FROM recipes r2 JOIN recipe_live l2 ON l2.one = 1 AND r2.import_id = l2.import_id, json_each(CASE WHEN json_valid(r2.summary) THEN r2.summary ELSE '{}' END, '$.shops') k WHERE lower(json_extract(k.value, '$[0]')) IN (${cookLower.map(() => '?').join(', ')})) AS known`
-      : '';
+  // Cook with: the names in lower case. One the live import doesn't have (renamed since the app asked, say) matches
+  // nothing, rather than failing the search.
+  const have = new Set((s.filters.cookWith ?? []).map((x) => x.toLowerCase()));
   const outOfDiet = await db
-    .prepare(`SELECT COUNT(*) AS n${known} FROM recipes r ${sql(`NOT ${inDiet}`)}`)
-    .bind(...cookLower, ...allowed, ...values)
-    .first<{ n: number; known?: number }>();
-  if (cookLower.length && Number(outOfDiet?.known ?? 0) !== cookLower.length)
-    return refuse(400, 'bad search', 'bad search');
+    .prepare(`SELECT COUNT(*) AS n FROM recipes r ${sql(`NOT ${inDiet}`)}`)
+    .bind(...allowed, ...values)
+    .first<{ n: number }>();
   left_out.diet = Number(outOfDiet?.n ?? 0);
 
   // The faceted groups (Filters, 25 Dec): cuisine, ready in, main protein, good for (keeps and before training, which

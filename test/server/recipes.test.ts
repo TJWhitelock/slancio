@@ -1127,7 +1127,7 @@ describe('search: what it finds', () => {
     for (const b of BASICS)
       expect((await search({ ...BASIC, filters: { meal: 'dinner', cookWith: [b] } })).status).toBe(400);
   });
-  it('cook with: up to 10 known shop names, each once whatever its case; anything else is refused', async () => {
+  it('cook with: up to 10 shop names, each once whatever its case; one the live import doesn’t have matches nothing', async () => {
     seed('imp-a', all(), true);
     const status = async (cookWith: unknown) =>
       (await search({ ...BASIC, filters: { meal: 'dinner', cookWith } })).status;
@@ -1137,8 +1137,6 @@ describe('search: what it finds', () => {
     for (const bad of [
       known.slice(0, 11),
       ['food M meat', 'Food M Meat'],
-      ['food Z nothing'],
-      ['food M'],
       ['food M meat '],
       [''],
       ['x'.repeat(121)],
@@ -1148,12 +1146,19 @@ describe('search: what it finds', () => {
       null,
     ])
       expect(await status(bad), JSON.stringify(bad)).toBe(400);
-    // A name the live import has in another meal only (limes: a lunch) is known: it just matches no dinner.
-    const limes = await cook({ cookWith: ['limes'] });
-    expect(limes.matched).toBe(0);
-    // Only the live import's names: one only an older import had is unknown.
+    // A name the live import doesn't have (renamed, or only an older import's), or only part of one: it matches
+    // nothing, and never fails the search (the app may hold a name from before an import).
     seed('imp-b', [{ e: byCode('t-words-01'), row: { shops: [['food Q older', 'veg']] } }]);
-    expect(await status(['food Q older'])).toBe(400);
+    for (const gone of [['food Q older'], ['food Z nothing'], ['food M']]) {
+      const r = await cook({ cookWith: gone });
+      expect(r.matched, JSON.stringify(gone)).toBe(0);
+      expect(r.rows).toEqual([]);
+    }
+    // With a name it has, that one counts.
+    const mixed = await cook({ cookWith: ['food Z nothing', 'food M steak'] });
+    expect(mixed.rows.map((r) => [r.code, r.cook])).toEqual([['t-count-01', { uses: 1, more: 1 }]]);
+    // A name the live import has in another meal only (limes: a lunch) just matches no dinner.
+    expect((await cook({ cookWith: ['limes'] })).matched).toBe(0);
   });
   it('cook with: the counts on each option and the quick chips count only recipes using yours; the options stay at 0', async () => {
     seed('imp-a', all(), true);
@@ -1718,6 +1723,8 @@ describe('the ingredients Cook with offers (GET /api/recipes/ingredients)', () =
     expect(withCook.length).toBe(plain.length);
     // Nor does it read a recipe's page (its body): the shop names are in its search row.
     expect(withCook.some((q) => /\bbody\b/.test(q))).toBe(false);
+    // Nor does it unpack any other recipe's shop names in the database: only the rows the search reads anyway.
+    expect(withCook.some((q) => /json_each|shops/.test(q))).toBe(false);
   });
 });
 

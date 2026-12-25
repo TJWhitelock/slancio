@@ -60,11 +60,18 @@ export const FILTER_WORDS = {
   cookWith: 'Cook with',
   typeHave: 'Type what you have…',
   noSuch: 'No ingredient called that',
-  cookFoot: 'Lists recipes using these, fewest other things to buy first. Nothing is saved.',
+  cookFoot: 'Lists recipes using the most of these first. Nothing is saved.',
   cookUpTo: (n: number): string => `Up to ${n} things.`,
-  ingredientsLoading: 'Loading ingredients…',
-  ingredientsFailed: 'Couldn’t load the ingredients.',
-  basic: (name: string): string => `${name} is always counted as in.`,
+  alreadyPicked: 'Already picked',
+  /** Past the suggestions shown: "4 more: keep typing". */
+  moreMatches: (n: number): string => `${n} more: keep typing`,
+  suggestions: (n: number): string => `${n} ${n === 1 ? 'suggestion' : 'suggestions'}`,
+  /** A basic typed: "Olive oil is always counted as in.", "Rapeseed oil and olive oil are always counted as in." */
+  basic: (...names: string[]): string => {
+    const l = names.map(String),
+      t = l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : (l[0] ?? '');
+    return `${t.charAt(0).toUpperCase()}${t.slice(1)} ${l.length > 1 ? 'are' : 'is'} always counted as in.`;
+  },
   typeIngredient: 'Type an ingredient',
   add: 'Add',
   upTo: (n: number): string => `Up to ${n} words.`,

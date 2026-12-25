@@ -79,6 +79,11 @@ with one update of the one-row `recipe_live` pointer, so the app sees all of the
 mix. It keeps the new import and the one that was live before it, and removes any other. `--switch-back` makes the
 other kept import live with the same one update; running it again goes forward to the newer one.
 
+Each recipe's search row also gets its shop names, worked out from its page (`src/shared/recipes/cookwith.ts`), for
+Cook with. Only the import writes them, so **run Import recipes once after deploying the release that adds Cook with
+(25 Dec 2026)**. Until then, and after `--switch-back` to an import written before it, the app offers no Cook with
+(neither "Cook with what I have" nor "+ Cook with"); everything else works as before.
+
 ## Settings it reads
 
 The import talks to D1 through Cloudflare's HTTP API, using `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and

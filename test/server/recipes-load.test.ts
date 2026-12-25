@@ -94,6 +94,8 @@ const search = async (d: Db, body: unknown) => {
   return JSON.parse(await r.res.text()) as { rows: { code: string }[]; matched: number };
 };
 
+/** Made-up shop names the length of the kitchen's (about 20 characters). */
+const SHOP_POOL = Array.from({ length: 300 }, (_, i) => `food ${String(i).padStart(3, '0')} made-up item`);
 /** The searches measured: the largest list there is (dinner, any diet, nothing filtered: the search always takes one
  *  meal), and it with Moderate protein, filters, words to look for, cuisines, one protein with a leave-out word
  *  and the most protein first, and a page with opened codes. */
@@ -157,18 +159,8 @@ const CASES: [string, Record<string, unknown>][] = [
       aim: { by: 'kcal', value: 700 },
       filters: {
         meal: 'dinner',
-        cookWith: [
-          'food M meat',
-          'food F grain',
-          'food G beans',
-          'food H pepper',
-          'food M mince',
-          'food A wrap',
-          'food H greens',
-          'food A pouch',
-          'food A sauce',
-          'food E eggs',
-        ],
+        // Ten of the most used: most dinners use one or more, so nearly all are sized.
+        cookWith: SHOP_POOL.slice(0, 20).filter((_, i) => i % 2 === 0),
       },
     },
   ],
@@ -265,6 +257,21 @@ async function load(n: number): Promise<string> {
   _resetRecipeTablesForTest();
   const r = await importRecipes(exec, loadDoc(n), { now: new Date(Date.UTC(2026, 11, 23, 9)) });
   if (!r.ok) throw new Error(r.problems.slice(0, 5).join('\n'));
+  // Each recipe's shop names as the kitchen's run (Cook with review, 25 Dec): 9 to 11 a recipe, each the length of a
+  // real name, from a pool of 300 (the made-up bowls have only 2 to 10 short ones).
+  const rows = sqlite.prepare('SELECT code, summary FROM recipes WHERE import_id = ?').all(r.id) as {
+    code: string;
+    summary: string;
+  }[];
+  const up = sqlite.prepare('UPDATE recipes SET summary = ? WHERE import_id = ? AND code = ?');
+  rows.forEach((x, i) => {
+    // Three from the 20 most used (onions, garlic and the like, as in a real kitchen), the rest from the other 280.
+    const shops = Array.from({ length: 9 + (i % 3) }, (_, j) => [
+      j < 3 ? SHOP_POOL[(i * 3 + j * 7) % 20] : SHOP_POOL[20 + ((i * 7 + j * 31) % 280)],
+      'cupboard',
+    ]);
+    up.run(JSON.stringify({ ...JSON.parse(x.summary), shops }), r.id, x.code);
+  });
   return r.id;
 }
 

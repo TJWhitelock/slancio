@@ -208,28 +208,52 @@ test('from the Recipes page: type, pick three, the list most of yours first with
   await start.click();
   await expect(sheet(page).getByRole('heading', { name: 'Cook with' })).toBeVisible();
   await expect(box(page)).toHaveAttribute('placeholder', 'Type what you have…');
-  await expect(
-    sheet(page).getByText('Lists recipes using these, fewest other things to buy first. Nothing is saved.'),
-  ).toBeVisible();
+  await expect(sheet(page).getByText('Lists recipes using the most of these first. Nothing is saved.')).toBeVisible();
   // Nothing picked yet: Show can't be used.
   await expect(show(page)).toHaveAttribute('aria-disabled', 'true');
   // Typing offers the kitchen's names with it in them, each a row (the whole import's: steak is a lunch's too).
   await box(page).fill('food m');
-  await expect(offered(page)).toHaveText(['Food M meat', 'Food M mince', 'Food M steak']);
+  // Each word at the start of one of theirs: milk after them.
+  await expect(offered(page)).toHaveText(['Food M meat', 'Food M mince', 'Food M steak', 'Food I milk']);
   await expect(sheet(page).locator('.rfoffer button:visible').first()).toContainText('Meat');
+  // How many is read out.
+  await expect(sheet(page).locator('.rfcook [role=status]')).toHaveText('4 suggestions');
+  // More than 8: the first 8, and how many more.
+  await box(page).fill('food');
+  await expect(offered(page)).toHaveCount(8);
+  await expect(sheet(page).locator('.rfmore')).toHaveText(/^\d+ more: keep typing$/);
+  await settle(page);
+  await page.screenshot({ path: 'test-results/recipecook/2-suggest-390-light.png' });
+  await box(page).fill('food h');
+  await expect(sheet(page).locator('.rfmore')).toHaveCount(0);
   // Words that are no ingredient add nothing, and say so.
   await box(page).fill('food zz');
   await expect(offered(page)).toHaveCount(0);
   await expect(sheet(page).locator('.rfnosuch')).toHaveText('No ingredient called that');
   await box(page).press('Enter');
   await expect(sheet(page).locator('.rfwords')).toHaveCount(0);
-  // A basic is always counted as in.
+  // A basic is always counted as in; Enter never picks a product only because it has the word.
   await box(page).fill('Olive OIL');
   await expect(sheet(page).locator('.rfnosuch')).toHaveText('Olive oil is always counted as in.');
-  // Three picked (Enter takes the first offered): five dinners use one or more.
+  await box(page).fill('oil');
+  await expect(sheet(page).locator('.rfnosuch')).toHaveText('Rapeseed oil and olive oil are always counted as in.');
+  await expect(offered(page)).toHaveText(['Food B oil']);
+  await box(page).press('Enter');
+  await box(page).fill('salt');
+  await expect(sheet(page).locator('.rfnosuch')).toHaveText('Salt is always counted as in.');
+  await box(page).press('Enter');
+  await expect(sheet(page).locator('.rfwords')).toHaveCount(0);
+  // Three picked: five dinners use one or more.
   await pick(page, 'meat', 'Food M meat');
   await expect(box(page)).toBeFocused();
+  // One already picked is said so, never "no ingredient".
+  await box(page).fill('meat');
+  await expect(sheet(page).locator('.rfnosuch')).toHaveText('Already picked');
+  // Enter takes the first offered only when it starts with what is typed.
   await box(page).fill('grain');
+  await box(page).press('Enter');
+  await expect(sheet(page).locator('.rfwords button')).toHaveCount(1);
+  await box(page).fill('food f');
   await box(page).press('Enter');
   await expect(sheet(page).getByRole('button', { name: 'Remove Food F grain' })).toBeVisible();
   await pick(page, 'g bea', 'Food G beans');
@@ -313,38 +337,64 @@ test('from Filters › Ingredients: Cook with as a step; Cancel changes nothing;
   await page.context().close();
 });
 
-test('no shop names (an import from before them) or none to be had: no Cook with what I have; Try again in the picker', async ({
+/** No "+ Cook with" in the Filters sheet (opened from All dinners), Leave out still there. */
+async function noCookInFilters(page: Page): Promise<void> {
+  await app(page).locator('.rctiles .rctile').first().click();
+  await expect(rows(page).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Add filter' }).click();
+  await expect(sheet(page).getByRole('button', { name: /^Leave out/ })).toBeVisible();
+  await expect(sheet(page).getByRole('button', { name: /^Cook with/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+}
+
+test('no shop names (an import from before them), or none to be had: neither Cook with what I have nor + Cook with', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   await importRecipes(baseURL);
-  // The live import has no shop names (written before them): no chip.
+  // The live import as one written before the shop names: its search rows have none.
+  const res = await fetch(`${baseURL}__d1`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sql: "UPDATE recipes SET summary = json_remove(summary, '$.shops')" }),
+  });
+  expect(res.ok).toBe(true);
   const old = await open(browser, baseURL, { user: 'cookddd@example.com' });
-  await old.route('**/api/recipes/ingredients', (r) => r.fulfill({ json: { import_id: 'old', ingredients: [] } }));
   await toPage(old);
   await expect(app(old).locator('.rcstarts .chip').first()).toBeVisible();
   await expect(app(old).getByRole('button', { name: 'Cook with what I have' })).toHaveCount(0);
+  await noCookInFilters(old);
   await old.context().close();
-  // Offline: no chip either; from the Filters sheet, the picker says so, and Try again asks again.
+  // With shop names, but the call for them fails: hidden both ways too.
+  await importRecipes(baseURL);
   const page = await open(browser, baseURL, { user: 'cookeee@example.com' });
-  let down = true;
-  await page.route('**/api/recipes/ingredients', async (r) => {
-    if (down) return r.abort('internetdisconnected');
-    await r.continue().catch(() => {});
-  });
+  await page.route('**/api/recipes/ingredients', (r) => r.abort('internetdisconnected'));
   await toPage(page);
   await expect(app(page).locator('.rcstarts .chip').first()).toBeVisible();
   await expect(app(page).getByRole('button', { name: 'Cook with what I have' })).toHaveCount(0);
-  await app(page).locator('.rctiles .rctile').first().click();
-  await expect(rows(page).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Add filter' }).click();
-  await sheet(page).getByRole('button', { name: 'Cook with', exact: true }).click();
-  await expect(sheet(page).getByText('Couldn’t load the ingredients.')).toBeVisible();
-  down = false;
-  await sheet(page).getByRole('button', { name: 'Try again' }).click();
-  await box(page).fill('meat');
-  await expect(offered(page)).toHaveText(['Food M meat']);
+  await noCookInFilters(page);
+  await page.context().close();
+});
+
+test('the Recipes page’s sheet: every one taken off and Show clears Cook with', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'cookfff@example.com' });
+  await toPage(page);
+  await app(page).getByRole('button', { name: 'Cook with what I have' }).click();
+  await pick(page, 'steak', 'Food M steak');
+  await showList(page);
+  await expect(rows(page)).toHaveCount(1);
+  await page.getByRole('button', { name: 'Back to Recipes' }).click();
+  await app(page).getByRole('button', { name: 'Cook with what I have' }).click();
+  await sheet(page).getByRole('button', { name: 'Remove Food M steak' }).click();
+  // Nothing picked, but Cook with was on: Show takes it off.
+  await expect(show(page)).toHaveText('Show 7 dinners');
+  await show(page).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(7);
+  await expect(app(page).getByRole('button', { name: /^Remove Cook with/ })).toHaveCount(0);
   await page.context().close();
 });
 
@@ -374,6 +424,8 @@ for (const width of [320, 360, 390])
     const page = await open(browser, baseURL, {
       user: `cookw${'abc'[[320, 360, 390].indexOf(width)]}@example.com`,
       width,
+      // Dark from the start at 320 px (switching mid-page leaves some colours as they were), for the screenshots.
+      dark: width === 320,
     });
     await toPage(page);
     await app(page).getByRole('button', { name: 'Cook with what I have' }).click();
@@ -391,10 +443,8 @@ for (const width of [320, 360, 390])
       await taps(page, '#sheet .rfcook');
       await taps(page, '#sheet .rcshow');
       if (text === 200 && width === 320) {
-        await page.emulateMedia({ colorScheme: 'dark' });
         await settle(page);
         await page.screenshot({ path: 'test-results/recipecook/2-picker-320-200-dark.png' });
-        await page.emulateMedia({ colorScheme: 'light' });
       }
     }
     await page.evaluate(() => {
@@ -411,10 +461,8 @@ for (const width of [320, 360, 390])
       expect(await overlaps(page, '#app .rcchips button'), `list at ${text}%`).toEqual([]);
       await taps(page, '#app .rcfilters');
       if (text === 200 && width === 320) {
-        await page.emulateMedia({ colorScheme: 'dark' });
         await settle(page);
         await page.screenshot({ path: 'test-results/recipecook/3-list-320-200-dark.png', fullPage: true });
-        await page.emulateMedia({ colorScheme: 'light' });
       }
     }
     await page.getByRole('button', { name: 'Back to Recipes' }).click();
@@ -427,7 +475,6 @@ for (const width of [320, 360, 390])
       expect(await overlaps(page, '#app .rcstarts button'), `start chips at ${text}%`).toEqual([]);
       await taps(page, '#app .rcstarts');
       if (text === 200 && width === 320) {
-        await page.emulateMedia({ colorScheme: 'dark' });
         await settle(page);
         await page.screenshot({ path: 'test-results/recipecook/1-start-320-200-dark.png', fullPage: true });
       }

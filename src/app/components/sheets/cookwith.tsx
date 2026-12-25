@@ -4,18 +4,18 @@
 // saved. Two ways in: the Recipes page's "Cook with what I have" (its own sheet, for that meal, opening the list) and
 // the Filters sheet's Ingredients (a step).
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { COOK_WITH_MAX, isBasic } from '../../../shared/recipes/cookwith.ts';
+import { COOK_WITH_MAX } from '../../../shared/recipes/cookwith.ts';
 import type { Meal } from '../../../shared/recipes/types.ts';
 import { FILTER_WORDS, LIST_WORDS } from '../../../shared/recipes/words.ts';
 import {
   addCook,
+  cookTyped,
   dishFilters,
   type Ingredient,
   keptIngredients,
   loadIngredients,
   searchBody,
   searchRecipes,
-  suggestIngredients,
 } from '../../lib/recipes.ts';
 import { closeSheet } from '../../lib/ui.ts';
 import { openCookList } from '../../views/Recipes.tsx';
@@ -23,36 +23,37 @@ import { SheetPage } from './frame.tsx';
 
 const cap = (t: string): string => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
 
-/** The shop names, asked once this visit: null while asking, 'failed' when they couldn't come. */
-function useIngredients(): { list: Ingredient[] | null | 'failed'; again: () => void } {
-  const [list, setList] = useState<Ingredient[] | null | 'failed'>(() => keptIngredients()),
-    [tries, setTries] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: asked again only on Try again
+/** The shop names Cook with offers, once asked this visit (loadIngredients): null until they come, and empty when the
+ *  live import has none or they couldn't come, so neither way in is offered. */
+export function useIngredients(): Ingredient[] | null {
+  const [list, setList] = useState<Ingredient[] | null>(() => keptIngredients());
   useEffect(() => {
-    if (Array.isArray(list)) return undefined;
+    if (list) return undefined;
     let live = true;
-    setList(null);
     void loadIngredients().then((l) => {
-      if (live) setList(l ?? 'failed');
+      if (live) setList(l ?? []);
     });
     return () => {
       live = false;
     };
-  }, [tries]);
-  return { list, again: () => setTries((n) => n + 1) };
+  }, [list]);
+  return list;
 }
 
-/** The box, what typing offers, and the things picked as chips. `done` is where the focus goes when the last chip is
- *  taken off (never the box: on a phone that brings the keyboard up). */
-export function CookWithPicker(p: { picked: string[]; set: (l: string[]) => void; done: () => HTMLElement | null }) {
-  const { list, again } = useIngredients(),
-    [text, setText] = useState(''),
+/** The box, what typing offers (and how many more), and the things picked as chips. `done` is where the focus goes
+ *  when the last chip is taken off (never the box: on a phone that brings the keyboard up). */
+export function CookWithPicker(p: {
+  list: readonly Ingredient[];
+  picked: string[];
+  set: (l: string[]) => void;
+  done: () => HTMLElement | null;
+}) {
+  const [text, setText] = useState(''),
     box = useRef<HTMLInputElement>(null),
     chips = useRef<HTMLDivElement>(null),
     refocus = useRef<{ to: 'box' } | { to: 'chip'; i: number } | null>(null),
     full = p.picked.length >= COOK_WITH_MAX,
-    typed = text.trim().replace(/\s+/g, ' '),
-    offered = Array.isArray(list) ? suggestIngredients(list, typed, p.picked) : [];
+    t = cookTyped(p.list, text, p.picked);
   const pick = (shop: string): void => {
     p.set(addCook(p.picked, shop));
     setText('');
@@ -70,23 +71,29 @@ export function CookWithPicker(p: { picked: string[]; set: (l: string[]) => void
       at = r.to === 'chip' ? r.i : 0;
     (all[at] ?? all[at - 1] ?? p.done())?.focus();
   });
-  // What the words typed are when nothing is offered: a basic (always counted as in), or no shop name at all.
-  const nothing =
-    typed && Array.isArray(list) && !offered.length && !full
-      ? isBasic(typed)
-        ? FILTER_WORDS.basic(cap(typed.toLowerCase()))
-        : list.some((x) => x.shop.toLowerCase() === typed.toLowerCase())
-          ? null
-          : FILTER_WORDS.noSuch
-      : null;
+  // What is said under the box: a basic typed, or why nothing is offered.
+  const line = full
+    ? null
+    : t.basics.length
+      ? FILTER_WORDS.basic(...t.basics)
+      : t.nothing === 'picked'
+        ? FILTER_WORDS.alreadyPicked
+        : t.nothing === 'none'
+          ? FILTER_WORDS.noSuch
+          : null;
+  // Read out politely: how many are offered, and the line.
+  const said = [
+    ...(t.shown.length ? [FILTER_WORDS.suggestions(t.shown.length + t.more)] : []),
+    ...(line ? [line] : []),
+  ];
   return (
     <div className="rfcook">
       <form
         className="rfword"
         onSubmit={(e) => {
           e.preventDefault();
-          // Enter takes the first name offered; words that are no shop name add nothing.
-          if (offered[0]) pick(offered[0].shop);
+          // Enter takes the first name offered only when it starts with what is typed (never for a basic).
+          if (t.enter) pick(t.enter);
         }}
       >
         <input
@@ -103,19 +110,18 @@ export function CookWithPicker(p: { picked: string[]; set: (l: string[]) => void
           onChange={(e) => setText(e.target.value)}
         />
       </form>
-      {list === null ? <small className="muted">{FILTER_WORDS.ingredientsLoading}</small> : null}
-      {list === 'failed' ? (
-        <div className="callout">
-          <p>{FILTER_WORDS.ingredientsFailed}</p>
-          <button type="button" className="btn tonal sm self-start" onClick={again}>
-            {LIST_WORDS.tryAgain}
-          </button>
-        </div>
+      <p className="sr" role="status" aria-live="polite">
+        {text.trim() ? said.join('. ') : ''}
+      </p>
+      {line ? (
+        <small className="rfnosuch" aria-hidden="true">
+          {line}
+        </small>
       ) : null}
-      {offered.length ? (
+      {t.shown.length ? (
         // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
         <ul className="rows group rfoffer" role="list" aria-label={FILTER_WORDS.cookWith}>
-          {offered.map((x) => (
+          {t.shown.map((x) => (
             <li className="row" key={x.shop}>
               <button type="button" className="rowbtn" onClick={() => pick(x.shop)}>
                 <span className="lbl">
@@ -127,14 +133,7 @@ export function CookWithPicker(p: { picked: string[]; set: (l: string[]) => void
           ))}
         </ul>
       ) : null}
-      <p className="sr" role="status">
-        {nothing ?? ''}
-      </p>
-      {nothing ? (
-        <small className="rfnosuch" aria-hidden="true">
-          {nothing}
-        </small>
-      ) : null}
+      {t.more ? <small className="rfmore">{FILTER_WORDS.moreMatches(t.more)}</small> : null}
       {full ? <small>{FILTER_WORDS.cookUpTo(COOK_WITH_MAX)}</small> : null}
       {p.picked.length ? (
         <div className="chips tap rfwords" ref={chips}>
@@ -162,10 +161,14 @@ export function CookWithPicker(p: { picked: string[]; set: (l: string[]) => void
 /** The Recipes page's "Cook with what I have": its own sheet for the meal on the page, with a live "Show N dinners"
  *  that opens the meal's list with them (the other filters on still apply). Cancel changes nothing. */
 export function RecipeCookSheet({ meal }: { meal: Meal }): ReactNode {
-  const [picked, setPicked] = useState<string[]>(() => dishFilters(meal, {}, null).cookWith),
+  const list = useIngredients(),
+    // What was on when the sheet opened: with some, taking every one off and Show clears Cook with.
+    [was] = useState<string[]>(() => dishFilters(meal, {}, null).cookWith),
+    [picked, setPicked] = useState<string[]>(was),
     [n, setN] = useState<number | null>(null),
     [failed, setFailed] = useState(false),
-    key = picked.length ? JSON.stringify(searchBody({ ...dishFilters(meal, {}, null), cookWith: picked }, '')) : '';
+    can = picked.length > 0 || was.length > 0,
+    key = can ? JSON.stringify(searchBody({ ...dishFilters(meal, {}, null), cookWith: picked }, '')) : '';
   useEffect(() => {
     if (!key) return undefined;
     const stop = new AbortController();
@@ -182,24 +185,25 @@ export function RecipeCookSheet({ meal }: { meal: Meal }): ReactNode {
       stop.abort();
     };
   }, [key]);
-  const line = !picked.length || n === null || failed ? LIST_WORDS.showAll(meal) : LIST_WORDS.showN(n, meal);
+  const line = !can || n === null || failed ? LIST_WORDS.showAll(meal) : LIST_WORDS.showN(n, meal);
   return (
     <SheetPage title={FILTER_WORDS.cookWith} size="full">
       <CookWithPicker
+        list={list ?? []}
         picked={picked}
         set={setPicked}
         done={() => document.querySelector<HTMLElement>('#sheet .rcshow .btn')}
       />
       <div className="rcshow">
         <p className="sr" role="status" aria-live="polite">
-          {picked.length ? line : ''}
+          {can ? line : ''}
         </p>
         <button
           type="button"
           className="btn"
-          aria-disabled={picked.length ? undefined : true}
+          aria-disabled={can ? undefined : true}
           onClick={() => {
-            if (!picked.length) return;
+            if (!can) return;
             closeSheet();
             openCookList(meal, picked);
           }}

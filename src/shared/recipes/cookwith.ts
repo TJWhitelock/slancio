@@ -45,3 +45,54 @@ export function cookCount(row: Pick<RecipeRow, 'shops'>, have: ReadonlySet<strin
   }
   return { uses, more };
 }
+
+// --- what is typed, against the shop names (Cook with's box) --------------------------------------------------------
+
+/** A name or what is typed, as compared: accents off ("crème fraîche" is "creme fraiche"), lower case, single spaces. */
+export const foldName = (s: string): string =>
+  s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/** Other ways of writing what the kitchen names (reviewed 25 Dec 2026 against its tools/shop_registry.json): what is
+ *  typed on the left is looked for as the kitchen's words on the right, each from the start of a word. UK and US
+ *  spellings and the usual other names for the same product; nothing that would change which product it is. */
+export const OTHER_SPELLINGS: readonly [string, string][] = [
+  ['yoghurt', 'yogurt'],
+  ['yoghourt', 'yogurt'],
+  ['hummus', 'houmous'],
+  ['humous', 'houmous'],
+  ['chick peas', 'chickpeas'],
+  ['chick pea', 'chickpea'],
+  ['garbanzo beans', 'chickpeas'],
+  ['garbanzos', 'chickpeas'],
+  ['chili', 'chilli'],
+  ['pita', 'pitta'],
+  ['chapatti', 'chapati'],
+  ['minced beef', 'beef mince'],
+  ['ground beef', 'beef mince'],
+  ['minced lamb', 'lamb mince'],
+  ['minced pork', 'pork mince'],
+  ['minced turkey', 'turkey breast mince'],
+  ['turkey mince', 'turkey breast mince'],
+  ['eggplant', 'aubergine'],
+  ['zucchini', 'courgette'],
+  ['cilantro', 'coriander'],
+  ['arugula', 'rocket'],
+  ['scallion', 'spring onion'],
+  ['shrimp', 'prawn'],
+  ['cornstarch', 'cornflour'],
+  ['tomato paste', 'tomato puree'],
+];
+/** What is typed, as the kitchen would write it: folded (foldName), and any other spelling (OTHER_SPELLINGS) put as
+ *  the kitchen's. */
+export function typedName(typed: string): string {
+  let t = foldName(typed);
+  for (const [from, to] of OTHER_SPELLINGS)
+    t = t.replace(new RegExp(`(^| )${from}`, 'g'), (_m, lead: string) => `${lead}${to}`);
+  return t;
+}
+/** The basics what is typed names: one of them, or the last words of one ("oil" is rapeseed and olive oil, "pepper" is
+ *  ground black pepper), never a word that only starts one ("ground"). */
+export function basicsTyped(typed: string): string[] {
+  const t = foldName(typed);
+  return t ? BASICS.filter((b) => b === t || b.endsWith(` ${t}`)) : [];
+}

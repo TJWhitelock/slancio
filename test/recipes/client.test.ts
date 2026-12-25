@@ -52,6 +52,7 @@ import {
   _resetIngredientsForTest,
   SUGGEST_MAX,
   suggestIngredients,
+  cookTyped,
 } from '../../src/app/lib/recipes.ts';
 import { COOK_WITH_MAX } from '../../src/shared/recipes/cookwith.ts';
 import { loadRecipeStatus } from '../../src/app/lib/recipestatus.ts';
@@ -917,7 +918,12 @@ describe('Cook with: what you have now, from the kitchen’s shop names (25 Dec)
     expect(
       suggestIngredients([{ shop: 'presalad mix', aisle: 'veg' }, ...LIST], 'salad', []).map((x) => x.shop),
     ).toEqual(['spring onions (salad onions)', 'presalad mix']);
+    // Every word typed, in any order: the phrase first, then each word at the start of one of theirs.
     expect(suggestIngredients(LIST, 'basmati  rice', []).map((x) => x.shop)).toEqual([
+      'basmati rice',
+      'brown basmati rice',
+    ]);
+    expect(suggestIngredients(LIST, 'rice basmati', []).map((x) => x.shop)).toEqual([
       'basmati rice',
       'brown basmati rice',
     ]);
@@ -929,10 +935,97 @@ describe('Cook with: what you have now, from the kitchen’s shop names (25 Dec)
     ]);
     expect(suggestIngredients(LIST, '', [])).toEqual([]);
     expect(suggestIngredients(LIST, 'quinoa', [])).toEqual([]);
-    // At most SUGGEST_MAX rows, and characters that mean something in a pattern are just letters.
-    expect(suggestIngredients(LIST, 'i', [])).toHaveLength(SUGGEST_MAX);
+    // Characters that mean something in a pattern are just letters.
     expect(suggestIngredients(LIST, '(', []).map((x) => x.shop)).toEqual(['spring onions (salad onions)']);
     expect(suggestIngredients(LIST, '.*', [])).toEqual([]);
+  });
+  /** Names as a kitchen might have them (plain grocery words): for the spellings, the basics and more than 8. */
+  const SHOP: Ingredient[] = [
+    'chilli powder',
+    'extra-lean beef mince (5% fat or less)',
+    'fresh beansprouts',
+    'fresh red chillies',
+    'frozen broad beans',
+    'green beans',
+    'Greek-style plain yogurt',
+    'half-fat crème fraîche',
+    'houmous',
+    'lamb mince',
+    'raw king prawns, no added salt',
+    'reduced-sugar baked beans',
+    'sesame oil',
+    'tinned black-eyed beans',
+    'tinned butter beans',
+    'tinned cannellini beans',
+    'tinned chickpeas',
+    'tinned haricot beans',
+    'tinned red kidney beans',
+    'tinned sardines in olive oil',
+    'tomato puree',
+    'turkey breast mince',
+    'watercress',
+    'eggs',
+  ].map((shop) => ({ shop, aisle: 'cupboard' }));
+  const offer = (typed: string, picked: string[] = []) => suggestIngredients(SHOP, typed, picked).map((x) => x.shop);
+  it.each([
+    ['yoghurt', ['Greek-style plain yogurt']],
+    ['hummus', ['houmous']],
+    ['chick peas', ['tinned chickpeas']],
+    ['creme fraiche', ['half-fat crème fraîche']],
+    ['CRÈME FRAÎCHE', ['half-fat crème fraîche']],
+    ['chili', ['chilli powder', 'fresh red chillies']],
+    ['minced beef', ['extra-lean beef mince (5% fat or less)']],
+    ['minced lamb', ['lamb mince']],
+    ['turkey mince', ['turkey breast mince']],
+    ['tomato paste', ['tomato puree']],
+    ['shrimp', ['raw king prawns, no added salt']],
+  ])('another spelling finds the kitchen’s name: %s', (typed, want) => {
+    expect(offer(typed)).toEqual(want);
+  });
+  it('more than 8: the first 8 and how many more; the tinned beans found by "tinned beans"', () => {
+    const beans = cookTyped(SHOP, 'beans', []);
+    expect(beans.shown).toHaveLength(SUGGEST_MAX);
+    expect(SUGGEST_MAX).toBe(8);
+    expect(beans.more).toBe(1);
+    expect(cookTyped(SHOP, 'tinned beans', []).shown.map((x) => x.shop)).toEqual([
+      'tinned black-eyed beans',
+      'tinned butter beans',
+      'tinned cannellini beans',
+      'tinned haricot beans',
+      'tinned red kidney beans',
+    ]);
+    expect(cookTyped(SHOP, 'tinned beans', []).more).toBe(0);
+  });
+  it('a basic typed: said to be counted as in, and Enter picks nothing, whatever has its words', () => {
+    const olive = cookTyped(SHOP, 'olive oil', []);
+    expect(olive.basics).toEqual(['olive oil']);
+    expect(olive.shown.map((x) => x.shop)).toEqual(['tinned sardines in olive oil']);
+    expect(olive.enter).toBeNull();
+    expect(olive.nothing).toBeNull();
+    expect(cookTyped(SHOP, 'oil', []).basics).toEqual(['rapeseed oil', 'olive oil']);
+    expect(cookTyped(SHOP, 'oil', []).enter).toBeNull();
+    expect(cookTyped(SHOP, 'salt', []).enter).toBeNull();
+    expect(cookTyped(SHOP, 'water', []).enter).toBeNull();
+    expect(cookTyped(SHOP, 'pepper', []).basics).toEqual(['ground black pepper']);
+    expect(cookTyped(SHOP, 'pepper', []).nothing).toBeNull();
+  });
+  it('Enter picks the first name offered only when it starts with what is typed', () => {
+    expect(cookTyped(SHOP, 'eggs', []).enter).toBe('eggs');
+    expect(cookTyped(SHOP, 'tinned chick', []).enter).toBe('tinned chickpeas');
+    expect(cookTyped(SHOP, 'hummus', []).enter).toBe('houmous');
+    // Only inside a name: tap it instead.
+    expect(cookTyped(SHOP, 'chickpeas', []).shown.map((x) => x.shop)).toEqual(['tinned chickpeas']);
+    expect(cookTyped(SHOP, 'chickpeas', []).enter).toBeNull();
+    expect(cookTyped(SHOP, 'cress', []).enter).toBeNull();
+    expect(cookTyped(SHOP, 'quinoa', []).enter).toBeNull();
+  });
+  it('nothing offered: "Already picked" for one already picked, else no such ingredient', () => {
+    expect(cookTyped(SHOP, 'houmous', ['houmous']).nothing).toBe('picked');
+    expect(cookTyped(SHOP, 'hummus', ['houmous']).nothing).toBe('picked');
+    expect(cookTyped(SHOP, 'egg', ['eggs']).nothing).toBe('picked');
+    expect(cookTyped(SHOP, 'quinoa', ['eggs']).nothing).toBe('none');
+    expect(cookTyped(SHOP, '', []).nothing).toBeNull();
+    expect(cookTyped(SHOP, 'eggs', []).nothing).toBeNull();
   });
   it('picked: each once whatever its case, at most 10', () => {
     expect(addCook(['chickpeas'], 'Chickpeas')).toEqual(['chickpeas']);

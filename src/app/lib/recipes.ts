@@ -49,7 +49,7 @@ import {
   RECIPE_DIETS,
   type RecipeDiet,
 } from '../../shared/recipes/types.ts';
-import { COOK_WITH_MAX, isBasic, SHOP_MAX } from '../../shared/recipes/cookwith.ts';
+import { basicsTyped, COOK_WITH_MAX, foldName, isBasic, SHOP_MAX, typedName } from '../../shared/recipes/cookwith.ts';
 import { FILTER_WORDS, LINE_OVERNIGHT, LIST_WORDS, NUTRIENT_WORDS, SWITCH_WORDS } from '../../shared/recipes/words.ts';
 import { FOOD_SWITCHES } from '../../shared/model/foodprefs.ts';
 import { answersNow, dietNow } from './diet.ts';
@@ -930,31 +930,58 @@ export const _resetIngredientsForTest = (): void => {
   ingredientsKept = null;
   ingredientsAsked = null;
 };
-/** How many suggestions the box shows at once. */
-export const SUGGEST_MAX = 6;
-/** What typing offers: the shop names with the words typed in them, not picked yet; those starting with them first,
- *  then those with a word starting with them, then the rest, each lot in the list's order. */
+/** How many suggestions the box shows at once; past them, "N more: keep typing". */
+export const SUGGEST_MAX = 8;
+/** A name with brackets, commas and hyphens as spaces, so each word in it starts after a space. */
+const spaced = (n: string): string => ` ${n.replace(/[(),-]/g, ' ').replace(/\s+/g, ' ')}`;
+/** Every shop name with what is typed in it, or each word typed at the start of one of its words (folded, other
+ *  spellings as the kitchen's: cookwith.ts), not picked yet: those starting with what is typed first, then those with
+ *  it at the start of a word, then those with each word typed at the start of one of theirs, then the rest, each lot
+ *  in the list's order. */
 export function suggestIngredients(
   list: readonly Ingredient[],
   typed: string,
   picked: readonly string[],
-  max = SUGGEST_MAX,
 ): Ingredient[] {
-  const q = typed.trim().replace(/\s+/g, ' ').toLowerCase();
+  const q = typedName(typed);
   if (!q) return [];
-  const have = new Set(picked.map((x) => x.toLowerCase())),
-    rank = (name: string): number => {
-      const n = name.toLowerCase();
-      if (n.startsWith(q)) return 0;
-      // A word in it starting with them ("baby spinach" for "spin").
-      return ` ${n.replace(/[(),-]/g, ' ')}`.includes(` ${q}`) ? 1 : 2;
-    };
+  const words = q.split(' '),
+    have = new Set(picked.map((x) => foldName(x))),
+    rank = (n: string): number =>
+      n.startsWith(q) ? 0 : spaced(n).includes(` ${q}`) ? 1 : words.every((w) => spaced(n).includes(` ${w}`)) ? 2 : 3;
   return list
-    .filter((x) => !have.has(x.shop.toLowerCase()) && x.shop.toLowerCase().includes(q))
-    .map((x, i) => ({ x, r: rank(x.shop), i }))
+    .map((x, i) => ({ x, n: foldName(x.shop), i }))
+    .map((y) => ({ ...y, r: rank(y.n) }))
+    .filter((y) => !have.has(y.n) && (y.r < 3 || y.n.includes(q)))
     .sort((a, b) => a.r - b.r || a.i - b.i)
-    .slice(0, max)
     .map((y) => y.x);
+}
+/** What the box shows for what is typed: the first SUGGEST_MAX names offered and how many more; the basics it names
+ *  (always counted as in); "No ingredient called that" or "Already picked" when nothing is offered; and what Enter
+ *  picks: the first name offered only when it starts with what is typed, and never when a basic is typed (so "olive
+ *  oil" never adds sardines in olive oil, nor "salt" prawns with no added salt). */
+export function cookTyped(
+  list: readonly Ingredient[],
+  typed: string,
+  picked: readonly string[],
+): { shown: Ingredient[]; more: number; basics: string[]; nothing: 'none' | 'picked' | null; enter: string | null } {
+  const q = typedName(typed),
+    all = suggestIngredients(list, typed, picked),
+    basics = basicsTyped(typed),
+    top = all[0];
+  const wasPicked = (): boolean =>
+    suggestIngredients(
+      picked.map((shop) => ({ shop, aisle: '' })),
+      typed,
+      [],
+    ).length > 0;
+  return {
+    shown: all.slice(0, SUGGEST_MAX),
+    more: Math.max(0, all.length - SUGGEST_MAX),
+    basics,
+    nothing: q && !all.length && !basics.length ? (wasPicked() ? 'picked' : 'none') : null,
+    enter: !basics.length && top && foldName(top.shop).startsWith(q) ? top.shop : null,
+  };
 }
 /** The list with a shop name added: once whatever its case, and at most COOK_WITH_MAX. */
 export const addCook = (list: readonly string[], shop: string): string[] =>

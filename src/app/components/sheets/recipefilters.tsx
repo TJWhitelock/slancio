@@ -43,7 +43,7 @@ import { closeSheet, ui } from '../../lib/ui.ts';
 import { dietAlways } from '../../views/Recipes.tsx';
 import { Switch } from '../../views/settings/parts.tsx';
 import { RadioGrid, RowBtn } from '../ui.tsx';
-import { CookWithPicker } from './cookwith.tsx';
+import { CookWithPicker, useIngredients } from './cookwith.tsx';
 import { SheetPage, Step } from './frame.tsx';
 
 type Mode = 'any' | 'least' | 'most';
@@ -281,6 +281,8 @@ export function RecipeFiltersSheet(): ReactNode {
     // finger or the keyboard focus.
     [touched, setTouched] = useState<Cuisine[]>(() => listFilters().cuisines),
     [allCuisines, setAllCuisines] = useState(false),
+    // Cook with's shop names (asked once a visit): none, and it isn't offered.
+    ingredients = useIngredients(),
     focusCuisine = useRef<Cuisine | null>(null),
     cuisineGroup = useRef<HTMLDivElement>(null);
   const offered = mealsOffered(timesNow()),
@@ -559,17 +561,20 @@ export function RecipeFiltersSheet(): ReactNode {
           clear={() => setD((x) => ({ ...x, cookWith: [], avoid: [] }))}
         />
         <div className="chips tap">
-          <button
-            type="button"
-            className="chip"
-            data-opener="rf-cook"
-            aria-label={`${FILTER_WORDS.cookWith}${d.cookWith.length ? ` ${d.cookWith.length}` : ''}`}
-            onClick={() => setStep('cook')}
-          >
-            <span aria-hidden="true">+ </span>
-            {FILTER_WORDS.cookWith}
-            {d.cookWith.length ? <small> {d.cookWith.length}</small> : null}
-          </button>
+          {/* Only once the live import has its shop names (an import from before them has none). */}
+          {ingredients?.length ? (
+            <button
+              type="button"
+              className="chip"
+              data-opener="rf-cook"
+              aria-label={`${FILTER_WORDS.cookWith}${d.cookWith.length ? ` ${d.cookWith.length}` : ''}`}
+              onClick={() => setStep('cook')}
+            >
+              <span aria-hidden="true">+ </span>
+              {FILTER_WORDS.cookWith}
+              {d.cookWith.length ? <small> {d.cookWith.length}</small> : null}
+            </button>
+          ) : null}
           <button
             type="button"
             className="chip"
@@ -620,6 +625,7 @@ export function RecipeFiltersSheet(): ReactNode {
         }
       >
         <CookWithPicker
+          list={ingredients ?? []}
           picked={d.cookWith}
           set={(l) => setD((x) => ({ ...x, cookWith: l }))}
           done={() => document.querySelector<HTMLElement>('#sheet .steptrail button')}
