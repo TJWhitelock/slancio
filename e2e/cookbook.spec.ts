@@ -354,7 +354,7 @@ async function standIn(
     if (!how) return r.abort('internetdisconnected');
     if (how.wait) await new Promise((ok) => setTimeout(ok, how.wait));
     const from = b.offset ?? 0,
-      // Another order's recipes are "b", Under 30 min's "q".
+      // Another order's recipes are "b", 30 min or less's "q".
       tag = `${how.order?.startsWith('imp-b') ? 'b' : ''}${b.filters.readyIn ? 'q' : ''}`;
     return r
       .fulfill({
@@ -388,14 +388,14 @@ test('Show 20 more does nothing while a new list is on its way, then works for i
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, { user: 'cookrxm@example.com' });
   await page.route('**/api/recipes/status', (r) => r.fulfill({ json: { live: true, import_id: 'imp-made-up' } }));
-  // Under 30 min's first page and the whole list's second page are slow.
+  // 30 min or less's first page and the whole list's second page are slow.
   const asked = await standIn(page, (b) =>
     b.filters.readyIn && !b.offset ? { wait: 800 } : !b.filters.readyIn && b.offset ? { wait: 1500 } : {},
   );
   await toRecipes(page);
   await expect(rows(page)).toHaveCount(20);
   const more = page.getByRole('button', { name: 'Show 20 more' }),
-    quick = page.locator('#app .rcchips').getByRole('button', { name: /^Under 30 min/ });
+    quick = page.locator('#app .rcchips').getByRole('button', { name: /^30 min or less/ });
   // A new list asked for (since the Recipes page, 25 Dec, the meal is picked before the list, so a quick chip): a tap
   // on Show 20 more before its list comes does nothing.
   await quick.click();
@@ -415,7 +415,7 @@ test('Show 20 more does nothing while a new list is on its way, then works for i
   await more.click();
   await expect(rows(page)).toHaveCount(40);
   await expect(rows(page).nth(20)).toContainText('Made-up dinner bowl q21');
-  // The whole list again; its second page answers only after Under 30 min is on again: it is not added to that list.
+  // The whole list again; its second page answers only after 30 min or less is on again: it is not added to that list.
   await quick.click();
   await expect(rows(page).first()).toContainText('Made-up dinner bowl 1');
   await expect(rows(page)).toHaveCount(20);
@@ -497,7 +497,7 @@ test('the Recipes page has the meal, not the diet chips; the list its quick chip
   // The meal is not counted as a filter.
   await expect(page.getByRole('button', { name: 'Filters', exact: true })).toBeVisible();
   const quick = (name: string) => page.locator('#app .rcchips').getByRole('button', { name, exact: true });
-  for (const q of ['Under 30 min', 'Freezes', 'Before training'])
+  for (const q of ['30 min or less', 'Freezes', 'Before training'])
     await expect(quick(q)).toHaveAttribute('aria-pressed', 'false');
   await expect(quick('Vegan')).toHaveCount(0);
   // A row: time first, whole grams of protein; no diet word.

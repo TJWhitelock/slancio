@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type cfg, cfg as cfg_ } from '../../src/app/lib/docs.ts';
 import {
   clearedFilters,
+  clearedFor,
   cuisineOrder,
   defaultMeal,
   appliedLine,
@@ -14,12 +15,17 @@ import {
   filterCount,
   footLine,
   keepList,
+  keepOther,
+  keptOther,
   keptCuisines,
   keptList,
   type ListFilters,
   listSwitches,
   type ListRow,
   listTitle,
+  listView,
+  filtersOf,
+  sameView,
   nextPage,
   noFilters,
   noteRecent,
@@ -489,6 +495,32 @@ describe('the list kept for Back', () => {
     expect(keptList('pick', 1000)).toBeNull();
     expect(keptList('y', 1000)?.k).toBe('ok');
   });
+  it('the Recipes page’s own lists are kept apart: any number of other lists never push them out', () => {
+    const ok = (n: number) => ({
+      k: 'ok' as const,
+      a: { ...(parseAnswer({ rows: [] }) as NonNullable<ReturnType<typeof parseAnswer>>), matched: n },
+      live: true,
+      seen: [],
+    });
+    const page = ok(64);
+    keepList('page-dinner', page, 1000, true);
+    for (let i = 0; i < 20; i++) keepList(`chip-${i}`, ok(i), 1000);
+    expect(keptList('page-dinner', 1000)).toBe(page);
+    expect(keptList('chip-19', 1000)?.k).toBe('ok');
+    // The same question kept by a list again stays the page's.
+    keepList('page-dinner', ok(65), 1000);
+    for (let i = 20; i < 40; i++) keepList(`chip-${i}`, ok(i), 1000);
+    const kept = keptList('page-dinner', 1000);
+    expect(kept?.k === 'ok' ? kept.a.matched : null).toBe(65);
+  });
+  it('the search’s other meals: kept only when every meal answered, for 15 minutes', () => {
+    keepOther('w', [], false, 1000);
+    expect(keptOther('w', 1000)).toBeNull();
+    keepOther('w', [], true, 1000);
+    expect(keptOther('w', 1000)).toEqual([]);
+    expect(keptOther('v', 1000)).toBeNull();
+    expect(keptOther('w', 1000 + 15 * 60_000)).toBeNull();
+  });
 });
 
 describe('the Recipes page: pick first, then the list; search behind the magnifier (25 Dec)', () => {
@@ -525,7 +557,7 @@ describe('the Recipes page: pick first, then the list; search behind the magnifi
     });
     expect(filterCount(dinner({ families: ['soup', 'pie'] }))).toBe(0);
   });
-  it('Or start from: Under 30 min, Freezes and Before training, only those with a recipe; each opens its list', async () => {
+  it('Or start from: 30 min or less, Freezes and Before training, only those with a recipe; each opens its list', async () => {
     her();
     const status = async (j: Record<string, unknown>) => {
       vi.stubGlobal('fetch', async () => Response.json(j));
@@ -533,7 +565,7 @@ describe('the Recipes page: pick first, then the list; search behind the magnifi
     };
     await status({ live: true, import_id: 'i', fuel: true });
     expect(startChips({ ready30: 9, freezes: 0, fuel: 2 }).map((c) => [c.key, c.text])).toEqual([
-      ['ready30', 'Under 30 min'],
+      ['ready30', '30 min or less'],
       ['fuel', 'Before training'],
     ]);
     expect(startFilters('lunch', 'ready30')).toEqual({ ...noFilters('lunch'), readyIn: 30 });
@@ -560,7 +592,40 @@ describe('the Recipes page: pick first, then the list; search behind the magnifi
     expect(listTitle(startFilters('dinner', 'freezes'), 'freezes')).toBe('Freezes');
     // The start chip taken off on the list: no longer its name.
     expect(listTitle({ ...startFilters('dinner', 'freezes'), keeps: [] }, 'freezes')).toBe('All dinners');
-    expect(listTitle(startFilters('dinner', 'ready30'), 'ready30')).toBe('Under 30 min');
+    expect(listTitle(startFilters('dinner', 'ready30'), 'ready30')).toBe('30 min or less');
+  });
+  it('Filters › Clear keeps the list’s dish: its family, or Something different’s families, and the meal', () => {
+    const f = dinner({ families: ['soup', 'pie'], readyIn: 30, cuisines: ['thai'] });
+    expect(clearedFor(f)).toEqual({ ...clearedFilters('dinner'), families: ['soup', 'pie'] });
+    expect(clearedFor(dinner({ family: 'curry', fuel: true }))).toEqual({
+      ...clearedFilters('dinner'),
+      family: 'curry',
+    });
+  });
+  it('a list’s meal and dish, for its address: a tile’s, Something different’s or a start chip’s, and back again', () => {
+    expect(listView(noFilters('lunch'), null)).toEqual({ meal: 'lunch', family: null, families: [], start: null });
+    expect(listView({ ...noFilters('lunch'), family: 'curry', readyIn: 30 }, null)).toEqual({
+      meal: 'lunch',
+      family: 'curry',
+      families: [],
+      start: null,
+    });
+    const start = listView(startFilters('dinner', 'freezes'), 'freezes');
+    expect(start).toEqual({ meal: 'dinner', family: null, families: [], start: 'freezes' });
+    expect(filtersOf(start)).toEqual({ f: startFilters('dinner', 'freezes'), from: 'freezes' });
+    expect(filtersOf({ meal: 'dinner', family: null, families: ['soup', 'pie'], start: null })).toEqual({
+      f: { ...noFilters('dinner'), families: ['soup', 'pie'] },
+      from: null,
+    });
+    // The same list whatever filters are on now (the start chip taken off stays its list).
+    expect(sameView(listView({ ...startFilters('dinner', 'freezes'), keeps: [] }, 'freezes'), start)).toBe(true);
+    expect(sameView(listView(noFilters('dinner'), null), start)).toBe(false);
+    expect(
+      sameView(
+        { meal: 'dinner', family: null, families: ['soup'], start: null },
+        { meal: 'dinner', family: null, families: ['pie'], start: null },
+      ),
+    ).toBe(false);
   });
   it('what already applies, from your settings: "Vegetarian · no peanuts · no milk · sized for your dinner"', () => {
     expect(appliedLine('vegetarian', ['peanuts', 'milk'], [], {}, 'dinner', false)).toBe(

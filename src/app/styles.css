@@ -1846,8 +1846,8 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .rcchips{margin-top:var(--s3)}
 /* The Recipes page (owner's mockup, 25 Dec): what already applies with Change, the tiles (two columns, one with large
    text on a small phone: measured in em), and the search screen's bar (Back and the box). */
-.rcapplied{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);margin:var(--s2) 0 0;color:var(--ink2);font-size:var(--t-sub);overflow-wrap:break-word}
-.rcapplied > span{min-width:0}
+.rcapplied{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 var(--s2);margin:var(--s2) 0 0;color:var(--ink2);font-size:var(--t-sub);overflow-wrap:break-word}
+.rcapplied > span{min-width:0;flex:1 1 12em}
 .rcapplied .textbtn{flex:none;font-size:var(--t-sub);margin-right:calc(-1 * var(--s3))}
 .rckinds{container-type:inline-size}
 .rctiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2)}
@@ -1877,6 +1877,11 @@ p.foot.rcfoot{margin:0}
   .rcsegbox .seg{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:4px}
   .rcsegbox .seg.thumb::before{display:none}
   .rcsegbox .seg button.on{background:var(--surface);box-shadow:var(--e1)}
+}
+/* Narrower still (a small phone with large text): one a row, so no word breaks ("Breakfas / t"). */
+@container (max-width:12.5em){
+  /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
+  .rcsegbox .seg{grid-template-columns:minmax(0,1fr) !important}
 }
 /* The recipe page (P5, 21 Dec; mockup screen 3): the name and its line, "Your dinner" figures three to a row (two on a
    narrow screen or with large text), the line on why this size, Smaller | Larger, Portions, the allergens box, the

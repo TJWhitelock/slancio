@@ -256,7 +256,7 @@ test('a change undone before its answer comes: the list as it was, not left busy
   await toRecipes(page);
   const more = page.getByRole('button', { name: 'Show 20 more' });
   await expect(more).not.toHaveAttribute('aria-disabled');
-  const quick = page.locator('#app .rcchips').getByRole('button', { name: /^Under 30 min/ });
+  const quick = page.locator('#app .rcchips').getByRole('button', { name: /^30 min or less/ });
   await quick.click();
   await expect(more).toHaveAttribute('aria-disabled', 'true');
   await quick.click();

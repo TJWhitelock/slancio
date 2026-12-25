@@ -230,7 +230,7 @@ test('no book icon until an import is live; then the list sized for your dinner,
   await box.fill('patties');
   await expect(rows(page)).toHaveCount(1);
   await box.fill('nothing like this');
-  await expect(page.getByText('No recipes match.')).toBeVisible();
+  await expect(page.locator('#app .callout').getByText('No recipes match.')).toBeVisible();
   await box.fill('bowl');
   await expect(rows(page)).toHaveCount(DINNERS);
 
@@ -264,7 +264,7 @@ test('diet and allergies leaving out most say so, with the way to Settings › N
   await expect(page.locator('.rcapplied > span')).toHaveText('Vegan · no peanuts · sized for your lunch');
   await expect(page.getByText('Your diet and allergies leave out 2 of 2 recipes.')).toBeVisible();
   await expect(page.getByText('0 are left before filters. Vegan, no peanuts.')).toBeVisible();
-  await expect(page.getByText('No recipes match.')).toBeVisible();
+  await expect(page.locator('#app .callout').getByText('No recipes match.')).toBeVisible();
   await shot(page, '5-diet-most');
   await page.getByRole('button', { name: 'Change in Settings › Nutrition' }).click();
   await expect(h1(page, 'Nutrition')).toBeVisible();
@@ -741,7 +741,7 @@ test('Moderate protein: moderate recipes are listed only with it on, and Snack t
   await expect(fuel()).toHaveCount(1);
   const box = await toSearch(page);
   await box.fill('moderate');
-  await expect(page.getByText('No recipes match.')).toBeVisible();
+  await expect(page.locator('#app .callout').getByText('No recipes match.')).toBeVisible();
   await meal('Snack');
   await expect(rows(page)).toHaveCount(2);
 

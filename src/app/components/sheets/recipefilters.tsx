@@ -16,7 +16,7 @@ import { fuelLive } from '../../lib/recipestatus.ts';
 import { CUISINES, type Cuisine } from '../../../shared/recipes/browse.ts';
 import {
   aimNow,
-  clearedFilters,
+  clearedFor,
   cuisineOrder,
   dietChoices,
   FILTER_NUTRIENTS,
@@ -24,7 +24,6 @@ import {
   keptCuisines,
   type ListFilters,
   listFilters,
-  listQuery,
   listSwitches,
   READY_CHOICES,
   type ReadyIn,
@@ -104,7 +103,7 @@ export function RecipeFiltersSheet(): ReactNode {
     [n, setN] = useState<number | null>(null),
     // The cuisines offered (with a recipe under the other filters): the list's answer for what it shows now (none while
     // it is still asking, so another meal's never show), then the sheet's own answer's.
-    [avail, setAvail] = useState<Cuisine[]>(() => keptCuisines(JSON.stringify(searchBody(listFilters(), listQuery())))),
+    [avail, setAvail] = useState<Cuisine[]>(() => keptCuisines(JSON.stringify(searchBody(listFilters(), '')))),
     // Picked when the sheet opened, or tapped since: they stay until it closes, so a chip never goes from under the
     // finger or the keyboard focus.
     [touched, setTouched] = useState<Cuisine[]>(() => listFilters().cuisines),
@@ -117,7 +116,7 @@ export function RecipeFiltersSheet(): ReactNode {
     sw = listSwitches(d),
     always = dietAlways(),
     diets = dietChoices(),
-    key = JSON.stringify(searchBody(draft, listQuery()));
+    key = JSON.stringify(searchBody(draft, ''));
   // How many it will show, asked again a moment after each change.
   useEffect(() => {
     const stop = new AbortController();
@@ -157,11 +156,7 @@ export function RecipeFiltersSheet(): ReactNode {
     cuisineGroup.current?.querySelector<HTMLButtonElement>(`[data-cuisine="${c}"]`)?.focus();
   }, [allCuisines]);
   return (
-    <SheetPage
-      title={FILTER_WORDS.title}
-      size="full"
-      save={{ l: 'Clear', on: () => setD({ ...clearedFilters(meal), family: d.family }) }}
-    >
+    <SheetPage title={FILTER_WORDS.title} size="full" save={{ l: 'Clear', on: () => setD(clearedFor({ ...d, meal })) }}>
       {cuisines.length ? (
         <>
           <h3 id="rf-cuisine">{FILTER_WORDS.cuisine}</h3>

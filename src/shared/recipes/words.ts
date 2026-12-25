@@ -96,12 +96,13 @@ export const LIST_WORDS = {
   allOf: (meal: Meal): string => `All ${MEAL_PLURAL[meal]}`,
   other: 'Something different',
   startFrom: 'Or start from',
-  start: { ready30: 'Under 30 min', freezes: 'Freezes', fuel: 'Before training' },
+  start: { ready30: '30 min or less', freezes: 'Freezes', fuel: 'Before training' },
   bestFit: (n: number, meal: Meal): string => `${n} ${n === 1 ? MEAL_WORDS[meal] : MEAL_PLURAL[meal]} · best fit first`,
   count: (n: number): string => `${n} ${n === 1 ? 'recipe' : 'recipes'}`,
   otherMeals: 'Other meals',
   matchIn: (meal: Meal, n: number): string => `${MEAL_NAME[meal]} · ${n} ${n === 1 ? 'match' : 'matches'}`,
   inMeal: (name: string, meal: Meal): string => `${name} (${MEAL_WORDS[meal]})`,
+  inOther: (n: number): string => `${n} in other meals`,
 } as const;
 
 /** A nutrient's name in the Filters sheet and in "… not known". */

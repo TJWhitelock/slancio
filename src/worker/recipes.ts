@@ -495,8 +495,9 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
   // before training, so a chip with none isn't offered.
   const quick = { ready30: 0, freezes: 0, fuel: 0 };
   for (const { row } of items) {
-    if (rowMatches(row, { readyIn: 30 })) quick.ready30++;
-    if (rowMatches(row, { keeps: ['freezes'] })) quick.freezes++;
+    // As the filters read them (rules.ts rowMatches): never an overnight recipe for a time.
+    if (!row.overnight && row.minutes <= 30) quick.ready30++;
+    if (row.keeps.includes('freezes')) quick.freezes++;
     if (row.fuel) quick.fuel++;
   }
   // Near-equal fits: what wasn't opened first, then this person's own order for this week (rules.ts rank).

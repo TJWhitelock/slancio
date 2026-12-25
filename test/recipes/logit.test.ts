@@ -177,6 +177,31 @@ describe('the Nutrition tab’s top bar: the book icon, "Recipes"', () => {
       setUi({ tab: 'food', settings: true, morePage: p, workout: false, sheet: null });
       expect(backTitle()).toBe('Recipes');
     }
+    // A list's address names its meal and dish (a family, Something different's families, or a start chip).
+    const view = (v: Partial<NonNullable<Parameters<typeof hashOf>[0]['recipeList']>>) => ({
+      meal: 'dinner' as const,
+      family: null,
+      families: [],
+      start: null,
+      ...v,
+    });
+    for (const [h, v] of [
+      ['#diet/recipelist/lunch/curry', view({ meal: 'lunch', family: 'curry' })],
+      ['#diet/recipelist/dinner/other:soup+pie', view({ families: ['soup', 'pie'] })],
+      ['#diet/recipelist/dinner/freezes', view({ start: 'freezes' })],
+      ['#diet/recipelist/snack/all', view({ meal: 'snack' })],
+    ] as const) {
+      expect(parseHash(h), h).toEqual({ tab: 'food', settings: true, morePage: 'recipelist', recipeList: v });
+      expect(hashOf({ tab: 'food', settings: true, morePage: 'recipelist', recipeList: v })).toBe(h);
+    }
+    for (const h of [
+      '#diet/recipelist/lunch/martian',
+      '#diet/recipelist/supper/curry',
+      '#diet/recipelist/dinner/other:',
+      '#diet/recipelist/dinner/other:soup+soup',
+      '#diet/recipelist/dinner/constructor',
+    ])
+      expect(parseHash(h), h).toBeNull();
     // Back is held for a moment after going up (a double tap), so once here.
     back();
     expect([ui.settings, ui.morePage]).toEqual([true, 'recipes']);

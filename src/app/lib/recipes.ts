@@ -54,6 +54,7 @@ import { fuelLive } from './recipestatus.ts';
 import { DEFAULT_WINDOWS, type MainMeal, type MealWindow, mealAnchor } from './mealtimes.ts';
 import { lsPut, RECENT, readJson } from './storage.ts';
 import { account } from './sync.ts';
+import type { RecipeListView } from './ui.ts';
 
 /** Ready in: the Filters sheet's choices (and Any). */
 export const READY_CHOICES = [15, 30, 45] as const;
@@ -481,16 +482,29 @@ export async function searchRecipes(
 /** The last few lists found, by what each asked for (the Recipes page, a list and a search: 25 Dec): Back draws one
  *  again at once, where it was scrolled to, without asking again (for 15 minutes; any change to what is asked for asks
  *  again). */
-let lastLists: { key: string; res: SearchResult; at: number }[] = [];
+let lastLists: { key: string; res: SearchResult; at: number; pin: boolean }[] = [];
 const KEEP_LIST_MS = 15 * 60_000;
-const KEEP_LISTS = 4;
+/** How many of the lists' answers are kept, and apart from them how many of the Recipes page's own (`pin`: one a
+ *  meal), so quick chips and search words never push the page's out. */
+const KEEP_LISTS = 4,
+  KEEP_PINNED = 4;
 export function keptList(key: string, now = Date.now()): SearchResult | null {
   const l = lastLists.find((x) => x.key === key);
   return l && now - l.at < KEEP_LIST_MS ? l.res : null;
 }
-export function keepList(key: string, res: SearchResult, now = Date.now()): void {
-  if (res.k === 'ok')
-    lastLists = [{ key, res, at: now }, ...lastLists.filter((x) => x.key !== key)].slice(0, KEEP_LISTS);
+export function keepList(key: string, res: SearchResult, now = Date.now(), pin = false): void {
+  if (res.k !== 'ok') return;
+  const was = lastLists.find((x) => x.key === key),
+    all = [{ key, res, at: now, pin: pin || !!was?.pin }, ...lastLists.filter((x) => x.key !== key)];
+  lastLists = [...all.filter((x) => x.pin).slice(0, KEEP_PINNED), ...all.filter((x) => !x.pin).slice(0, KEEP_LISTS)];
+}
+/** The search's other meals for the words last searched (Back from a recipe), kept only when every meal answered. */
+let otherKept: { key: string; rows: ListRow[]; at: number } | null = null;
+export function keepOther(key: string, rows: ListRow[], allOk: boolean, now = Date.now()): void {
+  if (allOk) otherKept = { key, rows, at: now };
+}
+export function keptOther(key: string, now = Date.now()): ListRow[] | null {
+  return otherKept && otherKept.key === key && now - otherKept.at < KEEP_LIST_MS ? otherKept.rows : null;
 }
 
 // --- recent recipes (UX review, 23 Dec) ------------------------------------------------------------------------------
@@ -544,8 +558,7 @@ export function recentRows(
 
 // --- the list's own state, shared by the page and its Filters sheet -------------------------------------------------
 
-let filters: ListFilters | null = null,
-  query = '';
+let filters: ListFilters | null = null;
 /** The list's filters now (a meal picked by the time of day the first time). */
 export function listFilters(): ListFilters {
   const offered = mealsNow();
@@ -557,11 +570,13 @@ export function setListFilters(f: ListFilters): void {
   filters = f;
   emit();
 }
-export const listQuery = (): string => query;
-export function setListQuery(q: string): void {
-  query = q;
-  emit();
-}
+/** Filters › Clear and Clear filters: every filter off, the switches too, the list's meal and dish kept (its family,
+ *  or Something different's families). */
+export const clearedFor = (f: ListFilters): ListFilters => ({
+  ...clearedFilters(f.meal),
+  family: f.family,
+  families: [...f.families],
+});
 
 // --- the Recipes page: pick first, then the list; search behind the magnifier (owner's mockup, 25 Dec) ---------------
 
@@ -639,8 +654,34 @@ export const listFrom = (): Start | null => listStart;
 export function setListFrom(f: ListFilters, from: Start | null): void {
   listStart = from;
   filters = f;
-  query = '';
   emit();
+}
+/** A list's meal and dish (for its address). */
+export const listView = (f: ListFilters, from: Start | null): RecipeListView => ({
+  meal: f.meal,
+  family: f.family,
+  families: [...f.families],
+  start: from,
+});
+/** The list a view names, from the start. */
+export function filtersOf(v: RecipeListView): { f: ListFilters; from: Start | null } {
+  if (v.start) return { f: startFilters(v.meal, v.start), from: v.start };
+  return { f: { ...noFilters(v.meal), family: v.family, families: [...v.families] }, from: null };
+}
+/** The same list, whatever filters are on now. */
+export const sameView = (a: RecipeListView, b: RecipeListView): boolean =>
+  a.meal === b.meal &&
+  a.family === b.family &&
+  a.start === b.start &&
+  a.families.length === b.families.length &&
+  a.families.every((x, i) => b.families[i] === x);
+/** The list its address names (a reload, or a link), when the one in memory is another: put back quietly, before it
+ *  is drawn. */
+export function restoreList(v: RecipeListView | null): void {
+  if (!v || sameView(listView(listFilters(), listStart), v)) return;
+  const x = filtersOf(v);
+  filters = x.f;
+  listStart = x.from;
 }
 /** The search screen's words (its own: the list's Filters never see them). */
 let searchText = '';
