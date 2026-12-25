@@ -181,7 +181,7 @@ function GymPage({ page, d, set, advance }: { page: F.GymPage; d: F.ExDraft; set
     );
   if (page === 'gym-split')
     return (
-      <div data-q="split">
+      <div className="sppage" data-q="split">
         <SplitPage
           a={F.trainerOf(d)}
           options={F.splitChoices(d)}

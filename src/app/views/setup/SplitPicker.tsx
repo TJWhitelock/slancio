@@ -205,12 +205,13 @@ export function SplitPage(p: {
         </div>
       ) : null}
       {others ? (
-        <>
+        // A section as set-up's others (owner, 25 Dec: Others was squashed under the card).
+        <div className="fsec">
           <h3 className="over" id={`${id}o`}>
             Others
           </h3>
           <OptionList labelledBy={`${id}o`} items={rest} value={p.value} onPick={p.onPick} onDone={p.onDone} />
-        </>
+        </div>
       ) : (
         <button type="button" className="btn text sm self-start" aria-expanded={false} onClick={() => setOthers(true)}>
           See others

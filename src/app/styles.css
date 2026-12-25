@@ -1644,7 +1644,11 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
    chips, segmented choices and text boxes sit full width under their question. */
 .flowstep{display:flex;flex-direction:column;gap:var(--s4)}
 .fsec{display:flex;flex-direction:column;gap:var(--s2)}
-.fsec > h2.over{margin:0;padding:0 var(--s4);font-size:var(--t-over)}
+.fsec > :is(h2,h3).over{margin:0;padding:0 var(--s4);font-size:var(--t-over)}
+/* The section's gap is the space under its heading: a list doesn't tuck up under an h3 here. */
+.fsec > h3 + .list{margin-top:0}
+/* "Your workouts" (owner, 25 Dec): the suggested card, See others or Others, spaced as the page around them. */
+.sppage{display:flex;flex-direction:column;gap:var(--s4)}
 .fsec > h2.over.secdot{display:flex;align-items:center;gap:var(--s2)}
 .fsec > h2.over.secdot > .sdot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--area,var(--ink2))}
 .fgroup{display:flex;flex-direction:column}
