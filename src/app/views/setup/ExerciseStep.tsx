@@ -434,8 +434,7 @@ function CardioSet({ d, set, advance }: { d: F.ExDraft; set: Set; advance: Set }
   return (
     <>
       <p className="m0 muted qlead">A club night, a class, parkrun, five-a-side.</p>
-      {/* The slim first run asked it on Your week already (Yes brought this page): only the list here. */}
-      {n || d.cardioMore?.length || F.quickNow() ? null : (
+      {n || d.cardioMore?.length ? null : (
         <div data-q="cardio-set">
           <OptionList
             items={[
@@ -765,7 +764,7 @@ function useSessionSheet(
  * opens the session sheet, with remove, and "Add a session". Up to seven, and up to ten walks and Others besides (C8:
  * on several days or every day, outside the seven). `addNow` opens the sheet for a new one each time it goes up.
  */
-function OwnCardioList({
+export function OwnCardioList({
   d,
   set,
   notes = {},

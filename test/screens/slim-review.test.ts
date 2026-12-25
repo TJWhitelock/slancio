@@ -237,30 +237,66 @@ describe('the pages as drawn', () => {
     expect(h).toMatch(/<output class="num" aria-live="polite">3<\/output>/);
     expect(h).toMatch(/aria-label="More, gym workouts a week, at most" disabled=""/);
   });
-  it('Your week with set sessions added: their count and Change, no Yes or No', async () => {
+  // "Yes, add them" lists the sessions on the same page (owner, 25 Dec, the Recommended mockup): no page after it.
+  const spin = { id: 's1', day: 2, act: 'class' as const, type: 'easy' as const, cls: 'spin' as const };
+  it('Your week with Yes: the question stays, the sessions are listed under it, with + Add another', async () => {
     await slim();
     F.flowView();
-    F.keepDraft(
-      'exercise',
-      training({
-        avail: [1, 3, 5],
-        cardioSet: 'yes',
-        cardioList: [{ id: 's1', day: 2, act: 'class', type: 'easy', cls: 'spin' }],
-      }),
-    );
+    F.keepDraft('exercise', training({ avail: [1, 3, 5], cardioSet: 'yes', cardioList: [spin] }));
     F.goPage('exercise', 'ex-week');
     const h = await draw('exercise');
-    expect(h).toContain('1 set session');
-    expect(h).not.toMatch(/role="radiogroup" aria-label="Matches, team training or classes on set days\?"/);
+    expect(h).toMatch(/role="radiogroup" aria-label="Matches, team training or classes on set days\?"/);
+    expect(h).toContain('data-q="cardio-list"');
+    expect(h).toContain('+ Add another');
+    expect(h).toMatch(/aria-label="Remove [^"]+"/);
+    expect(h).not.toContain('1 set session');
   });
-  it('the set sessions’ page in the slim run: the list, not the question again', async () => {
+  it('Your week with Yes and none added: + Add a session, and Next says to add one or choose No', async () => {
     await slim();
     F.flowView();
-    F.keepDraft('exercise', training({ avail: [1, 3, 5], cardioSet: 'yes' }));
-    F.goPage('exercise', 'cardio-set');
-    const h = await draw('exercise');
-    expect(h).toContain('data-page="cardio-set"');
-    expect(h).not.toContain('data-q="cardio-set"');
+    const d = training({ avail: [1, 3, 5], cardioSet: 'yes' });
+    F.keepDraft('exercise', d);
+    F.goPage('exercise', 'ex-week');
+    expect(await draw('exercise')).toContain('+ Add a session');
+    expect(F.quickExGaps('ex-week', d)).toEqual([
+      { q: 'cardio-list', label: 'Your set sessions', problem: 'Add a session, or choose No.' },
+    ]);
+    expect(F.quickExGaps('ex-week', { ...d, cardioList: [spin] })).toEqual([]);
+  });
+  it('Your week with No: no list, the sessions kept but not used; Yes uses them again', async () => {
+    await slim();
+    F.flowView();
+    const no = training({ avail: [1, 3, 5], cardioSet: 'no', cardioList: [spin] });
+    F.keepDraft('exercise', no);
+    F.goPage('exercise', 'ex-week');
+    expect(await draw('exercise')).not.toContain('data-q="cardio-list"');
+    expect(F.quickExGaps('ex-week', no)).toEqual([]);
+    expect(F.quickFill(no).cardioList ?? []).toEqual([]);
+    expect(F.quickFill(no).cardio).toBe('no');
+    const yes = F.quickFill({ ...no, cardioSet: 'yes' });
+    expect(yes.cardioList?.map((x) => x.id)).toEqual(['s1']);
+    expect(yes.cardio).toBe('yes');
+  });
+  it('the slim run has no set sessions’ page after Your week, Yes or not', async () => {
+    await slim();
+    for (const d of [
+      training({ avail: [1, 3, 5], cardioSet: 'yes' }),
+      training({ avail: [1, 3, 5], cardioSet: 'yes', cardioList: [spin] }),
+      training({ avail: [1, 3, 5], cardioMore: ['class'] }),
+    ])
+      expect(_keys(d)).not.toContain('cardio-set');
+  });
+  it('a set session’s day stays a training day: in the plan, and its chip stays on', async () => {
+    await slim();
+    const sat = { ...spin, day: 6 },
+      d = training({ avail: [1, 3, 5], cardioSet: 'yes', cardioList: [sat] });
+    expect(F.quickFill(d).avail).toEqual([1, 3, 5, 6]);
+    expect(F.toggleQuickDay(d, 6)).toEqual({ msg: 'Saturday stays on: your spin class.' });
+    expect(F.toggleQuickDay(d, 1)).toEqual({ d: { ...d, avail: [3, 5] } });
+    // With No the session doesn't hold its day.
+    expect(F.toggleQuickDay({ ...d, cardioSet: 'no', avail: [1, 3, 5, 6] }, 6)).toEqual({
+      d: { ...d, cardioSet: 'no', avail: [1, 3, 5] },
+    });
   });
   it('Your targets under 18: own numbers or No goal, no height and weight', async () => {
     await slim(ALL, '2010-03');

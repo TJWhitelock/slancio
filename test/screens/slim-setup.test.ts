@@ -123,10 +123,10 @@ describe('who sees the slim pages', () => {
     expect(pagesOf('planner', F.weekDraft())).toEqual([]);
     expect(pagesOf('study', F.studyDraft()).map((p) => p.key)).toEqual(['study']);
   });
-  it('set sessions wanted (Yes, or Classes): their page after Your week', async () => {
+  it('set sessions wanted (Yes, or Classes): listed on Your week, no page after it (owner, 25 Dec)', async () => {
     await slim();
-    expect(keys({ ...F.exDraft(), cardioSet: 'yes' })).toEqual(['ex-training', 'ex-week', 'cardio-set']);
-    expect(keys({ ...F.exDraft(), cardioMore: ['class'] })).toEqual(['ex-training', 'ex-week', 'cardio-set']);
+    expect(keys({ ...F.exDraft(), cardioSet: 'yes' })).toEqual(['ex-training', 'ex-week']);
+    expect(keys({ ...F.exDraft(), cardioMore: ['class'] })).toEqual(['ex-training', 'ex-week']);
   });
   it('a first run started before (no marker): the full pages, as they were', async () => {
     loadDocs();

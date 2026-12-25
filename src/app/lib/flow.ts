@@ -1379,12 +1379,34 @@ export function quickExGaps(page: QuickExPage, d: ExDraft): Gap[] {
     ? []
     : [{ q: 'avail', label: 'Days you could train', problem: 'Choose the days you could train' }];
   // Run liked: the running question, inline under the chips, with the full pages' own gaps (and its follow-up).
-  return [...days, ...(d.cardioActs?.includes('run') ? cardioGaps('cardio-run', d) : [])];
+  return [...days, ...(d.cardioActs?.includes('run') ? cardioGaps('cardio-run', d) : []), ...quickSetGaps(d)];
 }
-/** Set sessions are added on the full flow's page after "Your week": answered Yes, or Classes liked (a class is always
- *  a set session). */
-export const quickSetPage = (d: ExDraft): boolean =>
-  d.cardioSet === 'yes' || !!d.cardioMore?.includes('class') || sessionsIn(d) > 0;
+/** Set sessions on Your week (owner, 25 Dec: listed on the same page, no page after it): answered Yes, or Classes liked
+ *  (a class is always a set session). Otherwise the sessions added before are kept, but not used. */
+export const quickSets = (d: ExDraft): boolean => d.cardioSet === 'yes' || !!d.cardioMore?.includes('class');
+/** Yes with none added: add one or choose No; Classes liked: add the class. */
+function quickSetGaps(d: ExDraft): Gap[] {
+  if (!quickSets(d)) return [];
+  const label = 'Your set sessions';
+  if (d.cardioSet === 'yes' && !sessionsIn(d))
+    return [{ q: 'cardio-list', label, problem: 'Add a session, or choose No.' }];
+  return d.cardioMore?.includes('class') && !hasMore(d, 'class')
+    ? [{ q: 'cardio-list', label, problem: ADD_YOUR.class }]
+    : [];
+}
+/** The set sessions' days, which stay training days while the sessions are used. */
+const heldDays = (d: ExDraft): CardioSession[] => (quickSets(d) ? (d.cardioList ?? []).filter((x) => !x.any) : []);
+/** "Days you could train" on Your week, with a set session's day always on. */
+export const quickDaysOn = (d: ExDraft): number[] =>
+  [...new Set([...(d.avail ?? []), ...heldDays(d).map((x) => x.day)])].sort((a, b) => a - b);
+/** A tap on a "Days you could train" chip: the day off or on, or why not (a set session's day stays on, as the full
+ *  pages' "Days you can train" say it). */
+export function toggleQuickDay(d: ExDraft, day: number): { d: ExDraft } | { msg: string } {
+  const held = heldDays(d).find((x) => x.day === day);
+  if (held) return { msg: `${dayFull(day)} stays on: your ${sessionName(held).toLowerCase()}.` };
+  const avail = d.avail ?? [];
+  return { d: { ...d, avail: avail.includes(day) ? avail.filter((x) => x !== day) : [...avail, day] } };
+}
 /**
  * The full answers a slim first run's Exercise stands for, from the rules the full pages use: the gym, its kit as
  * unanswered (a mix at a gym; Nothing at home, so bodyweight until set), workouts a week from "at most" and the days
@@ -1401,8 +1423,10 @@ export function quickMax(d: Pick<ExDraft, 'level'>): number {
   for (let n = 1; n <= 6; n++) if (SPLITS[splitForDays(n, lvl)].days === n) m = n;
   return m;
 }
-export function quickFill(d: ExDraft): ExDraft {
-  const avail = [...new Set(d.avail ?? [])].sort((a, b) => a - b),
+export function quickFill(d0: ExDraft): ExDraft {
+  // Set sessions only with Yes (or Classes liked); the ones kept from before are left out with No.
+  const d: ExDraft = quickSets(d0) ? d0 : { ...d0, cardioList: [], cardioExtra: [] },
+    avail = [...new Set(d.avail ?? [])].sort((a, b) => a - b),
     lifts0 = Math.max(1, Math.min(6, d.most ?? QUICK_MOST, avail.length || 1, quickMax(d))),
     sports = (d.cardioActs ?? []).filter(isSport),
     more = d.cardioMore ?? [],
@@ -1443,6 +1467,8 @@ export function quickFill(d: ExDraft): ExDraft {
   return {
     ...withSplit,
     gymDays: gymDays.length === lifts ? gymDays : null,
+    // A set session's day stays a training day (the gym is placed on the days given, not on a session's).
+    avail: quickDaysOn(d),
     ...(sports.length
       ? {
           // No day left: cardio shares the lifting days, so the day left with nothing stays free.
