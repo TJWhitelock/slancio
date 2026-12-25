@@ -52,14 +52,14 @@ export const FILTER_WORDS = {
   beforeTrainingLine: 'Before training: mostly carbohydrate, low in fat and fibre.',
 } as const;
 
-/** The Recipes list (P4): its search, the line over the rows, the notes under them, and its states. */
+/** The Recipes page, its list and its search (P4; the Recipes page, 25 Dec): the line over the rows, the notes under
+ *  them, and their states. */
 export const LIST_WORDS = {
   title: 'Recipes',
   search: 'Search recipes',
   // The box's placeholder: the app's own "Search", which fits at 320 px with 200% text (its name stays "Search recipes").
   searchShort: 'Search',
   filters: (n: number): string => (n ? `Filters · ${n}` : 'Filters'),
-  sized: (n: number): string => `${n} ${n === 1 ? 'recipe' : 'recipes'} · sized for you`,
   footer: (meal: string): string => `Figures are for your ${meal} portion. Allergens: check each recipe.`,
   footerAsWritten: 'Figures are for one portion as written. Allergens: check each recipe.',
   notKnown: (figure: string): string => `${figure} not known`,
@@ -71,26 +71,37 @@ export const LIST_WORDS = {
   tryAgain: 'Try again',
   none: 'No recipes match.',
   clear: 'Clear filters',
-  clearSearch: 'Clear search',
   recent: 'Recent',
   notYet: 'No recipes yet.',
   dietMost: (out: number, total: number): string => `Your diet and allergies leave out ${out} of ${total} recipes.`,
   left: (n: number): string => `${n} ${n === 1 ? 'is' : 'are'} left before filters.`,
-  mealPrefs: 'Nutrition settings',
   always: 'Diet and allergies: always on',
   changeThem: 'Change them in Settings › Nutrition.',
   forPortion: (meal: string): string => `For your ${meal} portion`,
   forAsWritten: 'For one portion, as written',
   any: 'Any',
   show: (n: number): string => `Show ${n}`,
-  // The list 20 at a time (owner's mockup, 24 Dec): the Dish row, the next page, and the foot.
-  dish: 'Dish',
-  all: 'All',
+  // The list 20 at a time (owner's mockup, 24 Dec): the next page, and the foot.
   more: (n: number): string => `Show ${n} more`,
   shownOf: (shown: number, matched: number): string => `${shown} of ${matched}`,
   unopenedFirst: 'Close matches you haven’t opened come first',
   // A later page came from another order (a new import, or a new week): the list starts again.
   listChanged: 'The list was updated, so it’s back at the top.',
+  // The Recipes page (owner's mockup, 25 Dec): pick a meal and a dish first, then the list; search behind the magnifier.
+  change: 'Change',
+  changeLabel: 'Change in Settings › Nutrition',
+  sizedFor: (meal: Meal): string => `sized for your ${MEAL_WORDS[meal]}`,
+  asWrittenShort: 'one portion, as written',
+  whatKind: (meal: Meal): string => `What kind of ${MEAL_WORDS[meal]}?`,
+  allOf: (meal: Meal): string => `All ${MEAL_PLURAL[meal]}`,
+  other: 'Something different',
+  startFrom: 'Or start from',
+  start: { ready30: 'Under 30 min', freezes: 'Freezes', fuel: 'Before training' },
+  bestFit: (n: number, meal: Meal): string => `${n} ${n === 1 ? MEAL_WORDS[meal] : MEAL_PLURAL[meal]} · best fit first`,
+  count: (n: number): string => `${n} ${n === 1 ? 'recipe' : 'recipes'}`,
+  otherMeals: 'Other meals',
+  matchIn: (meal: Meal, n: number): string => `${MEAL_NAME[meal]} · ${n} ${n === 1 ? 'match' : 'matches'}`,
+  inMeal: (name: string, meal: Meal): string => `${name} (${MEAL_WORDS[meal]})`,
 } as const;
 
 /** A nutrient's name in the Filters sheet and in "… not known". */
@@ -109,6 +120,13 @@ export const MEAL_WORDS: Record<Meal, string> = {
   dinner: 'dinner',
   snack: 'snack',
 };
+export const MEAL_PLURAL: Record<Meal, string> = {
+  breakfast: 'breakfasts',
+  lunch: 'lunches',
+  dinner: 'dinners',
+  snack: 'snacks',
+};
+const MEAL_NAME: Record<Meal, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' };
 
 /** Protein to 0.1 g, without a trailing ".0". */
 const grams = (g: number): string => String(Math.round(g * 10) / 10);

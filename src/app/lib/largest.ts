@@ -67,7 +67,8 @@ function plainList(body: SearchBody): boolean {
     f.diet ||
     f.fuel ||
     f.cuisines?.length ||
-    f.family
+    f.family ||
+    f.families?.length
   )
     return false;
   if (body.aim.by === 'none' || body.moderateDg !== undefined || body.moderate) return false;

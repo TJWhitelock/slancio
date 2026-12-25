@@ -97,6 +97,7 @@ const answer = (rs: ListRow[]): SearchAnswer => ({
   families: [],
   unopenedFirst: false,
   order: null,
+  quick: { ready30: 0, freezes: 0, fuel: 0 },
 });
 
 beforeAll(async () => {
@@ -214,6 +215,8 @@ describe('another snack (Q5)', () => {
     noteLargest(searchBody(noFilters('dinner', { lowerSatFat: true }), ''), answer([row({ kcal: 620 })]));
     // A dish family picked on the Dish row (24 Dec) narrows it too.
     noteLargest(searchBody({ ...noFilters('dinner'), family: 'curry' }, ''), answer([row({ kcal: 620 })]));
+    // So does the Recipes page's Something different (several families, 25 Dec).
+    noteLargest(searchBody({ ...noFilters('dinner'), families: ['soup', 'pie'] }, ''), answer([row({ kcal: 620 })]));
     expect(largestSeen()).toEqual({});
     // The same switches as Settings › Nutrition: it does.
     noteLargest(searchBody(noFilters('dinner', { lessSalt: false }), ''), answer([row({ kcal: 620 })]));

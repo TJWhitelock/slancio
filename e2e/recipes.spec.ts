@@ -25,7 +25,7 @@ const ENV = {
 };
 /** Wednesday 16 Dec 2026, 12:30. */
 const AT = new Date(2026, 11, 16, 12, 30);
-const ROW = /^\d+ min · \d+ kcal · \d+ g protein · Meat$/;
+const ROW = /^\d+ min · \d+ kcal · \d+ g protein$/;
 /** How many of the made-up export's eight high-protein dinners this test's person is offered (its moderate dinner is
  *  listed only with Moderate protein on). */
 const DINNERS = 7;
@@ -100,9 +100,24 @@ async function filters(page: Page, set: (s: ReturnType<typeof sheet>) => Promise
   await expect(sheet(page)).toHaveCount(0);
 }
 const rows = (page: Page) => page.locator('.rclist > li');
-/** The meal, on the list itself since the cookbook pass (UX review, 23 Dec). */
+/** The meal on the Recipes page (from a list, Back to it first), then its All tile: the meal's whole list (the Recipes
+ *  page, 25 Dec). */
 async function pickMeal(page: Page, name: string): Promise<void> {
+  if (!(await page.locator('#app .rcmeal').count()))
+    await page.getByRole('button', { name: 'Back to Recipes' }).click();
   await page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name }).click();
+  await expect(page.locator('#rc-kind')).toHaveText(`What kind of ${name.toLowerCase()}?`);
+  await page.locator('#app .rctiles .rctile').first().click();
+  await expect(page.locator('#app .navbar h1')).toHaveText(/^All /);
+  // Once the list has slid in.
+  await page.waitForFunction(() => !document.querySelector('#app')?.getAnimations().length);
+}
+/** The search, from the Recipes page's magnifier (from a list, Back to the page first). */
+async function toSearch(page: Page): Promise<ReturnType<Page['getByRole']>> {
+  if (!(await page.locator('#app .rcmeal').count()))
+    await page.getByRole('button', { name: 'Back to Recipes' }).click();
+  await page.locator('#app .navbar').getByRole('button', { name: 'Search recipes' }).click();
+  return page.getByRole('searchbox', { name: 'Search recipes' });
 }
 /** What recipes add to Settings › Nutrition (one page since 22 Dec): Meals a day and the Recipes switches. */
 const MP_NEW = '#app :is(.sgroup:has(#nu-times), .sgroup:has(#nu-recipes))';
@@ -175,7 +190,7 @@ test('no book icon until an import is live; then the list sized for your dinner,
   await expect(h1(page, 'Recipes')).toBeVisible();
   await pickMeal(page, 'Dinner');
   // The made-up dinners, each "kcal · protein · minutes" for your portion.
-  await expect(page.getByRole('heading', { name: `${DINNERS} recipes · sized for you` })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `${DINNERS} dinners · best fit first` })).toBeVisible();
   await expect(rows(page)).toHaveCount(DINNERS);
   for (const r of await rows(page).locator('small').first().all()) await expect(r).toHaveText(ROW);
   await expect(page.getByText('Figures are for your dinner portion. Allergens: check each recipe.')).toBeVisible();
@@ -209,18 +224,19 @@ test('no book icon until an import is live; then the list sized for your dinner,
   await sheet(page).getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('button', { name: 'Filters', exact: true })).toBeVisible();
 
-  // Search by name (and since 23 Dec ingredients too: "pouch" is also an ingredient); nothing matching says so.
-  const box = page.getByRole('searchbox', { name: 'Search recipes' });
+  // Search by name (and since 23 Dec ingredients too: "pouch" is also an ingredient), on its own screen since the
+  // Recipes page (25 Dec); nothing matching says so.
+  const box = await toSearch(page);
   await box.fill('patties');
   await expect(rows(page)).toHaveCount(1);
   await box.fill('nothing like this');
   await expect(page.getByText('No recipes match.')).toBeVisible();
-  await box.fill('');
+  await box.fill('bowl');
   await expect(rows(page)).toHaveCount(DINNERS);
 
   // Offline: says so, with Try again.
   await fetch(`${baseURL}__mode`, { method: 'POST', body: 'down' });
-  await box.fill('bowl');
+  await box.fill('test bowl');
   await expect(page.getByText('Couldn’t load recipes. Check your connection.')).toBeVisible();
   await shot(page, '4-offline');
   await fetch(`${baseURL}__mode`, { method: 'POST', body: 'ok' });
@@ -243,17 +259,14 @@ test('diet and allergies leaving out most say so, with the way to Settings › N
     },
   });
   await toRecipes(page);
-  await pickMeal(page, 'Lunch');
-  await filters(page, async (s) => {
-    // Diet and allergies: shown, always on, not a switch here.
-    await expect(s.getByText('Diet and allergies: always on')).toBeVisible();
-    await expect(s.getByText('Vegan, no peanuts. Change them in Settings › Nutrition.')).toBeVisible();
-  });
+  // On the Recipes page (25 Dec): what applies, the count, and Change to Settings › Nutrition.
+  await page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Lunch' }).click();
+  await expect(page.locator('.rcapplied > span')).toHaveText('Vegan · no peanuts · sized for your lunch');
   await expect(page.getByText('Your diet and allergies leave out 2 of 2 recipes.')).toBeVisible();
   await expect(page.getByText('0 are left before filters. Vegan, no peanuts.')).toBeVisible();
   await expect(page.getByText('No recipes match.')).toBeVisible();
   await shot(page, '5-diet-most');
-  await page.getByRole('button', { name: 'Nutrition settings' }).click();
+  await page.getByRole('button', { name: 'Change in Settings › Nutrition' }).click();
   await expect(h1(page, 'Nutrition')).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: 'Diet' }).getByRole('radio', { name: 'Vegan' })).toHaveAttribute(
     'aria-checked',
@@ -305,6 +318,7 @@ test('a figure not known; the switches and eating times in Settings › Nutritio
   // (owner, 23 Dec).
   await toRecipes(page);
   await expect(page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio')).toHaveCount(3);
+  await pickMeal(page, 'Dinner');
   await page.getByRole('button', { name: /^Filters/ }).click();
   const s = sheet(page);
   await expect(s.getByRole('switch', { name: 'Less salt' })).toHaveAttribute('aria-checked', 'true');
@@ -425,9 +439,9 @@ test('the recipe page: your dinner, Smaller | Larger, Portions, allergens, ingre
   await expect(page.getByText(/healthy|\bsafe|missed|nudge/i)).toHaveCount(0);
   await page.locator('.rccredit').scrollIntoViewIfNeeded();
   await view(page, '13-recipe-bottom');
-  // Back goes to the list.
+  // Back goes to the list (the meal's All tile, since the Recipes page: 25 Dec).
   await page.getByRole('button', { name: /^Back to/ }).click();
-  await expect(h1(page, 'Recipes')).toBeVisible();
+  await expect(h1(page, 'All dinners')).toBeVisible();
   await page.context().close();
 });
 
@@ -725,23 +739,17 @@ test('Moderate protein: moderate recipes are listed only with it on, and Snack t
   await expect(rows(page)).toHaveCount(2);
   await expect(rows(page).filter({ hasText: 'Test bowl, the 2% rule stops it shrinking' })).toHaveCount(1);
   await expect(fuel()).toHaveCount(1);
-  const box = page.getByRole('searchbox', { name: 'Search recipes' });
+  const box = await toSearch(page);
   await box.fill('moderate');
   await expect(page.getByText('No recipes match.')).toBeVisible();
-  await box.fill('');
+  await meal('Snack');
   await expect(rows(page)).toHaveCount(2);
 
-  // On, in Filters: Snack stays, now with the moderate snack only, at its smallest size and saying so.
+  // On, in Filters: the moderate snack only (with the pre-training one), at its smallest size and saying so.
   await filters(page, async (s) => {
     await moderate(s).click();
     await expect(moderate(s)).toHaveAttribute('aria-checked', 'true');
   });
-  await expect(page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio')).toHaveText([
-    'Breakfast',
-    'Lunch',
-    'Dinner',
-    'Snack',
-  ]);
   await expect(rows(page)).toHaveCount(2);
   await expect(fuel()).toHaveCount(1);
   const modSnack = rows(page).filter({ hasText: 'Test bowl, moderate snack' });
@@ -750,9 +758,14 @@ test('Moderate protein: moderate recipes are listed only with it on, and Snack t
   await tapsAndWidth(page, '#app');
   await shot(page, '25-moderate-snack');
 
-  // Dinner: the moderate dinner joins the high-protein ones.
+  // Dinner: a tile's list starts as Settings has the switches (the Recipes page, 25 Dec); with Moderate protein on in
+  // its Filters, the moderate dinner joins the high-protein ones.
   await meal('Dinner');
-  await expect(page.getByRole('heading', { name: `${DINNERS + 1} recipes · sized for you` })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `${DINNERS} dinners · best fit first` })).toBeVisible();
+  await filters(page, async (s) => {
+    await moderate(s).click();
+  });
+  await expect(page.getByRole('heading', { name: `${DINNERS + 1} dinners · best fit first` })).toBeVisible();
   await expect(rows(page).filter({ hasText: 'Test bowl, moderate dinner' })).toHaveCount(1);
   await shot(page, '26-moderate-dinners');
 
@@ -761,7 +774,7 @@ test('Moderate protein: moderate recipes are listed only with it on, and Snack t
     await moderate(s).click();
     await expect(moderate(s)).toHaveAttribute('aria-checked', 'false');
   });
-  await expect(page.getByRole('heading', { name: `${DINNERS} recipes · sized for you` })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `${DINNERS} dinners · best fit first` })).toBeVisible();
   await expect(rows(page).filter({ hasText: 'Test bowl, moderate' })).toHaveCount(0);
   await page.goto('/#diet/recipe/t-moddin-01');
   await expect(page.getByRole('heading', { level: 2, name: 'Test bowl, moderate dinner', exact: true })).toBeVisible();

@@ -281,6 +281,9 @@ export const PAGES: Record<string, string> = {
   // P4 (21 Dec): the Recipes list; since the cookbook (food rework PR 3) from the Nutrition tab's book icon. Meal ideas'
   // and the shopping list's keys are its aliases now.
   recipes: 'Recipes',
+  // The Recipes page's list (a tile or a start chip) and its search (owner's mockup, 25 Dec).
+  recipelist: 'Recipes',
+  recipesearch: 'Search recipes',
   // P5 (21 Dec): one recipe, from the Recipes list or a meal's sheet (#diet/recipe/<code>).
   recipe: 'Recipe',
   habits: 'Habits',
@@ -329,6 +332,10 @@ const FRIEND_PAGES: readonly string[] = ['friends', 'notifications', 'friend', '
  *  link or a reload, these go up to Feed). In the app, Back goes to wherever they were opened from. */
 const FROM_FEED: readonly string[] = ['friends', 'notifications'];
 const isFriendPage = (p: string | null | undefined): boolean => !!p && FRIEND_PAGES.includes(p);
+/** Pages over another page: opened from a link or reloaded, Back goes up to it (the Recipes page's list and search). */
+const UP_TO: Readonly<Record<string, string>> = { recipelist: 'recipes', recipesearch: 'recipes' };
+const upTo = (p: string | null | undefined): string | undefined =>
+  p && Object.hasOwn(UP_TO, p) ? UP_TO[p] : undefined;
 /**
  * Pages that belong to a tab, not to Settings: they open from that tab, their address names it (#gym/programme), and
  * Back goes to it. They are drawn like Settings pages (full screen with a back chevron). Their keys are the old Settings
@@ -343,6 +350,8 @@ export const TAB_PAGES: Record<string, { tab: TabName; slug: string }> = {
   cardiofixed: { tab: 'gym', slug: 'fixed' },
   exhistory: { tab: 'gym', slug: 'history' },
   recipes: { tab: 'food', slug: 'recipes' },
+  recipelist: { tab: 'food', slug: 'recipelist' },
+  recipesearch: { tab: 'food', slug: 'recipesearch' },
   recipe: { tab: 'food', slug: 'recipe' },
   // The Advent calendar opens from Today's seasonal card (and from You in December).
   advent: { tab: 'today', slug: 'advent' },
@@ -991,6 +1000,14 @@ export function back(): void {
     emit();
     return;
   }
+  const up = ui.settings ? upTo(ui.morePage) : undefined;
+  if (up) {
+    // The Recipes page's list or search opened from a link or reloaded: up to the Recipes page.
+    ui.morePage = up;
+    replace(hashOf(ui));
+    emit();
+    return;
+  }
   if (ui.settings && ui.door !== null) {
     // An Advent door opened from a link or reloaded: up to the doors.
     ui.door = null;
@@ -1134,6 +1151,8 @@ export function backTitle(): string {
   // An Advent door opened from a link or reloaded goes up to the doors (see back).
   if (ui.settings && ui.door !== null) return PAGES.advent ?? 'Settings';
   if (ui.settings && dayPageOf(ui.morePage)) return TAB_TITLES.today;
+  const up = ui.settings ? upTo(ui.morePage) : undefined;
+  if (up) return PAGES[up] ?? 'Settings';
   if (ui.settings && isFriendPage(ui.morePage))
     return FROM_FEED.includes(ui.morePage ?? '')
       ? TAB_TITLES.feed

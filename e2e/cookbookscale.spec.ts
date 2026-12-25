@@ -59,10 +59,24 @@ async function open(browser: Browser, baseURL: string, user: string): Promise<Pa
 }
 const app = (p: Page) => p.locator('#app');
 const rows = (page: Page) => page.locator('.rclist > li');
-async function dinnerNames(page: Page): Promise<string[]> {
+/** The Recipes page (25 Dec), then its first tile: All dinners (the clock is at dinner time). */
+async function toList(page: Page): Promise<void> {
   await page.goto('/#diet');
   await app(page).locator('.topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
+  await app(page).locator('.rctiles .rctile').first().click();
+  await expect(app(page).locator('.navbar h1')).toHaveText('All dinners');
   await expect(rows(page).first()).toBeVisible();
+}
+/** Back to the Recipes page, a meal, and its All tile. */
+async function allOf(page: Page, meal: string): Promise<void> {
+  await page.getByRole('button', { name: 'Back to Recipes' }).click();
+  await app(page).getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: meal }).click();
+  await expect(app(page).locator('#rc-kind')).toHaveText(`What kind of ${meal.toLowerCase()}?`);
+  await app(page).locator('.rctiles .rctile').first().click();
+  await expect(app(page).locator('.navbar h1')).toHaveText(/^All /);
+}
+async function dinnerNames(page: Page): Promise<string[]> {
+  await toList(page);
   return (await rows(page).locator('.what').allTextContents()).sort();
 }
 
@@ -112,19 +126,15 @@ test('Before training: a quick chip and a Filters choice once the import has a p
   if (!baseURL) throw new Error('no baseURL');
   await importRecipes(baseURL);
   const page = await open(browser, baseURL, 'cbscalefuel@example.com');
-  await page.goto('/#diet');
-  await app(page).locator('.topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
-  await expect(rows(page).first()).toBeVisible();
-  await app(page).getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Snack' }).click();
+  await toList(page);
+  await allOf(page, 'Snack');
   await expect(rows(page)).toHaveCount(2);
   const chip = app(page).locator('.rcchips').getByRole('button', { name: 'Before training', exact: true });
   await expect(chip).toHaveAttribute('aria-pressed', 'false');
   // The pre-training snack says its band in any list, with its carbohydrate.
   const fuelRow = rows(page).filter({ hasText: 'Test bowl, before training' });
   await expect(fuelRow).toContainText('Before training · 1 to 3 hours');
-  await expect(fuelRow.locator('small').first()).toHaveText(
-    /^\d+ min · \d+ kcal · \d+ g protein · \d+ g carbs · Vegan$/,
-  );
+  await expect(fuelRow.locator('small').first()).toHaveText(/^\d+ min · \d+ kcal · \d+ g protein · \d+ g carbs$/);
   await chip.click();
   await expect(chip).toHaveAttribute('aria-pressed', 'true');
   await expect(rows(page)).toHaveCount(1);
@@ -133,8 +143,12 @@ test('Before training: a quick chip and a Filters choice once the import has a p
   const box = await chip.boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   await page.screenshot({ path: 'test-results/cb/3-before-training-list.png', fullPage: true });
-  // Dinner, still Before training: the dinner with the 3 to 4 hour band.
+  // Dinner, from the Recipes page's Before training (25 Dec): the dinner with the 3 to 4 hour band.
+  await page.getByRole('button', { name: 'Back to Recipes' }).click();
   await app(page).getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Dinner' }).click();
+  await expect(app(page).locator('#rc-kind')).toHaveText('What kind of dinner?');
+  await app(page).locator('.rcstarts').getByRole('button', { name: 'Before training', exact: true }).click();
+  await expect(app(page).locator('.navbar h1')).toHaveText('Before training');
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first()).toContainText('Before training · 3 to 4 hours');
   // In Filters: its own choice, with the same line; Clear takes it off.
@@ -168,6 +182,9 @@ test('Before training is not offered while no live recipe has a band', async ({ 
   await page.reload();
   await page.goto('/#diet');
   await app(page).locator('.topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
+  await expect(app(page).locator('.rctiles .rctile').first()).toBeVisible();
+  await expect(app(page).getByRole('button', { name: 'Before training' })).toHaveCount(0);
+  await app(page).locator('.rctiles .rctile').first().click();
   await expect(rows(page).first()).toBeVisible();
   await expect(app(page).locator('.rcchips').getByRole('button', { name: 'Before training' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Filters', exact: true }).click();
@@ -197,8 +214,7 @@ test('Cuisine in Filters: the cuisines the meal has, the big four first; picked 
   if (!baseURL) throw new Error('no baseURL');
   await importRecipes(baseURL);
   const page = await open(browser, baseURL, 'cbscalecuisine@example.com');
-  await page.goto('/#diet');
-  await app(page).locator('.topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
+  await toList(page);
   await expect(rows(page)).toHaveCount(7);
   await page.getByRole('button', { name: 'Filters', exact: true }).click();
   const sheet = page.locator('#sheet');
@@ -228,12 +244,13 @@ test('Cuisine in Filters: the cuisines the meal has, the big four first; picked 
   await remove.click();
   await expect(rows(page)).toHaveCount(7);
   await expect(page.getByRole('button', { name: 'Filters', exact: true })).toBeVisible();
-  // Italian again, then Lunch: the made-up lunches have no Italian, so it goes quietly and Lunch lists its recipes.
+  // Italian again, then Lunch's list (the made-up lunches have no Italian): a list from the Recipes page starts afresh,
+  // so Lunch lists its recipes.
   await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await sheet.getByRole('group', { name: 'Cuisine' }).getByRole('button', { name: 'Italian', exact: true }).click();
   await sheet.getByRole('button', { name: 'Show 1', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Remove Italian' })).toBeVisible();
-  await app(page).getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Lunch' }).click();
+  await allOf(page, 'Lunch');
   await expect(page.getByRole('button', { name: 'Remove Italian' })).toHaveCount(0);
   await expect(rows(page)).toHaveCount(2);
   await expect(page.getByText('No recipes match.')).toHaveCount(0);
@@ -256,9 +273,7 @@ test('Cuisine past 8: More… shows the rest and moves the focus to it; a chip u
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
-  await page.goto('/#diet');
-  await app(page).locator('.topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
-  await expect(rows(page).first()).toBeVisible();
+  await toList(page);
   await page.getByRole('button', { name: 'Filters', exact: true }).click();
   const group = page.locator('#sheet').getByRole('group', { name: 'Cuisine' });
   await expect(group.getByRole('button')).toHaveText([

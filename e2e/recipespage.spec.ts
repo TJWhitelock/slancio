@@ -1,0 +1,339 @@
+// The Recipes page (owner's mockup, 25 Dec 2026): pick first, then the list; search behind the magnifier. The page has
+// the meal, one line of what already applies from your settings with Change, a tile for All and one for each dish
+// family (biggest first, the small ones folded into Something different), and Or start from; a tile or a start chip
+// opens its list (Filters and the quick chips, 20 at a time), and Back comes to the page as it was. The magnifier opens
+// the search on a screen of its own, the box focused, the meal on the page first, then the other meals. Made-up recipes
+// in bulk (test/recipes/loadgen.ts) go through the real import script into the local server's throwaway database. The
+// clock is pinned (a Wednesday at 18:10: dinner). Made-up people and recipes only.
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { type Browser, expect, type Page, test } from '@playwright/test';
+import { main } from '../scripts/recipe-import.ts';
+import { loadDoc } from '../test/recipes/loadgen.ts';
+import { fixturePlan, seed } from './fixture.ts';
+
+test.use({ actionTimeout: 15_000 });
+
+const ENV = {
+  CLOUDFLARE_API_TOKEN: 'made-up-token-for-the-test',
+  CLOUDFLARE_ACCOUNT_ID: 'ab'.repeat(16),
+  SLANCIO_D1_ID: '66666666-7777-8888-9999-000000000000',
+};
+/** Wednesday 16 Dec 2026, 18:10. */
+const AT = new Date(2026, 11, 16, 18, 10);
+
+async function importRecipes(baseURL: string): Promise<void> {
+  const out: string[] = [];
+  const dir = mkdtempSync(join(tmpdir(), 'recipespage-e2e-')),
+    file = join(dir, 'export.json');
+  writeFileSync(file, JSON.stringify(loadDoc(160)));
+  const toLocal = ((_url: string, init?: RequestInit) => fetch(`${baseURL}__d1`, init)) as typeof fetch;
+  try {
+    const code = await main([file], ENV, { log: (s) => out.push(s), error: (s) => out.push(s) }, toLocal);
+    expect(code, out.join('\n')).toBe(0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+async function open(
+  browser: Browser,
+  baseURL: string,
+  w: { user: string; width?: number; dark?: boolean; big?: boolean; allergens?: string[] },
+): Promise<Page> {
+  const ctx = await browser.newContext({
+    viewport: { width: w.width ?? 390, height: 844 },
+    colorScheme: w.dark ? 'dark' : 'light',
+  });
+  await ctx.addCookies([{ name: 'testuser', value: w.user, url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(AT);
+  await seed(
+    page,
+    fixturePlan(AT, (c) => {
+      c.settings.track.food = 'mfp';
+      c.settings.track.kcal = true;
+      c.settings.kcal = 2000;
+      c.settings.protein = 120;
+      c.settings.macroBy = 'meal';
+      c.settings.diet = 'any';
+      c.settings.mealPrefs = {
+        ...c.settings.mealPrefs,
+        diet: 'any',
+        allergens: (w.allergens ?? []) as typeof c.settings.mealPrefs.allergens,
+      };
+    }),
+  );
+  await page.goto('/');
+  await expect(page.locator('#tabs')).toBeVisible();
+  if (w.big)
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%';
+    });
+  return page;
+}
+const h1 = (page: Page) => page.locator('#app .navbar h1');
+const tiles = (page: Page) => page.locator('#app .rctiles .rctile');
+const rows = (page: Page) => page.locator('.rclist > li');
+const status = (page: Page) => page.locator('#app > p.sr[role="status"]');
+async function toRecipes(page: Page): Promise<void> {
+  await page.goto('/#diet');
+  await page.locator('#app .topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
+  await expect(h1(page)).toHaveText('Recipes');
+  await expect(tiles(page).first()).toBeVisible();
+}
+/** Each tile's words and count ("Curry and dal 14 recipes" → ['Curry and dal', 14]). */
+async function tileList(page: Page): Promise<[string, number][]> {
+  return tiles(page).evaluateAll((els) =>
+    els.map((e) => [
+      e.querySelector('.what')?.textContent ?? '',
+      Number.parseInt(e.querySelector('small')?.textContent ?? '', 10),
+    ]),
+  ) as Promise<[string, number][]>;
+}
+/** "14 dinners · best fit first" → 14. */
+async function listCount(page: Page): Promise<number> {
+  return Number(/^(\d+) /.exec((await page.locator('#rc-h').textContent()) ?? '')?.[1]);
+}
+/** Every button on screen is at least 44 px tall and wide (a chip's tap area reaches past it), and nothing goes
+ *  sideways. */
+async function tapsAndWidth(page: Page): Promise<void> {
+  await page.waitForFunction(() => !document.querySelector('#app')?.getAnimations().length);
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll('#app button, #app input')]
+      .filter((b) => {
+        const r = b.getBoundingClientRect(),
+          a = getComputedStyle(b, '::after'),
+          px = (v: string): number => (v.endsWith('px') ? Number.parseFloat(v) : 0),
+          reach = a.content !== 'none' && a.position === 'absolute' ? -px(a.top) - px(a.bottom) : 0;
+        return r.width > 0 && r.height > 0 && (r.height + Math.max(0, reach) < 43.5 || r.width < 43.5);
+      })
+      .map((b) => `${(b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 30)}`),
+  );
+  expect(small).toEqual([]);
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(over).toBeLessThanOrEqual(1);
+}
+
+test.afterAll(async ({ baseURL }) => {
+  if (baseURL)
+    await fetch(`${baseURL}__d1`, {
+      method: 'POST',
+      body: JSON.stringify({ sql: 'UPDATE recipe_live SET import_id = NULL WHERE one = 1' }),
+    });
+});
+
+test('the page: the meal, what applies with Change, All then each dish biggest first, Something different, Or start from; no search box, no diet chips', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'pickaaa@example.com', allergens: ['peanuts'] });
+  await toRecipes(page);
+  await expect(
+    page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Dinner' }),
+  ).toHaveAttribute('aria-checked', 'true');
+  // What applies already, from Settings › Nutrition.
+  await expect(page.locator('.rcapplied > span')).toHaveText('No peanuts · sized for your dinner');
+  // No box and no Vegetarian or Vegan chips here: the search is behind the magnifier, and your diet already applies.
+  await expect(page.getByRole('searchbox')).toHaveCount(0);
+  await expect(page.locator('#app').getByRole('button', { name: 'Vegetarian', exact: true })).toHaveCount(0);
+  await expect(page.locator('#app').getByRole('button', { name: 'Vegan', exact: true })).toHaveCount(0);
+  await expect(page.locator('#rc-kind')).toHaveText('What kind of dinner?');
+  const list = await tileList(page);
+  const [allName, all] = list[0] as [string, number];
+  expect(allName).toBe('All dinners');
+  expect(all).toBeGreaterThan(20);
+  const last = list.at(-1) as [string, number];
+  expect(last[0]).toBe('Something different');
+  const fams = list.slice(1, -1);
+  expect(fams.length).toBeGreaterThan(2);
+  // Biggest first, each with 3 or more; with Something different they add up to All.
+  expect(fams.map(([, n]) => n)).toEqual([...fams.map(([, n]) => n)].sort((a, b) => b - a));
+  expect(fams.every(([, n]) => n >= 3)).toBe(true);
+  expect(fams.reduce((t, [, n]) => t + n, 0) + last[1]).toBe(all);
+  // The count is read with its word.
+  await expect(tiles(page).first()).toHaveAccessibleName(`All dinners ${all} recipes`);
+  // Or start from: only chips with a recipe (no bowl of these freezes).
+  const starts = page.locator('#app .rcstarts .chip');
+  await expect(starts).toHaveText(['Under 30 min', 'Before training']);
+  await page.screenshot({ path: 'test-results/recipespage/1-pick-390-light.png', fullPage: true });
+  // Another meal: its own tiles.
+  await page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Lunch' }).click();
+  await expect(page.locator('#rc-kind')).toHaveText('What kind of lunch?');
+  await expect(page.locator('.rcapplied > span')).toHaveText('No peanuts · sized for your lunch');
+  await expect(tiles(page).first().locator('.what')).toHaveText('All lunches');
+  // Change: to Settings › Nutrition, where those are set; Back comes to the page.
+  const change = page.getByRole('button', { name: 'Change in Settings › Nutrition' });
+  await expect(change).toHaveText('Change');
+  await change.click();
+  await expect(h1(page)).toHaveText('Nutrition');
+  await page.goBack();
+  await expect(h1(page)).toHaveText('Recipes');
+  await expect(page.getByRole('radio', { name: 'Lunch' })).toHaveAttribute('aria-checked', 'true');
+  await page.context().close();
+});
+
+test('a tile opens its list: Filters and the quick chips, the count, rows with no diet word; Back to the page as it was, the focus on the tile', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'pickbbb@example.com', dark: true });
+  await toRecipes(page);
+  const [name, n] = (await tileList(page))[1] as [string, number];
+  await tiles(page).nth(1).click();
+  await expect(h1(page)).toHaveText(name);
+  await expect(page.locator('#rc-h')).toHaveText(`${n} ${n === 1 ? 'dinner' : 'dinners'} · best fit first`);
+  await expect(rows(page)).toHaveCount(Math.min(n, 20));
+  await expect(status(page)).toHaveText(`${n} ${n === 1 ? 'dinner' : 'dinners'} · best fit first`);
+  const chips = page.locator('#app .rcchips > button');
+  await expect(chips).toHaveText(['Filters', 'Under 30 min', 'Freezes', 'Before training']);
+  // Rows: time, calories and protein, with no diet word (your diet already applies).
+  for (const t of await rows(page).locator('small.num').allTextContents())
+    expect(t).toMatch(/^\d+ min · \d+ kcal · \d+ g protein( · \d+ g carbs)?$/);
+  await expect(page.locator('#app small.foot').last()).toHaveText(
+    'Figures are for your dinner portion. Allergens: check each recipe.',
+  );
+  await page.screenshot({ path: 'test-results/recipespage/2-list-390-dark.png', fullPage: true });
+  // A quick chip narrows this list, and Filters opens the sheet as before.
+  const quick = (await rows(page).locator('small.num').allTextContents()).filter(
+    (t) => Number(/^(\d+) min/.exec(t)?.[1]) <= 30,
+  ).length;
+  await chips.filter({ hasText: 'Under 30 min' }).click();
+  await expect(chips.filter({ hasText: 'Under 30 min' })).toHaveAttribute('aria-pressed', 'true');
+  if (n <= 20) await expect.poll(() => listCount(page)).toBe(quick);
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  await expect(page.locator('#sheet').getByRole('heading', { name: 'Filters' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sheet')).toHaveCount(0);
+  // Back: the page as it was, the focus on the tile opened.
+  await page.getByRole('button', { name: 'Back to Recipes' }).click();
+  await expect(h1(page)).toHaveText('Recipes');
+  await expect(tiles(page).nth(1)).toBeFocused();
+  await expect(page.getByRole('radio', { name: 'Dinner' })).toHaveAttribute('aria-checked', 'true');
+  // A tile starts its list afresh: no filter from the list before.
+  await tiles(page).nth(1).click();
+  await expect(page.locator('#rc-h')).toHaveText(`${n} ${n === 1 ? 'dinner' : 'dinners'} · best fit first`);
+  await expect(chips.filter({ hasText: 'Under 30 min' })).toHaveAttribute('aria-pressed', 'false');
+  // The phone's Back too.
+  await page.goBack();
+  await expect(h1(page)).toHaveText('Recipes');
+  await page.context().close();
+});
+
+test('Something different lists the small dishes; a start chip opens its list with the chip on, and taking it off retitles it', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'pickccc@example.com' });
+  await toRecipes(page);
+  const [, other] = (await tileList(page)).at(-1) as [string, number];
+  await tiles(page).last().click();
+  await expect(h1(page)).toHaveText('Something different');
+  expect(await listCount(page)).toBe(other);
+  await page.goBack();
+  await expect(h1(page)).toHaveText('Recipes');
+  // Under 30 min.
+  await page.locator('#app .rcstarts').getByRole('button', { name: 'Under 30 min' }).click();
+  await expect(h1(page)).toHaveText('Under 30 min');
+  const quick = page.locator('#app .rcchips').getByRole('button', { name: /^Under 30 min/ });
+  await expect(quick).toHaveAttribute('aria-pressed', 'true');
+  const narrowed = await listCount(page);
+  await quick.click();
+  await expect(h1(page)).toHaveText('All dinners');
+  await expect.poll(() => listCount(page)).toBeGreaterThan(narrowed);
+  await page.goBack();
+  // Before training: its list, with its line under it.
+  await page.locator('#app .rcstarts').getByRole('button', { name: 'Before training' }).click();
+  await expect(h1(page)).toHaveText('Before training');
+  await expect(page.locator('#app small.foot').filter({ hasText: 'Before training: mostly carbohydrate' })).toHaveCount(
+    1,
+  );
+  await page.context().close();
+});
+
+test('search: its own screen from the magnifier, the box focused; the meal first, then the other meals with theirs in brackets; Back to the page', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'pickddd@example.com' });
+  await toRecipes(page);
+  await page.locator('#app .navbar').getByRole('button', { name: 'Search recipes' }).click();
+  const box = page.getByRole('searchbox', { name: 'Search recipes' });
+  await expect(box).toBeFocused();
+  await expect(box).toHaveAttribute('placeholder', 'Search');
+  await page.screenshot({ path: 'test-results/recipespage/3-search-empty-390-light.png' });
+  // Names (and ingredients, as before): every bowl is called "Load bowl …".
+  await box.fill('load bowl');
+  await expect(page.locator('#rc-h')).toHaveText(/^Dinner · \d+ matches$/);
+  const n = Number(/(\d+)/.exec((await page.locator('#rc-h').textContent()) ?? '')?.[1]);
+  expect(n).toBeGreaterThan(20);
+  await expect(rows(page)).toHaveCount(20);
+  await expect(page.locator('#rc-other')).toHaveText('Other meals');
+  const other = await page.locator('.rcother .what').allTextContents();
+  // (The bowls are too big for a snack's share here, so no snack.)
+  for (const meal of ['breakfast', 'lunch'])
+    expect(other.filter((t) => t.endsWith(`(${meal})`)).length, meal).toBeGreaterThan(0);
+  expect(other.every((t) => /^Load bowl \d+ \((breakfast|lunch|snack)\)$/.test(t))).toBe(true);
+  // Show 20 more for the meal, the focus on its first new row.
+  await page.getByRole('button', { name: 'Show 20 more' }).click();
+  await expect(rows(page)).toHaveCount(40);
+  await expect(rows(page).nth(20).getByRole('button')).toBeFocused();
+  await page.screenshot({ path: 'test-results/recipespage/4-search-390-light.png', fullPage: true });
+  // A lunch opens at its own meal's size; Back comes to the search as it was.
+  const lunch = page.locator('.rcother > li').filter({ hasText: '(lunch)' }).first(),
+    lunchName = ((await lunch.locator('.what').textContent()) ?? '').replace(' (lunch)', '');
+  await lunch.getByRole('button').click();
+  await expect(page.getByRole('heading', { level: 2, name: lunchName, exact: true })).toBeVisible();
+  await expect(page.getByText(/your lunch/i).first()).toBeVisible();
+  await page.goBack();
+  await expect(box).toHaveValue('load bowl');
+  await expect(rows(page)).toHaveCount(40);
+  // Nothing found says so.
+  await box.fill('nothing like this');
+  await expect(page.locator('#app .callout')).toHaveText('No recipes match.');
+  await expect(page.locator('#rc-other')).toHaveCount(0);
+  // Back to the page.
+  await page.getByRole('button', { name: 'Back to Recipes' }).click();
+  await expect(h1(page)).toHaveText('Recipes');
+  await expect(page.locator('#app .navbar').getByRole('button', { name: 'Search recipes' })).toBeFocused();
+  // Opened again: the box empty.
+  await page.locator('#app .navbar').getByRole('button', { name: 'Search recipes' }).click();
+  await expect(page.getByRole('searchbox', { name: 'Search recipes' })).toHaveValue('');
+  await page.context().close();
+});
+
+for (const width of [320, 390])
+  for (const dark of [false, true])
+    test(`${width} px, 200% text, ${dark ? 'dark' : 'light'}: the page, a list and the search fit, every target 44 px`, async ({
+      browser,
+      baseURL,
+    }) => {
+      if (!baseURL) throw new Error('no baseURL');
+      await importRecipes(baseURL);
+      const who = `pick${width === 320 ? 'n' : 'w'}${dark ? 'd' : 'l'}@example.com`;
+      const page = await open(browser, baseURL, { user: who, width, dark, big: true });
+      await toRecipes(page);
+      const tag = `${width}-200-${dark ? 'dark' : 'light'}`;
+      await tapsAndWidth(page);
+      await page.screenshot({ path: `test-results/recipespage/5-pick-${tag}.png`, fullPage: true });
+      await tiles(page).nth(1).click();
+      await expect(rows(page).first()).toBeVisible();
+      await tapsAndWidth(page);
+      await page.screenshot({ path: `test-results/recipespage/6-list-${tag}.png`, fullPage: true });
+      await page.goBack();
+      await page.locator('#app .navbar').getByRole('button', { name: 'Search recipes' }).click();
+      await page.getByRole('searchbox', { name: 'Search recipes' }).fill('load bowl');
+      await expect(page.locator('#rc-other')).toBeVisible();
+      await tapsAndWidth(page);
+      await page.screenshot({ path: `test-results/recipespage/7-search-${tag}.png`, fullPage: true });
+      await page.context().close();
+    });
