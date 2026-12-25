@@ -926,25 +926,30 @@ function storedDrafts(): Drafts {
   try {
     const o = JSON.parse(lsGet(SETUP_DRAFT) ?? 'null') as unknown;
     if (!o || typeof o !== 'object' || Array.isArray(o) || (o as { v?: unknown }).v !== 1) return {};
-    const { v: _v, at, ...rest } = o as Record<string, unknown>;
+    const { v: _v, at, sets, ...rest } = o as Record<string, unknown>;
     const now = Date.now();
     if (typeof at !== 'number' || !Number.isFinite(at) || at > now + 864e5 || now - at > DRAFT_DAYS * 864e5) {
       lsDel(SETUP_DRAFT);
       return {};
     }
+    // Written before Your week listed its sessions: its Exercise answers mended (fromOldBuild).
+    if (sets !== 1 && rest.exercise && kind(rest.exercise) === 'object')
+      rest.exercise = fromOldBuild(rest.exercise as Record<string, unknown>);
     return Object.fromEntries(Object.entries(rest).filter(([k]) => (FLOW as readonly string[]).includes(k))) as Drafts;
   } catch {
     return {};
   }
 }
-/** A draft kept by the build before Your week listed its sessions (re-review, 25 Dec): sessions added with the answer
- *  unset (the old page after Your week), or a class added with Classes ticked and No, open with Yes, so nothing added
- *  is dropped. A No chosen with other sessions stays No. */
-function fromOldBuild(d: ExDraft): ExDraft {
-  const unset = d.cardioSet == null && sessionsIn(d) > 0,
-    classNo =
-      d.cardioSet === 'no' && !!d.cardioMore?.includes('class') && !!d.cardioList?.some((x) => x.act === 'class');
-  return unset || classNo ? { ...d, cardioSet: 'yes' } : d;
+/** A draft kept by the build before Your week listed its sessions (re-review, 25 Dec; drafts written since carry
+ *  `sets: 1`): sessions added with the answer unset (the old page after Your week), or a class added with No, open with
+ *  Yes, so nothing added is dropped. A No chosen with other sessions stays No, and a No chosen on this build (whose
+ *  sessions are kept for Yes) is never changed. On the stored answers, so a draft written back stays mended. */
+function fromOldBuild(o: Record<string, unknown>): Record<string, unknown> {
+  const list = Array.isArray(o.cardioList) ? (o.cardioList as unknown[]) : [],
+    extra = Array.isArray(o.cardioExtra) ? o.cardioExtra : [],
+    unset = o.cardioSet == null && list.length + extra.length > 0,
+    classNo = o.cardioSet === 'no' && list.some((x) => (x as { act?: unknown } | null)?.act === 'class');
+  return unset || classNo ? { ...o, cardioSet: 'yes' } : o;
 }
 /** One of a set of values, else null (unanswered). */
 const oneOf = <T>(v: unknown, xs: readonly T[]): T | null => (xs.includes(v as T) ? (v as T) : null);
@@ -965,7 +970,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
       acts = Array.isArray(o.cardioActs)
         ? o.cardioActs.filter((a): a is Activity => (['run', 'cycle', 'swim', 'row'] as unknown[]).includes(a))
         : [];
-    return fromOldBuild({
+    return {
       ...exDraft(),
       ...(typeof o.gym === 'boolean' ? { gym: o.gym } : {}),
       lifts: whole(o.lifts, 1, 6),
@@ -1046,7 +1051,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
               .slice(0, MAX_EXTRA_SESSIONS),
           }
         : {}),
-    });
+    };
   }
   if (k === 'diet') {
     const al = Array.isArray(o.allergens) ? o.allergens.filter((a): a is Allergen => ALLERGENS.includes(a)) : null;
@@ -1132,7 +1137,8 @@ function storedDraft(k: SetupArea): AnyDraft | null {
 /** Writes the phone's drafts, or takes the key away when none is left. */
 function storeDrafts(all: Drafts): void {
   if (!Object.keys(all).length) lsDel(SETUP_DRAFT);
-  else lsPut(SETUP_DRAFT, JSON.stringify({ v: 1, at: Date.now(), ...all }));
+  // `sets: 1`: written since Your week lists its sessions (storedDrafts mends older ones); older builds ignore it.
+  else lsPut(SETUP_DRAFT, JSON.stringify({ v: 1, at: Date.now(), sets: 1, ...all }));
 }
 /** An area saved or dropped: its kept draft goes. */
 function dropStored(k: SetupArea): void {
@@ -1451,8 +1457,8 @@ export function quickFill(d0: ExDraft): ExDraft {
   const d: ExDraft = quickSets(d0)
       ? d0
       : { ...d0, cardioList: [], cardioExtra: [], cardioMore: (d0.cardioMore ?? []).filter((m) => m !== 'class') },
-    // No day tapped but a set session's: its day is the one there is to train on.
-    avail = d.avail?.length ? [...new Set(d.avail)].sort((a, b) => a - b) : quickDaysOn(d),
+    // The days on: those tapped and the set sessions' days (re-review 2: however they came on, the same workouts).
+    avail = quickDaysOn(d),
     lifts0 = Math.max(1, Math.min(6, d.most ?? QUICK_MOST, avail.length || 1, quickMax(d))),
     sports = (d.cardioActs ?? []).filter(isSport),
     more = d.cardioMore ?? [],
@@ -1493,8 +1499,8 @@ export function quickFill(d0: ExDraft): ExDraft {
   return {
     ...withSplit,
     gymDays: gymDays.length === lifts ? gymDays : null,
-    // A set session's day stays a training day (the gym is placed on the days given, not on a session's).
-    avail: quickDaysOn(d),
+    // A set session's day stays a training day.
+    avail,
     ...(sports.length
       ? {
           // No day left: cardio shares the lifting days, so the day left with nothing stays free.

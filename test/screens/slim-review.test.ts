@@ -347,6 +347,54 @@ describe('the pages as drawn', () => {
     keptByOldBuild({ cardioSet: null });
     expect(reopen().cardioSet).toBeNull();
   });
+  it('No tapped, a class added, then Classes unticked (an old draft): opens with Yes', async () => {
+    await slim();
+    keptByOldBuild({ cardioMore: [], cardioList: [oldClass], cardioSet: 'no' });
+    expect(reopen().cardioSet).toBe('yes');
+  });
+  it('a No chosen on this build with a class kept opens as No (only old drafts are mended)', async () => {
+    await slim();
+    F.keepDraft('exercise', training({ avail: [1, 3, 5], cardioSet: 'no', cardioList: [oldClass] }));
+    expect(JSON.parse(localStorage.getItem(SETUP_DRAFT) ?? '{}').sets).toBe(1);
+    const d = reopen();
+    expect(d.cardioSet).toBe('no');
+    expect(d.cardioList?.map((x) => x.id)).toEqual(['c1']);
+  });
+  it('an old draft mended stays mended when another area is kept on this build', async () => {
+    await slim();
+    keptByOldBuild({ cardioMore: ['class'], cardioList: [oldClass], cardioSet: null });
+    F._resetFlowForTest();
+    F.startQuick();
+    F.keepDraft('diet', food());
+    expect(reopen().cardioSet).toBe('yes');
+  });
+  // Re-review 2: the workouts follow the days on, however they came on.
+  it('sessions then another day tapped, or the days tapped then the sessions: the same workouts', async () => {
+    await slim();
+    const tap = (d: F.ExDraft, days: number[]) =>
+      days.reduce((x, day) => {
+        const r = F.toggleQuickDay(x, day);
+        if ('msg' in r) throw new Error(r.msg);
+        return r.d;
+      }, d);
+    const sess = (days: number[]) => days.map((day, i) => ({ ...oldClass, id: `c${i + 1}`, day }));
+    for (const [sessDays, more] of [
+      [[1, 3, 5], [0]],
+      [[2], [4]],
+    ] as const) {
+      const first = tap(training({ avail: [], cardioSet: 'yes', cardioList: sess([...sessDays]) }), [...more]),
+        then = {
+          ...tap(training({ avail: [], cardioSet: 'yes' }), [...sessDays, ...more]),
+          cardioList: sess([...sessDays]),
+        },
+        a = F.quickFill(first),
+        b = F.quickFill(then);
+      expect(a.lifts, `${sessDays} then ${more}`).toBe(b.lifts);
+      expect(a.gymDays, `${sessDays} then ${more}`).toEqual(b.gymDays);
+    }
+    // Three sessions and Sunday tapped: more than one workout.
+    expect(F.quickFill(tap(training({ avail: [], cardioSet: 'yes', cardioList: sess([1, 3, 5]) }), [0])).lifts).toBe(3);
+  });
   it('a session’s day counts as a day you could train: Next goes on, and the plan saves', async () => {
     await slim();
     const tue = { ...spin, day: 2 },
