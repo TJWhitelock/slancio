@@ -318,8 +318,8 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await next.click();
   const see = page.getByRole('button', { name: 'See my targets', exact: true });
   await see.click();
-  await expect(page.getByRole('alert')).toHaveText('Choose your aim');
-  await pick('Your aim', 'Hold steady');
+  await expect(page.getByRole('alert')).toHaveText('Choose Lose, Keep steady or Gain');
+  await pick('Your weight', 'Keep steady');
   await see.click();
   await expect(page.getByRole('region', { name: 'Your targets' })).toContainText(/About [\d,]+ kcal a day/);
   await expect(page.getByRole('region', { name: 'Your targets' })).toContainText(/\d+ g protein/);
@@ -733,7 +733,7 @@ test('the flow offers every split for the days, takes feet and inches, stone and
   await pick('Your day, mostly', 'Sitting');
   await exerciseSessions(page, 'None');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await pick('Your aim', 'Hold steady');
+  await pick('Your weight', 'Keep steady');
   await page.getByRole('button', { name: 'See my targets', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Your targets' })).toContainText(/About [\d,]+ kcal a day/);
   await pick('Keep your height and weight so Slancio can update your targets as your weight changes?', 'No');

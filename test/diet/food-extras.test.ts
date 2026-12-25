@@ -339,7 +339,7 @@ describe('recalculate with today’s weight', () => {
     expect(recalcOffer(TODAY)?.kcal).toBe(1400);
     kept({ [addD(TODAY, -1)]: 41 }, small('keep', 'male'));
     expect(recalcOffer(TODAY)?.kcal).toBe(1900);
-    // A kept Lose fat: nothing offered (the calculator asks the aim again).
+    // A kept Lose: nothing offered (the calculator asks the aim again).
     kept({ [addD(TODAY, -1)]: 41 }, small('lose', 'female'));
     expect(recalcOffer(TODAY)).toBeNull();
     // The plain floor, BMI 18.5 or more with today's weight: 150 cm at 47 kg.

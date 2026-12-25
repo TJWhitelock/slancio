@@ -98,11 +98,7 @@ test('Yes lists the sessions on Your week: add two, remove one, No and Yes keep 
     .getByRole('radiogroup', { name: 'Day to day' })
     .getByRole('radio', { name: 'Sitting', exact: true })
     .click();
-  await page
-    .getByRole('radiogroup', { name: /^(Aim|Your weight)$/ })
-    .getByRole('radio')
-    .nth(1)
-    .click();
+  await page.getByRole('radiogroup', { name: 'Your weight' }).getByRole('radio').nth(1).click();
   await next(page).click();
   // The plan has the ride on Saturday, and not the swim.
   await expect(page.locator('#fl-h')).toHaveText('Your first week');

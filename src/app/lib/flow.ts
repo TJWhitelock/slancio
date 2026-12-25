@@ -2107,7 +2107,7 @@ export function calcResult(d: DietDraft): Suggested | null {
     aim: d.aim,
     pace: d.pace ?? null,
     lifts: liftsNow(),
-    // No "Lose fat" under 18 or under BMI 18.5 (noloss.ts).
+    // No "Lose" under 18 or under BMI 18.5 (noloss.ts).
     hold: noLossNow(),
     // Moderate protein (Meal preferences, 21 Dec): protein at 0.8 g per kg.
     moderate: moderateOn(),
@@ -2159,7 +2159,12 @@ export function dietGaps(page: DietPage, d: DietDraft): Gap[] {
     if (d.sessions == null) add('sessions', 'Exercise sessions a week', 'Choose your exercise sessions a week');
   }
   if (page === 'calc-aim') {
-    if (!d.aim || (d.aim === 'lose' && noLossFor(noLossNow(), d))) add('aim', 'Your aim', 'Choose your aim');
+    if (!d.aim || (d.aim === 'lose' && noLossFor(noLossNow(), d)))
+      add(
+        'aim',
+        'Your weight',
+        noLossFor(noLossNow(), d) ? 'Choose Keep steady or Gain' : 'Choose Lose, Keep steady or Gain',
+      );
     else if (!(d.pace && pacesFor(d.aim).includes(d.pace)) && pacesFor(d.aim).length)
       add('pace', 'How fast?', 'Choose how fast');
   }

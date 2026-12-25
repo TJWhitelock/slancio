@@ -111,7 +111,7 @@ function howWorkedOut(kcal: boolean, r: ReturnType<typeof suggestTargets>): stri
   return [
     'Fill in your month and year of birth, height and weight to see a suggestion. Sex is used for the formula and the lowest target.',
     kcal
-      ? `Uses the Mifflin–St Jeor formula, a standard estimate of the energy your body uses at rest${r ? ` (${r.bmr} kcal)` : ''}, times an activity level from your day and your exercise${r ? ` (${r.tdee} kcal)` : ''}. Calories are never set below the resting estimate. To lose fat, they stay within 600 kcal of that, and no lower than 1,400 for women or 1,900 for men, unless your usual need is lower.`
+      ? `Uses the Mifflin–St Jeor formula, a standard estimate of the energy your body uses at rest${r ? ` (${r.bmr} kcal)` : ''}, times an activity level from your day and your exercise${r ? ` (${r.tdee} kcal)` : ''}. Calories are never set below the resting estimate. With Lose, they stay within 600 kcal of that, and no lower than 1,400 for women or 1,900 for men, unless your usual need is lower.`
       : '',
     'Protein is set by your aim and whether you lift: 1.0 to 1.8 g per kg, at least 1.2 from 65. From BMI 30 it is worked from the weight at BMI 25 for your height.',
   ].filter(Boolean);
@@ -145,7 +145,7 @@ export function Suggest({
         lifts: liftsNow(),
       };
     const k0 = { ...bodyOf(s.calc, known ?? '', weightNow()), lifts: liftsNow() },
-      // A kept "Lose fat" is asked again under "no loss target" (under 18 or BMI under 18.5).
+      // A kept "Lose" is asked again under "no loss target" (under 18 or BMI under 18.5).
       k = k0.aim === 'lose' && noLossNow() ? { ...k0, aim: 'keep' as const, pace: null } : k0;
     // A kept pace no longer offered (e.g. "Faster" once experienced) is asked again (review, 17 Dec).
     return k.pace && !paceItems(k.aim).some((p) => p.v === k.pace) ? { ...k, pace: null } : k;
@@ -219,7 +219,7 @@ export function Suggest({
         (v) => setB({ ...b, sessions: v }),
       )}
       {choice(
-        'Your aim',
+        'Your weight',
         b.aim,
         aimsFor(noLossNow(), b).map((v) => ({ v, l: AIM[v].l })),
         (v) => setB({ ...b, aim: v, pace: null }),

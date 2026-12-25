@@ -36,7 +36,7 @@ const radio = (page: Page, group: string, name: string) =>
 const days = (page: Page) => page.getByRole('group', { name: 'Days you could train', exact: true });
 
 /** The slim pages answered: gym, Some, Build muscle; Mon, Tue, Thu, Fri and Sat, 4 at most, Cycle; vegetarian, no
- *  allergies; 170 cm, 70 kg, sitting, hold steady. `shot` takes a picture of each page as it is answered. */
+ *  allergies; 170 cm, 70 kg, sitting, keep steady. `shot` takes a picture of each page as it is answered. */
 async function slimRun(page: Page, shot?: (name: string) => Promise<void>, cardio = 'Cycle'): Promise<void> {
   await aboutYou(page, { areas: ['Exercise', 'Nutrition'], quick: true });
   await expect(q(page)).toHaveText('Your training');
@@ -61,7 +61,7 @@ async function slimRun(page: Page, shot?: (name: string) => Promise<void>, cardi
   await page.getByLabel('Height (cm)').fill('170');
   await page.getByLabel('Weight (kg)').fill('70');
   await radio(page, 'Day to day', 'Sitting');
-  await radio(page, 'Aim', 'Hold steady');
+  await radio(page, 'Your weight', 'Keep steady');
   await expect(page.locator('.calccard')).toContainText('Your targets');
   await shot?.('6-food-targets');
   await next(page).click();
@@ -139,7 +139,14 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await page.getByLabel('Height (cm)').fill('180');
   await page.getByLabel('Weight (kg)').fill('80');
   await radio(page, 'Day to day', 'Sitting');
-  await radio(page, 'Aim', 'Hold steady');
+  // The nutrition aim is "Your weight" (owner, 25 Dec): Lose, Keep steady, Gain; the gym's "Build muscle" is never here.
+  await expect(page.getByRole('radiogroup', { name: 'Your weight' }).getByRole('radio')).toHaveText([
+    'Lose',
+    'Keep steady',
+    'Gain',
+  ]);
+  await expect(page.locator('#app')).not.toContainText('Build muscle');
+  await radio(page, 'Your weight', 'Keep steady');
   await expect(page.locator('.calccard')).toContainText(/kcal/);
   await next(page).click();
 

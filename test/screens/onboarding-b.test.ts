@@ -387,6 +387,14 @@ describe('8: Nutrition, and the calculator as pages', () => {
     expect(h).not.toContain('class="seg');
     expect(h).not.toContain('weigh in');
   });
+  // The nutrition aim as "Your weight" (owner, 25 Dec): Lose, Keep steady, Gain; never the gym's "Build muscle".
+  it('the calculator’s weight page: Your weight, with Lose, Keep steady and Gain, never Build muscle', () => {
+    F.flowView();
+    const h = at('diet', 'calc-aim', calc({ aim: null }));
+    expect(h).toMatch(/<h2 id="fl-q"[^>]*>Your weight<\/h2>/);
+    for (const l of ['Lose', 'Keep steady', 'Gain']) expect(h).toMatch(new RegExp(`role="radio"[^>]*>${l}<`));
+    for (const old of ['Build muscle', 'Lose fat', 'Hold steady', 'Your aim']) expect(h).not.toContain(old);
+  });
   it('the calculator’s pages: your height and weight, your targets with Yes or No and the weigh-ins', () => {
     F.flowView();
     const body = at('diet', 'calc-body', calc({ height: null, weight: null }));

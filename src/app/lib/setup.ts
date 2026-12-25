@@ -331,7 +331,7 @@ export interface BodyIn {
   pace?: Pace | null;
   /** Lifts weights (protein 1.6, or 1.8 while losing). */
   lifts?: boolean;
-  /** "No loss target" (app/lib/noloss.ts, passed in: under 18 or BMI under 18.5): Lose fat is not offered, and
+  /** "No loss target" (app/lib/noloss.ts, passed in: under 18 or BMI under 18.5): Lose is not offered, and
    *  nothing goes under 1,400 / 1,900. */
   hold?: boolean;
   /** Moderate protein is on (Meal preferences, 21 Dec): protein at 0.8 g per kg. */
@@ -368,10 +368,11 @@ export const SESSIONS: { v: Sessions; add: number; l: string }[] = [
   { v: 2, add: 0.15, l: '3–4' },
   { v: 3, add: 0.3, l: '5 or more' },
 ];
+/** The nutrition aim, asked as "Your weight" (owner, 25 Dec: not the gym's "Build muscle"). The stored values stay. */
 export const AIM: Record<Aim, { l: string }> = {
-  lose: { l: 'Lose fat' },
-  keep: { l: 'Hold steady' },
-  gain: { l: 'Build muscle' },
+  lose: { l: 'Lose' },
+  keep: { l: 'Keep steady' },
+  gain: { l: 'Gain' },
 };
 /** Each pace: the change to maintenance, and its words. */
 export const PACE: Record<Pace, { x: number; l: string }> = {

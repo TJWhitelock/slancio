@@ -298,6 +298,26 @@ describe('the pages as drawn', () => {
       d: { ...d, cardioSet: 'no', avail: [1, 3, 5] },
     });
   });
+  it('Your targets: Your weight, with Lose, Keep steady and Gain, never Build muscle (owner, 25 Dec)', async () => {
+    await slim();
+    F.flowView();
+    expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
+    F.keepDraft('diet', food({ aim: null }));
+    F.goPage('diet', 'food-targets');
+    const h = await draw('diet');
+    expect(h).toContain('Your weight');
+    for (const l of ['Lose', 'Keep steady', 'Gain']) expect(h).toMatch(new RegExp(`role="radio"[^>]*>${l}<`));
+    for (const old of ['Build muscle', 'Lose fat', 'Hold steady']) expect(h).not.toContain(old);
+    // BMI under 18.5: no Lose, said in one line.
+    F.keepDraft('diet', food({ aim: null, weight: 50 }));
+    const thin = await draw('diet');
+    expect(thin).not.toMatch(/role="radio"[^>]*>Lose</);
+    expect(thin).toContain('Lose isn’t offered, and calorie targets stay at');
+    expect(F.quickDietGaps('food-targets', food({ aim: null })).map((g) => [g.label, g.problem])).toContainEqual([
+      'Your weight',
+      'Choose Lose, Keep steady or Gain',
+    ]);
+  });
   it('Your targets under 18: own numbers or No goal, no height and weight', async () => {
     await slim(ALL, '2010-03');
     F.flowView();

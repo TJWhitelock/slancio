@@ -66,7 +66,7 @@ test('a new person builds a plan that runs until their exam, and can change its 
         await expect(page.getByText(/sessions? a week, from your plan$/)).toBeVisible();
       },
       'calc-aim': async () => {
-        await radio('Your aim', 'Lose fat').click();
+        await radio('Your weight', 'Lose').click();
         await expect(page.getByRole('radiogroup', { name: 'How fast?' })).toBeVisible();
         await radio('How fast?', 'Gentle').click();
       },

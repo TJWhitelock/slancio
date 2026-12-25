@@ -390,7 +390,7 @@ export function QuickTargets({ d, set }: { d: F.DietDraft; set: SetDiet }): Reac
         )}
         <div data-q="aim">
           <Seg
-            label="Aim"
+            label="Your weight"
             wrap
             items={aimsFor(held, d).map((v) => ({ v, l: AIM[v].l }))}
             value={d.aim === 'lose' && noLossFor(held, d) ? null : d.aim}

@@ -1,6 +1,6 @@
 // "No loss target" (20 Dec; kept on 22 Dec when the health answers went): worked out only from what the person has
 // already entered, never asked. Under 18 (from Born), or BMI under 18.5 (the calculator's kept height with the latest
-// weigh-in, else the weight it kept; or a height and weight being typed): Lose fat isn't offered, and a typed calorie
+// weigh-in, else the weight it kept; or a height and weight being typed): Lose isn't offered, and a typed calorie
 // target is held at the lowest suggested (1,400 women / 1,900) with no "use anyway". The plain floors (kcalfloor.ts)
 // apply to everyone. Nothing that judges a day imports this file.
 import { ageFrom, today as todayNow } from '../../shared/model/dates.ts';
@@ -47,7 +47,7 @@ export const noLossFor = (noLoss: boolean, body?: { height?: number | null; weig
   const b = bmiFor(body?.height, body?.weight);
   return noLoss || (b != null && b < 18.5);
 };
-/** The aims offered: no "Lose fat" under "no loss target". */
+/** The aims offered: no "Lose" under "no loss target". */
 export const aimsFor = (
   noLoss: boolean,
   body?: { height?: number | null; weight?: number | null },
@@ -55,6 +55,6 @@ export const aimsFor = (
 /** The lowest calorie target under "no loss target". */
 export const holdFloor = (sex: Settings['sex']): number => kcalFloor(sex, { hold: true }).check;
 const kc = (n: number): string => Math.round(n).toLocaleString('en-GB');
-/** Lose fat not offered, with the lowest target. */
+/** Lose not offered, with the lowest target. */
 export const noLossText = (floor: number): string =>
-  `Lose fat isn’t offered, and calorie targets stay at ${kc(floor)} kcal or more.`;
+  `Lose isn’t offered, and calorie targets stay at ${kc(floor)} kcal or more.`;

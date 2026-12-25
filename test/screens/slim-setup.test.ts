@@ -179,7 +179,7 @@ describe('the slim pages say what is missing', () => {
       'Height and weight',
       'Your day, mostly',
       'Exercise sessions a week',
-      'Your aim',
+      'Your weight',
     ]);
   });
 });

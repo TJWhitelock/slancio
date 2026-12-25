@@ -171,7 +171,7 @@ const PAGES0: Registry = {
     { key: 'diet-main', sub: 'Nutrition', kind: 'form', when: always, gaps: (d) => F.dietGaps('diet-main', d) },
     calc('calc-body', 'Your height and weight'),
     calc('calc-day', 'Your day, mostly'),
-    { ...calc('calc-aim', 'Your aim'), next: 'See my targets' },
+    { ...calc('calc-aim', 'Your weight'), next: 'See my targets' },
     // The result card is titled "Your targets": no question of its own.
     { ...calc('calc-result'), sub: 'Your targets' },
   ],

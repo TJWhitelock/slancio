@@ -494,7 +494,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
         await page.getByLabel('Height (cm)').fill('170');
         await page.getByLabel('Weight (kg)').fill('70');
         await pick('Day to day', 'Physical job');
-        await pick('Aim', 'Build muscle');
+        await pick('Your weight', 'Gain');
         await fits('Your targets');
       },
       study: async () => {

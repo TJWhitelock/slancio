@@ -266,13 +266,13 @@ function CalcAim({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }):
   return (
     <Grp>
       <Seg
-        label="Your aim"
+        label="Your weight"
         wrap
         items={aimsFor(held, d).map((v) => ({ v, l: AIM[v].l }))}
         value={d.aim === 'lose' && noLossFor(held, d) ? null : d.aim}
         onPick={(v) => set({ ...d, aim: v, pace: null })}
       />
-      {/* No "Lose fat" under 18 or under BMI 18.5, said in one line. */}
+      {/* No "Lose" under 18 or under BMI 18.5, said in one line. */}
       {noLossFor(held, d) ? <small className="fhint">{noLossText(holdFloor(cfg().settings.sex))}</small> : null}
       {paceItems(d.aim).length ? (
         <Seg
