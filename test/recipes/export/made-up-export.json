@@ -1,7 +1,7 @@
 {
   "export_format": 1,
   "recipe_format": 2,
-  "tool_version": "14",
+  "tool_version": "15",
   "cofid_file": "made-up-foods.json",
   "credit": "Slancio kitchen: nutrition worked out from UK food data. Contains public sector information licensed under the Open Government Licence v3.0: McCance and Widdowson's The Composition of Foods Integrated Dataset 2021 (CoFID).",
   "count": 13,
@@ -40,7 +40,8 @@
         "tags": ["pork", "allium"],
         "cuisine": "british",
         "family": "plate",
-        "fuel": null
+        "fuel": null,
+        "main_protein": "chicken"
       },
       "body": {
         "code": "t-basic-01",
@@ -1611,7 +1612,8 @@
         "tags": [],
         "cuisine": "italian",
         "family": "pasta",
-        "fuel": null
+        "fuel": null,
+        "main_protein": "beef"
       },
       "body": {
         "code": "t-count-01",
@@ -2088,7 +2090,8 @@
         "tags": [],
         "cuisine": "mediterranean",
         "family": "salad-bowl",
-        "fuel": null
+        "fuel": null,
+        "main_protein": "turkey"
       },
       "body": {
         "code": "t-narrow-01",
@@ -3004,7 +3007,8 @@
         "tags": ["allium"],
         "cuisine": "mexican",
         "family": "stew",
-        "fuel": null
+        "fuel": null,
+        "main_protein": "pork"
       },
       "body": {
         "code": "t-packs-01",
@@ -4872,7 +4876,8 @@
         "tags": ["beef", "allium"],
         "cuisine": "american",
         "family": "sandwich",
-        "fuel": null
+        "fuel": null,
+        "main_protein": "chicken"
       },
       "body": {
         "code": "t-pouch-01",
@@ -5716,7 +5721,8 @@
         "tags": [],
         "cuisine": "modern",
         "family": "shake",
-        "fuel": null
+        "fuel": null,
+        "main_protein": "tofu"
       },
       "body": {
         "code": "t-rule2-01",
@@ -7061,7 +7067,8 @@
         "tags": ["allium"],
         "cuisine": "indian",
         "family": "curry",
-        "fuel": null
+        "fuel": null,
+        "main_protein": "lamb"
       },
       "body": {
         "code": "t-salty-01",
@@ -8245,7 +8252,8 @@
         "tags": ["allium"],
         "cuisine": "british",
         "family": "soup",
-        "fuel": null
+        "fuel": null,
+        "main_protein": "eggs"
       },
       "body": {
         "code": "t-usalt-01",
@@ -9098,7 +9106,8 @@
         "tags": ["alcohol"],
         "cuisine": "chinese",
         "family": "stir-fry",
-        "fuel": null
+        "fuel": null,
+        "main_protein": "chicken"
       },
       "body": {
         "code": "t-words-01",
@@ -10497,7 +10506,8 @@
         "tags": [],
         "cuisine": "spanish",
         "family": "rice-dish",
-        "fuel": "meal-3-4h"
+        "fuel": "meal-3-4h",
+        "main_protein": "pork"
       },
       "body": {
         "code": "t-yield-01",
@@ -11976,7 +11986,8 @@
         "tags": ["allium"],
         "cuisine": "modern",
         "family": "traybake",
-        "fuel": null
+        "fuel": null,
+        "main_protein": "beef"
       },
       "body": {
         "code": "t-moddin-01",
@@ -13376,7 +13387,8 @@
         "tags": [],
         "cuisine": "modern",
         "family": "yogurt-pot",
-        "fuel": null
+        "fuel": null,
+        "main_protein": null
       },
       "body": {
         "code": "t-modsnack-01",
@@ -14796,7 +14808,8 @@
         "tags": [],
         "cuisine": "modern",
         "family": "pre-training",
-        "fuel": "snack-1-3h"
+        "fuel": "snack-1-3h",
+        "main_protein": null
       },
       "body": {
         "code": "t-fuel-01",

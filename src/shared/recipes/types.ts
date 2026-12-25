@@ -2,7 +2,7 @@
 // them. No recipe content lives in this repo: the recipes come from the private kitchen repo's export at import time,
 // and the tests use made-up foods ("Food A") and recipes ("Test bowl").
 
-import type { Cuisine, Family, Fuel } from './browse.ts';
+import type { Cuisine, Family, Fuel, Protein } from './browse.ts';
 
 export type UnitKind = 'count' | 'piece' | 'pack' | 'spoon' | 'pinch' | 'grams' | 'ml' | 'free';
 /** What one unit of a size's whole-number amount means, per kind. */
@@ -176,4 +176,7 @@ export interface RecipeRow {
   family?: Family;
   /** The pre-training band, null when the recipe isn't for before training. */
   fuel?: Fuel | null;
+  /** The main protein (browse.ts), from tool version 15, on the search row only: null when none stands out; an import
+   *  from before has none. */
+  main_protein?: Protein | null;
 }

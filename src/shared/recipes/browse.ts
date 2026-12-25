@@ -89,6 +89,36 @@ export const CUISINES = {
 export type Cuisine = keyof typeof CUISINES;
 export const CUISINE_KEYS = Object.keys(CUISINES) as Cuisine[];
 
+/** Each recipe's main protein (tool version 15, on the search row only; null when none stands out), with its words. */
+export const PROTEINS = {
+  chicken: 'Chicken',
+  turkey: 'Turkey',
+  beef: 'Beef',
+  pork: 'Pork, ham and bacon',
+  lamb: 'Lamb',
+  duck: 'Duck',
+  'white-fish': 'White fish',
+  'salmon-trout': 'Salmon and trout',
+  tuna: 'Tuna',
+  'mackerel-sardines': 'Mackerel and sardines',
+  seafood: 'Prawns and seafood',
+  eggs: 'Eggs',
+  tofu: 'Tofu',
+  tempeh: 'Tempeh',
+  edamame: 'Edamame',
+  quorn: 'Quorn',
+  'veg-sausages': 'Vegetarian sausages',
+  lentils: 'Lentils and split peas',
+  chickpeas: 'Chickpeas',
+  beans: 'Beans',
+  cheese: 'Cheese',
+  'cottage-cheese': 'Cottage cheese',
+  quark: 'Quark',
+  'yogurt-milk': 'Yogurt and milk',
+} as const;
+export type Protein = keyof typeof PROTEINS;
+export const PROTEIN_KEYS = Object.keys(PROTEINS) as Protein[];
+
 /** The pre-training bands: display words and the meals each may be on. */
 export const FUEL = {
   'meal-3-4h': { name: 'Before training · 3 to 4 hours', meals: ['breakfast', 'lunch', 'dinner'] },
