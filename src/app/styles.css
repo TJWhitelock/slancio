@@ -1551,11 +1551,10 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .welcome3 .whead{display:flex;flex-direction:column;gap:var(--s2)}
 .welcome3 .whead h1{font-size:var(--t6);line-height:1.15;margin:var(--s3) 0 0}
 .welcome3 .whead p{margin:0;color:var(--ink2)}
-.wareas{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s4)}
+.wareas{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s4);container-type:inline-size}
 .wareas li{display:flex;gap:var(--s3);align-items:flex-start}
-/* The words go under the icon when their longest won't fit beside it (very large text only; owner, 25 Dec). */
-.wareas li{flex-wrap:wrap}
-.wareas li > span{flex:1 0 0;min-width:min-content}
+/* With very large text every area's icon goes above its words, all three alike, so no word breaks (owner, 25 Dec). */
+@container (max-width:12em){.wareas li{flex-direction:column;gap:var(--s2)}}
 .wareas .wic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;flex:none;color:var(--c);background:var(--fill)}
 @supports (color:color-mix(in srgb,red 50%,blue)){.wareas .wic{background:color-mix(in srgb,var(--c) 16%,transparent)}}
 .wareas .wic .ic{width:20px;height:20px}
@@ -1626,21 +1625,21 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .pdays button.still{opacity:.55;cursor:default}
 
 /* First run's set-up flow (15 Dec): Back beside the heading, a progress bar with no numbers, the calculator's result. */
-.flowtop{display:flex;align-items:center;gap:var(--s2);margin-left:calc(-1 * var(--s2))}
+.flowtop{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+/* Back's own padding hangs into the margin, so the title (beside it, or under it) starts where the page's words do. */
+.flowtop > .iconbtn{margin-left:calc(-1 * var(--s2))}
 /* The title keeps whole words (owner, 25 Dec: "Exerc/ise" at 320px with large text): with very large text it steps
    down towards the body size, never below it, and goes under Back when its longest word won't fit beside it. */
-.flowtop{flex-wrap:wrap}
 .flowtop h1{margin:0;flex:1 0 0;min-width:min-content;font-size:max(var(--t-body),min(var(--t-title1),12vw))}
-.flowtop:not(:has(.iconbtn)){margin-left:0}
 .flowbar{display:flex;gap:6px}
 .flowbar i{flex:1;height:4px;border-radius:4px;background:var(--fill)}
 .flowbar i.on{background:var(--accent)}
 .flowbar i.part{background:linear-gradient(90deg,var(--accent) var(--p),var(--fill) var(--p))}
 /* The page system (20 Dec, mockups 2 and 3): "Exercise · 3 of 7" under the title, the page's question as its heading,
    and what is left above Next, which stays in full colour (Fable's review M5: dimmed, its text was 2.45:1). */
-.about h2.qh{margin:var(--s1) 0 0;font-size:var(--t-title2);line-height:1.25;font-weight:700}
-/* The question steps down the same way with very large text, so "workouts" stays whole (never below the body size). */
-.about h2.qh{font-size:max(var(--t-body),min(var(--t-title2),11vw))}
+/* The question steps down as the title does with very large text, so "workouts" stays whole (never below the body
+   size). */
+.about h2.qh{margin:var(--s1) 0 0;font-size:max(var(--t-body),min(var(--t-title2),11vw));line-height:1.25;font-weight:700}
 .about h2.qh:focus{outline:none}
 .about .qlead{margin-top:calc(-1 * var(--s2))}
 /* A set-up chip's words step down a little with very large text so "Pescatarian" fits a chip on a 320px phone. */
@@ -1649,8 +1648,9 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .about .left{margin:0 0 calc(-1 * var(--s2));font-size:var(--t-sub);color:var(--ink);font-weight:600;text-align:center}
 /* One choice on a page (OptionList): rows that are pressed or not, the pick ticked. */
 .optlist .row[aria-pressed="true"] .what{font-weight:600}
-/* With very large text the room kept for the old tick goes: the tick is in the row, so the words have the width. */
-@container (max-width:12em){.optlist button{padding-right:0}}
+/* With very large text the room kept for the old tick goes from set-up's rows, whose tick is in the row, so the words
+   have the width. Not a sheet's choices: their tick is drawn over the row's right edge (review, 25 Dec). */
+@container (max-width:12em){.optlist .row{padding-right:0}}
 .flowstep .f{display:flex;flex-direction:column;gap:6px}
 /* "Add your match or training days" (sport aim, mockup 3): under the list, its words from the left when they wrap. */
 .flowstep .f > .btn.text.self-start{text-align:left}
@@ -1977,19 +1977,22 @@ p.foot.rcfoot{margin:0}
   .chgrow{flex-wrap:wrap;row-gap:0}
   .chgrow > .accent{flex:1 0 100%}
 }
-.fwday{display:grid;grid-template-columns:minmax(44px,max-content) 1fr;gap:var(--s2);align-items:center;min-height:46px;padding:var(--s2) 0}
+/* The day's column fits its name at the type size and is the same on every day, so the sessions line up (review). */
+.fwday{display:grid;grid-template-columns:max(44px,calc(2.6 * var(--t-sub))) 1fr;gap:var(--s2);align-items:center;min-height:46px;padding:var(--s2) 0}
 .fwday + .fwday{border-top:.5px solid var(--line)}
 .fwd{font-size:var(--t-sub);color:var(--ink2);font-weight:600}
 .fwrows{display:flex;flex-direction:column;gap:2px;min-width:0}
 .fwrow{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s2)}
-.fwrow{flex-wrap:wrap}
-.fwrow > span{flex:1 0 0;min-width:min-content}
+/* A word breaks only when it is wider than its whole box (a long made-up name), never past the screen (review). */
+.fwrow > span{min-width:0;overflow-wrap:break-word}
 .fwrow i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c, var(--accent));margin-right:6px;vertical-align:1px}
 .fwrow small{color:var(--ink2);flex:none}
 /* Your first week and the cardio week with very large text: the day's name on its own line above its sessions, as the
    schedule's time goes above its title in a narrow list, so neither breaks a word ("M/o/n", owner, 25 Dec). */
 @container (max-width:12em){
   .fwday{grid-template-columns:1fr;gap:var(--s1)}
+  /* The time goes under a session's words when both won't fit on one line, so the words have the whole width. */
+  .fwrow{flex-wrap:wrap}
   .wkrows .lbl{flex-direction:column;align-items:flex-start;gap:0}
   .wkrows .lbl > b{width:auto}
 }

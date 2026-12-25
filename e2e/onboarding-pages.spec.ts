@@ -280,6 +280,24 @@ test('the slim first run at 320px with 200% text: no page scrolls sideways, from
         k,
         async () => {
           await fits(k);
+          if (k === 'ex-week') {
+            // A title too long to sit beside Back goes under it and starts where the page's words start (review).
+            const was = await page.locator('#fl-h').evaluate((h) => {
+              const t = h.textContent ?? '';
+              h.textContent = 'Exercisebeforework';
+              return t;
+            });
+            await large(page, true);
+            const back = await page.locator('#app .flowtop > .iconbtn').boundingBox(),
+              title = await page.locator('#fl-h').boundingBox();
+            expect(title?.y ?? 0, 'the long title under Back').toBeGreaterThanOrEqual(
+              (back?.y ?? 0) + (back?.height ?? 0) - 1,
+            );
+            expect(await titleUnderBack(page), 'the title under Back starts with the page').toBe('');
+            await page.locator('#fl-h').evaluate((h, t) => {
+              h.textContent = t;
+            }, was);
+          }
           await DEFAULTS[k]?.(page, {});
           if ((await key(page)) === k) await fits(`${k} answered`);
         },
@@ -325,6 +343,9 @@ const wholeWords = async (page: Page, pct: string, k: string) => {
     );
     expect.soft(await splitWords(page), `${k} at ${pct}, type ${fs}: words split`).toEqual([]);
     expect
+      .soft(await titleUnderBack(page), `${k} at ${pct}, type ${fs}: the title under Back starts with the page`)
+      .toBe('');
+    expect
       .soft((await size(page)).w, `${k} at ${pct}, type ${fs}: wider than the phone`)
       .toBeLessThanOrEqual(phoneWidth(page));
   }
@@ -333,6 +354,20 @@ const wholeWords = async (page: Page, pct: string, k: string) => {
     document.documentElement.style.fontSize = '';
   });
 };
+/** When the title has gone under Back, how far its words start from the page's other words ('' when they match, or
+ *  when the title is beside Back). */
+const titleUnderBack = (page: Page) =>
+  page.evaluate(() => {
+    const back = document.querySelector('#app .flowtop > .iconbtn'),
+      h = document.querySelector('#app .flowtop > h1'),
+      ref = document.querySelector('#app .flowstep > :is(h2.qh,.fsec,p)');
+    if (!back || !h || !ref) return '';
+    if (h.getBoundingClientRect().top < back.getBoundingClientRect().bottom - 1) return '';
+    const words = document.createRange();
+    words.selectNodeContents(h);
+    const d = words.getBoundingClientRect().left - ref.getBoundingClientRect().left;
+    return Math.abs(d) <= 1 ? '' : `${d.toFixed(1)}px`;
+  });
 const WORD_USERS: Record<string, [string, string]> = {
   '320 150%': ['wordsa', 'wordsb'],
   '320 200%': ['wordsc', 'wordsd'],
@@ -354,6 +389,7 @@ for (const w of [320, 360, 390])
       const page = await phone(browser, baseURL, `${ua}@example.com`, w, 700);
       await expect(page.getByRole('button', { name: 'Get started' })).toBeVisible();
       await look(page, 'welcome');
+      expect.soft(await welcomeIcons(page, pct), `welcome at ${pct}: the three icons laid out alike`).toHaveLength(1);
       await page.getByRole('button', { name: 'Get started' }).click();
       await expect(page.locator('#fl-h')).toHaveText('About you');
       await look(page, 'about you');
@@ -430,6 +466,81 @@ for (const w of [320, 360, 390])
       await look(full, 'Your first week (full)');
       await full.context().close();
     });
+
+/** How each of the welcome's three areas has its icon, at the app's usual and largest type with the phone's text at
+ *  `pct`: beside its words or above them. One answer means they match (review, 25 Dec: only one had gone under). */
+const welcomeIcons = async (page: Page, pct: string) => {
+  const ways = new Set<string>();
+  for (const fs of ['0.9', '1.35']) {
+    const got = await page.evaluate(
+      (o) => {
+        document.documentElement.style.setProperty('--fs', o.fs);
+        document.documentElement.style.fontSize = o.pct;
+        return [...document.querySelectorAll('#app .wareas li')].map((li) => {
+          const ic = (li.querySelector('.wic') as Element).getBoundingClientRect(),
+            words = (li.querySelector(':scope > span:not(.wic)') as Element).getBoundingClientRect();
+          return `${o.fs}: ${words.left >= ic.right ? 'beside' : 'above'}`;
+        });
+      },
+      { fs, pct },
+    );
+    for (const g of got) ways.add(g);
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.removeProperty('--fs');
+    document.documentElement.style.fontSize = '';
+  });
+  // One way per type size.
+  return [...new Set([...ways].map((w) => w.split(': ')[0]))].length === ways.size ? ['alike'] : [...ways];
+};
+
+test('Your first week: the sessions line up under each other, and a long subject name never widens the page', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  // A 39-letter subject (review, 25 Dec: a word that long made a 390px page 425px wide).
+  const LONG = 'Pneumonoultramicroscopicsilicovolcanoes';
+  const page = await phone(browser, baseURL, 'fweekcols@example.com', 390, 844);
+  await about(page, 'Robin');
+  await setupFlow(page, {
+    until: 'Your first week',
+    on: { study: async () => addSubject(page, LONG, 'Day', 1, 0) },
+  });
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await expect(page.locator('#app .fweek')).toContainText(LONG);
+  for (const [fs, pct] of [
+    ['0.9', '100%'],
+    ['1.35', '100%'],
+    ['0.9', '150%'],
+    ['1.35', '150%'],
+    ['0.9', '200%'],
+    ['1.35', '200%'],
+  ] as const) {
+    const m = await page.evaluate(
+      (o) => {
+        document.documentElement.style.setProperty('--fs', o.fs);
+        document.documentElement.style.fontSize = o.pct;
+        const lefts = [...document.querySelectorAll('#app .fwday > :is(.fwrows,.fwrest)')].map((e) =>
+          Math.round(e.getBoundingClientRect().left),
+        );
+        return { lefts: [...new Set(lefts)], w: document.documentElement.scrollWidth };
+      },
+      { fs, pct },
+    );
+    // Every day's sessions start at the same place, whatever each day's name is.
+    expect.soft(m.lefts, `type ${fs}, ${pct}: where the sessions start`).toHaveLength(1);
+    expect.soft(m.w, `type ${fs}, ${pct}: the page's width`).toBeLessThanOrEqual(390);
+    // Only the word wider than its whole line breaks; every other word stays whole.
+    expect
+      .soft(
+        (await splitWords(page)).filter((x) => !x.startsWith(`"${LONG}"`)),
+        `type ${fs}, ${pct}: words split`,
+      )
+      .toEqual([]);
+  }
+  await page.context().close();
+});
 
 test('keys and focus: Enter on an option picks it, arrows don’t; Next moves on; the question takes the focus; Back keeps answers', async ({
   browser,
