@@ -104,6 +104,8 @@ test('Yes lists the sessions on Your week: add two, remove one, No and Yes keep 
   await yesNo(page, 'No');
   await expect(classes).toHaveAttribute('aria-pressed', 'false');
   await expect(list(page)).toHaveCount(0);
+  // The "Saturday stays on" line goes with No (the session no longer holds the day).
+  await expect(page.locator('[data-q="avail"] .fhint')).not.toHaveText(/stays on/);
   await yesNo(page, 'Yes, add them');
   await expect(rows(page).locator('.what')).toHaveText(ride ?? '');
   await page.screenshot({ path: 'test-results/slimsets/your-week-390.png', fullPage: true });

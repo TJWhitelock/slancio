@@ -152,8 +152,9 @@ export function QuickWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
     acts = d.cardioActs ?? [],
     more = d.cardioMore ?? [],
     line = quickLine(d),
-    // Why a day's chip didn't go off (a set session's day stays on).
-    [msg, setMsg] = useState<string | null>(null);
+    // The day tapped that didn't go off; its line shows only while a set session still holds it (re-review).
+    [held, setHeld] = useState<number | null>(null),
+    heldMsg = held == null ? null : ((r) => ('msg' in r ? r.msg : null))(F.toggleQuickDay(d, held));
   return (
     <>
       <div className="f" data-q="avail">
@@ -166,15 +167,15 @@ export function QuickWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
           value={F.quickDaysOn(d)}
           onTap={(day) => {
             const r = F.toggleQuickDay(d, day);
-            if ('msg' in r) setMsg(r.msg);
+            if ('msg' in r) setHeld(day);
             else {
-              setMsg(null);
+              setHeld(null);
               set(r.d);
             }
           }}
         />
         <small className="fhint" role="status">
-          {msg ?? (line || 'Slancio picks your lifting and cardio days from these.')}
+          {heldMsg ?? (line || 'Slancio picks your lifting and cardio days from these.')}
         </small>
       </div>
       <Stepper
@@ -236,7 +237,7 @@ export function QuickWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
       </div>
       {/* Yes: the sessions on this page (owner, 25 Dec, the Recommended mockup), each with ×, and "+ Add a session"
           opening the session sheet over it. No hides them (and unticks Classes); they're kept for Yes again. */}
-      {F.quickSets(d) ? <OwnCardioList d={d} set={set} notes={F.setupNotes(F.exNow(d)).sessions} /> : null}
+      {F.quickSets(d) ? <OwnCardioList d={d} set={set} /> : null}
     </>
   );
 }

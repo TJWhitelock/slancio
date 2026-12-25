@@ -30,7 +30,7 @@ const AREAS: { k: Exclude<SetupArea, 'planner'>; name: string; line: string; cls
     line: 'Gym workouts and cardio, placed on the days you can train',
     cls: 's-train',
   },
-  { k: 'diet', name: 'Nutrition', line: 'Calories and protein from your aim, with recipes', cls: 's-eat' },
+  { k: 'diet', name: 'Nutrition', line: 'Calories and protein from your weight aim, with recipes', cls: 's-eat' },
   { k: 'study', name: 'Study', line: 'Study blocks and exams, fitted round your week', cls: 's-study' },
 ];
 // Female or male only (owner, 16 Dec): the calorie formulas are exact for each. "unsaid" stays readable in older data.

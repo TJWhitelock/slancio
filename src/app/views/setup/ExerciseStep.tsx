@@ -825,6 +825,7 @@ export function OwnCardioList({
           type="button"
           className="row rowb subjadd"
           aria-haspopup="dialog"
+          data-q="cardio-add"
           onClick={() => sheet.open(list.length < 7 ? 'f' : 'x', list.length < 7 ? list.length : extra.length)}
         >
           <span className="lbl">

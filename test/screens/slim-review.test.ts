@@ -11,6 +11,7 @@ import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { placeInDays, splitLegs } from '../../src/shared/model/gymdays.ts';
 import { SPLITS, type SplitKey } from '../../src/shared/model/splits.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
+import { SETUP_DRAFT } from '../../src/app/lib/storage.ts';
 
 const ALL = { exercise: true, study: false, diet: true, planner: false };
 const run = (o: Partial<FirstRun> = {}): FirstRun => ({
@@ -259,7 +260,7 @@ describe('the pages as drawn', () => {
     F.goPage('exercise', 'ex-week');
     expect(await draw('exercise')).toContain('+ Add a session');
     expect(F.quickExGaps('ex-week', d)).toEqual([
-      { q: 'cardio-list', label: 'Your set sessions', problem: 'Add a session, or choose No.' },
+      { q: 'cardio-add', label: 'Your set sessions', problem: 'Add a session, or choose No.' },
     ]);
     expect(F.quickExGaps('ex-week', { ...d, cardioList: [spin] })).toEqual([]);
   });
@@ -307,6 +308,71 @@ describe('the pages as drawn', () => {
     expect(F.quickExGaps('ex-week', d)).toEqual([]);
     expect(F.quickFill(d).cardioMore ?? []).toEqual([]);
     expect(F.quickFill(d).cardio).toBe('no');
+  });
+  // Re-review (25 Dec): a draft kept on the phone by the build before, as it saved it.
+  const keptByOldBuild = (o: Partial<F.ExDraft>) =>
+    localStorage.setItem(
+      SETUP_DRAFT,
+      JSON.stringify({ v: 1, at: Date.now(), exercise: { ...training({ avail: [1, 3, 5] }), ...o } }),
+    );
+  const reopen = () => {
+    F._resetFlowForTest(); // the app closed and opened again
+    F.startQuick();
+    return F.draftOf('exercise');
+  };
+  // A class as the old sheet added it (ids c1, c2…).
+  const oldClass = { ...spin, id: 'c1' };
+  it('a class added on the old page after Your week (answer unset) opens with Yes, the class listed and planned', async () => {
+    await slim();
+    keptByOldBuild({ cardioMore: ['class'], cardioList: [oldClass], cardioSet: null });
+    const d = reopen();
+    expect(d.cardioSet).toBe('yes');
+    expect(d.cardioList?.map((x) => x.id)).toEqual(['c1']);
+    expect(F.quickFill(d).cardioList?.map((x) => x.id)).toEqual(['c1']);
+    F.flowView();
+    F.goPage('exercise', 'ex-week');
+    const h = await draw('exercise');
+    expect(h).toMatch(/role="radio" aria-checked="true"[^>]*>Yes, add them</);
+    expect(h).toContain('Spin class');
+  });
+  it('Classes ticked with a class added and No (the old page could leave it): opens with Yes', async () => {
+    await slim();
+    keptByOldBuild({ cardioMore: ['class'], cardioList: [oldClass], cardioSet: 'no' });
+    expect(reopen().cardioSet).toBe('yes');
+  });
+  it('a No chosen with other sessions, and an unset answer with none, open as they were', async () => {
+    await slim();
+    keptByOldBuild({ cardioList: [{ ...oldClass, act: 'swim', cls: undefined }], cardioSet: 'no' });
+    expect(reopen().cardioSet).toBe('no');
+    keptByOldBuild({ cardioSet: null });
+    expect(reopen().cardioSet).toBeNull();
+  });
+  it('a session’s day counts as a day you could train: Next goes on, and the plan saves', async () => {
+    await slim();
+    const tue = { ...spin, day: 2 },
+      d = training({ avail: [], cardioSet: 'yes', cardioList: [tue] });
+    expect(F.quickExGaps('ex-week', d)).toEqual([]);
+    const q = F.quickFill(d);
+    // The one workout goes on the day there is: the session's.
+    expect(q.lifts).toBe(1);
+    expect(q.gymDays).toEqual([2]);
+    expect(F.saveArea('exercise', q)).toBeNull();
+  });
+  it('Classes ticked with another session but no class: Next says Add your class, at + Add another', async () => {
+    await slim();
+    F.flowView();
+    const d = training({
+      avail: [1, 3, 5],
+      cardioSet: 'yes',
+      cardioMore: ['class'],
+      cardioList: [{ ...spin, act: 'swim', cls: undefined }],
+    });
+    expect(F.quickExGaps('ex-week', d)).toEqual([
+      { q: 'cardio-add', label: 'Your set sessions', problem: 'Add your class' },
+    ]);
+    F.keepDraft('exercise', d);
+    F.goPage('exercise', 'ex-week');
+    expect(await draw('exercise')).toMatch(/data-q="cardio-add"[^>]*>.*\+ Add another/);
   });
   it('the slim run has no set sessions’ page after Your week, Yes or not', async () => {
     await slim();

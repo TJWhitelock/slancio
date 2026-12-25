@@ -260,7 +260,7 @@ function CalcDay({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }):
   );
 }
 
-/** 3 of 3: your aim, and how fast once it has paces; then See my targets. */
+/** 3 of 3: your weight (Lose, Keep steady, Gain), and how fast once it has paces; then See my targets. */
 function CalcAim({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
   const held = noLossNow();
   return (

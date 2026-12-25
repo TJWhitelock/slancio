@@ -75,7 +75,7 @@ describe('suggested food targets', () => {
     expect(proteinWhy(r, big)).toContain('of 68.1 kg, the weight at BMI 25 for your height');
     const info = readFileSync(new URL('../../src/app/views/onboarding/fields.tsx', import.meta.url), 'utf8');
     expect(info).toContain(
-      "'Protein is set by your aim and whether you lift: 1.0 to 1.8 g per kg, at least 1.2 from 65. From BMI 30 it is worked from the weight at BMI 25 for your height.'",
+      "'Protein is set by your weight aim and whether you lift: 1.0 to 1.8 g per kg, at least 1.2 from 65. From BMI 30 it is worked from the weight at BMI 25 for your height.'",
     );
   });
   it('never suggests fewer calories than the resting estimate', () => {

@@ -937,6 +937,15 @@ function storedDrafts(): Drafts {
     return {};
   }
 }
+/** A draft kept by the build before Your week listed its sessions (re-review, 25 Dec): sessions added with the answer
+ *  unset (the old page after Your week), or a class added with Classes ticked and No, open with Yes, so nothing added
+ *  is dropped. A No chosen with other sessions stays No. */
+function fromOldBuild(d: ExDraft): ExDraft {
+  const unset = d.cardioSet == null && sessionsIn(d) > 0,
+    classNo =
+      d.cardioSet === 'no' && !!d.cardioMore?.includes('class') && !!d.cardioList?.some((x) => x.act === 'class');
+  return unset || classNo ? { ...d, cardioSet: 'yes' } : d;
+}
 /** One of a set of values, else null (unanswered). */
 const oneOf = <T>(v: unknown, xs: readonly T[]): T | null => (xs.includes(v as T) ? (v as T) : null);
 const whole = (v: unknown, lo: number, hi: number): number | null =>
@@ -956,7 +965,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
       acts = Array.isArray(o.cardioActs)
         ? o.cardioActs.filter((a): a is Activity => (['run', 'cycle', 'swim', 'row'] as unknown[]).includes(a))
         : [];
-    return {
+    return fromOldBuild({
       ...exDraft(),
       ...(typeof o.gym === 'boolean' ? { gym: o.gym } : {}),
       lifts: whole(o.lifts, 1, 6),
@@ -1037,7 +1046,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
               .slice(0, MAX_EXTRA_SESSIONS),
           }
         : {}),
-    };
+    });
   }
   if (k === 'diet') {
     const al = Array.isArray(o.allergens) ? o.allergens.filter((a): a is Allergen => ALLERGENS.includes(a)) : null;
@@ -1375,7 +1384,8 @@ export type QuickExPage = 'ex-training' | 'ex-week';
 export function quickExGaps(page: QuickExPage, d: ExDraft): Gap[] {
   if (page === 'ex-training')
     return [...gymGaps('gym-where', d, false), ...gymGaps('gym-level', d, false), ...gymGaps('gym-aim', d, false)];
-  const days = d.avail?.length
+  // A set session's day counts as a day chosen (re-review: its chip shows on).
+  const days = quickDaysOn(d).length
     ? []
     : [{ q: 'avail', label: 'Days you could train', problem: 'Choose the days you could train' }];
   // Run liked: the running question, inline under the chips, with the full pages' own gaps (and its follow-up).
@@ -1401,9 +1411,10 @@ function quickSetGaps(d: ExDraft): Gap[] {
   if (!quickSets(d)) return [];
   const label = 'Your set sessions';
   if (d.cardioSet === 'yes' && !sessionsIn(d))
-    return [{ q: 'cardio-list', label, problem: 'Add a session, or choose No.' }];
+    return [{ q: 'cardio-add', label, problem: 'Add a session, or choose No.' }];
+  // Both at "+ Add a session" / "+ Add another", not the first row.
   return d.cardioMore?.includes('class') && !hasMore(d, 'class')
-    ? [{ q: 'cardio-list', label, problem: ADD_YOUR.class }]
+    ? [{ q: 'cardio-add', label, problem: ADD_YOUR.class }]
     : [];
 }
 /** The set sessions' days, which stay training days while the sessions are used. */
@@ -1440,7 +1451,8 @@ export function quickFill(d0: ExDraft): ExDraft {
   const d: ExDraft = quickSets(d0)
       ? d0
       : { ...d0, cardioList: [], cardioExtra: [], cardioMore: (d0.cardioMore ?? []).filter((m) => m !== 'class') },
-    avail = [...new Set(d.avail ?? [])].sort((a, b) => a - b),
+    // No day tapped but a set session's: its day is the one there is to train on.
+    avail = d.avail?.length ? [...new Set(d.avail)].sort((a, b) => a - b) : quickDaysOn(d),
     lifts0 = Math.max(1, Math.min(6, d.most ?? QUICK_MOST, avail.length || 1, quickMax(d))),
     sports = (d.cardioActs ?? []).filter(isSport),
     more = d.cardioMore ?? [],
@@ -2128,7 +2140,7 @@ export function calcResult(d: DietDraft): Suggested | null {
   });
 }
 /** Nutrition's pages (onboarding redesign, 20 Dec; Fable's review S6, S7): the main page, then for "Work them out"
- *  the calculator as three pages (your height and weight, your day, your aim) and your targets. */
+ *  the calculator as three pages (your height and weight, your day, your weight) and your targets. */
 export type DietPage = 'diet-main' | 'calc-body' | 'calc-day' | 'calc-aim' | 'calc-result';
 /** The calculator is asked: Track macros, worked out. */
 export const calcAsked = (d: DietDraft): boolean => d.food === 'mfp' && d.targets === 'calc';
