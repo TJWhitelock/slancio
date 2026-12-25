@@ -1884,6 +1884,11 @@ p.foot.rcfoot{margin:0}
   /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
   .rcsegbox .seg{grid-template-columns:minmax(0,1fr) !important}
 }
+/* The Recipes page's meal: "Breakfast" picked is bold, so it needs a little more room for two a row. */
+@container (max-width:12.5em){
+  /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
+  .rcmeal .seg{grid-template-columns:minmax(0,1fr) !important}
+}
 /* The recipe page (P5, 21 Dec; mockup screen 3): the name and its line, "Your dinner" figures three to a row (two on a
    narrow screen or with large text), the line on why this size, Smaller | Larger, Portions, the allergens box, the
    ingredients, method, storage and credit, and Log it kept at the bottom of the screen. */

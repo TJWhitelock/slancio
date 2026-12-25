@@ -362,6 +362,11 @@ for (const width of [320, 390])
       // The meal's words stay whole ("Breakfast", not "Breakfas / t"): two a row where they fit, else one.
       expect(await splitWords(page, '#app .rcmeal .seg button')).toEqual([]);
       expect(await columns(page, '#app .rcmeal .seg')).toBe(width === 320 ? 1 : 2);
+      // With Breakfast picked (bold) too.
+      await meal(page, 'Breakfast').click();
+      expect(await splitWords(page, '#app .rcmeal .seg button')).toEqual([]);
+      await meal(page, 'Dinner').click();
+      await expect(page.locator('#rc-kind')).toHaveText('What kind of dinner?');
       await page.screenshot({ path: `test-results/recipespage/5-pick-${tag}.png`, fullPage: true });
       await tiles(page).nth(1).click();
       await expect(rows(page).first()).toBeVisible();
@@ -578,5 +583,56 @@ test('a list’s address for a meal not offered now (snack, eating 3 times a day
   await expect(quick).toHaveAttribute('aria-pressed', 'true');
   await page.waitForTimeout(500);
   await expect(quick).toHaveAttribute('aria-pressed', 'true');
+  await page.context().close();
+});
+
+test('the meal control keeps whole words with any meal picked, from 320 to 430 px at 150% to 200% text; two a row only where they fit', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'pickkkk@example.com' });
+  await toRecipes(page);
+  const seg = '#app .rcmeal .seg';
+  for (const pick of ['Breakfast', 'Lunch', 'Dinner', 'Snack']) {
+    await meal(page, pick).click();
+    await expect(meal(page, pick)).toHaveAttribute('aria-checked', 'true');
+    for (const width of [320, 340, 360, 375, 390, 414, 430])
+      for (const text of [150, 175, 200]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.evaluate((t) => {
+          document.documentElement.style.fontSize = `${t}%`;
+        }, text);
+        expect(await splitWords(page, `${seg} button`), `${pick} at ${width} px, ${text}%`).toEqual([]);
+      }
+  }
+  // Where two a row fit (390 px with 200% text) they stay; a small phone with large text gets one a row.
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await columns(page, seg)).toBe(2);
+  await page.setViewportSize({ width: 320, height: 844 });
+  expect(await columns(page, seg)).toBe(1);
+  await page.context().close();
+});
+
+test('Forward after another meal on the Recipes page: the list opened before, not the new meal’s', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'pickmmm@example.com' });
+  await toRecipes(page);
+  const [name, n] = (await tileList(page))[1] as [string, number];
+  await tiles(page).nth(1).click();
+  await expect(h1(page)).toHaveText(name);
+  await page.goBack();
+  await expect(h1(page)).toHaveText('Recipes');
+  await meal(page, 'Lunch').click();
+  await expect(page.locator('#rc-kind')).toHaveText('What kind of lunch?');
+  await page.goForward();
+  await expect(h1(page)).toHaveText(name);
+  await expect.poll(() => listCount(page)).toBe(n);
+  await expect(page.locator('#rc-h')).toHaveText(/ dinners? · best fit first$/);
   await page.context().close();
 });
