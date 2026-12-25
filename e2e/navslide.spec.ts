@@ -70,6 +70,11 @@ test('320 px, 200% text: no pushed page lets the screen scroll sideways as it sl
   );
   await expect(page.locator('#app .navbar h1')).toHaveText('Recipes');
   await page.screenshot({ path: 'test-results/br/6-navbar-320-200.png' });
+  // The Recipes page's search, on a screen of its own (25 Dec): its bar is Back and the box.
+  seen.search = await slide(page, () => app.locator('.navbar').getByRole('button', { name: 'Search recipes' }).click());
+  await expect(page.getByRole('searchbox', { name: 'Search recipes' })).toBeFocused();
+  seen.searchBack = await slide(page, () => page.getByRole('button', { name: /^Back to/ }).click());
+  await expect(page.locator('#app .navbar h1')).toHaveText('Recipes');
   seen.recipesBack = await slide(page, () => page.getByRole('button', { name: /^Back to/ }).click());
   for (const [k, v] of Object.entries(seen)) {
     expect(v.moving, `${k} while moving`).toEqual([320, 0]);

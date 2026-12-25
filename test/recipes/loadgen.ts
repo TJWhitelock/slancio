@@ -1,10 +1,10 @@
 // Made-up recipes in bulk, for the search load test (test/server/recipes-load.test.ts): copies of the made-up export's
 // test bowls (test/recipes/export) under new codes and names, spread over the four meals, diets, times and "Also leave
-// out" tags, cuisines, dish families (each one of its meal's) and a few pre-training bands. Each copy keeps its bowl's ingredients and sizes, so it still passes the import check (the sizes are worked
+// out" tags, cuisines, dish families (each one of its meal's), main proteins and a few pre-training bands. Each copy keeps its bowl's ingredients and sizes, so it still passes the import check (the sizes are worked
 // out again from them). Never real recipe text.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CUISINE_KEYS, FAMILIES, FAMILY_KEYS } from '../../src/shared/recipes/browse.ts';
+import { CUISINE_KEYS, FAMILIES, FAMILY_KEYS, PROTEIN_KEYS } from '../../src/shared/recipes/browse.ts';
 
 type Obj = Record<string, unknown>;
 interface Entry {
@@ -66,6 +66,8 @@ export function loadDoc(n: number, opts: { moderate?: boolean } = {}): LoadDoc {
       o.cuisine = CUISINE_KEYS[i % CUISINE_KEYS.length];
       o.fuel = pre ? 'snack-1-3h' : meal !== 'snack' && i % 25 === 0 ? 'meal-3-4h' : null;
     }
+    // Its main protein, on the search row only (tool version 15): spread over the kitchen's keys, one in 7 none.
+    e.row.main_protein = i % 7 === 6 ? null : PROTEIN_KEYS[i % PROTEIN_KEYS.length];
     e.body.prep_mins = prep;
     e.row.minutes = prep + cook;
     recipes.push(e);

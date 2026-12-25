@@ -48,7 +48,7 @@ The import refuses the whole file on any problem, and then writes nothing. It re
   a family that isn't one of its meal's, a snack band on anything but a `pre-training` snack, a `pre-training` snack
   with no band, or the meal band (`meal-3-4h`) on a snack;
 - a code over 16 characters, one that fails the app's id rule, one used twice, or one that is a Worker route name
-  (`status`, `search`);
+  (`status`, `search`, `ingredients`);
 - `<` or `>`, or a control character, in any text;
 - equipment outside the app's six (the kitchen's `['none']` is stored as `[]`);
 - an allergen outside the app's 14 (`src/shared/model/prefs.ts`);
@@ -78,6 +78,11 @@ and the live recipes stay as they were. Once every recipe is there it marks the 
 with one update of the one-row `recipe_live` pointer, so the app sees all of the old recipes or all of the new, never a
 mix. It keeps the new import and the one that was live before it, and removes any other. `--switch-back` makes the
 other kept import live with the same one update; running it again goes forward to the newer one.
+
+Each recipe's search row also gets its shop names, worked out from its page (`src/shared/recipes/cookwith.ts`), for
+Cook with. Only the import writes them, so **run Import recipes once after deploying the release that adds Cook with
+(25 Dec 2026)**. Until then, and after `--switch-back` to an import written before it, the app offers no Cook with
+(neither "Cook with what I have" nor "+ Cook with"); everything else works as before.
 
 ## Settings it reads
 

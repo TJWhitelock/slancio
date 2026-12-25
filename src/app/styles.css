@@ -1844,17 +1844,56 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* Recipes (P4, 21 Dec): the chips under the box; a figure not known in the row; the Filters sheet's Show button stays
    at the bottom while its body scrolls. */
 .rcchips{margin-top:var(--s3)}
-.rcdish{margin-top:var(--s3);display:flex;flex-direction:column;gap:var(--s2)}
-.rcdish > .over{padding:0 var(--s1)}
-.rcdish .chips.scroll{padding-block:4px;overflow-anchor:none}
-.rcdish .chip{flex:none}
-.rcdish .chip small{font-weight:400;color:var(--ink2)}
-.rcdish .chip.on small{color:inherit}
+/* Filters (owner's mockup, 25 Dec): the chips over the list (on, with ×; a leave-out word in red), "+ Add filter"
+   dashed, Clear all under them; in the sheet each group's heading with its own Clear, counts in lighter type, an option
+   with none dimmed; the ingredient step's box and Add. */
+.rcfilters{display:flex;flex-direction:column;align-items:flex-start}
+.chip.rfavoid,.chip.on.rfavoid{background:var(--fill);color:var(--bad)}
+@supports (color:color-mix(in srgb,red 50%,blue)){.chip.rfavoid,.chip.on.rfavoid{background:color-mix(in srgb,var(--bad) 16%,var(--surface))}}
+.chip.rfadd{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line);border:0}
+.rcclearall{margin-left:calc(-1 * var(--s3));font-size:var(--t-sub)}
+.rfsec{display:flex;flex-direction:column;gap:var(--s2)}
+.rfhead{display:flex;align-items:center;justify-content:space-between;gap:var(--s2);flex-wrap:wrap}
+.rfhead h3{margin:0;min-width:0}
+.rfany{font-weight:400;color:var(--ink2)}
+.rfclear{font-size:var(--t-sub);margin-right:calc(-1 * var(--s3))}
+:is(.rfsec,.rcfilters) .chip small{font-weight:400;color:var(--ink2)}
+:is(.rfsec,.rcfilters) .chip.on small{color:inherit}
+/* An option with none: dimmed and inert, a chip of the sheet's own or a Ready in choice (RadioGrid's aria-disabled). */
+.chip.rfnone,.rfsec .chip[aria-disabled="true"]:not(.on){opacity:.45;cursor:default}
+.rfword{display:flex;gap:var(--s2);align-items:stretch}
+.rfword input{flex:1;min-width:0;min-height:var(--tap);border:0;border-radius:var(--r-ctl);background:var(--fill);color:var(--ink);padding:0 var(--s3);font-size:max(var(--t3),16px)}
+.rfword .btn{min-height:var(--tap);min-width:var(--tap)}
+/* Cook with (25 Dec): what typing offers, each a row, its aisle beside it; none picked yet, Show is dimmed. */
+.rfcook{display:flex;flex-direction:column;gap:var(--s2)}
+.rfoffer{margin:0}
+.rfoffer .rowbtn{gap:var(--s2)}
+.rfoffer .what{overflow-wrap:break-word;min-width:0}
+.rfaisle{flex:none;color:var(--ink2)}
+.rfnosuch,.rfmore{color:var(--ink2)}
+.rcshow .btn[aria-disabled="true"]{opacity:.5;cursor:default}
+.chip.rfwait{visibility:hidden}
+/* The Recipes page (owner's mockup, 25 Dec): what already applies with Change, the tiles (two columns, one with large
+   text on a small phone: measured in em), and the search screen's bar (Back and the box). */
+.rcapplied{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 var(--s2);margin:var(--s2) 0 0;color:var(--ink2);font-size:var(--t-sub);overflow-wrap:break-word}
+.rcapplied > span{min-width:0;flex:1 1 12em}
+.rcapplied .textbtn{flex:none;font-size:var(--t-sub);margin-right:calc(-1 * var(--s3))}
+.rckinds{container-type:inline-size}
+.rctiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2)}
+.rctiles > li{min-width:0;display:flex}
+.rctiles > li.all{grid-column:1 / -1}
+@container (max-width:17em){.rctiles{grid-template-columns:minmax(0,1fr)}}
+.rctile{flex:1;min-width:0;min-height:72px;border:0;border-radius:var(--r-card);background:var(--surface);color:var(--ink);padding:var(--s3);display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:var(--s1);text-align:start;font:inherit;cursor:pointer}
+.rctile .what{font-weight:600;overflow-wrap:anywhere}
+.rctile small{color:var(--ink2)}
+.rctiles > li.all .rctile{min-height:56px;flex-direction:row;align-items:center;justify-content:space-between}
+.rcfindbar{grid-template-columns:44px minmax(0,1fr);padding-right:var(--s4)}
+.rcfindbar .frfind{margin:var(--s1) 0}
 .btn.tonal.rcmore{color:var(--accent)}
 .rcmore[aria-disabled="true"]{opacity:.6}
 p.foot.rcfoot{margin:0}
 .rcstate{margin-top:var(--s3)}
-.rclist small .rcunk{color:var(--ink);font-weight:600}
+:is(.rclist,.rcother) small .rcunk{color:var(--ink);font-weight:600}
 .rcon .val{color:var(--accent);font-weight:600}
 /* It covers the sheet body's own bottom padding and side gutters, so nothing shows under or beside it. */
 .rcshow{position:sticky;z-index:2;bottom:calc(-1 * (var(--s6) + env(safe-area-inset-bottom)));background:var(--surface);margin:var(--s2) calc(-1 * var(--s4)) calc(-1 * (var(--s6) + env(safe-area-inset-bottom)));padding:var(--s3) var(--s4) calc(var(--s6) + env(safe-area-inset-bottom));border-top:.5px solid var(--line)}
@@ -1867,6 +1906,17 @@ p.foot.rcfoot{margin:0}
   .rcsegbox .seg{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:4px}
   .rcsegbox .seg.thumb::before{display:none}
   .rcsegbox .seg button.on{background:var(--surface);box-shadow:var(--e1)}
+}
+/* Narrower still (a small phone with large text): one a row, where two would break a word ("Breakfas / t" needs about
+   11.4em for two). */
+@container (max-width:11.5em){
+  /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
+  .rcsegbox .seg{grid-template-columns:minmax(0,1fr) !important}
+}
+/* The Recipes page's meal: "Breakfast" picked is bold, so it needs a little more room for two a row. */
+@container (max-width:12.5em){
+  /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
+  .rcmeal .seg{grid-template-columns:minmax(0,1fr) !important}
 }
 /* The recipe page (P5, 21 Dec; mockup screen 3): the name and its line, "Your dinner" figures three to a row (two on a
    narrow screen or with large text), the line on why this size, Smaller | Larger, Portions, the allergens box, the

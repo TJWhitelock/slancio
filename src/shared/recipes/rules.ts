@@ -13,7 +13,7 @@
 // All the sums are on whole numbers (kcal, tenths of a gram, hundredths of a gram), half up unless a cap says otherwise.
 
 import type { Allergen, Diet } from '../model/prefs.ts';
-import type { Cuisine, Family } from './browse.ts';
+import type { Cuisine, Family, Protein } from './browse.ts';
 import { choose, known, NEAR } from './scale.ts';
 import type {
   ChoiceReason,
@@ -242,9 +242,25 @@ export interface Filters {
   cuisines?: Cuisine[];
   /** This dish family. */
   family?: Family;
+  /** Any of these dish families (the Recipes page's Something different: the small ones, 25 Dec). */
+  families?: Family[];
   /** Before training: only recipes with a pre-training band. */
   fuel?: boolean;
+  /** Any of these main proteins (tool version 15; a recipe from before has none, so never matches). */
+  proteins?: Protein[];
+  /** Leave out: words in neither the name nor an ingredient's name, read by the database. */
+  avoid?: string[];
+  /** Cook with (25 Dec): shop names you have (cookwith.ts), up to COOK_WITH_MAX: recipes using at least one, most of
+   *  yours first. */
+  cookWith?: string[];
+  /** The list's order: best fit (as ranked), quickest, or most protein for your portion. */
+  sort?: Sort;
 }
+export const SORTS = ['fit', 'quick', 'protein'] as const;
+export type Sort = (typeof SORTS)[number];
+/** The most words leave out takes, and the longest. */
+export const WORDS_MAX = 5;
+export const WORD_MAX = 30;
 /** The diets the list narrows to. */
 export const DIET_FILTERS = ['vegetarian', 'vegan'] as const;
 export type DietFilter = (typeof DIET_FILTERS)[number];
@@ -278,7 +294,7 @@ export function dietAllows(
  *  tool version 14 has no cuisine, family or band, so it never matches one of those). */
 export function rowMatches(
   row: Pick<RecipeRow, 'meal' | 'minutes' | 'overnight' | 'equipment' | 'keeps'> &
-    Partial<Pick<RecipeRow, 'diet' | 'cuisine' | 'family' | 'fuel'>>,
+    Partial<Pick<RecipeRow, 'diet' | 'cuisine' | 'family' | 'fuel' | 'main_protein'>>,
   f: Filters,
 ): boolean {
   if (f.meal && row.meal !== f.meal) return false;
@@ -289,7 +305,9 @@ export function rowMatches(
   for (const k of f.keeps ?? []) if (!row.keeps.includes(KEEPS_MAP[k])) return false;
   if (f.cuisines?.length && !(row.cuisine && f.cuisines.includes(row.cuisine))) return false;
   if (f.family && row.family !== f.family) return false;
+  if (f.families?.length && !(row.family && f.families.includes(row.family))) return false;
   if (f.fuel && !row.fuel) return false;
+  if (f.proteins?.length && !(row.main_protein && f.proteins.includes(row.main_protein))) return false;
   return true;
 }
 

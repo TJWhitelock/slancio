@@ -7,8 +7,10 @@
 // fixed-dish and free-only bowls stay out), so the pack, litre, handful and yield words go through the import check.
 // Moved to tool version 14 (23 Dec) by hand: the version and made-up "Also leave out" tags on each row and page, the
 // only change tool 14 makes to an entry's shape (its scaler and words are unchanged). Its cofid_sha256 is left out (a
-// long hex run would trip the privacy test's key scan); the test adds a made-up one.
+// long hex run would trip the privacy test's key scan); the test adds a made-up one. Moved to tool version 15 (25 Dec)
+// by hand: the version and a made-up `main_protein` on each search row (a key or null; not on the page).
 import { readFileSync } from 'node:fs';
+import { PROTEIN_KEYS, PROTEINS } from '../../src/shared/recipes/browse.ts';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -121,6 +123,42 @@ describe('a good export', () => {
     ]);
   });
 
+  it("takes every one of the kitchen's 24 main protein keys, Vegetarian sausages straight after Quorn", () => {
+    expect(PROTEIN_KEYS).toHaveLength(24);
+    expect(PROTEIN_KEYS.slice(PROTEIN_KEYS.indexOf('quorn'), PROTEIN_KEYS.indexOf('quorn') + 2)).toEqual([
+      'quorn',
+      'veg-sausages',
+    ]);
+    expect(PROTEINS['veg-sausages']).toBe('Vegetarian sausages');
+    for (const k of PROTEIN_KEYS)
+      expect(
+        refusedFor((d) => void (entry(d).row.main_protein = k)),
+        k,
+      ).toEqual([]);
+  });
+  it("carries each recipe's main protein on the search row only: one of the kitchen's keys, or null", () => {
+    const res = checkExport(BASE);
+    if (!res.ok) throw new Error(res.problems.join('\n'));
+    for (const r of res.recipes) {
+      expect(Object.hasOwn(r.row, 'main_protein')).toBe(true);
+      expect(Object.hasOwn(r.body, 'main_protein')).toBe(false);
+    }
+    expect(res.recipes.filter((r) => r.row.meal === 'dinner').map((r) => [r.code, r.row.main_protein])).toEqual([
+      ['t-basic-01', 'chicken'],
+      ['t-count-01', 'beef'],
+      ['t-packs-01', 'pork'],
+      ['t-pouch-01', 'chicken'],
+      ['t-salty-01', 'lamb'],
+      ['t-words-01', 'chicken'],
+      ['t-yield-01', 'pork'],
+      ['t-moddin-01', 'beef'],
+    ]);
+    expect(res.recipes.filter((r) => r.row.main_protein === null).map((r) => r.code)).toEqual([
+      't-modsnack-01',
+      't-fuel-01',
+    ]);
+  });
+
   it('takes a moderate-protein recipe: no protein floor (0), so its sizes are its sizes with no floor', () => {
     const res = checkExport(BASE);
     if (!res.ok) throw new Error(res.problems.join('\n'));
@@ -140,7 +178,7 @@ describe('a good export', () => {
 
   it('is at the tool version the TypeScript side implements, with its pack, litre and handful words', () => {
     expect(BASE.tool_version).toBe(TOOL_VERSION);
-    expect(TOOL_VERSION).toBe('14');
+    expect(TOOL_VERSION).toBe('15');
     const measures = (code: string) => entry(BASE, code).body.measures.map((m) => m.measure);
     expect(measures('t-packs-01')).toContain('100 g (from a 400 g tin)');
     expect(measures('t-words-01')).toContain('2 handfuls');
@@ -219,22 +257,22 @@ describe('the whole file is refused for', () => {
     ['a wrong recipe format', (d) => void (d.recipe_format = 1), 'recipe_format'],
     [
       'the tool version before',
-      (d) => void (d.tool_version = '13'),
-      'file.tool_version: is 13, but this app reads exports from tool version 14 only',
+      (d) => void (d.tool_version = '14'),
+      'file.tool_version: is 14, but this app reads exports from tool version 15 only',
     ],
     [
       'the scaler at tool version 7',
       (d) => void (d.tool_version = '7'),
-      'file.tool_version: is 7, but this app reads exports from tool version 14 only',
+      'file.tool_version: is 7, but this app reads exports from tool version 15 only',
     ],
     [
       'a newer tool version',
-      (d) => void (d.tool_version = '15'),
-      'file.tool_version: is 15, but this app reads exports from tool version 14 only',
+      (d) => void (d.tool_version = '16'),
+      'file.tool_version: is 16, but this app reads exports from tool version 15 only',
     ],
     [
       'a tool version that is not text',
-      (d) => void (d.tool_version = 14),
+      (d) => void (d.tool_version = 15),
       'file.tool_version: must be a version number',
     ],
     [
@@ -252,6 +290,21 @@ describe('the whole file is refused for', () => {
       'recipes[0].row.tags: must be in the order pork, beef, alcohol, allium',
     ],
     ['a search row without its cuisine', (d) => void delete entry(d).row.cuisine, 'row: missing field(s) cuisine'],
+    [
+      'a search row without its main protein (null when none, never left out)',
+      (d) => void delete entry(d).row.main_protein,
+      'row: missing field(s) main_protein',
+    ],
+    [
+      'a main protein not on the list',
+      (d) => void (entry(d).row.main_protein = 'martian'),
+      'row.main_protein: must be one of',
+    ],
+    [
+      'a main protein on the page',
+      (d) => void (entry(d).body.main_protein = 'chicken'),
+      'body: unexpected field(s) main_protein',
+    ],
     ['a page without its family', (d) => void delete entry(d).body.family, 'body: missing field(s) family'],
     [
       'no fuel key at all (null when none, never left out)',
