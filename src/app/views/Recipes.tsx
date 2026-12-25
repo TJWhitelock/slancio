@@ -67,6 +67,7 @@ import {
   searchWords,
   setListFilters,
   setListFrom,
+  setPageMeal,
   setSearchWords,
   startChips,
   startFilters,
@@ -524,7 +525,7 @@ export function RecipesPage(): ReactNode {
           label={FILTER_WORDS.meal}
           items={mealsNow().map((m) => ({ v: m, l: cap(MEAL_WORDS[m]) }))}
           value={meal}
-          onPick={(m) => setListFilters(noFilters(m))}
+          onPick={(m) => setPageMeal(m)}
         />
       </div>
       <p className="rcapplied">

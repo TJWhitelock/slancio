@@ -22,6 +22,8 @@ import {
   type ListFilters,
   listSwitches,
   type ListRow,
+  listFilters,
+  listFrom,
   listTitle,
   listView,
   filtersOf,
@@ -31,9 +33,13 @@ import {
   noteRecent,
   parseAnswer,
   pickTiles,
+  restoreList,
   rowParts,
   searchBody,
   searchRecipes,
+  setListFilters,
+  setListFrom,
+  setPageMeal,
   startChips,
   startFilters,
 } from '../../src/app/lib/recipes.ts';
@@ -626,6 +632,46 @@ describe('the Recipes page: pick first, then the list; search behind the magnifi
         { meal: 'dinner', family: null, families: ['pie'], start: null },
       ),
     ).toBe(false);
+  });
+  it('a list’s address is put back once per address: quick chips tapped after it stay, whatever meals are offered', () => {
+    her();
+    const curry = { meal: 'dinner' as const, family: 'curry' as const, families: [], start: null };
+    setListFrom(noFilters('lunch'), null);
+    // A reload on the curry list's address: put back.
+    restoreList(curry);
+    expect(listFilters()).toEqual({ ...noFilters('dinner'), family: 'curry' });
+    // A quick chip on it, then the next draw with the same address: the chip stays.
+    setListFilters({ ...listFilters(), readyIn: 30 });
+    restoreList(curry);
+    expect(listFilters().readyIn).toBe(30);
+    // A list opened in the app names its own address: nothing to put back.
+    setListFrom(startFilters('lunch', 'freezes'), 'freezes');
+    setListFilters({ ...listFilters(), keeps: [] });
+    restoreList({ meal: 'lunch', family: null, families: [], start: 'freezes' });
+    expect(listFilters().keeps).toEqual([]);
+    expect(listFrom()).toBe('freezes');
+    // Another address (Forward to another list): that one.
+    restoreList(curry);
+    expect(listFilters()).toEqual({ ...noFilters('dinner'), family: 'curry' }); // Another meal picked on the Recipes page, then Forward to the curry list's address: put back again.
+    setListFilters({ ...listFilters(), readyIn: 30 });
+    setPageMeal('lunch');
+    expect(listFilters()).toEqual(noFilters('lunch'));
+    restoreList(curry);
+    expect(listFilters()).toEqual({ ...noFilters('dinner'), family: 'curry' });
+  });
+  it('a list’s address for a meal not offered now (snack, eating 3 times a day): put back once, then left alone', () => {
+    her((c) => {
+      c.settings.eats = 3;
+    });
+    const snack = { meal: 'snack' as const, family: null, families: [], start: null };
+    setListFrom(noFilters('dinner'), null);
+    restoreList(snack);
+    // The first meal offered stands in for it (listFilters), and a chip tapped stays.
+    expect(listFilters().meal).toBe('breakfast');
+    setListFilters({ ...listFilters(), readyIn: 30 });
+    restoreList(snack);
+    restoreList(snack);
+    expect(listFilters().readyIn).toBe(30);
   });
   it('what already applies, from your settings: "Vegetarian · no peanuts · no milk · sized for your dinner"', () => {
     expect(appliedLine('vegetarian', ['peanuts', 'milk'], [], {}, 'dinner', false)).toBe(

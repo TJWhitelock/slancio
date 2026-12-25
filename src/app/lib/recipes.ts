@@ -654,6 +654,7 @@ export const listFrom = (): Start | null => listStart;
 export function setListFrom(f: ListFilters, from: Start | null): void {
   listStart = from;
   filters = f;
+  lastView = listView(f, from);
   emit();
 }
 /** A list's meal and dish (for its address). */
@@ -675,13 +676,24 @@ export const sameView = (a: RecipeListView, b: RecipeListView): boolean =>
   a.start === b.start &&
   a.families.length === b.families.length &&
   a.families.every((x, i) => b.families[i] === x);
-/** The list its address names (a reload, or a link), when the one in memory is another: put back quietly, before it
- *  is drawn. */
+/** The list last opened or put back, by its address: an address is put back once, so filters changed on it since
+ *  (a quick chip, or a meal not offered now standing in for its own) stay. */
+let lastView: RecipeListView | null = null;
+/** Another meal on the Recipes page: its own filters, and the next list drawn puts its address back (Forward to the
+ *  list last opened shows that list, not this meal's). */
+export function setPageMeal(m: Meal): void {
+  filters = noFilters(m);
+  lastView = null;
+  emit();
+}
+/** The list its address names (a reload, a link, Back or Forward to another list), when it isn't the one last opened
+ *  or put back: put back quietly, before it is drawn. */
 export function restoreList(v: RecipeListView | null): void {
-  if (!v || sameView(listView(listFilters(), listStart), v)) return;
+  if (!v || (lastView && sameView(lastView, v))) return;
   const x = filtersOf(v);
   filters = x.f;
   listStart = x.from;
+  lastView = v;
 }
 /** The search screen's words (its own: the list's Filters never see them). */
 let searchText = '';

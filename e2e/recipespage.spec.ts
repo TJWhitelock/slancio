@@ -40,7 +40,7 @@ async function importRecipes(baseURL: string): Promise<void> {
 async function open(
   browser: Browser,
   baseURL: string,
-  w: { user: string; width?: number; dark?: boolean; big?: boolean; allergens?: string[] },
+  w: { user: string; width?: number; dark?: boolean; big?: boolean; allergens?: string[]; eats?: 3 },
 ): Promise<Page> {
   const ctx = await browser.newContext({
     viewport: { width: w.width ?? 390, height: 844 },
@@ -57,6 +57,7 @@ async function open(
       c.settings.kcal = 2000;
       c.settings.protein = 120;
       c.settings.macroBy = 'meal';
+      if (w.eats) c.settings.eats = w.eats;
       c.settings.diet = 'any';
       c.settings.mealPrefs = {
         ...c.settings.mealPrefs,
@@ -132,6 +133,13 @@ async function splitWords(page: Page, sel: string): Promise<string[]> {
     }
     return out;
   }, sel);
+}
+/** How many columns the first `sel` lays its choices in. */
+async function columns(page: Page, sel: string): Promise<number> {
+  return page
+    .locator(sel)
+    .first()
+    .evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length);
 }
 const meal = (page: Page, name: string) =>
   page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name });
@@ -351,13 +359,23 @@ for (const width of [320, 390])
       await toRecipes(page);
       const tag = `${width}-200-${dark ? 'dark' : 'light'}`;
       await tapsAndWidth(page);
-      // The meal's words stay whole ("Breakfast", not "Breakfas / t").
+      // The meal's words stay whole ("Breakfast", not "Breakfas / t"): two a row where they fit, else one.
       expect(await splitWords(page, '#app .rcmeal .seg button')).toEqual([]);
+      expect(await columns(page, '#app .rcmeal .seg')).toBe(width === 320 ? 1 : 2);
       await page.screenshot({ path: `test-results/recipespage/5-pick-${tag}.png`, fullPage: true });
       await tiles(page).nth(1).click();
       await expect(rows(page).first()).toBeVisible();
       await tapsAndWidth(page);
       await page.screenshot({ path: `test-results/recipespage/6-list-${tag}.png`, fullPage: true });
+      // Filters' Ready in, the same control: whole words, two a row at 390 px.
+      await page.getByRole('button', { name: /^Filters/ }).click();
+      const ready = '#sheet .rcsegbox .seg';
+      await expect(page.locator(ready).first()).toBeVisible();
+      await page.waitForFunction(() => document.getAnimations().every((x) => x.playState !== 'running'));
+      expect(await splitWords(page, `${ready} button`)).toEqual([]);
+      if (width === 390) expect(await columns(page, ready)).toBe(2);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#sheet')).toHaveCount(0);
       await page.goBack();
       await page.locator('#app .navbar').getByRole('button', { name: 'Search recipes' }).click();
       await page.getByRole('searchbox', { name: 'Search recipes' }).fill('load bowl');
@@ -542,5 +560,23 @@ test('search: old results never stand for new words, no "No recipes match." befo
   await page.goBack();
   await expect(page.locator('#rc-other')).toHaveText('Other meals');
   await expect(status(page)).toHaveText(/^Dinner · \d+ match(es)? · \d+ in other meals$/);
+  await page.context().close();
+});
+
+test('a list’s address for a meal not offered now (snack, eating 3 times a day): the first meal’s list, and a quick chip stays on', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'pickjjj@example.com', eats: 3 });
+  await page.goto('/#diet/recipelist/snack/all');
+  await expect(h1(page)).toHaveText('All breakfasts');
+  await expect(rows(page).first()).toBeVisible();
+  const quick = page.locator('#app .rcchips').getByRole('button', { name: /^30 min or less/ });
+  await quick.click();
+  await expect(quick).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(500);
+  await expect(quick).toHaveAttribute('aria-pressed', 'true');
   await page.context().close();
 });

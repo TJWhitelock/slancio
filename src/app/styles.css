@@ -1878,8 +1878,9 @@ p.foot.rcfoot{margin:0}
   .rcsegbox .seg.thumb::before{display:none}
   .rcsegbox .seg button.on{background:var(--surface);box-shadow:var(--e1)}
 }
-/* Narrower still (a small phone with large text): one a row, so no word breaks ("Breakfas / t"). */
-@container (max-width:12.5em){
+/* Narrower still (a small phone with large text): one a row, where two would break a word ("Breakfas / t" needs about
+   11.4em for two). */
+@container (max-width:11.5em){
   /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
   .rcsegbox .seg{grid-template-columns:minmax(0,1fr) !important}
 }
