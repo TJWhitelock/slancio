@@ -57,9 +57,12 @@ import {
   READY_IN,
   rowMatches,
   SALT_SIZE_MAX_CG,
+  SORTS,
   sizeMatches,
+  WORD_MAX,
+  WORDS_MAX,
 } from '../shared/recipes/rules.ts';
-import { CUISINE_KEYS, type Cuisine, type Family, FAMILY_KEYS } from '../shared/recipes/browse.ts';
+import { CUISINE_KEYS, type Cuisine, type Family, FAMILY_KEYS, PROTEIN_KEYS } from '../shared/recipes/browse.ts';
 import { fromSlim, isSlim } from '../shared/recipes/slim.ts';
 import { MEALS, NUTRIENTS, type RecipeRow, type Sizes } from '../shared/recipes/types.ts';
 import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse } from './api.ts';
@@ -142,7 +145,26 @@ const FILTER_KEYS = [
   'family',
   'families',
   'fuel',
+  'proteins',
+  'must',
+  'avoid',
+  'sort',
 ];
+/** Must have and leave out words, as the app sends them: at most WORDS_MAX, each trimmed, 1 to WORD_MAX characters,
+ *  no control characters, each once whatever its case. */
+const isWords = (v: unknown): v is string[] =>
+  Array.isArray(v) &&
+  v.length <= WORDS_MAX &&
+  v.every(
+    (w) =>
+      typeof w === 'string' &&
+      w.length >= 1 &&
+      w.length <= WORD_MAX &&
+      w.trim() === w &&
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing control characters is the point
+      !/[\u0000-\u001f\u007f]/.test(w),
+  ) &&
+  new Set(v.map((w: string) => w.toLowerCase())).size === v.length;
 const DIETS = Object.keys(DIET_ALLOWS) as Diet[];
 
 function parseAim(v: unknown): MealAim | null {
@@ -212,6 +234,19 @@ function parseFilters(v: unknown): Filters | null {
   if (own(v, 'fuel')) {
     if (typeof v.fuel !== 'boolean') return null;
     if (v.fuel) f.fuel = true;
+  }
+  if (own(v, 'proteins')) {
+    if (!setOf(v.proteins, PROTEIN_KEYS)) return null;
+    f.proteins = v.proteins;
+  }
+  for (const k of ['must', 'avoid'] as const)
+    if (own(v, k)) {
+      if (!isWords(v[k])) return null;
+      f[k] = v[k] as string[];
+    }
+  if (own(v, 'sort')) {
+    if (!inList(v.sort, SORTS)) return null;
+    f.sort = v.sort;
   }
   if (own(v, 'nutrients')) {
     if (!Array.isArray(v.nutrients) || v.nutrients.length > NUTRIENTS.length) return null;
@@ -384,6 +419,15 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     where.push(`(r.name LIKE ? ESCAPE '\\' OR ${IN_INGREDIENTS})`);
     values.push(likeWord(w), likeWord(w));
   }
+  // Must have, the same way; leave out, in neither the name nor any ingredient's name (Filters › Ingredients, 25 Dec).
+  for (const w of s.filters.must ?? []) {
+    where.push(`(r.name LIKE ? ESCAPE '\\' OR ${IN_INGREDIENTS})`);
+    values.push(likeWord(w), likeWord(w));
+  }
+  for (const w of s.filters.avoid ?? []) {
+    where.push(`NOT (r.name LIKE ? ESCAPE '\\' OR ${IN_INGREDIENTS})`);
+    values.push(likeWord(w), likeWord(w));
+  }
   // The diet narrows it in the database too, so only the summaries it allows are read; what it leaves out is counted
   // there, by the diet column the import writes from the same search row.
   const allowed = DIET_ALLOWS[s.diet],
@@ -406,33 +450,51 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     .first<{ n: number }>();
   left_out.diet = Number(outOfDiet?.n ?? 0);
 
-  // Every filter but the cuisines and the family picked: a recipe they leave is sized, so the cuisines offered (the
-  // Filters sheet's Cuisine) and the families (the Dish row) are the ones with a recipe under everything else, and a
-  // tap on one never leads to "Show 0".
-  const rowFilters: Filters = {
-    ...s.filters,
-    meal: undefined,
-    cuisines: undefined,
-    family: undefined,
-    families: undefined,
+  // The faceted groups (Filters, 25 Dec): cuisine, ready in, main protein, good for (keeps, before training,
+  // equipment), and the dish (the Recipes page's tiles). Each group's counts are the recipes the other groups (and
+  // every other filter) leave, so a recipe failing one group alone is still sized, for that group's counts; one
+  // failing two counts nowhere and is never sized. The rest (diet narrowing, nutrients, caps) apply to every count.
+  const f = s.filters,
+    baseRow: Filters = { diet: f.diet },
+    goodPicked: Filters = { keeps: f.keeps, fuel: f.fuel, equipment: f.equipment };
+  const GROUPS = ['cuisine', 'ready', 'protein', 'good', 'dish'] as const;
+  type Group = (typeof GROUPS)[number];
+  const fails = (row: RecipeRow): Group[] => {
+    const out: Group[] = [];
+    if (!rowMatches(row, { cuisines: f.cuisines })) out.push('cuisine');
+    if (!rowMatches(row, { readyIn: f.readyIn })) out.push('ready');
+    if (!rowMatches(row, { proteins: f.proteins })) out.push('protein');
+    if (!rowMatches(row, goodPicked)) out.push('good');
+    if (!rowMatches(row, { family: f.family, families: f.families })) out.push('dish');
+    return out;
   };
-  const cuisineOk = (row: RecipeRow): boolean => rowMatches(row, { cuisines: s.filters.cuisines });
-  const familyOk = (row: RecipeRow): boolean =>
-    rowMatches(row, { family: s.filters.family, families: s.filters.families });
-  const rows = new Map<string, RecipeRow>(),
+  const rows = new Map<string, { row: RecipeRow; fail: Group[] }>(),
     sizes = new Map<string, Sizes>(),
-    cuisines = new Set<Cuisine>(),
     families = new Map<Family, number>();
+  // The options the meal has (within diet and allergies), so one other filters leave none of shows at 0.
+  const cuisineN = new Map<Cuisine, number>(),
+    proteinN = new Map<string, number>(),
+    readyN: Record<string, number> = Object.fromEntries([...READY_IN.map((t) => [String(t), 0]), ['any', 0]]),
+    GOOD = ['freezes', 'packed-lunch', 'fuel', 'microwave-only', 'no-cook'] as const,
+    goodN: Record<string, number> = Object.fromEntries(GOOD.map((g) => [g, 0]));
+  let proteinsLive = false;
   for (const r of results) {
     const row = parse<RecipeRow>(r.summary);
     if (!row) continue;
     if (!allowed.includes(row.diet)) left_out.diet++;
     else if (!dietAllows(row, s.diet, s.allergens) || !leaveOutAllows(row.tags, s.leaveOut)) left_out.allergens++;
-    else if (!rowMatches(row, rowFilters)) left_out.filters++;
     else {
-      rows.set(r.code, row);
-      const sl = r.slim === null ? null : parse<unknown>(r.slim);
-      if (isSlim(sl)) sizes.set(r.code, fromSlim(sl));
+      if (row.cuisine && CUISINE_KEYS.includes(row.cuisine) && !cuisineN.has(row.cuisine)) cuisineN.set(row.cuisine, 0);
+      if (Object.hasOwn(row, 'main_protein')) proteinsLive = true;
+      if (row.main_protein && PROTEIN_KEYS.includes(row.main_protein) && !proteinN.has(row.main_protein))
+        proteinN.set(row.main_protein, 0);
+      const fail = rowMatches(row, baseRow) ? fails(row) : null;
+      if (!fail || fail.length > 1) left_out.filters++;
+      else {
+        rows.set(r.code, { row, fail });
+        const sl = r.slim === null ? null : parse<unknown>(r.slim);
+        if (isSlim(sl)) sizes.set(r.code, fromSlim(sl));
+      }
     }
   }
 
@@ -454,7 +516,14 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
 
   const sw: FoodSwitches = { lowerSatFat: s.lowerSatFat, lessSalt: false, moderateProtein: s.moderate };
   const items: { row: RecipeRow; picked: Picked; unknown: boolean }[] = [];
-  for (const [code, row] of rows) {
+  const goodOk: Record<(typeof GOOD)[number], (row: RecipeRow) => boolean> = {
+    freezes: (row) => row.keeps.includes('freezes'),
+    'packed-lunch': (row) => row.keeps.includes('packs'),
+    fuel: (row) => !!row.fuel,
+    'microwave-only': (row) => rowMatches(row, { equipment: 'microwave-only' }),
+    'no-cook': (row) => rowMatches(row, { equipment: 'no-cook' }),
+  };
+  for (const [code, { row, fail }] of rows) {
     const sz = sizes.get(code);
     if (!sz) continue;
     let picked: Picked | null;
@@ -469,28 +538,45 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
       // A size without the figure the aim is in: the recipe as written, within the caps.
       picked = pickSize(sz, { by: 'none' }, s.caps);
     }
-    // A recipe the cuisines or the family picked leave out counts with the filters, whatever else would leave it out.
-    const inCuisine = cuisineOk(row),
-      inFamily = familyOk(row);
+    // A recipe a group leaves out counts with the filters, whatever else would leave it out.
     if (!picked) {
-      if (inCuisine && inFamily) left_out.caps++;
-      else left_out.filters++;
+      if (fail.length) left_out.filters++;
+      else left_out.caps++;
       continue;
     }
-    const v = sizeMatches(picked.size, s.filters.nutrients);
+    const v = sizeMatches(picked.size, f.nutrients);
     if (v === 'no') {
       left_out.filters++;
       continue;
     }
-    if (inFamily && row.cuisine && CUISINE_KEYS.includes(row.cuisine)) cuisines.add(row.cuisine);
-    if (inCuisine && row.family && FAMILY_KEYS.includes(row.family))
-      families.set(row.family, (families.get(row.family) ?? 0) + 1);
-    if (!inCuisine || !inFamily) {
+    const only = fail[0];
+    if (!only || only === 'cuisine')
+      if (row.cuisine && cuisineN.has(row.cuisine)) cuisineN.set(row.cuisine, (cuisineN.get(row.cuisine) ?? 0) + 1);
+    if (!only || only === 'protein')
+      if (row.main_protein && proteinN.has(row.main_protein))
+        proteinN.set(row.main_protein, (proteinN.get(row.main_protein) ?? 0) + 1);
+    if (!only || only === 'ready') {
+      readyN.any = (readyN.any ?? 0) + 1;
+      if (!row.overnight) for (const t of READY_IN) if (row.minutes <= t) readyN[t] = (readyN[t] ?? 0) + 1;
+    }
+    if (!only || only === 'dish')
+      if (row.family && FAMILY_KEYS.includes(row.family)) families.set(row.family, (families.get(row.family) ?? 0) + 1);
+    if (only) {
       left_out.filters++;
       continue;
     }
+    // Good for: what adding each would give (they narrow together, so only from the list itself).
+    for (const g of GOOD) if (goodOk[g](row)) goodN[g] = (goodN[g] ?? 0) + 1;
     items.push({ row, picked, unknown: v === 'unknown' });
   }
+  const cuisines = [...cuisineN].filter(([, n]) => n > 0).map(([c]) => c);
+  const facets = {
+    cuisines: Object.fromEntries([...cuisineN].sort((x, y) => (x[0] < y[0] ? -1 : 1))),
+    readyIn: readyN,
+    good: goodN,
+    // Only once the live import's rows carry a main protein (tool version 15).
+    ...(proteinsLive ? { proteins: Object.fromEntries(proteinN) } : {}),
+  };
   // The Recipes page's Or start from (25 Dec): how many of the list are ready in 30 minutes, freeze, and are for
   // before training, so a chip with none isn't offered.
   const quick = { ready30: 0, freezes: 0, fuel: 0 };
@@ -503,11 +589,24 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
   // Near-equal fits: what wasn't opened first, then this person's own order for this week (rules.ts rank).
   const now = Date.now(),
     fair = { seed: rankSeed(user, now), seen: new Set(s.seen) };
-  const ranked = rank(items, s.aim, sw, s.moderateDg, fair);
+  const fit = rank(items, s.aim, sw, s.moderateDg, fair),
+    // Quickest: minutes, an overnight recipe after the rest; most protein: the size picked for your portion. Ties as
+    // ranked (a stable sort).
+    at = new Map(fit.map((x, i) => [x, i])),
+    ranked =
+      f.sort === 'quick'
+        ? [...fit].sort((x, y) => Number(x.row.overnight) - Number(y.row.overnight) || x.row.minutes - y.row.minutes)
+        : f.sort === 'protein'
+          ? [...fit].sort(
+              (x, y) =>
+                (y.picked.size.nutrition.protein.value ?? -1) - (x.picked.size.nutrition.protein.value ?? -1) ||
+                (at.get(x) ?? 0) - (at.get(y) ?? 0),
+            )
+          : fit;
   // Whether the codes opened moved any recipe of this list later (the list's foot says so only then).
   const unopenedFirst =
     items.some((x) => fair.seen.has(x.row.code)) &&
-    rank(items, s.aim, sw, s.moderateDg, { ...fair, seen: new Set<string>() }).some((x, i) => x !== ranked[i]);
+    rank(items, s.aim, sw, s.moderateDg, { ...fair, seen: new Set<string>() }).some((x, i) => x !== fit[i]);
   const from = s.offset ?? 0;
   const out = ranked
     .slice(from, from + (s.limit ?? (s.offset === null ? SEARCH_ROWS : PAGE_ROWS)))
@@ -532,12 +631,13 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
       matched: items.length,
       offset: from,
       left_out,
-      cuisines: [...cuisines].sort(),
+      cuisines: cuisines.sort(),
       families: [...families]
         .sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1))
         .map(([family, n]) => ({ family, n })),
       unopened_first: unopenedFirst,
       quick,
+      facets,
     }),
   };
 }

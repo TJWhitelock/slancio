@@ -94,7 +94,8 @@ const search = async (d: Db, body: unknown) => {
 };
 
 /** The searches measured: the largest list there is (dinner, any diet, nothing filtered: the search always takes one
- *  meal), and it with Moderate protein, filters, words to look for, cuisines, and a page with opened codes. */
+ *  meal), and it with Moderate protein, filters, words to look for, cuisines, one protein with a leave-out word
+ *  and the most protein first, and a page with opened codes. */
 const CASES: [string, Record<string, unknown>][] = [
   [
     'dinner, aim 700 kcal',
@@ -131,6 +132,17 @@ const CASES: [string, Record<string, unknown>][] = [
       allergens: [],
       aim: { by: 'kcal', value: 700 },
       filters: { meal: 'dinner', cuisines: ['italian', 'chinese', 'british', 'indian'] },
+    },
+  ],
+  [
+    // Filters (25 Dec): a recipe failing one faceted group alone is still sized, for that group's counts, so one
+    // protein picked sizes nearly every dinner; with a leave-out word and the most protein first.
+    'dinner, one protein, out, most protein',
+    {
+      diet: 'any',
+      allergens: [],
+      aim: { by: 'kcal', value: 700 },
+      filters: { meal: 'dinner', proteins: ['chicken'], avoid: ['herb'], sort: 'protein' },
     },
   ],
   [
