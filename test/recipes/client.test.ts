@@ -57,7 +57,7 @@ import {
 import { COOK_WITH_MAX } from '../../src/shared/recipes/cookwith.ts';
 import { loadRecipeStatus } from '../../src/app/lib/recipestatus.ts';
 import { largestNeedsMore } from '../../src/app/lib/largest.ts';
-import { LIST_WORDS } from '../../src/shared/recipes/words.ts';
+import { FILTER_WORDS, LIST_WORDS } from '../../src/shared/recipes/words.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
 import type { Cuisine } from '../../src/shared/recipes/browse.ts';
 import { useDocs } from '../fixtures.ts';
@@ -1034,7 +1034,10 @@ describe('Cook with: what you have now, from the kitchen’s shop names (25 Dec)
     expect(addCook(ten, 'one more')).toEqual(ten);
     expect(COOK_WITH_MAX).toBe(10);
   });
-  it('the shop names are asked for once this visit (again only after a failure), the basics and anything odd dropped', async () => {
+  it('the shop names are asked for once this visit for the diet, allergies and ticks now (again after a failure or a change), in a POST body', async () => {
+    her((c) => {
+      c.settings.foodLeaveOut = ['pork'];
+    });
     _resetIngredientsForTest();
     let n = 0,
       mode: 'down' | 'ok' = 'down';
@@ -1053,6 +1056,10 @@ describe('Cook with: what you have now, from the kitchen’s shop names (25 Dec)
           { shop: 'x'.repeat(121), aisle: 'veg' },
           { shop: 3, aisle: 'veg' },
           { shop: 'eggs' },
+          { shop: 'chicken thighs', aisle: 'meat', out: 'diet' },
+          { shop: 'peanut butter', aisle: 'cupboard', out: 'allergies' },
+          { shop: 'pork mince', aisle: 'meat', out: 'leaveOut' },
+          { shop: 'tofu', aisle: 'chilled', out: 'martian' },
         ],
       });
     });
@@ -1063,6 +1070,10 @@ describe('Cook with: what you have now, from the kitchen’s shop names (25 Dec)
     expect(a).toEqual([
       { shop: 'basmati rice', aisle: 'cupboard' },
       { shop: 'eggs', aisle: '' },
+      { shop: 'chicken thighs', aisle: 'meat', out: 'diet' },
+      { shop: 'peanut butter', aisle: 'cupboard', out: 'allergies' },
+      { shop: 'pork mince', aisle: 'meat', out: 'leaveOut' },
+      { shop: 'tofu', aisle: 'chilled' },
     ]);
     expect(b).toBe(a);
     expect(await loadIngredients()).toBe(a);
@@ -1070,8 +1081,47 @@ describe('Cook with: what you have now, from the kitchen’s shop names (25 Dec)
     // Once offline, once for both at the same time, and never again.
     expect(n).toBe(2);
     expect(seen[1]?.url).toBe('/api/recipes/ingredients');
-    expect(seen[1]?.init.method ?? 'GET').toBe('GET');
+    expect(seen[1]?.init.method).toBe('POST');
+    expect(JSON.parse(String(seen[1]?.init.body))).toEqual({
+      diet: 'vegetarian',
+      allergens: ['milk', 'peanuts'],
+      leaveOut: ['pork'],
+    });
+    expect(new Headers(seen[1]?.init.headers).has('X-Slancio-Account')).toBe(true);
+    // Another diet: asked again for it (the last answer isn't for it).
+    her((c) => {
+      c.settings.diet = 'vegan';
+      c.settings.mealPrefs = { ...c.settings.mealPrefs, diet: 'vegan', allergens: [] };
+    });
+    expect(keptIngredients()).toBeNull();
+    await loadIngredients();
+    expect(n).toBe(3);
+    expect(JSON.parse(String(seen[2]?.init.body))).toEqual({ diet: 'vegan', allergens: [] });
     _resetIngredientsForTest();
+  });
+  it('what the diet, allergies or ticks leave out is never offered; typed for only those, it says why', () => {
+    const L: Ingredient[] = [
+      { shop: 'tinned chickpeas', aisle: 'cupboard' },
+      { shop: 'chicken thighs', aisle: 'meat', out: 'diet' },
+      { shop: 'chicken breasts', aisle: 'meat', out: 'diet' },
+      { shop: 'peanut butter', aisle: 'cupboard', out: 'allergies' },
+      { shop: 'pork mince', aisle: 'meat', out: 'leaveOut' },
+      { shop: 'pork and beans', aisle: 'cupboard', out: 'diet' },
+    ];
+    expect(cookTyped(L, 'chick', []).shown.map((x) => x.shop)).toEqual(['tinned chickpeas']);
+    expect(cookTyped(L, 'chick', []).nothing).toBeNull();
+    expect(cookTyped(L, 'chicken', []).shown).toEqual([]);
+    expect(cookTyped(L, 'chicken', []).nothing).toBe('diet');
+    expect(cookTyped(L, 'chicken', []).enter).toBeNull();
+    expect(cookTyped(L, 'peanut', []).nothing).toBe('allergies');
+    // The diet and the ticks both: the allergies and the ticks are said before the diet (it is them that matter).
+    expect(cookTyped(L, 'pork', []).nothing).toBe('leaveOut');
+    expect(cookTyped(L, 'quinoa', []).nothing).toBe('none');
+    // Not counted in "N more".
+    expect(cookTyped(L, 'c', []).more).toBe(0);
+    expect(FILTER_WORDS.notInDiet).toBe('Not in your diet');
+    expect(FILTER_WORDS.forAllergies).toBe('Left out for your allergies');
+    expect(FILTER_WORDS.forLeaveOut).toBe('Left out in Settings › Nutrition');
   });
   it('a row says how many of yours it uses and how many more to get; with Cook with off, nothing', () => {
     const a = parseAnswer({

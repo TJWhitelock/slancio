@@ -510,12 +510,12 @@ export function RecipesPage(): ReactNode {
     tiles = a ? pickTiles(a.families, a.matched) : null,
     starts = a ? startChips(a.quick) : [],
     // Cook with what I have: once the live import's shop names are here (asked once a visit), and the meal has a recipe.
-    [cookOn, setCookOn] = useState(() => !!keptIngredients()?.length),
+    [cookOn, setCookOn] = useState(() => !!keptIngredients()?.some((x) => !x.out)),
     cook = cookOn && !!a?.matched;
   useEffect(() => {
     let live = true;
     void loadIngredients().then((x) => {
-      if (live) setCookOn(!!x?.length);
+      if (live) setCookOn(!!x?.some((y) => !y.out));
     });
     return () => {
       live = false;

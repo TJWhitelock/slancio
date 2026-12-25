@@ -63,6 +63,10 @@ export const FILTER_WORDS = {
   cookFoot: 'Lists recipes using the most of these first. Nothing is saved.',
   cookUpTo: (n: number): string => `Up to ${n} things.`,
   alreadyPicked: 'Already picked',
+  // Typed for only what the person's diet, allergies or "Also leave out" ticks leave out.
+  notInDiet: 'Not in your diet',
+  forAllergies: 'Left out for your allergies',
+  forLeaveOut: 'Left out in Settings › Nutrition',
   /** Past the suggestions shown: "4 more: keep typing". */
   moreMatches: (n: number): string => `${n} more: keep typing`,
   suggestions: (n: number): string => `${n} ${n === 1 ? 'suggestion' : 'suggestions'}`,

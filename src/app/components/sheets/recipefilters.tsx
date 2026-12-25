@@ -561,8 +561,8 @@ export function RecipeFiltersSheet(): ReactNode {
           clear={() => setD((x) => ({ ...x, cookWith: [], avoid: [] }))}
         />
         <div className="chips tap">
-          {/* Only once the live import has its shop names (an import from before them has none). */}
-          {ingredients?.length ? (
+          {/* Only once the live import has shop names this person can have (an import from before them has none). */}
+          {ingredients?.some((x) => !x.out) ? (
             <button
               type="button"
               className="chip"

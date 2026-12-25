@@ -174,6 +174,13 @@ async function toPage(page: Page): Promise<void> {
   await app(page).locator('.topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
   await expect(app(page).locator('.rctiles .rctile').first()).toBeVisible();
 }
+/** The Recipes page on another meal. */
+async function toPageMeal(page: Page, meal: string): Promise<void> {
+  await page.goto('/#diet');
+  await app(page).locator('.topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
+  await app(page).getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: meal }).click();
+  await expect(app(page).locator('.rctiles .rctile').first()).toBeVisible();
+}
 const box = (page: Page) => sheet(page).getByRole('textbox', { name: 'Cook with' });
 const offered = (page: Page) => sheet(page).locator('.rfoffer button:visible .what');
 /** Types `typed` and picks `name` from what it offers. */
@@ -396,6 +403,59 @@ test('the Recipes page’s sheet: every one taken off and Show clears Cook with'
   await expect(rows(page)).toHaveCount(7);
   await expect(app(page).getByRole('button', { name: /^Remove Cook with/ })).toHaveCount(0);
   await page.context().close();
+});
+
+test('never offers what the diet, allergies or ticks leave out; typed for only those, it says why', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  // Vegan: the made-up vegan recipes are snacks, using food A beans and food C spice.
+  const vegan = await open(browser, baseURL, {
+    user: 'cookggg@example.com',
+    tweak: (c) => {
+      c.settings.diet = 'vegan';
+      c.settings.mealPrefs = { ...c.settings.mealPrefs, diet: 'vegan' };
+    },
+  });
+  await toPageMeal(vegan, 'Snack');
+  await app(vegan).getByRole('button', { name: 'Cook with what I have' }).click();
+  await box(vegan).fill('food');
+  await expect(offered(vegan)).toHaveText(['Food A beans', 'Food C spice']);
+  await expect(sheet(vegan).locator('.rfmore')).toHaveCount(0);
+  await box(vegan).fill('food m');
+  await expect(offered(vegan)).toHaveCount(0);
+  await expect(sheet(vegan).locator('.rfnosuch')).toHaveText('Not in your diet');
+  await box(vegan).press('Enter');
+  await expect(sheet(vegan).locator('.rfwords')).toHaveCount(0);
+  await vegan.context().close();
+  // An egg allergy: food E eggs is only in recipes with eggs.
+  const eggs = await open(browser, baseURL, {
+    user: 'cookhhh@example.com',
+    tweak: (c) => {
+      c.settings.mealPrefs = { ...c.settings.mealPrefs, allergens: ['eggs'] };
+    },
+  });
+  await toPage(eggs);
+  await app(eggs).getByRole('button', { name: 'Cook with what I have' }).click();
+  await box(eggs).fill('food e');
+  await expect(offered(eggs)).toHaveCount(0);
+  await expect(sheet(eggs).locator('.rfnosuch')).toHaveText('Left out for your allergies');
+  await eggs.context().close();
+  // "Also leave out" pork: food J salt is only in the pork recipe.
+  const pork = await open(browser, baseURL, {
+    user: 'cookiii@example.com',
+    tweak: (c) => {
+      c.settings.foodLeaveOut = ['pork'];
+    },
+  });
+  await toPage(pork);
+  await app(pork).getByRole('button', { name: 'Cook with what I have' }).click();
+  await box(pork).fill('food j');
+  await expect(offered(pork)).toHaveCount(0);
+  await expect(sheet(pork).locator('.rfnosuch')).toHaveText('Left out in Settings › Nutrition');
+  await pork.context().close();
 });
 
 test('up to ten: the box closes at ten and says so', async ({ browser, baseURL }) => {

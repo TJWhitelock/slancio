@@ -34,7 +34,9 @@
 //        using at least one, each row saying how many it uses and how many other things it needs (the basics not
 //        counted), the most of yours first, then the fewest to get, then best fit (unless another sort is picked). The
 //        shop names are in each search row (the import works them out from the body), so no body is read for it.
-//   GET  /api/recipes/ingredients   { import_id, ingredients: [{ shop, aisle }] }: the shop names Cook with offers.
+//   POST /api/recipes/ingredients   { diet, allergens, leaveOut? } in a JSON body, at most 1 KB: { import_id,
+//        ingredients: [{ shop, aisle, out? }] }, the shop names Cook with offers, each one no recipe this person can
+//        have uses marked with why (out: diet, allergies or leaveOut).
 //   GET  /api/recipes/<code>   the recipe page's body, its sizes and sizes_nofloor (null when none), with the import id.
 //        Any live recipe, moderate or not: a recipe logged before still opens with Moderate protein off.
 // All behind Cloudflare Access like every /api route (index.ts); the search only from this site (api.ts checkWrite).
@@ -728,21 +730,74 @@ async function status(db: Db, user: string): Promise<ApiResult> {
   };
 }
 
-/** The shop names Cook with offers: every one the live import's search rows carry (cookwith.ts shopsOf), each once
- *  with an aisle (the first by name, should two recipes differ), sorted whatever their case, the basics left out. One
- *  query; a second only to name the live import when it has none. */
-async function ingredients(db: Db, user: string): Promise<ApiResult> {
+/** The largest ingredients body. */
+export const INGREDIENTS_MAX_BYTES = 1024;
+/** Why a product isn't offered to this person: no recipe their diet allows uses it, only recipes their allergies leave
+ *  out do, or only recipes their "Also leave out" ticks leave out do (each said in that order of preference: the
+ *  first that would let one recipe through is the reason). */
+type Out = 'diet' | 'allergies' | 'leaveOut';
+/** The shop names Cook with offers (POST, so the diet and allergies are never in an address or a log): every one the
+ *  live import's search rows carry (cookwith.ts shopsOf), each once with an aisle (the first by name, should two
+ *  recipes differ), sorted whatever their case, the basics left out; each one no recipe this person can have uses
+ *  marked with why (`out`), as the search would leave those recipes out (diet, allergies, "Also leave out"). One
+ *  query: each recipe's diet, allergens, tags and shop names, read from its search row. */
+async function ingredients(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {
+  const bad = checkWrite(request, url, user);
+  if (bad) return bad;
+  if (!isJsonType(request.headers.get('Content-Type'))) return refuse(415, 'json only', 'not json');
   if (overLimit(user, 'read')) return refuse(429, 'too many requests', 'rate limit');
+  const body = await readBody(request, INGREDIENTS_MAX_BYTES);
+  if (body.tooBig) return refuse(413, 'too large', 'too large');
+  const v = body.value;
+  if (
+    !isObj(v) ||
+    !onlyKeys(v, ['diet', 'allergens', 'leaveOut']) ||
+    !inList(v.diet, DIETS) ||
+    !setOf(v.allergens, ALLERGENS) ||
+    (own(v, 'leaveOut') && !setOf(v.leaveOut, LEAVE_OUT))
+  )
+    return refuse(400, 'bad request', 'bad ingredients');
+  const diet = v.diet,
+    allergens = v.allergens,
+    ticks = own(v, 'leaveOut') ? (v.leaveOut as LeaveOut[]) : [];
   await ensureRecipeTables(db);
   const { results } = await db
     .prepare(
-      `SELECT r.import_id AS import_id, json_extract(k.value, '$[0]') AS shop, MIN(json_extract(k.value, '$[1]')) AS aisle FROM recipes r ${LIVE}, json_each(CASE WHEN json_valid(r.summary) THEN r.summary ELSE '{}' END, '$.shops') k WHERE json_type(k.value, '$[0]') = 'text' GROUP BY shop ORDER BY lower(shop), shop`,
+      `SELECT r.import_id AS import_id, r.diet AS diet, json_extract(r.summary, '$.allergens') AS al, json_extract(r.summary, '$.tags') AS tg, json_extract(r.summary, '$.shops') AS sh FROM recipes r ${LIVE} WHERE json_valid(r.summary)`,
     )
     .bind()
-    .all<{ import_id: string; shop: string; aisle: unknown }>();
-  const list = results
-    .filter((x) => !isBasic(x.shop))
-    .map((x) => ({ shop: x.shop, aisle: typeof x.aisle === 'string' ? x.aisle : '' }));
+    .all<{ import_id: string; diet: string; al: string | null; tg: string | null; sh: string | null }>();
+  // Each product's best: offered (0), else the first reason one recipe would get through but for it.
+  const RANK: (Out | null)[] = [null, 'leaveOut', 'allergies', 'diet'];
+  const best = new Map<string, { aisle: string; r: number }>();
+  for (const row of results) {
+    const shops = row.sh ? parse<unknown>(row.sh) : null;
+    if (!Array.isArray(shops)) continue;
+    const al = row.al ? parse<unknown>(row.al) : null,
+      tags = row.tg ? parse<unknown>(row.tg) : undefined,
+      r = !(DIET_ALLOWS[diet] as readonly string[]).includes(row.diet)
+        ? 3
+        : Array.isArray(al) && al.some((a) => allergens.includes(a as Allergen))
+          ? 2
+          : !leaveOutAllows(tags, ticks)
+            ? 1
+            : 0;
+    for (const x of shops) {
+      if (!Array.isArray(x) || typeof x[0] !== 'string' || isBasic(x[0])) continue;
+      const aisle = typeof x[1] === 'string' ? x[1] : '',
+        was = best.get(x[0]);
+      if (!was) best.set(x[0], { aisle, r });
+      else
+        best.set(x[0], {
+          aisle: aisle && (!was.aisle || aisle < was.aisle) ? aisle : was.aisle,
+          r: Math.min(r, was.r),
+        });
+    }
+  }
+  const lower = (t: string): string => t.toLowerCase();
+  const list = [...best]
+    .sort(([a], [b]) => (lower(a) < lower(b) ? -1 : lower(a) > lower(b) ? 1 : a < b ? -1 : a > b ? 1 : 0))
+    .map(([shop, { aisle, r }]) => ({ shop, aisle, ...(RANK[r] ? { out: RANK[r] } : {}) }));
   const id = results[0]?.import_id ?? (await liveId(db));
   return { res: json(200, { import_id: id, ingredients: list }) };
 }
@@ -767,7 +822,7 @@ export async function handleRecipes(request: Request, db: Db, url: URL, user: st
     method = request.method;
   if (path === '/api/recipes/status' && method === 'GET') return status(db, user);
   if (path === '/api/recipes/search' && method === 'POST') return search(request, db, url, user);
-  if (path === '/api/recipes/ingredients' && method === 'GET') return ingredients(db, user);
+  if (path === '/api/recipes/ingredients' && method === 'POST') return ingredients(request, db, url, user);
   const code = /^\/api\/recipes\/([^/]+)$/.exec(path)?.[1];
   if (code !== undefined && !['status', 'search', 'ingredients'].includes(code) && method === 'GET')
     return one(db, user, code);

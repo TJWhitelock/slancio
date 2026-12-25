@@ -1644,13 +1644,17 @@ describe('search: the slim sizes (1,000 recipes)', () => {
   });
 });
 
-describe('the ingredients Cook with offers (GET /api/recipes/ingredients)', () => {
-  type Ing = { import_id: string | null; ingredients: { shop: string; aisle: string }[] };
-  const ingredients = async () => {
+describe('the ingredients Cook with offers (POST /api/recipes/ingredients)', () => {
+  type Ing = { import_id: string | null; ingredients: { shop: string; aisle: string; out?: string }[] };
+  /** Asked as the app asks: the diet, allergies and "Also leave out" ticks in the body, never in the address. */
+  const ingredients = async (body: unknown = BASIC) => {
     _resetLimitsForTest();
-    const r = await call('/api/recipes/ingredients', { jwt: alex });
+    const r = await call('/api/recipes/ingredients', { method: 'POST', jwt: alex, body: JSON.stringify(body) });
     return { status: r.status, body: JSON.parse(r.text) as Ing };
   };
+  /** What each product is marked: '' when it is offered. */
+  const marks = async (body: unknown) =>
+    Object.fromEntries((await ingredients(body)).body.ingredients.map((x) => [x.shop, x.out ?? '']));
   it('gives the live import’s shop names, each once with an aisle, sorted whatever their case, the basics left out, in one query', async () => {
     seed('imp-b', [{ e: byCode('t-words-01'), row: { shops: [['food Q older', 'veg']] } }]);
     seed(
@@ -1694,7 +1698,98 @@ describe('the ingredients Cook with offers (GET /api/recipes/ingredients)', () =
     // "food I milk" is in the dairy aisle in one recipe and the cupboard in another: one entry, one aisle.
     expect(body.ingredients.filter((x) => x.shop === 'food I milk')).toHaveLength(1);
     expect(body.ingredients.find((x) => x.shop === 'food M meat')?.aisle).toBe('meat');
+    // Anything, no allergies: every one offered.
+    expect(body.ingredients.every((x) => !('out' in x))).toBe(true);
     expect(ran.filter((q) => /^\s*SELECT/i.test(q))).toHaveLength(1);
+  });
+  it('marks what the diet leaves out: a product no recipe of the diet uses (a vegan sees the beans, not the meat)', async () => {
+    seed('imp-a', all(), true);
+    const vegan = await marks({ diet: 'vegan', allergens: [] });
+    // The made-up vegan recipes use food A beans and food C spice; everything else only meat recipes.
+    expect(
+      Object.entries(vegan)
+        .filter(([, m]) => m === '')
+        .map(([k]) => k),
+    ).toEqual(['food A beans', 'food C spice']);
+    expect(vegan['food M meat']).toBe('diet');
+    expect(vegan['food E eggs']).toBe('diet');
+    expect(Object.values(vegan).every((m) => m === '' || m === 'diet')).toBe(true);
+    // Vegetarian and pescatarian: the same here (no such recipes but the vegan ones).
+    expect(await marks({ diet: 'vegetarian', allergens: [] })).toEqual(vegan);
+  });
+  it('marks what allergies leave out: a product only recipes with that allergen use; the diet said first', async () => {
+    seed('imp-a', all(), true);
+    // food E eggs: in two recipes, both with eggs. food I milk: in two, both with milk. food F grain: also in recipes
+    // with neither, so offered.
+    const eggs = await marks({ diet: 'any', allergens: ['eggs'] });
+    expect(eggs['food E eggs']).toBe('allergies');
+    expect(eggs['food I milk']).toBe('');
+    expect(eggs['food F grain']).toBe('');
+    const both = await marks({ diet: 'any', allergens: ['eggs', 'milk'] });
+    expect(both['food I milk']).toBe('allergies');
+    // Vegan with an egg allergy: eggs are no vegan recipe's, so it is the diet that leaves them out.
+    expect((await marks({ diet: 'vegan', allergens: ['eggs'] }))['food E eggs']).toBe('diet');
+    // In a recipe the diet allows but the allergies don't, and in one the diet doesn't: the allergies.
+    seed(
+      'imp-b',
+      [
+        {
+          e: byCode('t-rule2-01'),
+          row: { code: 't-v-1', allergens: ['peanuts'], shops: [['food P nut', 'cupboard']] },
+        },
+        { e: byCode('t-count-01'), row: { code: 't-m-1', shops: [['food P nut', 'cupboard']] } },
+      ],
+      true,
+    );
+    expect((await marks({ diet: 'vegan', allergens: ['peanuts'] }))['food P nut']).toBe('allergies');
+    expect((await marks({ diet: 'vegan', allergens: [] }))['food P nut']).toBe('');
+  });
+  it('marks what the "Also leave out" ticks leave out, as the search does (a recipe with no tags too)', async () => {
+    seed('imp-a', all(), true);
+    // food J salt is only in the pork recipe.
+    const pork = await marks({ diet: 'any', allergens: [], leaveOut: ['pork'] });
+    expect(pork['food J salt']).toBe('leaveOut');
+    expect(pork['food F grain']).toBe('');
+    expect((await marks({ diet: 'any', allergens: [] }))['food J salt']).toBe('');
+    seed('imp-b', [{ e: byCode('t-count-01'), row: { tags: undefined } as Partial<RecipeRow> }], true);
+    expect(await marks({ diet: 'any', allergens: [], leaveOut: ['alcohol'] })).toEqual({
+      'food H greens': 'leaveOut',
+      'food M steak': 'leaveOut',
+    });
+  });
+  it('takes only a diet, allergens and ticks it knows, in a small JSON body from this site', async () => {
+    seed('imp-a', all(), true);
+    for (const bad of [
+      {},
+      { diet: 'martian', allergens: [] },
+      { diet: 'any', allergens: ['gravel'] },
+      { diet: 'any', allergens: ['eggs', 'eggs'] },
+      { diet: 'any', allergens: [], leaveOut: ['tea'] },
+      { diet: 'any', allergens: [], q: 'x' },
+      'x',
+    ])
+      expect((await ingredients(bad)).status, JSON.stringify(bad)).toBe(400);
+    _resetLimitsForTest();
+    expect(
+      (
+        await call('/api/recipes/ingredients', {
+          method: 'POST',
+          jwt: alex,
+          body: JSON.stringify(BASIC),
+          headers: { Origin: 'https://elsewhere.example.com' },
+        })
+      ).status,
+    ).toBe(403);
+    _resetLimitsForTest();
+    expect(
+      (
+        await call('/api/recipes/ingredients', {
+          method: 'POST',
+          jwt: alex,
+          body: JSON.stringify({ ...BASIC, pad: 'x'.repeat(2000) }),
+        })
+      ).status,
+    ).toBe(413);
   });
   it('gives none before the first import, and none from rows written before their shop names', async () => {
     expect((await ingredients()).body).toEqual({ import_id: null, ingredients: [] });
@@ -1705,11 +1800,13 @@ describe('the ingredients Cook with offers (GET /api/recipes/ingredients)', () =
     );
     expect((await ingredients()).body).toEqual({ import_id: 'imp-a', ingredients: [] });
   });
-  it('is behind the sign-in and read-only, like the other recipe routes', async () => {
+  it('is behind the sign-in, and a POST only (the diet and allergies never in an address)', async () => {
     seed('imp-a', all(), true);
-    expect((await call('/api/recipes/ingredients')).status).not.toBe(200);
+    expect((await call('/api/recipes/ingredients', { method: 'POST', body: JSON.stringify(BASIC) })).status).not.toBe(
+      200,
+    );
     _resetLimitsForTest();
-    expect((await call('/api/recipes/ingredients', { method: 'POST', jwt: alex, body: '{}' })).status).toBe(404);
+    expect((await call('/api/recipes/ingredients', { jwt: alex })).status).toBe(404);
   });
   it('a Cook with search asks the database no more often than any other search', async () => {
     seed('imp-a', all(), true);

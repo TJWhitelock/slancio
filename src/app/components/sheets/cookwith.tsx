@@ -24,7 +24,8 @@ import { SheetPage } from './frame.tsx';
 const cap = (t: string): string => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
 
 /** The shop names Cook with offers, once asked this visit (loadIngredients): null until they come, and empty when the
- *  live import has none or they couldn't come, so neither way in is offered. */
+ *  live import has none or they couldn't come, so neither way in is offered. Those the person's diet, allergies or
+ *  ticks leave out are in it, marked (never offered: cookTyped). */
 export function useIngredients(): Ingredient[] | null {
   const [list, setList] = useState<Ingredient[] | null>(() => keptIngredients());
   useEffect(() => {
@@ -76,11 +77,15 @@ export function CookWithPicker(p: {
     ? null
     : t.basics.length
       ? FILTER_WORDS.basic(...t.basics)
-      : t.nothing === 'picked'
-        ? FILTER_WORDS.alreadyPicked
-        : t.nothing === 'none'
-          ? FILTER_WORDS.noSuch
-          : null;
+      : t.nothing === null
+        ? null
+        : {
+            picked: FILTER_WORDS.alreadyPicked,
+            none: FILTER_WORDS.noSuch,
+            diet: FILTER_WORDS.notInDiet,
+            allergies: FILTER_WORDS.forAllergies,
+            leaveOut: FILTER_WORDS.forLeaveOut,
+          }[t.nothing];
   // Read out politely: how many are offered, and the line.
   const said = [
     ...(t.shown.length ? [FILTER_WORDS.suggestions(t.shown.length + t.more)] : []),

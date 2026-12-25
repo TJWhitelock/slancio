@@ -882,32 +882,51 @@ export function appliedChips(f: ListFilters, quick: boolean, fuel = fuelLive()):
 
 // --- Cook with: the shop names it offers (25 Dec) -------------------------------------------------------------------
 
-/** One shop name the live import has, with its aisle. */
+/** Why a product isn't offered to this person (the Worker says: no recipe they can have uses it). */
+export const INGREDIENT_OUT = ['diet', 'allergies', 'leaveOut'] as const;
+export type IngredientOut = (typeof INGREDIENT_OUT)[number];
+/** One shop name the live import has, with its aisle, and why it isn't offered when it isn't. */
 export interface Ingredient {
   shop: string;
   aisle: string;
+  out?: IngredientOut;
 }
-/** The shop names, once fetched this visit (GET /api/recipes/ingredients); null until then. */
-let ingredientsKept: Ingredient[] | null = null;
-let ingredientsAsked: Promise<Ingredient[] | null> | null = null;
-export const keptIngredients = (): Ingredient[] | null => ingredientsKept;
-/** The shop names Cook with offers, asked once this visit (again only after a failure); null offline or on an error. */
+/** What the shop names are asked for with: the diet, allergies and "Also leave out" ticks always on (as the search). */
+const ingredientsBody = (): { diet: Diet; allergens: Allergen[]; leaveOut?: LeaveOut[] } => ({
+  diet: dietNow(cfg()),
+  allergens: answersNow(cfg()).allergens,
+  ...(leaveOutNow().length ? { leaveOut: leaveOutNow() } : {}),
+});
+/** The shop names, once fetched this visit, with what they were asked with (another diet asks again). */
+let ingredientsKept: { key: string; list: Ingredient[] } | null = null;
+let ingredientsAsked: { key: string; p: Promise<Ingredient[] | null> } | null = null;
+export const keptIngredients = (): Ingredient[] | null => {
+  const key = JSON.stringify(ingredientsBody());
+  return ingredientsKept && ingredientsKept.key === key ? ingredientsKept.list : null;
+};
+/** The shop names Cook with offers for the diet, allergies and ticks now, asked once this visit (again only after a
+ *  failure, or for another diet); null offline or on an error. A POST: the diet and allergies never in an address. */
 export function loadIngredients(): Promise<Ingredient[] | null> {
-  if (ingredientsKept) return Promise.resolve(ingredientsKept);
-  if (ingredientsAsked) return ingredientsAsked;
-  ingredientsAsked = (async () => {
+  const body = ingredientsBody(),
+    key = JSON.stringify(body),
+    kept = keptIngredients();
+  if (kept) return Promise.resolve(kept);
+  if (ingredientsAsked && ingredientsAsked.key === key) return ingredientsAsked.p;
+  const p = (async () => {
     try {
       const r = await fetch('/api/recipes/ingredients', {
+        method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
         redirect: 'manual',
-        headers: { Accept: 'application/json' },
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Slancio-Account': account },
+        body: key,
       });
       if (r.status !== 200) return null;
       const j = (await r.json()) as unknown,
-        list = isObj(j) && Array.isArray(j.ingredients) ? j.ingredients : null;
-      if (!list) return null;
-      ingredientsKept = list
+        got = isObj(j) && Array.isArray(j.ingredients) ? j.ingredients : null;
+      if (!got) return null;
+      const list = got
         .filter(
           (x): x is Ingredient =>
             isObj(x) &&
@@ -916,15 +935,21 @@ export function loadIngredients(): Promise<Ingredient[] | null> {
             x.shop.length <= SHOP_MAX &&
             !isBasic(x.shop),
         )
-        .map((x) => ({ shop: x.shop, aisle: typeof x.aisle === 'string' ? x.aisle : '' }));
-      return ingredientsKept;
+        .map((x) => ({
+          shop: x.shop,
+          aisle: typeof x.aisle === 'string' ? x.aisle : '',
+          ...(INGREDIENT_OUT.includes(x.out as IngredientOut) ? { out: x.out } : {}),
+        }));
+      ingredientsKept = { key, list };
+      return list;
     } catch {
       return null;
     } finally {
-      ingredientsAsked = null;
+      if (ingredientsAsked?.key === key) ingredientsAsked = null;
     }
   })();
-  return ingredientsAsked;
+  ingredientsAsked = { key, p };
+  return p;
 }
 export const _resetIngredientsForTest = (): void => {
   ingredientsKept = null;
@@ -964,9 +989,18 @@ export function cookTyped(
   list: readonly Ingredient[],
   typed: string,
   picked: readonly string[],
-): { shown: Ingredient[]; more: number; basics: string[]; nothing: 'none' | 'picked' | null; enter: string | null } {
+): {
+  shown: Ingredient[];
+  more: number;
+  basics: string[];
+  nothing: 'none' | 'picked' | IngredientOut | null;
+  enter: string | null;
+} {
   const q = typedName(typed),
-    all = suggestIngredients(list, typed, picked),
+    // What the diet, allergies and ticks leave out is never offered; it only says why, when it is all there is.
+    matches = suggestIngredients(list, typed, picked),
+    all = matches.filter((x) => !x.out),
+    hidden = matches.filter((x) => x.out),
     basics = basicsTyped(typed),
     top = all[0];
   const wasPicked = (): boolean =>
@@ -975,11 +1009,14 @@ export function cookTyped(
       typed,
       [],
     ).length > 0;
+  // The allergies, then the ticks, then the diet: what would let one through is what is said.
+  const why = (): IngredientOut | null =>
+    (['allergies', 'leaveOut', 'diet'] as const).find((o) => hidden.some((x) => x.out === o)) ?? null;
   return {
     shown: all.slice(0, SUGGEST_MAX),
     more: Math.max(0, all.length - SUGGEST_MAX),
     basics,
-    nothing: q && !all.length && !basics.length ? (wasPicked() ? 'picked' : 'none') : null,
+    nothing: q && !all.length && !basics.length ? (wasPicked() ? 'picked' : (why() ?? 'none')) : null,
     enter: !basics.length && top && foldName(top.shop).startsWith(q) ? top.shop : null,
   };
 }
