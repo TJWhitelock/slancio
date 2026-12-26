@@ -1203,6 +1203,132 @@ describe('the re-review’s missed mutations', () => {
   });
 });
 
+describe('Just the days: only the end-of-day reminder (owner, 26 Dec 20:59)', () => {
+  /** A plan with a timed workout, timed study, a habit owed and a weigh-in, Days and times. */
+  const busyPlan = async () => {
+    await start('times');
+    expect(F.saveArea('exercise', training({ gymTime: '18:00' }))).toBeNull();
+    expect(
+      F.saveArea('study', {
+        subjects: [{ ...F.subjectDraft(), name: 'Spanish', target: 'daily', mins: 60, days: [0, 1, 2, 3, 4, 5, 6] }],
+        gone: [],
+        time: '06:30',
+      }),
+    ).toBeNull();
+    cfg().habits = [{ k: 'water', label: 'Water', kind: 'count', goal: 8 } as never, ...cfg().habits];
+    cfg().settings.track = { ...cfg().settings.track, weight: true, habits: true };
+  };
+  /** What the server sends this phone on 28 Dec with every reminder chosen (push.ts due), judged by the schedule. */
+  const sentOn = async (): Promise<string[]> => {
+    const { due } = await import('../../src/worker/push.ts'),
+      sched = planSchedule('2026-12-28'),
+      off = sched.some(([at, k]) => k === 'o' && at === '2026-12-28'),
+      sub = {
+        user: 'u',
+        endpoint: 'e',
+        p256dh: '',
+        auth: '',
+        tz: 'UTC',
+        morning: '07:30',
+        evening: '21:00',
+        m_sent: null,
+        e_sent: null,
+        meals: JSON.stringify({ breakfast: '08:00', lunch: '12:30', dinner: '18:30' }),
+        meals_sent: null,
+      },
+      out: string[] = [];
+    for (let h = 0; h < 24; h++)
+      for (const m of [0, 30]) {
+        const now = new Date(`2026-12-28T${String(h).padStart(2, '0')}:${m ? '30' : '00'}:00Z`);
+        for (const k of due(sub, now, off)) if (!out.includes(k)) out.push(k);
+      }
+    return out;
+  };
+  it('the schedule: no workout, study, habit or weigh-in entries, every day closed to morning and meal reminders', async () => {
+    await busyPlan();
+    const kinds = () => new Set(planSchedule('2026-12-28').map(([, k]) => k));
+    expect([...kinds()]).toEqual(expect.arrayContaining(['w', 'y', 'h']));
+    expect(await sentOn()).toEqual(expect.arrayContaining(['m', 'e']));
+    F.setPlanBy('days');
+    expect([...kinds()].filter((k) => ['w', 'y', 'h', 'g'].includes(k))).toEqual([]);
+    for (let i = 0; i < 14; i++) {
+      const d = new Date(Date.UTC(2026, 11, 28 + i)).toISOString().slice(0, 10);
+      expect(
+        planSchedule('2026-12-28').some(([at, k]) => k === 'o' && at === d),
+        d,
+      ).toBe(true);
+    }
+    // Only "Anything left to tick" comes: no morning or meal reminder, whatever this phone has chosen.
+    expect(await sentOn()).toEqual(['e']);
+    // Switching back brings the others back unchanged.
+    F.setPlanBy('times');
+    expect([...kinds()]).toEqual(expect.arrayContaining(['w', 'y', 'h']));
+    expect(planSchedule('2026-12-28').some(([at, k]) => k === 'o' && at === '2026-12-28')).toBe(false);
+    expect(await sentOn()).toEqual(expect.arrayContaining(['m', 'e']));
+  });
+  it('Notification settings: only “Anything left to tick” (and Feed) with Just the days, a short line, the rest back after', async () => {
+    const { createElement } = await import('react'),
+      { renderToStaticMarkup } = await import('react-dom/server'),
+      { Notify } = (await import(
+        /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/settings/notify.tsx', import.meta.url))
+      )) as { Notify: FunctionComponent },
+      words = (): string => text(renderToStaticMarkup(createElement(Notify)));
+    await busyPlan();
+    const { REMIND } = await import('../../src/app/lib/storage.ts');
+    localStorage.setItem(
+      REMIND,
+      JSON.stringify({
+        account: '',
+        endpoint: 'https://push.example/e1',
+        morning: '07:30',
+        weigh: true,
+        meals: { breakfast: '08:00' },
+        habits: { water: '20:00' },
+        paused: false,
+      }),
+    );
+    const timed = words();
+    for (const w of ['Today’s plan', 'Say when it’s weigh-in day', 'Breakfast', 'Water', 'Anything left to tick'])
+      expect(timed, w).toContain(w);
+    F.setPlanBy('days');
+    // Only the morning (and the rest) chosen: none of it is sent with Just the days, so the main switch reads off and
+    // offers the end of day; nothing is switched on by itself.
+    const html = (): string => renderToStaticMarkup(createElement(Notify));
+    expect(html()).toMatch(/aria-checked="false"[^>]*aria-labelledby="ntf-on"/);
+    expect(JSON.parse(localStorage.getItem(REMIND) ?? '{}').evening).toBeUndefined();
+    // With the end of day chosen too:
+    localStorage.setItem(
+      REMIND,
+      JSON.stringify({
+        account: '',
+        endpoint: 'https://push.example/e1',
+        morning: '07:30',
+        weigh: true,
+        meals: { breakfast: '08:00' },
+        habits: { water: '20:00' },
+        evening: '21:00',
+        paused: false,
+      }),
+    );
+    const days = words();
+    for (const w of [
+      'Today’s plan',
+      'Say when it’s weigh-in day',
+      'Breakfast',
+      'Water',
+      'Before each workout',
+      'Each study block',
+    ])
+      expect(days, w).not.toContain(w);
+    expect(days).toContain('Anything left to tick');
+    expect(days).toContain('With Just the days, Slancio only reminds you at the end of the day.');
+    expect(days).toContain('Quiet hours');
+    expect(days).toContain('Feed');
+    F.setPlanBy('times');
+    expect(words()).toContain('Today’s plan');
+  });
+});
+
 describe('an older app’s save (format 36, re-review S1)', () => {
   it('keeps Just the days, the study time, Days and times’ marker and the split picked', async () => {
     const carry = await import('../../src/shared/model/carry.ts'),

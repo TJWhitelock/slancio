@@ -229,18 +229,21 @@ test('Just the days on Today: no gym or study time; Your week on again brings th
   await expect(day.getByText('Wake up', { exact: true })).toHaveCount(0);
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${SHOTS}/after-390-light-today-days.png`, fullPage: true });
-  // Notification settings: nothing is sent before a workout or study with no time, so neither is offered.
+  // Notification settings: with Just the days only the end-of-day reminder is offered (owner, 26 Dec), and nothing is
+  // switched on by itself.
   const reminders = async (): Promise<void> => {
     await openSettings(page);
     await page.getByRole('button', { name: /^Notification settings/ }).click();
     await expect(page.getByText('Checking this phone…')).toHaveCount(0);
     const main = page.getByRole('switch', { name: 'Notifications on this phone' });
     if ((await main.getAttribute('aria-checked')) !== 'true') await main.click();
-    await expect(page.getByRole('switch', { name: 'Today’s plan' })).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Anything left to tick' })).toBeVisible();
   };
   await reminders();
-  await expect(page.getByRole('switch', { name: 'Before each workout' })).toHaveCount(0);
-  await expect(page.getByRole('switch', { name: 'Each study block' })).toHaveCount(0);
+  await expect(page.getByRole('switch', { name: 'Anything left to tick' })).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByText('With Just the days, Slancio only reminds you at the end of the day.')).toBeVisible();
+  for (const name of ['Today’s plan', 'Breakfast', 'Before each workout', 'Each study block'])
+    await expect(page.getByRole('switch', { name })).toHaveCount(0);
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${SHOTS}/after-390-light-notify-days.png`, fullPage: true });
   await closeSettings(page);
@@ -260,6 +263,7 @@ test('Just the days on Today: no gym or study time; Your week on again brings th
   await expect(day.getByText('18:00', { exact: true }).first()).toBeVisible();
   await expect(day.getByText('19:30', { exact: true }).first()).toBeVisible();
   await reminders();
+  await expect(page.getByRole('switch', { name: 'Today’s plan' })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Before each workout' })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Each study block' })).toBeVisible();
   await page.context().close();

@@ -7,6 +7,7 @@ import { subscribe } from './events.ts';
 import { planSchedule } from './remind.ts';
 import { cfg } from './docs.ts';
 import { eatsOf, slotName, slotsFor } from '../../shared/model/defaults.ts';
+import { timesMode } from './areas.ts';
 
 /** The meals a reminder can be for, in the order of the day (eating times, 22 Dec: the morning and evening snacks). */
 export type MealSlot = 'breakfast' | 'amsnack' | 'lunch' | 'snack' | 'dinner' | 'evesnack';
@@ -98,6 +99,10 @@ export const anyOn = (r: Reminders): boolean =>
 /** Whether anything is sent (paused or not): as anyOn, but a reminder for a snack no longer eaten, kept and not sent
  *  (Q20), doesn't count. */
 export const sendsAny = (r: Reminders): boolean => anyOn({ ...r, meals: mealsToSend(r.meals) });
+/** What is sent now (owner, 26 Dec): with Just the days only "Anything left to tick" and Feed notifications (the
+ *  schedule closes the rest, remind.ts); the phone keeps every choice for Days and times. */
+export const sentNow = (r: Reminders): Reminders =>
+  timesMode() ? r : { ...r, morning: null, weigh: false, meals: {}, work: null, study: null, habits: {} };
 export const NONE: Reminders = {
   morning: null,
   evening: null,

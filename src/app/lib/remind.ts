@@ -3,7 +3,10 @@
 // rules (moves, skips, days off, dated plans) live in the app:
 // - 'w' "YYYY-MM-DDTHH:MM": a workout (a gym block or a cardio session) with a time, not done yet.
 // - 'x' "YYYY-MM-DD": a day with something still owed (the evening reminder comes only then).
-// - 'o' "YYYY-MM-DD": a day off (F5, 16 Dec): no morning or meal reminders that day.
+// - 'o' "YYYY-MM-DD": a day off (F5, 16 Dec): no morning or meal reminders that day. With Just the days (Plan by,
+//   owner 26 Dec) every day has it, and no 'h' or 'g' goes either: the only reminder that comes is "Anything left to
+//   tick" at its time (the server's 'o' stops morning and meal reminders and nothing else). The phone's own choices
+//   are kept, so Days and times brings them back unchanged.
 // - 'y' "YYYY-MM-DDTHH:MM": a study block with a time, not done yet (phase 3.2), the first 3 of a day at most.
 // - 'g' "YYYY-MM-DD": a weigh-in day not yet weighed (phase 3.3): the morning reminder can say so.
 // - 'q' and 'u' "YYYY-MM-DDTHH:MM": each night's quiet hours, from and until (phase 3.4, 16 Dec): an hour before the
@@ -12,7 +15,7 @@
 // - 'h' "YYYY-MM-DD|key,key": the habits still owed and unticked that day (18 Dec), by their random keys.
 // Nothing else: no names, no meals, no weights.
 import { addD, dow, today } from '../../shared/model/dates.ts';
-import { areaOn } from './areas.ts';
+import { areaOn, timesMode } from './areas.ts';
 import { planOn, timeline, trackingOn } from './dated.ts';
 import { readDay } from './docs.ts';
 import { habitOwed } from './habits.ts';
@@ -96,6 +99,8 @@ export function planSchedule(from: string = today()): Entry[] {
     if (q.until <= start) continue;
     out.push([q.from < start ? start : q.from, 'q'], [q.until, 'u']);
   }
+  // Just the days: only the end-of-day reminder (owner, 26 Dec).
+  const endOnly = !timesMode();
   for (let i = 0; i < DAYS_AHEAD; i++) {
     const d = addD(from, i);
     if (readDay(d).off) {
@@ -104,6 +109,10 @@ export function planSchedule(from: string = today()): Entry[] {
     }
     const items = timeline(d);
     if (items.some((x) => open(x, d))) out.push([d, 'x']);
+    if (endOnly) {
+      out.push([d, 'o']);
+      continue;
+    }
     if (items.some((x) => x.k === 'habit' && x.key === 'weigh' && !x.done)) out.push([d, 'g']);
     // Habits still owed and unticked that day (owner, 18 Dec: "remind me if not done by"): their keys only, never names;
     // each phone sends a habit's reminder at its own time only while it is in this list.
