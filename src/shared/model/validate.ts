@@ -15,7 +15,7 @@ import { SPLIT_KEYS } from './splits.ts';
 import { cleanRewards } from './rewards.ts';
 import { cleanAnswers } from './trainer.ts';
 import { cleanLogs, cleanRoutes } from './cardio.ts';
-import { cleanExercise } from './exercise.ts';
+import { cleanExercise, loadExercise } from './exercise.ts';
 import {
   cleanExamPace,
   cleanPapers,
@@ -229,16 +229,28 @@ export function cleanSetup(v: unknown): Setup {
     ...(o.flow === true ? { flow: true as const } : {}),
     ...(o.times === true ? { times: true as const } : {}),
     ...(o.planBy === 'days' || o.planBy === 'times' ? { planBy: o.planBy } : {}),
-    ...(o.planChosen === true ? { planChosen: true as const } : {}),
+    // What was chosen; a plan saved with the earlier true ("chosen") reads it as the mode it had then.
+    ...(o.planChosen === 'days' || o.planChosen === 'times'
+      ? { planChosen: o.planChosen }
+      : o.planChosen === true && (o.planBy === 'days' || o.planBy === 'times')
+        ? { planChosen: o.planBy }
+        : {}),
     ...(typeof o.studyAt === 'string' && cleanTime(o.studyAt) ? { studyAt: cleanTime(o.studyAt) } : {}),
     ...((SPLIT_KEYS as readonly unknown[]).includes(o.splitPick) ? { splitPick: o.splitPick as string } : {}),
   };
 }
-/** "Plan by" for a plan from before it was asked (26 Dec): Days and times when Your week is on or its week has a
- *  workout or study at a time, else Just the days, so the times and reminders it had carry on as they were. */
-export function planByOfWeek(schedule: Record<number, readonly Block[]>, planner = false): 'days' | 'times' {
+/** "Plan by" for a plan from before it was asked (26 Dec): Days and times when Your week is on, its week has a
+ *  workout or study at a time, or a set cardio session (fixed, or a walk or an Other) has one (re-review 6), else Just
+ *  the days, so the times shown and their reminders carry on as they were. */
+export function planByOfWeek(
+  schedule: Record<number, readonly Block[]>,
+  planner = false,
+  cardio?: { fixed?: readonly { at?: string; any?: true }[]; extra?: readonly { at?: string }[] } | null,
+): 'days' | 'times' {
   return planner ||
-    Object.values(schedule).some((day) => day.some((b) => (b.kind === 'gym' || b.kind === 'study') && !!b.s))
+    Object.values(schedule).some((day) => day.some((b) => (b.kind === 'gym' || b.kind === 'study') && !!b.s)) ||
+    (cardio?.fixed ?? []).some((x) => !!x.at && !x.any) ||
+    (cardio?.extra ?? []).some((x) => !!x.at)
     ? 'times'
     : 'days';
 }
@@ -515,8 +527,6 @@ export function cleanCfg(raw: unknown): Cfg {
   const schedule: Record<number, Block[]> = {};
   const sc = asObject(c.schedule);
   for (let i = 0; i < 7; i++) schedule[i] = cleanBlocks(sc[i], c.v);
-  // Plan by, worked out once for a plan from before it was asked (then kept with the plan).
-  if (!st.setup.planBy) st.setup = { ...st.setup, planBy: planByOfWeek(schedule, st.setup.planner) };
 
   let workouts = cleanWorkouts(c.workouts);
   if (!Object.keys(workouts).length) workouts = d.workouts;
@@ -642,6 +652,14 @@ export function cleanCfg(raw: unknown): Cfg {
   // "My physio's exercises" (21 Dec): the list as given; another version as it is.
   const physio = cleanPhysio(c.physio);
   if (physio) out.physio = physio;
+  // Plan by, worked out once for a plan from before it was asked (then kept with the plan), from its week and its set
+  // cardio sessions.
+  const su = out.settings.setup;
+  if (su && !su.planBy)
+    out.settings.setup = {
+      ...su,
+      planBy: planByOfWeek(out.schedule, su.planner, loadExercise(out.exercise).plan?.cardio),
+    };
   return out;
 }
 

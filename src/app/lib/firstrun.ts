@@ -145,7 +145,7 @@ export async function finishFirstRun(
     st = c.settings.setup;
   if (times && st) c.settings.setup = { ...st, todo: st.todo.filter((x) => x !== 'planner'), times: true };
   // Plan by as chosen, kept with the plan (a first run from before it was asked has it worked out from its week).
-  if (f.planBy && c.settings.setup) c.settings.setup = { ...c.settings.setup, planBy: f.planBy, planChosen: true };
+  if (f.planBy && c.settings.setup) c.settings.setup = { ...c.settings.setup, planBy: f.planBy, planChosen: f.planBy };
   setPlan(c);
   return true;
 }

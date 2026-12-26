@@ -4,6 +4,7 @@
 // set-up has nothing left to set up (validate.ts cleanSetup).
 import { cleanName, cleanSetup, planByOfWeek, SETUP_AREAS } from '../../shared/model/validate.ts';
 import type { Cfg, Setup, SetupArea } from '../../shared/model/types.ts';
+import { exerciseOf } from '../../shared/model/exerciseplan.ts';
 import { cfg } from './docs.ts';
 import type { TabName } from './ui.ts';
 
@@ -26,11 +27,12 @@ export const setupOf = (c: Cfg = cfg()): Setup => cleanSetup(c.settings.setup);
 /** "Plan by" (26 Dec): Days and times or Just the days; a plan not cleaned since it was asked has it from its week. */
 export const planByOf = (c: Cfg = cfg()): 'days' | 'times' => {
   const st = setupOf(c);
-  return st.planBy ?? planByOfWeek(c.schedule, st.planner);
+  return st.planBy ?? planByOfWeek(c.schedule, st.planner, exerciseOf(c).plan?.cardio);
 };
-/** Only the end-of-day reminder (owner, 26 Dec): with Just the days the person chose, never one worked out from an
- *  older plan, whose reminders carry on as they were (re-review 5). */
-export const endOfDayOnly = (c: Cfg = cfg()): boolean => planByOf(c) === 'days' && setupOf(c).planChosen === true;
+/** Only the end-of-day reminder (owner, 26 Dec): while the plan is by days and the person chose Just the days. Never for
+ *  one worked out from an older plan, nor for someone who chose Days and times and then switched Your week off in
+ *  Settings: their reminders carry on as they were (re-review 5, 6). */
+export const endOfDayOnly = (c: Cfg = cfg()): boolean => planByOf(c) === 'days' && setupOf(c).planChosen === 'days';
 /** Whether planned times show, and are reminded: only with Days and times. */
 export const timesMode = (c: Cfg = cfg()): boolean => planByOf(c) === 'times';
 /** Whether an area is on: Exercise, Study and Diet by what is tracked, Planner by its own switch. */

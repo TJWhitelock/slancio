@@ -247,7 +247,7 @@ describe('Plan by: the schedule this phone sends (re-review 5)', () => {
       planner: false,
       nudge: true,
       planBy: 'days',
-      ...(chosen ? { planChosen: true as const } : {}),
+      ...(chosen ? { planChosen: 'days' as const } : {}),
     };
     return c;
   };
@@ -275,6 +275,55 @@ describe('Plan by: the schedule this phone sends (re-review 5)', () => {
       ls.setItem('plantracker:remindsent', `${Date.now()}\n${JSON.stringify(['alex@example.com', body?.items])}`);
       await notify.sendSchedule();
       expect(calls.length).toBe(n + 1);
+    });
+});
+
+describe('Plan by: saving reminders sends the schedule at once when it decides them (re-review 6)', () => {
+  const plan = (mode: 'days' | 'times') => {
+    const c = defaultCfg();
+    c.settings.setup = { todo: [], planner: mode === 'times', nudge: true, planBy: mode, planChosen: mode };
+    return c;
+  };
+  /** The browser's push parts, stood in: notifications allowed, a service worker ready, one subscription. */
+  const browser = () => {
+    const sub = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/abc',
+      options: {},
+      toJSON: () => ({ keys: { p256dh: 'p', auth: 'a' } }),
+      unsubscribe: async () => true,
+    };
+    vi.stubGlobal('Notification', { permission: 'granted' });
+    vi.stubGlobal('navigator', {
+      userAgent: 'test',
+      platform: 'Linux',
+      maxTouchPoints: 0,
+      serviceWorker: { ready: Promise.resolve({ pushManager: { getSubscription: async () => sub } }) },
+    });
+    vi.stubGlobal('document', { addEventListener: () => undefined, visibilityState: 'visible' });
+    vi.stubGlobal('setInterval', () => 0);
+  };
+  for (const mode of ['days', 'times'] as const)
+    it(`with ${mode === 'days' ? 'a chosen Just the days' : 'Days and times'}, saving only a morning reminder ${mode === 'days' ? 'sends' : "doesn't send"} the schedule`, async () => {
+      browser();
+      const calls = fakeServer([
+        ok({ user: 'alex@example.com', docs: { cfg: { t: 100, data: plan(mode) } } }),
+        ok({ key: 'AAAA' }),
+        ok({ ok: true }),
+        ok({ ok: true }),
+        ok({ ok: true }),
+      ]);
+      const { sync } = await load();
+      const notify = await import('../../src/app/lib/notify.ts');
+      await sync.pull();
+      expect((await notify.saveReminders({ ...notify.NONE, morning: '07:30' })).k).toBe('ready');
+      await Promise.resolve();
+      await Promise.resolve();
+      const sched = calls.filter((c) => c.path === '/api/push/schedule');
+      if (mode === 'times') expect(sched).toEqual([]);
+      else {
+        expect(sched.length).toBeGreaterThan(0);
+        for (const c of sched) expect((c.body as { endOnly?: boolean }).endOnly).toBe(true);
+      }
     });
 });
 

@@ -100,7 +100,7 @@ describe('the question on "What should Slancio plan?"', () => {
   it('Just the days: Your week stays off, nothing on the week but what the areas plan', async () => {
     await start('days');
     // Chosen on the question: kept as the person's choice (so only the end-of-day reminder comes).
-    expect(setupOf().planChosen).toBe(true);
+    expect(setupOf().planChosen).toBe('days');
     expect(areaOn('planner')).toBe(false);
     expect(labels(1)).toEqual([]);
   });
@@ -1330,8 +1330,65 @@ describe('Just the days: only the end-of-day reminder (owner, 26 Dec 20:59)', ()
     expect('endOnly' in scheduleBody()).toBe(false);
     // Choosing Just the days on Plan by (Your first week): now only the end of day.
     F.setPlanBy('days');
-    expect(setupOf().planChosen).toBe(true);
+    expect(setupOf().planChosen).toBe('days');
     expect(scheduleBody().endOnly).toBe(true);
+  });
+  it('an older plan with Your week off and a set session at a time is worked out as Days and times (re-review 6 S1)', async () => {
+    loadDocs();
+    const c = cfg(),
+      { cleanCfg } = await import('../../src/shared/model/validate.ts'),
+      { planByOf } = await import('../../src/app/lib/areas.ts'),
+      { defaultCardio } = await import('../../src/shared/model/cardio.ts'),
+      { saveCardio } = await import('../../src/shared/model/exerciseplan.ts');
+    c.settings.setup = { todo: [], planner: false, nudge: true };
+    c.schedule = Object.fromEntries(
+      Object.entries(c.schedule).map(([k, day]) => [
+        k,
+        day.map((b) => (b.kind === 'gym' || b.kind === 'study' ? { ...b, s: '', e: '', m: 60 } : b)),
+      ]),
+    );
+    expect(planByOf()).toBe('days');
+    for (const session of [
+      { fixed: [{ id: 'c1', day: 6, act: 'cycle' as const, type: 'tempo' as const, at: '10:00', mins: 60 }] },
+      {
+        extra: [{ id: 'e1', act: 'other' as const, name: 'Football', type: 'tempo' as const, days: [2], at: '19:00' }],
+      },
+    ]) {
+      const r = saveCardio(c, { ...defaultCardio('2026-12-21'), own: true, perWeek: 1, ...session }, '2026-12-21');
+      if (!r.ok) throw new Error(r.problem);
+      c.exercise = r.cfg.exercise;
+      expect(planByOf(), JSON.stringify(session)).toBe('times');
+      expect(cleanCfg(structuredClone(c)).settings.setup?.planBy).toBe('times');
+    }
+  });
+  it('only a chosen Just the days limits reminders: chose Days and times, then Your week off in Settings, keeps them all (re-review 6 S2)', async () => {
+    const A = await import('../../src/app/lib/actions.ts'),
+      { scheduleBody } = await import('../../src/app/lib/notify.ts'),
+      { planByOf } = await import('../../src/app/lib/areas.ts'),
+      { cleanSetup } = await import('../../src/shared/model/validate.ts');
+    await start('times');
+    expect(setupOf().planChosen).toBe('times');
+    A.setArea('planner', false);
+    expect(planByOf()).toBe('days');
+    expect(setupOf().planChosen).toBe('times');
+    expect('endOnly' in scheduleBody()).toBe(false);
+    expect(planSchedule('2026-12-28').some(([at, k]) => k === 'o' && at === '2026-12-28')).toBe(false);
+    // Chose Just the days: Your week on brings every reminder back, off limits them again; the choice never changes.
+    await start('days');
+    expect(setupOf().planChosen).toBe('days');
+    A.setArea('planner', true);
+    expect('endOnly' in scheduleBody()).toBe(false);
+    A.setArea('planner', false);
+    expect(scheduleBody().endOnly).toBe(true);
+    expect(setupOf().planChosen).toBe('days');
+    // Plan by on Your first week sets the choice both ways.
+    F.setPlanBy('times');
+    expect(setupOf().planChosen).toBe('times');
+    // A plan saved with the earlier "chosen" marker reads it as the mode it had then; anything else goes.
+    expect(cleanSetup({ todo: [], planBy: 'days', planChosen: true }).planChosen).toBe('days');
+    expect(cleanSetup({ todo: [], planBy: 'times', planChosen: true }).planChosen).toBe('times');
+    expect(cleanSetup({ todo: [], planChosen: true }).planChosen).toBeUndefined();
+    expect(cleanSetup({ todo: [], planBy: 'days', planChosen: 'maybe' }).planChosen).toBeUndefined();
   });
   it('saving reminders with a chosen Just the days sends the schedule at once, whatever is chosen (re-review 5)', async () => {
     const { NONE, scheduleNeeded } = await import('../../src/app/lib/notify.ts'),
@@ -1427,7 +1484,7 @@ describe('an older app’s save (format 36, re-review S1)', () => {
       planner: false,
       nudge: true,
       planBy: 'days',
-      planChosen: true,
+      planChosen: 'days',
       studyAt: '18:30',
       splitPick: 'ppl3',
     };

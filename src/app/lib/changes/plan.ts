@@ -251,12 +251,13 @@ export function setPlanner(on: boolean): void {
   });
   save('cfg');
 }
-/** Plan by as the person chose it (re-review 5): kept with the plan, so only a chosen Just the days limits reminders. */
-export function setPlanChosen(): void {
+/** Plan by as the person chose it (re-review 5, 6): kept with the plan, set only by the first run's question and Plan by,
+ *  so only a chosen Just the days limits reminders. */
+export function setPlanChosen(v: 'days' | 'times'): void {
   const s = cfg().settings,
     st = cleanSetup(s.setup);
-  if (st.planChosen) return;
-  s.setup = { ...st, planChosen: true };
+  if (st.planChosen === v) return;
+  s.setup = { ...st, planChosen: v };
   save('cfg');
 }
 /** The study time chosen with Days and times (26 Dec), kept so the Times row and later saves use it ('' clears it). */
