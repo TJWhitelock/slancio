@@ -55,27 +55,8 @@ export const FILTER_WORDS = {
   mainProtein: 'Main protein',
   goodFor: 'Good for',
   ingredients: 'Ingredients',
+  mustHave: 'Must have',
   leaveOut: 'Leave out',
-  // Cook with (owner's Counter mockup, 25 Dec): a few things you have now, picked from the kitchen's shop names.
-  cookWith: 'Cook with',
-  typeHave: 'Type what you have…',
-  noSuch: 'No ingredient called that',
-  cookFoot: 'Lists recipes using the most of these first. Nothing is saved.',
-  cookUpTo: (n: number): string => `Up to ${n} things.`,
-  alreadyPicked: 'Already picked',
-  // Typed for only what the person's diet, allergies or "Also leave out" ticks leave out.
-  notInDiet: 'Not in your diet',
-  forAllergies: 'Left out for your allergies',
-  forLeaveOut: 'Left out in Settings › Nutrition',
-  /** Past the suggestions shown: "4 more: keep typing". */
-  moreMatches: (n: number): string => `${n} more: keep typing`,
-  suggestions: (n: number): string => `${n} ${n === 1 ? 'suggestion' : 'suggestions'}`,
-  /** A basic typed: "Olive oil is always counted as in.", "Rapeseed oil and olive oil are always counted as in." */
-  basic: (...names: string[]): string => {
-    const t = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : `${names[0] ?? ''}`;
-    return `${t.charAt(0).toUpperCase()}${t.slice(1)} ${names.length > 1 ? 'are' : 'is'} always counted as in.`;
-  },
-
   typeIngredient: 'Type an ingredient',
   add: 'Add',
   upTo: (n: number): string => `Up to ${n} words.`,
@@ -84,7 +65,6 @@ export const FILTER_WORDS = {
   done: 'Done',
   sort: 'Sort',
   bestFit: 'Best fit',
-  mostOfYours: 'Most of yours first',
   quickest: 'Quickest',
   mostProtein: 'Most protein',
 } as const;
@@ -132,14 +112,7 @@ export const LIST_WORDS = {
   other: 'Something different',
   startFrom: 'Or start from',
   start: { ready30: '30 min or less', freezes: 'Freezes', fuel: 'Before training' },
-  cookStart: 'Cook with what I have',
-  /** The chip over the list: "Cook with: chickpeas, spinach +1". */
-  cookChip: (...names: string[]): string =>
-    `Cook with: ${names.slice(0, 2).join(', ')}${names.length > 2 ? ` +${names.length - 2}` : ''}`,
-  /** A row's line with Cook with on: "Uses 2 of yours · 4 more to get". */
-  uses: (n: number, more: number): string =>
-    `Uses ${n} of yours · ${more ? `${more} more to get` : 'nothing more to get'}`,
-  bestFit: (n: number, meal: Meal, sort: 'fit' | 'quick' | 'protein' | 'mine' = 'fit'): string =>
+  bestFit: (n: number, meal: Meal, sort: 'fit' | 'quick' | 'protein' = 'fit'): string =>
     `${n} ${n === 1 ? MEAL_WORDS[meal] : MEAL_PLURAL[meal]} · ${SORT_FIRST[sort]}`,
   showN: (n: number, meal: Meal): string => `Show ${n} ${n === 1 ? MEAL_WORDS[meal] : MEAL_PLURAL[meal]}`,
   showAll: (meal: Meal): string => `Show ${MEAL_PLURAL[meal]}`,
@@ -174,12 +147,7 @@ export const MEAL_PLURAL: Record<Meal, string> = {
   dinner: 'dinners',
   snack: 'snacks',
 };
-const SORT_FIRST = {
-  fit: 'best fit first',
-  quick: 'quickest first',
-  protein: 'most protein first',
-  mine: 'most of yours first',
-} as const;
+const SORT_FIRST = { fit: 'best fit first', quick: 'quickest first', protein: 'most protein first' } as const;
 const MEAL_NAME: Record<Meal, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack' };
 
 /** Protein to 0.1 g, without a trailing ".0". */

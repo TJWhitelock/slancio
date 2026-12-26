@@ -248,17 +248,15 @@ export interface Filters {
   fuel?: boolean;
   /** Any of these main proteins (tool version 15; a recipe from before has none, so never matches). */
   proteins?: Protein[];
-  /** Leave out: words in neither the name nor an ingredient's name, read by the database. */
+  /** Words each in the name or an ingredient's name (must have), or in neither (leave out): read by the database. */
+  must?: string[];
   avoid?: string[];
-  /** Cook with (25 Dec): shop names you have (cookwith.ts), up to COOK_WITH_MAX: recipes using at least one, most of
-   *  yours first. */
-  cookWith?: string[];
   /** The list's order: best fit (as ranked), quickest, or most protein for your portion. */
   sort?: Sort;
 }
 export const SORTS = ['fit', 'quick', 'protein'] as const;
 export type Sort = (typeof SORTS)[number];
-/** The most words leave out takes, and the longest. */
+/** The most words each of must have and leave out takes, and the longest. */
 export const WORDS_MAX = 5;
 export const WORD_MAX = 30;
 /** The diets the list narrows to. */
