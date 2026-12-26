@@ -53,17 +53,39 @@ function studyAt(
     { wake, bed } = wakeBed(day),
     first = wake ? toMins(wake) : 0,
     last = bed && toMins(bed) > first ? toMins(bed) : 24 * 60 - 1,
-    hits = (s: number): [number, number] | undefined => busy.find(([a, b]) => s < b && a < s + m),
-    asked = toMins(at);
-  // As chosen, when clear of the workouts and over by midnight (no block is cut short).
-  if (!hits(asked) && asked + m <= 24 * 60 - 1) return { s: at, e: hhmmOf(asked + m) };
-  let after = asked;
-  for (let h = hits(after); h; h = hits(after)) after = h[1];
-  if (after + m <= last) return { s: hhmmOf(after), e: hhmmOf(after + m) };
+    start = studySlot(toMins(at), m, first, last, (s) => busy.find(([a, b]) => s < b && a < s + m), busy.length);
+  return start == null ? null : { s: hhmmOf(start), e: hhmmOf(start + m) };
+}
+/**
+ * The start (minutes) of `m` minutes of study asked for at `asked`, given what it runs into (`hits`): as asked when
+ * clear and over by midnight; else after what it runs into, ending by `last`; else before it, from `first`; else null
+ * (no room that day). Each step past a workout moves it past one of at most `slots` workouts, so the search is capped
+ * at that many steps each way: past the cap it is no room, and it never loops (re-review 3).
+ */
+export function studySlot(
+  asked: number,
+  m: number,
+  first: number,
+  last: number,
+  hits: (s: number) => readonly [number, number] | undefined,
+  slots: number,
+): number | null {
+  if (!hits(asked) && asked + m <= 24 * 60 - 1) return asked;
+  const cap = slots + 1;
+  let after = asked,
+    n = 0;
+  for (let h = hits(after); h; h = hits(after)) {
+    if (++n > cap) return null;
+    after = h[1];
+  }
+  if (after + m <= last) return after;
   let before = (hits(asked)?.[0] ?? asked) - m;
-  for (let h = hits(before); h; h = hits(before)) before = h[0] - m;
-  if (before >= first) return { s: hhmmOf(before), e: hhmmOf(before + m) };
-  return null;
+  n = 0;
+  for (let h = hits(before); h; h = hits(before)) {
+    if (++n > cap) return null;
+    before = h[0] - m;
+  }
+  return before >= first ? before : null;
 }
 /** Set-up's own study block: a study plan's, put there by set-up. */
 export const mine = (b: Block): boolean => b.kind === 'study' && b.by === 'setup' && !!b.p;

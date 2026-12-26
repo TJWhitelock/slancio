@@ -1084,6 +1084,26 @@ describe('re-review 2: study re-placed where every plan save goes through (docs.
   });
 });
 
+describe('the slot search is bounded', () => {
+  it('every slot clashing: it stops at the cap and the study has no time (no room), never loops', async () => {
+    const { studySlot } = await import('../../src/app/lib/studyplace.ts');
+    let calls = 0;
+    // Whatever is asked, it runs into the same workout, which never lets it past.
+    const always = (): readonly [number, number] => {
+      calls++;
+      return [600, 600];
+    };
+    expect(studySlot(600, 60, 420, 1350, always, 3)).toBeNull();
+    expect(calls).toBeLessThan(20);
+    // A real day: past two back-to-back workouts, as before.
+    const busy: [number, number][] = [
+      [1080, 1140],
+      [1140, 1200],
+    ];
+    expect(studySlot(1110, 60, 420, 1350, (s) => busy.find(([a, z]) => s < z && a < s + 60), busy.length)).toBe(1200);
+  });
+});
+
 describe('the re-review’s missed mutations', () => {
   it('Your week’s own set-up moving the gym time re-places study', async () => {
     await start('times');
