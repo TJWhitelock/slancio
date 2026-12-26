@@ -1,7 +1,7 @@
 // The slim first run's pages (owner, 23 Dec: "plan first, fine-tune later"; mockups r3 to r6): Exercise as "Your
 // training" and "Your week", Nutrition as "What you eat" and "Your targets". What they don't ask comes from the rules
 // the full pages use (lib/flow.ts quickFill, quickDiet); the full pages stay as Fine-tune.
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { DN } from '../../../shared/model/dates.ts';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/meals.ts';
 import type { Activity } from '../../../shared/model/cardio.ts';
@@ -16,11 +16,11 @@ import { cfg } from '../../lib/docs.ts';
 import { ageNow } from '../../lib/born.ts';
 import { OLDER } from '../../../shared/model/trainer.ts';
 import { DayChips } from '../../components/DayChips.tsx';
-import { OptionList, RadioGrid, RowBtn } from '../../components/ui.tsx';
+import { OptionList, RadioGrid } from '../../components/ui.tsx';
 import { TickListField } from '../../components/pickers.tsx';
 import { CalcResult } from '../../components/CalcParts.tsx';
 import { Minus, Plus } from '../../components/icons.tsx';
-import { AimPage, LEVELS } from './ExerciseStep.tsx';
+import { AimPage, LEVELS, OwnCardioList } from './ExerciseStep.tsx';
 import { BodyUnits } from './DietStep.tsx';
 import { dietLabel, DIET_ORDER, Grp, Seg } from './parts.tsx';
 
@@ -146,14 +146,15 @@ export function quickLine(d: F.ExDraft): string {
  *  a week at most, cardio you like, and set sessions (Yes adds them on the next page). */
 export function QuickWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   const id = useId(),
-    avail = d.avail ?? [],
     // No more than a split offers for the experience (3 for a new lifter).
     top = F.quickMax(d),
     most = Math.min(d.most ?? F.QUICK_MOST, top),
-    sets = F.sessionsIn(d),
     acts = d.cardioActs ?? [],
     more = d.cardioMore ?? [],
-    line = quickLine(d);
+    line = quickLine(d),
+    // The day tapped that didn't go off; its line shows only while a set session still holds it (re-review).
+    [held, setHeld] = useState<number | null>(null),
+    heldMsg = held == null ? null : ((r) => ('msg' in r ? r.msg : null))(F.toggleQuickDay(d, held));
   return (
     <>
       <div className="f" data-q="avail">
@@ -163,11 +164,18 @@ export function QuickWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         <DayChips
           label="Days you could train"
           labelledBy={`${id}d`}
-          value={avail}
-          onTap={(day, on) => set({ ...d, avail: on ? avail.filter((x) => x !== day) : [...avail, day] })}
+          value={F.quickDaysOn(d)}
+          onTap={(day) => {
+            const r = F.toggleQuickDay(d, day);
+            if ('msg' in r) setHeld(day);
+            else {
+              setHeld(null);
+              set(r.d);
+            }
+          }}
         />
         <small className="fhint" role="status">
-          {line || 'Slancio picks your lifting and cardio days from these.'}
+          {heldMsg ?? (line || 'Slancio picks your lifting and cardio days from these.')}
         </small>
       </div>
       <Stepper
@@ -194,8 +202,9 @@ export function QuickWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
                 aria-pressed={on}
                 onClick={() =>
                   set(
+                    // Classes ticked answers Yes below (the question says "classes on set days").
                     x.v === 'class'
-                      ? { ...d, cardioMore: F.MORE_ACTS.filter((m) => (m === 'class' ? !on : more.includes(m))) }
+                      ? F.likeClass(d, !on)
                       : {
                           ...d,
                           cardioActs: on ? acts.filter((a) => a !== x.v) : [...acts, x.v as Activity],
@@ -215,29 +224,20 @@ export function QuickWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         <span className="flab" id={`${id}s`}>
           Matches, team training or classes on set days?
         </span>
-        {sets ? (
-          // Sessions added: they are listed (and changed) on the next page, as the full pages do; no Yes or No here.
-          <div className="list group">
-            <RowBtn
-              title={`${sets} set ${sets === 1 ? 'session' : 'sessions'}`}
-              value="Change"
-              chevron
-              onClick={() => F.goPage('exercise', 'cardio-set')}
-            />
-          </div>
-        ) : (
-          <RadioGrid
-            label="Matches, team training or classes on set days?"
-            className="seg tap"
-            items={[
-              { v: 'no' as const, l: 'No' },
-              { v: 'yes' as const, l: 'Yes, add them' },
-            ]}
-            value={d.cardioSet ?? 'no'}
-            onPick={(v) => set({ ...d, cardioSet: v })}
-          />
-        )}
+        <RadioGrid
+          label="Matches, team training or classes on set days?"
+          className="seg tap"
+          items={[
+            { v: 'no' as const, l: 'No' },
+            { v: 'yes' as const, l: 'Yes, add them' },
+          ]}
+          value={d.cardioSet ?? 'no'}
+          onPick={(v) => set(F.setAnswer(d, v))}
+        />
       </div>
+      {/* Yes: the sessions on this page (owner, 25 Dec, the Recommended mockup), each with ×, and "+ Add a session"
+          opening the session sheet over it. No hides them (and unticks Classes); they're kept for Yes again. */}
+      {F.quickSets(d) ? <OwnCardioList d={d} set={set} /> : null}
     </>
   );
 }
@@ -392,7 +392,7 @@ export function QuickTargets({ d, set }: { d: F.DietDraft; set: SetDiet }): Reac
         )}
         <div data-q="aim">
           <Seg
-            label="Aim"
+            label="Your weight"
             wrap
             items={aimsFor(held, d).map((v) => ({ v, l: AIM[v].l }))}
             value={d.aim === 'lose' && noLossFor(held, d) ? null : d.aim}

@@ -46,7 +46,7 @@ export function recalcOffer(t: string): (Used & { kg: number }) | null {
   const age = ageFrom(s.born, t);
   if (age < 18) return null;
   // No loss target (noloss.ts: under 18, or BMI under 18.5 with this weight): nothing under 1,400 / 1,900, and no
-  // Lose fat, as in the calculator.
+  // Lose, as in the calculator.
   const body = { ...bodyOf(k, s.sex, kg), age, lifts: liftsNow(), hold: noLossNow(t), moderate: moderateOn() },
     r = suggestTargets(body);
   if (!r) return null;

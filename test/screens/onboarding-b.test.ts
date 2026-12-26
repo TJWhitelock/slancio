@@ -20,7 +20,8 @@ const load = async (file: string): Promise<Mod> =>
 const el = (file: string, name: string, p: Record<string, unknown>) =>
   createElement(M[file]?.[name] as FunctionComponent<Record<string, unknown>>, p);
 beforeAll(async () => {
-  for (const f of ['views/setup/Flow.tsx', 'components/sheets/cardio.tsx']) M[f] = await load(f);
+  for (const f of ['views/setup/Flow.tsx', 'components/sheets/cardio.tsx', 'views/onboarding/fields.tsx'])
+    M[f] = await load(f);
 });
 const src = (p: string): string => readFileSync(fileURLToPath(new URL(`../../src/${p}`, import.meta.url)), 'utf8');
 const ALL = { exercise: true, study: true, diet: true, planner: true };
@@ -386,6 +387,30 @@ describe('8: Nutrition, and the calculator as pages', () => {
     expect(h).toMatch(/aria-haspopup="dialog">Choose/);
     expect(h).not.toContain('class="seg');
     expect(h).not.toContain('weigh in');
+  });
+  // The nutrition aim as "Your weight" (owner, 25 Dec): Lose, Keep steady, Gain; never the gym's "Build muscle".
+  it('the words about this question say "your weight aim": the welcome, About you, the protein help and privacy', () => {
+    expect(src('app/views/onboarding/welcome.tsx')).toContain("s: 'Calories and protein from your weight aim',");
+    expect(src('app/views/onboarding/about.tsx')).toContain(
+      "'Calories and protein from your weight aim, with recipes'",
+    );
+    expect(src('app/views/onboarding/fields.tsx')).toContain('Protein is set by your weight aim and whether you lift');
+    expect(src('app/views/settings/privacy.tsx')).toContain('and your weight aim and pace');
+  });
+  it('the older calculator: Your weight is a group of its own, apart from the Weight (kg) box', () => {
+    F.flowView();
+    const h = renderToStaticMarkup(el('views/onboarding/fields.tsx', 'Suggest', { onUse: () => undefined }));
+    const aim = h.match(/<div class="calcaim"[\s\S]*?<\/div><\/div>/)?.[0] ?? '';
+    expect(aim).toContain('Your weight');
+    expect(aim).not.toContain('Weight (kg)');
+    expect(h).toContain('Weight (kg)');
+  });
+  it('the calculator’s weight page: Your weight, with Lose, Keep steady and Gain, never Build muscle', () => {
+    F.flowView();
+    const h = at('diet', 'calc-aim', calc({ aim: null }));
+    expect(h).toMatch(/<h2 id="fl-q"[^>]*>Your weight<\/h2>/);
+    for (const l of ['Lose', 'Keep steady', 'Gain']) expect(h).toMatch(new RegExp(`role="radio"[^>]*>${l}<`));
+    for (const old of ['Build muscle', 'Lose fat', 'Hold steady', 'Your aim']) expect(h).not.toContain(old);
   });
   it('the calculator’s pages: your height and weight, your targets with Yes or No and the weigh-ins', () => {
     F.flowView();

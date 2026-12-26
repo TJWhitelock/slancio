@@ -257,7 +257,7 @@ describe('Nutrition', () => {
       weigh: 'daily' as const,
       keep: false,
     };
-    expect(F.dietProblem(d)).toBe('Choose your aim');
+    expect(F.dietProblem(d)).toBe('Choose Lose, Keep steady or Gain');
     const r = suggestTargets({
       sex: 'female',
       age: 30,

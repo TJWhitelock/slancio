@@ -19,7 +19,7 @@ const AREAS: { cls: string; icon: ReactNode; b: string; s: string }[] = [
     cls: 's-eat',
     icon: <Utensils />,
     b: 'Meals and targets worked out for you',
-    s: 'Calories and protein from your aim',
+    s: 'Calories and protein from your weight aim',
   },
   { cls: 's-study', icon: <Book />, b: 'Study fitted round your week', s: 'Blocks, exams and a pace you can keep' },
 ];

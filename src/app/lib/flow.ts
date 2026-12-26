@@ -926,16 +926,30 @@ function storedDrafts(): Drafts {
   try {
     const o = JSON.parse(lsGet(SETUP_DRAFT) ?? 'null') as unknown;
     if (!o || typeof o !== 'object' || Array.isArray(o) || (o as { v?: unknown }).v !== 1) return {};
-    const { v: _v, at, ...rest } = o as Record<string, unknown>;
+    const { v: _v, at, sets, ...rest } = o as Record<string, unknown>;
     const now = Date.now();
     if (typeof at !== 'number' || !Number.isFinite(at) || at > now + 864e5 || now - at > DRAFT_DAYS * 864e5) {
       lsDel(SETUP_DRAFT);
       return {};
     }
+    // Written before Your week listed its sessions: its Exercise answers mended (fromOldBuild).
+    if (sets !== 1 && rest.exercise && kind(rest.exercise) === 'object')
+      rest.exercise = fromOldBuild(rest.exercise as Record<string, unknown>);
     return Object.fromEntries(Object.entries(rest).filter(([k]) => (FLOW as readonly string[]).includes(k))) as Drafts;
   } catch {
     return {};
   }
+}
+/** A draft kept by the build before Your week listed its sessions (re-review, 25 Dec; drafts written since carry
+ *  `sets: 1`): sessions added with the answer unset (the old page after Your week), or a class added with No, open with
+ *  Yes, so nothing added is dropped. A No chosen with other sessions stays No, and a No chosen on this build (whose
+ *  sessions are kept for Yes) is never changed. On the stored answers, so a draft written back stays mended. */
+function fromOldBuild(o: Record<string, unknown>): Record<string, unknown> {
+  const list = Array.isArray(o.cardioList) ? (o.cardioList as unknown[]) : [],
+    extra = Array.isArray(o.cardioExtra) ? o.cardioExtra : [],
+    unset = o.cardioSet == null && list.length + extra.length > 0,
+    classNo = o.cardioSet === 'no' && list.some((x) => (x as { act?: unknown } | null)?.act === 'class');
+  return unset || classNo ? { ...o, cardioSet: 'yes' } : o;
 }
 /** One of a set of values, else null (unanswered). */
 const oneOf = <T>(v: unknown, xs: readonly T[]): T | null => (xs.includes(v as T) ? (v as T) : null);
@@ -1123,7 +1137,8 @@ function storedDraft(k: SetupArea): AnyDraft | null {
 /** Writes the phone's drafts, or takes the key away when none is left. */
 function storeDrafts(all: Drafts): void {
   if (!Object.keys(all).length) lsDel(SETUP_DRAFT);
-  else lsPut(SETUP_DRAFT, JSON.stringify({ v: 1, at: Date.now(), ...all }));
+  // `sets: 1`: written since Your week lists its sessions (storedDrafts mends older ones); older builds ignore it.
+  else lsPut(SETUP_DRAFT, JSON.stringify({ v: 1, at: Date.now(), sets: 1, ...all }));
 }
 /** An area saved or dropped: its kept draft goes. */
 function dropStored(k: SetupArea): void {
@@ -1375,16 +1390,52 @@ export type QuickExPage = 'ex-training' | 'ex-week';
 export function quickExGaps(page: QuickExPage, d: ExDraft): Gap[] {
   if (page === 'ex-training')
     return [...gymGaps('gym-where', d, false), ...gymGaps('gym-level', d, false), ...gymGaps('gym-aim', d, false)];
-  const days = d.avail?.length
+  // A set session's day counts as a day chosen (re-review: its chip shows on).
+  const days = quickDaysOn(d).length
     ? []
     : [{ q: 'avail', label: 'Days you could train', problem: 'Choose the days you could train' }];
   // Run liked: the running question, inline under the chips, with the full pages' own gaps (and its follow-up).
-  return [...days, ...(d.cardioActs?.includes('run') ? cardioGaps('cardio-run', d) : [])];
+  return [...days, ...(d.cardioActs?.includes('run') ? cardioGaps('cardio-run', d) : []), ...quickSetGaps(d)];
 }
-/** Set sessions are added on the full flow's page after "Your week": answered Yes, or Classes liked (a class is always
- *  a set session). */
-export const quickSetPage = (d: ExDraft): boolean =>
-  d.cardioSet === 'yes' || !!d.cardioMore?.includes('class') || sessionsIn(d) > 0;
+/** Set sessions on Your week (owner, 25 Dec: listed on the same page, no page after it): answered Yes. With No the
+ *  sessions added before are kept, but not used. */
+export const quickSets = (d: ExDraft): boolean => d.cardioSet === 'yes';
+/** Classes ticked under "Cardio you like": a class is on set days, so the answer is Yes (no class is added by itself).
+ *  Unticked, the answer stays as it is. */
+export function likeClass(d: ExDraft, on: boolean): ExDraft {
+  const more = (d.cardioMore ?? []).filter((m) => m !== 'class');
+  return on ? { ...d, cardioMore: [...more, 'class'], cardioSet: 'yes' } : { ...d, cardioMore: more };
+}
+/** "Matches, team training or classes on set days?": No unticks Classes too (the sessions are kept for Yes again). */
+export function setAnswer(d: ExDraft, v: 'yes' | 'no'): ExDraft {
+  return v === 'no'
+    ? { ...d, cardioSet: 'no', cardioMore: (d.cardioMore ?? []).filter((m) => m !== 'class') }
+    : { ...d, cardioSet: 'yes' };
+}
+/** Yes with none added: add one or choose No; Classes liked: add the class. */
+function quickSetGaps(d: ExDraft): Gap[] {
+  if (!quickSets(d)) return [];
+  const label = 'Your set sessions';
+  if (d.cardioSet === 'yes' && !sessionsIn(d))
+    return [{ q: 'cardio-add', label, problem: 'Add a session, or choose No.' }];
+  // Both at "+ Add a session" / "+ Add another", not the first row.
+  return d.cardioMore?.includes('class') && !hasMore(d, 'class')
+    ? [{ q: 'cardio-add', label, problem: ADD_YOUR.class }]
+    : [];
+}
+/** The set sessions' days, which stay training days while the sessions are used. */
+const heldDays = (d: ExDraft): CardioSession[] => (quickSets(d) ? (d.cardioList ?? []).filter((x) => !x.any) : []);
+/** "Days you could train" on Your week, with a set session's day always on. */
+export const quickDaysOn = (d: ExDraft): number[] =>
+  [...new Set([...(d.avail ?? []), ...heldDays(d).map((x) => x.day)])].sort((a, b) => a - b);
+/** A tap on a "Days you could train" chip: the day off or on, or why not (a set session's day stays on, as the full
+ *  pages' "Days you can train" say it). */
+export function toggleQuickDay(d: ExDraft, day: number): { d: ExDraft } | { msg: string } {
+  const held = heldDays(d).find((x) => x.day === day);
+  if (held) return { msg: `${dayFull(day)} stays on: your ${sessionName(held).toLowerCase()}.` };
+  const avail = d.avail ?? [];
+  return { d: { ...d, avail: avail.includes(day) ? avail.filter((x) => x !== day) : [...avail, day] } };
+}
 /**
  * The full answers a slim first run's Exercise stands for, from the rules the full pages use: the gym, its kit as
  * unanswered (a mix at a gym; Nothing at home, so bodyweight until set), workouts a week from "at most" and the days
@@ -1401,8 +1452,13 @@ export function quickMax(d: Pick<ExDraft, 'level'>): number {
   for (let n = 1; n <= 6; n++) if (SPLITS[splitForDays(n, lvl)].days === n) m = n;
   return m;
 }
-export function quickFill(d: ExDraft): ExDraft {
-  const avail = [...new Set(d.avail ?? [])].sort((a, b) => a - b),
+export function quickFill(d0: ExDraft): ExDraft {
+  // Set sessions only with Yes; with No the ones kept from before are left out, and so is a class liked.
+  const d: ExDraft = quickSets(d0)
+      ? d0
+      : { ...d0, cardioList: [], cardioExtra: [], cardioMore: (d0.cardioMore ?? []).filter((m) => m !== 'class') },
+    // The days on: those tapped and the set sessions' days (re-review 2: however they came on, the same workouts).
+    avail = quickDaysOn(d),
     lifts0 = Math.max(1, Math.min(6, d.most ?? QUICK_MOST, avail.length || 1, quickMax(d))),
     sports = (d.cardioActs ?? []).filter(isSport),
     more = d.cardioMore ?? [],
@@ -1443,6 +1499,8 @@ export function quickFill(d: ExDraft): ExDraft {
   return {
     ...withSplit,
     gymDays: gymDays.length === lifts ? gymDays : null,
+    // A set session's day stays a training day.
+    avail,
     ...(sports.length
       ? {
           // No day left: cardio shares the lifting days, so the day left with nothing stays free.
@@ -2081,14 +2139,14 @@ export function calcResult(d: DietDraft): Suggested | null {
     aim: d.aim,
     pace: d.pace ?? null,
     lifts: liftsNow(),
-    // No "Lose fat" under 18 or under BMI 18.5 (noloss.ts).
+    // No "Lose" under 18 or under BMI 18.5 (noloss.ts).
     hold: noLossNow(),
     // Moderate protein (Meal preferences, 21 Dec): protein at 0.8 g per kg.
     moderate: moderateOn(),
   });
 }
 /** Nutrition's pages (onboarding redesign, 20 Dec; Fable's review S6, S7): the main page, then for "Work them out"
- *  the calculator as three pages (your height and weight, your day, your aim) and your targets. */
+ *  the calculator as three pages (your height and weight, your day, your weight) and your targets. */
 export type DietPage = 'diet-main' | 'calc-body' | 'calc-day' | 'calc-aim' | 'calc-result';
 /** The calculator is asked: Track macros, worked out. */
 export const calcAsked = (d: DietDraft): boolean => d.food === 'mfp' && d.targets === 'calc';
@@ -2133,7 +2191,12 @@ export function dietGaps(page: DietPage, d: DietDraft): Gap[] {
     if (d.sessions == null) add('sessions', 'Exercise sessions a week', 'Choose your exercise sessions a week');
   }
   if (page === 'calc-aim') {
-    if (!d.aim || (d.aim === 'lose' && noLossFor(noLossNow(), d))) add('aim', 'Your aim', 'Choose your aim');
+    if (!d.aim || (d.aim === 'lose' && noLossFor(noLossNow(), d)))
+      add(
+        'aim',
+        'Your weight',
+        noLossFor(noLossNow(), d) ? 'Choose Keep steady or Gain' : 'Choose Lose, Keep steady or Gain',
+      );
     else if (!(d.pace && pacesFor(d.aim).includes(d.pace)) && pacesFor(d.aim).length)
       add('pace', 'How fast?', 'Choose how fast');
   }

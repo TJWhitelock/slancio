@@ -468,7 +468,7 @@ export const DEFAULTS: Record<string, PageDo> = {
     await radio(page, 'Your day, mostly', 'On my feet');
     await exerciseSessions(page, '1–2');
   },
-  'calc-aim': async (page) => radio(page, 'Your aim', 'Hold steady'),
+  'calc-aim': async (page) => radio(page, 'Your weight', 'Keep steady'),
   'calc-result': async (page) => {
     await radio(page, 'Keep your height and weight so Slancio can update your targets as your weight changes?', 'No');
     const how = page.getByRole('radiogroup', { name: 'How often you weigh in' });
@@ -476,7 +476,7 @@ export const DEFAULTS: Record<string, PageDo> = {
   },
   study: async (page) => addSubject(page, 'Study', 'Week', 5, 0),
   // The slim first run (23 Dec): the gym, Some, General fitness; Monday, Wednesday and Friday, 3 at most, no cardio;
-  // no diet restriction or allergies; 170 cm, 70 kg, on my feet, hold steady.
+  // no diet restriction or allergies; 170 cm, 70 kg, on my feet, keep steady.
   'ex-training': async (page, a) => {
     await radio(page, 'Where', String(a['ex-where'] ?? 'Gym'));
     await pickOption(page, 'Lifting so far', String(a['ex-level'] ?? 'Some'));
@@ -499,7 +499,7 @@ export const DEFAULTS: Record<string, PageDo> = {
     await radio(page, 'Day to day', 'On my feet');
     const ask = page.getByRole('radiogroup', { name: 'Exercise sessions a week' });
     if (await ask.isVisible()) await ask.getByRole('radio', { name: '1–2', exact: true }).click();
-    await radio(page, 'Aim', 'Hold steady');
+    await radio(page, 'Your weight', 'Keep steady');
   },
   week: async (page) => {
     await pickTime(page, 'Wake up', '07:00');

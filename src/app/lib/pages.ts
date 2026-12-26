@@ -72,7 +72,7 @@ const calc = (key: F.DietPage, q?: string): Page<F.DietDraft> => ({
 /** Each area's pages, in order. */
 const PAGES0: Registry = {
   exercise: [
-    // The slim first run (owner, 23 Dec): two pages, then the set sessions' page when they are wanted.
+    // The slim first run (owner, 23 Dec): two pages, the set sessions listed on the second (25 Dec).
     {
       key: 'ex-training',
       sub: 'Exercise',
@@ -171,7 +171,7 @@ const PAGES0: Registry = {
     { key: 'diet-main', sub: 'Nutrition', kind: 'form', when: always, gaps: (d) => F.dietGaps('diet-main', d) },
     calc('calc-body', 'Your height and weight'),
     calc('calc-day', 'Your day, mostly'),
-    { ...calc('calc-aim', 'Your aim'), next: 'See my targets' },
+    { ...calc('calc-aim', 'Your weight'), next: 'See my targets' },
     // The result card is titled "Your targets": no question of its own.
     { ...calc('calc-result'), sub: 'Your targets' },
   ],
@@ -181,15 +181,9 @@ const PAGES0: Registry = {
 /** The slim first run's own pages, and the pages both runs show (Study's one page). */
 const QUICK_ONLY = new Set(['ex-training', 'ex-week', 'food-what', 'food-targets']),
   BOTH = new Set(['study']);
-/** Each full page left out of the slim first run, but the set sessions' page, which it shows after "Your week" when
- *  set sessions are wanted. */
+/** Each full page left out of the slim first run (its set sessions are listed on Your week itself, owner, 25 Dec). */
 function withModes(r: Registry): Registry {
-  const mode = <D>(p: Page<D>): Page<D> =>
-    QUICK_ONLY.has(p.key) || BOTH.has(p.key)
-      ? p
-      : p.key === 'cardio-set'
-        ? { ...p, when: (d, x) => (x.quick ? F.quickSetPage(d as F.ExDraft) : p.when(d, x)) }
-        : full(p);
+  const mode = <D>(p: Page<D>): Page<D> => (QUICK_ONLY.has(p.key) || BOTH.has(p.key) ? p : full(p));
   return {
     exercise: r.exercise.map(mode),
     diet: r.diet.map(mode),

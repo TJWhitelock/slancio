@@ -181,7 +181,7 @@ function GymPage({ page, d, set, advance }: { page: F.GymPage; d: F.ExDraft; set
     );
   if (page === 'gym-split')
     return (
-      <div data-q="split">
+      <div className="sppage" data-q="split">
         <SplitPage
           a={F.trainerOf(d)}
           options={F.splitChoices(d)}
@@ -434,8 +434,7 @@ function CardioSet({ d, set, advance }: { d: F.ExDraft; set: Set; advance: Set }
   return (
     <>
       <p className="m0 muted qlead">A club night, a class, parkrun, five-a-side.</p>
-      {/* The slim first run asked it on Your week already (Yes brought this page): only the list here. */}
-      {n || d.cardioMore?.length || F.quickNow() ? null : (
+      {n || d.cardioMore?.length ? null : (
         <div data-q="cardio-set">
           <OptionList
             items={[
@@ -765,7 +764,7 @@ function useSessionSheet(
  * opens the session sheet, with remove, and "Add a session". Up to seven, and up to ten walks and Others besides (C8:
  * on several days or every day, outside the seven). `addNow` opens the sheet for a new one each time it goes up.
  */
-function OwnCardioList({
+export function OwnCardioList({
   d,
   set,
   notes = {},
@@ -826,6 +825,7 @@ function OwnCardioList({
           type="button"
           className="row rowb subjadd"
           aria-haspopup="dialog"
+          data-q="cardio-add"
           onClick={() => sheet.open(list.length < 7 ? 'f' : 'x', list.length < 7 ? list.length : extra.length)}
         >
           <span className="lbl">

@@ -52,8 +52,8 @@ export function Privacy(): ReactNode {
             ? 'the dates you took photos (not the photos), and blood results with any notes'
             : 'and the dates you took photos (not the photos)'}
           . If you keep the calorie calculator’s answers: your height, weight when worked out, your day and exercise
-          sessions, and your aim and pace, so your targets can be worked out again. Turn “Keep these answers” off and
-          they’re not kept.
+          sessions, and your weight aim and pace, so your targets can be worked out again. Turn “Keep these answers” off
+          and they’re not kept.
         </small>
         <h2>My physio’s exercises, if you add them</h2>
         <small>

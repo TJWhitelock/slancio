@@ -179,7 +179,12 @@ function WeekDay({ date }: { date: string }): ReactNode {
 /** A Change row on Your first week: what is planned, and the Fine-tune page that changes it. */
 function ChangeRow({ what, line, open }: { what: string; line: string; open: () => void }): ReactNode {
   return (
-    <button type="button" className="row rowb" aria-label={`Change ${what.toLowerCase()}. ${line}`} onClick={open}>
+    <button
+      type="button"
+      className="row rowb chgrow"
+      aria-label={`Change ${what.toLowerCase()}. ${line}`}
+      onClick={open}
+    >
       <span className="lbl">
         <span className="what">{what}</span>
         {line ? <small>{line}</small> : null}

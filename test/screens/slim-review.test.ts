@@ -11,6 +11,7 @@ import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { placeInDays, splitLegs } from '../../src/shared/model/gymdays.ts';
 import { SPLITS, type SplitKey } from '../../src/shared/model/splits.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
+import { SETUP_DRAFT } from '../../src/app/lib/storage.ts';
 
 const ALL = { exercise: true, study: false, diet: true, planner: false };
 const run = (o: Partial<FirstRun> = {}): FirstRun => ({
@@ -237,30 +238,230 @@ describe('the pages as drawn', () => {
     expect(h).toMatch(/<output class="num" aria-live="polite">3<\/output>/);
     expect(h).toMatch(/aria-label="More, gym workouts a week, at most" disabled=""/);
   });
-  it('Your week with set sessions added: their count and Change, no Yes or No', async () => {
+  // "Yes, add them" lists the sessions on the same page (owner, 25 Dec, the Recommended mockup): no page after it.
+  const spin = { id: 's1', day: 2, act: 'class' as const, type: 'easy' as const, cls: 'spin' as const };
+  it('Your week with Yes: the question stays, the sessions are listed under it, with + Add another', async () => {
     await slim();
     F.flowView();
-    F.keepDraft(
-      'exercise',
-      training({
-        avail: [1, 3, 5],
-        cardioSet: 'yes',
-        cardioList: [{ id: 's1', day: 2, act: 'class', type: 'easy', cls: 'spin' }],
-      }),
-    );
+    F.keepDraft('exercise', training({ avail: [1, 3, 5], cardioSet: 'yes', cardioList: [spin] }));
     F.goPage('exercise', 'ex-week');
     const h = await draw('exercise');
-    expect(h).toContain('1 set session');
-    expect(h).not.toMatch(/role="radiogroup" aria-label="Matches, team training or classes on set days\?"/);
+    expect(h).toMatch(/role="radiogroup" aria-label="Matches, team training or classes on set days\?"/);
+    expect(h).toContain('data-q="cardio-list"');
+    expect(h).toContain('+ Add another');
+    expect(h).toMatch(/aria-label="Remove [^"]+"/);
+    expect(h).not.toContain('1 set session');
   });
-  it('the set sessions’ page in the slim run: the list, not the question again', async () => {
+  it('Your week with Yes and none added: + Add a session, and Next says to add one or choose No', async () => {
     await slim();
     F.flowView();
-    F.keepDraft('exercise', training({ avail: [1, 3, 5], cardioSet: 'yes' }));
-    F.goPage('exercise', 'cardio-set');
+    const d = training({ avail: [1, 3, 5], cardioSet: 'yes' });
+    F.keepDraft('exercise', d);
+    F.goPage('exercise', 'ex-week');
+    expect(await draw('exercise')).toContain('+ Add a session');
+    expect(F.quickExGaps('ex-week', d)).toEqual([
+      { q: 'cardio-add', label: 'Your set sessions', problem: 'Add a session, or choose No.' },
+    ]);
+    expect(F.quickExGaps('ex-week', { ...d, cardioList: [spin] })).toEqual([]);
+  });
+  it('Your week with No: no list, the sessions kept but not used; Yes uses them again', async () => {
+    await slim();
+    F.flowView();
+    const no = training({ avail: [1, 3, 5], cardioSet: 'no', cardioList: [spin] });
+    F.keepDraft('exercise', no);
+    F.goPage('exercise', 'ex-week');
+    expect(await draw('exercise')).not.toContain('data-q="cardio-list"');
+    expect(F.quickExGaps('ex-week', no)).toEqual([]);
+    expect(F.quickFill(no).cardioList ?? []).toEqual([]);
+    expect(F.quickFill(no).cardio).toBe('no');
+    const yes = F.quickFill({ ...no, cardioSet: 'yes' });
+    expect(yes.cardioList?.map((x) => x.id)).toEqual(['s1']);
+    expect(yes.cardio).toBe('yes');
+  });
+  // Classes and the Yes/No answer agree (owner, 25 Dec): the question itself says "classes on set days".
+  it('ticking Classes answers Yes and adds no class; unticking leaves the answer; No unticks Classes and keeps sessions', async () => {
+    await slim();
+    const d = training({ avail: [1, 3, 5], cardioSet: 'no' }),
+      on = F.likeClass(d, true);
+    expect(on.cardioSet).toBe('yes');
+    expect(on.cardioMore).toEqual(['class']);
+    expect(F.sessionsIn(on)).toBe(0);
+    // Unticked: the answer stays Yes.
+    expect(F.likeClass(on, false)).toEqual({ ...on, cardioMore: [] });
+    // No with Classes ticked: Classes unticked, the list hidden, the sessions kept for Yes again.
+    const added = { ...on, cardioList: [spin] },
+      no = F.setAnswer(added, 'no');
+    expect(no).toEqual({ ...added, cardioSet: 'no', cardioMore: [] });
+    expect(F.quickSets(no)).toBe(false);
+    expect(F.quickFill(no).cardioList ?? []).toEqual([]);
+    const yes = F.setAnswer(no, 'yes');
+    expect(yes.cardioSet).toBe('yes');
+    expect(F.quickFill(yes).cardioList?.map((x) => x.id)).toEqual(['s1']);
+  });
+  it('Classes liked with No (kept from before): no list, no class asked for, and no class in the plan', async () => {
+    await slim();
+    F.flowView();
+    const d = training({ avail: [1, 3, 5], cardioSet: 'no', cardioMore: ['class'], cardioList: [spin] });
+    F.keepDraft('exercise', d);
+    F.goPage('exercise', 'ex-week');
+    expect(await draw('exercise')).not.toContain('data-q="cardio-list"');
+    expect(F.quickExGaps('ex-week', d)).toEqual([]);
+    expect(F.quickFill(d).cardioMore ?? []).toEqual([]);
+    expect(F.quickFill(d).cardio).toBe('no');
+  });
+  // Re-review (25 Dec): a draft kept on the phone by the build before, as it saved it.
+  const keptByOldBuild = (o: Partial<F.ExDraft>) =>
+    localStorage.setItem(
+      SETUP_DRAFT,
+      JSON.stringify({ v: 1, at: Date.now(), exercise: { ...training({ avail: [1, 3, 5] }), ...o } }),
+    );
+  const reopen = () => {
+    F._resetFlowForTest(); // the app closed and opened again
+    F.startQuick();
+    return F.draftOf('exercise');
+  };
+  // A class as the old sheet added it (ids c1, c2…).
+  const oldClass = { ...spin, id: 'c1' };
+  it('a class added on the old page after Your week (answer unset) opens with Yes, the class listed and planned', async () => {
+    await slim();
+    keptByOldBuild({ cardioMore: ['class'], cardioList: [oldClass], cardioSet: null });
+    const d = reopen();
+    expect(d.cardioSet).toBe('yes');
+    expect(d.cardioList?.map((x) => x.id)).toEqual(['c1']);
+    expect(F.quickFill(d).cardioList?.map((x) => x.id)).toEqual(['c1']);
+    F.flowView();
+    F.goPage('exercise', 'ex-week');
     const h = await draw('exercise');
-    expect(h).toContain('data-page="cardio-set"');
-    expect(h).not.toContain('data-q="cardio-set"');
+    expect(h).toMatch(/role="radio" aria-checked="true"[^>]*>Yes, add them</);
+    expect(h).toContain('Spin class');
+  });
+  it('Classes ticked with a class added and No (the old page could leave it): opens with Yes', async () => {
+    await slim();
+    keptByOldBuild({ cardioMore: ['class'], cardioList: [oldClass], cardioSet: 'no' });
+    expect(reopen().cardioSet).toBe('yes');
+  });
+  it('a No chosen with other sessions, and an unset answer with none, open as they were', async () => {
+    await slim();
+    keptByOldBuild({ cardioList: [{ ...oldClass, act: 'swim', cls: undefined }], cardioSet: 'no' });
+    expect(reopen().cardioSet).toBe('no');
+    keptByOldBuild({ cardioSet: null });
+    expect(reopen().cardioSet).toBeNull();
+  });
+  it('No tapped, a class added, then Classes unticked (an old draft): opens with Yes', async () => {
+    await slim();
+    keptByOldBuild({ cardioMore: [], cardioList: [oldClass], cardioSet: 'no' });
+    expect(reopen().cardioSet).toBe('yes');
+  });
+  it('a No chosen on this build with a class kept opens as No (only old drafts are mended)', async () => {
+    await slim();
+    F.keepDraft('exercise', training({ avail: [1, 3, 5], cardioSet: 'no', cardioList: [oldClass] }));
+    expect(JSON.parse(localStorage.getItem(SETUP_DRAFT) ?? '{}').sets).toBe(1);
+    const d = reopen();
+    expect(d.cardioSet).toBe('no');
+    expect(d.cardioList?.map((x) => x.id)).toEqual(['c1']);
+  });
+  it('an old draft mended stays mended when another area is kept on this build', async () => {
+    await slim();
+    keptByOldBuild({ cardioMore: ['class'], cardioList: [oldClass], cardioSet: null });
+    F._resetFlowForTest();
+    F.startQuick();
+    F.keepDraft('diet', food());
+    expect(reopen().cardioSet).toBe('yes');
+  });
+  // Re-review 2: the workouts follow the days on, however they came on.
+  it('sessions then another day tapped, or the days tapped then the sessions: the same workouts', async () => {
+    await slim();
+    const tap = (d: F.ExDraft, days: number[]) =>
+      days.reduce((x, day) => {
+        const r = F.toggleQuickDay(x, day);
+        if ('msg' in r) throw new Error(r.msg);
+        return r.d;
+      }, d);
+    const sess = (days: number[]) => days.map((day, i) => ({ ...oldClass, id: `c${i + 1}`, day }));
+    for (const [sessDays, more] of [
+      [[1, 3, 5], [0]],
+      [[2], [4]],
+    ] as const) {
+      const first = tap(training({ avail: [], cardioSet: 'yes', cardioList: sess([...sessDays]) }), [...more]),
+        then = {
+          ...tap(training({ avail: [], cardioSet: 'yes' }), [...sessDays, ...more]),
+          cardioList: sess([...sessDays]),
+        },
+        a = F.quickFill(first),
+        b = F.quickFill(then);
+      expect(a.lifts, `${sessDays} then ${more}`).toBe(b.lifts);
+      expect(a.gymDays, `${sessDays} then ${more}`).toEqual(b.gymDays);
+    }
+    // Three sessions and Sunday tapped: more than one workout.
+    expect(F.quickFill(tap(training({ avail: [], cardioSet: 'yes', cardioList: sess([1, 3, 5]) }), [0])).lifts).toBe(3);
+  });
+  it('a session’s day counts as a day you could train: Next goes on, and the plan saves', async () => {
+    await slim();
+    const tue = { ...spin, day: 2 },
+      d = training({ avail: [], cardioSet: 'yes', cardioList: [tue] });
+    expect(F.quickExGaps('ex-week', d)).toEqual([]);
+    const q = F.quickFill(d);
+    // The one workout goes on the day there is: the session's.
+    expect(q.lifts).toBe(1);
+    expect(q.gymDays).toEqual([2]);
+    expect(F.saveArea('exercise', q)).toBeNull();
+  });
+  it('Classes ticked with another session but no class: Next says Add your class, at + Add another', async () => {
+    await slim();
+    F.flowView();
+    const d = training({
+      avail: [1, 3, 5],
+      cardioSet: 'yes',
+      cardioMore: ['class'],
+      cardioList: [{ ...spin, act: 'swim', cls: undefined }],
+    });
+    expect(F.quickExGaps('ex-week', d)).toEqual([
+      { q: 'cardio-add', label: 'Your set sessions', problem: 'Add your class' },
+    ]);
+    F.keepDraft('exercise', d);
+    F.goPage('exercise', 'ex-week');
+    expect(await draw('exercise')).toMatch(/data-q="cardio-add"[^>]*>.*\+ Add another/);
+  });
+  it('the slim run has no set sessions’ page after Your week, Yes or not', async () => {
+    await slim();
+    for (const d of [
+      training({ avail: [1, 3, 5], cardioSet: 'yes' }),
+      training({ avail: [1, 3, 5], cardioSet: 'yes', cardioList: [spin] }),
+      training({ avail: [1, 3, 5], cardioMore: ['class'] }),
+    ])
+      expect(_keys(d)).not.toContain('cardio-set');
+  });
+  it('a set session’s day stays a training day: in the plan, and its chip stays on', async () => {
+    await slim();
+    const sat = { ...spin, day: 6 },
+      d = training({ avail: [1, 3, 5], cardioSet: 'yes', cardioList: [sat] });
+    expect(F.quickFill(d).avail).toEqual([1, 3, 5, 6]);
+    expect(F.toggleQuickDay(d, 6)).toEqual({ msg: 'Saturday stays on: your spin class.' });
+    expect(F.toggleQuickDay(d, 1)).toEqual({ d: { ...d, avail: [3, 5] } });
+    // With No the session doesn't hold its day.
+    expect(F.toggleQuickDay({ ...d, cardioSet: 'no', avail: [1, 3, 5, 6] }, 6)).toEqual({
+      d: { ...d, cardioSet: 'no', avail: [1, 3, 5] },
+    });
+  });
+  it('Your targets: Your weight, with Lose, Keep steady and Gain, never Build muscle (owner, 25 Dec)', async () => {
+    await slim();
+    F.flowView();
+    expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
+    F.keepDraft('diet', food({ aim: null }));
+    F.goPage('diet', 'food-targets');
+    const h = await draw('diet');
+    expect(h).toContain('Your weight');
+    for (const l of ['Lose', 'Keep steady', 'Gain']) expect(h).toMatch(new RegExp(`role="radio"[^>]*>${l}<`));
+    for (const old of ['Build muscle', 'Lose fat', 'Hold steady']) expect(h).not.toContain(old);
+    // BMI under 18.5: no Lose, said in one line.
+    F.keepDraft('diet', food({ aim: null, weight: 50 }));
+    const thin = await draw('diet');
+    expect(thin).not.toMatch(/role="radio"[^>]*>Lose</);
+    expect(thin).toContain('Lose isn’t offered, and calorie targets stay at');
+    expect(F.quickDietGaps('food-targets', food({ aim: null })).map((g) => [g.label, g.problem])).toContainEqual([
+      'Your weight',
+      'Choose Lose, Keep steady or Gain',
+    ]);
   });
   it('Your targets under 18: own numbers or No goal, no height and weight', async () => {
     await slim(ALL, '2010-03');
