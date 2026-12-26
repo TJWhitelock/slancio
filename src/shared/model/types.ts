@@ -299,6 +299,9 @@ export interface Setup {
   planBy?: 'days' | 'times';
   /** The study time chosen with Days and times ("HH:MM"): each study day starts then, or after a workout. */
   studyAt?: string;
+  /** The split picked with Change on the slim Your week (a ready-made split's key), so it stays the person's pick
+   *  after a reload while the days allow it; absent when the split was the suggestion. */
+  splitPick?: string;
 }
 export interface Copy {
   rules: Pair[];

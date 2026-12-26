@@ -22,6 +22,7 @@ import * as wk from './workplan.ts';
 import type { OneOff, WorkHours, WorkWeek } from '../../shared/model/work.ts';
 import { cleanDate, cleanTime } from '../../shared/model/validate.ts';
 import { after, asInput, moveStudyEvery, moveStudyWeek, skipOn } from './moves.ts';
+import { withStudyPlaced } from './studyplace.ts';
 import { combine, type Done } from './planchange.ts';
 import { words } from './words.ts';
 import { isFrozen, macrosOnDay } from './dated.ts';
@@ -609,7 +610,8 @@ function fresh(): Cfg {
  *  Undo; otherwise the change is there to see, so `msg` is only read out (toast plan, 22 Dec). */
 function stored(r: Done, msg: string, undo = false): void {
   closeSheet();
-  const back = commit(r);
+  // Set-up's study comes off the week's workouts in the same change, whatever moved them (re-review S2).
+  const back = commit(withStudyPlaced(r, readDay, today()));
   if (undo) toast(msg, back);
   else say(msg);
 }
@@ -632,8 +634,19 @@ export function saveBlock(
     fail('Give it a name');
     return false;
   }
+  // The block edited is the person's own from now on (set-up never moves it); its study plan stays.
   const blocks = (cfg().schedule[weekday] ?? []).map((b) =>
-    b.id === id ? { id, label: o.label, s: o.s, e: o.e, kind: o.kind, ...(b.m != null ? { m: b.m } : {}) } : asInput(b),
+    b.id === id
+      ? {
+          id,
+          label: o.label,
+          s: o.s,
+          e: o.e,
+          kind: o.kind,
+          ...(b.m != null ? { m: b.m } : {}),
+          ...(b.p && o.kind === 'study' ? { p: b.p } : {}),
+        }
+      : asInput(b),
   );
   return setDay(weekday, blocks, 'Saved');
 }

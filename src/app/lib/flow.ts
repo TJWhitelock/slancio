@@ -878,6 +878,10 @@ function savedDraft(k: SetupArea): AnyDraft {
                   : null,
             dbMax: s.homeDbMax ?? null,
             split: ex?.split?.id ?? null,
+            // The split saved was the person's pick with Change: still theirs (re-review S3).
+            ...(setupOf(c).splitPick && setupOf(c).splitPick === ex?.split?.id
+              ? { splitPick: setupOf(c).splitPick as SplitKey }
+              : {}),
             // C5: the days as saved (in session order): the person's, so set-up never moves them by itself.
             ...(ex?.split?.weekdays.length === s.lifts ? { gymDays: [...ex.split.weekdays] } : {}),
             // The gym time Your week's gym blocks have, or (Your week still to set up) its answers keep.
@@ -1056,6 +1060,8 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
       kit: cleanKit(o.kit) ?? null,
       dbMax: typeof o.dbMax === 'number' && o.dbMax >= 1 && o.dbMax <= 100 ? Math.round(o.dbMax * 2) / 2 : null,
       split,
+      // A split picked with Change on the slim Your week, kept with the step's answers (re-review S3).
+      ...(oneOf(o.splitPick, SPLIT_KEYS) ? { splitPick: oneOf(o.splitPick, SPLIT_KEYS) } : {}),
       gymTime: hhmm(o.gymTime),
       ...(o.gymDays == null ? {} : { gymDays: weekdaysOf(o.gymDays) }),
       ...(o.gymOffer == null
@@ -2564,6 +2570,8 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
     back();
     return o.problem;
   }
+  // The slim Your week's split: kept with the plan when it was picked with Change and is the one saved.
+  if (quick && ex) plan.setSplitPick(ex.splitPick && ex.split === ex.splitPick ? ex.splitPick : '');
   // Study keeps its own draft, with the new plans' ids (saveStudy).
   if (area !== 'study') keepDraft(area, d as never);
   if (quick) quickKept.add(area);

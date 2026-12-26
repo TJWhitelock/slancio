@@ -326,7 +326,8 @@ export function copyWeekday(
     const after = src.map((b): Block => {
       const i = free.findIndex((x) => x.kind === b.kind && x.label === b.label);
       const match = i >= 0 ? free.splice(i, 1)[0] : undefined;
-      const { id: _, ...rest } = b;
+      // A copy is the person's own (re-review M1): set-up never moves or removes it.
+      const { id: _, by: _by, ...rest } = b;
       return { ...rest, id: match && !taken.has(match.id) ? match.id : '' };
     });
     for (const b of after) if (b.id) taken.add(b.id);
@@ -348,6 +349,10 @@ export interface BlockInput {
   kind: Kind;
   m?: number;
   txt?: string;
+  /** A study block's plan, kept as it was. */
+  p?: string;
+  /** Set-up's own block, kept as it was (an edited or moved block is sent without it: the person's own). */
+  by?: 'setup';
 }
 export type SetRefusal = 'bad-day' | 'no-name' | 'bad-time' | 'study-needs-time' | 'two-workouts' | 'too-many';
 /** Checks one block from the editor. Returns the clean block, or why not. */
@@ -368,6 +373,10 @@ function checkBlock(x: BlockInput): Omit<Block, 'id'> | { why: SetRefusal; probl
   if (len) b.m = len;
   const txt = x.txt?.trim().slice(0, 20);
   if (txt) b.txt = txt;
+  if (x.kind === 'study' && x.p) {
+    b.p = x.p;
+    if (x.by === 'setup') b.by = 'setup';
+  }
   return b;
 }
 /**

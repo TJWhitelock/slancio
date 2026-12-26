@@ -1,0 +1,132 @@
+// Where set-up's study goes on each day (owner, 26 Dec: workouts and study never overlap), worked out from a plan
+// alone, so a change to the week's workouts can carry the move in the same change and the same Undo (re-review S2:
+// one place, so no path that moves a workout can miss it). Only set-up's own study blocks (`by`) move; a block the
+// person copied, moved or edited is theirs and is left exactly as it is.
+import { uid } from '../../shared/model/dates.ts';
+import { exerciseOf } from '../../shared/model/exerciseplan.ts';
+import { studyPlansOf } from '../../shared/model/studyplans.ts';
+import type { Block, Cfg } from '../../shared/model/types.ts';
+import { cleanSetup } from '../../shared/model/validate.ts';
+import { combine, type DayOf, type Done, draft } from './planchange.ts';
+import { wakeBed } from './setup.ts';
+
+const toMins = (t: string): number => {
+  const [h = 0, m = 0] = t.split(':').map(Number);
+  return h * 60 + m;
+};
+export const hhmmOf = (n: number): string => {
+  const x = Math.max(0, Math.min(23 * 60 + 59, n));
+  return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
+};
+/** The workouts at a time on a weekday, as [start, end] minutes, in order: its gym blocks and the timed set sessions
+ *  (a fixed session on that day, or a walk or an Other with that day; an hour when no length is given). */
+function busyOn(c: Cfg, weekday: number, day: readonly Block[]): [number, number][] {
+  const cardio = exerciseOf(c).plan?.cardio,
+    span = (at: string, m: number | undefined): [number, number] => [toMins(at), toMins(at) + (m || 60)];
+  return [
+    ...day.filter((b) => b.kind === 'gym' && b.s && b.e).map((b): [number, number] => [toMins(b.s), toMins(b.e)]),
+    ...(cardio?.fixed ?? []).filter((x) => !x.any && x.day === weekday && x.at).map((x) => span(x.at ?? '', x.mins)),
+    ...(cardio?.extra ?? []).filter((x) => x.days.includes(weekday) && x.at).map((x) => span(x.at ?? '', x.mins)),
+  ].sort((a, b) => a[0] - b[0]);
+}
+/**
+ * Days and times: study's time on a day for `m` minutes from `at`. Clear of every workout, it stays at `at`. Otherwise
+ * it goes after the workouts it runs into (after the last, when one follows another), so long as it ends by bedtime;
+ * else before them, from waking; else it has no time that day (null).
+ */
+function studyAt(
+  c: Cfg,
+  at: string,
+  m: number,
+  weekday: number,
+  day: readonly Block[],
+): { s: string; e: string } | null {
+  const busy = busyOn(c, weekday, day),
+    { wake, bed } = wakeBed(day),
+    first = wake ? toMins(wake) : 0,
+    last = bed && toMins(bed) > first ? toMins(bed) : 24 * 60 - 1,
+    hits = (s: number): [number, number] | undefined => busy.find(([a, b]) => s < b && a < s + m),
+    asked = toMins(at);
+  // As chosen, when clear of the workouts and over by midnight (no block is cut short).
+  if (!hits(asked) && asked + m <= 24 * 60 - 1) return { s: at, e: hhmmOf(asked + m) };
+  let after = asked;
+  for (let h = hits(after); h; h = hits(after)) after = h[1];
+  if (after + m <= last) return { s: hhmmOf(after), e: hhmmOf(after + m) };
+  let before = (hits(asked)?.[0] ?? asked) - m;
+  for (let h = hits(before); h; h = hits(before)) before = h[0] - m;
+  if (before >= first) return { s: hhmmOf(before), e: hhmmOf(before + m) };
+  return null;
+}
+/** Set-up's own study block: a study plan's, put there by set-up. */
+export const mine = (b: Block): boolean => b.kind === 'study' && b.by === 'setup' && !!b.p;
+/** Each study plan's minutes on each weekday now (placing with these adds no block). */
+export const minutesNow = (c: Cfg): Map<string, number[]> =>
+  new Map(studyPlansOf(c.settings).map((p) => [p.id, p.target === 'daily' ? [...p.days] : []] as const));
+
+/**
+ * Each daily subject's time on each of its days, as a study block (Fable's review M6, capture 098: set-up made the
+ * study plans but never put study on the week). With Just the days no time is asked, so none is made up: the block
+ * holds the minutes and its plan, marked as set-up's (`by`). With Days and times (`at`) each block starts at the study
+ * time, or round the workouts (studyAt). Left out, a block keeps the time it has. Only set-up's blocks follow the
+ * subject's days and minutes, and go with it; every other block is left exactly as it is. A day with a study block for
+ * the plan gets none; a day whose minutes are as they were (`was`) gets none either, so one deleted stays deleted.
+ * Returns the week as it would be.
+ */
+export function placedWeek(c: Cfg, was: ReadonlyMap<string, readonly number[]>, at?: string): Record<number, Block[]> {
+  const plans = studyPlansOf(c.settings),
+    first = plans[0]?.id,
+    next: Record<number, Block[]> = {};
+  for (let day = 0; day < 7; day++) {
+    const list = c.schedule[day] ?? [],
+      out: Block[] = [],
+      when = (b: Pick<Block, 's'> | null, m: number): { s: string; e: string } =>
+        at === undefined
+          ? b?.s
+            ? { s: b.s, e: hhmmOf(toMins(b.s) + m) }
+            : { s: '', e: '' }
+          : at
+            ? (studyAt(c, at, m, day, list) ?? { s: '', e: '' })
+            : { s: '', e: '' };
+    for (const b of list) {
+      if (!mine(b)) {
+        out.push(b);
+        continue;
+      }
+      const p = plans.find((x) => x.id === b.p),
+        m = p && p.target === 'daily' ? (p.days[day] ?? 0) : 0;
+      // Gone, weekly now, off this day or a second one for the same plan: it goes.
+      if (!p || !m || out.some((x) => mine(x) && x.p === b.p)) continue;
+      const w = when(b, m);
+      out.push(b.m === m && b.label === p.name && b.s === w.s && b.e === w.e ? b : { ...b, m, label: p.name, ...w });
+    }
+    for (const p of plans) {
+      const m = p.target === 'daily' ? (p.days[day] ?? 0) : 0;
+      if (!m || m === was.get(p.id)?.[day]) continue;
+      if (out.some((b) => b.kind === 'study' && (b.p === p.id || (!b.p && p.id === first)))) continue;
+      out.push({ id: uid(), ...when(null, m), label: p.name, kind: 'study', m, p: p.id, by: 'setup' });
+    }
+    next[day] = out;
+  }
+  return next;
+}
+/** The weekdays whose blocks a placing changes. */
+export const changedDays = (c: Cfg, next: Record<number, Block[]>): number[] =>
+  [0, 1, 2, 3, 4, 5, 6].filter((d) => JSON.stringify(next[d] ?? []) !== JSON.stringify(c.schedule[d] ?? []));
+
+/**
+ * A change to the week, with set-up's study moved off its workouts again in the same change (and Undo), from the study
+ * time chosen. As it is when no study time was chosen or nothing needs to move.
+ */
+export function withStudyPlaced(r: Done, dayOf: DayOf, today: string): Done {
+  const at = cleanSetup(r.cfg.settings.setup).studyAt;
+  if (!r.touches.cfg || !at) return r;
+  const next = placedWeek(r.cfg, minutesNow(r.cfg), at),
+    days = changedDays(r.cfg, next);
+  if (!days.length) return r;
+  const dr = draft(r.cfg, (d) => (d in r.days ? (r.days[d] ?? undefined) : dayOf(d)), today);
+  for (const d of days) {
+    const list = dr.schedule(d);
+    list.splice(0, list.length, ...(next[d] ?? []));
+  }
+  return combine(r, dr.done({}));
+}

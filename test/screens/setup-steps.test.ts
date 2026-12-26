@@ -40,7 +40,7 @@ import {
   toastMsg,
   ui,
 } from '../../src/app/lib/ui.ts';
-import { carryForward, FMT, unknownTo, FMT_LEAVE } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, unknownTo, FMT_PLANBY } from '../../src/shared/model/carry.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { versionOn } from '../../src/shared/model/history.ts';
@@ -182,8 +182,9 @@ describe('the stored name and set-up state', () => {
       'own.sport',
       'goal.row',
       'exercise.hold',
+      'setup.plan',
     ]);
-    expect(FMT).toBe(FMT_LEAVE);
+    expect(FMT).toBe(FMT_PLANBY);
     const back = cleanCfg(carryForward('cfg', old, s, unknownTo('cfg', 6)));
     expect(back.settings.name).toBe('Sam');
     expect(back.settings.setup).toEqual({ ...ALL, planBy: 'times' });

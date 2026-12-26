@@ -11,7 +11,7 @@ import {
   unknownTo,
   FMT_WORKOUT,
   FMT_STUDY2,
-  FMT_LEAVE,
+  FMT_PLANBY,
 } from '../../src/shared/model/carry.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
@@ -53,7 +53,7 @@ describe('cleaning keeps it', () => {
 
 describe('format 25', () => {
   it('a format 24 save can’t know the list or the ticks', () => {
-    expect(FMT).toBe(FMT_LEAVE);
+    expect(FMT).toBe(FMT_PLANBY);
     expect(unknownTo('cfg', 24)).toEqual([
       'physio',
       'foodPrefs',
@@ -72,6 +72,7 @@ describe('format 25', () => {
       'own.sport',
       'goal.row',
       'exercise.hold',
+      'setup.plan',
     ]);
     // Format 26 is Meal preferences', 27 the stretch step's (yoga batch C), 28 race plans 6a's and 29 6b's, after this one: a
     // format 25 save knows the list, not the food switches, the stretch step's size and tick answer or the goal parts.
@@ -92,6 +93,7 @@ describe('format 25', () => {
       'own.sport',
       'goal.row',
       'exercise.hold',
+      'setup.plan',
     ]);
     // A month's format 30 key (a day's swap to a Team or Racket sport exercise) comes after the ticks.
     expect(unknownTo('m-2026-12', 24)).toEqual([

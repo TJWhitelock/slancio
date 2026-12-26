@@ -6,7 +6,7 @@
 import { fileURLToPath } from 'node:url';
 import type { FunctionComponent } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { areaOn, needsSetup } from '../../src/app/lib/areas.ts';
+import { areaOn, needsSetup, setupOf } from '../../src/app/lib/areas.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, type FirstRun, firstRunProblem } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
@@ -149,7 +149,33 @@ describe('the slim Your week', () => {
     // Picking the suggestion again is no pick: it follows the days from then on.
     expect(F.pickQuickSplit(picked, q.split as Parameters<typeof F.pickQuickSplit>[1]).splitPick).toBeNull();
   });
-  it('a split saved before is no pick: after a reload, changing the days suggests again (review must-fix 1)', async () => {
+  it('a split picked with Change survives a reload before Next, and once saved a reload, Back and another day (re-review S3)', async () => {
+    await start('days');
+    const d = training(),
+      sug = F.quickFill(d).split,
+      other = F.splitChoices({ ...F.quickFill(d) }).find((k) => k !== sug);
+    if (!other) throw new Error('no other split for 3 days');
+    // Picked, not yet saved: kept on this phone with the step's answers.
+    F.keepDraft('exercise', F.pickQuickSplit(d, other));
+    F._resetFlowForTest();
+    F.startQuick();
+    const kept = F.draftOf('exercise');
+    expect(kept.splitPick).toBe(other);
+    expect(F.quickFill(kept).split).toBe(other);
+    // Saved with it, then a reload and Back: the pick is the person's, so swapping a day keeps it while it fits.
+    expect(F.saveArea('exercise', kept)).toBeNull();
+    expect(exerciseOf(cfg()).plan?.split?.id).toBe(other);
+    F._resetFlowForTest();
+    F.startQuick();
+    const back = F.draftOf('exercise');
+    expect(back.splitPick).toBe(other);
+    expect(F.quickFill({ ...back, avail: [1, 3, 6] }).split).toBe(other);
+    // Days it doesn't fit: the suggestion for them.
+    expect(F.quickFill({ ...back, avail: [1, 4], most: 2 }).split).toBe(
+      F.quickFill({ ...d, avail: [1, 4], most: 2 }).split,
+    );
+  });
+  it('a split saved with no pick kept: after a reload, changing the days suggests again (review must-fix 1)', async () => {
     await start('days');
     const d = training(),
       sug = F.quickFill(d).split,
@@ -157,6 +183,9 @@ describe('the slim Your week', () => {
     if (!other) throw new Error('no other split for 3 days');
     expect(F.saveArea('exercise', F.pickQuickSplit(d, other))).toBeNull();
     expect(exerciseOf(cfg()).plan?.split?.id).toBe(other);
+    expect(setupOf().splitPick).toBe(other);
+    // As a plan saved before the pick was kept with it.
+    (await import('../../src/app/lib/changes/plan.ts')).setSplitPick('');
     // A reload: the draft comes back from the saved plan, its split with it.
     F._resetFlowForTest();
     F.startQuick();
@@ -260,6 +289,86 @@ describe('study time', () => {
     for (const d of [1, 2, 3, 4, 5, 6]) clear(d);
     for (const d of [2, 4, 6]) expect(studyOn(d)?.s, `day ${d}`).toBe(gymOn(d)?.e);
     for (const d of [1, 3, 5]) expect(studyOn(d)?.s, `day ${d}`).toBe('18:00');
+  });
+  // Re-review M1 and S2: every change to the week's workouts re-places set-up's study, and only set-up's.
+  const weekdays = async (time = '18:30') => {
+    await start('times');
+    expect(F.saveArea('exercise', training({ gymTime: '18:00' }))).toBeNull();
+    expect(F.saveArea('study', { subjects: [spanish({ days: [1, 2, 3, 4, 5] })], gone: [], time })).toBeNull();
+    return import('../../src/app/lib/actions.ts');
+  };
+  it('a study day copied by hand is the person’s own: a later gym change keeps it as it is (re-review M1)', async () => {
+    const A = await weekdays('19:30');
+    expect(gymOn(1)?.s).toBe('18:00');
+    expect(A.copyDays(1, [6])).toBe(true);
+    const sat = studyOn(6);
+    expect(sat?.s).toBe('19:30');
+    expect(sat?.by).toBeUndefined();
+    expect(F.saveArea('exercise', { ...openEx(), gymTime: '19:00' })).toBeNull();
+    // Saturday's copy: still there, at its own time, though the copied gym block sits on it now.
+    expect(studyOn(6)).toEqual(sat);
+    // Set-up's own (Monday) moved off the workout.
+    clear(1);
+  });
+  it('Add a workout day at the study time: study goes after it (re-review S2)', async () => {
+    const A = await weekdays();
+    expect(gymOn(2)).toBeUndefined();
+    expect(A.addWorkoutDay({ weekday: 2, s: '18:30' }, null)).toBe(true);
+    expect(gymOn(2)?.s).toBe('18:30');
+    clear(2);
+    expect(studyOn(2)?.s).toBe(gymOn(2)?.e);
+  });
+  it('one change, one Undo: the workout added and the study it moved go back together', async () => {
+    await weekdays();
+    const wp = await import('../../src/app/lib/weekplan.ts'),
+      { withStudyPlaced } = await import('../../src/app/lib/studyplace.ts'),
+      { commit } = await import('../../src/app/lib/changes/dated.ts'),
+      { readDay } = await import('../../src/app/lib/docs.ts'),
+      before = structuredClone(cfg().schedule),
+      r = wp.addWorkoutDay(cfg(), { weekday: 2, s: '18:30' }, { today: '2026-12-26', dayOf: readDay });
+    if (!r.ok) throw new Error(r.problem);
+    const back = commit(withStudyPlaced(r, readDay, '2026-12-26'));
+    clear(2);
+    expect(studyOn(2)?.s).not.toBe('18:30');
+    expect(back()).toBeUndefined();
+    expect(cfg().schedule).toEqual(before);
+  });
+  it('a workout moved to another day every week, onto the study time: study goes after it', async () => {
+    const A = await weekdays('18:00');
+    const g = gymOn(1);
+    if (!g) throw new Error('no Monday workout');
+    expect(studyOn(2)?.s).toBe('18:00');
+    const r = A.moveWorkout({ from: '2026-12-28', id: g.id, to: '2026-12-29', mode: 'every', today: '2026-12-26' });
+    expect(r.ok).toBe(true);
+    expect(gymOn(2)?.s).toBe('18:00');
+    clear(2);
+    // Monday has no workout now: study back at the time chosen.
+    expect(studyOn(1)?.s).toBe('18:00');
+  });
+  it('a to-do added to a day leaves its study set-up’s, so a later gym change still moves it', async () => {
+    const A = await weekdays();
+    expect(
+      A.addItem({ day: 1, label: 'Call the bank', s: '12:00', e: '12:30', kind: 'routine', mins: null, weekly: true }),
+    ).toBe(true);
+    expect(studyOn(1)?.by).toBe('setup');
+    expect(F.saveArea('exercise', { ...openEx(), gymTime: '19:00' })).toBeNull();
+    clear(1);
+    expect(studyOn(1)?.s).toBe(gymOn(1)?.e);
+  });
+  it('a study block edited or moved by hand is the person’s own (no longer set-up’s)', async () => {
+    const A = await weekdays();
+    const st = studyOn(2);
+    if (!st) throw new Error('no study');
+    expect(A.saveBlock(2, st.id, { label: st.label, s: '07:00', e: '08:30', kind: 'study' })).toBe(true);
+    expect(studyOn(2)?.by).toBeUndefined();
+    expect(studyOn(2)?.p).toBe(st.p);
+    // Moved to Saturday every week: the person's own there too, and a gym change leaves it be.
+    const th = studyOn(4);
+    if (!th) throw new Error('no Thursday study');
+    expect(A.moveStudyBlock({ from: '2026-12-31', id: th.id, to: '2027-01-02' }, 'every')).toBe(true);
+    const sat = studyOn(6);
+    expect(sat?.by).toBeUndefined();
+    expect(sat?.p).toBe(th.p);
   });
   it('gym days changed later on Train: study comes off the new days too', async () => {
     await start('times');
@@ -694,6 +803,106 @@ describe('Plan by kept with the plan (review S4, S5)', () => {
     // Once kept, it is what it says, whatever the week.
     c.settings.setup = { todo: [], planner: true, nudge: true, planBy: 'days' };
     expect(planByOf()).toBe('days');
+  });
+});
+
+describe('the re-review’s missed mutations', () => {
+  it('Your week’s own set-up moving the gym time re-places study', async () => {
+    await start('times');
+    expect(F.saveArea('exercise', training({ gymTime: '18:00' }))).toBeNull();
+    expect(
+      F.saveArea('study', {
+        subjects: [{ ...F.subjectDraft(), name: 'Spanish', target: 'daily', mins: 60, days: [1, 2, 3, 4, 5] }],
+        gone: [],
+        time: '18:30',
+      }),
+    ).toBeNull();
+    const { setUpPlanner } = await import('../../src/app/lib/changes/setup.ts'),
+      { plannerFrom } = await import('../../src/app/lib/setup.ts'),
+      days = exerciseOf(cfg()).plan?.split?.weekdays ?? [];
+    expect(
+      setUpPlanner({
+        ...plannerFrom(cfg().schedule),
+        gymDays: [...days],
+        gymWeekday: '19:00',
+        gymWeekend: '19:00',
+        gymMins: 60,
+      }).ok,
+    ).toBe(true);
+    for (const d of days) {
+      const g = (cfg().schedule[d] ?? []).find((b) => b.kind === 'gym'),
+        st = (cfg().schedule[d] ?? []).find((b) => b.kind === 'study');
+      expect(g?.s, `day ${d}`).toBe('19:00');
+      // 18:30 for an hour would run into the 19:00 workout: after it.
+      expect(st?.s, `day ${d}`).toBe(g?.e);
+    }
+  });
+  it('Notification settings: the workout and study reminders only with Days and times', async () => {
+    const { createElement } = await import('react'),
+      { renderToStaticMarkup } = await import('react-dom/server'),
+      { Notify } = (await import(
+        /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/settings/notify.tsx', import.meta.url))
+      )) as { Notify: FunctionComponent },
+      words = (): string => text(renderToStaticMarkup(createElement(Notify)));
+    await start('times');
+    // Notifications on this phone, as saved on it (the page shows its sections while it checks).
+    const { REMIND } = await import('../../src/app/lib/storage.ts');
+    localStorage.setItem(
+      REMIND,
+      JSON.stringify({
+        account: '',
+        endpoint: 'https://push.example/e1',
+        meals: { breakfast: '08:00' },
+        paused: false,
+      }),
+    );
+    expect(words()).toContain('Before each workout');
+    expect(words()).toContain('Each study block');
+    F.setPlanBy('days');
+    expect(words()).not.toContain('Before each workout');
+    expect(words()).not.toContain('Each study block');
+  });
+});
+
+describe('an older app’s save (format 36, re-review S1)', () => {
+  it('keeps Just the days, the study time, Days and times’ marker and the split picked', async () => {
+    const carry = await import('../../src/shared/model/carry.ts'),
+      { cleanCfg } = await import('../../src/shared/model/validate.ts');
+    expect(carry.FMT).toBe(carry.FMT_PLANBY);
+    expect(carry.unknownTo('cfg', 35)).toEqual(['setup.plan']);
+    expect(carry.unknownTo('cfg', carry.FMT)).toEqual([]);
+    loadDocs();
+    const stored = structuredClone(cfg());
+    stored.settings.setup = {
+      todo: [],
+      planner: false,
+      nudge: true,
+      planBy: 'days',
+      studyAt: '18:30',
+      splitPick: 'ppl3',
+    };
+    // Timed workouts kept on the week (Days and times would be worked out from them).
+    stored.schedule = {
+      ...stored.schedule,
+      1: [{ id: 'g1', s: '18:00', e: '19:00', label: 'Gym session', kind: 'gym' }],
+    };
+    // An older app knows none of the four: its cleaning took them out.
+    const older = structuredClone(stored);
+    older.settings.setup = { todo: [], planner: false, nudge: true };
+    const back = cleanCfg(carry.carryForward('cfg', older, stored, carry.unknownTo('cfg', 35)) as never);
+    expect(back.settings.setup).toEqual(stored.settings.setup);
+    // Days and times' marker too.
+    stored.settings.setup = { todo: [], planner: true, nudge: true, planBy: 'times', times: true };
+    older.settings.setup = { todo: [], planner: true, nudge: true };
+    expect(
+      cleanCfg(carry.carryForward('cfg', older, stored, carry.unknownTo('cfg', 35)) as never).settings.setup,
+    ).toEqual(stored.settings.setup);
+    // A save from this version is taken as it is: Plan by changed here wins.
+    const now = structuredClone(stored);
+    now.settings.setup = { todo: [], planner: false, nudge: true, planBy: 'days' };
+    expect(
+      cleanCfg(carry.carryForward('cfg', now, stored, carry.unknownTo('cfg', carry.FMT)) as never).settings.setup,
+    ).toEqual(now.settings.setup);
   });
 });
 

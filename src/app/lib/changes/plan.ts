@@ -260,6 +260,15 @@ export function setStudyAt(t: string): void {
   s.setup = t ? { ...rest, studyAt: t } : rest;
   save('cfg');
 }
+/** The split picked with Change on the slim Your week, kept with the plan ('' when it was the suggestion). */
+export function setSplitPick(k: string): void {
+  const s = cfg().settings,
+    st = cleanSetup(s.setup);
+  if ((st.splitPick ?? '') === k) return;
+  const { splitPick: _, ...rest } = st;
+  s.setup = k ? { ...rest, splitPick: k } : rest;
+  save('cfg');
+}
 /** Phase L2: an area's set-up is done: its card goes, and so does its line on Today. Dated (follow-ups, 14 Dec): from
  *  today the day counts the area's rows; the days before keep the figure they had. */
 export function setUpDone(a: SetupArea): void {

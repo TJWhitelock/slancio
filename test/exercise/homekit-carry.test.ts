@@ -11,7 +11,7 @@ import {
   unknownTo,
   FMT_WORKOUT,
   FMT_STUDY2,
-  FMT_LEAVE,
+  FMT_PLANBY,
 } from '../../src/shared/model/carry.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { chooseSplit } from '../../src/shared/model/exerciseplan.ts';
@@ -58,7 +58,7 @@ const carried = (s: Loose, o: Loose, keys: readonly string[] = OLD): Loose =>
 describe('the format: the home kit is format 24, with the sport', () => {
   it('what a format 23 save can\u2019t know, and nothing for format 24', () => {
     // 25 is the physio list's, 26 Meal preferences for recipes', 27 the stretch step's and 28 race plans 6a's (21 Dec).
-    expect(FMT).toBe(FMT_LEAVE);
+    expect(FMT).toBe(FMT_PLANBY);
     expect(OLD).toEqual([
       'homeKit',
       'homeDbMax',
@@ -82,6 +82,7 @@ describe('the format: the home kit is format 24, with the sport', () => {
       'own.sport',
       'goal.row',
       'exercise.hold',
+      'setup.plan',
     ]);
     expect(unknownTo('cfg', 24)).toEqual([
       'physio',
@@ -101,6 +102,7 @@ describe('the format: the home kit is format 24, with the sport', () => {
       'own.sport',
       'goal.row',
       'exercise.hold',
+      'setup.plan',
     ]);
     expect(unknownTo('m-2026-12', 23)).toEqual([
       'gym.homeKit',

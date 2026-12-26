@@ -5,10 +5,10 @@
 import { kcalCheck, kcalCheckText, kcalStopText } from '../kcalfloor.ts';
 import { kcalRuleNow } from '../noloss.ts';
 import { defaultCardio } from '../../../shared/model/cardio.ts';
-import { today as todayNow, uid, wkStart } from '../../../shared/model/dates.ts';
+import { today as todayNow, wkStart } from '../../../shared/model/dates.ts';
 import { weeksOf } from '../../../shared/model/goals.ts';
 import { cleanName } from '../../../shared/model/validate.ts';
-import type { Block, NumSetting, SetupArea } from '../../../shared/model/types.ts';
+import type { NumSetting, SetupArea } from '../../../shared/model/types.ts';
 import { goalsState } from '../coaching.ts';
 import { cfg, save } from '../docs.ts';
 import { dietNow, setDiet, setSuggestions, suggestionsOn } from '../diet.ts';
@@ -22,8 +22,8 @@ import {
   plannerNext,
   type PlannerAnswers,
   type SetupAnswers,
-  wakeBed,
 } from '../setup.ts';
+import { changedDays, minutesNow, placedWeek } from '../studyplace.ts';
 import { areaOn, liftsNow, setupOf } from '../areas.ts';
 import { cleanAnswers } from '../../../shared/model/trainer.ts';
 import { cleanWork, tidyWork, workProblem } from '../../../shared/model/work.ts';
@@ -251,98 +251,10 @@ export function setUpSubjects(
   return { ...done, ids };
 }
 
-const toMins = (t: string): number => {
-  const [h = 0, m = 0] = t.split(':').map(Number);
-  return h * 60 + m;
-};
-const hhmmOf = (n: number): string => {
-  const x = Math.max(0, Math.min(23 * 60 + 59, n));
-  return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
-};
-/** The workouts at a time on a weekday, as [start, end] minutes, in order: its gym blocks and the timed set sessions
- *  (a fixed session on that day, or a walk or an Other with that day; an hour when no length is given). */
-function busyOn(weekday: number, day: readonly Block[]): [number, number][] {
-  const cardio = exerciseOf(cfg()).plan?.cardio,
-    span = (at: string, m: number | undefined): [number, number] => [toMins(at), toMins(at) + (m || 60)];
-  return [
-    ...day.filter((b) => b.kind === 'gym' && b.s && b.e).map((b): [number, number] => [toMins(b.s), toMins(b.e)]),
-    ...(cardio?.fixed ?? []).filter((x) => !x.any && x.day === weekday && x.at).map((x) => span(x.at ?? '', x.mins)),
-    ...(cardio?.extra ?? []).filter((x) => x.days.includes(weekday) && x.at).map((x) => span(x.at ?? '', x.mins)),
-  ].sort((a, b) => a[0] - b[0]);
-}
-/**
- * Days and times: study's time on a day for `m` minutes from `at` (owner, 26 Dec: workouts and study never overlap).
- * Clear of every workout, it stays at `at`. Otherwise it goes after the workouts it runs into (after the last, when one
- * follows another), so long as it ends by bedtime; else before them, from waking; else it has no time that day (null).
- */
-function studyAt(at: string, m: number, weekday: number, day: readonly Block[]): { s: string; e: string } | null {
-  const busy = busyOn(weekday, day),
-    { wake, bed } = wakeBed(day),
-    first = wake ? toMins(wake) : 0,
-    last = bed && toMins(bed) > first ? toMins(bed) : 24 * 60 - 1,
-    hits = (s: number): [number, number] | undefined => busy.find(([a, b]) => s < b && a < s + m),
-    asked = toMins(at);
-  // As chosen, when clear of the workouts and over by midnight (no block is cut short).
-  if (!hits(asked) && asked + m <= 24 * 60 - 1) return { s: at, e: hhmmOf(asked + m) };
-  let after = asked;
-  for (let h = hits(after); h; h = hits(after)) after = h[1];
-  if (after + m <= last) return { s: hhmmOf(after), e: hhmmOf(after + m) };
-  let before = (hits(asked)?.[0] ?? asked) - m;
-  for (let h = hits(before); h; h = hits(before)) before = h[0] - m;
-  if (before >= first) return { s: hhmmOf(before), e: hhmmOf(before + m) };
-  return null;
-}
-
-/**
- * Each daily subject's time on each of its days, as a study block (Fable's review M6, capture 098: set-up made the
- * study plans but never put study on the week, so Today, the week chart and Your Monday had none). With Just the days
- * no time is asked, so none is made up: the block holds the minutes and its plan, marked as set-up's (`by`). With Days
- * and times (26 Dec, `at`) each block starts at the study time, or when a workout on the day ends. Left out, a block
- * keeps the time it has. Only set-up's blocks follow the subject's days and minutes, and go with it; every other block
- * (the person's own, or one from an older app) is left exactly as it is. A day with a study block for the plan gets
- * none; a day whose minutes are as they were (`was`, the minutes each plan had on each day) gets none either, so one
- * deleted stays deleted. Dated from today, so days gone by read as before.
- */
+/** Set-up's study placed (studyplace.ts placedWeek), dated from today, so days gone by read as before. */
 function placeStudy(was: ReadonlyMap<string, readonly number[]>, at?: string): void {
-  const plans = studyPlans(),
-    first = plans[0]?.id,
-    mine = (b: Block): boolean => b.kind === 'study' && b.by === 'setup' && !!b.p,
-    next: Record<number, Block[]> = {};
-  for (let day = 0; day < 7; day++) {
-    const list = cfg().schedule[day] ?? [],
-      out: Block[] = [],
-      // Its time: at the study time (Days and times), kept as it is (left out), or none.
-      when = (b: Pick<Block, 's'> | null, m: number): { s: string; e: string } =>
-        at === undefined
-          ? b?.s
-            ? { s: b.s, e: hhmmOf(toMins(b.s) + m) }
-            : { s: '', e: '' }
-          : at
-            ? (studyAt(at, m, day, list) ?? { s: '', e: '' })
-            : { s: '', e: '' };
-    for (const b of list) {
-      if (!mine(b)) {
-        out.push(b);
-        continue;
-      }
-      const p = plans.find((x) => x.id === b.p),
-        m = p && p.target === 'daily' ? (p.days[day] ?? 0) : 0;
-      // Gone, weekly now, off this day or a second one for the same plan: it goes.
-      if (!p || !m || out.some((x) => mine(x) && x.p === b.p)) continue;
-      const w = when(b, m);
-      out.push(b.m === m && b.label === p.name && b.s === w.s && b.e === w.e ? b : { ...b, m, label: p.name, ...w });
-    }
-    for (const p of plans) {
-      const m = p.target === 'daily' ? (p.days[day] ?? 0) : 0;
-      if (!m || m === was.get(p.id)?.[day]) continue;
-      if (out.some((b) => b.kind === 'study' && (b.p === p.id || (!b.p && p.id === first)))) continue;
-      out.push({ id: uid(), ...when(null, m), label: p.name, kind: 'study', m, p: p.id, by: 'setup' });
-    }
-    next[day] = out;
-  }
-  const sc = cfg().schedule,
-    same = [0, 1, 2, 3, 4, 5, 6].every((d) => JSON.stringify(next[d]) === JSON.stringify(sc[d] ?? []));
-  if (same) return;
+  const next = placedWeek(cfg(), was, at);
+  if (!changedDays(cfg(), next).length) return;
   dated(() => {
     cfg().schedule = { ...cfg().schedule, ...next };
   });
@@ -357,7 +269,7 @@ function placeStudy(was: ReadonlyMap<string, readonly number[]>, at?: string): v
 export function restudy(): void {
   const at = setupOf().studyAt;
   if (!at) return;
-  placeStudy(new Map(studyPlans().map((p) => [p.id, p.target === 'daily' ? [...p.days] : []] as const)), at);
+  placeStudy(minutesNow(cfg()), at);
 }
 
 /**

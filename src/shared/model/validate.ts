@@ -11,6 +11,7 @@ import { cleanHistory } from './history.ts';
 import { cleanIdeas } from './ideas.ts';
 import { cleanCoach } from './coach.ts';
 import { cleanGoals } from './goals.ts';
+import { SPLIT_KEYS } from './splits.ts';
 import { cleanRewards } from './rewards.ts';
 import { cleanAnswers } from './trainer.ts';
 import { cleanLogs, cleanRoutes } from './cardio.ts';
@@ -229,6 +230,7 @@ export function cleanSetup(v: unknown): Setup {
     ...(o.times === true ? { times: true as const } : {}),
     ...(o.planBy === 'days' || o.planBy === 'times' ? { planBy: o.planBy } : {}),
     ...(typeof o.studyAt === 'string' && cleanTime(o.studyAt) ? { studyAt: cleanTime(o.studyAt) } : {}),
+    ...((SPLIT_KEYS as readonly unknown[]).includes(o.splitPick) ? { splitPick: o.splitPick as string } : {}),
   };
 }
 /** "Plan by" for a plan from before it was asked (26 Dec): Days and times when Your week is on or its week has a
