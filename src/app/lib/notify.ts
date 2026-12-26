@@ -7,6 +7,7 @@ import { subscribe } from './events.ts';
 import { planSchedule } from './remind.ts';
 import { cfg } from './docs.ts';
 import { eatsOf, slotName, slotsFor } from '../../shared/model/defaults.ts';
+import { endOfDayOnly } from './areas.ts';
 
 /** The meals a reminder can be for, in the order of the day (eating times, 22 Dec: the morning and evening snacks). */
 export type MealSlot = 'breakfast' | 'amsnack' | 'lunch' | 'snack' | 'dinner' | 'evesnack';
@@ -98,6 +99,10 @@ export const anyOn = (r: Reminders): boolean =>
 /** Whether anything is sent (paused or not): as anyOn, but a reminder for a snack no longer eaten, kept and not sent
  *  (Q20), doesn't count. */
 export const sendsAny = (r: Reminders): boolean => anyOn({ ...r, meals: mealsToSend(r.meals) });
+/** What is sent now (owner, 26 Dec): with Just the days only "Anything left to tick" and Feed notifications (the
+ *  schedule closes the rest, remind.ts); the phone keeps every choice for Days and times. */
+export const sentNow = (r: Reminders): Reminders =>
+  endOfDayOnly() ? { ...r, morning: null, weigh: false, meals: {}, work: null, study: null, habits: {} } : r;
 export const NONE: Reminders = {
   morning: null,
   evening: null,
@@ -255,6 +260,11 @@ function withKept(meals: Partial<Record<MealSlot, string>>, endpoint: string): P
     kept = Object.entries(mealTimes(was.meals)).filter(([k]) => !eaten.includes(k as MealSlot) && !(k in meals));
   return { ...meals, ...Object.fromEntries(kept) };
 }
+/** Whether saving these choices sends the schedule at once: it decides workout, evening, study and habit reminders,
+ *  and with a chosen Just the days it is what stops kept morning and meal reminders (re-review 5), so a phone that
+ *  subscribes again never gets those while the server has no schedule. */
+export const scheduleNeeded = (want: Reminders): boolean =>
+  !!(want.work || want.evening || want.study !== null || Object.keys(want.habits).length || endOfDayOnly());
 /** Sends this phone's subscription and times to the server, and remembers what was sent. */
 async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
   const keys = sub.toJSON().keys ?? {},
@@ -293,7 +303,7 @@ async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
   // `at`: when it was last sent, so the app sends it again once a day (WebKit can drop subscriptions: Fable's review).
   // Every meal time is kept (`meals`), with what was sent (`sent`), so a snack eaten again gets its reminder back.
   if (r.ok) lsPut(SAVED, JSON.stringify({ account, endpoint: sub.endpoint, tz: zone, at: Date.now(), ...kept, sent }));
-  if (r.ok && (want.work || want.evening || want.study !== null || Object.keys(want.habits).length)) {
+  if (r.ok && scheduleNeeded(want)) {
     // Kept up to date from now on, in this visit too (review).
     watchSchedule();
     void sendSchedule(true);
@@ -492,6 +502,12 @@ export function needsSend(stored: string, body: string, now: number): boolean {
     at = Number(stored.slice(0, cut));
   return cut < 0 || !Number.isFinite(at) || stored.slice(cut + 1) !== body || now - at >= RESEND_MS || now < at;
 }
+/** The schedule as sent (remind.ts), and with Just the days the server's end-of-day flag (owner, 26 Dec): only
+ *  "Anything left to tick" comes, on any day, even once the 14 days run out. Left out with Days and times. */
+export function scheduleBody(): { items: ReturnType<typeof planSchedule>; endOnly?: true } {
+  const items = planSchedule().slice(0, MAX_ITEMS);
+  return endOfDayOnly() ? { items, endOnly: true } : { items };
+}
 /** Sends the person's plan schedule (remind.ts) when it has changed, from every signed-in copy of the app (F3, 16 Dec:
  *  a tick on a laptop counts, so the phone's evening reminder knows). The server keeps it only while the person has a
  *  phone with reminders. `force`: send it even if the same, as when a reminder has just been switched on. Quiet: tried
@@ -500,11 +516,11 @@ export async function sendSchedule(force = false): Promise<void> {
   if (!account) return;
   // Never before the first check with the server: an empty copy would wipe the schedule (review).
   if (!booted) return;
-  const items = planSchedule().slice(0, MAX_ITEMS),
-    body = JSON.stringify([account, items]);
+  const sched = scheduleBody(),
+    body = JSON.stringify([account, sched.items, sched.endOnly ?? false]);
   if (!force && !needsSend(lastSent(), body, Date.now())) return;
   try {
-    const r = await call('PUT', '/api/push/schedule', { stamp: Date.now(), items });
+    const r = await call('PUT', '/api/push/schedule', { stamp: Date.now(), ...sched });
     if (r.ok) lsPut(REMIND_SENT, `${Date.now()}\n${body}`);
   } catch {
     /* sent at the next change */

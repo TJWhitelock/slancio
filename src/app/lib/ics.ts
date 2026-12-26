@@ -4,6 +4,7 @@ import { addD, dow, mins } from '../../shared/model/dates.ts';
 import type { Block, Cfg } from '../../shared/model/types.ts';
 import { allExams, examTitle, studyPlansOf } from '../../shared/model/studyplans.ts';
 import { hiddenKind } from './plan.ts';
+import { planByOf } from './areas.ts';
 
 /** Escape text for a calendar field: backslash, semicolon, comma and new lines. */
 export const icsText = (s: string): string => s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\r\n|\r|\n/g, '\\n');
@@ -36,7 +37,8 @@ const ALARM = new Set(['study', 'gym']);
  * One repeating event per timed block, starting on its first day on or after `from` and repeating weekly
  * until `until` (inclusive). Times are "floating", so they stay at the same clock time wherever the phone is.
  * Reminders ("note") and free time are left out; gym and study get a reminder 10 minutes before. Study blocks of
- * every study plan are in the schedule; each plan's exams are added as all-day events (Phase L5).
+ * every study plan are in the schedule; each plan's exams are added as all-day events (Phase L5). With Just the days
+ * (Plan by, 26 Dec) gym and study have no planned time, so neither is in the file, and nothing reminds at one.
  */
 export function buildIcs(c: Cfg, from: string, until: string, now: Date): string {
   const L: string[] = [
@@ -51,12 +53,14 @@ export function buildIcs(c: Cfg, from: string, until: string, now: Date): string
     .toISOString()
     .replace(/[-:]/g, '')
     .replace(/\.\d{3}/, '');
-  const end = `${until.replace(/-/g, '')}T235959`;
+  const end = `${until.replace(/-/g, '')}T235959`,
+    byDays = planByOf(c) === 'days';
   for (let i = 0; i < 7; i++) {
     const day = addD(from, i),
       list: Block[] = c.schedule[dow(day)] ?? [];
     for (const b of list) {
       if (!b.s || !/^\d{2}:\d{2}$/.test(b.s) || !KINDS_IN.has(b.kind) || hiddenKind(b.kind, c.settings.track)) continue;
+      if (byDays && ALARM.has(b.kind)) continue;
       const len = mins(b.s, b.e) || 15;
       const label = b.kind === 'gym' ? `Gym${b.label && b.label !== 'Gym session' ? `: ${b.label}` : ''}` : b.label;
       L.push(

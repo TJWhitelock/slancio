@@ -141,6 +141,8 @@ export function SplitPage(p: {
   /** A split picked (its tick shows), then the page moves on. */
   onPick: (v: SplitKey | 'own') => void;
   onDone: (v: SplitKey | 'own') => void;
+  /** No "I'll build my own" (the slim Your week's Change, 26 Dec: its own split is built in Fine-tune). */
+  noOwn?: boolean;
 }): ReactNode {
   const id = useId(),
     r = recommend(p.a, ageNow()),
@@ -156,7 +158,7 @@ export function SplitPage(p: {
     set: () => closeSheet(),
     setLabel: 'Done',
   });
-  const rest = [...p.options.slice(1), 'own' as const].flatMap((k) => {
+  const rest = [...p.options.slice(1), ...(p.noOwn ? [] : ['own' as const])].flatMap((k) => {
     const c = by(k);
     return c
       ? [

@@ -2,7 +2,7 @@
 // the main walk, one screen a page, 320px with large text, keys, focus, progress read out, Back, a reload, the gym
 // days' message and the gym time reaching Today. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { addSetSession, addSubject, pickBorn, pickOption, pickTime } from './pick.ts';
+import { addSetSession, addSubject, pickBorn, pickOption, pickTime, pickPlanBy } from './pick.ts';
 import { DEFAULTS, firstRun, goTab, setupFlow } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string, w = 390, h = 844): Promise<Page> {
@@ -58,6 +58,7 @@ async function about(page: Page, first: string): Promise<void> {
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   for (const a of ['Exercise', 'Nutrition', 'Study'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
+  await pickPlanBy(page);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
 }
 const pages: Record<string, { h: number; vh: number }> = {};
@@ -272,6 +273,7 @@ test('the slim first run at 320px with 200% text: no page scrolls sideways, from
   await fits('what should Slancio plan');
   for (const a of ['Exercise', 'Nutrition', 'Study'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
+  await pickPlanBy(page);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await setupFlow(page, {
     until: 'Your first week',
@@ -401,6 +403,7 @@ for (const w of [320, 360, 390])
       await look(page, 'what should Slancio plan');
       for (const a of ['Exercise', 'Nutrition', 'Study'])
         await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
+      await pickPlanBy(page);
       await page.getByRole('button', { name: 'Next', exact: true }).click();
       const slim = ['ex-training', 'ex-week', 'food-what', 'food-targets', 'study'];
       await setupFlow(page, {

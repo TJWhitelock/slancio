@@ -5,7 +5,9 @@ import { defaultCfg } from '../../shared/model/defaults.ts';
 import { beforeHas, FMT, FMT_I, OWNED, ownedValue, saveFmt, unknownTo } from '../../shared/model/carry.ts';
 import { historyOf, ledgerDay, stable } from '../../shared/model/history.ts';
 import type { AnyStored, Body, Cfg, Day, Docs, Month, Stored } from '../../shared/model/types.ts';
-import { cleanBody, cleanCfg, cleanDay, cleanDoc, cleanDocs } from '../../shared/model/validate.ts';
+import { cleanBody, cleanCfg, cleanDay, cleanDoc, cleanDocs, cleanSetup } from '../../shared/model/validate.ts';
+import { today } from '../../shared/model/dates.ts';
+import { placeStudyIn } from './studyplace.ts';
 import { emit } from './events.ts';
 import { noteChange } from './journal.ts';
 import { BOOKKEEPING, CARRY, LS, lsClear, lsDel, lsKeys, lsGet, lsPut, readJson } from './storage.ts';
@@ -209,10 +211,30 @@ export function allDays(): string[] {
 export function save(name: DocName, part?: string): void {
   const doc = docs[name];
   if (!doc) return;
+  // The plan: set-up's study comes off the week's workouts as part of this save, whatever moved them (re-review 2:
+  // the one point every change to the week goes through; a test keeps every write of the plan coming here). Dated
+  // with the save, except while a first run's plan is being made (changes/dated.ts dated()).
+  if (name === 'cfg') {
+    const c = doc.data as Cfg;
+    placeStudyIn(c, today(), !(cleanSetup(c.settings.setup).flow && !allDays().length));
+  }
   noteChange(name, part);
   doc.t = Math.max(Date.now(), doc.t + 1);
   writeLocal(name, doc);
   emit();
+}
+/**
+ * A plan that arrived from the account (another device, or an older app's save) with set-up's study on a workout:
+ * placed once on arrival and saved, so it is sent back (re-review 3). Nothing is saved when nothing moved, so two
+ * devices agree and never send it back and forth. Returns whether it was saved.
+ */
+export function settlePlan(): boolean {
+  const doc = docs.cfg;
+  if (!doc) return false;
+  const c = doc.data;
+  if (!placeStudyIn(c, today(), !(cleanSetup(c.settings.setup).flow && !allDays().length))) return false;
+  save('cfg');
+  return true;
 }
 export const saveDay = (d: string): void => {
   if (!frozenDay(d)) save(monthDoc(d), d);

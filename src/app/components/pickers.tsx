@@ -34,9 +34,12 @@ function FieldButton(p: {
   chip?: boolean;
   /** A line under the label (caption size), read as the field's description. */
   sub?: string;
+  /** The id of a hint drawn elsewhere (under the field), read as its description too. */
+  describedBy?: string;
   onClick: () => void;
 }): ReactNode {
-  const id = useId();
+  const id = useId(),
+    desc = [p.sub ? `${id}s` : '', p.describedBy ?? ''].filter(Boolean).join(' ');
   if (p.chip)
     return (
       <button
@@ -68,7 +71,7 @@ function FieldButton(p: {
         id={`${id}v`}
         className={`pickbtn${(p.unset ?? p.shown === 'Not set') ? ' unset' : ''}`}
         aria-labelledby={`${id}l ${id}v`}
-        aria-describedby={p.sub ? `${id}s` : undefined}
+        aria-describedby={desc || undefined}
         aria-haspopup={p.dialog ? 'dialog' : undefined}
         onClick={p.onClick}
       >
@@ -334,6 +337,8 @@ export function TimeField(p: {
   lazy?: boolean;
   /** Drawn as a chip on a row ("07:30 ⌄"), with no label above it: Reminders (17 Dec). */
   chip?: boolean;
+  /** The id of a hint under the field, read as its description. */
+  describedBy?: string;
 }): ReactNode {
   const shown = validTime(p.value) ? p.value : '',
     [open, setOpen] = useState(false),
@@ -367,6 +372,7 @@ export function TimeField(p: {
         shown={shown || 'Not set'}
         dialog={!st.inSheet}
         chip={p.chip}
+        {...(p.describedBy ? { describedBy: p.describedBy } : {})}
         onClick={() => {
           pick.current = shown || startTime();
           if (st.inSheet) setOpen(true);

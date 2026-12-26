@@ -11,6 +11,7 @@ import {
   FMT_WORKOUT,
   FMT_STUDY2,
   FMT_LEAVE,
+  FMT_PLANBY,
 } from '../../src/shared/model/carry.ts';
 import { emptyStore, progression, type CoachInput } from '../../src/shared/model/coach.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -243,7 +244,7 @@ describe('the coach', () => {
 describe('an older app keeps it all (format 33)', () => {
   it('the format, and what a format 32 or 31 save can’t know', () => {
     // Eating times is 31 and cardio extras 32: this is 33, on top of them.
-    expect(FMT).toBe(FMT_LEAVE);
+    expect(FMT).toBe(FMT_PLANBY);
     expect(FMT_ROW).toBe(FMT_WORKOUT - 1);
     expect(unknownTo('cfg', FMT_ROW)).toEqual([
       'effortTap',
@@ -253,6 +254,7 @@ describe('an older app keeps it all (format 33)', () => {
       'topics',
       'foodLeaveOut',
       'exercise.hold',
+      'setup.plan',
     ]);
     expect(unknownTo('m-2026-11', FMT_ROW)).toEqual(['gym.lite', 'gym.eff', 'study.more']);
     // A format 31 save knows neither: cardio's parts are carried with these.
@@ -266,12 +268,20 @@ describe('an older app keeps it all (format 33)', () => {
       'foodLeaveOut',
       'goal.row',
       'exercise.hold',
+      'setup.plan',
     ]);
     expect(unknownTo('m-2026-11', 31)).toEqual(['cardio.work', 'gym.lite', 'gym.eff', 'study.more']);
     // Study round two (format 34) and food extras (format 35) come after this one.
-    expect(unknownTo('cfg', FMT_WORKOUT)).toEqual(['pomLen', 'hideClock', 'examPace', 'topics', 'foodLeaveOut']);
-    expect(unknownTo('cfg', FMT_STUDY2)).toEqual(['foodLeaveOut']);
-    expect(unknownTo('cfg', FMT_LEAVE)).toEqual([]);
+    expect(unknownTo('cfg', FMT_WORKOUT)).toEqual([
+      'pomLen',
+      'hideClock',
+      'examPace',
+      'topics',
+      'foodLeaveOut',
+      'setup.plan',
+    ]);
+    expect(unknownTo('cfg', FMT_STUDY2)).toEqual(['foodLeaveOut', 'setup.plan']);
+    expect(unknownTo('cfg', FMT_LEAVE)).toEqual(['setup.plan']);
   });
   const stored = (): Loose => {
     const c = defaultCfg() as unknown as Loose;

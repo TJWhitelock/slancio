@@ -4,7 +4,7 @@ import { ALL_SLOTS, CLASS_ID } from '../../shared/model/defaults.ts';
 import { allDays, cfg, readDay } from './docs.ts';
 import { knownExercises } from './exercises.ts';
 import { classNoun } from './plan.ts';
-import { trackingOn } from './dated.ts';
+import { plannedTimes, trackingOn } from './dated.ts';
 import { slotNameOn } from './eats.ts';
 import { dow } from '../../shared/model/dates.ts';
 
@@ -68,15 +68,18 @@ export function studyCsv(): string {
   const rows: Cell[][] = [['date', 'planned_start', 'planned_end', 'what', 'minutes', 'subject']];
   for (const d of allDays()) {
     const r = readDay(d),
-      planned = new Map((cfg().schedule[dow(d)] ?? []).map((b) => [b.id, b]));
+      planned = new Map((cfg().schedule[dow(d)] ?? []).map((b) => [b.id, b])),
+      // Just the days (Plan by, 26 Dec): study had no planned time, so the columns stay blank.
+      times = plannedTimes(d);
     for (const [id, t] of Object.entries(r.t ?? {}))
       if (t.k === 'study' && t.m > 0) {
         const b = planned.get(id),
           same = b && b.label === t.l;
-        rows.push([d, same ? b.s : '', same ? b.e : '', t.l, t.m, t.sub ?? '']);
+        rows.push([d, same && times ? b.s : '', same && times ? b.e : '', t.l, t.m, t.sub ?? '']);
       }
     for (const e of r.extra ?? [])
-      if (e.done && e.kind === 'study' && e.mins > 0) rows.push([d, e.s, e.e, e.label, e.mins, e.sub ?? '']);
+      if (e.done && e.kind === 'study' && e.mins > 0)
+        rows.push([d, times ? e.s : '', times ? e.e : '', e.label, e.mins, e.sub ?? '']);
   }
   return toCsv(rows);
 }

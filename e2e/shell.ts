@@ -11,6 +11,7 @@ import {
   pickSplit,
   pickTicks,
   pickTime,
+  pickPlanBy,
 } from './pick.ts';
 
 /** Closes Settings if it is open (on its hub or any of its pages) as Escape does, or minimises workout mode, and
@@ -295,7 +296,14 @@ export async function setHandle(page: Page, handle: string): Promise<void> {
  *  so the full pages follow (as an account part-way through the full first run sees them, and as Fine-tune does). */
 export async function aboutYou(
   page: Page,
-  o: { first?: string; last?: string; handle?: string; areas?: string[]; quick?: boolean } = {},
+  o: {
+    first?: string;
+    last?: string;
+    handle?: string;
+    areas?: string[];
+    quick?: boolean;
+    planBy?: 'Just the days' | 'Days and times';
+  } = {},
 ): Promise<void> {
   await page.getByRole('button', { name: 'Get started' }).click();
   await page.getByLabel('First name').fill(o.first ?? 'Robin');
@@ -310,6 +318,7 @@ export async function aboutYou(
   const areas = o.areas ?? ['Exercise', 'Nutrition', 'Study', 'Your week'];
   for (const a of areas.filter((x) => x !== 'Your week'))
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
+  await pickPlanBy(page, o.planBy);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   if (o.quick) return;
   // The full pages: the slim marker taken away, and the app opened again where the flow is.
@@ -327,7 +336,9 @@ export async function aboutYou(
  *  Your week picked, left it), through the server as the app saves. The phone takes it at its next load. */
 export async function plannerToSetUp(page: Page): Promise<void> {
   // The plan has reached the account.
-  let doc: { t: number; data: { settings: { setup?: { todo?: string[]; planner?: boolean } } } } | undefined,
+  let doc:
+      | { t: number; data: { settings: { setup?: { todo?: string[]; planner?: boolean; planBy?: string } } } }
+      | undefined,
     user = '';
   await expect(async () => {
     const got = await page.request.get('/api/docs', { headers: { Accept: 'application/json' } });
@@ -337,7 +348,8 @@ export async function plannerToSetUp(page: Page): Promise<void> {
     expect(doc).toBeTruthy();
   }).toPass({ timeout: 15000 });
   if (!doc) throw new Error('no plan');
-  const setup = doc.data.settings.setup ?? {};
+  // Such a plan never had Plan by (26 Dec): it is worked out from the plan (Your week on: Days and times).
+  const { planBy: _, ...setup } = doc.data.settings.setup ?? {};
   doc.data.settings.setup = { ...setup, planner: true, todo: [...new Set([...(setup.todo ?? []), 'planner'])] };
   const r = await page.request.put('/api/docs/cfg', {
     headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin', 'X-Slancio-Account': user },
@@ -363,6 +375,7 @@ export async function firstRun(
     areas?: string[];
     flow?: 'finish' | 'stay';
     quick?: boolean;
+    planBy?: 'Just the days' | 'Days and times';
   } = {},
 ): Promise<void> {
   // Only Your week (no longer a choice, 23 Dec: it is in every plan): Study is picked, then "Don't plan Study" on its

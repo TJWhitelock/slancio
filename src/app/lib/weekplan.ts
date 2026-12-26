@@ -326,7 +326,8 @@ export function copyWeekday(
     const after = src.map((b): Block => {
       const i = free.findIndex((x) => x.kind === b.kind && x.label === b.label);
       const match = i >= 0 ? free.splice(i, 1)[0] : undefined;
-      const { id: _, ...rest } = b;
+      // A copy is the person's own (re-review M1): set-up never moves or removes it.
+      const { id: _, by: _by, ...rest } = b;
       return { ...rest, id: match && !taken.has(match.id) ? match.id : '' };
     });
     for (const b of after) if (b.id) taken.add(b.id);
@@ -348,6 +349,10 @@ export interface BlockInput {
   kind: Kind;
   m?: number;
   txt?: string;
+  /** A study block's plan, kept as it was. */
+  p?: string;
+  /** Set-up's own block, kept as it was (an edited or moved block is sent without it: the person's own). */
+  by?: 'setup';
 }
 export type SetRefusal = 'bad-day' | 'no-name' | 'bad-time' | 'study-needs-time' | 'two-workouts' | 'too-many';
 /** Checks one block from the editor. Returns the clean block, or why not. */
@@ -368,6 +373,10 @@ function checkBlock(x: BlockInput): Omit<Block, 'id'> | { why: SetRefusal; probl
   if (len) b.m = len;
   const txt = x.txt?.trim().slice(0, 20);
   if (txt) b.txt = txt;
+  if (x.kind === 'study' && x.p) {
+    b.p = x.p;
+    if (x.by === 'setup') b.by = 'setup';
+  }
   return b;
 }
 /**
@@ -457,8 +466,10 @@ function overlapsIn(list: readonly Block[], s: string, e: string, not = ''): Blo
 
 export interface AddWorkoutDay {
   weekday: number;
-  /** Start time, "HH:MM". */
+  /** Start time, "HH:MM"; '' with `untimed`. */
   s: string;
+  /** Just the days (Plan by, 26 Dec): no planned time, only the workout's length in minutes. */
+  untimed?: boolean;
   /** End time. By default the workout's length (or the plan's usual session); past midnight if it runs over. */
   e?: string;
   /** Left out: "Next in rotation", a block called "Gym session" whose workout is picked on the day. Opt in to a
@@ -489,8 +500,8 @@ export function addWorkoutDay(
   | (Done & { block: Block; overlaps: Block[]; target: TargetSuggestion; window: WindowNote })
   | (Refused<AddRefusal> & { clash?: Block }) {
   if (!isWeekday(o.weekday)) return refused('bad-day', 'Pick a day of the week');
-  const s = cleanTime(o.s);
-  if (!s) return refused('bad-time', 'Pick a start time');
+  const s = o.untimed ? '' : cleanTime(o.s);
+  if (!s && !o.untimed) return refused('bad-time', 'Pick a start time');
   const label = o.workout == null ? ROTATION_LABEL : workoutLabel(cfg, o.workout);
   if (!label) return refused('no-workout', 'That workout is no longer in your plan');
   const clash = gymOn(cfg, o.weekday);
@@ -498,19 +509,25 @@ export function addWorkoutDay(
   const list = templateOn(cfg, o.weekday);
   if (list.length >= MAX_BLOCKS) return refused('day-full', `A day can hold up to ${MAX_BLOCKS} blocks`);
   let e: string;
-  if (o.e) {
+  const len = (o.workout && o.workout !== CLASS_ID ? cfg.workouts[o.workout]?.mins : 0) || usualSession(cfg);
+  if (!s) e = '';
+  else if (o.e) {
     const t = checkTimes(s, o.e);
     if (typeof t === 'string') return refused('bad-time', t);
     e = t.e;
-  } else {
-    const len = (o.workout && o.workout !== CLASS_ID ? cfg.workouts[o.workout]?.mins : 0) || usualSession(cfg);
-    e = fromMin((toMin(s) + len) % DAY_MIN);
-  }
+  } else e = fromMin((toMin(s) + len) % DAY_MIN);
   const newId = opts.newId ?? uid,
     dr = draft(cfg, opts.dayOf, opts.today),
-    block: Block = { id: freshId(new Set(list.map((b) => b.id)), newId), label, s, e, kind: 'gym' };
+    block: Block = {
+      id: freshId(new Set(list.map((b) => b.id)), newId),
+      label,
+      s,
+      e,
+      kind: 'gym',
+      ...(s ? {} : { m: len }),
+    };
   // Past midnight the app's own minutes come out as 0: keep the length in `m`, which it falls back to.
-  fitM(block);
+  if (s) fitM(block);
   dr.schedule(o.weekday).push(block);
   const window = reconcile(dr, cfg, opts.today, newId);
   const key = o.workout === CLASS_ID ? 'pilates' : 'lifts',
@@ -521,7 +538,7 @@ export function addWorkoutDay(
     suggested = before === lifts + pilates && now < MAX_TARGET ? now + 1 : null;
   return dr.done({
     block,
-    overlaps: overlapsIn(list, s, e),
+    overlaps: s ? overlapsIn(list, s, e) : [],
     window,
     target: {
       key,

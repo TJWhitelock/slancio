@@ -16,7 +16,7 @@ import { loadRecipeStatus, tagsLive } from '../../src/app/lib/recipestatus.ts';
 import { dietLine, noFilters, recentRows, searchBody } from '../../src/app/lib/recipes.ts';
 import { bodyOf, suggestTargets } from '../../src/app/lib/setup.ts';
 import { saidMsg, setUi, toastMsg, toastUndo } from '../../src/app/lib/ui.ts';
-import { FMT, FMT_LEAVE, OWNED } from '../../src/shared/model/carry.ts';
+import { FMT, FMT_LEAVE, OWNED, FMT_PLANBY } from '../../src/shared/model/carry.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
@@ -121,7 +121,7 @@ describe('Also leave out', () => {
     expect(dietLine('any', [], ['alcohol', 'allium'])).toBe('No alcohol in cooking, no onion or garlic.');
   });
   it('is kept by older apps (format 35) and cleaned like any setting', () => {
-    expect(FMT).toBe(FMT_LEAVE);
+    expect(FMT).toBe(FMT_PLANBY);
     expect(OWNED.find((o) => o.k === 'foodLeaveOut')).toMatchObject({
       since: FMT_LEAVE,
       path: ['settings', 'foodLeaveOut'],

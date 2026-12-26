@@ -40,7 +40,7 @@ import {
   toastMsg,
   ui,
 } from '../../src/app/lib/ui.ts';
-import { carryForward, FMT, unknownTo, FMT_LEAVE } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, unknownTo, FMT_PLANBY } from '../../src/shared/model/carry.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { versionOn } from '../../src/shared/model/history.ts';
@@ -93,7 +93,8 @@ describe('the stored name and set-up state', () => {
     delete old.settings.name;
     delete old.settings.setup;
     const c = cleanCfg(old);
-    expect(c.settings.setup).toEqual({ todo: [], planner: true, nudge: true });
+    // Plan by worked out once from the plan (Your week on: Days and times, as it showed before), then kept.
+    expect(c.settings.setup).toEqual({ todo: [], planner: true, nudge: true, planBy: 'times' });
     expect(c.settings.name).toBe('');
     expect(toFinish(c)).toEqual([]);
     for (const a of ['exercise', 'study', 'diet', 'planner'] as const) expect(needsSetup(a, c), a).toBe(false);
@@ -181,11 +182,12 @@ describe('the stored name and set-up state', () => {
       'own.sport',
       'goal.row',
       'exercise.hold',
+      'setup.plan',
     ]);
-    expect(FMT).toBe(FMT_LEAVE);
+    expect(FMT).toBe(FMT_PLANBY);
     const back = cleanCfg(carryForward('cfg', old, s, unknownTo('cfg', 6)));
     expect(back.settings.name).toBe('Sam');
-    expect(back.settings.setup).toEqual(ALL);
+    expect(back.settings.setup).toEqual({ ...ALL, planBy: 'times' });
   });
 });
 
@@ -193,7 +195,7 @@ describe('first run: a name and the areas', () => {
   it('stores the name and every area chosen as still to set up', () => {
     const c = buildPlan({ ...defaultAnswers(), name: ' Sam ' });
     expect(c.settings.name).toBe('Sam');
-    expect(c.settings.setup).toEqual({ ...ALL, flow: true });
+    expect(c.settings.setup).toEqual({ ...ALL, flow: true, planBy: 'times' });
     expect(cleanCfg(c)).toEqual(c);
   });
   it('leaves areas not chosen off, and with no Planner puts no waking, work or bedtime on the schedule', () => {
@@ -201,7 +203,7 @@ describe('first run: a name and the areas', () => {
     a.track = { ...a.track, study: false, food: 'off' };
     expect(chosenAreas(a)).toEqual(['exercise']);
     const c = buildPlan(a);
-    expect(c.settings.setup).toEqual({ todo: ['exercise'], planner: false, nudge: true, flow: true });
+    expect(c.settings.setup).toEqual({ todo: ['exercise'], planner: false, nudge: true, flow: true, planBy: 'days' });
     expect(c.settings.track).toMatchObject({ train: true, study: false, food: 'off' });
     const labels = Object.values(c.schedule).flatMap((d) => d.map((b) => b.label));
     for (const x of ['Wake up', 'Work', 'Go to bed']) expect(labels, x).not.toContain(x);

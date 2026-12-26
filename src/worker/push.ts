@@ -581,9 +581,24 @@ export async function ensurePushTable(db: Db): Promise<void> {
     .bind()
     .run();
   await db
-    .prepare('CREATE TABLE IF NOT EXISTS remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER)')
+    .prepare(
+      'CREATE TABLE IF NOT EXISTS remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER, endonly INTEGER)',
+    )
     .bind()
     .run();
+  // A table made before Just the days (26 Dec): its end-of-day flag added (empty: as before).
+  const stampCols = await db.prepare('PRAGMA table_info(remind_stamp)').bind().all<{ name: string }>();
+  // Two new instances at once may both try: "already there" counts as done. Any other failure is said (no personal
+  // data) and thrown, so the table is not marked ready and the next use tries again.
+  if (!stampCols.results.some((c) => c.name === 'endonly'))
+    try {
+      await db.prepare('ALTER TABLE remind_stamp ADD COLUMN endonly INTEGER').bind().run();
+    } catch (e) {
+      if (!/duplicate column/i.test(String(e))) {
+        console.error('push: could not add remind_stamp.endonly; will retry');
+        throw e;
+      }
+    }
   // Reminders sent, for the bell (phase 2, 16 Dec): kind and time only, kept 2 days.
   await db
     .prepare(
@@ -617,13 +632,19 @@ export async function runReminders(
         .bind()
         .all<{ user: string; at: string; k: string }>()
     ).results,
+    stampRows = (
+      await db
+        .prepare('SELECT user, t, endonly FROM remind_stamp')
+        .bind()
+        .all<{ user: string; t: number | null; endonly: number | null }>()
+    ).results,
     // Who has sent a schedule, and whether within 7 days (F2): a recent one decides the evening reminder for all it
     // covers; an old one stops it; none at all (an older app) leaves it as it always was.
     stamps = new Map(
-      (
-        await db.prepare('SELECT user, t FROM remind_stamp').bind().all<{ user: string; t: number | null }>()
-      ).results.map((r) => [r.user, r.t == null ? undefined : r.t >= now.getTime() - FRESH_MS] as const),
+      stampRows.map((r) => [r.user, r.t == null ? undefined : r.t >= now.getTime() - FRESH_MS] as const),
     ),
+    // Just the days (26 Dec): only "Anything left to tick", on any day, covered by the schedule or not.
+    endOnly = new Set(stampRows.filter((r) => r.endonly === 1).map((r) => r.user)),
     works = new Map<string, string[]>(),
     studies = new Map<string, string[]>(),
     quiets = new Map<string, QuietMark[]>(),
@@ -753,7 +774,7 @@ export async function runReminders(
     const quietUser = quiets.get(s.user),
       eveningQuiet =
         !!quietUser && !!s.evening && TIME.test(s.evening) && quietAt(today, timeMins(s.evening), quietUser);
-    for (const k of due(s, now, offs.has(`${s.user}|${today}`)).filter(
+    for (const k of due(s, now, offs.has(`${s.user}|${today}`) || endOnly.has(s.user)).filter(
       (k) => k !== 'e' || (eveningOk(s.user, today) && !eveningQuiet),
     )) {
       const date = today,

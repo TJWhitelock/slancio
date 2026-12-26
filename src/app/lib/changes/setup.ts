@@ -5,17 +5,25 @@
 import { kcalCheck, kcalCheckText, kcalStopText } from '../kcalfloor.ts';
 import { kcalRuleNow } from '../noloss.ts';
 import { defaultCardio } from '../../../shared/model/cardio.ts';
-import { today as todayNow, uid, wkStart } from '../../../shared/model/dates.ts';
+import { today as todayNow, wkStart } from '../../../shared/model/dates.ts';
 import { weeksOf } from '../../../shared/model/goals.ts';
 import { cleanName } from '../../../shared/model/validate.ts';
-import type { Block, NumSetting, SetupArea } from '../../../shared/model/types.ts';
+import type { NumSetting, SetupArea } from '../../../shared/model/types.ts';
 import { goalsState } from '../coaching.ts';
 import { cfg, save } from '../docs.ts';
 import { dietNow, setDiet, setSuggestions, suggestionsOn } from '../diet.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { inSessionOrder } from '../../../shared/model/gymdays.ts';
 import { freshIdeas } from '../ideas.ts';
-import { defaultAnswers, plannerNext, type PlannerAnswers, type SetupAnswers } from '../setup.ts';
+import {
+  defaultAnswers,
+  hasWorkBlocks,
+  plannerFrom,
+  plannerNext,
+  type PlannerAnswers,
+  type SetupAnswers,
+} from '../setup.ts';
+import { changedDays, placedWeek } from '../studyplace.ts';
 import { areaOn, liftsNow, setupOf } from '../areas.ts';
 import { cleanAnswers } from '../../../shared/model/trainer.ts';
 import { cleanWork, tidyWork, workProblem } from '../../../shared/model/work.ts';
@@ -164,6 +172,8 @@ export function setUpSubjects(
   subs: readonly SubjectAnswers[],
   gone: readonly string[],
   t = todayNow(),
+  /** Days and times (26 Dec): the time each study day starts ('' none); left out, set-up's blocks keep theirs. */
+  at?: string,
 ): Outcome & { ids?: string[] } {
   const ids: string[] = [],
     // Each plan's minutes on each day before this save (none on Study's first set-up): a day set-up put study on
@@ -234,54 +244,50 @@ export function setUpSubjects(
     }
   // The study goal follows the exams, as when an exam changes in Settings (only when one changed).
   if (followed) goalsCh.followExam(t);
-  placeStudy(was);
+  // The time chosen is kept (review S1), so the Times row, the Study page and later moves use it, not a block's.
+  if (at !== undefined) plan.setStudyAt(at);
+  placeStudy(was, at);
   plan.setUpDone('study');
   return { ...done, ids };
 }
 
-/**
- * Each daily subject's time on each of its days, as a study block with no clock time (Fable's review M6, capture 098:
- * set-up made the study plans but never put study on the week, so Today, the week chart and Your Monday had none).
- * Set-up asks no study time, so none is made up: the block holds the minutes and its plan, marked as set-up's
- * (`by`). Only those follow the subject's days and minutes, and go with it; every other block (the person's own, or
- * one from an older app) is left exactly as it is. A day with a study block for the plan gets none; a day whose time
- * is as it was (`was`, the minutes each plan had on each day) gets none either, so one deleted stays deleted. Dated
- * from today, so days gone by read as before.
- */
-function placeStudy(was: ReadonlyMap<string, readonly number[]>): void {
-  const plans = studyPlans(),
-    first = plans[0]?.id,
-    mine = (b: Block): boolean => b.kind === 'study' && b.by === 'setup' && !b.s && !b.e && !!b.p,
-    next: Record<number, Block[]> = {};
-  for (let day = 0; day < 7; day++) {
-    const list = cfg().schedule[day] ?? [],
-      out: Block[] = [];
-    for (const b of list) {
-      if (!mine(b)) {
-        out.push(b);
-        continue;
-      }
-      const p = plans.find((x) => x.id === b.p),
-        m = p && p.target === 'daily' ? (p.days[day] ?? 0) : 0;
-      // Gone, weekly now, off this day or a second one for the same plan: it goes.
-      if (!p || !m || out.some((x) => mine(x) && x.p === b.p)) continue;
-      out.push(b.m === m && b.label === p.name ? b : { ...b, m, label: p.name });
-    }
-    for (const p of plans) {
-      const m = p.target === 'daily' ? (p.days[day] ?? 0) : 0;
-      if (!m || m === was.get(p.id)?.[day]) continue;
-      if (out.some((b) => b.kind === 'study' && (b.p === p.id || (!b.p && p.id === first)))) continue;
-      out.push({ id: uid(), s: '', e: '', label: p.name, kind: 'study', m, p: p.id, by: 'setup' });
-    }
-    next[day] = out;
-  }
-  const sc = cfg().schedule,
-    same = [0, 1, 2, 3, 4, 5, 6].every((d) => JSON.stringify(next[d]) === JSON.stringify(sc[d] ?? []));
-  if (same) return;
+/** Set-up's study placed (studyplace.ts placedWeek), dated from today, so days gone by read as before. */
+function placeStudy(was: ReadonlyMap<string, readonly number[]>, at?: string): void {
+  const next = placedWeek(cfg(), was, at);
+  if (!changedDays(cfg(), next).length) return;
   dated(() => {
     cfg().schedule = { ...cfg().schedule, ...next };
   });
   save('cfg');
+}
+
+/**
+ * Days and times switched on (owner, 26 Dec): Your week on with its usual wake and bed where the week has none, set up
+ * already so set-up never asks them; changeable in Settings › Your week. No work is assumed: Work blocks or work hours
+ * the week already has stay, and none are added. Gym and study blocks are left as they are.
+ */
+export function usualTimes(): Outcome {
+  const c = cfg(),
+    p = plannerFrom(c.schedule),
+    // Work blocks already on the week stay as they are (plannerNext keeps them); none are made up.
+    hasWork = hasWorkBlocks(c.schedule);
+  plan.setPlanner(true);
+  dated(() => {
+    cfg().settings.setup = { ...setupOf(), times: true };
+  });
+  const next = plannerNext(
+    cfg().schedule,
+    { ...p, workDays: hasWork ? p.workDays : [], gymDays: [], gymWeekday: '', gymWeekend: '', gymMins: 0 },
+    false,
+  );
+  if (JSON.stringify(next) !== JSON.stringify(cfg().schedule)) {
+    dated(() => {
+      cfg().schedule = next;
+    });
+    save('cfg');
+  }
+  plan.setUpDone('planner');
+  return done;
 }
 
 /** "You have 2 fixed sessions": why sessions a week can't go lower. */

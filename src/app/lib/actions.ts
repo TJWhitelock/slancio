@@ -9,7 +9,7 @@ import type { EatingTimes } from '../../shared/recipes/rules.ts';
 import * as wc from './weekcheck.ts';
 import { BUSY_RUN_KEY } from './busyrun.ts';
 import { fmtDist, fmtWeight, unitsNow } from './units.ts';
-import type { Units } from '../../shared/model/types.ts';
+import type { Block, Units } from '../../shared/model/types.ts';
 import * as csv from './csv.ts';
 import { addD, dayFull, dow, fmtD, hm, num, today, wkStart } from '../../shared/model/dates.ts';
 import { commit, compactIfDue } from './changes/dated.ts';
@@ -609,6 +609,7 @@ function fresh(): Cfg {
  *  Undo; otherwise the change is there to see, so `msg` is only read out (toast plan, 22 Dec). */
 function stored(r: Done, msg: string, undo = false): void {
   closeSheet();
+  // Set-up's study comes off the week's workouts in the plan's own save (docs.ts save), with this change and its Undo.
   const back = commit(r);
   if (undo) toast(msg, back);
   else say(msg);
@@ -632,8 +633,21 @@ export function saveBlock(
     fail('Give it a name');
     return false;
   }
+  // The block edited is the person's own from now on (set-up never moves it); its study plan stays. Saved with nothing
+  // changed, it is as it was (re-review 2).
+  const same = (b: Block): boolean => b.label === o.label && b.s === o.s && b.e === o.e && b.kind === o.kind;
   const blocks = (cfg().schedule[weekday] ?? []).map((b) =>
-    b.id === id ? { id, label: o.label, s: o.s, e: o.e, kind: o.kind, ...(b.m != null ? { m: b.m } : {}) } : asInput(b),
+    b.id === id && !same(b)
+      ? {
+          id,
+          label: o.label,
+          s: o.s,
+          e: o.e,
+          kind: o.kind,
+          ...(b.m != null ? { m: b.m } : {}),
+          ...(b.p && o.kind === 'study' ? { p: b.p } : {}),
+        }
+      : asInput(b),
   );
   return setDay(weekday, blocks, 'Saved');
 }

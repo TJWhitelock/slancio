@@ -905,6 +905,8 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
 .ntfquiet small,.ntfnote small{color:var(--ink2)}
 .ntfnote{min-height:0;padding-top:0}
 .ntfnote::before{content:none}
+/* A note leading a group (Just the days, 26 Dec): room above it, as a row's. */
+.ntfnote.ntflead{padding-top:var(--s3)}
 .ntfrow.sub{--inset:var(--s4)}
 .ntfrow.sub .lbl{padding-left:var(--s4);color:var(--ink2);font-size:var(--t-sub)}
 .ntftest{align-self:center;margin-top:var(--s6)}
@@ -1644,6 +1646,8 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .about .qlead{margin-top:calc(-1 * var(--s2))}
 /* A set-up chip's words step down a little with very large text so "Pescatarian" fits a chip on a 320px phone. */
 .about .chip{font-size:min(var(--t-sub),10.5vw)}
+/* So does a set-up row's line under its name beside × ("1 h 30 min a day · Weekdays" at 320px, 26 Dec). */
+.about .subjrow .lbl small{font-size:min(var(--t-sub),10.5vw)}
 .optchips .chip{min-width:var(--tap);min-height:var(--tap);display:inline-flex;align-items:center;justify-content:center;font-size:var(--t-body)}
 .about .left{margin:0 0 calc(-1 * var(--s2));font-size:var(--t-sub);color:var(--ink);font-weight:600;text-align:center}
 /* One choice on a page (OptionList): rows that are pressed or not, the pick ticked. */

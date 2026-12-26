@@ -93,6 +93,12 @@
 //   topic (`pl`, `plus`, `ty`, `tp`). Workout extras have 33: this takes 34.
 // - 35: "Also leave out" (`foodLeaveOut`, 23 Dec): pork, beef, alcohol in cooking, onion and garlic, left out of the
 //   recipes; not dated, so an older app keeps the ticks when it saves. Study round two has 34: this takes 35.
+// - 36: "How should it plan your days?" (26 Dec): set-up's `planBy` (Just the days or Days and times), `planChosen`
+//   (the person chose it, rather than it being worked out from an older plan), `studyAt` (the
+//   study time chosen), `times` (Days and times switched Your week on) and `splitPick` (the split picked with Change
+//   on the slim Your week). An older app's cleanSetup drops them: they are put back where its save lacks them, as
+//   format 14 does for `flow`, so its save never turns Just the days into Days and times (worked out again from the
+//   week) or loses the study time.
 //
 // A save below format 1 has no history of its own: it starts from the stored history and ledger, and what it changed
 // against the stored plan is a change made today (the UK's today on the Worker), so no day gone by reads differently
@@ -124,7 +130,7 @@ import type { Cfg } from './types.ts';
 import { cleanCfg, cleanDoc, cleanSetup } from './validate.ts';
 
 /** The format this version writes with every save (and with this phone's copy of each document). */
-export const FMT = 35;
+export const FMT = 36;
 /** The formats that introduced what is carried. */
 export const FMT_I = 1,
   FMT_L4 = 4,
@@ -166,7 +172,9 @@ export const FMT_I = 1,
   // Study round two: timer presets, hours needed and extra time, topics, block types and practice papers.
   FMT_STUDY2 = 34,
   // "Also leave out": the ticks.
-  FMT_LEAVE = 35;
+  FMT_LEAVE = 35,
+  // Plan by: set-up's planBy, studyAt, times and splitPick.
+  FMT_PLANBY = 36;
 /** The highest format a save may claim (anything above is junk, read as no format). */
 const FMT_MAX = 1000;
 
@@ -279,6 +287,8 @@ export const OWNED_ITEMS: readonly { k: string; since: number }[] = [
   { k: 'goal.row', since: FMT_ROW },
   // Workout extras (format 33): an exercise's hold and each side, in the workouts and in Your own.
   { k: 'exercise.hold', since: FMT_WORKOUT },
+  // Plan by (format 36): set-up's planBy, studyAt, times and splitPick, which an older app's cleanSetup drops.
+  { k: 'setup.plan', since: FMT_PLANBY },
 ];
 /** Fields of a logged meal later versions own: kept when the same meal is saved again without them. */
 export const OWNED_MEAL: readonly { k: string; since: number }[] = [
@@ -685,6 +695,16 @@ function carryItems(out: Obj & { settings: Obj }, stored: Obj, keys: readonly st
   // The first run's set-up flow under way: set-up saved again without it (format 13 and below clean it away).
   if (keys.includes('setup.flow') && isObj(out.settings.setup) && isObj(st.setup) && st.setup.flow === true)
     if (!Object.hasOwn(out.settings.setup, 'flow')) out.settings.setup = { ...out.settings.setup, flow: true };
+  // Plan by and what goes with it: set-up saved again without them (format 35 and below clean them away).
+  if (keys.includes('setup.plan') && isObj(out.settings.setup) && isObj(st.setup)) {
+    const was = st.setup,
+      back = Object.fromEntries(
+        ['planBy', 'planChosen', 'studyAt', 'times', 'splitPick'].flatMap((k) =>
+          !Object.hasOwn(out.settings.setup as Obj, k) && Object.hasOwn(was, k) ? [[k, was[k]]] : [],
+        ),
+      );
+    if (Object.keys(back).length) out.settings.setup = { ...out.settings.setup, ...back };
+  }
   if (keys.includes('block.p') && isObj(out.schedule) && isObj(stored.schedule)) {
     const sc = (out.schedule = { ...out.schedule });
     for (const [w, list] of Object.entries(sc)) {

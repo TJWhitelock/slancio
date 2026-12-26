@@ -237,15 +237,45 @@ function toSetUp(a: SetupArea): void {
     st = cleanSetup(s.setup);
   s.setup = { ...st, todo: SETUP_AREAS.filter((x) => x === a || st.todo.includes(x)), nudge: true };
 }
-/** Phase L2: switches the Planner area on (bringing its set-up back) or off. */
+/** Phase L2: switches the Planner area on (bringing its set-up back) or off. Plan by follows it (26 Dec): on is Days and
+ *  times, so the week's gym, study and session times (kept while off) and their reminders come back at once; off is
+ *  Just the days. */
 export function setPlanner(on: boolean): void {
   const s = cfg().settings,
-    st = cleanSetup(s.setup);
-  if (st.planner === on) return;
+    st = cleanSetup(s.setup),
+    by = on ? 'times' : 'days';
+  if (st.planner === on && st.planBy === by) return;
   dated(() => {
-    s.setup = { ...st, planner: on };
-    if (on) toSetUp('planner');
+    s.setup = { ...st, planner: on, planBy: by };
+    if (on && !st.planner) toSetUp('planner');
   });
+  save('cfg');
+}
+/** Plan by as the person chose it (re-review 5, 6): kept with the plan, set only by the first run's question and Plan by,
+ *  so only a chosen Just the days limits reminders. */
+export function setPlanChosen(v: 'days' | 'times'): void {
+  const s = cfg().settings,
+    st = cleanSetup(s.setup);
+  if (st.planChosen === v) return;
+  s.setup = { ...st, planChosen: v };
+  save('cfg');
+}
+/** The study time chosen with Days and times (26 Dec), kept so the Times row and later saves use it ('' clears it). */
+export function setStudyAt(t: string): void {
+  const s = cfg().settings,
+    st = cleanSetup(s.setup);
+  if ((st.studyAt ?? '') === t) return;
+  const { studyAt: _, ...rest } = st;
+  s.setup = t ? { ...rest, studyAt: t } : rest;
+  save('cfg');
+}
+/** The split picked with Change on the slim Your week, kept with the plan ('' when it was the suggestion). */
+export function setSplitPick(k: string): void {
+  const s = cfg().settings,
+    st = cleanSetup(s.setup);
+  if ((st.splitPick ?? '') === k) return;
+  const { splitPick: _, ...rest } = st;
+  s.setup = k ? { ...rest, splitPick: k } : rest;
   save('cfg');
 }
 /** Phase L2: an area's set-up is done: its card goes, and so does its line on Today. Dated (follow-ups, 14 Dec): from

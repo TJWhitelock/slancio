@@ -1,7 +1,7 @@
 // Finishing set-up puts you at the top of the new page, not where the button was (reported 12 Dec 2026).
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { goTab, firstRun, switchOn } from './shell.ts';
-import { pickBorn, pickOption } from './pick.ts';
+import { pickBorn, pickOption, pickPlanBy } from './pick.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 320, height: 568 } });
@@ -32,6 +32,7 @@ test('Next on What should Slancio plan? opens the set-up flow at the top, howeve
   await atTop(page);
   for (const a of ['Exercise', 'Nutrition', 'Study'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
+  await pickPlanBy(page);
   // The second page may fit the screen now (no room is kept under set-up's pages): as far down as it goes.
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await page.getByRole('button', { name: 'Next', exact: true }).click();

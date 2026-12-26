@@ -277,3 +277,11 @@ export async function addSubject(
   await sub.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(sub).toHaveCount(0);
 }
+
+/** "How should it plan your days?" on About you's second page (owner, 26 Dec): Just the days or Days and times. */
+export async function pickPlanBy(page: Page, v: 'Just the days' | 'Days and times' = 'Just the days'): Promise<void> {
+  await page
+    .getByRole('group', { name: 'How should it plan your days?', exact: true })
+    .getByRole('button', { name: new RegExp(`^${v}`) })
+    .click();
+}

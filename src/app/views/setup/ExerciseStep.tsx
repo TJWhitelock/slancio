@@ -27,7 +27,7 @@ import { ownMeta, ownTitle } from '../train/Cardio.tsx';
 import { extraMeta, extraTitle } from '../../lib/cardiowords.ts';
 import { EQUIPS, OLDER, SPORT_CHOICES } from '../../../shared/model/trainer.ts';
 import * as F from '../../lib/flow.ts';
-import { areaOn } from '../../lib/areas.ts';
+import { areaOn, timesMode } from '../../lib/areas.ts';
 import { SPLITS } from '../../../shared/model/splits.ts';
 import { SplitPage } from './SplitPicker.tsx';
 import { GymDays } from './GymDays.tsx';
@@ -318,7 +318,7 @@ function GymDaysPage({ d, set }: { d: F.ExDraft; set: Set }): ReactNode {
             onChange={(v) => set({ ...d, gymDays: v })}
           />
         ) : null}
-        {areaOn('planner') ? (
+        {areaOn('planner') && timesMode() ? (
           <div data-q="gym-time">
             <TimeField
               label="What time do you usually go?"
@@ -692,6 +692,7 @@ function useSessionSheet(
       <SessionEditor
         key={opened}
         light
+        askTime={timesMode()}
         start={cur}
         {...(curX ? { startExtra: curX } : {})}
         {...(at.day != null && !cur && !curX ? { day: at.day } : {})}
@@ -764,6 +765,13 @@ function useSessionSheet(
  * opens the session sheet, with remove, and "Add a session". Up to seven, and up to ten walks and Others besides (C8:
  * on several days or every day, outside the seven). `addNow` opens the sheet for a new one each time it goes up.
  */
+/** A session's line with its time of day after its day ("Saturday · 10:00 · hard effort"), when it has one and the
+ *  plan is by Days and times (Just the days shows no planned time). */
+const withTime = (meta: string, at?: string): string => {
+  if (!at || !timesMode()) return meta;
+  const [day, ...rest] = meta.split(' · ');
+  return [day, at, ...rest].filter(Boolean).join(' · ');
+};
 export function OwnCardioList({
   d,
   set,
@@ -804,7 +812,7 @@ export function OwnCardioList({
         row(
           x.id,
           ownTitle(x),
-          ownMeta(x),
+          withTime(ownMeta(x), x.at),
           () => sheet.open('f', i),
           () => set({ ...d, cardioList: list.filter((_, j) => j !== i) }),
           notes[x.id],
@@ -814,7 +822,7 @@ export function OwnCardioList({
         row(
           x.id,
           extraTitle(x),
-          extraMeta(x),
+          withTime(extraMeta(x), x.at),
           () => sheet.open('x', i),
           () => set({ ...d, cardioExtra: extra.filter((_, j) => j !== i) }),
           notes[x.id],

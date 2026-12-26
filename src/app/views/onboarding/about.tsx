@@ -12,6 +12,7 @@ import {
   firstRunProblem,
   LAST_MAX,
   type FirstRun,
+  type PlanBy,
   type Problem,
 } from '../../lib/firstrun.ts';
 import { loadSocial, savePic, saveProfile, social } from '../../lib/social.ts';
@@ -19,7 +20,8 @@ import { makePic } from '../../lib/pics.ts';
 import { account, shownAccount, signOut, whenAccountChanges } from '../../lib/sync.ts';
 import { fail, go } from '../../lib/ui.ts';
 import { endQuick, startQuick } from '../../lib/flow.ts';
-import { RadioGrid } from '../../components/ui.tsx';
+import { OptionList, RadioGrid } from '../../components/ui.tsx';
+import { PLAN_BY } from '../setup/parts.tsx';
 import { BornField } from '../../components/pickers.tsx';
 
 /** The areas, in the order the tabs are: each with its own colour and what Slancio plans for it (as Welcome says). */
@@ -48,6 +50,7 @@ type Draft = {
   sex: FirstRun['sex'];
   born: string;
   areas: Record<SetupArea, boolean>;
+  planBy: PlanBy | null;
 };
 let draft: Draft | null = null;
 // Someone else signing in on this phone never sees what was typed (review, 14 Dec).
@@ -66,6 +69,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
     [sex, setSex] = useState<FirstRun['sex']>(draft?.sex ?? ''),
     [born, setBorn] = useState(draft?.born ?? ''),
     [areas, setAreas] = useState(draft?.areas ?? NONE),
+    [planBy, setPlanBy] = useState<PlanBy | null>(draft?.planBy ?? null),
     [err, setErr] = useState<Problem | null>(null),
     [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -95,25 +99,27 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
     setLast(l);
   };
   // The username is chosen on Friends now: never needed here.
-  const f: FirstRun = { first, last, handle: '', sex, born, areas: { ...areas, planner: false }, pic: null };
+  const f: FirstRun = { first, last, handle: '', sex, born, areas: { ...areas, planner: false }, planBy, pic: null };
   const problem: Problem | null = firstRunProblem(f, false);
   // The field takes the focus once it says what's wrong, so a screen reader reads both (review, 14 Dec).
   const say = (p: Problem): void => {
     setErr(p);
-    if (p.field !== 'areas') setPage(1);
+    if (p.field !== 'areas' && p.field !== 'planBy') setPage(1);
     // Sex: the radio group's choice takes the focus (a screen reader reads the group, its name and the error).
     requestAnimationFrame(() =>
       (p.field === 'sex'
         ? document.querySelector<HTMLElement>('#fr-sex [role="radio"][tabindex="0"]')
         : p.field === 'born'
           ? document.querySelector<HTMLElement>('#fr-born .pickbtn')
-          : document.getElementById(`fr-${p.field}`)
+          : p.field === 'planBy'
+            ? document.querySelector<HTMLElement>('#fr-planBy button')
+            : document.getElementById(`fr-${p.field}`)
       )?.focus(),
     );
   };
   /** Next on page 1: what it is missing (names, sex, born), else page 2. */
   const next = (): void => {
-    if (problem && problem.field !== 'areas') {
+    if (problem && problem.field !== 'areas' && problem.field !== 'planBy') {
       say(problem);
       return;
     }
@@ -160,7 +166,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
       setPage(1);
       return;
     }
-    draft = { page: 1, first, last, sex, born, areas };
+    draft = { page: 1, first, last, sex, born, areas, planBy };
     onBack();
   };
 
@@ -297,6 +303,23 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
             ))}
           </ul>
           {errLine('areas')}
+          {/* Days and times turns on Your week with its usual wake and bed, no work (changeable in Settings), and asks only
+              the gym, session and study times; Just the days asks no time (owner, 26 Dec). */}
+          <div className="fsec" id="fr-planBy">
+            <h2 className="over" id="fr-planBy-h">
+              How should it plan your days?
+            </h2>
+            <OptionList
+              labelledBy="fr-planBy-h"
+              items={PLAN_BY}
+              value={planBy}
+              onPick={(v) => {
+                fix('planBy');
+                setPlanBy(v);
+              }}
+            />
+          </div>
+          {errLine('planBy')}
           <button type="button" className="btn" aria-busy={busy} onClick={() => void create()}>
             {busy ? 'Creating…' : 'Next'}
           </button>

@@ -1,13 +1,14 @@
 // Reminders: where pushes may go, when they are due, that they are signed and encrypted correctly, and that each
 // person can only see and change their own phones.
 import { mergedNote, NOTES } from '../../src/shared/notes.ts';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../../src/worker/index.ts';
 import {
   _resetPushTableForTest,
   cleanMeals,
   due,
   encrypt,
+  ensurePushTable,
   fromB64u,
   isPushEndpoint,
   localNow,
@@ -544,6 +545,35 @@ describe('the scheduled run', () => {
       ),
     ).toBe(1);
   });
+  it('Just the days (26 Dec): with the end-of-day flag, morning and meal reminders never come back once the schedule runs out', async () => {
+    await add({ morning: '07:30', evening: '21:00', meals: { lunch: '12:30' } });
+    const put = (body: Record<string, unknown>) =>
+      call('/api/push/schedule', { method: 'PUT', jwt: alex, body: JSON.stringify(body) });
+    // The schedule covers 8 December only (a phone not opened since).
+    const items = [
+      ['2026-12-08', 'o'],
+      ['2026-12-08', 'x'],
+    ];
+    // Strictly checked: true or false, nothing else.
+    for (const bad of ['yes', 1, null, {}])
+      expect((await put({ stamp: 900, items, endOnly: bad })).status, String(bad)).toBe(400);
+    expect((await put({ stamp: 1000, items, endOnly: true })).status).toBe(200);
+    // On the day: no morning or lunch, and the end of day comes.
+    for (const at of ['07:31', '12:31'])
+      expect((await runReminders({ ...env, DB: db }, new Date(`2026-12-08T${at}:00Z`))).sent, at).toBe(0);
+    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T21:01:00Z'))).sent).toBe(1);
+    expect(await decrypt(sent.at(-1)?.body ?? new Uint8Array())).toBe('{"k":"e"}');
+    // Weeks later, past the schedule's 14 days: still no morning or lunch.
+    for (const at of ['07:31', '12:31'])
+      expect((await runReminders({ ...env, DB: db }, new Date(`2026-12-30T${at}:00Z`))).sent, at).toBe(0);
+    // Days and times again (the flag left out, as an older app sends it): the morning and lunch come back.
+    expect((await put({ stamp: 2000, items })).status).toBe(200);
+    for (const at of ['07:31', '12:31'])
+      expect((await runReminders({ ...env, DB: db }, new Date(`2026-12-31T${at}:00Z`))).sent, at).toBe(1);
+    // An older upload (lower stamp) never sets it back.
+    expect((await put({ stamp: 1500, items, endOnly: true })).status).toBe(409);
+    expect((await runReminders({ ...env, DB: db }, new Date('2027-01-01T07:31:00Z'))).sent).toBe(1);
+  });
   it('habits (18 Dec): at each habit’s own time, only while the schedule says it is still owed, once a day, saying only "Habits"', async () => {
     await add({ morning: null, habits: { hab1: '20:00', hab2: '21:00' } });
     const put = (stamp: number, items: [string, string][]) =>
@@ -619,6 +649,67 @@ describe('the scheduled run', () => {
     _resetPushTableForTest();
     await add({ morning: null, meals: { lunch: '12:30' } });
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T12:40:00Z'))).sent).toBe(1);
+  });
+  it('the end-of-day flag follows the newest upload only, even when two land at once', async () => {
+    const { STAMP_UPSERT } = await import('../../src/worker/pushapi.ts');
+    await add({ morning: '07:30' });
+    // A newer upload (stamp 3000) with the flag has landed; an older one (2000, without it) arrives in the same moment,
+    // past the "older schedule" check.
+    expect(
+      (
+        await call('/api/push/schedule', {
+          method: 'PUT',
+          jwt: alex,
+          body: JSON.stringify({ stamp: 3000, items: [], endOnly: true }),
+        })
+      ).status,
+    ).toBe(200);
+    sqlite.prepare(STAMP_UPSERT).run('alex@example.com', 2000, Date.now(), null);
+    expect(sqlite.prepare('SELECT stamp, endonly FROM remind_stamp').get()).toEqual({ stamp: 3000, endonly: 1 });
+    // The newer one without it clears it.
+    sqlite.prepare(STAMP_UPSERT).run('alex@example.com', 4000, Date.now(), null);
+    expect(sqlite.prepare('SELECT stamp, endonly FROM remind_stamp').get()).toEqual({ stamp: 4000, endonly: null });
+  });
+  it('adding the end-of-day column: only "already there" counts as done; any other failure is retried', async () => {
+    sqlite.exec('DROP TABLE remind_stamp');
+    sqlite.exec('CREATE TABLE remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER)');
+    const failing = (msg: string) =>
+      ({
+        prepare: (sql: string) =>
+          sql.startsWith('ALTER TABLE remind_stamp')
+            ? {
+                bind: () => ({
+                  run: async () => {
+                    throw new Error(msg);
+                  },
+                }),
+              }
+            : db.prepare(sql),
+      }) as unknown as typeof db;
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    _resetPushTableForTest();
+    await expect(ensurePushTable(failing('D1_ERROR: disk I/O error'))).rejects.toThrow();
+    expect(errors).toHaveBeenCalled();
+    expect(JSON.stringify(errors.mock.calls)).not.toMatch(/@|alex/);
+    // Not marked ready: the next use tries again, and adds it.
+    await ensurePushTable(db);
+    expect(
+      (sqlite.prepare('PRAGMA table_info(remind_stamp)').all() as { name: string }[]).some((c) => c.name === 'endonly'),
+    ).toBe(true);
+    // Another instance added it first: fine.
+    _resetPushTableForTest();
+    await expect(ensurePushTable(failing('duplicate column name: endonly'))).resolves.toBeUndefined();
+    errors.mockRestore();
+  });
+  it('a schedule table made before Just the days (no end-of-day column) is brought up to date', async () => {
+    sqlite.exec('DROP TABLE remind_stamp');
+    sqlite.exec('CREATE TABLE remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER)');
+    _resetPushTableForTest();
+    await add({ morning: '07:30' });
+    const put = (body: Record<string, unknown>) =>
+      call('/api/push/schedule', { method: 'PUT', jwt: alex, body: JSON.stringify(body) });
+    expect((await put({ stamp: 1000, items: [['2026-12-08', 'x']], endOnly: true })).status).toBe(200);
+    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T07:31:00Z'))).sent).toBe(0);
   });
   it('sends once even when two runs overlap', async () => {
     await add();

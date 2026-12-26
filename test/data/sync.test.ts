@@ -201,6 +201,132 @@ describe('what the person is told', () => {
   });
 });
 
+describe('Plan by: a plan taken from another device while sending (re-review 4)', () => {
+  /** Monday's set-up study at 18:30, and (with `onIt`) Monday's workout moved onto it on the other device. */
+  const timed = (onIt: boolean) => {
+    const c = defaultCfg();
+    c.settings.setup = { todo: [], planner: true, nudge: true, planBy: 'times', studyAt: '18:30' };
+    c.settings.studyPlans = [
+      { id: 'p1', name: 'Spanish', shade: 0, target: 'daily', week: 0, days: [0, 60, 0, 0, 0, 0, 0], exams: [] },
+    ];
+    c.schedule = {
+      ...c.schedule,
+      1: [
+        { id: 'g1', s: onIt ? '18:00' : '07:00', e: onIt ? '19:00' : '08:00', label: 'Gym session', kind: 'gym' },
+        { id: 's1', s: '18:30', e: '19:30', label: 'Spanish', kind: 'study', m: 60, p: 'p1', by: 'setup' },
+      ],
+    };
+    return c;
+  };
+  it('the 409 path places set-up study off the workout once, and sends that', async () => {
+    const calls = fakeServer([
+      ok({ user: 'alex@example.com', docs: { cfg: { t: 100, data: timed(false) } } }),
+      ok({ error: 'changed elsewhere', doc: { t: 200, data: timed(true) } }, 409),
+      ok({ ok: true, t: 201 }),
+    ]);
+    const { sync, docs } = await load();
+    const rewards = await import('../../src/app/lib/rewards.ts');
+    await sync.pull();
+    // Only a reward changed here, so the other device's plan is taken, with the workout it moved onto study.
+    rewards.bankWeeks(['2026-11-16']);
+    await vi.runOnlyPendingTimersAsync(); // the save finds the other device's: 409, combined here
+    expect((docs.cfg().schedule[1] ?? []).find((b) => b.kind === 'gym')?.s).toBe('18:00');
+    const study = () => (docs.cfg().schedule[1] ?? []).find((b) => b.kind === 'study');
+    expect(study()?.s).toBe('19:00');
+    await vi.runOnlyPendingTimersAsync(); // sent again
+    const sent = calls[2]?.body as { data: { schedule: Record<number, { kind: string; s: string }[]> } } | undefined;
+    expect(sent?.data.schedule[1]?.find((b) => b.kind === 'study')?.s).toBe('19:00');
+  });
+});
+
+describe('Plan by: the schedule this phone sends (re-review 5)', () => {
+  const daysPlan = (chosen: boolean) => {
+    const c = defaultCfg();
+    c.settings.setup = {
+      todo: [],
+      planner: false,
+      nudge: true,
+      planBy: 'days',
+      ...(chosen ? { planChosen: 'days' as const } : {}),
+    };
+    return c;
+  };
+  for (const chosen of [true, false])
+    it(`Just the days ${chosen ? 'chosen' : 'worked out from an old plan'}: the PUT ${chosen ? 'carries' : 'leaves out'} endOnly, and a change to it alone is sent again`, async () => {
+      const calls = fakeServer([
+        ok({ user: 'alex@example.com', docs: { cfg: { t: 100, data: daysPlan(chosen) } } }),
+        ok({ ok: true }),
+        ok({ ok: true }),
+      ]);
+      const { sync } = await load();
+      const notify = await import('../../src/app/lib/notify.ts');
+      await sync.pull();
+      await notify.sendSchedule(true);
+      const put = calls.find((c) => c.path === '/api/push/schedule');
+      const body = put?.body as { stamp: number; items: unknown[]; endOnly?: boolean } | undefined;
+      expect(body?.endOnly).toBe(chosen ? true : undefined);
+      expect(Object.keys(body ?? {}).sort()).toEqual(chosen ? ['endOnly', 'items', 'stamp'] : ['items', 'stamp']);
+      // Sent: the same again is not sent.
+      const n = calls.length;
+      await notify.sendSchedule();
+      expect(calls.length).toBe(n);
+      if (!chosen) return;
+      // As if what was sent last had the same days but no flag: the flag alone counts as a change.
+      ls.setItem('plantracker:remindsent', `${Date.now()}\n${JSON.stringify(['alex@example.com', body?.items])}`);
+      await notify.sendSchedule();
+      expect(calls.length).toBe(n + 1);
+    });
+});
+
+describe('Plan by: saving reminders sends the schedule at once when it decides them (re-review 6)', () => {
+  const plan = (mode: 'days' | 'times') => {
+    const c = defaultCfg();
+    c.settings.setup = { todo: [], planner: mode === 'times', nudge: true, planBy: mode, planChosen: mode };
+    return c;
+  };
+  /** The browser's push parts, stood in: notifications allowed, a service worker ready, one subscription. */
+  const browser = () => {
+    const sub = {
+      endpoint: 'https://fcm.googleapis.com/fcm/send/abc',
+      options: {},
+      toJSON: () => ({ keys: { p256dh: 'p', auth: 'a' } }),
+      unsubscribe: async () => true,
+    };
+    vi.stubGlobal('Notification', { permission: 'granted' });
+    vi.stubGlobal('navigator', {
+      userAgent: 'test',
+      platform: 'Linux',
+      maxTouchPoints: 0,
+      serviceWorker: { ready: Promise.resolve({ pushManager: { getSubscription: async () => sub } }) },
+    });
+    vi.stubGlobal('document', { addEventListener: () => undefined, visibilityState: 'visible' });
+    vi.stubGlobal('setInterval', () => 0);
+  };
+  for (const mode of ['days', 'times'] as const)
+    it(`with ${mode === 'days' ? 'a chosen Just the days' : 'Days and times'}, saving only a morning reminder ${mode === 'days' ? 'sends' : "doesn't send"} the schedule`, async () => {
+      browser();
+      const calls = fakeServer([
+        ok({ user: 'alex@example.com', docs: { cfg: { t: 100, data: plan(mode) } } }),
+        ok({ key: 'AAAA' }),
+        ok({ ok: true }),
+        ok({ ok: true }),
+        ok({ ok: true }),
+      ]);
+      const { sync } = await load();
+      const notify = await import('../../src/app/lib/notify.ts');
+      await sync.pull();
+      expect((await notify.saveReminders({ ...notify.NONE, morning: '07:30' })).k).toBe('ready');
+      await Promise.resolve();
+      await Promise.resolve();
+      const sched = calls.filter((c) => c.path === '/api/push/schedule');
+      if (mode === 'times') expect(sched).toEqual([]);
+      else {
+        expect(sched.length).toBeGreaterThan(0);
+        for (const c of sched) expect((c.body as { endOnly?: boolean }).endOnly).toBe(true);
+      }
+    });
+});
+
 describe('rewards never bring back an old plan (J-int r1b #2)', () => {
   const doors3 = { advent: { v: 1, year: 2026, doors: [3] } };
   it('banking a good week after another device edited the plan keeps that device’s plan, with both devices’ rewards', async () => {

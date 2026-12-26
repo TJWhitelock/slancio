@@ -3,6 +3,8 @@
 // the full pages use (lib/flow.ts quickFill, quickDiet); the full pages stay as Fine-tune.
 import { type ReactNode, useId, useState } from 'react';
 import { DN } from '../../../shared/model/dates.ts';
+import { timesMode } from '../../lib/areas.ts';
+import { closeSheet, openSheet } from '../../lib/ui.ts';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/meals.ts';
 import type { Activity } from '../../../shared/model/cardio.ts';
 import { RUN_ANSWERS, RUN_FOR, RUN_FOR_QUESTION, RUN_QUESTION } from '../../../shared/model/runwalk.ts';
@@ -17,12 +19,13 @@ import { ageNow } from '../../lib/born.ts';
 import { OLDER } from '../../../shared/model/trainer.ts';
 import { DayChips } from '../../components/DayChips.tsx';
 import { OptionList, RadioGrid } from '../../components/ui.tsx';
-import { TickListField } from '../../components/pickers.tsx';
+import { TickListField, TimeField, usePageSheet } from '../../components/pickers.tsx';
 import { CalcResult } from '../../components/CalcParts.tsx';
 import { Minus, Plus } from '../../components/icons.tsx';
 import { AimPage, LEVELS, OwnCardioList } from './ExerciseStep.tsx';
 import { BodyUnits } from './DietStep.tsx';
-import { dietLabel, DIET_ORDER, Grp, Seg } from './parts.tsx';
+import { ChangeRow, dietLabel, DIET_ORDER, Grp, Seg } from './parts.tsx';
+import { SplitPage } from './SplitPicker.tsx';
 
 type SetEx = (d: F.ExDraft) => void;
 type SetDiet = (d: F.DietDraft) => void;
@@ -93,7 +96,7 @@ export function QuickTraining({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNo
             { v: 'home' as const, l: 'Home' },
           ]}
           value={d.place}
-          onPick={(v) => set(v === d.place ? d : { ...d, place: v, split: null })}
+          onPick={(v) => set(v === d.place ? d : { ...d, place: v, split: null, splitPick: null })}
         />
       </div>
       <div className="f" data-q="level">
@@ -104,7 +107,7 @@ export function QuickTraining({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNo
           labelledBy={`${id}l`}
           items={LEVELS}
           value={d.level}
-          onPick={(v) => set(v === d.level ? d : { ...d, level: v, split: null })}
+          onPick={(v) => set(v === d.level ? d : { ...d, level: v, split: null, splitPick: null })}
         />
         {older ? <small className="fhint">Gentler start at 65 and over</small> : null}
       </div>
@@ -187,6 +190,21 @@ export function QuickWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         onChange={(n) => set({ ...d, most: n })}
       />
       {d.level === 'new' ? <small className="fhint">New lifters start with up to 3 a week.</small> : null}
+      <QuickSplitLine d={d} set={set} />
+      {/* Days and times (26 Dec): one time for each gym day. Just the days asks none. */}
+      {timesMode() ? (
+        <div className="f" data-q="gym-time">
+          <TimeField
+            label="Gym time"
+            value={d.gymTime ?? ''}
+            onChange={(v) => set({ ...d, gymTime: v })}
+            describedBy={`${id}gt`}
+          />
+          <small className="fhint" id={`${id}gt`}>
+            Each gym day
+          </small>
+        </div>
+      ) : null}
       <div className="f">
         <span className="flab" id={`${id}c`}>
           Cardio you like (optional)
@@ -239,6 +257,45 @@ export function QuickWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
           opening the session sheet over it. No hides them (and unticks Classes); they're kept for Yes again. */}
       {F.quickSets(d) ? <OwnCardioList d={d} set={set} /> : null}
     </>
+  );
+}
+
+/** The split line (owner, 26 Dec): the split Slancio will use for the days and "at most", and its days, as they change;
+ *  Change opens "Your workouts" over the page, and a pick there stays while the days offer it. */
+function QuickSplitLine({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const id = useId(),
+    line = F.quickSplit(d),
+    q = F.quickFill(d);
+  usePageSheet(id, {
+    title: 'Your workouts',
+    body: line ? (
+      <SplitPage
+        a={F.trainerOf(q)}
+        options={F.splitChoices(q)}
+        value={line.key}
+        noOwn
+        onPick={(v) => v !== 'own' && set(F.pickQuickSplit(d, v))}
+        onDone={() => closeSheet()}
+      />
+    ) : null,
+  });
+  if (!line) return null;
+  return (
+    <div className="list group" data-q="split-line">
+      <ChangeRow
+        what={`Workouts: ${line.name}`}
+        line={
+          (line.days ?? []).length
+            ? [1, 2, 3, 4, 5, 6, 0]
+                .filter((x) => line.days?.includes(x))
+                .map((x) => DN[x])
+                .join(', ')
+            : ''
+        }
+        haspopup
+        open={() => openSheet({ k: 'pick', id })}
+      />
+    </div>
   );
 }
 

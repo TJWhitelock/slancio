@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { carryForward, FMT, unknownTo, FMT_LEAVE } from '../../src/shared/model/carry.ts';
+import { carryForward, FMT, unknownTo, FMT_PLANBY } from '../../src/shared/model/carry.ts';
 import { meta } from '../../src/shared/model/defaults.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { LEG_PATTERNS } from '../../src/shared/model/goalplan.ts';
@@ -181,7 +181,7 @@ const older = (gym: Loose, drop: readonly string[]): Loose => {
 describe('older apps: a day’s swap to one of the new exercises (format 30)', () => {
   it('format 30, and the day key only a month knows', () => {
     // 29 is race plans 6b's; the food model's next change takes 31.
-    expect(FMT).toBe(FMT_LEAVE);
+    expect(FMT).toBe(FMT_PLANBY);
     expect(unknownTo('m-2026-12', 29)).toEqual([
       'gym.swap.sport',
       'meals.more',
@@ -204,6 +204,7 @@ describe('older apps: a day’s swap to one of the new exercises (format 30)', (
       'own.sport',
       'goal.row',
       'exercise.hold',
+      'setup.plan',
     ]);
     expect(unknownTo('cfg', 30)).toEqual([
       'eats',
@@ -216,6 +217,7 @@ describe('older apps: a day’s swap to one of the new exercises (format 30)', (
       'foodLeaveOut',
       'goal.row',
       'exercise.hold',
+      'setup.plan',
     ]);
   });
   it('cleaning keeps a swap to a new exercise (this app knows it)', () => {

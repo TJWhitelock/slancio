@@ -27,6 +27,7 @@ import {
   getDoc,
   loadLocal,
   putDoc,
+  settlePlan,
   wipeLocal,
 } from './docs.ts';
 import { emit } from './events.ts';
@@ -169,6 +170,8 @@ function mergeIn(n: DocName, theirs: { t: number; data: unknown }): 'days' | 'mi
     // The plan kept whole from this phone takes the other device's history, with this phone's plan from today.
     data = n === 'cfg' && m.how === 'mine' ? mergePlan(mine.data as Cfg, other as Cfg, today()) : m.data;
   putDoc(n, { t: Math.max(mine.t, theirs.t) + 1, data });
+  // The other device's plan taken (here or on a 409 while sending): set-up's study placed once, as on arrival.
+  if (n === 'cfg') settlePlan();
   return m.how;
 }
 
@@ -338,6 +341,8 @@ async function load(): Promise<void> {
       } else if (mine.t > 0) markPending(n); // made here and never sent
     }
     if (changed) ensure();
+    // Set-up's study on a workout in a plan that arrived: placed once now (saved, so sent with the rest).
+    if (changed) settlePlan();
     if (replaced) toast(keptMine(replaced));
     else if (merged) toast('Combined with changes from your other device');
     sync = 'ok';

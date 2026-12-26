@@ -14,7 +14,7 @@ import {
   setupFlow,
   closeSettings,
 } from './shell.ts';
-import { addSubject, pickBorn, pickOption, pickTicks } from './pick.ts';
+import { addSubject, pickBorn, pickOption, pickTicks, pickPlanBy } from './pick.ts';
 
 /** Track macros meal by meal (18 Dec): the meals list with Add food on the hero. */
 function withMacroBy(backup: string, macros: boolean): string {
@@ -453,6 +453,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   for (const a of ['Exercise', 'Nutrition', 'Study'])
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
+  await pickPlanBy(page);
   await fits('What should Slancio plan?');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   // ...each screen of the slim first run (23 Dec), with every part it can show open...

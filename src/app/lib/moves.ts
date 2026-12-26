@@ -17,6 +17,8 @@ export const asInput = (b: Block): BlockInput => ({
   kind: b.kind,
   ...(b.m != null ? { m: b.m } : {}),
   ...(b.txt ? { txt: b.txt } : {}),
+  ...(b.p ? { p: b.p } : {}),
+  ...(b.by ? { by: b.by } : {}),
 });
 /** The days as a change has left them, over the stored ones: for a second change worked out on the first. */
 export const after =
@@ -117,7 +119,9 @@ export function moveStudyEvery(
     opts,
   );
   if (!a.ok) return a;
-  const c = setWeekday(a.cfg, toW, [...templateOn(a.cfg, toW).map(asInput), asInput(b)], {
+  // Moved by hand: the person's own from now on (set-up never moves it).
+  const { by: _by, ...moved } = asInput(b);
+  const c = setWeekday(a.cfg, toW, [...templateOn(a.cfg, toW).map(asInput), moved], {
     ...opts,
     dayOf: after(a, dayOf),
   });
