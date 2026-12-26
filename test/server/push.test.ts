@@ -544,6 +544,35 @@ describe('the scheduled run', () => {
       ),
     ).toBe(1);
   });
+  it('Just the days (26 Dec): with the end-of-day flag, morning and meal reminders never come back once the schedule runs out', async () => {
+    await add({ morning: '07:30', evening: '21:00', meals: { lunch: '12:30' } });
+    const put = (body: Record<string, unknown>) =>
+      call('/api/push/schedule', { method: 'PUT', jwt: alex, body: JSON.stringify(body) });
+    // The schedule covers 8 December only (a phone not opened since).
+    const items = [
+      ['2026-12-08', 'o'],
+      ['2026-12-08', 'x'],
+    ];
+    // Strictly checked: true or false, nothing else.
+    for (const bad of ['yes', 1, null, {}])
+      expect((await put({ stamp: 900, items, endOnly: bad })).status, String(bad)).toBe(400);
+    expect((await put({ stamp: 1000, items, endOnly: true })).status).toBe(200);
+    // On the day: no morning or lunch, and the end of day comes.
+    for (const at of ['07:31', '12:31'])
+      expect((await runReminders({ ...env, DB: db }, new Date(`2026-12-08T${at}:00Z`))).sent, at).toBe(0);
+    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T21:01:00Z'))).sent).toBe(1);
+    expect(await decrypt(sent.at(-1)?.body ?? new Uint8Array())).toBe('{"k":"e"}');
+    // Weeks later, past the schedule's 14 days: still no morning or lunch.
+    for (const at of ['07:31', '12:31'])
+      expect((await runReminders({ ...env, DB: db }, new Date(`2026-12-30T${at}:00Z`))).sent, at).toBe(0);
+    // Days and times again (the flag left out, as an older app sends it): the morning and lunch come back.
+    expect((await put({ stamp: 2000, items })).status).toBe(200);
+    for (const at of ['07:31', '12:31'])
+      expect((await runReminders({ ...env, DB: db }, new Date(`2026-12-31T${at}:00Z`))).sent, at).toBe(1);
+    // An older upload (lower stamp) never sets it back.
+    expect((await put({ stamp: 1500, items, endOnly: true })).status).toBe(409);
+    expect((await runReminders({ ...env, DB: db }, new Date('2027-01-01T07:31:00Z'))).sent).toBe(1);
+  });
   it('habits (18 Dec): at each habit’s own time, only while the schedule says it is still owed, once a day, saying only "Habits"', async () => {
     await add({ morning: null, habits: { hab1: '20:00', hab2: '21:00' } });
     const put = (stamp: number, items: [string, string][]) =>
@@ -619,6 +648,16 @@ describe('the scheduled run', () => {
     _resetPushTableForTest();
     await add({ morning: null, meals: { lunch: '12:30' } });
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T12:40:00Z'))).sent).toBe(1);
+  });
+  it('a schedule table made before Just the days (no end-of-day column) is brought up to date', async () => {
+    sqlite.exec('DROP TABLE remind_stamp');
+    sqlite.exec('CREATE TABLE remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER)');
+    _resetPushTableForTest();
+    await add({ morning: '07:30' });
+    const put = (body: Record<string, unknown>) =>
+      call('/api/push/schedule', { method: 'PUT', jwt: alex, body: JSON.stringify(body) });
+    expect((await put({ stamp: 1000, items: [['2026-12-08', 'x']], endOnly: true })).status).toBe(200);
+    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T07:31:00Z'))).sent).toBe(0);
   });
   it('sends once even when two runs overlap', async () => {
     await add();

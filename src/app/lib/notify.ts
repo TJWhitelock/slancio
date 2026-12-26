@@ -497,6 +497,12 @@ export function needsSend(stored: string, body: string, now: number): boolean {
     at = Number(stored.slice(0, cut));
   return cut < 0 || !Number.isFinite(at) || stored.slice(cut + 1) !== body || now - at >= RESEND_MS || now < at;
 }
+/** The schedule as sent (remind.ts), and with Just the days the server's end-of-day flag (owner, 26 Dec): only
+ *  "Anything left to tick" comes, on any day, even once the 14 days run out. Left out with Days and times. */
+export function scheduleBody(): { items: ReturnType<typeof planSchedule>; endOnly?: true } {
+  const items = planSchedule().slice(0, MAX_ITEMS);
+  return timesMode() ? { items } : { items, endOnly: true };
+}
 /** Sends the person's plan schedule (remind.ts) when it has changed, from every signed-in copy of the app (F3, 16 Dec:
  *  a tick on a laptop counts, so the phone's evening reminder knows). The server keeps it only while the person has a
  *  phone with reminders. `force`: send it even if the same, as when a reminder has just been switched on. Quiet: tried
@@ -505,11 +511,11 @@ export async function sendSchedule(force = false): Promise<void> {
   if (!account) return;
   // Never before the first check with the server: an empty copy would wipe the schedule (review).
   if (!booted) return;
-  const items = planSchedule().slice(0, MAX_ITEMS),
-    body = JSON.stringify([account, items]);
+  const sched = scheduleBody(),
+    body = JSON.stringify([account, sched.items, sched.endOnly ?? false]);
   if (!force && !needsSend(lastSent(), body, Date.now())) return;
   try {
-    const r = await call('PUT', '/api/push/schedule', { stamp: Date.now(), items });
+    const r = await call('PUT', '/api/push/schedule', { stamp: Date.now(), ...sched });
     if (r.ok) lsPut(REMIND_SENT, `${Date.now()}\n${body}`);
   } catch {
     /* sent at the next change */

@@ -1266,6 +1266,15 @@ describe('Just the days: only the end-of-day reminder (owner, 26 Dec 20:59)', ()
     expect(planSchedule('2026-12-28').some(([at, k]) => k === 'o' && at === '2026-12-28')).toBe(false);
     expect(await sentOn()).toEqual(expect.arrayContaining(['m', 'e']));
   });
+  it('the schedule sent carries the end-of-day flag with Just the days, and leaves it out with Days and times', async () => {
+    await busyPlan();
+    const { scheduleBody } = await import('../../src/app/lib/notify.ts');
+    expect('endOnly' in scheduleBody()).toBe(false);
+    F.setPlanBy('days');
+    expect(scheduleBody().endOnly).toBe(true);
+    F.setPlanBy('times');
+    expect('endOnly' in scheduleBody()).toBe(false);
+  });
   it('Notification settings: only “Anything left to tick” (and Feed) with Just the days, a short line, the rest back after', async () => {
     const { createElement } = await import('react'),
       { renderToStaticMarkup } = await import('react-dom/server'),
