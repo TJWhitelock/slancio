@@ -10,6 +10,8 @@ import { areaOn, needsSetup } from '../../src/app/lib/areas.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, type FirstRun, firstRunProblem } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
+import { nowItem, timeline } from '../../src/app/lib/dated.ts';
+import { planSchedule } from '../../src/app/lib/remind.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { SPLITS } from '../../src/shared/model/splits.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
@@ -82,11 +84,16 @@ describe('the question on "What should Slancio plan?"', () => {
     expect(firstRunProblem(run({ planBy: 'times' }), false)).toBeNull();
     expect(firstRunProblem(run(), false)).toBeNull();
   });
-  it('Days and times: Your week on and set up with its usual wake, work and bed, never asked', async () => {
+  it('Days and times: Your week on and set up with its usual wake and bed, no work assumed, never asked', async () => {
     await start('times');
     expect(areaOn('planner')).toBe(true);
     expect(needsSetup('planner')).toBe(false);
-    expect(labels(1)).toEqual(['Wake up 07:00', 'Work 09:00–17:30', 'Go to bed 22:30']);
+    expect(labels(1)).toEqual(['Wake up 07:00', 'Go to bed 22:30']);
+    expect(
+      Object.values(cfg().schedule)
+        .flat()
+        .filter((b) => b.label === 'Work'),
+    ).toEqual([]);
     expect(labels(6)).toEqual(['Wake up 07:00', 'Go to bed 22:30']);
     expect(F.flowAreas()).not.toContain('planner');
   });
@@ -114,6 +121,12 @@ describe('the slim Your week', () => {
     const days = exerciseOf(cfg()).plan?.split?.weekdays ?? [];
     expect(days.length).toBe(3);
     for (const d of days) expect((cfg().schedule[d] ?? []).find((b) => b.kind === 'gym')?.s).toBe('18:00');
+    // Still no work assumed (owner, 26 Dec): the gym time adds none.
+    expect(
+      Object.values(cfg().schedule)
+        .flat()
+        .filter((b) => b.label === 'Work'),
+    ).toEqual([]);
   });
   it('the split line: the split quickFill uses, and a pick from the others sticks while it fits the days', async () => {
     await start('days');
@@ -197,12 +210,59 @@ describe('Plan by, switched on Your first week', () => {
     F.setPlanBy('times');
     expect(areaOn('planner')).toBe(true);
     expect(needsSetup('planner')).toBe(false);
-    expect(labels(1)).toEqual(['Wake up 07:00', 'Work 09:00–17:30', 'Go to bed 22:30']);
+    expect(labels(1)).toEqual(['Wake up 07:00', 'Go to bed 22:30']);
     F.setPlanBy('days');
     expect(areaOn('planner')).toBe(false);
-    // On again: the times kept, not added twice.
+    // On again: the times kept, not added twice, and still no work.
     F.setPlanBy('times');
-    expect(labels(1)).toEqual(['Wake up 07:00', 'Work 09:00–17:30', 'Go to bed 22:30']);
+    expect(labels(1)).toEqual(['Wake up 07:00', 'Go to bed 22:30']);
+  });
+});
+
+describe('Just the days shows no planned time, and fires nothing at one', () => {
+  it('Today, the hero and reminders lose the gym, study and session times; switching back brings them back', async () => {
+    await start('times');
+    const ride = { id: 'c1', day: 6, act: 'cycle' as const, type: 'tempo' as const, keep: true as const, at: '10:00' };
+    expect(F.saveArea('exercise', training({ gymTime: '18:00', cardioSet: 'yes', cardioList: [ride] }))).toBeNull();
+    expect(
+      F.saveArea('study', {
+        subjects: [{ ...F.subjectDraft(), name: 'Spanish', target: 'daily', mins: 60, days: [0, 1, 2, 3, 4, 5, 6] }],
+        gone: [],
+        time: '06:30',
+      }),
+    ).toBeNull();
+    const gymDay = (exerciseOf(cfg()).plan?.split?.weekdays ?? [])[0] ?? 1,
+      on = (dow: number): string => {
+        let d = '2026-12-28';
+        while (new Date(`${d}T12:00:00Z`).getUTCDay() !== dow)
+          d = new Date(new Date(`${d}T12:00:00Z`).getTime() + 864e5).toISOString().slice(0, 10);
+        return d;
+      },
+      times = (d: string): string[] =>
+        timeline(d)
+          .filter((x) => x.k === 'cardio' || (x.k === 'block' && ['gym', 'study'].includes(x.b.kind)))
+          .map((x) => x.t),
+      shown = (d: string) =>
+        timeline(d)
+          .filter((x): x is Extract<typeof x, { k: 'block' }> => x.k === 'block' && ['gym', 'study'].includes(x.b.kind))
+          .map((x) => `${x.b.s}${x.b.e}`)
+          .join(''),
+      planned = () => planSchedule('2026-12-28').filter(([, k]) => k === 'w' || k === 'y');
+    expect(times(on(gymDay))).toContain('18:00');
+    expect(times(on(6))).toContain('10:00');
+    expect(planned().length).toBeGreaterThan(0);
+    F.setPlanBy('days');
+    expect(times(on(gymDay)).filter(Boolean)).toEqual([]);
+    expect(times(on(6)).filter(Boolean)).toEqual([]);
+    expect(shown(on(gymDay))).toBe('');
+    expect(planned()).toEqual([]);
+    expect(nowItem(on(gymDay), '05:00')).toBeNull();
+    // Kept on the week, so switching back brings them back unchanged.
+    expect((cfg().schedule[gymDay] ?? []).find((b) => b.kind === 'gym')?.s).toBe('18:00');
+    F.setPlanBy('times');
+    expect(times(on(gymDay))).toContain('18:00');
+    expect(times(on(6))).toContain('10:00');
+    expect(planned().length).toBeGreaterThan(0);
   });
 });
 

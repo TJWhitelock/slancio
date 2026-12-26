@@ -68,6 +68,7 @@ import {
   PACE,
   type Pace,
   pacesFor,
+  hasWorkBlocks,
   plannerFrom,
   SESSIONS,
   type Sessions,
@@ -2458,9 +2459,11 @@ function carryGymTime(d: ExDraft): Outcome {
   if (t === plannedGymTime()) return done;
   const pf = plannerFrom(cfg().schedule),
     w = workNow(cfg());
-  // No gym blocks yet (Days and times, 26 Dec): their length from the workouts, as Your week's set-up does.
+  // No gym blocks yet (Days and times, 26 Dec): their length from the workouts, as Your week's set-up does. No work is
+  // assumed: a week without Work blocks gets none from plannerFrom's starting work days.
   return setUpPlanner({
     ...pf,
+    workDays: hasWorkBlocks(cfg().schedule) ? pf.workDays : [],
     gymDays: splitGymDays(),
     gymWeekday: t,
     gymWeekend: t,

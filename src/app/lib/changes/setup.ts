@@ -15,7 +15,14 @@ import { dietNow, setDiet, setSuggestions, suggestionsOn } from '../diet.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { inSessionOrder } from '../../../shared/model/gymdays.ts';
 import { freshIdeas } from '../ideas.ts';
-import { defaultAnswers, plannerFrom, plannerNext, type PlannerAnswers, type SetupAnswers } from '../setup.ts';
+import {
+  defaultAnswers,
+  hasWorkBlocks,
+  plannerFrom,
+  plannerNext,
+  type PlannerAnswers,
+  type SetupAnswers,
+} from '../setup.ts';
 import { areaOn, liftsNow, setupOf } from '../areas.ts';
 import { cleanAnswers } from '../../../shared/model/trainer.ts';
 import { cleanWork, tidyWork, workProblem } from '../../../shared/model/work.ts';
@@ -315,21 +322,22 @@ function placeStudy(was: ReadonlyMap<string, readonly number[]>, at?: string): v
 }
 
 /**
- * Days and times switched on (owner, 26 Dec): Your week on with its usual wake, bed and work where the week has none
- * (work only when no work hours are kept), set up already so set-up never asks them; changeable in Settings › Your
- * week. Gym and study blocks are left as they are.
+ * Days and times switched on (owner, 26 Dec): Your week on with its usual wake and bed where the week has none, set up
+ * already so set-up never asks them; changeable in Settings › Your week. No work is assumed: Work blocks or work hours
+ * the week already has stay, and none are added. Gym and study blocks are left as they are.
  */
 export function usualTimes(): Outcome {
   const c = cfg(),
     p = plannerFrom(c.schedule),
-    hours = !!c.settings.work && (cleanWork(c.settings.work)?.week ?? []).some(Boolean);
+    // Work blocks already on the week stay as they are (plannerNext keeps them); none are made up.
+    hasWork = hasWorkBlocks(c.schedule);
   plan.setPlanner(true);
   dated(() => {
     cfg().settings.setup = { ...setupOf(), times: true };
   });
   const next = plannerNext(
     cfg().schedule,
-    { ...p, workDays: hours ? [] : p.workDays, gymDays: [], gymWeekday: '', gymWeekend: '', gymMins: 0 },
+    { ...p, workDays: hasWork ? p.workDays : [], gymDays: [], gymWeekday: '', gymWeekend: '', gymMins: 0 },
     false,
   );
   if (JSON.stringify(next) !== JSON.stringify(cfg().schedule)) {

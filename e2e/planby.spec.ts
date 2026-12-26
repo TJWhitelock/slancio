@@ -4,7 +4,7 @@
 // or shown. The slim Your week names its split, and Change picks another. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { addSubject, pickOption, pickTime } from './pick.ts';
-import { aboutYou } from './shell.ts';
+import { aboutYou, closeSettings, openSettings, toTab } from './shell.ts';
 import { who } from './fixture.ts';
 
 const SHOTS = 'test-results/plan-by';
@@ -150,6 +150,88 @@ test('Just the days: no time asked on Your week, the session sheet or Study, and
   await expect(change(page, 'plan by')).toContainText('Just the days');
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${SHOTS}/after-390-light-first-week-days.png`, fullPage: true });
+  await page.context().close();
+});
+
+/** A Monday morning, so Today is a gym day (Monday, Wednesday and Friday are tapped) with study (weekdays). */
+const MONDAY = new Date('2026-12-28T09:00:00');
+/** Days and times through to Your first week: the gym at 18:00 and study on weekdays at 19:30. */
+async function timedWeek(page: Page): Promise<void> {
+  await toYourWeek(page, 'Days and times');
+  await pickTime(page, 'Gym time', '18:00');
+  await next(page).click();
+  await expect(page.locator('#fl-h')).toHaveText('Study');
+  await addSubject(page, 'Spanish', 'Day', 1, 30, { days: 'Weekdays' });
+  await pickTime(page, 'Study time (optional)', '19:30');
+  await next(page).click();
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+}
+const startToToday = async (page: Page) => {
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.locator('#tabs')).toBeVisible();
+  await toTab(page, 'Today');
+};
+
+test('Days and times on Today: the gym and study at their times, wake and bed, and no work assumed', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'planbye@example.com');
+  await page.clock.setFixedTime(MONDAY);
+  await page.reload();
+  await timedWeek(page);
+  await startToToday(page);
+  const day = page.locator('#app');
+  await expect(day.getByText('Wake up', { exact: true })).toBeVisible();
+  await expect(day.getByText('Go to bed', { exact: true })).toBeVisible();
+  await expect(day.getByText(/^(Work|Start work|Finish work)$/)).toHaveCount(0);
+  await expect(day.locator('.num, time, .at').filter({ hasText: '18:00' }).first()).toBeVisible();
+  await expect(day.locator('.num, time, .at').filter({ hasText: '19:30' }).first()).toBeVisible();
+  await page.context().close();
+});
+
+test('Just the days on Today: no gym or study time; Your week on again brings the same times back', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'planbyf@example.com');
+  await page.clock.setFixedTime(MONDAY);
+  await page.reload();
+  await timedWeek(page);
+  await change(page, 'plan by').click();
+  await page
+    .locator('#sheet')
+    .getByRole('button', { name: /^Just the days/ })
+    .click();
+  await expect(change(page, 'plan by')).toContainText('Just the days');
+  await startToToday(page);
+  const day = page.locator('#app');
+  // The workout and study are there, at no time; nothing else at a planned time either.
+  await expect(day.getByText(/Spanish/).first()).toBeVisible();
+  await expect(day.getByText('18:00', { exact: true })).toHaveCount(0);
+  await expect(day.getByText('19:30', { exact: true })).toHaveCount(0);
+  await expect(day.getByText('Wake up', { exact: true })).toHaveCount(0);
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/after-390-light-today-days.png`, fullPage: true });
+  // Your week on again (Settings › What you track), set up from the times it kept: they come back as they were.
+  await openSettings(page);
+  await page.getByRole('button', { name: /^What you track/ }).click();
+  const sw = page.getByRole('switch', { name: /^Your week/ });
+  await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await closeSettings(page);
+  await toTab(page, 'Today');
+  await page
+    .getByRole('region', { name: /fill in your day|New in your plan/ })
+    .getByRole('button', { name: 'Set up Your week' })
+    .click();
+  await page.getByRole('region', { name: 'Set up Planner' }).getByRole('button', { name: 'Done' }).click();
+  await page.keyboard.press('Escape');
+  await toTab(page, 'Today');
+  await expect(day.getByText('18:00', { exact: true }).first()).toBeVisible();
+  await expect(day.getByText('19:30', { exact: true }).first()).toBeVisible();
   await page.context().close();
 });
 

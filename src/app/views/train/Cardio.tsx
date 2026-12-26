@@ -4,6 +4,7 @@
 // sessions a week, fixed sessions, the legs rules). Sessions are ticked off on Exercise and the day pages (CardioTicks),
 // with an optional time or distance: runs live in Strava, so nothing is timed here. Every change applies from today,
 // with Undo; days gone by keep the sessions they had (exerciseplan.ts cardioWeek).
+import { areaOn } from '../../lib/areas.ts';
 import { fmtDist, inDist } from '../../lib/units.ts';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { dayFull, DN, dow, fmtD, fmtS, today, wkStart } from '../../../shared/model/dates.ts';
@@ -979,7 +980,10 @@ export function CardioFixedPage(): ReactNode {
                   <RowBtn
                     key={s.id}
                     title={sessionTitle(s)}
-                    meta={[dayFull(s.day), s.mins ? `${s.mins} min` : '', s.at ?? ''].filter(Boolean).join(' · ')}
+                    // Just the days (26 Dec): the time it is at isn't shown; it's kept for Days and times.
+                    meta={[dayFull(s.day), s.mins ? `${s.mins} min` : '', areaOn('planner') ? (s.at ?? '') : '']
+                      .filter(Boolean)
+                      .join(' · ')}
                     chevron
                     haspopup
                     onClick={() => openSheet({ k: 'cardioFixed', id: s.id })}

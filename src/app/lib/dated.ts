@@ -370,6 +370,15 @@ function raceEve(d: string): boolean {
   return on;
 }
 /** plan.ts blocksFor, with the day's own plan. */
+/** Whether a day shows planned times for workouts, study and sessions: only with Your week on ("Days and times",
+ *  26 Dec) and set up by that day. */
+export const plannedTimes = (d: string): boolean => areaOn('planner') && !waitingOn('planner', d);
+/** A gym or study block without its planned time, its length kept as minutes. */
+function untimed(b: Block): Block {
+  if (b.kind !== 'gym' && b.kind !== 'study') return b;
+  const m = b.m || mins(b.s, b.e);
+  return { ...b, s: '', e: '', ...(m ? { m } : {}) };
+}
 export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Record<string, { to: string }> } {
   const rec = readDay(d),
     c = planOn(d),
@@ -382,11 +391,16 @@ export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Rec
     exam = examDayFilter(d, c, rec),
     off = pausedFilter(c, rec),
     // The day before the race: its gym session is left off, unless it was done.
-    eve = raceEve(d) && !rec.gym?.done;
+    eve = raceEve(d) && !rec.gym?.done,
+    // "Just the days" (Your week off, 26 Dec): no gym or study at a planned time on any day. The week keeps the times,
+    // so Days and times brings them back unchanged; the minutes stay. Nothing is reminded at a planned time either
+    // (remind.ts reads these).
+    times = plannedTimes(d);
   const base = (work ? [...template.filter((b) => !isWorkBlock(b)), ...workBlocks(work, d)] : template)
     .filter((b) => !hiddenKind(b.kind, t) && !exam?.(b) && !off?.(b) && !(eve && b.kind === 'gym'))
     // Phase L3: planned at another time on this day only (Plan week).
     .map((b) => (at?.[b.id] ? { ...b, s: at[b.id]?.s ?? b.s, e: at[b.id]?.e ?? b.e } : b))
+    .map((b) => (times ? b : untimed(b)))
     .sort((a, b) => (a.s || '').localeCompare(b.s || ''));
   // Study added to the day for a paused plan isn't proposed either (review), unless it was done.
   const paused = c.settings.pausedPlans ?? [],
@@ -398,7 +412,14 @@ export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Rec
       paused.includes(x.p && ids.includes(x.p) ? x.p : (ids[0] ?? ''));
   return {
     base,
-    extra: (rec.extra ?? []).filter((x) => !hiddenKind(x.kind, t) && !offExtra(x)),
+    extra: (rec.extra ?? [])
+      .filter((x) => !hiddenKind(x.kind, t) && !offExtra(x))
+      // A workout or study added for the day keeps its time once done (when it really happened); planned, it has none.
+      .map((x) =>
+        times || x.done || (x.kind !== 'gym' && x.kind !== 'study')
+          ? x
+          : { ...x, s: '', e: '', mins: x.mins || mins(x.s, x.e) },
+      ),
     skip: rec.skip ?? {},
   };
 }
@@ -942,8 +963,9 @@ export function timeline(d: string): Item[] {
           k: 'cardio',
           id: x.id,
           label: p?.label ?? 'Cardio',
-          t: log?.at || p?.s || '',
-          e: p?.e ?? '',
+          // Just the days: at no planned time; once logged, at the time it was done.
+          t: log?.at || (planner ? p?.s : '') || '',
+          e: planner ? (p?.e ?? '') : '',
           done: !!log,
           session: x,
           ...(log ? { log } : {}),

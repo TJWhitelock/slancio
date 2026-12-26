@@ -538,6 +538,10 @@ export interface PlannerAnswers {
 const isWake = (b: Block): boolean => b.kind === 'note' && !b.e && b.label === 'Wake up';
 const isBed = (b: Block): boolean => b.kind === 'note' && !b.e && b.label === 'Go to bed';
 const isWork = (b: Block): boolean => b.kind === 'note' && !!b.e && b.label === 'Work';
+/** Whether the week has any Work blocks: without them no work is assumed (owner, 26 Dec), so plannerFrom's starting
+ *  work days aren't written when only the gym or wake and bed change. */
+export const hasWorkBlocks = (schedule: Record<number, Block[]>): boolean =>
+  Object.values(schedule).some((day) => day.some(isWork));
 /** The Planner's own blocks: waking, work and bedtime. Today hides them while Planner is off (L2 r1 #2); the schedule
  *  keeps them, so they come back when it is switched on again. */
 export const plannerBlock = (b: Block): boolean => isWake(b) || isBed(b) || isWork(b);

@@ -122,21 +122,14 @@ export async function finishFirstRun(
     }
   }
   // First run phase 1 (15 Dec): nothing assumed; the set-up flow asks for each area's answers. Days and times (26 Dec):
-  // Your week on with its usual wake, bed and work (changeable in Settings), set up already, so set-up never asks them.
+  // Your week on with its usual wake and bed and no work (nothing about the person assumed; work is added in Settings ›
+  // Your week), set up already, so set-up never asks them.
   const a = blankAnswers(),
     times = f.planBy === 'times',
     usual = defaultAnswers();
   const c = buildPlan({
       ...a,
-      ...(times
-        ? {
-            wake: usual.wake,
-            bed: usual.bed,
-            workDays: usual.workDays,
-            workStart: usual.workStart,
-            workEnd: usual.workEnd,
-          }
-        : {}),
+      ...(times ? { wake: usual.wake, bed: usual.bed } : {}),
       name: first,
       lastName: last,
       ...(f.sex ? { sex: f.sex } : {}),
