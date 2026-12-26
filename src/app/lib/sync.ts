@@ -170,6 +170,8 @@ function mergeIn(n: DocName, theirs: { t: number; data: unknown }): 'days' | 'mi
     // The plan kept whole from this phone takes the other device's history, with this phone's plan from today.
     data = n === 'cfg' && m.how === 'mine' ? mergePlan(mine.data as Cfg, other as Cfg, today()) : m.data;
   putDoc(n, { t: Math.max(mine.t, theirs.t) + 1, data });
+  // The other device's plan taken (here or on a 409 while sending): set-up's study placed once, as on arrival.
+  if (n === 'cfg') settlePlan();
   return m.how;
 }
 

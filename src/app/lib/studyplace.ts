@@ -99,10 +99,18 @@ export const minutesNow = (c: Cfg): Map<string, number[]> =>
  * holds the minutes and its plan, marked as set-up's (`by`). With Days and times (`at`) each block starts at the study
  * time, or round the workouts (studyAt). Left out, a block keeps the time it has. Only set-up's blocks follow the
  * subject's days and minutes, and go with it; every other block is left exactly as it is. A day with a study block for
- * the plan gets none; a day whose minutes are as they were (`was`) gets none either, so one deleted stays deleted.
+ * the plan gets none, and nor does a day whose minutes are as they were (`was`), so one deleted stays deleted. With
+ * `onlyNew` (Settings, re-review 4), nor does a day that had minutes at all: a block the person deleted stays deleted
+ * whatever its minutes become, and only a day newly on (or a new plan) gets one. Set-up's own pages put one back when
+ * that day's time changes there (onboarding review).
  * Returns the week as it would be.
  */
-export function placedWeek(c: Cfg, was: ReadonlyMap<string, readonly number[]>, at?: string): Record<number, Block[]> {
+export function placedWeek(
+  c: Cfg,
+  was: ReadonlyMap<string, readonly number[]>,
+  at?: string,
+  onlyNew = false,
+): Record<number, Block[]> {
   const plans = studyPlansOf(c.settings),
     first = plans[0]?.id,
     next: Record<number, Block[]> = {};
@@ -131,7 +139,8 @@ export function placedWeek(c: Cfg, was: ReadonlyMap<string, readonly number[]>, 
     }
     for (const p of plans) {
       const m = p.target === 'daily' ? (p.days[day] ?? 0) : 0;
-      if (!m || m === was.get(p.id)?.[day]) continue;
+      const had = was.get(p.id)?.[day] ?? 0;
+      if (!m || m === had || (onlyNew && had > 0)) continue;
       if (out.some((b) => b.kind === 'study' && (b.p === p.id || (!b.p && p.id === first)))) continue;
       out.push({ id: uid(), ...when(null, m), label: p.name, kind: 'study', m, p: p.id, by: 'setup' });
     }

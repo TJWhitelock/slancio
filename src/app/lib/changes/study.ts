@@ -70,13 +70,14 @@ export function savePlans(next: readonly StudyPlan[], t = todayNow()): Outcome {
     s.examName === after.examName
   )
     return done;
-  // Set-up's study follows the plans' days, as set-up places it (re-review 3): a day taken off loses its block and a
-  // day added back gets one, at the study time chosen. Only with a study time chosen (otherwise as it was).
+  // Set-up's study follows the plans' days, as set-up places it (re-review 3): a day taken off loses its block. With a
+  // study time chosen, a day added gets one at that time; with Just the days (none chosen), nothing is added and the
+  // blocks keep their times (re-review 4).
   const was = minutesNow(cfg()),
     at = cleanSetup(s0.setup).studyAt;
   dated(() => {
     cfg().settings = after;
-    if (at) cfg().schedule = { ...cfg().schedule, ...placedWeek(cfg(), was, at) };
+    cfg().schedule = { ...cfg().schedule, ...placedWeek(cfg(), at ? was : minutesNow(cfg()), at, true) };
   });
   save('cfg');
   return done;

@@ -1022,6 +1022,47 @@ describe('re-review 2: study re-placed where every plan save goes through (docs.
     expect(studyOn(2)).toMatchObject({ s: '18:30', e: '19:30', by: 'setup', p: p.id });
     clearAll();
   });
+  it('a study block the person deleted stays deleted when the subject’s minutes change in Settings (re-review 4)', async () => {
+    const A = await morning('18:30');
+    const studyCh = await import('../../src/app/lib/changes/study.ts'),
+      { studyPlans } = await import('../../src/app/lib/studyplans.ts'),
+      p = studyPlans()[0],
+      st = studyOn(2);
+    if (!p || !st) throw new Error('no plan');
+    A.deleteBlock(2, st.id);
+    expect(studyOn(2)).toBeUndefined();
+    expect(studyCh.editPlan(p.id, { days: p.days.map((m) => (m ? 90 : 0)) }).ok).toBe(true);
+    expect(studyOn(2)).toBeUndefined();
+    // The others follow the new minutes.
+    expect(studyOn(3)).toMatchObject({ s: '18:30', e: '20:00', m: 90 });
+  });
+  it('Just the days: a day taken off a subject in Settings loses its block too; nothing is added (re-review 4)', async () => {
+    await start('days');
+    expect(
+      F.saveArea('study', {
+        subjects: [{ ...F.subjectDraft(), name: 'Spanish', target: 'daily', mins: 60, days: [1, 2, 3] }],
+        gone: [],
+      }),
+    ).toBeNull();
+    const studyCh = await import('../../src/app/lib/changes/study.ts'),
+      { studyPlans } = await import('../../src/app/lib/studyplans.ts'),
+      p = studyPlans()[0];
+    if (!p) throw new Error('no plan');
+    expect(setupOf().studyAt).toBeUndefined();
+    expect(studyOn(2)).toMatchObject({ s: '', m: 60, by: 'setup' });
+    expect(studyCh.editPlan(p.id, { days: p.days.map((m, d) => (d === 2 ? 0 : m)) }).ok).toBe(true);
+    expect(studyOn(2)).toBeUndefined();
+    expect(studyOn(1)).toMatchObject({ s: '', m: 60 });
+    // A day added in Settings with Just the days: nothing put on the week (as before this branch).
+    expect(studyCh.editPlan(p.id, { days: p.days.map((m, d) => (d === 5 ? 60 : m)) }).ok).toBe(true);
+    expect(studyOn(5)).toBeUndefined();
+  });
+  it('the study plan sheet promises nothing about the week staying as it is (re-review 4)', async () => {
+    const { readFileSync } = await import('node:fs'),
+      src = readFileSync(fileURLToPath(new URL('../../src/app/components/sheets/study.tsx', import.meta.url)), 'utf8'),
+      copy = [...src.matchAll(/>([^<>{}]*[A-Za-z][^<>{}]*)</g)].map((m) => m[1] ?? '').join(' ');
+    expect(copy).not.toMatch(/won.t (add|change|put)|not (added|put) on|doesn.t (add|change)|your week stays/i);
+  });
   it('no room for study: kept with no time through a reload and later saves, and Your first week still says so', async () => {
     await start('times');
     expect(F.saveArea('exercise', training({ gymTime: '12:00' }))).toBeNull();

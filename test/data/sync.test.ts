@@ -201,6 +201,44 @@ describe('what the person is told', () => {
   });
 });
 
+describe('Plan by: a plan taken from another device while sending (re-review 4)', () => {
+  /** Monday's set-up study at 18:30, and (with `onIt`) Monday's workout moved onto it on the other device. */
+  const timed = (onIt: boolean) => {
+    const c = defaultCfg();
+    c.settings.setup = { todo: [], planner: true, nudge: true, planBy: 'times', studyAt: '18:30' };
+    c.settings.studyPlans = [
+      { id: 'p1', name: 'Spanish', shade: 0, target: 'daily', week: 0, days: [0, 60, 0, 0, 0, 0, 0], exams: [] },
+    ];
+    c.schedule = {
+      ...c.schedule,
+      1: [
+        { id: 'g1', s: onIt ? '18:00' : '07:00', e: onIt ? '19:00' : '08:00', label: 'Gym session', kind: 'gym' },
+        { id: 's1', s: '18:30', e: '19:30', label: 'Spanish', kind: 'study', m: 60, p: 'p1', by: 'setup' },
+      ],
+    };
+    return c;
+  };
+  it('the 409 path places set-up study off the workout once, and sends that', async () => {
+    const calls = fakeServer([
+      ok({ user: 'alex@example.com', docs: { cfg: { t: 100, data: timed(false) } } }),
+      ok({ error: 'changed elsewhere', doc: { t: 200, data: timed(true) } }, 409),
+      ok({ ok: true, t: 201 }),
+    ]);
+    const { sync, docs } = await load();
+    const rewards = await import('../../src/app/lib/rewards.ts');
+    await sync.pull();
+    // Only a reward changed here, so the other device's plan is taken, with the workout it moved onto study.
+    rewards.bankWeeks(['2026-11-16']);
+    await vi.runOnlyPendingTimersAsync(); // the save finds the other device's: 409, combined here
+    expect((docs.cfg().schedule[1] ?? []).find((b) => b.kind === 'gym')?.s).toBe('18:00');
+    const study = () => (docs.cfg().schedule[1] ?? []).find((b) => b.kind === 'study');
+    expect(study()?.s).toBe('19:00');
+    await vi.runOnlyPendingTimersAsync(); // sent again
+    const sent = calls[2]?.body as { data: { schedule: Record<number, { kind: string; s: string }[]> } } | undefined;
+    expect(sent?.data.schedule[1]?.find((b) => b.kind === 'study')?.s).toBe('19:00');
+  });
+});
+
 describe('rewards never bring back an old plan (J-int r1b #2)', () => {
   const doors3 = { advent: { v: 1, year: 2026, doors: [3] } };
   it('banking a good week after another device edited the plan keeps that device’s plan, with both devices’ rewards', async () => {
