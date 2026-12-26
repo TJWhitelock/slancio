@@ -1,14 +1,21 @@
 // Where set-up's study goes on each day (owner, 26 Dec: workouts and study never overlap), worked out from a plan
-// alone, so a change to the week's workouts can carry the move in the same change and the same Undo (re-review S2:
-// one place, so no path that moves a workout can miss it). Only set-up's own study blocks (`by`) move; a block the
-// person copied, moved or edited is theirs and is left exactly as it is.
-import { uid } from '../../shared/model/dates.ts';
+// alone. docs.ts save() runs it on every save of the plan made on this phone, the one point every change to the week
+// goes through, so no path that moves a workout can miss it (re-review 2), and it is part of that save: dated with it,
+// and put back by its Undo (a restored plan places the same way). Only set-up's own study blocks (`by`) move; a block
+// the person copied, moved or edited is theirs and is left exactly as it is.
+import { clone, uid } from '../../shared/model/dates.ts';
 import { exerciseOf } from '../../shared/model/exerciseplan.ts';
 import { studyPlansOf } from '../../shared/model/studyplans.ts';
-import type { Block, Cfg } from '../../shared/model/types.ts';
+import { withHistory } from '../../shared/model/history.ts';
+import type { Block, Cfg, Day } from '../../shared/model/types.ts';
 import { cleanSetup } from '../../shared/model/validate.ts';
-import { combine, type DayOf, type Done, draft } from './planchange.ts';
-import { wakeBed } from './setup.ts';
+
+/** A weekday's waking and bedtime (setup.ts wakeBed's rule, here so the plan's save needs nothing from the app). */
+function wakeBed(day: readonly Block[]): { wake?: string; bed?: string } {
+  const mark = (l: string): string | undefined =>
+    day.find((b) => b.kind === 'note' && !b.e && b.label === l)?.s || undefined;
+  return { wake: mark('Wake up'), bed: mark('Go to bed') };
+}
 
 const toMins = (t: string): number => {
   const [h = 0, m = 0] = t.split(':').map(Number);
@@ -20,7 +27,7 @@ export const hhmmOf = (n: number): string => {
 };
 /** The workouts at a time on a weekday, as [start, end] minutes, in order: its gym blocks and the timed set sessions
  *  (a fixed session on that day, or a walk or an Other with that day; an hour when no length is given). */
-function busyOn(c: Cfg, weekday: number, day: readonly Block[]): [number, number][] {
+function busyOn(c: Cfg, weekday: number, day: readonly Pick<Block, 'kind' | 's' | 'e'>[]): [number, number][] {
   const cardio = exerciseOf(c).plan?.cardio,
     span = (at: string, m: number | undefined): [number, number] => [toMins(at), toMins(at) + (m || 60)];
   return [
@@ -40,8 +47,9 @@ function studyAt(
   m: number,
   weekday: number,
   day: readonly Block[],
+  more: readonly Pick<Block, 'kind' | 's' | 'e'>[] = [],
 ): { s: string; e: string } | null {
-  const busy = busyOn(c, weekday, day),
+  const busy = busyOn(c, weekday, [...day, ...more]),
     { wake, bed } = wakeBed(day),
     first = wake ? toMins(wake) : 0,
     last = bed && toMins(bed) > first ? toMins(bed) : 24 * 60 - 1,
@@ -114,19 +122,60 @@ export const changedDays = (c: Cfg, next: Record<number, Block[]>): number[] =>
   [0, 1, 2, 3, 4, 5, 6].filter((d) => JSON.stringify(next[d] ?? []) !== JSON.stringify(c.schedule[d] ?? []));
 
 /**
- * A change to the week, with set-up's study moved off its workouts again in the same change (and Undo), from the study
- * time chosen. As it is when no study time was chosen or nothing needs to move.
+ * Set-up's study placed on a plan about to be saved, in place: from the study time chosen, nothing without one. With
+ * `dated`, the move is dated from `today` with the rest of the save (a day's changes merge, the earliest "before"
+ * winning), so days gone by read as before. Returns whether anything moved.
  */
-export function withStudyPlaced(r: Done, dayOf: DayOf, today: string): Done {
-  const at = cleanSetup(r.cfg.settings.setup).studyAt;
-  if (!r.touches.cfg || !at) return r;
-  const next = placedWeek(r.cfg, minutesNow(r.cfg), at),
-    days = changedDays(r.cfg, next);
-  if (!days.length) return r;
-  const dr = draft(r.cfg, (d) => (d in r.days ? (r.days[d] ?? undefined) : dayOf(d)), today);
-  for (const d of days) {
-    const list = dr.schedule(d);
-    list.splice(0, list.length, ...(next[d] ?? []));
+export function placeStudyIn(c: Cfg, today: string, dated: boolean): boolean {
+  const at = cleanSetup(c.settings.setup).studyAt;
+  if (!at) return false;
+  const next = placedWeek(c, minutesNow(c), at),
+    days = changedDays(c, next);
+  if (!days.length) return false;
+  const before = dated ? clone(c) : null;
+  c.schedule = { ...c.schedule, ...next };
+  if (before) withHistory(before, c, today);
+  return true;
+}
+
+/**
+ * One date's set-up study, off that day's own workouts (re-review 2: a workout moved just this once): the times it
+ * would be at that day only (Day.at), or null when the day needs no change. A block skipped that day, or given a time of
+ * the person's own that day that clears the workouts, is left as it is.
+ */
+export function dayStudy(c: Cfg, weekday: number, day: Day): Record<string, { s: string; e: string }> | null {
+  const at = cleanSetup(c.settings.setup).studyAt;
+  if (!at || day.off) return null;
+  const plans = studyPlansOf(c.settings),
+    template = c.schedule[weekday] ?? [],
+    shown = (b: Block): Block => {
+      const own = day.at?.[b.id];
+      return own ? { ...b, s: own.s, e: own.e } : b;
+    },
+    blocks = template.filter((b) => !day.skip?.[b.id]).map(shown),
+    // That day's other workouts: one moved or kept there, at a time and not done.
+    more = (day.extra ?? []).filter((x) => x.kind === 'gym' && !x.done && x.s && x.e),
+    busy = busyOn(c, weekday, [...blocks, ...more]),
+    clashes = (s: string, e: string): boolean => !!s && busy.some(([a, z]) => toMins(s) < z && a < toMins(e || s));
+  const out = { ...(day.at ?? {}) };
+  let moved = false;
+  for (const b of template) {
+    if (!mine(b) || day.skip?.[b.id]) continue;
+    const own = day.at?.[b.id];
+    if (own ? !clashes(own.s, own.e) : !clashes(b.s, b.e)) continue;
+    const p = plans.find((x) => x.id === b.p),
+      m = p && p.target === 'daily' ? (p.days[weekday] ?? 0) : 0;
+    if (!m) continue;
+    const w = studyAt(
+      c,
+      at,
+      m,
+      weekday,
+      blocks.filter((x) => x.id !== b.id),
+      more,
+    ) ?? { s: '', e: '' };
+    out[b.id] = w;
+    moved = true;
   }
-  return combine(r, dr.done({}));
+  return moved ? out : null;
 }

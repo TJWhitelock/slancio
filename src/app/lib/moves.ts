@@ -6,6 +6,7 @@ import type { Block, Cfg, Day } from '../../shared/model/types.ts';
 import { templateOn } from './history.ts';
 import { blockMinutes } from './plan.ts';
 import { combine, type DayOf, type Done, draft, type Refused, refused } from './planchange.ts';
+import { dayStudy } from './studyplace.ts';
 import { type BlockInput, setWeekday } from './weekplan.ts';
 
 /** A block as the weekday editor sends it to setWeekday. */
@@ -25,6 +26,26 @@ export const after =
   (r: Done, dayOf: DayOf): DayOf =>
   (d: string): Day | undefined =>
     d in r.days ? (r.days[d] ?? undefined) : dayOf(d);
+
+/**
+ * A change with each day it touched keeping set-up's study off that day's own workouts (re-review 2: a workout moved
+ * just this once), in the same change and Undo: the study moves for that date only (Day.at). The weekly plan's study
+ * is placed when the plan is saved (docs.ts save).
+ */
+export function withDayStudy(r: Done, dayOf: DayOf): Done {
+  const dr = draft(r.cfg, after(r, dayOf));
+  let any = false;
+  for (const [d, day] of Object.entries(r.days)) {
+    if (!day) continue;
+    const at = dayStudy(r.cfg, dow(d), day);
+    if (!at) continue;
+    const x = dr.day(d);
+    if (Object.keys(at).length) x.at = at;
+    else delete x.at;
+    any = true;
+  }
+  return any ? combine(r, dr.done({})) : r;
+}
 
 /** Skips a weekly block on one day (the row menu's "Skip today"), as a change with an Undo. */
 export function skipOn(cfg: Cfg, dayOf: DayOf, d: string, id: string): Done {

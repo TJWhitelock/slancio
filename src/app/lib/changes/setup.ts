@@ -23,7 +23,7 @@ import {
   type PlannerAnswers,
   type SetupAnswers,
 } from '../setup.ts';
-import { changedDays, minutesNow, placedWeek } from '../studyplace.ts';
+import { changedDays, placedWeek } from '../studyplace.ts';
 import { areaOn, liftsNow, setupOf } from '../areas.ts';
 import { cleanAnswers } from '../../../shared/model/trainer.ts';
 import { cleanWork, tidyWork, workProblem } from '../../../shared/model/work.ts';
@@ -262,17 +262,6 @@ function placeStudy(was: ReadonlyMap<string, readonly number[]>, at?: string): v
 }
 
 /**
- * Set-up's study blocks moved again from the study time chosen (review of 26 Dec, must-fix 2): after the workouts move
- * (a new gym time, other gym days, set sessions), so study never sits on one. Only set-up's own blocks, and none added.
- * Nothing without a study time chosen.
- */
-export function restudy(): void {
-  const at = setupOf().studyAt;
-  if (!at) return;
-  placeStudy(minutesNow(cfg()), at);
-}
-
-/**
  * Days and times switched on (owner, 26 Dec): Your week on with its usual wake and bed where the week has none, set up
  * already so set-up never asks them; changeable in Settings › Your week. No work is assumed: Work blocks or work hours
  * the week already has stay, and none are added. Gym and study blocks are left as they are.
@@ -454,8 +443,6 @@ export function setUpPlanner(p: PlannerAnswers, t = todayNow()): Outcome {
     });
     save('cfg');
   }
-  // The gym blocks may have moved: study comes off them again.
-  restudy();
   plan.setUpDone('planner');
   return done;
 }

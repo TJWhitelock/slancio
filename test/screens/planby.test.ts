@@ -321,13 +321,13 @@ describe('study time', () => {
   it('one change, one Undo: the workout added and the study it moved go back together', async () => {
     await weekdays();
     const wp = await import('../../src/app/lib/weekplan.ts'),
-      { withStudyPlaced } = await import('../../src/app/lib/studyplace.ts'),
       { commit } = await import('../../src/app/lib/changes/dated.ts'),
       { readDay } = await import('../../src/app/lib/docs.ts'),
       before = structuredClone(cfg().schedule),
       r = wp.addWorkoutDay(cfg(), { weekday: 2, s: '18:30' }, { today: '2026-12-26', dayOf: readDay });
     if (!r.ok) throw new Error(r.problem);
-    const back = commit(withStudyPlaced(r, readDay, '2026-12-26'));
+    // Stored as any change is: the plan's save places the study, and the change's Undo puts both back.
+    const back = commit(r);
     clear(2);
     expect(studyOn(2)?.s).not.toBe('18:30');
     expect(back()).toBeUndefined();
@@ -803,6 +803,182 @@ describe('Plan by kept with the plan (review S4, S5)', () => {
     // Once kept, it is what it says, whatever the week.
     c.settings.setup = { todo: [], planner: true, nudge: true, planBy: 'days' };
     expect(planByOf()).toBe('days');
+  });
+});
+
+describe('re-review 2: study re-placed where every plan save goes through (docs.ts save)', () => {
+  const toM = (t: string): number => {
+    const [h = 0, m = 0] = t.split(':').map(Number);
+    return h * 60 + m;
+  };
+  /** Each weekday's set-up study clear of its workouts (gym blocks and timed set sessions). */
+  const clearAll = (): void => {
+    const cardio = exerciseOf(cfg()).plan?.cardio;
+    for (let d = 0; d < 7; d++) {
+      const day = cfg().schedule[d] ?? [],
+        st = day.find((b) => b.kind === 'study' && b.by === 'setup');
+      if (!st?.s) continue;
+      const busy = [
+        ...day.filter((b) => b.kind === 'gym' && b.s).map((b) => [b.s, b.e]),
+        ...(cardio?.fixed ?? [])
+          .filter((x) => x.day === d && x.at)
+          .map((x) => [x.at ?? '', addMins(x.at ?? '', x.mins || 60)]),
+        ...(cardio?.extra ?? [])
+          .filter((x) => x.days.includes(d) && x.at)
+          .map((x) => [x.at ?? '', addMins(x.at ?? '', x.mins || 60)]),
+      ];
+      for (const [a = '', z = ''] of busy)
+        expect(toM(st.s) >= toM(z) || toM(st.e) <= toM(a), `day ${d}: study ${st.s}–${st.e} on ${a}–${z}`).toBe(true);
+    }
+  };
+  const studyOn = (d: number) => (cfg().schedule[d] ?? []).find((b) => b.kind === 'study');
+  const morning = async (studyTime: string) => {
+    await start('times');
+    expect(F.saveArea('exercise', training({ gymTime: '07:00' }))).toBeNull();
+    expect(
+      F.saveArea('study', {
+        subjects: [{ ...F.subjectDraft(), name: 'Spanish', target: 'daily', mins: 60, days: [1, 2, 3, 4, 5] }],
+        gone: [],
+        time: studyTime,
+      }),
+    ).toBeNull();
+    return import('../../src/app/lib/actions.ts');
+  };
+  const cardioNow = async () => {
+    const { defaultCardio } = await import('../../src/shared/model/cardio.ts');
+    return (
+      exerciseOf(cfg()).plan?.cardio ?? {
+        ...defaultCardio('2026-12-26'),
+        own: true,
+        perWeek: 1,
+        acts: ['run' as const],
+      }
+    );
+  };
+  it('a set run added on Train at the study time: study goes after it', async () => {
+    const A = await morning('18:00');
+    expect(studyOn(2)?.s).toBe('18:00');
+    const c = await cardioNow();
+    const run = { id: 'c9', day: 2, act: 'run' as const, type: 'easy' as const, at: '18:00', mins: 60 };
+    expect(
+      A.saveCardioPlan({ ...c, fixed: [...c.fixed, run], perWeek: Math.max(c.perWeek, c.fixed.length + 1) }, 'Saved'),
+    ).toBe(true);
+    clearAll();
+    expect(studyOn(2)?.s).toBe('19:00');
+  });
+  it('a walk added on Train at the study time: the same', async () => {
+    const A = await morning('18:00');
+    const c = await cardioNow();
+    const walk = { id: 'e9', act: 'walk' as const, type: 'easy' as const, days: [2], mins: 60, at: '18:00' };
+    expect(A.saveCardioPlan({ ...c, extra: [...(c.extra ?? []), walk] }, 'Saved')).toBe(true);
+    clearAll();
+    expect(studyOn(2)?.s).toBe('19:00');
+  });
+  it('a race plan with new gym days, then Switch back: study off the workouts each time, back on the old days', async () => {
+    const A = await morning('07:00');
+    const { gymDayOptions } = await import('../../src/shared/model/gymdays.ts'),
+      { defaultCardio } = await import('../../src/shared/model/cardio.ts'),
+      before = exerciseOf(cfg()).plan?.split?.weekdays ?? [],
+      goal = { dist: 'half' as const, date: '2027-04-17', days: [2, 4, 6], longDay: 6, from: 60, start: '2026-12-28' },
+      pick = gymDayOptions(cfg(), goal, '2026-12-26').find(
+        (o) => o.n > 0 && [...o.days].sort().join() !== [...before].sort().join(),
+      );
+    if (!pick) throw new Error('no option with other gym days');
+    const p = { ...defaultCardio('2026-12-26'), own: true as const, goal };
+    expect(A.startGoalPlan(p, pick, 'Started')).toBe(true);
+    expect([...(exerciseOf(cfg()).plan?.split?.weekdays ?? [])].sort()).toEqual([...pick.days].sort());
+    clearAll();
+    // A weekday no longer a gym day has study at the time chosen again.
+    for (const d of before.filter((x) => !pick.days.includes(x) && x >= 1 && x <= 5))
+      expect(studyOn(d)?.s, `day ${d}`).toBe('07:00');
+    const now = exerciseOf(cfg()).plan?.cardio;
+    if (!now) throw new Error('no plan');
+    expect(A.stopGoalPlan(now, true)).toBe(true);
+    expect([...(exerciseOf(cfg()).plan?.split?.weekdays ?? [])].sort()).toEqual([...before].sort());
+    clearAll();
+  });
+  it('a snapshot Undo puts the study back with the workouts', async () => {
+    await morning('07:00');
+    const { snapshot } = await import('../../src/app/lib/docs.ts'),
+      exCh = await import('../../src/app/lib/changes/exercise.ts'),
+      was = structuredClone(cfg().schedule),
+      back = snapshot(['cfg']);
+    expect(exCh.setGymDays([2, 4, 6]).ok).toBe(true);
+    clearAll();
+    expect(cfg().schedule).not.toEqual(was);
+    back();
+    expect(cfg().schedule).toEqual(was);
+  });
+  it('any plan save: workouts changed in place and saved, study comes off them', async () => {
+    await morning('18:30');
+    const { save } = await import('../../src/app/lib/docs.ts'),
+      g = (cfg().schedule[1] ?? []).find((b) => b.kind === 'gym');
+    if (!g) throw new Error('no Monday workout');
+    g.s = '18:00';
+    g.e = '19:00';
+    save('cfg');
+    clearAll();
+    expect(studyOn(1)?.s).toBe('19:00');
+  });
+  it('no code writes the plan to this phone except through save() (or putDoc, for a copy from the account)', async () => {
+    const { readFileSync, readdirSync } = await import('node:fs'),
+      { join } = await import('node:path'),
+      root = fileURLToPath(new URL('../../src/app', import.meta.url)),
+      files: string[] = [];
+    const walk = (dir: string): void => {
+      for (const e of readdirSync(dir, { withFileTypes: true }))
+        if (e.isDirectory()) walk(join(dir, e.name));
+        else if (/\.tsx?$/.test(e.name)) files.push(join(dir, e.name));
+    };
+    walk(root);
+    const docs = readFileSync(join(root, 'lib/docs.ts'), 'utf8');
+    // writeLocal (the only write of a document to this phone) is called by putDoc and save alone.
+    expect([...docs.matchAll(/writeLocal\(/g)].length).toBe(3);
+    expect(docs).toMatch(/export function putDoc[\s\S]*?writeLocal\(n, doc\);[\s\S]*?\n}/);
+    expect(docs).toMatch(
+      /export function save\(name: DocName, part\?: string\): void \{[\s\S]*?placeStudyIn\([\s\S]*?writeLocal\(name, doc\);/,
+    );
+    for (const f of files) {
+      const src = readFileSync(f, 'utf8'),
+        name = f.slice(root.length + 1);
+      if (name === 'lib/docs.ts') continue;
+      expect(src, name).not.toMatch(/writeLocal\(|lsPut\(\s*LS\b|['"]plantracker:cfg['"]/);
+      // putDoc takes a copy from the account (another device's, placed there), never a change made here.
+      if (/\bputDoc\(/.test(src)) expect(['lib/sync.ts'], name).toContain(name);
+    }
+  });
+  it('a set-up study block opened and saved with nothing changed stays set-up’s', async () => {
+    const A = await morning('18:30');
+    const st = studyOn(2);
+    if (!st) throw new Error('no study');
+    expect(A.saveBlock(2, st.id, { label: st.label, s: st.s, e: st.e, kind: 'study' })).toBe(true);
+    expect(studyOn(2)?.by).toBe('setup');
+  });
+  it('a workout moved just this once onto the study time: that day’s study moves, that date only', async () => {
+    const A = await morning('18:00');
+    const g = (cfg().schedule[1] ?? []).find((b) => b.kind === 'gym');
+    if (!g) throw new Error('no Monday workout');
+    const r = A.moveWorkout({
+      from: '2026-12-28',
+      id: g.id,
+      to: '2026-12-29',
+      mode: 'week',
+      today: '2026-12-26',
+      at: { s: '18:00', e: '19:00' },
+    });
+    expect(r.ok).toBe(true);
+    const items = (d: string) =>
+      timeline(d).flatMap((x) =>
+        x.k === 'block' && x.b.kind === 'study'
+          ? [`study ${x.b.s}–${x.b.e}`]
+          : x.k === 'extra'
+            ? [`${x.x.kind} ${x.x.s}–${x.x.e}`]
+            : [],
+      );
+    expect(items('2026-12-29')).toEqual(['gym 18:00–19:00', 'study 19:00–20:00']);
+    // The weekly plan and next Tuesday as they were.
+    expect(studyOn(2)?.s).toBe('18:00');
+    expect(items('2027-01-05')).toEqual(['study 18:00–19:00']);
   });
 });
 

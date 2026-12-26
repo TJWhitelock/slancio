@@ -51,7 +51,6 @@ import {
   setUpExercise,
   setUpPlanner,
   setUpSubjects,
-  restudy,
   usualTimes,
 } from './changes/setup.ts';
 import { commit } from './changes/dated.ts';
@@ -2520,11 +2519,6 @@ function carryGymTime(d: ExDraft): Outcome {
 }
 
 /* ---------- Next and Don't plan ---------- */
-/** Study set up at a time comes off the workouts again once they may have moved (review of 26 Dec, must-fix 2). */
-function restudied(): Outcome {
-  restudy();
-  return done;
-}
 /** One change, then another only when the first worked. */
 const then = (o: Outcome, f: () => Outcome): Outcome => (o.ok ? f() : o);
 type AnyDraft = ExDraft | DietDraft | StudyDraft | WeekDraft;
@@ -2557,10 +2551,7 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
     ex = area === 'exercise' ? exNow(quick ? quickFill(d as ExDraft) : (d as ExDraft)) : null;
   const back = snapshot(['cfg']),
     o = ex
-      ? then(
-          then(saveExercise(ex), () => carryGymTime(ex)),
-          restudied,
-        )
+      ? then(saveExercise(ex), () => carryGymTime(ex))
       : area === 'diet'
         ? saveDiet(quick ? quickDiet(d as DietDraft) : (d as DietDraft))
         : area === 'study'

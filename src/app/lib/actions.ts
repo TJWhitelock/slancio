@@ -9,7 +9,7 @@ import type { EatingTimes } from '../../shared/recipes/rules.ts';
 import * as wc from './weekcheck.ts';
 import { BUSY_RUN_KEY } from './busyrun.ts';
 import { fmtDist, fmtWeight, unitsNow } from './units.ts';
-import type { Units } from '../../shared/model/types.ts';
+import type { Block, Units } from '../../shared/model/types.ts';
 import * as csv from './csv.ts';
 import { addD, dayFull, dow, fmtD, hm, num, today, wkStart } from '../../shared/model/dates.ts';
 import { commit, compactIfDue } from './changes/dated.ts';
@@ -21,8 +21,7 @@ import { migrateMealBlocks, setMealTime as setMealTimePure, tickTime } from './m
 import * as wk from './workplan.ts';
 import type { OneOff, WorkHours, WorkWeek } from '../../shared/model/work.ts';
 import { cleanDate, cleanTime } from '../../shared/model/validate.ts';
-import { after, asInput, moveStudyEvery, moveStudyWeek, skipOn } from './moves.ts';
-import { withStudyPlaced } from './studyplace.ts';
+import { after, asInput, moveStudyEvery, moveStudyWeek, skipOn, withDayStudy } from './moves.ts';
 import { combine, type Done } from './planchange.ts';
 import { words } from './words.ts';
 import { isFrozen, macrosOnDay } from './dated.ts';
@@ -610,8 +609,9 @@ function fresh(): Cfg {
  *  Undo; otherwise the change is there to see, so `msg` is only read out (toast plan, 22 Dec). */
 function stored(r: Done, msg: string, undo = false): void {
   closeSheet();
-  // Set-up's study comes off the week's workouts in the same change, whatever moved them (re-review S2).
-  const back = commit(withStudyPlaced(r, readDay, today()));
+  // Set-up's study comes off a day's own workouts for that date in the same change (a workout moved just this once);
+  // the weekly plan's is placed by the plan's save (docs.ts save).
+  const back = commit(withDayStudy(r, readDay));
   if (undo) toast(msg, back);
   else say(msg);
 }
@@ -634,9 +634,11 @@ export function saveBlock(
     fail('Give it a name');
     return false;
   }
-  // The block edited is the person's own from now on (set-up never moves it); its study plan stays.
+  // The block edited is the person's own from now on (set-up never moves it); its study plan stays. Saved with nothing
+  // changed, it is as it was (re-review 2).
+  const same = (b: Block): boolean => b.label === o.label && b.s === o.s && b.e === o.e && b.kind === o.kind;
   const blocks = (cfg().schedule[weekday] ?? []).map((b) =>
-    b.id === id
+    b.id === id && !same(b)
       ? {
           id,
           label: o.label,
@@ -1570,8 +1572,6 @@ export function setGymDays(days: readonly number[]): boolean {
     toast(o.problem);
     return false;
   }
-  // Study set up at a time comes off the workouts' new days (review of 26 Dec, must-fix 2).
-  setupCh.restudy();
   return true;
 }
 /** The gym split's easier week: every 4th, 5th or 6th week, from today. The choice shows it: no message. */
