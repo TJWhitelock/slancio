@@ -223,6 +223,19 @@ export function save(name: DocName, part?: string): void {
   writeLocal(name, doc);
   emit();
 }
+/**
+ * A plan that arrived from the account (another device, or an older app's save) with set-up's study on a workout:
+ * placed once on arrival and saved, so it is sent back (re-review 3). Nothing is saved when nothing moved, so two
+ * devices agree and never send it back and forth. Returns whether it was saved.
+ */
+export function settlePlan(): boolean {
+  const doc = docs.cfg;
+  if (!doc) return false;
+  const c = doc.data;
+  if (!placeStudyIn(c, today(), !(cleanSetup(c.settings.setup).flow && !allDays().length))) return false;
+  save('cfg');
+  return true;
+}
 export const saveDay = (d: string): void => {
   if (!frozenDay(d)) save(monthDoc(d), d);
 };

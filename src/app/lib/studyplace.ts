@@ -2,12 +2,13 @@
 // alone. docs.ts save() runs it on every save of the plan made on this phone, the one point every change to the week
 // goes through, so no path that moves a workout can miss it (re-review 2), and it is part of that save: dated with it,
 // and put back by its Undo (a restored plan places the same way). Only set-up's own study blocks (`by`) move; a block
-// the person copied, moved or edited is theirs and is left exactly as it is.
+// the person copied, moved or edited is theirs and is left exactly as it is, and so is anything planned for one date
+// only (Day.at, a workout moved just this once): the person's own choice for that day wins (re-review 3).
 import { clone, uid } from '../../shared/model/dates.ts';
 import { exerciseOf } from '../../shared/model/exerciseplan.ts';
 import { studyPlansOf } from '../../shared/model/studyplans.ts';
 import { withHistory } from '../../shared/model/history.ts';
-import type { Block, Cfg, Day } from '../../shared/model/types.ts';
+import type { Block, Cfg } from '../../shared/model/types.ts';
 import { cleanSetup } from '../../shared/model/validate.ts';
 
 /** A weekday's waking and bedtime (setup.ts wakeBed's rule, here so the plan's save needs nothing from the app). */
@@ -47,9 +48,8 @@ function studyAt(
   m: number,
   weekday: number,
   day: readonly Block[],
-  more: readonly Pick<Block, 'kind' | 's' | 'e'>[] = [],
 ): { s: string; e: string } | null {
-  const busy = busyOn(c, weekday, [...day, ...more]),
+  const busy = busyOn(c, weekday, day),
     { wake, bed } = wakeBed(day),
     first = wake ? toMins(wake) : 0,
     last = bed && toMins(bed) > first ? toMins(bed) : 24 * 60 - 1,
@@ -136,46 +136,4 @@ export function placeStudyIn(c: Cfg, today: string, dated: boolean): boolean {
   c.schedule = { ...c.schedule, ...next };
   if (before) withHistory(before, c, today);
   return true;
-}
-
-/**
- * One date's set-up study, off that day's own workouts (re-review 2: a workout moved just this once): the times it
- * would be at that day only (Day.at), or null when the day needs no change. A block skipped that day, or given a time of
- * the person's own that day that clears the workouts, is left as it is.
- */
-export function dayStudy(c: Cfg, weekday: number, day: Day): Record<string, { s: string; e: string }> | null {
-  const at = cleanSetup(c.settings.setup).studyAt;
-  if (!at || day.off) return null;
-  const plans = studyPlansOf(c.settings),
-    template = c.schedule[weekday] ?? [],
-    shown = (b: Block): Block => {
-      const own = day.at?.[b.id];
-      return own ? { ...b, s: own.s, e: own.e } : b;
-    },
-    blocks = template.filter((b) => !day.skip?.[b.id]).map(shown),
-    // That day's other workouts: one moved or kept there, at a time and not done.
-    more = (day.extra ?? []).filter((x) => x.kind === 'gym' && !x.done && x.s && x.e),
-    busy = busyOn(c, weekday, [...blocks, ...more]),
-    clashes = (s: string, e: string): boolean => !!s && busy.some(([a, z]) => toMins(s) < z && a < toMins(e || s));
-  const out = { ...(day.at ?? {}) };
-  let moved = false;
-  for (const b of template) {
-    if (!mine(b) || day.skip?.[b.id]) continue;
-    const own = day.at?.[b.id];
-    if (own ? !clashes(own.s, own.e) : !clashes(b.s, b.e)) continue;
-    const p = plans.find((x) => x.id === b.p),
-      m = p && p.target === 'daily' ? (p.days[weekday] ?? 0) : 0;
-    if (!m) continue;
-    const w = studyAt(
-      c,
-      at,
-      m,
-      weekday,
-      blocks.filter((x) => x.id !== b.id),
-      more,
-    ) ?? { s: '', e: '' };
-    out[b.id] = w;
-    moved = true;
-  }
-  return moved ? out : null;
 }

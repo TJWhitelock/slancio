@@ -31,9 +31,10 @@ import {
   studyPlansOf,
   withStudyPlans,
 } from '../../../shared/model/studyplans.ts';
-import { cleanDate, cleanText, cleanTime } from '../../../shared/model/validate.ts';
+import { cleanDate, cleanSetup, cleanText, cleanTime } from '../../../shared/model/validate.ts';
 import { cfg, editDay, readDay, save, saveDay } from '../docs.ts';
 import { plansOn, studyWindows } from '../studyplans.ts';
+import { minutesNow, placedWeek } from '../studyplace.ts';
 import { endOf, placeSession, type Session } from '../studylog.ts';
 import { dated } from './dated.ts';
 import { done, type Outcome, refuse } from './outcome.ts';
@@ -69,8 +70,13 @@ export function savePlans(next: readonly StudyPlan[], t = todayNow()): Outcome {
     s.examName === after.examName
   )
     return done;
+  // Set-up's study follows the plans' days, as set-up places it (re-review 3): a day taken off loses its block and a
+  // day added back gets one, at the study time chosen. Only with a study time chosen (otherwise as it was).
+  const was = minutesNow(cfg()),
+    at = cleanSetup(s0.setup).studyAt;
   dated(() => {
     cfg().settings = after;
+    if (at) cfg().schedule = { ...cfg().schedule, ...placedWeek(cfg(), was, at) };
   });
   save('cfg');
   return done;

@@ -938,10 +938,19 @@ describe('re-review 2: study re-placed where every plan save goes through (docs.
     expect(docs).toMatch(
       /export function save\(name: DocName, part\?: string\): void \{[\s\S]*?placeStudyIn\([\s\S]*?writeLocal\(name, doc\);/,
     );
+    // The plan's storage key is written in writeLocal alone: no other lsPut of a document key, in docs.ts or anywhere.
+    const lsDoc = /lsPut\(\s*(?:LS\b|`\$\{LS\}|['"`]plantracker:)/g;
+    expect([...docs.matchAll(lsDoc)].length).toBe(1);
+    expect(docs).toMatch(/function writeLocal\([^)]*\): void \{\n\s*lsPut\(LS \+ n,/);
+    // A plan that arrives from the account is placed once, on arrival.
+    expect(readFileSync(join(root, 'lib/sync.ts'), 'utf8')).toMatch(/if \(changed\) settlePlan\(\);/);
     for (const f of files) {
       const src = readFileSync(f, 'utf8'),
         name = f.slice(root.length + 1);
+      // Storage is written through lsPut (storage.ts) alone.
+      if (name !== 'lib/storage.ts') expect(src, name).not.toMatch(/localStorage\.setItem\(|\bsetItem\(/);
       if (name === 'lib/docs.ts') continue;
+      expect([...src.matchAll(lsDoc)].length, name).toBe(0);
       expect(src, name).not.toMatch(/writeLocal\(|lsPut\(\s*LS\b|['"]plantracker:cfg['"]/);
       // putDoc takes a copy from the account (another device's, placed there), never a change made here.
       if (/\bputDoc\(/.test(src)) expect(['lib/sync.ts'], name).toContain(name);
@@ -954,10 +963,23 @@ describe('re-review 2: study re-placed where every plan save goes through (docs.
     expect(A.saveBlock(2, st.id, { label: st.label, s: st.s, e: st.e, kind: 'study' })).toBe(true);
     expect(studyOn(2)?.by).toBe('setup');
   });
-  it('a workout moved just this once onto the study time: that day’s study moves, that date only', async () => {
+  const items = (d: string) =>
+    timeline(d)
+      .flatMap((x) =>
+        x.k === 'block' && (x.b.kind === 'study' || x.b.kind === 'gym')
+          ? [`${x.b.kind} ${x.b.s}–${x.b.e}`]
+          : x.k === 'extra'
+            ? [`${x.x.kind} ${x.x.s}–${x.x.e}`]
+            : [],
+      )
+      .sort();
+  // Re-review 3: single-date shifting is dropped (the coordinator's fallback). Anything planned for one date is the
+  // person's own and stays where they put it; the weekly plan's study is never touched by it.
+  it('a workout moved just this once leaves the week’s study alone; Put back leaves that date at its usual time', async () => {
     const A = await morning('18:00');
     const g = (cfg().schedule[1] ?? []).find((b) => b.kind === 'gym');
     if (!g) throw new Error('no Monday workout');
+    const week = structuredClone(cfg().schedule);
     const r = A.moveWorkout({
       from: '2026-12-28',
       id: g.id,
@@ -967,18 +989,98 @@ describe('re-review 2: study re-placed where every plan save goes through (docs.
       at: { s: '18:00', e: '19:00' },
     });
     expect(r.ok).toBe(true);
-    const items = (d: string) =>
-      timeline(d).flatMap((x) =>
-        x.k === 'block' && x.b.kind === 'study'
-          ? [`study ${x.b.s}–${x.b.e}`]
-          : x.k === 'extra'
-            ? [`${x.x.kind} ${x.x.s}–${x.x.e}`]
-            : [],
-      );
-    expect(items('2026-12-29')).toEqual(['gym 18:00–19:00', 'study 19:00–20:00']);
-    // The weekly plan and next Tuesday as they were.
-    expect(studyOn(2)?.s).toBe('18:00');
-    expect(items('2027-01-05')).toEqual(['study 18:00–19:00']);
+    expect(cfg().schedule).toEqual(week);
+    expect(items('2026-12-29')).toEqual(['gym 18:00–19:00', 'study 18:00–19:00']);
+    // Put back (the row's own): onto Monday again.
+    A.unmoveWorkout('2026-12-28', g.id);
+    expect(items('2026-12-29')).toEqual(['study 18:00–19:00']);
+    expect((await import('../../src/app/lib/docs.ts')).readDay('2026-12-29').at).toBeUndefined();
+  });
+  it('study the person moves onto a workout in Plan week stays where they put it, through any later save', async () => {
+    const A = await morning('18:00');
+    const st = studyOn(1);
+    if (!st) throw new Error('no study');
+    expect(A.planAt('2026-12-28', st.id, { s: '07:00', e: '08:00' })).toBe(true);
+    const { save } = await import('../../src/app/lib/docs.ts');
+    save('cfg');
+    expect(items('2026-12-28')).toEqual(['gym 07:00–08:00', 'study 07:00–08:00']);
+    // The weekly plan as it was, and "Back to its usual time" puts it back.
+    expect(studyOn(1)?.s).toBe('18:00');
+    expect(A.planAt('2026-12-28', st.id, null)).toBe(true);
+    expect(items('2026-12-28')).toEqual(['gym 07:00–08:00', 'study 18:00–19:00']);
+  });
+  it('a day taken off a subject in Settings loses its study; added back, it gets it again at the study time', async () => {
+    await morning('18:30');
+    const studyCh = await import('../../src/app/lib/changes/study.ts'),
+      { studyPlans } = await import('../../src/app/lib/studyplans.ts'),
+      p = studyPlans()[0];
+    if (!p) throw new Error('no plan');
+    expect(studyOn(2)?.s).toBe('18:30');
+    expect(studyCh.editPlan(p.id, { days: p.days.map((m, d) => (d === 2 ? 0 : m)) }).ok).toBe(true);
+    expect(studyOn(2)).toBeUndefined();
+    expect(studyCh.editPlan(p.id, { days: p.days }).ok).toBe(true);
+    expect(studyOn(2)).toMatchObject({ s: '18:30', e: '19:30', by: 'setup', p: p.id });
+    clearAll();
+  });
+  it('no room for study: kept with no time through a reload and later saves, and Your first week still says so', async () => {
+    await start('times');
+    expect(F.saveArea('exercise', training({ gymTime: '12:00' }))).toBeNull();
+    expect(
+      F.saveArea('study', {
+        subjects: [{ ...F.subjectDraft(), name: 'Spanish', target: 'daily', mins: 600, days: [1, 2] }],
+        gone: [],
+        time: '12:30',
+      }),
+    ).toBeNull();
+    const gd = (exerciseOf(cfg()).plan?.split?.weekdays ?? []).filter((d) => [1, 2].includes(d)),
+      docs = await import('../../src/app/lib/docs.ts');
+    expect(gd.length).toBeGreaterThan(0);
+    expect(F.studyUnplaced()).toEqual(gd);
+    // A reload: the plan read back from this phone and cleaned.
+    const doc = docs.getDoc('cfg');
+    if (!doc) throw new Error('no plan');
+    docs.putDoc('cfg', JSON.parse(JSON.stringify(doc)) as { t: number; data: unknown });
+    docs.save('cfg');
+    for (const d of gd) expect([studyOn(d)?.s, studyOn(d)?.m], `day ${d}`).toEqual(['', 600]);
+    expect(F.studyUnplaced()).toEqual(gd);
+  });
+  it('a plan arriving with study on a workout is placed once and sent back; an already placed one is left', async () => {
+    await morning('18:30');
+    const docs = await import('../../src/app/lib/docs.ts'),
+      doc = docs.getDoc('cfg');
+    if (!doc) throw new Error('no plan');
+    // Another device (or an older app) moved Monday's workout onto study without placing it.
+    const theirs = JSON.parse(JSON.stringify(doc)) as {
+      t: number;
+      data: { schedule: Record<number, { kind: string; s: string; e: string }[]> };
+    };
+    const g = theirs.data.schedule[1]?.find((b) => b.kind === 'gym');
+    if (!g) throw new Error('no Monday workout');
+    g.s = '18:00';
+    g.e = '19:00';
+    docs.putDoc('cfg', { t: doc.t + 10, data: theirs.data });
+    expect(studyOn(1)?.s).toBe('18:30');
+    const t = docs.getDoc('cfg')?.t ?? 0;
+    expect(docs.settlePlan()).toBe(true);
+    clearAll();
+    expect(docs.getDoc('cfg')?.t).toBeGreaterThan(t);
+    // Placed already: nothing saved, nothing sent.
+    const t2 = docs.getDoc('cfg')?.t;
+    expect(docs.settlePlan()).toBe(false);
+    expect(docs.getDoc('cfg')?.t).toBe(t2);
+  });
+  it('the move is dated: the days before today read the study where it was', async () => {
+    await morning('18:30');
+    (await import('../../src/app/lib/changes/plan.ts')).endFlow();
+    const { planOn } = await import('../../src/app/lib/dated.ts'),
+      { save } = await import('../../src/app/lib/docs.ts'),
+      g = (cfg().schedule[1] ?? []).find((b) => b.kind === 'gym');
+    if (!g) throw new Error('no Monday workout');
+    g.s = '18:00';
+    g.e = '19:00';
+    save('cfg');
+    expect(studyOn(1)?.s).toBe('19:00');
+    expect((planOn('2026-12-21').schedule[1] ?? []).find((b) => b.kind === 'study')?.s).toBe('18:30');
   });
 });
 

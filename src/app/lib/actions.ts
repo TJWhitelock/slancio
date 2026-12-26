@@ -21,7 +21,7 @@ import { migrateMealBlocks, setMealTime as setMealTimePure, tickTime } from './m
 import * as wk from './workplan.ts';
 import type { OneOff, WorkHours, WorkWeek } from '../../shared/model/work.ts';
 import { cleanDate, cleanTime } from '../../shared/model/validate.ts';
-import { after, asInput, moveStudyEvery, moveStudyWeek, skipOn, withDayStudy } from './moves.ts';
+import { after, asInput, moveStudyEvery, moveStudyWeek, skipOn } from './moves.ts';
 import { combine, type Done } from './planchange.ts';
 import { words } from './words.ts';
 import { isFrozen, macrosOnDay } from './dated.ts';
@@ -609,9 +609,8 @@ function fresh(): Cfg {
  *  Undo; otherwise the change is there to see, so `msg` is only read out (toast plan, 22 Dec). */
 function stored(r: Done, msg: string, undo = false): void {
   closeSheet();
-  // Set-up's study comes off a day's own workouts for that date in the same change (a workout moved just this once);
-  // the weekly plan's is placed by the plan's save (docs.ts save).
-  const back = commit(withDayStudy(r, readDay));
+  // Set-up's study comes off the week's workouts in the plan's own save (docs.ts save), with this change and its Undo.
+  const back = commit(r);
   if (undo) toast(msg, back);
   else say(msg);
 }

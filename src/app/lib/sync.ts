@@ -27,6 +27,7 @@ import {
   getDoc,
   loadLocal,
   putDoc,
+  settlePlan,
   wipeLocal,
 } from './docs.ts';
 import { emit } from './events.ts';
@@ -338,6 +339,8 @@ async function load(): Promise<void> {
       } else if (mine.t > 0) markPending(n); // made here and never sent
     }
     if (changed) ensure();
+    // Set-up's study on a workout in a plan that arrived: placed once now (saved, so sent with the rest).
+    if (changed) settlePlan();
     if (replaced) toast(keptMine(replaced));
     else if (merged) toast('Combined with changes from your other device');
     sync = 'ok';
