@@ -588,12 +588,17 @@ export async function ensurePushTable(db: Db): Promise<void> {
     .run();
   // A table made before Just the days (26 Dec): its end-of-day flag added (empty: as before).
   const stampCols = await db.prepare('PRAGMA table_info(remind_stamp)').bind().all<{ name: string }>();
+  // Two new instances at once may both try: "already there" counts as done. Any other failure is said (no personal
+  // data) and thrown, so the table is not marked ready and the next use tries again.
   if (!stampCols.results.some((c) => c.name === 'endonly'))
-    await db
-      .prepare('ALTER TABLE remind_stamp ADD COLUMN endonly INTEGER')
-      .bind()
-      .run()
-      .catch(() => undefined);
+    try {
+      await db.prepare('ALTER TABLE remind_stamp ADD COLUMN endonly INTEGER').bind().run();
+    } catch (e) {
+      if (!/duplicate column/i.test(String(e))) {
+        console.error('push: could not add remind_stamp.endonly; will retry');
+        throw e;
+      }
+    }
   // Reminders sent, for the bell (phase 2, 16 Dec): kind and time only, kept 2 days.
   await db
     .prepare(

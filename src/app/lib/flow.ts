@@ -801,6 +801,8 @@ export function setPlanBy(v: 'days' | 'times'): void {
   if (v === 'times') {
     if (!areaOn('planner') || needsSetup('planner') || !timesMode()) usualTimes();
   } else A.setPlanner(false);
+  // Chosen here: only a chosen Just the days limits reminders to the end of the day (re-review 5).
+  plan.setPlanChosen();
   emit();
 }
 /** The gym time Your week's answers keep before it is set up ('' when none). */

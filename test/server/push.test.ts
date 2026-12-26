@@ -1,13 +1,14 @@
 // Reminders: where pushes may go, when they are due, that they are signed and encrypted correctly, and that each
 // person can only see and change their own phones.
 import { mergedNote, NOTES } from '../../src/shared/notes.ts';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../../src/worker/index.ts';
 import {
   _resetPushTableForTest,
   cleanMeals,
   due,
   encrypt,
+  ensurePushTable,
   fromB64u,
   isPushEndpoint,
   localNow,
@@ -648,6 +649,57 @@ describe('the scheduled run', () => {
     _resetPushTableForTest();
     await add({ morning: null, meals: { lunch: '12:30' } });
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T12:40:00Z'))).sent).toBe(1);
+  });
+  it('the end-of-day flag follows the newest upload only, even when two land at once', async () => {
+    const { STAMP_UPSERT } = await import('../../src/worker/pushapi.ts');
+    await add({ morning: '07:30' });
+    // A newer upload (stamp 3000) with the flag has landed; an older one (2000, without it) arrives in the same moment,
+    // past the "older schedule" check.
+    expect(
+      (
+        await call('/api/push/schedule', {
+          method: 'PUT',
+          jwt: alex,
+          body: JSON.stringify({ stamp: 3000, items: [], endOnly: true }),
+        })
+      ).status,
+    ).toBe(200);
+    sqlite.prepare(STAMP_UPSERT).run('alex@example.com', 2000, Date.now(), null);
+    expect(sqlite.prepare('SELECT stamp, endonly FROM remind_stamp').get()).toEqual({ stamp: 3000, endonly: 1 });
+    // The newer one without it clears it.
+    sqlite.prepare(STAMP_UPSERT).run('alex@example.com', 4000, Date.now(), null);
+    expect(sqlite.prepare('SELECT stamp, endonly FROM remind_stamp').get()).toEqual({ stamp: 4000, endonly: null });
+  });
+  it('adding the end-of-day column: only "already there" counts as done; any other failure is retried', async () => {
+    sqlite.exec('DROP TABLE remind_stamp');
+    sqlite.exec('CREATE TABLE remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER)');
+    const failing = (msg: string) =>
+      ({
+        prepare: (sql: string) =>
+          sql.startsWith('ALTER TABLE remind_stamp')
+            ? {
+                bind: () => ({
+                  run: async () => {
+                    throw new Error(msg);
+                  },
+                }),
+              }
+            : db.prepare(sql),
+      }) as unknown as typeof db;
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    _resetPushTableForTest();
+    await expect(ensurePushTable(failing('D1_ERROR: disk I/O error'))).rejects.toThrow();
+    expect(errors).toHaveBeenCalled();
+    expect(JSON.stringify(errors.mock.calls)).not.toMatch(/@|alex/);
+    // Not marked ready: the next use tries again, and adds it.
+    await ensurePushTable(db);
+    expect(
+      (sqlite.prepare('PRAGMA table_info(remind_stamp)').all() as { name: string }[]).some((c) => c.name === 'endonly'),
+    ).toBe(true);
+    // Another instance added it first: fine.
+    _resetPushTableForTest();
+    await expect(ensurePushTable(failing('duplicate column name: endonly'))).resolves.toBeUndefined();
+    errors.mockRestore();
   });
   it('a schedule table made before Just the days (no end-of-day column) is brought up to date', async () => {
     sqlite.exec('DROP TABLE remind_stamp');

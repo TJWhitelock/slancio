@@ -93,7 +93,8 @@
 //   topic (`pl`, `plus`, `ty`, `tp`). Workout extras have 33: this takes 34.
 // - 35: "Also leave out" (`foodLeaveOut`, 23 Dec): pork, beef, alcohol in cooking, onion and garlic, left out of the
 //   recipes; not dated, so an older app keeps the ticks when it saves. Study round two has 34: this takes 35.
-// - 36: "How should it plan your days?" (26 Dec): set-up's `planBy` (Just the days or Days and times), `studyAt` (the
+// - 36: "How should it plan your days?" (26 Dec): set-up's `planBy` (Just the days or Days and times), `planChosen`
+//   (the person chose it, rather than it being worked out from an older plan), `studyAt` (the
 //   study time chosen), `times` (Days and times switched Your week on) and `splitPick` (the split picked with Change
 //   on the slim Your week). An older app's cleanSetup drops them: they are put back where its save lacks them, as
 //   format 14 does for `flow`, so its save never turns Just the days into Days and times (worked out again from the
@@ -698,7 +699,7 @@ function carryItems(out: Obj & { settings: Obj }, stored: Obj, keys: readonly st
   if (keys.includes('setup.plan') && isObj(out.settings.setup) && isObj(st.setup)) {
     const was = st.setup,
       back = Object.fromEntries(
-        ['planBy', 'studyAt', 'times', 'splitPick'].flatMap((k) =>
+        ['planBy', 'planChosen', 'studyAt', 'times', 'splitPick'].flatMap((k) =>
           !Object.hasOwn(out.settings.setup as Obj, k) && Object.hasOwn(was, k) ? [[k, was[k]]] : [],
         ),
       );

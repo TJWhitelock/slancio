@@ -239,6 +239,45 @@ describe('Plan by: a plan taken from another device while sending (re-review 4)'
   });
 });
 
+describe('Plan by: the schedule this phone sends (re-review 5)', () => {
+  const daysPlan = (chosen: boolean) => {
+    const c = defaultCfg();
+    c.settings.setup = {
+      todo: [],
+      planner: false,
+      nudge: true,
+      planBy: 'days',
+      ...(chosen ? { planChosen: true as const } : {}),
+    };
+    return c;
+  };
+  for (const chosen of [true, false])
+    it(`Just the days ${chosen ? 'chosen' : 'worked out from an old plan'}: the PUT ${chosen ? 'carries' : 'leaves out'} endOnly, and a change to it alone is sent again`, async () => {
+      const calls = fakeServer([
+        ok({ user: 'alex@example.com', docs: { cfg: { t: 100, data: daysPlan(chosen) } } }),
+        ok({ ok: true }),
+        ok({ ok: true }),
+      ]);
+      const { sync } = await load();
+      const notify = await import('../../src/app/lib/notify.ts');
+      await sync.pull();
+      await notify.sendSchedule(true);
+      const put = calls.find((c) => c.path === '/api/push/schedule');
+      const body = put?.body as { stamp: number; items: unknown[]; endOnly?: boolean } | undefined;
+      expect(body?.endOnly).toBe(chosen ? true : undefined);
+      expect(Object.keys(body ?? {}).sort()).toEqual(chosen ? ['endOnly', 'items', 'stamp'] : ['items', 'stamp']);
+      // Sent: the same again is not sent.
+      const n = calls.length;
+      await notify.sendSchedule();
+      expect(calls.length).toBe(n);
+      if (!chosen) return;
+      // As if what was sent last had the same days but no flag: the flag alone counts as a change.
+      ls.setItem('plantracker:remindsent', `${Date.now()}\n${JSON.stringify(['alex@example.com', body?.items])}`);
+      await notify.sendSchedule();
+      expect(calls.length).toBe(n + 1);
+    });
+});
+
 describe('rewards never bring back an old plan (J-int r1b #2)', () => {
   const doors3 = { advent: { v: 1, year: 2026, doors: [3] } };
   it('banking a good week after another device edited the plan keeps that device’s plan, with both devices’ rewards', async () => {

@@ -15,7 +15,7 @@
 // - 'h' "YYYY-MM-DD|key,key": the habits still owed and unticked that day (18 Dec), by their random keys.
 // Nothing else: no names, no meals, no weights.
 import { addD, dow, today } from '../../shared/model/dates.ts';
-import { areaOn, timesMode } from './areas.ts';
+import { areaOn, endOfDayOnly } from './areas.ts';
 import { planOn, timeline, trackingOn } from './dated.ts';
 import { readDay } from './docs.ts';
 import { habitOwed } from './habits.ts';
@@ -99,8 +99,8 @@ export function planSchedule(from: string = today()): Entry[] {
     if (q.until <= start) continue;
     out.push([q.from < start ? start : q.from, 'q'], [q.until, 'u']);
   }
-  // Just the days: only the end-of-day reminder (owner, 26 Dec).
-  const endOnly = !timesMode();
+  // Just the days, as the person chose it: only the end-of-day reminder (owner, 26 Dec; re-review 5).
+  const endOnly = endOfDayOnly();
   for (let i = 0; i < DAYS_AHEAD; i++) {
     const d = addD(from, i);
     if (readDay(d).off) {

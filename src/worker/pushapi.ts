@@ -58,6 +58,11 @@ const MAX_SCHEDULE_BODY = 8192;
 /** How far ahead of the server's clock a phone's stamp may be. */
 const STAMP_AHEAD_MS = 10 * 60_000;
 
+/** The schedule's stamp row: the stamp never lowered, `t` when the server took it, and the end-of-day flag set by the
+ *  newest upload only (two landing at once: the older never sets it back). Binds: user, stamp, t, endonly (1 or null). */
+export const STAMP_UPSERT = `INSERT INTO remind_stamp (user, stamp, t, endonly) VALUES (?, ?, ?, ?)
+  ON CONFLICT(user) DO UPDATE SET stamp = MAX(remind_stamp.stamp, excluded.stamp), t = excluded.t,
+    endonly = CASE WHEN excluded.stamp >= remind_stamp.stamp THEN excluded.endonly ELSE remind_stamp.endonly END`;
 /** PUT /api/push/schedule: the person's schedule, replaced in one batch. */
 async function putSchedule(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {
   const bad = checkWrite(request, url, user);
@@ -117,13 +122,7 @@ async function putSchedule(request: Request, db: Db, url: URL, user: string): Pr
     // Never lowered, even by two uploads at once; `t` is when the server took it (the evening reminder trusts a
     // schedule only while it is recent: push.ts). `endonly` (Just the days): only "Anything left to tick" is sent,
     // whatever days the schedule covers; set by the newest upload only, and cleared by one without it.
-    db
-      .prepare(
-        `INSERT INTO remind_stamp (user, stamp, t, endonly) VALUES (?, ?, ?, ?)
-         ON CONFLICT(user) DO UPDATE SET stamp = MAX(remind_stamp.stamp, excluded.stamp), t = excluded.t,
-           endonly = CASE WHEN excluded.stamp >= remind_stamp.stamp THEN excluded.endonly ELSE remind_stamp.endonly END`,
-      )
-      .bind(user, v.stamp, Date.now(), v.endOnly === true ? 1 : null),
+    db.prepare(STAMP_UPSERT).bind(user, v.stamp, Date.now(), v.endOnly === true ? 1 : null),
   ]);
   return { res: json(200, { ok: true }) };
 }

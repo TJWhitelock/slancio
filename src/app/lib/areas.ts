@@ -28,6 +28,9 @@ export const planByOf = (c: Cfg = cfg()): 'days' | 'times' => {
   const st = setupOf(c);
   return st.planBy ?? planByOfWeek(c.schedule, st.planner);
 };
+/** Only the end-of-day reminder (owner, 26 Dec): with Just the days the person chose, never one worked out from an
+ *  older plan, whose reminders carry on as they were (re-review 5). */
+export const endOfDayOnly = (c: Cfg = cfg()): boolean => planByOf(c) === 'days' && setupOf(c).planChosen === true;
 /** Whether planned times show, and are reminded: only with Days and times. */
 export const timesMode = (c: Cfg = cfg()): boolean => planByOf(c) === 'times';
 /** Whether an area is on: Exercise, Study and Diet by what is tracked, Planner by its own switch. */

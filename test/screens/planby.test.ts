@@ -99,6 +99,8 @@ describe('the question on "What should Slancio plan?"', () => {
   });
   it('Just the days: Your week stays off, nothing on the week but what the areas plan', async () => {
     await start('days');
+    // Chosen on the question: kept as the person's choice (so only the end-of-day reminder comes).
+    expect(setupOf().planChosen).toBe(true);
     expect(areaOn('planner')).toBe(false);
     expect(labels(1)).toEqual([]);
   });
@@ -1266,6 +1268,79 @@ describe('Just the days: only the end-of-day reminder (owner, 26 Dec 20:59)', ()
     expect(planSchedule('2026-12-28').some(([at, k]) => k === 'o' && at === '2026-12-28')).toBe(false);
     expect(await sentOn()).toEqual(expect.arrayContaining(['m', 'e']));
   });
+  it('a plan from before the question with Your week off (worked out as days) keeps every reminder, here and as sent (re-review 5 M1)', async () => {
+    loadDocs();
+    const c = cfg(),
+      { cleanCfg } = await import('../../src/shared/model/validate.ts'),
+      { planByOf } = await import('../../src/app/lib/areas.ts');
+    c.settings.setup = { todo: [], planner: false, nudge: true };
+    c.schedule = Object.fromEntries(
+      Object.entries(c.schedule).map(([k, day]) => [
+        k,
+        day.map((b) => (b.kind === 'gym' || b.kind === 'study' ? { ...b, s: '', e: '', m: 60 } : b)),
+      ]),
+    );
+    c.habits = [{ k: 'water', label: 'Water', kind: 'count', goal: 8 } as never, ...c.habits];
+    c.settings.track = { ...c.settings.track, habits: true };
+    // The update: cleaned once, Plan by worked out and stored, as not chosen.
+    const after = cleanCfg(structuredClone(c));
+    expect(after.settings.setup?.planBy).toBe('days');
+    expect(after.settings.setup?.planChosen).toBeUndefined();
+    c.settings.setup = after.settings.setup;
+    expect(planByOf()).toBe('days');
+    // What is sent: no day closed to morning and meal reminders, habits as before, no end-of-day flag.
+    const sched = planSchedule('2026-12-28');
+    expect(sched.some(([at, k]) => k === 'o' && at === '2026-12-28')).toBe(false);
+    expect(sched.some(([, k]) => k === 'h')).toBe(true);
+    const { scheduleBody } = await import('../../src/app/lib/notify.ts');
+    expect('endOnly' in scheduleBody()).toBe(false);
+    // Notification settings: every row as before, and no "With Just the days" line.
+    const { createElement } = await import('react'),
+      { renderToStaticMarkup } = await import('react-dom/server'),
+      { Notify } = (await import(
+        /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/settings/notify.tsx', import.meta.url))
+      )) as { Notify: FunctionComponent },
+      { REMIND } = await import('../../src/app/lib/storage.ts');
+    localStorage.setItem(
+      REMIND,
+      JSON.stringify({
+        account: '',
+        endpoint: 'https://push.example/e1',
+        morning: '07:30',
+        meals: { breakfast: '08:00' },
+        habits: { water: '20:00' },
+        evening: '21:00',
+        paused: false,
+      }),
+    );
+    const words = text(renderToStaticMarkup(createElement(Notify)));
+    for (const w of ['Today’s plan', 'Breakfast', 'Water', 'Anything left to tick']) expect(words, w).toContain(w);
+    expect(words).not.toContain('With Just the days');
+    // Planned times stay hidden for it, as it had no timed workout or study to show.
+    expect(
+      Object.values(cfg().schedule)
+        .flat()
+        .some((b) => (b.kind === 'gym' || b.kind === 'study') && !!b.s),
+    ).toBe(false);
+    // Your week switched on and off again in Settings is not choosing a reminder rule: as before.
+    const A = await import('../../src/app/lib/actions.ts');
+    A.setArea('planner', true);
+    A.setArea('planner', false);
+    expect(setupOf().planChosen).toBeUndefined();
+    expect('endOnly' in scheduleBody()).toBe(false);
+    // Choosing Just the days on Plan by (Your first week): now only the end of day.
+    F.setPlanBy('days');
+    expect(setupOf().planChosen).toBe(true);
+    expect(scheduleBody().endOnly).toBe(true);
+  });
+  it('saving reminders with a chosen Just the days sends the schedule at once, whatever is chosen (re-review 5)', async () => {
+    const { NONE, scheduleNeeded } = await import('../../src/app/lib/notify.ts'),
+      morning = { ...NONE, morning: '07:30', meals: { breakfast: '08:00' } };
+    await start('times');
+    expect(scheduleNeeded(morning)).toBe(false);
+    F.setPlanBy('days');
+    expect(scheduleNeeded(morning)).toBe(true);
+  });
   it('the schedule sent carries the end-of-day flag with Just the days, and leaves it out with Days and times', async () => {
     await busyPlan();
     const { scheduleBody } = await import('../../src/app/lib/notify.ts');
@@ -1352,6 +1427,7 @@ describe('an older app’s save (format 36, re-review S1)', () => {
       planner: false,
       nudge: true,
       planBy: 'days',
+      planChosen: true,
       studyAt: '18:30',
       splitPick: 'ppl3',
     };

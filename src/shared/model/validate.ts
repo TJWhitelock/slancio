@@ -229,6 +229,7 @@ export function cleanSetup(v: unknown): Setup {
     ...(o.flow === true ? { flow: true as const } : {}),
     ...(o.times === true ? { times: true as const } : {}),
     ...(o.planBy === 'days' || o.planBy === 'times' ? { planBy: o.planBy } : {}),
+    ...(o.planChosen === true ? { planChosen: true as const } : {}),
     ...(typeof o.studyAt === 'string' && cleanTime(o.studyAt) ? { studyAt: cleanTime(o.studyAt) } : {}),
     ...((SPLIT_KEYS as readonly unknown[]).includes(o.splitPick) ? { splitPick: o.splitPick as string } : {}),
   };

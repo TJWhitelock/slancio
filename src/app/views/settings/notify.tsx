@@ -28,7 +28,7 @@ import {
 import { openSheet, say, toast } from '../../lib/ui.ts';
 import { addD, today } from '../../../shared/model/dates.ts';
 import { trackingOn } from '../../lib/dated.ts';
-import { timesMode } from '../../lib/areas.ts';
+import { endOfDayOnly, timesMode } from '../../lib/areas.ts';
 import { eveningStart, hhmm, inQuiet, quietNight } from '../../lib/remind.ts';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Group } from './parts.tsx';
@@ -270,7 +270,10 @@ export function Notify(): ReactNode {
     track = trackingOn(t),
     // Just the days (Plan by, 26 Dec): no workout or study has a planned time, so nothing is sent before one; the
     // choices are kept for Days and times.
-    byTimes = timesMode();
+    byTimes = timesMode(),
+    // Just the days as the person chose it (owner, 26 Dec): only "Anything left to tick" is sent, so only it is
+    // offered; one worked out from an older plan keeps every reminder (re-review 5).
+    allOn = !endOfDayOnly();
   return (
     <>
       <NavBar title="Notification settings" />
@@ -305,18 +308,18 @@ export function Notify(): ReactNode {
                     <small>
                       {quiet.planner ? 'An hour before bed until you wake, from Your week. ' : ''}
                       Feed notifications and “Anything left to tick” don’t come then.
-                      {byTimes ? ' Times you set yourself still come.' : ''}
+                      {allOn ? ' Times you set yourself still come.' : ''}
                     </small>
                   </span>
                 </div>
               </Group>
               <Group id="ntf-today" title="Today">
-                {byTimes ? null : (
+                {allOn ? null : (
                   <div className="row plain ntfnote ntflead">
                     <small>With Just the days, Slancio only reminds you at the end of the day.</small>
                   </div>
                 )}
-                {byTimes ? (
+                {allOn ? (
                   <Row
                     id="ntf-morning"
                     label="Today’s plan"
@@ -335,7 +338,7 @@ export function Notify(): ReactNode {
                     ) : null}
                   </Row>
                 ) : null}
-                {byTimes && ready.morning && (track.weight || ready.weigh) ? (
+                {allOn && ready.morning && (track.weight || ready.weigh) ? (
                   // Phase 3.3: one ping, not two. Off unless asked: nothing about weight on the lock screen.
                   <Row
                     id="ntf-weigh"
@@ -346,7 +349,7 @@ export function Notify(): ReactNode {
                     flip={() => void save({ ...ready, weigh: !ready.weigh })}
                   />
                 ) : null}
-                {byTimes && ready.morning && quietOn(ready.morning) ? <QuietNote still /> : null}
+                {allOn && ready.morning && quietOn(ready.morning) ? <QuietNote still /> : null}
                 <Row
                   id="ntf-evening"
                   label="Anything left to tick"
@@ -404,7 +407,7 @@ export function Notify(): ReactNode {
                   </Row>
                 </Group>
               ) : null}
-              {byTimes ? (
+              {allOn ? (
                 <Group id="ntf-nutrition" title="Nutrition">
                   {mealRows().map((m) => {
                     const at = ready.meals[m.k];
@@ -435,7 +438,7 @@ export function Notify(): ReactNode {
               ) : null}
               {/* Habits (owner, 18 Dec): each its own "if not done by" time, off until switched on. The notification
                   says only "Habits", and comes only while that habit is still to tick that day. */}
-              {byTimes && track.habits && cfg().habits.length ? (
+              {allOn && track.habits && cfg().habits.length ? (
                 <Group id="ntf-habits" title="Habits">
                   {cfg().habits.map((h) => {
                     const at = ready.habits[h.k];

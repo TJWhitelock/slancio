@@ -297,6 +297,10 @@ export interface Setup {
    *  no reminder at one) or Days and times. A plan from before it was asked has it worked out once from its week
    *  (planByOfWeek), so nothing changes for anyone. */
   planBy?: 'days' | 'times';
+  /** Plan by chosen by the person (the first run's question, or Plan by on Your first week), not worked out from an
+   *  older plan. Only a chosen Just the days limits reminders to the end of the day (re-review 5: nothing changes
+   *  silently for anyone). */
+  planChosen?: true;
   /** The study time chosen with Days and times ("HH:MM"): each study day starts then, or after a workout. */
   studyAt?: string;
   /** The split picked with Change on the slim Your week (a ready-made split's key), so it stays the person's pick

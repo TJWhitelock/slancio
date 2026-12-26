@@ -251,6 +251,14 @@ export function setPlanner(on: boolean): void {
   });
   save('cfg');
 }
+/** Plan by as the person chose it (re-review 5): kept with the plan, so only a chosen Just the days limits reminders. */
+export function setPlanChosen(): void {
+  const s = cfg().settings,
+    st = cleanSetup(s.setup);
+  if (st.planChosen) return;
+  s.setup = { ...st, planChosen: true };
+  save('cfg');
+}
 /** The study time chosen with Days and times (26 Dec), kept so the Times row and later saves use it ('' clears it). */
 export function setStudyAt(t: string): void {
   const s = cfg().settings,
