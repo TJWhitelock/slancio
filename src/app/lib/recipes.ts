@@ -49,7 +49,6 @@ import {
   RECIPE_DIETS,
   type RecipeDiet,
 } from '../../shared/recipes/types.ts';
-import { basicsTyped, COOK_WITH_MAX, foldName, isBasic, SHOP_MAX, typedName } from '../../shared/recipes/cookwith.ts';
 import { FILTER_WORDS, LINE_OVERNIGHT, LIST_WORDS, NUTRIENT_WORDS, SWITCH_WORDS } from '../../shared/recipes/words.ts';
 import { FOOD_SWITCHES } from '../../shared/model/foodprefs.ts';
 import { answersNow, dietNow } from './diet.ts';
@@ -94,11 +93,10 @@ export interface ListFilters {
   families: Family[];
   /** Any of these main proteins (Filters, 25 Dec; offered once the live import's rows carry one). */
   proteins: Protein[];
-  /** Leave out (Filters › Ingredients): words in neither the name nor an ingredient's name. Lower case, at most
-   *  WORDS_MAX (ingredientWord). */
+  /** Ingredient words (Filters › Ingredients): each in the name or an ingredient's name, or in neither. Lower case,
+   *  at most WORDS_MAX each (ingredientWord). */
+  must: string[];
   avoid: string[];
-  /** Cook with (25 Dec): shop names you have now, as the kitchen spells them, at most COOK_WITH_MAX. Never saved. */
-  cookWith: string[];
   /** The list's order. Not a filter. */
   sort: Sort;
 }
@@ -116,8 +114,8 @@ export const noFilters = (meal: Meal, sw: Partial<FoodSwitches> = {}): ListFilte
   family: null,
   families: [],
   proteins: [],
+  must: [],
   avoid: [],
-  cookWith: [],
   sort: 'fit',
 });
 /** The switches the list uses: Settings › Nutrition's, with this list's own changes. */
@@ -143,8 +141,8 @@ export const filterCount = (f: ListFilters, base: FoodSwitches = switchesNow()):
     (f.fuel && fuelLive() ? 1 : 0) +
     f.cuisines.length +
     f.proteins.length +
+    f.must.length +
     f.avoid.length +
-    (f.cookWith.length ? 1 : 0) +
     (sw.lowerSatFat ? 1 : 0) +
     (sw.lessSalt ? 1 : 0) +
     (sw.moderateProtein ? 1 : 0)
@@ -238,8 +236,8 @@ export interface SearchBody {
     family?: Family;
     families?: Family[];
     proteins?: Protein[];
+    must?: string[];
     avoid?: string[];
-    cookWith?: string[];
     sort?: Sort;
   };
   /** "Also leave out" (Settings › Nutrition), only when something is ticked. */
@@ -265,8 +263,8 @@ export function searchBody(f: ListFilters, q: string, sw: FoodSwitches = listSwi
   if (f.family) filters.family = f.family;
   if (f.families.length) filters.families = [...f.families];
   if (f.proteins.length) filters.proteins = [...f.proteins];
+  if (f.must.length) filters.must = [...f.must];
   if (f.avoid.length) filters.avoid = [...f.avoid];
-  if (f.cookWith.length) filters.cookWith = [...f.cookWith];
   if (f.sort !== 'fit') filters.sort = f.sort;
   return {
     diet: dietNow(cfg()),
@@ -307,8 +305,6 @@ export interface ListRow {
   fuel: Fuel | null;
   /** Its carbohydrate for your portion, in grams (null when not known, or not a pre-training recipe). */
   carbs: number | null;
-  /** With Cook with on: how many of yours it uses, and how many other things to get (the basics not counted). */
-  cook: { uses: number; more: number } | null;
 }
 export interface SearchAnswer {
   rows: ListRow[];
@@ -370,7 +366,6 @@ function parseRow(v: unknown): ListRow | null {
     reason: typeof v.reason === 'string' ? v.reason.slice(0, 40) : '',
     fuel: FUEL_KEYS.includes(v.fuel as Fuel) ? (v.fuel as Fuel) : null,
     carbs: FUEL_KEYS.includes(v.fuel as Fuel) ? figure(v.carbs) : null,
-    cook: isObj(v.cook) && count(v.cook.uses) > 0 ? { uses: count(v.cook.uses), more: count(v.cook.more) } : null,
   };
 }
 /** The Worker's answer, checked: rows it can't read are dropped. Null when it isn't a search answer at all. */
@@ -815,6 +810,7 @@ export function addWord(list: readonly string[], raw: string): string[] {
   const w = ingredientWord(raw);
   return w && !list.includes(w) && list.length < WORDS_MAX ? [...list, w] : [...list];
 }
+const capWord = (t: string): string => `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
 /** One applied filter as a chip: its words, and the filters with it taken off. `avoid`: a leave-out word. */
 export interface AppliedChip {
   key: string;
@@ -826,9 +822,6 @@ export interface AppliedChip {
  *  training themselves when `quick`), in the sheet's order; the switches the list uses among them. */
 export function appliedChips(f: ListFilters, quick: boolean, fuel = fuelLive()): AppliedChip[] {
   const out: AppliedChip[] = [];
-  // Cook with first: it decides what the list is (its order too). One chip for all of them.
-  if (f.cookWith.length)
-    out.push({ key: 'cook', text: LIST_WORDS.cookChip(...f.cookWith), off: { ...f, cookWith: [] } });
   for (const c of f.cuisines)
     out.push({ key: `c-${c}`, text: CUISINES[c], off: { ...f, cuisines: f.cuisines.filter((x) => x !== c) } });
   if (f.readyIn && !(quick && f.readyIn === 30))
@@ -870,6 +863,8 @@ export function appliedChips(f: ListFilters, quick: boolean, fuel = fuelLive()):
         off: { ...f, sw: rest },
       });
     }
+  for (const w of f.must)
+    out.push({ key: `m-${w}`, text: capWord(w), off: { ...f, must: f.must.filter((x) => x !== w) } });
   for (const w of f.avoid)
     out.push({
       key: `a-${w}`,
@@ -879,151 +874,3 @@ export function appliedChips(f: ListFilters, quick: boolean, fuel = fuelLive()):
     });
   return out;
 }
-
-// --- Cook with: the shop names it offers (25 Dec) -------------------------------------------------------------------
-
-/** Why a product isn't offered to this person (the Worker says: no recipe they can have uses it). */
-export const INGREDIENT_OUT = ['diet', 'allergies', 'leaveOut'] as const;
-export type IngredientOut = (typeof INGREDIENT_OUT)[number];
-/** One shop name the live import has, with its aisle, and why it isn't offered when it isn't. */
-export interface Ingredient {
-  shop: string;
-  aisle: string;
-  out?: IngredientOut;
-}
-/** What the shop names are asked for with: the diet, allergies and "Also leave out" ticks always on (as the search). */
-const ingredientsBody = (): { diet: Diet; allergens: Allergen[]; leaveOut?: LeaveOut[] } => ({
-  diet: dietNow(cfg()),
-  allergens: answersNow(cfg()).allergens,
-  ...(leaveOutNow().length ? { leaveOut: leaveOutNow() } : {}),
-});
-/** The shop names, once fetched this visit, with what they were asked with (another diet asks again). */
-let ingredientsKept: { key: string; list: Ingredient[] } | null = null;
-let ingredientsAsked: { key: string; p: Promise<Ingredient[] | null> } | null = null;
-export const keptIngredients = (): Ingredient[] | null => {
-  const key = JSON.stringify(ingredientsBody());
-  return ingredientsKept && ingredientsKept.key === key ? ingredientsKept.list : null;
-};
-/** The shop names Cook with offers for the diet, allergies and ticks now, asked once this visit (again only after a
- *  failure, or for another diet); null offline or on an error. A POST: the diet and allergies never in an address. */
-export function loadIngredients(): Promise<Ingredient[] | null> {
-  const body = ingredientsBody(),
-    key = JSON.stringify(body),
-    kept = keptIngredients();
-  if (kept) return Promise.resolve(kept);
-  if (ingredientsAsked && ingredientsAsked.key === key) return ingredientsAsked.p;
-  const p = (async () => {
-    try {
-      const r = await fetch('/api/recipes/ingredients', {
-        method: 'POST',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        redirect: 'manual',
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Slancio-Account': account },
-        body: key,
-      });
-      if (r.status !== 200) return null;
-      const j = (await r.json()) as unknown,
-        got = isObj(j) && Array.isArray(j.ingredients) ? j.ingredients : null;
-      if (!got) return null;
-      const list = got
-        .filter(
-          (x): x is Ingredient =>
-            isObj(x) &&
-            typeof x.shop === 'string' &&
-            x.shop.length > 0 &&
-            x.shop.length <= SHOP_MAX &&
-            !isBasic(x.shop),
-        )
-        .map((x) => ({
-          shop: x.shop,
-          aisle: typeof x.aisle === 'string' ? x.aisle : '',
-          ...(INGREDIENT_OUT.includes(x.out as IngredientOut) ? { out: x.out } : {}),
-        }));
-      ingredientsKept = { key, list };
-      return list;
-    } catch {
-      return null;
-    } finally {
-      if (ingredientsAsked?.key === key) ingredientsAsked = null;
-    }
-  })();
-  ingredientsAsked = { key, p };
-  return p;
-}
-export const _resetIngredientsForTest = (): void => {
-  ingredientsKept = null;
-  ingredientsAsked = null;
-};
-/** How many suggestions the box shows at once; past them, "N more: keep typing". */
-export const SUGGEST_MAX = 8;
-/** A name with brackets, commas and hyphens as spaces, so each word in it starts after a space. */
-const spaced = (n: string): string => ` ${n.replace(/[(),-]/g, ' ').replace(/\s+/g, ' ')}`;
-/** Every shop name with what is typed in it, or each word typed at the start of one of its words (folded, other
- *  spellings as the kitchen's: cookwith.ts), not picked yet: those starting with what is typed first, then those with
- *  it at the start of a word, then those with each word typed at the start of one of theirs, then the rest, each lot
- *  in the list's order. */
-export function suggestIngredients(
-  list: readonly Ingredient[],
-  typed: string,
-  picked: readonly string[],
-): Ingredient[] {
-  const q = typedName(typed);
-  if (!q) return [];
-  const words = q.split(' '),
-    have = new Set(picked.map((x) => foldName(x))),
-    rank = (n: string): number =>
-      n.startsWith(q) ? 0 : spaced(n).includes(` ${q}`) ? 1 : words.every((w) => spaced(n).includes(` ${w}`)) ? 2 : 3;
-  return list
-    .map((x, i) => ({ x, n: foldName(x.shop), i }))
-    .map((y) => ({ ...y, r: rank(y.n) }))
-    .filter((y) => !have.has(y.n) && (y.r < 3 || y.n.includes(q)))
-    .sort((a, b) => a.r - b.r || a.i - b.i)
-    .map((y) => y.x);
-}
-/** What the box shows for what is typed: the first SUGGEST_MAX names offered and how many more; the basics it names
- *  (always counted as in); why nothing is offered, when it isn't; and what Enter picks: a name typed in full (folded,
- *  other spellings as the kitchen's), or the only one offered, and never when a basic is typed (so "olive oil" never
- *  adds sardines in olive oil, "rice" never rice flour). */
-export function cookTyped(
-  list: readonly Ingredient[],
-  typed: string,
-  picked: readonly string[],
-): {
-  shown: Ingredient[];
-  more: number;
-  basics: string[];
-  nothing: 'none' | 'picked' | IngredientOut | null;
-  enter: string | null;
-} {
-  const q = typedName(typed),
-    // What the diet, allergies and ticks leave out is never offered; it only says why, when it is all there is.
-    matches = suggestIngredients(list, typed, picked),
-    all = matches.filter((x) => !x.out),
-    hidden = matches.filter((x) => x.out),
-    basics = basicsTyped(typed),
-    top = all[0];
-  const wasPicked = (): boolean =>
-    suggestIngredients(
-      picked.map((shop) => ({ shop, aisle: '' })),
-      typed,
-      [],
-    ).length > 0;
-  // The allergies, then the ticks, then the diet: what would let one through is what is said.
-  const why = (): IngredientOut | null =>
-    (['allergies', 'leaveOut', 'diet'] as const).find((o) => hidden.some((x) => x.out === o)) ?? null;
-  return {
-    shown: all.slice(0, SUGGEST_MAX),
-    more: Math.max(0, all.length - SUGGEST_MAX),
-    basics,
-    nothing: q && !all.length && !basics.length ? (wasPicked() ? 'picked' : (why() ?? 'none')) : null,
-    enter: basics.length
-      ? null
-      : (all.find((x) => foldName(x.shop) === q)?.shop ?? (all.length === 1 ? (top?.shop ?? null) : null)),
-  };
-}
-/** The list with a shop name added: once whatever its case, and at most COOK_WITH_MAX. */
-export const addCook = (list: readonly string[], shop: string): string[] =>
-  list.some((x) => x.toLowerCase() === shop.toLowerCase()) || list.length >= COOK_WITH_MAX
-    ? [...list]
-    : [...list, shop];
