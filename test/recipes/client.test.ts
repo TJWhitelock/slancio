@@ -45,19 +45,10 @@ import {
   setListFrom,
   setPageMeal,
   startChips,
-  addCook,
-  type Ingredient,
-  keptIngredients,
-  loadIngredients,
-  _resetIngredientsForTest,
-  SUGGEST_MAX,
-  suggestIngredients,
-  cookTyped,
 } from '../../src/app/lib/recipes.ts';
-import { COOK_WITH_MAX } from '../../src/shared/recipes/cookwith.ts';
 import { loadRecipeStatus } from '../../src/app/lib/recipestatus.ts';
 import { largestNeedsMore } from '../../src/app/lib/largest.ts';
-import { FILTER_WORDS, LIST_WORDS } from '../../src/shared/recipes/words.ts';
+import { LIST_WORDS } from '../../src/shared/recipes/words.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
 import type { Cuisine } from '../../src/shared/recipes/browse.ts';
 import { useDocs } from '../fixtures.ts';
@@ -291,7 +282,6 @@ describe('the answer and its words', () => {
     diet: null,
     fuel: null,
     carbs: null,
-    cook: null,
     ...r,
   });
   it('anything it doesn’t expect is dropped', () => {
@@ -726,21 +716,20 @@ describe('the Recipes page: pick first, then the list; search behind the magnifi
 });
 
 describe('Filters: removable chips, one sheet to add them, a live count (25 Dec)', () => {
-  it('main proteins, leave out words, Cook with and the sort go in the search; Cook with is one filter however many', () => {
+  it('main proteins, must have and leave out words and the sort go in the search; each word or protein is a filter', () => {
     her();
-    expect(noFilters('dinner')).toMatchObject({ proteins: [], cookWith: [], avoid: [], sort: 'fit' });
-    expect('must' in noFilters('dinner')).toBe(false);
+    expect(noFilters('dinner')).toMatchObject({ proteins: [], must: [], avoid: [], sort: 'fit' });
     const f = dinner({
       proteins: ['chicken', 'lentils'],
-      cookWith: ['chickpeas', 'baby spinach'],
+      must: ['rice'],
       avoid: ['mushroom', 'olives'],
       sort: 'quick',
     });
     expect(searchBody(f, '').filters).toEqual({
       meal: 'dinner',
       proteins: ['chicken', 'lentils'],
+      must: ['rice'],
       avoid: ['mushroom', 'olives'],
-      cookWith: ['chickpeas', 'baby spinach'],
       sort: 'quick',
     });
     // Best fit is the order as ranked: not sent, not a filter.
@@ -793,13 +782,12 @@ describe('Filters: removable chips, one sheet to add them, a live count (25 Dec)
       keeps: ['freezes', 'packed-lunch'],
       equipment: 'no-cook',
       diet: 'vegan',
-      cookWith: ['chickpeas', 'baby spinach', 'basmati rice'],
+      must: ['rice'],
       avoid: ['mushroom'],
       nutrients: [{ key: 'protein', atLeast: 30 }],
     });
     const all = appliedChips(f, false);
     expect(all.map((c) => c.text)).toEqual([
-      'Cook with: chickpeas, baby spinach +1',
       'Indian',
       'Thai',
       '30 min or less',
@@ -809,15 +797,8 @@ describe('Filters: removable chips, one sheet to add them, a live count (25 Dec)
       'No-cook',
       'Vegan',
       'Protein at least 30 g',
+      'Rice',
       'No mushroom',
-    ]);
-    // One chip for Cook with, whatever how many: its × takes them all off.
-    expect(all[0]?.off).toEqual({ ...f, cookWith: [] });
-    expect(appliedChips(dinner({ cookWith: ['chickpeas'] }), true).map((c) => c.text)).toEqual([
-      'Cook with: chickpeas',
-    ]);
-    expect(appliedChips(dinner({ cookWith: ['chickpeas', 'eggs'] }), true).map((c) => c.text)).toEqual([
-      'Cook with: chickpeas, eggs',
     ]);
     expect(all.find((c) => c.text === 'No mushroom')?.avoid).toBe(true);
     expect(all.find((c) => c.text === 'Thai')?.off).toEqual({ ...f, cuisines: ['indian'] });
@@ -869,7 +850,6 @@ describe('Filters: removable chips, one sheet to add them, a live count (25 Dec)
     expect(LIST_WORDS.bestFit(14, 'dinner')).toBe('14 dinners · best fit first');
     expect(LIST_WORDS.bestFit(14, 'dinner', 'quick')).toBe('14 dinners · quickest first');
     expect(LIST_WORDS.bestFit(1, 'lunch', 'protein')).toBe('1 lunch · most protein first');
-    expect(LIST_WORDS.bestFit(5, 'dinner', 'mine')).toBe('5 dinners · most of yours first');
     expect(LIST_WORDS.showN(8, 'dinner')).toBe('Show 8 dinners');
     expect(LIST_WORDS.showN(1, 'breakfast')).toBe('Show 1 breakfast');
     expect(LIST_WORDS.showN(0, 'snack')).toBe('Show 0 snacks');
@@ -881,293 +861,13 @@ describe('Filters: removable chips, one sheet to add them, a live count (25 Dec)
     her();
     for (const f of [
       dinner({ proteins: ['beef'] }),
-      dinner({ cookWith: ['basmati rice'] }),
+      dinner({ must: ['rice'] }),
       dinner({ avoid: ['olives'] }),
       dinner({ sort: 'quick' }),
     ])
       expect(largestNeedsMore(searchBody(f, ''), { ...parseAnswerOk(), matched: 45 })).toBe(false);
     // The plain list does.
     expect(largestNeedsMore(searchBody(dinner(), ''), { ...parseAnswerOk(), matched: 45 })).toBe(true);
-  });
-});
-
-describe('Cook with: what you have now, from the kitchen’s shop names (25 Dec)', () => {
-  const LIST: Ingredient[] = [
-    { shop: 'baby spinach', aisle: 'veg' },
-    { shop: 'basmati rice', aisle: 'cupboard' },
-    { shop: 'brown basmati rice', aisle: 'cupboard' },
-    { shop: 'pouch rice', aisle: 'cupboard' },
-    { shop: 'rice noodles', aisle: 'cupboard' },
-    { shop: 'tinned chickpeas', aisle: 'cupboard' },
-    { shop: 'Dijon mustard', aisle: 'cupboard' },
-    { shop: 'spring onions (salad onions)', aisle: 'veg' },
-    { shop: 'liquorice', aisle: 'cupboard' },
-  ];
-  it('typing offers the names with it in them: starting with it first, then a word starting with it, then the rest', () => {
-    expect(suggestIngredients(LIST, 'rice', []).map((x) => x.shop)).toEqual([
-      'rice noodles',
-      'basmati rice',
-      'brown basmati rice',
-      'pouch rice',
-      'liquorice',
-    ]);
-    expect(suggestIngredients(LIST, '  SPIN ', []).map((x) => x.shop)).toEqual(['baby spinach']);
-    expect(suggestIngredients(LIST, 'dijon', []).map((x) => x.shop)).toEqual(['Dijon mustard']);
-    expect(suggestIngredients(LIST, 'salad', []).map((x) => x.shop)).toEqual(['spring onions (salad onions)']);
-    // A word inside brackets starts a word too: ahead of the same letters inside a word.
-    expect(
-      suggestIngredients([{ shop: 'presalad mix', aisle: 'veg' }, ...LIST], 'salad', []).map((x) => x.shop),
-    ).toEqual(['spring onions (salad onions)', 'presalad mix']);
-    // Every word typed, in any order: the phrase first, then each word at the start of one of theirs.
-    expect(suggestIngredients(LIST, 'basmati  rice', []).map((x) => x.shop)).toEqual([
-      'basmati rice',
-      'brown basmati rice',
-    ]);
-    expect(suggestIngredients(LIST, 'rice basmati', []).map((x) => x.shop)).toEqual([
-      'basmati rice',
-      'brown basmati rice',
-    ]);
-    // Picked already (any case): not offered again. Nothing typed, or nothing with it: nothing offered.
-    expect(suggestIngredients(LIST, 'rice', ['Basmati Rice', 'pouch rice']).map((x) => x.shop)).toEqual([
-      'rice noodles',
-      'brown basmati rice',
-      'liquorice',
-    ]);
-    expect(suggestIngredients(LIST, '', [])).toEqual([]);
-    expect(suggestIngredients(LIST, 'quinoa', [])).toEqual([]);
-    // Characters that mean something in a pattern are just letters.
-    expect(suggestIngredients(LIST, '(', []).map((x) => x.shop)).toEqual(['spring onions (salad onions)']);
-    expect(suggestIngredients(LIST, '.*', [])).toEqual([]);
-  });
-  /** Names as a kitchen might have them (plain grocery words): for the spellings, the basics and more than 8. */
-  const SHOP: Ingredient[] = [
-    'chilli powder',
-    'extra-lean beef mince (5% fat or less)',
-    'fresh beansprouts',
-    'fresh red chillies',
-    'frozen broad beans',
-    'green beans',
-    'green peppers',
-    'red peppers',
-    'mini sweet peppers',
-    'Greek-style plain yogurt',
-    'half-fat crème fraîche',
-    'houmous',
-    'lamb mince',
-    'raw king prawns, no added salt',
-    'reduced-sugar baked beans',
-    'sesame oil',
-    'tinned black-eyed beans',
-    'tinned butter beans',
-    'tinned cannellini beans',
-    'tinned chickpeas',
-    'tinned haricot beans',
-    'tinned red kidney beans',
-    'tinned sardines in olive oil',
-    'tomato puree',
-    'turkey breast mince',
-    'watercress',
-    'eggs',
-  ].map((shop) => ({ shop, aisle: 'cupboard' }));
-  const offer = (typed: string, picked: string[] = []) => suggestIngredients(SHOP, typed, picked).map((x) => x.shop);
-  it.each([
-    ['yoghurt', ['Greek-style plain yogurt']],
-    ['hummus', ['houmous']],
-    ['chick peas', ['tinned chickpeas']],
-    ['creme fraiche', ['half-fat crème fraîche']],
-    ['CRÈME FRAÎCHE', ['half-fat crème fraîche']],
-    ['chili', ['chilli powder', 'fresh red chillies']],
-    ['minced beef', ['extra-lean beef mince (5% fat or less)']],
-    ['minced lamb', ['lamb mince']],
-    ['turkey mince', ['turkey breast mince']],
-    ['tomato paste', ['tomato puree']],
-    ['shrimp', ['raw king prawns, no added salt']],
-    ['garbanzo', ['tinned chickpeas']],
-    ['capsicum', ['green peppers', 'red peppers', 'mini sweet peppers']],
-    ['red bell pepper', ['red peppers']],
-  ])('another spelling finds the kitchen’s name: %s', (typed, want) => {
-    expect(offer(typed)).toEqual(want);
-  });
-  it('more than 8: the first 8 and how many more; the tinned beans found by "tinned beans"', () => {
-    const beans = cookTyped(SHOP, 'beans', []);
-    expect(beans.shown).toHaveLength(SUGGEST_MAX);
-    expect(SUGGEST_MAX).toBe(8);
-    expect(beans.more).toBe(1);
-    expect(cookTyped(SHOP, 'tinned beans', []).shown.map((x) => x.shop)).toEqual([
-      'tinned black-eyed beans',
-      'tinned butter beans',
-      'tinned cannellini beans',
-      'tinned haricot beans',
-      'tinned red kidney beans',
-    ]);
-    expect(cookTyped(SHOP, 'tinned beans', []).more).toBe(0);
-  });
-  it('a basic typed: said to be counted as in, and Enter picks nothing, whatever has its words', () => {
-    const olive = cookTyped(SHOP, 'olive oil', []);
-    expect(olive.basics).toEqual(['olive oil']);
-    expect(olive.shown.map((x) => x.shop)).toEqual(['tinned sardines in olive oil']);
-    expect(olive.enter).toBeNull();
-    expect(olive.nothing).toBeNull();
-    expect(cookTyped(SHOP, 'oil', []).basics).toEqual(['rapeseed oil', 'olive oil']);
-    expect(cookTyped(SHOP, 'oil', []).enter).toBeNull();
-    expect(cookTyped(SHOP, 'salt', []).enter).toBeNull();
-    expect(cookTyped(SHOP, 'water', []).enter).toBeNull();
-    expect(cookTyped(SHOP, 'pepper', []).basics).toEqual(['ground black pepper']);
-    expect(cookTyped(SHOP, 'pepper', []).nothing).toBeNull();
-  });
-  it('Enter picks only a name typed in full (after folding and other spellings), or the one name left', () => {
-    expect(cookTyped(SHOP, 'eggs', []).enter).toBe('eggs');
-    expect(cookTyped(SHOP, 'EGGS ', []).enter).toBe('eggs');
-    expect(cookTyped(SHOP, 'hummus', []).enter).toBe('houmous');
-    expect(cookTyped(SHOP, 'lamb mince', []).enter).toBe('lamb mince');
-    // The one name left, wherever the words are in it.
-    expect(cookTyped(SHOP, 'tinned chick', []).enter).toBe('tinned chickpeas');
-    expect(cookTyped(SHOP, 'chickpeas', []).enter).toBe('tinned chickpeas');
-    // More than one, none typed in full: nothing (the suggestions stay for a tap). Real names: "rice" would add rice
-    // flour, "corn" cornflakes, "chili" chilli powder.
-    const real: Ingredient[] = [
-      'rice flour',
-      'risotto rice',
-      'cornflakes',
-      'cornflour',
-      'tinned sweetcorn',
-      'chilli powder',
-      'chilli sauce',
-      'fresh red chillies',
-    ].map((shop) => ({ shop, aisle: 'cupboard' }));
-    for (const t of ['rice', 'corn', 'chili', 'chilli']) expect(cookTyped(real, t, []).enter, t).toBeNull();
-    expect(cookTyped(real, 'chilli sauce', []).enter).toBe('chilli sauce');
-    expect(cookTyped(real, 'chili sauce', []).enter).toBe('chilli sauce');
-    expect(cookTyped(SHOP, 'quinoa', []).enter).toBeNull();
-    // A name typed in full that is also in a longer one: the one typed.
-    expect(
-      cookTyped(
-        [
-          { shop: 'tinned butter beans in water', aisle: 'cupboard' },
-          { shop: 'tinned butter beans', aisle: 'cupboard' },
-        ],
-        'tinned butter beans',
-        [],
-      ).enter,
-    ).toBe('tinned butter beans');
-  });
-  it('nothing offered: "Already picked" for one already picked, else no such ingredient', () => {
-    expect(cookTyped(SHOP, 'houmous', ['houmous']).nothing).toBe('picked');
-    expect(cookTyped(SHOP, 'hummus', ['houmous']).nothing).toBe('picked');
-    expect(cookTyped(SHOP, 'egg', ['eggs']).nothing).toBe('picked');
-    expect(cookTyped(SHOP, 'quinoa', ['eggs']).nothing).toBe('none');
-    expect(cookTyped(SHOP, '', []).nothing).toBeNull();
-    expect(cookTyped(SHOP, 'eggs', []).nothing).toBeNull();
-  });
-  it('picked: each once whatever its case, at most 10', () => {
-    expect(addCook(['chickpeas'], 'Chickpeas')).toEqual(['chickpeas']);
-    expect(addCook(['chickpeas'], 'eggs')).toEqual(['chickpeas', 'eggs']);
-    const ten = Array.from({ length: COOK_WITH_MAX }, (_, i) => `food ${i}`);
-    expect(addCook(ten, 'one more')).toEqual(ten);
-    expect(COOK_WITH_MAX).toBe(10);
-  });
-  it('the shop names are asked for once this visit for the diet, allergies and ticks now (again after a failure or a change), in a POST body', async () => {
-    her((c) => {
-      c.settings.foodLeaveOut = ['pork'];
-    });
-    _resetIngredientsForTest();
-    let n = 0,
-      mode: 'down' | 'ok' = 'down';
-    const seen: { url: string; init: RequestInit }[] = [];
-    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-      n++;
-      seen.push({ url, init });
-      if (mode === 'down') throw new TypeError('offline');
-      return Response.json({
-        import_id: 'i1',
-        ingredients: [
-          { shop: 'basmati rice', aisle: 'cupboard' },
-          { shop: 'salt', aisle: 'cupboard' },
-          { shop: 'Olive oil', aisle: 'cupboard' },
-          { shop: '', aisle: 'veg' },
-          { shop: 'x'.repeat(121), aisle: 'veg' },
-          { shop: 3, aisle: 'veg' },
-          { shop: 'eggs' },
-          { shop: 'chicken thighs', aisle: 'meat', out: 'diet' },
-          { shop: 'peanut butter', aisle: 'cupboard', out: 'allergies' },
-          { shop: 'pork mince', aisle: 'meat', out: 'leaveOut' },
-          { shop: 'tofu', aisle: 'chilled', out: 'martian' },
-        ],
-      });
-    });
-    expect(await loadIngredients()).toBeNull();
-    expect(keptIngredients()).toBeNull();
-    mode = 'ok';
-    const [a, b] = await Promise.all([loadIngredients(), loadIngredients()]);
-    expect(a).toEqual([
-      { shop: 'basmati rice', aisle: 'cupboard' },
-      { shop: 'eggs', aisle: '' },
-      { shop: 'chicken thighs', aisle: 'meat', out: 'diet' },
-      { shop: 'peanut butter', aisle: 'cupboard', out: 'allergies' },
-      { shop: 'pork mince', aisle: 'meat', out: 'leaveOut' },
-      { shop: 'tofu', aisle: 'chilled' },
-    ]);
-    expect(b).toBe(a);
-    expect(await loadIngredients()).toBe(a);
-    expect(keptIngredients()).toBe(a);
-    // Once offline, once for both at the same time, and never again.
-    expect(n).toBe(2);
-    expect(seen[1]?.url).toBe('/api/recipes/ingredients');
-    expect(seen[1]?.init.method).toBe('POST');
-    expect(JSON.parse(String(seen[1]?.init.body))).toEqual({
-      diet: 'vegetarian',
-      allergens: ['milk', 'peanuts'],
-      leaveOut: ['pork'],
-    });
-    expect(new Headers(seen[1]?.init.headers).has('X-Slancio-Account')).toBe(true);
-    // Another diet: asked again for it (the last answer isn't for it).
-    her((c) => {
-      c.settings.diet = 'vegan';
-      c.settings.mealPrefs = { ...c.settings.mealPrefs, diet: 'vegan', allergens: [] };
-    });
-    expect(keptIngredients()).toBeNull();
-    await loadIngredients();
-    expect(n).toBe(3);
-    expect(JSON.parse(String(seen[2]?.init.body))).toEqual({ diet: 'vegan', allergens: [] });
-    _resetIngredientsForTest();
-  });
-  it('what the diet, allergies or ticks leave out is never offered; typed for only those, it says why', () => {
-    const L: Ingredient[] = [
-      { shop: 'tinned chickpeas', aisle: 'cupboard' },
-      { shop: 'chicken thighs', aisle: 'meat', out: 'diet' },
-      { shop: 'chicken breasts', aisle: 'meat', out: 'diet' },
-      { shop: 'peanut butter', aisle: 'cupboard', out: 'allergies' },
-      { shop: 'pork mince', aisle: 'meat', out: 'leaveOut' },
-      { shop: 'pork and beans', aisle: 'cupboard', out: 'diet' },
-    ];
-    expect(cookTyped(L, 'chick', []).shown.map((x) => x.shop)).toEqual(['tinned chickpeas']);
-    expect(cookTyped(L, 'chick', []).nothing).toBeNull();
-    expect(cookTyped(L, 'chicken', []).shown).toEqual([]);
-    expect(cookTyped(L, 'chicken', []).nothing).toBe('diet');
-    expect(cookTyped(L, 'chicken', []).enter).toBeNull();
-    expect(cookTyped(L, 'peanut', []).nothing).toBe('allergies');
-    // The diet and the ticks both: the allergies and the ticks are said before the diet (it is them that matter).
-    expect(cookTyped(L, 'pork', []).nothing).toBe('leaveOut');
-    expect(cookTyped(L, 'quinoa', []).nothing).toBe('none');
-    // Not counted in "N more".
-    expect(cookTyped(L, 'c', []).more).toBe(0);
-    expect(FILTER_WORDS.notInDiet).toBe('Not in your diet');
-    expect(FILTER_WORDS.forAllergies).toBe('Left out for your allergies');
-    expect(FILTER_WORDS.forLeaveOut).toBe('Left out in Settings › Nutrition');
-  });
-  it('a row says how many of yours it uses and how many more to get; with Cook with off, nothing', () => {
-    const a = parseAnswer({
-      rows: [
-        { code: 'a', name: 'A', meal: 'dinner', minutes: 10, cook: { uses: 2, more: 4 } },
-        { code: 'b', name: 'B', meal: 'dinner', minutes: 10, cook: { uses: 1, more: 0 } },
-        { code: 'c', name: 'C', meal: 'dinner', minutes: 10 },
-        { code: 'd', name: 'D', meal: 'dinner', minutes: 10, cook: { uses: 'x', more: 1 } },
-      ],
-    });
-    expect(a?.rows.map((r) => r.cook)).toEqual([{ uses: 2, more: 4 }, { uses: 1, more: 0 }, null, null]);
-    expect(LIST_WORDS.uses(2, 4)).toBe('Uses 2 of yours · 4 more to get');
-    expect(LIST_WORDS.uses(1, 1)).toBe('Uses 1 of yours · 1 more to get');
-    expect(LIST_WORDS.uses(3, 0)).toBe('Uses 3 of yours · nothing more to get');
   });
 });
 

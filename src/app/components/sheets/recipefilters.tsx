@@ -2,9 +2,8 @@
 // chips over the list, one sheet to add them, a live count). Its groups, each with its own Clear: Cuisine (pick any, the
 // big four first, More… past 8), Ready in (one), Main protein (pick any; once the live import's rows carry one), Good
 // for (Freezes, Packed lunch, Before training once the live recipes have one, Microwave only or No-cook), Diet (only
-// what narrows the diet in Settings), the nutrients for your portion, Ingredients (Cook with: things you have now,
-// picked from the kitchen's shop names; Leave out: words; a step each) and Sort (Best fit reads "Most of yours first"
-// while Cook with is on); then the three switches for this list only (they start from Settings › Nutrition and never change it), and
+// what narrows the diet in Settings), the nutrients for your portion, Ingredients (must have, leave out: a step each)
+// and Sort; then the three switches for this list only (they start from Settings › Nutrition and never change it), and
 // diet and allergies, always on. Each option says how many recipes it would give with everything else on; one with
 // none is dimmed and can't be picked unless it is on. Nothing applies until "Show N dinners", which counts as you pick;
 // Cancel leaves everything as it was; Clear all takes off every filter added on the list and puts the three switches
@@ -43,7 +42,6 @@ import { closeSheet, ui } from '../../lib/ui.ts';
 import { dietAlways } from '../../views/Recipes.tsx';
 import { Switch } from '../../views/settings/parts.tsx';
 import { RadioGrid, RowBtn } from '../ui.tsx';
-import { CookWithPicker, useIngredients } from './cookwith.tsx';
 import { SheetPage, Step } from './frame.tsx';
 
 type Mode = 'any' | 'least' | 'most';
@@ -163,8 +161,9 @@ function Pick(p: { on: boolean; text: string; n: number | undefined; flip: () =>
 }
 const toggle = <T,>(list: readonly T[], x: T): T[] => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
 
-/** Leave out: a word typed, or one of the often left out, each a chip that takes it off. */
+/** Must have or Leave out: a word typed (or, leaving out, one of the often left out), each a chip that takes it off. */
 function WordsStep(p: {
+  kind: 'must' | 'avoid';
   words: string[];
   set: (w: string[]) => void;
   text: string;
@@ -209,7 +208,7 @@ function WordsStep(p: {
         <input
           ref={box}
           type="text"
-          aria-label={FILTER_WORDS.leaveOut}
+          aria-label={p.kind === 'must' ? FILTER_WORDS.mustHave : FILTER_WORDS.leaveOut}
           placeholder={FILTER_WORDS.typeIngredient}
           autoComplete="off"
           enterKeyHint="done"
@@ -229,7 +228,7 @@ function WordsStep(p: {
             <button
               type="button"
               key={w}
-              className="chip on rfavoid"
+              className={`chip on${p.kind === 'avoid' ? ' rfavoid' : ''}`}
               aria-label={`Remove ${cap(w)}`}
               onClick={() => {
                 p.set(p.words.filter((x) => x !== w));
@@ -241,7 +240,7 @@ function WordsStep(p: {
           ))}
         </div>
       ) : null}
-      {!full && OFTEN_LEFT_OUT.some((w) => !p.words.includes(w)) ? (
+      {p.kind === 'avoid' && !full && OFTEN_LEFT_OUT.some((w) => !p.words.includes(w)) ? (
         <>
           <h3 id="rf-often">{FILTER_WORDS.oftenLeftOut}</h3>
           <div className="chips tap rfoften" role="group" aria-labelledby="rf-often">
@@ -266,7 +265,7 @@ const wordsNow = (): string => (ui.morePage === 'recipesearch' ? searchWords().t
 
 export function RecipeFiltersSheet(): ReactNode {
   const [d, setD] = useState<ListFilters>(() => listFilters()),
-    [step, setStep] = useState<FilterNutrient | 'cook' | 'avoid' | null>(null),
+    [step, setStep] = useState<FilterNutrient | 'must' | 'avoid' | null>(null),
     [n, setN] = useState<number | null>(null),
     // The last count couldn't be had (offline, or refused): "Show dinners", and no counts on the options.
     [failed, setFailed] = useState(false),
@@ -281,15 +280,13 @@ export function RecipeFiltersSheet(): ReactNode {
     // finger or the keyboard focus.
     [touched, setTouched] = useState<Cuisine[]>(() => listFilters().cuisines),
     [allCuisines, setAllCuisines] = useState(false),
-    // Cook with's shop names (asked once a visit): none, and it isn't offered.
-    ingredients = useIngredients(),
     focusCuisine = useRef<Cuisine | null>(null),
     cuisineGroup = useRef<HTMLDivElement>(null);
   const offered = mealsOffered(timesNow()),
     meal = offered.includes(d.meal) ? d.meal : (offered[0] ?? 'dinner'),
-    // With the word typed in an open Leave out step.
+    // With the word typed in an open Ingredients step.
     withTyped = (x: ListFilters): ListFilters =>
-      step === 'avoid' && typed.trim() ? { ...x, avoid: addWord(x.avoid, typed) } : x,
+      (step === 'must' || step === 'avoid') && typed.trim() ? { ...x, [step]: addWord(x[step], typed) } : x,
     draft = withTyped({ ...d, meal }),
     sw = listSwitches(d),
     always = dietAlways(),
@@ -557,26 +554,21 @@ export function RecipeFiltersSheet(): ReactNode {
         <GroupHead
           id="rf-ing"
           title={FILTER_WORDS.ingredients}
-          on={d.cookWith.length + d.avoid.length > 0}
-          clear={() => setD((x) => ({ ...x, cookWith: [], avoid: [] }))}
+          on={d.must.length + d.avoid.length > 0}
+          clear={() => setD((x) => ({ ...x, must: [], avoid: [] }))}
         />
         <div className="chips tap">
-          {/* Gone once the shop names are known to hold none this person can have (an import from before them has none). */}
-          {ingredients === null || ingredients.some((x) => !x.out) ? (
-            <button
-              type="button"
-              // While the shop names load, its room is kept (visibility: hidden, so out of reach and unread), so Leave out
-              // never moves.
-              className={`chip${ingredients === null ? ' rfwait' : ''}`}
-              data-opener="rf-cook"
-              aria-label={`${FILTER_WORDS.cookWith}${d.cookWith.length ? ` ${d.cookWith.length}` : ''}`}
-              onClick={() => setStep('cook')}
-            >
-              <span aria-hidden="true">+ </span>
-              {FILTER_WORDS.cookWith}
-              {d.cookWith.length ? <small> {d.cookWith.length}</small> : null}
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className="chip"
+            data-opener="rf-must"
+            aria-label={`${FILTER_WORDS.mustHave}${d.must.length ? ` ${d.must.length}` : ''}`}
+            onClick={() => setStep('must')}
+          >
+            <span aria-hidden="true">+ </span>
+            {FILTER_WORDS.mustHave}
+            {d.must.length ? <small> {d.must.length}</small> : null}
+          </button>
           <button
             type="button"
             className="chip"
@@ -589,15 +581,15 @@ export function RecipeFiltersSheet(): ReactNode {
             {d.avoid.length ? <small> {d.avoid.length}</small> : null}
           </button>
         </div>
-        {d.cookWith.length + d.avoid.length ? (
+        {d.must.length + d.avoid.length ? (
           <div className="chips tap">
-            {d.cookWith.map((w) => (
+            {d.must.map((w) => (
               <button
                 type="button"
-                key={`c-${w}`}
+                key={`m-${w}`}
                 className="chip on"
                 aria-label={`Remove ${cap(w)}`}
-                onClick={() => setD((x) => ({ ...x, cookWith: x.cookWith.filter((y) => y !== w) }))}
+                onClick={() => setD((x) => ({ ...x, must: x.must.filter((y) => y !== w) }))}
               >
                 {cap(w)} <span aria-hidden="true">×</span>
               </button>
@@ -616,37 +608,28 @@ export function RecipeFiltersSheet(): ReactNode {
           </div>
         ) : null}
       </section>
-      <Step
-        open={step === 'cook'}
-        title={FILTER_WORDS.cookWith}
-        onBack={leaveStep}
-        trail={
-          <button type="button" className="btn text sm hb save" onClick={leaveStep}>
-            {FILTER_WORDS.done}
-          </button>
-        }
-      >
-        <CookWithPicker
-          list={ingredients ?? []}
-          picked={d.cookWith}
-          set={(l) => setD((x) => ({ ...x, cookWith: l }))}
-          done={() => document.querySelector<HTMLElement>('#sheet .steptrail button')}
-        />
-        {showButton(true)}
-      </Step>
-      <Step
-        open={step === 'avoid'}
-        title={FILTER_WORDS.leaveOut}
-        onBack={leaveStep}
-        trail={
-          <button type="button" className="btn text sm hb save" onClick={leaveStep}>
-            {FILTER_WORDS.done}
-          </button>
-        }
-      >
-        <WordsStep words={d.avoid} set={(w) => setD((x) => ({ ...x, avoid: w }))} text={typed} setText={setTyped} />
-        {showButton(true)}
-      </Step>
+      {(['must', 'avoid'] as const).map((k) => (
+        <Step
+          key={k}
+          open={step === k}
+          title={k === 'must' ? FILTER_WORDS.mustHave : FILTER_WORDS.leaveOut}
+          onBack={leaveStep}
+          trail={
+            <button type="button" className="btn text sm hb save" onClick={leaveStep}>
+              {FILTER_WORDS.done}
+            </button>
+          }
+        >
+          <WordsStep
+            kind={k}
+            words={d[k]}
+            set={(w) => setD((x) => ({ ...x, [k]: w }))}
+            text={typed}
+            setText={setTyped}
+          />
+          {showButton(true)}
+        </Step>
+      ))}
       <section className="rfsec" aria-labelledby="rf-sort">
         <h3 id="rf-sort">{FILTER_WORDS.sort}</h3>
         <RadioGrid
@@ -654,8 +637,7 @@ export function RecipeFiltersSheet(): ReactNode {
           className="chips tap"
           label={FILTER_WORDS.sort}
           items={[
-            // While Cook with is on, the list's own order is the most of yours first.
-            { v: 'fit' as const, l: d.cookWith.length ? FILTER_WORDS.mostOfYours : FILTER_WORDS.bestFit },
+            { v: 'fit' as const, l: FILTER_WORDS.bestFit },
             { v: 'quick' as const, l: FILTER_WORDS.quickest },
             { v: 'protein' as const, l: FILTER_WORDS.mostProtein },
           ]}
