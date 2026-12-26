@@ -1,19 +1,22 @@
 // First run phase 1 (15 Dec): the set-up flow after About you, one area per screen (lib/flow.ts), then the last look.
 // Every question starts unanswered; Next says what is missing. No Later, no toasts inside the flow.
-import { dietLabel, Grp, NAME, Seg } from './parts.tsx';
+import { ChangeRow, dietLabel, Grp, NAME, PLAN_BY, Seg } from './parts.tsx';
 import { ExerciseStep } from './ExerciseStep.tsx';
 import { DietStep } from './DietStep.tsx';
 import { StudyStep } from './StudyStep.tsx';
 import { WeekStep } from './WeekStep.tsx';
 import { QuickFood, QuickTargets, QuickTraining, QuickWeek, Stepper } from './QuickSteps.tsx';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { SetupArea } from '../../../shared/model/types.ts';
 import { addD, DN, dow, today } from '../../../shared/model/dates.ts';
 import { cfg } from '../../lib/docs.ts';
 import * as F from '../../lib/flow.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { targetText } from '../../lib/studyview.ts';
-import { DurationField } from '../../components/pickers.tsx';
+import { DurationField, usePageSheet } from '../../components/pickers.tsx';
+import { OptionList } from '../../components/ui.tsx';
+import { areaOn } from '../../lib/areas.ts';
+import { closeSheet, openSheet } from '../../lib/ui.ts';
 import { ageFrom } from '../../lib/born.ts';
 import { kcalInUse } from '../../lib/kcalfloor.ts';
 import { PageFrame } from './Page.tsx';
@@ -141,17 +144,8 @@ function summary(area: SetupArea): string {
   return 'Wake-up, bedtime and work';
 }
 
-/** The gym time on Your week's gym blocks, in a line ("18:00 every gym day"), or '' without any. */
-function timesLine(): string {
-  const sch = cfg().schedule,
-    times = new Set<string>();
-  for (const day of [1, 2, 3, 4, 5, 6, 0]) for (const b of sch[day] ?? []) if (b.kind === 'gym' && b.s) times.add(b.s);
-  const t = [...times];
-  return t.length === 1 ? `${t[0]} each workout` : t.length ? t.join(', ') : '';
-}
-
 /** One day of Your first week: its training and study, or Rest. */
-function WeekDay({ date }: { date: string }): ReactNode {
+function WeekDay({ date, times }: { date: string; times: boolean }): ReactNode {
   const rows = weekRows(date, 3),
     day = dow(date);
   return (
@@ -165,7 +159,8 @@ function WeekDay({ date }: { date: string }): ReactNode {
                 <i aria-hidden="true" />
                 {r.label}
               </span>
-              {r.at ? <small className="num">{r.at}</small> : null}
+              {/* Just the days: no times shown (owner, 26 Dec). */}
+              {times && r.at ? <small className="num">{r.at}</small> : null}
             </span>
           ))}
         </span>
@@ -173,24 +168,6 @@ function WeekDay({ date }: { date: string }): ReactNode {
         <span className="fwrest">Rest</span>
       )}
     </li>
-  );
-}
-
-/** A Change row on Your first week: what is planned, and the Fine-tune page that changes it. */
-function ChangeRow({ what, line, open }: { what: string; line: string; open: () => void }): ReactNode {
-  return (
-    <button
-      type="button"
-      className="row rowb chgrow"
-      aria-label={`Change ${what.toLowerCase()}. ${line}`}
-      onClick={open}
-    >
-      <span className="lbl">
-        <span className="what">{what}</span>
-        {line ? <small>{line}</small> : null}
-      </span>
-      <span className="accent">Change</span>
-    </button>
   );
 }
 
@@ -204,7 +181,26 @@ function LastLook(): ReactNode {
     mon = lookMonday(),
     areas = F.flowAreas(),
     lifts = cfg().settings.lifts > 0,
-    times = timesLine();
+    // Plan by (owner, 26 Dec): Days and times is Your week on.
+    byTimes = areaOn('planner'),
+    times = F.timesNow(),
+    planId = useId(),
+    // Where the times are changed: the gym's days and time, the set sessions, or Study.
+    timesAt = (): void =>
+      areas.includes('exercise') && (lifts || !areas.includes('study'))
+        ? F.openArea('exercise', lifts ? 'gym-days' : 'cardio-set')
+        : F.openArea('study');
+  usePageSheet(planId, {
+    title: 'Plan by',
+    body: (
+      <OptionList
+        items={PLAN_BY}
+        value={byTimes ? 'times' : 'days'}
+        onPick={(v) => F.setPlanBy(v)}
+        onDone={() => closeSheet()}
+      />
+    ),
+  });
   return (
     <section className="about flowstep" aria-labelledby="fl-h">
       <h1 id="fl-h" tabIndex={-1}>
@@ -214,15 +210,16 @@ function LastLook(): ReactNode {
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
       <ul className="group fweek" role="list" aria-label="Your first week">
         {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-          <WeekDay key={i} date={addD(mon, i)} />
+          <WeekDay key={i} date={addD(mon, i)} times={byTimes} />
         ))}
       </ul>
       <div className="list group">
         {areas.includes('exercise') ? (
           <ChangeRow what="Workouts" line={summary('exercise')} open={() => F.openArea('exercise', 'gym-split')} />
         ) : null}
-        {areas.includes('exercise') && lifts && times ? (
-          <ChangeRow what="Times" line={times} open={() => F.openArea('exercise', 'gym-days')} />
+        {/* Days and times: always, with Add before any time is set. */}
+        {byTimes && (areas.includes('exercise') || areas.includes('study')) ? (
+          <ChangeRow what="Times" line={times || 'Not set'} value={times ? 'Change' : 'Add'} open={timesAt} />
         ) : null}
         {areas.includes('diet') ? (
           <ChangeRow what="Food" line={summary('diet')} open={() => F.openArea('diet')} />
@@ -230,6 +227,12 @@ function LastLook(): ReactNode {
         {areas.includes('study') ? (
           <ChangeRow what="Study" line={summary('study')} open={() => F.openArea('study')} />
         ) : null}
+        <ChangeRow
+          what="Plan by"
+          line={byTimes ? 'Days and times' : 'Just the days'}
+          haspopup
+          open={() => openSheet({ k: 'pick', id: planId })}
+        />
       </div>
       {/* C15 (Fable's Q3): Train for something stays out of set-up; one link, opened after Today. */}
       {areas.includes('exercise') ? (

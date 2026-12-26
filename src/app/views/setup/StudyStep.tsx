@@ -6,7 +6,7 @@ import { MAX_NAME } from '../../../shared/model/validate.ts';
 import * as F from '../../lib/flow.ts';
 import { dateLimits } from '../../lib/pickers.ts';
 import { Input } from '../../components/ui.tsx';
-import { DateField, DurationField, durText, usePageSheet } from '../../components/pickers.tsx';
+import { DateField, DurationField, durText, TimeField, usePageSheet } from '../../components/pickers.tsx';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
 import { MAX_PLANS, monthShare } from '../../../shared/model/studyplans.ts';
 import { DN } from '../../../shared/model/dates.ts';
@@ -208,6 +208,18 @@ export function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) 
           ) : null}
         </div>
       </div>
+      {/* Days and times (26 Dec): one time for each study day; on a gym day study goes after the workout. */}
+      {F.studyTimeAsked(d) ? (
+        <div className="f" data-q="study-time">
+          <TimeField
+            label="Study time (optional)"
+            value={d.time ?? ''}
+            onChange={(v) => set({ ...d, time: v })}
+            optional
+          />
+          <small className="fhint">Each study day, after your workout on a gym day</small>
+        </div>
+      ) : null}
       {/* Ranked list 5 (17 Dec): the weekly load note, never a block (work comes later, in Your week). */}
       <div className="loadnotes" aria-live="polite">
         {loadNotes({ planId: null, weekMins, dayMins: null, alone: true }).map((n, i) => (

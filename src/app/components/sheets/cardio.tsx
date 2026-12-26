@@ -533,6 +533,7 @@ export function SessionEditor({
   pick,
   run,
   light = false,
+  askTime = false,
   day: startDay,
   act: startAct,
 }: {
@@ -553,6 +554,8 @@ export function SessionEditor({
   run?: { ans?: RunAnswer; onLadder: boolean; noRun?: boolean };
   /** The set-up's lighter sheet. */
   light?: boolean;
+  /** Days and times (owner, 26 Dec): "Time (optional)", the time of day it is at. */
+  askTime?: boolean;
   /** A new session's day, when it was added from a day (set-up's week). */
   day?: number;
   /** A new session's activity, picked to start with ("Add your match or training days": Something else). */
@@ -577,7 +580,11 @@ export function SessionEditor({
     [how, setHow] = useState<How | null>(
       cur ? (cur.type === 'long' ? 'long' : cur.type === 'easy' || cur.type === 'recovery' ? 'easy' : 'tempo') : null,
     ),
-    [keep, setKeep] = useState<boolean | null>(cur ? !!cur.keep : null);
+    [keep, setKeep] = useState<boolean | null>(cur ? !!cur.keep : null),
+    [time, setTime] = useState(cur?.at ?? startExtra?.at ?? '');
+  // The time of day: as set here with Days and times, else as it was.
+  const atNow = askTime ? time : (cur?.at ?? startExtra?.at ?? ''),
+    atPart = atNow ? { at: atNow } : {};
   const cls_ = act === 'class',
     unit = metres(act) ? 'metres' : distWord(),
     // Running batch 2: the starting question the first time running is added (Q4), and run/walk sessions while on the
@@ -627,7 +634,7 @@ export function SessionEditor({
           type: act === 'other' && xhow === 'tempo' ? 'tempo' : 'easy',
           days: [...xdays].sort(),
           ...(xmins > 0 ? { mins: xmins } : {}),
-          ...(startExtra?.at ? { at: startExtra.at } : {}),
+          ...atPart,
         },
       };
     }
@@ -647,6 +654,7 @@ export function SessionEditor({
           type: 'easy',
           rw: true,
           ...(day === ANY ? { any: true as const } : {}),
+          ...(askTime ? atPart : {}),
         },
         ...(ans && askRun ? { ans } : {}),
         ...(rf && askRun && ans === '30' ? { rf } : {}),
@@ -697,7 +705,7 @@ export function SessionEditor({
         ...(k != null ? { km: Math.round(k * 1000) / 1000 } : {}),
         ...(day === ANY ? { any: true as const } : {}),
         ...(keepNow ? { keep: true as const } : {}),
-        ...(cur?.at ? { at: cur.at } : {}),
+        ...atPart,
       },
       ...(ans && askRun ? { ans } : {}),
       ...(rf && askRun && ans === '30' ? { rf } : {}),
@@ -758,6 +766,7 @@ export function SessionEditor({
           />
         </div>
       )}
+      {askTime ? <TimeField label="Time (optional)" value={time} onChange={setTime} optional /> : null}
       {light && !ladder && !extraOn && !cls_ ? (
         <>
           <div className="f">

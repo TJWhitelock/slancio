@@ -692,6 +692,7 @@ function useSessionSheet(
       <SessionEditor
         key={opened}
         light
+        askTime={areaOn('planner')}
         start={cur}
         {...(curX ? { startExtra: curX } : {})}
         {...(at.day != null && !cur && !curX ? { day: at.day } : {})}
@@ -764,6 +765,12 @@ function useSessionSheet(
  * opens the session sheet, with remove, and "Add a session". Up to seven, and up to ten walks and Others besides (C8:
  * on several days or every day, outside the seven). `addNow` opens the sheet for a new one each time it goes up.
  */
+/** A session's line with its time of day after its day ("Saturday · 10:00 · hard effort"), when it has one. */
+const withTime = (meta: string, at?: string): string => {
+  if (!at) return meta;
+  const [day, ...rest] = meta.split(' · ');
+  return [day, at, ...rest].filter(Boolean).join(' · ');
+};
 export function OwnCardioList({
   d,
   set,
@@ -804,7 +811,7 @@ export function OwnCardioList({
         row(
           x.id,
           ownTitle(x),
-          ownMeta(x),
+          withTime(ownMeta(x), x.at),
           () => sheet.open('f', i),
           () => set({ ...d, cardioList: list.filter((_, j) => j !== i) }),
           notes[x.id],
@@ -814,7 +821,7 @@ export function OwnCardioList({
         row(
           x.id,
           extraTitle(x),
-          extraMeta(x),
+          withTime(extraMeta(x), x.at),
           () => sheet.open('x', i),
           () => set({ ...d, cardioExtra: extra.filter((_, j) => j !== i) }),
           notes[x.id],

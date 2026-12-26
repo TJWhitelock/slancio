@@ -11,6 +11,7 @@ import {
   pickSplit,
   pickTicks,
   pickTime,
+  pickPlanBy,
 } from './pick.ts';
 
 /** Closes Settings if it is open (on its hub or any of its pages) as Escape does, or minimises workout mode, and
@@ -295,7 +296,14 @@ export async function setHandle(page: Page, handle: string): Promise<void> {
  *  so the full pages follow (as an account part-way through the full first run sees them, and as Fine-tune does). */
 export async function aboutYou(
   page: Page,
-  o: { first?: string; last?: string; handle?: string; areas?: string[]; quick?: boolean } = {},
+  o: {
+    first?: string;
+    last?: string;
+    handle?: string;
+    areas?: string[];
+    quick?: boolean;
+    planBy?: 'Just the days' | 'Days and times';
+  } = {},
 ): Promise<void> {
   await page.getByRole('button', { name: 'Get started' }).click();
   await page.getByLabel('First name').fill(o.first ?? 'Robin');
@@ -310,6 +318,7 @@ export async function aboutYou(
   const areas = o.areas ?? ['Exercise', 'Nutrition', 'Study', 'Your week'];
   for (const a of areas.filter((x) => x !== 'Your week'))
     await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
+  await pickPlanBy(page, o.planBy);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   if (o.quick) return;
   // The full pages: the slim marker taken away, and the app opened again where the flow is.
@@ -363,6 +372,7 @@ export async function firstRun(
     areas?: string[];
     flow?: 'finish' | 'stay';
     quick?: boolean;
+    planBy?: 'Just the days' | 'Days and times';
   } = {},
 ): Promise<void> {
   // Only Your week (no longer a choice, 23 Dec: it is in every plan): Study is picked, then "Don't plan Study" on its

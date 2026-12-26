@@ -67,3 +67,41 @@ export function Seg<T extends string | number>(p: {
 /** A list of numbers as a picker's choices ("3"). */
 export const nums = (xs: readonly number[], l: (n: number) => string = String): { v: string; l: string }[] =>
   xs.map((n) => ({ v: String(n), l: l(n) }));
+
+/** A Change row (Your first week; the split line on the slim Your week): what is planned, and Change, which opens what
+ *  changes it. `value` is what Change says (Add, before there is anything). */
+export function ChangeRow({
+  what,
+  line,
+  open,
+  value = 'Change',
+  haspopup,
+}: {
+  what: string;
+  line: string;
+  open: () => void;
+  value?: string;
+  haspopup?: boolean;
+}): ReactNode {
+  return (
+    <button
+      type="button"
+      className="row rowb chgrow"
+      aria-label={`${value} ${what.toLowerCase()}. ${line}`}
+      {...(haspopup ? { 'aria-haspopup': 'dialog' as const } : {})}
+      onClick={open}
+    >
+      <span className="lbl">
+        <span className="what">{what}</span>
+        {line ? <small>{line}</small> : null}
+      </span>
+      <span className="accent">{value}</span>
+    </button>
+  );
+}
+
+/** "How should it plan your days?" (owner, 26 Dec), on About you and Your first week's Plan by. */
+export const PLAN_BY: { v: 'days' | 'times'; l: string; meta: string }[] = [
+  { v: 'days', l: 'Just the days', meta: 'What’s on each day, done when it suits you' },
+  { v: 'times', l: 'Days and times', meta: 'Also when: gym, sessions and study at set times' },
+];

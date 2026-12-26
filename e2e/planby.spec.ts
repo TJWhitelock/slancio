@@ -1,0 +1,281 @@
+// "How should it plan your days?" (owner, 26 Dec, the Recommended mockups). Days and times: Your week on with its
+// usual wake, bed and work (never asked), and set-up asks the gym time, a session's time (optional) and the study time
+// (optional); Your first week shows the times, a Times row and Plan by, which switches. Just the days: no time asked
+// or shown. The slim Your week names its split, and Change picks another. Made-up people only.
+import { type Browser, expect, type Page, test } from '@playwright/test';
+import { addSubject, pickOption, pickTime } from './pick.ts';
+import { aboutYou } from './shell.ts';
+import { who } from './fixture.ts';
+
+const SHOTS = 'test-results/plan-by';
+const q = (page: Page) => page.locator('#fl-q');
+const next = (page: Page) => page.locator('section.flowstep > button.btn:not(.tonal):not(.text)');
+async function phone(browser: Browser, baseURL: string, user: string, width = 390, scheme: 'light' | 'dark' = 'light') {
+  const ctx = await browser.newContext({
+    viewport: { width, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    colorScheme: scheme,
+  });
+  await ctx.addCookies([{ name: 'testuser', value: who(user), url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.goto('/');
+  return page;
+}
+/** Your training answered, then Your week with Monday, Wednesday and Friday. */
+async function toYourWeek(page: Page, planBy: 'Just the days' | 'Days and times'): Promise<void> {
+  await aboutYou(page, { areas: ['Exercise', 'Study'], quick: true, planBy });
+  await expect(q(page)).toHaveText('Your training');
+  await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();
+  await pickOption(page, 'Lifting so far', 'Some');
+  await pickOption(page, 'Main aim', 'General fitness');
+  await next(page).click();
+  await expect(q(page)).toHaveText('Your week');
+  for (const d of ['Monday', 'Wednesday', 'Friday'])
+    await page
+      .getByRole('group', { name: 'Days you could train', exact: true })
+      .getByRole('button', { name: d })
+      .click();
+}
+const splitLine = (page: Page) => page.locator('#app [data-q="split-line"] .chgrow');
+const firstWeek = (page: Page) => page.getByRole('list', { name: 'Your first week' });
+const change = (page: Page, what: string) => page.getByRole('button', { name: new RegExp(`^(Change|Add) ${what}\\.`) });
+
+test('Days and times: the gym, session and study times asked, shown on Your first week, and Plan by switches', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'planbya@example.com');
+  await toYourWeek(page, 'Days and times');
+  // The split line: the split for the days and "at most", and its days; it follows a change of days.
+  await expect(splitLine(page)).toContainText(/^Workouts: .+Mon, Wed, Fri/);
+  const first = (await splitLine(page).locator('.what').textContent()) ?? '';
+  // Change: "Your workouts" over the page; a pick from the others sticks.
+  await splitLine(page).click();
+  const sheet = page.locator('#sheet');
+  await sheet.getByRole('button', { name: 'See others' }).click();
+  await expect(
+    sheet.getByRole('group', { name: 'Others' }).getByRole('button', { name: /I’ll build my own/ }),
+  ).toHaveCount(0);
+  const other = sheet.getByRole('group', { name: 'Others' }).getByRole('button').first(),
+    name = ((await other.locator('.what').textContent()) ?? '').trim();
+  await other.click();
+  await expect(sheet).toHaveCount(0);
+  await expect(splitLine(page).locator('.what')).toHaveText(`Workouts: ${name}`);
+  expect(`Workouts: ${name}`).not.toBe(first);
+  // The gym time: asked, one for each gym day.
+  await next(page).click();
+  await expect(page.getByRole('alert')).toHaveText('Choose your gym time');
+  await pickTime(page, 'Gym time', '18:00');
+  // A session with its time (optional).
+  await page
+    .getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' })
+    .getByRole('radio', { name: 'Yes, add them' })
+    .click();
+  await page.getByRole('button', { name: '+ Add a session' }).click();
+  await sheet.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio', { name: 'Cycle', exact: true }).click();
+  await sheet.getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Saturday' }).click();
+  await sheet.getByRole('radiogroup', { name: 'How hard' }).getByRole('radio', { name: 'Hard' }).click();
+  await pickTime(page, 'Time (optional)', '10:00');
+  await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator('#app [data-q="cardio-list"] .row.subjrow small')).toContainText('10:00');
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/after-390-light-your-week-times.png`, fullPage: true });
+  await next(page).click();
+  // Study: its time, optional.
+  await expect(page.locator('#fl-h')).toHaveText('Study');
+  await addSubject(page, 'Spanish', 'Day', 1, 30, { days: 'Weekdays' });
+  await pickTime(page, 'Study time (optional)', '19:30');
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/after-390-light-study-time.png`, fullPage: true });
+  await next(page).click();
+  // Your first week: the times beside the rows, the Times row and Plan by.
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await expect(firstWeek(page)).toContainText('18:00');
+  await expect(firstWeek(page)).toContainText('19:30');
+  await expect(firstWeek(page)).toContainText('10:00');
+  await expect(change(page, 'times')).toContainText(/Gym 18:00 · study 19:30 · .+ Sat 10:00/);
+  await expect(change(page, 'plan by')).toContainText('Days and times');
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/after-390-light-first-week-times.png`, fullPage: true });
+  // Plan by to Just the days: no times shown, no Times row.
+  await change(page, 'plan by').click();
+  await sheet.getByRole('button', { name: /^Just the days/ }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(change(page, 'plan by')).toContainText('Just the days');
+  await expect(change(page, 'times')).toHaveCount(0);
+  await expect(firstWeek(page)).not.toContainText('18:00');
+  // And back.
+  await change(page, 'plan by').click();
+  await sheet.getByRole('button', { name: /^Days and times/ }).click();
+  await expect(change(page, 'times')).toContainText('Gym 18:00');
+  await expect(firstWeek(page)).toContainText('18:00');
+  await page.context().close();
+});
+
+test('Just the days: no time asked on Your week, the session sheet or Study, and none shown on Your first week', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'planbyb@example.com');
+  await toYourWeek(page, 'Just the days');
+  await expect(splitLine(page)).toContainText(/^Workouts: .+Mon, Wed, Fri/);
+  await expect(page.getByRole('button', { name: /^Gym time/ })).toHaveCount(0);
+  await page
+    .getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' })
+    .getByRole('radio', { name: 'Yes, add them' })
+    .click();
+  await page.getByRole('button', { name: '+ Add a session' }).click();
+  const sheet = page.locator('#sheet');
+  await expect(sheet.getByRole('radiogroup', { name: 'Activity' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /^Time \(optional\)/ })).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await page
+    .getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' })
+    .getByRole('radio', { name: 'No' })
+    .click();
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/after-390-light-your-week-days.png`, fullPage: true });
+  await next(page).click();
+  await expect(page.locator('#fl-h')).toHaveText('Study');
+  await addSubject(page, 'Spanish', 'Day', 1, 30, { days: 'Weekdays' });
+  await expect(page.getByRole('button', { name: /^Study time/ })).toHaveCount(0);
+  await next(page).click();
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await expect(firstWeek(page).locator('.fwrow small')).toHaveCount(0);
+  await expect(change(page, 'times')).toHaveCount(0);
+  await expect(change(page, 'plan by')).toContainText('Just the days');
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/after-390-light-first-week-days.png`, fullPage: true });
+  await page.context().close();
+});
+
+/** Words split over two lines (a hyphen, slash or dot may break a line; an email address isn't a word), overlapping
+ *  rows' words and their Change, and the page's width, at the app's usual and largest type with `pct` text. */
+async function looks(page: Page, w: number, pct: string, k: string): Promise<void> {
+  for (const fs of ['0.9', '1.35']) {
+    const m = await page.evaluate(
+      (o) => {
+        document.documentElement.style.setProperty('--fs', o.fs);
+        document.documentElement.style.fontSize = o.pct;
+        const out: string[] = [],
+          walk = document.createTreeWalker(document.getElementById('app') as Node, NodeFilter.SHOW_TEXT);
+        for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+          const el = t.parentElement;
+          if (!el || el.closest('.sr,[hidden]')) continue;
+          for (const x of (t.textContent ?? '').matchAll(/[^\s\-‐–—/·]+/g)) {
+            if (x[0].includes('@')) continue;
+            const rg = document.createRange();
+            rg.setStart(t, x.index);
+            rg.setEnd(t, x.index + x[0].length);
+            if (new Set([...rg.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top))).size > 1)
+              out.push(`"${x[0]}" split`);
+          }
+        }
+        for (const row of document.querySelectorAll('#app .chgrow')) {
+          const a = row.querySelector('.lbl')?.getBoundingClientRect(),
+            b = row.querySelector('.accent')?.getBoundingClientRect();
+          if (
+            a &&
+            b &&
+            a.left < b.right - 0.5 &&
+            b.left < a.right - 0.5 &&
+            a.top < b.bottom - 0.5 &&
+            b.top < a.bottom - 0.5
+          )
+            out.push(`${row.querySelector('.what')?.textContent}: words under ${b ? 'Change' : ''}`);
+          if (row.getBoundingClientRect().height < 43.5)
+            out.push(`${row.querySelector('.what')?.textContent}: under 44px`);
+        }
+        return { out, w: document.documentElement.scrollWidth };
+      },
+      { fs, pct },
+    );
+    expect.soft(m.out, `${k} ${w}px ${pct} type ${fs}`).toEqual([]);
+    expect.soft(m.w, `${k} ${w}px ${pct} type ${fs}: width`).toBeLessThanOrEqual(w);
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.removeProperty('--fs');
+    document.documentElement.style.fontSize = '';
+  });
+}
+
+for (const [w, u] of [
+  [320, 'planbyc'],
+  [390, 'planbyd'],
+] as const)
+  test(`Days and times at ${w}px with 150% and 200% text: whole words, nothing over Change, 44px rows, on the screen`, async ({
+    browser,
+    baseURL,
+  }) => {
+    if (!baseURL) throw new Error('no baseURL');
+    const page = await phone(browser, baseURL, `${u}@example.com`, w, 'dark');
+    const both = async (k: string) => {
+      for (const pct of ['150%', '200%']) await looks(page, w, pct, k);
+    };
+    await page.getByRole('button', { name: 'Get started' }).click();
+    await page.getByLabel('First name').fill('Robin');
+    await page.getByRole('radiogroup', { name: 'Sex' }).getByRole('radio', { name: 'Female' }).click();
+    const { pickBorn, pickPlanBy } = await import('./pick.ts');
+    await pickBorn(page, 'March', 1996);
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    for (const a of ['Exercise', 'Study']) await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
+    await pickPlanBy(page, 'Days and times');
+    await both('What should Slancio plan?');
+    if (w === 320) {
+      await page.evaluate(() => {
+        document.documentElement.style.setProperty('--fs', '1.35');
+        document.documentElement.style.fontSize = '200%';
+      });
+      await page.waitForTimeout(600);
+      await page.screenshot({ path: `${SHOTS}/after-320-text200-dark-plan-by.png`, fullPage: true });
+      await page.evaluate(() => {
+        document.documentElement.style.removeProperty('--fs');
+        document.documentElement.style.fontSize = '';
+      });
+    }
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(q(page)).toHaveText('Your training');
+    await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();
+    await pickOption(page, 'Lifting so far', 'Some');
+    await pickOption(page, 'Main aim', 'General fitness');
+    await next(page).click();
+    for (const d of ['Monday', 'Wednesday', 'Friday'])
+      await page
+        .getByRole('group', { name: 'Days you could train', exact: true })
+        .getByRole('button', { name: d })
+        .click();
+    await pickTime(page, 'Gym time', '18:00');
+    await both('Your week');
+    if (w === 320) {
+      await page.evaluate(() => {
+        document.documentElement.style.setProperty('--fs', '1.35');
+        document.documentElement.style.fontSize = '200%';
+      });
+      await page.waitForTimeout(600);
+      await page.screenshot({ path: `${SHOTS}/after-320-text200-dark-your-week.png`, fullPage: true });
+      await page.evaluate(() => {
+        document.documentElement.style.removeProperty('--fs');
+        document.documentElement.style.fontSize = '';
+      });
+    }
+    await next(page).click();
+    await addSubject(page, 'Spanish', 'Day', 1, 30, { days: 'Weekdays' });
+    await pickTime(page, 'Study time (optional)', '19:30');
+    await both('Study');
+    await next(page).click();
+    await expect(page.locator('#fl-h')).toHaveText('Your first week');
+    await both('Your first week');
+    if (w === 320) {
+      await page.evaluate(() => {
+        document.documentElement.style.setProperty('--fs', '1.35');
+        document.documentElement.style.fontSize = '200%';
+      });
+      await page.waitForTimeout(600);
+      await page.screenshot({ path: `${SHOTS}/after-320-text200-dark-first-week.png`, fullPage: true });
+    }
+    await page.context().close();
+  });

@@ -8,7 +8,7 @@ import { cleanBorn } from '../../shared/model/validate.ts';
 import { HANDLE_MAX, handleProblem, socialName } from '../../shared/social.ts';
 import type { SetupArea } from '../../shared/model/types.ts';
 import { setPlan } from './docs.ts';
-import { buildPlan, blankAnswers } from './setup.ts';
+import { buildPlan, blankAnswers, defaultAnswers } from './setup.ts';
 import { makePic } from './pics.ts';
 import { savePic, saveProfile } from './social.ts';
 
@@ -26,10 +26,14 @@ export interface FirstRun {
   /** Month and year of birth, "YYYY-MM" (17 Dec): '' until chosen. */
   born: string;
   areas: Record<SetupArea, boolean>;
+  /** "How should it plan your days?" (owner, 26 Dec): Just the days, or Days and times (Your week on, with its usual
+   *  wake, bed and work, never asked in set-up). null until chosen; absent in a first run from before it was asked. */
+  planBy?: PlanBy | null;
   /** The photo chosen, if any. */
   pic: Blob | null;
 }
-export type Field = 'first' | 'last' | 'sex' | 'born' | 'handle' | 'areas';
+export type PlanBy = 'days' | 'times';
+export type Field = 'first' | 'last' | 'sex' | 'born' | 'handle' | 'areas' | 'planBy';
 export type Problem = { field: Field; why: string };
 
 /** A username from the names: lower case, accents dropped, anything else as _, starting with a letter, 20 at most.
@@ -75,6 +79,7 @@ export function firstRunProblem(f: FirstRun, needHandle: boolean): Problem | nul
     if (p) return { field: 'handle', why: p };
   }
   if (!Object.values(f.areas).some(Boolean)) return { field: 'areas', why: 'Choose at least one' };
+  if (f.planBy === null) return { field: 'planBy', why: 'Choose how Slancio should plan your days' };
   return null;
 }
 
@@ -116,11 +121,22 @@ export async function finishFirstRun(
       if (img) await within(deps.savePic(img), PROFILE_MS);
     }
   }
-  // First run phase 1 (15 Dec): nothing assumed; the set-up flow asks for each area's answers.
-  const a = blankAnswers();
-  setPlan(
-    buildPlan({
+  // First run phase 1 (15 Dec): nothing assumed; the set-up flow asks for each area's answers. Days and times (26 Dec):
+  // Your week on with its usual wake, bed and work (changeable in Settings), set up already, so set-up never asks them.
+  const a = blankAnswers(),
+    times = f.planBy === 'times',
+    usual = defaultAnswers();
+  const c = buildPlan({
       ...a,
+      ...(times
+        ? {
+            wake: usual.wake,
+            bed: usual.bed,
+            workDays: usual.workDays,
+            workStart: usual.workStart,
+            workEnd: usual.workEnd,
+          }
+        : {}),
       name: first,
       lastName: last,
       ...(f.sex ? { sex: f.sex } : {}),
@@ -131,8 +147,10 @@ export async function finishFirstRun(
         study: f.areas.study,
         food: f.areas.diet ? 'meals' : 'off',
       },
-      planner: f.areas.planner,
+      planner: times || f.areas.planner,
     }),
-  );
+    st = c.settings.setup;
+  if (times && st) c.settings.setup = { ...st, todo: st.todo.filter((x) => x !== 'planner'), times: true };
+  setPlan(c);
   return true;
 }

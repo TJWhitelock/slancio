@@ -4,7 +4,7 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { fixturePlan, MARK, seed } from './fixture.ts';
 import { addToToday, openSettings, toTrends, goTab, here, setupFlow } from './shell.ts';
-import { pickBorn } from './pick.ts';
+import { pickBorn, pickPlanBy } from './pick.ts';
 
 type Row = { user: string; name: string; t: number };
 const db = async (page: Page): Promise<Row[]> => (await page.request.get('/__db')).json();
@@ -107,6 +107,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   // Your week is no longer a choice (23 Dec): it is in every plan. Next makes the plan; the slim first run follows.
   for (const a of ['Exercise', 'Nutrition', 'Study'])
     await t.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
+  await pickPlanBy(t);
   await t.getByRole('button', { name: 'Next', exact: true }).click();
   // The set-up flow (15 Dec): each area chosen, one screen each, then the last look and Today.
   await setupFlow(t);

@@ -51,6 +51,7 @@ import {
   setUpExercise,
   setUpPlanner,
   setUpSubjects,
+  usualTimes,
 } from './changes/setup.ts';
 import { commit } from './changes/dated.ts';
 import { done, type Outcome } from './changes/outcome.ts';
@@ -77,7 +78,7 @@ import {
 import { go, openSheet } from './ui.ts';
 import { lsDel, lsGet, lsPut, SETUP_DRAFT, SETUP_QUICK } from './storage.ts';
 import { ageFrom, ageNow } from './born.ts';
-import { addD, dayFull, fmtD, today as todayNow } from '../../shared/model/dates.ts';
+import { addD, DN, dayFull, fmtD, today as todayNow } from '../../shared/model/dates.ts';
 import {
   type Activity,
   type CardioExtra,
@@ -124,7 +125,9 @@ import { MAX_PLANS, monthOf } from '../../shared/model/studyplans.ts';
  *  the areas before it chose. */
 export const FLOW: readonly SetupArea[] = ['exercise', 'diet', 'study', 'planner'];
 /** The areas chosen, in the flow's order. */
-export const flowAreas = (): SetupArea[] => FLOW.filter((a) => areaOn(a));
+/** The areas this first run sets up, in order. Not Your week when "Days and times" (26 Dec) switched it on with its
+ *  usual times: set-up never shows its page. */
+export const flowAreas = (): SetupArea[] => FLOW.filter((a) => areaOn(a) && (a !== 'planner' || !setupOf().times));
 /** A new plan still being set up by its first run: an area chosen and not set up yet. An area switched on later is
  *  set up with its card instead (`flow` is only set by a first run). */
 export const inFlow = (): boolean => !!setupOf().flow && FLOW.some((a) => needsSetup(a));
@@ -666,6 +669,8 @@ export interface StudyDraft {
   subjects: SubjectDraft[];
   /** Plans this flow added and then took off again: they go when saved. */
   gone: string[];
+  /** Days and times (26 Dec): the time each study day starts, "HH:MM" ('' or absent: none). */
+  time?: string;
 }
 export interface WeekDraft {
   wake: string;
@@ -736,6 +741,40 @@ export const weekDraft = (): WeekDraft => ({
 /** The gym split's days, in session order, while the person lifts (C5: Your week reads and edits the same days). */
 function splitGymDays(): number[] {
   return liftsNow() ? [...(exerciseOf(cfg()).plan?.split?.weekdays ?? [])] : [];
+}
+/** The time set-up's study blocks start at on the week (the first, Monday first), or '' when they have none. */
+export function studyTimeNow(): string {
+  const sch = cfg().schedule;
+  for (const day of [1, 2, 3, 4, 5, 6, 0]) {
+    const b = (sch[day] ?? []).find((x) => x.kind === 'study' && x.by === 'setup' && !!x.s);
+    if (b) return b.s;
+  }
+  return '';
+}
+/** The Times row on Your first week (owner, 26 Dec): the gym time, the study time and each set session's, as the week
+ *  has them ("Gym 18:00 · study 19:30 · football Sat 10:00"), or '' when none is set. */
+export function timesNow(): string {
+  const gym = liftsNow() ? plannedGymTime() : '',
+    study = areaOn('study') ? studyTimeNow() : '',
+    fixed = areaOn('exercise') ? (exerciseOf(cfg()).plan?.cardio?.fixed ?? []).filter((x) => !!x.at && !x.any) : [];
+  return [
+    gym ? `Gym ${gym}` : '',
+    study ? `study ${study}` : '',
+    ...fixed.map((x) => `${sessionName(x).toLowerCase()} ${DN[x.day]} ${x.at}`),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+/**
+ * "Plan by" (owner, 26 Dec), from Your first week: Days and times switches Your week on, set up with its usual wake,
+ * bed and work where the week has none (never asked here; changeable in Settings › Your week); Just the days switches
+ * it off, as Settings does (its times are kept for when it is on again).
+ */
+export function setPlanBy(v: 'days' | 'times'): void {
+  if (v === 'times') {
+    if (!areaOn('planner') || needsSetup('planner')) usualTimes();
+  } else if (areaOn('planner')) A.setPlanner(false);
+  emit();
 }
 /** The gym time Your week's answers keep before it is set up ('' when none). */
 const keptGymTime = (): string => (drafts.planner ?? (storedDraft('planner') as WeekDraft | null))?.gymTime ?? '';
@@ -899,6 +938,8 @@ function savedDraft(k: SetupArea): AnyDraft {
         };
       }),
       gone: [],
+      // The time set-up's study blocks start at (Days and times), when they have one.
+      ...(studyTimeNow() ? { time: studyTimeNow() } : {}),
     };
   // The times as the week has them (answersNow gives a new plan's starting ones, so reopening Your week showed 07:00
   // and 22:30 rather than the person's own, and Next then wrote them over the week).
@@ -1104,6 +1145,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
           exam: typeof x.exam === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.exam) ? x.exam : '',
         })),
       gone: Array.isArray(o.gone) ? o.gone.filter((x): x is string => typeof x === 'string') : [],
+      ...(typeof o.time === 'string' && hhmm(o.time) ? { time: hhmm(o.time) } : {}),
     };
   }
   return {
@@ -1394,8 +1436,18 @@ export function quickExGaps(page: QuickExPage, d: ExDraft): Gap[] {
   const days = quickDaysOn(d).length
     ? []
     : [{ q: 'avail', label: 'Days you could train', problem: 'Choose the days you could train' }];
+  // Days and times (26 Dec): the gym time, one for each gym day (Just the days asks no time).
+  const time =
+    areaOn('planner') && !d.gymTime ? [{ q: 'gym-time', label: 'Gym time', problem: 'Choose your gym time' }] : [];
   // Run liked: the running question, inline under the chips, with the full pages' own gaps (and its follow-up).
-  return [...days, ...(d.cardioActs?.includes('run') ? cardioGaps('cardio-run', d) : []), ...quickSetGaps(d)];
+  return [...days, ...time, ...(d.cardioActs?.includes('run') ? cardioGaps('cardio-run', d) : []), ...quickSetGaps(d)];
+}
+/** The split line on the slim Your week (owner, 26 Dec): the split quickFill uses and the days it puts it on, or null
+ *  before the days are given. */
+export function quickSplit(d: ExDraft): { key: SplitKey; name: string; days: number[] | null } | null {
+  if (!quickDaysOn(d).length || !d.place || !d.level) return null;
+  const q = quickFill(d);
+  return q.split && q.split !== 'own' ? { key: q.split, name: SPLITS[q.split].name, days: q.gymDays ?? null } : null;
 }
 /** Set sessions on Your week (owner, 25 Dec: listed on the same page, no page after it): answered Yes. With No the
  *  sessions added before are kept, but not used. */
@@ -1476,7 +1528,9 @@ export function quickFill(d0: ExDraft): ExDraft {
       cardioActs: sports,
       cardioSet: d.cardioSet ?? 'no',
     };
-  const split0 = suggested(base) ?? ownBase(base),
+  // A split picked from Change on the slim Your week stays while it is one the days offer; else the suggestion.
+  const picked = d.split && d.split !== 'own' && splitChoices(base).includes(d.split) ? d.split : null,
+    split0 = picked ?? suggested(base) ?? ownBase(base),
     // Never more workouts than the split has days (it decides how many it can place).
     lifts = Math.min(lifts0, SPLITS[split0].days),
     withSplit: ExDraft = { ...base, lifts, split: split0 },
@@ -2313,6 +2367,10 @@ export function subjectProblem(x: SubjectDraft): string | null {
   if (x.target === 'daily' && !x.days.length) return 'Choose the days you study';
   return null;
 }
+/** Days and times (26 Dec): a study time is asked, optional, when a subject has study days (optional, so someone who
+ *  already plans their week is never held up on Study by it). */
+export const studyTimeAsked = (d: StudyDraft): boolean =>
+  areaOn('planner') && d.subjects.some((x) => x.target === 'daily' && x.days.length > 0);
 export function studyGaps(d: StudyDraft): Gap[] {
   if (!d.subjects.length)
     return [{ q: 'subjects', label: 'What are you studying?', problem: 'Add what you are studying' }];
@@ -2337,6 +2395,9 @@ function saveStudy(d: StudyDraft): Outcome {
       exam: x.exam,
     })),
     d.gone,
+    undefined,
+    // Days and times: each study day at the time (study after a workout on a gym day); Just the days: as it is.
+    studyTimeAsked(d) ? (d.time ?? '') : undefined,
   );
   if (!o.ok) return o;
   // The plans' ids go into the draft, so opening Study again from the last look changes them rather than adds more.
@@ -2346,6 +2407,7 @@ function saveStudy(d: StudyDraft): Outcome {
       return id ? { ...x, id } : x;
     }),
     gone: [],
+    ...(d.time ? { time: d.time } : {}),
   });
   return o;
 }
@@ -2396,7 +2458,15 @@ function carryGymTime(d: ExDraft): Outcome {
   if (t === plannedGymTime()) return done;
   const pf = plannerFrom(cfg().schedule),
     w = workNow(cfg());
-  return setUpPlanner({ ...pf, gymDays: splitGymDays(), gymWeekday: t, gymWeekend: t, work: w });
+  // No gym blocks yet (Days and times, 26 Dec): their length from the workouts, as Your week's set-up does.
+  return setUpPlanner({
+    ...pf,
+    gymDays: splitGymDays(),
+    gymWeekday: t,
+    gymWeekend: t,
+    gymMins: pf.gymMins > 0 ? pf.gymMins : gymMinsOf(weekDraft()),
+    work: w,
+  });
 }
 
 /* ---------- Next and Don't plan ---------- */
