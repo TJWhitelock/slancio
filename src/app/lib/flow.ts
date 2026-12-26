@@ -41,7 +41,7 @@ import { cleanWork, fromBlocks, workProblem, type WorkHours } from '../../shared
 import { fromSplit, type OwnDay } from '../../shared/model/ownsplit.ts';
 import * as exCh from './changes/exercise.ts';
 import * as A from './actions.ts';
-import { areaOn, liftsNow as liftsOn, needsSetup, setupOf } from './areas.ts';
+import { areaOn, liftsNow as liftsOn, needsSetup, setupOf, timesMode } from './areas.ts';
 import * as plan from './changes/plan.ts';
 import { chooseSplit, exerciseOf } from '../../shared/model/exerciseplan.ts';
 import {
@@ -51,6 +51,7 @@ import {
   setUpExercise,
   setUpPlanner,
   setUpSubjects,
+  restudy,
   usualTimes,
 } from './changes/setup.ts';
 import { commit } from './changes/dated.ts';
@@ -557,6 +558,9 @@ export interface ExDraft {
   /** "Heaviest dumbbell (each), kg", optional, with Dumbbells ticked: only for the "outgrown" card. */
   dbMax?: number | null;
   split: SplitKey | 'own' | null;
+  /** The slim Your week (review of 26 Dec): a split picked with Change on this visit. Never restored from the saved plan
+   *  or a draft kept on this phone, so a split saved before is no pick (quickFill). */
+  splitPick?: SplitKey | null;
   /** C5: the gym days the person picked on the chips under Your workouts, in session order (the session on each).
    *  Left out until they pick: the split's days (C6: placed round a fixed long or hard session) are shown. */
   gymDays?: number[] | null;
@@ -743,14 +747,37 @@ export const weekDraft = (): WeekDraft => ({
 function splitGymDays(): number[] {
   return liftsNow() ? [...(exerciseOf(cfg()).plan?.split?.weekdays ?? [])] : [];
 }
-/** The time set-up's study blocks start at on the week (the first, Monday first), or '' when they have none. */
+/** The study time chosen (review S1: kept with the plan); a plan from before it was kept: the time set-up's study blocks
+ *  start at on the week (the first, Monday first), or '' when they have none. */
 export function studyTimeNow(): string {
+  const at = setupOf().studyAt;
+  if (at) return at;
   const sch = cfg().schedule;
   for (const day of [1, 2, 3, 4, 5, 6, 0]) {
     const b = (sch[day] ?? []).find((x) => x.kind === 'study' && x.by === 'setup' && !!x.s);
     if (b) return b.s;
   }
   return '';
+}
+/** The weekdays whose study has no time with Days and times (review S2): no room around the workouts before bed, so
+ *  Your first week says so rather than making one up. Monday first. */
+export function studyUnplaced(): number[] {
+  if (!timesMode() || !areaOn('study') || !setupOf().studyAt) return [];
+  const sch = cfg().schedule;
+  return [1, 2, 3, 4, 5, 6, 0].filter((d) =>
+    (sch[d] ?? []).some((b) => b.kind === 'study' && b.by === 'setup' && !!b.p && !b.s),
+  );
+}
+/** Where Your first week's Times row changes the times (review nit, 26 Dec): Exercise (the gym time, or the set
+ *  sessions' times) and Study when a subject has study days (a weekly target has no time). None: no Times row. */
+export function timesTargets(): ('exercise' | 'study')[] {
+  const areas = flowAreas();
+  return [
+    ...(areas.includes('exercise') ? ['exercise' as const] : []),
+    ...(areas.includes('study') && studyPlans().some((p) => p.target === 'daily' && p.days.some((m) => m > 0))
+      ? ['study' as const]
+      : []),
+  ];
 }
 /** The Times row on Your first week (owner, 26 Dec): the gym time, the study time and each set session's, as the week
  *  has them ("Gym 18:00 · study 19:30 · football Sat 10:00"), or '' when none is set. */
@@ -767,20 +794,20 @@ export function timesNow(): string {
     .join(' · ');
 }
 /**
- * "Plan by" (owner, 26 Dec), from Your first week: Days and times switches Your week on, set up with its usual wake,
- * bed and work where the week has none (never asked here; changeable in Settings › Your week); Just the days switches
- * it off, as Settings does (its times are kept for when it is on again).
+ * "Plan by" (owner, 26 Dec), from Your first week: Days and times switches Your week on, set up with its usual wake
+ * and bed where the week has none and no work assumed (never asked here; changeable in Settings › Your week); Just the
+ * days switches it off, as Settings does (its times are kept for when it is on again).
  */
 export function setPlanBy(v: 'days' | 'times'): void {
   if (v === 'times') {
-    if (!areaOn('planner') || needsSetup('planner')) usualTimes();
-  } else if (areaOn('planner')) A.setPlanner(false);
+    if (!areaOn('planner') || needsSetup('planner') || !timesMode()) usualTimes();
+  } else A.setPlanner(false);
   emit();
 }
 /** The gym time Your week's answers keep before it is set up ('' when none). */
 const keptGymTime = (): string => (drafts.planner ?? (storedDraft('planner') as WeekDraft | null))?.gymTime ?? '';
 /** The time Your week's gym blocks start at (the first in the week, Monday first), or '' when it has none. */
-function plannedGymTime(): string {
+export function plannedGymTime(): string {
   const sch = cfg().schedule;
   for (const day of [1, 2, 3, 4, 5, 6, 0]) {
     const b = (sch[day] ?? []).find((x) => x.kind === 'gym' && !!x.s);
@@ -1265,7 +1292,7 @@ export type GymPage =
   | 'gym-lifts'
   | 'gym-split'
   | 'gym-days';
-export function gymGaps(page: GymPage, d: ExDraft, planner = areaOn('planner')): Gap[] {
+export function gymGaps(page: GymPage, d: ExDraft, planner = areaOn('planner') && timesMode()): Gap[] {
   const { g, add } = gapList();
   if (page === 'gym-where' && !d.place) add('place', 'Where', 'Choose where you train');
   if (page === 'gym-equip' && !d.equip) add('equip', 'Equipment', 'Choose what your gym has');
@@ -1438,8 +1465,7 @@ export function quickExGaps(page: QuickExPage, d: ExDraft): Gap[] {
     ? []
     : [{ q: 'avail', label: 'Days you could train', problem: 'Choose the days you could train' }];
   // Days and times (26 Dec): the gym time, one for each gym day (Just the days asks no time).
-  const time =
-    areaOn('planner') && !d.gymTime ? [{ q: 'gym-time', label: 'Gym time', problem: 'Choose your gym time' }] : [];
+  const time = timesMode() && !d.gymTime ? [{ q: 'gym-time', label: 'Gym time', problem: 'Choose your gym time' }] : [];
   // Run liked: the running question, inline under the chips, with the full pages' own gaps (and its follow-up).
   return [...days, ...time, ...(d.cardioActs?.includes('run') ? cardioGaps('cardio-run', d) : []), ...quickSetGaps(d)];
 }
@@ -1505,6 +1531,18 @@ export function quickMax(d: Pick<ExDraft, 'level'>): number {
   for (let n = 1; n <= 6; n++) if (SPLITS[splitForDays(n, lvl)].days === n) m = n;
   return m;
 }
+/** What chooses the slim Your week's split: the days, "at most", where and the experience. */
+const splitPart = (d: ExDraft) => [quickDaysOn(d), d.most ?? QUICK_MOST, d.place, d.level, d.aim];
+/** The draft came back from the saved plan and nothing that chooses its split has changed since. */
+const splitAsSaved = (d: ExDraft): boolean => {
+  const snap = snaps.exercise as ExDraft | undefined;
+  return !!snap && snap.split === d.split && alike(splitPart(snap), splitPart(d));
+};
+/** Change on the slim Your week's split line: the split picked, or none when it is the suggestion (so it follows the
+ *  days again). */
+export function pickQuickSplit(d: ExDraft, k: SplitKey): ExDraft {
+  return { ...d, splitPick: k === quickFill({ ...d, split: null, splitPick: null }).split ? null : k };
+}
 export function quickFill(d0: ExDraft): ExDraft {
   // Set sessions only with Yes; with No the ones kept from before are left out, and so is a class liked.
   const d: ExDraft = quickSets(d0)
@@ -1529,8 +1567,11 @@ export function quickFill(d0: ExDraft): ExDraft {
       cardioActs: sports,
       cardioSet: d.cardioSet ?? 'no',
     };
-  // A split picked from Change on the slim Your week stays while it is one the days offer; else the suggestion.
-  const picked = d.split && d.split !== 'own' && splitChoices(base).includes(d.split) ? d.split : null,
+  // A split picked with Change on this visit stays while the days offer it. The split saved before holds only while
+  // nothing that chooses it has changed (so the line names what was saved); else the suggestion (review must-fix 1).
+  const choices = splitChoices(base),
+    saved = d.split && d.split !== 'own' && splitAsSaved(d) ? d.split : null,
+    picked = [d.splitPick ?? null, saved].find((k): k is SplitKey => !!k && choices.includes(k)) ?? null,
     split0 = picked ?? suggested(base) ?? ownBase(base),
     // Never more workouts than the split has days (it decides how many it can place).
     lifts = Math.min(lifts0, SPLITS[split0].days),
@@ -2371,7 +2412,7 @@ export function subjectProblem(x: SubjectDraft): string | null {
 /** Days and times (26 Dec): a study time is asked, optional, when a subject has study days (optional, so someone who
  *  already plans their week is never held up on Study by it). */
 export const studyTimeAsked = (d: StudyDraft): boolean =>
-  areaOn('planner') && d.subjects.some((x) => x.target === 'daily' && x.days.length > 0);
+  timesMode() && d.subjects.some((x) => x.target === 'daily' && x.days.length > 0);
 export function studyGaps(d: StudyDraft): Gap[] {
   if (!d.subjects.length)
     return [{ q: 'subjects', label: 'What are you studying?', problem: 'Add what you are studying' }];
@@ -2473,6 +2514,11 @@ function carryGymTime(d: ExDraft): Outcome {
 }
 
 /* ---------- Next and Don't plan ---------- */
+/** Study set up at a time comes off the workouts again once they may have moved (review of 26 Dec, must-fix 2). */
+function restudied(): Outcome {
+  restudy();
+  return done;
+}
 /** One change, then another only when the first worked. */
 const then = (o: Outcome, f: () => Outcome): Outcome => (o.ok ? f() : o);
 type AnyDraft = ExDraft | DietDraft | StudyDraft | WeekDraft;
@@ -2505,7 +2551,10 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
     ex = area === 'exercise' ? exNow(quick ? quickFill(d as ExDraft) : (d as ExDraft)) : null;
   const back = snapshot(['cfg']),
     o = ex
-      ? then(saveExercise(ex), () => carryGymTime(ex))
+      ? then(
+          then(saveExercise(ex), () => carryGymTime(ex)),
+          restudied,
+        )
       : area === 'diet'
         ? saveDiet(quick ? quickDiet(d as DietDraft) : (d as DietDraft))
         : area === 'study'

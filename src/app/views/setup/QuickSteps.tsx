@@ -3,7 +3,7 @@
 // the full pages use (lib/flow.ts quickFill, quickDiet); the full pages stay as Fine-tune.
 import { type ReactNode, useId, useState } from 'react';
 import { DN } from '../../../shared/model/dates.ts';
-import { areaOn } from '../../lib/areas.ts';
+import { timesMode } from '../../lib/areas.ts';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/meals.ts';
 import type { Activity } from '../../../shared/model/cardio.ts';
@@ -96,7 +96,7 @@ export function QuickTraining({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNo
             { v: 'home' as const, l: 'Home' },
           ]}
           value={d.place}
-          onPick={(v) => set(v === d.place ? d : { ...d, place: v, split: null })}
+          onPick={(v) => set(v === d.place ? d : { ...d, place: v, split: null, splitPick: null })}
         />
       </div>
       <div className="f" data-q="level">
@@ -107,7 +107,7 @@ export function QuickTraining({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNo
           labelledBy={`${id}l`}
           items={LEVELS}
           value={d.level}
-          onPick={(v) => set(v === d.level ? d : { ...d, level: v, split: null })}
+          onPick={(v) => set(v === d.level ? d : { ...d, level: v, split: null, splitPick: null })}
         />
         {older ? <small className="fhint">Gentler start at 65 and over</small> : null}
       </div>
@@ -192,10 +192,17 @@ export function QuickWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
       {d.level === 'new' ? <small className="fhint">New lifters start with up to 3 a week.</small> : null}
       <QuickSplitLine d={d} set={set} />
       {/* Days and times (26 Dec): one time for each gym day. Just the days asks none. */}
-      {areaOn('planner') ? (
+      {timesMode() ? (
         <div className="f" data-q="gym-time">
-          <TimeField label="Gym time" value={d.gymTime ?? ''} onChange={(v) => set({ ...d, gymTime: v })} />
-          <small className="fhint">Each gym day</small>
+          <TimeField
+            label="Gym time"
+            value={d.gymTime ?? ''}
+            onChange={(v) => set({ ...d, gymTime: v })}
+            describedBy={`${id}gt`}
+          />
+          <small className="fhint" id={`${id}gt`}>
+            Each gym day
+          </small>
         </div>
       ) : null}
       <div className="f">
@@ -267,7 +274,7 @@ function QuickSplitLine({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         options={F.splitChoices(q)}
         value={line.key}
         noOwn
-        onPick={(v) => v !== 'own' && set({ ...d, split: v })}
+        onPick={(v) => v !== 'own' && set(F.pickQuickSplit(d, v))}
         onDone={() => closeSheet()}
       />
     ) : null,

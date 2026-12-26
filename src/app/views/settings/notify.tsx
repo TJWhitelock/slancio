@@ -27,6 +27,7 @@ import {
 import { openSheet, say, toast } from '../../lib/ui.ts';
 import { addD, today } from '../../../shared/model/dates.ts';
 import { trackingOn } from '../../lib/dated.ts';
+import { timesMode } from '../../lib/areas.ts';
 import { eveningStart, hhmm, inQuiet, quietNight } from '../../lib/remind.ts';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Group } from './parts.tsx';
@@ -265,7 +266,10 @@ export function Notify(): ReactNode {
     nights = Array.from({ length: 7 }, (_, i) => quietNight(addD(t, i))),
     quietOn = (v: string): number => nights.filter((q) => inQuiet(v, q)).length,
     earliest = earliestStart(nights),
-    track = trackingOn(t);
+    track = trackingOn(t),
+    // Just the days (Plan by, 26 Dec): no workout or study has a planned time, so nothing is sent before one; the
+    // choices are kept for Days and times.
+    byTimes = timesMode();
   return (
     <>
       <NavBar title="Notification settings" />
@@ -370,25 +374,27 @@ export function Notify(): ReactNode {
                   );
                 })}
               </Group>
-              <Group id="ntf-exercise" title="Exercise">
-                <Row
-                  id="ntf-work"
-                  label="Before each workout"
-                  on={!!ready.work}
-                  busy={busy}
-                  flip={() => void save({ ...ready, work: ready.work ? null : 15 })}
-                >
-                  {ready.work ? (
-                    <ChoiceField
-                      chip
-                      label="How long before"
-                      value={String(ready.work) as `${Lead}`}
-                      items={LEAD_ITEMS}
-                      onChange={(v) => void save({ ...ready, work: Number(v) as Lead })}
-                    />
-                  ) : null}
-                </Row>
-              </Group>
+              {byTimes ? (
+                <Group id="ntf-exercise" title="Exercise">
+                  <Row
+                    id="ntf-work"
+                    label="Before each workout"
+                    on={!!ready.work}
+                    busy={busy}
+                    flip={() => void save({ ...ready, work: ready.work ? null : 15 })}
+                  >
+                    {ready.work ? (
+                      <ChoiceField
+                        chip
+                        label="How long before"
+                        value={String(ready.work) as `${Lead}`}
+                        items={LEAD_ITEMS}
+                        onChange={(v) => void save({ ...ready, work: Number(v) as Lead })}
+                      />
+                    ) : null}
+                  </Row>
+                </Group>
+              ) : null}
               <Group id="ntf-nutrition" title="Nutrition">
                 {mealRows().map((m) => {
                   const at = ready.meals[m.k];
@@ -450,7 +456,7 @@ export function Notify(): ReactNode {
                   </div>
                 </Group>
               ) : null}
-              {track.study || ready.study !== null ? (
+              {byTimes && (track.study || ready.study !== null) ? (
                 // Phase 3.2: at a study block's start; 10 minutes before as well, only if asked. One row with a chip
                 // (owner, 17 Dec): it follows the plan, so there is no clock time to pick.
                 <Group id="ntf-study" title="Study">

@@ -1,11 +1,12 @@
 // "How should it plan your days?" (owner, 26 Dec, the Recommended mockups). Days and times: Your week on with its
-// usual wake, bed and work (never asked), and set-up asks the gym time, a session's time (optional) and the study time
+// usual wake and bed, no work assumed (never asked), and set-up asks the gym time, a session's time (optional) and the study time
 // (optional); Your first week shows the times, a Times row and Plan by, which switches. Just the days: no time asked
 // or shown. The slim Your week names its split, and Change picks another. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { addSubject, pickOption, pickTime } from './pick.ts';
 import { aboutYou, closeSettings, openSettings, toTab } from './shell.ts';
 import { who } from './fixture.ts';
+import { fakePush } from './fakepush.ts';
 
 const SHOTS = 'test-results/plan-by';
 const q = (page: Page) => page.locator('#fl-q');
@@ -100,6 +101,18 @@ test('Days and times: the gym, session and study times asked, shown on Your firs
   await expect(change(page, 'plan by')).toContainText('Days and times');
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${SHOTS}/after-390-light-first-week-times.png`, fullPage: true });
+  // Times, with workouts and study to time: which, then that area's page.
+  await change(page, 'times').click();
+  await expect(sheet.getByRole('heading', { name: 'Times' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /^Change gym and sessions\. Gym 18:00/ })).toBeVisible();
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/after-390-light-times-sheet.png`, fullPage: true });
+  await sheet.getByRole('button', { name: /^Change study\. 19:30/ }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator('#fl-h')).toHaveText('Study');
+  await expect(page.getByRole('button', { name: /^Study time/ })).toContainText('19:30');
+  await next(page).click();
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
   // Plan by to Just the days: no times shown, no Times row.
   await change(page, 'plan by').click();
   await sheet.getByRole('button', { name: /^Just the days/ }).click();
@@ -198,6 +211,7 @@ test('Just the days on Today: no gym or study time; Your week on again brings th
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'planbyf@example.com');
   await page.clock.setFixedTime(MONDAY);
+  await page.addInitScript(fakePush, 'granted');
   await page.reload();
   await timedWeek(page);
   await change(page, 'plan by').click();
@@ -215,7 +229,22 @@ test('Just the days on Today: no gym or study time; Your week on again brings th
   await expect(day.getByText('Wake up', { exact: true })).toHaveCount(0);
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${SHOTS}/after-390-light-today-days.png`, fullPage: true });
-  // Your week on again (Settings › What you track), set up from the times it kept: they come back as they were.
+  // Notification settings: nothing is sent before a workout or study with no time, so neither is offered.
+  const reminders = async (): Promise<void> => {
+    await openSettings(page);
+    await page.getByRole('button', { name: /^Notification settings/ }).click();
+    await expect(page.getByText('Checking this phone…')).toHaveCount(0);
+    const main = page.getByRole('switch', { name: 'Notifications on this phone' });
+    if ((await main.getAttribute('aria-checked')) !== 'true') await main.click();
+    await expect(page.getByRole('switch', { name: 'Today’s plan' })).toBeVisible();
+  };
+  await reminders();
+  await expect(page.getByRole('switch', { name: 'Before each workout' })).toHaveCount(0);
+  await expect(page.getByRole('switch', { name: 'Each study block' })).toHaveCount(0);
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: `${SHOTS}/after-390-light-notify-days.png`, fullPage: true });
+  await closeSettings(page);
+  // Your week on again (Settings › What you track): the times it kept are back at once, before its set-up card.
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
   const sw = page.getByRole('switch', { name: /^Your week/ });
@@ -223,15 +252,16 @@ test('Just the days on Today: no gym or study time; Your week on again brings th
   await expect(sw).toHaveAttribute('aria-checked', 'true');
   await closeSettings(page);
   await toTab(page, 'Today');
-  await page
-    .getByRole('region', { name: /fill in your day|New in your plan/ })
-    .getByRole('button', { name: 'Set up Your week' })
-    .click();
-  await page.getByRole('region', { name: 'Set up Planner' }).getByRole('button', { name: 'Done' }).click();
-  await page.keyboard.press('Escape');
-  await toTab(page, 'Today');
+  await expect(
+    page
+      .getByRole('region', { name: /fill in your day|New in your plan/ })
+      .getByRole('button', { name: 'Set up Your week' }),
+  ).toBeVisible();
   await expect(day.getByText('18:00', { exact: true }).first()).toBeVisible();
   await expect(day.getByText('19:30', { exact: true }).first()).toBeVisible();
+  await reminders();
+  await expect(page.getByRole('switch', { name: 'Before each workout' })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Each study block' })).toBeVisible();
   await page.context().close();
 });
 

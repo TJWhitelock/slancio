@@ -22,6 +22,7 @@ import {
   plannerNext,
   type PlannerAnswers,
   type SetupAnswers,
+  wakeBed,
 } from '../setup.ts';
 import { areaOn, liftsNow, setupOf } from '../areas.ts';
 import { cleanAnswers } from '../../../shared/model/trainer.ts';
@@ -243,6 +244,8 @@ export function setUpSubjects(
     }
   // The study goal follows the exams, as when an exam changes in Settings (only when one changed).
   if (followed) goalsCh.followExam(t);
+  // The time chosen is kept (review S1), so the Times row, the Study page and later moves use it, not a block's.
+  if (at !== undefined) plan.setStudyAt(at);
   placeStudy(was, at);
   plan.setUpDone('study');
   return { ...done, ids };
@@ -256,13 +259,38 @@ const hhmmOf = (n: number): string => {
   const x = Math.max(0, Math.min(23 * 60 + 59, n));
   return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
 };
-/** Days and times: study's start on a day for `m` minutes from `at`, moved to when a workout ends if they would
- *  overlap (owner, 26 Dec: gym and study never overlap; study goes after the workout). */
-function studyAt(at: string, m: number, day: readonly Block[]): { s: string; e: string } {
-  let start = toMins(at);
-  for (const g of [...day].filter((b) => b.kind === 'gym' && b.s && b.e).sort((x, y) => (x.s < y.s ? -1 : 1)))
-    if (start < toMins(g.e) && toMins(g.s) < start + m) start = toMins(g.e);
-  return { s: hhmmOf(start), e: hhmmOf(start + m) };
+/** The workouts at a time on a weekday, as [start, end] minutes, in order: its gym blocks and the timed set sessions
+ *  (a fixed session on that day, or a walk or an Other with that day; an hour when no length is given). */
+function busyOn(weekday: number, day: readonly Block[]): [number, number][] {
+  const cardio = exerciseOf(cfg()).plan?.cardio,
+    span = (at: string, m: number | undefined): [number, number] => [toMins(at), toMins(at) + (m || 60)];
+  return [
+    ...day.filter((b) => b.kind === 'gym' && b.s && b.e).map((b): [number, number] => [toMins(b.s), toMins(b.e)]),
+    ...(cardio?.fixed ?? []).filter((x) => !x.any && x.day === weekday && x.at).map((x) => span(x.at ?? '', x.mins)),
+    ...(cardio?.extra ?? []).filter((x) => x.days.includes(weekday) && x.at).map((x) => span(x.at ?? '', x.mins)),
+  ].sort((a, b) => a[0] - b[0]);
+}
+/**
+ * Days and times: study's time on a day for `m` minutes from `at` (owner, 26 Dec: workouts and study never overlap).
+ * Clear of every workout, it stays at `at`. Otherwise it goes after the workouts it runs into (after the last, when one
+ * follows another), so long as it ends by bedtime; else before them, from waking; else it has no time that day (null).
+ */
+function studyAt(at: string, m: number, weekday: number, day: readonly Block[]): { s: string; e: string } | null {
+  const busy = busyOn(weekday, day),
+    { wake, bed } = wakeBed(day),
+    first = wake ? toMins(wake) : 0,
+    last = bed && toMins(bed) > first ? toMins(bed) : 24 * 60 - 1,
+    hits = (s: number): [number, number] | undefined => busy.find(([a, b]) => s < b && a < s + m),
+    asked = toMins(at);
+  // As chosen, when clear of the workouts and over by midnight (no block is cut short).
+  if (!hits(asked) && asked + m <= 24 * 60 - 1) return { s: at, e: hhmmOf(asked + m) };
+  let after = asked;
+  for (let h = hits(after); h; h = hits(after)) after = h[1];
+  if (after + m <= last) return { s: hhmmOf(after), e: hhmmOf(after + m) };
+  let before = (hits(asked)?.[0] ?? asked) - m;
+  for (let h = hits(before); h; h = hits(before)) before = h[0] - m;
+  if (before >= first) return { s: hhmmOf(before), e: hhmmOf(before + m) };
+  return null;
 }
 
 /**
@@ -290,7 +318,7 @@ function placeStudy(was: ReadonlyMap<string, readonly number[]>, at?: string): v
             ? { s: b.s, e: hhmmOf(toMins(b.s) + m) }
             : { s: '', e: '' }
           : at
-            ? studyAt(at, m, list)
+            ? (studyAt(at, m, day, list) ?? { s: '', e: '' })
             : { s: '', e: '' };
     for (const b of list) {
       if (!mine(b)) {
@@ -319,6 +347,17 @@ function placeStudy(was: ReadonlyMap<string, readonly number[]>, at?: string): v
     cfg().schedule = { ...cfg().schedule, ...next };
   });
   save('cfg');
+}
+
+/**
+ * Set-up's study blocks moved again from the study time chosen (review of 26 Dec, must-fix 2): after the workouts move
+ * (a new gym time, other gym days, set sessions), so study never sits on one. Only set-up's own blocks, and none added.
+ * Nothing without a study time chosen.
+ */
+export function restudy(): void {
+  const at = setupOf().studyAt;
+  if (!at) return;
+  placeStudy(new Map(studyPlans().map((p) => [p.id, p.target === 'daily' ? [...p.days] : []] as const)), at);
 }
 
 /**
@@ -503,6 +542,8 @@ export function setUpPlanner(p: PlannerAnswers, t = todayNow()): Outcome {
     });
     save('cfg');
   }
+  // The gym blocks may have moved: study comes off them again.
+  restudy();
   plan.setUpDone('planner');
   return done;
 }

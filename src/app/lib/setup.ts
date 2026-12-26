@@ -235,7 +235,8 @@ export function buildPlan(a: SetupAnswers): Cfg {
     ...(a.lastName !== undefined ? { lastName: cleanName(a.lastName) } : {}),
     ...(a.sex ? { sex: a.sex } : {}),
     ...(a.born ? { born: a.born } : {}),
-    setup: { todo: chosenAreas(a), planner: a.planner, nudge: true, flow: true },
+    // Plan by (26 Dec) as Your week is: on plans by days and times (a first run's own answer replaces it).
+    setup: { todo: chosenAreas(a), planner: a.planner, nudge: true, flow: true, planBy: a.planner ? 'times' : 'days' },
   };
   // Phase L6: the diet type asked in set-up (the answers' diet follows it), and meal suggestions off when asked.
   const diet = cleanDiet(a.diet) ?? c.settings.diet;

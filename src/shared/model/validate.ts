@@ -227,7 +227,17 @@ export function cleanSetup(v: unknown): Setup {
     ...(o.food === 'meals' || o.food === 'mfp' ? { food: o.food } : {}),
     ...(o.flow === true ? { flow: true as const } : {}),
     ...(o.times === true ? { times: true as const } : {}),
+    ...(o.planBy === 'days' || o.planBy === 'times' ? { planBy: o.planBy } : {}),
+    ...(typeof o.studyAt === 'string' && cleanTime(o.studyAt) ? { studyAt: cleanTime(o.studyAt) } : {}),
   };
+}
+/** "Plan by" for a plan from before it was asked (26 Dec): Days and times when Your week is on or its week has a
+ *  workout or study at a time, else Just the days, so the times and reminders it had carry on as they were. */
+export function planByOfWeek(schedule: Record<number, readonly Block[]>, planner = false): 'days' | 'times' {
+  return planner ||
+    Object.values(schedule).some((day) => day.some((b) => (b.kind === 'gym' || b.kind === 'study') && !!b.s))
+    ? 'times'
+    : 'days';
 }
 /** One weekday's blocks, up to 60, for a plan saved with version `v`. Version 4: waking up and going to bed are time
  *  markers, not ticks. Older plans are changed once; after that a person's own choice for those blocks is kept. */
@@ -502,6 +512,8 @@ export function cleanCfg(raw: unknown): Cfg {
   const schedule: Record<number, Block[]> = {};
   const sc = asObject(c.schedule);
   for (let i = 0; i < 7; i++) schedule[i] = cleanBlocks(sc[i], c.v);
+  // Plan by, worked out once for a plan from before it was asked (then kept with the plan).
+  if (!st.setup.planBy) st.setup = { ...st.setup, planBy: planByOfWeek(schedule, st.setup.planner) };
 
   let workouts = cleanWorkouts(c.workouts);
   if (!Object.keys(workouts).length) workouts = d.workouts;

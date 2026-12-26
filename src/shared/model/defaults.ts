@@ -258,9 +258,10 @@ export function defaultCfg(): Cfg {
       mealPrefs: { ...DEFAULT_PREFS, diet: 'vegetarian', allergens: [] },
       diet: 'vegetarian',
       mealTimes: { v: 1, remind: {}, rough: {} },
-      // Phase L2: no name until set-up asks; a plan from before the short set-up counts as fully set up.
+      // Phase L2: no name until set-up asks; a plan from before the short set-up counts as fully set up. Your week on
+      // plans by days and times (Plan by, 26 Dec).
       name: '',
-      setup: { todo: [], planner: true, nudge: true },
+      setup: { todo: [], planner: true, nudge: true, planBy: 'times' },
       weeks: 26,
       weighDays: [1, 3, 5],
       carbs: 250,

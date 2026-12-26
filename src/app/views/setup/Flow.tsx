@@ -15,7 +15,7 @@ import { studyPlans } from '../../lib/studyplans.ts';
 import { targetText } from '../../lib/studyview.ts';
 import { DurationField, usePageSheet } from '../../components/pickers.tsx';
 import { OptionList } from '../../components/ui.tsx';
-import { areaOn } from '../../lib/areas.ts';
+import { timesMode } from '../../lib/areas.ts';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
 import { ageFrom } from '../../lib/born.ts';
 import { kcalInUse } from '../../lib/kcalfloor.ts';
@@ -145,7 +145,7 @@ function summary(area: SetupArea): string {
 }
 
 /** One day of Your first week: its training and study, or Rest. */
-function WeekDay({ date, times }: { date: string; times: boolean }): ReactNode {
+function WeekDay({ date }: { date: string }): ReactNode {
   const rows = weekRows(date, 3),
     day = dow(date);
   return (
@@ -159,8 +159,8 @@ function WeekDay({ date, times }: { date: string; times: boolean }): ReactNode {
                 <i aria-hidden="true" />
                 {r.label}
               </span>
-              {/* Just the days: no times shown (owner, 26 Dec). */}
-              {times && r.at ? <small className="num">{r.at}</small> : null}
+              {/* Just the days has none: the timeline leaves them out (dated.ts plannedTimes). */}
+              {r.at ? <small className="num">{r.at}</small> : null}
             </span>
           ))}
         </span>
@@ -182,14 +182,46 @@ function LastLook(): ReactNode {
     areas = F.flowAreas(),
     lifts = cfg().settings.lifts > 0,
     // Plan by (owner, 26 Dec): Days and times is Your week on.
-    byTimes = areaOn('planner'),
+    byTimes = timesMode(),
     times = F.timesNow(),
     planId = useId(),
-    // Where the times are changed: the gym's days and time, the set sessions, or Study.
-    timesAt = (): void =>
-      areas.includes('exercise') && (lifts || !areas.includes('study'))
-        ? F.openArea('exercise', lifts ? 'gym-days' : 'cardio-set')
-        : F.openArea('study');
+    timesId = useId(),
+    // Where the times are changed: the gym's days and time or the set sessions, and Study; both: which, in a sheet.
+    targets = F.timesTargets(),
+    openTimes = (a: 'exercise' | 'study'): void =>
+      a === 'exercise' ? F.openArea('exercise', lifts ? 'gym-days' : 'cardio-set') : F.openArea('study'),
+    timesAt = (): void => {
+      const [one, two] = targets;
+      if (two) openSheet({ k: 'pick', id: timesId });
+      else if (one) openTimes(one);
+    },
+    gymAt = lifts ? F.plannedGymTime() : '',
+    studyAt = F.studyTimeNow(),
+    unplaced = F.studyUnplaced();
+  usePageSheet(timesId, {
+    title: 'Times',
+    body: (
+      <div className="list group">
+        <ChangeRow
+          what={lifts ? 'Gym and sessions' : 'Sessions'}
+          line={gymAt ? `Gym ${gymAt}` : ''}
+          open={() => {
+            closeSheet();
+            openTimes('exercise');
+          }}
+        />
+        <ChangeRow
+          what="Study"
+          line={studyAt || 'Not set'}
+          value={studyAt ? 'Change' : 'Add'}
+          open={() => {
+            closeSheet();
+            openTimes('study');
+          }}
+        />
+      </div>
+    ),
+  });
   usePageSheet(planId, {
     title: 'Plan by',
     body: (
@@ -210,16 +242,22 @@ function LastLook(): ReactNode {
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
       <ul className="group fweek" role="list" aria-label="Your first week">
         {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-          <WeekDay key={i} date={addD(mon, i)} times={byTimes} />
+          <WeekDay key={i} date={addD(mon, i)} />
         ))}
       </ul>
       <div className="list group">
         {areas.includes('exercise') ? (
           <ChangeRow what="Workouts" line={summary('exercise')} open={() => F.openArea('exercise', 'gym-split')} />
         ) : null}
-        {/* Days and times: always, with Add before any time is set. */}
-        {byTimes && (areas.includes('exercise') || areas.includes('study')) ? (
-          <ChangeRow what="Times" line={times || 'Not set'} value={times ? 'Change' : 'Add'} open={timesAt} />
+        {/* Days and times: whenever something can be timed, with Add before any time is set. */}
+        {byTimes && targets.length ? (
+          <ChangeRow
+            what="Times"
+            line={times || 'Not set'}
+            value={times ? 'Change' : 'Add'}
+            {...(targets.length > 1 ? { haspopup: true } : {})}
+            open={timesAt}
+          />
         ) : null}
         {areas.includes('diet') ? (
           <ChangeRow what="Food" line={summary('diet')} open={() => F.openArea('diet')} />
@@ -234,6 +272,12 @@ function LastLook(): ReactNode {
           open={() => openSheet({ k: 'pick', id: planId })}
         />
       </div>
+      {/* Study that can't go round the workouts before bed has no time those days (review S2): said, not made up. */}
+      {byTimes && unplaced.length ? (
+        <p className="m0 muted">
+          Study has no set time on {unplaced.map((d) => DN[d]).join(', ')}: no room around the workouts before bed.
+        </p>
+      ) : null}
       {/* C15 (Fable's Q3): Train for something stays out of set-up; one link, opened after Today. */}
       {areas.includes('exercise') ? (
         <button type="button" className="btn text sm self-start lastlink" onClick={F.trainForEvent}>

@@ -43,7 +43,7 @@ import {
 import { allDays, cfg, readDay } from './docs.ts';
 import { getVersion } from './events.ts';
 import { macroBy } from './macroby.ts';
-import { areaOn, needsSetup } from './areas.ts';
+import { areaOn, needsSetup, timesMode } from './areas.ts';
 import { plannerBlock } from './setup.ts';
 import {
   historyOf,
@@ -370,9 +370,9 @@ function raceEve(d: string): boolean {
   return on;
 }
 /** plan.ts blocksFor, with the day's own plan. */
-/** Whether a day shows planned times for workouts, study and sessions: only with Your week on ("Days and times",
- *  26 Dec) and set up by that day. */
-export const plannedTimes = (d: string): boolean => areaOn('planner') && !waitingOn('planner', d);
+/** Whether a day shows planned times for workouts, study and sessions: only with "Days and times" (Plan by, 26 Dec;
+ *  areas.ts timesMode). Never held back for Your week's set-up card (review S4): the times are the person's own. */
+export const plannedTimes = (_d: string): boolean => timesMode();
 /** A gym or study block without its planned time, its length kept as minutes. */
 function untimed(b: Block): Block {
   if (b.kind !== 'gym' && b.kind !== 'study') return b;
@@ -392,7 +392,7 @@ export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Rec
     off = pausedFilter(c, rec),
     // The day before the race: its gym session is left off, unless it was done.
     eve = raceEve(d) && !rec.gym?.done,
-    // "Just the days" (Your week off, 26 Dec): no gym or study at a planned time on any day. The week keeps the times,
+    // "Just the days" (Plan by, 26 Dec): no gym or study at a planned time on any day. The week keeps the times,
     // so Days and times brings them back unchanged; the minutes stay. Nothing is reminded at a planned time either
     // (remind.ts reads these).
     times = plannedTimes(d);
@@ -926,7 +926,9 @@ export function timeline(d: string): Item[] {
   // Planner off (L2 r1 #2): its waking, work and bedtime aren't shown, on any day; they are kept for when it is on.
   // Nor on a day before Your week was set up (first-run review and follow-ups, 14 Dec): no made-up waking, work or
   // bedtime.
-  const planner = areaOn('planner') && !waitingOn('planner', d);
+  const planner = areaOn('planner') && !waitingOn('planner', d),
+    // Sessions at their planned time only with Days and times (blocksFor does the same for workouts and study).
+    times = plannedTimes(d);
   // The workout's real start goes to the day's first workout row (there is one workout a day).
   const g = rec.gym,
     gymAt = g?.s && g.choice !== 'none' ? g.s : '';
@@ -964,8 +966,8 @@ export function timeline(d: string): Item[] {
           id: x.id,
           label: p?.label ?? 'Cardio',
           // Just the days: at no planned time; once logged, at the time it was done.
-          t: log?.at || (planner ? p?.s : '') || '',
-          e: planner ? (p?.e ?? '') : '',
+          t: log?.at || (times ? p?.s : '') || '',
+          e: times ? (p?.e ?? '') : '',
           done: !!log,
           session: x,
           ...(log ? { log } : {}),

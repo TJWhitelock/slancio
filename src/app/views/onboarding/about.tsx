@@ -303,7 +303,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
             ))}
           </ul>
           {errLine('areas')}
-          {/* Days and times turns on Your week with its usual wake, bed and work (changeable in Settings) and asks only
+          {/* Days and times turns on Your week with its usual wake and bed, no work (changeable in Settings), and asks only
               the gym, session and study times; Just the days asks no time (owner, 26 Dec). */}
           <div className="fsec" id="fr-planBy">
             <h2 className="over" id="fr-planBy-h">

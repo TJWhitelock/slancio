@@ -654,7 +654,7 @@ export function SessionEditor({
           type: 'easy',
           rw: true,
           ...(day === ANY ? { any: true as const } : {}),
-          ...(askTime ? atPart : {}),
+          ...atPart,
         },
         ...(ans && askRun ? { ans } : {}),
         ...(rf && askRun && ans === '30' ? { rf } : {}),

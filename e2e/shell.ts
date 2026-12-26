@@ -336,7 +336,9 @@ export async function aboutYou(
  *  Your week picked, left it), through the server as the app saves. The phone takes it at its next load. */
 export async function plannerToSetUp(page: Page): Promise<void> {
   // The plan has reached the account.
-  let doc: { t: number; data: { settings: { setup?: { todo?: string[]; planner?: boolean } } } } | undefined,
+  let doc:
+      | { t: number; data: { settings: { setup?: { todo?: string[]; planner?: boolean; planBy?: string } } } }
+      | undefined,
     user = '';
   await expect(async () => {
     const got = await page.request.get('/api/docs', { headers: { Accept: 'application/json' } });
@@ -346,7 +348,8 @@ export async function plannerToSetUp(page: Page): Promise<void> {
     expect(doc).toBeTruthy();
   }).toPass({ timeout: 15000 });
   if (!doc) throw new Error('no plan');
-  const setup = doc.data.settings.setup ?? {};
+  // Such a plan never had Plan by (26 Dec): it is worked out from the plan (Your week on: Days and times).
+  const { planBy: _, ...setup } = doc.data.settings.setup ?? {};
   doc.data.settings.setup = { ...setup, planner: true, todo: [...new Set([...(setup.todo ?? []), 'planner'])] };
   const r = await page.request.put('/api/docs/cfg', {
     headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin', 'X-Slancio-Account': user },

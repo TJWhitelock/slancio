@@ -457,8 +457,10 @@ function overlapsIn(list: readonly Block[], s: string, e: string, not = ''): Blo
 
 export interface AddWorkoutDay {
   weekday: number;
-  /** Start time, "HH:MM". */
+  /** Start time, "HH:MM"; '' with `untimed`. */
   s: string;
+  /** Just the days (Plan by, 26 Dec): no planned time, only the workout's length in minutes. */
+  untimed?: boolean;
   /** End time. By default the workout's length (or the plan's usual session); past midnight if it runs over. */
   e?: string;
   /** Left out: "Next in rotation", a block called "Gym session" whose workout is picked on the day. Opt in to a
@@ -489,8 +491,8 @@ export function addWorkoutDay(
   | (Done & { block: Block; overlaps: Block[]; target: TargetSuggestion; window: WindowNote })
   | (Refused<AddRefusal> & { clash?: Block }) {
   if (!isWeekday(o.weekday)) return refused('bad-day', 'Pick a day of the week');
-  const s = cleanTime(o.s);
-  if (!s) return refused('bad-time', 'Pick a start time');
+  const s = o.untimed ? '' : cleanTime(o.s);
+  if (!s && !o.untimed) return refused('bad-time', 'Pick a start time');
   const label = o.workout == null ? ROTATION_LABEL : workoutLabel(cfg, o.workout);
   if (!label) return refused('no-workout', 'That workout is no longer in your plan');
   const clash = gymOn(cfg, o.weekday);
@@ -498,19 +500,25 @@ export function addWorkoutDay(
   const list = templateOn(cfg, o.weekday);
   if (list.length >= MAX_BLOCKS) return refused('day-full', `A day can hold up to ${MAX_BLOCKS} blocks`);
   let e: string;
-  if (o.e) {
+  const len = (o.workout && o.workout !== CLASS_ID ? cfg.workouts[o.workout]?.mins : 0) || usualSession(cfg);
+  if (!s) e = '';
+  else if (o.e) {
     const t = checkTimes(s, o.e);
     if (typeof t === 'string') return refused('bad-time', t);
     e = t.e;
-  } else {
-    const len = (o.workout && o.workout !== CLASS_ID ? cfg.workouts[o.workout]?.mins : 0) || usualSession(cfg);
-    e = fromMin((toMin(s) + len) % DAY_MIN);
-  }
+  } else e = fromMin((toMin(s) + len) % DAY_MIN);
   const newId = opts.newId ?? uid,
     dr = draft(cfg, opts.dayOf, opts.today),
-    block: Block = { id: freshId(new Set(list.map((b) => b.id)), newId), label, s, e, kind: 'gym' };
+    block: Block = {
+      id: freshId(new Set(list.map((b) => b.id)), newId),
+      label,
+      s,
+      e,
+      kind: 'gym',
+      ...(s ? {} : { m: len }),
+    };
   // Past midnight the app's own minutes come out as 0: keep the length in `m`, which it falls back to.
-  fitM(block);
+  if (s) fitM(block);
   dr.schedule(o.weekday).push(block);
   const window = reconcile(dr, cfg, opts.today, newId);
   const key = o.workout === CLASS_ID ? 'pilates' : 'lifts',
@@ -521,7 +529,7 @@ export function addWorkoutDay(
     suggested = before === lifts + pilates && now < MAX_TARGET ? now + 1 : null;
   return dr.done({
     block,
-    overlaps: overlapsIn(list, s, e),
+    overlaps: s ? overlapsIn(list, s, e) : [],
     window,
     target: {
       key,

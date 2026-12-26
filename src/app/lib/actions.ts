@@ -1557,6 +1557,8 @@ export function setGymDays(days: readonly number[]): boolean {
     toast(o.problem);
     return false;
   }
+  // Study set up at a time comes off the workouts' new days (review of 26 Dec, must-fix 2).
+  setupCh.restudy();
   return true;
 }
 /** The gym split's easier week: every 4th, 5th or 6th week, from today. The choice shows it: no message. */
