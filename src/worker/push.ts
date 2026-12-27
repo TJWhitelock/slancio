@@ -87,7 +87,6 @@ export type MealSlot = keyof typeof MEAL_KINDS;
 const MEAL_SLOTS = Object.keys(MEAL_KINDS) as MealSlot[];
 /** A phone's meal reminder times, as sent: an object of meal → "HH:MM", only the six meals. Null if anything is off. */
 export function cleanMeals(v: unknown): Partial<Record<MealSlot, string>> | null {
-  if (v === undefined) return {};
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const out: Partial<Record<MealSlot, string>> = {};
   for (const [k, at] of Object.entries(v)) {
@@ -103,10 +102,8 @@ export const MAX_HABIT_TIMES = 12;
 const HABIT_KEY = /^[A-Za-z0-9_-]{1,40}$/;
 export const AT_HABITS =
   /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\|[A-Za-z0-9_-]{1,40}(,[A-Za-z0-9_-]{1,40}){0,11}$/;
-/** A phone's habit reminder times, as sent: at most 12, each a key and "HH:MM". Null if anything is off; {} if left
- *  out (an older app). */
+/** A phone's habit reminder times, as sent: at most 12, each a key and "HH:MM". Null if anything is off or missing. */
 export function cleanHabitTimes(v: unknown): Record<string, string> | null {
-  if (v === undefined) return {};
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const e = Object.entries(v);
   if (e.length > MAX_HABIT_TIMES) return null;
@@ -331,7 +328,7 @@ const timeMins = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.sl
 /** A night's quiet hours from the schedule (phase 3.4): 'q' from, 'u' until, "YYYY-MM-DDTHH:MM" on the phone's clock. */
 export type QuietMark = readonly [at: string, k: 'q' | 'u'];
 /** How far back the last mark may be and still say what now is: a night and a bit. Older, or none, means the fixed
- *  hours (an older app, or a schedule that has run out). */
+ *  hours (no bedtime planned, or a schedule that has run out). */
 const QUIET_REACH_MINS = 36 * 60;
 /** Quiet now on the phone's clock: by the person's own nights from the schedule (an hour before bed until waking,
  *  phase 3.4), or from 22:00 to 07:00 without them (Fable's review). Friends notifications and the evening check-in
@@ -582,8 +579,7 @@ export async function runReminders(
   const db = env.DB;
   await ensurePushTable(db);
   const { results } = await db.prepare('SELECT * FROM push').bind().all<Sub>();
-  // The plan schedules (16 Dec): workouts by person, the days with something left, and who has sent one at all (an
-  // older app never does, so its evening reminder comes as it always has).
+  // The plan schedules (16 Dec): workouts by person, the days with something left, and who has sent one.
   const sched = (
       await db
         .prepare('SELECT user, at, k FROM remind ORDER BY at')
@@ -597,7 +593,7 @@ export async function runReminders(
         .all<{ user: string; t: number | null; endonly: number | null }>()
     ).results,
     // Who has sent a schedule, and whether within 7 days (F2): a recent one decides the evening reminder for all it
-    // covers; an old one stops it; none at all (an older app) leaves it as it always was.
+    // covers; an old one, or none yet, stops it.
     stamps = new Map(
       stampRows.map((r) => [r.user, r.t == null ? undefined : r.t >= now.getTime() - FRESH_MS] as const),
     ),
@@ -620,12 +616,8 @@ export async function runReminders(
     else if (r.k === 'g') weighs.add(`${r.user}|${r.at}`);
     else if (r.k === 'h' && AT_HABITS.test(r.at))
       owedHabits.set(`${r.user}|${r.at.slice(0, 10)}`, new Set(r.at.slice(11).split(',')));
-  /** The evening reminder: as always with no schedule ever sent; with one, only on a day with something left, and
-   *  only while the schedule is fresh. */
-  const eveningOk = (user: string, day: string): boolean => {
-    const fresh = stamps.get(user);
-    return fresh === undefined || (fresh && left.has(`${user}|${day}`));
-  };
+  /** The evening reminder: only on a day the schedule says has something left, and only while it is fresh. */
+  const eveningOk = (user: string, day: string): boolean => stamps.get(user) === true && left.has(`${user}|${day}`);
   const jobs: (() => Promise<void>)[] = [];
   for (const s of results) {
     // Paused on this phone: nothing at all until it is switched back on (phase 2).
@@ -725,8 +717,8 @@ export async function runReminders(
         },
       });
     }
-    // The evening check-in keeps the person's quiet hours, once their app sends them (phase 3.4); an older app's
-    // evening reminder comes as it always has.
+    // The evening check-in keeps the person's quiet hours, when the schedule has them (phase 3.4); with none (no
+    // bedtime planned) it comes at its time.
     // Judged at the time it is set for, not when the run gets to it (it may run up to 30 minutes late), so the server
     // agrees with what the Reminders page says under the time (review).
     const quietUser = quiets.get(s.user),

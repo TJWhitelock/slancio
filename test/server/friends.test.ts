@@ -155,6 +155,8 @@ async function samsPost(): Promise<string> {
   const feed = j(await api(ALEX, '/api/social/feed'));
   return feed.posts[0].pid as string;
 }
+/** The other fields the app sends with a phone's reminders, all off. */
+const OFF = { meals: {}, work: null, paused: false, weigh: false, study: null, habits: {} };
 /** A phone for `who` with these friend switches (and no reminder times). */
 const ENDPOINTS: Record<string, string> = {};
 async function phone(who: Who, friends: string, n = 1) {
@@ -162,7 +164,15 @@ async function phone(who: Who, friends: string, n = 1) {
   ENDPOINTS[`${who}${n}`] = endpoint;
   return api(who, '/api/push', {
     method: 'PUT',
-    body: { endpoint, keys: { p256dh: uaPub, auth }, tz: 'Europe/London', morning: null, evening: null, friends },
+    body: {
+      endpoint,
+      keys: { p256dh: uaPub, auth },
+      tz: 'Europe/London',
+      morning: null,
+      evening: null,
+      friends,
+      ...OFF,
+    },
   });
 }
 /** What reached each phone, decrypted. */
@@ -189,18 +199,24 @@ describe('the friend switches on a phone', () => {
     await four();
     expect((await phone(SAM, '')).status).toBe(400);
   });
-  it('older apps that send no switches keep working (friends off)', async () => {
+  it('a save without the switches is refused', async () => {
     await four();
     const endpoint = `${FCM}-old`;
     expect(
       (
         await api(SAM, '/api/push', {
           method: 'PUT',
-          body: { endpoint, keys: { p256dh: uaPub, auth }, tz: 'Europe/London', morning: '07:30', evening: null },
+          body: {
+            endpoint,
+            keys: { p256dh: uaPub, auth },
+            tz: 'Europe/London',
+            morning: '07:30',
+            evening: null,
+            ...OFF,
+          },
         })
       ).status,
-    ).toBe(200);
-    expect(j(await api(SAM, '/api/push/get', { method: 'POST', body: { endpoint } })).friends).toBe('');
+    ).toBe(400);
   });
 });
 
@@ -431,6 +447,7 @@ describe('review r1', () => {
         morning: null,
         evening: null,
         friends: 'k',
+        ...OFF,
       },
     });
     expect(sqlite.prepare('SELECT user, friends_sent FROM push WHERE endpoint = ?').get(endpoint ?? '')).toEqual({

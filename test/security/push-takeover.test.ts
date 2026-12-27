@@ -45,7 +45,20 @@ const put = (jwt: string, keys: Keys, morning = '07:30') =>
   call('/api/push', {
     method: 'PUT',
     jwt,
-    body: JSON.stringify({ endpoint: FCM, keys, tz: 'Europe/London', morning, evening: null }),
+    body: JSON.stringify({
+      endpoint: FCM,
+      keys,
+      tz: 'Europe/London',
+      morning,
+      evening: null,
+      friends: '',
+      meals: {},
+      work: null,
+      paused: false,
+      weigh: false,
+      study: null,
+      habits: {},
+    }),
   });
 const row = () => sqlite.prepare('SELECT user, p256dh, auth, morning FROM push WHERE endpoint = ?').get(FCM);
 

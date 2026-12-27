@@ -1,20 +1,19 @@
 // The reminders API. Each phone that switches reminders on has one row, which only its own person can read or change.
 //   GET    /api/push/key   the site's public key, or 404 if reminders are not set up on this site
 //   POST   /api/push/get   { endpoint }                                → { morning, evening, meals } or { sub: null }
-//   PUT    /api/push       { endpoint, keys: { p256dh, auth }, tz, morning, evening, meals?, friends? }
-// meals: an object of meal (breakfast, lunch, snack, dinner) → "HH:MM"; left out by older apps, which means none.
-// friends (stage 4): letters from "rkc" for Friends notifications (requests, kudos, comments); left out means off. A
-// phone may have only these on, with no reminder times.
-// work (16 Dec): minutes of warning before a workout (15, 30 or 60); left out by older apps, which means off.
-// paused (phase 2, 16 Dec): true sends this phone nothing at all, the test included, until false. Left out (older
-// apps): kept as it was.
-// discreet (phase 4.2) went on 17 Dec: an older app may still send it, and it is ignored.
-// study (phase 3.2): 0 reminds at a study block's start, 10 also 10 minutes before; null off. Left out: kept.
-// habits (18 Dec): habit key → "HH:MM", "if not done by" (at most 12); left out (older apps): kept.
-// weigh (phase 3.3): true makes the morning reminder say "Weigh-in today." on a weigh-in day. Left out: kept.
+//   PUT    /api/push       { endpoint, keys: { p256dh, auth }, tz, morning, evening, meals, friends, work, paused, weigh,
+//                            study, habits }   every field is required; anything left out or wrong is refused
+// meals: an object of meal (breakfast, lunch, snack, dinner) → "HH:MM"; {} for none.
+// friends (stage 4): letters from "rkc" for Friends notifications (requests, kudos, comments); "" off. A phone may
+// have only these on, with no reminder times.
+// work (16 Dec): minutes of warning before a workout (15, 30 or 60); null off.
+// paused (phase 2, 16 Dec): true sends this phone nothing at all, the test included, until false.
+// study (phase 3.2): 0 reminds at a study block's start, 10 also 10 minutes before; null off.
+// habits (18 Dec): habit key → "HH:MM", "if not done by" (at most 12); {} for none.
+// weigh (phase 3.3): true makes the morning reminder say "Weigh-in today." on a weigh-in day.
 //   PUT    /api/push/schedule { stamp, items: [[at, k], …], endOnly? }   the person's plan schedule, replaced whole
 // endOnly (Just the days, 26 Dec): true sends only "Anything left to tick", on any day, whatever days the schedule
-// covers; false or left out (an older app): as before. Anything else is refused.
+// covers; the app leaves it out with Days and times (false means the same). Anything else is refused.
 // items: up to 200, 'w' with "YYYY-MM-DDTHH:MM" (a workout's start), 'x' with "YYYY-MM-DD" (something is owed that
 // day) or 'o' with "YYYY-MM-DD" (a day off: no morning or meal reminders). stamp: when the phone worked it out (ms); an
 // older one than the stored one is refused (409), so a phone that was behind can't replace a newer schedule. Every
@@ -79,7 +78,7 @@ async function putSchedule(request: Request, db: Db, url: URL, user: string): Pr
     (v.stamp as number) <= 0 ||
     (v.stamp as number) > Date.now() + STAMP_AHEAD_MS ||
     !Array.isArray(v.items) ||
-    // Just the days (26 Dec): only the end-of-day reminder; true or false, or left out (an older app).
+    // Just the days (26 Dec): only the end-of-day reminder; true, or false or left out (Days and times).
     (Object.hasOwn(v, 'endOnly') && typeof v.endOnly !== 'boolean')
   )
     return refuse(400, 'bad schedule', 'bad schedule');
@@ -127,6 +126,21 @@ async function putSchedule(request: Request, db: Db, url: URL, user: string): Pr
   return { res: json(200, { ok: true }) };
 }
 
+/** The fields of PUT /api/push, all required: anything else is refused. */
+const PUT_FIELDS: readonly string[] = [
+  'endpoint',
+  'keys',
+  'tz',
+  'morning',
+  'evening',
+  'meals',
+  'friends',
+  'work',
+  'paused',
+  'weigh',
+  'study',
+  'habits',
+];
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const timeOrNull = (v: unknown): v is string | null => v === null || (typeof v === 'string' && TIME.test(v));
 
@@ -233,16 +247,17 @@ export async function handlePush(
   // PUT: switch reminders on (or change their times) for this phone.
   const keys = v.keys,
     meals = cleanMeals(v.meals),
-    friends = v.friends === undefined ? '' : v.friends,
-    work = v.work === undefined ? null : v.work,
+    friends = v.friends,
+    work = v.work,
     paused = v.paused,
     weigh = v.weigh,
     study = v.study,
     habits = cleanHabitTimes(v.habits);
   if (
-    (paused !== undefined && typeof paused !== 'boolean') ||
-    (weigh !== undefined && typeof weigh !== 'boolean') ||
-    (study !== undefined && study !== null && study !== 0 && study !== 10) ||
+    !Object.keys(v).every((k) => PUT_FIELDS.includes(k)) ||
+    typeof paused !== 'boolean' ||
+    typeof weigh !== 'boolean' ||
+    (study !== null && study !== 0 && study !== 10) ||
     !meals ||
     !habits ||
     !isFriends(friends) ||
@@ -259,7 +274,7 @@ export async function handlePush(
       Object.keys(habits).length === 0 &&
       friends === '' &&
       work === null &&
-      (study === undefined || study === null))
+      study === null)
   )
     return refuse(400, 'bad subscription', 'bad push body');
   const existing = await db
@@ -285,10 +300,7 @@ export async function handlePush(
          p256dh = excluded.p256dh, auth = excluded.auth, tz = excluded.tz,
          morning = excluded.morning, evening = excluded.evening, meals = excluded.meals, friends = excluded.friends,
          work = excluded.work,
-         paused = CASE WHEN ? = 1 AND push.user = excluded.user THEN push.paused ELSE excluded.paused END,
-         weigh = CASE WHEN ? = 1 AND push.user = excluded.user THEN push.weigh ELSE excluded.weigh END,
-         study = CASE WHEN ? = 1 AND push.user = excluded.user THEN push.study ELSE excluded.study END,
-         habits = CASE WHEN ? = 1 AND push.user = excluded.user THEN push.habits ELSE excluded.habits END,
+         paused = excluded.paused, weigh = excluded.weigh, study = excluded.study, habits = excluded.habits,
          habits_sent = CASE WHEN push.user = excluded.user THEN push.habits_sent ELSE NULL END,
          y_sent = CASE WHEN push.user = excluded.user THEN push.y_sent ELSE NULL END,
          w_sent = CASE WHEN push.user = excluded.user THEN push.w_sent ELSE NULL END,
@@ -310,17 +322,12 @@ export async function handlePush(
       v.evening,
       JSON.stringify(meals),
       friends,
-      work === null ? null : String(work),
+      work === null ? null : String(work as number),
       Date.now(),
       paused === true ? '1' : null,
       weigh === true ? '1' : null,
       study === 0 || study === 10 ? String(study) : null,
       JSON.stringify(habits),
-      // Left out (an older app): keep what this phone had.
-      paused === undefined ? 1 : 0,
-      weigh === undefined ? 1 : 0,
-      study === undefined ? 1 : 0,
-      v.habits === undefined ? 1 : 0,
     )
     .run();
   return { res: json(200, { ok: true }) };
