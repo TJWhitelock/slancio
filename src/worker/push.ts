@@ -6,7 +6,7 @@
 import type { Db } from './api.ts';
 
 /** The reminders tables (schema.sql has the same statements, with a note on each column). */
-export const PUSH_TABLES: readonly string[] = [
+const PUSH_TABLES: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS push (
     endpoint TEXT PRIMARY KEY,
     user     TEXT NOT NULL,

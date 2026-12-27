@@ -806,7 +806,7 @@ export const AREAS = ['gym', 'study', 'food'] as const;
 export type Area = (typeof AREAS)[number];
 export const isArea = (t: string): t is Area => (AREAS as readonly string[]).includes(t);
 /** Health's two areas: Exercise and Nutrition go together; Study is a tab of its own (the owner, 13 Dec). */
-export const HEALTH = ['gym', 'food'] as const;
+const HEALTH = ['gym', 'food'] as const;
 type HealthArea = (typeof HEALTH)[number];
 const isHealth = (t: string): t is HealthArea => t === 'gym' || t === 'food';
 /** The bottom bar's tabs, and which of ui.tab's values each holds. */
