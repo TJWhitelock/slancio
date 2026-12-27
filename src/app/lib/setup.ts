@@ -9,6 +9,7 @@ import { defaultGoals, saveGoals, setDated, type Goals } from '../../shared/mode
 import { buildSplit } from '../../shared/model/splits.ts';
 import { DEFAULT_CADENCE } from '../../shared/model/cadence.ts';
 import type { SplitChoice } from '../../shared/model/exercise.ts';
+import type { Length } from '../../shared/model/library.ts';
 import { cleanAnswers, type Answers, type SplitId } from '../../shared/model/trainer.ts';
 import { cleanCfg, cleanName, SETUP_AREAS } from '../../shared/model/validate.ts';
 import type { Block, CalcAnswers, Cfg, Kind, SetupArea, Track } from '../../shared/model/types.ts';
@@ -37,6 +38,8 @@ export interface SetupAnswers {
   split: SplitId | null;
   /** C5: the split's weekdays in session order, when set-up's gym-day chips give them; else the usual ones. */
   weekdays?: number[];
+  /** Your week (D7): "Each workout lasts about", when set-up asked it; the workouts are built to fit. */
+  length?: Length;
   /** The exam date and name, when there is one. */
   exam: string;
   examName: string;

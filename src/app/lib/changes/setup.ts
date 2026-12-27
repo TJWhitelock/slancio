@@ -113,7 +113,7 @@ export function setUpExercise(a: SetupAnswers, t = todayNow()): Outcome {
   const weeks = a.dated ? a.weeks : 0;
   let programme = false;
   if (a.trainer && a.split) {
-    const o = goalsCh.applySplit(a.trainer, a.split, weeks, t, a.weekdays);
+    const o = goalsCh.applySplit(a.trainer, a.split, weeks, t, a.weekdays, a.length);
     if (!o.ok) return o;
     // Phase L4: every split writes its workouts a week itself.
     programme = true;

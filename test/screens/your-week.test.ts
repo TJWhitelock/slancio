@@ -5,9 +5,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as F from '../../src/app/lib/flow.ts';
 import { weekPlan } from '../../src/shared/model/cardio.ts';
-import { splitLegs } from '../../src/shared/model/gymdays.ts';
+import { isCyclic, splitLegs } from '../../src/shared/model/gymdays.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
 import { leftLine, pageGaps, pagesOf, qOf, registryOf } from '../../src/app/lib/pages.ts';
+import { cfg } from '../../src/app/lib/docs.ts';
+import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
+import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 
 beforeEach(() => {
   const m = new Map<string, string>();
@@ -218,11 +221,13 @@ describe('the days set in the preview stay until something that places them chan
     expect(s.gymDays).not.toContain(gymDay);
     expect([s.gymDays?.length, s.cardioDays?.length]).toEqual([3, 2]);
   });
-  it('the workout moves with the day: the others keep their days', () => {
+  it('the other gym days stay, and the workouts still come round in week order', () => {
     const f = F.fillExercise(d0),
       [a, b, c] = f.gymDays ?? [],
-      rest = ALL.find((x) => !f.gymDays?.includes(x) && !f.cardioDays?.includes(x)) as number;
-    expect(F.fillExercise(F.swapDays(d0, b as number, rest)).gymDays).toEqual([a, rest, c]);
+      rest = ALL.find((x) => !f.gymDays?.includes(x) && !f.cardioDays?.includes(x)) as number,
+      got = F.fillExercise(F.swapDays(d0, b as number, rest)).gymDays ?? [];
+    expect([...got].sort()).toEqual([a, rest, c].sort());
+    expect(isCyclic(got)).toBe(true);
   });
   it('a new day, count or long day lays the week out again', () => {
     const f = F.fillExercise(d0),
@@ -340,5 +345,110 @@ describe('what each page is missing, by the names on the page (bugs 7 and 8)', (
       'Add a session, or choose No.',
     ]);
     expect(gaps('ex-sets', F.exDraft())).toEqual([]);
+  });
+});
+
+/* ---------- saving (build step 6) ---------- */
+const deps = { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null };
+/** A new plan's first run with Exercise only. */
+async function firstRun(): Promise<void> {
+  const r: FirstRun = {
+    first: 'Sam',
+    last: 'Kerr',
+    handle: '',
+    sex: 'female',
+    born: '1996-03',
+    areas: { exercise: true, study: false, diet: false, planner: false },
+    planBy: 'days',
+    pic: null,
+  };
+  F.startQuick();
+  expect(await finishFirstRun(r, false, deps)).toBe(true);
+}
+const both = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
+  lifter({
+    gymTime: '',
+    avail: ALL,
+    lifts: 3,
+    cardio: 'yes',
+    cardioActs: ['cycle'],
+    cardioPer: 2,
+    cardioMins: 30,
+    cardioLong: 0,
+    ...o,
+  });
+
+describe('saving Your week', () => {
+  it('keeps the days you could train, the length, the long day, and counts set sessions apart (D2, D10)', async () => {
+    await firstRun();
+    const d = both({ cardioSet: 'yes', cardioList: [{ id: 'c1', day: 6, act: 'class', type: 'easy', cls: 'spin' }] });
+    expect(F.saveArea('exercise', d)).toBeNull();
+    const c = cfg(),
+      p = exerciseOf(c).plan;
+    expect(c.settings.trainDays).toEqual(ALL);
+    expect([c.settings.lifts, p?.split?.id, p?.split?.length]).toEqual([3, 'fb3', 45]);
+    expect(c.trainer?.length).toBe(45);
+    expect([p?.cardio?.perWeek, p?.cardio?.fixed.length]).toEqual([3, 1]);
+    expect([p?.cardio?.easyMins, p?.cardio?.longMins, p?.cardio?.longDay]).toEqual([30, 45, 0]);
+    for (const k of c.order) expect(c.workouts[k]?.mins ?? 99).toBeLessThanOrEqual(50);
+  });
+  it('the gym and cardio days are the preview’s, swaps included', async () => {
+    await firstRun();
+    const d = both(),
+      f = F.fillExercise(d),
+      rest = ALL.find((x) => !f.gymDays?.includes(x) && !f.cardioDays?.includes(x)) as number,
+      sw = F.swapDays(d, (f.gymDays ?? [])[0] as number, rest),
+      want = F.fillExercise(sw);
+    expect(F.saveArea('exercise', sw)).toBeNull();
+    const p = exerciseOf(cfg()).plan;
+    expect(p?.split?.weekdays).toEqual(want.gymDays);
+    expect(p?.cardio?.days).toEqual([...(want.cardioDays ?? [])].sort((a, b) => a - b));
+  });
+  it('opens again with every day you could train still on (bug 9), and saving it unchanged writes nothing', async () => {
+    await firstRun();
+    expect(F.saveArea('exercise', both())).toBeNull();
+    const before = JSON.stringify(cfg());
+    F.openArea('exercise');
+    const back = F.draftOf('exercise');
+    expect(back.avail).toEqual(ALL);
+    expect([back.lifts, back.liftMins, back.cardioPer, back.cardioMins, back.cardioLong]).toEqual([3, 45, 2, 30, 0]);
+    expect(F.saveArea('exercise', back)).toBeNull();
+    expect(JSON.stringify(cfg())).toBe(before);
+  });
+  it('a match added under Which sport? is kept (bug 2)', async () => {
+    await firstRun();
+    const was = lifter({ gymTime: '', avail: [1, 3, 5], lifts: 3, aim: 'run', sport: 'team' }),
+      d = F.sessionAdded(was, {
+        ...was,
+        cardioExtra: [{ id: 'e1', act: 'other', name: 'Football', days: [6], type: 'tempo' }],
+      });
+    expect(F.saveArea('exercise', d)).toBeNull();
+    expect(exerciseOf(cfg()).plan?.cardio?.extra?.map((x) => x.name)).toEqual(['Football']);
+  });
+  it('Run ticked and answered, then unticked: no run answer is saved (bug 10)', async () => {
+    await firstRun();
+    let d: F.ExDraft = {
+      ...F.exDraft(),
+      cardio: 'yes',
+      avail: [2, 6],
+      cardioActs: ['run'],
+      cardioRun: '30',
+      cardioRunFor: '1y',
+      cardioSet: 'yes',
+      cardioList: [{ id: 'c1', day: 6, act: 'class', type: 'easy', cls: 'spin' }],
+      cardioMore: ['class'],
+    };
+    d = F.toggleAct(d, 'run');
+    expect(F.saveArea('exercise', d)).toBeNull();
+    const c = exerciseOf(cfg()).plan?.cardio;
+    expect([c?.own, c?.runAns, c?.rw, c?.runLevel]).toEqual([true, undefined, undefined, undefined]);
+  });
+  it('Weight training only: no cardio plan; Cardio only: no lifting', async () => {
+    await firstRun();
+    expect(F.saveArea('exercise', lifter({ gymTime: '', avail: [1, 3, 5], lifts: 3 }))).toBeNull();
+    expect(exerciseOf(cfg()).plan?.cardio).toBeUndefined();
+    F.openArea('exercise');
+    expect(F.saveArea('exercise', cyclist({ avail: [2, 4], cardioPer: 2 }))).toBeNull();
+    expect([cfg().settings.lifts, exerciseOf(cfg()).plan?.cardio?.acts]).toEqual([0, ['cycle']]);
   });
 });

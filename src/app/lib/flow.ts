@@ -30,6 +30,7 @@ import {
   nothingFitsOffers,
   type Placed,
   moveFor,
+  inSessionOrder,
   placeGym,
   placeInDays,
   shortWord,
@@ -38,7 +39,7 @@ import {
 } from '../../shared/model/gymdays.ts';
 import type { SetupArea } from '../../shared/model/types.ts';
 import { cleanWork, fromBlocks, workProblem, type WorkHours } from '../../shared/model/work.ts';
-import { fromSplit, type OwnDay } from '../../shared/model/ownsplit.ts';
+import type { OwnDay } from '../../shared/model/ownsplit.ts';
 import * as exCh from './changes/exercise.ts';
 import * as A from './actions.ts';
 import { areaOn, liftsNow as liftsOn, needsSetup, setupOf, timesMode } from './areas.ts';
@@ -720,6 +721,8 @@ export const exDraft = (): ExDraft => ({
   cardioMore: [],
   cardioSet: null,
   stretch: null,
+  liftMins: null,
+  cardioLong: null,
 });
 /** Feet and inches, or stone and pounds, as cm and kg (null until something is typed). */
 export function fromFeet(ft: number | null | undefined, inch: number | null | undefined): number | null {
@@ -856,6 +859,7 @@ const gymPart = (d: ExDraft) => [
   d.equip ?? 'mix',
   d.place === 'home' ? (d.kit ?? null) : null,
   d.split,
+  d.gym === true ? (d.liftMins ?? null) : null,
 ];
 /** The parts of a Nutrition draft that set the targets. */
 const targetPart = (d: DietDraft) => [d.targets, d.kcal, d.protein];
@@ -872,8 +876,17 @@ function savedDraft(k: SetupArea): AnyDraft {
     const ex = exerciseOf(c).plan,
       tr = c.trainer ? cleanAnswers(c.trainer) : null,
       cardio = ex?.cardio,
-      gym = s.lifts > 0;
-    return {
+      gym = s.lifts > 0,
+      // Your week: a suggested week is Cardio picked; your own week of set sessions is Cardio picked only with a class
+      // in it (Classes ticked), else the set sessions alone (a match beside the lifting).
+      sports = !!cardio && !cardio.own,
+      classes = !!cardio?.fixed.some((x) => x.act === 'class'),
+      used = [
+        ...(ex?.split?.weekdays ?? []),
+        ...(cardio?.days ?? []),
+        ...(cardio?.fixed ?? []).filter((x) => !x.any).map((x) => x.day),
+      ];
+    const d: ExDraft = {
       ...exDraft(),
       ...(gym
         ? {
@@ -885,8 +898,7 @@ function savedDraft(k: SetupArea): AnyDraft {
             // An answer from "Help my running" has no sport: Running.
             sport: tr?.aim === 'run' ? (tr.sport ?? 'run') : null,
             equip: tr?.equip ?? 'mix',
-            // Home-kit plan: the kit the plan was built from; a home plan from before reads as dumbbells and a bench
-            // (owner's answer 9).
+            // Home-kit plan: the kit the plan was built from.
             kit:
               (tr?.place ?? 'gym') === 'home'
                 ? [...(tr?.kit ?? ex?.split?.kit ?? OLD_HOME_KIT)]
@@ -899,48 +911,47 @@ function savedDraft(k: SetupArea): AnyDraft {
             ...(setupOf(c).splitPick && setupOf(c).splitPick === ex?.split?.id
               ? { splitPick: setupOf(c).splitPick as SplitKey }
               : {}),
-            // C5: the days as saved (in session order): the person's, so set-up never moves them by itself.
             ...(ex?.split?.weekdays.length === s.lifts ? { gymDays: [...ex.split.weekdays] } : {}),
             // The gym time Your week's gym blocks have, or (Your week still to set up) its answers keep.
             gymTime: plannedGymTime() || (needsSetup('planner') ? keptGymTime() : ''),
-            // The slim first run's answers, back from the plan: the gym and cardio days, and the workouts a week.
-            avail: [
-              ...new Set([
-                ...(ex?.split?.weekdays ?? []),
-                ...(cardio?.days ?? []),
-                ...(cardio?.fixed ?? []).filter((x) => !x.any).map((x) => x.day),
-              ]),
-            ].sort((a, b) => a - b),
-            most: s.lifts,
+            liftMins: ex?.split?.length ?? null,
           }
         : {}),
+      // The days you could train as given (bug 9); a plan from before kept none: the days it uses.
+      avail: s.trainDays ? [...s.trainDays] : [...new Set(used)].sort((a, b) => a - b),
       ...(cardio
         ? {
-            cardio: 'yes' as const,
+            ...(sports || classes ? { cardio: 'yes' as const } : {}),
             cardioWay: cardio.own ? ('own' as const) : ('suggest' as const),
-            // C10: a suggested week's set-day sessions are its fixed sessions, as your own week's are its list.
             cardioList: structuredClone(cardio.fixed),
-            ...(cardio.days ? { cardioDays: [...cardio.days] } : {}),
-            ...(cardio.usual ? { cardioUsual: structuredClone(cardio.usual) } : {}),
-            cardioRun: cardio.runAns ?? null,
-            ...(cardio.runAns === '30' && runForOf(cardio.runLevel) ? { cardioRunFor: runForOf(cardio.runLevel) } : {}),
-            // Your own week's activities are its sessions' (the plan keeps its starting ones when it has none).
-            cardioActs: (cardio.own ? [...new Set(cardio.fixed.map((x) => x.act))] : cardio.acts).filter(
-              (x): x is Activity => ['run', 'cycle', 'swim', 'row'].includes(x),
-            ),
-            cardioPer: cardio.perWeek <= 6 ? cardio.perWeek : null,
-            cardioMins: (CARDIO_MINS as readonly number[]).includes(cardio.easyMins) ? cardio.easyMins : null,
+            ...(sports && cardio.days ? { cardioDays: [...cardio.days] } : {}),
+            cardioRun: sports ? (cardio.runAns ?? null) : null,
+            ...(sports && cardio.runAns === '30' && runForOf(cardio.runLevel)
+              ? { cardioRunFor: runForOf(cardio.runLevel) }
+              : {}),
+            cardioActs: sports
+              ? cardio.acts.filter((x): x is Activity => ['run', 'cycle', 'swim', 'row'].includes(x))
+              : [],
+            // Set sessions counted apart (D2).
+            cardioPer: sports ? Math.max(1, cardio.perWeek - cardio.fixed.length) : null,
+            cardioMins: sports && (CARDIO_MINS as readonly number[]).includes(cardio.easyMins) ? cardio.easyMins : null,
+            cardioLong: sports
+              ? cardio.noLong
+                ? ('none' as const)
+                : cardio.longDay === 0 || cardio.longDay === 6
+                  ? cardio.longDay
+                  : null
+              : null,
             ...(cardio.extra?.length ? { cardioExtra: structuredClone(cardio.extra) } : {}),
-            // Worked out from the sessions, so an area passed back through is as it was saved.
-            cardioMore: MORE_ACTS.filter((m) =>
-              m === 'class' ? cardio.fixed.some((x) => x.act === 'class') : !!cardio.extra?.some((x) => x.act === m),
-            ),
+            cardioMore: classes ? (['class'] as MoreAct[]) : [],
             cardioSet: cardio.fixed.length || cardio.extra?.length ? ('yes' as const) : ('no' as const),
           }
         : {}),
       // Yoga batch C: the stretch step's size as saved (Settings › Exercise has it too).
       stretch: s.stretchEnd ?? null,
     };
+    // The days as saved are the person's: kept while nothing that places them changes.
+    return { ...d, daysKey: daysBasis(d) };
   }
   if (k === 'diet') {
     const f = weighFreq(s.weighDays, s.track.weight);
@@ -1099,7 +1110,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
             ),
           }),
       cardioActs: [...new Set(acts)],
-      cardioPer: whole(o.cardioPer, 1, 6),
+      cardioPer: whole(o.cardioPer, 1, 7),
       ...(o.cardioDays == null ? {} : { cardioDays: weekdaysOf(o.cardioDays) }),
       ...(o.cardioUsual == null ? {} : { cardioUsual: cleanUsual(o.cardioUsual) ?? {} }),
       cardioMins: oneOf(o.cardioMins, CARDIO_MINS),
@@ -1115,7 +1126,9 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
       cardioSet: oneOf(o.cardioSet, ['yes', 'no'] as const),
       stretch: oneOf(o.stretch, [0, 5, 10] as const),
       ...(o.avail == null ? {} : { avail: weekdaysOf(o.avail) }),
-      ...(o.most == null ? {} : { most: whole(o.most, 1, 6) }),
+      liftMins: oneOf(o.liftMins, LIFT_MINS),
+      cardioLong: oneOf(o.cardioLong, [0, 6, 'none'] as const),
+      ...(typeof o.daysKey === 'string' && o.daysKey.length <= 400 ? { daysKey: o.daysKey } : {}),
       ...(Array.isArray(o.cardioExtra)
         ? {
             cardioExtra: o.cardioExtra
@@ -1528,7 +1541,7 @@ export function quickMax(d: Pick<ExDraft, 'level'>): number {
   return m;
 }
 /** What chooses the slim Your week's split: the days, "at most", where and the experience. */
-const splitPart = (d: ExDraft) => [quickDaysOn(d), d.most ?? QUICK_MOST, d.place, d.level, d.aim];
+const splitPart = (d: ExDraft) => [d.gym ? liftsOf(d) : 0, d.place, d.level, d.aim];
 /** The draft came back from the saved plan and nothing that chooses its split has changed since. */
 const splitAsSaved = (d: ExDraft): boolean => {
   const snap = snaps.exercise as ExDraft | undefined;
@@ -1891,14 +1904,14 @@ export function toggleAct(d: ExDraft, a: Activity): ExDraft {
     ...(a === 'run' ? { cardioRun: null, cardioRunFor: null } : {}),
   };
 }
-/** A swap on the preview (D5): the two days exchange what they hold (lifting, cardio), so every count stays; the
- *  workout moves with its day. */
+/** A swap on the preview (D5): the two days exchange what they hold (lifting, cardio), so every count stays. The gym
+ *  days stay in week order from where they started, as the workouts come round in turn (gymdays.ts isCyclic). */
 export function swapDays(d: ExDraft, a: number, b: number): ExDraft {
   const f = fillExercise(d),
     sw = (x: number): number => (x === a ? b : x === b ? a : x);
   return {
     ...d,
-    gymDays: f.gymDays ? f.gymDays.map(sw) : null,
+    gymDays: f.gymDays ? inSessionOrder(f.gymDays.map(sw), f.gymDays) : null,
     cardioDays: f.cardioDays ? f.cardioDays.map(sw) : null,
     daysKey: daysBasis(d),
   };
@@ -2399,100 +2412,83 @@ export function sameSuggested(cur: CardioPlan | null, want: CardioPlan | null): 
   if (!want || !cur || (cur.own && !cur.goal)) return false;
   return JSON.stringify(cleanCardio(keepGoal(cur, want))) === JSON.stringify(cleanCardio(cur));
 }
-function saveExercise(d: ExDraft): Outcome {
+/** Saves Your week's filled-in answers (fillExercise): the lifting (built for its length, on the preview's days), the
+ *  days you could train, and the cardio plan (suggested, or your own week of set sessions, or none). Unchanged parts
+ *  write nothing, so passing back through changes nothing (review, 17 Dec). */
+function saveExercise(f: ExDraft): Outcome {
   const base = answersNow(),
-    tr = trainerOf(d),
-    gym = d.gym === true,
-    split = !gym ? null : d.split === 'own' ? ownBase(d) : d.split,
+    gym = f.gym === true,
+    tr = { ...trainerOf(f), ...(f.liftMins ? { length: f.liftMins } : {}) },
+    split = !gym ? null : f.split === 'own' ? ownBase(f) : f.split,
     snap = snaps.exercise as ExDraft | undefined,
-    // The workouts as saved are kept when the gym answers are as they came back (review: a rebuild would drop the
-    // person's swaps and their own split).
-    keepGym = !!snap && alike(gymPart(snap), gymPart(d)),
-    // C5: the gym days, in session order (one a workout).
-    days = gym && d.lifts ? gymDaysOf(d) : [],
-    weekdays = days.length === d.lifts ? days : undefined;
+    // The workouts as saved are kept when the answers that build them are as they came back (review: a rebuild would
+    // drop the person's swaps and their own split).
+    keepGym = !!snap && alike(gymPart(fillExercise(snap)), gymPart(f)),
+    weekdays = gym && f.gymDays && f.gymDays.length === f.lifts ? f.gymDays : undefined;
   const o = keepGym
-    ? // Only the days changed: the split keeps its workouts (and swaps), its days and gym blocks move together.
-      weekdays && exerciseOf(cfg()).plan?.split?.weekdays.join() !== weekdays.join()
+    ? weekdays && exerciseOf(cfg()).plan?.split?.weekdays.join() !== weekdays.join()
       ? exCh.setGymDays(weekdays)
       : done
     : setUpExercise({
         ...base,
-        lifts: gym ? (d.lifts ?? 0) : 0,
+        lifts: gym ? (f.lifts ?? 0) : 0,
         ...(gym ? { trainer: tr } : {}),
         split,
-        ...(weekdays && d.split !== 'own' ? { weekdays } : {}),
-        // Steps are picked in Habits now (owner, 18 Dec), which comes after every area: the first save leaves them off
-        // until then (the defaults have them on); Exercise opened again from the last look leaves them as they are.
-        steps: needsSetup('exercise') ? 0 : base.steps,
+        ...(weekdays ? { weekdays } : {}),
+        ...(gym && f.liftMins ? { length: f.liftMins } : {}),
+        // Steps are picked in Habits, after every area: a first run's save leaves them off until then; Exercise set up
+        // on its tab, or opened again, leaves them as they are.
+        steps: needsSetup('exercise') && inFlow() ? 0 : base.steps,
         className: '',
         classes: 0,
       });
   if (!o.ok) return o;
-  // Yoga batch C: "Stretch at the end of sessions?", when answered (no answer is no step, and changes nothing).
-  if (d.stretch != null) A.setStretchEnd(d.stretch);
+  if (f.avail) plan.setTrainDays(f.avail);
+  if (f.stretch != null) A.setStretchEnd(f.stretch);
   // Home-kit plan: what there is at home, kept for Settings and "Home workout today".
-  if (gym && d.place === 'home' && d.kit) exCh.setHomeKit(d.kit, d.dbMax ?? null);
-  // Cardio (17 Dec): the activities and sessions a week chosen, the rest from the cardio plan's starting lengths (set
-  // on Exercise › Cardio plan); "Not now" leaves no cardio plan.
+  if (gym && f.place === 'home' && f.kit) exCh.setHomeKit(f.kit, f.dbMax ?? null);
   const t = todayNow(),
-    cur = exerciseOf(cfg()).plan?.cardio ?? null;
-  // Running batch 1: your own week is the list as given (its activities from the list).
-  const extra = d.cardio === 'yes' ? (d.cardioExtra ?? []) : [],
-    sameExtra = (c: { extra?: CardioExtra[] } | null): boolean =>
-      JSON.stringify(c?.extra ?? []) === JSON.stringify(extra),
-    withExtra = <T extends object>(c: T): T & { extra?: CardioExtra[] } => {
-      const { extra: _e, ...rest } = c as T & { extra?: CardioExtra[] };
-      return { ...(rest as T), ...(extra.length ? { extra: structuredClone(extra) } : {}) };
-    };
-  const ownList =
-    d.cardio === 'yes' && d.cardioWay === 'own' && (d.cardioList?.length || extra.length) ? (d.cardioList ?? []) : null;
-  const want =
-    d.cardio === 'yes' && d.cardioWay === 'suggest' && d.cardioActs?.length && d.cardioPer ? draftCardio(d, t) : null;
-  // Unchanged (Exercise opened again from the last look): nothing saved, so no history entry (review, 17 Dec).
-  const same = ownList
-    ? !!cur?.own &&
-      JSON.stringify(cur.fixed) === JSON.stringify(ownList) &&
-      (cur.runAns ?? null) === (d.cardioRun ?? null) &&
-      sameExtra(cur)
-    : sameSuggested(cur, want);
-  const from = cur ?? defaultCardio(t);
-  const c = same
-    ? null
-    : ownList
-      ? exCh.saveCardio(
-          withExtra({
-            ...withRunAnswer(from, d.cardioRun ?? undefined, t, d.cardioRunFor),
-            own: true as const,
-            fixed: structuredClone(ownList),
-            perWeek: Math.max(1, ownList.length),
-            acts: ownList.length ? [...new Set(ownList.map((x) => x.act))] : from.acts,
-          }),
-          t,
-        )
-      : want
-        ? // The long session is never shorter than a usual one.
-          exCh.saveCardio(keepGoal(cur, want), t)
-        : cur
-          ? exCh.saveCardio(null, t)
-          : null;
-  if (c && !c.ok) return c;
-  if (keepGym || !gym || d.split !== 'own' || !split) return gym && !keepGym && weekdays ? syncGym(weekdays) : o;
-  // "I'll build my own": Your own split, copied from that one and cut to the workouts asked for, to change on
-  // Exercise (the own-split editor always starts from a ready-made split).
-  const own = fromSplit(split, {
-    aim: tr.aim,
-    ...(tr.sport ? { sport: tr.sport } : {}),
-    level: tr.level,
-    place: tr.place,
-    ...(tr.equip ? { equip: tr.equip } : {}),
-  });
-  const so = exCh.chooseSplit({
-    id: 'own',
-    own: { ...own, days: ownDays(own.days, d.lifts ?? own.days.length) },
-    ...(weekdays ? { weekdays } : {}),
-  });
-  return so.ok && weekdays ? syncGym(weekdays) : so;
+    cur = exerciseOf(cfg()).plan?.cardio ?? null,
+    sets = quickSets(f),
+    list = sets ? (f.cardioList ?? []) : [],
+    extra = sets ? (f.cardioExtra ?? []) : [],
+    sports = (f.cardioActs ?? []).filter(isSport);
+  let want: CardioPlan | null = null;
+  if (sports.length) want = fillCardio(f, t);
+  else if (list.length || extra.length) {
+    // Your own week of set sessions: the run answer only with a run in it (bug 10).
+    const {
+        runAns: _a,
+        runLevel: _l,
+        runFrom: _f,
+        rw: _r,
+        days: _d,
+        longDay: _ld,
+        noLong: _nl,
+        extra: _x,
+        ...from
+      } = cur ?? defaultCardio(t),
+      runs = list.some((x) => x.act === 'run');
+    want = {
+      ...(runs && f.cardioRun ? withRunAnswer(from as CardioPlan, f.cardioRun, t, f.cardioRunFor) : from),
+      own: true as const,
+      fixed: structuredClone(list),
+      perWeek: Math.max(1, list.length),
+      acts: list.length ? [...new Set(list.map((x) => x.act))] : from.acts,
+      ...(extra.length ? { extra: structuredClone(extra) } : {}),
+    } as CardioPlan;
+  }
+  const same = want
+    ? want.own
+      ? !!cur?.own && !cur.goal && JSON.stringify(cleanCardio(want)) === JSON.stringify(cleanCardio(cur))
+      : sameSuggested(cur, want)
+    : !cur;
+  if (!same) {
+    const c = want ? exCh.saveCardio(want.own ? want : keepGoal(cur, want), t) : exCh.saveCardio(null, t);
+    if (!c.ok) return c;
+  }
+  if (keepGym || !gym || !split) return gym && !keepGym && weekdays ? syncGym(weekdays) : o;
+  return weekdays ? syncGym(weekdays) : o;
 }
 /** The planner's gym blocks onto the split's days just saved (C5; nothing when they match or Your week has none). */
 const syncGym = (weekdays: number[]): Outcome =>
@@ -2832,7 +2828,7 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
   if (area === 'exercise') bothNow = false;
   // The slim first run (23 Dec): the short pages' answers saved as the full answers they stand for.
   const quick = quickNow(),
-    ex = area === 'exercise' ? exNow(quick ? quickFill(d as ExDraft) : (d as ExDraft)) : null;
+    ex = area === 'exercise' ? fillExercise(d as ExDraft) : null;
   const back = snapshot(['cfg']),
     o = ex
       ? then(saveExercise(ex), () => carryGymTime(ex))
@@ -2845,11 +2841,12 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
     back();
     return o.problem;
   }
-  // The slim Your week's split: kept with the plan when it was picked with Change and is the one saved.
-  if (quick && ex) plan.setSplitPick(ex.splitPick && ex.split === ex.splitPick ? ex.splitPick : '');
+  // Your training week's split: kept with the plan when it was picked with Change and is the one saved.
+  if (ex) plan.setSplitPick(ex.splitPick && ex.split === ex.splitPick ? ex.splitPick : '');
   // Study keeps its own draft, with the new plans' ids (saveStudy).
   if (area !== 'study') keepDraft(area, d as never);
-  if (quick) quickKept.add(area);
+  // Exercise opens again from what was saved (so an unchanged pass writes nothing); the slim run's Nutrition too.
+  if (quick || area === 'exercise') quickKept.add(area);
   dropStored(area);
   if (editing === area) {
     editing = null;

@@ -270,6 +270,15 @@ export function setStudyAt(t: string): void {
   save('cfg');
 }
 /** The split picked with Change on the slim Your week, kept with the plan ('' when it was the suggestion). */
+/** "Days you could train" from Exercise's set-up (Your week, 27 Dec): kept as the person gave them (an input only). */
+export function setTrainDays(days: readonly number[]): void {
+  const s = cfg().settings,
+    v = [...new Set(days)].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6).sort((a, b) => a - b);
+  if (JSON.stringify(s.trainDays ?? []) === JSON.stringify(v)) return;
+  if (v.length) s.trainDays = v;
+  else delete s.trainDays;
+  save('cfg');
+}
 export function setSplitPick(k: string): void {
   const s = cfg().settings,
     st = cleanSetup(s.setup);
