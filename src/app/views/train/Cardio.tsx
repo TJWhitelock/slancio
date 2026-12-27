@@ -956,14 +956,14 @@ export function CardioPlanPage(): ReactNode {
   );
 }
 
-/** Exercise → Cardio plan → Fixed sessions: each session set to a day, to change or remove, and one to add. */
+/** Exercise → Cardio plan → Set sessions: each session set to a day, to change or remove, and one to add. */
 export function CardioFixedPage(): ReactNode {
   const { plan, readOnly } = exercisePlan(),
     p = plan?.cardio,
     order = (d: number): number => (d + 6) % 7;
   return (
     <>
-      <NavBar title="Fixed sessions" />
+      <NavBar title="Set sessions" />
       {readOnly ? <p className="callout">{EXERCISE_READ_ONLY}</p> : null}
       {p && !readOnly ? (
         <>

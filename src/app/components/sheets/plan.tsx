@@ -100,7 +100,7 @@ export function AddWorkoutDaySheet(): ReactNode {
       {timed ? <TimeField label="Start" value={s} onChange={setS} /> : null}
       <ChoiceField label="Workout" value={which} items={items} onChange={setWhich} />
       <small>From today on. The workout is picked on the day when it's next in rotation.</small>
-      <Step open={!!ask} title="Workouts a week" onBack={() => setAsk(null)}>
+      <Step open={!!ask} title="Weight training sessions a week" onBack={() => setAsk(null)}>
         {ask ? (
           <>
             <p className="m0">

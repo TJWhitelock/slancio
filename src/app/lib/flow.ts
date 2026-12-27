@@ -545,8 +545,9 @@ export function skipHabits(): void {
 /** Where you train (19 Dec: Gym or Home; "Both" trained exactly as Gym, so it went). */
 export type Place = 'gym' | 'home';
 export interface ExDraft {
-  /** "What do you want to plan?" (owner, 18 Dec): Gym, Cardio or both, nothing picked until picked. */
+  /** "What do you want to plan?" (owner, 27 Dec): Weight training, Cardio or both, nothing picked until picked. */
   gym?: boolean;
+  /** Weight training sessions a week (D1): exactly this many; 3 (or the most the experience allows) until changed. */
   lifts: number | null;
   place: Place | null;
   level: Answers['level'] | null;
@@ -562,22 +563,21 @@ export interface ExDraft {
   /** "Heaviest dumbbell (each), kg", optional, with Dumbbells ticked: only for the "outgrown" card. */
   dbMax?: number | null;
   split: SplitKey | 'own' | null;
-  /** The slim Your week (review of 26 Dec): a split picked with Change on this visit. Never restored from the saved plan
-   *  or a draft kept on this phone, so a split saved before is no pick (quickFill). */
+  /** Your training week's split line (review of 26 Dec): a split picked with Change. A split saved before is no pick
+   *  unless it was kept as one (fillExercise). */
   splitPick?: SplitKey | null;
-  /** C5: the gym days the person picked on the chips under Your workouts, in session order (the session on each).
-   *  Left out until they pick: the split's days (C6: placed round a fixed long or hard session) are shown. */
+  /** The gym days in session order as swapped on Your week's preview (D5), kept while daysKey still matches; else
+   *  placed in the days you could train (fillExercise). */
   gymDays?: number[] | null;
   /** C6: a layout offered when the split can't be placed (nothing fits), as picked: which offer, and the split and
    *  workouts a week it replaced, so the offers stay on screen and can be changed. */
   gymOffer?: { pick: string; was: SplitKey | 'own'; lifts: number } | null;
-  /** When you usually go to the gym (onboarding redesign, 20 Dec): asked with the gym days when Your week is planned
-   *  too, and carried to Your week's gym blocks. '' until picked. */
+  /** "Workout time" with Days and times (26 Dec), carried to Your week's gym blocks. '' until picked. */
   gymTime?: string;
   /** Cardio, the other half of "What do you want to plan?": "yes" when picked; unpicked adds nothing. Steps moved to
    *  Habits (owner, 18 Dec). */
   cardio?: 'yes' | 'no' | null;
-  /** Running batch 1 (owner, 18 Dec): your own week (a list of sessions) or a suggested one. Nothing until picked. */
+  /** A suggested week (a sport picked) or your own week of set sessions, as fillExercise works it out. */
   cardioWay?: 'own' | 'suggest' | null;
   /** Your own week's sessions, as the cardio plan keeps them. */
   cardioList?: CardioSession[];
@@ -586,14 +586,15 @@ export interface ExDraft {
   /** C9: the follow-up for "30 minutes or more" ("Running regularly for"). */
   cardioRunFor?: RunFor | null;
   cardioActs?: Activity[];
+  /** Cardio sessions a week (D2: set sessions not counted); 2 until changed, at most 3 for a new runner (D11). */
   cardioPer?: number | null;
-  /** A usual session's minutes (18 Dec: asked in set-up, as Gym asks its length). */
+  /** "Each one lasts about" (Your week, 27 Dec). */
   cardioMins?: number | null;
   /** C8: walks and Others (several days or every day at once), outside the sessions a week, in either way. */
   cardioExtra?: CardioExtra[];
-  /** C10: "Days you can train" in Suggest a week (null: all seven on). */
+  /** The cardio days as swapped on Your week's preview (D5), kept while daysKey still matches. */
   cardioDays?: number[] | null;
-  /** C11: each activity's usual session, by time or distance, in place of one session length. */
+  /** Each activity's usual session, by time or distance (kept for a plan made elsewhere; set-up asks one length). */
   cardioUsual?: Usual;
   /** Cardio pages (onboarding redesign, 20 Dec): what is done besides runs, rides, swims and rows (never suggested:
    *  added as set sessions), in this order. */
@@ -602,11 +603,9 @@ export interface ExDraft {
   cardioSet?: 'yes' | 'no' | null;
   /** Yoga batch C (Q9): "Stretch at the end of sessions?" No (0), 5 or 10; null until answered, which is no step. */
   stretch?: 0 | 5 | 10 | null;
-  /** The slim first run (23 Dec): "Days you could train", null until picked; Slancio picks the gym days from them
-   *  and puts cardio on the rest (quickFill). */
+  /** "Days you could train", null until picked: the gym days are placed in them and cardio goes on the rest
+   *  (fillExercise). */
   avail?: number[] | null;
-  /** The slim first run: "Workouts a week, at most" (QUICK_MOST until changed). */
-  most?: number | null;
   /** Your week (27 Dec, D7): "Each workout lasts about", in minutes; null until picked. */
   liftMins?: Length | null;
   /** Your week (D10): "A longer one on" Saturday (6) or Sunday (0), or None; null until picked. */
@@ -1375,31 +1374,22 @@ const heldDays = (d: ExDraft): CardioSession[] => (quickSets(d) ? (d.cardioList 
 /** "Days you could train" on Your week, with a set session's day always on. */
 export const quickDaysOn = (d: ExDraft): number[] =>
   [...new Set([...(d.avail ?? []), ...heldDays(d).map((x) => x.day)])].sort((a, b) => a - b);
-/** A tap on a "Days you could train" chip: the day off or on, or why not (a set session's day stays on, as the full
- *  pages' "Days you can train" say it). */
+/** A tap on a "Days you could train" chip: the day off or on, or why not (a set session's day stays on). */
 export function toggleQuickDay(d: ExDraft, day: number): { d: ExDraft } | { msg: string } {
   const held = heldDays(d).find((x) => x.day === day);
   if (held) return { msg: `${dayFull(day)} stays on: your ${sessionName(held).toLowerCase()}.` };
   const avail = d.avail ?? [];
   return { d: { ...d, avail: avail.includes(day) ? avail.filter((x) => x !== day) : [...avail, day] } };
 }
-/**
- * The full answers a slim first run's Exercise stands for, from the rules the full pages use: the gym, its kit as
- * unanswered (a mix at a gym; Nothing at home, so bodyweight until set), workouts a week from "at most" and the days
- * you could train, the suggested split, the gym days picked from those days (gymdays.ts placeInDays, the placeGym
- * rules), cardio on the days left (all of them when none are), suggested for a run, ride, swim or row, each at the
- * cardio plan's starting easy minutes, with the run answer given inline, else your own week of set sessions.
- * Everything else as unanswered (no stretch step).
- */
-/** The most workouts a week a split offers for the experience (as suggested() picks it): 3 for a new lifter (Full
- *  body 3 above three days), 6 otherwise. "Workouts a week, at most" goes no higher. */
+/** The most weight training sessions a week a split offers for the experience (as suggested() picks it): 3 for a new
+ *  lifter (Full body 3 above three days), 6 otherwise. The stepper goes no higher. */
 export function quickMax(d: Pick<ExDraft, 'level'>): number {
   const lvl = liftLevel(d.level ?? 'some', ageNow());
   let m = 1;
   for (let n = 1; n <= 6; n++) if (SPLITS[splitForDays(n, lvl)].days === n) m = n;
   return m;
 }
-/** What chooses the slim Your week's split: the days, "at most", where and the experience. */
+/** What chooses Your training week's split: the sessions a week, where, the experience and the aim. */
 const splitPart = (d: ExDraft) => [d.gym ? liftsOf(d) : 0, d.place, d.level, d.aim];
 /** The draft came back from the saved plan and nothing that chooses its split has changed since. */
 const splitAsSaved = (d: ExDraft): boolean => {

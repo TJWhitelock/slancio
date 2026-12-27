@@ -339,7 +339,7 @@ export const PAGES: Record<string, string> = {
   split: 'Change programme',
   own: 'Your own split',
   cardioplan: 'Cardio plan',
-  cardiofixed: 'Fixed sessions',
+  cardiofixed: 'Set sessions',
   exhistory: 'Past workouts',
   // Social, stage 1: Friends (from You's top bar since 13 Dec), finding people, and someone's profile (FRIEND_PAGES).
   friends: 'Friends',

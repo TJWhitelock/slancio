@@ -2,6 +2,8 @@
 // or both), then Your training, Your training week, Cardio, Set sessions and a week you can swap. One function fills in
 // the answers (fillExercise); the preview, the save and Your first week all come from it. Made-up people only; the
 // clock is pinned.
+import { readFileSync } from 'node:fs';
+import type { FunctionComponent } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as F from '../../src/app/lib/flow.ts';
 import { weekPlan } from '../../src/shared/model/cardio.ts';
@@ -611,5 +613,52 @@ describe('home kit at Home (re-homed from the home-kit set-up tests)', () => {
     expect(F.saveArea('exercise', lifter({ gymTime: '', place: 'home', avail: [1, 3, 5], lifts: 3 }))).toBeNull();
     expect(exerciseOf(cfg()).plan?.split).toMatchObject({ place: 'home', kit: [] });
     expect(cfg().settings.homeKit).toEqual([]);
+  });
+});
+
+/* ---------- one name per idea (build step 10) ---------- */
+describe('one name and one range per idea (the plan’s table)', () => {
+  const read = (p: string): string =>
+    readFileSync(new URL(`../../src/${p}`, import.meta.url), 'utf8')
+      .split('\n')
+      .filter((l) => !/^\s*(\/\/|\/\*|\*)/.test(l))
+      .join('\n');
+  it('Exercise’s set-up never says "at most", "Gym workouts" or "Fixed sessions"', () => {
+    for (const f of [
+      'app/views/setup/YourWeek.tsx',
+      'app/views/setup/QuickSteps.tsx',
+      'app/views/setup/ExerciseParts.tsx',
+    ])
+      expect(read(f), f).not.toMatch(/at most|Gym workouts|Strength workouts|Fixed sessions|Gym time/);
+  });
+  it('the same names elsewhere: Set sessions, Weight training sessions a week, Days you could …', () => {
+    expect(read('app/lib/ui.ts')).toContain("cardiofixed: 'Set sessions'");
+    expect(read('app/views/train/Cardio.tsx')).toContain('<NavBar title="Set sessions" />');
+    expect(read('app/components/sheets/plan.tsx')).toContain('title="Weight training sessions a week"');
+    expect(read('app/components/sheets/goal.tsx')).toMatch(/label=\{`Days you could \$\{noun\}`\}/);
+    expect(read('app/components/sheets/cardio.tsx')).toContain("COUNT_NAME = 'Cardio sessions a week'");
+  });
+  it('at Home with Days and times, Your training week and the week say nothing of a gym', async () => {
+    const { createElement } = await import('react'),
+      { renderToStaticMarkup } = await import('react-dom/server'),
+      { SetupFlow } = (await import(
+        /* @vite-ignore */ new URL('../../src/app/views/setup/Flow.tsx', import.meta.url).pathname
+      )) as { SetupFlow: FunctionComponent<{ view: string }> };
+    await firstRun();
+    F.setPlanBy('times');
+    F.flowView();
+    for (const page of ['ex-lift-week', 'ex-preview']) {
+      F.keepDraft('exercise', lifter({ place: 'home', gymTime: '', avail: [1, 3, 5], lifts: 3 }));
+      F.goPage('exercise', page);
+      const h = renderToStaticMarkup(createElement(SetupFlow, { view: 'exercise' })).replace(/<[^>]+>/g, ' ');
+      expect(h, page).not.toMatch(/\bgym\b/i);
+    }
+  });
+});
+describe('a goal plan’s days start from the days you could train, without the gym days', () => {
+  it('Train for something offers them first', async () => {
+    const src = readFileSync(new URL('../../src/app/components/sheets/goal.tsx', import.meta.url), 'utf8');
+    expect(src).toMatch(/useState<number\[\]>\(\(\) => cur\?\.days \?\? freeTrainDays\(\)\)/);
+    expect(src).toMatch(/cfg\(\)\.settings\.trainDays \?\? \[\]\)\.filter\(\(d\) => !gym\.includes\(d\)\)/);
   });
 });

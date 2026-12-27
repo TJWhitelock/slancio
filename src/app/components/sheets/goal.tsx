@@ -39,6 +39,7 @@ import {
 import * as A from '../../lib/actions.ts';
 import { exercisePlan, longestOf, paceNow } from '../../lib/exercise.ts';
 import { cfg } from '../../lib/docs.ts';
+import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { gymDayOptions, splitWord } from '../../../shared/model/gymdays.ts';
 import { weekWords } from '../../lib/cardiowords.ts';
 import { fail } from '../../lib/ui.ts';
@@ -58,6 +59,12 @@ function weeks0(g: Goal | null): string | null {
   return (w.find((x) => x.kind === 'build') ?? w[0])?.monday ?? null;
 }
 
+/** The days you could train (set-up's "Days you could train") without the gym days: where a goal plan's sessions go
+ *  to start with. [] when they weren't given. */
+function freeTrainDays(): number[] {
+  const gym = exerciseOf(cfg()).plan?.split?.weekdays ?? [];
+  return (cfg().settings.trainDays ?? []).filter((d) => !gym.includes(d));
+}
 export function GoalSheet(): ReactNode {
   const t = today(),
     base: CardioPlan = exercisePlan().plan?.cardio ?? { ...defaultCardio(t), own: true },
@@ -85,7 +92,8 @@ export function GoalSheet(): ReactNode {
     [newer, setNewerRaw] = useState<'newer' | 'longer' | null>(
       cur ? (cur.newer ? 'newer' : 'longer') : runningFor(base.runLevel, base.runFrom, t),
     ),
-    [days, setDaysRaw] = useState<number[]>(cur?.days ?? []),
+    // Your week (27 Dec): a new plan's days start from the days you could train, without the gym days.
+    [days, setDaysRaw] = useState<number[]>(() => cur?.days ?? freeTrainDays()),
     [longDay, setLongDayRaw] = useState<number | null>(cur?.longDay ?? null),
     [taper2, setTaper2Raw] = useState<'three' | 'two'>(cur?.taper2 ? 'two' : 'three'),
     // Race plans 6a: the gym days for the plan (B3) and lining up the gym's easier weeks (D1), nothing picked. Changing
@@ -284,7 +292,7 @@ export function GoalSheet(): ReactNode {
           />
         </div>
       ) : null}
-      <DayPicker label={`Days you can ${noun}`} value={days} onChange={setDays} />
+      <DayPicker label={`Days you could ${noun}`} value={days} onChange={setDays} />
       {days.length ? (
         <div className="f">
           <span aria-hidden="true">{`Long ${noun} on`}</span>
