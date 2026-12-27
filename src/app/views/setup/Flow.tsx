@@ -73,7 +73,7 @@ export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean
       said={said}
       tries={tries}
       tried={triedOn === key}
-      next={() => tap(F.nextFrom(area, d))}
+      next={() => tap(tab ? F.tabNext(area, d) : F.nextFrom(area, d))}
       nextLabel={at === ps.length - 1 && F.fineFrom() ? 'Save' : page?.next}
       saveAndSee={F.fromLast(area) && at < ps.length - 1 ? () => tap(F.saveAndSee(area, d)) : undefined}
       saveLabel={F.fineFrom() ? 'Save' : undefined}

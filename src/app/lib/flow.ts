@@ -334,6 +334,14 @@ export function nextFrom(area: SetupArea, d: unknown): Gap | null {
   }
   return saveFrom(area, d);
 }
+/** Next on the tab (Your week D9, an area switched on later): as nextFrom; once the last page has set the area up,
+ *  "{Area} is set up" with Undo and the next area, as its card said. */
+export function tabNext(area: SetupArea, d: unknown): Gap | null {
+  const back = snapshot(['cfg']),
+    g = nextFrom(area, d);
+  if (!g && !needsSetup(area)) A.setUpToast(area, back);
+  return g;
+}
 /** A one-question page's move on, about 180 ms after the tap (components/ui.tsx OptionList): Next from the page tapped
  *  on, or undefined (nothing done) when another page shows by then (Back was pressed). */
 export function advanceFrom(area: SetupArea, at: string, d: unknown): Gap | null | undefined {

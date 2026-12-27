@@ -585,6 +585,30 @@ describe('Settings › Exercise opens the same pages (D8) and Exercise switched 
     expect(needsSetup('exercise')).toBe(false);
     expect(cfg().settings.steps).toBe(steps);
   });
+  it('on the tab, Next on the last page sets Exercise up and says so, with Undo', async () => {
+    const { setArea } = await import('../../src/app/lib/actions.ts');
+    const { needsSetup } = await import('../../src/app/lib/areas.ts');
+    const U = await import('../../src/app/lib/ui.ts');
+    await firstRun();
+    expect(F.saveArea('exercise', both())).toBeNull();
+    F.finishFlow();
+    setArea('exercise', false);
+    setArea('exercise', true);
+    // A page before the last: on to the next, nothing said.
+    const d = cyclist({ avail: [2, 4], cardioPer: 2 });
+    F.keepDraft('exercise', d);
+    F.goPage('exercise', 'ex-sets');
+    expect(F.tabNext('exercise', d)).toBeNull();
+    expect(needsSetup('exercise')).toBe(true);
+    expect(U.toastMsg).not.toMatch(/set up$/);
+    expect(F.pageOf('exercise', d)).toBe('ex-preview');
+    expect(F.tabNext('exercise', d)).toBeNull();
+    expect(needsSetup('exercise')).toBe(false);
+    // Nothing else left to set up and nothing logged yet: All set up (as a card's set-up says).
+    expect(U.toastMsg).toBe('All set up');
+    U.runUndo();
+    expect(needsSetup('exercise')).toBe(true);
+  });
 });
 
 /* ---------- re-homed from the old pages' tests (build step 9) ---------- */

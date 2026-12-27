@@ -1207,6 +1207,12 @@ export function finishSetup(area: SetupArea, a: SetupAnswers | PlannerAnswers): 
     return false;
   }
   clearFail();
+  setUpToast(area, back);
+  return true;
+}
+/** An area just set up on its tab (its card, or Exercise's own pages, Your week D9): "Exercise is set up", with Undo
+ *  (to `back`, the plan before) and the next area still to set up one tap away. */
+export function setUpToast(area: SetupArea, back: () => void): void {
   const undo = guarded(back, ['cfg']),
     // The next area still to set up, as Today's card lists them (follow-ups, 14 Dec): offered on the message, so it is
     // one tap away; you stay on the tab just set up. After the last one of a first run (nothing logged yet), all is
@@ -1223,7 +1229,6 @@ export function finishSetup(area: SetupArea, a: SetupAnswers | PlannerAnswers): 
     undefined,
     next ? { label: `Set up ${setupName(next)}`, run: () => goSetUp(next) } : undefined,
   );
-  return true;
 }
 /** Opens where an area is set up: its tab, or Plan week for Your week. */
 export const goSetUp = (area: SetupArea): void =>
