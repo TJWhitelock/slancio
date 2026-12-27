@@ -10,7 +10,6 @@ import {
   exFor,
   onPlan,
   phase,
-  planEnd,
   planShape,
   planStart,
   weekNo,
@@ -74,6 +73,9 @@ function legacyWeekText(d: string): string {
 }
 const LENGTHS = [4, 6, 7, 8, 10, 11, 12, 16, 20, 26, 30, 52];
 const STARTS = [MON, addD(MON, 3), '2027-01-01', '2026-12-31'];
+
+/** The old plan length's last day (its start's week plus the weeks), as plan.ts worked it out. */
+const planEndOf = (): string => addD(planStart(), cfg().settings.weeks * 7 - 1);
 
 describe('plans saved before Phase K: ongoing by default', () => {
   it('training and eating become ongoing, with no week count; study is ongoing without an exam', () => {
@@ -189,7 +191,7 @@ describe('plans saved before Phase K: ongoing by default', () => {
       totals: totals(MON, addD(MON, 69)),
       targets: targets(MON, addD(MON, 69)),
       phases: days.map((d) => phase(weekNo(d))),
-      span: [planStart(), planEnd()],
+      span: [planStart(), planEndOf()],
     };
   }
   it('counts and targets for past days are unchanged once the goals are stored', () => {
@@ -257,7 +259,7 @@ describe('"Keep my end date" gives exactly the old plan’s week labels and phas
         expect(t).toEqual({
           kind: 'dated',
           start: planStart(),
-          end: planEnd(),
+          end: planEndOf(),
           phases: { settleIn: shapeFor(weeks).settleIn, lighter: shapeFor(weeks).lighter },
           set: today,
         });

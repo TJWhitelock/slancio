@@ -13,7 +13,7 @@ import { allDocs, cfg, readDay } from '../../src/app/lib/docs.ts';
 import { compactHistory, withHistory } from '../../src/app/lib/history.ts';
 import { buildIcs } from '../../src/app/lib/ics.ts';
 import { taperWeek } from '../../src/app/lib/plan.ts';
-import { banked, studyOn } from '../../src/app/lib/study.ts';
+import { studyOn } from '../../src/app/lib/study.ts';
 import { placeSession } from '../../src/app/lib/studylog.ts';
 import * as P from '../../src/app/lib/studyplans.ts';
 import { examCountdown, examLine } from '../../src/app/lib/today.ts';
@@ -119,7 +119,7 @@ describe('#2 the exam readers follow the plans as days pass', () => {
       ).ok,
     ).toBe(true);
   }
-  it('after Part A, the countdown, the exam line and banked study move on to the next exam', () => {
+  it('after Part A, the countdown and the exam line move on to the next exam', () => {
     twoExams();
     expect(examLine(D(5))).toMatch(/^Part A in five days/);
     setNow(D(12));
@@ -127,7 +127,6 @@ describe('#2 the exam readers follow the plans as days pass', () => {
     expect(cfg().settings.exam).toBe(D(10));
     expect(examCountdown()).toEqual({ days: 18, name: 'Spanish', date: D(30) });
     expect(examLine(D(12))).toMatch(/^Spanish in 18 days/);
-    expect(banked(D(12)).to).toBe(D(30));
   });
   it('the study goal follows the next exam', () => {
     twoExams();

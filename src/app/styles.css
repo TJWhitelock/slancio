@@ -1,5 +1,5 @@
 
-/* Slancio. A pocket logbook: a large title on each tab, a tappable day strip, big tap rows,
+/* Slancio, for the pocket: a large title on each tab, a tappable day strip, big tap rows,
    bottom sheets for every edit, five tabs at the thumb. System fonts only, so nothing loads from other sites. */
 /* Design tokens, from the design review's "Quiet Ledger" system (section 3.2).
    Type: one scale in rem times --fs (so the phone's text size still applies); the old --t1…--t6 point at it.
@@ -784,7 +784,6 @@ p.foot{margin:var(--s5) 0 0;text-align:center;font-size:var(--t-cap);color:var(-
 .addsub{display:flex;flex-direction:column;gap:8px}
 .subjects{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 .subjects .lbl{display:flex;justify-content:space-between;gap:8px;font-size:var(--t2)}
-.banked b{font-family:var(--display)}
 
 /* Pick a programme. */
 .q{display:flex;flex-direction:column;gap:6px}

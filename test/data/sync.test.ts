@@ -1,6 +1,9 @@
 // The account sync, with storage and the server replaced by fakes in memory.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
+import { saveCardio } from '../../src/shared/model/exerciseplan.ts';
+import type { Cfg } from '../../src/shared/model/types.ts';
 
 function fakeStorage(init: Record<string, string> = {}): Storage {
   const m = new Map(Object.entries(init));
@@ -198,6 +201,52 @@ describe('what the person is told', () => {
     docs.save('cfg');
     await vi.runOnlyPendingTimersAsync();
     expect(ui.toastMsg).toMatch(/^Your plan .*replaced/);
+  });
+});
+
+describe('Plan by: a plan combined on a 409 while sending (re-review 4)', () => {
+  /** Monday's set-up study at 18:30 beside a 07:00 workout; with `run`, a run at 18:00 on Monday, set on the other
+   *  device in a cardio plan this phone doesn't have yet (so the combined plan takes it). */
+  const timed = (run: boolean): Cfg => {
+    let c = defaultCfg();
+    c.settings.setup = { todo: [], planner: true, nudge: true, planBy: 'times', studyAt: '18:30' };
+    c.settings.studyPlans = [
+      { id: 'p1', name: 'Spanish', shade: 0, target: 'daily', week: 0, days: [0, 60, 0, 0, 0, 0, 0], exams: [] },
+    ];
+    c.schedule = {
+      ...c.schedule,
+      1: [
+        { id: 'g1', s: '07:00', e: '08:00', label: 'Gym session', kind: 'gym' },
+        { id: 's1', s: '18:30', e: '19:30', label: 'Spanish', kind: 'study', m: 60, p: 'p1', by: 'setup' },
+      ],
+    };
+    if (run) {
+      const fixed = [{ id: 'c1', day: 1, act: 'run' as const, type: 'easy' as const, at: '18:00', mins: 60 }],
+        r = saveCardio(c, { ...defaultCardio(c.settings.start), own: true, perWeek: 1, fixed }, c.settings.start);
+      if (!r.ok) throw new Error(r.problem);
+      c = r.cfg;
+    }
+    return c;
+  };
+  it('places set-up study off a workout the other device added, once, and sends that', async () => {
+    const calls = fakeServer([
+      ok({ user: 'alex@example.com', docs: { cfg: { t: 100, data: timed(false) } } }),
+      ok({ error: 'changed elsewhere', doc: { t: 200, data: timed(true) } }, 409),
+      ok({ ok: true, t: 201 }),
+    ]);
+    const { sync, docs } = await load();
+    await sync.pull();
+    const study = () => (docs.cfg().schedule[1] ?? []).find((b) => b.kind === 'study');
+    expect(study()?.s).toBe('18:30');
+    // A change here: its save finds the other device's (409). This phone's plan is kept, with the other device's run.
+    docs.cfg().settings.goal = 'changed here';
+    docs.save('cfg');
+    await vi.runOnlyPendingTimersAsync();
+    expect(study()?.s).toBe('19:00');
+    await vi.runOnlyPendingTimersAsync(); // sent again
+    const sent = calls[2]?.body as { data: Cfg } | undefined;
+    expect(sent?.data.settings.goal).toBe('changed here');
+    expect(sent?.data.schedule[1]?.find((b) => b.kind === 'study')?.s).toBe('19:00');
   });
 });
 

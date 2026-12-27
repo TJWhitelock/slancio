@@ -9,6 +9,10 @@ import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 
 const SRC = fileURLToPath(new URL('../../src/', import.meta.url));
+/** Their words, identifiers and CSS class names: Advent and its doors, rewards, the Logbook and its parts (good weeks,
+ *  milestones, momentum, the study shelf, Sunday surprises), the games and their boards, and the seasons. */
+const GONE =
+  /advent|reward|logbook|logsource|milestone|good weeks|bankweeks|goodweeks|savedweeks|momentum|\bshelf\b|surprise|\bgames?\b|\bhunt\b|\bdoors?\b|\.(gboard|gcell|gresult|gpad|gstat|ggrid|rwemo|rwtitle)\b|seasonon|\bseasons\b/i;
 const files = (d: string): string[] =>
   readdirSync(d).flatMap((f) => {
     const p = join(d, f);
@@ -30,14 +34,27 @@ describe('no rewards, Advent or games', () => {
     ])
       expect(existsSync(join(SRC, f)), f).toBe(false);
   });
-  it('nothing in src names them', () => {
+  it('nothing in src names them: no words, identifiers or CSS classes of theirs, in any case', () => {
     const hits = files(SRC).flatMap((p) =>
       readFileSync(p, 'utf8')
         .split('\n')
-        .filter((l) => /[Aa]dvent|[Rr]eward|[Mm]ilestone|\b[Gg]ames?\b|good weeks|Logbook|logsource/.test(l))
+        .filter((l) => GONE.test(l))
         .map((l) => `${p.slice(SRC.length)}: ${l.trim()}`),
     );
     expect(hits).toEqual([]);
+  });
+  it('the check catches what it is for', () => {
+    for (const l of [
+      'const ADVENT_DOORS = 25;',
+      '// the logbook stamps',
+      'export function momentum(src) {',
+      '.door.locked{background:transparent}',
+      '.gboard{position:relative}',
+      'bankWeeks(gw.weeks);',
+      'cfg.rewards = {};',
+    ])
+      expect(GONE.test(l), l).toBe(true);
+    expect(GONE.test('readStamp(e[1])')).toBe(false);
   });
   it('no Advent page or address: #today/advent and a door open nothing, #more/advent the Settings hub', () => {
     expect(Object.hasOwn(PAGES, 'advent')).toBe(false);

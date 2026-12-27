@@ -142,8 +142,6 @@ export function blkText(blk: number[], s: Shape | null = goalShape()): string {
   if (!have.length) return `block ${blk.join(' and ')} (not in this plan)`;
   return `${have.length > 1 ? 'blocks' : 'block'} ${have.join(' and ')}`;
 }
-/** The last day of the plan. */
-export const planEnd = (): string => addD(planStart(), cfg().settings.weeks * 7 - 1);
 
 export const timeOf = (b: { s?: string; e?: string; txt?: string }, fallback = 'Any time'): string =>
   b.txt || (b.s || '') + (b.e ? `–${b.e}` : '') || fallback;

@@ -30,7 +30,7 @@ import { allDays, allDocs, cfg } from '../../src/app/lib/docs.ts';
 import * as dated from '../../src/app/lib/dated.ts';
 import { emit } from '../../src/app/lib/events.ts';
 import { cleanHistory, compactHistory, type DatedCfg, ledgerOf, withHistory } from '../../src/app/lib/history.ts';
-import { planEnd } from '../../src/app/lib/plan.ts';
+import { planStart } from '../../src/app/lib/plan.ts';
 import { examLine } from '../../src/app/lib/today.ts';
 import { setUi, ui } from '../../src/app/lib/ui.ts';
 import { addD, wkStart } from '../../src/shared/model/dates.ts';
@@ -63,12 +63,11 @@ import { fromBlocks, readWork, withOnce, type WorkHours } from '../../src/shared
 
 const SPAN = Number(process.env.SPAN ?? 70); // days of history
 const TODAY = addD(MON, SPAN);
-/** The first day a later change applies: after this week, the plan's end and the exam (Study's banked line counts the
- *  study due up to the exam, or the end without one, so a change before it rightly moves that total). Nothing shown
- *  may read it. */
+/** The first day a later change applies: after this week, the plan's end and the exam, so it can't rightly move
+ *  anything dated up to them. Nothing shown may read it. */
 const later = (): string => {
   const next = addD(wkStart(TODAY), 7),
-    end = addD(planEnd(), 7),
+    end = addD(planStart(), cfg().settings.weeks * 7 + 6),
     exam = cfg().settings.exam ? addD(cfg().settings.exam, 7) : next;
   // The latest of the dates (as text: Math.max does not compare dates).
   return wkStart([next, end, exam].sort()[2] ?? next);

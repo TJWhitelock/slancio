@@ -173,7 +173,7 @@ describe('the header', () => {
 });
 
 describe('the tabs', () => {
-  it('Progress and History: real tabs, each with an icon read as nothing (the Logbook went, 14 Dec)', () => {
+  it('Progress and History: real tabs, each with an icon read as nothing', () => {
     const h = html('YouTab');
     const tabs = [...h.matchAll(/<button[^>]*role="tab"[^>]*>([\s\S]*?)<\/button>/g)];
     expect(tabs.map((m) => text(m[1] ?? '').trim())).toEqual(['Progress', 'History']);

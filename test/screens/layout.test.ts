@@ -183,7 +183,7 @@ describe('L1: the screens', () => {
   });
   // The owner's navigation (11 Dec), deliberately: You is a tab (no Done; its title is the top bar's), Settings is the
   // top bar's gear, and History is its second view.
-  it('has You: the account, this week, Week review, Trends, Body, and History as a view (no Logbook, 14 Dec)', () => {
+  it('has You: the account, this week, Week review, Trends, Body, and History as a view, with no Logbook', () => {
     setUi({ tab: 'you', you: 'progress' });
     const h = html('YouTab');
     expect(h).not.toContain('>Done</button>');

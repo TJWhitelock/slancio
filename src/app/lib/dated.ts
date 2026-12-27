@@ -1153,7 +1153,7 @@ export function proteinDay(d: string): boolean {
 
 /* ----- study.ts ----- */
 /** study.ts dueOn (private there): the study due on a date, by the week's target spread over the plan in effect on
- *  each day. monthStudy and banked call it. */
+ *  each day. monthStudy calls it. */
 export function studyDueOn(d: string): number {
   const frozen = ledgerDay(cfg(), d);
   if (frozen) return frozen[9] ?? 0;

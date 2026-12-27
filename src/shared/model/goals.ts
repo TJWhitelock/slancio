@@ -541,8 +541,8 @@ export const undoGoals = (undo: Goals | null, today: string, cfg: Cfg): Goals =>
  * For someone whose length was a real choice, `oldPlan` remembers it while it still runs, and oldPlanNote() asks
  * whether to keep the end date. `migrated` is today: days before it keep the old plan's phases (trainingPhase). Store
  * the result straight away, so that date stays put. Nothing logged changes, and any area can be made dated in
- * Settings. The exam date also stays where it is (settings.exam): the taper and the study shelf read it, and Phase I
- * leaves it undated.
+ * Settings. The exam date also stays where it is (settings.exam): the taper reads it, and Phase I leaves it
+ * undated.
  */
 export function fromLegacy(cfg: Cfg, today: string): Goals {
   const s = cfg.settings,

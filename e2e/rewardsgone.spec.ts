@@ -20,6 +20,8 @@ test('in December: no Advent row, Milestones or good weeks on You, nothing in th
   await page.goto('/#today/advent');
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   await expect(page.locator('#app.v-today')).toBeVisible();
+  // Festive mode is on, as it is by default in December.
+  await expect(page.locator('html')).toHaveAttribute('data-season', 'festive');
   await expect(page.getByRole('heading', { name: 'Advent calendar' })).toHaveCount(0);
   await expect(page.locator('#app')).not.toContainText(/Advent/);
   // The bell: nothing from Slancio.

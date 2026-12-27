@@ -13,7 +13,7 @@ import {
   taperWeek,
   weekStats,
 } from '../../src/app/lib/plan.ts';
-import { banked, monthStudy } from '../../src/app/lib/study.ts';
+import { monthStudy } from '../../src/app/lib/study.ts';
 import { weekChoices } from '../../src/app/lib/week.ts';
 import type { Day } from '../../src/shared/model/types.ts';
 
@@ -30,6 +30,9 @@ function setup(days: Record<string, Day> = {}, set: (c: ReturnType<typeof defaul
   for (const [d, v] of Object.entries(days)) (months[`m-${d.slice(0, 7)}`] ??= { t: 1, data: {} }).data[d] = v;
   _setDocsForTest({ cfg: { t: 1, data: c }, body: { t: 1, data: cleanBody({}) }, ...months });
 }
+
+/** The study due in November and December together, each month's target (days off and days before the plan left out). */
+const due = (): number => monthStudy('2026-11-15').target + monthStudy('2026-12-15').target;
 
 describe('the exam fortnight', () => {
   it('is the fourteen days up to and including the exam, only with an exam and the setting on', () => {
@@ -134,11 +137,11 @@ describe('training in the fortnight', () => {
 });
 
 describe('study in the fortnight', () => {
-  it('the extra study counts towards hours banked', () => {
+  it('the extra study counts towards the study due', () => {
     setup();
-    const on = banked('2026-12-04').total;
+    const on = due();
     cfg().settings.taper = false;
-    expect(on - banked('2026-12-04').total).toBe(120); // an hour more in each of the two exam weeks
+    expect(on - due()).toBe(120); // an hour more in each of the two exam weeks
   });
 });
 
@@ -228,13 +231,13 @@ describe('more cases', () => {
     expect(taperWeek('2026-11-04')).toBe(false);
     expect(weekStats('2026-11-04').liftTarget).toBe(3);
   });
-  it('a day off before the exam takes no share: banked still gains the whole freed time', () => {
+  it('a day off before the exam takes no share: the study due still gains the whole freed time', () => {
     setup({ '2026-12-01': { off: 'Sick day' } }, (c) => {
       c.settings.exam = '2026-12-03';
     });
-    const on = banked('2026-12-03').total;
+    const on = due();
     cfg().settings.taper = false;
-    expect(on - banked('2026-12-03').total).toBe(120);
+    expect(on - due()).toBe(120);
   });
   it('no freed time (and no "a session fewer") when no session is dropped', () => {
     setup({}, (c) => {

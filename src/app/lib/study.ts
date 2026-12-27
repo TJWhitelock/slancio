@@ -3,8 +3,7 @@
 import { addD } from '../../shared/model/dates.ts';
 import type { Paper, StudyType } from '../../shared/model/studyplans.ts';
 import { allDays, cfg, readDay } from './docs.ts';
-import { examOn, studyDueOn } from './dated.ts';
-import { planEnd, planStart } from './plan.ts';
+import { studyDueOn } from './dated.ts';
 
 /** Study minutes done on a day: ticked study blocks (at the time recorded) and extra study marked done. */
 export function studyOn(d: string): number {
@@ -34,31 +33,6 @@ export function monthStudy(d: string): { done: number; target: number; from: str
     target += dueOn(x);
   }
   return { done, target: Math.round(target), from, to };
-}
-
-/**
- * Study banked up to the exam (or the old plan length's end if there is no exam): minutes done so far, minutes that were
- * due before `d`, and the minutes due in all. Days off and days before the plan don't count. The end is the exam as
- * the plan has it on `d` (I-int r4 #1), wherever the old length ended, as the length no longer ends anything (Phase K,
- * r1a #5). (Only the banked line uses it; it never says "behind".)
- */
-export function banked(d: string): { done: number; due: number; total: number; to: string } {
-  // Phase L5: the exam that matters on `d` across the study plans (L5 r1 #2), as the exam fortnight reads it.
-  const exam = examOn(d).exam,
-    from = planStart(),
-    end = planEnd(),
-    to = exam && exam >= from ? exam : end;
-  let done = 0,
-    due = 0,
-    total = 0;
-  for (let x = from; x <= to; x = addD(x, 1)) {
-    if (x <= d) done += studyOn(x);
-    if (readDay(x).off) continue;
-    const share = dueOn(x);
-    total += share;
-    if (x < d) due += share;
-  }
-  return { done, due: Math.round(due), total: Math.round(total), to };
 }
 
 /** Study minutes by subject from `from` to `to`, most first. Study without a subject is grouped as "". */

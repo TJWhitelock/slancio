@@ -1,8 +1,7 @@
 // Festive mode (owner, 15 Dec; Fable's review): a December-only look, on by default, gone by itself on 1 January.
 // Everything festive lives in this folder (this module, festive.css, Festive.tsx and the pictures). To remove it, grep
-// for "festive": the hooks are in theme.ts, appearance.tsx, Hero.tsx and main.tsx, plus setFestive in actions.ts and
-// changes/plan.ts. Keep `settings.festive` in types.ts, validate.ts and carry.ts even then, so saves from versions that
-// had it load as before. Dates are the phone's.
+// for "festive": the hooks are in theme.ts, appearance.tsx, Hero.tsx and main.tsx, setFestive in actions.ts and
+// changes/plan.ts, and `settings.festive` in types.ts, validate.ts and carry.ts. Dates are the phone's.
 import type { Settings } from '../../shared/model/types.ts';
 import { cfg } from '../lib/docs.ts';
 import { today } from '../../shared/model/dates.ts';
