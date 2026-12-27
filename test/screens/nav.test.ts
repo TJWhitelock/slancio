@@ -1,6 +1,17 @@
 // Phase B: where each address goes. The hash names the tab, Settings, or a Settings page.
 import { describe, expect, it, vi } from 'vitest';
-import { DAY_PAGES, go, hashOf, hashTitle, PAGES, pageName, parseHash, TAB_PAGES, ui } from '../../src/app/lib/ui.ts';
+import {
+  DAY_PAGES,
+  go,
+  hashOf,
+  hashTitle,
+  PAGES,
+  pageName,
+  parseHash,
+  TAB_PAGES,
+  ui,
+  YOU_PAGES,
+} from '../../src/app/lib/ui.ts';
 
 describe('addresses', () => {
   it('opens each tab from its own hash', () => {
@@ -26,16 +37,13 @@ describe('addresses', () => {
     // and a post its id (#friends/post/<id>, stage 3).
     const friends = ['friends', 'notifications', 'friend', 'friendpost'];
     for (const p of Object.keys(PAGES))
-      if (!(p in TAB_PAGES) && !(p in DAY_PAGES) && !friends.includes(p))
+      if (!(p in TAB_PAGES) && !(p in DAY_PAGES) && !friends.includes(p) && !YOU_PAGES.includes(p))
         expect(parseHash(`#more/${p}`)).toEqual({ settings: true, morePage: p });
-    expect(parseHash('#more/friends')).toMatchObject({ tab: 'feed', settings: true, morePage: 'friends' });
-    expect(parseHash('#more/notifications')).toMatchObject({ tab: 'feed', settings: true, morePage: 'notifications' });
+    // A page with an address of its own opens only from it: #more/<page> is the hub, as an unknown page is.
+    for (const p of ['friends', 'notifications', 'programme', 'recipes', 'exday', 'dietday', 'week', 'trends'])
+      expect(parseHash(`#more/${p}`), p).toEqual({ settings: true, morePage: null });
     expect(parseHash('#more/friend')).toEqual({ settings: true, morePage: null });
     expect(parseHash('#more/friendpost')).toEqual({ settings: true, morePage: null });
-    // A day page needs its day, which only its own address has (#exercise/day/2026-12-07, L1 r1): without one, its
-    // tab today (combined review, 14 Dec), never Settings.
-    for (const p of Object.keys(DAY_PAGES))
-      expect(parseHash(`#more/${p}`)).toMatchObject({ tab: DAY_PAGES[p], settings: false, morePage: null });
     expect(pageName('habits')).toBe('habits');
   });
   it('opens the Settings hub for a page it does not know, and ignores anything else', () => {
@@ -75,13 +83,9 @@ describe('Phase F: features live in their tabs', () => {
     expect(hashOf({ tab: 'gym', settings: true, morePage: 'programme' })).toBe('#exercise/programme');
     expect(hashOf({ tab: 'today', settings: true, morePage: 'recipes' })).toBe('#diet/recipes');
   });
-  it('opens a page that lives in a tab from a Settings address too, on its tab, written as the tab’s', () => {
-    expect(parseHash('#more/programme')).toEqual({ tab: 'gym', settings: true, morePage: 'programme' });
+  it('knows a page by its current name only', () => {
     for (const k of ['programme', 'habits']) expect(pageName(k), k).not.toBeNull();
     for (const k of ['mealplan', 'shopping', 'look', 'findpeople', 'diettype']) expect(pageName(k), k).toBeNull();
-    expect(hashOf({ tab: 'today', settings: false, morePage: null, ...parseHash('#more/programme') })).toBe(
-      '#exercise/programme',
-    );
   });
   it('names Back after the tab for a page that lives in one', () => {
     expect(hashTitle('#exercise/programme')).toBe('Your programme');

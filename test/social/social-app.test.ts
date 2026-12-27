@@ -90,8 +90,6 @@ describe('addresses', () => {
       '#friends/followers',
     );
     expect(hashOf({ tab: 'feed', settings: true, morePage: 'friend', friend: 'sam_p' })).toBe('#friends/p/sam_p');
-    // An old-style address of the page gets its own.
-    expect(parseHash('#more/friends')).toEqual({ ...page('friends'), friendsView: 'following' });
   });
   it('takes only a real handle from the address, and names nothing otherwise', () => {
     for (const h of [

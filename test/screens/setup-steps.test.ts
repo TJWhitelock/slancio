@@ -649,8 +649,8 @@ describe('Settings: one row per area, each opening one page with all its setting
     for (const x of ['Plan', 'Your goal']) expect(tr, x).toContain(`>${x}<`);
   });
   it('each area’s page opens at its address', () => {
-    for (const k of ['track', 'schedule', 'workouts', 'habits'])
-      expect(parseHash(`#more/${k}`)?.morePage, k).toBeTruthy();
+    for (const k of ['track', 'schedule', 'habits']) expect(parseHash(`#more/${k}`)?.morePage, k).toBeTruthy();
+    expect(parseHash('#exercise/workouts')?.morePage).toBe('workouts');
     expect(PAGES.split).toBe('Change programme');
     expect(PAGES.targets).toBeUndefined();
     expect(PAGES.goals).toBeUndefined();

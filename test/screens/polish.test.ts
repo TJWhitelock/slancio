@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PAGES, parseHash, setUi } from '../../src/app/lib/ui.ts';
+import { PAGES, setUi } from '../../src/app/lib/ui.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 import { useDocs } from '../fixtures.ts';
 
@@ -97,10 +97,6 @@ describe('charts never made up', () => {
 describe('a timed hold and the day pages', () => {
   it('the lift days (and their weights) left the tab for Your programme (14 Dec)', () => {
     expect(src('views/train/Home.tsx')).not.toContain('Your lift days');
-  });
-  it('a day page’s address without its day opens the tab, today', () => {
-    expect(parseHash('#more/exday')).toMatchObject({ tab: 'gym', settings: false, date: DAY });
-    expect(parseHash('#more/dietday')).toMatchObject({ tab: 'food', settings: false, date: DAY });
   });
 });
 

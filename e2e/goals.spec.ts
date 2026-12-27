@@ -502,7 +502,7 @@ test('workout mode has no "This hurts": "Swap this exercise" swaps it today only
   await expect(sheet(page)).toHaveCount(0);
   await expect(toast(page)).toContainText('Swapped');
   await expect(page.locator('#wex-h')).toHaveText(kept);
-  await page.goto('/#more/workouts');
+  await page.goto('/#exercise/workouts');
   await expect(app(page)).toContainText(kept);
   // Not as a name of its own (the one kept can begin with the same words).
   await expect(app(page).getByText(name, { exact: true })).toHaveCount(0);

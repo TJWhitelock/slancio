@@ -100,11 +100,11 @@ test('Settings addresses open their pages', async ({ browser, baseURL }) => {
   for (const [h, t] of [
     ['#more/track', 'What you track'],
     ['#more/schedule', 'Your week'],
-    ['#more/workouts', 'Workouts'],
+    ['#exercise/workouts', 'Workouts'],
     ['#more/habits', 'Habits'],
     ['#more/notify', 'Notification settings'],
     ['#more/appearance', 'Appearance'],
-    ['#more/programme', 'Your programme'],
+    ['#exercise/programme', 'Your programme'],
     ['#more/cardio', 'Cardio and classes'],
     ['#more/studyset', 'Plans and exams'],
     ['#more/nutrition', 'Nutrition'],
@@ -114,7 +114,7 @@ test('Settings addresses open their pages', async ({ browser, baseURL }) => {
     await page.goto(`/${h}`);
     await expect(title(page, t), h).toBeVisible();
     // Opened from an address, Back goes up to the hub; Workouts and Your programme live on Exercise (14 Dec).
-    const onExercise = h === '#more/workouts' || h === '#more/programme';
+    const onExercise = h.startsWith('#exercise/');
     await page
       .locator('#app')
       .getByRole('button', { name: onExercise ? 'Back to Exercise' : 'Back to Settings' })

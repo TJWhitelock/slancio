@@ -433,7 +433,7 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   await expect(here(page)).toHaveText('Exercise');
   await expect(app.getByRole('button', { name: /^Your programme/ })).toBeFocused();
   // Settings → Workouts no longer sends people off to pick one.
-  await page.goto('/#more/workouts');
+  await page.goto('/#exercise/workouts');
   await expect(title(page, 'Workouts')).toBeVisible();
   await expect(app.getByRole('button', { name: 'Pick a programme' })).toHaveCount(0);
   await expect(app.getByRole('radiogroup', { name: 'Workout' })).toBeVisible();
@@ -484,8 +484,8 @@ test('page keys open the pages, in their homes', async ({ browser, baseURL }) =>
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'oldroutes@example.com');
   for (const [old, now, name, back] of [
-    ['#more/programme', '#exercise/programme', 'Your programme', 'Exercise'],
-    ['#more/recipes', '#diet/recipes', 'Recipes', 'Nutrition'],
+    ['#exercise/programme', '#exercise/programme', 'Your programme', 'Exercise'],
+    ['#diet/recipes', '#diet/recipes', 'Recipes', 'Nutrition'],
     ['#more/nutrition', '#more/nutrition', 'Nutrition', 'Settings'],
     ['#more/habits', '#more/habits', 'Habits', 'Settings'],
     ['#more/data', '#more/data', 'Export and delete', 'Settings'],

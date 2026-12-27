@@ -365,8 +365,8 @@ const upTo = (p: string | null | undefined): string | undefined =>
   p && Object.hasOwn(UP_TO, p) ? UP_TO[p] : undefined;
 /**
  * Pages that belong to a tab, not to Settings: they open from that tab, their address names it (#exercise/programme), and
- * Back goes to it. They are drawn like Settings pages (full screen with a back chevron). Their keys are the old Settings
- * page keys, so #more/programme and go('more', 'programme') still open them.
+ * Back goes to it. They are drawn like Settings pages (full screen with a back chevron), and go('more', 'programme')
+ * opens them.
  */
 export const TAB_PAGES: Record<string, { tab: TabName; slug: string }> = {
   programme: { tab: 'gym', slug: 'programme' },
@@ -423,6 +423,9 @@ const TAB_SLUGS: Record<TabName, string> = {
   food: 'diet',
   you: 'you',
 };
+/** A page whose address is its own, not #more/<page>: a tab's, You's, a day's or Friends'. */
+const ownAddress = (p: string): boolean =>
+  Object.hasOwn(TAB_PAGES, p) || isYouPage(p) || !!dayPageOf(p) || isFriendPage(p);
 /** The tab an address segment names. */
 const tabNamed = (h: string): TabName | null =>
   (Object.keys(TAB_SLUGS) as TabName[]).find((t) => TAB_SLUGS[t] === h) ?? null;
@@ -507,18 +510,10 @@ export function parseHash(hash: string): Route | null {
     return dayPage && date ? { tab: 'today', settings: true, morePage: dayPage, date } : null;
   }
   if (h.startsWith('more/')) {
-    // A day page needs its day, which only its own address carries: #more/exday is the hub, as an unknown page is. So
-    // does a profile its handle. Friends and Find people open over You, as from their own addresses.
-    const n = pageName(h.slice(5)),
-      bare = dayPageOf(n);
-    // A day page with no day (#more/exday) is the tab itself, today (combined review, 14 Dec), not the Settings hub.
-    if (bare) return { tab: bare, settings: false, morePage: null, workout: false, date: today() };
-    const p = n === 'friend' || n === 'friendpost' ? null : n,
-      home = p ? TAB_PAGES[p] : undefined;
-    if (p === 'friends' || p === 'notifications')
-      return friendRoute(p === 'notifications' ? 'friends/notifications' : 'friends');
-    // An old Settings address of a page that now lives in a tab opens it there.
-    return home ? { tab: home.tab, settings: true, morePage: p } : { settings: true, morePage: p };
+    // Settings' own pages. A page with an address of its own (a tab's, You's, a day's or Friends') opens only from
+    // that address: here it is the hub, as an unknown page is.
+    const p = pageName(h.slice(5));
+    return { settings: true, morePage: p && !ownAddress(p) ? p : null };
   }
   // Plan week on a week of its own (L1 r2 #6): #today/plan/2026-12-14, its Monday (any day of it reads as its week).
   const pw = /^today\/plan\/(\d{4}-\d{2}-\d{2})$/.exec(h)?.[1];
@@ -780,11 +775,6 @@ export function closeStep(): void {
 
 /** Opens a tab, or Settings (`go('more')`) on one of its pages (`go('more', 'habits')`). */
 export function go(tab: Tab, sub: string | null = null): void {
-  if (tab === 'more' && sub === 'you') {
-    // You was a page of the layer (Phase L1); it is the You tab now.
-    ui.you = 'progress';
-    tab = 'you';
-  }
   if (tab === 'more') {
     openSettings(sub);
     return;
@@ -1221,13 +1211,6 @@ export function startHistory(): void {
   );
 }
 export const openSheet = (s: Sheet | null): void => {
-  // Phase L5: the single Study minimum went; each study plan has its own target, on Plans and exams. Its old address
-  // opens that page.
-  if (s?.k === 'setting' && s.key === 'studyMin') {
-    if (ui.sheet) setUi({ sheet: null });
-    openSettings('studyset');
-    return;
-  }
   errMsg = '';
   // A message already up would cover the sheet's first field (readiness P20): it goes, unless it has an Undo or a
   // button, which stays reachable from the open sheet (Tab and Ctrl+Z).
