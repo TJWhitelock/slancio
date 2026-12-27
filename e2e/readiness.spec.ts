@@ -56,8 +56,8 @@ test('A cardio-only plan starting with walking: no gym screens, walks named as w
   await firstRun(page, { first: 'Jo', areas: ['Exercise'], flow: 'stay' });
   await setupFlow(page, {
     answers: {
-      'ex-what': ['Cardio'],
-      'cardio-acts': ['Run'],
+      'ex-plan': ['Cardio'],
+      'ex-cardio': ['Run'],
       'cardio-run': 'I’d rather start with walking',
     },
   });
@@ -101,7 +101,7 @@ test('A gym plan made on a Wednesday counts its workouts that week (B1)', async 
     app = page.locator('#app');
   // With Your week, so the gym days are on the schedule (as the review's walk had it).
   await firstRun(page, { first: 'Lee', areas: ['Exercise', 'Your week'], flow: 'stay' });
-  await setupFlow(page, { answers: { 'ex-what': ['Gym'], 'gym-split': 'suggested' } });
+  await setupFlow(page);
   await goTab(page, 'Exercise');
   await expect(app.locator('.thisweek .row', { hasText: 'Lifts' }).locator('.val')).toHaveText('0 of 3');
   await page.screenshot({ path: 'test-results/ready-b1-exercise.png', fullPage: true });
@@ -113,7 +113,7 @@ test('A gym plan without Your week counts its workouts a week', async ({ browser
   const page = await phone(browser, baseURL, 'readyrun@example.com'),
     app = page.locator('#app');
   await firstRun(page, { first: 'Ash', areas: ['Exercise'], flow: 'stay' });
-  await setupFlow(page, { answers: { 'ex-what': ['Gym'], 'gym-split': 'suggested' } });
+  await setupFlow(page);
   await goTab(page, 'Exercise');
   await expect(app.locator('.thisweek .row', { hasText: 'Lifts' }).locator('.val')).toHaveText('0 of 3');
   await page.context().close();
@@ -148,18 +148,12 @@ test('Settings, Week review, Trends and Nutrition look right with a month of dat
   const [fg, bg] = await on.evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor]);
   expect.soft(contrast(fg ?? '', bg ?? ''), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
   await page.screenshot({ path: 'test-results/ready-r1-weighins.png', fullPage: true });
-  // R16: the sessions-a-week row has a visible label.
+  // Cardio and classes asks no sessions a week now: that is set-up's Cardio page (Your week, 27 Dec).
   await page.keyboard.press('Escape');
   await openSettings(page);
   await app.getByRole('button', { name: /^Exercise/ }).click();
   await app.getByRole('button', { name: /^Cardio and classes/ }).click();
-  await expect.soft(app.getByText('Sessions a week', { exact: true })).toBeVisible();
-  // With the usual space under the Cardio plan row's card, as between a section's parts.
-  const space = await app.getByText('Sessions a week', { exact: true }).evaluate((el) => {
-    const card = el.closest('.sgroup')?.querySelector('.list') as HTMLElement;
-    return el.getBoundingClientRect().top - card.getBoundingClientRect().bottom;
-  });
-  expect.soft(space).toBeGreaterThanOrEqual(16);
+  await expect.soft(app.getByText('Sessions a week', { exact: true })).toHaveCount(0);
   await page.screenshot({ path: 'test-results/ready-r16-cardio.png', fullPage: true });
   // R15: no "Ongoing · no end date" over "No cardio plan yet".
   await app.getByRole('button', { name: /^Cardio plan/ }).click();

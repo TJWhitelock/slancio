@@ -49,7 +49,7 @@ test('train for a half marathon: the date check, the walk-break plan, the plan p
     .getByRole('radiogroup', { name: 'How long you’ve been running' })
     .getByRole('radio', { name: '6 months or more' })
     .tap();
-  const days = s.getByRole('group', { name: 'Days you can run' });
+  const days = s.getByRole('group', { name: 'Days you could run' });
   for (const d of ['Tue', 'Thu', 'Sat']) await days.getByRole('button', { name: d }).tap();
   await s.getByRole('radiogroup', { name: 'Long run on' }).getByRole('radio', { name: 'Sat' }).tap();
   // The date check: short, so what it reaches and four choices, nothing picked.
