@@ -822,7 +822,7 @@ export function CardioPlanPage(): ReactNode {
             />
             <RowBtn
               title="Suggest a week for me"
-              meta="Sessions a week and lengths; your set-day sessions stay"
+              meta="Cardio sessions a week and lengths; your set sessions stay"
               onClick={() => save(toSuggested(p), 'The app suggests your week', true)}
             />
           </div>
@@ -995,7 +995,7 @@ export function CardioFixedPage(): ReactNode {
             disabled={p.fixed.length >= 7}
             onClick={() => openSheet({ k: 'cardioFixed', id: null })}
           >
-            Add a fixed session
+            Add a set session
           </button>
           <ExtraRows p={p} />
           <AddExtra p={p} />

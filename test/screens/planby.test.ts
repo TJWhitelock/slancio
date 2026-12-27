@@ -420,7 +420,8 @@ describe('study time', () => {
         act: 'other' as const,
         name: 'Football',
         type: 'tempo' as const,
-        days: [1],
+        // On the ride's day: never weights on a set session's day (review, 27 Dec), so the two timed ones share it.
+        days: [6],
         mins: 60,
         at: '19:00',
       };
@@ -440,8 +441,8 @@ describe('study time', () => {
     expect(F.saveArea('study', { subjects: [spanish({ days: [1, 6] })], gone: [], time: '10:00' })).toBeNull();
     expect(studyOn(6)?.s).toBe('11:00');
     expect(F.saveArea('study', { ...F.draftOf('study'), time: '18:30' })).toBeNull();
-    // Gym 18:00 then football 19:00–20:00: after both.
-    expect(studyOn(1)?.s).toBe('20:00');
+    // The ride at 10:00, then football 19:00–20:00: after the last.
+    expect(studyOn(6)?.s).toBe('20:00');
   });
   it('Just the days: study blocks hold the minutes and no time, as now', async () => {
     await start('days');

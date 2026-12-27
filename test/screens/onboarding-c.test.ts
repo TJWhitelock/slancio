@@ -132,7 +132,7 @@ describe('9: About you in two pages', () => {
     expect(s).toContain("{page === 1 ? 'About you' : 'What should Slancio plan?'}");
     expect(s).toContain("{busy ? 'Creating…' : 'Next'}");
     for (const x of [
-      'Gym workouts and cardio, placed on the days you can train',
+      'Weight training and cardio, placed on the days you could train',
       'Calories and protein from your weight aim, with recipes',
       'Study blocks and exams, fitted round your week',
     ])

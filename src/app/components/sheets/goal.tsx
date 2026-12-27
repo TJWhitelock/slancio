@@ -1,5 +1,5 @@
 // Running batch 2, #14–#16 (owner 18 Dec, recommended answers): "Train for something". What for, a date or none, your
-// longest run in the last 30 days, how long you've been running, which days you can run (never "how many") and the
+// longest run in the last 30 days, how long you've been running, which days you could run (never "how many") and the
 // long run's day; then the plan shown before it's saved, with the date check (§2.13): when it's short, what it
 // reaches and four equal choices, nothing picked; far too short, the plan isn't built for that distance and date.
 import { Fragment, type ReactNode, useState } from 'react';
@@ -163,7 +163,7 @@ export function GoalSheet(): ReactNode {
       !dated || (dated === 'date' && !date) ? 'the date' : '',
       from.trim() === '' ? `your longest ${noun}` : '',
       run && newer == null ? 'how long you’ve been running' : '',
-      !days.length ? `the days you can ${noun}` : '',
+      !days.length ? `the days you could ${noun}` : '',
       ld == null && days.length ? `the long ${noun}’s day` : '',
     ].filter(Boolean);
     if (missing.length) {

@@ -616,8 +616,9 @@ export interface ExDraft {
   avail?: number[] | null;
   /** Your week (27 Dec, D7): "Each workout lasts about", in minutes; null until picked. */
   liftMins?: Length | null;
-  /** Your week (D10): "A longer one on" Saturday (6) or Sunday (0), or None; null until picked. */
-  cardioLong?: 0 | 6 | 'none' | null;
+  /** Your week (D10): "A longer one on" Saturday (6) or Sunday (0), or None; null until picked. A swap on the preview
+   *  moves it with the session (review, 27 Dec), so it can be any day. */
+  cardioLong?: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 'none' | null;
   /** The answers `gymDays` and `cardioDays` were swapped for on the preview (daysBasis): while they still match, the
    *  days swapped are kept; once something that places the days changes, the week is laid out again. */
   daysKey?: string | null;
@@ -949,8 +950,8 @@ function savedDraft(k: SetupArea): AnyDraft {
             cardioLong: sports
               ? cardio.noLong
                 ? ('none' as const)
-                : cardio.longDay === 0 || cardio.longDay === 6
-                  ? cardio.longDay
+                : cardio.longDay != null && cardio.longDay >= 0 && cardio.longDay <= 6
+                  ? (cardio.longDay as NonNullable<ExDraft['cardioLong']>)
                   : null
               : null,
             ...(cardio.extra?.length ? { cardioExtra: structuredClone(cardio.extra) } : {}),
@@ -1138,7 +1139,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
       stretch: oneOf(o.stretch, [0, 5, 10] as const),
       ...(o.avail == null ? {} : { avail: weekdaysOf(o.avail) }),
       liftMins: oneOf(o.liftMins, LIFT_MINS),
-      cardioLong: oneOf(o.cardioLong, [0, 6, 'none'] as const),
+      cardioLong: oneOf(o.cardioLong, [0, 1, 2, 3, 4, 5, 6, 'none'] as const),
       ...(typeof o.daysKey === 'string' && o.daysKey.length <= 400 ? { daysKey: o.daysKey } : {}),
       ...(Array.isArray(o.cardioExtra)
         ? {
@@ -1338,6 +1339,8 @@ function draftLegs(d: ExDraft, k: SplitKey, n: number, own = false): boolean[] {
       level: liftLevel(tr.level, ageNow()),
       place: tr.place,
       ...(tr.equip ? { equip: tr.equip } : {}),
+      ...(tr.kit ? { kit: tr.kit } : {}),
+      ...(d.liftMins ? { length: d.liftMins } : {}),
     },
     n,
     own,
@@ -1372,6 +1375,16 @@ function quickSetGaps(d: ExDraft): Gap[] {
   const label = 'Your set sessions';
   if (d.cardioSet === 'yes' && !sessionsIn(d))
     return [{ q: 'cardio-add', label, problem: 'Add a session, or choose No.' }];
+  // Weight training needs its days besides the set sessions' (never weights on a match day).
+  const n = d.gym ? liftsOf(d) : 0;
+  if (n && quickDaysOn(d).filter((x) => !setDaysOf(d).includes(x)).length < n)
+    return [
+      {
+        q: 'cardio-add',
+        label,
+        problem: `Weight training needs ${n} days besides set sessions: add a day you could train, or fewer sessions`,
+      },
+    ];
   // Both at "+ Add a session" / "+ Add another", not the first row.
   return d.cardioMore?.includes('class') && !hasMore(d, 'class')
     ? [{ q: 'cardio-add', label, problem: ADD_YOUR.class }]
@@ -1422,8 +1435,20 @@ export function newRunnerOnly(d: ExDraft): boolean {
     sports.length === 1 && sports[0] === 'run' && !!d.cardioRun && runLevelFor(d.cardioRun, d.cardioRunFor) === 'new'
   );
 }
-/** The most cardio sessions a week (D11): 3 for a new runner who only runs, else 7. */
-export const cardioMax = (d: ExDraft): number => (newRunnerOnly(d) ? 3 : 7);
+/** The days free for cardio (review, 27 Dec): the days you could train, less set sessions' days and, with Weight
+ *  training, as many as its sessions. */
+export const freeDaysOf = (d: ExDraft): number =>
+  Math.max(0, quickDaysOn(d).filter((x) => !setDaysOf(d).includes(x)).length - (d.gym ? liftsOf(d) : 0));
+/** The most cardio sessions a week: no more than the free days (never a silent cut), and 3 for a new runner who only
+ *  runs (D11). 0 with no free day (the Cardio page says why). */
+export const cardioMax = (d: ExDraft): number => Math.min(newRunnerOnly(d) ? 3 : 7, freeDaysOf(d));
+/** The one line under the stepper when its most is the free days. */
+export function cardioCapLine(d: ExDraft): string | null {
+  const most = cardioMax(d);
+  if (most > 0 && most < (newRunnerOnly(d) ? 3 : 7) && cardioPerOf(d) >= most)
+    return `Up to ${most}: the days you could train that are free.`;
+  return newRunnerOnly(d) ? 'New runners start with up to 3 a week.' : null;
+}
 /** Cardio sessions a week (D2: set sessions not counted), before it is changed: 2. */
 export const cardioPerOf = (d: ExDraft): number => Math.max(1, Math.min(d.cardioPer ?? 2, cardioMax(d)));
 /** The sports picked under "Cardio you like", with Cardio picked. */
@@ -1465,6 +1490,8 @@ export function daysBasis(d: ExDraft): string {
     setDaysOf(d),
   ]);
 }
+/** The cardio plan's usual order for the longer session (cardio.ts PREFER.long): Saturday, Sunday, then Friday. */
+const LONG_ORDER: readonly number[] = [6, 0, 5, 3, 4, 2, 1];
 const isDays = (v: readonly number[] | null | undefined, n: number): v is number[] =>
   !!v && v.length === n && new Set(v).size === n && v.every((x) => Number.isInteger(x) && x >= 0 && x <= 6);
 /** The cardio days picked from `pool`: the long day first, then the easy days' usual order; a new runner's runs not
@@ -1498,13 +1525,7 @@ export function fillExercise(d0: ExDraft): ExDraft {
     cardioOn = sports.length > 0 || sessionsIn(d) > 0,
     swapped = !!d.daysKey && d.daysKey === daysBasis(d0),
     n = sports.length ? cardioPerOf(d) : 0,
-    long =
-      longAsked(d) &&
-      typeof d.cardioLong === 'number' &&
-      avail.includes(d.cardioLong) &&
-      !setDays.includes(d.cardioLong)
-        ? d.cardioLong
-        : null,
+    picked = longAsked(d) && typeof d.cardioLong === 'number' ? d.cardioLong : null,
     base: ExDraft = {
       ...d,
       gym,
@@ -1524,7 +1545,17 @@ export function fillExercise(d0: ExDraft): ExDraft {
       cardioDays: null,
       cardioUsual: {},
     };
+  // The longer session's day is kept clear of legs only when it can hold the long session: a day you could train,
+  // not a set session's, and no hard or long set session the day before or after (review, 27 Dec: the gym days were
+  // bent round a Sunday the cardio plan then refused, next to Saturday's match).
+  const setKeys = draftKeys(base),
+    holds = (x: number): boolean =>
+      avail.includes(x) &&
+      !setDays.includes(x) &&
+      !setKeys.some((k) => k.day === x || k.day === (x + 1) % 7 || k.day === (x + 6) % 7),
+    long = picked != null && holds(picked) ? picked : null;
   let gymDays: number[] = [];
+  let legsAt: number[] = [];
   let withSplit: ExDraft = { ...base, split: null };
   if (gym && base.lifts && d.place && d.level) {
     const lifts = base.lifts,
@@ -1542,11 +1573,13 @@ export function fillExercise(d0: ExDraft): ExDraft {
       legs = draftLegs(withSplit, sk, lifts, d.split === 'own'),
       clear = avail.filter((x) => !setDays.includes(x) && x !== long),
       free = avail.filter((x) => !setDays.includes(x)),
-      from = clear.length >= lifts ? clear : free.length >= lifts ? free : avail;
+      // Never on a set session's day: too few days besides them is a gap (daysGaps).
+      from = clear.length >= lifts ? clear : free;
     gymDays =
       swapped && isDays(d.gymDays, lifts)
         ? [...d.gymDays]
         : placeInDays(legs, from, usualGymDays({ ...withSplit, split: sk }), keys, afterHard);
+    legsAt = gymDays.length === lifts ? gymDays.filter((_, i) => legs[i]) : [];
   }
   let cardioDays: number[] | null = null;
   if (n) {
@@ -1554,9 +1587,17 @@ export function fillExercise(d0: ExDraft): ExDraft {
     else {
       const pool = avail.filter((x) => !gymDays.includes(x) && !setDays.includes(x)),
         spaced = newRunnerOnly(d),
-        // No day picked yet for the longer session (and not None): its usual day, Saturday, then Sunday, goes first.
-        lead =
-          long ?? (longAsked(d) && d.cardioLong !== 'none' ? ([6, 0].find((x) => pool.includes(x)) ?? null) : null),
+        cur = exerciseOf(cfg()).plan?.cardio,
+        // The longer session's day as the cardio plan will find it (weekPlan: the day picked, then its usual order),
+        // among the days that can hold it: no set key session next to it, no legs the day before or after.
+        okLong = (x: number): boolean =>
+          pool.includes(x) &&
+          holds(x) &&
+          !legsAt.includes(x) &&
+          !((cur?.noHardBeforeLegs ?? true) && legsAt.includes((x + 1) % 7)) &&
+          !((cur?.noHardAfterLegs ?? true) && legsAt.includes((x + 6) % 7)),
+        order = picked != null ? [picked, ...LONG_ORDER.filter((x) => x !== picked)] : LONG_ORDER,
+        lead = longAsked(d) && d.cardioLong !== 'none' ? (order.find(okLong) ?? null) : null,
         first = pickCardioDays(pool, n, lead, spaced),
         more =
           first.length < n
@@ -1575,7 +1616,8 @@ export function fillExercise(d0: ExDraft): ExDraft {
     gymDays: gym && gymDays.length === (base.lifts ?? 0) ? gymDays : null,
     cardioDays,
     ...(n ? { cardioMins: cardioMinsAsked(d) ? (d.cardioMins ?? null) : null } : {}),
-    cardioLong: longAsked(d) ? (d.cardioLong ?? null) : 'none',
+    // Nothing when it wasn't asked (one session, or the run/walk start): asked afresh once it is.
+    cardioLong: longAsked(d) ? (d.cardioLong ?? null) : null,
     liftMins: gym ? (d.liftMins ?? null) : null,
   };
 }
@@ -1589,6 +1631,9 @@ export function fillCardio(f: ExDraft, t = todayNow()): CardioPlan {
     fixed = suggestFixed(f),
     acts = f.cardioActs?.length ? [...f.cardioActs] : from.acts,
     easy = f.cardioMins ?? from.easyMins,
+    // A settings edit keeps the plan's longer length, usual lengths and long run distance unless it changes them (the
+    // longer one follows a new length).
+    keepLong = !!cur && easy === cur.easyMins,
     {
       days: _d,
       extra: _x,
@@ -1618,15 +1663,24 @@ export function fillCardio(f: ExDraft, t = todayNow()): CardioPlan {
     acts,
     perWeek: Math.min(7, Math.max(1, (f.cardioPer ?? 0) + fixed.length)),
     easyMins: easy,
-    longMins: Math.max(45, Math.floor((easy * 1.5) / 5) * 5),
+    longMins: keepLong && cur ? cur.longMins : Math.max(45, Math.floor((easy * 1.5) / 5) * 5),
+    ...(cur?.usual ? { usual: structuredClone(cur.usual) } : {}),
+    ...(cur?.longKm ? { longKm: cur.longKm } : {}),
     fixed,
     ...(days ? { days } : {}),
-    ...(f.cardioLong === 'none' || f.cardioLong == null ? { noLong: true as const } : { longDay: f.cardioLong }),
+    // None as picked; nothing when the long day wasn't asked.
+    ...(f.cardioLong === 'none'
+      ? { noLong: true as const }
+      : typeof f.cardioLong === 'number'
+        ? { longDay: f.cardioLong }
+        : {}),
     ...(f.cardioExtra?.length ? { extra: structuredClone(f.cardioExtra) } : {}),
   };
   if (acts.includes('run') && f.cardioRun) c = setRunAnswer(c, f.cardioRun, f.cardioRunFor, t);
   return c;
 }
+/** The saved split's "Each workout lasts about" (Change programme's minutes are the workouts as built for it). */
+export const splitLength = (): Length | undefined => exerciseOf(cfg()).plan?.split?.length;
 /** A ready-made split's days when it is picked on Change programme (Your week, 27 Dec: its days come from the days
  *  you could train, by set-up's rules, and change on Your week): the days it has now when it keeps as many, else
  *  placed in the days you could train; undefined to leave them to the split (none kept, or too few days). */
@@ -1658,6 +1712,61 @@ export function daysForSplit(id: SplitKey | 'own', n: number): number[] | undefi
     days = placeInDays(legs, avail, SPLITS[id].weekdays, keys, cardio?.noHardBeforeLegs ?? true);
   return days.length === n ? days : undefined;
 }
+/* ---------- the Cardio plan's count (review, 27 Dec, must-fix 1) ---------- */
+/** The days a saved cardio plan could add a session on: the days you could train, less the weight training days and
+ *  the set sessions' days. */
+function planFreeDays(p: CardioPlan): number[] {
+  const c = cfg(),
+    gym = c.settings.lifts > 0 ? (exerciseOf(c).plan?.split?.weekdays ?? []) : [],
+    sets = [
+      ...p.fixed.filter((x) => !x.any).map((x) => x.day),
+      ...(p.extra ?? []).filter((x) => x.act === 'other').flatMap((x) => x.days),
+    ];
+  return (c.settings.trainDays ?? [0, 1, 2, 3, 4, 5, 6]).filter((x) => !gym.includes(x) && !sets.includes(x));
+}
+/** A new runner who only runs (D11), on a saved plan. */
+const planNewRunner = (p: CardioPlan): boolean => {
+  const sp = p.acts.filter(isSport);
+  return sp.length === 1 && sp[0] === 'run' && (p.runLevel === 'new' || !!p.rw);
+};
+/** The most "Cardio sessions a week" on the Cardio plan: the days it can use (its own and the free days you could
+ *  train), and 3 for a new runner. */
+export function cardioCountMost(p: CardioPlan): number {
+  const cap = planNewRunner(p) ? 3 : 7;
+  if (!p.days) return Math.max(1, Math.min(cap, 7 - p.fixed.length));
+  return Math.max(1, Math.min(cap, new Set([...p.days, ...planFreeDays(p)]).size));
+}
+/** The one line under the count when its most bites. */
+export function cardioCountLine(p: CardioPlan): string | null {
+  const most = cardioCountMost(p),
+    cap = planNewRunner(p) ? 3 : 7;
+  if (p.days && most < cap) return `Up to ${most}: the days you could train that are free.`;
+  return planNewRunner(p) ? 'New runners start with up to 3 a week.' : null;
+}
+/** The plan with `n` cardio sessions a week (set sessions on top): as many days as sessions, days added from the free
+ *  days you could train as set-up adds them (the long day kept when fewer). */
+export function cardioCount(p: CardioPlan, n: number): CardioPlan {
+  const k = Math.max(1, Math.min(n, cardioCountMost(p))),
+    out: CardioPlan = { ...p, perWeek: Math.min(7, k + p.fixed.length) };
+  if (!p.days) return out;
+  let days = [...p.days];
+  const drop = [6, 2, 0, 5, 1, 3, 4];
+  while (days.length > k) {
+    const x = drop.find((y) => days.includes(y) && y !== p.longDay) ?? (days.at(-1) as number);
+    days = days.filter((y) => y !== x);
+  }
+  if (days.length < k)
+    days = [
+      ...days,
+      ...pickCardioDays(
+        planFreeDays(p).filter((x) => !days.includes(x)),
+        k - days.length,
+        null,
+        planNewRunner(p),
+      ),
+    ];
+  return { ...out, days: days.sort((a, b) => a - b) };
+}
 /** Exercise's pages (Your week, Option A). */
 export type ExPage = 'ex-plan' | 'ex-training' | 'ex-lift-week' | 'ex-cardio' | 'ex-sets' | 'ex-preview';
 /** The days you could train: none, or (with lifting) fewer than the sessions asked for (bug 3: the count is exact). */
@@ -1665,8 +1774,20 @@ function daysGaps(d: ExDraft): Gap[] {
   const days = quickDaysOn(d),
     label = 'Days you could train';
   if (!days.length) return [{ q: 'avail', label, problem: 'Choose the days you could train' }];
-  const n = d.gym ? liftsOf(d) : 0;
-  return days.length < n ? [{ q: 'avail', label, problem: `Pick at least ${n} days, or fewer sessions` }] : [];
+  const n = d.gym ? liftsOf(d) : 0,
+    sets = setDaysOf(d),
+    free = days.filter((x) => !sets.includes(x));
+  if (free.length >= n) return [];
+  // Never weights on a set session's day (the review's nit: a match day).
+  return [
+    {
+      q: 'avail',
+      label,
+      problem: sets.length
+        ? `Pick at least ${n} days besides your set sessions, or fewer sessions`
+        : `Pick at least ${n} days, or fewer sessions`,
+    },
+  ];
 }
 /** What each of Exercise's pages is missing, by the names the page shows (bugs 7 and 8). */
 export function exGaps(page: ExPage, d: ExDraft): Gap[] {
@@ -1694,6 +1815,12 @@ export function exGaps(page: ExPage, d: ExDraft): Gap[] {
       else if (d.cardioRun === '30' && !d.cardioRunFor)
         add('cardio-run-for', 'Running regularly for', 'Choose how long you’ve been running regularly');
     }
+    if (sportsOf(d).length && quickDaysOn(d).length && !freeDaysOf(d))
+      add(
+        'cardio-per',
+        'Cardio sessions a week',
+        'No free day for cardio: add a day you could train, or fewer weight training sessions',
+      );
     if (cardioMinsAsked(d) && !d.cardioMins)
       add('cardio-mins', 'Each one lasts about', 'Choose how long each cardio session lasts');
     if (longAsked(d) && d.cardioLong == null)
@@ -1779,12 +1906,25 @@ function kindsOf(f: ExDraft): Record<number, WeekKind> {
  * its name, or Rest; a line counting them ("3 weights · 2 cardio · 1 set session · 1 rest day", or "No rest day"), and
  * what a swap changed when it breaks a spacing rule, in one line each (D6).
  */
-export function previewWeek(d: ExDraft, t = todayNow()): { days: PreviewDay[]; summary: string; notes: string[] } {
+/** A filled-in Your week's workouts, legs days and cardio week (weekPlan), as the preview and the save have them. */
+function weekOfDraft(d: ExDraft, t: string) {
   const f = fillExercise(d),
     built = builtFor(f),
     legs = legsOfFill(f),
     p = planOfFill(f, t),
-    w = p ? weekPlan({ plan: p, date: t, legs, longest: longestFor(t) }) : null,
+    w = p ? weekPlan({ plan: p, date: t, legs, longest: longestFor(t) }) : null;
+  return { f, built, legs, w };
+}
+/** The longer session's name for its activity ("Long run", "Long ride"). */
+const LONG_NOUN: Record<Sport, string> = { run: 'run', cycle: 'ride', swim: 'swim', row: 'row' };
+/** Days as words: "Wednesday", "Wednesday and Thursday", "Wednesday, Thursday and Friday". */
+const daysWords = (ds: readonly number[]): string => {
+  const w = ds.map((x) => dayFull(x));
+  return w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w.at(-1)}` : (w[0] ?? '');
+};
+export function previewWeek(d: ExDraft, t = todayNow()): { days: PreviewDay[]; summary: string; notes: string[] } {
+  const { f, built, legs, w } = weekOfDraft(d, t),
+    avail = f.avail ?? [],
     kinds = kindsOf(f),
     gym = f.gymDays ?? [],
     times = timesMode();
@@ -1811,7 +1951,8 @@ export function previewWeek(d: ExDraft, t = todayNow()): { days: PreviewDay[]; s
     // A walk added as a set session shows on its days; walks never take a day (cardio.ts), so a rest day stays one.
     for (const s of (w?.sessions ?? []).filter((x) => x.day === day && x.act === 'walk' && x.fixed))
       items.push({ pill: 'Walk', cls: 's', line: times && s.at ? s.at : '' });
-    return { day, kind: kinds[day] ?? 'rest', items, swap: kinds[day] !== 'set' };
+    // A day you can't train has no Swap, and nothing is swapped onto it (the review's nit).
+    return { day, kind: kinds[day] ?? 'rest', items, swap: kinds[day] !== 'set' && avail.includes(day) };
   });
   const count = (c: PreviewItem['cls']): number =>
       days.reduce((n, x) => n + x.items.filter((y) => y.cls === c && y.pill !== 'Walk').length, 0),
@@ -1825,25 +1966,60 @@ export function previewWeek(d: ExDraft, t = todayNow()): { days: PreviewDay[]; s
     ]
       .filter(Boolean)
       .join(' · ');
-  const notes: string[] = [];
-  // The longer session kept off the day picked (D6): legs the day after, or a hard session next to it.
-  const ld = f.cardioLong;
-  if (
-    w &&
-    typeof ld === 'number' &&
-    f.cardioDays?.includes(ld) &&
-    !w.sessions.some((s) => s.day === ld && s.type === 'long')
-  ) {
-    const next = (ld + 1) % 7,
-      prev = (ld + 6) % 7,
-      by = w.sessions.find((s) => s.key && (s.day === prev || s.day === next));
-    notes.push(
-      legs.some((x) => x.day === next)
-        ? `No longer session on ${dayFull(ld)}: legs on ${dayFull(next)}.`
-        : by
-          ? `No longer session on ${dayFull(ld)}: ${sessionName(by)} on ${dayFull(by.day)}.`
-          : `No longer session on ${dayFull(ld)}.`,
-    );
+  const notes: string[] = [],
+    legsAt = legs.map((x) => x.day),
+    workoutOn = (day: number): string | null => {
+      const i = gym.indexOf(day);
+      return built.length && i >= 0 ? (built[i % built.length]?.name ?? null) : null;
+    },
+    keyOn = (day: number, fixed: boolean) =>
+      (w?.sessions ?? []).find((s) => s.day === day && s.fixed === fixed && s.key && s.act !== 'walk'),
+    // Why the longer session can't be on a day, in a few words (review, 27 Dec: the real reason, never the session
+    // that moved).
+    whyNot = (day: number): string => {
+      if (!avail.includes(day)) return `${dayFull(day)} isn’t a day you could train`;
+      const set = (w?.sessions ?? []).find((s) => s.fixed && s.day === day && s.act !== 'walk');
+      if (set) return `${sessionName(set)} on ${dayFull(day)}`;
+      const wk = workoutOn(day);
+      if (wk) return `${wk} on ${dayFull(day)}`;
+      for (const x of [(day + 6) % 7, (day + 1) % 7]) {
+        const k = keyOn(x, true);
+        if (k) return `${sessionName(k)} on ${dayFull(x)}`;
+      }
+      for (const x of [(day + 1) % 7, (day + 6) % 7])
+        if (legsAt.includes(x)) return `${workoutOn(x) ?? 'Legs'} on ${dayFull(x)}`;
+      for (const x of [(day + 6) % 7, (day + 1) % 7]) {
+        const k = keyOn(x, false);
+        if (k && k.type !== 'long') return `${sessionName(k)} on ${dayFull(x)}`;
+      }
+      return '';
+    };
+  // The longer session (D6, D10): moved off the day picked, or none at all, says so with the reason.
+  const picked = f.cardioLong,
+    sp = (f.cardioActs ?? []).filter(isSport),
+    long = (w?.sessions ?? []).find((s) => !s.fixed && s.type === 'long');
+  if (w && longAsked(d) && typeof picked === 'number' && sp.length) {
+    const name = long ? sessionName(long) : `Long ${LONG_NOUN[sp.includes('run') ? 'run' : (sp[0] as Sport)]}`,
+      why = whyNot(picked);
+    if (long && long.day !== picked) notes.push(`${name} moved to ${dayFull(long.day)}${why ? `: ${why}` : ''}.`);
+    else if (!long) notes.push(`No ${name.toLowerCase()}${why ? `: ${why}` : ''}.`);
+  }
+  // Legs on days in a row, or the day before a hard set session: only where the days leave nothing else (or a swap
+  // made it), and said (review, 27 Dec).
+  const inRow = legsAt.filter((x) => legsAt.includes((x + 1) % 7) || legsAt.includes((x + 6) % 7));
+  if (inRow.length && inRow.length < 7) {
+    const mon = (x: number): number => (x + 6) % 7,
+      starts = inRow.filter((x) => !inRow.includes((x + 6) % 7)).sort((a, b) => mon(a) - mon(b));
+    for (const s0 of starts) {
+      const run = [s0];
+      while (inRow.includes(((run.at(-1) as number) + 1) % 7) && run.length < 7)
+        run.push(((run.at(-1) as number) + 1) % 7);
+      notes.push(`Weights on ${daysWords(run)}: legs back to back.`);
+    }
+  }
+  for (const x of [...legsAt].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))) {
+    const k = keyOn((x + 1) % 7, true);
+    if (k) notes.push(`Weights on ${dayFull(x)}: legs the day before ${sessionName(k)}.`);
   }
   if (w?.r10?.length)
     notes.push(`${w.r10.length === 1 ? 'One run' : `${w.r10.length} runs`} left out: runs on days in a row.`);
@@ -1855,14 +2031,18 @@ export function swapOptions(d: ExDraft, day: number): { label: string; kind: Wee
   const f = fillExercise(d),
     kinds = kindsOf(f),
     mine = kinds[day],
+    avail = f.avail ?? [],
     dist = (a: number): number => Math.min((a - day + 7) % 7, (day - a + 7) % 7);
-  if (!mine || mine === 'set') return [];
+  // Only between days you could train (the review's nit).
+  if (!mine || mine === 'set' || !avail.includes(day)) return [];
   const out: { label: string; kind: WeekKind; with: number | null }[] = [
     { label: KIND_LABEL[mine], kind: mine, with: null },
   ];
   for (const k of ['gym', 'cardio', 'both', 'rest'] as const) {
     if (k === mine) continue;
-    const at = [1, 2, 3, 4, 5, 6, 0].filter((x) => kinds[x] === k).sort((a, b) => dist(a) - dist(b) || a - b)[0];
+    const at = [1, 2, 3, 4, 5, 6, 0]
+      .filter((x) => kinds[x] === k && avail.includes(x))
+      .sort((a, b) => dist(a) - dist(b) || a - b)[0];
     if (at != null) out.push({ label: KIND_LABEL[k], kind: k, with: at });
   }
   const order: WeekKind[] = ['gym', 'cardio', 'both', 'rest', 'set'];
@@ -1893,14 +2073,21 @@ export function toggleAct(d: ExDraft, a: Activity): ExDraft {
 /** A swap on the preview (D5): the two days exchange what they hold (lifting, cardio), so every count stays. The gym
  *  days stay in week order from where they started, as the workouts come round in turn (gymdays.ts isCyclic). */
 export function swapDays(d: ExDraft, a: number, b: number): ExDraft {
-  const f = fillExercise(d),
-    sw = (x: number): number => (x === a ? b : x === b ? a : x);
-  return {
-    ...d,
-    gymDays: f.gymDays ? inSessionOrder(f.gymDays.map(sw), f.gymDays) : null,
-    cardioDays: f.cardioDays ? f.cardioDays.map(sw) : null,
-    daysKey: daysBasis(d),
-  };
+  const { f, w } = weekOfDraft(d, todayNow()),
+    sw = (x: number): number => (x === a ? b : x === b ? a : x),
+    // The longer session goes with its day (review, 27 Dec: a swap dropped it silently): the day it is on now.
+    at = (w?.sessions ?? []).find((s) => !s.fixed && s.type === 'long')?.day,
+    moved =
+      longAsked(d) && typeof d.cardioLong === 'number' && at != null && (at === a || at === b)
+        ? (sw(at) as NonNullable<ExDraft['cardioLong']>)
+        : d.cardioLong,
+    out: ExDraft = {
+      ...d,
+      cardioLong: moved ?? null,
+      gymDays: f.gymDays ? inSessionOrder(f.gymDays.map(sw), f.gymDays) : null,
+      cardioDays: f.cardioDays ? f.cardioDays.map(sw) : null,
+    };
+  return { ...out, daysKey: daysBasis(out) };
 }
 
 /* ---------- C10: Suggest a week ---------- */
@@ -1953,6 +2140,11 @@ function saveExercise(f: ExDraft): Outcome {
         classes: 0,
       });
   if (!o.ok) return o;
+  // Weight training off: no split left behind, so no legs days are read from it (review, 27 Dec).
+  if (!gym && exerciseOf(cfg()).plan?.split) {
+    const c = exCh.clearSplit();
+    if (!c.ok) return c;
+  }
   if (f.avail) plan.setTrainDays(f.avail);
   if (f.stretch != null) A.setStretchEnd(f.stretch);
   // Home-kit plan: what there is at home, kept for Settings and "Home workout today".

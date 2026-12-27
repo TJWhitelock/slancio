@@ -27,6 +27,7 @@ import { DayChip, DayChips } from '../DayChips.tsx';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { cardioPlannedOn, exercisePlan, exercisePlanOn } from '../../lib/exercise.ts';
+import { cardioCount, cardioCountLine, cardioCountMost } from '../../lib/flow.ts';
 import { holdScreen } from '../../lib/wake.ts';
 import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
 import { isFrozen } from '../../lib/dated.ts';
@@ -1070,7 +1071,7 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
     [mins, setMins] = useState(cur?.mins != null ? String(cur.mins) : ''),
     seedKm = cur?.km != null ? String(distIn(cur.km)) : '',
     [km, setKm] = useState(seedKm);
-  if (!p) return <SheetPage title="Fixed session">Start a cardio plan first.</SheetPage>;
+  if (!p) return <SheetPage title="Set session">Start a cardio plan first.</SheetPage>;
   const save = (): void => {
     const m = optNum(mins),
       k = act === 'class' ? null : km === seedKm && cur?.km != null ? cur.km : kmFrom(unitsNow().d, optNum(km));
@@ -1091,17 +1092,17 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
     if (!r.ok) {
       fail(
         r.reason === 'day-taken'
-          ? `${dayFull(day)} already has a fixed session.`
+          ? `${dayFull(day)} already has a set session.`
           : r.reason === 'too-many'
-            ? 'Up to one fixed session a day.'
+            ? 'Up to one set session a day.'
             : 'Check the session.',
       );
       return;
     }
-    A.saveCardioPlan(r.plan, cur ? 'Fixed session saved' : 'Fixed session added');
+    A.saveCardioPlan(r.plan, cur ? 'Set session saved' : 'Set session added');
   };
   return (
-    <SheetPage title={cur ? sessionTitle(cur) : 'Add a fixed session'} save={{ l: 'Save', on: save }}>
+    <SheetPage title={cur ? sessionTitle(cur) : 'Add a set session'} save={{ l: 'Save', on: save }}>
       <div className="f">
         <span aria-hidden="true">Day</span>
         <RadioGrid
@@ -1161,7 +1162,7 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
           className="btn text bad self-start"
           onClick={() => {
             const next = removeFixed(p, cur.id);
-            if (next) A.saveCardioPlan(next, 'Fixed session removed', true);
+            if (next) A.saveCardioPlan(next, 'Set session removed', true);
             else closeSheet();
           }}
         >
@@ -1212,7 +1213,7 @@ export function CardioActsSheet(): ReactNode {
           );
         })}
       </div>
-      <small>The first one is used for the suggested sessions. Classes come from your fixed sessions.</small>
+      <small>The first one is used for the suggested sessions. Classes come from your set sessions.</small>
     </SheetPage>
   );
 }
@@ -1226,11 +1227,16 @@ export function CardioCountSheet(): ReactNode {
     fixed = p?.fixed.length ?? 0,
     [n, setN] = useState(Math.max(1, (p?.perWeek ?? 3) - fixed));
   if (!p) return <SheetPage title={COUNT_NAME}>Start a cardio plan first.</SheetPage>;
-  const most = Math.max(1, 7 - fixed);
+  // As many days as sessions, from the days you could train (review, 27 Dec): never more than there are.
+  const most = cardioCountMost(p),
+    line = cardioCountLine(p);
   return (
     <SheetPage
       title={COUNT_NAME}
-      save={{ l: 'Save', on: () => A.saveCardioPlan({ ...p, perWeek: n + fixed }, `${COUNT_NAME}: ${n}`) }}
+      save={{
+        l: 'Save',
+        on: () => A.saveCardioPlan(cardioCount(p, Math.min(n, most)), `${COUNT_NAME}: ${Math.min(n, most)}`),
+      }}
     >
       <RadioGrid
         label={COUNT_NAME}
@@ -1238,6 +1244,7 @@ export function CardioCountSheet(): ReactNode {
         value={Math.min(n, most)}
         onPick={setN}
       />
+      {line ? <small>{line}</small> : null}
       {fixed ? <small>{`Your ${fixed} set ${fixed === 1 ? 'session comes' : 'sessions come'} on top.`}</small> : null}
     </SheetPage>
   );

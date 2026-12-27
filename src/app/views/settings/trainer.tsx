@@ -228,7 +228,7 @@ export function SplitChoice({
   chosen?: SplitId | null;
   own?: boolean;
 }): ReactNode {
-  const r = recommend(a, ageNow()),
+  const r = recommend(a, ageNow(), exerciseOf(cfg()).plan?.split?.length),
     by = (id: SplitId) => r.cards.find((c) => c.id === id),
     best = by(r.pick),
     alts = r.alts.map(by).filter((c): c is SplitCard => !!c),

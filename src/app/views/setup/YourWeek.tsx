@@ -227,15 +227,18 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
       {acts.includes('run') ? <QuickRun d={d} set={set} /> : null}
       {sports ? (
         <>
-          <Stepper
-            label="Cardio sessions a week"
-            value={F.cardioPerOf(d)}
-            step={1}
-            min={1}
-            max={F.cardioMax(d)}
-            onChange={(n) => set({ ...d, cardioPer: n })}
-          />
-          {F.newRunnerOnly(d) ? <small className="fhint">New runners start with up to 3 a week.</small> : null}
+          <div data-q="cardio-per">
+            <Stepper
+              label="Cardio sessions a week"
+              value={F.cardioPerOf(d)}
+              step={1}
+              min={1}
+              // No more than the free days (review, 27 Dec): the line says so when it bites.
+              max={Math.max(1, F.cardioMax(d))}
+              onChange={(n) => set({ ...d, cardioPer: n })}
+            />
+          </div>
+          {F.cardioCapLine(d) ? <small className="fhint">{F.cardioCapLine(d)}</small> : null}
         </>
       ) : null}
       {F.cardioMinsAsked(d) ? (
@@ -255,6 +258,10 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
             { v: 'none' as const, l: 'None' },
             { v: 6 as const, l: 'Sat' },
             { v: 0 as const, l: 'Sun' },
+            // A swap on Your week moved it to another day: that day shows too.
+            ...(typeof d.cardioLong === 'number' && d.cardioLong !== 6 && d.cardioLong !== 0
+              ? [{ v: d.cardioLong, l: DN[d.cardioLong] ?? '' }]
+              : []),
           ]}
           value={d.cardioLong ?? null}
           onPick={(v) => set({ ...d, cardioLong: v })}

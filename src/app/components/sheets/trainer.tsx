@@ -8,7 +8,7 @@ import * as A from '../../lib/actions.ts';
 import { goals } from '../../lib/coaching.ts';
 import { cfg } from '../../lib/docs.ts';
 import { effective } from '../../lib/goals.ts';
-import { daysForSplit } from '../../lib/flow.ts';
+import { daysForSplit, splitLength } from '../../lib/flow.ts';
 import { choose, type Answers, type SplitId } from '../../lib/trainer.ts';
 import { PlanLength } from '../PlanLength.tsx';
 import { SheetPage } from './frame.tsx';
@@ -18,7 +18,7 @@ export function SplitSheet({ id, a }: { id: SplitId; a: Answers }): ReactNode {
   const t = today(),
     cur = effective(goals().training, t),
     keep = cur.kind === 'dated' ? cur.end : '',
-    ch = choose(a, id),
+    ch = choose(a, id, splitLength()),
     c = ch.card,
     [weeks, setWeeks] = useState(keep ? -1 : 0);
   const use = (): void => {

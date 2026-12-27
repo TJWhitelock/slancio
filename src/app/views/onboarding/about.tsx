@@ -29,7 +29,7 @@ const AREAS: { k: Exclude<SetupArea, 'planner'>; name: string; line: string; cls
   {
     k: 'exercise',
     name: 'Exercise',
-    line: 'Gym workouts and cardio, placed on the days you can train',
+    line: 'Weight training and cardio, placed on the days you could train',
     cls: 's-train',
   },
   { k: 'diet', name: 'Nutrition', line: 'Calories and protein from your weight aim, with recipes', cls: 's-eat' },

@@ -499,10 +499,15 @@ export function recommend(answers: Answers, age?: number | null, length?: Length
 
 /** Choosing a split. Any split may be chosen; one that isn't the recommendation comes with an honest note saying how
  *  it differs, in kind words. */
-export function choose(answers: Answers, id: SplitId): { card: SplitCard; recommended: boolean; note: string | null } {
+export function choose(
+  answers: Answers,
+  id: SplitId,
+  /** The split's saved length (Your week, D7): the card's minutes as the workouts are built. */
+  length?: Length,
+): { card: SplitCard; recommended: boolean; note: string | null } {
   const a = cleanAnswers(answers),
     r = recommend(a),
-    c = card(id, a);
+    c = card(id, a, length ? { length } : {});
   if (id === r.pick) return { card: c, recommended: true, note: null };
   const name = spoken(nameOf(id)),
     days = id === 'own' ? null : PREBUILT[id].days,

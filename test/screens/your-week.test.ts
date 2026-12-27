@@ -80,9 +80,17 @@ describe('Weight training sessions a week: exactly as many as asked (bug 3)', ()
 });
 
 describe('cardio goes on the days left, as many as asked (bugs 4 and 5)', () => {
-  it('3 weights and 3 cardio on all seven days: Saturday is a cardio day, and exactly one rest day', () => {
+  it('3 weights and 3 cardio on all seven days, the longer one on Saturday: Saturday is a cardio day, and one rest day', () => {
     const f = F.fillExercise(
-      lifter({ avail: ALL, lifts: 3, cardio: 'yes', cardioActs: ['cycle'], cardioPer: 3, cardioMins: 30 }),
+      lifter({
+        avail: ALL,
+        lifts: 3,
+        cardio: 'yes',
+        cardioActs: ['cycle'],
+        cardioPer: 3,
+        cardioMins: 30,
+        cardioLong: 6,
+      }),
     );
     const gym = f.gymDays ?? [],
       cardio = f.cardioDays ?? [];
@@ -92,11 +100,18 @@ describe('cardio goes on the days left, as many as asked (bugs 4 and 5)', () => 
     expect(ALL.filter((d) => !gym.includes(d) && !cardio.includes(d))).toHaveLength(1);
     expect(cardio).toContain(6);
   });
-  it('more cardio than free days: the rest share gym days, never a silent cut', () => {
-    const f = F.fillExercise(
-      lifter({ avail: [1, 2, 3, 4], lifts: 3, cardio: 'yes', cardioActs: ['cycle'], cardioPer: 2, cardioMins: 30 }),
-    );
-    expect(f.cardioDays).toHaveLength(2);
+  it('more cardio than free days: no more than the free days, never a silent cut (review, 27 Dec)', () => {
+    const d = lifter({
+        avail: [1, 2, 3, 4],
+        lifts: 3,
+        cardio: 'yes',
+        cardioActs: ['cycle'],
+        cardioPer: 2,
+        cardioMins: 30,
+      }),
+      f = F.fillExercise(d);
+    expect([F.cardioMax(d), f.cardioPer]).toEqual([1, 1]);
+    expect(f.cardioDays).toHaveLength(1);
   });
   it('cardio only: the cardio days come from the days you could train', () => {
     const f = F.fillExercise(cyclist({ avail: [2, 4, 6], cardioPer: 2 }));
@@ -152,16 +167,32 @@ describe('the longer session (D10)', () => {
 
 describe('new runners (D11): up to 3 cardio sessions when Run is all they do', () => {
   it('run only and new: at most 3', () => {
-    expect(F.cardioMax({ ...F.exDraft(), cardio: 'yes', cardioActs: ['run'], cardioRun: '5' })).toBe(3);
+    expect(F.cardioMax({ ...F.exDraft(), avail: ALL, cardio: 'yes', cardioActs: ['run'], cardioRun: '5' })).toBe(3);
     expect(
-      F.cardioMax({ ...F.exDraft(), cardio: 'yes', cardioActs: ['run'], cardioRun: '30', cardioRunFor: 'lt3' }),
+      F.cardioMax({
+        ...F.exDraft(),
+        avail: ALL,
+        cardio: 'yes',
+        cardioActs: ['run'],
+        cardioRun: '30',
+        cardioRunFor: 'lt3',
+      }),
     ).toBe(3);
   });
   it('a runner with some running, or run with another cardio: up to 7', () => {
     expect(
-      F.cardioMax({ ...F.exDraft(), cardio: 'yes', cardioActs: ['run'], cardioRun: '30', cardioRunFor: '1y' }),
+      F.cardioMax({
+        ...F.exDraft(),
+        avail: ALL,
+        cardio: 'yes',
+        cardioActs: ['run'],
+        cardioRun: '30',
+        cardioRunFor: '1y',
+      }),
     ).toBe(7);
-    expect(F.cardioMax({ ...F.exDraft(), cardio: 'yes', cardioActs: ['run', 'cycle'], cardioRun: '5' })).toBe(7);
+    expect(
+      F.cardioMax({ ...F.exDraft(), avail: ALL, cardio: 'yes', cardioActs: ['run', 'cycle'], cardioRun: '5' }),
+    ).toBe(7);
   });
   it('a count above it comes down to it', () => {
     const f = F.fillExercise({
@@ -325,7 +356,7 @@ describe('what each page is missing, by the names on the page (bugs 7 and 8)', (
     expect(g.map((x) => [x.label, x.problem])).toEqual([['Workout time', 'Choose your workout time']]);
   });
   it('Cardio: what you like, the run question, the length and the long day', () => {
-    const d: F.ExDraft = { ...F.exDraft(), gym: true, cardio: 'yes' };
+    const d: F.ExDraft = { ...F.exDraft(), gym: true, cardio: 'yes', avail: ALL };
     expect(gaps('ex-cardio', d).map((g) => g.problem)).toEqual(['Choose at least one kind of cardio']);
     expect(gaps('ex-cardio', { ...d, cardioActs: ['run'] }).map((g) => g.problem)).toEqual([
       'Choose how long you can run without stopping',
@@ -547,14 +578,16 @@ describe('Your week, the preview: what each day holds, from the plan as it will 
       expect(w.days.find((x) => x.day === o.with)?.kind).toBe(o.label === 'Cardio' ? 'cardio' : 'rest');
   });
   it('a swap that breaks a spacing rule is allowed and said in one line (D6)', () => {
-    // The long session on Sunday, then lifting swapped onto Monday whatever the legs: the line says what changed.
+    // The long session on Sunday, then lifting swapped onto Monday whatever the legs: the line says what changed,
+    // with the real reason (review, 27 Dec).
     const d = both({ cardioPer: 2, cardioLong: 0 }),
       f = F.fillExercise(d);
     expect(f.gymDays).not.toContain(1);
-    expect(F.previewWeek(d, '2026-12-28').notes).toEqual([]);
     const from = (f.gymDays ?? [])[0] as number,
       w = F.previewWeek(F.swapDays(d, from, 1), '2026-12-28');
-    expect(w.notes).toEqual(['No longer session on Sunday: legs on Monday.']);
+    expect(w.notes.some((n) => /^(Long ride moved to \w+day|No long ride): Full body \w on Monday\.$/.test(n))).toBe(
+      true,
+    );
     const s = F.previewWeek(
       {
         ...F.exDraft(),
@@ -575,7 +608,10 @@ describe('the longer session with Run on the run/walk start', () => {
   it('is not asked: the long one would be a run, and the ladder has none', () => {
     const d: F.ExDraft = { ...F.exDraft(), gym: true, cardio: 'yes', cardioActs: ['run', 'cycle'], cardioRun: '20' };
     expect([F.cardioMinsAsked(d), F.longAsked(d)]).toEqual([true, false]);
-    expect(F.fillCardio(F.fillExercise({ ...d, cardioMins: 30, avail: ALL }), '2026-12-28').noLong).toBe(true);
+    // Nothing stored for it (review, 27 Dec), and the plan has no long session.
+    const p = F.fillCardio(F.fillExercise({ ...d, cardioMins: 30, avail: ALL }), '2026-12-28');
+    expect([p.noLong ?? null, p.longDay ?? null]).toEqual([null, null]);
+    expect(weekPlan({ plan: p, date: '2026-12-28' }).sessions.filter((s) => s.type === 'long')).toEqual([]);
   });
 });
 

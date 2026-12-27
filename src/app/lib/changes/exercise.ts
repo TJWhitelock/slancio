@@ -14,6 +14,7 @@ import { clone, today } from '../../../shared/model/dates.ts';
 import {
   exerciseOf,
   chooseSplit as choose,
+  clearSplit as clearSplitPure,
   type PlanChange,
   saveCardio as saveCardioPure,
   saveOwn as saveOwnPure,
@@ -43,6 +44,8 @@ function put(f: () => PlanChange, t: string): Outcome {
   putPlan(r.cfg);
   return done;
 }
+/** No gym split from today (Your week: Weight training turned off), so no legs days are read from one. */
+export const clearSplit = (t = today()): Outcome => put(() => clearSplitPure(cfg(), t), t);
 /** Uses a gym split from today: its workouts go into the plan (exercises leaving keep their history). */
 export const chooseSplit = (spec: SplitSpec, t = today()): Outcome => put(() => choose(cfg(), spec, t), t);
 /** What there is at home, and the heaviest dumbbell (home-kit plan): the one source set-up, Settings and "Home workout

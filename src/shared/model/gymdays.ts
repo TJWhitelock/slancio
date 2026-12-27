@@ -251,6 +251,9 @@ interface Judged {
   days: number[];
   legs: number[];
   hard: boolean;
+  /** How badly the hard rules break, for choosing among layouts that all break them (review, 27 Dec): each legs day
+   *  on or the day before a key day counts 3, each the day after one (the setting) 2. */
+  hardN: number;
   soft: number[];
   adj: number;
 }
@@ -266,8 +269,15 @@ function judge(legs: readonly boolean[], days: readonly number[], keys: readonly
         (afterHard && keys.some((k) => k.day === (d + 6) % 7)),
     ),
     soft = l.filter((d) => keys.some((k) => k.long && k.day === (d + 6) % 7)),
-    adj = l.filter((d) => l.includes((d + 1) % 7)).length;
-  return { days: [...days], legs: l, hard, soft, adj };
+    adj = l.filter((d) => l.includes((d + 1) % 7)).length,
+    hardN = l.reduce(
+      (n, d) =>
+        n +
+        (keys.some((k) => k.day === d || k.day === (d + 1) % 7) ? 3 : 0) +
+        (afterHard && keys.some((k) => k.day === (d + 6) % 7) ? 2 : 0),
+      0,
+    );
+  return { days: [...days], legs: l, hard, hardN, soft, adj };
 }
 const rotations = (days: readonly number[]): number[][] => days.map((_, k) => [...days.slice(k), ...days.slice(0, k)]);
 const clean = (j: Judged): boolean => !j.hard && !j.soft.length && !j.adj;
@@ -385,7 +395,7 @@ export function placeInDays(
           inRow = r.filter((d) => r.includes((d + 1) % 7)).length,
           kept = r.filter((d) => usual.includes(d)).length,
           cost =
-            (j.hard ? 1e6 : 0) +
+            j.hardN * 1e6 +
             j.soft.length * 1e4 +
             j.adj * 1e3 +
             (r.length - kept) * 100 +
