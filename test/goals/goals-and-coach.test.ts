@@ -283,4 +283,20 @@ describe('goals belong to this account’s days: sync keeps them', () => {
     // This phone's ongoing training from today; the other device's block, set today, covered no day before it.
     expect(out.training).toMatchObject({ kind: 'ongoing', was: { start: wkStart(TODAY) } });
   });
+  it('sync: a phone whose plan was reset (no goals) takes the other phone’s dated goal, never drops it', () => {
+    // Phone B sets a 12-week block; phone A's plan was reset in Settings (cleanCfg(defaultCfg()): no goals) and then
+    // changed offline, so its save is refused and merged with B's.
+    useDocs({}, (c) => {
+      c.goals = ongoing();
+    });
+    expect(setTrainingWeeks(12).ok).toBe(true);
+    const theirs = clone(cfg()),
+      reset = cleanCfg(defaultCfg());
+    reset.settings.kcal = 1900;
+    expect(reset.goals).toBeUndefined();
+    const out = mergePlan(reset, theirs, TODAY);
+    expect(out.goals).toEqual(theirs.goals);
+    expect((out.goals as Goals).training.kind).toBe('dated');
+    expect(out.settings.kcal).toBe(1900);
+  });
 });

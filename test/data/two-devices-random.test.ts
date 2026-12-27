@@ -27,6 +27,7 @@ type Op =
   | { t: 'weight'; dev: number; id: number; w: number }
   | { t: 'undo'; dev: number }
   | { t: 'notNow'; dev: number; card: number; sig: number }
+  | { t: 'nogoals'; dev: number }
   | { t: 'merge'; dev: number };
 const dev = fc.integer({ min: 0, max: 1 });
 const op: fc.Arbitrary<Op> = fc.oneof(
@@ -53,6 +54,7 @@ const op: fc.Arbitrary<Op> = fc.oneof(
     card: fc.integer({ min: 0, max: CARDS.length - 1 }),
     sig: fc.integer({ min: 0, max: 2 }),
   }),
+  fc.record({ t: fc.constant('nogoals' as const), dev }),
   fc.record({ t: fc.constant('merge' as const), dev }),
 );
 
@@ -85,7 +87,8 @@ const heldAs = (s: CoachStore, key: string): string => {
   return stable(s.next[x] ?? 'none');
 };
 function goalChange(c: Cfg, o: Extract<Op, { t: 'goal' }>, today: string): void {
-  const g = c.goals as G.Goals,
+  // With no goals stored (a plan reset in Settings), a change starts from a new plan's, as the app's changeGoals does.
+  const g = G.loadGoals(c.goals).goals,
     area = o.area ? 'study' : 'training',
     start = addD(today, o.a);
   const r = [
@@ -142,8 +145,12 @@ function run(ops: Op[]): void {
       cy = loadCoach(y.cfg.coach);
     if (cx && cy) expect(stable(mergeCoach(cx, cy))).toBe(stable(mergeCoach(cy, cx)));
     const out = mergePlan(x.cfg, y.cfg, today());
-    // The days gone by read as on the other device's copy.
-    expect(past(out.goals as G.Goals, today())).toEqual(past(y.cfg.goals as G.Goals, today()));
+    // Goals stored on either side are never dropped. The days gone by read as on the other device's copy when it has
+    // goals stored, else as on this phone's.
+    if (x.cfg.goals !== undefined || y.cfg.goals !== undefined) expect(out.goals).toBeDefined();
+    const truth = y.cfg.goals !== undefined ? y.cfg.goals : x.cfg.goals;
+    if (truth !== undefined)
+      expect(past(out.goals as G.Goals, today())).toEqual(past(G.loadGoals(truth).goals, today()));
     x.cfg = out;
     for (const e of y.knows) x.knows.add(e);
     holdsLatest(storeOf(x.cfg), x.knows);
@@ -157,7 +164,8 @@ function run(ops: Op[]): void {
     }
     const x = devs[o.dev] as Device,
       y = devs[1 - o.dev] as Device;
-    if (o.t === 'goal') goalChange(x.cfg, o, today());
+    if (o.t === 'nogoals') delete x.cfg.goals;
+    else if (o.t === 'goal') goalChange(x.cfg, o, today());
     else if (o.t === 'lighter') {
       const m = MONDAYS[o.m] as string;
       coachChange(x, `lighter|${m}`, (s) => {

@@ -68,7 +68,9 @@ function mergeStudyExtras(mine: Cfg['settings'], theirs: Cfg['settings']): Cfg['
 export function mergePlan(mine: Cfg, theirs: Cfg, today: string): Cfg {
   const next = JSON.parse(JSON.stringify(mine)) as DatedCfg;
   delete next.history;
-  // A copy whose coach has stored nothing yet takes the other device's store.
+  // A copy with no goals stored (a plan reset in Settings) takes the other device's, and a copy whose coach has stored
+  // nothing yet takes the other device's store.
+  if (next.goals === undefined && theirs.goals !== undefined) next.goals = JSON.parse(JSON.stringify(theirs.goals));
   if (next.coach === undefined && theirs.coach !== undefined) next.coach = JSON.parse(JSON.stringify(theirs.coach));
   // With goals on both, the other device's are the truth for the past and this phone's choice applies from today; the
   // coach's stores are combined (r1b #2). When the other device's goals or coach's store are another version (a newer
