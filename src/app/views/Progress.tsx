@@ -9,7 +9,6 @@ import { cap, classLabel, weeklyAvg } from '../lib/plan.ts';
 import { GOOD_WEEK, planOn, trackingOn, weekScore } from '../lib/dated.ts';
 import { hasGymPlan } from '../lib/areas.ts';
 import { body, cfg, frozenDay, readDay } from '../lib/docs.ts';
-import { savedWeeks } from '../lib/rewards.ts';
 import { go, isOpen, openSheet, setUi, toggleOpen, ui } from '../lib/ui.ts';
 import { hasAnyData, liftTrends, rolling7, sinceFirst, summary, weeklyTrend } from '../lib/progress.ts';
 import {
@@ -198,9 +197,7 @@ function Stats(): ReactNode {
       const sc = weekScore(w, t);
       return sc ? [{ w, pct: sc.pct, good: sc.good }] : [];
     }),
-    // Banked good weeks stay counted, as on the Logbook (score review #3).
-    kept = new Set(savedWeeks() ?? []),
-    goodN = scores.filter((x) => (x.good || kept.has(x.w)) && addD(x.w, 6) < t).length,
+    goodN = scores.filter((x) => x.good && addD(x.w, 6) < t).length,
     pastN = scores.filter((x) => addD(x.w, 6) < t).length,
     summ = summary(from, t, r7);
   const { all } = measureSeries();
@@ -277,7 +274,6 @@ function Stats(): ReactNode {
         </small>
       </p>
       <NumberTiles tiles={tiles} label="This period" />
-      {/* Phase J slot: the logbook (good weeks, momentum, stamps) goes here, under the figures. */}
       {on.weight ? (
         <Sec id="wt-h" title="Weight trend" cnt={wch} action={<LogBody />}>
           {r7.length ? (

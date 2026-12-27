@@ -83,7 +83,6 @@ import {
 } from './plan.ts';
 import { studyOn } from './study.ts';
 import type { Item } from './today.ts';
-import { GOOD_WEEK } from '../../shared/model/rewards.ts';
 import { isWorkBlock, readWork, workBlocks } from '../../shared/model/work.ts';
 import { DEFAULT_WINDOWS, mealKey, placeMeals, windowsFor } from './mealtimes.ts';
 import { placeDay } from './planner.ts';
@@ -656,7 +655,8 @@ function frozenScore(v: number): { good: boolean; score?: number | null } {
 }
 /** What the ledger keeps for a week's score (see frozenScore). */
 export const scoreCell = (pct: number | null): number => (pct === null ? 99 : 100 + Math.round(pct * 100));
-export { GOOD_WEEK } from '../../shared/model/rewards.ts';
+/** A good week: its score (the average of each weekly target's share done) at or above this (the owner, 14 Dec). */
+export const GOOD_WEEK = 0.75;
 /** A score as a whole percentage: "78%". */
 export const pctText = (v: number): string => `${Math.round(v * 100)}%`;
 export interface WeekScore {
@@ -709,19 +709,6 @@ function firstWeek(ws: string, parts: Target[]): Target[] {
           ? Math.max(5, Math.round((x.of * share) / 5) * 5)
           : Math.max(1, Math.round(x.of * share)),
   }));
-}
-/** Whether a week was good, for the Logbook and the ledger: its score at or above GOOD_WEEK, counting days up to `now`. */
-export function goodWeek(d: string, now: string = today()): boolean {
-  return weekScore(d, now)?.good ?? false;
-}
-/** The day a week became good: the first day up to `now` whose score, counting the days up to it, reached GOOD_WEEK;
- *  null when it isn't good by `now` (score review #2: the Good week stamp keeps its date). */
-export function goodFrom(d: string, now: string = today()): string | null {
-  const ws = wkStart(d),
-    end = earlier(addD(ws, 6), now);
-  if (!goodWeek(ws, end)) return null;
-  for (let x = ws; x < end; x = addD(x, 1)) if (goodWeek(ws, x)) return x;
-  return end;
 }
 /** plan.ts sessionMinutes, now for a date: the average gym block in the plan in effect that week. */
 export function sessionMinutes(d: string = today()): number {

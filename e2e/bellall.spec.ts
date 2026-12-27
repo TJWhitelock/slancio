@@ -1,8 +1,8 @@
-// The bell on every tab (owner, 16 Dec; reminders phase 2): one list of Friends, reminders already sent (2 days) and
-// notices from Slancio (the Advent door, which left Today). The dot only for something a person did. Made-up data.
+// The bell on every tab (owner, 16 Dec; reminders phase 2): one list of Friends and reminders already sent (2 days).
+// The dot only for something a person did. Made-up data.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { backAgain, goTab } from './shell.ts';
+import { goTab } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string, at: Date, width = 390): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width, height: 844 } });
@@ -21,7 +21,6 @@ test('the bell is on Home only, the last button; it lists reminders sent with th
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  // November: no Advent door.
   const at = new Date('2026-11-18T18:10:00');
   const page = await open(browser, baseURL, 'bellall@example.com', at);
   for (const tab of ['Today', 'Feed']) {
@@ -67,26 +66,5 @@ test('the bell is on Home only, the last button; it lists reminders sent with th
   await expect(page.getByText(/Choose your username/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to Feed' }).click();
   await expect(page.getByRole('tab', { name: 'Feed', selected: true })).toBeVisible();
-  await page.context().close();
-});
-
-test('in Advent the door is in the bell, not on Today, with no dot; opened, it goes', async ({ browser, baseURL }) => {
-  if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'bellnotice@example.com', new Date('2026-12-09T12:00:00'));
-  await expect(page.locator('#app').getByRole('button', { name: /^Advent · door/ })).toHaveCount(0);
-  await expect(page.locator('#app .topbar .tbdot')).toHaveCount(0);
-  await bell(page).click();
-  const notice = page.locator('.ntlist').getByRole('button', { name: /^Advent · door 9 is ready/ });
-  await expect(notice).toContainText('From Slancio · today');
-  await notice.click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Advent calendar' })).toBeVisible();
-  await page.getByRole('button', { name: 'Door 9, ready' }).click();
-  await page.getByRole('button', { name: 'Skip the game' }).click();
-  await page.getByRole('button', { name: 'Back to the calendar' }).click();
-  // A Back straight after another is tapped until the app has gone (it ignores one tapped too soon, as a double tap).
-  await backAgain(page, 'Back to Notifications', () =>
-    expect(page).toHaveURL(/#friends\/notifications$/, { timeout: 1500 }),
-  );
-  await expect(page.locator('.ntlist').getByRole('button', { name: /^Advent · door/ })).toHaveCount(0);
   await page.context().close();
 });

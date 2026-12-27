@@ -4,7 +4,6 @@ import type { HomeKit, Level } from './library.ts';
 import type { FoodPrefs } from './foodprefs.ts';
 import type { LeaveOut } from './leaveout.ts';
 import type { Allergen, Diet, MealPrefs } from './prefs.ts';
-import type { Rewards } from './rewards.ts';
 import type { ExamPaces, Paper, StudyPlan, StudyType, Topics } from './studyplans.ts';
 import type { FoodTag } from './diet.ts';
 import type { Tint } from './tint.ts';
@@ -258,8 +257,8 @@ export interface Settings extends Record<NumSetting, number> {
   foodLeaveOut?: LeaveOut[];
   /** Festive mode (15 Dec): only read in December; absent means on (or off if Seasonal fun was switched off). */
   festive?: boolean;
-  /** "Hide numbers" (ranked list 10, 17 Dec, the habits research): hides the weekly score and its "Good week" label, the
-   *  good weeks' total, wins and milestones with a number in them, habit counts and goals, and kg totals. Absent: off. */
+  /** "Hide numbers" (ranked list 10, 17 Dec, the habits research): hides the weekly score and its "Good week" label,
+   *  wins with a number in them, habit counts and goals, and kg totals. Absent: off. */
   hideNumbers?: boolean;
   /** The effort tap after an exercise's last set (23 Dec), Settings › Exercise. Absent: off. */
   effortTap?: true;
@@ -338,9 +337,6 @@ export interface Cfg {
   coach?: unknown;
   /** Phase K: the personal trainer's answers (trainer.ts Answers), so the coach knows experience, aim and what to avoid. */
   trainer?: unknown;
-  /** Phase J: the Logbook's banked good weeks, this December's opened Advent doors, and the stamps
-   *  kept for good (rewards.ts, cleaned by cleanRewards). Absent until something is banked or opened. */
-  rewards?: Rewards;
   /** Phase L4: the exercise plan (exercise.ts ExercisePlan): the gym split chosen, "Your own" split and the cardio
    *  plan. A dated part of the plan (history.ts). Absent until one is chosen; another version is kept as it is. */
   exercise?: unknown;

@@ -1,6 +1,6 @@
 // The You tab, Strava-style (approved 12 Dec), in a real browser: the header shows "@handle · N workouts" and the
-// follower counts, which open Friends; Progress | History (the Logbook went, 14 Dec) are tabs the arrow keys move
-// between, each named in the address; History lists a workout just finished, and its row opens that day. Then each tab at 320px in dark
+// follower counts, which open Friends; Progress | History are tabs the arrow keys move between, each named in the
+// address; History lists a workout just finished, and its row opens that day. Then each tab at 320px in dark
 // with 44px targets and nothing wider than the screen. Made-up people only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';

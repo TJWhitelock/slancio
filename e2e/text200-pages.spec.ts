@@ -27,7 +27,6 @@ const PAGES: Record<string, readonly [heading: string, tab?: string]> = {
   '#you/trends': ['Trends'],
   '#you/body': ['Body log'],
   '#today/plan': ['Plan week'],
-  '#today/advent': ['Advent calendar'],
   '#exercise/programme': ['Your programme'],
   '#exercise/workouts': ['Workouts'],
   '#exercise/split': ['Change programme'],
@@ -140,7 +139,7 @@ async function wide(page: Page): Promise<{ page: number; text: string[] }> {
   });
 }
 /** The words split over two lines inside `sel` or past the screen's edge, and its buttons off the screen or under
- *  44 px. A word wider than its box's whole line on its own (e.g. "Milestones" at 280 px on a 276 px line) may break
+ *  44 px. A word wider than its box's whole line on its own (e.g. a 280 px word on a 276 px line) may break
  *  at the edge, as the CSS allows. */
 async function split(page: Page, sel: string): Promise<string[]> {
   return page.evaluate((sel) => {

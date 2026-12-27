@@ -12,7 +12,6 @@ import { cleanIdeas } from './ideas.ts';
 import { cleanCoach } from './coach.ts';
 import { cleanGoals } from './goals.ts';
 import { SPLIT_KEYS } from './splits.ts';
-import { cleanRewards } from './rewards.ts';
 import { cleanAnswers } from './trainer.ts';
 import { cleanLogs, cleanRoutes } from './cardio.ts';
 import { cleanExercise, loadExercise } from './exercise.ts';
@@ -69,7 +68,7 @@ type Obj = Record<string, unknown>;
 const BAD = new Set(['__proto__', 'constructor', 'prototype']);
 const own = (o: object, k: string): boolean => Object.hasOwn(o, k);
 const OLD_COLOURS: Record<string, Look> = { plum: 'berry', rust: 'berry', teal: 'sage', indigo: 'ocean' };
-/** The festive colour (door 24, before festive mode, 15 Dec) is Berry again, in the same theme. */
+/** The old festive colour (before festive mode, 15 Dec) is Berry again, in the same theme. */
 const OLD_LOOKS: Record<string, Look> = { festive: 'berry', festiveDark: 'night' };
 
 /** A study subject: text only, trimmed, at most 40 characters ('' if none). */
@@ -643,9 +642,6 @@ export function cleanCfg(raw: unknown): Cfg {
   if (goals) out.goals = goals;
   if (c.coach !== undefined) out.coach = cleanCoach(c.coach);
   if (c.trainer && typeof c.trainer === 'object' && !Array.isArray(c.trainer)) out.trainer = cleanAnswers(c.trainer);
-  // Phase J: banked good weeks, opened Advent doors and what is kept for good (a newer version's part is kept untouched).
-  const rewards = cleanRewards(c.rewards);
-  if (rewards) out.rewards = rewards;
   // Phase L4: the exercise plan (split, "Your own", cardio), cleaned by its own rules; another version as it is.
   const exercise = cleanExercise(c.exercise);
   if (exercise) out.exercise = exercise;

@@ -21,7 +21,7 @@ import { cleanId } from '../../shared/model/validate.ts';
 export type Tab = 'today' | 'feed' | 'study' | 'gym' | 'food' | 'you' | 'more';
 /** One of the tabs: what is on screen, or under the layer. */
 export type TabName = Exclude<Tab, 'more'>;
-/** The two views of the You tab (option C): its Progress and its Logbook. */
+/** The two views of the You tab: Progress and History (`activity`). */
 export type YouView = 'progress' | 'activity';
 /** Which bottom sheet is open, and what it is about. */
 export type Sheet =
@@ -181,16 +181,12 @@ export interface Ui {
   gymStep: number;
   /** Workout mode is open: the day's workout full screen, over Train, with no tabs (see openWorkout). */
   workout: boolean;
-  /** The Advent calendar's door whose game (then reward) is on screen, or null for the doors (J-int r1a #1). It has its
-   *  own history entry (#today/advent/9), so Back from a game or a reward goes to the doors. */
-  door: number | null;
   /** The week (its Monday) on Plan week and Week review: one setting of their own, so moving between weeks there never
    *  moves the day on Today (L1 r1). */
   week: string;
   /** The range of Exercise's lifts and Diet's food by week (L1 r1: they lost Trends' ranges when they moved). */
   areaRange: Range;
-  /** Which of You's three views is open: kept for the visit, and named in the address (#you, #you/activity,
-   *  #you/logbook). */
+  /** Which of You's two views is open: kept for the visit, and named in the address (#you, #you/history). */
   you: YouView;
   /** You's Activity: how many times "Show earlier" was pressed in this visit (8 more weeks each). */
   youMore?: number;
@@ -264,7 +260,6 @@ export const ui: Ui = {
   // Today's workout comes back at the exercise that was on screen (kept beside the workout clock).
   gymStep: stepOf(today()) ?? 0,
   workout: false,
-  door: null,
   week: wkStart(today()),
   areaRange: '3m',
   you: 'progress',
@@ -328,9 +323,8 @@ export const PAGES: Record<string, string> = {
   appearance: 'Appearance',
   units: 'Units',
   body: 'Body log',
-  advent: 'Advent calendar',
-  // Phase L1: You's pages, which took over from the Progress tab, and Plan week on Today. (You itself and its Logbook
-  // are the You tab since the owner's navigation, 11 Dec.)
+  // Phase L1: You's pages, which took over from the Progress tab, and Plan week on Today. (You itself is the You tab
+  // since the owner's navigation, 11 Dec.)
   week: 'Week review',
   trends: 'Trends',
   planweek: 'Plan week',
@@ -387,16 +381,13 @@ export const TAB_PAGES: Record<string, { tab: TabName; slug: string }> = {
   recipelist: { tab: 'food', slug: 'recipelist' },
   recipesearch: { tab: 'food', slug: 'recipesearch' },
   recipe: { tab: 'food', slug: 'recipe' },
-  // The Advent calendar opens from Today's seasonal card (and from You in December).
-  advent: { tab: 'today', slug: 'advent' },
   // Phase L1: planning the week, from Today's top bar (it was "Plan the week as" on Progress's week).
   planweek: { tab: 'today', slug: 'plan' },
 };
 /**
  * Phase L1: the pages that belong to You, not to a tab or to Settings (#you/week). They open over whichever tab is on
  * show, and Back with nothing behind goes up to the You tab. Body log was on Progress (#progress/body), opened from the
- * weight chart and Today's + button; Week review and Trends were Progress's two views. The Logbook was one too; it is
- * now the You tab's second view (#you/logbook).
+ * weight chart and Today's + button; Week review and Trends were Progress's two views.
  */
 export const YOU_PAGES: readonly string[] = ['week', 'trends', 'body'];
 const isYouPage = (p: string | null | undefined): boolean => !!p && YOU_PAGES.includes(p);
@@ -487,7 +478,6 @@ export type Route = Partial<
     | 'settings'
     | 'morePage'
     | 'workout'
-    | 'door'
     | 'date'
     | 'week'
     | 'you'
@@ -522,21 +512,16 @@ function friendRoute(h: string): Route | null {
 const youTab = (you: YouView): Route => ({ tab: 'you', settings: false, morePage: null, workout: false, you });
 export function parseHash(hash: string): Route | null {
   const h = hash.replace(/^#/, '');
-  // An Advent door's game or reward (#today/advent/9), over the calendar.
-  const door = /^today\/advent\/([1-9]|1\d|2[0-5])$/.exec(h);
-  if (door) return { tab: 'today', settings: true, morePage: 'advent', door: Number(door[1]) };
   // Home and Today are one screen now; old links to Home open Today. #body is the old link to logging the body: the
   // Body log page, on You now.
   if (h === 'home') return { tab: 'today', settings: false, morePage: null, workout: false };
   if (h === 'body') return { settings: true, morePage: 'body' };
-  // The You tab, on Progress or the Logbook; and You's pages (Phase L1). The Progress tab went: its address opens You,
-  // its week and trends their pages. #more/you and #more/logbook were You and the Logbook as Settings pages.
+  // The You tab, on Progress or History; and You's pages (Phase L1). The Progress tab went: its address opens You,
+  // its week and trends their pages. #more/you was You as a Settings page.
   if (h === 'you' || h === 'progress' || h === 'more/you') return youTab('progress');
-  if (h === 'more/logbook') return youTab('activity');
   const you = /^(?:you|progress)\/([a-z]+)$/.exec(h)?.[1];
-  // History (#you/history, 14 Dec) is the old Activity; the Logbook went, and its address opens History too
-  // (readiness P13).
-  if (you === 'history' || you === 'activity' || you === 'logbook') return youTab('activity');
+  // History (#you/history, 14 Dec) is the old Activity.
+  if (you === 'history' || you === 'activity') return youTab('activity');
   if (you) return YOU_PAGES.includes(you) ? { settings: true, morePage: you } : null;
   const tab = tabNamed(h);
   if (tab === 'you') return youTab('progress');
@@ -602,7 +587,6 @@ export function parseHash(hash: string): Route | null {
 export function hashOf(
   r: Pick<Ui, 'tab' | 'settings' | 'morePage'> & {
     workout?: boolean;
-    door?: number | null;
     date?: string;
     week?: string;
     you?: YouView;
@@ -612,7 +596,6 @@ export function hashOf(
     recipeList?: RecipeListView | null;
   },
 ): string {
-  if (r.settings && r.morePage === 'advent' && r.door) return `#today/advent/${r.door}`;
   if (r.settings && r.morePage === 'friends') return r.friendsView === 'followers' ? '#friends/followers' : '#friends';
   if (r.settings && r.morePage === 'notifications') return '#friends/notifications';
   if (r.settings && r.morePage === 'friend') return r.friend ? `#friends/p/${r.friend}` : '#friends';
@@ -629,7 +612,7 @@ export function hashOf(
   if (r.settings && isYouPage(r.morePage)) return `#you/${r.morePage}`;
   return r.settings ? (r.morePage ? `#more/${r.morePage}` : '#more') : r.workout ? '#workout' : tabHash(r.tab, r.you);
 }
-/** A tab's address: You's names its view when it is Activity or the Logbook. */
+/** A tab's address: You's names its view when it is History. */
 export const tabHash = (tab: TabName, you: YouView = ui.you): string =>
   tab === 'you' && you === 'activity' ? '#you/history' : `#${TAB_SLUGS[tab] ?? tab}`;
 /** A short name for where a hash goes, for "Back to …". */
@@ -707,7 +690,7 @@ const scrolled: Record<string, number> = {};
 /** Names the screen on show, for its remembered scroll position. */
 export const where = (): string =>
   ui.settings
-    ? `more/${ui.morePage ?? ''}${ui.door ? `/${ui.door}` : ''}${dayPageOf(ui.morePage) ? `/${ui.date}` : ''}`
+    ? `more/${ui.morePage ?? ''}${dayPageOf(ui.morePage) ? `/${ui.date}` : ''}`
     : ui.workout
       ? 'workout'
       : ui.tab;
@@ -780,9 +763,6 @@ export function focusAfter(at: string, from: string): HTMLElement | null {
   // Workout mode starts at its title (the exercise); leaving it lands on the bar that brings it back, or on Train's
   // first card (the finished workout).
   if (at === 'workout') return document.querySelector<HTMLElement>('#app h1');
-  // An Advent door starts at its own heading (the door and its game); back at the doors, the focus goes to the door
-  // that was played, as to any opener below (J-int r1a #2).
-  if (/^more\/advent\/\d+$/.test(at)) return document.querySelector<HTMLElement>('#adv-h');
   if (from === 'workout')
     return (
       document.querySelector<HTMLElement>('#wip button') ?? document.querySelector<HTMLElement>('#app .donecard h2')
@@ -849,8 +829,8 @@ export function closeStep(): void {
 
 /** Opens a tab, or Settings (`go('more')`) on one of its pages (`go('more', 'habits')`). */
 export function go(tab: Tab, sub: string | null = null): void {
-  if (tab === 'more' && (sub === 'you' || sub === 'logbook')) {
-    // You and its Logbook were pages of the layer (Phase L1); they are the You tab now.
+  if (tab === 'more' && sub === 'you') {
+    // You was a page of the layer (Phase L1); it is the You tab now.
     ui.you = 'progress';
     tab = 'you';
   }
@@ -915,7 +895,7 @@ export function healthTab(): HealthArea | null {
 /** Where an area switched off goes: Health's other area, else Study, else nothing (Today). */
 export const nextArea = (): Area | null => healthTab() ?? (areaShown('study') ? 'study' : null);
 
-/** Shows one of the You tab's views (Progress, Activity or the Logbook). The address names it, replaced rather than added to the
+/** Shows one of the You tab's views (Progress or History). The address names it, replaced rather than added to the
  *  history, as a tab is. */
 export function setYouView(v: YouView): void {
   if (ui.you === v) return;
@@ -971,7 +951,6 @@ function openSettings(sub: string | null): void {
   if (ui.sheet) setUi({ sheet: null });
   ui.settings = true;
   ui.morePage = p;
-  ui.door = null;
   if (p !== 'friend' && p !== 'friendpost') ui.friend = null;
   if (p !== 'recipe') ui.recipe = null;
   freshPage = true;
@@ -989,7 +968,6 @@ function openSettings(sub: string | null): void {
 function shutSettings(): void {
   ui.settings = false;
   ui.morePage = null;
-  ui.door = null;
   ui.friend = null;
   for (const k of Object.keys(openers)) if (k.startsWith('more/')) delete openers[k];
   later(() => {
@@ -1020,7 +998,7 @@ export function back(): void {
     to = e.from ? parseHash(e.from) : null;
   if (to && e.sd && !e.sheet) {
     leaving();
-    Object.assign(ui, { settings: false, morePage: null, door: null, friend: null }, to);
+    Object.assign(ui, { settings: false, morePage: null, friend: null }, to);
     goBack(1);
     emit();
     return;
@@ -1061,13 +1039,6 @@ export function back(): void {
     emit();
     return;
   }
-  if (ui.settings && ui.door !== null) {
-    // An Advent door opened from a link or reloaded: up to the doors.
-    ui.door = null;
-    replace(hashOf(ui));
-    emit();
-    return;
-  }
   if (ui.settings && home) {
     // A tab's page goes up to its tab.
     ui.settings = false;
@@ -1084,36 +1055,6 @@ export function back(): void {
     replace(hashOf(ui));
   } else if (ui.settings) ui.settings = false;
   if (!ui.settings) replace(tabHash(ui.tab));
-  emit();
-}
-/** Opens an Advent door's game (J-int r1a #1): an entry of its own over the calendar, so the phone's Back, the back
- *  chevron and "Back to the calendar" all go to the doors. */
-export function showDoor(n: number): void {
-  if (!ui.settings || ui.morePage !== 'advent' || ui.door === n) return;
-  leaving();
-  noteOpener();
-  ui.door = n;
-  scrolled[where()] = 0;
-  const hash = hashOf(ui);
-  later(() => {
-    const e = entry(),
-      from = here();
-    H()?.pushState({ from, sd: (e.sd ?? 0) + 1, under: e.under ?? from } satisfies Entry, '', hash);
-  });
-  emit();
-}
-/** An Advent door that can't be played (one still to come, or a door's address kept past December) shows the doors:
- *  the address says so too, so the first Back leaves the calendar rather than only closing the door (J-int r2 nit 1).
- *  A door opened from the doors gives up its own entry, as Back would; one opened from a link takes the doors' address. */
-export function dropDoor(): void {
-  if (ui.door === null) return;
-  ui.door = null;
-  later(() => {
-    const e = entry(),
-      to = e.from && e.sd ? parseHash(e.from) : null;
-    if (to?.morePage === 'advent' && !to.door) goBack(1);
-    else if (location.hash !== hashOf(ui)) H()?.replaceState(H()?.state ?? null, '', hashOf(ui));
-  });
   emit();
 }
 /**
@@ -1206,8 +1147,6 @@ export function openPost(pid: string): void {
 export function backTitle(): string {
   const e = entry();
   if (e.from && e.sd) return hashTitle(e.from);
-  // An Advent door opened from a link or reloaded goes up to the doors (see back).
-  if (ui.settings && ui.door !== null) return PAGES.advent ?? 'Settings';
   if (ui.settings && dayPageOf(ui.morePage)) return TAB_TITLES.today;
   const up = ui.settings ? upTo(ui.morePage) : undefined;
   if (up) return PAGES[up] ?? 'Settings';
@@ -1233,10 +1172,10 @@ export function followHash(): void {
   if (dayTab && r.date === today()) Object.assign(r, { tab: dayTab, settings: false, morePage: null });
   // A day page names its day: the workout's step is that day's (as setUi does for a new day).
   if (r.date && r.date !== ui.date) ui.gymStep = r.date === today() ? (stepOf(r.date) ?? 0) : 0;
-  // The address says whether an Advent door is open: one that names none closes it. The same for a profile.
+  // The address says whether a profile is open: one that names none closes it.
   // A recipe's page keeps the size and portions it was opened on when its address is followed again (Back to it).
   const rv = r.recipe && ui.recipe?.code === r.recipe.code ? ui.recipe : r.recipe;
-  Object.assign(ui, { door: null, friend: null, recipe: null, recipeList: null }, r, rv ? { recipe: rv } : {});
+  Object.assign(ui, { friend: null, recipe: null, recipeList: null }, r, rv ? { recipe: rv } : {});
   // The new name for an old link (#home, #more/look, #body, #gym, #progress/week).
   replace(hashOf(ui));
 }

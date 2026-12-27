@@ -4,7 +4,6 @@
 // today's phases. Made-up data only.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cfg } from '../../src/app/lib/docs.ts';
-import { freshStart, type LogSource } from '../../src/app/lib/logbook.ts';
 import {
   dayCounts,
   examFortnight,
@@ -18,7 +17,7 @@ import {
   weekStats,
 } from '../../src/app/lib/plan.ts';
 import { targets, totals } from '../../src/app/lib/stats.ts';
-import { addD, dow, wkStart } from '../../src/shared/model/dates.ts';
+import { addD, wkStart } from '../../src/shared/model/dates.ts';
 import { defaultCfg, shapeFor } from '../../src/shared/model/defaults.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import {
@@ -30,23 +29,18 @@ import {
   endState,
   finishCard,
   finishWith,
-  freshPages,
-  freshText,
   fromLegacy,
   goalsOf,
   headerLabel,
-  LOG_NO_PHASE,
   NO_PHASE,
   keepEndDate,
   legacyLighterWeeks,
   lighterDue,
   loadGoals,
-  logPhaseName,
   markNoteShown,
   markShown,
   noThanks,
   oldPlanNote,
-  phaseName,
   phaseOn,
   saveGoals,
   setDated,
@@ -269,7 +263,7 @@ describe('"Keep my end date" gives exactly the old plan’s week labels and phas
         });
         for (let d = addD(t.start, -21); d <= addD(t.end, 21); d = addD(d, 1)) {
           expect(phaseOn(t, d)).toEqual(phase(weekNo(d)));
-          expect(phaseName(t, d)).toBe(phase(weekNo(d)).name);
+          expect(phaseOn(t, d)?.name).toBe(phase(weekNo(d)).name);
           expect(lighterDue(t, d)).toBe(!!phase(weekNo(d)).light);
           if (d <= t.end) {
             expect(headerLabel(t, d)).toBe(legacyWeekText(d));
@@ -286,11 +280,10 @@ describe('new plans are ongoing', () => {
       expect(g[a]).toEqual({ kind: 'ongoing' });
       expect(headerLabel(g[a], MON)).toBeNull();
       expect(phaseOn(g[a], MON)).toBeNull();
-      expect(phaseName(g[a], MON)).toBe('');
+      expect(phaseOn(g[a], MON)?.name ?? '').toBe('');
       expect(lighterDue(g[a], MON)).toBe(false);
     }
     expect(todayLabel(g, MON)).toBeNull();
-    expect(freshPages(g.training)).toEqual([]);
   });
 });
 
@@ -337,10 +330,10 @@ describe('phases and lighter weeks', () => {
     if (!r.ok) throw new Error(r.problem);
     const t = r.goals.training as Dated;
     expect(t.phases).toEqual({ settleIn: 2, lighter: [9, 18] });
-    expect(phaseName(t, MON)).toBe('Settle in');
-    expect(phaseName(t, addD(MON, 8 * 7))).toBe('Lighter week');
+    expect(phaseOn(t, MON)?.name).toBe('Settle in');
+    expect(phaseOn(t, addD(MON, 8 * 7))?.name).toBe('Lighter week');
     expect(lighterDue(t, addD(MON, 8 * 7 + 3))).toBe(true);
-    expect(phaseName(t, addD(MON, 9 * 7))).toBe('Block 2');
+    expect(phaseOn(t, addD(MON, 9 * 7))?.name).toBe('Block 2');
   });
   it('up to 26 weeks, the standard phases are the app’s own plan shape', () => {
     for (let w = 4; w <= 26; w++)
@@ -358,8 +351,8 @@ describe('phases and lighter weeks', () => {
     const r = setDated(defaultGoals(), 'training', { start: MON, end: addD(MON, 52 * 7 - 1) }, MON);
     if (!r.ok) throw new Error(r.problem);
     const t = r.goals.training as Dated;
-    expect(phaseName(t, addD(MON, 7 * 7))).toBe('Lighter week');
-    expect(phaseName(t, addD(MON, 30 * 7))).toBe('Block 4');
+    expect(phaseOn(t, addD(MON, 7 * 7))?.name).toBe('Lighter week');
+    expect(phaseOn(t, addD(MON, 30 * 7))?.name).toBe('Block 4');
     // Blocks past the third alternate the app's two exercise sets (blocks 1 and 3, then 2), so blk stays 1 to 3.
     expect(phaseOn(t, addD(MON, 30 * 7))?.blk).toBe(2);
     expect(phaseOn(t, addD(MON, 34 * 7))?.blk).toBe(3);
@@ -372,8 +365,8 @@ describe('phases and lighter weeks', () => {
     expect(studyPhases(40)).toEqual({ settleIn: 0, lighter: [], revision: 4 });
     const r = setDated(defaultGoals(), 'study', { start: MON, end: addD(MON, 83) }, MON);
     if (!r.ok) throw new Error(r.problem);
-    expect(phaseName(r.goals.study, addD(MON, 8 * 7), 'study')).toBe('Study weeks');
-    expect(phaseName(r.goals.study, addD(MON, 9 * 7), 'study')).toBe('Revision');
+    expect(phaseOn(r.goals.study, addD(MON, 8 * 7), 'study')?.name).toBe('Study weeks');
+    expect(phaseOn(r.goals.study, addD(MON, 9 * 7), 'study')?.name).toBe('Revision');
     expect(phaseOn(r.goals.study, addD(MON, 8 * 7), 'study')?.name).not.toMatch(/Block/);
     expect(lighterDue(r.goals.study, addD(MON, 9 * 7))).toBe(false);
   });
@@ -382,7 +375,7 @@ describe('phases and lighter weeks', () => {
     if (!r.ok) throw new Error(r.problem);
     expect(r.goals.training).toEqual({ kind: 'dated', start: MON, end: addD(MON, 55), set: MON });
     expect(phaseOn(r.goals.training, addD(MON, 20))).toBeNull();
-    expect(phaseName(r.goals.training, addD(MON, 20))).toBe('');
+    expect(phaseOn(r.goals.training, addD(MON, 20))?.name ?? '').toBe('');
     expect(headerLabel(r.goals.training, addD(MON, 20))).toBe('Week 3 of 8');
   });
 });
@@ -664,7 +657,7 @@ describe('migration: past days keep the old plan’s phases (the integrated read
     c.settings.weeks = 26;
     c.settings.exam = '';
   };
-  it('every past day reads exactly what plan.ts shows today: phase, exercises, sets and the Logbook’s name', () => {
+  it('every past day reads exactly what plan.ts shows today: phase, exercises and sets', () => {
     useDocs({}, tag);
     // In the repo plan.ts exFor reads the goals itself, moved over on the app's today: make that this test's today.
     vi.useFakeTimers();
@@ -678,7 +671,6 @@ describe('migration: past days keep the old plan’s phases (the integrated read
       expect(trainingPhase(g, d), d).toEqual(phase(weekNo(d)));
       for (const k of c.order) expect(exForK(g, c, k, d), `${k} ${d}`).toEqual(exFor(k, d));
       const name = phase(weekNo(d)).name;
-      expect(logPhaseName(g, d)).toBe(name.startsWith('Starts') ? LOG_NO_PHASE : name);
       if (name === 'Block 2') blocks2++;
     }
     expect(blocks2).toBeGreaterThan(30);
@@ -695,7 +687,6 @@ describe('migration: past days keep the old plan’s phases (the integrated read
         items = c.workouts[k]?.items ?? [];
       expect(ids).toContain(items[0]?.id);
       expect(ids).not.toContain(items[1]?.id);
-      expect(logPhaseName(g, d)).toBe(LOG_NO_PHASE);
     }
   });
   it('a goal stopped or finished keeps its phases on the days it ran, and none after', () => {
@@ -714,20 +705,6 @@ describe('migration: past days keep the old plan’s phases (the integrated read
     // A new plan has no migration date: nothing legacy, ever.
     expect(trainingPhase(defaultGoals(), addD(MON, -400))).toEqual(NO_PHASE);
   });
-  it('Phase J names no odd fresh page on the first Monday after the migration', () => {
-    useDocs({}, tag);
-    const c = structuredClone(cfg()),
-      g = goalsOf(c, addD(MON, 7 * 10 + 3));
-    for (let t = addD(MON, 7 * 11); t < addD(MON, 7 * 30); t = addD(t, 7)) {
-      const src = {
-        today: t,
-        allDays: () => [],
-        dayCounts: () => ({ done: 0 }),
-        phaseName: (x: string) => logPhaseName(g, x),
-      };
-      expect(freshStart(src as unknown as LogSource)).toBeNull();
-    }
-  });
 });
 
 describe('the past never changes', () => {
@@ -744,7 +721,6 @@ describe('the past never changes', () => {
     edited.settings.start = addD(MON, 21);
     const again = loadGoals(JSON.parse(JSON.stringify(saveGoals(g))), edited, addD(MON, 7 * 13)).goals;
     expect(trainingPhase(again, week9)).toMatchObject({ name: 'Lighter week', light: true });
-    expect(logPhaseName(again, week9)).toBe('Lighter week');
     expect(legacyLighterWeeks(again)).toEqual([addD(MON, 56)]);
   });
   it('a dated goal set with a start in the past leaves the days before it was set as they were', () => {
@@ -754,7 +730,6 @@ describe('the past never changes', () => {
     if (!r.ok) throw new Error(r.problem);
     expect((r.goals.training as Dated).set).toBe(today);
     expect(trainingPhase(r.goals, addD(MON, 40))).toEqual(NO_PHASE);
-    expect(logPhaseName(r.goals, addD(MON, 42))).toBe(LOG_NO_PHASE);
     expect(trainingPhase(r.goals, today)).toEqual(phaseOn(r.goals.training, today));
     // The same goal replaced later: its days stay with it.
     const next = setDated(r.goals, 'training', { start: addD(MON, 77), end: addD(MON, 7 * 20 - 1) }, addD(MON, 75));
@@ -813,21 +788,18 @@ describe('the past never changes', () => {
     if (!b.ok) throw new Error(b.problem);
     expect(b.goals.before).toBeUndefined();
   });
-  it('study keeps its own earlier goals: past labels and Logbook names stay after it is stopped or replaced', () => {
+  it('study keeps its own earlier goals: past labels stay after it is stopped or replaced', () => {
     const r = setDated(defaultGoals(), 'study', { start: MON, end: addD(MON, 83) }, MON);
     if (!r.ok) throw new Error(r.problem);
     const today = addD(MON, 70),
       d1 = addD(MON, 10),
       d2 = addD(MON, 66),
-      names = [logPhaseName(r.goals, d1), logPhaseName(r.goals, d2)],
       labels = [todayLabel(r.goals, d1), todayLabel(r.goals, d2)];
-    expect(names).toEqual(['Study weeks', 'Revision']);
     expect(labels).toEqual(['Week 2 of 12', 'Week 10 of 12']);
     const o = setOngoing(r.goals, 'study', today);
     const n = setDated(r.goals, 'study', { start: today, end: addD(today, 30) }, today);
     if (!o.ok || !n.ok) throw new Error('refused');
     for (const g of [o.goals, n.goals]) {
-      expect([logPhaseName(g, d1), logPhaseName(g, d2)]).toEqual(names);
       expect([todayLabel(g, d1), todayLabel(g, d2)]).toEqual(labels);
       expect(areaLabel(g, 'study', d1)).toBe('Week 2 of 12');
     }
@@ -863,8 +835,8 @@ describe('the past never changes', () => {
       migrated: addD(MON, 30),
     };
     const g = cleanGoals(raw) as Goals;
-    expect(logPhaseName(g, addD(MON, 10))).toBe(LOG_NO_PHASE);
-    expect(logPhaseName(g, addD(MON, 35))).toBe('Study weeks');
+    expect(areaLabel(g, 'study', addD(MON, 10))).toBeNull();
+    expect(areaLabel(g, 'study', addD(MON, 35))).toBe('Week 6 of 12');
   });
   it('a goal stored with no day set, put away, keeps its past days after saving and loading', () => {
     // Goals stored before `set` existed have none: their span starts at '' ("always").
@@ -986,69 +958,6 @@ describe('bad dates are refused', () => {
     ['over two years', { start: MON, end: addD(MON, 7 * 105) }],
   ])('%s', (_, spec) => {
     expect(setDated(defaultGoals(), 'training', spec, MON)).toMatchObject({ ok: false, reason: 'bad-dates' });
-  });
-});
-
-describe('fresh pages: phase starts, as Phase J’s fresh-start label words them', () => {
-  it('the Mondays a new phase starts, with Phase J’s text', () => {
-    const t: Dated = {
-      kind: 'dated',
-      start: MON,
-      end: addD(MON, 26 * 7 - 1),
-      phases: { settleIn: 2, lighter: [9, 18] },
-    };
-    expect(freshPages(t)).toEqual([
-      { d: MON, text: 'New plan, fresh page' },
-      { d: addD(MON, 14), text: 'New block, fresh page' },
-      { d: addD(MON, 56), text: 'Lighter week, fresh page' },
-      { d: addD(MON, 63), text: 'New block, fresh page' },
-      { d: addD(MON, 119), text: 'Lighter week, fresh page' },
-      { d: addD(MON, 126), text: 'New block, fresh page' },
-    ]);
-    for (const p of freshPages(t)) expect(dow(p.d)).toBe(1);
-  });
-  it('the words match Phase J’s mapping', () => {
-    expect(freshText('Block 2')).toBe('New block, fresh page');
-    expect(freshText('Settle in')).toBe('New plan, fresh page');
-    expect(freshText('Lighter week')).toBe('Lighter week, fresh page');
-    expect(freshText('Revision')).toBe('Revision, fresh page');
-    expect(freshText('Plan complete')).toBeNull();
-    expect(freshText('')).toBeNull();
-  });
-  it('the Logbook’s phase name is training’s, then study’s, and never changes for ongoing goals', () => {
-    const g = defaultGoals();
-    for (let d = MON; d < addD(MON, 60); d = addD(d, 1)) expect(logPhaseName(g, d)).toBe(LOG_NO_PHASE);
-    const r = setDated(g, 'study', { start: MON, end: addD(MON, 83) }, MON);
-    if (!r.ok) throw new Error(r.problem);
-    expect(logPhaseName(r.goals, addD(MON, 63))).toBe('Revision');
-    expect(logPhaseName(r.goals, addD(MON, 7))).toBe('Study weeks');
-  });
-  it('Phase J’s freshStart gives the same labels from logPhaseName', () => {
-    const t: Dated = {
-      kind: 'dated',
-      start: MON,
-      end: addD(MON, 26 * 7 - 1),
-      phases: { settleIn: 2, lighter: [9, 18] },
-    };
-    const goals: Goals = { v: 1, training: t, study: { kind: 'ongoing' }, eating: { kind: 'ongoing' } };
-    const pages = new Map(freshPages(t).map((p) => [p.d, p.text]));
-    for (let d = wkStart(addD(MON, -14)); d <= addD(t.end, 14); d = addD(d, 7)) {
-      const src = {
-        today: d,
-        allDays: () => [],
-        dayCounts: () => ({ done: 0 }),
-        phaseName: (x: string) => logPhaseName(goals, x),
-      };
-      expect(freshStart(src as unknown as LogSource)?.text ?? null).toBe(pages.get(d) ?? null);
-    }
-    const ongoing = defaultGoals();
-    const src = {
-      today: MON,
-      allDays: () => [],
-      dayCounts: () => ({ done: 0 }),
-      phaseName: (x: string) => logPhaseName(ongoing, x),
-    };
-    expect(freshStart(src as unknown as LogSource)).toBeNull();
   });
 });
 

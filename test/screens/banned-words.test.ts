@@ -27,7 +27,7 @@ const said = (src: string): string =>
 /** Each banned word, with what it may be as code (a stored value, a field name, a CSS name), which the app never says.
  *  `allow` is copy kept word for word, each with its reason. */
 const BANNED: { what: string; re: RegExp; code?: RegExp[]; allow?: string[] }[] = [
-  // 'missed' is a day's stored state (dated.ts, logbook.ts, plan.ts), never shown.
+  // 'missed' is a day's stored state (dated.ts, plan.ts), never shown.
   { what: 'missed', re: /\bmiss(ed|es)?\b/gi, code: [/'missed'/g] },
   { what: 'safe', re: /\b(safe|safer|safely)\b/gi, code: [/\bsafe-area\b/g] },
   // The set-up's `nudge` setting: a field name, never shown.

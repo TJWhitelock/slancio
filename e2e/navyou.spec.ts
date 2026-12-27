@@ -1,5 +1,5 @@
 // The owner's navigation (11 Dec): five tabs with You last (the initial as its icon), a slim sticky top bar on every
-// tab with the tab's name as its heading and one or two shortcuts, and You as a tab (Progress | Logbook). Old addresses
+// tab with the tab's name as its heading and one or two shortcuts, and You as a tab (Progress | History). Old addresses
 // still work, Back and Forward behave, the focus goes somewhere sensible, and it all fits at 320px with large text in
 // dark. Made-up people and data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
@@ -152,7 +152,6 @@ test('You is a tab: Progress | History, its rows, addresses, Back and Forward, a
     historyTab = tabs.getByRole('tab', { name: 'History' });
   await expect(progress).toHaveAttribute('aria-selected', 'true');
   await expect(historyTab).toHaveAttribute('aria-selected', 'false');
-  // The Logbook went (14 Dec).
   await expect(tabs.getByRole('tab')).toHaveCount(2);
   const panel = page.getByRole('tabpanel');
   await expect(panel).toHaveAttribute('aria-labelledby', (await progress.getAttribute('id')) ?? 'x');
@@ -210,10 +209,6 @@ test('You is a tab: Progress | History, its rows, addresses, Back and Forward, a
   for (const [old, now, seg] of [
     ['#progress', '#you', 'Progress'],
     ['#more/you', '#you', 'Progress'],
-    // The Logbook went (14 Dec): its addresses open History, as Activity's does (readiness P13).
-    ['#progress/logbook', '#you/history', 'History'],
-    ['#more/logbook', '#you/history', 'History'],
-    ['#you/logbook', '#you/history', 'History'],
     ['#you/activity', '#you/history', 'History'],
   ] as const) {
     await page.goto(`/${old}`);

@@ -1,8 +1,8 @@
 // Festive mode (owner, 15 Dec; Fable's review): a December-only look, on by default, gone by itself on 1 January.
 // Everything festive lives in this folder (this module, festive.css, Festive.tsx and the pictures). To remove it, grep
-// for "festive": the hooks are in theme.ts, appearance.tsx, Hero.tsx, main.tsx, rewards.ts (festiveChosen) and
-// Advent.tsx (festiveMonth), plus setFestive in actions.ts and changes/plan.ts. Keep `settings.festive` in types.ts,
-// validate.ts and carry.ts even then, so saves from versions that had it load as before. Dates are the phone's.
+// for "festive": the hooks are in theme.ts, appearance.tsx, Hero.tsx and main.tsx, plus setFestive in actions.ts and
+// changes/plan.ts. Keep `settings.festive` in types.ts, validate.ts and carry.ts even then, so saves from versions that
+// had it load as before. Dates are the phone's.
 import type { Settings } from '../../shared/model/types.ts';
 import { cfg } from '../lib/docs.ts';
 import { today } from '../../shared/model/dates.ts';
@@ -11,7 +11,7 @@ import { today } from '../../shared/model/dates.ts';
 export const festiveMonth = (day: string): boolean => day.slice(5, 7) === '12';
 /** The switch, whatever the month: on unless switched off; someone who had switched Seasonal fun off starts off
  *  (Fable S1). */
-export const festiveChosen = (s: Settings = cfg().settings): boolean => s.festive ?? s.show.seasonal !== false;
+const festiveChosen = (s: Settings = cfg().settings): boolean => s.festive ?? s.show.seasonal !== false;
 /** On in December unless switched off. */
 export function festiveOn(day: string = today(), s: Settings = cfg().settings): boolean {
   return festiveMonth(day) && festiveChosen(s);

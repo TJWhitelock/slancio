@@ -12,8 +12,6 @@ import { examDatesOn, ledgerJudge } from '../../src/app/lib/dated.ts';
 import { allDocs, cfg, readDay } from '../../src/app/lib/docs.ts';
 import { compactHistory, withHistory } from '../../src/app/lib/history.ts';
 import { buildIcs } from '../../src/app/lib/ics.ts';
-import { shelf } from '../../src/app/lib/logbook.ts';
-import { appSource } from '../../src/app/lib/logsource.ts';
 import { taperWeek } from '../../src/app/lib/plan.ts';
 import { banked, studyOn } from '../../src/app/lib/study.ts';
 import { placeSession } from '../../src/app/lib/studylog.ts';
@@ -61,7 +59,7 @@ const storeAsTheyAre = (t: string): void => {
 };
 
 describe('#1 storing the plans never renames an exam', () => {
-  it('an unnamed exam stays "Your exam" on every day, in the countdown, the Logbook and the calendar', () => {
+  it('an unnamed exam stays "Your exam" on every day, in the countdown and the calendar', () => {
     for (const name of ['', 'Practice Exam', ' Study ', 'Study']) {
       setDocs({ [MON]: { t: { s: { m: 30, k: 'study', l: 'Study' } } } }, (c) => {
         c.settings.exam = D(20);
@@ -72,7 +70,6 @@ describe('#1 storing the plans never renames an exam', () => {
         was = {
           lines: days.map(examLine),
           countdown: examCountdown(),
-          shelf: JSON.stringify(shelf(appSource(D(3)))),
           ics: buildIcs(cfg(), MON, D(40), new Date(`${MON}T12:00:00Z`)).replace(/DTSTAMP:\S+/g, ''),
         };
       expect(was.lines[3]).toMatch(name.trim() ? new RegExp(`^${name.trim()} in`) : /^Your exam in/);
@@ -80,7 +77,6 @@ describe('#1 storing the plans never renames an exam', () => {
       expect(cfg().settings.examName).toBe(name);
       expect(days.map(examLine)).toEqual(was.lines);
       expect(examCountdown()).toEqual(was.countdown);
-      expect(JSON.stringify(shelf(appSource(D(3))))).toBe(was.shelf);
       const ics = buildIcs(cfg(), MON, D(40), new Date(`${MON}T12:00:00Z`)).replace(/DTSTAMP:\S+/g, '');
       expect(ics).toBe(was.ics);
       expect(ics).toContain(name.trim() ? `SUMMARY:Exam · ${name.trim()}` : 'SUMMARY:Exam\r\n');
@@ -123,7 +119,7 @@ describe('#2 the exam readers follow the plans as days pass', () => {
       ).ok,
     ).toBe(true);
   }
-  it('after Part A, the countdown, the exam line, banked study and the Logbook move on to the next exam', () => {
+  it('after Part A, the countdown, the exam line and banked study move on to the next exam', () => {
     twoExams();
     expect(examLine(D(5))).toMatch(/^Part A in five days/);
     setNow(D(12));
@@ -132,7 +128,6 @@ describe('#2 the exam readers follow the plans as days pass', () => {
     expect(examCountdown()).toEqual({ days: 18, name: 'Spanish', date: D(30) });
     expect(examLine(D(12))).toMatch(/^Spanish in 18 days/);
     expect(banked(D(12)).to).toBe(D(30));
-    expect(shelf(appSource(D(12)))?.exam).toMatchObject({ name: 'Spanish', date: D(30), daysLeft: 18 });
   });
   it('the study goal follows the next exam', () => {
     twoExams();

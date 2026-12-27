@@ -95,10 +95,7 @@ test('a swipe on the page changes subtab, never the day; Study has none to chang
   await page.context().close();
 });
 
-test('the week arrows sit at the ends of the strip, and the top of Today counts good weeks, not a streak', async ({
-  browser,
-  baseURL,
-}) => {
+test('the week arrows sit at the ends of the strip, and nothing counts a streak', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await goTab(page, 'Today');
@@ -120,10 +117,8 @@ test('the week arrows sit at the ends of the strip, and the top of Today counts 
     expect(Math.abs((b?.y ?? 0) - (first?.top ?? 0)), `${n} on the strip's row`).toBeLessThanOrEqual(8);
   }
   await expect(page.locator('.weekbar')).toHaveCount(0);
-  // Good weeks replaced the streak (the owner's decision): a line that never shows a broken run, and no pill. On the
-  // You tab's profile row since the owner's navigation (11 Dec; it was Today's top line).
+  // No streak (the owner's decision): no line that could show a broken run, and no pill.
   await goTab(page, 'You');
-  await expect(page.locator('#app .youprof .gw')).toHaveText(/^(\d+ good weeks?|\d+% this week · a good week is 75%)$/);
   await expect(page.getByRole('button', { name: /streak/ })).toHaveCount(0);
   await expect(page.locator('#app')).not.toContainText(/day streak/);
   await page.context().close();

@@ -51,7 +51,6 @@ import { OwnSplitPage } from '../train/OwnSplit.tsx';
 import { CardioFixedPage, CardioPlanPage } from '../train/Cardio.tsx';
 import { HistoryPage } from '../train/History.tsx';
 import { DietDayPage } from '../Food.tsx';
-import { AdventPage } from '../Advent.tsx';
 import { FriendPage, FriendsPage, NotificationsPage, PostPage } from '../Friends.tsx';
 import { Group, Tile } from './parts.tsx';
 import { StudySet } from './plans.tsx';
@@ -252,8 +251,6 @@ export function More(): ReactNode {
       return <Units />;
     case 'body':
       return <BodyLog />;
-    case 'advent':
-      return <AdventPage />;
     case 'week':
       return <WeekReviewPage />;
     case 'trends':

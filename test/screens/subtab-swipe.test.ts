@@ -86,7 +86,7 @@ describe('where a page swipe may start', () => {
     expect(from(el({}, el({ is: 'ul.timeline > li' }, root)), root)).toBe(false);
     expect(from(el({}, el({ is: 'ul.habits > li' }, root)), root)).toBe(false);
   });
-  it('never in a box being typed in, on a grabber or game board, or in a strip that scrolls sideways', () => {
+  it('never in a box being typed in, on a grabber, or in a strip that scrolls sideways', () => {
     expect(from(el({ is: 'input' }, root), root)).toBe(false);
     expect(from(el({ edit: true }, root), root)).toBe(false);
     expect(from(el({ touchAction: 'none' }, root), root)).toBe(false);

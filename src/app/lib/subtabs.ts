@@ -1,7 +1,7 @@
 // A tab's subtabs (Layout D, 13 Dec, and You's views): Home's Today | Feed, Health's Exercise | Nutrition with both
 // on, and You's Progress | History. A quick sideways swipe on the page moves between them (the owner, 15 Dec), as the
 // tabs and the arrow keys do; a swipe that starts on something with a swipe or a scroll of its own (a schedule row, a
-// strip that scrolls sideways, a box being typed in, a game board) is that thing's, never the page's.
+// strip that scrolls sideways, a box being typed in) is that thing's, never the page's.
 import { areaOfTab, needsSetup } from './areas.ts';
 import { go, groupOf, healthOn, setYouView, type TabName, ui, type YouView } from './ui.ts';
 
@@ -48,7 +48,7 @@ export function setYouChooser(f: (v: YouView) => void): void {
 
 /** Whether a touch that starts on `el` may swipe the page (`root` is the page): not on a row of Today's schedule or
  *  habits (rows win, the owner, 15 Dec: swiping one is that row's, even one with no swipe of its own), a box to type
- *  in, anything that handles its own touches (a touch-action other than the default, as a game board or a grabber has)
+ *  in, anything that handles its own touches (a touch-action other than the default, as a grabber has)
  *  or scrolls sideways (a strip of chips). `style` is for the tests. */
 export function pageSwipeFrom(
   el: Element | null,

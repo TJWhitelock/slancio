@@ -323,7 +323,7 @@ function judged(m: Readonly<Model>): string {
     [...new Set(past.map((d) => addD(d, -((dow(d) + 6) % 7))))].map((ws) => [
       dated.weekStats(ws),
       dated.weekOnPlan(ws, m.today),
-      dated.goodWeek(ws, m.today),
+      dated.weekScore(ws, m.today)?.good ?? false,
     ]),
   ]);
 }
@@ -353,7 +353,10 @@ function pastSnap(m: Readonly<Model>): { days: Map<string, string>; weeks: Map<s
     days.set(d, stable([dated.dayCounts(d), dated.onPlan(d), dated.studyDueOn(d)]));
   for (const ws of new Set(ALL.map(wkS)))
     if (addD(ws, 6) < m.today)
-      weeks.set(ws, stable([dated.weekStats(ws), dated.weekOnPlan(ws, m.today), dated.goodWeek(ws, m.today)]));
+      weeks.set(
+        ws,
+        stable([dated.weekStats(ws), dated.weekOnPlan(ws, m.today), dated.weekScore(ws, m.today)?.good ?? false]),
+      );
   return { days, weeks };
 }
 function samePast(

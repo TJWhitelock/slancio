@@ -48,7 +48,7 @@ test('a request in Notifications: the dots, shaded as new, Approve there, and se
   await bell.click();
   await expect(a).toHaveURL(/#friends\/notifications$/);
   await expect(a.locator('#app .navbar h1')).toHaveText('Notifications');
-  // Nothing from Friends (in December the Advent door can be here too: the bell holds it, 16 Dec).
+  // Nothing from Friends.
   await expect(app(a).locator('.empty[aria-busy]')).toHaveCount(0);
   await expect(app(a).getByText(/wants to follow you|New kudos|New comment/)).toHaveCount(0);
   await app(a).getByRole('button', { name: 'Back to Feed' }).click();
@@ -94,11 +94,11 @@ test('a request in Notifications: the dots, shaded as new, Approve there, and se
   await expect(list.locator('li.new')).toHaveCount(0);
   await list.getByRole('button', { name: 'Approve Sam' }).click();
   await expect(said(a)).toContainText('Sam now follows you');
-  // Nothing from Friends (in December the Advent door can be here too: the bell holds it, 16 Dec).
+  // Nothing from Friends.
   await expect(app(a).locator('.empty[aria-busy]')).toHaveCount(0);
   await expect(app(a).getByText(/wants to follow you|New kudos|New comment/)).toHaveCount(0);
-  // The last one answered: the focus goes to the list (the Advent notice can still be in it, 16 Dec) or, with the list
-  // gone, the page's heading; never lost (review r1).
+  // The last one answered: the focus goes to the list (a reminder sent can still be in it) or, with the list gone,
+  // the page's heading; never lost (review r1).
   expect(await a.evaluate(() => !!document.activeElement?.matches('#app .navbar h1, #app .ntlist'))).toBe(true);
   // Back on Feed, no dots anywhere.
   await app(a).getByRole('button', { name: 'Back to Feed' }).click();
@@ -126,7 +126,7 @@ test('at 320px in dark, Notifications fits and its buttons are 44px', async ({ b
   await bar(c)
     .getByRole('button', { name: /^Notifications/ })
     .click();
-  // Nothing from Friends (in December the Advent door can be here too: the bell holds it, 16 Dec).
+  // Nothing from Friends.
   await expect(app(c).locator('.empty[aria-busy]')).toHaveCount(0);
   await expect(app(c).getByText(/wants to follow you|New kudos|New comment/)).toHaveCount(0);
   // Once the page has slid in.

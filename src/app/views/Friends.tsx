@@ -32,7 +32,6 @@ import type { Card } from '../../shared/social.ts';
 import {
   claimFocus,
   type FriendsView,
-  go,
   openFriend,
   openFriends,
   openPost,
@@ -46,7 +45,6 @@ import { NavBar } from '../components/NavBar.tsx';
 import { ago, bellWords, takeTypeNext } from '../components/Bell.tsx';
 import { Bubble, Clock, Kudos, Search } from '../components/icons.tsx';
 import { cachedSent, loadSent, type SentItem, sentWhen } from '../lib/notify.ts';
-import { adventNotice } from './Advent.tsx';
 import { MoreIcon } from '../components/ui.tsx';
 import { Group } from './settings/parts.tsx';
 
@@ -929,12 +927,9 @@ function WeekCard({ name, card }: { name: string; card: Card | null }): ReactNod
   );
 }
 
-/** The bell's page (13 Dec, like Strava's; on every tab since 16 Dec): see components/Bell.tsx. Friends, reminders
- *  already sent and notices from Slancio, newest first, in one list. */
-type Entry =
-  | { k: 'friend'; at: number; x: BellItem }
-  | { k: 'sent'; at: number; x: SentItem }
-  | { k: 'notice'; at: number; line: string };
+/** The bell's page (13 Dec, like Strava's; on every tab since 16 Dec): see components/Bell.tsx. Friends and reminders
+ *  already sent, newest first, in one list. */
+type Entry = { k: 'friend'; at: number; x: BellItem } | { k: 'sent'; at: number; x: SentItem };
 export function NotificationsPage(): ReactNode {
   // Opened from a link or a reload: your profile first (review r1 #2).
   useEffect(() => {
@@ -984,12 +979,10 @@ export function NotificationsPage(): ReactNode {
   }, [ready]);
   const friendItems = ready ? social.activity?.items : [],
     seen = before ?? social.activity?.seen ?? 0,
-    notice = adventNotice(new Date()),
     // Still loading Friends (with a handle) or the reminders sent: the list waits, so "Nothing new yet" never shows
     // before they come (review).
     waiting = (ready && !friendItems && !failed) || (!social.loaded && !social.failed) || sentItems === undefined,
     entries: Entry[] = [
-      ...(notice ? [{ k: 'notice' as const, at: startOfToday(), line: notice }] : []),
       ...(friendItems ?? []).map((x) => ({ k: 'friend' as const, at: x.at, x })),
       ...(sentItems ?? []).map((x) => ({ k: 'sent' as const, at: x.at, x })),
     ].sort((a, b) => b.at - a.at);
@@ -1013,7 +1006,7 @@ export function NotificationsPage(): ReactNode {
     <>
       <NavBar title="Notifications" />
       {/* Friends paused (review r1): said, and the rest of the bell still shows. No handle: nothing about Friends here
-          (the bell is for reminders and notices too, 16 Dec). */}
+          (the bell is for reminders too, 16 Dec). */}
       {social.loaded && social.paused ? <Paused /> : null}
       {failed || (!social.loaded && social.failed) ? (
         <p className="ntnote">
@@ -1033,20 +1026,6 @@ export function NotificationsPage(): ReactNode {
         // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
         <ul role="list" className="ntlist" ref={list} tabIndex={-1} aria-label="Notifications">
           {entries.map((e, idx) => {
-            if (e.k === 'notice')
-              return (
-                <li key="notice">
-                  <button type="button" className="ntrow" onClick={() => go('more', 'advent')}>
-                    <span className="av ntic" aria-hidden="true">
-                      🎄
-                    </span>
-                    <span className="lbl">
-                      <b>{e.line}</b>
-                      <small>From Slancio · today</small>
-                    </span>
-                  </button>
-                </li>
-              );
             if (e.k === 'sent') {
               return (
                 <li key={`sent-${e.x.k}-${e.x.at}-${idx}`} className="sent">
@@ -1106,9 +1085,3 @@ export function NotificationsPage(): ReactNode {
     </>
   );
 }
-/** Midnight today, on this phone's clock: where today's notices sit in the list. */
-const startOfToday = (): number => {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  return d.getTime();
-};

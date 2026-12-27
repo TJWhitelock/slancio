@@ -184,8 +184,6 @@ export function phaseOn(g: Goal, d: string, area: Area = 'training'): Phase | nu
   if (area === 'study') return { name: 'Study weeks', blk: at(w) };
   return { name: `Block ${blockNo(w, p.lighter)}`, blk: at(w) };
 }
-/** The phase's name, or '' with no phases. It never changes for an ongoing goal, so it gives no fresh page. */
-export const phaseName = (g: Goal, d: string, area: Area = 'training'): string => phaseOn(g, d, area)?.name ?? '';
 /** Whether the plan makes the week of `d` a lighter week. Ongoing goals have none of their own (the coach suggests
  *  them instead, in coach.ts). */
 export const lighterDue = (g: Goal, d: string): boolean => !!phaseOn(g, d)?.light;
@@ -268,19 +266,6 @@ export function trainingPhase(goals: Goals, d: string): Phase {
     return (goals.legacy && phaseOn(legacyGoal(goals.legacy), d)) || { ...NO_PHASE };
   const g = goalOn(goals, 'training', d);
   return g ? phaseIn(g, d) : { ...NO_PHASE };
-}
-/** What Phase J's freshStart takes as "no phase": it names no fresh page for it. */
-export const LOG_NO_PHASE = 'Plan complete';
-/**
- * The phase name the Logbook (Phase J's LogSource.phaseName) should read: the old plan's before the migration, then
- * training's when it is dated, else study's. With no phase it is LOG_NO_PHASE, never '' or "Starts …": Phase J would
- * call a change to those a fresh page (", fresh page"), for example on the first Monday after the migration.
- */
-export function logPhaseName(g: Goals, d: string): string {
-  // Study's phase from the study goal in place that day (after the migration; study had no phases before it).
-  const study = !g.migrated || d >= g.migrated ? goalOn(g, 'study', d) : null,
-    name = trainingPhase(g, d).name || (study ? phaseName(study, d, 'study') : '');
-  return !name || name.startsWith('Starts ') ? LOG_NO_PHASE : name;
 }
 
 /* ---------- following training's dates (Phase L4) ---------- */
@@ -547,26 +532,6 @@ export function mergeGoals(mine: Goals, theirs: Goals, today: string): Goals {
 
 /** What the goals are after an undo: the stored value put back, or, for null, the legacy reading of the plan. */
 export const undoGoals = (undo: Goals | null, today: string, cfg: Cfg): Goals => undo ?? fromLegacy(cfg, today);
-
-/* ---------- fresh pages ---------- */
-/** Phase J's fresh-start words for a new phase (logbook.ts freshStart), or null when it names none. */
-export function freshText(name: string): string | null {
-  if (!name || name === 'Plan complete') return null;
-  if (name.startsWith('Block')) return 'New block, fresh page';
-  if (name === 'Settle in') return 'New plan, fresh page';
-  return `${name}, fresh page`;
-}
-/** The Mondays a new phase starts, with Phase J's words. Ongoing goals and goals without phases have none. */
-export function freshPages(g: Goal): { d: string; text: string }[] {
-  if (g.kind !== 'dated' || !g.phases) return [];
-  const out: { d: string; text: string }[] = [];
-  for (let d = firstMonday(g); d <= g.end; d = addD(d, 7)) {
-    const name = phaseName(g, d),
-      text = freshText(name);
-    if (text && name !== phaseName(g, addD(d, -7))) out.push({ d, text });
-  }
-  return out;
-}
 
 /* ---------- legacy plans, storing and loading ---------- */
 /**

@@ -13,8 +13,8 @@
 // - 0: no marker at all. The production app (0f26c2c) is the only older app in the wild, and it predates all of the
 //   redesign, so a save with no format knows none of it.
 // - 1 (FMT_I): what the redesign's phases A to K added (no app of theirs ever shipped, so none sends 1 to 3): the plan's
-//   dated history and its ledger, goals, the coach's store, the trainer's answers, rewards, the meal ideas'
-//   preferences, the festive looks, a meal option's allergens, a skip's plan and a set's own weight.
+//   dated history and its ledger, goals, the coach's store, the trainer's answers, the meal ideas' preferences, the
+//   festive looks, a meal option's allergens, a skip's plan and a set's own weight.
 // - 4 (Phase L4): the exercise plan, an exercise's own rest, and cardio logs.
 // - 5 (Phase L5; L5's own marker `plans: 1` is read as 5): study plans, the 25/5 timer, and which plan a study block,
 //   tick, extra or timer is for, with a tick's real start and finish.
@@ -206,7 +206,6 @@ export const OWNED: readonly Owned[] = [
   top('goals', FMT_I),
   top('coach', FMT_I),
   top('trainer', FMT_I),
-  top('rewards', FMT_I),
   { k: 'ideas', since: FMT_I, path: ['settings', 'mealPrefs', 'ideas'] },
   top('exercise', FMT_L4, { dated: true, ledger: 'ex' }),
   set('studyPlans', FMT_L5, { dated: true, ledger: 'examRefs' }),

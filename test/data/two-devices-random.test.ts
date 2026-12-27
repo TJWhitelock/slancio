@@ -120,13 +120,11 @@ function goalChange(c: Cfg, o: Extract<Op, { t: 'goal' }>, today: string): void 
   ][o.kind]?.();
   if (r?.ok) c.goals = G.saveGoals(r.goals);
 }
-/** What the days before `today` show: training's phase, study's label and the logbook's phase name. */
+/** What the days before `today` show: training's phase and each area's label. */
 function past(g: G.Goals, today: string): string[] {
   const out: string[] = [];
   for (let d = D(-7); d < today; d = addD(d, 1))
-    out.push(
-      `${d} ${stable(G.trainingPhase(g, d))} ${G.areaLabel(g, 'study', d)} ${G.areaLabel(g, 'training', d)} ${G.logPhaseName(g, d)}`,
-    );
+    out.push(`${d} ${stable(G.trainingPhase(g, d))} ${G.areaLabel(g, 'study', d)} ${G.areaLabel(g, 'training', d)}`);
   return out;
 }
 

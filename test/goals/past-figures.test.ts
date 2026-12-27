@@ -11,15 +11,15 @@
 // Screens: Today, Eat (Diet) and Train (Exercise), and the day pages of Exercise and Diet (L1 r1), for every day up to
 // today, the week view (Week review) and Plan week
 // for every week, Study, Trends (every range; Progress's charts since Phase L1), the You tab (its last 12 weeks, this
-// week and the 12-week trends; the owner's navigation, 11 Dec), the top bar of each tab, and the Logbook (You's second view, each day's stamps, each week good or not, the line's points and the
-// shelf; J-int r1b #1), with an exam gone by or to come. The plan's edits cover every dated part: each number target,
+// week and the 12-week trends; the owner's navigation, 11 Dec), the top bar of each tab, and each week good or not,
+// with an exam gone by or to come. The plan's edits cover every dated part: each number target,
 // the areas tracked, the rows shown, the weigh-in days, the habits (added, removed, renamed, counted), the weekly
 // schedule, the exam date and easing before it, the exercise plan (a split and the cardio plan, Phase L4), the study
 // plans (L5), the diet type and meal suggestions (L6) and the work hours and one-off days (L3), with cardio sessions,
 // meal tick times and real workout and cardio times logged; the later
 // change also changes every one of them at once, and renames
-// the workouts and the class (names are not dated, by the owner's decision: screens are compared with them set aside). Today's good weeks line (back into the days frozen) and
-// a first day with nothing logged have tests of their own. Several seeds and longer histories: SEED=n RUNS=n SPAN=n.
+// the workouts and the class (names are not dated, by the owner's decision: screens are compared with them set aside).
+// A first day with nothing logged has a test of its own. Several seeds and longer histories: SEED=n RUNS=n SPAN=n.
 // Made-up data only.
 import { fileURLToPath } from 'node:url';
 import fc from 'fast-check';
@@ -29,8 +29,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { allDays, allDocs, cfg } from '../../src/app/lib/docs.ts';
 import * as dated from '../../src/app/lib/dated.ts';
 import { emit } from '../../src/app/lib/events.ts';
-import { goodWeeks, momentum, shelf, stamps } from '../../src/app/lib/logbook.ts';
-import { appSource } from '../../src/app/lib/logsource.ts';
 import { cleanHistory, compactHistory, type DatedCfg, ledgerOf, withHistory } from '../../src/app/lib/history.ts';
 import { planEnd } from '../../src/app/lib/plan.ts';
 import { examLine } from '../../src/app/lib/today.ts';
@@ -560,20 +558,13 @@ function screens(): Record<string, string> {
   }
   setUi({ tab: 'today' });
   delete ui.open['eat-more'];
-  // The Logbook (J-int r1b #1). The page as a whole, then its parts by the day or week they belong to, so a change made
-  // today is checked against every day and week gone by: each day's stamps, each week good or not, and the line's
-  // points. The page keeps its good weeks for one version of the store: a new version, as every change makes.
   emit();
-  // You's History (the Logbook view went on 14 Dec; its parts are still checked below).
+  // You's History.
   setUi({ tab: 'you', you: 'activity' });
   out.History = html(V.YouTab);
   setUi({ tab: 'today', you: 'progress' });
-  const src = appSource(TODAY),
-    gw = goodWeeks(src);
-  for (const s of stamps(src, gw.weeks)) out[`${s.d} Stamps`] = `${out[`${s.d} Stamps`] ?? ''}${s.id} ${s.label}|`;
-  for (const ws of WEEKS) out[`${ws} Good week`] = String(gw.weeks.includes(ws));
-  for (const p of momentum(src).line) out[`${p.d} Momentum`] = String(p.v);
-  out['Logbook shelf'] = JSON.stringify(shelf(src));
+  // Each week good or not, by the day or week it belongs to, so a change made today is checked against every week gone by.
+  for (const ws of WEEKS) out[`${ws} Good week`] = String(dated.weekScore(ws, TODAY)?.good ?? false);
   return out;
 }
 /** The elements of a page whose opening tag matches `re` (each with everything inside it), as [start, end]. */
@@ -846,47 +837,5 @@ describe('every figure shown for a past day stays as it was (I-int r3)', () => {
     expect(was).toContain('Start here');
     editFromNextWeek([]);
     expect(norm(html(V.Today))).toBe(norm(was));
-  });
-
-  // The owner's navigation (11 Dec): the line moved from the top of Today to the profile row of the You tab.
-  it('the good weeks on You count weeks gone by as they were, frozen or not (Phase L1)', () => {
-    // Every day for ten weeks a habit done, on days with nothing else planned: the plan's own habit then, removed from
-    // the plan three weeks ago (and since then some study done too). You's line counts the good weeks, back into
-    // the days compacted. (It replaced the streak, which counted the same days.)
-    const days: Record<string, Day> = {};
-    for (const d of DAYS)
-      days[d] = {
-        hab: { read: true },
-        ...(d >= addD(MON, SPAN - 20) ? { t: { s: { m: 30, k: 'study' as const, l: 'Study' } } } : {}),
-      };
-    useHistory({
-      edits: [
-        [
-          1,
-          (c) => {
-            c.habits = [{ k: 'read', label: 'Read', sub: '' }];
-            for (const k of Object.keys(c.schedule)) c.schedule[Number(k)] = [];
-            // Only habits counted, so a day with its habit done is a day on plan.
-            c.settings.track = { ...c.settings.track, train: false, food: 'off', weight: false, body: false };
-            c.settings.show = { ...c.settings.show, steps: false, brisk: false, weigh: false };
-          },
-        ],
-        [SPAN - 20, (c) => void (c.habits = [])],
-      ],
-      days,
-    });
-    const head = (): string => {
-      setUi({ tab: 'today', date: TODAY });
-      emit();
-      return /<span class="gw num">[^<]*<\/span>/.exec(html(V.YouTab))?.[0] ?? '';
-    };
-    const was = head();
-    // Since 14 Dec the weekly score decides (habits ticked alone don't make a good week); the line is the same either way.
-    expect(was).toMatch(/>(\d+ good weeks?|\d+% this week · a good week is 75%|Your first good week is on its way)</);
-    setCfg(compact(0));
-    expect(dated.isFrozen(addD(MON, 7))).toBe(true);
-    expect(head()).toBe(was);
-    editFromNextWeek([]);
-    expect(norm(head())).toBe(norm(was));
   });
 });

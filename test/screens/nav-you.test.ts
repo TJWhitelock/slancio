@@ -1,6 +1,6 @@
 // The owner's navigation (11 Dec): five tabs (Today, Exercise, Study, Diet, You), a slim top bar on every tab with the
 // tab's name as its visible heading and one or two shortcuts, and You as a tab of its own (option C): a profile row,
-// Progress | Logbook, the last 12 weeks, this week's tiles, 12-week trends and the rows the old You page had.
+// Progress | History, the last 12 weeks, this week's tiles, 12-week trends and the rows the old You page had.
 // Made-up data only.
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
@@ -64,9 +64,6 @@ describe('addresses: You is a tab', () => {
   });
   it('opens every old address of You on the tab', () => {
     for (const h of ['#progress', '#more/you']) expect(parseHash(h), h).toEqual({ ...youAt, you: 'progress' });
-    // The Logbook went (14 Dec): its old addresses open History, which took its place (readiness P13).
-    for (const h of ['#progress/logbook', '#more/logbook', '#you/logbook'])
-      expect(parseHash(h), h).toEqual({ ...youAt, you: 'activity' });
     // You's pages are still pages, at their own addresses.
     for (const p of ['week', 'trends', 'body']) {
       expect(parseHash(`#you/${p}`), p).toEqual({ settings: true, morePage: p });

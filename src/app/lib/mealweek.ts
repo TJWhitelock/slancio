@@ -6,7 +6,7 @@
 // - ideaFor(): today's idea for a meal: the same for a date, meal and number of shuffles; it respects the meal
 //   preferences and avoids the last few days' ideas. It never logs.
 // - The choices for today to six days on (shuffles, and "Eating out" per meal and date) are kept on the phone
-//   (loadChoices/nextShuffle/setEatingOut), versioned like Phase J's saved state.
+//   (loadChoices/nextShuffle/setEatingOut), versioned.
 // - Preferences (IdeaPrefs): the existing answers (diet, budget, cooking time, foods to avoid, allergens) plus quick
 //   on weekdays, protein-focused, a sweet or savoury breakfast, and pinned favourites (a meal on chosen weekdays).
 //   Pins replace the old per-weekday planned meal (Cfg.picks), which is turned into pins the first time they load.

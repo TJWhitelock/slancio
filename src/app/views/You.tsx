@@ -1,13 +1,12 @@
 // You (#you): the fifth tab since the owner's navigation (11 Dec, option C); it was a layer behind the initial button
 // (Phase L1). Strava-style since 12 Dec: a profile header (the initial, the name, "@handle · N workouts", then
-// followers, following and the run of good weeks, the counts opening Friends), then Progress | Activity | Logbook as
-// underlined tabs with icons. Progress: the last 12 weeks a square a day, this week in each area that is on, the
-// 12-week trends, and the rows to Week review, Trends, Body and Goals. Activity: what was done, newest first, by week.
-// History: what was done, week by week (the Logbook went on 14 Dec). Settings is the top bar's gear.
-import { hasNumber, numbersHidden } from '../lib/hidenumbers.ts';
+// followers and following, the counts opening Friends), then Progress | History as underlined tabs with icons.
+// Progress: the last 12 weeks a square a day, this week in each area that is on, the 12-week trends, and the rows to
+// Week review, Trends, Body and Goals. History: what was done, week by week. Settings is the top bar's gear.
+import { numbersHidden } from '../lib/hidenumbers.ts';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { addD, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
-import { GOOD_WEEK, pctText, trackingOn, weekScore, weekStats, weekTargets } from '../lib/dated.ts';
+import { pctText, trackingOn, weekScore, weekStats } from '../lib/dated.ts';
 import { allDays, body, readDay } from '../lib/docs.ts';
 import { hasAnyData } from '../lib/progress.ts';
 import { account, shownAccount } from '../lib/sync.ts';
@@ -21,41 +20,19 @@ import { fig, paceFor, paceSentence, planCards } from '../lib/studyview.ts';
 import { clockAt } from '../lib/studylog.ts';
 import { studyOn } from '../lib/study.ts';
 import { cfg } from '../lib/docs.ts';
-import { stamps } from '../lib/logbook.ts';
-import { appSource } from '../lib/logsource.ts';
 import { goalsValue } from './settings/goals.tsx';
 import { heat, type TrendRow, trendRows } from '../lib/youview.ts';
 import { RadioGrid, RowBtn, RowLink } from '../components/ui.tsx';
 import { Activity, BarChart, Camera } from '../components/icons.tsx';
 import { NumberTiles, type NumTile } from '../components/Charts.tsx';
 import { SyncLine } from '../components/SyncBar.tsx';
-import { adventMeta, goodWeeksNow, useBank, weeksText } from './Logbook.tsx';
 import { setYouChooser, YOU_VIEWS } from '../lib/subtabs.ts';
-import { seasonalOn } from '../lib/rewards.ts';
-import { adventDoors } from '../lib/seasons.ts';
-
-/** The profile row's line: the good weeks (their total only: no run to keep up, study audit 17 Dec), or before the first, this week's score against a good
- *  week (75%, the owner, 14 Dec). Nothing here ever shows as broken. None for a week with nothing to score (no weekly
- *  target, follow-ups 14 Dec): it would wait for a first good week for ever. */
-function goodWeeksLine(): string {
-  if (numbersHidden()) return '';
-  const gw = goodWeeksNow();
-  if (gw.total) return weeksText(gw.total);
-  const w = gw.thisWeek;
-  if (!weekTargets(today()).some((x) => x.of > 0)) return '';
-  return w.pct !== null && !w.paused
-    ? `${pctText(w.pct)} this week · a good week is ${pctText(GOOD_WEEK)}`
-    : 'Your first good week is on its way';
-}
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
-/** The header's second line: followers, following (each opens Friends) and the good weeks' total (no run: study
- *  audit, 17 Dec). Only once a handle is chosen; before, the good weeks line as it was. */
+/** The header's second line: followers and following (each opens Friends). Only once a handle is chosen. */
 function Counts(): ReactNode {
-  const gw = goodWeeksNow(),
-    c = social.counts,
-    weeks = gw.total && !numbersHidden() ? weeksText(gw.total) : '';
+  const c = social.counts;
   // Each opens Friends on its own tab (owner, 17 Dec).
   const count = (n: number, one: string, many: 'followers' | 'following'): ReactNode => (
     <button type="button" className="ycount" data-opener={`you-${many}`} onClick={() => openFriends(many)}>
@@ -66,19 +43,14 @@ function Counts(): ReactNode {
     <div className="ycounts">
       {count(c.followers, 'follower', 'followers')}
       {count(c.following, 'following', 'following')}
-      {weeks ? <span className="ycount">{weeks}</span> : null}
     </div>
   );
 }
 
 function Profile(): ReactNode {
   const name = displayName(),
-    gw = goodWeeksNow(),
     me = social.loaded && !social.paused ? social.me : null,
-    n = plural(workoutCount(), 'workout', 'workouts'),
-    gwLine = me ? '' : goodWeeksLine();
-  // Banks the good weeks shown, so the total never drops (as the Logbook does).
-  useBank(gw);
+    n = plural(workoutCount(), 'workout', 'workouts');
   return (
     <section className="youprof yme" aria-label="Your account">
       <div className="youhead">
@@ -105,7 +77,6 @@ function Profile(): ReactNode {
           {/* Phase L2: the name given at the start, in place of the account's email. */}
           <b className="clip">{fullName(cfg(), social.me?.name) || shownAccount()}</b>
           <span className="yhandle">{me ? `@${me.handle} · ${n}` : n}</span>
-          {me || !gwLine ? null : <span className="gw num">{gwLine}</span>}
           <SyncLine />
         </span>
       </div>
@@ -255,21 +226,6 @@ function Rows(): ReactNode {
         opener="page-trends"
         onClick={() => go('more', 'trends')}
       />
-      {/* The Advent calendar in its season (it was on the Logbook, which went on 14 Dec). */}
-      {seasonalOn() && adventDoors(new Date(), []) !== null ? (
-        <RowBtn
-          title="Advent calendar"
-          lead={
-            <span className="emo" aria-hidden="true">
-              🎄
-            </span>
-          }
-          meta={adventMeta(new Date())}
-          chevron
-          opener="page-advent"
-          onClick={() => go('more', 'advent')}
-        />
-      ) : null}
       {bodyOn ? (
         <RowBtn
           title="Body"
@@ -283,7 +239,6 @@ function Rows(): ReactNode {
   );
 }
 
-/** Progress | History (combined review, 14 Dec): the Logbook went; its rare milestones are on Progress. */
 /** Goals (combined review, 14 Dec): how long training runs, each exam with its pace, and your own goal. */
 function Goals(): ReactNode {
   const t = today(),
@@ -322,34 +277,6 @@ function Goals(): ReactNode {
   );
 }
 
-/** Milestones (from the Logbook, which went on 14 Dec): only the rare ones, the latest three. */
-function Milestones(): ReactNode {
-  const t = today(),
-    list = stamps(appSource(t))
-      .filter((x) => x.kind === 'milestone' && !(numbersHidden() && hasNumber(x.label)))
-      .slice(-3)
-      .reverse();
-  if (!list.length) return null;
-  return (
-    <section className="tsec" aria-labelledby="ym-h">
-      <div className="secth">
-        <h2 id="ym-h">Milestones</h2>
-      </div>
-      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
-      <ul className="rows group" role="list">
-        {list.map((x) => (
-          <li key={x.id} className="row">
-            <span className="lbl">
-              <span className="what">{x.label}</span>
-            </span>
-            <span className="val num">{fmtD(x.d)}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 const VIEW: Record<YouView, { l: string; icon: ReactNode }> = {
   progress: { l: 'Progress', icon: <BarChart /> },
   activity: { l: 'History', icon: <Activity /> },
@@ -377,7 +304,7 @@ function chooseYouView(v: YouView, focus: boolean): void {
 setYouChooser((v) => chooseYouView(v, false));
 const tabId = (v: YouView): string => `you-t-${v}`;
 
-/** Progress | Activity | Logbook: real tabs (the arrow keys, Home and End move between them and choose, as tabs do),
+/** Progress | History: real tabs (the arrow keys, Home and End move between them and choose, as tabs do),
  *  each with its icon above its name and a line under the one that is open. */
 function YouTabs(): ReactNode {
   const at = VIEWS.findIndex((x) => x.v === ui.you);
@@ -536,7 +463,6 @@ export function YouTab(): ReactNode {
             <Heat />
             <ThisWeek />
             <Goals />
-            <Milestones />
             <Trends12 />
             <Rows />
           </>

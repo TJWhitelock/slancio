@@ -1,6 +1,6 @@
 // The You tab, Strava-style (approved 12 Dec): a profile header (initial, name, "@handle · N workouts", then followers,
-// following and the run of good weeks, the counts opening Friends), Progress | Activity | Logbook as underlined tabs
-// with icons, and Activity: workouts, study and cardio done, newest first, grouped by week. Made-up names only.
+// following, the counts opening Friends), Progress | History as underlined tabs with icons, and Activity: workouts,
+// study and cardio done, newest first, grouped by week. Made-up names only.
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -155,7 +155,7 @@ describe('addresses', () => {
 });
 
 describe('the header', () => {
-  it('the name, "@handle · N workouts", then followers, following and the good weeks, the counts opening Friends', () => {
+  it('the name, "@handle · N workouts", then followers and following, the counts opening Friends', () => {
     const h = html('YouTab'),
       t = text(h);
     expect(t).toContain('Robin');
@@ -163,7 +163,7 @@ describe('the header', () => {
     expect(h).toMatch(/<button[^>]*>\s*<b[^>]*>1<\/b>\s*follower\s*<\/button>/);
     expect(h).toMatch(/<button[^>]*>\s*<b[^>]*>2<\/b>\s*following\s*<\/button>/);
   });
-  it('before a handle is chosen: no counts, the good weeks line as before', () => {
+  it('before a handle is chosen: no counts', () => {
     _setSocialForTest({ ...SOCIAL, me: null });
     const t = text(html('YouTab'));
     expect(t).not.toContain('follower');
@@ -231,6 +231,26 @@ describe('Show earlier', () => {
   });
 });
 
+describe('no rewards (26 Dec)', () => {
+  /** Twelve workouts over the four weeks to TODAY, every one done: once a 10th workout and good weeks. */
+  const busy = (): Record<string, Day> => {
+    const days: Record<string, Day> = { ...DAYS };
+    for (let i = 1; i <= 12; i++) days[addD(TODAY, -2 * i)] = lift('lowerA', { squat: [{ w: 60, r: 5 }] });
+    return days;
+  };
+  it('in December, with a handle or without: no Advent calendar, no Milestones, no good weeks', () => {
+    useDocs(busy(), plan);
+    for (const me of [SOCIAL.me, null]) {
+      _setSocialForTest({ ...SOCIAL, me });
+      const t = text(html('YouTab'));
+      expect(t).toContain('workouts');
+      expect(t).not.toMatch(/Advent/);
+      expect(t).not.toMatch(/Milestones|10th workout/);
+      expect(t).not.toMatch(/good week/i);
+    }
+  });
+});
+
 describe('Progress | History (combined review, 14 Dec)', () => {
   it('History: a filter, each week’s totals following it, and a line when nothing matches', () => {
     setUi({ you: 'activity', historyKind: 'all' });
@@ -245,7 +265,7 @@ describe('Progress | History (combined review, 14 Dec)', () => {
     t = text(html('YouTab'));
     expect(t).toContain('No study in these weeks.');
   });
-  it('Progress: Goals with the training length, and Milestones once there is one', () => {
+  it('Progress: Goals with the training length', () => {
     const h = html('YouTab');
     expect(h).toContain('>Goals<');
     expect(text(h)).toMatch(/Training \S/);

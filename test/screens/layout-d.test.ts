@@ -85,7 +85,7 @@ describe('the segments under the top bar', () => {
     setUi({ tab: 'gym' });
     expect(html('Segments')).toBe('');
   });
-  it('You has none of its own here (its Progress | Activity | Logbook are on the page)', () => {
+  it('You has none of its own here (its Progress | History are on the page)', () => {
     setUi({ tab: 'you' });
     expect(html('Segments')).toBe('');
   });

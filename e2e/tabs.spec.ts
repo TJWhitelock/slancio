@@ -388,8 +388,7 @@ test('at 320px with large text, every tab fits: nothing sideways, no word broken
     await page.evaluate(() => document.documentElement.style.setProperty('--fs', '1.35'));
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
   };
-  // The tabs, and (Phase L1) You and its pages, which took over from Progress, and Plan week. You's History too (it
-  // took the Logbook's place, 14 Dec).
+  // The tabs, and (Phase L1) You and its pages, which took over from Progress, and Plan week. You's History too.
   for (const [tab, view] of [
     ['Today', ''],
     ['Study', ''],

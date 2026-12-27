@@ -1,10 +1,10 @@
-// Ranked list 10 (17 Dec, the habits research): one "Hide numbers" switch for the weekly score and its label, the
-// good weeks' total, wins and milestones with a number, habit counts and goals, and kg totals. Made-up data only.
+// Ranked list 10 (17 Dec, the habits research): one "Hide numbers" switch for the weekly score and its label, wins
+// with a number, habit counts and goals, and kg totals. Made-up data only.
 import { describe, expect, it } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { shownHabit } from '../../src/app/lib/dated.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
-import { hasNumber, numbersHidden } from '../../src/app/lib/hidenumbers.ts';
+import { numbersHidden } from '../../src/app/lib/hidenumbers.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -28,10 +28,6 @@ describe('Hide numbers', () => {
     expect(numbersHidden()).toBe(true);
     A.setHideNumbers(false);
     expect('hideNumbers' in cfg().settings).toBe(false);
-  });
-  it('knows a line with a number from one without', () => {
-    expect(hasNumber('First 10,000 kg week')).toBe(true);
-    expect(hasNumber('Every planned workout done')).toBe(false);
   });
 });
 
