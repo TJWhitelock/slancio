@@ -1,9 +1,7 @@
 // Phase K, the reviewers' probes as tests: random plans, random goal changes, junk, coach edge cases and the
 // trainer's data. Seeded, so every run is the same. Made-up data only.
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cfg } from '../../src/app/lib/docs.ts';
-import { phase, planShape, weekNo } from '../../src/app/lib/plan.ts';
-import { addD, wkStart } from '../../src/shared/model/dates.ts';
+import { describe, expect, it } from 'vitest';
+import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { LIBRARY_IDS as PROGRAMME_EXERCISES } from '../../src/shared/model/library.ts';
 import type { Cfg, Day, Exercise, SetLog } from '../../src/shared/model/types.ts';
@@ -12,7 +10,7 @@ import * as G from '../../src/app/lib/goals.ts';
 import * as T from '../../src/app/lib/trainer.ts';
 import * as H from '../../src/shared/model/history.ts';
 // Renamed: it isn't a React hook, and it is called in a loop here.
-import { MON, useDocs as setDocs } from '../fixtures.ts';
+import { MON } from '../fixtures.ts';
 
 let seed = 12345;
 const rnd = (): number => {
@@ -20,85 +18,6 @@ const rnd = (): number => {
   return seed / 0x7fffffff;
 };
 const ri = (a: number, b: number): number => a + Math.floor(rnd() * (b - a + 1));
-const stableJson = (v: unknown): string => C.stable(v);
-const legacyWeekText = (d: string): string => {
-  const w = weekNo(d),
-    n = planShape().weeks;
-  return w < 1 ? `Before week 1 of ${n}` : `Week ${Math.min(w, n)} of ${n}`;
-};
-
-describe('Keep my end date, on random plans', () => {
-  it('200 plans: phase and week label identical to plan.ts on every day, also after storing', () => {
-    seed = 12345;
-    let checked = 0;
-    for (let k = 0; k < 200; k++) {
-      const start = addD('2025-01-01', ri(0, 1000)),
-        weeks = ri(4, 52);
-      setDocs({}, (c) => {
-        c.settings.start = start;
-        c.settings.weeks = weeks;
-      });
-      const c0 = structuredClone(cfg()),
-        end = addD(wkStart(start), weeks * 7 - 1),
-        today = addD(start, ri(-20, weeks * 7 - 1));
-      if (today > end) continue;
-      const r = G.keepEndDate(G.fromLegacy(c0, today), today);
-      if (!r.ok) throw new Error(`${start} ${weeks} ${today}`);
-      const loaded = G.loadGoals(JSON.parse(JSON.stringify(G.saveGoals(r.goals))), c0, today);
-      expect(loaded.goals).toEqual(r.goals);
-      const t = loaded.goals.training;
-      for (let d = addD(start, -30); d <= addD(end, 30); d = addD(d, 1)) {
-        expect(G.phaseOn(t, d), `${start} ${weeks} ${d}`).toEqual(phase(weekNo(d)));
-        if (d <= end) expect(G.headerLabel(t, d)).toBe(legacyWeekText(d));
-      }
-      checked++;
-    }
-    expect(checked).toBeGreaterThan(150);
-  }, 60_000);
-});
-
-describe('the integrated reader on random plans and migration days', () => {
-  afterEach(() => vi.useRealTimers());
-  it('300 plans: past days, and the kept plan’s days, read exactly as plan.ts shows them', () => {
-    seed = 2468;
-    const bad: string[] = [];
-    let checked = 0;
-    for (let n = 0; n < 300; n++) {
-      const startOff = ri(-800, 200),
-        weeks = [1, 4, 6, 7, 8, 9, 11, 12, 13, 20, 26, 30, 52, 78, 104][ri(0, 14)] ?? 26,
-        noStart = rnd() < 0.1,
-        today = addD(MON, ri(-100, 400));
-      // plan.ts counts a plan with no start from this week, so the clock is set to the migration day.
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date(`${today}T12:00:00`));
-      setDocs({}, (c) => {
-        c.settings.start = noStart ? '' : addD(MON, startOff);
-        c.settings.weeks = weeks;
-        const items = c.workouts[c.order[0] ?? '']?.items ?? [];
-        if (items[0]) items[0].blk = [1, 3];
-        if (items[1]) items[1].blk = [2];
-      });
-      const c = structuredClone(cfg()),
-        g = G.goalsOf(c, today),
-        kept = G.keepEndDate(g, today),
-        end = addD(wkStart(c.settings.start || today), weeks * 7 - 1);
-      for (let d = addD(today, -420); d < addD(today, 200); d = addD(d, ri(1, 5))) {
-        const want = phase(weekNo(d));
-        if (d < today) {
-          checked++;
-          if (stableJson(G.trainingPhase(g, d)) !== stableJson(want))
-            bad.push(`${c.settings.start}/${weeks}/${today} ${d}`);
-          if (kept.ok && stableJson(G.trainingPhase(kept.goals, d)) !== stableJson(want)) bad.push(`kept ${d}`);
-        } else if (kept.ok && d <= end && stableJson(G.trainingPhase(kept.goals, d)) !== stableJson(want))
-          bad.push(`kept future ${d}`);
-      }
-      vi.useRealTimers();
-    }
-    expect(bad.slice(0, 5)).toEqual([]);
-    expect(bad).toHaveLength(0);
-    expect(checked).toBeGreaterThan(20000);
-  }, 60_000);
-});
 
 describe('switching never loses anything, on random sequences', () => {
   it('300 runs of 30 changes: undo is exact, restoring gives back the goal, storing is stable', () => {
@@ -200,10 +119,9 @@ const junk = (depth = 0): unknown => {
 describe('junk never breaks anything', () => {
   it('5000 random values: nothing throws, and cleaning twice gives the same', () => {
     seed = 4242;
-    const c = defaultCfg();
     for (let k = 0; k < 5000; k++) {
       const j = junk(),
-        lg = G.loadGoals(j, c, '2026-12-08');
+        lg = G.loadGoals(j);
       expect(G.cleanGoals(G.saveGoals(lg.goals))).toEqual(lg.goals);
       for (const a of G.AREAS) {
         G.headerLabel(lg.goals[a], '2026-12-08', a);
@@ -211,7 +129,6 @@ describe('junk never breaks anything', () => {
         G.finishCard(lg.goals, a, '2026-12-08', 'today');
       }
       G.trainingPhase(lg.goals, '2026-12-08');
-      G.oldPlanNote(lg.goals, '2026-12-08', 'today');
       const s = C.loadCoach(j);
       if (s) expect(C.cleanCoach(C.saveCoach(s))).toEqual(s);
       const cc = C.cleanCoach(j);

@@ -1,6 +1,5 @@
 // Phase K, goals and the personal trainer: goals ongoing by default or dated (Settings → Goals, with Undo, and
-// switching loses nothing); the one-off note for a plan from before goals ("Keep my end date" gives the old labels
-// exactly); the trainer's split chooser for a few sets of answers; the coach's cards (Accept with Undo, Not now);
+// switching loses nothing); the trainer's split chooser for a few sets of answers; the coach's cards (Accept with Undo, Not now);
 // target() no longer raising weights by itself; the end of a dated goal; and past days unchanged by goal changes.
 import { test, expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
@@ -105,102 +104,6 @@ test('goals: ongoing by default; Settings → Goals makes training dated and bac
   // Exercise says training's week (Today no longer does: Phase L1, the owner's decision).
   await expect(await lineOn(page, 'exercise')).toContainText(/Today: Week 1 of 12\b/);
   await expect(await lineOn(page, 'today')).not.toContainText('Week');
-  await page.context().close();
-});
-
-test('a plan from before goals: the one-off note, and "Keep my end date" gives the old labels exactly', async ({
-  browser,
-  baseURL,
-}) => {
-  if (!baseURL) throw new Error('no baseURL');
-  // A 26-week plan that started two weeks ago, saved before goals existed.
-  const page = await open(browser, baseURL, 'goalnote@example.com', day(2, 10), profile());
-  await openNotices(page);
-  const note = app(page).locator('.goalnote');
-  await expect(note).toHaveText(
-    /^Your plan now carries on with no end date\. Keep your old end date, Sunday \d{1,2} [A-Z][a-z]+( \d{4})?\?/,
-  );
-  // Ongoing since the move to goals: no week count. (Exercise shows today only since Phase L1, so last week's card,
-  // "Settle in", is no longer on screen; goals.test checks those days keep their phase.)
-  await expect(await lineOn(page, 'exercise')).not.toContainText('Week');
-  await page.goto('/#today');
-  await note.getByRole('button', { name: 'Keep my end date' }).click();
-  await expect(toast(page)).toContainText('Your end date is kept');
-  await expect(note).toHaveCount(0);
-  // Exactly the old plan's labels: week 3 of 26, and its block.
-  await expect(await lineOn(page, 'exercise')).toContainText(/Today: Week 3 of 26\b/);
-  await page.goto('/#exercise');
-  await expect(page.locator('.traincard')).toContainText('Block 1');
-  // Ongoing, then "Back to your end date" brings the dated goal back as it was.
-  await page.goto('/#today');
-  await page.goto('/#exercise/programme');
-  await page.getByRole('radiogroup', { name: 'How long it runs' }).getByRole('radio', { name: 'Ongoing' }).click();
-  await app(page)
-    .getByRole('button', { name: /^Back to your end date/ })
-    .click();
-  await expect(await lineOn(page, 'exercise')).toContainText(/Today: Week 3 of 26\b/);
-  await page.context().close();
-});
-
-test('a plan from before goals in its lighter week, with a coach store: the note shown first still moves it over with the lighter week (K-int r1b #1)', async ({
-  browser,
-  baseURL,
-}) => {
-  if (!baseURL) throw new Error('no baseURL');
-  // An 8-week plan in its fourth week (its lighter week), saved before goals, with a coach's "Not now" stored.
-  const text = profile((c) => {
-    c.settings.start = iso(day(-21, 12));
-    c.settings.weeks = 8;
-    c.coach = { v: 1, dismissed: { 'lighter:x': 'kept' }, next: {}, lighter: [] };
-  });
-  const page = await open(browser, baseURL, 'goalseed@example.com', day(2, 10), text);
-  // Today shows the old plan's note (and records it shown), and the plan moves over to goals.
-  await openNotices(page);
-  await expect(app(page).locator('.goalnote')).toBeVisible();
-  const stored = async (): Promise<Loose> =>
-    page.evaluate(() => JSON.parse(localStorage.getItem('plantracker:cfg') ?? '{}').data);
-  await expect.poll(async () => (await stored()).goals?.oldPlan?.shown).toBe(iso(day(2, 12)));
-  const c = await stored();
-  // In the same step the coach was given this lighter week, and kept what it had.
-  expect(c.goals.migrated).toBe(iso(day(2, 12)));
-  expect(c.coach.lighter).toContain(iso(day(0, 12)));
-  expect(c.coach.dismissed).toEqual({ 'lighter:x': 'kept' });
-  // (So this week's sets are one fewer; the lift days that showed it left the tab on 14 Dec, and the stored lighter
-  // week above is what makes the difference.)
-  await page.context().close();
-});
-
-test('the note shows on Today once, then on Train only; "No thanks" keeps training ongoing', async ({
-  browser,
-  baseURL,
-}) => {
-  if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'goalnothanks@example.com', day(2, 10), profile());
-  await openNotices(page);
-  await expect(app(page).locator('.goalnote')).toBeVisible();
-  // The next day: not on Today, but on Train.
-  await page.clock.setFixedTime(day(3, 10));
-  await page.goto('/#today');
-  await page.reload();
-  await expect(page.locator('#tabs')).toBeVisible();
-  await expect(app(page).locator('.goalnote')).toHaveCount(0);
-  await goTab(page, 'Exercise');
-  const note = app(page).locator('.goalnote');
-  await expect(note).toBeVisible();
-  // "No thanks" stands out from the note it sits on (K-int r1a #8), in light and dark.
-  for (const scheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    const [bg, btn] = await Promise.all([
-      note.evaluate((el) => getComputedStyle(el).backgroundColor),
-      note.getByRole('button', { name: 'No thanks' }).evaluate((el) => getComputedStyle(el).backgroundColor),
-    ]);
-    expect(btn).not.toBe(bg);
-  }
-  await page.emulateMedia({ colorScheme: 'light' });
-  await note.getByRole('button', { name: 'No thanks' }).click();
-  await expect(toast(page)).toContainText('No end date');
-  await expect(note).toHaveCount(0);
-  await expect(await lineOn(page, 'exercise')).not.toContainText('Week');
   await page.context().close();
 });
 

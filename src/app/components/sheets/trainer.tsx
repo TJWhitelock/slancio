@@ -18,7 +18,7 @@ import { SheetPage } from './frame.tsx';
 export function SplitSheet({ id, a }: { id: SplitId; a: Answers }): ReactNode {
   // A dated goal already running is kept unless another length is picked (r1a #7): it was dropped silently before.
   const t = today(),
-    cur = effective(goals(t).training, t),
+    cur = effective(goals().training, t),
     keep = cur.kind === 'dated' ? cur.end : '',
     ch = choose(a, id),
     c = ch.card,

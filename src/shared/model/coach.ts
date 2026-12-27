@@ -8,7 +8,7 @@ import { addD, diffD, earlier, later, wkStart } from './dates.ts';
 import { blockWeek, type Cadence, DEFAULT_CADENCE } from './cadence.ts';
 import { allowedAt, EXERCISES, HOME_ORDER, type HomeKit, LADDERS, ladderOf, type Level } from './library.ts';
 import type { Cfg, Day, Exercise, Settings } from './types.ts';
-import { effective, legacyLighterWeeks, lighterDue, trainingPhase, type Goals } from './goals.ts';
+import { effective, lighterDue, trainingPhase, type Goals } from './goals.ts';
 import { alternatives, avoids, numWord, type Aim } from './trainer.ts';
 
 /** Reads a stored day. The app's readDay fits. */
@@ -105,15 +105,6 @@ export function saveCoach(s: CoachStore): CoachStore {
   const c = cleanCoach(structuredClone(s));
   return isStore(c) ? c : emptyStore();
 }
-/** The store with a migrated plan's lighter weeks added, up to the migration date, from the old plan stored in the
- *  goals (goals.ts legacyLighterWeeks), so the coach counts from the last one, as the old plan did. Goals that
- *  weren't migrated add nothing. Running it again, on any day, changes nothing more. */
-export function seedLighter(store: CoachStore, goals: Goals): CoachStore {
-  const next = structuredClone(store);
-  next.lighter = [...new Set([...next.lighter, ...legacyLighterWeeks(goals)])].sort().slice(-60);
-  return next;
-}
-
 /* ---------- stamps (K-int r2 #5) ---------- */
 /** A stamp: 'YYYY-MM-DD#n', the day of an Accept or an Undo and a count for more changes to the same thing that day. */
 function readStamp(s: string): [string, number] | null {
@@ -1047,7 +1038,6 @@ function plannedMondays(i: CoachInput): { past: string[]; next: string | null } 
   if (!goals && !i.easier) return { past: [], next: null };
   const t = goals?.training ?? { kind: 'ongoing' as const },
     starts = [
-      goals?.legacy?.start,
       ...(goals?.before?.training ?? []).map((g) => g.start),
       t.kind === 'dated' ? t.start : undefined,
       // Phase L4: a split's easier weeks can be on any week with a session, from the first one logged.

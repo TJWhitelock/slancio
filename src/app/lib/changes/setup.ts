@@ -51,7 +51,7 @@ export function answersNow(t = todayNow()): SetupAnswers {
   const c = cfg(),
     s = c.settings,
     d0 = defaultAnswers(),
-    g = goalsState(t).goals.training,
+    g = goalsState().goals.training,
     dated = g.kind === 'dated' && g.end >= t,
     p = studyPlans()[0],
     exam = p?.exams.find((e) => e.date >= t),
@@ -101,7 +101,7 @@ function num(k: NumSetting, v: number, o: { lowOk?: boolean } = {}): void {
 
 /** The weeks training runs for now (0: ongoing). */
 function trainingWeeks(t: string): number {
-  const g = goalsState(t).goals.training;
+  const g = goalsState().goals.training;
   return g.kind === 'dated' && g.end >= t ? weeksOf(g) : 0;
 }
 

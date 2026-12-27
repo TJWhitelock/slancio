@@ -72,9 +72,9 @@ describe('notices', () => {
     useSettled();
     const h = html('Today');
     expect(h).toContain('class="notices"');
-    // The end-date question leads (it comes first), with the review and the check of what a plan from before was filled
-    // in with (first run phase 2) counted behind it.
-    expect(text(h)).toMatch(/A question about your plan’s end date · 2 more Open/);
+    // The week's review leads (it comes first), with the check of what the plan was filled in with (first run phase 2)
+    // counted behind it.
+    expect(text(h)).toMatch(/Last week’s review is ready · 1 more Open/);
     // The cards themselves wait until it is opened.
     expect(h).not.toContain('Plan next week');
   });
@@ -85,7 +85,7 @@ describe('notices', () => {
     const h = html('Today');
     expect(h).toContain('id="td-notice-cards"');
     expect(h).toMatch(/aria-expanded="true" aria-controls="td-notice-cards"/);
-    expect(text(h)).toMatch(/· 2 more Close/);
+    expect(text(h)).toMatch(/· 1 more Close/);
     expect(h).toContain('Check these');
     setUi({ open: {} });
   });

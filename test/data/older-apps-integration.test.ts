@@ -161,20 +161,20 @@ describe('eating and classes follow training’s dates; study follows the exam o
     expect(setFollow('eating', true, MON).ok).toBe(true);
     followExam(MON);
     // Spanish's exam (D(40), a Saturday) is the next one: study is dated to it; eating and classes read training's weeks.
-    expect(areaLabel(goals(MON), 'study', D(10))).toBe('30 days to your exam');
-    expect(followLabel(goals(MON), 'eating', D(10))).toBe('Week 2 of 12');
-    expect(followLabel(goals(MON), 'classes', D(10))).toBe('Week 2 of 12');
+    expect(areaLabel(goals(), 'study', D(10))).toBe('30 days to your exam');
+    expect(followLabel(goals(), 'eating', D(10))).toBe('Week 2 of 12');
+    expect(followLabel(goals(), 'classes', D(10))).toBe('Week 2 of 12');
     // Spanish's exam moved later on D(14): study follows it from then; eating and classes don't move.
     vi.setSystemTime(new Date(`${D(14)}T12:00:00`));
     expect(saveExam('sp', '', D(47), 'b', D(14)).ok).toBe(true);
     followExam(D(14));
-    expect(areaLabel(goals(D(14)), 'study', D(20))).toBe('27 days to your exam');
-    expect(areaLabel(goals(D(14)), 'study', D(10))).toBe('30 days to your exam');
-    expect(followLabel(goals(D(14)), 'eating', D(20))).toBe('Week 3 of 12');
+    expect(areaLabel(goals(), 'study', D(20))).toBe('27 days to your exam');
+    expect(areaLabel(goals(), 'study', D(10))).toBe('30 days to your exam');
+    expect(followLabel(goals(), 'eating', D(20))).toBe('Week 3 of 12');
     // Eating stops following from D(14): days before keep the block's weeks.
     expect(setFollow('eating', false, D(14)).ok).toBe(true);
-    expect(followLabel(goals(D(14)), 'eating', D(20))).toBeNull();
-    expect(followLabel(goals(D(14)), 'eating', D(10))).toBe('Week 2 of 12');
+    expect(followLabel(goals(), 'eating', D(20))).toBeNull();
+    expect(followLabel(goals(), 'eating', D(10))).toBe('Week 2 of 12');
     expect(cfg().settings.studyPlans?.find((p) => p.id === 'sp')?.exams[0]?.date).toBe(D(47));
   });
 });

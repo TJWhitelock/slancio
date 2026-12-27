@@ -1,17 +1,9 @@
-// Phase K integration review fixes (K-int r1a, r1b): the move to goals only once the server has confirmed the account,
-// with the coach seeded in the same step; sync keeping the other device's goals for the past and merging the coach's
+// Phase K integration review fixes (K-int r1a, r1b): sync keeping the other device's goals for the past and merging the coach's
 // stores; the exercise editor's blocks from the goal in place; and the review's UI fixes that have logic behind them.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  applySplit,
-  ensureMigrated,
-  keepEndDate,
-  markShownToday,
-  setTrainingWeeks,
-} from '../../src/app/lib/changes/goals.ts';
-import { coachLighter, goalsState } from '../../src/app/lib/coaching.ts';
+import { applySplit } from '../../src/app/lib/changes/goals.ts';
+import { goalsState } from '../../src/app/lib/coaching.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
-import { _setConfirmedForTest } from '../../src/app/lib/sync.ts';
 import { addD, wkStart } from '../../src/shared/model/dates.ts';
 import { defaultCfg, RULES0 } from '../../src/shared/model/defaults.ts';
 import { type Goals, goalOn, standardPhases, trainingPhase } from '../../src/shared/model/goals.ts';
@@ -29,58 +21,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(`${TODAY}T10:00:00`));
 });
-afterEach(() => {
-  vi.useRealTimers();
-  _setConfirmedForTest(false);
-});
-
-describe('the move to goals waits for the account, and seeds the coach in the same step (r1b #1)', () => {
-  const eightWeeks = (): void =>
-    useDocs({}, (c) => {
-      c.settings.weeks = 8;
-    });
-  it('the note shown first stores nothing until the server has confirmed; then the move seeds this lighter week', () => {
-    eightWeeks();
-    // Today shows the old plan's note before the server has answered (offline, or still loading).
-    markShownToday('note');
-    expect(cfg().goals).toBeUndefined();
-    expect(cfg().coach).toBeUndefined();
-    // The server confirms: the note shown again moves the plan over, with the old plan's lighter weeks for the coach.
-    _setConfirmedForTest(true);
-    markShownToday('note');
-    const g = goalsState(TODAY);
-    expect(g.stored).toBe(true);
-    expect(g.goals.migrated).toBe(TODAY);
-    expect(g.goals.oldPlan?.shown).toBe(TODAY);
-    // This week is the old plan's lighter week: it stays lighter.
-    expect(coachLighter(TODAY)).toBe(true);
-    // Running the move again changes nothing.
-    const stored = JSON.stringify(cfg());
-    expect(ensureMigrated(TODAY)).toBe(true);
-    expect(JSON.stringify(cfg())).toBe(stored);
-  });
-  it('a goal change is refused while nothing is stored and the account is not confirmed', () => {
-    eightWeeks();
-    const o = setTrainingWeeks(12);
-    expect(o.ok).toBe(false);
-    expect(cfg().goals).toBeUndefined();
-    expect(keepEndDate().ok).toBe(false);
-    expect(cfg().goals).toBeUndefined();
-  });
-  it('a goal change once confirmed moves the plan over first, so the coach keeps this lighter week', () => {
-    eightWeeks();
-    _setConfirmedForTest(true);
-    expect(keepEndDate().ok).toBe(true);
-    expect(goalsState(TODAY).goals.training.kind).toBe('dated');
-    expect(goalsState(TODAY).goals.migrated).toBe(TODAY);
-    expect(coachLighter(TODAY)).toBe(true);
-  });
-  it('the move is never made unconfirmed', () => {
-    eightWeeks();
-    expect(ensureMigrated(TODAY)).toBe(false);
-    expect(cfg().goals).toBeUndefined();
-  });
-});
+afterEach(() => vi.useRealTimers());
 
 describe('sync: the other device’s goals are the truth for the past; this phone’s choice applies from today (r1b #2)', () => {
   const ongoing = (): Goals => ({
@@ -120,30 +61,6 @@ describe('sync: the other device’s goals are the truth for the past; this phon
   it('the same goal on both is left as it is', () => {
     const out = goalsOf(mergePlan(plan(block()), plan(block()), TODAY));
     expect(out).toEqual(block());
-  });
-  it('the old plan’s note answered on the other device ("Keep my end date") is not undone by a copy still asking', () => {
-    const asked = { ...ongoing(), migrated: MON, legacy: { start: MON, weeks: 8 }, oldPlan: { start: MON, weeks: 8 } };
-    const kept: Goals = { ...block(), migrated: MON, legacy: { start: MON, weeks: 8 } };
-    const out = goalsOf(mergePlan(plan(asked), plan(kept), TODAY));
-    expect(out.training).toEqual(kept.training);
-    expect(out.oldPlan).toBeUndefined();
-    // And "No thanks" here wins over a copy still asking: training ongoing, no note.
-    const noThanks = goalsOf(mergePlan(plan({ ...asked, oldPlan: undefined }), plan(asked), TODAY));
-    expect(noThanks.oldPlan).toBeUndefined();
-    expect(noThanks.training.kind).toBe('ongoing');
-  });
-  // K-int r2 #1: the other device's move is kept, not the earliest, so the days between the two read as it showed them.
-  it('the other device’s move to goals is kept, with its old plan', () => {
-    const early = { ...ongoing(), migrated: MON, legacy: { start: MON, weeks: 8 } };
-    const late = { ...ongoing(), migrated: TODAY, legacy: { start: wkStart(TODAY), weeks: 26 } };
-    for (const [a, b] of [
-      [early, late],
-      [late, early],
-    ] as const) {
-      const out = goalsOf(mergePlan(plan(a), plan(b), TODAY));
-      expect(out.migrated).toBe(b.migrated);
-      expect(out.legacy).toEqual(b.legacy);
-    }
   });
   it('the coach’s stores are merged: a lighter week accepted on the other device is kept; the latest weight wins', () => {
     const mon = wkStart(TODAY);
@@ -265,9 +182,9 @@ describe('the trainer’s split keeps a dated goal unless another length is pick
     });
     // Phase L4: a prebuilt split (every one is ready now); "Your own" needs one made in its editor first.
     expect(applySplit(cleanAnswers({}), 'own', -1, TODAY).ok).toBe(false);
-    expect(goalsState(TODAY).goals.training).toEqual(g.training);
+    expect(goalsState().goals.training).toEqual(g.training);
     expect(applySplit(cleanAnswers({}), 'fb3', -1, TODAY).ok).toBe(true);
-    expect(goalsState(TODAY).goals.training).toEqual(g.training);
+    expect(goalsState().goals.training).toEqual(g.training);
     expect(cfg().trainer).toBeDefined();
   });
 });

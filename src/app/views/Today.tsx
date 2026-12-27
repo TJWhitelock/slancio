@@ -28,11 +28,11 @@ import { addPaths } from '../components/sheets/day.tsx';
 import { Figures, Hero, subjectKey, subjectOf } from './today/Hero.tsx';
 import { Timeline } from './today/Timeline.tsx';
 import { Habits } from './today/Habits.tsx';
-import { FinishCard, OldPlanNote } from '../components/Coach.tsx';
+import { FinishCard } from '../components/Coach.tsx';
 import { showCheck } from '../lib/checkthese.ts';
 import { support } from '../lib/notify.ts';
 import { showRemindOffer, turnOn } from '../lib/remindoffer.ts';
-import { finishCard, oldPlanNote } from '../lib/goals.ts';
+import { finishCard } from '../lib/goals.ts';
 import { goalsState } from '../lib/coaching.ts';
 
 function Starter({ items }: { items: StarterItem[] }): ReactNode {
@@ -386,18 +386,16 @@ function RemindOffer(): ReactNode {
 }
 
 /**
- * The notices of the day (combined review, 14 Dec): the end-date question, a goal finished, moving meal blocks and the
+ * The notices of the day (combined review, 14 Dec): a goal finished, moving meal blocks and the
  * week's review, stacked into one slim row (the first, and how many more) so the schedule starts on the first
  * screen. Open shows the cards themselves, as before; each goes once answered.
  */
 function Notices(): ReactNode {
   const t = today(),
-    st = goalsState(t),
+    st = goalsState(),
     c = cfg(),
     rv = review(t, new Date().getHours()),
     list: { k: string; line: string; card: ReactNode }[] = [];
-  if (!st.readOnly && oldPlanNote(st.goals, t, 'today'))
-    list.push({ k: 'plan', line: 'A question about your plan’s end date', card: <OldPlanNote where="today" /> });
   for (const area of ['training', 'study'] as const)
     if (!st.readOnly && !(area === 'study' && examStillOn(t)) && finishCard(st.goals, area, t, 'today'))
       list.push({
@@ -419,15 +417,13 @@ function Notices(): ReactNode {
   const first = list[0],
     open = isOpen('td-notices', false),
     shownKeys = list.map((x) => x.k).join(' ');
-  // Listed is shown (review r1 M1): the end-date question and a finished goal then go to their own tab tomorrow, as
-  // when their cards stood on Today, even if the row is never opened.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: shownKeys stands for the list, and st.stored re-runs it once the goals are stored
+  // Listed is shown (review r1 M1): a finished goal then goes to its own tab tomorrow, as when its card stood on Today,
+  // even if the row is never opened.
   useEffect(() => {
     for (const k of shownKeys.split(' '))
-      if (k === 'plan') markShownToday('note');
-      else if (k === 'fin-training') markShownToday('training');
+      if (k === 'fin-training') markShownToday('training');
       else if (k === 'fin-study') markShownToday('study');
-  }, [shownKeys, st.stored]);
+  }, [shownKeys]);
   if (!first) return null;
   return (
     <section className="notices" aria-label="Notices">

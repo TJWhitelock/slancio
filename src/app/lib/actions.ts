@@ -1358,9 +1358,6 @@ export const restoreGoal = (area: Area): boolean =>
   goalChange('Your end date is back', () => goalsCh.restoreDated(area));
 export const setStudyExam = (date: string): boolean =>
   goalChange('Study: until your exam', () => goalsCh.setStudyExam(date));
-/** The old plan's one-off note: answered, it goes for good, so its answer keeps Undo. */
-export const keepEndDate = (): boolean => goalChange('Your end date is kept', () => goalsCh.keepEndDate(), true);
-export const noEndDate = (): boolean => goalChange('No end date', () => goalsCh.noThanks(), true);
 /** The end of a dated goal: run it again, or carry on with no end date. The card goes with the answer: Undo. */
 export const finishGoal = (area: Area, choice: 'again' | 'ongoing'): boolean =>
   goalChange(

@@ -327,33 +327,6 @@ describe('r1a #9: day one', () => {
 });
 
 describe('r1a #10, #15, #17: the rest', () => {
-  it("doesn't show the old plan's note on Exercise while Today shows it", () => {
-    useDocs({}, (c) => {
-      c.goals = {
-        v: 1,
-        training: { kind: 'ongoing' },
-        study: { kind: 'ongoing' },
-        eating: { kind: 'ongoing' },
-        migrated: MON,
-        legacy: { start: MON, weeks: 12 },
-        oldPlan: { start: MON, weeks: 12 },
-      } as never;
-    });
-    setUi({ tab: 'gym' });
-    expect(html('Train')).not.toContain('Keep my end date');
-    useDocs({}, (c) => {
-      c.goals = {
-        v: 1,
-        training: { kind: 'ongoing' },
-        study: { kind: 'ongoing' },
-        eating: { kind: 'ongoing' },
-        migrated: MON,
-        legacy: { start: MON, weeks: 12 },
-        oldPlan: { start: MON, weeks: 12, shown: MON2 },
-      } as never;
-    });
-    expect(html('Train')).toContain('Keep my end date');
-  });
   it('says "About 60 min", with no full stop', () => {
     setUi({ tab: 'gym' });
     const h = html('Train');

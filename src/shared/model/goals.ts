@@ -5,9 +5,8 @@
 // Goals are about end dates and phases. They are not plan versions: Phase I's dated history (cfg.history) keeps what
 // the plan was on each day, and leaves the start, the length and the exam undated. Goals live beside it, in their own
 // small field (cfg.goals), and never touch the history.
-import { addD, dayFull, diffD, dow, earlier, fmtS, later, wkStart } from './dates.ts';
+import { addD, diffD, dow, fmtS, wkStart } from './dates.ts';
 import { shapeFor } from './defaults.ts';
-import type { Cfg } from './types.ts';
 
 export type Area = 'training' | 'study' | 'eating';
 export const AREAS: readonly Area[] = ['training', 'study', 'eating'];
@@ -48,26 +47,12 @@ export interface Ongoing {
   was?: Dated;
 }
 export type Goal = Ongoing | Dated;
-/** A plan from before Phase K that still had weeks to run: its start week and length. Kept only until the person
- *  answers the one-off "keep your end date" note (or chooses training's goal another way). */
-export interface OldPlan {
-  start: string;
-  weeks: number;
-  /** The day the note was first shown on Today. After that day it shows only in Train. */
-  shown?: string;
-}
 export interface Goals {
   v: 1;
   training: Goal;
   study: Goal;
   /** Eating is ongoing only, for now: the owner hasn't decided whether eating can be dated. */
   eating: Ongoing;
-  oldPlan?: OldPlan;
-  /** For a plan from before Phase K: the day it was moved to goals. Days before it keep the old plan's phases, as
-   *  plan.ts showed them (trainingPhase), and only the old plan's lighter weeks up to it seed the coach. */
-  migrated?: string;
-  /** The old plan's start week and length, stored at the migration, so later edits to settings never change the past. */
-  legacy?: { start: string; weeks: number };
   /** Each area's earlier dated goals, with the days each was in place, so past days keep their phases and labels. Never
    *  capped: the same goal brought back is one entry, and goals that covered no day before their end aren't kept. */
   before?: { training?: Past[]; study?: Past[] };
@@ -89,7 +74,7 @@ export interface Phase {
   tip?: string;
 }
 
-export type Reason = 'bad-dates' | 'eating-ongoing' | 'not-finished' | 'pick-new' | 'no-old-plan' | 'finished';
+export type Reason = 'bad-dates' | 'eating-ongoing' | 'not-finished' | 'pick-new' | 'finished';
 export interface Refused {
   ok: false;
   reason: Reason;
@@ -128,8 +113,6 @@ export const defaultGoals = (): Goals => ({
 /* ---------- weeks ---------- */
 /** The Monday that week 1 starts on. Weeks run Monday to Sunday, as the app's plan weeks do. */
 const firstMonday = (g: Dated): string => wkStart(g.start);
-/** The Monday of a goal's week number. */
-const mondayOf = (g: Dated, week: number): string => addD(firstMonday(g), (week - 1) * 7);
 /** How many weeks a dated goal covers (part weeks count). */
 export const weeksOf = (g: Dated): number => Math.ceil((diffD(g.end, firstMonday(g)) + 1) / 7);
 /** The week a day is in: 1 for the first, 0 or less before it. */
@@ -166,9 +149,8 @@ export const studyPhases = (weeks: number): Phases => ({
 
 /* ---------- reading a goal ---------- */
 /**
- * The phase a day is in, or null for an ongoing goal or one without phases. For a training goal kept from a legacy plan
- * ("Keep my end date") this is exactly plan.ts phase(weekNo(d)): the same names, blocks, lighter weeks and tip. A study
- * goal's main weeks are "Study weeks", not blocks.
+ * The phase a day is in, or null for an ongoing goal or one without phases. A study goal's main weeks are "Study
+ * weeks", not blocks.
  */
 export function phaseOn(g: Goal, d: string, area: Area = 'training'): Phase | null {
   if (g.kind !== 'dated' || !g.phases) return null;
@@ -227,17 +209,8 @@ export function goalOn(goals: Goals, area: 'training' | 'study', d: string): Dat
     }
   return null;
 }
-/**
- * The header's words for an area on a day, from the goal that was in place that day, so a past day reads as it did.
- * Before the migration, training reads as plan.ts's overline did ("Week 9 of 26", also past the old end).
- */
+/** The header's words for an area on a day, from the goal that was in place that day, so a past day reads as it did. */
 export function areaLabel(goals: Goals, area: 'training' | 'study', d: string): string | null {
-  if (goals.migrated && d < goals.migrated) {
-    const l = goals.legacy;
-    if (area !== 'training' || !l) return null;
-    const w = Math.floor(diffD(d, l.start) / 7) + 1;
-    return w < 1 ? `Before week 1 of ${l.weeks}` : `Week ${Math.min(w, l.weeks)} of ${l.weeks}`;
-  }
   const g = goalOn(goals, area, d);
   return g ? headerLabel(g, d, area) : null;
 }
@@ -247,23 +220,15 @@ export const todayLabel = (g: Goals, d: string): string | null =>
 /** The phase for a day with none: an ongoing goal. It reads as block 1, so exercises tagged for blocks 1 and 3 show
  *  and those for block 2 don't (plan.ts exFor), and no week is lighter. */
 export const NO_PHASE: Readonly<Phase> = { name: '', blk: 1 };
-/** The old plan as a dated goal, exactly as plan.ts read it, from the start and length stored at the migration. */
-function legacyGoal(l: { start: string; weeks: number }): Dated {
-  return { kind: 'dated', start: l.start, end: addD(l.start, l.weeks * 7 - 1), phases: oldPhases(l.weeks) };
-}
 /** A goal's phase on a day it covers, or NO_PHASE after its end. */
 const phaseIn = (g: Dated, d: string): Phase => (d > g.end ? { ...NO_PHASE } : (phaseOn(g, d) ?? { ...NO_PHASE }));
 /**
  * The training phase for a day: what plan.ts exFor and Gym.tsx PhaseTip should read in place of phase(weekNo(d)).
- * Never null, and it reads only what goals store, never the live settings. Days before the migration have the old
- * plan's phases (exactly plan.ts's, from the stored start and length). Later days have the phases of the dated goal
- * that was in place that day (from the day it was set until the day it was put away), and otherwise NO_PHASE. So
- * past days never change.
+ * Never null, and it reads only what goals store, never the live settings: the phases of the dated goal that was in
+ * place that day (from the day it was set until the day it was put away), and otherwise NO_PHASE. So past days never
+ * change.
  */
 export function trainingPhase(goals: Goals, d: string): Phase {
-  if (goals.migrated && d < goals.migrated)
-    // After the old plan's end plan.ts said "Plan complete" (with the last block), so that is kept too.
-    return (goals.legacy && phaseOn(legacyGoal(goals.legacy), d)) || { ...NO_PHASE };
   const g = goalOn(goals, 'training', d);
   return g ? phaseIn(g, d) : { ...NO_PHASE };
 }
@@ -392,20 +357,17 @@ function putAway(before: Goals['before'], area: 'training' | 'study', old: Dated
 }
 /**
  * Stores an area's new goal. `today` is null for changes that aren't a choice of the goal (marking the card shown).
- * Any other change to training answers the old plan's note, so it is dropped; and a dated goal being replaced (in
- * training or study) is kept in `before` for the days it was in place, so they keep their phases and labels.
+ * Otherwise a dated goal being replaced (in training or study) is kept in `before` for the days it was in place, so
+ * they keep their phases and labels.
  */
 function put(goals: Goals, area: Area, g: Goal, stored: boolean, today: string | null): Changed {
   const next = copy(goals),
     old = goals[area];
   if (area === 'eating') next.eating = { kind: 'ongoing' };
   else next[area] = copy(g);
-  if (area !== 'eating' && today) {
-    if (area === 'training') delete next.oldPlan;
-    if (old.kind === 'dated') {
-      const before = putAway(copy(goals.before), area, old, today);
-      if (before) next.before = before;
-    }
+  if (area !== 'eating' && today && old.kind === 'dated') {
+    const before = putAway(copy(goals.before), area, old, today);
+    if (before) next.before = before;
   }
   return { ok: true, goals: next, undo: stored ? copy(goals) : null };
 }
@@ -417,8 +379,8 @@ export function markShown(goals: Goals, area: Area, today: string, stored = true
   return put(goals, area, g.shown ? g : { ...g, shown: today }, stored, null);
 }
 /** Makes an area ongoing from today. A dated goal is kept in `was`, with the day it stopped, so setDated() with no
- *  dates brings it back and its lighter weeks after today never count as taken. `stored` is false when `goals` came
- *  from fromLegacy (nothing was stored): then undo is null, meaning remove the field. */
+ *  dates brings it back and its lighter weeks after today never count as taken. `stored` is false when nothing was
+ *  stored: then undo is null, meaning remove the field. */
 export function setOngoing(goals: Goals, area: Area, today: string, stored = true): GoalChange {
   const g = goals[area];
   return put(goals, area, g.kind === 'dated' ? { kind: 'ongoing', was: { ...g, stopped: today } } : g, stored, today);
@@ -487,22 +449,14 @@ export function finishWith(goals: Goals, area: Area, choice: Choice, today: stri
 /* ---------- sync ---------- */
 /**
  * This phone's goals kept over another device's newer copy (sync's mergePlan, r1b #2). The other device's goals are the
- * truth about the days gone by: its earlier goals (`before`) and the days each ran, and its move to goals with its old
- * plan. This phone's choice for each area is then made again from today through the same changes the app makes
- * (setDated, setOngoing), so the other device's goal is put away with the days it ran. A copy still asking the old
- * plan's note made no training choice, so it never undoes an answer given on the other device.
+ * truth about the days gone by: its earlier goals (`before`) and the days each ran. This phone's choice for each area
+ * is then made again from today through the same changes the app makes (setDated, setOngoing), so the other device's
+ * goal is put away with the days it ran.
  */
 export function mergeGoals(mine: Goals, theirs: Goals, today: string): Goals {
   let out = copy(theirs);
-  // The move to goals is the other device's whenever it made one, even if this phone moved earlier (K-int r2 #1): the
-  // days between the two moves keep what the other device showed for them. This phone's only fills a gap.
-  if (mine.migrated && !out.migrated) {
-    out.migrated = mine.migrated;
-    if (mine.legacy) out.legacy = copy(mine.legacy);
-  }
   const earliest = (a?: string, b?: string): string | undefined => (a && b ? (a < b ? a : b) : (a ?? b));
   for (const area of ['training', 'study'] as const) {
-    if (area === 'training' && mine.oldPlan && !theirs.oldPlan) continue;
     const m = mine[area],
       t = out[area];
     let r: GoalChange | null = null;
@@ -521,143 +475,11 @@ export function mergeGoals(mine: Goals, theirs: Goals, today: string): Goals {
   const follow = mergeFollow(mine, out, today);
   if (follow) out.follow = follow;
   else delete out.follow;
-  // The old plan's note: answered on either device is answered; still asked on both, shown from the first day shown.
-  if (!mine.oldPlan || !theirs.oldPlan) delete out.oldPlan;
-  else {
-    const shown = earliest(mine.oldPlan.shown, theirs.oldPlan.shown);
-    out.oldPlan = { ...theirs.oldPlan, ...(shown ? { shown } : {}) };
-  }
   return out;
 }
 
-/** What the goals are after an undo: the stored value put back, or, for null, the legacy reading of the plan. */
-export const undoGoals = (undo: Goals | null, today: string, cfg: Cfg): Goals => undo ?? fromLegacy(cfg, today);
-
-/* ---------- legacy plans, storing and loading ---------- */
-/**
- * The goals of a plan saved before Phase K (no cfg.goals). The old set-up made everyone pick a plan length, and the
- * owner's rule is ongoing by default. So training is ongoing (no week count); study is dated only when an exam date
- * still to come was set, from the plan's start week to the exam, with no phases (it has none today); eating is ongoing.
- * For someone whose length was a real choice, `oldPlan` remembers it while it still runs, and oldPlanNote() asks
- * whether to keep the end date. `migrated` is today: days before it keep the old plan's phases (trainingPhase). Store
- * the result straight away, so that date stays put. Nothing logged changes, and any area can be made dated in
- * Settings. The exam date also stays where it is (settings.exam): the taper reads it, and Phase I leaves it
- * undated.
- */
-export function fromLegacy(cfg: Cfg, today: string): Goals {
-  const s = cfg.settings,
-    out = defaultGoals(),
-    old = oldPlanOf(cfg),
-    weeks = Number.isInteger(s.weeks) && s.weeks >= 1 && s.weeks <= MAX_WEEKS ? s.weeks : 1;
-  out.migrated = today;
-  // The old plan as plan.ts read it today (with no start it counted from this week), stored so later edits to the
-  // settings never change past days.
-  out.legacy = { start: wkStart(isDate(s.start) ? s.start : today), weeks };
-  // The old plan is remembered for the one-off note only while it still has days to run.
-  if (old && addD(old.start, old.weeks * 7 - 1) >= today) out.oldPlan = old;
-  // An exam already gone is simply ongoing: no "Exam done" card for something the person never set up as a goal.
-  if (isDate(s.exam) && s.exam >= today) {
-    const planStart = wkStart(s.start || today),
-      // A goal runs at most MAX_WEEKS: an exam further off than that is counted from that many weeks before it.
-      earliest = addD(s.exam, -(MAX_WEEKS - 1) * 7),
-      // An exam before the plan's start is a goal of that one day (already finished, so ongoing).
-      start = earlier(s.exam, later(planStart, earliest));
-    out.study = { kind: 'dated', start, end: s.exam, set: today };
-  }
-  return out;
-}
-
-/** The legacy plan's start week and length, when it had a start and a sensible length. */
-function oldPlanOf(cfg: Cfg): OldPlan | undefined {
-  const s = cfg.settings;
-  if (!isDate(s.start) || !Number.isInteger(s.weeks) || s.weeks < 1 || s.weeks > MAX_WEEKS) return undefined;
-  return { start: wkStart(s.start), weeks: s.weeks };
-}
-/** The legacy plan's phases, exactly as plan.ts shapes them. */
-const oldPhases = (weeks: number): Phases => {
-  const s = shapeFor(weeks);
-  return { settleIn: s.settleIn, lighter: [...s.lighter] };
-};
-/** The Mondays of the stored old plan's lighter weeks that had started by the migration. Migrated plans are ongoing,
- *  so these seed the coach's store (coach.ts seedLighter): the coach then counts from the last one, as the plan did.
- *  Weeks after the migration never count, whatever the day it is run, and the live settings are never read. */
-export function legacyLighterWeeks(goals: Goals): string[] {
-  const l = goals.legacy,
-    upTo = goals.migrated;
-  if (!l || !upTo) return [];
-  const g = legacyGoal(l);
-  return oldPhases(l.weeks)
-    .lighter.map((w) => mondayOf(g, w))
-    .filter((d) => d <= upTo);
-}
-
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-/** "Sunday 4 April", with the year when it isn't this year's ("Sunday 2 January 2028"). */
-const longDay = (d: string, today: string): string =>
-  `${dayFull(dow(d))} ${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1]}` +
-  (d.slice(0, 4) === today.slice(0, 4) ? '' : ` ${d.slice(0, 4)}`);
-/**
- * The note for a migrated plan, while the old plan still has days to run: "Your plan now carries on with no end date.
- * Keep your old end date, Sunday 4 April?" It shows on Today on one day only (markNoteShown records it; redraws that
- * day keep it), then in Train only. Null once answered (keepEndDate, noThanks, or any choice of training's goal).
- */
-export function oldPlanNote(
-  goals: Goals,
-  today: string,
-  where: 'today' | 'train',
-): { text: string; keep: string; no: string; end: string } | null {
-  const o = goals.oldPlan;
-  if (!o) return null;
-  const end = addD(o.start, o.weeks * 7 - 1);
-  if (end < today) return null;
-  if (where === 'today' && o.shown != null && o.shown !== today) return null;
-  return {
-    text: `Your plan now carries on with no end date. Keep your old end date, ${longDay(end, today)}?`,
-    keep: 'Keep my end date',
-    no: 'No thanks',
-    end,
-  };
-}
-/** Records that the old plan's note was shown on Today today. */
-export function markNoteShown(goals: Goals, today: string, stored = true): GoalChange {
-  if (!goals.oldPlan) return refuse('no-old-plan', "There's no earlier plan to keep.");
-  const next = copy(goals);
-  next.oldPlan = { ...goals.oldPlan, shown: goals.oldPlan.shown ?? today };
-  return { ok: true, goals: next, undo: stored ? copy(goals) : null };
-}
-/** "Keep my end date": one tap makes training dated from the old start for the old length, with the old plan's exact
- *  phases, so the week labels and phases are what the old plan showed. */
-export function keepEndDate(goals: Goals, today: string, stored = true): GoalChange {
-  const o = goals.oldPlan;
-  if (!o || !oldPlanNote(goals, today, 'train')) return refuse('no-old-plan', "There's no earlier plan to keep.");
-  const g: Dated = {
-    kind: 'dated',
-    start: o.start,
-    end: addD(o.start, o.weeks * 7 - 1),
-    phases: oldPhases(o.weeks),
-    set: today,
-  };
-  return put(goals, 'training', g, stored, today);
-}
-/** "No thanks": training stays ongoing, and the note doesn't come back. */
-export function noThanks(goals: Goals, stored = true): GoalChange {
-  const next = copy(goals);
-  delete next.oldPlan;
-  return { ok: true, goals: next, undo: stored ? copy(goals) : null };
-}
+/** What the goals are after an undo: the stored value put back, or, for null, a new plan's (nothing stored). */
+export const undoGoals = (undo: Goals | null): Goals => undo ?? defaultGoals();
 
 function cleanPhases(raw: unknown, weeks: number): Phases | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
@@ -687,16 +509,6 @@ function cleanDated(raw: unknown): Dated | undefined {
   if (isDate(r.stopped)) g.stopped = r.stopped;
   return g;
 }
-function cleanOld(raw: unknown): OldPlan | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
-  const r = raw as Record<string, unknown>;
-  if (!isDate(r.start) || !Number.isInteger(r.weeks)) return undefined;
-  const weeks = r.weeks as number;
-  if (weeks < 1 || weeks > MAX_WEEKS) return undefined;
-  const out: OldPlan = { start: wkStart(r.start), weeks };
-  if (isDate(r.shown)) out.shown = r.shown;
-  return out;
-}
 function cleanGoal(raw: unknown): Goal {
   const d = cleanDated(raw);
   if (d) return d;
@@ -714,12 +526,7 @@ export function cleanGoals(raw: unknown): Goals | Unknown | undefined {
   if (unknownVersion(raw)) return raw;
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || (raw as { v?: unknown }).v !== 1) return undefined;
   const r = raw as Record<string, unknown>,
-    out: Goals = { v: 1, training: cleanGoal(r.training), study: cleanGoal(r.study), eating: { kind: 'ongoing' } },
-    old = cleanOld(r.oldPlan);
-  if (old) out.oldPlan = old;
-  if (isDate(r.migrated)) out.migrated = r.migrated;
-  const legacy = cleanOld(r.legacy);
-  if (legacy) out.legacy = { start: legacy.start, weeks: legacy.weeks };
+    out: Goals = { v: 1, training: cleanGoal(r.training), study: cleanGoal(r.study), eating: { kind: 'ongoing' } };
   const before = cleanBefore(r.before);
   if (before) out.before = before;
   const follow = cleanFollow(r.follow);
@@ -779,14 +586,11 @@ export function saveGoals(g: Goals): Goals {
   return isGoals(c) ? c : defaultGoals();
 }
 /**
- * The goals to use, from whatever cfg.goals holds. Nothing or junk: the legacy reading (stored: false). Another
- * version: the legacy reading too, but readOnly, so never save over it.
+ * The goals to use, from whatever cfg.goals holds. Nothing or junk: a new plan's, every area ongoing (stored: false).
+ * Another version: the same, but readOnly, so never save over it.
  */
-export function loadGoals(raw: unknown, cfg: Cfg, today: string): { goals: Goals; stored: boolean; readOnly: boolean } {
+export function loadGoals(raw: unknown): { goals: Goals; stored: boolean; readOnly: boolean } {
   const g = cleanGoals(raw);
   if (isGoals(g)) return { goals: g, stored: true, readOnly: false };
-  return { goals: fromLegacy(cfg, today), stored: false, readOnly: !!g };
+  return { goals: defaultGoals(), stored: false, readOnly: !!g };
 }
-/** The goals of a plan: cfg.goals when stored, else the legacy reading. */
-export const goalsOf = (cfg: Cfg, today: string): Goals =>
-  loadGoals((cfg as Cfg & { goals?: unknown }).goals, cfg, today).goals;

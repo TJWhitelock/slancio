@@ -3,18 +3,9 @@
 // goals.ts, coach.ts and trainer.ts; the changes are in changes/goals.ts.
 import { noStepUp } from './weekcheck.ts';
 import { today, wkStart } from '../../shared/model/dates.ts';
-import {
-  emptyStore,
-  loadCoach,
-  seedLighter,
-  suggestions,
-  type Card,
-  type CoachInput,
-  type CoachStore,
-} from './coach.ts';
+import { emptyStore, loadCoach, suggestions, type Card, type CoachInput, type CoachStore } from './coach.ts';
 import { examDatesOn, examOn, planOn, trackingOn } from './dated.ts';
 import { allDays, cfg, readDay } from './docs.ts';
-import { historyOf, viewOn } from './history.ts';
 import type { Shape } from '../../shared/model/defaults.ts';
 import {
   areaLabel,
@@ -32,15 +23,10 @@ import { LEG_PATTERNS, nearRace, racePhase } from '../../shared/model/goalplan.t
 import { EXERCISES } from '../../shared/model/library.ts';
 import { stillBack } from '../../shared/model/backcard.ts';
 
-/** The goals as the plan holds them (cfg.goals), or, before they are stored, the plan's reading of its old settings.
+/** The goals as the plan holds them (cfg.goals), or, before they are stored, a new plan's (every area ongoing).
  *  `readOnly` when another version of the app stored them: they are shown as ongoing and never saved over. */
-export const goalsState = (t = today()): ReturnType<typeof loadGoals> => {
-  // Before they are stored, read from the plan as it is on `t` (its exam date is dated, I-int r4 #1), so a change
-  // from a later week never moves today's countdown.
-  const c = cfg();
-  return loadGoals(c.goals, historyOf(c) ? viewOn(c, t) : c, t);
-};
-export const goals = (t = today()): Goals => goalsState(t).goals;
+export const goalsState = (): ReturnType<typeof loadGoals> => loadGoals(cfg().goals);
+export const goals = (): Goals => goalsState().goals;
 
 /** The coach's store as stored (cfg.coach): what a change starts from. Another version of the app's store is
  *  read-only: no cards, and never saved over. */
@@ -48,16 +34,8 @@ export function storedCoach(): { store: CoachStore; readOnly: boolean } {
   const s = loadCoach(cfg().coach);
   return s ? { store: s, readOnly: false } : { store: emptyStore(), readOnly: true };
 }
-/** The coach's store to read from. Before the move to goals is stored (offline on a first visit, say), it reads the
- *  old plan's lighter weeks so far as the move will seed them (K-int r2 #3), so a week the old plan made lighter reads
- *  lighter from the start, not only once the move is stored. Reading only: nothing is stored here. */
-export function coachState(): { store: CoachStore; readOnly: boolean } {
-  const s = storedCoach();
-  if (s.readOnly) return s;
-  const g = goalsState();
-  return g.stored || g.readOnly ? s : { store: seedLighter(s.store, g.goals), readOnly: false };
-}
-export const coachStore = (): CoachStore => coachState().store;
+/** The coach's store to read from. */
+export const coachStore = (): CoachStore => storedCoach().store;
 
 /** The personal trainer's answers, once they have been given (Train → Programme, or set-up). */
 export function answers(): Answers | null {
@@ -65,15 +43,14 @@ export function answers(): Answers | null {
   return a && typeof a === 'object' ? cleanAnswers(a) : null;
 }
 
-/** The training phase of a day, in place of plan.ts phase(weekNo(d)): the old plan's phases before the plan moved to
- *  goals, a dated goal's while it was in place, and none ({ name: '', blk: 1 }) for an ongoing goal. Past days keep
- *  theirs whatever is changed later. */
+/** The training phase of a day, in place of plan.ts phase(weekNo(d)): a dated goal's while it was in place, and none
+ *  ({ name: '', blk: 1 }) for an ongoing goal. Past days keep theirs whatever is changed later. */
 export const phaseOn = (d: string): Phase => trainingPhase(goals(), d);
 /** The shape of training's dated goal in place now (its length, settle-in and lighter weeks), which names the blocks
  *  an exercise can run in; null while training is ongoing (no blocks: every week reads as block 1). Not the old plan
  *  length in the settings (r1b #3). */
 export function goalShape(t = today()): Shape | null {
-  const g = effective(goals(t).training, t);
+  const g = effective(goals().training, t);
   if (g.kind !== 'dated') return null;
   return { weeks: weeksOf(g), settleIn: g.phases?.settleIn ?? 0, lighter: [...(g.phases?.lighter ?? [])] };
 }
@@ -103,7 +80,7 @@ function coachInput(t: string, store: CoachStore): CoachInput {
     dayOf: readDay,
     today: t,
     store,
-    goals: goals(t),
+    goals: goals(),
     ...(a ? { level: a.level, aim: a.aim, avoid: a.avoid } : {}),
     place: planOn(t).settings.progPlace === 'home' ? 'home' : 'gym',
     // Home-kit plan: a home plan from the kit swaps within it.
@@ -136,7 +113,7 @@ function coachInput(t: string, store: CoachStore): CoachInput {
 }
 /** The coach's cards for today (coach.ts suggestions), when training is tracked. Working them out changes nothing. */
 export function coachCards(t: string): Card[] {
-  const st = coachState();
+  const st = storedCoach();
   // Training tracked as dated (a change from a later week leaves today's cards as they were, I-int r3).
   if (st.readOnly || !trackingOn(t).train) return [];
   const input = coachInput(t, st.store),

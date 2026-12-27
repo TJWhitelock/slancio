@@ -14,7 +14,7 @@ import { buildSplit, liftLevel, OLDER } from '../../shared/model/splits.ts';
 import { ageNow } from './born.ts';
 import { cardioWeek, easierOn, exerciseOf, exerciseOn } from '../../shared/model/exerciseplan.ts';
 import type { Card } from '../../shared/model/coach.ts';
-import { coachState } from './coaching.ts';
+import { storedCoach } from './coaching.ts';
 import { cfg, readDay } from './docs.ts';
 import { isLegLift } from './plan.ts';
 
@@ -148,7 +148,7 @@ export const paceNow = (t: string): number | null => runPace(t, logsOn);
 /** The cardio plan's cards for today: clashes to sort out and the long session's next step. None when the coach's
  *  store is another version's (read-only). Working them out changes nothing. */
 export function cardioCardsNow(t: string): Card[] {
-  const st = coachState();
+  const st = storedCoach();
   if (st.readOnly) return [];
   // The longest before this week's Monday, as the week's cap reads it (r1 #11).
   const all = cardioCards({
