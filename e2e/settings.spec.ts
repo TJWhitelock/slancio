@@ -17,7 +17,7 @@ async function open(
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   const p = JSON.parse(fixturePlan());
-  // Festive mode off, so the colours checked here are the ones chosen whatever the month (advent.spec covers it).
+  // Festive mode off, so the colours checked here are the ones chosen whatever the month.
   Object.assign(p.docs.cfg.data.settings, { festive: false }, settings);
   await seed(page, JSON.stringify(p));
   await page.goto('/');

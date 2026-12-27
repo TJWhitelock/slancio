@@ -1,24 +1,19 @@
 // Combining this phone's unsaved changes with a newer copy saved from another device.
 // A month of logs is merged day by day: days changed on this phone keep this phone's version,
 // every other day takes the other device's version. Settings and the body log are kept whole
-// from this phone, and the person is told. When only the plan's rewards changed here (Phase J),
-// the other device's plan is taken and the two devices' rewards are combined.
+// from this phone, and the person is told.
 
 import { type CoachStore, cleanCoach, loadCoach, mergeCoach } from './coach.ts';
 import { cleanGoals, type Goals, mergeGoals } from './goals.ts';
 import { cleanExercise, isPlan } from './exercise.ts';
 import { type DatedCfg, withHistory } from './history.ts';
 import { cleanPhysio, mergePhysio } from './physio.ts';
-import { mergeRewards } from './rewards.ts';
 import { cleanExamPace, cleanTopics, MAX_TOPICS, plansStored, withStudyPlans } from './studyplans.ts';
 import type { Cfg } from './types.ts';
 import { newerWork } from './work.ts';
 
 /** '*' means the whole document changed here (an undo of a whole document, a restore, or an older change with no detail). */
 export const WHOLE = '*';
-/** The plan's rewards (good weeks banked, Advent doors opened) are all that changed here: saved apart from the rest of
- *  the plan, so banking a week or opening a door never sends this phone's copy of the plan over another device's. */
-export const REWARDS_PART = 'rewards';
 
 export interface Merged {
   data: unknown;
@@ -37,10 +32,6 @@ export function mergeDoc(name: string, mine: unknown, theirs: unknown, dirty: re
     }
     return { data: { ...out }, how: 'days' };
   }
-  // Only the rewards changed here (J-int r1b #2): the other device's plan, its edits and history included, with both
-  // devices' rewards.
-  if (name === 'cfg' && isObj(mine) && isObj(theirs) && dirty?.length && dirty.every((x) => x === REWARDS_PART))
-    return { data: withRewardsOf(mine as unknown as Cfg, theirs as unknown as Cfg), how: 'days' };
   return { data: mine, how: 'mine' };
 }
 
@@ -66,15 +57,6 @@ function mergeStudyExtras(mine: Cfg['settings'], theirs: Cfg['settings']): Cfg['
   else delete out.topics;
   if (Object.keys(pace).length) out.examPace = pace;
   else delete out.examPace;
-  return out;
-}
-
-/** The other device's plan, whole, with this phone's rewards combined into it. */
-export function withRewardsOf(mine: Cfg, theirs: Cfg): Cfg {
-  const out = JSON.parse(JSON.stringify(theirs)) as Cfg,
-    r = mergeRewards(mine.rewards, theirs.rewards);
-  if (Object.keys(r).length) out.rewards = r;
-  else delete out.rewards;
   return out;
 }
 
@@ -134,11 +116,8 @@ export function mergePlan(mine: Cfg, theirs: Cfg, today: string): Cfg {
   if (pt && (pm === undefined || pt.v !== 1)) next.physio = JSON.parse(JSON.stringify(theirs.physio));
   else if (pt && pm?.v === 1) next.physio = mergePhysio(pm, pt);
   // Study round two (review, 23 Dec): the other device's topics and hours needed are kept, not overwritten: each plan's
-  // topics are both lists together (this phone's first), and an exam's figures this phone lacks are the other's. As
-  // with the rewards, nothing added on either device is lost; only plans this phone still has keep them.
+  // topics are both lists together (this phone's first), and an exam's figures this phone lacks are the other's. Nothing
+  // added on either device is lost; only plans this phone still has keep them.
   next.settings = mergeStudyExtras(next.settings, theirs.settings);
-  // Phase J: nothing banked, opened or kept on either device is lost.
-  if (next.rewards !== undefined || theirs.rewards !== undefined)
-    next.rewards = mergeRewards(next.rewards, theirs.rewards);
   return withHistory(theirs, next, today);
 }

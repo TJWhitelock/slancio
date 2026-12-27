@@ -1,5 +1,5 @@
 // Phase K, the past never changes: random sequences of goal changes, days passing, storing and settings edits, and
-// every past day must read exactly as it did (training phase, Logbook name, Today's header, each area's label).
+// every past day must read exactly as it did (training phase, Today's header, each area's label).
 // The reviewer's round-5 property, extended to study. Made-up data only.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -64,7 +64,6 @@ const act: fc.Arbitrary<Act> = fc.oneof(
 const reading = (g: G.Goals, d: string): string =>
   [
     JSON.stringify(G.trainingPhase(g, d)),
-    G.logPhaseName(g, d),
     G.todayLabel(g, d),
     G.areaLabel(g, 'training', d),
     G.areaLabel(g, 'study', d),

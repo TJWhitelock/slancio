@@ -136,7 +136,7 @@ export async function goTab(page: Page, name: string): Promise<void> {
   await expect(seg).toHaveAttribute('aria-selected', 'true');
 }
 /** Opens Today's notices row (combined review, 14 Dec), so the cards it stacks (the end-date question, a finished
- *  goal, the week's review, Advent) show. It stays open until closed. */
+ *  goal, the week's review) show. It stays open until closed. */
 export async function openNotices(page: Page): Promise<void> {
   const row = page.locator('button.noticerow');
   await expect(row).toBeVisible();

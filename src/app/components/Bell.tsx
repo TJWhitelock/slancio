@@ -1,7 +1,6 @@
 // The bell (stage 4; a page of its own since 13 Dec, like Strava's; on every tab since 16 Dec): it opens Notifications,
 // a full page over the tab it was opened from (#friends/notifications; the page is in views/Friends.tsx). One list,
-// newest first: notices from Slancio (the Advent door), reminders already sent (2 days, kind and time only), and
-// Friends: follow requests waiting
+// newest first: reminders already sent (2 days, kind and time only), and Friends: follow requests waiting
 // (Approve or Decline there), kudos and comments on your posts from the last 2 weeks (at most 30), each with the
 // person's face, a bold title, a line and how long ago. What came since the page was last opened is shaded, and
 // opening it marks everything seen (the dot on the bell, Feed and Home goes). A tap on a request opens Friends; on
@@ -57,8 +56,7 @@ export function FindButton(): ReactNode {
 }
 
 /** The bell on Home's top bar (Today and Feed, the last button, 17 Dec): to Notifications, with a dot (and its words) only while something a person did is
- *  new (a request, kudos, a comment). Reminders already came as notifications, and a dot for the Advent door would be
- *  the kind of pull the research says to avoid (phase 2 plan, owner's choice 16 Dec). */
+ *  new (a request, kudos, a comment). Reminders already came as notifications. */
 export function Bell(): ReactNode {
   const dot = friendsDot();
   return (

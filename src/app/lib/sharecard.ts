@@ -31,7 +31,6 @@ import { newBests } from './train.ts';
 import { proteinWeek, trackingOn } from './dated.ts';
 import { cfg, readDay } from './docs.ts';
 import { onLocalChange } from './journal.ts';
-import { londonDate } from './seasons.ts';
 import { classLabel, isWorkout, liftDone } from './plan.ts';
 import { forgetShare, loadShare, sendCard, social } from './social.ts';
 import { exerciseNames } from './stats.ts';
@@ -223,7 +222,16 @@ const dayWord = (d: string, now: string): string =>
   d === now ? 'today' : d === addD(now, -1) ? 'yesterday' : dayFull(dow(d));
 
 /** Today in London: the account's weeks are London's (cards.ts weekNow), wherever the phone is. */
-const londonToday = (): string => londonDate(new Date());
+const LONDON = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/London',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+const londonToday = (): string => {
+  const p = Object.fromEntries(LONDON.formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+};
 /** Someone's card if it is this week's (London's), else null: a card held from before Monday midnight, until the next
  *  load, is nothing this week. */
 export const thisWeeksCard = (c: Card | null | undefined, week: string = wkStart(londonToday())): Card | null =>

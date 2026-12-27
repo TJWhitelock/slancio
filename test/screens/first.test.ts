@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { blockIn, defaultCfg, lighterIn, shapeFor } from '../../src/shared/model/defaults.ts';
 import { cleanBody, cleanCfg } from '../../src/shared/model/validate.ts';
-import { blkChoices, blkText, blockRanges, phase, planEnd, weeksText } from '../../src/app/lib/plan.ts';
+import { blkChoices, blkText, blockRanges, phase, weeksText } from '../../src/app/lib/plan.ts';
 import { hasAnyData } from '../../src/app/lib/progress.ts';
 import { buildPlan, defaultAnswers, planEndFrom, suggestTargets, weeksUntil } from '../../src/app/lib/setup.ts';
 import type { Cfg, Day, Meas } from '../../src/shared/model/types.ts';
@@ -41,7 +41,6 @@ describe('the shape of a plan', () => {
     expect(phase(4)).toMatchObject({ name: 'Lighter week', light: true });
     expect(phase(12).name).toBe('Block 3');
     expect(phase(13).name).toBe('Plan complete');
-    expect(planEnd()).toBe('2027-02-07');
   });
   it("describes each block's weeks", () => {
     expect(blockRanges(shapeFor(26))).toEqual([

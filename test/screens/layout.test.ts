@@ -1,7 +1,7 @@
 // Phase L1 (Option A): four area tabs (Today, Exercise, Study, Diet), the You page behind the avatar, Progress spread
 // over the areas and You, and Plan week opened from Today. The old addresses still open the same things.
-// The owner's navigation (11 Dec) changed some of this deliberately: You is a fifth tab (#you), the Logbook its second
-// view (#you/logbook), and each tab has a visible title in a top bar with shortcuts, in place of the one line and the
+// The owner's navigation (11 Dec) changed some of this deliberately: You is a fifth tab (#you), History its second
+// view (#you/history), and each tab has a visible title in a top bar with shortcuts, in place of the one line and the
 // initial button (test/screens/nav-you.test.ts has the rest).
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
@@ -60,7 +60,7 @@ describe('L1: the tabs are Today, Exercise, Study and Diet', () => {
 });
 
 describe('L1: You, behind the avatar, takes what Progress had', () => {
-  it('has You and its pages: Week review, Trends and Body log (You and its Logbook a tab since 11 Dec)', () => {
+  it('has You and its pages: Week review, Trends and Body log (You a tab since 11 Dec)', () => {
     expect(PAGES.you).toBeUndefined();
     expect(PAGES.logbook).toBeUndefined();
     expect(PAGES.week).toBe('Week review');
@@ -79,8 +79,6 @@ describe('L1: You, behind the avatar, takes what Progress had', () => {
     expect(parseHash('#progress/week')).toEqual({ settings: true, morePage: 'week' });
     expect(parseHash('#progress/trends')).toEqual({ settings: true, morePage: 'trends' });
     expect(parseHash('#progress/body')).toEqual({ settings: true, morePage: 'body' });
-    // The Logbook went (14 Dec): its old address opens History, which took its place (readiness P13).
-    expect(parseHash('#progress/logbook')).toMatchObject({ tab: 'you', settings: false, you: 'activity' });
     expect(parseHash('#body')).toEqual({ settings: true, morePage: 'body' });
     expect(hashOf({ tab: 'today', settings: false, morePage: null, ...parseHash('#progress/week') })).toBe('#you/week');
   });
@@ -184,8 +182,8 @@ describe('L1: the screens', () => {
     expect(h).not.toContain('Add a subject');
   });
   // The owner's navigation (11 Dec), deliberately: You is a tab (no Done; its title is the top bar's), Settings is the
-  // top bar's gear, and the Logbook (with the Advent calendar) is its second view.
-  it('has You: the account, this week, Week review, Trends, Body, and History as a view (no Logbook, 14 Dec)', () => {
+  // top bar's gear, and History is its second view.
+  it('has You: the account, this week, Week review, Trends, Body, and History as a view, with no Logbook', () => {
     setUi({ tab: 'you', you: 'progress' });
     const h = html('YouTab');
     expect(h).not.toContain('>Done</button>');

@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { _setDocsForTest, allDays, readDay } from '../../src/app/lib/docs.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { addStudy, saveExtra, setStudyMinutes, tick } from '../../src/app/lib/changes/day.ts';
-import { weekStats } from '../../src/app/lib/plan.ts';
+import { planStart, weekStats } from '../../src/app/lib/plan.ts';
 import { addD, wkStart } from '../../src/shared/model/dates.ts';
-import { banked, monthStudy, studyOn } from '../../src/app/lib/study.ts';
+import { studyDueOn } from '../../src/app/lib/dated.ts';
+import { monthStudy, studyOn } from '../../src/app/lib/study.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 
 function setup(days: Record<string, Day> = {}, tweak: (c: Cfg) => void = () => {}) {
@@ -98,13 +99,22 @@ describe('the month target', () => {
   it('no longer works out how far behind you are: Study never says "behind" (G review r1b #5)', () => {
     setup();
     expect(monthStudy('2026-12-10')).not.toHaveProperty('behind');
-    expect(banked('2026-12-10')).not.toHaveProperty('ahead');
   });
 });
 
-// What is due before a day (banked's `due`, from the plan's start) is fair: following the plan exactly, it never
-// exceeds what is done.
-const late = (d: string): number => banked(d).due - banked(d).done;
+/** The study due before a day, from the plan's start, each day's share as monthStudy counts it (days off take none). */
+function dueBefore(d: string): number {
+  let due = 0;
+  for (let x = planStart(); x < d; x = addD(x, 1)) if (!readDay(x).off) due += studyDueOn(x);
+  return Math.round(due);
+}
+/** What is due before a day less what is done up to it. */
+function late(d: string): number {
+  let done = 0;
+  for (let x = planStart(); x <= d; x = addD(x, 1)) done += studyOn(x);
+  return dueBefore(d) - done;
+}
+// What is due before a day is fair: following the plan exactly, it never exceeds what is done.
 describe('study due, fairly', () => {
   const ids = (c: Cfg, w: number) => (c.schedule[w] ?? []).find((b) => b.kind === 'study')?.id ?? '';
   it('is not behind when following the starter plan exactly (5 h a week, study on weekdays)', () => {
@@ -151,9 +161,9 @@ describe('study due, fairly', () => {
   }, 30_000); // About 9 months of mornings, each judged from the plan's start: slow with every worker busy.
   it('is less for days off', () => {
     setup();
-    const plain = banked('2026-12-10').due;
+    const plain = dueBefore('2026-12-10');
     setup({ '2026-12-02': { off: 'Holiday' }, '2026-12-03': { off: 'Sick day' } });
-    expect(banked('2026-12-10').due).toBe(plain - 2 * 84); // 2 and 3 December are weekdays
+    expect(dueBefore('2026-12-10')).toBe(plain - 2 * 84); // 2 and 3 December are weekdays
   });
   it('finds the end of short months', () => {
     setup({}, (c) => {

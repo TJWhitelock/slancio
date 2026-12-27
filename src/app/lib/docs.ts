@@ -206,8 +206,7 @@ export function allDays(): string[] {
 }
 
 /* ---------- saving ---------- */
-/** Keeps a changed document on this phone and queues it for the account. Pass the day for a month document, or
- *  'rewards' for the plan when only its rewards changed (merge.ts REWARDS_PART). */
+/** Keeps a changed document on this phone and queues it for the account. Pass the day for a month document. */
 export function save(name: DocName, part?: string): void {
   const doc = docs[name];
   if (!doc) return;

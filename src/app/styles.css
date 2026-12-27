@@ -1,5 +1,5 @@
 
-/* Slancio. A pocket logbook: a large title on each tab, a tappable day strip, big tap rows,
+/* Slancio, for the pocket: a large title on each tab, a tappable day strip, big tap rows,
    bottom sheets for every edit, five tabs at the thumb. System fonts only, so nothing loads from other sites. */
 /* Design tokens, from the design review's "Quiet Ledger" system (section 3.2).
    Type: one scale in rem times --fs (so the phone's text size still applies); the old --t1…--t6 point at it.
@@ -784,7 +784,6 @@ p.foot{margin:var(--s5) 0 0;text-align:center;font-size:var(--t-cap);color:var(-
 .addsub{display:flex;flex-direction:column;gap:8px}
 .subjects{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 .subjects .lbl{display:flex;justify-content:space-between;gap:8px;font-size:var(--t2)}
-.banked b{font-family:var(--display)}
 
 /* Pick a programme. */
 .q{display:flex;flex-direction:column;gap:6px}
@@ -1154,44 +1153,6 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 .rowb:disabled .what{color:var(--ink2)}
 /* "I had the idea", with the idea's name under it. */
 .btn .btnsub{display:block;font-size:var(--t2);font-weight:400;color:inherit}
-/* Phase J: the Logbook, the Advent calendar and the seasonal games (kept thin until Phase L's "You" page). Every
-   target is 44px or more, nothing needs hover, and nothing moves with reduced motion. */
-.emo{font-size:calc(1.25rem*var(--fs));line-height:1}
-.group.seasonal{margin-top:var(--s3)}
-.doors{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s2);margin-top:var(--s3)}
-.door{min-height:52px;aspect-ratio:1;border:0;border-radius:var(--r-ctl);background:var(--surface);color:var(--ink);font-weight:600;font-size:var(--t-head);display:grid;place-items:center;padding:0}
-.door:active{background:var(--fill-2)}
-.door.today{box-shadow:inset 0 0 0 2px var(--accent)}
-.door.opened{background:var(--accent-soft)}
-.door .dnum{display:flex;flex-direction:column;align-items:center;line-height:1.1}
-.door .dnum small{font-size:var(--t-cap);font-weight:400}
-/* Locked doors are see-through with a hairline, in both themes, so they never look raised or ready to tap (J-int r1a #3) */
-.door.locked{background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--ink2);cursor:default}
-.advent .secth{padding:0}
-.advent .skip{align-self:center;min-height:44px}
-.game{display:flex;flex-direction:column;gap:var(--s3)}
-.gboard{position:relative;border-radius:var(--r-card);background:var(--surface);touch-action:none;user-select:none;-webkit-user-select:none}
-/* Short enough that the page never scrolls during play at 390×844, and the score and Skip stay in view at 320×640 */
-.gboard.catch{height:min(36dvh,320px);overflow:hidden}
-.gboard .fall,.gboard .basket{position:absolute;width:calc(100% / var(--lanes));text-align:center;font-size:calc(1.75rem*var(--fs));line-height:1.2}
-.gboard .basket{bottom:var(--s2)}
-@media (prefers-reduced-motion:no-preference){.gboard.anim .basket{transition:left var(--d1) var(--ease-out)}}
-.gpad{display:flex;gap:var(--s2)}
-.gpad .btn{flex:1;min-height:52px}
-.gstat{margin:0;color:var(--ink2);font-size:var(--t-sub);text-align:center}
-.ggrid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:6px}
-.gcell{min-height:52px;aspect-ratio:1;border:0;border-radius:var(--r-ctl);background:var(--accent-soft);font-size:calc(1.5rem*var(--fs));display:grid;place-items:center;padding:0;color:var(--ink)}
-.gcell.up,.gcell.looked{background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--line)}
-.gcell.matched,.gcell.found{background:var(--good-soft)}
-.gcell.hint{box-shadow:inset 0 0 0 2px var(--accent)}
-.gresult{display:flex;flex-direction:column;gap:var(--s3);background:var(--surface);border-radius:var(--r-card);padding:var(--s5);text-align:center}
-.gresult h3{font-size:var(--t-head);letter-spacing:0;text-transform:none;color:var(--ink);font-family:var(--display)}
-.card.reward{align-items:center;text-align:center;padding:var(--s6) var(--s5)}
-.card.reward .rwemo{font-size:calc(3rem*var(--fs));line-height:1}
-.card.reward .rwtitle{margin:0;font-family:var(--display);font-size:var(--t-title2);line-height:1.25;font-weight:600;text-wrap:balance}
-.shelf{display:flex;align-items:flex-end;gap:4px;height:56px;padding:0 var(--s1);border-bottom:2px solid var(--line)}
-.shelf .book{width:14px;border-radius:3px 3px 0 0;background:var(--study)}
-.shelf .book.part{opacity:.5}
 /* ---------- Phase L1: Option A shell ---------- */
 /* A hero's actions: its one main button, and "···" for the rest, a square on the fill as tall as the button. */
 .heroact{display:flex;gap:var(--s2);align-items:stretch}
@@ -1302,13 +1263,12 @@ ul.previews{list-style:none;margin:0;padding:0;display:flex;flex-direction:colum
 .shades [role="radio"]:nth-child(1)::before{background:var(--sh0)}.shades [role="radio"]:nth-child(2)::before{background:var(--sh1)}.shades [role="radio"]:nth-child(3)::before{background:var(--sh2)}.shades [role="radio"]:nth-child(4)::before{background:var(--sh3)}.shades [role="radio"]:nth-child(5)::before{background:var(--sh4)}.shades [role="radio"]:nth-child(6)::before{background:var(--sh5)}
 .perday{display:grid;grid-template-columns:repeat(auto-fill,minmax(5.5em,1fr));gap:var(--s2)}
 .logends{margin:0;font-size:var(--t-cap);color:var(--ink2)}
-/* The You tab (the owner's option C, 11 Dec): the profile row, Progress | Logbook, the last 12 weeks, this week's
+/* The You tab (the owner's option C, 11 Dec): the profile row, Progress | History, the last 12 weeks, this week's
    tiles and the 12-week trends. */
 .youprof{display:flex;align-items:center;gap:var(--s4)}
 .youprof .av{flex:none;width:56px;height:56px;border-radius:var(--r-full);background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:var(--t-title2);font-weight:700}
 .youprof .lbl{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .youprof b{font-size:var(--t-head);font-weight:700}
-.youprof .gw{font-size:var(--t-sub);color:var(--ink2)}
 .youprof .badge{font-weight:400;color:var(--ink2);white-space:normal}
 /* You's header (12 Dec, Strava-style): the initial and name, then the counts, each count opening Friends. */
 .youprof.yme{flex-direction:column;align-items:stretch;gap:var(--s3)}
@@ -1324,7 +1284,7 @@ ul.previews{list-style:none;margin:0;padding:0;display:flex;flex-direction:colum
 .ycount{min-height:var(--tap);display:inline-flex;align-items:center;gap:.3em;padding:0;border:0;background:none;font-size:var(--t-sub);color:var(--ink2)}
 .yme .ycount b{color:var(--ink);font-weight:600;font-size:inherit}
 button.ycount{cursor:pointer}
-/* Progress | Activity | Logbook: the icon over the name, a line under the one open, across the page's width. */
+/* Progress | History: the icon over the name, a line under the one open, across the page's width. */
 /* You (13 Dec): the bar and its tabs read as one block (no line between), and the tabs stay right under the bar once
    scrolled to. --youbar-h is the bar's height, worked out as .topbar lays itself out (border-box: at least 51px,
    holding the notch area and then the taller of a 44px icon button and a one-line title at 1.3 line height), so the

@@ -91,12 +91,11 @@ function account(): Cfg {
   });
   c = ok(saveCardio(c, { ...defaultCardio('2026-12-01'), perWeek: 4 }, '2026-12-01'));
   c.settings.mealTimes = { v: 1, remind: { lunch: '12:30' }, rough: {} };
-  // What the redesign's earlier phases keep beside the plan (int r1 #1): goals, the coach's store, the trainer's
-  // answers and rewards.
+  // What the redesign's earlier phases keep beside the plan (int r1 #1): goals, the coach's store and the trainer's
+  // answers.
   c.goals = { v: 1, training: { kind: 'ongoing' }, study: { kind: 'ongoing' }, eating: { kind: 'ongoing' } };
   c.coach = { v: 1, dismissed: { lighter: 'x' }, next: {}, lighter: ['2026-11-23'] };
   c.trainer = { days: 3, length: 45, level: 'some', aim: 'general', place: 'gym', avoid: ['lunges'] };
-  c.rewards = { advent: { v: 1, year: 2026, doors: [3] } };
   return cleanCfg(c);
 }
 /** The account's plan with a ledger: days up to 19 Oct compacted, each frozen with what it read. */
@@ -119,16 +118,14 @@ function withLedger(c: Cfg): Cfg {
   });
 }
 /** The plan as the production app (0f26c2c, no format) sends it: none of the redesign, so no history, ledger, goals,
- *  coach's store, trainer's answers, rewards, exercise plan, study plans, diet type, meal times or idea preferences;
- *  the festive look read as the default; a meal option's allergens, an exercise's own rest and a study block's plan
- *  gone. */
+ *  coach's store, trainer's answers, exercise plan, study plans, diet type, meal times or idea preferences; a meal
+ *  option's allergens, an exercise's own rest and a study block's plan gone. */
 function production(c: Cfg): Cfg {
   const o = olderAt(c, 0) as DatedCfg & Record<string, unknown>,
     st = o.settings as unknown as Record<string, unknown>;
-  for (const k of ['history', 'goals', 'coach', 'trainer', 'rewards']) delete o[k];
+  for (const k of ['history', 'goals', 'coach', 'trainer']) delete o[k];
   delete st.pom;
   delete (st.mealPrefs as Record<string, unknown>).ideas;
-  if (st.look === 'festive' || st.look === 'festiveDark') st.look = 'berry';
   for (const list of Object.values(o.meals))
     for (const m of list)
       for (const k of ['allergens', 'none', 'has']) delete (m as unknown as Record<string, unknown>)[k];
@@ -203,7 +200,6 @@ describe('format numbers (carry.ts)', () => {
       'goals',
       'coach',
       'trainer',
-      'rewards',
       'ideas',
       'exercise',
       'studyPlans',
@@ -239,7 +235,6 @@ describe('format numbers (carry.ts)', () => {
       'topics',
       'foodLeaveOut',
       'history',
-      'look',
       'meal.allergens',
       'meal.has',
       'exercise.rest',
@@ -1505,8 +1500,7 @@ describe('the Worker: one protection for every older app', () => {
     expect(after.history?.changes.at(-1)?.on).toBe(today);
     // The ledger, and everything the production app doesn't know, kept.
     expect(after.history?.ledger).toEqual(before.history?.ledger);
-    for (const k of ['goals', 'coach', 'trainer', 'rewards', 'exercise'] as const)
-      expect(after[k], k).toEqual(before[k]);
+    for (const k of ['goals', 'coach', 'trainer', 'exercise'] as const) expect(after[k], k).toEqual(before[k]);
     expect(after.settings.studyPlans).toEqual(before.settings.studyPlans);
     expect(after.settings.diet).toBe('any');
     expect(after.settings.mealTimes).toEqual(before.settings.mealTimes);
@@ -1795,7 +1789,7 @@ describe('the app: an older copy on this phone takes what it couldn’t know, ne
     for (const d of DAYS.filter((x) => x < today))
       expect(versionOn(c, d).settings, d).toEqual(versionOn(acct, d).settings);
     expect((c as DatedCfg).history?.ledger).toEqual((acct as DatedCfg).history?.ledger);
-    for (const k of ['goals', 'coach', 'trainer', 'rewards'] as const) expect(c[k], k).toEqual(acct[k]);
+    for (const k of ['goals', 'coach', 'trainer'] as const) expect(c[k], k).toEqual(acct[k]);
     for (const d of DAYS.filter((x) => x < today))
       expect(versionOn(c, d).exercise ?? null, d).toEqual(versionOn(acct, d).exercise ?? null);
     expect(c.settings.diet).toBe('any');

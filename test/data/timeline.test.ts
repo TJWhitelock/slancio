@@ -148,7 +148,7 @@ function judged(today: string, from: string): Record<string, string> {
     put(`${ws} weekOnPlan`, dated.weekOnPlan(ws, today));
     put(`${ws} weekDays`, dated.weekDays(ws));
     put(`${ws} proteinWeek`, dated.proteinWeek(ws, today));
-    put(`${ws} goodWeek`, dated.goodWeek(ws, today));
+    put(`${ws} goodWeek`, dated.weekScore(ws, today)?.good ?? false);
   }
   return out;
 }
@@ -168,7 +168,7 @@ function frozenReading(d: string, week: boolean): string {
     s.classTarget,
     s.studyTarget,
     s.briskTarget,
-    dated.goodWeek(d, '2099-01-01'),
+    dated.weekScore(d, '2099-01-01')?.good ?? false,
     dated.proteinWeek(d, '2099-01-01').target,
     dated.weekDays(d).parts,
     dated.weekOnPlan(d, '2099-01-01').on,

@@ -386,8 +386,8 @@ function RemindOffer(): ReactNode {
 }
 
 /**
- * The notices of the day (combined review, 14 Dec): the end-date question, a goal finished, moving meal blocks, the
- * week's review and Advent, stacked into one slim row (the first, and how many more) so the schedule starts on the first
+ * The notices of the day (combined review, 14 Dec): the end-date question, a goal finished, moving meal blocks and the
+ * week's review, stacked into one slim row (the first, and how many more) so the schedule starts on the first
  * screen. Open shows the cards themselves, as before; each goes once answered.
  */
 function Notices(): ReactNode {
@@ -413,7 +413,6 @@ function Notices(): ReactNode {
       line: `${rv.title === 'Last week' ? 'Last week’s' : 'Your week’s'} review is ready`,
       card: <WeekReview />,
     });
-  // The Advent door's notice is in the bell now, on every tab (owner, 16 Dec).
   // First run phase 2: a plan made before the set-up flow, with the old starting point still in it.
   if (showCheck().length) list.push({ k: 'check', line: 'Check what was filled in for you', card: <CheckCard /> });
   if (showRemindOffer()) list.push({ k: 'remind', line: 'A reminder before your workouts?', card: <RemindOffer /> });

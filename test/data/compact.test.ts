@@ -163,7 +163,7 @@ function judged(): Record<string, string> {
     put(`${ws} weekOnPlan`, dated.weekOnPlan(ws, TODAY));
     put(`${ws} weekDays`, dated.weekDays(ws));
     put(`${ws} proteinWeek`, dated.proteinWeek(ws, TODAY));
-    put(`${ws} goodWeek`, dated.goodWeek(ws, TODAY));
+    put(`${ws} goodWeek`, dated.weekScore(ws, TODAY)?.good ?? false);
     // The week view's study row (I-int r2 #1).
     put(`${ws} weekStudy`, dated.weekStudy(ws));
   }
@@ -273,7 +273,7 @@ describe('compacting the history never re-judges a past day or week (r4a #7, r4b
             dated.weekOnPlan(ws, TODAY).on,
             dated.weekOnPlan(ws, TODAY).of,
             dated.weekOnPlan(ws, TODAY).days.map((x) => x.state),
-            dated.goodWeek(ws, TODAY),
+            dated.weekScore(ws, TODAY)?.good ?? false,
           ]),
         ]);
     setCfg(compact(0));
@@ -335,10 +335,10 @@ describe('compacting the history never re-judges a past day or week (r4a #7, r4b
       },
     });
     // Since 14 Dec a week is judged by its score (kept in the ledger as it was): the same after compaction.
-    const was = [dated.goodWeek(ws, TODAY), dated.weekScore(ws, TODAY)?.pct];
+    const was = [dated.weekScore(ws, TODAY)?.good ?? false, dated.weekScore(ws, TODAY)?.pct];
     setCfg(compact(0));
     expect(dated.isFrozen(ws)).toBe(true);
-    expect([dated.goodWeek(ws, TODAY), dated.weekScore(ws, TODAY)?.pct]).toEqual(was);
+    expect([dated.weekScore(ws, TODAY)?.good ?? false, dated.weekScore(ws, TODAY)?.pct]).toEqual(was);
   });
   it('never freezes the last seven days, and does nothing when only recent changes are left', () => {
     useHistory({ edits: [[SPAN - 3, (c) => void (c.settings.lifts = 5)]], days: {} });

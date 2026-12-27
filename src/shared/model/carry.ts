@@ -13,8 +13,8 @@
 // - 0: no marker at all. The production app (0f26c2c) is the only older app in the wild, and it predates all of the
 //   redesign, so a save with no format knows none of it.
 // - 1 (FMT_I): what the redesign's phases A to K added (no app of theirs ever shipped, so none sends 1 to 3): the plan's
-//   dated history and its ledger, goals, the coach's store, the trainer's answers, rewards, the meal ideas'
-//   preferences, the festive looks, a meal option's allergens, a skip's plan and a set's own weight.
+//   dated history and its ledger, goals, the coach's store, the trainer's answers, the meal ideas' preferences, a meal
+//   option's allergens, a skip's plan and a set's own weight.
 // - 4 (Phase L4): the exercise plan, an exercise's own rest, and cardio logs.
 // - 5 (Phase L5; L5's own marker `plans: 1` is read as 5): study plans, the 25/5 timer, and which plan a study block,
 //   tick, extra or timer is for, with a tick's real start and finish.
@@ -206,7 +206,6 @@ export const OWNED: readonly Owned[] = [
   top('goals', FMT_I),
   top('coach', FMT_I),
   top('trainer', FMT_I),
-  top('rewards', FMT_I),
   { k: 'ideas', since: FMT_I, path: ['settings', 'mealPrefs', 'ideas'] },
   top('exercise', FMT_L4, { dated: true, ledger: 'ex' }),
   set('studyPlans', FMT_L5, { dated: true, ledger: 'examRefs' }),
@@ -257,15 +256,14 @@ export const OWNED: readonly Owned[] = [
   // "Also leave out" (23 Dec, format 35), not dated: an older app keeps the ticks when it saves.
   set('foodLeaveOut', FMT_LEAVE),
 ];
-/** Parts of the plan's items later versions own, carried where the same item comes back without them: the look (a
- *  festive one read as the default by the production app), a meal option's allergens and "none of these" (same id and
- *  name), what it has (L6), an exercise's own rest (same id, L4), a study block's plan (same id and kind, L5), how food
- *  was tracked before Diet was switched off (set-up's `food`, L3; the format-7 app keeps set-up without it), the
- *  set-up's entries in the plan's history (`setup.past`, format 9: added where the save has none, as the app that sent
- *  it never dated the set-up). And the plan's history itself, which a save below format 1 doesn't have (basePlan). */
+/** Parts of the plan's items later versions own, carried where the same item comes back without them: a meal
+ *  option's allergens and "none of these" (same id and name), what it has (L6), an exercise's own rest (same id, L4), a
+ *  study block's plan (same id and kind, L5), how food was tracked before Diet was switched off (set-up's `food`, L3;
+ *  the format-7 app keeps set-up without it), the set-up's entries in the plan's history (`setup.past`, format 9: added
+ *  where the save has none, as the app that sent it never dated the set-up). And the plan's history itself, which a
+ *  save below format 1 doesn't have (basePlan). */
 export const OWNED_ITEMS: readonly { k: string; since: number }[] = [
   { k: 'history', since: FMT_I },
-  { k: 'look', since: FMT_I },
   { k: 'meal.allergens', since: FMT_I },
   { k: 'meal.has', since: FMT_L6 },
   { k: 'exercise.rest', since: FMT_L4 },

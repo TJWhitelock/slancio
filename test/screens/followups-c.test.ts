@@ -227,18 +227,6 @@ describe('2. no score for a plan with nothing to score', () => {
     c.settings.track = { ...c.settings.track, train: false, study: false, food: 'off', habits: false };
     c.settings.setup = { todo: [], planner: true, nudge: true };
   };
-  it('You: the score line stays for a week not scored yet but with targets (review N1)', () => {
-    useDocs({}, (c) => {
-      c.settings.start = addD(MON2, 7);
-    });
-    expect(html('YouTab')).toContain('class="gw num"');
-  });
-  it('You: no score line in the profile', () => {
-    useDocs({ [MON2]: { brisk: 10 } }, nothing);
-    const h = html('YouTab');
-    expect(h).not.toContain('class="gw num"');
-    expect(h).not.toContain('first good week');
-  });
   it('Week review: the days without a percentage, this week or one gone by', () => {
     useDocs({ [MON2]: { brisk: 10 } }, nothing);
     expect(html('Week')).not.toContain('wscore');
@@ -247,7 +235,6 @@ describe('2. no score for a plan with nothing to score', () => {
   });
   it('as soon as there is a target, the score comes back', () => {
     useDocs({ [MON2]: { brisk: 10 } });
-    expect(html('YouTab')).toContain('class="gw num"');
     expect(html('Week')).toContain('wscore');
   });
   it('a week still to come still says there is nothing to count yet', () => {

@@ -1,5 +1,4 @@
-// Phase 16a, the study loop: a study timer that logs when it stops, subjects for study, and hours banked towards the
-// exam.
+// Phase 16a, the study loop: a study timer that logs when it stops, and subjects for study.
 import { describe, expect, it } from 'vitest';
 import { _setDocsForTest, cfg, readDay } from '../../src/app/lib/docs.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
@@ -15,7 +14,7 @@ import {
   tick,
 } from '../../src/app/lib/changes/day.ts';
 import { addSubject, removeSubject } from '../../src/app/lib/changes/plan.ts';
-import { banked, bySubject, lastSubject, running, runs, studyOn } from '../../src/app/lib/study.ts';
+import { bySubject, lastSubject, running, runs, studyOn } from '../../src/app/lib/study.ts';
 import type { Day } from '../../src/shared/model/types.ts';
 
 const MON = '2026-11-16'; // the starter plan has a study block, mon-study, 19:30 to 20:30, on weekdays
@@ -203,37 +202,7 @@ describe('saved data', () => {
   });
 });
 
-describe('hours banked and by subject', () => {
-  it('counts study done against what was due since the plan started, up to the exam', () => {
-    // 5 hours a week over five one-hour weekday blocks: an hour due each weekday. Exam on the second Friday.
-    setup(
-      {
-        [MON]: { t: { 'mon-study': { m: 90, k: 'study', l: 'Study' } } },
-        '2026-11-17': { t: { 'tue-study': { m: 60, k: 'study', l: 'Study' } } },
-      },
-      (c) => {
-        c.settings.exam = '2026-11-27';
-        c.settings.taper = false; // the exam fortnight's extra study is tested in test/exercise/taper.test.ts
-      },
-    );
-    const b = banked('2026-11-19'); // Thursday: Mon, Tue and Wed were due
-    expect(b.done).toBe(150);
-    expect(b.due).toBe(180);
-    expect(b.total).toBe(600); // ten weekdays up to the exam
-    expect(b.to).toBe('2026-11-27');
-    cfg().settings.exam = '';
-    expect(banked('2026-11-19').to).toBe('2027-05-16'); // no exam: the plan's 26 weeks
-    cfg().settings.exam = '2027-08-01';
-    // An exam after the old plan length ends: up to the exam, as the length no longer ends anything (K-int r1a #5).
-    expect(banked('2026-11-19').to).toBe('2027-08-01');
-  });
-  it('days off are not due', () => {
-    setup({ '2026-11-17': { off: 'Sick day' } }, (c) => {
-      c.settings.exam = '2026-11-20';
-      c.settings.taper = false;
-    });
-    expect(banked('2026-11-19')).toMatchObject({ due: 120, total: 240 });
-  });
+describe('study by subject', () => {
   it('adds up study by subject, most first, with study that has none grouped together', () => {
     setup({
       [MON]: {

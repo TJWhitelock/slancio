@@ -19,7 +19,6 @@ import type { CoachStore } from '../../src/shared/model/coach.ts';
 import { mergePlan } from '../../src/shared/model/merge.ts';
 import { blkChoices, blkText, blockRanges } from '../../src/app/lib/plan.ts';
 import { calendarText } from '../../src/app/lib/changes/files.ts';
-import { banked } from '../../src/app/lib/study.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 import { cleanAnswers } from '../../src/shared/model/trainer.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -250,21 +249,6 @@ describe('an ongoing plan has no end: Study and the calendar file don’t stop a
       };
     });
     expect(until(calendarText(TODAY, new Date()))).toEqual([ymd(end)]);
-  });
-  it('study banked runs to the exam, wherever the old plan length ended; and counts everything since the start', () => {
-    const exam = addD(TODAY, 60);
-    useDocs(
-      {
-        [MON]: { t: { s: { m: 90, k: 'study', l: 'Study' } } },
-        [TODAY]: { t: { s: { m: 30, k: 'study', l: 'Study' } } },
-      },
-      (c) => {
-        c.settings.weeks = 4; // the old plan length ended a while ago
-        c.settings.exam = exam;
-        c.settings.studyMin = 7;
-      },
-    );
-    expect(banked(TODAY).to).toBe(exam);
   });
 });
 

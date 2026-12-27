@@ -305,7 +305,6 @@ describe('#5 an older app’s save keeps what this version owns (carry.ts)', () 
       'goals',
       'coach',
       'trainer',
-      'rewards',
       'ideas',
       'exercise',
       'studyPlans',

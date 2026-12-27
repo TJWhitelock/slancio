@@ -42,9 +42,6 @@ export const LARGEST = `${LS}largest`;
 /** Plan keys this phone's copy lacked when read, because an older version of the app wrote it, with the values cleaning
  *  filled in (docs.ts): kept until the account's copy has been seen, so they can be taken from it then. */
 export const CARRY = `${LS}carry`;
-/** Advent doors opened before the server confirmed the account, with the account they are for (rewards.ts), so a
- *  reload doesn't forget them. Not a document: saved into the plan once the account is confirmed. */
-export const HELD = `${LS}held`;
 /** The address of your own profile picture, as Friends last said (social.ts), so the You tab shows it as the app opens
  *  rather than the initial until Friends has loaded (the owner, 13 Dec). Not a document and never synced; it goes with
  *  the rest of this phone's copy when someone else signs in. */
@@ -81,7 +78,6 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   RECIPE_LIVE,
   LARGEST,
   CARRY,
-  HELD,
   MYPIC,
   SETUP_DRAFT,
   SETUP_QUICK,

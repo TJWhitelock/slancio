@@ -209,7 +209,6 @@ describe('junk never breaks anything', () => {
         G.headerLabel(lg.goals[a], '2026-12-08', a);
         G.phaseOn(lg.goals[a], '2026-12-08', a);
         G.finishCard(lg.goals, a, '2026-12-08', 'today');
-        G.freshPages(lg.goals[a]);
       }
       G.trainingPhase(lg.goals, '2026-12-08');
       G.oldPlanNote(lg.goals, '2026-12-08', 'today');

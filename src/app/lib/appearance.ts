@@ -1,4 +1,4 @@
-// Settings → Appearance's colour choice (15 Dec): Berry, Sage and Festive are the old two fields (look and matchPhone);
+// Settings → Appearance's colour choice (15 Dec): Berry and Sage are the old two fields (look and matchPhone);
 // Blue, Violet, Rose, Graphite and the "More colours" are `tint`, over Berry's palette (Night in dark). No picker
 // (owner, 15 Dec: "no picker, just more colour options"): every colour is one tap, made readable in code.
 import { type Accent, appearanceOf, lookFor, type Theme } from '../../shared/model/defaults.ts';

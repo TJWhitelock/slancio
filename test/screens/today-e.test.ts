@@ -30,7 +30,7 @@ const src = (f: string): string => readFileSync(fileURLToPath(new URL(`../../src
 const title = (h: string): string => text(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(h)?.[1] ?? '');
 const labels = (h: string): string[] => [...h.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((m) => m[1] ?? '');
 
-// A Monday in Advent, with last week's review due (Monday morning): two notices at once.
+// A Monday in December, with last week's review due (Monday morning): two notices at once.
 const DAY = '2026-12-14';
 beforeAll(async () => {
   await load('views/Today.tsx', 'Today');
@@ -73,11 +73,10 @@ describe('notices', () => {
     const h = html('Today');
     expect(h).toContain('class="notices"');
     // The end-date question leads (it comes first), with the review and the check of what a plan from before was filled
-    // in with (first run phase 2) counted behind it. Advent's door is in the bell now, not here (16 Dec).
+    // in with (first run phase 2) counted behind it.
     expect(text(h)).toMatch(/A question about your plan’s end date · 2 more Open/);
     // The cards themselves wait until it is opened.
     expect(h).not.toContain('Plan next week');
-    expect(h).not.toContain('door 14 is ready');
   });
   it('opens and closes (review r1 H1): the row passes its own state, and open shows the cards and Close', () => {
     useSettled();
