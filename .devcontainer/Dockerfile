@@ -6,7 +6,7 @@
 # Pinned to one exact, tested build (the digest after @), so every build uses the same image until a reviewed
 # pull request moves it: Dependabot proposes each week's new build (.github/dependabot.yml), and
 # scripts/pin-devcontainer.sh does the same by hand.
-FROM ghcr.io/tjwhitelock/dev-base:1@sha256:c052801f20556188488d1d28949962f854d3a5bd942fe4455c11a30b2cad5b16
+FROM ghcr.io/tjwhitelock/dev-base:1@sha256:7f42ac33cdaf17bd0fa61c3a7dd1010d4e669bd2a8b02332665fc2353e69271b
 
 # Everything that needs root happens here, while the image is built. The running container has no root access:
 # it runs as the "vscode" user with no-new-privileges (devcontainer.json and dev-base).

@@ -127,8 +127,7 @@ export function prepare(doc: unknown, id: string): Checked {
 }
 
 export type Imported =
-  | { ok: true; id: string; n: number; previous: string | null; removed: string[] }
-  | { ok: false; problems: string[] };
+  { ok: true; id: string; n: number; previous: string | null; removed: string[] } | { ok: false; problems: string[] };
 
 const UNCHANGED = 'The live recipes are unchanged.';
 

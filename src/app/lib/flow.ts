@@ -1271,14 +1271,7 @@ export function exWhatGaps(d: ExDraft): Gap[] {
  *  equipment (nothing picked), experience, aim, workouts a week, the split, then the days (and the time, when Your
  *  week is planned too). */
 export type GymPage =
-  | 'gym-where'
-  | 'gym-equip'
-  | 'gym-kit'
-  | 'gym-level'
-  | 'gym-aim'
-  | 'gym-lifts'
-  | 'gym-split'
-  | 'gym-days';
+  'gym-where' | 'gym-equip' | 'gym-kit' | 'gym-level' | 'gym-aim' | 'gym-lifts' | 'gym-split' | 'gym-days';
 export function gymGaps(page: GymPage, d: ExDraft, planner = areaOn('planner') && timesMode()): Gap[] {
   const { g, add } = gapList();
   if (page === 'gym-where' && !d.place) add('place', 'Where', 'Choose where you train');
