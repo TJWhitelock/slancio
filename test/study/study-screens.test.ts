@@ -342,7 +342,7 @@ describe('the past never changes', () => {
 describe('the Study set-up card', () => {
   it('takes more than one exam (Part A and Part B), each added once', () => {
     useDocs({}, (c) => {
-      c.settings.setup = { todo: ['study'], planner: true, nudge: true };
+      c.settings.setup = { todo: ['study'], planner: true, nudge: true, planBy: 'times', planChosen: 'times' };
     });
     expect(text(html('AreaSetup', { area: 'study' }))).toContain('Add another exam');
     const a = {

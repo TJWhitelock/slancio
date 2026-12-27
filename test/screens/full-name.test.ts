@@ -75,6 +75,7 @@ describe('your full name', () => {
         sex: 'male',
         born: '1996-03',
         areas: { exercise: true, study: false, diet: false, planner: false },
+        planBy: 'days',
         pic: null,
       },
       false,

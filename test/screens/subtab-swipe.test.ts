@@ -105,7 +105,7 @@ describe('where a page swipe may start', () => {
 describe('an area’s set-up on show', () => {
   it('takes no page swipe, so its answers are never lost to a stray one', () => {
     useDocs({}, (c) => {
-      c.settings.setup = { todo: ['exercise'], planner: true, nudge: true };
+      c.settings.setup = { todo: ['exercise'], planner: true, nudge: true, planBy: 'times', planChosen: 'times' };
     });
     setUi({ tab: 'gym' });
     expect(subtabsNow()).toBeNull();

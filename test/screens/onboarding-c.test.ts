@@ -42,6 +42,7 @@ const run = (o: Partial<FirstRun> = {}): FirstRun => ({
   sex: 'female',
   born: '1996-03',
   areas: { ...NONE, exercise: true },
+  planBy: o.areas?.planner ? 'times' : 'days',
   pic: null,
   ...o,
 });

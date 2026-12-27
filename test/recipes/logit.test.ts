@@ -162,10 +162,11 @@ describe('the Nutrition tab’s top bar: the book icon, "Recipes"', () => {
     });
     expect(shortcutsFor('food')).toEqual([]);
   });
-  it('Meal ideas’ and the shopping list’s addresses open Recipes; Meals’ and Meal preferences’ Settings › Nutrition (PR 4)', () => {
-    for (const h of ['#diet/ideas', '#food/ideas', '#eat/ideas', '#diet/shopping', '#more/mealplan', '#more/shopping'])
-      expect(parseHash(h), h).toEqual({ tab: 'food', settings: true, morePage: 'recipes' });
-    for (const h of ['#more/meals', '#more/mealprefs']) expect(parseHash(h)?.morePage, h).toBe('nutrition');
+  it('Recipes opens at its own address; the pages it replaced have none', () => {
+    expect(parseHash('#diet/recipes')).toEqual({ tab: 'food', settings: true, morePage: 'recipes' });
+    for (const h of ['#diet/ideas', '#diet/shopping']) expect(parseHash(h), h).toBeNull();
+    for (const h of ['#more/mealplan', '#more/shopping', '#more/meals', '#more/mealprefs'])
+      expect(parseHash(h)?.morePage, h).toBeNull();
   });
   it('the Recipes page’s list and search (25 Dec) have addresses of their own; opened from one, Back goes up to Recipes', () => {
     for (const [h, p] of [

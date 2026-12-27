@@ -41,7 +41,6 @@ import {
   ui,
 } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
-import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { versionOn } from '../../src/shared/model/history.ts';
 import type { Block, Cfg, Setup, SetupArea } from '../../src/shared/model/types.ts';
 import { cleanCfg, cleanName, cleanSetup } from '../../src/shared/model/validate.ts';
@@ -61,7 +60,13 @@ const html = (name: string, props: Record<string, unknown> = {}): string =>
 
 const WED = addD(MON, 9); // a Wednesday, the plan's second week
 const MON2 = addD(MON, 7);
-const ALL: Setup = { todo: ['exercise', 'study', 'diet', 'planner'], planner: true, nudge: true };
+const ALL: Setup = {
+  todo: ['exercise', 'study', 'diet', 'planner'],
+  planner: true,
+  nudge: true,
+  planBy: 'times',
+  planChosen: 'times',
+};
 /** A new person's plan as first run leaves it: every area chosen and still to set up. */
 const fresh = (more: (c: Cfg) => void = () => {}): void =>
   useDocs({}, (c) => {
@@ -87,24 +92,15 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('the stored name and set-up state', () => {
-  it('reads a plan from before as fully set up, with Planner on and no name (existing users never re-run set-up)', () => {
-    const old = JSON.parse(JSON.stringify(defaultCfg())) as { settings: Record<string, unknown> };
-    delete old.settings.name;
-    delete old.settings.setup;
-    const c = cleanCfg(old);
-    // Plan by worked out once from the plan (Your week on: Days and times, as it showed before), then kept.
-    expect(c.settings.setup).toEqual({ todo: [], planner: true, nudge: true, planBy: 'times' });
-    expect(c.settings.name).toBe('');
-    expect(toFinish(c)).toEqual([]);
-    for (const a of ['exercise', 'study', 'diet', 'planner'] as const) expect(needsSetup(a, c), a).toBe(false);
-  });
   it('keeps only known areas, each once, in order; a name is one trimmed line of at most 40', () => {
     expect(cleanSetup({ todo: ['diet', 'nope', 'exercise', 'diet', 7], planner: false, nudge: 0 })).toEqual({
       todo: ['exercise', 'diet'],
       planner: false,
       nudge: true,
+      planBy: 'times',
+      planChosen: 'times',
     });
-    expect(cleanSetup('junk')).toEqual({ todo: [], planner: true, nudge: true });
+    expect(cleanSetup('junk')).toEqual({ todo: [], planner: true, nudge: true, planBy: 'times', planChosen: 'times' });
     expect(cleanName('  Sam\u0000 \n')).toBe('Sam');
     expect(cleanName('x'.repeat(60))).toHaveLength(40);
     expect(cleanName(42)).toBe('');
@@ -147,7 +143,14 @@ describe('first run: a name and the areas', () => {
     a.track = { ...a.track, study: false, food: 'off' };
     expect(chosenAreas(a)).toEqual(['exercise']);
     const c = buildPlan(a);
-    expect(c.settings.setup).toEqual({ todo: ['exercise'], planner: false, nudge: true, flow: true, planBy: 'days' });
+    expect(c.settings.setup).toEqual({
+      todo: ['exercise'],
+      planner: false,
+      nudge: true,
+      flow: true,
+      planBy: 'days',
+      planChosen: 'days',
+    });
     expect(c.settings.track).toMatchObject({ train: true, study: false, food: 'off' });
     const labels = Object.values(c.schedule).flatMap((d) => d.map((b) => b.label));
     for (const x of ['Wake up', 'Work', 'Go to bed']) expect(labels, x).not.toContain(x);
@@ -549,7 +552,7 @@ describe('areas switched off and on again', () => {
   });
   it('hides Plan week, its row on Today and the Planner group while Planner is off', () => {
     useDocs({}, (c) => {
-      c.settings.setup = { todo: [], planner: false, nudge: true };
+      c.settings.setup = { todo: [], planner: false, nudge: true, planBy: 'times', planChosen: 'times' };
     });
     expect(html('Today')).not.toContain('id="yd-week"');
     setUi({ settings: true, morePage: null });

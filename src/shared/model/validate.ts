@@ -14,7 +14,7 @@ import { cleanGoals } from './goals.ts';
 import { SPLIT_KEYS } from './splits.ts';
 import { cleanAnswers } from './trainer.ts';
 import { cleanLogs, cleanRoutes } from './cardio.ts';
-import { cleanExercise, loadExercise } from './exercise.ts';
+import { cleanExercise } from './exercise.ts';
 import {
   cleanExamPace,
   cleanPapers,
@@ -212,8 +212,8 @@ function cutAt(s: string, n: number): string {
  *  none). */
 export const cleanName = (v: unknown): string =>
   typeof v === 'string' ? cutAt(v.replace(BREAKS, ' ').replace(BIDI, '').trim(), MAX_NAME).trim() : '';
-/** The set-up state (Phase L2). Missing or strange: fully set up with Planner on, as every plan from before it was.
- *  Each area at most once, known areas only. */
+/** The set-up state (Phase L2). Missing or strange: fully set up with Planner on, planned by days and times. Each area
+ *  at most once, known areas only. */
 export function cleanSetup(v: unknown): Setup {
   const o = asObject(v),
     todo = Array.isArray(o.todo) ? o.todo.slice(0, 20) : [];
@@ -224,31 +224,11 @@ export function cleanSetup(v: unknown): Setup {
     ...(o.food === 'meals' || o.food === 'mfp' ? { food: o.food } : {}),
     ...(o.flow === true ? { flow: true as const } : {}),
     ...(o.times === true ? { times: true as const } : {}),
-    ...(o.planBy === 'days' || o.planBy === 'times' ? { planBy: o.planBy } : {}),
-    // What was chosen; a plan saved with the earlier true ("chosen") reads it as the mode it had then.
-    ...(o.planChosen === 'days' || o.planChosen === 'times'
-      ? { planChosen: o.planChosen }
-      : o.planChosen === true && (o.planBy === 'days' || o.planBy === 'times')
-        ? { planChosen: o.planBy }
-        : {}),
+    planBy: o.planBy === 'days' ? 'days' : 'times',
+    planChosen: o.planChosen === 'days' ? 'days' : 'times',
     ...(typeof o.studyAt === 'string' && cleanTime(o.studyAt) ? { studyAt: cleanTime(o.studyAt) } : {}),
     ...((SPLIT_KEYS as readonly unknown[]).includes(o.splitPick) ? { splitPick: o.splitPick as string } : {}),
   };
-}
-/** "Plan by" for a plan from before it was asked (26 Dec): Days and times when Your week is on, its week has a
- *  workout or study at a time, or a set cardio session (fixed, or a walk or an Other) has one (re-review 6), else Just
- *  the days, so the times shown and their reminders carry on as they were. */
-export function planByOfWeek(
-  schedule: Record<number, readonly Block[]>,
-  planner = false,
-  cardio?: { fixed?: readonly { at?: string; any?: true }[]; extra?: readonly { at?: string }[] } | null,
-): 'days' | 'times' {
-  return planner ||
-    Object.values(schedule).some((day) => day.some((b) => (b.kind === 'gym' || b.kind === 'study') && !!b.s)) ||
-    (cardio?.fixed ?? []).some((x) => !!x.at && !x.any) ||
-    (cardio?.extra ?? []).some((x) => !!x.at)
-    ? 'times'
-    : 'days';
 }
 /** One weekday's blocks, up to 60, for a plan saved with version `v`. Version 4: waking up and going to bed are time
  *  markers, not ticks. Older plans are changed once; after that a person's own choice for those blocks is kept. */
@@ -628,14 +608,6 @@ export function cleanCfg(raw: unknown): Cfg {
   // "My physio's exercises" (21 Dec): the list as given; another version as it is.
   const physio = cleanPhysio(c.physio);
   if (physio) out.physio = physio;
-  // Plan by, worked out once for a plan from before it was asked (then kept with the plan), from its week and its set
-  // cardio sessions.
-  const su = out.settings.setup;
-  if (su && !su.planBy)
-    out.settings.setup = {
-      ...su,
-      planBy: planByOfWeek(out.schedule, su.planner, loadExercise(out.exercise).plan?.cardio),
-    };
   return out;
 }
 

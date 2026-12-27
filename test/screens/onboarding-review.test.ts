@@ -26,6 +26,7 @@ async function fresh(areas: Partial<FirstRun['areas']>): Promise<void> {
     sex: 'female',
     born: '1996-03',
     areas: { ...NONE, ...areas },
+    planBy: 'days',
     pic: null,
   };
   expect(

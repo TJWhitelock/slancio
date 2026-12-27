@@ -11,7 +11,6 @@ import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { placeInDays, splitLegs } from '../../src/shared/model/gymdays.ts';
 import { SPLITS, type SplitKey } from '../../src/shared/model/splits.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
-import { SETUP_DRAFT } from '../../src/app/lib/storage.ts';
 
 const ALL = { exercise: true, study: false, diet: true, planner: false };
 const run = (o: Partial<FirstRun> = {}): FirstRun => ({
@@ -21,6 +20,7 @@ const run = (o: Partial<FirstRun> = {}): FirstRun => ({
   sex: 'female',
   born: '1996-03',
   areas: ALL,
+  planBy: 'days',
   pic: null,
   ...o,
 });
@@ -309,64 +309,19 @@ describe('the pages as drawn', () => {
     expect(F.quickFill(d).cardioMore ?? []).toEqual([]);
     expect(F.quickFill(d).cardio).toBe('no');
   });
-  // Re-review (25 Dec): a draft kept on the phone by the build before, as it saved it.
-  const keptByOldBuild = (o: Partial<F.ExDraft>) =>
-    localStorage.setItem(
-      SETUP_DRAFT,
-      JSON.stringify({ v: 1, at: Date.now(), exercise: { ...training({ avail: [1, 3, 5] }), ...o } }),
-    );
   const reopen = () => {
     F._resetFlowForTest(); // the app closed and opened again
     F.startQuick();
     return F.draftOf('exercise');
   };
-  // A class as the old sheet added it (ids c1, c2…).
+  // A class (ids c1, c2…).
   const oldClass = { ...spin, id: 'c1' };
-  it('a class added on the old page after Your week (answer unset) opens with Yes, the class listed and planned', async () => {
-    await slim();
-    keptByOldBuild({ cardioMore: ['class'], cardioList: [oldClass], cardioSet: null });
-    const d = reopen();
-    expect(d.cardioSet).toBe('yes');
-    expect(d.cardioList?.map((x) => x.id)).toEqual(['c1']);
-    expect(F.quickFill(d).cardioList?.map((x) => x.id)).toEqual(['c1']);
-    F.flowView();
-    F.goPage('exercise', 'ex-week');
-    const h = await draw('exercise');
-    expect(h).toMatch(/role="radio" aria-checked="true"[^>]*>Yes, add them</);
-    expect(h).toContain('Spin class');
-  });
-  it('Classes ticked with a class added and No (the old page could leave it): opens with Yes', async () => {
-    await slim();
-    keptByOldBuild({ cardioMore: ['class'], cardioList: [oldClass], cardioSet: 'no' });
-    expect(reopen().cardioSet).toBe('yes');
-  });
-  it('a No chosen with other sessions, and an unset answer with none, open as they were', async () => {
-    await slim();
-    keptByOldBuild({ cardioList: [{ ...oldClass, act: 'swim', cls: undefined }], cardioSet: 'no' });
-    expect(reopen().cardioSet).toBe('no');
-    keptByOldBuild({ cardioSet: null });
-    expect(reopen().cardioSet).toBeNull();
-  });
-  it('No tapped, a class added, then Classes unticked (an old draft): opens with Yes', async () => {
-    await slim();
-    keptByOldBuild({ cardioMore: [], cardioList: [oldClass], cardioSet: 'no' });
-    expect(reopen().cardioSet).toBe('yes');
-  });
-  it('a No chosen on this build with a class kept opens as No (only old drafts are mended)', async () => {
+  it('a draft kept on the phone opens as it was kept: a No with a class kept opens as No', async () => {
     await slim();
     F.keepDraft('exercise', training({ avail: [1, 3, 5], cardioSet: 'no', cardioList: [oldClass] }));
-    expect(JSON.parse(localStorage.getItem(SETUP_DRAFT) ?? '{}').sets).toBe(1);
     const d = reopen();
     expect(d.cardioSet).toBe('no');
     expect(d.cardioList?.map((x) => x.id)).toEqual(['c1']);
-  });
-  it('an old draft mended stays mended when another area is kept on this build', async () => {
-    await slim();
-    keptByOldBuild({ cardioMore: ['class'], cardioList: [oldClass], cardioSet: null });
-    F._resetFlowForTest();
-    F.startQuick();
-    F.keepDraft('diet', food());
-    expect(reopen().cardioSet).toBe('yes');
   });
   // Re-review 2: the workouts follow the days on, however they came on.
   it('sessions then another day tapped, or the days tapped then the sessions: the same workouts', async () => {

@@ -151,7 +151,13 @@ describe('B3: Diet off and on again the same day', () => {
   it('keeps what was used in the stored set-up, cleaned', () => {
     expect(cleanSetup({ todo: [], food: 'mfp' }).food).toBe('mfp');
     expect(cleanSetup({ todo: [], food: 'off' }).food).toBeUndefined();
-    expect(cleanSetup({ todo: [] })).toEqual({ todo: [], planner: true, nudge: true });
+    expect(cleanSetup({ todo: [] })).toEqual({
+      todo: [],
+      planner: true,
+      nudge: true,
+      planBy: 'times',
+      planChosen: 'times',
+    });
   });
 });
 

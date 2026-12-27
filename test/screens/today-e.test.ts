@@ -46,7 +46,7 @@ afterEach(() => vi.useRealTimers());
 function useSettled(days: Record<string, Day> = {}, tweak: (c: Cfg) => void = () => {}): void {
   useDocs({ [addD(DAY, -10)]: { brisk: 20 }, ...days }, (c) => {
     c.settings.start = addD(DAY, -28);
-    c.settings.setup = { todo: [], planner: true, nudge: true };
+    c.settings.setup = { todo: [], planner: true, nudge: true, planBy: 'times', planChosen: 'times' };
     tweak(c);
   });
 }
@@ -128,7 +128,13 @@ describe('the hero and the schedule', () => {
 function useFresh(): void {
   useDocs({}, (c) => {
     c.settings.start = DAY;
-    c.settings.setup = { todo: ['exercise', 'study', 'diet'], planner: true, nudge: true };
+    c.settings.setup = {
+      todo: ['exercise', 'study', 'diet'],
+      planner: true,
+      nudge: true,
+      planBy: 'times',
+      planChosen: 'times',
+    };
   });
 }
 
@@ -157,7 +163,7 @@ describe('a first run', () => {
   it('an area once set up leaves the card; the next one is the main button', () => {
     useDocs({}, (c) => {
       c.settings.start = DAY;
-      c.settings.setup = { todo: ['study', 'diet'], planner: true, nudge: true };
+      c.settings.setup = { todo: ['study', 'diet'], planner: true, nudge: true, planBy: 'times', planChosen: 'times' };
     });
     const h = html('Today');
     expect(h).toMatch(/class="btn"[^>]*>Set up Study</);

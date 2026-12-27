@@ -347,9 +347,14 @@ export async function plannerToSetUp(page: Page): Promise<void> {
     expect(doc).toBeTruthy();
   }).toPass({ timeout: 15000 });
   if (!doc) throw new Error('no plan');
-  // Such a plan never had Plan by (26 Dec): it is worked out from the plan (Your week on: Days and times).
-  const { planBy: _, ...setup } = doc.data.settings.setup ?? {};
-  doc.data.settings.setup = { ...setup, planner: true, todo: [...new Set([...(setup.todo ?? []), 'planner'])] };
+  // Your week on is Days and times (Plan by, 26 Dec).
+  const setup = doc.data.settings.setup ?? {};
+  doc.data.settings.setup = {
+    ...setup,
+    planner: true,
+    planBy: 'times',
+    todo: [...new Set([...(setup.todo ?? []), 'planner'])],
+  };
   const r = await page.request.put('/api/docs/cfg', {
     headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin', 'X-Slancio-Account': user },
     data: { base: doc.t, data: doc.data },

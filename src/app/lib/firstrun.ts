@@ -27,8 +27,8 @@ export interface FirstRun {
   born: string;
   areas: Record<SetupArea, boolean>;
   /** "How should it plan your days?" (owner, 26 Dec): Just the days, or Days and times (Your week on, with its usual
-   *  wake and bed and no work assumed, never asked in set-up). null until chosen; absent in a first run from before it was asked. */
-  planBy?: PlanBy | null;
+   *  wake and bed and no work assumed, never asked in set-up). null until chosen. */
+  planBy: PlanBy | null;
   /** The photo chosen, if any. */
   pic: Blob | null;
 }
@@ -144,7 +144,7 @@ export async function finishFirstRun(
     }),
     st = c.settings.setup;
   if (times && st) c.settings.setup = { ...st, todo: st.todo.filter((x) => x !== 'planner'), times: true };
-  // Plan by as chosen, kept with the plan (a first run from before it was asked has it worked out from its week).
+  // Plan by as chosen, kept with the plan.
   if (f.planBy && c.settings.setup) c.settings.setup = { ...c.settings.setup, planBy: f.planBy, planChosen: f.planBy };
   setPlan(c);
   return true;

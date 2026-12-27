@@ -45,6 +45,7 @@ async function fresh(born = '1996-03'): Promise<void> {
     sex: 'female',
     born,
     areas: { exercise: true, study: false, diet: false, planner: false },
+    planBy: 'days',
     pic: null,
   };
   const deps = {
@@ -172,6 +173,7 @@ describe('C2: answers survive the app closing part-way through a step', () => {
       sex: 'female',
       born: '1996-03',
       areas: ALL,
+      planBy: 'days',
       pic: null,
     };
     const deps = {
@@ -195,9 +197,9 @@ describe('C2: answers survive the app closing part-way through a step', () => {
   });
   it('each change is kept on the phone, and a reload opens the step with it', () => {
     F.keepDraft('exercise', half());
-    expect(stored()).toEqual({ v: 1, at: expect.any(Number), sets: 1, exercise: half() });
+    expect(stored()).toEqual({ v: 1, at: expect.any(Number), exercise: half() });
     F.keepDraft('diet', { ...F.dietDraft(), diet: 'vegan' });
-    expect(Object.keys(stored() as object).sort()).toEqual(['at', 'diet', 'exercise', 'sets', 'v']);
+    expect(Object.keys(stored() as object).sort()).toEqual(['at', 'diet', 'exercise', 'v']);
     F._resetFlowForTest(); // the app closed: what was in memory has gone
     expect(F.draftOf('exercise')).toEqual(half());
     expect(F.draftOf('diet').diet).toBe('vegan');
@@ -226,10 +228,10 @@ describe('C2: answers survive the app closing part-way through a step', () => {
     F.keepDraft('exercise', d);
     expect(F.saveArea('exercise', d)).toBeNull();
     // The gym time waits for Your week in its answers (onboarding redesign, 20 Dec).
-    expect(Object.keys(stored() as object).sort()).toEqual(['at', 'diet', 'planner', 'sets', 'v']);
+    expect(Object.keys(stored() as object).sort()).toEqual(['at', 'diet', 'planner', 'v']);
     F.keepDraft('study', { subjects: [{ ...F.subjectDraft(), name: 'Maths' }], gone: [] });
     F.dropArea('diet');
-    expect(Object.keys(stored() as object).sort()).toEqual(['at', 'planner', 'sets', 'study', 'v']);
+    expect(Object.keys(stored() as object).sort()).toEqual(['at', 'planner', 'study', 'v']);
     F.finishFlow();
     expect(ls.m.has(SETUP_DRAFT)).toBe(false);
   });

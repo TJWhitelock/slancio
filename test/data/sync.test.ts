@@ -209,7 +209,7 @@ describe('Plan by: a plan combined on a 409 while sending (re-review 4)', () => 
    *  device in a cardio plan this phone doesn't have yet (so the combined plan takes it). */
   const timed = (run: boolean): Cfg => {
     let c = defaultCfg();
-    c.settings.setup = { todo: [], planner: true, nudge: true, planBy: 'times', studyAt: '18:30' };
+    c.settings.setup = { todo: [], planner: true, nudge: true, planBy: 'times', planChosen: 'times', studyAt: '18:30' };
     c.settings.studyPlans = [
       { id: 'p1', name: 'Spanish', shade: 0, target: 'daily', week: 0, days: [0, 60, 0, 0, 0, 0, 0], exams: [] },
     ];
@@ -258,12 +258,12 @@ describe('Plan by: the schedule this phone sends (re-review 5)', () => {
       planner: false,
       nudge: true,
       planBy: 'days',
-      ...(chosen ? { planChosen: 'days' as const } : {}),
+      planChosen: chosen ? 'days' : 'times',
     };
     return c;
   };
   for (const chosen of [true, false])
-    it(`Just the days ${chosen ? 'chosen' : 'worked out from an old plan'}: the PUT ${chosen ? 'carries' : 'leaves out'} endOnly, and a change to it alone is sent again`, async () => {
+    it(`Just the days ${chosen ? 'chosen' : 'after Days and times was chosen'}: the PUT ${chosen ? 'carries' : 'leaves out'} endOnly, and a change to it alone is sent again`, async () => {
       const calls = fakeServer([
         ok({ user: 'alex@example.com', docs: { cfg: { t: 100, data: daysPlan(chosen) } } }),
         ok({ ok: true }),

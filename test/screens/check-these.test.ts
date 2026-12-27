@@ -69,6 +69,7 @@ describe('a plan from the set-up flow', () => {
         sex: 'male',
         born: '1996-03',
         areas: { exercise: false, study: false, diet: true, planner: false },
+        planBy: 'days',
         pic: null,
       },
       false,

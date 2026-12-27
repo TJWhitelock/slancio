@@ -102,7 +102,7 @@ describe('the top bar', () => {
   });
   it('leaves out Plan week without the Planner (Today then has only This day); meal suggestions off changes nothing on Nutrition', () => {
     useDocs({}, (c) => {
-      c.settings.setup = { todo: [], planner: false, nudge: true };
+      c.settings.setup = { todo: [], planner: false, nudge: true, planBy: 'times', planChosen: 'times' };
       c.settings.show = { ...c.settings.show, mealIdeas: false };
     });
     setUi({ tab: 'today' });

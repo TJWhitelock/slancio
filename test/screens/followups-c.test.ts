@@ -46,7 +46,7 @@ const at = (d: string, hhmm = '10:00'): void => {
 const fresh = (todo: SetupArea[], start = MON2, days: Record<string, Day> = {}, more: (c: Cfg) => void = () => {}) =>
   useDocs(days, (c) => {
     c.settings.start = start;
-    c.settings.setup = { todo: [...todo], planner: true, nudge: true };
+    c.settings.setup = { todo: [...todo], planner: true, nudge: true, planBy: 'times', planChosen: 'times' };
     more(c);
   });
 
@@ -132,7 +132,13 @@ describe('1. a day counts only what it shows', () => {
     const h = cleanHistory({ v: 1, changes: [{ on: MON2, before: { settings: { setup: 'junk' } } }] }) as {
       changes: { before: { settings: { setup: unknown } } }[];
     };
-    expect(h.changes[0]?.before.settings.setup).toEqual({ todo: [], planner: true, nudge: true });
+    expect(h.changes[0]?.before.settings.setup).toEqual({
+      todo: [],
+      planner: true,
+      nudge: true,
+      planBy: 'times',
+      planChosen: 'times',
+    });
   });
   it('a past day before the set-up shows no made-up rows, and no "appear once" line once it is set up', () => {
     fresh(['exercise'], addD(MON2, -7));
@@ -156,7 +162,13 @@ describe('1. a day counts only what it shows', () => {
     });
     const all = dayCounts(MON2).total;
     fresh(['exercise', 'study'], addD(MON2, -7), { [addD(MON2, -1)]: { brisk: 20 } }, (c) => {
-      c.settings.setup = { todo: ['exercise', 'study'], planner: true, nudge: false };
+      c.settings.setup = {
+        todo: ['exercise', 'study'],
+        planner: true,
+        nudge: false,
+        planBy: 'times',
+        planChosen: 'times',
+      };
     });
     expect(text(html('Today'))).toContain(`0 of ${all - 2}`);
   });
@@ -175,7 +187,7 @@ describe('1. a day counts only what it shows', () => {
 describe('2. no score for a plan with nothing to score', () => {
   const nothing = (c: Cfg): void => {
     c.settings.track = { ...c.settings.track, train: false, study: false, food: 'off', habits: false };
-    c.settings.setup = { todo: [], planner: true, nudge: true };
+    c.settings.setup = { todo: [], planner: true, nudge: true, planBy: 'times', planChosen: 'times' };
   };
   it('Week review: the days without a percentage, this week or one gone by', () => {
     useDocs({ [MON2]: { brisk: 10 } }, nothing);
@@ -277,7 +289,13 @@ describe('5. after an area’s set-up, the next one', () => {
   });
   it('the next area is offered even with Today’s card put off till later', () => {
     fresh(['exercise', 'study'], MON2, {}, (c) => {
-      c.settings.setup = { todo: ['exercise', 'study'], planner: true, nudge: false };
+      c.settings.setup = {
+        todo: ['exercise', 'study'],
+        planner: true,
+        nudge: false,
+        planBy: 'times',
+        planChosen: 'times',
+      };
     });
     A.finishSetup('exercise', answersNow(MON2));
     expect(toastAct?.label).toBe('Set up Study');

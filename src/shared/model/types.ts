@@ -292,13 +292,12 @@ export interface Setup {
    *  its own page, so a first run's set-up flow never shows that page. */
   times?: true;
   /** "How should it plan your days?" (26 Dec): Just the days (no gym, study or session at a planned time anywhere, and
-   *  no reminder at one) or Days and times. A plan from before it was asked has it worked out once from its week
-   *  (planByOfWeek), so nothing changes for anyone. */
-  planBy?: 'days' | 'times';
-  /** What the person chose for Plan by (the first run's question, or Plan by on Your first week); absent when it was
-   *  worked out from an older plan. Settings' Your week switch changes `planBy` but never this. Reminders are limited
-   *  to the end of the day only while both are 'days' (re-review 6: nothing changes silently for anyone). */
-  planChosen?: 'days' | 'times';
+   *  no reminder at one) or Days and times. Set by the first run's question; Settings' Your week switch changes it. */
+  planBy: 'days' | 'times';
+  /** What the person chose for Plan by (the first run's question, or Plan by on Your first week). Settings' Your week
+   *  switch changes `planBy` but never this. Reminders are limited to the end of the day only while both are 'days'
+   *  (re-review 6: nothing changes silently for anyone). */
+  planChosen: 'days' | 'times';
   /** The study time chosen with Days and times ("HH:MM"): each study day starts then, or after a workout. */
   studyAt?: string;
   /** The split picked with Change on the slim Your week (a ready-made split's key), so it stays the person's pick
