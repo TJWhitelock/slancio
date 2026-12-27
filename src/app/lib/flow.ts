@@ -30,7 +30,7 @@ import * as exCh from './changes/exercise.ts';
 import * as A from './actions.ts';
 import { areaOn, liftsNow as liftsOn, needsSetup, setupOf, timesMode } from './areas.ts';
 import * as plan from './changes/plan.ts';
-import { chooseSplit, exerciseOf } from '../../shared/model/exerciseplan.ts';
+import { chooseSplit, exerciseOf, legsDays } from '../../shared/model/exerciseplan.ts';
 import {
   answersNow,
   setStepGoal as setUpSteps,
@@ -1512,6 +1512,37 @@ const isDays = (v: readonly number[] | null | undefined, n: number): v is number
   !!v && v.length === n && new Set(v).size === n && v.every((x) => Number.isInteger(x) && x >= 0 && x <= 6);
 /** The cardio days picked from `pool`: the long day first, then the easy days' usual order; a new runner's runs not
  *  on days next to each other where the days allow (the cardio plan leaves such a run out, R10). */
+/** Cardio days (build plan; one function for set-up and the Cardio plan's count): the free days first, then weights
+ *  days without legs, then legs days, `n` in all where there are that many. */
+function cardioDaysFrom(
+  free: readonly number[],
+  weights: readonly number[],
+  legs: readonly number[],
+  n: number,
+  long: number | null,
+  spaced: boolean,
+): number[] {
+  const first = pickCardioDays(free, n, long, spaced),
+    upper =
+      first.length < n
+        ? pickCardioDays(
+            weights.filter((x) => !legs.includes(x)),
+            n - first.length,
+            null,
+            false,
+          )
+        : [],
+    low =
+      first.length + upper.length < n
+        ? pickCardioDays(
+            weights.filter((x) => legs.includes(x)),
+            n - first.length - upper.length,
+            null,
+            false,
+          )
+        : [];
+  return [...first, ...upper, ...low];
+}
 function pickCardioDays(pool: readonly number[], n: number, long: number | null, spaced: boolean): number[] {
   const out: number[] = [];
   if (long != null && pool.includes(long)) out.push(long);
@@ -1613,28 +1644,16 @@ export function fillExercise(d0: ExDraft): ExDraft {
           !((cur?.noHardBeforeLegs ?? true) && legsAt.includes((x + 1) % 7)) &&
           !((cur?.noHardAfterLegs ?? true) && legsAt.includes((x + 6) % 7)),
         order = picked != null ? [picked, ...LONG_ORDER.filter((x) => x !== picked)] : LONG_ORDER,
-        lead = longAsked(d) && d.cardioLong !== 'none' ? (order.find(okLong) ?? null) : null,
-        first = pickCardioDays(pool, n, lead, spaced),
-        // No free day left: weights days take the rest (build plan), days without legs first; Your week says so.
-        upper =
-          first.length < n
-            ? pickCardioDays(
-                gymDays.filter((x) => !setDays.includes(x) && !legsAt.includes(x)),
-                n - first.length,
-                null,
-                false,
-              )
-            : [],
-        more =
-          first.length + upper.length < n
-            ? pickCardioDays(
-                gymDays.filter((x) => !setDays.includes(x) && legsAt.includes(x)),
-                n - first.length - upper.length,
-                null,
-                false,
-              )
-            : [];
-      cardioDays = [...first, ...upper, ...more];
+        lead = longAsked(d) && d.cardioLong !== 'none' ? (order.find(okLong) ?? null) : null;
+      // No free day left: weights days take the rest (build plan), days without legs first; Your week says so.
+      cardioDays = cardioDaysFrom(
+        pool,
+        gymDays.filter((x) => !setDays.includes(x)),
+        legsAt,
+        n,
+        lead,
+        spaced,
+      );
     }
   }
   return {
@@ -1785,25 +1804,21 @@ export function cardioCount(p: CardioPlan, n: number): CardioPlan {
   }
   if (days.length < k) {
     const c = cfg(),
-      gym = c.settings.lifts > 0 ? (exerciseOf(c).plan?.split?.weekdays ?? []) : [],
-      open = planFreeDays(p).filter((x) => !days.includes(x)),
-      free = pickCardioDays(
+      plan = exerciseOf(c).plan,
+      gym = c.settings.lifts > 0 ? (plan?.split?.weekdays ?? []) : [],
+      legs = c.settings.lifts > 0 ? legsDays(plan).map((x) => x.day) : [],
+      open = planFreeDays(p).filter((x) => !days.includes(x));
+    days = [
+      ...days,
+      ...cardioDaysFrom(
         open.filter((x) => !gym.includes(x)),
+        open.filter((x) => gym.includes(x)),
+        legs,
         k - days.length,
         null,
         planNewRunner(p),
-      );
-    days = [...days, ...free];
-    if (days.length < k)
-      days = [
-        ...days,
-        ...pickCardioDays(
-          open.filter((x) => gym.includes(x)),
-          k - days.length,
-          null,
-          false,
-        ),
-      ];
+      ),
+    ];
   }
   return { ...out, days: days.sort((a, b) => a - b) };
 }

@@ -13,7 +13,7 @@ import { type CardioExtra, weekPlan } from '../../src/shared/model/cardio.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
-import { cardioWeek, exerciseOf } from '../../src/shared/model/exerciseplan.ts';
+import { cardioWeek, exerciseOf, legsDays } from '../../src/shared/model/exerciseplan.ts';
 import { dayFull, dow } from '../../src/shared/model/dates.ts';
 import { cleanAnswers } from '../../src/shared/model/trainer.ts';
 
@@ -443,5 +443,46 @@ describe('the wiring the re-review found untested', () => {
     const h = await draw('views/setup/YourWeek.tsx', 'LiftWeek', { d: both(), set: () => {} });
     expect(h).toContain('Workouts: Full body, 3 days');
     expect(h).not.toMatch(/Workouts: Full body, 3 days[^<]*<\/span><small>/);
+  });
+});
+
+describe('weights days for cardio: days without legs first, in set-up and on the Cardio plan (third review)', () => {
+  // Upper/lower on Tuesday, Wednesday, Friday and Sunday: the usual cardio order would take Wednesday, a legs day.
+  const ul = both({ avail: [0, 2, 3, 5], lifts: 4, cardioPer: 1, cardioLong: 'none' });
+  it('set-up puts cardio on a day without legs once the free days run out', () => {
+    const f = F.fillExercise(ul),
+      w = F.previewWeek(ul, T),
+      shared = w.days.filter((x) => x.kind === 'both');
+    expect(f.split).toBe('ul4');
+    expect(shared).toHaveLength(1);
+    expect(shared[0]?.items[0]?.line).toMatch(/^Upper/);
+  });
+  it('the Cardio plan’s count takes weights days once free days run out, days without legs first', async () => {
+    await firstRun();
+    // Upper/lower on Sunday, Monday, Wednesday and Thursday, cardio on Thursday: the next by the usual order would be
+    // Wednesday, a legs day.
+    expect(F.saveArea('exercise', { ...ul, avail: [0, 1, 3, 4] })).toBeNull();
+    const p = exerciseOf(cfg()).plan?.cardio,
+      gym = exerciseOf(cfg()).plan?.split?.weekdays ?? [],
+      legs = legsDays(exerciseOf(cfg()).plan).map((x) => x.day);
+    if (!p) throw new Error('no plan');
+    expect(F.cardioCountMost(p)).toBe(4);
+    const two = F.cardioCount(p, 2);
+    expect(two.days).toHaveLength(2);
+    for (const x of two.days ?? []) {
+      expect(gym).toContain(x);
+      expect(legs).not.toContain(x);
+    }
+  });
+  it('the Set sessions page says when a set session cuts the cardio', async () => {
+    const { createElement } = await import('react'),
+      { renderToStaticMarkup } = await import('react-dom/server'),
+      m = (await import(
+        /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/setup/YourWeek.tsx', import.meta.url))
+      )) as { SetSessions: FunctionComponent<{ d: F.ExDraft; set: () => void }> },
+      d = cyclist({ avail: [1, 2, 3], cardioPer: 3, cardioSet: 'yes', cardioExtra: [{ ...football, days: [2] }] });
+    expect(renderToStaticMarkup(createElement(m.SetSessions, { d, set: () => {} }))).toContain(
+      '2 cardio sessions, not 3: set sessions take the other days you could train.',
+    );
   });
 });
