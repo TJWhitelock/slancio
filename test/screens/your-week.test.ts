@@ -584,3 +584,32 @@ describe('Settings › Exercise opens the same pages (D8) and Exercise switched 
     expect(cfg().settings.steps).toBe(steps);
   });
 });
+
+/* ---------- re-homed from the old pages' tests (build step 9) ---------- */
+describe('Help with a sport on Your training (re-homed from the sport-aim tests)', () => {
+  const gaps = (d: F.ExDraft) =>
+    pageGaps(registryOf('exercise').find((p) => p.key === 'ex-training') as never, d, { planner: false });
+  it('Which sport? is asked once Help with a sport is picked, and named on its own', () => {
+    expect(leftLine(gaps(lifter({ aim: 'run', sport: null })))).toBe('1 left: Which sport?');
+    expect(gaps(lifter({ aim: 'run', sport: 'cycle' }))).toEqual([]);
+    expect(gaps(lifter({ aim: 'general', sport: null }))).toEqual([]);
+  });
+  it('saved with the sport, in the answers and the split; opened again it comes back, nothing asked', async () => {
+    await firstRun();
+    const d = lifter({ gymTime: '', avail: [1, 3, 5], lifts: 3, aim: 'run', sport: 'cycle' });
+    expect(F.saveArea('exercise', d)).toBeNull();
+    expect(exerciseOf(cfg()).plan?.split).toMatchObject({ aim: 'run', sport: 'cycle' });
+    F.openArea('exercise');
+    const back = F.draftOf('exercise');
+    expect([back.aim, back.sport]).toEqual(['run', 'cycle']);
+    expect(gaps(back)).toEqual([]);
+  });
+});
+describe('home kit at Home (re-homed from the home-kit set-up tests)', () => {
+  it('at home with no kit given: bodyweight (Nothing) until it is set in Settings', async () => {
+    await firstRun();
+    expect(F.saveArea('exercise', lifter({ gymTime: '', place: 'home', avail: [1, 3, 5], lifts: 3 }))).toBeNull();
+    expect(exerciseOf(cfg()).plan?.split).toMatchObject({ place: 'home', kit: [] });
+    expect(cfg().settings.homeKit).toEqual([]);
+  });
+});

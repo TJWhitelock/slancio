@@ -214,18 +214,7 @@ const withTime = (meta: string, at?: string): string => {
   const [day, ...rest] = meta.split(' · ');
   return [day, at, ...rest].filter(Boolean).join(' · ');
 };
-export function OwnCardioList({
-  d,
-  set,
-  notes = {},
-  addNow = 0,
-}: {
-  d: F.ExDraft;
-  set: Set;
-  /** C13: a note on a session's row, with its fix (a whole draft). */
-  notes?: Record<string, F.RowNote>;
-  addNow?: number;
-}): ReactNode {
+export function OwnCardioList({ d, set, addNow = 0 }: { d: F.ExDraft; set: Set; addNow?: number }): ReactNode {
   const list = d.cardioList ?? [],
     extra = d.cardioExtra ?? [],
     sheet = useSessionSheet(d, set),
@@ -234,8 +223,8 @@ export function OwnCardioList({
   useEffect(() => {
     if (addNow) sheet.open(list.length < 7 ? 'f' : 'x', list.length < 7 ? list.length : extra.length);
   }, [addNow]);
-  const row = (key: string, title: string, meta: string, open: () => void, remove: () => void, said?: F.RowNote) => (
-    <div key={key} className={`row subjrow${said ? ' hasnote' : ''}`}>
+  const row = (key: string, title: string, meta: string, open: () => void, remove: () => void) => (
+    <div key={key} className="row subjrow">
       <button type="button" className="rowbtn" aria-haspopup="dialog" onClick={open}>
         <span className="lbl">
           <span className="what">{title}</span>
@@ -245,7 +234,6 @@ export function OwnCardioList({
       <button type="button" className="iconbtn x" aria-label={`Remove ${title}`} onClick={remove}>
         ×
       </button>
-      {said ? <RowNote n={said} set={set} /> : null}
     </div>
   );
   return (
@@ -257,7 +245,6 @@ export function OwnCardioList({
           withTime(ownMeta(x), x.at),
           () => sheet.open('f', i),
           () => set({ ...d, cardioList: list.filter((_, j) => j !== i) }),
-          notes[x.id],
         ),
       )}
       {extra.map((x, i) =>
@@ -267,7 +254,6 @@ export function OwnCardioList({
           withTime(extraMeta(x), x.at),
           () => sheet.open('x', i),
           () => set({ ...d, cardioExtra: extra.filter((_, j) => j !== i) }),
-          notes[x.id],
         ),
       )}
       {list.length < 7 || extra.length < MAX_EXTRA_SESSIONS ? (
@@ -281,21 +267,6 @@ export function OwnCardioList({
           <span className="lbl">
             <span className="what accent">+ {any ? 'Add another' : 'Add a session'}</span>
           </span>
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
-/** C13 (the approved mockup, screen 8): a note under a row, one line, with one text-button fix (44px). */
-export function RowNote({ n, set }: { n: F.RowNote | null; set: (d: F.ExDraft) => void }): ReactNode {
-  if (!n) return null;
-  return (
-    <div className="rownote">
-      <small role="status">{n.text}</small>
-      {n.fix ? (
-        <button type="button" className="btn text sm" onClick={() => set(n.fix?.to as F.ExDraft)}>
-          {n.fix.label}
         </button>
       ) : null}
     </div>

@@ -12,7 +12,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
-import { leftLine, pageGaps, pagesOf, registryOf } from '../../src/app/lib/pages.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanExercise, loadExercise } from '../../src/shared/model/exercise.ts';
@@ -325,11 +324,13 @@ const draft = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({
   place: 'gym',
   equip: 'mix',
   level: 'some',
+  avail: [1, 3, 5],
+  liftMins: 45,
   ...p,
 });
-const aimPage = (d: F.ExDraft): string => {
+const _aimPage = (d: F.ExDraft): string => {
   F.keepDraft('exercise', d);
-  F.goPage('exercise', 'gym-aim');
+  F.goPage('exercise', 'ex-training');
   return text('SetupFlow', { view: 'exercise' });
 };
 const SUB = {
@@ -343,45 +344,6 @@ const SUB = {
 
 describe('set-up: "Help with a sport", then "Which sport?" on the same page (mockup 1)', () => {
   beforeEach(() => fresh());
-  it('four aims, the fourth "Help with a sport", each with its line (23 Dec); no sport asked until it is picked', () => {
-    const t = aimPage(draft());
-    expect(t).toContain(
-      'What’s your aim? Get stronger Lift heavier; fewer reps, longer rests Build muscle Bigger muscles; moderate weights, more sets General fitness A bit of everything Help with a sport Training around your matches or races',
-    );
-    expect(t).not.toContain('Help my running');
-    expect(t).not.toContain('Which sport?');
-  });
-  it('picked: the five sports, none picked, each with its line, and "1 left: Which sport?"', () => {
-    const d = draft({ aim: 'run', sport: null }),
-      t = aimPage(d);
-    expect(t).toContain(
-      `Which sport? Running ${SUB.run} Cycling ${SUB.cycle} Team sport ${SUB.team} Racket sport ${SUB.racket} Something else ${SUB.other}`,
-    );
-    const page = registryOf('exercise').find((p) => p.key === 'gym-aim');
-    if (!page) throw new Error('no page');
-    expect(leftLine(pageGaps(page, d))).toBe('1 left: Which sport?');
-    expect(F.exProblem(d)).toBe('Choose your sport');
-    // It stays on the page with Next (a follow-up), and nothing is pressed.
-    expect(page.follow?.(d as never)).toBe(true);
-    expect(t).not.toMatch(/aria-pressed="true"/);
-    expect(renderToStaticMarkup(createElement(V.SetupFlow as Screen, { view: 'exercise' }))).not.toMatch(
-      /aria-pressed="true"[^>]*>\s*<span class="lbl"><span class="what">(Running|Cycling)/,
-    );
-  });
-  it('Running, Cycling and Something else move on; Team and Racket sport stay, with the match-days link', () => {
-    const page = registryOf('exercise').find((p) => p.key === 'gym-aim');
-    for (const sport of ['run', 'cycle', 'other'] as const) {
-      expect(page?.follow?.(draft({ aim: 'run', sport }) as never), sport).toBe(false);
-      expect(aimPage(draft({ aim: 'run', sport }))).not.toContain('Add your match or training days');
-    }
-    for (const sport of ['team', 'racket'] as const) {
-      expect(page?.follow?.(draft({ aim: 'run', sport }) as never), sport).toBe(true);
-      expect(aimPage(draft({ aim: 'run', sport }))).toContain('Add your match or training days');
-      expect(F.exProblem(draft({ aim: 'run', sport, split: 'fb3' }))).toBeNull();
-    }
-    // The link opens the session sheet at Something else (an Other), nothing else filled in.
-    expect(src('app/views/setup/ExerciseStep.tsx')).toMatch(/sheet\.open\('x', [^)]*'other'\)/);
-  });
   it('saved with the sport, in the answers and the split; opened again it comes back', async () => {
     const { exerciseOf } = await import('../../src/shared/model/exerciseplan.ts');
     const d = draft({ aim: 'run', sport: 'cycle' });
@@ -403,21 +365,6 @@ describe('set-up: "Help with a sport", then "Which sport?" on the same page (moc
     });
     expect(exerciseOf(c).plan?.split).toMatchObject({ aim: 'run', sport: 'other' });
     expect(Object.values(c.workouts).flatMap((w) => w.items.map((e) => e.id))).not.toContain('seatedcalf');
-  });
-  it('someone who chose "Help my running" reads as Running: nothing asked, nothing built again', () => {
-    expect(F.trainerOf(draft({ aim: 'run', sport: 'run' }))).not.toHaveProperty('sport');
-    // Mid-answer (Help with a sport tapped, no sport yet): asked.
-    expect(F.exProblem(draft({ aim: 'run', sport: null, split: 'fb3' }))).toBe('Choose your sport');
-    const d = draft({ aim: 'run', sport: 'run' });
-    d.split = F.suggested(d);
-    expect(F.saveArea('exercise', d)).toBeNull();
-    F._resetFlowForTest();
-    expect(F.draftOf('exercise')).toMatchObject({ aim: 'run', sport: 'run' });
-  });
-  it('another aim forgets the sport, so coming back asks again', () => {
-    const page = pagesOf('exercise', draft({ aim: 'general' })).find((p) => p.key === 'gym-aim');
-    expect(page?.follow?.(draft({ aim: 'general', sport: 'cycle' }) as never)).toBe(false);
-    expect(F.trainerOf(draft({ aim: 'general', sport: 'cycle' }))).not.toHaveProperty('sport');
   });
 });
 

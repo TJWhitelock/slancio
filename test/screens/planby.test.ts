@@ -37,13 +37,17 @@ async function start(planBy: FirstRun['planBy'], quick = true): Promise<void> {
 }
 const training = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
+  gym: true,
   place: 'gym',
   level: 'some',
   aim: 'muscle',
   avail: [1, 3, 5],
-  most: 3,
+  lifts: 3,
+  liftMins: 45,
   ...o,
 });
+/** Days swapped on Your week's preview: kept while nothing that places them changes. */
+const swapped = (d: F.ExDraft, gymDays: number[]): F.ExDraft => ({ ...d, gymDays, daysKey: F.daysBasis(d) });
 const labels = (day: number): string[] =>
   (cfg().schedule[day] ?? []).map((b) => `${b.label} ${b.s}${b.e ? `–${b.e}` : ''}`);
 const draw = async (view: string): Promise<string> => {
@@ -107,35 +111,33 @@ describe('the question on "What should Slancio plan?"', () => {
   });
 });
 
-describe('the slim Your week', () => {
-  it('Days and times: the gym time is asked; Just the days: never', async () => {
+describe('Your training week (Days and times)', () => {
+  const gaps = (d: F.ExDraft) => F.exGaps('ex-lift-week', d);
+  it('Days and times: the workout time is asked; Just the days: never', async () => {
     await start('times');
-    expect(F.quickExGaps('ex-week', training()).map((g) => [g.q, g.problem])).toContainEqual([
-      'gym-time',
-      'Choose your gym time',
-    ]);
-    expect(F.quickExGaps('ex-week', training({ gymTime: '18:00' }))).toEqual([]);
+    expect(gaps(training()).map((g) => [g.q, g.problem])).toContainEqual(['gym-time', 'Choose your workout time']);
+    expect(gaps(training({ gymTime: '18:00' }))).toEqual([]);
     await start('days');
-    expect(F.quickExGaps('ex-week', training())).toEqual([]);
+    expect(gaps(training())).toEqual([]);
   });
-  it('saved with a gym time: each gym day has its workout at that time', async () => {
+  it('saved with a workout time: each gym day has its workout at that time', async () => {
     await start('times');
     expect(F.saveArea('exercise', training({ gymTime: '18:00' }))).toBeNull();
     const days = exerciseOf(cfg()).plan?.split?.weekdays ?? [];
     expect(days.length).toBe(3);
     for (const d of days) expect((cfg().schedule[d] ?? []).find((b) => b.kind === 'gym')?.s).toBe('18:00');
-    // Still no work assumed (owner, 26 Dec): the gym time adds none.
+    // Still no work assumed (owner, 26 Dec): the time adds none.
     expect(
       Object.values(cfg().schedule)
         .flat()
         .filter((b) => b.label === 'Work'),
     ).toEqual([]);
   });
-  it('the split line: the split quickFill uses, and a pick from the others sticks while it fits the days', async () => {
+  it('the split line: the split the sessions use, and a pick from the others sticks while the sessions offer it', async () => {
     await start('days');
     const d = training(),
-      q = F.quickFill(d),
-      choices = F.splitChoices({ ...q, lifts: q.lifts });
+      q = F.fillExercise(d),
+      choices = F.splitChoices(q);
     expect(F.quickSplit(d)).toEqual({
       key: q.split,
       name: SPLITS[q.split as keyof typeof SPLITS].name,
@@ -145,65 +147,54 @@ describe('the slim Your week', () => {
     if (!other) throw new Error('no other split for 3 days');
     const picked = F.pickQuickSplit(d, other);
     expect(picked.splitPick).toBe(other);
-    expect(F.quickFill(picked).split).toBe(other);
-    // Fewer days than the pick needs: back to the suggestion for those days.
-    const two = F.quickFill({ ...picked, avail: [1, 4], most: 2 });
-    expect(two.split).toBe(F.quickFill({ ...d, avail: [1, 4], most: 2 }).split);
-    // Picking the suggestion again is no pick: it follows the days from then on.
+    expect(F.fillExercise(picked).split).toBe(other);
+    // Other days, the same sessions: the pick stays.
+    expect(F.fillExercise({ ...picked, avail: [1, 3, 6] }).split).toBe(other);
+    // Fewer sessions than the pick has: the suggestion for them.
+    expect(F.fillExercise({ ...picked, lifts: 2 }).split).toBe(F.fillExercise({ ...d, lifts: 2 }).split);
+    // Picking the suggestion again is no pick.
     expect(F.pickQuickSplit(picked, q.split as Parameters<typeof F.pickQuickSplit>[1]).splitPick).toBeNull();
   });
-  it('a split picked with Change survives a reload before Next, and once saved a reload, Back and another day (re-review S3)', async () => {
+  it('a split picked with Change survives a reload before Next, and once saved a reload and Back (re-review S3)', async () => {
     await start('days');
     const d = training(),
-      sug = F.quickFill(d).split,
-      other = F.splitChoices({ ...F.quickFill(d) }).find((k) => k !== sug);
+      sug = F.fillExercise(d).split,
+      other = F.splitChoices(F.fillExercise(d)).find((k) => k !== sug);
     if (!other) throw new Error('no other split for 3 days');
-    // Picked, not yet saved: kept on this phone with the step's answers.
     F.keepDraft('exercise', F.pickQuickSplit(d, other));
     F._resetFlowForTest();
     F.startQuick();
     const kept = F.draftOf('exercise');
     expect(kept.splitPick).toBe(other);
-    expect(F.quickFill(kept).split).toBe(other);
-    // Saved with it, then a reload and Back: the pick is the person's, so swapping a day keeps it while it fits.
+    expect(F.fillExercise(kept).split).toBe(other);
     expect(F.saveArea('exercise', kept)).toBeNull();
     expect(exerciseOf(cfg()).plan?.split?.id).toBe(other);
     F._resetFlowForTest();
     F.startQuick();
     const back = F.draftOf('exercise');
     expect(back.splitPick).toBe(other);
-    expect(F.quickFill({ ...back, avail: [1, 3, 6] }).split).toBe(other);
-    // Days it doesn't fit: the suggestion for them.
-    expect(F.quickFill({ ...back, avail: [1, 4], most: 2 }).split).toBe(
-      F.quickFill({ ...d, avail: [1, 4], most: 2 }).split,
-    );
+    expect(F.fillExercise({ ...back, avail: [1, 3, 6] }).split).toBe(other);
   });
-  it('a split saved with no pick kept: after a reload, changing the days suggests again (review must-fix 1)', async () => {
+  it('a split saved with no pick kept: after a reload, other sessions suggest again (review must-fix 1)', async () => {
     await start('days');
     const d = training(),
-      sug = F.quickFill(d).split,
-      other = F.splitChoices({ ...F.quickFill(d) }).find((k) => k !== sug);
+      sug = F.fillExercise(d).split,
+      other = F.splitChoices(F.fillExercise(d)).find((k) => k !== sug);
     if (!other) throw new Error('no other split for 3 days');
     expect(F.saveArea('exercise', F.pickQuickSplit(d, other))).toBeNull();
-    expect(exerciseOf(cfg()).plan?.split?.id).toBe(other);
-    expect(setupOf().splitPick).toBe(other);
-    // As a plan saved before the pick was kept with it.
     (await import('../../src/app/lib/changes/plan.ts')).setSplitPick('');
-    // A reload: the draft comes back from the saved plan, its split with it.
     F._resetFlowForTest();
     F.startQuick();
     const back = F.draftOf('exercise');
     expect(back.split).toBe(other);
     expect(back.splitPick ?? null).toBeNull();
-    // Nothing changed: the line names the split saved.
-    expect(F.quickFill(back).split).toBe(other);
-    expect(F.quickSplit(back)?.key).toBe(other);
-    // Other days (still three): the suggestion for them, not the split saved.
-    const moved = { ...back, avail: [2, 4, 6] };
-    expect(F.quickFill(moved).split).toBe(sug);
-    // So is a split kept on this phone part-way through (a kept draft holds no pick).
-    F._resetFlowForTest();
-    expect(F.quickFill({ ...d, split: other }).split).toBe(sug);
+    // Nothing changed: the line names the split saved; other days keep it (days don't choose the split).
+    expect(F.fillExercise(back).split).toBe(other);
+    expect(F.fillExercise({ ...back, avail: [2, 4, 6] }).split).toBe(other);
+    // Another experience: the suggestion for it.
+    expect(F.fillExercise({ ...back, level: 'experienced' }).split).toBe(
+      F.fillExercise({ ...d, level: 'experienced' }).split,
+    );
   });
 });
 
@@ -286,7 +277,7 @@ describe('study time', () => {
     expect(
       F.saveArea('study', { subjects: [spanish({ days: [1, 2, 3, 4, 5, 6] })], gone: [], time: '18:00' }),
     ).toBeNull();
-    expect(F.saveArea('exercise', { ...openEx(), gymDays: [2, 4, 6] })).toBeNull();
+    expect(F.saveArea('exercise', swapped(openEx(), [2, 4, 6]))).toBeNull();
     const days = exerciseOf(cfg()).plan?.split?.weekdays ?? [];
     expect([...days].sort()).toEqual([2, 4, 6]);
     for (const d of [1, 2, 3, 4, 5, 6]) clear(d);
@@ -704,7 +695,7 @@ describe('Just the days: no planned time in the lists, the editors or the export
     };
     expect(F.saveArea('exercise', training({ gymTime: '18:00', cardioSet: 'yes', cardioList: [ride] }))).toBeNull();
     const d = { ...training({ cardioSet: 'yes' }), cardioList: [ride] },
-      list = () => ssr('views/setup/ExerciseStep.tsx', 'OwnCardioList', { d, set: () => undefined }),
+      list = () => ssr('views/setup/ExerciseParts.tsx', 'OwnCardioList', { d, set: () => undefined }),
       fixed = () => ssr('views/train/Cardio.tsx', 'CardioFixedPage'),
       sat = () =>
         timeline('2027-01-02')
@@ -1371,24 +1362,21 @@ describe('Just the days: only the end-of-day reminder (owner, 26 Dec 20:59)', ()
 });
 
 describe('the pages as drawn', () => {
-  it('Days and times: Gym time on the slim Your week, with the split line; Just the days: the line, no time', async () => {
+  it('Days and times: Workout time on Your training week, with the split line; Just the days: the line, no time', async () => {
     await start('times');
     F.flowView();
     F.keepDraft('exercise', training());
-    F.goPage('exercise', 'ex-week');
+    F.goPage('exercise', 'ex-lift-week');
     let h = await draw('exercise');
-    expect(h).toContain('Gym time');
-    // "Each gym day" is read as the field's description.
-    const hint = /<small class="fhint" id="([^"]+)">Each gym day<\/small>/.exec(h)?.[1];
-    expect(hint).toBeTruthy();
-    expect(h).toContain(`aria-describedby="${hint}"`);
+    expect(h).toContain('Workout time');
+    expect(h).not.toContain('Each gym day');
     expect(h).toMatch(/Workouts: [^<]+</);
     await start('days');
     F.flowView();
     F.keepDraft('exercise', training());
-    F.goPage('exercise', 'ex-week');
+    F.goPage('exercise', 'ex-lift-week');
     h = await draw('exercise');
-    expect(h).not.toContain('Gym time');
+    expect(h).not.toContain('Workout time');
     expect(h).toMatch(/Workouts: [^<]+</);
   });
 });

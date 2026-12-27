@@ -292,9 +292,6 @@ export function usualTimes(): Outcome {
 
 /** "You have 2 fixed sessions": why sessions a week can't go lower. */
 export const fixedText = (n: number): string => `You have ${n} fixed ${n === 1 ? 'session' : 'sessions'}`;
-/** The cardio plan's fixed sessions now (the lowest sessions a week can be), 0 with none. */
-export const fixedNow = (): number => exerciseOf(cfg()).plan?.cardio?.fixed.length ?? 0;
-
 /** The cardio plan's sessions a week and activity (0: no cardio plan). Everything else in a plan already there is
  *  kept, its activities too unless the activity shown changes; a new one starts from the usual plan (cardio.ts
  *  defaultCardio). */

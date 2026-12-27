@@ -2015,7 +2015,7 @@ p.foot.rcfoot{margin:0}
 .ywwhat{display:flex;flex-direction:column;gap:var(--s1);min-width:0}
 .ywitem{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
 .ywitem small{color:var(--ink2);font-size:var(--t-cap);max-width:100%;overflow-wrap:break-word}
-.pill{display:inline-block;max-width:100%;font-size:var(--t-cap);font-weight:700;line-height:1.35;border-radius:var(--r-full);padding:2px 9px;color:var(--ink);background:var(--fill);overflow-wrap:break-word}
+.ywpill{display:inline-block;max-width:100%;font-size:var(--t-cap);font-weight:700;line-height:1.35;border-radius:var(--r-full);padding:2px 9px;color:var(--ink);background:var(--fill);overflow-wrap:break-word}
 @supports (color:color-mix(in srgb,red 50%,blue)){
   .p-g{background:color-mix(in srgb,var(--train) 26%,var(--surface))}
   .p-c{background:color-mix(in srgb,var(--move) 26%,var(--surface))}

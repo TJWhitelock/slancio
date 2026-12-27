@@ -308,7 +308,7 @@ beforeAll(async () => {
 const RUN = (level: Level) => cleanAnswers({ days: 3, aim: 'run', level, place: 'gym' });
 describe('C4: what the screens say', () => {
   it('set-up offers four aims; Help with a sport (21 Dec) asks which, Running saying what it sets', () => {
-    const f = src('app/views/setup/ExerciseStep.tsx');
+    const f = src('app/views/setup/ExerciseParts.tsx');
     expect(f).toMatch(/\{ v: 'run', l: 'Help with a sport', meta: 'Training around your matches or races' \}/);
     expect(src('shared/model/trainer.ts')).toContain(
       'General fitness reps, heavier sets on one or two leg lifts, calf raises',

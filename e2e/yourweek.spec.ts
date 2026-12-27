@@ -43,7 +43,7 @@ async function problems(page: Page): Promise<string[]> {
       w = de.clientWidth;
     if (de.scrollWidth > w + 0.5) out.push(`scrolls sideways by ${de.scrollWidth - w}px`);
     const els = document.querySelectorAll<HTMLElement>(
-      '#app button, #app .flab, #app .pill, #app small, #app h1, #app .what, #app p, #app output, #sheet button, #sheet .what, #sheet small, #sheet h2',
+      '#app button, #app .flab, #app .ywpill, #app small, #app h1, #app .what, #app p, #app output, #sheet button, #sheet .what, #sheet small, #sheet h2',
     );
     for (const e of els) {
       const r = e.getBoundingClientRect();
@@ -61,7 +61,7 @@ async function problems(page: Page): Promise<string[]> {
           rg.setEnd(t, m.index + m[0].length);
           const rs = [...rg.getClientRects()];
           // A pill or a day's name never breaks a word, however narrow (its words are short).
-          const wide = !e.matches('.pill, .ywday') && rs.reduce((a, x) => a + x.width, 0) > line + 0.5;
+          const wide = !e.matches('.ywpill, .ywday') && rs.reduce((a, x) => a + x.width, 0) > line + 0.5;
           if (!wide && new Set(rs.map((x) => Math.round(x.top))).size > 1) out.push(`${name}: "${m[0]}" split`);
           if (rs.some((x) => x.right > w + 0.5)) out.push(`${name}: "${m[0]}" off the screen`);
         }

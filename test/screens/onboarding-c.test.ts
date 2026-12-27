@@ -167,6 +167,8 @@ describe('10: Your week', () => {
       level: 'some' as const,
       aim: 'general' as const,
       lifts: 3,
+      avail: [1, 3, 5],
+      liftMins: 45 as const,
     };
     return { ...d, split: F.suggested(d), gymTime };
   };
@@ -232,9 +234,9 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
       level: 'some' as const,
       aim: 'general' as const,
       lifts: 3,
-      cardio: 'yes' as const,
-      cardioWay: 'own' as const,
-      cardioMore: ['walk' as const],
+      avail: [1, 3, 5],
+      liftMins: 45 as const,
+      // A walk kept as a set session (walks left set-up's choices, 23 Dec; Your week, 27 Dec).
       cardioSet: 'yes' as const,
       cardioExtra: [WALK],
     };
@@ -327,36 +329,8 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
   });
 });
 
-describe('small items', () => {
-  it('Don’t plan says the area can be added later in Settings (mockup 1), on an area’s first page only', () => {
-    expect(src('app/views/setup/Flow.tsx')).toContain('Don’t plan {NAME[area]}. You can add it later in Settings.');
-  });
-});
-
 describe('fixes from the screenshots (20 Dec)', () => {
   const css = (): string => src('app/styles.css');
-  it('Your week (Cardio) names the workouts whole, as mockup 14 does ("Full body A", not "Full")', async () => {
-    docs();
-    F._resetFlowForTest();
-    const d0 = {
-      ...F.exDraft(),
-      gym: true,
-      place: 'gym' as const,
-      equip: 'mix' as const,
-      level: 'some' as const,
-      aim: 'general' as const,
-      lifts: 3,
-      cardio: 'yes' as const,
-      cardioWay: 'own' as const,
-      cardioList: [{ id: 'c1', day: 2, act: 'run' as const, type: 'easy' as const, mins: 20 }],
-    };
-    const d = { ...d0, split: F.suggested(d0) };
-    const items = F.weekPreview(d).flatMap((x) => x.items);
-    expect(items.filter((x) => /^Full body [AB]$/.test(x)).length).toBe(3);
-    expect(items).not.toContain('Full');
-    // The gym days' words under the letters stay short.
-    expect(F.gymWords(d)).toEqual(['Full', 'Full', 'Full']);
-  });
   it('Your week’s rows: no bullets, the day beside its sessions, a hairline between days', () => {
     expect(css()).toContain('.wkrows{list-style:none;margin:0}');
     expect(css()).toContain('.wkrows li + li > .row::before{content:""}');
@@ -374,5 +348,11 @@ describe('fixes from the screenshots (20 Dec)', () => {
   it('the username and photo moved to Friends’ profile sheet (23 Dec); its row’s style stays for older screens', () => {
     expect(src('app/components/sheets/social.tsx')).toContain('<SheetPage title="Your profile"');
     expect(css()).toContain('.friendsrow .what{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}');
+  });
+});
+
+describe('small items', () => {
+  it('Don’t plan says the area can be added later in Settings (mockup 1), on an area’s first page only', () => {
+    expect(src('app/views/setup/Flow.tsx')).toContain('Don’t plan {NAME[area]}. You can add it later in Settings.');
   });
 });

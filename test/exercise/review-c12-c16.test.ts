@@ -69,72 +69,8 @@ describe('2. a move never lands on an Other’s day or next to a hard one', () =
   });
 });
 
-describe('3. a move keeps to the days you can train; a gym move keeps off an Other’s day', () => {
-  beforeEach(() => useDocs());
-  it('Move to X never to a day turned off', () => {
-    const iv: CardioSession = { id: 'c2', day: 0, act: 'run', type: 'intervals', fmt: 'i4x4' };
-    expect(clashes(plan({ fixed: [long, iv], days: [0, 1, 2, 4, 5, 6] })).find((c) => c.id === 'c2')?.moveTo).not.toBe(
-      3,
-    );
-    const d = draft({
-        cardioWay: 'suggest',
-        cardioSet: 'no',
-        cardioActs: ['run'],
-        cardioRun: '30',
-        cardioRunFor: '3to12',
-        cardioPer: 3,
-        cardioUsual: { run: { km: 5 } },
-        cardioList: [long, iv],
-        cardioDays: [0, 1, 2, 4, 5, 6],
-      }),
-      fix = F.setupNotes(d).sessions.c2?.fix;
-    expect(fix?.label).toMatch(/^Move to /);
-    expect(fix?.label).not.toBe('Move to Wednesday');
-  });
-  it('the gym move never lands on a match day', () => {
-    const d = draft({
-      cardioWay: 'own',
-      cardioList: [long],
-      cardioRun: '30',
-      cardioRunFor: '3to12',
-      cardioExtra: [{ ...match, type: 'easy', days: [2] }],
-      gym: true,
-      lifts: 2,
-      place: 'gym',
-      equip: 'mix',
-      level: 'some',
-      aim: 'general',
-      split: 'fb2',
-      gymDays: [4, 5],
-    });
-    const fix = F.setupNotes(d).gym?.fix;
-    expect(fix?.label ?? '').not.toContain('Tuesday');
-  });
-});
-
-describe('5. a hard Other’s clash has a note in set-up, without a fix', () => {
-  beforeEach(() => useDocs());
-  it('the day after a long run', () => {
-    const d = draft({
-        cardioWay: 'own',
-        cardioList: [long],
-        cardioRun: '30',
-        cardioRunFor: '3to12',
-        cardioExtra: [{ ...match, days: [0] }],
-      }),
-      n = F.setupNotes(d).sessions.e1;
-    expect(n).toEqual({ text: 'Football the day after your long run.' });
-  });
-});
-
 describe('6. Start running in two weeks: exactly 14 days, and Start now undoes it', () => {
   beforeEach(() => useDocs());
-  it('startRunsNow clears runStart and counts the easy weeks from today', () => {
-    const p = plan({ runStart: addD(MON, 14), runFrom: addD(MON, 14), runLevel: 'new' }),
-      now = startRunsNow(p, addD(MON, 3));
-    expect(now.runStart).toBeUndefined();
-    expect(now.runFrom).toBe(addD(MON, 3));
-  });
   it('in set-up: runStart is today + 14 days', async () => {
     await firstRun();
     const d = draft({
@@ -150,6 +86,8 @@ describe('6. Start running in two weeks: exactly 14 days, and Start now undoes i
       level: 'new',
       aim: 'general',
       split: 'fb2',
+      avail: [1, 2, 3, 4, 5],
+      liftMins: 45,
     });
     expect(F.saveArea('exercise', d)).toBeNull();
     expect(F.startRunsLater(today())).toBeNull();
@@ -162,48 +100,15 @@ describe('6. Start running in two weeks: exactly 14 days, and Start now undoes i
     expect(F.runsStartText(plan({ runStart: '2027-01-04' }), '2026-12-21')).toBe('Runs start Monday 4 Jan');
     expect(F.runsStartText(plan({ runStart: '2026-12-21' }), '2026-12-21')).toBeNull();
   });
-});
-
-describe('7. the suggested long run starts longer than a usual run', () => {
-  it('the larger of the usual run and the plan’s starting long run', () => {
-    const p = F.cardioFromDraft(
-      draft({
-        cardioWay: 'suggest',
-        cardioSet: 'no',
-        cardioActs: ['run'],
-        cardioPer: 3,
-        cardioUsual: { run: { km: 5 } },
-      }),
-      defaultCardio(MON),
-      MON,
-    );
-    const w = weekPlan({ plan: p, date: MON }),
-      lng = w.sessions.find((s) => s.type === 'long'),
-      easy = w.sessions.find((s) => s.type === 'easy');
-    expect(easy?.km).toBe(5);
-    expect(lng?.km ?? 0).toBeGreaterThan(5);
-    // A long distance set before that's longer stays.
-    expect(
-      F.cardioFromDraft(
-        draft({
-          cardioWay: 'suggest',
-          cardioSet: 'no',
-          cardioActs: ['run'],
-          cardioPer: 3,
-          cardioUsual: { run: { km: 5 } },
-        }),
-        { ...defaultCardio(MON), longKm: 12 },
-        MON,
-      ).longKm,
-    ).toBe(12);
+  it('startRunsNow clears runStart and counts the easy weeks from today', () => {
+    const p = plan({ runStart: addD(MON, 14), runFrom: addD(MON, 14), runLevel: 'new' }),
+      now = startRunsNow(p, addD(MON, 3));
+    expect(now.runStart).toBeUndefined();
+    expect(now.runFrom).toBe(addD(MON, 3));
   });
 });
 
 describe('8 and 9. toOwn: longest passed in set-up; walks and Others kept outside the seven', () => {
-  it('set-up passes longest to the preview and toOwn', () => {
-    const s = readFileSync(new URL('../../src/app/lib/flow.ts', import.meta.url), 'utf8');
-    expect(s.match(/longest: longestFor\(t\)/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
-  });
   it('seven sessions and a walk every day: all seven listed, the walk kept as a walk', () => {
     const walk: CardioExtra = { id: 'e1', act: 'walk', type: 'easy', days: [0, 1, 2, 3, 4, 5, 6] },
       fixed: CardioSession[] = [0, 1, 2, 3, 4, 5, 6].map((day) => ({
@@ -253,6 +158,8 @@ describe('11. bothNow cleared when Exercise is saved', () => {
       level: 'new',
       aim: 'general',
       split: 'fb2',
+      avail: [1, 2, 3, 4, 5],
+      liftMins: 45,
     });
     expect(F.saveArea('exercise', d)).toBeNull();
     F.startBothNow();

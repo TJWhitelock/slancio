@@ -439,64 +439,6 @@ function noteOf(
   const k = keys.find((x) => x.long && x.day === (d + 6) % 7);
   return `${dayFull(d)} follows the ${k?.name ?? 'long session'}`;
 }
-export interface GymOffer {
-  key: 'ppl3' | 'fb3' | 'fb2';
-  split: SplitKey;
-  /** In session order. */
-  days: number[];
-  title: string;
-  line: string;
-}
-const listDays = (days: readonly number[]): string => {
-  const ds = [...days].sort((a, b) => a - b).map((d) => DN[d] ?? '');
-  return ds.length === 2 ? `${ds[0]} and ${ds[1]}` : ds.join(', ');
-};
-/**
- * When three gym days can't be placed (C6; owner, 19 Dec: Push, pull, legs only, then the two full-body layouts), the
- * layouts offered as equal choices, none picked: Push, pull, legs placed round the key days (legs Monday with a
- * Saturday long run); Full body on three days with no legs days in a row, the fewest soft notes; and two full-body
- * days placed. Each only when it keeps the rules.
- */
-export function nothingFitsOffers(
-  keys: readonly KeyDay[],
-  legsOf: (k: SplitKey, n: number) => boolean[],
-  afterHard = false,
-): GymOffer[] {
-  const out: GymOffer[] = [];
-  const ppl = placeGym(legsOf('ppl3', 3), [1, 3, 5], keys, false, afterHard);
-  if (ppl.fits && !ppl.soft.length) {
-    const legs = ppl.days.filter((_, i) => legsOf('ppl3', 3)[i]);
-    out.push({
-      key: 'ppl3',
-      split: 'ppl3',
-      days: ppl.days,
-      title: 'Push, pull, legs',
-      line: `${listDays(ppl.days)} · legs on ${and(legs.map(dayFull))}`,
-    });
-  }
-  const fl = legsOf('fb3', 3);
-  let fb: Judged | null = null;
-  for (const set of subsets(3)) {
-    const j = judge(fl, inSessionOrder(set, [0, 1, 2, 3, 4, 5, 6]), keys, afterHard);
-    if (j.hard || j.adj) continue;
-    if (!fb || j.soft.length < fb.soft.length) fb = j;
-  }
-  if (fb) {
-    const note = noteOf(fb, keys, fl, false, afterHard);
-    out.push({
-      key: 'fb3',
-      split: 'fb3',
-      days: fb.days,
-      title: 'Full body',
-      line: `${listDays(fb.days)}${note ? ` · ${note}` : ''}`,
-    });
-  }
-  const two = placeGym(legsOf('fb2', 2), [1, 4], keys, false, afterHard);
-  if (two.fits && !two.soft.length)
-    out.push({ key: 'fb2', split: 'fb2', days: two.days, title: 'Full body 2 days', line: listDays(two.days) });
-  return out;
-}
-
 /* ---------- C7: the legs clash cards' choices ---------- */
 /** For a legs clash card (C7): the workouts turned round on the days they have so `clear` is no legs day and no rule
  *  breaks (the fewest soft notes first, then as near the order as it was). Null when no turn does. */

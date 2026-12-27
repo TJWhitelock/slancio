@@ -331,7 +331,7 @@ export function WeekPreview({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode
             <span className="ywwhat">
               {x.items.map((it, i) => (
                 <span key={`${it.pill}${i}`} className="ywitem">
-                  <span className={`pill p-${it.cls}`}>{it.pill}</span>
+                  <span className={`ywpill p-${it.cls}`}>{it.pill}</span>
                   {it.line ? <small>{it.line}</small> : null}
                 </span>
               ))}

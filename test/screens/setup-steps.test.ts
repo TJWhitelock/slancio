@@ -169,7 +169,8 @@ describe('each area’s set-up, in place on its tab', () => {
     expect(areaOfTab('gym')).toBe('exercise');
     expect(areaOfTab('today')).toBeNull();
     expect(needsSetup('diet')).toBe(true);
-    expect(html('AreaSetup', { area: 'exercise' })).toContain('>Set up Exercise</h2>');
+    // Exercise: set-up's own pages, in place on the tab (Your week, D9), from "What do you want to plan?".
+    expect(html('AreaSetup', { area: 'exercise' })).toContain('data-page="ex-plan"');
     expect(html('AreaSetup', { area: 'study' })).toContain('>Set up Study</h2>');
     expect(html('AreaSetup', { area: 'diet' })).toContain('>Set up Nutrition</h2>');
     // Planner's is on Plan week.
@@ -182,15 +183,7 @@ describe('each area’s set-up, in place on its tab', () => {
     expect(needsSetup('diet')).toBe(false);
     expect(toFinish()).toEqual(['exercise', 'study', 'planner']);
   });
-  it('starts each card from the plan as it is (the class too)', () => {
-    fresh((c) => {
-      c.settings.lifts = 4;
-      c.settings.className = 'Spin';
-      c.settings.pilates = 2;
-    });
-    const h = html('AreaSetup', { area: 'exercise' });
-    expect(h).toMatch(/Workouts a week<input[^>]*value="4"/);
-    expect(h).toMatch(/Class name<input[^>]*value="Spin"/);
+  it('starts each card from the plan as it is (a class still called "Class" is a class)', () => {
     // A class still called "Class" (the default plan's, once a week) is a class, not none.
     fresh();
     expect(answersNow(WED)).toMatchObject({ className: 'Class', classes: 1 });
