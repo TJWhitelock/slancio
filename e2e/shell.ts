@@ -7,7 +7,6 @@ import {
   pickBorn,
   pickChip,
   pickOption,
-  pickSplit,
   pickTicks,
   pickTime,
   pickPlanBy,
@@ -414,10 +413,6 @@ async function tapDays(page: Page, days: readonly string[]): Promise<void> {
   const g = page.getByRole('group', { name: 'Days you could train', exact: true });
   for (const d of days) await g.getByRole('button', { name: new RegExp(`^${d}`) }).click();
 }
-const one =
-  (q: string, key: string, dflt: string): PageDo =>
-  async (page, a) =>
-    pickOption(page, q, String(a[key] ?? dflt));
 /**
  * Each page's answer as a plan from before had it (onboarding redesign, 20 Dec: a page a question): the gym, 3 of your
  * own workouts on the split's days at 18:00; no diet restriction, 2,000 kcal and 100 g protein; 5 h of study a week; up
