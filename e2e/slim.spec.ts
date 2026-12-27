@@ -245,33 +245,34 @@ test('a new runner: A minute or two under Run gives the run/walk start; at home 
   await page.context().close();
 });
 
-test('Fine-tune: Your first week’s Change opens the full pages with Why this?; Settings › Exercise opens them too and Back returns', async ({
+test('Your first week’s Change opens Your week; Settings › Exercise opens each page and Back returns', async ({
   browser,
   baseURL,
 }) => {
   const page = await open(browser, baseURL, 'slimb@example.com');
   await slimRun(page);
   await page.getByRole('button', { name: /^Change workouts/ }).click();
-  await expect(q(page)).toHaveText('Your workouts');
-  await expect(page.getByText(/^Why this\? At 4 workouts a week it trains each muscle twice a week/)).toBeVisible();
-  // The full pages before it are there: Back goes to them.
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(q(page)).toHaveText('How many workouts a week?');
-  await page.getByRole('button', { name: 'Save and see your plan' }).click();
+  await expect(q(page)).toHaveText('Your week');
+  // Your week is the last page: Looks good saves it and goes back.
+  await page.getByRole('button', { name: 'Looks good' }).click();
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('#tabs')).toBeVisible();
 
-  // Settings › Exercise › Fine-tune set-up: the full pages from the start, from what is saved.
+  // Settings › Exercise (D8): no Fine-tune; a row for each page, opening it from what is saved.
   await openSettings(page);
   await page
     .locator('#app')
     .getByRole('button', { name: /^Exercise/ })
     .click();
-  await page.locator('#app').getByRole('button', { name: 'Fine-tune set-up' }).click();
+  await expect(page.locator('#app').getByRole('button', { name: 'Fine-tune set-up' })).toHaveCount(0);
+  await page
+    .locator('#app')
+    .getByRole('button', { name: /^What you plan/ })
+    .click();
   await expect(q(page)).toHaveText('What do you want to plan?');
   await expect(
-    page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: /Gym/ }),
+    page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Weight training' }),
   ).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Back to Settings' }).click();
   await expect(page.locator('#app .navbar h1', { hasText: 'Exercise' })).toBeVisible();
@@ -362,14 +363,9 @@ for (const [user, width, scheme] of [
     await slimRun(page, shot);
     await shot('7-first-week');
     await page.getByRole('button', { name: /^Change workouts/ }).click();
-    await expect(q(page)).toHaveText('Your workouts');
-    await shot('9-finetune-split');
-    for (const t of ['How many workouts a week?', 'What’s your aim?', 'How much lifting have you done?']) {
-      await page.getByRole('button', { name: 'Back', exact: true }).click();
-      await expect(q(page)).toHaveText(t);
-    }
-    await shot('10-finetune-level');
-    await page.getByRole('button', { name: 'Save and see your plan' }).click();
+    await expect(q(page)).toHaveText('Your week');
+    await shot('9-change-week');
+    await page.getByRole('button', { name: 'Looks good' }).click();
     await expect(page.locator('#fl-h')).toHaveText('Your first week');
     await page.getByRole('button', { name: 'Start', exact: true }).click();
     await expect(page.locator('#tabs')).toBeVisible();

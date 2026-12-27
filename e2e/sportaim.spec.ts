@@ -3,7 +3,7 @@
 // (the session sheet at Something else); Cycling is saved; Change programme shows the sport under the aim, and Your
 // programme the one in-season line. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { aboutYou, goTab, setupFlow } from './shell.ts';
+import { aboutYou, DEFAULTS, goTab, setupFlow } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -23,10 +23,12 @@ test('Help with a sport: Which sport? on the aim page, a match added from Team s
   await aboutYou(page, { areas: ['Exercise'] });
   const seen: string[] = [];
   await setupFlow(page, {
-    answers: { 'ex-what': ['Gym'] },
+    answers: { 'ex-days': ['Monday', 'Tuesday', 'Thursday', 'Friday'] },
     on: {
-      'gym-aim': async (p) => {
-        const aims = p.getByRole('group', { name: 'What’s your aim?' });
+      'ex-training': async (p) => {
+        await p.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();
+        await p.getByRole('group', { name: 'Lifting so far' }).getByRole('button', { name: 'Some' }).click();
+        const aims = p.getByRole('group', { name: 'Main aim' });
         await aims.getByRole('button', { name: 'Help with a sport', exact: true }).click();
         // The page stays, with the question under it: five answers, none picked, each with its line.
         const sports = p.getByRole('group', { name: 'Which sport?' });
@@ -36,7 +38,7 @@ test('Help with a sport: Which sport? on the aim page, a match added from Team s
         await expect(sports.getByRole('button', { pressed: true })).toHaveCount(0);
         // What is left only after Next (readiness R4).
         await expect(p.getByText('1 left: Which sport?')).toHaveCount(0);
-        await expect(p.locator('#fl-q')).toHaveText('What’s your aim?');
+        await expect(p.locator('#fl-q')).toHaveText('Your training');
         // Team sport stays, with the link; the link opens the session sheet at Something else, nothing filled in.
         await sports.getByRole('button', { name: /^Team sport/ }).click();
         await expect(sports.getByRole('button', { name: /^Team sport/ })).toHaveAttribute('aria-pressed', 'true');
@@ -51,40 +53,25 @@ test('Help with a sport: Which sport? on the aim page, a match added from Team s
         await ss.getByRole('radiogroup', { name: 'How hard' }).getByRole('radio', { name: 'Hard' }).click();
         await ss.getByRole('button', { name: 'Add', exact: true }).click();
         await expect(ss).toHaveCount(0);
-        await expect(p.locator('#fl-q')).toHaveText('What’s your aim?');
-        // Cycling, then Next (Next on every page, 23 Dec).
+        await expect(p.locator('#fl-q')).toHaveText('Your training');
+        // Cycling; Next moves on.
         await sports.getByRole('button', { name: /^Cycling/ }).click();
-        await p.getByRole('button', { name: 'Next', exact: true }).click();
-        await expect(p.locator('#fl-q')).toHaveText('How many workouts a week?');
       },
-      'gym-lifts': async (p) => {
-        await p.getByRole('group', { name: 'How many workouts a week?' }).getByRole('button', { name: '4' }).click();
+      'ex-lift-week': async (p) => {
+        await DEFAULTS['ex-lift-week']?.(p, { 'ex-days': ['Monday', 'Tuesday', 'Thursday', 'Friday'] });
+        await p.getByRole('button', { name: 'More, weight training sessions a week' }).click();
+        await expect(p.getByRole('group', { name: 'Weight training sessions a week' }).locator('output')).toHaveText(
+          '4',
+        );
       },
-      'gym-split': async (p) => {
-        await p.getByRole('button', { name: 'See the workouts' }).click();
-        const sheet = p.locator('#sheet');
-        await expect(sheet.getByText(/^Heavier sets of 5 to 8 reps: /)).toBeVisible();
-        // Cycling: no bent-knee calf raise added (Q9).
-        await expect(sheet.getByText(/seated (dumbbell )?calf raise/i)).toHaveCount(0);
-        await sheet.getByRole('button', { name: 'Done', exact: true }).click();
-        await p.getByRole('button', { name: /^Use / }).click();
-      },
-      // The match turned Cardio on, as Something else, and is listed with the set sessions.
-      'cardio-acts': async (p) => {
-        seen.push('cardio-acts');
-        await expect(
-          p
-            .getByRole('group', { name: 'What cardio do you do, or want to do?' })
-            .getByRole('button', { name: 'Something else' }),
-        ).toHaveAttribute('aria-pressed', 'true');
-      },
-      'cardio-set': async (p) => {
-        seen.push('cardio-set');
+      // The match is listed with the set sessions (Cardio not picked: no Cardio page).
+      'ex-sets': async (p) => {
+        seen.push('ex-sets');
         await expect(p.getByRole('button', { name: /^Football/ })).toContainText('Saturday');
       },
     },
   });
-  expect(seen).toEqual(['cardio-acts', 'cardio-set']);
+  expect(seen).toEqual(['ex-sets']);
   // Your programme: the one help line under Workouts.
   await goTab(page, 'Exercise');
   await page.goto('/#exercise/programme');
@@ -98,17 +85,12 @@ test('Help with a sport: Which sport? on the aim page, a match added from Team s
   await app.getByRole('button', { name: 'Change programme' }).click();
   await expect(app.locator('.navbar h1')).toHaveText('Change programme');
   await expect(
-    app
-      .getByRole('radiogroup', { name: 'What you want from training' })
-      .getByRole('radio', { name: 'Help with a sport' }),
+    app.getByRole('radiogroup', { name: 'Main aim' }).getByRole('radio', { name: 'Help with a sport' }),
   ).toHaveAttribute('aria-checked', 'true');
   const which = app.getByRole('radiogroup', { name: 'Which sport?' });
   await expect(which.getByRole('radio', { name: /^Cycling/ })).toHaveAttribute('aria-checked', 'true');
   // Another aim: no sport asked.
-  await app
-    .getByRole('radiogroup', { name: 'What you want from training' })
-    .getByRole('radio', { name: 'General fitness' })
-    .click();
+  await app.getByRole('radiogroup', { name: 'Main aim' }).getByRole('radio', { name: 'General fitness' }).click();
   await expect(which).toHaveCount(0);
   await page.context().close();
 });

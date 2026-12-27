@@ -578,12 +578,24 @@ export async function setupFlow(
   }
   await page.getByRole('button', { name: 'Start', exact: true }).click();
 }
-/** Yoga batch C: Exercise's last page, "Stretch at the end of sessions?", left unanswered (no step): Next. */
-export async function pastStretch(page: Page): Promise<void> {
-  const here = page.locator('section.flowstep[data-page="ex-stretch"]');
-  await expect(here).toBeVisible();
-  await here.locator(':scope > button.btn:not(.tonal):not(.text)').click();
-  await expect(here).toHaveCount(0);
+/** Exercise set up in place on its tab (switched on later, Your week D9): set-up's pages, each by its key with
+ *  `on[key]` or its default, until the pages go and the tab shows. */
+export async function tabSetup(page: Page, o: Omit<FlowOptions, 'until'> = {}): Promise<void> {
+  const on = o.on ?? {},
+    answers = o.answers ?? {};
+  for (let i = 0; i < 20; i++) {
+    const here = page.locator('section.flowstep[data-page]');
+    if (!(await here.count())) return;
+    const key = (await here.getAttribute('data-page')) ?? '',
+      mine = on[key],
+      dflt = DEFAULTS[key];
+    if (mine) await mine(page);
+    else if (dflt) await dflt(page, answers);
+    else throw new Error(`tabSetup: no answer for the page "${key}"`);
+    const it = page.locator(`section.flowstep[data-page="${key}"]`);
+    await it.locator(':scope > button.btn:not(.tonal):not(.text)').click();
+    await expect(it, `the page "${key}" didn't move on`).toHaveCount(0);
+  }
 }
 /** The set-up flow up to a page (its default answers, or `answers`), stopping on it. */
 export async function toPage(page: Page, key: string, answers: FlowAnswers = {}): Promise<void> {

@@ -1,5 +1,5 @@
 // The home kit batch end to end (21 Dec; home-kit plan, every Recommended answer and mockup): 44px chips on set-up's
-// first Exercise page; set-up with Nothing at home; the kit changed in Settings with what changes
+// first Exercise page; set-up at home (Nothing); the kit changed in Settings with what changes
 // listed; one Move up accepted; Home workout today asked once. Made-up people only.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
@@ -24,11 +24,11 @@ async function all44(g: Locator): Promise<void> {
   for (const x of sizes) expect([x.t, x.w >= 44 && x.h >= 44]).toEqual([x.t, true]);
 }
 
-test('set-up’s Gym and Cardio chips are 44px', async ({ browser, baseURL }) => {
+test('set-up’s Weight training and Cardio choices are 44px', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'chipsizes@example.com');
   await aboutYou(page, { areas: ['Exercise'] });
-  await toPage(page, 'ex-what');
+  await toPage(page, 'ex-plan');
   await all44(page.getByRole('group', { name: 'What do you want to plan?' }));
 });
 
@@ -84,23 +84,8 @@ test('set-up with Nothing at home builds a bodyweight plan with gap lines', asyn
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'homenothing@example.com');
   await aboutYou(page, { areas: ['Exercise'] });
-  await setupFlow(page, {
-    answers: { 'ex-what': ['Gym'], 'gym-where': 'Home', 'gym-kit': ['Nothing'] },
-    on: {
-      'gym-split': async (p) => {
-        await p.getByRole('button', { name: 'See the workouts' }).click();
-        const sheet = p.locator('#sheet');
-        await expect(
-          sheet.getByText('Nothing to pull on here, so the pull is a towel row hold and a floor raise.', {
-            exact: false,
-          }),
-        ).toBeVisible();
-        await expect(sheet.getByText('Left out at home: side shoulders and biceps.')).toBeVisible();
-        await sheet.getByRole('button', { name: 'Done' }).click();
-        await p.getByRole('button', { name: /^Use / }).click();
-      },
-    },
-  });
+  // Home with nothing asked about the kit in set-up (Your week, 27 Dec): Nothing until it is changed.
+  await setupFlow(page, { answers: { 'ex-where': 'Home' } });
   await goTab(page, 'Exercise');
   await page.goto('/#exercise/programme');
   await page.getByRole('button', { name: /^Full body A / }).click();
@@ -173,7 +158,7 @@ test('Home workout today asks what you have the first time, then shows the home 
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'hometodaykit@example.com');
   await aboutYou(page, { areas: ['Exercise'] });
-  await setupFlow(page, { answers: { 'ex-what': ['Gym'] } });
+  await setupFlow(page);
   await goTab(page, 'Exercise');
   await page.getByRole('button', { name: 'Start workout' }).click();
   await page.locator('.wex button.dots').click();

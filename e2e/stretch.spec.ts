@@ -7,7 +7,7 @@
 // at the end of a gym session with that session's routine, and skipped. Made-up people.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { finishWorkout, firstRun, openSettings, setupFlow, toPage, toTab, toWorkout } from './shell.ts';
+import { finishWorkout, openSettings, toTab, toWorkout } from './shell.ts';
 
 /** Every control on show is at least 44px tall and wide (the agreed rule), counting a hit area drawn wider. */
 async function big(where: Locator): Promise<void> {
@@ -147,36 +147,6 @@ test('the last step in workout mode, the player, the tick asked once, the librar
   await toTab(page, 'Today');
   await expect(page.locator('#app')).not.toContainText('Last step');
   await page.context().close();
-});
-
-test('set-up asks “Stretch at the end of sessions?” last, nothing selected; the answer is kept', async ({
-  browser,
-  baseURL,
-}) => {
-  if (!baseURL) throw new Error('no baseURL');
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  await ctx.addCookies([{ name: 'testuser', value: 'stretchsetup@example.com', url: baseURL }]);
-  const page = await ctx.newPage();
-  await page.goto('/');
-  await firstRun(page, { first: 'Robin', areas: ['Exercise'], flow: 'stay' });
-  await toPage(page, 'ex-stretch');
-  await expect(page.locator('#fl-q')).toHaveText('Stretch at the end of sessions?');
-  const sizes = page.getByRole('radiogroup', { name: 'Stretch at the end of sessions?' });
-  for (const l of ['No', '5 minutes', '10 minutes'])
-    await expect(sizes.getByRole('radio', { name: l, exact: true })).toHaveAttribute('aria-checked', 'false');
-  await expect(page.locator('section.flowstep')).toContainText('For flexibility. Optional.');
-  await big(page.locator('section.flowstep'));
-  await shot(page, 'setup');
-  await sizes.getByRole('radio', { name: '10 minutes', exact: true }).click();
-  await setupFlow(page);
-  await openSettings(page);
-  await page.getByRole('button', { name: /^Exercise/ }).tap();
-  await expect(
-    page
-      .getByRole('radiogroup', { name: 'Stretch at the end of sessions?' })
-      .getByRole('radio', { name: '10 minutes' }),
-  ).toHaveAttribute('aria-checked', 'true');
-  await ctx.close();
 });
 
 test('Before bed and Wind-down, read then done, ticked for last night until midday; the research screen', async ({
