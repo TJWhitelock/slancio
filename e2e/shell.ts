@@ -420,13 +420,19 @@ async function tapDays(page: Page, days: readonly string[]): Promise<void> {
  */
 export const DEFAULTS: Record<string, PageDo> = {
   // Exercise › Your week (27 Dec, Option A): Weight training; the gym, Some, General fitness; Monday, Wednesday and
-  // Friday, 3 sessions of about 45 minutes; no set sessions; the week as suggested ("Looks good").
+  // Friday (Monday to Friday with Cardio too), 3 sessions of about 45 minutes; no set sessions; the week as suggested ("Looks good").
   'ex-plan': async (page, a) => {
     const what = page.getByRole('group', { name: 'What do you want to plan?' });
     for (const w of [a['ex-plan'] ?? ['Weight training']].flat()) await pickChip(what, w);
   },
   'ex-lift-week': async (page, a) => {
-    await tapDays(page, [a['ex-days'] ?? ['Monday', 'Wednesday', 'Friday']].flat());
+    // With Cardio picked too, Monday to Friday, so cardio has free days (never more cardio than free days, 27 Dec).
+    const cardio = await page.evaluate(() => {
+      const kept = localStorage.getItem('plantracker:setupdraft');
+      return !!kept && JSON.parse(kept)?.exercise?.cardio === 'yes';
+    });
+    const usual = cardio ? ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'] : ['Monday', 'Wednesday', 'Friday'];
+    await tapDays(page, [a['ex-days'] ?? usual].flat());
     await pickChip(
       page.getByRole('group', { name: 'Each workout lasts about', exact: true }),
       String(a['ex-mins'] ?? '45 min'),

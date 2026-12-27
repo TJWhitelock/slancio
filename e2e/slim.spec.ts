@@ -152,7 +152,9 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await likes.getByRole('button', { name: 'Run' }).click();
   await expect(page.getByRole('group', { name: runQ })).toHaveCount(0);
   await likes.getByRole('button', { name: 'Swim' }).click();
-  await page.getByRole('button', { name: 'Fewer, cardio sessions a week' }).click();
+  // Five days and four workouts leave one free day: one cardio session at most, and the line says why.
+  await expect(page.getByRole('group', { name: 'Cardio sessions a week' }).locator('output')).toHaveText('1');
+  await expect(page.getByText('Up to 1: the days you could train that are free.')).toBeVisible();
   await chip(page, 'Each one lasts about', '30 min');
   await next(page).click();
   // Set sessions: none.
@@ -220,7 +222,8 @@ test('a new runner: A minute or two under Run gives the run/walk start; at home 
   await next(page).click();
   await expect(q(page)).toHaveText('Your training week');
   await expect(page.getByText('New lifters start with up to 3 a week.')).toBeVisible();
-  for (const d of ['Monday', 'Wednesday', 'Friday', 'Saturday'])
+  // Six days and three workouts leave three free: the new runners' 3 is the most.
+  for (const d of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'])
     await days(page).getByRole('button', { name: d }).click();
   await chip(page, 'Each workout lasts about', '30 min');
   await expect(page.locator('#app')).not.toContainText(/\bgym\b/i);
