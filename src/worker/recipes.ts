@@ -25,7 +25,7 @@
 //        and one with no tags while any tick is on; counted with allergies. None ticked: nothing changes.
 //        With Moderate protein the sizes are the ones with no protein floor (sizes_nofloor), when the import has them.
 //        The sizes are read cut down to what the search needs (slim, slim_nofloor: src/shared/recipes/slim.ts), with
-//        the search row in the one query; a recipe written before them (an older import) has its full sizes read.
+//        the search row in the one query; a recipe whose slim sizes can't be read has its full sizes read.
 //        Moderate-protein recipes (the kitchen exports them with no protein floor: protein_floor_g 0 in the search row)
 //        are looked at only with Moderate protein on, and then they are the only snacks (owner, 22 Dec 2026), with the
 //        pre-training ones: a recipe with a fuel band is listed whichever way the switch is (owner, 23 Dec 2026).
@@ -509,7 +509,7 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     }
   }
 
-  // The full sizes only of what is left with no slim sizes (written before them), from the same import.
+  // The full sizes only of what is left with no slim sizes it can read, from the same import.
   const codes = [...rows.keys()].filter((c) => !sizes.has(c));
   for (let i = 0; i < codes.length; i += CHUNK) {
     const part = codes.slice(i, i + CHUNK);

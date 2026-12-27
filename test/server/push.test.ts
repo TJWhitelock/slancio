@@ -1,14 +1,12 @@
 // Reminders: where pushes may go, when they are due, that they are signed and encrypted correctly, and that each
 // person can only see and change their own phones.
 import { mergedNote, NOTES } from '../../src/shared/notes.ts';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import worker from '../../src/worker/index.ts';
 import {
-  _resetPushTableForTest,
   cleanMeals,
   due,
   encrypt,
-  ensurePushTable,
   fromB64u,
   isPushEndpoint,
   localNow,
@@ -641,15 +639,6 @@ describe('the scheduled run', () => {
     reply = 201;
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T12:55:00Z'))).sent).toBe(1);
   });
-  it('a phone made before meal reminders (no meal columns) is brought up to date', async () => {
-    sqlite.exec('DROP TABLE push');
-    sqlite.exec(
-      'CREATE TABLE push (endpoint TEXT PRIMARY KEY, user TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, tz TEXT NOT NULL, morning TEXT, evening TEXT, m_sent TEXT, e_sent TEXT, t INTEGER NOT NULL)',
-    );
-    _resetPushTableForTest();
-    await add({ morning: null, meals: { lunch: '12:30' } });
-    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T12:40:00Z'))).sent).toBe(1);
-  });
   it('the end-of-day flag follows the newest upload only, even when two land at once', async () => {
     const { STAMP_UPSERT } = await import('../../src/worker/pushapi.ts');
     await add({ morning: '07:30' });
@@ -669,47 +658,6 @@ describe('the scheduled run', () => {
     // The newer one without it clears it.
     sqlite.prepare(STAMP_UPSERT).run('alex@example.com', 4000, Date.now(), null);
     expect(sqlite.prepare('SELECT stamp, endonly FROM remind_stamp').get()).toEqual({ stamp: 4000, endonly: null });
-  });
-  it('adding the end-of-day column: only "already there" counts as done; any other failure is retried', async () => {
-    sqlite.exec('DROP TABLE remind_stamp');
-    sqlite.exec('CREATE TABLE remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER)');
-    const failing = (msg: string) =>
-      ({
-        prepare: (sql: string) =>
-          sql.startsWith('ALTER TABLE remind_stamp')
-            ? {
-                bind: () => ({
-                  run: async () => {
-                    throw new Error(msg);
-                  },
-                }),
-              }
-            : db.prepare(sql),
-      }) as unknown as typeof db;
-    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-    _resetPushTableForTest();
-    await expect(ensurePushTable(failing('D1_ERROR: disk I/O error'))).rejects.toThrow();
-    expect(errors).toHaveBeenCalled();
-    expect(JSON.stringify(errors.mock.calls)).not.toMatch(/@|alex/);
-    // Not marked ready: the next use tries again, and adds it.
-    await ensurePushTable(db);
-    expect(
-      (sqlite.prepare('PRAGMA table_info(remind_stamp)').all() as { name: string }[]).some((c) => c.name === 'endonly'),
-    ).toBe(true);
-    // Another instance added it first: fine.
-    _resetPushTableForTest();
-    await expect(ensurePushTable(failing('duplicate column name: endonly'))).resolves.toBeUndefined();
-    errors.mockRestore();
-  });
-  it('a schedule table made before Just the days (no end-of-day column) is brought up to date', async () => {
-    sqlite.exec('DROP TABLE remind_stamp');
-    sqlite.exec('CREATE TABLE remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER)');
-    _resetPushTableForTest();
-    await add({ morning: '07:30' });
-    const put = (body: Record<string, unknown>) =>
-      call('/api/push/schedule', { method: 'PUT', jwt: alex, body: JSON.stringify(body) });
-    expect((await put({ stamp: 1000, items: [['2026-12-08', 'x']], endOnly: true })).status).toBe(200);
-    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T07:31:00Z'))).sent).toBe(0);
   });
   it('sends once even when two runs overlap', async () => {
     await add();
@@ -1198,15 +1146,6 @@ describe('before a workout (16 Dec, phase 1)', () => {
         (await call('/api/push/get', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) })).text,
       ),
     ).not.toHaveProperty('discreet');
-  });
-  it('a table with the old discreet column loses it, and what it held', async () => {
-    await phone({ morning: '07:30' });
-    sqlite.exec('ALTER TABLE push ADD COLUMN discreet TEXT');
-    sqlite.exec("UPDATE push SET discreet = '1'");
-    _resetPushTableForTest();
-    expect((await run('2026-12-08T07:31:00Z')).sent).toBe(1);
-    const cols = (sqlite.prepare('PRAGMA table_info(push)').all() as { name: string }[]).map((c) => c.name);
-    expect(cols).not.toContain('discreet');
   });
   it('an older app (no quiet marks) keeps its evening reminder at any time, as always', async () => {
     await phone({ evening: '22:30', work: null });

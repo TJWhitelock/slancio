@@ -83,7 +83,7 @@ data: written only by the import job (`scripts/recipe-import.ts`, see `docs/reci
 |---|---|
 | `recipe_imports (id, state, created, n)` | One row per import: `loading` while its recipes are written, `ready` once all `n` are there. The last two are kept |
 | `recipe_live (one, import_id)` | A single row naming the live import (none until the first). One UPDATE of it makes an import live |
-| `recipes (import_id, code, meal, diet, name, summary, body, sizes, sizes_nofloor, slim, slim_nofloor)` | One row per recipe per import: the search row (`summary`), the recipe page (`body`) and its sizes, as JSON the import checked; `slim` and `slim_nofloor` are the sizes cut down to what the search reads (`src/shared/recipes/slim.ts`), empty on a recipe imported before them |
+| `recipes (import_id, code, meal, diet, name, summary, body, sizes, sizes_nofloor, slim, slim_nofloor)` | One row per recipe per import: the search row (`summary`), the recipe page (`body`) and its sizes, as JSON the import checked; `slim` and `slim_nofloor` are the sizes cut down to what the search reads (`src/shared/recipes/slim.ts`) |
 
 Routes: `GET /api/recipes/status`, `POST /api/recipes/search` (a JSON body, so the search is never in an address or a
 log; one meal at a time, `filters.meal` being required; with `offset`, a page of 20 from it; `seen`, the codes of recipes opened on the phone, puts them after the rest of

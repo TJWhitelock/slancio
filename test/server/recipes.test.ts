@@ -10,7 +10,7 @@ import { checkExport, type ExportEntry, MAX_RECIPES } from '../../src/shared/rec
 import { pickModerate, pickSize, rank } from '../../src/shared/recipes/rules.ts';
 import { MEALS, type RecipeRow, type Sizes } from '../../src/shared/recipes/types.ts';
 import { slimSizes } from '../../src/shared/recipes/slim.ts';
-import { _resetRecipeTablesForTest, RECIPE_COLUMNS, RECIPE_TABLES } from '../../src/worker/recipesdb.ts';
+import { _resetRecipeTablesForTest, RECIPE_TABLES } from '../../src/worker/recipesdb.ts';
 import { _resetLimitsForTest } from '../../src/worker/api.ts';
 import { likeWord, PAGE_ROWS, rankSeed, SEARCH_MAX_BYTES, SEARCH_ROWS } from '../../src/worker/recipes.ts';
 import { call, db, sqlite, setUpServerTests, token } from '../harness.ts';
@@ -1442,7 +1442,7 @@ describe('search: the slim sizes (1,000 recipes)', () => {
       ).toEqual([]);
     }
   });
-  it('reads the full sizes only for a recipe written before the slim sizes (an older import), with the same answer', async () => {
+  it('reads the full sizes only for a recipe with no slim sizes, with the same answer', async () => {
     seed('imp-a', all(), true);
     const want = (await search(BODIES[1])).text;
     addSlim('imp-a');
@@ -1464,23 +1464,6 @@ describe('search: the slim sizes (1,000 recipes)', () => {
     const r = await search(BODIES[1]);
     expect(r.status).toBe(200);
     expect(JSON.parse(r.text)).toEqual(JSON.parse(want));
-  });
-  it('adds the slim columns to a recipes table made before them, on first use, keeping what it holds', async () => {
-    seed('imp-a', all(), true);
-    sqlite.exec(`CREATE TABLE recipes_old AS SELECT import_id, code, meal, diet, name, summary, body, sizes, sizes_nofloor FROM recipes;
-      DROP TABLE recipes; ALTER TABLE recipes_old RENAME TO recipes;`);
-    const cols = () => (sqlite.prepare('PRAGMA table_info(recipes)').all() as { name: string }[]).map((c) => c.name);
-    expect(cols()).not.toContain('slim');
-    _resetRecipeTablesForTest();
-    const o = j(await search(BASIC));
-    expect(o.rows.length).toBe(HIGH.length);
-    expect(cols()).toEqual(expect.arrayContaining([...RECIPE_COLUMNS]));
-    // A second instance finding them there already changes nothing.
-    _resetRecipeTablesForTest();
-    expect((await search(BASIC)).status).toBe(200);
-    sqlite.exec('DROP TABLE recipes');
-    for (const q of RECIPE_TABLES) sqlite.exec(q);
-    _resetRecipeTablesForTest();
   });
 });
 

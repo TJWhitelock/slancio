@@ -7,7 +7,8 @@ CREATE TABLE IF NOT EXISTS docs (
   PRIMARY KEY (user, name)
 );
 
--- One row per phone that has reminders switched on. The Worker also makes this table itself on first use.
+-- One row per phone that has reminders switched on. The Worker also makes this table itself on first use
+-- (src/worker/push.ts PUSH_TABLES: the same statements).
 CREATE TABLE IF NOT EXISTS push (
   endpoint TEXT PRIMARY KEY,
   user     TEXT NOT NULL,
@@ -28,7 +29,9 @@ CREATE TABLE IF NOT EXISTS push (
   paused   TEXT, -- "Reminders on this phone" off: "1" sends it nothing, the test included, until on; NULL: on
   weigh    TEXT, -- "1": the morning reminder says "Weigh-in today." on a weigh-in day (phase 3.3)
   study    TEXT, -- "0": a study block's start; "10": also 10 minutes before (phase 3.2); NULL: off
-  y_sent   TEXT -- the last study reminder sent: "<block start>#b" (10 before) or "#s" (at the start)
+  y_sent   TEXT, -- the last study reminder sent: "<block start>#b" (10 before) or "#s" (at the start)
+  habits   TEXT, -- habit reminders (JSON: habit key -> "HH:MM", "if not done by")
+  habits_sent TEXT -- the day each habit reminder was last sent (JSON: habit key -> date)
 );
 CREATE INDEX IF NOT EXISTS push_user ON push (user);
 

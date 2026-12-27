@@ -5,6 +5,40 @@
 //   reminder it is, so nothing from anyone's data goes through Apple's, Google's or anyone else's push servers.
 import type { Db } from './api.ts';
 
+/** The reminders tables (schema.sql has the same statements, with a note on each column). */
+export const PUSH_TABLES: readonly string[] = [
+  `CREATE TABLE IF NOT EXISTS push (
+    endpoint TEXT PRIMARY KEY,
+    user     TEXT NOT NULL,
+    p256dh   TEXT NOT NULL,
+    auth     TEXT NOT NULL,
+    tz       TEXT NOT NULL,
+    morning  TEXT,
+    evening  TEXT,
+    m_sent   TEXT,
+    e_sent   TEXT,
+    t        INTEGER NOT NULL,
+    meals    TEXT,
+    meals_sent TEXT,
+    friends  TEXT,
+    friends_sent TEXT,
+    work     TEXT,
+    w_sent   TEXT,
+    paused   TEXT,
+    weigh    TEXT,
+    study    TEXT,
+    y_sent   TEXT,
+    habits   TEXT,
+    habits_sent TEXT
+  )`,
+  'CREATE INDEX IF NOT EXISTS push_user ON push (user)',
+  // The person's schedule from their plan (16 Dec): kind and local time only, replaced whole by any of their phones.
+  'CREATE TABLE IF NOT EXISTS remind (user TEXT NOT NULL, at TEXT NOT NULL, k TEXT NOT NULL, PRIMARY KEY (user, at, k))',
+  'CREATE TABLE IF NOT EXISTS remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER, endonly INTEGER)',
+  // Reminders sent, for the bell (phase 2, 16 Dec): kind and time only, kept 2 days.
+  'CREATE TABLE IF NOT EXISTS sent (user TEXT NOT NULL, k TEXT NOT NULL, ref TEXT NOT NULL, at INTEGER NOT NULL, a TEXT, PRIMARY KEY (user, k, ref))',
+];
+
 export type Kind = 'm' | 'mg' | 'e' | 't' | 'w' | 'y' | 'h' | MealKind | FriendKind | '+';
 /** One reminder due for a phone in a run (phase 3.5): how it is claimed (so two runs can never both send it), and
  *  how the claim is given back if the push doesn't get through. */
@@ -524,88 +558,12 @@ async function noteSent(db: Db, user: string, k: string, ref: string, a: string 
     /* the reminder went; only its line in the bell is missing */
   }
 }
-/** The reminders table. Deploys don't run schema.sql, so the Worker makes it on first use (once per instance). */
+/** The reminders tables. Deploys don't run schema.sql, so the Worker makes them on first use (once per instance). The
+ *  same statements are in schema.sql. */
 let ready = false;
 export async function ensurePushTable(db: Db): Promise<void> {
   if (ready) return;
-  await db
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS push (
-        endpoint TEXT PRIMARY KEY,
-        user     TEXT NOT NULL,
-        p256dh   TEXT NOT NULL,
-        auth     TEXT NOT NULL,
-        tz       TEXT NOT NULL,
-        morning  TEXT,
-        evening  TEXT,
-        m_sent   TEXT,
-        e_sent   TEXT,
-        t        INTEGER NOT NULL,
-        meals    TEXT,
-        meals_sent TEXT
-      )`,
-    )
-    .bind()
-    .run();
-  await db.prepare('CREATE INDEX IF NOT EXISTS push_user ON push (user)').bind().run();
-  // A table made before meal reminders or Friends notifications: add whichever of their columns it lacks.
-  const { results } = await db.prepare('PRAGMA table_info(push)').bind().all<{ name: string }>();
-  for (const col of [
-    'meals',
-    'meals_sent',
-    'friends',
-    'friends_sent',
-    'work',
-    'w_sent',
-    'paused',
-    'weigh',
-    'study',
-    'y_sent',
-    'habits',
-    'habits_sent',
-  ])
-    if (!results.some((c) => c.name === col)) await db.prepare(`ALTER TABLE push ADD COLUMN ${col} TEXT`).bind().run();
-  // Discreet went (17 Dec): its column goes, and what it held with it. Two new instances at once may both try; the
-  // second finds it gone, which is fine. (Roll forward only: the previous version still writes this column.)
-  if (results.some((c) => c.name === 'discreet'))
-    await db
-      .prepare('ALTER TABLE push DROP COLUMN discreet')
-      .bind()
-      .run()
-      .catch(() => undefined);
-  // The person's schedule from their plan (16 Dec): kind and local time only, replaced whole by any of their phones.
-  await db
-    .prepare(
-      'CREATE TABLE IF NOT EXISTS remind (user TEXT NOT NULL, at TEXT NOT NULL, k TEXT NOT NULL, PRIMARY KEY (user, at, k))',
-    )
-    .bind()
-    .run();
-  await db
-    .prepare(
-      'CREATE TABLE IF NOT EXISTS remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER, endonly INTEGER)',
-    )
-    .bind()
-    .run();
-  // A table made before Just the days (26 Dec): its end-of-day flag added (empty: as before).
-  const stampCols = await db.prepare('PRAGMA table_info(remind_stamp)').bind().all<{ name: string }>();
-  // Two new instances at once may both try: "already there" counts as done. Any other failure is said (no personal
-  // data) and thrown, so the table is not marked ready and the next use tries again.
-  if (!stampCols.results.some((c) => c.name === 'endonly'))
-    try {
-      await db.prepare('ALTER TABLE remind_stamp ADD COLUMN endonly INTEGER').bind().run();
-    } catch (e) {
-      if (!/duplicate column/i.test(String(e))) {
-        console.error('push: could not add remind_stamp.endonly; will retry');
-        throw e;
-      }
-    }
-  // Reminders sent, for the bell (phase 2, 16 Dec): kind and time only, kept 2 days.
-  await db
-    .prepare(
-      'CREATE TABLE IF NOT EXISTS sent (user TEXT NOT NULL, k TEXT NOT NULL, ref TEXT NOT NULL, at INTEGER NOT NULL, a TEXT, PRIMARY KEY (user, k, ref))',
-    )
-    .bind()
-    .run();
+  for (const sql of PUSH_TABLES) await db.prepare(sql).bind().run();
   ready = true;
 }
 export const _resetPushTableForTest = (): void => {
