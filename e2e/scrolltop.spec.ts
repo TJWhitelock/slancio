@@ -40,15 +40,23 @@ test('Next on What should Slancio plan? opens the set-up flow at the top, howeve
   await expect(page.locator('#fl-h')).toHaveText('Exercise');
   await atTop(page);
   await expect(page.locator('#fl-q')).toBeFocused();
+  await page
+    .getByRole('group', { name: 'What do you want to plan?' })
+    .getByRole('button', { name: 'Weight training' })
+    .click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(page.locator('#fl-q')).toHaveText('Your training');
+  await atTop(page);
   await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();
   await pickOption(page, 'Lifting so far', 'Some');
   await pickOption(page, 'Main aim', 'General fitness');
   await scrolledDown(page);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(page.locator('#fl-q')).toHaveText('Your week');
+  await expect(page.locator('#fl-q')).toHaveText('Your training week');
   await atTop(page);
   await expect(page.locator('#fl-q')).toBeFocused();
   // Back to the first page, then Don't plan Exercise.
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: /^Don’t plan Exercise/ }).click();
   await expect(page.locator('#fl-h')).toHaveText('Nutrition');

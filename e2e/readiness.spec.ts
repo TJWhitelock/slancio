@@ -57,6 +57,8 @@ test('A cardio-only plan starting with walking: no gym screens, walks named as w
   await setupFlow(page, {
     answers: {
       'ex-plan': ['Cardio'],
+      // Any day, as the old Days you can train started.
+      'ex-days': ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
       'ex-cardio': ['Run'],
       'cardio-run': 'I’d rather start with walking',
     },
@@ -82,7 +84,8 @@ test('A cardio-only plan starting with walking: no gym screens, walks named as w
   await expect(app.locator('.navbar h1')).toHaveText('Cardio plan');
   await expect.soft(app).toContainText('2 walks a week');
   await expect.soft(app).toContainText('Thursday: Brisk walk');
-  await expect.soft(app).toContainText('This week: Walk · 1 h');
+  // Both walks, or the one left this week when set up late in the week.
+  await expect.soft(app).toContainText(/This week: Walk · (1 h|30 min)\./);
   await expect.soft(app).not.toContainText(/Easy run|runs a week|Run · /);
   await expect.poll(() => pastEdge(page), { message: 'Cardio plan wider than the screen by' }).toBeLessThanOrEqual(0);
   await page.screenshot({ path: 'test-results/ready-r5-cardioplan.png', fullPage: true });

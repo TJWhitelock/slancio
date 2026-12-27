@@ -115,14 +115,15 @@ test('the split picker: the suggested split and the others, no days asked', {
       ]),
     );
   await page.getByRole('button', { name: 'Back to Exercise' }).click();
-  // Settings → Exercise → Your programme shows it, with the days picked; Change programme opens the same picker.
+  // Settings → Exercise → Your programme shows it, on the split's usual days (no days you could train kept here);
+  // Change programme opens the same picker.
   await openSettings(page);
   await app(page)
     .getByRole('button', { name: /^Exercise/ })
     .click();
   await app(page).getByRole('button', { name: 'Your programme, Push, pull, legs, 3 days' }).click();
   await expect(app(page).locator('.navbar h1')).toHaveText('Your programme');
-  await expect(app(page)).toContainText('Mon, Thu, Fri');
+  await expect(app(page)).toContainText('Mon, Wed, Fri');
   await app(page).getByRole('button', { name: 'Change programme' }).click();
   await expect(app(page).locator('.navbar h1')).toHaveText('Change programme');
   // The ready-made programmes are gone (18 Dec): the splits are the one library.

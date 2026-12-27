@@ -97,25 +97,15 @@ for (const [w, h] of [
     };
     const noSideways = async (): Promise<void> =>
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // Exercise is set up on its tab with set-up's own pages (Your week, D9): the first page's choices.
     await toTab(page, 'Exercise');
-    const ex = card(page, 'Exercise');
-    await tall('Help me choose', ex.getByRole('button', { name: 'Help me choose' }));
-    const sessions = ex.getByRole('radiogroup', { name: 'Cardio sessions a week' });
-    await tall('Cardio sessions', sessions.getByRole('radio'));
-    await sessions.getByRole('radio', { name: '2' }).click();
-    await tall('Activity', ex.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio'));
+    await tall(
+      'What do you want to plan?',
+      page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button'),
+    );
     await noSideways();
     await toTab(page, 'Study');
     await tall('Target', card(page, 'Study').getByRole('radiogroup', { name: 'Target' }).getByRole('radio'));
-    await noSideways();
-    // Settings → Exercise → Cardio and classes has the same controls.
-    await openSettings(page);
-    await page.getByRole('button', { name: /^Exercise/ }).click();
-    await page.getByRole('button', { name: /^Cardio and classes/ }).click();
-    const set = page.getByRole('radiogroup', { name: 'Cardio sessions a week' });
-    await tall('Settings sessions', set.getByRole('radio'));
-    await set.getByRole('radio', { name: '2' }).click();
-    await tall('Settings activity', page.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio'));
     await noSideways();
     await page.context().close();
   });
