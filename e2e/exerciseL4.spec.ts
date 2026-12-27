@@ -290,12 +290,12 @@ test('the cardio plan: fixed sessions, the clash card, the legs switch, and a se
     ['Saturday', 'Long', '10'],
     ['Sunday', 'Intervals', ''],
   ] as const) {
-    await app(page).getByRole('button', { name: 'Add a fixed session' }).click();
+    await app(page).getByRole('button', { name: 'Add a set session' }).click();
     await sheet(page).getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: d }).click();
     await sheet(page).getByRole('radiogroup', { name: 'Kind of session' }).getByRole('radio', { name: kind }).click();
     if (km) await sheet(page).getByLabel('Distance in km (optional)').fill(km);
     await sheet(page).getByRole('button', { name: 'Save' }).click();
-    await expect(said(page)).toContainText('Fixed session added');
+    await expect(said(page)).toContainText('Set session added');
   }
   await page.getByRole('button', { name: 'Back to Cardio plan' }).click();
   // This week: the fixed ones pinned.
@@ -354,12 +354,12 @@ test('the legs clash card (C7): swap workouts, a free day or Keep it, all equal;
   await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
   await app(page).getByRole('button', { name: 'Start a cardio plan' }).click();
   await app(page).getByRole('button', { name: 'Set sessions, None' }).click();
-  await app(page).getByRole('button', { name: 'Add a fixed session' }).click();
+  await app(page).getByRole('button', { name: 'Add a set session' }).click();
   await sheet(page).getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Saturday' }).click();
   await sheet(page).getByRole('radiogroup', { name: 'Kind of session' }).getByRole('radio', { name: 'Long' }).click();
   await sheet(page).getByLabel('Distance in km (optional)').fill('10');
   await sheet(page).getByRole('button', { name: 'Save' }).click();
-  await expect(said(page)).toContainText('Fixed session added');
+  await expect(said(page)).toContainText('Set session added');
   await page.getByRole('button', { name: 'Back to Cardio plan' }).click();
   const title = 'Legs the day before your long run';
   const card = app(page).locator('.coachcard', { hasText: title });

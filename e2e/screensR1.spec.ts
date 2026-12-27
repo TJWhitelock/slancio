@@ -134,12 +134,12 @@ test('the cardio sheet: the planned time only as a hint, never later than now, a
   await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).tap();
   await app(page).getByRole('button', { name: 'Start a cardio plan' }).tap();
   await app(page).getByRole('button', { name: 'Set sessions, None' }).tap();
-  await app(page).getByRole('button', { name: 'Add a fixed session' }).tap();
+  await app(page).getByRole('button', { name: 'Add a set session' }).tap();
   await sheet(page).getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Saturday' }).tap();
   await sheet(page).getByRole('radiogroup', { name: 'Kind of session' }).getByRole('radio', { name: 'Long' }).tap();
   await sheet(page).getByLabel('Distance in km (optional)').fill('10');
   await sheet(page).getByRole('button', { name: 'Save' }).tap();
-  await expect(said(page)).toContainText('Fixed session added');
+  await expect(said(page)).toContainText('Set session added');
   await page.getByRole('button', { name: 'Back to Cardio plan' }).click();
   await expect(app(page).locator('.navbar h1')).toHaveText('Cardio plan');
   await page.getByRole('button', { name: 'Back to Exercise' }).click();

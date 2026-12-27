@@ -161,18 +161,23 @@ async function walk(page: Page, tag: string, large: boolean): Promise<void> {
   await expect(rows.filter({ hasText: 'Football' }).getByRole('button', { name: /^Swap/ })).toHaveCount(0);
   const sum = page.locator('#app .ywsum');
   await expect(sum).toHaveText(/^3 weights · 2 cardio · 1 set session · /);
+  // No weights the day before Saturday's match; Sunday can't hold the long run (football the day before): said.
+  await expect(rows.filter({ hasText: /^Fri/ }).locator('.p-g')).toHaveCount(0);
+  await expect(page.locator('#app')).toContainText('No long run: Football on Saturday.');
   await shoot(page, `${tag}-5-week`);
-  // Swap a rest day: the sheet names the day each choice swaps with; the counts stay.
-  const restRow = rows.filter({ has: page.locator('.p-r') }).first(),
-    restDay = (await restRow.locator('.ywday').textContent()) ?? '';
-  await restRow.getByRole('button', { name: /^Swap/ }).click();
+  // Tuesday isn't a day you could train: no Swap, and nothing is swapped onto it (review, 27 Dec).
+  await expect(rows.filter({ hasText: /^Tue/ }).getByRole('button', { name: /^Swap/ })).toHaveCount(0);
+  // Swap a weights day: the sheet names the day each choice swaps with; the counts stay.
+  const gymRow = rows.filter({ has: page.locator('.p-g') }).first(),
+    gymDay = ((await gymRow.locator('.ywday').textContent()) ?? '').trim();
+  await gymRow.getByRole('button', { name: /^Swap/ }).click();
   const sheet = page.locator('#sheet');
-  await expect(sheet.getByRole('button', { name: 'Weights' })).toHaveAccessibleDescription(/^Swaps with /);
-  await expect(sheet.getByRole('button', { name: 'Rest' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.getByRole('button', { name: 'Cardio' })).toHaveAccessibleDescription(/^Swaps with /);
+  await expect(sheet.getByRole('button', { name: 'Weights' })).toHaveAttribute('aria-pressed', 'true');
   await shoot(page, `${tag}-6-swap`);
-  await sheet.getByRole('button', { name: 'Weights' }).click();
+  await sheet.getByRole('button', { name: 'Cardio' }).click();
   await expect(sheet).toHaveCount(0);
-  await expect(rows.filter({ hasText: restDay }).first().locator('.p-g')).toHaveCount(1);
+  await expect(rows.filter({ hasText: gymDay }).first().locator('.p-c')).toHaveCount(1);
   await expect(sum).toHaveText(/^3 weights · 2 cardio · 1 set session · /);
   await next(page).click();
 }

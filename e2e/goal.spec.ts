@@ -39,7 +39,7 @@ test('train for a half marathon: the date check, the walk-break plan, the plan p
     await expect(r).toHaveAttribute('aria-checked', 'false');
   await s.getByRole('button', { name: 'Save' }).tap();
   await expect(s.getByRole('alert')).toHaveText(
-    'Choose what you’re training for, the date, your longest run, how long you’ve been running, the days you can run.',
+    'Choose what you’re training for, the date, your longest run, how long you’ve been running, the days you could run.',
   );
   await s.getByRole('radiogroup', { name: 'What for' }).getByRole('radio', { name: 'Half marathon' }).tap();
   await s.getByRole('radiogroup', { name: 'Race day' }).getByRole('radio', { name: 'On a date' }).tap();
