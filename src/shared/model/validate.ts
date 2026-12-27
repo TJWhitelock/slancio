@@ -23,7 +23,7 @@ import {
   cleanTopics,
   isStudyType,
 } from './studyplans.ts';
-import { cleanDiet, cleanHas, cleanMealTimes, legacyDiet } from './diet.ts';
+import { cleanDiet, cleanHas, cleanMealTimes } from './diet.ts';
 import { cleanWork } from './work.ts';
 import { cleanPhysio, cleanPhysioTicks } from './physio.ts';
 import { cleanFoodPrefs } from './foodprefs.ts';
@@ -373,9 +373,8 @@ export function cleanCfg(raw: unknown): Cfg {
     .filter((x, i, a) => x && a.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i)
     .slice(0, 12);
   st.mealPrefs = cleanPrefs(s.mealPrefs);
-  // Phase L6: the diet type. A plan from before it is Vegetarian (Vegan where that was the answer), as its ideas were;
-  // the answers' diet always follows it, so the ready-made weeks read the same diet.
-  st.diet = cleanDiet(s.diet) ?? legacyDiet(asObject(s.mealPrefs).diet);
+  // Phase L6: the diet type; the answers' diet always follows it, so the ready-made weeks read the same diet.
+  st.diet = cleanDiet(s.diet) ?? d.settings.diet;
   st.mealPrefs.diet = st.diet;
   // Phase I's preferences for meal ideas (pins and the rest), kept beside the answers; a newer version as it is.
   const ideas = cleanIdeas(asObject(s.mealPrefs).ideas);

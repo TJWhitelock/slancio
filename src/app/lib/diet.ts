@@ -1,4 +1,4 @@
-import { cleanDiet, type Diet, legacyDiet } from '../../shared/model/diet.ts';
+import { cleanDiet, DEFAULT_DIET, type Diet } from '../../shared/model/diet.ts';
 import { historyOf, versionOn } from '../../shared/model/history.ts';
 import { NUTRIENTS, type Nutrient } from '../../shared/model/nutrition.ts';
 import { cleanPrefs } from '../../shared/model/prefs.ts';
@@ -9,9 +9,8 @@ export { DIET_NAME, DIETS } from '../../shared/model/diet.ts';
 /** The key in settings.show for the "Meal suggestions" switch. */
 export const SUGGESTIONS = 'mealIdeas';
 
-/** The plan's diet type now (a plan held in memory before it was ever cleaned reads as an old plan would). */
-export const dietNow = (cfg: Cfg): Diet =>
-  cleanDiet((cfg.settings as { diet?: unknown }).diet) ?? legacyDiet(cfg.settings.mealPrefs?.diet);
+/** The plan's diet type now. */
+export const dietNow = (cfg: Cfg): Diet => cleanDiet((cfg.settings as { diet?: unknown }).diet) ?? DEFAULT_DIET;
 /** The diet type in effect on a date: past days keep the one they had. */
 export const dietOn = (cfg: Cfg, d: string): Diet =>
   historyOf(cfg) ? (cleanDiet((versionOn(cfg, d).settings as { diet?: unknown }).diet) ?? dietNow(cfg)) : dietNow(cfg);

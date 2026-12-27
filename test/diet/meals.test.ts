@@ -241,17 +241,7 @@ describe('weeks of meals', () => {
       allergens: ['milk'],
     });
     expect(cleanPrefs(null)).toEqual(DEFAULT_PREFS);
-    // Phase L6: the answers' diet follows the plan's diet type. A plan from before diet types (no diet type) keeps a
-    // Vegan answer as its diet type; any other answer is Vegetarian, as its ideas were.
-    const { diet: _, ...old } = defaultCfg().settings;
-    for (const [answer, type] of [
-      ['vegan', 'vegan'],
-      ['any', 'vegetarian'],
-      ['pescatarian', 'vegetarian'],
-    ] as const) {
-      const c = cleanCfg({ ...defaultCfg(), settings: { ...old, mealPrefs: { diet: answer } } }).settings;
-      expect([c.diet, c.mealPrefs.diet]).toEqual([type, type]);
-    }
+    // Phase L6: the answers' diet follows the plan's diet type.
     expect(
       cleanCfg({ ...defaultCfg(), settings: { ...defaultCfg().settings, diet: 'any', mealPrefs: { diet: 'vegan' } } })
         .settings.mealPrefs.diet,

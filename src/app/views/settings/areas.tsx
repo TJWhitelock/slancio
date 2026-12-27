@@ -148,7 +148,7 @@ const TICK_ANSWERS: readonly { v: 'always' | 'never'; l: string }[] = [
  *  are never shown), meals a day (the aims and recipe portions follow it), the targets (Track macros only), the protein
  *  guide, the nutrients worth watching and, once a recipe import is live, the Recipes switches. The answers that only
  *  steered meal ideas (pins, budget, time to cook, foods to leave out and the rest) are not shown; their stored values
- *  are kept, so an older app still has them. */
+ *  are kept. */
 export function NutritionSettings(): ReactNode {
   useEffect(() => {
     void loadRecipeStatus();
