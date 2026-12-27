@@ -5,6 +5,7 @@
 import { type ReactNode, useId, useState } from 'react';
 import { DN } from '../../../shared/model/dates.ts';
 import type { SplitKey } from '../../../shared/model/splits.ts';
+import type { Length } from '../../../shared/model/library.ts';
 import { type Answers, recommend, type SplitCard, splitWhy, weeklySetsLine } from '../../lib/trainer.ts';
 import { ageNow } from '../../lib/born.ts';
 import { usePageSheet } from '../../components/pickers.tsx';
@@ -141,11 +142,13 @@ export function SplitPage(p: {
   /** A split picked (its tick shows), then the page moves on. */
   onPick: (v: SplitKey | 'own') => void;
   onDone: (v: SplitKey | 'own') => void;
-  /** No "I'll build my own" (the slim Your week's Change, 26 Dec: its own split is built in Fine-tune). */
+  /** No "I'll build my own" (Your training week's Change: your own split is built on Exercise). */
   noOwn?: boolean;
+  /** "Each workout lasts about" (Your week, D7): each card's minutes as built for it. */
+  length?: Length;
 }): ReactNode {
   const id = useId(),
-    r = recommend(p.a, ageNow()),
+    r = recommend(p.a, ageNow(), p.length),
     by = (k: SplitKey | 'own'): SplitCard | undefined => r.cards.find((c) => c.id === k),
     first = p.options[0],
     fc = first ? by(first) : undefined,

@@ -263,6 +263,8 @@ const list = (xs: string[]): string =>
 /** What the app adds to the answers when it builds: 65 and over, from the birth date, for the home kit's starts. */
 export interface BuildCtx {
   older?: boolean;
+  /** "Each workout lasts about" (Your week, D7): the cards built to fit it, so their minutes are the real ones. */
+  length?: Length;
 }
 /** A home plan from the kit (not one from before the kit was asked). */
 const fromKit = (a: Answers): boolean => a.place === 'home' && !!a.kit;
@@ -479,7 +481,7 @@ function reasonFor(pick: SplitKey, a: Answers, extra: number): string {
 }
 
 /** The recommended split (splits.ts splitForDays), the others for the same days, why, and every card. */
-export function recommend(answers: Answers, age?: number | null): Recommendation {
+export function recommend(answers: Answers, age?: number | null, length?: Length): Recommendation {
   const c = cleanAnswers(answers),
     a = { ...c, level: liftLevel(c.level, age) },
     pick = splitForDays(a.days, a.level),
@@ -489,7 +491,9 @@ export function recommend(answers: Answers, age?: number | null): Recommendation
     alts: splitsForDays(a.days, a.level).slice(1),
     reason: reasonFor(pick, a, extra),
     extra,
-    cards: SPLIT_IDS.map((id) => card(id, a, age != null && age >= OLDER ? { older: true } : {})),
+    cards: SPLIT_IDS.map((id) =>
+      card(id, a, { ...(age != null && age >= OLDER ? { older: true } : {}), ...(length ? { length } : {}) }),
+    ),
   };
 }
 
@@ -539,6 +543,7 @@ const opts = (a: Answers, ctx: BuildCtx = {}): BuildOpts => ({
   ...(a.equip ? { equip: a.equip } : {}),
   ...(fromKit(a) ? { kit: a.kit } : {}),
   ...(ctx.older ? { older: true } : {}),
+  ...(ctx.length ? { length: ctx.length } : {}),
 });
 /** The weekly sets said once above the choice (Fable's review: the same whichever split is picked, which is the
  *  research's point): "About 10 hard sets for each main muscle a week at your level." */

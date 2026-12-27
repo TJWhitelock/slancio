@@ -1,11 +1,11 @@
 // First run phase 1 (15 Dec): the set-up flow after About you, one area per screen (lib/flow.ts), then the last look.
 // Every question starts unanswered; Next says what is missing. No Later, no toasts inside the flow.
 import { ChangeRow, dietLabel, Grp, NAME, PLAN_BY, Seg } from './parts.tsx';
-import { ExerciseStep } from './ExerciseStep.tsx';
 import { DietStep } from './DietStep.tsx';
 import { StudyStep } from './StudyStep.tsx';
 import { WeekStep } from './WeekStep.tsx';
-import { QuickFood, QuickTargets, QuickTraining, QuickWeek, Stepper } from './QuickSteps.tsx';
+import { QuickFood, QuickTargets, QuickTraining, Stepper } from './QuickSteps.tsx';
+import { CardioStep, ExPlan, LiftWeek, SetSessions, WeekPreview } from './YourWeek.tsx';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { SetupArea } from '../../../shared/model/types.ts';
 import { addD, DN, dow, today } from '../../../shared/model/dates.ts';
@@ -23,8 +23,8 @@ import { PageFrame } from './Page.tsx';
 import { ctxNow, type Gap, pageGaps, pagesOf, qOf } from '../../lib/pages.ts';
 import { lookMonday, weekRows } from '../../lib/lastlook.ts';
 
-/** The slim first run's own pages (QuickSteps.tsx). */
-const QUICK = new Set(['ex-training', 'ex-week', 'food-what', 'food-targets']);
+/** The slim first run's Nutrition pages (QuickSteps.tsx). */
+const QUICK = new Set(['food-what', 'food-targets']);
 /** One page of an area (lib/pages.ts): its question, what is missing, Next (none on a one-question page not answered
  *  yet: a tap moves on), and "Don't plan {area}" on its first page. */
 function AreaStep({ area }: { area: SetupArea }): ReactNode {
@@ -52,10 +52,7 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
       setTries((n) => n + 1);
       setSaid(g);
       if (g) setTriedOn(key);
-    },
-    // Next on every page (owner, 23 Dec): a tap on an answer never moves on by itself (F.advanceFrom stays for the
-    // pages' own tests).
-    advance = (_n: typeof d): void => {};
+    };
   useEffect(() => F.pinPage(area, key), [area, key]);
   return (
     <PageFrame
@@ -102,21 +99,17 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
             {/* Fable's review S10 (mockup 1, "Gym or cardio"): it says the area can come back. */}
             Don’t plan {NAME[area]}. You can add it later in Settings.
           </button>
-        ) : key === 'cardio-week' ? (
-          // Your week (Fable's review section 5, page 6): back to Cardio's first page, the answers kept.
-          <button type="button" className="btn text sm self-center" onClick={() => F.goPage(area, 'cardio-acts')}>
-            Change my answers
-          </button>
         ) : null
       }
     >
+      {key === 'ex-plan' ? <ExPlan d={d as F.ExDraft} set={set as never} /> : null}
       {key === 'ex-training' ? <QuickTraining d={d as F.ExDraft} set={set as never} /> : null}
-      {key === 'ex-week' ? <QuickWeek d={d as F.ExDraft} set={set as never} /> : null}
+      {key === 'ex-lift-week' ? <LiftWeek d={d as F.ExDraft} set={set as never} /> : null}
+      {key === 'ex-cardio' ? <CardioStep d={d as F.ExDraft} set={set as never} /> : null}
+      {key === 'ex-sets' ? <SetSessions d={d as F.ExDraft} set={set as never} /> : null}
+      {key === 'ex-preview' ? <WeekPreview d={d as F.ExDraft} set={set as never} /> : null}
       {key === 'food-what' ? <QuickFood d={d as F.DietDraft} set={set as never} /> : null}
       {key === 'food-targets' ? <QuickTargets d={d as F.DietDraft} set={set as never} /> : null}
-      {area === 'exercise' && !QUICK.has(key) ? (
-        <ExerciseStep key={key} page={key} d={d as F.ExDraft} set={set as never} advance={advance as never} />
-      ) : null}
       {area === 'diet' && !QUICK.has(key) ? (
         <DietStep key={key} page={key} d={d as F.DietDraft} set={set as never} />
       ) : null}
@@ -189,7 +182,7 @@ function LastLook(): ReactNode {
     // Where the times are changed: the gym's days and time or the set sessions, and Study; both: which, in a sheet.
     targets = F.timesTargets(),
     openTimes = (a: 'exercise' | 'study'): void =>
-      a === 'exercise' ? F.openArea('exercise', lifts ? 'gym-days' : 'cardio-set') : F.openArea('study'),
+      a === 'exercise' ? F.openArea('exercise', lifts ? 'ex-lift-week' : 'ex-sets') : F.openArea('study'),
     timesAt = (): void => {
       const [one, two] = targets;
       if (two) openSheet({ k: 'pick', id: timesId });
@@ -247,7 +240,7 @@ function LastLook(): ReactNode {
       </ul>
       <div className="list group">
         {areas.includes('exercise') ? (
-          <ChangeRow what="Workouts" line={summary('exercise')} open={() => F.openArea('exercise', 'gym-split')} />
+          <ChangeRow what="Workouts" line={summary('exercise')} open={() => F.openArea('exercise', 'ex-preview')} />
         ) : null}
         {/* Days and times: whenever something can be timed, with Add before any time is set. */}
         {byTimes && targets.length ? (

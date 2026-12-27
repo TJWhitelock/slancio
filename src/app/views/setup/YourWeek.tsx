@@ -1,0 +1,366 @@
+// Exercise › Your week (Option A, owner's decisions of 27 Dec; the approved mockup option-a.png): "What do you want to
+// plan?", Your training week, Cardio, Set sessions and the week you can swap. The same pages in the first run, from
+// Settings › Exercise and on the Exercise tab when it is switched on later. What they don't ask comes from
+// lib/flow.ts fillExercise; the preview is the week as it will be saved.
+import { type ReactNode, useEffect, useId, useState } from 'react';
+import { dayFull, DN } from '../../../shared/model/dates.ts';
+import type { Activity } from '../../../shared/model/cardio.ts';
+import { timesMode } from '../../lib/areas.ts';
+import * as F from '../../lib/flow.ts';
+import { closeSheet, openSheet } from '../../lib/ui.ts';
+import { DayChips } from '../../components/DayChips.tsx';
+import { Check, OptionList, RadioGrid } from '../../components/ui.tsx';
+import { TimeField, usePageSheet } from '../../components/pickers.tsx';
+import { OwnCardioList } from './ExerciseParts.tsx';
+import { ChangeRow } from './parts.tsx';
+import { QuickRun, Stepper } from './QuickSteps.tsx';
+import { SplitPage } from './SplitPicker.tsx';
+
+type SetEx = (d: F.ExDraft) => void;
+
+/** "What do you want to plan?" (owner, 27 Dec): Weight training and Cardio, each with its line; tick one or both,
+ *  nothing picked to start with. */
+export function ExPlan({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const rows = [
+    {
+      k: 'gym' as const,
+      l: 'Weight training',
+      meta: 'Weights or bodyweight, at the gym or at home',
+      on: d.gym === true,
+    },
+    { k: 'cardio' as const, l: 'Cardio', meta: 'Running, cycling, swimming, rowing, classes', on: d.cardio === 'yes' },
+  ];
+  return (
+    <>
+      <p className="m0 muted qlead">Pick one or both.</p>
+      <div className="list group optlist" role="group" aria-labelledby="fl-q" data-q="ex-plan">
+        {rows.map((r) => (
+          <button
+            key={r.k}
+            type="button"
+            className="row rowb"
+            aria-pressed={r.on}
+            aria-labelledby={`xp-${r.k}`}
+            aria-describedby={`xp-${r.k}d`}
+            onClick={() => set(r.k === 'gym' ? { ...d, gym: !r.on } : { ...d, cardio: r.on ? 'no' : 'yes' })}
+          >
+            <span className="lbl">
+              <span className="what" id={`xp-${r.k}`}>
+                {r.l}
+              </span>
+              <small id={`xp-${r.k}d`}>{r.meta}</small>
+            </span>
+            {r.on ? (
+              <span className="mark">
+                <Check />
+              </span>
+            ) : null}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** "Days you could train", seven chips; a set session's day stays on and the line under the chips says why. */
+function TrainDays({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const id = useId(),
+    [held, setHeld] = useState<number | null>(null),
+    msg = held == null ? null : ((r) => ('msg' in r ? r.msg : null))(F.toggleQuickDay(d, held));
+  return (
+    <div className="f" data-q="avail">
+      <span className="flab" id={`${id}d`}>
+        Days you could train
+      </span>
+      <DayChips
+        label="Days you could train"
+        labelledBy={`${id}d`}
+        value={F.quickDaysOn(d)}
+        onTap={(day) => {
+          const r = F.toggleQuickDay(d, day);
+          if ('msg' in r) setHeld(day);
+          else {
+            setHeld(null);
+            set(r.d);
+          }
+        }}
+      />
+      {msg ? (
+        <small className="fhint" role="status">
+          {msg}
+        </small>
+      ) : null}
+    </div>
+  );
+}
+
+/** Round chips for one answer, named by a label above them. */
+function Chips<T extends string | number>(p: {
+  q: string;
+  label: string;
+  items: readonly { v: T; l: string }[];
+  value: T | null;
+  onPick: (v: T) => void;
+}): ReactNode {
+  const id = useId();
+  return (
+    <div className="f" data-q={p.q}>
+      <span className="flab" id={id}>
+        {p.label}
+      </span>
+      <OptionList chips labelledBy={id} items={p.items} value={p.value} onPick={p.onPick} />
+    </div>
+  );
+}
+
+/** "Your training week" (mockup screen 1): the days you could train, weight training sessions a week (exactly that
+ *  many, D1), how long each workout lasts (D7), the split with Change, and with Days and times the workout time. */
+export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  return (
+    <>
+      <TrainDays d={d} set={set} />
+      <Stepper
+        label="Weight training sessions a week"
+        value={F.liftsOf(d)}
+        step={1}
+        min={1}
+        max={F.quickMax(d)}
+        onChange={(n) => set({ ...d, lifts: n })}
+      />
+      {d.level === 'new' ? <small className="fhint">New lifters start with up to 3 a week.</small> : null}
+      <Chips
+        q="lift-mins"
+        label="Each workout lasts about"
+        items={F.LIFT_MINS.map((v) => ({ v, l: `${v} min` }))}
+        value={d.liftMins ?? null}
+        onPick={(v) => set({ ...d, liftMins: v })}
+      />
+      <SplitLine d={d} set={set} />
+      {/* Days and times (26 Dec): one time for the workouts; Just the days asks none. */}
+      {timesMode() ? (
+        <div className="f" data-q="gym-time">
+          <TimeField label="Workout time" value={d.gymTime ?? ''} onChange={(v) => set({ ...d, gymTime: v })} />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** The split line (owner, 26 Dec): the split the sessions use and its days; Change opens "Your workouts" over the page,
+ *  and a pick there stays while the sessions offer it. */
+function SplitLine({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const id = useId(),
+    line = F.quickSplit(d),
+    q = F.fillExercise(d);
+  usePageSheet(id, {
+    title: 'Your workouts',
+    body: line ? (
+      <SplitPage
+        a={F.trainerOf(q)}
+        options={F.splitChoices(q)}
+        value={line.key}
+        noOwn
+        {...(d.liftMins ? { length: d.liftMins } : {})}
+        onPick={(v) => v !== 'own' && set(F.pickQuickSplit(d, v))}
+        onDone={() => closeSheet()}
+      />
+    ) : null,
+  });
+  if (!line) return null;
+  return (
+    <div className="list group" data-q="split-line">
+      <ChangeRow
+        what={`Workouts: ${line.name}`}
+        line={[1, 2, 3, 4, 5, 6, 0]
+          .filter((x) => line.days?.includes(x))
+          .map((x) => DN[x])
+          .join(', ')}
+        haspopup
+        open={() => openSheet({ k: 'pick', id })}
+      />
+    </div>
+  );
+}
+
+/** The cardio offered (Walk left: steps cover it; a class is a set session). */
+const LIKES: { v: Activity | 'class'; l: string }[] = [
+  { v: 'run', l: 'Run' },
+  { v: 'cycle', l: 'Cycle' },
+  { v: 'swim', l: 'Swim' },
+  { v: 'row', l: 'Row' },
+  { v: 'class', l: 'Classes' },
+];
+/** "Cardio" (mockup screen 2; D3, D4): the days you could train when Weight training isn't picked, the cardio you like,
+ *  the run question with Run ticked, then cardio sessions a week (set sessions apart, D2), how long each one is and
+ *  the day of the longer one, each only when it applies. */
+export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const id = useId(),
+    acts = d.cardioActs ?? [],
+    more = d.cardioMore ?? [],
+    sports = acts.length > 0;
+  return (
+    <>
+      {d.gym ? null : <TrainDays d={d} set={set} />}
+      <div className="f">
+        <span className="flab" id={`${id}c`}>
+          Cardio you like
+        </span>
+        <div className="chips tap" role="group" aria-labelledby={`${id}c`} data-q="cardio-acts">
+          {LIKES.map((x) => {
+            const on = x.v === 'class' ? more.includes('class') : acts.includes(x.v);
+            return (
+              <button
+                key={x.v}
+                type="button"
+                className={`chip${on ? ' on' : ''}`}
+                aria-pressed={on}
+                // Classes ticked answers Yes on Set sessions (the question says "classes on set days").
+                onClick={() => set(x.v === 'class' ? F.likeClass(d, !on) : F.toggleAct(d, x.v as Activity))}
+              >
+                {on ? <span aria-hidden="true">✓ </span> : null}
+                {x.l}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {acts.includes('run') ? <QuickRun d={d} set={set} /> : null}
+      {sports ? (
+        <>
+          <Stepper
+            label="Cardio sessions a week"
+            value={F.cardioPerOf(d)}
+            step={1}
+            min={1}
+            max={F.cardioMax(d)}
+            onChange={(n) => set({ ...d, cardioPer: n })}
+          />
+          {F.newRunnerOnly(d) ? <small className="fhint">New runners start with up to 3 a week.</small> : null}
+        </>
+      ) : null}
+      {F.cardioMinsAsked(d) ? (
+        <Chips
+          q="cardio-mins"
+          label="Each one lasts about"
+          items={F.CARDIO_MINS.map((v) => ({ v, l: `${v} min` }))}
+          value={d.cardioMins ?? null}
+          onPick={(v) => set({ ...d, cardioMins: v })}
+        />
+      ) : null}
+      {F.longAsked(d) ? (
+        <Chips
+          q="cardio-long"
+          label="A longer one on"
+          items={[
+            { v: 'none' as const, l: 'None' },
+            { v: 6 as const, l: 'Sat' },
+            { v: 0 as const, l: 'Sun' },
+          ]}
+          value={d.cardioLong ?? null}
+          onPick={(v) => set({ ...d, cardioLong: v })}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** "Set sessions" (mockup screen 3): matches, team training or classes on set days; Yes lists them with "+ Add a
+ *  session". No keeps them for Yes again, unused. */
+export function SetSessions({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  return (
+    <>
+      <div className="f" data-q="cardio-set">
+        <RadioGrid
+          label="Matches, team training or classes on set days?"
+          className="seg tap"
+          items={[
+            { v: 'no' as const, l: 'No' },
+            { v: 'yes' as const, l: 'Yes, add them' },
+          ]}
+          value={d.cardioSet ?? 'no'}
+          onPick={(v) => set(F.setAnswer(d, v))}
+        />
+      </div>
+      {F.quickSets(d) ? <OwnCardioList d={d} set={set} /> : null}
+    </>
+  );
+}
+
+/**
+ * "Your week" (mockup screens 4 and 5): Monday to Sunday as it will be saved, each day's workout with its real
+ * minutes, its cardio or set session, or Rest, with Swap on every day but a set session's. Swap offers each other kind
+ * of day, naming the day it swaps with (D5); counts stay. What a swap changed is said in one line (D6).
+ */
+export function WeekPreview({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const id = useId(),
+    w = F.previewWeek(d),
+    [day, setDay] = useState<number | null>(null),
+    // Opened once drawn with the day tapped (as the session sheet is), so the sheet never shows the day before.
+    [opened, setOpened] = useState(0),
+    opts = day == null ? [] : F.swapOptions(d, day);
+  useEffect(() => {
+    if (opened) openSheet({ k: 'pick', id });
+  }, [opened, id]);
+  usePageSheet(id, {
+    title: day == null ? 'Swap' : dayFull(day),
+    body:
+      day == null ? null : (
+        <OptionList
+          labelledBy="sheet-title"
+          items={opts.map((o) => ({
+            v: o.kind,
+            l: o.label,
+            ...(o.with != null ? { meta: `Swaps with ${dayFull(o.with)}` } : {}),
+          }))}
+          value={opts.find((o) => o.with == null)?.kind ?? null}
+          onPick={(k) => {
+            const o = opts.find((x) => x.kind === k);
+            if (o?.with != null) set(F.swapDays(d, day, o.with));
+            closeSheet();
+          }}
+        />
+      ),
+  });
+  return (
+    <>
+      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+      <ul className="group ywrows" role="list" aria-label="Your week" data-q="week">
+        {w.days.map((x) => (
+          <li key={x.day} className="ywrow">
+            <b className="ywday">{DN[x.day]}</b>
+            <span className="ywwhat">
+              {x.items.map((it, i) => (
+                <span key={`${it.pill}${i}`} className="ywitem">
+                  <span className={`pill p-${it.cls}`}>{it.pill}</span>
+                  {it.line ? <small>{it.line}</small> : null}
+                </span>
+              ))}
+            </span>
+            {x.swap ? (
+              <button
+                type="button"
+                className="btn text sm ywswap"
+                aria-haspopup="dialog"
+                aria-label={`Swap ${dayFull(x.day)}`}
+                onClick={() => {
+                  setDay(x.day);
+                  setOpened((n) => n + 1);
+                }}
+              >
+                Swap
+              </button>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      <p className="m0 ywsum" role="status">
+        {w.summary}
+      </p>
+      {w.notes.map((n) => (
+        <p key={n} className="m0 muted" role="status">
+          {n}
+        </p>
+      ))}
+    </>
+  );
+}
