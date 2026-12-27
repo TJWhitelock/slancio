@@ -70,8 +70,9 @@ test('Days and times: the gym, session and study times asked, shown on Your firs
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'planbya@example.com');
   await toYourWeek(page, 'Days and times');
-  // The split line: the split for the sessions, and its days.
-  await expect(splitLine(page)).toContainText(/^Workouts: .+Mon, Wed, Fri/);
+  // The split line: the split for the sessions.
+  // The split only: its days come with the cardio, on Your week (re-review, 27 Dec).
+  await expect(splitLine(page)).toHaveText(/^Workouts: Full body, 3 days\s*Change$/);
   const first = (await splitLine(page).locator('.what').textContent()) ?? '';
   // Change: "Your workouts" over the page; a pick from the others sticks.
   await splitLine(page).click();
@@ -160,7 +161,8 @@ test('Just the days: no time asked on Your week, the session sheet or Study, and
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'planbyb@example.com');
   await toYourWeek(page, 'Just the days');
-  await expect(splitLine(page)).toContainText(/^Workouts: .+Mon, Wed, Fri/);
+  // The split only: its days come with the cardio, on Your week (re-review, 27 Dec).
+  await expect(splitLine(page)).toHaveText(/^Workouts: Full body, 3 days\s*Change$/);
   await expect(page.getByRole('button', { name: /^Workout time/ })).toHaveCount(0);
   await next(page).click();
   await expect(q(page)).toHaveText('Set sessions');
