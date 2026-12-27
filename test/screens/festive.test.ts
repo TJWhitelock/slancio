@@ -29,13 +29,13 @@ describe('when it shows', () => {
     A.setFestive(true);
     expect(festiveOn('2027-12-01')).toBe(true);
   });
-  it('starts off for someone who had switched Seasonal fun off (Fable S1); an explicit choice wins', () => {
+  it('reads only its own switch: the old Seasonal fun switch changes nothing (26 Dec)', () => {
     useDocs({}, (c) => {
       c.settings.show.seasonal = false;
     });
-    expect(festiveOn('2026-12-15')).toBe(false);
-    A.setFestive(true);
     expect(festiveOn('2026-12-15')).toBe(true);
+    A.setFestive(false);
+    expect(festiveOn('2026-12-15')).toBe(false);
   });
 });
 
@@ -58,6 +58,12 @@ describe('stored', () => {
     for (const v of ['yes', 1, null])
       expect('festive' in cleanCfg({ ...cfg(), settings: { ...cfg().settings, festive: v as never } }).settings).toBe(
         false,
+      );
+  });
+  it('the old festive colours are not colours any more: they load as the default, Berry (26 Dec)', () => {
+    for (const look of ['festive', 'festiveDark'])
+      expect(cleanCfg({ ...cfg(), settings: { ...cfg().settings, look: look as never } }).settings.look, look).toBe(
+        'berry',
       );
   });
   it('is kept over an older app’s save (format 12 and below)', () => {

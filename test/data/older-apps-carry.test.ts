@@ -118,16 +118,14 @@ function withLedger(c: Cfg): Cfg {
   });
 }
 /** The plan as the production app (0f26c2c, no format) sends it: none of the redesign, so no history, ledger, goals,
- *  coach's store, trainer's answers, exercise plan, study plans, diet type, meal times or idea preferences;
- *  the festive look read as the default; a meal option's allergens, an exercise's own rest and a study block's plan
- *  gone. */
+ *  coach's store, trainer's answers, exercise plan, study plans, diet type, meal times or idea preferences; a meal
+ *  option's allergens, an exercise's own rest and a study block's plan gone. */
 function production(c: Cfg): Cfg {
   const o = olderAt(c, 0) as DatedCfg & Record<string, unknown>,
     st = o.settings as unknown as Record<string, unknown>;
   for (const k of ['history', 'goals', 'coach', 'trainer']) delete o[k];
   delete st.pom;
   delete (st.mealPrefs as Record<string, unknown>).ideas;
-  if (st.look === 'festive' || st.look === 'festiveDark') st.look = 'berry';
   for (const list of Object.values(o.meals))
     for (const m of list)
       for (const k of ['allergens', 'none', 'has']) delete (m as unknown as Record<string, unknown>)[k];
@@ -237,7 +235,6 @@ describe('format numbers (carry.ts)', () => {
       'topics',
       'foodLeaveOut',
       'history',
-      'look',
       'meal.allergens',
       'meal.has',
       'exercise.rest',

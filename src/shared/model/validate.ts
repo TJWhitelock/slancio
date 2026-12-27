@@ -68,8 +68,6 @@ type Obj = Record<string, unknown>;
 const BAD = new Set(['__proto__', 'constructor', 'prototype']);
 const own = (o: object, k: string): boolean => Object.hasOwn(o, k);
 const OLD_COLOURS: Record<string, Look> = { plum: 'berry', rust: 'berry', teal: 'sage', indigo: 'ocean' };
-/** The old festive colour (before festive mode, 15 Dec) is Berry again, in the same theme. */
-const OLD_LOOKS: Record<string, Look> = { festive: 'berry', festiveDark: 'night' };
 
 /** A study subject: text only, trimmed, at most 40 characters ('' if none). */
 const cleanSub = (v: unknown): string => (typeof v === 'string' ? cleanText(v, 40).trim() : '');
@@ -385,11 +383,9 @@ export function cleanCfg(raw: unknown): Cfg {
   st.look =
     typeof s.look === 'string' && own(LOOKS, s.look)
       ? (s.look as Look)
-      : typeof s.look === 'string' && own(OLD_LOOKS, s.look)
-        ? (OLD_LOOKS[s.look] as Look)
-        : typeof s.accent === 'string' && own(OLD_COLOURS, s.accent)
-          ? (OLD_COLOURS[s.accent] as Look)
-          : 'berry';
+      : typeof s.accent === 'string' && own(OLD_COLOURS, s.accent)
+        ? (OLD_COLOURS[s.accent] as Look)
+        : 'berry';
   st.matchPhone = s.matchPhone !== false;
   // Units (16 Dec): kept only when set, each part to a known value, so plans from before stay metric.
   const un = cleanUnits(s.units);

@@ -9,12 +9,9 @@ import { today } from '../../shared/model/dates.ts';
 
 /** December, by the date's month alone: no clock arithmetic, so no zone or leap-year cases. */
 export const festiveMonth = (day: string): boolean => day.slice(5, 7) === '12';
-/** The switch, whatever the month: on unless switched off; someone who had switched Seasonal fun off starts off
- *  (Fable S1). */
-const festiveChosen = (s: Settings = cfg().settings): boolean => s.festive ?? s.show.seasonal !== false;
 /** On in December unless switched off. */
 export function festiveOn(day: string = today(), s: Settings = cfg().settings): boolean {
-  return festiveMonth(day) && festiveChosen(s);
+  return festiveMonth(day) && s.festive !== false;
 }
 /** Today's top card line: the days to Christmas, Christmas Eve, Merry Christmas, then nothing. */
 export function festiveLine(day: string): string | null {

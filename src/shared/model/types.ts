@@ -18,7 +18,7 @@ export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 export type DaySlot = Slot | 'amsnack' | 'evesnack';
 /** How many times a day (eating times, 22 Dec): 3, 5 or 6 stored; absent, 4. */
 export type Eats = 3 | 5 | 6;
-/** Colour palettes: two light (Berry, Sage) and two dark (Night, Ocean). The old festive pair loads as Berry or Night. */
+/** Colour palettes: two light (Berry, Sage) and two dark (Night, Ocean). */
 export type Look = 'berry' | 'night' | 'sage' | 'ocean';
 export type Off = 'Holiday' | 'Social event' | 'Sick day';
 
@@ -255,7 +255,7 @@ export interface Settings extends Record<NumSetting, number> {
   /** "Also leave out" (23 Dec; shared/model/leaveout.ts): pork, beef, alcohol in cooking, onion and garlic, left out
    *  of the recipes on top of the diet and allergies. Only when something is ticked. Not dated. */
   foodLeaveOut?: LeaveOut[];
-  /** Festive mode (15 Dec): only read in December; absent means on (or off if Seasonal fun was switched off). */
+  /** Festive mode (15 Dec): only read in December; absent means on. */
   festive?: boolean;
   /** "Hide numbers" (ranked list 10, 17 Dec, the habits research): hides the weekly score and its "Good week" label,
    *  wins with a number in them, habit counts and goals, and kg totals. Absent: off. */
