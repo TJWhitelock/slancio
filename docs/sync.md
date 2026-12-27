@@ -20,8 +20,8 @@ All but `gen` are kept in storage and survive a reload.
 1. A change calls `save(name, day)`. The journal marks it, and a save is scheduled 1.2 seconds later so a burst of
    taps becomes one request.
 2. Nothing is sent until the server has said who is signed in during this visit.
-3. Each document is sent as `{ t, data, base }`, where `base` is the server version it was based on, with the
-   header `X-Slancio-Account`.
+3. Each document is sent as `{ data, base }`, where `base` is the server version it was based on (0 for a new
+   document), with the header `X-Slancio-Account`. A save without `base` is refused.
 4. The server cleans the data and compares `base` with the stored version:
    - **Same:** it saves, sets a new version from its own clock (`max(now, old + 1)`), and returns it.
    - **Different:** another device saved first. It returns `409` with its copy and changes nothing.
@@ -54,14 +54,13 @@ the app says it can't reach the account yet.
 ## Deleting
 
 Deleting everything erases the documents on the server at once (owner, 21 Dec: it can't be undone), with the person's
-reminders and Friends profile, and the phone stays signed in: its copy goes and it reloads into set-up. Deletes before
-21 Dec kept the data for 7 days to restore; the scheduled run erases anything still kept that way, and any Friends
-profile it hid. Code: `src/worker/gen.ts`.
+reminders and Friends profile, and the phone stays signed in: its copy goes and it reloads into set-up. Code:
+`src/worker/gen.ts`.
 
 Each delete gives the account a new name: the same email with the case of some letters changed. The phone
 keeps the name it was given and sends it with every save. A save with an older name (a phone that hasn't loaded since)
 is refused as "wrong account", so the phone loads again, sees a different name, drops its copy (unsaved changes
-included) and reloads. Apps already on phones do the same with the name, so no version can bring deleted data back.
+included) and reloads. So no phone can bring deleted data back.
 The writes themselves check the count too, so a save can't land just after a delete. A load reads the count before the
 documents, so a delete landing while it reads leaves the phone with the name from before (its saves are
 refused and it loads again), never the old documents under the new name.
@@ -72,14 +71,11 @@ same as before (n = 8 gives 255; an address whose only letters are its two-lette
 loaded exactly that many deletes ago would be taken as up to date. An address with fewer than two letters
 a–z gets no protection: its name never changes. Every address on the open internet has at least the two letters of its
 ending, and an address with characters outside Latin-1 can't be sent in the account header by any app version. This is
-kept as it is on purpose. The production app (0f26c2c) and today's release keep whatever name the server sends and
-compare it exactly, so another mark (a suffix, say) would also tell them apart; but they show the name ("Signed in as
-…"), send it back in the header that the server, the reminder routes included, checks against the email, and cut it at
-254 characters. A mark other than case would show on those phones, need that check to strip it, and could be cut off
+kept as it is on purpose. The app keeps whatever name the server sends and
+compares it exactly, so another mark (a suffix, say) would also tell them apart; but it shows the name ("Signed in as
+…"), sends it back in the header that the server, the reminder routes included, checks against the email, and cuts it at
+254 characters. A mark other than case would show in the app, need that check to strip it, and could be cut off
 on a long address. Case changes none of that.
-
-The server keeps older app versions working: a save without `base` uses the old newest-stamp-wins rule, with the
-stamp capped at 5 minutes ahead of the server clock.
 
 ## Your weekly card (Social, stage 2)
 
@@ -87,5 +83,4 @@ Once "What I share" has been saved, the phone builds a small card of the week fr
 with the dated readers, so a change to the plan never changes a day gone by) and sends it to `PUT /api/social/card` with
 the account name, like a save. It is sent only when it has changed: after each load, a moment after a change made here,
 when the app comes back to the front, when the week turns, and when the switches change. A phone whose copy is from
-before a delete is refused, as for a save. Nothing about the card is kept on the phone, and older app versions
-never send one.
+before a delete is refused, as for a save. Nothing about the card is kept on the phone.

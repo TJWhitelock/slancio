@@ -28,7 +28,16 @@ const ALL = { exercise: true, study: true, diet: true, planner: true };
 async function fresh(areas: FirstRun['areas'] = ALL): Promise<void> {
   docs();
   F._resetFlowForTest();
-  const run: FirstRun = { first: 'Sam', last: 'Kerr', handle: '', sex: 'female', born: '1996-03', areas, pic: null };
+  const run: FirstRun = {
+    first: 'Sam',
+    last: 'Kerr',
+    handle: '',
+    sex: 'female',
+    born: '1996-03',
+    areas,
+    planBy: areas.planner ? 'times' : 'days',
+    pic: null,
+  };
   expect(
     await finishFirstRun(run, false, {
       saveProfile: async () => true as const,

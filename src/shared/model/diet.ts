@@ -1,8 +1,7 @@
 // Phase L6: diet types and the exclusion tags every meal idea, pinned meal, ready-made week and shopping list item
 // carries (research brief §4.1, notes/research/phaseL-research.md). A food is offered only if none of its tags is one
 // the diet leaves out. The diet is a dated setting (settings.diet, history.ts DATED_SETTINGS): a change applies from
-// today and past days keep the diet they had. Plans from before diet types were Vegetarian, as the built-in ideas were
-// (the owner's decision, 9 Dec), or Vegan where the person had answered Vegan.
+// today and past days keep the diet they had. A new plan is Vegetarian until set-up asks (the owner's decision, 9 Dec).
 //
 // Kept apart from the meal ideas so validate.ts (shared with the Worker) can check the setting without the meals.
 import type { Allergen, Diet } from './prefs.ts';
@@ -19,14 +18,11 @@ export const DIET_NAME: Record<Diet, string> = {
   pescatarian: 'Pescatarian',
   any: 'Anything',
 };
-/** The diet of a plan from before diet types: what the built-in ideas were. */
-export const EXISTING_DIET: Diet = 'vegetarian';
+/** A new plan's diet until set-up asks, and the diet of a plan whose diet can't be read. */
+export const DEFAULT_DIET: Diet = 'vegetarian';
 /** A diet from anywhere, or null when it isn't one. */
 export const cleanDiet = (v: unknown): Diet | null =>
   typeof v === 'string' && (DIETS as readonly string[]).includes(v) ? (v as Diet) : null;
-/** The diet of a stored plan that has none yet: Vegan where the person had answered Vegan (the ideas were vegan for
- *  them already), else Vegetarian. Either way exactly what the ideas were before. */
-export const legacyDiet = (answer: unknown): Diet => (answer === 'vegan' ? 'vegan' : EXISTING_DIET);
 
 /** What a food may contain that some diet leaves out. Gelatine counts as meat-derived (a convention, §4.1). */
 export const FOOD_TAGS = ['meat', 'poultry', 'fish', 'shellfish', 'egg', 'dairy', 'honey', 'gelatine'] as const;
@@ -321,14 +317,12 @@ export function ownTags(o: {
   return tagSet(ticked, named);
 }
 
-/* ----- meal times: reminders and rough windows (settings.mealTimes) ----- */
-/** Optional meal reminders (each meal's own time, none by default) and the rough times of meals that used to be
- *  blocks in the person's weekly plan (moved over by migrateMealBlocks, for the Planner's hidden windows). Stored in
- *  settings.mealTimes; not dated (nothing past is judged by them). */
+/* ----- meal times: reminders (settings.mealTimes) ----- */
+/** Optional meal reminders (each meal's own time, none by default). Stored in settings.mealTimes; not dated (nothing
+ *  past is judged by them). */
 export interface MealTimes {
   v: 1;
   remind: Partial<Record<Slot, string>>;
-  rough: Partial<Record<Slot, string>>;
 }
 const SLOT_KEYS: readonly Slot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -350,12 +344,12 @@ export function cleanMealTimes(raw: unknown): MealTimes | { v: number } | undefi
   if (typeof o.v === 'number' && o.v > 1)
     return JSON.stringify(o).length <= MAX_MEAL_TIMES_BYTES ? (o as { v: number }) : undefined;
   if (o.v !== 1) return undefined;
-  return { v: 1, remind: times(o.remind), rough: times(o.rough) };
+  return { v: 1, remind: times(o.remind) };
 }
 /** The meal times to read: version 1, or none set (for a newer version, which this app doesn't change). */
 export function readMealTimes(raw: unknown): MealTimes {
   const c = cleanMealTimes(raw);
-  return c && c.v === 1 ? (c as MealTimes) : { v: 1, remind: {}, rough: {} };
+  return c && c.v === 1 ? (c as MealTimes) : { v: 1, remind: {} };
 }
 /** Whether stored meal times are a newer version than this app writes (then they are never written over). */
 export const newerMealTimes = (raw: unknown): boolean => {

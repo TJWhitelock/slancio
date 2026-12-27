@@ -1,7 +1,7 @@
 // Social, stage 3, on the server: the feed, kudos and comments (approved 13 Dec). A post is made from the weekly card
 // the owner's own app sends (a workout finished, the week's study target hit, an exam or plan finished), only for an
 // area switched on, and is seen only by the owner and their approved followers, with no block either way, while
-// neither is paused, for 8 weeks. Kudos and comments come only from the owner and their approved followers; removing
+// neither has left, for 8 weeks. Kudos and comments come only from the owner and their approved followers; removing
 // or blocking someone hides theirs. One gate (posts.ts) answers every read. No answer holds an email. Made-up people.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../../src/worker/index.ts';
@@ -9,7 +9,6 @@ import { _resetLimitsForTest } from '../../src/worker/api.ts';
 import { weekNow } from '../../src/worker/cards.ts';
 import { purgeSocial } from '../../src/worker/socialdb.ts';
 import { POST_WEEKS } from '../../src/worker/posts.ts';
-import { FMT } from '../../src/shared/model/carry.ts';
 import type { Card, Share } from '../../src/shared/social.ts';
 import { call, db, env, setUpServerTests, sqlite, token } from '../harness.ts';
 
@@ -130,14 +129,14 @@ const saveMonth = async (who: Who) => {
   const r = await call('/api/docs/m-2026-11', {
     method: 'PUT',
     jwt: jwt[who],
-    body: JSON.stringify({ t: Date.now(), data: { '2026-11-20': { brisk: 30 } }, base: 0, fmt: FMT }),
+    body: JSON.stringify({ data: { '2026-11-20': { brisk: 30 } }, base: 0 }),
     headers: { 'X-Slancio-Account': tag },
   });
   expect(r.status).toBe(200);
 };
-async function del(who: Who, forever = false): Promise<void> {
+async function del(who: Who): Promise<void> {
   const tag = (await docsOf(who)).user as string;
-  const r = await call(`/api/docs${forever ? '?forever=1' : ''}`, {
+  const r = await call('/api/docs', {
     method: 'DELETE',
     jwt: jwt[who],
     body: '',
@@ -225,7 +224,7 @@ describe('posts come from the card', () => {
 });
 
 describe('who sees a post: the owner and approved followers', () => {
-  it('not a pending follower, someone not following, or anyone blocked either way; nobody while paused', async () => {
+  it('not a pending follower, someone not following, or anyone blocked either way', async () => {
     await samShares();
     expect(kinds(await feed(ALEX))).toEqual(['sam_p:t', 'sam_p:w', 'sam_p:x']);
     expect(await feed(KIM)).toEqual([]);
@@ -244,12 +243,9 @@ describe('who sees a post: the owner and approved followers', () => {
     expect(await feed(ALEX)).toEqual([]);
     sqlite.prepare('DELETE FROM blocks').run();
     await follows(ALEX, SAM, 'sam_p', 'alex_k');
-    sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 86_400_000, SAM);
-    expect(await feed(ALEX)).toEqual([]);
-    sqlite.prepare('UPDATE profiles SET until = NULL WHERE user = ?').run(SAM);
     expect((await feed(ALEX)).length).toBe(3);
   });
-  it('a block either way hides posts even if a follow row were somehow left; a paused viewer sees nothing', async () => {
+  it('a block either way hides posts even if a follow row were somehow left', async () => {
     await samShares();
     const pid = (await samsWorkout()).pid;
     // Blocks normally end the follow; the gate checks the block itself too.
@@ -263,9 +259,6 @@ describe('who sees a post: the owner and approved followers', () => {
       expect((await kudos(ALEX, pid)).status).toBe(404);
       sqlite.prepare('DELETE FROM blocks').run();
     }
-    sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 86_400_000, ALEX);
-    expect((await api(ALEX, '/api/social/feed')).status).toBe(409);
-    expect((await post(ALEX, pid)).status).toBe(409);
   });
   it(`posts older than ${POST_WEEKS} weeks are gone`, async () => {
     await samShares();
@@ -398,7 +391,7 @@ describe('comments', () => {
     expect(j(r).error).toBe('post full');
     expect((j(await post(ALEX, pid)) as PostPage).comments).toHaveLength(200);
   });
-  it('the 200-comment limit counts only comments that show: not those of people removed, blocked or paused (13 Dec)', async () => {
+  it('the 200-comment limit counts only comments that show: not those of people removed or blocked (13 Dec)', async () => {
     await samShares();
     await follows(KIM, SAM, 'sam_p', 'kim_r');
     const pid = (await samsWorkout()).pid;
@@ -419,12 +412,10 @@ describe('comments', () => {
     const block = sqlite.prepare('INSERT INTO blocks (blocker, blocked) VALUES (?, ?)');
     block.run(SAM, JO);
     expect((await comment(ALEX, pid, 'Now it fits')).status).toBe(200);
-    // Unblocked: Jo's comment shows again. Then paused by a delete: it doesn't.
+    // Unblocked: Jo's comment shows again.
     sqlite.prepare('DELETE FROM comments WHERE author = ? AND text = ?').run(ALEX, 'Now it fits');
     sqlite.prepare('DELETE FROM blocks WHERE blocker = ? AND blocked = ?').run(SAM, JO);
     expect((await comment(ALEX, pid, 'Still full')).status).toBe(409);
-    sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 86_400_000, JO);
-    expect((await comment(ALEX, pid, 'Room again')).status).toBe(200);
   });
   it('refuses links, @ and anything too long', async () => {
     await samShares();
@@ -501,7 +492,7 @@ describe('deleting a post (13 Dec)', () => {
     expect((await unpost(ALEX, 'not a pid')).status).toBe(404);
     expect((await samsWorkout()).pid).toBe(pid);
   });
-  it('twice: done, then “not found”; another person’s same workout still posts; paused, refused', async () => {
+  it('twice: done, then “not found”; another person’s same workout still posts', async () => {
     await samShares();
     await follows(SAM, ALEX, 'alex_k', 'sam_p');
     await share(ALEX, ALL);
@@ -510,11 +501,6 @@ describe('deleting a post (13 Dec)', () => {
     expect((await unpost(SAM, pid)).status).toBe(200);
     expect((await unpost(SAM, pid)).status).toBe(404);
     expect((await feed(SAM)).some((p) => p.handle === 'alex_k' && p.kind === 'w')).toBe(true);
-    // Paused by a delete: refused, and the post stays.
-    const alexs = (await feed(ALEX)).find((p) => p.own && p.kind === 'w')?.pid as string;
-    sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 86_400_000, ALEX);
-    expect((await unpost(ALEX, alexs)).status).toBe(409);
-    expect(sqlite.prepare('SELECT 1 FROM posts WHERE pid = ?').get(alexs)).toBeDefined();
   });
   it('a delete takes the notes with it, data or not', async () => {
     await samShares();
@@ -533,7 +519,7 @@ describe('deleting a post (13 Dec)', () => {
     await samShares();
     await unpost(SAM, (await samsWorkout()).pid);
     await saveMonth(SAM);
-    await del(SAM, true);
+    await del(SAM);
     expect(sqlite.prepare('SELECT 1 FROM posts_gone').get()).toBeUndefined();
     // Kim deletes one of hers; eight weeks on, the note goes too.
     await share(KIM, ALL);
@@ -561,7 +547,7 @@ describe('deleting', () => {
     await kudos(SAM, alexPid);
     await comment(SAM, alexPid, 'You too');
     await saveMonth(ALEX);
-    await del(ALEX, true);
+    await del(ALEX);
     expect(JSON.stringify(sqlite.prepare('SELECT * FROM posts').all())).not.toContain(ALEX);
     expect(JSON.stringify(sqlite.prepare('SELECT * FROM kudos').all())).not.toContain(ALEX);
     expect(JSON.stringify(sqlite.prepare('SELECT * FROM comments').all())).not.toContain(ALEX);

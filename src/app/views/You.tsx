@@ -49,7 +49,7 @@ function Counts(): ReactNode {
 
 function Profile(): ReactNode {
   const name = displayName(),
-    me = social.loaded && !social.paused ? social.me : null,
+    me = social.loaded ? social.me : null,
     n = plural(workoutCount(), 'workout', 'workouts');
   return (
     <section className="youprof yme" aria-label="Your account">
@@ -75,7 +75,7 @@ function Profile(): ReactNode {
         )}
         <span className="lbl">
           {/* Phase L2: the name given at the start, in place of the account's email. */}
-          <b className="clip">{fullName(cfg(), social.me?.name) || shownAccount()}</b>
+          <b className="clip">{fullName(cfg()) || shownAccount()}</b>
           <span className="yhandle">{me ? `@${me.handle} · ${n}` : n}</span>
           <SyncLine />
         </span>

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { allDays, cfg as appCfg, readDay } from '../../src/app/lib/docs.ts';
 import { addD, wkStart } from '../../src/shared/model/dates.ts';
-import { defaultCfg } from '../../src/shared/model/defaults.ts';
+import { defaultCfg, shapeFor } from '../../src/shared/model/defaults.ts';
 import type { Cfg, Day, Exercise, SetLog } from '../../src/shared/model/types.ts';
 import {
   LIGHTER_AFTER_WEEKS,
@@ -14,7 +14,6 @@ import {
   loadCoach,
   progression,
   saveCoach,
-  seedLighter,
   smallestStep,
   stable,
   workWeight,
@@ -27,16 +26,7 @@ import {
   type CoachInput,
   type CoachStore,
 } from '../../src/app/lib/coach.ts';
-import {
-  defaultGoals,
-  finishWith,
-  fromLegacy,
-  keepEndDate,
-  noThanks,
-  setDated,
-  setOngoing,
-  type Goals,
-} from '../../src/app/lib/goals.ts';
+import { defaultGoals, finishWith, setDated, setOngoing, type Goals } from '../../src/app/lib/goals.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 const ex = (id: string, n: string, step: number, o: Partial<Exercise> = {}): Exercise => ({
@@ -754,39 +744,28 @@ describe('lighter week', () => {
     // A plan with one lighter week, in week 4: the count starts again after it.
     const one: Goals = {
       ...defaultGoals(),
-      training: { kind: 'dated', start: MON, end: D(20 * 7 - 1), phases: { settleIn: 0, lighter: [4] } },
+      training: { kind: 'dated', start: MON, end: D(20 * 7 - 1), set: MON, phases: { settleIn: 0, lighter: [4] } },
     };
     expect(lighterWeek(input(plan(), weeksOf(7), D(49)))).toHaveLength(1);
     expect(lighterWeek(input(plan(), weeksOf(7), D(49), { goals: one }))).toEqual([]);
     expect(lighterWeek(input(plan(), weeksOf(10), D(70), { goals: one }))).toHaveLength(1);
-    // A long kept plan whose lighter weeks are 17 weeks apart: the coach fills the gap.
-    const c = defaultCfg();
-    c.settings.start = MON;
-    c.settings.weeks = 52;
-    const kept = keepEndDate(fromLegacy(c, MON), MON);
-    if (!kept.ok) throw new Error(kept.problem);
-    expect(lighterWeek(input(plan(), weeksOf(6), D(42), { goals: kept.goals }))).toHaveLength(1);
+    // A long plan whose lighter weeks are 17 weeks apart (the app's 52-week shape): the coach fills the gap.
+    const shape = shapeFor(52),
+      long: Goals = {
+        ...defaultGoals(),
+        training: {
+          kind: 'dated',
+          start: MON,
+          set: MON,
+          end: D(52 * 7 - 1),
+          phases: { settleIn: shape.settleIn, lighter: [...shape.lighter] },
+        },
+      };
+    expect(long.training.kind === 'dated' && long.training.phases?.lighter).toEqual([18, 36]);
+    expect(lighterWeek(input(plan(), weeksOf(6), D(42), { goals: long }))).toHaveLength(1);
     // Taken: an accepted lighter week restarts the count, as before.
     const store = { ...emptyStore(), lighter: [D(14)] };
     expect(lighterWeek(input(plan(), weeksOf(8), D(56), { store }))).toEqual([]);
-  });
-  it('an old plan’s past lighter weeks seed the store, so the count goes on from them', () => {
-    const c = plan((x) => {
-      x.settings.weeks = 26;
-    });
-    const goals = fromLegacy(c, D(84));
-    const seeded = seedLighter(freeze(emptyStore()), goals);
-    expect(seeded.lighter).toEqual([D(56)]);
-    expect(lighterWeek(input(plan(), weeksOf(12), D(84)))).toHaveLength(1);
-    expect(lighterWeek(input(plan(), weeksOf(12), D(84), { store: seeded }))).toEqual([]);
-    // Seeding again, even weeks later (say after "No thanks"), adds nothing: only weeks up to the migration count.
-    expect(seedLighter(seeded, goals)).toEqual(seeded);
-    const no = noThanks(goals);
-    if (!no.ok) throw new Error(no.problem);
-    expect(seedLighter(seeded, no.goals).lighter).toEqual([D(56)]);
-    expect(seedLighter(emptyStore(), fromLegacy(c, D(200))).lighter).toEqual([D(56), D(119)]);
-    // Goals that were never migrated seed nothing.
-    expect(seedLighter(emptyStore(), defaultGoals())).toEqual(emptyStore());
   });
   it('several lifts stalling together bring it early, even for new lifters, but not within three weeks', () => {
     const d = log([

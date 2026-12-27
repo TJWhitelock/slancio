@@ -14,7 +14,7 @@ import { cleanTime } from '../../shared/model/validate.ts';
 import { blocksFor, planOn } from './dated.ts';
 import { readDay } from './docs.ts';
 import { cardioPlannedOn } from './exercise.ts';
-import { MAIN_MEALS, type MainMeal, type MealWindow, windowsFor } from './mealtimes.ts';
+import { MAIN_MEALS, type MainMeal, type MealWindow, mealWindows } from './mealtimes.ts';
 import { fromBlocks, type OneOff, readWork, type Shift, type WorkMode, workOn } from '../../shared/model/work.ts';
 
 /* ----- spans in minutes ----- */
@@ -161,7 +161,7 @@ export function frameOf(d: string): Frame {
     wake: w,
     bed,
     work: [...work, ...tail],
-    meals: windowsFor(planOn(d), base),
+    meals: mealWindows(base),
     ...(d >= WIND_FROM ? { wind: WIND_DOWN } : {}),
   };
 }

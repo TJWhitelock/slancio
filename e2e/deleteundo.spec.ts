@@ -145,14 +145,14 @@ test('another phone never brings deleted data back: its old copy and unsaved cha
   // Phone A deletes everything.
   await deleteAll(a);
 
-  // Saves shaped exactly as the older apps send them, from before the delete, are refused.
-  const put = (data: unknown, body: Record<string, unknown>) =>
+  // Saves from before the delete, on the old version or on none, are refused.
+  const put = (data: unknown, base: number) =>
     a.request.put(`/api/docs/${month}`, {
       headers: { 'Content-Type': 'application/json', Origin: new URL(baseURL).origin, 'X-Slancio-Account': oldName },
-      data: JSON.stringify({ t: Date.now(), data, ...body }),
+      data: JSON.stringify({ data, base }),
     });
-  for (const shape of [{ base: oldT, fmt: 8 }, { base: oldT }, { base: 0, fmt: 8 }, { base: 0 }]) {
-    const r = await put(before.data[month], shape);
+  for (const base of [oldT ?? 0, 0]) {
+    const r = await put(before.data[month], base);
     expect(r.status()).toBe(403);
     expect(((await r.json()) as { error: string }).error).toBe('wrong account');
   }

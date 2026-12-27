@@ -11,7 +11,6 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { foodPrefsNow, moderateShare, recipeWeight } from '../../src/app/lib/foodprefs.ts';
 import { suggestTargets } from '../../src/app/lib/setup.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
-import { carrySave, FMT, unknownTo, FMT_PLANBY } from '../../src/shared/model/carry.ts';
 import {
   cleanFoodPrefs,
   moderateMax,
@@ -20,7 +19,6 @@ import {
   withFoodPrefs,
 } from '../../src/shared/model/foodprefs.ts';
 import { DATED_SETTINGS } from '../../src/shared/model/history.ts';
-import type { Cfg } from '../../src/shared/model/types.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { SWITCH_WORDS } from '../../src/shared/recipes/words.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -56,92 +54,6 @@ describe('the stored value', () => {
   });
   it('is not dated: what a day counts changes only through the dated target setter', () => {
     expect((DATED_SETTINGS as readonly string[]).includes('foodPrefs')).toBe(false);
-  });
-});
-
-describe('older apps', () => {
-  it('format 26 owns it, and an older save keeps the stored switches', () => {
-    expect(FMT).toBe(FMT_PLANBY);
-    expect(unknownTo('cfg', 24)).toContain('foodPrefs');
-    // 27 is the stretch step's (yoga batch C) and 28 race plans 6a's, after this one: a format 26 save knows the
-    // switches, not the stretch or the goal parts.
-    expect(unknownTo('cfg', 25)).toEqual([
-      'foodPrefs',
-      'stretchEnd',
-      'stretchTick',
-      'eats',
-      'routes',
-      'effortTap',
-      'pomLen',
-      'hideClock',
-      'examPace',
-      'topics',
-      'foodLeaveOut',
-      'goal.more',
-      'goal.6b',
-      'own.sport',
-      'goal.row',
-      'exercise.hold',
-      'setup.plan',
-    ]);
-    expect(unknownTo('cfg', 26)).toEqual([
-      'stretchEnd',
-      'stretchTick',
-      'eats',
-      'routes',
-      'effortTap',
-      'pomLen',
-      'hideClock',
-      'examPace',
-      'topics',
-      'foodLeaveOut',
-      'goal.more',
-      'goal.6b',
-      'own.sport',
-      'goal.row',
-      'exercise.hold',
-      'setup.plan',
-    ]);
-    expect(unknownTo('cfg', 27)).toEqual([
-      'eats',
-      'routes',
-      'effortTap',
-      'pomLen',
-      'hideClock',
-      'examPace',
-      'topics',
-      'foodLeaveOut',
-      'goal.more',
-      'goal.6b',
-      'own.sport',
-      'goal.row',
-      'exercise.hold',
-      'setup.plan',
-    ]);
-    useDocs();
-    const stored = { ...cfg(), settings: { ...cfg().settings, foodPrefs: { moderateProtein: true as const } } };
-    const older = JSON.parse(JSON.stringify(cfg())) as Cfg;
-    delete older.settings.foodPrefs;
-    expect((carrySave('cfg', older, stored, 23, today()) as Cfg).settings.foodPrefs).toEqual({ moderateProtein: true });
-    // A format 25 save (the physio list's release, before this one) keeps them too.
-    expect((carrySave('cfg', older, stored, 25, today()) as Cfg).settings.foodPrefs).toEqual({ moderateProtein: true });
-    // A save from this version with them all off keeps them off.
-    expect((carrySave('cfg', older, stored, 26, today()) as Cfg).settings.foodPrefs).toBeUndefined();
-    expect((carrySave('cfg', older, stored, 27, today()) as Cfg).settings.foodPrefs).toBeUndefined();
-  });
-  it('a format 25 save keeps the stored switches and takes its own physio list as it is', () => {
-    useDocs();
-    const list = { v: 1, items: [] } as unknown as Cfg['physio'];
-    const stored = {
-      ...cfg(),
-      physio: { v: 1, items: [{ id: 'p1', n: 'Clamshell', sets: 3, u: 'reps', reps: 10, often: { day: 1 }, at: 1 }] },
-      settings: { ...cfg().settings, foodPrefs: { lessSalt: true as const } },
-    } as unknown as Cfg;
-    const save25 = { ...(JSON.parse(JSON.stringify(cfg())) as Cfg), physio: list };
-    delete save25.settings.foodPrefs;
-    const out = carrySave('cfg', save25, stored, 25, today()) as Cfg;
-    expect(out.settings.foodPrefs).toEqual({ lessSalt: true });
-    expect(out.physio).toEqual(list);
   });
 });
 

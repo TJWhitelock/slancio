@@ -67,8 +67,7 @@ export async function readCards(
       `SELECT p.handle, s.workouts, s.tops, s.target, s.names, s.protein, c.week, c.data
        FROM profiles p LEFT JOIN shares s ON s.user = p.user LEFT JOIN cards c ON c.user = p.user
        WHERE ${pick}
-         AND p.until IS NULL
-         AND EXISTS (SELECT 1 FROM profiles v WHERE v.user = ? AND v.until IS NULL)
+         AND EXISTS (SELECT 1 FROM profiles v WHERE v.user = ?)
          AND (p.user = ? OR EXISTS (SELECT 1 FROM follows f WHERE f.follower = ? AND f.followee = p.user
                                                           AND f.status = 'approved'))
          AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker = ? AND b.blocked = p.user)
@@ -118,7 +117,7 @@ export async function writeShare(db: Db, user: string, s: Share): Promise<void> 
     db
       .prepare(
         `INSERT INTO shares (user, workouts, tops, target, names, protein, updated)
-         SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM profiles WHERE user = ? AND until IS NULL)
+         SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM profiles WHERE user = ?)
          ON CONFLICT(user) DO UPDATE SET workouts = excluded.workouts, tops = excluded.tops, target = excluded.target,
            names = excluded.names, protein = excluded.protein, updated = excluded.updated`,
       )
@@ -135,7 +134,7 @@ export async function writeCard(db: Db, user: string, c: Card, gen: number): Pro
     db
       .prepare(
         `INSERT INTO cards (user, week, data, updated) SELECT ?, ?, ?, ?
-       WHERE EXISTS (SELECT 1 FROM profiles WHERE user = ? AND until IS NULL)
+       WHERE EXISTS (SELECT 1 FROM profiles WHERE user = ?)
          AND COALESCE((SELECT gen FROM gens WHERE user = ?), 0) = ?
        ON CONFLICT(user) DO UPDATE SET week = excluded.week, data = excluded.data, updated = excluded.updated`,
       )

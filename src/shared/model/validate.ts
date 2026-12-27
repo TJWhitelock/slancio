@@ -14,7 +14,7 @@ import { cleanGoals } from './goals.ts';
 import { SPLIT_KEYS } from './splits.ts';
 import { cleanAnswers } from './trainer.ts';
 import { cleanLogs, cleanRoutes } from './cardio.ts';
-import { cleanExercise, loadExercise } from './exercise.ts';
+import { cleanExercise } from './exercise.ts';
 import {
   cleanExamPace,
   cleanPapers,
@@ -23,7 +23,7 @@ import {
   cleanTopics,
   isStudyType,
 } from './studyplans.ts';
-import { cleanDiet, cleanHas, cleanMealTimes, legacyDiet } from './diet.ts';
+import { cleanDiet, cleanHas, cleanMealTimes } from './diet.ts';
 import { cleanWork } from './work.ts';
 import { cleanPhysio, cleanPhysioTicks } from './physio.ts';
 import { cleanFoodPrefs } from './foodprefs.ts';
@@ -67,7 +67,6 @@ import {
 type Obj = Record<string, unknown>;
 const BAD = new Set(['__proto__', 'constructor', 'prototype']);
 const own = (o: object, k: string): boolean => Object.hasOwn(o, k);
-const OLD_COLOURS: Record<string, Look> = { plum: 'berry', rust: 'berry', teal: 'sage', indigo: 'ocean' };
 
 /** A study subject: text only, trimmed, at most 40 characters ('' if none). */
 const cleanSub = (v: unknown): string => (typeof v === 'string' ? cleanText(v, 40).trim() : '');
@@ -213,8 +212,8 @@ function cutAt(s: string, n: number): string {
  *  none). */
 export const cleanName = (v: unknown): string =>
   typeof v === 'string' ? cutAt(v.replace(BREAKS, ' ').replace(BIDI, '').trim(), MAX_NAME).trim() : '';
-/** The set-up state (Phase L2). Missing or strange: fully set up with Planner on, as every plan from before it was.
- *  Each area at most once, known areas only. */
+/** The set-up state (Phase L2). Missing or strange: fully set up with Planner on, planned by days and times. Each area
+ *  at most once, known areas only. */
 export function cleanSetup(v: unknown): Setup {
   const o = asObject(v),
     todo = Array.isArray(o.todo) ? o.todo.slice(0, 20) : [];
@@ -225,31 +224,11 @@ export function cleanSetup(v: unknown): Setup {
     ...(o.food === 'meals' || o.food === 'mfp' ? { food: o.food } : {}),
     ...(o.flow === true ? { flow: true as const } : {}),
     ...(o.times === true ? { times: true as const } : {}),
-    ...(o.planBy === 'days' || o.planBy === 'times' ? { planBy: o.planBy } : {}),
-    // What was chosen; a plan saved with the earlier true ("chosen") reads it as the mode it had then.
-    ...(o.planChosen === 'days' || o.planChosen === 'times'
-      ? { planChosen: o.planChosen }
-      : o.planChosen === true && (o.planBy === 'days' || o.planBy === 'times')
-        ? { planChosen: o.planBy }
-        : {}),
+    planBy: o.planBy === 'days' ? 'days' : 'times',
+    planChosen: o.planChosen === 'days' ? 'days' : 'times',
     ...(typeof o.studyAt === 'string' && cleanTime(o.studyAt) ? { studyAt: cleanTime(o.studyAt) } : {}),
     ...((SPLIT_KEYS as readonly unknown[]).includes(o.splitPick) ? { splitPick: o.splitPick as string } : {}),
   };
-}
-/** "Plan by" for a plan from before it was asked (26 Dec): Days and times when Your week is on, its week has a
- *  workout or study at a time, or a set cardio session (fixed, or a walk or an Other) has one (re-review 6), else Just
- *  the days, so the times shown and their reminders carry on as they were. */
-export function planByOfWeek(
-  schedule: Record<number, readonly Block[]>,
-  planner = false,
-  cardio?: { fixed?: readonly { at?: string; any?: true }[]; extra?: readonly { at?: string }[] } | null,
-): 'days' | 'times' {
-  return planner ||
-    Object.values(schedule).some((day) => day.some((b) => (b.kind === 'gym' || b.kind === 'study') && !!b.s)) ||
-    (cardio?.fixed ?? []).some((x) => !!x.at && !x.any) ||
-    (cardio?.extra ?? []).some((x) => !!x.at)
-    ? 'times'
-    : 'days';
 }
 /** One weekday's blocks, up to 60, for a plan saved with version `v`. Version 4: waking up and going to bed are time
  *  markers, not ticks. Older plans are changed once; after that a person's own choice for those blocks is kept. */
@@ -375,26 +354,16 @@ export function cleanCfg(raw: unknown): Cfg {
   st.start = cleanDate(s.start) ?? d.settings.start;
   st.exam = cleanDate(s.exam) ?? '';
   st.examName = cleanText(s.examName, 60);
-  // Plans from before plan length was a choice are 26 weeks.
   const wk = cleanNum(s.weeks, 0, 1000);
-  st.weeks = wk == null ? 26 : Math.min(52, Math.max(4, Math.round(wk)));
+  st.weeks = wk == null ? d.settings.weeks : Math.min(52, Math.max(4, Math.round(wk)));
   st.weighDays = cleanWeighDays(s.weighDays);
-  // The old four colours (before palettes) still load, so older plans and backups keep their look.
-  st.look =
-    typeof s.look === 'string' && own(LOOKS, s.look)
-      ? (s.look as Look)
-      : typeof s.accent === 'string' && own(OLD_COLOURS, s.accent)
-        ? (OLD_COLOURS[s.accent] as Look)
-        : 'berry';
+  st.look = typeof s.look === 'string' && own(LOOKS, s.look) ? (s.look as Look) : 'berry';
   st.matchPhone = s.matchPhone !== false;
   // Units (16 Dec): kept only when set, each part to a known value, so plans from before stay metric.
   const un = cleanUnits(s.units);
   if (un) st.units = un;
   else delete st.units;
   st.taper = s.taper !== false;
-  // The ready-made programmes' id and length went with them (18 Dec): an older copy's are dropped.
-  delete (st as { prog?: unknown }).prog;
-  delete (st as { progLen?: unknown }).progLen;
   st.progPlace = s.progPlace === 'home' ? 'home' : 'gym';
   st.goal = cleanText(s.goal, 200);
   st.className = cleanText(s.className, 30) || 'Class';
@@ -404,20 +373,17 @@ export function cleanCfg(raw: unknown): Cfg {
     .filter((x, i, a) => x && a.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i)
     .slice(0, 12);
   st.mealPrefs = cleanPrefs(s.mealPrefs);
-  // Phase L6: the diet type. A plan from before it is Vegetarian (Vegan where that was the answer), as its ideas were;
-  // the answers' diet always follows it, so the ready-made weeks read the same diet.
-  st.diet = cleanDiet(s.diet) ?? legacyDiet(asObject(s.mealPrefs).diet);
+  // Phase L6: the diet type; the answers' diet always follows it, so the ready-made weeks read the same diet.
+  st.diet = cleanDiet(s.diet) ?? d.settings.diet;
   st.mealPrefs.diet = st.diet;
   // Phase I's preferences for meal ideas (pins and the rest), kept beside the answers; a newer version as it is.
   const ideas = cleanIdeas(asObject(s.mealPrefs).ideas);
   if (ideas) st.mealPrefs.ideas = ideas;
-  // Phase L6: meal reminders and rough meal times (a newer version as it is). Always there once this version has
-  // saved the plan, so a save without it is from an older app (the Worker keeps the stored one, carry.ts).
-  st.mealTimes = cleanMealTimes(s.mealTimes) ?? { v: 1, remind: {}, rough: {} };
+  // Phase L6: meal reminders (a newer version as it is).
+  st.mealTimes = cleanMealTimes(s.mealTimes) ?? { v: 1, remind: {} };
   st.show = cleanShow(s.show);
   st.track = cleanTrack(s.track);
-  // Phase L2: the display name and the set-up state, always written (a plan without them was saved by an older app,
-  // carry.ts).
+  // Phase L2: the display name, always written.
   st.name = cleanName(s.name);
   if (s.lastName !== undefined) st.lastName = cleanName(s.lastName);
   // Your own colour (15 Dec): a preset name or a hue in 15° steps; anything else is dropped (never CSS).
@@ -459,9 +425,6 @@ export function cleanCfg(raw: unknown): Cfg {
   if (typeof s.homeDbMax === 'number' && s.homeDbMax >= 1 && s.homeDbMax <= 100 && Number.isInteger(s.homeDbMax * 2))
     st.homeDbMax = s.homeDbMax;
   else delete st.homeDbMax;
-  // The "Your health" answers (20 Dec) were erased on 22 Dec: dropped wherever a plan is cleaned (this phone, a sync,
-  // every save the Worker takes, an older app's included).
-  delete (st as Record<string, unknown>).health;
   // Meal preferences for recipes (21 Dec): each switch on, eating 3 times a day, or not there at all.
   const foodPrefs = cleanFoodPrefs(s.foodPrefs);
   if (foodPrefs) st.foodPrefs = foodPrefs;
@@ -644,14 +607,6 @@ export function cleanCfg(raw: unknown): Cfg {
   // "My physio's exercises" (21 Dec): the list as given; another version as it is.
   const physio = cleanPhysio(c.physio);
   if (physio) out.physio = physio;
-  // Plan by, worked out once for a plan from before it was asked (then kept with the plan), from its week and its set
-  // cardio sessions.
-  const su = out.settings.setup;
-  if (su && !su.planBy)
-    out.settings.setup = {
-      ...su,
-      planBy: planByOfWeek(out.schedule, su.planner, loadExercise(out.exercise).plan?.cardio),
-    };
   return out;
 }
 

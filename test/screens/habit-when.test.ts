@@ -10,9 +10,8 @@ import * as A from '../../src/app/lib/actions.ts';
 import { dayCounts, timeline } from '../../src/app/lib/dated.ts';
 import { cfg, putDay, readDay } from '../../src/app/lib/docs.ts';
 import { habitDue, habitRecent, habitWeek } from '../../src/app/lib/habits.ts';
-import { carryForward, unknownTo } from '../../src/shared/model/carry.ts';
-import { cleanCfg, cleanHabits } from '../../src/shared/model/validate.ts';
-import type { Cfg, Habit } from '../../src/shared/model/types.ts';
+import { cleanHabits } from '../../src/shared/model/validate.ts';
+import type { Habit } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 
@@ -35,33 +34,6 @@ describe('stored', () => {
       { k: 'd', label: 'D', sub: '', when: 'often' },
     ]);
     expect(bad.map((h) => h.when)).toEqual([undefined, undefined, { days: [1] }, undefined]);
-  });
-  it('an older app’s save (format 14) keeps each habit’s when', () => {
-    useDocs({}, (c) => {
-      c.habits = [READ, STRETCH];
-    });
-    const stored = cfg(),
-      old = JSON.parse(JSON.stringify(stored)) as Cfg;
-    for (const h of old.habits) delete h.when;
-    const back = cleanCfg(carryForward('cfg', old, stored, unknownTo('cfg', 14)) as Cfg);
-    expect(back.habits.map((h) => h.when)).toEqual([{ times: 3 }, { days: [1, 3, 5] }]);
-  });
-});
-
-describe('an older app’s save keeps each dated copy’s when (review)', () => {
-  it('a change from chosen days to every day keeps the chosen days before it', () => {
-    useDocs({}, (c) => {
-      c.settings.start = addD(MON, -14);
-      c.habits = [STRETCH];
-    });
-    A.saveHabit('stretch', { label: 'Stretch', sub: '', t: 'tick', goal: null });
-    const stored = cfg() as Cfg & { history?: { changes: { on: string; before: { habits?: Habit[] } }[] } };
-    expect(stored.history?.changes.at(-1)?.before.habits?.[0]?.when).toEqual({ days: [1, 3, 5] });
-    const old = JSON.parse(JSON.stringify(stored)) as typeof stored;
-    for (const ch of old.history?.changes ?? []) for (const h of ch.before.habits ?? []) delete h.when;
-    const back = cleanCfg(carryForward('cfg', old, stored, unknownTo('cfg', 14)) as Cfg) as typeof stored;
-    expect(back.history?.changes.at(-1)?.before.habits?.[0]?.when).toEqual({ days: [1, 3, 5] });
-    expect(back.habits[0]?.when).toBeUndefined();
   });
 });
 

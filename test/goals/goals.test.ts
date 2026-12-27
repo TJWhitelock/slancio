@@ -1,24 +1,8 @@
-// Phase K, goals: each area (training, study, eating) is ongoing or dated. Plans saved before Phase K become ongoing
-// (study dated only when an exam date was set), and nothing logged or counted changes; the fixtures below check that
-// against the app's own plan.ts and stats.ts. A training goal made dated in Settings over the plan's weeks gets exactly
-// today's phases. Made-up data only.
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cfg } from '../../src/app/lib/docs.ts';
-import {
-  dayCounts,
-  examFortnight,
-  exFor,
-  onPlan,
-  phase,
-  planShape,
-  planStart,
-  weekNo,
-  weekStats,
-} from '../../src/app/lib/plan.ts';
-import { targets, totals } from '../../src/app/lib/stats.ts';
-import { addD, wkStart } from '../../src/shared/model/dates.ts';
-import { defaultCfg, shapeFor } from '../../src/shared/model/defaults.ts';
-import type { Cfg, Day } from '../../src/shared/model/types.ts';
+// Phase K, goals: each area (training, study, eating) is ongoing or dated. A training goal made dated in Settings over
+// the plan's weeks gets exactly today's phases. Made-up data only.
+import { describe, expect, it } from 'vitest';
+import { addD } from '../../src/shared/model/dates.ts';
+import { shapeFor } from '../../src/shared/model/defaults.ts';
 import {
   EXAM_QUIET_DAYS,
   FINISH_OFFER_DAYS,
@@ -28,18 +12,11 @@ import {
   endState,
   finishCard,
   finishWith,
-  fromLegacy,
-  goalsOf,
   headerLabel,
   NO_PHASE,
-  keepEndDate,
-  legacyLighterWeeks,
   lighterDue,
   loadGoals,
-  markNoteShown,
   markShown,
-  noThanks,
-  oldPlanNote,
   phaseOn,
   saveGoals,
   setDated,
@@ -55,7 +32,7 @@ import {
   type Dated,
   type Goals,
 } from '../../src/app/lib/goals.ts';
-import { MON, useDocs } from '../fixtures.ts';
+import { MON } from '../fixtures.ts';
 
 /** Deep-freezes a value so any attempt to change it throws in strict mode. */
 function freeze<T>(o: T): T {
@@ -65,216 +42,6 @@ function freeze<T>(o: T): T {
   }
   return o;
 }
-/** What the Today overline says about the week now (TopBar.tsx overline()), from the app's own plan.ts. */
-function legacyWeekText(d: string): string {
-  const w = weekNo(d),
-    n = planShape().weeks;
-  return w < 1 ? `Before week 1 of ${n}` : `Week ${Math.min(w, n)} of ${n}`;
-}
-const LENGTHS = [4, 6, 7, 8, 10, 11, 12, 16, 20, 26, 30, 52];
-const STARTS = [MON, addD(MON, 3), '2027-01-01', '2026-12-31'];
-
-/** The old plan length's last day (its start's week plus the weeks), as plan.ts worked it out. */
-const planEndOf = (): string => addD(planStart(), cfg().settings.weeks * 7 - 1);
-
-describe('plans saved before Phase K: ongoing by default', () => {
-  it('training and eating become ongoing, with no week count; study is ongoing without an exam', () => {
-    for (const weeks of LENGTHS)
-      for (const start of STARTS) {
-        const c = defaultCfg();
-        c.settings.start = start;
-        c.settings.weeks = weeks;
-        c.settings.exam = '';
-        const g = fromLegacy(freeze(c), '2026-12-08');
-        const { oldPlan, migrated, legacy, ...rest } = g;
-        expect(rest).toEqual(defaultGoals());
-        expect(migrated).toBe('2026-12-08');
-        expect(legacy).toEqual({ start: wkStart(start), weeks });
-        // The old plan is remembered only while its end is still to come, for the one-off "keep your end date" note.
-        const oldEnd = addD(wkStart(start), weeks * 7 - 1);
-        expect(oldPlan).toEqual(oldEnd >= '2026-12-08' ? { start: wkStart(start), weeks } : undefined);
-        for (let d = addD(start, -21); d <= addD(start, weeks * 7 + 21); d = addD(d, 1)) {
-          // From the migration on, no week count; days before it read as the old plan's overline did.
-          if (d >= '2026-12-08') expect(todayLabel(g, d)).toBeNull();
-          else {
-            const w = Math.floor((Date.parse(d) - Date.parse(wkStart(start))) / 864e5 / 7) + 1;
-            expect(todayLabel(g, d)).toBe(
-              w < 1 ? `Before week 1 of ${weeks}` : `Week ${Math.min(w, weeks)} of ${weeks}`,
-            );
-          }
-          expect(phaseOn(g.training, d)).toBeNull();
-          expect(lighterDue(g.training, d)).toBe(false);
-        }
-      }
-  });
-  it('study is dated from the plan’s start week to the exam, with no phases, when an exam date was set', () => {
-    const c = defaultCfg();
-    c.settings.start = addD(MON, 2);
-    c.settings.exam = '2027-03-03';
-    const g = fromLegacy(c, '2026-12-08');
-    expect(g.training).toEqual({ kind: 'ongoing' });
-    expect(g.eating).toEqual({ kind: 'ongoing' });
-    expect(g.study).toEqual({ kind: 'dated', start: MON, end: '2027-03-03', set: '2026-12-08' });
-    expect(headerLabel(g.study, '2027-01-21', 'study')).toBe('41 days to your exam');
-    expect(todayLabel(g, '2027-01-21')).toBe('41 days to your exam');
-    expect(phaseOn(g.study, '2027-02-24')).toBeNull();
-  });
-  it('an exam before the plan started, or over two years off, still gives a goal that loads', () => {
-    const c = defaultCfg();
-    c.settings.start = addD(MON, 14);
-    c.settings.exam = addD(MON, 4);
-    expect(fromLegacy(c, MON).study).toEqual({ kind: 'dated', start: addD(MON, 4), end: addD(MON, 4), set: MON });
-    c.settings.start = MON;
-    c.settings.exam = '2030-06-05';
-    const far = fromLegacy(c, MON);
-    expect(cleanGoals(JSON.parse(JSON.stringify(far)))).toEqual(far);
-    expect(far.study.kind).toBe('dated');
-  });
-  it('reads nothing but the start, the exam and (for the note only) the length; not the history or the programme', () => {
-    const c = defaultCfg();
-    c.settings.start = MON;
-    c.settings.exam = '2027-03-03';
-    const a = fromLegacy(c, '2026-12-08');
-    const d = {
-      ...c,
-      history: { v: 1, changes: [] },
-      settings: { ...c.settings, prog: 'fb3' },
-    };
-    expect(fromLegacy(d as Cfg, '2026-12-08')).toEqual(a);
-    const e = fromLegacy({ ...c, settings: { ...c.settings, weeks: 12 } }, '2026-12-08');
-    expect(e).toEqual({ ...a, oldPlan: { start: MON, weeks: 12 }, legacy: { start: MON, weeks: 12 } });
-  });
-  it('a plan with no stored goals reads as the legacy goals; stored goals win', () => {
-    useDocs();
-    const c = cfg();
-    expect(goalsOf(c, '2026-12-08')).toEqual(fromLegacy(c, '2026-12-08'));
-    const stored = {
-      ...c,
-      goals: saveGoals(fromLegacy({ ...c, settings: { ...c.settings, exam: '2027-03-03' } }, MON)),
-    } as Cfg;
-    expect(goalsOf(stored, '2026-12-08').study.kind).toBe('dated');
-  });
-  it('today, a 26-week plan from this week no longer says "Week 1 of 26"', () => {
-    const c = defaultCfg();
-    c.settings.start = '2026-12-07';
-    expect(todayLabel(fromLegacy(c, '2026-12-08'), '2026-12-08')).toBeNull();
-  });
-
-  /** A logged history over a plan with an exam: lifts, study, food, a day off and a busy week. */
-  function history(): Record<string, Day> {
-    const out: Record<string, Day> = {};
-    for (let i = 0; i < 70; i++) {
-      const d = addD(MON, i);
-      if (i % 9 === 4) out[d] = { off: 'Holiday' };
-      else if (i % 2 === 0)
-        out[d] = {
-          gym: { choice: 'lowerA', done: true, sets: { hipthrust: [{ w: 60 + i, r: 10 }] } },
-          t: { s: { m: 90, k: 'study', l: 'Study' } },
-          food: [{ n: 'Lentil soup', kcal: 500, p: 85 + (i % 30) }],
-          brisk: 20,
-        };
-      else out[d] = { t: { a: { m: 0, k: 'routine', l: 'Wake up' } } };
-    }
-    return out;
-  }
-  const examPlan = (c: Cfg): void => {
-    c.settings.exam = addD(MON, 60);
-    c.settings.taper = true;
-    c.busy = [addD(MON, 21)];
-  };
-  /** Every count and target the app shows for past days, from its own readers. */
-  function counts(): unknown {
-    const days = Array.from({ length: 70 }, (_, i) => addD(MON, i));
-    return {
-      days: days.map((d) => [d, dayCounts(d), onPlan(d)]),
-      weeks: days.filter((_, i) => i % 7 === 0).map((d) => weekStats(d)),
-      totals: totals(MON, addD(MON, 69)),
-      targets: targets(MON, addD(MON, 69)),
-      phases: days.map((d) => phase(weekNo(d))),
-      span: [planStart(), planEndOf()],
-    };
-  }
-  it('counts and targets for past days are unchanged once the goals are stored', () => {
-    useDocs(history(), examPlan);
-    const before = counts() as { totals: { lifts: number; studyMin: number; proteinDays: number } },
-      plan = structuredClone(cfg()),
-      g = fromLegacy(freeze(structuredClone(cfg())), addD(MON, 50));
-    expect(g.study).toEqual({ kind: 'dated', start: MON, end: addD(MON, 60), set: addD(MON, 50) });
-    // The fixture really logs things, so the comparison means something.
-    expect(before.totals.lifts).toBeGreaterThan(10);
-    expect(before.totals.studyMin).toBeGreaterThan(600);
-    expect(before.totals.proteinDays).toBeGreaterThan(0);
-    useDocs(history(), (c) => {
-      examPlan(c);
-      (c as Cfg & { goals?: unknown }).goals = saveGoals(g);
-    });
-    expect(counts()).toEqual(before);
-    // The migration adds the goals field and nothing else.
-    const { goals, ...rest } = cfg() as Cfg & { goals?: unknown };
-    expect(goals).toEqual(g);
-    expect(rest).toEqual(plan);
-    // Switching training to dated and back changes no count either.
-    const on = setDated(g, 'training', { start: MON, end: addD(MON, 83) }, MON);
-    if (!on.ok) throw new Error(on.problem);
-    const off = setOngoing(on.goals, 'training', addD(MON, 50));
-    if (!off.ok) throw new Error(off.problem);
-    const withGoals = (x: Goals) => (c: Cfg) => {
-      examPlan(c);
-      (c as Cfg & { goals?: unknown }).goals = saveGoals(x);
-    };
-    useDocs(history(), withGoals(on.goals));
-    expect(counts()).toEqual(before);
-    useDocs(history(), withGoals(off.goals));
-    expect(counts()).toEqual(before);
-    // The one-off note changes nothing logged either way: keeping the end date, or no thanks.
-    const kept = keepEndDate(g, addD(MON, 50));
-    if (!kept.ok) throw new Error(kept.problem);
-    expect(kept.goals.training.kind).toBe('dated');
-    useDocs(history(), withGoals(kept.goals));
-    expect(counts()).toEqual(before);
-    const no = noThanks(g);
-    if (!no.ok) throw new Error(no.problem);
-    useDocs(history(), withGoals(no.goals));
-    expect(counts()).toEqual(before);
-  });
-});
-
-describe('"Keep my end date" gives exactly the old plan’s week labels and phases', () => {
-  for (const weeks of LENGTHS)
-    for (const start of STARTS)
-      it(`${weeks} weeks from ${start}: same week label, phase and lighter weeks on every day`, () => {
-        useDocs({}, (c) => {
-          c.settings.start = start;
-          c.settings.weeks = weeks;
-        });
-        const today = planStart(),
-          legacy = fromLegacy(freeze(structuredClone(cfg())), today);
-        expect(oldPlanNote(legacy, today, 'today')?.text).toMatch(
-          /^Your plan now carries on with no end date\. Keep your old end date, [A-Z][a-z]+day \d{1,2} [A-Z][a-z]+( \d{4})?\?$/,
-        );
-        const r = keepEndDate(legacy, today, false);
-        if (!r.ok) throw new Error(r.problem);
-        const t = r.goals.training as Dated;
-        expect(r.undo).toBeNull();
-        expect(t).toEqual({
-          kind: 'dated',
-          start: planStart(),
-          end: planEndOf(),
-          phases: { settleIn: shapeFor(weeks).settleIn, lighter: shapeFor(weeks).lighter },
-          set: today,
-        });
-        for (let d = addD(t.start, -21); d <= addD(t.end, 21); d = addD(d, 1)) {
-          expect(phaseOn(t, d)).toEqual(phase(weekNo(d)));
-          expect(phaseOn(t, d)?.name).toBe(phase(weekNo(d)).name);
-          expect(lighterDue(t, d)).toBe(!!phase(weekNo(d)).light);
-          if (d <= t.end) {
-            expect(headerLabel(t, d)).toBe(legacyWeekText(d));
-            expect(todayLabel(r.goals, d)).toBe(legacyWeekText(d));
-          }
-        }
-      });
-});
-
 describe('new plans are ongoing', () => {
   it('every area starts ongoing: no header, no phase, never a lighter week from the plan', () => {
     const g = defaultGoals();
@@ -290,7 +57,7 @@ describe('new plans are ongoing', () => {
 });
 
 describe('the header label', () => {
-  const twelve: Dated = { kind: 'dated', start: MON, end: addD(MON, 83) };
+  const twelve: Dated = { kind: 'dated', start: MON, end: addD(MON, 83), set: MON };
   it('whole weeks from a Monday: "Week 3 of 12"', () => {
     expect(weeksOf(twelve)).toBe(12);
     expect(headerLabel(twelve, addD(MON, 14))).toBe('Week 3 of 12');
@@ -299,14 +66,14 @@ describe('the header label', () => {
     expect(headerLabel(twelve, addD(MON, 83))).toBe('Week 12 of 12');
   });
   it('an end that is not a whole number of weeks (an exam on a Wednesday) counts days: "41 days to go"', () => {
-    const exam: Dated = { kind: 'dated', start: '2026-12-08', end: '2027-03-03' };
+    const exam: Dated = { kind: 'dated', start: '2026-12-08', end: '2027-03-03', set: '2026-12-08' };
     expect(headerLabel(exam, addD('2027-03-03', -41))).toBe('41 days to go');
     expect(headerLabel(exam, addD('2027-03-03', -1))).toBe('1 day to go');
     expect(headerLabel(exam, '2027-03-03')).toBe('Last day');
     expect(headerLabel(exam, '2026-12-01')).toBe('92 days to go');
   });
   it('a study goal counts down to the exam in study words', () => {
-    const exam: Dated = { kind: 'dated', start: '2026-12-08', end: '2027-03-03' };
+    const exam: Dated = { kind: 'dated', start: '2026-12-08', end: '2027-03-03', set: '2026-12-08' };
     expect(headerLabel(exam, '2026-12-01', 'study')).toBe('92 days to your exam');
     expect(headerLabel(exam, addD('2027-03-03', -1), 'study')).toBe('1 day to your exam');
     expect(headerLabel(exam, '2027-03-03', 'study')).toBe('Exam day');
@@ -320,7 +87,7 @@ describe('the header label', () => {
   it('Today uses training, then study, and says nothing when both are ongoing', () => {
     const g: Goals = { v: 1, training: { kind: 'ongoing' }, study: twelve, eating: { kind: 'ongoing' } };
     expect(todayLabel(g, addD(MON, 14))).toBe('Week 3 of 12');
-    const both: Goals = { ...g, training: { kind: 'dated', start: MON, end: addD(MON, 27) } };
+    const both: Goals = { ...g, training: { kind: 'dated', start: MON, end: addD(MON, 27), set: MON } };
     expect(todayLabel(both, addD(MON, 14))).toBe('Week 3 of 4');
     expect(todayLabel(defaultGoals(), MON)).toBeNull();
   });
@@ -385,7 +152,7 @@ describe('phases and lighter weeks', () => {
 describe('the end of a dated goal', () => {
   const g: Goals = {
     v: 1,
-    training: { kind: 'dated', start: MON, end: addD(MON, 27), phases: { settleIn: 1, lighter: [] } },
+    training: { kind: 'dated', start: MON, end: addD(MON, 27), set: MON, phases: { settleIn: 1, lighter: [] } },
     study: { kind: 'ongoing' },
     eating: { kind: 'ongoing' },
   };
@@ -424,7 +191,7 @@ describe('the end of a dated goal', () => {
     expect(r.undo).toEqual(g);
   });
   it('run again on a goal that ended mid-week keeps its length in days from today', () => {
-    const exam: Goals = { ...g, study: { kind: 'dated', start: '2026-11-18', end: '2026-12-02' } };
+    const exam: Goals = { ...g, study: { kind: 'dated', start: '2026-11-18', end: '2026-12-02', set: '2026-11-18' } };
     const r = finishWith(exam, 'study', 'again', '2026-12-09');
     if (!r.ok) throw new Error(r.problem);
     expect(r.goals.study).toEqual({ kind: 'dated', start: '2026-12-09', end: '2026-12-23', set: '2026-12-09' });
@@ -447,8 +214,8 @@ describe('the end of a dated goal', () => {
 describe('the finished card: once on Today, then in Train or Study, for a fortnight', () => {
   const g: Goals = {
     v: 1,
-    training: { kind: 'dated', start: MON, end: addD(MON, 27), phases: { settleIn: 1, lighter: [] } },
-    study: { kind: 'dated', start: MON, end: addD(MON, 30) },
+    training: { kind: 'dated', start: MON, end: addD(MON, 27), set: MON, phases: { settleIn: 1, lighter: [] } },
+    study: { kind: 'dated', start: MON, end: addD(MON, 30), set: MON },
     eating: { kind: 'ongoing' },
   };
   const after = addD(MON, 32);
@@ -528,203 +295,7 @@ describe('the finished card: once on Today, then in Train or Study, for a fortni
   });
 });
 
-describe('migration: the one-off note for an old plan', () => {
-  const old = (tweak: (c: Cfg) => void = () => {}): Cfg => {
-    const c = defaultCfg();
-    c.settings.start = MON;
-    c.settings.weeks = 26;
-    c.settings.exam = '';
-    tweak(c);
-    return c;
-  };
-  const today = addD(MON, 60);
-  it('training still migrates to ongoing; the note asks kindly, once, while the old end is to come', () => {
-    const g = fromLegacy(freeze(old()), today);
-    expect(g.training).toEqual({ kind: 'ongoing' });
-    expect(todayLabel(g, today)).toBeNull();
-    expect(oldPlanNote(g, today, 'today')).toEqual({
-      text: 'Your plan now carries on with no end date. Keep your old end date, Sunday 16 May?',
-      keep: 'Keep my end date',
-      no: 'No thanks',
-      end: addD(MON, 26 * 7 - 1),
-    });
-    expect(oldPlanNote(g, addD(MON, 26 * 7), 'today')).toBeNull();
-    // A plan that had already ended, or never had a start, gets no note.
-    expect(fromLegacy(old(), addD(MON, 26 * 7)).oldPlan).toBeUndefined();
-    expect(
-      fromLegacy(
-        old((c) => {
-          c.settings.start = '';
-        }),
-        today,
-      ).oldPlan,
-    ).toBeUndefined();
-  });
-  it('"Keep my end date" is one tap: dated from the old start for the old length, with the old phases', () => {
-    const g = fromLegacy(old(), today);
-    const r = keepEndDate(freeze(structuredClone(g)), today);
-    if (!r.ok) throw new Error(r.problem);
-    expect(r.goals.training).toEqual({
-      kind: 'dated',
-      start: MON,
-      end: addD(MON, 26 * 7 - 1),
-      phases: { settleIn: 2, lighter: [9, 18] },
-      set: today,
-    });
-    expect(headerLabel(r.goals.training, today)).toBe('Week 9 of 26');
-    expect(r.goals.oldPlan).toBeUndefined();
-    expect(oldPlanNote(r.goals, today, 'today')).toBeNull();
-    expect(r.goals.study).toEqual(g.study);
-    expect(r.undo).toEqual(g);
-  });
-  it('the note shows on Today once, then in Train only, until the old end', () => {
-    const g = fromLegacy(old(), today);
-    expect(oldPlanNote(g, today, 'today')).not.toBeNull();
-    const seen = markNoteShown(freeze(structuredClone(g)), today);
-    if (!seen.ok) throw new Error(seen.problem);
-    expect(seen.undo).toEqual(g);
-    expect(oldPlanNote(seen.goals, today, 'today')).not.toBeNull();
-    expect(oldPlanNote(seen.goals, addD(today, 1), 'today')).toBeNull();
-    expect(oldPlanNote(seen.goals, addD(today, 1), 'train')).not.toBeNull();
-    expect(oldPlanNote(seen.goals, addD(MON, 26 * 7 - 1), 'train')).not.toBeNull();
-    expect(oldPlanNote(seen.goals, addD(MON, 26 * 7), 'train')).toBeNull();
-    // Marking again keeps the first day; the day survives storing.
-    const again = markNoteShown(seen.goals, addD(today, 3));
-    if (!again.ok) throw new Error(again.problem);
-    expect(again.goals.oldPlan?.shown).toBe(today);
-    expect(loadGoals(JSON.parse(JSON.stringify(saveGoals(seen.goals))), old(), today).goals).toEqual(seen.goals);
-    expect(markNoteShown(defaultGoals(), today)).toMatchObject({ ok: false, reason: 'no-old-plan' });
-  });
-  it('the note gives the year when the old end is in another year', () => {
-    const c = defaultCfg();
-    c.settings.start = '2026-11-30';
-    c.settings.weeks = 53;
-    expect(oldPlanNote(fromLegacy(c, '2026-12-08'), '2026-12-08', 'today')?.text).toBe(
-      'Your plan now carries on with no end date. Keep your old end date, Sunday 5 December 2027?',
-    );
-  });
-  it('a plan on its last day still gets the note', () => {
-    expect(fromLegacy(old(), addD(MON, 26 * 7 - 1)).oldPlan).toEqual({ start: MON, weeks: 26 });
-  });
-  it('"No thanks" keeps training ongoing and the note never comes back', () => {
-    const g = fromLegacy(old(), today);
-    const r = noThanks(freeze(structuredClone(g)));
-    if (!r.ok) throw new Error(r.problem);
-    expect(r.goals).toEqual({ ...defaultGoals(), migrated: today, legacy: { start: MON, weeks: 26 } });
-    expect(oldPlanNote(r.goals, today, 'today')).toBeNull();
-    expect(keepEndDate(r.goals, today)).toMatchObject({ ok: false, reason: 'no-old-plan' });
-  });
-  it('choosing training’s goal in Settings answers it too', () => {
-    const g = fromLegacy(old(), today);
-    const a = setOngoing(g, 'training', today);
-    if (!a.ok) throw new Error(a.problem);
-    expect(oldPlanNote(a.goals, today, 'today')).toBeNull();
-    const b = setOngoing(g, 'study', today);
-    if (!b.ok) throw new Error(b.problem);
-    expect(oldPlanNote(b.goals, today, 'today')).not.toBeNull();
-  });
-  it('the note survives storing, and a broken one is dropped', () => {
-    const g = fromLegacy(old(), today);
-    expect(loadGoals(JSON.parse(JSON.stringify(saveGoals(g))), old(), today).goals).toEqual(g);
-    for (const bad of [{ start: 'x', weeks: 26 }, { start: MON, weeks: 0 }, { start: MON, weeks: 500 }, 'yes'])
-      expect(cleanGoals({ ...g, oldPlan: bad })?.oldPlan).toBeUndefined();
-  });
-  it('the old plan’s lighter weeks up to the migration date, as Mondays (to seed the coach)', () => {
-    expect(legacyLighterWeeks(fromLegacy(old(), addD(MON, 20 * 7)))).toEqual([addD(MON, 56), addD(MON, 119)]);
-    expect(legacyLighterWeeks(fromLegacy(old(), addD(MON, 60)))).toEqual([addD(MON, 56)]);
-    expect(legacyLighterWeeks(fromLegacy(old(), addD(MON, 55)))).toEqual([]);
-    expect(legacyLighterWeeks(defaultGoals())).toEqual([]);
-    // Read from the goals, never the live settings: editing the length afterwards changes nothing.
-    const g = fromLegacy(old(), addD(MON, 20 * 7));
-    expect(legacyLighterWeeks(g)).toEqual([addD(MON, 56), addD(MON, 119)]);
-    expect(g.legacy).toEqual({ start: MON, weeks: 26 });
-  });
-});
-
-describe('migration: past days keep the old plan’s phases (the integrated reader)', () => {
-  afterEach(() => vi.useRealTimers());
-  /** plan.ts exFor, reading trainingPhase as the README tells the UI to. */
-  const exForK = (goals: Goals, c: Cfg, key: string, d: string) => {
-    const ph = trainingPhase(goals, d);
-    return (c.workouts[key]?.items ?? [])
-      .filter((e) => !e.blk || e.blk.includes(ph.blk))
-      .map((e) => ({ ...e, sets: ph.light || examFortnight(d) != null ? Math.max(1, e.sets - 1) : e.sets }));
-  };
-  const tag = (c: Cfg): void => {
-    const k = c.order[0] ?? '',
-      items = c.workouts[k]?.items ?? [];
-    if (items[0]) items[0].blk = [1, 3];
-    if (items[1]) items[1].blk = [2];
-    c.settings.start = MON;
-    c.settings.weeks = 26;
-    c.settings.exam = '';
-  };
-  it('every past day reads exactly what plan.ts shows today: phase, exercises and sets', () => {
-    useDocs({}, tag);
-    // In the repo plan.ts exFor reads the goals itself, moved over on the app's today: make that this test's today.
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date(`${addD(MON, 7 * 15 + 2)}T10:00:00`));
-    const today = addD(MON, 7 * 15 + 2),
-      c = structuredClone(cfg()),
-      g = goalsOf(c, today);
-    expect(g.migrated).toBe(today);
-    let blocks2 = 0;
-    for (let d = addD(MON, -21); d < today; d = addD(d, 1)) {
-      expect(trainingPhase(g, d), d).toEqual(phase(weekNo(d)));
-      for (const k of c.order) expect(exForK(g, c, k, d), `${k} ${d}`).toEqual(exFor(k, d));
-      const name = phase(weekNo(d)).name;
-      if (name === 'Block 2') blocks2++;
-    }
-    expect(blocks2).toBeGreaterThan(30);
-    // Stored, and read on a later day: the past is still the same.
-    const later = addD(today, 40),
-      kept = loadGoals(JSON.parse(JSON.stringify(saveGoals(g))), c, later);
-    expect(kept.stored).toBe(true);
-    for (let d = MON; d < today; d = addD(d, 1)) expect(trainingPhase(kept.goals, d)).toEqual(phase(weekNo(d)));
-    // From the migration on, the plan is ongoing: block 1's exercises only (never both variants), no lighter weeks.
-    for (let d = today; d < later; d = addD(d, 1)) {
-      expect(trainingPhase(g, d)).toEqual(NO_PHASE);
-      const k = c.order[0] ?? '',
-        ids = exForK(g, c, k, d).map((e) => e.id),
-        items = c.workouts[k]?.items ?? [];
-      expect(ids).toContain(items[0]?.id);
-      expect(ids).not.toContain(items[1]?.id);
-    }
-  });
-  it('a goal stopped or finished keeps its phases on the days it ran, and none after', () => {
-    const d: Dated = { kind: 'dated', start: MON, end: addD(MON, 83), phases: { settleIn: 2, lighter: [6] } };
-    const goals: Goals = { ...defaultGoals(), training: d };
-    const stop = addD(MON, 45);
-    const r = setOngoing(goals, 'training', stop);
-    if (!r.ok) throw new Error(r.problem);
-    expect(trainingPhase(r.goals, addD(MON, 36))).toEqual(phaseOn(d, addD(MON, 36)));
-    expect(trainingPhase(r.goals, addD(MON, 36)).light).toBe(true);
-    expect(trainingPhase(r.goals, stop)).toEqual(NO_PHASE);
-    const f = finishWith(goals, 'training', 'ongoing', addD(MON, 90));
-    if (!f.ok) throw new Error(f.problem);
-    expect(trainingPhase(f.goals, addD(MON, 60))).toEqual(phaseOn(d, addD(MON, 60)));
-    expect(trainingPhase(f.goals, addD(MON, 84))).toEqual(NO_PHASE);
-    // A new plan has no migration date: nothing legacy, ever.
-    expect(trainingPhase(defaultGoals(), addD(MON, -400))).toEqual(NO_PHASE);
-  });
-});
-
 describe('the past never changes', () => {
-  it('migrated days read the start and length stored at the migration, not the live settings', () => {
-    const c = defaultCfg();
-    c.settings.start = MON;
-    c.settings.weeks = 26;
-    const g = fromLegacy(c, addD(MON, 7 * 12));
-    const week9 = addD(MON, 7 * 8);
-    expect(trainingPhase(g, week9)).toMatchObject({ name: 'Lighter week', light: true });
-    // Settings edited afterwards (say the length to 12): stored goals, read again, say the same.
-    const edited = structuredClone(c);
-    edited.settings.weeks = 12;
-    edited.settings.start = addD(MON, 21);
-    const again = loadGoals(JSON.parse(JSON.stringify(saveGoals(g))), edited, addD(MON, 7 * 13)).goals;
-    expect(trainingPhase(again, week9)).toMatchObject({ name: 'Lighter week', light: true });
-    expect(legacyLighterWeeks(again)).toEqual([addD(MON, 56)]);
-  });
   it('a dated goal set with a start in the past leaves the days before it was set as they were', () => {
     const today = addD(MON, 70);
     expect(trainingPhase(defaultGoals(), addD(MON, 40))).toEqual(NO_PHASE);
@@ -819,41 +390,6 @@ describe('the past never changes', () => {
     expect(todayLabel(c.goals, addD(MON, 25))).toBe('Week 4 of 8');
     expect(c.goals.before?.training).toHaveLength(2);
   });
-  it('before the migration, the header reads as the old overline did, also past the old plan’s end', () => {
-    const c = defaultCfg();
-    c.settings.start = MON;
-    c.settings.weeks = 4;
-    const g = fromLegacy(c, addD(MON, 60));
-    expect(todayLabel(g, addD(MON, 10))).toBe('Week 2 of 4');
-    expect(todayLabel(g, addD(MON, 40))).toBe('Week 4 of 4');
-    expect(todayLabel(g, addD(MON, 60))).toBeNull();
-  });
-  it('a stored study goal with no day set still has no phase before the migration', () => {
-    const raw = {
-      v: 1,
-      training: { kind: 'ongoing' },
-      study: { kind: 'dated', start: MON, end: addD(MON, 83), phases: { settleIn: 0, lighter: [], revision: 3 } },
-      eating: { kind: 'ongoing' },
-      migrated: addD(MON, 30),
-    };
-    const g = cleanGoals(raw) as Goals;
-    expect(areaLabel(g, 'study', addD(MON, 10))).toBeNull();
-    expect(areaLabel(g, 'study', addD(MON, 35))).toBe('Week 6 of 12');
-  });
-  it('a goal stored with no day set, put away, keeps its past days after saving and loading', () => {
-    // Goals stored before `set` existed have none: their span starts at '' ("always").
-    const old: Goals = {
-      ...defaultGoals(),
-      training: { kind: 'dated', start: MON, end: addD(MON, 83), phases: { settleIn: 2, lighter: [4, 8] } },
-    };
-    const r = setOngoing(old, 'training', addD(MON, 40));
-    if (!r.ok) throw new Error(r.problem);
-    expect(r.goals.before?.training?.[0]?.spans).toEqual([['', addD(MON, 40)]]);
-    const loaded = loadGoals(JSON.parse(JSON.stringify(saveGoals(r.goals))), defaultCfg(), addD(MON, 50)).goals;
-    expect(loaded).toEqual(r.goals);
-    expect(trainingPhase(loaded, addD(MON, 22))).toMatchObject({ name: 'Lighter week', light: true });
-    expect(todayLabel(loaded, addD(MON, 22))).toBe('Week 4 of 12');
-  });
   it('the header for a past day reads the training goal in place that day', () => {
     const r = setDated(defaultGoals(), 'training', { start: MON, end: addD(MON, 83) }, MON);
     if (!r.ok) throw new Error(r.problem);
@@ -866,29 +402,23 @@ describe('the past never changes', () => {
   });
 });
 
-describe('migration: a past exam is plain ongoing', () => {
-  it('no dated study goal and no finished card for an exam already gone', () => {
-    const c = defaultCfg();
-    c.settings.start = MON;
-    c.settings.exam = addD(MON, 30);
-    const g = fromLegacy(c, addD(MON, 33));
-    expect(g.study).toEqual({ kind: 'ongoing' });
-    for (const where of ['today', 'train', 'study'] as const)
-      expect(finishCard(g, 'study', addD(MON, 33), where)).toBeNull();
-    // On the exam day itself it is still the exam's goal.
-    expect(headerLabel(fromLegacy(c, addD(MON, 30)).study, addD(MON, 30), 'study')).toBe('Exam day');
-  });
-});
-
 describe('switching between ongoing and dated loses nothing', () => {
-  const dated: Dated = { kind: 'dated', start: MON, end: addD(MON, 83), phases: { settleIn: 2, lighter: [6] } };
+  const dated: Dated = {
+    kind: 'dated',
+    start: MON,
+    end: addD(MON, 83),
+    set: MON,
+    phases: { settleIn: 2, lighter: [6] },
+  };
   const g: Goals = { v: 1, training: dated, study: { kind: 'ongoing' }, eating: { kind: 'ongoing' } };
   it('dated → ongoing → dated gives back the same goal from today, and the days it ran keep their phases', () => {
     const a = setOngoing(freeze(structuredClone(g)), 'training', addD(MON, 20));
     if (!a.ok) throw new Error(a.problem);
     expect(a.goals.training).toEqual({ kind: 'ongoing', was: { ...dated, stopped: addD(MON, 20) } });
     expect(a.goals.before).toEqual({
-      training: [{ kind: 'dated', start: MON, end: addD(MON, 83), phases: dated.phases, spans: [['', addD(MON, 20)]] }],
+      training: [
+        { kind: 'dated', start: MON, end: addD(MON, 83), phases: dated.phases, spans: [[MON, addD(MON, 20)]] },
+      ],
     });
     const b = setDated(a.goals, 'training', undefined, addD(MON, 30));
     if (!b.ok) throw new Error(b.problem);
@@ -910,15 +440,12 @@ describe('switching between ongoing and dated loses nothing', () => {
   it('every change gives an undo that puts back exactly what was there', () => {
     const a = setOngoing(g, 'training', addD(MON, 20));
     if (!a.ok) throw new Error(a.problem);
-    expect(undoGoals(a.undo, MON, defaultCfg())).toEqual(g);
-    // A legacy plan had no stored goals: undo removes them again, so the legacy reading comes back.
-    const c = defaultCfg();
-    c.settings.start = MON;
-    const legacy = goalsOf(c, MON);
-    const b = setOngoing(legacy, 'training', MON, false);
+    expect(undoGoals(a.undo)).toEqual(g);
+    // With no stored goals, undo removes them again: a new plan's goals come back.
+    const b = setOngoing(defaultGoals(), 'training', MON, false);
     if (!b.ok) throw new Error(b.problem);
     expect(b.undo).toBeNull();
-    expect(undoGoals(b.undo, MON, c)).toEqual(legacy);
+    expect(undoGoals(b.undo)).toEqual(defaultGoals());
   });
   it('setting the same thing again is still a change with an undo (nothing is lost)', () => {
     const a = setOngoing(defaultGoals(), 'study', MON);
@@ -931,7 +458,6 @@ describe('switching between ongoing and dated loses nothing', () => {
     expect(() => setOngoing(frozen, 'training', MON)).not.toThrow();
     expect(() => setDated(frozen, 'study', { start: MON, end: addD(MON, 30) }, MON)).not.toThrow();
     expect(() => finishWith(frozen, 'training', 'again', addD(MON, 100))).not.toThrow();
-    expect(() => fromLegacy(freeze(defaultCfg()), MON)).not.toThrow();
     expect(frozen).toEqual(g);
   });
 });
@@ -964,22 +490,20 @@ describe('bad dates are refused', () => {
 });
 
 describe('storing goals: versioned and junk-tolerant', () => {
-  const c = defaultCfg();
-  c.settings.start = MON;
-  it('junk or nothing stored reads as the legacy goals, and can be saved', () => {
+  it('junk or nothing stored reads as a new plan’s goals, and can be saved', () => {
     for (const raw of [undefined, null, 3, 'x', [], {}, { v: 1 }]) {
-      const r = loadGoals(raw, c, MON);
+      const r = loadGoals(raw);
       expect(r.readOnly).toBe(false);
       expect(r.goals.eating).toEqual({ kind: 'ongoing' });
     }
-    expect(loadGoals(undefined, c, MON)).toEqual({ goals: fromLegacy(c, MON), stored: false, readOnly: false });
+    expect(loadGoals(undefined)).toEqual({ goals: defaultGoals(), stored: false, readOnly: false });
   });
-  it('a newer version is read as the legacy goals but marked read-only: never save over it', () => {
-    const r = loadGoals({ v: 2, anything: true }, c, MON);
+  it('a newer version is read as a new plan’s goals but marked read-only: never save over it', () => {
+    const r = loadGoals({ v: 2, anything: true });
     expect(r.readOnly).toBe(true);
-    expect(r.goals).toEqual(fromLegacy(c, MON));
+    expect(r.goals).toEqual(defaultGoals());
     // Any version but 1 is unknown: read-only too.
-    for (const v of ['2', 'one', null, 1.5]) expect(loadGoals({ v }, c, MON).readOnly).toBe(true);
+    for (const v of ['2', 'one', null, 1.5]) expect(loadGoals({ v }).readOnly).toBe(true);
   });
   it('validators keep another version exactly as it is, never downgraded', () => {
     const newer = { v: 2, training: { kind: 'x' }, future: [1, 2] };
@@ -994,6 +518,7 @@ describe('storing goals: versioned and junk-tolerant', () => {
         kind: 'dated',
         start: MON,
         end: addD(MON, 83),
+        set: MON,
         phases: { settleIn: -4, lighter: ['x', 3, 3, 99], revision: 2 },
       },
       eating: 'ongoing',
@@ -1004,21 +529,29 @@ describe('storing goals: versioned and junk-tolerant', () => {
       kind: 'dated',
       start: MON,
       end: addD(MON, 83),
+      set: MON,
       phases: { settleIn: 0, lighter: [3], revision: 2 },
     });
     expect(g?.eating).toEqual({ kind: 'ongoing' });
   });
   it('an ongoing goal keeps a valid "was", and drops a broken one', () => {
-    const was = { kind: 'dated', start: MON, end: addD(MON, 27) };
+    const was = { kind: 'dated', start: MON, end: addD(MON, 27), set: MON };
     expect(cleanGoals({ v: 1, training: { kind: 'ongoing', was } })?.training).toEqual({ kind: 'ongoing', was });
     expect(cleanGoals({ v: 1, training: { kind: 'ongoing', was: { kind: 'dated' } } })?.training).toEqual({
       kind: 'ongoing',
     });
   });
+  it('a dated goal always has the day it was set: one without it, or a kept span with no first day, is dropped', () => {
+    const noSet = { kind: 'dated', start: MON, end: addD(MON, 27) };
+    expect(cleanGoals({ v: 1, training: noSet })?.training).toEqual({ kind: 'ongoing' });
+    expect(cleanGoals({ v: 1, training: { kind: 'ongoing', was: noSet } })?.training).toEqual({ kind: 'ongoing' });
+    const before = { training: [{ ...noSet, spans: [['', addD(MON, 9)]] }] };
+    expect((cleanGoals({ v: 1, training: { kind: 'ongoing' }, before }) as Goals).before).toBeUndefined();
+  });
   it('save then load round-trips', () => {
     const r = setDated(defaultGoals(), 'study', { start: MON, end: '2027-03-03' }, MON);
     if (!r.ok) throw new Error(r.problem);
-    expect(loadGoals(JSON.parse(JSON.stringify(saveGoals(r.goals))), c, MON)).toEqual({
+    expect(loadGoals(JSON.parse(JSON.stringify(saveGoals(r.goals))))).toEqual({
       goals: r.goals,
       stored: true,
       readOnly: false,

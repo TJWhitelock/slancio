@@ -68,8 +68,8 @@ function mergeStudyExtras(mine: Cfg['settings'], theirs: Cfg['settings']): Cfg['
 export function mergePlan(mine: Cfg, theirs: Cfg, today: string): Cfg {
   const next = JSON.parse(JSON.stringify(mine)) as DatedCfg;
   delete next.history;
-  // Phase K: an older copy from before goals takes the other device's goals and coach's store, so the move to goals
-  // (and the day it was made, which past days are read by) isn't made a second time.
+  // A copy with no goals stored (a plan reset in Settings) takes the other device's, and a copy whose coach has stored
+  // nothing yet takes the other device's store.
   if (next.goals === undefined && theirs.goals !== undefined) next.goals = JSON.parse(JSON.stringify(theirs.goals));
   if (next.coach === undefined && theirs.coach !== undefined) next.coach = JSON.parse(JSON.stringify(theirs.coach));
   // With goals on both, the other device's are the truth for the past and this phone's choice applies from today; the
@@ -88,8 +88,6 @@ export function mergePlan(mine: Cfg, theirs: Cfg, today: string): Cfg {
   // history for the days gone by), except that an older copy from before it was chosen takes the other device's
   // (once stored it is never removed, so none here means this phone never had one), and another version on the other
   // device is kept as it is: this version can't read it, and must never overwrite it.
-  // Versions 1 and 2 are both this app's (16 Dec: 2 is a plan with a split added later), so only a version this app
-  // can't read counts as another one (review: `v !== 1` let every version-2 plan overwrite this phone's).
   const et = cleanExercise(theirs.exercise);
   if (et && (next.exercise === undefined || !isPlan(et))) next.exercise = JSON.parse(JSON.stringify(theirs.exercise));
   // Phase L5: an older copy from before the study plans were stored takes the other device's plans (with the single

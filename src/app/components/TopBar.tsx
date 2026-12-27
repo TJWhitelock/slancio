@@ -101,7 +101,7 @@ export function shortcutsFor(tab: TabName): Shortcut[] {
       // top of Feed, and the Feed segment has the dot.
       // With a handle, the magnifying glass opens Friends with its search (decision 6A, 14 Dec), so Friends has no
       // second button; before one, Friends is the way in.
-      return social.loaded && social.me && !social.paused
+      return social.loaded && social.me
         ? []
         : [{ label: 'Friends', icon: <People />, opener: 'tb-friends', go: () => openFriends('following') }];
     case 'you':
@@ -133,8 +133,8 @@ export function TopBar(): ReactNode {
         {/* Today says its day (combined review, 14 Dec); every other page the bottom tab's name. */}
         {tab === 'today' ? fmtD(ui.date) : GROUP_TITLES[groupOf(tab)]}
       </h1>
-      {/* Feed's search (13 Dec), only for someone who can use it (Friends loaded, a handle chosen, not paused). */}
-      {tab === 'feed' && social.loaded && social.me && !social.paused ? <FindButton /> : null}
+      {/* Feed's search (13 Dec), only for someone who can use it (Friends loaded, a handle chosen). */}
+      {tab === 'feed' && social.loaded && social.me ? <FindButton /> : null}
       {shortcutsFor(tab).map((s) => (
         <button
           type="button"

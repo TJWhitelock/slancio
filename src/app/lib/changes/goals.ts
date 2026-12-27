@@ -1,5 +1,4 @@
-// Phase K changes: storing the goals (and moving a plan from before Phase K over to them, once), the old plan's note,
-// the end of a dated goal, the coach's cards (accept and dismiss) and the personal trainer's choice. Each stores a
+// Phase K changes: storing the goals, the end of a dated goal, the coach's cards (accept and dismiss) and the personal trainer's choice. Each stores a
 // whole new plan; the actions in actions.ts add the Undo.
 import { addD, clone, earlier, today, uid, wkStart } from '../../../shared/model/dates.ts';
 import { legacyEdit } from '../../../shared/model/studyplans.ts';
@@ -11,7 +10,6 @@ import { examOn } from '../dated.ts';
 import { cfg, putPlan } from '../docs.ts';
 import * as G from '../goals.ts';
 import { withHistory } from '../history.ts';
-import { confirmed } from '../sync.ts';
 import { cleanAnswers, type Answers, type SplitId } from '../trainer.ts';
 import { chooseSplit } from '../../../shared/model/exerciseplan.ts';
 import { compactIfDue } from './dated.ts';
@@ -22,52 +20,14 @@ export const READ_ONLY = 'Your goals were saved by a newer version of Slancio. U
 export const COACH_READ_ONLY =
   'Your trainer’s notes were saved by a newer version of Slancio. Update the app to change them.';
 
-/**
- * Moves a plan from before Phase K over to goals, once: training and eating ongoing, study dated to a coming exam, the
- * old plan kept for its note and for past days (goals.ts fromLegacy), and its lighter weeks so far given to the coach
- * (seedLighter). Nothing logged changes. A plan that already has goals (any version) is left alone, so it runs once.
- * Returns whether it stored anything.
- */
-export function migrateGoals(t = today()): boolean {
-  const c = cfg();
-  if (c.goals !== undefined) return false;
-  const next = clone(c),
-    g = G.fromLegacy(next, t);
-  next.goals = G.saveGoals(g);
-  const s = C.loadCoach(next.coach);
-  if (s) next.coach = C.saveCoach(C.seedLighter(s, g));
-  putPlan(next);
-  return true;
-}
-
-/** What a goal change says when the plan hasn't moved to goals yet and the server hasn't confirmed the account in this
- *  visit: storing goals from a copy that may be stale could later replace a newer plan saved on another device. */
-export const NOT_YET = "Can't reach your account yet. Try again when you're online.";
-
-/**
- * The goals stored, moving the plan over first if it is from before Phase K (r1b #1). The move (fromLegacy, and the
- * coach seeded with the old plan's lighter weeks, in one save) only happens once the server has confirmed the account
- * in this visit, so a stale copy on a phone that is offline never stores goals over a newer plan. Returns whether
- * goals this version can change are stored now. Everything that stores goals goes through here.
- */
-export function ensureMigrated(t = today()): boolean {
-  const st = goalsState(t);
-  if (st.readOnly) return false;
-  if (st.stored) return true;
-  if (!confirmed) return false;
-  return migrateGoals(t);
-}
-
-/** Stores a change to the goals (one of goals.ts's changes), and anything else that goes with it in the same save.
- *  A plan from before goals is moved over first (with its coach seeded), and only once the account is confirmed. */
+/** Stores a change to the goals (one of goals.ts's changes), and anything else that goes with it in the same save. */
 export function changeGoals(
   f: (g: G.Goals, stored: boolean) => G.GoalChange,
   also?: (c: Cfg) => void,
   t = today(),
 ): Outcome {
-  if (goalsState(t).readOnly) return refuse(READ_ONLY);
-  if (!ensureMigrated(t)) return refuse(NOT_YET);
-  const st = goalsState(t);
+  const st = goalsState();
+  if (st.readOnly) return refuse(READ_ONLY);
   const r = f(st.goals, st.stored);
   if (!r.ok) return refuse(r.problem);
   const next = clone(cfg());
@@ -78,13 +38,12 @@ export function changeGoals(
   return done;
 }
 
-/** Records that a card was shown on Today today (the old plan's note, or a finished goal's card), so after today it
- *  shows only in its own tab. Never refused loudly: there is nothing to tell anyone. */
-export function markShownToday(what: 'note' | G.Area, t = today()): void {
-  // Nothing is stored for a plan from before goals until the account is confirmed (r1b #1): the card shows again.
-  if (!ensureMigrated(t)) return;
-  const st = goalsState(t);
-  const r = what === 'note' ? G.markNoteShown(st.goals, t, st.stored) : G.markShown(st.goals, what, t, st.stored);
+/** Records that a finished goal's card was shown on Today today, so after today it shows only in its own tab. Never
+ *  refused loudly: there is nothing to tell anyone. */
+export function markShownToday(area: G.Area, t = today()): void {
+  const st = goalsState();
+  if (st.readOnly) return;
+  const r = G.markShown(st.goals, area, t, st.stored);
   if (!r.ok || JSON.stringify(G.saveGoals(r.goals)) === JSON.stringify(cfg().goals)) return;
   const next = clone(cfg());
   next.goals = G.saveGoals(r.goals);
@@ -103,7 +62,6 @@ export function setTrainingWeeks(weeks: number, t = today()): Outcome {
   return changeGoals(
     (g, stored) => {
       const cur = g.training;
-      // Ongoing is a choice of training's goal too, so it answers the old plan's note.
       if (!weeks) return G.setOngoing(g, 'training', t, stored);
       if (!Number.isInteger(weeks) || weeks < 1 || weeks > G.MAX_WEEKS)
         return { ok: false, reason: 'bad-dates', problem: 'Choose how many weeks.' };
@@ -146,7 +104,7 @@ export function setStudyExam(rawDate: string, t = today()): Outcome {
 /** Targets and dates → Exam: a new exam date moves the study goal's end with it (from today; past days keep theirs);
  *  clearing it makes study ongoing. Run after the exam sheet has saved. Nothing changes when they already agree. */
 export function followExam(t = today()): void {
-  const st = goalsState(t);
+  const st = goalsState();
   if (st.readOnly) return;
   // Phase L5: the exam that matters today across the study plans (L5 r1 #2), not the old field.
   const exam = examOn(t).exam,
@@ -156,11 +114,6 @@ export function followExam(t = today()): void {
     changeGoals((g, stored) => G.setDated(g, 'study', { start: earlier(t, exam), end: exam }, t, stored), undefined, t);
   } else if (!exam && cur.kind === 'dated' && cur.end >= t) setOngoing('study', t);
 }
-
-/** The old plan's note: "Keep my end date" or "No thanks". */
-export const keepEndDate = (t = today()): Outcome =>
-  changeGoals((g, stored) => G.keepEndDate(g, t, stored), undefined, t);
-export const noThanks = (t = today()): Outcome => changeGoals((g, stored) => G.noThanks(g, stored), undefined, t);
 
 /** The end of a dated goal: run it again, or carry on with no end date ('new' opens the trainer or Goals instead). */
 export const finishWith = (area: G.Area, choice: 'again' | 'ongoing', t = today()): Outcome =>
@@ -235,9 +188,8 @@ export function dismissKey(key: string, sig: string): Outcome {
  * (weeks -1). "Your own" uses the split as last saved in its editor.
  */
 export function applySplit(raw: Answers, id: SplitId, weeks: number, t = today(), weekdays?: number[]): Outcome {
-  if (goalsState(t).readOnly) return refuse(READ_ONLY);
-  // Before the split changes: nothing at all is stored while the goals can't be (r1b #1).
-  if (!ensureMigrated(t)) return refuse(NOT_YET);
+  // Before the split changes: nothing at all is stored while the goals can't be.
+  if (goalsState().readOnly) return refuse(READ_ONLY);
   const a = cleanAnswers(raw);
   compactIfDue(t);
   const r = chooseSplit(

@@ -42,6 +42,7 @@ const run = (o: Partial<FirstRun> = {}): FirstRun => ({
   sex: 'female',
   born: '1996-03',
   areas: { ...NONE, exercise: true },
+  planBy: o.areas?.planner ? 'times' : 'days',
   pic: null,
   ...o,
 });
@@ -64,8 +65,6 @@ describe('9: About you in two pages', () => {
     expect(await finishFirstRun(run({ last: '' }), true, d)).toBe(true);
     expect(d.saveProfile).toHaveBeenCalledWith('robin_kerr', 'Robin');
     expect(cfg().settings.lastName).toBe('');
-    // Never taken from a Friends name that starts with the first name.
-    expect(fullName(cfg(), 'Robin Someone')).toBe('Robin');
     expect(fullName(cfg())).toBe('Robin');
     expect(socialName('Robin')).toBe('Robin');
     setUi({ settings: true, morePage: null, sheet: null });

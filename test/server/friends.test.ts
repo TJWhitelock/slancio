@@ -155,6 +155,8 @@ async function samsPost(): Promise<string> {
   const feed = j(await api(ALEX, '/api/social/feed'));
   return feed.posts[0].pid as string;
 }
+/** The other fields the app sends with a phone's reminders, all off. */
+const OFF = { meals: {}, work: null, paused: false, weigh: false, study: null, habits: {} };
 /** A phone for `who` with these friend switches (and no reminder times). */
 const ENDPOINTS: Record<string, string> = {};
 async function phone(who: Who, friends: string, n = 1) {
@@ -162,7 +164,15 @@ async function phone(who: Who, friends: string, n = 1) {
   ENDPOINTS[`${who}${n}`] = endpoint;
   return api(who, '/api/push', {
     method: 'PUT',
-    body: { endpoint, keys: { p256dh: uaPub, auth }, tz: 'Europe/London', morning: null, evening: null, friends },
+    body: {
+      endpoint,
+      keys: { p256dh: uaPub, auth },
+      tz: 'Europe/London',
+      morning: null,
+      evening: null,
+      friends,
+      ...OFF,
+    },
   });
 }
 /** What reached each phone, decrypted. */
@@ -189,18 +199,24 @@ describe('the friend switches on a phone', () => {
     await four();
     expect((await phone(SAM, '')).status).toBe(400);
   });
-  it('older apps that send no switches keep working (friends off)', async () => {
+  it('a save without the switches is refused', async () => {
     await four();
     const endpoint = `${FCM}-old`;
     expect(
       (
         await api(SAM, '/api/push', {
           method: 'PUT',
-          body: { endpoint, keys: { p256dh: uaPub, auth }, tz: 'Europe/London', morning: '07:30', evening: null },
+          body: {
+            endpoint,
+            keys: { p256dh: uaPub, auth },
+            tz: 'Europe/London',
+            morning: '07:30',
+            evening: null,
+            ...OFF,
+          },
         })
       ).status,
-    ).toBe(200);
-    expect(j(await api(SAM, '/api/push/get', { method: 'POST', body: { endpoint } })).friends).toBe('');
+    ).toBe(400);
   });
 });
 
@@ -368,16 +384,13 @@ describe('review r1', () => {
     });
     expect(r2.status).toBeGreaterThanOrEqual(400);
   });
-  it('kudos taken back and given again within the 15 minutes sends nothing more; a paused requester isn’t listed', async () => {
+  it('kudos taken back and given again within the 15 minutes sends nothing more', async () => {
     const pid = await samsPost();
     await phone(SAM, 'k');
     await kudos(ALEX, pid);
     await kudos(ALEX, pid, false);
     await kudos(ALEX, pid);
     expect(sent).toHaveLength(1);
-    await act(JO, 'request', 'sam_p');
-    sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 86_400_000, JO);
-    expect((await bell(SAM)).items.map((x: { kind: string }) => x.kind)).not.toContain('r');
   });
   it('kudos given again (not taken back first) after the 15 minutes sends nothing: only new kudos count (review r2)', async () => {
     await at('2026-12-14T09:00:00Z');
@@ -434,6 +447,7 @@ describe('review r1', () => {
         morning: null,
         evening: null,
         friends: 'k',
+        ...OFF,
       },
     });
     expect(sqlite.prepare('SELECT user, friends_sent FROM push WHERE endpoint = ?').get(endpoint ?? '')).toEqual({
@@ -452,7 +466,7 @@ describe('erasing', () => {
     await api(SAM, '/api/social/seen', { method: 'POST', body: { upTo: Date.now() } });
     expect(sqlite.prepare('SELECT COUNT(*) AS n FROM social_seen').get()).toEqual({ n: 1 });
     const tag = JSON.parse((await call('/api/docs', { jwt: jwt[SAM] })).text).user as string;
-    const r = await call('/api/docs?forever=1', {
+    const r = await call('/api/docs', {
       method: 'DELETE',
       jwt: jwt[SAM],
       body: '',

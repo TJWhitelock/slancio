@@ -1,12 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode, type TouchEvent } from 'react';
 import { today } from '../shared/model/dates.ts';
-import { cfg, hasPlan } from './lib/docs.ts';
+import { hasPlan } from './lib/docs.ts';
 import { areaOfTab, areaOn, needsSetup } from './lib/areas.ts';
 import { AreaSetup } from './views/setup/AreaSetup.tsx';
 import { SetupFlow } from './views/setup/Flow.tsx';
 import { flowView } from './lib/flow.ts';
-import { ensureMigrated } from './lib/changes/goals.ts';
-import { liftDue, liftGates } from './lib/lift.ts';
 import { floorDue, raiseFloor } from './lib/noloss.ts';
 import { getVersion, subscribe } from './lib/events.ts';
 import { booted, checking, confirmed, pull, sync } from './lib/sync.ts';
@@ -133,25 +131,12 @@ export function App(): ReactNode {
   useEffect(() => {
     if (!staleWorkout) return;
     try {
-      if (!ui.settings) history.replaceState(history.state, '', `#${ui.tab}`);
+      if (!ui.settings) history.replaceState(history.state, '', tabHash(ui.tab));
     } catch {
       /* ignore */
     }
     setUi({ workout: false });
   }, [staleWorkout]);
-  // Phase K: a plan from before goals (or a backup from then) moves over to them once, after drawing. Only
-  // once the server has confirmed the account in this visit: moving a stale copy on a phone that is offline would
-  // later replace a newer plan saved on another device. Until then the plan reads as if moved today.
-  const needsGoals = booted && confirmed && hasPlan() && cfg().goals === undefined;
-  useEffect(() => {
-    if (needsGoals) ensureMigrated();
-  }, [needsGoals]);
-  // The health answers went (22 Dec): "nothing hard suggested", the one thing they left in a cardio plan, lifts from
-  // today on opening (lib/lift.ts). Only once the server has confirmed the account, as above.
-  const lift = booted && confirmed && hasPlan() && liftDue();
-  useEffect(() => {
-    if (lift) liftGates(today());
-  }, [lift]);
   // No loss target (under 18 from Born, or BMI under 18.5 from the calculator): a calorie target under its floor goes
   // up to it from today, on opening or after a sync (lib/noloss.ts). Only once the server has confirmed the account.
   const floor = booted && confirmed && hasPlan() && floorDue(today());

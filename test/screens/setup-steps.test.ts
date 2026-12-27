@@ -40,9 +40,7 @@ import {
   toastMsg,
   ui,
 } from '../../src/app/lib/ui.ts';
-import { carryForward, FMT, unknownTo, FMT_PLANBY } from '../../src/shared/model/carry.ts';
 import { addD } from '../../src/shared/model/dates.ts';
-import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { versionOn } from '../../src/shared/model/history.ts';
 import type { Block, Cfg, Setup, SetupArea } from '../../src/shared/model/types.ts';
 import { cleanCfg, cleanName, cleanSetup } from '../../src/shared/model/validate.ts';
@@ -62,7 +60,13 @@ const html = (name: string, props: Record<string, unknown> = {}): string =>
 
 const WED = addD(MON, 9); // a Wednesday, the plan's second week
 const MON2 = addD(MON, 7);
-const ALL: Setup = { todo: ['exercise', 'study', 'diet', 'planner'], planner: true, nudge: true };
+const ALL: Setup = {
+  todo: ['exercise', 'study', 'diet', 'planner'],
+  planner: true,
+  nudge: true,
+  planBy: 'times',
+  planChosen: 'times',
+};
 /** A new person's plan as first run leaves it: every area chosen and still to set up. */
 const fresh = (more: (c: Cfg) => void = () => {}): void =>
   useDocs({}, (c) => {
@@ -88,24 +92,15 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('the stored name and set-up state', () => {
-  it('reads a plan from before as fully set up, with Planner on and no name (existing users never re-run set-up)', () => {
-    const old = JSON.parse(JSON.stringify(defaultCfg())) as { settings: Record<string, unknown> };
-    delete old.settings.name;
-    delete old.settings.setup;
-    const c = cleanCfg(old);
-    // Plan by worked out once from the plan (Your week on: Days and times, as it showed before), then kept.
-    expect(c.settings.setup).toEqual({ todo: [], planner: true, nudge: true, planBy: 'times' });
-    expect(c.settings.name).toBe('');
-    expect(toFinish(c)).toEqual([]);
-    for (const a of ['exercise', 'study', 'diet', 'planner'] as const) expect(needsSetup(a, c), a).toBe(false);
-  });
   it('keeps only known areas, each once, in order; a name is one trimmed line of at most 40', () => {
     expect(cleanSetup({ todo: ['diet', 'nope', 'exercise', 'diet', 7], planner: false, nudge: 0 })).toEqual({
       todo: ['exercise', 'diet'],
       planner: false,
       nudge: true,
+      planBy: 'times',
+      planChosen: 'times',
     });
-    expect(cleanSetup('junk')).toEqual({ todo: [], planner: true, nudge: true });
+    expect(cleanSetup('junk')).toEqual({ todo: [], planner: true, nudge: true, planBy: 'times', planChosen: 'times' });
     expect(cleanName('  Sam\u0000 \n')).toBe('Sam');
     expect(cleanName('x'.repeat(60))).toHaveLength(40);
     expect(cleanName(42)).toBe('');
@@ -134,61 +129,6 @@ describe('the stored name and set-up state', () => {
       (Intl as any).Segmenter = Seg;
     }
   });
-  it('is carried over an older app’s save (format 6), which never knew it', () => {
-    const s = cleanCfg({ ...defaultCfg(), settings: { ...defaultCfg().settings, name: 'Sam', setup: ALL } });
-    const old = JSON.parse(JSON.stringify(s)) as { settings: Record<string, unknown> };
-    delete old.settings.name;
-    delete old.settings.setup;
-    // Phase L3 (format 8) adds the work hours and set-up's food (screens r1), and the follow-ups (format 9) the set-up's
-    // history entries, which a format 6 save can't know either.
-    expect(unknownTo('cfg', 6)).toEqual([
-      'name',
-      'setup',
-      'work',
-      'lastName',
-      'tint',
-      'sex',
-      'festive',
-      'units',
-      'calc',
-      'born',
-      'hideNumbers',
-      'pausedPlans',
-      'studyMonth',
-      'macroBy',
-      'homeKit',
-      'homeDbMax',
-      'physio',
-      'foodPrefs',
-      'stretchEnd',
-      'stretchTick',
-      'eats',
-      'routes',
-      'effortTap',
-      'pomLen',
-      'hideClock',
-      'examPace',
-      'topics',
-      'foodLeaveOut',
-      'setup.food',
-      'setup.past',
-      'setup.flow',
-      'habit.when',
-      'trainer.sport',
-      'trainer.kit',
-      'split.kit',
-      'goal.more',
-      'goal.6b',
-      'own.sport',
-      'goal.row',
-      'exercise.hold',
-      'setup.plan',
-    ]);
-    expect(FMT).toBe(FMT_PLANBY);
-    const back = cleanCfg(carryForward('cfg', old, s, unknownTo('cfg', 6)));
-    expect(back.settings.name).toBe('Sam');
-    expect(back.settings.setup).toEqual({ ...ALL, planBy: 'times' });
-  });
 });
 
 describe('first run: a name and the areas', () => {
@@ -203,7 +143,14 @@ describe('first run: a name and the areas', () => {
     a.track = { ...a.track, study: false, food: 'off' };
     expect(chosenAreas(a)).toEqual(['exercise']);
     const c = buildPlan(a);
-    expect(c.settings.setup).toEqual({ todo: ['exercise'], planner: false, nudge: true, flow: true, planBy: 'days' });
+    expect(c.settings.setup).toEqual({
+      todo: ['exercise'],
+      planner: false,
+      nudge: true,
+      flow: true,
+      planBy: 'days',
+      planChosen: 'days',
+    });
     expect(c.settings.track).toMatchObject({ train: true, study: false, food: 'off' });
     const labels = Object.values(c.schedule).flatMap((d) => d.map((b) => b.label));
     for (const x of ['Wake up', 'Work', 'Go to bed']) expect(labels, x).not.toContain(x);
@@ -605,7 +552,7 @@ describe('areas switched off and on again', () => {
   });
   it('hides Plan week, its row on Today and the Planner group while Planner is off', () => {
     useDocs({}, (c) => {
-      c.settings.setup = { todo: [], planner: false, nudge: true };
+      c.settings.setup = { todo: [], planner: false, nudge: true, planBy: 'times', planChosen: 'times' };
     });
     expect(html('Today')).not.toContain('id="yd-week"');
     setUi({ settings: true, morePage: null });
@@ -697,18 +644,13 @@ describe('Settings: one row per area, each opening one page with all its setting
     for (const x of ['Add an exam', 'Add a plan', 'How long study runs', 'Study subjects'])
       expect(st, x).toContain(`>${x}<`);
     expect(page('schedule')).toContain('>Work<');
-    // An old trainer address opens Change programme, from any of the tab's names (programme review M5).
-    for (const h of ['#exercise/trainer', '#gym/trainer', '#train/trainer'])
-      expect(parseHash(h)?.morePage, h).toBe('split');
+    expect(parseHash('#exercise/split')?.morePage).toBe('split');
     const tr = page('track');
     for (const x of ['Plan', 'Your goal']) expect(tr, x).toContain(`>${x}<`);
   });
-  it('the old addresses still open a page: their own, or where their settings went', () => {
-    for (const k of ['track', 'schedule', 'workouts', 'meals', 'mealprefs', 'habits'])
-      expect(parseHash(`#more/${k}`)?.morePage, k).toBeTruthy();
-    expect(parseHash('#more/look')?.morePage).toBe('habits');
-    expect(parseHash('#more/trainer')?.morePage).toBe('split');
-    expect(parseHash('#more/weights')?.morePage).toBe('programme');
+  it('each area’s page opens at its address', () => {
+    for (const k of ['track', 'schedule', 'habits']) expect(parseHash(`#more/${k}`)?.morePage, k).toBeTruthy();
+    expect(parseHash('#exercise/workouts')?.morePage).toBe('workouts');
     expect(PAGES.split).toBe('Change programme');
     expect(PAGES.targets).toBeUndefined();
     expect(PAGES.goals).toBeUndefined();
@@ -772,7 +714,6 @@ describe('L1 round 2 carry-over', () => {
     for (const [h, tab] of [
       [`#exercise/day/${WED}`, 'gym'],
       [`#diet/day/${WED}`, 'food'],
-      [`#train/day/${WED}`, 'gym'],
     ] as const) {
       setUi({ tab: 'today', settings: false, morePage: null, date: MON2 });
       history.replaceState(null, '', h);

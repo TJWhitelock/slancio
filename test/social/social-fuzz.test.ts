@@ -9,8 +9,7 @@
 import fc from 'fast-check';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { _resetLimitsForTest } from '../../src/worker/api.ts';
-import { purgeKept } from '../../src/worker/gen.ts';
-import { FMT } from '../../src/shared/model/carry.ts';
+import { purgeSocial } from '../../src/worker/socialdb.ts';
 import { call, db, setUpServerTests, sqlite, token } from '../harness.ts';
 
 setUpServerTests();
@@ -29,7 +28,7 @@ const wipe = (): void => {
 beforeEach(wipe);
 
 type Op =
-  | { k: 'setMe'; who: Who; h: number; findable: boolean }
+  | { k: 'setMe'; who: Who; h: number }
   | { k: 'find'; who: Who }
   | {
       k: 'request' | 'cancel' | 'approve' | 'decline' | 'unfollow' | 'remove' | 'block' | 'unblock';
@@ -38,13 +37,13 @@ type Op =
     }
   /** Asks and is approved at once, by whoever holds that handle now. */
   | { k: 'link'; who: Who; to: number }
-  | { k: 'delete' | 'forever' | 'hide' | 'save'; who: Who }
+  | { k: 'delete' | 'save'; who: Who }
   | { k: 'purge' };
 const who = fc.constantFrom<Who>(0, 1, 2, 3);
 /** Mostly the four starting handles, sometimes one nobody has yet. */
 const to = fc.oneof({ weight: 5, arbitrary: fc.nat(3) }, { weight: 1, arbitrary: fc.integer({ min: 4, max: 5 }) });
 const op: fc.Arbitrary<Op> = fc.oneof(
-  { weight: 4, arbitrary: fc.record({ k: fc.constant('setMe' as const), who, h: fc.nat(5), findable: fc.boolean() }) },
+  { weight: 4, arbitrary: fc.record({ k: fc.constant('setMe' as const), who, h: fc.nat(5) }) },
   { weight: 6, arbitrary: fc.record({ k: fc.constant('link' as const), who, to }) },
   { weight: 2, arbitrary: fc.record({ k: fc.constant('find' as const), who }) },
   {
@@ -69,7 +68,7 @@ const op: fc.Arbitrary<Op> = fc.oneof(
   {
     weight: 8,
     arbitrary: fc.record({
-      k: fc.constantFrom('delete' as const, 'delete' as const, 'forever' as const, 'hide' as const, 'save' as const),
+      k: fc.constantFrom('delete' as const, 'delete' as const, 'save' as const),
       who,
     }),
   },
@@ -78,7 +77,7 @@ const op: fc.Arbitrary<Op> = fc.oneof(
 
 async function apply(o: Op): Promise<number> {
   if (o.k === 'purge') {
-    await purgeKept(db, Date.now() + 8 * 86_400_000);
+    await purgeSocial(db, Date.now() + 8 * 86_400_000);
     return 200;
   }
   const j = jwt[o.who] as string;
@@ -89,8 +88,7 @@ async function apply(o: Op): Promise<number> {
         await call('/api/social/me', {
           method: 'PUT',
           jwt: j,
-          // `findable` as an older app might send it: ignored since 13 Dec (everyone can be found).
-          body: JSON.stringify({ handle: HANDLES[o.h], name: `Zz ${o.who}`, findable: o.findable }),
+          body: JSON.stringify({ handle: HANDLES[o.h], name: `Zz ${o.who}` }),
         })
       ).status;
     case 'link': {
@@ -122,24 +120,19 @@ async function apply(o: Op): Promise<number> {
         await call('/api/docs/m-2026-11', {
           method: 'PUT',
           jwt: j,
-          body: JSON.stringify({ t: Date.now(), data: { '2026-11-20': { brisk: 5 } }, base: 0, fmt: FMT }),
+          body: JSON.stringify({ data: { '2026-11-20': { brisk: 5 } }, base: 0 }),
           headers: { 'X-Slancio-Account': await tag() },
         })
       ).status;
     case 'delete':
-    case 'forever':
       return (
-        await call(`/api/docs${o.k === 'forever' ? '?forever=1' : ''}`, {
+        await call('/api/docs', {
           method: 'DELETE',
           jwt: j,
           body: '',
           headers: { 'X-Slancio-Account': await tag() },
         })
       ).status;
-    case 'hide':
-      // As a delete before 21 Dec left a profile: hidden until the run removes it.
-      sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 5 * 86_400_000, PEOPLE[o.who]);
-      return 200;
     default: {
       // Mostly someone the change could apply to (a follow or request of theirs), so most changes do something.
       const me = PEOPLE[o.who];
@@ -176,16 +169,16 @@ async function apply(o: Op): Promise<number> {
   }
 }
 
-type Prof = { user: string; handle: string; name: string; findable: number; until: number | null };
+type Prof = { user: string; handle: string; name: string };
 type Fol = { follower: string; followee: string; status: string };
 type Blk = { blocker: string; blocked: string };
 /** The truth, read straight from the tables and worked out here. */
 function truth() {
-  const profiles = sqlite.prepare('SELECT user, handle, name, findable, until FROM profiles').all() as Prof[];
+  const profiles = sqlite.prepare('SELECT user, handle, name FROM profiles').all() as Prof[];
   const follows = sqlite.prepare('SELECT follower, followee, status FROM follows').all() as Fol[];
   const blocks = sqlite.prepare('SELECT blocker, blocked FROM blocks').all() as Blk[];
   const prof = new Map(profiles.map((p) => [p.user, p]));
-  const shown = (u: string): boolean => prof.get(u)?.until === null;
+  const shown = (u: string): boolean => prof.has(u);
   const blocked = (a: string, b: string): boolean =>
     blocks.some((x) => (x.blocker === a && x.blocked === b) || (x.blocker === b && x.blocked === a));
   return { profiles, follows, blocks, prof, shown, blocked };
@@ -209,7 +202,6 @@ async function check(): Promise<void> {
     expect(mine.text).not.toContain('example.com');
     const m = JSON.parse(mine.text) as {
       me: { handle: string } | null;
-      paused?: { until: number };
       requests: { handle: string }[];
       following: { handle: string }[];
       followers: { handle: string }[];
@@ -217,11 +209,10 @@ async function check(): Promise<void> {
       counts: { requests: number; following: number; followers: number };
     };
     const p = t.prof.get(me);
-    expect(m.me?.handle ?? null).toBe(p && p.until === null ? p.handle : null);
-    expect(m.paused?.until ?? null).toBe(p && p.until !== null ? p.until : null);
+    expect(m.me?.handle ?? null).toBe(p ? p.handle : null);
     const hs = (l: { handle: string }[]) => l.map((x) => x.handle).sort();
     const handleOf = (u: string): string => t.prof.get(u)?.handle ?? '?';
-    const live = p?.until === null;
+    const live = !!p;
     const want = {
       requests: live
         ? t.follows
@@ -257,7 +248,7 @@ async function check(): Promise<void> {
     expect(s.text).not.toContain('example.com');
     const got = (JSON.parse(s.text).results as { handle: string }[]).map((x) => x.handle).sort();
     const may = t.profiles
-      .filter((x) => x.user !== me && x.until === null && !t.blocked(me, x.user))
+      .filter((x) => x.user !== me && !t.blocked(me, x.user))
       .map((x) => x.handle)
       .sort();
     expect(got).toEqual(may);
@@ -273,15 +264,15 @@ describe('Social under random use', () => {
         // Everyone starts with a month saved and a profile, so deletes have something to erase.
         for (const w of [0, 1, 2, 3] as const) {
           await apply({ k: 'save', who: w });
-          await apply({ k: 'setMe', who: w, h: w, findable: true });
+          await apply({ k: 'setMe', who: w, h: w });
         }
         for (const o of ops) {
           const before = truth().blocks;
           const status = await apply(o);
           // Every answer is one the server means to give, never a crash.
           expect([200, 400, 404, 409]).toContain(status);
-          // A delete (an older app's "for good" too) leaves nothing of them at once.
-          if (o.k === 'delete' || o.k === 'forever') {
+          // A delete leaves nothing of them at once.
+          if (o.k === 'delete') {
             const me = PEOPLE[o.who] as string,
               t = truth();
             expect(JSON.stringify([t.profiles, t.follows])).not.toContain(me);

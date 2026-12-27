@@ -69,24 +69,23 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('r1b #1: a day other than today opens on a page of its own in Exercise and Diet', () => {
-  it('has an address with the day in it, under the new and the old names of the tab, and Back goes to Today', () => {
+  it('has an address with the day in it, and Back goes to Today', () => {
     expect(PAGES.exday).toBe('Exercise');
     expect(PAGES.dietday).toBe('Nutrition');
     expect(DAY_PAGES).toEqual({ exday: 'gym', dietday: 'food' });
-    for (const h of ['#exercise/day/2026-11-18', '#gym/day/2026-11-18', '#train/day/2026-11-18'])
+    for (const h of ['#exercise/day/2026-11-18'])
       expect(parseHash(h), h).toEqual({ tab: 'today', settings: true, morePage: 'exday', date: '2026-11-18' });
-    for (const h of ['#diet/day/2026-11-18', '#food/day/2026-11-18', '#eat/day/2026-11-18'])
+    for (const h of ['#diet/day/2026-11-18'])
       expect(parseHash(h), h).toEqual({ tab: 'today', settings: true, morePage: 'dietday', date: '2026-11-18' });
     expect(hashOf({ tab: 'today', settings: true, morePage: 'exday', date: '2026-11-18' })).toBe(
       '#exercise/day/2026-11-18',
     );
-    expect(hashOf({ ...ui, ...parseHash('#eat/day/2026-11-18') })).toBe('#diet/day/2026-11-18');
+    expect(hashOf({ ...ui, ...parseHash('#diet/day/2026-11-18') })).toBe('#diet/day/2026-11-18');
+    expect(parseHash('#eat/day/2026-11-18')).toBeNull();
     expect(hashTitle('#diet/day/2026-11-18')).toBe('Nutrition');
     // Not a day, another tab's day, or a page without its day: nothing (or the hub, for an old Settings address).
     for (const h of ['#exercise/day/2026-02-30', '#exercise/day/x', '#study/day/2026-11-18', '#today/day/2026-11-18'])
       expect(parseHash(h), h).toBeNull();
-    // A day page's address with no day opens its tab, today (combined review, 14 Dec).
-    expect(parseHash('#more/exday')).toMatchObject({ tab: 'gym', settings: false, morePage: null });
     setUi({ settings: true, morePage: 'exday' });
     expect(backTitle()).toBe('Today');
   });
@@ -326,33 +325,6 @@ describe('r1a #9: day one', () => {
 });
 
 describe('r1a #10, #15, #17: the rest', () => {
-  it("doesn't show the old plan's note on Exercise while Today shows it", () => {
-    useDocs({}, (c) => {
-      c.goals = {
-        v: 1,
-        training: { kind: 'ongoing' },
-        study: { kind: 'ongoing' },
-        eating: { kind: 'ongoing' },
-        migrated: MON,
-        legacy: { start: MON, weeks: 12 },
-        oldPlan: { start: MON, weeks: 12 },
-      } as never;
-    });
-    setUi({ tab: 'gym' });
-    expect(html('Train')).not.toContain('Keep my end date');
-    useDocs({}, (c) => {
-      c.goals = {
-        v: 1,
-        training: { kind: 'ongoing' },
-        study: { kind: 'ongoing' },
-        eating: { kind: 'ongoing' },
-        migrated: MON,
-        legacy: { start: MON, weeks: 12 },
-        oldPlan: { start: MON, weeks: 12, shown: MON2 },
-      } as never;
-    });
-    expect(html('Train')).toContain('Keep my end date');
-  });
   it('says "About 60 min", with no full stop', () => {
     setUi({ tab: 'gym' });
     const h = html('Train');

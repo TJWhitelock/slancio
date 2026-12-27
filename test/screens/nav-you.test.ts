@@ -56,19 +56,14 @@ describe('addresses: You is a tab', () => {
   it('opens #you as the tab, on Progress, and #you/history on History (14 Dec)', () => {
     expect(parseHash('#you')).toEqual({ ...youAt, you: 'progress' });
     expect(parseHash('#you/history')).toEqual({ ...youAt, you: 'activity' });
-    expect(parseHash('#you/activity')).toEqual({ ...youAt, you: 'activity' });
     expect(hashOf({ tab: 'you', settings: false, morePage: null, you: 'progress' })).toBe('#you');
     expect(hashOf({ tab: 'you', settings: false, morePage: null, you: 'activity' })).toBe('#you/history');
     expect(hashTitle('#you')).toBe('You');
     expect(hashTitle('#you/history')).toBe('You');
   });
-  it('opens every old address of You on the tab', () => {
-    for (const h of ['#progress', '#more/you']) expect(parseHash(h), h).toEqual({ ...youAt, you: 'progress' });
-    // You's pages are still pages, at their own addresses.
-    for (const p of ['week', 'trends', 'body']) {
+  it('opens You’s pages at their own addresses', () => {
+    for (const p of ['week', 'trends', 'body'])
       expect(parseHash(`#you/${p}`), p).toEqual({ settings: true, morePage: p });
-      expect(parseHash(`#progress/${p}`), p).toEqual({ settings: true, morePage: p });
-    }
     expect(hashTitle('#you/week')).toBe('Week review');
   });
 });
@@ -107,7 +102,7 @@ describe('the top bar', () => {
   });
   it('leaves out Plan week without the Planner (Today then has only This day); meal suggestions off changes nothing on Nutrition', () => {
     useDocs({}, (c) => {
-      c.settings.setup = { todo: [], planner: false, nudge: true };
+      c.settings.setup = { todo: [], planner: false, nudge: true, planBy: 'times', planChosen: 'times' };
       c.settings.show = { ...c.settings.show, mealIdeas: false };
     });
     setUi({ tab: 'today' });

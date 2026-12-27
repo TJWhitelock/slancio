@@ -142,8 +142,8 @@ describe('Activity: what was done, newest first, by week', () => {
 });
 
 describe('addresses', () => {
-  it('#you/activity (History since 14 Dec) opens You on History, at #you/history', () => {
-    expect(parseHash('#you/activity')).toEqual({
+  it('#you/history opens You on History', () => {
+    expect(parseHash('#you/history')).toEqual({
       tab: 'you',
       settings: false,
       morePage: null,

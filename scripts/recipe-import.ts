@@ -26,7 +26,7 @@
 import { closeSync, fstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import { checkExport, type ExportEntry } from '../src/shared/recipes/exportcheck.ts';
 import { slimSizes } from '../src/shared/recipes/slim.ts';
-import { addRecipeColumns, RECIPE_TABLES } from '../src/worker/recipesdb.ts';
+import { RECIPE_TABLES } from '../src/worker/recipesdb.ts';
 
 /** D1's largest SQL statement, in bytes. */
 export const STATEMENT_MAX_BYTES = 100_000;
@@ -103,7 +103,6 @@ async function liveId(exec: Exec): Promise<string | null> {
 }
 async function ensureTables(exec: Exec): Promise<void> {
   for (const sql of RECIPE_TABLES) await exec(sql);
-  await addRecipeColumns(exec);
 }
 /** Removes an import that never went live, and its recipes. */
 async function drop(exec: Exec, id: string): Promise<void> {

@@ -204,23 +204,20 @@ export interface Settings extends Record<NumSetting, number> {
   eats?: Eats;
   /** Phase L5: the study timer starts in 25/5 mode (25 minutes of study, 5 of break) when on. */
   pom?: true;
-  /** Study round two (23 Dec, format 34): the timer's preset with breaks, 15 or 45 minutes of study (absent: 25), and
+  /** Study round two (23 Dec): the timer's preset with breaks, 15 or 45 minutes of study (absent: 25), and
    *  "Hide the clock" while it runs. Not dated: they change no figure. */
   pomLen?: 15 | 45;
   hideClock?: true;
-  /** Study round two (format 34): each exam's hours needed and extra time, by plan and exam (studyplans.ts ExamPace).
+  /** Study round two: each exam's hours needed and extra time, by plan and exam (studyplans.ts ExamPace).
    *  Not dated: only today's pace sentence reads them. */
   examPace?: ExamPaces;
-  /** Study round two (format 34): each plan's topics, by plan id (studyplans.ts Topics). Not dated. */
+  /** Study round two: each plan's topics, by plan id (studyplans.ts Topics). Not dated. */
   topics?: Topics;
-  /** Phase L6: the diet type (Vegetarian, Vegan, Pescatarian, Anything). Dated: a change applies from today. Plans from
-   *  before it are Vegetarian (Vegan where that was the answer), as the built-in ideas were. */
+  /** Phase L6: the diet type (Vegetarian, Vegan, Pescatarian, Anything). Dated: a change applies from today. */
   diet: Diet;
-  /** Phase L6: meal reminders and rough meal times (shared/model/diet.ts MealTimes). Always set by this version
-   *  (none set: empty), so a plan without it was saved by an older app. */
+  /** Phase L6: meal reminders (shared/model/diet.ts MealTimes). Always set (none set: empty). */
   mealTimes?: unknown;
-  /** Phase L2: what the person likes to be called, shown on You in place of the account's email. '' when not given.
-   *  Always set by this version, so a plan without it was saved by an older app (carry.ts). */
+  /** Phase L2: what the person likes to be called, shown on You in place of the account's email. '' when not given. */
   name?: string;
   /** The last name given on About you (15 Dec), shown with `name` in Settings and on You. '' when not given. */
   lastName?: string;
@@ -244,7 +241,7 @@ export interface Settings extends Record<NumSetting, number> {
    *  them separate. Absent: asked (the next time a session's stretch is finished with a Stretch habit). */
   stretchTick?: 'always' | 'never';
   /** Cardio extras (23 Dec, running list #30): saved routes, a name and a distance in km, newest first, offered when
-   *  logging a run, ride or walk. No map, no location. Format 32. */
+   *  logging a run, ride or walk. No map, no location. */
   routes?: { n: string; km: number }[];
   /** The calorie calculator's answers (17 Dec), kept while "Keep these answers" is on, so the targets can be worked
    *  out again as weight changes. Private to the person: never shared, never in a notification. */
@@ -293,13 +290,12 @@ export interface Setup {
    *  its own page, so a first run's set-up flow never shows that page. */
   times?: true;
   /** "How should it plan your days?" (26 Dec): Just the days (no gym, study or session at a planned time anywhere, and
-   *  no reminder at one) or Days and times. A plan from before it was asked has it worked out once from its week
-   *  (planByOfWeek), so nothing changes for anyone. */
-  planBy?: 'days' | 'times';
-  /** What the person chose for Plan by (the first run's question, or Plan by on Your first week); absent when it was
-   *  worked out from an older plan. Settings' Your week switch changes `planBy` but never this. Reminders are limited
-   *  to the end of the day only while both are 'days' (re-review 6: nothing changes silently for anyone). */
-  planChosen?: 'days' | 'times';
+   *  no reminder at one) or Days and times. Set by the first run's question; Settings' Your week switch changes it. */
+  planBy: 'days' | 'times';
+  /** What the person chose for Plan by (the first run's question, or Plan by on Your first week). Settings' Your week
+   *  switch changes `planBy` but never this. Reminders are limited to the end of the day only while both are 'days'
+   *  (re-review 6: nothing changes silently for anyone). */
+  planChosen: 'days' | 'times';
   /** The study time chosen with Days and times ("HH:MM"): each study day starts then, or after a workout. */
   studyAt?: string;
   /** The split picked with Change on the slim Your week (a ready-made split's key), so it stays the person's pick
@@ -330,8 +326,8 @@ export interface Cfg {
   retired: Record<string, { n: string; u?: 'sec' }>;
   /** Weeks planned as busy (their Mondays): a workout fewer and half the study target. */
   busy: string[];
-  /** Phase K: each area's goal, ongoing or dated (goals.ts Goals, cleaned by cleanGoals). Absent on plans from before
-   *  Phase K until they are moved over once (fromLegacy). Another version is kept as it is and never saved over. */
+  /** Phase K: each area's goal, ongoing or dated (goals.ts Goals, cleaned by cleanGoals). Set-up stores them; absent,
+   *  every area reads as ongoing. Another version is kept as it is and never saved over. */
   goals?: unknown;
   /** Phase K: the coach's store (coach.ts CoachStore): dismissed cards, accepted weights and lighter weeks. */
   coach?: unknown;
@@ -399,7 +395,7 @@ export interface Extra {
   sub?: string;
   /** For study (Phase L5): the study plan it counts for. None: the day's first plan. */
   p?: string;
-  /** Study round two (format 34): what kind of study it was, and its plan's topics, if said (each session there adds
+  /** Study round two: what kind of study it was, and its plan's topics, if said (each session there adds
    *  its own, so a second topic never replaces the first). */
   ty?: StudyType;
   tp?: string[];
@@ -467,7 +463,7 @@ export interface Tick {
   p?: string;
   s?: string;
   e?: string;
-  /** Study round two (format 34): what kind of study it was, and its plan's topics, if said (each session there adds
+  /** Study round two: what kind of study it was, and its plan's topics, if said (each session there adds
    *  its own, so a second topic never replaces the first). */
   ty?: StudyType;
   tp?: string[];
@@ -480,7 +476,7 @@ export interface Run {
   /** Phase L5: the study plan the session is for, and 25/5 mode (only the study parts count). */
   p?: string;
   pom?: 1;
-  /** Study round two (format 34): its preset (15 or 45; absent: 25) and the study parts lengthened by "Add 5 minutes"
+  /** Study round two: its preset (15 or 45; absent: 25) and the study parts lengthened by "Add 5 minutes"
    *  (a part's number once for each 5 minutes). */
   pl?: 15 | 45;
   plus?: number[];
@@ -520,7 +516,7 @@ export interface Day {
   /** "My physio's exercises" (21 Dec): how many goes of each entry were ticked, by entry id (physio.ts PhysioTicks).
    *  Only ever today's; nothing that judges a day reads it. */
   px?: PhysioTicks;
-  /** Study round two (format 34): practice papers done that day (AR 45), a plain log with no verdict. */
+  /** Study round two: practice papers done that day (AR 45), a plain log with no verdict. */
   pp?: Paper[];
 }
 /** A cardio session ticked off (cardio.ts cleans it): the planned session's id (or one for an unplanned session), the
@@ -533,8 +529,7 @@ export interface CardioLog {
   km?: number;
   /** Phase L3: when it was done ("HH:MM", "When did you go?"). Without it the row keeps its planned time. */
   at?: string;
-  /** Cardio extras (23 Dec, running list #30): a ride to work, logged as an easy ride. Rides only; never planned.
-   *  Format 32. */
+  /** Cardio extras (23 Dec, running list #30): a ride to work, logged as an easy ride. Rides only; never planned. */
   work?: true;
 }
 export type Month = Record<string, Day>;

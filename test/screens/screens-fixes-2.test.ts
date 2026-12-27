@@ -12,12 +12,10 @@ import * as dated from '../../src/app/lib/dated.ts';
 import { placeDay } from '../../src/app/lib/planner.ts';
 import { errMsg, setUi } from '../../src/app/lib/ui.ts';
 import * as wk from '../../src/app/lib/workplan.ts';
-import { carrySave } from '../../src/shared/model/carry.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { addD, wkStart } from '../../src/shared/model/dates.ts';
 import { saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import { mergePlan } from '../../src/shared/model/merge.ts';
-import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { patternShift, tidyWork, type WorkHours, type WorkWeek } from '../../src/shared/model/work.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -72,54 +70,6 @@ describe('S1: "changes every week" keeps the week that fills in this one when a 
     expect(work(addD(TODAY, 2))).toMatchObject(LATE);
     expect(work(addD(wkStart(TODAY), 7))).toMatchObject(NINE);
   });
-});
-
-describe('S2: an older app’s save keeps settings.setup.food', () => {
-  const stored = (): Cfg => {
-    useDocs({}, (c) => {
-      c.settings.setup = { todo: [], planner: true, nudge: true, food: 'mfp' } as never;
-      c.settings.track.food = 'off';
-    });
-    return cleanCfg(structuredClone(cfg()));
-  };
-  it('a format 7 save (no setup.food) keeps the stored one', () => {
-    const st = stored();
-    expect((st.settings.setup as { food?: string }).food).toBe('mfp');
-    const old = structuredClone(st);
-    old.settings.setup = { todo: [], planner: true, nudge: true };
-    const back = carrySave('cfg', old, st, 7, TODAY) as Cfg;
-    expect((back.settings.setup as { food?: string }).food).toBe('mfp');
-    expect(back.settings.setup?.planner).toBe(true);
-  });
-  it('a format 8 save is taken as it is (food cleared stays cleared)', () => {
-    const st = stored();
-    const now = structuredClone(st);
-    now.settings.setup = { todo: [], planner: true, nudge: true };
-    const back = carrySave('cfg', now, st, 8, TODAY) as Cfg;
-    expect((back.settings.setup as { food?: string }).food).toBeUndefined();
-  });
-});
-
-describe('S3: older apps keep L3’s real workout times, cardio times and one-day time changes', () => {
-  const stored = {
-    '2026-12-08': {
-      gym: { choice: 'a', done: true, s: '18:20', e: '19:10' },
-      cardio: [{ id: 'c1', act: 'run', at: '07:15', mins: 30 }],
-      at: { g: { s: '11:00', e: '12:00' } },
-    },
-  };
-  for (const fmt of [0, 4, 5, 6, 7]) {
-    it(`a format ${fmt} month save keeps all three`, () => {
-      const inc: Record<string, unknown> = {
-        '2026-12-08':
-          fmt >= 4
-            ? { gym: { choice: 'a', done: true }, cardio: [{ id: 'c1', act: 'run', mins: 30 }] }
-            : { gym: { choice: 'a', done: true } },
-      };
-      const out = carrySave('m-2026-12', inc, stored, fmt, TODAY) as Record<string, Day>;
-      expect(out['2026-12-08']).toEqual(stored['2026-12-08']);
-    });
-  }
 });
 
 describe('S7: sync never saves over a newer version’s work hours', () => {

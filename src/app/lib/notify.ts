@@ -1,7 +1,7 @@
 // Reminder notifications on this phone: one in the morning, one in the evening, and one for each meal chosen, sent by
 // the server at the times chosen. Each phone is set up on its own, and the notification says nothing from the plan
 // (a meal's says only which meal it is).
-import { DISCREET, lsDel, lsGet, lsPut, readJson, REMIND, REMIND_MANY, REMIND_SENT } from './storage.ts';
+import { lsDel, lsGet, lsPut, readJson, REMIND, REMIND_SENT } from './storage.ts';
 import { account, booted } from './sync.ts';
 import { subscribe } from './events.ts';
 import { planSchedule } from './remind.ts';
@@ -213,9 +213,6 @@ async function siteKey(): Promise<string | null | 'error'> {
 
 /** Where reminders stand on this phone. */
 export async function loadReminders(): Promise<ReminderState> {
-  // Discreet and the busy-day note went (17 Dec): what this phone kept for them goes too.
-  lsDel(DISCREET);
-  lsDel(REMIND_MANY);
   const s = support();
   if (s !== 'ok') return { k: s };
   const k = await siteKey();

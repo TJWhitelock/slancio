@@ -132,19 +132,9 @@ test('the tabs are Home, Health, Study and You (13 Dec), with the initial as You
   await goTab(page, 'Study');
   expect(page.url()).toMatch(/#study$/);
   await expect(page.getByRole('region', { name: 'Study timer' })).toBeVisible();
-  await page.goto('/#home');
+  await page.goto('/#today');
   await expect(here(page)).toHaveText('Today');
-  // Phase L1: the old tab addresses open the renamed tabs, and Progress's opens You (a tab now).
-  for (const [h, t] of [
-    ['#gym', 'Exercise'],
-    ['#train', 'Exercise'],
-    ['#food', 'Nutrition'],
-    ['#eat', 'Nutrition'],
-  ] as const) {
-    await page.goto(`/${h}`);
-    await expect(here(page), h).toHaveText(t);
-  }
-  await page.goto('/#progress');
+  await page.goto('/#you');
   await expect(page.getByRole('heading', { name: 'You', level: 1 })).toBeVisible();
   await expect(here(page)).toContainText('You');
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#you');

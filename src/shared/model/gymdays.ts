@@ -15,7 +15,7 @@ import {
 } from './exerciseplan.ts';
 import { buildGoal, type Goal, type GoalGym, goalAct, goalRuns } from './goalplan.ts';
 import { type BuildOpts, buildSplit, legsPositions, type SplitKey, SPLITS } from './splits.ts';
-import { type ExercisePlan, planVersion } from './exercise.ts';
+import type { ExercisePlan } from './exercise.ts';
 import { withHistory } from './history.ts';
 import type { Block, Cfg } from './types.ts';
 
@@ -190,7 +190,6 @@ export function applyGymDays(
   const next = clone(cfg) as Cfg,
     p = clone(plan);
   if (p.split) p.split.weekdays = [...weekdays];
-  p.v = planVersion(p);
   next.exercise = p;
   next.schedule = schedule === cfg.schedule ? next.schedule : clone(schedule);
   return { ok: true, cfg: withHistory(cfg, next, today) };

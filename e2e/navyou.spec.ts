@@ -205,11 +205,10 @@ test('You is a tab: Progress | History, its rows, addresses, Back and Forward, a
   await expect(page.locator('#app.v-you')).toBeVisible();
   await expect(bar(page).getByRole('button', { name: 'Settings' })).toBeFocused();
 
-  // Every old address still opens You.
+  // Each of You's addresses opens it on its view.
   for (const [old, now, seg] of [
-    ['#progress', '#you', 'Progress'],
-    ['#more/you', '#you', 'Progress'],
-    ['#you/activity', '#you/history', 'History'],
+    ['#you', '#you', 'Progress'],
+    ['#you/history', '#you/history', 'History'],
   ] as const) {
     await page.goto(`/${old}`);
     await expect(page.locator('#app.v-you'), old).toBeVisible();
@@ -218,11 +217,11 @@ test('You is a tab: Progress | History, its rows, addresses, Back and Forward, a
   }
   // A You page opened from a link goes up to the You tab. (A second "up" within 400ms is taken for a double tap.)
   await page.waitForTimeout(450);
-  await page.goto('/#progress/trends');
+  await page.goto('/#you/trends');
   await expect(h1(page, 'Trends')).toBeVisible();
   await page.getByRole('button', { name: 'Back to You' }).click();
   await expect(page.locator('#app.v-you')).toBeVisible();
-  // On the view last open in this visit (History, from #you/activity above).
+  // On the view last open in this visit (History, from #you/history above).
   await expect.poll(() => hash(page)).toBe('#you/history');
   await expect(page.getByRole('tab', { name: 'History' })).toHaveAttribute('aria-selected', 'true');
   // So does the Settings hub opened from a link.

@@ -1,7 +1,6 @@
-// Phase K's cards: the one-off note for a plan from before goals ("Keep my end date"), the card at the end of a dated
-// goal ("Block finished, nice work"), and the coach's suggestions on Train. Each only suggests: nothing changes until
-// a button is tapped, and every change has Undo. The note and the end card show on Today on one day only, then only in
-// their own tab, so they never nag.
+// Phase K's cards: the card at the end of a dated goal ("Block finished, nice work"), and the coach's suggestions on
+// Train. Each only suggests: nothing changes until a button is tapped, and every change has Undo. The end card shows
+// on Today on one day only, then only in its own tab, so it never nags.
 import { examStillOn } from '../lib/studyview.ts';
 import { inDist } from '../lib/units.ts';
 import { type ReactNode, useEffect, useRef } from 'react';
@@ -9,59 +8,25 @@ import { today } from '../../shared/model/dates.ts';
 import * as A from '../lib/actions.ts';
 import { markShownToday } from '../lib/changes/goals.ts';
 import { coachCards, goalsState } from '../lib/coaching.ts';
-import { finishCard, oldPlanNote, type Area, type Where } from '../lib/goals.ts';
+import { finishCard, type Area, type Where } from '../lib/goals.ts';
 import { go, isOpen, openSheet, toggleOpen, ui } from '../lib/ui.ts';
 import { cardioCardsNow } from '../lib/exercise.ts';
 import type { Card } from '../lib/coach.ts';
-
-/** "Your plan now carries on with no end date. Keep your old end date, Sunday 16 May?" On today only. */
-export function OldPlanNote({ where }: { where: 'today' | 'train' }): ReactNode {
-  const t = today(),
-    st = goalsState(t),
-    // On Exercise only once Today no longer shows it: on its day on Today it would read as a duplicate (L1 r1a #10).
-    n =
-      st.readOnly || ui.date !== t || (where === 'train' && oldPlanNote(st.goals, t, 'today'))
-        ? null
-        : oldPlanNote(st.goals, t, where),
-    onToday = !!n && where === 'today';
-  // Shown on Today: after today it shows only in Train. Again once the goals are stored (st.stored): nothing is stored
-  // before the account is confirmed (r1b #1).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: st.stored re-runs it once the goals are stored
-  useEffect(() => {
-    if (onToday) markShownToday('note');
-  }, [onToday, st.stored]);
-  if (!n) return null;
-  return (
-    <section className="callout goalnote" aria-label="Your plan's end date">
-      <p className="m0">{n.text}</p>
-      <div className="btns">
-        <button type="button" className="btn sm" onClick={A.keepEndDate}>
-          {n.keep}
-        </button>
-        <button type="button" className="btn tonal sm" onClick={A.noEndDate}>
-          {n.no}
-        </button>
-      </div>
-    </section>
-  );
-}
 
 /** The end of a dated goal: "Block finished, nice work" (an exam: "How did it go?", after its quiet days), with what
  *  next. On today only. */
 export function FinishCard({ area, where }: { area: Area; where: Where }): ReactNode {
   const t = today(),
-    st = goalsState(t),
+    st = goalsState(),
     // An exam still ahead or in its quiet days keeps the study card back (ranked list 11, review).
     fc =
       st.readOnly || ui.date !== t || (area === 'study' && examStillOn(t))
         ? null
         : finishCard(st.goals, area, t, where),
     onToday = !!fc && where === 'today';
-  // Again once the goals are stored: nothing is stored before the account is confirmed (r1b #1).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: st.stored re-runs it once the goals are stored
   useEffect(() => {
     if (onToday) markShownToday(area);
-  }, [onToday, area, st.stored]);
+  }, [onToday, area]);
   if (!fc) return null;
   const h = `fin-${area}`,
     // Two goals can finish on the same day: each card's buttons say which (r1a #12).

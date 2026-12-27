@@ -433,19 +433,16 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   await expect(here(page)).toHaveText('Exercise');
   await expect(app.getByRole('button', { name: /^Your programme/ })).toBeFocused();
   // Settings → Workouts no longer sends people off to pick one.
-  await page.goto('/#more/workouts');
+  await page.goto('/#exercise/workouts');
   await expect(title(page, 'Workouts')).toBeVisible();
   await expect(app.getByRole('button', { name: 'Pick a programme' })).toHaveCount(0);
   await expect(app.getByRole('radiogroup', { name: 'Workout' })).toBeVisible();
   await page.keyboard.press('Escape');
 
-  // Nutrition: Meal ideas' and the shopping list's addresses open Recipes (the cookbook, 22 Dec; its book icon shows
-  // once an import is live, e2e/recipes.spec.ts).
+  // Nutrition: Recipes at its address (the cookbook, 22 Dec; its book icon shows once an import is live,
+  // e2e/recipes.spec.ts).
   await goTab(page, 'Nutrition');
-  await page.goto('/#diet/ideas');
-  await expect(title(page, 'Recipes')).toBeVisible();
-  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#diet/recipes');
-  await page.goto('/#diet/shopping');
+  await page.goto('/#diet/recipes');
   await expect(title(page, 'Recipes')).toBeVisible();
   // A reload stays, and Back with nothing behind goes up to Nutrition.
   await page.reload();
@@ -478,28 +475,19 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   await expect(page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ })).toBeVisible();
   await expect(here(page)).toHaveText('Today');
   await expect(page.locator('.daynav .dayb[aria-current="true"]')).toBeFocused();
-  // Its own address too, and the old one.
+  // Its own address too.
   await page.goto('/#you/week');
   await expect(app.locator('table.weekgrid')).toBeVisible();
-  await page.goto('/#progress/week');
-  await expect(title(page, 'Week review')).toBeVisible();
-  await expect.poll(() => page.evaluate(() => location.hash)).toBe('#you/week');
 });
 
-test('old addresses and page keys still open the pages, in their new homes', async ({ browser, baseURL }) => {
+test('page keys open the pages, in their homes', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'oldroutes@example.com');
   for (const [old, now, name, back] of [
-    ['#more/programme', '#exercise/programme', 'Your programme', 'Exercise'],
-    // Meal ideas and the shopping list: Recipes since the cookbook (22 Dec).
-    ['#more/mealplan', '#diet/recipes', 'Recipes', 'Nutrition'],
-    ['#more/shopping', '#diet/recipes', 'Recipes', 'Nutrition'],
-    // The Meals editor and Meal preferences: Settings › Nutrition since their pages went (food rework PR 4).
-    ['#more/meals', '#more/nutrition', 'Nutrition', 'Settings'],
-    ['#more/mealprefs', '#more/nutrition', 'Nutrition', 'Settings'],
-    ['#gym/programme', '#exercise/programme', 'Your programme', 'Exercise'],
-    ['#food/shopping', '#diet/recipes', 'Recipes', 'Nutrition'],
-    ['#more/look', '#more/habits', 'Habits', 'Settings'],
+    ['#exercise/programme', '#exercise/programme', 'Your programme', 'Exercise'],
+    ['#diet/recipes', '#diet/recipes', 'Recipes', 'Nutrition'],
+    ['#more/nutrition', '#more/nutrition', 'Nutrition', 'Settings'],
+    ['#more/habits', '#more/habits', 'Habits', 'Settings'],
     ['#more/data', '#more/data', 'Export and delete', 'Settings'],
   ] as const) {
     await page.goto(`/${old}`);
@@ -512,8 +500,8 @@ test('old addresses and page keys still open the pages, in their new homes', asy
       await expect(here(page), old).toHaveText(back);
     }
   }
-  // The old links to Log body open the Body log page, on You since Phase L1 (F review r1a #3).
-  for (const h of ['#body', '#progress/body']) {
+  // Body log, on You since Phase L1 (F review r1a #3).
+  for (const h of ['#you/body']) {
     await page.goto(`/${h}`);
     await expect(title(page, 'Body log')).toBeVisible();
     await expect.poll(() => page.evaluate(() => location.hash)).toBe('#you/body');
@@ -538,7 +526,7 @@ test('You has Week review and Trends; body logging is a + on the weight chart an
   await app.getByRole('button', { name: 'Back to You' }).click();
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#you');
   await expect(here(page)).toContainText('You');
-  await page.goto('/#progress/trends');
+  await page.goto('/#you/trends');
   await expect(title(page, 'Trends')).toBeVisible();
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#you/trends');
   await page.keyboard.press('Escape');

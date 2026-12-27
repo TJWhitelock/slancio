@@ -42,7 +42,6 @@ import {
   type FoodTag,
   fitsDiet,
   ING_TAGS,
-  legacyDiet,
   mealTags,
   nameTags,
   ownTags,
@@ -107,12 +106,6 @@ describe('diet types and their exclusion tags (research §4.1)', () => {
     expect(whyNot('pescatarian', ['dairy', 'poultry'])).toBe('Has poultry');
     expect(whyNot('any', ['meat'])).toBeNull();
     expect(cleanDiet('carnivore')).toBeNull();
-    expect([legacyDiet('vegan'), legacyDiet('any'), legacyDiet('pescatarian'), legacyDiet(undefined)]).toEqual([
-      'vegan',
-      'vegetarian',
-      'vegetarian',
-      'vegetarian',
-    ]);
   });
   it('tag every built-in idea from its ingredients, agreeing with what the meal is and its allergens', () => {
     for (const m of IDEA_LIBRARY) {
@@ -171,26 +164,14 @@ describe('diet types and their exclusion tags (research §4.1)', () => {
 });
 
 describe('the diet type is stored, checked and moved over (validate.ts)', () => {
-  it('a plan from before diet types is Vegetarian, or Vegan where that was the answer; the answers follow it', () => {
-    for (const [answer, diet] of [
-      ['any', 'vegetarian'],
-      ['pescatarian', 'vegetarian'],
-      ['vegetarian', 'vegetarian'],
-      ['vegan', 'vegan'],
-    ] as const) {
-      const c = cleanCfg(oldPlan(answer));
-      expect([c.settings.diet, c.settings.mealPrefs.diet]).toEqual([diet, diet]);
-      expect(dietNow(c)).toBe(diet);
-      // Saved once, it loads the same.
-      expect(cleanCfg(JSON.parse(JSON.stringify(c)))).toEqual(c);
-    }
+  it('the diet type is kept as chosen, Vegetarian when it can’t be read; the answers follow it', () => {
     const chosen = cleanCfg({ ...defaultCfg(), settings: { ...defaultCfg().settings, diet: 'pescatarian' } });
     expect([chosen.settings.diet, chosen.settings.mealPrefs.diet]).toEqual(['pescatarian', 'pescatarian']);
+    expect(dietNow(chosen)).toBe('pescatarian');
+    expect(cleanCfg(JSON.parse(JSON.stringify(chosen)))).toEqual(chosen);
     expect(cleanCfg({ ...defaultCfg(), settings: { ...defaultCfg().settings, diet: 'keto' } }).settings.diet).toBe(
       'vegetarian',
     );
-    // A plan held in memory that was never cleaned reads the way an old plan would.
-    expect(dietNow(oldPlan('vegan') as unknown as Cfg)).toBe('vegan');
   });
   it('keeps the meal times part and a meal’s tick time, dropping junk', () => {
     const c = cleanCfg({
@@ -200,10 +181,10 @@ describe('the diet type is stored, checked and moved over (validate.ts)', () => 
         mealTimes: { v: 1, remind: { lunch: '12:30', dinner: '25:00', junk: '10:00' }, rough: { breakfast: '7:00' } },
       },
     });
-    expect(c.settings.mealTimes).toEqual({ v: 1, remind: { lunch: '12:30' }, rough: {} });
+    expect(c.settings.mealTimes).toEqual({ v: 1, remind: { lunch: '12:30' } });
     // Always there once this version has saved the plan (none set: empty), so a save without it is an older app's.
-    expect(cleanCfg(defaultCfg()).settings.mealTimes).toEqual({ v: 1, remind: {}, rough: {} });
-    expect(cleanCfg(oldPlan()).settings.mealTimes).toEqual({ v: 1, remind: {}, rough: {} });
+    expect(cleanCfg(defaultCfg()).settings.mealTimes).toEqual({ v: 1, remind: {} });
+    expect(cleanCfg(oldPlan()).settings.mealTimes).toEqual({ v: 1, remind: {} });
     expect(cleanMealTimes({ v: 2, x: 1 })).toEqual({ v: 2, x: 1 });
     expect(cleanMealTimes({ v: 2, x: 'y'.repeat(5000) })).toBeUndefined();
     expect(cleanMealTimes('nope')).toBeUndefined();

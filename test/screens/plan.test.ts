@@ -36,7 +36,7 @@ describe('plan logic', () => {
     setup({}, (c) => {
       c.goals = {
         v: 1,
-        training: { kind: 'dated', start: START, end: '2027-05-16', phases: standardPhases(26) },
+        training: { kind: 'dated', start: START, end: '2027-05-16', set: START, phases: standardPhases(26) },
         study: { kind: 'ongoing' },
         eating: { kind: 'ongoing' },
       };

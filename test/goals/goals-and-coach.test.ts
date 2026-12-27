@@ -1,5 +1,4 @@
-// Phase K integration: what the app keeps (validate.ts, shared with the Worker), the one-off move to goals, the plan
-// readers that now read the goals (phases, the overline), target() no longer raising weights by itself, the coach's
+// Phase K integration: what the app keeps (validate.ts, shared with the Worker), the plan readers that now read the goals (phases, the overline), target() no longer raising weights by itself, the coach's
 // cards accepted through Phase I's history with Undo, and goal changes that never change a past day.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -7,10 +6,6 @@ import {
   changeGoals,
   dismissCard,
   followExam,
-  keepEndDate,
-  markShownToday,
-  migrateGoals,
-  noThanks,
   READ_ONLY,
   restoreDated,
   setOngoing,
@@ -18,13 +13,13 @@ import {
   setTrainingWeeks,
   applySplit,
 } from '../../src/app/lib/changes/goals.ts';
-import { coachCards, coachStore, goalLabel, goals, goalsState, phaseOn } from '../../src/app/lib/coaching.ts';
+import { coachCards, coachStore, goalLabel, goals, goalsState } from '../../src/app/lib/coaching.ts';
 import { cfg, putPlan } from '../../src/app/lib/docs.ts';
 import { exFor, setVals, target } from '../../src/app/lib/plan.ts';
-import { oldPlanNote, standardPhases, trainingPhase, type Goals } from '../../src/app/lib/goals.ts';
+import { standardPhases, trainingPhase, type Goals } from '../../src/app/lib/goals.ts';
 import { emptyStore } from '../../src/app/lib/coach.ts';
 import { mergePlan } from '../../src/shared/model/merge.ts';
-import { addD, clone } from '../../src/shared/model/dates.ts';
+import { addD, clone, wkStart } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanCfg, cleanDoc } from '../../src/shared/model/validate.ts';
 import type { Day, SetLog } from '../../src/shared/model/types.ts';
@@ -50,13 +45,18 @@ const ongoing = (): Goals => ({
 describe('what the app keeps when a plan loads (validate.ts, shared with the Worker)', () => {
   it('keeps the goals, the coach’s store and the trainer’s answers, cleaned', () => {
     const c = defaultCfg();
-    c.goals = { v: 1, training: { kind: 'dated', start: MON, end: addD(MON, 55), junk: 1 }, study: 'x', eating: {} };
+    c.goals = {
+      v: 1,
+      training: { kind: 'dated', start: MON, end: addD(MON, 55), set: MON, junk: 1 },
+      study: 'x',
+      eating: {},
+    };
     c.coach = { v: 1, dismissed: { lighter: 'a', __proto__x: 'b' }, next: { squat: { w: 60, on: MON } }, lighter: [] };
     c.trainer = { days: 9, length: 60, level: 'new', aim: 'muscle', place: 'home', avoid: ['Lunge'] };
     const out = cleanCfg(JSON.parse(JSON.stringify(c)));
     expect(out.goals).toEqual({
       v: 1,
-      training: { kind: 'dated', start: MON, end: addD(MON, 55) },
+      training: { kind: 'dated', start: MON, end: addD(MON, 55), set: MON },
       study: { kind: 'ongoing' },
       eating: { kind: 'ongoing' },
     });
@@ -82,41 +82,14 @@ describe('what the app keeps when a plan loads (validate.ts, shared with the Wor
   });
 });
 
-describe('the move to goals runs once', () => {
-  it('stores the old plan’s goals with today as the move, seeds the coach, and never runs again', () => {
-    useDocs();
-    expect(cfg().goals).toBeUndefined();
-    expect(migrateGoals()).toBe(true);
-    const g = cfg().goals as Goals;
-    expect(g.migrated).toBe(TODAY);
-    expect(g.training).toEqual({ kind: 'ongoing' });
-    expect(g.legacy).toEqual({ start: MON, weeks: 26 });
-    expect(g.oldPlan).toEqual({ start: MON, weeks: 26 });
-    // 26 weeks: the first lighter week is week 9, not yet reached, so nothing to seed.
-    expect(coachStore()).toEqual(emptyStore());
-    const stored = JSON.stringify(cfg());
-    vi.setSystemTime(new Date(`${addD(TODAY, 30)}T10:00:00`));
-    expect(migrateGoals()).toBe(false);
-    expect(JSON.stringify(cfg())).toBe(stored);
-  });
+describe('goals saved by another version', () => {
   it('leaves another version of the goals alone and refuses to change them', () => {
     useDocs({}, (c) => {
       c.goals = { v: 2, x: 1 };
     });
-    expect(migrateGoals()).toBe(false);
     expect(goalsState().readOnly).toBe(true);
     expect(setTrainingWeeks(12)).toEqual({ ok: false, problem: READ_ONLY });
     expect(cfg().goals).toEqual({ v: 2, x: 1 });
-  });
-  it('past days keep the old plan’s phases after the move; today on is ongoing', () => {
-    useDocs({}, (c) => {
-      c.settings.weeks = 8; // lighter week 4: the week of MON + 21
-    });
-    migrateGoals();
-    const wk4 = addD(MON, 21);
-    expect(phaseOn(addD(wk4, 1)).light).toBe(true);
-    expect(phaseOn(TODAY).light).toBeUndefined();
-    expect(phaseOn(addD(TODAY, 7)).name).toBe('');
   });
 });
 
@@ -267,16 +240,15 @@ describe('goal changes never change a past day', () => {
         sets ? exFor('lowerA', d).map((e) => e.sets) : null,
       ]),
     );
-  it('switching between ongoing and dated and back, the old plan’s note, the trainer and the exam', () => {
+  it('switching between ongoing and dated and back, the trainer and the exam', () => {
     useDocs({}, (c) => {
-      c.settings.weeks = 8;
+      c.goals = {
+        ...ongoing(),
+        training: { kind: 'dated', start: MON, end: addD(MON, 7 * 8 - 1), phases: standardPhases(8), set: MON },
+      };
     });
-    migrateGoals();
     const was = past();
-    expect(oldPlanNote(goals(), TODAY, 'today')?.keep).toBe('Keep my end date');
-    expect(keepEndDate().ok).toBe(true);
     expect(goalLabel('today', TODAY)).toBe('Week 4 of 8');
-    expect(past()).toBe(was);
     expect(setOngoing('training').ok).toBe(true);
     expect(goalLabel('today', TODAY)).toBeNull();
     expect(restoreDated('training').ok).toBe(true);
@@ -294,18 +266,6 @@ describe('goal changes never change a past day', () => {
     expect(goalLabel('today', TODAY)).toBe('Week 1 of 12');
     expect(past(false)).toBe(noSets);
   });
-  it('No thanks keeps training ongoing and the note goes; marking it shown keeps it in Train only', () => {
-    useDocs();
-    migrateGoals();
-    markShownToday('note');
-    expect(oldPlanNote(goals(), TODAY, 'today')).not.toBeNull();
-    vi.setSystemTime(new Date(`${addD(TODAY, 1)}T10:00:00`));
-    expect(oldPlanNote(goals(), addD(TODAY, 1), 'today')).toBeNull();
-    expect(oldPlanNote(goals(), addD(TODAY, 1), 'train')).not.toBeNull();
-    expect(noThanks().ok).toBe(true);
-    expect(oldPlanNote(goals(), addD(TODAY, 1), 'train')).toBeNull();
-    expect(goals().training).toEqual({ kind: 'ongoing' });
-  });
   it('a change refused by goals.ts stores nothing', () => {
     useDocs({}, (c) => {
       c.goals = ongoing();
@@ -317,17 +277,31 @@ describe('goal changes never change a past day', () => {
 });
 
 describe('goals belong to this account’s days: sync keeps them', () => {
-  it('sync: an older copy from before goals takes the other device’s goals, never moving over again', () => {
-    useDocs();
-    migrateGoals();
+  it('sync: with goals on both, this phone’s choice applies from today (K-int r1b #2)', () => {
+    useDocs({}, (c) => {
+      c.goals = ongoing();
+    });
+    expect(setTrainingWeeks(12).ok).toBe(true);
     const theirs = clone(cfg()),
-      mine = defaultCfg();
-    const out = mergePlan(mine, theirs, addD(TODAY, 3));
+      own = { ...defaultCfg(), goals: ongoing() };
+    const out = mergePlan(own, theirs, TODAY).goals as Goals;
+    // This phone's ongoing training from today; the other device's block, set today, covered no day before it.
+    expect(out.training).toMatchObject({ kind: 'ongoing', was: { start: wkStart(TODAY) } });
+  });
+  it('sync: a phone whose plan was reset (no goals) takes the other phone’s dated goal, never drops it', () => {
+    // Phone B sets a 12-week block; phone A's plan was reset in Settings (cleanCfg(defaultCfg()): no goals) and then
+    // changed offline, so its save is refused and merged with B's.
+    useDocs({}, (c) => {
+      c.goals = ongoing();
+    });
+    expect(setTrainingWeeks(12).ok).toBe(true);
+    const theirs = clone(cfg()),
+      reset = cleanCfg(defaultCfg());
+    reset.settings.kcal = 1900;
+    expect(reset.goals).toBeUndefined();
+    const out = mergePlan(reset, theirs, TODAY);
     expect(out.goals).toEqual(theirs.goals);
-    // With goals on both, this phone's choice applies from today, and the other device's move to goals (with its old
-    // plan) stays the truth for the days before it (K-int r1b #2). A copy with no note has answered it.
-    const own = { ...defaultCfg(), goals: ongoing() };
-    const g = theirs.goals as Goals;
-    expect(mergePlan(own, theirs, TODAY).goals).toEqual({ ...ongoing(), migrated: g.migrated, legacy: g.legacy });
+    expect((out.goals as Goals).training.kind).toBe('dated');
+    expect(out.settings.kcal).toBe(1900);
   });
 });

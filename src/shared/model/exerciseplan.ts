@@ -17,14 +17,7 @@ import {
   thawSession,
   weekPlan,
 } from './cardio.ts';
-import {
-  cleanPart,
-  easierGymWeek,
-  type ExercisePlan,
-  loadExercise,
-  planVersion,
-  type SplitChoice,
-} from './exercise.ts';
+import { cleanPart, easierGymWeek, type ExercisePlan, loadExercise, type SplitChoice } from './exercise.ts';
 import { type Judge, ledgerExercise, versionOn, withHistory } from './history.ts';
 import { check, cleanOwn, type OwnSplit, toWorkouts } from './ownsplit.ts';
 import type { Equip, HomeKit, Level, Place } from './library.ts';
@@ -72,7 +65,6 @@ function store(cfg: Cfg, today: string, edit: (p: ExercisePlan, next: Cfg) => st
     p: ExercisePlan = plan ? clone(plan) : { v: 1 };
   const problem = edit(p, next);
   if (problem) return { ok: false, problem };
-  p.v = planVersion(p);
   next.exercise = p;
   return { ok: true, cfg: withHistory(cfg, next, today) };
 }

@@ -24,6 +24,7 @@ const run = (o: Partial<FirstRun> = {}): FirstRun => ({
   sex: 'female',
   born: '1996-03',
   areas: ALL,
+  planBy: 'days',
   pic: null,
   ...o,
 });
@@ -779,32 +780,26 @@ describe('Plan by kept with the plan (review S4, S5)', () => {
     expect(gymT()).toEqual(['18:00']);
     expect(w().length).toBeGreaterThan(0);
   });
-  it('an existing plan (no Plan by kept): Days and times when its week has a timed workout or study, else Just the days', async () => {
-    const { planByOf, timesMode } = await import('../../src/app/lib/areas.ts'),
-      { cleanCfg } = await import('../../src/shared/model/validate.ts');
+  it('Plan by and what was chosen are always kept with the plan: read as stored, whatever the week', async () => {
+    const { planByOf, timesMode, endOfDayOnly } = await import('../../src/app/lib/areas.ts'),
+      { cleanSetup } = await import('../../src/shared/model/validate.ts');
+    // Missing or junk: Days and times, chosen (as a new plan has it before the first run asks).
+    for (const v of [undefined, {}, { planBy: 'weeks', planChosen: true }, { planBy: null }])
+      expect(cleanSetup(v), JSON.stringify(v)).toMatchObject({ planBy: 'times', planChosen: 'times' });
+    expect(cleanSetup({ planBy: 'days', planChosen: 'days' })).toMatchObject({ planBy: 'days', planChosen: 'days' });
+    expect(cleanSetup({ planBy: 'days', planChosen: 'times' })).toMatchObject({ planBy: 'days', planChosen: 'times' });
     loadDocs();
     const c = cfg();
-    // Your week off, a timed workout: Days and times, so its reminders carry on.
-    c.settings.setup = { todo: [], planner: false, nudge: true };
+    // A timed workout on the week doesn't make it Days and times: it is what it says.
+    c.settings.setup = { todo: [], planner: false, nudge: true, planBy: 'days', planChosen: 'days' };
     c.schedule = { ...c.schedule, 1: [{ id: 'g1', s: '18:00', e: '19:00', label: 'Gym session', kind: 'gym' }] };
-    expect(planByOf()).toBe('times');
-    expect(timesMode()).toBe(true);
-    expect(cleanCfg(structuredClone(c)).settings.setup?.planBy).toBe('times');
-    // Untimed workouts and study only: Just the days.
-    c.schedule = Object.fromEntries(
-      Object.entries(c.schedule).map(([k, day]) => [
-        k,
-        day.map((b) => (b.kind === 'gym' || b.kind === 'study' ? { ...b, s: '', e: '', m: 60 } : b)),
-      ]),
-    );
     expect(planByOf()).toBe('days');
-    expect(cleanCfg(structuredClone(c)).settings.setup?.planBy).toBe('days');
-    // Your week on: Days and times, as it showed before.
-    c.settings.setup = { todo: [], planner: true, nudge: true };
-    expect(planByOf()).toBe('times');
-    // Once kept, it is what it says, whatever the week.
-    c.settings.setup = { todo: [], planner: true, nudge: true, planBy: 'days' };
+    expect(timesMode()).toBe(false);
+    expect(endOfDayOnly()).toBe(true);
+    // Days and times chosen, then Your week switched off in Settings: by days, every reminder kept.
+    c.settings.setup = { todo: [], planner: false, nudge: true, planBy: 'days', planChosen: 'times' };
     expect(planByOf()).toBe('days');
+    expect(endOfDayOnly()).toBe(false);
   });
 });
 
@@ -1268,99 +1263,6 @@ describe('Just the days: only the end-of-day reminder (owner, 26 Dec 20:59)', ()
     expect(planSchedule('2026-12-28').some(([at, k]) => k === 'o' && at === '2026-12-28')).toBe(false);
     expect(await sentOn()).toEqual(expect.arrayContaining(['m', 'e']));
   });
-  it('a plan from before the question with Your week off (worked out as days) keeps every reminder, here and as sent (re-review 5 M1)', async () => {
-    loadDocs();
-    const c = cfg(),
-      { cleanCfg } = await import('../../src/shared/model/validate.ts'),
-      { planByOf } = await import('../../src/app/lib/areas.ts');
-    c.settings.setup = { todo: [], planner: false, nudge: true };
-    c.schedule = Object.fromEntries(
-      Object.entries(c.schedule).map(([k, day]) => [
-        k,
-        day.map((b) => (b.kind === 'gym' || b.kind === 'study' ? { ...b, s: '', e: '', m: 60 } : b)),
-      ]),
-    );
-    c.habits = [{ k: 'water', label: 'Water', kind: 'count', goal: 8 } as never, ...c.habits];
-    c.settings.track = { ...c.settings.track, habits: true };
-    // The update: cleaned once, Plan by worked out and stored, as not chosen.
-    const after = cleanCfg(structuredClone(c));
-    expect(after.settings.setup?.planBy).toBe('days');
-    expect(after.settings.setup?.planChosen).toBeUndefined();
-    c.settings.setup = after.settings.setup;
-    expect(planByOf()).toBe('days');
-    // What is sent: no day closed to morning and meal reminders, habits as before, no end-of-day flag.
-    const sched = planSchedule('2026-12-28');
-    expect(sched.some(([at, k]) => k === 'o' && at === '2026-12-28')).toBe(false);
-    expect(sched.some(([, k]) => k === 'h')).toBe(true);
-    const { scheduleBody } = await import('../../src/app/lib/notify.ts');
-    expect('endOnly' in scheduleBody()).toBe(false);
-    // Notification settings: every row as before, and no "With Just the days" line.
-    const { createElement } = await import('react'),
-      { renderToStaticMarkup } = await import('react-dom/server'),
-      { Notify } = (await import(
-        /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/settings/notify.tsx', import.meta.url))
-      )) as { Notify: FunctionComponent },
-      { REMIND } = await import('../../src/app/lib/storage.ts');
-    localStorage.setItem(
-      REMIND,
-      JSON.stringify({
-        account: '',
-        endpoint: 'https://push.example/e1',
-        morning: '07:30',
-        meals: { breakfast: '08:00' },
-        habits: { water: '20:00' },
-        evening: '21:00',
-        paused: false,
-      }),
-    );
-    const words = text(renderToStaticMarkup(createElement(Notify)));
-    for (const w of ['Today’s plan', 'Breakfast', 'Water', 'Anything left to tick']) expect(words, w).toContain(w);
-    expect(words).not.toContain('With Just the days');
-    // Planned times stay hidden for it, as it had no timed workout or study to show.
-    expect(
-      Object.values(cfg().schedule)
-        .flat()
-        .some((b) => (b.kind === 'gym' || b.kind === 'study') && !!b.s),
-    ).toBe(false);
-    // Your week switched on and off again in Settings is not choosing a reminder rule: as before.
-    const A = await import('../../src/app/lib/actions.ts');
-    A.setArea('planner', true);
-    A.setArea('planner', false);
-    expect(setupOf().planChosen).toBeUndefined();
-    expect('endOnly' in scheduleBody()).toBe(false);
-    // Choosing Just the days on Plan by (Your first week): now only the end of day.
-    F.setPlanBy('days');
-    expect(setupOf().planChosen).toBe('days');
-    expect(scheduleBody().endOnly).toBe(true);
-  });
-  it('an older plan with Your week off and a set session at a time is worked out as Days and times (re-review 6 S1)', async () => {
-    loadDocs();
-    const c = cfg(),
-      { cleanCfg } = await import('../../src/shared/model/validate.ts'),
-      { planByOf } = await import('../../src/app/lib/areas.ts'),
-      { defaultCardio } = await import('../../src/shared/model/cardio.ts'),
-      { saveCardio } = await import('../../src/shared/model/exerciseplan.ts');
-    c.settings.setup = { todo: [], planner: false, nudge: true };
-    c.schedule = Object.fromEntries(
-      Object.entries(c.schedule).map(([k, day]) => [
-        k,
-        day.map((b) => (b.kind === 'gym' || b.kind === 'study' ? { ...b, s: '', e: '', m: 60 } : b)),
-      ]),
-    );
-    expect(planByOf()).toBe('days');
-    for (const session of [
-      { fixed: [{ id: 'c1', day: 6, act: 'cycle' as const, type: 'tempo' as const, at: '10:00', mins: 60 }] },
-      {
-        extra: [{ id: 'e1', act: 'other' as const, name: 'Football', type: 'tempo' as const, days: [2], at: '19:00' }],
-      },
-    ]) {
-      const r = saveCardio(c, { ...defaultCardio('2026-12-21'), own: true, perWeek: 1, ...session }, '2026-12-21');
-      if (!r.ok) throw new Error(r.problem);
-      c.exercise = r.cfg.exercise;
-      expect(planByOf(), JSON.stringify(session)).toBe('times');
-      expect(cleanCfg(structuredClone(c)).settings.setup?.planBy).toBe('times');
-    }
-  });
   it('only a chosen Just the days limits reminders: chose Days and times, then Your week off in Settings, keeps them all (re-review 6 S2)', async () => {
     const A = await import('../../src/app/lib/actions.ts'),
       { scheduleBody } = await import('../../src/app/lib/notify.ts'),
@@ -1384,11 +1286,9 @@ describe('Just the days: only the end-of-day reminder (owner, 26 Dec 20:59)', ()
     // Plan by on Your first week sets the choice both ways.
     F.setPlanBy('times');
     expect(setupOf().planChosen).toBe('times');
-    // A plan saved with the earlier "chosen" marker reads it as the mode it had then; anything else goes.
-    expect(cleanSetup({ todo: [], planBy: 'days', planChosen: true }).planChosen).toBe('days');
-    expect(cleanSetup({ todo: [], planBy: 'times', planChosen: true }).planChosen).toBe('times');
-    expect(cleanSetup({ todo: [], planChosen: true }).planChosen).toBeUndefined();
-    expect(cleanSetup({ todo: [], planBy: 'days', planChosen: 'maybe' }).planChosen).toBeUndefined();
+    // Anything but Just the days reads as Days and times chosen.
+    expect(cleanSetup({ todo: [], planBy: 'days', planChosen: true }).planChosen).toBe('times');
+    expect(cleanSetup({ todo: [], planBy: 'days', planChosen: 'maybe' }).planChosen).toBe('times');
   });
   it('saving reminders with a chosen Just the days sends the schedule at once, whatever is chosen (re-review 5)', async () => {
     const { NONE, scheduleNeeded } = await import('../../src/app/lib/notify.ts'),
@@ -1467,49 +1367,6 @@ describe('Just the days: only the end-of-day reminder (owner, 26 Dec 20:59)', ()
     expect(days).toContain('Feed');
     F.setPlanBy('times');
     expect(words()).toContain('Today’s plan');
-  });
-});
-
-describe('an older app’s save (format 36, re-review S1)', () => {
-  it('keeps Just the days, the study time, Days and times’ marker and the split picked', async () => {
-    const carry = await import('../../src/shared/model/carry.ts'),
-      { cleanCfg } = await import('../../src/shared/model/validate.ts');
-    expect(carry.FMT).toBe(carry.FMT_PLANBY);
-    expect(carry.unknownTo('cfg', 35)).toEqual(['setup.plan']);
-    expect(carry.unknownTo('cfg', carry.FMT)).toEqual([]);
-    loadDocs();
-    const stored = structuredClone(cfg());
-    stored.settings.setup = {
-      todo: [],
-      planner: false,
-      nudge: true,
-      planBy: 'days',
-      planChosen: 'days',
-      studyAt: '18:30',
-      splitPick: 'ppl3',
-    };
-    // Timed workouts kept on the week (Days and times would be worked out from them).
-    stored.schedule = {
-      ...stored.schedule,
-      1: [{ id: 'g1', s: '18:00', e: '19:00', label: 'Gym session', kind: 'gym' }],
-    };
-    // An older app knows none of the four: its cleaning took them out.
-    const older = structuredClone(stored);
-    older.settings.setup = { todo: [], planner: false, nudge: true };
-    const back = cleanCfg(carry.carryForward('cfg', older, stored, carry.unknownTo('cfg', 35)) as never);
-    expect(back.settings.setup).toEqual(stored.settings.setup);
-    // Days and times' marker too.
-    stored.settings.setup = { todo: [], planner: true, nudge: true, planBy: 'times', times: true };
-    older.settings.setup = { todo: [], planner: true, nudge: true };
-    expect(
-      cleanCfg(carry.carryForward('cfg', older, stored, carry.unknownTo('cfg', 35)) as never).settings.setup,
-    ).toEqual(stored.settings.setup);
-    // A save from this version is taken as it is: Plan by changed here wins.
-    const now = structuredClone(stored);
-    now.settings.setup = { todo: [], planner: false, nudge: true, planBy: 'days' };
-    expect(
-      cleanCfg(carry.carryForward('cfg', now, stored, carry.unknownTo('cfg', carry.FMT)) as never).settings.setup,
-    ).toEqual(now.settings.setup);
   });
 });
 

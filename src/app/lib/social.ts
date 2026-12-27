@@ -49,8 +49,6 @@ export interface SocialState {
   /** The last look at the account didn't get an answer (offline, or the site failed): Feed says so, with Try again. */
   failed?: true;
   me: { handle: string; name: string; pic?: number } | null;
-  /** After a delete from before 21 Dec: Friends is paused (hidden from everyone) until the server removes it. */
-  paused?: { until: number };
   requests: Person[];
   following: Person[];
   followers: Person[];
@@ -162,7 +160,7 @@ export function _setSocialForTest(s: SocialState): void {
 
 /** The Home tab, Feed's segment and the bell have a dot when something came since the bell was last opened (stage 4:
  *  a request, kudos, a comment). Opening the bell clears it. */
-export const friendsDot = (s: SocialState = social): boolean => s.loaded && !!s.me && !s.paused && (s.unseen ?? 0) > 0;
+export const friendsDot = (s: SocialState = social): boolean => s.loaded && !!s.me && (s.unseen ?? 0) > 0;
 /** What is new, in words: "1 new notification", "3 new notifications". */
 export function newWords(s: SocialState = social): string {
   const n = s.unseen ?? 0;
@@ -208,7 +206,6 @@ function whyNot(a: Answer | null): string {
   if (e === 'handle taken') return 'That username is taken';
   if (e === 'bad handle') return 'That username can’t be used';
   if (e === 'bad name') return 'Enter a name without @';
-  if (e === 'paused') return 'Friends is paused while your deleted data is removed';
   if (e === 'not found') return 'That person can’t be found';
   if (e === 'too many') return 'You can follow or ask up to 500 people. Cancel or unfollow someone first.';
   if (e === 'wrong account') {
@@ -253,14 +250,14 @@ whenAccountChanges(() => {
   // A load for the last person is not joined: the next asks afresh.
   loading = null;
 });
-/** Your picture's address, for the You tab: what Friends says once loaded (none while paused), and before that the
+/** Your picture's address, for the You tab: what Friends says once loaded, and before that the
  *  one last seen on this phone, so it shows as the app opens (the owner, 13 Dec). */
 export function myPic(): string | null {
   if (!social.loaded) {
     const kept = lsGet(MYPIC);
     return kept && /^\/api\/social\/pic\/[^/?#\\]+\?v=\d+$/.test(kept) ? kept : null;
   }
-  const me = social.paused ? null : social.me;
+  const me = social.me;
   return me?.pic ? picUrl(me.handle, me.pic) : null;
 }
 /** Keeps what the account says about your picture for the next opening. */
@@ -276,7 +273,6 @@ export function loadSocial(): Promise<void> {
     if (a?.status === 200) {
       const j = a.json,
         me = j.me as Record<string, unknown> | null,
-        paused = j.paused as { until?: unknown } | undefined,
         c = (j.counts ?? {}) as Record<string, unknown>;
       const next: SocialState = {
         loaded: true,
@@ -284,7 +280,6 @@ export function loadSocial(): Promise<void> {
           me && typeof me.handle === 'string' && typeof me.name === 'string'
             ? { handle: me.handle, name: me.name, ...picOf(me.pic) }
             : null,
-        ...(paused && typeof paused.until === 'number' ? { paused: { until: paused.until } } : {}),
         requests: people(j.requests),
         following: people(j.following),
         followers: people(j.followers),
@@ -458,7 +453,7 @@ export async function saveShare(s: Share): Promise<true | string> {
 export async function sendCard(c: Card): Promise<true | string> {
   const a = await ask('PUT', '/api/social/card', c);
   if (a?.status === 200) return true;
-  // Not shared any more, or paused: ask again what is shared next time.
+  // Not shared any more: ask again what is shared next time.
   if (a?.status === 409) forgetShare();
   return whyNot(a);
 }
@@ -480,12 +475,7 @@ export async function loadCards(): Promise<void> {
  *  not. */
 export async function savePic(img: string | null): Promise<true | string> {
   const a = img === null ? await ask('DELETE', '/api/social/pic', {}) : await ask('PUT', '/api/social/pic', { img });
-  if (a?.status !== 200)
-    return a?.json.error === 'bad picture'
-      ? 'That photo can’t be used. Try another.'
-      : a?.status === 409
-        ? 'Friends is paused while your deleted data is removed'
-        : whyNot(a);
+  if (a?.status !== 200) return a?.json.error === 'bad picture' ? 'That photo can’t be used. Try another.' : whyNot(a);
   await loadSocial();
   return true;
 }

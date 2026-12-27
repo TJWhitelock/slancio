@@ -17,7 +17,6 @@ import { CLASS_ID } from '../../shared/model/defaults.ts';
 import { review } from '../lib/week.ts';
 import { go, isOpen, openDay, openSheet, openWeekPage, toast, toggleOpen, ui } from '../lib/ui.ts';
 import { reminders, type StarterItem } from '../lib/reminders.ts';
-import { mealBlocks } from '../lib/mealtimes.ts';
 import { hasAnyData } from '../lib/progress.ts';
 import * as A from '../lib/actions.ts';
 import { Acc, RowBtn } from '../components/ui.tsx';
@@ -28,11 +27,11 @@ import { addPaths } from '../components/sheets/day.tsx';
 import { Figures, Hero, subjectKey, subjectOf } from './today/Hero.tsx';
 import { Timeline } from './today/Timeline.tsx';
 import { Habits } from './today/Habits.tsx';
-import { FinishCard, OldPlanNote } from '../components/Coach.tsx';
+import { FinishCard } from '../components/Coach.tsx';
 import { showCheck } from '../lib/checkthese.ts';
 import { support } from '../lib/notify.ts';
 import { showRemindOffer, turnOn } from '../lib/remindoffer.ts';
-import { finishCard, oldPlanNote } from '../lib/goals.ts';
+import { finishCard } from '../lib/goals.ts';
 import { goalsState } from '../lib/coaching.ts';
 
 function Starter({ items }: { items: StarterItem[] }): ReactNode {
@@ -260,37 +259,6 @@ function DayPages({ d }: { d: string }): ReactNode {
   );
 }
 
-/**
- * The one-time card that offers to take meal blocks ("Lunch 12:30–13:30") out of the weekly plan, now that meals sit
- * by part of the day (the owner's decision, 10 Dec 15:23). Never done unasked: Move them (from today, with Undo; days
- * gone by keep theirs) or Keep them, and either way it doesn't come back.
- */
-function MealBlocksCard(): ReactNode {
-  const c = cfg();
-  if (c.settings.track.food !== 'meals' || !isOpen('td-mealblocks', true)) return null;
-  const found = mealBlocks(c);
-  if (!found.length) return null;
-  const names = [...new Set(found.map((x) => x.b.label.trim()))],
-    list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '');
-  return (
-    <div className="callout" role="group" aria-labelledby="mb-h">
-      <b id="mb-h">Meals now sit by part of the day</b>
-      <p>
-        Your week still has {list} at set times. Move {names.length > 1 ? 'them' : 'it'} out? Days gone by stay as they
-        were.
-      </p>
-      <div className="btns">
-        <button type="button" className="btn sm" onClick={A.moveMealBlocks}>
-          Move {names.length > 1 ? 'them' : 'it'}
-        </button>
-        <button type="button" className="btn tonal sm" onClick={A.keepMealBlocks}>
-          Keep as is
-        </button>
-      </div>
-    </div>
-  );
-}
-
 /** Today: the day on one screen. */
 export function Today(): ReactNode {
   useRefocus();
@@ -386,18 +354,15 @@ function RemindOffer(): ReactNode {
 }
 
 /**
- * The notices of the day (combined review, 14 Dec): the end-date question, a goal finished, moving meal blocks and the
+ * The notices of the day (combined review, 14 Dec): a goal finished and the
  * week's review, stacked into one slim row (the first, and how many more) so the schedule starts on the first
  * screen. Open shows the cards themselves, as before; each goes once answered.
  */
 function Notices(): ReactNode {
   const t = today(),
-    st = goalsState(t),
-    c = cfg(),
+    st = goalsState(),
     rv = review(t, new Date().getHours()),
     list: { k: string; line: string; card: ReactNode }[] = [];
-  if (!st.readOnly && oldPlanNote(st.goals, t, 'today'))
-    list.push({ k: 'plan', line: 'A question about your plan’s end date', card: <OldPlanNote where="today" /> });
   for (const area of ['training', 'study'] as const)
     if (!st.readOnly && !(area === 'study' && examStillOn(t)) && finishCard(st.goals, area, t, 'today'))
       list.push({
@@ -405,8 +370,6 @@ function Notices(): ReactNode {
         line: area === 'study' ? 'Your study goal has finished' : 'Your training goal has finished',
         card: <FinishCard area={area} where="today" />,
       });
-  if (c.settings.track.food === 'meals' && isOpen('td-mealblocks', true) && mealBlocks(c).length)
-    list.push({ k: 'meals', line: 'Meals now sit by part of the day', card: <MealBlocksCard /> });
   if (rv)
     list.push({
       k: 'review',
@@ -419,15 +382,13 @@ function Notices(): ReactNode {
   const first = list[0],
     open = isOpen('td-notices', false),
     shownKeys = list.map((x) => x.k).join(' ');
-  // Listed is shown (review r1 M1): the end-date question and a finished goal then go to their own tab tomorrow, as
-  // when their cards stood on Today, even if the row is never opened.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: shownKeys stands for the list, and st.stored re-runs it once the goals are stored
+  // Listed is shown (review r1 M1): a finished goal then goes to its own tab tomorrow, as when its card stood on Today,
+  // even if the row is never opened.
   useEffect(() => {
     for (const k of shownKeys.split(' '))
-      if (k === 'plan') markShownToday('note');
-      else if (k === 'fin-training') markShownToday('training');
+      if (k === 'fin-training') markShownToday('training');
       else if (k === 'fin-study') markShownToday('study');
-  }, [shownKeys, st.stored]);
+  }, [shownKeys]);
   if (!first) return null;
   return (
     <section className="notices" aria-label="Notices">

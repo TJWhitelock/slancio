@@ -378,9 +378,6 @@ export const perSide = (n: string): boolean => /\(per (leg|arm|side)\)/.test(n);
 /* ---------- the splits ---------- */
 export type SplitKey = 'fb1' | 'fb2' | 'fb3' | 'ulfb3' | 'ppl3' | 'ul4' | 'ulppl5' | 'ppl6';
 export const SPLIT_KEYS: readonly SplitKey[] = ['fb1', 'fb2', 'fb3', 'ulfb3', 'ppl3', 'ul4', 'ulppl5', 'ppl6'];
-/** Splits added after the first exercise-plan version (16 Dec). A plan holding one is saved as version 2, so an older
- *  app shows it read-only rather than dropping a split it doesn't know (exercise.ts). */
-export const V2_SPLITS: readonly SplitKey[] = ['fb1', 'ulfb3'];
 /** One exercise in a session: [library id, job, sets, home version if not the library's usual]. */
 type It = [string, Role, number, string?];
 export interface SplitSession {

@@ -88,9 +88,10 @@ describe('sign-in', () => {
 
 describe('data', () => {
   it('saves and loads her data', async () => {
-    expect((await call(M, { method: 'PUT', jwt: good, body: doc(1000) })).status).toBe(200);
+    const saved = await call(M, { method: 'PUT', jwt: good, body: doc() });
+    expect(saved.status).toBe(200);
     const r = JSON.parse((await call('/api/docs', { jwt: good })).text);
-    expect(r.docs['m-2026-11']).toEqual({ t: 1000, data: { '2026-11-20': { brisk: 30 } } });
+    expect(r.docs['m-2026-11']).toEqual({ t: JSON.parse(saved.text).t, data: { '2026-11-20': { brisk: 30 } } });
     expect(r.user).toBe('alex@example.com');
   });
   it('starts a new person blank and shows each person only their own data', async () => {
@@ -98,7 +99,7 @@ describe('data', () => {
     const first = JSON.parse((await call('/api/docs', { jwt: sam })).text);
     expect(first.docs).toEqual({});
     expect(first.user).toBe('sam@example.com');
-    await call(M, { method: 'PUT', jwt: sam, body: doc(5000, { '2026-11-20': { brisk: 99 } }) });
+    await call(M, { method: 'PUT', jwt: sam, body: doc({ '2026-11-20': { brisk: 99 } }) });
     expect(JSON.parse((await call('/api/docs', { jwt: good })).text).docs['m-2026-11'].data).toEqual({
       '2026-11-20': { brisk: 30 },
     });
@@ -107,15 +108,17 @@ describe('data', () => {
     const r = JSON.parse((await call('/api/docs', { jwt: await token({ email: 'ALEX@example.COM' }) })).text);
     expect(r.docs['m-2026-11']).toBeTruthy();
   });
-  it('never lets an older copy overwrite a newer one, and sends the newer copy back (older app versions)', async () => {
-    const r = await call(M, { method: 'PUT', jwt: good, body: doc(900, { '2026-11-21': { brisk: 1 } }) });
+  it('refuses a save with no saved version to build on, or one made on none when there is one', async () => {
+    const t = JSON.parse((await call('/api/docs', { jwt: good })).text).docs['m-2026-11'].t as number;
+    const r = await call(M, { method: 'PUT', jwt: good, body: doc({ '2026-11-21': { brisk: 1 } }) });
     expect(r.status).toBe(409);
-    expect(JSON.parse(r.text).doc).toEqual({ t: 1000, data: { '2026-11-20': { brisk: 30 } } });
+    expect(JSON.parse(r.text).doc).toEqual({ t, data: { '2026-11-20': { brisk: 30 } } });
+    const none = JSON.stringify({ data: { '2026-11-21': { brisk: 1 } } });
+    expect((await call(M, { method: 'PUT', jwt: good, body: none })).status).toBe(400);
   });
   it('refuses writes from another website', async () => {
     expect(
-      (await call(M, { method: 'PUT', jwt: good, body: doc(2000), headers: { Origin: 'https://evil.example' } }))
-        .status,
+      (await call(M, { method: 'PUT', jwt: good, body: doc(), headers: { Origin: 'https://evil.example' } })).status,
     ).toBe(403);
     const h = new Headers({
       'cf-access-jwt-assertion': good,
@@ -123,52 +126,54 @@ describe('data', () => {
       'Sec-Fetch-Site': 'cross-site',
       'X-Slancio-Account': 'alex@example.com',
     });
-    expect(
-      (await worker.fetch(new Request(HOST + M, { method: 'PUT', headers: h, body: doc(2000) }), env)).status,
-    ).toBe(403);
+    expect((await worker.fetch(new Request(HOST + M, { method: 'PUT', headers: h, body: doc() }), env)).status).toBe(
+      403,
+    );
     const none = new Headers({
       'cf-access-jwt-assertion': good,
       'Content-Type': 'application/json',
       'X-Slancio-Account': 'alex@example.com',
     });
-    expect(
-      (await worker.fetch(new Request(HOST + M, { method: 'PUT', headers: none, body: doc(2000) }), env)).status,
-    ).toBe(403);
+    expect((await worker.fetch(new Request(HOST + M, { method: 'PUT', headers: none, body: doc() }), env)).status).toBe(
+      403,
+    );
   });
   it('refuses a save labelled for a different account, or with no account', async () => {
+    const t = JSON.parse((await call('/api/docs', { jwt: good })).text).docs['m-2026-11'].t as number;
     const r = await call(M, {
       method: 'PUT',
       jwt: good,
-      body: doc(7000),
+      body: doc(),
       headers: { 'X-Slancio-Account': 'sam@example.com' },
     });
     expect(r.status).toBe(403);
     expect(JSON.parse(r.text).error).toBe('wrong account');
     const h = new Headers({ 'cf-access-jwt-assertion': good, 'Content-Type': 'application/json', Origin: HOST });
-    expect(
-      (await worker.fetch(new Request(HOST + M, { method: 'PUT', headers: h, body: doc(7000) }), env)).status,
-    ).toBe(400);
-    expect(JSON.parse((await call('/api/docs', { jwt: good })).text).docs['m-2026-11'].t).toBe(1000);
+    expect((await worker.fetch(new Request(HOST + M, { method: 'PUT', headers: h, body: doc() }), env)).status).toBe(
+      400,
+    );
+    expect(JSON.parse((await call('/api/docs', { jwt: good })).text).docs['m-2026-11'].t).toBe(t);
   });
   it('refuses form posts, non-JSON bodies and look-alike content types', async () => {
     expect(
       (await call(M, { method: 'PUT', jwt: good, body: 'a=1', headers: { 'Content-Type': 'text/plain' } })).status,
     ).toBe(415);
     expect(
-      (await call(M, { method: 'PUT', jwt: good, body: doc(3000), headers: { 'Content-Type': 'application/jsonx' } }))
+      (await call(M, { method: 'PUT', jwt: good, body: doc(), headers: { 'Content-Type': 'application/jsonx' } }))
         .status,
     ).toBe(415);
+    const t = JSON.parse((await call('/api/docs', { jwt: good })).text).docs['m-2026-11'].t as number;
     expect(
       (
         await call(M, {
           method: 'PUT',
           jwt: good,
-          body: doc(1, {}, 1000),
+          body: doc({}, t),
           headers: { 'Content-Type': 'Application/JSON; charset=utf-8' },
         })
       ).status,
     ).toBe(200);
-    expect((await call(M, { method: 'POST', jwt: good, body: doc(3000) })).status).toBe(404);
+    expect((await call(M, { method: 'POST', jwt: good, body: doc() })).status).toBe(404);
   });
   it('refuses bad document names (path tricks, SQL, prototype keys)', async () => {
     const before = (sqlite.prepare('SELECT COUNT(*) c FROM docs').get() as { c: number }).c;
@@ -181,7 +186,7 @@ describe('data', () => {
       'CFG',
       "x' OR '1'='1",
     ]) {
-      const s = (await call(`/api/docs/${n}`, { method: 'PUT', jwt: good, body: doc(3000) })).status;
+      const s = (await call(`/api/docs/${n}`, { method: 'PUT', jwt: good, body: doc() })).status;
       expect([400, 404]).toContain(s);
     }
     expect((sqlite.prepare('SELECT COUNT(*) c FROM docs').get() as { c: number }).c).toBe(before);
@@ -191,20 +196,18 @@ describe('data', () => {
       'not json',
       '[]',
       'null',
-      '{"t":"1","data":{}}',
-      '{"t":1}',
-      '{"t":1,"data":[]}',
-      '{"t":-5,"data":{}}',
-      '{"t":1e300,"data":{}}',
-      `{"t":${Date.now() + 9e8},"data":{}}`,
-      '{"t":1,"data":{},"base":"x"}',
-      '{"t":1,"data":{},"base":-1}',
+      '{"base":0}',
+      '{"data":[],"base":0}',
+      '{"data":{}}',
+      '{"data":{},"base":"x"}',
+      '{"data":{},"base":-1}',
+      '{"data":{},"base":1e400}',
     ]) {
       expect((await call('/api/docs/body', { method: 'PUT', jwt: good, body: b })).status).toBe(400);
     }
   });
   it('refuses oversized documents, and stops reading a large upload early', async () => {
-    const big = JSON.stringify({ t: 4000, data: { x: 'a'.repeat(300000) } });
+    const big = JSON.stringify({ base: 0, data: { x: 'a'.repeat(300000) } });
     expect((await call('/api/docs/body', { method: 'PUT', jwt: good, body: big })).status).toBe(413);
     let pulled = 0;
     const stream = new ReadableStream({
@@ -224,9 +227,7 @@ describe('data', () => {
     const x = '<script>alert(1)</script>"><img src=x onerror=alert(1)>';
     const day = { '2026-11-22': { extra: [{ id: 'a1', label: x, kind: 'routine', s: '09:00', e: '', done: false }] } };
     const base = JSON.parse((await call('/api/docs', { jwt: good })).text).docs['m-2026-11'].t as number;
-    expect((await call('/api/docs/m-2026-11', { method: 'PUT', jwt: good, body: doc(9e3, day, base) })).status).toBe(
-      200,
-    );
+    expect((await call('/api/docs/m-2026-11', { method: 'PUT', jwt: good, body: doc(day, base) })).status).toBe(200);
     const r = await call('/api/docs', { jwt: good });
     expect(r.headers.get('content-type')).toMatch(/^application\/json/);
     expect(r.headers.get('x-content-type-options')).toBe('nosniff');
@@ -234,7 +235,7 @@ describe('data', () => {
   });
   it('cleans documents on the server too, keeping only fields the app understands', async () => {
     const raw =
-      '{"t":5,"data":{"meas":[{"d":"2026-11-01","waist":70}],"junk":"x","__proto__":{"admin":true},"bloods":"nope"}}';
+      '{"base":0,"data":{"meas":[{"d":"2026-11-01","waist":70}],"junk":"x","__proto__":{"admin":true},"bloods":"nope"}}';
     expect((await call('/api/docs/body', { method: 'PUT', jwt: good, body: raw })).status).toBe(200);
     const b = JSON.parse((await call('/api/docs', { jwt: good })).text).docs.body.data;
     expect(b.junk).toBeUndefined();
@@ -248,7 +249,7 @@ describe('data', () => {
     for (let y = 2000; y < 2010 && last !== 507; y++)
       for (let m = 1; m <= 12 && last !== 507; m++) {
         last = (
-          await call(`/api/docs/m-${y}-${String(m).padStart(2, '0')}`, { method: 'PUT', jwt: other, body: doc(10, {}) })
+          await call(`/api/docs/m-${y}-${String(m).padStart(2, '0')}`, { method: 'PUT', jwt: other, body: doc({}) })
         ).status;
       }
     expect(last).toBe(507);
@@ -274,7 +275,7 @@ describe('versions set by the server', () => {
     const r = await call(M, {
       method: 'PUT',
       jwt: good,
-      body: doc(Date.now() + 23 * 3600e3, { '2026-11-20': { brisk: 31 } }, base),
+      body: doc({ '2026-11-20': { brisk: 31 } }, base),
     });
     expect(r.status).toBe(200);
     const t = JSON.parse(r.text).t as number;
@@ -287,22 +288,13 @@ describe('versions set by the server', () => {
     const r = await call(M, {
       method: 'PUT',
       jwt: good,
-      body: doc(Date.now(), { '2026-11-21': { brisk: 5 } }, latest - 1),
+      body: doc({ '2026-11-21': { brisk: 5 } }, latest - 1),
     });
     expect(r.status).toBe(409);
     expect(JSON.parse(r.text).doc.t).toBe(latest);
     expect(
-      (await call(M, { method: 'PUT', jwt: good, body: doc(Date.now(), { '2026-11-21': { brisk: 5 } }, latest) }))
-        .status,
+      (await call(M, { method: 'PUT', jwt: good, body: doc({ '2026-11-21': { brisk: 5 } }, latest) })).status,
     ).toBe(200);
-  });
-});
-
-describe('older app versions', () => {
-  it('never lets a fast phone clock stamp a save more than 5 minutes ahead', async () => {
-    const r = await call('/api/docs/m-2026-09', { method: 'PUT', jwt: good, body: doc(Date.now() + 23 * 3600e3, {}) });
-    expect(r.status).toBe(200);
-    expect(JSON.parse(r.text).t).toBeLessThanOrEqual(Date.now() + 300_000);
   });
 });
 
@@ -356,7 +348,7 @@ describe('abuse limits and logging', () => {
     await call(M, {
       method: 'PUT',
       jwt: good,
-      body: doc(1, { '2026-11-20': { brisk: 77 } }),
+      body: doc({ '2026-11-20': { brisk: 77 } }),
       headers: { Origin: 'https://evil.example' },
     });
     await call('/', {});

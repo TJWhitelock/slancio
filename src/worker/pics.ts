@@ -128,7 +128,7 @@ export async function changePic(
   // Only while the profile is shown: a delete landing meanwhile leaves no new picture behind (and the phone is told).
   const r = (await db
     .prepare(
-      `INSERT INTO pics (user, img, v) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM profiles WHERE user = ? AND until IS NULL)
+      `INSERT INTO pics (user, img, v) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM profiles WHERE user = ?)
        ON CONFLICT(user) DO UPDATE SET img = excluded.img, v = excluded.v`,
     )
     .bind(user, btoa(String.fromCharCode(...img)), picVersion(), user)

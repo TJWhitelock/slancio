@@ -15,7 +15,7 @@ describe('a plan made from the old starting point', () => {
   it('lists what of it is still there, each with where it is changed', () => {
     // The targets only with Track macros (18 Dec): the old plan ticks meals, so there are none to check.
     expect(showCheck().map((x) => [x.k, x.page])).toEqual([
-      ['diet', 'diettype'],
+      ['diet', 'nutrition'],
       ['brisk', 'exercise'],
       ['workouts', 'programme'],
     ]);
@@ -69,6 +69,7 @@ describe('a plan from the set-up flow', () => {
         sex: 'male',
         born: '1996-03',
         areas: { exercise: false, study: false, diet: true, planner: false },
+        planBy: 'days',
         pic: null,
       },
       false,

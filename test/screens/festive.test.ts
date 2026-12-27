@@ -5,9 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { festiveLine, festiveMonth, festiveOn } from '../../src/app/festive/festive.ts';
-import { carryForward, unknownTo } from '../../src/shared/model/carry.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
-import type { Cfg } from '../../src/shared/model/types.ts';
 import { useDocs } from '../fixtures.ts';
 
 describe('when it shows', () => {
@@ -65,13 +63,6 @@ describe('stored', () => {
       expect(cleanCfg({ ...cfg(), settings: { ...cfg().settings, look: look as never } }).settings.look, look).toBe(
         'berry',
       );
-  });
-  it('is kept over an older app’s save (format 12 and below)', () => {
-    A.setFestive(false);
-    const stored = cfg(),
-      old = JSON.parse(JSON.stringify(stored)) as Cfg;
-    delete old.settings.festive;
-    expect(cleanCfg(carryForward('cfg', old, stored, unknownTo('cfg', 12)) as Cfg).settings.festive).toBe(false);
   });
 });
 

@@ -7,13 +7,11 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../../src/worker/index.ts';
 import { _resetLimitsForTest, type Db, overLimit } from '../../src/worker/api.ts';
-import { purgeKept } from '../../src/worker/gen.ts';
+import { purgeSocial } from '../../src/worker/socialdb.ts';
 import { HOLD_MS, handleOwner } from '../../src/worker/socialdb.ts';
-import { FMT } from '../../src/shared/model/carry.ts';
 import { call, db, env, HOST, setUpServerTests, sqlite, token } from '../harness.ts';
 
 setUpServerTests();
-const DAY = 86_400_000;
 const ALEX = 'alex@example.com',
   SAM = 'sam@example.com',
   KIM = 'kim@example.com',
@@ -73,7 +71,6 @@ const j = (r: { text: string }) => JSON.parse(r.text);
 type P = { handle: string; name: string; since?: number };
 type Mine = {
   me: { handle: string; name: string } | null;
-  paused?: { until: number };
   requests: P[];
   following: P[];
   followers: P[];
@@ -106,12 +103,12 @@ const saveMonth = async (who: Who) =>
   call('/api/docs/m-2026-11', {
     method: 'PUT',
     jwt: jwt[who],
-    body: JSON.stringify({ t: Date.now(), data: { '2026-11-20': { brisk: 30 } }, base: 0, fmt: FMT }),
+    body: JSON.stringify({ data: { '2026-11-20': { brisk: 30 } }, base: 0 }),
     headers: { 'X-Slancio-Account': (await docsOf(who)).user as string },
   });
-async function del(who: Who, forever = false): Promise<void> {
+async function del(who: Who): Promise<void> {
   const tag = (await docsOf(who)).user as string;
-  const r = await call(`/api/docs${forever ? '?forever=1' : ''}`, {
+  const r = await call('/api/docs', {
     method: 'DELETE',
     jwt: jwt[who],
     body: '',
@@ -172,17 +169,7 @@ describe('B1: blocks stick (owner’s decision): a block someone placed on you s
     expect(await findHandles(SAM, 'alex')).toEqual([]);
   }
   const findHandles = async (who: Who, q: string) => (j(await find(who, q)).results as P[]).map((x) => x.handle);
-  const ways: [string, () => Promise<void>][] = [
-    ['an older app’s delete for good', () => del(SAM, true)],
-    ['a delete', () => del(SAM)],
-    [
-      'the run, for a profile hidden by a delete before 21 Dec',
-      async () => {
-        sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 5 * DAY, SAM);
-        await purgeKept(db);
-      },
-    ],
-  ];
+  const ways: [string, () => Promise<void>][] = [['a delete', () => del(SAM)]];
   it.each(ways)(
     'after %s and a new handle, the blocked person still can’t find, see or ask the blocker (review R3)',
     async (_, leave) => {
@@ -206,7 +193,7 @@ describe('B1: blocks stick (owner’s decision): a block someone placed on you s
   );
   it('Unblock lifts a block on someone who left, by its ref; only your own', async () => {
     await blocked();
-    await del(SAM, true);
+    await del(SAM);
     const ref = ((await mine(ALEX)).blocked as unknown as Left[])[0]?.ref as string;
     // Kim can't lift Alex's block with it (and is told nothing either way).
     expect((await act(KIM, 'unblock', undefined, { ref })).status).toBe(200);
@@ -223,7 +210,7 @@ describe('B1: blocks stick (owner’s decision): a block someone placed on you s
   });
   it('the blocker’s own delete still takes their blocks with it', async () => {
     await blocked();
-    await del(ALEX, true);
+    await del(ALEX);
     expect(rows('blocks')).toEqual([]);
     expect((await setMe(ALEX, { handle: 'alex_k', name: 'Alex' })).status).toBe(200);
     expect(await findHandles(SAM, 'alex')).toEqual(['alex_k']);
@@ -231,16 +218,15 @@ describe('B1: blocks stick (owner’s decision): a block someone placed on you s
 });
 
 describe('S1: errors say nothing about whether a handle exists, or about a delete', () => {
-  /** Kim can't be found and has no link with Alex; Jo has blocked Alex; Sam is in his 7-day undo. */
+  /** Kim has no link with Alex; Jo has blocked Alex; Sam has deleted his data. */
   async function hidden(): Promise<void> {
     await four();
-    // Kim once hid from search; since 13 Dec everyone can be found, so she counts as someone Alex can see.
-    expect((await setMe(KIM, { handle: 'kim_r', name: 'Kim', findable: false })).status).toBe(200);
+    expect((await setMe(KIM, { handle: 'kim_r', name: 'Kim' })).status).toBe(200);
     expect((await act(JO, 'block', 'alex_k')).status).toBe(200);
     expect((await saveMonth(SAM)).status).toBe(200);
     await del(SAM);
   }
-  it('approve and decline: one body and status for no request, no such handle, blocking you or paused', async () => {
+  it('approve and decline: one body and status for no request, no such handle, blocking you or gone', async () => {
     await hidden();
     for (const what of ['approve', 'decline']) {
       const none = await act(ALEX, what, 'nobody_x');
@@ -263,13 +249,13 @@ describe('S1: errors say nothing about whether a handle exists, or about a delet
     same(await act(ALEX, 'unblock', 'kim_r'), none, 'a real unblock');
     expect(rows('blocks')).toEqual([{ blocker: JO, blocked: ALEX }]);
   });
-  it('block: "not found" for someone blocking you or paused, as for a handle nobody has; anyone else can be', async () => {
+  it('block: "not found" for someone blocking you or gone, as for a handle nobody has; anyone else can be', async () => {
     await hidden();
     const none = await act(ALEX, 'block', 'nobody_x');
     expect(none.status).toBe(404);
     for (const h of ['jo_b', 'sam_p']) same(await act(ALEX, 'block', h), none, h);
     expect(rows('blocks')).toEqual([{ blocker: JO, blocked: ALEX }]);
-    // Kim (who once hid from search) can be blocked like anyone else.
+    // Kim can be blocked like anyone else.
     expect((await act(ALEX, 'block', 'kim_r')).status).toBe(200);
     // Blocking again is still fine: it is your own block.
     expect((await act(ALEX, 'block', 'kim_r')).status).toBe(200);
@@ -285,7 +271,7 @@ describe('S1: errors say nothing about whether a handle exists, or about a delet
     // Sam's unblock didn't lift Alex's block.
     expect(rows('blocks')).toEqual([{ blocker: ALEX, blocked: SAM }]);
   });
-  it('"handle taken" with the other routes no longer tells a paused person from a handle nobody has', async () => {
+  it('"handle taken" with the other routes no longer tells someone gone from a handle nobody has', async () => {
     await hidden();
     for (const what of ['approve', 'block', 'unblock'])
       same(await act(ALEX, what, 'sam_p'), await act(ALEX, what, 'nobody_x'), what);
@@ -325,26 +311,24 @@ describe('S4: each single-statement guard holds against a change landing between
     same(r, await act(ALEX, 'request', 'nobody_x'), 'not found');
     expect(rows('follows')).toEqual([]);
   });
-  it('request: the asker’s own delete landing meanwhile is respected (the asker-still-shown check)', async () => {
+  it('request: the asker’s own delete landing meanwhile is respected (the asker-still-there check)', async () => {
     await four();
-    const race = racing(INSERT_FOLLOW, () =>
-      sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 7 * DAY, ALEX),
-    );
+    const race = racing(INSERT_FOLLOW, () => sqlite.prepare('DELETE FROM profiles WHERE user = ?').run(ALEX));
     const r = await act(ALEX, 'request', 'sam_p', {}, race.db);
     expect(race.fired()).toBe(true);
     expect(r.status).toBe(404);
     expect(rows('follows')).toEqual([]);
   });
-  it('your handle: a delete landing meanwhile leaves the profile as the delete left it (the not-hidden check)', async () => {
+  it('your handle: a delete landing meanwhile leaves the profile as the delete left it', async () => {
     await four();
     const race = racing(/^\s*UPDATE profiles SET handle/, () =>
-      sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 7 * DAY, ALEX),
+      sqlite.prepare('DELETE FROM profiles WHERE user = ?').run(ALEX),
     );
     const r = await setMe(ALEX, { handle: 'alex_new', name: 'Alex' }, race.db);
     expect(race.fired()).toBe(true);
     expect(r.status).toBe(409);
-    expect(j(r).error).toBe('paused');
-    expect(sqlite.prepare('SELECT handle FROM profiles WHERE user = ?').get(ALEX)).toEqual({ handle: 'alex_k' });
+    expect(j(r).error).toBe('no profile');
+    expect(sqlite.prepare('SELECT handle FROM profiles WHERE user = ?').get(ALEX)).toBeUndefined();
     // Nothing was held for a change that didn't happen.
     expect(rows('held_handles')).toEqual([]);
   });
@@ -397,18 +381,18 @@ describe('S5: a released handle is held for 30 days, for its last owner only', (
     vi.setSystemTime(t0 + HOLD_MS - 60_000);
     await signIn();
     expect((await setMe(KIM, { handle: 'sam_p', name: 'Kim' })).status).toBe(409);
-    await purgeKept(db, Date.now());
+    await purgeSocial(db, Date.now());
     expect(rows('held_handles')).toHaveLength(1);
     vi.setSystemTime(t0 + HOLD_MS + 1000);
     await signIn();
-    await purgeKept(db, Date.now());
+    await purgeSocial(db, Date.now());
     expect(rows('held_handles')).toEqual([]);
     expect((await setMe(KIM, { handle: 'sam_p', name: 'Kim' })).status).toBe(200);
   });
   it('the hold holds no email: a handle, a date and a one-way code', async () => {
     await four();
     expect((await setMe(SAM, { handle: 'sam_new', name: 'Sam' })).status).toBe(200);
-    await del(ALEX, true);
+    await del(ALEX);
     const held = rows('held_handles') as { handle: string; owner: string; at: number }[];
     expect(held.map((x) => x.handle).sort()).toEqual(['alex_k', 'sam_p']);
     expect(JSON.stringify(held)).not.toMatch(/@|example/);
@@ -417,15 +401,7 @@ describe('S5: a released handle is held for 30 days, for its last owner only', (
   });
   it('deleting for good holds the handle too: only its owner can set it up again', async () => {
     await four();
-    await del(ALEX, true);
-    expect((await setMe(JO, { handle: 'alex_k', name: 'Jo' })).status).toBe(409);
-    expect((await setMe(ALEX, { handle: 'alex_k', name: 'Alex' })).status).toBe(200);
-  });
-  it('the run holds the handle of a profile hidden by a delete before 21 Dec, as it removes it', async () => {
-    await four();
-    sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 5 * DAY, ALEX);
-    await purgeKept(db);
-    expect(JSON.stringify(rows('profiles'))).not.toContain(ALEX);
+    await del(ALEX);
     expect((await setMe(JO, { handle: 'alex_k', name: 'Jo' })).status).toBe(409);
     expect((await setMe(ALEX, { handle: 'alex_k', name: 'Alex' })).status).toBe(200);
   });
@@ -544,7 +520,6 @@ describe('N3: a delete erases the profile, never pauses it', () => {
     await del(SAM);
     const s = await mine(SAM);
     expect(s.me).toBeNull();
-    expect(s.paused).toBeUndefined();
     expect(JSON.stringify([rows('profiles'), rows('follows'), rows('blocks')])).not.toContain(SAM);
     expect((await setMe(JO, { handle: 'sam_p', name: 'Jo' })).status).toBe(409);
     expect((await setMe(SAM, { handle: 'sam_p', name: 'Sam' })).status).toBe(200);
@@ -613,7 +588,7 @@ describe('review r2', () => {
   it('S6: a removal holds only the person’s current handle, not one held before', async () => {
     await four();
     expect((await setMe(SAM, { handle: 'sam_new', name: 'Sam' })).status).toBe(200);
-    await del(SAM, true);
+    await del(SAM);
     expect((rows('held_handles') as { handle: string }[]).map((x) => x.handle)).toEqual(['sam_new']);
     expect((await setMe(KIM, { handle: 'sam_p', name: 'Kim' })).status).toBe(200);
   });

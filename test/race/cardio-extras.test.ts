@@ -5,7 +5,6 @@
 // planned (#30, §5.3.5). Format 32 (#155 has 31) carries the row goal, the routes and the tick for an older app. Made-up
 // data only.
 import { describe, expect, it } from 'vitest';
-import { carryForward, FMT, unknownTo, FMT_PLANBY } from '../../src/shared/model/carry.ts';
 import {
   type CardioPlan,
   cleanLog,
@@ -35,7 +34,7 @@ import {
 } from '../../src/shared/model/goalplan.ts';
 import { defaultGoals } from '../../src/shared/model/goals.ts';
 import { goalKeyDays } from '../../src/shared/model/gymdays.ts';
-import { cleanCfg, cleanDay } from '../../src/shared/model/validate.ts';
+import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { logDist, rowSplit, weekWords } from '../../src/app/lib/cardiowords.ts';
 import { longestOf } from '../../src/app/lib/exercise.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -233,87 +232,5 @@ describe('saved routes', () => {
     expect(keepRoute(a, 'Park loop', 1500)).toEqual(a);
     expect(keepRoute(a, 'Park loop', 0)).toEqual(a);
     expect(keepRoute(a, 'Park loop', 800)).toEqual([{ n: 'Park loop', km: 800 }]);
-  });
-});
-
-/** The account's plan with a row goal, changed once on a later day so the history holds a copy. */
-function stored(): Loose {
-  const c = defaultCfg();
-  c.settings.start = MON;
-  c.settings.routes = [{ n: 'Park loop', km: 5.2 }];
-  const plan: CardioPlan = { ...defaultCardio(MON), own: true, goal: ROW };
-  const a = saveCardio(c, plan, MON);
-  if (!a.ok) throw new Error(a.problem);
-  const b = saveCardio(a.cfg, { ...plan, goal: { ...ROW, lineUp: true } }, addD(MON, 7));
-  if (!b.ok) throw new Error(b.problem);
-  return cleanCfg(JSON.parse(JSON.stringify(b.cfg))) as unknown as Loose;
-}
-/** As a format 31 app saves it: its cleanGoal deletes a row goal (its distance unknown), live and in the history's
- *  copies, and its settings have no routes. */
-function older(s: Loose): Loose {
-  const x = JSON.parse(JSON.stringify(s)) as Loose;
-  const strip = (c: Loose | undefined) => {
-    if (c?.goal?.dist === 'row2000') delete c.goal;
-  };
-  strip(x.exercise.cardio);
-  for (const ch of x.history?.changes ?? []) strip(ch.before?.exercise?.cardio);
-  delete x.settings.routes;
-  return x;
-}
-
-describe('format 32 carries them for an older app', () => {
-  it('the format, and what a format 31 save can’t know', () => {
-    // Workout extras (33) come after: a format 31 save can't know theirs either.
-    expect(FMT).toBe(FMT_PLANBY);
-    expect(unknownTo('cfg', 31)).toEqual([
-      'routes',
-      'effortTap',
-      'pomLen',
-      'hideClock',
-      'examPace',
-      'topics',
-      'foodLeaveOut',
-      'goal.row',
-      'exercise.hold',
-      'setup.plan',
-    ]);
-    expect(unknownTo('m-2026-12', 31)).toEqual(['cardio.work', 'gym.lite', 'gym.eff', 'study.more']);
-  });
-  it('a row goal the older app deleted comes back whole, live and in the history; the routes stay', () => {
-    const s = stored(),
-      o = older(s);
-    const out = carryForward('cfg', o, s, unknownTo('cfg', 31)) as Loose;
-    expect(out.exercise.cardio.goal).toEqual({ ...ROW, lineUp: true });
-    const copies = (out.history.changes as Loose[]).map((c) => c.before?.exercise?.cardio).filter(Boolean);
-    expect(copies.length).toBeGreaterThanOrEqual(1);
-    expect(copies.every((c) => c.goal?.dist === 'row2000')).toBe(true);
-    expect(out.settings.routes).toEqual([{ n: 'Park loop', km: 5.2 }]);
-  });
-  it('a format 28 save gets a row goal back too', () => {
-    const s = stored();
-    expect((carryForward('cfg', older(s), s, unknownTo('cfg', 28)) as Loose).exercise.cardio.goal.dist).toBe('row2000');
-  });
-  it('a goal the older app started over the row goal is its own', () => {
-    const s = stored(),
-      o = older(s);
-    o.exercise.cardio.goal = { dist: '5k', days: [2, 4], longDay: 4, from: 30, start: MON };
-    expect((carryForward('cfg', o, s, unknownTo('cfg', 31)) as Loose).exercise.cardio.goal.dist).toBe('5k');
-  });
-  it('a format 32 save is taken as it is: a removal stays removed', () => {
-    const s = stored(),
-      o = older(s);
-    expect(carryForward('cfg', o, s, unknownTo('cfg', 32))).toEqual(o);
-  });
-  it('a ride’s “to work” comes back on the same ride saved without it', () => {
-    const D = '2026-12-15',
-      st = { [D]: cleanDay({ cardio: [{ id: 'x1', act: 'cycle', type: 'easy', mins: 25, work: true }] }) },
-      save = { [D]: { cardio: [{ id: 'x1', act: 'cycle', type: 'easy', mins: 25 }] } },
-      out = carryForward('m-2026-12', save, st, unknownTo('m-2026-12', 31)) as Loose;
-    expect(out[D].cardio[0].work).toBe(true);
-    // Another session in its place is its own.
-    const other = { [D]: { cardio: [{ id: 'x1', act: 'run', mins: 25 }] } };
-    expect(
-      (carryForward('m-2026-12', other, st, unknownTo('m-2026-12', 31)) as Loose)[D].cardio[0].work,
-    ).toBeUndefined();
   });
 });

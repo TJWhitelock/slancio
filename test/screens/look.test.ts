@@ -218,12 +218,7 @@ describe('saved setting', () => {
     expect(s.look).toBe('ocean');
     expect(s.matchPhone).toBe(false);
   });
-  it('turns the four old colours into palettes, so old plans and backups still load', () => {
-    const map: Record<string, Look> = { plum: 'berry', rust: 'berry', teal: 'sage', indigo: 'ocean' };
-    for (const [old, want] of Object.entries(map))
-      expect(cleanCfg({ settings: { accent: old } }).settings.look).toBe(want);
-  });
-  it('prefers a valid palette over an old colour, and never keeps the old field', () => {
+  it('keeps a valid palette, and never an unknown field', () => {
     const s = cleanCfg({ settings: { look: 'night', accent: 'teal' } }).settings as unknown as Record<string, unknown>;
     expect(s.look).toBe('night');
     expect('accent' in s).toBe(false);

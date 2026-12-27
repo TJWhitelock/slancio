@@ -1,6 +1,5 @@
 // L4-L6 integration: the three logic parts working together on one plan. The coach reads L4's easier weeks and L5's
-// exams of every study plan as each day had them; L6's protein guide counts L4's cardio plan; the Planner's hidden meal
-// windows come from L6's moved meal blocks while L4's split and L5's study blocks stay; eating and classes follow
+// exams of every study plan as each day had them; L6's protein guide counts L4's cardio plan; eating and classes follow
 // training's dates while study follows the exam of any plan. Made-up plans and days only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveExam } from '../../src/app/lib/changes/study.ts';
@@ -9,13 +8,10 @@ import { followExam, setTrainingWeeks } from '../../src/app/lib/changes/goals.ts
 import { coachCards, goals } from '../../src/app/lib/coaching.ts';
 import { examOn } from '../../src/app/lib/dated.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
-import { cardioPlannedOn } from '../../src/app/lib/exercise.ts';
-import { mealClash, migrateMealBlocks, windowsFor } from '../../src/app/lib/mealtimes.ts';
-import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { addD } from '../../src/shared/model/dates.ts';
-import { chooseSplit, saveCardio } from '../../src/shared/model/exerciseplan.ts';
+import { chooseSplit } from '../../src/shared/model/exerciseplan.ts';
 import { areaLabel, followLabel } from '../../src/shared/model/goals.ts';
-import { templateOn, versionOn, withHistory } from '../../src/shared/model/history.ts';
+import { withHistory } from '../../src/shared/model/history.ts';
 import { type StudyPlan, withStudyPlans } from '../../src/shared/model/studyplans.ts';
 import type { Cfg, Day, SetLog } from '../../src/shared/model/types.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
@@ -99,50 +95,6 @@ describe('the coach: L4’s easier weeks and L5’s exams of every plan, on a pl
   });
 });
 
-describe('the Planner’s hidden meal windows: L6’s moved meal blocks beside L4’s split and L5’s study blocks', () => {
-  it('lunch moves out of the week from today; study and gym blocks stay; a hard session straight after lunch clashes', () => {
-    setDocs({}, (c) => {
-      c.schedule[2] = [
-        { id: 'wk', s: '06:30', e: '', label: 'Wake up', kind: 'routine' },
-        { id: 'l', s: '12:30', e: '13:15', label: 'Lunch', kind: 'routine' },
-        { id: 'sl', s: '12:30', e: '13:00', label: 'Lunch', kind: 'study', p: 'sp' },
-        { id: 'g', s: '17:00', e: '18:00', label: 'Gym session', kind: 'gym' },
-        { id: 'st', s: '19:00', e: '20:00', label: 'Study', kind: 'study', p: 'sp' },
-      ];
-    });
-    let c = cleanCfg(cfg());
-    c = withHistory(c, { ...c, settings: withStudyPlans(c.settings, plans(D(200), D(59)), MON) }, MON);
-    c = ok(chooseSplit(c, { id: 'fb3' }, MON));
-    c = ok(saveCardio(c, { ...defaultCardio(MON), perWeek: 5 }, MON));
-    putPlanDoc(c);
-    // D(15) and D(8) are Tuesdays.
-    const tue = D(15),
-      r = migrateMealBlocks(cfg(), tue);
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    const after = r.cfg;
-    putPlanDoc(after);
-    // Only the routine Lunch went: the study block called Lunch, the gym and study blocks (with their plan) stay.
-    expect(templateOn(after, tue).map((b) => b.id)).toEqual(['wk', 'sl', 'g', 'st']);
-    expect(templateOn(after, D(8)).map((b) => b.id)).toEqual(['wk', 'l', 'sl', 'g', 'st']);
-    expect(after.schedule[2]?.find((b) => b.id === 'st')?.p).toBe('sp');
-    // Nothing else changed: the split, the cardio plan and the study plans are as they were, on every day.
-    for (const d of [D(0), D(8), D(15), D(30)]) {
-      expect(versionOn(after, d).exercise).toEqual(versionOn(c, d).exercise);
-      expect(versionOn(after, d).settings.studyPlans).toEqual(versionOn(c, d).settings.studyPlans);
-    }
-    // The windows: breakfast from waking, lunch from the moved block's time.
-    const w = windowsFor(after, templateOn(after, tue));
-    expect(w.breakfast.s).toBe('06:30');
-    expect(w.lunch).toEqual({ s: '12:30', e: '13:30' });
-    // The week's hard cardio sessions: straight after lunch clashes (hard: an hour's gap), an easy one doesn't.
-    const week = [0, 1, 2, 3, 4, 5, 6].flatMap((k) => cardioPlannedOn(addD(tue, k - 2)));
-    expect(week.some((s) => s.hard)).toBe(true);
-    expect(mealClash('14:00', '14:45', w, 60)).toBe('lunch');
-    expect(mealClash('14:00', '14:45', w, 0)).toBeNull();
-  });
-});
-
 describe('eating and classes follow training’s dates; study follows the exam of any plan', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -161,20 +113,20 @@ describe('eating and classes follow training’s dates; study follows the exam o
     expect(setFollow('eating', true, MON).ok).toBe(true);
     followExam(MON);
     // Spanish's exam (D(40), a Saturday) is the next one: study is dated to it; eating and classes read training's weeks.
-    expect(areaLabel(goals(MON), 'study', D(10))).toBe('30 days to your exam');
-    expect(followLabel(goals(MON), 'eating', D(10))).toBe('Week 2 of 12');
-    expect(followLabel(goals(MON), 'classes', D(10))).toBe('Week 2 of 12');
+    expect(areaLabel(goals(), 'study', D(10))).toBe('30 days to your exam');
+    expect(followLabel(goals(), 'eating', D(10))).toBe('Week 2 of 12');
+    expect(followLabel(goals(), 'classes', D(10))).toBe('Week 2 of 12');
     // Spanish's exam moved later on D(14): study follows it from then; eating and classes don't move.
     vi.setSystemTime(new Date(`${D(14)}T12:00:00`));
     expect(saveExam('sp', '', D(47), 'b', D(14)).ok).toBe(true);
     followExam(D(14));
-    expect(areaLabel(goals(D(14)), 'study', D(20))).toBe('27 days to your exam');
-    expect(areaLabel(goals(D(14)), 'study', D(10))).toBe('30 days to your exam');
-    expect(followLabel(goals(D(14)), 'eating', D(20))).toBe('Week 3 of 12');
+    expect(areaLabel(goals(), 'study', D(20))).toBe('27 days to your exam');
+    expect(areaLabel(goals(), 'study', D(10))).toBe('30 days to your exam');
+    expect(followLabel(goals(), 'eating', D(20))).toBe('Week 3 of 12');
     // Eating stops following from D(14): days before keep the block's weeks.
     expect(setFollow('eating', false, D(14)).ok).toBe(true);
-    expect(followLabel(goals(D(14)), 'eating', D(20))).toBeNull();
-    expect(followLabel(goals(D(14)), 'eating', D(10))).toBe('Week 2 of 12');
+    expect(followLabel(goals(), 'eating', D(20))).toBeNull();
+    expect(followLabel(goals(), 'eating', D(10))).toBe('Week 2 of 12');
     expect(cfg().settings.studyPlans?.find((p) => p.id === 'sp')?.exams[0]?.date).toBe(D(47));
   });
 });

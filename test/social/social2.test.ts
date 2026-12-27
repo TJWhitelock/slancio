@@ -1,17 +1,15 @@
 // Social, stage 2, on the server: "What I share" and the weekly card. The owner's app sends its own card; the server
 // checks it strictly, keeps only the areas switched on, and shows it only to the owner's approved followers (and the
-// owner), with no block either way, while neither is paused or deleted, and only for the current week. One permission
+// owner), with no block either way, while neither is deleted, and only for the current week. One permission
 // function (cards.ts readCards) answers every read. No answer ever holds an email. Made-up people only.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import worker from '../../src/worker/index.ts';
 import { _resetLimitsForTest } from '../../src/worker/api.ts';
 import { readCards, weekNow } from '../../src/worker/cards.ts';
-import { FMT, FMT_PLANBY } from '../../src/shared/model/carry.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { type Card, parseCard, SHARE_OFF, type Share } from '../../src/shared/social.ts';
 /** Finished workouts and the week's study target on (the page's defaults before 17 Dec; now off until chosen). */
 const WT: Share = { ...SHARE_OFF, workouts: true, target: true };
-import { call, db, env, setUpServerTests, sqlite, token } from '../harness.ts';
+import { call, db, setUpServerTests, sqlite, token } from '../harness.ts';
 
 setUpServerTests();
 const ALEX = 'alex@example.com',
@@ -115,25 +113,20 @@ const saveMonth = async (who: Who) => {
   const r = await call('/api/docs/m-2026-11', {
     method: 'PUT',
     jwt: jwt[who],
-    body: JSON.stringify({ t: Date.now(), data: { '2026-11-20': { brisk: 30 } }, base: 0, fmt: FMT }),
+    body: JSON.stringify({ data: { '2026-11-20': { brisk: 30 } }, base: 0 }),
     headers: { 'X-Slancio-Account': tag },
   });
   expect(r.status).toBe(200);
 };
-async function del(who: Who, forever = false): Promise<void> {
+async function del(who: Who): Promise<void> {
   const tag = (await docsOf(who)).user as string;
-  const r = await call(`/api/docs${forever ? '?forever=1' : ''}`, {
+  const r = await call('/api/docs', {
     method: 'DELETE',
     jwt: jwt[who],
     body: '',
     headers: { 'X-Slancio-Account': tag },
   });
   expect(r.status).toBe(200);
-}
-async function run(): Promise<void> {
-  const jobs: Promise<unknown>[] = [];
-  await worker.scheduled({}, env, { waitUntil: (p) => void jobs.push(p) });
-  await Promise.all(jobs);
 }
 const rowsOf = (t: 'shares' | 'cards', user: string) => sqlite.prepare(`SELECT * FROM ${t} WHERE user = ?`).all(user);
 
@@ -166,7 +159,7 @@ describe('What I share', () => {
     expect((await share(ALEX, ALL, { 'Content-Type': 'text/plain' })).status).toBe(415);
     expect(rowsOf('shares', ALEX)).toEqual([]);
   });
-  it('needs a profile, not paused', async () => {
+  it('needs a profile', async () => {
     expect((await share(ALEX, ALL)).status).toBe(409);
   });
   it('asked with no profile yet: nothing shared, not an error (readiness R18)', async () => {
@@ -219,7 +212,7 @@ describe('the card, as sent', () => {
     expect((await putCard(SAM, full(), { Origin: 'https://evil.example.net' })).status).toBe(403);
     expect((await putCard(SAM, full(), { 'Content-Type': 'text/plain' })).status).toBe(415);
   });
-  it('needs a profile, not paused, and the switches saved', async () => {
+  it('needs a profile, and the switches saved', async () => {
     expect((await putCard(SAM, full())).status).toBe(409);
     await four();
     expect((await putCard(SAM, full())).status).toBe(409);
@@ -310,19 +303,7 @@ describe('who may see a card', () => {
     expect(await seen(ALEX, 'sam_p')).toBeNull();
     expect(await cards(ALEX)).toEqual({});
   });
-  it('the owner hidden by a delete before 21 Dec: nothing, and nothing can be sent or changed', async () => {
-    await four();
-    await follows(ALEX, SAM, 'sam_p', 'alex_k');
-    await share(SAM, ALL);
-    await putCard(SAM, full());
-    sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 5 * 86_400_000, SAM);
-    expect(await seen(ALEX, 'sam_p')).toBe(404);
-    expect(await cards(ALEX)).toEqual({});
-    expect(await readCards(db, ALEX, { handle: 'sam_p' })).toEqual([]);
-    expect((await putCard(SAM, full())).status).toBe(409);
-    expect((await share(SAM, ALL)).status).toBe(409);
-  });
-  it('the viewer paused: nothing', async () => {
+  it('the viewer deleted: nothing', async () => {
     await samShares();
     await saveMonth(ALEX);
     await del(ALEX);
@@ -330,21 +311,12 @@ describe('who may see a card', () => {
     expect(await cards(ALEX)).toBe(409);
     expect(await readCards(db, ALEX, { handle: 'sam_p' })).toEqual([]);
   });
-  it('an older app’s delete for good, and the run for a profile hidden before 21 Dec: card and switches gone', async () => {
+  it('a delete with data: card and switches gone', async () => {
     await samShares();
     await saveMonth(SAM);
-    await del(SAM, true);
+    await del(SAM);
     expect([rowsOf('cards', SAM), rowsOf('shares', SAM)]).toEqual([[], []]);
     expect(await seen(ALEX, 'sam_p')).toBe(404);
-
-    await setMe(KIM, 'kim_r', 'Kim');
-    await follows(ALEX, KIM, 'kim_r', 'alex_k');
-    await share(KIM, ALL);
-    await putCard(KIM, full());
-    sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 5 * 86_400_000, KIM);
-    expect(rowsOf('shares', KIM)).toHaveLength(1);
-    await run();
-    expect([rowsOf('cards', KIM), rowsOf('shares', KIM)]).toEqual([[], []]);
   });
   it('a delete with nothing to keep: card and switches go at once', async () => {
     await samShares();
@@ -441,14 +413,10 @@ describe('a change landing meanwhile', () => {
       db.prepare = prep;
     }
   }
-  it('a card sent as a delete pauses the profile is not stored', async () => {
+  it('a card sent as a delete removes the profile is not stored', async () => {
     await four();
     await share(SAM, ALL);
-    await between(
-      'INSERT INTO cards',
-      `UPDATE profiles SET until = ${Date.now() + 86_400_000} WHERE handle = 'sam_p'`,
-      () => putCard(SAM, full()),
-    );
+    await between('INSERT INTO cards', "DELETE FROM profiles WHERE handle = 'sam_p'", () => putCard(SAM, full()));
     expect(rowsOf('cards', SAM)).toEqual([]);
   });
   it('a card sent as a delete lands is not stored (the generation moved on)', async () => {
@@ -514,13 +482,9 @@ describe('a change landing meanwhile', () => {
     expect((await share(SAM, { ...ALL, tops: false })).status).toBe(200);
     expect(rowsOf('cards', SAM)).toEqual([]);
   });
-  it('switches saved as a delete pauses the profile are not stored', async () => {
+  it('switches saved as a delete removes the profile are not stored', async () => {
     await four();
-    await between(
-      'INSERT INTO shares',
-      `UPDATE profiles SET until = ${Date.now() + 86_400_000} WHERE handle = 'sam_p'`,
-      () => share(SAM, ALL),
-    );
+    await between('INSERT INTO shares', "DELETE FROM profiles WHERE handle = 'sam_p'", () => share(SAM, ALL));
     expect(rowsOf('shares', SAM)).toEqual([]);
   });
 });
@@ -572,17 +536,5 @@ describe('budgets and answers', () => {
       db.prepare = prep;
     }
     expect(reads.filter((s) => /\b(docs|kept)\b/.test(s) && !/gens/.test(s))).toEqual([]);
-  });
-});
-
-describe('older app versions', () => {
-  it('nothing in the documents or their format changed: an old app simply never sends a card', async () => {
-    // Social needed no new format (8 then); the first run's follow-ups made it 9, the last name 10, your own colour 11, sex 12.
-    expect(FMT).toBe(FMT_PLANBY);
-    await four();
-    await follows(ALEX, SAM, 'sam_p', 'alex_k');
-    await saveMonth(SAM);
-    expect(await seen(ALEX, 'sam_p')).toBeNull();
-    expect(await cards(ALEX)).toEqual({ sam_p: null });
   });
 });

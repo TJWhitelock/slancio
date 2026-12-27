@@ -312,10 +312,10 @@ test('at 320px in dark: the handle sheet says what is wrong inline, everything f
   await expect(s).toHaveCount(0);
   await search(g, 'sg_t');
   await expect(app(g).getByRole('button', { name: 'Request to follow Kim' })).toBeVisible();
-  for (const where of ['/#friends', '/#friends/find', '/#friends/p/sg_taken', '/#today']) {
+  for (const where of ['/#friends', '/#friends/p/sg_taken', '/#today']) {
     await g.goto(where);
     await expect(app(g).locator('h1')).toBeVisible();
-    if (where === '/#friends/find') await app(g).getByRole('searchbox').fill('sg_t');
+    if (where === '/#friends') await app(g).getByRole('searchbox').fill('sg_t');
     if (where !== '/#today') await expect(app(g).getByRole('button').nth(1)).toBeVisible();
     // Once any slide has settled (a profile slides in over Friends since Find people went, 14 Dec): nothing wider
     // than the screen, and every button at least 44px tall.

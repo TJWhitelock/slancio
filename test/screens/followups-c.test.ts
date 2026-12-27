@@ -18,9 +18,7 @@ import { paceFor } from '../../src/app/lib/studyview.ts';
 import { PAGES, runToastAct, runUndo, setUi, toastAct, toastMsg, ui } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { SLOTS } from '../../src/shared/model/defaults.ts';
-import { cleanHistory, versionOn } from '../../src/shared/model/history.ts';
-import { carryForward, carrySave, unknownTo } from '../../src/shared/model/carry.ts';
-import { cleanCfg } from '../../src/shared/model/validate.ts';
+import { cleanHistory } from '../../src/shared/model/history.ts';
 import type { Cfg, Day, SetupArea } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
@@ -48,7 +46,7 @@ const at = (d: string, hhmm = '10:00'): void => {
 const fresh = (todo: SetupArea[], start = MON2, days: Record<string, Day> = {}, more: (c: Cfg) => void = () => {}) =>
   useDocs(days, (c) => {
     c.settings.start = start;
-    c.settings.setup = { todo: [...todo], planner: true, nudge: true };
+    c.settings.setup = { todo: [...todo], planner: true, nudge: true, planBy: 'times', planChosen: 'times' };
     more(c);
   });
 
@@ -130,59 +128,17 @@ describe('1. a day counts only what it shows', () => {
     expect((cfg() as { history?: { changes: unknown[] } }).history?.changes ?? []).toHaveLength(0);
     expect(dayCounts(MON2)).toEqual(before);
   });
-  type H = { history?: { changes: { on: string; before: { settings?: Record<string, unknown> } }[] } };
-  /** A plan as an app from before the set-up was dated saves it: its history without the set-up's entries. */
-  const undated = (c: Cfg): Cfg => {
-    const o = JSON.parse(JSON.stringify(c)) as Cfg & H;
-    for (const ch of o.history?.changes ?? []) {
-      delete ch.before.settings?.setup;
-      if (ch.before.settings && !Object.keys(ch.before.settings).length) delete ch.before.settings;
-    }
-    if (o.history) o.history.changes = o.history.changes.filter((ch) => Object.keys(ch.before).length);
-    return o;
-  };
-  it('an older app’s save (format 8), which never dated the set-up, keeps the account’s; its own set-up is kept', () => {
-    fresh(['exercise', 'study']);
-    at(addD(MON2, 1));
-    plan.setUpDone('exercise');
-    const stored = cleanCfg(JSON.parse(JSON.stringify(cfg())));
-    const old = undated(stored);
-    old.settings.setup = { todo: [], planner: true, nudge: true };
-    const back = cleanCfg(carryForward('cfg', old, stored, unknownTo('cfg', 8)));
-    expect(back.settings.setup?.todo).toEqual([]);
-    expect(versionOn(back, MON2).settings.setup?.todo).toEqual(['exercise', 'study']);
-  });
-  it('an area set up on an older app is dated from the day it is saved: the days before keep waiting (review S1)', () => {
-    fresh(['exercise']);
-    const stored = cleanCfg(JSON.parse(JSON.stringify(cfg())));
-    const old = undated(stored);
-    old.settings.setup = { todo: [], planner: true, nudge: true };
-    const t = addD(MON2, 7);
-    const back = carrySave('cfg', old, stored, 8, t) as Cfg;
-    expect(back.settings.setup?.todo).toEqual([]);
-    expect(versionOn(back, addD(MON2, 1)).settings.setup?.todo).toEqual(['exercise']);
-    expect(versionOn(back, t).settings.setup?.todo).toEqual([]);
-  });
-  it('this phone’s own set-up entries, made on this version, stay when the account’s are carried in', () => {
-    fresh(['exercise', 'study']);
-    at(addD(MON2, 1));
-    plan.setUpDone('exercise');
-    const stored = cleanCfg(JSON.parse(JSON.stringify(cfg())));
-    at(addD(MON2, 2));
-    plan.setUpDone('study');
-    const mine = undated(cfg());
-    const own = JSON.parse(JSON.stringify(cfg())) as Cfg & H;
-    (mine as Cfg & H).history?.changes.push(...(own.history?.changes.filter((ch) => ch.on === addD(MON2, 2)) ?? []));
-    const back = cleanCfg(carryForward('cfg', mine, stored, ['setup.past']));
-    expect(versionOn(back, MON2).settings.setup?.todo).toEqual(['exercise', 'study']);
-    expect(versionOn(back, addD(MON2, 1)).settings.setup?.todo).toEqual(['study']);
-    expect(versionOn(back, addD(MON2, 2)).settings.setup?.todo).toEqual([]);
-  });
   it('a stored set-up that is junk reads as nothing to set up', () => {
     const h = cleanHistory({ v: 1, changes: [{ on: MON2, before: { settings: { setup: 'junk' } } }] }) as {
       changes: { before: { settings: { setup: unknown } } }[];
     };
-    expect(h.changes[0]?.before.settings.setup).toEqual({ todo: [], planner: true, nudge: true });
+    expect(h.changes[0]?.before.settings.setup).toEqual({
+      todo: [],
+      planner: true,
+      nudge: true,
+      planBy: 'times',
+      planChosen: 'times',
+    });
   });
   it('a past day before the set-up shows no made-up rows, and no "appear once" line once it is set up', () => {
     fresh(['exercise'], addD(MON2, -7));
@@ -206,7 +162,13 @@ describe('1. a day counts only what it shows', () => {
     });
     const all = dayCounts(MON2).total;
     fresh(['exercise', 'study'], addD(MON2, -7), { [addD(MON2, -1)]: { brisk: 20 } }, (c) => {
-      c.settings.setup = { todo: ['exercise', 'study'], planner: true, nudge: false };
+      c.settings.setup = {
+        todo: ['exercise', 'study'],
+        planner: true,
+        nudge: false,
+        planBy: 'times',
+        planChosen: 'times',
+      };
     });
     expect(text(html('Today'))).toContain(`0 of ${all - 2}`);
   });
@@ -225,7 +187,7 @@ describe('1. a day counts only what it shows', () => {
 describe('2. no score for a plan with nothing to score', () => {
   const nothing = (c: Cfg): void => {
     c.settings.track = { ...c.settings.track, train: false, study: false, food: 'off', habits: false };
-    c.settings.setup = { todo: [], planner: true, nudge: true };
+    c.settings.setup = { todo: [], planner: true, nudge: true, planBy: 'times', planChosen: 'times' };
   };
   it('Week review: the days without a percentage, this week or one gone by', () => {
     useDocs({ [MON2]: { brisk: 10 } }, nothing);
@@ -327,7 +289,13 @@ describe('5. after an area’s set-up, the next one', () => {
   });
   it('the next area is offered even with Today’s card put off till later', () => {
     fresh(['exercise', 'study'], MON2, {}, (c) => {
-      c.settings.setup = { todo: ['exercise', 'study'], planner: true, nudge: false };
+      c.settings.setup = {
+        todo: ['exercise', 'study'],
+        planner: true,
+        nudge: false,
+        planBy: 'times',
+        planChosen: 'times',
+      };
     });
     A.finishSetup('exercise', answersNow(MON2));
     expect(toastAct?.label).toBe('Set up Study');

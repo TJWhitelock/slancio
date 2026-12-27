@@ -291,7 +291,7 @@ export const isOpen = (key: string, def = false): boolean => (ui.open[key] === u
 /* ---------- moving around ---------- */
 // Settings, its pages and each open sheet are entries in the browser's history, so the phone's back gesture (and the
 // browser's Back) closes the sheet, then the page, then Settings, and only then leaves the app. Tabs are not: switching
-// tab replaces the entry, as tab bars do. The hash names where you are (#food, #more, #more/habits), so a reload or a
+// tab replaces the entry, as tab bars do. The hash names where you are (#diet, #more, #more/habits), so a reload or a
 // saved link opens the same place.
 
 /** Pages, by their key: Settings pages (#more/habits), and the pages that live in a tab (TAB_PAGES). */
@@ -307,8 +307,7 @@ export const PAGES: Record<string, string> = {
   programme: 'Your programme',
   exercise: 'Exercise',
   nutrition: 'Nutrition',
-  // P4 (21 Dec): the Recipes list; since the cookbook (food rework PR 3) from the Nutrition tab's book icon. Meal ideas'
-  // and the shopping list's keys are its aliases now.
+  // P4 (21 Dec): the Recipes list; since the cookbook (food rework PR 3) from the Nutrition tab's book icon.
   recipes: 'Recipes',
   // The Recipes page's list (a tile or a start chip) and its search (owner's mockup, 25 Dec).
   recipelist: 'Recipes',
@@ -365,9 +364,9 @@ const UP_TO: Readonly<Record<string, string>> = { recipelist: 'recipes', recipes
 const upTo = (p: string | null | undefined): string | undefined =>
   p && Object.hasOwn(UP_TO, p) ? UP_TO[p] : undefined;
 /**
- * Pages that belong to a tab, not to Settings: they open from that tab, their address names it (#gym/programme), and
- * Back goes to it. They are drawn like Settings pages (full screen with a back chevron). Their keys are the old Settings
- * page keys, so #more/programme and go('more', 'programme') still open them.
+ * Pages that belong to a tab, not to Settings: they open from that tab, their address names it (#exercise/programme), and
+ * Back goes to it. They are drawn like Settings pages (full screen with a back chevron), and go('more', 'programme')
+ * opens them.
  */
 export const TAB_PAGES: Record<string, { tab: TabName; slug: string }> = {
   programme: { tab: 'gym', slug: 'programme' },
@@ -406,28 +405,6 @@ const dayOf = (s: string): string | null => {
   const d = addD(s, 0);
   return d === s ? d : null;
 };
-/** Older names for a page, from before it was renamed: links and code using them still open it. */
-const ALIASES: Record<string, string> = {
-  look: 'habits',
-  // Phase L5: the study plans and their exams have one page.
-  plans: 'studyset',
-  exams: 'studyset',
-  // Combined review, 14 Dec: one home each. The trainer is Change programme; Weight training is Your programme;
-  // Targets and dates and Goals are on each area's page (Settings' hub, which lists them).
-  trainer: 'split',
-  weights: 'programme',
-  // Find people's search is on Friends (decision 6A, 14 Dec).
-  findpeople: 'friends',
-  // Food rework (22 Dec): the Diet page is part of Settings › Nutrition, and so are the Meals editor and Meal preferences
-  // since their pages went (PR 4). Since the cookbook (PR 3), Meal ideas (#diet/ideas) and the shopping list made from
-  // its ideas open Recipes.
-  diettype: 'nutrition',
-  meals: 'nutrition',
-  mealprefs: 'nutrition',
-  mealplan: 'recipes',
-  ideas: 'recipes',
-  shopping: 'recipes',
-};
 /** Each tab's name as a segment (Today and Feed are Home's; Exercise and Nutrition, Diet's new name, are Health's). */
 export const TAB_TITLES: Record<TabName, string> = {
   today: 'Today',
@@ -446,28 +423,16 @@ const TAB_SLUGS: Record<TabName, string> = {
   food: 'diet',
   you: 'you',
 };
-/** Every name a tab has had in an address: its own, its id, and the names before Phase L1. */
-const TAB_ALIASES: Record<string, TabName> = {
-  today: 'today',
-  home: 'today',
-  feed: 'feed',
-  study: 'study',
-  exercise: 'gym',
-  gym: 'gym',
-  train: 'gym',
-  diet: 'food',
-  food: 'food',
-  eat: 'food',
-  // You was a layer behind the initial button (Phase L1), and Progress a tab before that.
-  you: 'you',
-  progress: 'you',
-};
-const tabNamed = (h: string): TabName | null => (Object.hasOwn(TAB_ALIASES, h) ? (TAB_ALIASES[h] ?? null) : null);
+/** A page whose address is its own, not #more/<page>: a tab's, You's, a day's or Friends'. */
+const ownAddress = (p: string): boolean =>
+  Object.hasOwn(TAB_PAGES, p) || isYouPage(p) || !!dayPageOf(p) || isFriendPage(p);
+/** The tab an address segment names. */
+const tabNamed = (h: string): TabName | null =>
+  (Object.keys(TAB_SLUGS) as TabName[]).find((t) => TAB_SLUGS[t] === h) ?? null;
 /** A page's current name, or null when there is no such page. */
 export const pageName = (p: string | null | undefined): string | null => {
   // Own keys only: "constructor" and the like are not pages.
-  const k = p ? (Object.hasOwn(ALIASES, p) ? (ALIASES[p] ?? p) : p) : '';
-  return k && Object.hasOwn(PAGES, k) ? k : null;
+  return p && Object.hasOwn(PAGES, p) ? p : null;
 };
 
 /** What a hash asks for, or null when it names nothing (the app then stays where it is). */
@@ -498,8 +463,8 @@ function friendRoute(h: string): Route | null {
     morePage,
     friend,
   });
-  // Following, the first tab, or Followers (owner, 17 Dec). Find people went (14 Dec): its search is on Following.
-  if (h === 'friends' || h === 'friends/find') return { ...at('friends'), friendsView: 'following' };
+  // Following, the first tab, or Followers (owner, 17 Dec).
+  if (h === 'friends') return { ...at('friends'), friendsView: 'following' };
   if (h === 'friends/followers') return { ...at('friends'), friendsView: 'followers' };
   if (h === 'friends/notifications') return at('notifications');
   const handle = /^friends\/p\/([a-z0-9_]{1,20})$/.exec(h)?.[1];
@@ -512,16 +477,10 @@ function friendRoute(h: string): Route | null {
 const youTab = (you: YouView): Route => ({ tab: 'you', settings: false, morePage: null, workout: false, you });
 export function parseHash(hash: string): Route | null {
   const h = hash.replace(/^#/, '');
-  // Home and Today are one screen now; old links to Home open Today. #body is the old link to logging the body: the
-  // Body log page, on You now.
-  if (h === 'home') return { tab: 'today', settings: false, morePage: null, workout: false };
-  if (h === 'body') return { settings: true, morePage: 'body' };
-  // The You tab, on Progress or History; and You's pages (Phase L1). The Progress tab went: its address opens You,
-  // its week and trends their pages. #more/you was You as a Settings page.
-  if (h === 'you' || h === 'progress' || h === 'more/you') return youTab('progress');
-  const you = /^(?:you|progress)\/([a-z]+)$/.exec(h)?.[1];
-  // History (#you/history, 14 Dec) is the old Activity.
-  if (you === 'history' || you === 'activity') return youTab('activity');
+  // The You tab, on Progress or History (#you/history); and You's pages (Phase L1).
+  if (h === 'you') return youTab('progress');
+  const you = /^you\/([a-z]+)$/.exec(h)?.[1];
+  if (you === 'history') return youTab('activity');
   if (you) return YOU_PAGES.includes(you) ? { settings: true, morePage: you } : null;
   const tab = tabNamed(h);
   if (tab === 'you') return youTab('progress');
@@ -531,18 +490,18 @@ export function parseHash(hash: string): Route | null {
   if (h === 'more') return { settings: true, morePage: null };
   if (h === 'friends' || h.startsWith('friends/')) return friendRoute(h);
   // A recipe's page (P5): #diet/recipe/<code>, the code only ever a value that passes the import's rule.
-  const rc = /^(?:diet|food|eat)\/recipe\/([^/]+)$/.exec(h)?.[1];
+  const rc = /^diet\/recipe\/([^/]+)$/.exec(h)?.[1];
   if (rc !== undefined) {
     const code = recipeCode(rc);
     return code ? { tab: 'food', settings: true, morePage: 'recipe', recipe: { code } } : null;
   }
   // The Recipes page's list with its meal and dish (25 Dec): #diet/recipelist/dinner/curry.
-  const rl = /^(?:diet|food|eat)\/recipelist\/([a-z]+)\/([a-z0-9:+-]+)$/.exec(h);
+  const rl = /^diet\/recipelist\/([a-z]+)\/([a-z0-9:+-]+)$/.exec(h);
   if (rl) {
     const recipeList = listOfPath(rl[1] ?? '', rl[2] ?? '');
     return recipeList ? { tab: 'food', settings: true, morePage: 'recipelist', recipeList } : null;
   }
-  // A day page (#exercise/day/2026-12-07, or under an old name of the tab): over Today, on that day.
+  // A day page (#exercise/day/2026-12-07): over Today, on that day.
   const day = /^([a-z]+)\/day\/(\d{4}-\d{2}-\d{2})$/.exec(h),
     dayTab = day ? tabNamed(day[1] ?? '') : null,
     dayPage = Object.keys(DAY_PAGES).find((k) => DAY_PAGES[k] === dayTab);
@@ -551,18 +510,10 @@ export function parseHash(hash: string): Route | null {
     return dayPage && date ? { tab: 'today', settings: true, morePage: dayPage, date } : null;
   }
   if (h.startsWith('more/')) {
-    // A day page needs its day, which only its own address carries: #more/exday is the hub, as an unknown page is. So
-    // does a profile its handle. Friends and Find people open over You, as from their own addresses.
-    const n = pageName(h.slice(5)),
-      bare = dayPageOf(n);
-    // A day page with no day (#more/exday) is the tab itself, today (combined review, 14 Dec), not the Settings hub.
-    if (bare) return { tab: bare, settings: false, morePage: null, workout: false, date: today() };
-    const p = n === 'friend' || n === 'friendpost' ? null : n,
-      home = p ? TAB_PAGES[p] : undefined;
-    if (p === 'friends' || p === 'notifications')
-      return friendRoute(p === 'notifications' ? 'friends/notifications' : 'friends');
-    // An old Settings address of a page that now lives in a tab opens it there.
-    return home ? { tab: home.tab, settings: true, morePage: p } : { settings: true, morePage: p };
+    // Settings' own pages. A page with an address of its own (a tab's, You's, a day's or Friends') opens only from
+    // that address: here it is the hub, as an unknown page is.
+    const p = pageName(h.slice(5));
+    return { settings: true, morePage: p && !ownAddress(p) ? p : null };
   }
   // Plan week on a week of its own (L1 r2 #6): #today/plan/2026-12-14, its Monday (any day of it reads as its week).
   const pw = /^today\/plan\/(\d{4}-\d{2}-\d{2})$/.exec(h)?.[1];
@@ -570,15 +521,10 @@ export function parseHash(hash: string): Route | null {
     const w = dayOf(pw);
     return w ? { tab: 'today', settings: true, morePage: 'planweek', week: wkStart(w) } : null;
   }
-  // A tab's own page: #exercise/programme, #diet/ideas, #diet/shopping (or under an old name of the tab, #gym/programme).
+  // A tab's own page: #exercise/programme, #diet/recipes.
   const m = /^([a-z]+)\/([a-z]+)$/.exec(h),
     of = m ? tabNamed(m[1] ?? '') : null,
-    // An old slug of a page that went (#exercise/trainer is Change programme since 14 Dec).
-    slug = m
-      ? TAB_PAGES[ALIASES[m[2] ?? ''] ?? '']?.tab === of
-        ? TAB_PAGES[ALIASES[m[2] ?? ''] ?? '']?.slug
-        : m[2]
-      : '';
+    slug = m?.[2] ?? '';
   const k = m ? Object.keys(TAB_PAGES).find((x) => TAB_PAGES[x]?.tab === of && TAB_PAGES[x]?.slug === slug) : undefined;
   const home = k ? TAB_PAGES[k] : undefined;
   return k && home ? { tab: home.tab, settings: true, morePage: k } : null;
@@ -829,11 +775,6 @@ export function closeStep(): void {
 
 /** Opens a tab, or Settings (`go('more')`) on one of its pages (`go('more', 'habits')`). */
 export function go(tab: Tab, sub: string | null = null): void {
-  if (tab === 'more' && sub === 'you') {
-    // You was a page of the layer (Phase L1); it is the You tab now.
-    ui.you = 'progress';
-    tab = 'you';
-  }
   if (tab === 'more') {
     openSettings(sub);
     return;
@@ -855,7 +796,7 @@ export const AREAS = ['gym', 'study', 'food'] as const;
 export type Area = (typeof AREAS)[number];
 export const isArea = (t: string): t is Area => (AREAS as readonly string[]).includes(t);
 /** Health's two areas: Exercise and Nutrition go together; Study is a tab of its own (the owner, 13 Dec). */
-export const HEALTH = ['gym', 'food'] as const;
+const HEALTH = ['gym', 'food'] as const;
 type HealthArea = (typeof HEALTH)[number];
 const isHealth = (t: string): t is HealthArea => t === 'gym' || t === 'food';
 /** The bottom bar's tabs, and which of ui.tab's values each holds. */
@@ -1176,15 +1117,15 @@ export function followHash(): void {
   // A recipe's page keeps the size and portions it was opened on when its address is followed again (Back to it).
   const rv = r.recipe && ui.recipe?.code === r.recipe.code ? ui.recipe : r.recipe;
   Object.assign(ui, { friend: null, recipe: null, recipeList: null }, r, rv ? { recipe: rv } : {});
-  // The new name for an old link (#home, #more/look, #body, #gym, #progress/week).
+  // The canonical name for the place.
   replace(hashOf(ui));
 }
 /** The person went Back (or Forward): close what is open on top, then show the place the address names. */
 export function onPop(): void {
   if (goingBack) {
     // The app's own step back has arrived; the screen already shows where it went, but the back chevron's label
-    // reads the entry it is now on. An entry saved before an address was renamed (#progress/week) gets its current
-    // name, as followHash gives one (L1 r1b #8); only with nothing else waiting, when the entry is the one on screen.
+    // reads the entry it is now on. An entry not under its canonical name gets it, as followHash gives one (L1 r1b
+    // #8); only with nothing else waiting, when the entry is the one on screen.
     goingBack--;
     if (!goingBack && !waiting.length)
       run(() => {
@@ -1270,13 +1211,6 @@ export function startHistory(): void {
   );
 }
 export const openSheet = (s: Sheet | null): void => {
-  // Phase L5: the single Study minimum went; each study plan has its own target, on Plans and exams. Its old address
-  // opens that page.
-  if (s?.k === 'setting' && s.key === 'studyMin') {
-    if (ui.sheet) setUi({ sheet: null });
-    openSettings('studyset');
-    return;
-  }
   errMsg = '';
   // A message already up would cover the sheet's first field (readiness P20): it goes, unless it has an Undo or a
   // button, which stays reachable from the open sheet (Tab and Ctrl+Z).

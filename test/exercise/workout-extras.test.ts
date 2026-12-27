@@ -3,16 +3,6 @@
 // only, never a "go up"); and the optional effort tap after an exercise's last set, which can only hold a weight back.
 // An older app keeps all of it (format 33). Made-up data only.
 import { describe, expect, it } from 'vitest';
-import {
-  carryForward,
-  FMT,
-  FMT_ROW,
-  unknownTo,
-  FMT_WORKOUT,
-  FMT_STUDY2,
-  FMT_LEAVE,
-  FMT_PLANBY,
-} from '../../src/shared/model/carry.ts';
 import { emptyStore, progression, type CoachInput } from '../../src/shared/model/coach.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
@@ -26,8 +16,6 @@ import { exFor, lastSets, liteCuts, target } from '../../src/app/lib/plan.ts';
 import * as exCh from '../../src/app/lib/changes/exercise.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
-// biome-ignore lint/suspicious/noExplicitAny: a saved plan's JSON, read loosely
-type Loose = Record<string, any>;
 const D = (n: number): string => addD(MON, n);
 const ex = (id: string, n: string, o: Partial<Exercise> = {}): Exercise => ({
   id,
@@ -241,119 +229,3 @@ describe('the coach', () => {
 });
 
 /* ----- older apps: format 33 ----- */
-describe('an older app keeps it all (format 33)', () => {
-  it('the format, and what a format 32 or 31 save can’t know', () => {
-    // Eating times is 31 and cardio extras 32: this is 33, on top of them.
-    expect(FMT).toBe(FMT_PLANBY);
-    expect(FMT_ROW).toBe(FMT_WORKOUT - 1);
-    expect(unknownTo('cfg', FMT_ROW)).toEqual([
-      'effortTap',
-      'pomLen',
-      'hideClock',
-      'examPace',
-      'topics',
-      'foodLeaveOut',
-      'exercise.hold',
-      'setup.plan',
-    ]);
-    expect(unknownTo('m-2026-11', FMT_ROW)).toEqual(['gym.lite', 'gym.eff', 'study.more']);
-    // A format 31 save knows neither: cardio's parts are carried with these.
-    expect(unknownTo('cfg', 31)).toEqual([
-      'routes',
-      'effortTap',
-      'pomLen',
-      'hideClock',
-      'examPace',
-      'topics',
-      'foodLeaveOut',
-      'goal.row',
-      'exercise.hold',
-      'setup.plan',
-    ]);
-    expect(unknownTo('m-2026-11', 31)).toEqual(['cardio.work', 'gym.lite', 'gym.eff', 'study.more']);
-    // Study round two (format 34) and food extras (format 35) come after this one.
-    expect(unknownTo('cfg', FMT_WORKOUT)).toEqual([
-      'pomLen',
-      'hideClock',
-      'examPace',
-      'topics',
-      'foodLeaveOut',
-      'setup.plan',
-    ]);
-    expect(unknownTo('cfg', FMT_STUDY2)).toEqual(['foodLeaveOut', 'setup.plan']);
-    expect(unknownTo('cfg', FMT_LEAVE)).toEqual(['setup.plan']);
-  });
-  const stored = (): Loose => {
-    const c = defaultCfg() as unknown as Loose;
-    c.settings.effortTap = true;
-    c.workouts.lowerA.items[0].hold = 3;
-    c.workouts.lowerA.items[1].side = true;
-    c.exercise = { v: 1, own: fromSplit('fb3') };
-    const own = c.exercise.own;
-    own.days[0].items[0].side = true;
-    return JSON.parse(JSON.stringify(c)) as Loose;
-  };
-  const older = (s: Loose): Loose => {
-    const x = JSON.parse(JSON.stringify(s)) as Loose;
-    delete x.settings.effortTap;
-    delete x.workouts.lowerA.items[0].hold;
-    delete x.workouts.lowerA.items[1].side;
-    delete x.exercise.own.days[0].items[0].side;
-    return x;
-  };
-  it('the switch, and an exercise’s hold and each side, in the workouts and in Your own', () => {
-    const s = stored(),
-      out = carryForward('cfg', older(s), s, unknownTo('cfg', FMT_ROW)) as Loose;
-    expect(out.settings.effortTap).toBe(true);
-    expect(out.workouts.lowerA.items[0].hold).toBe(3);
-    expect(out.workouts.lowerA.items[1].side).toBe(true);
-    expect(out.exercise.own.days[0].items[0].side).toBe(true);
-  });
-  it('an exercise that app changed to seconds, or a different one, is its own', () => {
-    const s = stored(),
-      o = older(s);
-    o.workouts.lowerA.items[0].u = 'sec';
-    o.workouts.lowerA.items[1].id = 'other';
-    const out = carryForward('cfg', o, s, unknownTo('cfg', FMT_ROW)) as Loose;
-    expect(out.workouts.lowerA.items[0]).not.toHaveProperty('hold');
-    expect(out.workouts.lowerA.items[1]).not.toHaveProperty('side');
-  });
-  it('a format 31 save gets cardio extras’ parts back with these; a format 32 save keeps its own routes', () => {
-    const s = stored();
-    s.settings.routes = [{ n: 'Park loop', km: 5.2 }];
-    const o31 = older(s);
-    delete o31.settings.routes;
-    const out = carryForward('cfg', o31, s, unknownTo('cfg', 31)) as Loose;
-    expect(out.settings.routes).toEqual([{ n: 'Park loop', km: 5.2 }]);
-    expect(out.settings.effortTap).toBe(true);
-    expect(out.workouts.lowerA.items[0].hold).toBe(3);
-    // Format 32 knows routes: taken off there, they stay off; the workout extras still come back.
-    const out32 = carryForward('cfg', o31, s, unknownTo('cfg', FMT_ROW)) as Loose;
-    expect(out32.settings).not.toHaveProperty('routes');
-    expect(out32.workouts.lowerA.items[1].side).toBe(true);
-    // A day: a ride to work and Lighter today, both from a format 31 save.
-    const was = {
-        [D(0)]: { ...at({ lite: true }), cardio: [{ id: 'c1', act: 'cycle', type: 'easy', mins: 30, work: true }] },
-      },
-      o = { [D(0)]: { ...at(), cardio: [{ id: 'c1', act: 'cycle', type: 'easy', mins: 30 }] } },
-      day = (carryForward('m-2026-11', o, was, unknownTo('m-2026-11', 31)) as Loose)[D(0)];
-    expect(day.gym.lite).toBe(true);
-    expect(day.cardio[0].work).toBe(true);
-  });
-  it('a format 33 save is taken as it is (a hold taken off stays off)', () => {
-    const s = stored();
-    expect(carryForward('cfg', older(s), s, unknownTo('cfg', FMT_WORKOUT))).toEqual(older(s));
-  });
-  it('a day: Lighter today and the effort taps, for the same workout', () => {
-    const was = { [D(0)]: at({ lite: true, eff: { squat: 'all' } }) },
-      o = { [D(0)]: at() },
-      out = carryForward('m-2026-11', o, was, unknownTo('m-2026-11', FMT_ROW)) as Loose;
-    expect(out[D(0)].gym).toMatchObject({ lite: true, eff: { squat: 'all' } });
-    // Another workout chosen that day: that app's own.
-    const other = { [D(0)]: { gym: { choice: 'b' } } };
-    expect((carryForward('m-2026-11', other, was, unknownTo('m-2026-11', FMT_ROW)) as Loose)[D(0)].gym).toEqual({
-      choice: 'b',
-    });
-    expect(carryForward('m-2026-11', o, was, unknownTo('m-2026-11', FMT_WORKOUT))).toEqual(o);
-  });
-});

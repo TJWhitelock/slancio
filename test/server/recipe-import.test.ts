@@ -21,7 +21,7 @@ import {
 } from '../../scripts/recipe-import.ts';
 import { checkExport, type ExportEntry, MAX_RECIPES } from '../../src/shared/recipes/exportcheck.ts';
 import { slimSizes } from '../../src/shared/recipes/slim.ts';
-import { _resetRecipeTablesForTest, RECIPE_TABLES } from '../../src/worker/recipesdb.ts';
+import { _resetRecipeTablesForTest } from '../../src/worker/recipesdb.ts';
 import { loadDoc } from '../recipes/loadgen.ts';
 import { call, setUpServerTests, sqlite, token } from '../harness.ts';
 
@@ -308,22 +308,6 @@ describe('quoting', () => {
       );
     }
     expect(ran.filter((q) => q.startsWith('INSERT INTO recipes ')).length).toBe(N);
-  });
-  it('adds the slim columns to a recipes table made before them, and the import goes live', async () => {
-    await ok();
-    sqlite.exec(`CREATE TABLE recipes_old AS SELECT import_id, code, meal, diet, name, summary, body, sizes, sizes_nofloor FROM recipes;
-      DROP TABLE recipes; ALTER TABLE recipes_old RENAME TO recipes;`);
-    try {
-      const r = await ok();
-      expect(live()).toBe(r.id);
-      const cols = (sqlite.prepare('PRAGMA table_info(recipes)').all() as { name: string }[]).map((x) => x.name);
-      expect(cols).toEqual(expect.arrayContaining(['slim', 'slim_nofloor']));
-      // Run again with the columns there: nothing to add.
-      expect((await ok()).ok).toBe(true);
-    } finally {
-      sqlite.exec('DROP TABLE recipes');
-      for (const q of RECIPE_TABLES) sqlite.exec(q);
-    }
   });
   it('refuses a recipe whose statement would be over 100 KB', () => {
     const c = checkExport(fresh());

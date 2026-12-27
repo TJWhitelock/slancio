@@ -84,7 +84,7 @@ import {
 import { studyOn } from './study.ts';
 import type { Item } from './today.ts';
 import { isWorkBlock, readWork, workBlocks } from '../../shared/model/work.ts';
-import { DEFAULT_WINDOWS, mealKey, placeMeals, windowsFor } from './mealtimes.ts';
+import { DEFAULT_WINDOWS, mealKey, mealWindows, placeMeals } from './mealtimes.ts';
 import { placeDay } from './planner.ts';
 import { exerciseOf, exerciseOn } from '../../shared/model/exerciseplan.ts';
 import { lighterStep, racePhase } from '../../shared/model/goalplan.ts';
@@ -971,7 +971,7 @@ export function timeline(d: string): Item[] {
   if (tr.food === 'meals' || (tr.food === 'mfp' && macroBy(d) === 'meal')) {
     // Meals by part of the day (Phase L3 with L6's windows): in order among the timed rows, never at a clock time
     // of their own; a meal ticked sits at the time it was had.
-    const w = windowsFor(c, b.base),
+    const w = mealWindows(b.base),
       meals: Item[] = [];
     for (const sl of daySlotsOf(d, s.eats)) {
       const log = rec.meals?.[sl],

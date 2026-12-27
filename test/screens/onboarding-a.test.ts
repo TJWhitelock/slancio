@@ -131,7 +131,16 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
   async function fresh(areas: FirstRun['areas'] = ALL): Promise<void> {
     docs();
     F._resetFlowForTest();
-    const run: FirstRun = { first: 'Sam', last: 'Kerr', handle: '', sex: 'female', born: '1996-03', areas, pic: null };
+    const run: FirstRun = {
+      first: 'Sam',
+      last: 'Kerr',
+      handle: '',
+      sex: 'female',
+      born: '1996-03',
+      areas,
+      planBy: 'days',
+      pic: null,
+    };
     expect(await finishFirstRun(run, false, deps)).toBe(true);
   }
   const gym: Partial<F.ExDraft> = {
@@ -322,6 +331,7 @@ describe('M4: progress people can read and hear', () => {
       sex: 'female',
       born: '1996-03',
       areas: { exercise: true, study: true, diet: true, planner: true },
+      planBy: 'days',
       pic: null,
     };
     expect(

@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { setStudyMinutes, startRun, stopRun, tick } from '../../src/app/lib/changes/day.ts';
-import { followExam, migrateGoals, setStudyExam } from '../../src/app/lib/changes/goals.ts';
+import { followExam, setStudyExam } from '../../src/app/lib/changes/goals.ts';
 import * as PC from '../../src/app/lib/changes/plan.ts';
 import * as S from '../../src/app/lib/changes/study.ts';
 import { goals } from '../../src/app/lib/coaching.ts';
@@ -131,10 +131,8 @@ describe('#2 the exam readers follow the plans as days pass', () => {
   it('the study goal follows the next exam', () => {
     twoExams();
     setNow(D(12));
-    // Goals stored (a plan from before Phase K moves over once).
-    migrateGoals(D(12));
     followExam(D(12));
-    expect(goals(D(12)).study).toMatchObject({ kind: 'dated', end: D(30) });
+    expect(goals().study).toMatchObject({ kind: 'dated', end: D(30) });
   });
 });
 
@@ -156,7 +154,6 @@ describe('#3 the old rows edit the plans once they are stored', () => {
     PC.setTextSetting('examName', 'Final course');
     expect(P.studyPlans()[0]?.name).toBe('Final course');
     expect(cfg().settings.examName).toBe('Final course');
-    migrateGoals(MON);
     expect(setStudyExam(D(30), MON).ok).toBe(true);
     expect(P.studyPlans()[0]?.exams.map((e) => e.date)).toEqual([D(30)]);
     // A later change to the plans keeps all of it: nothing was split from them.

@@ -42,7 +42,7 @@ import { programmeValue } from './Split.tsx';
 import { Done } from './Done.tsx';
 import { WorkoutRows, workoutDays } from './History.tsx';
 import { LiftsSection } from '../Progress.tsx';
-import { CoachCards, FinishCard, OldPlanNote } from '../../components/Coach.tsx';
+import { CoachCards, FinishCard } from '../../components/Coach.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { physioOf } from '../../../shared/model/physio.ts';
 import { PhysioList } from './Physio.tsx';
@@ -493,7 +493,6 @@ export function Train(): ReactNode {
     );
   return (
     <>
-      <OldPlanNote where="train" />
       <FinishCard area="training" where="train" />
       <PhaseTip d={d} />
       {g || hasGymPlan(planOn(d)) ? <DayCard d={d} /> : null}

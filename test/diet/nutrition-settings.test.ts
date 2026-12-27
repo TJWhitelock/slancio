@@ -16,7 +16,7 @@ import { loadIdeaPrefs } from '../../src/app/lib/mealweek.ts';
 import { loadRecipeStatus } from '../../src/app/lib/recipestatus.ts';
 import { noFilters, searchBody } from '../../src/app/lib/recipes.ts';
 import { checkItems } from '../../src/app/lib/checkthese.ts';
-import { hashOf, PAGES, parseHash, setUi } from '../../src/app/lib/ui.ts';
+import { parseHash, setUi } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -177,10 +177,6 @@ describe('Settings › Nutrition, one page', () => {
     expect(cfg().settings.mealPrefs.budget).toBe('tight');
     expect(cfg().settings.show.mealIdeas).toBe(false);
   });
-  it('the old Diet page’s address opens it', () => {
-    expect(parseHash('#more/diettype')?.morePage).toBe('nutrition');
-    expect(PAGES.diettype).toBeUndefined();
-  });
   it('the allergies foot names recipes only once an import is live; the label line always', async () => {
     macros();
     let t = text(page());
@@ -230,19 +226,10 @@ describe('the meal-idea screens are gone', () => {
 
 // Food rework PR 4: the Meals editor and Meal preferences pages went. Their addresses (bookmarks, the back stack) open
 // Settings › Nutrition, where the diet and allergies are; their stored answers are kept as they were.
-describe('the old Meals and Meal preferences addresses', () => {
-  it('open Settings › Nutrition, under its own address', () => {
-    expect(PAGES.meals).toBeUndefined();
-    expect(PAGES.mealprefs).toBeUndefined();
-    for (const h of ['#more/meals', '#more/mealprefs']) {
-      const r = parseHash(h);
-      expect(r?.morePage, h).toBe('nutrition');
-      expect(r && hashOf({ tab: 'today', settings: true, morePage: r.morePage ?? null }), h).toBe('#more/nutrition');
-    }
-  });
-  it('the page they land on is Settings › Nutrition, with no pins or meal options', () => {
+describe('what the Meals and Meal preferences pages held', () => {
+  it('Settings › Nutrition has no pins or meal options', () => {
     macros();
-    setUi({ settings: true, morePage: parseHash('#more/mealprefs')?.morePage ?? null });
+    setUi({ settings: true, morePage: 'nutrition' });
     const h = html('More'),
       t = text(h);
     expect(h).toMatch(/<h1[^>]*>Nutrition</);

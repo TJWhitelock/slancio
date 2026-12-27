@@ -30,7 +30,7 @@ function putAway(g: Goals, t: string): string | null {
  *  away). */
 export function TrainingLength(): ReactNode {
   const t = today(),
-    st = goalsState(t),
+    st = goalsState(),
     g = st.goals,
     s = cfg().settings,
     tr = g.training,
@@ -71,7 +71,7 @@ export function TrainingLength(): ReactNode {
 /** Plans and exams → How long study runs: ongoing, or until the exam (a countdown and a run-up at the end). */
 export function StudyLength(): ReactNode {
   const t = today(),
-    st = goalsState(t),
+    st = goalsState(),
     s = cfg().settings,
     sd = st.goals.study,
     sdDated = sd.kind === 'dated' && sd.end >= t,

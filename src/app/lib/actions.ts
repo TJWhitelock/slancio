@@ -17,7 +17,7 @@ import { targetsOn } from './history.ts';
 import type { Used } from './setup.ts';
 import { freshIdeas, setOut } from './ideas.ts';
 import * as mw from './mealweek.ts';
-import { migrateMealBlocks, setMealTime as setMealTimePure, tickTime } from './mealtimes.ts';
+import { setMealTime as setMealTimePure, tickTime } from './mealtimes.ts';
 import * as wk from './workplan.ts';
 import type { OneOff, WorkHours, WorkWeek } from '../../shared/model/work.ts';
 import { cleanDate, cleanTime } from '../../shared/model/validate.ts';
@@ -120,7 +120,6 @@ import {
   startRest,
   stopRest,
   toast,
-  toggleOpen,
   ui,
 } from './ui.ts';
 
@@ -1358,9 +1357,6 @@ export const restoreGoal = (area: Area): boolean =>
   goalChange('Your end date is back', () => goalsCh.restoreDated(area));
 export const setStudyExam = (date: string): boolean =>
   goalChange('Study: until your exam', () => goalsCh.setStudyExam(date));
-/** The old plan's one-off note: answered, it goes for good, so its answer keeps Undo. */
-export const keepEndDate = (): boolean => goalChange('Your end date is kept', () => goalsCh.keepEndDate(), true);
-export const noEndDate = (): boolean => goalChange('No end date', () => goalsCh.noThanks(), true);
 /** The end of a dated goal: run it again, or carry on with no end date. The card goes with the answer: Undo. */
 export const finishGoal = (area: Area, choice: 'again' | 'ongoing'): boolean =>
   goalChange(
@@ -1530,18 +1526,6 @@ export function setMealTime(slot: DaySlot, hhmm: string): boolean {
   if (frozen()) return false;
   return planned(setMealTimePure(fresh(), readDay, date(), slot, hhmm), `${slotNameOn(slot, date())} at ${hhmm}`);
 }
-/** The one-time card's yes (Phase L3 with L6): meal blocks out of the weekly plan from today, with Undo. */
-export function moveMealBlocks(): void {
-  const r = migrateMealBlocks(fresh(), today());
-  toggleOpen('td-mealblocks', false);
-  if (!r.ok) {
-    toast(r.problem);
-    return;
-  }
-  stored(r, r.moved.length === 1 ? 'Meal block moved' : 'Meal blocks moved');
-}
-/** The one-time card's no: it doesn't come back (on this phone). */
-export const keepMealBlocks = (): void => toggleOpen('td-mealblocks', false);
 /* ----- Phase L4: splits, "Your own" and cardio plans ----- */
 /** "Use this split" in the "Your own" editor: the draft from today, on its weekdays, with Undo. A problem (an empty
  *  day, the wrong number of weekdays) shows on the page and nothing is stored. */

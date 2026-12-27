@@ -460,7 +460,7 @@ function PeriodCard({ d }: { d: string }): ReactNode {
   );
 }
 
-/** The Body log page (#progress/body): the day's weight, measurements, photos and blood results, with their history. */
+/** The Body log page (#you/body): the day's weight, measurements, photos and blood results, with their history. */
 export function BodyLog(): ReactNode {
   const d = ui.date,
     rec = readDay(d),

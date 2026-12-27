@@ -22,7 +22,7 @@ import {
   packPart,
 } from './exercise.ts';
 import type { OwnSplit } from './ownsplit.ts';
-import { cleanDiet, EXISTING_DIET } from './diet.ts';
+import { cleanDiet, DEFAULT_DIET } from './diet.ts';
 import {
   SETTING_MAX,
   cleanBlocks,
@@ -131,7 +131,7 @@ export interface Ledger {
    *  ('' four times for none). Names show as they are now (renames reach days gone by, L5 r2 #1): the app looks the
    *  ids up in the plans as they are, and uses the names kept here only for a plan or exam removed since. */
   examRefs?: Record<string, [string, string, string, string]>;
-  /** Macros tracked meal by meal (18 Dec), as runs: 1 or 0. Its own part, so an older app's save carries it (carry.ts). */
+  /** Macros tracked meal by meal (18 Dec), as runs: 1 or 0. */
   macro?: Record<string, number>;
 }
 /** Lengths of the ledger's rows, and a day with nothing in it. */
@@ -555,7 +555,7 @@ export function cleanHistory(raw: unknown, v = PLAN_V): History | undefined | { 
           out2.studyMonth = (st.studyMonth == null ? null : cleanStudyMonth(st.studyMonth)) as never;
         else if (k === 'macroBy') out2.macroBy = (st.macroBy === 'meal' ? 'meal' : null) as never;
         else if (k === 'eats') out2.eats = (st.eats === 3 || st.eats === 5 || st.eats === 6 ? st.eats : null) as never;
-        else if (k === 'diet') out2.diet = cleanDiet(st.diet) ?? EXISTING_DIET;
+        else if (k === 'diet') out2.diet = cleanDiet(st.diet) ?? DEFAULT_DIET;
         else if (k === 'work') out2.work = cleanWork(st.work);
         else if (k === 'setup') out2.setup = (st.setup === null ? null : cleanSetup(st.setup)) as never;
         else if (k === 'taper')

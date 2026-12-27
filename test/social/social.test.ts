@@ -6,11 +6,9 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../../src/worker/index.ts';
 import { _resetLimitsForTest, overLimit } from '../../src/worker/api.ts';
-import { FMT, FMT_PLANBY } from '../../src/shared/model/carry.ts';
 import { call, setUpServerTests, sqlite, token } from '../harness.ts';
 
 setUpServerTests();
-const DAY = 86_400_000;
 const ALEX = 'alex@example.com',
   SAM = 'sam@example.com',
   KIM = 'kim@example.com',
@@ -52,7 +50,6 @@ const j = (r: { text: string }) => JSON.parse(r.text);
 type P = { handle: string; name: string };
 type Mine = {
   me: { handle: string; name: string } | null;
-  paused?: { until: number };
   requests: P[];
   following: P[];
   followers: P[];
@@ -98,12 +95,12 @@ const saveMonth = (who: Who, tag?: string) =>
   call('/api/docs/m-2026-11', {
     method: 'PUT',
     jwt: jwt[who],
-    body: JSON.stringify({ t: Date.now(), data: { '2026-11-20': { brisk: 30 } }, base: 0, fmt: FMT }),
+    body: JSON.stringify({ data: { '2026-11-20': { brisk: 30 } }, base: 0 }),
     ...(tag ? { headers: { 'X-Slancio-Account': tag } } : {}),
   });
-async function del(who: Who, forever = false): Promise<void> {
+async function del(who: Who): Promise<void> {
   const tag = (await docsOf(who)).user as string;
-  const r = await call(`/api/docs${forever ? '?forever=1' : ''}`, {
+  const r = await call('/api/docs', {
     method: 'DELETE',
     jwt: jwt[who],
     body: '',
@@ -274,13 +271,6 @@ describe('your profile', () => {
     const me = (await mine(ALEX)).me;
     expect(me?.name).toBe(`Alex K${'x'.repeat(34)}`);
   });
-  it('ignores a search setting an older app sends: everyone can be found (13 Dec)', async () => {
-    for (const findable of [false, 'yes', 1, null]) {
-      const r = await setMe(ALEX, { handle: 'alex_k', name: 'Alex', findable });
-      expect(r.status).toBe(200);
-      expect(j(r).me).toEqual({ handle: 'alex_k', name: 'Alex' });
-    }
-  });
 });
 
 describe('search', () => {
@@ -325,21 +315,9 @@ describe('search', () => {
     }
     expect((await api(ALEX, '/api/social/search')).status).toBe(400);
   });
-  it('finds everyone (there is no switch for it): even someone an older app tried to hide, or hidden before', async () => {
-    await four();
-    expect((await setMe(SAM, { handle: 'sam_p', name: 'Sam', findable: false })).status).toBe(200);
-    expect(await found(ALEX, 'sam')).toEqual(['sam_p']);
-    // A profile switched off before 13 Dec is found too, and anyone can ask to follow it.
-    sqlite.prepare('UPDATE profiles SET findable = 0 WHERE user = ?').run(SAM);
-    expect(await found(KIM, 'sa')).toEqual(['sam_p']);
-    expect((await api(KIM, '/api/social/p/sam_p')).status).toBe(200);
-    expect((await act(KIM, 'request', 'sam_p')).status).toBe(200);
-  });
   it('returns at most 20, best matches first', async () => {
     await four();
-    const add = sqlite.prepare(
-      'INSERT INTO profiles (user, handle, name, fold, findable, created) VALUES (?, ?, ?, ?, 1, 1)',
-    );
+    const add = sqlite.prepare('INSERT INTO profiles (user, handle, name, fold, created) VALUES (?, ?, ?, ?, 1)');
     // Made-up keys of letters only (pal + two letters), at example.com.
     const letters = (i: number) => String.fromCharCode(97 + (i % 26), 97 + Math.floor(i / 26));
     for (let i = 0; i < 30; i++) add.run(`pal${letters(i)}@example.com`, `pal_${i}`, `Pal ${i}`, `pal ${i}`);
@@ -411,11 +389,6 @@ describe('asking to follow, and approving', () => {
       // Unblock always says yes, so it never tells whether a handle exists (review S1).
       expect((await act(ALEX, what, 'nobody_here')).status, what).toBe(what === 'unblock' ? 200 : 404);
     }
-  });
-  it('can ask anyone shown: an older app’s “hide me from search” changes nothing (13 Dec)', async () => {
-    await four();
-    await setMe(SAM, { handle: 'sam_p', name: 'Sam', findable: false });
-    expect((await act(ALEX, 'request', 'sam_p')).status).toBe(200);
   });
   it('Cancel takes your request back; nothing to cancel is "not found"', async () => {
     await four();
@@ -512,7 +485,7 @@ describe('a profile before approval', () => {
   });
   it('is "not found" for nobody, yourself, or a bad handle; anyone else shown can be seen', async () => {
     await four();
-    await setMe(SAM, { handle: 'sam_p', name: 'Sam', findable: false });
+    await setMe(SAM, { handle: 'sam_p', name: 'Sam' });
     for (const h of ['nobody_here', 'alex_k']) expect((await api(ALEX, `/api/social/p/${h}`)).status, h).toBe(404);
     for (const h of ['Sam_P', '__proto__', 'constructor%2F..', 'a', '%00'])
       expect((await api(ALEX, `/api/social/p/${h}`)).status, h).toBeGreaterThanOrEqual(400);
@@ -587,7 +560,7 @@ describe('blocking', () => {
   });
   it('can block anyone shown, with or without a link (everyone can be found since 13 Dec)', async () => {
     await four();
-    await setMe(SAM, { handle: 'sam_p', name: 'Sam', findable: false });
+    await setMe(SAM, { handle: 'sam_p', name: 'Sam' });
     expect((await act(ALEX, 'block', 'sam_p')).status).toBe(200);
     expect(rows('blocks')).toHaveLength(1);
   });
@@ -610,31 +583,12 @@ describe('Delete all data: erased at once (owner, 21 Dec)', () => {
     // Alex's own block goes; Sam's block on Alex is Sam's, and stays (owner's decision on review B1).
     expect(sqlite.prepare('SELECT blocker, blocked FROM blocks').all()).toEqual([{ blocker: SAM, blocked: ALEX }]);
     expect((await mine(ALEX)).me).toBeNull();
-    expect((await mine(ALEX)).paused).toBeUndefined();
     expect(await found(SAM, 'alex')).toEqual([]);
     // Held for Alex for 30 days (review S5), by a one-way code: no email is left in any Social table.
     expect((await setMe(JO, { handle: 'alex_k', name: 'Jo' })).status).toBe(409);
     expect(JSON.stringify(rows('held_handles'))).not.toContain(ALEX);
     expect((await mine(KIM)).counts.following).toBe(0);
     expect((await setMe(ALEX, { handle: 'alex_k', name: 'Alex' })).status).toBe(200);
-  });
-  it('an older app’s "Delete for good" (?forever=1) does the same', async () => {
-    await linked();
-    await del(ALEX, true);
-    for (const t of ['profiles', 'follows', 'blocks'] as const) expect(JSON.stringify(rows(t))).not.toContain(ALEX);
-  });
-  it('a profile hidden by a delete from before 21 Dec stays unseen, and the 15-minute run removes it all', async () => {
-    await linked();
-    // As an older delete left it: the profile hidden until its kept copy ran out.
-    sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 5 * DAY, ALEX);
-    expect(await found(SAM, 'alex')).toEqual([]);
-    expect((await mine(SAM)).followers).toEqual([]);
-    expect((await api(SAM, '/api/social/p/alex_k')).status).toBe(404);
-    await run();
-    for (const t of ['profiles', 'follows', 'blocks'] as const) expect(JSON.stringify(rows(t))).not.toContain(ALEX);
-    // The handle is held for Alex for 30 days from the run (review S5).
-    expect((await setMe(JO, { handle: 'alex_k', name: 'Jo' })).status).toBe(409);
-    expect(rows('profiles')).toHaveLength(3);
   });
   it('someone else’s delete never touches your own profile, follows or blocks with others', async () => {
     await linked();
@@ -645,20 +599,7 @@ describe('Delete all data: erased at once (owner, 21 Dec)', () => {
   });
 });
 
-describe('older app versions and the rest of the server', () => {
-  it('stored documents and their format are unchanged: the data API answers exactly as before', async () => {
-    // Social needed no new format (8 then); the first run's follow-ups made it 9, the last name 10, your own colour 11, sex 12.
-    expect(FMT).toBe(FMT_PLANBY);
-    expect((await saveMonth(ALEX)).status).toBe(200);
-    const before = await docsOf(ALEX);
-    await four();
-    await follows(ALEX, SAM, 'sam_p', 'alex_k');
-    await act(ALEX, 'block', 'kim_r');
-    const after = await docsOf(ALEX);
-    expect(after).toEqual(before);
-    expect(Object.keys(after).sort()).toEqual(['docs', 'user']);
-    expect(sqlite.prepare('SELECT name FROM docs').all()).toEqual([{ name: 'm-2026-11' }]);
-  });
+describe('the rest of the server', () => {
   it('logs no email addresses or handles', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     await four();

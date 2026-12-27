@@ -339,7 +339,7 @@ describe('talking to the account (review r1)', () => {
     vi.stubGlobal('fetch', async () => {
       await wait;
       return json(200, {
-        me: { handle: 'alex_k', name: 'Alex', findable: true },
+        me: { handle: 'alex_k', name: 'Alex' },
         requests: [],
         following: [],
         followers: [],
@@ -366,7 +366,7 @@ describe('talking to the account (review r1)', () => {
       asks++;
       if (asks === 1) await wait;
       return json(200, {
-        me: { handle: asks === 1 ? 'alex_k' : 'kim_r', name: asks === 1 ? 'Alex' : 'Kim', findable: true },
+        me: { handle: asks === 1 ? 'alex_k' : 'kim_r', name: asks === 1 ? 'Alex' : 'Kim' },
         ...lists,
         counts: { requests: 0, following: 0, followers: 0 },
       });

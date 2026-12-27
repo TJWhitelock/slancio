@@ -29,12 +29,9 @@ import {
   SPLIT_KEYS,
 } from '../../src/shared/model/splits.ts';
 import { cleanAnswers, recommend, SPORT_CHOICES } from '../../src/shared/model/trainer.ts';
-import { carryForward, FMT, unknownTo, FMT_PLANBY } from '../../src/shared/model/carry.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 const docs = useDocs;
-// biome-ignore lint/suspicious/noExplicitAny: a saved plan's JSON, read loosely
-type Loose = Record<string, any>;
 
 const ids = (b: ReturnType<typeof buildSplit>): string[] =>
   b ? b.order.flatMap((k) => (b.workouts[k]?.items ?? []).map((e) => e.id)) : [];
@@ -279,107 +276,6 @@ describe('Q7: legs the day after a match get the soft note a long run gets (neve
   });
 });
 
-describe('older apps: the sport is carried when a save from before it drops it', () => {
-  it('a format of its own', () => {
-    // 25 is the physio list's, 26 Meal preferences for recipes', 27 the stretch step's and 28 race plans 6a's (21 Dec).
-    expect(FMT).toBe(FMT_PLANBY);
-    expect(unknownTo('cfg', 23)).toEqual([
-      'homeKit',
-      'homeDbMax',
-      'physio',
-      'foodPrefs',
-      'stretchEnd',
-      'stretchTick',
-      'eats',
-      'routes',
-      'effortTap',
-      'pomLen',
-      'hideClock',
-      'examPace',
-      'topics',
-      'foodLeaveOut',
-      'trainer.sport',
-      'trainer.kit',
-      'split.kit',
-      'goal.more',
-      'goal.6b',
-      'own.sport',
-      'goal.row',
-      'exercise.hold',
-      'setup.plan',
-    ]);
-    expect(unknownTo('cfg', 24)).toEqual([
-      'physio',
-      'foodPrefs',
-      'stretchEnd',
-      'stretchTick',
-      'eats',
-      'routes',
-      'effortTap',
-      'pomLen',
-      'hideClock',
-      'examPace',
-      'topics',
-      'foodLeaveOut',
-      'goal.more',
-      'goal.6b',
-      'own.sport',
-      'goal.row',
-      'exercise.hold',
-      'setup.plan',
-    ]);
-  });
-  const stored = (): Record<string, unknown> => {
-    const c = defaultCfg();
-    c.settings.start = MON;
-    const r = chooseSplit(c, { id: 'fb3', aim: 'run', sport: 'cycle', level: 'some', place: 'gym' }, MON);
-    if (!r.ok) throw new Error(r.problem);
-    return JSON.parse(JSON.stringify({ ...r.cfg, trainer: cleanAnswers({ aim: 'run', sport: 'cycle' }) }));
-  };
-  const older = (s: Record<string, unknown>, edit: (x: Loose) => void = () => {}) => {
-    const x = JSON.parse(JSON.stringify(s));
-    delete x.trainer.sport;
-    delete x.exercise.split.sport;
-    edit(x);
-    return x;
-  };
-  it('a save from format 23 without it gets the stored one back, in the answers and the split', () => {
-    const s = stored(),
-      out = carryForward('cfg', older(s), s, unknownTo('cfg', 23)) as Loose;
-    expect(out.trainer.sport).toBe('cycle');
-    expect(out.exercise.split.sport).toBe('cycle');
-  });
-  it('not when that app changed the aim, or chose another split', () => {
-    const s = stored(),
-      aim = carryForward(
-        'cfg',
-        older(s, (x) => {
-          x.trainer.aim = 'muscle';
-          x.exercise.split.aim = 'muscle';
-        }),
-        s,
-        unknownTo('cfg', 23),
-      ) as Loose;
-    expect(aim.trainer).not.toHaveProperty('sport');
-    expect(aim.exercise.split).not.toHaveProperty('sport');
-    const other = carryForward(
-      'cfg',
-      older(s, (x) => {
-        x.exercise.split.id = 'fb2';
-      }),
-      s,
-      unknownTo('cfg', 23),
-    ) as Loose;
-    expect(other.exercise.split).not.toHaveProperty('sport');
-  });
-  it('a save from this format is taken as it is (back to Running stays Running)', () => {
-    const s = stored(),
-      out = carryForward('cfg', older(s), s, unknownTo('cfg', FMT)) as Loose;
-    expect(out.trainer).not.toHaveProperty('sport');
-    expect(out.exercise.split).not.toHaveProperty('sport');
-  });
-});
-
 /* ---------- the screens ---------- */
 type Screen = FunctionComponent<Record<string, unknown>>;
 const V: Record<string, Screen> = {};
@@ -412,6 +308,7 @@ async function fresh(): Promise<void> {
     sex: 'female',
     born: '1994-05',
     areas: { exercise: true, study: false, diet: false, planner: false },
+    planBy: 'days',
     pic: null,
   };
   const deps = {

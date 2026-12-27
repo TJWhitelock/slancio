@@ -73,18 +73,16 @@ describe('addresses', () => {
     morePage,
     friend,
   });
-  it('opens #friends and #friends/p/<handle> over Feed (layout D, 13 Dec); #friends/find opens Friends (14 Dec)', () => {
+  it('opens #friends and #friends/p/<handle> over Feed (layout D, 13 Dec)', () => {
     // Following | Followers (17 Dec): #friends is Following, #friends/followers Followers.
     expect(parseHash('#friends')).toEqual({ ...page('friends'), friendsView: 'following' });
     expect(parseHash('#friends/followers')).toEqual({ ...page('friends'), friendsView: 'followers' });
-    // Find people went (decision 6A, 14 Dec): its search is on Following.
-    expect(parseHash('#friends/find')).toEqual({ ...page('friends'), friendsView: 'following' });
+    expect(parseHash('#friends/find')).toBeNull();
     expect(parseHash('#friends/p/sam_p')).toEqual(page('friend', 'sam_p'));
     expect(PAGES.friends).toBe('Friends');
     expect(PAGES.findpeople).toBeUndefined();
     expect(hashTitle('#friends')).toBe('Following');
     expect(hashTitle('#friends/followers')).toBe('Followers');
-    expect(hashTitle('#friends/find')).toBe('Following');
   });
   it('writes each back as its address', () => {
     expect(hashOf({ tab: 'feed', settings: true, morePage: 'friends' })).toBe('#friends');
@@ -92,8 +90,6 @@ describe('addresses', () => {
       '#friends/followers',
     );
     expect(hashOf({ tab: 'feed', settings: true, morePage: 'friend', friend: 'sam_p' })).toBe('#friends/p/sam_p');
-    // An old-style address of the page gets its own.
-    expect(parseHash('#more/friends')).toEqual({ ...page('friends'), friendsView: 'following' });
   });
   it('takes only a real handle from the address, and names nothing otherwise', () => {
     for (const h of [
@@ -165,7 +161,7 @@ describe('Friends’ button (on Feed since layout D, 13 Dec)', () => {
     // With one: search, which opens Friends with its box ready (decision 6A, 14 Dec), and the bell.
     expect(labels(html('TopBar'))).toEqual(['Search people', 'Notifications']);
     useDocs({}, (c) => {
-      c.settings.setup = { todo: [], planner: false, nudge: true };
+      c.settings.setup = { todo: [], planner: false, nudge: true, planBy: 'times', planChosen: 'times' };
     });
     expect(labels(html('TopBar'))).toEqual(['Search people', 'Notifications']);
   });
@@ -197,13 +193,13 @@ describe('Friends’ button (on Feed since layout D, 13 Dec)', () => {
 });
 
 describe('the dot', () => {
-  it('shows only with a profile, not paused, and something new since the bell was opened (stage 4)', () => {
+  it('shows only with a profile and something new since the bell was opened (stage 4)', () => {
     expect(friendsDot(NONE)).toBe(false);
     expect(friendsDot({ ...NONE, loaded: false })).toBe(false);
     expect(friendsDot({ ...LINKED, unseen: 0 })).toBe(false);
     // A request still waiting but already seen in the bell: no dot.
     expect(friendsDot({ ...LINKED, unseen: 0, counts: { ...LINKED.counts, requests: 1 } })).toBe(false);
-    expect(friendsDot({ ...LINKED, me: null, paused: { until: 1 } })).toBe(false);
+    expect(friendsDot({ ...LINKED, me: null })).toBe(false);
     expect(friendsDot(LINKED)).toBe(true);
     expect(newWords(LINKED)).toBe('1 new notification');
     expect(newWords({ ...LINKED, unseen: 4 })).toBe('4 new notifications');
@@ -277,11 +273,6 @@ describe('the pages', () => {
   it('Friends with no handle yet asks for one (Your profile, 23 Dec)', () => {
     setUi({ tab: 'today', settings: true, morePage: 'friends' });
     expect(text(html('FriendsPage'))).toContain('Your profile');
-  });
-  it('Friends while a delete is kept says it is paused until the date', () => {
-    _setSocialForTest({ ...NONE, paused: { until: new Date(`${addD(TODAY, 7)}T10:00:00`).getTime() } });
-    setUi({ tab: 'today', settings: true, morePage: 'friends' });
-    expect(text(html('FriendsPage'))).toMatch(/paused/);
   });
   it('Friends’ search: the box, no note under it (Find people’s page went, 14 Dec)', () => {
     _setSocialForTest(LINKED);

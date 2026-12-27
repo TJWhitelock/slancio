@@ -7,7 +7,8 @@ CREATE TABLE IF NOT EXISTS docs (
   PRIMARY KEY (user, name)
 );
 
--- One row per phone that has reminders switched on. The Worker also makes this table itself on first use.
+-- One row per phone that has reminders switched on. The Worker also makes this table itself on first use
+-- (src/worker/push.ts PUSH_TABLES: the same statements).
 CREATE TABLE IF NOT EXISTS push (
   endpoint TEXT PRIMARY KEY,
   user     TEXT NOT NULL,
@@ -28,7 +29,9 @@ CREATE TABLE IF NOT EXISTS push (
   paused   TEXT, -- "Reminders on this phone" off: "1" sends it nothing, the test included, until on; NULL: on
   weigh    TEXT, -- "1": the morning reminder says "Weigh-in today." on a weigh-in day (phase 3.3)
   study    TEXT, -- "0": a study block's start; "10": also 10 minutes before (phase 3.2); NULL: off
-  y_sent   TEXT -- the last study reminder sent: "<block start>#b" (10 before) or "#s" (at the start)
+  y_sent   TEXT, -- the last study reminder sent: "<block start>#b" (10 before) or "#s" (at the start)
+  habits   TEXT, -- habit reminders (JSON: habit key -> "HH:MM", "if not done by")
+  habits_sent TEXT -- the day each habit reminder was last sent (JSON: habit key -> date)
 );
 CREATE INDEX IF NOT EXISTS push_user ON push (user);
 
@@ -49,26 +52,17 @@ CREATE TABLE IF NOT EXISTS sent (user TEXT NOT NULL, k TEXT NOT NULL, ref TEXT N
 -- no data. The Worker also makes this table itself on first use.
 CREATE TABLE IF NOT EXISTS gens (user TEXT PRIMARY KEY, gen INTEGER NOT NULL);
 
--- One row per one-off data job that has run (src/worker/oneoff.ts), so it never runs again. The Worker also makes this
--- table itself on first use.
-CREATE TABLE IF NOT EXISTS oneoff (job TEXT PRIMARY KEY, at INTEGER NOT NULL);
-
--- Social, stage 1 (src/worker/socialdb.ts): each person's @handle and display name (`findable` is no longer used:
--- since 13 Dec everyone can be found); who follows whom (asked, or approved); and who has blocked whom. `user`,
--- `follower`, `followee`, `blocker` and `blocked` are the signed-in email in lower case, the same key the documents use, and never leave the server:
--- people are named to each other only by @handle. `until` was set by a delete before 21 Dec, which hid the profile while
--- the deleted data was kept to restore; the scheduled run erases any such profile. The Worker also makes these tables
--- itself on first use.
+-- Social, stage 1 (src/worker/socialdb.ts): each person's @handle and display name; who follows whom (asked, or
+-- approved); and who has blocked whom. `user`, `follower`, `followee`, `blocker` and `blocked` are the signed-in email
+-- in lower case, the same key the documents use, and never leave the server: people are named to each other only by
+-- @handle. The Worker also makes these tables itself on first use.
 CREATE TABLE IF NOT EXISTS profiles (
   user     TEXT PRIMARY KEY,
   handle   TEXT NOT NULL UNIQUE,
   name     TEXT NOT NULL,
   fold     TEXT NOT NULL,
-  findable INTEGER NOT NULL DEFAULT 1,
-  created  INTEGER NOT NULL,
-  until    INTEGER
+  created  INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS profiles_until ON profiles (until);
 CREATE TABLE IF NOT EXISTS follows (
   follower TEXT NOT NULL,
   followee TEXT NOT NULL,

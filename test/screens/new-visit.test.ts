@@ -5,7 +5,7 @@ import { newVisitHash } from '../../src/app/lib/ui.ts';
 
 describe('a new visit', () => {
   it('opens on Today when the address names another tab', () => {
-    for (const h of ['#study', '#exercise', '#food', '#you'])
+    for (const h of ['#study', '#exercise', '#diet', '#you'])
       expect(newVisitHash(h, 'navigate', false), h).toBe('#today');
   });
   it('a reload, Back or Forward, or the app’s own history entry: where it was', () => {

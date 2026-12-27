@@ -5,6 +5,40 @@
 //   reminder it is, so nothing from anyone's data goes through Apple's, Google's or anyone else's push servers.
 import type { Db } from './api.ts';
 
+/** The reminders tables (schema.sql has the same statements, with a note on each column). */
+const PUSH_TABLES: readonly string[] = [
+  `CREATE TABLE IF NOT EXISTS push (
+    endpoint TEXT PRIMARY KEY,
+    user     TEXT NOT NULL,
+    p256dh   TEXT NOT NULL,
+    auth     TEXT NOT NULL,
+    tz       TEXT NOT NULL,
+    morning  TEXT,
+    evening  TEXT,
+    m_sent   TEXT,
+    e_sent   TEXT,
+    t        INTEGER NOT NULL,
+    meals    TEXT,
+    meals_sent TEXT,
+    friends  TEXT,
+    friends_sent TEXT,
+    work     TEXT,
+    w_sent   TEXT,
+    paused   TEXT,
+    weigh    TEXT,
+    study    TEXT,
+    y_sent   TEXT,
+    habits   TEXT,
+    habits_sent TEXT
+  )`,
+  'CREATE INDEX IF NOT EXISTS push_user ON push (user)',
+  // The person's schedule from their plan (16 Dec): kind and local time only, replaced whole by any of their phones.
+  'CREATE TABLE IF NOT EXISTS remind (user TEXT NOT NULL, at TEXT NOT NULL, k TEXT NOT NULL, PRIMARY KEY (user, at, k))',
+  'CREATE TABLE IF NOT EXISTS remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER, endonly INTEGER)',
+  // Reminders sent, for the bell (phase 2, 16 Dec): kind and time only, kept 2 days.
+  'CREATE TABLE IF NOT EXISTS sent (user TEXT NOT NULL, k TEXT NOT NULL, ref TEXT NOT NULL, at INTEGER NOT NULL, a TEXT, PRIMARY KEY (user, k, ref))',
+];
+
 export type Kind = 'm' | 'mg' | 'e' | 't' | 'w' | 'y' | 'h' | MealKind | FriendKind | '+';
 /** One reminder due for a phone in a run (phase 3.5): how it is claimed (so two runs can never both send it), and
  *  how the claim is given back if the push doesn't get through. */
@@ -53,7 +87,6 @@ export type MealSlot = keyof typeof MEAL_KINDS;
 const MEAL_SLOTS = Object.keys(MEAL_KINDS) as MealSlot[];
 /** A phone's meal reminder times, as sent: an object of meal → "HH:MM", only the six meals. Null if anything is off. */
 export function cleanMeals(v: unknown): Partial<Record<MealSlot, string>> | null {
-  if (v === undefined) return {};
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const out: Partial<Record<MealSlot, string>> = {};
   for (const [k, at] of Object.entries(v)) {
@@ -69,10 +102,8 @@ export const MAX_HABIT_TIMES = 12;
 const HABIT_KEY = /^[A-Za-z0-9_-]{1,40}$/;
 export const AT_HABITS =
   /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\|[A-Za-z0-9_-]{1,40}(,[A-Za-z0-9_-]{1,40}){0,11}$/;
-/** A phone's habit reminder times, as sent: at most 12, each a key and "HH:MM". Null if anything is off; {} if left
- *  out (an older app). */
+/** A phone's habit reminder times, as sent: at most 12, each a key and "HH:MM". Null if anything is off or missing. */
 export function cleanHabitTimes(v: unknown): Record<string, string> | null {
-  if (v === undefined) return {};
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const e = Object.entries(v);
   if (e.length > MAX_HABIT_TIMES) return null;
@@ -297,7 +328,7 @@ const timeMins = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.sl
 /** A night's quiet hours from the schedule (phase 3.4): 'q' from, 'u' until, "YYYY-MM-DDTHH:MM" on the phone's clock. */
 export type QuietMark = readonly [at: string, k: 'q' | 'u'];
 /** How far back the last mark may be and still say what now is: a night and a bit. Older, or none, means the fixed
- *  hours (an older app, or a schedule that has run out). */
+ *  hours (no bedtime planned, or a schedule that has run out). */
 const QUIET_REACH_MINS = 36 * 60;
 /** Quiet now on the phone's clock: by the person's own nights from the schedule (an hour before bed until waking,
  *  phase 3.4), or from 22:00 to 07:00 without them (Fable's review). Friends notifications and the evening check-in
@@ -524,88 +555,12 @@ async function noteSent(db: Db, user: string, k: string, ref: string, a: string 
     /* the reminder went; only its line in the bell is missing */
   }
 }
-/** The reminders table. Deploys don't run schema.sql, so the Worker makes it on first use (once per instance). */
+/** The reminders tables. Deploys don't run schema.sql, so the Worker makes them on first use (once per instance). The
+ *  same statements are in schema.sql. */
 let ready = false;
 export async function ensurePushTable(db: Db): Promise<void> {
   if (ready) return;
-  await db
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS push (
-        endpoint TEXT PRIMARY KEY,
-        user     TEXT NOT NULL,
-        p256dh   TEXT NOT NULL,
-        auth     TEXT NOT NULL,
-        tz       TEXT NOT NULL,
-        morning  TEXT,
-        evening  TEXT,
-        m_sent   TEXT,
-        e_sent   TEXT,
-        t        INTEGER NOT NULL,
-        meals    TEXT,
-        meals_sent TEXT
-      )`,
-    )
-    .bind()
-    .run();
-  await db.prepare('CREATE INDEX IF NOT EXISTS push_user ON push (user)').bind().run();
-  // A table made before meal reminders or Friends notifications: add whichever of their columns it lacks.
-  const { results } = await db.prepare('PRAGMA table_info(push)').bind().all<{ name: string }>();
-  for (const col of [
-    'meals',
-    'meals_sent',
-    'friends',
-    'friends_sent',
-    'work',
-    'w_sent',
-    'paused',
-    'weigh',
-    'study',
-    'y_sent',
-    'habits',
-    'habits_sent',
-  ])
-    if (!results.some((c) => c.name === col)) await db.prepare(`ALTER TABLE push ADD COLUMN ${col} TEXT`).bind().run();
-  // Discreet went (17 Dec): its column goes, and what it held with it. Two new instances at once may both try; the
-  // second finds it gone, which is fine. (Roll forward only: the previous version still writes this column.)
-  if (results.some((c) => c.name === 'discreet'))
-    await db
-      .prepare('ALTER TABLE push DROP COLUMN discreet')
-      .bind()
-      .run()
-      .catch(() => undefined);
-  // The person's schedule from their plan (16 Dec): kind and local time only, replaced whole by any of their phones.
-  await db
-    .prepare(
-      'CREATE TABLE IF NOT EXISTS remind (user TEXT NOT NULL, at TEXT NOT NULL, k TEXT NOT NULL, PRIMARY KEY (user, at, k))',
-    )
-    .bind()
-    .run();
-  await db
-    .prepare(
-      'CREATE TABLE IF NOT EXISTS remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER, endonly INTEGER)',
-    )
-    .bind()
-    .run();
-  // A table made before Just the days (26 Dec): its end-of-day flag added (empty: as before).
-  const stampCols = await db.prepare('PRAGMA table_info(remind_stamp)').bind().all<{ name: string }>();
-  // Two new instances at once may both try: "already there" counts as done. Any other failure is said (no personal
-  // data) and thrown, so the table is not marked ready and the next use tries again.
-  if (!stampCols.results.some((c) => c.name === 'endonly'))
-    try {
-      await db.prepare('ALTER TABLE remind_stamp ADD COLUMN endonly INTEGER').bind().run();
-    } catch (e) {
-      if (!/duplicate column/i.test(String(e))) {
-        console.error('push: could not add remind_stamp.endonly; will retry');
-        throw e;
-      }
-    }
-  // Reminders sent, for the bell (phase 2, 16 Dec): kind and time only, kept 2 days.
-  await db
-    .prepare(
-      'CREATE TABLE IF NOT EXISTS sent (user TEXT NOT NULL, k TEXT NOT NULL, ref TEXT NOT NULL, at INTEGER NOT NULL, a TEXT, PRIMARY KEY (user, k, ref))',
-    )
-    .bind()
-    .run();
+  for (const sql of PUSH_TABLES) await db.prepare(sql).bind().run();
   ready = true;
 }
 export const _resetPushTableForTest = (): void => {
@@ -624,8 +579,7 @@ export async function runReminders(
   const db = env.DB;
   await ensurePushTable(db);
   const { results } = await db.prepare('SELECT * FROM push').bind().all<Sub>();
-  // The plan schedules (16 Dec): workouts by person, the days with something left, and who has sent one at all (an
-  // older app never does, so its evening reminder comes as it always has).
+  // The plan schedules (16 Dec): workouts by person, the days with something left, and who has sent one.
   const sched = (
       await db
         .prepare('SELECT user, at, k FROM remind ORDER BY at')
@@ -639,7 +593,7 @@ export async function runReminders(
         .all<{ user: string; t: number | null; endonly: number | null }>()
     ).results,
     // Who has sent a schedule, and whether within 7 days (F2): a recent one decides the evening reminder for all it
-    // covers; an old one stops it; none at all (an older app) leaves it as it always was.
+    // covers; an old one, or none yet, stops it.
     stamps = new Map(
       stampRows.map((r) => [r.user, r.t == null ? undefined : r.t >= now.getTime() - FRESH_MS] as const),
     ),
@@ -662,12 +616,8 @@ export async function runReminders(
     else if (r.k === 'g') weighs.add(`${r.user}|${r.at}`);
     else if (r.k === 'h' && AT_HABITS.test(r.at))
       owedHabits.set(`${r.user}|${r.at.slice(0, 10)}`, new Set(r.at.slice(11).split(',')));
-  /** The evening reminder: as always with no schedule ever sent; with one, only on a day with something left, and
-   *  only while the schedule is fresh. */
-  const eveningOk = (user: string, day: string): boolean => {
-    const fresh = stamps.get(user);
-    return fresh === undefined || (fresh && left.has(`${user}|${day}`));
-  };
+  /** The evening reminder: only on a day the schedule says has something left, and only while it is fresh. */
+  const eveningOk = (user: string, day: string): boolean => stamps.get(user) === true && left.has(`${user}|${day}`);
   const jobs: (() => Promise<void>)[] = [];
   for (const s of results) {
     // Paused on this phone: nothing at all until it is switched back on (phase 2).
@@ -767,8 +717,8 @@ export async function runReminders(
         },
       });
     }
-    // The evening check-in keeps the person's quiet hours, once their app sends them (phase 3.4); an older app's
-    // evening reminder comes as it always has.
+    // The evening check-in keeps the person's quiet hours, when the schedule has them (phase 3.4); with none (no
+    // bedtime planned) it comes at its time.
     // Judged at the time it is set for, not when the run gets to it (it may run up to 30 minutes late), so the server
     // agrees with what the Reminders page says under the time (review).
     const quietUser = quiets.get(s.user),

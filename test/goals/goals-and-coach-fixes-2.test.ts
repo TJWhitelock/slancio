@@ -1,11 +1,10 @@
-// Phase K integration review, round 2 (K-int r2): sync keeps the other device's move to goals and any newer version
-// of the goals or the coach's store; the coach's store reads the old plan's lighter weeks before the move is stored;
-// the coach reads the exam as it was on each day; undos survive a merge; and the review's small fixes.
+// Phase K integration review, round 2 (K-int r2): sync keeps any newer version of the goals or the coach's store from
+// the other device; the coach reads the exam as it was on each day; undos survive a merge; and the review's small fixes.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { acceptCard } from '../../src/app/lib/changes/goals.ts';
 import * as plan from '../../src/app/lib/changes/plan.ts';
-import { coachCards, coachLighter, coachState } from '../../src/app/lib/coaching.ts';
+import { coachCards } from '../../src/app/lib/coaching.ts';
 import { examOn } from '../../src/app/lib/dated.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import * as ui from '../../src/app/lib/ui.ts';
@@ -22,7 +21,7 @@ import {
 } from '../../src/shared/model/coach.ts';
 import { addD, wkStart } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
-import { fromLegacy, type Goals, trainingPhase } from '../../src/shared/model/goals.ts';
+import type { Goals } from '../../src/shared/model/goals.ts';
 import { mergePlan } from '../../src/shared/model/merge.ts';
 import type { Cfg, Day, Exercise, SetLog } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -36,44 +35,6 @@ const at = (d: string): void => {
   vi.setSystemTime(new Date(`${d}T10:00:00`));
 };
 
-/* ---------- #1: the other device's move to goals is kept ---------- */
-describe('sync keeps the other device’s move to goals (r2 #1)', () => {
-  /** A 12-week plan from MON, moved to goals on `day`. */
-  const moved = (day: string): Goals => {
-    const c = defaultCfg();
-    c.settings.start = MON;
-    c.settings.weeks = 12;
-    return fromLegacy(c, day);
-  };
-  const withGoals = (g: Goals): Cfg => {
-    const c = defaultCfg();
-    c.goals = g;
-    return c;
-  };
-  it('days between the two moves keep the phases the other device showed, whichever moved first', () => {
-    const early = moved(D(1)),
-      late = moved(D(8));
-    // This phone moved first; the other device (later) showed week 2 as the old plan's "Settle in".
-    expect(trainingPhase(late, D(8 - 1)).name).toBe('Settle in');
-    const out = mergePlan(withGoals(early), withGoals(late), D(10)).goals as Goals;
-    expect(out.migrated).toBe(D(8));
-    expect(out.legacy).toEqual(late.legacy);
-    for (let d = D(0); d < D(10); d = addD(d, 1)) expect(trainingPhase(out, d)).toEqual(trainingPhase(late, d));
-    // And the other way round: the other device moved first, so its day is kept.
-    const back = mergePlan(withGoals(late), withGoals(early), D(10)).goals as Goals;
-    expect(back.migrated).toBe(D(1));
-  });
-  it('this phone’s move is kept when the other device has none stored in its goals', () => {
-    const mine = moved(D(1)),
-      theirs: Goals = { ...moved(D(8)) };
-    delete theirs.migrated;
-    delete theirs.legacy;
-    const out = mergePlan(withGoals(mine), withGoals(theirs), D(10)).goals as Goals;
-    expect(out.migrated).toBe(D(1));
-    expect(out.legacy).toEqual(mine.legacy);
-  });
-});
-
 /* ---------- #2: a newer version on the server is kept ---------- */
 describe('sync keeps another version’s goals and coach store from the other device (r2 #2)', () => {
   it('this phone’s version 1 never overwrites them', () => {
@@ -86,23 +47,6 @@ describe('sync keeps another version’s goals and coach store from the other de
     const out = mergePlan(mine, theirs, D(3));
     expect(out.goals).toEqual({ v: 2, areas: ['x'] });
     expect(out.coach).toEqual({ v: 2, notes: [1] });
-  });
-});
-
-/* ---------- #3: the old plan's lighter week reads before the move is stored ---------- */
-describe('the coach reads the old plan’s lighter weeks before the move to goals is stored (r2 #3)', () => {
-  it('in the old plan’s lighter week, unconfirmed: the week reads lighter, and nothing is stored', () => {
-    // An 8-week plan's lighter week is its fourth (as goals-and-coach-fixes.test.ts's TODAY).
-    const today = D(23);
-    at(today);
-    useDocs({}, (c) => {
-      c.settings.weeks = 8;
-      c.coach = emptyStore();
-    });
-    const before = JSON.stringify(cfg());
-    expect(coachLighter(today)).toBe(true);
-    expect(coachState().store.lighter).toContain(wkStart(today));
-    expect(JSON.stringify(cfg())).toBe(before);
   });
 });
 

@@ -204,7 +204,7 @@ test('Move…: just this week or every week, a swap, the reasons a day can’t b
   await undo(page);
   await expect(page.getByRole('button', { name: /^Wednesday/ })).toContainText('Workout');
   // Exercise's card offers Move… and the week's plan too (I-int r1a #1), behind its "···" since Phase L1.
-  await page.goto('/#gym');
+  await page.goto('/#exercise');
   const more = page.locator('#app .traincard').getByRole('button', { name: 'More for this workout' });
   await more.click();
   await sheet(page).getByRole('button', { name: 'Move…' }).click();

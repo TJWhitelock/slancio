@@ -1,14 +1,12 @@
 // Reminders: where pushes may go, when they are due, that they are signed and encrypted correctly, and that each
 // person can only see and change their own phones.
 import { mergedNote, NOTES } from '../../src/shared/notes.ts';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import worker from '../../src/worker/index.ts';
 import {
-  _resetPushTableForTest,
   cleanMeals,
   due,
   encrypt,
-  ensurePushTable,
   fromB64u,
   isPushEndpoint,
   localNow,
@@ -270,6 +268,8 @@ describe('signing and encrypting', () => {
   });
 });
 
+/** Every field the app sends with a phone's reminders, as it sends them with nothing else on. */
+const ALL_OFF = { meals: {}, friends: '', work: null, paused: false, weigh: false, study: null, habits: {} };
 const sub = (o: Record<string, unknown> = {}) =>
   JSON.stringify({
     endpoint: FCM,
@@ -277,10 +277,19 @@ const sub = (o: Record<string, unknown> = {}) =>
     tz: 'Europe/London',
     morning: '07:30',
     evening: null,
+    ...ALL_OFF,
     ...o,
   });
 
 describe('the reminders API', () => {
+  it('refuses a save that leaves out any field the app sends', async () => {
+    for (const k of Object.keys(ALL_OFF)) {
+      const body = JSON.parse(sub()) as Record<string, unknown>;
+      delete body[k];
+      expect((await call('/api/push', { method: 'PUT', jwt: alex, body: JSON.stringify(body) })).status, k).toBe(400);
+    }
+    expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub() })).status).toBe(200);
+  });
   it('gives the public key, or says reminders are not set up', async () => {
     const r = await call('/api/push/key', { jwt: alex });
     expect(JSON.parse(r.text)).toEqual({ key: env.VAPID_PUBLIC });
@@ -365,9 +374,8 @@ describe('the reminders API', () => {
     await call('/api/push', { method: 'DELETE', jwt: alex, body: JSON.stringify({ endpoint: FCM }) });
     expect(JSON.parse((await get(alex)).text)).toEqual({ sub: null });
   });
-  // Phase 2 (16 Dec, owner): "Pause all", now the main switch (17 Dec). Kept on the server; an older app that leaves it
-  // out keeps it.
-  it('pauses a phone and reads it back; a save without "paused" keeps it; anything but true or false is refused', async () => {
+  // Phase 2 (16 Dec, owner): "Pause all", now the main switch (17 Dec). Kept on the server.
+  it('pauses a phone and reads it back; every save says it; anything but true or false is refused', async () => {
     const get = async () =>
       JSON.parse(
         (await call('/api/push/get', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) })).text,
@@ -375,11 +383,11 @@ describe('the reminders API', () => {
     const put = (o: Record<string, unknown>) => call('/api/push', { method: 'PUT', jwt: alex, body: sub(o) });
     expect((await put({ paused: true })).status).toBe(200);
     expect((await get()).paused).toBe(true);
-    expect((await put({ evening: '21:00' })).status).toBe(200);
+    expect((await put({ evening: '21:00', paused: true })).status).toBe(200);
     expect(await get()).toMatchObject({ evening: '21:00', paused: true });
     expect((await put({ paused: false })).status).toBe(200);
     expect((await get()).paused).toBe(false);
-    for (const paused of ['true', 1, null]) expect((await put({ paused })).status, String(paused)).toBe(400);
+    for (const paused of ['true', 1, null, undefined]) expect((await put({ paused })).status, String(paused)).toBe(400);
     // Handed to someone else who signs in on it: not paused for them.
     await put({ paused: true });
     await call('/api/push', { method: 'PUT', jwt: sam, body: sub({}) });
@@ -406,7 +414,7 @@ describe('the reminders API', () => {
       study: null,
       habits: {},
     });
-    // An older app's save (no meals) keeps working, and clears them.
+    // A save with no meals on clears them.
     expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub() })).status).toBe(200);
     expect(JSON.parse((await get()).text)).toEqual({
       morning: '07:30',
@@ -483,6 +491,12 @@ describe('the scheduled run', () => {
     expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub(o) })).status).toBe(200);
   it('sends what is due once, and nothing else', async () => {
     await add({ evening: '21:00' });
+    // The app's schedule: something is left on 8 December, so its evening reminder comes.
+    await call('/api/push/schedule', {
+      method: 'PUT',
+      jwt: alex,
+      body: JSON.stringify({ stamp: Date.now(), items: [['2026-12-08', 'x']] }),
+    });
     expect(await runReminders({ ...env, DB: db }, new Date('2026-12-08T07:40:00Z'))).toEqual({
       sent: 1,
       gone: 0,
@@ -566,7 +580,7 @@ describe('the scheduled run', () => {
     // Weeks later, past the schedule's 14 days: still no morning or lunch.
     for (const at of ['07:31', '12:31'])
       expect((await runReminders({ ...env, DB: db }, new Date(`2026-12-30T${at}:00Z`))).sent, at).toBe(0);
-    // Days and times again (the flag left out, as an older app sends it): the morning and lunch come back.
+    // Days and times again (the flag left out, as the app sends it then): the morning and lunch come back.
     expect((await put({ stamp: 2000, items })).status).toBe(200);
     for (const at of ['07:31', '12:31'])
       expect((await runReminders({ ...env, DB: db }, new Date(`2026-12-31T${at}:00Z`))).sent, at).toBe(1);
@@ -641,15 +655,6 @@ describe('the scheduled run', () => {
     reply = 201;
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T12:55:00Z'))).sent).toBe(1);
   });
-  it('a phone made before meal reminders (no meal columns) is brought up to date', async () => {
-    sqlite.exec('DROP TABLE push');
-    sqlite.exec(
-      'CREATE TABLE push (endpoint TEXT PRIMARY KEY, user TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL, tz TEXT NOT NULL, morning TEXT, evening TEXT, m_sent TEXT, e_sent TEXT, t INTEGER NOT NULL)',
-    );
-    _resetPushTableForTest();
-    await add({ morning: null, meals: { lunch: '12:30' } });
-    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T12:40:00Z'))).sent).toBe(1);
-  });
   it('the end-of-day flag follows the newest upload only, even when two land at once', async () => {
     const { STAMP_UPSERT } = await import('../../src/worker/pushapi.ts');
     await add({ morning: '07:30' });
@@ -669,47 +674,6 @@ describe('the scheduled run', () => {
     // The newer one without it clears it.
     sqlite.prepare(STAMP_UPSERT).run('alex@example.com', 4000, Date.now(), null);
     expect(sqlite.prepare('SELECT stamp, endonly FROM remind_stamp').get()).toEqual({ stamp: 4000, endonly: null });
-  });
-  it('adding the end-of-day column: only "already there" counts as done; any other failure is retried', async () => {
-    sqlite.exec('DROP TABLE remind_stamp');
-    sqlite.exec('CREATE TABLE remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER)');
-    const failing = (msg: string) =>
-      ({
-        prepare: (sql: string) =>
-          sql.startsWith('ALTER TABLE remind_stamp')
-            ? {
-                bind: () => ({
-                  run: async () => {
-                    throw new Error(msg);
-                  },
-                }),
-              }
-            : db.prepare(sql),
-      }) as unknown as typeof db;
-    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-    _resetPushTableForTest();
-    await expect(ensurePushTable(failing('D1_ERROR: disk I/O error'))).rejects.toThrow();
-    expect(errors).toHaveBeenCalled();
-    expect(JSON.stringify(errors.mock.calls)).not.toMatch(/@|alex/);
-    // Not marked ready: the next use tries again, and adds it.
-    await ensurePushTable(db);
-    expect(
-      (sqlite.prepare('PRAGMA table_info(remind_stamp)').all() as { name: string }[]).some((c) => c.name === 'endonly'),
-    ).toBe(true);
-    // Another instance added it first: fine.
-    _resetPushTableForTest();
-    await expect(ensurePushTable(failing('duplicate column name: endonly'))).resolves.toBeUndefined();
-    errors.mockRestore();
-  });
-  it('a schedule table made before Just the days (no end-of-day column) is brought up to date', async () => {
-    sqlite.exec('DROP TABLE remind_stamp');
-    sqlite.exec('CREATE TABLE remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER)');
-    _resetPushTableForTest();
-    await add({ morning: '07:30' });
-    const put = (body: Record<string, unknown>) =>
-      call('/api/push/schedule', { method: 'PUT', jwt: alex, body: JSON.stringify(body) });
-    expect((await put({ stamp: 1000, items: [['2026-12-08', 'x']], endOnly: true })).status).toBe(200);
-    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T07:31:00Z'))).sent).toBe(0);
   });
   it('sends once even when two runs overlap', async () => {
     await add();
@@ -865,8 +829,8 @@ describe('before a workout (16 Dec, phase 1)', () => {
   });
   it('the evening reminder comes only on days with something left, once the app has sent a schedule', async () => {
     await phone({ evening: '21:00', work: null });
-    // An older app (no schedule ever): as before.
-    expect((await run('2026-12-08T21:01:00Z')).sent).toBe(1);
+    // No schedule sent yet: nothing to say a day has something left, so no evening reminder.
+    expect((await run('2026-12-08T21:01:00Z')).sent).toBe(0);
     await put([['2026-12-10', 'x']]);
     expect((await run('2026-12-09T21:01:00Z')).sent).toBe(0);
     expect((await run('2026-12-10T21:01:00Z')).sent).toBe(1);
@@ -1016,7 +980,7 @@ describe('before a workout (16 Dec, phase 1)', () => {
     expect((await run('2026-12-08T21:35:00Z')).sent).toBe(1);
   });
   // Phase 3.3 (16 Dec): the morning reminder says "Weigh-in today." on a weigh-in day, only if this phone asked.
-  it('weigh-in day in the morning reminder: only with the switch on and a "g" day; kept when an older app leaves it out', async () => {
+  it('weigh-in day in the morning reminder: only with the switch on and a "g" day', async () => {
     const kinds = () =>
       (sqlite.prepare("SELECT k FROM sent WHERE user = 'alex@example.com' ORDER BY at").all() as { k: string }[]).map(
         (r) => r.k,
@@ -1029,18 +993,13 @@ describe('before a workout (16 Dec, phase 1)', () => {
     expect(kinds()).toEqual(['mg', 'm']);
     // The words: never a weight, a trend or a target.
     expect(NOTES.mg).toEqual({ title: 'Good morning', body: 'Weigh-in today.' });
-    // An older app's save (no weigh field) keeps it; false turns it off; anything else is refused.
-    await phone({ morning: '07:30', work: null });
-    expect(
-      JSON.parse(
-        (await call('/api/push/get', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) })).text,
-      ),
-    ).toMatchObject({ weigh: true });
+    // False turns it off; anything else, or leaving it out, is refused.
     await phone({ morning: '07:30', work: null, weigh: false });
     await put([['2026-12-10', 'g']], 2000);
     expect((await run('2026-12-10T07:31:00Z')).sent).toBe(1);
     expect(kinds().at(-1)).toBe('m');
     expect((await phone({ morning: '07:30', work: null, weigh: 'yes' })).status).toBe(400);
+    expect((await phone({ morning: '07:30', work: null, weigh: undefined })).status).toBe(400);
     expect((await put([['2026-12-10T07:00', 'g']], 3000)).status).toBe(400);
   });
   // Phase 3.2 (16 Dec): before study blocks, at the start (it may go up to 10 minutes in), and 10 minutes before
@@ -1096,17 +1055,11 @@ describe('before a workout (16 Dec, phase 1)', () => {
     // Ten or more minutes in, a block never sent for is left alone.
     await put([['2026-12-10T19:00', 'y']], 2000);
     expect((await run('2026-12-10T19:10:00Z')).sent).toBe(0);
-    // An older app's save keeps it; only 0, 10 or null; 'y' needs a time.
-    await phone({ morning: '07:30', work: null });
-    expect(
-      JSON.parse(
-        (await call('/api/push/get', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) })).text,
-      ),
-    ).toMatchObject({ study: 10 });
+    // Only 0, 10 or null (leaving it out is refused); 'y' needs a time.
+    expect((await phone({ morning: '07:30', work: null, study: undefined })).status).toBe(400);
     expect((await phone({ morning: null, work: null, study: 5 })).status).toBe(400);
-    // Nothing on at all (study off or left out): refused, as before.
+    // Nothing on at all (study off): refused, as before.
     expect((await phone({ morning: null, work: null, study: null })).status).toBe(400);
-    expect((await phone({ morning: null, work: null })).status).toBe(400);
     expect((await put([['2026-12-10', 'y']], 3000)).status).toBe(400);
   });
   // Phase 3.5 (16 Dec): reminders due in the same run make one push; nothing is moved earlier or later.
@@ -1182,11 +1135,12 @@ describe('before a workout (16 Dec, phase 1)', () => {
     reply = 201;
     expect(sqlite.prepare('SELECT * FROM push').all()).toEqual([]);
   });
-  // Discreet went (17 Dec, owner): an older app may still send it; it is taken and ignored, and no push is marked.
-  it('discreet is gone: an older app sending it is not refused, and no push carries a flag', async () => {
+  // Discreet went (17 Dec, owner): a field the app doesn't send is refused, and no push carries a flag.
+  it('a save with a field the app does not send (discreet, say) is refused; no push carries a flag', async () => {
     const body = async () => JSON.parse(await decrypt(sent.at(-1)?.body ?? new Uint8Array()));
-    expect((await phone({ morning: '07:30', work: 15, discreet: true })).status).toBe(200);
-    expect((await phone({ morning: '07:30', work: 15, discreet: 'yes' })).status).toBe(200);
+    for (const extra of [{ discreet: true }, { discreet: 'yes' }, { other: 1 }])
+      expect((await phone({ morning: '07:30', work: 15, ...extra })).status, JSON.stringify(extra)).toBe(400);
+    expect((await phone({ morning: '07:30', work: 15 })).status).toBe(200);
     expect((await run('2026-12-08T07:31:00Z')).sent).toBe(1);
     expect(await body()).toEqual({ k: 'm' });
     expect(
@@ -1199,17 +1153,9 @@ describe('before a workout (16 Dec, phase 1)', () => {
       ),
     ).not.toHaveProperty('discreet');
   });
-  it('a table with the old discreet column loses it, and what it held', async () => {
-    await phone({ morning: '07:30' });
-    sqlite.exec('ALTER TABLE push ADD COLUMN discreet TEXT');
-    sqlite.exec("UPDATE push SET discreet = '1'");
-    _resetPushTableForTest();
-    expect((await run('2026-12-08T07:31:00Z')).sent).toBe(1);
-    const cols = (sqlite.prepare('PRAGMA table_info(push)').all() as { name: string }[]).map((c) => c.name);
-    expect(cols).not.toContain('discreet');
-  });
-  it('an older app (no quiet marks) keeps its evening reminder at any time, as always', async () => {
+  it('with no quiet marks (no bedtime planned), the evening reminder comes at any time', async () => {
     await phone({ evening: '22:30', work: null });
+    await put([['2026-12-08', 'x']]);
     expect((await run('2026-12-08T22:31:00Z')).sent).toBe(1);
   });
   it('review: a stamp far ahead is refused; the last phone gone takes the schedule with it', async () => {

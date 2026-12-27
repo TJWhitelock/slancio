@@ -8,7 +8,7 @@ import { defaultCfg } from '../../shared/model/defaults.ts';
 import { defaultGoals, saveGoals, setDated, type Goals } from '../../shared/model/goals.ts';
 import { buildSplit } from '../../shared/model/splits.ts';
 import { DEFAULT_CADENCE } from '../../shared/model/cadence.ts';
-import { planVersion, type SplitChoice } from '../../shared/model/exercise.ts';
+import type { SplitChoice } from '../../shared/model/exercise.ts';
 import { cleanAnswers, type Answers, type SplitId } from '../../shared/model/trainer.ts';
 import { cleanCfg, cleanName, SETUP_AREAS } from '../../shared/model/validate.ts';
 import type { Block, CalcAnswers, Cfg, Kind, SetupArea, Track } from '../../shared/model/types.ts';
@@ -236,7 +236,14 @@ export function buildPlan(a: SetupAnswers): Cfg {
     ...(a.sex ? { sex: a.sex } : {}),
     ...(a.born ? { born: a.born } : {}),
     // Plan by (26 Dec) as Your week is: on plans by days and times (a first run's own answer replaces it).
-    setup: { todo: chosenAreas(a), planner: a.planner, nudge: true, flow: true, planBy: a.planner ? 'times' : 'days' },
+    setup: {
+      todo: chosenAreas(a),
+      planner: a.planner,
+      nudge: true,
+      flow: true,
+      planBy: a.planner ? 'times' : 'days',
+      planChosen: a.planner ? 'times' : 'days',
+    },
   };
   // Phase L6: the diet type asked in set-up (the answers' diet follows it), and meal suggestions off when asked.
   const diet = cleanDiet(a.diet) ?? c.settings.diet;
@@ -264,8 +271,7 @@ export function buildPlan(a: SetupAnswers): Cfg {
       from: wkStart(today()),
       cadence: DEFAULT_CADENCE,
     };
-    // Version 2 for Full body 1, as exerciseplan.ts saves (an older app keeps it read-only).
-    c.exercise = { v: planVersion({ split }), split };
+    c.exercise = { v: 1, split };
   }
   if (a.trainer) c.trainer = cleanAnswers(a.trainer);
   if (a.clean) {

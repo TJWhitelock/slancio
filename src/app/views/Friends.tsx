@@ -93,7 +93,7 @@ let asked = false;
 function ChooseHandle({ auto = true }: { auto?: boolean }): ReactNode {
   useEffect(() => {
     // Opening Friends the first time asks at once; Home's Feed only offers it (layout D: no sheet popping up on Home).
-    if (auto && !asked && social.loaded && !social.me && !social.paused && !ui.sheet) {
+    if (auto && !asked && social.loaded && !social.me && !ui.sheet) {
       asked = true;
       openSheet({ k: 'socialHandle' });
     }
@@ -118,16 +118,6 @@ function ChooseHandle({ auto = true }: { auto?: boolean }): ReactNode {
       >
         Set up your profile
       </button>
-    </section>
-  );
-}
-
-/** After a delete from before 21 Dec, until the 15-minute run removes the profile it hid (worker socialdb.ts). */
-function Paused(): ReactNode {
-  return (
-    <section className="card" aria-labelledby="fr-paused">
-      <h2 id="fr-paused">Friends is paused</h2>
-      <small>You deleted your data, so your username, follows and blocks are being removed.</small>
     </section>
   );
 }
@@ -209,8 +199,6 @@ export function FeedTab(): ReactNode {
     <p className="empty" aria-busy="true">
       Loading…
     </p>
-  ) : s.paused ? (
-    <Paused />
   ) : !s.me ? (
     <ChooseHandle auto={false} />
   ) : (
@@ -283,7 +271,7 @@ export function FriendsPage(): ReactNode {
     <>
       <NavBar
         // No gear here (owner, 17 Dec): Friends settings are a row on Settings.
-        title={me && s.loaded && !s.paused ? (followers ? 'Followers' : 'Following') : 'Friends'}
+        title={me && s.loaded ? (followers ? 'Followers' : 'Following') : 'Friends'}
       />
       {!s.loaded && s.failed ? (
         <Unreachable again={() => void retrySocial()} />
@@ -291,8 +279,6 @@ export function FriendsPage(): ReactNode {
         <p className="empty" aria-busy="true">
           Loading…
         </p>
-      ) : s.paused ? (
-        <Paused />
       ) : !me ? (
         <ChooseHandle />
       ) : (
@@ -935,7 +921,7 @@ export function NotificationsPage(): ReactNode {
   useEffect(() => {
     if (!social.loaded) void loadSocial();
   }, []);
-  const ready = social.loaded && !!social.me && !social.paused;
+  const ready = social.loaded && !!social.me;
   const [failed, setFailed] = useState(false),
     // When it was last opened before this visit: what came after is shaded.
     [before, setBefore] = useState<number | null>(null),
@@ -1005,9 +991,7 @@ export function NotificationsPage(): ReactNode {
   return (
     <>
       <NavBar title="Notifications" />
-      {/* Friends paused (review r1): said, and the rest of the bell still shows. No handle: nothing about Friends here
-          (the bell is for reminders too, 16 Dec). */}
-      {social.loaded && social.paused ? <Paused /> : null}
+      {/* No handle: nothing about Friends here (the bell is for reminders too, 16 Dec). */}
       {failed || (!social.loaded && social.failed) ? (
         <p className="ntnote">
           Friends couldn’t be loaded.{' '}

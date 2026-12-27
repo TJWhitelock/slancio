@@ -4,7 +4,7 @@
 //
 // Held exactly as given: nothing in the app changes, progresses, swaps, trims, caps or reorders an entry, and nothing
 // that coaches or plans reads it (test/physio/physio-boundary.test.ts). It lives in its own part of the plan
-// (`physio`), so a change of split, "Suggest a week" or an older copy of the app never drops it (carry.ts). The ticks
+// (`physio`), so a change of split or "Suggest a week" never drops it. The ticks
 // are on the day (`px`, a count of goes per entry), only ever for today, so a day gone by never changes.
 //
 // Private to the person: never in a share card, the feed, a CSV, a calendar file or a notification.

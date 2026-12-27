@@ -148,7 +148,7 @@ function Hub(): ReactNode {
       <Group id="st-app" title="App">
         <PageRow k="notify" icon={<Bell />} />
         {/* Friends settings (owner, 17 Dec: off the Following and Followers page), once there is a handle. */}
-        {social.loaded && social.me && !social.paused ? (
+        {social.loaded && social.me ? (
           <RowBtn
             title="Friends"
             lead={
@@ -181,7 +181,7 @@ function Hub(): ReactNode {
       <Group id="st-data" title="Your data">
         {/* Set once in About you and shown here only (owner, 16 Dec): they can't be changed. A plan made before About
             asked them sets each once here (readiness R2), then it is a value to read. */}
-        <OnceRow title="Your name" k="name" value={fullName(cfg(), social.me?.name)} />
+        <OnceRow title="Your name" k="name" value={fullName(cfg())} />
         <OnceRow title="Sex" k="sex" value={c.settings.sex ? SEX_NAMES[c.settings.sex] : ''} />
         <OnceRow title="Born" k="born" value={c.settings.born ? bornText(c.settings.born) : ''} />
         {/* Delete all my data lives in Export and delete only (14 Dec: one home each). */}

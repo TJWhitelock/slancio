@@ -9,9 +9,6 @@ import { suggestTargets } from '../../src/app/lib/setup.ts';
 import { loadIdeaPrefs } from '../../src/app/lib/mealweek.ts';
 import { studyPlans } from '../../src/app/lib/studyplans.ts';
 import * as A from '../../src/app/lib/actions.ts';
-import { carryForward, unknownTo } from '../../src/shared/model/carry.ts';
-import { cleanCfg } from '../../src/shared/model/validate.ts';
-import type { Cfg } from '../../src/shared/model/types.ts';
 import { useDocs } from '../fixtures.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 
@@ -23,6 +20,7 @@ const run = (o: Partial<FirstRun> = {}): FirstRun => ({
   sex: 'female',
   born: '1996-03',
   areas: ALL,
+  planBy: 'days',
   pic: null,
   ...o,
 });
@@ -138,7 +136,7 @@ describe('Exercise', () => {
     expect(cfg().settings.show.steps).toBe(false);
     expect(F.flowAt()).toBe('diet');
   });
-  it('Full body 1 from set-up is saved as plan version 2', () => {
+  it('Full body 1 from set-up is saved as plan version 1', () => {
     const d = {
       ...F.exDraft(),
       gym: true,
@@ -152,7 +150,7 @@ describe('Exercise', () => {
     d.split = F.suggested(d);
     expect(d.split).toBe('fb1');
     expect(F.saveArea('exercise', d)).toBeNull();
-    expect(cfg().exercise).toMatchObject({ v: 2, split: { id: 'fb1' } });
+    expect(cfg().exercise).toMatchObject({ v: 1, split: { id: 'fb1' } });
   });
   it('opened again from the last look, it leaves the steps Habits set', () => {
     const d = {
@@ -404,14 +402,6 @@ describe('only a first run goes through the flow', () => {
     A.setArea('study', true);
     expect(cfg().settings.setup?.todo).toContain('study');
     expect(F.inFlow()).toBe(false);
-  });
-  it('the flag survives an older app’s save of the plan (format 13), and is dropped by nothing else', async () => {
-    await fresh();
-    const stored = cfg(),
-      old = JSON.parse(JSON.stringify(stored)) as Cfg;
-    delete (old.settings.setup as { flow?: true }).flow;
-    const back = cleanCfg(carryForward('cfg', old, stored, unknownTo('cfg', 13)) as Cfg);
-    expect(back.settings.setup?.flow).toBe(true);
   });
 });
 

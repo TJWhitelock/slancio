@@ -168,7 +168,7 @@ test('weigh-ins, body measurements and calories each have a switch', async ({ br
   // Measurements back on: the Body log page shows them, with the weight.
   await trackPage(page);
   await page.getByRole('switch', { name: 'Body measurements and photos' }).click();
-  await page.goto('/#progress/body');
+  await page.goto('/#you/body');
   await expect(page.getByLabel('Waist (cm)')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Weight', exact: true })).toHaveCount(1);
   await page.context().close();

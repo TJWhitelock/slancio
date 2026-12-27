@@ -1,10 +1,3 @@
-// Yoga batch C, item 16 (owner, 19 Dec: Q9 recommended): "Stretch at the end of sessions?" No · 5 minutes · 10
-// minutes, nothing selected. A page of its own at the end of Exercise set-up (once the sessions are known), skippable
-// (no answer means no step), and the same choice in Settings › Exercise. Item 19's remembered answer ("Tick Stretch for
-// today too?") is kept beside it. Both are new settings an older app would drop, so they are format 27 and carried
-// (26 is the recipes branch's Meal preferences).
-// Made-up people only.
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -14,8 +7,6 @@ import * as F from '../../src/app/lib/flow.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { areaGaps, pageGaps, pagesOf, qOf, registryOf } from '../../src/app/lib/pages.ts';
 import * as A from '../../src/app/lib/actions.ts';
-import { carryForward, FMT, OWNED, unknownTo, FMT_PLANBY } from '../../src/shared/model/carry.ts';
-import type { Cfg } from '../../src/shared/model/types.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { useDocs } from '../fixtures.ts';
@@ -30,7 +21,6 @@ async function load(file: string, name: string): Promise<void> {
 }
 const html = (name: string, props: Record<string, unknown> = {}): string =>
   renderToStaticMarkup(createElement(V[name] as Screen, props));
-const src = (p: string): string => readFileSync(fileURLToPath(new URL(`../../src/${p}`, import.meta.url)), 'utf8');
 
 beforeAll(async () => {
   await load('views/setup/Flow.tsx', 'SetupFlow');
@@ -49,6 +39,7 @@ async function fresh(): Promise<void> {
     sex: 'female',
     born: '1996-03',
     areas: { exercise: true, study: false, diet: false, planner: false },
+    planBy: 'days',
     pic: null,
   };
   const deps = {
@@ -209,35 +200,8 @@ describe('stored', () => {
     expect(cleanCfg(c).settings.stretchEnd).toBeUndefined();
     expect(cleanCfg(c).settings.stretchTick).toBeUndefined();
   });
-  it('format 27: an older app’s save keeps both (carried forward)', () => {
-    expect(FMT).toBe(FMT_PLANBY);
-    for (const k of ['stretchEnd', 'stretchTick'])
-      expect(OWNED.find((o) => o.k === k)).toEqual({ k, since: 27, path: ['settings', k] });
-    // A save from an app before format 27 drops both; the stored answers come back. A format 25 save (the physio
-    // list's) drops Meal preferences too, which come back; a format 26 save (Meal preferences') keeps its own.
-    const stored = defaultCfg();
-    stored.settings.stretchEnd = 10;
-    stored.settings.stretchTick = 'always';
-    stored.settings.foodPrefs = { lessSalt: true };
-    for (const f of [25, 26]) {
-      const older = structuredClone(stored);
-      delete older.settings.stretchEnd;
-      delete older.settings.stretchTick;
-      if (f === 25) delete older.settings.foodPrefs;
-      else older.settings.foodPrefs = { moderateProtein: true };
-      const got = cleanCfg(carryForward('cfg', older, stored, unknownTo('cfg', f))) as Cfg;
-      expect(got.settings.stretchEnd).toBe(10);
-      expect(got.settings.stretchTick).toBe('always');
-      expect(got.settings.foodPrefs).toEqual(f === 25 ? { lessSalt: true } : { moderateProtein: true });
-    }
-    // A save from this version is taken as it is: No (0) stays No.
-    const now = structuredClone(stored);
-    now.settings.stretchEnd = 0;
-    expect((cleanCfg(carryForward('cfg', now, stored, unknownTo('cfg', FMT))) as Cfg).settings.stretchEnd).toBe(0);
-  });
   it('No answer, no step, and nothing is set for the person', () => {
     expect(defaultCfg().settings.stretchEnd).toBeUndefined();
     expect(defaultCfg().settings.stretchTick).toBeUndefined();
-    expect(src('shared/model/carry.ts')).toContain('FMT_STRETCH = 27');
   });
 });

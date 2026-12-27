@@ -1,7 +1,7 @@
 // The first run's About you (14 Dec): first name, the last name if wanted (optional from 20 Dec) and @handle (so
 // Friends is ready from the start), a photo if wanted, and the areas to plan (none ticked to start). Creating the plan never waits on Friends: a handle
 // taken meanwhile, or a name refused, stops it so it can be put right; anything else (no connection, a busy server,
-// Friends paused after a delete, no answer in 10 seconds) still makes the plan, and the handle is chosen later on
+// no answer in 10 seconds) still makes the plan, and the handle is chosen later on
 // Friends, as before. The plan keeps the first name (greetings) and the last (Settings and You show both, 15 Dec);
 // Friends shows "First Last", or the first name alone.
 import { cleanBorn } from '../../shared/model/validate.ts';
@@ -19,7 +19,7 @@ export const FIRST_MAX = 19,
 export interface FirstRun {
   first: string;
   last: string;
-  /** '' when it is chosen later (no connection, or Friends paused). */
+  /** '' when it is chosen later (no connection). */
   handle: string;
   /** Sex (15 Dec): '' until chosen. */
   sex: '' | 'female' | 'male' | 'unsaid';
@@ -27,8 +27,8 @@ export interface FirstRun {
   born: string;
   areas: Record<SetupArea, boolean>;
   /** "How should it plan your days?" (owner, 26 Dec): Just the days, or Days and times (Your week on, with its usual
-   *  wake and bed and no work assumed, never asked in set-up). null until chosen; absent in a first run from before it was asked. */
-  planBy?: PlanBy | null;
+   *  wake and bed and no work assumed, never asked in set-up). null until chosen. */
+  planBy: PlanBy | null;
   /** The photo chosen, if any. */
   pic: Blob | null;
 }
@@ -144,7 +144,7 @@ export async function finishFirstRun(
     }),
     st = c.settings.setup;
   if (times && st) c.settings.setup = { ...st, todo: st.todo.filter((x) => x !== 'planner'), times: true };
-  // Plan by as chosen, kept with the plan (a first run from before it was asked has it worked out from its week).
+  // Plan by as chosen, kept with the plan.
   if (f.planBy && c.settings.setup) c.settings.setup = { ...c.settings.setup, planBy: f.planBy, planChosen: f.planBy };
   setPlan(c);
   return true;

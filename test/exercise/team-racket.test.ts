@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { carryForward, FMT, unknownTo, FMT_PLANBY } from '../../src/shared/model/carry.ts';
 import { meta } from '../../src/shared/model/defaults.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { LEG_PATTERNS } from '../../src/shared/model/goalplan.ts';
@@ -34,11 +33,8 @@ import {
 } from '../../src/shared/model/splits.ts';
 import { alternatives, cleanAnswers, recommend } from '../../src/shared/model/trainer.ts';
 import type { Exercise } from '../../src/shared/model/types.ts';
-import { cleanDay } from '../../src/shared/model/validate.ts';
 import BASELINE from './sport-baseline.json';
 
-// biome-ignore lint/suspicious/noExplicitAny: a saved month's JSON, read loosely
-type Loose = Record<string, any>;
 const ex = (id: string): Exercise => ({ id, n: EXERCISES[id]?.n ?? id, sets: 2, lo: 10, hi: 15, w: null, step: 0 });
 /** The new entries, as the plan's table names them. */
 const NEW: Readonly<Record<string, { n: string; pattern: string; kit: string }>> = {
@@ -162,151 +158,6 @@ describe('swaps stay within the movement', () => {
   });
   it('the Pallof press swaps with the other trunk work, the side plank first', () => {
     expect(alternatives('pallof')[0]?.id).toBe('sideplank');
-  });
-});
-
-/* ---------- format 30: a day's swap to a new exercise ---------- */
-const D = '2026-12-15';
-const month = (gym: Loose): Loose => ({ [D]: cleanDay({ gym }) });
-const carried = (stored: Loose, save: Loose, fmt: number): Loose =>
-  carryForward('m-2026-12', save, stored, unknownTo('m-2026-12', fmt)) as Loose;
-/** The day as an app that doesn't know the new ids saves it: its cleaning drops a swap to one. */
-const older = (gym: Loose, drop: readonly string[]): Loose => {
-  const g = JSON.parse(JSON.stringify(gym)) as Loose;
-  for (const [k, to] of Object.entries(g.swap ?? {})) if (drop.includes(to as string)) delete g.swap[k];
-  if (g.swap && !Object.keys(g.swap).length) delete g.swap;
-  return { [D]: { gym: g } };
-};
-
-describe('older apps: a day’s swap to one of the new exercises (format 30)', () => {
-  it('format 30, and the day key only a month knows', () => {
-    // 29 is race plans 6b's; the food model's next change takes 31.
-    expect(FMT).toBe(FMT_PLANBY);
-    expect(unknownTo('m-2026-12', 29)).toEqual([
-      'gym.swap.sport',
-      'meals.more',
-      'cardio.work',
-      'gym.lite',
-      'gym.eff',
-      'study.more',
-    ]);
-    expect(unknownTo('m-2026-12', 30)).toEqual(['meals.more', 'cardio.work', 'gym.lite', 'gym.eff', 'study.more']);
-    // Your own (review, 22 Dec): the plan's one item key.
-    expect(unknownTo('cfg', 29)).toEqual([
-      'eats',
-      'routes',
-      'effortTap',
-      'pomLen',
-      'hideClock',
-      'examPace',
-      'topics',
-      'foodLeaveOut',
-      'own.sport',
-      'goal.row',
-      'exercise.hold',
-      'setup.plan',
-    ]);
-    expect(unknownTo('cfg', 30)).toEqual([
-      'eats',
-      'routes',
-      'effortTap',
-      'pomLen',
-      'hideClock',
-      'examPace',
-      'topics',
-      'foodLeaveOut',
-      'goal.row',
-      'exercise.hold',
-      'setup.plan',
-    ]);
-  });
-  it('cleaning keeps a swap to a new exercise (this app knows it)', () => {
-    expect(cleanDay({ gym: { choice: 'A', swap: { splitsquat: 'gobletside' } } }).gym?.swap).toEqual({
-      splitsquat: 'gobletside',
-    });
-  });
-  it('a save from format 29 that dropped a swap to the goblet side lunge gets it back; its own swaps stay', () => {
-    const gym = { choice: 'A', swap: { bwside: 'gobletside', bench: 'dbbench' } },
-      out = carried(month(gym), older(gym, ['gobletside']), 29);
-    expect(out[D].gym.swap).toEqual({ bwside: 'gobletside', bench: 'dbbench' });
-    // Every new id the older app drops comes back.
-    for (const to of ['gobletside', 'bwside', 'adduction', 'sideadd', 'pallof', 'cableer', 'dber']) {
-      const g = { choice: 'A', swap: { x1: to } };
-      expect(carried(month(g), older(g, [to]), 29)[D].gym.swap, to).toEqual({ x1: to });
-    }
-  });
-  it('not a swap to anything else, not over that app’s own swap, and a format 30 save is taken as it is', () => {
-    const gym = { choice: 'A', swap: { bench: 'dbbench' } };
-    expect(carried(month(gym), older(gym, ['dbbench']), 29)[D].gym).not.toHaveProperty('swap');
-    const mine = { choice: 'A', swap: { bwside: 'gobletside' } },
-      own = carried(month(mine), { [D]: { gym: { choice: 'A', swap: { bwside: 'bwlunge' } } } }, 29);
-    expect(own[D].gym.swap).toEqual({ bwside: 'bwlunge' });
-    expect(carried(month(mine), older(mine, ['gobletside']), 30)[D].gym).not.toHaveProperty('swap');
-  });
-  it('a swap to a home-only exercise comes back from format 23 as before (the push-up)', () => {
-    const gym = { choice: 'A', swap: { bench: 'pushup' } };
-    expect(carried(month(gym), older(gym, ['pushup']), 23)[D].gym.swap).toEqual({ bench: 'pushup' });
-    expect(carried(month(gym), older(gym, ['pushup']), 29)[D].gym).not.toHaveProperty('swap');
-  });
-});
-
-describe('older apps: Your own with one of the new exercises (format 30, review 22 Dec)', () => {
-  // An older app's cleanOwn keeps only library ids it knows, so its save drops the new ones from Your own.
-  const NEW_IDS = ['gobletside', 'bwside', 'sidesup', 'adduction', 'sideadd', 'pallof', 'cableer', 'dber', 'bander'];
-  const it_ = (id: string, sets = 3) => ({
-    id,
-    n: EXERCISES[id]?.n ?? id,
-    sets,
-    lo: 8,
-    hi: 12,
-    w: null,
-    step: EXERCISES[id]?.step ?? 0,
-  });
-  const plan = (own: Loose): Loose => {
-    const c = defaultCfg() as unknown as Loose;
-    c.exercise = { v: 1, split: { id: 'own', from: '2026-12-01' }, own };
-    return c;
-  };
-  const OWN = {
-    base: 'fb3',
-    place: 'gym',
-    days: [
-      { key: 'own1', name: 'Legs', lower: true, items: [it_('squat'), it_('gobletside', 2), it_('adduction', 2)] },
-      { key: 'own2', name: 'Pull', lower: false, items: [it_('seatedrow'), it_('cableer', 2), it_('pallof', 2)] },
-    ],
-  };
-  const dropNew = (own: Loose): Loose => ({
-    ...own,
-    days: own.days.map((d: Loose) => ({ ...d, items: d.items.filter((e: Loose) => !NEW_IDS.includes(e.id)) })),
-  });
-  const save = (stored: Loose, incoming: Loose, fmt: number): Loose =>
-    carryForward('cfg', incoming, stored, unknownTo('cfg', fmt)) as Loose;
-  it('a save from format 29 that dropped them gets Your own back whole', () => {
-    const out = save(plan(OWN), plan(dropNew(OWN)), 29);
-    expect(out.exercise.own).toEqual(OWN);
-    // Every new id comes back, wherever it was in the day.
-    for (const id of NEW_IDS) {
-      const one = {
-        base: 'fb3',
-        place: 'gym',
-        days: [{ key: 'own1', name: 'A', lower: false, items: [it_(id), it_('squat')] }],
-      };
-      expect(save(plan(one), plan(dropNew(one)), 29).exercise.own, id).toEqual(one);
-    }
-  });
-  it('one that app changed is its own (it rebuilt the workouts from it); a format 30 save is taken as it is', () => {
-    const changed = structuredClone(dropNew(OWN));
-    changed.days[0].items[0].sets = 4;
-    expect(save(plan(OWN), plan(changed), 29).exercise.own).toEqual(changed);
-    const renamed = { ...dropNew(OWN), days: [{ ...dropNew(OWN).days[0], name: 'Lower' }, dropNew(OWN).days[1]] };
-    expect(save(plan(OWN), plan(renamed), 29).exercise.own).toEqual(renamed);
-    expect(save(plan(OWN), plan(dropNew(OWN)), 30).exercise.own).toEqual(dropNew(OWN));
-  });
-  it('a Your own with none of them, or none stored, is left as the save has it', () => {
-    const plain = dropNew(OWN);
-    expect(save(plan(plain), plan(plain), 29).exercise.own).toEqual(plain);
-    const c = defaultCfg() as unknown as Loose;
-    expect(save(c, plan(plain), 29).exercise.own).toEqual(plain);
   });
 });
 
