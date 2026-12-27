@@ -73,18 +73,16 @@ describe('addresses', () => {
     morePage,
     friend,
   });
-  it('opens #friends and #friends/p/<handle> over Feed (layout D, 13 Dec); #friends/find opens Friends (14 Dec)', () => {
+  it('opens #friends and #friends/p/<handle> over Feed (layout D, 13 Dec)', () => {
     // Following | Followers (17 Dec): #friends is Following, #friends/followers Followers.
     expect(parseHash('#friends')).toEqual({ ...page('friends'), friendsView: 'following' });
     expect(parseHash('#friends/followers')).toEqual({ ...page('friends'), friendsView: 'followers' });
-    // Find people went (decision 6A, 14 Dec): its search is on Following.
-    expect(parseHash('#friends/find')).toEqual({ ...page('friends'), friendsView: 'following' });
+    expect(parseHash('#friends/find')).toBeNull();
     expect(parseHash('#friends/p/sam_p')).toEqual(page('friend', 'sam_p'));
     expect(PAGES.friends).toBe('Friends');
     expect(PAGES.findpeople).toBeUndefined();
     expect(hashTitle('#friends')).toBe('Following');
     expect(hashTitle('#friends/followers')).toBe('Followers');
-    expect(hashTitle('#friends/find')).toBe('Following');
   });
   it('writes each back as its address', () => {
     expect(hashOf({ tab: 'feed', settings: true, morePage: 'friends' })).toBe('#friends');

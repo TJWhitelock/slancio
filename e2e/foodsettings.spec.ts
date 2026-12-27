@@ -186,9 +186,8 @@ test('Tick it’s done: the top bar has Recipes, not Meal ideas; Meal preference
   await expect(bar.getByRole('button', { name: 'Recipes', exact: true })).toBeVisible();
   await bar.getByRole('button', { name: 'Recipes', exact: true }).click();
   await expect(h1('Recipes')).toBeVisible();
-  // Food rework PR 4: the Meal preferences and Meals pages went; their old addresses open Settings › Nutrition, where
-  // the diet and allergies are, with no pins or meal options.
-  for (const h of ['#more/mealprefs', '#more/meals']) {
+  // Food rework PR 4: Settings › Nutrition holds the diet and allergies, with no pins or meal options.
+  for (const h of ['#more/nutrition']) {
     await page.goto('about:blank');
     await page.goto(`/${h}`);
     await expect(h1('Nutrition'), h).toBeVisible();

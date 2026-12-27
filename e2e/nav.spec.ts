@@ -106,11 +106,9 @@ test('a reload on a Settings page stays on it, and old page names still open it'
   await page.getByRole('button', { name: 'Back to You' }).click();
   await expect(title(page, 'You')).toBeVisible();
   await expect(page.locator('#tabs')).toBeVisible();
-  // Habits used to be called "look".
   await page.goto('about:blank');
-  await page.goto('/#more/look');
+  await page.goto('/#more/habits');
   await expect(title(page, 'Habits')).toBeVisible();
-  await expect.poll(() => page.url()).toMatch(/#more\/habits$/);
   await page.context().close();
 });
 
@@ -198,17 +196,15 @@ test('Settings is a layer over You: focus goes in, and Back or Escape close it w
   await page.context().close();
 });
 
-test('old links open the right tab inside the app; a fresh start opens on Today', async ({ browser, baseURL }) => {
+test('tab links open the right tab inside the app; a fresh start opens on Today', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   for (const [hash, tab, h1] of [
-    ['#gym', 'Exercise', 'Health'],
-    ['#train', 'Exercise', 'Health'],
-    ['#food', 'Nutrition', 'Health'],
-    ['#eat', 'Nutrition', 'Health'],
+    ['#exercise', 'Exercise', 'Health'],
+    ['#diet', 'Nutrition', 'Health'],
     ['#study', 'Study', 'Study'],
     ['#feed', 'Feed', 'Home'],
-    ['#home', 'Today', 'Home'],
+    ['#today', 'Today', 'Home'],
   ] as const) {
     // A fresh start from a tab's link opens on Today (owner, 16 Dec: a new tab offered #study every time); the same
     // link followed inside the app opens its tab.
@@ -301,7 +297,7 @@ test('a double tap on the back chevron goes up one page, not two', async ({ brow
   // Opened from a link, with nothing behind it in the history: the same. Your programme lives on Exercise, so its
   // chevron goes up to Exercise.
   await page.goto('about:blank');
-  await page.goto('/#gym/programme');
+  await page.goto('/#exercise/programme');
   await expect(title(page, 'Your programme')).toBeVisible();
   await page.getByRole('button', { name: 'Back to Exercise' }).dblclick();
   await expect(title(page, 'Health')).toBeVisible();

@@ -31,7 +31,7 @@ test('period days: offered for Female, logged in Body log with Undo, marked on t
   await sw.click();
   await expect(sw).toHaveAttribute('aria-checked', 'true');
   // Not on Today's This day sheet any more: its one home is Body log.
-  await page.goto('/#progress/body');
+  await page.goto('/#you/body');
   const card = page.getByRole('region', { name: 'Period' });
   await expect(card).toBeVisible();
   await card.getByRole('button', { name: 'Period started' }).click();
@@ -56,7 +56,7 @@ test('period days: offered for Female, logged in Body log with Undo, marked on t
   await expect(app(page).getByText('Period days', { exact: true })).toBeVisible();
   await expect(app(page).locator('table.sr, .sr table').first()).toContainText('period day');
   // Remove period days, with Undo.
-  await page.goto('/#progress/body');
+  await page.goto('/#you/body');
   await card.getByRole('button', { name: 'Remove period days' }).click();
   await expect(days.last()).toHaveAttribute('aria-pressed', 'false');
   await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();

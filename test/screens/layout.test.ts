@@ -35,26 +35,13 @@ describe('L1: the tabs are Today, Exercise, Study and Diet', () => {
     expect(hashTitle('#exercise')).toBe('Exercise');
     expect(hashTitle('#diet')).toBe('Nutrition');
   });
-  it('still opens the old addresses of each tab (saved links, the last tab open)', () => {
-    for (const h of ['#gym', '#train']) expect(parseHash(h), h).toEqual({ tab: 'gym', ...tabAt });
-    for (const h of ['#food', '#eat']) expect(parseHash(h), h).toEqual({ tab: 'food', ...tabAt });
-    // Rewritten to the new address.
-    for (const [old, now] of [
-      ['#gym', '#exercise'],
-      ['#train', '#exercise'],
-      ['#food', '#diet'],
-      ['#eat', '#diet'],
-    ] as const)
-      expect(hashOf({ tab: 'today', settings: false, morePage: null, ...parseHash(old) }), old).toBe(now);
-  });
-  it("opens a tab's pages at the new address and the old one", () => {
+  it("opens a tab's pages at their address, and nothing at an old one", () => {
     expect(hashOf({ tab: 'gym', settings: true, morePage: 'programme' })).toBe('#exercise/programme');
     expect(hashOf({ tab: 'food', settings: true, morePage: 'recipes' })).toBe('#diet/recipes');
-    for (const h of ['#exercise/programme', '#gym/programme', '#train/programme'])
-      expect(parseHash(h), h).toEqual({ tab: 'gym', settings: true, morePage: 'programme' });
-    // Meal ideas' addresses open Recipes (the cookbook, 22 Dec).
-    for (const h of ['#diet/ideas', '#food/ideas', '#eat/ideas'])
-      expect(parseHash(h), h).toEqual({ tab: 'food', settings: true, morePage: 'recipes' });
+    expect(parseHash('#exercise/programme')).toEqual({ tab: 'gym', settings: true, morePage: 'programme' });
+    expect(parseHash('#diet/recipes')).toEqual({ tab: 'food', settings: true, morePage: 'recipes' });
+    for (const h of ['#gym', '#train', '#food', '#eat', '#home', '#progress', '#body', '#gym/programme', '#diet/ideas'])
+      expect(parseHash(h), h).toBeNull();
     expect(hashTitle('#exercise/programme')).toBe('Your programme');
   });
 });
@@ -73,14 +60,6 @@ describe('L1: You, behind the avatar, takes what Progress had', () => {
     }
     expect(hashTitle('#you')).toBe('You');
     expect(hashTitle('#you/week')).toBe('Week review');
-  });
-  it('opens the old Progress addresses on You and its pages', () => {
-    expect(parseHash('#progress')).toMatchObject({ tab: 'you', settings: false, you: 'progress' });
-    expect(parseHash('#progress/week')).toEqual({ settings: true, morePage: 'week' });
-    expect(parseHash('#progress/trends')).toEqual({ settings: true, morePage: 'trends' });
-    expect(parseHash('#progress/body')).toEqual({ settings: true, morePage: 'body' });
-    expect(parseHash('#body')).toEqual({ settings: true, morePage: 'body' });
-    expect(hashOf({ tab: 'today', settings: false, morePage: null, ...parseHash('#progress/week') })).toBe('#you/week');
   });
   it('opens Plan week from Today, at its own address', () => {
     expect(PAGES.planweek).toBe('Plan week');

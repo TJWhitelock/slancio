@@ -593,18 +593,6 @@ test('Log it, Daily total (the default): no meal to pick; it adds to today’s t
   await page.context().close();
 });
 
-test('the old addresses: Meal ideas and the shopping list open Recipes', async ({ browser, baseURL }) => {
-  if (!baseURL) throw new Error('no baseURL');
-  await importRecipes(baseURL);
-  const page = await open(browser, baseURL, { user: 'recipesh@example.com' });
-  for (const h of ['/#diet/ideas', '/#diet/shopping', '/#more/mealplan', '/#food/shopping']) {
-    await page.goto(h);
-    await expect(h1(page, 'Recipes'), h).toBeVisible();
-    await expect(page).toHaveURL(/#diet\/recipes$/);
-  }
-  await page.context().close();
-});
-
 test('a recipe added to a day before the cookbook still opens from its meal’s sheet, offline too; nothing it kept changes', async ({
   browser,
   baseURL,

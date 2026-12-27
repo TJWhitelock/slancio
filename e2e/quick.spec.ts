@@ -228,7 +228,7 @@ test('a weight typed in the Body log and left by the week arrow, still typing, s
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'saveweigh@example.com', true);
-  await page.goto('/#progress/body');
+  await page.goto('/#you/body');
   const box = page.getByLabel(/^Weight on .* in kg$/);
   await box.fill('64.3');
   await expect(box).toBeFocused();

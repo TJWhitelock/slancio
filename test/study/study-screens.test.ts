@@ -13,7 +13,7 @@ import { cfg, readDay } from '../../src/app/lib/docs.ts';
 import { defaultAnswers } from '../../src/app/lib/setup.ts';
 import { planProgress, studyPlans } from '../../src/app/lib/studyplans.ts';
 import * as V from '../../src/app/lib/studyview.ts';
-import { openSheet, parseHash, setUi, ui } from '../../src/app/lib/ui.ts';
+import { openSheet, setUi, ui } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { LOOKS } from '../../src/shared/model/defaults.ts';
 import { type StudyPlan, withStudyPlans } from '../../src/shared/model/studyplans.ts';
@@ -208,14 +208,12 @@ describe('Settings › Plans and exams', () => {
   });
 });
 
-describe('old addresses', () => {
-  it('the Study minimum sheet opens Plans and exams; #more/plans and #more/exams do too', () => {
+describe('the study sheets', () => {
+  it('the Study minimum sheet opens Plans and exams', () => {
     openSheet({ k: 'setting', key: 'studyMin' });
     expect(ui.sheet).toBeNull();
     expect(ui.settings).toBe(true);
     expect(ui.morePage).toBe('studyset');
-    expect(parseHash('#more/plans')?.morePage).toBe('studyset');
-    expect(parseHash('#more/exams')?.morePage).toBe('studyset');
   });
   it('the old exam sheet opens the exam that matters today, by its own name', () => {
     const h = html('OldExamSheet');

@@ -188,24 +188,13 @@ test('the now line, You, Settings and pages of an area switched off (r1a #4, #7,
   await page.getByRole('switch', { name: /^Exercise/ }).click();
   await page.getByRole('switch', { name: /^Nutrition/ }).click();
   await toTab(page, 'Today');
-  for (const h of ['#exercise/programme', '#diet/ideas', '#diet/shopping', '#gym/trainer']) {
+  for (const h of ['#exercise/programme', '#diet/recipes', '#exercise/split']) {
     await page.goto(`/${h}`);
     await expect(page.locator('#tabs'), h).toBeVisible();
     // Layout D: a page of an area that is off goes to Track's area that is still on (Study here).
     await expect(page.locator('#app.v-study'), h).toBeVisible();
     await expect(page, h).toHaveURL(/#study$/);
   }
-  // An entry saved by an older version under an old address (#progress/week): going back to it shows Week review at
-  // its new address.
-  await page.evaluate(() => {
-    history.replaceState(null, '', '#progress/week');
-    history.pushState({ from: '#progress/week', sd: 1, under: '#progress/week' }, '', '#more/habits');
-  });
-  await page.reload();
-  await expect(page.locator('#app .navbar h1')).toHaveText('Habits');
-  await page.getByRole('button', { name: 'Back to Week review' }).click();
-  await expect(page.locator('#app .navbar h1')).toHaveText('Week review');
-  await expect(page).toHaveURL(/#you\/week$/);
   await openSettings(page);
   await page.context().close();
 });

@@ -262,11 +262,11 @@ test('the personal trainer: the split for a few sets of answers, honest notes, a
   await undo(page);
   await expect(app(page).getByRole('button', { name: 'Your programme, Your own · 3 days' })).toBeVisible();
   await expect(await lineOn(page, 'exercise')).not.toContainText('Week');
-  await page.goto('/#gym/trainer');
+  await page.goto('/#exercise/split');
   await use();
   await expect(await lineOn(page, 'exercise')).toContainText(/Today: Week 1 of 12\b/);
   // Another split with that block running keeps it unless another length is picked (K-int r1a #7).
-  await page.goto('/#gym/trainer');
+  await page.goto('/#exercise/split');
   await app(page).getByRole('button', { name: 'Choose Full body, 3 days' }).click();
   const how = sheet(page).getByRole('radiogroup', { name: 'How long' });
   await expect(how.getByRole('radio', { name: /^Keep: ends / })).toHaveAttribute('aria-checked', 'true');

@@ -67,7 +67,6 @@ import {
 type Obj = Record<string, unknown>;
 const BAD = new Set(['__proto__', 'constructor', 'prototype']);
 const own = (o: object, k: string): boolean => Object.hasOwn(o, k);
-const OLD_COLOURS: Record<string, Look> = { plum: 'berry', rust: 'berry', teal: 'sage', indigo: 'ocean' };
 
 /** A study subject: text only, trimmed, at most 40 characters ('' if none). */
 const cleanSub = (v: unknown): string => (typeof v === 'string' ? cleanText(v, 40).trim() : '');
@@ -375,26 +374,16 @@ export function cleanCfg(raw: unknown): Cfg {
   st.start = cleanDate(s.start) ?? d.settings.start;
   st.exam = cleanDate(s.exam) ?? '';
   st.examName = cleanText(s.examName, 60);
-  // Plans from before plan length was a choice are 26 weeks.
   const wk = cleanNum(s.weeks, 0, 1000);
-  st.weeks = wk == null ? 26 : Math.min(52, Math.max(4, Math.round(wk)));
+  st.weeks = wk == null ? d.settings.weeks : Math.min(52, Math.max(4, Math.round(wk)));
   st.weighDays = cleanWeighDays(s.weighDays);
-  // The old four colours (before palettes) still load, so older plans and backups keep their look.
-  st.look =
-    typeof s.look === 'string' && own(LOOKS, s.look)
-      ? (s.look as Look)
-      : typeof s.accent === 'string' && own(OLD_COLOURS, s.accent)
-        ? (OLD_COLOURS[s.accent] as Look)
-        : 'berry';
+  st.look = typeof s.look === 'string' && own(LOOKS, s.look) ? (s.look as Look) : 'berry';
   st.matchPhone = s.matchPhone !== false;
   // Units (16 Dec): kept only when set, each part to a known value, so plans from before stay metric.
   const un = cleanUnits(s.units);
   if (un) st.units = un;
   else delete st.units;
   st.taper = s.taper !== false;
-  // The ready-made programmes' id and length went with them (18 Dec): an older copy's are dropped.
-  delete (st as { prog?: unknown }).prog;
-  delete (st as { progLen?: unknown }).progLen;
   st.progPlace = s.progPlace === 'home' ? 'home' : 'gym';
   st.goal = cleanText(s.goal, 200);
   st.className = cleanText(s.className, 30) || 'Class';
@@ -457,9 +446,6 @@ export function cleanCfg(raw: unknown): Cfg {
   if (typeof s.homeDbMax === 'number' && s.homeDbMax >= 1 && s.homeDbMax <= 100 && Number.isInteger(s.homeDbMax * 2))
     st.homeDbMax = s.homeDbMax;
   else delete st.homeDbMax;
-  // The "Your health" answers (20 Dec) were erased on 22 Dec: dropped wherever a plan is cleaned (this phone, a sync,
-  // every save the Worker takes, an older app's included).
-  delete (st as Record<string, unknown>).health;
   // Meal preferences for recipes (21 Dec): each switch on, eating 3 times a day, or not there at all.
   const foodPrefs = cleanFoodPrefs(s.foodPrefs);
   if (foodPrefs) st.foodPrefs = foodPrefs;

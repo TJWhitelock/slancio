@@ -641,18 +641,13 @@ describe('Settings: one row per area, each opening one page with all its setting
     for (const x of ['Add an exam', 'Add a plan', 'How long study runs', 'Study subjects'])
       expect(st, x).toContain(`>${x}<`);
     expect(page('schedule')).toContain('>Work<');
-    // An old trainer address opens Change programme, from any of the tab's names (programme review M5).
-    for (const h of ['#exercise/trainer', '#gym/trainer', '#train/trainer'])
-      expect(parseHash(h)?.morePage, h).toBe('split');
+    expect(parseHash('#exercise/split')?.morePage).toBe('split');
     const tr = page('track');
     for (const x of ['Plan', 'Your goal']) expect(tr, x).toContain(`>${x}<`);
   });
-  it('the old addresses still open a page: their own, or where their settings went', () => {
-    for (const k of ['track', 'schedule', 'workouts', 'meals', 'mealprefs', 'habits'])
+  it('each area’s page opens at its address', () => {
+    for (const k of ['track', 'schedule', 'workouts', 'habits'])
       expect(parseHash(`#more/${k}`)?.morePage, k).toBeTruthy();
-    expect(parseHash('#more/look')?.morePage).toBe('habits');
-    expect(parseHash('#more/trainer')?.morePage).toBe('split');
-    expect(parseHash('#more/weights')?.morePage).toBe('programme');
     expect(PAGES.split).toBe('Change programme');
     expect(PAGES.targets).toBeUndefined();
     expect(PAGES.goals).toBeUndefined();
@@ -716,7 +711,6 @@ describe('L1 round 2 carry-over', () => {
     for (const [h, tab] of [
       [`#exercise/day/${WED}`, 'gym'],
       [`#diet/day/${WED}`, 'food'],
-      [`#train/day/${WED}`, 'gym'],
     ] as const) {
       setUi({ tab: 'today', settings: false, morePage: null, date: MON2 });
       history.replaceState(null, '', h);

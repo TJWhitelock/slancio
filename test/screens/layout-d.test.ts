@@ -126,10 +126,9 @@ describe('the top bar: the tab’s name, and the segment’s shortcuts', () => {
 });
 
 describe('addresses and where Health opens', () => {
-  it('#feed is Home on Feed; #home and #today are Home on Today', () => {
+  it('#feed is Home on Feed; #today is Home on Today', () => {
     expect(parseHash('#feed')).toMatchObject({ tab: 'feed', settings: false });
     expect(hashOf({ tab: 'feed', settings: false, morePage: null })).toBe('#feed');
-    expect(parseHash('#home')).toMatchObject({ tab: 'today', settings: false });
     expect(parseHash('#today')).toMatchObject({ tab: 'today', settings: false });
   });
   it('Friends belongs to Feed now: Back from it goes there', () => {

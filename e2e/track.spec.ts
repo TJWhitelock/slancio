@@ -99,7 +99,7 @@ test('switching Exercise off hides the Exercise tab, the workout and its part of
   expect(await ringKey(page)).toEqual(['Plan', 'Nutrition', 'Move']);
   await page.getByRole('button', { name: 'Back to today' }).click();
   // A saved link to the hidden area lands on Health's other area, Nutrition (13 Dec).
-  await page.goto('/#gym');
+  await page.goto('/#exercise');
   await expect(here(page)).toHaveText('Health');
   await expect(page).toHaveURL(/#diet$/);
 
