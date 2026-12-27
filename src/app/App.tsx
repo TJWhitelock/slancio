@@ -6,7 +6,6 @@ import { AreaSetup } from './views/setup/AreaSetup.tsx';
 import { SetupFlow } from './views/setup/Flow.tsx';
 import { flowView } from './lib/flow.ts';
 import { ensureMigrated } from './lib/changes/goals.ts';
-import { liftDue, liftGates } from './lib/lift.ts';
 import { floorDue, raiseFloor } from './lib/noloss.ts';
 import { getVersion, subscribe } from './lib/events.ts';
 import { booted, checking, confirmed, pull, sync } from './lib/sync.ts';
@@ -146,12 +145,6 @@ export function App(): ReactNode {
   useEffect(() => {
     if (needsGoals) ensureMigrated();
   }, [needsGoals]);
-  // The health answers went (22 Dec): "nothing hard suggested", the one thing they left in a cardio plan, lifts from
-  // today on opening (lib/lift.ts). Only once the server has confirmed the account, as above.
-  const lift = booted && confirmed && hasPlan() && liftDue();
-  useEffect(() => {
-    if (lift) liftGates(today());
-  }, [lift]);
   // No loss target (under 18 from Born, or BMI under 18.5 from the calculator): a calorie target under its floor goes
   // up to it from today, on opening or after a sync (lib/noloss.ts). Only once the server has confirmed the account.
   const floor = booted && confirmed && hasPlan() && floorDue(today());

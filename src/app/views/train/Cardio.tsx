@@ -513,7 +513,7 @@ function GoalPlanPage({
           />
         </div>
       ) : null}
-      {weeks.some((w) => w.hard) && !p.easyOnly ? <StepsSection p={p} save={save} /> : null}
+      {weeks.some((w) => w.hard) ? <StepsSection p={p} save={save} /> : null}
       {goalAct(g.dist) === 'run' ? <WalkBreaks p={p} g={g} save={save} /> : null}
       {weeks.some((w) => w.hard) || goalAct(g.dist) !== 'run' ? null : (
         <div className="list group">
@@ -878,7 +878,7 @@ export function CardioPlanPage(): ReactNode {
           <CardList all={cards} first={3} after="cp-setup" />
         </section>
       ) : null}
-      {p.easyOnly || !stepsIn(week?.sessions) ? null : <StepsSection p={p} save={save} />}
+      {!stepsIn(week?.sessions) ? null : <StepsSection p={p} save={save} />}
       <section className="sgroup" aria-labelledby="cp-setup">
         <h2 className="sect" id="cp-setup">
           Set-up
