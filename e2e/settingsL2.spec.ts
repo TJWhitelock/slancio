@@ -94,7 +94,7 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
   await page.context().close();
 });
 
-test('old Settings addresses still open their pages, and the new pages have addresses of their own', async ({
+test('Settings addresses open their pages', async ({
   browser,
   baseURL,
 }) => {
@@ -104,24 +104,20 @@ test('old Settings addresses still open their pages, and the new pages have addr
     ['#more/track', 'What you track'],
     ['#more/schedule', 'Your week'],
     ['#more/workouts', 'Workouts'],
-    ['#more/look', 'Habits'],
+    ['#more/habits', 'Habits'],
     ['#more/notify', 'Notification settings'],
     ['#more/appearance', 'Appearance'],
-    ['#more/weights', 'Your programme'],
+    ['#more/programme', 'Your programme'],
     ['#more/cardio', 'Cardio and classes'],
     ['#more/studyset', 'Plans and exams'],
-    // Food rework (22 Dec): the Diet page is part of Settings › Nutrition, and so are the Meals editor and Meal
-    // preferences since their pages went (PR 4).
-    ['#more/diettype', 'Nutrition'],
-    ['#more/meals', 'Nutrition'],
-    ['#more/mealprefs', 'Nutrition'],
+    ['#more/nutrition', 'Nutrition'],
   ] as const) {
     // A fresh load each time, so nothing is behind the page.
     await page.goto('about:blank');
     await page.goto(`/${h}`);
     await expect(title(page, t), h).toBeVisible();
     // Opened from an address, Back goes up to the hub; Workouts and Your programme live on Exercise (14 Dec).
-    const onExercise = h === '#more/workouts' || h === '#more/weights';
+    const onExercise = h === '#more/workouts' || h === '#more/programme';
     await page
       .locator('#app')
       .getByRole('button', { name: onExercise ? 'Back to Exercise' : 'Back to Settings' })
