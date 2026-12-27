@@ -1360,11 +1360,11 @@ export function likeClass(d: ExDraft, on: boolean): ExDraft {
   const more = (d.cardioMore ?? []).filter((m) => m !== 'class');
   return on ? { ...d, cardioMore: [...more, 'class'], cardioSet: 'yes' } : { ...d, cardioMore: more };
 }
-/** "Matches, team training or classes on set days?": No unticks Classes too (the sessions are kept for Yes again). */
+/** "Matches, team training or classes on set days?": No unticks Classes too (the sessions are kept for Yes again);
+ *  Yes again with a class still listed ticks Classes again. */
 export function setAnswer(d: ExDraft, v: 'yes' | 'no'): ExDraft {
-  return v === 'no'
-    ? { ...d, cardioSet: 'no', cardioMore: (d.cardioMore ?? []).filter((m) => m !== 'class') }
-    : { ...d, cardioSet: 'yes' };
+  if (v === 'no') return { ...d, cardioSet: 'no', cardioMore: (d.cardioMore ?? []).filter((m) => m !== 'class') };
+  return hasMore(d, 'class') ? likeClass(d, true) : { ...d, cardioSet: 'yes' };
 }
 /** Yes with none added: add one or choose No; Classes liked: add the class. */
 function quickSetGaps(d: ExDraft): Gap[] {

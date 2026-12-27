@@ -383,6 +383,26 @@ const both = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
     ...o,
   });
 
+describe('Classes liked and the set sessions answer', () => {
+  it('No unticks Classes; Yes again with the class still listed ticks it again, so Cardio has nothing missing', () => {
+    const d = F.likeClass(
+        {
+          ...F.exDraft(),
+          cardio: 'yes',
+          cardioList: [{ id: 'c1', day: 4, act: 'class', type: 'easy', cls: 'spin' }],
+        },
+        true,
+      ),
+      no = F.setAnswer(d, 'no');
+    expect(no.cardioMore ?? []).not.toContain('class');
+    const yes = F.setAnswer(no, 'yes');
+    expect(yes.cardioMore).toContain('class');
+    expect(F.exGaps('ex-cardio', { ...yes, avail: [1, 4, 6] })).toEqual([]);
+    // With no class listed, Yes leaves Classes as it was.
+    expect(F.setAnswer({ ...no, cardioList: [] }, 'yes').cardioMore ?? []).not.toContain('class');
+  });
+});
+
 describe('saving Your week', () => {
   it('keeps the days you could train, the length, the long day, and counts set sessions apart (D2, D10)', async () => {
     await firstRun();
