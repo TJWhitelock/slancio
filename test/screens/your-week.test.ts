@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import type { FunctionComponent } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as F from '../../src/app/lib/flow.ts';
+import { dayFull } from '../../src/shared/model/dates.ts';
 import { weekPlan } from '../../src/shared/model/cardio.ts';
 import { isCyclic, splitLegs } from '../../src/shared/model/gymdays.ts';
 import { useDocs as loadDocs } from '../fixtures.ts';
@@ -100,7 +101,7 @@ describe('cardio goes on the days left, as many as asked (bugs 4 and 5)', () => 
     expect(ALL.filter((d) => !gym.includes(d) && !cardio.includes(d))).toHaveLength(1);
     expect(cardio).toContain(6);
   });
-  it('more cardio than free days: no more than the free days, never a silent cut (review, 27 Dec)', () => {
+  it('more cardio than free days: the rest share weights days, and Your week says so (build plan; re-review)', () => {
     const d = lifter({
         avail: [1, 2, 3, 4],
         lifts: 3,
@@ -110,8 +111,11 @@ describe('cardio goes on the days left, as many as asked (bugs 4 and 5)', () => 
         cardioMins: 30,
       }),
       f = F.fillExercise(d);
-    expect([F.cardioMax(d), f.cardioPer]).toEqual([1, 1]);
-    expect(f.cardioDays).toHaveLength(1);
+    expect([F.cardioMax(d), f.cardioPer]).toEqual([4, 2]);
+    expect(f.cardioDays).toHaveLength(2);
+    const shared = (f.cardioDays ?? []).filter((x) => f.gymDays?.includes(x));
+    expect(shared).toHaveLength(1);
+    expect(F.previewWeek(d, '2026-12-28').notes).toContain(`Cardio and weights on ${dayFull(shared[0] as number)}.`);
   });
   it('cardio only: the cardio days come from the days you could train', () => {
     const f = F.fillExercise(cyclist({ avail: [2, 4, 6], cardioPer: 2 }));

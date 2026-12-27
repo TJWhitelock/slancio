@@ -87,7 +87,7 @@ export function ChangeRow({
     <button
       type="button"
       className="row rowb chgrow"
-      aria-label={`${value} ${what.toLowerCase()}. ${line}`}
+      aria-label={`${value} ${what.toLowerCase()}${line ? `. ${line}` : ''}`}
       {...(haspopup ? { 'aria-haspopup': 'dialog' as const } : {})}
       onClick={open}
     >

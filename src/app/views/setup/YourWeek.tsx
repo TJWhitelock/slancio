@@ -169,15 +169,8 @@ function SplitLine({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   if (!line) return null;
   return (
     <div className="list group" data-q="split-line">
-      <ChangeRow
-        what={`Workouts: ${line.name}`}
-        line={[1, 2, 3, 4, 5, 6, 0]
-          .filter((x) => line.days?.includes(x))
-          .map((x) => DN[x])
-          .join(', ')}
-        haspopup
-        open={() => openSheet({ k: 'pick', id })}
-      />
+      {/* The split only: its days come with the cardio, on Your week (re-review: one source for the days). */}
+      <ChangeRow what={`Workouts: ${line.name}`} line="" haspopup open={() => openSheet({ k: 'pick', id })} />
     </div>
   );
 }
@@ -264,7 +257,7 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
               : []),
           ]}
           value={d.cardioLong ?? null}
-          onPick={(v) => set({ ...d, cardioLong: v })}
+          onPick={(v) => set({ ...d, cardioLong: v, longPicked: null })}
         />
       ) : null}
     </>
@@ -289,6 +282,7 @@ export function SetSessions({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode
         />
       </div>
       {F.quickSets(d) ? <OwnCardioList d={d} set={set} /> : null}
+      {F.cardioCutLine(d) ? <small className="fhint">{F.cardioCutLine(d)}</small> : null}
     </>
   );
 }
