@@ -111,7 +111,14 @@ import {
   toSuggested,
   withRunAnswer,
 } from '../../shared/model/cardio.ts';
-import { RUN_ANSWERS, RUN_FOR, type RunAnswer, type RunFor, stageFor } from '../../shared/model/runwalk.ts';
+import {
+  RUN_ANSWERS,
+  RUN_FOR,
+  RUN_QUESTION,
+  type RunAnswer,
+  type RunFor,
+  stageFor,
+} from '../../shared/model/runwalk.ts';
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
 import { workNow } from './workplan.ts';
 import { longestFor } from './exercise.ts';
@@ -1817,6 +1824,50 @@ export function fillCardio(f: ExDraft, t = todayNow()): CardioPlan {
   };
   if (acts.includes('run') && f.cardioRun) c = setRunAnswer(c, f.cardioRun, f.cardioRunFor, t);
   return c;
+}
+/** Exercise's pages (Your week, Option A). */
+export type ExPage = 'ex-plan' | 'ex-training' | 'ex-lift-week' | 'ex-cardio' | 'ex-sets' | 'ex-preview';
+/** The days you could train: none, or (with lifting) fewer than the sessions asked for (bug 3: the count is exact). */
+function daysGaps(d: ExDraft): Gap[] {
+  const days = quickDaysOn(d),
+    label = 'Days you could train';
+  if (!days.length) return [{ q: 'avail', label, problem: 'Choose the days you could train' }];
+  const n = d.gym ? liftsOf(d) : 0;
+  return days.length < n ? [{ q: 'avail', label, problem: `Pick at least ${n} days, or fewer sessions` }] : [];
+}
+/** What each of Exercise's pages is missing, by the names the page shows (bugs 7 and 8). */
+export function exGaps(page: ExPage, d: ExDraft): Gap[] {
+  const { g, add } = gapList();
+  if (page === 'ex-plan' && !d.gym && d.cardio !== 'yes')
+    add('ex-plan', 'What do you want to plan?', 'Choose Weight training, Cardio or both');
+  if (page === 'ex-training') {
+    if (!d.place) add('place', 'Where', 'Choose where you train');
+    if (!d.level) add('level', 'Lifting so far', 'Choose how much lifting you’ve done');
+    if (!d.aim) add('aim', 'Main aim', 'Choose your main aim');
+    else if (d.aim === 'run' && !d.sport) add('sport', 'Which sport?', 'Choose your sport');
+  }
+  if (page === 'ex-lift-week') {
+    g.push(...daysGaps(d));
+    if (!d.liftMins) add('lift-mins', 'Each workout lasts about', 'Choose how long each workout lasts');
+    if (timesMode() && !d.gymTime) add('gym-time', 'Workout time', 'Choose your workout time');
+  }
+  if (page === 'ex-cardio') {
+    // Cardio only (D4): the days are asked here, at the top.
+    if (!d.gym) g.push(...daysGaps(d));
+    if (!sportsOf(d).length && !d.cardioMore?.includes('class'))
+      add('cardio-acts', 'Cardio you like', 'Choose at least one kind of cardio');
+    if (sportsOf(d).includes('run')) {
+      if (!d.cardioRun) add('cardio-run', RUN_QUESTION, 'Choose how long you can run without stopping');
+      else if (d.cardioRun === '30' && !d.cardioRunFor)
+        add('cardio-run-for', 'Running regularly for', 'Choose how long you’ve been running regularly');
+    }
+    if (cardioMinsAsked(d) && !d.cardioMins)
+      add('cardio-mins', 'Each one lasts about', 'Choose how long each cardio session lasts');
+    if (longAsked(d) && d.cardioLong == null)
+      add('cardio-long', 'A longer one on', 'Choose a day for the longer one, or None');
+  }
+  if (page === 'ex-sets') g.push(...quickSetGaps(d));
+  return g;
 }
 /** "Which sport?" answered (bug 1): Running ticks Run under Cardio, so the Cardio page shows. */
 export function pickSport(d: ExDraft, v: AimSport): ExDraft {
