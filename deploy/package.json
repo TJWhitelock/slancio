@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "dependencies": {
-    "wrangler": "4.169.1"
+    "wrangler": "4.171.0"
   },
   "overrides": {
     "ws": "8.23.0"

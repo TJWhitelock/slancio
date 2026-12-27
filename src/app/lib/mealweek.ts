@@ -787,11 +787,7 @@ export function recipeIdea(cfg: Cfg, prefs: IdeaPrefs, st: Choices | null, d: st
  *  is kept, the recipe becomes the idea only), a pinned favourite (for that date only), another recipe, or eating out
  *  chosen for that date. Null when nothing. */
 export type RecipeConflict =
-  | { k: 'logged'; n: string }
-  | { k: 'pin'; n: string }
-  | { k: 'recipe'; n: string }
-  | { k: 'out' }
-  | null;
+  { k: 'logged'; n: string } | { k: 'pin'; n: string } | { k: 'recipe'; n: string } | { k: 'out' } | null;
 export function recipeConflict(
   cfg: Cfg,
   prefs: IdeaPrefs,
