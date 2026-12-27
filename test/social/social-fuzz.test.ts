@@ -10,7 +10,6 @@ import fc from 'fast-check';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { _resetLimitsForTest } from '../../src/worker/api.ts';
 import { purgeKept } from '../../src/worker/gen.ts';
-import { FMT } from '../../src/shared/model/carry.ts';
 import { call, db, setUpServerTests, sqlite, token } from '../harness.ts';
 
 setUpServerTests();
@@ -38,7 +37,7 @@ type Op =
     }
   /** Asks and is approved at once, by whoever holds that handle now. */
   | { k: 'link'; who: Who; to: number }
-  | { k: 'delete' | 'forever' | 'hide' | 'save'; who: Who }
+  | { k: 'delete' | 'hide' | 'save'; who: Who }
   | { k: 'purge' };
 const who = fc.constantFrom<Who>(0, 1, 2, 3);
 /** Mostly the four starting handles, sometimes one nobody has yet. */
@@ -69,7 +68,7 @@ const op: fc.Arbitrary<Op> = fc.oneof(
   {
     weight: 8,
     arbitrary: fc.record({
-      k: fc.constantFrom('delete' as const, 'delete' as const, 'forever' as const, 'hide' as const, 'save' as const),
+      k: fc.constantFrom('delete' as const, 'delete' as const, 'hide' as const, 'save' as const),
       who,
     }),
   },
@@ -122,14 +121,13 @@ async function apply(o: Op): Promise<number> {
         await call('/api/docs/m-2026-11', {
           method: 'PUT',
           jwt: j,
-          body: JSON.stringify({ t: Date.now(), data: { '2026-11-20': { brisk: 5 } }, base: 0, fmt: FMT }),
+          body: JSON.stringify({ data: { '2026-11-20': { brisk: 5 } }, base: 0 }),
           headers: { 'X-Slancio-Account': await tag() },
         })
       ).status;
     case 'delete':
-    case 'forever':
       return (
-        await call(`/api/docs${o.k === 'forever' ? '?forever=1' : ''}`, {
+        await call('/api/docs', {
           method: 'DELETE',
           jwt: j,
           body: '',
@@ -281,7 +279,7 @@ describe('Social under random use', () => {
           // Every answer is one the server means to give, never a crash.
           expect([200, 400, 404, 409]).toContain(status);
           // A delete (an older app's "for good" too) leaves nothing of them at once.
-          if (o.k === 'delete' || o.k === 'forever') {
+          if (o.k === 'delete') {
             const me = PEOPLE[o.who] as string,
               t = truth();
             expect(JSON.stringify([t.profiles, t.follows])).not.toContain(me);

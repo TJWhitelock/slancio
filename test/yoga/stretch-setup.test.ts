@@ -14,8 +14,6 @@ import * as F from '../../src/app/lib/flow.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { areaGaps, pageGaps, pagesOf, qOf, registryOf } from '../../src/app/lib/pages.ts';
 import * as A from '../../src/app/lib/actions.ts';
-import { carryForward, FMT, OWNED, unknownTo, FMT_PLANBY } from '../../src/shared/model/carry.ts';
-import type { Cfg } from '../../src/shared/model/types.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { useDocs } from '../fixtures.ts';
@@ -209,35 +207,8 @@ describe('stored', () => {
     expect(cleanCfg(c).settings.stretchEnd).toBeUndefined();
     expect(cleanCfg(c).settings.stretchTick).toBeUndefined();
   });
-  it('format 27: an older app’s save keeps both (carried forward)', () => {
-    expect(FMT).toBe(FMT_PLANBY);
-    for (const k of ['stretchEnd', 'stretchTick'])
-      expect(OWNED.find((o) => o.k === k)).toEqual({ k, since: 27, path: ['settings', k] });
-    // A save from an app before format 27 drops both; the stored answers come back. A format 25 save (the physio
-    // list's) drops Meal preferences too, which come back; a format 26 save (Meal preferences') keeps its own.
-    const stored = defaultCfg();
-    stored.settings.stretchEnd = 10;
-    stored.settings.stretchTick = 'always';
-    stored.settings.foodPrefs = { lessSalt: true };
-    for (const f of [25, 26]) {
-      const older = structuredClone(stored);
-      delete older.settings.stretchEnd;
-      delete older.settings.stretchTick;
-      if (f === 25) delete older.settings.foodPrefs;
-      else older.settings.foodPrefs = { moderateProtein: true };
-      const got = cleanCfg(carryForward('cfg', older, stored, unknownTo('cfg', f))) as Cfg;
-      expect(got.settings.stretchEnd).toBe(10);
-      expect(got.settings.stretchTick).toBe('always');
-      expect(got.settings.foodPrefs).toEqual(f === 25 ? { lessSalt: true } : { moderateProtein: true });
-    }
-    // A save from this version is taken as it is: No (0) stays No.
-    const now = structuredClone(stored);
-    now.settings.stretchEnd = 0;
-    expect((cleanCfg(carryForward('cfg', now, stored, unknownTo('cfg', FMT))) as Cfg).settings.stretchEnd).toBe(0);
-  });
   it('No answer, no step, and nothing is set for the person', () => {
     expect(defaultCfg().settings.stretchEnd).toBeUndefined();
     expect(defaultCfg().settings.stretchTick).toBeUndefined();
-    expect(src('shared/model/carry.ts')).toContain('FMT_STRETCH = 27');
   });
 });

@@ -452,7 +452,7 @@ describe('erasing', () => {
     await api(SAM, '/api/social/seen', { method: 'POST', body: { upTo: Date.now() } });
     expect(sqlite.prepare('SELECT COUNT(*) AS n FROM social_seen').get()).toEqual({ n: 1 });
     const tag = JSON.parse((await call('/api/docs', { jwt: jwt[SAM] })).text).user as string;
-    const r = await call('/api/docs?forever=1', {
+    const r = await call('/api/docs', {
       method: 'DELETE',
       jwt: jwt[SAM],
       body: '',

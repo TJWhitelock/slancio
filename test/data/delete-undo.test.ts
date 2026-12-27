@@ -180,7 +180,7 @@ describe('no phone brings deleted data back', () => {
         'X-Slancio-Account': p.user,
       });
       const base = based ? (p.docs[name]?.t ?? 0) : 0;
-      const body = JSON.stringify({ t: Date.now(), data: { '2026-11-23': { brisk: 4 } }, base, fmt: 8 });
+      const body = JSON.stringify({ data: { '2026-11-23': { brisk: 4 } }, base });
       const res = await worker.fetch(new Request(`${HOST}/api/docs/${name}`, { method: 'PUT', headers: h, body }), {
         ...env,
         DB: racing,
@@ -222,29 +222,25 @@ describe('no phone brings deleted data back', () => {
     expect(fired).toBe(true);
     return (await res.json()) as { docs: Docs; user: string };
   }
-  for (const [what, q] of [
-    ['a delete', ''],
-    ['an older app’s delete for good', '?forever=1'],
-  ] as const)
-    it(`a load racing ${what} never hands out the old copy under the new account name, so it can't come back`, async () => {
-      await seed();
-      const seen = await loadRacing(async () => {
-        expect((await del(alex, undefined, q)).status).toBe(200);
-      });
-      expect(rows('docs')).toEqual([]);
-      // Whatever the phone was handed, it is labelled as from before the delete.
-      if (Object.keys(seen.docs).length) expect(seen.user).not.toBe(accountTag(ALEX, 1));
-      // Its next change to that month (on the version it saw) is refused, and the deleted data stays deleted.
-      const r = await save(
-        alex,
-        'm-2026-11',
-        { ...MONTH, '2026-11-22': { brisk: 1 } },
-        seen.docs['m-2026-11']?.t,
-        seen.user,
-      );
-      expect(r.status).toBe(403);
-      expect(rows('docs')).toEqual([]);
+  it("a load racing a delete never hands out the old copy under the new account name, so it can't come back", async () => {
+    await seed();
+    const seen = await loadRacing(async () => {
+      expect((await del()).status).toBe(200);
     });
+    expect(rows('docs')).toEqual([]);
+    // Whatever the phone was handed, it is labelled as from before the delete.
+    if (Object.keys(seen.docs).length) expect(seen.user).not.toBe(accountTag(ALEX, 1));
+    // Its next change to that month (on the version it saw) is refused, and the deleted data stays deleted.
+    const r = await save(
+      alex,
+      'm-2026-11',
+      { ...MONTH, '2026-11-22': { brisk: 1 } },
+      seen.docs['m-2026-11']?.t,
+      seen.user,
+    );
+    expect(r.status).toBe(403);
+    expect(rows('docs')).toEqual([]);
+  });
 });
 
 describe('checks on deleting', () => {
@@ -261,16 +257,15 @@ describe('checks on deleting', () => {
     expect(rows('docs')).toHaveLength(2);
     expect((await del()).status).toBe(200);
     // The name from before the delete (a phone that hasn't loaded since) is refused, so it loads first.
-    for (const r of [await del(alex, ALEX), await del(alex, ALEX, '?forever=1')]) {
-      expect(r.status).toBe(403);
-      expect(JSON.parse(r.text).error).toBe('wrong account');
-    }
+    const r = await del(alex, ALEX);
+    expect(r.status).toBe(403);
+    expect(JSON.parse(r.text).error).toBe('wrong account');
     // Sam can't delete for Alex by naming her account.
     expect((await del(sam, (await load()).user)).status).toBe(403);
   });
   it('refuses any other query', async () => {
     await seed();
-    for (const q of ['?forever=0', '?forever=1&x=1', '?keep=1', '?forever'])
+    for (const q of ['?forever=1', '?forever=0', '?forever=1&x=1', '?keep=1', '?forever'])
       expect((await del(alex, undefined, q)).status).toBe(400);
     expect(rows('docs')).toHaveLength(2);
   });

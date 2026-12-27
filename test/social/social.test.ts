@@ -6,7 +6,6 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../../src/worker/index.ts';
 import { _resetLimitsForTest, overLimit } from '../../src/worker/api.ts';
-import { FMT, FMT_PLANBY } from '../../src/shared/model/carry.ts';
 import { call, setUpServerTests, sqlite, token } from '../harness.ts';
 
 setUpServerTests();
@@ -98,12 +97,12 @@ const saveMonth = (who: Who, tag?: string) =>
   call('/api/docs/m-2026-11', {
     method: 'PUT',
     jwt: jwt[who],
-    body: JSON.stringify({ t: Date.now(), data: { '2026-11-20': { brisk: 30 } }, base: 0, fmt: FMT }),
+    body: JSON.stringify({ data: { '2026-11-20': { brisk: 30 } }, base: 0 }),
     ...(tag ? { headers: { 'X-Slancio-Account': tag } } : {}),
   });
-async function del(who: Who, forever = false): Promise<void> {
+async function del(who: Who): Promise<void> {
   const tag = (await docsOf(who)).user as string;
-  const r = await call(`/api/docs${forever ? '?forever=1' : ''}`, {
+  const r = await call('/api/docs', {
     method: 'DELETE',
     jwt: jwt[who],
     body: '',
@@ -618,11 +617,6 @@ describe('Delete all data: erased at once (owner, 21 Dec)', () => {
     expect((await mine(KIM)).counts.following).toBe(0);
     expect((await setMe(ALEX, { handle: 'alex_k', name: 'Alex' })).status).toBe(200);
   });
-  it('an older app’s "Delete for good" (?forever=1) does the same', async () => {
-    await linked();
-    await del(ALEX, true);
-    for (const t of ['profiles', 'follows', 'blocks'] as const) expect(JSON.stringify(rows(t))).not.toContain(ALEX);
-  });
   it('a profile hidden by a delete from before 21 Dec stays unseen, and the 15-minute run removes it all', async () => {
     await linked();
     // As an older delete left it: the profile hidden until its kept copy ran out.
@@ -646,19 +640,6 @@ describe('Delete all data: erased at once (owner, 21 Dec)', () => {
 });
 
 describe('older app versions and the rest of the server', () => {
-  it('stored documents and their format are unchanged: the data API answers exactly as before', async () => {
-    // Social needed no new format (8 then); the first run's follow-ups made it 9, the last name 10, your own colour 11, sex 12.
-    expect(FMT).toBe(FMT_PLANBY);
-    expect((await saveMonth(ALEX)).status).toBe(200);
-    const before = await docsOf(ALEX);
-    await four();
-    await follows(ALEX, SAM, 'sam_p', 'alex_k');
-    await act(ALEX, 'block', 'kim_r');
-    const after = await docsOf(ALEX);
-    expect(after).toEqual(before);
-    expect(Object.keys(after).sort()).toEqual(['docs', 'user']);
-    expect(sqlite.prepare('SELECT name FROM docs').all()).toEqual([{ name: 'm-2026-11' }]);
-  });
   it('logs no email addresses or handles', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     await four();

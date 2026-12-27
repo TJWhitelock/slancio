@@ -3,9 +3,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { appearanceText, choiceNow, moreColours, pick } from '../../src/app/lib/appearance.ts';
-import { carryForward, unknownTo } from '../../src/shared/model/carry.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
-import type { Cfg } from '../../src/shared/model/types.ts';
 import { useDocs } from '../fixtures.ts';
 
 describe('choosing a colour', () => {
@@ -59,19 +57,5 @@ describe('the stored tint', () => {
     expect(cleanCfg(cfg()).settings.tint).toBe('h240');
     const junk = cleanCfg({ ...cfg(), settings: { ...cfg().settings, tint: 'url(x)' as never } });
     expect('tint' in junk.settings).toBe(false);
-  });
-  it('is kept when an older app (format 10 or below) saves the plan without it', () => {
-    useDocs({}, (c) => {
-      c.settings.tint = 'violet';
-    });
-    const stored = cfg();
-    const old = JSON.parse(JSON.stringify(stored)) as Cfg;
-    delete old.settings.tint;
-    for (const f of [0, 7, 10])
-      expect(cleanCfg(carryForward('cfg', old, stored, unknownTo('cfg', f)) as Cfg).settings.tint, String(f)).toBe(
-        'violet',
-      );
-    // A save at this format that has no tint means it was cleared.
-    expect(cleanCfg(carryForward('cfg', old, stored, unknownTo('cfg', 11)) as Cfg).settings.tint).toBeUndefined();
   });
 });

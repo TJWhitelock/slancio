@@ -28,7 +28,7 @@ const save = (jwt: string, name: string, data: unknown, base = 0, who?: string) 
   call(`/api/docs/${name}`, {
     method: 'PUT',
     jwt,
-    body: JSON.stringify({ t: Date.now(), data, base, fmt: 8 }),
+    body: JSON.stringify({ data, base }),
     ...(who ? { headers: { 'X-Slancio-Account': who } } : {}),
   });
 const del = (jwt = alex, who?: string, q = '') =>
@@ -59,12 +59,6 @@ describe('deleting everything', () => {
     expect(after.docs).toEqual({});
     expect(after.user).toBe(j.user);
     expect(after.restore).toBeUndefined();
-  });
-  it('an older app’s "Delete for good now" (?forever=1) does the same', async () => {
-    expect((await save(alex, 'm-2026-11', MONTH)).status).toBe(200);
-    expect((await del(alex, undefined, '?forever=1')).status).toBe(200);
-    expect(docRows()).toEqual([]);
-    expect((await load()).restore).toBeUndefined();
   });
   it('removes the Friends profile at once', async () => {
     expect(

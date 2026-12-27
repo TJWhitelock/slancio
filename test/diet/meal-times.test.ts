@@ -231,7 +231,7 @@ describe('meal reminders (optional, each with its own time)', () => {
     expect(setMealReminder(cfg(), 'lunch', '13:00')).toMatchObject({ ok: false, reason: 'read-only' });
     expect(mealReminders(cfg())).toEqual({});
   });
-  it('sync: this phone’s plan, kept whole, keeps its own (an older app’s save is handled by carry.ts)', () => {
+  it('sync: this phone’s plan, kept whole, keeps its own', () => {
     const base = cleanCfg(defaultCfg()),
       theirs = {
         ...base,

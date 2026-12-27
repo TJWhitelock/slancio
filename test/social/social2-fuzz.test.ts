@@ -9,7 +9,6 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { _resetLimitsForTest } from '../../src/worker/api.ts';
 import { weekNow } from '../../src/worker/cards.ts';
 import { purgeKept } from '../../src/worker/gen.ts';
-import { FMT } from '../../src/shared/model/carry.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { type Card, SHARE_KEYS, type Share, type ShareKey } from '../../src/shared/social.ts';
 import { call, db, setUpServerTests, sqlite, token } from '../harness.ts';
@@ -35,7 +34,7 @@ type Op =
   | { k: 'request' | 'approve' | 'link' | 'unfollow' | 'remove' | 'block' | 'unblock'; who: Who; to: Who }
   | { k: 'share'; who: Who; on: Share }
   | { k: 'card'; who: Who; areas: ShareKey[] }
-  | { k: 'delete' | 'forever' | 'hide' | 'rejoin' | 'save' | 'stale'; who: Who }
+  | { k: 'delete' | 'hide' | 'rejoin' | 'save' | 'stale'; who: Who }
   | { k: 'purge' };
 const who = fc.constantFrom<Who>(0, 1, 2, 3);
 const shareArb = fc.record(
@@ -67,14 +66,7 @@ const op: fc.Arbitrary<Op> = fc.oneof(
   {
     weight: 6,
     arbitrary: fc.record({
-      k: fc.constantFrom(
-        'delete' as const,
-        'forever' as const,
-        'hide' as const,
-        'rejoin' as const,
-        'save' as const,
-        'stale' as const,
-      ),
+      k: fc.constantFrom('delete' as const, 'hide' as const, 'rejoin' as const, 'save' as const, 'stale' as const),
       who,
     }),
   },
@@ -151,7 +143,7 @@ async function apply(o: Op): Promise<number> {
         await call('/api/docs/m-2026-11', {
           method: 'PUT',
           jwt: j,
-          body: JSON.stringify({ t: Date.now(), data: { '2026-11-20': { brisk: 5 } }, base: 0, fmt: FMT }),
+          body: JSON.stringify({ data: { '2026-11-20': { brisk: 5 } }, base: 0 }),
           headers: { 'X-Slancio-Account': await tag() },
         })
       ).status;
@@ -164,9 +156,8 @@ async function apply(o: Op): Promise<number> {
         })
       ).status;
     case 'delete':
-    case 'forever':
       return (
-        await call(`/api/docs${o.k === 'forever' ? '?forever=1' : ''}`, {
+        await call('/api/docs', {
           method: 'DELETE',
           jwt: j,
           body: '',

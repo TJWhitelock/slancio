@@ -9,7 +9,6 @@ import { _resetLimitsForTest } from '../../src/worker/api.ts';
 import { weekNow } from '../../src/worker/cards.ts';
 import { purgeSocial } from '../../src/worker/socialdb.ts';
 import { POST_WEEKS } from '../../src/worker/posts.ts';
-import { FMT } from '../../src/shared/model/carry.ts';
 import type { Card, Share } from '../../src/shared/social.ts';
 import { call, db, env, setUpServerTests, sqlite, token } from '../harness.ts';
 
@@ -130,14 +129,14 @@ const saveMonth = async (who: Who) => {
   const r = await call('/api/docs/m-2026-11', {
     method: 'PUT',
     jwt: jwt[who],
-    body: JSON.stringify({ t: Date.now(), data: { '2026-11-20': { brisk: 30 } }, base: 0, fmt: FMT }),
+    body: JSON.stringify({ data: { '2026-11-20': { brisk: 30 } }, base: 0 }),
     headers: { 'X-Slancio-Account': tag },
   });
   expect(r.status).toBe(200);
 };
-async function del(who: Who, forever = false): Promise<void> {
+async function del(who: Who): Promise<void> {
   const tag = (await docsOf(who)).user as string;
-  const r = await call(`/api/docs${forever ? '?forever=1' : ''}`, {
+  const r = await call('/api/docs', {
     method: 'DELETE',
     jwt: jwt[who],
     body: '',
@@ -533,7 +532,7 @@ describe('deleting a post (13 Dec)', () => {
     await samShares();
     await unpost(SAM, (await samsWorkout()).pid);
     await saveMonth(SAM);
-    await del(SAM, true);
+    await del(SAM);
     expect(sqlite.prepare('SELECT 1 FROM posts_gone').get()).toBeUndefined();
     // Kim deletes one of hers; eight weeks on, the note goes too.
     await share(KIM, ALL);
@@ -561,7 +560,7 @@ describe('deleting', () => {
     await kudos(SAM, alexPid);
     await comment(SAM, alexPid, 'You too');
     await saveMonth(ALEX);
-    await del(ALEX, true);
+    await del(ALEX);
     expect(JSON.stringify(sqlite.prepare('SELECT * FROM posts').all())).not.toContain(ALEX);
     expect(JSON.stringify(sqlite.prepare('SELECT * FROM kudos').all())).not.toContain(ALEX);
     expect(JSON.stringify(sqlite.prepare('SELECT * FROM comments').all())).not.toContain(ALEX);

@@ -131,7 +131,7 @@ export interface Ledger {
    *  ('' four times for none). Names show as they are now (renames reach days gone by, L5 r2 #1): the app looks the
    *  ids up in the plans as they are, and uses the names kept here only for a plan or exam removed since. */
   examRefs?: Record<string, [string, string, string, string]>;
-  /** Macros tracked meal by meal (18 Dec), as runs: 1 or 0. Its own part, so an older app's save carries it (carry.ts). */
+  /** Macros tracked meal by meal (18 Dec), as runs: 1 or 0. */
   macro?: Record<string, number>;
 }
 /** Lengths of the ledger's rows, and a day with nothing in it. */

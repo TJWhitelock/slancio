@@ -9,7 +9,6 @@ import worker from '../../src/worker/index.ts';
 import { _resetLimitsForTest, type Db, overLimit } from '../../src/worker/api.ts';
 import { purgeKept } from '../../src/worker/gen.ts';
 import { HOLD_MS, handleOwner } from '../../src/worker/socialdb.ts';
-import { FMT } from '../../src/shared/model/carry.ts';
 import { call, db, env, HOST, setUpServerTests, sqlite, token } from '../harness.ts';
 
 setUpServerTests();
@@ -106,12 +105,12 @@ const saveMonth = async (who: Who) =>
   call('/api/docs/m-2026-11', {
     method: 'PUT',
     jwt: jwt[who],
-    body: JSON.stringify({ t: Date.now(), data: { '2026-11-20': { brisk: 30 } }, base: 0, fmt: FMT }),
+    body: JSON.stringify({ data: { '2026-11-20': { brisk: 30 } }, base: 0 }),
     headers: { 'X-Slancio-Account': (await docsOf(who)).user as string },
   });
-async function del(who: Who, forever = false): Promise<void> {
+async function del(who: Who): Promise<void> {
   const tag = (await docsOf(who)).user as string;
-  const r = await call(`/api/docs${forever ? '?forever=1' : ''}`, {
+  const r = await call('/api/docs', {
     method: 'DELETE',
     jwt: jwt[who],
     body: '',
@@ -173,7 +172,7 @@ describe('B1: blocks stick (owner’s decision): a block someone placed on you s
   }
   const findHandles = async (who: Who, q: string) => (j(await find(who, q)).results as P[]).map((x) => x.handle);
   const ways: [string, () => Promise<void>][] = [
-    ['an older app’s delete for good', () => del(SAM, true)],
+    ['an older app’s delete for good', () => del(SAM)],
     ['a delete', () => del(SAM)],
     [
       'the run, for a profile hidden by a delete before 21 Dec',
@@ -206,7 +205,7 @@ describe('B1: blocks stick (owner’s decision): a block someone placed on you s
   );
   it('Unblock lifts a block on someone who left, by its ref; only your own', async () => {
     await blocked();
-    await del(SAM, true);
+    await del(SAM);
     const ref = ((await mine(ALEX)).blocked as unknown as Left[])[0]?.ref as string;
     // Kim can't lift Alex's block with it (and is told nothing either way).
     expect((await act(KIM, 'unblock', undefined, { ref })).status).toBe(200);
@@ -223,7 +222,7 @@ describe('B1: blocks stick (owner’s decision): a block someone placed on you s
   });
   it('the blocker’s own delete still takes their blocks with it', async () => {
     await blocked();
-    await del(ALEX, true);
+    await del(ALEX);
     expect(rows('blocks')).toEqual([]);
     expect((await setMe(ALEX, { handle: 'alex_k', name: 'Alex' })).status).toBe(200);
     expect(await findHandles(SAM, 'alex')).toEqual(['alex_k']);
@@ -408,7 +407,7 @@ describe('S5: a released handle is held for 30 days, for its last owner only', (
   it('the hold holds no email: a handle, a date and a one-way code', async () => {
     await four();
     expect((await setMe(SAM, { handle: 'sam_new', name: 'Sam' })).status).toBe(200);
-    await del(ALEX, true);
+    await del(ALEX);
     const held = rows('held_handles') as { handle: string; owner: string; at: number }[];
     expect(held.map((x) => x.handle).sort()).toEqual(['alex_k', 'sam_p']);
     expect(JSON.stringify(held)).not.toMatch(/@|example/);
@@ -417,7 +416,7 @@ describe('S5: a released handle is held for 30 days, for its last owner only', (
   });
   it('deleting for good holds the handle too: only its owner can set it up again', async () => {
     await four();
-    await del(ALEX, true);
+    await del(ALEX);
     expect((await setMe(JO, { handle: 'alex_k', name: 'Jo' })).status).toBe(409);
     expect((await setMe(ALEX, { handle: 'alex_k', name: 'Alex' })).status).toBe(200);
   });
@@ -613,7 +612,7 @@ describe('review r2', () => {
   it('S6: a removal holds only the person’s current handle, not one held before', async () => {
     await four();
     expect((await setMe(SAM, { handle: 'sam_new', name: 'Sam' })).status).toBe(200);
-    await del(SAM, true);
+    await del(SAM);
     expect((rows('held_handles') as { handle: string }[]).map((x) => x.handle)).toEqual(['sam_new']);
     expect((await setMe(KIM, { handle: 'sam_p', name: 'Kim' })).status).toBe(200);
   });

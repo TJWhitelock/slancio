@@ -6,7 +6,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import worker from '../../src/worker/index.ts';
 import { changePic, MAX_PIC_BYTES } from '../../src/worker/pics.ts';
 import { purgeSocial } from '../../src/worker/socialdb.ts';
-import { FMT } from '../../src/shared/model/carry.ts';
 import { call, db, env, HOST, setUpServerTests, sqlite, token } from '../harness.ts';
 
 setUpServerTests();
@@ -108,11 +107,11 @@ const saveMonth = (who: Who) =>
   call('/api/docs/m-2026-11', {
     method: 'PUT',
     jwt: jwt[who],
-    body: JSON.stringify({ t: Date.now(), data: { '2026-11-20': { brisk: 30 } }, base: 0, fmt: FMT }),
+    body: JSON.stringify({ data: { '2026-11-20': { brisk: 30 } }, base: 0 }),
   });
-async function del(who: Who, forever = false): Promise<void> {
+async function del(who: Who): Promise<void> {
   const tag = (await docsOf(who)).user as string;
-  const r = await call(`/api/docs${forever ? '?forever=1' : ''}`, {
+  const r = await call('/api/docs', {
     method: 'DELETE',
     jwt: jwt[who],
     body: '',

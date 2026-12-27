@@ -21,9 +21,7 @@ import { setUi } from '../../src/app/lib/ui.ts';
 import { addD, wkStart } from '../../src/shared/model/dates.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { saveCardio } from '../../src/shared/model/exerciseplan.ts';
-import { versionOn, withHistory } from '../../src/shared/model/history.ts';
-import { mergePlan } from '../../src/shared/model/merge.ts';
-import { carrySave, FMT, FMT_PLANBY } from '../../src/shared/model/carry.ts';
+import { withHistory } from '../../src/shared/model/history.ts';
 import { cleanCfg, cleanDay } from '../../src/shared/model/validate.ts';
 import {
   cleanWork,
@@ -235,34 +233,7 @@ describe('work hours are dated: changes apply from today, days gone by keep thei
     expect(wk.saveWork(cfg(), SAME, TODAY)).toMatchObject({ ok: false, reason: 'read-only' });
     expect(wk.setWorkDay(cfg(), TODAY, { k: 'off' }, TODAY)).toMatchObject({ ok: false, reason: 'read-only' });
   });
-  it('travels: an older app’s save (format 7) keeps the stored hours and their past; an older copy takes the other device’s', () => {
-    useDocs();
-    store(wk.saveWork(cfg(), { ...SAME, mode: 'weekly' }, addD(TODAY, -3)));
-    store(wk.setWorkDay(cfg(), addD(TODAY, 1), { k: 'off' }, TODAY));
-    const stored = structuredClone(cfg());
-    // The L2 build's save: it can't know the hours, and drops them (and their history entries).
-    const old = structuredClone(stored) as Cfg & { history?: { changes: { before: { settings?: object } }[] } };
-    delete old.settings.work;
-    for (const ch of old.history?.changes ?? [])
-      if (ch.before.settings) delete (ch.before.settings as { work?: unknown }).work;
-    const back = carrySave('cfg', old, stored, 7, TODAY) as Cfg;
-    expect(back.settings.work).toEqual(stored.settings.work);
-    // Every day, gone by or to come, reads the same hours as the account had them.
-    for (let i = -10; i < 5; i++) {
-      const dd = addD(TODAY, i);
-      expect(versionOn(back, dd).settings.work ?? null, dd).toEqual(versionOn(stored, dd).settings.work ?? null);
-    }
-    // Format 8 brought the hours (FMT_L3); the follow-ups made it 9, the last name 10, your own colour 11, sex 12.
-    expect(FMT).toBe(FMT_PLANBY);
-    // Sync: an older copy from before the hours were stored takes them.
-    const mine = cleanCfg(structuredClone(useStarterPlan()));
-    expect(mergePlan(mine, stored, TODAY).settings.work).toEqual(stored.settings.work);
-  });
 });
-function useStarterPlan(): Cfg {
-  useDocs();
-  return structuredClone(cfg());
-}
 
 /* ----- the Planner ----- */
 const frame = (o: Partial<Frame> = {}): Frame => ({

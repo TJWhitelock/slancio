@@ -20,8 +20,8 @@ All but `gen` are kept in storage and survive a reload.
 1. A change calls `save(name, day)`. The journal marks it, and a save is scheduled 1.2 seconds later so a burst of
    taps becomes one request.
 2. Nothing is sent until the server has said who is signed in during this visit.
-3. Each document is sent as `{ t, data, base }`, where `base` is the server version it was based on, with the
-   header `X-Slancio-Account`.
+3. Each document is sent as `{ data, base }`, where `base` is the server version it was based on (0 for a new
+   document), with the header `X-Slancio-Account`. A save without `base` is refused.
 4. The server cleans the data and compares `base` with the stored version:
    - **Same:** it saves, sets a new version from its own clock (`max(now, old + 1)`), and returns it.
    - **Different:** another device saved first. It returns `409` with its copy and changes nothing.
@@ -78,14 +78,10 @@ compare it exactly, so another mark (a suffix, say) would also tell them apart; 
 254 characters. A mark other than case would show on those phones, need that check to strip it, and could be cut off
 on a long address. Case changes none of that.
 
-The server keeps older app versions working: a save without `base` uses the old newest-stamp-wins rule, with the
-stamp capped at 5 minutes ahead of the server clock.
-
 ## Your weekly card (Social, stage 2)
 
 Once "What I share" has been saved, the phone builds a small card of the week from its own copy (`src/app/lib/sharecard.ts`,
 with the dated readers, so a change to the plan never changes a day gone by) and sends it to `PUT /api/social/card` with
 the account name, like a save. It is sent only when it has changed: after each load, a moment after a change made here,
 when the app comes back to the front, when the week turns, and when the switches change. A phone whose copy is from
-before a delete is refused, as for a save. Nothing about the card is kept on the phone, and older app versions
-never send one.
+before a delete is refused, as for a save. Nothing about the card is kept on the phone.

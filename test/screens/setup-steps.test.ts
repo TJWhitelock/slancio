@@ -40,7 +40,6 @@ import {
   toastMsg,
   ui,
 } from '../../src/app/lib/ui.ts';
-import { carryForward, FMT, unknownTo, FMT_PLANBY } from '../../src/shared/model/carry.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { versionOn } from '../../src/shared/model/history.ts';
@@ -133,61 +132,6 @@ describe('the stored name and set-up state', () => {
       // biome-ignore lint/suspicious/noExplicitAny: putting it back
       (Intl as any).Segmenter = Seg;
     }
-  });
-  it('is carried over an older app’s save (format 6), which never knew it', () => {
-    const s = cleanCfg({ ...defaultCfg(), settings: { ...defaultCfg().settings, name: 'Sam', setup: ALL } });
-    const old = JSON.parse(JSON.stringify(s)) as { settings: Record<string, unknown> };
-    delete old.settings.name;
-    delete old.settings.setup;
-    // Phase L3 (format 8) adds the work hours and set-up's food (screens r1), and the follow-ups (format 9) the set-up's
-    // history entries, which a format 6 save can't know either.
-    expect(unknownTo('cfg', 6)).toEqual([
-      'name',
-      'setup',
-      'work',
-      'lastName',
-      'tint',
-      'sex',
-      'festive',
-      'units',
-      'calc',
-      'born',
-      'hideNumbers',
-      'pausedPlans',
-      'studyMonth',
-      'macroBy',
-      'homeKit',
-      'homeDbMax',
-      'physio',
-      'foodPrefs',
-      'stretchEnd',
-      'stretchTick',
-      'eats',
-      'routes',
-      'effortTap',
-      'pomLen',
-      'hideClock',
-      'examPace',
-      'topics',
-      'foodLeaveOut',
-      'setup.food',
-      'setup.past',
-      'setup.flow',
-      'habit.when',
-      'trainer.sport',
-      'trainer.kit',
-      'split.kit',
-      'goal.more',
-      'goal.6b',
-      'own.sport',
-      'goal.row',
-      'exercise.hold',
-      'setup.plan',
-    ]);
-    expect(FMT).toBe(FMT_PLANBY);
-    const back = cleanCfg(carryForward('cfg', old, s, unknownTo('cfg', 6)));
-    expect(back.settings.name).toBe('Sam');
-    expect(back.settings.setup).toEqual({ ...ALL, planBy: 'times' });
   });
 });
 

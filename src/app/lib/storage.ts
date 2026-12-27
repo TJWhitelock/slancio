@@ -19,10 +19,6 @@ export const CLOCK = `${LS}clock`;
 export const REMIND = `${LS}reminders`;
 /** The plan schedule this phone last sent for reminders (16 Dec), so it is sent again only when it changes. */
 export const REMIND_SENT = `${LS}remindsent`;
-/** Retired on 17 Dec (the busy-day note and Discreet went): no longer written, cleared when Reminders opens, and kept
- *  here so an older copy's value is never taken for a document. */
-export const REMIND_MANY = `${LS}remindmany`;
-export const DISCREET = `${LS}discreet`;
 /** What was ticked off on the shopping list (its page went in food rework PR 4; lib/shopping.ts still reads it until
  *  PR 5, and the ticks age out). Not a document and never synced. */
 export const SHOP = `${LS}shop`;
@@ -39,9 +35,6 @@ export const RECIPE_LIVE = `${LS}recipelive`;
  *  every recipe for that meal was at its largest size (lib/largest.ts), so Settings › Nutrition can offer another
  *  snack. On this phone only, never synced. */
 export const LARGEST = `${LS}largest`;
-/** Plan keys this phone's copy lacked when read, because an older version of the app wrote it, with the values cleaning
- *  filled in (docs.ts): kept until the account's copy has been seen, so they can be taken from it then. */
-export const CARRY = `${LS}carry`;
 /** The address of your own profile picture, as Friends last said (social.ts), so the You tab shows it as the app opens
  *  rather than the initial until Friends has loaded (the owner, 13 Dec). Not a document and never synced; it goes with
  *  the rest of this phone's copy when someone else signs in. */
@@ -70,14 +63,11 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   CLOCK,
   REMIND,
   REMIND_SENT,
-  REMIND_MANY,
-  DISCREET,
   SHOP,
   IDEAS,
   RECIPES,
   RECIPE_LIVE,
   LARGEST,
-  CARRY,
   MYPIC,
   SETUP_DRAFT,
   SETUP_QUICK,

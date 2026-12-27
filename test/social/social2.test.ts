@@ -6,7 +6,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import worker from '../../src/worker/index.ts';
 import { _resetLimitsForTest } from '../../src/worker/api.ts';
 import { readCards, weekNow } from '../../src/worker/cards.ts';
-import { FMT, FMT_PLANBY } from '../../src/shared/model/carry.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { type Card, parseCard, SHARE_OFF, type Share } from '../../src/shared/social.ts';
 /** Finished workouts and the week's study target on (the page's defaults before 17 Dec; now off until chosen). */
@@ -115,14 +114,14 @@ const saveMonth = async (who: Who) => {
   const r = await call('/api/docs/m-2026-11', {
     method: 'PUT',
     jwt: jwt[who],
-    body: JSON.stringify({ t: Date.now(), data: { '2026-11-20': { brisk: 30 } }, base: 0, fmt: FMT }),
+    body: JSON.stringify({ data: { '2026-11-20': { brisk: 30 } }, base: 0 }),
     headers: { 'X-Slancio-Account': tag },
   });
   expect(r.status).toBe(200);
 };
-async function del(who: Who, forever = false): Promise<void> {
+async function del(who: Who): Promise<void> {
   const tag = (await docsOf(who)).user as string;
-  const r = await call(`/api/docs${forever ? '?forever=1' : ''}`, {
+  const r = await call('/api/docs', {
     method: 'DELETE',
     jwt: jwt[who],
     body: '',
@@ -333,7 +332,7 @@ describe('who may see a card', () => {
   it('an older app’s delete for good, and the run for a profile hidden before 21 Dec: card and switches gone', async () => {
     await samShares();
     await saveMonth(SAM);
-    await del(SAM, true);
+    await del(SAM);
     expect([rowsOf('cards', SAM), rowsOf('shares', SAM)]).toEqual([[], []]);
     expect(await seen(ALEX, 'sam_p')).toBe(404);
 
@@ -572,17 +571,5 @@ describe('budgets and answers', () => {
       db.prepare = prep;
     }
     expect(reads.filter((s) => /\b(docs|kept)\b/.test(s) && !/gens/.test(s))).toEqual([]);
-  });
-});
-
-describe('older app versions', () => {
-  it('nothing in the documents or their format changed: an old app simply never sends a card', async () => {
-    // Social needed no new format (8 then); the first run's follow-ups made it 9, the last name 10, your own colour 11, sex 12.
-    expect(FMT).toBe(FMT_PLANBY);
-    await four();
-    await follows(ALEX, SAM, 'sam_p', 'alex_k');
-    await saveMonth(SAM);
-    expect(await seen(ALEX, 'sam_p')).toBeNull();
-    expect(await cards(ALEX)).toEqual({ sam_p: null });
   });
 });

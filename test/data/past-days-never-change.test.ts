@@ -9,7 +9,6 @@ import { cfg, editDay, putPlan, readDay, saveDay } from '../../src/app/lib/docs.
 import { historyBytes, historyOf, MAX_HISTORY_BYTES, versionOn, withHistory } from '../../src/app/lib/history.ts';
 import { IDEAS_READ_ONLY, ideaFor, loadIdeaPrefs, saveIdeaPrefs } from '../../src/app/lib/mealweek.ts';
 import { saveShopTicks, shopTicks } from '../../src/app/lib/shopping.ts';
-import { SHOP } from '../../src/app/lib/storage.ts';
 import { toastMsg } from '../../src/app/lib/ui.ts';
 import { addD, clone } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
@@ -318,10 +317,6 @@ describe('round 2 (I-int r2)', () => {
     // Unticked, a tick goes at once; ticked again, it starts again from that day.
     saveShopTicks(addD(sun, 7), []);
     expect([...shopTicks(addD(sun, 8))]).toEqual([]);
-    // Ticks kept by the version before (one start day for all) still load, each from that day.
-    localStorage.setItem(SHOP, JSON.stringify({ from: sun, keys: ['eggs', 'oats'] }));
-    expect([...shopTicks(addD(sun, 6))]).toEqual(['eggs', 'oats']);
-    expect([...shopTicks(addD(sun, 7))]).toEqual([]);
     vi.unstubAllGlobals();
   });
 });

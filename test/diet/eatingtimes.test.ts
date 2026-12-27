@@ -16,10 +16,8 @@ import { foodTotals } from '../../src/app/lib/plan.ts';
 import { logMeals, startSlot } from '../../src/app/lib/recipes.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
 import { ALL_SLOTS, defaultCfg, kindOf, slotName, slotsFor } from '../../src/shared/model/defaults.ts';
-import { carryForward, FMT, unknownTo, FMT_PLANBY } from '../../src/shared/model/carry.ts';
 import { cleanFoodPrefs } from '../../src/shared/model/foodprefs.ts';
-import { targetsOn, withHistory } from '../../src/shared/model/history.ts';
-import type { Cfg, Day, MealLog } from '../../src/shared/model/types.ts';
+import type { MealLog } from '../../src/shared/model/types.ts';
 import { cleanCfg, cleanDay } from '../../src/shared/model/validate.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
@@ -234,52 +232,5 @@ describe('Log it offers today’s meals', () => {
     expect(startSlot(slotsFor(4), 'snack')).toBe('snack');
     expect(startSlot(m, 'dinner')).toBe('dinner');
     expect(startSlot(slotsFor(3), 'snack')).toBe('breakfast');
-  });
-});
-
-describe('an older app keeps what it can’t know (format 31)', () => {
-  const stored = (): Cfg => {
-    const a = defaultCfg();
-    a.settings.start = MON;
-    const b = structuredClone(a);
-    b.settings.eats = 6;
-    return withHistory(a, b, addD(MON, 7));
-  };
-  it('the setting and its history come back on a save from format 30; a newer save’s change wins', () => {
-    const s = stored(),
-      older = structuredClone(s) as unknown as { settings: Record<string, unknown>; history: { changes: unknown[] } };
-    delete older.settings.eats;
-    older.history.changes = [];
-    expect(FMT).toBe(FMT_PLANBY);
-    const back = cleanCfg(carryForward('cfg', older, s, unknownTo('cfg', 30)));
-    expect(back.settings.eats).toBe(6);
-    expect([targetsOn(back, MON).eats, targetsOn(back, addD(MON, 8)).eats]).toEqual([null, 6]);
-    // Set back to 4 on this version: it stays 4.
-    const now = structuredClone(s) as unknown as { settings: Record<string, unknown> };
-    delete now.settings.eats;
-    expect(cleanCfg(carryForward('cfg', now, s, unknownTo('cfg', FMT))).settings.eats).toBeUndefined();
-  });
-  it('a day’s morning and evening snacks come back on a save from format 30; a newer save’s removal wins', () => {
-    const d = '2026-12-20',
-      was = {
-        [d]: {
-          meals: { lunch: meal('Soup'), amsnack: meal('Apple'), evesnack: meal('Cocoa') },
-          pick: { amsnack: 'a1', snack: 's1' },
-        },
-      },
-      older = { [d]: { meals: { lunch: meal('Soup') }, pick: { snack: 's1' }, brisk: 20 } };
-    expect(carryForward('m-2026-12', older, was, unknownTo('m-2026-12', 30))).toEqual({
-      [d]: {
-        meals: { lunch: meal('Soup'), amsnack: meal('Apple'), evesnack: meal('Cocoa') },
-        pick: { snack: 's1', amsnack: 'a1' },
-        brisk: 20,
-      },
-    });
-    // No meals at all in the older save: they still come back.
-    expect(
-      (carryForward('m-2026-12', { [d]: { brisk: 20 } }, was, unknownTo('m-2026-12', 30)) as Record<string, Day>)[d]
-        ?.meals,
-    ).toEqual({ amsnack: meal('Apple'), evesnack: meal('Cocoa') });
-    expect(carryForward('m-2026-12', older, was, unknownTo('m-2026-12', FMT))).toEqual(older);
   });
 });

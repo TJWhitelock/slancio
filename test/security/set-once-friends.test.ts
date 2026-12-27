@@ -3,7 +3,6 @@
 // other. A plan with no name yet (a new person choosing a username before their plan is saved, or a plan from before
 // set-up asked) keeps the name typed for Friends, as the app allows. Made-up people only.
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { FMT } from '../../src/shared/model/carry.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { _resetGenTableForTest } from '../../src/worker/gen.ts';
@@ -25,11 +24,9 @@ const savePlan = async (s: Record<string, unknown>) => {
     if (v === undefined) delete c.settings[k];
     else c.settings[k] = v;
   }
-  const r = await call('/api/docs/cfg', {
-    method: 'PUT',
-    jwt: kim,
-    body: JSON.stringify({ t: Date.now(), data: c, fmt: FMT }),
-  });
+  const got = await call('/api/docs', { jwt: kim });
+  const base = (JSON.parse(got.text) as { docs: { cfg?: { t: number } } }).docs.cfg?.t ?? 0;
+  const r = await call('/api/docs/cfg', { method: 'PUT', jwt: kim, body: JSON.stringify({ data: c, base }) });
   expect(r.status).toBe(200);
 };
 const setMe = (handle: string, name: string) =>

@@ -5,11 +5,9 @@ import { ageFrom, bornText, bornYears } from '../../src/app/lib/born.ts';
 import { setBorn } from '../../src/app/lib/changes/plan.ts';
 import { keptOf } from '../../src/app/lib/setup.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
-import { finishFirstRun, firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
+import { firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
-import { _setDocsForTest } from '../../src/app/lib/docs.ts';
-import { FMT, unknownTo, FMT_PLANBY } from '../../src/shared/model/carry.ts';
-import { cleanBorn, cleanCfg } from '../../src/shared/model/validate.ts';
+import { cleanBorn } from '../../src/shared/model/validate.ts';
 import { useDocs } from '../fixtures.ts';
 
 const NONE = { exercise: false, diet: false, study: false, planner: false };
@@ -23,11 +21,6 @@ const run = (o: Partial<FirstRun> = {}): FirstRun => ({
   pic: null,
   ...o,
 });
-const deps = {
-  saveProfile: async () => true as const,
-  savePic: async () => true as const,
-  makePic: async () => null,
-};
 
 describe('the age from a month and year of birth', () => {
   it('counts a birthday from the first of its month', () => {
@@ -57,14 +50,6 @@ describe('About you asks it, once', () => {
     });
     expect(firstRunProblem(run({ sex: '', born: '' }), false)?.field).toBe('sex');
     expect(firstRunProblem(run(), false)).toBeNull();
-  });
-  it('is kept with the plan, survives cleaning and is carried for older apps', async () => {
-    _setDocsForTest({});
-    expect(await finishFirstRun(run(), false, deps)).toBe(true);
-    expect(cfg().settings.born).toBe('1996-03');
-    expect(cleanCfg(cfg()).settings.born).toBe('1996-03');
-    expect(FMT).toBe(FMT_PLANBY);
-    expect(unknownTo('cfg', 17)).toContain('born');
   });
   it('is set once: a later set changes nothing', () => {
     useDocs({}, (c) => {

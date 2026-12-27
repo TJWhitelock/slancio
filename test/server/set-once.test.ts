@@ -1,7 +1,6 @@
 // Your name, Sex and Born are set once (owner, 16 Dec; review of readiness R2): once the account holds one, no save
 // changes it, a save from this app included; one never set can be set by a save, once. Made-up people only.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { FMT } from '../../src/shared/model/carry.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { call, setUpServerTests, sqlite, token } from '../harness.ts';
@@ -33,7 +32,7 @@ const put = async (jwt: string, data: Plan): Promise<number> => {
     await call('/api/docs/cfg', {
       method: 'PUT',
       jwt,
-      body: JSON.stringify({ t: Date.now(), data, fmt: FMT, ...(base ? { base } : {}) }),
+      body: JSON.stringify({ data, base: base ?? 0 }),
     })
   ).status;
 };

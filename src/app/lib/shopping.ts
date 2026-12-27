@@ -211,16 +211,15 @@ export function listText(l: ShopList, name: (a: Aisle) => string): string {
 /* ---------- ticks, kept on this phone ---------- */
 /** Each tick kept, with the day it was made. Each lasts the seven days of the list it was made on, so the next days'
  *  lists (which cover most of the same days) keep it, and then it goes on its own (I-int r3 #5: one start day for
- *  all of them dropped a tick made on the list's last day the next morning). Ticks kept by the version before (one
- *  `from` day and a list of keys) count from that day. */
+ *  all of them dropped a tick made on the list's last day the next morning). */
 function kept(today: string): Map<string, string> {
   const v = readJson(SHOP),
     out = new Map<string, string>();
   const put = (k: unknown, on: unknown): void => {
     if (typeof k === 'string' && typeof on === 'string' && on <= today && addD(on, 6) >= today) out.set(k, on);
   };
-  if (Array.isArray(v.keys)) for (const k of v.keys) put(k, v.from);
-  else if (v.keys && typeof v.keys === 'object') for (const [k, on] of Object.entries(v.keys)) put(k, on);
+  if (v.keys && typeof v.keys === 'object' && !Array.isArray(v.keys))
+    for (const [k, on] of Object.entries(v.keys)) put(k, on);
   return out;
 }
 /** What has been ticked off, as the list for `today` shows it. */

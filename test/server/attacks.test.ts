@@ -34,7 +34,7 @@ describe('one person cannot reach another', () => {
     await call('/api/docs/cfg', {
       method: 'PUT',
       jwt: alex,
-      body: doc(Date.now(), { ...defaultCfg(), settings: { ...defaultCfg().settings, goal: 'alex-only' } }),
+      body: doc({ ...defaultCfg(), settings: { ...defaultCfg().settings, goal: 'alex-only' } }),
     });
     const r = await call('/api/docs?user=alex@example.com', { jwt: sam });
     expect(r.status).toBe(200);
@@ -49,12 +49,12 @@ describe('one person cannot reach another', () => {
 describe('cross-site write variants', () => {
   it('refuses Origin "null" (sandboxed frames) and a write with no Origin or Sec-Fetch-Site at all', async () => {
     expect(
-      (await call('/api/docs/cfg', { method: 'PUT', jwt: alex, body: doc(1), headers: { Origin: 'null' } })).status,
+      (await call('/api/docs/cfg', { method: 'PUT', jwt: alex, body: doc(), headers: { Origin: 'null' } })).status,
     ).toBe(403);
     const r = await call('/api/docs/cfg', {
       method: 'PUT',
       jwt: alex,
-      body: doc(1),
+      body: doc(),
       headers: { Origin: '', 'X-Slancio-Account': 'alex@example.com' },
     });
     expect(r.status).toBe(403);
@@ -63,7 +63,7 @@ describe('cross-site write variants', () => {
 
 describe('hostile data', () => {
   it('accepts deeply nested JSON without crashing, and drops it because it is not a known field', async () => {
-    const deep = `{"t":1,"data":{"a":${'['.repeat(50_000)}${']'.repeat(50_000)}}}`;
+    const deep = `{"base":0,"data":{"a":${'['.repeat(50_000)}${']'.repeat(50_000)}}}`;
     expect((await call('/api/docs/m-2026-01', { method: 'PUT', jwt: alex, body: deep })).status).toBe(200);
     const r = await call('/api/docs', { jwt: alex });
     expect(r.status).toBe(200);
@@ -71,7 +71,7 @@ describe('hostile data', () => {
   });
   it('refuses month names that are not real months', async () => {
     for (const n of ['m-2026-00', 'm-2026-13', 'm-9999-99'])
-      expect((await call(`/api/docs/${n}`, { method: 'PUT', jwt: alex, body: doc(1, {}) })).status).toBe(400);
+      expect((await call(`/api/docs/${n}`, { method: 'PUT', jwt: alex, body: doc({}) })).status).toBe(400);
   });
   it('does not let a hostile backup pollute object prototypes or smuggle colours, numbers or calendar lines', () => {
     const hostile = JSON.parse(

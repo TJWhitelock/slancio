@@ -411,13 +411,11 @@ export function cleanCfg(raw: unknown): Cfg {
   // Phase I's preferences for meal ideas (pins and the rest), kept beside the answers; a newer version as it is.
   const ideas = cleanIdeas(asObject(s.mealPrefs).ideas);
   if (ideas) st.mealPrefs.ideas = ideas;
-  // Phase L6: meal reminders and rough meal times (a newer version as it is). Always there once this version has
-  // saved the plan, so a save without it is from an older app (the Worker keeps the stored one, carry.ts).
+  // Phase L6: meal reminders and rough meal times (a newer version as it is).
   st.mealTimes = cleanMealTimes(s.mealTimes) ?? { v: 1, remind: {}, rough: {} };
   st.show = cleanShow(s.show);
   st.track = cleanTrack(s.track);
-  // Phase L2: the display name and the set-up state, always written (a plan without them was saved by an older app,
-  // carry.ts).
+  // Phase L2: the display name, always written.
   st.name = cleanName(s.name);
   if (s.lastName !== undefined) st.lastName = cleanName(s.lastName);
   // Your own colour (15 Dec): a preset name or a hue in 15° steps; anything else is dropped (never CSS).

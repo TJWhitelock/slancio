@@ -1,6 +1,5 @@
 // Helpers for the app shell: Settings opens over the tabs and hides the tab bar until it is closed.
 import { type CDPSession, expect, type Locator, type Page } from '@playwright/test';
-import { FMT } from '../src/shared/model/carry.ts';
 import {
   addSubject,
   exerciseSessions,
@@ -353,8 +352,7 @@ export async function plannerToSetUp(page: Page): Promise<void> {
   doc.data.settings.setup = { ...setup, planner: true, todo: [...new Set([...(setup.todo ?? []), 'planner'])] };
   const r = await page.request.put('/api/docs/cfg', {
     headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin', 'X-Slancio-Account': user },
-    // This version's format, so the server takes the set-up as sent (carry.ts).
-    data: { t: Date.now(), base: doc.t, data: doc.data, fmt: FMT },
+    data: { base: doc.t, data: doc.data },
   });
   if (!r.ok()) throw new Error(`plannerToSetUp: PUT cfg ${r.status()} ${await r.text()}`);
   // This phone's copy of the plan goes, so the next load takes the account's (as a second phone would).

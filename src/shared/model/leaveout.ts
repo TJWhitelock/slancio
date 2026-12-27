@@ -5,7 +5,7 @@
 // while any tick is on (fail closed), as the kitchen can't vouch for it.
 //
 // Stored as settings.foodLeaveOut (settings.leaveOut is yoga's), only when something is ticked. Not dated: it only changes which recipes are listed,
-// from now on. An older app keeps it when it saves (carry.ts, format 35).
+// from now on.
 
 export const LEAVE_OUT = ['pork', 'beef', 'alcohol', 'allium'] as const;
 export type LeaveOut = (typeof LEAVE_OUT)[number];

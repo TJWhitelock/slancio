@@ -219,8 +219,7 @@ export interface Settings extends Record<NumSetting, number> {
   /** Phase L6: meal reminders and rough meal times (shared/model/diet.ts MealTimes). Always set by this version
    *  (none set: empty), so a plan without it was saved by an older app. */
   mealTimes?: unknown;
-  /** Phase L2: what the person likes to be called, shown on You in place of the account's email. '' when not given.
-   *  Always set by this version, so a plan without it was saved by an older app (carry.ts). */
+  /** Phase L2: what the person likes to be called, shown on You in place of the account's email. '' when not given. */
   name?: string;
   /** The last name given on About you (15 Dec), shown with `name` in Settings and on You. '' when not given. */
   lastName?: string;

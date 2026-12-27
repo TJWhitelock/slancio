@@ -3,16 +3,6 @@
 // and an older copy of the app (format 25: an app before it drops what it doesn't know, so it is carried). Never in a
 // profile file; a profile loaded over a plan keeps the person's own list. Made-up data only.
 import { describe, expect, it } from 'vitest';
-import { cfg, putPlan } from '../../src/app/lib/docs.ts';
-import {
-  carryForward,
-  FMT,
-  needsStored,
-  unknownTo,
-  FMT_WORKOUT,
-  FMT_STUDY2,
-  FMT_PLANBY,
-} from '../../src/shared/model/carry.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { chooseSplit, clearSplit, saveCardio } from '../../src/shared/model/exerciseplan.ts';
@@ -20,10 +10,8 @@ import { mergePlan } from '../../src/shared/model/merge.ts';
 import { PX_GONE, PX_MAX, type PhysioStore } from '../../src/shared/model/physio.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 import { cleanCfg, cleanDay } from '../../src/shared/model/validate.ts';
-import { MON, useDocs } from '../fixtures.ts';
+import { MON } from '../fixtures.ts';
 
-// biome-ignore lint/suspicious/noExplicitAny: a saved plan's JSON, read loosely
-type Loose = Record<string, any>;
 const STORE: PhysioStore = {
   v: 1,
   items: [
@@ -48,97 +36,6 @@ describe('cleaning keeps it', () => {
     expect(cleanCfg({ ...defaultCfg(), physio: 'junk' })).not.toHaveProperty('physio');
     expect(cleanDay({ px: { p1: 2 } })).toEqual({ px: { p1: 2 } });
     expect(cleanDay({ px: { p1: 0 } })).toEqual({});
-  });
-});
-
-describe('format 25', () => {
-  it('a format 24 save can’t know the list or the ticks', () => {
-    expect(FMT).toBe(FMT_PLANBY);
-    expect(unknownTo('cfg', 24)).toEqual([
-      'physio',
-      'foodPrefs',
-      'stretchEnd',
-      'stretchTick',
-      'eats',
-      'routes',
-      'effortTap',
-      'pomLen',
-      'hideClock',
-      'examPace',
-      'topics',
-      'foodLeaveOut',
-      'goal.more',
-      'goal.6b',
-      'own.sport',
-      'goal.row',
-      'exercise.hold',
-      'setup.plan',
-    ]);
-    // Format 26 is Meal preferences', 27 the stretch step's (yoga batch C), 28 race plans 6a's and 29 6b's, after this one: a
-    // format 25 save knows the list, not the food switches, the stretch step's size and tick answer or the goal parts.
-    expect(unknownTo('cfg', 25)).toEqual([
-      'foodPrefs',
-      'stretchEnd',
-      'stretchTick',
-      'eats',
-      'routes',
-      'effortTap',
-      'pomLen',
-      'hideClock',
-      'examPace',
-      'topics',
-      'foodLeaveOut',
-      'goal.more',
-      'goal.6b',
-      'own.sport',
-      'goal.row',
-      'exercise.hold',
-      'setup.plan',
-    ]);
-    // A month's format 30 key (a day's swap to a Team or Racket sport exercise) comes after the ticks.
-    expect(unknownTo('m-2026-12', 24)).toEqual([
-      'px',
-      'gym.swap.sport',
-      'meals.more',
-      'cardio.work',
-      'gym.lite',
-      'gym.eff',
-      'study.more',
-    ]);
-    expect(unknownTo('m-2026-12', 25)).toEqual([
-      'gym.swap.sport',
-      'meals.more',
-      'cardio.work',
-      'gym.lite',
-      'gym.eff',
-      'study.more',
-    ]);
-    expect(needsStored('cfg', 24)).toBe(true);
-    expect(needsStored('m-2026-12', 30)).toBe(true);
-    expect(needsStored('m-2026-12', 31)).toBe(true);
-    expect(needsStored('m-2026-12', 32)).toBe(true);
-    expect(needsStored('m-2026-12', FMT_WORKOUT)).toBe(true);
-    expect(needsStored('m-2026-12', FMT_STUDY2)).toBe(false);
-  });
-  it('an older app’s save keeps the stored list; a save from this version is taken as it is', () => {
-    const s = withPhysio() as unknown as Loose,
-      older = structuredClone(s);
-    delete older.physio;
-    expect(cleanCfg(older)).not.toHaveProperty('physio');
-    expect((cleanCfg(carryForward('cfg', older, s, unknownTo('cfg', 24))) as Cfg).physio).toEqual(STORE);
-    // Removed on this version (the last entry taken off): it stays off.
-    const now = { ...structuredClone(s), physio: { v: 1, items: [] } };
-    expect((cleanCfg(carryForward('cfg', now, s, unknownTo('cfg', FMT))) as Cfg).physio).toEqual({ v: 1, items: [] });
-    // A format 25 save (the physio list's own release) is taken as it is for the list, removals included.
-    expect((cleanCfg(carryForward('cfg', now, s, unknownTo('cfg', 25))) as Cfg).physio).toEqual({ v: 1, items: [] });
-  });
-  it('a day saved by an older app keeps its ticks', () => {
-    const stored = { '2026-12-20': { px: { p1: 2 }, hab: { read: true } } },
-      older = { '2026-12-20': { hab: { read: true }, brisk: 20 } };
-    expect(carryForward('m-2026-12', older, stored, unknownTo('m-2026-12', 24))).toEqual({
-      '2026-12-20': { hab: { read: true }, brisk: 20, px: { p1: 2 } },
-    });
-    expect(carryForward('m-2026-12', older, stored, unknownTo('m-2026-12', FMT))).toEqual(older);
   });
 });
 

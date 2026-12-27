@@ -2,11 +2,10 @@
 // profile (gen.ts, socialdb.ts). Every query uses bound parameters, so nothing typed in the app can change the SQL.
 import type { FriendNote } from './push.ts';
 import { isDocName, MAX_DOC_BYTES, MAX_DOCS, type DocName } from '../shared/limits.ts';
-import { carrySave, needsStored, saveFmt } from '../shared/model/carry.ts';
 import { cleanDoc } from '../shared/model/validate.ts';
 import { accountTag, readGen } from './gen.ts';
 import { json } from './headers.ts';
-import { ensurePushTable, localNow } from './push.ts';
+import { ensurePushTable } from './push.ts';
 import { ensureSocialTables, eraseSocial, handleOwner } from './socialdb.ts';
 
 /** One statement with its values. */
@@ -134,9 +133,7 @@ const readRow = (db: Db, user: string, name: string) =>
 const countDocs = async (db: Db, user: string): Promise<number> =>
   (await db.prepare('SELECT COUNT(*) AS count FROM docs WHERE user = ?').bind(user).first<{ count: number }>())
     ?.count ?? 0;
-/** Today's date in the UK, where the app's days are. */
-const londonToday = (): string => localNow(new Date(), 'Europe/London').date;
-/** A stored row's data, or null if it can't be read (then nothing is carried forward). */
+/** A stored row's data, or null if it can't be read. */
 function storedData(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -150,18 +147,6 @@ const conflict = (row: Row | null): ApiResult => ({
   reason: 'conflict',
 });
 
-/** The "Your health" answers (20 Dec), erased on 22 Dec: taken out of a stored plan as it is read, and the row written
- *  back without them at the same version (nothing else in it changes, so no phone sees a new copy). Only if the row is
- *  still the one read, on the same generation. Every save drops them too (validate.ts). */
-async function eraseHealth(db: Db, user: string, gen: number, row: Row, doc: { data: unknown }): Promise<void> {
-  const s = isObj(doc.data) && isObj(doc.data.settings) ? doc.data.settings : null;
-  if (!s || !('health' in s)) return;
-  delete s.health;
-  await db
-    .prepare(`UPDATE docs SET data = ? WHERE user = ? AND name = 'cfg' AND t = ? AND data = ? AND ${ON_GEN}`)
-    .bind(JSON.stringify(doc.data), user, row.t, row.data, user, gen)
-    .run();
-}
 /** GET /api/docs: all of the signed-in person's documents. */
 async function getDocs(db: Db, user: string): Promise<ApiResult> {
   if (overLimit(user, 'read')) return refuse(429, 'too many requests', 'rate limit');
@@ -176,7 +161,6 @@ async function getDocs(db: Db, user: string): Promise<ApiResult> {
   const docs: Record<string, { t: number; data: unknown }> = Object.create(null);
   for (const row of results) {
     const doc = isDocName(row.name) ? parseRow(row) : null;
-    if (doc && row.name === 'cfg') await eraseHealth(db, user, gen, row, doc);
     if (doc) docs[row.name] = doc;
   }
   // The account name goes back so the app can tell if a different person is now using this phone, or if its copy is
@@ -212,16 +196,14 @@ const changedElsewhere = (): ApiResult => refuse(403, 'wrong account', 'another 
 /**
  * DELETE /api/docs: erases every document for the signed-in person, and nobody else's, at once (owner, 21 Dec: deleting
  * is a meaningful decision and can't be undone), with their reminders and Social profile. Every phone's copy is now
- * from before (gen.ts), so none can bring the data back. `?forever=1` is how older apps asked for this; it does the
- * same.
+ * from before (gen.ts), so none can bring the data back.
  */
 async function deleteAll(request: Request, db: Db, url: URL, user: string): Promise<ApiResult> {
-  if (url.search && url.search !== '?forever=1') return refuse(400, 'bad request', 'bad request');
+  if (url.search) return refuse(400, 'bad request', 'bad request');
   const bad = checkWrite(request, url, user);
   if (bad) return bad;
   if (overLimit(user, 'del')) return refuse(429, 'too many requests', 'rate limit');
-  // A phone from before an earlier delete loads again first (the production app's delete is taken as it is until the
-  // first delete: its plain account name).
+  // A phone from before an earlier delete loads again first.
   const g = await sameGen(request, db, user);
   if (typeof g !== 'number') return g;
   const deleted = await countDocs(db, user),
@@ -270,19 +252,9 @@ function keepSetOnce(clean: unknown, stored: unknown): void {
   }
 }
 
-/** The body of a save: { t, data, base? }. */
-function isSave(
-  v: unknown,
-): v is { t: number; data: Record<string, unknown>; base?: number; fmt?: unknown; plans?: unknown } {
-  return (
-    isObj(v) &&
-    typeof v.t === 'number' &&
-    Number.isFinite(v.t) &&
-    v.t > 0 &&
-    v.t <= Date.now() + 86_400_000 &&
-    isObj(v.data) &&
-    (v.base === undefined || (typeof v.base === 'number' && Number.isFinite(v.base) && v.base >= 0))
-  );
+/** The body of a save: { data, base }, base being the saved version the change was made on (0: none yet). */
+function isSave(v: unknown): v is { data: Record<string, unknown>; base: number } {
+  return isObj(v) && isObj(v.data) && typeof v.base === 'number' && Number.isFinite(v.base) && v.base >= 0;
 }
 
 /** PUT /api/docs/:name: save one document. */
@@ -299,31 +271,17 @@ async function putDoc(request: Request, db: Db, url: URL, user: string, name: Do
   const v = body.value;
   if (!isSave(v)) return refuse(400, 'bad document', 'bad document');
   const existing = await readRow(db, user, name);
-  // An older app drops what it doesn't know when it saves: what its format (`fmt`) can't know is carried forward from
-  // the stored copy (shared/model/carry.ts), then only the fields the app understands are kept, by the same rules the
-  // app uses, before anything is stored. A save at this version's format is taken as it is.
-  const fmt = saveFmt(v),
-    stored = existing && needsStored(name, fmt) ? storedData(existing.data) : null;
-  const clean = stored
-    ? carrySave(name, v.data, stored, fmt, londonToday())
-    : cleanDoc(name, { t: 1, data: v.data }).data;
+  // Only the fields the app understands are kept, by the same rules the app uses, before anything is stored.
+  const clean = cleanDoc(name, { t: 1, data: v.data }).data;
   if (name === 'cfg' && existing) keepSetOnce(clean, storedData(existing.data));
   const data = JSON.stringify(clean);
   if (data.length > MAX_DOC_BYTES) return refuse(413, 'too large', 'too large');
 
-  let t: number;
-  if (v.base !== undefined) {
-    // Current app: it says which saved version its change was based on. If the saved copy has moved on
-    // (another device saved in between), nothing is overwritten.
-    if (existing && existing.t !== v.base) return conflict(existing);
-    // The server sets the version from its own clock, so a phone with a wrong clock can't jump ahead.
-    t = Math.max(Date.now(), (existing?.t ?? 0) + 1);
-  } else {
-    // Older app versions, still cached on a phone: keep the previous newest-stamp-wins rule,
-    // but never let a fast phone clock stamp more than 5 minutes into the future.
-    t = Math.min(v.t, Date.now() + 300_000);
-    if (existing && existing.t >= t) return conflict(existing);
-  }
+  // The save says which saved version its change was based on. If the saved copy has moved on (another device saved
+  // in between), nothing is overwritten.
+  if (existing && existing.t !== v.base) return conflict(existing);
+  // The server sets the version from its own clock, so a phone with a wrong clock can't jump ahead.
+  const t = Math.max(Date.now(), (existing?.t ?? 0) + 1);
   if (!existing) {
     if ((await countDocs(db, user)) >= MAX_DOCS) return refuse(507, 'storage limit reached', 'storage limit');
     // Only while the person is still on the generation checked above (a delete may have come in between).

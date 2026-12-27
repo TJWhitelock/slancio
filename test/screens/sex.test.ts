@@ -9,9 +9,7 @@ import * as A from '../../src/app/lib/actions.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import { suggestTargets } from '../../src/app/lib/setup.ts';
-import { carryForward, unknownTo } from '../../src/shared/model/carry.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
-import type { Cfg } from '../../src/shared/model/types.ts';
 import { useDocs } from '../fixtures.ts';
 
 const run = (o: Partial<FirstRun> = {}): FirstRun => ({
@@ -51,18 +49,6 @@ describe('the stored sex', () => {
       const c = cleanCfg({ ...cfg(), settings: { ...cfg().settings, sex: v as never } });
       expect('sex' in c.settings, String(v)).toBe(false);
     }
-  });
-  it('is kept when an older app saves the plan without it', () => {
-    useDocs({}, (c) => {
-      c.settings.sex = 'male';
-    });
-    const stored = cfg(),
-      old = JSON.parse(JSON.stringify(stored)) as Cfg;
-    delete old.settings.sex;
-    for (const f of [0, 9, 11])
-      expect(cleanCfg(carryForward('cfg', old, stored, unknownTo('cfg', f)) as Cfg).settings.sex, String(f)).toBe(
-        'male',
-      );
   });
   it('can be set once in Settings, for plans made before it was asked, and not changed after', () => {
     expect(cfg().settings.sex).toBeUndefined();

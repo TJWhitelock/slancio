@@ -83,8 +83,8 @@ export async function call(
   );
   return { status: res.status, headers: res.headers, text: await res.text() };
 }
-export const doc = (t: number, data: unknown = { '2026-11-20': { brisk: 30 } }, base?: number) =>
-  JSON.stringify(base === undefined ? { t, data } : { t, data, base });
+/** A save's body: the data, and the saved version it was made on (0: none yet). */
+export const doc = (data: unknown = { '2026-11-20': { brisk: 30 } }, base = 0) => JSON.stringify({ data, base });
 export const M = '/api/docs/m-2026-11';
 
 /** Call once at the top of a test file. */

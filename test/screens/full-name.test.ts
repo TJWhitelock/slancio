@@ -9,9 +9,6 @@ import { displayName, fullName } from '../../src/app/lib/areas.ts';
 import { cfg, _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
-import { carryForward, unknownTo } from '../../src/shared/model/carry.ts';
-import { cleanCfg } from '../../src/shared/model/validate.ts';
-import type { Cfg } from '../../src/shared/model/types.ts';
 import { useDocs } from '../fixtures.ts';
 
 const V: Record<string, FunctionComponent<Record<string, unknown>>> = {};
@@ -85,22 +82,6 @@ describe('your full name', () => {
     );
     expect(ok).toBe(true);
     expect(fullName()).toBe('Robin Kerr');
-  });
-  it('is kept by the plan’s own cleaning, carried over an older app’s save', () => {
-    const c = cleanCfg({ ...cfg(), settings: { ...cfg().settings, lastName: '  Kerr  ' } } as unknown as Cfg);
-    expect(c.settings.lastName).toBe('Kerr');
-    expect(unknownTo('cfg', 9)).toContain('lastName');
-    expect(unknownTo('cfg', 10)).not.toContain('lastName');
-  });
-  it('an older app’s save, which never knew the last name, keeps the account’s (format 9 and below)', () => {
-    named('Robin', 'Kerr');
-    const stored = cleanCfg(JSON.parse(JSON.stringify(cfg())));
-    const old = JSON.parse(JSON.stringify(stored)) as Cfg;
-    delete old.settings.lastName;
-    for (const f of [0, 7, 8, 9])
-      expect(cleanCfg(carryForward('cfg', old, stored, unknownTo('cfg', f)) as Cfg).settings.lastName, String(f)).toBe(
-        'Kerr',
-      );
   });
   it('a plan from before the last name was kept takes it from the Friends name', () => {
     useDocs({}, (c) => {

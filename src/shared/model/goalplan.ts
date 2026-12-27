@@ -105,7 +105,7 @@ export interface Goal {
   pickups?: true;
   /** Race plans 6a, B3 ("Gym days during this plan"): the gym days picked when the plan started, 1, 2 or 3, or 0 for
    *  "Keep my split" (the workouts turned round on the same days). `was`: the split before, when the plan switched it
-   *  (1 or 2 days use full-body workouts), offered back when the plan ends. Format 28 (carry.ts). */
+   *  (1 or 2 days use full-body workouts), offered back when the plan ends. */
   gym?: GoalGym;
   /** D1: the gym's easier weeks lined up with the plan's ("Line up your gym easier weeks with the plan's?" Yes). */
   lineUp?: true;

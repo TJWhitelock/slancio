@@ -1470,49 +1470,6 @@ describe('Just the days: only the end-of-day reminder (owner, 26 Dec 20:59)', ()
   });
 });
 
-describe('an older app’s save (format 36, re-review S1)', () => {
-  it('keeps Just the days, the study time, Days and times’ marker and the split picked', async () => {
-    const carry = await import('../../src/shared/model/carry.ts'),
-      { cleanCfg } = await import('../../src/shared/model/validate.ts');
-    expect(carry.FMT).toBe(carry.FMT_PLANBY);
-    expect(carry.unknownTo('cfg', 35)).toEqual(['setup.plan']);
-    expect(carry.unknownTo('cfg', carry.FMT)).toEqual([]);
-    loadDocs();
-    const stored = structuredClone(cfg());
-    stored.settings.setup = {
-      todo: [],
-      planner: false,
-      nudge: true,
-      planBy: 'days',
-      planChosen: 'days',
-      studyAt: '18:30',
-      splitPick: 'ppl3',
-    };
-    // Timed workouts kept on the week (Days and times would be worked out from them).
-    stored.schedule = {
-      ...stored.schedule,
-      1: [{ id: 'g1', s: '18:00', e: '19:00', label: 'Gym session', kind: 'gym' }],
-    };
-    // An older app knows none of the four: its cleaning took them out.
-    const older = structuredClone(stored);
-    older.settings.setup = { todo: [], planner: false, nudge: true };
-    const back = cleanCfg(carry.carryForward('cfg', older, stored, carry.unknownTo('cfg', 35)) as never);
-    expect(back.settings.setup).toEqual(stored.settings.setup);
-    // Days and times' marker too.
-    stored.settings.setup = { todo: [], planner: true, nudge: true, planBy: 'times', times: true };
-    older.settings.setup = { todo: [], planner: true, nudge: true };
-    expect(
-      cleanCfg(carry.carryForward('cfg', older, stored, carry.unknownTo('cfg', 35)) as never).settings.setup,
-    ).toEqual(stored.settings.setup);
-    // A save from this version is taken as it is: Plan by changed here wins.
-    const now = structuredClone(stored);
-    now.settings.setup = { todo: [], planner: false, nudge: true, planBy: 'days' };
-    expect(
-      cleanCfg(carry.carryForward('cfg', now, stored, carry.unknownTo('cfg', carry.FMT)) as never).settings.setup,
-    ).toEqual(now.settings.setup);
-  });
-});
-
 describe('the pages as drawn', () => {
   it('Days and times: Gym time on the slim Your week, with the split line; Just the days: the line, no time', async () => {
     await start('times');

@@ -8,16 +8,14 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import * as ex from '../../src/app/lib/changes/exercise.ts';
-import { cfg, getDoc, loadLocal } from '../../src/app/lib/docs.ts';
+import { cfg } from '../../src/app/lib/docs.ts';
 import { dayTargets } from '../../src/app/lib/dated.ts';
 import { floorDue, raiseFloor } from '../../src/app/lib/noloss.ts';
-import { LS } from '../../src/app/lib/storage.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { liftDue, liftGates } from '../../src/app/lib/lift.ts';
 import * as P from '../../src/app/lib/pages.ts';
 import { PAGES } from '../../src/app/lib/ui.ts';
-import { carrySave, FMT } from '../../src/shared/model/carry.ts';
 import { defaultCardio, weekPlan } from '../../src/shared/model/cardio.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
 import { exerciseOf, exerciseOn } from '../../src/shared/model/exerciseplan.ts';
@@ -280,44 +278,5 @@ describe('the answers already stored are erased', () => {
     expect('health' in cleanCfg(c).settings).toBe(false);
     useDocs({}, her());
     expect('health' in mergePlan(cfg(), c, '2026-12-22').settings).toBe(false);
-  });
-  it('a save from an older app that still has them: gone, and nothing else in the plan changes', () => {
-    const withIt = older(PREGNANT),
-      without = JSON.parse(JSON.stringify(withIt)) as Cfg;
-    delete (without.settings as unknown as Record<string, unknown>).health;
-    for (const fmt of [22, 23, 30, FMT]) {
-      const a = carrySave('cfg', withIt, withIt, fmt, '2026-12-22') as Cfg,
-        b = carrySave('cfg', without, without, fmt, '2026-12-22') as Cfg;
-      expect('health' in a.settings, String(fmt)).toBe(false);
-      expect(a).toEqual(b);
-    }
-  });
-  it('this phone’s stored copy loses them on opening; nothing else in it changes', () => {
-    const store = new Map<string, string>();
-    const ls = {
-      getItem: (k: string) => store.get(k) ?? null,
-      setItem: (k: string, v: string) => void store.set(k, v),
-      removeItem: (k: string) => void store.delete(k),
-      key: (i: number) => [...store.keys()][i] ?? null,
-      get length() {
-        return store.size;
-      },
-      clear: () => store.clear(),
-    };
-    const was = (globalThis as { localStorage?: unknown }).localStorage;
-    (globalThis as { localStorage?: unknown }).localStorage = ls;
-    try {
-      const c = older(EVERY);
-      store.set(`${LS}cfg`, JSON.stringify({ t: 5, data: c, fmt: 28 }));
-      loadLocal();
-      expect('health' in cfg().settings).toBe(false);
-      const kept = JSON.parse(store.get(`${LS}cfg`) ?? '{}') as { t: number; fmt: number; data: Cfg };
-      expect('health' in kept.data.settings).toBe(false);
-      delete (c.settings as unknown as Record<string, unknown>).health;
-      expect(kept).toEqual({ t: 5, data: c, fmt: 28 });
-      expect(getDoc('cfg')?.t).toBe(5);
-    } finally {
-      (globalThis as { localStorage?: unknown }).localStorage = was;
-    }
   });
 });

@@ -159,8 +159,7 @@ export function tickTime(d: string, now: Date = new Date()): string | undefined 
   return d === day ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : undefined;
 }
 /** "When did you have it?": changes the time a logged meal was had, with Undo. Refuses a meal not logged and a time
- *  that isn't HH:MM. A time can be changed, not taken away: a save without it would look like an older app's, and
- *  the stored time would come back (carry.ts). */
+ *  that isn't HH:MM. A time can be changed, not taken away. */
 export function setMealTime(
   cfg: Cfg,
   dayOf: DayOf,

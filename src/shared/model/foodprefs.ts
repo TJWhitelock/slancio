@@ -7,8 +7,7 @@
 // by #143 is no longer read (eating times, 22 Dec: the beta rule, no migrations), and cleaning drops it.
 // Not dated: the switches change which recipe size is offered and how the list is ordered, from now on. Where a switch
 // changes what a day counts (Moderate protein's protein target), the change goes through the dated target setter, from
-// the day it is made, so the days gone by keep what they had. An older app keeps them when it saves (carry.ts, format
-// 25).
+// the day it is made, so the days gone by keep what they had.
 import type { FoodSwitches } from '../recipes/rules.ts';
 
 export interface FoodPrefs {

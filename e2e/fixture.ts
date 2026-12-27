@@ -59,7 +59,7 @@ export async function seed(page: Page, text: string, site = ''): Promise<boolean
     const r = await page.request.put(`${site}/api/docs/${name}`, {
       // From this site, as the app's own saves are (the server checks it).
       headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'same-origin', 'X-Slancio-Account': user },
-      data: { t: Date.now(), base: 0, data: doc.data },
+      data: { base: 0, data: doc.data },
     });
     if (!r.ok()) throw new Error(`seed: PUT ${name} ${r.status()} ${await r.text()}`);
   }
