@@ -257,7 +257,7 @@ export function defaultCfg(): Cfg {
       // Phase L6: a new plan is Vegetarian until set-up asks (the answers' diet follows the diet type).
       mealPrefs: { ...DEFAULT_PREFS, diet: 'vegetarian', allergens: [] },
       diet: 'vegetarian',
-      mealTimes: { v: 1, remind: {}, rough: {} },
+      mealTimes: { v: 1, remind: {} },
       // Phase L2: no name until set-up asks. Your week on plans by days and times (Plan by, 26 Dec).
       name: '',
       setup: { todo: [], planner: true, nudge: true, planBy: 'times', planChosen: 'times' },

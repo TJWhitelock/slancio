@@ -181,10 +181,10 @@ describe('the diet type is stored, checked and moved over (validate.ts)', () => 
         mealTimes: { v: 1, remind: { lunch: '12:30', dinner: '25:00', junk: '10:00' }, rough: { breakfast: '7:00' } },
       },
     });
-    expect(c.settings.mealTimes).toEqual({ v: 1, remind: { lunch: '12:30' }, rough: {} });
+    expect(c.settings.mealTimes).toEqual({ v: 1, remind: { lunch: '12:30' } });
     // Always there once this version has saved the plan (none set: empty), so a save without it is an older app's.
-    expect(cleanCfg(defaultCfg()).settings.mealTimes).toEqual({ v: 1, remind: {}, rough: {} });
-    expect(cleanCfg(oldPlan()).settings.mealTimes).toEqual({ v: 1, remind: {}, rough: {} });
+    expect(cleanCfg(defaultCfg()).settings.mealTimes).toEqual({ v: 1, remind: {} });
+    expect(cleanCfg(oldPlan()).settings.mealTimes).toEqual({ v: 1, remind: {} });
     expect(cleanMealTimes({ v: 2, x: 1 })).toEqual({ v: 2, x: 1 });
     expect(cleanMealTimes({ v: 2, x: 'y'.repeat(5000) })).toBeUndefined();
     expect(cleanMealTimes('nope')).toBeUndefined();

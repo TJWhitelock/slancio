@@ -215,7 +215,7 @@ export interface Settings extends Record<NumSetting, number> {
   topics?: Topics;
   /** Phase L6: the diet type (Vegetarian, Vegan, Pescatarian, Anything). Dated: a change applies from today. */
   diet: Diet;
-  /** Phase L6: meal reminders and rough meal times (shared/model/diet.ts MealTimes). Always set (none set: empty). */
+  /** Phase L6: meal reminders (shared/model/diet.ts MealTimes). Always set (none set: empty). */
   mealTimes?: unknown;
   /** Phase L2: what the person likes to be called, shown on You in place of the account's email. '' when not given. */
   name?: string;

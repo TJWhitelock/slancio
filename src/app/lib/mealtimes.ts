@@ -4,8 +4,7 @@
 // on top of a meal (not the gym straight after lunch). Meal reminders are optional, each with its own time.
 //
 // Pure, like planchange.ts: each change takes the plan (and a way to read days) and hands back a Done. Nothing here
-// changes what a past day counts: a meal's time is only where it sits, and moving meal blocks out of the weekly plan
-// is dated (applies from today), so past days keep the template they had.
+// changes what a past day counts: a meal's time is only where it sits.
 import { pad } from '../../shared/model/dates.ts';
 import { SLOTN, SLOTS } from '../../shared/model/defaults.ts';
 import { type MealTimes, newerMealTimes, readMealTimes } from '../../shared/model/diet.ts';
@@ -61,32 +60,24 @@ export const DEFAULT_WINDOWS: Readonly<Record<MainMeal, MealWindow>> = {
   lunch: { s: '12:00', e: '14:00' },
   dinner: { s: '18:00', e: '20:00' },
 };
-/** How long a window lasts from a rough time the person's plan had (a meal block moved over), in minutes. */
-const ROUGH_LENGTH = 60,
-  BREAKFAST_LENGTH = 90;
+/** How long breakfast's window lasts from waking, in minutes. */
+const BREAKFAST_LENGTH = 90;
 /** The day's waking time, from its "Wake up" marker, if it has one. */
 const wakeOf = (blocks: readonly Block[]): string =>
   blocks.find((b) => /^wake/i.test(b.label.trim()) && !!cleanTime(b.s))?.s ?? '';
 /**
- * The rough meal windows for a day, from its blocks (breakfast starts at waking) and the rough times kept from meal
- * blocks the plan used to have (settings.mealTimes.rough). Hidden: only the Planner reads them, to avoid clashes.
+ * The rough meal windows for a day: breakfast from waking (from its blocks), lunch and dinner at their usual times.
+ * Hidden: only the Planner reads them, to avoid clashes. The caller gives the day's blocks (e.g. dated.ts
+ * blocksFor(d).base).
  */
-export function mealWindows(
-  blocks: readonly Block[],
-  times: MealTimes = readMealTimes(undefined),
-): Record<MainMeal, MealWindow> {
-  const r = times.rough,
-    bs = r.breakfast ?? (wakeOf(blocks) || DEFAULT_WINDOWS.breakfast.s),
-    at = (s: string, len: number): MealWindow => ({ s, e: toTime(toMin(s) + len) });
+export function mealWindows(blocks: readonly Block[]): Record<MainMeal, MealWindow> {
+  const bs = wakeOf(blocks) || DEFAULT_WINDOWS.breakfast.s;
   return {
-    breakfast: at(bs, r.breakfast ? ROUGH_LENGTH : BREAKFAST_LENGTH),
-    lunch: r.lunch ? at(r.lunch, ROUGH_LENGTH) : { ...DEFAULT_WINDOWS.lunch },
-    dinner: r.dinner ? at(r.dinner, ROUGH_LENGTH) : { ...DEFAULT_WINDOWS.dinner },
+    breakfast: { s: bs, e: toTime(toMin(bs) + BREAKFAST_LENGTH) },
+    lunch: { ...DEFAULT_WINDOWS.lunch },
+    dinner: { ...DEFAULT_WINDOWS.dinner },
   };
 }
-/** The plan's windows for a date's blocks (the caller gives the day's blocks, e.g. dated.ts blocksFor(d).base). */
-export const windowsFor = (cfg: Cfg, blocks: readonly Block[]): Record<MainMeal, MealWindow> =>
-  mealWindows(blocks, readMealTimes(cfg.settings.mealTimes));
 /**
  * The first meal a span clashes with: it overlaps the meal's window, or starts less than `gap` minutes after the
  * window ends (pass 60 for a hard session: not the gym straight after lunch). A span with no end counts as 30 minutes.
@@ -205,64 +196,4 @@ export function dueReminders(cfg: Cfg, day: Day | undefined, hhmm: string): Slot
     const t = r[s];
     return !!t && t <= hhmm && !day?.meals?.[s]?.done;
   }).sort((a, b) => (r[a] as string).localeCompare(r[b] as string));
-}
-
-/* ----- meal blocks in the weekly plan: moved to parts of the day ----- */
-/** A block that is a meal and nothing else ("Lunch", "Lunch break", "Dinner time", "Supper"), and isn't a workout or
- *  study: which meal it is. */
-export function mealBlockSlot(b: Block): Slot | null {
-  if (b.kind === 'gym' || b.kind === 'study') return null;
-  const m = /^(breakfast|lunch|dinner|supper|snack)(\s+(time|break))?$/i.exec(b.label.trim());
-  if (!m) return null;
-  const w = (m[1] ?? '').toLowerCase();
-  return w === 'supper' ? 'dinner' : (w as Slot);
-}
-/** The meal blocks in the weekly plan now: what migrateMealBlocks would move. */
-export function mealBlocks(cfg: Cfg): { w: number; b: Block; slot: Slot }[] {
-  const out: { w: number; b: Block; slot: Slot }[] = [];
-  for (let w = 0; w < 7; w++)
-    for (const b of cfg.schedule[w] ?? []) {
-      const slot = mealBlockSlot(b);
-      if (slot) out.push({ w, b, slot });
-    }
-  return out;
-}
-/**
- * Moves meal blocks out of the weekly plan (meals now sit by part of the day), from today: dated like any change to
- * the week, so past days keep the template they had and every figure they showed. Each meal's most common start time
- * (the earliest on a tie) is kept as its rough time, so the Planner's windows still avoid it. Offer it, don't run it
- * unasked. Refuses when there are none, or the meal times were saved by a newer version.
- */
-export function migrateMealBlocks(
-  cfg: Cfg,
-  today: string,
-): (Done & { moved: { w: number; label: string; slot: Slot; s: string }[] }) | Refused<'none' | 'read-only'> {
-  const found = mealBlocks(cfg);
-  if (!found.length) return refused('none', 'No meal blocks in your week');
-  if (newerMealTimes(cfg.settings.mealTimes))
-    return refused(
-      'read-only',
-      'Your meal times were saved by a newer version of Slancio. Update the app to change them.',
-    );
-  const dr = draft(cfg, () => undefined, today),
-    starts: Partial<Record<Slot, Map<string, number>>> = {};
-  for (const w of new Set(found.map((x) => x.w))) {
-    const list = dr.schedule(w),
-      keep = list.filter((b) => !mealBlockSlot(b));
-    list.splice(0, list.length, ...keep);
-  }
-  for (const x of found) {
-    const s = cleanTime(x.b.s);
-    if (!s) continue;
-    const m = (starts[x.slot] ??= new Map());
-    m.set(s, (m.get(s) ?? 0) + 1);
-  }
-  const cur = readMealTimes(cfg.settings.mealTimes),
-    rough = { ...cur.rough };
-  for (const [slot, m] of Object.entries(starts) as [Slot, Map<string, number>][]) {
-    const best = [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
-    if (best) rough[slot] = best[0];
-  }
-  dr.setting('mealTimes', { ...cur, rough } satisfies MealTimes);
-  return dr.done({ moved: found.map((x) => ({ w: x.w, label: x.b.label, slot: x.slot, s: x.b.s })) });
 }

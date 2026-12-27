@@ -1,12 +1,10 @@
 // Phase L6 (logic): flexible meal times. Meals sit by part of day, ticking records the time, the Planner's rough
-// windows avoid clashes, optional meal reminders, and meal blocks moved out of the week without touching past days.
+// windows avoid clashes, and optional meal reminders.
 // Made-up plans and days only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cfg, readDay } from '../../src/app/lib/docs.ts';
 import { commit } from '../../src/app/lib/changes/dated.ts';
-import { dayCounts, weekStats } from '../../src/app/lib/plan.ts';
-import { blocksFor } from '../../src/app/lib/plan.ts';
-import { timeline } from '../../src/app/lib/today.ts';
+import { dayCounts } from '../../src/app/lib/plan.ts';
 import { SLOT_TIME } from '../../src/app/lib/today.ts';
 import { logAte, logIdea, logRecent, mealRow } from '../../src/app/lib/mealweek.ts';
 import { loadIdeaPrefs } from '../../src/app/lib/mealweek.ts';
@@ -15,27 +13,22 @@ import {
   dueReminders,
   MEAL_PART,
   mealAnchor,
-  mealBlocks,
-  mealBlockSlot,
   mealClash,
   mealKey,
   mealReminders,
   mealWhen,
   mealWindows,
-  migrateMealBlocks,
   partLabel,
   partOf,
   placeMeals,
   setMealReminder,
   setMealTime,
   tickTime,
-  windowsFor,
 } from '../../src/app/lib/mealtimes.ts';
-import { applyPatch } from '../../src/app/lib/planchange.ts';
-import { addD, dow } from '../../src/shared/model/dates.ts';
+import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg, SLOTS } from '../../src/shared/model/defaults.ts';
 import { mergePlan } from '../../src/shared/model/merge.ts';
-import type { Block, Cfg, Day, MealLog, Slot } from '../../src/shared/model/types.ts';
+import type { Block, Cfg, MealLog, Slot } from '../../src/shared/model/types.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
@@ -83,21 +76,13 @@ describe('meals sit by part of the day', () => {
 });
 
 describe('the Planner’s rough windows (hidden) and clashes', () => {
-  it('breakfast from waking, lunch and dinner by convention, or the rough times kept', () => {
+  it('breakfast from waking, lunch and dinner by convention', () => {
     expect(mealWindows([])).toEqual(DEFAULT_WINDOWS);
     const day = [B('a', '06:30', '', 'Wake up'), B('w', '09:00', '17:00', 'Work')];
-    expect(mealWindows(day).breakfast).toEqual({ s: '06:30', e: '08:00' });
-    const c = cleanCfg({
-      ...defaultCfg(),
-      settings: {
-        ...defaultCfg().settings,
-        mealTimes: { v: 1, remind: {}, rough: { lunch: '13:00', dinner: '19:30' } },
-      },
-    });
-    expect(windowsFor(c, day)).toEqual({
+    expect(mealWindows(day)).toEqual({
       breakfast: { s: '06:30', e: '08:00' },
-      lunch: { s: '13:00', e: '14:00' },
-      dinner: { s: '19:30', e: '20:30' },
+      lunch: DEFAULT_WINDOWS.lunch,
+      dinner: DEFAULT_WINDOWS.dinner,
     });
   });
   it('a span overlapping a window clashes, and with a gap, so does one straight after it', () => {
@@ -235,73 +220,8 @@ describe('meal reminders (optional, each with its own time)', () => {
     const base = cleanCfg(defaultCfg()),
       theirs = {
         ...base,
-        settings: { ...base.settings, mealTimes: { v: 1, remind: { lunch: '12:30' }, rough: {} } },
+        settings: { ...base.settings, mealTimes: { v: 1, remind: { lunch: '12:30' } } },
       } as Cfg;
-    expect(mergePlan(base, theirs, TODAY).settings.mealTimes).toEqual({ v: 1, remind: {}, rough: {} });
-  });
-});
-
-describe('meal blocks in the week move to parts of the day, from today, past days unchanged', () => {
-  const lunch = (id: string): Block => B(id, '12:30', '13:00', 'Lunch', 'routine');
-  const setup = (days: Record<string, Day> = {}) =>
-    useDocs(days, (c) => {
-      for (const w of [1, 2, 3, 4, 5]) c.schedule[w] = [...(c.schedule[w] ?? []), lunch(`l${w}`)];
-      c.schedule[6] = [...(c.schedule[6] ?? []), B('sat-l', '13:30', '14:00', 'Lunch break', 'optional')];
-      c.schedule[0] = [...(c.schedule[0] ?? []), B('sun-d', '18:30', '19:30', 'Supper', 'free')];
-      c.schedule[2] = [...(c.schedule[2] ?? []), B('x', '12:00', '13:00', 'Lunch with a friend', 'routine')];
-    });
-  const ticked: Record<string, Day> = {};
-  for (let i = 0; i < 16; i++) {
-    const d = addD(MON, i);
-    if (dow(d) >= 1 && dow(d) <= 5) ticked[d] = { t: { [`l${dow(d)}`]: { m: 30, k: 'routine', l: 'Lunch' } } };
-  }
-  const pastFigures = () =>
-    Array.from({ length: 16 }, (_, i) => addD(MON, i)).map((d) =>
-      JSON.stringify([d, dayCounts(d), weekStats(d), timeline(d).length]),
-    );
-  it('finds only blocks that are a meal and nothing else', () => {
-    expect(mealBlockSlot(B('a', '12:00', '', 'Lunch', 'routine'))).toBe('lunch');
-    expect(mealBlockSlot(B('a', '12:00', '', 'lunch break'))).toBe('lunch');
-    expect(mealBlockSlot(B('a', '19:00', '', 'Supper'))).toBe('dinner');
-    expect(mealBlockSlot(B('a', '19:00', '', 'Dinner time'))).toBe('dinner');
-    expect(mealBlockSlot(B('a', '12:00', '', 'Lunch with a friend', 'routine'))).toBeNull();
-    expect(mealBlockSlot(B('a', '12:00', '', 'Lunch', 'gym'))).toBeNull();
-    expect(mealBlockSlot(B('a', '12:00', '', 'Breakfast club', 'study'))).toBeNull();
-  });
-  it('moves them from today, keeps their usual times as rough windows, and past days count as before', () => {
-    setup(ticked);
-    expect(mealBlocks(cfg()).map((x) => x.b.id)).toEqual(['sun-d', 'l1', 'l2', 'l3', 'l4', 'l5', 'sat-l']);
-    const before = pastFigures();
-    const r = migrateMealBlocks(cfg(), TODAY);
-    if (!r.ok) throw new Error(r.problem);
-    expect(r.moved).toHaveLength(7);
-    const undo = commit(r);
-    // From today the week has no meal blocks; "Lunch with a friend" stays.
-    expect(mealBlocks(cfg())).toEqual([]);
-    expect(blocksFor(TODAY).base.some((b) => b.label === 'Lunch')).toBe(false);
-    expect(cfg().schedule[2]?.some((b) => b.id === 'x')).toBe(true);
-    expect(cfg().settings.mealTimes).toEqual({ v: 1, remind: {}, rough: { lunch: '12:30', dinner: '18:30' } });
-    // Days before today keep the template they had, and every figure.
-    expect(blocksFor(addD(TODAY, -1)).base.some((b) => b.label === 'Lunch')).toBe(true);
-    expect(pastFigures().slice(0, 16)).toEqual(before.slice(0, 16));
-    // Undo puts the blocks and the meal times back.
-    expect(undo()).toBeUndefined();
-    expect(mealBlocks(cfg())).toHaveLength(7);
-    expect(cfg().settings.mealTimes).toEqual({ v: 1, remind: {}, rough: {} });
-    expect(pastFigures()).toEqual(before);
-  });
-  it('the windows then avoid the old lunch time', () => {
-    setup();
-    const r = migrateMealBlocks(cfg(), TODAY);
-    if (!r.ok) throw new Error(r.problem);
-    const c = applyPatch(r.cfg, {});
-    expect(mealClash('12:45', '13:15', windowsFor(c, c.schedule[1] ?? []))).toBe('lunch');
-  });
-  it('refuses when there are none, or the meal times are a newer version’s', () => {
-    useDocs();
-    expect(migrateMealBlocks(cfg(), TODAY)).toMatchObject({ ok: false, reason: 'none' });
-    setup();
-    cfg().settings.mealTimes = { v: 3 };
-    expect(migrateMealBlocks(cfg(), TODAY)).toMatchObject({ ok: false, reason: 'read-only' });
+    expect(mergePlan(base, theirs, TODAY).settings.mealTimes).toEqual({ v: 1, remind: {} });
   });
 });
