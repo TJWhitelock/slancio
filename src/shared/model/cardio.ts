@@ -201,6 +201,10 @@ export interface CardioPlan {
   /** Race plans 6b, G ("Steps in hard sessions" on the plan page): the easy start with pick-ups, and the easy minutes
    *  after, each shown on a hard session's sheet unless switched off. Never a gate. */
   steps?: HardSteps;
+  /** Your week (27 Dec): the day the longer session is tried on first (0 Sunday, 6 Saturday), as set-up asks it. */
+  longDay?: number;
+  /** "A longer one on: None": no long session in a suggested week. */
+  noLong?: true;
 }
 export interface HardSteps {
   noStart?: true;
@@ -603,7 +607,13 @@ export function weekPlan(input: WeekInput): CardioWeek {
     const budget = onLadder || newRunner ? 0 : hardBudget(n),
       fixedHard = rules().filter(isHard).length,
       slots: ('hard1' | 'hard2' | 'long' | 'easy')[] = [];
-    if (free > 0 && n >= 2 && !(onLadder && act === 'run') && !week.some((s) => s.act !== 'class' && s.type === 'long'))
+    if (
+      free > 0 &&
+      n >= 2 &&
+      !plan.noLong &&
+      !(onLadder && act === 'run') &&
+      !week.some((s) => s.act !== 'class' && s.type === 'long')
+    )
       slots.push('long');
     for (let h = fixedHard; h < budget && slots.length < free; h++) slots.push(h === 0 ? 'hard1' : 'hard2');
     while (slots.length < free) slots.push('easy');
@@ -650,7 +660,12 @@ export function weekPlan(input: WeekInput): CardioWeek {
       else {
         const ok = (sameDay: boolean) => (d: number) =>
           !closed.has(d) && !off.has(d) && keyAllowed(plan, rules(), legs, s, d, sameDay) && runFits(s, d);
-        day = PREFER[slot].find(ok(false)) ?? PREFER[slot].find(ok(true));
+        // The day picked for the longer session is tried first (Your week, 27 Dec).
+        const order =
+          slot === 'long' && plan.longDay != null
+            ? [plan.longDay, ...PREFER.long.filter((x) => x !== plan.longDay)]
+            : PREFER[slot];
+        day = order.find(ok(false)) ?? order.find(ok(true));
         // Nowhere for it without breaking a rule: an easy session instead.
         if (day == null) {
           s.type = 'easy';
@@ -1617,6 +1632,9 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
     ].sort();
     if (days.length && days.length < 7) out.days = days;
   }
+  if (r.noLong === true) out.noLong = true;
+  else if (typeof r.longDay === 'number' && Number.isInteger(r.longDay) && r.longDay >= 0 && r.longDay <= 6)
+    out.longDay = r.longDay;
   const goal = cleanGoal(r.goal);
   if (goal) out.goal = goal;
   const extra: CardioExtra[] = [];
