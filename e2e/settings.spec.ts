@@ -526,7 +526,7 @@ test('You has Week review and Trends; body logging is a + on the weight chart an
   await app.getByRole('button', { name: 'Back to You' }).click();
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#you');
   await expect(here(page)).toContainText('You');
-  await page.goto('/#progress/trends');
+  await page.goto('/#you/trends');
   await expect(title(page, 'Trends')).toBeVisible();
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#you/trends');
   await page.keyboard.press('Escape');

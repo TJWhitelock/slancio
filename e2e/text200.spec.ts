@@ -199,10 +199,10 @@ async function placeOf(page: Page): Promise<{
   if (!place) throw new Error('no toast or header');
   return place;
 }
-/** Workouts (#gym/workouts): the exercise with the longest name opens Edit exercise, a full-height sheet. Its name. */
+/** Workouts (#exercise/workouts): the exercise with the longest name opens Edit exercise, a full-height sheet. Its name. */
 async function exerciseSheet(page: Page): Promise<string> {
   await page.evaluate(() => {
-    location.hash = '#gym/workouts';
+    location.hash = '#exercise/workouts';
   });
   await expect(app(page).locator('.navbar h1')).toHaveText('Workouts');
   const rows = app(page).locator('section[aria-labelledby="wx-h"] .rows button.rowbtn');
@@ -224,7 +224,7 @@ async function cardioPage(page: Page): Promise<void> {
 /** The trainer's split chooser, and Push, pull, legs, 3 days' full-height sheet. */
 async function trainerSheet(page: Page): Promise<void> {
   await page.evaluate(() => {
-    location.hash = '#gym/trainer';
+    location.hash = '#exercise/split';
   });
   // At 200% the button and a toast still up (the clock stands still) can each take half the screen, so a tap could land
   // on the toast: the button is pressed from the keyboard.
