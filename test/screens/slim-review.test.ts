@@ -166,7 +166,7 @@ describe('placeInDays, directly', () => {
   });
   it('the save uses the picked days, not the split’s usual ones', async () => {
     await slim();
-    expect(F.saveArea('exercise', training({ avail: [0, 3, 6, 2, 5], most: 4 }))).toBeNull();
+    expect(F.saveArea('exercise', training({ avail: [0, 3, 6, 2, 5], lifts: 4 }))).toBeNull();
     for (const x of exerciseOf(cfg()).plan?.split?.weekdays ?? []) expect([0, 3, 6, 2, 5]).toContain(x);
   });
 });
