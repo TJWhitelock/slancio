@@ -57,7 +57,7 @@ describe('new plans are ongoing', () => {
 });
 
 describe('the header label', () => {
-  const twelve: Dated = { kind: 'dated', start: MON, end: addD(MON, 83) };
+  const twelve: Dated = { kind: 'dated', start: MON, end: addD(MON, 83), set: MON };
   it('whole weeks from a Monday: "Week 3 of 12"', () => {
     expect(weeksOf(twelve)).toBe(12);
     expect(headerLabel(twelve, addD(MON, 14))).toBe('Week 3 of 12');
@@ -66,14 +66,14 @@ describe('the header label', () => {
     expect(headerLabel(twelve, addD(MON, 83))).toBe('Week 12 of 12');
   });
   it('an end that is not a whole number of weeks (an exam on a Wednesday) counts days: "41 days to go"', () => {
-    const exam: Dated = { kind: 'dated', start: '2026-12-08', end: '2027-03-03' };
+    const exam: Dated = { kind: 'dated', start: '2026-12-08', end: '2027-03-03', set: '2026-12-08' };
     expect(headerLabel(exam, addD('2027-03-03', -41))).toBe('41 days to go');
     expect(headerLabel(exam, addD('2027-03-03', -1))).toBe('1 day to go');
     expect(headerLabel(exam, '2027-03-03')).toBe('Last day');
     expect(headerLabel(exam, '2026-12-01')).toBe('92 days to go');
   });
   it('a study goal counts down to the exam in study words', () => {
-    const exam: Dated = { kind: 'dated', start: '2026-12-08', end: '2027-03-03' };
+    const exam: Dated = { kind: 'dated', start: '2026-12-08', end: '2027-03-03', set: '2026-12-08' };
     expect(headerLabel(exam, '2026-12-01', 'study')).toBe('92 days to your exam');
     expect(headerLabel(exam, addD('2027-03-03', -1), 'study')).toBe('1 day to your exam');
     expect(headerLabel(exam, '2027-03-03', 'study')).toBe('Exam day');
@@ -87,7 +87,7 @@ describe('the header label', () => {
   it('Today uses training, then study, and says nothing when both are ongoing', () => {
     const g: Goals = { v: 1, training: { kind: 'ongoing' }, study: twelve, eating: { kind: 'ongoing' } };
     expect(todayLabel(g, addD(MON, 14))).toBe('Week 3 of 12');
-    const both: Goals = { ...g, training: { kind: 'dated', start: MON, end: addD(MON, 27) } };
+    const both: Goals = { ...g, training: { kind: 'dated', start: MON, end: addD(MON, 27), set: MON } };
     expect(todayLabel(both, addD(MON, 14))).toBe('Week 3 of 4');
     expect(todayLabel(defaultGoals(), MON)).toBeNull();
   });
@@ -152,7 +152,7 @@ describe('phases and lighter weeks', () => {
 describe('the end of a dated goal', () => {
   const g: Goals = {
     v: 1,
-    training: { kind: 'dated', start: MON, end: addD(MON, 27), phases: { settleIn: 1, lighter: [] } },
+    training: { kind: 'dated', start: MON, end: addD(MON, 27), set: MON, phases: { settleIn: 1, lighter: [] } },
     study: { kind: 'ongoing' },
     eating: { kind: 'ongoing' },
   };
@@ -191,7 +191,7 @@ describe('the end of a dated goal', () => {
     expect(r.undo).toEqual(g);
   });
   it('run again on a goal that ended mid-week keeps its length in days from today', () => {
-    const exam: Goals = { ...g, study: { kind: 'dated', start: '2026-11-18', end: '2026-12-02' } };
+    const exam: Goals = { ...g, study: { kind: 'dated', start: '2026-11-18', end: '2026-12-02', set: '2026-11-18' } };
     const r = finishWith(exam, 'study', 'again', '2026-12-09');
     if (!r.ok) throw new Error(r.problem);
     expect(r.goals.study).toEqual({ kind: 'dated', start: '2026-12-09', end: '2026-12-23', set: '2026-12-09' });
@@ -214,8 +214,8 @@ describe('the end of a dated goal', () => {
 describe('the finished card: once on Today, then in Train or Study, for a fortnight', () => {
   const g: Goals = {
     v: 1,
-    training: { kind: 'dated', start: MON, end: addD(MON, 27), phases: { settleIn: 1, lighter: [] } },
-    study: { kind: 'dated', start: MON, end: addD(MON, 30) },
+    training: { kind: 'dated', start: MON, end: addD(MON, 27), set: MON, phases: { settleIn: 1, lighter: [] } },
+    study: { kind: 'dated', start: MON, end: addD(MON, 30), set: MON },
     eating: { kind: 'ongoing' },
   };
   const after = addD(MON, 32);
@@ -390,20 +390,6 @@ describe('the past never changes', () => {
     expect(todayLabel(c.goals, addD(MON, 25))).toBe('Week 4 of 8');
     expect(c.goals.before?.training).toHaveLength(2);
   });
-  it('a goal stored with no day set, put away, keeps its past days after saving and loading', () => {
-    // Goals stored before `set` existed have none: their span starts at '' ("always").
-    const old: Goals = {
-      ...defaultGoals(),
-      training: { kind: 'dated', start: MON, end: addD(MON, 83), phases: { settleIn: 2, lighter: [4, 8] } },
-    };
-    const r = setOngoing(old, 'training', addD(MON, 40));
-    if (!r.ok) throw new Error(r.problem);
-    expect(r.goals.before?.training?.[0]?.spans).toEqual([['', addD(MON, 40)]]);
-    const loaded = loadGoals(JSON.parse(JSON.stringify(saveGoals(r.goals)))).goals;
-    expect(loaded).toEqual(r.goals);
-    expect(trainingPhase(loaded, addD(MON, 22))).toMatchObject({ name: 'Lighter week', light: true });
-    expect(todayLabel(loaded, addD(MON, 22))).toBe('Week 4 of 12');
-  });
   it('the header for a past day reads the training goal in place that day', () => {
     const r = setDated(defaultGoals(), 'training', { start: MON, end: addD(MON, 83) }, MON);
     if (!r.ok) throw new Error(r.problem);
@@ -417,14 +403,22 @@ describe('the past never changes', () => {
 });
 
 describe('switching between ongoing and dated loses nothing', () => {
-  const dated: Dated = { kind: 'dated', start: MON, end: addD(MON, 83), phases: { settleIn: 2, lighter: [6] } };
+  const dated: Dated = {
+    kind: 'dated',
+    start: MON,
+    end: addD(MON, 83),
+    set: MON,
+    phases: { settleIn: 2, lighter: [6] },
+  };
   const g: Goals = { v: 1, training: dated, study: { kind: 'ongoing' }, eating: { kind: 'ongoing' } };
   it('dated → ongoing → dated gives back the same goal from today, and the days it ran keep their phases', () => {
     const a = setOngoing(freeze(structuredClone(g)), 'training', addD(MON, 20));
     if (!a.ok) throw new Error(a.problem);
     expect(a.goals.training).toEqual({ kind: 'ongoing', was: { ...dated, stopped: addD(MON, 20) } });
     expect(a.goals.before).toEqual({
-      training: [{ kind: 'dated', start: MON, end: addD(MON, 83), phases: dated.phases, spans: [['', addD(MON, 20)]] }],
+      training: [
+        { kind: 'dated', start: MON, end: addD(MON, 83), phases: dated.phases, spans: [[MON, addD(MON, 20)]] },
+      ],
     });
     const b = setDated(a.goals, 'training', undefined, addD(MON, 30));
     if (!b.ok) throw new Error(b.problem);
@@ -524,6 +518,7 @@ describe('storing goals: versioned and junk-tolerant', () => {
         kind: 'dated',
         start: MON,
         end: addD(MON, 83),
+        set: MON,
         phases: { settleIn: -4, lighter: ['x', 3, 3, 99], revision: 2 },
       },
       eating: 'ongoing',
@@ -534,16 +529,24 @@ describe('storing goals: versioned and junk-tolerant', () => {
       kind: 'dated',
       start: MON,
       end: addD(MON, 83),
+      set: MON,
       phases: { settleIn: 0, lighter: [3], revision: 2 },
     });
     expect(g?.eating).toEqual({ kind: 'ongoing' });
   });
   it('an ongoing goal keeps a valid "was", and drops a broken one', () => {
-    const was = { kind: 'dated', start: MON, end: addD(MON, 27) };
+    const was = { kind: 'dated', start: MON, end: addD(MON, 27), set: MON };
     expect(cleanGoals({ v: 1, training: { kind: 'ongoing', was } })?.training).toEqual({ kind: 'ongoing', was });
     expect(cleanGoals({ v: 1, training: { kind: 'ongoing', was: { kind: 'dated' } } })?.training).toEqual({
       kind: 'ongoing',
     });
+  });
+  it('a dated goal always has the day it was set: one without it, or a kept span with no first day, is dropped', () => {
+    const noSet = { kind: 'dated', start: MON, end: addD(MON, 27) };
+    expect(cleanGoals({ v: 1, training: noSet })?.training).toEqual({ kind: 'ongoing' });
+    expect(cleanGoals({ v: 1, training: { kind: 'ongoing', was: noSet } })?.training).toEqual({ kind: 'ongoing' });
+    const before = { training: [{ ...noSet, spans: [['', addD(MON, 9)]] }] };
+    expect((cleanGoals({ v: 1, training: { kind: 'ongoing' }, before }) as Goals).before).toBeUndefined();
   });
   it('save then load round-trips', () => {
     const r = setDated(defaultGoals(), 'study', { start: MON, end: '2027-03-03' }, MON);

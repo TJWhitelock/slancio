@@ -45,13 +45,18 @@ const ongoing = (): Goals => ({
 describe('what the app keeps when a plan loads (validate.ts, shared with the Worker)', () => {
   it('keeps the goals, the coach’s store and the trainer’s answers, cleaned', () => {
     const c = defaultCfg();
-    c.goals = { v: 1, training: { kind: 'dated', start: MON, end: addD(MON, 55), junk: 1 }, study: 'x', eating: {} };
+    c.goals = {
+      v: 1,
+      training: { kind: 'dated', start: MON, end: addD(MON, 55), set: MON, junk: 1 },
+      study: 'x',
+      eating: {},
+    };
     c.coach = { v: 1, dismissed: { lighter: 'a', __proto__x: 'b' }, next: { squat: { w: 60, on: MON } }, lighter: [] };
     c.trainer = { days: 9, length: 60, level: 'new', aim: 'muscle', place: 'home', avoid: ['Lunge'] };
     const out = cleanCfg(JSON.parse(JSON.stringify(c)));
     expect(out.goals).toEqual({
       v: 1,
-      training: { kind: 'dated', start: MON, end: addD(MON, 55) },
+      training: { kind: 'dated', start: MON, end: addD(MON, 55), set: MON },
       study: { kind: 'ongoing' },
       eating: { kind: 'ongoing' },
     });

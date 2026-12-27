@@ -395,8 +395,8 @@ export function smallestStep(e: Exercise): number {
   if (MACHINE.test(e.n)) return DEFAULT_STEPS.machine;
   return DEFAULT_STEPS.barbell;
 }
-/** Whether the plan made a day lighter: goals.ts trainingPhase, which reads what was in place that day (the old plan
- *  before the migration, then each dated goal from the day it was set until the day it was put away). */
+/** Whether the plan made a day lighter: goals.ts trainingPhase, which reads what was in place that day (each dated
+ *  goal from the day it was set until the day it was put away). */
 const plannedLighter = (i: CoachInput, d: string): boolean =>
   (!!i.goals && !!trainingPhase(i.goals, d).light) || !!i.easier?.(d);
 /** The exam a day eased training for, as plan.ts easing reads it: the exam date as it was that day, with easing on and

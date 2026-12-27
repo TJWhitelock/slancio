@@ -27,13 +27,12 @@ export interface Dated {
   /** The day the finished card was first shown on Today. After that day it shows only in Train or Study. */
   shown?: string;
   /** The day it was set. Days before it never read its phases: setting a start in the past doesn't rewrite them. */
-  set?: string;
+  set: string;
   /** In `was`: the day it was put away. */
   stopped?: string;
 }
-/** An earlier dated goal, kept for the days it was in place: each span runs from the day it was set (or '' for
- *  "always", for goals stored before `set` existed) up to, not including, the day it was put away. A goal put away
- *  and brought back again has several spans in one entry. */
+/** An earlier dated goal, kept for the days it was in place: each span runs from the day it was set up to, not
+ *  including, the day it was put away. A goal put away and brought back again has several spans in one entry. */
 export interface Past {
   kind: 'dated';
   start: string;
@@ -112,13 +111,15 @@ export const defaultGoals = (): Goals => ({
 
 /* ---------- weeks ---------- */
 /** The Monday that week 1 starts on. Weeks run Monday to Sunday, as the app's plan weeks do. */
-const firstMonday = (g: Dated): string => wkStart(g.start);
+/** A goal's dates. */
+type Span = Pick<Dated, 'start' | 'end'>;
+const firstMonday = (g: Span): string => wkStart(g.start);
 /** How many weeks a dated goal covers (part weeks count). */
-export const weeksOf = (g: Dated): number => Math.ceil((diffD(g.end, firstMonday(g)) + 1) / 7);
+export const weeksOf = (g: Span): number => Math.ceil((diffD(g.end, firstMonday(g)) + 1) / 7);
 /** The week a day is in: 1 for the first, 0 or less before it. */
-export const weekOf = (g: Dated, d: string): number => Math.floor(diffD(d, firstMonday(g)) / 7) + 1;
+export const weekOf = (g: Span, d: string): number => Math.floor(diffD(d, firstMonday(g)) / 7) + 1;
 /** Whole weeks, Monday to Sunday: counted in weeks ("Week 3 of 12"). Otherwise in days ("41 days to go"). */
-const wholeWeeks = (g: Dated): boolean => dow(g.start) === 1 && dow(g.end) === 0;
+const wholeWeeks = (g: Span): boolean => dow(g.start) === 1 && dow(g.end) === 0;
 /** The block a week is in: each block ends on its lighter week. Up to two lighter weeks this is the app's blockIn. */
 const blockNo = (week: number, lighter: readonly number[]): number => 1 + lighter.filter((l) => l < week).length;
 /** The app's exercises are tagged for blocks 1 and 3 or for block 2 (plan.ts exFor). Later blocks alternate the same
@@ -200,13 +201,15 @@ export function headerLabel(g: Goal, d: string, area: Area = 'training'): string
  */
 export function goalOn(goals: Goals, area: 'training' | 'study', d: string): Dated | null {
   const cur = goals[area];
-  if (cur.kind === 'dated' && (!cur.set || d >= cur.set)) return cur;
-  for (const p of goals.before?.[area] ?? [])
-    if (p.spans.some(([a, b]) => d >= a && d < b)) {
-      const g: Dated = { kind: 'dated', start: p.start, end: p.end };
+  if (cur.kind === 'dated' && d >= cur.set) return cur;
+  for (const p of goals.before?.[area] ?? []) {
+    const span = p.spans.find(([a, b]) => d >= a && d < b);
+    if (span) {
+      const g: Dated = { kind: 'dated', start: p.start, end: p.end, set: span[0] };
       if (p.phases) g.phases = p.phases;
       return g;
     }
+  }
   return null;
 }
 /** The header's words for an area on a day, from the goal that was in place that day, so a past day reads as it did. */
@@ -341,7 +344,7 @@ const sameGoal = (a: Dated | Past, b: Dated | Past): boolean =>
 /** `before` with a dated goal put away today added: one more span on its entry if it was there before, else a new
  *  entry. A goal set today, or only after its end, covered no day that reads it, so nothing is kept. */
 function putAway(before: Goals['before'], area: 'training' | 'study', old: Dated, today: string): Goals['before'] {
-  const from = old.set ?? '';
+  const from = old.set;
   if (from >= today || from > old.end) return before;
   const list = [...(before?.[area] ?? [])],
     k = list.findIndex((p) => sameGoal(p, old));
@@ -416,13 +419,12 @@ export function setDated(
   }
   if (!isDate(spec.start) || !isDate(spec.end) || spec.end < spec.start)
     return refuse('bad-dates', 'The end needs to be on or after the start.');
-  const g: Dated = { kind: 'dated', start: spec.start, end: spec.end },
+  const g: Dated = { kind: 'dated', start: spec.start, end: spec.end, set: today },
     weeks = weeksOf(g);
   if (weeks > MAX_WEEKS) return refuse('bad-dates', 'A dated goal can run for up to two years.');
   const p = spec.phases ?? 'standard';
   if (p === 'standard') g.phases = area === 'study' ? studyPhases(weeks) : standardPhases(weeks);
   else if (p !== 'none') g.phases = cleanPhases(p, weeks) ?? { settleIn: 0, lighter: [] };
-  g.set = today;
   return put(goals, area, g, stored, today);
 }
 
@@ -496,16 +498,26 @@ function cleanPhases(raw: unknown, weeks: number): Phases | undefined {
   if (rev) out.revision = rev;
   return out;
 }
-function cleanDated(raw: unknown): Dated | undefined {
+/** A goal's dates and phases, made safe: real dates, the end on or after the start, at most MAX_WEEKS. */
+function cleanSpan(raw: unknown): Pick<Dated, 'start' | 'end' | 'phases'> | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const r = raw as Record<string, unknown>;
-  if (r.kind !== 'dated' || !isDate(r.start) || !isDate(r.end) || r.end < r.start) return undefined;
-  const g: Dated = { kind: 'dated', start: r.start, end: r.end };
-  if (weeksOf(g) > MAX_WEEKS) return undefined;
-  const p = cleanPhases(r.phases, weeksOf(g));
+  if (!isDate(r.start) || !isDate(r.end) || r.end < r.start) return undefined;
+  const g: Pick<Dated, 'start' | 'end' | 'phases'> = { start: r.start, end: r.end },
+    weeks = weeksOf(g);
+  if (weeks > MAX_WEEKS) return undefined;
+  const p = cleanPhases(r.phases, weeks);
   if (p) g.phases = p;
+  return g;
+}
+/** A dated goal: its dates and phases, and the day it was set (without one it is junk). */
+function cleanDated(raw: unknown): Dated | undefined {
+  const s = cleanSpan(raw),
+    r = raw as Record<string, unknown>;
+  if (!s || r.kind !== 'dated' || !isDate(r.set)) return undefined;
+  const g: Dated = { kind: 'dated', start: s.start, end: s.end, set: r.set };
+  if (s.phases) g.phases = s.phases;
   if (isDate(r.shown)) g.shown = r.shown;
-  if (isDate(r.set)) g.set = r.set;
   if (isDate(r.stopped)) g.stopped = r.stopped;
   return g;
 }
@@ -554,14 +566,13 @@ function cleanFollow(raw: unknown): Goals['follow'] | undefined {
   }
   return out.eating || out.classes ? out : undefined;
 }
-/** A kept goal: real dates, and spans from '' or a date to a later date. Without a good span it covers no day. */
+/** A kept goal: real dates, and spans from a date to a later date. Without a good span it covers no day. */
 function cleanPast(raw: unknown): Past | undefined {
-  const g = cleanDated({ ...(raw && typeof raw === 'object' ? raw : {}), kind: 'dated' });
+  const g = cleanSpan(raw);
   const spans = raw && typeof raw === 'object' ? (raw as { spans?: unknown }).spans : undefined;
   if (!g || !Array.isArray(spans)) return undefined;
   const ok = spans.filter(
-    (x): x is [string, string] =>
-      Array.isArray(x) && x.length === 2 && (x[0] === '' || isDate(x[0])) && isDate(x[1]) && x[0] < x[1],
+    (x): x is [string, string] => Array.isArray(x) && x.length === 2 && isDate(x[0]) && isDate(x[1]) && x[0] < x[1],
   );
   if (!ok.length) return undefined;
   const out: Past = { kind: 'dated', start: g.start, end: g.end, spans: ok.map(([a, b]) => [a, b]) };

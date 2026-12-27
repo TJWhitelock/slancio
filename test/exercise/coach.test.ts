@@ -744,7 +744,7 @@ describe('lighter week', () => {
     // A plan with one lighter week, in week 4: the count starts again after it.
     const one: Goals = {
       ...defaultGoals(),
-      training: { kind: 'dated', start: MON, end: D(20 * 7 - 1), phases: { settleIn: 0, lighter: [4] } },
+      training: { kind: 'dated', start: MON, end: D(20 * 7 - 1), set: MON, phases: { settleIn: 0, lighter: [4] } },
     };
     expect(lighterWeek(input(plan(), weeksOf(7), D(49)))).toHaveLength(1);
     expect(lighterWeek(input(plan(), weeksOf(7), D(49), { goals: one }))).toEqual([]);
@@ -756,6 +756,7 @@ describe('lighter week', () => {
         training: {
           kind: 'dated',
           start: MON,
+          set: MON,
           end: D(52 * 7 - 1),
           phases: { settleIn: shape.settleIn, lighter: [...shape.lighter] },
         },

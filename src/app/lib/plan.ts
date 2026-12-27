@@ -425,8 +425,8 @@ export const liteCuts = (key: string, d: string): boolean =>
 export function exFor(key: string, d: string, asLite?: boolean): Exercise[] {
   const w = cfg().workouts[key];
   if (!w) return [];
-  // Phase K: the phase comes from the goals (coaching.ts phaseOn): the old plan's before the plan moved to goals, a
-  // dated goal's while it was in place, and none for an ongoing goal (block 1). A lighter week accepted from the
+  // Phase K: the phase comes from the goals (coaching.ts phaseOn): a dated goal's while it was in place, and none for
+  // an ongoing goal (block 1). A lighter week accepted from the
   // coach's card is lighter too.
   // Phase L4: the gym split's easier week (4 + 1 by default) cuts sets by a third to a half at the same weights, as
   // its Monday planned it (exerciseplan.ts easierOn: dated, so a later change never alters a day gone by). It doesn't

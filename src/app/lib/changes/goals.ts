@@ -62,7 +62,6 @@ export function setTrainingWeeks(weeks: number, t = today()): Outcome {
   return changeGoals(
     (g, stored) => {
       const cur = g.training;
-      // Ongoing is a choice of training's goal too, so it answers the old plan's note.
       if (!weeks) return G.setOngoing(g, 'training', t, stored);
       if (!Number.isInteger(weeks) || weeks < 1 || weeks > G.MAX_WEEKS)
         return { ok: false, reason: 'bad-dates', problem: 'Choose how many weeks.' };
