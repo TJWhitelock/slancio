@@ -94,10 +94,7 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
   await page.context().close();
 });
 
-test('Settings addresses open their pages', async ({
-  browser,
-  baseURL,
-}) => {
+test('Settings addresses open their pages', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'oldaddr@example.com');
   for (const [h, t] of [
