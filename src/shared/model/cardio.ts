@@ -199,7 +199,7 @@ export interface CardioPlan {
    *  runs before it are left out of the week. */
   runStart?: string;
   /** Race plans 6b, G ("Steps in hard sessions" on the plan page): the easy start with pick-ups, and the easy minutes
-   *  after, each shown on a hard session's sheet unless switched off. Never a gate. Format 29. */
+   *  after, each shown on a hard session's sheet unless switched off. Never a gate. */
   steps?: HardSteps;
 }
 export interface HardSteps {

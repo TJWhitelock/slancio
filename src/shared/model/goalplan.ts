@@ -88,16 +88,16 @@ export interface Goal {
    *  for older apps. */
   walk?: true;
   /** Race plans 6b, F2 ("Walk breaks in long runs", a switch on any run plan): the long run's run and walk minutes, 9
-   *  and 1 to start. A plan with `walk` has walk breaks too, at `wr` or 9 and 1. Format 29. */
+   *  and 1 to start. A plan with `walk` has walk breaks too, at `wr` or 9 and 1. */
   wr?: WalkRatio;
   /** Review of 6b: a walk-break finish plan (`walk`) with "Walk breaks in long runs" switched off. Its long runs have
-   *  no walk breaks, and it still has no hard session: the plan was built walk-first. Only with `walk`. Format 29. */
+   *  no walk breaks, and it still has no hard session: the plan was built walk-first. Only with `walk`. */
   wrOff?: true;
   /** F3: a recent time, on 10k and half plans only ("Add a recent time"): read back as an "about" line, never
-   *  compared. Format 29. */
+   *  compared. */
   recent?: RecentTime;
   /** F1: the long run a marathon plan made from 6b on aims for: 210 minutes, or less where about 32 km at the person's
-   *  own logged pace comes first. Plans made before keep 195 (owner Q2: new goals only). Format 29. */
+   *  own logged pace comes first. Plans made before keep 195 (owner Q2: new goals only). */
   top?: number;
   /** Marathon taper: two weeks on request (three by default, Q7). */
   taper2?: true;
