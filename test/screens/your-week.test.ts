@@ -475,6 +475,18 @@ describe('Your week, the preview: what each day holds, from the plan as it will 
     expect(sat?.swap).toBe(false);
     expect(w.summary).toBe('3 weights · 2 cardio · 1 set session · 1 rest day');
   });
+  it('a walk added as a set session shows on its days; walks never take a day, so rest days stay rest days', () => {
+    const d = both({
+        cardioSet: 'yes',
+        cardioExtra: [{ id: 'e1', act: 'walk', name: '', days: [0, 1, 2, 3, 4, 5, 6], type: 'easy' }],
+      }),
+      w = F.previewWeek(d, '2026-12-28');
+    for (const x of w.days) expect(x.items.map((i) => i.pill)).toContain('Walk');
+    const rest = w.days.filter((x) => x.items[0]?.cls === 'r');
+    expect(rest.length).toBeGreaterThan(0);
+    for (const r of rest) expect(r.swap).toBe(true);
+    expect(w.summary).toBe(F.previewWeek(both(), '2026-12-28').summary);
+  });
   it('cardio rows are the sessions the plan really has (bug 4): a new runner, 4 free days and 3 a week, gets 3', () => {
     const d: F.ExDraft = {
         ...F.exDraft(),

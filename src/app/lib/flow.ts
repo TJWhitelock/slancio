@@ -1808,10 +1808,13 @@ export function previewWeek(d: ExDraft, t = todayNow()): { days: PreviewDay[]; s
         });
     }
     if (!items.length) items.push({ pill: 'Rest', cls: 'r', line: '' });
+    // A walk added as a set session shows on its days; walks never take a day (cardio.ts), so a rest day stays one.
+    for (const s of (w?.sessions ?? []).filter((x) => x.day === day && x.act === 'walk' && x.fixed))
+      items.push({ pill: 'Walk', cls: 's', line: times && s.at ? s.at : '' });
     return { day, kind: kinds[day] ?? 'rest', items, swap: kinds[day] !== 'set' };
   });
   const count = (c: PreviewItem['cls']): number =>
-      days.reduce((n, x) => n + x.items.filter((y) => y.cls === c).length, 0),
+      days.reduce((n, x) => n + x.items.filter((y) => y.cls === c && y.pill !== 'Walk').length, 0),
     rest = days.filter((x) => x.items[0]?.cls === 'r').length,
     n = (k: number, one: string, many: string): string => `${k} ${k === 1 ? one : many}`,
     summary = [
