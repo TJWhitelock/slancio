@@ -325,6 +325,10 @@ button.row,label.row{width:100%;border:0;background:transparent;color:var(--ink)
 /* Fields grow to share a row elsewhere (flex:1); down a sheet that is taller than its form, they keep their size. */
 .sbody > *,.sbody > label.f,.sbody > div.f{flex:none}
 .sbody > .btn.text{align-self:stretch}
+/* Your workouts in a sheet (Your week, 27 Dec): Others under the suggested card at the page's gap, as on a page, its
+   words over the rows' words (a sheet's list has no inset). */
+.sbody > .spsugg + .fsec{margin-top:calc(var(--s4) - var(--s3))}
+.sbody > .fsec > :is(h2,h3).over{padding:0}
 /* The page behind a sheet stays still. */
 html.locked{overflow:hidden}
 /* The calendar (a date step). */
