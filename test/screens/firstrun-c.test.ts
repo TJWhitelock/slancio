@@ -56,7 +56,7 @@ describe('what is missing', () => {
     expect(firstRunProblem(ok({ first: 'robin@x' }), true)?.field).toBe('first');
     expect(firstRunProblem(ok({ last: 'K' }), true)).toBeNull();
   });
-  it('no username when it is chosen later (offline, or Friends paused)', () => {
+  it('no username when it is chosen later (offline)', () => {
     expect(firstRunProblem(ok({ handle: '' }), false)).toBeNull();
   });
 });
@@ -96,11 +96,10 @@ describe('creating the plan', () => {
     d.saveProfile.mockResolvedValue('Enter a name without @');
     expect(await finishFirstRun(ok(), true, d)).toEqual({ field: 'first', why: 'Enter a name without @' });
   });
-  it('no connection, a busy server or a paused Friends: the plan is made anyway, the handle chosen later', async () => {
+  it('no connection or a busy server: the plan is made anyway, the handle chosen later', async () => {
     for (const r of [
       'Can’t reach your account. Check your connection and try again.',
       'Too many tries. Wait a minute, then try again.',
-      'Friends is paused while your deleted data is removed',
     ]) {
       fresh();
       const d = deps();
@@ -178,20 +177,6 @@ describe('the screens', () => {
     expect(h).toContain('autoComplete="given-name"');
     expect(h).toContain('autoComplete="family-name"');
     expect(text(h)).not.toMatch(/Anyone on Slancio|Only you see|Nothing else is shared/);
-    // Friends paused after a delete: no username, said in one line.
-    social._setSocialForTest({
-      loaded: true,
-      me: null,
-      paused: { until: Date.now() + 86_400_000 },
-      requests: [],
-      following: [],
-      followers: [],
-      blocked: [],
-      counts: { requests: 0, following: 0, followers: 0 },
-    });
-    const p = await draw('about.tsx', 'AboutYou', { onBack: () => {} });
-    expect(p).not.toContain('And a photo, for Friends');
-    expect(text(p)).not.toContain('Friends is paused');
   });
 });
 

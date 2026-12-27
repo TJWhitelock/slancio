@@ -151,15 +151,11 @@ describe('the Notifications page', () => {
     expect(h).not.toContain('role="dialog"');
   });
   // 16 Dec: the bell is on every tab and holds reminders too, so without a handle it just shows those.
-  it('without a handle, asks for nothing; paused, says so (not "Can’t reach your account"; review r1)', () => {
+  it('without a handle, asks for nothing', () => {
     _setSocialForTest({ ...ME, me: null });
     const none = text(renderToStaticMarkup(createElement(NotificationsPage)));
     expect(none).not.toContain('Choose your username');
     expect(none).toContain('Nothing new yet.');
-    _setSocialForTest({ ...ME, paused: { until: NOW + 86_400_000 } });
-    const h = text(renderToStaticMarkup(createElement(NotificationsPage)));
-    expect(h).not.toContain('Can’t reach your account');
-    expect(h).toContain('paused');
   });
   it('says when there is nothing, and while it loads', () => {
     vi.useFakeTimers({ now: new Date('2026-11-18T12:00:00Z'), toFake: ['Date'] });

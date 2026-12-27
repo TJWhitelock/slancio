@@ -1,11 +1,10 @@
 // Profile pictures, on the server (approved 13 Dec: anyone who can see your profile sees your picture). Your phone makes
 // a small square JPEG with nothing else in it (no location or camera details); the server keeps it only if it is just
-// that, and gives it to exactly the people who may see your profile: never to someone blocked either way, never while
-// your profile is paused by a delete, and it goes when your profile does. Made-up people only.
+// that, and gives it to exactly the people who may see your profile: never to someone blocked either way. It goes when
+// your profile does. Made-up people only.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import worker from '../../src/worker/index.ts';
 import { changePic, MAX_PIC_BYTES } from '../../src/worker/pics.ts';
-import { purgeSocial } from '../../src/worker/socialdb.ts';
 import { call, db, env, HOST, setUpServerTests, sqlite, token } from '../harness.ts';
 
 setUpServerTests();
@@ -83,11 +82,10 @@ async function api(
   });
 }
 const j = (r: { text: string }) => JSON.parse(r.text);
-/** `findable` as an older app might still send it (ignored since 13 Dec). */
-const setMe = (who: Who, handle: string, name: string, findable?: boolean) =>
+const setMe = (who: Who, handle: string, name: string) =>
   api(who, '/api/social/me', {
     method: 'PUT',
-    body: { handle, name, ...(findable === undefined ? {} : { findable }) },
+    body: { handle, name },
   });
 const act = (who: Who, what: string, handle: string) =>
   api(who, `/api/social/${what}`, { method: 'POST', body: { handle } });
@@ -267,24 +265,14 @@ describe('who sees it: whoever may see your profile', () => {
     expect((await getPic(SAM, 'alex_k')).status).toBe(404);
     expect((await getPic(KIM, 'alex_k')).status).toBe(200);
   });
-  it('anyone shown can be seen (everyone can be found since 13 Dec), even after an older app asked to hide', async () => {
-    await three();
-    await setMe(ALEX, 'alex_k', 'Alex', false);
-    await putPic(ALEX, b64(jpeg()));
-    expect((await getPic(KIM, 'alex_k')).status).toBe(200);
-  });
-  it('a handle nobody has, and a paused profile, are the same "not found"', async () => {
+  it('a handle nobody has is "not found"', async () => {
     await three();
     await putPic(ALEX, b64(jpeg()));
     expect((await getPic(SAM, 'nobody_here')).status).toBe(404);
     expect((await getPic(SAM, 'Not A Handle')).status).toBe(400);
-    sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 86_400_000, ALEX);
-    expect((await getPic(SAM, 'alex_k')).status).toBe(404);
-    expect((await getPic(ALEX, 'alex_k')).status).toBe(404);
-    sqlite.prepare('UPDATE profiles SET until = NULL WHERE user = ?').run(ALEX);
     expect((await getPic(SAM, 'alex_k')).status).toBe(200);
   });
-  it('goes when your profile goes: a delete, or the run for a profile hidden by a delete before 21 Dec', async () => {
+  it('goes when your profile goes: a delete', async () => {
     await three();
     await putPic(ALEX, b64(jpeg()));
     await putPic(SAM, b64(jpeg()));
@@ -294,12 +282,7 @@ describe('who sees it: whoever may see your profile', () => {
     await del(ALEX);
     expect(users()).not.toContain(ALEX);
     expect((await getPic(SAM, 'alex_k')).status).toBe(404);
-    // Hidden by an older delete: not shown, and refused, until the run removes it.
-    sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 5 * 86_400_000, SAM);
-    expect((await getPic(KIM, 'sam_p')).status).toBe(404);
-    expect((await putPic(SAM, b64(jpeg()))).status).toBe(409);
-    await purgeSocial(db, Date.now());
-    expect(users()).toEqual([]);
+    expect(users()).toEqual([SAM]);
   });
 
   it('a handle let go and taken by someone else shows their picture, never the old one', async () => {
@@ -330,10 +313,10 @@ describe('who sees it: whoever may see your profile', () => {
     await act(ALEX, 'block', 'sam_p');
     expect(await raw(SAM, 'alex_k')).toEqual(nobody);
   });
-  it('a picture sent as the profile is hidden is not kept, and the phone is told', async () => {
+  it('a picture sent as the profile is deleted is not kept, and the phone is told', async () => {
     await three();
-    sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 86_400_000, ALEX);
-    // As if the profile was found shown just before a delete hid it.
+    sqlite.prepare('DELETE FROM profiles WHERE user = ?').run(ALEX);
+    // As if the profile was found just before a delete removed it.
     const req = new Request(`${HOST}/api/social/pic`, {
       method: 'PUT',
       headers: { Origin: HOST, 'X-Slancio-Account': ALEX, 'Content-Type': 'application/json' },

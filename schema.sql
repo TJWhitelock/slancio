@@ -49,26 +49,17 @@ CREATE TABLE IF NOT EXISTS sent (user TEXT NOT NULL, k TEXT NOT NULL, ref TEXT N
 -- no data. The Worker also makes this table itself on first use.
 CREATE TABLE IF NOT EXISTS gens (user TEXT PRIMARY KEY, gen INTEGER NOT NULL);
 
--- One row per one-off data job that has run (src/worker/oneoff.ts), so it never runs again. The Worker also makes this
--- table itself on first use.
-CREATE TABLE IF NOT EXISTS oneoff (job TEXT PRIMARY KEY, at INTEGER NOT NULL);
-
--- Social, stage 1 (src/worker/socialdb.ts): each person's @handle and display name (`findable` is no longer used:
--- since 13 Dec everyone can be found); who follows whom (asked, or approved); and who has blocked whom. `user`,
--- `follower`, `followee`, `blocker` and `blocked` are the signed-in email in lower case, the same key the documents use, and never leave the server:
--- people are named to each other only by @handle. `until` was set by a delete before 21 Dec, which hid the profile while
--- the deleted data was kept to restore; the scheduled run erases any such profile. The Worker also makes these tables
--- itself on first use.
+-- Social, stage 1 (src/worker/socialdb.ts): each person's @handle and display name; who follows whom (asked, or
+-- approved); and who has blocked whom. `user`, `follower`, `followee`, `blocker` and `blocked` are the signed-in email
+-- in lower case, the same key the documents use, and never leave the server: people are named to each other only by
+-- @handle. The Worker also makes these tables itself on first use.
 CREATE TABLE IF NOT EXISTS profiles (
   user     TEXT PRIMARY KEY,
   handle   TEXT NOT NULL UNIQUE,
   name     TEXT NOT NULL,
   fold     TEXT NOT NULL,
-  findable INTEGER NOT NULL DEFAULT 1,
-  created  INTEGER NOT NULL,
-  until    INTEGER
+  created  INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS profiles_until ON profiles (until);
 CREATE TABLE IF NOT EXISTS follows (
   follower TEXT NOT NULL,
   followee TEXT NOT NULL,

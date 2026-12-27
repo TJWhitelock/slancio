@@ -97,8 +97,8 @@ export async function recordPosts(db: Db, user: string, c: Card, today: string, 
 /* ---------- the gate ---------- */
 /** The viewer (?1) may see the post `po`: owner or approved follower, no block either way, both shown, the area on
  *  now, and recent (?2 is the oldest `created` kept). Needs `po` (posts), `p` (the owner's profile) and `s` (shares). */
-const GATE = `p.until IS NULL AND po.created > ?2
-  AND EXISTS (SELECT 1 FROM profiles me WHERE me.user = ?1 AND me.until IS NULL)
+const GATE = `po.created > ?2
+  AND EXISTS (SELECT 1 FROM profiles me WHERE me.user = ?1)
   AND (po.owner = ?1 OR EXISTS (SELECT 1 FROM follows f WHERE f.follower = ?1 AND f.followee = po.owner AND f.status = 'approved'))
   AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker = ?1 AND b.blocked = po.owner) OR (b.blocker = po.owner AND b.blocked = ?1))
   AND ((po.kind = 'w' AND s.workouts = 1) OR (po.kind = 't' AND s.target = 1) OR (po.kind = 'x' AND s.names = 1))`;
@@ -106,7 +106,7 @@ const FROM = 'FROM posts po JOIN profiles p ON p.user = po.owner JOIN shares s O
 /** `who` (a column) may take part on the post: its owner or an approved follower of theirs, and shown. */
 const PART = (who: string) => `(${who} = po.owner OR EXISTS (SELECT 1 FROM follows f2 WHERE f2.follower = ${who}
   AND f2.followee = po.owner AND f2.status = 'approved'))
-  AND EXISTS (SELECT 1 FROM profiles px WHERE px.user = ${who} AND px.until IS NULL)`;
+  AND EXISTS (SELECT 1 FROM profiles px WHERE px.user = ${who})`;
 /** No block either way between the viewer (?1) and `who`. */
 const CLEAR = (who: string) =>
   `NOT EXISTS (SELECT 1 FROM blocks b2 WHERE (b2.blocker = ?1 AND b2.blocked = ${who}) OR (b2.blocker = ${who} AND b2.blocked = ?1))`;
@@ -350,7 +350,7 @@ const SHARED = `EXISTS (SELECT 1 FROM shares s WHERE s.user = po.owner
 const BELL = `
   SELECT 'r' AS kind, p.handle, p.name, (SELECT v FROM pics WHERE pics.user = p.user) AS pic,
          NULL AS pid, NULL AS text, NULL AS pkind, NULL AS pdata, NULL AS pd, f.created AS at
-    FROM follows f JOIN profiles p ON p.user = f.follower AND p.until IS NULL
+    FROM follows f JOIN profiles p ON p.user = f.follower
    WHERE f.followee = ?1 AND f.status = 'pending'
   UNION ALL
   SELECT 'k', p.handle, p.name, (SELECT v FROM pics WHERE pics.user = p.user),

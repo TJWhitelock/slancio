@@ -3,12 +3,12 @@
 // as a delete before 21 Dec left it, the run and coming back, by four made-up people. After every step, for every viewer and owner, the
 // cards the viewer receives (Friends' list and each profile) are exactly what the rules allow, worked out here from the
 // tables independently of the server's own query: only areas switched on now, only from an owner the viewer follows
-// (approved), with no block either way, neither paused, for the current week; and no answer holds an email.
+// (approved), with no block either way, for the current week; and no answer holds an email.
 import fc from 'fast-check';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { _resetLimitsForTest } from '../../src/worker/api.ts';
 import { weekNow } from '../../src/worker/cards.ts';
-import { purgeKept } from '../../src/worker/gen.ts';
+import { purgeSocial } from '../../src/worker/socialdb.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { type Card, SHARE_KEYS, type Share, type ShareKey } from '../../src/shared/social.ts';
 import { call, db, setUpServerTests, sqlite, token } from '../harness.ts';
@@ -34,7 +34,7 @@ type Op =
   | { k: 'request' | 'approve' | 'link' | 'unfollow' | 'remove' | 'block' | 'unblock'; who: Who; to: Who }
   | { k: 'share'; who: Who; on: Share }
   | { k: 'card'; who: Who; areas: ShareKey[] }
-  | { k: 'delete' | 'hide' | 'rejoin' | 'save' | 'stale'; who: Who }
+  | { k: 'delete' | 'rejoin' | 'save' | 'stale'; who: Who }
   | { k: 'purge' };
 const who = fc.constantFrom<Who>(0, 1, 2, 3);
 const shareArb = fc.record(
@@ -66,7 +66,7 @@ const op: fc.Arbitrary<Op> = fc.oneof(
   {
     weight: 6,
     arbitrary: fc.record({
-      k: fc.constantFrom('delete' as const, 'hide' as const, 'rejoin' as const, 'save' as const, 'stale' as const),
+      k: fc.constantFrom('delete' as const, 'rejoin' as const, 'save' as const, 'stale' as const),
       who,
     }),
   },
@@ -89,7 +89,7 @@ function cardWith(areas: ShareKey[]): Card {
 
 async function apply(o: Op): Promise<number> {
   if (o.k === 'purge') {
-    await purgeKept(db, Date.now() + 8 * 86_400_000);
+    await purgeSocial(db, Date.now() + 8 * 86_400_000);
     return 200;
   }
   const j = jwt[o.who] as string;
@@ -164,20 +164,13 @@ async function apply(o: Op): Promise<number> {
           headers: { 'X-Slancio-Account': await tag() },
         })
       ).status;
-    case 'hide':
-      // As a delete before 21 Dec left a profile: hidden until the run removes it.
-      sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 5 * 86_400_000, PEOPLE[o.who]);
-      return 200;
   }
 }
 
 /** What viewer `v` may see of owner `o`, worked out here from the tables: null for nothing, else the areas. */
 function allowed(v: string, o: string): ShareKey[] | null {
-  const prof = (u: string) =>
-    sqlite.prepare('SELECT until FROM profiles WHERE user = ?').get(u) as { until: number | null } | undefined;
-  const pv = prof(v),
-    po = prof(o);
-  if (!pv || !po || pv.until !== null || po.until !== null) return null;
+  const prof = (u: string) => sqlite.prepare('SELECT 1 AS y FROM profiles WHERE user = ?').get(u);
+  if (!prof(v) || !prof(o)) return null;
   const follow = sqlite
     .prepare("SELECT 1 AS y FROM follows WHERE follower = ? AND followee = ? AND status = 'approved'")
     .get(v, o);
@@ -233,7 +226,7 @@ async function check(): Promise<void> {
           expect(c ?? null, `${me} sees ${owner}`).toBeNull();
           continue;
         }
-        if (c === undefined) continue; // not on that read (e.g. a profile of someone blocked or paused)
+        if (c === undefined) continue; // not on that read (e.g. a profile of someone blocked)
         const areas = c ? SHARE_KEYS.filter((a) => c[a] !== undefined) : [];
         expect(areas, `${me} sees ${owner}`).toEqual(may);
         if (c) {
@@ -247,7 +240,7 @@ async function check(): Promise<void> {
 }
 
 describe('Cards under random use', () => {
-  it('a viewer only ever receives areas switched on, from an owner they follow (approved), unblocked, unpaused, this week', async () => {
+  it('a viewer only ever receives areas switched on, from an owner they follow (approved), unblocked, this week', async () => {
     await fc.assert(
       fc.asyncProperty(
         fc.array(op, { minLength: 1, maxLength: 30 }),

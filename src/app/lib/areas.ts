@@ -58,12 +58,9 @@ export const toFinish = (c: Cfg = cfg()): SetupArea[] =>
   setupOf(c).nudge ? SETUP_AREAS.filter((a) => needsSetup(a, c)) : [];
 /** The first name the person gave, or '' (You then shows the account): what Today's greeting says. */
 export const displayName = (c: Cfg = cfg()): string => cleanName(c.settings.name);
-/** The first and last name as given on About you (15 Dec), or the first alone, or ''. A plan made before the last
- *  name was kept (no `lastName` at all) takes it from the Friends name when that is "{first} {last}" (`profile`). */
-export function fullName(c: Cfg = cfg(), profile?: string): string {
-  const first = cleanName(c.settings.name);
-  if (c.settings.lastName === undefined && first && profile?.startsWith(`${first} `)) return cleanName(profile);
-  return [first, cleanName(c.settings.lastName)].filter(Boolean).join(' ');
+/** The first and last name as given on About you (15 Dec), or the first alone, or ''. */
+export function fullName(c: Cfg = cfg()): string {
+  return [cleanName(c.settings.name), cleanName(c.settings.lastName)].filter(Boolean).join(' ');
 }
 /** The letter on the button that opens You: the name's first, else the account's (Phase L2), or '' for an icon. */
 export function initialOf(name: string, account: string): string {

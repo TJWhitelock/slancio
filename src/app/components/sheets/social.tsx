@@ -48,8 +48,8 @@ export function SocialHandleSheet(): ReactNode {
   const me = social.me,
     c = cfg(),
     // The name given in About you, which can't be changed (owner, 16 Dec), as Settings shows it and as Friends keeps it
-    // (40 characters). A plan from before About you asked it, or a name Friends can't use, types one here as before.
-    given = socialName(fullName(undefined, me?.name)) ?? '',
+    // (40 characters). With no name in the plan, or one Friends can’t use, one is typed here.
+    given = socialName(fullName()) ?? '',
     [handle, setHandle] = useState(me?.handle ?? suggestHandle(c.settings.name ?? '', c.settings.lastName ?? '')),
     [edited, setEdited] = useState(!!me),
     [name, setName] = useState(given || (me?.name ?? '')),

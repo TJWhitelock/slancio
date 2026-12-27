@@ -1,10 +1,3 @@
-// Yoga batch C, item 16 (owner, 19 Dec: Q9 recommended): "Stretch at the end of sessions?" No · 5 minutes · 10
-// minutes, nothing selected. A page of its own at the end of Exercise set-up (once the sessions are known), skippable
-// (no answer means no step), and the same choice in Settings › Exercise. Item 19's remembered answer ("Tick Stretch for
-// today too?") is kept beside it. Both are new settings an older app would drop, so they are format 27 and carried
-// (26 is the recipes branch's Meal preferences).
-// Made-up people only.
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -28,7 +21,6 @@ async function load(file: string, name: string): Promise<void> {
 }
 const html = (name: string, props: Record<string, unknown> = {}): string =>
   renderToStaticMarkup(createElement(V[name] as Screen, props));
-const src = (p: string): string => readFileSync(fileURLToPath(new URL(`../../src/${p}`, import.meta.url)), 'utf8');
 
 beforeAll(async () => {
   await load('views/setup/Flow.tsx', 'SetupFlow');

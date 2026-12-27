@@ -13,8 +13,7 @@ the document; `data` is JSON. Types are in `src/shared/model/types.ts` and every
 A document may not be larger than 256 KB (`MAX_DOC_BYTES`).
 
 Deleting everything erases the documents at once. `gens (user, gen)` counts each person's deletes
-(`src/worker/gen.ts`). The Worker makes it on first use, as it does `push`, so a deploy needs no manual step. Deletes
-before 21 Dec moved the documents to a `kept` table for 7 days; the scheduled run drops that table.
+(`src/worker/gen.ts`). The Worker makes it on first use, as it does `push`, so a deploy needs no manual step.
 
 ## Social (stage 1)
 
@@ -23,14 +22,13 @@ signed-in email in lower case like the documents; `held_handles` holds no email.
 
 | Table | Holds |
 |---|---|
-| `profiles (user, handle, name, fold, findable, created, until)` | The @handle (unique), the display name (and `fold`, the name in lower case for search), `findable` (no longer used: since 13 Dec everyone can be found, and new rows say 1), and `until`: set by a delete before 21 Dec while its data was kept, hiding them from everyone until the scheduled run removes them |
+| `profiles (user, handle, name, fold, created)` | The @handle (unique) and the display name (and `fold`, the name in lower case for search) |
 | `follows (follower, followee, status, created)` | Who asked to follow whom (`pending`) or was approved (`approved`) |
 | `blocks (blocker, blocked, ref)` | Who has blocked whom. A block ends any follow either way. It stays if the blocked person deletes (it is the blocker's), so they are still blocked if they come back; `ref` is a random id that lets the blocker lift a block on someone who has left without naming them |
 | `held_handles (handle, owner, at)` | A handle someone let go (changed, or removed with their profile) and when, held for 30 days so nobody else can take it; only the last one each person let go. `owner` is an unsalted SHA-256 of the person's key (not the email itself, but not anonymous to anyone who can read the database and guess the email), so only they can take it back |
 
 Deleting removes the profile at once, with their card and switches, every follow to or from them and every block they
-made (blocks others placed on them stay), and holds the handle. The scheduled run does the same for any profile still
-hidden by a delete from before 21 Dec, and lets holds go after 30 days.
+made (blocks others placed on them stay), and holds the handle. The scheduled run lets holds go after 30 days.
 
 ## Social (stage 2): what you share
 

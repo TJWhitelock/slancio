@@ -368,16 +368,13 @@ describe('review r1', () => {
     });
     expect(r2.status).toBeGreaterThanOrEqual(400);
   });
-  it('kudos taken back and given again within the 15 minutes sends nothing more; a paused requester isn’t listed', async () => {
+  it('kudos taken back and given again within the 15 minutes sends nothing more', async () => {
     const pid = await samsPost();
     await phone(SAM, 'k');
     await kudos(ALEX, pid);
     await kudos(ALEX, pid, false);
     await kudos(ALEX, pid);
     expect(sent).toHaveLength(1);
-    await act(JO, 'request', 'sam_p');
-    sqlite.prepare('UPDATE profiles SET until = ? WHERE user = ?').run(Date.now() + 86_400_000, JO);
-    expect((await bell(SAM)).items.map((x: { kind: string }) => x.kind)).not.toContain('r');
   });
   it('kudos given again (not taken back first) after the 15 minutes sends nothing: only new kudos count (review r2)', async () => {
     await at('2026-12-14T09:00:00Z');

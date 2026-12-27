@@ -1,7 +1,7 @@
 // The first run's About you (14 Dec): first name, the last name if wanted (optional from 20 Dec) and @handle (so
 // Friends is ready from the start), a photo if wanted, and the areas to plan (none ticked to start). Creating the plan never waits on Friends: a handle
 // taken meanwhile, or a name refused, stops it so it can be put right; anything else (no connection, a busy server,
-// Friends paused after a delete, no answer in 10 seconds) still makes the plan, and the handle is chosen later on
+// no answer in 10 seconds) still makes the plan, and the handle is chosen later on
 // Friends, as before. The plan keeps the first name (greetings) and the last (Settings and You show both, 15 Dec);
 // Friends shows "First Last", or the first name alone.
 import { cleanBorn } from '../../shared/model/validate.ts';
@@ -19,7 +19,7 @@ export const FIRST_MAX = 19,
 export interface FirstRun {
   first: string;
   last: string;
-  /** '' when it is chosen later (no connection, or Friends paused). */
+  /** '' when it is chosen later (no connection). */
   handle: string;
   /** Sex (15 Dec): '' until chosen. */
   sex: '' | 'female' | 'male' | 'unsaid';

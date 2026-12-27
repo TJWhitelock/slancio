@@ -83,15 +83,6 @@ describe('your full name', () => {
     expect(ok).toBe(true);
     expect(fullName()).toBe('Robin Kerr');
   });
-  it('a plan from before the last name was kept takes it from the Friends name', () => {
-    useDocs({}, (c) => {
-      c.settings.name = 'Robin';
-    });
-    expect(fullName(cfg(), 'Robin Kerr')).toBe('Robin Kerr');
-    expect(fullName(cfg(), 'Sam Hale')).toBe('Robin');
-    named('Robin', '');
-    expect(fullName(cfg(), 'Robin Kerr')).toBe('Robin');
-  });
   it('the sheet keeps About you’s lengths and lets the phone fill in the names', () => {
     named('Robin', 'Kerr');
     const h = html('SettingSheet', { k: 'name' });

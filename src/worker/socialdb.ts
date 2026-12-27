@@ -4,9 +4,7 @@
 // Deleting everything removes the person from Social at once, inside the delete's own transaction and generation check
 // (api.ts nextGen): the profile, every follow to or from them and every block they made. A block someone else made on
 // them stays: it is the blocker's, so a blocked person who deletes and comes back is still blocked (the blocker sees
-// "someone who left" until then, and can unblock it by its random `ref`). Before 21 Dec a delete only hid the profile
-// (`until` set) while the deleted data was kept to restore; the run removes any profile still hidden that way, and
-// the shown checks (`until IS NULL`) stay so one is never seen before then.
+// "someone who left" until then, and can unblock it by its random `ref`).
 //
 // A handle someone lets go (by changing it, or when their profile is removed) is held for 30 days in `held_handles`,
 // so nobody else can take it and be mistaken for them; they can take it back at once. Only the last handle each person
@@ -20,11 +18,8 @@ const TABLES = [
     handle   TEXT NOT NULL UNIQUE,
     name     TEXT NOT NULL,
     fold     TEXT NOT NULL,
-    findable INTEGER NOT NULL DEFAULT 1,
-    created  INTEGER NOT NULL,
-    until    INTEGER
+    created  INTEGER NOT NULL
   )`,
-  'CREATE INDEX IF NOT EXISTS profiles_until ON profiles (until)',
   `CREATE TABLE IF NOT EXISTS follows (
     follower TEXT NOT NULL,
     followee TEXT NOT NULL,
@@ -177,47 +172,16 @@ function erase(user: string, owner: string, now: number, only?: Step): Step[] {
 /** Deleting everything: what erase() removes (the profile, posts, kudos, comments, follows, blocks made). */
 export const eraseSocial = (user: string, owner: string, now: number): Step[] => erase(user, owner, now);
 
-/** The scheduled run: everyone still hidden by a delete from before 21 Dec goes, as for deleting everything (their
- *  card, switches, picture, posts, kudos, comments and deleted-post notes too; blocks on them stay), in one transaction; posts and
- *  deleted-post notes more than 8 weeks old go, posts with their kudos and comments; and handles held for more than
- *  30 days are let go. */
+/** The scheduled run: posts and deleted-post notes more than 8 weeks old go, posts with their kudos and comments; and
+ *  handles held for more than 30 days are let go. */
 export async function purgeSocial(db: Db, now: number): Promise<void> {
   await ensureSocialTables(db);
-  const gone = 'SELECT user FROM profiles WHERE until IS NOT NULL';
-  const { results } = await db.prepare(gone).bind().all<{ user: string }>();
-  const holds = await Promise.all(
-    results.map(async ({ user }) =>
-      db
-        .prepare(
-          'INSERT OR REPLACE INTO held_handles (handle, owner, at) SELECT handle, ?, ? FROM profiles WHERE user = ? AND until IS NOT NULL',
-        )
-        .bind(await handleOwner(user), now, user),
-    ),
-  );
   await db.batch([
-    ...holds,
-    db.prepare(`DELETE FROM cards WHERE user IN (${gone})`).bind(),
-    db.prepare(`DELETE FROM shares WHERE user IN (${gone})`).bind(),
-    db.prepare(`DELETE FROM pics WHERE user IN (${gone})`).bind(),
-    db
-      .prepare(`DELETE FROM kudos WHERE giver IN (${gone}) OR pid IN (SELECT pid FROM posts WHERE owner IN (${gone}))`)
-      .bind(),
-    db
-      .prepare(
-        `DELETE FROM comments WHERE author IN (${gone}) OR pid IN (SELECT pid FROM posts WHERE owner IN (${gone}))`,
-      )
-      .bind(),
-    db.prepare(`DELETE FROM posts WHERE owner IN (${gone})`).bind(),
-    db.prepare(`DELETE FROM posts_gone WHERE owner IN (${gone})`).bind(),
-    db.prepare(`DELETE FROM social_seen WHERE user IN (${gone})`).bind(),
     // Posts are kept 8 weeks (posts.ts), with their kudos and comments.
     db.prepare('DELETE FROM kudos WHERE pid IN (SELECT pid FROM posts WHERE created <= ?)').bind(now - POST_MS),
     db.prepare('DELETE FROM comments WHERE pid IN (SELECT pid FROM posts WHERE created <= ?)').bind(now - POST_MS),
     db.prepare('DELETE FROM posts WHERE created <= ?').bind(now - POST_MS),
     db.prepare('DELETE FROM posts_gone WHERE created <= ?').bind(now - POST_MS),
-    db.prepare(`DELETE FROM follows WHERE follower IN (${gone}) OR followee IN (${gone})`).bind(),
-    db.prepare(`DELETE FROM blocks WHERE blocker IN (${gone})`).bind(),
-    db.prepare('DELETE FROM profiles WHERE until IS NOT NULL').bind(),
     db.prepare('DELETE FROM held_handles WHERE at <= ?').bind(now - HOLD_MS),
   ]);
 }

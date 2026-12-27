@@ -542,12 +542,10 @@ describe('the settings icon', () => {
     // Settings: a Friends row with the handle, opening Friends settings.
     setUi({ tab: 'you', settings: true, morePage: null });
     expect(text(html('More'))).toMatch(/Friends @alex_k/);
-    // None before Friends has loaded, without a handle, or while Friends is paused.
+    // None before Friends has loaded, or without a handle.
     _setSocialForTest({ ...NONE, loaded: false });
     expect(text(html('More'))).not.toMatch(/Friends @/);
     _setSocialForTest({ ...NONE, me: null });
-    expect(text(html('More'))).not.toMatch(/Friends @/);
-    _setSocialForTest({ ...NONE, paused: { until: Date.now() + 86_400_000 } });
     expect(text(html('More'))).not.toMatch(/Friends @/);
   });
 });

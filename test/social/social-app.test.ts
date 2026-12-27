@@ -197,13 +197,13 @@ describe('Friends’ button (on Feed since layout D, 13 Dec)', () => {
 });
 
 describe('the dot', () => {
-  it('shows only with a profile, not paused, and something new since the bell was opened (stage 4)', () => {
+  it('shows only with a profile and something new since the bell was opened (stage 4)', () => {
     expect(friendsDot(NONE)).toBe(false);
     expect(friendsDot({ ...NONE, loaded: false })).toBe(false);
     expect(friendsDot({ ...LINKED, unseen: 0 })).toBe(false);
     // A request still waiting but already seen in the bell: no dot.
     expect(friendsDot({ ...LINKED, unseen: 0, counts: { ...LINKED.counts, requests: 1 } })).toBe(false);
-    expect(friendsDot({ ...LINKED, me: null, paused: { until: 1 } })).toBe(false);
+    expect(friendsDot({ ...LINKED, me: null })).toBe(false);
     expect(friendsDot(LINKED)).toBe(true);
     expect(newWords(LINKED)).toBe('1 new notification');
     expect(newWords({ ...LINKED, unseen: 4 })).toBe('4 new notifications');
@@ -277,11 +277,6 @@ describe('the pages', () => {
   it('Friends with no handle yet asks for one (Your profile, 23 Dec)', () => {
     setUi({ tab: 'today', settings: true, morePage: 'friends' });
     expect(text(html('FriendsPage'))).toContain('Your profile');
-  });
-  it('Friends while a delete is kept says it is paused until the date', () => {
-    _setSocialForTest({ ...NONE, paused: { until: new Date(`${addD(TODAY, 7)}T10:00:00`).getTime() } });
-    setUi({ tab: 'today', settings: true, morePage: 'friends' });
-    expect(text(html('FriendsPage'))).toMatch(/paused/);
   });
   it('Friends’ search: the box, no note under it (Find people’s page went, 14 Dec)', () => {
     _setSocialForTest(LINKED);

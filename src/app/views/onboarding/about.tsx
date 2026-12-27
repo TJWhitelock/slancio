@@ -75,7 +75,7 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
   useEffect(() => {
     if (!social.loaded) void loadSocial();
   }, []);
-  const me = social.loaded && !social.paused ? social.me : null;
+  const me = social.loaded ? social.me : null;
   // Already on Friends (a second phone): the names as the profile has them.
   useEffect(() => {
     if (!me) return;

@@ -253,16 +253,10 @@ describe('your picture on the You tab at once (the owner, 13 Dec)', () => {
     localStorage.setItem('plantracker:mypic', '/api/social/pic/alex_k?v=4');
     expect(social.myPic()).toBe('/api/social/pic/alex_k?v=4');
   });
-  it('none while Friends is paused, and none kept for the next person on this phone', async () => {
-    const { sync, social } = await signedIn(ALEX, [
-      ok(PIC),
-      ok({ ...PIC, paused: { until: Date.now() + 86_400_000 } }),
-      ok({ user: SAM, docs: {} }),
-    ]);
+  it('none kept for the next person on this phone', async () => {
+    const { sync, social } = await signedIn(ALEX, [ok(PIC), ok({ user: SAM, docs: {} })]);
     await social.loadSocial();
-    await social.loadSocial();
-    expect(social.myPic()).toBeNull();
-    // Alex's picture is kept again, then Sam signs in.
+    // Alex's picture is kept, then Sam signs in.
     localStorage.setItem('plantracker:mypic', '/api/social/pic/alex_k?v=4');
     await sync.pull();
     expect(sync.account).toBe(SAM);

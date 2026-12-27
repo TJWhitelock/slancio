@@ -54,14 +54,13 @@ the app says it can't reach the account yet.
 ## Deleting
 
 Deleting everything erases the documents on the server at once (owner, 21 Dec: it can't be undone), with the person's
-reminders and Friends profile, and the phone stays signed in: its copy goes and it reloads into set-up. Deletes before
-21 Dec kept the data for 7 days to restore; the scheduled run erases anything still kept that way, and any Friends
-profile it hid. Code: `src/worker/gen.ts`.
+reminders and Friends profile, and the phone stays signed in: its copy goes and it reloads into set-up. Code:
+`src/worker/gen.ts`.
 
 Each delete gives the account a new name: the same email with the case of some letters changed. The phone
 keeps the name it was given and sends it with every save. A save with an older name (a phone that hasn't loaded since)
 is refused as "wrong account", so the phone loads again, sees a different name, drops its copy (unsaved changes
-included) and reloads. Apps already on phones do the same with the name, so no version can bring deleted data back.
+included) and reloads. So no phone can bring deleted data back.
 The writes themselves check the count too, so a save can't land just after a delete. A load reads the count before the
 documents, so a delete landing while it reads leaves the phone with the name from before (its saves are
 refused and it loads again), never the old documents under the new name.
@@ -72,10 +71,10 @@ same as before (n = 8 gives 255; an address whose only letters are its two-lette
 loaded exactly that many deletes ago would be taken as up to date. An address with fewer than two letters
 a–z gets no protection: its name never changes. Every address on the open internet has at least the two letters of its
 ending, and an address with characters outside Latin-1 can't be sent in the account header by any app version. This is
-kept as it is on purpose. The production app (0f26c2c) and today's release keep whatever name the server sends and
-compare it exactly, so another mark (a suffix, say) would also tell them apart; but they show the name ("Signed in as
-…"), send it back in the header that the server, the reminder routes included, checks against the email, and cut it at
-254 characters. A mark other than case would show on those phones, need that check to strip it, and could be cut off
+kept as it is on purpose. The app keeps whatever name the server sends and
+compares it exactly, so another mark (a suffix, say) would also tell them apart; but it shows the name ("Signed in as
+…"), sends it back in the header that the server, the reminder routes included, checks against the email, and cuts it at
+254 characters. A mark other than case would show in the app, need that check to strip it, and could be cut off
 on a long address. Case changes none of that.
 
 ## Your weekly card (Social, stage 2)
