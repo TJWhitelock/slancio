@@ -1051,6 +1051,34 @@ const minsOf = (items: readonly { sets: number; n: string }[], o: BuildOpts): nu
     items.reduce((n, e) => n + e.sets, 0),
     o.place === 'home' && o.kit ? items.reduce((n, e) => n + (perSide(e.n) ? e.sets : 0), 0) : 0,
   );
+/**
+ * A session made to fit `length` minutes (Your week, 27 Dec, D7), each step only while it is still too long:
+ * accessories down to 2 sets (from the end), then accessories out down to four exercises (a calf raise the runner
+ * check added last, review of C4), then muscle-building and main lifts down to 2 sets, then an accessory or
+ * muscle-building lift out down to three exercises. A main lift is never taken out.
+ */
+function fitTime(t: Tuned[], length: number, mins: (t: readonly Tuned[]) => number): void {
+  const over = (): boolean => mins(t) > length,
+    lower = (role: Role): boolean => {
+      const e = [...t].reverse().find((x) => x.role === role && x.sets > 2);
+      if (e) e.sets--;
+      return !!e;
+    },
+    cut = (roles: readonly Role[], floor: number): boolean => {
+      if (t.length <= floor) return false;
+      const at = t.map((x) => !!x.role && roles.includes(x.role) && !x.run).lastIndexOf(true),
+        calf = t.map((x) => !!x.run && /^calf/.test(EXERCISES[x.id]?.pattern ?? '')).lastIndexOf(true),
+        i = at >= 0 ? at : calf;
+      if (i < 0) return false;
+      t.splice(i, 1);
+      return true;
+    };
+  while (over() && lower('acc'));
+  while (over() && cut(['acc'], 4));
+  while (over() && lower('hyp'));
+  while (over() && lower('main'));
+  while (over() && cut(['acc', 'hyp'], 3));
+}
 /** The accessories a strength session keeps: the hamstring curl, trunk and rear shoulders. */
 const keepForStrength = (id: string): boolean => {
   const p = EXERCISES[id]?.pattern;
@@ -1169,20 +1197,32 @@ function tuneSets(workouts: Record<string, Workout>, order: string[], perWeek: n
         if (!e) break;
         e.sets--;
       }
+  // Your week (27 Dec, D7): 75 minutes keeps every accessory and lets the main and muscle-building lifts reach their
+  // most sets (4), within the session cap, the level's weekly cap for every muscle, and the time.
+  if (o.length && o.length >= 75 && level !== 'new')
+    for (let guard = 0; guard < 200; guard++) {
+      let done = false;
+      for (const role of ['main', 'hyp'] as const)
+        for (const k of order) {
+          if (done || sessionSets(k) >= SESSION_SET_CAP || minsOf(items(k), o) >= o.length) continue;
+          for (const e of items(k)) {
+            if (done || e.role !== role || e.sets >= band.perExercise) continue;
+            e.sets++;
+            const after = week();
+            if (
+              minsOf(items(k), o) > o.length ||
+              [...worksOf(e.id).primary, ...worksOf(e.id).secondary].some((m) => after[m] > band.cap)
+            )
+              e.sets--;
+            else done = true;
+          }
+        }
+      if (!done) break;
+    }
   for (const k of order) {
     const w = workouts[k];
     if (!w) continue;
-    if (o.length)
-      while (sessionMins(sessionSets(k)) > o.length && w.items.length > 4) {
-        const t = w.items as Tuned[],
-          // Accessories from the end; a calf raise the runner check added goes last (review of C4), the rest it added
-          // stay.
-          at = t.map((x) => x.role === 'acc' && !x.run).lastIndexOf(true),
-          calf = t.map((x) => !!x.run && /^calf/.test(EXERCISES[x.id]?.pattern ?? '')).lastIndexOf(true),
-          cut = at >= 0 ? at : calf;
-        if (cut < 0) break;
-        w.items.splice(cut, 1);
-      }
+    if (o.length) fitTime(w.items as Tuned[], o.length, (t) => minsOf(t, o));
     w.mins = minsOf(w.items, o);
     for (const e of w.items) {
       delete (e as Tuned).role;

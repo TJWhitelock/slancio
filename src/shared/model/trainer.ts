@@ -47,7 +47,7 @@ export type Aim = 'strength' | 'muscle' | 'general' | 'run';
 export interface Answers {
   /** Days a week, 2 to 6. */
   days: number;
-  /** How long a session (Phase K). Kept with the answers; the prebuilt splits set their own length (L4). */
+  /** How long a session: set-up's "Each workout lasts about" (Your week, 27 Dec, D7). */
   length: Length;
   level: Level;
   aim: Aim;
@@ -171,7 +171,7 @@ export function cleanAnswers(raw: unknown): Answers {
     : [];
   return {
     days,
-    length: r.length === 30 || r.length === 60 ? r.length : 45,
+    length: r.length === 30 || r.length === 60 || r.length === 75 ? r.length : 45,
     level: r.level === 'new' || r.level === 'back' || r.level === 'experienced' ? r.level : 'some',
     aim: r.aim === 'strength' || r.aim === 'muscle' || r.aim === 'run' ? r.aim : DEFAULTS.aim,
     ...(storedSport(r.aim, r.sport) ? { sport: storedSport(r.aim, r.sport) } : {}),

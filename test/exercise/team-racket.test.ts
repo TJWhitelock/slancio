@@ -419,10 +419,9 @@ describe('the check, for both sports', () => {
         for (const pl of places)
           for (const level of LEVELS)
             for (const older of [false, true])
-              for (const length of [undefined, 30, 45, 60])
-                all.push(
-                  buildSplit(id, { ...w, ...pl, level, ...(older ? { older } : {}), ...(length ? { length } : {}) }),
-                );
+              // Your week (27 Dec, D7) fits a length on purpose (its own tests, splits.test.ts): built with none here,
+              // and checked equal to the builder before that change when the table was written again.
+              all.push(buildSplit(id, { ...w, ...pl, level, ...(older ? { older } : {}) }));
         out[`${w.aim}${w.sport ? `/${w.sport}` : ''} ${id}`] = createHash('sha256')
           .update(JSON.stringify(all))
           .digest('hex')

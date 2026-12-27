@@ -11,6 +11,7 @@ import { cfg, putPlan } from '../docs.ts';
 import * as G from '../goals.ts';
 import { withHistory } from '../history.ts';
 import { cleanAnswers, type Answers, type SplitId } from '../trainer.ts';
+import type { Length } from '../../../shared/model/library.ts';
 import { chooseSplit } from '../../../shared/model/exerciseplan.ts';
 import { compactIfDue } from './dated.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
@@ -187,7 +188,15 @@ export function dismissKey(key: string, sig: string): Outcome {
  * kept for the coach, and training's goal, ongoing (weeks 0), a block of so many weeks from this week, or as it is
  * (weeks -1). "Your own" uses the split as last saved in its editor.
  */
-export function applySplit(raw: Answers, id: SplitId, weeks: number, t = today(), weekdays?: number[]): Outcome {
+export function applySplit(
+  raw: Answers,
+  id: SplitId,
+  weeks: number,
+  t = today(),
+  weekdays?: number[],
+  /** "Each workout lasts about" from set-up (Your week, D7); the one chosen before when left out. */
+  length?: Length,
+): Outcome {
   // Before the split changes: nothing at all is stored while the goals can't be.
   if (goalsState().readOnly) return refuse(READ_ONLY);
   const a = cleanAnswers(raw);
@@ -204,6 +213,7 @@ export function applySplit(raw: Answers, id: SplitId, weeks: number, t = today()
       equip: a.equip ?? 'mix',
       ...(a.place === 'home' && a.kit ? { kit: a.kit } : {}),
       ...(weekdays ? { weekdays: [...weekdays] } : {}),
+      ...(length ? { length } : {}),
     },
     t,
   );

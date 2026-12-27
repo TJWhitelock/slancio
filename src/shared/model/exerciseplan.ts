@@ -20,7 +20,7 @@ import {
 import { cleanPart, easierGymWeek, type ExercisePlan, loadExercise, type SplitChoice } from './exercise.ts';
 import { type Judge, ledgerExercise, versionOn, withHistory } from './history.ts';
 import { check, cleanOwn, type OwnSplit, toWorkouts } from './ownsplit.ts';
-import type { Equip, HomeKit, Level, Place } from './library.ts';
+import type { Equip, HomeKit, Length, Level, Place } from './library.ts';
 import {
   type Aim,
   type AimSport,
@@ -109,6 +109,8 @@ export interface SplitSpec {
   kit?: readonly HomeKit[];
   /** The weekdays, in session order; the split's usual ones when left out. */
   weekdays?: number[];
+  /** "Each workout lasts about" (Your week, D7); the one chosen before when left out. */
+  length?: Length;
   cadence?: Cadence;
   /** For "own": the split as edited. Without it, "own" starts from the split chosen before (or Full body 3). */
   own?: OwnSplit;
@@ -127,7 +129,8 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
       level = spec.level ?? p.split?.level ?? 'some',
       place = spec.place ?? p.split?.place ?? 'gym',
       equip = spec.equip ?? p.split?.equip,
-      kit = place === 'home' ? (spec.kit ?? (p.split?.place === 'home' ? p.split.kit : undefined)) : undefined;
+      kit = place === 'home' ? (spec.kit ?? (p.split?.place === 'home' ? p.split.kit : undefined)) : undefined,
+      length = spec.length ?? p.split?.length;
     let built: { workouts: Record<string, Workout>; order: string[]; lifts: number; weekdays: number[] };
     if (spec.id === 'own') {
       const own = spec.own ? cleanOwn(spec.own) : (p.own ?? undefined);
@@ -148,6 +151,7 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
           place,
           ...(equip && equip !== 'mix' ? { equip } : {}),
           ...(kit ? { kit } : {}),
+          ...(length ? { length } : {}),
           ...(age != null && age >= OLDER ? { older: true } : {}),
         });
       if (!b) return 'That split is not available.';
@@ -175,6 +179,7 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
       place,
       ...(equip && equip !== 'mix' ? { equip } : {}),
       ...(kit ? { kit: [...kit] } : {}),
+      ...(length ? { length } : {}),
       weekdays: [...weekdays],
       from: same && p.split ? p.split.from : wkStart(today),
       cadence: spec.cadence ?? p.split?.cadence ?? DEFAULT_CADENCE,
@@ -251,6 +256,7 @@ export function legsOfPlan(plan: ExercisePlan | null): boolean[] {
       place: s.place,
       ...(s.equip ? { equip: s.equip } : {}),
       ...(s.kit ? { kit: s.kit } : {}),
+      ...(s.length ? { length: s.length } : {}),
     });
     sessions = b ? b.order.map((k) => b.workouts[k]?.items ?? []) : [];
   }
