@@ -31,7 +31,7 @@ import { holdScreen } from '../../lib/wake.ts';
 import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { placeDay } from '../../lib/planner.ts';
-import { ACT_WORDS, ownTitle, perWeekLabel, plannedTitle, sessionTitle } from '../../views/train/Cardio.tsx';
+import { ACT_WORDS, ownTitle, plannedTitle, sessionTitle } from '../../views/train/Cardio.tsx';
 import { easyLines, extraTitle, hardSteps, keyRunLine, logDist, rowSplit } from '../../lib/cardiowords.ts';
 import { gymPlannedOn } from '../../lib/plan.ts';
 import { ChoiceRows, Input, RadioGrid, RowBtn } from '../ui.tsx';
@@ -1217,26 +1217,28 @@ export function CardioActsSheet(): ReactNode {
   );
 }
 
-/** Sessions a week, fixed ones included (so never fewer than those). */
+/** The one name for the count (Your week, 27 Dec). */
+export const COUNT_NAME = 'Cardio sessions a week';
+/** Cardio sessions a week (Your week, D2: one name, set sessions not counted, so 1 up to the days left): the plan keeps
+ *  the total, these and the set sessions together. */
 export function CardioCountSheet(): ReactNode {
   const p = exercisePlan().plan?.cardio,
-    [n, setN] = useState(p?.perWeek ?? 3);
-  if (!p) return <SheetPage title="Sessions a week">Start a cardio plan first.</SheetPage>;
-  const label = perWeekLabel(p);
+    fixed = p?.fixed.length ?? 0,
+    [n, setN] = useState(Math.max(1, (p?.perWeek ?? 3) - fixed));
+  if (!p) return <SheetPage title={COUNT_NAME}>Start a cardio plan first.</SheetPage>;
+  const most = Math.max(1, 7 - fixed);
   return (
-    <SheetPage title={label} save={{ l: 'Save', on: () => A.saveCardioPlan({ ...p, perWeek: n }, `${label}: ${n}`) }}>
+    <SheetPage
+      title={COUNT_NAME}
+      save={{ l: 'Save', on: () => A.saveCardioPlan({ ...p, perWeek: n + fixed }, `${COUNT_NAME}: ${n}`) }}
+    >
       <RadioGrid
-        label={label}
-        items={[1, 2, 3, 4, 5, 6, 7].map((v) => ({ v, l: String(v), off: v < p.fixed.length }))}
-        value={n}
+        label={COUNT_NAME}
+        items={Array.from({ length: most }, (_, i) => ({ v: i + 1, l: String(i + 1) }))}
+        value={Math.min(n, most)}
         onPick={setN}
       />
-      <small>
-        {p.fixed.length
-          ? `Your ${p.fixed.length} fixed ${p.fixed.length === 1 ? 'session counts' : 'sessions count'} towards these.`
-          : 'Fixed sessions count towards these.'}{' '}
-        With five or more, two can be hard; otherwise one.
-      </small>
+      {fixed ? <small>{`Your ${fixed} set ${fixed === 1 ? 'session comes' : 'sessions come'} on top.`}</small> : null}
     </SheetPage>
   );
 }

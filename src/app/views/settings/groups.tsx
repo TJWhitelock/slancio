@@ -8,8 +8,8 @@ import { fmtDist } from '../../lib/units.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { go } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
-import { fixedText, shownAct } from '../../lib/changes/setup.ts';
-import { RadioGrid, RowBtn } from '../../components/ui.tsx';
+import { shownAct } from '../../lib/changes/setup.ts';
+import { RowBtn } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Group } from './parts.tsx';
 import { planTitle } from '../train/Cardio.tsx';
@@ -82,14 +82,10 @@ function Routes(): ReactNode {
   );
 }
 
-/** Exercise → Cardio and classes: the cardio plan (its page, Phase L4) and a quick sessions a week and activity, the
- *  class, and brisk minutes. */
+/** Exercise → Cardio and classes: the cardio plan (its page, Phase L4), the class, and the saved routes. Cardio
+ *  sessions a week and what you like are Exercise's set-up's (Settings › Exercise › Cardio, Your week 27 Dec). */
 export function Cardio(): ReactNode {
-  const cardio = exerciseOf(cfg()).plan?.cardio,
-    n = cardio?.perWeek ?? 0,
-    act = shownAct(cardio?.acts),
-    // Never fewer than the fixed sessions (as the cardio plan's "Runs a week"); None stops the plan.
-    fixed = cardio?.fixed.length ?? 0;
+  const cardio = exerciseOf(cfg()).plan?.cardio;
   return (
     <>
       <NavBar title="Cardio and classes" />
@@ -100,22 +96,6 @@ export function Cardio(): ReactNode {
         <div className="list group">
           <Go k="cardioplan" title="Cardio plan" value={cardio ? planTitle(cardio) : 'None'} />
         </div>
-        <div className="cardiobox q">
-          <span className="ql" aria-hidden="true">
-            Sessions a week
-          </span>
-          <RadioGrid
-            label="Cardio sessions a week"
-            className="seg tap"
-            items={[0, 1, 2, 3, 4, 5].map((v) => ({ v, l: v ? String(v) : 'None', off: v > 0 && v < fixed }))}
-            value={n > 5 ? null : n}
-            onPick={(v) => A.setCardio(v, act)}
-          />
-          {fixed ? <small>{fixedText(fixed)}</small> : null}
-        </div>
-        {n ? (
-          <RadioGrid label="Activity" className="seg tap" items={ACTS} value={act} onPick={(v) => A.setCardio(n, v)} />
-        ) : null}
       </section>
       <Group id="cd-cls" title="Classes">
         <ClassNameRow />

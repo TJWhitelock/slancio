@@ -221,9 +221,24 @@ export function openArea(area: SetupArea, at: string = FIRST): void {
 export function fineTune(area: SetupArea): void {
   if (!areaOn(area) || needsSetup(area)) return;
   fineFromSettings = true;
+  fineStart = null;
   replaceOk = false;
   openArea(area);
 }
+/** Settings › Exercise (Your week, D8: no Fine-tune for Exercise): each row opens Exercise's pages at its own page,
+ *  from what is saved; Back on that page goes back to Settings, and Save (on any page) saves from there. */
+export function editExercise(at: ExPage): void {
+  if (!areaOn('exercise') || needsSetup('exercise')) return;
+  delete drafts.exercise;
+  delete snaps.exercise;
+  quickKept.delete('exercise');
+  fineFromSettings = true;
+  fineStart = at;
+  replaceOk = false;
+  openArea('exercise', at);
+}
+/** The page a Settings row opened Exercise at: Back there goes back to Settings. */
+let fineStart: string | null = null;
 /** What Fine-tune says before it replaces workouts the person changed. */
 export const REPLACE_TEXT = 'This replaces the changes you made to your workouts.';
 /** "Replace" was chosen for this opening of Fine-tune. */
@@ -259,6 +274,7 @@ export function closeFine(): void {
   if (editing) delete pageAt[editing];
   editing = null;
   fineFromSettings = false;
+  fineStart = null;
   emit();
 }
 /* ---------- pages (onboarding redesign, 20 Dec): where in an area the flow is ---------- */
@@ -357,6 +373,8 @@ export function backOf(
 ): { k: 'page'; key: string } | { k: 'area'; area: SetupArea } | { k: 'close' } | null {
   const ps = pagesOf(area, d),
     i = ps.findIndex((p) => p.key === pageOf(area, d));
+  // Opened from a Settings row: Back on that row's page goes back to Settings.
+  if (fineFromSettings && editing === area && fineStart && ps[i]?.key === fineStart) return { k: 'close' };
   const before = i > 0 ? ps[i - 1] : undefined;
   if (before) return { k: 'page', key: before.key };
   if (fineFromSettings && editing === area) return { k: 'close' };
@@ -449,6 +467,7 @@ export function _resetFlowForTest(): void {
   started = false;
   habitsAsk = false;
   replaceOk = false;
+  fineStart = null;
   quickKept = new Set();
   endQuick();
   drafts = {};
@@ -1235,13 +1254,15 @@ function dropStored(k: SetupArea): void {
   storeDrafts(all as Drafts);
 }
 export const draftOf = <K extends SetupArea>(k: K): NonNullable<Drafts[K]> =>
-  (drafts[k] ??
+  // A draft kept from a save is never the start of setting the area up again (switched off and on, Your week D9).
+  ((needsSetup(k) && quickKept.has(k) ? undefined : drafts[k]) ??
     (!needsSetup(k)
       ? (snaps[k] = savedDraft(k))
       : // Closed part-way through the step: the answers kept on this phone, else a blank step.
         (storedDraft(k) ?? blankDraft(k)))) as NonNullable<Drafts[K]>;
 export function keepDraft<K extends SetupArea>(k: K, d: NonNullable<Drafts[K]>): void {
   drafts = { ...drafts, [k]: d };
+  quickKept.delete(k);
   // Only an area still to set up: one already saved opens with what was saved.
   if (needsSetup(k)) storeDrafts({ ...storedDrafts(), [k]: d });
 }
@@ -1842,6 +1863,37 @@ export function fillCardio(f: ExDraft, t = todayNow()): CardioPlan {
   };
   if (acts.includes('run') && f.cardioRun) c = setRunAnswer(c, f.cardioRun, f.cardioRunFor, t);
   return c;
+}
+/** A ready-made split's days when it is picked on Change programme (Your week, 27 Dec: its days come from the days
+ *  you could train, by set-up's rules, and change on Your week): the days it has now when it keeps as many, else
+ *  placed in the days you could train; undefined to leave them to the split (none kept, or too few days). */
+export function daysForSplit(id: SplitKey | 'own', n: number): number[] | undefined {
+  const c = cfg(),
+    now = exerciseOf(c).plan?.split,
+    avail = c.settings.trainDays;
+  if (id === 'own' || (now?.id === id && now.weekdays.length === n)) return undefined;
+  if (!avail || avail.length < n) return undefined;
+  const tr = cleanAnswers(c.trainer ?? {}),
+    legs = splitLegs(
+      id,
+      {
+        aim: tr.aim,
+        ...(tr.sport ? { sport: tr.sport } : {}),
+        level: liftLevel(tr.level, ageNow()),
+        place: tr.place,
+        ...(tr.equip ? { equip: tr.equip } : {}),
+        ...(now?.length ? { length: now.length } : {}),
+      },
+      n,
+    ),
+    cardio = exerciseOf(c).plan?.cardio,
+    keys = planKeyDays({
+      fixed: cardio?.fixed ?? [],
+      extra: cardio?.extra ?? [],
+      ...(cardio?.goal ? { goal: cardio.goal } : {}),
+    }),
+    days = placeInDays(legs, avail, SPLITS[id].weekdays, keys, cardio?.noHardBeforeLegs ?? true);
+  return days.length === n ? days : undefined;
 }
 /** Exercise's pages (Your week, Option A). */
 export type ExPage = 'ex-plan' | 'ex-training' | 'ex-lift-week' | 'ex-cardio' | 'ex-sets' | 'ex-preview';

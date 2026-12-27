@@ -103,11 +103,6 @@ function sessionsWord(p: CardioPlan, n: number): string {
     w = acts.length === 1 && one ? ACT_WORDS[one] : null;
   return w ? (n === 1 ? w.one : w.many) : n === 1 ? 'session' : 'sessions';
 }
-/** "Runs a week" (the set-up row's name). */
-export const perWeekLabel = (p: CardioPlan): string => {
-  const w = sessionsWord(p, 2);
-  return `${w.charAt(0).toUpperCase()}${w.slice(1)} a week`;
-};
 /** A session's name with its distance when it has one: "10 km long run", "Intervals", "Spin class". */
 export function sessionTitle(s: Pick<CardioSession, 'act' | 'type' | 'cls' | 'km'>): string {
   const n = sessionName(s);
@@ -894,14 +889,14 @@ export function CardioPlanPage(): ReactNode {
             onClick={() => openSheet({ k: 'cardioActs' })}
           />
           <RowBtn
-            title={perWeekLabel(p)}
-            value={String(p.perWeek)}
+            title="Cardio sessions a week"
+            value={String(Math.max(1, p.perWeek - p.fixed.length))}
             chevron
             haspopup
             onClick={() => openSheet({ k: 'cardioCount' })}
           />
           <RowBtn
-            title="Fixed sessions"
+            title="Set sessions"
             value={<span className="clip">{fixedText(p)}</span>}
             chevron
             opener="page-cardiofixed"

@@ -544,3 +544,43 @@ describe('the longer session with Run on the run/walk start', () => {
     expect(F.fillCardio(F.fillExercise({ ...d, cardioMins: 30, avail: ALL }), '2026-12-28').noLong).toBe(true);
   });
 });
+
+/* ---------- Settings and the tab (build step 8) ---------- */
+describe('Settings › Exercise opens the same pages (D8) and Exercise switched on later runs them on the tab (D9)', () => {
+  it('a row opens its page from what is saved; Back there goes back to Settings; Save saves', async () => {
+    await firstRun();
+    expect(F.saveArea('exercise', both())).toBeNull();
+    F.finishFlow();
+    F.editExercise('ex-cardio');
+    expect(F.flowView()).toBe('exercise');
+    const d = F.draftOf('exercise');
+    expect(F.pageOf('exercise', d)).toBe('ex-cardio');
+    expect(F.backOf('exercise', d)).toEqual({ k: 'close' });
+    expect(F.fineFrom()).toBe('settings');
+    // Next goes on to Set sessions; Back from there is Cardio, not Settings.
+    expect(F.nextFrom('exercise', { ...d, cardioMins: 45 })).toBeNull();
+    expect(F.pageOf('exercise', { ...d, cardioMins: 45 })).toBe('ex-sets');
+    expect(F.backOf('exercise', { ...d, cardioMins: 45 })).toEqual({ k: 'page', key: 'ex-cardio' });
+    expect(F.saveAndSee('exercise', { ...d, cardioMins: 45 })).toBeNull();
+    expect(exerciseOf(cfg()).plan?.cardio?.easyMins).toBe(45);
+    expect(F.flowView()).toBeNull();
+  });
+  it('switched on later: the pages start blank on the tab and saving sets Exercise up, steps left as they were', async () => {
+    const { setArea } = await import('../../src/app/lib/actions.ts');
+    const { needsSetup } = await import('../../src/app/lib/areas.ts');
+    await firstRun();
+    expect(F.saveArea('exercise', both())).toBeNull();
+    F.finishFlow();
+    setArea('exercise', false);
+    setArea('exercise', true);
+    expect(needsSetup('exercise')).toBe(true);
+    expect(F.flowView()).toBeNull();
+    const steps = cfg().settings.steps;
+    const d = F.draftOf('exercise');
+    expect([d.gym ?? null, d.cardio ?? null]).toEqual([null, null]);
+    expect(pagesOf('exercise', d)[0]?.key).toBe('ex-plan');
+    expect(F.saveArea('exercise', cyclist({ avail: [2, 4], cardioPer: 2 }))).toBeNull();
+    expect(needsSetup('exercise')).toBe(false);
+    expect(cfg().settings.steps).toBe(steps);
+  });
+});

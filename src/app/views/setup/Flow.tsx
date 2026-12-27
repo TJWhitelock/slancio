@@ -26,8 +26,9 @@ import { lookMonday, weekRows } from '../../lib/lastlook.ts';
 /** The slim first run's Nutrition pages (QuickSteps.tsx). */
 const QUICK = new Set(['food-what', 'food-targets']);
 /** One page of an area (lib/pages.ts): its question, what is missing, Next (none on a one-question page not answered
- *  yet: a tap moves on), and "Don't plan {area}" on its first page. */
-function AreaStep({ area }: { area: SetupArea }): ReactNode {
+ *  yet: a tap moves on), and "Don't plan {area}" on its first page. `tab`: Exercise switched on later, set up in place
+ *  on its tab with the same pages (Your week, D9): no area before it and no "Don't plan". */
+export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean }): ReactNode {
   const [d, setD] = useState(() => F.draftOf(area)),
     [said, setSaid] = useState<Gap | null>(null),
     [tries, setTries] = useState(0),
@@ -60,7 +61,7 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
       page={key}
       q={page ? qOf(page, d, x) : undefined}
       back={
-        !to
+        !to || (tab && to.k === 'area')
           ? null
           : to.k === 'page'
             ? { label: 'Back', go: () => F.goPage(area, to.key) }
@@ -94,7 +95,7 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
               Replace
             </button>
           </div>
-        ) : F.canDrop() && at === 0 && !F.fineFrom() ? (
+        ) : !tab && F.canDrop() && at === 0 && !F.fineFrom() ? (
           <button type="button" className="btn text sm self-center" onClick={() => F.dropArea(area)}>
             {/* Fable's review S10 (mockup 1, "Gym or cardio"): it says the area can come back. */}
             Don’t plan {NAME[area]}. You can add it later in Settings.

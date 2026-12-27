@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { cfg } from '../../lib/docs.ts';
 import { answers } from '../../lib/coaching.ts';
 import { go, openSheet } from '../../lib/ui.ts';
-import { RadioGrid, RowBtn } from '../../components/ui.tsx';
+import { RowBtn } from '../../components/ui.tsx';
 import { Choices } from './parts.tsx';
 import { SplitFacts } from '../setup/SplitPicker.tsx';
 import { type HomeKit, kitText, type Level, OLD_HOME_KIT, type Place } from '../../../shared/model/library.ts';
@@ -82,26 +82,17 @@ function Q({ label, children }: { label: string; children: ReactNode }): ReactNo
   );
 }
 
-/** The five questions: days, experience, aim, gym or home, and things to avoid. (Phase K asked how long a session too;
- *  since Phase L4 the prebuilt splits set their own length, so the card says it instead.) */
+/** The questions: lifting so far, main aim, gym or home, and things to avoid. Weight training sessions a week are
+ *  Exercise's set-up's (Your week, 27 Dec), so Change programme reads them rather than asking again. */
 export function TrainerQuestions({ a, set }: { a: Answers; set: (a: Answers) => void }): ReactNode {
   const put = (p: Partial<Answers>): void => set(cleanAnswers({ ...a, ...p }));
   return (
     <>
-      <Q label="Days a week you can train">
-        <RadioGrid
-          label="Days a week you can train"
-          className="seg tap"
-          items={[1, 2, 3, 4, 5, 6].map((v) => ({ v, l: String(v) }))}
-          value={a.days}
-          onPick={(days) => put({ days })}
-        />
+      <Q label="Lifting so far">
+        <Choices label="Lifting so far" items={LEVELS} value={a.level} onPick={(level) => put({ level })} />
       </Q>
-      <Q label="Your experience">
-        <Choices label="Your experience" items={LEVELS} value={a.level} onPick={(level) => put({ level })} />
-      </Q>
-      <Q label="What you want from training">
-        <Choices label="What you want from training" items={AIMS} value={a.aim} onPick={(aim) => put({ aim })} />
+      <Q label="Main aim">
+        <Choices label="Main aim" items={AIMS} value={a.aim} onPick={(aim) => put({ aim })} />
       </Q>
       {/* "Help with a sport" (21 Dec, mockup 2): which sport, only under that aim; none stored is Running. A change
           builds the split again only when one is chosen below, as a change of aim does. */}
