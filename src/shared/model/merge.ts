@@ -88,8 +88,6 @@ export function mergePlan(mine: Cfg, theirs: Cfg, today: string): Cfg {
   // history for the days gone by), except that an older copy from before it was chosen takes the other device's
   // (once stored it is never removed, so none here means this phone never had one), and another version on the other
   // device is kept as it is: this version can't read it, and must never overwrite it.
-  // Versions 1 and 2 are both this app's (16 Dec: 2 is a plan with a split added later), so only a version this app
-  // can't read counts as another one (review: `v !== 1` let every version-2 plan overwrite this phone's).
   const et = cleanExercise(theirs.exercise);
   if (et && (next.exercise === undefined || !isPlan(et))) next.exercise = JSON.parse(JSON.stringify(theirs.exercise));
   // Phase L5: an older copy from before the study plans were stored takes the other device's plans (with the single

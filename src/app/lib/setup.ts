@@ -8,7 +8,7 @@ import { defaultCfg } from '../../shared/model/defaults.ts';
 import { defaultGoals, saveGoals, setDated, type Goals } from '../../shared/model/goals.ts';
 import { buildSplit } from '../../shared/model/splits.ts';
 import { DEFAULT_CADENCE } from '../../shared/model/cadence.ts';
-import { planVersion, type SplitChoice } from '../../shared/model/exercise.ts';
+import type { SplitChoice } from '../../shared/model/exercise.ts';
 import { cleanAnswers, type Answers, type SplitId } from '../../shared/model/trainer.ts';
 import { cleanCfg, cleanName, SETUP_AREAS } from '../../shared/model/validate.ts';
 import type { Block, CalcAnswers, Cfg, Kind, SetupArea, Track } from '../../shared/model/types.ts';
@@ -271,8 +271,7 @@ export function buildPlan(a: SetupAnswers): Cfg {
       from: wkStart(today()),
       cadence: DEFAULT_CADENCE,
     };
-    // Version 2 for Full body 1, as exerciseplan.ts saves (an older app keeps it read-only).
-    c.exercise = { v: planVersion({ split }), split };
+    c.exercise = { v: 1, split };
   }
   if (a.trainer) c.trainer = cleanAnswers(a.trainer);
   if (a.clean) {

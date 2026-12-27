@@ -24,15 +24,11 @@ const base = (): Cfg => {
 };
 
 describe('Extra glute work removed (18 Dec)', () => {
-  it('a stored plan with it reads without it, as version 1 for a split every app knows', () => {
+  it('a stored plan with it reads without it', () => {
     const split = { id: 'fb3', aim: 'general', level: 'some', place: 'gym', weekdays: [1, 3, 5], from: MON };
-    const read = cleanExercise({ v: 2, split: { ...split, glutes: true } }) as { v: number; split: object };
+    const read = cleanExercise({ v: 1, split: { ...split, glutes: true } }) as { v: number; split: object };
     expect(read.v).toBe(1);
     expect('glutes' in read.split).toBe(false);
-    // A split added later is still version 2.
-    expect(cleanExercise({ v: 2, split: { ...split, id: 'fb1', weekdays: [3], glutes: true } })).toMatchObject({
-      v: 2,
-    });
   });
   it('answers saved with it read without it', () => {
     expect('glutes' in cleanAnswers({ days: 3, glutes: true })).toBe(false);
@@ -51,27 +47,23 @@ describe('Extra glute work removed (18 Dec)', () => {
 });
 
 describe('splits review r1 (16 Dec)', () => {
-  it('a version-2 plan on the other device is merged like any other, never taking over this phone’s', () => {
+  it('the other device’s plan is merged like any other, never taking over this phone’s', () => {
     const mine = ok(chooseSplit(base(), { id: 'ulfb3' }, D(7))),
       theirs = ok(chooseSplit(base(), { id: 'fb1' }, D(7)));
-    expect(mine.exercise).toMatchObject({ v: 2 });
-    expect(theirs.exercise).toMatchObject({ v: 2 });
-    // This phone's plan stands from today, whichever side holds version 2.
-    expect(mergePlan(mine, theirs, D(9)).exercise).toMatchObject({ v: 2, split: { id: 'ulfb3' } });
-    const old = ok(chooseSplit(base(), { id: 'ppl3' }, D(7)));
-    expect(mergePlan(old, theirs, D(9)).exercise).toMatchObject({ v: 1, split: { id: 'ppl3' } });
+    expect(mine.exercise).toMatchObject({ v: 1 });
+    expect(theirs.exercise).toMatchObject({ v: 1 });
+    // This phone's plan stands from today.
+    expect(mergePlan(mine, theirs, D(9)).exercise).toMatchObject({ v: 1, split: { id: 'ulfb3' } });
     // A version this app can't read still comes over untouched.
     const newer = base();
     (newer as { exercise?: unknown }).exercise = { v: 3, x: 1 };
     expect(mergePlan(mine, newer, D(9)).exercise).toEqual({ v: 3, x: 1 });
   });
-  it('Your own built from a split added later is version 2, so an older app can’t turn its base into Full body 3', () => {
-    for (const b of ['fb1', 'ulfb3'] as const) {
+  it('Your own is version 1 whatever split it was built from', () => {
+    for (const b of ['fb1', 'ulfb3', 'fb3'] as const) {
       const c = ok(chooseSplit(base(), { id: 'own', own: fromSplit(b) }, D(7)));
-      expect(c.exercise, b).toMatchObject({ v: 2, own: { base: b } });
-      expect(cleanExercise(c.exercise), b).toMatchObject({ v: 2, own: { base: b } });
+      expect(c.exercise, b).toMatchObject({ v: 1, own: { base: b } });
+      expect(cleanExercise(c.exercise), b).toMatchObject({ v: 1, own: { base: b } });
     }
-    const fb3 = ok(chooseSplit(base(), { id: 'own', own: fromSplit('fb3') }, D(7)));
-    expect(fb3.exercise).toMatchObject({ v: 1 });
   });
 });

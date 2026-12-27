@@ -1,9 +1,8 @@
-// Full body 1 (16 Dec, research §1.8 and H): one real full-body session for one workout a week, saved as exercise-plan
-// version 2 so an older app keeps it read-only rather than dropping a split it doesn't know (Fable's review).
+// Full body 1 (16 Dec, research §1.8 and H): one real full-body session for one workout a week.
 import { describe, expect, it } from 'vitest';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
-import { cleanExercise, loadExercise, planVersion } from '../../src/shared/model/exercise.ts';
+import { cleanExercise, loadExercise } from '../../src/shared/model/exercise.ts';
 import { chooseSplit, exerciseOn } from '../../src/shared/model/exerciseplan.ts';
 import { buildSplit, splitsForDays, splitSets } from '../../src/shared/model/splits.ts';
 import { recommend } from '../../src/shared/model/trainer.ts';
@@ -40,16 +39,16 @@ describe('Full body 1', () => {
     const fresh = splitSets('fb1', { level: 'new' });
     expect(Math.max(...Object.values(fresh))).toBeLessThanOrEqual(10);
   });
-  it('is saved as version 2, and back to version 1 for a split an older app knows; past days keep theirs', () => {
+  it('is saved as version 1, as every plan is; past days keep theirs', () => {
     const one = ok(chooseSplit(base(), { id: 'fb1' }, D(7)));
-    expect((one.exercise as { v: number }).v).toBe(2);
+    expect((one.exercise as { v: number }).v).toBe(1);
     expect(loadExercise(one.exercise)).toMatchObject({ readOnly: false, plan: { split: { id: 'fb1' } } });
     const three = ok(chooseSplit(one, { id: 'fb3' }, D(14)));
     expect((three.exercise as { v: number }).v).toBe(1);
     expect(exerciseOn(three, D(8))?.split?.id).toBe('fb1');
     expect(exerciseOn(three, D(15))?.split?.id).toBe('fb3');
-    expect(planVersion({})).toBe(1);
-    // Version 3 is still another app's: kept as it is.
-    expect(cleanExercise({ v: 3, x: 1 })).toEqual({ v: 3, x: 1 });
+    // Any other version is another app's: kept as it is, read-only.
+    expect(cleanExercise({ v: 2, x: 1 })).toEqual({ v: 2, x: 1 });
+    expect(loadExercise({ v: 2, x: 1 })).toEqual({ plan: null, readOnly: true });
   });
 });

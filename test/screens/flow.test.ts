@@ -136,7 +136,7 @@ describe('Exercise', () => {
     expect(cfg().settings.show.steps).toBe(false);
     expect(F.flowAt()).toBe('diet');
   });
-  it('Full body 1 from set-up is saved as plan version 2', () => {
+  it('Full body 1 from set-up is saved as plan version 1', () => {
     const d = {
       ...F.exDraft(),
       gym: true,
@@ -150,7 +150,7 @@ describe('Exercise', () => {
     d.split = F.suggested(d);
     expect(d.split).toBe('fb1');
     expect(F.saveArea('exercise', d)).toBeNull();
-    expect(cfg().exercise).toMatchObject({ v: 2, split: { id: 'fb1' } });
+    expect(cfg().exercise).toMatchObject({ v: 1, split: { id: 'fb1' } });
   });
   it('opened again from the last look, it leaves the steps Habits set', () => {
     const d = {
