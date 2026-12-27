@@ -326,8 +326,8 @@ export interface Cfg {
   retired: Record<string, { n: string; u?: 'sec' }>;
   /** Weeks planned as busy (their Mondays): a workout fewer and half the study target. */
   busy: string[];
-  /** Phase K: each area's goal, ongoing or dated (goals.ts Goals, cleaned by cleanGoals). Absent on plans from before
-   *  Phase K until they are moved over once (fromLegacy). Another version is kept as it is and never saved over. */
+  /** Phase K: each area's goal, ongoing or dated (goals.ts Goals, cleaned by cleanGoals). Set-up stores them; absent,
+   *  every area reads as ongoing. Another version is kept as it is and never saved over. */
   goals?: unknown;
   /** Phase K: the coach's store (coach.ts CoachStore): dismissed cards, accepted weights and lighter weeks. */
   coach?: unknown;
