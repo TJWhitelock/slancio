@@ -9,7 +9,7 @@ import * as A from '../../src/app/lib/actions.ts';
 import { STUDY_TIPS } from '../../src/app/lib/studytips.ts';
 import { hashOf, hashTitle, PAGES, parseHash, setUi, TAB_PAGES } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
-import { type StudyPlan, withStudyPlans } from '../../src/shared/model/studyplans.ts';
+import { EXTRA_TIMES, type StudyPlan, withStudyPlans } from '../../src/shared/model/studyplans.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 type Screen = FunctionComponent<Record<string, unknown>>;
@@ -72,11 +72,29 @@ describe('the content (the approved mockup)', () => {
     ]);
     for (const s of STUDY_TIPS) for (const t of s.tips) expect(t.b.length, t.t).toBeGreaterThan(0);
   });
-  it('the read-aloud paths are the phones’ own settings, and say the name can vary', () => {
+  it('the read-aloud paths are the phones’ own settings (iOS 26 on and older), turned on once', () => {
     const b = STUDY_TIPS[1]?.tips[1]?.b ?? '';
-    expect(b).toContain('iPhone: Settings › Accessibility › Spoken Content › Speak Selection');
-    expect(b).toContain('Android: Settings › Accessibility › Select to Speak');
-    expect(b).toContain('the name can vary');
+    expect(b).toContain('It needs turning on once.');
+    expect(b).toContain(
+      'iPhone: Settings › Accessibility › Read & Speak (Spoken Content on older iPhones), then turn on Speak Selection.',
+    );
+    expect(b).toContain('Android: Settings › Accessibility › Select to Speak, then turn it on (the name can vary).');
+  });
+  it('Plan extra time says where it is set, with the choices the exam sheet has', () => {
+    const b = STUDY_TIPS[1]?.tips[0]?.b ?? '';
+    expect(b).toBe(
+      'If reading or writing takes you longer, add time to your plan. On an exam, add the hours you need, then pick +25%, +50% or +100%.',
+    );
+    expect(b).toContain(
+      `pick ${EXTRA_TIMES.slice(0, -1)
+        .map((v) => `+${v}%`)
+        .join(', ')} or +${EXTRA_TIMES.at(-1)}%.`,
+    );
+  });
+  it('re-reading is the costly method when reading takes longer, as the reference says (not for everyone)', () => {
+    expect(STUDY_TIPS[1]?.tips[3]?.b).toBe(
+      'When reading takes you longer, re-reading costs the most time. Spellings, names and lists may need more goes, so begin spaced reviews sooner.',
+    );
   });
   it('the timer is optional, and fonts and overlays carry no claim', () => {
     expect(STUDY_TIPS[0]?.tips[2]?.b).toContain('The study timer is there if you want it.');
@@ -113,12 +131,30 @@ describe('the words', () => {
     const rest = t.replace(HEADING, '');
     for (const [what, re] of NEVER) expect(rest, what).not.toMatch(re);
   });
-  it('the check itself catches each kind', () => {
-    for (const bad of ['You should re-read', 'Dyslexia makes this slow', 'A gift for ideas', 'Proven to help!'])
-      expect(
-        NEVER.some(([, re]) => re.test(bad)),
-        bad,
-      ).toBe(true);
+  it('every word the content file holds keeps the rules too, not only what one render shows', () => {
+    for (const s of STUDY_TIPS)
+      for (const w of [s.heading, ...s.tips.flatMap((t) => [t.t, t.b, t.link ?? ''])]) {
+        const rest = w === HEADING ? '' : w;
+        for (const [what, re] of NEVER) expect(rest, `${what}: "${w}"`).not.toMatch(re);
+      }
+  });
+  it('the check itself catches each kind, each on its own', () => {
+    const CAUGHT: Record<string, string[]> = {
+      'study banned words': ['You should re-read', 'Catch up at the weekend', 'Only 20 minutes', 'A slower reader'],
+      'praise or "!"': ['Nice!', 'Well done', 'Amazing work'],
+      'gifts or what is lacking': ['A gift for ideas', 'If you lack focus', 'Poor spelling', 'You can’t spell'],
+      'health claims': ['Proven to work', 'Improves reading', 'A safer way', 'Treats the cause'],
+      'condition names': ['Made for dyslexic readers', 'ADHD and study', 'A learning difficulty', 'Your condition'],
+      'US spelling': ['Colored overlays', 'Organize your notes', 'Your favorite font'],
+    };
+    for (const [what, re] of NEVER) {
+      const samples = CAUGHT[what] ?? [];
+      expect(samples.length, what).toBeGreaterThan(0);
+      for (const bad of samples) expect(bad, what).toMatch(re);
+    }
+    // And the page's own words pass: "coloured", "re-reading", "Optional".
+    for (const ok of ['Special fonts and coloured overlays', 'Re-reading', 'Optional.'])
+      for (const [what, re] of NEVER) expect(ok, what).not.toMatch(re);
   });
 });
 

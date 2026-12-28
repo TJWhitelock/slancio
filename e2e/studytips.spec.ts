@@ -1,22 +1,42 @@
 // Study tips (batch I, 28 Dec), on a touch phone in dark: the row at the end of the Study tab opens the page; the page
 // is the title and two headings, every target 44 px; Back returns to the row; "Plan with extra time" opens the exam
-// sheet where that is set; at 320 px with the largest type and 200% text nothing runs off the screen. Each test has its
-// own made-up person and a pinned clock. Made-up data only.
+// sheet with Hours needed focused (with no plan, it says to add one first), in each state; at 320 px with the largest
+// type and 200% text nothing runs off the screen. Each test has its own made-up person and a pinned clock. Made-up
+// data only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { iso } from '../src/shared/model/dates.ts';
+import { addD, iso } from '../src/shared/model/dates.ts';
+import { type StudyPlan, withStudyPlans } from '../src/shared/model/studyplans.ts';
 import { fixtureLogs, seed, who } from './fixture.ts';
 import { toTab } from './shell.ts';
 
 /** Tuesday 15 Dec 2026, 12:00. */
 const AT = new Date(2026, 11, 15, 12, 0);
 
-/** The month of logs (a study plan with an exam, two subjects), in dark. */
-function docs(): string {
-  const o = JSON.parse(fixtureLogs(iso(AT))) as { docs: { cfg: { data: { settings: Record<string, unknown> } } } };
+type Settings = Parameters<typeof withStudyPlans>[0] & Record<string, unknown>;
+/** The month of logs (a study plan with an exam, two subjects), in dark; `plans` changes its study plans. */
+function docs(plans?: (s: Settings) => Settings): string {
+  const o = JSON.parse(fixtureLogs(iso(AT))) as { docs: { cfg: { data: { settings: Settings } } } };
   o.docs.cfg.data.settings.look = 'night';
+  if (plans) o.docs.cfg.data.settings = plans(o.docs.cfg.data.settings);
   return JSON.stringify(o);
 }
-async function open(browser: Browser, baseURL: string, user: string, w = 390): Promise<Page> {
+/** A made-up weekly plan, with or without an exam in 60 days. */
+const plan = (exam: boolean): StudyPlan => ({
+  id: 'p1',
+  name: 'Practice Exam',
+  shade: 0,
+  target: 'weekly',
+  week: 300,
+  days: [0, 0, 0, 0, 0, 0, 0],
+  exams: exam ? [{ id: 'ea', name: 'Part A', date: addD(iso(AT), 60) }] : [],
+});
+async function open(
+  browser: Browser,
+  baseURL: string,
+  user: string,
+  w = 390,
+  plans?: (s: Settings) => Settings,
+): Promise<Page> {
   const ctx = await browser.newContext({
     viewport: { width: w, height: 844 },
     hasTouch: true,
@@ -26,7 +46,7 @@ async function open(browser: Browser, baseURL: string, user: string, w = 390): P
   await ctx.addCookies([{ name: 'testuser', value: who(user), url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.install({ time: AT });
-  await seed(page, docs());
+  await seed(page, docs(plans));
   await page.goto('/');
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
@@ -81,28 +101,104 @@ test('the row at the end of Study opens the page: a title, two headings, 44 px t
   await page.context().close();
 });
 
-test('"Plan with extra time" opens the exam sheet, where extra time is set', async ({ browser, baseURL }) => {
-  if (!baseURL) throw new Error('no baseURL');
-  const page = await open(browser, baseURL, 'tipsextra@example.com');
+/** Opens Study tips and taps "Plan with extra time": the exam sheet (or what it needs first), as a sheet. */
+async function tapExtra(
+  page: Page,
+): Promise<{ link: ReturnType<Page['locator']>; sheet: ReturnType<Page['locator']> }> {
   await page.evaluate(() => {
     location.hash = '#study/tips';
   });
+  // The tip says where the setting is, so nobody has to find it.
+  await expect(app(page)).toContainText('On an exam, add the hours you need, then pick +25%, +50% or +100%.');
   const link = app(page).getByRole('button', { name: 'Plan with extra time' });
   await link.scrollIntoViewIfNeeded();
   expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   await link.tap();
-  const sheet = page.locator('#sheet');
-  await expect(sheet.getByRole('heading', { name: 'Exam', exact: true })).toBeVisible();
-  // The exam that matters today: the plan's one exam, its name and date kept.
-  await expect(sheet.getByLabel('Hours needed')).toBeVisible();
+  return { link, sheet: page.locator('#sheet') };
+}
+
+test('"Plan with extra time" with no study plan: the sheet says to add a plan first', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'tipsnoplan@example.com', 390, (s) => withStudyPlans(s, [], iso(AT)));
+  const { link, sheet } = await tapExtra(page);
+  await expect(sheet).toContainText('Add a study plan first');
+  await expect(sheet.getByRole('button', { name: 'Add a study plan' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Done', exact: true }).tap();
+  await expect(sheet).toHaveCount(0);
+  await expect(link).toBeFocused();
+  await page.context().close();
+});
+
+test('"Plan with extra time" with a plan and no exam: Add an exam, with Hours needed focused', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'tipsnoexam@example.com', 390, (s) =>
+    withStudyPlans(s, [plan(false)], iso(AT)),
+  );
+  const { link, sheet } = await tapExtra(page);
+  await expect(sheet.getByRole('heading', { name: 'Add an exam', exact: true })).toBeVisible();
+  await expect(sheet.getByLabel('Hours needed')).toBeFocused();
+  // The choices come once the hours are in, as the tip says.
+  await expect(sheet.getByRole('radiogroup', { name: 'Plan with extra time' })).toHaveCount(0);
   await sheet.getByLabel('Hours needed').fill('30');
+  await expect(sheet.getByRole('radiogroup', { name: 'Plan with extra time' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Cancel', exact: true }).tap();
+  await expect(sheet).toHaveCount(0);
+  await expect(link).toBeFocused();
+  await page.context().close();
+});
+
+test('"Plan with extra time" with an exam and no hours: that exam, with Hours needed focused', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'tipsextra@example.com', 390, (s) =>
+    withStudyPlans(s, [plan(true)], iso(AT)),
+  );
+  const { link, sheet } = await tapExtra(page);
+  await expect(sheet.getByRole('heading', { name: 'Exam', exact: true })).toBeVisible();
+  await expect(sheet.getByLabel('Exam name')).toHaveValue('Part A');
+  const hours = sheet.getByLabel('Hours needed');
+  await expect(hours).toBeFocused();
+  await expect(hours).toHaveValue('');
+  await expect(sheet.getByRole('radiogroup', { name: 'Plan with extra time' })).toHaveCount(0);
+  await hours.fill('30');
   const extra = sheet.getByRole('radiogroup', { name: 'Plan with extra time' });
   await extra.getByRole('radio', { name: '+25%' }).tap();
   await expect(extra.getByRole('radio', { name: '+25%' })).toHaveAttribute('aria-checked', 'true');
   await sheet.getByRole('button', { name: 'Cancel', exact: true }).tap();
   await expect(sheet).toHaveCount(0);
-  // Back on the tips page.
   await expect(app(page).getByRole('heading', { level: 1 })).toHaveText('Study tips');
+  await expect(link).toBeFocused();
+  await page.context().close();
+});
+
+test('"Plan with extra time" with an exam and its hours: the extra-time choices are there at once', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'tipshours@example.com', 390, (s) => ({
+    ...withStudyPlans(s, [plan(true)], iso(AT)),
+    examPace: { p1: { ea: { h: 30 } } },
+  }));
+  const { sheet } = await tapExtra(page);
+  await expect(sheet.getByRole('heading', { name: 'Exam', exact: true })).toBeVisible();
+  await expect(sheet.getByLabel('Hours needed')).toBeFocused();
+  await expect(sheet.getByLabel('Hours needed')).toHaveValue('30');
+  const extra = sheet.getByRole('radiogroup', { name: 'Plan with extra time' });
+  await expect(extra.getByRole('radio', { name: 'None' })).toHaveAttribute('aria-checked', 'true');
+  await extra.getByRole('radio', { name: '+50%' }).tap();
+  await sheet.getByRole('button', { name: 'Save', exact: true }).tap();
+  await expect(sheet).toHaveCount(0);
+  // Saved on the exam: opened again from here, +50% is chosen.
+  await app(page).getByRole('button', { name: 'Plan with extra time' }).tap();
+  await expect(
+    sheet.getByRole('radiogroup', { name: 'Plan with extra time' }).getByRole('radio', { name: '+50%' }),
+  ).toHaveAttribute('aria-checked', 'true');
   await page.context().close();
 });
 

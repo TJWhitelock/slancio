@@ -78,7 +78,14 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
     case 'studyPlan':
       return <StudyPlanSheet id={sh.id} />;
     case 'studyExam':
-      return <StudyExamSheet plan={sh.plan} id={sh.id} {...(sh.date ? { date: true } : {})} />;
+      return (
+        <StudyExamSheet
+          plan={sh.plan}
+          id={sh.id}
+          {...(sh.date ? { date: true } : {})}
+          {...(sh.hours ? { hours: true } : {})}
+        />
+      );
     case 'studyMenu':
       return <StudyMenuSheet />;
     case 'paper':

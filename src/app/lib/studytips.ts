@@ -7,7 +7,7 @@
 export interface StudyTip {
   t: string;
   b: string;
-  /** The words of a link to the exam sheet, where "Plan with extra time" is set. */
+  /** The words of a link to the exam sheet, where "Plan with extra time" is set (once Hours needed has a number). */
   link?: string;
 }
 export interface StudyTipSection {
@@ -32,17 +32,18 @@ export const STUDY_TIPS: readonly StudyTipSection[] = [
     tips: [
       {
         t: 'Plan extra time',
-        b: 'If reading and writing take you longer, add time to your plan.',
+        b: 'If reading or writing takes you longer, add time to your plan. On an exam, add the hours you need, then pick +25%, +50% or +100%.',
         link: 'Plan with extra time',
       },
       {
         t: 'Use your phone’s read-aloud',
-        b: 'Have notes and long text read to you. iPhone: Settings › Accessibility › Spoken Content › Speak Selection. Android: Settings › Accessibility › Select to Speak (the name can vary).',
+        // iOS 26 renamed Spoken Content to Read & Speak (Apple, AbilityNet's iOS 26 guide; checked 28 Dec).
+        b: 'Have notes and long text read to you. It needs turning on once. iPhone: Settings › Accessibility › Read & Speak (Spoken Content on older iPhones), then turn on Speak Selection. Android: Settings › Accessibility › Select to Speak, then turn it on (the name can vary).',
       },
       { t: 'Keep notes short and structured', b: 'Headings, one idea per line, key point first.' },
       {
         t: 'Test yourself, and start reviews earlier',
-        b: 'Re-reading takes the most time. Spellings, names and lists may need more goes, so begin spaced reviews sooner.',
+        b: 'When reading takes you longer, re-reading costs the most time. Spellings, names and lists may need more goes, so begin spaced reviews sooner.',
       },
       { t: 'Mind maps, if you like them', b: 'Handy for planning essays and linking topics. Optional.' },
       {
