@@ -19,6 +19,7 @@ import {
   groupsFor,
   START,
   STEPS_INFO,
+  stepsKey,
   WHERE,
   type WhenKind,
 } from '../../lib/habitstarts.ts';
@@ -160,6 +161,12 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
         <StartPick
           value={start}
           onPick={(v) => {
+            // One Steps: picking it when the plan has one opens that one.
+            const there = v === 'steps' ? stepsKey() : undefined;
+            if (there) {
+              openSheet({ k: 'habit', id: there });
+              return;
+            }
             setStart(v);
             setGoal('');
             setSize(null);

@@ -191,6 +191,8 @@ export function newInMonth(c: Cfg = cfg(), t = today()): number {
   const from = addD(t, -27);
   return c.habits.filter((h) => !!h.added && h.added >= from && h.added <= t && h.fresh !== false).length;
 }
+/** The plan's Steps habit, if it has one: a Steps start opens it rather than make a second (re-review, 28 Dec). */
+export const stepsKey = (c: Cfg = cfg()): string | undefined => c.habits.find((h) => h.start === 'steps')?.k;
 /** Settings' "+ Add a habit": the next one would be the fourth new one this month, so the note comes first, before
  *  anything is typed (owner, 28 Dec). */
 export const addAsksFirst = (c: Cfg = cfg()): boolean => newInMonth(c) === 3;

@@ -23,6 +23,7 @@ import {
   groupsFor,
   newInMonth,
   rowText,
+  stepsKey,
   START,
   STEPS_INFO,
 } from '../../src/app/lib/habitstarts.ts';
@@ -604,5 +605,16 @@ describe('Habits alone with nothing picked ends the first run', () => {
     F.finishHabits();
     expect(localStorage.getItem('plantracker:setupquick')).toBeNull();
     expect(cfg().settings.setup?.flow).toBeUndefined();
+  });
+});
+
+describe('never two Steps', () => {
+  it('the Steps habit there already is the one a Steps start opens', () => {
+    useDocs({}, (c) => {
+      c.habits = [{ k: 'hs', label: 'Steps', sub: '', start: 'steps' }];
+    });
+    expect(stepsKey()).toBe('hs');
+    useDocs({}, (c) => void (c.habits = []));
+    expect(stepsKey()).toBeUndefined();
   });
 });

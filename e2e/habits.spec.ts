@@ -108,10 +108,14 @@ test('a ready-made habit, a few times a week: Today shows how the week is going'
   await expect(sheet.getByRole('heading', { name: 'Read' })).toBeVisible();
   await expect(sheet.getByLabel('Name')).toHaveCount(0);
   await expect(sheet.getByRole('group', { name: 'How long' }).getByRole('button', { pressed: true })).toHaveCount(0);
-  // Steps opens blank, with its helper line.
+  // Steps: the plan has one already, so it opens that one (never two Steps), blank, with its helper line.
   await sheet.getByRole('button', { name: 'Steps', exact: true }).click();
+  await expect(sheet.getByRole('button', { name: 'Remove habit' })).toBeVisible();
   await expect(sheet.getByLabel('Goal a day')).toHaveValue('');
   await expect(sheet.getByText('Your usual day plus 500 to 1,000 is a good start.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await page.getByRole('button', { name: '+ Add a habit' }).click();
   await sheet.getByRole('button', { name: 'Read', exact: true }).click();
   // How often: none selected until picked.
   await expect(sheet.getByRole('radiogroup', { name: 'How often' }).getByRole('radio', { checked: true })).toHaveCount(
