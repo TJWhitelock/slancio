@@ -35,11 +35,6 @@ export function cardioValue(): string {
   if (run && cardio) return `${run}, ${cardio.perWeek} a week`;
   return cls ? `${cls}, ${s.pilates} a week` : 'None';
 }
-/** Steps a day, or Off when the steps row isn't shown. */
-export const stepsValue = (): string => {
-  const s = cfg().settings;
-  return s.track.habits && s.show.steps !== false ? s.steps.toLocaleString('en-GB') : 'Off';
-};
 /** "2 plans". */
 export const plansValue = (): string => {
   const n = studyPlans().length;

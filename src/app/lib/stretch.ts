@@ -11,7 +11,7 @@ import {
   areaWeek,
   type StretchSize,
 } from '../../shared/content/stretch.ts';
-import { lastNightOf, trackingOn, weekStats } from './dated.ts';
+import { trackingOn, weekStats } from './dated.ts';
 import { cfg } from './docs.ts';
 import { cardioWeekOf } from './exercise.ts';
 import { setsIn, workoutUnderWay } from './plan.ts';
@@ -78,6 +78,3 @@ export function stretchWeek(d: string): { area: string; secs: number }[] {
   const size = stretchSize();
   return size ? areaWeek(weekSessions(d), size, cfg().settings.leaveOut ?? []) : [];
 }
-/** Last night, for a wind-down tick made the next morning: yesterday, until midday, if the habit was in yesterday's
- *  plan and yesterday can still change; otherwise null. */
-export const lastNight = (k: string, now: Date = new Date()): string | null => lastNightOf(k, now);

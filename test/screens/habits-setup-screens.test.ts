@@ -7,7 +7,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import * as A from '../../src/app/lib/actions.ts';
 import { cfg, putDay, readDay } from '../../src/app/lib/docs.ts';
 import { timeline } from '../../src/app/lib/dated.ts';
-import { addD } from '../../src/shared/model/dates.ts';
+import { addD, today } from '../../src/shared/model/dates.ts';
+import { addAsksFirst } from '../../src/app/lib/habitstarts.ts';
 import type { Habit } from '../../src/shared/model/types.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { MON, useDocs as docs } from '../fixtures.ts';
@@ -162,7 +163,10 @@ describe('the habit sheet', () => {
   });
   it('Phone on charge: three equal choices, none selected; Up by…: a blank time', () => {
     const p = sheet(made('phone'));
-    expect(text(p)).toContain('Which way? Outside the bedroom Across the room On silent');
+    // The choice is read out as "Which way?"; the title says what it is.
+    expect(p).toContain('aria-label="Which way?"');
+    expect(text(p)).toContain('Outside the bedroom Across the room On silent');
+    expect(text(p)).not.toContain('Which way?');
     expect(pressed(p)).toBe(0);
     const u = sheet(made('upby'));
     expect(text(u)).toContain('Time Not set');
@@ -179,12 +183,12 @@ describe('the habit sheet', () => {
   });
   it('a times-a-week habit asks "When does this usually fit?"', () => {
     const k = made('read');
-    A.saveHabit(k, { label: 'Read', sub: 'In bed', t: 'tick', goal: null, start: 'read', when: { times: 3 } });
+    A.saveHabit(k, { label: 'Read', sub: 'After dinner', t: 'tick', goal: null, start: 'read', when: { times: 3 } });
     const t = text(sheet(k));
     expect(t).toContain('When does this usually fit? (optional)');
     expect(t).not.toContain('When will you do it?');
     // The Note read back: what it comes after, written in.
-    expect(sheet(k)).toContain('value="In bed"');
+    expect(sheet(k)).toContain('value="dinner"');
   });
   it('adding: the four groups (Yoga too, in Settings) and Your own; nothing picked, nothing else until picked', () => {
     docs({}, (c) => void (c.habits = []));
@@ -231,6 +235,9 @@ describe('Settings › Habits', () => {
     expect(t).toContain('Clean between teeth Tap to set up Set up');
     expect(t).toContain('+ Add a habit');
     expect(t).not.toMatch(/Tick when done/);
+    // One Steps (review, 28 Dec): no separate steps switch beside the Steps habit.
+    expect(h).not.toContain('set-steps');
+    expect(t).not.toMatch(/Steps,? Off/);
   });
 });
 
@@ -269,5 +276,41 @@ describe('Today', () => {
     vi.setSystemTime(new Date(`${TUE}T08:00:00`));
     tick(MON, 'rd');
     expect(row('rd', TUE)).toContain('aria-pressed="false"');
+  });
+});
+
+describe('the fourth-new note, before anything is typed', () => {
+  it('Settings: + Add a habit asks first when the next one would be the fourth new one this month', () => {
+    docs({}, (c) => {
+      c.habits = ['A', 'B'].map((label, i) => ({ k: `n${i}`, label, sub: '', added: today() }));
+    });
+    expect(addAsksFirst()).toBe(false);
+    docs({}, (c) => {
+      c.habits = ['A', 'B', 'C'].map((label, i) => ({ k: `n${i}`, label, sub: '', added: today() }));
+    });
+    expect(addAsksFirst()).toBe(true);
+  });
+  it('set-up: "+ Your own" counts as a pick', () => {
+    docs({}, (c) => void (c.habits = []));
+    expect(F.fourthAt(new Set(['steps', 'water', 'read']), new Set(), 1)).toBe(true);
+    expect(F.fourthAt(new Set(['steps', 'water']), new Set(), 1)).toBe(false);
+  });
+  it('the sheet itself carries no note', () => {
+    docs({}, (c) => {
+      c.habits = ['A', 'B', 'C'].map((label, i) => ({ k: `n${i}`, label, sub: '', added: today() }));
+    });
+    expect(text(sheet(null))).not.toContain('four new ones');
+  });
+});
+
+describe('"Make a habit for this"', () => {
+  it('a daily physio entry keeps Every day; "+ Your own" has none selected', () => {
+    docs({}, (c) => void (c.habits = []));
+    const daily = sheet(null, { label: 'Single-leg stand' });
+    expect(daily).toMatch(/role="radio" aria-checked="true"[^>]*>Every day</);
+    const own = sheet(null, { label: '', own: true }),
+      often = own.slice(own.indexOf('aria-label="How often"'), own.indexOf('aria-label="How often"') + 1500);
+    expect(often).toContain('Every day');
+    expect(often).not.toContain('aria-checked="true"');
   });
 });

@@ -197,6 +197,11 @@ export function setTrack(p: Partial<Track>): void {
     // Phase L2: an area switched on again brings its set-up card back (the card starts from what the plan has); dated
     // with the switch, so the days it was set up keep their counts (follow-ups, 14 Dec).
     for (const a of SETUP_AREAS) if (areaOn(a) && !was.includes(a)) toSetUp(a);
+    // Habits switched off before its set-up pages were done (habits set-up, 28 Dec): they don't come back.
+    if (p.habits === false && cfg().settings.setup?.habits) {
+      const { habits: _, ...rest } = cleanSetup(cfg().settings.setup);
+      cfg().settings.setup = rest;
+    }
   });
   // Food logged again: what Diet was switched off from has done its job.
   if ((p.food === 'meals' || p.food === 'mfp') && cfg().settings.setup?.food) {
@@ -524,6 +529,7 @@ export interface HabitForm {
   where?: Habit['where'];
   at?: string;
   fresh?: boolean;
+  noCue?: boolean;
 }
 /** Checks a habit's details: a name, and for a count or minutes a goal of 1 to 10,000. */
 function habitFrom(f: HabitForm): Habit | string {
@@ -543,6 +549,7 @@ function habitFrom(f: HabitForm): Habit | string {
         where: f.where,
         at: f.at,
         fresh: f.fresh,
+        noCue: f.noCue,
       },
     ]),
     w = { ...(when ? { when } : {}), ...details(x) };
@@ -555,13 +562,14 @@ function habitFrom(f: HabitForm): Habit | string {
 /** A cleaned habit's start details only (start, size, where, at, fresh). */
 function details(h: Habit | undefined): Partial<Habit> {
   if (!h) return {};
-  const { start, size, where, at, fresh } = h;
+  const { start, size, where, at, fresh, noCue } = h;
   return {
     ...(start ? { start } : {}),
     ...(size ? { size } : {}),
     ...(where ? { where } : {}),
     ...(at ? { at } : {}),
     ...(fresh !== undefined ? { fresh } : {}),
+    ...(noCue ? { noCue } : {}),
   };
 }
 /** Adds a habit (up to 12), switched on for Today. */

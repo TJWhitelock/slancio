@@ -33,7 +33,7 @@ import { go, openSheet, ui } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { Acc, Check, HeroActions, RowBtn } from '../../components/ui.tsx';
 import { cardioDone, cardioWeekOf, easierWeekOn } from '../../lib/exercise.ts';
-import { planOn, trackingOn, weekStats } from '../../lib/dated.ts';
+import { planOn, stepsGoal, stepsHabit, trackingOn, weekStats } from '../../lib/dated.ts';
 import { hasGymPlan } from '../../lib/areas.ts';
 import { readDay } from '../../lib/docs.ts';
 import { habitDone, habitOwed } from '../../lib/habits.ts';
@@ -300,9 +300,12 @@ function ThisWeek({ d }: { d: string }): ReactNode {
     cardioDoneN = cardio.filter((x) => cardioDone(x.date, x.id)).length,
     ws = wkStart(d),
     soFar = Array.from({ length: 7 }, (_, i) => addD(ws, i)).filter((x) => x <= today()),
-    stepsOn = (x: string) => planOn(x).habits.find((h) => h.k === 'steps'),
+    // The one Steps (review, 28 Dec): the Steps habit, from the ready-made start or the plan's own steps row.
+    stepsOn = stepsHabit,
     hidden = numbersHidden(),
-    showSteps = trackingOn(d).habits && s.show.steps !== false && !!stepsOn(d),
+    sNow = stepsOn(d),
+    goalNow = stepsGoal(sNow, d),
+    showSteps = trackingOn(d).habits && !!sNow && s.show[sNow.k] !== false,
     steps = soFar.filter((x) => {
       const h = stepsOn(x);
       return !!h && habitDone(h, readDay(x));
@@ -365,7 +368,7 @@ function ThisWeek({ d }: { d: string }): ReactNode {
             <span className="lbl">
               <span className="what">Steps</span>
               {/* Hide numbers (ranked list 10): no target and no count. */}
-              {hidden ? null : <small className="num">{`${s.steps.toLocaleString('en-GB')} a day`}</small>}
+              {hidden || !goalNow ? null : <small className="num">{`${goalNow.toLocaleString('en-GB')} a day`}</small>}
             </span>
             {hidden ? null : (
               <span className="val num">{`${Math.min(steps, stepsOf)} of ${stepsOf} ${stepsUnit}`}</span>

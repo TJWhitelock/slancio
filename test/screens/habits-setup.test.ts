@@ -1,17 +1,22 @@
 // Habits as a set-up area (owner, 28 Dec: the corrected habits set-up). What is stored for a habit made from a
 // ready-made start, how often left unchosen, and the rows' words. Made-up people only.
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import * as F from '../../src/app/lib/flow.ts';
-import { _setDocsForTest, cfg } from '../../src/app/lib/docs.ts';
+import { _setDocsForTest, cfg, putDay, readDay } from '../../src/app/lib/docs.ts';
+import { nightWeek, stepsGoal, stepsHabit, timeline } from '../../src/app/lib/dated.ts';
+import { setTrack } from '../../src/app/lib/changes/plan.ts';
 import { finishFirstRun, firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
-import { habitDue, habitOwed, habitRecent, whenText } from '../../src/app/lib/habits.ts';
+import { habitDue, habitOwed, habitRecent, habitWeek, whenText } from '../../src/app/lib/habits.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
 import type { Habit } from '../../src/shared/model/types.ts';
 import { cleanHabits, cleanSetup } from '../../src/shared/model/validate.ts';
 import {
+  cueKindOf,
   cueOf,
   cueText,
+  formOf,
+  notSetUp,
   GROUPS,
   groupsFor,
   newInMonth,
@@ -145,7 +150,7 @@ describe('the moment, kept in the Note', () => {
   it('reads back what was saved', () => {
     expect(cueOf('')).toEqual({ kind: null, text: '', time: '' });
     expect(cueOf('At 07:30')).toEqual({ kind: 'time', text: '', time: '07:30' });
-    expect(cueOf('After lunch')).toEqual({ kind: 'after', text: 'After lunch', time: '' });
+    expect(cueOf('After lunch')).toEqual({ kind: 'after', text: 'lunch', time: '' });
   });
   it('writes "After …" once, "At HH:MM", or nothing', () => {
     expect(cueText('after', 'lunch', '')).toBe('After lunch');
@@ -295,10 +300,6 @@ describe('the set-up flow’s habits pages', () => {
     expect(F.savePicks(new Set(['read']), new Set())).toBeNull();
     expect(cfg().habits.map((h) => [h.label, h.size ?? null, h.sub])).toEqual([['Read', 10, 'In bed']]);
   });
-  it('nothing picked: says so', async () => {
-    await first({ ...NONE, habits: true });
-    expect(F.savePicks(new Set(), new Set())).toBe('Pick one, or add your own');
-  });
   it('an own habit taken off is removed', async () => {
     await first({ ...NONE, habits: true });
     A.saveHabit(null, { label: 'Journal', sub: '', t: 'tick', goal: null });
@@ -358,5 +359,185 @@ describe('nothing pre-filled in the starter plan', () => {
 describe('a size in words', () => {
   it('an own tick’s longer size reads in hours and minutes', () => {
     expect(rowText({ k: 'h', label: 'Walk', sub: '', size: 90 })).toBe('1 h 30 min · Every day');
+  });
+});
+
+/* ---------- review fixes (28 Dec) ---------- */
+describe('the Note is never rewritten', () => {
+  const ANS = {
+    start: 'steps' as const,
+    label: '',
+    t: 'tick' as const,
+    goal: '',
+    size: null,
+    where: null,
+    at: '',
+    kind: 'day' as const,
+    days: [],
+    times: null,
+    cueKind: null,
+    cueTouched: false,
+    cueAfter: '',
+    cueTime: '',
+    fresh: null,
+  };
+  const old = (sub: string): Habit => ({ k: 'h', label: 'Steps', sub, start: 'steps' });
+  it('a note written before stays exactly as typed when the moment is not answered', () => {
+    for (const sub of ['Check your phone at the end of the day', 'Before bed', '10 min', 'At lunch', 'After lunch'])
+      expect(formOf(ANS, old(sub))).toMatchObject({ sub });
+  });
+  it('reads back only "After …" and "At HH:MM" as the moment', () => {
+    expect(cueOf('After lunch')).toEqual({ kind: 'after', text: 'lunch', time: '' });
+    expect(cueOf('Before bed')).toEqual({ kind: null, text: '', time: '' });
+    expect(cueOf('At lunch')).toEqual({ kind: null, text: '', time: '' });
+  });
+  it('answered here: "After …" or "At …"; a free note is kept when nothing is written', () => {
+    expect(formOf({ ...ANS, cueKind: 'after', cueTouched: true, cueAfter: 'lunch' }, old('Before bed'))).toMatchObject({
+      sub: 'After lunch',
+    });
+    expect(formOf({ ...ANS, cueKind: 'time', cueTouched: true, cueTime: '07:30' }, old(''))).toMatchObject({
+      sub: 'At 07:30',
+    });
+    expect(formOf({ ...ANS, cueKind: 'after', cueTouched: true }, old('Before bed'))).toMatchObject({
+      sub: 'Before bed',
+    });
+    // A moment taken off: the moment goes, a free note stays.
+    expect(formOf({ ...ANS, cueTouched: true }, old('After lunch'))).toMatchObject({ sub: '' });
+    expect(formOf({ ...ANS, cueTouched: true }, old('Before bed'))).toMatchObject({ sub: 'Before bed' });
+  });
+  it('"No set moment" is kept as an answer, and comes back chosen', () => {
+    const f = formOf({ ...ANS, cueKind: 'none', cueTouched: true }, old('After lunch'));
+    expect(f).toMatchObject({ sub: '', noCue: true });
+    const [h] = cleanHabits([{ k: 'h', label: 'Shower', sub: '', noCue: true, when: { open: true } }]);
+    expect(h?.noCue).toBe(true);
+    expect(notSetUp(h as Habit)).toBe(false);
+    expect(cueKindOf(h as Habit)).toBe('none');
+  });
+  it('no "How often" saves as not chosen, never as every day', () => {
+    expect(formOf({ ...ANS, kind: null }, undefined)).toMatchObject({ when: { open: true } });
+    expect((formOf({ ...ANS, kind: 'day' }, undefined) as { when?: unknown }).when).toBeUndefined();
+    expect(formOf({ ...ANS, kind: 'times', times: null }, undefined)).toBe('Choose how many times a week');
+  });
+});
+
+describe('one Steps', () => {
+  it('a Steps habit from the sheet counts in This week and names its own goal', () => {
+    useDocs({}, (c) => {
+      c.settings.start = addD(MON, -14);
+      c.habits = [{ k: 'h-s', label: 'Steps', sub: '', start: 'steps', t: 'count', goal: 4500 }];
+    });
+    const s = stepsHabit(MON);
+    expect(s?.k).toBe('h-s');
+    expect(stepsGoal(s, MON)).toBe(4500);
+  });
+  it('the old steps row counts as Steps too, with the plan’s target', () => {
+    useDocs({}, (c) => {
+      c.settings.steps = 8000;
+      c.settings.show.steps = true;
+      c.habits = [{ k: 'steps', label: 'Daily steps', sub: '' }];
+    });
+    expect(stepsGoal(stepsHabit(MON), MON)).toBe(8000);
+  });
+  it('none: nothing', () => {
+    useDocs({}, (c) => void (c.habits = []));
+    expect(stepsHabit(MON)).toBeUndefined();
+  });
+});
+
+describe('Habits ticked, then nothing picked', () => {
+  it('Next switches Habits off and carries on', async () => {
+    _setDocsForTest({});
+    F._resetFlowForTest();
+    await finishFirstRun(
+      {
+        first: 'Robin',
+        last: '',
+        handle: '',
+        sex: 'female',
+        born: '1996-03',
+        areas: { exercise: false, diet: false, study: false, planner: false, habits: true },
+        planBy: 'days',
+        pic: null,
+      },
+      false,
+    );
+    expect(F.savePicks(new Set(), new Set())).toBeNull();
+    expect(cfg().settings.track.habits).toBe(false);
+    expect(cfg().settings.setup?.habits).toBeUndefined();
+    expect(F.flowView()).toBeNull();
+  });
+  it('habits switched off part-way: the pages don’t come back when switched on again', () => {
+    useDocs({}, (c) => {
+      c.settings.track.habits = true;
+      c.settings.setup = { todo: [], planner: false, nudge: true, planBy: 'days', planChosen: 'days', habits: true };
+    });
+    setTrack({ habits: false });
+    expect(cfg().settings.setup?.habits).toBeUndefined();
+  });
+});
+
+describe('a habit made while habits are off', () => {
+  it('switches habits on, so it shows', () => {
+    useDocs({}, (c) => {
+      c.habits = [];
+      c.settings.track.habits = false;
+    });
+    expect(A.saveHabit(null, { label: 'Single-leg stand', sub: '', t: 'tick', goal: null })).toBe(true);
+    expect(cfg().settings.track.habits).toBe(true);
+  });
+});
+
+describe('Phone on charge, by the night it is for', () => {
+  const PHONE: Habit = { k: 'ph', label: 'Phone on charge', sub: '', start: 'phone', when: { times: 2 } };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    useDocs({}, (c) => {
+      c.settings.start = addD(MON, -14);
+      c.habits = [PHONE];
+    });
+  });
+  afterEach(() => vi.useRealTimers());
+  const TUE = addD(MON, 1);
+  it('the tap before midday ticks last night, and again takes it off', () => {
+    vi.setSystemTime(new Date(`${TUE}T08:00:00`));
+    A.tapHabit('ph', TUE);
+    expect(readDay(MON).hab?.ph).toBe(true);
+    expect(readDay(TUE).hab?.ph).toBeUndefined();
+    A.tapHabit('ph', TUE);
+    expect(readDay(MON).hab?.ph).toBeFalsy();
+    vi.setSystemTime(new Date(`${TUE}T13:00:00`));
+    A.tapHabit('ph', TUE);
+    expect(readDay(TUE).hab?.ph).toBe(true);
+  });
+  it('a times-a-week one met by last night’s tick stays on Today, and its week is the night’s week', () => {
+    useDocs({}, (c) => {
+      c.settings.start = addD(MON, -14);
+      c.habits = [{ ...PHONE, when: { times: 1 } }];
+    });
+    vi.setSystemTime(new Date(`${TUE}T08:00:00`));
+    const keys = (): string[] => timeline(TUE).flatMap((x) => (x.k === 'habit' ? [x.key] : []));
+    A.tapHabit('ph', TUE);
+    expect(readDay(MON).hab?.ph).toBe(true);
+    expect(keys()).toContain('ph');
+    expect(nightWeek(cfg().habits[0] as Habit, TUE)).toEqual({ done: 1, of: 1 });
+  });
+  it('on Monday morning, Sunday night’s tick counts in last week', () => {
+    const SUN = addD(MON, -1);
+    vi.setSystemTime(new Date(`${MON}T08:00:00`));
+    A.tapHabit('ph', MON);
+    expect(readDay(SUN).hab?.ph).toBe(true);
+    expect(nightWeek(PHONE, MON)).toEqual({ done: 1, of: 2 });
+    expect(nightWeek(PHONE, MON)).toEqual(habitWeek(PHONE, SUN));
+  });
+  it('chosen days: a Monday-only one can be ticked for Monday night on Tuesday morning', () => {
+    useDocs({}, (c) => {
+      c.settings.start = addD(MON, -14);
+      c.habits = [{ ...PHONE, when: { days: [1] } }];
+    });
+    vi.setSystemTime(new Date(`${TUE}T08:00:00`));
+    const keys = (): string[] => timeline(TUE).flatMap((x) => (x.k === 'habit' ? [x.key] : []));
+    expect(keys()).toContain('ph');
+    vi.setSystemTime(new Date(`${TUE}T13:00:00`));
+    expect(keys()).not.toContain('ph');
   });
 });

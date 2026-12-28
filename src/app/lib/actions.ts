@@ -24,7 +24,7 @@ import { cleanDate, cleanTime } from '../../shared/model/validate.ts';
 import { after, asInput, moveStudyEvery, moveStudyWeek, skipOn } from './moves.ts';
 import { combine, type Done } from './planchange.ts';
 import { words } from './words.ts';
-import { isFrozen, macrosOnDay } from './dated.ts';
+import { isFrozen, lastNightOf, macrosOnDay, planOn, tickDayOf } from './dated.ts';
 import { macroBy } from './macroby.ts';
 import { slotNameOn } from './eats.ts';
 import { refreshReminders } from './notify.ts';
@@ -68,7 +68,7 @@ import * as setupCh from './changes/setup.ts';
 import * as exCh from './changes/exercise.ts';
 import { raceAsk } from './exercise.ts';
 import * as own from './ownedit.ts';
-import { lastNight, stretchHabit } from './stretch.ts';
+import { stretchHabit } from './stretch.ts';
 import { type Activity, type CardioPlan, MAX_ROUTES, routeFull, type SessionType } from '../../shared/model/cardio.ts';
 import { exerciseOf } from '../../shared/model/exerciseplan.ts';
 import type { GymDaysOption } from '../../shared/model/gymdays.ts';
@@ -401,8 +401,13 @@ export const addSubject = (n: string, at = 'subject'): boolean => finish(plan.ad
 /** Adds a habit, or saves changes to one, from the habit sheet. */
 /** Yoga batch A: the kinds of position left out of routines. */
 export const setLeaveOut = (kinds: Parameters<typeof plan.setLeaveOut>[0]): void => plan.setLeaveOut(kinds);
-export const saveHabit = (k: string | null, f: plan.HabitForm): boolean =>
-  finish(k ? plan.editHabit(k, f) : plan.addHabit(f), k ? 'Habit saved' : 'Habit added');
+export function saveHabit(k: string | null, f: plan.HabitForm, quiet = false): boolean {
+  const o = k ? plan.editHabit(k, f) : plan.addHabit(f);
+  // A habit made while habits are off (physio's "Make a habit for this"): habits switch on, so it shows (review, 28 Dec).
+  if (o.ok && !k && !cfg().settings.track.habits) plan.setTrack({ habits: true });
+  // In set-up's habits pages, no toast (no toasts inside the flow).
+  return finish(o, quiet ? undefined : k ? 'Habit saved' : 'Habit added');
+}
 /** Removes a habit, with Undo. Logged days keep their entries. */
 export function removeHabit(k: string): void {
   const h = cfg().habits.find((x) => x.k === k);
@@ -509,7 +514,7 @@ export function answerStretchTick(a: 'always' | 'once' | 'never'): boolean {
 /** Yoga batch C, wind-down: a read-then-do practice ticked the next morning, until midday, for last night. False when
  *  it can't be (after midday, the habit wasn't in yesterday's plan, or yesterday can't change). */
 export function tickLastNight(k: string): boolean {
-  const y = lastNight(k);
+  const y = lastNightOf(k);
   return !!y && tickHabitOn(y, k);
 }
 /** Yoga batch B (review): "Not for me right now" has been offered after a Stop. */
@@ -553,10 +558,13 @@ export const toggleHabitToday = (k: string): void => {
   const t = today();
   if (!frozen(t)) buzzIf(day.toggleHabit(t, k));
 };
-/** Phone on charge's tick for last night, until midday (28 Dec): day `d`, whatever day the screen shows. */
-export const toggleHabitOn = (d: string, k: string): void => {
-  if (!frozen(d)) buzzIf(day.toggleHabit(d, k));
-};
+/** A tick habit's row tapped on day `d`: that day, or for Phone on charge on today until midday, last night
+ *  (habits set-up, 28 Dec). */
+export function tapHabit(k: string, d: string): void {
+  const h = planOn(d).habits.find((x) => x.k === k),
+    on = h ? tickDayOf(h, d) : d;
+  if (!frozen(on)) buzzIf(day.toggleHabit(on, k));
+}
 export const toggleHabit = (k: string): void => {
   if (!frozen()) buzzIf(day.toggleHabit(date(), k));
 };

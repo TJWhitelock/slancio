@@ -7,6 +7,7 @@
 // closed. An iPhone on silent gives neither, so the screen always says what to do. The end waits for the person's tap
 // to tick Meditate; stopping early says how long it ran, with Tick and Close. Wind-down is read, then ticked: no timer.
 // Nothing is said about what a practice does for you, and no practice history is kept.
+import { lastNightOf } from '../../lib/dated.ts';
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   breathAt,
@@ -29,7 +30,6 @@ import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { closeSheet, openSheet, type Sheet } from '../../lib/ui.ts';
 import { holdScreen } from '../../lib/wake.ts';
-import { lastNight } from '../../lib/stretch.ts';
 import { ChevronLeft } from '../icons.tsx';
 import { ChoiceRows, RowBtn } from '../ui.tsx';
 import { SheetPage } from './frame.tsx';
@@ -343,7 +343,7 @@ export function TechniqueSheet({ id, habit, mins: m0 }: { id: string; habit: str
           <button type="button" className="btn wide" onClick={tick}>
             {`Tick ${h.label}`}
           </button>
-          {lastNight(habit) ? (
+          {lastNightOf(habit) ? (
             <button
               type="button"
               className="btn tonal wide"

@@ -1,8 +1,9 @@
 // The habits set-up (owner, 28 Dec: the corrected habits set-up, the agreed habits rules): the ready-made starts in
 // their four groups, what each start's sheet asks, the words a habit's row shows, the habit's moment as kept in its
 // Note, and the count behind the one note at a fourth new habit in 28 days. Nothing arrives with a number. Pure reads.
-import { addD, today } from '../../shared/model/dates.ts';
-import type { Cfg, Habit, HabitStart } from '../../shared/model/types.ts';
+import { addD, num, today } from '../../shared/model/dates.ts';
+import type { Cfg, Habit, HabitStart, HabitType, HabitWhen } from '../../shared/model/types.ts';
+import type { HabitForm } from './changes/plan.ts';
 import { cfg } from './docs.ts';
 import { durWords } from './durwords.ts';
 import { isOpen, whenText } from './habits.ts';
@@ -74,16 +75,22 @@ export const CUES: readonly { v: CueKind; l: string }[] = [
   { v: 'time', l: 'At a time' },
   { v: 'none', l: 'No set moment' },
 ];
-const AT = /^At ([01]\d|2[0-3]):([0-5]\d)$/;
-/** The Note read back as the sheet's answer: "At 07:30" is a time, anything else written is what it comes after, and
- *  an empty Note is not answered. */
+const AT = /^At ([01]\d|2[0-3]):([0-5]\d)$/,
+  AFTER = /^After (.+)$/i;
+/** Whether a Note is a moment this sheet wrote ("After lunch", "At 07:30"), not a note of the person's own. */
+const isCue = (sub: string): boolean => AFTER.test(sub.trim()) || AT.test(sub.trim());
+/** The Note read back as the sheet's answer: "After lunch" is what it comes after, "At 07:30" a time. Any other note is
+ *  the person's own and is no answer (review, 28 Dec: never rewritten). */
 export function cueOf(sub: string): { kind: CueKind | null; text: string; time: string } {
-  const s = sub.trim();
-  if (!s) return { kind: null, text: '', time: '' };
-  const m = AT.exec(s);
-  if (m) return { kind: 'time', text: '', time: `${m[1]}:${m[2]}` };
-  return { kind: 'after', text: s, time: '' };
+  const s = sub.trim(),
+    t = AT.exec(s),
+    a = AFTER.exec(s);
+  if (t) return { kind: 'time', text: '', time: `${t[1]}:${t[2]}` };
+  if (a) return { kind: 'after', text: a[1] ?? '', time: '' };
+  return { kind: null, text: '', time: '' };
 }
+/** The moment as the sheet opens on it: "No set moment" when that was the answer. */
+export const cueKindOf = (h: Habit): CueKind | null => (h.noCue ? 'none' : cueOf(h.sub).kind);
 /** The Note for an answer: "After lunch" from "lunch" (or as written when it already starts with "after"), "At 07:30",
  *  or nothing. */
 export function cueText(kind: CueKind | null, text: string, time: string): string {
@@ -94,10 +101,68 @@ export function cueText(kind: CueKind | null, text: string, time: string): strin
   return /^after\b/i.test(t) ? t[0]?.toUpperCase() + t.slice(1) : `After ${t}`;
 }
 
+/* ---------- the sheet's answers, as the habit to save ---------- */
+export type WhenKind = 'day' | 'days' | 'times';
+/** What the habit sheet holds. `cueTouched`: "When will you do it?" was answered on this sheet. */
+export interface SheetAnswers {
+  start: HabitStart | '';
+  label: string;
+  t: HabitType;
+  goal: string;
+  size: number | null;
+  where: Habit['where'] | null;
+  at: string;
+  kind: WhenKind | null;
+  days: number[];
+  times: number | null;
+  cueKind: CueKind | null;
+  cueTouched: boolean;
+  cueAfter: string;
+  cueTime: string;
+  fresh: 'yes' | 'no' | null;
+}
+/** The habit to save from the sheet (`h`: the habit changed), or what is missing. No "How often" is kept as not chosen.
+ *  The Note changes only when the moment was answered here: a note of the person's own stays exactly as typed. */
+export function formOf(a: SheetAnswers, h: Habit | undefined): HabitForm | string {
+  if (a.kind === 'times' && !a.times) return 'Choose how many times a week';
+  const when: HabitWhen | undefined =
+    a.kind === null
+      ? { open: true }
+      : a.kind === 'days'
+        ? { days: a.days }
+        : a.kind === 'times' && a.times
+          ? { times: a.times }
+          : undefined;
+  const old = h?.sub ?? '',
+    written = a.cueTouched ? cueText(a.cueKind, a.cueAfter, a.cueTime) : '',
+    sub = written || (a.cueTouched && isCue(old) ? '' : old),
+    noCue = a.cueTouched ? a.cueKind === 'none' : !!h?.noCue;
+  const info = a.start ? START[a.start] : null,
+    own = a.start === '',
+    kind = info?.kind,
+    tt: HabitType = own ? a.t : kind === 'goal' && a.goal.trim() !== '' ? 'count' : 'tick',
+    routine = h?.routine ?? info?.routine;
+  return {
+    label: own ? a.label : kind === 'upby' ? upByName(a.at) : (info?.l ?? a.label),
+    sub,
+    t: tt,
+    goal: tt === 'tick' ? null : num(a.goal),
+    when,
+    ...(tt === 'tick' && (own || kind === 'size') && a.size ? { size: a.size } : {}),
+    ...(a.start ? { start: a.start } : {}),
+    ...(kind === 'phone' && a.where ? { where: a.where } : {}),
+    ...(kind === 'upby' && a.at ? { at: a.at } : {}),
+    ...(a.fresh ? { fresh: a.fresh === 'yes' } : {}),
+    ...(noCue ? { noCue: true } : {}),
+    // A routine habit stays one while it's a tick (a changed one keeps what it was).
+    ...(tt === 'tick' && routine ? { routine } : {}),
+  };
+}
+
 /* ---------- a habit's row (set-up's Your habits and Settings › Habits) ---------- */
 /** Nothing set on the sheet yet: no goal, size, choice, time, how often, moment or answer. */
 export function notSetUp(h: Habit): boolean {
-  return !h.t && !h.size && !h.where && !h.at && isOpen(h) && !h.sub.trim() && h.fresh === undefined;
+  return !h.t && !h.size && !h.where && !h.at && isOpen(h) && !h.sub.trim() && h.fresh === undefined && !h.noCue;
 }
 /** The row's line: "Tap to set up" until set, then "4,500 a day · Every day · After lunch" or "Tick · 3 times a week ·
  *  In bed". Goals left out while numbers are hidden. */
@@ -126,3 +191,6 @@ export function newInMonth(c: Cfg = cfg(), t = today()): number {
   const from = addD(t, -27);
   return c.habits.filter((h) => !!h.added && h.added >= from && h.added <= t && h.fresh !== false).length;
 }
+/** Settings' "+ Add a habit": the next one would be the fourth new one this month, so the note comes first, before
+ *  anything is typed (owner, 28 Dec). */
+export const addAsksFirst = (c: Cfg = cfg()): boolean => newInMonth(c) === 3;

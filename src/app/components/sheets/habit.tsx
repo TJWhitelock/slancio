@@ -12,19 +12,18 @@ import { cfg } from '../../lib/docs.ts';
 import {
   CUES,
   type CueKind,
+  cueKindOf,
   cueOf,
-  cueText,
   EVERY_DAY_LINE,
-  FOURTH_NOTE,
+  formOf,
   groupsFor,
-  newInMonth,
   START,
   STEPS_INFO,
-  upByName,
   WHERE,
+  type WhenKind,
 } from '../../lib/habitstarts.ts';
 import { routineOf } from '../../lib/habits.ts';
-import { closeSheet, fail, type HabitFill, openSheet } from '../../lib/ui.ts';
+import { fail, type HabitFill, openSheet } from '../../lib/ui.ts';
 import { DurationField, TimeField } from '../pickers.tsx';
 import { Input, RadioGrid, RowBtn } from '../ui.tsx';
 import { SheetPage, Step } from './frame.tsx';
@@ -35,7 +34,6 @@ const TYPES: { v: HabitType; l: string }[] = [
   { v: 'count', l: 'Count' },
   { v: 'mins', l: 'Minutes' },
 ];
-type WhenKind = 'day' | 'days' | 'times';
 const KINDS: { v: WhenKind; l: string }[] = [
   { v: 'day', l: 'Every day' },
   { v: 'days', l: 'Chosen days' },
@@ -62,12 +60,16 @@ function OneChips<T extends string | number>(p: {
   items: readonly { v: T; l: string }[];
   value: T | null;
   onPick: (v: T | null) => void;
+  /** Read out only: the sheet's title already says what the choice is (Phone on charge). */
+  quiet?: boolean;
 }): ReactNode {
   return (
     <div className="f">
-      <span className="flab" aria-hidden="true">
-        {p.label}
-      </span>
+      {p.quiet ? null : (
+        <span className="flab" aria-hidden="true">
+          {p.label}
+        </span>
+      )}
       <div className="chips" role="group" aria-label={p.label}>
         {p.items.map((it) => {
           const on = it.v === p.value;
@@ -101,14 +103,15 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
     [size, setSize] = useState<number | null>(h?.size ?? null),
     [where, setWhere] = useState<Habit['where'] | null>(h?.where ?? null),
     [at, setAt] = useState(h?.at ?? ''),
-    [kind, setKind] = useState<WhenKind | null>(kindOf(w, !!h || !!fill?.when)),
+    // "Make a habit for this" keeps its every day (or times a week); "+ Your own" starts with none selected.
+    [kind, setKind] = useState<WhenKind | null>(kindOf(w, !!h || (!!fill && !fill.own))),
     [days, setDays] = useState<number[]>(w && 'days' in w ? w.days : []),
     [times, setTimes] = useState<number | null>(w && 'times' in w ? w.times : null),
-    [cueKind, setCueKind] = useState<CueKind | null>(cue.kind),
+    [cueKind, setCueKind] = useState<CueKind | null>(h ? cueKindOf(h) : null),
+    [cueTouched, setCueTouched] = useState(false),
     [cueAfter, setCueAfter] = useState(cue.text),
     [cueTime, setCueTime] = useState(cue.time),
     [fresh, setFresh] = useState<'yes' | 'no' | null>(h?.fresh == null ? null : h.fresh ? 'yes' : 'no'),
-    [ask, setAsk] = useState(false),
     [info, setInfo] = useState(false);
   if (k && !h) return <Gone />;
   const info0 = start ? START[start] : null,
@@ -116,60 +119,43 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
     // A start that has been picked or the person's own: the rest of the sheet shows.
     chosen = start !== null;
   const flip = (d: number): void => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort());
-  const save = (sure: boolean): void => {
-    // How often: none chosen is kept as not chosen (never every day for them).
-    if (kind === 'times' && !times) {
-      fail('Choose how many times a week');
+  const save = (): void => {
+    if (start === null) return;
+    const f = formOf(
+      {
+        start,
+        label,
+        t,
+        goal,
+        size,
+        where: where ?? null,
+        at,
+        kind,
+        days,
+        times,
+        cueKind,
+        cueTouched,
+        cueAfter,
+        cueTime,
+        fresh,
+      },
+      h,
+    );
+    if (typeof f === 'string') {
+      fail(f);
       return;
     }
-    const when: HabitWhen | undefined =
-      kind === null ? { open: true } : kind === 'days' ? { days } : kind === 'times' && times ? { times } : undefined;
-    // A fourth new habit in 28 days: one note, before it is added (the agreed rules: no cap).
-    if (!h && !sure && fresh !== 'no' && newInMonth() >= 3) {
-      setAsk(true);
-      return;
-    }
-    const kindNow = info0?.kind,
-      counted = kindNow === 'goal' && goal.trim() !== '',
-      tt: HabitType = own ? t : counted ? 'count' : 'tick';
-    A.saveHabit(k, {
-      label: own ? label : kindNow === 'upby' ? upByName(at) : (info0?.l ?? label),
-      sub: cueText(cueKind, cueAfter, cueTime),
-      t: tt,
-      goal: tt === 'tick' ? null : num(goal),
-      when,
-      ...(tt === 'tick' && (own || kindNow === 'size') && size ? { size } : {}),
-      ...(start ? { start } : {}),
-      ...(kindNow === 'phone' && where ? { where } : {}),
-      ...(kindNow === 'upby' && at ? { at } : {}),
-      ...(fresh ? { fresh: fresh === 'yes' } : {}),
-      // A routine habit stays one while it's a tick (a changed one keeps what it was).
-      ...(tt === 'tick' && (h?.routine ?? info0?.routine) ? { routine: h?.routine ?? info0?.routine } : {}),
-    });
+    // In set-up's habits pages, no toast (no toasts inside the flow).
+    A.saveHabit(k, f, !!cfg().settings.setup?.habits);
   };
   const cueLabel = kind === 'times' ? 'When does this usually fit? (optional)' : 'When will you do it? (optional)';
   return (
     <SheetPage
       title={h ? h.label : info0 ? info0.l : 'Add a habit'}
-      save={{ l: h ? 'Done' : 'Add', on: () => save(false), off: !chosen }}
+      save={{ l: h ? 'Done' : 'Add', on: save, off: !chosen }}
       info={start === 'steps' ? { label: 'About steps', on: () => setInfo(true) } : undefined}
       size="full"
     >
-      {ask ? (
-        <div className="callout" role="group" aria-label="Four new ones this month">
-          <p className="m0" role="status">
-            {FOURTH_NOTE}
-          </p>
-          <div className="btns eq">
-            <button type="button" className="btn tonal sm" onClick={() => save(true)}>
-              Add now
-            </button>
-            <button type="button" className="btn tonal sm" onClick={closeSheet}>
-              Save it for later
-            </button>
-          </div>
-        </div>
-      ) : null}
       {h || fill ? null : (
         <StartPick
           value={start}
@@ -242,7 +228,7 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
           onPick={setSize}
         />
       ) : info0?.kind === 'phone' ? (
-        <OneChips label="Which way?" items={WHERE} value={where ?? null} onPick={setWhere} />
+        <OneChips label="Which way?" items={WHERE} value={where ?? null} onPick={setWhere} quiet />
       ) : info0?.kind === 'upby' ? (
         <TimeField label="Time" value={at} onChange={setAt} optional />
       ) : null}
@@ -287,9 +273,37 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
               <RadioGrid label="Times a week" items={TIMES} value={times} onPick={setTimes} />
             </div>
           ) : null}
-          <OneChips label={cueLabel} items={CUES} value={cueKind} onPick={setCueKind} />
-          {cueKind === 'after' ? <Input label="After what?" value={cueAfter} onChange={setCueAfter} max={60} /> : null}
-          {cueKind === 'time' ? <TimeField label="Time" value={cueTime} onChange={setCueTime} optional /> : null}
+          <OneChips
+            label={cueLabel}
+            items={CUES}
+            value={cueKind}
+            onPick={(v) => {
+              setCueKind(v);
+              setCueTouched(true);
+            }}
+          />
+          {cueKind === 'after' ? (
+            <Input
+              label="After what?"
+              value={cueAfter}
+              onChange={(v) => {
+                setCueAfter(v);
+                setCueTouched(true);
+              }}
+              max={60}
+            />
+          ) : null}
+          {cueKind === 'time' ? (
+            <TimeField
+              label="Time"
+              value={cueTime}
+              onChange={(v) => {
+                setCueTime(v);
+                setCueTouched(true);
+              }}
+              optional
+            />
+          ) : null}
           <div className="q">
             <span className="ql" aria-hidden="true">
               Is this new for you?

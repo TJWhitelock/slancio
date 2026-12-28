@@ -6,11 +6,11 @@ import type { ReactNode } from 'react';
 import { num } from '../../../shared/model/dates.ts';
 import type { Day } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
-import { planOn, shownHabit, tickDayOf } from '../../lib/dated.ts';
+import { nightWeek, planOn, shownHabit, tickDayOf } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
 import { WHERE } from '../../lib/habitstarts.ts';
 import { durWords } from '../../lib/durwords.ts';
-import { goalText, habitDone, habitWeek, routineOf } from '../../lib/habits.ts';
+import { goalText, habitDone, routineOf } from '../../lib/habits.ts';
 import type { Item } from '../../lib/today.ts';
 import { go, openSheet } from '../../lib/ui.ts';
 import { At, SaveOnLeave, TickBox, TickRow } from '../../components/ui.tsx';
@@ -66,7 +66,8 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
   const h = shownHabit(d, found),
     hide = numbersHidden(),
     // A times-a-week habit says how its week is going (Fable's review): "1 of 3 this week". Not while numbers are hidden.
-    wk = h.when && 'times' in h.when && !hide ? habitWeek(h, d) : null,
+    // The week of the night it ticks, for Phone on charge until midday (review, 28 Dec).
+    wk = h.when && 'times' in h.when && !hide ? nightWeek(h, d) : null,
     week = wk ? `${wk.done} of ${wk.of} this week` : '',
     goal = hide ? '' : goalText(h);
   if (!h.t) {
@@ -76,7 +77,7 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
     return (
       <TickRow
         on={!!(on === d ? rec : readDay(on)).hab?.[k]}
-        onTap={() => (on === d ? A.toggleHabit(k) : A.toggleHabitOn(on, k))}
+        onTap={() => A.tapHabit(k, d)}
         label={shownLabel(h.label)}
         sub={[what, h.sub, week].filter(Boolean).join('. ')}
         at={at}

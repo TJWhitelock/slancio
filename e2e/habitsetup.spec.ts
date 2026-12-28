@@ -47,9 +47,6 @@ test('first run with Habits alone: Which habits?, the fourth-new note, Your habi
   const flow = page.locator('section.flowstep');
   await expect(flow.getByRole('button', { pressed: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Next · 0 picked' })).toBeVisible();
-  // Nothing picked: Next says so.
-  await page.getByRole('button', { name: 'Next · 0 picked' }).click();
-  await expect(page.getByRole('alert')).toHaveText('Pick one, or add your own');
   for (const n of ['Steps', 'Clean between teeth', 'Read'])
     await flow.getByRole('button', { name: n, exact: true }).click();
   await expect(page.getByRole('button', { name: 'Next · 3 picked' })).toBeVisible();

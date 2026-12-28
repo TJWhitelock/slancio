@@ -103,6 +103,8 @@ export interface Habit {
   fresh?: boolean;
   /** The day it was added ("YYYY-MM-DD"), for the note at a fourth new habit in 28 days. */
   added?: string;
+  /** "When will you do it?" answered "No set moment" (the Note holds no moment). */
+  noCue?: true;
 }
 /** Chosen days, times a week, or (habits set-up, 28 Dec) how often not chosen: `open`, shown every day and never
  *  counted against one. Left out (`when` absent): every day. */

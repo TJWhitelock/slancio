@@ -19,13 +19,14 @@ export function HabitsStep(): ReactNode {
   return F.habitsPage() === 'list' ? <YourHabits /> : <WhichHabits />;
 }
 
+const ownSheet = (): void => openSheet({ k: 'habit', id: null, fill: { label: '', own: true } });
 const said = (problem: string): Gap => ({ label: 'Habits', problem, q: 'hb-picks' });
 
 function WhichHabits(): ReactNode {
   const own = F.ownHabits(),
     [starts, setStarts] = useState<Set<HabitStart>>(F.pickedStarts),
     [dropped, setDropped] = useState<Set<string>>(() => new Set()),
-    [ask, setAsk] = useState<HabitStart | null>(null),
+    [ask, setAsk] = useState<HabitStart | 'own' | null>(null),
     [err, setErr] = useState<Gap | null>(null),
     [tries, setTries] = useState(0),
     kept = new Set(own.filter((h) => !dropped.has(h.k)).map((h) => h.k)),
@@ -45,6 +46,30 @@ function WhichHabits(): ReactNode {
     if (F.fourthAt(next, kept)) setAsk(s);
     else setStarts(next);
   };
+  /** The fourth-new note: Add now takes the pick (or opens the sheet for one's own); Save it for later leaves it. */
+  const note = (label: string): ReactNode => (
+    <div className="callout" role="group" aria-label={label}>
+      <p className="m0" role="status">
+        {FOURTH_NOTE}
+      </p>
+      <div className="btns eq">
+        <button
+          type="button"
+          className="btn tonal sm"
+          onClick={() => {
+            if (ask === 'own') ownSheet();
+            else if (ask) setStarts(new Set(starts).add(ask));
+            setAsk(null);
+          }}
+        >
+          Add now
+        </button>
+        <button type="button" className="btn tonal sm" onClick={() => setAsk(null)}>
+          Save it for later
+        </button>
+      </div>
+    </div>
+  );
   const flipOwn = (k: string): void => {
     setErr(null);
     setDropped((d) => {
@@ -95,28 +120,7 @@ function WhichHabits(): ReactNode {
                 );
               })}
             </div>
-            {ask && g.starts.includes(ask) ? (
-              <div className="callout" role="group" aria-label={START[ask].l}>
-                <p className="m0" role="status">
-                  {FOURTH_NOTE}
-                </p>
-                <div className="btns eq">
-                  <button
-                    type="button"
-                    className="btn tonal sm"
-                    onClick={() => {
-                      setStarts(new Set(starts).add(ask));
-                      setAsk(null);
-                    }}
-                  >
-                    Add now
-                  </button>
-                  <button type="button" className="btn tonal sm" onClick={() => setAsk(null)}>
-                    Save it for later
-                  </button>
-                </div>
-              </div>
-            ) : null}
+            {ask && ask !== 'own' && g.starts.includes(ask) ? note(START[ask].l) : null}
           </div>
         ))}
         {own.length ? (
@@ -138,13 +142,19 @@ function WhichHabits(): ReactNode {
             })}
           </div>
         ) : null}
+        {ask === 'own' ? note('Your own') : null}
         <div className="list group">
           <button
             type="button"
             className="row rowb add"
             aria-haspopup="dialog"
             data-opener="habit-own"
-            onClick={() => openSheet({ k: 'habit', id: null, fill: { label: '', own: true } })}
+            onClick={() => {
+              setErr(null);
+              // "+ Your own" counts as a pick (owner, 28 Dec): the note comes before the sheet opens.
+              if (F.fourthAt(starts, kept, 1)) setAsk('own');
+              else ownSheet();
+            }}
           >
             <span className="lbl">
               <span className="what">+ Your own</span>

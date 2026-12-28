@@ -18,7 +18,7 @@
 import { EXAM_QUIET_DAYS } from '../../shared/model/goals.ts';
 import { kcalInUse } from './kcalfloor.ts';
 import { activityMins, briskDaily } from './activemins.ts';
-import { habitDone, habitDue, habitOwed } from './habits.ts';
+import { habitDone, habitDue, habitOwed, habitWeek } from './habits.ts';
 import { addD, diffD, dow, earlier, mins, today, wkStart } from '../../shared/model/dates.ts';
 import { ALL_SLOTS, CLASS_ID, eatsOf, MAC, type MacKey, slotsFor } from '../../shared/model/defaults.ts';
 import {
@@ -311,6 +311,16 @@ export function lastNightOf(k: string, now: Date = new Date()): string | null {
 /** The day a habit's row on day `d` ticks: Phone on charge's is last night's until midday, on today (28 Dec). */
 export const tickDayOf = (h: Habit, d: string, now: Date = new Date()): string =>
   h.start === 'phone' && d === today() ? (lastNightOf(h.k, now) ?? d) : d;
+/** A times-a-week habit's week as its row on day `d` shows it: the week of the night it ticks (Phone on charge, until
+ *  midday), so Sunday night's tick on Monday morning reads in Sunday's week (review, 28 Dec). */
+export const nightWeek = (h: Habit, d: string): { done: number; of: number } => habitWeek(h, tickDayOf(h, d));
+/** The one Steps (review, 28 Dec): the Steps habit of the day's plan, made from the ready-made start or the plan's
+ *  own steps row. */
+export const stepsHabit = (d: string): Habit | undefined =>
+  planOn(d).habits.find((h) => h.start === 'steps' || h.k === 'steps');
+/** Its goal a day: the habit's own count, or for the plan's steps row the plan's step target; 0 for a tick. */
+export const stepsGoal = (h: Habit | undefined, d: string): number =>
+  !h ? 0 : h.t === 'count' ? (h.goal ?? 0) : h.k === 'steps' && !h.t ? planOn(d).settings.steps : 0;
 /** Which areas were tracked on a date. */
 export const trackingOn = (d: string): Track => dayTargets(d).track;
 /** Whether a day shows protein and calories (owner, 18 Dec): only with Track macros. With "Tick it's done" the day has
@@ -1006,11 +1016,13 @@ export function timeline(d: string): Item[] {
     else untimed.unshift(w);
   }
   if (!rec.off && tr.habits) {
-    for (const h of c.habits)
-      if (sh[h.k] !== false && habitDue(h, d, rec)) {
-        const on = tickDayOf(h, d);
-        untimed.push({ k: 'habit', key: h.k, t: '', done: habitDone(h, on === d ? rec : readDay(on)) });
-      }
+    for (const h of c.habits) {
+      if (sh[h.k] === false) continue;
+      // Phone on charge (28 Dec): until midday its row is last night's, shown and counted by that night's rule.
+      const on = tickDayOf(h, d),
+        r = on === d ? rec : readDay(on);
+      if (habitDue(h, on, r)) untimed.push({ k: 'habit', key: h.k, t: '', done: habitDone(h, r) });
+    }
     if (sh.brisk !== false && briskDaily(d)) untimed.push({ k: 'habit', key: 'brisk', t: '', done: !!rec.brisk });
   }
   untimed.sort((p, q) => (p.k === 'mfp' ? 1 : 0) - (q.k === 'mfp' ? 1 : 0));

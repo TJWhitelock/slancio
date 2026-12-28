@@ -299,6 +299,7 @@ export function cleanHabits(v: unknown): Habit[] {
       if (typeof h.fresh === 'boolean') out.fresh = h.fresh;
       const added = cleanDate(h.added);
       if (added) out.added = added;
+      if (h.noCue === true) out.noCue = true;
       return out;
     })
     .filter((h) => h.k && h.label && !RESERVED_HABIT.has(h.k))

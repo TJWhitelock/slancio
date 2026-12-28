@@ -2,14 +2,14 @@
 // and which habits show on Today. Habits only (15 Dec decisions): brisk minutes are in Exercise, the weigh-in in What
 // you track beside the other body things.
 import { numbersHidden, shownLabel } from '../../lib/hidenumbers.ts';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
+import { addAsksFirst, FOURTH_NOTE } from '../../lib/habitstarts.ts';
 import { areaOn } from '../../lib/areas.ts';
 import { cfg } from '../../lib/docs.ts';
 import { BriskRows } from './areas.tsx';
 import * as A from '../../lib/actions.ts';
-import { RowBtn, TickRow } from '../../components/ui.tsx';
+import { TickRow } from '../../components/ui.tsx';
 import { HabitRows } from '../../components/HabitRows.tsx';
-import { stepsValue } from './groups.tsx';
 import { habitRecent, recentText } from '../../lib/habits.ts';
 import { MAX_HABITS } from '../../lib/changes/plan.ts';
 import { openSheet } from '../../lib/ui.ts';
@@ -20,6 +20,8 @@ import type { Habit } from '../../../shared/model/types.ts';
 import { NavBar } from '../../components/NavBar.tsx';
 
 export function Look(): ReactNode {
+  // The fourth-new note (owner, 28 Dec), asked before the sheet opens, so nothing typed is lost.
+  const [ask, setAsk] = useState(false);
   const c = cfg(),
     s = c.settings,
     sh = s.show;
@@ -29,22 +31,9 @@ export function Look(): ReactNode {
   return (
     <>
       <NavBar title="Habits" />
-      {/* The steps target lives here (programme review H2: reachable with Exercise off). */}
       {/* Brisk minutes' home is Exercise; with Exercise off they stay here, so they can still be reached (programme
           review H2, Fable's habits review). */}
       {s.track.habits && !areaOn('exercise', c) ? <BriskRows /> : null}
-      {s.track.habits ? (
-        <div className="list group">
-          <RowBtn
-            title="Steps"
-            value={stepsValue()}
-            chevron
-            haspopup
-            opener="set-steps"
-            onClick={() => openSheet({ k: 'setting', key: 'steps' })}
-          />
-        </div>
-      ) : null}
       <section className="card">
         <h2>Your habits</h2>
         {c.settings.track.habits ? (
@@ -60,6 +49,28 @@ export function Look(): ReactNode {
             ) : (
               <small>No habits yet.</small>
             )}
+            {ask ? (
+              <div className="callout" role="group" aria-label="Four new ones this month">
+                <p className="m0" role="status">
+                  {FOURTH_NOTE}
+                </p>
+                <div className="btns eq">
+                  <button
+                    type="button"
+                    className="btn tonal sm"
+                    onClick={() => {
+                      setAsk(false);
+                      openSheet({ k: 'habit', id: null });
+                    }}
+                  >
+                    Add now
+                  </button>
+                  <button type="button" className="btn tonal sm" onClick={() => setAsk(false)}>
+                    Save it for later
+                  </button>
+                </div>
+              </div>
+            ) : null}
             {c.habits.length < MAX_HABITS ? (
               <div className="list group">
                 <button
@@ -67,7 +78,7 @@ export function Look(): ReactNode {
                   className="row rowb add"
                   aria-haspopup="dialog"
                   data-opener="habit-add"
-                  onClick={() => openSheet({ k: 'habit', id: null })}
+                  onClick={() => (addAsksFirst() ? setAsk(true) : openSheet({ k: 'habit', id: null }))}
                 >
                   <span className="lbl">
                     <span className="what">+ Add a habit</span>

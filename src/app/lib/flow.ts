@@ -477,22 +477,31 @@ export const pickedStarts = (): Set<HabitStart> =>
 /** Whether a pick now makes four new ones this month (the agreed rules: one note, at the fourth): `starts` and the own
  *  habits kept (`own`, keys) after the pick, a saved one answered "Most days already" not counted. Every habit of the
  *  plan is on the page (a start or one of the person's own), so these are all the habits there would be. */
-export function fourthAt(starts: ReadonlySet<HabitStart>, own: ReadonlySet<string>): boolean {
+export function fourthAt(starts: ReadonlySet<HabitStart>, own: ReadonlySet<string>, more = 0): boolean {
   const saved = cfg().habits,
     isNew = (h: Habit | undefined): boolean => h?.fresh !== false,
     n =
       [...starts].filter((s) => isNew(saved.find((h) => h.start === s && !ownHabits().includes(h)))).length +
-      saved.filter((h) => own.has(h.k) && isNew(h)).length;
+      saved.filter((h) => own.has(h.k) && isNew(h)).length +
+      // "+ Your own" tapped: one more, not made yet.
+      more;
   return n === 4;
 }
 /** "Which habits?"'s Next: each start picked and not saved yet is added with nothing filled in; a start or own habit
- *  taken off is removed. Checked whole first. Then "Your habits". */
+ *  taken off is removed. Checked whole first. Then "Your habits". Nothing picked: Habits goes off. */
 export function savePicks(starts: ReadonlySet<HabitStart>, own: ReadonlySet<string>): string | null {
   const c = cfg(),
     mine = ownHabits(),
     kept = c.habits.filter((h) => (mine.includes(h) ? own.has(h.k) : !!h.start && starts.has(h.start))),
     adds = [...starts].filter((s) => !c.habits.some((h) => h.start === s && !mine.includes(h)));
-  if (!kept.length && !adds.length) return 'Pick one, or add your own';
+  // Nothing picked (owner, 28 Dec): Habits is switched off, and set-up carries on.
+  if (!kept.length && !adds.length) {
+    for (const h of c.habits) plan.removeHabit(h.k);
+    plan.setTrack({ habits: false });
+    habitsAt = 'pick';
+    emit();
+    return null;
+  }
   if (kept.length + adds.length > plan.MAX_HABITS) return `You can have up to ${plan.MAX_HABITS} habits`;
   for (const h of c.habits) if (!kept.includes(h)) plan.removeHabit(h.k);
   // In the groups' order.
