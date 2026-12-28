@@ -1,10 +1,11 @@
 // A habit's row (owner, 28 Dec: the corrected habits set-up): its name, what is set ("4,500 a day · Every day · After
 // lunch", or "Tap to set up"), and Edit or Set up. One tap opens the habit sheet. The same rows in set-up's "Your
 // habits" and in Settings › Habits. No source lines, no streaks.
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import type { Habit } from '../../shared/model/types.ts';
 import { FOURTH_NOTE, notSetUp, rowText } from '../lib/habitstarts.ts';
 import { openSheet } from '../lib/ui.ts';
+import { TickBox } from './ui.tsx';
 
 export function HabitRows(p: {
   habits: readonly Habit[];
@@ -63,6 +64,40 @@ export function FourthNote(p: { onAdd: () => void; onLater: () => void }): React
           Save it for later
         </button>
       </div>
+    </div>
+  );
+}
+
+/** "Which habits?" as one list (Tom's review, 28 Dec, the approved mockup): each ready-made start with the one line of
+ *  what it asks for, as rows pressed or not, with a ring that ticks. The name is the button's name; its line is read
+ *  after it. The same rows in set-up (pick any) and on Settings' "Add a habit" (pick one). */
+export function PickRows(p: {
+  label: string;
+  rows: readonly { k: string; l: string; note: string; on: boolean }[];
+  onTap: (k: string) => void;
+}): ReactNode {
+  const id = useId();
+  return (
+    <div className="list group hbopts" role="group" aria-label={p.label}>
+      {p.rows.map((r, i) => (
+        <button
+          key={r.k}
+          type="button"
+          className="row rowb"
+          aria-pressed={r.on}
+          aria-labelledby={`${id}${i}`}
+          aria-describedby={`${id}${i}d`}
+          onClick={() => p.onTap(r.k)}
+        >
+          <span className="lbl">
+            <span className="what" id={`${id}${i}`}>
+              {r.l}
+            </span>
+            <small id={`${id}${i}d`}>{r.note}</small>
+          </span>
+          <TickBox on={r.on} />
+        </button>
+      ))}
     </div>
   );
 }

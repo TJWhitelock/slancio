@@ -1,5 +1,5 @@
-// Tom's review, 28 Dec (items 7 and 13): a chip tapped on a phone keeps no focus ring (Row on the Cardio page, Up by…
-// on Which habits), while the keyboard's focus is always shown. A tap marks the page as used by touch or mouse until
+// Tom's review, 28 Dec (items 7 and 13): a chip tapped on a phone keeps no focus ring (Row on the Cardio page, a
+// habit's How long), while the keyboard's focus is always shown. A tap marks the page as used by touch or mouse until
 // the next key. Made-up people only.
 import { expect, test } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
@@ -12,6 +12,7 @@ test('a chip tapped keeps no ring; the keyboard’s ring stays', async ({ browse
   await seed(page, fixturePlan());
   await page.goto('/#more/habits');
   await page.getByRole('button', { name: '+ Add a habit' }).click();
+  await page.locator('#sheet').getByRole('button', { name: 'Stretch', exact: true }).click();
   const chip = page.locator('#sheet .chips button').first();
   await expect(chip).toBeVisible();
   const ring = () => chip.evaluate((e) => getComputedStyle(e).outlineStyle);

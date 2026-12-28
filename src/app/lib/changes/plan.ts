@@ -524,12 +524,9 @@ export interface HabitForm {
   when?: HabitWhen;
   /** Yoga batch A: made from the Yoga or Stretch start (kept while it stays a tick); batch B: the Meditate start. */
   routine?: 'yoga' | 'stretch' | 'meditate';
-  /** Habits set-up (28 Dec): the start it came from, a tick's size, the phone's choice, the up-by time, and "Is this
-   *  new for you?" (types.ts Habit). */
+  /** Habits set-up (28 Dec): the start it came from, a tick's size, and "Is this new for you?" (types.ts Habit). */
   start?: HabitStart;
   size?: number | null;
-  where?: Habit['where'];
-  at?: string;
   fresh?: boolean;
   noCue?: boolean;
 }
@@ -548,8 +545,6 @@ function habitFrom(f: HabitForm): Habit | string {
         sub: '',
         ...(f.t === 'tick' ? { size: f.size } : {}),
         start: f.start,
-        where: f.where,
-        at: f.at,
         fresh: f.fresh,
         noCue: f.noCue,
       },
@@ -561,15 +556,13 @@ function habitFrom(f: HabitForm): Habit | string {
     return `Set a goal between 1 and ${MAX_HABIT_GOAL.toLocaleString('en-GB')}`;
   return { k: '', label, sub, t: f.t, goal, ...w };
 }
-/** A cleaned habit's start details only (start, size, where, at, fresh). */
+/** A cleaned habit's start details only (start, size, fresh). */
 function details(h: Habit | undefined): Partial<Habit> {
   if (!h) return {};
-  const { start, size, where, at, fresh, noCue } = h;
+  const { start, size, fresh, noCue } = h;
   return {
     ...(start ? { start } : {}),
     ...(size ? { size } : {}),
-    ...(where ? { where } : {}),
-    ...(at ? { at } : {}),
     ...(fresh !== undefined ? { fresh } : {}),
     ...(noCue ? { noCue } : {}),
   };

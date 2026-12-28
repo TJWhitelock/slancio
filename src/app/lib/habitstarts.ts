@@ -1,6 +1,7 @@
-// The habits set-up (owner, 28 Dec: the corrected habits set-up, the agreed habits rules): the ready-made starts in
-// their four groups, what each start's sheet asks, the words a habit's row shows, the habit's moment as kept in its
-// Note, and the count behind the one note at a fourth new habit in 28 days. Nothing arrives with a number. Pure reads.
+// The habits set-up (owner, 28 Dec: the corrected habits set-up, the agreed habits rules): the ready-made starts,
+// researched ones only, in one list (Tom's review, 28 Dec), what each start's sheet asks, the words a habit's row shows,
+// the habit's moment as kept in its Note, and the count behind the one note at a fourth new habit in 28 days. Nothing
+// arrives with a number. Pure reads.
 import { addD, num, today } from '../../shared/model/dates.ts';
 import type { Cfg, Habit, HabitStart, HabitType, HabitWhen } from '../../shared/model/types.ts';
 import type { HabitForm } from './changes/plan.ts';
@@ -9,11 +10,13 @@ import { durWords } from './durwords.ts';
 import { isOpen, whenText } from './habits.ts';
 
 /** What a start's sheet asks: a goal a day left empty (Steps, Water), size chips with none selected (Read, Meditate,
- *  Stretch), the phone's three equal choices, a blank time (Up by…), or nothing beyond a tick. */
-export type StartKind = 'goal' | 'size' | 'phone' | 'upby' | 'tick';
+ *  Stretch), or nothing beyond a tick (Yoga). */
+export type StartKind = 'goal' | 'size' | 'tick';
 export interface StartInfo {
   l: string;
   kind: StartKind;
+  /** The one line under its name on "Which habits?": what it asks for. */
+  note: string;
   /** Size chips, in minutes. */
   sizes?: readonly number[];
   /** The one line under the goal (the agreed rules name these two only). */
@@ -21,48 +24,25 @@ export interface StartInfo {
   /** Its menu: Yoga's or Stretch's routines, Meditate's techniques (yoga batches A and B). */
   routine?: Habit['routine'];
 }
+/** "2, 5 or 10 minutes". */
+const sizesNote = (m: readonly number[]): string => `${m.slice(0, -1).join(', ')} or ${m.at(-1)} minutes`;
 export const START: Record<HabitStart, StartInfo> = {
-  steps: { l: 'Steps', kind: 'goal', help: 'Your usual day plus 500 to 1,000 is a good start.' },
-  water: { l: 'Water', kind: 'goal', help: 'Your usual day plus 1 or 2 is a good start.' },
-  teeth: { l: 'Clean between teeth', kind: 'tick' },
-  stretch: { l: 'Stretch', kind: 'size', sizes: [2, 5, 10], routine: 'stretch' },
-  upby: { l: 'Up by…', kind: 'upby' },
-  shower: { l: 'Shower', kind: 'tick' },
-  meditate: { l: 'Meditate', kind: 'size', sizes: [2, 5, 10], routine: 'meditate' },
-  read: { l: 'Read', kind: 'size', sizes: [5, 10, 20] },
-  phone: { l: 'Phone on charge', kind: 'phone' },
-  paint: { l: 'Paint or draw', kind: 'tick' },
-  instrument: { l: 'Play an instrument', kind: 'tick' },
-  language: { l: 'Learn a language', kind: 'tick' },
-  call: { l: 'Call a friend or family', kind: 'tick' },
-  volunteer: { l: 'Volunteer', kind: 'tick' },
-  yoga: { l: 'Yoga', kind: 'tick', routine: 'yoga' },
+  steps: { l: 'Steps', kind: 'goal', note: 'A goal a day', help: 'Your usual day plus 500 to 1,000 is a good start.' },
+  water: { l: 'Water', kind: 'goal', note: 'A goal a day', help: 'Your usual day plus 1 or 2 is a good start.' },
+  stretch: { l: 'Stretch', kind: 'size', note: sizesNote([2, 5, 10]), sizes: [2, 5, 10], routine: 'stretch' },
+  meditate: { l: 'Meditate', kind: 'size', note: sizesNote([2, 5, 10]), sizes: [2, 5, 10], routine: 'meditate' },
+  read: { l: 'Read', kind: 'size', note: sizesNote([5, 10, 20]), sizes: [5, 10, 20] },
+  yoga: { l: 'Yoga', kind: 'tick', note: 'Routines to follow', routine: 'yoga' },
 };
-/** The four plain groups, as "Which habits?" shows them. Yoga is added under Body in Settings only, so its routines
- *  can still be reached. */
-export const GROUPS: readonly { t: string; starts: readonly HabitStart[] }[] = [
-  { t: 'Body', starts: ['steps', 'water', 'teeth', 'stretch', 'upby', 'shower'] },
-  { t: 'Mind', starts: ['meditate', 'read', 'phone'] },
-  { t: 'Hobbies', starts: ['paint', 'instrument', 'language'] },
-  { t: 'People', starts: ['call', 'volunteer'] },
-];
-export const groupsFor = (settings: boolean): typeof GROUPS =>
-  settings ? GROUPS.map((g) => (g.t === 'Body' ? { ...g, starts: [...g.starts, 'yoga' as const] } : g)) : GROUPS;
-/** Phone on charge's three equal choices. */
-export const WHERE: readonly { v: NonNullable<Habit['where']>; l: string }[] = [
-  { v: 'out', l: 'Outside the bedroom' },
-  { v: 'across', l: 'Across the room' },
-  { v: 'silent', l: 'On silent' },
-];
-/** Up by…'s name: "Up by 07:00", or "Up by…" with no time. */
-export const upByName = (at: string | undefined): string => (at ? `Up by ${at}` : START.upby.l);
+/** The ready-made starts, as "Which habits?" lists them (Tom's review, 28 Dec: researched ones only, one list). */
+export const STARTS: readonly HabitStart[] = ['steps', 'water', 'stretch', 'meditate', 'read'];
+/** Settings adds Yoga at the end, so its routines can still be reached; set-up does not. */
+export const startsFor = (settings: boolean): readonly HabitStart[] => (settings ? [...STARTS, 'yoga'] : STARTS);
 /** The Steps info sheet, opened only from its i button (owner allowed it, 28 Dec). Never shown because a goal is low. */
 export const STEPS_INFO =
   'There’s no official UK step target. In large studies the pattern levels off at about 7,000 to 8,000 a day. 10,000 began as a pedometer’s name.';
-/** The set-up hint and the two-months line (shown once, on "Which habits?"). */
+/** The set-up hint on "Which habits?" (the two-months line went, Tom's review, 28 Dec). */
 export const PICK_HINT = 'Pick any, or add your own. One to three is a good start.';
-export const TWO_MONTHS =
-  'Simple daily habits often feel automatic after about two months. It varies a lot. Bigger ones take longer.';
 /** Under Every day (the agreed rules' slack line). */
 export const EVERY_DAY_LINE = 'Every day is the aim. A day or two off in a week is part of the plan.';
 /** The one note at a fourth new habit in 28 days. */
@@ -111,8 +91,6 @@ export interface SheetAnswers {
   t: HabitType | null;
   goal: string;
   size: number | null;
-  where: Habit['where'] | null;
-  at: string;
   kind: WhenKind | null;
   days: number[];
   times: number | null;
@@ -145,15 +123,13 @@ export function formOf(a: SheetAnswers, h: Habit | undefined): HabitForm | strin
     tt: HabitType = own ? (a.t ?? 'tick') : kind === 'goal' && a.goal.trim() !== '' ? 'count' : 'tick',
     routine = h?.routine ?? info?.routine;
   return {
-    label: own ? a.label : kind === 'upby' ? upByName(a.at) : (info?.l ?? a.label),
+    label: own ? a.label : (info?.l ?? a.label),
     sub,
     t: tt,
     goal: tt === 'tick' ? null : num(a.goal),
     when,
     ...(tt === 'tick' && (own || kind === 'size') && a.size ? { size: a.size } : {}),
     ...(a.start ? { start: a.start } : {}),
-    ...(kind === 'phone' && a.where ? { where: a.where } : {}),
-    ...(kind === 'upby' && a.at ? { at: a.at } : {}),
     ...(a.fresh ? { fresh: a.fresh === 'yes' } : {}),
     ...(noCue ? { noCue: true } : {}),
     // A routine habit stays one while it's a tick (a changed one keeps what it was).
@@ -162,9 +138,9 @@ export function formOf(a: SheetAnswers, h: Habit | undefined): HabitForm | strin
 }
 
 /* ---------- a habit's row (set-up's Your habits and Settings › Habits) ---------- */
-/** Nothing set on the sheet yet: no goal, size, choice, time, how often, moment or answer. */
+/** Nothing set on the sheet yet: no goal, size, how often, moment or answer. */
 export function notSetUp(h: Habit): boolean {
-  return !h.t && !h.size && !h.where && !h.at && isOpen(h) && !h.sub.trim() && h.fresh === undefined && !h.noCue;
+  return !h.t && !h.size && isOpen(h) && !h.sub.trim() && h.fresh === undefined && !h.noCue;
 }
 /** The row's line: "Tap to set up" until set, then "4,500 a day · Every day · After lunch" or "Tick · 3 times a week ·
  *  In bed". Goals left out while numbers are hidden. */
@@ -181,9 +157,7 @@ export function rowText(h: Habit, hideNumbers = false): string {
           : `${h.goal ?? 1} minutes a day`
         : h.size
           ? durWords(h.size)
-          : h.where
-            ? (WHERE.find((x) => x.v === h.where)?.l ?? '')
-            : 'Tick';
+          : 'Tick';
   return [amount, whenText(h), h.sub.trim()].filter(Boolean).join(' · ');
 }
 

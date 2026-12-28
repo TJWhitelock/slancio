@@ -1,12 +1,12 @@
 // A habit's sheet (owner, 28 Dec: the corrected habits set-up, the agreed habits rules), the same from set-up's "Your
-// habits" and from Settings › Habits. Adding one picks a ready-made start from the four groups, or the person's own.
+// habits" and from Settings › Habits. Adding one picks a ready-made start from the one list, or the person's own.
 // A start asks only its own question, with nothing filled in: Steps and Water a goal a day left empty (with the one
-// helper line each), Read, Meditate and Stretch a size with none selected, Phone on charge its three equal choices,
-// Up by… a blank time. Then how often (none selected), when it fits (optional, kept in the Note) and whether it is new.
+// helper line each), Read, Meditate and Stretch a size with none selected. Then how often (none selected), when it
+// fits (optional, kept in the Note) and whether it is new.
 // Steps has an i button for its background, opened only by choice. Nothing appears because a goal is low.
 import { type ReactNode, useState } from 'react';
 import { num } from '../../../shared/model/dates.ts';
-import type { Habit, HabitStart, HabitType, HabitWhen } from '../../../shared/model/types.ts';
+import type { HabitStart, HabitType, HabitWhen } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
 import {
@@ -16,17 +16,17 @@ import {
   cueOf,
   EVERY_DAY_LINE,
   formOf,
-  groupsFor,
   START,
   STEPS_INFO,
+  startsFor,
   stepsKey,
-  WHERE,
   type WhenKind,
 } from '../../lib/habitstarts.ts';
 import { routineOf } from '../../lib/habits.ts';
 import { fail, type HabitFill, openSheet } from '../../lib/ui.ts';
 import { DurationField, TimeField } from '../pickers.tsx';
 import { Input, RadioGrid, RowBtn } from '../ui.tsx';
+import { PickRows } from '../HabitRows.tsx';
 import { SheetPage, Step } from './frame.tsx';
 import { Gone } from './parts.tsx';
 
@@ -61,16 +61,12 @@ function OneChips<T extends string | number>(p: {
   items: readonly { v: T; l: string }[];
   value: T | null;
   onPick: (v: T | null) => void;
-  /** Read out only: the sheet's title already says what the choice is (Phone on charge). */
-  quiet?: boolean;
 }): ReactNode {
   return (
     <div className="f">
-      {p.quiet ? null : (
-        <span className="flab" aria-hidden="true">
-          {p.label}
-        </span>
-      )}
+      <span className="flab" aria-hidden="true">
+        {p.label}
+      </span>
       <div className="chips" role="group" aria-label={p.label}>
         {p.items.map((it) => {
           const on = it.v === p.value;
@@ -104,8 +100,6 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
     [t, setT] = useState<HabitType | null>(h ? (h.t ?? 'tick') : null),
     [goal, setGoal] = useState(h?.goal != null ? String(h.goal) : ''),
     [size, setSize] = useState<number | null>(h?.size ?? null),
-    [where, setWhere] = useState<Habit['where'] | null>(h?.where ?? null),
-    [at, setAt] = useState(h?.at ?? ''),
     // "Make a habit for this" keeps its every day (or times a week); "+ Your own" starts with none selected.
     [kind, setKind] = useState<WhenKind | null>(kindOf(w, !!h || (!!fill && !fill.own))),
     [days, setDays] = useState<number[]>(w && 'days' in w ? w.days : []),
@@ -131,8 +125,6 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
         t,
         goal,
         size,
-        where: where ?? null,
-        at,
         kind,
         days,
         times,
@@ -172,8 +164,6 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
             setStart(v);
             setGoal('');
             setSize(null);
-            setWhere(null);
-            setAt('');
             if (v !== '') setLabel('');
           }}
         />
@@ -236,10 +226,6 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
           value={size}
           onPick={setSize}
         />
-      ) : info0?.kind === 'phone' ? (
-        <OneChips label="Which way?" items={WHERE} value={where ?? null} onPick={setWhere} quiet />
-      ) : info0?.kind === 'upby' ? (
-        <TimeField label="Time" value={at} onChange={setAt} optional />
       ) : null}
       {chosen ? (
         <>
@@ -335,41 +321,20 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
   );
 }
 
-/** A new habit's start: the four groups (with Yoga, Settings › Habits only adds habits here), or the person's own. */
+/** A new habit's start: the one list (with Yoga, Settings › Habits only adds habits here), or the person's own. */
 function StartPick({ value, onPick }: { value: HabitStart | '' | null; onPick: (v: HabitStart | '') => void }) {
   return (
     <div className="hbpick">
-      {groupsFor(true).map((g) => (
-        <div key={g.t} className="fsec">
-          <h3 className="over" id={`hs-${g.t}`}>
-            {g.t}
-          </h3>
-          <div className="chips" role="group" aria-labelledby={`hs-${g.t}`}>
-            {g.starts.map((s) => {
-              const on = value === s;
-              return (
-                <button
-                  key={s}
-                  type="button"
-                  className={`chip${on ? ' on' : ''}`}
-                  aria-pressed={on}
-                  onClick={() => onPick(s)}
-                >
-                  {START[s].l}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ))}
-      <div className="chips" role="group" aria-label="Your own">
-        <button
-          type="button"
-          className={`chip${value === '' ? ' on' : ''}`}
-          aria-pressed={value === ''}
-          onClick={() => onPick('')}
-        >
-          Your own
+      <PickRows
+        label="Which habit?"
+        rows={startsFor(true).map((s) => ({ k: s, l: START[s].l, note: START[s].note, on: value === s }))}
+        onTap={(k) => onPick(k as HabitStart)}
+      />
+      <div className="list group">
+        <button type="button" className="row rowb add" aria-pressed={value === ''} onClick={() => onPick('')}>
+          <span className="lbl">
+            <span className="what">+ Your own</span>
+          </span>
         </button>
       </div>
     </div>

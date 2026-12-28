@@ -25,7 +25,7 @@ import {
 } from '../../shared/model/splits.ts';
 import { planKeyDays, lengthChoice, inSessionOrder, placeInDays, splitLegs } from '../../shared/model/gymdays.ts';
 import type { Habit, HabitStart, SetupArea } from '../../shared/model/types.ts';
-import { GROUPS, START } from './habitstarts.ts';
+import { START, STARTS } from './habitstarts.ts';
 import { cleanWork, fromBlocks, workProblem, type WorkHours } from '../../shared/model/work.ts';
 import * as exCh from './changes/exercise.ts';
 import * as A from './actions.ts';
@@ -496,8 +496,7 @@ export function habitsBack(): void {
   if (a) openArea(a, 'last');
 }
 /** Habits that "Which habits?" shows as the person's own (no set-up start: own ones, and Yoga from Settings). */
-export const ownHabits = (): Habit[] =>
-  cfg().habits.filter((h) => !h.start || !GROUPS.some((g) => g.starts.includes(h.start as HabitStart)));
+export const ownHabits = (): Habit[] => cfg().habits.filter((h) => !h.start || !STARTS.includes(h.start));
 /** The starts picked as "Which habits?" opens: those already saved. */
 export const pickedStarts = (): Set<HabitStart> =>
   new Set(cfg().habits.flatMap((h) => (h.start && !ownHabits().includes(h) ? [h.start] : [])));
@@ -535,8 +534,8 @@ export function savePicks(starts: ReadonlySet<HabitStart>, own: ReadonlySet<stri
   }
   if (kept.length + adds.length > MAX_HABITS) return plan.HABITS_FULL;
   for (const h of c.habits) if (!kept.includes(h)) plan.removeHabit(h.k);
-  // In the groups' order.
-  for (const s of GROUPS.flatMap((g) => g.starts).filter((x) => adds.includes(x))) {
+  // In the list's order.
+  for (const s of STARTS.filter((x) => adds.includes(x))) {
     const info = START[s],
       o = plan.addHabit({
         label: info.l,

@@ -2059,9 +2059,11 @@ p.foot.rcfoot{margin:0}
 /* Also a stepper in its own question box (Cardio sessions a week, Tom's review 28 Dec: it was small and grey). */
 :is(.flowstep > .stepper,.flowstep > [data-q] > .stepper){flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2) var(--s3)}
 :is(.flowstep > .stepper,.flowstep > [data-q] > .stepper) output{font-size:var(--t-title2);color:var(--ink);min-width:2.5em}
-/* Habits set-up (28 Dec): the groups of starts, a habit's row with Edit or Set up, and the Steps i button. */
+/* Habits set-up (28 Dec): the one list of starts (Tom's review: each with its line and a ring at the end, the line
+   between rows the full width), a habit's row with Edit or Set up, and the Steps i button. */
 .hbpick{display:flex;flex-direction:column;gap:var(--s4)}
-.hbpick .fsec{display:flex;flex-direction:column;gap:var(--s2)}
+.hbopts .row{--inset:0px}
+.hbopts .what{font-weight:600}
 .hrows .rowbtn{flex-wrap:wrap;column-gap:var(--s2);row-gap:0}
 .hrows .rowbtn > .lbl{flex:1 1 10em;min-width:0}
 .hrows .hact{flex:none;margin-left:auto;color:var(--accent);font-weight:600;min-width:var(--tap);min-height:var(--tap);display:grid;place-items:center;padding:0 var(--s2)}
