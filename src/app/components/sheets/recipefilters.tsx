@@ -1,5 +1,6 @@
 // The Recipes Filters sheet (P4, 21 Dec 2026; the cookbook pass, 23 Dec; the owner's Filters mockup, 25 Dec: removable
-// chips over the list, one sheet to add them, a live count). Its groups, each with its own Clear: Cuisine (pick any, the
+// chips over the list, one sheet to add them, a live count). Its groups, each with its own Clear: Kind (pick any, the
+// meal's dish families, biggest first: 28 Dec), Cuisine (pick any, the
 // big four first, More… past 8), Ready in (one), Main protein (pick any; once the live import's rows carry one), Good
 // for (Freezes, Packed lunch, Before training once the live recipes have one, Microwave only or No-cook), Diet (only
 // what narrows the diet in Settings), the nutrients for your portion, Ingredients (must have, leave out: a step each)
@@ -11,7 +12,14 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { DIET_NAME } from '../../../shared/model/diet.ts';
 import { FOOD_SWITCHES } from '../../../shared/model/foodprefs.ts';
-import { CUISINES, type Cuisine, PROTEIN_KEYS, PROTEINS, type Protein } from '../../../shared/recipes/browse.ts';
+import {
+  CUISINES,
+  type Cuisine,
+  FAMILIES,
+  PROTEIN_KEYS,
+  PROTEINS,
+  type Protein,
+} from '../../../shared/recipes/browse.ts';
 import { mealsOffered, type NutrientFilter, WORDS_MAX } from '../../../shared/recipes/rules.ts';
 import { FILTER_WORDS, LIST_WORDS, MEAL_WORDS, NUTRIENT_WORDS, SWITCH_WORDS } from '../../../shared/recipes/words.ts';
 import { timesNow } from '../../lib/foodprefs.ts';
@@ -21,6 +29,7 @@ import {
   clearedFor,
   cuisineOrder,
   dietChoices,
+  kindOrder,
   FILTER_NUTRIENTS,
   type Facets,
   type FilterNutrient,
@@ -257,10 +266,7 @@ function WordsStep(p: {
   );
 }
 
-/** Where the sheet was opened: a list counts within its dish; the Recipes page and the search, the meal (the search
- *  with its words). */
-const withContext = (d: ListFilters): ListFilters =>
-  ui.morePage === 'recipelist' ? d : { ...d, family: null, families: [] };
+/** The search's words, when the sheet was opened from the search: it counts with them. */
 const wordsNow = (): string => (ui.morePage === 'recipesearch' ? searchWords().trim() : '');
 
 export function RecipeFiltersSheet(): ReactNode {
@@ -273,7 +279,7 @@ export function RecipeFiltersSheet(): ReactNode {
     [typed, setTyped] = useState(''),
     // How many each option gives: what the screen under the sheet was answered with, then the sheet's own answers.
     [facets, setFacets] = useState<Facets | null>(() => {
-      const k = keptList(JSON.stringify(searchBody(withContext(listFilters()), wordsNow())));
+      const k = keptList(JSON.stringify(searchBody(listFilters(), wordsNow())));
       return k?.k === 'ok' ? k.a.facets : null;
     }),
     // Picked when the sheet opened, or tapped since: they stay until it closes, so a chip never goes from under the
@@ -291,7 +297,7 @@ export function RecipeFiltersSheet(): ReactNode {
     sw = listSwitches(d),
     always = dietAlways(),
     diets = dietChoices(),
-    key = JSON.stringify(searchBody(withContext(draft), wordsNow()));
+    key = JSON.stringify(searchBody(draft, wordsNow()));
   // How many it will show, and each option's count, asked again a moment after each change.
   // The last count stays on the button meanwhile.
   useEffect(() => {
@@ -334,6 +340,8 @@ export function RecipeFiltersSheet(): ReactNode {
     focusCuisine.current = null;
     cuisineGroup.current?.querySelector<HTMLButtonElement>(`[data-pick="${c}"]`)?.focus();
   }, [allCuisines]);
+  // Kind (28 Dec): the meal's dish families, biggest first; one picked that the meal no longer has stays.
+  const kinds = kindOrder(facets, d.families);
   const proteins = facets?.proteins
       ? PROTEIN_KEYS.filter((k) => facets.proteins?.[k] !== undefined || d.proteins.includes(k))
       : d.proteins,
@@ -390,6 +398,29 @@ export function RecipeFiltersSheet(): ReactNode {
       size="full"
       save={{ l: FILTER_WORDS.clearAll, on: () => setD(clearedFor({ ...d, meal })) }}
     >
+      {kinds.length ? (
+        <section className="rfsec" aria-labelledby="rf-kind">
+          <GroupHead
+            id="rf-kind"
+            title={LIST_WORDS.kind}
+            any
+            on={d.families.length > 0}
+            clear={() => setD((x) => ({ ...x, families: [] }))}
+          />
+          <div className="chips tap" role="group" aria-labelledby="rf-kind">
+            {kinds.map((k) => (
+              <Pick
+                key={k}
+                data={k}
+                on={d.families.includes(k)}
+                text={FAMILIES[k].name}
+                n={counts ? (counts.families[k] ?? 0) : undefined}
+                flip={() => setD((x) => ({ ...x, families: toggle(x.families, k) }))}
+              />
+            ))}
+          </div>
+        </section>
+      ) : null}
       {cuisines.length ? (
         <section className="rfsec" aria-labelledby="rf-cuisine">
           <GroupHead

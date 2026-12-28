@@ -138,6 +138,8 @@ export type Sheet =
   | { k: 'recent' }
   /** The Recipes list's Filters (P4, 21 Dec). */
   | { k: 'recipeFilters' }
+  /** The Recipes page's Kind (28 Dec): the meal's dish families, pick any. */
+  | { k: 'recipeKind' }
   /** Log it (food rework PR 3, 22 Dec): the recipe on screen, at size `pct`, logged to one of today's meals (`meal`
    *  first). */
   | { k: 'logRecipe'; code: string; meal: DaySlot; pct: number }
@@ -205,32 +207,42 @@ export interface Ui {
   /** The recipe page (P5, 21 Dec): which recipe (#diet/recipe/<code>), for which meal, and the size and portions to
    *  start on (the list's pick, or what was added to a day); null on any other page. */
   recipe: RecipeView | null;
-  /** The Recipes page's list (25 Dec): its meal and dish, from its address (#diet/recipelist/dinner/curry), so a
+  /** Logged before or Recent (28 Dec): which, for which meal, from its address (#diet/recipelist/dinner/logged), so a
    *  reload shows the same list; null on any other page. */
   recipeList: RecipeListView | null;
+  /** An old list's address (25 Dec: #diet/recipelist/dinner/curry) followed: the Recipes page puts its filters in place
+   *  once, then this is null. */
+  recipeLink: RecipeLink | null;
 }
-/** A Recipes list's meal and what it is of: All (no family, no start), a family, Something different's families, or
- *  a start chip. */
+/** Logged before or Recent, for a meal. */
 export interface RecipeListView {
   meal: Meal;
-  family: Family | null;
+  of: 'logged' | 'recent';
+}
+/** An old list's meal and what it was of (before 28 Dec): All (no families, no start), a dish or Something
+ *  different's families, or a start chip. */
+export interface RecipeLink {
+  meal: Meal;
   families: Family[];
   start: 'ready30' | 'freezes' | 'fuel' | null;
 }
 const LIST_STARTS = ['ready30', 'freezes', 'fuel'] as const;
-/** A list's address after #diet/recipelist/: "dinner/curry", "dinner/other:soup+pie", "dinner/freezes", "dinner/all". */
-const listPath = (v: RecipeListView): string =>
-  `${v.meal}/${v.start ?? v.family ?? (v.families.length ? `other:${v.families.join('+')}` : 'all')}`;
-/** A list from its address, each part only ever a known value (never the address's own text), or null. */
-function listOfPath(meal: string, what: string): RecipeListView | null {
+const LIST_OF = ['logged', 'recent'] as const;
+/** A list's address after #diet/recipelist/: "dinner/logged", "breakfast/recent". */
+const listPath = (v: RecipeListView): string => `${v.meal}/${v.of}`;
+/** A list, or an old list's filters, from its address, each part only ever a known value (never the address's own
+ *  text), or null. Old ones: "dinner/curry", "dinner/other:soup+pie", "dinner/freezes", "dinner/all". */
+function listOfPath(meal: string, what: string): RecipeListView | RecipeLink | null {
   const m = MEALS.find((x) => x === meal);
   if (!m) return null;
-  const v: RecipeListView = { meal: m, family: null, families: [], start: null };
+  const of = LIST_OF.find((x) => x === what);
+  if (of) return { meal: m, of };
+  const v: RecipeLink = { meal: m, families: [], start: null };
   if (what === 'all') return v;
   const start = LIST_STARTS.find((x) => x === what);
   if (start) return { ...v, start };
   const family = FAMILY_KEYS.find((x) => x === what);
-  if (family) return { ...v, family };
+  if (family) return { ...v, families: [family] };
   if (!what.startsWith('other:')) return null;
   const parts = what.slice(6).split('+'),
     families = parts.map((x) => FAMILY_KEYS.find((k) => k === x));
@@ -272,6 +284,7 @@ export const ui: Ui = {
   friendsView: 'following',
   recipe: null,
   recipeList: null,
+  recipeLink: null,
 };
 
 /* ---------- open and closed sections ---------- */
@@ -459,6 +472,7 @@ export type Route = Partial<
     | 'friendsView'
     | 'recipe'
     | 'recipeList'
+    | 'recipeLink'
   >
 >;
 /** Social's pages from their address. A handle is taken only when it is one (isHandle: the shape, not reserved), so
@@ -504,11 +518,15 @@ export function parseHash(hash: string): Route | null {
     const code = recipeCode(rc);
     return code ? { tab: 'food', settings: true, morePage: 'recipe', recipe: { code } } : null;
   }
-  // The Recipes page's list with its meal and dish (25 Dec): #diet/recipelist/dinner/curry.
+  // Logged before or Recent for a meal (28 Dec): #diet/recipelist/dinner/logged. An old list's address (25 Dec:
+  // #diet/recipelist/dinner/curry) is the Recipes page with the same filters.
   const rl = /^diet\/recipelist\/([a-z]+)\/([a-z0-9:+-]+)$/.exec(h);
   if (rl) {
-    const recipeList = listOfPath(rl[1] ?? '', rl[2] ?? '');
-    return recipeList ? { tab: 'food', settings: true, morePage: 'recipelist', recipeList } : null;
+    const v = listOfPath(rl[1] ?? '', rl[2] ?? '');
+    if (!v) return null;
+    return 'of' in v
+      ? { tab: 'food', settings: true, morePage: 'recipelist', recipeList: v }
+      : { tab: 'food', settings: true, morePage: 'recipes', recipeLink: v };
   }
   // A day page (#exercise/day/2026-12-07): over Today, on that day.
   const day = /^([a-z]+)\/day\/(\d{4}-\d{2}-\d{2})$/.exec(h),
@@ -1060,7 +1078,7 @@ export function openRecipe(v: RecipeView): void {
   }
   openSettings('recipe');
 }
-/** The Recipes page's list for a tile or a start chip (25 Dec): an entry of its own, its meal and dish in its address. */
+/** Logged before or Recent (28 Dec): an entry of its own, its meal and which in its address. */
 export function openRecipeList(v: RecipeListView): void {
   ui.recipeList = v;
   openSettings('recipelist');
@@ -1125,7 +1143,7 @@ export function followHash(): void {
   // The address says whether a profile is open: one that names none closes it.
   // A recipe's page keeps the size and portions it was opened on when its address is followed again (Back to it).
   const rv = r.recipe && ui.recipe?.code === r.recipe.code ? ui.recipe : r.recipe;
-  Object.assign(ui, { friend: null, recipe: null, recipeList: null }, r, rv ? { recipe: rv } : {});
+  Object.assign(ui, { friend: null, recipe: null, recipeList: null, recipeLink: null }, r, rv ? { recipe: rv } : {});
   // The canonical name for the place.
   replace(hashOf(ui));
 }

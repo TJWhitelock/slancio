@@ -6,6 +6,7 @@ import { keptValue, RECALC_KEY, recalcOffer } from './recalc.ts';
 import type { LeaveOut } from '../../shared/model/leaveout.ts';
 import type { FoodSwitch } from '../../shared/model/foodprefs.ts';
 import type { EatingTimes } from '../../shared/recipes/rules.ts';
+import type { Meal } from '../../shared/recipes/types.ts';
 import * as wc from './weekcheck.ts';
 import { BUSY_RUN_KEY } from './busyrun.ts';
 import { fmtDist, fmtWeight, unitsNow } from './units.ts';
@@ -29,6 +30,7 @@ import { macroBy } from './macroby.ts';
 import { slotNameOn } from './eats.ts';
 import { refreshReminders } from './notify.ts';
 import { setRecipeLogged } from './recipepage.ts';
+import { noteLogged } from './recipes.ts';
 import { totalsAdd } from './recipestore.ts';
 import { RECIPE_WORDS } from '../../shared/recipes/words.ts';
 import * as wp from './weekplan.ts';
@@ -846,10 +848,20 @@ export function eatingOut(d: string, s: Slot, on: boolean): void {
  *  exactly; no meal is logged. Otherwise to meal `s`: with macros its figures, as "I had the idea" logged them,
  *  with "Tick meals" its name only. A meal logged already is replaced only if the sheet named it (`shown`, checked
  *  again now): if not, nothing is logged and false lets the sheet say what it would replace. From a recipe's page
- *  (`code`), the page's bar says what was logged and carries the Undo (UX review, 23 Dec), so it is only read out. */
-export function logRecipe(s: DaySlot, idea: mw.Idea, shown: string | null = null, code?: string): boolean {
+ *  (`code`), the page's bar says what was logged and carries the Undo (UX review, 23 Dec), so it is only read out.
+ *  Logged, a recipe with its meal (`meal`) goes first in Logged before with today (28 Dec); Undo puts that back too. */
+export function logRecipe(s: DaySlot, idea: mw.Idea, shown: string | null = null, code?: string, meal?: Meal): boolean {
   const t = today(),
     names: DocName[] = [monthDoc(t)];
+  /** The day's Undo, then Logged before as it was (only once the day's was put back). */
+  const withMark = (undo: () => string | undefined): (() => string | undefined) => {
+    const putBack = code && meal ? noteLogged(code, meal, t) : null;
+    return () => {
+      const why = undo();
+      if (!why) putBack?.();
+      return why;
+    };
+  };
   if (macrosOnDay(t) && macroBy(t) === 'day') {
     if (frozen(t)) return false;
     const back = snapshot(names, t),
@@ -860,7 +872,7 @@ export function logRecipe(s: DaySlot, idea: mw.Idea, shown: string | null = null
     }
     buzz();
     closeSheet();
-    const undo = guarded(back, names, t);
+    const undo = withMark(guarded(back, names, t));
     if (code) {
       setRecipeLogged({ code, day: t, slot: null, undo });
       say(RECIPE_WORDS.addedTotals);
@@ -879,7 +891,7 @@ export function logRecipe(s: DaySlot, idea: mw.Idea, shown: string | null = null
     t,
     !!code,
   );
-  if (ok && code) setRecipeLogged({ code, day: t, slot: s, undo: guarded(back, names, t) });
+  if (ok && code) setRecipeLogged({ code, day: t, slot: s, undo: withMark(guarded(back, names, t)) });
   return ok;
 }
 /** Undo on a recipe page's bar: what Log it did, taken back (or the reason it can't be). */

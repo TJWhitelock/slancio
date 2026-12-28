@@ -87,6 +87,7 @@ const row = (r: Partial<ListRow>): ListRow => ({
   diet: null,
   fuel: null,
   carbs: null,
+  family: null,
   ...r,
 });
 const answer = (rs: ListRow[]): SearchAnswer => ({
@@ -98,7 +99,7 @@ const answer = (rs: ListRow[]): SearchAnswer => ({
   unopenedFirst: false,
   order: null,
   quick: { ready30: 0, freezes: 0, fuel: 0 },
-  facets: { cuisines: {}, readyIn: {}, proteins: null, good: {} },
+  facets: { families: {}, cuisines: {}, readyIn: {}, proteins: null, good: {} },
 });
 
 beforeAll(async () => {
@@ -214,10 +215,10 @@ describe('another snack (Q5)', () => {
     noteLargest(searchBody({ ...noFilters('dinner'), diet: 'vegan' }, ''), answer([row({ kcal: 620 })]));
     noteLargest(searchBody(noFilters('dinner', { lessSalt: true }), ''), answer([row({ kcal: 620 })]));
     noteLargest(searchBody(noFilters('dinner', { lowerSatFat: true }), ''), answer([row({ kcal: 620 })]));
-    // A dish family picked on the Dish row (24 Dec) narrows it too.
-    noteLargest(searchBody({ ...noFilters('dinner'), family: 'curry' }, ''), answer([row({ kcal: 620 })]));
-    // So does the Recipes page's Something different (several families, 25 Dec).
+    // Kind narrows it too (28 Dec), and so do Saved, Logged before and Recent (only some recipes).
     noteLargest(searchBody({ ...noFilters('dinner'), families: ['soup', 'pie'] }, ''), answer([row({ kcal: 620 })]));
+    noteLargest(searchBody({ ...noFilters('dinner'), saved: true }, ''), answer([row({ kcal: 620 })]));
+    noteLargest(searchBody(noFilters('dinner'), '', undefined, ['t-a']), answer([row({ kcal: 620 })]));
     expect(largestSeen()).toEqual({});
     // The same switches as Settings › Nutrition: it does.
     noteLargest(searchBody(noFilters('dinner', { lessSalt: false }), ''), answer([row({ kcal: 620 })]));
@@ -253,7 +254,7 @@ describe('another snack (Q5)', () => {
     expect(largestNeedsMore(body, page(fifty, 80))).toBe(false);
     // A narrower list says nothing about the meal, so nothing more is asked for.
     expect(largestNeedsMore(searchBody(noFilters('dinner'), 'bowl'), page([row({})], 45))).toBe(false);
-    expect(largestNeedsMore(searchBody({ ...noFilters('dinner'), family: 'curry' }, ''), page([row({})], 45))).toBe(
+    expect(largestNeedsMore(searchBody({ ...noFilters('dinner'), families: ['curry'] }, ''), page([row({})], 45))).toBe(
       false,
     );
   });

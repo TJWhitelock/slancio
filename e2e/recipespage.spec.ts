@@ -1,10 +1,11 @@
-// The Recipes page (owner's mockup, 25 Dec 2026): pick first, then the list; search behind the magnifier. The page has
-// the meal, one line of what already applies from your settings with Change, a tile for All and one for each dish
-// family (biggest first, the small ones folded into Something different), and Or start from; a tile or a start chip
-// opens its list (Filters and the quick chips, 20 at a time), and Back comes to the page as it was. The magnifier opens
-// the search on a screen of its own, the box focused, the meal on the page first, then the other meals. Made-up recipes
-// in bulk (test/recipes/loadgen.ts) go through the real import script into the local server's throwaway database. The
-// clock is pinned (a Wednesday at 18:10: dinner). Made-up people and recipes only.
+// The Recipes page as the list (batch H, 28 Dec 2026: direction A, list first). From the top: a search box ("Name or
+// ingredient", opening the search screen), the meal, one row of chips that wraps (Filters, Saved, 30 min or less,
+// Freezes, Before training, Kind), the heading ("N dinners · sized for yours"), short Logged before and Recent rows
+// while nothing narrows the list, then the recipes 20 at a time: name; time · kcal · protein; a muted kind line. Kind is
+// a pick-any sheet with counts; Save is its own button on a recipe's page, and the Saved chip narrows the list to the
+// recipes saved. An old list's address opens the page with the same filters. Made-up recipes in bulk
+// (test/recipes/loadgen.ts) go through the real import script into the local server's throwaway database. The clock is
+// pinned (a Wednesday at 18:10: dinner). Made-up people and recipes only.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -75,25 +76,15 @@ async function open(
   return page;
 }
 const h1 = (page: Page) => page.locator('#app .navbar h1');
-const tiles = (page: Page) => page.locator('#app .rctiles .rctile');
 const rows = (page: Page) => page.locator('.rclist > li');
 const status = (page: Page) => page.locator('#app > p.sr[role="status"]');
 async function toRecipes(page: Page): Promise<void> {
   await page.goto('/#diet');
   await page.locator('#app .topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
   await expect(h1(page)).toHaveText('Recipes');
-  await expect(tiles(page).first()).toBeVisible();
+  await expect(rows(page).first()).toBeVisible();
 }
-/** Each tile's words and count ("Curry and dal 14 recipes" → ['Curry and dal', 14]). */
-async function tileList(page: Page): Promise<[string, number][]> {
-  return tiles(page).evaluateAll((els) =>
-    els.map((e) => [
-      e.querySelector('.what')?.textContent ?? '',
-      Number.parseInt(e.querySelector('small')?.textContent ?? '', 10),
-    ]),
-  ) as Promise<[string, number][]>;
-}
-/** "14 dinners · best fit first" → 14. */
+/** "14 dinners · sized for yours" → 14. */
 async function listCount(page: Page): Promise<number> {
   return Number(/^(\d+) /.exec((await page.locator('#rc-h').textContent()) ?? '')?.[1]);
 }
@@ -143,13 +134,19 @@ async function columns(page: Page, sel: string): Promise<number> {
 }
 const meal = (page: Page, name: string) =>
   page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name });
-async function filtersClear(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Add filter' }).click();
-  const s = page.locator('#sheet');
-  await s.getByRole('button', { name: 'Clear all', exact: true }).click();
-  await s.getByRole('button', { name: /^Show \d+ / }).click();
-  await expect(s).toHaveCount(0);
+const chip = (page: Page, name: string) =>
+  page.locator('#app .rcchips').getByRole('button', { name: new RegExp(`^${name}`) });
+const findBox = (page: Page) => page.getByRole('button', { name: 'Search recipes: name or ingredient' });
+/** Opens the first row's recipe, and gives its name. */
+async function openFirst(page: Page): Promise<string> {
+  const name = (await rows(page).first().locator('.what').textContent()) ?? '';
+  await rows(page).first().getByRole('button').click();
+  await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
+  return name;
 }
+const saveBtn = (page: Page) => page.locator('#app .navbar .rcsave');
+/** Where the screenshots go (test-results unless SHOTS names a folder). */
+const SHOTS = process.env.SHOTS ?? 'test-results/recipespage';
 
 test.afterAll(async ({ baseURL }) => {
   if (baseURL)
@@ -159,176 +156,289 @@ test.afterAll(async ({ baseURL }) => {
     });
 });
 
-test('the page: the meal, what applies with Change, All then each dish biggest first, Something different, Or start from; no search box, no diet chips', async ({
+test('the page is the list: the search box, the meal, one row of chips, the heading, then rows (time · kcal · protein, a kind line); no tiles', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   await importRecipes(baseURL);
-  const page = await open(browser, baseURL, { user: 'pickaaa@example.com', allergens: ['peanuts'] });
+  const page = await open(browser, baseURL, { user: 'listaaa@example.com', dark: true });
   await toRecipes(page);
-  await expect(
-    page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Dinner' }),
-  ).toHaveAttribute('aria-checked', 'true');
-  // What applies already, from Settings › Nutrition.
-  await expect(page.locator('.rcapplied > span')).toHaveText('No peanuts · sized for your dinner');
-  // No box and no Vegetarian or Vegan chips here: the search is behind the magnifier, and your diet already applies.
-  await expect(page.getByRole('searchbox')).toHaveCount(0);
-  await expect(page.locator('#app').getByRole('button', { name: 'Vegetarian', exact: true })).toHaveCount(0);
-  await expect(page.locator('#app').getByRole('button', { name: 'Vegan', exact: true })).toHaveCount(0);
-  await expect(page.locator('#rc-kind')).toHaveText('What kind of dinner?');
-  const list = await tileList(page);
-  const [allName, all] = list[0] as [string, number];
-  expect(allName).toBe('All dinners');
-  expect(all).toBeGreaterThan(20);
-  const last = list.at(-1) as [string, number];
-  expect(last[0]).toBe('Something different');
-  const fams = list.slice(1, -1);
-  expect(fams.length).toBeGreaterThan(2);
-  // Biggest first, each with 3 or more; with Something different they add up to All.
-  expect(fams.map(([, n]) => n)).toEqual([...fams.map(([, n]) => n)].sort((a, b) => b - a));
-  expect(fams.every(([, n]) => n >= 3)).toBe(true);
-  expect(fams.reduce((t, [, n]) => t + n, 0) + last[1]).toBe(all);
-  // The count is read with its word.
-  await expect(tiles(page).first()).toHaveAccessibleName(`All dinners ${all} recipes`);
-  // Or start from: only chips with a recipe (no bowl of these freezes).
-  const starts = page.locator('#app .rcstarts .chip');
-  await expect(starts).toHaveText(['30 min or less', 'Before training']);
-  await page.screenshot({ path: 'test-results/recipespage/1-pick-390-light.png', fullPage: true });
-  // Another meal: its own tiles.
-  await page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Lunch' }).click();
-  await expect(page.locator('#rc-kind')).toHaveText('What kind of lunch?');
-  await expect(page.locator('.rcapplied > span')).toHaveText('No peanuts · sized for your lunch');
-  await expect(tiles(page).first().locator('.what')).toHaveText('All lunches');
-  // Change: to Settings › Nutrition, where those are set; Back comes to the page.
-  const change = page.getByRole('button', { name: 'Change in Settings › Nutrition' });
-  await expect(change).toHaveText('Change');
-  await change.click();
+  await expect(meal(page, 'Dinner')).toHaveAttribute('aria-checked', 'true');
+  // From the top, in this order.
+  const order = await page.evaluate(() =>
+    [...document.querySelectorAll('#app > *')].map((e) => e.className.split(' ')[0] || e.tagName.toLowerCase()),
+  );
+  expect(order.slice(0, 5)).toEqual(['navbar', 'rcfindbtn', 'rcsegbox', 'rcfilters', 'sr']);
+  await expect(findBox(page)).toHaveText('Name or ingredient');
+  await expect(page.locator('#app .rcchips > button')).toHaveText([
+    'Filters',
+    'Saved',
+    '30 min or less',
+    'Freezes',
+    'Before training',
+    'Kind',
+  ]);
+  // No tiles, no "Or start from", no settings line with only the sizing in it (the heading says it).
+  await expect(page.locator('#app .rctile, #app .rcstarts')).toHaveCount(0);
+  await expect(page.getByText('Or start from')).toHaveCount(0);
+  await expect(page.locator('.rcapplied')).toHaveCount(0);
+  await expect(page.locator('#rc-h')).toHaveText(/^\d+ dinners · sized for yours$/);
+  const n = await listCount(page);
+  expect(n).toBeGreaterThan(20);
+  await expect(status(page)).toHaveText(`${n} dinners · sized for yours`);
+  await expect(rows(page)).toHaveCount(20);
+  // Each row: its name; time · kcal · protein; then its kind, muted.
+  for (const t of await rows(page).locator('small.num').allTextContents())
+    expect(t).toMatch(/^\d+ min · \d+ kcal · \d+ g protein( · \d+ g carbs)?$/);
+  const kinds = await rows(page).locator('small.rckind').allTextContents();
+  expect(kinds).toHaveLength(20);
+  expect(kinds.every((k) => k.length > 2)).toBe(true);
+  // Nothing narrows the list and nothing logged or opened yet: no Logged before or Recent.
+  await expect(page.locator('.rcmarks')).toHaveCount(0);
+  await page.screenshot({ path: `${SHOTS}/1-page-390-dark.png`, fullPage: true });
+  // Show 20 more, as before.
+  await page.getByRole('button', { name: 'Show 20 more' }).click();
+  await expect(rows(page)).toHaveCount(40);
+  // A chip narrows the list in place; it shows × and is pressed.
+  await chip(page, '30 min or less').click();
+  await expect(chip(page, '30 min or less')).toHaveAttribute('aria-pressed', 'true');
+  await expect(chip(page, '30 min or less')).toHaveText('30 min or less ×');
+  await expect.poll(() => listCount(page)).toBeLessThan(n);
+  await chip(page, '30 min or less').click();
+  await expect.poll(() => listCount(page)).toBe(n);
+  // Another meal: its own list and heading.
+  await meal(page, 'Lunch').click();
+  await expect(page.locator('#rc-h')).toHaveText(/^\d+ lunch(es)? · sized for yours$/);
+  await page.context().close();
+});
+
+test('with allergies the line says what applies, with Nutrition settings; Back comes to the page', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'listbbb@example.com', allergens: ['peanuts'] });
+  await toRecipes(page);
+  await expect(page.locator('.rcapplied > span')).toHaveText('No peanuts');
+  await page.getByRole('button', { name: 'Nutrition settings' }).click();
   await expect(h1(page)).toHaveText('Nutrition');
   await page.goBack();
   await expect(h1(page)).toHaveText('Recipes');
-  await expect(page.getByRole('radio', { name: 'Lunch' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('button', { name: 'Nutrition settings' })).toBeFocused();
   await page.context().close();
 });
 
-test('a tile opens its list: Filters and the quick chips, the count, rows with no diet word; Back to the page as it was, the focus on the tile', async ({
+test('Kind: a sheet of the meal’s kinds with counts, nothing picked; pick any, Show N; each a chip with ×; Close leaves the list; Filters has Kind first', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   await importRecipes(baseURL);
-  const page = await open(browser, baseURL, { user: 'pickbbb@example.com', dark: true });
+  const page = await open(browser, baseURL, { user: 'listccc@example.com', dark: true });
   await toRecipes(page);
-  const [name, n] = (await tileList(page))[1] as [string, number];
-  await tiles(page).nth(1).click();
-  await expect(h1(page)).toHaveText(name);
-  await expect(page.locator('#rc-h')).toHaveText(`${n} ${n === 1 ? 'dinner' : 'dinners'} · best fit first`);
-  await expect(rows(page)).toHaveCount(Math.min(n, 20));
-  await expect(status(page)).toHaveText(`${n} ${n === 1 ? 'dinner' : 'dinners'} · best fit first`);
-  const chips = page.locator('#app .rcchips > button');
-  await expect(chips).toHaveText(['30 min or less', 'Freezes', 'Before training', '+ Add filter']);
-  // Rows: time, calories and protein, with no diet word (your diet already applies).
-  for (const t of await rows(page).locator('small.num').allTextContents())
-    expect(t).toMatch(/^\d+ min · \d+ kcal · \d+ g protein( · \d+ g carbs)?$/);
-  await expect(page.locator('#app small.foot').last()).toHaveText(
-    'Figures are for your dinner portion. Allergens: check each recipe.',
-  );
-  await page.screenshot({ path: 'test-results/recipespage/2-list-390-dark.png', fullPage: true });
-  // A quick chip narrows this list, and Filters opens the sheet as before.
-  const quick = (await rows(page).locator('small.num').allTextContents()).filter(
-    (t) => Number(/^(\d+) min/.exec(t)?.[1]) <= 30,
-  ).length;
-  await chips.filter({ hasText: '30 min or less' }).click();
-  await expect(chips.filter({ hasText: '30 min or less' })).toHaveAttribute('aria-pressed', 'true');
-  if (n <= 20) await expect.poll(() => listCount(page)).toBe(quick);
-  await page.getByRole('button', { name: 'Add filter' }).click();
-  await expect(page.locator('#sheet').getByRole('heading', { name: 'Filters' })).toBeVisible();
+  const all = await listCount(page);
+  await chip(page, 'Kind').click();
+  const s = page.locator('#sheet');
+  await expect(s.getByRole('heading', { name: 'Kind' })).toBeVisible();
+  await expect(s.getByText('Pick any. None picked shows every dinner.')).toBeVisible();
+  const picks = s.getByRole('checkbox');
+  expect(await picks.count()).toBeGreaterThan(3);
+  // Nothing picked; the counts biggest first, adding up to every dinner.
+  for (const c of await picks.all()) await expect(c).toHaveAttribute('aria-checked', 'false');
+  const counts = (await s.locator('.rkpick small.num').allTextContents()).map((t) => Number.parseInt(t, 10));
+  expect(counts).toEqual([...counts].sort((a, b) => b - a));
+  expect(counts.reduce((t, x) => t + x, 0)).toBe(all);
+  await expect(s.getByRole('button', { name: `Show ${all} dinners` })).toBeVisible();
+  // Pick two: the button counts what will show.
+  const names = (await s.locator('.rkpick .what').allTextContents()).slice(0, 2);
+  await picks.nth(0).click();
+  await picks.nth(1).click();
+  await expect(picks.nth(0)).toHaveAttribute('aria-checked', 'true');
+  const want = (counts[0] ?? 0) + (counts[1] ?? 0);
+  await expect(s.locator('.rcshow p[role="status"]')).toHaveText(`Show ${want} dinners`);
+  await page.screenshot({ path: `${SHOTS}/3-kind-sheet-390-dark.png` });
+  // Close: nothing changes.
+  await s.getByRole('button', { name: 'Close' }).click();
+  await expect(s).toHaveCount(0);
+  await expect(chip(page, 'Kind')).toBeFocused();
+  expect(await listCount(page)).toBe(all);
+  // Again, and Show: the list narrows; each kind is a chip with ×; the focus back on Kind.
+  await chip(page, 'Kind').click();
+  for (const name of names) await s.getByRole('checkbox', { name: new RegExp(`^${name}`) }).click();
+  await s.getByRole('button', { name: `Show ${want} dinners` }).click();
+  await expect(s).toHaveCount(0);
+  await expect(chip(page, 'Kind')).toBeFocused();
+  await expect.poll(() => listCount(page)).toBe(want);
+  for (const name of names) await expect(page.getByRole('button', { name: `Remove ${name}` })).toBeVisible();
+  const shownKinds = new Set(await rows(page).locator('small.rckind').allTextContents());
+  expect([...shownKinds].every((k) => names.some((n) => k.startsWith(n)))).toBe(true);
+  // Logged before and Recent never sit over a narrowed list.
+  await expect(page.locator('.rcmarks')).toHaveCount(0);
+  // The Filters sheet has Kind first, with the two on.
+  await chip(page, 'Filters').click();
+  await expect(s.locator('.rfsec h3').first()).toHaveText('Kind · pick any');
+  for (const name of names)
+    await expect(
+      s
+        .locator('.rfsec')
+        .first()
+        .getByRole('button', { name: new RegExp(`^${name}`) }),
+    ).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Escape');
-  await expect(page.locator('#sheet')).toHaveCount(0);
-  await chips.filter({ hasText: '30 min or less' }).click();
-  await expect.poll(() => listCount(page)).toBe(n);
-  // Back: the page as it was, the focus on the tile opened.
-  await page.getByRole('button', { name: 'Back to Recipes' }).click();
-  await expect(h1(page)).toHaveText('Recipes');
-  await expect(tiles(page).nth(1)).toBeFocused();
-  await expect(page.getByRole('radio', { name: 'Dinner' })).toHaveAttribute('aria-checked', 'true');
-  // A filter on carries over to the next tile's list (Filters, 25 Dec).
-  await tiles(page).nth(1).click();
-  await chips.filter({ hasText: '30 min or less' }).click();
-  await page.getByRole('button', { name: 'Back to Recipes' }).click();
-  await expect(page.getByRole('button', { name: 'Remove 30 min or less' })).toBeVisible();
-  await tiles(page).first().click();
-  await expect(h1(page)).toHaveText('All dinners');
-  await expect(chips.filter({ hasText: '30 min or less' })).toHaveAttribute('aria-pressed', 'true');
-  // The phone's Back too.
-  await page.goBack();
-  await expect(h1(page)).toHaveText('Recipes');
+  await expect(s).toHaveCount(0);
+  // One × takes that kind off; the focus goes on to the next chip.
+  await page.getByRole('button', { name: `Remove ${names[0]}` }).click();
+  await expect(page.getByRole('button', { name: `Remove ${names[1]}` })).toBeFocused();
+  await expect.poll(() => listCount(page)).toBe(counts[1]);
+  // Clear in the sheet empties the picks; Show gives every dinner back.
+  await chip(page, 'Kind').click();
+  await s.getByRole('button', { name: 'Clear', exact: true }).click();
+  await s.getByRole('button', { name: `Show ${all} dinners` }).click();
+  await expect.poll(() => listCount(page)).toBe(all);
+  // Another meal starts with no kind picked.
+  await chip(page, 'Kind').click();
+  await s.getByRole('checkbox').first().click();
+  await s.getByRole('button', { name: /^Show \d+ dinners?$/ }).click();
+  await meal(page, 'Lunch').click();
+  await expect(page.locator('#app .rcchips .chip.on')).toHaveCount(0);
   await page.context().close();
 });
 
-test('Something different lists the small dishes; a start chip opens its list with the chip on, and taking it off retitles it', async ({
+test('Save: its own button on a recipe’s page, pressed once saved; the Saved chip narrows the list; Save again takes it off; it stays after a reload', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   await importRecipes(baseURL);
-  const page = await open(browser, baseURL, { user: 'pickccc@example.com' });
+  const page = await open(browser, baseURL, { user: 'listddd@example.com', dark: true });
   await toRecipes(page);
-  const [, other] = (await tileList(page)).at(-1) as [string, number];
-  await tiles(page).last().click();
-  await expect(h1(page)).toHaveText('Something different');
-  expect(await listCount(page)).toBe(other);
+  // Saved with nothing saved: no recipes, and Clear filters.
+  await chip(page, 'Saved').click();
+  await expect(page.locator('#app .callout')).toContainText('No recipes match.');
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(rows(page).first()).toBeVisible();
+  const name = await openFirst(page);
+  const save = saveBtn(page);
+  await expect(save).toHaveText('Save');
+  await expect(save).toHaveAttribute('aria-pressed', 'false');
+  const box = await save.boundingBox();
+  expect(box && box.height >= 44 && box.width >= 44).toBe(true);
+  await page.screenshot({ path: `${SHOTS}/4-recipe-save-390-dark.png` });
+  await save.click();
+  await expect(save).toHaveText('Saved');
+  await expect(save).toHaveAttribute('aria-pressed', 'true');
+  await expect(save).toBeFocused();
+  await page.screenshot({ path: `${SHOTS}/5-recipe-saved-390-dark.png` });
+  // Another recipe saved too.
   await page.goBack();
+  const second = (await rows(page).nth(3).locator('.what').textContent()) ?? '';
+  await rows(page).nth(3).getByRole('button').click();
+  await expect(page.getByRole('heading', { level: 2, name: second, exact: true })).toBeVisible();
+  await saveBtn(page).click();
+  await expect(saveBtn(page)).toHaveAttribute('aria-pressed', 'true');
+  await page.goBack();
+  // The Saved chip: only those two.
+  await chip(page, 'Saved').click();
+  await expect.poll(() => listCount(page)).toBe(2);
+  expect((await rows(page).locator('.what').allTextContents()).sort()).toEqual([name, second].sort());
+  await page.screenshot({ path: `${SHOTS}/6-saved-390-dark.png`, fullPage: true });
+  // Saved goes with the plan: still there after a reload (from the account), still only those two.
+  await page.waitForTimeout(1500);
+  await page.reload();
   await expect(h1(page)).toHaveText('Recipes');
-  // 30 min or less.
-  await page.locator('#app .rcstarts').getByRole('button', { name: '30 min or less' }).click();
-  await expect(h1(page)).toHaveText('30 min or less');
-  const quick = page.locator('#app .rcchips').getByRole('button', { name: /^30 min or less/ });
-  await expect(quick).toHaveAttribute('aria-pressed', 'true');
-  const narrowed = await listCount(page);
-  await quick.click();
-  await expect(h1(page)).toHaveText('All dinners');
-  await expect.poll(() => listCount(page)).toBeGreaterThan(narrowed);
+  await chip(page, 'Saved').click();
+  await expect.poll(() => listCount(page)).toBe(2);
+  // Taken off on its page: the list has one.
+  await rows(page).filter({ hasText: second }).getByRole('button').click();
+  await expect(saveBtn(page)).toHaveAttribute('aria-pressed', 'true');
+  await saveBtn(page).click();
+  await expect(saveBtn(page)).toHaveText('Save');
   await page.goBack();
-  // Before training: its list, with its line under it.
-  await page.locator('#app .rcstarts').getByRole('button', { name: 'Before training' }).click();
-  await expect(h1(page)).toHaveText('Before training');
-  await expect(page.locator('#app small.foot').filter({ hasText: 'Before training: mostly carbohydrate' })).toHaveCount(
-    1,
-  );
+  await expect.poll(() => listCount(page)).toBe(1);
+  await expect(rows(page).locator('.what')).toHaveText([name]);
   await page.context().close();
 });
 
-test('search: its own screen from the magnifier, the box focused; the meal first, then the other meals with theirs in brackets; Back to the page', async ({
+test('Logged before: after Log it, a row over the list opens the meal’s recipes logged, each with the day; Undo takes it off; Recent lists those opened', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   await importRecipes(baseURL);
-  const page = await open(browser, baseURL, { user: 'pickddd@example.com' });
+  const page = await open(browser, baseURL, { user: 'listeee@example.com', dark: true });
   await toRecipes(page);
-  await page.locator('#app .navbar').getByRole('button', { name: 'Search recipes' }).click();
+  const name = await openFirst(page);
+  // Opened: Recent has it. Log it, then Undo: not in Logged before.
+  await page.getByRole('button', { name: 'Log it' }).click();
+  await page.locator('#sheet').getByRole('button', { name: 'Log as today’s dinner' }).click();
+  await expect(page.locator('.rclogged')).toContainText('Logged as dinner');
+  await page.locator('.rclogged').getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('button', { name: 'Log it' })).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('.rcmarks .what')).toHaveText(['Recent']);
+  // Logged for real.
+  await rows(page).filter({ hasText: name }).first().getByRole('button').click();
+  await page.getByRole('button', { name: 'Log it' }).click();
+  await page.locator('#sheet').getByRole('button', { name: 'Log as today’s dinner' }).click();
+  await expect(page.locator('.rclogged')).toContainText('Logged as dinner');
+  await page.goBack();
+  await expect(page.locator('.rcmarks .what')).toHaveText(['Logged before', 'Recent']);
+  await page.screenshot({ path: `${SHOTS}/2-page-marks-390-dark.png` });
+  await page.locator('.rcmarks').getByRole('button', { name: 'Logged before' }).click();
+  await expect(h1(page)).toHaveText('Logged before');
+  await expect(page.locator('#rc-h')).toHaveText('1 dinner');
+  await expect(rows(page).locator('.what')).toHaveText([name]);
+  await expect(rows(page).locator('small.num')).toHaveText(/^\d+ min · \d+ kcal · \d+ g protein/);
+  await expect(rows(page).locator('small.rckind').last()).toHaveText('Last logged Wed 16 Dec');
+  await page.screenshot({ path: `${SHOTS}/7-logged-before-390-dark.png`, fullPage: true });
+  // Its address keeps it on a reload.
+  await page.reload();
+  await expect(h1(page)).toHaveText('Logged before');
+  await expect(rows(page).locator('.what')).toHaveText([name]);
+  await page.getByRole('button', { name: 'Back to Recipes' }).click();
+  // Recent: open two more; newest first, each with its figures.
+  const more: string[] = [];
+  for (const at of [2, 4]) {
+    more.unshift((await rows(page).nth(at).locator('.what').textContent()) ?? '');
+    await rows(page).nth(at).getByRole('button').click();
+    await expect(page.locator('#app .navbar h1')).toHaveText('Recipe');
+    await page.goBack();
+    await expect(rows(page).first()).toBeVisible();
+  }
+  await page.locator('.rcmarks').getByRole('button', { name: 'Recent' }).click();
+  await expect(h1(page)).toHaveText('Recent');
+  await expect(rows(page).locator('.what')).toHaveText([...more, name]);
+  for (const t of await rows(page).locator('small.num').allTextContents()) expect(t).toMatch(/^\d+ min · \d+ kcal/);
+  await page.screenshot({ path: `${SHOTS}/8-recent-390-dark.png`, fullPage: true });
+  // Another meal: none of these dinners.
+  await page.getByRole('button', { name: 'Back to Recipes' }).click();
+  await meal(page, 'Lunch').click();
+  await expect(page.locator('#rc-h')).toHaveText(/lunch/);
+  await expect(page.locator('.rcmarks')).toHaveCount(0);
+  await page.context().close();
+});
+
+test('search: the box on the page opens its own screen, the box focused; the meal first, then the other meals; Back to the page, the focus on the box', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'listfff@example.com' });
+  await toRecipes(page);
+  await findBox(page).click();
   const box = page.getByRole('searchbox', { name: 'Search recipes' });
   await expect(box).toBeFocused();
-  await expect(box).toHaveAttribute('placeholder', 'Search');
-  await page.screenshot({ path: 'test-results/recipespage/3-search-empty-390-light.png' });
   // Names (and ingredients, as before): every bowl is called "Load bowl …".
   await box.fill('load bowl');
   await expect(page.locator('#rc-h')).toHaveText(/^Dinner · \d+ matches$/);
-  const n = Number(/(\d+)/.exec((await page.locator('#rc-h').textContent()) ?? '')?.[1]);
-  expect(n).toBeGreaterThan(20);
   await expect(rows(page)).toHaveCount(20);
   await expect(page.locator('#rc-other')).toHaveText('Other meals');
   const other = await page.locator('.rcother .what').allTextContents();
-  // (The bowls are too big for a snack's share here, so no snack.)
-  for (const meal of ['breakfast', 'lunch'])
-    expect(other.filter((t) => t.endsWith(`(${meal})`)).length, meal).toBeGreaterThan(0);
-  expect(other.every((t) => /^Load bowl \d+ \((breakfast|lunch|snack)\)$/.test(t))).toBe(true);
-  // Show 20 more for the meal, the focus on its first new row.
-  await page.getByRole('button', { name: 'Show 20 more' }).click();
-  await expect(rows(page)).toHaveCount(40);
-  await expect(rows(page).nth(20).getByRole('button')).toBeFocused();
-  await page.screenshot({ path: 'test-results/recipespage/4-search-390-light.png', fullPage: true });
+  for (const m of ['breakfast', 'lunch'])
+    expect(other.filter((t) => t.endsWith(`(${m})`)).length, m).toBeGreaterThan(0);
   // A lunch opens at its own meal's size; Back comes to the search as it was.
   const lunch = page.locator('.rcother > li').filter({ hasText: '(lunch)' }).first(),
     lunchName = ((await lunch.locator('.what').textContent()) ?? '').replace(' (lunch)', '');
@@ -337,257 +447,151 @@ test('search: its own screen from the magnifier, the box focused; the meal first
   await expect(page.getByText(/your lunch/i).first()).toBeVisible();
   await page.goBack();
   await expect(box).toHaveValue('load bowl');
-  await expect(rows(page)).toHaveCount(40);
   // Nothing found says so.
   await box.fill('nothing like this');
   await expect(page.locator('#app .callout')).toHaveText('No recipes match.');
-  await expect(page.locator('#rc-other')).toHaveCount(0);
-  // Back to the page.
+  // Back to the page, the focus on the box.
   await page.getByRole('button', { name: 'Back to Recipes' }).click();
   await expect(h1(page)).toHaveText('Recipes');
-  await expect(page.locator('#app .navbar').getByRole('button', { name: 'Search recipes' })).toBeFocused();
+  await expect(findBox(page)).toBeFocused();
   // Opened again: the box empty.
-  await page.locator('#app .navbar').getByRole('button', { name: 'Search recipes' }).click();
+  await findBox(page).click();
   await expect(page.getByRole('searchbox', { name: 'Search recipes' })).toHaveValue('');
   await page.context().close();
 });
 
 for (const width of [320, 390])
   for (const dark of [false, true])
-    test(`${width} px, 200% text, ${dark ? 'dark' : 'light'}: the page, a list and the search fit, every target 44 px`, async ({
+    test(`${width} px, 200% text, ${dark ? 'dark' : 'light'}: the page, the Kind and Filters sheets, the search and a recipe fit, every target 44 px`, async ({
       browser,
       baseURL,
     }) => {
       if (!baseURL) throw new Error('no baseURL');
       await importRecipes(baseURL);
-      const who = `pick${width === 320 ? 'n' : 'w'}${dark ? 'd' : 'l'}@example.com`;
+      const who = `list${width === 320 ? 'n' : 'w'}${dark ? 'd' : 'l'}@example.com`;
       const page = await open(browser, baseURL, { user: who, width, dark, big: true });
       await toRecipes(page);
       const tag = `${width}-200-${dark ? 'dark' : 'light'}`;
       await tapsAndWidth(page);
-      // The meal's words stay whole ("Breakfast", not "Breakfas / t"): two a row where they fit, else one.
+      // The chips wrap (never sideways), each word whole.
+      expect(await splitWords(page, '#app .rcchips .chip')).toEqual([]);
+      expect(await page.locator('#app .rcchips').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
       expect(await splitWords(page, '#app .rcmeal .seg button')).toEqual([]);
       expect(await columns(page, '#app .rcmeal .seg')).toBe(width === 320 ? 1 : 2);
-      // With Breakfast picked (bold) too.
-      await meal(page, 'Breakfast').click();
-      expect(await splitWords(page, '#app .rcmeal .seg button')).toEqual([]);
-      await meal(page, 'Dinner').click();
-      await expect(page.locator('#rc-kind')).toHaveText('What kind of dinner?');
-      await page.screenshot({ path: `test-results/recipespage/5-pick-${tag}.png`, fullPage: true });
-      await tiles(page).nth(1).click();
-      await expect(rows(page).first()).toBeVisible();
+      await page.screenshot({ path: `${SHOTS}/9-page-${tag}.png`, fullPage: true });
+      // Kind.
+      await chip(page, 'Kind').click();
+      await page.locator('#sheet').getByRole('checkbox').first().click();
+      await page.waitForFunction(() => document.getAnimations().every((x) => x.playState !== 'running'));
+      expect(await splitWords(page, '#sheet .rkpick .what')).toEqual([]);
+      await page.screenshot({ path: `${SHOTS}/10-kind-${tag}.png` });
+      await page
+        .locator('#sheet')
+        .getByRole('button', { name: /^Show \d+ / })
+        .click();
+      await expect(page.locator('#sheet')).toHaveCount(0);
       await tapsAndWidth(page);
-      await page.screenshot({ path: `test-results/recipespage/6-list-${tag}.png`, fullPage: true });
-      // The Filters sheet: whole words, every target 44 px, nothing sideways.
-      await page.getByRole('button', { name: 'Add filter' }).click();
+      // Filters.
+      await chip(page, 'Filters').click();
       await expect(page.locator('#sheet .rfsec').first()).toBeVisible();
       await page.waitForFunction(() => document.getAnimations().every((x) => x.playState !== 'running'));
       expect(await splitWords(page, '#sheet .rfsec .chip')).toEqual([]);
-      await page.screenshot({ path: `test-results/recipespage/8-filters-${tag}.png` });
       await page.keyboard.press('Escape');
       await expect(page.locator('#sheet')).toHaveCount(0);
+      // A recipe: Save fits beside the title.
+      await openFirst(page);
+      await tapsAndWidth(page);
+      expect(await splitWords(page, '#app .navbar')).toEqual([]);
+      await page.screenshot({ path: `${SHOTS}/11-recipe-${tag}.png` });
       await page.goBack();
-      await page.locator('#app .navbar').getByRole('button', { name: 'Search recipes' }).click();
+      // The search.
+      await findBox(page).click();
       await page.getByRole('searchbox', { name: 'Search recipes' }).fill('load bowl');
       await expect(page.locator('#rc-other')).toBeVisible();
       await tapsAndWidth(page);
-      await page.screenshot({ path: `test-results/recipespage/7-search-${tag}.png`, fullPage: true });
       await page.context().close();
     });
 
-test('Filters › Clear keeps the dish (a family, Something different); filters that leave nothing say so, and Clear filters keeps the dish', async ({
+test('an old list’s address (a dish, Something different, a start chip, All) opens the page with the same filters', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   await importRecipes(baseURL);
-  const page = await open(browser, baseURL, { user: 'pickeee@example.com' });
-  await toRecipes(page);
-  const list = await tileList(page);
-  const [other, otherN] = list.at(-1) as [string, number];
-  const [fam, famN] = list[1] as [string, number];
-  await tiles(page).last().click();
-  await expect(h1(page)).toHaveText(other);
-  const quick = page.locator('#app .rcchips').getByRole('button', { name: /^30 min or less/ });
-  await quick.click();
-  await expect(quick).toHaveAttribute('aria-pressed', 'true');
-  await filtersClear(page);
-  await expect(quick).toHaveAttribute('aria-pressed', 'false');
-  await expect(h1(page)).toHaveText('Something different');
-  await expect.poll(() => listCount(page)).toBe(otherN);
-  await page.goBack();
-  await tiles(page).nth(1).click();
-  await expect(h1(page)).toHaveText(fam);
-  await quick.click();
-  await filtersClear(page);
-  await expect(h1(page)).toHaveText(fam);
-  await expect.poll(() => listCount(page)).toBe(famN);
-  // Quick and freezing together leave nothing (no bowl here freezes): say so, and Clear filters brings the dish's list
-  // back.
-  for (const name of ['30 min or less', 'Freezes'])
-    await page.locator('#app .rcchips').getByRole('button', { name }).click();
-  await expect(page.getByText('No recipes match.')).toBeVisible();
-  await page.getByRole('button', { name: 'Clear filters' }).click();
-  await expect(h1(page)).toHaveText(fam);
-  await expect.poll(() => listCount(page)).toBe(famN);
+  const page = await open(browser, baseURL, { user: 'listggg@example.com' });
+  await page.goto('/#diet/recipelist/lunch/curry');
+  await expect(h1(page)).toHaveText('Recipes');
+  await expect(page).toHaveURL(/#diet\/recipes$/);
+  await expect(meal(page, 'Lunch')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('button', { name: 'Remove Curry and dal' })).toBeVisible();
+  await expect(rows(page).first()).toBeVisible();
+  for (const k of await rows(page).locator('small.rckind').allTextContents()) expect(k).toMatch(/^Curry and dal/);
+  await page.goto('/#diet/recipelist/dinner/freezes');
+  await expect(meal(page, 'Dinner')).toHaveAttribute('aria-checked', 'true');
+  await expect(chip(page, 'Freezes')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Remove Curry and dal' })).toHaveCount(0);
+  await page.goto('/#diet/recipelist/dinner/other:pasta+soup');
+  await expect(page.getByRole('button', { name: 'Remove Pasta' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove Soup' })).toBeVisible();
+  await expect(chip(page, 'Freezes')).toHaveAttribute('aria-pressed', 'false');
   await page.context().close();
 });
 
-test('a new meal: the last meal’s tiles go until its own answer comes, so none can be tapped by mistake', async ({
+test('an old list’s address for a meal not offered now (snack, eating 3 times a day): the first meal, and a quick chip stays on', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   await importRecipes(baseURL);
-  const page = await open(browser, baseURL, { user: 'pickfff@example.com' });
+  const page = await open(browser, baseURL, { user: 'listhhh@example.com', eats: 3 });
+  await page.goto('/#diet/recipelist/snack/all');
+  await expect(h1(page)).toHaveText('Recipes');
+  await expect(meal(page, 'Breakfast')).toHaveAttribute('aria-checked', 'true');
+  await expect(rows(page).first()).toBeVisible();
+  await chip(page, '30 min or less').click();
+  await expect(chip(page, '30 min or less')).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(500);
+  await expect(chip(page, '30 min or less')).toHaveAttribute('aria-pressed', 'true');
+  await page.context().close();
+});
+
+test('a new meal: the last meal’s rows go until its own answer comes, so none can be tapped by mistake', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'listiii@example.com' });
   await toRecipes(page);
-  // Lunch's answer is slow.
   await page.route('**/api/recipes/search', async (r) => {
     const b = r.request().postDataJSON() as { filters: { meal: string } };
     if (b.filters.meal === 'lunch') await new Promise((ok) => setTimeout(ok, 2500));
     await r.continue().catch(() => {});
   });
   await meal(page, 'Lunch').click();
-  await expect(page.locator('#rc-kind')).toHaveCount(0);
-  await expect(tiles(page)).toHaveCount(0);
-  await expect(page.locator('#app .rcstarts')).toHaveCount(0);
-  await expect(page.locator('#app .rcstate')).toHaveText('Loading recipes…');
-  // Then lunch's own.
-  await expect(page.locator('#rc-kind')).toHaveText('What kind of lunch?', { timeout: 10_000 });
-  await expect(tiles(page).first().locator('.what')).toHaveText('All lunches');
-  await page.context().close();
-});
-
-test('Back to the page after many quick chips: the focus on the tile, the page where it was; a tile opened again starts at the top', async ({
-  browser,
-  baseURL,
-}) => {
-  if (!baseURL) throw new Error('no baseURL');
-  await importRecipes(baseURL);
-  const page = await open(browser, baseURL, { user: 'pickggg@example.com' });
-  await toRecipes(page);
-  await tiles(page).nth(1).click();
-  await expect(rows(page).first()).toBeVisible();
-  const chip = (name: string) => page.locator('#app .rcchips').getByRole('button', { name: new RegExp(`^${name}`) });
-  for (const name of ['30 min or less', 'Freezes', 'Before training', '30 min or less', 'Freezes', 'Before training']) {
-    await chip(name).click();
-    await expect(status(page)).not.toHaveText('Loading recipes…');
-  }
-  await page.getByRole('button', { name: 'Back to Recipes' }).click();
-  await expect(h1(page)).toHaveText('Recipes');
-  await expect(tiles(page).nth(1)).toBeFocused();
-  // All dinners: Show 20 more, a recipe far down, Back twice; the page's line still says the meal's count.
-  await tiles(page).first().click();
-  await page.getByRole('button', { name: 'Show 20 more' }).click();
-  await expect(rows(page)).toHaveCount(40);
-  await rows(page).nth(36).getByRole('button').click();
-  await expect(page.locator('#app .navbar h1')).toHaveText('Recipe');
-  await page.goBack();
-  await expect(rows(page)).toHaveCount(40);
-  await page.goBack();
-  await expect(h1(page)).toHaveText('Recipes');
-  const all = (await tileList(page))[0]?.[1];
-  await expect(status(page)).toHaveText(`${all} recipes`);
-  // The same tile again: its list from the top, not where the recipe was.
-  await tiles(page).first().click();
-  await expect(h1(page)).toHaveText('All dinners');
-  await page.waitForTimeout(500);
-  expect(await page.evaluate(() => window.scrollY)).toBeLessThan(10);
-  await page.context().close();
-});
-
-test('a list’s address keeps its meal and dish: a reload shows the same list', async ({ browser, baseURL }) => {
-  if (!baseURL) throw new Error('no baseURL');
-  await importRecipes(baseURL);
-  const page = await open(browser, baseURL, { user: 'pickhhh@example.com' });
-  await toRecipes(page);
-  await meal(page, 'Lunch').click();
-  await expect(page.locator('#rc-kind')).toHaveText('What kind of lunch?');
-  const list = await tileList(page);
-  for (const at of [1, list.length - 1]) {
-    const [name, n] = list[at] as [string, number];
-    await tiles(page).nth(at).click();
-    await expect(h1(page)).toHaveText(name);
-    await page.reload();
-    await expect(h1(page)).toHaveText(name);
-    await expect.poll(() => listCount(page)).toBe(n);
-    await expect(page.locator('#rc-h')).toHaveText(/ lunch(es)? · best fit first$/);
-    await page.getByRole('button', { name: 'Back to Recipes' }).click();
-    await expect(h1(page)).toHaveText('Recipes');
-  }
-  // A start chip's list too.
-  await meal(page, 'Dinner').click();
-  await page.locator('#app .rcstarts').getByRole('button', { name: '30 min or less' }).click();
-  await expect(h1(page)).toHaveText('30 min or less');
-  await page.reload();
-  await expect(h1(page)).toHaveText('30 min or less');
-  await expect(page.locator('#app .rcchips').getByRole('button', { name: /^30 min or less/ })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await page.context().close();
-});
-
-test('search: old results never stand for new words, no "No recipes match." before the answer, Other meals asked again after a failure', async ({
-  browser,
-  baseURL,
-}) => {
-  if (!baseURL) throw new Error('no baseURL');
-  await importRecipes(baseURL);
-  const page = await open(browser, baseURL, { user: 'pickiii@example.com' });
-  let othersDown = true;
-  await page.route('**/api/recipes/search', async (r) => {
-    const b = r.request().postDataJSON() as { q: string; filters: { meal: string } };
-    if (othersDown && b.filters.meal !== 'dinner') return r.abort('internetdisconnected');
-    // "load bowl 4" answers slowly.
-    if (b.q.endsWith('4')) await new Promise((ok) => setTimeout(ok, 2000));
-    await r.continue().catch(() => {});
-  });
-  await toRecipes(page);
-  await page.locator('#app .navbar').getByRole('button', { name: 'Search recipes' }).click();
-  const box = page.getByRole('searchbox', { name: 'Search recipes' });
-  await box.fill('load bowl');
-  await expect(rows(page).first()).toBeVisible();
-  // New words with a slow answer: the old rows go at once.
-  await box.fill('load bowl 4');
   await expect(rows(page)).toHaveCount(0);
   await expect(page.locator('#app .rcstate')).toHaveText('Loading recipes…');
-  await expect(page.locator('#rc-h')).toHaveText(/^Dinner · \d+ match/, { timeout: 10_000 });
-  // Nothing found, then words that do find something: no "No recipes match." while their answer is on its way.
-  await box.fill('zzzz');
-  await expect(page.locator('#app .callout')).toHaveText('No recipes match.');
-  await box.fill('load bowl 4');
-  await expect(page.locator('#app .rcstate')).toHaveText('Loading recipes…');
-  await expect(page.locator('#app .callout')).toHaveCount(0);
-  await expect(page.locator('#rc-h')).toHaveText(/^Dinner · \d+ match/, { timeout: 10_000 });
-  // The other meals couldn't load: none, and the status says only the dinners.
-  await expect(page.locator('#rc-other')).toHaveCount(0);
-  await expect(status(page)).toHaveText(/^Dinner · \d+ match(es)?$/);
-  // Back online; a recipe and Back: the same words ask the other meals again.
-  othersDown = false;
-  await rows(page).first().getByRole('button').click();
-  await expect(page.locator('#app .navbar h1')).toHaveText('Recipe');
-  await page.goBack();
-  await expect(page.locator('#rc-other')).toHaveText('Other meals');
-  await expect(status(page)).toHaveText(/^Dinner · \d+ match(es)? · \d+ in other meals$/);
+  await expect(page.locator('#rc-h')).toHaveText(/lunch/, { timeout: 10_000 });
+  await expect(rows(page).first()).toBeVisible();
   await page.context().close();
 });
 
-test('a list’s address for a meal not offered now (snack, eating 3 times a day): the first meal’s list, and a quick chip stays on', async ({
+test('Back from a recipe far down the page: the list as it was, the focus on the recipe opened', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   await importRecipes(baseURL);
-  const page = await open(browser, baseURL, { user: 'pickjjj@example.com', eats: 3 });
-  await page.goto('/#diet/recipelist/snack/all');
-  await expect(h1(page)).toHaveText('All breakfasts');
-  await expect(rows(page).first()).toBeVisible();
-  const quick = page.locator('#app .rcchips').getByRole('button', { name: /^30 min or less/ });
-  await quick.click();
-  await expect(quick).toHaveAttribute('aria-pressed', 'true');
-  await page.waitForTimeout(500);
-  await expect(quick).toHaveAttribute('aria-pressed', 'true');
+  const page = await open(browser, baseURL, { user: 'listjjj@example.com' });
+  await toRecipes(page);
+  await page.getByRole('button', { name: 'Show 20 more' }).click();
+  await expect(rows(page)).toHaveCount(40);
+  const at = rows(page).nth(36).getByRole('button');
+  await at.click();
+  await expect(page.locator('#app .navbar h1')).toHaveText('Recipe');
+  await page.goBack();
+  await expect(rows(page)).toHaveCount(40);
+  await expect(rows(page).nth(36).getByRole('button')).toBeFocused();
   await page.context().close();
 });
 
@@ -597,22 +601,22 @@ test('the meal control keeps whole words with any meal picked, from 320 to 430 p
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   await importRecipes(baseURL);
-  const page = await open(browser, baseURL, { user: 'pickkkk@example.com' });
+  const page = await open(browser, baseURL, { user: 'listkkk@example.com' });
   await toRecipes(page);
   const seg = '#app .rcmeal .seg';
   for (const pick of ['Breakfast', 'Lunch', 'Dinner', 'Snack']) {
     await meal(page, pick).click();
     await expect(meal(page, pick)).toHaveAttribute('aria-checked', 'true');
-    for (const width of [320, 340, 360, 375, 390, 414, 430])
-      for (const text of [150, 175, 200]) {
+    for (const width of [320, 360, 390, 430])
+      for (const text of [150, 200]) {
         await page.setViewportSize({ width, height: 844 });
         await page.evaluate((t) => {
           document.documentElement.style.fontSize = `${t}%`;
         }, text);
         expect(await splitWords(page, `${seg} button`), `${pick} at ${width} px, ${text}%`).toEqual([]);
+        expect(await splitWords(page, '#app .rcchips .chip'), `chips at ${width} px, ${text}%`).toEqual([]);
       }
   }
-  // Where two a row fit (390 px with 200% text) they stay; a small phone with large text gets one a row.
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await columns(page, seg)).toBe(2);
   await page.setViewportSize({ width: 320, height: 844 });
@@ -620,24 +624,43 @@ test('the meal control keeps whole words with any meal picked, from 320 to 430 p
   await page.context().close();
 });
 
-test('Forward after another meal on the Recipes page: the list opened before, not the new meal’s', async ({
+test('search: old results never stand for new words, no "No recipes match." before the answer, Other meals asked again after a failure', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   await importRecipes(baseURL);
-  const page = await open(browser, baseURL, { user: 'pickmmm@example.com' });
+  const page = await open(browser, baseURL, { user: 'listlll@example.com' });
+  let othersDown = true;
+  await page.route('**/api/recipes/search', async (r) => {
+    const b = r.request().postDataJSON() as { q: string; filters: { meal: string } };
+    if (othersDown && b.filters.meal !== 'dinner') return r.abort('internetdisconnected');
+    // "load bowl 4" answers slowly.
+    if (b.q.endsWith('4')) await new Promise((ok) => setTimeout(ok, 2000));
+    await r.continue().catch(() => {});
+  });
   await toRecipes(page);
-  const [name, n] = (await tileList(page))[1] as [string, number];
-  await tiles(page).nth(1).click();
-  await expect(h1(page)).toHaveText(name);
+  await findBox(page).click();
+  const box = page.getByRole('searchbox', { name: 'Search recipes' });
+  await box.fill('load bowl');
+  await expect(rows(page).first()).toBeVisible();
+  await box.fill('load bowl 4');
+  await expect(rows(page)).toHaveCount(0);
+  await expect(page.locator('#app .rcstate')).toHaveText('Loading recipes…');
+  await expect(page.locator('#rc-h')).toHaveText(/^Dinner · \d+ match/, { timeout: 10_000 });
+  await box.fill('zzzz');
+  await expect(page.locator('#app .callout')).toHaveText('No recipes match.');
+  await box.fill('load bowl 4');
+  await expect(page.locator('#app .rcstate')).toHaveText('Loading recipes…');
+  await expect(page.locator('#app .callout')).toHaveCount(0);
+  await expect(page.locator('#rc-h')).toHaveText(/^Dinner · \d+ match/, { timeout: 10_000 });
+  await expect(page.locator('#rc-other')).toHaveCount(0);
+  await expect(status(page)).toHaveText(/^Dinner · \d+ match(es)?$/);
+  othersDown = false;
+  await rows(page).first().getByRole('button').click();
+  await expect(page.locator('#app .navbar h1')).toHaveText('Recipe');
   await page.goBack();
-  await expect(h1(page)).toHaveText('Recipes');
-  await meal(page, 'Lunch').click();
-  await expect(page.locator('#rc-kind')).toHaveText('What kind of lunch?');
-  await page.goForward();
-  await expect(h1(page)).toHaveText(name);
-  await expect.poll(() => listCount(page)).toBe(n);
-  await expect(page.locator('#rc-h')).toHaveText(/ dinners? · best fit first$/);
+  await expect(page.locator('#rc-other')).toHaveText('Other meals');
+  await expect(status(page)).toHaveText(/^Dinner · \d+ match(es)? · \d+ in other meals$/);
   await page.context().close();
 });

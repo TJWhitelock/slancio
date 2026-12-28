@@ -45,6 +45,7 @@ import { CardioActsSheet, CardioCountSheet, CardioFixedSheet, CardioLogSheet } f
 import { GoalSheet, RecentSheet } from './goal.tsx';
 import { LogRecipeSheet } from './logrecipe.tsx';
 import { RecipeFiltersSheet } from './recipefilters.tsx';
+import { RecipeKindSheet } from './recipekind.tsx';
 import { OwnAddSheet, RaceAddSheet, OwnDaySheet, OwnExSheet } from './own.tsx';
 import {
   CommentMenuSheet,
@@ -105,6 +106,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <MoveSheet id={sh.id} d={sh.d} />;
     case 'recipeFilters':
       return <RecipeFiltersSheet />;
+    case 'recipeKind':
+      return <RecipeKindSheet />;
     case 'logRecipe':
       return <LogRecipeSheet code={sh.code} meal={sh.meal} pct={sh.pct} />;
     case 'extra':

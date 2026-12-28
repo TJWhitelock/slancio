@@ -601,8 +601,8 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     // Only once the live import's rows carry a main protein (tool version 15).
     ...(proteinsLive ? { proteins: Object.fromEntries(proteinN) } : {}),
   };
-  // The Recipes page's Or start from (25 Dec): how many of the list are ready in 30 minutes, freeze, and are for
-  // before training, so a chip with none isn't offered.
+  // How many of the list are ready in 30 minutes, freeze, and are for before training (the app no longer reads them
+  // since the Recipes page became the list, 28 Dec).
   const quick = { ready30: 0, freezes: 0, fuel: 0 };
   for (const { row } of items) {
     // As the filters read them (rules.ts rowMatches): never an overnight recipe for a time.

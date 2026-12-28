@@ -242,7 +242,7 @@ export interface Filters {
   cuisines?: Cuisine[];
   /** This dish family. */
   family?: Family;
-  /** Any of these dish families (the Recipes page's Something different: the small ones, 25 Dec). */
+  /** Any of these dish families (Kind on the Recipes page, pick any: 28 Dec). */
   families?: Family[];
   /** Before training: only recipes with a pre-training band. */
   fuel?: boolean;

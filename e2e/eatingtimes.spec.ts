@@ -204,7 +204,7 @@ test('another snack: every lunch recipe at its largest size, then one line and a
   await goTab(page, 'Nutrition');
   await page.locator('#app .topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
   // The Recipes page's own search (the meal's whole list, 25 Dec) is enough: no list need be opened.
-  await expect(app(page).locator('.rctiles .rctile').first()).toHaveText('All lunches2 recipes');
+  await expect(app(page).locator('#rc-h')).toHaveText('2 lunches · sized for yours');
   await page.goto('/#more/nutrition');
   await expect(app(page).locator('.navbar h1', { hasText: 'Nutrition' })).toBeVisible();
   const offer = app(page).locator('.snackoffer');
@@ -255,7 +255,9 @@ test('another snack looks at the first 50 lunch recipes while the list shows 20 
       },
     });
   });
-  await page.evaluate(() => localStorage.setItem('plantracker:recentrecipes', JSON.stringify({ list: ['t-big-2'] })));
+  await page.evaluate(() =>
+    localStorage.setItem('plantracker:recentrecipes', JSON.stringify({ list: [{ c: 't-big-2', m: 'lunch' }] })),
+  );
   await goTab(page, 'Nutrition');
   await page.locator('#app .topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
   // The Recipes page's own page of the meal's list (25 Dec), then Another snack's look at the first 50, with the codes
@@ -264,8 +266,7 @@ test('another snack looks at the first 50 lunch recipes while the list shows 20 
   expect(asked[0]).toMatchObject({ offset: 0, seen: ['t-big-2'] });
   expect(asked[0]).not.toHaveProperty('limit');
   expect(asked[1]).toMatchObject({ offset: 0, limit: 50, seen: ['t-big-2'] });
-  // All lunches: that same page, 20 at a time, not asked again.
-  await app(page).locator('.rctiles .rctile').first().click();
+  // The page is the list: 20 at a time, not asked again.
   await expect(app(page).locator('.rclist > li')).toHaveCount(20);
   await expect(app(page).getByRole('button', { name: 'Show 20 more' })).toBeVisible();
   expect(asked).toHaveLength(2);
