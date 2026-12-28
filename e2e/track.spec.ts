@@ -3,7 +3,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { addSubject } from './pick.ts';
 import { fixturePlan, seed } from './fixture.ts';
-import { closeSettings, toTab, toTrends, openSettings, here, firstRun } from './shell.ts';
+import { closeSettings, toTab, toTrends, openSettings, here, firstRun, stripWeek } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -72,7 +72,7 @@ test('switching Exercise off hides the Exercise tab, the workout and its part of
   // Next week's Monday has a gym block in the starter plan. (A switch applies from today: days gone by keep the plan
   // they had, so a day to come is the one to look at.)
   const nextMonday = async (): Promise<void> => {
-    await page.getByRole('button', { name: /^Next week/ }).click();
+    await stripWeek(page, 1);
     await page.locator('.daynav .dayb').first().click();
   };
   await nextMonday();
@@ -167,7 +167,7 @@ test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring wit
   await page.getByRole('radiogroup', { name: 'How often you weigh in' }).getByRole('radio', { name: 'Never' }).click();
   await toTab(page, 'Today');
   // A day's ring (next week's Monday: today is day one, whose ring counts the getting-started steps, L1 r1a #9).
-  await page.getByRole('button', { name: /^Next week/ }).click();
+  await stripWeek(page, 1);
   await page.locator('.daynav .dayb').first().click();
   // The weight is still tracked with weigh-ins Never (review of R12), so Move stays in the ring.
   expect(await ringKey(page)).toEqual(['Plan', 'Move']);

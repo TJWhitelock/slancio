@@ -321,8 +321,9 @@ test('at 320px in dark: the handle sheet says what is wrong inline, everything f
     // than the screen, and every button at least 44px tall.
     await g.evaluate(() => Promise.all(document.getAnimations().map((x) => x.finished)));
     expect(await g.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    // (Today's Last week and Next week are for screen readers only, off the screen.)
     const small = await app(g)
-      .locator('button:visible')
+      .locator('button:visible:not(.sr)')
       .evaluateAll((els) =>
         els
           .map((e) => ({ t: e.getAttribute('aria-label') ?? e.textContent ?? '', h: e.getBoundingClientRect().height }))

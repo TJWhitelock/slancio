@@ -316,10 +316,9 @@ export function DayStrip(): ReactNode {
           type="button"
           className="sr wk-prev"
           tabIndex={-1}
+          aria-label="Last week"
           onClick={refocusThen('.daynav .wk-prev', () => shiftDay(-7))}
-        >
-          Last week
-        </button>
+        />
         {/* biome-ignore lint/a11y/noStaticElementInteractions: the keys and the swipe only add to the day buttons inside, each a real button; screen readers have Last week and Next week */}
         <div className="days" onKeyDown={onKey} {...swipe}>
           {Array.from({ length: 7 }, (_, i) => addD(ws, i)).map((d) => {
@@ -364,10 +363,9 @@ export function DayStrip(): ReactNode {
           type="button"
           className="sr wk-next"
           tabIndex={-1}
+          aria-label="Next week"
           onClick={refocusThen('.daynav .wk-next', () => shiftDay(7))}
-        >
-          Next week
-        </button>
+        />
       </div>
       {ui.date === t ? null : (
         <button type="button" className="btn tonal sm today-back" onClick={refocusThen(DAY, () => shiftDay(0))}>
