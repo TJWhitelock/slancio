@@ -136,16 +136,6 @@ export function setUpExercise(a: SetupAnswers, t = todayNow()): Outcome {
   return done;
 }
 
-/** A daily step goal from set-up's Habits (owner, 18 Dec: steps moved there from Exercise): the goal, and the steps row
- *  shown. */
-export function setStepGoal(n: number): Outcome {
-  const v = Math.round(n);
-  if (!(v >= 500 && v <= 30000)) return { ok: false, problem: 'Set a step goal between 500 and 30,000' };
-  num('steps', v);
-  if (cfg().settings.show.steps === false) plan.toggleShow('steps');
-  return done;
-}
-
 /** One subject from set-up's Study (owner, 18 Dec): a plan with a daily, weekly or monthly target and an optional exam. */
 export interface SubjectAnswers {
   /** The plan it is, once there is one. */

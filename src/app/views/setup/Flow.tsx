@@ -1,25 +1,25 @@
 // First run phase 1 (15 Dec): the set-up flow after About you, one area per screen (lib/flow.ts), then the last look.
 // Every question starts unanswered; Next says what is missing. No Later, no toasts inside the flow.
-import { ChangeRow, dietLabel, Grp, NAME, PLAN_BY, Seg } from './parts.tsx';
+import { ChangeRow, dietLabel, NAME, PLAN_BY } from './parts.tsx';
 import { DietStep } from './DietStep.tsx';
 import { StudyStep } from './StudyStep.tsx';
 import { WeekStep } from './WeekStep.tsx';
-import { QuickFood, QuickTargets, QuickTraining, Stepper } from './QuickSteps.tsx';
+import { QuickFood, QuickTargets, QuickTraining } from './QuickSteps.tsx';
 import { CardioStep, ExPlan, LiftWeek, SetSessions, WeekPreview } from './YourWeek.tsx';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { SetupArea } from '../../../shared/model/types.ts';
-import { addD, DN, dow, today } from '../../../shared/model/dates.ts';
+import { addD, DN, dow } from '../../../shared/model/dates.ts';
 import { cfg } from '../../lib/docs.ts';
 import * as F from '../../lib/flow.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { targetText } from '../../lib/studyview.ts';
-import { DurationField, usePageSheet } from '../../components/pickers.tsx';
+import { usePageSheet } from '../../components/pickers.tsx';
 import { OptionList } from '../../components/ui.tsx';
 import { timesMode } from '../../lib/areas.ts';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
-import { ageFrom } from '../../lib/born.ts';
 import { kcalInUse } from '../../lib/kcalfloor.ts';
 import { PageFrame } from './Page.tsx';
+import { HabitsStep } from './HabitsSetup.tsx';
 import { ctxNow, type Gap, pageGaps, pagesOf, qOf } from '../../lib/pages.ts';
 import { lookMonday, weekRows } from '../../lib/lastlook.ts';
 
@@ -299,128 +299,6 @@ function LastLook(): ReactNode {
       ) : null}
       <button type="button" className="btn" onClick={F.finishFlow}>
         Start
-      </button>
-    </section>
-  );
-}
-
-/**
- * Habits (owner, 17 Dec; reworked 18 Dec), for everyone, before the last look: nothing picked, "One to three is a good
- * start". A pick shows its suggestion, ready to change: Steps from a usual day (plus 1,000, never above the ceilings),
- * Water from sex (6 or 8 glasses), Read and Meditate as minutes on the wheels. No time of day.
- */
-function HabitsStep(): ReactNode {
-  const last = F.flowAreas().at(-1),
-    offered = F.habitsOffered(),
-    age = cfg().settings.born ? ageFrom(cfg().settings.born ?? '', today()) : null,
-    [picks, setPicks] = useState<F.HabitPick[]>([]),
-    [err, setErr] = useState<string | null>(null),
-    put = (p: F.HabitPick): void => {
-      setErr(null);
-      setPicks((all) => all.map((x) => (x.name === p.name ? p : x)));
-    };
-  return (
-    <section className="about flowstep" aria-labelledby="fl-h">
-      <div className="flowtop">
-        {/* Back to the last area (owner, 18 Dec: every step after the first can go back). */}
-        {last ? (
-          <button
-            type="button"
-            className="iconbtn"
-            aria-label={`Back to ${NAME[last]}`}
-            onClick={() => F.openArea(last, 'last')}
-          >
-            <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M15 5l-7 7 7 7" />
-            </svg>
-          </button>
-        ) : null}
-        <h1 id="fl-h" tabIndex={-1}>
-          Habits
-        </h1>
-      </div>
-      <p className="m0">
-        Anything you’d like to do most days? One to three is a good start. You can add more any time.
-      </p>
-      <div className="chips" role="group" aria-label="Habits">
-        {offered.map((h) => {
-          const on = picks.some((p) => p.name === h);
-          return (
-            <button
-              key={h}
-              type="button"
-              className={`chip${on ? ' on' : ''}`}
-              aria-pressed={on}
-              onClick={() => {
-                setErr(null);
-                setPicks((all) => (on ? all.filter((p) => p.name !== h) : [...all, F.habitPick(h)]));
-              }}
-            >
-              {on ? <span aria-hidden="true">✓ </span> : null}
-              {h}
-            </button>
-          );
-        })}
-      </div>
-      {picks.map((p) => (
-        <Grp key={p.name} title={p.name}>
-          {p.name === 'Steps' ? (
-            <>
-              <Seg
-                label="A usual day for you"
-                wrap
-                items={F.USUAL_STEPS.map((x) => ({ v: x.v, l: x.l }))}
-                value={p.usual ?? null}
-                onPick={(v: number) => put({ ...p, usual: v, amount: F.stepSuggestion(v, age) })}
-              />
-              {p.usual ? (
-                <Stepper
-                  label="Steps a day"
-                  value={p.amount}
-                  step={500}
-                  min={500}
-                  max={30000}
-                  onChange={(n) => put({ ...p, amount: n })}
-                />
-              ) : (
-                <small className="fhelp">Your phone’s health app shows a usual day.</small>
-              )}
-            </>
-          ) : p.name === 'Water' ? (
-            <Stepper
-              label="Glasses a day"
-              value={p.amount}
-              step={1}
-              min={1}
-              max={20}
-              onChange={(n) => put({ ...p, amount: n })}
-            />
-          ) : (
-            <DurationField
-              label="How long"
-              mins={p.amount}
-              maxH={3}
-              start={p.amount}
-              onChange={(m) => put({ ...p, amount: m })}
-            />
-          )}
-          {p.name === 'Water' ? <small className="fhelp">Tea, coffee and milk count.</small> : null}
-        </Grp>
-      ))}
-      {err ? (
-        <p className="err" role="alert">
-          {err}
-        </p>
-      ) : null}
-      <button
-        type="button"
-        className="btn"
-        onClick={() => (picks.length ? setErr(F.saveHabits(picks)) : setErr('Pick a habit, or Not now'))}
-      >
-        See my plan
-      </button>
-      <button type="button" className="btn text self-center" onClick={F.skipHabits}>
-        Not now
       </button>
     </section>
   );

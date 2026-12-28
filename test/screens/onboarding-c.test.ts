@@ -304,7 +304,6 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
   // rows as Your Monday; Change rows that open each area's full pages; Start.
   it('Your first week: the days, Monday first, each with its rows or Rest; Change rows; Start', async () => {
     await plan();
-    F.skipHabits();
     const h = renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view: 'last' })),
       t = text(h);
     expect(h).toMatch(/<h1 id="fl-h" tabindex="-1">Your first week<\/h1>/);

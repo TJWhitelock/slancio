@@ -24,22 +24,15 @@ import {
   splitsForDays,
 } from '../../shared/model/splits.ts';
 import { planKeyDays, lengthChoice, inSessionOrder, placeInDays, splitLegs } from '../../shared/model/gymdays.ts';
-import type { SetupArea } from '../../shared/model/types.ts';
+import type { Habit, HabitStart, SetupArea } from '../../shared/model/types.ts';
+import { GROUPS, newInMonth, START } from './habitstarts.ts';
 import { cleanWork, fromBlocks, workProblem, type WorkHours } from '../../shared/model/work.ts';
 import * as exCh from './changes/exercise.ts';
 import * as A from './actions.ts';
 import { areaOn, liftsNow as liftsOn, needsSetup, setupOf, timesMode } from './areas.ts';
 import * as plan from './changes/plan.ts';
 import { chooseSplit, exerciseOf, legsDays } from '../../shared/model/exerciseplan.ts';
-import {
-  answersNow,
-  setStepGoal as setUpSteps,
-  setUpDiet,
-  setUpExercise,
-  setUpPlanner,
-  setUpSubjects,
-  usualTimes,
-} from './changes/setup.ts';
+import { answersNow, setUpDiet, setUpExercise, setUpPlanner, setUpSubjects, usualTimes } from './changes/setup.ts';
 import { commit } from './changes/dated.ts';
 import { done, type Outcome } from './changes/outcome.ts';
 import { cfg, snapshot } from './docs.ts';
@@ -102,7 +95,6 @@ import {
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
 import { workNow } from './workplan.ts';
 import { longestFor } from './exercise.ts';
-import { durWords } from './durwords.ts';
 import { previewText } from './cardiowords.ts';
 import { buildSplit, OLDER } from '../../shared/model/splits.ts';
 export { durOf, durWords } from './durwords.ts';
@@ -124,12 +116,7 @@ export const inFlow = (): boolean => !!setupOf().flow && FLOW.some((a) => needsS
 function settle(): void {
   if (setupOf().flow && !FLOW.some((a) => needsSetup(a))) {
     plan.endFlow();
-    if (started) {
-      last = true;
-      // Habits (owner, 17 Dec): a short step before the last look, once. Not in the slim first run (23 Dec): habits
-      // are added later, from Settings › Habits.
-      habitsAsk = !quickMarked();
-    }
+    if (started) last = true;
     endQuick();
   }
 }
@@ -160,16 +147,16 @@ let editing: SetupArea | null = null,
   /** Fine-tune opened from an area's Settings page: Back on its first page, and saving, go back there. */
   fineFromSettings = false,
   last = false,
-  started = false,
-  habitsAsk = false;
-/** What the flow shows now: an area, the last look, or nothing (Today). */
+  started = false;
+/** What the flow shows now: an area, the habits pages (Habits ticked, 28 Dec: after the areas, before the last look),
+ *  the last look, or nothing (Today). */
 export function flowView(): SetupArea | 'habits' | 'last' | null {
   if (editing && areaOn(editing)) return editing;
   if (inFlow()) {
     started = true;
     return flowAt();
   }
-  if (habitsAsk) return 'habits';
+  if (habitsDue()) return 'habits';
   return last ? 'last' : null;
 }
 /** The area before the one shown, for Back (never About you: the Friends profile is already saved). */
@@ -450,7 +437,7 @@ export function _resetFlowForTest(): void {
   fineFromSettings = false;
   last = false;
   started = false;
-  habitsAsk = false;
+  habitsAt = 'pick';
   replaceOk = false;
   fineStart = null;
   quickKept = new Set();
@@ -460,93 +447,80 @@ export function _resetFlowForTest(): void {
   pageAt = {};
 }
 
-/* ---------- habits, the step before the last look (owner, 17 Dec) ---------- */
-/** The habits set-up offers, nothing picked: Steps only when Exercise isn't tracking steps already. */
-/** The habits set-up offers (owner, 18 Dec): Stretch leaves set-up (the stretching research: nothing is required around
- *  training; it stays a habit to add later). Each comes with a suggestion the person can change. */
-export const SETUP_HABITS = ['Steps', 'Water', 'Read', 'Meditate'] as const;
-export type SetupHabit = (typeof SETUP_HABITS)[number];
-/** A usual day's steps, as set-up asks it (owner, 18 Dec: a suggestion from the person, changeable). */
-export const USUAL_STEPS = [
-  { v: 3000, l: 'Under 4,000' },
-  { v: 5000, l: '4,000–6,000' },
-  { v: 7000, l: '6,000–8,000' },
-  { v: 9000, l: 'Over 8,000' },
-] as const;
-/** The step goal suggested: a usual day plus 1,000, never above 10,000, or 8,000 at 60 and over (the exercise
- *  reference's agreed rule). */
-export function stepSuggestion(usual: number, age: number | null): number {
-  const cap = age != null && age >= 60 ? 8000 : 10000;
-  return Math.min(cap, Math.round((usual + 1000) / 500) * 500);
-}
-/** Glasses of water suggested (owner, 18 Dec): the BDA's EFSA-based drinks, 1.6 litres for women (about 6 glasses)
- *  and 2.0 for men (8); never more than 8 (the habits reference). */
-export const waterSuggestion = (sex: string | undefined): number => (sex === 'male' ? 8 : 6);
-/** Minutes suggested for Read and Meditate: the middle size for reading, the small one for meditating. */
-export const MINS_SUGGESTED: Partial<Record<SetupHabit, number>> = { Read: 10, Meditate: 5 };
-/** A pick: the amount, filled with the suggestion (steps and glasses a day, or minutes), and for Steps the usual day
- *  it came from. No time of day (owner, 18 Dec). */
-export interface HabitPick {
-  name: SetupHabit;
-  amount: number;
-  usual?: number;
-}
-/** A new pick with its suggestion. */
-export function habitPick(name: SetupHabit): HabitPick {
-  const s = cfg().settings;
-  if (name === 'Steps') return { name, amount: 0 };
-  if (name === 'Water') return { name, amount: waterSuggestion(s.sex) };
-  return { name, amount: MINS_SUGGESTED[name] ?? 10 };
-}
-export const habitsOffered = (): SetupHabit[] => {
-  const s = cfg().settings;
-  const stepsOn = s.show.steps !== false && s.steps > 0;
-  return SETUP_HABITS.filter((h) => !(h === 'Steps' && stepsOn) && !cfg().habits.some((x) => x.label === h));
-};
-/** The habits picked: Steps as the step goal (the steps row), Water as a count, Read and Meditate as a tick with their
- *  minutes in words ("10 min"). Checked whole first, so a retry never adds twice. Then the last look. */
-export function saveHabits(picks: HabitPick[]): string | null {
-  const added = picks.filter((p) => p.name !== 'Steps');
-  if (cfg().habits.length + added.length > plan.MAX_HABITS) return `You can have up to ${plan.MAX_HABITS} habits`;
-  for (const p of picks) {
-    if (p.name === 'Steps' && !(p.amount >= 500 && p.amount <= 30000)) return 'Steps: pick your usual day';
-    if (p.name === 'Water' && !(p.amount >= 1 && p.amount <= 30)) return 'Water: set the glasses a day';
+/* ---------- habits (owner, 28 Dec: the corrected habits set-up) ---------- */
+// Habits ticked on "What should Slancio plan?": after the areas, two pages. "Which habits?" picks ready-made starts (or
+// the person's own, added on the habit sheet); Next saves each pick as a plain habit with nothing filled in (how often
+// not chosen) and goes to "Your habits", where each is set up on the habit sheet, or left as it is. Next there ends
+// the habits pages (setup.habits, kept with the plan, so a reload comes back to them).
+/** Habits still to set up: ticked, still on, and its pages not finished. */
+export const habitsDue = (): boolean => !!setupOf().habits && cfg().settings.track.habits;
+let habitsAt: 'pick' | 'list' = 'pick';
+/** Which habits page shows. */
+export const habitsPage = (): 'pick' | 'list' => habitsAt;
+/** The area before the habits pages, for Back on "Which habits?" (none when Habits was the only tick). */
+export const habitsBackTo = (): SetupArea | null => flowAreas().at(-1) ?? null;
+/** Back: "Your habits" goes to "Which habits?"; "Which habits?" to the last area. */
+export function habitsBack(): void {
+  if (habitsAt === 'list') {
+    habitsAt = 'pick';
+    emit();
+    return;
   }
-  for (const p of picks) {
-    // Already added (a retry after a later pick failed): not added twice.
-    if (p.name !== 'Steps' && cfg().habits.some((h) => h.label === p.name)) continue;
-    if (p.name === 'Steps') {
-      const e = setStepGoal(p.amount);
-      if (e) return `Steps: ${e}`;
-      continue;
-    }
-    const o = plan.addHabit(
-      p.name === 'Water'
-        ? { label: p.name, sub: '', t: 'count', goal: p.amount }
-        : {
-            label: p.name,
-            sub: durWords(p.amount),
-            t: 'tick',
-            goal: null,
-            // Yoga batch B: Meditate offers its techniques from its menu.
-            ...(p.name === 'Meditate' ? { routine: 'meditate' as const } : {}),
-          },
-    );
-    if (!o.ok) return `${p.name}: ${o.problem}`;
+  const a = habitsBackTo();
+  if (a) openArea(a, 'last');
+}
+/** Habits that "Which habits?" shows as the person's own (no set-up start: own ones, and Yoga from Settings). */
+export const ownHabits = (): Habit[] =>
+  cfg().habits.filter((h) => !h.start || !GROUPS.some((g) => g.starts.includes(h.start as HabitStart)));
+/** The starts picked as "Which habits?" opens: those already saved. */
+export const pickedStarts = (): Set<HabitStart> =>
+  new Set(cfg().habits.flatMap((h) => (h.start && !ownHabits().includes(h) ? [h.start] : [])));
+/** Whether a pick now makes four new ones this month (the agreed rules: one note, at the fourth): `starts` and the own
+ *  habits kept (`own`, keys) after the pick, a saved one answered "Most days already" not counted. */
+export function fourthAt(starts: ReadonlySet<HabitStart>, own: ReadonlySet<string>): boolean {
+  const saved = cfg().habits,
+    isNew = (h: Habit | undefined): boolean => !h || h.fresh !== false,
+    n =
+      [...starts].filter((s) => isNew(saved.find((h) => h.start === s))).length +
+      saved.filter((h) => own.has(h.k) && isNew(h)).length +
+      // Any added this month that the page doesn't show (none in a first run).
+      newInMonth({ ...cfg(), habits: saved.filter((h) => !h.start && !own.has(h.k) && !ownHabits().includes(h)) });
+  return n === 4;
+}
+/** "Which habits?"'s Next: each start picked and not saved yet is added with nothing filled in; a start or own habit
+ *  taken off is removed. Checked whole first. Then "Your habits". */
+export function savePicks(starts: ReadonlySet<HabitStart>, own: ReadonlySet<string>): string | null {
+  const c = cfg(),
+    mine = ownHabits(),
+    kept = c.habits.filter((h) => (mine.includes(h) ? own.has(h.k) : !!h.start && starts.has(h.start))),
+    adds = [...starts].filter((s) => !c.habits.some((h) => h.start === s && !mine.includes(h)));
+  if (!kept.length && !adds.length) return 'Pick one, or add your own';
+  if (kept.length + adds.length > plan.MAX_HABITS) return `You can have up to ${plan.MAX_HABITS} habits`;
+  for (const h of c.habits) if (!kept.includes(h)) plan.removeHabit(h.k);
+  // In the groups' order.
+  for (const s of GROUPS.flatMap((g) => g.starts).filter((x) => adds.includes(x))) {
+    const info = START[s],
+      o = plan.addHabit({
+        label: info.l,
+        sub: '',
+        t: 'tick',
+        goal: null,
+        when: { open: true },
+        start: s,
+        ...(info.routine ? { routine: info.routine } : {}),
+      });
+    if (!o.ok) return o.problem;
   }
-  habitsAsk = false;
+  habitsAt = 'list';
   emit();
   return null;
 }
-/** Steps picked in set-up's Habits: the goal, and the steps row (null, or what is wrong). */
-export function setStepGoal(n: number): string | null {
-  const o = setUpSteps(n);
-  return o.ok ? null : o.problem;
-}
-/** "Not now": no habits, on to the last look. */
-export function skipHabits(): void {
-  habitsAsk = false;
+/** "Your habits"'s Next: the habits pages are done. Then the last look, or Today. */
+export function finishHabits(): string | null {
+  plan.endHabitsSetup();
+  habitsAt = 'pick';
   emit();
+  return null;
 }
 
 /* ---------- drafts: the answers so far, kept on this phone until saved (owner, 19 Dec) ---------- */

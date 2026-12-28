@@ -19,7 +19,8 @@ export function gapControl(root: ParentNode, g: Gap): HTMLElement | null {
 }
 
 export function PageFrame(p: {
-  area: SetupArea;
+  /** The area, or the habits pages (28 Dec), titled "Habits". */
+  area: SetupArea | 'habits';
   /** The page's key (data-page, for tests and the e2e walk). */
   page: string;
   /** The page's question; none: the area's title is the heading. */
@@ -74,7 +75,7 @@ export function PageFrame(p: {
           </button>
         ) : null}
         <h1 id="fl-h" tabIndex={-1}>
-          {NAME[p.area]}
+          {p.area === 'habits' ? 'Habits' : NAME[p.area]}
         </h1>
       </div>
       {p.progress}

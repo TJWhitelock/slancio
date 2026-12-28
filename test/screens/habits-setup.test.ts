@@ -2,6 +2,7 @@
 // ready-made start, how often left unchosen, and the rows' words. Made-up people only.
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
+import * as F from '../../src/app/lib/flow.ts';
 import { _setDocsForTest, cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import { habitDue, habitOwed, habitRecent, whenText } from '../../src/app/lib/habits.ts';
@@ -223,5 +224,125 @@ describe('What should Slancio plan?', () => {
         false,
       ),
     ).toBeNull();
+  });
+});
+
+describe('the set-up flow’s habits pages', () => {
+  const first = async (areas: FirstRun['areas']): Promise<void> => {
+    _setDocsForTest({});
+    F._resetFlowForTest();
+    expect(
+      await finishFirstRun(
+        { first: 'Robin', last: '', handle: '', sex: 'female', born: '1996-03', areas, planBy: 'days', pic: null },
+        false,
+      ),
+    ).toBe(true);
+  };
+  const NONE = { exercise: false, diet: false, study: false, planner: false };
+  it('Habits alone: its pages straight away, starting at "Which habits?"', async () => {
+    await first({ ...NONE, habits: true });
+    expect(F.flowView()).toBe('habits');
+    expect(F.habitsPage()).toBe('pick');
+  });
+  it('not ticked: no habits pages', async () => {
+    await first({ ...NONE, study: true });
+    expect(F.flowView()).toBe('study');
+    expect(F.habitsDue()).toBe(false);
+  });
+  it('after the areas, before the last look; Back goes to the last area', async () => {
+    await first({ ...NONE, study: true, habits: true });
+    expect(F.flowView()).toBe('study');
+    // Study set up (its own save path), then habits.
+    const subj: F.SubjectDraft = {
+      ...F.subjectDraft(),
+      name: 'Spanish',
+      target: 'daily',
+      mins: 90,
+      preset: 'weekdays',
+      days: [1, 2, 3, 4, 5],
+    };
+    expect(F.saveArea('study', { subjects: [subj], gone: [] })).toBeNull();
+    expect(F.flowView()).toBe('habits');
+    expect(F.habitsBackTo()).toBe('study');
+    expect(F.savePicks(new Set(['read']), new Set())).toBeNull();
+    expect(F.finishHabits()).toBeNull();
+    expect(F.flowView()).toBe('last');
+  });
+  it('Next saves each pick as a plain habit with nothing filled in, and goes to "Your habits"', async () => {
+    await first({ ...NONE, habits: true });
+    expect(F.savePicks(new Set(['steps', 'water', 'read', 'meditate', 'stretch', 'phone']), new Set())).toBeNull();
+    expect(cfg().habits.map((h) => [h.label, h.start, h.t ?? null, h.goal ?? null, h.size ?? null, h.sub])).toEqual([
+      ['Steps', 'steps', null, null, null, ''],
+      ['Water', 'water', null, null, null, ''],
+      ['Stretch', 'stretch', null, null, null, ''],
+      ['Meditate', 'meditate', null, null, null, ''],
+      ['Read', 'read', null, null, null, ''],
+      ['Phone on charge', 'phone', null, null, null, ''],
+    ]);
+    // How often not chosen for them; the routines menus as before.
+    expect(cfg().habits.every((h) => h.when && 'open' in h.when)).toBe(true);
+    expect(cfg().habits.map((h) => h.routine ?? null)).toEqual([null, null, 'stretch', 'meditate', null, null]);
+    expect(F.habitsPage()).toBe('list');
+  });
+  it('Back and a pick taken off removes it; what was set up on one kept is kept', async () => {
+    await first({ ...NONE, habits: true });
+    F.savePicks(new Set(['steps', 'read']), new Set());
+    const read = cfg().habits.find((h) => h.start === 'read') as Habit;
+    A.saveHabit(read.k, { label: 'Read', sub: 'In bed', t: 'tick', goal: null, start: 'read', size: 10 });
+    F.habitsBack();
+    expect(F.habitsPage()).toBe('pick');
+    expect(F.savePicks(new Set(['read']), new Set())).toBeNull();
+    expect(cfg().habits.map((h) => [h.label, h.size ?? null, h.sub])).toEqual([['Read', 10, 'In bed']]);
+  });
+  it('nothing picked: says so', async () => {
+    await first({ ...NONE, habits: true });
+    expect(F.savePicks(new Set(), new Set())).toBe('Pick one, or add your own');
+  });
+  it('an own habit taken off is removed', async () => {
+    await first({ ...NONE, habits: true });
+    A.saveHabit(null, { label: 'Journal', sub: '', t: 'tick', goal: null });
+    const k = cfg().habits[0]?.k ?? '';
+    expect(F.savePicks(new Set(['read']), new Set([k]))).toBeNull();
+    expect(cfg().habits.map((h) => h.label)).toEqual(['Journal', 'Read']);
+    F.habitsBack();
+    expect(F.savePicks(new Set(['read']), new Set())).toBeNull();
+    expect(cfg().habits.map((h) => h.label)).toEqual(['Read']);
+  });
+  it('more than the plan can hold is refused before anything is saved', async () => {
+    await first({ ...NONE, habits: true });
+    const all = new Set(GROUPS.flatMap((g) => g.starts));
+    expect(F.savePicks(all, new Set())).toBe('You can have up to 12 habits');
+    expect(cfg().habits).toEqual([]);
+  });
+  it('finishing: no habits pages again, even after a reload', async () => {
+    await first({ ...NONE, habits: true });
+    F.savePicks(new Set(['read']), new Set());
+    expect(F.finishHabits()).toBeNull();
+    expect(cfg().settings.setup?.habits).toBeUndefined();
+    F._resetFlowForTest();
+    expect(F.flowView()).toBeNull();
+  });
+  it('the old set-up habits step is gone, and nothing suggests a number', () => {
+    for (const k of ['stepSuggestion', 'waterSuggestion', 'MINS_SUGGESTED', 'habitPick', 'saveHabits', 'USUAL_STEPS'])
+      expect(k in F, k).toBe(false);
+  });
+});
+
+describe('a fourth new pick', () => {
+  beforeEach(() => useDocs({}, (c) => void (c.habits = [])));
+  it('the note comes when a pick makes four new ones; "Most days already" does not count', () => {
+    // The starts as they would be after the pick.
+    expect(F.fourthAt(new Set(['steps', 'water', 'read', 'teeth']), new Set())).toBe(true);
+    expect(F.fourthAt(new Set(['steps', 'water', 'read']), new Set())).toBe(false);
+    expect(F.fourthAt(new Set(['steps', 'water', 'read', 'teeth', 'shower']), new Set())).toBe(false);
+    A.saveHabit(null, { label: 'Read', sub: '', t: 'tick', goal: null, start: 'read', fresh: false });
+    expect(F.fourthAt(new Set(['steps', 'water', 'read', 'teeth']), new Set())).toBe(false);
+    expect(F.fourthAt(new Set(['steps', 'water', 'read', 'teeth', 'shower']), new Set())).toBe(true);
+  });
+  it('an own habit kept counts too', () => {
+    A.saveHabit(null, { label: 'Journal', sub: '', t: 'tick', goal: null });
+    const k = cfg().habits[0]?.k ?? '';
+    expect(F.fourthAt(new Set(['steps', 'water', 'read']), new Set([k]))).toBe(true);
+    expect(F.fourthAt(new Set(['steps', 'water', 'read']), new Set())).toBe(false);
   });
 });

@@ -172,7 +172,9 @@ describe('Exercise', () => {
     };
     expect(F.saveArea('exercise', d)).toBeNull();
     expect(cfg().settings.show.steps).toBe(false);
-    expect(F.setStepGoal(7000)).toBeNull();
+    // A step goal set since (Settings › Habits › Steps).
+    cfg().settings.steps = 7000;
+    cfg().settings.show.steps = true;
     expect(F.saveArea('exercise', d)).toBeNull();
     expect([cfg().settings.steps, cfg().settings.show.steps, cfg().settings.lifts]).toEqual([7000, true, 2]);
   });
@@ -595,46 +597,6 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
     expect(F.saveArea('exercise', { ...d, cardio: 'no' })).toBeNull();
     expect(exerciseOf(cfg()).plan?.cardio ?? null).toBeNull();
   });
-  it('habits: a step for everyone before the last look; each pick comes with a suggestion, and no time of day', async () => {
-    await fresh({ exercise: true, diet: false, study: false, planner: false });
-    const d = { ...F.exDraft(), gym: true, ...ex };
-    d.split = F.suggested(d);
-    F.flowView();
-    expect(F.saveArea('exercise', d)).toBeNull();
-    expect(F.flowView()).toBe('habits');
-    // Steps are asked here now (18 Dec), not in Exercise; Stretch left set-up (the stretching research).
-    expect(F.habitsOffered()).toEqual(['Steps', 'Water', 'Read', 'Meditate']);
-    // Water from sex (the fixture's About you is unsaid: 6), Read 10 minutes and Meditate 5, all changeable.
-    expect(F.habitPick('Water').amount).toBe(6);
-    expect(F.habitPick('Read').amount).toBe(10);
-    expect(F.habitPick('Meditate').amount).toBe(5);
-    expect(
-      F.saveHabits([
-        { name: 'Water', amount: 7 },
-        { name: 'Read', amount: 20 },
-        { name: 'Meditate', amount: 5 },
-        { name: 'Steps', amount: 6000, usual: 5000 },
-      ]),
-    ).toBeNull();
-    const added = cfg().habits.filter((h) => h.k !== 'steps');
-    // Meditate offers its techniques (yoga batch B).
-    expect(added.map((h) => [h.label, h.sub, h.t ?? 'tick', h.goal ?? null, h.routine ?? null])).toEqual([
-      ['Water', '', 'count', 7, null],
-      ['Read', '20 min', 'tick', null, null],
-      ['Meditate', '5 min', 'tick', null, 'meditate'],
-    ]);
-    // Steps is the steps row with its goal, not a habit of its own.
-    expect([cfg().settings.steps, cfg().settings.show.steps]).toEqual([6000, true]);
-    expect(F.flowView()).toBe('last');
-  });
-  it('step suggestions: a usual day plus 1,000, never above 10,000, or 8,000 at 60 and over', () => {
-    expect(F.stepSuggestion(3000, 29)).toBe(4000);
-    expect(F.stepSuggestion(7000, 29)).toBe(8000);
-    expect(F.stepSuggestion(9000, 29)).toBe(10000);
-    expect(F.stepSuggestion(9000, 64)).toBe(8000);
-    expect(F.waterSuggestion('male')).toBe(8);
-    expect(F.waterSuggestion('female')).toBe(6);
-  });
   it('minutes in words and back', () => {
     expect([F.durWords(10), F.durWords(90), F.durWords(120), F.durWords(0)]).toEqual([
       '10 min',
@@ -645,43 +607,6 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
     expect([F.durOf('10 min'), F.durOf('1 h 30 min'), F.durOf('2 h'), F.durOf('after brushing teeth')]).toEqual([
       10, 90, 120, 0,
     ]);
-  });
-  it('habits: Not now adds nothing; every pick is checked before any is saved', async () => {
-    await fresh({ exercise: false, diet: false, study: false, planner: true });
-    F.flowView();
-    const n = cfg().habits.length;
-    expect(
-      F.saveHabits([
-        { name: 'Read', amount: 10 },
-        { name: 'Steps', amount: 0 },
-      ]),
-    ).toBe('Steps: pick your usual day');
-    expect(cfg().habits).toHaveLength(n);
-    F.skipHabits();
-    expect(cfg().habits).toHaveLength(n);
-  });
-  it('habits: asked once; opening an area again from the last look goes back to it, not to Habits', async () => {
-    await fresh({ exercise: true, diet: false, study: false, planner: false });
-    const d = {
-      ...F.exDraft(),
-      gym: true,
-      avail: [0, 1, 2, 3, 4, 5, 6],
-      liftMins: 45 as const,
-      gymTime: '18:00',
-      lifts: 3,
-      place: 'gym' as const,
-      equip: 'mix' as const,
-      level: 'some' as const,
-      aim: 'general' as const,
-    };
-    d.split = F.suggested(d);
-    F.flowView();
-    expect(F.saveArea('exercise', d)).toBeNull();
-    F.skipHabits();
-    expect(F.flowView()).toBe('last');
-    F.openArea('exercise');
-    expect(F.saveArea('exercise', d)).toBeNull();
-    expect(F.flowView()).toBe('last');
   });
 });
 

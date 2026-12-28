@@ -493,7 +493,6 @@ describe('the Times row opens where the times are', () => {
     F.dropArea('exercise');
     expect(F.saveArea('study', { subjects: [sub({ target: 'weekly', days: [], mins: 300 })], gone: [] })).toBeNull();
     expect(F.timesTargets()).toEqual([]);
-    F.skipHabits();
     expect(text(await draw('last'))).not.toMatch(/Times (Not set|.* )?(Add|Change)/);
   });
   it('study with no room on a day: Your first week says which days', async () => {
@@ -502,7 +501,6 @@ describe('the Times row opens where the times are', () => {
     expect(F.saveArea('study', { subjects: [sub({ mins: 600, days: [1, 2] })], gone: [], time: '12:30' })).toBeNull();
     const gd = (exerciseOf(cfg()).plan?.split?.weekdays ?? []).filter((d) => [1, 2].includes(d));
     expect(F.studyUnplaced()).toEqual(gd);
-    F.skipHabits();
     expect(text(await draw('last'))).toContain(
       `Study has no set time on ${gd.map((d) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d]).join(', ')}: no room around the workouts before bed.`,
     );

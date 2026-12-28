@@ -313,6 +313,20 @@ export function endFlow(): void {
   });
   save('cfg');
 }
+/** Habits set-up (28 Dec): its pages are done. A first run whose areas are all set up stops being one too (as
+ *  endFlow), so Habits alone ends it. */
+export function endHabitsSetup(): void {
+  const s = cfg().settings,
+    st = cleanSetup(s.setup);
+  if (!st.habits && !st.flow) return;
+  const { habits: _, flow, ...rest } = st,
+    still = !!flow && SETUP_AREAS.some((a) => areaOn(a) && st.todo.includes(a)),
+    next = { ...rest, ...(still ? { flow: true as const } : {}) };
+  dated(() => {
+    s.setup = next;
+  });
+  save('cfg');
+}
 /** Phase L2: hides Today's "Finish setting up" lines (the set-up cards stay on their tabs). */
 export function hideSetupNudge(): void {
   const s = cfg().settings;

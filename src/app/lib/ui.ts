@@ -159,6 +159,8 @@ export type Sheet =
 export interface HabitFill {
   label: string;
   when?: HabitWhen;
+  /** "+ Your own" (habits set-up, 28 Dec): straight to an own habit, no ready-made starts. */
+  own?: true;
 }
 /** What a one-value Settings sheet can change (see sheets/settings.tsx). */
 export type SettingKey = NumSetting | 'className' | 'goal' | 'name' | 'sex' | 'born';
