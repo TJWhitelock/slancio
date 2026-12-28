@@ -1,0 +1,96 @@
+// Review of A-7 (28 Dec): D1 allows 50 queries per Worker invocation on the free plan (a batch's statements counted
+// one by one here, to be safe). The schema check adds one, once per instance. A cold instance (no table made yet in
+// its life) is the worst case, so each route is called on a fresh copy of the Worker's modules, and its statements
+// counted. Deleting everything was at the limit with the check, so the check is left out of that one route: it only
+// erases, which is safe on any schema. Made-up people only.
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Db, Stmt } from '../../src/worker/api.ts';
+import { call, db, env, HOST, setUpServerTests, token } from '../harness.ts';
+
+setUpServerTests();
+const LIMIT = 50;
+let jwt = '';
+beforeAll(async () => {
+  jwt = await token({ email: 'jo@example.com' });
+  // A plan and a profile to delete, made through the usual (warm) Worker.
+  await call('/api/docs/m-2026-11', {
+    method: 'PUT',
+    jwt,
+    body: JSON.stringify({ data: { '2026-11-20': { brisk: 30 } }, base: 0 }),
+  });
+  await call('/api/social/me', { method: 'PUT', jwt, body: JSON.stringify({ handle: 'jo_b', name: 'Jo' }) });
+});
+
+/** The test database, counting every statement run (each statement in a batch counts as one). */
+function counting(): { d: Db; sql: string[] } {
+  const sql: string[] = [];
+  const d: Db = {
+    prepare(s) {
+      const p = db.prepare(s);
+      return {
+        bind(...a: unknown[]): Stmt {
+          const st = p.bind(...a);
+          const counted = <T>(f: () => T): T => {
+            sql.push(s);
+            return f();
+          };
+          return {
+            all: () => counted(() => st.all()),
+            first: () => counted(() => st.first()),
+            run: () => counted(() => st.run()),
+            // For batch: the harness's own statement, so the fake D1 can run it.
+            ...{ __inner: st },
+          } as Stmt;
+        },
+      };
+    },
+    batch(list) {
+      for (const _ of list) sql.push('(in a batch)');
+      return db.batch(list.map((s) => (s as unknown as { __inner: Stmt }).__inner));
+    },
+  };
+  return { d, sql };
+}
+
+/** One request to a fresh copy of the Worker (as a new instance would be), counting its statements. */
+async function cold(path: string, method = 'GET', body?: string) {
+  vi.resetModules();
+  const worker = (await import('../../src/worker/index.ts')).default;
+  const { d, sql } = counting();
+  const h = new Headers({ 'cf-access-jwt-assertion': jwt });
+  if (body !== undefined) {
+    h.set('Content-Type', 'application/json');
+    h.set('Origin', HOST);
+    h.set('X-Slancio-Account', 'jo@example.com');
+  }
+  const res = await worker.fetch(
+    new Request(HOST + path, { method, headers: h, body: body ?? null, duplex: 'half' } as RequestInit),
+    { ...env, DB: d },
+  );
+  return { status: res.status, sql };
+}
+
+describe('every route stays inside D1’s 50 statements on a cold instance', () => {
+  it('deleting everything has room to spare, and skips the schema check', async () => {
+    const r = await cold('/api/docs', 'DELETE', '');
+    expect(r.status).toBe(200);
+    expect(r.sql.some((s) => s.includes('pragma_table_info'))).toBe(false);
+    expect(r.sql.length).toBeLessThan(LIMIT);
+  });
+  for (const [path, method, body] of [
+    ['/api/docs', 'GET'],
+    ['/api/docs/m-2026-12', 'PUT', JSON.stringify({ data: { '2026-12-01': { brisk: 20 } }, base: 0 })],
+    ['/api/social', 'GET'],
+    ['/api/social/me', 'PUT', JSON.stringify({ handle: 'jo_c', name: 'Jo' })],
+    ['/api/social/feed', 'GET'],
+    ['/api/push/key', 'GET'],
+    ['/api/recipes/status', 'GET'],
+    ['/', 'GET'],
+  ] as [string, string, string?][])
+    it(`${method} ${path}`, async () => {
+      const r = await cold(path, method, body);
+      expect(r.status, path).toBeLessThan(500);
+      expect(r.sql.filter((s) => s.includes('pragma_table_info'))).toHaveLength(1);
+      expect(r.sql.length, path).toBeLessThan(LIMIT);
+    });
+});

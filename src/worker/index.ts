@@ -88,12 +88,14 @@ export default {
         await log(request, 403, 'no valid sign-in', null);
         return text(403, 'You do not have access to this site.');
       }
-      // A database from before #166 that was not wiped (security A-7): served as if not set up.
-      if (!(await schemaCurrent(env.DB))) {
+      const url = new URL(request.url);
+      // A database from before #166 that was not wiped (security A-7): served as if not set up. Not for deleting
+      // everything, which only erases (safe on any schema) and is the route nearest D1's 50 statements a request.
+      const deleteAll = request.method === 'DELETE' && url.pathname === '/api/docs';
+      if (!deleteAll && !(await schemaCurrent(env.DB))) {
         await log(request, 503, 'old schema', user);
         return text(503, 'This site is not set up yet.');
       }
-      const url = new URL(request.url);
       if (url.pathname.startsWith('/api/')) {
         const r =
           url.pathname === '/api/push' || url.pathname.startsWith('/api/push/')
