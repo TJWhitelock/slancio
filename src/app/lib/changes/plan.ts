@@ -12,6 +12,7 @@ import type {
   Cfg,
   Exercise,
   Habit,
+  HabitStart,
   HabitType,
   HabitWhen,
   Look,
@@ -21,6 +22,7 @@ import type {
 } from '../../../shared/model/types.ts';
 import {
   cleanDate,
+  cleanHabits,
   cleanName,
   cleanSetup,
   cleanText,
@@ -501,6 +503,13 @@ export interface HabitForm {
   when?: HabitWhen;
   /** Yoga batch A: made from the Yoga or Stretch start (kept while it stays a tick); batch B: the Meditate start. */
   routine?: 'yoga' | 'stretch' | 'meditate';
+  /** Habits set-up (28 Dec): the start it came from, a tick's size, the phone's choice, the up-by time, and "Is this
+   *  new for you?" (types.ts Habit). */
+  start?: HabitStart;
+  size?: number | null;
+  where?: Habit['where'];
+  at?: string;
+  fresh?: boolean;
 }
 /** Checks a habit's details: a name, and for a count or minutes a goal of 1 to 10,000. */
 function habitFrom(f: HabitForm): Habit | string {
@@ -509,12 +518,37 @@ function habitFrom(f: HabitForm): Habit | string {
   if (!label) return 'Give the habit a name';
   if (f.when && 'days' in f.when && !f.when.days.length) return 'Choose at least one day';
   const when = cleanWhen(f.when),
-    w = when ? { when } : {};
+    // The start's own details, kept as the plan's cleaner keeps them (validate.ts cleanHabits).
+    [x] = cleanHabits([
+      {
+        k: 'x',
+        label,
+        sub: '',
+        ...(f.t === 'tick' ? { size: f.size } : {}),
+        start: f.start,
+        where: f.where,
+        at: f.at,
+        fresh: f.fresh,
+      },
+    ]),
+    w = { ...(when ? { when } : {}), ...details(x) };
   if (f.t === 'tick') return { k: '', label, sub, ...w, ...(f.routine ? { routine: f.routine } : {}) };
   const goal = f.goal != null ? Math.round(f.goal) : NaN;
   if (!(goal >= 1 && goal <= MAX_HABIT_GOAL))
     return `Set a goal between 1 and ${MAX_HABIT_GOAL.toLocaleString('en-GB')}`;
   return { k: '', label, sub, t: f.t, goal, ...w };
+}
+/** A cleaned habit's start details only (start, size, where, at, fresh). */
+function details(h: Habit | undefined): Partial<Habit> {
+  if (!h) return {};
+  const { start, size, where, at, fresh } = h;
+  return {
+    ...(start ? { start } : {}),
+    ...(size ? { size } : {}),
+    ...(where ? { where } : {}),
+    ...(at ? { at } : {}),
+    ...(fresh !== undefined ? { fresh } : {}),
+  };
 }
 /** Adds a habit (up to 12), switched on for Today. */
 export function addHabit(f: HabitForm): Outcome {
@@ -525,7 +559,7 @@ export function addHabit(f: HabitForm): Outcome {
   const taken = new Set(c.habits.map((x) => x.k));
   let k = `h-${uid()}`.slice(0, 40);
   while (taken.has(k)) k = `h-${uid()}`.slice(0, 40);
-  dated(() => c.habits.push({ ...h, k }));
+  dated(() => c.habits.push({ ...h, k, added: today() }));
   save('cfg');
   return done;
 }
@@ -536,8 +570,9 @@ export function editHabit(k: string, f: HabitForm): Outcome {
   if (i < 0) return refuse('That habit has been removed');
   const h = habitFrom(f);
   if (typeof h === 'string') return refuse(h);
+  const added = c.habits[i]?.added;
   dated(() => {
-    c.habits[i] = { ...h, k };
+    c.habits[i] = { ...h, k, ...(added ? { added } : {}) };
   });
   save('cfg');
   return done;
