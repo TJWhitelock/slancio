@@ -6,7 +6,7 @@ import { type ReactNode, useId, useState } from 'react';
 import { DN } from '../../../shared/model/dates.ts';
 import type { SplitKey } from '../../../shared/model/splits.ts';
 import type { Length } from '../../../shared/model/library.ts';
-import { type Answers, recommend, type SplitCard, splitWhy, weeklySetsLine } from '../../lib/trainer.ts';
+import { type Answers, minsWords, recommend, type SplitCard, splitWhy, weeklySetsLine } from '../../lib/trainer.ts';
 import { ageNow } from '../../lib/born.ts';
 import { usePageSheet } from '../../components/pickers.tsx';
 import { OptionList } from '../../components/ui.tsx';
@@ -85,7 +85,7 @@ export function SplitFacts({
       <p className="m0">{c.how}</p>
       <ul className="spchips">
         <li>Each muscle {c.perMuscle.toLowerCase()}</li>
-        {c.sessionMins ? <li>About {c.sessionMins} min a session</li> : null}
+        {c.sessionMins ? <li>{`${upFirst(minsWords(c.sessionRange))} a session`}</li> : null}
       </ul>
       {c.heavier ? <p className="m0">{c.heavier}</p> : null}
       {c.weekdays.length ? (
@@ -128,7 +128,8 @@ export function SplitFacts({
 
 /** The line under a split's name: how often each muscle is trained and about how long, or the honest note. */
 const lineOf = (c: SplitCard): string =>
-  c.honest ?? `Each muscle ${c.perMuscle.toLowerCase()} · about ${c.sessionMins} min`;
+  c.honest ?? `Each muscle ${c.perMuscle.toLowerCase()} · ${minsWords(c.sessionRange)}`;
+const upFirst = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
  * "Your workouts" as a page of set-up (onboarding redesign, 20 Dec; mockup 7, Fable's S4): the weekly sets said once,

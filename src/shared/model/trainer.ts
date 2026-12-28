@@ -126,6 +126,9 @@ export interface SplitCard {
   perMuscle: string;
   /** About how long a session is, in minutes, as the split is built for the person (0 for "Your own"). */
   sessionMins: number;
+  /** The shortest and longest session as built for the person, in minutes ([0, 0] for "Your own"): what every place
+   *  that gives a split's length says (minsWords), as Your week and Your programme give each session's own. */
+  sessionRange: [number, number];
   /** The session names, in order (none for "Your own"). */
   sessions: string[];
   /** The weekdays the sessions usually fall on (0 Sunday to 6 Saturday). */
@@ -318,6 +321,10 @@ export function gapLines(
   if (left.length) out.push(`Left out at home: ${list(left)}.`);
   return out.slice(0, 3);
 }
+/** A split's length in words (Tom's review, 28 Dec: one source): "about 55 to 60 min", or "about 65 min" when every
+ *  session is as long. */
+export const minsWords = ([lo, hi]: readonly [number, number]): string =>
+  lo === hi ? `about ${hi} min` : `about ${lo} to ${hi} min`;
 function card(id: SplitId, a: Answers, ctx: BuildCtx = {}): SplitCard {
   const def = id === 'own' ? null : PREBUILT[id],
     days = def ? def.days : a.days,
@@ -333,6 +340,9 @@ function card(id: SplitId, a: Answers, ctx: BuildCtx = {}): SplitCard {
     ...HOW[id],
     workouts: ws.map((w) => ({ name: w.name, items: w.items.map((e) => e.n) })),
     sessionMins: ws.length ? Math.round(ws.reduce((n, w) => n + (w.mins ?? 0), 0) / ws.length / 5) * 5 : 0,
+    sessionRange: ws.length
+      ? [Math.min(...ws.map((w) => w.mins ?? 0)), Math.max(...ws.map((w) => w.mins ?? 0))]
+      : [0, 0],
     sessions: ws.map((w) => w.name),
     weekdays: def ? [...def.weekdays] : [],
     notes: [],
