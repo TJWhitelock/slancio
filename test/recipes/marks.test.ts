@@ -3,7 +3,7 @@
 // Log it and its Undo, a second phone (merge), another version, and a plan reset. Made-up codes only.
 import { describe, expect, it } from 'vitest';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
-import { mergePlan } from '../../src/shared/model/merge.ts';
+import { mergeDoc, mergePlan, RECIPES_PART } from '../../src/shared/model/merge.ts';
 import {
   cleanMarks,
   emptyMarks,
@@ -134,5 +134,26 @@ describe('two phones', () => {
     expect(mergePlan(base, theirs, '2026-12-28').recipes).toEqual(theirs.recipes);
     const mine = cleanCfg({ ...defaultCfg(), recipes: withSaved(undefined, 'r-b', 'dinner', true, T + 1) });
     expect(savedOf(mergePlan(mine, theirs, '2026-12-28').recipes, 'dinner')).toEqual(['r-b', 'r-a']);
+  });
+});
+
+describe('a plan conflict with only recipes changed here (batch H review, 28 Dec)', () => {
+  it('takes the other device’s plan with both phones’ marks: a newer allergy and calories stay', () => {
+    const stale = cleanCfg({ ...defaultCfg(), recipes: withSaved(undefined, 't-here', 'dinner', true, T + 9) });
+    const newer = cleanCfg(defaultCfg());
+    newer.settings.kcal = 2500;
+    newer.settings.mealPrefs = { ...newer.settings.mealPrefs, allergens: ['milk'] };
+    newer.recipes = withLogged(undefined, 't-there', 'lunch', '2026-12-27');
+    const m = mergeDoc('cfg', stale, newer, [RECIPES_PART]);
+    const c = m.data as typeof newer;
+    expect(m.how).toBe('days');
+    expect(c.settings.kcal).toBe(2500);
+    expect(c.settings.mealPrefs.allergens).toEqual(['milk']);
+    expect(savedOf(c.recipes, 'dinner')).toEqual(['t-here']);
+    expect(loggedOf(c.recipes, 'lunch').map((x) => x.c)).toEqual(['t-there']);
+    // Another version there is kept as it is; any other change here still keeps this phone's plan, as before.
+    const other = { ...newer, recipes: { v: 2 } as unknown as RecipeMarks };
+    expect((mergeDoc('cfg', stale, other, [RECIPES_PART]).data as typeof newer).recipes).toEqual({ v: 2 });
+    expect(mergeDoc('cfg', stale, newer, ['*'])).toEqual({ data: stale, how: 'mine' });
   });
 });

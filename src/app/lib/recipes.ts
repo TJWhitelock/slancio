@@ -50,6 +50,7 @@ import {
 } from '../../shared/recipes/types.ts';
 import { FILTER_WORDS, LINE_OVERNIGHT, LIST_WORDS, NUTRIENT_WORDS, SWITCH_WORDS } from '../../shared/recipes/words.ts';
 import { FOOD_SWITCHES } from '../../shared/model/foodprefs.ts';
+import { RECIPES_PART } from '../../shared/model/merge.ts';
 import {
   isRecipeCode,
   isSavedIn,
@@ -655,7 +656,7 @@ export const savedFor = (meal: Meal): string[] => savedOf(marks(), meal);
 export function setSaved(code: string, meal: Meal, on: boolean): void {
   if (!marksOurs() || !isRecipeCode(code) || savedNow(code) === on) return;
   cfg().recipes = withSaved(marks(), code, meal, on, Date.now());
-  save('cfg');
+  save('cfg', RECIPES_PART);
 }
 /** The most recipes the Logged before list asks for (one answer, newest first). */
 export const LOGGED_LIST_MAX = 50;
@@ -666,11 +667,11 @@ export function noteLogged(code: string, meal: Meal, d: string): () => void {
   if (!marksOurs() || !isRecipeCode(code)) return () => undefined;
   const was = marks()?.logged.find((x) => x.c === code) ?? null;
   cfg().recipes = withLogged(marks(), code, meal, d);
-  save('cfg');
+  save('cfg', RECIPES_PART);
   return () => {
     if (!marksOurs()) return;
     cfg().recipes = withLoggedBack(marks(), code, was);
-    save('cfg');
+    save('cfg', RECIPES_PART);
   };
 }
 /** A list's rows in the order of `codes` (Logged before and Recent: the latest first), any others after. */
