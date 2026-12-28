@@ -38,6 +38,9 @@ body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:var
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* A chip tapped (touch or mouse since the last key, main.tsx) keeps no ring: some phones match :focus-visible after a tap
+   (Tom's review, 28 Dec). The keyboard's ring is always shown. */
+html[data-ptr] :is(.chip,.chips button,.seg button):focus-visible{outline:none}
 h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
 /* Three weights only: 700 for page titles and hero numbers, 600 for headings, labels and bold text, 400 for the rest. */
 h1{font-size:var(--t-title1);line-height:1.2;font-weight:700;letter-spacing:-.02em}

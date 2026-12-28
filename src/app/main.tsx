@@ -53,6 +53,23 @@ if (window.top !== window.self) {
     applyLook();
     emit();
   });
+  // Touch or mouse since the last key (Tom's review, 28 Dec): a tapped chip keeps no focus ring, as some phones show one
+  // after a tap (styles.css); the next key brings the keyboard's ring back.
+  const html = document.documentElement;
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      html.dataset.ptr = '1';
+    },
+    { capture: true, passive: true },
+  );
+  document.addEventListener(
+    'keydown',
+    () => {
+      delete html.dataset.ptr;
+    },
+    true,
+  );
   // Reminders and the offline copy; the app still works without it (swreg.ts).
   registerSw();
 }
