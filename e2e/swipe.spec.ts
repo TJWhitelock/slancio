@@ -70,8 +70,8 @@ test('a swipe right ticks a row (and unticks a done one); a swipe left shows its
   // So does a tap anywhere else.
   await swipe(page, block(page), -170);
   await expect(tray.getByRole('button', { name: 'Skip today' })).toBeVisible();
-  // (The tab's title in its top bar: the owner's navigation, 11 Dec.)
-  await page.locator('#app .topbar h1').tap();
+  // (The top bar's edge, beside its title: the title is a button that opens the calendar since 28 Dec.)
+  await page.locator('#app .topbar').tap({ position: { x: 3, y: 10 } });
   await expect(page.locator('.swa')).toHaveCount(0);
   // Skip today.
   await swipe(page, block(page), -170);
@@ -300,8 +300,8 @@ test('H review: at 320px with large text a workout row still shows when open, an
   expect(g.shown).toBeGreaterThanOrEqual(40);
   expect(g.left).toBeGreaterThanOrEqual(0);
   expect(g.narrow).toBeGreaterThanOrEqual(44);
-  // (The tab's title in its top bar: the owner's navigation, 11 Dec.)
-  await page.locator('#app .topbar h1').tap();
+  // (The top bar's edge, beside its title: the title is a button that opens the calendar since 28 Dec.)
+  await page.locator('#app .topbar').tap({ position: { x: 3, y: 10 } });
   // A note added to the day: its one action is named for what it does (H r1 #6).
   const note = row(page, 'Fixturenote');
   await swipe(page, note, -170);
