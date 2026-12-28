@@ -498,6 +498,9 @@ export function savePicks(starts: ReadonlySet<HabitStart>, own: ReadonlySet<stri
   if (!kept.length && !adds.length) {
     for (const h of c.habits) plan.removeHabit(h.k);
     plan.setTrack({ habits: false });
+    // The first run ends here as finishing does (re-review, 28 Dec): an area switched on later gets its card.
+    plan.endHabitsSetup();
+    endQuick();
     habitsAt = 'pick';
     emit();
     return null;
@@ -525,6 +528,7 @@ export function savePicks(starts: ReadonlySet<HabitStart>, own: ReadonlySet<stri
 /** "Your habits"'s Next: the habits pages are done. Then the last look, or Today. */
 export function finishHabits(): string | null {
   plan.endHabitsSetup();
+  if (!inFlow()) endQuick();
   habitsAt = 'pick';
   emit();
   return null;

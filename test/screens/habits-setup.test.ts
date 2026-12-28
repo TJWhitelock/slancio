@@ -6,6 +6,7 @@ import * as F from '../../src/app/lib/flow.ts';
 import { _setDocsForTest, cfg, readDay } from '../../src/app/lib/docs.ts';
 import { nightWeek, stepsGoal, stepsHabit, timeline } from '../../src/app/lib/dated.ts';
 import { setTrack } from '../../src/app/lib/changes/plan.ts';
+import { needsSetup } from '../../src/app/lib/areas.ts';
 import { finishFirstRun, firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import { habitDue, habitOwed, habitRecent, habitWeek, whenText } from '../../src/app/lib/habits.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
@@ -539,5 +540,65 @@ describe('Phone on charge, by the night it is for', () => {
     expect(keys()).toContain('ph');
     vi.setSystemTime(new Date(`${TUE}T13:00:00`));
     expect(keys()).not.toContain('ph');
+  });
+});
+
+describe('Habits alone with nothing picked ends the first run', () => {
+  // This phone's storage, for the slim first run's marker.
+  beforeEach(() => {
+    const m = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+      removeItem: (k: string) => void m.delete(k),
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  it('an area switched on later gets its set-up card, not the full-screen first run', async () => {
+    _setDocsForTest({});
+    F._resetFlowForTest();
+    F.startQuick();
+    await finishFirstRun(
+      {
+        first: 'Robin',
+        last: '',
+        handle: '',
+        sex: 'female',
+        born: '1996-03',
+        areas: { exercise: false, diet: false, study: false, planner: false, habits: true },
+        planBy: 'days',
+        pic: null,
+      },
+      false,
+    );
+    expect(F.savePicks(new Set(), new Set())).toBeNull();
+    expect(cfg().settings.setup?.flow).toBeUndefined();
+    expect(localStorage.getItem('plantracker:setupquick')).toBeNull();
+    setTrack({ train: true });
+    expect(F.inFlow()).toBe(false);
+    expect(F.flowView()).toBeNull();
+    expect(needsSetup('exercise')).toBe(true);
+  });
+  it('picks finished: the quick marker goes too', async () => {
+    _setDocsForTest({});
+    F._resetFlowForTest();
+    F.startQuick();
+    await finishFirstRun(
+      {
+        first: 'Robin',
+        last: '',
+        handle: '',
+        sex: 'female',
+        born: '1996-03',
+        areas: { exercise: false, diet: false, study: false, planner: false, habits: true },
+        planBy: 'days',
+        pic: null,
+      },
+      false,
+    );
+    F.savePicks(new Set(['read']), new Set());
+    F.finishHabits();
+    expect(localStorage.getItem('plantracker:setupquick')).toBeNull();
+    expect(cfg().settings.setup?.flow).toBeUndefined();
   });
 });
