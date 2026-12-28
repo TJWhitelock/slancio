@@ -72,14 +72,24 @@ describe('when the workouts come out shorter than the length chosen (owner, 28 D
     const d = (o: Partial<import('../../src/app/lib/flow.ts').ExDraft>) => ({
       ...F.exDraft(),
       gym: true,
-      place: 'gym' as const,
-      level: 'back' as const,
+      place: 'gym' as 'gym' | 'home',
+      level: 'back' as 'back' | 'some' | 'new',
       aim: 'muscle' as const,
       lifts: 3,
       avail: [0, 1, 2, 3, 4, 5, 6],
       ...o,
     });
     expect(F.lengthNote(d({ liftMins: 75 }))).toBe('About 55 to 60 min: your weekly sets are spread over 3 days.');
+    // Its reason is the real one (review 3): one day said as one; new lifters' fewer sets; the kit at home.
+    expect(F.lengthNote(d({ level: 'some', aim: 'general', lifts: 1, liftMins: 75 }))).toMatch(
+      /^About \d+ min: your weekly sets are spread over 1 day\.$/,
+    );
+    expect(F.lengthNote(d({ level: 'new', aim: 'general', liftMins: 75 }))).toMatch(
+      /^About [\d to]+ min: new lifters start with fewer sets\.$/,
+    );
+    expect(F.lengthNote(d({ place: 'home', kit: [], liftMins: 75 }))).toMatch(
+      /^About [\d to]+ min with what you have at home\.$/,
+    );
     // As long as chosen, or nothing chosen yet: no line.
     expect(F.lengthNote(d({ liftMins: 45 }))).toBeNull();
     expect(F.lengthNote(d({ liftMins: null }))).toBeNull();

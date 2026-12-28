@@ -12,7 +12,7 @@ import { unitsNow } from './units.ts';
 import { type Allergen, ALLERGENS } from '../../shared/model/meals.ts';
 import type { Diet } from '../../shared/model/prefs.ts';
 import { cleanAnswers, type Answers, minsWords, recommend } from '../../shared/model/trainer.ts';
-import { cleanKit, type Equip, type HomeKit, type Length, OLD_HOME_KIT } from '../../shared/model/library.ts';
+import { cleanKit, type Equip, hasNeed, type HomeKit, type Length, OLD_HOME_KIT } from '../../shared/model/library.ts';
 import {
   AIM_SPORTS,
   type AimSport,
@@ -1393,11 +1393,17 @@ export function quickSplit(d: ExDraft): { key: SplitKey; name: string; days: num
 export function lengthNote(d: ExDraft): string | null {
   const line = d.gym === true && d.liftMins ? quickSplit(d) : null;
   if (!line || !d.liftMins) return null;
-  const c = recommend(trainerOf(fillExercise(d)), ageNow(), d.liftMins).cards.find((x) => x.id === line.key),
+  const a = trainerOf(fillExercise(d)),
+    c = recommend(a, ageNow(), d.liftMins).cards.find((x) => x.id === line.key),
     hi = c?.sessionRange[1] ?? 0;
   if (!c || !hi || hi >= d.liftMins) return null;
-  const words = minsWords(c.sessionRange);
-  return `${words.charAt(0).toUpperCase()}${words.slice(1)}: your weekly sets are spread over ${c.days} days.`;
+  const words = minsWords(c.sessionRange),
+    about = `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+  // The real reason (review 3): new lifters are never given more sets for a longer workout; at home without weights the
+  // exercises there are the limit; otherwise the week's sets for the level, shared over its days.
+  if (liftLevel(a.level, ageNow()) === 'new') return `${about}: new lifters start with fewer sets.`;
+  if (a.place === 'home' && !hasNeed(a.kit ?? [], 'weight')) return `${about} with what you have at home.`;
+  return `${about}: your weekly sets are spread over ${c.days} ${c.days === 1 ? 'day' : 'days'}.`;
 }
 /** Set sessions on Your week (owner, 25 Dec: listed on the same page, no page after it): answered Yes. With No the
  *  sessions added before are kept, but not used. */
