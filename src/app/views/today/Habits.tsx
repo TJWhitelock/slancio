@@ -9,6 +9,7 @@ import * as A from '../../lib/actions.ts';
 import { planOn, shownHabit, tickDayOf } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
 import { WHERE } from '../../lib/habitstarts.ts';
+import { durWords } from '../../lib/durwords.ts';
 import { goalText, habitDone, habitWeek, routineOf } from '../../lib/habits.ts';
 import type { Item } from '../../lib/today.ts';
 import { go, openSheet } from '../../lib/ui.ts';
@@ -71,7 +72,7 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
   if (!h.t) {
     // Phone on charge (28 Dec): last night's, until midday on today.
     const on = tickDayOf(h, d),
-      what = h.size ? `${h.size} min` : (WHERE.find((x) => x.v === h.where)?.l ?? '');
+      what = h.size ? durWords(h.size) : (WHERE.find((x) => x.v === h.where)?.l ?? '');
     return (
       <TickRow
         on={!!(on === d ? rec : readDay(on)).hab?.[k]}

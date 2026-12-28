@@ -97,7 +97,6 @@ import { workNow } from './workplan.ts';
 import { longestFor } from './exercise.ts';
 import { previewText } from './cardiowords.ts';
 import { buildSplit, OLDER } from '../../shared/model/splits.ts';
-export { durOf, durWords } from './durwords.ts';
 import { studyPlans } from './studyplans.ts';
 import { areaGaps, ctxNow, pageGaps, pagesOf, registryOf } from './pages.ts';
 import { MAX_PLANS, monthOf } from '../../shared/model/studyplans.ts';

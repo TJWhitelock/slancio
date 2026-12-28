@@ -354,3 +354,9 @@ describe('nothing pre-filled in the starter plan', () => {
     expect([c.settings.steps, c.habits, c.settings.show.steps]).toEqual([0, [], false]);
   });
 });
+
+describe('a size in words', () => {
+  it('an own tick’s longer size reads in hours and minutes', () => {
+    expect(rowText({ k: 'h', label: 'Walk', sub: '', size: 90 })).toBe('1 h 30 min · Every day');
+  });
+});

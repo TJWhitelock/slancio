@@ -4,6 +4,7 @@
 import { addD, today } from '../../shared/model/dates.ts';
 import type { Cfg, Habit, HabitStart } from '../../shared/model/types.ts';
 import { cfg } from './docs.ts';
+import { durWords } from './durwords.ts';
 import { isOpen, whenText } from './habits.ts';
 
 /** What a start's sheet asks: a goal a day left empty (Steps, Water), size chips with none selected (Read, Meditate,
@@ -112,7 +113,7 @@ export function rowText(h: Habit, hideNumbers = false): string {
           ? ''
           : `${h.goal ?? 1} minutes a day`
         : h.size
-          ? `${h.size} min`
+          ? durWords(h.size)
           : h.where
             ? (WHERE.find((x) => x.v === h.where)?.l ?? '')
             : 'Tick';

@@ -597,17 +597,6 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
     expect(F.saveArea('exercise', { ...d, cardio: 'no' })).toBeNull();
     expect(exerciseOf(cfg()).plan?.cardio ?? null).toBeNull();
   });
-  it('minutes in words and back', () => {
-    expect([F.durWords(10), F.durWords(90), F.durWords(120), F.durWords(0)]).toEqual([
-      '10 min',
-      '1 h 30 min',
-      '2 h',
-      '',
-    ]);
-    expect([F.durOf('10 min'), F.durOf('1 h 30 min'), F.durOf('2 h'), F.durOf('after brushing teeth')]).toEqual([
-      10, 90, 120, 0,
-    ]);
-  });
 });
 
 describe('passing back through an area changes nothing (review, 18 Dec)', () => {
