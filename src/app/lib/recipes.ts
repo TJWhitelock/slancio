@@ -343,8 +343,6 @@ export interface SearchAnswer {
   /** Which order the list is in (the live import and the week; null from an older Worker): a later page in another
    *  starts the list again. */
   order: string | null;
-  /** How many of the list are ready in 30 minutes, freeze, and are for before training (0 from an older Worker). */
-  quick: Quick;
   /** How many each option of the Filters sheet would give, each group counted with every other one applied (none
    *  from an older Worker); `proteins` only once the live import's rows carry a main protein, else null. */
   facets: Facets;
@@ -359,11 +357,6 @@ export interface Facets {
   readyIn: Partial<Record<string, number>>;
   proteins: Partial<Record<Protein, number>> | null;
   good: Partial<Record<GoodFor, number>>;
-}
-export interface Quick {
-  ready30: number;
-  freezes: number;
-  fuel: number;
 }
 
 type Obj = Record<string, unknown>;
@@ -412,11 +405,6 @@ export function parseAnswer(v: unknown): SearchAnswer | null {
     unopenedFirst: v.unopened_first === true,
     order: typeof v.order === 'string' && v.order.length <= 120 ? v.order : null,
     facets: { ...parseFacets(v.facets), families: Object.fromEntries(families.map((x) => [x.family, x.n])) },
-    quick: {
-      ready30: count(isObj(v.quick) ? v.quick.ready30 : 0),
-      freezes: count(isObj(v.quick) ? v.quick.freezes : 0),
-      fuel: count(isObj(v.quick) ? v.quick.fuel : 0),
-    },
   };
 }
 /** The answer's counts per option: known keys with whole counts only. */

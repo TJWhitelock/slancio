@@ -98,7 +98,6 @@ const answer = (rs: ListRow[]): SearchAnswer => ({
   families: [],
   unopenedFirst: false,
   order: null,
-  quick: { ready30: 0, freezes: 0, fuel: 0 },
   facets: { families: {}, cuisines: {}, readyIn: {}, proteins: null, good: {} },
 });
 

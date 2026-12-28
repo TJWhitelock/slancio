@@ -9,14 +9,14 @@
 //        diet and allergens (required, always on), the meal (required, filters.meal: one meal's list at a time), the
 //        meal's aim, its salt and saturated-fat caps (the app works them out from the Meal preferences switches),
 //        whether Moderate protein is on and its share, Lower saturated fat, words to look for (each in the name or an ingredient's name, in any order), and the filters (Diet among
-//        them narrows within the diet always on, and what it leaves out is counted as a filter; cuisines, family and
-//        Before training, fuel: true, from tool version 14's browsing fields; codes: only these recipes, for the Saved
+//        them narrows within the diet always on, and what it leaves out is counted as a filter; cuisines, families
+//        (Kind) and Before training, fuel: true, from tool version 14's browsing fields; codes: only these recipes, for the Saved
 //        chip, Logged before and Recent, 28 Dec). Each row names its dish family (the list's kind line). Each recipe gets the size nearest the
 //        aim within the caps (the shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to
 //        50 recipes (with `offset`, a page of 20 from it; `limit` asks for up to 50), how many matched, how many diet,
 //        allergies, the caps and the filters left out, and the cuisines with a recipe under everything else asked (all
-//        but the cuisines picked), for the Filters sheet to offer; the dish families likewise (all but the family
-//        picked), each with how many recipes it has, biggest first, for the list's Dish row (24 Dec); and whether the
+//        but the cuisines picked), for the Filters sheet to offer; the dish families likewise (all but the families
+//        picked), each with how many recipes it has, biggest first, for Kind's counts (28 Dec); and whether the
 //        recipes opened on the phone (`seen`) moved any recipe of this list later (`unopened_first`); and which order
 //        the list is in (`order`: the live import and the week), so the app notices a later page from another.
 //        Among near-equal fits (rules.ts rank), recipes not in `seen` (codes opened on the phone, at most 50) come
@@ -145,7 +145,6 @@ const FILTER_KEYS = [
   'keeps',
   'diet',
   'cuisines',
-  'family',
   'families',
   'fuel',
   'proteins',
@@ -228,10 +227,6 @@ function parseFilters(v: unknown): Filters | null {
   if (own(v, 'cuisines')) {
     if (!setOf(v.cuisines, CUISINE_KEYS)) return null;
     f.cuisines = v.cuisines;
-  }
-  if (own(v, 'family')) {
-    if (!inList(v.family, FAMILY_KEYS)) return null;
-    f.family = v.family;
   }
   if (own(v, 'families')) {
     if (!setOf(v.families, FAMILY_KEYS) || !v.families.length) return null;
@@ -486,7 +481,7 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     if (!rowMatches(row, { proteins: f.proteins })) out.push('protein');
     if (!rowMatches(row, goodPicked)) out.push('good');
     if (!rowMatches(row, { equipment: f.equipment })) out.push('equip');
-    if (!rowMatches(row, { family: f.family, families: f.families })) out.push('dish');
+    if (!rowMatches(row, { families: f.families })) out.push('dish');
     return out;
   };
   const rows = new Map<string, { row: RecipeRow; fail: Group[] }>(),
@@ -601,15 +596,6 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     // Only once the live import's rows carry a main protein (tool version 15).
     ...(proteinsLive ? { proteins: Object.fromEntries(proteinN) } : {}),
   };
-  // How many of the list are ready in 30 minutes, freeze, and are for before training (the app no longer reads them
-  // since the Recipes page became the list, 28 Dec).
-  const quick = { ready30: 0, freezes: 0, fuel: 0 };
-  for (const { row } of items) {
-    // As the filters read them (rules.ts rowMatches): never an overnight recipe for a time.
-    if (!row.overnight && row.minutes <= 30) quick.ready30++;
-    if (row.keeps.includes('freezes')) quick.freezes++;
-    if (row.fuel) quick.fuel++;
-  }
   // Near-equal fits: what wasn't opened first, then this person's own order for this week (rules.ts rank).
   const now = Date.now(),
     fair = { seed: rankSeed(user, now), seen: new Set(s.seen) };
@@ -665,7 +651,6 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
         .sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1))
         .map(([family, n]) => ({ family, n })),
       unopened_first: unopenedFirst,
-      quick,
       facets,
     }),
   };

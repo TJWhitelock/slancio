@@ -240,8 +240,6 @@ export interface Filters {
   diet?: DietFilter;
   /** Any of these cuisines (browse.ts; an empty list narrows nothing). */
   cuisines?: Cuisine[];
-  /** This dish family. */
-  family?: Family;
   /** Any of these dish families (Kind on the Recipes page, pick any: 28 Dec). */
   families?: Family[];
   /** Before training: only recipes with a pre-training band. */
@@ -305,7 +303,6 @@ export function rowMatches(
     return false;
   for (const k of f.keeps ?? []) if (!row.keeps.includes(KEEPS_MAP[k])) return false;
   if (f.cuisines?.length && !(row.cuisine && f.cuisines.includes(row.cuisine))) return false;
-  if (f.family && row.family !== f.family) return false;
   if (f.families?.length && !(row.family && f.families.includes(row.family))) return false;
   if (f.fuel && !row.fuel) return false;
   if (f.proteins?.length && !(row.main_protein && f.proteins.includes(row.main_protein))) return false;

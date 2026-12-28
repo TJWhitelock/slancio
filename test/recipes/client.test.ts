@@ -373,7 +373,6 @@ describe('the Dish row and Show 20 more (24 Dec)', () => {
     families: [],
     unopenedFirst,
     order,
-    quick: { ready30: 0, freezes: 0, fuel: 0 },
     facets: { families: {}, cuisines: {}, readyIn: {}, proteins: null, good: {} },
   });
   it('Kind (28 Dec): any of the kinds picked goes in the search; each is a filter; none picked to start with, and Clear all takes them off', () => {
@@ -488,7 +487,6 @@ describe('the list kept for Back', () => {
         families: [],
         unopenedFirst: false,
         order: null,
-        quick: { ready30: 0, freezes: 0, fuel: 0 },
         facets: { families: {}, cuisines: {}, readyIn: {}, proteins: null, good: {} },
       },
       live: true,
@@ -513,7 +511,6 @@ describe('the list kept for Back', () => {
         families: [],
         unopenedFirst: false,
         order: null,
-        quick: { ready30: 0, freezes: 0, fuel: 0 },
         facets: { families: {}, cuisines: {}, readyIn: {}, proteins: null, good: {} },
       },
       live: true,
@@ -580,14 +577,6 @@ describe('the Recipes page as the list (batch H, 28 Dec)', () => {
     expect(appliedLine('any', ['nuts'], ['pork'], { lessSalt: true })).toBe('No tree nuts · no pork · less salt');
     expect(appliedLine('any', [], [], {})).toBeNull();
     expect(appliedLine('any', [], [], { lessSalt: false })).toBeNull();
-  });
-  it('the answer’s quick counts: whole numbers, else 0', () => {
-    expect(parseAnswer({ rows: [], quick: { ready30: 3, freezes: -1, fuel: 'x' } })?.quick).toEqual({
-      ready30: 3,
-      freezes: 0,
-      fuel: 0,
-    });
-    expect(parseAnswer({ rows: [] })?.quick).toEqual({ ready30: 0, freezes: 0, fuel: 0 });
   });
   it('another meal: the filters stay, Kind goes (each meal has its own); Clear all keeps the meal only', () => {
     her();

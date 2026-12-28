@@ -48,7 +48,6 @@ export const FILTER_WORDS = {
   /** Under Before training, and under the list while it is on (research and owner, 23 Dec): facts, no claim. */
   beforeTrainingLine: 'Before training: mostly carbohydrate, low in fat and fibre.',
   // The Filters sheet's groups and the chips over the list (owner's mockup, 25 Dec).
-  addFilter: 'Add filter',
   clear: 'Clear',
   clearAll: 'Clear all',
   pickAny: 'pick any',

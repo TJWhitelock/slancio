@@ -779,7 +779,7 @@ describe('search: what it finds', () => {
       codes: ['t-count-01', 't-salty-01'],
       out: 5,
     });
-    expect((await codes({ meal: 'dinner', family: 'stir-fry' })).codes).toEqual(['t-words-01']);
+    expect((await codes({ meal: 'dinner', families: ['stir-fry'] })).codes).toEqual(['t-words-01']);
     expect((await codes({ meal: 'dinner', fuel: true })).codes).toEqual(['t-yield-01']);
     expect((await codes({ meal: 'snack', fuel: true })).codes).toEqual([FUEL_SNACK]);
     expect((await codes({ fuel: true })).codes).toEqual([FUEL_SNACK, 't-yield-01']);
@@ -799,8 +799,9 @@ describe('search: what it finds', () => {
       { cuisines: ['martian'] },
       { cuisines: ['thai', 'thai'] },
       { cuisines: 'thai' },
-      { family: 'casserole' },
-      { family: ['pasta'] },
+      { families: ['casserole'] },
+      // One family on its own (the tiles' list, before 28 Dec) is no longer taken: Kind sends a list.
+      { family: 'pasta' },
       { fuel: 'snack-1-3h' },
       { fuel: 1 },
     ])
@@ -897,7 +898,7 @@ describe('search: what it finds', () => {
       matched: 6,
     });
     // The family picked narrows the list, not the counts, so another family can still be picked.
-    expect(await fams({ ...BASIC, filters: { meal: 'dinner', family: 'pasta' } })).toEqual({
+    expect(await fams({ ...BASIC, filters: { meal: 'dinner', families: ['pasta'] } })).toEqual({
       families: [
         { family: 'curry', n: 3 },
         { family: 'pasta', n: 2 },
@@ -907,8 +908,11 @@ describe('search: what it finds', () => {
     });
     // The cuisines offered stay within the family picked (a tap on one never leads to "Show 0").
     expect(
-      (JSON.parse((await search({ ...BASIC, filters: { meal: 'dinner', family: 'pasta' } })).text) as { cuisines: [] })
-        .cuisines,
+      (
+        JSON.parse((await search({ ...BASIC, filters: { meal: 'dinner', families: ['pasta'] } })).text) as {
+          cuisines: [];
+        }
+      ).cuisines,
     ).toEqual(['italian']);
     // Allergies, the cuisines picked and the other filters narrow them; a family with none left isn't there.
     expect((await fams({ ...BASIC, allergens: ['eggs'], filters: { meal: 'dinner' } })).families).toEqual([
@@ -930,7 +934,7 @@ describe('search: what it finds', () => {
     // Another meal: its own families only.
     expect((await fams({ ...BASIC, filters: { meal: 'lunch' } })).families).toEqual([]);
     // What the family picked leaves out is counted with the filters, as before.
-    const o = j(await search({ ...BASIC, filters: { meal: 'dinner', family: 'stew' } }));
+    const o = j(await search({ ...BASIC, filters: { meal: 'dinner', families: ['stew'] } }));
     expect(o.left_out).toEqual({ diet: 0, allergens: 0, caps: 0, filters: 5 });
     // An import from before tool 14 has none, so the app shows no Dish row.
     seed(
@@ -1244,7 +1248,7 @@ describe('search: what it finds', () => {
     expect((await ask({ proteins: ['lamb'] })).facets.proteins).toEqual(byProtein);
     const byFamily = new Map<string, number>();
     for (const e of kept) byFamily.set(e.row.family as string, (byFamily.get(e.row.family as string) ?? 0) + 1);
-    expect(Object.fromEntries((await ask({ family: 'curry' })).families.map((x) => [x.family, x.n]))).toEqual(
+    expect(Object.fromEntries((await ask({ families: ['curry'] })).families.map((x) => [x.family, x.n]))).toEqual(
       Object.fromEntries(byFamily),
     );
   });
@@ -1286,33 +1290,6 @@ describe('search: what it finds', () => {
       ...Object.fromEntries(Object.keys(cuisines).map((k) => [k, k === 'spanish' ? 1 : 0])),
     });
   });
-  it('quick: how many recipes the list has that are ready in 30 minutes, freeze, and are for before training', async () => {
-    const copy = (code: string, from: string, row: Partial<RecipeRow> = {}) => ({
-      e: byCode(from),
-      row: { code, ...row } as Partial<RecipeRow>,
-    });
-    seed(
-      'imp-a',
-      [
-        copy('t-q-1', 't-salty-01'),
-        copy('t-q-2', 't-salty-01', { minutes: 45 }),
-        copy('t-q-3', 't-count-01', { minutes: 30, keeps: ['now', 'freezes'] }),
-        copy('t-q-4', 't-salty-01', { overnight: true }),
-        copy('t-q-5', 't-yield-01', { keeps: ['now', 'freezes'], family: 'curry' }),
-      ],
-      true,
-    );
-    type Quick = { quick?: { ready30: number; freezes: number; fuel: number } };
-    const ask = async (b: Record<string, unknown>) => (JSON.parse((await search(b)).text) as Quick).quick;
-    expect(await ask({ ...BASIC, filters: { meal: 'dinner' } })).toEqual({ ready30: 3, freezes: 2, fuel: 1 });
-    // Within everything else asked: the family picked narrows them too.
-    expect(await ask({ ...BASIC, filters: { meal: 'dinner', family: 'curry' } })).toEqual({
-      ready30: 2,
-      freezes: 1,
-      fuel: 1,
-    });
-    expect(await ask({ ...BASIC, filters: { meal: 'lunch' } })).toEqual({ ready30: 0, freezes: 0, fuel: 0 });
-  });
   it('says when the recipes opened on the phone (seen) moved any recipe of this list later, and only then', async () => {
     // Twenty copies of one recipe (one band), and a pasta and a curry far from them.
     const many = Array.from({ length: 20 }, (_, i) => ({
@@ -1334,7 +1311,7 @@ describe('search: what it finds', () => {
     );
     // Only this list: a copy opened isn't in a curry list.
     expect(
-      (await ask({ ...dinner, filters: { meal: 'dinner', family: 'curry' }, seen: [sames[0]] })).unopened_first,
+      (await ask({ ...dinner, filters: { meal: 'dinner', families: ['curry'] }, seen: [sames[0]] })).unopened_first,
     ).toBe(false);
   });
   it('searches names as plain text: % and _ are not wildcards, and quotes are just letters', async () => {
