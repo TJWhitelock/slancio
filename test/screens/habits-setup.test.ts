@@ -7,6 +7,16 @@ import { habitDue, habitOwed, habitRecent, whenText } from '../../src/app/lib/ha
 import { addD, today } from '../../src/shared/model/dates.ts';
 import type { Habit } from '../../src/shared/model/types.ts';
 import { cleanHabits, cleanSetup } from '../../src/shared/model/validate.ts';
+import {
+  cueOf,
+  cueText,
+  GROUPS,
+  groupsFor,
+  newInMonth,
+  rowText,
+  START,
+  STEPS_INFO,
+} from '../../src/app/lib/habitstarts.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 describe('stored', () => {
@@ -97,5 +107,86 @@ describe('adding', () => {
     cfg().habits[0] = { ...(cfg().habits[0] as Habit), added: '2026-12-01' };
     A.saveHabit(k, { label: 'Read', sub: 'In bed', t: 'tick', goal: null, start: 'read', size: 5 });
     expect(cfg().habits[0]).toMatchObject({ added: '2026-12-01', size: 5, sub: 'In bed' });
+  });
+});
+
+describe('the starts and their groups', () => {
+  it('four plain groups with the agreed starts, none with a number', () => {
+    expect(GROUPS.map((g) => [g.t, g.starts.map((s) => START[s].l)])).toEqual([
+      ['Body', ['Steps', 'Water', 'Clean between teeth', 'Stretch', 'Up by…', 'Shower']],
+      ['Mind', ['Meditate', 'Read', 'Phone on charge']],
+      ['Hobbies', ['Paint or draw', 'Play an instrument', 'Learn a language']],
+      ['People', ['Call a friend or family', 'Volunteer']],
+    ]);
+    expect(Object.values(START).some((x) => /\d/.test(x.l))).toBe(false);
+  });
+  it('size chips as agreed, and the two helper lines', () => {
+    expect([START.read.sizes, START.meditate.sizes, START.stretch.sizes]).toEqual([
+      [5, 10, 20],
+      [2, 5, 10],
+      [2, 5, 10],
+    ]);
+    expect(START.steps.help).toBe('Your usual day plus 500 to 1,000 is a good start.');
+    expect(START.water.help).toBe('Your usual day plus 1 or 2 is a good start.');
+    expect(STEPS_INFO).toBe(
+      'There’s no official UK step target. In large studies the pattern levels off at about 7,000 to 8,000 a day. 10,000 began as a pedometer’s name.',
+    );
+  });
+  it('Settings adds Yoga under Body; set-up does not', () => {
+    expect(groupsFor(false)[0]?.starts).not.toContain('yoga');
+    expect(groupsFor(true)[0]?.starts.at(-1)).toBe('yoga');
+  });
+});
+
+describe('the moment, kept in the Note', () => {
+  it('reads back what was saved', () => {
+    expect(cueOf('')).toEqual({ kind: null, text: '', time: '' });
+    expect(cueOf('At 07:30')).toEqual({ kind: 'time', text: '', time: '07:30' });
+    expect(cueOf('After lunch')).toEqual({ kind: 'after', text: 'After lunch', time: '' });
+  });
+  it('writes "After …" once, "At HH:MM", or nothing', () => {
+    expect(cueText('after', 'lunch', '')).toBe('After lunch');
+    expect(cueText('after', 'after brushing teeth', '')).toBe('After brushing teeth');
+    expect(cueText('after', '  ', '')).toBe('');
+    expect(cueText('time', '', '07:30')).toBe('At 07:30');
+    expect(cueText('time', '', '')).toBe('');
+    expect(cueText('none', 'lunch', '07:30')).toBe('');
+    expect(cueText(null, 'lunch', '')).toBe('');
+  });
+});
+
+describe('a row’s words', () => {
+  const base: Habit = { k: 'h', label: 'Steps', sub: '', start: 'steps', when: { open: true } };
+  it('"Tap to set up" until something is set', () => {
+    expect(rowText(base)).toBe('Tap to set up');
+    expect(rowText({ ...base, fresh: true })).toBe('Tick');
+  });
+  it('goal, how often and the moment', () => {
+    expect(rowText({ ...base, t: 'count', goal: 4500, when: undefined, sub: 'After lunch' })).toBe(
+      '4,500 a day · Every day · After lunch',
+    );
+    expect(rowText({ ...base, label: 'Read', start: 'read', when: { times: 3 }, sub: 'In bed' })).toBe(
+      'Tick · 3 times a week · In bed',
+    );
+    expect(rowText({ ...base, start: 'read', size: 10 })).toBe('10 min');
+    expect(rowText({ ...base, start: 'phone', where: 'across', when: undefined })).toBe('Across the room · Every day');
+  });
+  it('no goal while numbers are hidden', () => {
+    expect(rowText({ ...base, t: 'count', goal: 4500, when: undefined }, true)).toBe('Every day');
+  });
+});
+
+describe('a fourth new habit in 28 days', () => {
+  it('counts habits added in the last 28 days, except "Most days already"', () => {
+    useDocs({}, (c) => {
+      c.habits = [
+        { k: 'a', label: 'A', sub: '', added: today() },
+        { k: 'b', label: 'B', sub: '', added: addD(today(), -27) },
+        { k: 'c', label: 'C', sub: '', added: addD(today(), -28) },
+        { k: 'd', label: 'D', sub: '', added: today(), fresh: false },
+        { k: 'e', label: 'E', sub: '' },
+      ];
+    });
+    expect(newInMonth()).toBe(2);
   });
 });
