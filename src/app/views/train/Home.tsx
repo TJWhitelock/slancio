@@ -364,7 +364,8 @@ function ThisWeek({ d }: { d: string }): ReactNode {
           </li>
         ) : null}
         {/* A Busy week with nothing ticked owes no days (ranked list 18): no "0 of 0 days". */}
-        {showSteps && (stepsOf > 0 || open) ? (
+        {/* No how often and nothing done yet: no row, rather than a zero. */}
+        {showSteps && (open ? steps > 0 : stepsOf > 0) ? (
           <li className="row">
             <span className="dot a-move" aria-hidden="true" />
             <span className="lbl">

@@ -352,3 +352,22 @@ describe('This week with a Steps habit whose how often was not chosen', () => {
     expect(week).not.toMatch(/2 of 2/);
   });
 });
+
+describe('This week with a Steps habit with no how often and nothing done', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  it('shows no Steps row rather than a zero', () => {
+    const TUE = addD(MON, 1);
+    vi.setSystemTime(new Date(`${TUE}T13:00:00`));
+    docs({}, (c) => {
+      c.settings.start = addD(MON, -14);
+      c.settings.track.habits = true;
+      c.habits = [{ k: 'hs', label: 'Steps', sub: '', start: 'steps', when: { open: true } }];
+    });
+    setUi({ date: TUE, week: MON });
+    const t = text(renderToStaticMarkup(el('views/train/Home.tsx', 'Train', {})));
+    const week = t.slice(t.indexOf('This week'), t.indexOf('This week') + 300);
+    expect(week).not.toContain('Steps');
+    expect(week).not.toMatch(/\b0 days\b/);
+  });
+});

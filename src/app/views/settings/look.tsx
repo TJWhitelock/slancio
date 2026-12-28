@@ -1,5 +1,5 @@
-// Settings → Habits: your habits (add, change, remove), when each is due and how it has gone lately, the steps target,
-// and which habits show on Today. Habits only (15 Dec decisions): brisk minutes are in Exercise, the weigh-in in What
+// Settings → Habits: your habits (add, change, remove; Steps is one of them), when each is due and how it has gone
+// lately, and which habits show on Today. Habits only (15 Dec decisions): brisk minutes are in Exercise, the weigh-in in What
 // you track beside the other body things.
 import { numbersHidden } from '../../lib/hidenumbers.ts';
 import { type ReactNode, useState } from 'react';
