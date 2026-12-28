@@ -682,3 +682,74 @@ test('search: old results never stand for new words, no "No recipes match." befo
   await expect(status(page)).toHaveText(/^Dinner · \d+ match(es)? · \d+ in other meals$/);
   await page.context().close();
 });
+
+test('Back from a recipe opened from Recent or Logged before: that list as it was, the focus on the row; Back again, the Recipes page where it was', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const run = test.info().repeatEachIndex,
+    tag = run ? String.fromCharCode(97 + (run % 26)).repeat(1 + Math.floor(run / 26)) : '';
+  const page = await open(browser, baseURL, { user: `listmmm${tag}@example.com`, width: 390 });
+  await toRecipes(page);
+  // Open twelve dinners, so Recent is long enough to scroll.
+  for (let at = 0; at < 12; at++) {
+    const n = (await rows(page).nth(at).locator('.what').textContent()) ?? '';
+    await rows(page).nth(at).getByRole('button').click();
+    await expect(page.getByRole('heading', { level: 2, name: n, exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(rows(page).nth(at)).toBeVisible();
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator('.rcmarks').getByRole('button', { name: 'Recent' }).click();
+  await expect(h1(page)).toHaveText('Recent');
+  await expect(rows(page)).toHaveCount(10);
+  // A row far down: Back keeps it where it was on screen, with the focus on it, without asking again.
+  const row = rows(page).nth(8);
+  await row.scrollIntoViewIfNeeded();
+  const top = async (): Promise<number> => Math.round((await row.boundingBox())?.y ?? -1);
+  const was = await top();
+  await row.getByRole('button').click();
+  await expect(page.locator('#app .navbar h1')).toHaveText('Recipe');
+  let asked = 0;
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/recipes/search')) asked++;
+  });
+  await page.goBack();
+  await expect(h1(page)).toHaveText('Recent');
+  await expect(rows(page).nth(8).getByRole('button')).toBeFocused();
+  await expect.poll(async () => Math.abs((await top()) - was)).toBeLessThanOrEqual(1);
+  // Back again: the Recipes page as it was (at its top), the focus on Recent, never moved to a row of its own list.
+  await page.goBack();
+  await expect(h1(page)).toHaveText('Recipes');
+  await expect(page.locator('.rcmarks').getByRole('button', { name: 'Recent' })).toBeFocused();
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.scrollY)).toBeLessThan(10);
+  expect(asked).toBe(0);
+  // Logged before the same way.
+  await rows(page).first().getByRole('button').click();
+  await page.getByRole('button', { name: 'Log it' }).click();
+  await page.locator('#sheet').getByRole('button', { name: 'Log as today’s dinner' }).click();
+  await expect(page.locator('.rclogged')).toContainText('Logged as dinner');
+  await page.goBack();
+  await expect(page.locator('.rcmarks').getByRole('button', { name: 'Logged before' })).toBeVisible();
+  await page.waitForTimeout(300);
+  const before = await page.evaluate(() => window.scrollY);
+  // (By the keyboard: Playwright's click would scroll the row clear of the bar first, moving the page it measures.)
+  await page
+    .locator('.rcmarks')
+    .getByRole('button', { name: 'Logged before' })
+    .evaluate((b) => (b as HTMLElement).focus({ preventScroll: true }));
+  await page.keyboard.press('Enter');
+  await expect(h1(page)).toHaveText('Logged before');
+  await rows(page).first().getByRole('button').click();
+  await expect(page.locator('#app .navbar h1')).toHaveText('Recipe');
+  await page.goBack();
+  await expect(rows(page).first().getByRole('button')).toBeFocused();
+  await page.goBack();
+  await expect(page.locator('.rcmarks').getByRole('button', { name: 'Logged before' })).toBeFocused();
+  await page.waitForTimeout(300);
+  expect(Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThanOrEqual(1);
+  await page.context().close();
+});

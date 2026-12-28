@@ -231,7 +231,8 @@ interface Listed {
 /** The search for `key` (a search body as JSON; null asks nothing). Back from a recipe: the list as it was, drawn at
  *  once (so it comes back where it was scrolled to), not asked again. Each change asks again (words after a short
  *  pause); what was found stays on screen until the answer comes. */
-function useList(key: string | null, pin = false): Listed {
+/** `limit`: the whole list in one answer (Logged before and Recent, at most 50), not a page of 20. */
+function useList(key: string | null, pin = false, limit?: number): Listed {
   const kept = key ? keptList(key) : null;
   const [res, setRes] = useState<SearchResult | null>(() => kept),
     [busy, setBusy] = useState(() => !!key && kept === null),
@@ -281,7 +282,7 @@ function useList(key: string | null, pin = false): Listed {
     setMore(null);
     const t = setTimeout(
       async () => {
-        const r = await searchRecipes(asked, stop.signal, { offset: 0 });
+        const r = await searchRecipes(asked, stop.signal, { offset: 0, ...(limit ? { limit } : {}) });
         if (stop.signal.aborted) return;
         // Only an answer that is drawn is what the screen shows for this key (and what Back keeps).
         shownFor.current = key;
@@ -308,7 +309,7 @@ function useList(key: string | null, pin = false): Listed {
       clearTimeout(t);
       stop.abort();
     };
-  }, [key, tries, pin]);
+  }, [key, tries, pin, limit]);
   const again = (): void => {
     setRes(null);
     setTries((n) => n + 1);
@@ -482,6 +483,11 @@ const shownMeal = (key: string): Meal | null => (key ? (JSON.parse(key) as Searc
 /** Logged before's and Recent's codes for a meal, the latest first. */
 const listCodes = (of: RecipeListView['of'], meal: Meal): string[] =>
   of === 'logged' ? loggedFor(meal).map((x) => x.c) : recentFor(meal);
+/** The list as it was when opened: a recipe opened from it (first in Recent now) never reorders it under Back. A
+ *  reload or a link starts from the codes as they are. */
+let listShown: (RecipeListView & { codes: string[] }) | null = null;
+const shownCodes = (v: RecipeListView): string[] =>
+  listShown && listShown.meal === v.meal && listShown.of === v.of ? listShown.codes : listCodes(v.of, v.meal);
 
 // --- the Recipes page: the list (28 Dec) -----------------------------------------------------------------------------
 
@@ -562,6 +568,7 @@ export function RecipesPage(): ReactNode {
                 data-opener={`rm-${of}`}
                 onClick={() => {
                   opened = null;
+                  listShown = { meal, of, codes: listCodes(of, meal) };
                   openRecipeList({ meal, of });
                 }}
               >
@@ -628,39 +635,16 @@ const MARK_ROWS = 50;
 export function RecipeListPage(): ReactNode {
   const v = ui.recipeList ?? { meal: pageMeal(), of: 'recent' as const },
     meal = mealsNow().includes(v.meal) ? v.meal : pageMeal(),
-    codes = listCodes(v.of, meal),
+    codes = shownCodes({ meal, of: v.of }),
     // The Recipes page's switches (its Filters), no other filter: each recipe sized for your portion.
     f = { ...noFilters(meal), sw: listFilters().sw },
     body = searchBody(f, '', undefined, codes),
-    key = JSON.stringify(body),
-    [res, setRes] = useState<{ key: string; r: SearchResult } | null>(null),
-    [tries, setTries] = useState(0),
-    r = res?.key === key ? res.r : null,
+    // Kept for Back like any list (a recipe opened from here comes back to its row, where it was), in one answer.
+    l = useList(JSON.stringify(body), false, MARK_ROWS),
+    r = l.current ? l.res : null,
     rows = r?.k === 'ok' ? inOrder(r.a.rows, codes) : [],
     days = new Map(loggedFor(meal).map((x) => [x.c, x.d])),
     title = v.of === 'logged' ? LIST_WORDS.loggedBefore : LIST_WORDS.recent;
-  // One answer for the whole list (at most 50, the latest first), asked again when the codes change.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `tries` asks again (Try again)
-  useEffect(() => {
-    const stop = new AbortController();
-    void searchRecipes(JSON.parse(key) as SearchBody, stop.signal, { offset: 0, limit: MARK_ROWS }).then((x) => {
-      if (!stop.signal.aborted) setRes({ key, r: x });
-    });
-    return () => stop.abort();
-  }, [key, tries]);
-  const l: Listed = {
-    res: r,
-    busy: r === null,
-    current: r !== null,
-    more: null,
-    moreLine: null,
-    showMore: async () => undefined,
-    shown: r ? key : '',
-    again: () => {
-      setRes(null);
-      setTries((n) => n + 1);
-    },
-  };
   return (
     <>
       <NavBar title={title} />
@@ -682,7 +666,8 @@ export function RecipeListPage(): ReactNode {
                     key={x.code}
                     r={x}
                     sw={f.sw}
-                    prefix="rc"
+                    // Its own prefix: the Recipes page never takes one of these rows for its own (Back to it).
+                    prefix="rl"
                     {...(d ? { extra: LIST_WORDS.lastLogged(fmtD(d)) } : {})}
                   />
                 );
@@ -698,7 +683,7 @@ export function RecipeListPage(): ReactNode {
           </div>
         )
       ) : (
-        <ListState l={l} />
+        <ListState l={{ ...l, res: r }} />
       )}
     </>
   );
