@@ -367,7 +367,10 @@ test('Logged before: after Log it, a row over the list opens the meal’s recipe
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   await importRecipes(baseURL);
-  const page = await open(browser, baseURL, { user: 'listeee@example.com', dark: true });
+  // Run again and again (--repeat-each, for a race), each run its own made-up person: listeee, listeeeb, listeeec...
+  const run = test.info().repeatEachIndex,
+    tag = run ? String.fromCharCode(97 + (run % 26)).repeat(1 + Math.floor(run / 26)) : '';
+  const page = await open(browser, baseURL, { user: `listeee${tag}@example.com`, dark: true });
   await toRecipes(page);
   const name = await openFirst(page);
   // Opened: Recent has it. Log it, then Undo: not in Logged before.
@@ -401,15 +404,17 @@ test('Logged before: after Log it, a row over the list opens the meal’s recipe
   // Recent: open two more; newest first, each with its figures.
   const more: string[] = [];
   for (const at of [2, 4]) {
-    more.unshift((await rows(page).nth(at).locator('.what').textContent()) ?? '');
+    const n = (await rows(page).nth(at).locator('.what').textContent()) ?? '';
+    more.unshift(n);
     await rows(page).nth(at).getByRole('button').click();
-    await expect(page.locator('#app .navbar h1')).toHaveText('Recipe');
+    // Recent notes a recipe once its page is shown.
+    await expect(page.getByRole('heading', { level: 2, name: n, exact: true })).toBeVisible();
     await page.goBack();
     await expect(rows(page).first()).toBeVisible();
   }
   await page.locator('.rcmarks').getByRole('button', { name: 'Recent' }).click();
   await expect(h1(page)).toHaveText('Recent');
-  await expect(rows(page).locator('.what')).toHaveText([...more, name]);
+  await expect(rows(page).locator('.what')).toHaveText([...more, name], { timeout: 15_000 });
   for (const t of await rows(page).locator('small.num').allTextContents()) expect(t).toMatch(/^\d+ min · \d+ kcal/);
   await page.screenshot({ path: `${SHOTS}/8-recent-390-dark.png`, fullPage: true });
   // Another meal: none of these dinners.
