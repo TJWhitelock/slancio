@@ -96,9 +96,9 @@ export function cleanMeals(v: unknown): Partial<Record<MealSlot, string>> | null
   }
   return out;
 }
-/** Habit reminders (owner, 18 Dec): per habit on each phone, "if not done by" a time. The phone's times are habit key
- *  → "HH:MM" (habit keys are the plan's random ids, never names); the schedule says, per day, which habits are still
- *  owed and unticked ('h' "YYYY-MM-DD|key,key"). The push says only "Habits". */
+/** Habit reminders (owner, 18 Dec; Tom, 28 Dec: "at this time", ticked or not): per habit on each phone, at a time.
+ *  The phone's times are habit key → "HH:MM" (habit keys are the plan's random ids, never names); the schedule says,
+ *  per day, which habits are on that day's list ('h' "YYYY-MM-DD|key,key"). The push says only "Habits". */
 const HABIT_KEY = /^[A-Za-z0-9_-]{1,40}$/;
 export const AT_HABITS = new RegExp(
   `^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])\\|[A-Za-z0-9_-]{1,40}(,[A-Za-z0-9_-]{1,40}){0,${MAX_HABITS - 1}}$`,
@@ -116,16 +116,16 @@ export function cleanHabitTimes(v: unknown): Record<string, string> | null {
   }
   return out;
 }
-/** The habits due now on this phone: their time passed today by less than 30 minutes, not sent today, and still owed
- *  and unticked today by the schedule (`owed`: the keys for today). */
-export function habitsDue(s: Sub, now: Date, owed: ReadonlySet<string>): string[] {
-  if (!isTz(s.tz) || !owed.size) return [];
+/** The habits due now on this phone: their time passed today by less than 30 minutes, not sent today, and on today's
+ *  list by the schedule (`listed`: the keys for today). */
+export function habitsDue(s: Sub, now: Date, listed: ReadonlySet<string>): string[] {
+  if (!isTz(s.tz) || !listed.size) return [];
   const { date, mins } = localNow(now, s.tz),
     times = cleanHabitTimes(readMap(s.habits)) ?? {},
     sent = readMap(s.habits_sent);
   return Object.entries(times)
     .filter(([k, at]) => {
-      if (!owed.has(k) || sent[k] === date) return false;
+      if (!listed.has(k) || sent[k] === date) return false;
       const t = Number(at.slice(0, 2)) * 60 + Number(at.slice(3, 5));
       return mins >= t && mins < t + LATE_MINS;
     })
@@ -607,8 +607,8 @@ export async function runReminders(
     left = new Set<string>(),
     offs = new Set<string>(),
     weighs = new Set<string>(),
-    // Habits still owed and unticked, by person and day: "user|day" → keys.
-    owedHabits = new Map<string, Set<string>>();
+    // Habits on each day's list, by person and day: "user|day" → keys.
+    listedHabits = new Map<string, Set<string>>();
   for (const r of sched)
     if (r.k === 'w') works.set(r.user, [...(works.get(r.user) ?? []), r.at]);
     else if (r.k === 'y') studies.set(r.user, [...(studies.get(r.user) ?? []), r.at]);
@@ -617,7 +617,7 @@ export async function runReminders(
     else if (r.k === 'o') offs.add(`${r.user}|${r.at}`);
     else if (r.k === 'g') weighs.add(`${r.user}|${r.at}`);
     else if (r.k === 'h' && AT_HABITS.test(r.at))
-      owedHabits.set(`${r.user}|${r.at.slice(0, 10)}`, new Set(r.at.slice(11).split(',')));
+      listedHabits.set(`${r.user}|${r.at.slice(0, 10)}`, new Set(r.at.slice(11).split(',')));
   /** The evening reminder: only on a day the schedule says has something left, and only while it is fresh. */
   const eveningOk = (user: string, day: string): boolean => stamps.get(user) === true && left.has(`${user}|${day}`);
   const jobs: (() => Promise<void>)[] = [];
@@ -675,9 +675,9 @@ export async function runReminders(
         },
       });
     const today = localNow(now, s.tz).date;
-    // Habits not done by their time (18 Dec): one push for all due in this run, saying only "Habits". A time the person
-    // chose still comes in quiet hours, as their other chosen times do.
-    const hk = habitsDue(s, now, owedHabits.get(`${s.user}|${today}`) ?? new Set());
+    // Habits at their time, ticked or not (Tom, 28 Dec): one push for all due in this run, saying only "Habits". A time
+    // the person chose still comes in quiet hours, as their other chosen times do.
+    const hk = habitsDue(s, now, listedHabits.get(`${s.user}|${today}`) ?? new Set());
     if (hk.length) {
       // All of them claimed in one statement, however many (review, 28 Dec): only while the "sent" record is as this run
       // read it, so another run that got there first sends them and this one sends nothing.

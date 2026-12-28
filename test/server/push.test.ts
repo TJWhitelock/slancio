@@ -590,18 +590,18 @@ describe('the scheduled run', () => {
     expect((await put({ stamp: 1500, items, endOnly: true })).status).toBe(409);
     expect((await runReminders({ ...env, DB: db }, new Date('2027-01-01T07:31:00Z'))).sent).toBe(1);
   });
-  it('habits (18 Dec): at each habit’s own time, only while the schedule says it is still owed, once a day, saying only "Habits"', async () => {
+  it('habits (Tom, 28 Dec: "at this time"): at each habit’s own time on the days the schedule lists it, once a day, titled "Habits" only', async () => {
     await add({ morning: null, habits: { hab1: '20:00', hab2: '21:00' } });
     const put = (stamp: number, items: [string, string][]) =>
       call('/api/push/schedule', { method: 'PUT', jwt: alex, body: JSON.stringify({ stamp, items }) });
-    // Not in the schedule (ticked, or not owed today): nothing.
+    // Not in the schedule (not one of its days): nothing.
     expect((await put(1000, [['2026-12-08|hab2', 'h']])).status).toBe(200);
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T20:05:00Z'))).sent).toBe(0);
-    // Owed: one push at its time, the words on the phone ("Habits"); not again that day.
+    // Listed, ticked or not: one push at its time, the words on the phone ("Habits", no body); not again that day.
     expect((await put(2000, [['2026-12-08|hab1,hab2', 'h']])).status).toBe(200);
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T20:06:00Z'))).sent).toBe(1);
     expect(await decrypt(sent.at(-1)?.body ?? new Uint8Array())).toBe('{"k":"h"}');
-    expect(NOTES.h).toEqual({ title: 'Habits', body: 'A moment for today’s habits?' });
+    expect(NOTES.h).toEqual({ title: 'Habits', body: '' });
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T20:20:00Z'))).sent).toBe(0);
     // The second habit at its own time; more than 30 minutes late, nothing.
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T21:01:00Z'))).sent).toBe(1);
@@ -623,7 +623,7 @@ describe('the scheduled run', () => {
         .status,
     ).toBe(200);
   });
-  it('no habit limit (owner, 28 Dec): every habit’s time is kept, and every habit owed can be in the schedule', async () => {
+  it('no habit limit (owner, 28 Dec): every habit’s time is kept, and every habit can be in the schedule', async () => {
     // The longest keys the plan allows, as many as the plan keeps: the save and the 14 days' schedule both fit.
     const ks = Array.from({ length: MAX_HABITS }, (_, i) => `h${String(i).padStart(39, '0')}`),
       habits = Object.fromEntries(ks.map((k) => [k, '20:00']));
