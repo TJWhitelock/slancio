@@ -1,5 +1,5 @@
-// A habit's row (owner, 28 Dec: the corrected habits set-up): its name, what is set ("4,500 a day · Every day · After
-// lunch", or "Tap to set up"), and Edit or Set up. One tap opens the habit sheet. The same rows in set-up's "Your
+// A habit's row (owner, 28 Dec: the corrected habits set-up): its name, what is set ("4,500 a day", "Tick · 3 times
+// a week", or "Tap to set up"), and Edit or Set up. One tap opens the habit sheet. The same rows in set-up's "Your
 // habits" and in Settings › Habits. No source lines, no streaks.
 import { type ReactNode, useId } from 'react';
 import type { Habit } from '../../shared/model/types.ts';

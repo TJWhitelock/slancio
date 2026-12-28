@@ -121,7 +121,11 @@ export function planSchedule(from: string = today()): Entry[] {
     // it off, nor put a habit on a day that isn't its own.
     const listed = items
       .filter((x): x is Extract<Item, { k: 'habit' }> => x.k === 'habit' && x.key !== 'weigh' && x.key !== 'brisk')
-      .filter((x) => ((h) => !!h && habitDue(h, d, {}))(planOn(d).habits.find((h) => h.k === x.key)))
+      .filter((x) => {
+        // Due by its own rule on a day with nothing ticked: what was ticked that day doesn't change the list.
+        const h = planOn(d).habits.find((y) => y.k === x.key);
+        return !!h && habitDue(h, d, {});
+      })
       .map((x) => x.key)
       .filter((k) => /^[A-Za-z0-9_-]{1,40}$/.test(k))
       .slice(0, MAX_HABITS);
