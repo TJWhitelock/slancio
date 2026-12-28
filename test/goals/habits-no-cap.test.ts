@@ -25,7 +25,7 @@ describe('no habit limit', () => {
   afterEach(() => vi.useRealTimers());
 
   it('the silent ceiling is far above any real use', () => {
-    expect(MAX_HABITS).toBeGreaterThanOrEqual(100);
+    expect(MAX_HABITS).toBeGreaterThanOrEqual(50);
   });
   it('adds a 13th, 20th and 30th habit like the first', () => {
     useDocs();

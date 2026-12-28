@@ -10,5 +10,6 @@ export const MAX_DOC_BYTES = 262_144; // 256 KB per saved document
 // 62 × 256 KB caps one person at about 16 MB. A heavily used month is about 80 KB.
 export const MAX_DOCS = 62;
 // Habits per plan (owner, 28 Dec: no habit limit): only a silent ceiling against junk, far above any real use, so no one
-// ever meets it and nothing names it. The plan's 256 KB limit bounds the rest.
-export const MAX_HABITS = 100;
+// ever meets it and nothing names it. Set where the plan still fits its 256 KB with the most habits, each with the
+// longest name and a full note, and the history that adding them one a day leaves (about 235 KB at the most).
+export const MAX_HABITS = 50;
