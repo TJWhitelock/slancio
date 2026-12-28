@@ -1,6 +1,7 @@
-// The habits' silent ceiling keeps the plan inside the 256 KB a saved document may be (review of the no-habit-limit
-// change, 28 Dec, S1): the most habits, each with the longest name and a full note, added one a day (the plan's
-// history then holds the most), then one renamed with a new note each month for a year. Made-up people only.
+// One plan at the habits' ceiling inside the 256 KB a saved document may be (review of the no-habit-limit change, 28
+// Dec, S1): the most habits, each with the longest name and a full note, added one a day, then one renamed with a new
+// note each month for a year. This one case only: more renames grow the history past the limit whatever the ceiling
+// (ledger.names, tracked separately as review item #8). Made-up people only.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { addHabit, editHabit } from '../../src/app/lib/changes/plan.ts';
@@ -46,7 +47,7 @@ describe('the plan with the most habits', () => {
     expect(cfg().habits).toHaveLength(MAX_HABITS);
     // Every habit survives the plan's own cleaner, as on a load or a sync.
     expect(cleanCfg(cfg()).habits).toHaveLength(MAX_HABITS);
-    // About 235 KB at the most, while the 50th is added.
+    // About 235 KB at the most here, while the 50th is added.
     expect(most).toBeLessThan(MAX_DOC_BYTES);
   });
 });
