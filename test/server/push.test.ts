@@ -23,6 +23,7 @@ import {
 import { MAX_PHONES, MAX_SCHEDULE } from '../../src/worker/pushapi.ts';
 import { MAX_HABITS } from '../../src/shared/limits.ts';
 import { call, db, env, sqlite, setUpServerTests, token } from '../harness.ts';
+import type { Db } from '../../src/worker/api.ts';
 
 setUpServerTests();
 
@@ -648,6 +649,49 @@ describe('the scheduled run', () => {
       ).status,
     ).toBe(200);
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T20:05:00Z'))).sent).toBe(1);
+  });
+  it('every habit due on a phone is claimed, and given back, in one statement, however many (review, 28 Dec)', async () => {
+    const ks = Array.from({ length: MAX_HABITS }, (_, i) => `hab${i}`),
+      habits = Object.fromEntries(ks.map((k) => [k, '20:00']));
+    await add({ morning: null, habits });
+    expect(
+      (
+        await call('/api/push/schedule', {
+          method: 'PUT',
+          jwt: alex,
+          body: JSON.stringify({ stamp: 1000, items: [[`2026-12-08|${ks.join(',')}`, 'h']] }),
+        })
+      ).status,
+    ).toBe(200);
+    // The test database, noting each statement that writes the habits' "sent" record (a batch's each counted).
+    const writes: string[] = [];
+    const counted: Db = {
+      prepare(q) {
+        if (/UPDATE push SET habits_sent/.test(q)) writes.push(q);
+        return db.prepare(q);
+      },
+      batch(list) {
+        return db.batch(list);
+      },
+    };
+    const sentRec = () =>
+      JSON.parse(
+        (sqlite.prepare('SELECT habits_sent FROM push WHERE endpoint = ?').get(FCM) as { habits_sent: string | null })
+          .habits_sent ?? '{}',
+      ) as Record<string, string>;
+    // A failed send gives every habit back at once, so the next run sends them.
+    reply = 500;
+    expect((await runReminders({ ...env, DB: counted }, new Date('2026-12-08T20:05:00Z'))).failed).toBe(1);
+    expect(writes).toHaveLength(2);
+    expect(sentRec()).toEqual({});
+    reply = 201;
+    writes.length = 0;
+    expect((await runReminders({ ...env, DB: counted }, new Date('2026-12-08T20:06:00Z'))).sent).toBe(1);
+    expect(writes).toHaveLength(1);
+    expect(Object.keys(sentRec())).toHaveLength(MAX_HABITS);
+    expect(Object.values(sentRec()).every((d) => d === '2026-12-08')).toBe(true);
+    // Claimed: not sent again that day.
+    expect((await runReminders({ ...env, DB: counted }, new Date('2026-12-08T20:10:00Z'))).sent).toBe(0);
   });
   it('sends each meal reminder once, saying only which meal', async () => {
     await add({ morning: null, meals: { lunch: '12:30', dinner: '19:00' } });

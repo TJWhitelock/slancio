@@ -679,43 +679,31 @@ export async function runReminders(
     // chose still comes in quiet hours, as their other chosen times do.
     const hk = habitsDue(s, now, owedHabits.get(`${s.user}|${today}`) ?? new Set());
     if (hk.length) {
-      const claimed: string[] = [];
+      // All of them claimed in one statement, however many (review, 28 Dec): only while the "sent" record is as this run
+      // read it, so another run that got there first sends them and this one sends nothing.
       items.push({
         kind: 'h',
         a: null,
         ref: `${today}|h`,
         ttl: LATE_MINS * 60,
-        claim: async () => {
-          for (const k of hk) {
-            const path = `$."${k}"`;
-            if (
-              await db
-                .prepare(
-                  `UPDATE push SET habits_sent = json_set(${H_SENT_OBJ}, ?, ?)
-                 WHERE endpoint = ? AND COALESCE(CASE WHEN ${H_IS_OBJ} THEN json_extract(habits_sent, ?) END, '') IS NOT ?
-                 RETURNING endpoint`,
-                )
-                .bind(path, today, s.endpoint, path, today)
-                .first()
+        claim: async () =>
+          !!(await db
+            .prepare(
+              `UPDATE push SET habits_sent = json_patch(${H_SENT_OBJ}, ?) WHERE endpoint = ? AND habits_sent IS ?
+               RETURNING endpoint`,
             )
-              claimed.push(k);
-          }
-          return claimed.length > 0;
-        },
+            .bind(JSON.stringify(Object.fromEntries(hk.map((k) => [k, today]))), s.endpoint, s.habits_sent ?? null)
+            .first()),
+        // Each one back as it was (null takes it out), in one statement too.
         giveBack: async () => {
           const was = readMap(s.habits_sent);
-          for (const k of claimed) {
-            const path = `$."${k}"`,
-              before = was[k];
-            await db
-              .prepare(
-                typeof before === 'string'
-                  ? `UPDATE push SET habits_sent = json_set(${H_SENT_OBJ}, ?, ?) WHERE endpoint = ?`
-                  : `UPDATE push SET habits_sent = json_remove(${H_SENT_OBJ}, ?) WHERE endpoint = ?`,
-              )
-              .bind(...(typeof before === 'string' ? [path, before, s.endpoint] : [path, s.endpoint]))
-              .run();
-          }
+          await db
+            .prepare(`UPDATE push SET habits_sent = json_patch(${H_SENT_OBJ}, ?) WHERE endpoint = ?`)
+            .bind(
+              JSON.stringify(Object.fromEntries(hk.map((k) => [k, typeof was[k] === 'string' ? was[k] : null]))),
+              s.endpoint,
+            )
+            .run();
         },
       });
     }
