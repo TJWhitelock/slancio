@@ -294,7 +294,7 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
             <span className="ql" aria-hidden="true">
               Is this new for you?
             </span>
-            <RadioGrid label="Is this new for you?" items={FRESH} value={fresh} onPick={setFresh} />
+            <RadioGrid label="Is this new for you?" items={FRESH} value={fresh} onPick={setFresh} wrap />
           </div>
         </>
       ) : null}

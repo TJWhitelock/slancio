@@ -168,3 +168,55 @@ test('Settings › Habits: + Add a habit, Phone on charge’s choices, and the n
   await expect(page.locator('ul.habits li.row', { hasText: 'Phone on charge' })).toContainText('Across the room');
   await ctx.close();
 });
+
+test('320 px with text at 200%, dark: the habit rows and the sheet fit, with no word split over lines', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+  await ctx.addCookies([{ name: 'testuser', value: who('habitsetupc@example.com'), url: baseURL }]);
+  const page = await ctx.newPage();
+  await seed(
+    page,
+    fixturePlan(undefined, (c) => {
+      c.settings.look = 'night';
+      c.settings.track.habits = true;
+      c.habits = [
+        { k: 'hs0', label: 'Steps', sub: 'After lunch', start: 'steps', t: 'count', goal: 4500 },
+        { k: 'hs1', label: 'Clean between teeth', sub: '', start: 'teeth', when: { open: true } },
+      ];
+    }),
+  );
+  await page.goto('/#more/habits');
+  await expect(page.locator('#app h1').first()).toHaveText('Habits');
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--fs', '1.35');
+    document.documentElement.style.fontSize = '200%';
+  });
+  const split = (sel: string): Promise<string[]> =>
+    page.locator(sel).evaluateAll((els) =>
+      els.flatMap((el) => {
+        const out: string[] = [];
+        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+          const s = t.textContent ?? '';
+          for (const m of s.matchAll(/\S+/g)) {
+            const rg = document.createRange();
+            rg.setStart(t, m.index ?? 0);
+            rg.setEnd(t, (m.index ?? 0) + m[0].length);
+            const tops = new Set([...rg.getClientRects()].filter((q) => q.width).map((q) => Math.round(q.top)));
+            if (tops.size > 1) out.push(m[0]);
+          }
+        }
+        return out;
+      }),
+    );
+  expect(await split('ul.hrows')).toEqual([]);
+  expect(await sideways(page)).toBe(0);
+  await page.getByRole('button', { name: /^Edit Steps/ }).click();
+  await expect(page.locator('#sheet').getByLabel('Goal a day')).toHaveValue('4500');
+  expect(await split('#sheet .sbody')).toEqual([]);
+  expect(await sideways(page)).toBe(0);
+  await ctx.close();
+});
