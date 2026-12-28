@@ -13,13 +13,16 @@ import { applyPatch, type Done, type Patch, patchDays, stateKey } from '../planc
 
 /** Before a plan change: when the history is past its budget, its oldest changes are compacted (and saved) first, with
  *  every past day's and week's results frozen as they are judged now, so nothing anyone sees changes. It must come
- *  before the change, never after: an Undo checks the history. */
+ *  before the change, never after: an Undo checks the history. Only the history changes, and the plan stays the same
+ *  object, so a change that took the plan before this still edits the plan that is saved (review, 28 Dec). */
 export function compactIfDue(t = today()): void {
-  if (!overBudget(cfg())) return;
+  const c = cfg();
+  if (!overBudget(c)) return;
   const first = allDays()[0] ?? '',
-    start = cfg().settings.start || '',
-    from = first && start ? earlier(first, start) : first || start || t;
-  putPlan(compactHistory(cfg(), judgeFor(t), { from, today: t }));
+    start = c.settings.start || '',
+    from = first && start ? earlier(first, start) : first || start || t,
+    next = compactHistory(c, judgeFor(t), { from, today: t });
+  if (next !== c) putPlan(Object.assign(c, { history: (next as { history?: unknown }).history }));
 }
 /** How compaction judges past days: the app's date-aware readers, and what each day read from the exercise plan
  *  (Phase L4, r1 #4), so freezing never rewrites past cardio sessions, easier weeks or the split. */
