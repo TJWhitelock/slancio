@@ -2058,6 +2058,6 @@ p.foot.rcfoot{margin:0}
 .hrows .hact{flex:none;margin-left:auto;color:var(--accent);font-weight:600;min-width:var(--tap);min-height:var(--tap);display:grid;place-items:center;padding:0 var(--s2)}
 .shead h2 .info{display:inline-grid;vertical-align:middle;margin:-10px 0 -10px var(--s1);font-family:var(--body);font-weight:700}
 .shead h2 .info span{width:28px;height:28px;border-radius:var(--r-full);background:var(--fill);display:grid;place-items:center;font-size:var(--t-sub)}
-.hrows .what{font-weight:600}
-.hrows .lbl small{color:var(--ink2)}
+.hrows .what{font-weight:600;color:var(--ink)}
+.hrows .lbl small{color:var(--ink2);font-weight:400}
 .rowb.add .what{color:var(--accent);font-weight:600}
