@@ -1,7 +1,8 @@
 // The Recipes page's Kind (batch H, 28 Dec 2026; the approved mockup, direction A): the meal's dish families, each
 // with how many recipes it would give with everything else on, biggest first, pick any; nothing picked to start with
-// (that is every kind). "Show N breakfasts" counts what will show and applies the picks; Close leaves the list as it
-// was; Clear empties the picks. The same choice is the first group of the Filters sheet.
+// (that is every kind). "Show N breakfasts" counts what will show; it and Close both keep the picks (the mockup's
+// caption); Clear empties them; Escape or a swipe down leaves the list as it was. With no counts and no connection, the
+// usual offline line with Try again. The same choice is the first group of the Filters sheet.
 import { type ReactNode, useEffect, useState } from 'react';
 import { FAMILIES, type Family } from '../../../shared/recipes/browse.ts';
 import { FILTER_WORDS, LIST_WORDS } from '../../../shared/recipes/words.ts';
@@ -29,15 +30,27 @@ export function RecipeKindSheet(): ReactNode {
       const k = keptList(key);
       return k?.k === 'ok' ? k.a.facets : null;
     }),
-    [picked, setPicked] = useState<Family[]>(() => [...f.families]);
+    [picked, setPicked] = useState<Family[]>(() => [...f.families]),
+    // The counts couldn't load (offline, or refused); `tries` asks again (Try again).
+    [failed, setFailed] = useState<'offline' | 'error' | null>(null),
+    [tries, setTries] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `tries` asks again (Try again)
   useEffect(() => {
     if (facets) return undefined;
     const stop = new AbortController();
     void searchRecipes(JSON.parse(key), stop.signal, { offset: 0, limit: 1 }).then((r) => {
-      if (r.k === 'ok' && !stop.signal.aborted) setFacets(r.a.facets);
+      if (stop.signal.aborted) return;
+      if (r.k === 'ok') {
+        setFacets(r.a.facets);
+        setFailed(null);
+      } else setFailed(r.k);
     });
     return () => stop.abort();
-  }, [facets, key]);
+  }, [facets, key, tries]);
+  const keep = (): void => {
+    setListFilters({ ...listFilters(), families: picked });
+    closeSheet();
+  };
   const kinds = kindOrder(facets, picked),
     n = facets ? kindCount(facets, picked) : null,
     show = n === null ? LIST_WORDS.showAll(meal) : LIST_WORDS.showN(n, meal);
@@ -49,9 +62,24 @@ export function RecipeKindSheet(): ReactNode {
           {FILTER_WORDS.clear}
         </button>
       }
-      save={{ l: LIST_WORDS.close, on: closeSheet }}
+      save={{ l: LIST_WORDS.close, on: keep }}
     >
       <p className="m0 muted">{LIST_WORDS.kindPick(meal)}</p>
+      {failed && !facets ? (
+        <div className="callout rcstate">
+          <p>{failed === 'offline' ? LIST_WORDS.offline : LIST_WORDS.error}</p>
+          <button
+            type="button"
+            className="btn tonal sm self-start"
+            onClick={() => {
+              setFailed(null);
+              setTries((n) => n + 1);
+            }}
+          >
+            {LIST_WORDS.tryAgain}
+          </button>
+        </div>
+      ) : null}
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
       <ul className="rows group rkkinds" role="list">
         {kinds.map((k) => {
@@ -88,14 +116,7 @@ export function RecipeKindSheet(): ReactNode {
         <p className="sr" role="status" aria-live="polite">
           {show}
         </p>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => {
-            setListFilters({ ...listFilters(), families: picked });
-            closeSheet();
-          }}
-        >
+        <button type="button" className="btn" onClick={keep}>
           {show}
         </button>
       </div>

@@ -230,7 +230,7 @@ test('with allergies the line says what applies, with Nutrition settings; Back c
   await page.context().close();
 });
 
-test('Kind: a sheet of the meal’s kinds with counts, nothing picked; pick any, Show N; each a chip with ×; Close leaves the list; Filters has Kind first', async ({
+test('Kind: a sheet of the meal’s kinds with counts, nothing picked; pick any, Show N or Close keeps them; each a chip with ×; Escape leaves the list; Filters has Kind first', async ({
   browser,
   baseURL,
 }) => {
@@ -259,14 +259,23 @@ test('Kind: a sheet of the meal’s kinds with counts, nothing picked; pick any,
   const want = (counts[0] ?? 0) + (counts[1] ?? 0);
   await expect(s.locator('.rcshow p[role="status"]')).toHaveText(`Show ${want} dinners`);
   await page.screenshot({ path: `${SHOTS}/3-kind-sheet-390-dark.png` });
-  // Close: nothing changes.
+  // Close keeps the picks (the approved mockup): the list narrows; the focus back on Kind.
   await s.getByRole('button', { name: 'Close' }).click();
   await expect(s).toHaveCount(0);
   await expect(chip(page, 'Kind')).toBeFocused();
-  expect(await listCount(page)).toBe(all);
-  // Again, and Show: the list narrows; each kind is a chip with ×; the focus back on Kind.
+  await expect.poll(() => listCount(page)).toBe(want);
+  // Escape leaves the list as it was: the two unticked, then Escape, and both still on.
   await chip(page, 'Kind').click();
-  for (const name of names) await s.getByRole('checkbox', { name: new RegExp(`^${name}`) }).click();
+  for (const name of names) {
+    const box = s.getByRole('checkbox', { name: new RegExp(`^${name}`) });
+    await expect(box).toHaveAttribute('aria-checked', 'true');
+    await box.click();
+  }
+  await page.keyboard.press('Escape');
+  await expect(s).toHaveCount(0);
+  expect(await listCount(page)).toBe(want);
+  // Show applies them too.
+  await chip(page, 'Kind').click();
   await s.getByRole('button', { name: `Show ${want} dinners` }).click();
   await expect(s).toHaveCount(0);
   await expect(chip(page, 'Kind')).toBeFocused();
@@ -292,10 +301,11 @@ test('Kind: a sheet of the meal’s kinds with counts, nothing picked; pick any,
   await page.getByRole('button', { name: `Remove ${names[0]}` }).click();
   await expect(page.getByRole('button', { name: `Remove ${names[1]}` })).toBeFocused();
   await expect.poll(() => listCount(page)).toBe(counts[1]);
-  // Clear in the sheet empties the picks; Show gives every dinner back.
+  // Clear in the sheet empties the picks; Close then gives every dinner back.
   await chip(page, 'Kind').click();
   await s.getByRole('button', { name: 'Clear', exact: true }).click();
-  await s.getByRole('button', { name: `Show ${all} dinners` }).click();
+  await expect(s.getByRole('button', { name: `Show ${all} dinners` })).toBeVisible();
+  await s.getByRole('button', { name: 'Close' }).click();
   await expect.poll(() => listCount(page)).toBe(all);
   // Another meal starts with no kind picked.
   await chip(page, 'Kind').click();
@@ -751,5 +761,30 @@ test('Back from a recipe opened from Recent or Logged before: that list as it wa
   await expect(page.locator('.rcmarks').getByRole('button', { name: 'Logged before' })).toBeFocused();
   await page.waitForTimeout(300);
   expect(Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThanOrEqual(1);
+  await page.context().close();
+});
+
+test('Kind with no connection and no counts yet: the usual offline line with Try again, then the kinds once back', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  await importRecipes(baseURL);
+  const page = await open(browser, baseURL, { user: 'listnnn@example.com' });
+  await toRecipes(page);
+  let down = true;
+  await page.route('**/api/recipes/search', async (r) => {
+    if (down) return r.abort('internetdisconnected');
+    await r.continue().catch(() => {});
+  });
+  await meal(page, 'Lunch').click();
+  await chip(page, 'Kind').click();
+  const s = page.locator('#sheet');
+  await expect(s.getByText('Couldn’t load recipes. Check your connection.')).toBeVisible();
+  await expect(s.getByRole('checkbox')).toHaveCount(0);
+  down = false;
+  await s.getByRole('button', { name: 'Try again' }).click();
+  await expect(s.getByRole('checkbox').first()).toBeVisible();
+  await expect(s.getByText('Couldn’t load recipes. Check your connection.')).toHaveCount(0);
   await page.context().close();
 });
