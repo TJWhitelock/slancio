@@ -109,22 +109,12 @@ describe('the hero and the schedule', () => {
     expect(text(h)).not.toMatch(/Breakfast · morning/);
     expect(h).not.toContain('tick dashed');
   });
-  it('habits are named by their target', () => {
+  it('a habit is named as written (one Steps, 28 Dec: no target put in its name)', () => {
     useSettled({}, (c) => {
-      c.settings.steps = 8000;
-      c.settings.show.steps = true;
-      c.habits = [{ k: 'steps', label: 'Daily steps', sub: '' }];
-    });
-    expect(text(html('Today'))).toContain('8,000 steps');
-  });
-  it('a steps habit renamed or counted keeps its own name (review r1 M3)', () => {
-    useSettled({}, (c) => {
-      c.settings.steps = 8000;
-      c.settings.show.steps = true;
-      c.habits = [{ k: 'steps', label: 'Walk the dog', sub: '' }];
+      c.habits = [{ k: 'h1', label: 'Walk the dog', sub: '' }];
     });
     expect(text(html('Today'))).toContain('Walk the dog');
-    expect(text(html('Today'))).not.toContain('8,000 steps');
+    expect(text(html('Today'))).not.toMatch(/[\d,]+ steps/);
   });
 });
 

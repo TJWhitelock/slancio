@@ -67,7 +67,6 @@ export function answersNow(t = todayNow()): SetupAnswers {
     // (no classes) shows as none.
     className: s.pilates || s.className !== 'Class' ? s.className : '',
     classes: s.pilates,
-    steps: s.show.steps === false ? 0 : s.steps,
     trainer: c.trainer ? cleanAnswers(c.trainer) : null,
     split: null,
     dated,
@@ -107,7 +106,7 @@ function trainingWeeks(t: string): number {
 
 /**
  * Exercise: the split picker's (or the personal trainer's) split, else workouts a week, the class, how
- * long training runs, an optional cardio plan, and steps a day.
+ * long training runs and an optional cardio plan.
  */
 export function setUpExercise(a: SetupAnswers, t = todayNow()): Outcome {
   const weeks = a.dated ? a.weeks : 0;
@@ -126,10 +125,6 @@ export function setUpExercise(a: SetupAnswers, t = todayNow()): Outcome {
   const cls = a.className.trim();
   if (cls && cls !== cfg().settings.className) plan.setTextSetting('className', cls);
   num('pilates', cls ? Math.max(0, Math.min(7, Math.round(a.classes))) : 0);
-  // 0 leaves steps out (the row goes from Today); the target is kept for when they come back.
-  const steps = Math.max(0, Math.round(a.steps));
-  if (steps) num('steps', steps);
-  if ((cfg().settings.show.steps !== false) !== steps > 0) plan.toggleShow('steps');
   const o = setCardio(a.cardio ?? 0, a.cardioAct ?? 'run', t);
   if (!o.ok) return o;
   plan.setUpDone('exercise');

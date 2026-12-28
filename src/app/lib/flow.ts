@@ -2191,9 +2191,6 @@ function saveExercise(f: ExDraft): Outcome {
         split,
         ...(weekdays ? { weekdays } : {}),
         ...(gym && f.liftMins ? { length: f.liftMins } : {}),
-        // Steps are picked in Habits, after every area: a first run's save leaves them off until then; Exercise set up
-        // on its tab, or opened again, leaves them as they are.
-        steps: needsSetup('exercise') && inFlow() ? 0 : base.steps,
         className: '',
         classes: 0,
       });

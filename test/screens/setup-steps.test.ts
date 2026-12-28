@@ -156,10 +156,10 @@ describe('first run: a name and the areas', () => {
     for (const x of ['Wake up', 'Work', 'Go to bed']) expect(labels, x).not.toContain(x);
     expect(labels).toContain('Gym session');
   });
-  it('starts a new plan at 7,000 steps a day (the owner’s default for new people)', () => {
+  it('a new plan holds no steps (one Steps, 28 Dec: it is a habit, added on the habits pages)', () => {
     const c = buildPlan(defaultAnswers());
-    expect(c.settings.steps).toBe(7000);
-    expect(c.habits[0]?.label).toBe('7,000 steps');
+    expect(c.habits).toEqual([]);
+    expect('steps' in c.settings).toBe(false);
   });
 });
 
@@ -188,30 +188,23 @@ describe('each area’s set-up, in place on its tab', () => {
     fresh();
     expect(answersNow(WED)).toMatchObject({ className: 'Class', classes: 1 });
   });
-  it('Exercise: workouts a week, the class, steps (0 leaves them out) and a cardio plan, from today', () => {
-    fresh((c) => {
-      c.settings.steps = 8000;
-      c.settings.show.steps = true;
-    });
+  it('Exercise: workouts a week, the class and a cardio plan, from today', () => {
+    fresh();
     const a = {
       ...defaultAnswers(),
       lifts: 4,
       className: 'Spin',
       classes: 1,
-      steps: 0,
       cardio: 3,
       cardioAct: 'cycle' as const,
     };
     expect(setUpExercise(a, WED).ok).toBe(true);
     const s = cfg().settings;
-    // 0 steps hides the row and keeps the target, so it comes back as it was.
-    expect(s).toMatchObject({ lifts: 4, className: 'Spin', pilates: 1, steps: 8000 });
-    expect(s.show.steps).toBe(false);
-    // Set up again with the card as it starts (steps hidden: 0), nothing about steps changes.
+    expect(s).toMatchObject({ lifts: 4, className: 'Spin', pilates: 1 });
+    // Set up again with the card as it starts, and nothing else changes.
     plan.setTrack({ train: false });
     plan.setTrack({ train: true });
-    expect(setUpExercise({ ...a, steps: 0 }, WED).ok).toBe(true);
-    expect(cfg().settings.steps).toBe(8000);
+    expect(setUpExercise(a, WED).ok).toBe(true);
     expect(exerciseOf(cfg()).plan?.cardio).toMatchObject({ perWeek: 3, acts: ['cycle'] });
     expect(s.setup?.todo).toEqual(['study', 'diet', 'planner']);
     // The past never changes.

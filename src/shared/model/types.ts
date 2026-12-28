@@ -146,7 +146,6 @@ export const NUM_SETTINGS = [
   'kcal',
   'protein',
   'studyMin',
-  'steps',
   'lifts',
   'pilates',
   'carbs',

@@ -183,9 +183,7 @@ const editArb: fc.Arbitrary<Edit> = fc.oneof(
             ? n * 2
             : k === 'brisk'
               ? n * 30
-              : k === 'steps'
-                ? n * 2000
-                : n;
+              : n;
   }),
   fc
     .integer({ min: 0, max: 6 })

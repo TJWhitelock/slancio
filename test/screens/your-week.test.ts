@@ -649,13 +649,12 @@ describe('Settings › Exercise opens the same pages (D8) and Exercise switched 
     setArea('exercise', true);
     expect(needsSetup('exercise')).toBe(true);
     expect(F.flowView()).toBeNull();
-    const steps = cfg().settings.steps;
     const d = F.draftOf('exercise');
     expect([d.gym ?? null, d.cardio ?? null]).toEqual([null, null]);
     expect(pagesOf('exercise', d)[0]?.key).toBe('ex-plan');
     expect(F.saveArea('exercise', cyclist({ avail: [2, 4], cardioPer: 2 }))).toBeNull();
     expect(needsSetup('exercise')).toBe(false);
-    expect(cfg().settings.steps).toBe(steps);
+    expect(cfg().habits).toEqual([]);
   });
   it('on the tab, Next on the last page sets Exercise up and says so, with Undo', async () => {
     const { setArea } = await import('../../src/app/lib/actions.ts');

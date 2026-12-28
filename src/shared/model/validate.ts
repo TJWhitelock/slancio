@@ -109,7 +109,6 @@ export const SETTING_MAX: Record<(typeof NUM_SETTINGS)[number], number> = {
   kcal: 20000,
   protein: 1000,
   studyMin: 168,
-  steps: 200000,
   lifts: 14,
   pilates: 14,
   carbs: 2000,

@@ -1,7 +1,7 @@
 // Settings → Habits: your habits (add, change, remove), when each is due and how it has gone lately, the steps target,
 // and which habits show on Today. Habits only (15 Dec decisions): brisk minutes are in Exercise, the weigh-in in What
 // you track beside the other body things.
-import { numbersHidden, shownLabel } from '../../lib/hidenumbers.ts';
+import { numbersHidden } from '../../lib/hidenumbers.ts';
 import { type ReactNode, useState } from 'react';
 import { addAsksFirst, FOURTH_NOTE } from '../../lib/habitstarts.ts';
 import { areaOn } from '../../lib/areas.ts';
@@ -13,7 +13,7 @@ import { HabitRows } from '../../components/HabitRows.tsx';
 import { habitRecent, recentText } from '../../lib/habits.ts';
 import { MAX_HABITS } from '../../lib/changes/plan.ts';
 import { openSheet } from '../../lib/ui.ts';
-import { planOn, shownHabit } from '../../lib/dated.ts';
+import { planOn } from '../../lib/dated.ts';
 import { today } from '../../../shared/model/dates.ts';
 import type { Habit } from '../../../shared/model/types.ts';
 
@@ -42,7 +42,7 @@ export function Look(): ReactNode {
               // The same rows as set-up's Your habits (28 Dec), named as Today names them (review r1 M3), with how each
               // has gone lately.
               <HabitRows
-                habits={c.habits.map((x) => shownHabit(today(), x)).map((x) => ({ ...x, label: shownLabel(x.label) }))}
+                habits={c.habits}
                 hide={numbersHidden()}
                 more={(h) => (numbersHidden() ? null : <Recent h={h} />)}
               />
@@ -96,9 +96,7 @@ export function Look(): ReactNode {
       {c.settings.track.habits && c.habits.length ? (
         <section className="card">
           <h2>Show on Today</h2>
-          <ul className="rows">
-            {c.habits.map((x) => shownHabit(today(), x)).map((h) => tg(h.k, shownLabel(h.label), h.sub))}
-          </ul>
+          <ul className="rows">{c.habits.map((h) => tg(h.k, h.label, h.sub))}</ul>
         </section>
       ) : null}
     </>

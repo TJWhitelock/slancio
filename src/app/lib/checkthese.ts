@@ -1,5 +1,5 @@
 // First run phase 2 (owner's decisions, 15 Dec; Fable's first-run review): plans made before the set-up flow were
-// filled in from a starting point the person never chose (the first plan's: vegetarian, 7,000 steps, 150 brisk minutes,
+// filled in from a starting point the person never chose (the first plan's: vegetarian, 150 brisk minutes,
 // 2,000 kcal and 100 g protein, the Lower A / Upper / Lower B workouts and eleven meals). A one-off card on Today lists
 // whatever of that is still in the plan, each opening where it is changed, until "These are right". Pure reads.
 import { defaultCfg } from '../../shared/model/defaults.ts';
@@ -10,7 +10,7 @@ import { areaOn, setupOf } from './areas.ts';
 
 export const CHECK_KEY = 'check-defaults';
 export interface CheckItem {
-  k: 'diet' | 'steps' | 'brisk' | 'targets' | 'workouts';
+  k: 'diet' | 'brisk' | 'targets' | 'workouts';
   title: string;
   value: string;
   /** The Settings page that changes it. */
@@ -32,10 +32,8 @@ export function checkItems(): CheckItem[] {
     out.push({ k: 'diet', title: 'Diet', value: 'Vegetarian', page: 'nutrition' });
   if (t.food === 'mfp' && s.kcal === 2000 && s.protein === 100)
     out.push({ k: 'targets', title: 'Daily targets', value: '2,000 kcal · 100 g protein', page: 'nutrition' });
-  // Steps and brisk walking can be changed only while daily habits are tracked (review). Steps are on Habits; brisk
-  // walking on Exercise, or on Habits while Exercise is off (16 Dec).
-  if (t.habits && s.show.steps !== false && s.steps === 7000)
-    out.push({ k: 'steps', title: 'Steps', value: '7,000 a day', page: 'habits' });
+  // Brisk walking can be changed only while daily habits are tracked (review): on Exercise, or on Habits while
+  // Exercise is off (16 Dec).
   if (t.habits && s.show.brisk !== false && s.brisk === 150)
     out.push({
       k: 'brisk',

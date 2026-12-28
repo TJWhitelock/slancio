@@ -304,7 +304,7 @@ function ThisWeek({ d }: { d: string }): ReactNode {
     stepsOn = stepsHabit,
     hidden = numbersHidden(),
     sNow = stepsOn(d),
-    goalNow = stepsGoal(sNow, d),
+    goalNow = stepsGoal(sNow),
     showSteps = trackingOn(d).habits && !!sNow && s.show[sNow.k] !== false,
     steps = soFar.filter((x) => {
       const h = stepsOn(x);

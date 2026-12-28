@@ -1,12 +1,12 @@
 // Today's daily habits: ticks, a box for minutes or a count, and the weigh-in. Untimed habits have a section of their
 // own under the schedule; a weigh-in placed after waking up sits in the schedule (Timeline.tsx uses HabitRow there).
-import { numbersHidden, shownLabel } from '../../lib/hidenumbers.ts';
+import { numbersHidden } from '../../lib/hidenumbers.ts';
 import { fmtWeight } from '../../lib/units.ts';
 import type { ReactNode } from 'react';
 import { num } from '../../../shared/model/dates.ts';
 import type { Day } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
-import { nightWeek, planOn, shownHabit, tickDayOf } from '../../lib/dated.ts';
+import { nightWeek, planOn, tickDayOf } from '../../lib/dated.ts';
 import { readDay } from '../../lib/docs.ts';
 import { WHERE } from '../../lib/habitstarts.ts';
 import { durWords } from '../../lib/durwords.ts';
@@ -60,10 +60,9 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
       </li>
     );
   // The habit as the day had it (its plan then), so a past day keeps a habit renamed or removed since (I-int r3).
-  // Steps say their target (combined review, 14 Dec): "8,000 steps", not "Daily steps".
   const found = planOn(d).habits.find((x) => x.k === k);
   if (!found) return null;
-  const h = shownHabit(d, found),
+  const h = found,
     hide = numbersHidden(),
     // A times-a-week habit says how its week is going (Fable's review): "1 of 3 this week". Not while numbers are hidden.
     // The week of the night it ticks, for Phone on charge until midday (review, 28 Dec).
@@ -78,7 +77,7 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
       <TickRow
         on={!!(on === d ? rec : readDay(on)).hab?.[k]}
         onTap={() => A.tapHabit(k, d)}
-        label={shownLabel(h.label)}
+        label={h.label}
         sub={[what, h.sub, week].filter(Boolean).join('. ')}
         at={at}
         // Yoga batch A: a Yoga or Stretch habit's routines, from its menu; batch B: Meditate's techniques. A tap still
@@ -87,7 +86,7 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
         {...(routineOf(h) === 'meditate'
           ? { onMenu: () => openSheet({ k: 'habitMenu', habit: k }) }
           : routineOf(h)
-            ? { onMenu: () => openSheet({ k: 'routines', habit: k }), menuLabel: `Routines for ${shownLabel(h.label)}` }
+            ? { onMenu: () => openSheet({ k: 'routines', habit: k }), menuLabel: `Routines for ${h.label}` }
             : {})}
       />
     );

@@ -2,7 +2,6 @@
 // with a number, habit counts and goals, and kg totals. Made-up data only.
 import { describe, expect, it } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
-import { shownHabit } from '../../src/app/lib/dated.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { numbersHidden } from '../../src/app/lib/hidenumbers.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
@@ -31,21 +30,13 @@ describe('Hide numbers', () => {
   });
 });
 
-describe('Hide numbers is display only (review)', () => {
-  it('keeps the steps habit named for its target in what is stored, and only shows it without', async () => {
+describe('Hide numbers and habit names', () => {
+  it('a habit’s name shows as written, numbers hidden or not (one Steps, 28 Dec: no target in a name)', () => {
     useDocs({}, (c) => {
-      c.settings.steps = 8000;
-      c.habits = [{ k: 'steps', label: 'Daily steps', sub: '' }];
+      c.habits = [{ k: 'h1', label: '8,000 steps', sub: '' }];
     });
     A.setHideNumbers(true);
-    const h = cfg().habits[0];
-    if (!h) throw new Error('no habit');
-    // The ledger's name source is unchanged by the switch.
-    expect(shownHabit(MON, h).label).toBe('8,000 steps');
-    const { shownLabel } = await import('../../src/app/lib/hidenumbers.ts');
-    expect(shownLabel(shownHabit(MON, h).label)).toBe('Daily steps');
-    expect(shownLabel('Read')).toBe('Read');
+    expect(cfg().habits[0]?.label).toBe('8,000 steps');
     A.setHideNumbers(false);
-    expect(shownLabel('8,000 steps')).toBe('8,000 steps');
   });
 });

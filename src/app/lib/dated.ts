@@ -314,13 +314,10 @@ export const tickDayOf = (h: Habit, d: string, now: Date = new Date()): string =
 /** A times-a-week habit's week as its row on day `d` shows it: the week of the night it ticks (Phone on charge, until
  *  midday), so Sunday night's tick on Monday morning reads in Sunday's week (review, 28 Dec). */
 export const nightWeek = (h: Habit, d: string): { done: number; of: number } => habitWeek(h, tickDayOf(h, d));
-/** The one Steps (review, 28 Dec): the Steps habit of the day's plan, made from the ready-made start or the plan's
- *  own steps row. */
-export const stepsHabit = (d: string): Habit | undefined =>
-  planOn(d).habits.find((h) => h.start === 'steps' || h.k === 'steps');
-/** Its goal a day: the habit's own count, or for the plan's steps row the plan's step target; 0 for a tick. */
-export const stepsGoal = (h: Habit | undefined, d: string): number =>
-  !h ? 0 : h.t === 'count' ? (h.goal ?? 0) : h.k === 'steps' && !h.t ? planOn(d).settings.steps : 0;
+/** The one Steps (review, 28 Dec): the Steps habit of the day's plan, made from the ready-made start. */
+export const stepsHabit = (d: string): Habit | undefined => planOn(d).habits.find((h) => h.start === 'steps');
+/** Its goal a day: its count, or 0 for a tick. */
+export const stepsGoal = (h: Habit | undefined): number => (h?.t === 'count' ? (h.goal ?? 0) : 0);
 /** Which areas were tracked on a date. */
 export const trackingOn = (d: string): Track => dayTargets(d).track;
 /** Whether a day shows protein and calories (owner, 18 Dec): only with Track macros. With "Tick it's done" the day has
@@ -459,16 +456,7 @@ export function studyPlanned(d: string): number {
 export function habitLabel(d: string, k: string): string | null {
   if (isFrozen(d)) return ledgerNames(cfg(), d)?.[k] ?? null;
   const h = planOn(d).habits.find((x) => x.k === k);
-  return h ? shownHabit(d, h).label : null;
-}
-/** A habit as its row names it on a day (combined review, 14 Dec): steps say their target ("8,000 steps", not "Daily
- *  steps"), from the day's own plan. The ledger keeps this name, so a day saved as it was says the same. */
-export function shownHabit<H extends { k: string; label: string; t?: unknown }>(d: string, h: H): H {
-  // Only the steps habit as the plan made it (a tick, named for steps): one renamed or counted is the person's own
-  // (review r1 M3).
-  const own = h.k !== 'steps' || !!h.t || !/^(daily steps|[\d,]+ steps)$/i.test(h.label.trim()),
-    steps = own ? 0 : planOn(d).settings.steps;
-  return steps > 0 ? { ...h, label: `${steps.toLocaleString('en-GB')} steps` } : h;
+  return h ? h.label : null;
 }
 /** habits.ts anyHabit, with the habits of the day's plan: frozen in the ledger once its plan is no longer kept (I-int
  *  r3: a day with only a habit done counts as active on Progress, back into the days compacted). */
@@ -1280,7 +1268,7 @@ export function ledgerJudge(now: string = today()): Judge {
         t.showBrisk ? 1 : 0,
       ];
     },
-    habits: (d: string) => planOn(d).habits.map((h) => shownHabit(d, h)),
+    habits: (d: string) => planOn(d).habits,
     exam: (d: string): [string, number] => {
       const e = examOfPlan(d);
       return [e.exam, e.taper ? 1 : 0];

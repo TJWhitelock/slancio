@@ -75,7 +75,7 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
   // Habits: one Steps (28 Dec), the habit's own row opens its sheet; no separate steps switch.
   await app.getByRole('button', { name: /^Habits,/ }).tap();
   await expect(app.getByRole('button', { name: /^Steps,? / })).toHaveCount(0);
-  const stepsRow = app.getByRole('button', { name: /^(Edit|Set up) 8,000 steps/ });
+  const stepsRow = app.getByRole('button', { name: /^(Edit|Set up) Steps/ });
   await stepsRow.tap();
   await expect(page.locator('#sheet')).toBeVisible();
   await page.keyboard.press('Escape');

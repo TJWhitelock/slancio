@@ -36,7 +36,7 @@ describe('a new plan holds nothing that was not answered', () => {
   beforeEach(() => fresh());
   it('no steps, brisk walking, targets, weigh-ins, habits, gym or study times, or assumed diet', () => {
     const s = cfg().settings;
-    expect([s.steps > 0 && s.show.steps !== false, s.brisk, s.kcal, s.protein, s.carbs, s.fat, s.fibre]).toEqual([
+    expect([cfg().habits.length > 0, s.brisk, s.kcal, s.protein, s.carbs, s.fat, s.fibre]).toEqual([
       false,
       0,
       0,
@@ -136,7 +136,7 @@ describe('Exercise', () => {
     d.split = F.suggested(d);
     expect(F.saveArea('exercise', d)).toBeNull();
     expect((cfg().exercise as { split?: { id: string } } | undefined)?.split?.id).toBe(d.split);
-    expect(cfg().settings.show.steps).toBe(false);
+    expect(cfg().habits).toEqual([]);
     expect(F.flowAt()).toBe('diet');
   });
   it('Full body 1 from set-up is saved as plan version 1', () => {
@@ -157,7 +157,7 @@ describe('Exercise', () => {
     expect(F.saveArea('exercise', d)).toBeNull();
     expect(cfg().exercise).toMatchObject({ v: 1, split: { id: 'fb1' } });
   });
-  it('opened again from the last look, it leaves the steps Habits set', () => {
+  it('opened again from the last look, it leaves the Steps habit as it was', () => {
     const d = {
       ...F.exDraft(),
       gym: true,
@@ -171,12 +171,14 @@ describe('Exercise', () => {
       aim: 'general' as const,
     };
     expect(F.saveArea('exercise', d)).toBeNull();
-    expect(cfg().settings.show.steps).toBe(false);
-    // A step goal set since (Settings › Habits › Steps).
-    cfg().settings.steps = 7000;
-    cfg().settings.show.steps = true;
+    // A Steps habit added since (the habits pages, or Settings › Habits).
+    cfg().settings.track.habits = true;
+    cfg().habits = [{ k: 'hs', label: 'Steps', sub: '', start: 'steps', t: 'count', goal: 7000 }];
     expect(F.saveArea('exercise', d)).toBeNull();
-    expect([cfg().settings.steps, cfg().settings.show.steps, cfg().settings.lifts]).toEqual([7000, true, 2]);
+    expect([cfg().habits, cfg().settings.lifts]).toEqual([
+      [{ k: 'hs', label: 'Steps', sub: '', start: 'steps', t: 'count', goal: 7000 }],
+      2,
+    ]);
   });
 });
 

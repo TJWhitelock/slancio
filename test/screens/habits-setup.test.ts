@@ -10,8 +10,9 @@ import { needsSetup } from '../../src/app/lib/areas.ts';
 import { finishFirstRun, firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import { habitDue, habitOwed, habitRecent, habitWeek, whenText } from '../../src/app/lib/habits.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
-import type { Habit } from '../../src/shared/model/types.ts';
-import { cleanHabits, cleanSetup } from '../../src/shared/model/validate.ts';
+import { type Habit, NUM_SETTINGS } from '../../src/shared/model/types.ts';
+import { cleanCfg, cleanHabits, cleanSetup } from '../../src/shared/model/validate.ts';
+import { buildPlan, defaultAnswers } from '../../src/app/lib/setup.ts';
 import {
   cueKindOf,
   cueOf,
@@ -353,7 +354,7 @@ describe('a fourth new pick', () => {
 describe('nothing pre-filled in the starter plan', () => {
   it('no step goal, no steps habit, the steps row off', () => {
     const c = defaultCfg();
-    expect([c.settings.steps, c.habits, c.settings.show.steps]).toEqual([0, [], false]);
+    expect([c.habits, 'steps' in c.settings.show]).toEqual([[], false]);
   });
 });
 
@@ -429,15 +430,18 @@ describe('one Steps', () => {
     });
     const s = stepsHabit(MON);
     expect(s?.k).toBe('h-s');
-    expect(stepsGoal(s, MON)).toBe(4500);
+    expect(stepsGoal(s)).toBe(4500);
   });
-  it('the old steps row counts as Steps too, with the plan’s target', () => {
+  it('only the Steps habit is Steps: the old steps row is gone', () => {
     useDocs({}, (c) => {
-      c.settings.steps = 8000;
-      c.settings.show.steps = true;
       c.habits = [{ k: 'steps', label: 'Daily steps', sub: '' }];
     });
-    expect(stepsGoal(stepsHabit(MON), MON)).toBe(8000);
+    expect(stepsHabit(MON)).toBeUndefined();
+    expect(NUM_SETTINGS as readonly string[]).not.toContain('steps');
+    expect('steps' in defaultCfg().settings).toBe(false);
+    expect('steps' in cleanCfg({ settings: { steps: 9000 } }).settings).toBe(false);
+    expect('steps' in defaultAnswers()).toBe(false);
+    expect(buildPlan(defaultAnswers()).habits).toEqual([]);
   });
   it('none: nothing', () => {
     useDocs({}, (c) => void (c.habits = []));
