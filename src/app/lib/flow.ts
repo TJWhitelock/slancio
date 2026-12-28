@@ -25,7 +25,7 @@ import {
 } from '../../shared/model/splits.ts';
 import { planKeyDays, lengthChoice, inSessionOrder, placeInDays, splitLegs } from '../../shared/model/gymdays.ts';
 import type { Habit, HabitStart, SetupArea } from '../../shared/model/types.ts';
-import { GROUPS, newInMonth, START } from './habitstarts.ts';
+import { GROUPS, START } from './habitstarts.ts';
 import { cleanWork, fromBlocks, workProblem, type WorkHours } from '../../shared/model/work.ts';
 import * as exCh from './changes/exercise.ts';
 import * as A from './actions.ts';
@@ -475,15 +475,14 @@ export const ownHabits = (): Habit[] =>
 export const pickedStarts = (): Set<HabitStart> =>
   new Set(cfg().habits.flatMap((h) => (h.start && !ownHabits().includes(h) ? [h.start] : [])));
 /** Whether a pick now makes four new ones this month (the agreed rules: one note, at the fourth): `starts` and the own
- *  habits kept (`own`, keys) after the pick, a saved one answered "Most days already" not counted. */
+ *  habits kept (`own`, keys) after the pick, a saved one answered "Most days already" not counted. Every habit of the
+ *  plan is on the page (a start or one of the person's own), so these are all the habits there would be. */
 export function fourthAt(starts: ReadonlySet<HabitStart>, own: ReadonlySet<string>): boolean {
   const saved = cfg().habits,
     isNew = (h: Habit | undefined): boolean => !h || h.fresh !== false,
     n =
-      [...starts].filter((s) => isNew(saved.find((h) => h.start === s))).length +
-      saved.filter((h) => own.has(h.k) && isNew(h)).length +
-      // Any added this month that the page doesn't show (none in a first run).
-      newInMonth({ ...cfg(), habits: saved.filter((h) => !h.start && !own.has(h.k) && !ownHabits().includes(h)) });
+      [...starts].filter((s) => isNew(saved.find((h) => h.start === s && !ownHabits().includes(h)))).length +
+      saved.filter((h) => own.has(h.k) && isNew(h)).length;
   return n === 4;
 }
 /** "Which habits?"'s Next: each start picked and not saved yet is added with nothing filled in; a start or own habit
