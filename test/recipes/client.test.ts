@@ -280,6 +280,7 @@ describe('the answer and its words', () => {
     fuel: null,
     carbs: null,
     family: null,
+    freezes: false,
     ...r,
   });
   it('anything it doesn’t expect is dropped', () => {
@@ -301,6 +302,14 @@ describe('the answer and its words', () => {
       ],
     });
     expect(k?.rows.map((r) => r.family)).toEqual(['curry', null]);
+    // Freezes, from the row's keeps.
+    const fz = parseAnswer({
+      rows: [
+        { ...row(), keeps: ['now', 'freezes'] },
+        { ...row({ code: 't-b' }), keeps: 'freezes' },
+      ],
+    });
+    expect(fz?.rows.map((r) => r.freezes)).toEqual([true, false]);
   });
   it('a pre-training row: its band and its carbohydrate for your portion, "35 g carbs" after protein', () => {
     const a = parseAnswer({

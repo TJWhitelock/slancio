@@ -396,8 +396,14 @@ function ListState({ l }: { l: Listed }): ReactNode {
 function RecipeRow(p: { r: ListRow; sw: ListFilters['sw']; prefix: string; name?: string; extra?: string }) {
   const { r } = p,
     kcalOn = caloriesOn(),
-    // The kind line (28 Dec), with a pre-training recipe's band or the moderate line after it.
-    kind = [r.family ? FAMILIES[r.family].name : null, r.fuel ? FUEL[r.fuel].name : null].filter(Boolean).join(' · ');
+    // The kind line (28 Dec): its kind, Freezes, and a pre-training recipe's band.
+    kind = [
+      r.family ? FAMILIES[r.family].name : null,
+      r.freezes ? FILTER_WORDS.freezes : null,
+      r.fuel ? FUEL[r.fuel].name : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
   return (
     <li className="row">
       <button
@@ -715,7 +721,7 @@ export function RecipeSearchPage(): ReactNode {
     }),
     otherRows = other && other.key === otherKey ? other.rows : null,
     box = useRef<HTMLInputElement>(null);
-  // Opened from the magnifier: the box has the focus (ui.ts focusAfter leaves it there).
+  // Opened from the Recipes page's search box: this box has the focus (ui.ts focusAfter leaves it there).
   useEffect(() => {
     if (box.current && !q) {
       box.current.focus();

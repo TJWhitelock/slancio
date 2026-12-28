@@ -328,6 +328,8 @@ export interface ListRow {
   carbs: number | null;
   /** Its dish family, for the row's kind line (null from a Worker that doesn't send it). */
   family: Family | null;
+  /** It freezes: "Freezes" on the kind line. */
+  freezes: boolean;
 }
 export interface SearchAnswer {
   rows: ListRow[];
@@ -384,6 +386,7 @@ function parseRow(v: unknown): ListRow | null {
     fuel: FUEL_KEYS.includes(v.fuel as Fuel) ? (v.fuel as Fuel) : null,
     carbs: FUEL_KEYS.includes(v.fuel as Fuel) ? figure(v.carbs) : null,
     family: FAMILY_KEYS.includes(v.family as Family) ? (v.family as Family) : null,
+    freezes: Array.isArray(v.keeps) && v.keeps.includes('freezes'),
   };
 }
 /** The Worker's answer, checked: rows it can't read are dropped. Null when it isn't a search answer at all. */

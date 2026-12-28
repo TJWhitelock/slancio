@@ -88,6 +88,7 @@ const row = (r: Partial<ListRow>): ListRow => ({
   fuel: null,
   carbs: null,
   family: null,
+  freezes: false,
   ...r,
 });
 const answer = (rs: ListRow[]): SearchAnswer => ({
