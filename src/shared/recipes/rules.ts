@@ -253,6 +253,9 @@ export interface Filters {
   avoid?: string[];
   /** The list's order: best fit (as ranked), quickest, or most protein for your portion. */
   sort?: Sort;
+  /** Only these recipes, by code (the Saved chip, Logged before and Recent, 28 Dec); an empty list is none. Read by the
+   *  Worker per row, never by rowMatches. */
+  codes?: string[];
 }
 export const SORTS = ['fit', 'quick', 'protein'] as const;
 export type Sort = (typeof SORTS)[number];

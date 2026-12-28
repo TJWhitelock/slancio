@@ -973,6 +973,68 @@ describe('search: what it finds', () => {
     for (const bad of [[], ['martian'], ['pasta', 'pasta'], 'pasta', [1]])
       expect((await search({ ...BASIC, filters: { meal: 'dinner', families: bad } })).status, String(bad)).toBe(400);
   });
+  it('each row says its dish family (the list’s kind line, 28 Dec); null for a row with none', async () => {
+    seed(
+      'imp-a',
+      [
+        { e: byCode('t-count-01'), row: { code: 't-kind-1', family: 'pasta' } as Partial<RecipeRow> },
+        { e: byCode('t-salty-01'), row: { code: 't-kind-2', family: undefined } as Partial<RecipeRow> },
+      ],
+      true,
+    );
+    const out = JSON.parse((await search({ ...BASIC, filters: { meal: 'dinner' } })).text) as {
+      rows: { code: string; family: string | null }[];
+    };
+    expect(Object.fromEntries(out.rows.map((r) => [r.code, r.family]))).toEqual({
+      't-kind-1': 'pasta',
+      't-kind-2': null,
+    });
+  });
+  it('codes: only these recipes (Saved, Logged before, Recent: 28 Dec), the kinds counted within them; none listed is none', async () => {
+    const copy = (code: string, from: string, family: string) => ({
+      e: byCode(from),
+      row: { code, family } as Partial<RecipeRow>,
+    });
+    seed(
+      'imp-a',
+      [
+        copy('t-cd-c1', 't-salty-01', 'curry'),
+        copy('t-cd-c2', 't-count-01', 'curry'),
+        copy('t-cd-p1', 't-count-01', 'pasta'),
+        copy('t-cd-s1', 't-packs-01', 'stew'),
+      ],
+      true,
+    );
+    type Got = Out & { families: { family: string; n: number }[] };
+    const ask = async (filters: Record<string, unknown>): Promise<Got> =>
+      JSON.parse((await search({ ...BASIC, filters: { meal: 'dinner', ...filters } })).text) as Got;
+    const two = await ask({ codes: ['t-cd-c1', 't-cd-p1', 't-gone-99'] });
+    expect(two.rows.map((r) => r.code).sort()).toEqual(['t-cd-c1', 't-cd-p1']);
+    expect(two.matched).toBe(2);
+    expect(two.left_out.filters).toBe(2);
+    expect(two.families).toEqual([
+      { family: 'curry', n: 1 },
+      { family: 'pasta', n: 1 },
+    ]);
+    // With a kind picked too: both apply.
+    expect((await ask({ codes: ['t-cd-c1', 't-cd-p1'], families: ['curry'] })).rows.map((r) => r.code)).toEqual([
+      't-cd-c1',
+    ]);
+    // Saved with nothing saved: an empty list, so nothing.
+    const none = await ask({ codes: [] });
+    expect([none.matched, none.rows.length]).toEqual([0, 0]);
+    // Each a code, each once, at most 200.
+    const many = Array.from({ length: 201 }, (_, i) => `t-${i}`);
+    for (const bad of [['t-cd-c1', 't-cd-c1'], ['bad code'], ['x'.repeat(17)], 't-cd-c1', [1], many])
+      expect((await search({ ...BASIC, filters: { meal: 'dinner', codes: bad } })).status, String(bad)).toBe(400);
+    // 200 codes fit within the body limit, with 50 opened codes too.
+    const big = await search({
+      ...BASIC,
+      seen: Array.from({ length: 50 }, (_, i) => `seen-${String(i).padStart(10, '0')}`),
+      filters: { meal: 'dinner', codes: Array.from({ length: 200 }, (_, i) => `code-${String(i).padStart(11, '0')}`) },
+    });
+    expect(big.status).toBe(200);
+  });
   it('proteins: any of the main proteins picked; an import without them (tool 14) is still served, with no protein counts', async () => {
     seed('imp-a', all(), true);
     type F = { rows: { code: string }[]; facets?: { proteins?: Record<string, number> } };
