@@ -105,8 +105,9 @@ test('first run for a new person: About you and the areas, then each tab’s own
   // Page 2: what to plan, none ticked.
   await expect(h1(page, 'What should Slancio plan?')).toBeFocused();
   // The three areas as Welcome names them (Your week is no longer picked here, 23 Dec: Settings switches it on).
-  await expect(page.getByRole('checkbox')).toHaveCount(3);
-  for (const a of ['Exercise', 'Nutrition', 'Study'])
+  // Habits is the fourth (28 Dec).
+  await expect(page.getByRole('checkbox')).toHaveCount(4);
+  for (const a of ['Exercise', 'Nutrition', 'Study', 'Habits'])
     await expect(page.getByRole('checkbox', { name: new RegExp(`^${a}`) })).toHaveAttribute('aria-checked', 'false');
   const create = page.getByRole('button', { name: 'Next', exact: true });
   await expect(create).not.toHaveAttribute('aria-disabled');
@@ -356,26 +357,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(page.getByText('Session length')).toHaveCount(0);
   await next.click();
 
-  // Habits (18 Dec): nothing picked; each pick comes with a suggestion to change, and no time of day. Steps are asked
-  // here; Stretch left set-up. Back goes to the last area.
-  await expect(step).toHaveText('Habits');
-  await expect(page.getByRole('button', { name: 'Back to Your week' })).toBeVisible();
-  const habits = page.getByRole('group', { name: 'Habits' });
-  await expect(habits.getByRole('button')).toHaveText(['Steps', 'Water', 'Read', 'Meditate']);
-  for (const b of await habits.getByRole('button').all()) await expect(b).toHaveAttribute('aria-pressed', 'false');
-  await habits.getByRole('button', { name: 'Steps' }).click();
-  await page
-    .getByRole('radiogroup', { name: 'A usual day for you' })
-    .getByRole('radio', { name: '4,000–6,000' })
-    .click();
-  // A usual day plus 1,000.
-  await expect(page.getByRole('group', { name: 'Steps a day' }).locator('output')).toHaveText('6,000');
-  await page.getByRole('button', { name: 'More, steps a day' }).click();
-  await expect(page.getByRole('group', { name: 'Steps a day' }).locator('output')).toHaveText('6,500');
-  await habits.getByRole('button', { name: 'Read' }).click();
-  await expect(page.getByRole('button', { name: 'How long 10 min', exact: true })).toBeVisible();
-  await expect(page.getByLabel('When will you do it? (optional)')).toHaveCount(0);
-  await page.getByRole('button', { name: 'See my plan' }).click();
+  // No habits pages: Habits was not ticked (28 Dec; e2e/habitsetup.spec.ts walks them).
 
   // Your first week (23 Dec; it was the last look): the coming week from Today's timeline, Monday first, and Change
   // rows that open the areas' pages again.
@@ -674,8 +656,7 @@ test('the flow takes feet and inches, stone and pounds, and study in hours and m
   // Study: hours and minutes on the wheels (18 Dec).
   await addSubject(page, 'Course A', 'Week', 4, 30);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  // Habits, then Your first week's Change rows (23 Dec).
-  await page.getByRole('button', { name: 'Not now', exact: true }).click();
+  // Your first week's Change rows (23 Dec).
   await expect(page.getByRole('button', { name: /^Change study/ })).toContainText('Course A · Weekly · 4 h 30');
   await expect(page.getByRole('button', { name: /^Change workouts/ })).toContainText('Full body, 3 days');
   await page.context().close();

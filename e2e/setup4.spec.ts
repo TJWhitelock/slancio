@@ -103,11 +103,9 @@ test('C15: the last look: the cardio in the summary, new to both with two equal 
         await expect(p.getByRole('group', { name: 'Cardio sessions a week' }).locator('output')).toHaveText('2');
       },
     },
-    until: 'Habits',
+    until: 'Your first week',
   });
-  // Habits, then Your first week (23 Dec; it was the last look).
-  await expect(page.locator('#fl-h')).toHaveText('Habits');
-  await page.getByRole('button', { name: 'Not now', exact: true }).click();
+  // Your first week (23 Dec; it was the last look). No habits pages: Habits was not ticked (28 Dec).
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   await expect(page.getByRole('button', { name: /^Change workouts/ })).toContainText(
     'Full body, 2 days · Cardio: 2 sessions a week',

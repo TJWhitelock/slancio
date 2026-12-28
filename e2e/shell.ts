@@ -533,7 +533,7 @@ async function pageNow(page: Page): Promise<string> {
 }
 /**
  * The set-up flow (first run phase 1, 15 Dec; a page a question, 20 Dec): answers each page by its key with
- * `on[key]`, else its default (DEFAULTS, with `answers`), and moves on, to Go to Today. Habits: Not now. The old form
+ * `on[key]`, else its default (DEFAULTS, with `answers`), and moves on, to Go to Today. Habits: Read. The old form
  * (hooks by area: exercise, nutrition, study, week) still works: each runs on the area's first page.
  */
 export async function setupFlow(
@@ -554,17 +554,14 @@ export async function setupFlow(
     const key = await pageNow(page);
     if (key === o.until) return;
     if (key === 'Your first week') break;
-    // Habits (17 Dec): the step before the last look; none picked here.
-    if (key === 'Habits') {
-      await page.getByRole('button', { name: 'Not now', exact: true }).click();
-      await expect(page.locator('#fl-h')).not.toHaveText(key);
-      continue;
-    }
+    // Habits ticked (28 Dec): Read on "Which habits?", and "Your habits" as it comes.
+    if (key === 'habits-pick')
+      await page.locator('section.flowstep').getByRole('button', { name: 'Read', exact: true }).click();
     const mine = on[key],
       dflt = DEFAULTS[key];
     if (mine) await mine(page);
     else if (dflt) await dflt(page, answers);
-    else throw new Error(`setupFlow: no answer for the page "${key}"`);
+    else if (!key.startsWith('habits-')) throw new Error(`setupFlow: no answer for the page "${key}"`);
     // Next on every page (23 Dec): nothing moves on by itself, but an answer helper (pickOption, pickSplit) presses
     // Next as a person does; otherwise it is pressed here.
     const here = page.locator(`section.flowstep[data-page="${key}"]`);

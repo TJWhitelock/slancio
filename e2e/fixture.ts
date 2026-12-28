@@ -33,6 +33,11 @@ export function fixturePlan(week?: Date, tweak?: (c: ReturnType<typeof defaultCf
   cfg.settings.className = MARK.className;
   // Like the plans made before body measurements became a choice: they keep them on.
   cfg.settings.track.body = true;
+  // A step goal and its row, as the starter plan had them before nothing was filled in (28 Dec): the tests that tick a
+  // habit or count the day's rows use it.
+  cfg.settings.steps = 8000;
+  cfg.settings.show.steps = true;
+  cfg.habits = [{ k: 'steps', label: 'Daily steps', sub: 'Check your phone at the end of the day' }];
   for (const [d, blocks] of Object.entries(cfg.schedule))
     blocks.splice(1, 0, { id: `fx${d}`, s: '12:00', e: '12:30', label: MARK.block, kind: 'routine' });
   tweak?.(cfg);
@@ -86,6 +91,10 @@ export function fixtureLogs(today: string, food: 'meals' | 'mfp' = 'meals'): str
   c.settings.exam = day(60);
   c.settings.track.body = true;
   c.settings.track.food = food;
+  // The step goal and its row, as the starter plan had them (fixturePlan).
+  c.settings.steps = 8000;
+  c.settings.show.steps = true;
+  c.habits = [{ k: 'steps', label: 'Daily steps', sub: 'Check your phone at the end of the day' }];
   const months: Record<string, { t: number; data: Record<string, unknown> }> = {};
   const rot = ['lowerA', 'upper', 'lowerB'] as const;
   let g = 0;
