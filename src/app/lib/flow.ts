@@ -479,7 +479,7 @@ export const pickedStarts = (): Set<HabitStart> =>
  *  plan is on the page (a start or one of the person's own), so these are all the habits there would be. */
 export function fourthAt(starts: ReadonlySet<HabitStart>, own: ReadonlySet<string>): boolean {
   const saved = cfg().habits,
-    isNew = (h: Habit | undefined): boolean => !h || h.fresh !== false,
+    isNew = (h: Habit | undefined): boolean => h?.fresh !== false,
     n =
       [...starts].filter((s) => isNew(saved.find((h) => h.start === s && !ownHabits().includes(h)))).length +
       saved.filter((h) => own.has(h.k) && isNew(h)).length;
