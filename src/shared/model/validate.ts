@@ -273,7 +273,7 @@ export function cleanWhen(v: unknown): HabitWhen | undefined {
   const t = w.times;
   return typeof t === 'number' && Number.isInteger(t) && t >= 1 && t <= 7 ? { times: t } : undefined;
 }
-/** The habits: up to the silent ceiling, never one of the built-in daily items' keys, each key once (the first valid one
+/** The habits: up to the habits' ceiling, never one of the built-in daily items' keys, each key once (the first valid one
  *  wins). */
 export function cleanHabits(v: unknown): Habit[] {
   return asList(v, MAX_HABITS)

@@ -1,7 +1,7 @@
-// No habit limit (owner, 28 Dec: "ideally we don't need a cap"). A person can add as many habits as they like, and
-// every part that keeps or sends them keeps them all: the plan, Settings, set-up's picks, a day's ticks and counts, the
-// Show on Today switches, a frozen day's names and the habit reminders. Only a silent ceiling against junk is left
-// (MAX_HABITS, far above any real use), and nothing ever names it. Made-up people only.
+// No 12-habit limit (owner, 28 Dec: "ideally we don't need a cap"). A person can add habits up to the ceiling
+// (MAX_HABITS, far above real use), and every part that keeps or sends them keeps them all: the plan, Settings,
+// set-up's picks, a day's ticks and counts, the Show on Today switches, a frozen day's names and the habit reminders.
+// At the ceiling the next is refused with one line, never kept and then lost. Made-up people only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { addHabit } from '../../src/app/lib/changes/plan.ts';
@@ -24,7 +24,7 @@ describe('no habit limit', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('the silent ceiling is far above any real use', () => {
+  it('the ceiling is far above any real use', () => {
     expect(MAX_HABITS).toBeGreaterThanOrEqual(50);
   });
   it('adds a 13th, 20th and 30th habit like the first', () => {
@@ -33,6 +33,20 @@ describe('no habit limit', () => {
     for (let i = 0; i < 30; i++)
       expect(addHabit({ label: `Habit ${i + 1}`, sub: '', t: 'tick', goal: null })).toEqual({ ok: true });
     expect(cfg().habits).toHaveLength(30);
+  });
+  it('at the ceiling (re-review, 28 Dec): the next is refused with one line, never kept and then lost', () => {
+    useDocs();
+    cfg().habits = [];
+    for (let i = 0; i < MAX_HABITS; i++)
+      expect(addHabit({ label: `Habit ${i + 1}`, sub: '', t: 'tick', goal: null }).ok).toBe(true);
+    const before = JSON.stringify(cfg().habits);
+    expect(addHabit({ label: 'One more', sub: '', t: 'tick', goal: null })).toEqual({
+      ok: false,
+      problem: '50 habits is the most there’s room for.',
+    });
+    expect(JSON.stringify(cfg().habits)).toBe(before);
+    // As on a reload or a sync: the plan's cleaner keeps every one.
+    expect(cleanCfg(cfg()).habits.map((h) => h.label)).toEqual(cfg().habits.map((h) => h.label));
   });
   it('the plan keeps them all when cleaned (as on every load and sync), and only junk past the ceiling goes', () => {
     expect(cleanHabits(many(30))).toHaveLength(30);

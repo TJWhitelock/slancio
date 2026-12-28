@@ -31,6 +31,7 @@ import * as exCh from './changes/exercise.ts';
 import * as A from './actions.ts';
 import { areaOn, liftsNow as liftsOn, needsSetup, setupOf, timesMode } from './areas.ts';
 import * as plan from './changes/plan.ts';
+import { MAX_HABITS } from '../../shared/limits.ts';
 import { chooseSplit, exerciseOf, legsDays } from '../../shared/model/exerciseplan.ts';
 import { answersNow, setUpDiet, setUpExercise, setUpPlanner, setUpSubjects, usualTimes } from './changes/setup.ts';
 import { commit } from './changes/dated.ts';
@@ -488,7 +489,7 @@ export function fourthAt(starts: ReadonlySet<HabitStart>, own: ReadonlySet<strin
   return n === 4;
 }
 /** "Which habits?"'s Next: each start picked and not saved yet is added with nothing filled in; a start or own habit
- *  taken off is removed. Then "Your habits". Nothing picked: Habits goes off. */
+ *  taken off is removed. Checked whole first. Then "Your habits". Nothing picked: Habits goes off. */
 export function savePicks(starts: ReadonlySet<HabitStart>, own: ReadonlySet<string>): string | null {
   const c = cfg(),
     mine = ownHabits(),
@@ -505,6 +506,7 @@ export function savePicks(starts: ReadonlySet<HabitStart>, own: ReadonlySet<stri
     emit();
     return null;
   }
+  if (kept.length + adds.length > MAX_HABITS) return plan.HABITS_FULL;
   for (const h of c.habits) if (!kept.includes(h)) plan.removeHabit(h.k);
   // In the groups' order.
   for (const s of GROUPS.flatMap((g) => g.starts).filter((x) => adds.includes(x))) {

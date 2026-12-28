@@ -34,7 +34,7 @@ describe('a plan change across a history compaction', () => {
     expect(cfg()).toBe(held);
     expect(overBudget(cfg())).toBe(false);
   });
-  it('a rename a day for 250 days, and an add a day for 40: every one kept', () => {
+  it('a rename a day for 250 days, and an add a day for 38 (up to the ceiling): every one kept', () => {
     vi.useFakeTimers();
     at(MON);
     useDocs({}, (c) => {
@@ -48,13 +48,13 @@ describe('a plan change across a history compaction', () => {
       at(d);
       expect(editHabit(k, { label, sub: 'z'.repeat(150), t: 'tick', goal: null })).toEqual({ ok: true });
       if (cfg().habits.find((h) => h.k === k)?.label !== label) lost.push(`rename ${d}`);
-      if (i >= 210) {
+      if (i >= 212) {
         const n = cfg().habits.length;
         expect(addHabit({ label: `New on ${d}`, sub: 'n'.repeat(150), t: 'tick', goal: null })).toEqual({ ok: true });
         if (cfg().habits.length !== n + 1) lost.push(`add ${d}`);
       }
     }
     expect(lost).toEqual([]);
-    expect(cfg().habits).toHaveLength(52);
+    expect(cfg().habits).toHaveLength(50);
   });
 });

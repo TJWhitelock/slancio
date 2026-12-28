@@ -257,8 +257,24 @@ describe('Settings › Habits', () => {
     expect(h).not.toContain('set-steps');
     expect(t).not.toMatch(/Steps,? Off/);
   });
+  it('at the ceiling (re-review, 28 Dec): one line in place of + Add a habit, and only then', () => {
+    for (const n of [49, 50]) {
+      docs({}, (c) => {
+        c.settings.start = addD(MON, -14);
+        c.habits = Array.from({ length: n }, (_, i) => ({ k: `h${i}`, label: `Habit ${i + 1}`, sub: '' }));
+      });
+      const t = text(renderToStaticMarkup(el('views/settings/look.tsx', 'Look', {})));
+      if (n === 49) {
+        expect(t).toContain('+ Add a habit');
+        expect(t).not.toContain('the most there');
+      } else {
+        expect(t).not.toContain('+ Add a habit');
+        expect(t).toContain('50 habits is the most there’s room for.');
+      }
+    }
+  });
   it('no limit (owner, 28 Dec): + Add a habit with 12 habits, and with 30, never hidden', () => {
-    for (const n of [12, 30]) {
+    for (const n of [12, 30, 49]) {
       docs({}, (c) => {
         c.settings.start = addD(MON, -14);
         c.habits = Array.from({ length: n }, (_, i) => ({ k: `h${i}`, label: `Habit ${i + 1}`, sub: '' }));

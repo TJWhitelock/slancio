@@ -313,6 +313,22 @@ describe('the set-up flow’s habits pages', () => {
     expect(F.savePicks(new Set(['read']), new Set())).toBeNull();
     expect(cfg().habits.map((h) => h.label)).toEqual(['Read']);
   });
+  it('at the ceiling (re-review, 28 Dec): picks that make more than 50 are refused, and nothing is saved', async () => {
+    await first({ ...NONE, habits: true });
+    const all = new Set(GROUPS.flatMap((g) => g.starts));
+    for (let i = 0; i < 51 - all.size; i++)
+      A.saveHabit(null, { label: `Own ${i + 1}`, sub: '', t: 'tick', goal: null });
+    const own = new Set(cfg().habits.map((h) => h.k)),
+      before = JSON.stringify(cfg().habits);
+    expect(all.size + own.size).toBe(51);
+    expect(F.savePicks(all, own)).toBe('50 habits is the most there’s room for.');
+    expect(JSON.stringify(cfg().habits)).toBe(before);
+    // One fewer own habit: all saved, and all kept by the plan's cleaner (as on a reload or a sync).
+    const fewer = new Set([...own].slice(1));
+    expect(F.savePicks(all, fewer)).toBeNull();
+    expect(cfg().habits).toHaveLength(50);
+    expect(cleanCfg(cfg()).habits).toHaveLength(50);
+  });
   it('no limit (owner, 28 Dec): every start picked, with own habits too, is saved', async () => {
     await first({ ...NONE, habits: true });
     for (let i = 0; i < 6; i++) A.saveHabit(null, { label: `Own ${i + 1}`, sub: '', t: 'tick', goal: null });
