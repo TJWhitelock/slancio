@@ -1,33 +1,34 @@
 // First run phase 1 (15 Dec): the set-up flow after About you, one area per screen (lib/flow.ts), then the last look.
 // Every question starts unanswered; Next says what is missing. No Later, no toasts inside the flow.
-import { ChangeRow, dietLabel, Grp, NAME, PLAN_BY, Seg } from './parts.tsx';
-import { ExerciseStep } from './ExerciseStep.tsx';
+import { ChangeRow, dietLabel, NAME, PLAN_BY } from './parts.tsx';
 import { DietStep } from './DietStep.tsx';
 import { StudyStep } from './StudyStep.tsx';
 import { WeekStep } from './WeekStep.tsx';
-import { QuickFood, QuickTargets, QuickTraining, QuickWeek, Stepper } from './QuickSteps.tsx';
+import { QuickFood, QuickTargets, QuickTraining } from './QuickSteps.tsx';
+import { CardioStep, ExPlan, LiftWeek, SetSessions, WeekPreview } from './YourWeek.tsx';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { SetupArea } from '../../../shared/model/types.ts';
-import { addD, DN, dow, today } from '../../../shared/model/dates.ts';
+import { addD, DN, dow } from '../../../shared/model/dates.ts';
 import { cfg } from '../../lib/docs.ts';
 import * as F from '../../lib/flow.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { targetText } from '../../lib/studyview.ts';
-import { DurationField, usePageSheet } from '../../components/pickers.tsx';
+import { usePageSheet } from '../../components/pickers.tsx';
 import { OptionList } from '../../components/ui.tsx';
 import { timesMode } from '../../lib/areas.ts';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
-import { ageFrom } from '../../lib/born.ts';
 import { kcalInUse } from '../../lib/kcalfloor.ts';
 import { PageFrame } from './Page.tsx';
+import { HabitsStep } from './HabitsSetup.tsx';
 import { ctxNow, type Gap, pageGaps, pagesOf, qOf } from '../../lib/pages.ts';
 import { lookMonday, weekRows } from '../../lib/lastlook.ts';
 
-/** The slim first run's own pages (QuickSteps.tsx). */
-const QUICK = new Set(['ex-training', 'ex-week', 'food-what', 'food-targets']);
+/** The slim first run's Nutrition pages (QuickSteps.tsx). */
+const QUICK = new Set(['food-what', 'food-targets']);
 /** One page of an area (lib/pages.ts): its question, what is missing, Next (none on a one-question page not answered
- *  yet: a tap moves on), and "Don't plan {area}" on its first page. */
-function AreaStep({ area }: { area: SetupArea }): ReactNode {
+ *  yet: a tap moves on), and "Don't plan {area}" on its first page. `tab`: Exercise switched on later, set up in place
+ *  on its tab with the same pages (Your week, D9): no area before it and no "Don't plan". */
+export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean }): ReactNode {
   const [d, setD] = useState(() => F.draftOf(area)),
     [said, setSaid] = useState<Gap | null>(null),
     [tries, setTries] = useState(0),
@@ -52,10 +53,7 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
       setTries((n) => n + 1);
       setSaid(g);
       if (g) setTriedOn(key);
-    },
-    // Next on every page (owner, 23 Dec): a tap on an answer never moves on by itself (F.advanceFrom stays for the
-    // pages' own tests).
-    advance = (_n: typeof d): void => {};
+    };
   useEffect(() => F.pinPage(area, key), [area, key]);
   return (
     <PageFrame
@@ -63,7 +61,7 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
       page={key}
       q={page ? qOf(page, d, x) : undefined}
       back={
-        !to
+        !to || (tab && to.k === 'area')
           ? null
           : to.k === 'page'
             ? { label: 'Back', go: () => F.goPage(area, to.key) }
@@ -75,7 +73,7 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
       said={said}
       tries={tries}
       tried={triedOn === key}
-      next={() => tap(F.nextFrom(area, d))}
+      next={() => tap(tab ? F.tabNext(area, d) : F.nextFrom(area, d))}
       nextLabel={at === ps.length - 1 && F.fineFrom() ? 'Save' : page?.next}
       saveAndSee={F.fromLast(area) && at < ps.length - 1 ? () => tap(F.saveAndSee(area, d)) : undefined}
       saveLabel={F.fineFrom() ? 'Save' : undefined}
@@ -97,26 +95,22 @@ function AreaStep({ area }: { area: SetupArea }): ReactNode {
               Replace
             </button>
           </div>
-        ) : F.canDrop() && at === 0 && !F.fineFrom() ? (
+        ) : !tab && F.canDrop() && at === 0 && !F.fineFrom() ? (
           <button type="button" className="btn text sm self-center" onClick={() => F.dropArea(area)}>
             {/* Fable's review S10 (mockup 1, "Gym or cardio"): it says the area can come back. */}
             Don’t plan {NAME[area]}. You can add it later in Settings.
           </button>
-        ) : key === 'cardio-week' ? (
-          // Your week (Fable's review section 5, page 6): back to Cardio's first page, the answers kept.
-          <button type="button" className="btn text sm self-center" onClick={() => F.goPage(area, 'cardio-acts')}>
-            Change my answers
-          </button>
         ) : null
       }
     >
+      {key === 'ex-plan' ? <ExPlan d={d as F.ExDraft} set={set as never} /> : null}
       {key === 'ex-training' ? <QuickTraining d={d as F.ExDraft} set={set as never} /> : null}
-      {key === 'ex-week' ? <QuickWeek d={d as F.ExDraft} set={set as never} /> : null}
+      {key === 'ex-lift-week' ? <LiftWeek d={d as F.ExDraft} set={set as never} /> : null}
+      {key === 'ex-cardio' ? <CardioStep d={d as F.ExDraft} set={set as never} /> : null}
+      {key === 'ex-sets' ? <SetSessions d={d as F.ExDraft} set={set as never} /> : null}
+      {key === 'ex-preview' ? <WeekPreview d={d as F.ExDraft} set={set as never} /> : null}
       {key === 'food-what' ? <QuickFood d={d as F.DietDraft} set={set as never} /> : null}
       {key === 'food-targets' ? <QuickTargets d={d as F.DietDraft} set={set as never} /> : null}
-      {area === 'exercise' && !QUICK.has(key) ? (
-        <ExerciseStep key={key} page={key} d={d as F.ExDraft} set={set as never} advance={advance as never} />
-      ) : null}
       {area === 'diet' && !QUICK.has(key) ? (
         <DietStep key={key} page={key} d={d as F.DietDraft} set={set as never} />
       ) : null}
@@ -189,7 +183,7 @@ function LastLook(): ReactNode {
     // Where the times are changed: the gym's days and time or the set sessions, and Study; both: which, in a sheet.
     targets = F.timesTargets(),
     openTimes = (a: 'exercise' | 'study'): void =>
-      a === 'exercise' ? F.openArea('exercise', lifts ? 'gym-days' : 'cardio-set') : F.openArea('study'),
+      a === 'exercise' ? F.openArea('exercise', lifts ? 'ex-lift-week' : 'ex-sets') : F.openArea('study'),
     timesAt = (): void => {
       const [one, two] = targets;
       if (two) openSheet({ k: 'pick', id: timesId });
@@ -247,7 +241,7 @@ function LastLook(): ReactNode {
       </ul>
       <div className="list group">
         {areas.includes('exercise') ? (
-          <ChangeRow what="Workouts" line={summary('exercise')} open={() => F.openArea('exercise', 'gym-split')} />
+          <ChangeRow what="Workouts" line={summary('exercise')} open={() => F.openArea('exercise', 'ex-preview')} />
         ) : null}
         {/* Days and times: whenever something can be timed, with Add before any time is set. */}
         {byTimes && targets.length ? (
@@ -305,128 +299,6 @@ function LastLook(): ReactNode {
       ) : null}
       <button type="button" className="btn" onClick={F.finishFlow}>
         Start
-      </button>
-    </section>
-  );
-}
-
-/**
- * Habits (owner, 17 Dec; reworked 18 Dec), for everyone, before the last look: nothing picked, "One to three is a good
- * start". A pick shows its suggestion, ready to change: Steps from a usual day (plus 1,000, never above the ceilings),
- * Water from sex (6 or 8 glasses), Read and Meditate as minutes on the wheels. No time of day.
- */
-function HabitsStep(): ReactNode {
-  const last = F.flowAreas().at(-1),
-    offered = F.habitsOffered(),
-    age = cfg().settings.born ? ageFrom(cfg().settings.born ?? '', today()) : null,
-    [picks, setPicks] = useState<F.HabitPick[]>([]),
-    [err, setErr] = useState<string | null>(null),
-    put = (p: F.HabitPick): void => {
-      setErr(null);
-      setPicks((all) => all.map((x) => (x.name === p.name ? p : x)));
-    };
-  return (
-    <section className="about flowstep" aria-labelledby="fl-h">
-      <div className="flowtop">
-        {/* Back to the last area (owner, 18 Dec: every step after the first can go back). */}
-        {last ? (
-          <button
-            type="button"
-            className="iconbtn"
-            aria-label={`Back to ${NAME[last]}`}
-            onClick={() => F.openArea(last, 'last')}
-          >
-            <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M15 5l-7 7 7 7" />
-            </svg>
-          </button>
-        ) : null}
-        <h1 id="fl-h" tabIndex={-1}>
-          Habits
-        </h1>
-      </div>
-      <p className="m0">
-        Anything you’d like to do most days? One to three is a good start. You can add more any time.
-      </p>
-      <div className="chips" role="group" aria-label="Habits">
-        {offered.map((h) => {
-          const on = picks.some((p) => p.name === h);
-          return (
-            <button
-              key={h}
-              type="button"
-              className={`chip${on ? ' on' : ''}`}
-              aria-pressed={on}
-              onClick={() => {
-                setErr(null);
-                setPicks((all) => (on ? all.filter((p) => p.name !== h) : [...all, F.habitPick(h)]));
-              }}
-            >
-              {on ? <span aria-hidden="true">✓ </span> : null}
-              {h}
-            </button>
-          );
-        })}
-      </div>
-      {picks.map((p) => (
-        <Grp key={p.name} title={p.name}>
-          {p.name === 'Steps' ? (
-            <>
-              <Seg
-                label="A usual day for you"
-                wrap
-                items={F.USUAL_STEPS.map((x) => ({ v: x.v, l: x.l }))}
-                value={p.usual ?? null}
-                onPick={(v: number) => put({ ...p, usual: v, amount: F.stepSuggestion(v, age) })}
-              />
-              {p.usual ? (
-                <Stepper
-                  label="Steps a day"
-                  value={p.amount}
-                  step={500}
-                  min={500}
-                  max={30000}
-                  onChange={(n) => put({ ...p, amount: n })}
-                />
-              ) : (
-                <small className="fhelp">Your phone’s health app shows a usual day.</small>
-              )}
-            </>
-          ) : p.name === 'Water' ? (
-            <Stepper
-              label="Glasses a day"
-              value={p.amount}
-              step={1}
-              min={1}
-              max={20}
-              onChange={(n) => put({ ...p, amount: n })}
-            />
-          ) : (
-            <DurationField
-              label="How long"
-              mins={p.amount}
-              maxH={3}
-              start={p.amount}
-              onChange={(m) => put({ ...p, amount: m })}
-            />
-          )}
-          {p.name === 'Water' ? <small className="fhelp">Tea, coffee and milk count.</small> : null}
-        </Grp>
-      ))}
-      {err ? (
-        <p className="err" role="alert">
-          {err}
-        </p>
-      ) : null}
-      <button
-        type="button"
-        className="btn"
-        onClick={() => (picks.length ? setErr(F.saveHabits(picks)) : setErr('Pick a habit, or Not now'))}
-      >
-        See my plan
-      </button>
-      <button type="button" className="btn text self-center" onClick={F.skipHabits}>
-        Not now
       </button>
     </section>
   );

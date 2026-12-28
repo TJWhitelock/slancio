@@ -17,7 +17,12 @@ import { loadIdeaPrefs } from '../../lib/mealweek.ts';
 import { loadRecipeStatus, recipeStatus, tagsLive } from '../../lib/recipestatus.ts';
 import { cfg } from '../../lib/docs.ts';
 import { hasGymPlan, needsSetup } from '../../lib/areas.ts';
-import { fineTune } from '../../lib/flow.ts';
+import { editExercise, type ExPage, fineTune } from '../../lib/flow.ts';
+import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
+import { cleanAnswers } from '../../../shared/model/trainer.ts';
+import { DN } from '../../../shared/model/dates.ts';
+import { sessionName } from '../../../shared/model/cardio.ts';
+import { AIMS, LEVELS } from '../setup/ExerciseParts.tsx';
 import { go, openSheet, PAGES } from '../../lib/ui.ts';
 import { RadioGrid, RowBtn } from '../../components/ui.tsx';
 import * as A from '../../lib/actions.ts';
@@ -42,11 +47,102 @@ function Go({ k, value, title }: { k: string; value?: string; title?: string }):
   );
 }
 
-/** Fine-tune (owner, 23 Dec: "plan first, fine-tune later"): the area's set-up again, a question a page, from what
- *  is saved. Once the area is set up. */
-function FineTune({ area }: { area: 'exercise' | 'diet' }): ReactNode {
+/** Fine-tune (owner, 23 Dec: "plan first, fine-tune later"): Nutrition's set-up again, a question a page, from what
+ *  is saved. Once the area is set up. (Exercise has its own rows: ExerciseRows.) */
+function FineTune({ area }: { area: 'diet' }): ReactNode {
   if (needsSetup(area)) return null;
   return <RowBtn title="Fine-tune set-up" chevron opener={`fine-${area}`} onClick={() => fineTune(area)} />;
+}
+
+const WEEK = [1, 2, 3, 4, 5, 6, 0];
+const daysText = (ds: readonly number[]): string =>
+  WEEK.filter((d) => ds.includes(d))
+    .map((d) => DN[d])
+    .join(', ');
+const ACT_NAME: Record<string, string> = { run: 'Run', cycle: 'Cycle', swim: 'Swim', row: 'Row' };
+/**
+ * Settings › Exercise (Your week, 27 Dec, D8): one row for each of set-up's pages, each opening that same page from
+ * what is saved, with Save: what you plan, Your training and Your training week (with Weight training), Cardio (with
+ * it), Set sessions and Your week. Once Exercise is set up.
+ */
+function ExerciseRows(): ReactNode {
+  if (needsSetup('exercise')) return null;
+  const c = cfg(),
+    s = c.settings,
+    ex = exerciseOf(c).plan,
+    cardio = ex?.cardio,
+    tr = c.trainer ? cleanAnswers(c.trainer) : null,
+    lifts = s.lifts > 0,
+    sports = !!cardio && !cardio.own,
+    classes = !!cardio?.fixed.some((x) => x.act === 'class'),
+    sets = [
+      ...(cardio?.fixed ?? []).filter((x) => !x.any).map((x) => `${sessionName(x)} ${DN[x.day]}`),
+      ...(cardio?.extra ?? []).filter((x) => x.act === 'other').map((x) => `${x.name || 'Other'} ${daysText(x.days)}`),
+    ],
+    row = (k: ExPage, title: string, value: string) => (
+      <RowBtn
+        key={k}
+        title={title}
+        meta={value || undefined}
+        chevron
+        opener={`ex-${k}`}
+        onClick={() => editExercise(k)}
+      />
+    );
+  return (
+    <>
+      {row(
+        'ex-plan',
+        'What you plan',
+        [lifts ? 'Weight training' : '', sports || classes ? 'Cardio' : ''].filter(Boolean).join(', '),
+      )}
+      {lifts
+        ? row(
+            'ex-training',
+            'Your training',
+            [
+              (tr?.place ?? 'gym') === 'home' ? 'Home' : 'Gym',
+              LEVELS.find((x) => x.v === tr?.level)?.l ?? '',
+              AIMS.find((x) => x.v === tr?.aim)?.l ?? '',
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          )
+        : null}
+      {lifts
+        ? row(
+            'ex-lift-week',
+            'Your training week',
+            [
+              daysText(ex?.split?.weekdays ?? []),
+              `${s.lifts} a week`,
+              ex?.split?.length ? `${ex.split.length} min` : '',
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          )
+        : null}
+      {sports && cardio
+        ? row(
+            'ex-cardio',
+            'Cardio',
+            [
+              cardio.acts
+                .map((a) => ACT_NAME[a] ?? '')
+                .filter(Boolean)
+                .join(', '),
+              `${Math.max(1, cardio.perWeek - cardio.fixed.length)} a week`,
+              `${cardio.easyMins} min`,
+              cardio.longDay != null ? `longer one ${DN[cardio.longDay]}` : '',
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          )
+        : null}
+      {row('ex-sets', 'Set sessions', sets.join(', ') || 'None')}
+      {row('ex-preview', 'Your week', '')}
+    </>
+  );
 }
 
 /** Activity minutes' weekly target (16 Dec: a weekly card on Exercise; 0 leaves them out). */
@@ -66,9 +162,11 @@ export function ExerciseSettings(): ReactNode {
     <>
       <NavBar title="Exercise" />
       <Group id="ex-set">
+        <ExerciseRows />
+      </Group>
+      <Group id="ex-more">
         <Go k="programme" value={programmeValue()} />
         <Go k="cardio" value={cardioValue()} />
-        <FineTune area="exercise" />
       </Group>
       {/* Workout extras (23 Dec, audit item 12): the optional effort tap, off until switched on. */}
       {s.track.train ? (

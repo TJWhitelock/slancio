@@ -413,16 +413,15 @@ describe('the check, for both sports', () => {
         { aim: 'run', sport: 'other' },
       ];
     const out: Record<string, string> = {};
+    // Your week (27 Dec, D7) fits a length on purpose (its own tests, splits.test.ts): built with none here, and
+    // checked equal to the builder before that change when the table was written again.
     for (const w of who)
       for (const id of SPLIT_KEYS) {
         const all: unknown[] = [];
         for (const pl of places)
           for (const level of LEVELS)
             for (const older of [false, true])
-              for (const length of [undefined, 30, 45, 60])
-                all.push(
-                  buildSplit(id, { ...w, ...pl, level, ...(older ? { older } : {}), ...(length ? { length } : {}) }),
-                );
+              all.push(buildSplit(id, { ...w, ...pl, level, ...(older ? { older } : {}) }));
         out[`${w.aim}${w.sport ? `/${w.sport}` : ''} ${id}`] = createHash('sha256')
           .update(JSON.stringify(all))
           .digest('hex')

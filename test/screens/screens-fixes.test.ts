@@ -249,13 +249,11 @@ describe('B6: cardio sessions a week below the fixed sessions', () => {
     setUi({ settings: true, morePage: 'cardio' });
     expect(text(html('More'))).not.toContain('Changes apply from today');
   });
-  it('Settings › Cardio and classes offers no fewer than the fixed sessions, and says why', () => {
+  it('Settings › Cardio and classes asks no sessions a week: that is set-up’s Cardio page (Your week, 27 Dec)', () => {
     withCardio();
     setUi({ settings: true, morePage: 'cardio' });
     const h = html('More');
-    expect(text(h)).toContain('You have 2 fixed sessions');
-    // "1" can't be picked; "2" and "None" (no cardio plan) can.
-    expect(h).toMatch(/<button[^>]*aria-disabled="true"[^>]*>1<\/button>/);
-    expect(h).not.toMatch(/<button[^>]*aria-disabled="true"[^>]*>(2|None)<\/button>/);
+    expect(text(h)).not.toContain('Sessions a week');
+    expect(text(h)).toContain('Cardio plan');
   });
 });

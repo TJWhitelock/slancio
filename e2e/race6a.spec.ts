@@ -122,7 +122,7 @@ test('Train for something: Gym days during this plan, nothing picked, then 2 day
     .getByRole('radiogroup', { name: 'How long you’ve been running' })
     .getByRole('radio', { name: '6 months or more' })
     .tap();
-  const days = s.getByRole('group', { name: 'Days you can run' });
+  const days = s.getByRole('group', { name: 'Days you could run' });
   for (const d of ['Tue', 'Thu', 'Sat']) await days.getByRole('button', { name: d }).tap();
   await s.getByRole('radiogroup', { name: 'Long run on' }).getByRole('radio', { name: 'Sat' }).tap();
   // Gym days during this plan: the runs, four rows, nothing picked, each with its days and a line.
@@ -522,44 +522,31 @@ test('at 320px in dark with large text: the gym days, the clash card and the lig
   await page.context().close();
 });
 
-test('set-up’s Your week: the hard session goes to the ride; a new runner’s run left out is said on its day', async ({
-  browser,
-  baseURL,
-}) => {
+test('set-up’s Your week: a new runner’s run left out is said in one line', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  await ctx.addCookies([{ name: 'testuser', value: 'racesetupweek@example.com', url: baseURL }]);
-  const page = await ctx.newPage();
-  await page.goto('/');
-  await firstRun(page, { first: 'Sam', areas: ['Exercise', 'Your week'], flow: 'stay' });
-  // Run and ride, some running, four a week: the long run, and the hard session on the ride.
-  await toPage(page, 'cardio-week', {
-    'ex-what': ['Cardio'],
-    'cardio-acts': ['Run', 'Cycle'],
-    'cardio-run-for': '3–12 months',
-    'cardio-per': '4',
-  });
-  const week = page.locator('section.flowstep[data-page="cardio-week"]');
-  await expect(week).toContainText('The hard session goes to the ride.');
-  await expect(week).not.toContainText('The long session is a run');
-  await settle(page);
-  await page.screenshot({ path: `${SHOTS}/14-setup-hard-ride.png`, fullPage: true });
-  await ctx.close();
-  // Running only, new to it, four a week: four runs can't all have a day between.
+  // Running only, about 10 minutes, three a week on Monday to Wednesday: the runs can't all have a day between.
   const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await ctx2.addCookies([{ name: 'testuser', value: 'racesetupnew@example.com', url: baseURL }]);
   const p2 = await ctx2.newPage();
   await p2.goto('/');
   await firstRun(p2, { first: 'Sam', areas: ['Exercise', 'Your week'], flow: 'stay' });
-  await toPage(p2, 'cardio-week', {
-    'ex-what': ['Cardio'],
-    'cardio-acts': ['Run'],
-    'cardio-run-for': 'Under 3 months',
-    'cardio-per': '4',
-  });
-  const w2 = p2.locator('section.flowstep[data-page="cardio-week"]');
-  await expect(w2).toContainText(/No run suggested on \w+day: it would sit next to \w+day’s run\./);
-  await expect(w2).not.toContainText('The hard session goes to');
+  await toPage(p2, 'ex-cardio', { 'ex-plan': ['Cardio'] });
+  const days = p2.getByRole('group', { name: 'Days you could train', exact: true });
+  for (const d of ['Monday', 'Tuesday', 'Wednesday'])
+    await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();
+  await p2.getByRole('group', { name: 'Cardio you like', exact: true }).getByRole('button', { name: 'Run' }).click();
+  await p2
+    .getByRole('group', { name: 'How long can you run without stopping, at a pace where you could chat?' })
+    .getByRole('button', { name: 'About 10 minutes' })
+    .click();
+  await p2.getByRole('button', { name: 'More, cardio sessions a week' }).click();
+  await expect(p2.getByRole('group', { name: 'Cardio sessions a week' }).locator('output')).toHaveText('3');
+  for (const k of ['ex-cardio', 'ex-sets']) {
+    await p2.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();
+    await expect(p2.locator(`section.flowstep[data-page="${k}"]`)).toHaveCount(0);
+  }
+  const w2 = p2.locator('section.flowstep[data-page="ex-preview"]');
+  await expect(w2).toContainText('One run left out: runs on days in a row.');
   await settle(p2);
   await p2.screenshot({ path: `${SHOTS}/15-setup-day-between.png`, fullPage: true });
   await ctx2.close();

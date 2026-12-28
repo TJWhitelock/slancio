@@ -116,7 +116,7 @@ test('Train for something: one grouped What for list, then a 100 km ride with a 
   const mon = wkStart(iso(at));
   await pickDate(page, 'The date', addD(mon, 7 * 11 + 6));
   await s.getByLabel('Your longest ride in the last 30 days, in minutes').fill('75');
-  const days = s.getByRole('group', { name: 'Days you can ride' });
+  const days = s.getByRole('group', { name: 'Days you could ride' });
   for (const d of ['Tue', 'Thu', 'Sun']) await days.getByRole('button', { name: d }).tap();
   await s.getByRole('radiogroup', { name: 'Long ride on' }).getByRole('radio', { name: 'Sun' }).tap();
   const yours = s.getByRole('region', { name: 'Your plan' });
@@ -154,7 +154,7 @@ test('a new marathon plan aims for a 210-minute long run; a marathon plan has no
     .getByRole('radiogroup', { name: 'How long you’ve been running' })
     .getByRole('radio', { name: '6 months or more' })
     .tap();
-  const days = s.getByRole('group', { name: 'Days you can run' });
+  const days = s.getByRole('group', { name: 'Days you could run' });
   for (const d of ['Tue', 'Thu', 'Sat']) await days.getByRole('button', { name: d }).tap();
   await s.getByRole('radiogroup', { name: 'Long run on' }).getByRole('radio', { name: 'Sat' }).tap();
   const yours = s.getByRole('region', { name: 'Your plan' });
@@ -296,7 +296,7 @@ test('a walk-break finish plan with its breaks off: saved again they stay off; p
   await expect(sw).toHaveAttribute('aria-checked', 'false');
   // An answer changed clears the choice; picking the walk-break finish again turns its breaks on.
   await app(page).getByRole('button', { name: 'Change the plan' }).click();
-  const days = s.getByRole('group', { name: 'Days you can run' });
+  const days = s.getByRole('group', { name: 'Days you could run' });
   await days.getByRole('button', { name: 'Thu' }).tap();
   await days.getByRole('button', { name: 'Thu' }).tap();
   await expect(walk).toHaveAttribute('aria-checked', 'false');
@@ -406,7 +406,7 @@ test('Train for something from the set-up’s answers: how long you’ve been ru
   await s.getByRole('radiogroup', { name: 'What for' }).getByRole('radio', { name: '5k', exact: true }).tap();
   await s.getByRole('radiogroup', { name: 'Race day' }).getByRole('radio', { name: 'No date' }).tap();
   await s.getByLabel('Your longest run in the last 30 days, in minutes').fill('25');
-  const days = s.getByRole('group', { name: 'Days you can run' });
+  const days = s.getByRole('group', { name: 'Days you could run' });
   for (const d of ['Tue', 'Sat']) await days.getByRole('button', { name: d }).tap();
   await s.getByRole('radiogroup', { name: 'Long run on' }).getByRole('radio', { name: 'Sat' }).tap();
   // The plan starts the week running starts.

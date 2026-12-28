@@ -93,7 +93,7 @@ test('a 2 km row goal: Train for something builds rows by the metre', async ({ b
   await expect(s).not.toContainText('How long you’ve been running');
   await s.getByRole('radiogroup', { name: 'Event day' }).getByRole('radio', { name: 'No date' }).tap();
   await s.getByLabel('Longest row without stopping, last 30 days (metres)').fill('800');
-  const days = s.getByRole('group', { name: 'Days you can row' });
+  const days = s.getByRole('group', { name: 'Days you could row' });
   for (const d of ['Tue', 'Thu', 'Sat']) await days.getByRole('button', { name: d }).tap();
   await s.getByRole('radiogroup', { name: 'Long row on' }).getByRole('radio', { name: 'Sat' }).tap();
   const yours = s.getByRole('region', { name: 'Your plan' });

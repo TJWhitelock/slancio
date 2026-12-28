@@ -9,6 +9,7 @@ import { defaultGoals, saveGoals, setDated, type Goals } from '../../shared/mode
 import { buildSplit } from '../../shared/model/splits.ts';
 import { DEFAULT_CADENCE } from '../../shared/model/cadence.ts';
 import type { SplitChoice } from '../../shared/model/exercise.ts';
+import type { Length } from '../../shared/model/library.ts';
 import { cleanAnswers, type Answers, type SplitId } from '../../shared/model/trainer.ts';
 import { cleanCfg, cleanName, SETUP_AREAS } from '../../shared/model/validate.ts';
 import type { Block, CalcAnswers, Cfg, Kind, SetupArea, Track } from '../../shared/model/types.ts';
@@ -37,6 +38,8 @@ export interface SetupAnswers {
   split: SplitId | null;
   /** C5: the split's weekdays in session order, when set-up's gym-day chips give them; else the usual ones. */
   weekdays?: number[];
+  /** Your week (D7): "Each workout lasts about", when set-up asked it; the workouts are built to fit. */
+  length?: Length;
   /** The exam date and name, when there is one. */
   exam: string;
   examName: string;
@@ -65,7 +68,6 @@ export interface SetupAnswers {
   carbs: number;
   fat: number;
   fibre: number;
-  steps: number;
   brisk: number;
   weighDays: number[];
   /** Phase L6: the diet type (Vegetarian when not asked) and whether meal suggestions show (on when not asked). */
@@ -123,8 +125,6 @@ export function defaultAnswers(): SetupAnswers {
     carbs: 220,
     fat: 65,
     fibre: 30,
-    // Phase L2 (owner, 10 Dec): new plans start at 7,000 steps a day. Plans from before keep theirs.
-    steps: 7000,
     brisk: 150,
     weighDays: [1, 3, 5],
   };
@@ -149,7 +149,6 @@ export function blankAnswers(): SetupAnswers {
     carbs: 0,
     fat: 0,
     fibre: 0,
-    steps: 0,
     brisk: 0,
     weighDays: [],
     diet: 'any',
@@ -217,14 +216,13 @@ export function buildPlan(a: SetupAnswers): Cfg {
     carbs: a.carbs,
     fat: a.fat,
     fibre: a.fibre,
-    steps: a.steps,
     brisk: a.brisk,
     lifts: a.lifts,
     pilates: cls ? a.classes : 0,
     className: cls || 'Class',
     studyMin: studyHours,
     weighDays: a.weighDays,
-    show: { steps: a.steps > 0, brisk: a.brisk > 0, weigh: a.weighDays.length > 0, period: false },
+    show: { brisk: a.brisk > 0, weigh: a.weighDays.length > 0, period: false },
     track: { ...tr },
     weeks: a.weeks,
     exam: tr.study ? a.exam : '',
@@ -280,16 +278,8 @@ export function buildPlan(a: SetupAnswers): Cfg {
     c.settings.taper = false;
   }
   c.goals = setupGoals(a);
-  c.habits =
-    a.steps > 0
-      ? [
-          {
-            k: 'steps',
-            label: `${a.steps.toLocaleString('en-GB')} steps`,
-            sub: 'Check your phone at the end of the day',
-          },
-        ]
-      : [];
+  // Habits (Steps among them) are added on the habits pages or in Settings › Habits (28 Dec).
+  c.habits = [];
   return cleanCfg(c);
 }
 

@@ -67,7 +67,6 @@ export function answersNow(t = todayNow()): SetupAnswers {
     // (no classes) shows as none.
     className: s.pilates || s.className !== 'Class' ? s.className : '',
     classes: s.pilates,
-    steps: s.show.steps === false ? 0 : s.steps,
     trainer: c.trainer ? cleanAnswers(c.trainer) : null,
     split: null,
     dated,
@@ -107,13 +106,13 @@ function trainingWeeks(t: string): number {
 
 /**
  * Exercise: the split picker's (or the personal trainer's) split, else workouts a week, the class, how
- * long training runs, an optional cardio plan, and steps a day.
+ * long training runs and an optional cardio plan.
  */
 export function setUpExercise(a: SetupAnswers, t = todayNow()): Outcome {
   const weeks = a.dated ? a.weeks : 0;
   let programme = false;
   if (a.trainer && a.split) {
-    const o = goalsCh.applySplit(a.trainer, a.split, weeks, t, a.weekdays);
+    const o = goalsCh.applySplit(a.trainer, a.split, weeks, t, a.weekdays, a.length);
     if (!o.ok) return o;
     // Phase L4: every split writes its workouts a week itself.
     programme = true;
@@ -126,23 +125,9 @@ export function setUpExercise(a: SetupAnswers, t = todayNow()): Outcome {
   const cls = a.className.trim();
   if (cls && cls !== cfg().settings.className) plan.setTextSetting('className', cls);
   num('pilates', cls ? Math.max(0, Math.min(7, Math.round(a.classes))) : 0);
-  // 0 leaves steps out (the row goes from Today); the target is kept for when they come back.
-  const steps = Math.max(0, Math.round(a.steps));
-  if (steps) num('steps', steps);
-  if ((cfg().settings.show.steps !== false) !== steps > 0) plan.toggleShow('steps');
   const o = setCardio(a.cardio ?? 0, a.cardioAct ?? 'run', t);
   if (!o.ok) return o;
   plan.setUpDone('exercise');
-  return done;
-}
-
-/** A daily step goal from set-up's Habits (owner, 18 Dec: steps moved there from Exercise): the goal, and the steps row
- *  shown. */
-export function setStepGoal(n: number): Outcome {
-  const v = Math.round(n);
-  if (!(v >= 500 && v <= 30000)) return { ok: false, problem: 'Set a step goal between 500 and 30,000' };
-  num('steps', v);
-  if (cfg().settings.show.steps === false) plan.toggleShow('steps');
   return done;
 }
 
@@ -292,9 +277,6 @@ export function usualTimes(): Outcome {
 
 /** "You have 2 fixed sessions": why sessions a week can't go lower. */
 export const fixedText = (n: number): string => `You have ${n} fixed ${n === 1 ? 'session' : 'sessions'}`;
-/** The cardio plan's fixed sessions now (the lowest sessions a week can be), 0 with none. */
-export const fixedNow = (): number => exerciseOf(cfg()).plan?.cardio?.fixed.length ?? 0;
-
 /** The cardio plan's sessions a week and activity (0: no cardio plan). Everything else in a plan already there is
  *  kept, its activities too unless the activity shown changes; a new one starts from the usual plan (cardio.ts
  *  defaultCardio). */

@@ -6,7 +6,3 @@ import { cfg } from './docs.ts';
 
 /** Whether numbers are hidden now. */
 export const numbersHidden = (): boolean => cfg().settings.hideNumbers === true;
-/** A habit's name as shown: the steps habit named for its target ("8,000 steps") reads "Daily steps" while numbers are
- *  hidden. Display only: what is stored and frozen in the ledger keeps the name with its target (review). */
-export const shownLabel = (label: string): string =>
-  numbersHidden() && /^[\d,]+ steps$/i.test(label.trim()) ? 'Daily steps' : label;

@@ -1,11 +1,11 @@
-// "Your workouts", See others (owner, 25 Dec: "Others looks a bit squashed beneath the gym split"): Others is spaced as
+// "Your workouts", See others (owner, 25 Dec: "Others looks a bit squashed beneath the gym split"; a sheet from Your
+// training week's Workouts row since Your week, 27 Dec, without I'll build my own): Others is spaced as
 // set-up's other headings over a list (the subjects' "What are you studying?"): the page's gap above it, the section's
 // gap under it, its words over the rows' words, and nothing on top of the list. On a phone at 390 px, and at 320 px
 // with the app's largest type and the phone's text at 200%.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { who } from './fixture.ts';
-import { pickOption } from './pick.ts';
-import { firstRun as shellFirstRun } from './shell.ts';
+import { firstRun as shellFirstRun, DEFAULTS, toPage } from './shell.ts';
 
 async function toOthers(browser: Browser, baseURL: string, user: string, width: number, big: boolean): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true });
@@ -13,15 +13,12 @@ async function toOthers(browser: Browser, baseURL: string, user: string, width: 
   const page = await ctx.newPage();
   await page.goto('/');
   await shellFirstRun(page, { areas: ['Exercise'], flow: 'stay' });
-  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await pickOption(page, 'Where do you train?', 'Gym');
-  await pickOption(page, 'What does your gym have?', 'Mix');
-  await pickOption(page, 'How much lifting have you done?', 'Some');
-  await pickOption(page, 'What’s your aim?', 'Build muscle');
-  await pickOption(page, 'How many workouts a week?', '3');
-  await page.getByRole('button', { name: 'See others' }).click();
-  await expect(page.getByRole('group', { name: 'Others' }).getByRole('button')).toHaveCount(3);
+  await toPage(page, 'ex-lift-week', { 'ex-aim': 'Build muscle' });
+  await DEFAULTS['ex-lift-week']?.(page, {});
+  await page.getByRole('button', { name: /^Change workouts/ }).click();
+  const sheet = page.locator('#sheet');
+  await sheet.getByRole('button', { name: 'See others' }).click();
+  await expect(sheet.getByRole('group', { name: 'Others' }).getByRole('button')).toHaveCount(2);
   if (big)
     await page.evaluate(() => {
       document.documentElement.style.setProperty('--fs', '1.35');
@@ -41,9 +38,9 @@ async function measure(page: Page) {
       d.remove();
       return h;
     };
-    const list = document.querySelector('#app [role=group][aria-labelledby]:has(> .rowb)') as HTMLElement,
+    const list = document.querySelector('#sheet [role=group][aria-labelledby]:has(> .rowb)') as HTMLElement,
       h = document.getElementById(list.getAttribute('aria-labelledby') ?? '') as HTMLElement,
-      card = document.querySelector('#app .spsugg') as HTMLElement,
+      card = document.querySelector('#sheet .spsugg') as HTMLElement,
       r = (e: Element) => e.getBoundingClientRect(),
       // The heading's words, not its box (its inset is padding).
       words = document.createRange();
@@ -87,7 +84,7 @@ function check(m: Awaited<ReturnType<typeof measure>>, g: string): void {
     expect(row.what.top - row.box.top, `${g} ${row.name} top`).toBeGreaterThanOrEqual(m.s2 - 0.5);
     expect(row.box.bottom - row.last.bottom, `${g} ${row.name} bottom`).toBeGreaterThanOrEqual(m.s2 - 0.5);
   }
-  expect(m.rows.filter((r) => r.meta)).toHaveLength(3);
+  expect(m.rows.filter((r) => r.meta)).toHaveLength(2);
 }
 
 test('Others under the suggested split has the set-up section spacing at 390 px', async ({ browser, baseURL }) => {

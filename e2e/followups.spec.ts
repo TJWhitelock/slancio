@@ -3,7 +3,7 @@
 // page's title. Made-up people only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { who } from './fixture.ts';
-import { firstRun, switchOn } from './shell.ts';
+import { firstRun, switchOn, tabSetup } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string, width: number): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width, height: 760 } });
@@ -24,7 +24,8 @@ for (const [width, user] of [
     await firstRun(page, { areas: ['Your week'] });
     await switchOn(page, ['Exercise', 'Study']);
     await page.getByRole('button', { name: 'Set up Exercise' }).click();
-    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    // Exercise: set-up's own pages on the tab (Your week, D9).
+    await tabSetup(page);
     const toast = page.locator('#toast');
     await expect(toast).toContainText('Exercise is set up');
     // Still on Exercise: what was just made shows.

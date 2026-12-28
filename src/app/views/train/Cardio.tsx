@@ -103,11 +103,6 @@ function sessionsWord(p: CardioPlan, n: number): string {
     w = acts.length === 1 && one ? ACT_WORDS[one] : null;
   return w ? (n === 1 ? w.one : w.many) : n === 1 ? 'session' : 'sessions';
 }
-/** "Runs a week" (the set-up row's name). */
-export const perWeekLabel = (p: CardioPlan): string => {
-  const w = sessionsWord(p, 2);
-  return `${w.charAt(0).toUpperCase()}${w.slice(1)} a week`;
-};
 /** A session's name with its distance when it has one: "10 km long run", "Intervals", "Spin class". */
 export function sessionTitle(s: Pick<CardioSession, 'act' | 'type' | 'cls' | 'km'>): string {
   const n = sessionName(s);
@@ -827,7 +822,7 @@ export function CardioPlanPage(): ReactNode {
             />
             <RowBtn
               title="Suggest a week for me"
-              meta="Sessions a week and lengths; your set-day sessions stay"
+              meta="Cardio sessions a week and lengths; your set sessions stay"
               onClick={() => save(toSuggested(p), 'The app suggests your week', true)}
             />
           </div>
@@ -894,14 +889,14 @@ export function CardioPlanPage(): ReactNode {
             onClick={() => openSheet({ k: 'cardioActs' })}
           />
           <RowBtn
-            title={perWeekLabel(p)}
-            value={String(p.perWeek)}
+            title="Cardio sessions a week"
+            value={String(Math.max(1, p.perWeek - p.fixed.length))}
             chevron
             haspopup
             onClick={() => openSheet({ k: 'cardioCount' })}
           />
           <RowBtn
-            title="Fixed sessions"
+            title="Set sessions"
             value={<span className="clip">{fixedText(p)}</span>}
             chevron
             opener="page-cardiofixed"
@@ -961,14 +956,14 @@ export function CardioPlanPage(): ReactNode {
   );
 }
 
-/** Exercise → Cardio plan → Fixed sessions: each session set to a day, to change or remove, and one to add. */
+/** Exercise → Cardio plan → Set sessions: each session set to a day, to change or remove, and one to add. */
 export function CardioFixedPage(): ReactNode {
   const { plan, readOnly } = exercisePlan(),
     p = plan?.cardio,
     order = (d: number): number => (d + 6) % 7;
   return (
     <>
-      <NavBar title="Fixed sessions" />
+      <NavBar title="Set sessions" />
       {readOnly ? <p className="callout">{EXERCISE_READ_ONLY}</p> : null}
       {p && !readOnly ? (
         <>
@@ -1000,7 +995,7 @@ export function CardioFixedPage(): ReactNode {
             disabled={p.fixed.length >= 7}
             onClick={() => openSheet({ k: 'cardioFixed', id: null })}
           >
-            Add a fixed session
+            Add a set session
           </button>
           <ExtraRows p={p} />
           <AddExtra p={p} />

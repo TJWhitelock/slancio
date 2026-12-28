@@ -49,11 +49,11 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
   await expect(title(page, 'Exercise')).toBeVisible();
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#more/exercise');
   await expect(app.getByRole('button', { name: 'Your programme, Your own · 3 days' })).toBeVisible();
-  // Cardio and classes: a cardio plan from there, shown on the row.
+  // Cardio and classes: its page and back (a cardio plan is made on set-up's Cardio page, Your week D8).
   await app.getByRole('button', { name: /^Cardio and classes/ }).tap();
-  await app.getByRole('radiogroup', { name: 'Cardio sessions a week' }).getByRole('radio', { name: '3' }).tap();
+  await expect(app.getByRole('radiogroup', { name: 'Cardio sessions a week' })).toHaveCount(0);
   await app.getByRole('button', { name: 'Back to Exercise' }).tap();
-  await expect(app.getByRole('button', { name: 'Cardio and classes, Running · Fixtureclass Barre' })).toBeVisible();
+  await expect(app.getByRole('button', { name: /^Cardio and classes/ })).toBeVisible();
   // A second Back straight after the first is taken as a double tap (one page up only): a moment between them.
   await page.waitForTimeout(700);
   await app.getByRole('button', { name: 'Back to Settings' }).tap();
@@ -72,12 +72,14 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
   await page.waitForTimeout(700);
   await app.getByRole('button', { name: 'Back to Settings' }).tap();
   await expect(app.getByRole('button', { name: /^Nutrition, Pescatarian/ })).toBeFocused();
-  // Habits: steps opens its one-value sheet (reachable with Exercise off too).
+  // Habits: one Steps (28 Dec), the habit's own row opens its sheet; no separate steps switch.
   await app.getByRole('button', { name: /^Habits,/ }).tap();
-  await app.getByRole('button', { name: /^Steps/ }).tap();
-  await expect(page.locator('#sheet').getByRole('heading', { name: 'Steps a day' })).toBeVisible();
+  await expect(app.getByRole('button', { name: /^Steps,? / })).toHaveCount(0);
+  const stepsRow = app.getByRole('button', { name: /^(Edit|Set up) Steps/ });
+  await stepsRow.tap();
+  await expect(page.locator('#sheet')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(app.getByRole('button', { name: /^Steps/ })).toBeFocused();
+  await expect(stepsRow).toBeFocused();
   await app.getByRole('button', { name: 'Back to Settings' }).tap();
   // Your week: the work hours' own page from its first row.
   await app.getByRole('button', { name: /^Your week/ }).tap();

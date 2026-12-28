@@ -98,6 +98,8 @@ export function SheetPage(p: {
   cancel?: boolean;
   lead?: ReactNode;
   size?: 'auto' | 'full';
+  /** An i button beside the title (habits set-up, 28 Dec: the Steps background), opened only by choice. */
+  info?: { label: string; on: () => void } | undefined;
   children: ReactNode;
 }): ReactNode {
   const [body, setBody] = useState<HTMLDivElement | null>(null),
@@ -164,7 +166,14 @@ export function SheetPage(p: {
               ) : null))
             )}
           </span>
-          <h2 id="sheet-title">{step ? step.title : p.title}</h2>
+          <h2 id="sheet-title">
+            {step ? step.title : p.title}
+            {p.info && !step ? (
+              <button type="button" className="iconbtn info" aria-label={p.info.label} onClick={p.info.on}>
+                <span aria-hidden="true">i</span>
+              </button>
+            ) : null}
+          </h2>
           <span className="hr">
             <span ref={setTrail} className="steptrail" hidden={!step} />
             {step ? null : p.save ? (

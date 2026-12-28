@@ -32,7 +32,6 @@ export const NUMS: Record<NumSetting, { t: () => string; f: string; v: (n: numbe
   lifts: { t: () => 'Lifts a week', f: 'Lifts a week', v: String },
   pilates: { t: classesLabel, f: '', v: String },
   brisk: { t: () => 'Activity minutes a week', f: 'Activity minutes a week', v: (n) => `${n} min` },
-  steps: { t: () => 'Steps a day', f: 'Steps a day', v: (n) => n.toLocaleString('en-GB') },
 };
 const TEXTS = {
   className: { t: 'Name of your class', max: 30 },

@@ -325,6 +325,10 @@ button.row,label.row{width:100%;border:0;background:transparent;color:var(--ink)
 /* Fields grow to share a row elsewhere (flex:1); down a sheet that is taller than its form, they keep their size. */
 .sbody > *,.sbody > label.f,.sbody > div.f{flex:none}
 .sbody > .btn.text{align-self:stretch}
+/* Your workouts in a sheet (Your week, 27 Dec): Others under the suggested card at the page's gap, as on a page, its
+   words over the rows' words (a sheet's list has no inset). */
+.sbody > .spsugg + .fsec{margin-top:calc(var(--s4) - var(--s3))}
+.sbody > .fsec > :is(h2,h3).over{padding:0}
 /* The page behind a sheet stays still. */
 html.locked{overflow:hidden}
 /* The calendar (a date step). */
@@ -1608,6 +1612,8 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .about .chip{font-size:min(var(--t-sub),10.5vw)}
 /* So does a set-up row's line under its name beside × ("1 h 30 min a day · Weekdays" at 320px, 26 Dec). */
 .about .subjrow .lbl small{font-size:min(var(--t-sub),10.5vw)}
+/* And "What do you want to plan?"'s lines beside the tick ("Weights or bodyweight, …" at 320px, 27 Dec). */
+.about [data-q="ex-plan"] .lbl small{font-size:min(var(--t-sub),10.5vw)}
 .optchips .chip{min-width:var(--tap);min-height:var(--tap);display:inline-flex;align-items:center;justify-content:center;font-size:var(--t-body)}
 .about .left{margin:0 0 calc(-1 * var(--s2));font-size:var(--t-sub);color:var(--ink);font-weight:600;text-align:center}
 /* One choice on a page (OptionList): rows that are pressed or not, the pick ticked. */
@@ -2004,6 +2010,30 @@ p.foot.rcfoot{margin:0}
   .wkrows .lbl > b{width:auto}
 }
 .fwrest{color:var(--ink2)}
+/* Exercise › Your week (27 Dec, Option A; mockup screens 4 and 5): a row a day, the day's pills and lines, and Swap
+   (44px). The pill's words are the ink colour on a tint of the area's colour, so they read in light and dark. */
+.ywrows{list-style:none;margin:0;padding:0 var(--s2) 0 var(--s4)}
+.ywrow{display:grid;grid-template-columns:max(44px,calc(2.6 * var(--t-sub))) minmax(0,1fr) auto;gap:var(--s2);align-items:center;min-height:56px;padding:var(--s2) 0}
+.ywrow + .ywrow{border-top:.5px solid var(--line)}
+.ywday{font-size:var(--t-sub);font-weight:600}
+.ywwhat{display:flex;flex-direction:column;gap:var(--s1);min-width:0}
+.ywitem{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.ywitem small{color:var(--ink2);font-size:var(--t-cap);max-width:100%;overflow-wrap:break-word}
+.ywpill{display:inline-block;max-width:100%;font-size:var(--t-cap);font-weight:700;line-height:1.35;border-radius:var(--r-full);padding:2px 9px;color:var(--ink);background:var(--fill);overflow-wrap:break-word}
+@supports (color:color-mix(in srgb,red 50%,blue)){
+  .p-g{background:color-mix(in srgb,var(--train) 26%,var(--surface))}
+  .p-c{background:color-mix(in srgb,var(--move) 26%,var(--surface))}
+  .p-s{background:color-mix(in srgb,var(--study) 26%,var(--surface))}
+}
+.p-r{color:var(--ink2)}
+.ywswap{min-width:var(--tap);padding-inline:var(--s2)}
+.ywsum{background:var(--fill);border-radius:var(--r-ctl);padding:var(--s3) var(--s4);font-size:var(--t-sub);overflow-wrap:break-word}
+/* With very large text the day's name, what it holds and Swap each take a line of their own, so what the day holds
+   has the whole width and no word breaks ("Card/io", 27 Dec at 320px). */
+@container (max-width:12em){
+  .ywrow{grid-template-columns:minmax(0,1fr);gap:var(--s1)}
+  .ywswap{justify-self:start;padding-inline:0}
+}
 .spwhyline{color:var(--ink2)}
 .spwhyline b{color:var(--ink)}
 .profpic{position:relative;display:flex;flex-direction:column;align-items:center;gap:var(--s1);cursor:pointer;align-self:center;min-height:var(--tap)}
@@ -2020,3 +2050,19 @@ p.foot.rcfoot{margin:0}
 .uname .athandle input{flex:1;min-width:0;width:100%}
 .flowstep > .stepper{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2) var(--s3)}
 .flowstep > .stepper output{font-size:var(--t-title2);color:var(--ink);min-width:2.5em}
+/* Habits set-up (28 Dec): the groups of starts, a habit's row with Edit or Set up, and the Steps i button. */
+.hbpick{display:flex;flex-direction:column;gap:var(--s4)}
+.hbpick .fsec{display:flex;flex-direction:column;gap:var(--s2)}
+.hrows .rowbtn{flex-wrap:wrap;column-gap:var(--s2);row-gap:0}
+.hrows .rowbtn > .lbl{flex:1 1 10em;min-width:0}
+.hrows .hact{flex:none;margin-left:auto;color:var(--accent);font-weight:600;min-width:var(--tap);min-height:var(--tap);display:grid;place-items:center;padding:0 var(--s2)}
+.shead h2 .info{display:inline-grid;vertical-align:middle;margin:-10px 0 -10px var(--s1);font-family:var(--body);font-weight:700}
+.shead h2 .info span{width:28px;height:28px;border-radius:var(--r-full);background:var(--fill);display:grid;place-items:center;font-size:var(--t-sub)}
+.hrows .what{font-weight:600;color:var(--ink)}
+.hrows .lbl small{color:var(--ink2);font-weight:400}
+.rowb.add .what{color:var(--accent);font-weight:600}
+/* A counted habit's row on Today (28 Dec): with large text its name keeps whole words, and the number box goes under
+   it when there's no room beside. */
+li.row:has(> .numin){flex-wrap:wrap}
+li.row:has(> .numin) > label.lbl{min-width:min-content}
+li.row:has(> .numin) > .numin{margin-left:auto}

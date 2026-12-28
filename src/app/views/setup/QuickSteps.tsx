@@ -1,12 +1,8 @@
-// The slim first run's pages (owner, 23 Dec: "plan first, fine-tune later"; mockups r3 to r6): Exercise as "Your
-// training" and "Your week", Nutrition as "What you eat" and "Your targets". What they don't ask comes from the rules
-// the full pages use (lib/flow.ts quickFill, quickDiet); the full pages stay as Fine-tune.
-import { type ReactNode, useId, useState } from 'react';
-import { DN } from '../../../shared/model/dates.ts';
-import { timesMode } from '../../lib/areas.ts';
-import { closeSheet, openSheet } from '../../lib/ui.ts';
+// The slim first run's pages (owner, 23 Dec; mockups r3 to r6): Exercise's "Your training" (its other pages are in
+// YourWeek.tsx, 27 Dec), Nutrition as "What you eat" and "Your targets". What they don't ask comes from lib/flow.ts
+// (fillExercise, quickDiet); Nutrition's full pages stay as Fine-tune.
+import { type ReactNode, useId } from 'react';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/meals.ts';
-import type { Activity } from '../../../shared/model/cardio.ts';
 import { RUN_ANSWERS, RUN_FOR, RUN_FOR_QUESTION, RUN_QUESTION } from '../../../shared/model/runwalk.ts';
 import * as F from '../../lib/flow.ts';
 import { AIM, DAY, type DayKind, SESSIONS, type Sessions } from '../../lib/setup.ts';
@@ -17,15 +13,13 @@ import { Num } from '../onboarding/fields.tsx';
 import { cfg } from '../../lib/docs.ts';
 import { ageNow } from '../../lib/born.ts';
 import { OLDER } from '../../../shared/model/trainer.ts';
-import { DayChips } from '../../components/DayChips.tsx';
 import { OptionList, RadioGrid } from '../../components/ui.tsx';
-import { TickListField, TimeField, usePageSheet } from '../../components/pickers.tsx';
+import { TickListField } from '../../components/pickers.tsx';
 import { CalcResult } from '../../components/CalcParts.tsx';
 import { Minus, Plus } from '../../components/icons.tsx';
-import { AimPage, LEVELS, OwnCardioList } from './ExerciseStep.tsx';
+import { AimPage, LEVELS } from './ExerciseParts.tsx';
 import { BodyUnits } from './DietStep.tsx';
-import { ChangeRow, dietLabel, DIET_ORDER, Grp, Seg } from './parts.tsx';
-import { SplitPage } from './SplitPicker.tsx';
+import { dietLabel, DIET_ORDER, Grp, Seg } from './parts.tsx';
 
 type SetEx = (d: F.ExDraft) => void;
 type SetDiet = (d: F.DietDraft) => void;
@@ -121,187 +115,9 @@ export function QuickTraining({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNo
   );
 }
 
-/** The cardio offered in the slim first run (Walk left: steps cover it; a class is a set session). */
-const LIKES: { v: Activity | 'class'; l: string }[] = [
-  { v: 'run', l: 'Run' },
-  { v: 'cycle', l: 'Cycle' },
-  { v: 'swim', l: 'Swim' },
-  { v: 'row', l: 'Row' },
-  { v: 'class', l: 'Classes' },
-];
-const daysWords = (ds: readonly number[]): string =>
-  [...ds]
-    .sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
-    .map((x) => DN[x])
-    .join(', ');
-/** What the answers plan, in a line: "Lifting Mon, Wed, Fri · cardio Tue, Sat". */
-export function quickLine(d: F.ExDraft): string {
-  if (!d.avail?.length || !d.place || !d.level) return '';
-  const q = F.quickFill(d),
-    gym = q.gymDays ?? [],
-    cardio = q.cardio === 'yes' && q.cardioWay === 'suggest' ? (q.cardioDays ?? []) : [];
-  return [gym.length ? `Lifting ${daysWords(gym)}` : '', cardio.length ? `cardio ${daysWords(cardio)}` : '']
-    .filter(Boolean)
-    .join(' · ');
-}
-
-/** "Your week": the days you could train (Slancio picks the gym days from them and puts cardio on the rest), workouts
- *  a week at most, cardio you like, and set sessions (Yes adds them on the next page). */
-export function QuickWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
-  const id = useId(),
-    // No more than a split offers for the experience (3 for a new lifter).
-    top = F.quickMax(d),
-    most = Math.min(d.most ?? F.QUICK_MOST, top),
-    acts = d.cardioActs ?? [],
-    more = d.cardioMore ?? [],
-    line = quickLine(d),
-    // The day tapped that didn't go off; its line shows only while a set session still holds it (re-review).
-    [held, setHeld] = useState<number | null>(null),
-    heldMsg = held == null ? null : ((r) => ('msg' in r ? r.msg : null))(F.toggleQuickDay(d, held));
-  return (
-    <>
-      <div className="f" data-q="avail">
-        <span className="flab" id={`${id}d`}>
-          Days you could train
-        </span>
-        <DayChips
-          label="Days you could train"
-          labelledBy={`${id}d`}
-          value={F.quickDaysOn(d)}
-          onTap={(day) => {
-            const r = F.toggleQuickDay(d, day);
-            if ('msg' in r) setHeld(day);
-            else {
-              setHeld(null);
-              set(r.d);
-            }
-          }}
-        />
-        <small className="fhint" role="status">
-          {heldMsg ?? (line || 'Slancio picks your lifting and cardio days from these.')}
-        </small>
-      </div>
-      <Stepper
-        label={d.place === 'home' ? 'Strength workouts a week, at most' : 'Gym workouts a week, at most'}
-        value={most}
-        step={1}
-        min={1}
-        max={top}
-        onChange={(n) => set({ ...d, most: n })}
-      />
-      {d.level === 'new' ? <small className="fhint">New lifters start with up to 3 a week.</small> : null}
-      <QuickSplitLine d={d} set={set} />
-      {/* Days and times (26 Dec): one time for each gym day. Just the days asks none. */}
-      {timesMode() ? (
-        <div className="f" data-q="gym-time">
-          <TimeField
-            label="Gym time"
-            value={d.gymTime ?? ''}
-            onChange={(v) => set({ ...d, gymTime: v })}
-            describedBy={`${id}gt`}
-          />
-          <small className="fhint" id={`${id}gt`}>
-            Each gym day
-          </small>
-        </div>
-      ) : null}
-      <div className="f">
-        <span className="flab" id={`${id}c`}>
-          Cardio you like (optional)
-        </span>
-        <div className="chips tap" role="group" aria-labelledby={`${id}c`} data-q="cardio-acts">
-          {LIKES.map((x) => {
-            const on = x.v === 'class' ? more.includes('class') : acts.includes(x.v);
-            return (
-              <button
-                key={x.v}
-                type="button"
-                className={`chip${on ? ' on' : ''}`}
-                aria-pressed={on}
-                onClick={() =>
-                  set(
-                    // Classes ticked answers Yes below (the question says "classes on set days").
-                    x.v === 'class'
-                      ? F.likeClass(d, !on)
-                      : {
-                          ...d,
-                          cardioActs: on ? acts.filter((a) => a !== x.v) : [...acts, x.v as Activity],
-                        },
-                  )
-                }
-              >
-                {on ? <span aria-hidden="true">✓ </span> : null}
-                {x.l}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      {acts.includes('run') ? <QuickRun d={d} set={set} /> : null}
-      <div className="f" data-q="cardio-set">
-        <span className="flab" id={`${id}s`}>
-          Matches, team training or classes on set days?
-        </span>
-        <RadioGrid
-          label="Matches, team training or classes on set days?"
-          className="seg tap"
-          items={[
-            { v: 'no' as const, l: 'No' },
-            { v: 'yes' as const, l: 'Yes, add them' },
-          ]}
-          value={d.cardioSet ?? 'no'}
-          onPick={(v) => set(F.setAnswer(d, v))}
-        />
-      </div>
-      {/* Yes: the sessions on this page (owner, 25 Dec, the Recommended mockup), each with ×, and "+ Add a session"
-          opening the session sheet over it. No hides them (and unticks Classes); they're kept for Yes again. */}
-      {F.quickSets(d) ? <OwnCardioList d={d} set={set} /> : null}
-    </>
-  );
-}
-
-/** The split line (owner, 26 Dec): the split Slancio will use for the days and "at most", and its days, as they change;
- *  Change opens "Your workouts" over the page, and a pick there stays while the days offer it. */
-function QuickSplitLine({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
-  const id = useId(),
-    line = F.quickSplit(d),
-    q = F.quickFill(d);
-  usePageSheet(id, {
-    title: 'Your workouts',
-    body: line ? (
-      <SplitPage
-        a={F.trainerOf(q)}
-        options={F.splitChoices(q)}
-        value={line.key}
-        noOwn
-        onPick={(v) => v !== 'own' && set(F.pickQuickSplit(d, v))}
-        onDone={() => closeSheet()}
-      />
-    ) : null,
-  });
-  if (!line) return null;
-  return (
-    <div className="list group" data-q="split-line">
-      <ChangeRow
-        what={`Workouts: ${line.name}`}
-        line={
-          (line.days ?? []).length
-            ? [1, 2, 3, 4, 5, 6, 0]
-                .filter((x) => line.days?.includes(x))
-                .map((x) => DN[x])
-                .join(', ')
-            : ''
-        }
-        haspopup
-        open={() => openSheet({ k: 'pick', id })}
-      />
-    </div>
-  );
-}
-
 /** Run liked (23 Dec): the running question under the chips, one tap, with its one follow-up for 30 minutes or more
  *  (the same answers and rules as the cardio sheet and the full pages), so a new runner starts on run/walk. */
-function QuickRun({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+export function QuickRun({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   const id = useId();
   return (
     <>
