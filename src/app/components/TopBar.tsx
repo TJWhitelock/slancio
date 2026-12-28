@@ -269,7 +269,7 @@ const stillMotion = (): boolean => {
  * A swipe across the week strip changes week (owner, 28 Dec: layout B, the week arrows went): to the left the next
  * week, to the right the last, the same weekday chosen. It starts only once the finger has gone further sideways than
  * down, so a scroll stays a scroll (touch-action: pan-y) and a tap stays a tap; the strip follows the finger a little,
- * except with reduced motion. Zoomed in, a sideways drag pans the screen as usual, so no week swipe starts. One finger at a time; the focus, if it was on the strip, stays on its chosen day.
+ * except with reduced motion. Zoomed in, no week swipe starts (a pinch still zooms). One finger at a time; the focus, if it was on the strip, stays on its chosen day.
  * Spread the result on the days' row.
  */
 function useWeekSwipe(): {
@@ -295,7 +295,7 @@ function useWeekSwipe(): {
   return {
     ref,
     onPointerDown: (e) => {
-      if ((e.pointerType === 'mouse' && e.button !== 0) || !e.isPrimary || drag.current) return;
+      if ((e.pointerType === 'mouse' && e.button !== 0) || !e.isPrimary) return;
       if (zoomedIn(window.visualViewport?.scale ?? 1)) return;
       drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, lock: '' };
     },

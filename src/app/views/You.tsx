@@ -284,8 +284,7 @@ const VIEW: Record<YouView, { l: string; icon: ReactNode }> = {
 // In their order on screen (subtabs.ts).
 const VIEWS = YOU_VIEWS.map((v) => ({ v, ...VIEW[v] }));
 /** Opens one of You's views: chosen while stuck under the bar (scrolled down), the new view opens at its start, just
- *  under the tabs, not part-way down. `focus`: the tab is focused without scrolling, so the page doesn't nudge. A swipe
- *  (subtabs.ts) opens them this way too. */
+ *  under the tabs, not part-way down. `focus`: the tab is focused without scrolling, so the page doesn't nudge. */
 function chooseYouView(v: YouView, focus: boolean): void {
   const bar = document.querySelector<HTMLElement>('.youtabs'),
     stuck =

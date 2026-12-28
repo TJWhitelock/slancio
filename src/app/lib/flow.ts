@@ -841,7 +841,7 @@ export function timesNow(): string {
       : [];
   return [
     gym ? `Gym ${gym}` : '',
-    cardio.length ? `cardio ${cardio.slice(0, 3).join(' or ')}` : '',
+    cardio.length ? `cardio ${cardio.join(' and ')}` : '',
     study ? `study ${study}` : '',
     ...fixed.map((x) => `${sessionName(x).toLowerCase()} ${DN[x.day]} ${x.at}`),
   ]
