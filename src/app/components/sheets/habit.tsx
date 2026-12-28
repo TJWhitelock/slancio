@@ -1,45 +1,39 @@
-// Adding or changing one of your own habits: a ready-made start (new habits only), its name, an optional note, whether
-// it is ticked, counted or timed, and when it is due (every day, chosen days or times a week; 15 Dec decisions).
+// A habit's sheet (owner, 28 Dec: the corrected habits set-up, the agreed habits rules), the same from set-up's "Your
+// habits" and from Settings › Habits. Adding one picks a ready-made start from the four groups, or the person's own.
+// A start asks only its own question, with nothing filled in: Steps and Water a goal a day left empty (with the one
+// helper line each), Read, Meditate and Stretch a size with none selected, Phone on charge its three equal choices,
+// Up by… a blank time. Then how often (none selected), when it fits (optional, kept in the Note) and whether it is new.
+// Steps has an i button for its background, opened only by choice. Nothing appears because a goal is low.
 import { type ReactNode, useState } from 'react';
 import { num } from '../../../shared/model/dates.ts';
-import type { Habit, HabitType, HabitWhen } from '../../../shared/model/types.ts';
+import type { Habit, HabitStart, HabitType, HabitWhen } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
-import { Input, RadioGrid, RowBtn } from '../ui.tsx';
-import { type HabitFill, openSheet } from '../../lib/ui.ts';
-import { DurationField } from '../pickers.tsx';
-import { durOf, durWords } from '../../lib/durwords.ts';
+import {
+  CUES,
+  type CueKind,
+  cueOf,
+  cueText,
+  EVERY_DAY_LINE,
+  FOURTH_NOTE,
+  groupsFor,
+  newInMonth,
+  START,
+  STEPS_INFO,
+  upByName,
+  WHERE,
+} from '../../lib/habitstarts.ts';
 import { routineOf } from '../../lib/habits.ts';
-import { SheetPage } from './frame.tsx';
+import { closeSheet, fail, type HabitFill, openSheet } from '../../lib/ui.ts';
+import { DurationField, TimeField } from '../pickers.tsx';
+import { Input, RadioGrid, RowBtn } from '../ui.tsx';
+import { SheetPage, Step } from './frame.tsx';
 import { Gone } from './parts.tsx';
 
 const TYPES: { v: HabitType; l: string }[] = [
   { v: 'tick', l: 'Tick' },
   { v: 'count', l: 'Count' },
   { v: 'mins', l: 'Minutes' },
-];
-const HELP: Record<HabitType, string> = {
-  tick: 'Done or not, like “Take vitamins”.',
-  count: 'A number a day with a goal, like 8 glasses of water.',
-  mins: 'Minutes a day with a goal, like 20 minutes of reading.',
-};
-
-/** Ready-made habits (owner's list). Each fills the form; everything can be changed. Steps gets its own key like any
- *  habit, never the special `steps` one (Fable's review). Nothing arrives with a number (ranked list 8, 17 Dec, the
- *  habits research): Steps and Water are counted with the goal left blank (Steps with a helper line), the rest are
- *  ticks, with minutes one tap away. */
-export const HABIT_STARTS: { l: string; t: HabitType; help?: string; routine?: Habit['routine'] }[] = [
-  { l: 'Steps', t: 'count', help: 'Your usual day plus 500 to 1,000 is a good start.' },
-  { l: 'Water', t: 'count' },
-  // Yoga batch A (19 Dec): these two offer the ready-made routines; a plain tick still counts.
-  { l: 'Yoga', t: 'tick', routine: 'yoga' },
-  { l: 'Stretch', t: 'tick', routine: 'stretch' },
-  { l: 'Read', t: 'tick' },
-  // Yoga batch B (20 Dec): Meditate offers its techniques; a plain tick still counts.
-  { l: 'Meditate', t: 'tick', routine: 'meditate' },
-  { l: 'Walk', t: 'tick' },
-  // Said as what to do, not what to stop (ranked list 9, 17 Dec, the habits research).
-  { l: 'Phone on charge', t: 'tick' },
 ];
 type WhenKind = 'day' | 'days' | 'times';
 const KINDS: { v: WhenKind; l: string }[] = [
@@ -54,156 +48,307 @@ const DAYS = [1, 2, 3, 4, 5, 6, 0].map((v) => ({
   aria: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][v] as string,
 }));
 const TIMES = [1, 2, 3, 4, 5, 6].map((v) => ({ v, l: String(v) }));
-const whenOf = (k: WhenKind, days: number[], times: number): HabitWhen | undefined =>
-  k === 'days' ? { days } : k === 'times' ? { times } : undefined;
+const FRESH: { v: 'yes' | 'no'; l: string }[] = [
+  { v: 'yes', l: 'Yes' },
+  { v: 'no', l: 'Most days already' },
+];
+/** How often as the sheet shows it: none selected for a habit whose how often was never chosen. */
+const kindOf = (w: HabitWhen | undefined, set: boolean): WhenKind | null =>
+  !set ? null : !w ? 'day' : 'open' in w ? null : 'days' in w ? 'days' : 'times';
 
-/** `k` is the habit to change, or null for a new one (`fill`: its name and when, from "Make a habit for this"). */
+/** Chips where one or none is on: a tap on the one that is on takes it off again. */
+function OneChips<T extends string | number>(p: {
+  label: string;
+  items: readonly { v: T; l: string }[];
+  value: T | null;
+  onPick: (v: T | null) => void;
+}): ReactNode {
+  return (
+    <div className="f">
+      <span className="flab" aria-hidden="true">
+        {p.label}
+      </span>
+      <div className="chips" role="group" aria-label={p.label}>
+        {p.items.map((it) => {
+          const on = it.v === p.value;
+          return (
+            <button
+              key={String(it.v)}
+              type="button"
+              className={`chip${on ? ' on' : ''}`}
+              aria-pressed={on}
+              onClick={() => p.onPick(on ? null : it.v)}
+            >
+              {it.l}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** `k` is the habit to change, or null for a new one (`fill`: its name and when, from "Make a habit for this"; or
+ *  set-up's "+ Your own"). */
 export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }): ReactNode {
-  const h = k ? cfg().habits.find((x) => x.k === k) : undefined;
-  const [label, setLabel] = useState(h?.label ?? fill?.label ?? ''),
-    [sub, setSub] = useState(h?.sub ?? ''),
+  const h = k ? cfg().habits.find((x) => x.k === k) : undefined,
+    cue = cueOf(h?.sub ?? ''),
+    w = h ? h.when : fill?.when,
+    [start, setStart] = useState<HabitStart | '' | null>(h ? (h.start ?? '') : fill ? '' : null),
+    [label, setLabel] = useState(h?.label ?? fill?.label ?? ''),
     [t, setT] = useState<HabitType>(h?.t ?? 'tick'),
     [goal, setGoal] = useState(h?.goal != null ? String(h.goal) : ''),
-    w = h ? h.when : fill?.when,
-    [kind, setKind] = useState<WhenKind>(!w ? 'day' : 'days' in w ? 'days' : 'times'),
-    [days, setDays] = useState<number[]>(w && 'days' in w ? w.days : [1, 3, 5]),
-    [times, setTimes] = useState(w && 'times' in w ? w.times : 3),
-    [start, setStart] = useState<string | null>(null),
-    // Only while it is still that start's habit (renamed, it's the person's own: review).
-    startHelp = label.trim() === start ? HABIT_STARTS.find((x) => x.l === start)?.help : undefined;
+    [size, setSize] = useState<number | null>(h?.size ?? null),
+    [where, setWhere] = useState<Habit['where'] | null>(h?.where ?? null),
+    [at, setAt] = useState(h?.at ?? ''),
+    [kind, setKind] = useState<WhenKind | null>(kindOf(w, !!h || !!fill?.when)),
+    [days, setDays] = useState<number[]>(w && 'days' in w ? w.days : []),
+    [times, setTimes] = useState<number | null>(w && 'times' in w ? w.times : null),
+    [cueKind, setCueKind] = useState<CueKind | null>(cue.kind),
+    [cueAfter, setCueAfter] = useState(cue.text),
+    [cueTime, setCueTime] = useState(cue.time),
+    [fresh, setFresh] = useState<'yes' | 'no' | null>(h?.fresh == null ? null : h.fresh ? 'yes' : 'no'),
+    [ask, setAsk] = useState(false),
+    [info, setInfo] = useState(false);
   if (k && !h) return <Gone />;
+  const info0 = start ? START[start] : null,
+    own = start === '',
+    // A start that has been picked or the person's own: the rest of the sheet shows.
+    chosen = start !== null;
   const flip = (d: number): void => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort());
+  const save = (sure: boolean): void => {
+    // How often: none chosen is kept as not chosen (never every day for them).
+    if (kind === 'times' && !times) {
+      fail('Choose how many times a week');
+      return;
+    }
+    const when: HabitWhen | undefined =
+      kind === null ? { open: true } : kind === 'days' ? { days } : kind === 'times' && times ? { times } : undefined;
+    // A fourth new habit in 28 days: one note, before it is added (the agreed rules: no cap).
+    if (!h && !sure && fresh !== 'no' && newInMonth() >= 3) {
+      setAsk(true);
+      return;
+    }
+    const kindNow = info0?.kind,
+      counted = kindNow === 'goal' && goal.trim() !== '',
+      tt: HabitType = own ? t : counted ? 'count' : 'tick';
+    A.saveHabit(k, {
+      label: own ? label : kindNow === 'upby' ? upByName(at) : (info0?.l ?? label),
+      sub: cueText(cueKind, cueAfter, cueTime),
+      t: tt,
+      goal: tt === 'tick' ? null : num(goal),
+      when,
+      ...(tt === 'tick' && (own || kindNow === 'size') && size ? { size } : {}),
+      ...(start ? { start } : {}),
+      ...(kindNow === 'phone' && where ? { where } : {}),
+      ...(kindNow === 'upby' && at ? { at } : {}),
+      ...(fresh ? { fresh: fresh === 'yes' } : {}),
+      // A routine habit stays one while it's a tick (a changed one keeps what it was).
+      ...(tt === 'tick' && (h?.routine ?? info0?.routine) ? { routine: h?.routine ?? info0?.routine } : {}),
+    });
+  };
+  const cueLabel = kind === 'times' ? 'When does this usually fit? (optional)' : 'When will you do it? (optional)';
   return (
     <SheetPage
-      title={h ? 'Change habit' : 'Add a habit'}
-      save={{
-        l: h ? 'Save' : 'Add',
-        on: () => {
-          // A routine habit stays one while it's a tick (a new one from the Yoga or Stretch start; a changed one keeps
-          // what it was).
-          const routine = h ? h.routine : HABIT_STARTS.find((x) => x.l === start)?.routine;
-          return A.saveHabit(k, {
-            label,
-            sub,
-            t,
-            goal: num(goal),
-            when: whenOf(kind, days, times),
-            ...(routine && t === 'tick' ? { routine } : {}),
-          });
-        },
-      }}
+      title={h ? h.label : info0 ? info0.l : 'Add a habit'}
+      save={{ l: h ? 'Done' : 'Add', on: () => save(false), off: !chosen }}
+      info={start === 'steps' ? { label: 'About steps', on: () => setInfo(true) } : undefined}
       size="full"
     >
-      {h ? null : (
-        <div className="q">
-          <span className="ql" aria-hidden="true">
-            Start from
-          </span>
-          <RadioGrid
-            label="Start from"
-            wrap
-            items={[...HABIT_STARTS.map((x) => ({ v: x.l, l: x.l })), { v: '', l: 'Your own' }]}
-            value={start}
-            onPick={(v) => {
-              setStart(v);
-              const x = HABIT_STARTS.find((y) => y.l === v);
-              // The name follows the start only while empty or still a start's own name, never over typing (review).
-              if (!label.trim() || HABIT_STARTS.some((y) => y.l === label)) setLabel(x?.l ?? '');
-              setT(x?.t ?? 'tick');
-              setGoal('');
-            }}
-          />
+      {ask ? (
+        <div className="callout" role="group" aria-label="Four new ones this month">
+          <p className="m0" role="status">
+            {FOURTH_NOTE}
+          </p>
+          <div className="btns eq">
+            <button type="button" className="btn tonal sm" onClick={() => save(true)}>
+              Add now
+            </button>
+            <button type="button" className="btn tonal sm" onClick={closeSheet}>
+              Save it for later
+            </button>
+          </div>
         </div>
+      ) : null}
+      {h || fill ? null : (
+        <StartPick
+          value={start}
+          onPick={(v) => {
+            setStart(v);
+            setGoal('');
+            setSize(null);
+            setWhere(null);
+            setAt('');
+            if (v !== '') setLabel('');
+          }}
+        />
       )}
-      {h && routineOf(h) === 'meditate' && t === 'tick' ? (
+      {h && routineOf(h) === 'meditate' && h.t === undefined ? (
         <div className="list group">
           <RowBtn title="Techniques" chevron onClick={() => openSheet({ k: 'techniques', habit: h.k })} />
         </div>
-      ) : h?.routine && t === 'tick' ? (
+      ) : h?.routine && !h.t ? (
         <div className="list group">
           <RowBtn title="Routines" chevron onClick={() => openSheet({ k: 'routines', habit: h.k })} />
         </div>
       ) : null}
-      <Input label="Name" value={label} onChange={setLabel} max={60} />
-      <div className="q">
-        <span className="ql" aria-hidden="true">
-          How you log it
-        </span>
-        <RadioGrid items={TYPES} value={t} onPick={setT} label="How you log it" />
-        <small>{HELP[t]}</small>
-      </div>
-      {/* No time of day (owner, 18 Dec). A tick can say how long, in words under its name ("10 min"), picked on the
-          wheels; minutes are a goal on the same wheels. */}
-      {t === 'tick' ? (
-        <DurationField
-          label="How long (optional)"
-          mins={durOf(sub)}
-          maxH={3}
-          start={10}
-          optional
-          onChange={(m) => setSub(durWords(m))}
-        />
-      ) : t === 'mins' ? (
-        <DurationField
-          label="Goal a day"
-          mins={num(goal) ?? 0}
-          maxH={24}
-          start={20}
-          onChange={(m) => setGoal(String(m))}
-        />
-      ) : null}
-      {t === 'count' ? <Input type="number" label="Goal a day" value={goal} onChange={setGoal} mode="numeric" /> : null}
-      {t === 'count' && startHelp ? <small>{startHelp}</small> : null}
-      <div className="q">
-        <span className="ql" aria-hidden="true">
-          When
-        </span>
-        <RadioGrid label="When" items={KINDS} value={kind} onPick={setKind} />
-      </div>
-      {kind === 'days' ? (
-        <div className="f">
-          <span className="flab" aria-hidden="true">
-            Days
-          </span>
-          <div className="chips days" role="group" aria-label="Days">
-            {DAYS.map((d) => {
-              const on = days.includes(d.v);
-              return (
-                <button
-                  key={d.v}
-                  type="button"
-                  className={`chip${on ? ' on' : ''}`}
-                  aria-pressed={on}
-                  aria-label={d.aria}
-                  onClick={() => flip(d.v)}
-                >
-                  {d.l}
-                </button>
-              );
-            })}
+      {own ? (
+        <>
+          <Input label="Name" value={label} onChange={setLabel} max={60} />
+          <div className="q">
+            <span className="ql" aria-hidden="true">
+              How you log it
+            </span>
+            <RadioGrid items={TYPES} value={t} onPick={setT} label="How you log it" />
           </div>
-        </div>
+          {t === 'tick' ? (
+            <DurationField
+              label="How long (optional)"
+              mins={size ?? 0}
+              maxH={3}
+              start={0}
+              optional
+              onChange={(m) => setSize(m || null)}
+            />
+          ) : t === 'mins' ? (
+            <DurationField
+              label="Goal a day"
+              mins={num(goal) ?? 0}
+              maxH={24}
+              start={0}
+              onChange={(m) => setGoal(String(m))}
+            />
+          ) : (
+            <Input type="number" label="Goal a day" value={goal} onChange={setGoal} mode="numeric" />
+          )}
+        </>
+      ) : info0?.kind === 'goal' ? (
+        <>
+          <Input
+            type="number"
+            label="Goal a day"
+            value={goal}
+            onChange={setGoal}
+            mode="numeric"
+            placeholder={start === 'steps' ? 'Steps' : 'Glasses'}
+          />
+          {info0.help ? <small>{info0.help}</small> : null}
+        </>
+      ) : info0?.kind === 'size' ? (
+        <OneChips
+          label="How long"
+          items={(info0.sizes ?? []).map((m) => ({ v: m, l: `${m} min` }))}
+          value={size}
+          onPick={setSize}
+        />
+      ) : info0?.kind === 'phone' ? (
+        <OneChips label="Which way?" items={WHERE} value={where ?? null} onPick={setWhere} />
+      ) : info0?.kind === 'upby' ? (
+        <TimeField label="Time" value={at} onChange={setAt} optional />
       ) : null}
-      {kind === 'times' ? (
-        <div className="q">
-          <span className="ql" aria-hidden="true">
-            Times a week
-          </span>
-          <RadioGrid label="Times a week" items={TIMES} value={times} onPick={setTimes} />
-        </div>
+      {chosen ? (
+        <>
+          <div className="q">
+            <span className="ql" aria-hidden="true">
+              How often
+            </span>
+            <RadioGrid label="How often" items={KINDS} value={kind} onPick={setKind} wrap />
+            {kind === 'day' ? <small>{EVERY_DAY_LINE}</small> : null}
+          </div>
+          {kind === 'days' ? (
+            <div className="f">
+              <span className="flab" aria-hidden="true">
+                Days
+              </span>
+              <div className="chips days" role="group" aria-label="Days">
+                {DAYS.map((d) => {
+                  const on = days.includes(d.v);
+                  return (
+                    <button
+                      key={d.v}
+                      type="button"
+                      className={`chip${on ? ' on' : ''}`}
+                      aria-pressed={on}
+                      aria-label={d.aria}
+                      onClick={() => flip(d.v)}
+                    >
+                      {d.l}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+          {kind === 'times' ? (
+            <div className="q">
+              <span className="ql" aria-hidden="true">
+                Times a week
+              </span>
+              <RadioGrid label="Times a week" items={TIMES} value={times} onPick={setTimes} />
+            </div>
+          ) : null}
+          <OneChips label={cueLabel} items={CUES} value={cueKind} onPick={setCueKind} />
+          {cueKind === 'after' ? <Input label="After what?" value={cueAfter} onChange={setCueAfter} max={60} /> : null}
+          {cueKind === 'time' ? <TimeField label="Time" value={cueTime} onChange={setCueTime} optional /> : null}
+          <div className="q">
+            <span className="ql" aria-hidden="true">
+              Is this new for you?
+            </span>
+            <RadioGrid label="Is this new for you?" items={FRESH} value={fresh} onPick={setFresh} />
+          </div>
+        </>
       ) : null}
-      {/* Ranked list 17 (17 Dec, the habits research): two lines of information, on adding a habit only. */}
-      {h ? null : (
-        <small>
-          A daily habit takes about two months to feel automatic, and that varies a lot. A day off makes no measurable
-          difference.
-        </small>
-      )}
       {h ? (
         <button type="button" className="btn text bad" onClick={() => A.removeHabit(h.k)}>
           Remove habit
         </button>
       ) : null}
+      {start === 'steps' ? (
+        <Step open={info} title="About steps" onBack={() => setInfo(false)}>
+          <p className="m0">{STEPS_INFO}</p>
+        </Step>
+      ) : null}
     </SheetPage>
+  );
+}
+
+/** A new habit's start: the four groups (with Yoga, Settings › Habits only adds habits here), or the person's own. */
+function StartPick({ value, onPick }: { value: HabitStart | '' | null; onPick: (v: HabitStart | '') => void }) {
+  return (
+    <div className="hbpick">
+      {groupsFor(true).map((g) => (
+        <div key={g.t} className="fsec">
+          <h3 className="over" id={`hs-${g.t}`}>
+            {g.t}
+          </h3>
+          <div className="chips" role="group" aria-labelledby={`hs-${g.t}`}>
+            {g.starts.map((s) => {
+              const on = value === s;
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  className={`chip${on ? ' on' : ''}`}
+                  aria-pressed={on}
+                  onClick={() => onPick(s)}
+                >
+                  {START[s].l}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      <div className="chips" role="group" aria-label="Your own">
+        <button
+          type="button"
+          className={`chip${value === '' ? ' on' : ''}`}
+          aria-pressed={value === ''}
+          onClick={() => onPick('')}
+        >
+          Your own
+        </button>
+      </div>
+    </div>
   );
 }

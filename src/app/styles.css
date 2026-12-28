@@ -2050,3 +2050,9 @@ p.foot.rcfoot{margin:0}
 .uname .athandle input{flex:1;min-width:0;width:100%}
 .flowstep > .stepper{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2) var(--s3)}
 .flowstep > .stepper output{font-size:var(--t-title2);color:var(--ink);min-width:2.5em}
+/* Habits set-up (28 Dec): the groups of starts, a habit's row with Edit or Set up, and the Steps i button. */
+.hbpick{display:flex;flex-direction:column;gap:var(--s4)}
+.hbpick .fsec{display:flex;flex-direction:column;gap:var(--s2)}
+.hrows .hact{flex:none;color:var(--accent);font-weight:600;min-width:var(--tap);min-height:var(--tap);display:grid;place-items:center;padding:0 var(--s2)}
+.shead h2 .info{display:inline-grid;vertical-align:middle;margin:-10px 0 -10px var(--s1);font-family:var(--body);font-weight:700}
+.shead h2 .info span{width:28px;height:28px;border-radius:var(--r-full);background:var(--fill);display:grid;place-items:center;font-size:var(--t-sub)}

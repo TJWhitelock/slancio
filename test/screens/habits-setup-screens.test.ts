@@ -7,7 +7,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import * as F from '../../src/app/lib/flow.ts';
-import { useDocs } from '../fixtures.ts';
+import { useDocs as docs } from '../fixtures.ts';
 
 type Mod = Record<string, unknown>;
 const M: Record<string, Mod> = {};
@@ -22,7 +22,8 @@ const text = (h: string): string =>
     .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ');
 beforeAll(async () => {
-  for (const f of ['views/onboarding/about.tsx', 'views/setup/Flow.tsx']) M[f] = await load(f);
+  for (const f of ['views/onboarding/about.tsx', 'views/setup/Flow.tsx', 'components/sheets/habit.tsx'])
+    M[f] = await load(f);
 });
 
 describe('What should Slancio plan?', () => {
@@ -35,7 +36,7 @@ describe('What should Slancio plan?', () => {
 
 /** A plan part-way through set-up with Habits ticked. */
 const habitsDue = (): void => {
-  useDocs({}, (c) => {
+  docs({}, (c) => {
     c.habits = [];
     c.settings.track = { ...c.settings.track, habits: true, train: false, study: false, food: 'off' };
     c.settings.setup = { todo: [], planner: false, nudge: true, planBy: 'days', planChosen: 'days', habits: true };
@@ -101,5 +102,107 @@ describe('Your habits', () => {
     expect(h).toContain('aria-label="Back to Which habits?"');
     // No streaks, no source lines.
     expect(t).not.toMatch(/streak|in a row|NHS|study|source/i);
+  });
+});
+
+const sheet = (k: string | null, fill?: Record<string, unknown>): string =>
+  renderToStaticMarkup(el('components/sheets/habit.tsx', 'HabitSheet', { k, ...(fill ? { fill } : {}) }));
+/** The saved habit made from start `s` with nothing filled in, as set-up's Next leaves it. */
+const made = (s: string): string => {
+  docs({}, (c) => {
+    c.habits = [];
+  });
+  F._resetFlowForTest();
+  expect(F.savePicks(new Set([s as never]), new Set())).toBeNull();
+  return cfg().habits[0]?.k ?? '';
+};
+const pressed = (h: string): number => (h.match(/aria-pressed="true"|aria-checked="true"/g) ?? []).length;
+
+describe('the habit sheet', () => {
+  it('Steps: the goal a day empty, its one helper line, the i button; nothing selected anywhere', () => {
+    const h = sheet(made('steps')),
+      t = text(h);
+    expect(h).toContain('>Steps<button');
+    expect(h).toContain('aria-label="About steps"');
+    expect(h).toMatch(/Goal a day<input type="number"[^>]*placeholder="Steps"[^>]*value=""/);
+    expect(t).toContain('Your usual day plus 500 to 1,000 is a good start.');
+    for (const x of ['How often', 'Every day', 'Chosen days', 'Times a week', 'When will you do it? (optional)'])
+      expect(t, x).toContain(x);
+    for (const x of ['After something I already do', 'At a time', 'No set moment', 'Is this new for you?'])
+      expect(t, x).toContain(x);
+    expect(t).toContain('Most days already');
+    expect(pressed(h)).toBe(0);
+    // The background is never on the sheet itself, and no slack line until Every day is chosen.
+    expect(t).not.toContain('pedometer');
+    expect(t).not.toContain('A day or two off');
+    expect(t).toContain('Done');
+  });
+  it('Water: empty, with its own helper line; no i button', () => {
+    const h = sheet(made('water'));
+    expect(h).toMatch(/Goal a day<input type="number"[^>]*value=""/);
+    expect(text(h)).toContain('Your usual day plus 1 or 2 is a good start.');
+    expect(h).not.toContain('About steps');
+  });
+  it('Read, Meditate and Stretch: a tick with size chips, none selected', () => {
+    expect(text(sheet(made('read')))).toContain('How long 5 min 10 min 20 min');
+    expect(text(sheet(made('meditate')))).toContain('How long 2 min 5 min 10 min');
+    const st = sheet(made('stretch'));
+    expect(text(st)).toContain('How long 2 min 5 min 10 min');
+    expect(pressed(st)).toBe(0);
+    expect(st).not.toContain('Goal a day');
+  });
+  it('Phone on charge: three equal choices, none selected; Up by…: a blank time', () => {
+    const p = sheet(made('phone'));
+    expect(text(p)).toContain('Which way? Outside the bedroom Across the room On silent');
+    expect(pressed(p)).toBe(0);
+    const u = sheet(made('upby'));
+    expect(text(u)).toContain('Time Not set');
+  });
+  it('a tick start asks only how often, when and whether it is new', () => {
+    const t = text(sheet(made('teeth')));
+    expect(t).not.toMatch(/Goal a day|How long|Name|How you log it/);
+    expect(t).toContain('How often');
+  });
+  it('Every day shows the slack line under it, and only then', () => {
+    const k = made('teeth');
+    A.saveHabit(k, { label: 'Clean between teeth', sub: '', t: 'tick', goal: null, start: 'teeth' });
+    expect(text(sheet(k))).toContain('Every day is the aim. A day or two off in a week is part of the plan.');
+  });
+  it('a times-a-week habit asks "When does this usually fit?"', () => {
+    const k = made('read');
+    A.saveHabit(k, { label: 'Read', sub: 'In bed', t: 'tick', goal: null, start: 'read', when: { times: 3 } });
+    const t = text(sheet(k));
+    expect(t).toContain('When does this usually fit? (optional)');
+    expect(t).not.toContain('When will you do it?');
+    // The Note read back: what it comes after, written in.
+    expect(sheet(k)).toContain('value="In bed"');
+  });
+  it('adding: the four groups (Yoga too, in Settings) and Your own; nothing picked, nothing else until picked', () => {
+    docs({}, (c) => void (c.habits = []));
+    const h = sheet(null),
+      t = text(h);
+    for (const g of ['Body', 'Mind', 'Hobbies', 'People']) expect(h).toContain(`>${g}</h3>`);
+    expect(t).toContain('Yoga');
+    expect(t).toContain('Your own');
+    expect(pressed(h)).toBe(0);
+    expect(t).not.toContain('How often');
+    expect(h).toMatch(/<button type="button" class="btn text sm hb save" disabled="">Add<\/button>/);
+  });
+  it('+ Your own: a name, how you log it; no helper lines, no two-months line, nothing pre-filled', () => {
+    docs({}, (c) => void (c.habits = []));
+    const h = sheet(null, { label: '', own: true }),
+      t = text(h);
+    expect(t).toContain('Name');
+    expect(t).toContain('How you log it');
+    expect(t).not.toMatch(/Done or not|like 8 glasses|20 minutes of reading|two months|Start from|Body/);
+    expect(t).toContain('How long (optional) Not set');
+    expect(h).not.toMatch(/value="\d+"/);
+  });
+  it('no number is filled in for any start, and nothing says "safe"', () => {
+    for (const s of ['steps', 'water', 'teeth', 'stretch', 'upby', 'shower', 'meditate', 'read', 'phone']) {
+      const h = sheet(made(s));
+      expect(h, s).not.toMatch(/value="\d+"/);
+      expect(text(h), s).not.toMatch(/\bsafer?\b|streak|NHS|GP\b/i);
+    }
   });
 });
