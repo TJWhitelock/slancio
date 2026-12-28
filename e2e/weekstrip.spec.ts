@@ -306,3 +306,27 @@ test('the date at the top is a button that opens the calendar: a date picked is 
   );
   await page.context().close();
 });
+
+test('zoomed in, a swipe across the strip never changes week (a sideways drag pans then)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'weekzoom@example.com', 390, 844);
+  // Pinched in to twice the size, as the phone reports it.
+  await page.evaluate(() => {
+    const w = window as unknown as { zoom: number };
+    w.zoom = 2;
+    if (window.visualViewport)
+      Object.defineProperty(window.visualViewport, 'scale', { get: () => w.zoom, configurable: true });
+  });
+  await swipe(page, page.locator('.daynav .days'), -120);
+  await expect(page.locator('.daynav .dayb .dn').first()).toHaveText(date(0));
+  // Back at 1:1, the same swipe changes week.
+  await page.evaluate(() => {
+    (window as unknown as { zoom: number }).zoom = 1;
+  });
+  await swipe(page, page.locator('.daynav .days'), -120);
+  await expect(page.locator('.daynav .dayb .dn').first()).toHaveText(date(7));
+  await page.context().close();
+});
