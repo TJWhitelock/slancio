@@ -99,19 +99,13 @@ describe('when a habit shows, and how it counts', () => {
 
 // Loaded by path: the test type-check has no JSX, and these are only rendered.
 type Screen = FunctionComponent<Record<string, unknown>>;
-let HabitSheet: Screen,
-  HabitRow: Screen,
-  Look: Screen,
-  HABIT_STARTS: { l: string; t: string; help?: string; goal?: number }[];
+let HabitRow: Screen, Look: Screen;
 beforeAll(async () => {
   const load = async (file: string) =>
     (await import(/* @vite-ignore */ fileURLToPath(new URL(`../../src/app/${file}`, import.meta.url)))) as Record<
       string,
       unknown
     >;
-  const sheet = await load('components/sheets/habit.tsx');
-  HabitSheet = sheet.HabitSheet as Screen;
-  HABIT_STARTS = sheet.HABIT_STARTS as typeof HABIT_STARTS;
   HabitRow = (await load('views/today/Habits.tsx')).HabitRow as Screen;
   Look = (await load('views/settings/look.tsx')).Look as Screen;
 });
@@ -154,31 +148,7 @@ describe('on screen', () => {
     expect(p).not.toContain('in 4 weeks');
     expect(p).not.toContain('times since');
   });
-  it('ready-made starts arrive with no number (ranked list 8, 17 Dec): Steps and Water counted, the rest ticks', () => {
-    for (const x of HABIT_STARTS) expect(x.goal, x.l).toBeUndefined();
-    expect(HABIT_STARTS.filter((x) => x.t === 'count').map((x) => x.l)).toEqual(['Steps', 'Water']);
-    expect(HABIT_STARTS.filter((x) => x.t === 'mins')).toEqual([]);
-    expect(HABIT_STARTS.find((x) => x.l === 'Steps')?.help).toBe('Your usual day plus 500 to 1,000 is a good start.');
-    const add = renderToStaticMarkup(createElement(HabitSheet, { k: null }));
-    expect(add).not.toMatch(/value="(8|20|8000)"/);
-    // No time of day (owner, 18 Dec): a tick says how long, picked on the wheels; a habit to do, never one to stop.
-    expect(add).not.toContain('When will you do it?');
-    expect(add).toContain('How long (optional)');
-    expect(HABIT_STARTS.map((x) => x.l)).toContain('Phone on charge');
-    expect(HABIT_STARTS.map((x) => x.l)).not.toContain('No phone in bed');
-    // Ranked list 17: two lines of information, when adding only.
-    expect(add).toContain('about two months to feel automatic');
-    expect(renderToStaticMarkup(createElement(HabitSheet, { k: 'stretch' }))).not.toContain('about two months');
-  });
-  it('the sheet: ready-made starts only when adding, and When with its choices', () => {
-    const add = renderToStaticMarkup(createElement(HabitSheet, { k: null }));
-    for (const x of [...HABIT_STARTS.map((s) => s.l), 'Your own', 'Every day', 'Chosen days', 'Times a week'])
-      expect(add, x).toContain(`>${x}<`);
-    const change = renderToStaticMarkup(createElement(HabitSheet, { k: 'stretch' }));
-    expect(change).not.toContain('Start from');
-    expect(change).toContain('aria-label="Monday"');
-    expect(change).not.toContain('changes how past days count');
-    // A Steps start is a habit of its own, never the special steps key (Fable's review).
+  it('a Steps start is a habit of its own, never the special steps key (Fable’s review)', () => {
     A.saveHabit(null, { label: 'Steps', sub: '', t: 'count', goal: 8000, when: { times: 4 } });
     const steps = cfg().habits.find((h) => h.label === 'Steps');
     expect(steps?.k).not.toBe('steps');

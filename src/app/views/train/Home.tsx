@@ -33,7 +33,7 @@ import { go, openSheet, ui } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { Acc, Check, HeroActions, RowBtn } from '../../components/ui.tsx';
 import { cardioDone, cardioWeekOf, easierWeekOn } from '../../lib/exercise.ts';
-import { planOn, trackingOn, weekStats } from '../../lib/dated.ts';
+import { planOn, stepsGoal, stepsHabit, trackingOn, weekStats } from '../../lib/dated.ts';
 import { hasGymPlan } from '../../lib/areas.ts';
 import { readDay } from '../../lib/docs.ts';
 import { habitDone, habitOwed } from '../../lib/habits.ts';
@@ -300,9 +300,12 @@ function ThisWeek({ d }: { d: string }): ReactNode {
     cardioDoneN = cardio.filter((x) => cardioDone(x.date, x.id)).length,
     ws = wkStart(d),
     soFar = Array.from({ length: 7 }, (_, i) => addD(ws, i)).filter((x) => x <= today()),
-    stepsOn = (x: string) => planOn(x).habits.find((h) => h.k === 'steps'),
+    // The one Steps (review, 28 Dec): the Steps habit, from the ready-made start or the plan's own steps row.
+    stepsOn = stepsHabit,
     hidden = numbersHidden(),
-    showSteps = trackingOn(d).habits && s.show.steps !== false && !!stepsOn(d),
+    sNow = stepsOn(d),
+    goalNow = stepsGoal(sNow),
+    showSteps = trackingOn(d).habits && !!sNow && s.show[sNow.k] !== false,
     steps = soFar.filter((x) => {
       const h = stepsOn(x);
       return !!h && habitDone(h, readDay(x));
@@ -314,6 +317,8 @@ function ThisWeek({ d }: { d: string }): ReactNode {
       return !!h && habitOwed(h, x);
     }).length,
     sw = stepsOn(d)?.when,
+    // How often not chosen (28 Dec): nothing is owed, so only the days done are said ("2 days").
+    open = !!sw && 'open' in sw,
     stepsOf = sw && 'times' in sw ? sw.times : Math.max(owedDays, steps),
     stepsUnit = sw && 'times' in sw ? 'this week' : stepsOf === 1 ? 'day' : 'days';
   const dots = Array.from({ length: Math.min(7, st.liftTarget) }, (_, i) => i < st.lifts);
@@ -359,16 +364,21 @@ function ThisWeek({ d }: { d: string }): ReactNode {
           </li>
         ) : null}
         {/* A Busy week with nothing ticked owes no days (ranked list 18): no "0 of 0 days". */}
-        {showSteps && stepsOf > 0 ? (
+        {/* No how often and nothing done yet: no row, rather than a zero. */}
+        {showSteps && (open ? steps > 0 : stepsOf > 0) ? (
           <li className="row">
             <span className="dot a-move" aria-hidden="true" />
             <span className="lbl">
               <span className="what">Steps</span>
               {/* Hide numbers (ranked list 10): no target and no count. */}
-              {hidden ? null : <small className="num">{`${s.steps.toLocaleString('en-GB')} a day`}</small>}
+              {hidden || !goalNow ? null : <small className="num">{`${goalNow.toLocaleString('en-GB')} a day`}</small>}
             </span>
             {hidden ? null : (
-              <span className="val num">{`${Math.min(steps, stepsOf)} of ${stepsOf} ${stepsUnit}`}</span>
+              <span className="val num">
+                {open
+                  ? `${steps} ${steps === 1 ? 'day' : 'days'}`
+                  : `${Math.min(steps, stepsOf)} of ${stepsOf} ${stepsUnit}`}
+              </span>
             )}
           </li>
         ) : null}

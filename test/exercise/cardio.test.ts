@@ -487,3 +487,30 @@ describe('the suggestion engine (property)', () => {
     );
   });
 });
+
+describe('Your week (27 Dec, D10): the day of the longer session, or none', () => {
+  it('the long session goes on the day picked when no rule stops it', () => {
+    expect(days(weekPlan({ plan: plan({ perWeek: 3, longDay: 0 }), date: MON }))).toBe('2:intervals 4:easy 0:long');
+    expect(days(weekPlan({ plan: plan({ perWeek: 2, longDay: 6 }), date: MON }))).toBe('2:intervals 6:long');
+  });
+  it('None: no long session at all, the slot an easy one', () => {
+    const w = weekPlan({ plan: plan({ perWeek: 3, noLong: true }), date: MON });
+    expect(w.sessions.some((s) => s.type === 'long')).toBe(false);
+    expect(w.sessions).toHaveLength(3);
+  });
+  it('the legs rule still wins: heavy legs on Monday keeps the long session off Sunday', () => {
+    const w = weekPlan({ plan: plan({ perWeek: 3, longDay: 0 }), date: MON, legs: [{ day: 1 }] });
+    expect(w.sessions.find((s) => s.type === 'long')?.day).not.toBe(0);
+  });
+  it('kept by the cleaner, and a bad day or flag dropped', () => {
+    const base = { ...defaultCardio(MON) };
+    expect(cleanCardio({ ...base, longDay: 0 })?.longDay).toBe(0);
+    expect(cleanCardio({ ...base, longDay: 6 })?.longDay).toBe(6);
+    expect(cleanCardio({ ...base, noLong: true })?.noLong).toBe(true);
+    for (const bad of [7, -1, 2.5, '6', null]) expect(cleanCardio({ ...base, longDay: bad })?.longDay).toBeUndefined();
+    expect(cleanCardio({ ...base, noLong: 'yes' })?.noLong).toBeUndefined();
+    // Both given: None wins, so the plan never says both.
+    const both = cleanCardio({ ...base, longDay: 6, noLong: true });
+    expect([both?.longDay, both?.noLong]).toEqual([undefined, true]);
+  });
+});

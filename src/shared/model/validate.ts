@@ -35,6 +35,8 @@ import {
   type AnyStored,
   type Block,
   type Habit,
+  HABIT_STARTS,
+  type HabitStart,
   type HabitWhen,
   type Body,
   type Card,
@@ -94,6 +96,8 @@ export const cleanDate = (v: unknown): string | null =>
 export const asObject = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {});
 /** The highest goal a counted or timed habit can have, and the most a day can log for one. */
 export const MAX_HABIT_GOAL = 10_000;
+/** A tick's longest size, in minutes (the How long wheels go to 3 hours). */
+export const MAX_HABIT_SIZE = 180;
 export const MAX_HABIT_NUM = 100_000;
 /** Keys the built-in daily items use on Today, so a habit can't take one. */
 const RESERVED_HABIT = new Set(['brisk', 'weigh', 'period']);
@@ -105,7 +109,6 @@ export const SETTING_MAX: Record<(typeof NUM_SETTINGS)[number], number> = {
   kcal: 20000,
   protein: 1000,
   studyMin: 168,
-  steps: 200000,
   lifts: 14,
   pilates: 14,
   carbs: 2000,
@@ -228,6 +231,7 @@ export function cleanSetup(v: unknown): Setup {
     planChosen: o.planChosen === 'days' ? 'days' : 'times',
     ...(typeof o.studyAt === 'string' && cleanTime(o.studyAt) ? { studyAt: cleanTime(o.studyAt) } : {}),
     ...((SPLIT_KEYS as readonly unknown[]).includes(o.splitPick) ? { splitPick: o.splitPick as string } : {}),
+    ...(o.habits === true ? { habits: true as const } : {}),
   };
 }
 /** One weekday's blocks, up to 60, for a plan saved with version `v`. Version 4: waking up and going to bed are time
@@ -259,6 +263,7 @@ export function cleanBlocks(v: unknown, planV: unknown): Block[] {
  *  every day (none). */
 export function cleanWhen(v: unknown): HabitWhen | undefined {
   const w = asObject(v);
+  if (w.open === true) return { open: true };
   if (Array.isArray(w.days)) {
     const days = [...new Set(w.days.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
     return days.length && days.length < 7 ? { days } : undefined;
@@ -282,6 +287,18 @@ export function cleanHabits(v: unknown): Habit[] {
       // Yoga batch A: a routine habit is a tick (batch B: Meditate's techniques too).
       if (!out.t && (h.routine === 'yoga' || h.routine === 'stretch' || h.routine === 'meditate'))
         out.routine = h.routine;
+      // Habits set-up (28 Dec): the start, a tick's size, the phone's choice, the up-by time, new or not, added when.
+      if ((HABIT_STARTS as readonly unknown[]).includes(h.start)) out.start = h.start as HabitStart;
+      const size = h.size;
+      if (!out.t && typeof size === 'number' && Number.isInteger(size) && size >= 1 && size <= MAX_HABIT_SIZE)
+        out.size = size;
+      if (h.where === 'out' || h.where === 'across' || h.where === 'silent') out.where = h.where;
+      const at = cleanTime(h.at);
+      if (at) out.at = at;
+      if (typeof h.fresh === 'boolean') out.fresh = h.fresh;
+      const added = cleanDate(h.added);
+      if (added) out.added = added;
+      if (h.noCue === true) out.noCue = true;
       return out;
     })
     .filter((h) => h.k && h.label && !RESERVED_HABIT.has(h.k))
@@ -425,6 +442,16 @@ export function cleanCfg(raw: unknown): Cfg {
   if (typeof s.homeDbMax === 'number' && s.homeDbMax >= 1 && s.homeDbMax <= 100 && Number.isInteger(s.homeDbMax * 2))
     st.homeDbMax = s.homeDbMax;
   else delete st.homeDbMax;
+  // Your week (27 Dec): the days you could train, each a weekday, kept once and sorted; anything else and it goes.
+  const td = s.trainDays;
+  if (
+    Array.isArray(td) &&
+    td.length &&
+    td.length <= 14 &&
+    td.every((d) => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6)
+  )
+    st.trainDays = [...new Set(td as number[])].sort((a, b) => a - b);
+  else delete st.trainDays;
   // Meal preferences for recipes (21 Dec): each switch on, eating 3 times a day, or not there at all.
   const foodPrefs = cleanFoodPrefs(s.foodPrefs);
   if (foodPrefs) st.foodPrefs = foodPrefs;

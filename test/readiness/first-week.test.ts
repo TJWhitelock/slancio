@@ -41,7 +41,10 @@ async function newPlan(d: Partial<F.ExDraft>): Promise<void> {
       { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null },
     ),
   ).toBe(true);
-  expect(F.saveArea('exercise', { ...F.exDraft(), ...d } as F.ExDraft)).toBeNull();
+  // Your week (27 Dec): the days you could train and each workout's length are asked too.
+  expect(
+    F.saveArea('exercise', { ...F.exDraft(), avail: [1, 2, 3, 4, 5, 6, 0], liftMins: 45, ...d } as F.ExDraft),
+  ).toBeNull();
 }
 const gym: Partial<F.ExDraft> = {
   cardio: 'no',

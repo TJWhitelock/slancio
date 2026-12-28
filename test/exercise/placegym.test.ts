@@ -6,7 +6,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { CardioSession } from '../../src/shared/model/cardio.ts';
 import { legsDays } from '../../src/shared/model/exerciseplan.ts';
-import { keyDays, nothingFitsOffers, placeGym, splitLegs } from '../../src/shared/model/gymdays.ts';
+import { keyDays, placeGym, splitLegs } from '../../src/shared/model/gymdays.ts';
 import { legsPositions, SPLITS, type SplitKey } from '../../src/shared/model/splits.ts';
 import type { ExercisePlan } from '../../src/shared/model/exercise.ts';
 
@@ -75,16 +75,10 @@ describe('Fable’s D1 table: every split with a 10 km long run on Saturday', ()
     expect([2, 3, 4]).toContain(p.days[0]);
     expect(p.reason).toMatch(/^Legs moved to (Tuesday|Wednesday|Thursday): long run on Saturday$/);
   });
-  it('Full body 3: nothing fits, the days stay with the note, and three equal offers', () => {
+  it('Full body 3: nothing fits, the days stay with the note', () => {
     const p = place('fb3', [LONG_SAT]);
     expect(p).toMatchObject({ days: [1, 3, 5], fits: false, changed: 'none' });
     expect(p.note).toBe('Three full-body days leave no clear day before your long run.');
-    const offers = nothingFitsOffers(keyDays([LONG_SAT]), (k, n) => legsOf(k, n));
-    expect(offers.map((o) => [o.key, o.split, o.days, o.title, o.line])).toEqual([
-      ['ppl3', 'ppl3', [3, 5, 1], 'Push, pull, legs', 'Mon, Wed, Fri · legs on Monday'],
-      ['fb3', 'fb3', [0, 2, 4], 'Full body', 'Sun, Tue, Thu · Sunday follows the long run'],
-      ['fb2', 'fb2', [1, 4], 'Full body 2 days', 'Mon and Thu'],
-    ]);
   });
 });
 

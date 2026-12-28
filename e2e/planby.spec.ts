@@ -23,20 +23,41 @@ async function phone(browser: Browser, baseURL: string, user: string, width = 39
   await page.goto('/');
   return page;
 }
-/** Your training answered, then Your week with Monday, Wednesday and Friday. */
+/** Weight training and Your training answered, then Your training week with Monday, Wednesday and Friday, 45 min. */
 async function toYourWeek(page: Page, planBy: 'Just the days' | 'Days and times'): Promise<void> {
   await aboutYou(page, { areas: ['Exercise', 'Study'], quick: true, planBy });
+  await weightTraining(page);
   await expect(q(page)).toHaveText('Your training');
   await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();
   await pickOption(page, 'Lifting so far', 'Some');
   await pickOption(page, 'Main aim', 'General fitness');
   await next(page).click();
-  await expect(q(page)).toHaveText('Your week');
+  await expect(q(page)).toHaveText('Your training week');
   for (const d of ['Monday', 'Wednesday', 'Friday'])
     await page
       .getByRole('group', { name: 'Days you could train', exact: true })
       .getByRole('button', { name: d })
       .click();
+  await page
+    .getByRole('group', { name: 'Each workout lasts about', exact: true })
+    .getByRole('button', { name: '45 min' })
+    .click();
+}
+/** "What do you want to plan?": Weight training, then Next. */
+async function weightTraining(page: Page): Promise<void> {
+  await expect(q(page)).toHaveText('What do you want to plan?');
+  await page
+    .getByRole('group', { name: 'What do you want to plan?' })
+    .getByRole('button', { name: 'Weight training' })
+    .click();
+  await next(page).click();
+}
+/** Set sessions with none (or as answered on the page), then the week as suggested. */
+async function pastSets(page: Page): Promise<void> {
+  await expect(q(page)).toHaveText('Set sessions');
+  await next(page).click();
+  await expect(q(page)).toHaveText('Your week');
+  await next(page).click();
 }
 const splitLine = (page: Page) => page.locator('#app [data-q="split-line"] .chgrow');
 const firstWeek = (page: Page) => page.getByRole('list', { name: 'Your first week' });
@@ -49,8 +70,9 @@ test('Days and times: the gym, session and study times asked, shown on Your firs
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'planbya@example.com');
   await toYourWeek(page, 'Days and times');
-  // The split line: the split for the days and "at most", and its days; it follows a change of days.
-  await expect(splitLine(page)).toContainText(/^Workouts: .+Mon, Wed, Fri/);
+  // The split line: the split for the sessions.
+  // The split only: its days come with the cardio, on Your week (re-review, 27 Dec).
+  await expect(splitLine(page)).toHaveText(/^Workouts: Full body, 3 days\s*Change$/);
   const first = (await splitLine(page).locator('.what').textContent()) ?? '';
   // Change: "Your workouts" over the page; a pick from the others sticks.
   await splitLine(page).click();
@@ -65,11 +87,13 @@ test('Days and times: the gym, session and study times asked, shown on Your firs
   await expect(sheet).toHaveCount(0);
   await expect(splitLine(page).locator('.what')).toHaveText(`Workouts: ${name}`);
   expect(`Workouts: ${name}`).not.toBe(first);
-  // The gym time: asked, one for each gym day.
+  // The workout time: asked, one for every workout.
   await next(page).click();
-  await expect(page.getByRole('alert')).toHaveText('Choose your gym time');
-  await pickTime(page, 'Gym time', '18:00');
-  // A session with its time (optional).
+  await expect(page.getByRole('alert')).toHaveText('Choose your workout time');
+  await pickTime(page, 'Workout time', '18:00');
+  await next(page).click();
+  // Set sessions: one with its time (optional).
+  await expect(q(page)).toHaveText('Set sessions');
   await page
     .getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' })
     .getByRole('radio', { name: 'Yes, add them' })
@@ -84,6 +108,8 @@ test('Days and times: the gym, session and study times asked, shown on Your firs
   await expect(page.locator('#app [data-q="cardio-list"] .row.subjrow small')).toContainText('10:00');
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${SHOTS}/after-390-light-your-week-times.png`, fullPage: true });
+  await next(page).click();
+  await expect(q(page)).toHaveText('Your week');
   await next(page).click();
   // Study: its time, optional.
   await expect(page.locator('#fl-h')).toHaveText('Study');
@@ -135,8 +161,11 @@ test('Just the days: no time asked on Your week, the session sheet or Study, and
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'planbyb@example.com');
   await toYourWeek(page, 'Just the days');
-  await expect(splitLine(page)).toContainText(/^Workouts: .+Mon, Wed, Fri/);
-  await expect(page.getByRole('button', { name: /^Gym time/ })).toHaveCount(0);
+  // The split only: its days come with the cardio, on Your week (re-review, 27 Dec).
+  await expect(splitLine(page)).toHaveText(/^Workouts: Full body, 3 days\s*Change$/);
+  await expect(page.getByRole('button', { name: /^Workout time/ })).toHaveCount(0);
+  await next(page).click();
+  await expect(q(page)).toHaveText('Set sessions');
   await page
     .getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' })
     .getByRole('radio', { name: 'Yes, add them' })
@@ -152,6 +181,8 @@ test('Just the days: no time asked on Your week, the session sheet or Study, and
     .click();
   await page.waitForTimeout(600);
   await page.screenshot({ path: `${SHOTS}/after-390-light-your-week-days.png`, fullPage: true });
+  await next(page).click();
+  await expect(q(page)).toHaveText('Your week');
   await next(page).click();
   await expect(page.locator('#fl-h')).toHaveText('Study');
   await addSubject(page, 'Spanish', 'Day', 1, 30, { days: 'Weekdays' });
@@ -171,8 +202,9 @@ const MONDAY = new Date('2026-12-28T09:00:00');
 /** Days and times through to Your first week: the gym at 18:00 and study on weekdays at 19:30. */
 async function timedWeek(page: Page): Promise<void> {
   await toYourWeek(page, 'Days and times');
-  await pickTime(page, 'Gym time', '18:00');
+  await pickTime(page, 'Workout time', '18:00');
   await next(page).click();
+  await pastSets(page);
   await expect(page.locator('#fl-h')).toHaveText('Study');
   await addSubject(page, 'Spanish', 'Day', 1, 30, { days: 'Weekdays' });
   await pickTime(page, 'Study time (optional)', '19:30');
@@ -354,6 +386,7 @@ for (const [w, u] of [
       });
     }
     await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await weightTraining(page);
     await expect(q(page)).toHaveText('Your training');
     await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();
     await pickOption(page, 'Lifting so far', 'Some');
@@ -364,7 +397,11 @@ for (const [w, u] of [
         .getByRole('group', { name: 'Days you could train', exact: true })
         .getByRole('button', { name: d })
         .click();
-    await pickTime(page, 'Gym time', '18:00');
+    await page
+      .getByRole('group', { name: 'Each workout lasts about', exact: true })
+      .getByRole('button', { name: '45 min' })
+      .click();
+    await pickTime(page, 'Workout time', '18:00');
     await both('Your week');
     if (w === 320) {
       await page.evaluate(() => {
@@ -379,6 +416,7 @@ for (const [w, u] of [
       });
     }
     await next(page).click();
+    await pastSets(page);
     await addSubject(page, 'Spanish', 'Day', 1, 30, { days: 'Weekdays' });
     await pickTime(page, 'Study time (optional)', '19:30');
     await both('Study');

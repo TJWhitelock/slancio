@@ -8,7 +8,7 @@ import { emptyStore } from '../../src/shared/model/coach.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { chooseSplit, saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import { defaultGoals } from '../../src/shared/model/goals.ts';
-import { keyDays, nothingFitsOffers, placeGym, splitLegs } from '../../src/shared/model/gymdays.ts';
+import { keyDays, placeGym, splitLegs } from '../../src/shared/model/gymdays.ts';
 import { SPLITS, type SplitKey } from '../../src/shared/model/splits.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 import { MON } from '../fixtures.ts';
@@ -17,18 +17,6 @@ const LONG_SAT: CardioSession = { id: 'c1', day: 6, act: 'run', type: 'long', km
 const legsOf = (k: SplitKey, n = SPLITS[k].days): boolean[] => splitLegs(k, {}, n);
 
 describe('owner, 19 Dec: the setting wins, and a long run counts for it', () => {
-  it('setting on: Push, pull, legs and Full body 2 days only (no Full body Sun, Tue, Thu)', () => {
-    const offers = nothingFitsOffers(keyDays([LONG_SAT]), (k, n) => legsOf(k, n), true);
-    expect(offers.map((o) => o.key)).toEqual(['ppl3', 'fb2']);
-  });
-  it('setting off: all three, Full body Sun, Tue, Thu with its note', () => {
-    const offers = nothingFitsOffers(keyDays([LONG_SAT]), (k, n) => legsOf(k, n), false);
-    expect(offers.map((o) => [o.key, o.line])).toEqual([
-      ['ppl3', 'Mon, Wed, Fri · legs on Monday'],
-      ['fb3', 'Sun, Tue, Thu · Sunday follows the long run'],
-      ['fb2', 'Mon and Thu'],
-    ]);
-  });
   it('setting on: legs the day after the long run doesn’t fit; off: it is the soft note', () => {
     const on = placeGym(legsOf('fb3', 3), [0, 2, 4], keyDays([LONG_SAT]), true, true);
     expect(on.fits).toBe(false);

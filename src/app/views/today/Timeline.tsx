@@ -2,7 +2,6 @@
 // row's "···" menu. Done rows stay where they are, ticked and dimmed. On today, a line marks now. Row is also used by
 // the Study tab.
 import { macroBy } from '../../lib/macroby.ts';
-import { shownLabel } from '../../lib/hidenumbers.ts';
 import { inDist } from '../../lib/units.ts';
 import { logDist } from '../../lib/cardiowords.ts';
 import {
@@ -852,11 +851,7 @@ function SavedRow({ x, d }: { x: Item; d: string }): ReactNode {
 /** A daily habit's name, for a saved day's row: as the day had it (kept in the ledger), and as its row said before it
  *  was saved (Habits.tsx). */
 const habitName = (d: string, k: string): string =>
-  k === 'weigh'
-    ? 'Morning weigh-in'
-    : k === 'brisk'
-      ? 'Brisk walking or cardio'
-      : shownLabel(habitLabel(d, k) ?? 'Habit');
+  k === 'weigh' ? 'Morning weigh-in' : k === 'brisk' ? 'Brisk walking or cardio' : (habitLabel(d, k) ?? 'Habit');
 
 /** A cardio session's name: the plan's, or (one done without being planned) its activity. */
 function cardioName(x: Extract<Item, { k: 'cardio' }>): string {

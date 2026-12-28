@@ -11,8 +11,10 @@ const FILES: { f: string; from?: string; to?: string }[] = [
   { f: 'src/app/views/settings/areas.tsx' },
   { f: 'src/app/views/settings/look.tsx' },
   { f: 'src/app/views/today/Hero.tsx' },
-  { f: 'src/app/views/setup/Flow.tsx', from: 'function HabitsStep', to: 'export function SetupFlow' },
-  { f: 'src/app/lib/flow.ts', from: 'export const habitsOffered', to: 'export function skipHabits' },
+  { f: 'src/app/lib/habitstarts.ts' },
+  { f: 'src/app/views/setup/HabitsSetup.tsx' },
+  { f: 'src/app/components/HabitRows.tsx' },
+  { f: 'src/app/lib/flow.ts', from: '/* ---------- habits (owner, 28 Dec', to: '/* ---------- drafts' },
 ];
 const NEVER = [
   /well done|great (job|work)|nice (one|work)|good (job|going)|amazing|awesome|brilliant|fantastic|excellent|impressive|superb|proud|congrat|way to go|you did it|keep (it up|going)|on a roll|crushing|nailed|champion/i,

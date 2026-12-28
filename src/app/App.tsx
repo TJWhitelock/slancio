@@ -3,7 +3,7 @@ import { today } from '../shared/model/dates.ts';
 import { hasPlan } from './lib/docs.ts';
 import { areaOfTab, areaOn, needsSetup } from './lib/areas.ts';
 import { AreaSetup } from './views/setup/AreaSetup.tsx';
-import { SetupFlow } from './views/setup/Flow.tsx';
+import { AreaStep, SetupFlow } from './views/setup/Flow.tsx';
 import { flowView } from './lib/flow.ts';
 import { floorDue, raiseFloor } from './lib/noloss.ts';
 import { getVersion, subscribe } from './lib/events.ts';
@@ -319,8 +319,15 @@ export function App(): ReactNode {
             <TopBar />
             {/* Layout D: Home's and Track's segments, under the top bar. */}
             <Segments />
-            {/* Phase L2: an area chosen at the start is set up in place the first time its tab is opened. */}
-            {setupArea ? <AreaSetup area={setupArea} /> : <View />}
+            {/* Phase L2: an area chosen at the start is set up in place the first time its tab is opened; Exercise with
+                the same pages as set-up (Your week, D9). */}
+            {setupArea === 'exercise' ? (
+              <AreaStep area="exercise" tab />
+            ) : setupArea ? (
+              <AreaSetup area={setupArea} />
+            ) : (
+              <View />
+            )}
           </>
         )}
       </main>

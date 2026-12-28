@@ -32,7 +32,7 @@ const PAGES: Record<string, readonly [heading: string, tab?: string]> = {
   '#exercise/split': ['Change programme'],
   '#exercise/own': ['Your own split'],
   '#exercise/cardio': ['Cardio plan'],
-  '#exercise/fixed': ['Fixed sessions'],
+  '#exercise/fixed': ['Set sessions'],
   '#exercise/history': ['Past workouts'],
   '#diet/recipes': ['Recipes'],
   '#exercise/day/2026-12-14': ['Exercise · Mon 14 Dec'],

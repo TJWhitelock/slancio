@@ -159,6 +159,8 @@ export type Sheet =
 export interface HabitFill {
   label: string;
   when?: HabitWhen;
+  /** "+ Your own" (habits set-up, 28 Dec): straight to an own habit, no ready-made starts. */
+  own?: true;
 }
 /** What a one-value Settings sheet can change (see sheets/settings.tsx). */
 export type SettingKey = NumSetting | 'className' | 'goal' | 'name' | 'sex' | 'born';
@@ -339,7 +341,7 @@ export const PAGES: Record<string, string> = {
   split: 'Change programme',
   own: 'Your own split',
   cardioplan: 'Cardio plan',
-  cardiofixed: 'Fixed sessions',
+  cardiofixed: 'Set sessions',
   exhistory: 'Past workouts',
   // Social, stage 1: Friends (from You's top bar since 13 Dec), finding people, and someone's profile (FRIEND_PAGES).
   friends: 'Friends',

@@ -31,7 +31,8 @@ function doneBefore(h: Habit, d: string): number {
  *  done; times a week until done that many times in the week (the day it was met still shows it, done). */
 export function habitDue(h: Habit, d: string, rec: Day = readDay(d)): boolean {
   const w = h.when;
-  if (!w) return true;
+  // How often not chosen (28 Dec): shown every day, as an optional row.
+  if (!w || 'open' in w) return true;
   if ('days' in w) return w.days.includes(dow(d)) || habitDone(h, rec);
   return habitDone(h, rec) || doneBefore(h, d) < w.times;
 }
@@ -55,6 +56,8 @@ const owedByRule = (h: Habit, d: string): boolean => {
 export function habitOwed(h: Habit, d: string): boolean {
   return owedByRule(h, d) && !busyCovers(d);
 }
+/** How often was not chosen (habits set-up, 28 Dec). */
+export const isOpen = (h: Habit): boolean => !!h.when && 'open' in h.when;
 /** A times-a-week habit's week so far, `d` included: "2 of 3". */
 export function habitWeek(h: Habit, d: string): { done: number; of: number } {
   const of = h.when && 'times' in h.when ? h.when.times : 7;
@@ -92,10 +95,11 @@ export function recentText(h: Habit, d: string, r = habitRecent(h, d)): string {
     ? `${r.done} of ${r.of} this week`
     : `${r.done} of ${r.of} ${r.of === 1 ? 'day' : 'days'}`;
 }
-/** "Every day", "Mon, Wed, Fri" or "3 times a week". */
+/** "Every day", "Mon, Wed, Fri" or "3 times a week"; nothing when how often was not chosen. */
 export function whenText(h: Habit): string {
   const w = h.when;
   if (!w) return 'Every day';
+  if ('open' in w) return '';
   if ('times' in w) return w.times === 1 ? 'Once a week' : `${w.times} times a week`;
   const N = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   return [1, 2, 3, 4, 5, 6, 0]

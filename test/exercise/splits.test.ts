@@ -326,3 +326,47 @@ describe('the machine lifts and strength at home (review, 18 Dec)', () => {
               );
   });
 });
+
+describe('Your week (27 Dec, D7): each workout fits the length asked for', () => {
+  const mainIds = (b: ReturnType<typeof buildSplit>): string[] =>
+    (b?.order ?? []).flatMap((k) => (b?.workouts[k]?.items ?? []).map((e) => e.id));
+  for (const k of SPLIT_KEYS)
+    for (const level of LEVELS)
+      for (const aim of [...AIMS, 'run'] as Aim[])
+        it(`${k}, ${level}, ${aim}: 30, 45 and 60 fit; 75 is never shorter than 60; no main lift goes`, () => {
+          const at = (length?: number) => buildSplit(k, { level, aim, ...(length ? { length } : {}) });
+          for (const length of [30, 45, 60]) {
+            const b = at(length);
+            for (const w of Object.values(b?.workouts ?? {})) {
+              expect(w.mins).toBeLessThanOrEqual(length + 5);
+              expect(w.items.length).toBeGreaterThanOrEqual(3);
+            }
+          }
+          const sixty = at(60),
+            sf = at(75);
+          for (const x of sixty?.order ?? [])
+            expect(sf?.workouts[x]?.mins ?? 0).toBeGreaterThanOrEqual(sixty?.workouts[x]?.mins ?? 0);
+          // A lift built with no length and gone at 30 minutes is never one of the split's main lifts.
+          if (level !== 'new') {
+            const main = new Set(
+                SPLITS[k].sessions.flatMap((s) =>
+                  (aim === 'strength' && s.strength ? s.strength : s.items)
+                    .filter((x) => x[1] === 'main')
+                    .flatMap((x) => [x[0], x[0] === 'deadlift' ? 'rdl' : x[0]]),
+                ),
+              ),
+              kept = new Set(mainIds(at(30)));
+            for (const id of mainIds(at())) if (!kept.has(id)) expect(main.has(id)).toBe(false);
+          }
+        });
+  it('75 minutes is longer than 60 for someone with some lifting, within the session and weekly caps', () => {
+    const sixty = buildSplit('fb3', { level: 'some', aim: 'general', length: 60 }),
+      sf = buildSplit('fb3', { level: 'some', aim: 'general', length: 75 });
+    const total = (b: typeof sf): number => (b?.order ?? []).reduce((n, k) => n + (b?.workouts[k]?.mins ?? 0), 0);
+    expect(total(sf)).toBeGreaterThan(total(sixty));
+    for (const w of Object.values(sf?.workouts ?? {}))
+      expect(w.items.reduce((n, e) => n + e.sets, 0)).toBeLessThanOrEqual(SESSION_SET_CAP);
+    const sets = splitSets('fb3', { level: 'some', aim: 'general', length: 75 });
+    for (const m of MUSCLES) expect(sets[m]).toBeLessThanOrEqual(SET_BANDS.some.cap);
+  });
+});

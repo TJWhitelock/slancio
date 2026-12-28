@@ -1,24 +1,27 @@
-// Settings → Habits: your habits (add, change, remove), when each is due and how it has gone lately, the steps target,
-// and which habits show on Today. Habits only (15 Dec decisions): brisk minutes are in Exercise, the weigh-in in What
+// Settings → Habits: your habits (add, change, remove; Steps is one of them), when each is due and how it has gone
+// lately, and which habits show on Today. Habits only (15 Dec decisions): brisk minutes are in Exercise, the weigh-in in What
 // you track beside the other body things.
-import { numbersHidden, shownLabel } from '../../lib/hidenumbers.ts';
-import type { ReactNode } from 'react';
+import { numbersHidden } from '../../lib/hidenumbers.ts';
+import { type ReactNode, useState } from 'react';
+import { addAsksFirst } from '../../lib/habitstarts.ts';
 import { areaOn } from '../../lib/areas.ts';
 import { cfg } from '../../lib/docs.ts';
 import { BriskRows } from './areas.tsx';
 import * as A from '../../lib/actions.ts';
-import { EditRow, RowBtn, TickRow } from '../../components/ui.tsx';
-import { stepsValue } from './groups.tsx';
-import { goalText, habitRecent, recentText, whenText } from '../../lib/habits.ts';
+import { TickRow } from '../../components/ui.tsx';
+import { FourthNote, HabitRows } from '../../components/HabitRows.tsx';
+import { habitRecent, recentText } from '../../lib/habits.ts';
 import { MAX_HABITS } from '../../lib/changes/plan.ts';
 import { openSheet } from '../../lib/ui.ts';
-import { planOn, shownHabit } from '../../lib/dated.ts';
+import { planOn } from '../../lib/dated.ts';
 import { today } from '../../../shared/model/dates.ts';
 import type { Habit } from '../../../shared/model/types.ts';
 
 import { NavBar } from '../../components/NavBar.tsx';
 
 export function Look(): ReactNode {
+  // The fourth-new note (owner, 28 Dec), asked before the sheet opens, so nothing typed is lost.
+  const [ask, setAsk] = useState(false);
   const c = cfg(),
     s = c.settings,
     sh = s.show;
@@ -28,54 +31,47 @@ export function Look(): ReactNode {
   return (
     <>
       <NavBar title="Habits" />
-      {/* The steps target lives here (programme review H2: reachable with Exercise off). */}
       {/* Brisk minutes' home is Exercise; with Exercise off they stay here, so they can still be reached (programme
           review H2, Fable's habits review). */}
       {s.track.habits && !areaOn('exercise', c) ? <BriskRows /> : null}
-      {s.track.habits ? (
-        <div className="list group">
-          <RowBtn
-            title="Steps"
-            value={stepsValue()}
-            chevron
-            haspopup
-            opener="set-steps"
-            onClick={() => openSheet({ k: 'setting', key: 'steps' })}
-          />
-        </div>
-      ) : null}
       <section className="card">
         <h2>Your habits</h2>
         {c.settings.track.habits ? (
           <>
             {c.habits.length ? (
-              <ul className="rows">
-                {/* Named as Today names them (review r1 M3): the steps habit by its target. */}
-                {c.habits
-                  .map((x) => shownHabit(today(), x))
-                  .map((x) => ({ ...x, label: shownLabel(x.label) }))
-                  .map((h) => (
-                    <EditRow key={h.k} onTap={() => openSheet({ k: 'habit', id: h.k })}>
-                      <b>
-                        <span className="sr">Change </span>
-                        {h.label}
-                      </b>
-                      <small>
-                        {[(numbersHidden() ? '' : goalText(h)) || 'Tick when done', whenText(h), h.sub]
-                          .filter(Boolean)
-                          .join('. ')}
-                      </small>
-                      {numbersHidden() ? null : <Recent h={h} />}
-                    </EditRow>
-                  ))}
-              </ul>
+              // The same rows as set-up's Your habits (28 Dec), named as Today names them (review r1 M3), with how each
+              // has gone lately.
+              <HabitRows
+                habits={c.habits}
+                hide={numbersHidden()}
+                more={(h) => (numbersHidden() ? null : <Recent h={h} />)}
+              />
             ) : (
               <small>No habits yet.</small>
             )}
+            {ask ? (
+              <FourthNote
+                onAdd={() => {
+                  setAsk(false);
+                  openSheet({ k: 'habit', id: null });
+                }}
+                onLater={() => setAsk(false)}
+              />
+            ) : null}
             {c.habits.length < MAX_HABITS ? (
-              <button type="button" className="btn tonal" onClick={() => openSheet({ k: 'habit', id: null })}>
-                Add a habit
-              </button>
+              <div className="list group">
+                <button
+                  type="button"
+                  className="row rowb add"
+                  aria-haspopup="dialog"
+                  data-opener="habit-add"
+                  onClick={() => (addAsksFirst() ? setAsk(true) : openSheet({ k: 'habit', id: null }))}
+                >
+                  <span className="lbl">
+                    <span className="what">+ Add a habit</span>
+                  </span>
+                </button>
+              </div>
             ) : (
               <small>You have {MAX_HABITS} habits, the most you can have.</small>
             )}
@@ -87,9 +83,7 @@ export function Look(): ReactNode {
       {c.settings.track.habits && c.habits.length ? (
         <section className="card">
           <h2>Show on Today</h2>
-          <ul className="rows">
-            {c.habits.map((x) => shownHabit(today(), x)).map((h) => tg(h.k, shownLabel(h.label), h.sub))}
-          </ul>
+          <ul className="rows">{c.habits.map((h) => tg(h.k, h.label, h.sub))}</ul>
         </section>
       ) : null}
     </>

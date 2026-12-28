@@ -24,24 +24,27 @@ import { OptionList, RadioGrid } from '../../components/ui.tsx';
 import { PLAN_BY } from '../setup/parts.tsx';
 import { BornField } from '../../components/pickers.tsx';
 
-/** The areas, in the order the tabs are: each with its own colour and what Slancio plans for it (as Welcome says). */
-const AREAS: { k: Exclude<SetupArea, 'planner'>; name: string; line: string; cls: string }[] = [
+/** The areas, in the order the tabs are: each with its own colour and what Slancio plans for it (as Welcome says).
+ *  Habits (28 Dec) is the fourth, none ticked. */
+export const PLAN_AREAS: { k: PlanArea; name: string; line: string; cls: string }[] = [
   {
     k: 'exercise',
     name: 'Exercise',
-    line: 'Gym workouts and cardio, placed on the days you can train',
+    line: 'Weight training and cardio, placed on the days you could train',
     cls: 's-train',
   },
   { k: 'diet', name: 'Nutrition', line: 'Calories and protein from your weight aim, with recipes', cls: 's-eat' },
   { k: 'study', name: 'Study', line: 'Study blocks and exams, fitted round your week', cls: 's-study' },
+  { k: 'habits', name: 'Habits', line: 'Small things you want to do regularly', cls: 's-move' },
 ];
+type PlanArea = Exclude<SetupArea, 'planner'> | 'habits';
 // Female or male only (owner, 16 Dec): the calorie formulas are exact for each. "unsaid" stays readable in older data.
 const SEXES: { v: 'female' | 'male'; l: string }[] = [
   { v: 'female', l: 'Female' },
   { v: 'male', l: 'Male' },
 ];
 /** Nothing ticked; Your week stays off (switched on later in Settings, 23 Dec). */
-const NONE: Record<SetupArea, boolean> = { exercise: false, diet: false, study: false, planner: false };
+const NONE: FirstRun['areas'] = { exercise: false, diet: false, study: false, planner: false, habits: false };
 /** What was typed and picked, kept when Back goes to Welcome, so Get started comes back to it. */
 type Draft = {
   page: 1 | 2;
@@ -49,7 +52,7 @@ type Draft = {
   last: string;
   sex: FirstRun['sex'];
   born: string;
-  areas: Record<SetupArea, boolean>;
+  areas: FirstRun['areas'];
   planBy: PlanBy | null;
 };
 let draft: Draft | null = null;
@@ -279,13 +282,13 @@ export function AboutYou({ onBack }: { onBack: () => void }): ReactNode {
           <p className="m0 muted">Pick any. You can add or remove one later in Settings.</p>
           {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
           <ul className="areapick" role="list" aria-labelledby="fl-h">
-            {AREAS.map((x, i) => (
+            {PLAN_AREAS.map((x, i) => (
               <li key={x.k}>
                 <button
                   type="button"
                   role="checkbox"
                   id={i === 0 ? 'fr-areas' : undefined}
-                  aria-checked={areas[x.k]}
+                  aria-checked={!!areas[x.k]}
                   aria-describedby={errOn('areas') ? 'fr-areas-e' : undefined}
                   className={`${x.cls}${areas[x.k] ? ' on' : ''}`}
                   onClick={() => {

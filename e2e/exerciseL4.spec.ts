@@ -78,7 +78,7 @@ async function topOf(el: Locator): Promise<{ x: number; y: number }> {
 }
 const names = (dayCard: Locator): Promise<string[]> => dayCard.locator('li.ownex .what').allInnerTexts();
 
-test('the split picker: days a week, the suggested split and the others, and weekdays', {
+test('the split picker: the suggested split and the others, no days asked', {
   tag: '@smoke',
 }, async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
@@ -92,26 +92,13 @@ test('the split picker: days a week, the suggested split and the others, and wee
   await expect(page).toHaveURL(/#exercise\/split$/);
   await expect(page.locator('#tr-pick')).toHaveText('Full body, 3 days');
   await expect(app(page).getByRole('heading', { name: 'Also for three days' })).toBeVisible();
-  const days = app(page).getByRole('radiogroup', { name: 'Days a week you can train' });
-  for (const [n, pick] of [
-    ['2', 'Full body, 2 days'],
-    ['4', 'Upper/lower, 4 days'],
-    ['5', 'Upper/lower and push, pull, legs'],
-    ['6', 'Push, pull, legs, 6 days'],
-  ] as const) {
-    await days.getByRole('radio', { name: n, exact: true }).click();
-    await expect(page.locator('#tr-pick')).toHaveText(pick);
-  }
-  await days.getByRole('radio', { name: '3', exact: true }).click();
+  // Weight training sessions a week are set-up's (Your week, 27 Dec): not asked here. The split's days come from the
+  // days you could train, so the sheet asks none.
+  await expect(app(page).getByRole('radiogroup', { name: 'Days a week you can train' })).toHaveCount(0);
   await app(page).getByRole('button', { name: 'Choose Push, pull, legs, 3 days' }).click();
-  // The sheet: an honest note, the usual weekdays picked, three needed.
+  // The sheet: an honest note, no day picker.
   await expect(sheet(page).locator('.callout')).toContainText('once a week');
-  for (const d of ['Mon', 'Wed', 'Fri'])
-    await expect(sheet(page).getByRole('button', { name: d, exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await sheet(page).getByRole('button', { name: 'Wed', exact: true }).click();
-  await sheet(page).getByRole('button', { name: 'Use Push, pull, legs, 3 days' }).click();
-  await expect(sheet(page).getByRole('alert')).toHaveText('Pick three different days.');
-  await sheet(page).getByRole('button', { name: 'Thu', exact: true }).click();
+  await expect(sheet(page).getByRole('button', { name: 'Wed', exact: true })).toHaveCount(0);
   await sheet(page).getByRole('button', { name: 'Use Push, pull, legs, 3 days' }).click();
   await expect(toast(page)).toContainText('Done. Your past workouts are kept.');
   // Back on Exercise: the split's sessions are the lift days now.
@@ -128,14 +115,15 @@ test('the split picker: days a week, the suggested split and the others, and wee
       ]),
     );
   await page.getByRole('button', { name: 'Back to Exercise' }).click();
-  // Settings → Exercise → Your programme shows it, with the days picked; Change programme opens the same picker.
+  // Settings → Exercise → Your programme shows it, on the split's usual days (no days you could train kept here);
+  // Change programme opens the same picker.
   await openSettings(page);
   await app(page)
     .getByRole('button', { name: /^Exercise/ })
     .click();
   await app(page).getByRole('button', { name: 'Your programme, Push, pull, legs, 3 days' }).click();
   await expect(app(page).locator('.navbar h1')).toHaveText('Your programme');
-  await expect(app(page)).toContainText('Mon, Thu, Fri');
+  await expect(app(page)).toContainText('Mon, Wed, Fri');
   await app(page).getByRole('button', { name: 'Change programme' }).click();
   await expect(app(page).locator('.navbar h1')).toHaveText('Change programme');
   // The ready-made programmes are gone (18 Dec): the splits are the one library.
@@ -297,17 +285,17 @@ test('the cardio plan: fixed sessions, the clash card, the legs switch, and a se
   await expect(app(page).locator('#cp-h')).toHaveText('3 runs a week');
   await expect(app(page)).toContainText('Ongoing · no end date');
   // Two fixed sessions: a 10 km long run on Saturday, intervals on Sunday.
-  await app(page).getByRole('button', { name: 'Fixed sessions, None' }).click();
+  await app(page).getByRole('button', { name: 'Set sessions, None' }).click();
   for (const [d, kind, km] of [
     ['Saturday', 'Long', '10'],
     ['Sunday', 'Intervals', ''],
   ] as const) {
-    await app(page).getByRole('button', { name: 'Add a fixed session' }).click();
+    await app(page).getByRole('button', { name: 'Add a set session' }).click();
     await sheet(page).getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: d }).click();
     await sheet(page).getByRole('radiogroup', { name: 'Kind of session' }).getByRole('radio', { name: kind }).click();
     if (km) await sheet(page).getByLabel('Distance in km (optional)').fill(km);
     await sheet(page).getByRole('button', { name: 'Save' }).click();
-    await expect(said(page)).toContainText('Fixed session added');
+    await expect(said(page)).toContainText('Set session added');
   }
   await page.getByRole('button', { name: 'Back to Cardio plan' }).click();
   // This week: the fixed ones pinned.
@@ -365,13 +353,13 @@ test('the legs clash card (C7): swap workouts, a free day or Keep it, all equal;
   // A 10 km long run every Saturday.
   await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
   await app(page).getByRole('button', { name: 'Start a cardio plan' }).click();
-  await app(page).getByRole('button', { name: 'Fixed sessions, None' }).click();
-  await app(page).getByRole('button', { name: 'Add a fixed session' }).click();
+  await app(page).getByRole('button', { name: 'Set sessions, None' }).click();
+  await app(page).getByRole('button', { name: 'Add a set session' }).click();
   await sheet(page).getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Saturday' }).click();
   await sheet(page).getByRole('radiogroup', { name: 'Kind of session' }).getByRole('radio', { name: 'Long' }).click();
   await sheet(page).getByLabel('Distance in km (optional)').fill('10');
   await sheet(page).getByRole('button', { name: 'Save' }).click();
-  await expect(said(page)).toContainText('Fixed session added');
+  await expect(said(page)).toContainText('Set session added');
   await page.getByRole('button', { name: 'Back to Cardio plan' }).click();
   const title = 'Legs the day before your long run';
   const card = app(page).locator('.coachcard', { hasText: title });

@@ -22,6 +22,7 @@ import {
   exerciseOf,
   exerciseOn,
   legsDays,
+  legsOfPlan,
   saveCardio,
   saveOwn,
   setGymCadence,
@@ -30,6 +31,7 @@ import { defaultGoals } from '../../src/shared/model/goals.ts';
 import { cleanHistory, versionOn, withHistory } from '../../src/shared/model/history.ts';
 import { mergePlan } from '../../src/shared/model/merge.ts';
 import { addExercise, fromSplit } from '../../src/shared/model/ownsplit.ts';
+import { legsPositions } from '../../src/shared/model/splits.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { cleanCfg, cleanDay } from '../../src/shared/model/validate.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -459,4 +461,37 @@ it('nothing here writes to days it was not asked to', () => {
   expect(ex.chooseSplit({ id: 'fb3' }, D(9)).ok).toBe(true);
   expect(ex.saveCardio(TENK(), D(9)).ok).toBe(true);
   expect(months()).toEqual(before);
+});
+
+describe('Your week (27 Dec, D7): each workout lasts about the length asked for', () => {
+  it('is built to fit, kept with the split, and kept when the split is chosen again without one', () => {
+    const c = ok(chooseSplit(base(), { id: 'fb3', level: 'some', length: 30 }, D(9)));
+    expect(exerciseOf(c).plan?.split?.length).toBe(30);
+    for (const k of c.order) expect(c.workouts[k]?.mins ?? 99).toBeLessThanOrEqual(35);
+    const again = ok(chooseSplit(c, { id: 'fb3', aim: 'muscle' }, D(9)));
+    expect(exerciseOf(again).plan?.split?.length).toBe(30);
+    for (const k of again.order) expect(again.workouts[k]?.mins ?? 99).toBeLessThanOrEqual(35);
+  });
+  it('the legs days are read from the workouts as built for that length', () => {
+    const c = ok(chooseSplit(base(), { id: 'ul4', level: 'some', length: 30 }, D(9))),
+      plan = exerciseOf(c).plan ?? null;
+    expect(legsOfPlan(plan)).toEqual(
+      legsPositions(
+        c.order.map((k) => c.workouts[k]?.items ?? []),
+        4,
+      ),
+    );
+  });
+  it('cleaned on the phone and on the server: 30, 45, 60 or 75, anything else dropped', () => {
+    for (const length of [30, 45, 60, 75]) {
+      const c = ok(chooseSplit(base(), { id: 'fb2', length: length as 30 }, D(9)));
+      expect(exerciseOf(cleanCfg(c)).plan?.split?.length).toBe(length);
+    }
+    const c = ok(chooseSplit(base(), { id: 'fb2' }, D(9))),
+      raw = clone(exerciseOf(c).plan) as ExercisePlan;
+    for (const bad of [20, 50, '45', 90, null])
+      expect((cleanExercise({ ...raw, split: { ...raw.split, length: bad } }) as ExercisePlan).split?.length).toBe(
+        undefined,
+      );
+  });
 });

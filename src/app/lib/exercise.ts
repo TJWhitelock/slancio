@@ -73,6 +73,7 @@ export function kitChanges(kit: readonly HomeKit[]): string | null {
       kit,
       ...(s.equip ? { equip: s.equip } : {}),
       ...(s.sport ? { sport: s.sport } : {}),
+      ...(s.length ? { length: s.length } : {}),
       ...(age != null && age >= OLDER ? { older: true } : {}),
     });
   if (!b) return null;

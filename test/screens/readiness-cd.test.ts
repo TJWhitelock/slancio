@@ -117,7 +117,7 @@ describe('R3: the set-up shows the area, with no "n of m" that changes as you go
   it('no line under the title on any page; no progress bar (owner, 23 Dec)', async () => {
     await fresh();
     for (const [page, d] of [
-      ['ex-what', F.exDraft()],
+      ['ex-plan', F.exDraft()],
       ['gym-where', { ...F.exDraft(), gym: true }],
       ['cardio-run', { ...F.exDraft(), cardio: true, cardioActs: ['run'] }],
     ] as const) {
@@ -136,7 +136,7 @@ describe('R4: what is left is said only after Next is tapped with something miss
   it('untouched: no "n left" line', async () => {
     await fresh();
     const h = html('SetupFlow', { view: 'exercise' });
-    expect(h).toContain('data-page="ex-what"');
+    expect(h).toContain('data-page="ex-plan"');
     expect(h).not.toContain('id="fl-left"');
     expect(h).not.toContain('1 left');
     expect(frame({})).not.toContain('2 left');
@@ -218,26 +218,6 @@ describe('R12: What you track has one Weigh-ins row', () => {
     expect(cfg().settings.weighDays).toEqual([]);
     setUi({ settings: true, morePage: 'track' });
     expect(html('More')).toMatch(/>Weigh-ins<.*?>Never</);
-  });
-});
-
-describe('R17: a repeated workout day', () => {
-  const day = (name: string) => ({ key: 'x', name, lower: false, items: [] });
-  it('lettered days go on with the next letter: Full body C, not Full body A (2)', () => {
-    expect(F.ownDays([day('Full body A'), day('Full body B')], 3).map((d) => d.name)).toEqual([
-      'Full body A',
-      'Full body B',
-      'Full body C',
-    ]);
-    expect(F.ownDays([day('Full body A'), day('Full body B')], 4).map((d) => d.name)).toEqual([
-      'Full body A',
-      'Full body B',
-      'Full body C',
-      'Full body D',
-    ]);
-  });
-  it('other names keep their number', () => {
-    expect(F.ownDays([day('Push'), day('Pull')], 3).map((d) => d.name)).toEqual(['Push', 'Pull', 'Push (2)']);
   });
 });
 

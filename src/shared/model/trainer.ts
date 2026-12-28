@@ -47,7 +47,7 @@ export type Aim = 'strength' | 'muscle' | 'general' | 'run';
 export interface Answers {
   /** Days a week, 2 to 6. */
   days: number;
-  /** How long a session (Phase K). Kept with the answers; the prebuilt splits set their own length (L4). */
+  /** How long a session: set-up's "Each workout lasts about" (Your week, 27 Dec, D7). */
   length: Length;
   level: Level;
   aim: Aim;
@@ -171,7 +171,7 @@ export function cleanAnswers(raw: unknown): Answers {
     : [];
   return {
     days,
-    length: r.length === 30 || r.length === 60 ? r.length : 45,
+    length: r.length === 30 || r.length === 60 || r.length === 75 ? r.length : 45,
     level: r.level === 'new' || r.level === 'back' || r.level === 'experienced' ? r.level : 'some',
     aim: r.aim === 'strength' || r.aim === 'muscle' || r.aim === 'run' ? r.aim : DEFAULTS.aim,
     ...(storedSport(r.aim, r.sport) ? { sport: storedSport(r.aim, r.sport) } : {}),
@@ -263,6 +263,8 @@ const list = (xs: string[]): string =>
 /** What the app adds to the answers when it builds: 65 and over, from the birth date, for the home kit's starts. */
 export interface BuildCtx {
   older?: boolean;
+  /** "Each workout lasts about" (Your week, D7): the cards built to fit it, so their minutes are the real ones. */
+  length?: Length;
 }
 /** A home plan from the kit (not one from before the kit was asked). */
 const fromKit = (a: Answers): boolean => a.place === 'home' && !!a.kit;
@@ -479,7 +481,7 @@ function reasonFor(pick: SplitKey, a: Answers, extra: number): string {
 }
 
 /** The recommended split (splits.ts splitForDays), the others for the same days, why, and every card. */
-export function recommend(answers: Answers, age?: number | null): Recommendation {
+export function recommend(answers: Answers, age?: number | null, length?: Length): Recommendation {
   const c = cleanAnswers(answers),
     a = { ...c, level: liftLevel(c.level, age) },
     pick = splitForDays(a.days, a.level),
@@ -489,16 +491,23 @@ export function recommend(answers: Answers, age?: number | null): Recommendation
     alts: splitsForDays(a.days, a.level).slice(1),
     reason: reasonFor(pick, a, extra),
     extra,
-    cards: SPLIT_IDS.map((id) => card(id, a, age != null && age >= OLDER ? { older: true } : {})),
+    cards: SPLIT_IDS.map((id) =>
+      card(id, a, { ...(age != null && age >= OLDER ? { older: true } : {}), ...(length ? { length } : {}) }),
+    ),
   };
 }
 
 /** Choosing a split. Any split may be chosen; one that isn't the recommendation comes with an honest note saying how
  *  it differs, in kind words. */
-export function choose(answers: Answers, id: SplitId): { card: SplitCard; recommended: boolean; note: string | null } {
+export function choose(
+  answers: Answers,
+  id: SplitId,
+  /** The split's saved length (Your week, D7): the card's minutes as the workouts are built. */
+  length?: Length,
+): { card: SplitCard; recommended: boolean; note: string | null } {
   const a = cleanAnswers(answers),
     r = recommend(a),
-    c = card(id, a);
+    c = card(id, a, length ? { length } : {});
   if (id === r.pick) return { card: c, recommended: true, note: null };
   const name = spoken(nameOf(id)),
     days = id === 'own' ? null : PREBUILT[id].days,
@@ -539,6 +548,7 @@ const opts = (a: Answers, ctx: BuildCtx = {}): BuildOpts => ({
   ...(a.equip ? { equip: a.equip } : {}),
   ...(fromKit(a) ? { kit: a.kit } : {}),
   ...(ctx.older ? { older: true } : {}),
+  ...(ctx.length ? { length: ctx.length } : {}),
 });
 /** The weekly sets said once above the choice (Fable's review: the same whichever split is picked, which is the
  *  research's point): "About 10 hard sets for each main muscle a week at your level." */

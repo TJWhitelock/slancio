@@ -183,7 +183,7 @@ describe('redesign A: tokens and type', () => {
     );
     expect(bodies('.fgroup > label.f > input[type=number]').join()).toContain('text-align:right');
     // Set-up is split into a file per step (20 Dec): read as one.
-    const SETUP = ['Flow', 'parts', 'ExerciseStep', 'DietStep', 'StudyStep', 'WeekStep'].map(
+    const SETUP = ['Flow', 'parts', 'ExerciseParts', 'DietStep', 'StudyStep', 'WeekStep'].map(
       (n) => `src/app/views/setup/${n}.tsx`,
     );
     for (const f of [SETUP, ['src/app/views/onboarding/about.tsx']]) {

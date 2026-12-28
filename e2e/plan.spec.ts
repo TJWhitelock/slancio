@@ -114,7 +114,7 @@ test('Your week: edit a day, copy it, add a workout day with Keep or Raise, Undo
   await page.getByRole('button', { name: 'Add a workout day' }).click();
   await expect(sheet(page).getByRole('button', { name: /^Day/ })).toContainText('Tuesday');
   await sheet(page).getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(sheet(page).getByRole('heading', { name: 'Workouts a week' })).toBeVisible();
+  await expect(sheet(page).getByRole('heading', { name: 'Weight training sessions a week' })).toBeVisible();
   await expect(sheet(page).getByRole('button', { name: 'Keep 4' })).toBeVisible();
   await sheet(page).getByRole('button', { name: 'Raise to 5' }).click();
   // Raised mid-week, the new target counts from next week: a planned change, so it stays a message with Undo; the new

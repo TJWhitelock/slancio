@@ -273,7 +273,7 @@ describe('screen-reader names on the Exercise tab and its pages', () => {
     expect(h).toContain('Ongoing · no end date');
     expect(h).toContain('<span class="sr">Saturday: </span><span class="what">10 km long run</span>');
     expect(h).toContain('role="img" aria-label="Fixed"');
-    expect(h).toContain('aria-label="Fixed sessions, Thu spin class, Sat 10 km"');
+    expect(h).toContain('aria-label="Set sessions, Thu spin class, Sat 10 km"');
     expect(h).toContain('role="switch" aria-checked="true"');
     expect(h).toContain('No hard run the day before legs');
   });

@@ -89,8 +89,45 @@ export interface Habit {
   /** Yoga batch A (19 Dec): a Yoga or Stretch habit made from the ready-made start, which offers the routines. Batch B
    *  (20 Dec): a Meditate one, which offers the techniques. */
   routine?: 'yoga' | 'stretch' | 'meditate';
+  /** Habits set-up (28 Dec): the ready-made start it was made from, which sets the habit sheet's questions (and Phone
+   *  on charge's tick for last night). Left out: one of the person's own. */
+  start?: HabitStart;
+  /** A tick's size in minutes (Read 5, 10 or 20; Meditate and Stretch 2, 5 or 10; an own tick's How long). Left out:
+   *  no size. */
+  size?: number;
+  /** Phone on charge: outside the bedroom, across the room or on silent. Left out: not chosen. */
+  where?: 'out' | 'across' | 'silent';
+  /** Up by…: the time ("HH:MM"). Left out: blank. */
+  at?: string;
+  /** "Is this new for you?": true Yes, false Most days already. Left out: not answered. */
+  fresh?: boolean;
+  /** The day it was added ("YYYY-MM-DD"), for the note at a fourth new habit in 28 days. */
+  added?: string;
+  /** "When will you do it?" answered "No set moment" (the Note holds no moment). */
+  noCue?: true;
 }
-export type HabitWhen = { days: number[] } | { times: number };
+/** Chosen days, times a week, or (habits set-up, 28 Dec) how often not chosen: `open`, shown every day and never
+ *  counted against one. Left out (`when` absent): every day. */
+export type HabitWhen = { days: number[] } | { times: number } | { open: true };
+/** The ready-made starts (habits set-up, 28 Dec), in the four groups' order; Yoga is offered in Settings only. */
+export const HABIT_STARTS = [
+  'steps',
+  'water',
+  'teeth',
+  'stretch',
+  'upby',
+  'shower',
+  'meditate',
+  'read',
+  'phone',
+  'paint',
+  'instrument',
+  'language',
+  'call',
+  'volunteer',
+  'yoga',
+] as const;
+export type HabitStart = (typeof HABIT_STARTS)[number];
 export interface Pair {
   t: string;
   b: string;
@@ -109,7 +146,6 @@ export const NUM_SETTINGS = [
   'kcal',
   'protein',
   'studyMin',
-  'steps',
   'lifts',
   'pilates',
   'carbs',
@@ -173,6 +209,9 @@ export interface Settings extends Record<NumSetting, number> {
   homeKit?: HomeKit[];
   /** The heaviest dumbbell (each), kg, when given: only for the "outgrown" card. */
   homeDbMax?: number;
+  /** "Days you could train" from Exercise's set-up (Your week, 27 Dec), 0 Sunday to 6 Saturday, sorted: the days the
+   *  gym days are placed in, and cardio goes on the rest. An input only (not dated): left out, not asked. */
+  trainDays?: number[];
   /** Ease training in the two weeks before the exam: a session fewer, a set fewer, the same weights. Weeks before
    *  21 Dec 2026 also added the freed time to study (dated.ts FREED_STUDY_UNTIL); since then it's an offer (taperoffer.ts). */
   taper: boolean;
@@ -301,6 +340,8 @@ export interface Setup {
   /** The split picked with Change on the slim Your week (a ready-made split's key), so it stays the person's pick
    *  after a reload while the days allow it; absent when the split was the suggestion. */
   splitPick?: string;
+  /** Habits set-up (28 Dec): Habits was ticked on "What should Slancio plan?" and its pages are not finished yet. */
+  habits?: true;
 }
 export interface Copy {
   rules: Pair[];

@@ -1,8 +1,8 @@
 // The onboarding redesign end to end (20 Dec; Fable's review M1 to M6, S1, S5, S9; the approved mockups): taps for
 // the main walk, one screen a page, 320px with large text, keys, focus, progress read out, Back, a reload, the gym
-// days' message and the gym time reaching Today. Made-up people only.
+// and the workout time reaching Today. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { addSetSession, addSubject, pickBorn, pickOption, pickTime, pickPlanBy } from './pick.ts';
+import { addSetSession, addSubject, pickBorn, pickOption, pickPlanBy } from './pick.ts';
 import { DEFAULTS, firstRun, goTab, setupFlow } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string, w = 390, h = 844): Promise<Page> {
@@ -72,39 +72,44 @@ const measured = (page: Page, k: string, f: () => Promise<void>) => async () => 
 const mine = (page: Page, keys: string[], own: Record<string, () => Promise<void>> = {}) =>
   Object.fromEntries(keys.map((k) => [k, measured(page, k, own[k] ?? (async () => DEFAULTS[k]?.(page, {})))]));
 
-test('the main walk: about 40 taps for the whole run (the slim first run, 23 Dec)', async ({ browser, baseURL }) => {
+test('the main walk: about 40 taps for the whole run (the slim first run, 23 Dec; Your week, 27 Dec)', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
-  // Gym, the three areas (the slim first run: Exercise and Nutrition in two pages each, Study, Your first week).
+  // Weight training, the three areas (Exercise's short pages, Nutrition in two, Study, Your first week).
   const page = await phone(browser, baseURL, 'obtapsa@example.com');
   await about(page, 'Robin');
   let exStart = 0;
   await setupFlow(page, {
-    on: mine(page, ['ex-training', 'ex-week', 'food-what', 'food-targets', 'study'], {
-      'ex-training': async () => {
-        exStart = await taps(page);
-        await DEFAULTS['ex-training']?.(page, {});
+    on: mine(
+      page,
+      ['ex-plan', 'ex-training', 'ex-lift-week', 'ex-sets', 'ex-preview', 'food-what', 'food-targets', 'study'],
+      {
+        'ex-plan': async () => {
+          exStart = await taps(page);
+          await DEFAULTS['ex-plan']?.(page, {});
+        },
+        study: async () => addSubject(page, 'Spanish', 'Week', 5, 0),
       },
-      study: async () => addSubject(page, 'Spanish', 'Week', 5, 0),
-    }),
+    ),
   });
   await expect(page.locator('#tabs')).toBeVisible();
   const whole = await taps(page),
     wh = await wheel(page);
   console.log(
-    `TAPS whole run (the slim first run, the three areas): ${whole}, of which ${wh} on wheel values; ${whole - wh} as the mockup counts (target about 40, from 48)`,
+    `TAPS whole run (the three areas): ${whole}, of which ${wh} on wheel values; ${whole - wh} as the mockup counts (target about 40; Your week adds its short pages)`,
   );
   expect(exStart).toBeGreaterThan(0);
-  expect(whole - wh).toBeLessThanOrEqual(48);
+  // Option A's trade-off (27 Dec): a few more taps for short pages and the week preview.
+  expect(whole - wh).toBeLessThanOrEqual(54);
   await page.context().close();
 });
 
-test('Gym and Cardio together: about 40 taps; one screen a page at 390×844', async ({ browser, baseURL }) => {
+test('Weight training and Cardio together: the taps, and each page at 390×844', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
-  const GYM = ['gym-where', 'gym-equip', 'gym-level', 'gym-aim', 'gym-lifts', 'gym-split', 'gym-days'];
-  // One screen a page is the full pages' rule (20 Dec): the slim first run's combined pages (the walk above) are
-  // allowed to scroll, so only this walk's pages are measured.
   for (const k of Object.keys(pages)) delete pages[k];
-  // Gym and Cardio: a run of 30 minutes or more on a set day, Slancio suggesting the rest.
+  // Weight training and Cardio: runs (30 minutes or more), a run on a set day, Slancio suggesting the rest.
   const p2 = await phone(browser, baseURL, 'obtapsb@example.com');
   await firstRun(p2, { first: 'Sam', areas: ['Exercise', 'Your week'], flow: 'stay' });
   const t0 = await taps(p2),
@@ -112,55 +117,35 @@ test('Gym and Cardio together: about 40 taps; one screen a page at 390×844', as
   let t1 = 0,
     w1 = 0;
   await setupFlow(p2, {
-    on: mine(
-      p2,
-      [
-        'ex-what',
-        ...GYM,
-        'cardio-acts',
-        'cardio-run',
-        'cardio-set',
-        'cardio-way',
-        'cardio-days',
-        'cardio-week',
-        'week',
-      ],
-      {
-        'ex-what': async () => {
-          const what = p2.getByRole('group', { name: 'What do you want to plan?' });
-          await what.getByRole('button', { name: 'Gym' }).click();
-          await what.getByRole('button', { name: 'Cardio' }).click();
-        },
-        'gym-split': async () => DEFAULTS['gym-split']?.(p2, { 'gym-split': 'suggested' }),
-        'cardio-acts': async () =>
-          p2
-            .getByRole('group', { name: 'What cardio do you do, or want to do?' })
-            .getByRole('button', { name: 'Run' })
-            .click(),
-        'cardio-set': async () => {
-          await pickOption(p2, 'Matches, team training or classes on set days?', 'Yes, add them');
-          await addSetSession(p2, { act: 'Run', day: 'Tuesday', how: 'Easy' });
-        },
-        'cardio-week': async () => {
-          t1 = await taps(p2);
-          w1 = await wheel(p2);
-        },
+    on: mine(p2, ['ex-plan', 'ex-training', 'ex-lift-week', 'ex-cardio', 'ex-sets', 'ex-preview', 'week'], {
+      'ex-plan': async () => DEFAULTS['ex-plan']?.(p2, { 'ex-plan': ['Weight training', 'Cardio'] }),
+      'ex-cardio': async () => DEFAULTS['ex-cardio']?.(p2, { 'ex-cardio': ['Run'] }),
+      'ex-sets': async () => {
+        await p2
+          .getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' })
+          .getByRole('radio', { name: 'Yes, add them' })
+          .click();
+        await addSetSession(p2, { act: 'Run', day: 'Tuesday', how: 'Easy' });
       },
-    ),
+      'ex-preview': async () => {
+        t1 = await taps(p2);
+        w1 = await wheel(p2);
+      },
+    }),
   });
-  // "Looks right" is the walk's last tap in Exercise.
+  // "Looks good" is the walk's last tap in Exercise.
   const both = t1 + 1 - t0,
     bw = w1 - w0;
   console.log(
-    `TAPS Gym and Cardio (Exercise, one set run on Tuesday, the rest suggested): ${both}, of which ${bw} on wheel values; ${both - bw} as the mockup counts (target about 40, from 69)`,
+    `TAPS Weight training and Cardio (one set run on Tuesday, the rest suggested): ${both}, of which ${bw} on wheel values; ${both - bw} as the mockup counts`,
   );
-  expect(both - bw).toBeLessThanOrEqual(69);
-  // One screen a page at 390×844 (Your plan may be longer).
+  expect(both - bw).toBeLessThanOrEqual(45);
+  // One screen a page at 390×844, but Cardio with the running question, which may scroll (Option A's mockup, 27 Dec).
   const over = Object.entries(pages)
     .filter(([, v]) => v.h > v.vh)
     .map(([k, v]) => `${k} ${v.h}/${v.vh}`);
   console.log(`PAGES over one screen at 390x844: ${over.join(', ') || 'none'}`);
-  for (const [k, v] of Object.entries(pages)) expect.soft(v.h, k).toBeLessThanOrEqual(v.vh);
+  for (const [k, v] of Object.entries(pages)) if (k !== 'ex-cardio') expect.soft(v.h, k).toBeLessThanOrEqual(v.vh);
   await p2.context().close();
 });
 
@@ -211,20 +196,12 @@ for (const x2 of [false, true])
     };
     await firstRun(page, { first: 'Alex', areas: ['Exercise', 'Nutrition', 'Study', 'Your week'], flow: 'stay' });
     const keys = [
-      'ex-what',
-      'gym-where',
-      'gym-equip',
-      'gym-level',
-      'gym-aim',
-      'gym-lifts',
-      'gym-split',
-      'gym-days',
-      'cardio-acts',
-      'cardio-run',
-      'cardio-set',
-      'cardio-way',
-      'cardio-days',
-      'cardio-week',
+      'ex-plan',
+      'ex-training',
+      'ex-lift-week',
+      'ex-cardio',
+      'ex-sets',
+      'ex-preview',
       'diet-main',
       'calc-body',
       'calc-day',
@@ -234,13 +211,13 @@ for (const x2 of [false, true])
       'week',
     ];
     await setupFlow(page, {
-      answers: { 'ex-what': ['Gym', 'Cardio'] },
+      answers: { 'ex-plan': ['Weight training', 'Cardio'] },
       on: Object.fromEntries(
         keys.map((k) => [
           k,
           async () => {
             await check(k)();
-            await DEFAULTS[k]?.(page, { 'ex-what': ['Gym', 'Cardio'] });
+            await DEFAULTS[k]?.(page, { 'ex-plan': ['Weight training', 'Cardio'] });
             if ((await key(page)) === k) await check(`${k} answered`)();
           },
         ]),
@@ -278,32 +255,34 @@ test('the slim first run at 320px with 200% text: no page scrolls sideways, from
   await setupFlow(page, {
     until: 'Your first week',
     on: Object.fromEntries(
-      ['ex-training', 'ex-week', 'food-what', 'food-targets', 'study'].map((k) => [
-        k,
-        async () => {
-          await fits(k);
-          if (k === 'ex-week') {
-            // A title too long to sit beside Back goes under it and starts where the page's words start (review).
-            const was = await page.locator('#fl-h').evaluate((h) => {
-              const t = h.textContent ?? '';
-              h.textContent = 'Exercisebeforework';
-              return t;
-            });
-            await large(page, true);
-            const back = await page.locator('#app .flowtop > .iconbtn').boundingBox(),
-              title = await page.locator('#fl-h').boundingBox();
-            expect(title?.y ?? 0, 'the long title under Back').toBeGreaterThanOrEqual(
-              (back?.y ?? 0) + (back?.height ?? 0) - 1,
-            );
-            expect(await titleUnderBack(page), 'the title under Back starts with the page').toBe('');
-            await page.locator('#fl-h').evaluate((h, t) => {
-              h.textContent = t;
-            }, was);
-          }
-          await DEFAULTS[k]?.(page, {});
-          if ((await key(page)) === k) await fits(`${k} answered`);
-        },
-      ]),
+      ['ex-plan', 'ex-training', 'ex-lift-week', 'ex-sets', 'ex-preview', 'food-what', 'food-targets', 'study'].map(
+        (k) => [
+          k,
+          async () => {
+            await fits(k);
+            if (k === 'ex-lift-week') {
+              // A title too long to sit beside Back goes under it and starts where the page's words start (review).
+              const was = await page.locator('#fl-h').evaluate((h) => {
+                const t = h.textContent ?? '';
+                h.textContent = 'Exercisebeforework';
+                return t;
+              });
+              await large(page, true);
+              const back = await page.locator('#app .flowtop > .iconbtn').boundingBox(),
+                title = await page.locator('#fl-h').boundingBox();
+              expect(title?.y ?? 0, 'the long title under Back').toBeGreaterThanOrEqual(
+                (back?.y ?? 0) + (back?.height ?? 0) - 1,
+              );
+              expect(await titleUnderBack(page), 'the title under Back starts with the page').toBe('');
+              await page.locator('#fl-h').evaluate((h, t) => {
+                h.textContent = t;
+              }, was);
+            }
+            await DEFAULTS[k]?.(page, {});
+            if ((await key(page)) === k) await fits(`${k} answered`);
+          },
+        ],
+      ),
     ),
   });
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
@@ -405,7 +384,16 @@ for (const w of [320, 360, 390])
         await page.getByRole('checkbox', { name: new RegExp(`^${a}`) }).click();
       await pickPlanBy(page);
       await page.getByRole('button', { name: 'Next', exact: true }).click();
-      const slim = ['ex-training', 'ex-week', 'food-what', 'food-targets', 'study'];
+      const slim = [
+        'ex-plan',
+        'ex-training',
+        'ex-lift-week',
+        'ex-sets',
+        'ex-preview',
+        'food-what',
+        'food-targets',
+        'study',
+      ];
       await setupFlow(page, {
         until: 'Your first week',
         on: Object.fromEntries(
@@ -424,22 +412,14 @@ for (const w of [320, 360, 390])
       // The full pages: Gym and Cardio, Nutrition, Study and Your week, with Your workouts' others shown.
       const full = await phone(browser, baseURL, `${ub}@example.com`, w, 700);
       await firstRun(full, { first: 'Alex', areas: ['Exercise', 'Nutrition', 'Study', 'Your week'], flow: 'stay' });
-      const answers = { 'ex-what': ['Gym', 'Cardio'] };
+      const answers = { 'ex-plan': ['Weight training', 'Cardio'] };
       const keys = [
-        'ex-what',
-        'gym-where',
-        'gym-equip',
-        'gym-level',
-        'gym-aim',
-        'gym-lifts',
-        'gym-split',
-        'gym-days',
-        'cardio-acts',
-        'cardio-run',
-        'cardio-set',
-        'cardio-way',
-        'cardio-days',
-        'cardio-week',
+        'ex-plan',
+        'ex-training',
+        'ex-lift-week',
+        'ex-cardio',
+        'ex-sets',
+        'ex-preview',
         'diet-main',
         'calc-body',
         'calc-day',
@@ -456,10 +436,6 @@ for (const w of [320, 360, 390])
             k,
             async () => {
               await look(full, k);
-              if (k === 'gym-split') {
-                await full.getByRole('button', { name: 'See others' }).click();
-                await look(full, 'gym-split others');
-              }
               await DEFAULTS[k]?.(full, answers);
               if ((await key(full)) === k) await look(full, `${k} answered`);
             },
@@ -556,86 +532,67 @@ test('keys and focus: Enter on an option picks it, arrows don’t; Next moves on
   await expect(q).toBeFocused();
   // No progress bar (owner, 23 Dec).
   await expect(page.getByRole('progressbar')).toHaveCount(0);
-  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
+  await page
+    .getByRole('group', { name: 'What do you want to plan?' })
+    .getByRole('button', { name: 'Weight training' })
+    .click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(q).toHaveText('Where do you train?');
+  await expect(q).toHaveText('Your training');
   await expect(q).toBeFocused();
-  // Tab to the first option; an arrow key moves the focus nowhere new and the page stays.
-  await page.keyboard.press('Tab');
-  const gym = page.getByRole('group', { name: 'Where do you train?' }).getByRole('button', { name: 'Gym' });
-  await expect(gym).toBeFocused();
+  // Main aim's options: an arrow key moves the focus nowhere new and changes nothing.
+  const general = page.getByRole('group', { name: 'Main aim' }).getByRole('button', { name: 'General fitness' });
+  await general.focus();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(400);
-  await expect(q).toHaveText('Where do you train?');
-  await expect(gym).toHaveAttribute('aria-pressed', 'false');
-  // Enter picks it and the page stays (Next on every page, 23 Dec); Next moves on, the focus on the next question.
-  await gym.focus();
+  await expect(general).toHaveAttribute('aria-pressed', 'false');
+  // Enter picks it and the page stays (Next on every page, 23 Dec).
+  await general.focus();
   await page.keyboard.press('Enter');
-  await expect(gym).toHaveAttribute('aria-pressed', 'true');
+  await expect(general).toHaveAttribute('aria-pressed', 'true');
   await page.waitForTimeout(400);
-  await expect(q).toHaveText('Where do you train?');
+  await expect(q).toHaveText('Your training');
+  await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();
+  await pickOption(page, 'Lifting so far', 'Some');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(q).toHaveText('What does your gym have?');
+  await expect(q).toHaveText('Your training week');
   await expect(q).toBeFocused();
-  await pickOption(page, 'What does your gym have?', 'Mix');
-  await expect(q).toHaveText('How much lifting have you done?');
-  await expect(q).toBeFocused();
-  // Back keeps the answers: the kit and the place stay pressed, and Next is there now they are answered.
+  // Back keeps the answers.
   await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(q).toHaveText('What does your gym have?');
-  await expect(q).toBeFocused();
-  await expect(
-    page.getByRole('group', { name: 'What does your gym have?' }).getByRole('button', { name: 'Mix' }),
-  ).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await expect(gym).toHaveAttribute('aria-pressed', 'true');
+  await expect(q).toHaveText('Your training');
+  await expect(general).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await expect(q).toHaveText('How much lifting have you done?');
+  await expect(q).toHaveText('Your training week');
   await page.context().close();
 });
 
-test('a reload mid-Exercise resumes at the first open page; Turn a day off first clears; the gym time reaches Today at 18:00', async ({
+test('a reload mid-Exercise resumes at the first open page; the workout time reaches Today at 18:00', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'obreload@example.com');
   await firstRun(page, { first: 'Lee', areas: ['Exercise', 'Your week'], flow: 'stay' });
-  await page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button', { name: 'Gym' }).click();
+  await page
+    .getByRole('group', { name: 'What do you want to plan?' })
+    .getByRole('button', { name: 'Weight training' })
+    .click();
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await pickOption(page, 'Where do you train?', 'Gym');
-  await pickOption(page, 'What does your gym have?', 'Mix');
-  await pickOption(page, 'How much lifting have you done?', 'Some');
+  await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();
+  await pickOption(page, 'Lifting so far', 'Some');
   await page.reload();
   await expect(page.locator('#fl-h')).toHaveText('Exercise');
-  await expect(page.locator('#fl-q')).toHaveText('What’s your aim?');
-  await pickOption(page, 'What’s your aim?', 'General fitness');
-  await pickOption(page, 'How many workouts a week?', '3');
-  await DEFAULTS['gym-split']?.(page, { 'gym-split': 'suggested' });
-  // Gym days: a fourth is refused with a message, which goes once a day is turned off.
-  const chips = page.getByRole('group', { name: 'Gym days' });
-  await expect(chips.getByRole('button', { pressed: true })).toHaveCount(3);
-  const free = chips.getByRole('button', { pressed: false }).first();
-  await free.click();
-  const said = page.getByRole('status').filter({ hasText: 'Turn a day off first' });
-  await expect(said).toBeVisible();
-  await chips.getByRole('button', { pressed: true }).last().click();
-  await expect(said).toHaveCount(0);
-  await free.click();
-  await expect(chips.getByRole('button', { pressed: true })).toHaveCount(3);
-  const days = await chips
-    .getByRole('button', { pressed: true })
-    .evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') ?? '').split(',')[0] ?? ''));
-  await pickTime(page, 'What time do you usually go?', '18:00');
+  // The first page with something missing: Your training, with its answers kept.
+  await expect(page.locator('#fl-q')).toHaveText('Your training');
+  await pickOption(page, 'Main aim', 'General fitness');
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await DEFAULTS['ex-lift-week']?.(page, {});
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await setupFlow(page);
-  // Today, on the next gym day: the gym block at 18:00.
+  // Today, on Monday (one of the gym days): the workout at 18:00.
   await goTab(page, 'Today');
-  const first = days[0] ?? 'Monday';
   await page
-    .getByRole('button', { name: new RegExp(`^${first} \\d`) })
+    .getByRole('button', { name: /^Monday \d/ })
     .first()
     .click();
   // A future gym day reads "Gym session"; today's reads as the workout itself ("Full body A").

@@ -5,7 +5,7 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { pagesOf } from '../../src/app/lib/pages.ts';
-import { areaOn, needsSetup } from '../../src/app/lib/areas.ts';
+import { areaOn } from '../../src/app/lib/areas.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { keyDays, placeInDays, splitLegs } from '../../src/shared/model/gymdays.ts';
 import { SPLITS, type SplitKey } from '../../src/shared/model/splits.ts';
@@ -28,7 +28,7 @@ const run = (o: Partial<FirstRun> = {}): FirstRun => ({
   ...o,
 });
 const deps = { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null };
-const keys = (d: F.ExDraft): string[] => pagesOf('exercise', d).map((p) => p.key);
+const _keys = (d: F.ExDraft): string[] => pagesOf('exercise', d).map((p) => p.key);
 async function slim(areas: FirstRun['areas'] = ALL): Promise<void> {
   loadDocs();
   F._resetFlowForTest();
@@ -37,6 +37,9 @@ async function slim(areas: FirstRun['areas'] = ALL): Promise<void> {
 }
 const training = (o: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
+  // Your week (27 Dec): Weight training picked, each workout's length asked.
+  gym: true,
+  liftMins: 45,
   place: 'gym',
   level: 'some',
   aim: 'muscle',
@@ -114,29 +117,6 @@ describe('placeInDays: the gym days picked from the days you could train (the pl
 });
 
 describe('who sees the slim pages', () => {
-  it('a first run started as the slim one: two Exercise pages, two Nutrition pages, no Your week page', async () => {
-    await slim();
-    expect(F.quickNow()).toBe(true);
-    // Your week stays off in a new plan (nothing new on Today).
-    expect(F.flowAreas()).toEqual(['exercise', 'diet']);
-    expect(keys(F.exDraft())).toEqual(['ex-training', 'ex-week']);
-    expect(pagesOf('diet', F.dietDraft()).map((p) => p.key)).toEqual(['food-what', 'food-targets']);
-    expect(pagesOf('planner', F.weekDraft())).toEqual([]);
-    expect(pagesOf('study', F.studyDraft()).map((p) => p.key)).toEqual(['study']);
-  });
-  it('set sessions wanted (Yes, or Classes): listed on Your week, no page after it (owner, 25 Dec)', async () => {
-    await slim();
-    expect(keys({ ...F.exDraft(), cardioSet: 'yes' })).toEqual(['ex-training', 'ex-week']);
-    expect(keys({ ...F.exDraft(), cardioMore: ['class'] })).toEqual(['ex-training', 'ex-week']);
-  });
-  it('a first run started before (no marker): the full pages, as they were', async () => {
-    loadDocs();
-    F._resetFlowForTest();
-    expect(await finishFirstRun(run({ areas: { ...ALL, planner: true } }), false, deps)).toBe(true);
-    expect(F.quickNow()).toBe(false);
-    expect(keys(F.exDraft())[0]).toBe('ex-what');
-    expect(pagesOf('planner', F.weekDraft()).map((p) => p.key)).toEqual(['week']);
-  });
   it('one area picked: it can’t be dropped', async () => {
     await slim({ exercise: true, study: false, diet: false, planner: false });
     expect(F.canDrop()).toBe(false);
@@ -145,29 +125,6 @@ describe('who sees the slim pages', () => {
 
 describe('the slim pages say what is missing', () => {
   beforeEach(() => slim());
-  it('Your training: where, experience, aim, and Which sport? for Help with a sport', () => {
-    expect(F.quickExGaps('ex-training', F.exDraft()).map((g) => g.problem)).toEqual([
-      'Choose where you train',
-      'Choose your experience',
-      'Choose what you want from training',
-    ]);
-    expect(F.quickExGaps('ex-training', training({ aim: 'run' })).map((g) => g.problem)).toEqual(['Choose your sport']);
-    expect(F.quickExGaps('ex-training', training())).toEqual([]);
-  });
-  it('Your week: the days you could train; with Run, the running question and its follow-up', () => {
-    expect(F.quickExGaps('ex-week', training()).map((g) => g.problem)).toEqual(['Choose the days you could train']);
-    expect(F.quickExGaps('ex-week', training({ avail: [1, 3] }))).toEqual([]);
-    const run = training({ avail: [1, 3, 5], cardioActs: ['run'] });
-    expect(F.quickExGaps('ex-week', run).map((g) => g.problem)).toEqual([
-      'Choose how long you can run without stopping',
-    ]);
-    expect(F.quickExGaps('ex-week', { ...run, cardioRun: '30' }).map((g) => g.problem)).toEqual([
-      'Choose how long you’ve been running regularly',
-    ]);
-    expect(F.quickExGaps('ex-week', { ...run, cardioRun: '30', cardioRunFor: 'lt3' })).toEqual([]);
-    // Not asked without Run.
-    expect(F.quickExGaps('ex-week', training({ avail: [1, 3], cardioActs: ['cycle'] }))).toEqual([]);
-  });
   it('What you eat: diet and allergies only; Your targets: body, day and aim', () => {
     expect(F.quickDietGaps('food-what', F.dietDraft()).map((g) => g.problem)).toEqual([
       'Choose what you eat',
@@ -187,54 +144,6 @@ describe('the slim pages say what is missing', () => {
 
 describe('what the slim answers plan (the same rules as the full pages)', () => {
   beforeEach(() => slim());
-  it('the suggested split, gym days from the days you could train, cardio on the rest', () => {
-    const d = training({ avail: [1, 2, 4, 5, 6], most: 4, cardioActs: ['cycle'] }),
-      q = F.quickFill(d);
-    expect(q.lifts).toBe(4);
-    expect(q.split).toBe(F.suggested({ ...d, gym: true, lifts: 4 }));
-    expect(q.equip).toBe('mix');
-    expect(q.cardioUsual).toEqual({ cycle: { mins: 30 } });
-    expect(q.gymDays).toHaveLength(4);
-    for (const x of q.gymDays ?? []) expect([1, 2, 4, 5, 6]).toContain(x);
-    expect(q.cardioWay).toBe('suggest');
-    expect(q.cardioDays).toEqual([1, 2, 4, 5, 6].filter((x) => !q.gymDays?.includes(x)));
-    expect(q.cardioPer).toBe(1);
-    expect(q.stretch).toBeNull();
-    expect(q.cardioRun ?? null).toBeNull();
-  });
-  it('workouts at most never above the days you could train', () => {
-    expect(F.quickFill(training({ avail: [2, 5], most: 4 })).lifts).toBe(2);
-  });
-  it('home: Nothing (bodyweight) until the kit is set', () => {
-    expect(F.quickFill(training({ place: 'home', avail: [1, 3, 5] })).kit).toEqual([]);
-  });
-  it('saved: the split on those days, the cardio plan on the days left, no stretch', () => {
-    const d = training({ avail: [1, 2, 4, 5, 6], most: 4, cardioActs: ['cycle'] });
-    expect(F.saveArea('exercise', d)).toBeNull();
-    const ex = exerciseOf(cfg()).plan,
-      gym = ex?.split?.weekdays ?? [];
-    expect(cfg().settings.lifts).toBe(4);
-    expect(gym).toHaveLength(4);
-    for (const x of gym) expect([1, 2, 4, 5, 6]).toContain(x);
-    expect(ex?.cardio?.days).toEqual([1, 2, 4, 5, 6].filter((x) => !gym.includes(x)));
-    expect(ex?.cardio?.perWeek).toBe(1);
-    expect(cfg().settings.stretchEnd ?? null).toBeNull();
-    expect(needsSetup('exercise')).toBe(false);
-  });
-  it('a new runner (a minute or two): the run/walk start, as the cardio sheet gives it; no usual run length', () => {
-    const d = training({ avail: [1, 2, 4, 5, 6], most: 3, cardioActs: ['run'], cardioRun: '1' });
-    expect(F.quickFill(d).cardioUsual ?? {}).toEqual({});
-    expect(F.saveArea('exercise', d)).toBeNull();
-    const c = exerciseOf(cfg()).plan?.cardio;
-    expect(c?.runAns).toBe('1');
-    expect(c?.rw?.stage).toBeDefined();
-    expect(c?.runLevel).toBe('new');
-  });
-  it('no run answer with Run picked: not saved, the question named', () => {
-    expect(F.saveArea('exercise', training({ avail: [1, 3, 5], cardioActs: ['run'] }))).toBe(
-      'Choose how long you can run without stopping',
-    );
-  });
   it('no gym time and no Your week: no gym blocks, the schedule as it was (nothing new on Today)', () => {
     expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
     for (let day = 0; day < 7; day++) expect(cfg().schedule[day] ?? [], String(day)).toEqual([]);
@@ -299,32 +208,10 @@ describe('Your week, and the end of the slim first run', () => {
     expect(mon.find((b) => b.kind === 'gym')).toBeUndefined();
     expect(F.flowView()).toBe('last');
   });
-  it('Fine-tune from Your first week: the full pages, from what was saved', () => {
-    F.flowView();
-    expect(F.saveArea('exercise', training({ avail: [1, 2, 4, 5, 6], most: 4 }))).toBeNull();
-    expect(
-      F.saveArea('diet', {
-        ...F.dietDraft(),
-        diet: 'any',
-        allergens: [],
-        height: 170,
-        weight: 70,
-        day: 'sit',
-        aim: 'keep',
-      }),
-    ).toBeNull();
-    F.openArea('exercise', 'gym-split');
-    expect(F.flowView()).toBe('exercise');
-    const d = F.draftOf('exercise');
-    expect(d.lifts).toBe(4);
-    expect(d.split).toBe(exerciseOf(cfg()).plan?.split?.id);
-    expect(keys(d)[0]).toBe('ex-what');
-    expect(F.pageOf('exercise', d)).toBe('gym-split');
-  });
 });
 
-describe('Fine-tune from Settings', () => {
-  it('opens the full pages; Back on the first page goes back to Settings, nothing saved', async () => {
+describe('Settings › Exercise and Fine-tune', () => {
+  it('Exercise opens its pages; Back on that page goes back to Settings, nothing saved', async () => {
     await slim();
     F.flowView();
     expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
@@ -341,15 +228,15 @@ describe('Fine-tune from Settings', () => {
     ).toBeNull();
     F.finishFlow();
     expect(F.flowView()).toBeNull();
-    F.fineTune('exercise');
+    F.editExercise('ex-plan');
     expect(F.flowView()).toBe('exercise');
     expect(F.fineFrom()).toBe('settings');
     const d = F.draftOf('exercise');
     expect(F.backOf('exercise', d)).toEqual({ k: 'close' });
     F.closeFine();
     expect(F.flowView()).toBeNull();
-    // Saved from Fine-tune: back to Settings, and the next area opened isn't Settings' any more.
-    F.fineTune('exercise');
+    // Saved from Settings: back to Settings, and the next area opened isn't Settings' any more.
+    F.editExercise('ex-preview');
     expect(F.saveArea('exercise', F.draftOf('exercise'))).toBeNull();
     expect(F.flowView()).toBeNull();
     expect(F.fineFrom()).toBeNull();
@@ -358,18 +245,6 @@ describe('Fine-tune from Settings', () => {
     await slim();
     F.fineTune('diet');
     expect(F.fineFrom()).toBeNull();
-  });
-});
-
-describe('the slim answers kept on this phone part-way through', () => {
-  it('days you could train and workouts at most come back after a reload', async () => {
-    await slim();
-    F.keepDraft('exercise', training({ avail: [1, 3, 5], most: 2 }));
-    F._resetFlowForTest();
-    F.startQuick();
-    const d = F.draftOf('exercise');
-    expect(d.avail).toEqual([1, 3, 5]);
-    expect(d.most).toBe(2);
   });
 });
 

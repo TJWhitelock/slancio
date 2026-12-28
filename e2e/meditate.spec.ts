@@ -43,9 +43,9 @@ test('a Meditate habit: techniques from its menu, steps first, breathing counts,
     sheet = page.locator('#sheet');
   await openSettings(page);
   await page.getByRole('button', { name: /^Habits/ }).tap();
-  await page.getByRole('button', { name: 'Add a habit' }).tap();
-  await sheet.getByRole('radio', { name: 'Meditate' }).tap();
-  await expect(sheet.getByLabel('Name')).toHaveValue('Meditate');
+  await page.getByRole('button', { name: '+ Add a habit' }).tap();
+  await sheet.getByRole('button', { name: 'Meditate', exact: true }).tap();
+  await expect(sheet.getByRole('heading', { name: 'Meditate' })).toBeVisible();
   await sheet.getByRole('button', { name: 'Add', exact: true }).tap();
   await expect(sheet).toHaveCount(0);
 
@@ -198,11 +198,11 @@ test('Wind-down is read, then ticked: no timer, no tone; Stop during the end ton
     sheet = page.locator('#sheet');
   await openSettings(page);
   await page.getByRole('button', { name: /^Habits/ }).tap();
-  await page.getByRole('button', { name: 'Add a habit' }).tap();
-  await sheet.getByRole('radio', { name: 'Meditate' }).tap();
+  await page.getByRole('button', { name: '+ Add a habit' }).tap();
+  await sheet.getByRole('button', { name: 'Meditate', exact: true }).tap();
   await sheet.getByRole('button', { name: 'Add', exact: true }).tap();
   // The habit sheet offers the techniques too.
-  await page.getByRole('button', { name: /^Change Meditate/ }).tap();
+  await page.getByRole('button', { name: /^(Set up|Edit) Meditate/ }).tap();
   await sheet.getByRole('button', { name: 'Techniques' }).tap();
   await sheet.getByRole('button', { name: /^Wind-down/ }).tap();
   await expect(sheet.locator('ol.points li')).toHaveCount(5);
@@ -215,7 +215,7 @@ test('Wind-down is read, then ticked: no timer, no tone; Stop during the end ton
 
   // Stop while the end tone sounds counts as finished (review).
   await sheet.getByRole('button', { name: 'Done' }).tap();
-  await page.getByRole('button', { name: /^Change Meditate/ }).tap();
+  await page.getByRole('button', { name: /^(Set up|Edit) Meditate/ }).tap();
   await sheet.getByRole('button', { name: 'Techniques' }).tap();
   await sheet.getByRole('button', { name: /^Count the breath/ }).tap();
   await sheet.getByRole('group', { name: 'How long' }).getByRole('button', { name: '2 min' }).tap();
