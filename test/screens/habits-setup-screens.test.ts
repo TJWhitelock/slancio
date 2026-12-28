@@ -9,6 +9,7 @@ import { cfg, putDay, readDay } from '../../src/app/lib/docs.ts';
 import { timeline } from '../../src/app/lib/dated.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
 import { addAsksFirst } from '../../src/app/lib/habitstarts.ts';
+import { setUi } from '../../src/app/lib/ui.ts';
 import type { Habit } from '../../src/shared/model/types.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { MON, useDocs as docs } from '../fixtures.ts';
@@ -32,6 +33,7 @@ beforeAll(async () => {
     'components/sheets/habit.tsx',
     'views/settings/look.tsx',
     'views/today/Habits.tsx',
+    'views/train/Home.tsx',
   ])
     M[f] = await load(f);
 });
@@ -312,5 +314,22 @@ describe('"Make a habit for this"', () => {
       often = own.slice(own.indexOf('aria-label="How often"'), own.indexOf('aria-label="How often"') + 1500);
     expect(often).toContain('Every day');
     expect(often).not.toContain('aria-checked="true"');
+  });
+});
+
+describe('one Steps on Exercise’s This week', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  it('the Steps habit from the sheet is counted, with its own goal', () => {
+    const TUE = addD(MON, 1);
+    vi.setSystemTime(new Date(`${TUE}T13:00:00`));
+    docs({ [MON]: { habn: { hs: 5000 } } }, (c) => {
+      c.settings.start = addD(MON, -14);
+      c.settings.track.habits = true;
+      c.habits = [{ k: 'hs', label: 'Steps', sub: '', start: 'steps', t: 'count', goal: 4500 }];
+    });
+    setUi({ date: TUE, week: MON });
+    const t = text(renderToStaticMarkup(el('views/train/Home.tsx', 'Train', {})));
+    expect(t.slice(t.indexOf('This week'), t.indexOf('This week') + 300)).toMatch(/Steps 4,500 a day 1 of 2 days/);
   });
 });
