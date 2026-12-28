@@ -95,26 +95,40 @@ test('a swipe on the page changes subtab, never the day; Study has none to chang
   await page.context().close();
 });
 
-test('the week arrows sit at the ends of the strip, and nothing counts a streak', async ({ browser, baseURL }) => {
+test('the week arrows sit at the ends of the strip (under it on most phones), and nothing counts a streak', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await goTab(page, 'Today');
-  // Phase L1: the arrows are inside the strip, at its two ends (no row of their own), as tall as the days. At 390px the
-  // seven days keep 44px each and the arrows take what is left (41px wide, 58 tall: more than a 44px square to tap).
-  const days = await page.locator('.daynav .dayb').evaluateAll((b) => b.map((x) => x.getBoundingClientRect()));
-  for (const [n, end] of [
-    ['Last week', 'left'],
-    ['Next week', 'right'],
-  ] as const) {
-    const b = await page.locator('.daynav').getByRole('button', { name: n }).boundingBox();
-    expect(b?.width ?? 0, n).toBeGreaterThanOrEqual(40);
-    expect(b?.height ?? 0, n).toBeGreaterThanOrEqual(44);
-    expect((b?.width ?? 0) * (b?.height ?? 0), n).toBeGreaterThanOrEqual(44 * 44);
+  // Phase L1: the arrows are at the strip's two ends, each 44px or more. Where seven 44px days and the two arrows fit
+  // in one row (430px), they are inside it, as tall as the days. Narrower (390px), the days take the whole width and
+  // the arrows go under them, at its two ends (owner, 28 Dec: every day 44px or more).
+  for (const w of [430, 390]) {
+    await page.setViewportSize({ width: w, height: 844 });
+    const days = await page.locator('.daynav .dayb').evaluateAll((b) => b.map((x) => x.getBoundingClientRect()));
     const first = days[0],
       last = days[6];
-    if (end === 'left') expect((b?.x ?? 0) + (b?.width ?? 0), n).toBeLessThanOrEqual((first?.left ?? 0) + 0.5);
-    else expect(b?.x ?? 0, n).toBeGreaterThanOrEqual((last?.right ?? 0) - 0.5);
-    expect(Math.abs((b?.y ?? 0) - (first?.top ?? 0)), `${n} on the strip's row`).toBeLessThanOrEqual(8);
+    for (const d of days) expect(d.width, `${w}: a day`).toBeGreaterThanOrEqual(44);
+    for (const [n, end] of [
+      ['Last week', 'left'],
+      ['Next week', 'right'],
+    ] as const) {
+      const b = await page.locator('.daynav').getByRole('button', { name: n }).boundingBox(),
+        tag = `${w}: ${n}`;
+      expect(b?.width ?? 0, tag).toBeGreaterThanOrEqual(44);
+      expect(b?.height ?? 0, tag).toBeGreaterThanOrEqual(44);
+      if (w === 430) {
+        if (end === 'left') expect((b?.x ?? 0) + (b?.width ?? 0), tag).toBeLessThanOrEqual((first?.left ?? 0) + 0.5);
+        else expect(b?.x ?? 0, tag).toBeGreaterThanOrEqual((last?.right ?? 0) - 0.5);
+        expect(Math.abs((b?.y ?? 0) - (first?.top ?? 0)), `${tag} on the strip's row`).toBeLessThanOrEqual(8);
+      } else {
+        if (end === 'left') expect(b?.x ?? 0, tag).toBeLessThanOrEqual((first?.left ?? 0) + 0.5);
+        else expect((b?.x ?? 0) + (b?.width ?? 0), tag).toBeGreaterThanOrEqual((last?.right ?? 0) - 0.5);
+        expect(b?.y ?? 0, `${tag} under the days`).toBeGreaterThanOrEqual((first?.bottom ?? 0) - 0.5);
+      }
+    }
   }
   await expect(page.locator('.weekbar')).toHaveCount(0);
   // No streak (the owner's decision): no line that could show a broken run, and no pill.

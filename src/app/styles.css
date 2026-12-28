@@ -919,12 +919,22 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
    accent; days to come are ink-2. A green arc round the date shows how much of the day is done, closed once it all is.
    The week arrows sit at its two ends (Phase L1), and "Back to today" under it while another day shows. */
 .daynav{display:flex;flex-direction:column;gap:var(--s1)}
-/* Edge to edge, so the seven days keep 44px each at 390px: the arrows give way first (41px there, 24 at the least). */
-/* The arrows keep their 44px on every phone (L1 r1a #2): the days give way first, down to 40px each and on below. */
+/* Edge to edge, the arrows at its ends, each 44px (L1 r1a #2), where seven 44px days fit between them. */
 .dayrow{display:grid;grid-template-columns:var(--tap) minmax(0,1fr) var(--tap);align-items:stretch;margin:0 calc(-1 * var(--s5))}
 .dayrow .wkarrow{min-width:0;width:100%;color:var(--ink2)}
 .dayrow .wkarrow svg.ic{width:18px;height:18px}
 .daynav .today-back{align-self:center}
+/* Narrower than nine 44px taps (most phones): the days take the whole width, 44px or more each, and the arrows go under
+   them at the screen's two edges, with "Back to today" between them (owner, 28 Dec). */
+@media (max-width:395.98px){
+  .daynav{display:grid;grid-template-columns:var(--tap) minmax(0,1fr) var(--tap);grid-template-areas:"days days days" "prev back next";align-items:center;row-gap:var(--s1)}
+  .dayrow{display:contents}
+  .dayrow .days{grid-area:days;margin:0 calc(-1 * var(--s5))}
+  .dayrow .wkarrow{width:var(--tap);min-height:var(--tap)}
+  .dayrow .wk-prev{grid-area:prev;margin-left:calc(-1 * var(--s5))}
+  .dayrow .wk-next{grid-area:next;justify-self:end;margin-right:calc(-1 * var(--s5))}
+  .daynav .today-back{grid-area:back;justify-self:center}
+}
 .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
 .dayb{border:0;background:transparent;color:var(--ink);padding:0;min-width:0;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s1);border-radius:var(--r-ctl)}
 .dayb .dl{font-size:var(--t-over);line-height:calc(14 / 11);font-weight:600;letter-spacing:.04em;color:var(--ink2)}

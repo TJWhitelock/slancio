@@ -178,8 +178,8 @@ test('the week strip: seven days across the width, arrow keys to change day, and
   const strip = page.locator('.daynav');
   const days = strip.locator('.days .dayb');
   await expect(days).toHaveCount(7);
-  // The seven days fill the strip between the week arrows at its ends (Phase L1). The arrows keep their 44px and the
-  // days give way first (L1 r1a #2), so each day is at least 40px wide here (43 at 390px; review-L1 checks smaller).
+  // The seven days fill the width, each at least 44px (owner, 28 Dec), and the arrows keep their 44px (L1 r1a #2): at
+  // 390px they go under the days, at its two ends (weekstrip.spec.ts checks 320px with 200% text).
   for (const a of ['Last week', 'Next week'])
     expect((await strip.getByRole('button', { name: a }).boundingBox())?.width ?? 0, a).toBeGreaterThanOrEqual(44);
   const fit = await strip.evaluate((s) => {
@@ -193,8 +193,8 @@ test('the week strip: seven days across the width, arrow keys to change day, and
       wide: r.width,
     };
   });
-  expect(fit.min).toBeGreaterThanOrEqual(40);
-  // Only an arrow (44px at most) between the days and each edge of the screen.
+  expect(fit.min).toBeGreaterThanOrEqual(44);
+  // Nothing wider than an arrow (44px) between the days and each edge of the screen.
   expect(fit.left).toBeLessThanOrEqual(44.5);
   expect(fit.right).toBeLessThanOrEqual(44.5);
   const cur = strip.locator('.dayb[aria-current="true"]');
@@ -230,13 +230,11 @@ test('the week strip: seven days across the width, arrow keys to change day, and
   await expect(cur).toBeFocused();
   // Every day is still a stop for Tab, so nobody needs the arrow keys.
   expect(await days.evaluateAll((b) => b.map((x) => (x as HTMLElement).tabIndex))).toEqual([0, 0, 0, 0, 0, 0, 0]);
-  // The week buttons are there to see, labelled and big enough to tap: at the strip's ends, as tall as the days, and
-  // as wide as the days leave them (41px at 390px; more than a 44px square in all).
+  // The week buttons are there to see, labelled and big enough to tap: 44px or more each way.
   for (const n of ['Last week', 'Next week']) {
     const b = await strip.getByRole('button', { name: n }).boundingBox();
-    expect(b?.width ?? 0).toBeGreaterThanOrEqual(40);
+    expect(b?.width ?? 0).toBeGreaterThanOrEqual(44);
     expect(b?.height ?? 0).toBeGreaterThanOrEqual(44);
-    expect((b?.width ?? 0) * (b?.height ?? 0)).toBeGreaterThanOrEqual(44 * 44);
   }
   await strip.getByRole('button', { name: 'Next week' }).click();
   await expect(cur.locator('.dn')).toHaveText(date(7));

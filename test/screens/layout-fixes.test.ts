@@ -220,7 +220,7 @@ describe('r1a #4, #2: the now line and the week arrows', () => {
   it('writes the time on the now line at the overline size, with its 11px floor', () => {
     expect(css).toMatch(/\.nowline \.nl b\{[^}]*font-size:var\(--t-over\)/);
   });
-  it('keeps the week arrows at 44px, the days giving way', () => {
+  it('keeps the week arrows at 44px', () => {
     expect(css).toMatch(/\.dayrow\{[^}]*grid-template-columns:var\(--tap\) minmax\(0,1fr\) var\(--tap\)/);
     expect(css).not.toMatch(/\.dayrow\{[^}]*minmax\(24px/);
   });
