@@ -30,7 +30,7 @@ test('a new person builds a plan that runs until their exam, and can change its 
   for (const name of ['Get started', 'How your data is handled'])
     expect((await page.getByRole('button', { name }).boundingBox())?.height ?? 0, name).toBeGreaterThanOrEqual(44);
   // The areas, in their tabs' colours.
-  await expect(page.locator('.wareas li')).toHaveText([/^Workouts/, /^Meals/, /^Study/]);
+  await expect(page.locator('.wareas li')).toHaveText([/^Workouts/, /^Meals/, /^Study/, /^Habits/]);
 
   // The first run is About you and the areas, then one set-up flow through them (first run phase 1, 15 Dec).
   await firstRun(page, { flow: 'stay' });

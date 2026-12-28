@@ -1,10 +1,10 @@
-// The first screen (14 Dec; revamped 17 Dec, owner): what Slancio does, in a line and three rows in the tabs' colours, a
+// The first screen (14 Dec; revamped 17 Dec, owner): what Slancio does, in a line and four rows in the tabs' colours, a
 // small made-up example day, and Get started at the foot of the screen, with how data is handled under it.
 import type { ReactNode } from 'react';
 import { sync } from '../../lib/sync.ts';
 import { openSheet } from '../../lib/ui.ts';
 import { Logo } from '../../components/Logo.tsx';
-import { Book, Dumbbell, Utensils } from '../../components/icons.tsx';
+import { Book, Dumbbell, Tick, Utensils } from '../../components/icons.tsx';
 import { DayCard } from '../../components/DayCard.tsx';
 
 /** What the app covers, one row each, in the tab's colour. */
@@ -22,6 +22,8 @@ const AREAS: { cls: string; icon: ReactNode; b: string; s: string }[] = [
     s: 'Calories and protein from your weight aim',
   },
   { cls: 's-study', icon: <Book />, b: 'Study fitted round your week', s: 'Blocks, exams and a pace you can keep' },
+  // The fourth area (#169), as "What should Slancio plan?" lists it (23 Dec rule: both list the same areas).
+  { cls: 's-move', icon: <Tick />, b: 'Habits you want to keep up', s: 'Small things you want to do regularly' },
 ];
 
 /** How data is handled (first-run review, 14 Dec), in a sheet from the line at the foot (17 Dec). */
