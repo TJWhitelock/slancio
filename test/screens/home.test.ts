@@ -71,6 +71,7 @@ describe('days on plan', () => {
     setup({ [MON]: had(4) }, [], (c) => {
       mealsOnly(c);
       c.habits = [{ k: 'steps', label: 'Steps', sub: '' }];
+      c.settings.show.steps = true;
     });
     expect(dayCounts(MON)).toMatchObject({ done: 4, total: 5 });
     expect(onPlan(MON)).toBe(true);

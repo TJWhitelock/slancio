@@ -72,7 +72,7 @@ describe('the timeline', () => {
     // Habits with no time come last.
     const firstUntimed = t.findIndex((x) => !x.t);
     expect(t.slice(firstUntimed).every((x) => !x.t)).toBe(true);
-    expect(t.slice(firstUntimed).map((x) => (x.k === 'habit' ? x.key : x.k))).toEqual(['steps', 'brisk']);
+    expect(t.slice(firstUntimed).map((x) => (x.k === 'habit' ? x.key : x.k))).toEqual(['brisk']);
   });
   it('counts exactly what the ring counts', () => {
     const ex = (id: string, kind: string, done = false) => ({ id, label: id, kind, mins: 30, s: '', e: '', done });

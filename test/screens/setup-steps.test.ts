@@ -189,7 +189,10 @@ describe('each area’s set-up, in place on its tab', () => {
     expect(answersNow(WED)).toMatchObject({ className: 'Class', classes: 1 });
   });
   it('Exercise: workouts a week, the class, steps (0 leaves them out) and a cardio plan, from today', () => {
-    fresh();
+    fresh((c) => {
+      c.settings.steps = 8000;
+      c.settings.show.steps = true;
+    });
     const a = {
       ...defaultAnswers(),
       lifts: 4,

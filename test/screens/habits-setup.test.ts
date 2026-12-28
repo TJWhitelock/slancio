@@ -19,6 +19,7 @@ import {
   START,
   STEPS_INFO,
 } from '../../src/app/lib/habitstarts.ts';
+import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 describe('stored', () => {
@@ -344,5 +345,12 @@ describe('a fourth new pick', () => {
     const k = cfg().habits[0]?.k ?? '';
     expect(F.fourthAt(new Set(['steps', 'water', 'read']), new Set([k]))).toBe(true);
     expect(F.fourthAt(new Set(['steps', 'water', 'read']), new Set())).toBe(false);
+  });
+});
+
+describe('nothing pre-filled in the starter plan', () => {
+  it('no step goal, no steps habit, the steps row off', () => {
+    const c = defaultCfg();
+    expect([c.settings.steps, c.habits, c.settings.show.steps]).toEqual([0, [], false]);
   });
 });

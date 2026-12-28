@@ -112,12 +112,15 @@ describe('the hero and the schedule', () => {
   it('habits are named by their target', () => {
     useSettled({}, (c) => {
       c.settings.steps = 8000;
+      c.settings.show.steps = true;
+      c.habits = [{ k: 'steps', label: 'Daily steps', sub: '' }];
     });
     expect(text(html('Today'))).toContain('8,000 steps');
   });
   it('a steps habit renamed or counted keeps its own name (review r1 M3)', () => {
     useSettled({}, (c) => {
       c.settings.steps = 8000;
+      c.settings.show.steps = true;
       c.habits = [{ k: 'steps', label: 'Walk the dog', sub: '' }];
     });
     expect(text(html('Today'))).toContain('Walk the dog');

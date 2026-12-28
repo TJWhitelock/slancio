@@ -84,7 +84,9 @@ describe('your own habits', () => {
     expect(readDay(MON).habn).toBeUndefined();
   });
   it('counts as activity only for the plan’s own habits, by how each is logged', () => {
-    setup();
+    setup({}, (c) => {
+      c.habits = [{ k: 'steps', label: 'Daily steps', sub: '' }];
+    });
     addHabit(water);
     const k = cfg().habits.at(-1)?.k ?? '';
     expect(anyHabit({ habn: { [k]: 1 } }, MON)).toBe(true);

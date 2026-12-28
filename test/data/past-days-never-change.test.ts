@@ -193,7 +193,11 @@ describe('cleaning a history is fast and the same as before (r1b #8)', () => {
             [i % 7]: c.schedule[i % 7],
             [(i + 1) % 7]: [{ id: 'w', s: '7:00', label: 'Wake up', kind: 'routine' }],
           },
-          habits: [...c.habits, { k: 'brisk', label: 'x' }, { k: 'h1', label: 'Mins', t: 'mins', goal: 99999 }],
+          habits: [
+            { k: 'steps', label: 'Daily steps', sub: 'Check your phone at the end of the day' },
+            { k: 'brisk', label: 'x' },
+            { k: 'h1', label: 'Mins', t: 'mins', goal: 99999 },
+          ],
           settings: {
             lifts: i % 9,
             protein: -4,
