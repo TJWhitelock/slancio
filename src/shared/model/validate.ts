@@ -26,6 +26,7 @@ import {
 import { cleanDiet, cleanHas } from './diet.ts';
 import { cleanWork } from './work.ts';
 import { cleanPhysio, cleanPhysioTicks } from './physio.ts';
+import { cleanMarks } from './recipemarks.ts';
 import { cleanFoodPrefs } from './foodprefs.ts';
 import { cleanLeaveOut } from './leaveout.ts';
 import {
@@ -638,6 +639,9 @@ export function cleanCfg(raw: unknown): Cfg {
   // "My physio's exercises" (21 Dec): the list as given; another version as it is.
   const physio = cleanPhysio(c.physio);
   if (physio) out.physio = physio;
+  // Saved recipes and Logged before (28 Dec): codes only; another version as it is.
+  const recipes = cleanMarks(c.recipes);
+  if (recipes) out.recipes = recipes;
   return out;
 }
 
@@ -649,7 +653,16 @@ export function unknownVersion(clean: unknown): boolean {
   const o = asObject(clean),
     s = asObject(o.settings),
     h = asObject(o.history);
-  const parts: unknown[] = [o.exercise, o.goals, o.coach, o.physio, o.history, asObject(s.mealPrefs).ideas, s.work];
+  const parts: unknown[] = [
+    o.exercise,
+    o.goals,
+    o.coach,
+    o.physio,
+    o.recipes,
+    o.history,
+    asObject(s.mealPrefs).ideas,
+    s.work,
+  ];
   for (const c of Array.isArray(h.changes) ? h.changes : []) {
     const b = asObject(asObject(c).before);
     parts.push(asObject(b.settings).work, asObject(b.exercise).whole);

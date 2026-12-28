@@ -8,6 +8,7 @@ import { cleanGoals, type Goals, mergeGoals } from './goals.ts';
 import { cleanExercise, isPlan } from './exercise.ts';
 import { type DatedCfg, withHistory } from './history.ts';
 import { cleanPhysio, mergePhysio } from './physio.ts';
+import { cleanMarks, mergeMarks } from './recipemarks.ts';
 import { cleanExamPace, cleanTopics, MAX_TOPICS, plansStored, withStudyPlans } from './studyplans.ts';
 import type { Cfg } from './types.ts';
 import { newerWork } from './work.ts';
@@ -113,6 +114,12 @@ export function mergePlan(mine: Cfg, theirs: Cfg, today: string): Cfg {
     pm = cleanPhysio(next.physio);
   if (pt && (pm === undefined || pt.v !== 1)) next.physio = JSON.parse(JSON.stringify(theirs.physio));
   else if (pt && pm?.v === 1) next.physio = mergePhysio(pm, pt);
+  // Saved recipes and Logged before (28 Dec), the same way: both phones' saves (less any taken off after), each logged
+  // recipe with its latest day.
+  const rt = cleanMarks(theirs.recipes),
+    rm = cleanMarks(next.recipes);
+  if (rt && (rm === undefined || rt.v !== 1)) next.recipes = JSON.parse(JSON.stringify(theirs.recipes));
+  else if (rt && rm?.v === 1) next.recipes = mergeMarks(rm, rt);
   // Study round two (review, 23 Dec): the other device's topics and hours needed are kept, not overwritten: each plan's
   // topics are both lists together (this phone's first), and an exam's figures this phone lacks are the other's. Nothing
   // added on either device is lost; only plans this phone still has keep them.

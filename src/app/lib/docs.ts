@@ -162,7 +162,9 @@ export function setPlan(c: Cfg): void {
   save('cfg');
 }
 export function resetPlan(): void {
-  docs.cfg = { t: docs.cfg?.t ?? 0, data: cleanCfg(defaultCfg()) };
+  // Saved recipes and Logged before stay (28 Dec): they are a record, like history, not a plan setting.
+  const recipes = docs.cfg?.data.recipes;
+  docs.cfg = { t: docs.cfg?.t ?? 0, data: cleanCfg({ ...defaultCfg(), ...(recipes ? { recipes } : {}) }) };
   save('cfg');
 }
 

@@ -1,5 +1,6 @@
 import type { MonthName } from '../limits.ts';
 import type { PhysioStore, PhysioTicks } from './physio.ts';
+import type { RecipeMarks } from './recipemarks.ts';
 import type { HomeKit, Level } from './library.ts';
 import type { FoodPrefs } from './foodprefs.ts';
 import type { LeaveOut } from './leaveout.ts';
@@ -365,6 +366,9 @@ export interface Cfg {
    *  in its own part of the plan so a change of split never drops it. Not dated. Private: never in a share card, the
    *  feed, a CSV, a calendar file or a notification. Absent: never used. */
   physio?: PhysioStore;
+  /** Saved recipes and Logged before (batch H, 28 Dec; recipemarks.ts): recipe codes only, so they go with the
+   *  account. Absent until a recipe is saved or logged with Log it; another version is kept as it is. */
+  recipes?: RecipeMarks;
 }
 
 /** The five body measurements (batch F, 28 Dec), in the order the sheet numbers them. */
