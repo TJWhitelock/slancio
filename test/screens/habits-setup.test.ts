@@ -2,7 +2,8 @@
 // ready-made start, how often left unchosen, and the rows' words. Made-up people only.
 import { beforeEach, describe, expect, it } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
-import { cfg } from '../../src/app/lib/docs.ts';
+import { _setDocsForTest, cfg } from '../../src/app/lib/docs.ts';
+import { finishFirstRun, firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import { habitDue, habitOwed, habitRecent, whenText } from '../../src/app/lib/habits.ts';
 import { addD, today } from '../../src/shared/model/dates.ts';
 import type { Habit } from '../../src/shared/model/types.ts';
@@ -188,5 +189,39 @@ describe('a fourth new habit in 28 days', () => {
       ];
     });
     expect(newInMonth()).toBe(2);
+  });
+});
+
+describe('What should Slancio plan?', () => {
+  const run = (habits: boolean | undefined): FirstRun => ({
+    first: 'Robin',
+    last: '',
+    handle: '',
+    sex: 'female',
+    born: '1996-03',
+    areas: { exercise: false, diet: false, study: true, planner: false, ...(habits === undefined ? {} : { habits }) },
+    planBy: 'days',
+    pic: null,
+  });
+  it('ticked: habits are tracked and their pages are still to do', async () => {
+    _setDocsForTest({});
+    expect(await finishFirstRun(run(true), false)).toBe(true);
+    expect(cfg().settings.track.habits).toBe(true);
+    expect(cfg().settings.setup?.habits).toBe(true);
+    expect(cfg().habits).toEqual([]);
+  });
+  it('not ticked: habits are off (nothing assumed), and nothing is still to do', async () => {
+    _setDocsForTest({});
+    expect(await finishFirstRun(run(false), false)).toBe(true);
+    expect(cfg().settings.track.habits).toBe(false);
+    expect(cfg().settings.setup?.habits).toBeUndefined();
+  });
+  it('Habits alone is enough to go on', () => {
+    expect(
+      firstRunProblem(
+        { ...run(true), areas: { exercise: false, diet: false, study: false, planner: false, habits: true } },
+        false,
+      ),
+    ).toBeNull();
   });
 });
