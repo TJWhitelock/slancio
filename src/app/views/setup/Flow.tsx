@@ -259,6 +259,18 @@ function LastLook(): ReactNode {
         {areas.includes('study') ? (
           <ChangeRow what="Study" line={summary('study')} open={() => F.openArea('study')} />
         ) : null}
+        {/* Habits, the fourth area (Tom's review, 28 Dec): their names, and Change opens Your habits again. */}
+        {cfg().settings.track.habits ? (
+          <ChangeRow
+            what="Habits"
+            line={
+              cfg()
+                .habits.map((h) => h.label)
+                .join(', ') || 'None yet'
+            }
+            open={F.openHabitsAgain}
+          />
+        ) : null}
         <ChangeRow
           what="Plan by"
           line={byTimes ? 'Days and times' : 'Just the days'}

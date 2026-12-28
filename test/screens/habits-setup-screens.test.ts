@@ -244,6 +244,20 @@ describe('the habit sheet', () => {
   });
 });
 
+describe('Your first week', () => {
+  it('a Habits row with the habits and Change, when habits are tracked (Tom’s review, 28 Dec)', () => {
+    docs({}, (c) => {
+      c.settings.start = addD(MON, -14);
+      c.habits = [
+        { k: 'a', label: 'Steps', sub: '', start: 'steps', t: 'count', goal: 4500 },
+        { k: 'b', label: 'Water', sub: '', start: 'water' },
+      ];
+    });
+    const t = text(renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view: 'last' })));
+    expect(t).toContain('Habits Steps, Water Change');
+  });
+});
+
 describe('Settings › Habits', () => {
   it('the same rows, Edit or Set up, and + Add a habit', () => {
     docs({}, (c) => {

@@ -338,6 +338,23 @@ describe('the set-up flow’s habits pages', () => {
     expect(F.savePicks(all, own)).toBeNull();
     expect(cfg().habits).toHaveLength(all.size + own.size);
   });
+  it('Your first week’s Habits row: Change opens Your habits again, and Next or Back goes back (Tom’s review)', async () => {
+    await first({ ...NONE, habits: true });
+    F.savePicks(new Set(['steps', 'water']), new Set());
+    expect(F.finishHabits()).toBeNull();
+    const was = F.flowView();
+    F.openHabitsAgain();
+    expect([F.flowView(), F.habitsPage()]).toEqual(['habits', 'list']);
+    expect(F.finishHabits()).toBeNull();
+    expect(F.flowView()).toBe(was);
+    expect(cfg().settings.track.habits).toBe(true);
+    expect(cfg().habits.map((h) => h.label)).toEqual(['Steps', 'Water']);
+    F.openHabitsAgain();
+    F.habitsBack();
+    expect(F.habitsPage()).toBe('pick');
+    F.habitsBack();
+    expect(F.flowView()).toBe(was);
+  });
   it('finishing: no habits pages again, even after a reload', async () => {
     await first({ ...NONE, habits: true });
     F.savePicks(new Set(['read']), new Set());

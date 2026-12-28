@@ -156,7 +156,7 @@ export function flowView(): SetupArea | 'habits' | 'last' | null {
     started = true;
     return flowAt();
   }
-  if (habitsDue()) return 'habits';
+  if (habitsDue() || habitsAgain) return 'habits';
   return last ? 'last' : null;
 }
 /** The area before the one shown, for Back (never About you: the Friends profile is already saved). */
@@ -438,6 +438,7 @@ export function _resetFlowForTest(): void {
   last = false;
   started = false;
   habitsAt = 'pick';
+  habitsAgain = false;
   replaceOk = false;
   fineStart = null;
   quickKept = new Set();
@@ -454,7 +455,17 @@ export function _resetFlowForTest(): void {
 // the habits pages (setup.habits, kept with the plan, so a reload comes back to them).
 /** Habits still to set up: ticked, still on, and its pages not finished. */
 export const habitsDue = (): boolean => !!setupOf().habits && cfg().settings.track.habits;
-let habitsAt: 'pick' | 'list' = 'pick';
+let habitsAt: 'pick' | 'list' = 'pick',
+  /** Your habits opened again from Your first week's Habits row (Tom's review, 28 Dec): Next or Back goes back. */
+  habitsAgain = false;
+/** Your habits was opened again from Your first week: Back from Which habits? goes back there. */
+export const habitsFromLook = (): boolean => habitsAgain;
+/** Your first week's Habits row: Change opens Your habits again, over the last look. */
+export function openHabitsAgain(): void {
+  habitsAgain = true;
+  habitsAt = 'list';
+  emit();
+}
 /** Which habits page shows. */
 export const habitsPage = (): 'pick' | 'list' => habitsAt;
 /** The area before the habits pages, for Back on "Which habits?" (none when Habits was the only tick). */
@@ -463,6 +474,11 @@ export const habitsBackTo = (): SetupArea | null => flowAreas().at(-1) ?? null;
 export function habitsBack(): void {
   if (habitsAt === 'list') {
     habitsAt = 'pick';
+    emit();
+    return;
+  }
+  if (habitsAgain) {
+    habitsAgain = false;
     emit();
     return;
   }
@@ -503,6 +519,7 @@ export function savePicks(starts: ReadonlySet<HabitStart>, own: ReadonlySet<stri
     plan.endHabitsSetup();
     endQuick();
     habitsAt = 'pick';
+    habitsAgain = false;
     emit();
     return null;
   }
@@ -528,6 +545,7 @@ export function savePicks(starts: ReadonlySet<HabitStart>, own: ReadonlySet<stri
 }
 /** "Your habits"'s Next: the habits pages are done. Then the last look, or Today. */
 export function finishHabits(): string | null {
+  habitsAgain = false;
   plan.endHabitsSetup();
   if (!inFlow()) endQuick();
   habitsAt = 'pick';
