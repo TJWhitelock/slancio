@@ -27,7 +27,6 @@ import {
   type Day,
   type DaySlot,
   type Extra,
-  type Habit,
   NUM_SETTINGS,
   type SetupArea,
   type Track,
@@ -308,10 +307,6 @@ export function lastNightOf(k: string, now: Date = new Date()): string | null {
   const y = addD(today(), -1);
   return !isFrozen(y) && planOn(y).habits.some((h) => h.k === k) ? y : null;
 }
-/** The one Steps (review, 28 Dec): the Steps habit of the day's plan, made from the ready-made start. */
-export const stepsHabit = (d: string): Habit | undefined => planOn(d).habits.find((h) => h.start === 'steps');
-/** Its goal a day: its count, or 0 for a tick. */
-export const stepsGoal = (h: Habit | undefined): number => (h?.t === 'count' ? (h.goal ?? 0) : 0);
 /** Which areas were tracked on a date. */
 export const trackingOn = (d: string): Track => dayTargets(d).track;
 /** Whether a day shows protein and calories (owner, 18 Dec): only with Track macros. With "Tick it's done" the day has

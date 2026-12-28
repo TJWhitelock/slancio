@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { _setDocsForTest, cfg, readDay } from '../../src/app/lib/docs.ts';
-import { stepsGoal, stepsHabit } from '../../src/app/lib/dated.ts';
 import { setTrack } from '../../src/app/lib/changes/plan.ts';
 import { needsSetup } from '../../src/app/lib/areas.ts';
 import { finishFirstRun, firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
@@ -394,29 +393,12 @@ describe('saving a sheet', () => {
 });
 
 describe('one Steps', () => {
-  it('a Steps habit from the sheet counts in This week and names its own goal', () => {
-    useDocs({}, (c) => {
-      c.settings.start = addD(MON, -14);
-      c.habits = [{ k: 'h-s', label: 'Steps', sub: '', start: 'steps', t: 'count', goal: 4500 }];
-    });
-    const s = stepsHabit(MON);
-    expect(s?.k).toBe('h-s');
-    expect(stepsGoal(s)).toBe(4500);
-  });
   it('only the Steps habit is Steps: the old steps row is gone', () => {
-    useDocs({}, (c) => {
-      c.habits = [{ k: 'steps', label: 'Daily steps', sub: '' }];
-    });
-    expect(stepsHabit(MON)).toBeUndefined();
     expect(NUM_SETTINGS as readonly string[]).not.toContain('steps');
     expect('steps' in defaultCfg().settings).toBe(false);
     expect('steps' in cleanCfg({ settings: { steps: 9000 } }).settings).toBe(false);
     expect('steps' in defaultAnswers()).toBe(false);
     expect(buildPlan(defaultAnswers()).habits).toEqual([]);
-  });
-  it('none: nothing', () => {
-    useDocs({}, (c) => void (c.habits = []));
-    expect(stepsHabit(MON)).toBeUndefined();
   });
 });
 

@@ -407,57 +407,44 @@ describe('"Make a habit for this"', () => {
   });
 });
 
-describe('one Steps on Exercise’s This week', () => {
+describe('Health’s This week: no Steps line (Tom’s review, 28 Dec, item 21)', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
-  it('the Steps habit from the sheet is counted, with its own goal', () => {
-    const TUE = addD(MON, 1);
+  const TUE = addD(MON, 1);
+  const week = (): string => {
+    const t = text(renderToStaticMarkup(el('views/train/Home.tsx', 'Train', {}))),
+      i = t.indexOf('This week');
+    return i < 0 ? '' : t.slice(i, i + 300);
+  };
+  it('a Steps habit counted or ticked is seen on Today and in Settings, not among cardio', () => {
     vi.setSystemTime(new Date(`${TUE}T13:00:00`));
-    docs({ [MON]: { habn: { hs: 5000 } } }, (c) => {
-      c.settings.start = addD(MON, -14);
-      c.settings.track.habits = true;
-      c.habits = [{ k: 'hs', label: 'Steps', sub: '', start: 'steps', t: 'count', goal: 4500 }];
-    });
-    setUi({ date: TUE, week: MON });
-    const t = text(renderToStaticMarkup(el('views/train/Home.tsx', 'Train', {})));
-    expect(t.slice(t.indexOf('This week'), t.indexOf('This week') + 300)).toMatch(/Steps 4,500 a day 1 of 2 days/);
+    for (const h of [
+      { k: 'hs', label: 'Steps', sub: '', start: 'steps' as const, t: 'count' as const, goal: 4500 },
+      { k: 'hs', label: 'Steps', sub: '', start: 'steps' as const },
+    ]) {
+      docs({ [MON]: { habn: { hs: 5000 }, hab: { hs: true } }, [TUE]: { hab: { hs: true } } }, (c) => {
+        c.settings.start = addD(MON, -14);
+        c.settings.track.habits = true;
+        c.habits = [h];
+      });
+      setUi({ date: TUE, week: MON });
+      const w = week();
+      expect(w).toContain('This week');
+      expect(w).not.toContain('Steps');
+      expect(w).not.toMatch(/\d+ of \d+ days|4,500 a day/);
+    }
   });
-});
-
-describe('This week with a Steps habit whose how often was not chosen', () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
-  it('says how many days it was done, with no "of" (nothing was owed)', () => {
-    const TUE = addD(MON, 1);
+  it('with nothing else to count, no empty This week', () => {
     vi.setSystemTime(new Date(`${TUE}T13:00:00`));
-    docs({ [MON]: { hab: { hs: true } }, [TUE]: { hab: { hs: true } } }, (c) => {
+    docs({ [MON]: { hab: { hs: true } } }, (c) => {
       c.settings.start = addD(MON, -14);
-      c.settings.track.habits = true;
-      c.habits = [{ k: 'hs', label: 'Steps', sub: '', start: 'steps', when: { open: true } }];
+      c.settings.track = { ...c.settings.track, habits: true, train: false };
+      c.settings.pilates = 0;
+      c.habits = [{ k: 'hs', label: 'Steps', sub: '', start: 'steps' }];
     });
     setUi({ date: TUE, week: MON });
-    const t = text(renderToStaticMarkup(el('views/train/Home.tsx', 'Train', {})));
-    const week = t.slice(t.indexOf('This week'), t.indexOf('This week') + 300);
-    expect(week).toMatch(/Steps 2 days/);
-    expect(week).not.toMatch(/2 of 2/);
-  });
-});
-
-describe('This week with a Steps habit with no how often and nothing done', () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
-  it('shows no Steps row rather than a zero', () => {
-    const TUE = addD(MON, 1);
-    vi.setSystemTime(new Date(`${TUE}T13:00:00`));
-    docs({}, (c) => {
-      c.settings.start = addD(MON, -14);
-      c.settings.track.habits = true;
-      c.habits = [{ k: 'hs', label: 'Steps', sub: '', start: 'steps', when: { open: true } }];
-    });
-    setUi({ date: TUE, week: MON });
-    const t = text(renderToStaticMarkup(el('views/train/Home.tsx', 'Train', {})));
-    const week = t.slice(t.indexOf('This week'), t.indexOf('This week') + 300);
-    expect(week).not.toContain('Steps');
-    expect(week).not.toMatch(/\b0 days\b/);
+    const h = renderToStaticMarkup(el('views/train/Home.tsx', 'Train', {}));
+    expect(text(h)).not.toContain('This week');
+    expect(h).not.toContain('thisweek');
   });
 });
