@@ -64,3 +64,24 @@ describe('Your first week and Your Monday', () => {
     expect(row?.label).toBe(`${w?.name} · about 45 min`);
   });
 });
+
+describe('when the workouts come out shorter than the length chosen (owner, 28 Dec: show the real time)', () => {
+  it('Your training week says so once: the real time and why', async () => {
+    const F = await import('../../src/app/lib/flow.ts');
+    useDocs();
+    const d = (o: Partial<import('../../src/app/lib/flow.ts').ExDraft>) => ({
+      ...F.exDraft(),
+      gym: true,
+      place: 'gym' as const,
+      level: 'back' as const,
+      aim: 'muscle' as const,
+      lifts: 3,
+      avail: [0, 1, 2, 3, 4, 5, 6],
+      ...o,
+    });
+    expect(F.lengthNote(d({ liftMins: 75 }))).toBe('About 55 to 60 min: your weekly sets are spread over 3 days.');
+    // As long as chosen, or nothing chosen yet: no line.
+    expect(F.lengthNote(d({ liftMins: 45 }))).toBeNull();
+    expect(F.lengthNote(d({ liftMins: null }))).toBeNull();
+  });
+});

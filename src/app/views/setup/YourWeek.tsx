@@ -135,6 +135,7 @@ export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         value={d.liftMins ?? null}
         onPick={(v) => set({ ...d, liftMins: v })}
       />
+      {F.lengthNote(d) ? <small className="fhint">{F.lengthNote(d)}</small> : null}
       <SplitLine d={d} set={set} />
       {/* Days and times (26 Dec): one time for the workouts; Just the days asks none. */}
       {timesMode() ? (

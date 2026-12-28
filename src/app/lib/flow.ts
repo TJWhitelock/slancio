@@ -11,7 +11,7 @@ import { moderateOn } from './foodprefs.ts';
 import { unitsNow } from './units.ts';
 import { type Allergen, ALLERGENS } from '../../shared/model/meals.ts';
 import type { Diet } from '../../shared/model/prefs.ts';
-import { cleanAnswers, type Answers } from '../../shared/model/trainer.ts';
+import { cleanAnswers, type Answers, minsWords, recommend } from '../../shared/model/trainer.ts';
 import { cleanKit, type Equip, type HomeKit, type Length, OLD_HOME_KIT } from '../../shared/model/library.ts';
 import {
   AIM_SPORTS,
@@ -1343,6 +1343,18 @@ export function quickSplit(d: ExDraft): { key: SplitKey; name: string; days: num
   if (!d.gym || !d.place || !d.level) return null;
   const q = fillExercise(d);
   return q.split && q.split !== 'own' ? { key: q.split, name: SPLITS[q.split].name, days: q.gymDays ?? null } : null;
+}
+/** Your training week, under "Each workout lasts about" (owner, 28 Dec: show the real time): when the workouts as
+ *  built come out shorter than the length chosen (the weekly sets for the level are reached first), how long they are
+ *  and why, said once; null when they are as long, or nothing is chosen yet. The workouts are never padded to fill it. */
+export function lengthNote(d: ExDraft): string | null {
+  const line = d.gym === true && d.liftMins ? quickSplit(d) : null;
+  if (!line || !d.liftMins) return null;
+  const c = recommend(trainerOf(fillExercise(d)), ageNow(), d.liftMins).cards.find((x) => x.id === line.key),
+    hi = c?.sessionRange[1] ?? 0;
+  if (!c || !hi || hi >= d.liftMins) return null;
+  const words = minsWords(c.sessionRange);
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}: your weekly sets are spread over ${c.days} days.`;
 }
 /** Set sessions on Your week (owner, 25 Dec: listed on the same page, no page after it): answered Yes. With No the
  *  sessions added before are kept, but not used. */
