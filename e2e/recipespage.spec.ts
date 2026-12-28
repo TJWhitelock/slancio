@@ -477,7 +477,8 @@ for (const width of [320, 390])
       expect(await splitWords(page, '#app .rcchips .chip')).toEqual([]);
       expect(await page.locator('#app .rcchips').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
       expect(await splitWords(page, '#app .rcmeal .seg button')).toEqual([]);
-      expect(await columns(page, '#app .rcmeal .seg')).toBe(width === 320 ? 1 : 2);
+      // At 200% text "Breakfast" in bold needs more than half the row even at 390 px: one a row.
+      expect(await columns(page, '#app .rcmeal .seg')).toBe(1);
       await page.screenshot({ path: `${SHOTS}/9-page-${tag}.png`, fullPage: true });
       // Kind.
       await chip(page, 'Kind').click();
@@ -621,8 +622,16 @@ test('the meal control keeps whole words with any meal picked, from 320 to 430 p
         expect(await splitWords(page, '#app .rcchips .chip'), `chips at ${width} px, ${text}%`).toEqual([]);
       }
   }
+  // Two a row only where they fit: 390 px at 150% text; one a row at 200% (390 or 320 px).
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '150%';
+  });
   expect(await columns(page, seg)).toBe(2);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  expect(await columns(page, seg)).toBe(1);
   await page.setViewportSize({ width: 320, height: 844 });
   expect(await columns(page, seg)).toBe(1);
   await page.context().close();
