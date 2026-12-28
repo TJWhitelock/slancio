@@ -57,7 +57,7 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
   await expect(sheet(page)).toHaveCount(0);
   await expect(said(page)).toContainText('Study plan added');
   const spanish = plans.locator('.plancard', { hasText: 'Spanish' });
-  await expect(spanish).toContainText('Daily · 30 min · no exam');
+  await expect(spanish).toContainText('30 min every day · no exam');
   await expect(spanish).toContainText('0 of 30 min today');
   // The tab's "2 plans · … this week" line went with the owner's navigation (11 Dec): the week's study is You's tile.
   await expect(page.locator('#app .topbar h1')).toHaveText('Study');
@@ -86,7 +86,7 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
   // Focus comes back to the row that opened the sheet.
   await expect(page.getByRole('button', { name: 'Add an exam to Spanish' })).toBeFocused();
   // Practice Exam, weekly, edited: 6 hours a week from today.
-  await page.getByRole('button', { name: /^Practice Exam, Weekly · 5 h, edit plan$/ }).tap();
+  await page.getByRole('button', { name: /^Practice Exam, 5 h a week, edit plan$/ }).tap();
   // Ranked list 5 (17 Dec): a heavy week says so, with ways to bring it down; it never stops the save.
   await sheet(page).getByLabel('Hours a week').fill('21');
   await expect(
@@ -94,7 +94,7 @@ test('a second plan with Part A and Part B: each in its own unit, and days gone 
   ).toBeVisible();
   await sheet(page).getByLabel('Hours a week').fill('6');
   await sheet(page).getByRole('button', { name: 'Save' }).tap();
-  await expect(page.getByRole('button', { name: /^Practice Exam, Weekly · 6 h, edit plan$/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Practice Exam, 6 h a week, edit plan$/ })).toBeVisible();
 
   await toTab(page, 'Study');
   await expect(spanish.getByRole('list', { name: 'Exams for Spanish' }).getByRole('listitem')).toHaveText([
@@ -212,7 +212,7 @@ test('pausing a plan: no target or study proposed, Paused on Study, and picked u
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'pauseplan@example.com', weekday(1, 12, 0));
   await toTab(page, 'Study');
-  const card = page.getByRole('button', { name: /^Practice Exam, Weekly · 5 h, edit plan$/ });
+  const card = page.getByRole('button', { name: /^Practice Exam, 5 h a week, edit plan$/ });
   await card.tap();
   const pause = sheet(page).getByRole('button', { name: 'Pause this plan' });
   await expect(sheet(page)).toContainText('No target, pace or reminders while it’s paused.');

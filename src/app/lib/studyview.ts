@@ -43,27 +43,10 @@ export function ofText(done: number, target: number): string {
   return `${fig(done)} of ${fig(target)}`;
 }
 
-/** A daily plan's study days, "Mon–Fri" or "Mon, Wed, Fri"; '' when every day. */
-function daysText(days: readonly number[]): string {
-  const on = [1, 2, 3, 4, 5, 6, 0].filter((d) => (days[d] ?? 0) > 0);
-  if (on.length === 7 || !on.length) return '';
-  if (on.join() === '1,2,3,4,5') return 'Mon–Fri';
-  if (on.join() === '6,0') return 'Weekends';
-  return on.map((d) => DN[d]).join(', ');
-}
-/** What a plan's target is: "Weekly · 5 h", "Daily · 30 min", "Daily · 30 min · Mon–Fri", or for a daily plan whose
- *  days differ, its weekly figure ("Daily · 3 h 30 a week"). */
-export function targetText(p: StudyPlan): string {
-  // A monthly target (18 Dec) is kept as weekly with its weekly share; it says the month.
-  const m = monthOf(p, cfg().settings.studyMonth);
-  if (m) return `Monthly · ${fig(m)}`;
-  if (p.target === 'weekly') return `Weekly · ${p.week ? fig(p.week) : 'no target'}`;
-  const on = p.days.filter((m) => m > 0);
-  if (!on.length) return 'Daily · no target';
-  if (on.some((m) => m !== on[0])) return `Daily · ${fig(on.reduce((a, b) => a + b, 0))} a week`;
-  return ['Daily', fig(on[0] ?? 0), daysText(p.days)].filter(Boolean).join(' · ');
-}
-/** A plan's target worded from its actual days, for Your first week (Tom's review, 28 Dec: "Daily · 1 h · Weekends"
+/** What a plan's target is, wherever it is summed up (Study, Settings, Your first week): planWords (Tom's review, 28 Dec:
+ *  "Daily · 1 h · Weekends" said two things). */
+export const targetText = (p: StudyPlan): string => planWords(p);
+/** A plan's target worded from its actual days (Tom's review, 28 Dec: "Daily · 1 h · Weekends"
  *  said two things): "1 h on Sat, Sun", "2 h every day", "30 min on Mon to Fri", "2 h a week on Mon, Tue, Thu",
  *  "5 h a week", "20 h a month". */
 export function planWords(p: StudyPlan): string {
