@@ -384,14 +384,19 @@ export function exerciseLine(t = todayNow()): string {
         : '';
   let cl = '';
   if (cardio) {
-    const n = cardio.own
-      ? cardio.fixed.length + (cardio.extra ?? []).reduce((k, x) => k + x.days.length, 0)
-      : cardio.perWeek;
-    cl = `Cardio: ${cardio.own ? 'your own week, ' : ''}${n} ${n === 1 ? 'session' : 'sessions'}${cardio.own ? '' : ' a week'}`;
+    const others = cardio.fixed.length + (cardio.extra ?? []).reduce((k, x) => k + x.days.length, 0),
+      g = cardio.goal;
+    if (g) {
+      // Train for something, chosen from Your first week (Tom's review, 28 Dec): what for and when, and the week's
+      // sessions: a run (ride, swim or row) on each of the goal's days, and any others kept beside it (review 3).
+      const n = g.days.length + others,
+        what = GOAL_WORDS[g.dist].replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
+      cl = `Cardio: training for a ${what}${g.date ? `, ${fmtD(g.date)}` : ''} · ${n} ${n === 1 ? 'session' : 'sessions'} a week`;
+    } else {
+      const n = cardio.own ? others : cardio.perWeek;
+      cl = `Cardio: ${cardio.own ? 'your own week, ' : ''}${n} ${n === 1 ? 'session' : 'sessions'}${cardio.own ? '' : ' a week'}`;
+    }
     if (cardio.runStart && cardio.runStart > t) cl += `, runs from ${fmtD(cardio.runStart)}`;
-    // Train for something, chosen from Your first week (Tom's review, 28 Dec): what for, and when.
-    if (cardio.goal)
-      cl += ` · Training for ${GOAL_WORDS[cardio.goal.dist]}${cardio.goal.date ? `, ${fmtD(cardio.goal.date)}` : ''}`;
   }
   return [gym, cl].filter(Boolean).join(' · ') || 'Nothing planned';
 }
