@@ -2027,7 +2027,7 @@ p.foot.rcfoot{margin:0}
 /* The day's column fits its name at the type size and is the same on every day, so the sessions line up (review). */
 .fwday{display:grid;grid-template-columns:max(44px,calc(2.6 * var(--t-sub))) 1fr;gap:var(--s2);align-items:center;min-height:46px;padding:var(--s2) 0}
 .fwday + .fwday{border-top:.5px solid var(--line)}
-.fwd{font-size:var(--t-sub);color:var(--ink2);font-weight:600}
+.fwdname{font-size:var(--t-sub);color:var(--ink2);font-weight:600}
 .fwrows{display:flex;flex-direction:column;gap:2px;min-width:0}
 .fwrow{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s2)}
 /* A word breaks only when it is wider than its whole box (a long made-up name), never past the screen (review). */
