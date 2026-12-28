@@ -333,3 +333,22 @@ describe('one Steps on Exercise’s This week', () => {
     expect(t.slice(t.indexOf('This week'), t.indexOf('This week') + 300)).toMatch(/Steps 4,500 a day 1 of 2 days/);
   });
 });
+
+describe('This week with a Steps habit whose how often was not chosen', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  it('says how many days it was done, with no "of" (nothing was owed)', () => {
+    const TUE = addD(MON, 1);
+    vi.setSystemTime(new Date(`${TUE}T13:00:00`));
+    docs({ [MON]: { hab: { hs: true } }, [TUE]: { hab: { hs: true } } }, (c) => {
+      c.settings.start = addD(MON, -14);
+      c.settings.track.habits = true;
+      c.habits = [{ k: 'hs', label: 'Steps', sub: '', start: 'steps', when: { open: true } }];
+    });
+    setUi({ date: TUE, week: MON });
+    const t = text(renderToStaticMarkup(el('views/train/Home.tsx', 'Train', {})));
+    const week = t.slice(t.indexOf('This week'), t.indexOf('This week') + 300);
+    expect(week).toMatch(/Steps 2 days/);
+    expect(week).not.toMatch(/2 of 2/);
+  });
+});
