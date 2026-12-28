@@ -61,6 +61,8 @@ import { go, openSheet } from './ui.ts';
 import { lsDel, lsGet, lsPut, SETUP_DRAFT, SETUP_QUICK } from './storage.ts';
 import { ageFrom, ageNow } from './born.ts';
 import { addD, DN, dayFull, fmtD, today as todayNow } from '../../shared/model/dates.ts';
+import { placeDay } from './planner.ts';
+import { lookMonday } from './lastlook.ts';
 import {
   type Activity,
   type CardioExtra,
@@ -814,9 +816,24 @@ export function timesTargets(): ('exercise' | 'study')[] {
 export function timesNow(): string {
   const gym = liftsNow() ? plannedGymTime() : '',
     study = areaOn('study') ? studyTimeNow() : '',
-    fixed = areaOn('exercise') ? (exerciseOf(cfg()).plan?.cardio?.fixed ?? []).filter((x) => !!x.at && !x.any) : [];
+    fixed = areaOn('exercise') ? (exerciseOf(cfg()).plan?.cardio?.fixed ?? []).filter((x) => !!x.at && !x.any) : [],
+    // The planned cardio with no time of its own (Tom's review, 28 Dec: the runs were at 09:00, the row said only the
+    // gym): when the week puts it, the free time after work or 09:00 on a day without work.
+    mon = lookMonday(),
+    cardio = areaOn('exercise')
+      ? [
+          ...new Set(
+            [0, 1, 2, 3, 4, 5, 6].flatMap((i) =>
+              placeDay(addD(mon, i))
+                .filter((p) => p.kind === 'cardio' && p.found)
+                .map((p) => p.s),
+            ),
+          ),
+        ].sort()
+      : [];
   return [
     gym ? `Gym ${gym}` : '',
+    cardio.length ? `cardio ${cardio.slice(0, 3).join(' or ')}` : '',
     study ? `study ${study}` : '',
     ...fixed.map((x) => `${sessionName(x).toLowerCase()} ${DN[x.day]} ${x.at}`),
   ]

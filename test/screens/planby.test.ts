@@ -470,6 +470,28 @@ describe('the Times row on Your first week', () => {
   });
 });
 
+describe('the Times row: the cardio’s time too (Tom’s review, 28 Dec)', () => {
+  it('runs placed in the week (no time of their own) say when they are, with the gym', async () => {
+    await start('times');
+    expect(
+      F.saveArea(
+        'exercise',
+        training({
+          gymTime: '21:00',
+          avail: [0, 1, 2, 3, 4, 5, 6],
+          cardio: 'yes',
+          cardioActs: ['run'],
+          cardioPer: 2,
+          cardioMins: 30,
+          cardioLong: 0,
+          cardioRun: '20',
+        }),
+      ),
+    ).toBeNull();
+    expect(F.timesNow()).toMatch(/^Gym 21:00 · cardio \d\d:\d\d/);
+  });
+});
+
 describe('the Times row opens where the times are', () => {
   const sub = (o: Partial<F.SubjectDraft> = {}): F.SubjectDraft => ({
     ...F.subjectDraft(),
