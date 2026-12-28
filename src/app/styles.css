@@ -921,12 +921,13 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
    little (TopBar.tsx); "Back to today" under it while another day shows. */
 .daynav{display:flex;flex-direction:column;gap:var(--s1)}
 /* Edge to edge, so each of the seven days keeps 44px or more on a 320px phone. */
-.dayrow{margin:0 calc(-1 * var(--s5))}
+.dayrow{margin:0 calc(-1 * var(--s5));overflow-x:clip}
 .daynav .today-back{align-self:center}
 /* Last week and Next week, for screen readers only: no box of their own on the screen. */
 .daynav .sr{padding:0;border:0;margin:0}
-/* The swipe is the strip's (pan-y keeps the page's scroll, and the page's own sideways swipe leaves it alone). */
-.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));touch-action:pan-y;transition:transform var(--d2) var(--ease-out)}
+/* The swipe is the strip's (pan-y keeps the page's scroll and pinch-zoom a pinch, and the page's own sideways swipe
+   leaves it alone). The row clips the strip pulled by a swipe, so the page never widens. */
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));touch-action:pan-y pinch-zoom;transition:transform var(--d2) var(--ease-out)}
 @media (prefers-reduced-motion:reduce){.days{transition:none}}
 .dayb{border:0;background:transparent;color:var(--ink);padding:0;min-width:0;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s1);border-radius:var(--r-ctl)}
 .dayb .dl{font-size:var(--t-over);line-height:calc(14 / 11);font-weight:600;letter-spacing:.04em;color:var(--ink2)}

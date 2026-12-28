@@ -2,7 +2,14 @@
 // on) and You's Progress | History, stopping at the ends. Not on Study (no subtabs), nor over Settings, a workout or a
 // sheet. A swipe that starts on a row that swipes is the row's (subtab-swipe e2e). Made-up data only.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { pageSwipeFrom, subtabsNow, swipeStartOk, swipeSubtab, YOU_VIEWS } from '../../src/app/lib/subtabs.ts';
+import {
+  pageSwipeFrom,
+  subtabsNow,
+  swipeStartOk,
+  swipeSubtab,
+  YOU_VIEWS,
+  zoomedIn,
+} from '../../src/app/lib/subtabs.ts';
 import { setAreaShown, setUi, ui } from '../../src/app/lib/ui.ts';
 import { useDocs } from '../fixtures.ts';
 
@@ -99,6 +106,9 @@ describe('where a page swipe may start', () => {
     expect(swipeStartOk(10, 390, 1)).toBe(false);
     expect(swipeStartOk(380, 390, 1)).toBe(false);
     expect(swipeStartOk(200, 390, 1.5)).toBe(false);
+  });
+  it('zoomed in is past 1.01, for the page swipe and the week strip’s alike (re-review, 28 Dec)', () => {
+    expect([1, 1.01, 1.02, 2].map(zoomedIn)).toEqual([false, false, true, true]);
   });
 });
 

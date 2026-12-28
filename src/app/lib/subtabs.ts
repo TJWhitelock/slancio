@@ -68,6 +68,9 @@ export function pageSwipeFrom(
 /** Whether a touch starting at (x, y) may begin a page swipe at all: not near either edge of the screen, where the
  *  phone's own back gesture starts (review 3), and not while zoomed in, where a sideways drag pans (review 2). */
 export function swipeStartOk(x: number, width: number, scale: number): boolean {
-  return scale <= 1.01 && x >= EDGE && x <= width - EDGE;
+  return !zoomedIn(scale) && x >= EDGE && x <= width - EDGE;
 }
+/** Zoomed in (pinched past 1:1), where a sideways drag pans the screen: no page swipe, and no week swipe on Today's
+ *  strip either (TopBar.tsx). */
+export const zoomedIn = (scale: number): boolean => scale > 1.01;
 const EDGE = 24;

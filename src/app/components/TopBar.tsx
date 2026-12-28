@@ -26,6 +26,7 @@ import { areaOn } from '../lib/areas.ts';
 import { trackingOn } from '../lib/dated.ts';
 import { loadRecipeStatus, recipeStatus } from '../lib/recipestatus.ts';
 import { goDay, shiftDay } from '../lib/actions.ts';
+import { zoomedIn } from '../lib/subtabs.ts';
 import { loadSocialSoon, social } from '../lib/social.ts';
 import { Bell, FindButton } from './Bell.tsx';
 import { MoreIcon } from './ui.tsx';
@@ -219,14 +220,16 @@ const stillMotion = (): boolean => {
  * A swipe across the week strip changes week (owner, 28 Dec: layout B, the week arrows went): to the left the next
  * week, to the right the last, the same weekday chosen. It starts only once the finger has gone further sideways than
  * down, so a scroll stays a scroll (touch-action: pan-y) and a tap stays a tap; the strip follows the finger a little,
- * except with reduced motion. Spread the result on the days' row.
+ * except with reduced motion. Zoomed in, a sideways drag pans the screen as usual, so no week swipe starts (as the
+ * page's own swipe, subtabs.ts). One finger at a time; the focus, if it was on the strip, stays on its chosen day.
+ * Spread the result on the days' row.
  */
 function useWeekSwipe(): {
   ref: RefObject<HTMLDivElement | null>;
   onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerUp: (e: ReactPointerEvent<HTMLDivElement>) => void;
-  onPointerCancel: () => void;
+  onPointerCancel: (e: ReactPointerEvent<HTMLDivElement>) => void;
 } {
   const ref = useRef<HTMLDivElement | null>(null),
     drag = useRef<{ id: number; x: number; y: number; dx: number; lock: '' | 'x' | 'y' } | null>(null);
@@ -244,12 +247,20 @@ function useWeekSwipe(): {
   return {
     ref,
     onPointerDown: (e) => {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if ((e.pointerType === 'mouse' && e.button !== 0) || !e.isPrimary || drag.current) return;
+      if (zoomedIn(window.visualViewport?.scale ?? 1)) return;
       drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, lock: '' };
     },
     onPointerMove: (e) => {
       const d = drag.current;
-      if (!d || d.id !== e.pointerId || d.lock === 'y') return;
+      if (!d || d.id !== e.pointerId) return;
+      // A mouse let go off the strip never sent it its pointerup: with no button held, that drag is over.
+      if (e.pointerType === 'mouse' && !(e.buttons & 1)) {
+        drag.current = null;
+        pull(0);
+        return;
+      }
+      if (d.lock === 'y') return;
       const dx = e.clientX - d.x,
         dy = e.clientY - d.y;
       if (!d.lock) {
@@ -269,9 +280,13 @@ function useWeekSwipe(): {
       if (!d || d.id !== e.pointerId) return;
       drag.current = null;
       pull(0);
-      if (d.lock === 'x' && Math.abs(d.dx) >= WEEK_SWIPE) shiftDay(d.dx < 0 ? 7 : -7);
+      if (d.lock !== 'x' || Math.abs(d.dx) < WEEK_SWIPE) return;
+      const week = (): void => shiftDay(d.dx < 0 ? 7 : -7);
+      if (ref.current?.contains(document.activeElement)) refocusThen(DAY, week)();
+      else week();
     },
-    onPointerCancel: () => {
+    onPointerCancel: (e) => {
+      if (drag.current?.id !== e.pointerId) return;
       drag.current = null;
       pull(0);
     },
@@ -309,7 +324,7 @@ export function DayStrip(): ReactNode {
   return (
     <nav className="daynav" aria-label="Choose a day" aria-describedby="daynav-how">
       <span className="sr" id="daynav-how">
-        Swipe, or use the arrow keys, for another week.
+        Use the arrow keys, or Last week and Next week, for another week.
       </span>
       <div className="dayrow">
         <button

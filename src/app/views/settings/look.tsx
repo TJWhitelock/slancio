@@ -2,7 +2,7 @@
 // lately, and which habits show on Today. Habits only (15 Dec decisions): brisk minutes are in Exercise, the weigh-in in What
 // you track beside the other body things.
 import { numbersHidden } from '../../lib/hidenumbers.ts';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { addAsksFirst } from '../../lib/habitstarts.ts';
 import { areaOn } from '../../lib/areas.ts';
 import { cfg } from '../../lib/docs.ts';
@@ -11,7 +11,7 @@ import * as A from '../../lib/actions.ts';
 import { TickRow } from '../../components/ui.tsx';
 import { FourthNote, HabitRows } from '../../components/HabitRows.tsx';
 import { habitRecent, recentText } from '../../lib/habits.ts';
-import { openSheet } from '../../lib/ui.ts';
+import { openSheet, ui } from '../../lib/ui.ts';
 import { HABITS_FULL } from '../../lib/changes/plan.ts';
 import { MAX_HABITS } from '../../../shared/limits.ts';
 import { planOn } from '../../lib/dated.ts';
@@ -25,7 +25,22 @@ export function Look(): ReactNode {
   const [ask, setAsk] = useState(false);
   const c = cfg(),
     s = c.settings,
-    sh = s.show;
+    sh = s.show,
+    full = c.habits.length >= MAX_HABITS;
+  // The 50th added (re-review, 28 Dec): "+ Add a habit", where the focus would go back to, is gone, so once the sheet
+  // has closed the focus goes to the line that took its place.
+  const line = useRef<HTMLElement | null>(null),
+    wasFull = useRef(full),
+    toLine = useRef(false);
+  useEffect(() => {
+    if (full && !wasFull.current) toLine.current = true;
+    if (!full) toLine.current = false;
+    wasFull.current = full;
+    if (!toLine.current || ui.sheet) return;
+    toLine.current = false;
+    const a = document.activeElement;
+    if (!a || a === document.body || !a.isConnected) line.current?.focus({ preventScroll: true });
+  });
   const tg = (k: string, l: string, d: string) => (
     <TickRow key={k} on={sh[k] !== false} onTap={() => A.toggleShow(k)} label={l} sub={d} />
   );
@@ -59,7 +74,7 @@ export function Look(): ReactNode {
                 onLater={() => setAsk(false)}
               />
             ) : null}
-            {c.habits.length < MAX_HABITS ? (
+            {!full ? (
               <div className="list group">
                 <button
                   type="button"
@@ -74,7 +89,9 @@ export function Look(): ReactNode {
                 </button>
               </div>
             ) : (
-              <small>{HABITS_FULL}</small>
+              <small ref={line} tabIndex={-1}>
+                {HABITS_FULL}
+              </small>
             )}
           </>
         ) : (

@@ -1,6 +1,6 @@
-// Phase 12, quick fixes on screen: a swipe changes subtab, never the day (15 Dec; it was the day strip's), full-size
-// week arrows, no popup over a new plan, the streak explained, a quiet welcome screen, and
-// missed days drawn neutrally.
+// Phase 12, quick fixes on screen: a swipe on the page changes subtab, never the day (15 Dec; the week strip has its own
+// again, 28 Dec), no week arrows on the strip, no popup over a new plan, the streak explained, a quiet welcome screen,
+// and missed days drawn neutrally.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
 import { goTab, firstRun } from './shell.ts';
@@ -202,7 +202,7 @@ test('the screen stays on during a workout, and is let go after', async ({ brows
   await ctx.close();
 });
 
-test('a number typed on one day and left by the week arrow, still typing, stays on that day', async ({
+test('a number typed on one day and left for another week, still typing, stays on that day', async ({
   browser,
   baseURL,
 }) => {
@@ -226,7 +226,7 @@ test('a number typed on one day and left by the week arrow, still typing, stays 
   await page.context().close();
 });
 
-test('a weight typed in the Body log and left by the week arrow, still typing, stays on its own day', async ({
+test('a weight typed in the Body log and left for another week, still typing, stays on its own day', async ({
   browser,
   baseURL,
 }) => {

@@ -161,7 +161,9 @@ test('the arrow keys cross into the next or last week; screen readers have Last 
   await page.keyboard.press('ArrowLeft');
   await expect(chosen(page)).toHaveText(date(5));
   // The strip says how to change week, to a screen reader only.
-  await expect(page.locator('.daynav')).toHaveAccessibleDescription(/another week/i);
+  await expect(page.locator('.daynav')).toHaveAccessibleDescription(
+    'Use the arrow keys, or Last week and Next week, for another week.',
+  );
   // Last week and Next week: buttons a screen reader finds, not on the screen and not in the Tab order.
   for (const n of ['Last week', 'Next week']) {
     const b = page.locator('.daynav').getByRole('button', { name: n });
@@ -190,4 +192,53 @@ test('the strip follows the finger, except with reduced motion', async ({ browse
     await lift();
     await page.context().close();
   }
+});
+
+test('with a mouse: a stale drag never leaves the strip moved, a short drag on a day never chooses it, focus stays', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'weekmouseb@example.com', 1024, 800, {
+    mouse: true,
+    motion: 'no-preference',
+  });
+  const days = page.locator('.daynav .days'),
+    monday = page.locator('.daynav .dayb .dn').first();
+  const b = await days.boundingBox();
+  if (!b) throw new Error('no strip');
+  // Pressed near the strip's bottom, straight off it and let go there; then back over it sideways, no button held.
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height - 3);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height + 80);
+  await page.mouse.up();
+  await page.mouse.move(b.x + b.width / 2 - 100, b.y + b.height / 2, { steps: 10 });
+  expect(await days.evaluate((e) => getComputedStyle(e).transform)).toBe('none');
+  await expect(monday).toHaveText(date(0));
+  // A 30px drag inside a day not chosen: neither a swipe nor a tap on it.
+  const sat = await page.locator('.daynav .dayb').nth(5).boundingBox();
+  if (!sat) throw new Error('no Saturday');
+  await page.mouse.move(sat.x + 8, sat.y + sat.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(sat.x + 38, sat.y + sat.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(chosen(page)).toHaveText(date(2));
+  // A swipe that starts on a day leaves the focus on the strip's chosen day.
+  const thu = await page.locator('.daynav .dayb').nth(3).boundingBox();
+  if (!thu) throw new Error('no Thursday');
+  await page.mouse.move(thu.x + thu.width / 2, thu.y + thu.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(thu.x + thu.width / 2 - 120, thu.y + thu.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expect(chosen(page)).toHaveText(date(9));
+  await expect(page.locator('.daynav .dayb[aria-current="true"]')).toBeFocused();
+  // Nothing past the screen's edge while the strip is pulled.
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2 + 40, b.y + b.height / 2, { steps: 5 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
+    0,
+  );
+  await page.mouse.up();
+  await page.context().close();
 });
