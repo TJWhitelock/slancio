@@ -45,12 +45,13 @@ test('first run with Habits alone: Which habits?, Your habits, the Steps and Wat
   await expect(page.locator('section.flowstep h3')).toHaveCount(0);
   const flow = page.locator('section.flowstep');
   const list = flow.getByRole('group', { name: 'Which habits?' });
-  await expect(list.getByRole('button')).toHaveText([
-    'Steps A goal a day',
-    'Water 6 to 8 glasses of any drink a day',
-    'Stretch 2, 5 or 10 minutes',
-    'Meditate 2, 5 or 10 minutes',
-    'Read 5, 10 or 20 minutes',
+  await expect(list.locator('button .what')).toHaveText(['Steps', 'Water', 'Stretch', 'Meditate', 'Read']);
+  await expect(list.locator('button small')).toHaveText([
+    'A goal a day',
+    '6 to 8 glasses of any drink a day',
+    '2, 5 or 10 minutes',
+    '2, 5 or 10 minutes',
+    '5, 10 or 20 minutes',
   ]);
   await expect(list.getByRole('button', { name: 'Stretch', exact: true })).toHaveAccessibleDescription(
     '2, 5 or 10 minutes',
@@ -162,14 +163,8 @@ test('Settings › Habits: + Add a habit from the one list, Stretch’s sizes, n
   await expect(sheet.getByRole('heading', { name: 'Add a habit' })).toBeVisible();
   await expect(page.getByText('four new ones', { exact: false })).toHaveCount(0);
   const pick = sheet.getByRole('group', { name: 'Which habit?' });
-  await expect(pick.getByRole('button')).toHaveText([
-    'Steps A goal a day',
-    'Water 6 to 8 glasses of any drink a day',
-    'Stretch 2, 5 or 10 minutes',
-    'Meditate 2, 5 or 10 minutes',
-    'Read 5, 10 or 20 minutes',
-    'Yoga Routines to follow',
-  ]);
+  await expect(pick.locator('button .what')).toHaveText(['Steps', 'Water', 'Stretch', 'Meditate', 'Read', 'Yoga']);
+  await expect(pick.locator('button small').last()).toHaveText('Routines to follow');
   await expect(sheet.getByRole('button', { name: '+ Your own' })).toBeVisible();
   await pick.getByRole('button', { name: 'Stretch', exact: true }).click();
   const size = sheet.getByRole('group', { name: 'How long' });
@@ -244,6 +239,13 @@ test('320 px with text at 200%, dark: the habit rows and the sheet fit, with no 
   expect(await sideways(page)).toBe(0);
   await page.getByRole('button', { name: /^Edit Steps/ }).click();
   await expect(page.locator('#sheet').getByLabel('Goal a day')).toHaveValue('4500');
+  expect(await split('#sheet .sbody')).toEqual([]);
+  expect(await sideways(page)).toBe(0);
+  // The one list of starts on "Add a habit": each name and line whole.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sheet')).toHaveCount(0);
+  await page.getByRole('button', { name: '+ Add a habit' }).click();
+  await expect(page.locator('#sheet .hbopts')).toBeVisible();
   expect(await split('#sheet .sbody')).toEqual([]);
   expect(await sideways(page)).toBe(0);
   // Today: the counted Steps row's name wraps whole beside its number box, never mid-word.
