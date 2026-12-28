@@ -657,7 +657,7 @@ test('the flow takes feet and inches, stone and pounds, and study in hours and m
   await addSubject(page, 'Course A', 'Week', 4, 30);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   // Your first week's Change rows (23 Dec).
-  await expect(page.getByRole('button', { name: /^Change study/ })).toContainText('Course A · Weekly · 4 h 30');
+  await expect(page.getByRole('button', { name: /^Change study/ })).toContainText('Course A · 4 h 30 a week');
   await expect(page.getByRole('button', { name: /^Change workouts/ })).toContainText('Full body, 3 days');
   await page.context().close();
 });

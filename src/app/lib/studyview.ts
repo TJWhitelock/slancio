@@ -63,6 +63,26 @@ export function targetText(p: StudyPlan): string {
   if (on.some((m) => m !== on[0])) return `Daily · ${fig(on.reduce((a, b) => a + b, 0))} a week`;
   return ['Daily', fig(on[0] ?? 0), daysText(p.days)].filter(Boolean).join(' · ');
 }
+/** A plan's target worded from its actual days, for Your first week (Tom's review, 28 Dec: "Daily · 1 h · Weekends"
+ *  said two things): "1 h on Sat, Sun", "2 h every day", "30 min on Mon to Fri", "2 h a week on Mon, Tue, Thu",
+ *  "5 h a week", "20 h a month". */
+export function planWords(p: StudyPlan): string {
+  const m = monthOf(p, cfg().settings.studyMonth);
+  if (m) return `${fig(m)} a month`;
+  if (p.target === 'weekly') return p.week ? `${fig(p.week)} a week` : 'No target yet';
+  const order = [1, 2, 3, 4, 5, 6, 0],
+    on = order.filter((d) => (p.days[d] ?? 0) > 0);
+  if (!on.length) return 'No study days yet';
+  const where =
+      on.length === 7
+        ? 'every day'
+        : on.join() === '1,2,3,4,5'
+          ? 'on Mon to Fri'
+          : `on ${on.map((d) => DN[d]).join(', ')}`,
+    mins = on.map((d) => p.days[d] ?? 0);
+  if (mins.some((x) => x !== mins[0])) return `${fig(mins.reduce((a, b) => a + b, 0))} a week ${where}`;
+  return `${fig(mins[0] ?? 0)} ${where}`;
+}
 /** A daily plan's weekly figure as set, for its form ("About 3 h 30 a week"): worked out, never asked (owner). */
 export const weekFigureText = (days: readonly number[]): string => {
   const m = days.reduce((a, b) => a + Math.max(b, 0), 0);

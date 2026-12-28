@@ -12,7 +12,7 @@ import { addD, DN, dow } from '../../../shared/model/dates.ts';
 import { cfg } from '../../lib/docs.ts';
 import * as F from '../../lib/flow.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
-import { targetText } from '../../lib/studyview.ts';
+import { planWords } from '../../lib/studyview.ts';
 import { usePageSheet } from '../../components/pickers.tsx';
 import { OptionList } from '../../components/ui.tsx';
 import { timesMode } from '../../lib/areas.ts';
@@ -132,7 +132,7 @@ function summary(area: SetupArea): string {
   }
   if (area === 'study')
     return studyPlans()
-      .map((p) => `${p.name} · ${targetText(p)}`)
+      .map((p) => `${p.name} · ${planWords(p)}`)
       .join('; ');
   // The gym's days and time are Exercise's now (onboarding redesign, 20 Dec; mockup 18).
   return 'Wake-up, bedtime and work';
