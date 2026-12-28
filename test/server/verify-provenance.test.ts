@@ -199,7 +199,10 @@ describe('verify-provenance: says which copy ran (security E-12)', () => {
         .map(([k, v]) => `${k}\t${v}\n`)
         .join(''),
     );
-    const r = spawnSync('bash', ['-c', 'source "$1"', 'bash', SCRIPT], { cwd: dir, env, encoding: 'utf8' });
+    // A wrapper file that sources the script, so no shell command is built from a path (CodeQL).
+    const sourceWrapper = join(dir, 'source-wrapper.sh');
+    writeFileSync(sourceWrapper, 'source "$1"\n');
+    const r = spawnSync('bash', [sourceWrapper, SCRIPT], { cwd: dir, env, encoding: 'utf8' });
     expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
     expect(first(r.stdout)).toBe(`verify-provenance sha256 ${sha256(SCRIPT)}`);
   });
