@@ -83,8 +83,8 @@ export function Privacy(): ReactNode {
           The people you approve as followers also see what you switch on in What I share, and nothing else: a card for
           the week that your phone makes from your data and sends to the database, with your finished workouts, your top
           sets, whether you hit your study target or finished a plan or an exam, and how many days you hit your protein
-          target. The database keeps that card and your switches. Nothing is shared until you switch it on and save, and
-          your weight, measurements and meals are never shared.
+          target. The database keeps your switches, and that card until its week is over. Nothing is shared until you
+          switch it on and save, and your weight, measurements and meals are never shared.
         </small>
         <small>
           From that card come posts in your followers' feed (a finished workout, the week's study target hit, a plan or

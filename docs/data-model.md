@@ -40,7 +40,8 @@ Again nothing is in the documents.
 | `shares (user, workouts, tops, target, names, protein, updated)` | The switches on "What I share", once saved (no row: nothing is shared) |
 | `cards (user, week, data, updated)` | The weekly card the person's own app last sent (`src/shared/social.ts` `Card`, at most 2 KB): the week's Monday, and only the areas switched on |
 
-A card from another week shows nothing; every read filters it again by the switches as they are now. Routes: `GET` and
+A card from another week shows nothing, and the 15-minute run erases cards from before this week; every read filters
+it again by the switches as they are now. Routes: `GET` and
 `PUT /api/social/share`, `PUT /api/social/card` (its own budget, 20 a minute), `GET /api/social/cards` (the people you
 follow) and the card on `GET /api/social/p/:handle` once you follow them.
 
