@@ -108,7 +108,9 @@ test('last week on the Nutrition tab on a Monday, as plain figures; nothing of i
   await expect(card).toContainText('Weight−0.6 kg in 2 weeks');
   await tapsAndWidth(page, card);
   await goTab(page, 'Today');
-  await expect(app(page)).not.toContainText('Last week');
+  // (Today's strip names its Last week button for screen readers, so the card itself is what must be absent.)
+  await expect(page.getByRole('region', { name: 'Last week' })).toHaveCount(0);
+  await expect(app(page)).not.toContainText('Protein target');
 });
 
 test('today’s weight 2 kg from the calculator’s: offered, never applied; Use it with Undo; Keep mine hides it', async ({
