@@ -2061,3 +2061,8 @@ p.foot.rcfoot{margin:0}
 .hrows .what{font-weight:600;color:var(--ink)}
 .hrows .lbl small{color:var(--ink2);font-weight:400}
 .rowb.add .what{color:var(--accent);font-weight:600}
+/* A counted habit's row on Today (28 Dec): with large text its name keeps whole words, and the number box goes under
+   it when there's no room beside. */
+li.row:has(> .numin){flex-wrap:wrap}
+li.row:has(> .numin) > label.lbl{min-width:min-content}
+li.row:has(> .numin) > .numin{margin-left:auto}

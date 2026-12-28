@@ -223,6 +223,14 @@ test('320 px with text at 200%, dark: the habit rows and the sheet fit, with no 
   await expect(page.locator('#sheet').getByLabel('Goal a day')).toHaveValue('4500');
   expect(await split('#sheet .sbody')).toEqual([]);
   expect(await sideways(page)).toBe(0);
+  // Today: the counted Steps row's name wraps whole beside its number box, never mid-word.
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => {
+    location.hash = '#today';
+  });
+  await expect(page.locator('ul.habits')).toBeVisible();
+  expect(await split('ul.habits')).toEqual([]);
+  expect(await sideways(page)).toBe(0);
   await ctx.close();
 });
 
