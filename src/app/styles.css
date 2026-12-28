@@ -2056,8 +2056,9 @@ p.foot.rcfoot{margin:0}
 .uname small.err{color:var(--bad)}
 .uname{display:flex;flex-direction:column;gap:var(--s1);min-width:0}
 .uname .athandle input{flex:1;min-width:0;width:100%}
-.flowstep > .stepper{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2) var(--s3)}
-.flowstep > .stepper output{font-size:var(--t-title2);color:var(--ink);min-width:2.5em}
+/* Also a stepper in its own question box (Cardio sessions a week, Tom's review 28 Dec: it was small and grey). */
+:is(.flowstep > .stepper,.flowstep > [data-q] > .stepper){flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--s2) var(--s3)}
+:is(.flowstep > .stepper,.flowstep > [data-q] > .stepper) output{font-size:var(--t-title2);color:var(--ink);min-width:2.5em}
 /* Habits set-up (28 Dec): the groups of starts, a habit's row with Edit or Set up, and the Steps i button. */
 .hbpick{display:flex;flex-direction:column;gap:var(--s4)}
 .hbpick .fsec{display:flex;flex-direction:column;gap:var(--s2)}
