@@ -74,7 +74,7 @@ export interface MealOpt {
    *  set, even to none, it is the answer for the diet type and the name isn't read. */
   has?: FoodTag[];
 }
-/** How a habit is logged: ticked (the default), counted (glasses of water), or in minutes (reading). */
+/** How a habit is logged: ticked (the default), counted (steps), or in minutes. */
 export type HabitType = 'tick' | 'count' | 'mins';
 export interface Habit {
   k: string;
