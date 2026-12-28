@@ -188,11 +188,16 @@ async function drop(sub: PushSubscription): Promise<void> {
   await sub.unsubscribe();
 }
 
-/** Sign-out has begun (review, 28 Dec): from then on nothing on this page subscribes this phone or registers it with
- *  the site again, whatever was already under way when it began. Never cleared: the page leaves for the sign-out page.
- *  Without it, the refresh 5 seconds after opening could land while sign-out waited for the site, after the browser
- *  had unsubscribed, and subscribe and register the phone again for someone who had signed out. */
+/** Sign-out or Delete all my data has begun (review, 28 Dec): from then on nothing on this page subscribes this phone or
+ *  registers it with the site again, whatever was already under way when it began. Never cleared: the page leaves for
+ *  the sign-out page, or reloads. Without it, the refresh 5 seconds after opening (or one from Settings) could land
+ *  while either waited, after the browser had unsubscribed, and subscribe and register the phone again. */
 let leaving = false;
+/** Sets `leaving` and cancels the refresh waiting to start: first, before anything waits. */
+function stopForGood(): void {
+  leaving = true;
+  clearTimeout(refreshT);
+}
 /** The refresh waiting to run after the app opened (refreshLater). */
 let refreshT: ReturnType<typeof setTimeout> | undefined;
 /** Subscribes this phone, unless sign-out has begun, before or while the browser subscribes it. */
@@ -483,8 +488,7 @@ export function refreshLater(ms: number): void {
  *  through leaving for the sign-out page). Notifications still showing are closed. */
 export async function forgetThisPhone(): Promise<void> {
   // First, before anything waits: nothing subscribes or registers this phone again from here on.
-  leaving = true;
-  clearTimeout(refreshT);
+  stopForGood();
   try {
     if (support() !== 'ok') return;
     const r = await registration(),
@@ -506,6 +510,12 @@ export async function forgetThisPhone(): Promise<void> {
 
 /** When someone else turns out to be signed in on this phone: stop the previous person's reminders here. The server
  *  can't be told (that person is no longer signed in), so it forgets them when the push service says they're gone. */
+/** After Delete all my data, before the reload: stop this phone's reminders in the browser, and stop anything on this
+ *  page from subscribing or registering it again (the site has already forgotten it, with the rest of the data). */
+export async function unsubscribeForGood(): Promise<void> {
+  stopForGood();
+  await unsubscribeOnly();
+}
 export async function unsubscribeOnly(): Promise<void> {
   try {
     if (support() !== 'ok') return;

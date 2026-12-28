@@ -471,7 +471,7 @@ export async function deleteAccountData(): Promise<true | string> {
   // delete (its own answer would wait for the cache to clear). Each gives up after 3 seconds.
   await Promise.race([
     Promise.all([
-      import('./notify.ts').then((m) => m.unsubscribeOnly()),
+      import('./notify.ts').then((m) => m.unsubscribeForGood()),
       typeof user === 'string'
         ? fetch('/api/forget', {
             method: 'POST',
