@@ -26,6 +26,22 @@ const text = (h: string): string =>
     .replace(/&#x27;|&#39;/g, "'")
     .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ');
+const VOID = new Set(['area', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+/** The opening tags of the first element whose tag has `mark`, and of every element it is inside, in static markup. */
+function openTagsAround(h: string, mark: string): string[] {
+  const open: string[] = [];
+  for (const m of h.matchAll(/<\/?([a-zA-Z][\w-]*)[^>]*>/g)) {
+    const tag = m[0],
+      name = (m[1] ?? '').toLowerCase();
+    if (tag.startsWith('</')) {
+      open.pop();
+      continue;
+    }
+    if (tag.includes(mark)) return [...open, tag];
+    if (!VOID.has(name) && !tag.endsWith('/>')) open.push(tag);
+  }
+  throw new Error(`no element with ${mark}`);
+}
 beforeAll(async () => {
   for (const f of [
     'views/onboarding/about.tsx',
@@ -241,15 +257,20 @@ describe('Settings › Habits', () => {
     expect(h).not.toContain('set-steps');
     expect(t).not.toMatch(/Steps,? Off/);
   });
-  it('no limit (owner, 28 Dec): + Add a habit with 12 habits, and with 30', () => {
+  it('no limit (owner, 28 Dec): + Add a habit with 12 habits, and with 30, never hidden', () => {
     for (const n of [12, 30]) {
       docs({}, (c) => {
         c.settings.start = addD(MON, -14);
         c.habits = Array.from({ length: n }, (_, i) => ({ k: `h${i}`, label: `Habit ${i + 1}`, sub: '' }));
       });
-      const t = text(renderToStaticMarkup(el('views/settings/look.tsx', 'Look', {})));
+      const h = renderToStaticMarkup(el('views/settings/look.tsx', 'Look', {})),
+        t = text(h);
       expect(t, String(n)).toContain('+ Add a habit');
       expect(t, String(n)).not.toMatch(/the most you can have/);
+      // Neither the button nor anything round it is hidden (the hidden attribute, or display: none).
+      expect(openTagsAround(h, 'data-opener="habit-add"'), String(n)).not.toContainEqual(
+        expect.stringMatching(/\shidden(?=[\s=>/])|display:\s*none/),
+      );
     }
   });
 });
