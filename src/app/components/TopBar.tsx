@@ -138,8 +138,9 @@ export function TopBar(): ReactNode {
       {/* The tab's name (layout D: Home, Track or You); the segment chosen is said by the segments under it. */}
       {/* Home is titled with its day (combined review, 14 Dec: the month showed nowhere): the day on Today, today on Feed. */}
       <h1 tabIndex={-1}>
-        {/* Today says its day (combined review, 14 Dec); every other page the bottom tab's name. */}
-        {tab === 'today' ? fmtD(ui.date) : GROUP_TITLES[groupOf(tab)]}
+        {/* Today says its day (combined review, 14 Dec), a button that picks any date (owner, 28 Dec: one tap for
+            another week, beside the strip's swipe); every other page the bottom tab's name. */}
+        {tab === 'today' ? <DateTitle /> : GROUP_TITLES[groupOf(tab)]}
       </h1>
       {/* Feed's search (13 Dec), only for someone who can use it (Friends loaded, a handle chosen). */}
       {tab === 'feed' && social.loaded && social.me ? <FindButton /> : null}
@@ -162,6 +163,48 @@ export function TopBar(): ReactNode {
           notices from Slancio, in one place. */}
       {tab === 'today' || tab === 'feed' ? <Bell /> : null}
     </header>
+  );
+}
+
+/**
+ * Today's title, its day, is a button that opens the phone's own date picker: a date picked is the day shown, and the
+ * week strip moves to its week; cancelled, nothing changes. The picker's field sits under the title, out of sight.
+ */
+function DateTitle(): ReactNode {
+  const field = useRef<HTMLInputElement | null>(null),
+    label = fmtD(ui.date);
+  return (
+    <>
+      <button
+        type="button"
+        className="tbdate"
+        aria-label={`${label}, choose a date`}
+        onClick={() => {
+          const f = field.current;
+          if (!f) return;
+          try {
+            f.showPicker();
+          } catch {
+            f.focus();
+            f.click();
+          }
+        }}
+      >
+        {label}
+      </button>
+      <input
+        ref={field}
+        type="date"
+        className="tbdate-in"
+        tabIndex={-1}
+        aria-hidden="true"
+        value={ui.date}
+        onChange={(e) => {
+          const d = e.currentTarget.value;
+          if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d !== ui.date) goDay(d);
+        }}
+      />
+    </>
   );
 }
 
@@ -324,7 +367,7 @@ export function DayStrip(): ReactNode {
   return (
     <nav className="daynav" aria-label="Choose a day" aria-describedby="daynav-how">
       <span className="sr" id="daynav-how">
-        Use the arrow keys, or Last week and Next week, for another week.
+        Use the arrow keys, Last week and Next week, or the date at the top for another week.
       </span>
       <div className="dayrow">
         <button

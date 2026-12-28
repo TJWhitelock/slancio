@@ -162,7 +162,7 @@ test('the arrow keys cross into the next or last week; screen readers have Last 
   await expect(chosen(page)).toHaveText(date(5));
   // The strip says how to change week, to a screen reader only.
   await expect(page.locator('.daynav')).toHaveAccessibleDescription(
-    'Use the arrow keys, or Last week and Next week, for another week.',
+    'Use the arrow keys, Last week and Next week, or the date at the top for another week.',
   );
   // Last week and Next week: buttons a screen reader finds, not on the screen and not in the Tab order.
   for (const n of ['Last week', 'Next week']) {
@@ -240,5 +240,40 @@ test('with a mouse: a stale drag never leaves the strip moved, a short drag on a
     0,
   );
   await page.mouse.up();
+  await page.context().close();
+});
+
+test('the date at the top is a button that opens a date picker: a date picked is the day shown, its week on the strip', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'weekdate@example.com', 390, 844);
+  // The phone's own picker can't be driven here: note that it was asked for, and pick by the field's value.
+  await page.evaluate(() => {
+    (window as unknown as { picked: number }).picked = 0;
+    HTMLInputElement.prototype.showPicker = () => {
+      (window as unknown as { picked: number }).picked++;
+    };
+  });
+  const title = page.locator('.topbar h1').getByRole('button');
+  await expect(title).toHaveAccessibleName(new RegExp(`^\\w{3} ${date(2)} \\w{3}, choose a date$`));
+  const box = await title.boundingBox();
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+  await title.click();
+  expect(await page.evaluate(() => (window as unknown as { picked: number }).picked)).toBe(1);
+  // Cancelled: nothing changes.
+  await expect(chosen(page)).toHaveText(date(2));
+  // A date three weeks on: that day is shown, and the strip is on its week.
+  const later = lastWeek(23, 9),
+    iso = `${later.getFullYear()}-${String(later.getMonth() + 1).padStart(2, '0')}-${String(later.getDate()).padStart(2, '0')}`;
+  await page.locator('.topbar input[type="date"]').fill(iso);
+  await expect(chosen(page)).toHaveText(date(23));
+  await expect(page.locator('.daynav .dayb .dn').first()).toHaveText(date(21));
+  await expect(page.getByRole('button', { name: 'Back to today' })).toBeVisible();
+  // No new row or words: the field is not on the screen apart from the title.
+  const field = await page.locator('.topbar input[type="date"]').boundingBox();
+  expect((field?.width ?? 0) * (field?.height ?? 0)).toBeLessThanOrEqual(1);
   await page.context().close();
 });
