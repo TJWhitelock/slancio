@@ -1,7 +1,7 @@
 // Redesign H, swipe on Today's schedule: a swipe right ticks a row, a swipe left shows its main actions (Skip today,
 // Move…, Delete; for a workout the workout menu's own), each of which is also in the row's menu. Delete still asks
 // first and has Undo; a workout starts or changes only on today; and a vertical scroll is never taken for a row's
-// swipe. A row's swipe is the row's: the page's own swipe (between subtabs, 15 Dec) never takes it.
+// swipe. A row's swipe is the row's (there is no page swipe between subtabs since 28 Dec).
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, MARK, seed } from './fixture.ts';
 import { swipe, here } from './shell.ts';
@@ -58,7 +58,7 @@ test('a swipe right ticks a row (and unticks a done one); a swipe left shows its
   await swipe(page, block(page), -170);
   const tray = block(page).locator('.swa');
   await expect(tray.getByRole('button', { name: 'Skip today' })).toBeVisible();
-  // Still on Today: a swipe left on a row is the row's, never a change of subtab (the owner, 15 Dec).
+  // Still on Today: a swipe left on a row is the row's.
   await expect(here(page)).toHaveText('Today');
   await expect(tray.getByRole('button', { name: 'Delete' })).toBeVisible();
   await expect(tray.getByRole('button', { name: /^Move/ })).toHaveCount(0);
@@ -112,7 +112,7 @@ test('Delete from a swipe asks first, and Undo puts the block back', async ({ br
   await page.context().close();
 });
 
-test('a vertical scroll over the rows is a scroll: nothing is ticked, opened or swiped, and a swipe off the rows changes subtab', async ({
+test('a vertical scroll over the rows is a scroll: nothing is ticked, opened or swiped, and a swipe off the rows changes no subtab', async ({
   browser,
   baseURL,
 }) => {
@@ -132,13 +132,15 @@ test('a vertical scroll over the rows is a scroll: nothing is ticked, opened or 
   await expect(here(page)).toHaveText('Today');
   await expect(block(page)).not.toContainText('Skipped');
   await expect(chosen(page)).toHaveText(was);
-  // Off the rows, a sideways swipe goes to the next subtab; on the week strip it is the strip's (owner, 28 Dec: a week on).
+  // Off the rows, a sideways swipe changes no subtab (owner, 28 Dec: tabs change by a tap); on the week strip it is the
+  // strip's (a week on).
   await page.evaluate(() => window.scrollTo(0, 0));
   await swipe(page, page.locator('.daynav .days'), -120);
   await expect(here(page)).toHaveText('Today');
   await expect(page.getByRole('button', { name: 'Back to today' })).toBeVisible();
   await swipe(page, page.locator('#app h1'), -120);
-  await expect(here(page)).toHaveText('Feed');
+  await page.waitForTimeout(300);
+  await expect(here(page)).toHaveText('Today');
   await page.context().close();
 });
 

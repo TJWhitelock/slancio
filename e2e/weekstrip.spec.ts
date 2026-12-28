@@ -102,7 +102,7 @@ test('a swipe across the strip changes week; a scroll or a tap does not, and the
   const page = await open(browser, baseURL, 'weekswipe@example.com', 390, 844);
   const days = page.locator('.daynav .days');
   await expect(chosen(page)).toHaveText(date(2));
-  // To the left: next week, the same weekday chosen; Today is still the tab (the page's own swipe is not taken).
+  // To the left: next week, the same weekday chosen; Today is still the tab.
   await swipe(page, days, -120);
   await expect(chosen(page)).toHaveText(date(9));
   await expect(page.locator('#app').getByRole('tab', { name: 'Today' })).toHaveAttribute('aria-selected', 'true');

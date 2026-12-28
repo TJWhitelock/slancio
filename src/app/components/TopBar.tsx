@@ -26,7 +26,6 @@ import { areaOn } from '../lib/areas.ts';
 import { trackingOn } from '../lib/dated.ts';
 import { loadRecipeStatus, recipeStatus } from '../lib/recipestatus.ts';
 import { goDay, shiftDay } from '../lib/actions.ts';
-import { zoomedIn } from '../lib/subtabs.ts';
 import { loadSocialSoon, social } from '../lib/social.ts';
 import { Bell, FindButton } from './Bell.tsx';
 import { MoreIcon } from './ui.tsx';
@@ -248,6 +247,8 @@ function DayArc({ f }: { f: number }): ReactNode {
   );
 }
 
+/** Zoomed in (pinched past 1:1), where a sideways drag pans the screen: no week swipe starts. */
+export const zoomedIn = (scale: number): boolean => scale > 1.01;
 /** How far sideways a drag across the strip must go to change week, and how far it moves under the finger. */
 const WEEK_SWIPE = 50,
   WEEK_PULL = 0.4,
@@ -263,8 +264,7 @@ const stillMotion = (): boolean => {
  * A swipe across the week strip changes week (owner, 28 Dec: layout B, the week arrows went): to the left the next
  * week, to the right the last, the same weekday chosen. It starts only once the finger has gone further sideways than
  * down, so a scroll stays a scroll (touch-action: pan-y) and a tap stays a tap; the strip follows the finger a little,
- * except with reduced motion. Zoomed in, a sideways drag pans the screen as usual, so no week swipe starts (as the
- * page's own swipe, subtabs.ts). One finger at a time; the focus, if it was on the strip, stays on its chosen day.
+ * except with reduced motion. Zoomed in, a sideways drag pans the screen as usual, so no week swipe starts. One finger at a time; the focus, if it was on the strip, stays on its chosen day.
  * Spread the result on the days' row.
  */
 function useWeekSwipe(): {

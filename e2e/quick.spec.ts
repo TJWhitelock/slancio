@@ -1,5 +1,5 @@
-// Phase 12, quick fixes on screen: a swipe on the page changes subtab, never the day (15 Dec; the week strip has its own
-// again, 28 Dec), no week arrows on the strip, no popup over a new plan, the streak explained, a quiet welcome screen,
+// Phase 12, quick fixes on screen: no page swipe between subtabs (owner, 28 Dec: tabs change by a tap; the week strip
+// keeps its own swipe), no week arrows on the strip, no popup over a new plan, the streak explained, a quiet welcome screen,
 // and missed days drawn neutrally.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
@@ -59,7 +59,7 @@ test('the welcome screen leads with one button, and the rest is quiet', async ({
   await ctx.close();
 });
 
-test('a swipe on the page changes subtab, never the day; the strip keeps its own; Study has none to change', async ({
+test('a swipe on the page changes nothing: subtabs change only by a tap (owner, 28 Dec); the strip keeps its own', async ({
   browser,
   baseURL,
 }) => {
@@ -68,36 +68,18 @@ test('a swipe on the page changes subtab, never the day; the strip keeps its own
   await goTab(page, 'Today');
   const chosen = page.locator('.daynav .dayb[aria-current="true"]');
   const tab = (name: string) => page.locator('#app .segtabs [role="tab"]', { hasText: name });
-  // The week strip has its own swipe again (owner, 28 Dec: layout B; weekstrip.spec.ts), so the page's leaves it alone.
-  await swipe(page, '.daynav .days', -150);
-  await expect(tab('Today')).toHaveAttribute('aria-selected', 'true');
-  await expect(chosen).toContainText('today');
-  // Anywhere else on the page, a swipe goes on to Feed.
-  await swipe(page, '#app h1', -150);
-  await expect(tab('Feed')).toHaveAttribute('aria-selected', 'true');
-  // At the end: another swipe left stays on Feed; a swipe right comes back to Today, on today.
-  await swipe(page, '#app h1', -150);
+  for (const dx of [-150, 150]) {
+    await swipe(page, '#app h1', dx);
+    await page.waitForTimeout(300);
+    await expect(tab('Today')).toHaveAttribute('aria-selected', 'true');
+    await expect(chosen).toContainText('today');
+  }
+  // A tap still changes subtab.
+  await tab('Feed').click();
   await expect(tab('Feed')).toHaveAttribute('aria-selected', 'true');
   await swipe(page, '#app h1', 150);
-  await expect(tab('Today')).toHaveAttribute('aria-selected', 'true');
-  await expect(chosen).toContainText('today');
-  // A short swipe is not one: nothing changes. Nor is one from the screen's edge (the phone's own back gesture).
-  await swipe(page, '#app h1', -40);
-  await expect(tab('Today')).toHaveAttribute('aria-selected', 'true');
-  await page.evaluate(() => {
-    const el = document.querySelector('#app h1') as Element,
-      y = el.getBoundingClientRect().top + 10,
-      t = (cx: number): Touch => new Touch({ identifier: 1, target: el, clientX: cx, clientY: y });
-    el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [t(5)], changedTouches: [t(5)] }));
-    el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [t(200)] }));
-  });
   await page.waitForTimeout(300);
-  await expect(tab('Today')).toHaveAttribute('aria-selected', 'true');
-  // Study has no subtabs: a swipe changes nothing.
-  await goTab(page, 'Study');
-  await swipe(page, '#app h1', -150);
-  await page.waitForTimeout(300);
-  await expect(page).toHaveURL(/#study/);
+  await expect(tab('Feed')).toHaveAttribute('aria-selected', 'true');
   await page.context().close();
 });
 
