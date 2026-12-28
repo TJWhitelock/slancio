@@ -72,12 +72,14 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
   await page.waitForTimeout(700);
   await app.getByRole('button', { name: 'Back to Settings' }).tap();
   await expect(app.getByRole('button', { name: /^Nutrition, Pescatarian/ })).toBeFocused();
-  // Habits: steps opens its one-value sheet (reachable with Exercise off too).
+  // Habits: one Steps (28 Dec), the habit's own row opens its sheet; no separate steps switch.
   await app.getByRole('button', { name: /^Habits,/ }).tap();
-  await app.getByRole('button', { name: /^Steps/ }).tap();
-  await expect(page.locator('#sheet').getByRole('heading', { name: 'Steps a day' })).toBeVisible();
+  await expect(app.getByRole('button', { name: /^Steps,? / })).toHaveCount(0);
+  const stepsRow = app.getByRole('button', { name: /^(Edit|Set up) 8,000 steps/ });
+  await stepsRow.tap();
+  await expect(page.locator('#sheet')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(app.getByRole('button', { name: /^Steps/ })).toBeFocused();
+  await expect(stepsRow).toBeFocused();
   await app.getByRole('button', { name: 'Back to Settings' }).tap();
   // Your week: the work hours' own page from its first row.
   await app.getByRole('button', { name: /^Your week/ }).tap();

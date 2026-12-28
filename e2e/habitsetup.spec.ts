@@ -141,19 +141,27 @@ test('Settings › Habits: + Add a habit, Phone on charge’s choices, and the n
   await openSettings(page);
   await page.getByRole('button', { name: /^Habits/ }).click();
   await expect(page.getByRole('button', { name: /^Set up Read/ })).toContainText('Tap to set up');
-  await page.getByRole('button', { name: '+ Add a habit' }).click();
+  // One Steps: no separate steps switch on the page.
+  await expect(page.getByRole('button', { name: /^Steps,? / })).toHaveCount(0);
+  // A fourth new one this month: the note comes before the sheet, so nothing typed is lost.
   const sheet = page.locator('#sheet');
+  await page.getByRole('button', { name: '+ Add a habit' }).click();
+  await expect(page.getByText('That’s four new ones this month. Add now, or save it for later?')).toBeVisible();
+  await expect(sheet).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save it for later' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByText('That’s four new ones this month.', { exact: false })).toHaveCount(0);
+  await page.getByRole('button', { name: '+ Add a habit' }).click();
+  await page.getByRole('button', { name: 'Add now' }).click();
   await sheet.getByRole('button', { name: 'Phone on charge', exact: true }).click();
   const way = sheet.getByRole('group', { name: 'Which way?' });
   await expect(way.getByRole('button')).toHaveText(['Outside the bedroom', 'Across the room', 'On silent']);
   await expect(way.getByRole('button', { pressed: true })).toHaveCount(0);
   await way.getByRole('button', { name: 'Across the room' }).click();
   await sheet.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(sheet.getByText('That’s four new ones this month. Add now, or save it for later?')).toBeVisible();
-  await sheet.getByRole('button', { name: 'Add now' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Edit Phone on charge/ })).toContainText('Across the room');
-  // Not new for them: no note.
+  // The fifth: no note.
   await page.getByRole('button', { name: '+ Add a habit' }).click();
   await sheet.getByRole('button', { name: 'Up by…', exact: true }).click();
   await expect(sheet.getByRole('button', { name: /^Time/ })).toContainText('Not set');
@@ -215,5 +223,52 @@ test('320 px with text at 200%, dark: the habit rows and the sheet fit, with no 
   await expect(page.locator('#sheet').getByLabel('Goal a day')).toHaveValue('4500');
   expect(await split('#sheet .sbody')).toEqual([]);
   expect(await sideways(page)).toBe(0);
+  await ctx.close();
+});
+
+test('Habits as the only tick, with nothing picked: Next switches Habits off and goes on to Today', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'habitsetupd@example.com');
+  await aboutYou(page, { areas: ['Habits'], quick: true, planBy: 'Just the days' });
+  await expect(page.locator('#fl-q')).toHaveText('Which habits?');
+  await page.getByRole('button', { name: 'Next · 0 picked' }).click();
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('ul.habits')).toHaveCount(0);
+  await openSettings(page);
+  await page.getByRole('button', { name: /^Habits/ }).click();
+  await expect(page.getByText('Daily habits are switched off.', { exact: false })).toBeVisible();
+  await page.context().close();
+});
+
+test('Phone on charge: tapped before midday, it ticks last night', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await ctx.addCookies([{ name: 'testuser', value: who('habitsetupe@example.com'), url: baseURL }]);
+  const page = await ctx.newPage();
+  // A Tuesday morning.
+  const at = new Date(2026, 11, 15, 8, 0);
+  await page.clock.setFixedTime(at);
+  await seed(
+    page,
+    fixturePlan(at, (c) => {
+      c.settings.start = '2026-11-30';
+      c.settings.track.habits = true;
+      c.habits = [{ k: 'ph', label: 'Phone on charge', sub: '', start: 'phone', where: 'across' }];
+    }),
+  );
+  await page.goto('/');
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
+  const row = page.locator('ul.habits li.row', { hasText: 'Phone on charge' }).locator('button.rowbtn');
+  await expect(row).toHaveAttribute('aria-pressed', 'false');
+  await row.click();
+  await expect(row).toHaveAttribute('aria-pressed', 'true');
+  // Monday's page has it ticked; today's own record does not.
+  await page.locator('.daynav .dayb').nth(0).click();
+  await expect(
+    page.locator('ul.habits li.row', { hasText: 'Phone on charge' }).locator('button.rowbtn'),
+  ).toHaveAttribute('aria-pressed', 'true');
   await ctx.close();
 });

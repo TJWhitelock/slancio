@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import * as F from '../../src/app/lib/flow.ts';
-import { _setDocsForTest, cfg, putDay, readDay } from '../../src/app/lib/docs.ts';
+import { _setDocsForTest, cfg, readDay } from '../../src/app/lib/docs.ts';
 import { nightWeek, stepsGoal, stepsHabit, timeline } from '../../src/app/lib/dated.ts';
 import { setTrack } from '../../src/app/lib/changes/plan.ts';
 import { finishFirstRun, firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
