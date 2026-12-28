@@ -471,7 +471,7 @@ test('motion: sheets slide up, pages push and tabs fade; reduced motion only fad
     expect(await page.locator('#app.enter').count()).toBe(0);
     // A sheet slides up (reduced: fades), and its toast rises (reduced: fades).
     await page.getByRole('button', { name: /^Habits/ }).click();
-    await page.getByRole('button', { name: 'Add a habit' }).click();
+    await page.getByRole('button', { name: '+ Add a habit' }).click();
     expect(await anim('#sheet .in')).toBe(reduce ? 'fade' : 'up');
     await page.keyboard.press('Escape');
     await closeSettings(page);
@@ -946,9 +946,12 @@ test('copy: short titles and labels, with no "(optional)" or "every" sentences',
   }
   await page.getByRole('button', { name: 'Back to Settings' }).click();
   await page.getByRole('button', { name: /^Habits/ }).click();
-  await page.getByRole('button', { name: 'Add a habit' }).click();
-  // The habit's note became its moment (ranked list 9, 17 Dec, the owner's mockup wording).
-  await expect(sheet(page).getByLabel('When will you do it? (optional)', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: '+ Add a habit' }).click();
+  // The habit's moment, once a start is picked (habits set-up, 28 Dec: kept in its Note), nothing selected.
+  await sheet(page).getByRole('button', { name: 'Read', exact: true }).click();
+  const when = sheet(page).getByRole('group', { name: 'When will you do it? (optional)', exact: true });
+  await expect(when.getByRole('button')).toHaveCount(3);
+  await expect(when.getByRole('button', { pressed: true })).toHaveCount(0);
   await page.context().close();
 });
 
