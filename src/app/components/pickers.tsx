@@ -578,7 +578,7 @@ export function BornField(p: { label: string; value: string; onChange: (v: strin
 const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
 /** A month calendar that starts on Monday. Days outside min to max are greyed out and can't be picked. */
-function Calendar(p: {
+export function Calendar(p: {
   label: string;
   value: string;
   min?: string;

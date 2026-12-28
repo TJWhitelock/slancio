@@ -28,7 +28,9 @@ const text = (h: string): string =>
     .trim();
 const src = (f: string): string => readFileSync(fileURLToPath(new URL(`../../src/app/${f}`, import.meta.url)), 'utf8');
 const title = (h: string): string => text(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(h)?.[1] ?? '');
-const labels = (h: string): string[] => [...h.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((m) => m[1] ?? '');
+const labels = (h: string): string[] =>
+  // The shortcuts after the title (Today's title is itself a button that picks a date, 28 Dec).
+  [...h.matchAll(/<button(?![^>]*class="tbdate")[^>]*aria-label="([^"]+)"/g)].map((m) => m[1] ?? '');
 
 // A Monday in December, with last week's review due (Monday morning): two notices at once.
 const DAY = '2026-12-14';

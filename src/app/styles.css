@@ -52,10 +52,8 @@ small,.muted{color:var(--ink2);font-size:var(--t2)}
 .topbar{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:var(--s1);min-height:51px;margin:0 calc(-1 * var(--s5));padding:env(safe-area-inset-top) var(--s2) 0 var(--s5);border-bottom:1px solid var(--line);background:var(--bar)}
 .topbar h1{flex:1;min-width:0;margin:0;font-size:var(--t-title2);line-height:calc(26 / 20);font-weight:700;letter-spacing:-.01em;overflow-wrap:anywhere}
 .topbar h1:focus{outline:none}
-/* Today's date as a button (owner, 28 Dec): the title as it was, a 44px tap; the phone's date field under it, unseen. */
-.topbar h1:has(.tbdate){position:relative}
+/* Today's date as a button (owner, 28 Dec): the title as it was, a 44px tap; it opens the app's calendar. */
 .tbdate{border:0;background:transparent;color:inherit;font:inherit;letter-spacing:inherit;padding:0;margin:0;min-height:var(--tap);min-width:var(--tap);text-align:left;cursor:pointer}
-.tbdate-in{position:absolute;left:0;bottom:0;width:1px;height:1px;padding:0;border:0;opacity:0;pointer-events:none}
 .topbar .iconbtn{border-radius:var(--r-ctl)}
 .topbar .iconbtn svg.ic{width:22px;height:22px}
 #app:has(> .topbar){padding-top:0}

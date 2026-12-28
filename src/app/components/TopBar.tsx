@@ -4,6 +4,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useId,
   useRef,
 } from 'react';
 import { addD, dayName, dow, fmtD, pd, today, wkStart } from '../../shared/model/dates.ts';
@@ -12,6 +13,7 @@ import { readDay } from '../lib/docs.ts';
 import { longDate } from '../lib/pickers.ts';
 import {
   claimFocus,
+  closeSheet,
   go,
   GROUP_TITLES,
   groupOf,
@@ -29,6 +31,7 @@ import { goDay, shiftDay } from '../lib/actions.ts';
 import { loadSocialSoon, social } from '../lib/social.ts';
 import { Bell, FindButton } from './Bell.tsx';
 import { MoreIcon } from './ui.tsx';
+import { Calendar as CalendarGrid, usePageSheet } from './pickers.tsx';
 import { Book, Calendar, Clock, Gear, History, People, Route, Target } from './icons.tsx';
 
 /** Screens where you can move between days (the week strip): Today, and the Body log page. Exercise and Diet show
@@ -166,44 +169,37 @@ export function TopBar(): ReactNode {
 }
 
 /**
- * Today's title, its day, is a button that opens the phone's own date picker: a date picked is the day shown, and the
- * week strip moves to its week; cancelled, nothing changes. The picker's field sits under the title, out of sight.
+ * Today's title, its day, is a button that opens the app's calendar in a sheet (never the phone's own date box, owner
+ * 16 Dec): a date picked is the day shown, and the week strip moves to its week; Cancel changes nothing.
  */
 function DateTitle(): ReactNode {
-  const field = useRef<HTMLInputElement | null>(null),
+  const id = useId(),
     label = fmtD(ui.date);
-  return (
-    <>
-      <button
-        type="button"
-        className="tbdate"
-        aria-label={`${label}, choose a date`}
-        onClick={() => {
-          const f = field.current;
-          if (!f) return;
-          try {
-            f.showPicker();
-          } catch {
-            f.focus();
-            f.click();
-          }
-        }}
-      >
-        {label}
-      </button>
-      <input
-        ref={field}
-        type="date"
-        className="tbdate-in"
-        tabIndex={-1}
-        aria-hidden="true"
+  usePageSheet(id, {
+    title: 'Choose a date',
+    body: (
+      <CalendarGrid
+        label="Today"
         value={ui.date}
-        onChange={(e) => {
-          const d = e.currentTarget.value;
-          if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d !== ui.date) goDay(d);
+        focus
+        onPick={(d) => {
+          closeSheet();
+          if (d !== ui.date) goDay(d);
         }}
       />
-    </>
+    ),
+  });
+  return (
+    <button
+      type="button"
+      className="tbdate"
+      aria-label={`${label}, choose a date`}
+      aria-haspopup="dialog"
+      data-opener="tb-date"
+      onClick={() => openSheet({ k: 'pick', id })}
+    >
+      {label}
+    </button>
   );
 }
 
