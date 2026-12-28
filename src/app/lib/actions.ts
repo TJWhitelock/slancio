@@ -553,6 +553,10 @@ export const toggleHabitToday = (k: string): void => {
   const t = today();
   if (!frozen(t)) buzzIf(day.toggleHabit(t, k));
 };
+/** Phone on charge's tick for last night, until midday (28 Dec): day `d`, whatever day the screen shows. */
+export const toggleHabitOn = (d: string, k: string): void => {
+  if (!frozen(d)) buzzIf(day.toggleHabit(d, k));
+};
 export const toggleHabit = (k: string): void => {
   if (!frozen()) buzzIf(day.toggleHabit(date(), k));
 };

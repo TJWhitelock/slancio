@@ -59,7 +59,7 @@ describe('your own habits', () => {
     expect(cfg().habits.at(-1)).toMatchObject({ k, label: 'Glasses of water', goal: 6 });
     // Turning it into a tick drops the goal.
     editHabit(k, { ...water, t: 'tick', goal: 6 });
-    expect(cfg().habits.at(-1)).toEqual({ k, label: 'Water', sub: 'Glasses' });
+    expect(cfg().habits.at(-1)).toEqual({ k, label: 'Water', sub: 'Glasses', added: expect.any(String) });
     removeHabit(k);
     expect(cfg().habits.some((h) => h.k === k)).toBe(false);
     expect(readDay(MON).habn).toEqual({ [k]: 5 });

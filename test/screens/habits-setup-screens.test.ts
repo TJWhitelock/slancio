@@ -3,11 +3,14 @@
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
-import { cfg } from '../../src/app/lib/docs.ts';
+import { cfg, putDay, readDay } from '../../src/app/lib/docs.ts';
+import { timeline } from '../../src/app/lib/dated.ts';
+import { addD } from '../../src/shared/model/dates.ts';
+import type { Habit } from '../../src/shared/model/types.ts';
 import * as F from '../../src/app/lib/flow.ts';
-import { useDocs as docs } from '../fixtures.ts';
+import { MON, useDocs as docs } from '../fixtures.ts';
 
 type Mod = Record<string, unknown>;
 const M: Record<string, Mod> = {};
@@ -22,7 +25,13 @@ const text = (h: string): string =>
     .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ');
 beforeAll(async () => {
-  for (const f of ['views/onboarding/about.tsx', 'views/setup/Flow.tsx', 'components/sheets/habit.tsx'])
+  for (const f of [
+    'views/onboarding/about.tsx',
+    'views/setup/Flow.tsx',
+    'components/sheets/habit.tsx',
+    'views/settings/look.tsx',
+    'views/today/Habits.tsx',
+  ])
     M[f] = await load(f);
 });
 
@@ -204,5 +213,61 @@ describe('the habit sheet', () => {
       expect(h, s).not.toMatch(/value="\d+"/);
       expect(text(h), s).not.toMatch(/\bsafer?\b|streak|NHS|GP\b/i);
     }
+  });
+});
+
+describe('Settings › Habits', () => {
+  it('the same rows, Edit or Set up, and + Add a habit', () => {
+    docs({}, (c) => {
+      c.settings.start = addD(MON, -14);
+      c.habits = [
+        { k: 'a', label: 'Steps', sub: 'After lunch', start: 'steps', t: 'count', goal: 4500 },
+        { k: 'b', label: 'Clean between teeth', sub: '', start: 'teeth', when: { open: true } },
+      ];
+    });
+    const h = renderToStaticMarkup(el('views/settings/look.tsx', 'Look', {})),
+      t = text(h);
+    expect(t).toContain('Steps 4,500 a day · Every day · After lunch');
+    expect(t).toContain('Clean between teeth Tap to set up Set up');
+    expect(t).toContain('+ Add a habit');
+    expect(t).not.toMatch(/Tick when done/);
+  });
+});
+
+describe('Today', () => {
+  const row = (k: string, d: string): string =>
+    renderToStaticMarkup(el('views/today/Habits.tsx', 'HabitRow', { k, d, rec: readDay(d) }));
+  const tick = (d: string, k: string): void =>
+    putDay(d, { ...readDay(d), hab: { ...(readDay(d).hab ?? {}), [k]: true } });
+  const TUE = addD(MON, 1);
+  const PHONE: Habit = { k: 'ph', label: 'Phone on charge', sub: '', start: 'phone', where: 'across' };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    docs({}, (c) => {
+      c.settings.start = addD(MON, -14);
+      c.habits = [{ k: 'rd', label: 'Read', sub: 'In bed', start: 'read', size: 10 }, PHONE];
+    });
+  });
+  afterEach(() => vi.useRealTimers());
+  it('a tick’s row says its size, its choice and its moment under the name', () => {
+    vi.setSystemTime(new Date(`${TUE}T13:10:00`));
+    expect(text(row('rd', TUE))).toContain('Read 10 min. In bed');
+    expect(text(row('ph', TUE))).toContain('Phone on charge Across the room');
+  });
+  it('Phone on charge: ticked for last night until midday', () => {
+    vi.setSystemTime(new Date(`${TUE}T08:00:00`));
+    tick(MON, 'ph');
+    const item = (): boolean | undefined =>
+      timeline(TUE).find((x): x is Extract<typeof x, { k: 'habit' }> => x.k === 'habit' && x.key === 'ph')?.done;
+    expect(item()).toBe(true);
+    expect(row('ph', TUE)).toContain('aria-pressed="true"');
+    vi.setSystemTime(new Date(`${TUE}T12:00:00`));
+    expect(item()).toBe(false);
+    expect(row('ph', TUE)).toContain('aria-pressed="false"');
+  });
+  it('other habits are not ticked for last night', () => {
+    vi.setSystemTime(new Date(`${TUE}T08:00:00`));
+    tick(MON, 'rd');
+    expect(row('rd', TUE)).toContain('aria-pressed="false"');
   });
 });

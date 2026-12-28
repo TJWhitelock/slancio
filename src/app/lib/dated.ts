@@ -27,6 +27,7 @@ import {
   type Day,
   type DaySlot,
   type Extra,
+  type Habit,
   NUM_SETTINGS,
   type SetupArea,
   type Track,
@@ -300,6 +301,16 @@ function frozenMark(d: string): { p: boolean | null; before: boolean } | null {
 /** Whether a day's results are frozen in the ledger (compacted, r5a #8). The UI shows such a day read-only, with the
  *  line "Saved as it was", and lists its rows from the record (recordTimeline), as its plan then is no longer kept. */
 export const isFrozen = (d: string): boolean => ledgerDay(cfg(), d) !== null;
+/** "Last night" for a tick made the next morning, until midday (wind-down, yoga batch C; Phone on charge, 28 Dec):
+ *  yesterday, while it can still change and its plan had the habit; else null. */
+export function lastNightOf(k: string, now: Date = new Date()): string | null {
+  if (now.getHours() >= 12) return null;
+  const y = addD(today(), -1);
+  return !isFrozen(y) && planOn(y).habits.some((h) => h.k === k) ? y : null;
+}
+/** The day a habit's row on day `d` ticks: Phone on charge's is last night's until midday, on today (28 Dec). */
+export const tickDayOf = (h: Habit, d: string, now: Date = new Date()): string =>
+  h.start === 'phone' && d === today() ? (lastNightOf(h.k, now) ?? d) : d;
 /** Which areas were tracked on a date. */
 export const trackingOn = (d: string): Track => dayTargets(d).track;
 /** Whether a day shows protein and calories (owner, 18 Dec): only with Track macros. With "Tick it's done" the day has
@@ -996,8 +1007,10 @@ export function timeline(d: string): Item[] {
   }
   if (!rec.off && tr.habits) {
     for (const h of c.habits)
-      if (sh[h.k] !== false && habitDue(h, d, rec))
-        untimed.push({ k: 'habit', key: h.k, t: '', done: habitDone(h, rec) });
+      if (sh[h.k] !== false && habitDue(h, d, rec)) {
+        const on = tickDayOf(h, d);
+        untimed.push({ k: 'habit', key: h.k, t: '', done: habitDone(h, on === d ? rec : readDay(on)) });
+      }
     if (sh.brisk !== false && briskDaily(d)) untimed.push({ k: 'habit', key: 'brisk', t: '', done: !!rec.brisk });
   }
   untimed.sort((p, q) => (p.k === 'mfp' ? 1 : 0) - (q.k === 'mfp' ? 1 : 0));

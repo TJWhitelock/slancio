@@ -2,7 +2,7 @@
 // until chosen: no step), the Stretch habit a session's stretch can tick (never made for anyone), a session coming up
 // (holds are then 30 s at most: no held-stretch routine before a session), the week's minutes per area (planned from
 // the week's sessions, never a log), and "last night" for a wind-down tick made the next morning. Pure reads.
-import { addD, today } from '../../shared/model/dates.ts';
+import { today } from '../../shared/model/dates.ts';
 import type { Habit } from '../../shared/model/types.ts';
 import {
   type AfterId,
@@ -11,7 +11,7 @@ import {
   areaWeek,
   type StretchSize,
 } from '../../shared/content/stretch.ts';
-import { isFrozen, planOn, trackingOn, weekStats } from './dated.ts';
+import { lastNightOf, trackingOn, weekStats } from './dated.ts';
 import { cfg } from './docs.ts';
 import { cardioWeekOf } from './exercise.ts';
 import { setsIn, workoutUnderWay } from './plan.ts';
@@ -80,8 +80,4 @@ export function stretchWeek(d: string): { area: string; secs: number }[] {
 }
 /** Last night, for a wind-down tick made the next morning: yesterday, until midday, if the habit was in yesterday's
  *  plan and yesterday can still change; otherwise null. */
-export function lastNight(k: string, now: Date = new Date()): string | null {
-  if (now.getHours() >= 12) return null;
-  const y = addD(today(), -1);
-  return !isFrozen(y) && planOn(y).habits.some((h) => h.k === k) ? y : null;
-}
+export const lastNight = (k: string, now: Date = new Date()): string | null => lastNightOf(k, now);
