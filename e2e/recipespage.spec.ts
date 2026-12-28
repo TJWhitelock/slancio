@@ -502,6 +502,10 @@ for (const width of [320, 390])
       await openFirst(page);
       await tapsAndWidth(page);
       expect(await splitWords(page, '#app .navbar')).toEqual([]);
+      // Save never runs into the title (at 320 px with 200% text, the icon alone; its name stays).
+      const [t, b] = await Promise.all([page.locator('#app .navbar h1').boundingBox(), saveBtn(page).boundingBox()]);
+      expect(t && b && b.x >= t.x + t.width - 0.5).toBe(true);
+      await expect(saveBtn(page)).toHaveAccessibleName('Save');
       await page.screenshot({ path: `${SHOTS}/11-recipe-${tag}.png` });
       await page.goBack();
       // The search.

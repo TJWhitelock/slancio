@@ -103,7 +103,7 @@ function SaveButton({ code, meal }: { code: string; meal: Meal }): ReactNode {
   return (
     <button type="button" className="btn text sm rcsave" aria-pressed={on} onClick={() => setSaved(code, meal, !on)}>
       <Bookmark on={on} />
-      {on ? LIST_WORDS.savedOn : LIST_WORDS.save}
+      <span className="rcsavet">{on ? LIST_WORDS.savedOn : LIST_WORDS.save}</span>
     </button>
   );
 }

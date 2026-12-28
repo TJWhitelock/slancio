@@ -1900,6 +1900,9 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* Save on the recipe page's bar: its own button, the bookmark filled once saved. */
 .rcsave{display:inline-flex;align-items:center;gap:var(--s1);min-width:var(--tap)}
 .navbar .rcsave{padding-left:var(--s2)}
+/* A small phone with large text: the icon alone, the word kept for screen readers, so it never runs into the title. */
+.navbar:has(.rcsave){container-type:inline-size}
+@container (max-width:11.5em){.navbar .rcsavet{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
 .ic.mark{fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linejoin:round;width:18px;height:18px}
 .ic.mark.on{fill:var(--accent)}
 /* The Kind sheet: each kind a row to tick, its count, then a round box. */
