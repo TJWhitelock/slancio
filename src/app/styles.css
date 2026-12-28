@@ -917,25 +917,17 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
 /* ---------- Today (design review mockup 1) ---------- */
 /* The week strip: seven days across the width, a letter over the date. The chosen day is an ink circle; today's date is
    accent; days to come are ink-2. A green arc round the date shows how much of the day is done, closed once it all is.
-   The week arrows sit at its two ends (Phase L1), and "Back to today" under it while another day shows. */
+   No week arrows (owner, 28 Dec: layout B): a swipe across the days changes week, and the strip follows the finger a
+   little (TopBar.tsx); "Back to today" under it while another day shows. */
 .daynav{display:flex;flex-direction:column;gap:var(--s1)}
-/* Edge to edge, the arrows at its ends, each 44px (L1 r1a #2), where seven 44px days fit between them. */
-.dayrow{display:grid;grid-template-columns:var(--tap) minmax(0,1fr) var(--tap);align-items:stretch;margin:0 calc(-1 * var(--s5))}
-.dayrow .wkarrow{min-width:0;width:100%;color:var(--ink2)}
-.dayrow .wkarrow svg.ic{width:18px;height:18px}
+/* Edge to edge, so each of the seven days keeps 44px or more on a 320px phone. */
+.dayrow{margin:0 calc(-1 * var(--s5))}
 .daynav .today-back{align-self:center}
-/* Narrower than nine 44px taps (most phones): the days take the whole width, 44px or more each, and the arrows go under
-   them at the screen's two edges, with "Back to today" between them (owner, 28 Dec). */
-@media (max-width:395.98px){
-  .daynav{display:grid;grid-template-columns:var(--tap) minmax(0,1fr) var(--tap);grid-template-areas:"days days days" "prev back next";align-items:center;row-gap:var(--s1)}
-  .dayrow{display:contents}
-  .dayrow .days{grid-area:days;margin:0 calc(-1 * var(--s5))}
-  .dayrow .wkarrow{width:var(--tap);min-height:var(--tap)}
-  .dayrow .wk-prev{grid-area:prev;margin-left:calc(-1 * var(--s5))}
-  .dayrow .wk-next{grid-area:next;justify-self:end;margin-right:calc(-1 * var(--s5))}
-  .daynav .today-back{grid-area:back;justify-self:center}
-}
-.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+/* Last week and Next week, for screen readers only: no box of their own on the screen. */
+.daynav .sr{padding:0;border:0;margin:0}
+/* The swipe is the strip's (pan-y keeps the page's scroll, and the page's own sideways swipe leaves it alone). */
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));touch-action:pan-y;transition:transform var(--d2) var(--ease-out)}
+@media (prefers-reduced-motion:reduce){.days{transition:none}}
 .dayb{border:0;background:transparent;color:var(--ink);padding:0;min-width:0;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s1);border-radius:var(--r-ctl)}
 .dayb .dl{font-size:var(--t-over);line-height:calc(14 / 11);font-weight:600;letter-spacing:.04em;color:var(--ink2)}
 /* The date and its arc shrink with a narrow day (a 320px phone gives each about 33px), and stay round. */

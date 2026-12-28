@@ -39,11 +39,10 @@ async function swipe(page: Page, sel: string, dx: number): Promise<void> {
   );
 }
 
-/** The strip's next-week arrow, pressed without taking the focus from a box still being typed in. */
+/** The strip's Next week (for screen readers, off the screen), pressed without taking the focus from a box still being
+ *  typed in, as a swipe across the strip leaves it. */
 async function nextWeek(page: Page): Promise<void> {
-  await page.evaluate(() =>
-    document.querySelector<HTMLButtonElement>('.daynav button[aria-label="Next week"]')?.click(),
-  );
+  await page.evaluate(() => document.querySelector<HTMLButtonElement>('.daynav .wk-next')?.click());
 }
 
 test('the welcome screen leads with one button, and the rest is quiet', async ({ browser, baseURL }) => {
@@ -60,14 +59,21 @@ test('the welcome screen leads with one button, and the rest is quiet', async ({
   await ctx.close();
 });
 
-test('a swipe on the page changes subtab, never the day; Study has none to change', async ({ browser, baseURL }) => {
+test('a swipe on the page changes subtab, never the day; the strip keeps its own; Study has none to change', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, USER, true);
   await goTab(page, 'Today');
   const chosen = page.locator('.daynav .dayb[aria-current="true"]');
   const tab = (name: string) => page.locator('#app .segtabs [role="tab"]', { hasText: name });
-  // The week strip's swipe went (the owner, 15 Dec): a swipe there, as anywhere on the page, goes on to Feed.
+  // The week strip has its own swipe again (owner, 28 Dec: layout B; weekstrip.spec.ts), so the page's leaves it alone.
   await swipe(page, '.daynav .days', -150);
+  await expect(tab('Today')).toHaveAttribute('aria-selected', 'true');
+  await expect(chosen).toContainText('today');
+  // Anywhere else on the page, a swipe goes on to Feed.
+  await swipe(page, '#app h1', -150);
   await expect(tab('Feed')).toHaveAttribute('aria-selected', 'true');
   // At the end: another swipe left stays on Feed; a swipe right comes back to Today, on today.
   await swipe(page, '#app h1', -150);
@@ -95,39 +101,23 @@ test('a swipe on the page changes subtab, never the day; Study has none to chang
   await page.context().close();
 });
 
-test('the week arrows sit at the ends of the strip (under it on most phones), and nothing counts a streak', async ({
+test('the week strip has no arrows: seven days of 44px or more across the width, and nothing counts a streak', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await goTab(page, 'Today');
-  // Phase L1: the arrows are at the strip's two ends, each 44px or more. Where seven 44px days and the two arrows fit
-  // in one row (430px), they are inside it, as tall as the days. Narrower (390px), the days take the whole width and
-  // the arrows go under them, at its two ends (owner, 28 Dec: every day 44px or more).
+  // Layout B (owner, 28 Dec): the week arrows went, so the seven days fill the width on every phone and wider; the week
+  // changes by a swipe or the arrow keys (weekstrip.spec.ts).
   for (const w of [430, 390]) {
     await page.setViewportSize({ width: w, height: 844 });
+    await expect(page.locator('.daynav .wkarrow')).toHaveCount(0);
     const days = await page.locator('.daynav .dayb').evaluateAll((b) => b.map((x) => x.getBoundingClientRect()));
-    const first = days[0],
-      last = days[6];
-    for (const d of days) expect(d.width, `${w}: a day`).toBeGreaterThanOrEqual(44);
-    for (const [n, end] of [
-      ['Last week', 'left'],
-      ['Next week', 'right'],
-    ] as const) {
-      const b = await page.locator('.daynav').getByRole('button', { name: n }).boundingBox(),
-        tag = `${w}: ${n}`;
-      expect(b?.width ?? 0, tag).toBeGreaterThanOrEqual(44);
-      expect(b?.height ?? 0, tag).toBeGreaterThanOrEqual(44);
-      if (w === 430) {
-        if (end === 'left') expect((b?.x ?? 0) + (b?.width ?? 0), tag).toBeLessThanOrEqual((first?.left ?? 0) + 0.5);
-        else expect(b?.x ?? 0, tag).toBeGreaterThanOrEqual((last?.right ?? 0) - 0.5);
-        expect(Math.abs((b?.y ?? 0) - (first?.top ?? 0)), `${tag} on the strip's row`).toBeLessThanOrEqual(8);
-      } else {
-        if (end === 'left') expect(b?.x ?? 0, tag).toBeLessThanOrEqual((first?.left ?? 0) + 0.5);
-        else expect((b?.x ?? 0) + (b?.width ?? 0), tag).toBeGreaterThanOrEqual((last?.right ?? 0) - 0.5);
-        expect(b?.y ?? 0, `${tag} under the days`).toBeGreaterThanOrEqual((first?.bottom ?? 0) - 0.5);
-      }
+    expect(days).toHaveLength(7);
+    for (const d of days) {
+      expect(d.width, `${w}: a day`).toBeGreaterThanOrEqual(44);
+      expect(d.height, `${w}: a day`).toBeGreaterThanOrEqual(44);
     }
   }
   await expect(page.locator('.weekbar')).toHaveCount(0);
@@ -225,8 +215,8 @@ test('a number typed on one day and left by the week arrow, still typing, stays 
   const box = page.getByLabel(/^Read, minutes/);
   await box.fill('33');
   await expect(box).toBeFocused();
-  // Still typing (no blur, as the strip's swipe did before it went, 15 Dec): the strip moves a week on, and the box for
-  // today goes away with what was typed.
+  // Still typing (no blur, as a swipe across the strip leaves it): the strip moves a week on, and the box for today goes
+  // away with what was typed.
   await page.evaluate(() => window.scrollTo(0, 0));
   await nextWeek(page);
   await expect(page.getByRole('button', { name: 'Back to today' })).toBeVisible();

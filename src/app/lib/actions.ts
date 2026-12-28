@@ -568,7 +568,7 @@ export function tapHabit(k: string, d: string): void {
 export const toggleHabit = (k: string): void => {
   if (!frozen()) buzzIf(day.toggleHabit(date(), k));
 };
-// A box saves on leaving, which can come after the day on screen has changed (the week arrow while typing), so the boxes
+// A box saves on leaving, which can come after the day on screen has changed (a week on while typing), so the boxes
 // pass the day they were drawn for (`d`), and the value never lands on another day.
 export const setBrisk = (v: number | null, d = date()): void => day.setBrisk(d, v);
 export const setHabitNum = (k: string, v: number | null, d = date()): void => day.setHabitNum(d, k, v);

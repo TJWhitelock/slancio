@@ -397,7 +397,7 @@ test('keyboard focus stays on the day strip when the day changes', async ({ brow
   await page.getByRole('button', { name: 'Back to today' }).focus();
   await page.keyboard.press('Enter');
   await expect(strip.locator('.dayb.tdy')).toBeFocused();
-  // The week arrows at the strip's ends keep the focus too.
+  // Last week and Next week (off the screen, for screen readers) keep the focus too.
   const next = strip.getByRole('button', { name: 'Next week' }),
     last = strip.getByRole('button', { name: 'Last week' });
   await last.focus();

@@ -220,9 +220,9 @@ describe('r1a #4, #2: the now line and the week arrows', () => {
   it('writes the time on the now line at the overline size, with its 11px floor', () => {
     expect(css).toMatch(/\.nowline \.nl b\{[^}]*font-size:var\(--t-over\)/);
   });
-  it('keeps the week arrows at 44px', () => {
-    expect(css).toMatch(/\.dayrow\{[^}]*grid-template-columns:var\(--tap\) minmax\(0,1fr\) var\(--tap\)/);
-    expect(css).not.toMatch(/\.dayrow\{[^}]*minmax\(24px/);
+  it('has no week arrows on the strip (owner, 28 Dec: layout B), and the days take a swipe of their own', () => {
+    expect(css).not.toMatch(/\.dayrow \.wkarrow|\.wk-(prev|next)\{/);
+    expect(css).toMatch(/\.days\{[^}]*touch-action:pan-y/);
   });
 });
 

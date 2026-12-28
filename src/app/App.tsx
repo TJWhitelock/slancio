@@ -220,9 +220,9 @@ export function App(): ReactNode {
   const View = VIEWS[ui.tab],
     tabArea = areaOfTab(ui.tab),
     setupArea = tabArea && needsSetup(tabArea) ? tabArea : null;
-  // A quick sideways swipe on the page moves between the tab's subtabs (the owner, 15 Dec; subtabs.ts), in place of
-  // the week strip's swipe, which went. One that starts on a schedule row (its own swipe), a strip that scrolls sideways
-  // or a box being typed in is theirs: the page's swipe never takes priority.
+  // A quick sideways swipe on the page moves between the tab's subtabs (the owner, 15 Dec; subtabs.ts). One that starts
+  // on a schedule row (its own swipe), the week strip (its own swipe changes week, 28 Dec), a strip that scrolls
+  // sideways or a box being typed in is theirs: the page's swipe never takes priority.
   const onStart = (e: TouchEvent): void => {
     const t = e.touches[0];
     if (t && e.touches.length === 1)

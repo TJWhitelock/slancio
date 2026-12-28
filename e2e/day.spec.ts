@@ -3,7 +3,7 @@
 // adding to the day.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { lastWeek, goTab, here, dayOff } from './shell.ts';
+import { lastWeek, goTab, here, dayOff, stripWeek } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
@@ -169,7 +169,7 @@ test('the add button reaches every way of adding to the day, and the focus comes
   await page.context().close();
 });
 
-test('the week strip: seven days across the width, arrow keys to change day, and labelled week buttons', async ({
+test('the week strip: seven days across the width, arrow keys to change day, and no week arrows', async ({
   browser,
   baseURL,
 }) => {
@@ -178,10 +178,7 @@ test('the week strip: seven days across the width, arrow keys to change day, and
   const strip = page.locator('.daynav');
   const days = strip.locator('.days .dayb');
   await expect(days).toHaveCount(7);
-  // The seven days fill the width, each at least 44px (owner, 28 Dec), and the arrows keep their 44px (L1 r1a #2): at
-  // 390px they go under the days, at its two ends (weekstrip.spec.ts checks 320px with 200% text).
-  for (const a of ['Last week', 'Next week'])
-    expect((await strip.getByRole('button', { name: a }).boundingBox())?.width ?? 0, a).toBeGreaterThanOrEqual(44);
+  // The seven days fill the width, edge to edge, each 44px or more (owner, 28 Dec: the week arrows went).
   const fit = await strip.evaluate((s) => {
     const b = [...s.querySelectorAll('.days .dayb')].map((x) => x.getBoundingClientRect()),
       r = (s.querySelector('.days') as Element).getBoundingClientRect(),
@@ -194,9 +191,9 @@ test('the week strip: seven days across the width, arrow keys to change day, and
     };
   });
   expect(fit.min).toBeGreaterThanOrEqual(44);
-  // Nothing wider than an arrow (44px) between the days and each edge of the screen.
-  expect(fit.left).toBeLessThanOrEqual(44.5);
-  expect(fit.right).toBeLessThanOrEqual(44.5);
+  // Nothing between the days and the edges of the screen (the page's margin is bled through).
+  expect(fit.left).toBeLessThanOrEqual(0.5);
+  expect(fit.right).toBeLessThanOrEqual(0.5);
   const cur = strip.locator('.dayb[aria-current="true"]');
   const date = (plus: number) => String(day(plus, 9).getDate());
   // Each day says in words what its arc shows: the full date, today, and how much is done (or planned, to come).
@@ -230,13 +227,9 @@ test('the week strip: seven days across the width, arrow keys to change day, and
   await expect(cur).toBeFocused();
   // Every day is still a stop for Tab, so nobody needs the arrow keys.
   expect(await days.evaluateAll((b) => b.map((x) => (x as HTMLElement).tabIndex))).toEqual([0, 0, 0, 0, 0, 0, 0]);
-  // The week buttons are there to see, labelled and big enough to tap: 44px or more each way.
-  for (const n of ['Last week', 'Next week']) {
-    const b = await strip.getByRole('button', { name: n }).boundingBox();
-    expect(b?.width ?? 0).toBeGreaterThanOrEqual(44);
-    expect(b?.height ?? 0).toBeGreaterThanOrEqual(44);
-  }
-  await strip.getByRole('button', { name: 'Next week' }).click();
+  // No week arrows on the screen (weekstrip.spec.ts: a swipe, the arrow keys and, for screen readers, buttons off it).
+  await expect(strip.locator('.wkarrow')).toHaveCount(0);
+  await stripWeek(page, 1);
   await expect(cur.locator('.dn')).toHaveText(date(7));
   await page.getByRole('button', { name: 'Back to today' }).click();
   await expect(cur).toContainText('Wednesday');
@@ -299,7 +292,7 @@ test('a workout starts only on today: another day shows it as planned or as logg
   await goTab(page, 'Today');
   await exerciseIsToday();
   // Last Sunday, past with nothing logged: "Planned: <workout>, no sets logged".
-  await page.locator('.daynav').getByRole('button', { name: 'Last week' }).click();
+  await stripWeek(page, -1);
   await page.locator('.daynav .dayb').nth(6).click();
   await expect(gymRow).toContainText(/Planned: .+, no sets logged/);
   await expect(start).toHaveCount(0);

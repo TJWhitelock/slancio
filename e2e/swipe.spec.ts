@@ -132,9 +132,12 @@ test('a vertical scroll over the rows is a scroll: nothing is ticked, opened or 
   await expect(here(page)).toHaveText('Today');
   await expect(block(page)).not.toContainText('Skipped');
   await expect(chosen(page)).toHaveText(was);
-  // Off the rows (here the week strip, whose own swipe went, 15 Dec), a sideways swipe goes to the next subtab.
+  // Off the rows, a sideways swipe goes to the next subtab; on the week strip it is the strip's (owner, 28 Dec: a week on).
   await page.evaluate(() => window.scrollTo(0, 0));
-  await swipe(page, page.locator('.daynav .days'), -150);
+  await swipe(page, page.locator('.daynav .days'), -120);
+  await expect(here(page)).toHaveText('Today');
+  await expect(page.getByRole('button', { name: 'Back to today' })).toBeVisible();
+  await swipe(page, page.locator('#app h1'), -120);
   await expect(here(page)).toHaveText('Feed');
   await page.context().close();
 });
