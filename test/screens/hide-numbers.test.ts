@@ -6,7 +6,7 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { numbersHidden } from '../../src/app/lib/hidenumbers.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
-import { MON, useDocs } from '../fixtures.ts';
+import { useDocs } from '../fixtures.ts';
 
 describe('Hide numbers', () => {
   it('is off unless switched on, and stores only on', () => {
