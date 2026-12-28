@@ -21,11 +21,15 @@ afterEach(() => {
 /** A database with the current schema, then whatever statements make it older. */
 function dbWith(...sql: string[]) {
   const d = fakeD1();
+  fakeD1Prepare.set(d, d.db.prepare.bind(d.db));
   for (const s of sql) d.sqlite.exec(s);
   env.DB = d.db;
   _resetSchemaCheckForTest();
   return d;
 }
+/** The fake database's own prepare, back again. */
+const fakeDbPrepare = (d: ReturnType<typeof fakeD1>) => fakeD1Prepare.get(d) ?? d.db.prepare;
+const fakeD1Prepare = new WeakMap<ReturnType<typeof fakeD1>, ReturnType<typeof fakeD1>['db']['prepare']>();
 const OLD_PROFILES = [
   'DROP TABLE profiles',
   'CREATE TABLE profiles (user TEXT PRIMARY KEY, handle TEXT NOT NULL UNIQUE, name TEXT NOT NULL, fold TEXT NOT NULL, created INTEGER NOT NULL, until INTEGER)',
@@ -72,6 +76,51 @@ describe('a database from before #166 is refused', () => {
     await refused('/api/docs');
     d.sqlite.exec('DROP TABLE profiles');
     expect((await call('/api/docs', { jwt })).status).toBe(200);
+  });
+});
+
+describe('a database that can’t answer the check is served, not refused (review, 28 Dec)', () => {
+  // A D1 outage must not swap the phone's working app for an error page: the service worker falls back to its saved
+  // page only when the network fails, not on an error answer.
+  const throwing = () => {
+    const d = dbWith();
+    const prepare = d.db.prepare.bind(d.db);
+    let checks = 0;
+    d.db.prepare = (sql: string) => {
+      if (!sql.includes('pragma_table_info')) return prepare(sql);
+      checks++;
+      return {
+        bind: () => ({
+          all: () => Promise.reject(new TypeError('D1 failed')),
+          first: () => Promise.reject(new TypeError('D1 failed')),
+          run: () => Promise.reject(new TypeError('D1 failed')),
+        }),
+      };
+    };
+    return { d, checks: () => checks };
+  };
+  it('the app, its service worker and the data still load, and the error type is logged', async () => {
+    const t = throwing();
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const page = await call('/', { jwt });
+    const sw = await call('/sw.js', { jwt });
+    const docs = await call('/api/docs', { jwt });
+    const lines = spy.mock.calls.map((c) => String(c[0]));
+    spy.mockRestore();
+    expect([page.status, sw.status, docs.status]).toEqual([200, 200, 200]);
+    expect(lines.some((l) => l.includes('"error":"TypeError"') && l.includes('schema'))).toBe(true);
+    expect(lines.join(' ')).not.toMatch(/alex|example\.com/);
+    // Not kept as a pass: each request asks again.
+    expect(t.checks()).toBe(3);
+  });
+  it('asks again once D1 answers, and refuses then if the schema is old', async () => {
+    const t = throwing();
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    expect((await call('/api/docs', { jwt })).status).toBe(200);
+    spy.mockRestore();
+    t.d.db.prepare = fakeDbPrepare(t.d);
+    t.d.sqlite.exec(OLD_PROFILES.join(';'));
+    await refused('/api/docs');
   });
 });
 

@@ -3,16 +3,32 @@
 // that was not wiped an old table would stay, and with it data people were told had gone (security A-7, 28 Dec).
 // This refuses to serve on such a table. A table not made yet is fine: the Worker makes it in today's form.
 // Cost: one query, once per Worker instance. The answer is kept once it passes; a failing one is asked again on the
-// next request, so a database wiped while the instance runs is served without a restart.
+// next request, so a database wiped while the instance runs is served without a restart. A check that can't be made
+// (a D1 error) serves as usual, is logged by its error type only and is asked again: only a confirmed old table is
+// refused, so a D1 outage never swaps the phone's working app for an error page (review, 28 Dec).
 // The same check, by hand, after any wipe: docs/data-model.md, "After a wipe".
 import type { Db } from './api.ts';
 
 let passed = false;
 
-/** True when no table is in a form from before #166. */
+/** False only when a table is confirmed to be in a form from before #166. */
 export async function schemaCurrent(db: Db): Promise<boolean> {
   if (passed) return true;
-  const r = await db
+  let r: { old: number; stamp: number; endonly: number } | null;
+  try {
+    r = await readSchema(db);
+  } catch (e) {
+    console.log(JSON.stringify({ at: 'slancio', job: 'schema check', error: e instanceof Error ? e.name : 'unknown' }));
+    return true;
+  }
+  // No answer at all is no confirmation either: served, and asked again.
+  if (!r) return true;
+  passed = r.old === 0 && (r.stamp === 0 || r.endonly === 1);
+  return passed;
+}
+
+const readSchema = (db: Db) =>
+  db
     .prepare(
       `SELECT
         (SELECT COUNT(*) FROM pragma_table_info('profiles') WHERE name IN ('until', 'findable')) AS old,
@@ -21,9 +37,6 @@ export async function schemaCurrent(db: Db): Promise<boolean> {
     )
     .bind()
     .first<{ old: number; stamp: number; endonly: number }>();
-  passed = !!r && r.old === 0 && (r.stamp === 0 || r.endonly === 1);
-  return passed;
-}
 
 export function _resetSchemaCheckForTest(): void {
   passed = false;
