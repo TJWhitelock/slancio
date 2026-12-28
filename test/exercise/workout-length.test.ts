@@ -85,3 +85,23 @@ describe('when the workouts come out shorter than the length chosen (owner, 28 D
     expect(F.lengthNote(d({ liftMins: null }))).toBeNull();
   });
 });
+
+describe('at 65 and over (review 3): the cards and Change programme build as the plan is saved', () => {
+  it('the gentler level and the older lifter’s choices, for the card and for Change programme alike', async () => {
+    const { choose } = await import('../../src/shared/model/trainer.ts');
+    const { liftLevel, OLDER } = await import('../../src/shared/model/splits.ts');
+    const old: Answers = { days: 3, length: 75, level: 'experienced', aim: 'muscle', place: 'gym', avoid: [] },
+      age = OLDER + 5,
+      b = buildSplit('fb3', {
+        aim: 'muscle',
+        level: liftLevel('experienced', age),
+        place: 'gym',
+        length: 75,
+        older: true,
+      } as never) as NonNullable<ReturnType<typeof buildSplit>>,
+      mins = b.order.map((k) => b.workouts[k]?.mins ?? 0),
+      want = [Math.min(...mins), Math.max(...mins)];
+    expect(recommend(old, age, 75).cards.find((x) => x.id === 'fb3')?.sessionRange).toEqual(want);
+    expect(choose(old, 'fb3', 75, age).card.sessionRange).toEqual(want);
+  });
+});

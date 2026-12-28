@@ -514,10 +514,19 @@ export function choose(
   id: SplitId,
   /** The split's saved length (Your week, D7): the card's minutes as the workouts are built. */
   length?: Length,
+  /** The person's age: at 65 and over the card is built as the plan will be (the gentler level, review 3). */
+  age?: number | null,
 ): { card: SplitCard; recommended: boolean; note: string | null } {
   const a = cleanAnswers(answers),
-    r = recommend(a),
-    c = card(id, a, length ? { length } : {});
+    r = recommend(a, age),
+    c = card(
+      id,
+      { ...a, level: liftLevel(a.level, age) },
+      {
+        ...(age != null && age >= OLDER ? { older: true } : {}),
+        ...(length ? { length } : {}),
+      },
+    );
   if (id === r.pick) return { card: c, recommended: true, note: null };
   const name = spoken(nameOf(id)),
     days = id === 'own' ? null : PREBUILT[id].days,
