@@ -51,6 +51,7 @@ import { OwnSplitPage } from '../train/OwnSplit.tsx';
 import { CardioFixedPage, CardioPlanPage } from '../train/Cardio.tsx';
 import { HistoryPage } from '../train/History.tsx';
 import { DietDayPage } from '../Food.tsx';
+import { StudyTipsPage } from '../StudyTips.tsx';
 import { FriendPage, FriendsPage, NotificationsPage, PostPage } from '../Friends.tsx';
 import { Group, Tile } from './parts.tsx';
 import { StudySet } from './plans.tsx';
@@ -265,6 +266,8 @@ export function More(): ReactNode {
       return <Cardio />;
     case 'studyset':
       return <StudySet />;
+    case 'studytips':
+      return <StudyTipsPage />;
     case 'work':
       return <WorkPage />;
     case 'split':

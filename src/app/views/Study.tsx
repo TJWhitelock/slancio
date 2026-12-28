@@ -30,7 +30,7 @@ import { clockAt } from '../lib/studylog.ts';
 import { type Range, rangeStart, weeksIn } from '../lib/stats.ts';
 import { weekStats } from '../lib/dated.ts';
 import * as A from '../lib/actions.ts';
-import { openSheet, openWeekPage, setUi, ui } from '../lib/ui.ts';
+import { go, openSheet, openWeekPage, setUi, ui } from '../lib/ui.ts';
 import { Bar, RadioGrid, RowBtn, TickRow } from '../components/ui.tsx';
 import { BarChart } from '../components/Charts.tsx';
 import { StudyTimer } from '../components/StudyTimer.tsx';
@@ -505,6 +505,19 @@ export function Study(): ReactNode {
           </div>
         </section>
       ) : null}
+      {/* Batch I (28 Dec): Study tips, at the end, opened only by choice (nothing on Today, no prompt). */}
+      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+      <ul className="rows group tipsrow" role="list">
+        <li>
+          <RowBtn
+            title="Study tips"
+            meta="Revising, breaks, reading and writing"
+            chevron
+            opener="studytips"
+            onClick={() => go('more', 'studytips')}
+          />
+        </li>
+      </ul>
     </>
   );
 }

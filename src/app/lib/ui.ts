@@ -70,8 +70,9 @@ export type Sheet =
   | { k: 'plan' | 'exam' | 'subject' | 'calendar' }
   /** Phase L5: a study plan (null: a new one) and one of its exams (null: a new one, `plan` null: the first plan's). */
   | { k: 'studyPlan'; id: string | null }
-  /** `date`: open on the exam's date (Study's "A later sitting"). */
-  | { k: 'studyExam'; plan: string | null; id: string | null; date?: true }
+  /** `date`: open on the exam's date (Study's "A later sitting"); `hours`: with Hours needed focused (Study tips' "Plan
+   *  with extra time": its choices show once the hours are in). */
+  | { k: 'studyExam'; plan: string | null; id: string | null; date?: true; hours?: true }
   /** Study round two: a practice paper (`day` and `id` null: a new one). */
   | { k: 'paper'; day: string | null; id: string | null }
   /** Your week: copy a weekday's blocks to other days ("Copy to other days…"). */
@@ -335,6 +336,8 @@ export const PAGES: Record<string, string> = {
   // Phase L2: the Settings groups' own pages.
   cardio: 'Cardio and classes',
   studyset: 'Plans and exams',
+  // Batch I (28 Dec): Study tips, from the row at the end of the Study tab (#study/tips).
+  studytips: 'Study tips',
   // Phase L3: the Planner's work hours.
   work: 'Work',
   // Phase L4: the split picker, "Your own" split, the cardio plan and its fixed sessions, and the workouts done.
@@ -384,6 +387,7 @@ export const TAB_PAGES: Record<string, { tab: TabName; slug: string }> = {
   recipe: { tab: 'food', slug: 'recipe' },
   // Phase L1: planning the week, from Today's top bar (it was "Plan the week as" on Progress's week).
   planweek: { tab: 'today', slug: 'plan' },
+  studytips: { tab: 'study', slug: 'tips' },
 };
 /**
  * Phase L1: the pages that belong to You, not to a tab or to Settings (#you/week). They open over whichever tab is on

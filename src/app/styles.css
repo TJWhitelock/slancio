@@ -2066,3 +2066,12 @@ p.foot.rcfoot{margin:0}
 li.row:has(> .numin){flex-wrap:wrap}
 li.row:has(> .numin) > label.lbl{min-width:min-content}
 li.row:has(> .numin) > .numin{margin-left:auto}
+/* Study tips (batch I, 28 Dec): the row at the end of the Study tab, and the page's tips, each a heading and a short
+   line, the one link left-aligned with the words (still 44px tall). */
+.tipsrow{margin-top:calc(var(--s8) - var(--s3))}
+.sgroup.tips + .sgroup.tips{margin-top:var(--s6)}
+.row.tipitem{align-items:flex-start;padding:var(--s3) 0}
+.row.tipitem .lbl{gap:var(--s1)}
+.row.tipitem h3{font-size:var(--t-head);text-wrap:pretty;letter-spacing:0;text-transform:none;color:var(--ink)}
+.row.tipitem p{margin:0;font-size:var(--t-sub);line-height:1.5;color:var(--ink2)}
+.row.tipitem .tiplink{align-self:flex-start;padding-left:0;text-align:left;font-size:var(--t-sub)}

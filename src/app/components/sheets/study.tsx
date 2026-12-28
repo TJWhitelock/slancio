@@ -2,7 +2,7 @@
 // "Log time" (study already done, with when it started) and the study timer's "···". Every plan change applies from
 // today (the owner's rule: the past never changes), with Undo.
 import { loadNotes } from '../../lib/loadnotes.ts';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { addD, DN, earlier, fmtD, hm, today } from '../../../shared/model/dates.ts';
 import {
   EXTRA_TIMES,
@@ -255,8 +255,9 @@ function TopicsField(p: { planId: string; name: string; setName: (v: string) => 
   );
 }
 
-/** Which plan and exam the old exam sheet's address means: the exam that matters today, or a new one. */
-function examNow(): { plan: string | null; id: string | null } {
+/** Which plan and exam the old exam sheet's address means (and Study tips' "Plan with extra time"): the exam that
+ *  matters today, or a new one. */
+export function examNow(): { plan: string | null; id: string | null } {
   const next = examsAhead(today())[0];
   return next ? { plan: next.plan.id, id: next.exam.id } : { plan: null, id: null };
 }
@@ -266,7 +267,7 @@ function examNow(): { plan: string | null; id: string | null } {
  * plan when there are several. Clearing the date of an exam, or Remove, takes it away.
  */
 export function StudyExamSheet(
-  p: { plan: string | null; id: string | null; date?: true } | { legacy: true },
+  p: { plan: string | null; id: string | null; date?: true; hours?: true } | { legacy: true },
 ): ReactNode {
   const at = 'legacy' in p ? examNow() : p,
     plans = studyPlans(),
@@ -278,7 +279,14 @@ export function StudyExamSheet(
     // Study round two: hours needed (empty: Not sure) and "Plan with extra time" (0: none).
     pace = was ? cfg().settings.examPace?.[planId]?.[was.id] : undefined,
     [hours, setHours] = useState(pace?.h ? String(pace.h) : ''),
-    [extra, setExtra] = useState<0 | ExtraTime>(pace?.x ?? 0);
+    [extra, setExtra] = useState<0 | ExtraTime>(pace?.x ?? 0),
+    focusHours = 'hours' in p && !!p.hours;
+  // Study tips' "Plan with extra time": Hours needed takes the focus once the sheet has taken it (a frame later).
+  useEffect(() => {
+    if (!focusHours) return undefined;
+    const t = requestAnimationFrame(() => document.getElementById('exam-hours')?.focus());
+    return () => cancelAnimationFrame(t);
+  }, [focusHours]);
   if (!plans.length)
     return (
       <SheetPage title="Exam" done>
@@ -330,6 +338,7 @@ export function StudyExamSheet(
       {full ? <small>Up to {MAX_EXAMS} exams a plan.</small> : null}
       {name.trim() ? null : <small>Left without a name, it goes by the plan’s.</small>}
       <Input
+        id="exam-hours"
         label="Hours needed"
         type="number"
         mode="numeric"
