@@ -4,7 +4,7 @@
 // what is missing; each area is saved on Next through the change Settings makes, and the flow carries on at the first
 // area still to set up, so closing the app part-way resumes there. Only new plans go through it (areas still to set
 // up, marked by the first run): an import, a plan already in use, or an area switched on later never does.
-import { goalAct } from '../../shared/model/goalplan.ts';
+import { GOAL_WORDS, goalAct } from '../../shared/model/goalplan.ts';
 import { kcalCheck, kcalCheckText, kcalStopText } from './kcalfloor.ts';
 import { kcalRuleNow, noLossFor, noLossNow } from './noloss.ts';
 import { moderateOn } from './foodprefs.ts';
@@ -389,6 +389,9 @@ export function exerciseLine(t = todayNow()): string {
       : cardio.perWeek;
     cl = `Cardio: ${cardio.own ? 'your own week, ' : ''}${n} ${n === 1 ? 'session' : 'sessions'}${cardio.own ? '' : ' a week'}`;
     if (cardio.runStart && cardio.runStart > t) cl += `, runs from ${fmtD(cardio.runStart)}`;
+    // Train for something, chosen from Your first week (Tom's review, 28 Dec): what for, and when.
+    if (cardio.goal)
+      cl += ` · Training for ${GOAL_WORDS[cardio.goal.dist]}${cardio.goal.date ? `, ${fmtD(cardio.goal.date)}` : ''}`;
   }
   return [gym, cl].filter(Boolean).join(' · ') || 'Nothing planned';
 }
@@ -428,9 +431,9 @@ export function startBothNow(): void {
   bothNow = true;
   emit();
 }
-/** "Training for an event?": Today, then Train for something. */
+/** "Training for an event?" (Tom's review, 28 Dec): Train for something over Your first week. Set-up isn't finished by
+ *  it: Cancel comes back to the last look, and a goal saved shows in its Workouts row. Start finishes set-up. */
 export function trainForEvent(): void {
-  finishFlow();
   openSheet({ k: 'goal' });
 }
 export function _resetFlowForTest(): void {

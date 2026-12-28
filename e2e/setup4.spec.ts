@@ -122,12 +122,15 @@ test('C15: the last look: the cardio in the summary, new to both with two equal 
   await later.click();
   await expect(both).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Change workouts/ })).toContainText(', runs from ');
-  // One link: Train for something, opened once on Today.
+  // One link: Train for something, over Your first week (Tom's review, 28 Dec): set-up isn't finished by it, and
+  // Cancel comes back to the last look. Set-up finishes only with Start.
   await page.getByRole('button', { name: 'Training for an event?' }).click();
   await expect(page.locator('#sheet')).toBeVisible();
-  await expect(page.locator('#fl-h')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(page.locator('#sheet')).toHaveCount(0);
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.locator('#fl-h')).toHaveCount(0);
   // Review of C12–C16: the cardio plan says when runs start (in 14 days), and Start now undoes it.
   await toTab(page, 'Exercise');
   await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
