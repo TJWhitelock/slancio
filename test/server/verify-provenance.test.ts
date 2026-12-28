@@ -79,7 +79,7 @@ function run(extra: Record<string, string> = {}) {
       .join(''),
   );
   const r = spawnSync('bash', [SCRIPT], { cwd: dir, env: { ...env, ...extra }, encoding: 'utf8' });
-  return { code: r.status, out: `${r.stdout}${r.stderr}` };
+  return { code: r.status, out: `${r.stdout}${r.stderr}`, stdout: r.stdout };
 }
 const logged = (name: string) => (existsSync(join(log, name)) ? read(join(log, name)) : '');
 
@@ -176,6 +176,37 @@ beforeEach(() => {
   };
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+describe('verify-provenance: says which copy ran (security E-12)', () => {
+  // Octopus runs a copy pasted in by hand. Its first line is its own sha256, so every deploy log shows which version
+  // ran, to compare with this file's.
+  const first = (out: string) => out.split('\n')[0];
+  it('prints its own sha256 first, on a deploy that runs', () => {
+    const { code, out, stdout } = run();
+    expect(code, out).toBe(0);
+    expect(first(stdout)).toMatch(/^verify-provenance sha256 [0-9a-f]{64}$/);
+    expect(first(stdout)).toBe(`verify-provenance sha256 ${sha256(SCRIPT)}`);
+  });
+  it('and on one it refuses', () => {
+    const { code, stdout } = run({ FAKE_API_STATUS: '404' });
+    expect(code).toBe(1);
+    expect(first(stdout)).toBe(`verify-provenance sha256 ${sha256(SCRIPT)}`);
+  });
+  it('the same when the script is sourced rather than run', () => {
+    writeFileSync(
+      join(dir, 'vars.tsv'),
+      Object.entries(vars)
+        .map(([k, v]) => `${k}\t${v}\n`)
+        .join(''),
+    );
+    // A wrapper file that sources the script, so no shell command is built from a path (CodeQL).
+    const sourceWrapper = join(dir, 'source-wrapper.sh');
+    writeFileSync(sourceWrapper, 'source "$1"\n');
+    const r = spawnSync('bash', [sourceWrapper, SCRIPT], { cwd: dir, env, encoding: 'utf8' });
+    expect(r.status, `${r.stdout}${r.stderr}`).toBe(0);
+    expect(first(r.stdout)).toBe(`verify-provenance sha256 ${sha256(SCRIPT)}`);
+  });
+});
 
 describe('verify-provenance: a package built and attested on main', () => {
   it('looks up exactly this package, verifies it with the release rules, then runs its deploy script', () => {

@@ -637,6 +637,31 @@ export function cleanCfg(raw: unknown): Cfg {
   return out;
 }
 
+/** Security A-9 (28 Dec): a cleaned plan holds a part kept exactly as sent because its version isn't 1 (a newer
+ *  app's). Read from the cleaned plan, so it follows each part's own rule above. The app and the Worker ship
+ *  together, so the server is never older than the app: the Worker refuses such a save (api.ts). The phone keeps
+ *  its own rule. Also the dated history's copies of the work hours and of the whole exercise plan. */
+export function unknownVersion(clean: unknown): boolean {
+  const o = asObject(clean),
+    s = asObject(o.settings),
+    h = asObject(o.history);
+  const parts: unknown[] = [
+    o.exercise,
+    o.goals,
+    o.coach,
+    o.physio,
+    o.history,
+    asObject(s.mealPrefs).ideas,
+    s.work,
+    s.mealTimes,
+  ];
+  for (const c of Array.isArray(h.changes) ? h.changes : []) {
+    const b = asObject(asObject(c).before);
+    parts.push(asObject(b.settings).work, asObject(b.exercise).whole);
+  }
+  return parts.some((p) => !!p && typeof p === 'object' && !Array.isArray(p) && (p as { v?: unknown }).v !== 1);
+}
+
 export function cleanBody(raw: unknown): Body {
   const b = asObject(raw),
     n = (v: unknown, hi = 100000) => cleanNum(v, 0, hi);

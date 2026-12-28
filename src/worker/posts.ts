@@ -242,7 +242,8 @@ export async function readPost(db: Db, viewer: string, pid: string, now = Date.n
       name: c.name,
       ...pic(c.pic),
       text: c.text,
-      created: c.created,
+      // To the minute, as the bell's (security D-09): when someone commented, never exactly when they were active.
+      created: Math.floor(c.created / 60_000) * 60_000,
       mine: c.author === viewer,
       canDelete: c.author === viewer || r.owner === viewer,
     })),

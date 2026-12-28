@@ -804,8 +804,14 @@ export async function runReminders(
         }
       });
   }
-  // A few at a time, so a slow push service can't hold everything up.
-  for (let i = 0; i < jobs.length; i += 6) await Promise.all(jobs.slice(i, i + 6).map((j) => j()));
+  // A few at a time, so a slow push service can't hold everything up. Each phone's part on its own (security A-10): a
+  // failure (a database error) is counted and logged by its type only, and the run goes on to the rest.
+  const alone = (j: () => Promise<void>) =>
+    j().catch((e: unknown) => {
+      n.failed++;
+      console.log(JSON.stringify({ at: 'slancio', job: 'reminder', error: e instanceof Error ? e.name : 'unknown' }));
+    });
+  for (let i = 0; i < jobs.length; i += 6) await Promise.all(jobs.slice(i, i + 6).map(alone));
   // Counts and push service status codes only: nothing about anyone.
   if (jobs.length) console.log(JSON.stringify({ at: 'slancio', job: 'reminders', ...n, codes }));
   return n;

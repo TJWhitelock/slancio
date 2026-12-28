@@ -512,7 +512,7 @@ describe('the privacy page', () => {
     for (const bit of [
       'The people you approve as followers also see what you switch on in What I share, and nothing else',
       'a card for the week that your phone makes from your data and sends to the database',
-      'The database keeps that card and your switches.',
+      'The database keeps your switches, and that card until its week is over.',
       'Nothing is shared until you switch it on and save, and your weight, measurements and meals are never shared.',
       'Deleting erases it at once, with your week’s card, your username, name, follows and blocks and what you share.',
     ])

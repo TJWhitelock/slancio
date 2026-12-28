@@ -52,6 +52,9 @@ export const typedHandle = (v: string): string =>
  *  the tag characters), the grapheme joiner, and the extra variation selectors (which can carry hidden bytes). The
  *  usual variation selectors stay: emoji need them. */
 const INVISIBLE = /\p{Cf}|\u034f|[\u{e0100}-\u{e01ef}]/gu;
+/** C0 and C1 control characters and DEL. */
+// biome-ignore lint/suspicious/noControlCharactersInRegex: matching them is the point
+const CONTROLS = /[\u0000-\u001f\u007f-\u009f]/g;
 /** Whether a text holds an @ however it is written: the fullwidth ＠ and small ﹫ read as @ once normalised (NFKC). */
 const hasAt = (s: string): boolean => s.normalize('NFKC').includes('@');
 /** Fillers that look blank (Hangul fillers, the Braille blank): like spaces, a name of only these is no name. */
@@ -353,6 +356,8 @@ export function checkComment(v: unknown): { text: string } | 'empty' | 'long' | 
   if (v.length > COMMENT_MAX * 4) return 'long';
   const t = v
     .replace(INVISIBLE, '')
+    // Control characters (security A-11): a space, folded below with the white space.
+    .replace(CONTROLS, ' ')
     .replace(/[\s\u2028\u2029]+/gu, ' ')
     .trim();
   if (!t || t.replace(BLANK, '') === '') return 'empty';

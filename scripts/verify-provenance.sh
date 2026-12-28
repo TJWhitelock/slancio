@@ -22,6 +22,10 @@
 # get_octopusvariable is provided by Octopus. The package's own script reads its settings itself, as before.
 set -euo pipefail
 
+# Which copy ran (security E-12): Octopus runs a copy pasted in by hand, so the first line of every run is that copy's
+# own sha256. Compare it with `sha256sum scripts/verify-provenance.sh` in the repo after any change to either.
+echo "verify-provenance sha256 $(sha256sum "${BASH_SOURCE[0]}" | cut -d' ' -f1)"
+
 repo=TJWhitelock/slancio
 repo_id=1484826036
 owner_id=86082672

@@ -188,6 +188,29 @@ async function drop(sub: PushSubscription): Promise<void> {
   await sub.unsubscribe();
 }
 
+/** Sign-out or Delete all my data has begun (review, 28 Dec): from then on nothing on this page subscribes this phone or
+ *  registers it with the site again, whatever was already under way when it began. Never cleared: the page leaves for
+ *  the sign-out page, or reloads. Without it, the refresh 5 seconds after opening (or one from Settings) could land
+ *  while either waited, after the browser had unsubscribed, and subscribe and register the phone again. */
+let leaving = false;
+/** Sets `leaving` and cancels the refresh waiting to start: first, before anything waits. */
+function stopForGood(): void {
+  leaving = true;
+  clearTimeout(refreshT);
+}
+/** The refresh waiting to run after the app opened (refreshLater). */
+let refreshT: ReturnType<typeof setTimeout> | undefined;
+/** Subscribes this phone, unless sign-out has begun, before or while the browser subscribes it. */
+async function subscribeHere(r: ServiceWorkerRegistration, k: string): Promise<PushSubscription> {
+  if (leaving) throw new Error('signing out');
+  const sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64u(k) });
+  if (leaving) {
+    await sub.unsubscribe().catch(() => false);
+    throw new Error('signing out');
+  }
+  return sub;
+}
+
 /** Found once, so a tap can go straight to the permission prompt without waiting on the network first. */
 let key: string | null | undefined, reg: ServiceWorkerRegistration | null | undefined;
 /** The phone's push registration. Gives up after a few seconds if the offline helper isn't running. */
@@ -264,6 +287,7 @@ export const scheduleNeeded = (want: Reminders): boolean =>
   !!(want.work || want.evening || want.study !== null || Object.keys(want.habits).length || endOfDayOnly());
 /** Sends this phone's subscription and times to the server, and remembers what was sent. */
 async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
+  if (leaving) return false;
   const keys = sub.toJSON().keys ?? {},
     zone = tz(),
     sent = mealsToSend(want.meals),
@@ -311,6 +335,7 @@ async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
 /** Switches reminders on, off, or changes their times. All off forgets this phone. Call it straight from a tap: the
  *  permission prompt comes first, because browsers only allow it during the tap. */
 export async function saveReminders(want: Reminders): Promise<SaveResult> {
+  if (leaving) return { k: 'not-saved' };
   const on = anyOn(want);
   if (on && Notification.permission !== 'granted') {
     const p = await Notification.requestPermission();
@@ -337,7 +362,7 @@ export async function saveReminders(want: Reminders): Promise<SaveResult> {
       await drop(sub);
       sub = null;
     }
-    sub ??= await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64u(k) });
+    sub ??= await subscribeHere(r, k);
     return (await send(sub, want)) ? { k: 'ready', ...want } : { k: 'not-saved' };
   } catch {
     return { k: 'not-saved' };
@@ -415,6 +440,7 @@ export function watchReminders(f: () => void): () => void {
 /** When the app opens: if this phone had reminders on, send them again when the browser has renewed its subscription
  *  or the phone is in a different time zone, so they keep coming. Quiet: it never asks for anything. */
 export async function refreshReminders(): Promise<void> {
+  if (leaving) return;
   // The schedule goes from every signed-in copy, reminders on here or not (F3).
   if (account) watchSchedule();
   const was = readJson(SAVED);
@@ -440,7 +466,7 @@ export async function refreshReminders(): Promise<void> {
       await drop(sub);
       sub = null;
     }
-    sub ??= await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64u(k) });
+    sub ??= await subscribeHere(r, k);
     const stale = typeof was.at !== 'number' || Date.now() - was.at > DAY_MS,
       // The meals eaten changed since (eating times, 22 Dec): a snack's reminder stops, or comes back.
       meals = JSON.stringify(mealsToSend(want.meals)) !== JSON.stringify(mealTimes(was.sent ?? was.meals));
@@ -451,10 +477,18 @@ export async function refreshReminders(): Promise<void> {
   }
 }
 
+/** refreshReminders once the app has settled after opening (main.tsx); sign-out cancels it. */
+export function refreshLater(ms: number): void {
+  clearTimeout(refreshT);
+  refreshT = setTimeout(() => void refreshReminders(), ms);
+}
+
 /** On signing out: stop this phone's reminders, so the next person to use it doesn't get them. The browser stops them
  *  first, so none can arrive even if the site is slow or can't be told; then the site forgets this phone (kept alive
  *  through leaving for the sign-out page). Notifications still showing are closed. */
 export async function forgetThisPhone(): Promise<void> {
+  // First, before anything waits: nothing subscribes or registers this phone again from here on.
+  stopForGood();
   try {
     if (support() !== 'ok') return;
     const r = await registration(),
@@ -474,6 +508,12 @@ export async function forgetThisPhone(): Promise<void> {
   }
 }
 
+/** After Delete all my data, before the reload: stop this phone's reminders in the browser, and stop anything on this
+ *  page from subscribing or registering it again (the site has already forgotten it, with the rest of the data). */
+export async function unsubscribeForGood(): Promise<void> {
+  stopForGood();
+  await unsubscribeOnly();
+}
 /** When someone else turns out to be signed in on this phone: stop the previous person's reminders here. The server
  *  can't be told (that person is no longer signed in), so it forgets them when the push service says they're gone. */
 export async function unsubscribeOnly(): Promise<void> {

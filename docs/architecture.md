@@ -83,5 +83,7 @@ from inside the package on a fresh worker, with package install scripts turned o
 `scripts/verify-provenance.sh`, which Octopus holds itself (a package can't vouch for itself): it looks up the
 package's attestation on GitHub, verifies it with a pinned GitHub CLI against the same rules (this repo,
 `release.yml`, `main`, a GitHub-hosted machine, and the repo's and owner's numeric ids), and only then unpacks that
-checked copy and runs the script inside. A package anything else put in Octopus's feed never runs. Database ids are filled into a
+checked copy and runs the script inside. A package anything else put in Octopus's feed never runs. The first line
+it prints in every deploy log is the sha256 of the copy Octopus holds: before promoting, compare it with
+`sha256sum scripts/verify-provenance.sh` on `main`, so a hand-pasted or edited copy shows. Database ids are filled into a
 git-ignored copy of `wrangler.jsonc` at deploy time (`scripts/deploy-config.ts`).
