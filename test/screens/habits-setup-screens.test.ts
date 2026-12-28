@@ -147,6 +147,11 @@ const made = (s: string): string => {
 const pressed = (h: string): number => (h.match(/aria-pressed="true"|aria-checked="true"/g) ?? []).length;
 
 describe('the habit sheet', () => {
+  it('nothing assumed (Tom’s review, 28 Dec): one of your own opens with no way to log it chosen, and asks for one', () => {
+    docs();
+    expect(pressed(sheet(null, { label: '', own: true }))).toBe(0);
+    expect(pressed(sheet(null))).toBe(0);
+  });
   it('Steps: the goal a day empty, its one helper line, the i button; nothing selected anywhere', () => {
     const h = sheet(made('steps')),
       t = text(h);
@@ -226,7 +231,8 @@ describe('the habit sheet', () => {
     expect(t).toContain('Name');
     expect(t).toContain('How you log it');
     expect(t).not.toMatch(/Done or not|like 8 glasses|20 minutes of reading|two months|Start from|Body/);
-    expect(t).toContain('How long (optional) Not set');
+    // No way to log it chosen yet, so no length is asked (it comes with Tick).
+    expect(t).not.toContain('How long');
     expect(h).not.toMatch(/value="\d+"/);
   });
   it('no number is filled in for any start, and nothing says "safe"', () => {

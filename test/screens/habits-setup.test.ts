@@ -404,6 +404,10 @@ describe('the Note is never rewritten', () => {
     fresh: null,
   };
   const old = (sub: string): Habit => ({ k: 'h', label: 'Steps', sub, start: 'steps' });
+  it('one of your own with no way to log it chosen is asked for one (nothing assumed, 28 Dec)', () => {
+    expect(formOf({ ...ANS, start: '', label: 'Journal', t: null }, undefined)).toBe('Choose how you log it');
+    expect(formOf({ ...ANS, start: '', label: 'Journal', t: 'tick' }, undefined)).toMatchObject({ t: 'tick' });
+  });
   it('a note written before stays exactly as typed when the moment is not answered', () => {
     for (const sub of ['Check your phone at the end of the day', 'Before bed', '10 min', 'At lunch', 'After lunch'])
       expect(formOf(ANS, old(sub))).toMatchObject({ sub });

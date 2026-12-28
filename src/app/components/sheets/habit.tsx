@@ -99,7 +99,9 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
     w = h ? h.when : fill?.when,
     [start, setStart] = useState<HabitStart | '' | null>(h ? (h.start ?? '') : fill ? '' : null),
     [label, setLabel] = useState(h?.label ?? fill?.label ?? ''),
-    [t, setT] = useState<HabitType>(h?.t ?? 'tick'),
+    // Nothing assumed (Tom's review, 28 Dec): one of your own opens with no way to log it chosen; a saved one is a tick
+    // unless counted or timed.
+    [t, setT] = useState<HabitType | null>(h ? (h.t ?? 'tick') : null),
     [goal, setGoal] = useState(h?.goal != null ? String(h.goal) : ''),
     [size, setSize] = useState<number | null>(h?.size ?? null),
     [where, setWhere] = useState<Habit['where'] | null>(h?.where ?? null),
@@ -211,9 +213,9 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
               start={0}
               onChange={(m) => setGoal(String(m))}
             />
-          ) : (
+          ) : t === 'count' ? (
             <Input type="number" label="Goal a day" value={goal} onChange={setGoal} mode="numeric" />
-          )}
+          ) : null}
         </>
       ) : info0?.kind === 'goal' ? (
         <>

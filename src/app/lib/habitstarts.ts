@@ -107,7 +107,8 @@ export type WhenKind = 'day' | 'days' | 'times';
 export interface SheetAnswers {
   start: HabitStart | '';
   label: string;
-  t: HabitType;
+  /** How one of your own is logged; null until chosen (nothing assumed). */
+  t: HabitType | null;
   goal: string;
   size: number | null;
   where: Habit['where'] | null;
@@ -125,6 +126,7 @@ export interface SheetAnswers {
  *  The Note changes only when the moment was answered here: a note of the person's own stays exactly as typed. */
 export function formOf(a: SheetAnswers, h: Habit | undefined): HabitForm | string {
   if (a.kind === 'times' && !a.times) return 'Choose how many times a week';
+  if (a.start === '' && !a.t) return 'Choose how you log it';
   const when: HabitWhen | undefined =
     a.kind === null
       ? { open: true }
@@ -140,7 +142,7 @@ export function formOf(a: SheetAnswers, h: Habit | undefined): HabitForm | strin
   const info = a.start ? START[a.start] : null,
     own = a.start === '',
     kind = info?.kind,
-    tt: HabitType = own ? a.t : kind === 'goal' && a.goal.trim() !== '' ? 'count' : 'tick',
+    tt: HabitType = own ? (a.t ?? 'tick') : kind === 'goal' && a.goal.trim() !== '' ? 'count' : 'tick',
     routine = h?.routine ?? info?.routine;
   return {
     label: own ? a.label : kind === 'upby' ? upByName(a.at) : (info?.l ?? a.label),

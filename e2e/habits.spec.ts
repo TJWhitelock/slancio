@@ -204,6 +204,7 @@ test('the 50th habit added: the line in place of + Add a habit says so, and has 
   const sheet = page.locator('#sheet');
   await sheet.getByRole('button', { name: 'Your own', exact: true }).click();
   await sheet.getByLabel('Name').fill('The fiftieth');
+  await sheet.getByRole('radio', { name: 'Tick', exact: true }).click();
   await sheet.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole('button', { name: '+ Add a habit' })).toHaveCount(0);
