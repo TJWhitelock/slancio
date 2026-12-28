@@ -8,6 +8,7 @@ import { planSchedule } from './remind.ts';
 import { cfg } from './docs.ts';
 import { eatsOf, slotName, slotsFor } from '../../shared/model/defaults.ts';
 import { endOfDayOnly } from './areas.ts';
+import { MAX_HABITS } from '../../shared/limits.ts';
 
 /** The meals a reminder can be for, in the order of the day (eating times, 22 Dec: the morning and evening snacks). */
 export type MealSlot = 'breakfast' | 'amsnack' | 'lunch' | 'snack' | 'dinner' | 'evesnack';
@@ -77,11 +78,11 @@ export function mealsToSend(
 ): Partial<Record<MealSlot, string>> {
   return Object.fromEntries(Object.entries(meals).filter(([k]) => eaten.includes(k as MealSlot)));
 }
-/** Habit reminder times as stored or sent back: at most 12, each a habit key and "HH:MM". */
+/** Habit reminder times as stored or sent back: up to the habits' ceiling, each a habit key and "HH:MM". */
 export function habitTimes(v: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
-  for (const [k, at] of Object.entries(v as Record<string, unknown>).slice(0, 12))
+  for (const [k, at] of Object.entries(v as Record<string, unknown>).slice(0, MAX_HABITS))
     if (/^[A-Za-z0-9_-]{1,40}$/.test(k) && typeof at === 'string' && TIME.test(at)) out[k] = at;
   return out;
 }

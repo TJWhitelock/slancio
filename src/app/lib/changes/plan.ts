@@ -512,7 +512,6 @@ export function removeSubject(n: string): void {
 }
 
 /* ----- habits ----- */
-export const MAX_HABITS = 12;
 export interface HabitForm {
   label: string;
   sub: string;
@@ -572,10 +571,9 @@ function details(h: Habit | undefined): Partial<Habit> {
     ...(noCue ? { noCue } : {}),
   };
 }
-/** Adds a habit (up to 12), switched on for Today. */
+/** Adds a habit, switched on for Today. */
 export function addHabit(f: HabitForm): Outcome {
   const c = cfg();
-  if (c.habits.length >= MAX_HABITS) return refuse(`You can have up to ${MAX_HABITS} habits`);
   const h = habitFrom(f);
   if (typeof h === 'string') return refuse(h);
   const taken = new Set(c.habits.map((x) => x.k));

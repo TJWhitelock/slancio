@@ -4,6 +4,7 @@
 // - Signing (VAPID, RFC 8292) and encrypting (aes128gcm, RFC 8291) a push. The message itself only says which
 //   reminder it is, so nothing from anyone's data goes through Apple's, Google's or anyone else's push servers.
 import type { Db } from './api.ts';
+import { MAX_HABITS } from '../shared/limits.ts';
 
 /** The reminders tables (schema.sql has the same statements, with a note on each column). */
 const PUSH_TABLES: readonly string[] = [
@@ -98,15 +99,16 @@ export function cleanMeals(v: unknown): Partial<Record<MealSlot, string>> | null
 /** Habit reminders (owner, 18 Dec): per habit on each phone, "if not done by" a time. The phone's times are habit key
  *  → "HH:MM" (habit keys are the plan's random ids, never names); the schedule says, per day, which habits are still
  *  owed and unticked ('h' "YYYY-MM-DD|key,key"). The push says only "Habits". */
-export const MAX_HABIT_TIMES = 12;
 const HABIT_KEY = /^[A-Za-z0-9_-]{1,40}$/;
-export const AT_HABITS =
-  /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\|[A-Za-z0-9_-]{1,40}(,[A-Za-z0-9_-]{1,40}){0,11}$/;
-/** A phone's habit reminder times, as sent: at most 12, each a key and "HH:MM". Null if anything is off or missing. */
+export const AT_HABITS = new RegExp(
+  `^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])\\|[A-Za-z0-9_-]{1,40}(,[A-Za-z0-9_-]{1,40}){0,${MAX_HABITS - 1}}$`,
+);
+/** A phone's habit reminder times, as sent: up to the habits' ceiling, each a key and "HH:MM". Null if anything is off
+ *  or missing. */
 export function cleanHabitTimes(v: unknown): Record<string, string> | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const e = Object.entries(v);
-  if (e.length > MAX_HABIT_TIMES) return null;
+  if (e.length > MAX_HABITS) return null;
   const out: Record<string, string> = {};
   for (const [k, at] of e) {
     if (!HABIT_KEY.test(k) || typeof at !== 'string' || !TIME.test(at)) return null;

@@ -9,7 +9,7 @@
 // work (16 Dec): minutes of warning before a workout (15, 30 or 60); null off.
 // paused (phase 2, 16 Dec): true sends this phone nothing at all, the test included, until false.
 // study (phase 3.2): 0 reminds at a study block's start, 10 also 10 minutes before; null off.
-// habits (18 Dec): habit key → "HH:MM", "if not done by" (at most 12); {} for none.
+// habits (18 Dec): habit key → "HH:MM", "if not done by" (up to the habits' ceiling, MAX_HABITS); {} for none.
 // weigh (phase 3.3): true makes the morning reminder say "Weigh-in today." on a weigh-in day.
 //   PUT    /api/push/schedule { stamp, items: [[at, k], …], endOnly? }   the person's plan schedule, replaced whole
 // endOnly (Just the days, 26 Dec): true sends only "Anything left to tick", on any day, whatever days the schedule
@@ -50,10 +50,12 @@ import {
 
 /** How many phones one person can have reminders on. */
 export const MAX_PHONES = 10;
-const MAX_BODY = 2048;
+/** A phone's save: room for every habit's reminder time, up to the habits' ceiling with the longest keys. */
+const MAX_BODY = 8192;
 /** The plan schedule: 14 days of workouts and days with something left. */
 export const MAX_SCHEDULE = 200;
-const MAX_SCHEDULE_BODY = 8192;
+/** Room for 14 days' habits still owed, up to the habits' ceiling with the longest keys, beside the rest. */
+const MAX_SCHEDULE_BODY = 65_536;
 /** How far ahead of the server's clock a phone's stamp may be. */
 const STAMP_AHEAD_MS = 10 * 60_000;
 

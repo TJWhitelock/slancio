@@ -241,6 +241,17 @@ describe('Settings › Habits', () => {
     expect(h).not.toContain('set-steps');
     expect(t).not.toMatch(/Steps,? Off/);
   });
+  it('no limit (owner, 28 Dec): + Add a habit with 12 habits, and with 30', () => {
+    for (const n of [12, 30]) {
+      docs({}, (c) => {
+        c.settings.start = addD(MON, -14);
+        c.habits = Array.from({ length: n }, (_, i) => ({ k: `h${i}`, label: `Habit ${i + 1}`, sub: '' }));
+      });
+      const t = text(renderToStaticMarkup(el('views/settings/look.tsx', 'Look', {})));
+      expect(t, String(n)).toContain('+ Add a habit');
+      expect(t, String(n)).not.toMatch(/the most you can have/);
+    }
+  });
 });
 
 describe('Today', () => {

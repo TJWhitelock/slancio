@@ -38,6 +38,7 @@ import {
 } from './validate.ts';
 import { cleanStoredPlans, cleanStudyMonth } from './studyplans.ts';
 import { cleanWork } from './work.ts';
+import { MAX_HABITS } from '../limits.ts';
 import { type Block, type Cfg, type Habit, NUM_SETTINGS, type Settings } from './types.ts';
 
 /** The settings the counts read, and so are dated: the number targets, the weigh-in days, the areas tracked, the
@@ -627,13 +628,13 @@ function cleanLedger(raw: unknown): Ledger | undefined {
         out[d] = r as number[];
     return out;
   };
-  // The habit names' runs: each a day's habits by key (as cleanHabits keeps keys and names, at most 12).
+  // The habit names' runs: each a day's habits by key (as cleanHabits keeps keys and names, up to its ceiling).
   const names: Record<string, Record<string, string>> = {};
   if (o.names && typeof o.names === 'object' && !Array.isArray(o.names))
     for (const [d, r] of Object.entries(o.names as Record<string, unknown>).slice(0, 8000)) {
       if (!cleanDate(d) || d < from || d >= until || !r || typeof r !== 'object' || Array.isArray(r)) continue;
       const run: Record<string, string> = {};
-      for (const [k, label] of Object.entries(r as Record<string, unknown>).slice(0, 12)) {
+      for (const [k, label] of Object.entries(r as Record<string, unknown>).slice(0, MAX_HABITS)) {
         const l = cleanText(label, 60);
         if (cleanId(k) === k && l) run[k] = l;
       }

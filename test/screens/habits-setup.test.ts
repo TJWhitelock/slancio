@@ -313,11 +313,14 @@ describe('the set-up flow’s habits pages', () => {
     expect(F.savePicks(new Set(['read']), new Set())).toBeNull();
     expect(cfg().habits.map((h) => h.label)).toEqual(['Read']);
   });
-  it('more than the plan can hold is refused before anything is saved', async () => {
+  it('no limit (owner, 28 Dec): every start picked, with own habits too, is saved', async () => {
     await first({ ...NONE, habits: true });
-    const all = new Set(GROUPS.flatMap((g) => g.starts));
-    expect(F.savePicks(all, new Set())).toBe('You can have up to 12 habits');
-    expect(cfg().habits).toEqual([]);
+    for (let i = 0; i < 6; i++) A.saveHabit(null, { label: `Own ${i + 1}`, sub: '', t: 'tick', goal: null });
+    const all = new Set(GROUPS.flatMap((g) => g.starts)),
+      own = new Set(cfg().habits.map((h) => h.k));
+    expect(all.size + own.size).toBeGreaterThan(12);
+    expect(F.savePicks(all, own)).toBeNull();
+    expect(cfg().habits).toHaveLength(all.size + own.size);
   });
   it('finishing: no habits pages again, even after a reload', async () => {
     await first({ ...NONE, habits: true });

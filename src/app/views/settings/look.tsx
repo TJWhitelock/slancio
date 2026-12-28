@@ -11,7 +11,6 @@ import * as A from '../../lib/actions.ts';
 import { TickRow } from '../../components/ui.tsx';
 import { FourthNote, HabitRows } from '../../components/HabitRows.tsx';
 import { habitRecent, recentText } from '../../lib/habits.ts';
-import { MAX_HABITS } from '../../lib/changes/plan.ts';
 import { openSheet } from '../../lib/ui.ts';
 import { planOn } from '../../lib/dated.ts';
 import { today } from '../../../shared/model/dates.ts';
@@ -58,23 +57,19 @@ export function Look(): ReactNode {
                 onLater={() => setAsk(false)}
               />
             ) : null}
-            {c.habits.length < MAX_HABITS ? (
-              <div className="list group">
-                <button
-                  type="button"
-                  className="row rowb add"
-                  aria-haspopup="dialog"
-                  data-opener="habit-add"
-                  onClick={() => (addAsksFirst() ? setAsk(true) : openSheet({ k: 'habit', id: null }))}
-                >
-                  <span className="lbl">
-                    <span className="what">+ Add a habit</span>
-                  </span>
-                </button>
-              </div>
-            ) : (
-              <small>You have {MAX_HABITS} habits, the most you can have.</small>
-            )}
+            <div className="list group">
+              <button
+                type="button"
+                className="row rowb add"
+                aria-haspopup="dialog"
+                data-opener="habit-add"
+                onClick={() => (addAsksFirst() ? setAsk(true) : openSheet({ k: 'habit', id: null }))}
+              >
+                <span className="lbl">
+                  <span className="what">+ Add a habit</span>
+                </span>
+              </button>
+            </div>
           </>
         ) : (
           <small>Daily habits are switched off. Switch them on in What you track to add your own.</small>
