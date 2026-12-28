@@ -1,8 +1,9 @@
 // A habit's sheet (owner, 28 Dec: the corrected habits set-up, the agreed habits rules), the same from set-up's "Your
 // habits" and from Settings › Habits. Adding one picks a ready-made start from the one list, or the person's own.
-// A start asks only its own question, with nothing filled in: Steps and Water a goal a day left empty (with the one
-// helper line each), Read, Meditate and Stretch a size with none selected. Then how often (none selected), when it
-// fits (optional, kept in the Note) and whether it is new.
+// The five daily starts ask only their amount, with nothing filled in (Tom's review, 28 Dec): Steps a goal a day left
+// empty with its one helper line, Read, Meditate and Stretch a size with none selected, Water nothing (a tick, with the
+// recommended amount as a guide). No "How often", "When will you do it?" or "Is this new for you?". One of your own
+// asks its name, how you log it and how often, with nothing selected; Yoga (Settings) how often.
 // Steps has an i button for its background, opened only by choice. Nothing appears because a goal is low.
 import { type ReactNode, useState } from 'react';
 import { num } from '../../../shared/model/dates.ts';
@@ -10,21 +11,19 @@ import type { HabitStart, HabitType, HabitWhen } from '../../../shared/model/typ
 import * as A from '../../lib/actions.ts';
 import { cfg } from '../../lib/docs.ts';
 import {
-  CUES,
-  type CueKind,
-  cueKindOf,
-  cueOf,
   EVERY_DAY_LINE,
   formOf,
   START,
   STEPS_INFO,
   startsFor,
   stepsKey,
+  WATER_LINE,
+  WATER_MORE,
   type WhenKind,
 } from '../../lib/habitstarts.ts';
 import { routineOf } from '../../lib/habits.ts';
 import { fail, type HabitFill, openSheet } from '../../lib/ui.ts';
-import { DurationField, TimeField } from '../pickers.tsx';
+import { DurationField } from '../pickers.tsx';
 import { Input, RadioGrid, RowBtn } from '../ui.tsx';
 import { PickRows } from '../HabitRows.tsx';
 import { SheetPage, Step } from './frame.tsx';
@@ -47,10 +46,6 @@ const DAYS = [1, 2, 3, 4, 5, 6, 0].map((v) => ({
   aria: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][v] as string,
 }));
 const TIMES = [1, 2, 3, 4, 5, 6].map((v) => ({ v, l: String(v) }));
-const FRESH: { v: 'yes' | 'no'; l: string }[] = [
-  { v: 'yes', l: 'Yes' },
-  { v: 'no', l: 'Most days already' },
-];
 /** How often as the sheet shows it: none selected for a habit whose how often was never chosen. */
 const kindOf = (w: HabitWhen | undefined, set: boolean): WhenKind | null =>
   !set ? null : !w ? 'day' : 'open' in w ? null : 'days' in w ? 'days' : 'times';
@@ -91,7 +86,6 @@ function OneChips<T extends string | number>(p: {
  *  set-up's "+ Your own"). */
 export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }): ReactNode {
   const h = k ? cfg().habits.find((x) => x.k === k) : undefined,
-    cue = cueOf(h?.sub ?? ''),
     w = h ? h.when : fill?.when,
     [start, setStart] = useState<HabitStart | '' | null>(h ? (h.start ?? '') : fill ? '' : null),
     [label, setLabel] = useState(h?.label ?? fill?.label ?? ''),
@@ -104,38 +98,22 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
     [kind, setKind] = useState<WhenKind | null>(kindOf(w, !!h || (!!fill && !fill.own))),
     [days, setDays] = useState<number[]>(w && 'days' in w ? w.days : []),
     [times, setTimes] = useState<number | null>(w && 'times' in w ? w.times : null),
-    [cueKind, setCueKind] = useState<CueKind | null>(h ? cueKindOf(h) : null),
-    [cueTouched, setCueTouched] = useState(false),
-    [cueAfter, setCueAfter] = useState(cue.text),
-    [cueTime, setCueTime] = useState(cue.time),
-    [fresh, setFresh] = useState<'yes' | 'no' | null>(h?.fresh == null ? null : h.fresh ? 'yes' : 'no'),
     [info, setInfo] = useState(false);
   if (k && !h) return <Gone />;
   const info0 = start ? START[start] : null,
     own = start === '',
     // A start that has been picked or the person's own: the rest of the sheet shows.
-    chosen = start !== null;
+    chosen = start !== null,
+    // Done or Add waits for what the sheet asks (the approved mockup): a name, a goal, a size.
+    ready =
+      chosen &&
+      !(own && !label.trim()) &&
+      !(info0?.kind === 'goal' && !goal.trim()) &&
+      !(info0?.kind === 'size' && !size);
   const flip = (d: number): void => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort());
   const save = (): void => {
     if (start === null) return;
-    const f = formOf(
-      {
-        start,
-        label,
-        t,
-        goal,
-        size,
-        kind,
-        days,
-        times,
-        cueKind,
-        cueTouched,
-        cueAfter,
-        cueTime,
-        fresh,
-      },
-      h,
-    );
+    const f = formOf({ start, label, t, goal, size, kind, days, times }, h);
     if (typeof f === 'string') {
       fail(f);
       return;
@@ -143,11 +121,10 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
     // In set-up's habits pages, no toast (no toasts inside the flow).
     A.saveHabit(k, f, !!cfg().settings.setup?.habits);
   };
-  const cueLabel = kind === 'times' ? 'When does this usually fit? (optional)' : 'When will you do it? (optional)';
   return (
     <SheetPage
       title={h ? h.label : info0 ? info0.l : 'Add a habit'}
-      save={{ l: h ? 'Done' : 'Add', on: save, off: !chosen }}
+      save={{ l: h ? 'Done' : 'Add', on: save, off: !ready }}
       info={start === 'steps' ? { label: 'About steps', on: () => setInfo(true) } : undefined}
       size="full"
     >
@@ -215,7 +192,7 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
             value={goal}
             onChange={setGoal}
             mode="numeric"
-            placeholder={start === 'steps' ? 'Steps' : 'Glasses'}
+            placeholder={info0.l}
           />
           {info0.help ? <small>{info0.help}</small> : null}
         </>
@@ -226,8 +203,21 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
           value={size}
           onPick={setSize}
         />
+      ) : info0?.kind === 'water' ? (
+        // Water (Tom, 28 Dec): a yes-or-no tick each day, no glasses counted; the guide as a guide.
+        <>
+          <div className="list group">
+            <div className="row">
+              <span className="lbl">
+                <span className="what">A tick each day</span>
+                <small>{WATER_LINE}</small>
+              </span>
+            </div>
+          </div>
+          <small>{WATER_MORE}</small>
+        </>
       ) : null}
-      {chosen ? (
+      {chosen && !info0?.daily ? (
         <>
           <div className="q">
             <span className="ql" aria-hidden="true">
@@ -268,43 +258,6 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
               <RadioGrid label="Times a week" items={TIMES} value={times} onPick={setTimes} />
             </div>
           ) : null}
-          <OneChips
-            label={cueLabel}
-            items={CUES}
-            value={cueKind}
-            onPick={(v) => {
-              setCueKind(v);
-              setCueTouched(true);
-            }}
-          />
-          {cueKind === 'after' ? (
-            <Input
-              label="After what?"
-              value={cueAfter}
-              onChange={(v) => {
-                setCueAfter(v);
-                setCueTouched(true);
-              }}
-              max={60}
-            />
-          ) : null}
-          {cueKind === 'time' ? (
-            <TimeField
-              label="Time"
-              value={cueTime}
-              onChange={(v) => {
-                setCueTime(v);
-                setCueTouched(true);
-              }}
-              optional
-            />
-          ) : null}
-          <div className="q">
-            <span className="ql" aria-hidden="true">
-              Is this new for you?
-            </span>
-            <RadioGrid label="Is this new for you?" items={FRESH} value={fresh} onPick={setFresh} wrap />
-          </div>
         </>
       ) : null}
       {h ? (

@@ -290,15 +290,11 @@ export function cleanHabits(v: unknown): Habit[] {
       // Yoga batch A: a routine habit is a tick (batch B: Meditate's techniques too).
       if (!out.t && (h.routine === 'yoga' || h.routine === 'stretch' || h.routine === 'meditate'))
         out.routine = h.routine;
-      // Habits set-up (28 Dec): the start, a tick's size, new or not, added when.
+      // Habits set-up (28 Dec): the start and a tick's size.
       if ((HABIT_STARTS as readonly unknown[]).includes(h.start)) out.start = h.start as HabitStart;
       const size = h.size;
       if (!out.t && typeof size === 'number' && Number.isInteger(size) && size >= 1 && size <= MAX_HABIT_SIZE)
         out.size = size;
-      if (typeof h.fresh === 'boolean') out.fresh = h.fresh;
-      const added = cleanDate(h.added);
-      if (added) out.added = added;
-      if (h.noCue === true) out.noCue = true;
       return out;
     })
     .filter((h) => h.k && h.label && !RESERVED_HABIT.has(h.k))

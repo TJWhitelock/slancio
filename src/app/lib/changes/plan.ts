@@ -524,11 +524,9 @@ export interface HabitForm {
   when?: HabitWhen;
   /** Yoga batch A: made from the Yoga or Stretch start (kept while it stays a tick); batch B: the Meditate start. */
   routine?: 'yoga' | 'stretch' | 'meditate';
-  /** Habits set-up (28 Dec): the start it came from, a tick's size, and "Is this new for you?" (types.ts Habit). */
+  /** Habits set-up (28 Dec): the start it came from and a tick's size (types.ts Habit). */
   start?: HabitStart;
   size?: number | null;
-  fresh?: boolean;
-  noCue?: boolean;
 }
 /** Checks a habit's details: a name, and for a count or minutes a goal of 1 to 10,000. */
 function habitFrom(f: HabitForm): Habit | string {
@@ -545,8 +543,6 @@ function habitFrom(f: HabitForm): Habit | string {
         sub: '',
         ...(f.t === 'tick' ? { size: f.size } : {}),
         start: f.start,
-        fresh: f.fresh,
-        noCue: f.noCue,
       },
     ]),
     w = { ...(when ? { when } : {}), ...details(x) };
@@ -556,16 +552,11 @@ function habitFrom(f: HabitForm): Habit | string {
     return `Set a goal between 1 and ${MAX_HABIT_GOAL.toLocaleString('en-GB')}`;
   return { k: '', label, sub, t: f.t, goal, ...w };
 }
-/** A cleaned habit's start details only (start, size, fresh). */
+/** A cleaned habit's start details only (start, size). */
 function details(h: Habit | undefined): Partial<Habit> {
   if (!h) return {};
-  const { start, size, fresh, noCue } = h;
-  return {
-    ...(start ? { start } : {}),
-    ...(size ? { size } : {}),
-    ...(fresh !== undefined ? { fresh } : {}),
-    ...(noCue ? { noCue } : {}),
-  };
+  const { start, size } = h;
+  return { ...(start ? { start } : {}), ...(size ? { size } : {}) };
 }
 /** Adds a habit, switched on for Today (up to the ceiling). */
 export function addHabit(f: HabitForm): Outcome {
@@ -576,7 +567,7 @@ export function addHabit(f: HabitForm): Outcome {
   const taken = new Set(c.habits.map((x) => x.k));
   let k = `h-${uid()}`.slice(0, 40);
   while (taken.has(k)) k = `h-${uid()}`.slice(0, 40);
-  dated(() => c.habits.push({ ...h, k, added: today() }));
+  dated(() => c.habits.push({ ...h, k }));
   save('cfg');
   return done;
 }
@@ -587,9 +578,8 @@ export function editHabit(k: string, f: HabitForm): Outcome {
   if (i < 0) return refuse('That habit has been removed');
   const h = habitFrom(f);
   if (typeof h === 'string') return refuse(h);
-  const added = c.habits[i]?.added;
   dated(() => {
-    c.habits[i] = { ...h, k, ...(added ? { added } : {}) };
+    c.habits[i] = { ...h, k };
   });
   save('cfg');
   return done;

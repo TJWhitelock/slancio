@@ -460,8 +460,8 @@ export function _resetFlowForTest(): void {
 
 /* ---------- habits (owner, 28 Dec: the corrected habits set-up) ---------- */
 // Habits ticked on "What should Slancio plan?": after the areas, two pages. "Which habits?" picks ready-made starts (or
-// the person's own, added on the habit sheet); Next saves each pick as a plain habit with nothing filled in (how often
-// not chosen) and goes to "Your habits", where each is set up on the habit sheet, or left as it is. Next there ends
+// the person's own, added on the habit sheet); Next saves each pick as a plain daily habit with nothing filled in and
+// goes to "Your habits", where each is set up on the habit sheet, or left as it is. Next there ends
 // the habits pages (setup.habits, kept with the plan, so a reload comes back to them).
 /** Habits still to set up: ticked, still on, and its pages not finished. */
 export const habitsDue = (): boolean => !!setupOf().habits && cfg().settings.track.habits;
@@ -500,21 +500,8 @@ export const ownHabits = (): Habit[] => cfg().habits.filter((h) => !h.start || !
 /** The starts picked as "Which habits?" opens: those already saved. */
 export const pickedStarts = (): Set<HabitStart> =>
   new Set(cfg().habits.flatMap((h) => (h.start && !ownHabits().includes(h) ? [h.start] : [])));
-/** Whether a pick now makes four new ones this month (the agreed rules: one note, at the fourth): `starts` and the own
- *  habits kept (`own`, keys) after the pick, a saved one answered "Most days already" not counted. Every habit of the
- *  plan is on the page (a start or one of the person's own), so these are all the habits there would be. */
-export function fourthAt(starts: ReadonlySet<HabitStart>, own: ReadonlySet<string>, more = 0): boolean {
-  const saved = cfg().habits,
-    isNew = (h: Habit | undefined): boolean => h?.fresh !== false,
-    n =
-      [...starts].filter((s) => isNew(saved.find((h) => h.start === s && !ownHabits().includes(h)))).length +
-      saved.filter((h) => own.has(h.k) && isNew(h)).length +
-      // "+ Your own" tapped: one more, not made yet.
-      more;
-  return n === 4;
-}
-/** "Which habits?"'s Next: each start picked and not saved yet is added with nothing filled in; a start or own habit
- *  taken off is removed. Checked whole first. Then "Your habits". Nothing picked: Habits goes off. */
+/** "Which habits?"'s Next: each start picked and not saved yet is added with nothing filled in, every day (they are
+ *  daily, Tom's review, 28 Dec); a start or own habit taken off is removed. Checked whole first. Then "Your habits". Nothing picked: Habits goes off. */
 export function savePicks(starts: ReadonlySet<HabitStart>, own: ReadonlySet<string>): string | null {
   const c = cfg(),
     mine = ownHabits(),
@@ -542,7 +529,6 @@ export function savePicks(starts: ReadonlySet<HabitStart>, own: ReadonlySet<stri
         sub: '',
         t: 'tick',
         goal: null,
-        when: { open: true },
         start: s,
         ...(info.routine ? { routine: info.routine } : {}),
       });

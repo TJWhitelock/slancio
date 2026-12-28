@@ -95,12 +95,6 @@ export interface Habit {
   /** A tick's size in minutes (Read 5, 10 or 20; Meditate and Stretch 2, 5 or 10; an own tick's How long). Left out:
    *  no size. */
   size?: number;
-  /** "Is this new for you?": true Yes, false Most days already. Left out: not answered. */
-  fresh?: boolean;
-  /** The day it was added ("YYYY-MM-DD"), for the note at a fourth new habit in 28 days. */
-  added?: string;
-  /** "When will you do it?" answered "No set moment" (the Note holds no moment). */
-  noCue?: true;
 }
 /** Chosen days, times a week, or (habits set-up, 28 Dec) how often not chosen: `open`, shown every day and never
  *  counted against one. Left out (`when` absent): every day. */

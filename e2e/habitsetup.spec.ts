@@ -1,9 +1,8 @@
 // Habits as a set-up area (owner, 28 Dec: the corrected habits set-up): the fourth tick on "What should Slancio
-// plan?", "Which habits?" (one list) with nothing picked and one note at a fourth new one, "Your habits" with nothing filled in,
-// the habit sheet (an empty goal with its one line, the Steps i step, the moment kept in the Note), and Settings ›
-// Habits with "+ Add a habit". Each test signs in as its own made-up person.
+// plan?", "Which habits?" (one list) with nothing picked, "Your habits" with nothing filled in, the daily habit sheets
+// (Steps' empty goal with its one line and i step, Water's tick; no How often, "when" or "new for you", Tom's review),
+// and Settings › Habits with "+ Add a habit". Each test signs in as its own made-up person.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { iso } from '../src/shared/model/dates.ts';
 import { fixturePlan, seed, who } from './fixture.ts';
 import { aboutYou, openSettings, toTab } from './shell.ts';
 
@@ -30,7 +29,7 @@ async function small(page: Page, sel: string): Promise<string[]> {
 const sideways = (page: Page): Promise<number> =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test('first run with Habits alone: Which habits?, the fourth-new note, Your habits, the Steps sheet, then Today', async ({
+test('first run with Habits alone: Which habits?, Your habits, the Steps and Water sheets, then Today', async ({
   browser,
   baseURL,
 }) => {
@@ -48,7 +47,7 @@ test('first run with Habits alone: Which habits?, the fourth-new note, Your habi
   const list = flow.getByRole('group', { name: 'Which habits?' });
   await expect(list.getByRole('button')).toHaveText([
     'Steps A goal a day',
-    'Water A goal a day',
+    'Water 6 to 8 glasses of any drink a day',
     'Stretch 2, 5 or 10 minutes',
     'Meditate 2, 5 or 10 minutes',
     'Read 5, 10 or 20 minutes',
@@ -58,33 +57,40 @@ test('first run with Habits alone: Which habits?, the fourth-new note, Your habi
   );
   await expect(flow.getByRole('button', { pressed: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Next · 0 picked' })).toBeVisible();
-  for (const n of ['Steps', 'Stretch', 'Read']) await flow.getByRole('button', { name: n, exact: true }).click();
-  await expect(list.locator('.tick.on')).toHaveCount(3);
-  await expect(page.getByRole('button', { name: 'Next · 3 picked' })).toBeVisible();
-  // A fourth new one: one note, the pick held until answered.
-  await flow.getByRole('button', { name: 'Water', exact: true }).click();
-  await expect(page.getByText('That’s four new ones this month. Add now, or save it for later?')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Next · 3 picked' })).toBeVisible();
-  await page.getByRole('button', { name: 'Save it for later' }).click();
-  await expect(page.getByText('That’s four new ones this month.', { exact: false })).toHaveCount(0);
-  await expect(flow.getByRole('button', { name: 'Water', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  for (const n of ['Steps', 'Water', 'Stretch', 'Read'])
+    await flow.getByRole('button', { name: n, exact: true }).click();
+  await expect(list.locator('.tick.on')).toHaveCount(4);
+  // A fourth: no note (Tom's review, 28 Dec).
+  await expect(page.getByText('four new ones', { exact: false })).toHaveCount(0);
   expect(await small(page, 'section.flowstep button')).toEqual([]);
   expect(await sideways(page)).toBe(0);
-  await page.getByRole('button', { name: 'Next · 3 picked' }).click();
+  await page.getByRole('button', { name: 'Next · 4 picked' }).click();
 
-  // Your habits: nothing filled in.
+  // Your habits: nothing filled in; Water has nothing to fill in.
   await expect(q).toHaveText('Your habits');
   for (const n of ['Steps', 'Stretch', 'Read']) {
     const row = page.getByRole('button', { name: new RegExp(`^Set up ${n}`) });
     await expect(row).toContainText('Tap to set up');
   }
-  await page.getByRole('button', { name: /^Set up Steps/ }).click();
+  await expect(page.getByRole('button', { name: /^Edit Water/ })).toContainText('A tick each day');
   const sheet = page.locator('#sheet');
+  const gone = async (): Promise<void> => {
+    for (const x of ['How often', 'When will you do it?', 'Is this new for you?'])
+      await expect(sheet.getByText(x, { exact: false }), x).toHaveCount(0);
+  };
+  await page.getByRole('button', { name: /^Edit Water/ }).click();
+  await expect(sheet.getByText('6 to 8 glasses of any drink a day (recommended)')).toBeVisible();
+  await expect(sheet.getByText('Tea and coffee count too.')).toBeVisible();
+  await expect(sheet.locator('input')).toHaveCount(0);
+  await gone();
+  await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await page.getByRole('button', { name: /^Set up Steps/ }).click();
   await expect(sheet.getByLabel('Goal a day')).toHaveValue('');
   await expect(sheet.getByText('Your usual day plus 500 to 1,000 is a good start.')).toBeVisible();
-  await expect(sheet.getByRole('radiogroup', { name: 'How often' }).getByRole('radio', { checked: true })).toHaveCount(
-    0,
-  );
+  await gone();
+  // Done waits for a goal.
+  await expect(sheet.getByRole('button', { name: 'Done', exact: true })).toBeDisabled();
   // The i step, opened only by choice.
   await expect(sheet.getByText(/pedometer/)).toHaveCount(0);
   await sheet.getByRole('button', { name: 'About steps' }).click();
@@ -96,25 +102,23 @@ test('first run with Habits alone: Which habits?, the fourth-new note, Your habi
   ).toBeVisible();
   await sheet.getByRole('button', { name: 'Back to Steps' }).click();
   await sheet.getByLabel('Goal a day').fill('4500');
-  await sheet.getByRole('radio', { name: 'Every day' }).click();
-  await expect(sheet.getByText('Every day is the aim. A day or two off in a week is part of the plan.')).toBeVisible();
-  await sheet.getByRole('button', { name: 'After something I already do' }).click();
-  await sheet.getByLabel('After what?').fill('lunch');
-  await sheet.getByRole('radio', { name: 'Yes', exact: true }).click();
   await sheet.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(sheet).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Edit Steps/ })).toContainText(
-    '4,500 a day · Every day · After lunch',
-  );
+  await expect(page.getByRole('button', { name: /^Edit Steps/ })).toContainText('4,500 a day');
   expect(await small(page, 'section.flowstep button')).toEqual([]);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
 
-  // Today: the habits on its existing rows, the moment under the name.
+  // Today: the habits on its existing rows; Water a tick with the recommended amount under its name.
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   await toTab(page, 'Today');
   const habits = page.locator('ul.habits');
-  await expect(habits.locator('li.row')).toHaveCount(3);
+  await expect(habits.locator('li.row')).toHaveCount(4);
   await expect(habits.locator('li.row', { hasText: 'Read' })).toBeVisible();
+  const water = habits.locator('li.row', { hasText: 'Water' });
+  await expect(water).toContainText('6 to 8 glasses of any drink a day (recommended)');
+  await expect(water.locator('input')).toHaveCount(0);
+  await water.locator('button.rowbtn').click();
+  await expect(water.locator('button.rowbtn')).toHaveAttribute('aria-pressed', 'true');
   await expect(
     habits.getByLabel(/^Steps, how many\. Goal 4500 a day|^Steps, how many\. Goal 4,500 a day/),
   ).toBeVisible();
@@ -124,7 +128,7 @@ test('first run with Habits alone: Which habits?, the fourth-new note, Your habi
   await page.context().close();
 });
 
-test('Settings › Habits: + Add a habit from the one list, Stretch’s sizes, and the note at a fourth new one this month', async ({
+test('Settings › Habits: + Add a habit from the one list, Stretch’s sizes, no note at a fourth new one', async ({
   browser,
   baseURL,
 }) => {
@@ -132,8 +136,7 @@ test('Settings › Habits: + Add a habit from the one list, Stretch’s sizes, a
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await ctx.addCookies([{ name: 'testuser', value: who('habitsetupb@example.com'), url: baseURL }]);
   const page = await ctx.newPage();
-  const today = iso(new Date());
-  // Three new habits added today.
+  // Three habits already.
   await seed(
     page,
     fixturePlan(undefined, (c) => {
@@ -142,7 +145,6 @@ test('Settings › Habits: + Add a habit from the one list, Stretch’s sizes, a
         k: `hs${i}`,
         label,
         sub: '',
-        added: today,
         when: { open: true },
       }));
     }),
@@ -154,20 +156,15 @@ test('Settings › Habits: + Add a habit from the one list, Stretch’s sizes, a
   await expect(page.getByRole('button', { name: /^Set up Read/ })).toContainText('Tap to set up');
   // One Steps: no separate steps switch on the page.
   await expect(page.getByRole('button', { name: /^Steps,? / })).toHaveCount(0);
-  // A fourth new one this month: the note comes before the sheet, so nothing typed is lost.
+  // A fourth: the sheet straight away, no note (Tom's review, 28 Dec).
   const sheet = page.locator('#sheet');
   await page.getByRole('button', { name: '+ Add a habit' }).click();
-  await expect(page.getByText('That’s four new ones this month. Add now, or save it for later?')).toBeVisible();
-  await expect(sheet).toHaveCount(0);
-  await page.getByRole('button', { name: 'Save it for later' }).click();
-  await expect(sheet).toHaveCount(0);
-  await expect(page.getByText('That’s four new ones this month.', { exact: false })).toHaveCount(0);
-  await page.getByRole('button', { name: '+ Add a habit' }).click();
-  await page.getByRole('button', { name: 'Add now' }).click();
+  await expect(sheet.getByRole('heading', { name: 'Add a habit' })).toBeVisible();
+  await expect(page.getByText('four new ones', { exact: false })).toHaveCount(0);
   const pick = sheet.getByRole('group', { name: 'Which habit?' });
   await expect(pick.getByRole('button')).toHaveText([
     'Steps A goal a day',
-    'Water A goal a day',
+    'Water 6 to 8 glasses of any drink a day',
     'Stretch 2, 5 or 10 minutes',
     'Meditate 2, 5 or 10 minutes',
     'Read 5, 10 or 20 minutes',
@@ -178,14 +175,20 @@ test('Settings › Habits: + Add a habit from the one list, Stretch’s sizes, a
   const size = sheet.getByRole('group', { name: 'How long' });
   await expect(size.getByRole('button')).toHaveText(['2 min', '5 min', '10 min']);
   await expect(size.getByRole('button', { pressed: true })).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: 'Add', exact: true })).toBeDisabled();
+  await expect(sheet.getByText('How often', { exact: false })).toHaveCount(0);
   await size.getByRole('button', { name: '5 min' }).click();
   await sheet.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Edit Stretch/ })).toContainText('5 min');
-  // The fifth: no note.
+  // Yoga keeps How often, with none selected; no "when" or "new for you".
   await page.getByRole('button', { name: '+ Add a habit' }).click();
   await sheet.getByRole('group', { name: 'Which habit?' }).getByRole('button', { name: 'Yoga', exact: true }).click();
-  await sheet.getByRole('radio', { name: 'Most days already' }).click();
+  const often = sheet.getByRole('radiogroup', { name: 'How often' });
+  await expect(often.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(sheet.getByText('Is this new for you?')).toHaveCount(0);
+  await often.getByRole('radio', { name: 'Times a week' }).click();
+  await sheet.getByRole('radiogroup', { name: 'Times a week' }).getByRole('radio', { name: '2' }).click();
   await sheet.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Edit Yoga/ })).toBeVisible();
@@ -271,17 +274,19 @@ test('Habits as the only tick, with nothing picked: Next switches Habits off and
   await page.context().close();
 });
 
-test('physio’s Make a habit for this: the fourth-new note first, as in Settings', async ({ browser, baseURL }) => {
+test('physio’s Make a habit for this: the habit sheet straight away, no note at a fourth', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await ctx.addCookies([{ name: 'testuser', value: who('habitsetupf@example.com'), url: baseURL }]);
   const page = await ctx.newPage();
-  const today = iso(new Date());
   await seed(
     page,
     fixturePlan(undefined, (c) => {
       c.settings.track.habits = true;
-      c.habits = ['Read', 'Shower', 'Volunteer'].map((label, i) => ({ k: `hs${i}`, label, sub: '', added: today }));
+      c.habits = ['Read', 'Shower', 'Volunteer'].map((label, i) => ({ k: `hs${i}`, label, sub: '' }));
       c.physio = {
         v: 1,
         items: [{ id: 'px1', n: 'Single-leg stand', sets: 3, u: 'sec', hold: 30, often: { day: 1 } }],
@@ -294,13 +299,8 @@ test('physio’s Make a habit for this: the fourth-new note first, as in Setting
   const sheet = page.locator('#sheet');
   await page.getByRole('button', { name: /^Single-leg stand 3 × 30 s/ }).click();
   await sheet.getByRole('button', { name: 'Make a habit for this' }).click();
-  await expect(sheet.getByText('That’s four new ones this month. Add now, or save it for later?')).toBeVisible();
-  await expect(sheet.getByRole('heading', { name: 'Add a habit' })).toHaveCount(0);
-  await sheet.getByRole('button', { name: 'Save it for later' }).click();
-  await expect(sheet.getByText('That’s four new ones this month.', { exact: false })).toHaveCount(0);
-  await sheet.getByRole('button', { name: 'Make a habit for this' }).click();
-  await sheet.getByRole('button', { name: 'Add now' }).click();
   await expect(sheet.getByRole('heading', { name: 'Add a habit' })).toBeVisible();
+  await expect(sheet.getByText('four new ones', { exact: false })).toHaveCount(0);
   await expect(sheet.getByLabel('Name')).toHaveValue('Single-leg stand');
   await ctx.close();
 });

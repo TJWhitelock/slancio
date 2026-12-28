@@ -947,11 +947,12 @@ test('copy: short titles and labels, with no "(optional)" or "every" sentences',
   await page.getByRole('button', { name: 'Back to Settings' }).click();
   await page.getByRole('button', { name: /^Habits/ }).click();
   await page.getByRole('button', { name: '+ Add a habit' }).click();
-  // The habit's moment, once a start is picked (habits set-up, 28 Dec: kept in its Note), nothing selected.
+  // A start picked: its size, nothing selected, and no "When will you do it?" (Tom's review, 28 Dec).
   await sheet(page).getByRole('button', { name: 'Read', exact: true }).click();
-  const when = sheet(page).getByRole('group', { name: 'When will you do it? (optional)', exact: true });
-  await expect(when.getByRole('button')).toHaveCount(3);
-  await expect(when.getByRole('button', { pressed: true })).toHaveCount(0);
+  const size = sheet(page).getByRole('group', { name: 'How long', exact: true });
+  await expect(size.getByRole('button')).toHaveCount(3);
+  await expect(size.getByRole('button', { pressed: true })).toHaveCount(0);
+  await expect(sheet(page).getByText('When will you do it?', { exact: false })).toHaveCount(0);
   await page.context().close();
 });
 

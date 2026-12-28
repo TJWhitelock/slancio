@@ -8,6 +8,7 @@ import type { Day } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { planOn } from '../../lib/dated.ts';
 import { durWords } from '../../lib/durwords.ts';
+import { WATER_LINE } from '../../lib/habitstarts.ts';
 import { goalText, habitDone, habitWeek, routineOf } from '../../lib/habits.ts';
 import type { Item } from '../../lib/today.ts';
 import { go, openSheet } from '../../lib/ui.ts';
@@ -67,7 +68,8 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
     week = wk ? `${wk.done} of ${wk.of} this week` : '',
     goal = hide ? '' : goalText(h);
   if (!h.t) {
-    const what = h.size ? durWords(h.size) : '';
+    // Water (Tom, 28 Dec): the recommended amount under its name, a guide for the yes-or-no tick.
+    const what = h.size ? durWords(h.size) : h.start === 'water' ? WATER_LINE : '';
     return (
       <TickRow
         on={!!rec.hab?.[k]}
