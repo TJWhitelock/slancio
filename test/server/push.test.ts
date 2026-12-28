@@ -650,6 +650,23 @@ describe('the scheduled run', () => {
     ).toBe(200);
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T20:05:00Z'))).sent).toBe(1);
   });
+  it('two runs at the same minute send a habit due once (re-review, 28 Dec: the claim only while the record is as read)', async () => {
+    await add({ morning: null, habits: { hab1: '20:00', hab2: '20:00' } });
+    expect(
+      (
+        await call('/api/push/schedule', {
+          method: 'PUT',
+          jwt: alex,
+          body: JSON.stringify({ stamp: 1000, items: [['2026-12-08|hab1,hab2', 'h']] }),
+        })
+      ).status,
+    ).toBe(200);
+    const before = sent.length,
+      at = new Date('2026-12-08T20:05:00Z'),
+      runs = await Promise.all([runReminders({ ...env, DB: db }, at), runReminders({ ...env, DB: db }, at)]);
+    expect(runs.map((r) => r.sent).sort()).toEqual([0, 1]);
+    expect(sent.length - before).toBe(1);
+  });
   it('every habit due on a phone is claimed, and given back, in one statement, however many (review, 28 Dec)', async () => {
     const ks = Array.from({ length: MAX_HABITS }, (_, i) => `hab${i}`),
       habits = Object.fromEntries(ks.map((k) => [k, '20:00']));
