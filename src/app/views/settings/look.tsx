@@ -3,13 +3,13 @@
 // you track beside the other body things.
 import { numbersHidden } from '../../lib/hidenumbers.ts';
 import { type ReactNode, useState } from 'react';
-import { addAsksFirst, FOURTH_NOTE } from '../../lib/habitstarts.ts';
+import { addAsksFirst } from '../../lib/habitstarts.ts';
 import { areaOn } from '../../lib/areas.ts';
 import { cfg } from '../../lib/docs.ts';
 import { BriskRows } from './areas.tsx';
 import * as A from '../../lib/actions.ts';
 import { TickRow } from '../../components/ui.tsx';
-import { HabitRows } from '../../components/HabitRows.tsx';
+import { FourthNote, HabitRows } from '../../components/HabitRows.tsx';
 import { habitRecent, recentText } from '../../lib/habits.ts';
 import { MAX_HABITS } from '../../lib/changes/plan.ts';
 import { openSheet } from '../../lib/ui.ts';
@@ -50,26 +50,13 @@ export function Look(): ReactNode {
               <small>No habits yet.</small>
             )}
             {ask ? (
-              <div className="callout" role="group" aria-label="Four new ones this month">
-                <p className="m0" role="status">
-                  {FOURTH_NOTE}
-                </p>
-                <div className="btns eq">
-                  <button
-                    type="button"
-                    className="btn tonal sm"
-                    onClick={() => {
-                      setAsk(false);
-                      openSheet({ k: 'habit', id: null });
-                    }}
-                  >
-                    Add now
-                  </button>
-                  <button type="button" className="btn tonal sm" onClick={() => setAsk(false)}>
-                    Save it for later
-                  </button>
-                </div>
-              </div>
+              <FourthNote
+                onAdd={() => {
+                  setAsk(false);
+                  openSheet({ k: 'habit', id: null });
+                }}
+                onLater={() => setAsk(false)}
+              />
             ) : null}
             {c.habits.length < MAX_HABITS ? (
               <div className="list group">

@@ -272,3 +272,37 @@ test('Phone on charge: tapped before midday, it ticks last night', async ({ brow
   ).toHaveAttribute('aria-pressed', 'true');
   await ctx.close();
 });
+
+test('physio’s Make a habit for this: the fourth-new note first, as in Settings', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await ctx.addCookies([{ name: 'testuser', value: who('habitsetupf@example.com'), url: baseURL }]);
+  const page = await ctx.newPage();
+  const today = iso(new Date());
+  await seed(
+    page,
+    fixturePlan(undefined, (c) => {
+      c.settings.track.habits = true;
+      c.habits = ['Read', 'Shower', 'Volunteer'].map((label, i) => ({ k: `hs${i}`, label, sub: '', added: today }));
+      c.physio = {
+        v: 1,
+        items: [{ id: 'px1', n: 'Single-leg stand', sets: 3, u: 'sec', hold: 30, often: { day: 1 } }],
+      };
+    }),
+  );
+  await page.goto('/');
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
+  await toTab(page, 'Exercise');
+  const sheet = page.locator('#sheet');
+  await page.getByRole('button', { name: /^Single-leg stand 3 × 30 s/ }).click();
+  await sheet.getByRole('button', { name: 'Make a habit for this' }).click();
+  await expect(sheet.getByText('That’s four new ones this month. Add now, or save it for later?')).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: 'Add a habit' })).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Save it for later' }).click();
+  await expect(sheet.getByText('That’s four new ones this month.', { exact: false })).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Make a habit for this' }).click();
+  await sheet.getByRole('button', { name: 'Add now' }).click();
+  await expect(sheet.getByRole('heading', { name: 'Add a habit' })).toBeVisible();
+  await expect(sheet.getByLabel('Name')).toHaveValue('Single-leg stand');
+  await ctx.close();
+});

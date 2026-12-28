@@ -3,7 +3,7 @@
 // habits" and in Settings › Habits. No source lines, no streaks.
 import type { ReactNode } from 'react';
 import type { Habit } from '../../shared/model/types.ts';
-import { notSetUp, rowText } from '../lib/habitstarts.ts';
+import { FOURTH_NOTE, notSetUp, rowText } from '../lib/habitstarts.ts';
 import { openSheet } from '../lib/ui.ts';
 
 export function HabitRows(p: {
@@ -44,5 +44,25 @@ export function HabitRows(p: {
         );
       })}
     </ul>
+  );
+}
+
+/** The one note at a fourth new habit this month (the agreed rules), before any habit sheet opens: Add now goes on,
+ *  Save it for later leaves it. */
+export function FourthNote(p: { onAdd: () => void; onLater: () => void }): ReactNode {
+  return (
+    <div className="callout" role="group" aria-label="Four new ones this month">
+      <p className="m0" role="status">
+        {FOURTH_NOTE}
+      </p>
+      <div className="btns eq">
+        <button type="button" className="btn tonal sm" onClick={p.onAdd}>
+          Add now
+        </button>
+        <button type="button" className="btn tonal sm" onClick={p.onLater}>
+          Save it for later
+        </button>
+      </div>
+    </div>
   );
 }
