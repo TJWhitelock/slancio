@@ -508,14 +508,14 @@ export async function forgetThisPhone(): Promise<void> {
   }
 }
 
-/** When someone else turns out to be signed in on this phone: stop the previous person's reminders here. The server
- *  can't be told (that person is no longer signed in), so it forgets them when the push service says they're gone. */
 /** After Delete all my data, before the reload: stop this phone's reminders in the browser, and stop anything on this
  *  page from subscribing or registering it again (the site has already forgotten it, with the rest of the data). */
 export async function unsubscribeForGood(): Promise<void> {
   stopForGood();
   await unsubscribeOnly();
 }
+/** When someone else turns out to be signed in on this phone: stop the previous person's reminders here. The server
+ *  can't be told (that person is no longer signed in), so it forgets them when the push service says they're gone. */
 export async function unsubscribeOnly(): Promise<void> {
   try {
     if (support() !== 'ok') return;

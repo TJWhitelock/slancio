@@ -10,6 +10,8 @@ import { defaultCfg } from '../../src/shared/model/defaults.ts';
 const KEY = Buffer.from(new Uint8Array(65).fill(4)).toString('base64url');
 const order: string[] = [];
 let hold: Record<string, Promise<void>>;
+/** Who the site says is signed in. */
+let signedIn = 'alex@example.com';
 let sub: { endpoint: string; toJSON(): unknown; unsubscribe(): Promise<boolean> } | null;
 const made = () => ({
   endpoint: `https://fcm.googleapis.com/fcm/send/del${order.length}`,
@@ -25,6 +27,7 @@ beforeEach(() => {
   vi.resetModules();
   order.length = 0;
   hold = {};
+  signedIn = 'alex@example.com';
   sub = made();
   const reg = {
     pushManager: {
@@ -66,6 +69,7 @@ beforeEach(() => {
     await hold[what];
     if (path === '/api/push/key') return Response.json({ key: KEY });
     if (what === 'DELETE /api/docs') return Response.json({ ok: true, deleted: 1, user: 'Alex@example.com' });
+    if (what === 'GET /api/docs') return Response.json({ user: signedIn, docs: {} });
     return Response.json({ ok: true });
   });
 });
@@ -125,5 +129,20 @@ describe('after Delete all my data, nothing subscribes or registers this phone a
     });
     await sync.deleteAccountData();
     expect(clearedFirst).toBe(true);
+  });
+});
+
+// Re-review (28 Dec): the other place that stops reminders, another person found signed in on this phone, only
+// unsubscribes the previous person's: the page goes on for the new person, who can still switch reminders on.
+describe('another person signed in on this phone', () => {
+  it('the previous person’s reminders stop, and the new person can switch theirs on', async () => {
+    const { sync, notify } = await load();
+    signedIn = 'sam@example.com';
+    await sync.pull();
+    expect(sync.account).toBe('sam@example.com');
+    await vi.waitFor(() => expect(order).toContain('unsubscribe'));
+    expect((await notify.saveReminders({ ...notify.savedReminders(), morning: '08:00' })).k).toBe('ready');
+    expect(afterUnsubscribe()).toContain('subscribe');
+    expect(afterUnsubscribe()).toContain('PUT /api/push');
   });
 });
