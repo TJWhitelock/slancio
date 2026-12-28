@@ -254,7 +254,7 @@ test('at 320px with large text in dark: every tab fits, targets are 44px, and th
     await goTab(page, name);
     await expect(
       name === 'Today'
-        ? page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, choose a date$/ })
+        ? page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( \d{4})?$/ })
         : h1(page, title),
     ).toBeVisible();
     // The segments fit too, each a 44px target.

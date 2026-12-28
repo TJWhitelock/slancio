@@ -144,6 +144,12 @@ export function TopBar(): ReactNode {
             another week, beside the strip's swipe); every other page the bottom tab's name. */}
         {tab === 'today' ? <DateTitle /> : GROUP_TITLES[groupOf(tab)]}
       </h1>
+      {/* The date button's description, outside the heading so the heading reads as the date alone. */}
+      {tab === 'today' ? (
+        <span id="tbdate-how" hidden>
+          Choose a date
+        </span>
+      ) : null}
       {/* Feed's search (13 Dec), only for someone who can use it (Friends loaded, a handle chosen). */}
       {tab === 'feed' && social.loaded && social.me ? <FindButton /> : null}
       {shortcutsFor(tab).map((s) => (
@@ -170,21 +176,24 @@ export function TopBar(): ReactNode {
 
 /**
  * Today's title, its day, is a button that opens the app's calendar in a sheet (never the phone's own date box, owner
- * 16 Dec): a date picked is the day shown, and the week strip moves to its week; Cancel changes nothing.
+ * 16 Dec): a date picked is the day shown, and the week strip moves to its week, with the focus back on the date;
+ * Cancel changes nothing. Named by its date, so the heading reads as the date, with its year when it isn't this year
+ * (review 3); what it does is its description.
  */
 function DateTitle(): ReactNode {
   const id = useId(),
-    label = fmtD(ui.date);
+    year = ui.date.slice(0, 4),
+    label = year === today().slice(0, 4) ? fmtD(ui.date) : `${fmtD(ui.date)} ${year}`;
   usePageSheet(id, {
     title: 'Choose a date',
     body: (
       <CalendarGrid
-        label="Today"
+        label="The day to show"
         value={ui.date}
         focus
         onPick={(d) => {
           closeSheet();
-          if (d !== ui.date) goDay(d);
+          if (d !== ui.date) refocusThen('.topbar .tbdate', () => goDay(d))();
         }}
       />
     ),
@@ -193,7 +202,7 @@ function DateTitle(): ReactNode {
     <button
       type="button"
       className="tbdate"
-      aria-label={`${label}, choose a date`}
+      aria-describedby="tbdate-how"
       aria-haspopup="dialog"
       data-opener="tb-date"
       onClick={() => openSheet({ k: 'pick', id })}
@@ -339,7 +348,7 @@ function useWeekSwipe(): {
  * the next week) and Home and End go to the ends of the week. Every day is a Tab stop. For screen readers, Last week and
  * Next week buttons, off the screen and out of the Tab order. Under it, "Back to today" when another day is showing.
  */
-export function DayStrip(): ReactNode {
+export function DayStrip({ dateTop = false }: { dateTop?: boolean } = {}): ReactNode {
   const ws = wkStart(ui.date),
     t = today(),
     swipe = useWeekSwipe();
@@ -363,7 +372,9 @@ export function DayStrip(): ReactNode {
   return (
     <nav className="daynav" aria-label="Choose a day" aria-describedby="daynav-how">
       <span className="sr" id="daynav-how">
-        Use the arrow keys, Last week and Next week, or the date at the top for another week.
+        {dateTop
+          ? 'Use the arrow keys, Last week and Next week, or the date at the top for another week.'
+          : 'Use the arrow keys, or Last week and Next week, for another week.'}
       </span>
       <div className="dayrow">
         <button

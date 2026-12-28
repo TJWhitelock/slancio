@@ -473,7 +473,7 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   await expect(app.locator('table.weekgrid')).toBeVisible();
   await app.locator('.weekgrid tbody th button').nth(2).click(); // a day to a row since the small fixes (11 Dec)
   await expect(
-    page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, choose a date$/ }),
+    page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( \d{4})?$/ }),
   ).toBeVisible();
   await expect(here(page)).toHaveText('Today');
   await expect(page.locator('.daynav .dayb[aria-current="true"]')).toBeFocused();
@@ -550,7 +550,7 @@ test('You has Week review and Trends; body logging is a + on the weight chart an
   await expect(app.getByRole('heading', { name: 'Measurements' })).toBeVisible();
   await app.getByRole('button', { name: 'Back to Today' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, choose a date$/ }),
+    page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( \d{4})?$/ }),
   ).toBeVisible();
   await expect(here(page)).toHaveText('Today');
   await toTrends(page);

@@ -250,7 +250,12 @@ test('the date at the top is a button that opens the calendar: a date picked is 
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'weekdate@example.com', 390, 844);
   const title = page.locator('.topbar h1').getByRole('button');
-  await expect(title).toHaveAccessibleName(new RegExp(`^\\w{3} ${date(2)} \\w{3}, choose a date$`));
+  // Named by its date, so the heading reads as the date; what it does is its description (review 3).
+  await expect(title).toHaveAccessibleName(new RegExp(`^\\w{3} ${date(2)} \\w{3}( \\d{4})?$`));
+  await expect(title).toHaveAccessibleDescription('Choose a date');
+  await expect(page.locator('.topbar').getByRole('heading', { level: 1 })).toHaveAccessibleName(
+    new RegExp(`^\\w{3} ${date(2)} \\w{3}( \\d{4})?$`),
+  );
   await expect(title).toHaveAttribute('aria-haspopup', 'dialog');
   const box = await title.boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -272,7 +277,32 @@ test('the date at the top is a button that opens the calendar: a date picked is 
   await day.click();
   await expect(sheet).toHaveCount(0);
   await expect(chosen(page)).toHaveText(date(23));
+  // The focus comes back to the date, where it shows (review 3); and a date in another year says its year.
+  await expect(title).toBeFocused();
+  const thisYear = await page.evaluate(() => new Date().getFullYear());
+  await expect(title).toHaveText(
+    later.getFullYear() === thisYear
+      ? new RegExp(`${date(23)} \\w{3}$`)
+      : new RegExp(`${date(23)} \\w{3} ${later.getFullYear()}$`),
+  );
   await expect(page.locator('.daynav .dayb .dn').first()).toHaveText(date(21));
   await expect(page.getByRole('button', { name: 'Back to today' })).toBeVisible();
+  // By the keyboard: Enter on the date, a day on with the arrow key, Enter; the focus is back on the date, with its ring.
+  await title.focus();
+  await page.keyboard.press('Enter');
+  await expect(sheet.locator('.cald button[data-focus]')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(sheet).toHaveCount(0);
+  await expect(chosen(page)).toHaveText(date(24));
+  await expect(title).toBeFocused();
+  expect(await title.evaluate((e) => e.matches(':focus-visible') && getComputedStyle(e).outlineStyle !== 'none')).toBe(
+    true,
+  );
+  // The Body log's strip has no date at the top: its description says only what it has.
+  await page.goto('/#you/body');
+  await expect(page.locator('.daynav')).toHaveAccessibleDescription(
+    'Use the arrow keys, or Last week and Next week, for another week.',
+  );
   await page.context().close();
 });

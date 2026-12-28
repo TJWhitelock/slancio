@@ -155,8 +155,8 @@ test('a visible title on each tab, in a top bar with no line and no initial; no 
     // The bottom tab's name (Home, Health or Study); the segment says which.
     const h1 = head.getByRole('heading', {
       level: 1,
-      // Today's is its date, a button that picks a date (28 Dec), so the heading is named by the button.
-      name: t === 'Today' ? /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, choose a date$/ : t === 'Study' ? 'Study' : 'Health',
+      // Today's is its date (a button that picks a date, 28 Dec; the year when it isn't this year).
+      name: t === 'Today' ? /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( \d{4})?$/ : t === 'Study' ? 'Study' : 'Health',
     });
     await expect(h1).toBeVisible();
     expect(await h1.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(20);

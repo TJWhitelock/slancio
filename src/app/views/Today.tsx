@@ -471,7 +471,7 @@ function DayView(): ReactNode {
     fresh = !hasAnyData();
   return (
     <>
-      <DayStrip />
+      <DayStrip dateTop />
       {/* A first run (combined review, 14 Dec): one set-up card with the areas as its checklist, in place of the hero,
           the tiles and the notices, until something is logged. */}
       {setup ? <SetupCard /> : null}
