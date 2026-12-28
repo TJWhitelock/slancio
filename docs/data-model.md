@@ -89,6 +89,30 @@ Routes: `GET /api/recipes/status`, `POST /api/recipes/search` (a JSON body, so t
 log; one meal at a time, `filters.meal` being required; with `offset`, a page of 20 from it; `seen`, the codes of recipes opened on the phone, puts them after the rest of
 their band) and `GET /api/recipes/:code`. Each reads the live import through the pointer in the same statement.
 
+## After a wipe
+
+The Worker makes its tables with `CREATE TABLE IF NOT EXISTS` and never changes a table that is already there, so a
+release that changes a table needs the database wiped first. The Worker checks the #166 wipe itself
+(`src/worker/schemacheck.ts`): on a Friends profile table with `until` or `findable`, or a reminder stamp table with no
+`endonly`, it answers every signed-in request with 503 and logs the reason "old schema". After any wipe, once the new
+release is on the database, run these four in the D1 console, on each database:
+
+```sql
+-- no kept and no oneoff; 21 tables (D1's own _cf_ tables aside) once the app has been used and recipes imported:
+SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name;
+-- no until and no findable:
+SELECT name FROM pragma_table_info('profiles');
+-- includes endonly:
+SELECT name FROM pragma_table_info('remind_stamp');
+-- 0:
+SELECT COUNT(*) FROM docs WHERE name = 'cfg' AND json_valid(data) AND json_type(data, '$.settings.health') IS NOT NULL;
+```
+
+The 21 are `blocks`, `cards`, `comments`, `docs`, `follows`, `gens`, `held_handles`, `kudos`, `pics`, `posts`,
+`posts_gone`, `profiles`, `push`, `recipe_imports`, `recipe_live`, `recipes`, `remind`, `remind_stamp`, `sent`,
+`shares` and `social_seen`. D1 Time Travel can still bring back the data from before the wipe for as long as it keeps
+history, so never restore a database to a point before its wipe.
+
 ## A day
 
 | Field | Meaning |

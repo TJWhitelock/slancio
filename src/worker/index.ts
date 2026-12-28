@@ -8,6 +8,7 @@ import { purgeRemind, type PushEnv, runReminders, sendFriendPush } from './push.
 import { handlePush } from './pushapi.ts';
 import { handleRecipes } from './recipes.ts';
 import { handleSocial } from './social.ts';
+import { schemaCurrent } from './schemacheck.ts';
 import { purgeSocial } from './socialdb.ts';
 import { text, withHeaders } from './headers.ts';
 
@@ -86,6 +87,11 @@ export default {
       if (!user) {
         await log(request, 403, 'no valid sign-in', null);
         return text(403, 'You do not have access to this site.');
+      }
+      // A database from before #166 that was not wiped (security A-7): served as if not set up.
+      if (!(await schemaCurrent(env.DB))) {
+        await log(request, 503, 'old schema', user);
+        return text(503, 'This site is not set up yet.');
       }
       const url = new URL(request.url);
       if (url.pathname.startsWith('/api/')) {
