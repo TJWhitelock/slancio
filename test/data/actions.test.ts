@@ -40,9 +40,9 @@ beforeEach(() => {
 });
 
 describe('undo for changes that would lose something', () => {
-  it('unticking a meal someone typed in can be undone', async () => {
+  it('taking off a meal someone typed in can be undone', async () => {
     const { docs, ui, A } = await setup({ meals: { lunch: { ...ATE } } });
-    A.toggleMeal('lunch');
+    A.unlogMeal('lunch');
     expect(docs.readDay(DAY).meals?.lunch).toBeUndefined();
     expect(ui.toastUndo).not.toBeNull();
     ui.runUndo();
@@ -72,12 +72,6 @@ describe('undo for changes that would lose something', () => {
     });
     A.resetPlan();
     expect(docs.cfg().recipes).toEqual(marks);
-  });
-  it('offers no Undo when unticking a planned meal, which loses nothing', async () => {
-    const { ui, A } = await setup();
-    A.toggleMeal('lunch'); // tick the planned lunch
-    A.toggleMeal('lunch'); // and untick it
-    expect(ui.toastUndo).toBeNull();
   });
 });
 
@@ -235,11 +229,11 @@ describe('a workout from before a new programme', () => {
 describe('undo on a day', () => {
   it('does not wipe out a later change to the same day', async () => {
     const { docs, ui, A } = await setup({ meals: { lunch: { ...ATE } } });
-    A.toggleMeal('lunch'); // removes what was typed (Undo offered)
-    A.toggleMeal('dinner'); // then ticks the planned dinner
-    ui.runUndo();
-    expect(docs.readDay(DAY).meals?.dinner?.done).toBe(true); // the dinner tick is not undone
-    expect(ui.toastMsg).toMatch(/changed since/);
+    A.unlogMeal('lunch'); // takes off what was typed (Undo offered)
+    const undo = ui.toastUndo;
+    A.logAte('dinner', { n: 'Soup', kcal: null, p: null }); // then logs dinner (read out, so the bar goes)
+    expect(undo?.()).toMatch(/changed since/);
+    expect(docs.readDay(DAY).meals?.dinner?.done).toBe(true); // the dinner log is not undone
   });
   it('marks only that day as changed, so a merge keeps the other device’s days', async () => {
     const { docs, ui, A } = await setup({

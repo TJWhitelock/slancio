@@ -16,7 +16,7 @@ import { addD, dayFull, dow, fmtD, hm, num, today, wkStart } from '../../shared/
 import { commit, compactIfDue } from './changes/dated.ts';
 import { targetsOn } from './history.ts';
 import type { Used } from './setup.ts';
-import { freshIdeas, setOut } from './ideas.ts';
+import { freshIdeas } from './ideas.ts';
 import * as mw from './mealweek.ts';
 import { setMealTime as setMealTimePure, tickTime } from './mealtimes.ts';
 import * as wk from './workplan.ts';
@@ -35,7 +35,7 @@ import { totalsAdd } from './recipestore.ts';
 import { RECIPE_WORDS } from '../../shared/recipes/words.ts';
 import * as wp from './weekplan.ts';
 import type { BlockInput } from './weekplan.ts';
-import { CLASS_ID, SLOTN } from '../../shared/model/defaults.ts';
+import { CLASS_ID } from '../../shared/model/defaults.ts';
 import type {
   Cfg,
   DocName,
@@ -48,7 +48,6 @@ import type {
   Off,
   SetupArea,
   DaySlot,
-  Slot,
 } from '../../shared/model/types.ts';
 import type { Tint } from '../../shared/model/tint.ts';
 import type { ExamPace } from '../../shared/model/studyplans.ts';
@@ -805,14 +804,6 @@ export function resetPlan(): void {
 }
 
 /* ----- meals ----- */
-/** Ticks or unticks a meal. Unticking one that was typed in ("Had something else", or edited) offers Undo,
- *  because it removes what was typed. */
-export function toggleMeal(s: DaySlot): void {
-  const d = date(),
-    had = readDay(d).meals?.[s];
-  if (had?.done && had.own) undoable([monthDoc(d)], 'Removed what you had', () => meals.toggleMeal(d, s), d);
-  else buzzIf(meals.toggleMeal(d, s));
-}
 /* ----- meals as ideas (Phase I): nothing is logged until the person says what they had ----- */
 /** A log on day `d`: when it was ticked, and how food was tracked that day (a day gone by is logged as it was then). */
 const ateOn = (d: string): mw.AteOpts => ({ at: tickTime(d), food: trackingOn(d).food });
@@ -833,14 +824,6 @@ function logged(r: ReturnType<typeof mw.logAte>, msg: string, d = date(), quiet 
   if (r.replaced) stored(r, `${msg}, in place of ${r.replaced.n}`, !quiet);
   else stored(r, msg);
   return true;
-}
-/** "Eating out" for a meal on a day (or eating in again): only the idea changes, nothing is logged. The same button
- *  puts it back, so there is no Undo bar (toast plan Q3); the sheet closes, so it is read out. */
-export function eatingOut(d: string, s: Slot, on: boolean): void {
-  setOut(d, s, on);
-  closeSheet();
-  // "Breakfast: eating out" (I-int r1a decision).
-  say(`${SLOTN[s]}: ${on ? 'eating out' : 'eating in'}`);
 }
 /** Log it (food rework PR 3, 22 Dec): a recipe logged today, at the moment of logging, whatever day is on screen (a
  *  sheet left open past midnight logs to the new day). With macros counted by the day's totals (Enter the day’s totals, or
@@ -914,12 +897,6 @@ export function unlogMeal(s: DaySlot): void {
     d,
   );
 }
-/** "I had the idea": logged exactly as typing it would. */
-export const logIdea = (s: DaySlot, idea: mw.Idea): boolean =>
-  logged(
-    mw.logIdea(fresh(), readDay, date(), s, idea, ateOn(date())),
-    idea.out ? 'Logged: eating out' : `Logged: ${idea.n}`,
-  );
 /** One of the recent meals again. */
 export const logRecent = (s: DaySlot, f: { n: string; kcal: number; p: number }): boolean =>
   logged(mw.logRecent(fresh(), readDay, date(), f, s, ateOn(date())), `Logged: ${f.n}`);
@@ -945,11 +922,6 @@ export function saveIdeaPrefs(prefs: mw.IdeaPrefs, msg?: string, focus?: { now: 
       }
       return why;
     });
-}
-export function saveAte(s: DaySlot, o: meals.Ate): boolean {
-  const ok = finish(meals.saveAte(date(), s, o), 'Saved');
-  if (ok) buzz();
-  return ok;
 }
 export const saveMfp = (m: Parameters<typeof meals.saveMfp>[1]): boolean =>
   finish(meals.saveMfp(date(), m), 'Totals saved');

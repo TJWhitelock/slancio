@@ -9,7 +9,6 @@ import { areaOfTab, displayName, initialOf, needsSetup, toFinish } from '../../s
 import { dayPageShown, timeline } from '../../src/app/lib/dated.ts';
 import { setSuggestions, suggestionsOn } from '../../src/app/lib/diet.ts';
 import { allDocs, cfg } from '../../src/app/lib/docs.ts';
-import { shuffleIdea } from '../../src/app/lib/ideas.ts';
 import { IDEAS } from '../../src/app/lib/storage.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import * as plan from '../../src/app/lib/changes/plan.ts';
@@ -344,7 +343,7 @@ describe('Done with nothing changed keeps the plan as it is', () => {
     }
     return JSON.stringify([Object.entries(all).map(([k, v]) => [k, v.data]), localStorage.getItem(IDEAS)]);
   };
-  // The meal ideas chosen for the week live on the phone: Done must keep them (a shuffle included).
+  // The meal ideas chosen for the week live on the phone: Done must keep them.
   beforeEach(() => {
     const m = new Map<string, string>();
     vi.stubGlobal('localStorage', {
@@ -355,8 +354,7 @@ describe('Done with nothing changed keeps the plan as it is', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
   const withIdeas = (): void => {
-    shuffleIdea(WED, 'dinner');
-    expect(localStorage.getItem(IDEAS)).toContain('dinner');
+    localStorage.setItem(IDEAS, JSON.stringify({ v: 4, days: { [WED]: { id: { dinner: 'd2' }, n: { dinner: 1 } } } }));
   };
   const doneAsIs = (area: SetupArea): void => {
     const o = area === 'planner' ? setUpPlanner(plannerFrom(cfg().schedule)) : SET_UP[area](answersNow(WED), WED);

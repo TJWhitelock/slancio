@@ -1,5 +1,5 @@
-// Phase L6: diet types and the exclusion tags every meal idea, pinned meal, ready-made week and shopping list item
-// carries (research brief §4.1, notes/research/phaseL-research.md). A food is offered only if none of its tags is one
+// Phase L6: diet types and the exclusion tags every meal idea and pinned meal carries
+// (research brief §4.1, notes/research/phaseL-research.md). A food is offered only if none of its tags is one
 // the diet leaves out. The diet is a dated setting (settings.diet, history.ts DATED_SETTINGS): a change applies from
 // today and past days keep the diet they had. A new plan is Vegetarian until set-up asks (the owner's decision, 9 Dec).
 //
@@ -26,16 +26,6 @@ export const cleanDiet = (v: unknown): Diet | null =>
 /** What a food may contain that some diet leaves out. Gelatine counts as meat-derived (a convention, §4.1). */
 export const FOOD_TAGS = ['meat', 'poultry', 'fish', 'shellfish', 'egg', 'dairy', 'honey', 'gelatine'] as const;
 export type FoodTag = (typeof FOOD_TAGS)[number];
-export const TAG_NAME: Record<FoodTag, string> = {
-  meat: 'meat',
-  poultry: 'poultry',
-  fish: 'fish',
-  shellfish: 'shellfish',
-  egg: 'egg',
-  dairy: 'dairy',
-  honey: 'honey',
-  gelatine: 'gelatine',
-};
 /** What each diet leaves out (§4.1). */
 export const EXCLUDES: Record<Diet, readonly FoodTag[]> = {
   any: [],
@@ -48,11 +38,6 @@ export const excludedTags = (diet: Diet, tags: readonly FoodTag[]): FoodTag[] =>
   FOOD_TAGS.filter((t) => tags.includes(t) && EXCLUDES[diet].includes(t));
 /** Whether a food with these tags fits the diet. */
 export const fitsDiet = (diet: Diet, tags: readonly FoodTag[]): boolean => !excludedTags(diet, tags).length;
-/** Why a food doesn't fit the diet, shortly ("Has fish"), or null when it does. */
-export function whyNot(diet: Diet, tags: readonly FoodTag[]): string | null {
-  const t = excludedTags(diet, tags)[0];
-  return t ? `Has ${TAG_NAME[t]}` : null;
-}
 const tagSet = (...lists: readonly (readonly FoodTag[])[]): FoodTag[] =>
   FOOD_TAGS.filter((t) => lists.some((l) => l.includes(t)));
 

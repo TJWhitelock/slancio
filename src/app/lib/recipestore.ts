@@ -1,15 +1,10 @@
-// Recipes added to a day, kept on this phone (P5, 21 Dec 2026): the page and sizes as the Worker gave them when the
-// recipe was added, so the meal's idea, the recipe page, logging it and the shopping list work offline (the service
-// worker never keeps /api/ answers). Like the ideas themselves (storage IDEAS) it is never synced. At most RECIPES_MAX
-// are kept, within RECIPES_BYTES: the ones the week's choices still use first, then the latest added.
+// Recipes added to a day before the food rework (P5, 21 Dec 2026), as this phone kept them: the page and sizes as the
+// Worker gave them, read only. Like the ideas themselves (storage IDEAS) it is never synced. Also how a recipe's size
+// becomes a meal idea, and what Log it logs and adds to the day's totals.
 import { type Idea, type RecChoice, type RecipeIdea, setRecipeIdeas } from './mealweek.ts';
 import { gramsShown, parseRecipe, type RecipeData, sizeByPct } from './recipepage.ts';
 import type { Size } from '../../shared/recipes/types.ts';
-import { lsGet, lsPut, RECIPES } from './storage.ts';
-
-export const RECIPES_MAX = 30;
-/** The most the kept recipes take in storage, as JSON text. */
-export const RECIPES_BYTES = 1_500_000;
+import { lsGet, RECIPES } from './storage.ts';
 
 interface Kept {
   r: RecipeData;
@@ -35,36 +30,8 @@ function read(): Kept[] {
 }
 let cache: Kept[] | null = null;
 const all = (): Kept[] => (cache ??= read());
-const text = (list: Kept[]): string => JSON.stringify({ v: 1, list });
-
-/** Keeps the list within RECIPES_MAX and RECIPES_BYTES, the recipes in `use` first, then the latest; writes it. When
- *  storage is full, the oldest not in use go first, and at worst only those in use are kept. */
-function keep(list: Kept[], use: ReadonlySet<string>): void {
-  const order = [...list].sort((a, b) => Number(use.has(b.r.code)) - Number(use.has(a.r.code)) || b.at - a.at);
-  let kept = order.slice(0, RECIPES_MAX);
-  while (kept.length && text(kept).length > RECIPES_BYTES && !use.has(kept.at(-1)?.r.code ?? ''))
-    kept = kept.slice(0, -1);
-  while (kept.length && !lsPut(RECIPES, text(kept))) {
-    let i = kept.length - 1;
-    while (i >= 0 && use.has(kept[i]?.r.code ?? '')) i--;
-    if (i < 0) break;
-    kept = kept.filter((_, j) => j !== i);
-  }
-  cache = kept;
-}
-
-/** Keeps a recipe just added to a day (replacing an older copy of it). `use`: the codes the choices still use. */
-export function keepRecipe(r: RecipeData, use: ReadonlySet<string>, now = Date.now()): void {
-  keep([{ r, at: now }, ...all().filter((k) => k.r.code !== r.code)], use);
-}
-/** Drops what goes past the limits, keeping what the choices use. */
-export function pruneRecipes(use: ReadonlySet<string>): void {
-  keep(all(), use);
-}
 /** This phone's copy of a recipe, or null. */
 export const keptRecipe = (code: string): RecipeData | null => all().find((k) => k.r.code === code)?.r ?? null;
-/** The codes kept, latest first (for tests). */
-export const keptCodes = (): string[] => all().map((k) => k.r.code);
 /** For tests: read the store again. */
 export function _rereadRecipesForTest(): void {
   cache = null;

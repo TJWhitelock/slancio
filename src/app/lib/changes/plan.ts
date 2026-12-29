@@ -41,10 +41,8 @@ import { dated } from './dated.ts';
 import { type FoodPick, trackOf } from '../foodlog.ts';
 import { historyOf } from '../../../shared/model/history.ts';
 import { MAX_HABITS } from '../../../shared/limits.ts';
-import { cleanPrefs, type MealPrefs, type Rotation, rotations } from '../../../shared/model/rotations.ts';
-import { LOOKS, meta, SLOTS } from '../../../shared/model/defaults.ts';
+import { LOOKS, meta } from '../../../shared/model/defaults.ts';
 import { cleanTint, type Tint } from '../../../shared/model/tint.ts';
-import { IDEAS_READ_ONLY, loadIdeaPrefs, pinFavourite, saveIdeaPrefs } from '../mealweek.ts';
 
 /* The weekly schedule is changed through weekplan.ts (Phase I: setWeekday, copyWeekday, addWorkoutDay), from actions.ts,
    so every change keeps the next seven days right and has Undo. */
@@ -673,46 +671,6 @@ export function setStretchTick(v: 'always' | 'never' | null): void {
   if (v == null) delete s.stretchTick;
   else s.stretchTick = v;
   save('cfg');
-}
-
-/* ----- weeks of meals ----- */
-/** Saves the answers used to suggest weeks of meals. */
-export function saveMealPrefs(p: MealPrefs): void {
-  // Phase I's preferences for ideas (pins and the rest) are kept beside these answers.
-  const ideas = cfg().settings.mealPrefs.ideas,
-    next = { ...cleanPrefs(p), ...(ideas ? { ideas } : {}) };
-  // Phase L6: the diet answer is the plan's diet type, which applies from today (dated).
-  if (next.diet !== cfg().settings.diet)
-    dated(() => {
-      cfg().settings.diet = next.diet;
-    });
-  cfg().settings.mealPrefs = next;
-  save('cfg');
-}
-/** Uses one of the suggested weeks: its meals become the options, and each weekday's meal is pinned as that day's
- *  favourite (Phase I: pins replace the planned meal for each day). Worked out again from the saved answers, so it is
- *  always the week that was on screen. Meals of the day that nothing fits are left as they were, and so is a weekday
- *  pinned to eating out. */
-export function applyWeek(id: Rotation['id']): Outcome {
-  const c = cfg(),
-    r = rotations(c.settings.mealPrefs, c.settings.protein).list.find((x) => x.id === id);
-  if (!r) return refuse('That week is no longer available. Check your answers and pick again.');
-  const loaded = loadIdeaPrefs(c);
-  // Preferences saved by a newer version of the app are never written over (I-int r1b #7).
-  if (loaded.readOnly) return refuse(IDEAS_READ_ONLY);
-  let prefs = loaded.prefs;
-  for (const sl of SLOTS) {
-    if (!r.meals[sl].length) continue;
-    c.meals[sl] = r.meals[sl].map((x) => ({ id: x.id, n: x.n, kcal: x.kcal, p: x.p }));
-    for (const wd of [0, 1, 2, 3, 4, 5, 6]) {
-      const v = r.picks[wd]?.[sl],
-        out = prefs.pins.some((p) => p.slot === sl && p.id === 'out' && p.days.includes(wd));
-      if (v && !out) prefs = pinFavourite(prefs, { slot: sl, id: v, days: [wd] }, c);
-    }
-  }
-  c.settings.mealPrefs = saveIdeaPrefs(c, prefs).cfg.settings.mealPrefs;
-  save('cfg');
-  return done;
 }
 
 /* ----- week presets ----- */

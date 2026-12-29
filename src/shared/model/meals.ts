@@ -1,4 +1,4 @@
-// Meal ideas for building a week of meals from someone's preferences, and the ingredients for a shopping list.
+// Meal ideas offered from someone's preferences (app lib/mealweek.ts), with the ingredients for one serving.
 // Values are per serving and approximate (UK supermarket products vary). Allergens follow the UK's 14 and are tagged
 // cautiously from the ingredients, including what common UK brands often add (soya flour in bread and wraps, mustard
 // and celery in curry powder, mustard in mayonnaise, soya in whey powder, sulphites in hummus and cooked prawns,
@@ -11,18 +11,8 @@ import { PROTEIN_SNACKS } from './nutrition.ts';
 
 export { ALLERGEN_NAME, ALLERGENS, type Allergen } from './prefs.ts';
 
-/** Where an ingredient is found in a supermarket, for grouping the shopping list. */
+/** Where an ingredient is found in a supermarket. */
 export type Aisle = 'veg' | 'dairy' | 'meat' | 'chilled' | 'bakery' | 'cupboard' | 'frozen';
-export const AISLE_NAME: Record<Aisle, string> = {
-  veg: 'Fruit and veg',
-  dairy: 'Dairy and eggs',
-  meat: 'Meat and fish',
-  chilled: 'Chilled and tofu',
-  bakery: 'Bread and wraps',
-  cupboard: 'Cupboard',
-  frozen: 'Frozen',
-};
-export const AISLES: readonly Aisle[] = ['veg', 'meat', 'dairy', 'chilled', 'bakery', 'cupboard', 'frozen'];
 
 /** An ingredient for one serving: what, how much ('' unit = a count, such as 2 eggs), and where to find it. */
 export type Ing = [name: string, amount: number, unit: 'g' | 'ml' | '', aisle: Aisle];

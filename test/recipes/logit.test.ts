@@ -18,8 +18,8 @@ import { addedRecipe } from '../../src/app/lib/ideas.ts';
 import { parseRecipe, type RecipeData, recipeLogged, rememberRecipe } from '../../src/app/lib/recipepage.ts';
 import { loadRecipeStatus, recipeStatus } from '../../src/app/lib/recipestatus.ts';
 import { loggedFor, logItOn } from '../../src/app/lib/recipes.ts';
-import { _rereadRecipesForTest, keepRecipe, recipeLog } from '../../src/app/lib/recipestore.ts';
-import { IDEAS } from '../../src/app/lib/storage.ts';
+import { _rereadRecipesForTest, recipeLog } from '../../src/app/lib/recipestore.ts';
+import { IDEAS, RECIPES } from '../../src/app/lib/storage.ts';
 import {
   back,
   backTitle,
@@ -314,7 +314,9 @@ describe('Log it: what it logs', () => {
     expect(readDay(WED).meals?.dinner?.n).toBe('Made-up omelette');
   });
   it('a recipe added to a day before this release still reads, and logging writes nothing to what was kept', () => {
-    keepRecipe(R, new Set(['t-basic-01']));
+    // As this phone kept it then (recipestore.ts).
+    localStorage.setItem(RECIPES, JSON.stringify({ v: 1, list: [{ r: R, at: 1 }] }));
+    _rereadRecipesForTest();
     const kept = JSON.stringify({
       v: 4,
       days: { [WED]: { rec: { dinner: { code: 't-basic-01', pct: 90, portions: 2 } } } },

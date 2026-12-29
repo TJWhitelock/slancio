@@ -1,11 +1,11 @@
 // Phase I, meals as ideas (owner's decision 8 Dec): an idea per meal that is never logged, preferences and pinned
-// favourites, today's shuffles, the week of ideas, and one "log what you ate" (the idea, a recent meal, or typed). Each
-// logging path is checked against the app's own change (saveAte, addFood) on the same fixture data, so the stored
-// result is exactly what the app already writes. Made-up data only.
+// favourites, and one "log what you ate" (the idea, a recent meal, or typed). Logging the idea is checked against
+// typing it, and food with no meal against the app's own change (addFood), on the same fixture data. Made-up data
+// only.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { allDocs, cfg, readDay } from '../../src/app/lib/docs.ts';
-import { addFood, saveAte, toggleMeal } from '../../src/app/lib/changes/meals.ts';
+import { addFood, toggleMeal } from '../../src/app/lib/changes/meals.ts';
 import { dayCounts, foodTotals } from '../../src/app/lib/plan.ts';
 import { addD, dow } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
@@ -20,34 +20,23 @@ import {
   type IdeaPrefs,
   ideaFor,
   ideaPool,
-  ideaWeek,
   loadIdeaPrefs,
   type Choices,
   allowedPin,
   chooseIdeas,
-  eatingIn,
-  resetChoices,
   loadChoices,
   seenBefore,
-  setEatingOut,
-  shoppingIdeas,
   logAte,
   logIdea,
   logRecent,
   logRoute,
   nameAllergens,
   mealRow,
-  nextShuffle,
   picksToPins,
-  pinFavourite,
-  pinFlags,
   QUICK_MINS,
   RECENT_DAYS,
   recentMeals,
   saveIdeaPrefs,
-  shufflesFor,
-  suggestSlot,
-  unpin,
 } from '../../src/app/lib/mealweek.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
@@ -143,7 +132,6 @@ describe('ideas', () => {
     useMixed();
     const before = JSON.stringify(allDocs());
     for (const d of DAYS.slice(0, 30)) for (const s of SLOTS) ideaFor(cfg(), noPins(), d, s, 2);
-    ideaWeek(cfg(), noPins(), MON, readDay);
     expect(JSON.stringify(allDocs())).toBe(before);
     expect(dayCounts(addD(MON, 3)).meals.done).toBe(0);
   });
@@ -229,12 +217,8 @@ describe('the built-in ideas are vegetarian (r4a #3) on a Vegetarian plan', () =
     expect(ideaPool(cfg(), noPins(), 'dinner', 1).some((i) => i.id === 'mine')).toBe(true);
     // Phase L6: the person's own chicken pie is left out on a Vegetarian plan too (its name says chicken).
     expect(ideaPool(cfg(), noPins({ diet: 'any' }), 'dinner', 1).some((i) => i.id === 'meaty')).toBe(false);
-    // Not even as a pinned favourite: the normal idea shows instead.
     const meaty = MEAL_LIBRARY.find((m) => m.slot === 'dinner' && (m.diet === 'meat' || m.diet === 'fish'));
     if (!meaty) throw new Error('no meat in the library');
-    const pin = pinFavourite(noPins(), { slot: 'dinner', id: meaty.id, days: [1] });
-    expect(ideaFor(cfg(), pin, MON, 'dinner')?.id).not.toBe(meaty.id);
-    expect(ideaFor(cfg(), pin, MON, 'dinner')?.from).not.toBe('pin');
     // The app's own library has meat and fish: those are what is left out.
     expect(MEAL_LIBRARY.filter((m) => m.diet === 'meat' || m.diet === 'fish').length).toBeGreaterThan(0);
   });
@@ -262,56 +246,15 @@ describe('pinned favourites', () => {
     const week = Array.from({ length: 10 }, (_, i) => ideaFor(cfg(), fresh, addD(MON, i), 'breakfast')?.id);
     expect(new Set(week).size).toBeGreaterThan(4);
   });
-  it('a shuffle on a pinned day steps through the list as on any day (r4b #8)', () => {
-    useDocs();
-    const p = pinFavourite(noPins(), { slot: 'lunch', id: 'lib-lentil-soup', days: [1] }),
-      plain = noPins();
-    const first = ideaFor(cfg(), plain, MON, 'lunch', 0);
-    if (first?.id !== 'lib-lentil-soup') expect(ideaFor(cfg(), p, MON, 'lunch', 1)?.id).toBe(first?.id);
-    expect(ideaFor(cfg(), p, MON, 'lunch', 1)?.id).not.toBe(ideaFor(cfg(), p, MON, 'lunch', 2)?.id);
-  });
-  it('never show one with an allergen the person has; one with a food they avoid shows with a note (r4a #2)', () => {
-    useDocs();
-    const eggs = pinFavourite(noPins({ allergens: ['eggs'] }), { slot: 'breakfast', id: 'lib-eggs-toast', days: [1] });
-    expect(ideaFor(cfg(), eggs, MON, 'breakfast')?.id).not.toBe('lib-eggs-toast');
-    expect(ideaFor(cfg(), eggs, MON, 'breakfast')?.from).not.toBe('pin');
-    const carrot = pinFavourite(noPins({ avoid: 'carrot' }), { slot: 'lunch', id: 'lib-lentil-soup', days: [1] });
-    expect(ideaFor(cfg(), carrot, MON, 'lunch')).toMatchObject({
-      id: 'lib-lentil-soup',
-      from: 'pin',
-      note: 'Your favourite has carrot in it',
-    });
-    expect(
-      ideaFor(cfg(), pinFavourite(noPins(), { slot: 'lunch', id: 'lib-lentil-soup', days: [1] }), MON, 'lunch'),
-    ).not.toHaveProperty('note');
-  });
-  it('are the idea on their days, until shuffled', () => {
-    useDocs();
-    const p = pinFavourite(noPins(), { slot: 'lunch', id: 'lib-lentil-soup', days: [1, 3] });
-    expect(ideaFor(cfg(), p, MON, 'lunch')).toMatchObject({ id: 'lib-lentil-soup', from: 'pin' });
-    expect(ideaFor(cfg(), p, MON, 'lunch', 1)?.id).not.toBe('lib-lentil-soup');
-    expect(ideaFor(cfg(), p, TUE, 'lunch')?.from).not.toBe('pin');
-  });
-  it('one per meal and weekday: a new pin takes the day, and unpinning frees it', () => {
-    useDocs();
-    let p = pinFavourite(noPins(), { slot: 'lunch', id: 'l1', days: [1, 2] });
-    p = pinFavourite(p, { slot: 'lunch', id: 'l2', days: [2, 3] });
-    expect(p.pins).toEqual([
-      { slot: 'lunch', id: 'l1', days: [1] },
-      { slot: 'lunch', id: 'l2', days: [2, 3] },
-    ]);
-    p = unpin(p, 'lunch', 1);
-    expect(p.pins).toEqual([{ slot: 'lunch', id: 'l2', days: [2, 3] }]);
-  });
   it('are saved with the other preferences, load back as saved, and Undo removes them', () => {
     useDocs();
     const before = structuredClone(cfg()),
-      p = pinFavourite(prefsWith({ protein: true, breakfast: 'sweet' }), { slot: 'snack', id: 's2', days: [6] }),
+      p = prefsWith({ protein: true, breakfast: 'sweet', pins: [{ slot: 'snack', id: 's2', days: [6] }] }),
       r = saveIdeaPrefs(cfg(), p);
     commit(r);
     const back = loadIdeaPrefs(cfg());
     expect(back.migrated).toBe(false);
-    expect(back.prefs).toEqual({ ...p, pins: p.pins });
+    expect(back.prefs).toEqual(p);
     undo(r);
     expect(cfg()).toEqual(before);
   });
@@ -361,15 +304,6 @@ describe('the choices for the next seven days (r4a #4, r5a #2, #3)', () => {
   const today = TUE;
   const empty = (): Choices => ({ v: 4, days: {} });
   const week = Array.from({ length: 7 }, (_, i) => addD(today, i));
-  /** Every meal row from today to six days on, and the shopping list, as text. */
-  // Today to six days on (stored), and the three days after (not stored yet: each depends on its own date only).
-  const rows = (p: IdeaPrefs, st: Choices | null) =>
-    JSON.stringify({
-      rows: [...week, addD(today, 7), addD(today, 8), addD(today, 9)].map((d) =>
-        SLOTS.map((s) => mealRow(cfg(), p, readDay, d, s, st)),
-      ),
-      shop: shoppingIdeas(cfg(), p, today, addD(today, 6), readDay, st),
-    });
   it('load: ids, shuffles, eating out and in per date; earlier versions read; junk tolerated; newer left alone', () => {
     expect(loadChoices(undefined, today)).toEqual(empty());
     expect(loadChoices({ v: 5, days: {} }, today)).toBeNull();
@@ -430,88 +364,6 @@ describe('the choices for the next seven days (r4a #4, r5a #2, #3)', () => {
         if (ideaPool(cfg(), p, s, dow(week[i] as string)).length > RECENT_DAYS + 1) expect(b).not.toBe(a);
       }
   });
-  it('a shuffle or a log on one day never changes another day’s idea, nor the shopping list for it (r5a #2)', () => {
-    useDocs();
-    const p = noPins();
-    let st = chooseIdeas(cfg(), p, readDay, empty(), today);
-    st = nextShuffle(cfg(), p, readDay, st, today, addD(today, 2), 'dinner');
-    st = nextShuffle(cfg(), p, readDay, st, today, addD(today, 2), 'dinner');
-    const before = week.map((d) => mealRow(cfg(), p, readDay, d, 'dinner', st).idea?.id),
-      shopBefore = shoppingIdeas(cfg(), p, today, addD(today, 6), readDay, st);
-    // Shuffling Wednesday changes Wednesday only.
-    const tueShown = before[1];
-    const st2 = nextShuffle(cfg(), p, readDay, st, today, addD(today, 1), 'dinner'),
-      after = week.map((d) => mealRow(cfg(), p, readDay, d, 'dinner', st2).idea?.id);
-    expect(after[1]).not.toBe(tueShown);
-    expect(after.filter((_, i) => i !== 1)).toEqual(before.filter((_, i) => i !== 1));
-    // Logging today's dinner as Thursday's idea changes no other day's row.
-    const was = rows(p, st2);
-    commit(
-      ((r) => {
-        if (!r.ok) throw new Error(r.problem);
-        return r;
-      })(logAte(plan(), dayOf, today, { n: String(after[2]), slot: 'dinner' })),
-    );
-    // And Sunday's dinner (six days on) logged as the next Monday's idea, which isn't stored yet.
-    const nextMon = mealRow(cfg(), p, readDay, addD(today, 7), 'dinner', st2).idea?.n ?? '';
-    commit(
-      ((r) => {
-        if (!r.ok) throw new Error(r.problem);
-        return r;
-      })(logAte(plan(), dayOf, addD(today, 6), { n: nextMon, slot: 'dinner' })),
-    );
-    const now = JSON.parse(rows(p, st2)) as { rows: unknown[][][]; shop: { d: string; slot: string }[] },
-      then = JSON.parse(was) as typeof now;
-    const others = (x: typeof now) => x.rows.map((r, i) => (i === 0 || i === 6 ? r.filter((_, k) => k !== 2) : r));
-    expect(others(now)).toEqual(others(then));
-    // Choosing again after the logs keeps every idea already stored.
-    const again = chooseIdeas(cfg(), p, readDay, st2, today);
-    for (const d of week.slice(1)) expect(again.days[d]?.id, d).toEqual(st2.days[d]?.id);
-    const keep = (x: { d: string; slot: string }) =>
-      !((x.d === today || x.d === addD(today, 6)) && x.slot === 'dinner');
-    expect(now.shop.filter(keep)).toEqual(then.shop.filter(keep));
-    expect(shopBefore.length).toBeGreaterThan(0);
-  });
-  it('shuffle: a different idea, stored; dates outside today to six days on left as they are', () => {
-    useDocs();
-    const p = noPins(),
-      st = chooseIdeas(cfg(), p, readDay, empty(), today);
-    let x = st;
-    const seen = new Set<string>();
-    for (let i = 0; i < 5; i++) {
-      const was = mealRow(cfg(), p, readDay, today, 'lunch', x).idea?.id;
-      x = nextShuffle(cfg(), p, readDay, x, today, today, 'lunch');
-      const now = mealRow(cfg(), p, readDay, today, 'lunch', x).idea?.id;
-      expect(now).not.toBe(was);
-      expect(x.days[today]?.id?.lunch).toBe(now);
-      seen.add(String(now));
-    }
-    expect(seen.size).toBeGreaterThan(2);
-    expect(shufflesFor(x, today, 'lunch')).toBeGreaterThan(0);
-    expect(nextShuffle(cfg(), p, readDay, st, today, addD(today, 7), 'lunch')).toEqual(st);
-    // Whatever is stored, a shuffle shows another idea: here the stored one is the very idea next in line (as a
-    // store from before, or a change in what is avoided, can leave it).
-    for (const s of SLOTS)
-      for (const d of week) {
-        const next = ideaFor(cfg(), p, d, s, 1, seenBefore(cfg(), p, readDay, st, d, s))?.id as string,
-          crafted: Choices = structuredClone(st);
-        ((crafted.days[d] ??= {}).id ??= {})[s] = next;
-        delete crafted.days[d]?.n;
-        const z = nextShuffle(cfg(), p, readDay, crafted, today, d, s);
-        expect(mealRow(cfg(), p, readDay, d, s, z).idea?.id, `${d} ${s}`).not.toBe(next);
-      }
-    // Even after the day before was shuffled (so what is avoided has changed), a shuffle shows another idea.
-    for (const s of SLOTS)
-      for (let i = 0; i < 6; i++) {
-        const d = addD(today, i),
-          e = addD(today, i + 1),
-          y = nextShuffle(cfg(), p, readDay, st, today, d, s),
-          was = mealRow(cfg(), p, readDay, e, s, y).idea?.id,
-          z = nextShuffle(cfg(), p, readDay, y, today, e, s);
-        expect(mealRow(cfg(), p, readDay, e, s, z).idea?.id, `${e} ${s}`).not.toBe(was);
-      }
-    expect(nextShuffle(cfg(), p, readDay, st, today, MON, 'lunch')).toEqual(st);
-  });
   it('a name logged, or an idea chosen, on the three days before isn’t chosen again (r4a #6)', () => {
     useDocs();
     const p = noPins(),
@@ -535,90 +387,13 @@ describe('the choices for the next seven days (r4a #4, r5a #2, #3)', () => {
     expect(seenBefore(cfg(), p, readDay, saved, wed, 'dinner')).toContain(tueIdea?.n);
     expect(mealRow(cfg(), p, readDay, wed, 'dinner', saved).idea?.n).not.toBe(tueIdea?.n);
   });
-  it('eating out per date shows "Eating out" and leaves the shopping list (r4a #4)', () => {
-    useDocs();
-    const fri = addD(MON, 4),
-      p = noPins(),
-      st = chooseIdeas(cfg(), p, readDay, setEatingOut(empty(), today, fri, 'dinner', true), today);
-    expect(mealRow(cfg(), p, readDay, fri, 'dinner', st).idea).toMatchObject({ id: 'out', out: true });
-    expect(st.days[fri]?.id?.dinner).toBeUndefined();
-    const sat = addD(MON, 5);
-    commit({
-      cfg: cfg(),
-      days: {
-        [sat]: { off: 'Holiday' },
-        [addD(MON, 3)]: { meals: { lunch: { id: 'own', n: 'Soup', kcal: 1, p: 1, done: true, own: true } } },
-      },
-    });
-    const items = shoppingIdeas(cfg(), p, today, addD(MON, 6), readDay, st),
-      expected = Array.from({ length: 6 }, (_, i) => addD(today, i))
-        .filter((d) => d !== sat)
-        .flatMap((d) =>
-          SLOTS.flatMap((s) => {
-            const idea = mealRow(cfg(), p, readDay, d, s, st).idea;
-            return idea && !idea.out ? [{ d, slot: s, idea, lib: !!libMeal(idea.id) }] : [];
-          }),
-        );
-    expect(items).toEqual(expected);
-    expect(items.some((x) => x.d === sat || (x.d === fri && x.slot === 'dinner'))).toBe(false);
-    expect(items.some((x) => x.d === addD(MON, 3) && x.slot === 'lunch')).toBe(false);
-    expect(items.some((x) => x.lib) && items.some((x) => !x.lib)).toBe(true);
-  });
-  it('a pinned "Eating out" can be turned off for one date: eating in that day only (r5a #3)', () => {
-    useDocs();
-    const p = loadIdeaPrefs(cfg()).prefs,
-      sun = addD(MON, 6),
-      nextSun = addD(sun, 7);
-    expect(mealRow(cfg(), p, readDay, sun, 'dinner', null).idea).toMatchObject({ out: true });
-    let st = setEatingOut(empty(), today, sun, 'dinner', false);
-    expect(eatingIn(st, sun, 'dinner')).toBe(true);
-    st = chooseIdeas(cfg(), p, readDay, st, today);
-    const idea = mealRow(cfg(), p, readDay, sun, 'dinner', st).idea;
-    expect(idea?.out).toBeFalsy();
-    expect(idea?.id).toBe(st.days[sun]?.id?.dinner);
-    expect(shoppingIdeas(cfg(), p, sun, sun, readDay, st).some((x) => x.slot === 'dinner')).toBe(true);
-    // Another Sunday is still eating out; turning it back on is eating out again.
-    expect(mealRow(cfg(), p, readDay, nextSun, 'dinner', st).idea).toMatchObject({ out: true });
-    st = setEatingOut(st, today, sun, 'dinner', true);
-    expect(mealRow(cfg(), p, readDay, sun, 'dinner', st).idea).toMatchObject({ out: true });
-    expect(eatingIn(st, sun, 'dinner')).toBe(false);
-  });
-  it('resetChoices drops the stored ideas (after the preferences change) and keeps eating out and in', () => {
-    useDocs();
-    const p = noPins(),
-      st = chooseIdeas(cfg(), p, readDay, setEatingOut(empty(), today, today, 'dinner', true), today);
-    expect(resetChoices(st, today)).toEqual({ v: 4, days: { [today]: { out: ['dinner'] } } });
-    // A stored idea that no longer fits is chosen again.
-    const id = st.days[addD(today, 1)]?.id?.lunch as string,
-      without = {
-        ...p,
-        avoid: (libMeal(id)?.n ?? ideaPool(cfg(), p, 'lunch', 3).find((i) => i.id === id)?.n ?? '').split(' ')[0] ?? '',
-      };
-    const again = chooseIdeas(cfg(), without, readDay, st, today);
-    expect(again.days[addD(today, 1)]?.id?.lunch).not.toBe(id);
-  });
 });
 
-describe('the week of ideas', () => {
-  it('is seven days by four meals: what was logged, else the idea, as each row shows it', () => {
-    useMixed();
-    const p = noPins(),
-      st = nextShuffle(cfg(), p, readDay, chooseIdeas(cfg(), p, readDay, { v: 4, days: {} }, TUE), TUE, TUE, 'dinner'),
-      g = ideaWeek(cfg(), p, MON, readDay, st);
-    expect(g.rows.map((r) => r.date)).toEqual(Array.from({ length: 7 }, (_, i) => addD(MON, i)));
-    expect(g.rows[0]?.name).toBe('Monday');
-    expect(g.rows[0]?.cells.breakfast.logged?.n).toBe('Eggs on toast');
-    expect(g.rows[1]?.cells.lunch.logged?.n).toBe('Leftover pasta bake');
-    expect(g.rows[1]?.cells.dinner.idea?.id).toBe(st.days[TUE]?.id?.dinner);
-    for (let i = 0; i < 7; i++)
-      expect(g.rows[i]?.cells.dinner).toEqual(mealRow(cfg(), p, readDay, addD(MON, i), 'dinner', st));
-    expect(g.shown).toBe(true);
-  });
+describe('ideas in MyFitnessPal mode', () => {
   it('still shows ideas in MyFitnessPal mode, where logging goes to the totals', () => {
     useDocs({}, (c) => {
       c.settings.track.food = 'mfp';
     });
-    expect(ideaWeek(cfg(), noPins(), MON, readDay).shown).toBe(true);
     expect(ideaFor(cfg(), noPins(), MON, 'lunch')).not.toBeNull();
     expect(logRoute(cfg())).toBe('mfp');
   });
@@ -632,8 +407,9 @@ describe('logging the idea, a recent meal or what was typed', () => {
     if (!idea) throw new Error('no idea');
     const a = logIdea(plan(), dayOf, wed, 'dinner', idea);
     if (!a.ok) throw new Error(a.problem);
-    saveAte(wed, 'dinner', { n: idea.n, kcal: idea.kcal, p: idea.p, c: null, f: null, fi: null, keep: false });
-    expect(stored(a.days[wed])).toEqual(stored(readDay(wed)));
+    const b = logAte(plan(), dayOf, wed, { n: idea.n, kcal: idea.kcal, p: idea.p, slot: 'dinner' });
+    if (!b.ok) throw new Error(b.problem);
+    expect(stored(a.days[wed])).toEqual(stored(b.days[wed]));
   });
   it('recent meals: what was logged lately, newest first, each once; logging one is typing it', () => {
     useMixed();
@@ -688,12 +464,17 @@ describe('logging the idea, a recent meal or what was typed', () => {
 });
 
 describe('logging what you ate', () => {
-  it('for a meal: stores exactly what the app’s "I had something else" stores', () => {
+  it('for a meal: the meal counts as had, with what was typed', () => {
     useMixed();
     const r = logAte(plan(), dayOf, addD(MON, 3), { n: ' Bean chilli ', p: 24, kcal: 520, slot: 'dinner' });
     if (!r.ok) throw new Error(r.problem);
-    saveAte(addD(MON, 3), 'dinner', { n: ' Bean chilli ', p: 24, kcal: 520, c: null, f: null, fi: null, keep: false });
-    expect(stored(r.days[addD(MON, 3)])).toEqual(stored(readDay(addD(MON, 3))));
+    expect(r.days[addD(MON, 3)]?.meals?.dinner).toMatchObject({
+      n: 'Bean chilli',
+      p: 24,
+      kcal: 520,
+      done: true,
+      own: true,
+    });
     expect(r).toMatchObject({ where: 'slot', slot: 'dinner', replaced: null, kept: false });
     commit(r);
     expect(dayCounts(addD(MON, 3)).meals.done).toBe(1);
@@ -770,20 +551,6 @@ describe('logging what you ate', () => {
     useDocs({ [MON]: { food: Array.from({ length: 30 }, () => ({ n: 'Tea', kcal: 0, p: 0 })) } });
     expect(logAte(plan(), dayOf, MON, { n: 'Soup', p: 10 })).toMatchObject({ reason: 'day-full' });
   });
-  it('suggests the meal to log against from the time: the latest one not yet had', () => {
-    useMixed();
-    const p = plan();
-    expect(suggestSlot(p, dayOf(TUE), '07:00')).toBe('breakfast');
-    expect(suggestSlot(p, dayOf(TUE), '13:00')).toBe('breakfast'); // lunch was had
-    expect(suggestSlot(p, dayOf(SUN), '13:00')).toBe('lunch');
-    expect(suggestSlot(p, dayOf(SUN), '21:00')).toBe('dinner');
-    const all: Day = { meals: Object.fromEntries(SLOTS.map((s) => [s, eaten('x', 1)])) };
-    expect(suggestSlot(p, all, '21:00')).toBeNull();
-    useDocs({}, (c) => {
-      c.settings.track.food = 'mfp';
-    });
-    expect(suggestSlot(plan(), {}, '12:00')).toBeNull();
-  });
 });
 
 describe('round 1 review: meals', () => {
@@ -824,9 +591,6 @@ describe('allergens in the person’s own meals and the starter options (r5a #1)
         if (x && !libMeal(x.id)) expect(x.n).not.toMatch(/nuts|milk|yoghurt|peanut/i);
       }
     expect(ideaPool(cfg(), nut, 'breakfast', 1).map((i) => i.id)).not.toContain('b3');
-    // Pinned, it isn't shown: the meal's normal idea is.
-    const pin = pinFavourite(nut, { slot: 'breakfast', id: 'b3', days: [1] });
-    expect(ideaFor(cfg(), pin, MON, 'breakfast')?.id).not.toBe('b3');
     // The starter's own tags count too: "Stir-fry with rice" has soya in its usual version.
     expect(ideaPool(cfg(), noPins({ allergens: ['soya'] }), 'dinner', 1).map((i) => i.id)).not.toContain('d1');
     expect(ideaPool(cfg(), noPins(), 'dinner', 1).map((i) => i.id)).toContain('d1');
@@ -835,17 +599,6 @@ describe('allergens in the person’s own meals and the starter options (r5a #1)
     useDocs();
     const dairy = noPins({ avoid: 'dairy' });
     expect(ideaPool(cfg(), dairy, 'breakfast', 1).map((i) => i.id)).not.toContain('b1');
-    expect(
-      ideaFor(cfg(), pinFavourite(dairy, { slot: 'breakfast', id: 'b1', days: [1] }), MON, 'breakfast'),
-    ).toMatchObject({ id: 'b1', from: 'pin', note: 'Your favourite has dairy in it' });
-    expect(
-      ideaFor(
-        cfg(),
-        pinFavourite(noPins({ avoid: 'rice, mushrooms' }), { slot: 'dinner', id: 'd1', days: [1] }),
-        MON,
-        'dinner',
-      ),
-    ).toMatchObject({ id: 'd1', note: 'Your favourite has rice in it' });
   });
   it('a pin made from an old planned meal says "Has rice in it", not "Your favourite…"', () => {
     useDocs({}, (c) => {
@@ -861,8 +614,7 @@ describe('allergens in the person’s own meals and the starter options (r5a #1)
   });
 });
 
-describe('the starter plan’s meat option is never a pin, an idea or a shopping item (r5b #3)', () => {
-  const MEAT = /\b(chicken|beef|turkey|pork|bacon|ham|lamb|mince|salmon|tuna|prawns?|fish|mackerel|cod|sausages?)\b/i;
+describe('the starter plan’s meat option is never a pin or an idea (r5b #3)', () => {
   it('not from an old planned meal, not pinned directly, not saved, not loaded, not shown', () => {
     const c = defaultCfg();
     c.picks[2] = { ...c.picks[2], lunch: 'l1' }; // Tuesday lunch changed to the chicken or tofu wrap
@@ -870,29 +622,7 @@ describe('the starter plan’s meat option is never a pin, an idea or a shopping
     expect(prefs.pins.some((p) => p.id === 'l1')).toBe(false);
     expect(picksToPins(c).some((p) => p.id === 'l1')).toBe(false);
     expect(allowedPin(c, { slot: 'lunch', id: 'l1' })).toBe(false);
-    expect(pinFavourite(prefs, { slot: 'lunch', id: 'l1', days: [3] }, c)).toEqual(prefs);
-    // Pinned anyway (no plan given, or stored by an older version): never shown, saved or loaded.
-    const forced = pinFavourite(prefs, { slot: 'lunch', id: 'l1', days: [3] });
-    const wed = '2026-12-09',
-      row = mealRow(c, forced, () => undefined, wed, 'lunch', null);
-    expect(row.idea?.id).not.toBe('l1');
-    expect(MEAT.test(row.idea?.n ?? '')).toBe(false);
-    expect(shoppingIdeas(c, forced, wed, wed, () => undefined, null).some((x) => x.idea.id === 'l1')).toBe(false);
-    // Phase L6 (the owner's decision): a pin that doesn't fit the diet is kept and flagged, never silently deleted;
-    // the person decides. It is still never shown.
-    const saved = saveIdeaPrefs(c, forced).cfg,
-      stored = (saved.settings.mealPrefs as unknown as { ideas: { pins: { id: string }[] } }).ideas.pins;
-    expect(stored.some((p) => p.id === 'l1')).toBe(true);
-    expect(loadIdeaPrefs(saved).prefs.pins.some((p) => p.id === 'l1')).toBe(true);
-    expect(pinFlags(saved, loadIdeaPrefs(saved).prefs)).toEqual([
-      {
-        pin: { slot: 'lunch', id: 'l1', days: [3] },
-        name: 'Chicken or tofu salad wrap',
-        kind: 'diet',
-        why: 'Has poultry',
-      },
-    ]);
-    expect(mealRow(saved, loadIdeaPrefs(saved).prefs, () => undefined, wed, 'lunch', null).idea?.id).not.toBe('l1');
+    const wed = '2026-12-09';
     const raw = structuredClone(c);
     (raw.settings.mealPrefs as unknown as Record<string, unknown>).ideas = {
       v: 1,
@@ -907,73 +637,7 @@ describe('the starter plan’s meat option is never a pin, an idea or a shopping
     expect(mealRow(c, prefs, () => undefined, wed, 'lunch', st).idea?.id).not.toBe('l1');
     expect(chooseIdeas(c, prefs, () => undefined, st, wed).days[wed]?.id?.lunch).not.toBe('l1');
   });
-  it('no meat or fish in any idea or shopping item, over random preferences, pins and shuffles', () => {
-    const ids = [
-      ...MEAL_LIBRARY.map((m) => m.id),
-      'b1',
-      'b2',
-      'b3',
-      'l1',
-      'l2',
-      'l3',
-      'd1',
-      'd2',
-      'd3',
-      's1',
-      's2',
-      'out',
-    ];
-    fc.assert(
-      fc.property(
-        fc.record({
-          diet: fc.constantFrom('any', 'pescatarian', 'vegetarian', 'vegan'),
-          avoid: fc.constantFrom('', 'rice', 'egg, beans'),
-          allergens: fc.subarray(['gluten', 'milk', 'eggs', 'nuts', 'soya', 'fish']),
-        }),
-        fc.array(
-          fc.record({
-            slot: fc.constantFrom('breakfast', 'lunch', 'dinner', 'snack'),
-            id: fc.constantFrom(...ids),
-            days: fc.subarray([0, 1, 2, 3, 4, 5, 6]),
-          }),
-          { maxLength: 8 },
-        ),
-        fc.integer({ min: 0, max: 30 }),
-        fc.integer({ min: 0, max: 12 }),
-        (mp, pins, off, sh) => {
-          const c = defaultCfg();
-          (c.settings as unknown as { mealPrefs: unknown }).mealPrefs = {
-            ...mp,
-            budget: 'any',
-            time: 'any',
-            ideas: { v: 1, quickWeekdays: false, protein: false, breakfast: 'any', pins },
-          };
-          const { prefs } = loadIdeaPrefs(c),
-            d = addD('2026-12-07', off);
-          let st = chooseIdeas(c, prefs, () => undefined, { v: 4, days: {} }, d);
-          for (let i = 0; i < sh % 4; i++) st = nextShuffle(c, prefs, () => undefined, st, d, addD(d, i), 'dinner');
-          for (const s of SLOTS) {
-            const a = ideaFor(c, prefs, d, s, sh);
-            if (a) expect(MEAT.test(a.n), a.n).toBe(false);
-            for (let i = 0; i < 7; i++) {
-              const r = mealRow(c, prefs, () => undefined, addD(d, i), s, forcePins(st, pins, d));
-              if (r.idea) expect(MEAT.test(r.idea.n), r.idea.n).toBe(false);
-            }
-          }
-          for (const x of shoppingIdeas(c, prefs, d, addD(d, 6), () => undefined, st))
-            expect(MEAT.test(x.idea.n), x.idea.n).toBe(false);
-        },
-      ),
-      { numRuns: 300 },
-    );
-  }, 120000);
 });
-/** Choices that also claim each pinned meal was chosen, as a damaged or older store might. */
-function forcePins(st: Choices, pins: { slot: string; id: string }[], d: string): Choices {
-  const out = structuredClone(st);
-  for (const p of pins) ((out.days[d] ??= {}).id ??= {})[p.slot as 'lunch'] = p.id;
-  return out;
-}
 
 describe('allergens in the person’s own meals: ticked first, the name as a fallback (r6 #3)', () => {
   // [name, allergen, whether the name suggests it]: the misses and the false matches the round 6 review found.
@@ -1055,9 +719,6 @@ describe('allergens in the person’s own meals: ticked first, the name as a fal
     // "None" with something ticked is contradictory: the safe reading, with the name checked too.
     expect(ids(['milk'])).not.toContain('x6');
     expect(ids(['soya'])).not.toContain('x6');
-    // As a pin: never shown with an allergen it has.
-    const pin = pinFavourite(noPinsFor(c, { allergens: ['milk'] }), { slot: 'lunch', id: 'x3', days: [2] });
-    expect(ideaFor(c, pin, addD(MON, 1), 'lunch')?.id).not.toBe('x3');
     // Junk in the ticked list is ignored, known names kept.
     (c.meals.lunch[1] as { allergens?: unknown }).allergens = ['nuts', 'bogus', 3];
     expect(ids(['nuts'])).not.toContain('x2');
@@ -1088,155 +749,3 @@ describe('allergens in the person’s own meals: ticked first, the name as a fal
   });
 });
 const noPinsFor = (c: Cfg, o: Partial<IdeaPrefs> = {}): IdeaPrefs => ({ ...loadIdeaPrefs(c).prefs, pins: [], ...o });
-
-/* ----- round 6 review probes ----- */
-const base6 = (): Cfg => {
-  const c = defaultCfg();
-  c.settings.start = MON;
-  return c;
-};
-const prefsOf6 = (c: Cfg, o: Partial<IdeaPrefs> = {}): IdeaPrefs => ({ ...loadIdeaPrefs(c).prefs, ...o });
-describe('stored ideas are per date (r6 probe)', () => {
-  it('shuffle and log never change another day, shopping list stable', () => {
-    fc.assert(
-      fc.property(
-        fc.array(fc.tuple(fc.integer({ min: 0, max: 6 }), fc.constantFrom(...SLOTS), fc.boolean()), {
-          minLength: 1,
-          maxLength: 25,
-        }),
-        fc.integer({ min: 0, max: 20 }),
-        (ops, off) => {
-          const today = addD(MON, off);
-          let c = base6();
-          const days: Record<string, Day> = {};
-          const dayOf = (d: string) => days[d];
-          const p = prefsOf6(c);
-          let st: Choices = chooseIdeas(c, p, dayOf, { v: 4, days: {} }, today);
-          for (const [i, slot, isLog] of ops) {
-            const d = addD(today, i);
-            const before = SLOTS.flatMap((s) => Array.from({ length: 7 }, (_, k) => [addD(today, k), s] as const)).map(
-              ([dd, s]) => [dd, s, JSON.stringify(mealRow(c, p, dayOf, dd, s, st))] as const,
-            );
-            const shopBefore = shoppingIdeas(c, p, today, addD(today, 6), dayOf, st)
-              .filter((x) => !(x.d === d && x.slot === slot))
-              .map((x) => `${x.d}${x.slot}${x.idea.id}`);
-            if (isLog) {
-              const r = mealRow(c, p, dayOf, d, slot, st);
-              if (r.idea) {
-                const res = logIdea(c, dayOf, d, slot, r.idea);
-                if (res.ok) {
-                  c = res.cfg;
-                  for (const [k, v] of Object.entries(res.days)) days[k] = v as Day;
-                }
-              }
-            } else st = nextShuffle(c, p, dayOf, st, today, d, slot);
-            st = chooseIdeas(c, p, dayOf, st, today);
-            st = loadChoices(JSON.parse(JSON.stringify(st)), today) as Choices;
-            for (const [dd, s, j] of before) {
-              if (dd === d && s === slot) continue;
-              expect(
-                JSON.stringify(mealRow(c, p, dayOf, dd, s, st)),
-                `${dd} ${s} after ${isLog ? 'log' : 'shuffle'} ${d} ${slot}`,
-              ).toBe(j);
-            }
-            const shopAfter = shoppingIdeas(c, p, today, addD(today, 6), dayOf, st)
-              .filter((x) => !(x.d === d && x.slot === slot))
-              .map((x) => `${x.d}${x.slot}${x.idea.id}`);
-            expect(shopAfter).toEqual(shopBefore);
-          }
-        },
-      ),
-      { numRuns: 150 },
-    );
-  }, 120000);
-
-  it('a shuffle shows a different idea, then the stored one sticks across days moving on', () => {
-    const c = base6(),
-      p = prefsOf6(c),
-      dayOf = () => undefined;
-    let st = chooseIdeas(c, p, dayOf, { v: 4, days: {} }, MON);
-    const wed = addD(MON, 2);
-    const a = mealRow(c, p, dayOf, wed, 'dinner', st).idea?.id;
-    st = nextShuffle(c, p, dayOf, st, MON, wed, 'dinner');
-    const b = mealRow(c, p, dayOf, wed, 'dinner', st).idea?.id;
-    expect(b).not.toBe(a);
-    // move on two days
-    const st2 = chooseIdeas(c, p, dayOf, loadChoices(st, addD(MON, 2)) as Choices, addD(MON, 2));
-    expect(mealRow(c, p, dayOf, wed, 'dinner', st2).idea?.id).toBe(b);
-  });
-});
-
-describe('eating in over a pinned eating out (r6 probe)', () => {
-  it('Sunday dinner pinned out (starter); turned off -> an idea; on again -> out', () => {
-    const c = base6(),
-      p = prefsOf6(c),
-      dayOf = () => undefined;
-    const sun = addD(MON, 6);
-    expect(p.pins.some((x) => x.id === 'out')).toBe(true);
-    let st = chooseIdeas(c, p, dayOf, { v: 4, days: {} }, MON);
-    expect(mealRow(c, p, dayOf, sun, 'dinner', st).idea?.out).toBe(true);
-    st = setEatingOut(st, MON, sun, 'dinner', false);
-    st = chooseIdeas(c, p, dayOf, st, MON);
-    const r = mealRow(c, p, dayOf, sun, 'dinner', st);
-    expect(r.idea?.out).toBeFalsy();
-    expect(r.idea).not.toBeNull();
-    expect(shoppingIdeas(c, p, MON, sun, dayOf, st).some((x) => x.d === sun && x.slot === 'dinner')).toBe(true);
-    // shuffle on that eating-in day keeps it in
-    const st3 = nextShuffle(c, p, dayOf, st, MON, sun, 'dinner');
-    expect(mealRow(c, p, dayOf, sun, 'dinner', st3).idea?.out).toBeFalsy();
-    // next Sunday unaffected
-    const nextSun = addD(sun, 7);
-    const st4 = chooseIdeas(c, p, dayOf, loadChoices(st3, addD(MON, 7)) as Choices, addD(MON, 7));
-    expect(mealRow(c, p, dayOf, nextSun, 'dinner', st4).idea?.out).toBe(true);
-    st = setEatingOut(st3, MON, sun, 'dinner', true);
-    expect(mealRow(c, p, dayOf, sun, 'dinner', st).idea?.out).toBe(true);
-  });
-});
-
-describe('no meat or listed allergen anywhere (r6 probe)', () => {
-  const MEATY = new Set(MEAL_LIBRARY.filter((m) => m.diet === 'meat' || m.diet === 'fish').map((m) => m.id));
-  it('random prefs, pins, shuffles', () => {
-    fc.assert(
-      fc.property(
-        fc.subarray(['milk', 'eggs', 'gluten', 'nuts', 'peanuts', 'soya', 'fish', 'sesame'] as Allergen[]),
-        fc.array(
-          fc.record({
-            slot: fc.constantFrom(...SLOTS),
-            id: fc.constantFrom(...MEAL_LIBRARY.map((m) => m.id), 'l1', 'b1', 'b2', 'b3', 'l2', 'd1', 'out'),
-            days: fc.subarray([0, 1, 2, 3, 4, 5, 6], { minLength: 1 }),
-          }),
-          { maxLength: 6 },
-        ),
-        fc.array(fc.tuple(fc.integer({ min: 0, max: 6 }), fc.constantFrom(...SLOTS)), { maxLength: 15 }),
-        fc.boolean(),
-        (allergens, pins, shuffles, picksMeat) => {
-          const c = base6();
-          if (picksMeat) {
-            c.picks[2] = { ...c.picks[2], lunch: 'l1', dinner: 'chicken-wrap' } as never;
-            c.picks[3] = { ...c.picks[3], lunch: 'tuna-pasta' } as never;
-          }
-          let p = prefsOf6(c, { allergens });
-          for (const pin of pins) p = pinFavourite(p, pin as never);
-          const dayOf = () => undefined;
-          let st = chooseIdeas(c, p, dayOf, { v: 4, days: {} }, MON);
-          for (const [i, s] of shuffles) st = nextShuffle(c, p, dayOf, st, MON, addD(MON, i), s);
-          const wk = ideaWeek(c, p, MON, dayOf, st);
-          for (const row of wk.rows)
-            for (const s of SLOTS) {
-              const i = row.cells[s].idea;
-              if (!i || i.out) continue;
-              expect(MEATY.has(i.id), `${i.id}`).toBe(false);
-              expect(/chicken|tuna|salmon|beef|turkey|prawn/i.test(i.n), i.n).toBe(false);
-              const lib = libMeal(i.id);
-              if (lib)
-                expect(
-                  lib.allergens.some((a) => allergens.includes(a)),
-                  i.id,
-                ).toBe(false);
-            }
-        },
-      ),
-      { numRuns: 300 },
-    );
-  }, 60_000);
-});

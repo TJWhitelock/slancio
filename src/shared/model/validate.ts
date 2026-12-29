@@ -395,7 +395,7 @@ export function cleanCfg(raw: unknown): Cfg {
     .filter((x, i, a) => x && a.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i)
     .slice(0, 12);
   st.mealPrefs = cleanPrefs(s.mealPrefs);
-  // Phase L6: the diet type; the answers' diet always follows it, so the ready-made weeks read the same diet.
+  // Phase L6: the diet type; the answers' diet always follows it, so the meal ideas read the same diet.
   st.diet = cleanDiet(s.diet) ?? d.settings.diet;
   st.mealPrefs.diet = st.diet;
   // Phase I's preferences for meal ideas (pins and the rest), kept beside the answers; a newer version as it is.

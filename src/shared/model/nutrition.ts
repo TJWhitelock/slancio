@@ -1,82 +1,16 @@
-// Phase L6: protein-rich foods and the nutrients worth watching on each diet, from the Phase L research brief §4
-// (notes/research/phaseL-research.md). Protein values are USDA FoodData Central (SR Legacy) per 100 g, as the brief
-// gives them, with a typical UK portion; foods the brief says to "use the pack label" for carry no number. The protein
-// suggestion went with its card (readiness R14).
-import { type Diet, type FoodTag, fitsDiet } from './diet.ts';
+// Phase L6: protein-rich snack ideas and the nutrients worth watching on each diet, from the Phase L research brief §4
+// (notes/research/phaseL-research.md). Protein values are USDA FoodData Central (SR Legacy), as the brief gives them,
+// for a typical UK portion. The protein suggestion went with its card (readiness R14).
+import type { Diet } from './diet.ts';
 import type { Aisle, LibMeal } from './meals.ts';
 import type { Allergen } from './prefs.ts';
 
-/* ----- protein-rich foods (§4.4) ----- */
-export interface ProteinFood {
-  id: string;
-  /** The food, as the list shows it. */
-  n: string;
-  tags: readonly FoodTag[];
-  allergens: readonly Allergen[];
-  /** Grams of protein per 100 g, or null: check the pack label. */
-  per100: number | null;
-  /** A typical UK portion, in words ("150 g", "2 large (100 g)"). */
-  portion: string;
-  /** Grams of protein in that portion, or null: check the pack label. */
-  perPortion: number | null;
-  /** The USDA FoodData Central id the figure is from. */
-  fdc: number | null;
-}
-const f = (
-  id: string,
-  n: string,
-  tags: FoodTag[],
-  allergens: Allergen[],
-  per100: number | null,
-  portion: string,
-  perPortion: number | null,
-  fdc: number | null,
-): ProteinFood => ({ id, n, tags, allergens, per100, portion, perPortion, fdc });
-/** The brief's table, in its order, then the foods it says to read the pack label for. */
-export const PROTEIN_FOODS: readonly ProteinFood[] = [
-  f('chicken', 'Chicken breast, roasted', ['poultry'], [], 31.0, '120 g', 37, 171477),
-  f('beef', 'Beef mince 90% lean, cooked', ['meat'], [], 28.4, '100 g', 28, 171794),
-  f('salmon', 'Salmon, farmed, cooked', ['fish'], ['fish'], 22.1, '140 g', 31, 175168),
-  f('cod', 'Cod, cooked', ['fish'], ['fish'], 22.8, '140 g', 32, 171956),
-  f('tuna', 'Tuna, tinned in water, drained', ['fish'], ['fish'], 19.4, '100 g', 19, 173709),
-  f('prawns', 'Prawns, cooked', ['shellfish'], ['crustaceans'], 24.0, '80 g', 19, 175180),
-  f('eggs', 'Eggs', ['egg'], ['eggs'], 12.6, '2 large (100 g)', 13, 171287),
-  f('greek', 'Greek-style yoghurt, low-fat', ['dairy'], ['milk'], 9.95, '150 g', 15, 170903),
-  f('cottage', 'Cottage cheese, 1% fat', ['dairy'], ['milk'], 12.4, '100 g', 12, 173417),
-  f('cheddar', 'Cheddar', ['dairy'], ['milk'], 22.9, '30 g', 7, 173414),
-  f('milk', 'Milk', ['dairy'], ['milk'], 3.15, '250 ml', 8, 171265),
-  f('tofu', 'Tofu, firm, calcium-set', [], ['soya'], 17.3, '100 g', 17, 172475),
-  f('tempeh', 'Tempeh', [], ['soya'], 20.3, '100 g', 20, 174272),
-  f('edamame', 'Edamame', [], ['soya'], 11.9, '80 g', 10, 168411),
-  f('lentils', 'Lentils, boiled', [], [], 9.02, '150 g', 14, 172421),
-  f('chickpeas', 'Chickpeas, boiled', [], [], 8.86, '150 g', 13, 173757),
-  f('kidney', 'Kidney beans, boiled', [], [], 9.49, '150 g', 14, 175197),
-  f('black', 'Black beans, boiled', [], [], 8.86, '150 g', 13, 173735),
-  f('soya-drink', 'Soya drink, unsweetened, fortified', [], ['soya'], 2.86, '250 ml', 7, 175215),
-  f('hemp', 'Hemp seeds, hulled', [], [], 31.6, '30 g', 9, 170148),
-  f('peanut', 'Peanut butter', [], ['peanuts'], 22.2, '2 tbsp (32 g)', 7, 172470),
-  f('almonds', 'Almonds', [], ['nuts'], 21.2, '30 g', 6, 170567),
-  f('oats', 'Oats, dry', [], ['gluten'], 13.2, '40 g', 5, 173904),
-  f('quinoa', 'Quinoa, cooked', [], [], 4.4, '185 g', 8, 168917),
-  // Use the pack label (§4.4): no reputable per-100 g figure was found for these. Quorn has egg white; seitan is
-  // wheat gluten; protein powders vary (whey is from milk), so they are tagged cautiously.
-  f('quorn', 'Quorn and other mycoprotein', ['egg'], ['eggs'], null, 'Check the pack', null, null),
-  f('seitan', 'Seitan', [], ['gluten', 'soya'], null, 'Check the pack', null, null),
-  f('skyr', 'Skyr', ['dairy'], ['milk'], null, 'Check the pack', null, null),
-  f('baked-beans', 'Baked beans', [], [], null, 'Check the pack', null, null),
-  f('powder', 'Protein powder', ['dairy'], ['milk', 'soya'], null, 'Check the pack', null, null),
-];
-/** The protein-rich foods a diet eats, without any of the allergens given. */
-export const proteinFoods = (diet: Diet, allergens: readonly Allergen[] = []): ProteinFood[] =>
-  PROTEIN_FOODS.filter((x) => fitsDiet(diet, x.tags) && !x.allergens.some((a) => allergens.includes(a)));
-
 /**
- * Snack ideas made from the table, where a food is a snack on its own (the app's style: a short name and its portion).
- * Their protein is the table's per portion. Their calories (not in the brief) are per portion from UK CoFID or the same
+ * Snack ideas from the brief's protein-rich foods (§4.4), where a food is a snack on its own (the app's style: a short
+ * name and its portion). Their protein is the brief's per portion. Their calories (not in the brief) are per portion from UK CoFID or the same
  * FoodData Central entry, checked against typical UK labels (small fixes, 11 Dec); null where no figure agrees with the
  * protein, so `noKcal` says so (the app shows protein only, and logs no calories). Skyr has no number: `label` says to
- * read the pack. Foods that are part of a meal (mince, lentils, tofu) stay in the list above; eggs and edamame are
- * snack ideas already.
+ * read the pack. Eggs and edamame are snack ideas already.
  */
 const snack = (
   id: string,
@@ -196,5 +130,3 @@ export const NUTRIENTS: Record<Diet, readonly Nutrient[]> = {
     ZINC,
   ],
 };
-/** The nutrients worth watching on a diet, as "Name: line." strings, in order. */
-export const nutrientLines = (diet: Diet): string[] => NUTRIENTS[diet].map((x) => `${x.name}: ${x.line}`);

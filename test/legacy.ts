@@ -3,7 +3,7 @@
 // no plan history still counts exactly as it did, and shows where these rewrote the past.
 import { addD, dow, today, wkStart } from '../src/shared/model/dates.ts';
 import { CLASS_ID, MAC, type MacKey, SLOTS } from '../src/shared/model/defaults.ts';
-import type { Block, Extra } from '../src/shared/model/types.ts';
+import type { Block, DaySlot, Extra } from '../src/shared/model/types.ts';
 import { cfg, readDay } from '../src/app/lib/docs.ts';
 import { habitDone } from '../src/app/lib/habits.ts';
 import {
@@ -32,11 +32,21 @@ import {
   type WeekStats,
 } from '../src/app/lib/plan.ts';
 import { studyOn } from '../src/app/lib/study.ts';
-import { type Item, SLOT_TIME } from '../src/app/lib/today.ts';
+import type { Item } from '../src/app/lib/today.ts';
 import type { Target, WeekDay } from '../src/app/lib/week.ts';
 import type { ProteinDay, ProteinWeek } from '../src/app/lib/eat.ts';
 
 export { blockMinutes };
+
+/** When each meal sat on the old timeline. */
+const SLOT_TIME: Record<DaySlot, string> = {
+  breakfast: '08:00',
+  amsnack: '10:30',
+  lunch: '12:30',
+  snack: '16:00',
+  dinner: '19:00',
+  evesnack: '21:00',
+};
 
 export function blocksFor(d: string): { base: Block[]; extra: Extra[]; skip: Record<string, { to: string }> } {
   const rec = readDay(d),

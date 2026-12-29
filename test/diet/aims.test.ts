@@ -12,10 +12,10 @@ import * as A from '../../src/app/lib/actions.ts';
 import { aimLine, aimsFoot, aimsOn } from '../../src/app/lib/aims.ts';
 import { allDocs } from '../../src/app/lib/docs.ts';
 import { setEatingTimes } from '../../src/app/lib/foodprefs.ts';
-import { addRecipeTo, ideaPrefs, rowFor } from '../../src/app/lib/ideas.ts';
+import { ideaPrefs } from '../../src/app/lib/ideas.ts';
 import { parseRecipe } from '../../src/app/lib/recipepage.ts';
 import { _rereadRecipesForTest } from '../../src/app/lib/recipestore.ts';
-import { IDEAS } from '../../src/app/lib/storage.ts';
+import { IDEAS, RECIPES } from '../../src/app/lib/storage.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
@@ -307,7 +307,13 @@ describe('the meal sheet', () => {
       c.settings.diet = 'any';
       c.settings.mealPrefs = { ...c.settings.mealPrefs, diet: 'any' };
     });
-    expect(addRecipeTo(WED, 'dinner', { code: 't-basic-01', pct: 100, portions: 1 }, r)).not.toBeNull();
+    // As this phone kept it then: the recipe's page (recipestore.ts) and the choice (ideas.ts).
+    localStorage.setItem(RECIPES, JSON.stringify({ v: 1, list: [{ r, at: 1 }] }));
+    _rereadRecipesForTest();
+    localStorage.setItem(
+      IDEAS,
+      JSON.stringify({ v: 4, days: { [WED]: { rec: { dinner: { code: 't-basic-01', pct: 100, portions: 1 } } } } }),
+    );
     const t = text(html('MealSheet', { slot: 'dinner' }));
     expect(t).toContain('See the recipe');
     expect(t).not.toContain('I had the idea');
@@ -333,9 +339,6 @@ describe('a meal set to "Eating out" before this release', () => {
     localStorage.setItem(IDEAS, CHOICES);
   });
   it('today and a later day: lunch and dinner say their aims, never "Eating out"', () => {
-    // As the ideas read them, both are still eating out (nothing stored is changed).
-    expect(rowFor(WED, 'lunch').idea?.out).toBe(true);
-    expect(rowFor(THU, 'dinner').idea?.out).toBe(true);
     expect(rows(html('Food'))).toEqual([
       'Breakfast Aim 500 kcal · 25 g protein',
       'Lunch Aim 600 kcal · 30 g protein',

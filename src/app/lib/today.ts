@@ -10,16 +10,6 @@ import { examOn, examTitleOn, trackingOn } from './dated.ts';
 import { studyOn } from './study.ts';
 import { words } from './words.ts';
 
-/** When each meal sits on the timeline. */
-export const SLOT_TIME: Record<DaySlot, string> = {
-  breakfast: '08:00',
-  amsnack: '10:30',
-  lunch: '12:30',
-  snack: '16:00',
-  dinner: '19:00',
-  evesnack: '21:00',
-};
-
 export type Item =
   /** A block from the weekly plan; `skip` when it was moved or skipped for this day; `opt` for "nice to do". */
   | { k: 'block'; b: Block; t: string; done: boolean; skip?: { to: string }; opt?: boolean }

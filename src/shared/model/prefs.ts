@@ -1,4 +1,4 @@
-// Meal preferences: the UK's 14 allergens and the answers used to suggest weeks of meals, and how they're checked when
+// Meal preferences: the UK's 14 allergens and the answers the meal ideas follow, and how they're checked when
 // loaded. Kept apart from the meal ideas so the server's checks don't need the whole list of meals.
 
 export const ALLERGENS = [

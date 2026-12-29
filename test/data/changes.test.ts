@@ -61,17 +61,6 @@ describe('meals', () => {
     expect(readDay(MON).meals?.breakfast).toMatchObject({ id: 'b1', kcal: 300, p: 20, done: true });
     expect(meals.toggleMeal(MON, 'breakfast')).toBe(false);
   });
-  it('logs something else eaten, and can keep it as a new option', () => {
-    const before = cfg().meals.lunch.length;
-    expect(
-      meals.saveAte(MON, 'lunch', { n: 'Ramen', kcal: 600, p: 25, c: null, f: null, fi: null, keep: true }).ok,
-    ).toBe(true);
-    expect(readDay(MON).meals?.lunch).toMatchObject({ n: 'Ramen', own: true });
-    expect(cfg().meals.lunch).toHaveLength(before + 1);
-    expect(meals.saveAte(MON, 'lunch', { n: '', kcal: 1, p: 1, c: null, f: null, fi: null, keep: false }).ok).toBe(
-      false,
-    );
-  });
   it('needs calories or protein for MyFitnessPal totals', () => {
     expect(meals.saveMfp(MON, { kcal: null, p: null, c: 100, f: null, fi: null }).ok).toBe(false);
     expect(meals.saveMfp(MON, { kcal: 1800, p: null, c: null, f: null, fi: null }).ok).toBe(true);

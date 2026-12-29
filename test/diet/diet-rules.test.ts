@@ -5,11 +5,9 @@ import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cfg, putPlan, readDay } from '../../src/app/lib/docs.ts';
 import { commit } from '../../src/app/lib/changes/dated.ts';
-import { saveMealPrefs } from '../../src/app/lib/changes/plan.ts';
 import { dayCounts, weekStats } from '../../src/app/lib/plan.ts';
 import { proteinWeek } from '../../src/app/lib/eat.ts';
 import { foodTotals } from '../../src/app/lib/plan.ts';
-import { shoppingList } from '../../src/app/lib/shopping.ts';
 import { answersNow, dietNow, dietOn, setDiet, setSuggestions, suggestionsOn } from '../../src/app/lib/diet.ts';
 import {
   type Choices,
@@ -17,17 +15,12 @@ import {
   ideaDiet,
   ideaFor,
   ideaPool,
-  ideaWeek,
   type IdeaPrefs,
   loadIdeaPrefs,
   logAte,
   logIdea,
   mealRow,
-  nextShuffle,
-  pinFavourite,
-  pinFlags,
   saveIdeaPrefs,
-  shoppingIdeas,
 } from '../../src/app/lib/mealweek.ts';
 import { applyPatch } from '../../src/app/lib/planchange.ts';
 import { buildPlan, defaultAnswers } from '../../src/app/lib/setup.ts';
@@ -45,19 +38,11 @@ import {
   mealTags,
   nameTags,
   ownTags,
-  whyNot,
 } from '../../src/shared/model/diet.ts';
 import { cleanHistory, versionOn, withHistory } from '../../src/shared/model/history.ts';
 import { IDEA_LIBRARY, libMeal, MEAL_LIBRARY } from '../../src/shared/model/meals.ts';
 import { mergePlan } from '../../src/shared/model/merge.ts';
-import {
-  NUTRIENTS,
-  nutrientLines,
-  PROTEIN_FOODS,
-  PROTEIN_SNACKS,
-  proteinFoods,
-} from '../../src/shared/model/nutrition.ts';
-import { rotations } from '../../src/shared/model/rotations.ts';
+import { NUTRIENTS, PROTEIN_SNACKS } from '../../src/shared/model/nutrition.ts';
 import type { Cfg, Day, Slot } from '../../src/shared/model/types.ts';
 import { cleanCfg, cleanDay } from '../../src/shared/model/validate.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -102,8 +87,6 @@ describe('diet types and their exclusion tags (research §4.1)', () => {
     expect([...EXCLUDES.vegan].sort()).toEqual([...FOOD_TAGS].sort());
     expect(fitsDiet('vegetarian', ['egg', 'dairy', 'honey'])).toBe(true);
     expect(fitsDiet('vegan', ['honey'])).toBe(false);
-    expect(whyNot('pescatarian', ['dairy', 'poultry'])).toBe('Has poultry');
-    expect(whyNot('any', ['meat'])).toBeNull();
     expect(cleanDiet('carnivore')).toBeNull();
   });
   it('tag every built-in idea from its ingredients, agreeing with what the meal is and its allergens', () => {
@@ -269,7 +252,7 @@ describe('the diet type is dated: a change applies from today, past days keep th
     expect(back.settings.mealPrefs).toEqual(c0.settings.mealPrefs);
     expect('history' in back).toBe(false);
   });
-  it('the meal preferences’ "What you eat" and the old answers sheet change the diet type, dated', () => {
+  it('the meal preferences’ "What you eat" changes the diet type, dated', () => {
     useDocs(past);
     const before = figures();
     commit(saveIdeaPrefs(cfg(), { ...loadIdeaPrefs(cfg()).prefs, diet: 'vegan' }, TODAY));
@@ -278,12 +261,7 @@ describe('the diet type is dated: a change applies from today, past days keep th
       'vegan',
       'vegan',
     ]);
-    saveMealPrefs({ ...cfg().settings.mealPrefs, diet: 'any' });
-    expect([dietOn(cfg(), addD(TODAY, -1)), dietNow(cfg()), answersNow(cfg()).diet]).toEqual([
-      'vegetarian',
-      'any',
-      'any',
-    ]);
+    expect(answersNow(cfg()).diet).toBe('vegan');
     expect(figures()).toEqual(before);
   });
   it('sync keeps the other device’s past and this phone’s diet from today', () => {
@@ -352,7 +330,7 @@ function ideaFits(c: Cfg, diet: Diet, id: string, n: string, slot: Slot): void {
 }
 
 describe('never an idea the diet leaves out (property)', () => {
-  it('over random diets, own meals, pins, stored choices, shuffles, dates and preferences', () => {
+  it('over random diets, own meals, pins, stored choices, dates and preferences', () => {
     const allIds = [...libIds, 'b1', 'b2', 'b3', 'l1', 'l2', 'l3', 'd1', 'd2', 'd3', 's1', 's2', 'out'];
     fc.assert(
       fc.property(
@@ -385,8 +363,7 @@ describe('never an idea the diet leaves out (property)', () => {
           );
           const forced: Choices = { v: 4, days: {} };
           for (const p of pins) ((forced.days[d] ??= {}).id ??= {})[p.slot] = p.id;
-          let st = chooseIdeas(c, prefs, () => undefined, forced, d);
-          for (let i = 0; i < sh % 3; i++) st = nextShuffle(c, prefs, () => undefined, st, d, addD(d, i), 'lunch');
+          const st = chooseIdeas(c, prefs, () => undefined, forced, d);
           for (const s of SLOTS) {
             for (const i of ideaPool(c, prefs, s, 2)) check(i.id, i.n, s);
             const a = ideaFor(c, prefs, d, s, sh);
@@ -398,43 +375,11 @@ describe('never an idea the diet leaves out (property)', () => {
               if (r2.idea && !r2.idea.out) check(r2.idea.id, r2.idea.n, s);
             }
           }
-          for (const row of ideaWeek(c, prefs, d, () => undefined, st).rows)
-            for (const s of SLOTS) {
-              const i = row.cells[s].idea;
-              if (i && !i.out) check(i.id, i.n, s);
-            }
-          for (const x of shoppingIdeas(c, prefs, d, addD(d, 6), () => undefined, st)) {
-            check(x.idea.id, x.idea.n, x.slot);
-            for (const ing of libMeal(x.idea.id)?.ing ?? [])
-              expect(fitsDiet(diet, ING_TAGS[ing[0]] ?? []), `${diet}: ${ing[0]}`).toBe(true);
-          }
-          // Ready-made weeks, from the answers as the plan keeps them.
-          for (const r of rotations(c.settings.mealPrefs, c.settings.protein).list) {
-            expect(fitsDiet(diet, r.tags), `${diet}: week ${r.id}`).toBe(true);
-            for (const m of Object.values(r.meals).flat()) expect(nameFits(diet, m.n), m.n).toBe(true);
-          }
         },
       ),
       { numRuns: 250 },
     );
   }, 60_000);
-  it.each(DIETS)('the shopping list’s items carry tags, and none the diet leaves out (%s)', (diet) => {
-    useDocs({}, (c) => {
-      c.settings.diet = diet;
-      c.settings.mealPrefs.diet = diet;
-      c.meals.dinner = [];
-      c.meals.lunch = [];
-    });
-    const l = shoppingList(TODAY),
-      items = l.aisles.flatMap((a) => a.items);
-    expect(items.length).toBeGreaterThan(0);
-    for (const x of items) {
-      expect(x.tags, x.name).toEqual(ING_TAGS[x.name]);
-      expect(fitsDiet(diet, x.tags), `${diet}: ${x.name}`).toBe(true);
-    }
-    if (diet === 'vegan') expect(items.some((x) => x.tags.length)).toBe(false);
-    if (diet === 'any') expect(items.some((x) => x.tags.includes('meat') || x.tags.includes('poultry'))).toBe(true);
-  });
   it('Pescatarian and Anything bring the library’s fish and meat back (re-enabled), Vegan only plants', () => {
     const pool = (diet: Diet, s: Slot) => {
       const c = planFor(diet, [], [], {});
@@ -458,61 +403,34 @@ describe('never an idea the diet leaves out (property)', () => {
   });
 });
 
-describe('pins that no longer fit are kept and flagged, never deleted', () => {
-  it('a fish pin on a Pescatarian plan: kept and flagged when Vegetarian, shown again when Pescatarian', () => {
+describe('pins that no longer fit are kept, never deleted', () => {
+  it('a fish pin on a Pescatarian plan: kept and not shown when Vegetarian, shown again when Pescatarian', () => {
     useDocs({}, (c) => {
       c.settings.diet = 'pescatarian';
       c.settings.mealPrefs.diet = 'pescatarian';
     });
     const salmon = 'lib-salmon-potatoes',
-      pinned = pinFavourite(loadIdeaPrefs(cfg()).prefs, { slot: 'dinner', id: salmon, days: [3] }, cfg());
+      was = loadIdeaPrefs(cfg()).prefs,
+      pinned = { ...was, pins: [...was.pins, { slot: 'dinner' as const, id: salmon, days: [3] }] };
     const mine = (pins: { id: string }[]) => pins.filter((x) => x.id !== 'out');
-    expect(mine(pinned.pins)).toEqual([{ slot: 'dinner', id: salmon, days: [3] }]);
     commit(saveIdeaPrefs(cfg(), pinned, TODAY));
     expect(mealRow(cfg(), loadIdeaPrefs(cfg()).prefs, readDay, TODAY, 'dinner').idea?.id).toBe(salmon);
     commit(setDiet(cfg(), 'vegetarian', TODAY) as never);
     const p = loadIdeaPrefs(cfg()).prefs;
     expect(mine(p.pins)).toEqual([{ slot: 'dinner', id: salmon, days: [3] }]);
-    expect(pinFlags(cfg(), p)).toEqual([
-      {
-        pin: { slot: 'dinner', id: salmon, days: [3] },
-        name: 'Salmon, new potatoes and broccoli',
-        kind: 'diet',
-        why: 'Has fish',
-      },
-    ]);
     const row = mealRow(cfg(), p, readDay, TODAY, 'dinner');
     expect(row.idea?.id).not.toBe(salmon);
     expect(row.idea?.from).not.toBe('pin');
-    // Saving other preferences keeps it; a new pin the diet leaves out is refused.
+    // Saving other preferences keeps it.
     commit(saveIdeaPrefs(cfg(), { ...p, quickWeekdays: true }, TODAY));
     expect(mine(loadIdeaPrefs(cfg()).prefs.pins)).toHaveLength(1);
-    expect(pinFavourite(p, { slot: 'lunch', id: 'lib-tuna-pasta', days: [1] }, cfg())).toEqual(p);
     commit(setDiet(cfg(), 'pescatarian', TODAY) as never);
-    expect(pinFlags(cfg(), loadIdeaPrefs(cfg()).prefs)).toEqual([]);
     expect(mealRow(cfg(), loadIdeaPrefs(cfg()).prefs, readDay, TODAY, 'dinner').idea?.id).toBe(salmon);
-  });
-  it('flags allergens and meals that have gone too', () => {
-    useDocs();
-    const prefs: IdeaPrefs = {
-      ...loadIdeaPrefs(cfg()).prefs,
-      allergens: ['eggs'],
-      pins: [
-        { slot: 'breakfast', id: 'lib-eggs-toast', days: [1] },
-        { slot: 'lunch', id: 'gone', days: [1] },
-        { slot: 'dinner', id: 'out', days: [1] },
-        { slot: 'snack', id: 'lib-edamame', days: [1] },
-      ],
-    };
-    expect(pinFlags(cfg(), prefs).map((x) => [x.pin.id, x.kind, x.why])).toEqual([
-      ['lib-eggs-toast', 'allergen', 'Has eggs'],
-      ['gone', 'gone', 'No longer in your meals'],
-    ]);
   });
 });
 
 describe('the "Meal suggestions" switch', () => {
-  it('is on by default; off from today: no ideas, nothing stored, no shopping, logging still works; dated', () => {
+  it('is on by default; off from today: no ideas, nothing stored, logging still works; dated', () => {
     useDocs();
     expect(suggestionsOn(cfg(), TODAY)).toBe(true);
     const prefs = loadIdeaPrefs(cfg()).prefs;
@@ -526,9 +444,6 @@ describe('the "Meal suggestions" switch', () => {
     for (const s of SLOTS)
       expect(mealRow(cfg(), prefs, readDay, TODAY, s)).toEqual({ logged: null, idea: null, quiet: true });
     expect(chooseIdeas(cfg(), prefs, readDay, { v: 4, days: {} }, TODAY)).toEqual({ v: 4, days: {} });
-    expect(shoppingIdeas(cfg(), prefs, TODAY, addD(TODAY, 6), readDay)).toEqual([]);
-    expect(shoppingList(TODAY).meals).toBe(0);
-    expect(ideaWeek(cfg(), prefs, TODAY, readDay).shown).toBe(false);
     const r = logAte(cfg(), readDay, TODAY, { n: 'Soup', p: 12, slot: 'lunch' });
     expect(r.ok).toBe(true);
     commit(r as never);
@@ -541,37 +456,12 @@ describe('the "Meal suggestions" switch', () => {
   });
 });
 
-describe('protein-rich foods from the research table', () => {
-  it('are the brief’s USDA values, and pack-label foods carry no number', () => {
-    const by = (id: string) => PROTEIN_FOODS.find((x) => x.id === id);
-    expect(by('chicken')).toMatchObject({ per100: 31.0, portion: '120 g', perPortion: 37, fdc: 171477 });
-    expect(by('salmon')).toMatchObject({ per100: 22.1, portion: '140 g', perPortion: 31, fdc: 175168 });
-    expect(by('tofu')).toMatchObject({ per100: 17.3, perPortion: 17, fdc: 172475, tags: [] });
-    expect(by('quinoa')).toMatchObject({ per100: 4.4, portion: '185 g', perPortion: 8, fdc: 168917 });
-    expect(PROTEIN_FOODS).toHaveLength(29);
-    for (const id of ['quorn', 'seitan', 'skyr', 'baked-beans', 'powder'])
-      expect(by(id)).toMatchObject({ per100: null, perPortion: null, fdc: null });
-    // Each figure per portion is the per-100 g figure for the portion, to the gram.
-    for (const x of PROTEIN_FOODS) {
-      if (x.per100 == null) continue;
-      const g = Number(/(\d+) (?:g|ml)\)?$/.exec(x.portion)?.[1]);
-      expect(Math.abs((x.per100 * g) / 100 - (x.perPortion ?? 0)), x.id).toBeLessThan(1);
-    }
-    expect(proteinFoods('vegan').map((x) => x.id)).not.toContain('eggs');
-    expect(proteinFoods('pescatarian').map((x) => x.id)).toContain('cod');
-    expect(proteinFoods('pescatarian').map((x) => x.id)).not.toContain('beef');
-    expect(proteinFoods('vegan', ['soya']).map((x) => x.id)).not.toContain('tofu');
-  });
+describe('protein-rich snack ideas from the research table', () => {
   // Changed with the small fixes (11 Dec): most now have real calories (small-fixes.test.ts); tuna and skyr still don't.
-  it('the snack ideas made from them use the table’s figures; one without calories logs protein only', () => {
+  it('one without calories logs protein only', () => {
     for (const s of PROTEIN_SNACKS) {
       expect(s.slot).toBe('snack');
       expect(s.noKcal).toBe(s.id === 'lib-pf-tuna' || s.id === 'lib-pf-skyr' ? true : undefined);
-      if (!s.label)
-        expect(
-          PROTEIN_FOODS.some((f) => f.perPortion === s.p),
-          s.id,
-        ).toBe(true);
     }
     useDocs({}, (c) => {
       c.settings.diet = 'any';
@@ -596,9 +486,6 @@ describe('protein-rich foods from the research table', () => {
     const b = logIdea(cfg(), readDay, TODAY, 'snack', skyr as never);
     if (!b.ok) throw new Error(b.problem);
     expect(b.days[TODAY]?.meals?.snack).toMatchObject({ n: 'A pot of skyr', p: 0, kcal: 0, nomac: true });
-    // Ready-made weeks leave them out.
-    for (const r of rotations(answersNow(cfg()), 120).list)
-      for (const m of Object.values(r.meals).flat()) expect(m.id.startsWith('lib-pf-')).toBe(false);
   });
 });
 
@@ -612,20 +499,21 @@ describe('nutrients worth watching: short lines per diet (research §4.3)', () =
     expect(src).not.toContain('no supplement line');
   });
   it('names what the brief lists for each diet, briefly and without lessons', () => {
-    const keys = (d: Diet) => NUTRIENTS[d].map((x) => x.k);
+    const keys = (d: Diet) => NUTRIENTS[d].map((x) => x.k),
+      lines = (d: Diet) => NUTRIENTS[d].map((x) => `${x.name}: ${x.line}`);
     expect(keys('any')).toEqual(['vitd', 'omega3']);
     expect(keys('pescatarian')).toEqual(['vitd', 'omega3']);
     expect(keys('vegetarian')).toEqual(['vitd', 'b12', 'iron', 'omega3', 'zinc']);
     expect(keys('vegan')).toEqual(['vitd', 'b12', 'iron', 'calcium', 'omega3', 'iodine', 'zinc']);
     expect(NUTRIENTS.vegan[0]?.line).toMatch(/non-animal/);
-    expect(nutrientLines('vegetarian')[1]).toBe('B12: Milk, cheese, eggs and fortified foods.');
-    expect(nutrientLines('vegetarian')[2]).toBe('Iron: Beans, lentils, tofu, dark leafy greens and fortified cereals.');
-    expect(nutrientLines('vegetarian')[4]).toBe('Zinc: Beans, lentils, nuts, seeds and wholegrains.');
+    expect(lines('vegetarian')[1]).toBe('B12: Milk, cheese, eggs and fortified foods.');
+    expect(lines('vegetarian')[2]).toBe('Iron: Beans, lentils, tofu, dark leafy greens and fortified cereals.');
+    expect(lines('vegetarian')[4]).toBe('Zinc: Beans, lentils, nuts, seeds and wholegrains.');
     for (const d of DIETS)
-      for (const l of nutrientLines(d)) {
+      for (const l of lines(d)) {
         expect(l.length, l).toBeLessThanOrEqual(100);
         expect(l).not.toMatch(/\b(clean|guilt|cheat|detox|burn|bad food|junk|toxins?|superfood)\b/i);
       }
-    for (const d of DIETS) for (const l of nutrientLines(d)) expect(l).not.toMatch(/pregnan|breastfe/i);
+    for (const d of DIETS) for (const l of lines(d)) expect(l).not.toMatch(/pregnan|breastfe/i);
   });
 });

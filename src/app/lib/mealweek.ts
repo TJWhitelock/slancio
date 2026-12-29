@@ -6,32 +6,22 @@
 // - ideaFor(): today's idea for a meal: the same for a date, meal and number of shuffles; it respects the meal
 //   preferences and avoids the last few days' ideas. It never logs.
 // - The choices for today to six days on (shuffles, and "Eating out" per meal and date) are kept on the phone
-//   (loadChoices/nextShuffle/setEatingOut), versioned.
+//   (loadChoices), versioned.
 // - Preferences (IdeaPrefs): the existing answers (diet, budget, cooking time, foods to avoid, allergens) plus quick
 //   on weekdays, protein-focused, a sweet or savoury breakfast, and pinned favourites (a meal on chosen weekdays).
 //   Pins replace the old per-weekday planned meal (Cfg.picks), which is turned into pins the first time they load.
-import { addD, dayFull, diffD, dow, today, uid } from '../../shared/model/dates.ts';
-import { defaultCfg, eatsOf, kindOf, SLOTS, slotsFor } from '../../shared/model/defaults.ts';
-import {
-  cleanHas,
-  type Diet,
-  type FoodTag,
-  fitsDiet,
-  mealFits,
-  mealTags,
-  ownTags,
-  whyNot,
-} from '../../shared/model/diet.ts';
+import { addD, diffD, dow, today, uid } from '../../shared/model/dates.ts';
+import { defaultCfg, kindOf, SLOTS } from '../../shared/model/defaults.ts';
+import { cleanHas, type Diet, type FoodTag, fitsDiet, mealFits, mealTags, ownTags } from '../../shared/model/diet.ts';
 import { IDEA_LIBRARY, libMeal, type LibMeal } from '../../shared/model/meals.ts';
 import { avoidWords, cleanPrefs, fits, type MealPrefs } from '../../shared/model/rotations.ts';
 import { cleanDate, cleanId, cleanTime } from '../../shared/model/validate.ts';
-import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../shared/model/prefs.ts';
-import type { Cfg, Day, DaySlot, FoodTrack, MealLog, Slot } from '../../shared/model/types.ts';
+import { ALLERGENS, type Allergen } from '../../shared/model/prefs.ts';
+import type { Cfg, DaySlot, FoodTrack, MealLog, Slot } from '../../shared/model/types.ts';
 import { cleanIdeas, cleanPins, type Pin, type StoredIdeas, type Taste } from '../../shared/model/ideas.ts';
 import { dietAllows } from '../../shared/recipes/rules.ts';
 import { dietNow, dietOn, suggestionsOn } from './diet.ts';
 import { type DayOf, type Done, draft, type Refused, refused } from './planchange.ts';
-import { SLOT_TIME } from './today.ts';
 import { WEEK_ORDER } from './weekplan.ts';
 
 /** Limits the app's checks keep (validate.ts): meal options per meal, foods a day, and the numbers. */
@@ -89,8 +79,8 @@ export function loadIdeaPrefs(cfg: Cfg): { prefs: IdeaPrefs; migrated: boolean; 
   if (stored && stored.v !== 1) return { prefs: { ...base, ...NEW_DEFAULTS }, migrated: false, readOnly: true };
   if (!stored) return { prefs: { ...base, ...NEW_DEFAULTS, pins: picksToPins(cfg) }, migrated: true, readOnly: false };
   const { v: _, ...rest } = stored as StoredIdeas;
-  // Every pin is kept, even one that no longer fits the diet or allergens (Phase L6: the person decides; pinFlags()
-  // says which, and they are never offered as ideas).
+  // Every pin is kept, even one that no longer fits the diet or allergens (Phase L6: the person decides); such a pin
+  // is never offered as an idea.
   return { prefs: { ...base, ...rest }, migrated: false, readOnly: false };
 }
 /** What a change to the meal preferences says when a newer version of the app saved them: they are kept as they are. */
@@ -99,7 +89,7 @@ export const IDEAS_READ_ONLY =
 /** Saves the meal preferences into the plan (settings.mealPrefs, with the new ones under `ideas`), with Undo.
  *  Preferences saved by a newer version of the app are never written over: nothing changes (I-int r1b #7). A new diet
  *  in them changes the plan's diet type from `t` (today; Phase L6, dated: past days keep theirs). Pins that no longer
- *  fit are kept (the person decides, pinFlags()); only junk is dropped. */
+ *  fit are kept (the person decides); only junk is dropped. */
 export function saveIdeaPrefs(cfg: Cfg, prefs: IdeaPrefs, t: string = today()): Done {
   if (loadIdeaPrefs(cfg).readOnly) return draft(cfg, () => undefined).done({});
   const { quickWeekdays, protein, breakfast, pins, ...answers } = prefs,
@@ -109,25 +99,6 @@ export function saveIdeaPrefs(cfg: Cfg, prefs: IdeaPrefs, t: string = today()): 
   if (cfg.settings.diet !== clean.diet) dr.setting('diet', clean.diet);
   dr.setting('mealPrefs', { ...clean, ideas });
   return dr.done({});
-}
-/** Pins a favourite: that meal's idea on those weekdays. Any other pin for the same meal and weekdays gives way. Given
- *  the plan, a meal that can't be pinned (one the diet leaves out, Phase L6) leaves the pins as they were. */
-export function pinFavourite(prefs: IdeaPrefs, pin: Pin, cfg?: Cfg): IdeaPrefs {
-  if (cfg && !allowedPin(cfg, pin, ideaDiet(cfg, prefs))) return prefs;
-  const days = new Set(pin.days),
-    others = prefs.pins
-      .map((p) => (p.slot === pin.slot ? { ...p, days: p.days.filter((d) => !days.has(d)) } : p))
-      .filter((p) => p.days.length);
-  return { ...prefs, pins: cleanPins([...others, pin]) };
-}
-/** Unpins a meal on a weekday. */
-export function unpin(prefs: IdeaPrefs, slot: Slot, weekday: number): IdeaPrefs {
-  return {
-    ...prefs,
-    pins: prefs.pins
-      .map((p) => (p.slot === slot ? { ...p, days: p.days.filter((d) => d !== weekday) } : p))
-      .filter((p) => p.days.length),
-  };
 }
 
 /* ----- ideas ----- */
@@ -217,36 +188,6 @@ export function allowedPin(cfg: Cfg, pin: { slot: Slot; id: string }, diet: Diet
   if (pin.id === 'out') return true;
   const m = pinMeal(cfg, pin);
   return !m || fitsDiet(diet, m.tags);
-}
-/** A pin that isn't offered as an idea: its meal doesn't fit the diet, has an allergen the person avoids, or has gone
- *  (Phase L6: kept and flagged, never deleted; the person decides). `why` is short: "Has fish", "Has milk"; with
- *  `kind: 'diet'` the UI names the diet (DIET_NAME[prefs.diet]). */
-export interface PinFlag {
-  pin: Pin;
-  name: string;
-  kind: 'diet' | 'allergen' | 'gone';
-  why: string;
-}
-/** The pins that no longer fit, for Settings to flag beside each with Remove (unpin) and the diet named. */
-export function pinFlags(cfg: Cfg, prefs: IdeaPrefs): PinFlag[] {
-  const out: PinFlag[] = [],
-    diet = ideaDiet(cfg, prefs);
-  for (const pin of prefs.pins) {
-    if (pin.id === 'out') continue;
-    const m = pinMeal(cfg, pin);
-    if (!m) {
-      out.push({ pin, name: '', kind: 'gone', why: 'No longer in your meals' });
-      continue;
-    }
-    const why = whyNot(diet, m.tags);
-    if (why) {
-      out.push({ pin, name: m.n, kind: 'diet', why });
-      continue;
-    }
-    const a = m.allergens.find((x) => prefs.allergens.includes(x));
-    if (a) out.push({ pin, name: m.n, kind: 'allergen', why: `Has ${ALLERGEN_NAME[a].toLowerCase()}` });
-  }
-  return out;
 }
 /** The starter plan's options, with the allergens their usual versions have (r5a #1), while still as it set them. */
 const STARTER_ALLERGENS: Record<string, Allergen[]> = {
@@ -437,7 +378,7 @@ function avoidHit(m: LibMeal, avoid: string): string | null {
 /**
  * The pinned favourite for a meal on a weekday, as an idea (null when none, or its meal has gone). A pin is the
  * person's own choice, so it shows whatever the budget and time say; but never one the diet type leaves out or with an
- * allergen they have (the meal's normal idea shows instead; Phase L6: the pin is kept and pinFlags() flags it), and one
+ * allergen they have (the meal's normal idea shows instead; Phase L6: the pin is kept), and one
  * with a food they avoid shows with a note ("Your favourite has rice in it").
  */
 function pinned(cfg: Cfg, given: IdeaPrefs, slot: Slot, weekday: number, d?: string): Idea | null {
@@ -557,8 +498,6 @@ const isRec = (v: unknown): v is RecChoice => {
     (o.portions === 1 || o.portions === 2 || o.portions === 4)
   );
 };
-/** Days that can be chosen for: today to six days on. */
-const inWindow = (d: string, today: string): boolean => d >= today && d <= addD(today, 6);
 /** Days kept: the RECENT_DAYS before today as well. */
 const kept = (d: string, today: string): boolean => d >= addD(today, -RECENT_DAYS) && d <= addD(today, 6);
 const emptyDay = (x: DayChoices): boolean =>
@@ -713,52 +652,6 @@ export function chooseIdeas(cfg: Cfg, prefs: IdeaPrefs, dayOf: DayOf, st: Choice
     }
   return out;
 }
-/** One more shuffle for a meal on a date (today to six days on; other dates are left as they are): the next idea that
- *  differs from the one shown, avoiding what was logged or chosen on the days before. Stores it. */
-export function nextShuffle(
-  cfg: Cfg,
-  prefs: IdeaPrefs,
-  dayOf: DayOf,
-  st: Choices,
-  today: string,
-  d: string,
-  slot: Slot,
-): Choices {
-  const out = fresh(st, today);
-  if (!inWindow(d, today)) return out;
-  const shown = mealRow(cfg, prefs, dayOf, d, slot, out).idea?.id,
-    seen = seenBefore(cfg, prefs, dayOf, out, d, slot),
-    size = ideaPool(cfg, prefs, slot, dow(d), d).length + 1;
-  let n = Math.max(1, baseShuffles(cfg, prefs, out, d, slot) + 1),
-    idea = ideaFor(cfg, prefs, d, slot, n, seen);
-  for (let i = 0; i < size && idea && idea.id === shown; i++) idea = ideaFor(cfg, prefs, d, slot, ++n, seen);
-  const day = (out.days[d] ??= {});
-  (day.n ??= {})[slot] = Math.min(999, n);
-  if (idea && !idea.out) (day.id ??= {})[slot] = idea.id;
-  // A shuffle moves on from a recipe added to the meal too.
-  if (day.rec?.[slot]) {
-    delete day.rec[slot];
-    if (!Object.keys(day.rec).length) delete day.rec;
-  }
-  return out;
-}
-/** "Eating out" for a meal on a date, on or off (today to six days on). Off on a date whose pinned favourite is eating
- *  out is "eating in" that day (r5a #3). */
-export function setEatingOut(st: Choices, today: string, d: string, slot: Slot, on: boolean): Choices {
-  const out = fresh(st, today);
-  if (!inWindow(d, today)) return out;
-  const day = out.days[d] ?? {},
-    eat = (day.out ?? []).filter((x) => x !== slot),
-    home = (day.in ?? []).filter((x) => x !== slot);
-  (on ? eat : home).push(slot);
-  if (eat.length) day.out = eat;
-  else delete day.out;
-  if (home.length) day.in = home;
-  else delete day.in;
-  if (emptyDay(day)) delete out.days[d];
-  else out.days[d] = day;
-  return out;
-}
 /** The choices with every stored idea and shuffle dropped (eating out and in kept): after the meal preferences are
  *  saved, so the next chooseIdeas picks under the new ones (a new pin shows from today). */
 export function resetChoices(st: Choices, today: string): Choices {
@@ -782,56 +675,6 @@ export function recipeIdea(cfg: Cfg, prefs: IdeaPrefs, st: Choices | null, d: st
   const { diet, allergens, ...idea } = r;
   const ok = dietAllows({ diet: diet as never, allergens }, ideaDiet(cfg, prefs, d), withDiet(cfg, prefs, d).allergens);
   return ok ? { ...idea, from: 'recipe', rec: { ...rec } } : null;
-}
-/** What adding a recipe to a meal on a date would replace, for the sheet to say first: a meal logged already (the log
- *  is kept, the recipe becomes the idea only), a pinned favourite (for that date only), another recipe, or eating out
- *  chosen for that date. Null when nothing. */
-export type RecipeConflict =
-  { k: 'logged'; n: string } | { k: 'pin'; n: string } | { k: 'recipe'; n: string } | { k: 'out' } | null;
-export function recipeConflict(
-  cfg: Cfg,
-  prefs: IdeaPrefs,
-  dayOf: DayOf,
-  st: Choices | null,
-  d: string,
-  slot: Slot,
-): RecipeConflict {
-  const m = dayOf(d)?.meals?.[slot];
-  if (m?.done) return { k: 'logged', n: m.n };
-  const other = recipeIdea(cfg, prefs, st, d, slot);
-  if (other) return { k: 'recipe', n: other.n };
-  if (eatingOut(st, d, slot)) return { k: 'out' };
-  const pin = pinned(cfg, prefs, slot, dow(d), d);
-  if (pin && !(pin.out && eatingIn(st, d, slot))) return { k: 'pin', n: pin.n };
-  return null;
-}
-/** Adds a recipe to a meal on a date (today to six days on; any other date is left as it was): it becomes that meal's
- *  idea, over a pinned favourite and eating out, for that date only. A meal logged already keeps its log. */
-export function addRecipe(
-  cfg: Cfg,
-  prefs: IdeaPrefs,
-  st: Choices,
-  today: string,
-  d: string,
-  slot: Slot,
-  rec: RecChoice,
-): Choices {
-  const out = fresh(st, today);
-  if (!inWindow(d, today) || !isRec(rec)) return out;
-  const day = (out.days[d] ??= {});
-  if (day.out?.includes(slot)) {
-    day.out = day.out.filter((x) => x !== slot);
-    if (!day.out.length) delete day.out;
-  }
-  if (pinned(cfg, prefs, slot, dow(d), d)?.out && !day.in?.includes(slot)) day.in = [...(day.in ?? []), slot];
-  (day.rec ??= {})[slot] = { code: rec.code, pct: rec.pct, portions: rec.portions };
-  return out;
-}
-/** The recipe codes the choices still use (for the phone's store of recipes to keep). */
-export function recipeCodes(st: Choices | null): Set<string> {
-  const out = new Set<string>();
-  for (const x of Object.values(st?.days ?? {})) for (const r of Object.values(x.rec ?? {})) if (r) out.add(r.code);
-  return out;
 }
 
 /* ----- what a meal row shows ----- */
@@ -857,57 +700,6 @@ export function mealRow(
     chosen = id ? ideaById(cfg, prefs, slot, d, id) : null;
   if (chosen) return { logged: null, idea: chosen };
   return { logged: null, idea: ideaFor(cfg, prefs, d, slot, baseShuffles(cfg, prefs, st, d, slot)) };
-}
-/** The weekly grid of ideas: seven days from the week's Monday by four meals, each what mealRow shows. */
-export function ideaWeek(
-  cfg: Cfg,
-  prefs: IdeaPrefs,
-  ws: string,
-  dayOf: DayOf,
-  st: Choices | null = null,
-): {
-  shown: boolean;
-  slots: readonly Slot[];
-  rows: { date: string; name: string; cells: Record<Slot, ReturnType<typeof mealRow>> }[];
-} {
-  const rows = Array.from({ length: 7 }, (_, i) => {
-    const date = addD(ws, i);
-    return {
-      date,
-      name: dayFull(dow(date)),
-      cells: Object.fromEntries(SLOTS.map((s) => [s, mealRow(cfg, prefs, dayOf, date, s, st)])) as Record<
-        Slot,
-        ReturnType<typeof mealRow>
-      >,
-    };
-  });
-  // Phase L6: no week of ideas while meal suggestions are off.
-  return { shown: cfg.settings.track.food !== 'off' && suggestionsOn(cfg, ws), slots: SLOTS, rows };
-}
-/**
- * The ideas still to have from `from` (today) to `to` (the end of the week), each as its meal row shows it (ideaFor,
- * after that date's shuffles): what the shopping list should be made from (r4a #4). shopping.ts reads the old planned
- * meals (Day.pick, Cfg.picks) today; at integration its planned() is replaced by this. Days off, meals already logged
- * and eating out are left out, as the list leaves them out now. A library meal has its ingredients; the person's own
- * options go in the list's "own" part.
- */
-export function shoppingIdeas(
-  cfg: Cfg,
-  prefs: IdeaPrefs,
-  from: string,
-  to: string,
-  dayOf: DayOf,
-  st: Choices | null = null,
-): { d: string; slot: Slot; idea: Idea; lib: boolean }[] {
-  const out: { d: string; slot: Slot; idea: Idea; lib: boolean }[] = [];
-  for (let d = from; d <= to; d = addD(d, 1)) {
-    if (dayOf(d)?.off) continue;
-    for (const s of SLOTS) {
-      const r = mealRow(cfg, prefs, dayOf, d, s, st);
-      if (r.idea && !r.idea.out) out.push({ d, slot: s, idea: r.idea, lib: !!libMeal(r.idea.id) });
-    }
-  }
-  return out;
 }
 
 /** Meals logged lately, newest first, each name once (whatever its case), at most `max`: what was typed or ticked for a
@@ -982,10 +774,10 @@ export function logRoute(cfg: Cfg): 'sheet' | 'mfp' | null {
 }
 /**
  * One "log what you ate" for Eat and Today's + menu. With a meal (`slot`) it is the meal sheet's "I had something
- * else" (changes/meals.ts saveAte): the meal counts as had, with what was typed; anything already logged for that meal
+ * else": the meal counts as had, with what was typed; anything already logged for that meal
  * is replaced and returned as `replaced`, so the UI can say so. With no meal it is Eat's "Add food" (addFood): food
  * added with no meal. Tracking macros, a day with its totals entered refuses with 'mfp-mode' (the totals are what
- * count), so the UI should open the totals sheet instead. Use suggestSlot() for the meal to offer first.
+ * count), so the UI should open the totals sheet instead.
  */
 export function logAte(
   cfg: Cfg,
@@ -1051,21 +843,6 @@ export function logAte(
   if ((dayOf(d)?.food ?? []).length >= MAX_FOOD) return refused('day-full', 'That day is full');
   (dr.day(d).food ??= []).push({ n: n || 'Other food', kcal: kcal ?? 0, p: p ?? 0 });
   return dr.done({ where: 'other' as const, slot: null, replaced: null, kept: false });
-}
-
-/** The meal to offer first when logging: the latest one whose time (as on Today's timeline) has come and that hasn't
- *  been had, else the first not had. Null when every meal is had, or meals aren't how food is tracked. */
-export function suggestSlot(
-  cfg: Cfg,
-  day: Day | undefined,
-  hhmm: string,
-  slots: readonly DaySlot[] = slotsFor(eatsOf(cfg.settings.eats)),
-): DaySlot | null {
-  if (cfg.settings.track.food !== 'meals') return null;
-  const open = [...slots]
-    .sort((a, b) => SLOT_TIME[a].localeCompare(SLOT_TIME[b]))
-    .filter((s) => !day?.meals?.[s]?.done);
-  return open.filter((s) => SLOT_TIME[s] <= hhmm).at(-1) ?? open[0] ?? null;
 }
 
 /** "I had the idea": logs it exactly as typing its name, calories and protein for that meal would. A protein-rich food

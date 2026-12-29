@@ -9,7 +9,7 @@ import { cleanDay } from '../../src/shared/model/validate.ts';
 import type { Cfg, Day, Slot } from '../../src/shared/model/types.ts';
 import { applyPatch, combine, type Done, patchDays, stateKey } from '../../src/app/lib/planchange.ts';
 import { addWorkoutDay, copyWeekday, moveWorkout, setWeekday, setWeeklyTarget } from '../../src/app/lib/weekplan.ts';
-import { ideaFor, loadIdeaPrefs, logAte, logIdea, pinFavourite, saveIdeaPrefs } from '../../src/app/lib/mealweek.ts';
+import { ideaFor, loadIdeaPrefs, logAte, logIdea, saveIdeaPrefs } from '../../src/app/lib/mealweek.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 function deepFreeze<T>(o: T): T {
@@ -150,11 +150,10 @@ describe('r2 reviewer property: apply then undo restores exactly', () => {
                     idea = ideaFor(c, prefs, op.d, op.s, op.n);
                   return idea ? logIdea(c, dayOf, op.d, op.s, idea) : { ok: false };
                 }
-                case 'pin':
-                  return saveIdeaPrefs(
-                    c,
-                    pinFavourite(loadIdeaPrefs(c).prefs, { slot: op.s, id: op.v, days: op.days }),
-                  );
+                case 'pin': {
+                  const prefs = loadIdeaPrefs(c).prefs;
+                  return saveIdeaPrefs(c, { ...prefs, pins: [...prefs.pins, { slot: op.s, id: op.v, days: op.days }] });
+                }
                 default:
                   return logAte(c, dayOf, op.d, { n: 'Soup', p: op.p, slot: op.s ?? undefined, keep: op.keep });
               }

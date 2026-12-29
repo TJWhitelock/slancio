@@ -183,7 +183,7 @@ describe('ideas that follow the diet', () => {
     const idea = mealIdeas();
     const r = mealRow(cfg(), idea.prefs, readDay, WED, 'snack', idea.st).idea;
     if (!r) throw new Error('no idea');
-    A.logIdea('snack', r);
+    A.logRecipe('snack', r);
     const t = text(html('Food'));
     expect(t).toContain('Calories not known for one meal');
     expect(t).toContain('19 g protein · kcal not known');

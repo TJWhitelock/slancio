@@ -5,7 +5,7 @@ import { cfg, readDay } from '../../src/app/lib/docs.ts';
 import { commit } from '../../src/app/lib/changes/dated.ts';
 import { foodTotals } from '../../src/app/lib/plan.ts';
 import { setDiet } from '../../src/app/lib/diet.ts';
-import { mealClash, mealWindows } from '../../src/app/lib/mealtimes.ts';
+import { mealWindows } from '../../src/app/lib/mealtimes.ts';
 import { ideaFor, ideaPool, loadIdeaPrefs, logAte, logIdea, mealRow } from '../../src/app/lib/mealweek.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg, SLOTS } from '../../src/shared/model/defaults.ts';
@@ -207,12 +207,8 @@ describe('nits', () => {
     const r = logAte(cfg(), readDay, TODAY, { n: 'Soup and bread', p: 15, slot: 'lunch' }, { at: '13:10' });
     expect(r.ok && r.days[TODAY]?.meals?.lunch).toMatchObject({ n: 'Soup and bread', at: '12:40' });
   });
-  it('#10 an early session before breakfast doesn’t clash; one straight after it does', () => {
+  it('#10 breakfast’s rough window starts at waking up', () => {
     const w = mealWindows([{ id: 'a', s: '06:00', e: '', label: 'Wake up', kind: 'note' }]);
     expect(w.breakfast).toEqual({ s: '06:00', e: '07:30' });
-    expect(mealClash('06:15', '07:00', w, 60)).toBeNull();
-    expect(mealClash('07:45', '08:30', w, 60)).toBe('breakfast');
-    expect(mealClash('09:00', '10:00', w, 60)).toBeNull();
-    expect(mealClash('12:30', '13:00', w)).toBe('lunch');
   });
 });

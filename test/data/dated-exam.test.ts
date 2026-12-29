@@ -1,5 +1,5 @@
 // Phase I review round 4 (I-int r4): the exam date and easing before it are dated, kept in the history and, for days
-// frozen, in the ledger; a shopping list left open past midnight; and the owner's rule for Progress's charts (an area
+// frozen, in the ledger; and the owner's rule for Progress's charts (an area
 // switched off today still shows when the range being viewed has data for it). Made-up data only.
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
@@ -10,7 +10,6 @@ import { examOn, ledgerJudge } from '../../src/app/lib/dated.ts';
 import { allDocs, cfg } from '../../src/app/lib/docs.ts';
 import { cleanHistory, compactHistory, type DatedCfg, historyOf } from '../../src/app/lib/history.ts';
 import { examFortnight } from '../../src/app/lib/plan.ts';
-import { flipShopTick, shopTicks, saveShopTicks } from '../../src/app/lib/shopping.ts';
 import { examLine } from '../../src/app/lib/today.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -90,21 +89,6 @@ describe('the exam date and easing before it are dated (r4 #1)', () => {
       { exam: '', taper: true },
     ]);
     expect((h.ledger as { exam: unknown }).exam).toEqual({ [MON]: [EXAM, 1], [addD(MON, 3)]: ['', 0] });
-  });
-});
-
-describe('a shopping list left open past midnight (r4 #5)', () => {
-  it('a tick saves only the ticks kept now: one that has run out is not saved again as made today', () => {
-    const m = new Map<string, string>();
-    vi.stubGlobal('localStorage', {
-      getItem: (k: string) => m.get(k) ?? null,
-      setItem: (k: string, v: string) => void m.set(k, v),
-      removeItem: (k: string) => void m.delete(k),
-    });
-    saveShopTicks(MON, ['eggs']);
-    // A week on, eggs has run out; rice is ticked on the screen opened the day before.
-    expect([...flipShopTick(addD(MON, 7), 'rice')]).toEqual(['rice']);
-    expect([...shopTicks(addD(MON, 7))]).toEqual(['rice']);
   });
 });
 

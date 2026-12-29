@@ -22,8 +22,8 @@ export const suggestionsOn = (cfg: Cfg, d: string): boolean =>
 /**
  * Changes the diet type from today (dated: past days keep theirs), with the answers' diet kept the same. Hands back
  * a Done to commit (changes/dated.ts commit()), with Undo. The ideas then follow the new diet from today: call
- * ideas.ts freshIdeas() after committing, as saving the meal preferences does. Pins that no longer fit are kept and
- * flagged (mealweek.ts pinFlags), never deleted. Refuses anything that isn't a diet type.
+ * ideas.ts freshIdeas() after committing, as saving the meal preferences does. Pins that no longer fit are kept (never
+ * offered as ideas), never deleted. Refuses anything that isn't a diet type.
  */
 export function setDiet(cfg: Cfg, diet: Diet, today: string): Done | Refused<'bad-diet'> {
   if (!cleanDiet(diet)) return refused('bad-diet', 'Pick a diet');
@@ -43,7 +43,7 @@ export function setSuggestions(cfg: Cfg, on: boolean, today: string): Done {
   }
   return dr.done({});
 }
-/** The answers to suggest weeks of meals from, with the plan's diet type now (whatever an older copy saved). */
+/** The meal preferences' answers, with the plan's diet type now (whatever an older copy saved). */
 export const answersNow = (cfg: Cfg) => ({ ...cleanPrefs(cfg.settings.mealPrefs), diet: dietNow(cfg) });
 
 /* ----- guidance: short lines only ----- */
