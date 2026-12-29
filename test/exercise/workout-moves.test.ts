@@ -217,14 +217,13 @@ describe('round 3: times, settled days and Undo (r3 #5, #6, #7)', () => {
 });
 
 describe('round 3: the three breaks no test caught (r3 #9)', () => {
-  it('the Undo guard sees the plan’s weekdays, meal lists and targets', () => {
+  it('the Undo guard sees the plan’s weekdays and targets', () => {
     useDocs();
     const c = cfg(),
-      undo = { schedule: { 3: [] }, meals: { lunch: [] }, lifts: 3 };
+      undo = { schedule: { 3: [] }, lifts: 3 };
     const key = stateKey(c, readDay, undo);
     const changed: Cfg[] = [
       { ...c, schedule: { ...c.schedule, 3: [] } },
-      { ...c, meals: { ...c.meals, lunch: [] } },
       { ...c, settings: { ...c.settings, lifts: 5 } },
     ];
     for (const x of changed) expect(stateKey(x, readDay, undo)).not.toBe(key);

@@ -1,4 +1,4 @@
-// Meal preferences: the UK's 14 allergens and the answers kept with them, and how they're checked when loaded.
+// Meal preferences: the UK's 14 allergens and the diet kept with them, and how they're checked when loaded.
 
 export const ALLERGENS = [
   'celery',
@@ -35,22 +35,12 @@ export const ALLERGEN_NAME: Record<Allergen, string> = {
 };
 
 export type Diet = 'any' | 'pescatarian' | 'vegetarian' | 'vegan';
-export type Budget = 'tight' | 'normal' | 'any';
-export type CookTime = 'quick' | 'some' | 'any';
 export interface MealPrefs {
   diet: Diet;
-  budget: Budget;
-  time: CookTime;
-  /** Foods to leave out, in the person's words, separated by commas. */
-  avoid: string;
   /** Allergens: recipes with any of these are left out. */
   allergens: Allergen[];
 }
-export const DEFAULT_PREFS: MealPrefs = { diet: 'any', budget: 'any', time: 'any', avoid: '', allergens: [] };
-
-/** Text with control characters and angle brackets turned into spaces. */
-const plain = (t: string): string =>
-  Array.from(t, (ch) => (ch.charCodeAt(0) < 32 || ch === '\u007f' || ch === '<' || ch === '>' ? ' ' : ch)).join('');
+export const DEFAULT_PREFS: MealPrefs = { diet: 'any', allergens: [] };
 
 /** Preferences from anywhere (a saved plan, a file): anything unknown falls back to the defaults. */
 export function cleanPrefs(v: unknown): MealPrefs {
@@ -58,9 +48,6 @@ export function cleanPrefs(v: unknown): MealPrefs {
   const pick = <T extends string>(x: unknown, ok: readonly T[], d: T): T => (ok.includes(x as T) ? (x as T) : d);
   return {
     diet: pick(o.diet, ['any', 'pescatarian', 'vegetarian', 'vegan'], 'any'),
-    budget: pick(o.budget, ['tight', 'normal', 'any'], 'any'),
-    time: pick(o.time, ['quick', 'some', 'any'], 'any'),
-    avoid: typeof o.avoid === 'string' ? plain(o.avoid).slice(0, 200) : '',
     allergens: Array.isArray(o.allergens) ? ALLERGENS.filter((a) => (o.allergens as unknown[]).includes(a)) : [],
   };
 }

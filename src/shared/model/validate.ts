@@ -4,8 +4,8 @@
 import { cleanKit, EXERCISES, type Level } from './library.ts';
 import { isMonthName, MAX_HABITS } from '../limits.ts';
 import { iso, pd, uid } from './dates.ts';
-import { ALL_SLOTS, KINDS, LOOKS, MAX_EXTRA, OFFS, SLOTS, defaultCfg } from './defaults.ts';
-import { ALLERGENS, cleanPrefs } from './prefs.ts';
+import { ALL_SLOTS, KINDS, LOOKS, MAX_EXTRA, OFFS, defaultCfg } from './defaults.ts';
+import { cleanPrefs } from './prefs.ts';
 import { cleanTint } from './tint.ts';
 import { cleanHistory } from './history.ts';
 import { cleanCoach } from './coach.ts';
@@ -22,7 +22,7 @@ import {
   cleanTopics,
   isStudyType,
 } from './studyplans.ts';
-import { cleanDiet, cleanHas } from './diet.ts';
+import { cleanDiet } from './diet.ts';
 import { cleanWork } from './work.ts';
 import { cleanPhysio, cleanPhysioTicks } from './physio.ts';
 import { cleanMarks } from './recipemarks.ts';
@@ -51,7 +51,6 @@ import {
   type GymLog,
   type Kind,
   type MealLog,
-  type MealOpt,
   type Meas,
   MEAS_KEYS,
   type Month,
@@ -514,27 +513,6 @@ export function cleanCfg(raw: unknown): Cfg {
   const order = asList(c.order, 12).filter((k): k is string => !!cleanId(k) && own(workouts, k as string));
   for (const k of Object.keys(workouts)) if (!order.includes(k)) order.push(k);
 
-  const ml = asObject(c.meals);
-  const meals = {} as Cfg['meals'];
-  for (const sl of SLOTS) {
-    meals[sl] = asList(ml[sl], 40).map((x) => {
-      const m = asObject(x),
-        o: MealOpt = {
-          id: cleanId(m.id) ?? uid(),
-          n: cleanText(m.n, 120) || 'Meal',
-          kcal: cleanNum(m.kcal, 0, 20000) ?? 0,
-          p: cleanNum(m.p, 0, 2000) ?? 0,
-        };
-      // The allergens ticked for the person's own meal (known names only), or a confirmed "none of these" (true only).
-      const al = Array.isArray(m.allergens) ? ALLERGENS.filter((a) => (m.allergens as unknown[]).includes(a)) : [];
-      if (al.length) o.allergens = al;
-      if (m.none === true) o.none = true;
-      // Phase L6: what the person ticked it has, for the diet type (known tags only; an empty list is an answer).
-      const has = cleanHas(m.has);
-      if (has) o.has = has;
-      return o;
-    });
-  }
   const habits = cleanHabits(c.habits);
 
   // Names of exercises no longer in a workout, for their history: up to 120, short names only.
@@ -554,7 +532,6 @@ export function cleanCfg(raw: unknown): Cfg {
     schedule,
     order,
     workouts,
-    meals,
     habits,
     retired,
     // Busy weeks: Mondays only, each once, the latest 60.

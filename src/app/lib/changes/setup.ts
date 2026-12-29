@@ -11,7 +11,7 @@ import { cleanName } from '../../../shared/model/validate.ts';
 import type { NumSetting, SetupArea } from '../../../shared/model/types.ts';
 import { goalsState } from '../coaching.ts';
 import { cfg, save } from '../docs.ts';
-import { dietNow, setDiet, setSuggestions, suggestionsOn } from '../diet.ts';
+import { dietNow, setDiet } from '../diet.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { inSessionOrder } from '../../../shared/model/gymdays.ts';
 import {
@@ -89,7 +89,6 @@ export function answersNow(t = todayNow()): SetupAnswers {
     fibre: s.fibre,
     weighDays: [...s.weighDays],
     diet: dietNow(c),
-    mealIdeas: suggestionsOn(c, t),
   };
 }
 
@@ -355,7 +354,7 @@ export function setUpStudy(a: SetupAnswers, t = todayNow()): Outcome {
   return done;
 }
 
-/** Diet: the diet type, meal suggestions, how food is logged, the day's targets and the weigh-in days. */
+/** Diet: the diet type, how food is logged, the day's targets and the weigh-in days. */
 export function setUpDiet(a: SetupAnswers, t = todayNow()): Outcome {
   // Calorie floors (17 Dec): a new target is refused under the floor, and under the lowest suggested is asked about
   // first. Checked before anything is saved; a plan already under the floor and left as it is goes through.
@@ -372,7 +371,6 @@ export function setUpDiet(a: SetupAnswers, t = todayNow()): Outcome {
     if (!r.ok) return refuse(r.problem);
     commit(r);
   }
-  if (suggestionsOn(cfg(), t) !== (a.mealIdeas !== false)) commit(setSuggestions(cfg(), a.mealIdeas !== false, t));
   // How food is tracked (batch E: one of four answers), with the day's totals or meal by meal for macros.
   if (a.track.food !== 'off') {
     const by = a.macroBy ?? (cfg().settings.macroBy === 'meal' ? 'meal' : 'day');

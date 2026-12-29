@@ -1,16 +1,14 @@
 // Food rework PR 2 (owner, 22 Dec 2026): the diet settings on one page, Settings › Your plan › Nutrition. Diet,
 // Allergies, Meals a day, Targets, the Protein card (no per-meal sentence), Worth watching and the Recipes switches; the
 // answers that only steered meal ideas (meal suggestions, pins, quick on weekdays, protein-focused, breakfast, budget,
-// time to cook, foods to leave out) are not on it; since PR 4 their pages are gone and their stored values kept.
-// The Nutrition tab's "Diet and meals" row and set-up's "Meal suggestions" go. Made-up people only.
+// time to cook, foods to leave out) are not on it; since PR 4 their pages are gone, and since 29 Dec their stored
+// values too. The Nutrition tab's "Diet and meals" row and set-up's "Meal suggestions" go. Made-up people only.
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { answersNow } from '../../src/app/lib/changes/setup.ts';
-import { commit } from '../../src/app/lib/changes/dated.ts';
-import { setSuggestions } from '../../src/app/lib/diet.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { loadRecipeStatus } from '../../src/app/lib/recipestatus.ts';
 import { noFilters, searchBody } from '../../src/app/lib/recipes.ts';
@@ -147,11 +145,8 @@ describe('Settings › Nutrition, one page', () => {
     macros();
     expect(text(page())).not.toContain('at each meal or snack');
   });
-  it('the answers that only steer meal ideas are not on it, their stored values kept', async () => {
-    macros((c) => {
-      c.settings.mealPrefs = { ...c.settings.mealPrefs, avoid: 'mushrooms', budget: 'tight' };
-      c.settings.show.mealIdeas = false;
-    });
+  it('the answers that only steered meal ideas are not on it', async () => {
+    macros();
     await live(true);
     const t = text(page());
     for (const s of [
@@ -171,9 +166,6 @@ describe('Settings › Nutrition, one page', () => {
       expect(t, s).not.toContain(s);
     expect(page()).not.toContain('page-meals');
     expect(page()).not.toMatch(/>Breakfast</);
-    expect(cfg().settings.mealPrefs.avoid).toBe('mushrooms');
-    expect(cfg().settings.mealPrefs.budget).toBe('tight');
-    expect(cfg().settings.show.mealIdeas).toBe(false);
   });
   it('the allergies foot names recipes only once an import is live; the label line always', async () => {
     macros();
@@ -206,20 +198,17 @@ describe('the meal-idea screens are gone', () => {
       expect(h).not.toContain('page-shopping');
     }
   });
-  it('the cookbook (PR 3): the top bar has Recipes once an import is live, meal suggestions on or off; no Meal ideas', async () => {
+  it('the cookbook (PR 3): the top bar has Recipes once an import is live; no Meal ideas', async () => {
     useDocs();
-    commit(setSuggestions(cfg(), false, MON));
     await live(false);
     expect(shortcutsFor('food').map((x) => x.label)).toEqual([]);
     await live(true);
-    expect(shortcutsFor('food').map((x) => x.label)).toEqual(['Recipes']);
-    commit(setSuggestions(cfg(), true, MON));
     expect(shortcutsFor('food').map((x) => x.label)).toEqual(['Recipes']);
   });
 });
 
 // Food rework PR 4: the Meals editor and Meal preferences pages went. Their addresses (bookmarks, the back stack) open
-// Settings › Nutrition, where the diet and allergies are; their stored answers are kept as they were.
+// Settings › Nutrition, where the diet and allergies are.
 describe('what the Meals and Meal preferences pages held', () => {
   it('Settings › Nutrition has no pins or meal options', () => {
     macros();
@@ -231,15 +220,14 @@ describe('what the Meals and Meal preferences pages held', () => {
     for (const s of ['Pin a favourite', 'Pinned favourites', 'Add an option', 'Foods to leave out'])
       expect(t, s).not.toContain(s);
   });
-  it('the answers they held are kept as stored (no format change)', () => {
+  it('their old address changes nothing stored', () => {
     useDocs({}, (c) => {
-      c.meals.lunch = [{ id: 'own-1', n: 'Bean wrap', kcal: 400, p: 18, has: ['egg'] }];
-      c.settings.mealPrefs = { ...c.settings.mealPrefs, avoid: 'mushrooms', budget: 'tight', time: 'quick' };
+      c.settings.mealPrefs = { ...c.settings.mealPrefs, allergens: ['milk'] };
     });
-    const before = JSON.stringify({ p: cfg().settings.mealPrefs, m: cfg().meals });
+    const before = JSON.stringify(cfg());
     setUi({ settings: true, morePage: parseHash('#more/meals')?.morePage ?? null });
     html('More');
-    expect(JSON.stringify({ p: cfg().settings.mealPrefs, m: cfg().meals })).toBe(before);
+    expect(JSON.stringify(cfg())).toBe(before);
   });
 });
 
@@ -248,15 +236,13 @@ describe('the Nutrition tab and set-up', () => {
     useDocs();
     expect(html('Food')).not.toContain('Diet and meals');
   });
-  it('set-up’s Diet card asks no "Meal suggestions", and finishing keeps the stored value', () => {
-    useDocs({}, (c) => {
-      c.settings.show.mealIdeas = false;
-    });
+  it('set-up’s Diet card asks no "Meal suggestions", and finishing writes none', () => {
+    useDocs();
     const t = text(html('AreaSetup', { area: 'diet' }));
     expect(t).not.toContain('Meal suggestions');
     expect(t).not.toContain('Ideas for each meal');
-    // Done with the answers as the card holds them: the stored switch stays as it was (off here; on for anyone else).
+    const show = JSON.stringify(cfg().settings.show);
     expect(A.finishSetup('diet', answersNow())).toBe(true);
-    expect(cfg().settings.show.mealIdeas).toBe(false);
+    expect(JSON.stringify(cfg().settings.show)).toBe(show);
   });
 });

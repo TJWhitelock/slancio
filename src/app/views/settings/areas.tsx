@@ -246,9 +246,7 @@ const TICK_ANSWERS: readonly { v: 'always' | 'never'; l: string }[] = [
 
 /** Settings → Nutrition (food rework, 22 Dec): every diet setting on one page. The diet, allergies (recipes with them
  *  are never shown), meals a day (the aims and recipe portions follow it), the targets (with macros or Just show my
- *  targets), the protein guide, the nutrients worth watching and, once a recipe import is live, the Recipes switches.
- *  The answers that only steered meal ideas (budget, time to cook, foods to leave out) are not
- *  shown; their stored values are kept. */
+ *  targets), the protein guide, the nutrients worth watching and, once a recipe import is live, the Recipes switches. */
 export function NutritionSettings(): ReactNode {
   useEffect(() => {
     void loadRecipeStatus();

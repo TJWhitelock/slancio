@@ -28,7 +28,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('what the app keeps when a plan or a day loads (validate.ts, shared with the Worker)', () => {
-  it('keeps the dated history, a meal’s allergens and a confirmed "none"; drops the old meal-idea preferences', () => {
+  it('keeps the dated history; drops the old meal-idea preferences', () => {
     const c = defaultCfg() as Cfg & { history?: unknown };
     c.history = { v: 1, changes: [{ on: MON, before: { settings: { lifts: 2 } } }] };
     (c.settings.mealPrefs as { ideas?: unknown }).ideas = {
@@ -38,13 +38,9 @@ describe('what the app keeps when a plan or a day loads (validate.ts, shared wit
       breakfast: 'sweet',
       pins: [{ slot: 'lunch', id: 'l2', days: [1, 9] }],
     };
-    c.meals.lunch[0] = { ...c.meals.lunch[0], allergens: ['milk', 'bogus'], none: true } as never;
-    c.meals.lunch[1] = { ...c.meals.lunch[1], none: 'yes' } as never;
     const out = cleanCfg(JSON.parse(JSON.stringify(c))) as Cfg & { history?: unknown };
     expect(out.history).toEqual({ v: 1, changes: [{ on: MON, before: { settings: { lifts: 2 } } }] });
     expect('ideas' in out.settings.mealPrefs).toBe(false);
-    expect(out.meals.lunch[0]).toMatchObject({ allergens: ['milk'], none: true });
-    expect(out.meals.lunch[1]?.none).toBeUndefined();
   });
   it('drops junk history and keeps old plans exactly as they were', () => {
     const junk = cleanCfg({ ...defaultCfg(), history: { v: 1, changes: 'x' } }) as Cfg & { history?: unknown };

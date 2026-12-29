@@ -2,7 +2,7 @@
 // the plan and a way to read days, works on copies, and never changes what it was given. The caller stores the new
 // plan and days, and keeps `undo` for the Undo button. The shapes stored are the app's own (Cfg, Day); nothing new.
 import { clone } from '../../shared/model/dates.ts';
-import type { Block, Cfg, Day, MealOpt, Slot } from '../../shared/model/types.ts';
+import type { Block, Cfg, Day } from '../../shared/model/types.ts';
 import { type DatedCfg, stable, withHistory } from './history.ts';
 
 /** Reads a stored day. The app's readDay fits; a day with no record may come back as undefined or as {}. */
@@ -12,7 +12,6 @@ export type DayOf = (d: string) => Day | undefined;
  *  record) was not there before, so putting it back removes it. */
 export interface Patch {
   schedule?: Partial<Record<number, Block[] | null>>;
-  meals?: Partial<Record<Slot, MealOpt[] | null>>;
   lifts?: number;
   pilates?: number;
   /** The plan's dated history (history.ts), whole; null when there was none. */
@@ -57,10 +56,6 @@ export function applyPatch(cfg: Cfg, p: Patch): Cfg {
     if (list) next.schedule[Number(w)] = clone(list);
     else if (list === null) delete next.schedule[Number(w)];
   }
-  for (const [s, list] of Object.entries(p.meals ?? {})) {
-    if (list) next.meals[s as Slot] = clone(list);
-    else if (list === null) delete (next.meals as Partial<Record<Slot, MealOpt[]>>)[s as Slot];
-  }
   if (p.lifts != null) next.settings.lifts = p.lifts;
   if (p.pilates != null) next.settings.pilates = p.pilates;
   const st = next.settings as unknown as Record<string, unknown>;
@@ -89,7 +84,6 @@ export function stateKey(cfg: Cfg, dayOf: DayOf, undo: Patch): string {
     keys.sort().map((k) => [k, rec[k] ?? null]);
   return stable([
     pick(cfg.schedule, Object.keys(undo.schedule ?? {})),
-    pick(cfg.meals, Object.keys(undo.meals ?? {})),
     undo.lifts != null ? cfg.settings.lifts : null,
     undo.pilates != null ? cfg.settings.pilates : null,
     'history' in undo ? ((cfg as DatedCfg).history ?? null) : null,
@@ -113,7 +107,6 @@ export function combine(first: Done, second: Done): Done {
     b = second.undo,
     undo: Patch = {};
   if (a.schedule || b.schedule) undo.schedule = { ...b.schedule, ...a.schedule };
-  if (a.meals || b.meals) undo.meals = { ...b.meals, ...a.meals };
   const lifts = a.lifts ?? b.lifts,
     pilates = a.pilates ?? b.pilates;
   if (lifts != null) undo.lifts = lifts;
@@ -162,16 +155,6 @@ export function draft(cfg: Cfg, dayOf: DayOf, today?: string) {
       }
       next.schedule[w] ??= [];
       return next.schedule[w];
-    },
-    /** A slot's meal options, to change in place. */
-    meals(s: Slot): MealOpt[] {
-      cfgTouched = true;
-      if (!undo.meals || !(s in undo.meals)) {
-        const was = cfg.meals[s] as MealOpt[] | undefined;
-        (undo.meals ??= {})[s] = was ? clone(was) : null;
-      }
-      next.meals[s] ??= [];
-      return next.meals[s];
     },
     target(k: 'lifts' | 'pilates', v: number): void {
       cfgTouched = true;

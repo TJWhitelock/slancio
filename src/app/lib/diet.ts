@@ -1,19 +1,12 @@
 import { cleanDiet, DEFAULT_DIET, type Diet } from '../../shared/model/diet.ts';
-import { historyOf, versionOn } from '../../shared/model/history.ts';
 import { NUTRIENTS, type Nutrient } from '../../shared/model/nutrition.ts';
 import { ALLERGENS, type Allergen, cleanPrefs } from '../../shared/model/prefs.ts';
 import type { Cfg } from '../../shared/model/types.ts';
 import { type Done, draft, type Refused, refused } from './planchange.ts';
 
 export { DIET_NAME, DIETS } from '../../shared/model/diet.ts';
-/** The key in settings.show for the "Meal suggestions" switch. */
-export const SUGGESTIONS = 'mealIdeas';
-
 /** The plan's diet type now. */
 export const dietNow = (cfg: Cfg): Diet => cleanDiet((cfg.settings as { diet?: unknown }).diet) ?? DEFAULT_DIET;
-/** Whether the "Meal suggestions" answer is on for a date (on unless switched off). */
-export const suggestionsOn = (cfg: Cfg, d: string): boolean =>
-  (historyOf(cfg) ? versionOn(cfg, d).settings.show : cfg.settings.show)?.[SUGGESTIONS] !== false;
 
 /**
  * Changes the diet type from today (dated: past days keep theirs), with the answers' diet kept the same. Hands back
@@ -24,17 +17,6 @@ export function setDiet(cfg: Cfg, diet: Diet, today: string): Done | Refused<'ba
   const dr = draft(cfg, () => undefined, today);
   if (cfg.settings.diet !== diet) dr.setting('diet', diet);
   if (cfg.settings.mealPrefs.diet !== diet) dr.setting('mealPrefs', { ...cfg.settings.mealPrefs, diet });
-  return dr.done({});
-}
-/** Switches meal suggestions on or off from today (dated with the other rows shown), with Undo. */
-export function setSuggestions(cfg: Cfg, on: boolean, today: string): Done {
-  const dr = draft(cfg, () => undefined, today);
-  if ((cfg.settings.show[SUGGESTIONS] !== false) !== on) {
-    const show = { ...cfg.settings.show };
-    if (on) delete show[SUGGESTIONS];
-    else show[SUGGESTIONS] = false;
-    dr.setting('show', show);
-  }
   return dr.done({});
 }
 /** The meal preferences' answers, with the plan's diet type now (whatever an older copy saved). */

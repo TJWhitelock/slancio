@@ -71,11 +71,10 @@ export interface SetupAnswers {
   fibre: number;
   brisk: number;
   weighDays: number[];
-  /** Phase L6: the diet type (Vegetarian when not asked) and whether meal suggestions show (on when not asked). */
+  /** Phase L6: the diet type (Vegetarian when not asked). */
   diet?: Diet;
   /** With macros (batch E): the day's totals or meal by meal. Left out: as it is. */
   macroBy?: 'day' | 'meal';
-  mealIdeas?: boolean;
   /** Phase L2, Exercise's set-up: cardio sessions a week (0: no cardio plan), and the activity. */
   cardio?: number;
   cardioAct?: 'run' | 'cycle' | 'swim' | 'row';
@@ -85,8 +84,8 @@ export interface SetupAnswers {
   dailyMins?: number;
   /** Phase L5: more exams for the plan beyond the first (`exam`, `examName`), e.g. "Part B". Blank dates are left out. */
   moreExams?: { name: string; date: string }[];
-  /** First run phase 2 (15 Dec): a new plan from blankAnswers, with none of the starter plan's meals, meal rotation or
-   *  exam taper (the starter workouts stay until Exercise's set-up chooses a split: a plan always has workouts). */
+  /** First run phase 2 (15 Dec): a new plan from blankAnswers, with no exam taper (the starter workouts stay until
+   *  Exercise's set-up chooses a split: a plan always has workouts). */
   clean?: true;
 }
 
@@ -260,11 +259,10 @@ export function buildPlan(a: SetupAnswers): Cfg {
       planChosen: a.planner ? 'times' : 'days',
     },
   };
-  // Phase L6: the diet type asked in set-up (the answers' diet follows it), and meal suggestions off when asked.
+  // Phase L6: the diet type asked in set-up (the answers' diet follows it).
   const diet = cleanDiet(a.diet) ?? c.settings.diet;
   c.settings.diet = diet;
   c.settings.mealPrefs = { ...c.settings.mealPrefs, diet };
-  if (a.mealIdeas === false) c.settings.show.mealIdeas = false;
   // The trainer's split, when a prebuilt one was chosen (Phase L4: splits.ts): its workouts, and the split itself from
   // this week, as Exercise's split picker writes them (exerciseplan.ts chooseSplit).
   const tra = a.trainer ? cleanAnswers(a.trainer) : null,
@@ -289,10 +287,7 @@ export function buildPlan(a: SetupAnswers): Cfg {
     c.exercise = { v: 1, split };
   }
   if (a.trainer) c.trainer = cleanAnswers(a.trainer);
-  if (a.clean) {
-    c.meals = { breakfast: [], lunch: [], dinner: [], snack: [] };
-    c.settings.taper = false;
-  }
+  if (a.clean) c.settings.taper = false;
   c.goals = setupGoals(a);
   // Habits (Steps among them) are added on the habits pages or in Settings › Habits (28 Dec).
   c.habits = [];

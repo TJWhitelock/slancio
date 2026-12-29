@@ -102,7 +102,7 @@ describe('a timed hold and the day pages', () => {
 describe('allergens and the name step', () => {
   it('a picked allergen has a tick as well as its colour (Settings › Nutrition since 22 Dec)', () => {
     fresh((c) => {
-      c.settings.mealPrefs = { diet: 'any', budget: 'any', time: 'any', avoid: '', allergens: ['peanuts', 'milk'] };
+      c.settings.mealPrefs = { diet: 'any', allergens: ['peanuts', 'milk'] };
     });
     const h = html('NutritionSettings');
     expect(h).toMatch(/aria-pressed="true"[^>]*><span aria-hidden="true">✓ <\/span>Peanuts/);

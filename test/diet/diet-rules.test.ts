@@ -2,13 +2,12 @@
 // watching. Made-up plans and days only.
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cfg, readDay } from '../../src/app/lib/docs.ts';
+import { cfg } from '../../src/app/lib/docs.ts';
 import { commit } from '../../src/app/lib/changes/dated.ts';
 import { dayCounts, weekStats } from '../../src/app/lib/plan.ts';
 import { proteinWeek } from '../../src/app/lib/eat.ts';
 import { foodTotals } from '../../src/app/lib/plan.ts';
-import { dietNow, setDiet, setSuggestions, suggestionsOn } from '../../src/app/lib/diet.ts';
-import { logAte } from '../../src/app/lib/logfood.ts';
+import { dietNow, setDiet } from '../../src/app/lib/diet.ts';
 import { applyPatch } from '../../src/app/lib/planchange.ts';
 import { buildPlan, defaultAnswers } from '../../src/app/lib/setup.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -114,33 +113,10 @@ describe('the diet type is dated: a change applies from today, past days keep th
     expect(back.settings.mealPrefs).toEqual(c0.settings.mealPrefs);
     expect('history' in back).toBe(false);
   });
-  it('set-up asks the diet and whether to show meal suggestions', () => {
-    const a = buildPlan({ ...defaultAnswers(), diet: 'vegan', mealIdeas: false });
-    expect([a.settings.diet, a.settings.mealPrefs.diet, a.settings.show.mealIdeas]).toEqual(['vegan', 'vegan', false]);
-    const b = buildPlan(defaultAnswers());
-    expect([b.settings.diet, b.settings.show.mealIdeas]).toEqual(['vegetarian', undefined]);
-    expect(suggestionsOn(b, TODAY)).toBe(true);
-  });
-});
-
-describe('the "Meal suggestions" switch', () => {
-  it('is on by default; off from today, logging still works; dated', () => {
-    useDocs();
-    expect(suggestionsOn(cfg(), TODAY)).toBe(true);
-    const undo = commit(setSuggestions(cfg(), false, TODAY));
-    expect([
-      suggestionsOn(cfg(), addD(TODAY, -1)),
-      suggestionsOn(cfg(), TODAY),
-      suggestionsOn(cfg(), addD(TODAY, 3)),
-    ]).toEqual([true, false, false]);
-    const r = logAte(cfg(), readDay, TODAY, { n: 'Soup', p: 12, slot: 'lunch' });
-    expect(r.ok).toBe(true);
-    commit(r as never);
-    // Switching it off again is no change; Undo brings suggestions back.
-    expect(setSuggestions(cfg(), false, TODAY).touches.cfg).toBe(false);
-    expect(undo()).toBeUndefined();
-    expect(suggestionsOn(cfg(), TODAY)).toBe(true);
-    expect(cfg().settings.show.mealIdeas).toBeUndefined();
+  it('set-up asks the diet', () => {
+    const a = buildPlan({ ...defaultAnswers(), diet: 'vegan' });
+    expect([a.settings.diet, a.settings.mealPrefs.diet]).toEqual(['vegan', 'vegan']);
+    expect(buildPlan(defaultAnswers()).settings.diet).toBe('vegetarian');
   });
 });
 

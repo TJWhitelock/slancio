@@ -466,8 +466,8 @@ describe('review fixes (15 Dec)', () => {
 
 describe('phase 2 (15 Dec)', () => {
   beforeEach(() => fresh());
-  it('a new plan has no starter meals, meal rotation or exam taper', () => {
-    expect(Object.values(cfg().meals).map((x) => x.length)).toEqual([0, 0, 0, 0]);
+  it('a new plan has no meal options or exam taper', () => {
+    expect(cfg()).not.toHaveProperty('meals');
     expect(cfg().settings.taper).toBe(false);
   });
 });

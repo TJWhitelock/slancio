@@ -47,7 +47,7 @@ export function dated(change: () => void): void {
 
 /** Whether a patch puts back anything of the plan (not only days). */
 const touchesPlan = (p: Patch): boolean =>
-  !!(p.schedule || p.meals || p.lifts != null || p.pilates != null || p.settings || 'history' in p);
+  !!(p.schedule || p.lifts != null || p.pilates != null || p.settings || 'history' in p);
 
 /**
  * Stores a Phase I change: the new plan when it changed, and each day it changed (a day it emptied loses its record).

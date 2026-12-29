@@ -1,4 +1,5 @@
-// Phase 21b: the saved meal preferences (diet, budget, time, foods to avoid, allergies) are cleaned as they are read.
+// Phase 21b: the saved meal preferences (the diet and allergies; budget, time and foods to avoid dropped on 29 Dec) are
+// cleaned as they are read.
 import { describe, expect, it } from 'vitest';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanPrefs, DEFAULT_PREFS } from '../../src/shared/model/prefs.ts';
@@ -14,13 +15,7 @@ describe('the saved answers', () => {
         avoid: 'nuts<script>\u0007',
         allergens: ['milk', 'bogus', 'milk'],
       }),
-    ).toEqual({
-      diet: 'any',
-      budget: 'tight',
-      time: 'any',
-      avoid: 'nuts script  ',
-      allergens: ['milk'],
-    });
+    ).toEqual({ diet: 'any', allergens: ['milk'] });
     expect(cleanPrefs(null)).toEqual(DEFAULT_PREFS);
     // Phase L6: the answers' diet follows the plan's diet type.
     expect(

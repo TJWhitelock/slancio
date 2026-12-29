@@ -318,27 +318,6 @@ export function defaultCfg(): Cfg {
         ],
       },
     },
-    meals: {
-      breakfast: [
-        { id: 'b1', n: 'Greek yoghurt, fruit and granola', kcal: 300, p: 20 },
-        { id: 'b2', n: 'Eggs on toast', kcal: 300, p: 18 },
-        { id: 'b3', n: 'Porridge with milk and nuts', kcal: 350, p: 14 },
-      ],
-      lunch: [
-        { id: 'l1', n: 'Chicken or tofu salad wrap', kcal: 450, p: 30 },
-        { id: 'l2', n: 'Jacket potato with beans and cheese', kcal: 480, p: 22 },
-        { id: 'l3', n: 'Soup and a sandwich', kcal: 450, p: 20 },
-      ],
-      dinner: [
-        { id: 'd1', n: 'Stir-fry with rice', kcal: 550, p: 30 },
-        { id: 'd2', n: 'Pasta with a protein and vegetables', kcal: 600, p: 30 },
-        { id: 'd3', n: 'Curry with rice', kcal: 600, p: 30 },
-      ],
-      snack: [
-        { id: 's1', n: 'Protein shake and a piece of fruit', kcal: 190, p: 25 },
-        { id: 's2', n: 'Yoghurt with fruit', kcal: 150, p: 15 },
-      ],
-    },
     habits: [],
     retired: {},
     busy: [],

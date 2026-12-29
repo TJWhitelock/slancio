@@ -7,7 +7,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import * as A from '../../src/app/lib/actions.ts';
 import { areaOfTab, displayName, initialOf, needsSetup, toFinish } from '../../src/app/lib/areas.ts';
 import { dayPageShown, timeline } from '../../src/app/lib/dated.ts';
-import { setSuggestions, suggestionsOn } from '../../src/app/lib/diet.ts';
 import { allDocs, cfg } from '../../src/app/lib/docs.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import * as plan from '../../src/app/lib/changes/plan.ts';
@@ -22,7 +21,6 @@ import {
 } from '../../src/app/lib/changes/setup.ts';
 import * as exCh from '../../src/app/lib/changes/exercise.ts';
 import * as goalsCh from '../../src/app/lib/changes/goals.ts';
-import { commit } from '../../src/app/lib/changes/dated.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { buildPlan, chosenAreas, defaultAnswers, plannerFrom, plannerSchedule } from '../../src/app/lib/setup.ts';
 import { plansOn, studyPlans } from '../../src/app/lib/studyplans.ts';
@@ -253,14 +251,13 @@ describe('each area’s set-up, in place on its tab', () => {
     expect(html('More')).toContain('Practice Exam');
     expect(studyPlans()[0]).toMatchObject({ name: 'Course A', exams: [{ name: 'Practice Exam', date: exam }] });
   });
-  it('Diet: the diet type, meal suggestions, MyFitnessPal and the targets', () => {
+  it('Diet: the diet type, MyFitnessPal and the targets', () => {
     fresh();
-    const a = { ...defaultAnswers(), diet: 'vegan' as const, mealIdeas: false, protein: 120 };
+    const a = { ...defaultAnswers(), diet: 'vegan' as const, protein: 120 };
     a.track = { ...a.track, food: 'mfp' };
     expect(setUpDiet(a, WED).ok).toBe(true);
     expect(cfg().settings).toMatchObject({ diet: 'vegan', protein: 120 });
     expect(cfg().settings.track.food).toBe('mfp');
-    expect(suggestionsOn(cfg(), WED)).toBe(false);
     expect(needsSetup('diet')).toBe(false);
   });
   it('Planner: waking, work, bedtime and the gym’s times, keeping what is ticked', () => {
@@ -397,7 +394,6 @@ describe('Done with nothing changed keeps the plan as it is', () => {
       ).ok,
     ).toBe(true);
     expect(goalsCh.setTrainingWeeks(12, MON)).toEqual({ ok: true });
-    commit(setSuggestions(cfg(), false, MON));
   };
   for (const area of AREAS) {
     it(`${area}: the default plan`, () => {

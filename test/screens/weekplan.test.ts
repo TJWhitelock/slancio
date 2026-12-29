@@ -78,7 +78,6 @@ function undo(r: Done): void {
 function survivesValidation(r: { cfg: Cfg; days: Record<string, Day | null> }): void {
   const c = cleanCfg(r.cfg);
   expect(c.schedule).toEqual(r.cfg.schedule);
-  expect(c.meals).toEqual(r.cfg.meals);
   expect([c.settings.lifts, c.settings.pilates]).toEqual([r.cfg.settings.lifts, r.cfg.settings.pilates]);
   for (const v of Object.values(r.days)) if (v) expect(cleanDay(v)).toEqual(v);
 }

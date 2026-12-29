@@ -4,9 +4,8 @@ import type { RecipeMarks } from './recipemarks.ts';
 import type { HomeKit, Level } from './library.ts';
 import type { FoodPrefs } from './foodprefs.ts';
 import type { LeaveOut } from './leaveout.ts';
-import type { Allergen, Diet, MealPrefs } from './prefs.ts';
+import type { Diet, MealPrefs } from './prefs.ts';
 import type { ExamPaces, Paper, StudyPlan, StudyType, Topics } from './studyplans.ts';
-import type { FoodTag } from './diet.ts';
 import type { Tint } from './tint.ts';
 
 export type { DocName, MonthName } from '../limits.ts';
@@ -14,8 +13,7 @@ export type Kind = 'routine' | 'study' | 'gym' | 'optional' | 'note' | 'free';
 export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 /** The day's meal slots (eating times, 22 Dec): the four meal kinds (`snack` the afternoon snack, as logged days have
  *  it) and the morning and evening snacks of eating 5 or 6 times a day. A day logs by slot; anything about food rather
- *  than the day (your own options, recipes) goes by its kind (defaults.ts kindOf), so the plan's `meals` keep the
- *  four kinds. */
+ *  than the day (recipes) goes by its kind (defaults.ts kindOf). */
 export type DaySlot = Slot | 'amsnack' | 'evesnack';
 /** How many times a day (eating times, 22 Dec): 3, 5 or 6 stored; absent, 4. */
 export type Eats = 3 | 5 | 6;
@@ -67,19 +65,6 @@ export interface Workout {
   lower: boolean;
   mins: number;
   items: Exercise[];
-}
-export interface MealOpt {
-  id: string;
-  n: string;
-  kcal: number;
-  p: number;
-  /** Allergens the person ticked for their own meal (Phase I). They add to what its name suggests. */
-  allergens?: Allergen[];
-  /** The person confirmed it contains none of the allergens: the only thing that turns the name check off. */
-  none?: true;
-  /** Phase L6: what the person ticked it has ("Has meat", "Has fish", "Has dairy", "Has egg"; diet.ts FoodTag). When
-   *  set, even to none, it is the answer for the diet type and the name isn't read. */
-  has?: FoodTag[];
 }
 /** How a habit is logged: ticked (the default), counted (steps), or in minutes. */
 export type HabitType = 'tick' | 'count' | 'mins';
@@ -321,7 +306,6 @@ export interface Cfg {
   schedule: Record<number, Block[]>;
   order: string[];
   workouts: Record<string, Workout>;
-  meals: Record<Slot, MealOpt[]>;
   habits: Habit[];
   /** Exercises no longer in any workout (after a programme replaced them), kept so their history still has names. */
   retired: Record<string, { n: string; u?: 'sec' }>;

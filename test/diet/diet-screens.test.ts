@@ -7,8 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { cfg, readDay } from '../../src/app/lib/docs.ts';
-import { commit } from '../../src/app/lib/changes/dated.ts';
-import { dietNow, setSuggestions, suggestionsOn } from '../../src/app/lib/diet.ts';
+import { dietNow } from '../../src/app/lib/diet.ts';
 import { setUi, toastMsg, toastUndo } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
@@ -95,18 +94,12 @@ describe('the diet type picker', () => {
   });
 });
 
-// The switch itself went with Meal ideas (food rework PR 4); its stored value is kept and still read.
-const suggestionsOff = (): void => {
-  commit(setSuggestions(cfg(), false, WED));
-};
-describe('Meal suggestions, as stored', () => {
+// The Meal suggestions switch went with Meal ideas (food rework PR 4), and its stored answer on 29 Dec.
+describe('no Meal ideas', () => {
   it('is not on Settings › Nutrition (food rework, 22 Dec)', () => {
-    suggestionsOff();
     expect(text(html('NutritionSettings'))).not.toContain('Meal suggestions');
-    expect(suggestionsOn(cfg(), WED)).toBe(false);
   });
-  it('off: the Diet tab shows no Meal ideas or Shopping list rows, and logging still works', () => {
-    suggestionsOff();
+  it('the Diet tab shows no Meal ideas or Shopping list rows, and logging works', () => {
     const h = html('Food'),
       t = text(h);
     expect(t).not.toContain('Idea:');
@@ -115,7 +108,7 @@ describe('Meal suggestions, as stored', () => {
     expect(t).not.toContain('Meal ideas');
     expect(t).not.toContain('Shopping list');
     expect(t).not.toContain('See meal ideas');
-    // Logging still works: the meals are there to log (each with its aim since 22 Dec), and Add food.
+    // Logging works: the meals are there to log (each with its aim since 22 Dec), and Add food.
     expect(t).toContain('Breakfast Aim 500 kcal');
     expect(t).toContain('Add food');
     // The meal's sheet: no idea and no "Eating out" (that only picks ideas), but typing what you had.
@@ -125,18 +118,6 @@ describe('Meal suggestions, as stored', () => {
     expect(ms).toContain('Type what you had');
     expect(A.logAte('lunch', { n: 'Bean chilli', kcal: 500, p: 25 })).toBe(true);
     expect(readDay(WED).meals?.lunch?.n).toBe('Bean chilli');
-  });
-  it('on: the Diet tab shows no ideas either (the tab shows aims)', () => {
-    const h = html('Food'),
-      t = text(h);
-    expect(h).not.toContain('Another idea for');
-    expect(t).not.toContain('Idea:');
-    expect(t).not.toContain('Shopping list');
-  });
-  it('off from today: days gone by keep it on', () => {
-    suggestionsOff();
-    expect(suggestionsOn(cfg(), TUE)).toBe(true);
-    expect(suggestionsOn(cfg(), WED)).toBe(false);
   });
 });
 
