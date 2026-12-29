@@ -399,6 +399,12 @@ describe('the docs say what the code does (final review, docs)', () => {
     expect(doc).toContain(`an export from any tool version but \`${TOOL_VERSION}\``);
     expect(doc).toContain('`main_protein`');
   });
+  it('the data model’s plan and body log name no check-in cards, guide text, blood results or dismissed cards', () => {
+    const doc = read('docs/data-model.md');
+    for (const gone of ['check-in cards', 'guide text', 'blood results', 'dismissed cards'])
+      expect(doc, gone).not.toContain(gone);
+    expect(doc).toContain('| `body` | Measurements (waist, hips, chest, upper arm, thigh) |');
+  });
   it('the data model’s shares table has no protein column (the protein share went in batch J)', () => {
     expect(read('docs/data-model.md')).toContain('`shares (user, workouts, tops, target, names, updated)`');
   });
