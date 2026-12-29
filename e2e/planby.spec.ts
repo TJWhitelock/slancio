@@ -86,7 +86,7 @@ test('Days and times: the gym, session and study times asked, shown on Your firs
   expect(`Workouts: ${name}`).not.toBe(first);
   // The workout time: asked, one for every workout.
   await next(page).click();
-  await expect(page.getByRole('alert')).toHaveText('Choose your workout time');
+  await expect(page.getByRole('alert')).toHaveText('Choose when workouts start');
   await pickTime(page, 'Start time', '18:00');
   await next(page).click();
   // Set sessions: one with its time (optional).

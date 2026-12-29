@@ -39,7 +39,7 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
     // Tick meals (18 Dec): the diet and how food is tracked, no protein (review #28).
     /^Nutrition, Vegetarian · tick meals$/,
     /^Study, 1 plan$/,
-    /^Your week, 5 days a week$/,
+    /^Your day, Work Mon to Fri · up \d\d:\d\d$/,
     /^Habits, /,
     /^What you track, /,
   ])
@@ -81,12 +81,12 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
   await page.keyboard.press('Escape');
   await expect(stepsRow).toBeFocused();
   await app.getByRole('button', { name: 'Back to Settings' }).tap();
-  // Your week: the work hours' own page from its first row.
-  await app.getByRole('button', { name: /^Your week/ }).tap();
+  // Your day (Your week until batch D): the work hours' own page from its first row.
+  await app.getByRole('button', { name: /^Your day/ }).tap();
   await app.getByRole('button', { name: /^Work,/ }).tap();
   await expect(title(page, 'Work')).toBeVisible();
   await expect(app.getByRole('button', { name: /^Pattern / })).toBeVisible();
-  await app.getByRole('button', { name: 'Back to Your week' }).tap();
+  await app.getByRole('button', { name: 'Back to Your day' }).tap();
   await expect(app.getByRole('button', { name: /^Work,/ })).toBeFocused();
   // Plan week opens from Today's top bar only (13 Dec), and Delete all my data from Export and delete only (14 Dec).
   await page.waitForTimeout(700);

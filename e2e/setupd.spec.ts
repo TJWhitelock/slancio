@@ -1,0 +1,362 @@
+// Set-up clarity (batch D; Tom's review, 28 Dec, items 2, 6, 9, 10/16, 11, 12, 15, 19 and 28; the approved mockups'
+// Recommended frames): Welcome lists the four areas with no example card; Your training week's How long and Start time
+// with a line under each answer, and a Cardio start time; the Cardio page's lines, its shorter gap and "Training for an
+// event?"; Your week's line on why the days fall there; Your first week's rows; and Settings' Your day, Units and
+// Notifications. Each changed screen at 390 px in dark (screenshots to SD_SHOTS), and at 320 px with the phone's text
+// at 200%: buttons at least 44 px, no sideways scroll, no word split. Made-up people only.
+import { type Browser, expect, type Page, test } from '@playwright/test';
+import { pickChip, pickTime } from './pick.ts';
+import { aboutYou, DEFAULTS, openSettings, setupFlow, toPage } from './shell.ts';
+import { who } from './fixture.ts';
+
+const SHOTS = process.env.SD_SHOTS ?? 'test-results/setupd';
+const RUN_Q = 'How long can you run without stopping, at a pace where you could chat?';
+async function phone(browser: Browser, baseURL: string, user: string, width = 390): Promise<Page> {
+  const ctx = await browser.newContext({
+    viewport: { width, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    colorScheme: 'dark',
+    reducedMotion: 'reduce',
+  });
+  await ctx.addCookies([{ name: 'testuser', value: who(user), url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.goto('/');
+  return page;
+}
+const at = (page: Page, key: string) => expect(page.locator(`section.flowstep[data-page="${key}"]`)).toBeVisible();
+const next = (page: Page) => page.getByRole('button', { name: 'Next', exact: true });
+/** The app's largest type with the phone's text at 200%. */
+const big = (page: Page) =>
+  page.evaluate(() => {
+    document.documentElement.style.setProperty('--fs', '1.35');
+    document.documentElement.style.fontSize = '200%';
+  });
+/** What breaks the layout rules: sideways scroll, buttons under 44 px or off the screen, a word split over two lines. */
+async function problems(page: Page): Promise<string[]> {
+  await page.waitForTimeout(250);
+  return page.evaluate(() => {
+    const out: string[] = [],
+      w = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth > w + 0.5) out.push('scrolls sideways');
+    for (const e of document.querySelectorAll<HTMLElement>(
+      '#app button, #app small, #app h1, #app .what, #app p, #sheet button, #sheet small, #sheet .what',
+    )) {
+      const r = e.getBoundingClientRect();
+      if (!r.width || getComputedStyle(e).visibility === 'hidden') continue;
+      const name = (e.textContent ?? '').trim().slice(0, 40);
+      if (r.left < -0.5 || r.right > w + 0.5) out.push(`${name}: off the screen`);
+      if (e.tagName === 'BUTTON' && (r.height < 43.5 || r.width < 43.5)) out.push(`${name}: under 44px`);
+      const cs = getComputedStyle(e),
+        line = e.clientWidth - Number.parseFloat(cs.paddingLeft) - Number.parseFloat(cs.paddingRight),
+        walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+      for (let t = walk.nextNode(); t; t = walk.nextNode())
+        for (const m of (t.textContent ?? '').matchAll(/\S+/g)) {
+          const rg = document.createRange();
+          rg.setStart(t, m.index);
+          rg.setEnd(t, m.index + m[0].length);
+          const rs = [...rg.getClientRects()];
+          const wide = rs.reduce((a, x) => a + x.width, 0) > line + 0.5;
+          if (!wide && new Set(rs.map((x) => Math.round(x.top))).size > 1) out.push(`${name}: "${m[0]}" split`);
+        }
+    }
+    return [...new Set(out)];
+  });
+}
+async function shoot(page: Page, name: string): Promise<void> {
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+  expect(await problems(page), name).toEqual([]);
+}
+/** About you with Exercise only, by Days and times, to "What do you want to plan?". */
+async function start(page: Page, areas = ['Exercise']): Promise<void> {
+  await aboutYou(page, { areas, quick: true, planBy: 'Days and times' });
+  await at(page, 'ex-plan');
+}
+/** Weight training and Cardio, then Your training: the gym, Some, General fitness. */
+async function toLiftWeek(page: Page): Promise<void> {
+  await start(page);
+  const plan = page.getByRole('group', { name: 'What do you want to plan?' });
+  await pickChip(plan, 'Weight training');
+  await pickChip(plan, 'Cardio');
+  await next(page).click();
+  await at(page, 'ex-training');
+  await DEFAULTS['ex-training']?.(page, {});
+  await next(page).click();
+  await at(page, 'ex-lift-week');
+}
+const hint = (page: Page, text: string | RegExp) => page.locator('#app small.fhint', { hasText: text });
+
+test('Welcome: the four areas, “planned round your week”, and no example card (item 2)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  for (const [w, large] of [
+    [390, false],
+    [320, true],
+  ] as const) {
+    const page = await phone(browser, baseURL, large ? 'sdwelcomeb@example.com' : 'sdwelcome@example.com', w);
+    await expect(page.getByRole('button', { name: 'Get started' })).toBeVisible();
+    if (large) await big(page);
+    const app = page.locator('#app');
+    await expect(app.getByRole('heading', { level: 1, name: 'Your whole day, on one plan' })).toBeVisible();
+    await expect(app).toContainText('Training, meals, study and habits, planned round your week.');
+    await expect(app).not.toContainText(/hour by hour|Example|Tuesday/);
+    await expect(app.locator('.wareas li')).toHaveCount(4);
+    await expect(app.locator('.wareas li').last()).toContainText('Habits you want to keep up');
+    await shoot(page, large ? 'welcome-320-200pc' : 'welcome');
+    await page.context().close();
+  }
+});
+
+test('Your training week: How long and Start time, a line under each answer, and Cardio start time (items 6, A)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'sdtrainweek@example.com');
+  await toLiftWeek(page);
+  await expect(page.getByRole('group', { name: 'Each workout lasts about' })).toHaveCount(0);
+  for (const d of ['Monday', 'Wednesday', 'Friday', 'Saturday', 'Sunday'])
+    await page
+      .getByRole('group', { name: 'Days you could train', exact: true })
+      .getByRole('button', { name: new RegExp(`^${d}`) })
+      .click();
+  await expect(hint(page, 'Workouts and cardio only go on these days.')).toBeVisible();
+  await expect(hint(page, 'Exactly this many each week.')).toBeVisible();
+  // Before a length is picked: what it sets. Nothing picked for the person.
+  const len = page.getByRole('group', { name: 'How long', exact: true });
+  await expect(len.getByRole('button', { pressed: true })).toHaveCount(0);
+  await expect(hint(page, 'Sets how many exercises and sets each workout has.')).toBeVisible();
+  await pickChip(len, '75 min');
+  // The real numbers from the workouts as built: 7 exercises, 4 sets at most, about 65 min (the weekly limits).
+  await expect(
+    hint(page, '75 min: 7 exercises, up to 4 sets each. About 65 min, as your weekly sets are spread over 3 days.'),
+  ).toBeVisible();
+  // A tap on another answer while the last one settles is ignored (lib/optiontap.ts): one at a time.
+  await page.waitForTimeout(400);
+  await pickChip(len, '60 min');
+  await expect(hint(page, /^60 min: 7 exercises, up to 3 sets each\.$/)).toBeVisible();
+  await page.waitForTimeout(400);
+  await pickChip(len, '75 min');
+  await expect(len.getByRole('button', { name: '75 min' })).toHaveAttribute('aria-pressed', 'true');
+  // Start time, with its line read as its description; then Cardio start time, none set: the automatic rule, said.
+  await expect(page.getByRole('button', { name: /^Start time/ })).toHaveAccessibleDescription(
+    'Workouts go in your week at this time.',
+  );
+  await pickTime(page, 'Start time', '21:00');
+  const cardio = page.getByRole('button', { name: /^Cardio start time/ });
+  await expect(cardio).toContainText('Not set');
+  await expect(cardio).toHaveAccessibleDescription('Not set: after work, or 09:00 on a day without work.');
+  await shoot(page, 'training-week');
+  await pickTime(page, 'Cardio start time', '07:30');
+  await expect(cardio).toContainText('07:30');
+  await expect(cardio).toHaveAccessibleDescription(
+    'Planned cardio goes in your week at this time. Set sessions keep their own.',
+  );
+  await shoot(page, 'training-week-cardio-time');
+  // Optional: cleared again, the automatic rule is back.
+  await cardio.click();
+  await page.locator('#sheet').getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(cardio).toContainText('Not set');
+  await page.context().close();
+});
+
+test('the Cardio page: what each answer changes, “1 left: How long you can run”, and the event link (items 9, 10)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'sdcardio@example.com');
+  await toLiftWeek(page);
+  await DEFAULTS['ex-lift-week']?.(page, { 'ex-days': ['Monday', 'Wednesday', 'Friday', 'Saturday', 'Sunday'] });
+  await next(page).click();
+  await at(page, 'ex-cardio');
+  const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
+  await pickChip(likes, 'Run');
+  await pickChip(likes, 'Cycle');
+  const runq = page.getByRole('group', { name: RUN_Q, exact: true });
+  // Each answer says where it starts you, from the run/walk ladder (stages 1, 5, 7 and 10).
+  for (const [a, line] of [
+    ['I’d rather start with walking', 'Brisk walks first, then run/walk'],
+    ['A minute or two', 'Run/walk: run 1 min, walk 2 min, 8 times'],
+    ['About 5 minutes', 'Run/walk: run 5 min, walk 2 min, 4 times'],
+    ['About 10 minutes', 'Run/walk: run 10 min, walk 2 min, twice'],
+    ['About 20 minutes', 'Run/walk: run 20 min, walk 2 min, run 5 min'],
+    ['30 minutes or more', 'Ordinary runs from the start'],
+  ])
+    await expect(runq.getByRole('button', { name: a, exact: true })).toHaveAccessibleDescription(line as string);
+  await expect(runq.getByRole('button', { pressed: true })).toHaveCount(0);
+  await expect(hint(page, 'Set sessions (matches, classes) aren’t counted here.')).toBeVisible();
+  await expect(hint(page, 'Your usual easy runs and rides. Run/walk sessions keep their own length.')).toBeVisible();
+  // The shorter gap: "1 left: How long you can run", not the whole question.
+  await pickChip(page.getByRole('group', { name: 'Each one lasts about', exact: true }), '30 min');
+  await pickChip(page.getByRole('group', { name: 'A longer one on', exact: true }), 'Sun');
+  await next(page).click();
+  await expect(page.locator('#fl-left')).toHaveText('1 left: How long you can run');
+  await runq.getByRole('button', { name: '30 minutes or more', exact: true }).click();
+  await page
+    .getByRole('group', { name: 'Running regularly for', exact: true })
+    .getByRole('button', { name: '3–12 months' })
+    .click();
+  await expect(hint(page, /^Your usual easy runs and rides\.$/)).toBeVisible();
+  await expect(hint(page, 'One long run a week, about 45 min.')).toBeVisible();
+  // Training for an event?: a row with its line; a tap ticks the wish, nothing more.
+  const ev = page.getByRole('button', { name: 'Training for an event?' });
+  await expect(ev).toHaveAccessibleDescription('Set it up after this.');
+  await expect(ev).toHaveAttribute('aria-pressed', 'false');
+  await ev.click();
+  await expect(ev).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#sheet')).toHaveCount(0);
+  await shoot(page, 'cardio');
+  await big(page);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await shoot(page, 'cardio-320-200pc');
+  await page.context().close();
+});
+
+test('the event wish: the goal sheet opens over Your first week once set-up is saved; Cancel stays there (item 16)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'sdevent@example.com');
+  await start(page);
+  await toPage(page, 'ex-cardio', { 'ex-plan': ['Cardio'], 'ex-cardio': [] });
+  await pickChip(page.getByRole('group', { name: 'Cardio you like', exact: true }), 'Run');
+  await page.getByRole('button', { name: 'Training for an event?' }).click();
+  await setupFlow(page, { until: 'Your first week' });
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  const sheet = page.locator('#sheet');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: 'Train for something' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await expect(sheet).toHaveCount(0);
+  // Still on Your first week: set-up isn't finished by it, and the sheet doesn't come back by itself.
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
+  // Once only: back from Workouts' Change, Your first week opens without it.
+  await page.getByRole('button', { name: /^Change workouts\./ }).click();
+  await at(page, 'ex-preview');
+  await page.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await page.waitForTimeout(500);
+  await expect(sheet).toHaveCount(0);
+  // The end link stays as a backup.
+  await expect(page.getByRole('button', { name: 'Training for an event?' })).toBeVisible();
+  await page.context().close();
+});
+
+test('Add a session: the cardio picked first, no Walk, and Easy · Long · Hard each say what they do (item 11)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'sdaddsession@example.com');
+  await start(page);
+  await toPage(page, 'ex-sets', { 'ex-plan': ['Cardio'], 'ex-cardio': ['Swim', 'Row'] });
+  await page
+    .getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' })
+    .getByRole('radio', { name: 'Yes, add them' })
+    .click();
+  const ss = page.locator('#sheet'),
+    acts = ss.getByRole('radiogroup', { name: 'Activity' });
+  // "Yes, add them" may open it a moment after the tap (as addSetSession waits for).
+  if (
+    !(await acts
+      .waitFor({ timeout: 1500 })
+      .then(() => true)
+      .catch(() => false))
+  )
+    await page.getByRole('button', { name: /^\+ Add (a session|another)$/ }).click();
+  await expect(acts).toBeVisible();
+  await expect(acts.getByRole('radio')).toHaveText(['Swim', 'Row', 'Run', 'Cycle', 'A class', 'Something else']);
+  await expect(acts.locator('.rghead')).toHaveText(['Your cardio', 'Others']);
+  await expect(acts.getByRole('radio', { checked: true })).toHaveCount(0);
+  await acts.getByRole('radio', { name: 'Row', exact: true }).click();
+  const how = ss.getByRole('radiogroup', { name: 'How hard' });
+  await expect(how.getByRole('radio', { name: /^Long/ })).toContainText(
+    'The week’s long session. No legs the day before or after, where there’s room.',
+  );
+  await expect(ss).not.toContainText('Left closed');
+  await shoot(page, 'add-session');
+  // The sheet scrolls on its own: How hard in view too.
+  await how.getByRole('radio', { name: /^Hard/ }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${SHOTS}/add-session-how-hard.png` });
+  // A swim doesn't load the legs: no legs rule is said for it.
+  await acts.getByRole('radio', { name: 'Swim', exact: true }).click();
+  await expect(how.getByRole('radio', { name: /^Long/ })).toHaveText(/^Long\s*The week’s long session\.$/);
+  await big(page);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await shoot(page, 'add-session-320-200pc');
+  await page.context().close();
+});
+
+test('Your week says why the days fall there; Your first week shows the programme, the times and the food (12, 15, 19)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'sdlastlook@example.com');
+  await start(page, ['Exercise', 'Nutrition']);
+  await setupFlow(page, {
+    answers: {
+      'ex-plan': ['Weight training', 'Cardio'],
+      'ex-days': ['Monday', 'Tuesday', 'Wednesday', 'Friday', 'Sunday'],
+      'ex-mins': '60 min',
+      'gym-time': '18:00',
+      'ex-cardio': ['Cycle'],
+      'cardio-long': 'Sun',
+    },
+    until: 'ex-preview',
+  });
+  await at(page, 'ex-preview');
+  const why = page.locator('#app .ywwhy');
+  await expect(why).toHaveText('Weights and cardio on different days. No legs the day before your long session.');
+  await shoot(page, 'your-week');
+  await setupFlow(page, { until: 'Your first week' });
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  const app = page.locator('#app');
+  await expect(app.getByRole('button', { name: /^Change workouts\./ })).toHaveAccessibleName(
+    /^Change workouts\. Full body, 3 days · about \d+( to \d+)? min · easier week every 5th · ongoing · Cardio: 2 sessions a week$/,
+  );
+  await expect(app.getByRole('button', { name: /^Change times\./ })).toHaveAccessibleName(
+    /^Change times\. Gym 18:00 · cardio \d\d:\d\d/,
+  );
+  await expect(app.getByRole('button', { name: /^Change food\./ })).toHaveAccessibleName(
+    /^Change food\. Everything · No allergies · /,
+  );
+  await shoot(page, 'first-week');
+  await page.context().close();
+});
+
+test('Settings: Your day, the whole set of units, and Notifications (item 28)', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'sdsettings@example.com');
+  await start(page);
+  // To the end of set-up, and Start.
+  await setupFlow(page, { answers: { 'ex-plan': ['Weight training'] } });
+  await expect(page.locator('#tabs')).toBeVisible();
+  await openSettings(page);
+  const app = page.locator('#app');
+  // Days and times switched Your week on with its usual wake and bed, and no work.
+  await expect(app.getByRole('button', { name: /^Your day/ })).toContainText(/Up \d\d:\d\d · bed \d\d:\d\d/);
+  await expect(app.getByRole('button', { name: /^Your week/ })).toHaveCount(0);
+  await expect(app.getByRole('button', { name: /^Units/ })).toContainText('Metric');
+  await expect(app.getByRole('button', { name: /^Notifications$/ })).toBeVisible();
+  await expect(app.getByText('Notification settings')).toHaveCount(0);
+  await shoot(page, 'settings');
+  await app.getByRole('button', { name: /^Units/ }).click();
+  await page.getByRole('radiogroup', { name: 'Height' }).getByRole('radio', { name: 'ft and in' }).click();
+  await page.getByRole('button', { name: 'Back to Settings' }).click();
+  await expect(app.getByRole('button', { name: /^Units/ })).toContainText('kg, ft and in, km, cm');
+  await app.getByRole('button', { name: /^Your day/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Your day' })).toBeVisible();
+  await shoot(page, 'settings-your-day');
+  await page.getByRole('button', { name: 'Back to Settings' }).click();
+  await app.getByRole('button', { name: /^Notifications$/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeVisible();
+  await shoot(page, 'settings-notifications');
+  await page.context().close();
+});

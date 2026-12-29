@@ -202,7 +202,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   // Workout time only when the days are planned with times (owner, 26 Dec).
   if (await page.getByRole('button', { name: /^Start time/ }).count()) {
     await next.click();
-    await expect(page.getByRole('alert')).toHaveText('Choose your workout time');
+    await expect(page.getByRole('alert')).toHaveText('Choose when workouts start');
     await pickTime(page, 'Start time', '18:00');
   }
   await next.click();
@@ -431,8 +431,8 @@ test('areas not chosen are hidden; switching one on brings its set-up back, and 
   await setSwitch(page, 'Your week', true);
   await setSwitch(page, 'Nutrition', false);
   await page.getByRole('button', { name: 'Back to Settings' }).click();
-  // One row per area that is on (14 Dec).
-  await expect(page.getByRole('button', { name: /^Your week/ })).toBeVisible();
+  // One row per area that is on (14 Dec); Your week's row is "Your day" (batch D).
+  await expect(page.getByRole('button', { name: /^Your day/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Nutrition/ })).toHaveCount(0);
   await closeSettings(page);
   // (Settings closes to You, the tab it opens from since the owner's navigation, 11 Dec.)

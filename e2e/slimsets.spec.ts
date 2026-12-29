@@ -101,7 +101,7 @@ test('Set sessions: Yes lists them with + Add, × removes one, No and Yes keep i
   await expect(sat).toHaveAttribute('aria-pressed', 'true');
   await sat.click();
   await expect(sat).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-q="avail"] .fhint')).toHaveText(/^Saturday stays on: your /);
+  await expect(page.locator('[data-q="avail"] .fhint[role="status"]')).toHaveText(/^Saturday stays on: your /);
   await next(page).click();
   // Cardio: Classes still liked (No then Yes kept the class).
   await expect(q(page)).toHaveText('Cardio');

@@ -205,7 +205,7 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   // No gym times without Your week (as on main for the same picks): no Times row.
   await expect(page.getByRole('button', { name: /^Change times/ })).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: /^Change food\. No limits · day’s totals · [\d,]+ kcal/ }),
+    page.getByRole('button', { name: /^Change food\. No limits · No allergies · day’s totals · [\d,]+ kcal/ }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('#tabs')).toBeVisible();
@@ -231,7 +231,7 @@ test('a new runner: A minute or two under Run gives the run/walk start; at home 
   await pickOption(page, 'Main aim', 'General fitness');
   await next(page).click();
   await expect(q(page)).toHaveText('Your training week');
-  await expect(page.getByText('New lifters start with up to 3 a week.')).toBeVisible();
+  await expect(page.getByText('Exactly this many each week. New lifters start with up to 3.')).toBeVisible();
   for (const d of ['Monday', 'Wednesday', 'Friday', 'Saturday'])
     await days(page).getByRole('button', { name: d }).click();
   await chip(page, 'How long', '30 min');

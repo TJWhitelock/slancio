@@ -3,8 +3,7 @@
 // rows. (C9's running question and C10's days and sessions are on the Cardio page now: yourweek.spec.ts.) On a touch
 // phone.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { firstRun, setupFlow, toPage } from './shell.ts';
-import { addSetSession } from './pick.ts';
+import { firstRun, toPage } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

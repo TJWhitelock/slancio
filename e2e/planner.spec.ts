@@ -51,7 +51,7 @@ test('work hours: a rota from Settings, a day of leave and a late shift from Pla
   await expect(next.nth(8)).toContainText('09:00–17:30');
   await app.getByRole('button', { name: 'Save work hours' }).tap();
   await expect(said(page)).toContainText('Work hours saved');
-  await app.getByRole('button', { name: 'Back to Your week' }).tap();
+  await app.getByRole('button', { name: 'Back to Your day' }).tap();
   await expect(app.getByRole('button', { name: 'Work, Rota, 4 on 4 off' })).toBeFocused();
   // Plan week from Today: this week's work, a row a day.
   await toTab(page, 'Today');

@@ -240,7 +240,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   await a.keyboard.press('Escape');
   await a.waitForTimeout(200);
   check('Escape closes a sheet', (await a.locator('#sheet').count()) === 0);
-  await a.getByRole('button', { name: 'Back to Your week' }).click();
+  await a.getByRole('button', { name: 'Back to Your day' }).click();
   await a.getByRole('button', { name: 'Back to Settings' }).click();
   const bg = async () =>
     (await a.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg'))).trim();
