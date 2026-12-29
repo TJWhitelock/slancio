@@ -475,7 +475,8 @@ function put(c: Record<string, unknown>, p: string, v: unknown): void {
 const read = (c: Cfg, g: Group): Val =>
   Object.fromEntries(g.paths.map((p) => [p, get(c as unknown as Record<string, unknown>, p)]));
 
-/** The groups for these plans: the named ones, then every other setting and part of the plan, each its own. */
+/** The groups for these plans: the named ones, then every other setting, part of the plan and part of the exercise
+ *  plan, each its own. */
 function groupsFor(cs: readonly Cfg[]): Group[] {
   const tops = new Set(named.map((p) => p.split('.')[0])),
     sets = new Set(named.filter((p) => p.startsWith('settings.')).map((p) => p.split('.')[1]));
@@ -487,6 +488,8 @@ function groupsFor(cs: readonly Cfg[]): Group[] {
   for (const c of cs) {
     for (const k of Object.keys(c)) if (!NOT_MERGED.has(k) && !tops.has(k)) add(k);
     for (const k of Object.keys(c.settings)) if (!sets.has(k)) add(`settings.${k}`);
+    const ex = c.exercise && typeof c.exercise === 'object' ? Object.keys(c.exercise) : [];
+    for (const k of ex) if (k !== 'v' && !named.includes(`exercise.${k}`)) add(`exercise.${k}`);
   }
   return [...GROUPS, ...extra];
 }
