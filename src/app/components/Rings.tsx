@@ -102,28 +102,6 @@ export function DayRing({
   );
 }
 
-/** Day one's ring (L1 r1a #9): the getting-started steps done of all of them, in one circle, with "1/4" in the middle,
- *  so it counts what the card lists rather than the day's items. */
-export function StepRing({ done, total }: { done: number; total: number }): ReactNode {
-  const f = total ? done / total : 0;
-  return (
-    <div className="dayring s-plan" role="img" aria-label={`${done} of ${total} steps done`}>
-      <svg viewBox="0 0 100 100" aria-hidden="true">
-        <g transform="rotate(-90 50 50)">
-          <circle className="trk" cx="50" cy="50" r={R} />
-          {f > 0 ? (
-            <circle className="val" cx="50" cy="50" r={R} strokeDasharray={`${(C * f).toFixed(2)} ${C.toFixed(2)}`} />
-          ) : null}
-        </g>
-      </svg>
-      <span className="mid" aria-hidden="true">
-        <b className="num">{done}</b>
-        <span className="num">/{total}</span>
-      </span>
-    </div>
-  );
-}
-
 /** The ring's key: each part's colour, name and count. */
 /** `spoken` when the key is the only place the parts are written out (the top of Today, where it opens from the
  *  ring); otherwise the ring's own label already says it and the key is hidden from screen readers. */

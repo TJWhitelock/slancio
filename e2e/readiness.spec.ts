@@ -65,9 +65,9 @@ test('A cardio-only plan starting with walking: no gym screens, walks named as w
   });
   await expect(page.locator('#tabs')).toBeVisible();
   const app = page.locator('#app');
-  // Today: Start here asks for nothing gym.
-  await expect(app.getByRole('region', { name: 'Start here' })).toBeVisible();
-  await expect.soft(app.getByRole('region', { name: 'Start here' })).not.toContainText('Start a workout');
+  // Today: the top card asks for nothing gym.
+  await expect(app.locator('.todayhero')).toBeVisible();
+  await expect.soft(app.locator('.todayhero')).not.toContainText(/Start (a )?workout/);
   await page.screenshot({ path: 'test-results/ready-b2-today.png', fullPage: true });
   // Exercise: no gym card, Lifts row, Lifts chart or programme row.
   await goTab(page, 'Exercise');

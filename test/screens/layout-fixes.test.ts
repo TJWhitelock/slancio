@@ -313,19 +313,6 @@ describe('r1a #8: the food choices on Diet', () => {
   });
 });
 
-describe('r1a #9: day one', () => {
-  it('shows two of the getting-started steps and "2 more", and its ring counts the steps', () => {
-    setUi({ date: WED });
-    const h = html('Hero', { d: WED, rec: {}, hhmm: '10:00', subj: null });
-    expect(h).toContain('Start here');
-    const list = h.slice(h.indexOf('<ul class="starter"'), h.indexOf('</ul>', h.indexOf('<ul class="starter"')));
-    expect(list.match(/<li /g)).toHaveLength(2);
-    expect(h).toMatch(/>\d+ more</);
-    expect(h).toMatch(/aria-label="0 of \d steps done"/);
-    expect(h).not.toContain('class="ringbtn"');
-  });
-});
-
 describe('r1a #10, #15, #17: the rest', () => {
   it('says "About 60 min", with no full stop', () => {
     setUi({ tab: 'gym' });

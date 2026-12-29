@@ -751,10 +751,6 @@ body:has(.fab):has(#wip) #toast{bottom:calc(190px + env(safe-area-inset-bottom))
   html{font:-apple-system-body}
   :root{--fs:.8471}
 }}
-/* ---------- Date and time pickers (pickers.tsx) ---------- */
-ul.starter{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-ul.starter li{display:flex;align-items:center;gap:10px}
-ul.starter li.on span{color:var(--ink2);text-decoration:line-through}
 /* ---------- Drawn icons (icons.tsx) ---------- */
 svg.ic{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;display:block}
 /* ---------- Settings (review mockup 3) ---------- */
@@ -960,12 +956,8 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
 .todayhero .dayring .mid b{font-size:calc(.9375rem*var(--fs));letter-spacing:0}
 .todayhero .dayring .mid span{font-size:var(--t-cap)}
 .todayhero .ringkey{flex-direction:row;flex-wrap:wrap;gap:var(--s2) var(--s4)}
-.todayhero .next{display:flex;flex-direction:column;gap:2px}
 .todayhero .studying{display:flex;flex-direction:column;gap:var(--s2)}
 :is(.todayhero,.tabhero) .bigtime{font-size:var(--t-display);line-height:calc(40 / 34);font-weight:700;letter-spacing:-.025em}
-ul.starter{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s2)}
-ul.starter li{display:flex;align-items:center;gap:var(--s3)}
-ul.starter li.on span{color:var(--ink2)}
 /* The figure strip: one surface, a tile per figure split by hairlines, each with a 3px bar in its area's colour. */
 .figs{margin:0;display:grid;background:var(--surface);border-radius:var(--r-card)}
 .figs > div{position:relative;padding:var(--s3) var(--s4);display:flex;flex-direction:column;gap:2px;min-width:0}

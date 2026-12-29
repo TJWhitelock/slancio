@@ -825,11 +825,11 @@ describe('every figure shown for a past day stays as it was (I-int r3)', () => {
     );
   }, 600_000);
 
-  it('a plan with nothing logged yet: Today, with its getting-started list, stays as it was after a later change', () => {
+  it('a plan with nothing logged yet: Today stays as it was after a later change', () => {
     useHistory({ edits: [[3, (c) => void (c.settings.lifts = 4)]], days: {} });
     setUi({ date: TODAY });
     const was = html(V.Today);
-    expect(was).toContain('Start here');
+    expect(was).toContain('class="card hero todayhero"');
     editFromNextWeek([]);
     expect(norm(html(V.Today))).toBe(norm(was));
   });

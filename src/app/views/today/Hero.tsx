@@ -19,17 +19,15 @@ import {
   setsIn,
   suggestion,
 } from '../../lib/plan.ts';
-import { hasAnyData } from '../../lib/progress.ts';
 import { needsSetup } from '../../lib/areas.ts';
-import { starterItems } from '../../lib/reminders.ts';
 import { lastSubject, running, studyOn } from '../../lib/study.ts';
 import { countable, stillOpen, timeline } from '../../lib/today.ts';
 import { go, openSheet } from '../../lib/ui.ts';
 import { RUN_MAX } from '../../lib/changes/day.ts';
 import { figureTargets, studyPlanned, trackingOn } from '../../lib/dated.ts';
-import { DayRing, RingKey, StepRing } from '../../components/Rings.tsx';
+import { DayRing, RingKey } from '../../components/Rings.tsx';
 import { runText, startedAt, useTick } from '../../components/StudyTimer.tsx';
-import { HeroActions, TickBox } from '../../components/ui.tsx';
+import { HeroActions } from '../../components/ui.tsx';
 import { NumberTiles } from '../../components/Charts.tsx';
 import { shortHm } from '../../lib/words.ts';
 
@@ -117,58 +115,15 @@ function GymButton({ d, small = false }: { d: string; small?: boolean }): ReactN
   );
 }
 
-/** How many getting-started steps show before "2 more" (L1 r1a #9: the whole list pushed the schedule off the
- *  screen). */
-const STARTER_SHOWN = 2;
-/** Day one: the getting-started list, each item ticked off as it is done. The steps still to do come first, two of
- *  them, then "2 more" to see the rest. */
-function StarterList({ few = STARTER_SHOWN }: { few?: number }): ReactNode {
-  const all = starterItems(),
-    items = [...all.filter((x) => !x.on), ...all.filter((x) => x.on)],
-    [more, setMore] = useState(false),
-    shown = more ? items : items.slice(0, few),
-    left = items.length - shown.length;
-  return (
-    <>
-      {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
-      <ul className="starter" role="list" id="starter-list">
-        {shown.map((x) => (
-          <li key={x.l} className={x.on ? 'on' : ''}>
-            <TickBox on={x.on} />
-            <span>
-              {x.l}
-              <span className="sr">{x.on ? ', done' : ', not done yet'}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-      {left > 0 || more ? (
-        <button
-          type="button"
-          className="btn text sm self-start"
-          aria-expanded={more}
-          aria-controls="starter-list"
-          onClick={() => setMore(!more)}
-        >
-          {more ? 'Show fewer' : `${left} more`}
-        </button>
-      ) : null}
-    </>
-  );
-}
-
 /**
  * The hero: an overline (Now, Next, Still open, Day off), the title, a line under it, the day ring (tap it for its key),
- * and the one button for it. A running study timer takes the card over. On day one, before anything is logged, the
- * title is "Start here" with the getting-started list, and the next thing sits under it. Other days say how the day
- * went or what is planned.
+ * and the one button for it. A running study timer takes the card over. Day one is like any other day (end-to-end
+ * review #17, 28 Dec: no getting-started list). Other days say how the day went or what is planned.
  */
 export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string; subj: Subject | null }): ReactNode {
   const c = dayCounts(d),
     isToday = d === today(),
     [key, setKey] = useState(false),
-    // A day off leads even on day one: nothing is asked of it, not even getting started.
-    fresh = isToday && !rec.off && !hasAnyData(),
     run = isToday ? running(d) : null,
     stopRef = useRef<HTMLButtonElement>(null),
     hadRun = useRef(!!run),
@@ -292,10 +247,6 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
                 {run.sub || 'Studying'}
               </h2>
             </>
-          ) : fresh ? (
-            <h2 id="day-h" className="daytitle">
-              Start here
-            </h2>
           ) : (
             <>
               {over ? <p className="over hl num">{over}</p> : null}
@@ -305,13 +256,9 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
               {sub ? <p className="hsub num">{sub}</p> : null}
             </>
           )}
-          {/* Not on a first day's Start here (readiness P11): the steps come first. */}
-          {fresh && !run ? null : <FestiveLine d={d} />}
+          <FestiveLine d={d} />
         </div>
-        {fresh && !run ? (
-          // Day one counts the getting-started steps, as the list under it does (L1 r1a #9).
-          <StepRing done={starterItems().filter((x) => x.on).length} total={starterItems().length} />
-        ) : rec.off ? null : (
+        {rec.off ? null : (
           <button
             type="button"
             className="ringbtn"
@@ -324,9 +271,7 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
           </button>
         )}
       </div>
-      {key && !rec.off && !(fresh && !run) ? <RingKey c={c} t={trackingOn(d)} id={keyId} spoken /> : null}
-      {/* Something on now keeps its button in view (L1 r2 #7: at 320px it fell below the fold): one step, then "3 more". */}
-      {fresh && !run ? <StarterList few={subj?.state === 'now' ? 1 : STARTER_SHOWN} /> : null}
+      {key && !rec.off ? <RingKey c={c} t={trackingOn(d)} id={keyId} spoken /> : null}
       {run ? (
         <div className="studying">
           <span className="sr">Studying</span>
@@ -348,13 +293,6 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
               Open Study
             </button>
           </div>
-        </div>
-      ) : null}
-      {/* On day one the next thing comes under the list, so the list leads. */}
-      {fresh && !run && x ? (
-        <div className="next">
-          <span className="over hl num">{over}</span>
-          <b>{title}</b>
         </div>
       ) : null}
       {rest.length ? (
