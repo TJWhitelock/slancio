@@ -631,3 +631,21 @@ describe('clashes in a row start afresh (review of K, nit)', () => {
     expect(puts()).toBe(5);
   });
 });
+
+describe('a reset replaces the trainer’s notes and physio list too (second review of K, should-fix 5)', () => {
+  it('this phone’s notes and list, as reset with a change after it, aren’t combined with the other device’s', async () => {
+    const { mergePlan } = await import('../../src/shared/model/merge.ts');
+    const mine = plan('reset') as Cfg;
+    mine.coach = { v: 1, dismissed: { here: 'x' }, next: {}, lighter: [] };
+    mine.physio = { v: 1, items: [] } as never;
+    const theirs = plan('old') as Cfg;
+    theirs.coach = { v: 1, dismissed: { there: 'y' }, next: {}, lighter: [] };
+    theirs.physio = {
+      v: 1,
+      items: [{ id: 'p1', n: 'Calf raise', sets: 3, u: 'reps', reps: 15, often: 'gym' }],
+    } as never;
+    const out = mergePlan(mine, theirs, '2026-12-29', true);
+    expect((out.coach as { dismissed: Record<string, string> }).dismissed).toEqual({ here: 'x' });
+    expect(out.physio?.items).toEqual([]);
+  });
+});

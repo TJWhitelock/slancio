@@ -83,8 +83,8 @@ function mergeStudyExtras(mine: Cfg['settings'], theirs: Cfg['settings']): Cfg['
  * This phone's plan kept over another device's newer one (Phase I): the other device's dated history is the truth
  * about the days gone by, so it is kept, and this phone's plan is recorded in it as a change from today. Days since the
  * other device's change are then judged by the plan they had, never re-judged by this phone's older copy. `whole`: a
- * reset or a brand-new plan here (D5), which replaces the other device's whole plan: none of its parts this phone
- * hasn't stored is taken (only saved recipes, a record a reset keeps, are still combined).
+ * reset or a brand-new plan here (D5), which replaces the other device's whole plan: none of its parts is taken or
+ * combined (only saved recipes, a record a reset keeps, are still combined).
  */
 export function mergePlan(mine: Cfg, theirs: Cfg, today: string, whole = false): Cfg {
   const next = JSON.parse(JSON.stringify(mine)) as DatedCfg;
@@ -103,7 +103,7 @@ export function mergePlan(mine: Cfg, theirs: Cfg, today: string, whole = false):
   if (gm?.v === 1 && gt?.v === 1) next.goals = mergeGoals(gm as Goals, gt as Goals, today);
   const ct = theirs.coach === undefined ? null : loadCoach(theirs.coach),
     cm = next.coach === undefined ? null : loadCoach(next.coach);
-  if (cm && ct) next.coach = mergeCoach(cm, ct);
+  if (take && cm && ct) next.coach = mergeCoach(cm, ct);
   // Phase L4: the exercise plan merges as the rest of the plan does (this phone's from today, the other device's dated
   // history for the days gone by), except that a phone that hasn't stored it yet takes the other device's (once stored
   // it is never removed, so none here means this phone never had one).
@@ -130,7 +130,7 @@ export function mergePlan(mine: Cfg, theirs: Cfg, today: string, whole = false):
   const pt = cleanPhysio(theirs.physio),
     pm = cleanPhysio(next.physio);
   if (take && pt && pm === undefined) next.physio = JSON.parse(JSON.stringify(theirs.physio));
-  else if (pt?.v === 1 && pm?.v === 1) next.physio = mergePhysio(pm, pt);
+  else if (take && pt?.v === 1 && pm?.v === 1) next.physio = mergePhysio(pm, pt);
   // Saved recipes and Logged before (28 Dec), the same way: both phones' saves (less any taken off after), each logged
   // recipe with its latest day.
   const rt = cleanMarks(theirs.recipes),
