@@ -99,9 +99,9 @@ describe("The owner's example: a 10k long run every Saturday and intervals on Su
       { kind: 'back-to-back', id: 'c2', day: 0, other: 6, otherId: 'c1', moveTo: 3, canEase: true },
     ]);
   });
-  it('flags a run longer than the cap (10% or 0.5 km more, to the half km), with the smaller step to take', () => {
+  it('flags a run longer than the cap (10% or 0.5 km more, to 0.1 km), with the smaller step to take', () => {
     const w = weekPlan({ plan: p, date: MON, longest: { km: 8 } });
-    expect(w.sessions.find((s) => s.id === 'c1')?.over).toEqual({ km: 8.5 });
+    expect(w.sessions.find((s) => s.id === 'c1')?.over).toEqual({ km: 8.8 });
     expect(weekPlan({ plan: p, date: MON, longest: { km: 9.1 } }).sessions.find((s) => s.id === 'c1')?.over).toBe(
       undefined,
     );
@@ -233,12 +233,19 @@ describe('never longer than 1.1 × the longest session in the last 30 days, or 5
     expect(tiny.hard).toBe(0);
     for (const s of tiny.sessions) expect(s.mins ?? 0).toBeLessThanOrEqual(20);
   });
-  it('caps a suggested run distance: 10% or 0.5 km more, whichever is larger, down to the half km (final review S2)', () => {
+  it('caps a suggested run distance: 10% or 0.5 km more, whichever is larger, to 0.1 km (final review S2; L1 review M1)', () => {
     const km = (k: number) =>
       weekPlan({ plan: plan({ perWeek: 3, longKm: 30 }), date: MON, longest: { km: k } }).sessions.find(
         (s) => s.type === 'long',
       )?.km;
-    expect([3, 4.2, 8, 10, 15].map(km)).toEqual([3.5, 4.5, 8.5, 11, 16.5]);
+    expect([3, 4.2, 8, 10, 15].map(km)).toEqual([3.5, 4.7, 8.8, 11, 16.5]);
+    // Never lower than the old 1.1 × figure, never above the larger of 1.1 × and 0.5 km more.
+    for (let t = 10; t <= 250; t += 3) {
+      const k = t / 10,
+        cap = km(k) ?? 0;
+      expect(cap, `${k}`).toBeGreaterThanOrEqual(Math.floor(k * 1.1 * 10) / 10);
+      expect(cap, `${k}`).toBeLessThanOrEqual(Math.max(k * 1.1, k + 0.5) + 1e-9);
+    }
   });
   it('the longest session is read from the 30 days before (not the day itself), classes aside', () => {
     const logs: Record<string, { id: string; act: Activity; mins?: number; km?: number }[]> = {

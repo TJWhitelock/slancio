@@ -110,8 +110,8 @@ describe('a run more than double its longest (Q11): size only, with the usual st
     expect(longest?.by?.run).toEqual({ km: 9 });
     const p = own([S({ id: 'c1', act: 'run', type: 'long', km: 20 }), S({ id: 'c2', act: 'cycle', day: 2, km: 42 })]),
       w = weekPlan({ plan: p, date: MON, longest });
-    // The usual next step is the cap: 10% or 0.5 km more, down to the half km (final review S2).
-    expect(w.sessions.find((s) => s.id === 'c1')?.double).toEqual({ longest: 9, next: 9.5, unit: 'km' });
+    // The usual next step is the cap: 10% or 0.5 km more, to 0.1 km (final review S2; L1 review M1).
+    expect(w.sessions.find((s) => s.id === 'c1')?.double).toEqual({ longest: 9, next: 9.9, unit: 'km' });
     // A ride is checked against rides (40 km), not the run: 42 km is within 10%.
     expect(w.sessions.find((s) => s.id === 'c2')?.double).toBeUndefined();
     expect(w.sessions.find((s) => s.id === 'c2')?.over).toBeUndefined();
@@ -186,8 +186,8 @@ describe('the cards', () => {
       );
     expect(card).toMatchObject({
       title: 'Saturday run',
-      body: 'More than double your longest run in the last 30 days (9 km). 9.5 km is the usual next step.',
-      label: 'Make it 9.5 km',
+      body: 'More than double your longest run in the last 30 days (9 km). 9.9 km is the usual next step.',
+      label: 'Make it 9.9 km',
     });
     expect(card?.body).not.toMatch(/injur/i);
   });

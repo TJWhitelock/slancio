@@ -479,15 +479,15 @@ export const SESSION_CAP = 1.1;
  *  with an amount is offered shorter on a card (cardiocards.ts) and shortened only for the week it was accepted. */
 export const EASIER_SHORTENS_FIXED = false;
 /** A session's cap from the longest: minutes 10% or 5 more, whichever is larger (to 5 minutes where used); a run's
- *  distance 10% or 0.5 km more, whichever is larger, down to the half km; other distances 10% to 0.1 km. Without an
- *  activity, as a run's. */
+ *  distance 10% or 0.5 km more, whichever is larger, to 0.1 km (never below the 10% figure, L1 review M1); other
+ *  distances 10% to 0.1 km. Without an activity, as a run's. */
 const capOf = (longest: Longest | null | undefined, act?: Activity): { mins: number; km: number } => ({
   mins: longest?.mins ? Math.max(Math.floor(longest.mins * SESSION_CAP), longest.mins + 5) : Number.POSITIVE_INFINITY,
   km: !longest?.km
     ? Number.POSITIVE_INFINITY
     : act && act !== 'run'
       ? Math.floor(longest.km * SESSION_CAP * 10) / 10
-      : Math.floor(Math.max(longest.km * SESSION_CAP, longest.km + 0.5) * 2) / 2,
+      : Math.floor(Math.max(longest.km * SESSION_CAP, longest.km + 0.5) * 10) / 10,
 });
 /** Mondays first: the order a week is shown and filled in. */
 export const WEEK_ORDER: readonly number[] = [1, 2, 3, 4, 5, 6, 0];
