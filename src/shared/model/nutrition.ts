@@ -144,8 +144,9 @@ export const PROTEIN_SNACKS: readonly LibMeal[] = [
 ];
 
 /* ----- copy (§6): short lines, no lessons ----- */
-// No referral lines (owner, 16–17 Dec): no GP, dietitian or pharmacist line, and no supplement line. No health
-// questions (final walkthrough, 23 Dec): the oily fish line that asked about pregnancy went.
+// No referral lines (owner, 16–17 Dec): no GP, dietitian or pharmacist line. The vegan B12, omega-3 and iodine lines
+// name a supplement, as NHS and BDA advice does (Tom kept them, 29 Dec). No health questions (final walkthrough,
+// 23 Dec): the oily fish line that asked about pregnancy went.
 
 /* ----- nutrients worth watching (§4.3): one short line each ----- */
 export interface Nutrient {
