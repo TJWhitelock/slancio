@@ -90,7 +90,9 @@ test('the bell is on Home only, the last button; it lists reminders sent with th
     g = await gear.boundingBox();
   expect([Math.round(g?.width ?? 0), Math.round(g?.height ?? 0)]).toEqual([44, 44]);
   await gear.click();
-  await expect(page.locator('#app .navbar h1')).toHaveText('Notification settings');
+  // Settings › Notifications (named so in batch D).
+  await expect(page).toHaveURL(/#more\/notify$/);
+  await expect(page.getByRole('switch', { name: 'Notifications on this phone' })).toBeVisible();
   await page.context().close();
 });
 
@@ -110,6 +112,7 @@ test('nothing at all: "No notifications." and one button to Notification setting
   const button = card.getByRole('button', { name: 'Notification settings' });
   expect((await button.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   await button.click();
-  await expect(page.locator('#app .navbar h1')).toHaveText('Notification settings');
+  await expect(page).toHaveURL(/#more\/notify$/);
+  await expect(page.getByRole('switch', { name: 'Notifications on this phone' })).toBeVisible();
   await page.context().close();
 });
