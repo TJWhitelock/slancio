@@ -50,12 +50,15 @@ interface Ctx {
   side: Record<string, Side>;
   /** The groups already settled where both phones changed the same thing and this phone's was kept, by label. */
   clashed: Set<string>;
+  /** The cardio plan was changed on both phones (this phone's is kept, and its programme with it). */
+  cardioBoth?: boolean;
   /** The study plans changed on both phones (this phone's kept), by id. */
   studyClash: Set<string>;
   told: Told;
 }
 /** The groups other groups follow, by label. */
 const TRAINING = 'programme';
+const CARDIO = 'cardio plan';
 interface Group {
   label: string;
   plural: boolean;
@@ -294,6 +297,12 @@ function usual(b: Val, m: Val, t: Val): { v: Val; clash?: boolean } {
   if (same(t, b) || same(m, t)) return { v: m };
   return { v: m, clash: true };
 }
+/** The programme: as usual, except that when the cardio plan was changed on both (this phone's is kept), this phone's
+ *  programme is kept too, over a change on the other phone: a goal plan started there switches the split and keeps the
+ *  old one in its cardio plan (gymdays.ts startGoal), so the two must come from the same phone. */
+function programme(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash?: boolean } {
+  return x.cardioBoth && !same(t, b) && !same(m, t) ? { v: m, clash: true } : usual(b, m, t);
+}
 /** The cardio plan goes with the programme when that was changed on both and this phone's was kept: a goal plan's race
  *  and the split it eased travel together. Named when the other phone had changed it. */
 function cardio(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash?: boolean } {
@@ -422,6 +431,8 @@ const GROUPS: readonly Group[] = [
       'settings.setup.splitPick',
       'trainer',
     ],
+    both: programme,
+    always: true,
   },
   {
     label: 'exercise names kept',
@@ -432,7 +443,7 @@ const GROUPS: readonly Group[] = [
       return { v: { retired: r.v ?? {} } };
     },
   },
-  { label: 'cardio plan', plural: false, paths: ['exercise.cardio'], both: cardio, always: true },
+  { label: CARDIO, plural: false, paths: ['exercise.cardio'], both: cardio, always: true },
   { label: 'times in Your day', plural: true, paths: ['schedule'], both: week, always: true },
   { label: 'work hours', plural: true, paths: ['settings.work'] },
   { label: 'meal options', plural: true, paths: ['meals'] },
@@ -537,7 +548,13 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
       told: { revived: { habits: 0, plans: 0 }, dropped: { habits: 0, plans: 0 } },
     },
     clashes: Clash[] = [];
-  for (const g of groupsFor([b, m, t])) {
+  const all = groupsFor([b, m, t]),
+    cardioGroup = all.find((g) => g.label === CARDIO);
+  if (cardioGroup) {
+    const [cb, cm, ct] = [b, m, t].map((c) => read(c, cardioGroup));
+    x.cardioBoth = !same(cm, cb) && !same(ct, cb) && !same(cm, ct);
+  }
+  for (const g of all) {
     const vb = read(b, g),
       vm = read(m, g),
       vt = read(t, g);
@@ -547,7 +564,7 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
       const r = g.both(vb, vm, vt, x);
       if (r) {
         v = r.v;
-        side = 'both';
+        side = same(v, vt) && !same(vt, vb) ? 'theirs' : same(v, vm) ? 'mine' : 'both';
         if (r.clash && !clashes.some((c) => c.label === g.label)) {
           clashes.push({ label: g.label, plural: g.plural });
           x.clashed.add(g.label);
