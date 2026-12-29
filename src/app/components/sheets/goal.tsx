@@ -320,6 +320,7 @@ export function GoalSheet(): ReactNode {
             items={[...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => ({ v: d, l: DN[d] ?? '' }))}
             value={ld}
             onPick={setLongDay}
+            className="chips tap"
             wrap
           />
         </div>

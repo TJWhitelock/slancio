@@ -12,7 +12,7 @@ async function big(where: Locator): Promise<void> {
   for (const b of await where.locator('button:visible, [role="switch"]:visible').all()) {
     const r = await b.boundingBox();
     if (!r) continue;
-    const pad = (await b.evaluate((e) => e.classList.contains('chip') || !!e.closest('.seg.thumb:not(.tap)'))) ? 8 : 0;
+    const pad = (await b.evaluate((e) => e.classList.contains('chip') || !!e.closest('.seg.onerow:not(.tap)'))) ? 8 : 0;
     const name = (await b.getAttribute('aria-label')) ?? (await b.innerText());
     expect.soft(Math.round(r.height + pad), `${name} height`).toBeGreaterThanOrEqual(44);
     expect.soft(Math.round(r.width), `${name} width`).toBeGreaterThanOrEqual(44);
