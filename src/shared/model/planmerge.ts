@@ -28,7 +28,7 @@ export interface PlanMerge extends Told {
   clashes: Clash[];
 }
 /** How many habits and study plans were removed here but kept, changed on the other device (an edit beats a delete:
- *  D6), and how many of the other device's new ones didn't fit. */
+ *  D6), and how many from the other device didn't fit. */
 export interface Told {
   revived: { habits: number; plans: number };
   dropped: { habits: number; plans: number };
@@ -635,9 +635,12 @@ export function mergeWords(clashes: readonly Clash[], told?: Told): string {
   removed(told?.revived.habits ?? 0, 'A habit', 'Habits');
   removed(told?.revived.plans ?? 0, 'A study plan', 'Study plans');
   const noRoom = (n: number, what: string, room: number): void => {
-    if (n) out.push(`Your other device's new ${what}${n > 1 ? 's' : ''} didn't fit: there's room for ${room}.`);
+    if (n)
+      out.push(
+        `${n > 1 ? `${what}s` : `A ${what.toLowerCase()}`} from your other device didn't fit: there's room for ${room}.`,
+      );
   };
-  noRoom(told?.dropped.habits ?? 0, 'habit', MAX_HABITS);
-  noRoom(told?.dropped.plans ?? 0, 'study plan', MAX_PLANS);
+  noRoom(told?.dropped.habits ?? 0, 'Habit', MAX_HABITS);
+  noRoom(told?.dropped.plans ?? 0, 'Study plan', MAX_PLANS);
   return out.join(' ');
 }

@@ -205,3 +205,17 @@ describe('the week’s gym times (should-fix 3 and 4)', () => {
     expect(mergeWords(r.clashes, r)).toMatch(/Your programme and times in Your day were changed on both/);
   });
 });
+
+describe('a habit that didn’t fit (should-fix 6)', () => {
+  it('removed here and changed there, over the limit: not called new', () => {
+    const hs = Array.from({ length: 50 }, (_, i) => ({ k: `h${i}`, label: `H${i}` }));
+    const base = edit(person(), (c) => void (c.habits = hs));
+    const mine = edit(base, (c) => void (c.habits = [...hs.slice(1), { k: 'hn', label: 'New' }]));
+    const theirs = edit(base, (c) => void (c.habits = hs.map((h, i) => (i === 0 ? { ...h, label: 'Edited' } : h))));
+    const r = mergePlan3(base, mine, theirs, TODAY);
+    expect(r.cfg.habits).toHaveLength(50);
+    expect(mergeWords(r.clashes, r)).toBe(
+      "Combined with changes from your other device. A habit from your other device didn't fit: there's room for 50.",
+    );
+  });
+});

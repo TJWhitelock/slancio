@@ -497,12 +497,12 @@ describe('what the person is told about a removal undone or a habit that didn’
     expect(r.cfg.habits).toHaveLength(50);
     expect(r.clashes).toEqual([]);
     expect(mergeWords(r.clashes, r)).toBe(
-      "Combined with changes from your other device. Your other device's new habit didn't fit: there's room for 50.",
+      "Combined with changes from your other device. A habit from your other device didn't fit: there's room for 50.",
     );
   });
   it('several of each', () => {
     expect(mergeWords([], { revived: { habits: 2, plans: 0 }, dropped: { habits: 0, plans: 2 } })).toBe(
-      "Combined with changes from your other device. Habits you removed were kept because they were changed on your other device. Your other device's new study plans didn't fit: there's room for 6.",
+      "Combined with changes from your other device. Habits you removed were kept because they were changed on your other device. Study plans from your other device didn't fit: there's room for 6.",
     );
   });
 });
