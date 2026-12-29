@@ -466,6 +466,14 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
   return { cfg: withHistory(t, merged, today), clashes };
 }
 
+/** The groups that differ between two plans, by label: what one change touches (the coupling test). */
+export function changedGroups(a: unknown, b: unknown): string[] {
+  const [x, y] = [a, b].map((c) => cleanCfg(c)) as [Cfg, Cfg];
+  return groupsFor([x, y])
+    .filter((g) => !same(read(x, g), read(y, g)))
+    .map((g) => g.label);
+}
+
 /** What the person is told: that the plans were combined, and which of this phone's were kept where both changed. */
 export function mergeWords(clashes: readonly Clash[]): string {
   if (!clashes.length) return 'Combined with changes from your other device.';
