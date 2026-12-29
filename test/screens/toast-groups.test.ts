@@ -22,7 +22,7 @@ const TODAY = addD(MON, 9);
 /** Next week's Monday, whose weekly gym block moves, and its Tuesday. */
 const GYM = addD(MON, 14);
 const TUE = addD(MON, 15);
-const FORM = { label: 'Fixturehabit Walk', sub: '', t: 'tick' as const, goal: null };
+const FORM = { label: 'Fixturehabit Walk', t: 'tick' as const, goal: null };
 
 beforeEach(() => {
   vi.useFakeTimers();

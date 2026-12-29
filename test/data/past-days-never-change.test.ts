@@ -194,7 +194,7 @@ describe('cleaning a history is fast and the same as before (r1b #8)', () => {
             [(i + 1) % 7]: [{ id: 'w', s: '7:00', label: 'Wake up', kind: 'routine' }],
           },
           habits: [
-            { k: 'steps', label: 'Daily steps', sub: 'Check your phone at the end of the day' },
+            { k: 'steps', label: 'Daily steps, checked on your phone at the end of each day' },
             { k: 'brisk', label: 'x' },
             { k: 'h1', label: 'Mins', t: 'mins', goal: 99999 },
           ],

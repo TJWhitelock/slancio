@@ -6,11 +6,10 @@ import type { ReactNode } from 'react';
 import { num } from '../../../shared/model/dates.ts';
 import type { Day } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
-import { nightWeek, planOn, tickDayOf } from '../../lib/dated.ts';
-import { readDay } from '../../lib/docs.ts';
-import { WHERE } from '../../lib/habitstarts.ts';
+import { planOn } from '../../lib/dated.ts';
 import { durWords } from '../../lib/durwords.ts';
-import { goalText, habitDone, routineOf } from '../../lib/habits.ts';
+import { WATER_LINE } from '../../lib/habitstarts.ts';
+import { goalText, habitDone, habitWeek, routineOf } from '../../lib/habits.ts';
 import type { Item } from '../../lib/today.ts';
 import { go, openSheet } from '../../lib/ui.ts';
 import { At, SaveOnLeave, TickBox, TickRow } from '../../components/ui.tsx';
@@ -65,20 +64,19 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
   const h = found,
     hide = numbersHidden(),
     // A times-a-week habit says how its week is going (Fable's review): "1 of 3 this week". Not while numbers are hidden.
-    // The week of the night it ticks, for Phone on charge until midday (review, 28 Dec).
-    wk = h.when && 'times' in h.when && !hide ? nightWeek(h, d) : null,
+    wk = h.when && 'times' in h.when && !hide ? habitWeek(h, d) : null,
     week = wk ? `${wk.done} of ${wk.of} this week` : '',
     goal = hide ? '' : goalText(h);
   if (!h.t) {
-    // Phone on charge (28 Dec): last night's, until midday on today.
-    const on = tickDayOf(h, d),
-      what = h.size ? durWords(h.size) : (WHERE.find((x) => x.v === h.where)?.l ?? '');
+    // Water (Tom, 28 Dec): the recommended amount under its name, a guide for the yes-or-no tick; not while numbers are
+    // hidden.
+    const what = h.size ? durWords(h.size) : h.start === 'water' && !hide ? WATER_LINE : '';
     return (
       <TickRow
-        on={!!(on === d ? rec : readDay(on)).hab?.[k]}
+        on={!!rec.hab?.[k]}
         onTap={() => A.tapHabit(k, d)}
         label={h.label}
-        sub={[what, h.sub, week].filter(Boolean).join('. ')}
+        sub={[what, week].filter(Boolean).join('. ')}
         at={at}
         // Yoga batch A: a Yoga or Stretch habit's routines, from its menu; batch B: Meditate's techniques. A tap still
         // ticks it.
@@ -102,7 +100,7 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
       </label>
       <label className="lbl" htmlFor={id}>
         <span className="what">{h.label}</span>
-        <small>{[h.sub, goal, week].filter(Boolean).join('. ')}</small>
+        <small>{[goal, week].filter(Boolean).join('. ')}</small>
       </label>
       <span className="numin">
         <SaveOnLeave

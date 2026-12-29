@@ -46,6 +46,9 @@ test('a Meditate habit: techniques from its menu, steps first, breathing counts,
   await page.getByRole('button', { name: '+ Add a habit' }).tap();
   await sheet.getByRole('button', { name: 'Meditate', exact: true }).tap();
   await expect(sheet.getByRole('heading', { name: 'Meditate' })).toBeVisible();
+  // Daily, with a size to pick (Tom's review, 28 Dec): Add waits for one.
+  await expect(sheet.getByRole('button', { name: 'Add', exact: true })).toBeDisabled();
+  await sheet.getByRole('group', { name: 'How long' }).getByRole('button', { name: '2 min' }).tap();
   await sheet.getByRole('button', { name: 'Add', exact: true }).tap();
   await expect(sheet).toHaveCount(0);
 
@@ -200,6 +203,7 @@ test('Wind-down is read, then ticked: no timer, no tone; Stop during the end ton
   await page.getByRole('button', { name: /^Habits/ }).tap();
   await page.getByRole('button', { name: '+ Add a habit' }).tap();
   await sheet.getByRole('button', { name: 'Meditate', exact: true }).tap();
+  await sheet.getByRole('group', { name: 'How long' }).getByRole('button', { name: '2 min' }).tap();
   await sheet.getByRole('button', { name: 'Add', exact: true }).tap();
   // The habit sheet offers the techniques too.
   await page.getByRole('button', { name: /^(Set up|Edit) Meditate/ }).tap();

@@ -79,7 +79,7 @@ const editArb: fc.Arbitrary<Edit> = fc.oneof(
     c.settings.weighDays = w;
   }),
   fc.subarray(['steps', 'read', 'water']).map((ks) => (c: Cfg) => {
-    c.habits = ks.map((k) => ({ k, label: `Habit ${k}`, sub: '' }));
+    c.habits = ks.map((k) => ({ k, label: `Habit ${k}` }));
   }),
   fc.tuple(fc.constantFrom('brisk', 'weigh', 'steps'), fc.boolean()).map(([k, b]) => (c: Cfg) => {
     c.settings.show = { ...c.settings.show, [k]: b };

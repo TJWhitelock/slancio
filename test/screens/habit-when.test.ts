@@ -15,23 +15,23 @@ import type { Habit } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 
-const READ: Habit = { k: 'read', label: 'Read', sub: '', when: { times: 3 } };
-const STRETCH: Habit = { k: 'stretch', label: 'Stretch', sub: '', when: { days: [1, 3, 5] } };
+const READ: Habit = { k: 'read', label: 'Read', when: { times: 3 } };
+const STRETCH: Habit = { k: 'stretch', label: 'Stretch', when: { days: [1, 3, 5] } };
 const tick = (d: string, k: string): void =>
   putDay(d, { ...readDay(d), hab: { ...(readDay(d).hab ?? {}), [k]: true } });
 
 describe('stored', () => {
   it('keeps every day (none), chosen days, or 1 to 7 times a week; drops anything else', () => {
-    expect(cleanHabits([READ, STRETCH, { k: 'water', label: 'Water', sub: '' }]).map((h) => h.when)).toEqual([
+    expect(cleanHabits([READ, STRETCH, { k: 'water', label: 'Water' }]).map((h) => h.when)).toEqual([
       { times: 3 },
       { days: [1, 3, 5] },
       undefined,
     ]);
     const bad = cleanHabits([
-      { k: 'a', label: 'A', sub: '', when: { times: 0 } },
-      { k: 'b', label: 'B', sub: '', when: { days: [] } },
-      { k: 'c', label: 'C', sub: '', when: { days: [9, 1, 1] } },
-      { k: 'd', label: 'D', sub: '', when: 'often' },
+      { k: 'a', label: 'A', when: { times: 0 } },
+      { k: 'b', label: 'B', when: { days: [] } },
+      { k: 'c', label: 'C', when: { days: [9, 1, 1] } },
+      { k: 'd', label: 'D', when: 'often' },
     ]);
     expect(bad.map((h) => h.when)).toEqual([undefined, undefined, { days: [1] }, undefined]);
   });
@@ -72,7 +72,7 @@ describe('when a habit shows, and how it counts', () => {
     expect(habitDue(READ, addD(MON, 7))).toBe(true);
   });
   it('an every-day habit counts as before', () => {
-    A.saveHabit(null, { label: 'Water', sub: '', t: 'count', goal: 8 });
+    A.saveHabit(null, { label: 'Water', t: 'count', goal: 8 });
     const water = cfg().habits.find((h) => h.label === 'Water');
     expect(water?.when).toBeUndefined();
     expect(habitDue(water as Habit, thu)).toBe(true);
@@ -115,7 +115,7 @@ describe('on screen', () => {
   beforeEach(() =>
     useDocs({}, (c) => {
       c.settings.start = addD(MON, -14);
-      c.habits = [READ, STRETCH, { k: 'water', label: 'Water', sub: '', t: 'count', goal: 8 }];
+      c.habits = [READ, STRETCH, { k: 'water', label: 'Water', t: 'count', goal: 8 }];
     }),
   );
   it('Today lists a habit only when due, and says how a times-a-week one is going', () => {
@@ -140,7 +140,7 @@ describe('on screen', () => {
   it('the Habits page keeps to the first figure (readiness P14): no 4-week or since-it-began counts', () => {
     useDocs({}, (c) => {
       c.settings.start = addD(MON, -40);
-      c.habits = [{ k: 'walk', label: 'Walk', sub: '' }];
+      c.habits = [{ k: 'walk', label: 'Walk' }];
     });
     for (const i of [0, 1, 2, 10, 20, 30]) tick(addD(MON, -i), 'walk');
     const p = page();
@@ -149,11 +149,11 @@ describe('on screen', () => {
     expect(p).not.toContain('times since');
   });
   it('a Steps start is a habit of its own, never the special steps key (Fable’s review)', () => {
-    A.saveHabit(null, { label: 'Steps', sub: '', t: 'count', goal: 8000, when: { times: 4 } });
+    A.saveHabit(null, { label: 'Steps', t: 'count', goal: 8000, when: { times: 4 } });
     const steps = cfg().habits.find((h) => h.label === 'Steps');
     expect(steps?.k).not.toBe('steps');
     expect(steps?.when).toEqual({ times: 4 });
-    expect(A.saveHabit(null, { label: 'X', sub: '', t: 'tick', goal: null, when: { days: [] } })).toBe(false);
+    expect(A.saveHabit(null, { label: 'X', t: 'tick', goal: null, when: { days: [] } })).toBe(false);
   });
   it('an every-day habit counts on every day, done or not, as before', () => {
     const days = [-6, -5, -4, -3, -2, -1].map((i) => addD(MON, i)),
@@ -166,7 +166,7 @@ describe('on screen', () => {
         return days.map((d) => dayCounts(d).habits);
       };
     const none = with1([]),
-      water = with1([{ k: 'water', label: 'Water', sub: '', t: 'count', goal: 8 }]);
+      water = with1([{ k: 'water', label: 'Water', t: 'count', goal: 8 }]);
     expect(water.map((x, i) => x.total - (none[i]?.total ?? 0))).toEqual([1, 1, 1, 1, 1, 1]);
   });
 });

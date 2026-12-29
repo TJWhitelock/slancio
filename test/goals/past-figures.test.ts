@@ -214,7 +214,6 @@ const editArb: fc.Arbitrary<Edit> = fc.oneof(
       c.habits = ks.map((k) => ({
         k,
         label: `Habit ${k}${more}`,
-        sub: '',
         ...(counted && k === 'water' ? { t: 'count' as const, goal: 6 } : {}),
       }));
     }),
@@ -389,7 +388,6 @@ const everything: Edit = (c) => {
   c.habits = c.habits.map((h) => ({
     k: h.k,
     label: `${h.label} again`,
-    sub: '',
     ...(h.t ? {} : { t: 'count' as const, goal: 2 }),
   }));
   c.schedule = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((w) => [w, c.schedule[(w + 1) % 7] ?? []]));

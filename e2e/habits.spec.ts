@@ -35,8 +35,8 @@ test('add a counted habit, log it on Today, change it, and remove it with Undo',
   await page.getByRole('button', { name: '+ Add a habit' }).click();
   const sheet = page.locator('#sheet');
   await expect(sheet.getByRole('heading', { name: 'Add a habit' })).toBeVisible();
-  // One of your own (habits set-up, 28 Dec: the ready-made starts are in four groups above it).
-  await sheet.getByRole('button', { name: 'Your own', exact: true }).click();
+  // One of your own (habits set-up, 28 Dec: the ready-made starts are in one list above it).
+  await sheet.getByRole('button', { name: '+ Your own', exact: true }).click();
   // A goal is asked for only when it is counted or timed, and a missing one is explained.
   await expect(sheet.getByLabel('Goal a day')).toHaveCount(0);
   await sheet.getByLabel('Name').fill('Glasses of water');
@@ -102,7 +102,10 @@ test('downloads what has been logged as spreadsheets', async ({ browser, baseURL
   await page.context().close();
 });
 
-test('a ready-made habit, a few times a week: Today shows how the week is going', async ({ browser, baseURL }) => {
+test('a ready-made habit: Read is daily with its sizes; Yoga a few times a week, and Today shows how the week is going', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'habitwhen@example.com');
   await habitsPage(page);
@@ -113,6 +116,8 @@ test('a ready-made habit, a few times a week: Today shows how the week is going'
   await expect(sheet.getByRole('heading', { name: 'Read' })).toBeVisible();
   await expect(sheet.getByLabel('Name')).toHaveCount(0);
   await expect(sheet.getByRole('group', { name: 'How long' }).getByRole('button', { pressed: true })).toHaveCount(0);
+  // Daily (Tom's review, 28 Dec): no How often.
+  await expect(sheet.getByRole('radiogroup', { name: 'How often' })).toHaveCount(0);
   // Steps: the plan has one already, so it opens that one (never two Steps), blank, with its helper line.
   await sheet.getByRole('button', { name: 'Steps', exact: true }).click();
   await expect(sheet.getByRole('button', { name: 'Remove habit' })).toBeVisible();
@@ -121,7 +126,7 @@ test('a ready-made habit, a few times a week: Today shows how the week is going'
   await sheet.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(sheet).toHaveCount(0);
   await page.getByRole('button', { name: '+ Add a habit' }).click();
-  await sheet.getByRole('button', { name: 'Read', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Yoga', exact: true }).click();
   // How often: none selected until picked.
   await expect(sheet.getByRole('radiogroup', { name: 'How often' }).getByRole('radio', { checked: true })).toHaveCount(
     0,
@@ -130,7 +135,7 @@ test('a ready-made habit, a few times a week: Today shows how the week is going'
   await sheet.getByRole('radiogroup', { name: 'Times a week' }).getByRole('radio', { name: '3' }).click();
   await sheet.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(sheet).toHaveCount(0);
-  const row = page.getByRole('button', { name: /^Edit Read/ });
+  const row = page.getByRole('button', { name: /^Edit Yoga/ });
   await expect(row).toContainText('3 times a week');
   await expect(row).toContainText('0 of 3 this week');
   // Chosen days: a day picker of 44px buttons, Monday first, none picked for you.
@@ -144,7 +149,7 @@ test('a ready-made habit, a few times a week: Today shows how the week is going'
   await sheet.getByRole('button', { name: 'Done', exact: true }).click();
   await toTab(page, 'Today');
   // A tick on Today, with how the week is going.
-  await expect(page.locator('li.row').filter({ hasText: /^Read/ }).filter({ hasText: '0 of 3 this week' })).toHaveCount(
+  await expect(page.locator('li.row').filter({ hasText: /^Yoga/ }).filter({ hasText: '0 of 3 this week' })).toHaveCount(
     1,
   );
   await page.context().close();
@@ -160,7 +165,7 @@ test('Hide numbers takes habit counts and goals off the Habits page and Today (r
   await page.getByRole('button', { name: '+ Add a habit' }).click();
   const sheet = page.locator('#sheet');
   // One of your own, timed.
-  await sheet.getByRole('button', { name: 'Your own', exact: true }).click();
+  await sheet.getByRole('button', { name: '+ Your own', exact: true }).click();
   await sheet.getByLabel('Name').fill('Read');
   await sheet.getByRole('radio', { name: 'Minutes', exact: true }).click();
   await pickDuration(page, 'Goal a day', 0, 20);
@@ -197,12 +202,12 @@ test('the 50th habit added: the line in place of + Add a habit says so, and has 
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'habitsfull@example.com', (c) => {
-    c.habits = Array.from({ length: 49 }, (_, i) => ({ k: `h${i}`, label: `Habit ${i + 1}`, sub: '' }));
+    c.habits = Array.from({ length: 49 }, (_, i) => ({ k: `h${i}`, label: `Habit ${i + 1}` }));
   });
   await habitsPage(page);
   await page.getByRole('button', { name: '+ Add a habit' }).click();
   const sheet = page.locator('#sheet');
-  await sheet.getByRole('button', { name: 'Your own', exact: true }).click();
+  await sheet.getByRole('button', { name: '+ Your own', exact: true }).click();
   await sheet.getByLabel('Name').fill('The fiftieth');
   await sheet.getByRole('radio', { name: 'Tick', exact: true }).click();
   await sheet.getByRole('button', { name: 'Add', exact: true }).click();

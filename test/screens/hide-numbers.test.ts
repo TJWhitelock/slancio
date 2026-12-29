@@ -33,7 +33,7 @@ describe('Hide numbers', () => {
 describe('Hide numbers and habit names', () => {
   it('a habit’s name shows as written, numbers hidden or not (one Steps, 28 Dec: no target in a name)', () => {
     useDocs({}, (c) => {
-      c.habits = [{ k: 'h1', label: '8,000 steps', sub: '' }];
+      c.habits = [{ k: 'h1', label: '8,000 steps' }];
     });
     A.setHideNumbers(true);
     expect(cfg().habits[0]?.label).toBe('8,000 steps');

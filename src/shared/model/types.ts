@@ -74,12 +74,11 @@ export interface MealOpt {
    *  set, even to none, it is the answer for the diet type and the name isn't read. */
   has?: FoodTag[];
 }
-/** How a habit is logged: ticked (the default), counted (glasses of water), or in minutes (reading). */
+/** How a habit is logged: ticked (the default), counted (steps), or in minutes. */
 export type HabitType = 'tick' | 'count' | 'mins';
 export interface Habit {
   k: string;
   label: string;
-  sub: string;
   /** Left out for a tick. */
   t?: 'count' | 'mins';
   /** For a count or minutes: the day's goal. Reaching it counts as done. */
@@ -89,45 +88,23 @@ export interface Habit {
   /** Yoga batch A (19 Dec): a Yoga or Stretch habit made from the ready-made start, which offers the routines. Batch B
    *  (20 Dec): a Meditate one, which offers the techniques. */
   routine?: 'yoga' | 'stretch' | 'meditate';
-  /** Habits set-up (28 Dec): the ready-made start it was made from, which sets the habit sheet's questions (and Phone
-   *  on charge's tick for last night). Left out: one of the person's own. */
+  /** Habits set-up (28 Dec): the ready-made start it was made from, which sets the habit sheet's questions. Left out:
+   *  one of the person's own. */
   start?: HabitStart;
   /** A tick's size in minutes (Read 5, 10 or 20; Meditate and Stretch 2, 5 or 10; an own tick's How long). Left out:
    *  no size. */
   size?: number;
-  /** Phone on charge: outside the bedroom, across the room or on silent. Left out: not chosen. */
-  where?: 'out' | 'across' | 'silent';
-  /** Up by…: the time ("HH:MM"). Left out: blank. */
-  at?: string;
-  /** "Is this new for you?": true Yes, false Most days already. Left out: not answered. */
-  fresh?: boolean;
-  /** The day it was added ("YYYY-MM-DD"), for the note at a fourth new habit in 28 days. */
-  added?: string;
-  /** "When will you do it?" answered "No set moment" (the Note holds no moment). */
-  noCue?: true;
 }
 /** Chosen days, times a week, or (habits set-up, 28 Dec) how often not chosen: `open`, shown every day and never
  *  counted against one. Left out (`when` absent): every day. */
 export type HabitWhen = { days: number[] } | { times: number } | { open: true };
-/** The ready-made starts (habits set-up, 28 Dec), in the four groups' order; Yoga is offered in Settings only. */
-export const HABIT_STARTS = [
-  'steps',
-  'water',
-  'teeth',
-  'stretch',
-  'upby',
-  'shower',
-  'meditate',
-  'read',
-  'phone',
-  'paint',
-  'instrument',
-  'language',
-  'call',
-  'volunteer',
-  'yoga',
-] as const;
+/** The ready-made starts (habits set-up, 28 Dec), researched ones only (Tom's review, 28 Dec), in the order "Which
+ *  habits?" lists them; Yoga is offered in Settings only. */
+export const HABIT_STARTS = ['steps', 'water', 'stretch', 'meditate', 'read', 'yoga'] as const;
 export type HabitStart = (typeof HABIT_STARTS)[number];
+/** The daily starts (Tom's review, 28 Dec): every day, so no "How often" is kept for them; Steps alone keeps a count
+ *  (its goal a day), the others are ticks. */
+export const DAILY_STARTS: readonly HabitStart[] = ['steps', 'water', 'stretch', 'meditate', 'read'];
 export interface Pair {
   t: string;
   b: string;

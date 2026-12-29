@@ -1,6 +1,6 @@
 // Security D-02: the privacy page says what the code keeps, shows and erases now. The Friends name is the plan's name,
 // set once with sex and birth month; habits, food choices, work and sleep times and study plans are kept; reminders keep
-// each habit's time and the habits still unticked; the phone's copy stays while it holds unsaved changes; the server's
+// each habit's time and the habits on each day's list (ticked or not, Tom, 28 Dec); the phone's copy stays while it holds unsaved changes; the server's
 // log lines and the "Watch a video" links are named. Made-up data only.
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
@@ -54,14 +54,16 @@ describe('the privacy page matches the code (security D-02)', () => {
       'Your first and last name from your plan, the username you choose',
     );
   });
-  it('Notifications: each habit’s time, the habits still unticked, and the Friends switches', () => {
+  it('Notifications: each habit’s time, the habits on each day’s list, and the Friends switches', () => {
     const n = part(page(), 'Notifications, if you switch them on', 'Friends, if you use it');
     for (const bit of [
       'each habit’s reminder time',
       'which Friends notifications are on',
-      'which habits are still unticked each day (by a code, never their names)',
+      'which habits are on each day’s list (by a code, never their names)',
     ])
       expect(n, bit).toContain(bit);
+    // Sent ticked or not (Tom, 28 Dec), so the page no longer says "unticked".
+    expect(n).not.toContain('unticked');
   });
   it('Where: the phone’s copy stays while it holds changes not yet saved', () => {
     expect(part(page(), 'Where In a database', 'Who can see it You. Other')).toContain(

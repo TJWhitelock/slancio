@@ -159,17 +159,17 @@ describe('wording', () => {
 describe('stored', () => {
   it('a Meditate habit made from the start offers the techniques; one from before by its name', () => {
     const [a, b, c] = cleanHabits([
-      { k: 'm1', label: 'Meditate', sub: '5 min', routine: 'meditate' },
-      { k: 'm2', label: 'Meditate', sub: '' },
-      { k: 'm3', label: 'Meditate', sub: '', t: 'mins', goal: 10, routine: 'meditate' },
+      { k: 'm1', label: 'Meditate', routine: 'meditate' },
+      { k: 'm2', label: 'Meditate' },
+      { k: 'm3', label: 'Meditate', t: 'mins', goal: 10, routine: 'meditate' },
     ]);
     expect(a?.routine).toBe('meditate');
     expect(a && routineOf(a)).toBe('meditate');
     expect(b && routineOf(b)).toBe('meditate');
     expect(c?.routine).toBeUndefined();
     expect(c && routineOf(c)).toBeUndefined();
-    expect(routineOf({ k: 'x', label: 'Read', sub: '' })).toBeUndefined();
-    expect(routineOf({ k: 'y', label: 'Yoga', sub: '', routine: 'yoga' })).toBe('yoga');
+    expect(routineOf({ k: 'x', label: 'Read' })).toBeUndefined();
+    expect(routineOf({ k: 'y', label: 'Yoga', routine: 'yoga' })).toBe('yoga');
   });
 });
 
@@ -177,7 +177,7 @@ describe('"Not for me right now"', () => {
   afterEach(() => vi.useRealTimers());
   it('pauses the habit from today: off Today, its reminder with it; the days before keep it; asking twice changes nothing', () => {
     useDocs({}, (c) => {
-      c.habits = [{ k: 'med', label: 'Meditate', sub: '5 min', routine: 'meditate' }];
+      c.habits = [{ k: 'med', label: 'Meditate', routine: 'meditate' }];
     });
     vi.useFakeTimers();
     vi.setSystemTime(new Date(`${addD(MON, 2)}T10:00:00`));
@@ -199,7 +199,7 @@ describe('review fixes', () => {
   afterEach(() => vi.useRealTimers());
   const med = () =>
     useDocs({}, (c) => {
-      c.habits = [{ k: 'med', label: 'Meditate', sub: '5 min', routine: 'meditate' }];
+      c.habits = [{ k: 'med', label: 'Meditate', routine: 'meditate' }];
     });
   it('the tick goes to the day the practice started, not the day it ends', () => {
     med();

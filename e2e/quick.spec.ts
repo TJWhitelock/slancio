@@ -191,7 +191,7 @@ test('a number typed on one day and left for another week, still typing, stays o
   if (!baseURL) throw new Error('no baseURL');
   // A habit timed in minutes (16 Dec: brisk minutes left Today's habits).
   const page = await open(browser, baseURL, 'saveday@example.com', true, (c) => {
-    c.habits.push({ k: 'read', label: 'Read', sub: '', t: 'mins', goal: 20 });
+    c.habits.push({ k: 'read', label: 'Read', t: 'mins', goal: 20 });
   });
   await goTab(page, 'Today');
   const box = page.getByLabel(/^Read, minutes/);

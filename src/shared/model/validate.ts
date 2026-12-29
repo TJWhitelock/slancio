@@ -36,6 +36,7 @@ import {
   type Block,
   type Habit,
   HABIT_STARTS,
+  DAILY_STARTS,
   type HabitStart,
   type HabitWhen,
   type Body,
@@ -279,29 +280,25 @@ export function cleanHabits(v: unknown): Habit[] {
   return asList(v, MAX_HABITS)
     .map((x) => {
       const h = asObject(x);
-      const out: Habit = { k: cleanId(h.k) ?? '', label: cleanText(h.label, 60), sub: cleanText(h.sub, 160) };
+      const out: Habit = { k: cleanId(h.k) ?? '', label: cleanText(h.label, 60) };
+      // Habits set-up (28 Dec): the start it was made from. A daily start is every day, and only Steps is counted.
+      const start = (HABIT_STARTS as readonly unknown[]).includes(h.start) ? (h.start as HabitStart) : undefined,
+        daily = !!start && DAILY_STARTS.includes(start);
       // A count or minutes habit keeps a whole-number goal of 1 to 10,000; anything else is a tick.
-      if (h.t === 'count' || h.t === 'mins') {
+      if ((h.t === 'count' || h.t === 'mins') && (!daily || start === 'steps')) {
         out.t = h.t;
         out.goal = Math.round(cleanNum(h.goal, 1, MAX_HABIT_GOAL) ?? 1);
       }
-      const when = cleanWhen(h.when);
+      const when = daily ? undefined : cleanWhen(h.when);
       if (when) out.when = when;
       // Yoga batch A: a routine habit is a tick (batch B: Meditate's techniques too).
       if (!out.t && (h.routine === 'yoga' || h.routine === 'stretch' || h.routine === 'meditate'))
         out.routine = h.routine;
-      // Habits set-up (28 Dec): the start, a tick's size, the phone's choice, the up-by time, new or not, added when.
-      if ((HABIT_STARTS as readonly unknown[]).includes(h.start)) out.start = h.start as HabitStart;
+      // A tick's size.
+      if (start) out.start = start;
       const size = h.size;
       if (!out.t && typeof size === 'number' && Number.isInteger(size) && size >= 1 && size <= MAX_HABIT_SIZE)
         out.size = size;
-      if (h.where === 'out' || h.where === 'across' || h.where === 'silent') out.where = h.where;
-      const at = cleanTime(h.at);
-      if (at) out.at = at;
-      if (typeof h.fresh === 'boolean') out.fresh = h.fresh;
-      const added = cleanDate(h.added);
-      if (added) out.added = added;
-      if (h.noCue === true) out.noCue = true;
       return out;
     })
     .filter((h) => h.k && h.label && !RESERVED_HABIT.has(h.k))

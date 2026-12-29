@@ -25,8 +25,6 @@ import {
   timed,
 } from '../../../shared/model/physio.ts';
 import { num } from '../../../shared/model/dates.ts';
-import { FourthNote } from '../HabitRows.tsx';
-import { addAsksFirst } from '../../lib/habitstarts.ts';
 import * as A from '../../lib/actions.ts';
 import { formItem, type PxForm } from '../../lib/changes/physio.ts';
 import { cfg } from '../../lib/docs.ts';
@@ -52,8 +50,6 @@ export function habitFill(it: PhysioItem): HabitFill {
 
 /** An entry: the instruction read back, the note, and what can be done with it (mockup 1, "Tap an entry"). */
 export function PhysioSheet({ id }: { id: string }): ReactNode {
-  // The fourth-new note (re-review, 28 Dec), as Settings asks it, before the habit sheet opens.
-  const [ask, setAsk] = useState(false);
   const it = entry(id);
   if (!it) return <Gone />;
   const make = (): void => openSheet({ k: 'habit', id: null, fill: habitFill(it) });
@@ -68,15 +64,9 @@ export function PhysioSheet({ id }: { id: string }): ReactNode {
         {timed(it) ? (
           <RowBtn title="Start timer" chevron haspopup onClick={() => openSheet({ k: 'physioHold', id })} />
         ) : null}
-        <RowBtn
-          title="Make a habit for this"
-          chevron
-          haspopup
-          onClick={() => (addAsksFirst() ? setAsk(true) : make())}
-        />
+        <RowBtn title="Make a habit for this" chevron haspopup onClick={make} />
         <RowBtn title="Edit" chevron haspopup onClick={() => openSheet({ k: 'physioEdit', id })} />
       </div>
-      {ask ? <FourthNote onAdd={make} onLater={() => setAsk(false)} /> : null}
       <button type="button" className="btn text bad self-start" onClick={() => A.removePhysio(id)}>
         Remove from the list
       </button>

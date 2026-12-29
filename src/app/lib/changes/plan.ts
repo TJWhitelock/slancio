@@ -517,26 +517,19 @@ export function removeSubject(n: string): void {
 export const HABITS_FULL = `${MAX_HABITS} habits is the most there’s room for.`;
 export interface HabitForm {
   label: string;
-  sub: string;
   t: HabitType;
   goal: number | null;
   /** Every day when left out (15 Dec). */
   when?: HabitWhen;
   /** Yoga batch A: made from the Yoga or Stretch start (kept while it stays a tick); batch B: the Meditate start. */
   routine?: 'yoga' | 'stretch' | 'meditate';
-  /** Habits set-up (28 Dec): the start it came from, a tick's size, the phone's choice, the up-by time, and "Is this
-   *  new for you?" (types.ts Habit). */
+  /** Habits set-up (28 Dec): the start it came from and a tick's size (types.ts Habit). */
   start?: HabitStart;
   size?: number | null;
-  where?: Habit['where'];
-  at?: string;
-  fresh?: boolean;
-  noCue?: boolean;
 }
 /** Checks a habit's details: a name, and for a count or minutes a goal of 1 to 10,000. */
 function habitFrom(f: HabitForm): Habit | string {
-  const label = cleanText(f.label, 60).trim(),
-    sub = cleanText(f.sub, 160).trim();
+  const label = cleanText(f.label, 60).trim();
   if (!label) return 'Give the habit a name';
   if (f.when && 'days' in f.when && !f.when.days.length) return 'Choose at least one day';
   const when = cleanWhen(f.when),
@@ -545,34 +538,22 @@ function habitFrom(f: HabitForm): Habit | string {
       {
         k: 'x',
         label,
-        sub: '',
         ...(f.t === 'tick' ? { size: f.size } : {}),
         start: f.start,
-        where: f.where,
-        at: f.at,
-        fresh: f.fresh,
-        noCue: f.noCue,
       },
     ]),
     w = { ...(when ? { when } : {}), ...details(x) };
-  if (f.t === 'tick') return { k: '', label, sub, ...w, ...(f.routine ? { routine: f.routine } : {}) };
+  if (f.t === 'tick') return { k: '', label, ...w, ...(f.routine ? { routine: f.routine } : {}) };
   const goal = f.goal != null ? Math.round(f.goal) : NaN;
   if (!(goal >= 1 && goal <= MAX_HABIT_GOAL))
     return `Set a goal between 1 and ${MAX_HABIT_GOAL.toLocaleString('en-GB')}`;
-  return { k: '', label, sub, t: f.t, goal, ...w };
+  return { k: '', label, t: f.t, goal, ...w };
 }
-/** A cleaned habit's start details only (start, size, where, at, fresh). */
+/** A cleaned habit's start details only (start, size). */
 function details(h: Habit | undefined): Partial<Habit> {
   if (!h) return {};
-  const { start, size, where, at, fresh, noCue } = h;
-  return {
-    ...(start ? { start } : {}),
-    ...(size ? { size } : {}),
-    ...(where ? { where } : {}),
-    ...(at ? { at } : {}),
-    ...(fresh !== undefined ? { fresh } : {}),
-    ...(noCue ? { noCue } : {}),
-  };
+  const { start, size } = h;
+  return { ...(start ? { start } : {}), ...(size ? { size } : {}) };
 }
 /** Adds a habit, switched on for Today (up to the ceiling). */
 export function addHabit(f: HabitForm): Outcome {
@@ -583,7 +564,7 @@ export function addHabit(f: HabitForm): Outcome {
   const taken = new Set(c.habits.map((x) => x.k));
   let k = `h-${uid()}`.slice(0, 40);
   while (taken.has(k)) k = `h-${uid()}`.slice(0, 40);
-  dated(() => c.habits.push({ ...h, k, added: today() }));
+  dated(() => c.habits.push({ ...h, k }));
   save('cfg');
   return done;
 }
@@ -594,9 +575,8 @@ export function editHabit(k: string, f: HabitForm): Outcome {
   if (i < 0) return refuse('That habit has been removed');
   const h = habitFrom(f);
   if (typeof h === 'string') return refuse(h);
-  const added = c.habits[i]?.added;
   dated(() => {
-    c.habits[i] = { ...h, k, ...(added ? { added } : {}) };
+    c.habits[i] = { ...h, k };
   });
   save('cfg');
   return done;

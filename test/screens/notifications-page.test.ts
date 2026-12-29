@@ -177,3 +177,31 @@ describe('a reminder only for a snack no longer eaten (review, 22 Dec)', () => {
     expect(await loadReminders()).toMatchObject({ k: 'ready', meals: { amsnack: '10:30' }, paused: true });
   });
 });
+
+describe('habit reminders: at their time, ticked or not (Tom, 28 Dec)', () => {
+  beforeEach(() => {
+    const m = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+      removeItem: (k: string) => void m.delete(k),
+    });
+    localStorage.setItem(
+      REMIND,
+      JSON.stringify({ account: '', endpoint: 'https://push.example/e1', habits: { rd: '20:00' }, paused: false }),
+    );
+    useDocs({}, (c) => {
+      c.settings.track.habits = true;
+      c.habits = [{ k: 'rd', label: 'Read', start: 'read', size: 10 }];
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  it('the habit row says when it comes, and no longer "if not done"', () => {
+    const h = html('Notify'),
+      t = text(h);
+    expect(t).toContain('At this time each day, ticked or not.');
+    expect(t).not.toMatch(/isn’t ticked by|if not done/);
+    expect(h).not.toMatch(/if not done/);
+    expect(h).toContain('aria-label="Read: remind me"');
+  });
+});

@@ -7,10 +7,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import * as A from '../../src/app/lib/actions.ts';
 import { cfg, putDay, readDay } from '../../src/app/lib/docs.ts';
 import { timeline } from '../../src/app/lib/dated.ts';
-import { addD, today } from '../../src/shared/model/dates.ts';
-import { addAsksFirst } from '../../src/app/lib/habitstarts.ts';
+import { addD } from '../../src/shared/model/dates.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
-import type { Habit } from '../../src/shared/model/types.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { MON, useDocs as docs } from '../fixtures.ts';
 
@@ -75,28 +73,37 @@ const draw = (): string => renderToStaticMarkup(el('views/setup/Flow.tsx', 'Setu
 
 describe('Which habits?', () => {
   beforeEach(habitsDue);
-  it('the hint, the two-months line once, four plain headings, nothing picked, + Your own, Next · 0 picked', () => {
+  it('the hint; one list of the five researched starts with what each asks for; nothing picked; + Your own', () => {
     const h = draw(),
       t = text(h);
     expect(h).toMatch(/<h1 id="fl-h" tabindex="-1">Habits<\/h1>/);
     expect(h).toMatch(/<h2 id="fl-q" class="qh" tabindex="-1">Which habits\?<\/h2>/);
     expect(t).toContain('Pick any, or add your own. One to three is a good start.');
-    expect(t.split('feel automatic after about two months').length).toBe(2);
+    // The two-months line and the headings went (Tom's review, 28 Dec).
+    expect(t).not.toContain('two months');
+    expect(h).not.toMatch(/<h3/);
     expect(t).toContain(
-      'Simple daily habits often feel automatic after about two months. It varies a lot. Bigger ones take longer.',
+      'Steps A goal a day Water 6 to 8 glasses of any drink a day Stretch 2, 5 or 10 minutes Meditate 2, 5 or 10 minutes Read 5, 10 or 20 minutes + Your own',
     );
-    for (const g of ['Body', 'Mind', 'Hobbies', 'People']) expect(h).toContain(`>${g}</h3>`);
-    for (const x of ['Steps', 'Water', 'Clean between teeth', 'Stretch', 'Up by…', 'Shower', 'Meditate', 'Read'])
-      expect(t).toContain(x);
-    for (const x of ['Phone on charge', 'Paint or draw', 'Play an instrument', 'Learn a language'])
-      expect(t).toContain(x);
-    expect(t).toContain('Call a friend or family');
-    expect(t).toContain('Volunteer');
+    for (const x of [
+      'Clean between teeth',
+      'Shower',
+      'Up by',
+      'Phone on charge',
+      'Paint or draw',
+      'Play an instrument',
+      'Learn a language',
+      'Call a friend',
+      'Volunteer',
+      'Yoga',
+    ])
+      expect(t, x).not.toContain(x);
+    // Each row a button pressed or not, named by the start, its line read after it; a ring that ticks.
+    expect(h).toContain('role="group" aria-label="Which habits?"');
+    expect((h.match(/aria-pressed="false"/g) ?? []).length).toBe(5);
     expect(h).not.toContain('aria-pressed="true"');
-    expect(t).toContain('+ Your own');
+    expect((h.match(/class="tick"/g) ?? []).length).toBe(5);
     expect(t).toContain('Next · 0 picked');
-    // No number on any chip, no Back when Habits was the only area.
-    expect(t).not.toMatch(/\d,?\d{3}|\d+ min/);
     expect(h).not.toContain('aria-label="Back');
   });
   it('picks already saved come back ticked', () => {
@@ -104,29 +111,29 @@ describe('Which habits?', () => {
     F.habitsBack();
     const h = draw();
     expect((h.match(/aria-pressed="true"/g) ?? []).length).toBe(2);
+    expect((h.match(/class="tick on"/g) ?? []).length).toBe(2);
     expect(text(h)).toContain('Next · 2 picked');
+  });
+  it('own habits are in the list too, ticked, with "Your own" under the name', () => {
+    A.saveHabit(null, { label: 'Journal', t: 'tick', goal: null });
+    const t = text(draw());
+    expect(t).toContain('Read 5, 10 or 20 minutes Journal Your own + Your own');
+    expect(t).toContain('Next · 1 picked');
   });
 });
 
 describe('Your habits', () => {
   beforeEach(habitsDue);
   it('a row per habit, nothing filled in: "Tap to set up" and Set up; one set up reads its details and Edit', () => {
-    F.savePicks(new Set(['steps', 'teeth', 'read']), new Set());
+    F.savePicks(new Set(['steps', 'stretch', 'read']), new Set());
     const read = cfg().habits.find((x) => x.start === 'read');
-    A.saveHabit(read?.k ?? '', {
-      label: 'Read',
-      sub: 'In bed',
-      t: 'tick',
-      goal: null,
-      start: 'read',
-      when: { times: 3 },
-    });
+    A.saveHabit(read?.k ?? '', { label: 'Read', t: 'tick', goal: null, start: 'read', size: 10 });
     const h = draw(),
       t = text(h);
     expect(h).toMatch(/<h2 id="fl-q" class="qh" tabindex="-1">Your habits<\/h2>/);
     expect(t).toContain('Steps Tap to set up Set up');
-    expect(t).toContain('Clean between teeth Tap to set up Set up');
-    expect(t).toContain('Read Tick · 3 times a week · In bed Edit');
+    expect(t).toContain('Stretch Tap to set up Set up');
+    expect(t).toContain('Read 10 min Edit');
     expect(h).toContain('aria-label="Back to Which habits?"');
     // No streaks, no source lines.
     expect(t).not.toMatch(/streak|in a row|NHS|study|source/i);
@@ -152,74 +159,100 @@ describe('the habit sheet', () => {
     expect(pressed(sheet(null, { label: '', own: true }))).toBe(0);
     expect(pressed(sheet(null))).toBe(0);
   });
-  it('Steps: the goal a day empty, its one helper line, the i button; nothing selected anywhere', () => {
-    const h = sheet(made('steps')),
+  /** What the daily sheets no longer ask (Tom's review, 28 Dec). */
+  const GONE = [
+    'How often',
+    'Every day',
+    'Times a week',
+    'When will you do it?',
+    'After something I already do',
+    'No set moment',
+    'Is this new for you?',
+    'Most days already',
+  ];
+  const doneOff = (h: string): boolean => /<button type="button" class="btn text sm hb save" disabled="">Done</.test(h);
+  it('Steps: the goal a day empty, its one helper line, the i button; nothing else; Done off until a goal', () => {
+    const k = made('steps'),
+      h = sheet(k),
       t = text(h);
     expect(h).toContain('>Steps<button');
     expect(h).toContain('aria-label="About steps"');
     expect(h).toMatch(/Goal a day<input type="number"[^>]*placeholder="Steps"[^>]*value=""/);
     expect(t).toContain('Your usual day plus 500 to 1,000 is a good start.');
-    for (const x of ['How often', 'Every day', 'Chosen days', 'Times a week', 'When will you do it? (optional)'])
-      expect(t, x).toContain(x);
-    for (const x of ['After something I already do', 'At a time', 'No set moment', 'Is this new for you?'])
-      expect(t, x).toContain(x);
-    expect(t).toContain('Most days already');
+    for (const x of GONE) expect(t, x).not.toContain(x);
     expect(pressed(h)).toBe(0);
-    // The background is never on the sheet itself, and no slack line until Every day is chosen.
+    // The background is never on the sheet itself.
     expect(t).not.toContain('pedometer');
-    expect(t).not.toContain('A day or two off');
-    expect(t).toContain('Done');
+    expect(doneOff(h)).toBe(true);
+    A.saveHabit(k, { label: 'Steps', t: 'count', goal: 6000, start: 'steps' });
+    expect(doneOff(sheet(k))).toBe(false);
   });
-  it('Water: empty, with its own helper line; no i button', () => {
-    const h = sheet(made('water'));
-    expect(h).toMatch(/Goal a day<input type="number"[^>]*value=""/);
-    expect(text(h)).toContain('Your usual day plus 1 or 2 is a good start.');
+  it('Water: a tick each day with the recommended amount and "Tea and coffee count too."; nothing to fill in', () => {
+    const h = sheet(made('water')),
+      t = text(h);
+    expect(t).toContain('A tick each day 6 to 8 glasses of any drink a day (recommended) Tea and coffee count too.');
+    expect(h).not.toMatch(/<input/);
+    expect(t).not.toContain('Goal a day');
+    for (const x of GONE) expect(t, x).not.toContain(x);
     expect(h).not.toContain('About steps');
+    expect(t).not.toMatch(/NHS|have to|glasses today/);
+    expect(doneOff(h)).toBe(false);
   });
-  it('Read, Meditate and Stretch: a tick with size chips, none selected', () => {
-    expect(text(sheet(made('read')))).toContain('How long 5 min 10 min 20 min');
-    expect(text(sheet(made('meditate')))).toContain('How long 2 min 5 min 10 min');
-    const st = sheet(made('stretch'));
-    expect(text(st)).toContain('How long 2 min 5 min 10 min');
-    expect(pressed(st)).toBe(0);
-    expect(st).not.toContain('Goal a day');
+  it('Read, Meditate and Stretch: size chips, none selected, nothing else; Done off until one is picked', () => {
+    for (const [s, sizes] of [
+      ['read', 'How long 5 min 10 min 20 min'],
+      ['meditate', 'How long 2 min 5 min 10 min'],
+      ['stretch', 'How long 2 min 5 min 10 min'],
+    ]) {
+      const k = made(s as string),
+        h = sheet(k),
+        t = text(h);
+      expect(t, s).toContain(sizes as string);
+      for (const x of GONE) expect(t, `${s} ${x}`).not.toContain(x);
+      expect(pressed(h), s).toBe(0);
+      expect(h, s).not.toContain('Goal a day');
+      expect(doneOff(h), s).toBe(true);
+    }
+    expect(text(sheet(made('stretch')))).toContain('Routines');
+    expect(text(sheet(made('meditate')))).toContain('Techniques');
   });
-  it('Phone on charge: three equal choices, none selected; Up by…: a blank time', () => {
-    const p = sheet(made('phone'));
-    // The choice is read out as "Which way?"; the title says what it is.
-    expect(p).toContain('aria-label="Which way?"');
-    expect(text(p)).toContain('Outside the bedroom Across the room On silent');
-    expect(text(p)).not.toContain('Which way?');
-    expect(pressed(p)).toBe(0);
-    const u = sheet(made('upby'));
-    expect(text(u)).toContain('Time Not set');
-  });
-  it('a tick start asks only how often, when and whether it is new', () => {
-    const t = text(sheet(made('teeth')));
+  it('Yoga (Settings only): a tick that asks how often, and no "When" or "new for you"', () => {
+    docs({}, (c) => void (c.habits = []));
+    A.saveHabit(null, { label: 'Yoga', t: 'tick', goal: null, start: 'yoga', routine: 'yoga' });
+    const t = text(sheet(cfg().habits[0]?.k ?? ''));
     expect(t).not.toMatch(/Goal a day|How long|Name|How you log it/);
+    expect(t).toContain('Routines');
     expect(t).toContain('How often');
+    expect(t).not.toMatch(/When will you do it|When does this usually fit|Is this new for you/);
   });
   it('Every day shows the slack line under it, and only then', () => {
-    const k = made('teeth');
-    A.saveHabit(k, { label: 'Clean between teeth', sub: '', t: 'tick', goal: null, start: 'teeth' });
-    expect(text(sheet(k))).toContain('Every day is the aim. A day or two off in a week is part of the plan.');
+    docs({}, (c) => void (c.habits = []));
+    A.saveHabit(null, { label: 'Yoga', t: 'tick', goal: null, start: 'yoga', routine: 'yoga' });
+    expect(text(sheet(cfg().habits[0]?.k ?? ''))).toContain(
+      'Every day is the aim. A day or two off in a week is part of the plan.',
+    );
   });
-  it('a times-a-week habit asks "When does this usually fit?"', () => {
-    const k = made('read');
-    A.saveHabit(k, { label: 'Read', sub: 'After dinner', t: 'tick', goal: null, start: 'read', when: { times: 3 } });
-    const t = text(sheet(k));
-    expect(t).toContain('When does this usually fit? (optional)');
-    expect(t).not.toContain('When will you do it?');
-    // The Note read back: what it comes after, written in.
-    expect(sheet(k)).toContain('value="dinner"');
+  it('one of your own: How you log it and How often, nothing selected; no "When" or "new for you"; Add off until named', () => {
+    docs({}, (c) => void (c.habits = []));
+    const h = sheet(null, { label: '', own: true }),
+      t = text(h);
+    expect(t).toContain('How you log it Tick Count Minutes');
+    expect(t).toContain('How often Every day Chosen days Times a week');
+    expect(pressed(h)).toBe(0);
+    expect(t).not.toMatch(/When will you do it|When does this usually fit|Is this new for you|Most days already/);
+    expect(h).toMatch(/<button type="button" class="btn text sm hb save" disabled="">Add<\/button>/);
+    const named = sheet(null, { label: 'Journal', own: true });
+    expect(named).toMatch(/<button type="button" class="btn text sm hb save">Add<\/button>/);
   });
-  it('adding: the four groups (Yoga too, in Settings) and Your own; nothing picked, nothing else until picked', () => {
+  it('adding: the one list (Yoga too, in Settings) and + Your own; nothing picked, nothing else until picked', () => {
     docs({}, (c) => void (c.habits = []));
     const h = sheet(null),
       t = text(h);
-    for (const g of ['Body', 'Mind', 'Hobbies', 'People']) expect(h).toContain(`>${g}</h3>`);
-    expect(t).toContain('Yoga');
-    expect(t).toContain('Your own');
+    expect(t).toContain(
+      'Steps A goal a day Water 6 to 8 glasses of any drink a day Stretch 2, 5 or 10 minutes Meditate 2, 5 or 10 minutes Read 5, 10 or 20 minutes Yoga Routines to follow + Your own',
+    );
+    expect(h).not.toMatch(/<h3/);
+    expect(t).not.toMatch(/Phone on charge|Up by|Clean between teeth|Shower|Volunteer/);
     expect(pressed(h)).toBe(0);
     expect(t).not.toContain('How often');
     expect(h).toMatch(/<button type="button" class="btn text sm hb save" disabled="">Add<\/button>/);
@@ -236,7 +269,7 @@ describe('the habit sheet', () => {
     expect(h).not.toMatch(/value="\d+"/);
   });
   it('no number is filled in for any start, and nothing says "safe"', () => {
-    for (const s of ['steps', 'water', 'teeth', 'stretch', 'upby', 'shower', 'meditate', 'read', 'phone']) {
+    for (const s of ['steps', 'water', 'stretch', 'meditate', 'read']) {
       const h = sheet(made(s));
       expect(h, s).not.toMatch(/value="\d+"/);
       expect(text(h), s).not.toMatch(/\bsafer?\b|streak|NHS|GP\b/i);
@@ -249,8 +282,8 @@ describe('Your first week', () => {
     docs({}, (c) => {
       c.settings.start = addD(MON, -14);
       c.habits = [
-        { k: 'a', label: 'Steps', sub: '', start: 'steps', t: 'count', goal: 4500 },
-        { k: 'b', label: 'Water', sub: '', start: 'water' },
+        { k: 'a', label: 'Steps', start: 'steps', t: 'count', goal: 4500 },
+        { k: 'b', label: 'Water', start: 'water' },
       ];
     });
     const t = text(renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view: 'last' })));
@@ -263,14 +296,14 @@ describe('Settings › Habits', () => {
     docs({}, (c) => {
       c.settings.start = addD(MON, -14);
       c.habits = [
-        { k: 'a', label: 'Steps', sub: 'After lunch', start: 'steps', t: 'count', goal: 4500 },
-        { k: 'b', label: 'Clean between teeth', sub: '', start: 'teeth', when: { open: true } },
+        { k: 'a', label: 'Steps', start: 'steps', t: 'count', goal: 4500 },
+        { k: 'b', label: 'Floss', when: { open: true } },
       ];
     });
     const h = renderToStaticMarkup(el('views/settings/look.tsx', 'Look', {})),
       t = text(h);
-    expect(t).toContain('Steps 4,500 a day · Every day · After lunch');
-    expect(t).toContain('Clean between teeth Tap to set up Set up');
+    expect(t).toContain('Edit Steps 4,500 a day 0 of 7 days Edit');
+    expect(t).toContain('Floss Tap to set up Set up');
     expect(t).toContain('+ Add a habit');
     expect(t).not.toMatch(/Tick when done/);
     // One Steps (review, 28 Dec): no separate steps switch beside the Steps habit.
@@ -281,7 +314,7 @@ describe('Settings › Habits', () => {
     for (const n of [49, 50]) {
       docs({}, (c) => {
         c.settings.start = addD(MON, -14);
-        c.habits = Array.from({ length: n }, (_, i) => ({ k: `h${i}`, label: `Habit ${i + 1}`, sub: '' }));
+        c.habits = Array.from({ length: n }, (_, i) => ({ k: `h${i}`, label: `Habit ${i + 1}` }));
       });
       const t = text(renderToStaticMarkup(el('views/settings/look.tsx', 'Look', {})));
       if (n === 49) {
@@ -297,7 +330,7 @@ describe('Settings › Habits', () => {
     for (const n of [12, 30, 49]) {
       docs({}, (c) => {
         c.settings.start = addD(MON, -14);
-        c.habits = Array.from({ length: n }, (_, i) => ({ k: `h${i}`, label: `Habit ${i + 1}`, sub: '' }));
+        c.habits = Array.from({ length: n }, (_, i) => ({ k: `h${i}`, label: `Habit ${i + 1}` }));
       });
       const h = renderToStaticMarkup(el('views/settings/look.tsx', 'Look', {})),
         t = text(h);
@@ -317,58 +350,60 @@ describe('Today', () => {
   const tick = (d: string, k: string): void =>
     putDay(d, { ...readDay(d), hab: { ...(readDay(d).hab ?? {}), [k]: true } });
   const TUE = addD(MON, 1);
-  const PHONE: Habit = { k: 'ph', label: 'Phone on charge', sub: '', start: 'phone', where: 'across' };
   beforeEach(() => {
     vi.useFakeTimers();
     docs({}, (c) => {
       c.settings.start = addD(MON, -14);
-      c.habits = [{ k: 'rd', label: 'Read', sub: 'In bed', start: 'read', size: 10 }, PHONE];
+      c.habits = [{ k: 'rd', label: 'Read', start: 'read', size: 10 }];
     });
   });
   afterEach(() => vi.useRealTimers());
-  it('a tick’s row says its size, its choice and its moment under the name', () => {
+  it('a tick’s row says its size under the name, and nothing else', () => {
     vi.setSystemTime(new Date(`${TUE}T13:10:00`));
-    expect(text(row('rd', TUE))).toContain('Read 10 min. In bed');
-    expect(text(row('ph', TUE))).toContain('Phone on charge Across the room');
+    expect(text(row('rd', TUE))).toContain('Read 10 min');
+    expect(text(row('rd', TUE))).not.toContain('10 min.');
   });
-  it('Phone on charge: ticked for last night until midday', () => {
-    vi.setSystemTime(new Date(`${TUE}T08:00:00`));
-    tick(MON, 'ph');
-    const item = (): boolean | undefined =>
-      timeline(TUE).find((x): x is Extract<typeof x, { k: 'habit' }> => x.k === 'habit' && x.key === 'ph')?.done;
-    expect(item()).toBe(true);
-    expect(row('ph', TUE)).toContain('aria-pressed="true"');
-    vi.setSystemTime(new Date(`${TUE}T12:00:00`));
-    expect(item()).toBe(false);
-    expect(row('ph', TUE)).toContain('aria-pressed="false"');
+  it('Water: a tick, with the recommended amount under its name (Tom, 28 Dec)', () => {
+    vi.setSystemTime(new Date(`${TUE}T13:10:00`));
+    docs({}, (c) => {
+      c.settings.start = addD(MON, -14);
+      c.habits = [{ k: 'wt', label: 'Water', start: 'water' }];
+    });
+    expect(text(row('wt', TUE))).toContain('Water 6 to 8 glasses of any drink a day (recommended)');
+    expect(row('wt', TUE)).toContain('aria-pressed="false"');
+    expect(row('wt', TUE)).not.toMatch(/<input/);
+    tick(TUE, 'wt');
+    expect(row('wt', TUE)).toContain('aria-pressed="true"');
   });
-  it('other habits are not ticked for last night', () => {
+  it('Water with Hide numbers on: the tick, without the amount line', () => {
+    vi.setSystemTime(new Date(`${TUE}T13:10:00`));
+    docs({}, (c) => {
+      c.settings.start = addD(MON, -14);
+      c.settings.hideNumbers = true;
+      c.habits = [{ k: 'wt', label: 'Water', start: 'water' }];
+    });
+    const h = row('wt', TUE);
+    expect(text(h)).toContain('Water');
+    expect(text(h)).not.toContain('glasses');
+    expect(h).toContain('aria-pressed="false"');
+  });
+  it('a habit is not ticked for last night', () => {
     vi.setSystemTime(new Date(`${TUE}T08:00:00`));
     tick(MON, 'rd');
+    const item = (): boolean | undefined =>
+      timeline(TUE).find((x): x is Extract<typeof x, { k: 'habit' }> => x.k === 'habit' && x.key === 'rd')?.done;
+    expect(item()).toBe(false);
     expect(row('rd', TUE)).toContain('aria-pressed="false"');
   });
 });
 
-describe('the fourth-new note, before anything is typed', () => {
-  it('Settings: + Add a habit asks first when the next one would be the fourth new one this month', () => {
+describe('no note at a fourth new habit (Tom’s review, 28 Dec)', () => {
+  it('Settings and the sheet carry none, with three habits added today', () => {
     docs({}, (c) => {
-      c.habits = ['A', 'B'].map((label, i) => ({ k: `n${i}`, label, sub: '', added: today() }));
+      c.settings.start = addD(MON, -14);
+      c.habits = ['A', 'B', 'C'].map((label, i) => ({ k: `n${i}`, label }));
     });
-    expect(addAsksFirst()).toBe(false);
-    docs({}, (c) => {
-      c.habits = ['A', 'B', 'C'].map((label, i) => ({ k: `n${i}`, label, sub: '', added: today() }));
-    });
-    expect(addAsksFirst()).toBe(true);
-  });
-  it('set-up: "+ Your own" counts as a pick', () => {
-    docs({}, (c) => void (c.habits = []));
-    expect(F.fourthAt(new Set(['steps', 'water', 'read']), new Set(), 1)).toBe(true);
-    expect(F.fourthAt(new Set(['steps', 'water']), new Set(), 1)).toBe(false);
-  });
-  it('the sheet itself carries no note', () => {
-    docs({}, (c) => {
-      c.habits = ['A', 'B', 'C'].map((label, i) => ({ k: `n${i}`, label, sub: '', added: today() }));
-    });
+    expect(text(renderToStaticMarkup(el('views/settings/look.tsx', 'Look', {})))).not.toContain('four new ones');
     expect(text(sheet(null))).not.toContain('four new ones');
   });
 });
@@ -385,57 +420,44 @@ describe('"Make a habit for this"', () => {
   });
 });
 
-describe('one Steps on Exercise’s This week', () => {
+describe('Health’s This week: no Steps line (Tom’s review, 28 Dec, item 21)', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
-  it('the Steps habit from the sheet is counted, with its own goal', () => {
-    const TUE = addD(MON, 1);
+  const TUE = addD(MON, 1);
+  const week = (): string => {
+    const t = text(renderToStaticMarkup(el('views/train/Home.tsx', 'Train', {}))),
+      i = t.indexOf('This week');
+    return i < 0 ? '' : t.slice(i, i + 300);
+  };
+  it('a Steps habit counted or ticked is seen on Today and in Settings, not among cardio', () => {
     vi.setSystemTime(new Date(`${TUE}T13:00:00`));
-    docs({ [MON]: { habn: { hs: 5000 } } }, (c) => {
-      c.settings.start = addD(MON, -14);
-      c.settings.track.habits = true;
-      c.habits = [{ k: 'hs', label: 'Steps', sub: '', start: 'steps', t: 'count', goal: 4500 }];
-    });
-    setUi({ date: TUE, week: MON });
-    const t = text(renderToStaticMarkup(el('views/train/Home.tsx', 'Train', {})));
-    expect(t.slice(t.indexOf('This week'), t.indexOf('This week') + 300)).toMatch(/Steps 4,500 a day 1 of 2 days/);
+    for (const h of [
+      { k: 'hs', label: 'Steps', start: 'steps' as const, t: 'count' as const, goal: 4500 },
+      { k: 'hs', label: 'Steps', start: 'steps' as const },
+    ]) {
+      docs({ [MON]: { habn: { hs: 5000 }, hab: { hs: true } }, [TUE]: { hab: { hs: true } } }, (c) => {
+        c.settings.start = addD(MON, -14);
+        c.settings.track.habits = true;
+        c.habits = [h];
+      });
+      setUi({ date: TUE, week: MON });
+      const w = week();
+      expect(w).toContain('This week');
+      expect(w).not.toContain('Steps');
+      expect(w).not.toMatch(/\d+ of \d+ days|4,500 a day/);
+    }
   });
-});
-
-describe('This week with a Steps habit whose how often was not chosen', () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
-  it('says how many days it was done, with no "of" (nothing was owed)', () => {
-    const TUE = addD(MON, 1);
+  it('with nothing else to count, no empty This week', () => {
     vi.setSystemTime(new Date(`${TUE}T13:00:00`));
-    docs({ [MON]: { hab: { hs: true } }, [TUE]: { hab: { hs: true } } }, (c) => {
+    docs({ [MON]: { hab: { hs: true } } }, (c) => {
       c.settings.start = addD(MON, -14);
-      c.settings.track.habits = true;
-      c.habits = [{ k: 'hs', label: 'Steps', sub: '', start: 'steps', when: { open: true } }];
+      c.settings.track = { ...c.settings.track, habits: true, train: false };
+      c.settings.pilates = 0;
+      c.habits = [{ k: 'hs', label: 'Steps', start: 'steps' }];
     });
     setUi({ date: TUE, week: MON });
-    const t = text(renderToStaticMarkup(el('views/train/Home.tsx', 'Train', {})));
-    const week = t.slice(t.indexOf('This week'), t.indexOf('This week') + 300);
-    expect(week).toMatch(/Steps 2 days/);
-    expect(week).not.toMatch(/2 of 2/);
-  });
-});
-
-describe('This week with a Steps habit with no how often and nothing done', () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
-  it('shows no Steps row rather than a zero', () => {
-    const TUE = addD(MON, 1);
-    vi.setSystemTime(new Date(`${TUE}T13:00:00`));
-    docs({}, (c) => {
-      c.settings.start = addD(MON, -14);
-      c.settings.track.habits = true;
-      c.habits = [{ k: 'hs', label: 'Steps', sub: '', start: 'steps', when: { open: true } }];
-    });
-    setUi({ date: TUE, week: MON });
-    const t = text(renderToStaticMarkup(el('views/train/Home.tsx', 'Train', {})));
-    const week = t.slice(t.indexOf('This week'), t.indexOf('This week') + 300);
-    expect(week).not.toContain('Steps');
-    expect(week).not.toMatch(/\b0 days\b/);
+    const h = renderToStaticMarkup(el('views/train/Home.tsx', 'Train', {}));
+    expect(text(h)).not.toContain('This week');
+    expect(h).not.toContain('thisweek');
   });
 });

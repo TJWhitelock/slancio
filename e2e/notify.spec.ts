@@ -502,6 +502,37 @@ test('weigh-in day in the morning reminder: off until asked, sent and kept', asy
   await page.context().close();
 });
 
+// Habits (Tom, 28 Dec): a habit's reminder comes at its time each day, ticked or not, and says only "Habits".
+test('a habit’s reminder: at this time each day, ticked or not; sent and kept', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.addCookies([{ name: 'testuser', value: 'notifyhabit@example.com', url: baseURL }]);
+  const page = await ctx.newPage();
+  await seed(
+    page,
+    fixturePlan(undefined, (c) => {
+      c.settings.track.habits = true;
+      c.habits = [{ k: 'rd', label: 'Read', start: 'read', size: 10 }];
+    }),
+  );
+  await page.addInitScript(fakePush, 'granted');
+  await page.goto('/');
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
+  await reminders(page);
+  const group = page.locator('section.sgroup', { has: page.locator('#ntf-habits') });
+  await expect(group).toContainText('At this time each day, ticked or not.');
+  await expect(group).not.toContainText(/isn’t ticked|if not done/);
+  const sw = page.getByRole('switch', { name: 'Read: remind me' });
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  const put = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/api/push'));
+  await sw.click();
+  expect(JSON.parse((await put).postData() ?? '{}')).toMatchObject({ habits: { rd: '20:00' } });
+  await expect(timeField(page, 'Read, reminder time', '20:00')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('switch', { name: 'Read: remind me' })).toHaveAttribute('aria-checked', 'true');
+  await ctx.close();
+});
+
 // Phase 3.2 (16 Dec): before study blocks, at the start; 10 minutes before as well only if asked. Kept on the server.
 // One row with a chip since 17 Dec (owner): it follows the plan, so the choice is when, not a clock time.
 test('each study block: at the start, then also 10 minutes before; sent and kept', async ({ browser, baseURL }) => {

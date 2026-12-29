@@ -86,7 +86,7 @@ describe('Settings › Exercise', () => {
     useDocs();
     expect(html('ExerciseSettings')).not.toContain('Tick Stretch for today too?');
     useDocs({}, (c) => {
-      c.habits.push({ k: 'hs', label: 'Stretch', sub: '', routine: 'stretch' });
+      c.habits.push({ k: 'hs', label: 'Stretch', routine: 'stretch' });
     });
     let h = html('ExerciseSettings');
     expect(h).toContain('Tick Stretch for today too?');

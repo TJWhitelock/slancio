@@ -2,14 +2,13 @@
 // lately, and which habits show on Today. Habits only (15 Dec decisions): brisk minutes are in Exercise, the weigh-in in What
 // you track beside the other body things.
 import { numbersHidden } from '../../lib/hidenumbers.ts';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { addAsksFirst } from '../../lib/habitstarts.ts';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { areaOn } from '../../lib/areas.ts';
 import { cfg } from '../../lib/docs.ts';
 import { BriskRows } from './areas.tsx';
 import * as A from '../../lib/actions.ts';
 import { TickRow } from '../../components/ui.tsx';
-import { FourthNote, HabitRows } from '../../components/HabitRows.tsx';
+import { HabitRows } from '../../components/HabitRows.tsx';
 import { habitRecent, recentText } from '../../lib/habits.ts';
 import { openSheet, ui } from '../../lib/ui.ts';
 import { HABITS_FULL } from '../../lib/changes/plan.ts';
@@ -21,8 +20,6 @@ import type { Habit } from '../../../shared/model/types.ts';
 import { NavBar } from '../../components/NavBar.tsx';
 
 export function Look(): ReactNode {
-  // The fourth-new note (owner, 28 Dec), asked before the sheet opens, so nothing typed is lost.
-  const [ask, setAsk] = useState(false);
   const c = cfg(),
     s = c.settings,
     sh = s.show,
@@ -41,9 +38,7 @@ export function Look(): ReactNode {
     const a = document.activeElement;
     if (!a || a === document.body || !a.isConnected) line.current?.focus({ preventScroll: true });
   });
-  const tg = (k: string, l: string, d: string) => (
-    <TickRow key={k} on={sh[k] !== false} onTap={() => A.toggleShow(k)} label={l} sub={d} />
-  );
+  const tg = (k: string, l: string) => <TickRow key={k} on={sh[k] !== false} onTap={() => A.toggleShow(k)} label={l} />;
   return (
     <>
       <NavBar title="Habits" />
@@ -65,15 +60,6 @@ export function Look(): ReactNode {
             ) : (
               <small>No habits yet.</small>
             )}
-            {ask ? (
-              <FourthNote
-                onAdd={() => {
-                  setAsk(false);
-                  openSheet({ k: 'habit', id: null });
-                }}
-                onLater={() => setAsk(false)}
-              />
-            ) : null}
             {!full ? (
               <div className="list group">
                 <button
@@ -81,7 +67,7 @@ export function Look(): ReactNode {
                   className="row rowb add"
                   aria-haspopup="dialog"
                   data-opener="habit-add"
-                  onClick={() => (addAsksFirst() ? setAsk(true) : openSheet({ k: 'habit', id: null }))}
+                  onClick={() => openSheet({ k: 'habit', id: null })}
                 >
                   <span className="lbl">
                     <span className="what">+ Add a habit</span>
@@ -101,7 +87,7 @@ export function Look(): ReactNode {
       {c.settings.track.habits && c.habits.length ? (
         <section className="card">
           <h2>Show on Today</h2>
-          <ul className="rows">{c.habits.map((h) => tg(h.k, h.label, h.sub))}</ul>
+          <ul className="rows">{c.habits.map((h) => tg(h.k, h.label))}</ul>
         </section>
       ) : null}
     </>

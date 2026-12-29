@@ -24,7 +24,7 @@ import { cleanDate, cleanTime } from '../../shared/model/validate.ts';
 import { after, asInput, moveStudyEvery, moveStudyWeek, skipOn } from './moves.ts';
 import { combine, type Done } from './planchange.ts';
 import { words } from './words.ts';
-import { isFrozen, lastNightOf, macrosOnDay, planOn, tickDayOf } from './dated.ts';
+import { isFrozen, lastNightOf, macrosOnDay } from './dated.ts';
 import { macroBy } from './macroby.ts';
 import { slotNameOn } from './eats.ts';
 import { refreshReminders } from './notify.ts';
@@ -558,12 +558,9 @@ export const toggleHabitToday = (k: string): void => {
   const t = today();
   if (!frozen(t)) buzzIf(day.toggleHabit(t, k));
 };
-/** A tick habit's row tapped on day `d`: that day, or for Phone on charge on today until midday, last night
- *  (habits set-up, 28 Dec). */
+/** A tick habit's row tapped on day `d`: that day. */
 export function tapHabit(k: string, d: string): void {
-  const h = planOn(d).habits.find((x) => x.k === k),
-    on = h ? tickDayOf(h, d) : d;
-  if (!frozen(on)) buzzIf(day.toggleHabit(on, k));
+  if (!frozen(d)) buzzIf(day.toggleHabit(d, k));
 }
 export const toggleHabit = (k: string): void => {
   if (!frozen()) buzzIf(day.toggleHabit(date(), k));

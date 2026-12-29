@@ -436,8 +436,8 @@ export function Notify(): ReactNode {
                   })}
                 </Group>
               ) : null}
-              {/* Habits (owner, 18 Dec): each its own "if not done by" time, off until switched on. The notification
-                  says only "Habits", and comes only while that habit is still to tick that day. */}
+              {/* Habits (owner, 18 Dec): each its own time, off until switched on. It comes at that time on the habit's
+                  days, ticked or not (Tom, 28 Dec), and says only "Habits". */}
               {allOn && track.habits && cfg().habits.length ? (
                 <Group id="ntf-habits" title="Habits">
                   {cfg().habits.map((h) => {
@@ -447,7 +447,7 @@ export function Notify(): ReactNode {
                         key={h.k}
                         id={`ntf-h-${h.k}`}
                         label={h.label}
-                        name={`${h.label}: remind me if not done`}
+                        name={`${h.label}: remind me`}
                         on={!!at}
                         busy={busy}
                         flip={() => void save(withHabit(ready, h.k, at ? null : HABIT_AT))}
@@ -456,7 +456,7 @@ export function Notify(): ReactNode {
                           <TimeField
                             lazy
                             chip
-                            label={`${h.label}, if not done by`}
+                            label={`${h.label}, reminder time`}
                             value={at}
                             onChange={(v) => void save(withHabit(ready, h.k, v))}
                           />
@@ -466,7 +466,7 @@ export function Notify(): ReactNode {
                     ];
                   })}
                   <div className="row plain ntfnote">
-                    <small>If one isn’t ticked by its time. The notification says only “Habits”.</small>
+                    <small>At this time each day, ticked or not.</small>
                   </div>
                 </Group>
               ) : null}

@@ -12,13 +12,14 @@
 // - 'q' and 'u' "YYYY-MM-DDTHH:MM": each night's quiet hours, from and until (phase 3.4, 16 Dec): an hour before the
 //   Planner's "Go to bed" until its "Wake up" the next day, or 22:00 to 07:00 without them. No Friends notifications
 //   or evening check-in then; a time the person chose (a workout, the morning, a meal) still comes.
-// - 'h' "YYYY-MM-DD|key,key": the habits still owed and unticked that day (18 Dec), by their random keys.
+// - 'h' "YYYY-MM-DD|key,key": the habits on that day's list, ticked or not (Tom, 28 Dec: a habit's reminder comes at
+//   its time, no longer "if not done by"), by their random keys.
 // Nothing else: no names, no meals, no weights.
 import { addD, dow, today } from '../../shared/model/dates.ts';
 import { areaOn, endOfDayOnly } from './areas.ts';
 import { planOn, timeline, trackingOn } from './dated.ts';
 import { readDay } from './docs.ts';
-import { habitOwed } from './habits.ts';
+import { busyCovers, habitDue, habitOwed } from './habits.ts';
 import type { Item } from './today.ts';
 import { wakeBed } from './setup.ts';
 import { MAX_HABITS } from '../../shared/limits.ts';
@@ -115,15 +116,20 @@ export function planSchedule(from: string = today()): Entry[] {
       continue;
     }
     if (items.some((x) => x.k === 'habit' && x.key === 'weigh' && !x.done)) out.push([d, 'g']);
-    // Habits still owed and unticked that day (owner, 18 Dec: "remind me if not done by"): their keys only, never names;
-    // each phone sends a habit's reminder at its own time only while it is in this list.
-    const owed = items
+    // Habits on the day's list by their own rule, ticked or not (Tom, 28 Dec: "at this time"): their keys only, never
+    // names; each phone sends a habit's reminder at its own time only on a day it is in this list. A tick doesn't take
+    // it off, nor put a habit on a day that isn't its own. None in a Busy week, where habits are optional (as before).
+    const listed = (busyCovers(d) ? [] : items)
       .filter((x): x is Extract<Item, { k: 'habit' }> => x.k === 'habit' && x.key !== 'weigh' && x.key !== 'brisk')
-      .filter((x) => open(x, d))
+      .filter((x) => {
+        // Due by its own rule on a day with nothing ticked: what was ticked that day doesn't change the list.
+        const h = planOn(d).habits.find((y) => y.k === x.key);
+        return !!h && habitDue(h, d, {});
+      })
       .map((x) => x.key)
       .filter((k) => /^[A-Za-z0-9_-]{1,40}$/.test(k))
       .slice(0, MAX_HABITS);
-    if (owed.length) out.push([`${d}|${owed.join(',')}`, 'h']);
+    if (listed.length) out.push([`${d}|${listed.join(',')}`, 'h']);
     for (const x of items) if (workout(x) && 'done' in x && !x.done && TIME.test(x.t)) out.push([`${d}T${x.t}`, 'w']);
     // The day's first 3 study blocks by time (ticking one doesn't bring a fourth in), only while study is tracked.
     if (trackingOn(d).study) {

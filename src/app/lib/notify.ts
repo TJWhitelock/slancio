@@ -27,7 +27,7 @@ export type Reminders = {
   weigh: boolean;
   /** Phase 3.2: before study blocks: 0 at the start, 10 also 10 minutes before; null off. */
   study: StudyLead | null;
-  /** Habits (owner, 18 Dec): habit key → "HH:MM", a reminder if it isn't ticked by then. */
+  /** Habits (owner, 18 Dec): habit key → "HH:MM", a reminder at that time, ticked or not (Tom, 28 Dec). */
   habits: Record<string, string>;
 };
 export type Lead = 15 | 30 | 60;

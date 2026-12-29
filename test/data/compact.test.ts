@@ -80,7 +80,7 @@ const editArb: fc.Arbitrary<Edit> = fc.oneof(
   }),
   // Habits added, removed and renamed.
   fc.tuple(fc.subarray(['steps', 'read', 'water']), fc.constantFrom('', ' daily')).map(([ks, more]) => (c: Cfg) => {
-    c.habits = ks.map((k) => ({ k, label: `Habit ${k}${more}`, sub: '' }));
+    c.habits = ks.map((k) => ({ k, label: `Habit ${k}${more}` }));
   }),
   fc.boolean().map((b) => (c: Cfg) => {
     c.settings.show = { ...c.settings.show, brisk: b };

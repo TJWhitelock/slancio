@@ -15,7 +15,7 @@ import type { Habit } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 const keys = (n: number): string[] => Array.from({ length: n }, (_, i) => `h-x${String(i).padStart(7, '0')}`);
-const many = (n: number): Habit[] => keys(n).map((k, i) => ({ k, label: `Habit ${i + 1}`, sub: '' }));
+const many = (n: number): Habit[] => keys(n).map((k, i) => ({ k, label: `Habit ${i + 1}` }));
 
 describe('no habit limit', () => {
   beforeEach(() => {
@@ -31,16 +31,16 @@ describe('no habit limit', () => {
     useDocs();
     cfg().habits = [];
     for (let i = 0; i < 30; i++)
-      expect(addHabit({ label: `Habit ${i + 1}`, sub: '', t: 'tick', goal: null })).toEqual({ ok: true });
+      expect(addHabit({ label: `Habit ${i + 1}`, t: 'tick', goal: null })).toEqual({ ok: true });
     expect(cfg().habits).toHaveLength(30);
   });
   it('at the ceiling (re-review, 28 Dec): the next is refused with one line, never kept and then lost', () => {
     useDocs();
     cfg().habits = [];
     for (let i = 0; i < MAX_HABITS; i++)
-      expect(addHabit({ label: `Habit ${i + 1}`, sub: '', t: 'tick', goal: null }).ok).toBe(true);
+      expect(addHabit({ label: `Habit ${i + 1}`, t: 'tick', goal: null }).ok).toBe(true);
     const before = JSON.stringify(cfg().habits);
-    expect(addHabit({ label: 'One more', sub: '', t: 'tick', goal: null })).toEqual({
+    expect(addHabit({ label: 'One more', t: 'tick', goal: null })).toEqual({
       ok: false,
       problem: '50 habits is the most there’s room for.',
     });

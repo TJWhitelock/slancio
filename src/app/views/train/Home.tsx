@@ -2,10 +2,9 @@
 // programme (its row opens the personal trainer), the lifts' progress (from the Progress tab), the workouts in the
 // plan, and the rules for every session. A finished workout shows its summary (Done.tsx); a workout under way opens full
 // screen (Workout.tsx). The tab shows today only (App.tsx); a workout starts, or changes to another, only on today.
-import { numbersHidden } from '../../lib/hidenumbers.ts';
 import { ActivityCard } from '../../components/ActivityCard.tsx';
 import type { ReactNode } from 'react';
-import { addD, fmtD, today, wkStart } from '../../../shared/model/dates.ts';
+import { fmtD, today } from '../../../shared/model/dates.ts';
 import { areaLabel } from '../../../shared/model/goals.ts';
 import { CLASS_ID, effortLine, RULES0 } from '../../../shared/model/defaults.ts';
 import type { GymLog } from '../../../shared/model/types.ts';
@@ -33,10 +32,8 @@ import { go, openSheet, ui } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
 import { Acc, Check, HeroActions, RowBtn } from '../../components/ui.tsx';
 import { cardioDone, cardioWeekOf, easierWeekOn } from '../../lib/exercise.ts';
-import { planOn, stepsGoal, stepsHabit, trackingOn, weekStats } from '../../lib/dated.ts';
+import { planOn, trackingOn, weekStats } from '../../lib/dated.ts';
 import { hasGymPlan } from '../../lib/areas.ts';
-import { readDay } from '../../lib/docs.ts';
-import { habitDone, habitOwed } from '../../lib/habits.ts';
 import { CardioTicks } from './Cardio.tsx';
 import { programmeValue } from './Split.tsx';
 import { Done } from './Done.tsx';
@@ -290,37 +287,17 @@ function Recent(): ReactNode {
   );
 }
 
-/** This week (the design's first group): lifts as dots, cardio sessions, classes and steps, each "n of m". Each day by
- *  its own plan (dated.ts weekStats, the dated cardio week, the day's habits). */
+/** This week (the design's first group): lifts as dots, cardio sessions and classes, each "n of m". Each day by its
+ *  own plan (dated.ts weekStats, the dated cardio week). Habits, Steps among them, are seen on Today and in Settings,
+ *  not here (Tom's review, 28 Dec, item 21). With nothing to count, no card. */
 function ThisWeek({ d }: { d: string }): ReactNode {
   const st = weekStats(d),
     s = weekPlan(d).settings,
     cw = cardioWeekOf(d),
     cardio = cw?.sessions ?? [],
     cardioDoneN = cardio.filter((x) => cardioDone(x.date, x.id)).length,
-    ws = wkStart(d),
-    soFar = Array.from({ length: 7 }, (_, i) => addD(ws, i)).filter((x) => x <= today()),
-    // The one Steps (review, 28 Dec): the Steps habit, from the ready-made start or the plan's own steps row.
-    stepsOn = stepsHabit,
-    hidden = numbersHidden(),
-    sNow = stepsOn(d),
-    goalNow = stepsGoal(sNow),
-    showSteps = trackingOn(d).habits && !!sNow && s.show[sNow.k] !== false,
-    steps = soFar.filter((x) => {
-      const h = stepsOn(x);
-      return !!h && habitDone(h, readDay(x));
-    }).length,
-    // Habits (16 Dec): days the steps habit was due (every day unless it has chosen days); a times-a-week one counts
-    // of its times. Done on a day it wasn't due still counts as done (review).
-    owedDays = soFar.filter((x) => {
-      const h = stepsOn(x);
-      return !!h && habitOwed(h, x);
-    }).length,
-    sw = stepsOn(d)?.when,
-    // How often not chosen (28 Dec): nothing is owed, so only the days done are said ("2 days").
-    open = !!sw && 'open' in sw,
-    stepsOf = sw && 'times' in sw ? sw.times : Math.max(owedDays, steps),
-    stepsUnit = sw && 'times' in sw ? 'this week' : stepsOf === 1 ? 'day' : 'days';
+    lifts = trackingOn(d).train && (hasGymPlan(weekPlan(d)) || st.lifts > 0);
+  if (!lifts && !cardio.length && !(s.pilates > 0)) return null;
   const dots = Array.from({ length: Math.min(7, st.liftTarget) }, (_, i) => i < st.lifts);
   return (
     <section className="sgroup" aria-labelledby="tw-h">
@@ -329,7 +306,7 @@ function ThisWeek({ d }: { d: string }): ReactNode {
       </h2>
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
       <ul className="rows group thisweek" role="list">
-        {trackingOn(d).train && (hasGymPlan(weekPlan(d)) || st.lifts > 0) ? (
+        {lifts ? (
           <li className="row">
             <span className="dot a-gym" aria-hidden="true" />
             <span className="lbl">
@@ -361,25 +338,6 @@ function ThisWeek({ d }: { d: string }): ReactNode {
               <span className="what">{cap(classesNoun())}</span>
             </span>
             <span className="val num">{`${st.classes} of ${st.classTarget}`}</span>
-          </li>
-        ) : null}
-        {/* A Busy week with nothing ticked owes no days (ranked list 18): no "0 of 0 days". */}
-        {/* No how often and nothing done yet: no row, rather than a zero. */}
-        {showSteps && (open ? steps > 0 : stepsOf > 0) ? (
-          <li className="row">
-            <span className="dot a-move" aria-hidden="true" />
-            <span className="lbl">
-              <span className="what">Steps</span>
-              {/* Hide numbers (ranked list 10): no target and no count. */}
-              {hidden || !goalNow ? null : <small className="num">{`${goalNow.toLocaleString('en-GB')} a day`}</small>}
-            </span>
-            {hidden ? null : (
-              <span className="val num">
-                {open
-                  ? `${steps} ${steps === 1 ? 'day' : 'days'}`
-                  : `${Math.min(steps, stepsOf)} of ${stepsOf} ${stepsUnit}`}
-              </span>
-            )}
           </li>
         ) : null}
       </ul>

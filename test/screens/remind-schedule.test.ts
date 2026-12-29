@@ -6,6 +6,7 @@ import { DAYS_AHEAD, eveningStart, inQuiet, planSchedule, quietNight } from '../
 import { needsSend } from '../../src/app/lib/notify.ts';
 import { showRemindOffer } from '../../src/app/lib/remindoffer.ts';
 import { MON, useDocs } from '../fixtures.ts';
+import { BUSY_HABITS_FROM } from '../../src/app/lib/habits.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 
 describe('the schedule', () => {
@@ -43,7 +44,7 @@ describe('the schedule', () => {
     for (const k of Object.keys(c.schedule)) c.schedule[Number(k)] = [];
     c.settings.track = { ...c.settings.track, train: false, study: false, food: 'off', weight: false, body: false };
     c.settings.show = { ...c.settings.show, brisk: false };
-    c.habits = [{ k: 'read', label: 'Read', sub: '', ...(when ? { when } : {}) }];
+    c.habits = [{ k: 'read', label: 'Read', ...(when ? { when } : {}) }];
   };
   it('a times-a-week habit not yet met, with nothing else open, leaves nothing left that day (F1)', () => {
     useDocs({}, habitsOnly({ times: 3 }));
@@ -57,18 +58,45 @@ describe('the schedule', () => {
     expect(x).toContainEqual([MON, 'x']);
     expect(x).not.toContainEqual([addD(MON, 1), 'x']);
   });
-  it('habits still owed and unticked, by key and day, never by name (18 Dec)', () => {
+  it('habits on each day’s list, ticked or not (Tom, 28 Dec: "at this time"), by key and day, never by name', () => {
     useDocs({ [MON]: { hab: { read: true } } as never }, habitsOnly());
     const h = planSchedule(MON).filter(([, k]) => k === 'h');
-    // Ticked on Monday: not owed then; owed every other day.
-    expect(h.some(([at]) => at.startsWith(`${MON}|`))).toBe(false);
+    // Ticked on Monday: still sent at its time that day, as every other day.
+    expect(h).toContainEqual([`${MON}|read`, 'h']);
     expect(h).toContainEqual([`${addD(MON, 1)}|read`, 'h']);
+    expect(h).toHaveLength(DAYS_AHEAD);
     expect(JSON.stringify(h)).not.toMatch(/Read/);
-    // A times-a-week habit not owed on a day isn't sent for it.
-    useDocs({}, habitsOnly({ days: [1] }));
+    // Chosen days: only on its days, ticked or not.
+    useDocs({ [MON]: { hab: { read: true } } as never }, habitsOnly({ days: [1] }));
     const d = planSchedule(MON).filter(([, k]) => k === 'h');
     expect(d).toContainEqual([`${MON}|read`, 'h']);
     expect(d.some(([at]) => at.startsWith(`${addD(MON, 1)}|`))).toBe(false);
+    // Ticked on a day not its own: not sent that day.
+    useDocs({ [addD(MON, 1)]: { hab: { read: true } } as never }, habitsOnly({ days: [1] }));
+    expect(planSchedule(MON).some(([at, k]) => k === 'h' && at.startsWith(`${addD(MON, 1)}|`))).toBe(false);
+    // Times a week: every day until met; the day it is met included, ticked.
+    useDocs({ [MON]: { hab: { read: true } } as never }, habitsOnly({ times: 1 }));
+    const t = planSchedule(MON).filter(([, k]) => k === 'h');
+    expect(t).toContainEqual([`${MON}|read`, 'h']);
+    expect(t.some(([at]) => at.startsWith(`${addD(MON, 1)}|`))).toBe(false);
+  });
+  it('a Busy week, where habits are optional, sends no habit reminders (review of batch B, S2)', () => {
+    const W = BUSY_HABITS_FROM;
+    useDocs({}, (c) => {
+      habitsOnly()(c);
+      c.busy = [W];
+    });
+    const h = planSchedule(W).filter(([, k]) => k === 'h');
+    expect(h.some(([at]) => at < addD(W, 7))).toBe(false);
+    // The week after, not Busy: sent again.
+    expect(h).toContainEqual([`${addD(W, 7)}|read`, 'h']);
+  });
+  it('a habit switched off Today is not sent', () => {
+    useDocs({}, (c) => {
+      habitsOnly()(c);
+      c.settings.show = { ...c.settings.show, read: false };
+    });
+    expect(planSchedule(MON).filter(([, k]) => k === 'h')).toEqual([]);
   });
   it('a day off is sent as "o", so the morning and meal reminders keep quiet that day (F5)', () => {
     useDocs({ [addD(MON, 2)]: { off: 'Holiday' } });
