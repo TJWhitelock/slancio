@@ -1,4 +1,6 @@
 // The last look (onboarding redesign, 20 Dec; Fable's review M6 and S9, mockup 18): the coming week as the plan has it,
+// read from the same timeline as Today (so cardio, walks and study are there, not only the weekly blocks), and "Your
+// Monday". Pure reads of the store.
 import { addD, dow, hm, mins, today as todayNow } from '../../shared/model/dates.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
 import { cfg } from './docs.ts';

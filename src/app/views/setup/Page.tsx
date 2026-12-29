@@ -1,4 +1,8 @@
 // One page of the set-up flow (onboarding redesign, 20 Dec; Fable's review M4, M5; mockups 2 and 3): the area's name
+// with Back, the progress (no "3 of 7" under the title, readiness R3: its label and total changed as you went), the
+// page's question as a heading that takes the focus, its answers, and Next in full colour. Tapped with something
+// missing, Next says the first thing and moves to it, and "2 left: Experience, Aim" shows above it (readiness R4: not
+// before); it never looks switched off.
 import { type ReactNode, useEffect, useRef } from 'react';
 import type { SetupArea } from '../../../shared/model/types.ts';
 import { type Gap, leftLine } from '../../lib/pages.ts';

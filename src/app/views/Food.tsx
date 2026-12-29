@@ -182,8 +182,8 @@ function EatHero({ d }: { d: string }): ReactNode {
     mfp = readDay(d).mfp,
     noP = mfp != null && mfp.p == null,
     noK = mfp != null && mfp.kcal == null,
-    // Phase L6: meals logged with protein but no calories (a recipe's size without them), so the day's calories are short by them;
-    // that is said apart from meals with no numbers at all.
+    // Phase L6: meals logged with protein but no calories (a recipe's size without them) leave the day's calories
+    // short by them; that is said apart from meals with no numbers at all.
     meals = ALL_SLOTS.map((x) => readDay(d).meals?.[x]).filter((m) => m?.done),
     unknown = ft.nokcal ? meals.filter((m) => m?.nokcal).length : 0,
     noMacros = meals.some((m) => m?.nomac || m?.out);

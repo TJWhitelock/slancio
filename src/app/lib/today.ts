@@ -1,4 +1,6 @@
 // One Today: the whole day as one timeline. Schedule blocks, meals, MyFitnessPal totals and daily habits sit at
+// their times; waking up, work and going to bed are markers. The items that can be ticked are exactly the ones the day
+// ring counts (see dayCounts), so the two always agree. Pure reads of the store.
 import type { Block, CardioLog, DaySlot, Extra } from '../../shared/model/types.ts';
 import type { Planned } from '../../shared/model/cardio.ts';
 import { readDay } from './docs.ts';

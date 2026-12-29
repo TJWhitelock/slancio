@@ -23,8 +23,8 @@ export function recipeLog(r: RecipeData, pct: number): Portion | null {
     ...(p === null ? { label: true as const } : {}),
   };
 }
-/** What Log it adds to today's totals with the day’s totals: one portion's calories, protein, carbs and fat as the recipe
- *  page shows them (null: not known, so nothing is added). */
+/** What Log it adds to today's totals with the day’s totals: one portion's calories, protein, carbs and fat as the
+ *  recipe page shows them (null: not known, so nothing is added). */
 export function totalsAdd(x: Portion): { kcal: number | null; p: number | null; c: number | null; f: number | null } {
   const g = (v: number | null | undefined): number | null => (v == null || x.label ? null : gramsShown('protein', v));
   return {

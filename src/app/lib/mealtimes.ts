@@ -1,6 +1,7 @@
-// Phase L6, flexible meal times (the owner's decision, 10 Dec 15:23): meals have no clock time. They sit in the day where
-// their rough window falls (snacks between meals); ticking a meal records the time it was ticked, which can be changed. The Planner keeps rough meal windows, never shown, only so it doesn't put things
-// on top of a meal (not the gym straight after lunch). Meal reminders live in Notification settings (notify.ts).
+// Phase L6, flexible meal times (the owner's decision, 10 Dec 15:23): meals have no clock time. They sit in the day
+// where their rough window falls (snacks between meals); ticking a meal records the time it was ticked, which can be
+// changed. The Planner keeps rough meal windows, never shown, only so it doesn't put things on top of a meal (not the
+// gym straight after lunch). Meal reminders live in Notification settings (notify.ts).
 //
 // Pure, like planchange.ts: each change takes the plan (and a way to read days) and hands back a Done. Nothing here
 // changes what a past day counts: a meal's time is only where it sits.

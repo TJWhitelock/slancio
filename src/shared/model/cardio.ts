@@ -1,4 +1,10 @@
 // Phase L4, cardio plans (owner's decision, 10 Dec 14:52): ongoing, with no end date. The person picks activities and
+// sessions a week, and can fix sessions to days (a 10k long run every Saturday, intervals on Sunday); the app suggests
+// the rest of the week. Defaults follow the research brief (notes/research/phaseL-research.md §2 and §7.2); where it
+// marks something as convention the copy calls it "a common approach", never "proven". Suggestions only ever propose:
+// the person accepts or keeps their own (cardiocards.ts turns clashes into the coach's cards). Cardio is logged by a
+// tick with an optional time or distance, not timed in the app. Pure and deterministic: the same plan, week, legs days
+// and longest recent session always give the same week, and nothing given is changed.
 import { addD, diffD, dow, wkStart } from './dates.ts';
 import { blockWeek, type Cadence, DEFAULT_CADENCE, EASIER_VOLUME, isCadence } from './cadence.ts';
 import type { CardioLog } from './types.ts';

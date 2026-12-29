@@ -2,10 +2,10 @@
 // food rework PR 3, 22 Dec), the Recipes list sized for your portion, its Filters sheet, and its states (loading,
 // nothing matches, diet and allergies leaving out most, a figure not known, offline); the Recipes switches and Meals a
 // day (Settings › Nutrition since 22 Dec); the recipe page and Log it (in place of Add to a day) in Track macros (per
-// meal, and Daily total adding to today's totals) and Tick it's done; the book icon offline after a reload; moderate recipes (food rework PR 9) listed only with Moderate protein on, the only snacks then. The clock is pinned (a Wednesday
-// at 12:30). The recipes are the made-up export
-// (test/recipes/export), loaded through the real import script (scripts/recipe-import.ts) into the local server's
-// throwaway database. Made-up people and recipes only.
+// meal, and Daily total adding to today's totals) and Tick it's done; the book icon offline after a reload; moderate
+// recipes (food rework PR 9) listed only with Moderate protein on, the only snacks then. The clock is pinned (a
+// Wednesday at 12:30). The recipes are the made-up export (test/recipes/export), loaded through the real import script
+// (scripts/recipe-import.ts) into the local server's throwaway database. Made-up people and recipes only.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

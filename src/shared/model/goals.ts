@@ -80,7 +80,7 @@ export interface Refused {
   problem: string;
 }
 /** A change that went through. Store `goals`; to undo, store `undo` back (null means there were no stored goals, so
- *  remove the field and the plan reads as before). undoGoals() does that reading. */
+ *  remove the field and the plan reads as before). */
 export interface Changed {
   ok: true;
   goals: Goals;
@@ -120,7 +120,7 @@ export const weeksOf = (g: Span): number => Math.ceil((diffD(g.end, firstMonday(
 export const weekOf = (g: Span, d: string): number => Math.floor(diffD(d, firstMonday(g)) / 7) + 1;
 /** Whole weeks, Monday to Sunday: counted in weeks ("Week 3 of 12"). Otherwise in days ("41 days to go"). */
 const wholeWeeks = (g: Span): boolean => dow(g.start) === 1 && dow(g.end) === 0;
-/** The block a week is in: each block ends on its lighter week. Up to two lighter weeks this is the app's blockIn. */
+/** The block a week is in: each block ends on its lighter week. */
 const blockNo = (week: number, lighter: readonly number[]): number => 1 + lighter.filter((l) => l < week).length;
 /** The app's exercises are tagged for blocks 1 and 3 or for block 2 (plan.ts exFor). Later blocks alternate the same
  *  way, so a long goal never runs out of exercises: 4 → 2, 5 → 3, 6 → 2, and so on. */

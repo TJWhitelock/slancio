@@ -1,4 +1,5 @@
 // Changes to one day: ticking things off, extras added for the day, skipping or moving, and the day's numbers.
+// Every function takes the day it changes ("YYYY-MM-DD") and saves it.
 import { mins, uid } from '../../../shared/model/dates.ts';
 import type { Block, Kind, Off } from '../../../shared/model/types.ts';
 import { cfg, editDay, frozenDay, readDay, saveDay } from '../docs.ts';

@@ -1,5 +1,6 @@
-// Phase L5 review r2 (L5-logic-r2.md): the ledger keeps which exam a frozen day had; the timer's own block keeps an
-// earlier tick; the same time logged twice on a ticked block counts once; the Study minimum with no plans says so. Made-up data only ("Practice Exam", "Part A", "Spanish").
+// Phase L5 review r2 (L5-logic-r2.md): the ledger keeps no exam names or ids; the timer's own block keeps an earlier
+// tick; the same time logged twice on a ticked block counts once; the Study minimum with no plans says so. Made-up data
+// only ("Practice Exam", "Part A", "Spanish").
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { setStudyMinutes, startRun, stopRun, tick, tickExtra } from '../../src/app/lib/changes/day.ts';

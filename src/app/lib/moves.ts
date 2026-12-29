@@ -60,9 +60,8 @@ export function studyChoices(cfg: Cfg, dayOf: DayOf, from: string, id: string, t
 }
 
 /**
- * Moves a study block just this week: the same stored shape as the app's moveStudy (the old day skips it, the new day
- * gets an untimed copy that remembers where it came from), from a day of the last week or the next six, to a day from
- * today to six days on.
+ * Moves a study block just this week: the old day skips it, the new day gets an untimed copy that remembers where it
+ * came from. From a day of the last week or the next six, to a day from today to six days on.
  */
 export function moveStudyWeek(
   cfg: Cfg,

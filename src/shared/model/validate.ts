@@ -136,18 +136,17 @@ export function cleanShow(v: unknown): Record<string, boolean> {
 /** The areas tracked. Missing or strange: everything on, food as meals, so plans from before this setting are
  *  unchanged. */
 export function cleanTrack(v: unknown): Track {
-  const tr = asObject(v),
-    habitsOn = tr.habits !== false;
+  const tr = asObject(v);
   return {
     train: tr.train !== false,
     study: tr.study !== false,
-    habits: habitsOn,
+    habits: tr.habits !== false,
     food: tr.food === 'mfp' || tr.food === 'off' || tr.food === 'aims' ? tr.food : 'meals',
-    // Added later: a plan from before keeps what it had (weigh-ins came with the habits).
-    weight: typeof tr.weight === 'boolean' ? tr.weight : habitsOn,
-    // Measurements are off until switched on, as a new plan stores them (beta: no plan from before they were stored).
+    // Weigh-ins, measurements and calories are off unless the plan says on: a new plan, and set-up's, stores all three
+    // (beta: no plan from before they were stored).
+    weight: tr.weight === true,
     body: tr.body === true,
-    kcal: tr.kcal !== false,
+    kcal: tr.kcal === true,
   };
 }
 /** Phase L2: the set-up areas, in the order they are shown. */
@@ -237,8 +236,8 @@ export function cleanSetup(v: unknown): Setup {
     ...(o.habits === true ? { habits: true as const } : {}),
   };
 }
-/** One weekday's blocks, up to 60, for a plan saved with version `v`. Version 4: waking up and going to bed are time
- *  markers, not ticks. Older plans are changed once; after that a person's own choice for those blocks is kept. */
+/** One weekday's blocks, up to 60, each cleaned: its id, times, label, kind, short text and minutes, and for a study
+ *  block its study plan and whether set-up made it. */
 export function cleanBlocks(v: unknown): Block[] {
   return asList(v, 60).map((x) => {
     const b = asObject(x);

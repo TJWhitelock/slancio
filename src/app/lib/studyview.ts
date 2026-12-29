@@ -1,4 +1,8 @@
 // Phase L5 (screens): the words and figures the Study tab, Plans and exams and the Log time sheet show for the study
+// plans. Reads only; every figure comes from studyplans.ts, so the screens and the logic can never disagree.
+// Each plan's progress is shown in the unit its person chose (owner, 9 Dec 22:32): a DAILY plan against today's minutes
+// ("0 of 30 min today"), a WEEKLY plan against the week's ("55 min of 5 h this week"). What is left is only ever
+// counted against that target, never against a block (owner, 10 Dec 15:18).
 import { addD, dayName, diffD, DN, dow, earlier, fmtS, today as todayNow } from '../../shared/model/dates.ts';
 import {
   examLabel,
