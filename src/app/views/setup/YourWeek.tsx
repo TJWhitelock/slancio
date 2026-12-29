@@ -42,7 +42,7 @@ export function ExPlan({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
             aria-pressed={r.on}
             aria-labelledby={`xp-${r.k}`}
             aria-describedby={`xp-${r.k}d`}
-            onClick={() => set(r.k === 'gym' ? { ...d, gym: !r.on } : { ...d, cardio: r.on ? 'no' : 'yes' })}
+            onClick={() => set(F.pickPlan(d, r.k))}
           >
             <span className="lbl">
               <span className="what" id={`xp-${r.k}`}>

@@ -477,8 +477,19 @@ export function wantEvent(on: boolean): void {
 export function openEventWish(): boolean {
   if (!eventWanted()) return false;
   lsDel(SETUP_EVENT);
+  // Only while it still holds (review of batch D): Exercise on, with cardio to train for (a suggested week, or a goal).
+  const c = exerciseOf(cfg()).plan?.cardio;
+  if (!areaOn('exercise') || !c || (c.own && !c.goal)) return false;
   trainForEvent();
   return true;
+}
+/** "What do you want to plan?": Weight training or Cardio ticked or unticked; unticking Cardio drops a "Training for
+ *  an event?" wish with it (review of batch D). */
+export function pickPlan(d: ExDraft, k: 'gym' | 'cardio'): ExDraft {
+  if (k === 'gym') return { ...d, gym: d.gym !== true };
+  const on = d.cardio === 'yes';
+  if (on) wantEvent(false);
+  return { ...d, cardio: on ? 'no' : 'yes' };
 }
 export function _resetFlowForTest(): void {
   bothNow = false;
@@ -2867,6 +2878,8 @@ export const canDrop = (): boolean => flowAreas().length > 1;
 /** "Don't plan {area}": the area is switched off (as in Settings, where it can come back) and the flow moves on. */
 export function dropArea(area: SetupArea): void {
   if (!canDrop()) return;
+  // "Don't plan Exercise" drops a "Training for an event?" wish too (review of batch D).
+  if (area === 'exercise') lsDel(SETUP_EVENT);
   A.setArea(area, false);
   dropStored(area);
   delete pageAt[area];

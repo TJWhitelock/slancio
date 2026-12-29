@@ -116,6 +116,7 @@ describe('“Training for an event? Set it up after this.” on the Cardio page 
   });
   it('Your first week opens the goal sheet over itself once, without finishing set-up; Start clears the wish', () => {
     firstRun();
+    expect(F.saveArea('exercise', both())).toBeNull();
     F.wantEvent(true);
     const was = F.flowView();
     expect(F.openEventWish()).toBe(true);
@@ -125,6 +126,35 @@ describe('“Training for an event? Set it up after this.” on the Cardio page 
     expect(F.openEventWish()).toBe(false);
     F.wantEvent(true);
     F.finishFlow();
+    expect(F.eventWanted()).toBe(false);
+  });
+  // Review of batch D, should-fix 3: a wish no longer valid never opens the sheet, and is cleared.
+  it('the wish goes when Cardio is unticked on “What do you want to plan?”', () => {
+    firstRun();
+    F.wantEvent(true);
+    const off = F.pickPlan(both(), 'cardio');
+    expect(off.cardio).toBe('no');
+    expect(F.eventWanted()).toBe(false);
+    F.wantEvent(true);
+    expect(F.pickPlan(off, 'cardio').cardio).toBe('yes');
+    expect(F.eventWanted()).toBe(true);
+    expect(F.pickPlan(off, 'gym').gym).toBe(false);
+  });
+  it('the wish goes when Exercise is dropped (“Don’t plan Exercise”)', () => {
+    firstRun((c) => {
+      if (c.settings.setup) c.settings.setup.todo = ['exercise', 'study'];
+      c.settings.track.study = true;
+    });
+    F.wantEvent(true);
+    F.dropArea('exercise');
+    expect(F.eventWanted()).toBe(false);
+  });
+  it('saved without cardio to train for (weights only, or set sessions only): the sheet doesn’t open, and the wish goes', () => {
+    firstRun();
+    expect(F.saveArea('exercise', both({ cardio: 'no', cardioActs: [] }))).toBeNull();
+    F.wantEvent(true);
+    expect(F.openEventWish()).toBe(false);
+    expect(ui.sheet).toBeFalsy();
     expect(F.eventWanted()).toBe(false);
   });
   it('Your first week calls it when it opens; the end link stays as a backup', () => {
