@@ -136,7 +136,7 @@ describe('the starts', () => {
   it('researched ones only, in one list, each with what it asks for, none with a number in its name', () => {
     expect(STARTS.map((s) => [START[s].l, START[s].note])).toEqual([
       ['Steps', 'A goal a day'],
-      ['Water', '6 to 8 glasses of any drink a day'],
+      ['Water', '6 to 8 glasses of fluid a day'],
       ['Stretch', '2, 5 or 10 minutes'],
       ['Meditate', '2, 5 or 10 minutes'],
       ['Read', '5, 10 or 20 minutes'],
@@ -153,7 +153,7 @@ describe('the starts', () => {
     expect(START.steps.help).toBe('Your usual day plus 500 to 1,000 is a good start.');
     expect(START.water).toMatchObject({ kind: 'water', daily: true });
     expect(START.water.help).toBeUndefined();
-    expect(WATER_LINE).toBe('6 to 8 glasses of any drink a day (recommended)');
+    expect(WATER_LINE).toBe('6 to 8 glasses of fluid a day (recommended)');
     expect(WATER_MORE).toBe('Tea and coffee count too.');
     // Daily, so no "How often": the five on "Which habits?"; Yoga keeps it.
     expect(STARTS.every((x) => START[x].daily)).toBe(true);
