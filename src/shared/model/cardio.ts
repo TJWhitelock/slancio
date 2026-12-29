@@ -195,6 +195,10 @@ export interface CardioPlan {
   /** C11 (Fable's D8): each activity's usual session, by time or by distance ("A run, usually 5 km"), in place of one
    *  session length for all. An activity without one uses `easyMins`. */
   usual?: Usual;
+  /** Batch G (Tom's review item 7): with two or more of run, ride, swim and row picked, each one's sessions a week
+   *  (set sessions apart), so the week holds that many of each. `perWeek` is then these added up with the set
+   *  sessions. Absent: one count for all, the activities taking the easy sessions in turn. A suggested week only. */
+  per?: Per;
   /** C15 (Fable's M14): new to running and lifting, the day running starts (two weeks after lifting, when asked):
    *  runs before it are left out of the week. */
   runStart?: string;
@@ -216,6 +220,47 @@ export interface HardSteps {
   noAfter?: true;
 }
 export type Usual = Partial<Record<Sport, { mins?: number; km?: number }>>;
+/** Batch G: sessions a week for each activity. */
+export type Per = Partial<Record<Sport, number>>;
+/** The order activities are named in, and the tie-break for the longer session (the chips' order). */
+export const SPORT_ORDER: readonly Sport[] = ['run', 'cycle', 'swim', 'row'];
+/** Each activity's sessions a week as kept (batch G): only activities picked, each 1 to 7, two or more of them and 7 at
+ *  most in all; else none (one count for all). */
+export function cleanPer(raw: unknown, acts: readonly Activity[]): Per | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>,
+    out: Per = {};
+  for (const a of SPORT_ORDER) {
+    if (!acts.includes(a)) continue;
+    const v = r[a];
+    if (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 7) out[a] = v;
+  }
+  const n = Object.values(out).reduce((t, v) => t + v, 0);
+  return Object.keys(out).length >= 2 && n <= 7 ? out : undefined;
+}
+/** The sessions a week the counts add up to. */
+export const perTotal = (per: Per): number => Object.values(per).reduce((t, v) => t + (v ?? 0), 0);
+/**
+ * Which activity takes the week's longer session (batch G). The running reference's rule first (race plans 6a,
+ * contradiction 16): with Run picked, the long session is a run. Otherwise the activity with the most sessions a week,
+ * and of two with as many, the first in the chips' order (Cycle, Swim, Row). Without counts, the first picked (as
+ * before). Null with none of the four picked.
+ */
+export function longActOf(p: Pick<CardioPlan, 'acts' | 'per'>): Sport | null {
+  const sports = p.acts.filter(isSport);
+  if (!sports.length) return null;
+  if (sports.includes('run')) return 'run';
+  const per = p.per;
+  if (!per) return sports[0] ?? null;
+  return mostOf(per, sports);
+}
+/** The activity with the most left, ties in the chips' order; null when none has any. */
+function mostOf(left: Per, among: readonly Sport[]): Sport | null {
+  let best: Sport | null = null;
+  for (const a of SPORT_ORDER)
+    if (among.includes(a) && (left[a] ?? 0) > 0 && (best == null || (left[a] ?? 0) > (left[best] ?? 0))) best = a;
+  return best;
+}
 /** C11 (R3): the week's totals, one entry per activity in the order met, never added across activities: its
  *  distance, and minutes from the sessions with a time and no distance. */
 export function totalsBy(
@@ -601,8 +646,14 @@ function suggestWeek(input: WeekInput): CardioWeek {
     easier = bw.easier,
     legs = new Set((input.legs ?? []).map((l) => l.day)),
     cap = capOf(input.longest),
+    // Batch G: each activity's own count (set sessions on top), when there are counts.
+    per = cleanPer(plan.per, plan.acts),
     // C10: never more sessions than days that can take one (R14: never two in a day).
-    n = Math.min(7, Math.max(1, Math.round(plan.perWeek)), daysOn(plan).length),
+    n = Math.min(
+      7,
+      Math.max(1, Math.round(per ? perTotal(per) + plan.fixed.slice(0, MAX_FIXED).length : plan.perWeek)),
+      daysOn(plan).length,
+    ),
     closed = new Set(input.closed ?? []),
     // C10: days turned off take no suggestion (fixed sessions keep theirs).
     off = new Set([0, 1, 2, 3, 4, 5, 6].filter((d) => !daysOn(plan).includes(d))),
@@ -615,6 +666,8 @@ function suggestWeek(input: WeekInput): CardioWeek {
   const week: CardioSession[] = [...locked, ...fixed.map((s) => ({ ...s }))];
   const rules = (): CardioSession[] => ruleList(week, xs),
     open = (d: number): boolean => !closed.has(d) && !off.has(d) && !rules().some((x) => x.day === d);
+  // Batch G: what each activity still has to place, with counts.
+  const left: Per | null = per ? { ...per } : null;
   const act = primary(plan),
     // C9 (R11, EX): on the run/walk start every suggested run is a run/walk session, with no long run and no hard
     // session; a new runner has no hard session for the first six weeks. Only for a week with runs.
@@ -640,9 +693,20 @@ function suggestWeek(input: WeekInput): CardioWeek {
     while (slots.length < free) slots.push('easy');
     // Race plans 6a, E1 (contradiction 16): with running picked, the long session is a run, and with a long run the
     // hard session goes to the first other activity picked, in a fixed order: ride, row, swim.
-    const longAct: Sport = runs ? 'run' : act,
-      other = runs && slots.includes('long') ? HARD_ORDER.find((a) => plan.acts.includes(a)) : undefined,
-      hardAct: Sport = other ?? act;
+    // Batch G: with counts the long session goes by longActOf (a run with Run picked, else the activity with the most
+    // sessions), and the hard one to the first of ride, row and swim with a session left, else the activity with the
+    // most left.
+    const longAct: Sport = runs ? 'run' : left ? (longActOf({ acts: plan.acts, per: left }) ?? act) : act,
+      other =
+        runs && slots.includes('long')
+          ? HARD_ORDER.find((a) => plan.acts.includes(a) && (!left || (left[a] ?? 0) > 0))
+          : undefined,
+      hardAct = (): Sport =>
+        left
+          ? ((runs && slots.includes('long') ? HARD_ORDER.find((a) => (left[a] ?? 0) > 0) : undefined) ??
+            mostOf(left, SPORT_ORDER) ??
+            act)
+          : (other ?? act);
     // E2 (R10): a new runner never has a suggested run next to a run; some running, never three run days in a row.
     const level = runs ? plan.runLevel : undefined,
       runOn = (d: number): boolean => rules().some((x) => x.day === d && x.act === 'run'),
@@ -663,10 +727,35 @@ function suggestWeek(input: WeekInput): CardioWeek {
         slot === 'long'
           ? { id: '', day: 0, act: longAct, type: 'long' }
           : slot === 'easy'
-            ? { id: '', day: 0, act: easyAct(plan, act, easyNo), type: 'easy' }
-            : { id: '', day: 0, act: hardAct, type: slot === 'hard1' ? 'intervals' : 'tempo' };
+            ? {
+                id: '',
+                day: 0,
+                act: left ? (mostOf(left, SPORT_ORDER) ?? act) : easyAct(plan, act, easyNo),
+                type: 'easy',
+              }
+            : { id: '', day: 0, act: hardAct(), type: slot === 'hard1' ? 'intervals' : 'tempo' };
       let day: number | undefined;
       const easyDay = (): number | undefined => {
+        // Batch G: with counts, the activity keeps its count; where it can't go (a run next to a run, R10), another
+        // with a session left goes there instead, most left first, and the run waits for a day that takes it.
+        if (left) {
+          const me = s.act as Sport,
+            cands = [
+              me,
+              ...SPORT_ORDER.filter((a) => a !== me && (left[a] ?? 0) > 0).sort(
+                (a, b) => (left[b] ?? 0) - (left[a] ?? 0),
+              ),
+            ];
+          for (const a of cands) {
+            const d = PREFER.easy.find((x) => open(x) && runFits({ act: a }, x));
+            if (d != null) {
+              s.act = a;
+              return d;
+            }
+          }
+          if (cands.includes('run')) s.act = 'run';
+          return undefined;
+        }
         const d = PREFER.easy.find((x) => open(x) && runFits(s, x));
         if (d != null || s.act !== 'run') return d;
         // E2: a run that can't fit goes to another activity picked, if there is one.
@@ -687,10 +776,10 @@ function suggestWeek(input: WeekInput): CardioWeek {
             ? [plan.longDay, ...PREFER.long.filter((x) => x !== plan.longDay)]
             : PREFER[slot];
         day = order.find(ok(false)) ?? order.find(ok(true));
-        // Nowhere for it without breaking a rule: an easy session instead.
+        // Nowhere for it without breaking a rule: an easy session instead (batch G: of the same activity, with counts).
         if (day == null) {
           s.type = 'easy';
-          s.act = easyAct(plan, act, easyNo);
+          if (!left) s.act = easyAct(plan, act, easyNo);
           day = easyDay();
         }
       }
@@ -719,16 +808,18 @@ function suggestWeek(input: WeekInput): CardioWeek {
       // Too long for the cap even at its shortest: an easy session on the same day.
       if (isHard(s) && shortest(s) > cap.mins) {
         s.type = 'easy';
-        s.act = easyAct(plan, act, easyNo);
+        if (!left) s.act = easyAct(plan, act, easyNo);
         delete s.fmt;
       }
       if (isHard(s) && other && s.act === other) hardTo = other;
+      else if (left && isHard(s) && runs && slots.includes('long') && s.act !== 'run' && isSport(s.act)) hardTo = s.act;
       if (s.type === 'easy') easyNo++;
       if (onLadder && s.act === 'run') {
         s.type = 'easy';
         s.rw = true;
       }
       week.push(s);
+      if (left && isSport(s.act)) left[s.act] = Math.max(0, (left[s.act] ?? 0) - 1);
       free--;
     }
     // With five or more sessions, the first suggested easy one after the long session is a recovery session (research
@@ -1656,6 +1747,12 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
   }
   const usual = cleanUsual(r.usual);
   if (usual) out.usual = usual;
+  // Batch G: each activity's count, in a suggested week only; the total is then theirs with the set sessions.
+  const per = out.own ? undefined : cleanPer(r.per, out.acts);
+  if (per) {
+    out.per = per;
+    out.perWeek = Math.min(7, perTotal(per) + fixed.length);
+  }
   if (Array.isArray(r.days)) {
     const days = [
       ...new Set(r.days.filter((d): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6)),
