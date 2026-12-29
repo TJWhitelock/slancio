@@ -9,6 +9,8 @@ import { RUN_ANSWERS } from '../../src/shared/model/runwalk.ts';
 import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import { useDocs } from '../fixtures.ts';
+import { addD } from '../../src/shared/model/dates.ts';
+import type { Day } from '../../src/shared/model/types.ts';
 import { SETUP_EVENT } from '../../src/app/lib/storage.ts';
 import { both, firstRun, freshEach, src, store } from './helpers.ts';
 
@@ -28,13 +30,13 @@ describe('the Cardio page (item 9)', () => {
   it('sessions, length and the longer one each say what they change', () => {
     expect(F.CARDIO_PER_LINE).toBe('Set sessions (matches, classes) aren’t counted here.');
     expect(F.cardioMinsLine(both({ cardioRun: null }))).toBe(
-      'Your usual easy runs and rides. Run/walk sessions keep their own length.',
+      'Your usual easy runs. Run/walk and hard sessions keep their own length.',
     );
-    expect(F.cardioMinsLine(both())).toBe('Your usual easy runs and rides.');
     expect(F.cardioMinsLine(both({ cardioRun: '5' }))).toBe(
       'Your usual rides. Run/walk sessions keep their own length.',
     );
-    expect(F.cardioMinsLine(both({ cardioActs: ['swim', 'row'] }))).toBe('Your usual swims and rows.');
+    // A new runner has no hard session (weekPlan): nothing said about one.
+    expect(F.cardioMinsLine(both({ cardioRunFor: 'lt3' }))).toBe('Your usual easy runs.');
     // The longer one: a run when Run is picked (the plan makes it one), its length as the plan has it.
     expect(F.longLine(both())).toBe('One long run a week, about 45 min.');
     expect(F.longLine(both({ cardioMins: 45 }))).toBe('One long run a week, about 65 min.');
@@ -42,7 +44,51 @@ describe('the Cardio page (item 9)', () => {
     expect(F.longLine(both({ cardioMins: null }))).toBe(
       'One long run a week, 1.5 times the usual and at least 45 min.',
     );
-    expect(F.longLine(both({ cardioLong: 'none' }))).toBe('No longer session: each one is the usual length.');
+  });
+  // Review of batch D, must-fix 2 and should-fixes 1 and 2: each line true of the week as it will be planned.
+  it('None: no longer session, and nothing claimed about the other sessions’ length (a hard one keeps its own)', () => {
+    expect(F.longLine(both({ cardioActs: ['run'], cardioLong: 'none' }))).toBe('No longer session.');
+    expect(F.cardioMinsLine(both({ cardioActs: ['run'], cardioLong: 'none' }))).toBe(
+      'Your usual easy runs. Hard sessions keep their own length.',
+    );
+  });
+  it('the length names only the activities with an easy session that week (a ride that is the intervals isn’t one)', () => {
+    // A month of 70-minute runs and rides, so the hard session fits the longest logged.
+    const days: Record<string, Day> = {};
+    for (let i = 3; i < 25; i += 3)
+      days[addD('2026-12-28', -i)] = { cardio: [{ id: `x${i}`, act: i % 2 ? 'run' : 'cycle', mins: 70 }] } as Day;
+    firstRun();
+    useDocs(days, (c) => {
+      c.settings.setup = {
+        todo: ['exercise'],
+        planner: true,
+        nudge: true,
+        flow: true,
+        planBy: 'times',
+        planChosen: 'times',
+      };
+    });
+    for (const o of [{ cardioPer: 3 }, { cardioPer: 3, gym: false }, { gym: false }] as Partial<F.ExDraft>[]) {
+      const lines = F.previewWeek(both(o)).days.flatMap((d) => d.items.filter((x) => x.cls === 'c').map((x) => x.line)),
+        said = F.cardioMinsLine(both(o));
+      expect(said.includes('rides'), `${JSON.stringify(o)}: ${said} / ${lines}`).toBe(
+        lines.some((l) => /^Easy ride/.test(l)),
+      );
+      expect(said.includes('easy runs'), JSON.stringify(o)).toBe(lines.some((l) => /^Easy run/.test(l)));
+    }
+    // The case the review found: the only ride is the intervals.
+    expect(F.cardioMinsLine(both({ cardioPer: 3, gym: false }))).toBe(
+      'Your usual easy runs. Hard sessions keep their own length.',
+    );
+  });
+  it('a Long set session is the week’s long one: no long run is promised beside it', () => {
+    const d = both({ cardioSet: 'yes', cardioList: [{ id: 'c1', day: 6, act: 'cycle', type: 'long' }] });
+    expect(F.longLine(d)).toBe('Your Long set session is the week’s long one.');
+    expect(
+      F.previewWeek(d)
+        .days.flatMap((x) => x.items.map((i) => i.line))
+        .join(),
+    ).not.toMatch(/^Long run|,Long run/);
   });
   it('the gap names the run question shortly: “1 left: How long you can run”', () => {
     const g = F.exGaps('ex-cardio', both({ cardioRun: null }));

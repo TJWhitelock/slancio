@@ -74,6 +74,7 @@ import {
   cleanSession,
   cleanUsual,
   defaultCardio,
+  hardBudget,
   isHard,
   isSport,
   type LegsDay,
@@ -1484,23 +1485,42 @@ export { runMeta } from './cardiowords.ts';
 /** The line under "Cardio sessions a week" (batch D). */
 export const CARDIO_PER_LINE = 'Set sessions (matches, classes) aren’t counted here.';
 const USUAL_NOUN: Record<Sport, string> = { run: 'easy runs', cycle: 'rides', swim: 'swims', row: 'rows' };
-/** The line under "Each one lasts about" (batch D): which sessions take the length; a run/walk start keeps its own. */
+/** The cardio this week as the answers make it (the preview's week): the sessions Slancio plans, set sessions apart. */
+const plannedOfDraft = (d: ExDraft): Planned[] =>
+  (weekOfDraft(d, todayNow()).w?.sessions ?? []).filter((s) => !s.fixed && s.act !== 'walk');
+/** The line under "Each one lasts about" (batch D; its review): which sessions take the length, from the week as it
+ *  will be planned (its easy sessions, by activity), and which keep their own (run/walk and hard sessions). */
 export function cardioMinsLine(d: ExDraft): string {
-  const sp = sportsOf(d),
-    rw = sp.includes('run') && (!d.cardioRun || onLadder(d)),
-    nouns = sp.filter((a) => a !== 'run' || !onLadder(d)).map((a) => USUAL_NOUN[a]),
-    list = nouns.length > 1 ? `${nouns.slice(0, -1).join(', ')} and ${nouns.at(-1)}` : (nouns[0] ?? '');
-  return [list ? `Your usual ${list}.` : '', rw ? 'Run/walk sessions keep their own length.' : '']
+  const mine = plannedOfDraft(d),
+    easy = sportsOf(d).filter((a) => mine.some((s) => s.act === a && s.type === 'easy' && !s.rw)),
+    nouns = easy.map((a) => USUAL_NOUN[a]),
+    list = nouns.length > 1 ? `${nouns.slice(0, -1).join(', ')} and ${nouns.at(-1)}` : (nouns[0] ?? ''),
+    // Run picked and not answered yet: its sessions may be run/walk ones.
+    rw = mine.some((s) => s.rw) || (sportsOf(d).includes('run') && !d.cardioRun),
+    // A hard session this week, or one the plan can have in a later week (a hard one's first week can wait on the
+    // longest logged): not on the run/walk start nor for a new runner (no hard session then), as weekPlan has it.
+    p = fillCardio(fillExercise(d)),
+    runs = p.acts.includes('run'),
+    hardLater = hardBudget(p.perWeek) > 0 && !(runs && (!!p.rw || p.runLevel === 'new')),
+    own = [rw ? 'run/walk' : '', hardLater || mine.some((s) => isHard(s)) ? 'hard' : ''].filter(Boolean).join(' and ');
+  return [
+    list ? `Your usual ${list}.` : '',
+    own ? `${own.charAt(0).toUpperCase()}${own.slice(1)} sessions keep their own length.` : '',
+  ]
     .filter(Boolean)
     .join(' ');
 }
-/** The line under "A longer one on" (batch D): the longer session, by its activity (a run when Run is picked, as the
- *  plan makes it), and its length as the plan will have it; None: there is none. */
+/** The line under "A longer one on" (batch D; its review): the week's long session as it will be planned, by its
+ *  activity and length; a Long set session is the week's long one (none is planned beside it); None: there is none. */
 export function longLine(d: ExDraft): string {
-  if (d.cardioLong === 'none') return 'No longer session: each one is the usual length.';
+  if (d.cardioLong === 'none') return 'No longer session.';
+  const f = fillExercise(d),
+    setLong = quickSets(f) && (f.cardioList ?? []).some((x) => !x.any && x.act !== 'class' && x.type === 'long');
+  if (setLong) return 'Your Long set session is the week’s long one.';
   const sp = sportsOf(d),
-    noun = LONG_NOUN[sp.includes('run') ? 'run' : (sp[0] ?? 'run')],
-    mins = fillCardio(fillExercise(d)).longMins;
+    long = plannedOfDraft(d).find((s) => s.type === 'long'),
+    noun = LONG_NOUN[long && isSport(long.act) ? long.act : sp.includes('run') ? 'run' : (sp[0] ?? 'run')],
+    mins = long?.mins ?? fillCardio(f).longMins;
   return d.cardioMins
     ? `One long ${noun} a week, about ${mins} min.`
     : `One long ${noun} a week, 1.5 times the usual and at least 45 min.`;
@@ -1513,7 +1533,7 @@ export const cardioTimeOn = (d: ExDraft, page: 'ex-lift-week' | 'ex-cardio'): bo
 /** The line under "Cardio start time" (batch D): what it changes, and with none set the automatic rule, said. */
 export const cardioTimeLine = (d: ExDraft): string =>
   d.cardioTime
-    ? 'Planned cardio goes in your week at this time. Set sessions keep their own.'
+    ? 'Planned cardio goes in your week at this time. A session with its own time keeps it.'
     : 'Not set: after work, or 09:00 on a day without work.';
 /** Set sessions on Your week (owner, 25 Dec: listed on the same page, no page after it): answered Yes. With No the
  *  sessions added before are kept, but not used. */

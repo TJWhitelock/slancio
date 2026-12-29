@@ -153,7 +153,7 @@ test('Your training week: How long and Start time, a line under each answer, and
   await pickTime(page, 'Cardio start time', '07:30');
   await expect(cardio).toContainText('07:30');
   await expect(cardio).toHaveAccessibleDescription(
-    'Planned cardio goes in your week at this time. Set sessions keep their own.',
+    'Planned cardio goes in your week at this time. A session with its own time keeps it.',
   );
   await shoot(page, 'training-week-cardio-time');
   // Optional: cleared again, the automatic rule is back.
@@ -189,7 +189,8 @@ test('the Cardio page: what each answer changes, “1 left: How long you can run
     await expect(runq.getByRole('button', { name: a, exact: true })).toHaveAccessibleDescription(line as string);
   await expect(runq.getByRole('button', { pressed: true })).toHaveCount(0);
   await expect(hint(page, 'Set sessions (matches, classes) aren’t counted here.')).toBeVisible();
-  await expect(hint(page, 'Your usual easy runs and rides. Run/walk sessions keep their own length.')).toBeVisible();
+  // From the week as it will be planned (review of batch D): run/walk and hard sessions keep their own length.
+  await expect(hint(page, /^Your usual [a-z ]+\. Run\/walk and hard sessions keep their own length\.$/)).toBeVisible();
   // The shorter gap: "1 left: How long you can run", not the whole question.
   await pickChip(page.getByRole('group', { name: 'Each one lasts about', exact: true }), '30 min');
   await pickChip(page.getByRole('group', { name: 'A longer one on', exact: true }), 'Sun');
@@ -200,7 +201,7 @@ test('the Cardio page: what each answer changes, “1 left: How long you can run
     .getByRole('group', { name: 'Running regularly for', exact: true })
     .getByRole('button', { name: '3–12 months' })
     .click();
-  await expect(hint(page, /^Your usual easy runs and rides\.$/)).toBeVisible();
+  await expect(hint(page, /^Your usual [a-z ]+\. Hard sessions keep their own length\.$/)).toBeVisible();
   await expect(hint(page, 'One long run a week, about 45 min.')).toBeVisible();
   // Training for an event?: a row with its line; a tap ticks the wish, nothing more.
   const ev = page.getByRole('button', { name: 'Training for an event?' });
