@@ -1,7 +1,9 @@
 // The Worker's own check that the database was wiped for #166 (27 Dec), which removed all code for older data. The
 // Worker makes its tables with CREATE TABLE IF NOT EXISTS, which leaves an existing table as it was, so on a database
 // that was not wiped an old table would stay, and with it data people were told had gone (security A-7, 28 Dec).
-// This refuses to serve on such a table (index.ts; not Delete all my data, which only erases). A table not made yet is fine: the Worker makes it in today's form.
+// This refuses to serve on such a table (index.ts; not Delete all my data, which only erases). Since batch J (Tom, 28
+// Dec) a shares table that still has the protein share's column counts too: its NOT NULL would refuse every save of What
+// I share. One statement drops it (docs/data-model.md, "After a wipe"). A table not made yet is fine: the Worker makes it in today's form.
 // Cost: one query, once per Worker instance. The answer is kept once it passes; a failing one is asked again on the
 // next request, so a database wiped while the instance runs is served without a restart. A check that can't be made
 // (a D1 error) serves as usual, is logged by its error type only and is asked again: only a confirmed old table is
@@ -31,7 +33,8 @@ const readSchema = (db: Db) =>
   db
     .prepare(
       `SELECT
-        (SELECT COUNT(*) FROM pragma_table_info('profiles') WHERE name IN ('until', 'findable')) AS old,
+        (SELECT COUNT(*) FROM pragma_table_info('profiles') WHERE name IN ('until', 'findable'))
+          + (SELECT COUNT(*) FROM pragma_table_info('shares') WHERE name = 'protein') AS old,
         (SELECT COUNT(*) FROM pragma_table_info('remind_stamp')) AS stamp,
         (SELECT COUNT(*) FROM pragma_table_info('remind_stamp') WHERE name = 'endonly') AS endonly`,
     )

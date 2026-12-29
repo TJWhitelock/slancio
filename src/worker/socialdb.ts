@@ -56,7 +56,6 @@ const TABLES = [
     tops     INTEGER NOT NULL,
     target   INTEGER NOT NULL,
     names    INTEGER NOT NULL,
-    protein  INTEGER NOT NULL,
     updated  INTEGER NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS cards (

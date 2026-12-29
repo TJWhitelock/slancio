@@ -72,7 +72,7 @@ async function follows(a: Who, b: Who, bHandle: string, aHandle: string): Promis
   expect((await act(a, 'request', bHandle)).status).toBe(200);
   expect((await act(b, 'approve', aHandle)).status).toBe(200);
 }
-const ALL: Share = { workouts: true, tops: true, target: true, names: true, protein: true };
+const ALL: Share = { workouts: true, tops: true, target: true, names: true };
 const share = (who: Who, s: unknown, headers?: Record<string, string>) =>
   api(who, '/api/social/share', { method: 'PUT', body: s, ...(headers ? { headers } : {}) });
 const putCard = (who: Who, c: unknown, headers?: Record<string, string>) =>
@@ -84,7 +84,6 @@ const full = (week = weekNow()): Card => ({
   tops: [{ name: 'Squat', w: 80, r: 5 }],
   target: true,
   names: { hit: ['Practice Exam'], done: [{ plan: 'Practice Exam', exam: 'Part A', d: week }] },
-  protein: { days: 4 },
 });
 /** What `viewer` is shown of the person with `handle` on their profile: the card, null for nothing, or the status. */
 async function seen(viewer: Who, handle: string): Promise<Card | null | number> {
@@ -131,15 +130,17 @@ async function del(who: Who): Promise<void> {
 const rowsOf = (t: 'shares' | 'cards', user: string) => sqlite.prepare(`SELECT * FROM ${t} WHERE user = ?`).all(user);
 
 describe('What I share', () => {
-  it('is nothing until saved, then exactly the five switches as saved', async () => {
+  it('is nothing until saved, then exactly the four switches as saved', async () => {
     await four();
     expect(j(await api(ALEX, '/api/social/share'))).toEqual({ share: null });
     const r = await share(ALEX, WT);
     expect(r.status).toBe(200);
     expect(j(r)).toEqual({ share: WT });
     expect(j(await api(ALEX, '/api/social/share'))).toEqual({ share: WT });
-    expect((await share(ALEX, { ...WT, protein: true })).status).toBe(200);
-    expect(j(await api(ALEX, '/api/social/share')).share.protein).toBe(true);
+    // Tom, 28 Dec: food is never shared. A protein switch is refused, like any other unknown key.
+    expect((await share(ALEX, { ...WT, protein: true })).status).toBe(400);
+    expect(j(await api(ALEX, '/api/social/share')).share).toEqual(WT);
+    expect(Object.keys(rowsOf('shares', ALEX)[0] as object)).not.toContain('protein');
   });
   it('refuses anything else: another key, a missing one, a string, too large, not JSON, another site or account', async () => {
     await four();
@@ -328,7 +329,7 @@ describe('who may see a card', () => {
 describe('the switches, read at once', () => {
   it('switching an area off hides it at once, from every read; on again, a new card brings it back', async () => {
     await samShares();
-    for (const k of ['workouts', 'tops', 'target', 'names', 'protein'] as const) {
+    for (const k of ['workouts', 'tops', 'target', 'names'] as const) {
       expect((await share(SAM, { ...ALL, [k]: false })).status).toBe(200);
       const p = (await seen(ALEX, 'sam_p')) as Card,
         l = ((await cards(ALEX)) as Record<string, Card>).sam_p as Card;

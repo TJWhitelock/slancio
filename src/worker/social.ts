@@ -13,7 +13,7 @@
 //   GET  /api/social/p/:handle    one person's name and handle, and where you stand with them; once you follow them
 //                                  (approved), their card for this week (null: nothing shared this week)
 //   GET  /api/social/share        { share }  what you share (null until you have saved "What I share")
-//   PUT  /api/social/share        { workouts, tops, target, names, protein }  the switches, all five
+//   PUT  /api/social/share        { workouts, tops, target, names }  the switches, all four
 //   PUT  /api/social/card         your card for this week (shared/social.ts Card), from your own app
 //   GET  /api/social/cards        { cards: [{ handle, card }] }  this week's card of each person you follow
 //   POST /api/social/request | cancel | approve | decline | unfollow | remove | block | unblock   { handle, since? }

@@ -1,8 +1,8 @@
 // Social, stage 2, in the app: your weekly card, built here from your own data and sent to the account, so the server
 // never reads anyone's documents for anyone else. It holds only positives, for the areas switched on in "What I share":
 // finished workouts (the last one's name and length), the heaviest set of each lift, the week's study target once hit
-// (never "not yet", never hours), exams sat and plans finished once they happen, and the days the protein target was
-// hit. Never weight, measurements or meals. Each day is read with the app's dated readers (dated.ts), so a change to
+// (never "not yet", never hours), and exams sat and plans finished once they happen. Never weight, measurements, food
+// or meals (Tom, 28 Dec: the protein share went). Each day is read with the app's dated readers (dated.ts), so a change to
 // the plan later in the week never changes a day already gone by.
 //
 // It is sent when it changes: once the account has loaded, a moment after a change made here, when the app comes back
@@ -28,7 +28,7 @@ import {
   type Top,
 } from '../../shared/social.ts';
 import { newBests } from './train.ts';
-import { proteinWeek, trackingOn } from './dated.ts';
+import { trackingOn } from './dated.ts';
 import { cfg, readDay } from './docs.ts';
 import { onLocalChange } from './journal.ts';
 import { classLabel, isWorkout, liftDone } from './plan.ts';
@@ -170,13 +170,6 @@ function examsDone(days: string[]): NonNullable<Card['names']>['done'] {
   return out.length ? out : undefined;
 }
 
-/** The days this week, up to today, the protein target was hit (macros tracked that day, each day's own target). */
-function proteinOf(now: string): Card['protein'] {
-  const ws = wkStart(now),
-    days = proteinWeek(ws, now).days.filter((x) => x.ok && x.d <= now && trackingOn(x.d).food === 'mfp').length;
-  return days ? { days } : undefined;
-}
-
 /** Your card for the week of `now`, with only the areas switched on in `on`, and only what has happened. */
 export function buildCard(on: Share, now: string = today()): Card {
   const days = daysSoFar(now),
@@ -198,10 +191,6 @@ export function buildCard(on: Share, now: string = today()): Card {
         ...(on.target && hit.length ? { hit: hit.slice(0, MAX_PLANS_SHOWN) } : {}),
         ...(done ? { done } : {}),
       };
-  }
-  if (on.protein) {
-    const p = proteinOf(now);
-    if (p) c.protein = p;
   }
   // Never larger than the account takes.
   return fitCard(filterCard(c, on));
@@ -243,7 +232,6 @@ export function summaryLine(held: Card | null | undefined, week?: string): strin
   const parts: string[] = [];
   if (c.workouts) parts.push(`${plural(c.workouts.n, 'workout', 'workouts')} this week`);
   if (c.target) parts.push('study target hit');
-  if (c.protein) parts.push(`protein target hit ${plural(c.protein.days, 'day', 'days')}`);
   if (!parts.length) {
     const done = c.names?.done?.[0];
     if (done) parts.push(done.end ? `finished ${done.plan}` : `exam done: ${done.exam ?? done.plan}`);
@@ -258,8 +246,8 @@ export interface CardRow {
   /** Top sets: one line per lift. */
   lines?: string[];
 }
-/** A card's rows on someone's profile, in order: workouts, top sets, the study target, exams and plans finished, and
- *  protein. `now` is today, for "today" and "yesterday". */
+/** A card's rows on someone's profile, in order: workouts, top sets, the study target, and exams and plans finished.
+ *  `now` is today, for "today" and "yesterday". */
 export function cardRows(c: Card, now: string = today()): CardRow[] {
   const rows: CardRow[] = [];
   if (c.workouts) {
@@ -282,11 +270,6 @@ export function cardRows(c: Card, now: string = today()): CardRow[] {
         : { title: `Exam done: ${x.exam ?? x.plan}`, sub: x.exam ? `${x.plan}, ${day}` : day },
     );
   }
-  if (c.protein)
-    rows.push({
-      title: 'Protein target hit',
-      sub: `${plural(c.protein.days, 'day', 'days')} this week`,
-    });
   return rows;
 }
 

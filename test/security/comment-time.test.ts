@@ -38,7 +38,7 @@ describe('comment times go to the minute', () => {
     await api(SAM, '/api/social/me', { handle: 'sam_p', name: 'Sam' });
     await api(ALEX, '/api/social/request', { handle: 'sam_p' });
     await api(SAM, '/api/social/approve', { handle: 'alex_k' });
-    await api(SAM, '/api/social/share', { workouts: true, tops: true, target: true, names: true, protein: true });
+    await api(SAM, '/api/social/share', { workouts: true, tops: true, target: true, names: true });
     const week = weekNow();
     await api(SAM, '/api/social/card', { week, workouts: { n: 1, last: { name: 'Lower A', d: week, mins: 52 } } });
     const { posts } = await api(ALEX, '/api/social/feed');

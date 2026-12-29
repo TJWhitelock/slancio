@@ -20,7 +20,7 @@ const WT = { ...SHARE_OFF, workouts: true, target: true };
 
 const WEEK = addD(MON, 7); // Monday 23 Nov 2026
 const TODAY = addD(WEEK, 3); // Thursday
-const ALL: Share = { workouts: true, tops: true, target: true, names: true, protein: true };
+const ALL: Share = { workouts: true, tops: true, target: true, names: true };
 /** The plan: 2 hours of study a week for a plan called Practice Exam, protein 100 g. */
 const plan = (c: Cfg): void => {
   c.settings.studyMin = 2;
@@ -75,7 +75,6 @@ describe('building the card: only positives', () => {
   it('only the areas switched on are built at all', () => {
     useDocs({ [WEEK]: { ...lift('lowerA', {}, '18:00', '18:52'), ...study(150), food: food(120) } }, plan);
     expect(Object.keys(buildCard(WT, TODAY)).sort()).toEqual(['target', 'week', 'workouts']);
-    expect(Object.keys(buildCard({ ...SHARE_OFF, protein: true }, TODAY)).sort()).toEqual(['protein', 'week']);
     expect(buildCard(SHARE_OFF, TODAY)).toEqual({ week: WEEK });
   });
   it('finished workouts and classes this week, and the last with its name and length; nothing unfinished', () => {
@@ -200,29 +199,20 @@ describe('the study target', () => {
   });
 });
 
-describe('protein', () => {
-  it('is the count of days hit, never the days missed, grams or meals; nothing until a day is hit', () => {
-    useDocs({ [WEEK]: { food: food(60) } }, plan);
-    expect(buildCard(ALL, TODAY).protein).toBeUndefined();
+// Tom, 28 Dec: food is never shared. The "Protein target hit" share went, with its code.
+describe('food', () => {
+  it('is never on the card, whatever was eaten or hit', () => {
     useDocs(
       {
         [WEEK]: { food: food(95) },
-        [addD(WEEK, 1)]: { food: food(60) },
         [addD(WEEK, 2)]: { mfp: { kcal: 2000, p: 130, c: null, f: null, fi: null } },
         [TODAY]: { food: food(100) },
       },
       plan,
     );
     const c = buildCard(ALL, TODAY);
-    expect(c.protein).toEqual({ days: 3 });
-    expect(JSON.stringify(c)).not.toMatch(/Lunch|130|95/);
-  });
-  it('food not tracked that day: not counted', () => {
-    useDocs({ [WEEK]: { food: food(120) } }, (c) => {
-      plan(c);
-      c.settings.track.food = 'off';
-    });
-    expect(buildCard(ALL, TODAY).protein).toBeUndefined();
+    expect(Object.keys(c)).not.toContain('protein');
+    expect(JSON.stringify(c)).not.toMatch(/protein|Lunch|130|95|kcal/i);
   });
 });
 
@@ -272,16 +262,6 @@ describe('top sets', () => {
 });
 
 describe('days gone by stay as they were', () => {
-  it('raising the protein target today leaves this week’s earlier days hit', () => {
-    useDocs({ [WEEK]: { food: food(95) }, [addD(WEEK, 1)]: { food: food(92) } }, plan);
-    expect(buildCard(ALL, TODAY).protein).toEqual({ days: 2 });
-    useDocs({ [WEEK]: { food: food(95) }, [addD(WEEK, 1)]: { food: food(92) } }, (c) => {
-      plan(c);
-      Object.assign(c, withHistory(c, { ...structuredClone(c), settings: { ...c.settings, protein: 150 } }, TODAY));
-    });
-    expect(cfg().settings.protein).toBe(150);
-    expect(buildCard(ALL, TODAY).protein).toEqual({ days: 2 });
-  });
   it('raising the study target today never takes away a target already hit this week', () => {
     const days = { [WEEK]: study(60), [addD(WEEK, 1)]: study(60) };
     useDocs(days, plan);
@@ -335,7 +315,6 @@ const CARD: Card = {
   tops: [{ name: 'Squat', w: 80, r: 5 }],
   target: true,
   names: { hit: ['Practice Exam'], done: [{ plan: 'Practice Exam', exam: 'Part A', d: addD(WEEK, 1) }] },
-  protein: { days: 4 },
 };
 
 describe('the summary line on Friends', () => {
@@ -351,8 +330,7 @@ describe('the summary line on Friends', () => {
     expect(summaryLine({ week: WEEK, workouts: { n: 1, last: { name: 'Lower A', d: WEEK } } })).toBe(
       '1 workout this week',
     );
-    expect(summaryLine({ week: WEEK, protein: { days: 1 } })).toBe('Protein target hit 1 day');
-    expect(summaryLine(CARD)).toBe('3 workouts this week · study target hit · protein target hit 4 days');
+    expect(summaryLine(CARD)).toBe('3 workouts this week · study target hit');
     expect(summaryLine({ week: WEEK, tops: CARD.tops })).toBe('Top sets for 1 lift');
     expect(summaryLine({ week: WEEK, names: { done: [{ plan: 'Practice Exam', end: true, d: WEEK }] } })).toBe(
       'Finished Practice Exam',
@@ -363,13 +341,12 @@ describe('the summary line on Friends', () => {
 });
 
 describe('the rows of a card', () => {
-  it('workouts with the last one, the study target with its plan, exams, protein and each lift', () => {
+  it('workouts with the last one, the study target with its plan, exams and each lift', () => {
     expect(cardRows(CARD, TODAY)).toEqual([
       { title: '3 workouts', sub: 'Last: Lower A · 52 min, today' },
       { title: 'Top sets', lines: ['Squat · 80 kg × 5'] },
       { title: 'Hit this week’s study target ✓', sub: 'Practice Exam' },
       { title: 'Exam done: Part A', sub: 'Practice Exam, Tuesday' },
-      { title: 'Protein target hit', sub: '4 days this week' },
     ]);
     expect(cardRows({ week: WEEK, target: true }, TODAY)).toEqual([{ title: 'Hit this week’s study target ✓' }]);
     expect(cardRows({ week: WEEK, workouts: { n: 1, last: { name: 'Lower A', d: addD(TODAY, -1) } } }, TODAY)).toEqual([
@@ -402,11 +379,9 @@ describe('the pages', () => {
     setUi({ tab: 'today', settings: true, morePage: 'friends', friendsView: 'following' });
     const h = html('FriendsPage'),
       t = text(h);
-    expect(t).toContain('3 workouts this week · study target hit · protein target hit 4 days');
+    expect(t).toContain('3 workouts this week · study target hit');
     expect(t).toContain('Not sharing yet');
-    expect(h).toContain(
-      'aria-label="Sam, @sam_p. 3 workouts this week · study target hit · protein target hit 4 days"',
-    );
+    expect(h).toContain('aria-label="Sam, @sam_p. 3 workouts this week · study target hit"');
     expect(h).toContain('aria-label="More for Sam"');
     // Before the cards have come: no line yet, never a wrong one.
     _setSocialForTest(NONE);
@@ -437,8 +412,7 @@ describe('the pages', () => {
     expect(t).toContain('3 workouts');
     expect(t).toContain('Last: Lower A · 52 min, today');
     expect(t).toContain('Hit this week’s study target ✓');
-    expect(t).toContain('Protein target hit');
-    expect(t).toContain('4 days this week');
+    expect(t).not.toContain('Protein');
     expect(t).not.toContain(' of ');
     expect(t).toContain('Squat · 80 kg × 5');
     expect(t).not.toContain('chooses what to share');
@@ -475,8 +449,6 @@ describe('the pages', () => {
       'Hit the week’s target',
       'Finished a plan or an exam',
       'Nutrition and body',
-      'Protein target hit',
-      'The days you hit it, never your meals',
       'Weight and measurements',
       'Never shared',
     ])
@@ -486,16 +458,12 @@ describe('the pages', () => {
       (m) => `${m[2]}:${m[1]}`,
     );
     // Every switch off until chosen (ranked list 12, 17 Dec).
-    expect(on).toEqual([
-      'sh-workouts-t:false',
-      'sh-tops-t:false',
-      'sh-target-t:false',
-      'sh-names-t:false',
-      'sh-protein-t:false',
-    ]);
+    expect(on).toEqual(['sh-workouts-t:false', 'sh-tops-t:false', 'sh-target-t:false', 'sh-names-t:false']);
+    // Tom, 28 Dec: food is never shared, so there is no protein switch.
+    expect(t).not.toMatch(/Protein|protein/);
     // Saved: as saved.
-    _setSocialForTest({ ...NONE, share: { ...SHARE_OFF, protein: true } });
-    expect(html('ShareSheet')).toMatch(/aria-checked="true"[^>]*aria-labelledby="sh-protein-t"/);
+    _setSocialForTest({ ...NONE, share: { ...SHARE_OFF, names: true } });
+    expect(html('ShareSheet')).toMatch(/aria-checked="true"[^>]*aria-labelledby="sh-names-t"/);
     expect(html('ShareSheet')).toMatch(/aria-checked="false"[^>]*aria-labelledby="sh-workouts-t"/);
   });
   it('Friends settings: What I share is a row; search is no longer there', () => {

@@ -125,7 +125,7 @@ test('nothing until saved; a finished workout reaches a follower; switched off i
   const s = sheet(b);
   for (const n of ['Finished workouts', 'Top sets', 'Hit the week’s target'])
     await expect(s.getByRole('switch', { name: n })).toHaveAttribute('aria-checked', 'false');
-  // Tick it's done (18 Dec): no protein target to share.
+  // Food is never shared (Tom, 28 Dec): no protein switch, whatever the food tracking.
   await expect(s.getByRole('switch', { name: 'Protein target hit' })).toHaveCount(0);
   await s.getByRole('switch', { name: 'Finished workouts' }).click();
   await expect(s.getByRole('switch', { name: 'Finished workouts' })).toHaveAttribute('aria-checked', 'true');

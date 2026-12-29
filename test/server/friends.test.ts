@@ -142,7 +142,7 @@ async function follows(a: Who, b: Who, bHandle: string, aHandle: string): Promis
   expect((await act(a, 'request', bHandle)).status).toBe(200);
   expect((await act(b, 'approve', aHandle)).status).toBe(200);
 }
-const ALL: Share = { workouts: true, tops: true, target: true, names: true, protein: true };
+const ALL: Share = { workouts: true, tops: true, target: true, names: true };
 const card = (week = weekNow()): Card => ({ week, workouts: { n: 1, last: { name: 'Lower A', d: week, mins: 52 } } });
 /** Sam's post (a finished workout), seen by Alex and Kim, who follow Sam. */
 async function samsPost(): Promise<string> {
@@ -412,7 +412,7 @@ describe('review r1', () => {
     expect(j(await api(SAM, '/api/social')).unseen).toBe(1);
     await api(SAM, '/api/social/share', {
       method: 'PUT',
-      body: { workouts: false, tops: true, target: true, names: true, protein: true },
+      body: { workouts: false, tops: true, target: true, names: true },
     });
     expect((await bell(SAM)).items).toEqual([]);
     expect(j(await api(SAM, '/api/social')).unseen).toBe(0);
@@ -423,7 +423,7 @@ describe('review r1', () => {
     expect((await bell(SAM)).items).toHaveLength(1);
     await api(SAM, '/api/social/share', {
       method: 'PUT',
-      body: { workouts: false, tops: true, target: true, names: true, protein: true },
+      body: { workouts: false, tops: true, target: true, names: true },
     });
     expect((await bell(SAM)).items).toEqual([]);
   });

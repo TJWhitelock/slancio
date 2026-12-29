@@ -106,16 +106,16 @@ export const looksLikeEmail = (v: string): boolean => {
 // The owner's own app builds a small weekly card from their own data and sends it; the server never reads anyone's
 // documents for anyone else. The card is an allow-list: each area its own fields, numbers in range, short names
 // cleaned like a display name, the week it is for, and nothing else. Both sides read it with parseCard. Weight,
-// measurements and meals have no place on it at all.
+// measurements, food and meals have no place on it at all (Tom, 28 Dec: the protein share went too).
 
 /** The switches on "What I share", one per thing followers can see: finished workouts (name and length), top sets
- *  (the heaviest set of each lift), hitting the week's study target, finished plans and exams (and the names of the
- *  plans that hit their target), and the days the protein target was hit. */
-export const SHARE_KEYS = ['workouts', 'tops', 'target', 'names', 'protein'] as const;
+ *  (the heaviest set of each lift), hitting the week's study target, and finished plans and exams (and the names of the
+ *  plans that hit their target). */
+export const SHARE_KEYS = ['workouts', 'tops', 'target', 'names'] as const;
 export type ShareKey = (typeof SHARE_KEYS)[number];
 export type Share = Record<ShareKey, boolean>;
 /** Nothing is shared until the person has saved "What I share". */
-export const SHARE_OFF: Share = { workouts: false, tops: false, target: false, names: false, protein: false };
+export const SHARE_OFF: Share = { workouts: false, tops: false, target: false, names: false };
 /** What the page shows the first time it opens, until saved: every switch off (ranked list 12, 17 Dec, the study and
  *  habits research: sharing is chosen, never pre-ticked). */
 export const SHARE_DEFAULTS: Share = { ...SHARE_OFF };
@@ -149,8 +149,8 @@ export interface Top {
   r: number;
 }
 
-/** A week's card: what a follower may see of it, area by area. Only positives: a study target only once hit, protein
- *  only as the days it was hit, a finished plan or exam only once it happens. */
+/** A week's card: what a follower may see of it, area by area. Only positives: a study target only once hit, a
+ *  finished plan or exam only once it happens. */
 export interface Card {
   /** The Monday of the week, YYYY-MM-DD. A card from another week shows nothing. */
   week: string;
@@ -168,9 +168,6 @@ export interface Card {
   /** With "Finished a plan or an exam": the plans that hit this week's target (shown only with the target), and the
    *  exams sat or plans finished this week (`end`: the plan's last exam). */
   names?: { hit?: string[]; done?: { plan: string; exam?: string; end?: true; d: string }[] };
-  /** The days this week the protein target was hit. Never the days so far: that would show the days missed, and
-   *  the last day the app was opened. */
-  protein?: { days: number };
 }
 
 /** A name on a card: already cleaned exactly as a display name is (one line, trimmed, 40 characters at most, no
@@ -267,11 +264,6 @@ export function parseCard(v: unknown, week: string): Card | null {
     }
     out.names = names;
   }
-  if (v.protein !== undefined) {
-    const p = v.protein;
-    if (!isObj(p) || !onlyKeys(p, ['days'], ['days']) || !int(p.days, 1, 7)) return null;
-    out.protein = { days: p.days };
-  }
   return new TextEncoder().encode(JSON.stringify(out)).length <= CARD_MAX ? out : null;
 }
 
@@ -290,7 +282,6 @@ export function filterCard(c: Card, s: Share): Card {
       done = c.names.done;
     if (hit?.length || done?.length) out.names = { ...(hit?.length ? { hit } : {}), ...(done?.length ? { done } : {}) };
   }
-  if (s.protein && c.protein) out.protein = c.protein;
   return out;
 }
 /** The card made to fit the account's limit (CARD_MAX bytes): the lifts go first, then the exams and plans finished,

@@ -35,8 +35,6 @@ import { makePic } from '../../lib/pics.ts';
 import { Face } from '../Face.tsx';
 import { afterHistory, back, closeSheet, openSheet, say, toast, ui } from '../../lib/ui.ts';
 import { RowBtn } from '../ui.tsx';
-import { macrosOnDay } from '../../lib/dated.ts';
-import { today } from '../../../shared/model/dates.ts';
 import { SheetPage } from './frame.tsx';
 
 /**
@@ -395,8 +393,6 @@ export function ShareSheet(): ReactNode {
       </div>
       <h3>Nutrition and body</h3>
       <div className="list">
-        {/* Tick meals has no protein target (18 Dec). */}
-        {macrosOnDay(today()) ? row('protein', 'Protein target hit', 'The days you hit it, never your meals') : null}
         <div className="row">
           <span className="lbl">
             <span className="what">Weight and measurements</span>
