@@ -339,7 +339,7 @@ test('focus goes back to the row that opened a page after its value changed, and
   await row.click();
   await expect(title(page, 'Habits')).toBeVisible();
   await page.getByRole('button', { name: '+ Add a habit' }).click();
-  await page.locator('#sheet').getByRole('button', { name: 'Your own', exact: true }).click();
+  await page.locator('#sheet').getByRole('button', { name: '+ Your own', exact: true }).click();
   await page.locator('#sheet').getByRole('textbox', { name: 'Name' }).fill('Stretch');
   await page.locator('#sheet').getByRole('radio', { name: 'Tick', exact: true }).click();
   await page.locator('#sheet').getByRole('button', { name: 'Add' }).click();
