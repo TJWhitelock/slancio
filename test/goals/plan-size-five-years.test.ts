@@ -71,6 +71,6 @@ describe('five years of heavy use', () => {
     expect((ledger?.until ?? '') > addD(MON, days - 120)).toBe(true);
     expect(habitLabel(addD(MON, 8), key(1))).toBe(name(addD(MON, 7), 1));
     // The plan's own cleaner keeps it all, as on a load or a sync.
-    expect(JSON.stringify(cleanCfg(JSON.parse(JSON.stringify(cfg())))).length).toBe(JSON.stringify(cfg()).length);
+    expect(cleanCfg(JSON.parse(JSON.stringify(cfg())))).toEqual(cfg());
   });
 });

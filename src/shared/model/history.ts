@@ -286,10 +286,10 @@ export function record(prev: Cfg, next: Cfg, today: string): History | undefined
   if (newer(prev)) return (prev as DatedCfg).history as History;
   const changes = clone(historyOf(prev)?.changes ?? []),
     d = diff(prev, next),
-    lastOn = changes[changes.length - 1]?.on;
+    lastChange = changes[changes.length - 1]?.on;
   // The exercise plan as it was before today's changes (the day before the last change, when that was today), so a
   // second change the same day is recorded against how the day started (r1 #4).
-  const startEx = lastOn && lastOn >= today ? versionOn(prev, addD(lastOn, -1)).exercise : prev.exercise,
+  const startEx = lastChange && lastChange >= today ? versionOn(prev, addD(lastChange, -1)).exercise : prev.exercise,
     ex = exDiff(startEx, next.exercise);
   if (d || ex) {
     const last = changes[changes.length - 1];
@@ -461,7 +461,8 @@ function joinAt(ledger: Ledger, at: string): void {
     const out = [...before, ...after];
     return out.filter((e, i) => i === 0 || stable(e[1]) !== stable(out[i - 1]?.[1]));
   };
-  for (const [k, list] of Object.entries(ledger.habitNames ?? {})) (ledger.habitNames ??= {})[k] = join(list, '');
+  const names = ledger.habitNames;
+  if (names) for (const [k, list] of Object.entries(names)) names[k] = join(list, '');
   if (ledger.ex) ledger.ex.cardioWeeks = join(ledger.ex.cardioWeeks, NO_CARDIO);
 }
 /** The entry in effect on a day in a list of [first day, value] in date order: the last on or before it. */

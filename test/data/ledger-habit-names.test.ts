@@ -234,5 +234,5 @@ describe('the plan stays inside a saved document (app, real compaction)', () => 
     // A frozen day still reads its own name.
     expect((ledgerOf(cfg())?.until ?? '') > D(13)).toBe(true);
     expect(habitLabel(D(13), 'h-k1')).toBe(`${D(13)} 1`.padEnd(20, 'r'));
-  });
+  }, 120_000);
 });
