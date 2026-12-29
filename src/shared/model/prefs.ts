@@ -1,5 +1,4 @@
-// Meal preferences: the UK's 14 allergens and the answers the meal ideas follow, and how they're checked when
-// loaded. Kept apart from the meal ideas so the server's checks don't need the whole list of meals.
+// Meal preferences: the UK's 14 allergens and the answers kept with them, and how they're checked when loaded.
 
 export const ALLERGENS = [
   'celery',
@@ -44,10 +43,8 @@ export interface MealPrefs {
   time: CookTime;
   /** Foods to leave out, in the person's words, separated by commas. */
   avoid: string;
-  /** Allergens: meals containing any of these are never suggested. */
+  /** Allergens: recipes with any of these are left out. */
   allergens: Allergen[];
-  /** Phase I's preferences for meal ideas (shared/model/ideas.ts), stored beside these answers. */
-  ideas?: unknown;
 }
 export const DEFAULT_PREFS: MealPrefs = { diet: 'any', budget: 'any', time: 'any', avoid: '', allergens: [] };
 

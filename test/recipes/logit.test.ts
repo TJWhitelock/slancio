@@ -3,8 +3,8 @@
 // recipe page's button is "Log it": one of today's meals (as many as the eating times: 3 or 4), and it logs the size
 // shown, one portion of it, to that meal today: with Track macros its figures, with "Tick it's done" its name. A meal
 // logged already is said first (and checked again as it logs), and Undo puts it back. In Daily total mode (the default)
-// it adds the figures to today's totals instead. Always today, at the moment it logs. A recipe added to a day before this release still reads from
-// what the phone kept, and logging writes nothing there. Made-up people and recipes only (the made-up export).
+// it adds the figures to today's totals instead. Always today, at the moment it logs. Made-up people and recipes only
+// (the made-up export).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -14,12 +14,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import * as A from '../../src/app/lib/actions.ts';
 import { readDay } from '../../src/app/lib/docs.ts';
 import { setEatingTimes } from '../../src/app/lib/foodprefs.ts';
-import { addedRecipe } from '../../src/app/lib/ideas.ts';
 import { parseRecipe, type RecipeData, recipeLogged, rememberRecipe } from '../../src/app/lib/recipepage.ts';
 import { loadRecipeStatus, recipeStatus } from '../../src/app/lib/recipestatus.ts';
 import { loggedFor, logItOn } from '../../src/app/lib/recipes.ts';
-import { _rereadRecipesForTest, recipeLog } from '../../src/app/lib/recipestore.ts';
-import { IDEAS, RECIPES } from '../../src/app/lib/storage.ts';
+import { recipeLog } from '../../src/app/lib/recipelog.ts';
 import {
   back,
   backTitle,
@@ -134,7 +132,6 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(`${WED}T12:30:00`));
   vi.stubGlobal('localStorage', fakeStorage());
-  _rereadRecipesForTest();
   macros();
   rememberRecipe(R);
   setUi({ date: WED, tab: 'food', settings: true, morePage: 'recipe', workout: false, sheet: null });
@@ -312,22 +309,6 @@ describe('Log it: what it logs', () => {
     expect(toastMsg).toBe('Logged: Test bowl, every unit, in place of Made-up omelette');
     runUndo();
     expect(readDay(WED).meals?.dinner?.n).toBe('Made-up omelette');
-  });
-  it('a recipe added to a day before this release still reads, and logging writes nothing to what was kept', () => {
-    // As this phone kept it then (recipestore.ts).
-    localStorage.setItem(RECIPES, JSON.stringify({ v: 1, list: [{ r: R, at: 1 }] }));
-    _rereadRecipesForTest();
-    const kept = JSON.stringify({
-      v: 4,
-      days: { [WED]: { rec: { dinner: { code: 't-basic-01', pct: 90, portions: 2 } } } },
-    });
-    localStorage.setItem(IDEAS, kept);
-    expect(addedRecipe(WED, 'dinner')?.rec).toEqual({ code: 't-basic-01', pct: 90, portions: 2 });
-    const idea = recipeLog(R, 90);
-    if (!idea) throw new Error('no size');
-    A.logRecipe('lunch', idea);
-    expect(localStorage.getItem(IDEAS)).toBe(kept);
-    expect(addedRecipe(WED, 'dinner')?.n).toBe('Test bowl, every unit');
   });
 });
 

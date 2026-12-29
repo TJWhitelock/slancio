@@ -17,7 +17,7 @@ import { CLASS_ID } from '../../../shared/model/defaults.ts';
 import type { Block, Day, DaySlot } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { logRoute } from '../../lib/mealweek.ts';
+import { logRoute } from '../../lib/logfood.ts';
 import { skipNote } from '../../lib/weekplan.ts';
 import {
   activeGym,
@@ -473,7 +473,7 @@ export function Row({
     );
   }
   // Meals have no clock time (Phase L3): they sit by part of the day, and show a time only once had.
-  // A Nutrition not set up yet (review r1 M4): each meal a placeholder, its ideas would be a made-up plan.
+  // A Nutrition not set up yet (review r1 M4): each meal a placeholder.
   // Said once, on the day's first meal (polish review: not four times).
   if (x.k === 'meal' && waitingOn('diet', d))
     return firstOfKind && needsSetup('diet') ? <SetupLine area="diet" /> : null;
@@ -739,8 +739,7 @@ const macrosFree = (m: { n: string; out?: boolean }): string => (m.out ? 'Eating
 /**
  * A meal: what was logged, or (not logged) its name, with its aim on the Nutrition tab. Tapping it opens its sheet, to
  * log what you had (with the day’s totals, the day's totals); nothing is ever logged by the row itself. Also used on
- * Nutrition. Meal ideas are gone (food rework PR 4, 22 Dec): an unlogged meal never shows an idea, "Eating out" or a
- * shuffle, and drawing it reads none of the stored pins, choices or the Meal suggestions switch (all kept as they were).
+ * Nutrition. Meal ideas are gone (food rework PR 4, 22 Dec): an unlogged meal shows only its name and aim.
  */
 export function MealRow(p: {
   slot: DaySlot;

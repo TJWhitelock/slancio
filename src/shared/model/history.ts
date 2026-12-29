@@ -44,7 +44,7 @@ import { type Block, type Cfg, type Habit, NUM_SETTINGS, type Settings } from '.
 /** The settings the counts read, and so are dated: the number targets, the weigh-in days, the areas tracked, the
  *  rows shown, and the exam date and easing before it (their fortnight changes a week's targets and sets, I-int r4 #1),
  *  the study plans (Phase L5: their targets and exams; null in a change for "not stored yet", studyplans.ts) and the
- *  diet type (Phase L6: which meal ideas a day offers) and the work hours (Phase L3: where the Planner fits the day
+ *  diet type (Phase L6) and the work hours (Phase L3: where the Planner fits the day
  *  around; null in a change for "not stored yet", work.ts) and the set-up (follow-ups, 14 Dec: the areas still to set
  *  up, whose rows a day neither shows nor counts; null in a change for "not stored yet"). Everything else in settings
  *  (look, names, the plan's start and length) is not. */

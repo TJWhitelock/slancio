@@ -232,6 +232,4 @@ export const RECIPE_WORDS = {
   // On the recipe's bar once logged (UX review, 23 Dec): "Logged as dinner", with Undo.
   loggedAs: (meal: string): string => `Logged as ${meal}`,
   undo: 'Undo',
-  see: 'See the recipe',
-  seeSized: (meal: string): string => `sized for your ${meal}`,
 } as const;

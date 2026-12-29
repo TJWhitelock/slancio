@@ -1,17 +1,15 @@
 // Phase I integration review fixes (I-int r1b): the past never changes through sync or a day saved as it
-// was; past days on Today and the week view read what they had; Phase I changes compact first; preferences saved by a
-// newer version are never written over; and cleaning a large history stays well inside the Worker's CPU limit.
+// was; past days on Today and the week view read what they had; Phase I changes compact first; and cleaning a large
+// history stays well inside the Worker's CPU limit.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { figureTargets, weekStudy } from '../../src/app/lib/dated.ts';
 import { cfg, editDay, putPlan, readDay, saveDay } from '../../src/app/lib/docs.ts';
 import { historyBytes, historyOf, MAX_HISTORY_BYTES, versionOn, withHistory } from '../../src/app/lib/history.ts';
-import { ideaFor, loadIdeaPrefs, saveIdeaPrefs } from '../../src/app/lib/mealweek.ts';
 import { toastMsg } from '../../src/app/lib/ui.ts';
 import { addD, clone } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanHistory, type DatedCfg } from '../../src/shared/model/history.ts';
-import { cleanIdeas, MAX_IDEAS_BYTES } from '../../src/shared/model/ideas.ts';
 import { mergePlan } from '../../src/shared/model/merge.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
@@ -130,21 +128,6 @@ describe('Phase I changes compact an over-budget history first (r1b #4)', () => 
   }, 60_000);
 });
 
-describe('meal preferences saved by a newer version are never written over (r1b #7)', () => {
-  const newer = (c: Cfg): void => {
-    (c.settings.mealPrefs as { ideas?: unknown }).ideas = { v: 2, future: true };
-  };
-  it('saving preferences changes nothing', () => {
-    useDocs({}, newer);
-    expect(loadIdeaPrefs(cfg()).readOnly).toBe(true);
-    const was = JSON.stringify(cfg());
-    const r = saveIdeaPrefs(cfg(), loadIdeaPrefs(cfg()).prefs);
-    expect(r.cfg.settings.mealPrefs).toEqual(cfg().settings.mealPrefs);
-    A.saveIdeaPrefs(loadIdeaPrefs(cfg()).prefs);
-    expect(JSON.stringify(cfg())).toBe(was);
-  });
-});
-
 describe('cleaning a history is fast and the same as before (r1b #8)', () => {
   /** The cleaning as it was, through a whole cleanCfg per part, to compare with. */
   const reference = (raw: { changes: { on: string; before: Record<string, unknown> }[] }) =>
@@ -224,8 +207,6 @@ describe('cleaning a history is fast and the same as before (r1b #8)', () => {
   it('a newer version is kept as it is only up to its budget', () => {
     expect(cleanHistory({ v: 2, x: 1 })).toEqual({ v: 2, x: 1 });
     expect(cleanHistory({ v: 2, x: 'y'.repeat(MAX_HISTORY_BYTES) })).toBeUndefined();
-    expect(cleanIdeas({ v: 2, x: 1 })).toEqual({ v: 2, x: 1 });
-    expect(cleanIdeas({ v: 2, x: 'y'.repeat(MAX_IDEAS_BYTES) })).toBeUndefined();
   });
 });
 
@@ -234,21 +215,5 @@ describe('needs and copy (I-int r1a)', () => {
     useDocs();
     A.setWeeklyTarget('lifts', cfg().settings.lifts + 1);
     expect(toastMsg).toBe('From next week: four workouts a week.');
-  });
-});
-
-describe('a shuffle comes back round to a pinned favourite (I-int r1a #11)', () => {
-  it('after going through the other ideas, the pinned one is the idea again', () => {
-    useDocs();
-    const own = cfg().meals.breakfast[0]?.id ?? '',
-      prefs = {
-        ...loadIdeaPrefs(cfg()).prefs,
-        pins: [{ slot: 'breakfast' as const, id: own, days: [0, 1, 2, 3, 4, 5, 6] }],
-      };
-    expect(ideaFor(cfg(), prefs, TODAY, 'breakfast', 0)?.id).toBe(own);
-    const back = Array.from({ length: 40 }, (_, i) => i + 1).find(
-      (n) => ideaFor(cfg(), prefs, TODAY, 'breakfast', n)?.id === own,
-    );
-    expect(back).toBeGreaterThan(1);
   });
 });

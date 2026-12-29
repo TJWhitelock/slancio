@@ -8,7 +8,6 @@ import { ALL_SLOTS, KINDS, LOOKS, MAX_EXTRA, OFFS, SLOTS, defaultCfg } from './d
 import { ALLERGENS, cleanPrefs } from './prefs.ts';
 import { cleanTint } from './tint.ts';
 import { cleanHistory } from './history.ts';
-import { cleanIdeas } from './ideas.ts';
 import { cleanCoach } from './coach.ts';
 import { cleanGoals } from './goals.ts';
 import { SPLIT_KEYS } from './splits.ts';
@@ -61,7 +60,6 @@ import {
   type SetLog,
   type Setup,
   type SetupArea,
-  type Slot,
   type Stored,
   type Track,
   type Units,
@@ -394,12 +392,9 @@ export function cleanCfg(raw: unknown): Cfg {
     .filter((x, i, a) => x && a.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i)
     .slice(0, 12);
   st.mealPrefs = cleanPrefs(s.mealPrefs);
-  // Phase L6: the diet type; the answers' diet always follows it, so the meal ideas read the same diet.
+  // Phase L6: the diet type; the answers' diet always follows it.
   st.diet = cleanDiet(s.diet) ?? d.settings.diet;
   st.mealPrefs.diet = st.diet;
-  // Phase I's preferences for meal ideas (pins and the rest), kept beside the answers; a newer version as it is.
-  const ideas = cleanIdeas(asObject(s.mealPrefs).ideas);
-  if (ideas) st.mealPrefs.ideas = ideas;
   st.show = cleanShow(s.show);
   st.track = cleanTrack(s.track);
   // Phase L2: the display name, always written.
@@ -541,17 +536,6 @@ export function cleanCfg(raw: unknown): Cfg {
       return o;
     });
   }
-  const picks: Cfg['picks'] = {};
-  const pk = asObject(c.picks);
-  for (let i = 0; i < 7; i++) {
-    const q = asObject(pk[i]),
-      row: Partial<Record<Slot, string>> = {};
-    for (const sl of SLOTS) {
-      const v = q[sl] === 'out' ? 'out' : cleanId(q[sl]);
-      if (v) row[sl] = v;
-    }
-    picks[i] = row;
-  }
   const habits = cleanHabits(c.habits);
 
   // Names of exercises no longer in a workout, for their history: up to 120, short names only.
@@ -572,7 +556,6 @@ export function cleanCfg(raw: unknown): Cfg {
     order,
     workouts,
     meals,
-    picks,
     habits,
     retired,
     // Busy weeks: Mondays only, each once, the latest 60.
@@ -613,16 +596,7 @@ export function unknownVersion(clean: unknown): boolean {
   const o = asObject(clean),
     s = asObject(o.settings),
     h = asObject(o.history);
-  const parts: unknown[] = [
-    o.exercise,
-    o.goals,
-    o.coach,
-    o.physio,
-    o.recipes,
-    o.history,
-    asObject(s.mealPrefs).ideas,
-    s.work,
-  ];
+  const parts: unknown[] = [o.exercise, o.goals, o.coach, o.physio, o.recipes, o.history, s.work];
   for (const c of Array.isArray(h.changes) ? h.changes : []) {
     const b = asObject(asObject(c).before);
     parts.push(asObject(b.settings).work, asObject(b.exercise).whole);
@@ -695,11 +669,6 @@ export function cleanDay(raw: unknown): Day {
     const at = cleanTime(m.at);
     if (at) q.at = at;
     (o.meals ??= {})[sl] = q;
-  }
-  const pk = asObject(r.pick);
-  for (const sl of ALL_SLOTS) {
-    const v = pk[sl] === 'out' ? 'out' : cleanId(pk[sl]);
-    if (v) (o.pick ??= {})[sl] = v;
   }
   const ex = asList(r.extra, MAX_EXTRA);
   if (ex.length) {

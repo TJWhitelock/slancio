@@ -3,7 +3,7 @@
 import { BodyChoice, dietLabel, DIET_ORDER, Grp, Seg } from './parts.tsx';
 import { unitsNow } from '../../lib/units.ts';
 import { useEffect, useId, type ReactNode } from 'react';
-import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/meals.ts';
+import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/prefs.ts';
 import { today } from '../../../shared/model/dates.ts';
 import { cfg } from '../../lib/docs.ts';
 import * as F from '../../lib/flow.ts';

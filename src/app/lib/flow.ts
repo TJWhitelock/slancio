@@ -10,7 +10,7 @@ import { kcalCheck, kcalCheckText, kcalStopText } from './kcalfloor.ts';
 import { kcalRuleNow, noLossFor, noLossNow } from './noloss.ts';
 import { moderateOn } from './foodprefs.ts';
 import { fmtDist, unitsNow } from './units.ts';
-import { type Allergen, ALLERGENS } from '../../shared/model/meals.ts';
+import { type Allergen, ALLERGENS } from '../../shared/model/prefs.ts';
 import type { Diet } from '../../shared/model/prefs.ts';
 import { cleanAnswers, type Answers, minsWords, recommend } from '../../shared/model/trainer.ts';
 import { cleanKit, type Equip, hasNeed, type HomeKit, type Length, OLD_HOME_KIT } from '../../shared/model/library.ts';
@@ -34,13 +34,12 @@ import { areaOn, liftsNow as liftsOn, needsSetup, setupOf, timesMode } from './a
 import * as plan from './changes/plan.ts';
 import { MAX_HABITS } from '../../shared/limits.ts';
 import { chooseSplit, exerciseOf, legsDays } from '../../shared/model/exerciseplan.ts';
+import { answersNow as mealAnswers, setAllergens } from './diet.ts';
 import { answersNow, setUpDiet, setUpExercise, setUpPlanner, setUpSubjects, usualTimes } from './changes/setup.ts';
 import { commit, dated } from './changes/dated.ts';
 import { done, type Outcome } from './changes/outcome.ts';
 import { cfg, save, snapshot } from './docs.ts';
 import { emit } from './events.ts';
-import { freshIdeas } from './ideas.ts';
-import { IDEAS_READ_ONLY, loadIdeaPrefs, saveIdeaPrefs } from './mealweek.ts';
 import {
   AIM,
   type Aim,
@@ -1071,7 +1070,7 @@ function savedDraft(k: SetupArea): AnyDraft {
     return {
       ...dietDraft(),
       diet: a.diet ?? 'any',
-      allergens: [...loadIdeaPrefs(c).prefs.allergens],
+      allergens: [...mealAnswers(c).allergens],
       food: pickOf(s.track.food, s.macroBy === 'meal'),
       targets: s.kcal > 0 || s.protein > 0 ? 'own' : 'none',
       kcal: s.kcal || null,
@@ -2736,8 +2735,6 @@ export function dietGaps(page: DietPage, d: DietDraft): Gap[] {
   if (page === 'diet-main') {
     if (!d.diet) add('diet', 'What do you eat?', 'Choose what you eat');
     if (!d.allergens) add('allergens', 'Allergies', 'Choose your allergies, or None');
-    // Never skipped quietly: suggestions would offer what someone is allergic to.
-    else if (d.allergens.length && loadIdeaPrefs(cfg()).readOnly) add('allergens', 'Allergies', IDEAS_READ_ONLY);
     if (!d.food) add('food', 'How you’ll log food', 'Choose how you’ll log food');
     // "Tick meals" asks nothing about calories or protein (owner, 18 Dec).
     if (targetsAsked(d)) {
@@ -2890,13 +2887,8 @@ function saveDiet(d0: DietDraft): Outcome {
       ),
     );
   else if (!snaps.diet || !alike(targetPart(snaps.diet as DietDraft), targetPart(d))) plan.setCalc(null);
-  // The allergies, as Meal preferences keeps them: suggestions never offer what has them.
-  const { prefs, readOnly } = loadIdeaPrefs(cfg()),
-    al = [...(d.allergens ?? [])];
-  if (!readOnly && JSON.stringify(prefs.allergens) !== JSON.stringify(al)) {
-    commit(saveIdeaPrefs(cfg(), { ...prefs, allergens: al }));
-    freshIdeas();
-  }
+  // The allergies, kept with the meal preferences (recipes leave out what has them).
+  commit(setAllergens(cfg(), d.allergens ?? [], todayNow()));
   return o;
 }
 

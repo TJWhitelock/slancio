@@ -8,13 +8,12 @@ import { EATS_CHOICES } from '../../../shared/model/defaults.ts';
 import type { EatingTimes } from '../../../shared/recipes/rules.ts';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/prefs.ts';
 import { LIST_WORDS, SWITCH_WORDS } from '../../../shared/recipes/words.ts';
-import { DIET_NAME, dietNow } from '../../lib/diet.ts';
+import { answersNow, DIET_NAME, dietNow } from '../../lib/diet.ts';
 import { leaveOutNow, switchesNow } from '../../lib/foodprefs.ts';
 import { LEAVE_OUT, LEAVE_OUT_NAME } from '../../../shared/model/leaveout.ts';
 import { eatsNow } from '../../lib/eats.ts';
 import { largestSeen, offerWords, snackOffer } from '../../lib/largest.ts';
 import { aimFor } from '../../lib/recipes.ts';
-import { loadIdeaPrefs } from '../../lib/mealweek.ts';
 import { loadRecipeStatus, recipeStatus, tagsLive } from '../../lib/recipestatus.ts';
 import { cfg } from '../../lib/docs.ts';
 import { hasGymPlan, needsSetup } from '../../lib/areas.ts';
@@ -248,7 +247,7 @@ const TICK_ANSWERS: readonly { v: 'always' | 'never'; l: string }[] = [
 /** Settings → Nutrition (food rework, 22 Dec): every diet setting on one page. The diet, allergies (recipes with them
  *  are never shown), meals a day (the aims and recipe portions follow it), the targets (with macros or Just show my
  *  targets), the protein guide, the nutrients worth watching and, once a recipe import is live, the Recipes switches.
- *  The answers that only steered meal ideas (pins, budget, time to cook, foods to leave out and the rest) are not
+ *  The answers that only steered meal ideas (budget, time to cook, foods to leave out) are not
  *  shown; their stored values are kept. */
 export function NutritionSettings(): ReactNode {
   useEffect(() => {
@@ -345,26 +344,17 @@ function MealsADay({ recipes }: { recipes: boolean }): ReactNode {
   );
 }
 
-/** Allergies as chips (picked: a tick as well as the colour), kept with the meal preferences as before. The foot names
- *  recipes only once an import is live. */
+/** Allergies as chips (picked: a tick as well as the colour), kept with the meal preferences. The foot names recipes
+ *  only once an import is live. */
 function Allergies({ recipes }: { recipes: boolean }): ReactNode {
-  const { prefs, readOnly } = loadIdeaPrefs(cfg()),
-    on = (a: Allergen): boolean => prefs.allergens.includes(a),
-    toggle = (a: Allergen): void =>
-      A.saveIdeaPrefs({
-        ...prefs,
-        allergens: on(a) ? prefs.allergens.filter((x) => x !== a) : [...prefs.allergens, a],
-      });
+  const list = answersNow(cfg()).allergens,
+    on = (a: Allergen): boolean => list.includes(a),
+    toggle = (a: Allergen): void => A.setAllergies(on(a) ? list.filter((x) => x !== a) : [...list, a]);
   return (
     <section className="sgroup" aria-labelledby="nu-allergies">
       <h2 className="over" id="nu-allergies">
         Allergies
       </h2>
-      {readOnly ? (
-        <p className="callout" role="status">
-          These were saved by a newer version of Slancio. Update the app on this phone to change them.
-        </p>
-      ) : null}
       <div className="chips wrap tap" role="group" aria-labelledby="nu-allergies">
         {ALLERGENS.map((a) => (
           <button
@@ -372,7 +362,6 @@ function Allergies({ recipes }: { recipes: boolean }): ReactNode {
             type="button"
             className={`chip${on(a) ? ' on' : ''}`}
             aria-pressed={on(a)}
-            disabled={readOnly}
             onClick={() => toggle(a)}
           >
             {on(a) ? <span aria-hidden="true">✓ </span> : null}

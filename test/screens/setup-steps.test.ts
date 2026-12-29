@@ -9,7 +9,6 @@ import { areaOfTab, displayName, initialOf, needsSetup, toFinish } from '../../s
 import { dayPageShown, timeline } from '../../src/app/lib/dated.ts';
 import { setSuggestions, suggestionsOn } from '../../src/app/lib/diet.ts';
 import { allDocs, cfg } from '../../src/app/lib/docs.ts';
-import { IDEAS } from '../../src/app/lib/storage.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import * as plan from '../../src/app/lib/changes/plan.ts';
 import {
@@ -336,20 +335,7 @@ describe('Done with nothing changed keeps the plan as it is', () => {
       c.history.changes = c.history.changes.filter((ch) => Object.keys(ch.before).length);
       if (!c.history.changes.length && !('ledger' in c.history)) delete c.history;
     }
-    return JSON.stringify([Object.entries(all).map(([k, v]) => [k, v.data]), localStorage.getItem(IDEAS)]);
-  };
-  // The meal ideas chosen for the week live on the phone: Done must keep them.
-  beforeEach(() => {
-    const m = new Map<string, string>();
-    vi.stubGlobal('localStorage', {
-      getItem: (k: string) => m.get(k) ?? null,
-      setItem: (k: string, v: string) => void m.set(k, v),
-      removeItem: (k: string) => void m.delete(k),
-    });
-  });
-  afterEach(() => vi.unstubAllGlobals());
-  const withIdeas = (): void => {
-    localStorage.setItem(IDEAS, JSON.stringify({ v: 4, days: { [WED]: { id: { dinner: 'd2' }, n: { dinner: 1 } } } }));
+    return JSON.stringify(Object.entries(all).map(([k, v]) => [k, v.data]));
   };
   const doneAsIs = (area: SetupArea): void => {
     const o = area === 'planner' ? setUpPlanner(plannerFrom(cfg().schedule)) : SET_UP[area](answersNow(WED), WED);
@@ -416,7 +402,6 @@ describe('Done with nothing changed keeps the plan as it is', () => {
   for (const area of AREAS) {
     it(`${area}: the default plan`, () => {
       fresh();
-      withIdeas();
       const before = plain();
       doneAsIs(area);
       expect(plain()).toBe(before);
@@ -424,7 +409,6 @@ describe('Done with nothing changed keeps the plan as it is', () => {
     });
     it(`${area}: an awkward plan`, () => {
       awkward();
-      withIdeas();
       const before = plain();
       doneAsIs(area);
       expect(plain()).toBe(before);

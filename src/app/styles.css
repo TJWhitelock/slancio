@@ -1121,13 +1121,13 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 .swa .mid{background:var(--ink2);color:var(--bg)}
 .swa .bad{background:var(--bad);color:var(--bg)}
 
-/* ---------- Plan your week and meals as ideas (Phase I) ---------- */
+/* ---------- Plan your week (Phase I) ---------- */
 /* A day saved as it was (frozen in the plan's history): one kind line above its rows. */
 .hsub.saved{color:var(--ink2);margin:0 0 var(--s2)}
 /* A row that can't be picked (a day a workout can't move to): its words stay readable, in the quieter ink. */
 .rowb:disabled{cursor:default}
 .rowb:disabled .what{color:var(--ink2)}
-/* "I had the idea", with the idea's name under it. */
+/* A button's second line, smaller ("That day only"). */
 .btn .btnsub{display:block;font-size:var(--t2);font-weight:400;color:inherit}
 /* ---------- Phase L1: Option A shell ---------- */
 /* A hero's actions: its one main button, and "···" for the rest, a square on the fill as tall as the button. */

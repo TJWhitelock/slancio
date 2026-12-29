@@ -15,7 +15,7 @@ import { macroBy } from '../../lib/macroby.ts';
 import { mealWindows } from '../../lib/mealtimes.ts';
 import { gramsText, shownRecipe } from '../../lib/recipepage.ts';
 import { caloriesOn, logMeals, startSlot } from '../../lib/recipes.ts';
-import { keptRecipe, recipeLog, totalsAdd } from '../../lib/recipestore.ts';
+import { recipeLog, totalsAdd } from '../../lib/recipelog.ts';
 import { RadioGrid } from '../ui.tsx';
 import { SheetPage } from './frame.tsx';
 
@@ -29,9 +29,9 @@ export function LogRecipeSheet(p: { code: string; meal: DaySlot; pct: number }):
     ),
     // Drawn again when the meal it would replace changed while the sheet was open (past midnight, or another phone).
     [, redraw] = useReducer((n: number) => n + 1, 0);
-  const r = shownRecipe(p.code) ?? keptRecipe(p.code),
-    idea = r ? recipeLog(r, p.pct) : null;
-  if (!idea)
+  const r = shownRecipe(p.code),
+    portion = r ? recipeLog(r, p.pct) : null;
+  if (!portion)
     return (
       <SheetPage title={RECIPE_WORDS.logIt}>
         <p className="m0">{RECIPE_WORDS.error}</p>
@@ -41,7 +41,7 @@ export function LogRecipeSheet(p: { code: string; meal: DaySlot; pct: number }):
     macros = macrosOnDay(t),
     totals = macros && macroBy(t) === 'day';
   if (totals) {
-    const a = totalsAdd(idea),
+    const a = totalsAdd(portion),
       figs = [
         ...(caloriesOn() && a.kcal != null ? [`${a.kcal} kcal`] : []),
         ...(a.p != null ? [`${a.p} g protein`] : []),
@@ -56,7 +56,7 @@ export function LogRecipeSheet(p: { code: string; meal: DaySlot; pct: number }):
           </p>
         ) : null}
         <div className="rcshow">
-          <button type="button" className="btn" onClick={() => A.logRecipe(slot, idea, null, p.code, r?.body.meal)}>
+          <button type="button" className="btn" onClick={() => A.logRecipe(slot, portion, null, p.code, r?.body.meal)}>
             {RECIPE_WORDS.addTotals}
           </button>
         </div>
@@ -67,9 +67,9 @@ export function LogRecipeSheet(p: { code: string; meal: DaySlot; pct: number }):
     shown = had?.done ? had.n : null,
     figs = macros
       ? [
-          ...(caloriesOn() && !idea.noKcal && !idea.label ? [`${idea.kcal} kcal`] : []),
+          ...(caloriesOn() && !portion.noKcal && !portion.label ? [`${portion.kcal} kcal`] : []),
           // As the page shows it ("51 g"); the log keeps the tenth.
-          ...(idea.label ? [] : [`${gramsText('protein', idea.p)} protein`]),
+          ...(portion.label ? [] : [`${gramsText('protein', portion.p)} protein`]),
         ]
       : [];
   return (
@@ -103,7 +103,7 @@ export function LogRecipeSheet(p: { code: string; meal: DaySlot; pct: number }):
           className="btn"
           onClick={() => {
             // Checked again as it logs: a meal it would replace that this sheet didn't name stops it, and is said.
-            if (!A.logRecipe(slot, idea, shown, p.code, r?.body.meal)) redraw();
+            if (!A.logRecipe(slot, portion, shown, p.code, r?.body.meal)) redraw();
           }}
         >
           {RECIPE_WORDS.logAs(`today’s ${mealWord(slot, meals)}`)}

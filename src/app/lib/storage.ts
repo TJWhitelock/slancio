@@ -22,12 +22,6 @@ export const REMIND_SENT = `${LS}remindsent`;
 /** When each reminder on this phone was switched on, and its "Still want it?" answers at 4 and 10 weeks (Tom, 28 Dec;
  *  lib/remindask.ts). Not a document and never synced. */
 export const REMIND_ASK = `${LS}remindask`;
-/** The meal ideas chosen for the next seven days, shuffles and "Eating out" (lib/ideas.ts). On this phone only, never
- *  synced: an idea is only a suggestion. */
-export const IDEAS = `${LS}ideas`;
-/** Recipes added to a day before the food rework (P5, 21 Dec): each one's page and sizes, read only
- *  (lib/recipestore.ts). On this phone only, never synced, like the ideas. */
-export const RECIPES = `${LS}recipes`;
 /** Whether a recipe import was live when the server last said (lib/recipestatus.ts): '1' or '0', so the Nutrition
  *  tab's book icon still shows after a reload with no connection. Not a document and never synced. */
 export const RECIPE_LIVE = `${LS}recipelive`;
@@ -67,8 +61,6 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   REMIND,
   REMIND_SENT,
   REMIND_ASK,
-  IDEAS,
-  RECIPES,
   RECIPE_LIVE,
   LARGEST,
   MYPIC,

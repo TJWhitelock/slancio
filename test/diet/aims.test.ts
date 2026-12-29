@@ -1,10 +1,8 @@
 // Food rework PR 1 (owner, 22 Dec 2026): aims per meal. Each meal's aim is the day's targets split 25 : 30 : 35 : 10
-// (3 a day: 25 : 30 : 35, no snack), kcal and protein only. The Nutrition tab's meal rows show the aim in place of an
-// idea (no shuffle), with one foot line; Daily total gets a small table; "Tick it's done" shows the meal and its tick
-// only. The meal sheet is the aim, Recent and "Type what you had". Nothing stored changes. Made-up data only.
-import { readFileSync } from 'node:fs';
+// (3 a day: 25 : 30 : 35, no snack), kcal and protein only. The Nutrition tab's meal rows show the aim (no idea, no
+// shuffle), with one foot line; Daily total gets a small table; "Tick it's done" shows the meal and its tick only. The
+// meal sheet is the aim, Recent and "Type what you had". Made-up data only.
 import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,10 +10,6 @@ import * as A from '../../src/app/lib/actions.ts';
 import { aimLine, aimsFoot, aimsOn } from '../../src/app/lib/aims.ts';
 import { allDocs } from '../../src/app/lib/docs.ts';
 import { setEatingTimes } from '../../src/app/lib/foodprefs.ts';
-import { ideaPrefs } from '../../src/app/lib/ideas.ts';
-import { parseRecipe } from '../../src/app/lib/recipepage.ts';
-import { _rereadRecipesForTest } from '../../src/app/lib/recipestore.ts';
-import { IDEAS, RECIPES } from '../../src/app/lib/storage.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
@@ -64,8 +58,7 @@ function fakeStorage(): Storage {
 }
 
 const WED = addD(MON, 2),
-  TUE = addD(MON, 1),
-  THU = addD(MON, 3);
+  TUE = addD(MON, 1);
 /** 2,000 kcal and 100 g protein (the starter plan), Track macros meal by meal unless tweaked. */
 const plan = (tweak: (c: Cfg) => void = () => {}, days: Record<string, Day> = {}): void =>
   useDocs(days, (c) => {
@@ -86,7 +79,6 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(`${WED}T12:00:00`));
   vi.stubGlobal('localStorage', fakeStorage());
-  _rereadRecipesForTest();
   plan();
   setUi({ date: WED, tab: 'food', settings: false, morePage: null, workout: false, sheet: null });
 });
@@ -167,8 +159,6 @@ describe('the Nutrition tab’s meals', () => {
     expect(h).not.toContain('Another idea for');
     expect(h).not.toContain('class="iconbtn shuf"');
     expect(text(h)).toContain('Aims: your day’s targets split 25 : 30 : 35 : 10.');
-    // No ideas chosen: nothing written to the phone's ideas.
-    expect(localStorage.getItem(IDEAS)).toBeNull();
   });
   it('a logged meal shows what was had, as before; the others keep their aims', () => {
     expect(A.logAte('breakfast', { n: 'Porridge with berries', kcal: 480, p: 32 })).toBe(true);
@@ -258,7 +248,6 @@ describe('the Nutrition tab’s meals', () => {
     ]);
     expect(text(h)).not.toContain('Aim');
     expect(h).not.toContain('Another idea for');
-    expect(localStorage.getItem(IDEAS)).toBeNull();
   });
 });
 
@@ -274,7 +263,6 @@ describe('the meal sheet', () => {
     expect(t).not.toContain('I had the idea');
     expect(t).not.toContain('Eating out');
     expect(t).not.toContain('options…');
-    expect(localStorage.getItem(IDEAS)).toBeNull();
   });
   it('"Tick it’s done": no aim', () => {
     plan((c) => {
@@ -290,34 +278,6 @@ describe('the meal sheet', () => {
     expect(t).toContain('Logged: Bean chilli');
     expect(t).not.toContain('Aim');
   });
-  it('a recipe added before this release still opens from its meal (See the recipe)', () => {
-    const DOC = JSON.parse(
-      readFileSync(join(import.meta.dirname, '..', 'recipes', 'export', 'made-up-export.json'), 'utf8'),
-    ) as { recipes: { code: string; body: unknown; sizes: unknown; sizes_nofloor?: unknown }[] };
-    const e = DOC.recipes.find((x) => x.code === 't-basic-01');
-    const r = parseRecipe({
-      import_id: 'imp-a',
-      code: 't-basic-01',
-      body: e?.body,
-      sizes: e?.sizes,
-      sizes_nofloor: e?.sizes_nofloor ?? null,
-    });
-    if (!r) throw new Error('recipe');
-    plan((c) => {
-      c.settings.diet = 'any';
-      c.settings.mealPrefs = { ...c.settings.mealPrefs, diet: 'any' };
-    });
-    // As this phone kept it then: the recipe's page (recipestore.ts) and the choice (ideas.ts).
-    localStorage.setItem(RECIPES, JSON.stringify({ v: 1, list: [{ r, at: 1 }] }));
-    _rereadRecipesForTest();
-    localStorage.setItem(
-      IDEAS,
-      JSON.stringify({ v: 4, days: { [WED]: { rec: { dinner: { code: 't-basic-01', pct: 100, portions: 1 } } } } }),
-    );
-    const t = text(html('MealSheet', { slot: 'dinner' }));
-    expect(t).toContain('See the recipe');
-    expect(t).not.toContain('I had the idea');
-  });
   it('"What you had" has no "Keep it as one of my options" (it only fed ideas)', () => {
     const before = JSON.stringify(allDocs().cfg?.data.meals);
     const t = text(html('AteSheet', { slot: 'lunch' }));
@@ -325,85 +285,5 @@ describe('the meal sheet', () => {
     expect(t).not.toContain('Keep it as one of my');
     expect(t).not.toContain('Allergens in it');
     expect(JSON.stringify(allDocs().cfg?.data.meals)).toBe(before);
-  });
-});
-
-describe('a meal set to "Eating out" before this release', () => {
-  // Saved for lunch on Wednesday and Thursday (the phone's choices), and dinner pinned as eating out every day (the
-  // plan): the rework has no "Eating in", so nothing about eating out may stand in the way of an aim or a log.
-  const OUT_PIN = { slot: 'dinner', id: 'out', days: [0, 1, 2, 3, 4, 5, 6] } as const;
-  const CHOICES = JSON.stringify({ v: 4, days: { [WED]: { out: ['lunch'] }, [THU]: { out: ['lunch'] } } });
-  beforeEach(() => {
-    plan(() => {}, { [TUE]: { meals: { lunch: { done: true, n: 'Tuna jacket potato', kcal: 520, p: 34 } } } as Day });
-    A.saveIdeaPrefs({ ...ideaPrefs(), pins: [{ ...OUT_PIN, days: [...OUT_PIN.days] }] });
-    localStorage.setItem(IDEAS, CHOICES);
-  });
-  it('today and a later day: lunch and dinner say their aims, never "Eating out"', () => {
-    expect(rows(html('Food'))).toEqual([
-      'Breakfast Aim 500 kcal · 25 g protein',
-      'Lunch Aim 600 kcal · 30 g protein',
-      'Snack Aim 200 kcal · 10 g protein',
-      'Dinner Aim 700 kcal · 35 g protein',
-    ]);
-    setUi({ date: THU });
-    const h = html('Food', { day: true });
-    expect(rows(h)).toEqual([
-      'Breakfast Aim 500 kcal · 25 g protein',
-      'Lunch Aim 600 kcal · 30 g protein',
-      'Snack Aim 200 kcal · 10 g protein',
-      'Dinner Aim 700 kcal · 35 g protein',
-    ]);
-    expect(text(h)).not.toContain('Eating out');
-  });
-  it('daily total: the aims table has every meal, eating out or not', () => {
-    plan(
-      (c) => {
-        delete c.settings.macroBy;
-      },
-      { [TUE]: { meals: { lunch: { done: true, n: 'Tuna jacket potato', kcal: 520, p: 34 } } } as Day },
-    );
-    A.saveIdeaPrefs({ ...ideaPrefs(), pins: [{ ...OUT_PIN, days: [...OUT_PIN.days] }] });
-    localStorage.setItem(IDEAS, CHOICES);
-    expect(table(html('Food')).map((r) => r[0])).toEqual(['', 'Breakfast', 'Lunch', 'Snack', 'Dinner']);
-  });
-  it('today’s sheet: the aim, Recent and Type what you had, and both log; the stored eating out is kept', () => {
-    for (const [slot, aim] of [
-      ['lunch', 'Aim 600 kcal · 30 g protein'],
-      ['dinner', 'Aim 700 kcal · 35 g protein'],
-    ] as const) {
-      const t = text(html('MealSheet', { slot }));
-      expect(t).toContain(aim);
-      expect(t).toContain('Recent');
-      expect(t).toContain('Tuna jacket potato');
-      expect(t).toContain('Type what you had');
-      expect(t).not.toMatch(/Eating (out|in)/);
-    }
-    expect(A.logRecent('lunch', { n: 'Tuna jacket potato', kcal: 520, p: 34 })).toBe(true);
-    expect(A.logAte('dinner', { n: 'Bean chilli', kcal: 650, p: 30 })).toBe(true);
-    const r = rows(html('Food'));
-    expect(r[1]).toBe('Tuna jacket potato Lunch · 520 kcal · 34 g protein');
-    expect(r[3]).toBe('Bean chilli Dinner · 650 kcal · 30 g protein');
-    // Nothing stored about eating out is taken away: the pin and the saved choices stay as they were.
-    expect(ideaPrefs().pins).toEqual([OUT_PIN]);
-    const kept = JSON.parse(localStorage.getItem(IDEAS) ?? '{}') as { days: Record<string, { out?: string[] }> };
-    expect(kept.days[WED]?.out).toEqual(['lunch']);
-    expect(kept.days[THU]?.out).toEqual(['lunch']);
-  });
-  it('a later day’s sheet: the aim, with nothing about eating out', () => {
-    setUi({ date: THU });
-    for (const slot of ['lunch', 'dinner'] as const) {
-      const t = text(html('MealSheet', { slot }));
-      expect(t).toContain(slot === 'lunch' ? 'Aim 600 kcal · 30 g protein' : 'Aim 700 kcal · 35 g protein');
-      expect(t).not.toMatch(/Eating (out|in)/);
-    }
-  });
-  it('a day gone by is as it was: what was logged, else "not logged"', () => {
-    setUi({ date: TUE });
-    expect(rows(html('Food', { day: true }))).toEqual([
-      'Breakfast · not logged',
-      'Tuna jacket potato Lunch · 520 kcal · 34 g protein',
-      'Snack · not logged',
-      'Dinner · not logged',
-    ]);
   });
 });

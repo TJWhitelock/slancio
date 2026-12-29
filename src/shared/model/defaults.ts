@@ -22,7 +22,7 @@ export function shapeFor(weeks: number): Shape {
  *  because that is what existing saved days use; the name shown comes from settings.className. */
 export const CLASS_ID = 'pilates';
 
-/** The four meal kinds (the plan's own options and picks, and the meal ideas, go by these). Not the day's rows: a day's
+/** The four meal kinds (the plan's own meal options go by these). Not the day's rows: a day's
  *  meals are slotsFor(eats) (and ALL_SLOTS for reading or cleaning everything a day may hold). */
 export const SLOTS: readonly Slot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 /** Every slot a day may hold, in the day's order. */
@@ -41,7 +41,7 @@ const SLOTS_FOR: Record<EatingTimes, readonly DaySlot[]> = {
   6: ['breakfast', 'amsnack', 'lunch', 'snack', 'dinner', 'evesnack'],
 };
 export const slotsFor = (t: EatingTimes): readonly DaySlot[] => SLOTS_FOR[t];
-/** A slot's meal kind: every snack is a snack (its recipes, ideas and own options are the snack's). */
+/** A slot's meal kind: every snack is a snack (its recipes are the snack's). */
 export const kindOf = (s: DaySlot): Slot => (s === 'amsnack' || s === 'evesnack' ? 'snack' : s);
 /** A slot's name on its own (the afternoon snack is plain "Snack": slotName says "Afternoon snack" beside others). */
 export const SLOTN: Record<DaySlot, string> = {
@@ -338,15 +338,6 @@ export function defaultCfg(): Cfg {
         { id: 's1', n: 'Protein shake and a piece of fruit', kcal: 190, p: 25 },
         { id: 's2', n: 'Yoghurt with fruit', kcal: 150, p: 15 },
       ],
-    },
-    picks: {
-      1: { breakfast: 'b1', lunch: 'l1', dinner: 'd1', snack: 's1' },
-      2: { breakfast: 'b2', lunch: 'l2', dinner: 'd2', snack: 's2' },
-      3: { breakfast: 'b3', lunch: 'l3', dinner: 'd3', snack: 's1' },
-      4: { breakfast: 'b1', lunch: 'l1', dinner: 'd1', snack: 's2' },
-      5: { breakfast: 'b2', lunch: 'l2', dinner: 'd2', snack: 's1' },
-      6: { breakfast: 'b3', lunch: 'l3', dinner: 'd3', snack: 's2' },
-      0: { breakfast: 'b1', lunch: 'l1', dinner: 'out', snack: 's1' },
     },
     habits: [],
     retired: {},

@@ -9,7 +9,7 @@ import { cleanDay } from '../../src/shared/model/validate.ts';
 import type { Cfg, Day, Slot } from '../../src/shared/model/types.ts';
 import { applyPatch, combine, type Done, patchDays, stateKey } from '../../src/app/lib/planchange.ts';
 import { addWorkoutDay, copyWeekday, moveWorkout, setWeekday, setWeeklyTarget } from '../../src/app/lib/weekplan.ts';
-import { ideaFor, loadIdeaPrefs, logAte, logIdea, saveIdeaPrefs } from '../../src/app/lib/mealweek.ts';
+import { logAte, logPortion } from '../../src/app/lib/logfood.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 function deepFreeze<T>(o: T): T {
@@ -51,7 +51,6 @@ const dayArb: fc.Arbitrary<Day> = fc.record(
       { maxLength: 2, selector: (x) => x.id },
     ),
     gym: fc.record({ choice: fc.constantFrom('upper', 'none'), done: fc.boolean() }),
-    pick: fc.dictionary(slot, fc.constantFrom('b1', 'l2', 'd3', 'out', 'gone')),
     meals: fc.dictionary(
       slot,
       fc.record({
@@ -95,14 +94,8 @@ const opArb = fc.oneof(
     at: fc.option(fc.constantFrom({ s: '23:00', e: '00:30' }, { s: '06:00', e: '07:00' }, { s: '09:00', e: '' })),
     now: fc.option(fc.constantFrom('00:00', '12:00', '23:59')),
   }),
-  fc.record({ k: fc.constant('idea'), d: date, s: slot, n: fc.nat(3) }),
-  fc.record({
-    k: fc.constant('pin'),
-    s: slot,
-    v: fc.constantFrom('b1', 'l2', 'd3', 'out', 'lib-lentil-soup'),
-    days: fc.uniqueArray(fc.integer({ min: 0, max: 6 }), { minLength: 1, maxLength: 3 }),
-  }),
-  fc.record({ k: fc.constant('ate'), d: date, s: fc.option(slot), keep: fc.boolean(), p: fc.option(fc.nat(100)) }),
+  fc.record({ k: fc.constant('portion'), d: date, s: slot, kcal: fc.nat(900), p: fc.nat(60), noKcal: fc.boolean() }),
+  fc.record({ k: fc.constant('ate'), d: date, s: fc.option(slot), p: fc.option(fc.nat(100)) }),
 );
 
 describe('r2 reviewer property: apply then undo restores exactly', () => {
@@ -145,17 +138,15 @@ describe('r2 reviewer property: apply then undo restores exactly', () => {
                     ...(op.at ? { at: op.at } : {}),
                     ...(op.now ? { now: op.now } : {}),
                   });
-                case 'idea': {
-                  const prefs = loadIdeaPrefs(c).prefs,
-                    idea = ideaFor(c, prefs, op.d, op.s, op.n);
-                  return idea ? logIdea(c, dayOf, op.d, op.s, idea) : { ok: false };
-                }
-                case 'pin': {
-                  const prefs = loadIdeaPrefs(c).prefs;
-                  return saveIdeaPrefs(c, { ...prefs, pins: [...prefs.pins, { slot: op.s, id: op.v, days: op.days }] });
-                }
+                case 'portion':
+                  return logPortion(c, dayOf, op.d, op.s, {
+                    n: 'Bean stew',
+                    kcal: op.kcal,
+                    p: op.p,
+                    ...(op.noKcal ? { noKcal: true as const } : {}),
+                  });
                 default:
-                  return logAte(c, dayOf, op.d, { n: 'Soup', p: op.p, slot: op.s ?? undefined, keep: op.keep });
+                  return logAte(c, dayOf, op.d, { n: 'Soup', p: op.p, slot: op.s ?? undefined });
               }
             };
             let r = run(op1, before, dayOf);

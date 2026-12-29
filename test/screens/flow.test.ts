@@ -6,7 +6,6 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { suggestTargets } from '../../src/app/lib/setup.ts';
-import { loadIdeaPrefs } from '../../src/app/lib/mealweek.ts';
 import { studyPlans } from '../../src/app/lib/studyplans.ts';
 import * as A from '../../src/app/lib/actions.ts';
 import { useDocs } from '../fixtures.ts';
@@ -246,7 +245,7 @@ describe('Nutrition', () => {
     ).toBeNull();
     const s = cfg().settings;
     expect([s.diet, s.kcal, s.protein, s.track.kcal, s.track.food]).toEqual(['vegan', 0, 0, false, 'mfp']);
-    expect(loadIdeaPrefs(cfg()).prefs.allergens).toEqual(['peanuts']);
+    expect(s.mealPrefs.allergens).toEqual(['peanuts']);
     expect(cfg().settings.setup?.todo).not.toContain('diet');
   });
   it('Work them out: the calculator from the sex in About you, with its result', () => {
@@ -469,7 +468,6 @@ describe('phase 2 (15 Dec)', () => {
   beforeEach(() => fresh());
   it('a new plan has no starter meals, meal rotation or exam taper', () => {
     expect(Object.values(cfg().meals).map((x) => x.length)).toEqual([0, 0, 0, 0]);
-    for (const day of Object.values(cfg().picks)) expect(day).toEqual({});
     expect(cfg().settings.taper).toBe(false);
   });
 });

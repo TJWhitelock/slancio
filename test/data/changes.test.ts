@@ -48,10 +48,12 @@ describe('a day', () => {
 });
 
 describe('meals', () => {
-  it('ticks the planned meal with its numbers', () => {
-    expect(meals.toggleMeal(MON, 'breakfast')).toBe(true);
-    expect(readDay(MON).meals?.breakfast).toMatchObject({ id: 'b1', kcal: 300, p: 20, done: true });
-    expect(meals.toggleMeal(MON, 'breakfast')).toBe(false);
+  it('takes a logged meal off the day, and does nothing when none is logged', () => {
+    useDocs({ [MON]: { meals: { lunch: { id: 'own', n: 'Soup', kcal: 300, p: 12, done: true, own: true } } } });
+    meals.takeOffMeal(MON, 'lunch');
+    expect(readDay(MON).meals?.lunch).toBeUndefined();
+    meals.takeOffMeal(MON, 'breakfast');
+    expect(readDay(MON).meals?.breakfast).toBeUndefined();
   });
   it('needs calories or protein for MyFitnessPal totals', () => {
     expect(meals.saveMfp(MON, { kcal: null, p: null, c: 100, f: null, fi: null }).ok).toBe(false);

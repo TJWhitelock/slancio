@@ -101,7 +101,7 @@ export function placeMeals<T, M>(
 
 /* ----- the time a meal was had ----- */
 /** The time to record when a meal is logged: now, for today; nothing for another day (it sits at its part of the
- *  day). Pass it to mealweek.ts logAte/logIdea/logRecent as `at`. */
+ *  day). Pass it to logfood.ts logAte/logPortion/logRecent as `at`. */
 export function tickTime(d: string, now: Date = new Date()): string | undefined {
   const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   return d === day ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : undefined;

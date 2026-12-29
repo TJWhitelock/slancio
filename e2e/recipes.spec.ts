@@ -2,7 +2,7 @@
 // food rework PR 3, 22 Dec), the Recipes list sized for your portion, its Filters sheet, and its states (loading,
 // nothing matches, diet and allergies leaving out most, a figure not known, offline); the Recipes switches and Meals a
 // day (Settings › Nutrition since 22 Dec); the recipe page and Log it (in place of Add to a day) in Track macros (per
-// meal, and Daily total adding to today's totals) and Tick it's done; the book icon offline after a reload; a recipe added to a day before PR 3 still opening from its meal; moderate recipes (food rework PR 9) listed only with Moderate protein on, the only snacks then. The clock is pinned (a Wednesday
+// meal, and Daily total adding to today's totals) and Tick it's done; the book icon offline after a reload; moderate recipes (food rework PR 9) listed only with Moderate protein on, the only snacks then. The clock is pinned (a Wednesday
 // at 12:30). The recipes are the made-up export
 // (test/recipes/export), loaded through the real import script (scripts/recipe-import.ts) into the local server's
 // throwaway database. Made-up people and recipes only.
@@ -588,56 +588,6 @@ test('Log it, Daily total (the default): no meal to pick; it adds to today’s t
   } finally {
     await fetch(`${baseURL}__mode`, { method: 'POST', body: 'ok' });
   }
-  await page.context().close();
-});
-
-test('a recipe added to a day before the cookbook still opens from its meal’s sheet, offline too; nothing it kept changes', async ({
-  browser,
-  baseURL,
-}) => {
-  if (!baseURL) throw new Error('no baseURL');
-  await importRecipes(baseURL);
-  const page = await open(browser, baseURL, { user: 'recipesg@example.com', tweak: byMeal });
-  // What Add to a day kept on this phone (the choices and the recipe's page), as an older app left them.
-  const code = 't-pouch-01';
-  const kept = await page.evaluate(async (c) => {
-    const r = await (await fetch(`/api/recipes/${c}`)).json();
-    const pct = r.sizes.stepper[r.sizes.authored_index].pct as number;
-    localStorage.setItem('plantracker:recipes', JSON.stringify({ v: 1, list: [{ r, at: Date.now() }] }));
-    const ideas = JSON.stringify({ v: 4, days: { '2026-12-16': { rec: { dinner: { code: c, pct, portions: 2 } } } } });
-    localStorage.setItem('plantracker:ideas', ideas);
-    return ideas;
-  }, code);
-  await page.reload();
-  await expect(page.locator('#tabs')).toBeVisible();
-  // Offline from here: the server answers nothing.
-  await fetch(`${baseURL}__mode`, { method: 'POST', body: 'down' });
-  try {
-    await page.goto('/#diet');
-    // The meal's row shows its aim, not the recipe (food rework, 22 Dec); the recipe is in its sheet.
-    const row = mealRow(page, 'Dinner');
-    await expect(row).toContainText(/Aim [\d,]+ kcal · \d+ g protein/);
-    await row.getByRole('button').first().click();
-    const see = sheet(page).getByRole('button', { name: /^See the recipe/ });
-    await expect(see).toContainText(' kcal · ');
-    await expect(see).toContainText('sized for your dinner');
-    await view(page, '19-meal-sheet-added');
-    await see.click();
-    await expect(
-      page.getByRole('heading', { level: 2, name: 'Test bowl, a whole pouch, one wrap and patties' }),
-    ).toBeVisible();
-    await expect(page.locator('.rcing .row').first()).toBeVisible();
-    await expect(page.getByRole('radiogroup', { name: 'Portions' }).getByRole('radio', { name: '2' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
-    await expect(logIt(page)).toBeVisible();
-    await view(page, '20-recipe-added-offline');
-  } finally {
-    await fetch(`${baseURL}__mode`, { method: 'POST', body: 'ok' });
-  }
-  // Reading it wrote nothing to what the phone kept.
-  expect(await page.evaluate(() => localStorage.getItem('plantracker:ideas'))).toBe(kept);
   await page.context().close();
 });
 

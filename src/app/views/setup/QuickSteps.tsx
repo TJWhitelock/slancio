@@ -2,7 +2,7 @@
 // YourWeek.tsx, 27 Dec), Nutrition as "What you eat" and "Your targets". What they don't ask comes from lib/flow.ts
 // (fillExercise, quickDiet); Nutrition's full pages stay as Fine-tune.
 import { type ReactNode, useId } from 'react';
-import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/meals.ts';
+import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/prefs.ts';
 import { RUN_ANSWERS, RUN_FOR, RUN_FOR_QUESTION, RUN_QUESTION } from '../../../shared/model/runwalk.ts';
 import * as F from '../../lib/flow.ts';
 import { AIM, DAY, type DayKind, SESSIONS, type Sessions } from '../../lib/setup.ts';

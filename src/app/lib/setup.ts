@@ -1,5 +1,5 @@
 // Builds a new person's plan from the answers in the setup screens.
-// Workouts and meal ideas start from the general starter plan, and everything can be edited later.
+// Workouts start from the general starter plan, and everything can be edited later.
 import { MODERATE_G_PER_KG } from '../../shared/model/foodprefs.ts';
 import { kcalFloor } from './kcalfloor.ts';
 import { addD, diffD, earlier, mins, wkStart, today, uid } from '../../shared/model/dates.ts';
@@ -286,7 +286,6 @@ export function buildPlan(a: SetupAnswers): Cfg {
   if (a.trainer) c.trainer = cleanAnswers(a.trainer);
   if (a.clean) {
     c.meals = { breakfast: [], lunch: [], dinner: [], snack: [] };
-    c.picks = {};
     c.settings.taper = false;
   }
   c.goals = setupGoals(a);

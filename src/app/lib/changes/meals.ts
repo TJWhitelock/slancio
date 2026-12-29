@@ -1,22 +1,15 @@
 // Changes to what was eaten on a day. Every function takes the day it changes and saves it.
-import type { DaySlot, MealLog, Mfp } from '../../../shared/model/types.ts';
+import type { DaySlot, Mfp } from '../../../shared/model/types.ts';
 import { cfg, editDay, readDay, saveDay } from '../docs.ts';
-import { foodTotals, mealFor } from '../plan.ts';
+import { foodTotals } from '../plan.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 
-const mealLog = (day: string, s: DaySlot): MealLog => {
-  const m = mealFor(day, s);
-  return { id: m.id, n: m.n, kcal: m.kcal, p: m.p, out: !!m.out, done: true };
-};
-/** Ticks or unticks the planned meal. Returns whether it is now eaten. */
-export function toggleMeal(day: string, s: DaySlot): boolean {
+/** Takes a meal logged for the day off it ("Not had after all"). Nothing logged: nothing changes. */
+export function takeOffMeal(day: string, s: DaySlot): void {
+  if (!readDay(day).meals?.[s]) return;
   const r = editDay(day);
-  r.meals ??= {};
-  const now = !r.meals[s]?.done;
-  if (now) r.meals[s] = mealLog(day, s);
-  else delete r.meals[s];
+  delete r.meals?.[s];
   saveDay(day);
-  return now;
 }
 /** The day's totals copied from MyFitnessPal. */
 export function saveMfp(day: string, m: Mfp): Outcome {

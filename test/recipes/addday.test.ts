@@ -1,19 +1,10 @@
-// The recipe page and what is left of Add to a day (P5, 21 Dec; its sheet is Log it since food rework PR 3,
-// test/recipes/logit.test.ts): the choices (version 4, a recipe per meal, still read), the recipe as the meal's idea
-// (from this phone's copy, kept before the food rework), logging its figures, the size picked for your portion with the
-// same rules as the list, and the page's words. Made-up people and recipes only (the made-up export).
+// The recipe page (P5, 21 Dec; logging a recipe is Log it since food rework PR 3, test/recipes/logit.test.ts): the
+// size picked for your portion with the same rules as the list, and the page's words. Made-up people and recipes only
+// (the made-up export).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cfg, readDay } from '../../src/app/lib/docs.ts';
-import {
-  type Choices,
-  type IdeaPrefs,
-  loadChoices,
-  loadIdeaPrefs,
-  logIdea,
-  mealRow,
-} from '../../src/app/lib/mealweek.ts';
+import { describe, expect, it } from 'vitest';
+import type { cfg } from '../../src/app/lib/docs.ts';
 import {
   allergenLines,
   figures,
@@ -23,9 +14,6 @@ import {
   type RecipeData,
   rendered,
 } from '../../src/app/lib/recipepage.ts';
-import { _rereadRecipesForTest, ideaOfRecipe, keptRecipe } from '../../src/app/lib/recipestore.ts';
-import { RECIPES } from '../../src/app/lib/storage.ts';
-import { today } from '../../src/shared/model/dates.ts';
 import { pickModerate, pickSize, saltCapCg, satFatCapDg } from '../../src/shared/recipes/rules.ts';
 import type { Sizes } from '../../src/shared/recipes/types.ts';
 import { LINE_MODERATE, LINE_PORTIONS, RECIPE_WORDS } from '../../src/shared/recipes/words.ts';
@@ -53,20 +41,6 @@ function recipe(code: string): RecipeData {
   if (!r) throw new Error(code);
   return r;
 }
-function fakeStorage(): Storage {
-  const m = new Map<string, string>();
-  return {
-    get length() {
-      return m.size;
-    },
-    key: (i: number) => [...m.keys()][i] ?? null,
-    getItem: (k: string) => m.get(k) ?? null,
-    setItem: (k: string, v: string) => void m.set(k, v),
-    removeItem: (k: string) => void m.delete(k),
-    clear: () => m.clear(),
-  };
-}
-const T = today();
 const her = (tweak: (c: ReturnType<typeof cfg>) => void = () => {}, days = {}): void =>
   useDocs(days, (c) => {
     c.settings.track.food = 'mfp';
@@ -77,110 +51,6 @@ const her = (tweak: (c: ReturnType<typeof cfg>) => void = () => {}, days = {}): 
     c.settings.mealPrefs = { ...c.settings.mealPrefs, diet: 'any' };
     tweak(c);
   });
-const prefs = (o: Partial<IdeaPrefs> = {}): IdeaPrefs => ({ ...loadIdeaPrefs(cfg()).prefs, pins: [], ...o });
-const REC = { code: 't-basic-01', pct: 90, portions: 2 as const };
-/** Recipes as this phone kept them when they were added to a day, before the food rework (recipestore.ts). */
-const keptBefore = (...rs: RecipeData[]): void => {
-  localStorage.setItem(RECIPES, JSON.stringify({ v: 1, list: rs.map((r, i) => ({ r, at: i + 1 })) }));
-  _rereadRecipesForTest();
-};
-/** The choices with a recipe added to today's dinner, as they were kept then. */
-const added = (rec: typeof REC): Choices => ({ v: 4, days: { [T]: { rec: { dinner: rec } } } });
-
-beforeEach(() => {
-  vi.stubGlobal('localStorage', fakeStorage());
-  _rereadRecipesForTest();
-});
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
-
-describe('the choices, version 4: a recipe per meal', () => {
-  it('reads a recipe per meal, drops one it cannot read, reads version 3 as it was, and leaves version 5 alone', () => {
-    const raw = {
-      v: 4,
-      days: {
-        [T]: {
-          rec: {
-            dinner: REC,
-            lunch: { code: 't-x', pct: 100, portions: 3 },
-            snack: { code: '__proto__', pct: 100, portions: 1 },
-            breakfast: { code: 'a'.repeat(17), pct: 100, portions: 1 },
-            tea: REC,
-          },
-        },
-      },
-    };
-    expect(loadChoices(raw, T)).toEqual({ v: 4, days: { [T]: { rec: { dinner: REC } } } });
-    expect(loadChoices({ v: 3, days: { [T]: { id: { lunch: 'l1' }, rec: { dinner: REC } } } }, T)).toEqual({
-      v: 4,
-      days: { [T]: { id: { lunch: 'l1' } } },
-    });
-    expect(loadChoices({ v: 5, days: {} }, T)).toBeNull();
-  });
-});
-
-describe('the recipe as the meal’s idea, from this phone’s copy', () => {
-  it('shows its name and one portion’s figures of the size added, and logs those, carbs, fat and fibre too', () => {
-    her();
-    const r = recipe('t-basic-01');
-    keptBefore(r);
-    const row = mealRow(cfg(), prefs(), readDay, T, 'dinner', added(REC));
-    const size = r.sizes.stepper.find((s) => s.pct === 90);
-    expect(row.idea).toMatchObject({
-      n: 'Test bowl, every unit',
-      from: 'recipe',
-      kcal: size?.kcal,
-      p: size?.protein,
-      rec: REC,
-    });
-    const logged = logIdea(cfg(), readDay, T, 'dinner', row.idea as never);
-    if (!logged.ok) throw new Error(logged.problem);
-    const m = logged.days[T]?.meals?.dinner;
-    const n = size?.nutrition;
-    expect(m).toMatchObject({ n: 'Test bowl, every unit', kcal: size?.kcal, p: size?.protein, done: true });
-    expect(m?.c).toBe(Math.round((n?.carbohydrate.value ?? 0) * 10) / 10);
-    expect(m?.f).toBe(Math.round((n?.fat.value ?? 0) * 10) / 10);
-    // Fibre is only "at least" for this bowl: not logged as a figure it isn't.
-    expect(n?.fibre.value).toBeNull();
-    expect(m?.fi).toBeUndefined();
-  });
-
-  it('is left out when the diet or allergies now leave it out, or this phone no longer has it', () => {
-    her((c) => {
-      c.settings.diet = 'vegetarian';
-      c.settings.mealPrefs = { ...c.settings.mealPrefs, diet: 'vegetarian' };
-    });
-    keptBefore(recipe('t-basic-01'));
-    expect(mealRow(cfg(), prefs(), readDay, T, 'dinner', added(REC)).idea?.from).not.toBe('recipe');
-    her((c) => {
-      c.settings.mealPrefs = { ...c.settings.mealPrefs, allergens: ['eggs'] };
-    });
-    expect(mealRow(cfg(), prefs({ allergens: ['eggs'] }), readDay, T, 'dinner', added(REC)).idea?.from).not.toBe(
-      'recipe',
-    );
-    her();
-    expect(mealRow(cfg(), prefs(), readDay, T, 'dinner', added({ ...REC, code: 't-count-01' })).idea?.from).not.toBe(
-      'recipe',
-    );
-  });
-});
-
-describe('the phone’s store of recipes', () => {
-  it('an idea reads a size kept, even one only the sizes with no protein floor have', () => {
-    keptBefore(recipe('t-salty-01'));
-    expect(ideaOfRecipe({ code: 't-salty-01', pct: 75, portions: 1 })?.kcal).toBe(
-      recipe('t-salty-01').nofloor?.stepper[0]?.kcal,
-    );
-    expect(keptRecipe('t-salty-01')?.body.name).toBe(recipe('t-salty-01').body.name);
-  });
-  it('junk in storage reads as nothing', () => {
-    localStorage.setItem(RECIPES, '{"v":1,"list":[{"r":{"code":"x"},"at":1},"junk"]}');
-    _rereadRecipesForTest();
-    expect(keptRecipe('x')).toBeNull();
-  });
-});
-
 describe('the recipe page', () => {
   it('picks your portion’s size with the list’s rules, and steps only through sizes within your caps', () => {
     her();

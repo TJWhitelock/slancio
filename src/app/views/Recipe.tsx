@@ -2,9 +2,8 @@
 // figures for your portion, Smaller | Larger through the sizes within your caps, Portions 1 · 2 · 4 (times and pan sizes
 // stay for one portion), the allergens from its ingredients and "Check labels", the ingredients, method, storage and
 // what to do with the rest of a pack, the Slancio kitchen and CoFID licence credit, and Log it fixed at the bottom (food
-// rework PR 3, 22 Dec: one of today's meals, the size shown). Opened from a row of the Recipes list, or from a meal's
-// sheet ("See the recipe", a recipe added to a day before PR 3) with the size and portions added; an added recipe opens
-// from this phone's copy when there is no connection.
+// rework PR 3, 22 Dec: one of today's meals, the size shown). Opened from a row of the Recipes list, at the size it
+// picked, or from its address.
 import { type ReactNode, useEffect, useReducer, useRef, useState } from 'react';
 import { today } from '../../shared/model/dates.ts';
 import { slotName } from '../../shared/model/defaults.ts';
@@ -40,7 +39,6 @@ import {
   yourMeal,
 } from '../lib/recipepage.ts';
 import { logItOn, logMeals, noteRecent, savedNow, setSaved } from '../lib/recipes.ts';
-import { keptRecipe } from '../lib/recipestore.ts';
 import { openSheet, type RecipeView, ui } from '../lib/ui.ts';
 import { holdScreen } from '../lib/wake.ts';
 
@@ -56,15 +54,12 @@ export function RecipePage(): ReactNode {
     setRes(null);
     void fetchRecipe(code, stop.signal).then((r) => {
       if (stop.signal.aborted) return;
-      // No connection (or a problem): this phone's copy of a recipe added to a day.
-      const kept = r.k === 'offline' || r.k === 'error' ? keptRecipe(code) : null;
-      const out: RecipeResult = kept ? { k: 'ok', r: kept } : r;
-      if (out.k === 'ok') {
-        rememberRecipe(out.r);
+      if (r.k === 'ok') {
+        rememberRecipe(r.r);
         // First in Recent once it is shown, with its own meal (only these are kept on the phone).
-        noteRecent(out.r.code, out.r.body.meal);
+        noteRecent(r.r.code, r.r.body.meal);
       }
-      setRes(out);
+      setRes(r);
     });
     return () => stop.abort();
   }, [code, tries]);
@@ -116,7 +111,7 @@ function RecipeShown({ d, v }: { d: RecipeData; v: RecipeView }): ReactNode {
     ps = pageSizes(d, meal, v.sw),
     many = b.portions.length > 1;
   const [i, setI] = useState(() => (v.pct !== undefined && !ps.over ? nearestIndex(ps, v.pct) : ps.at)),
-    [portions, setPortions] = useState<1 | 2 | 4>(() => (many && v.portions ? v.portions : 1));
+    [portions, setPortions] = useState<1 | 2 | 4>(1);
   // Ticked ingredients and the method's step, kept on this phone for today (UX review, 23 Dec). A page left open past
   // midnight starts the new day with nothing ticked: the day is read again as it is drawn, and when the phone is back
   // in view.

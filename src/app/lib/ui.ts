@@ -204,8 +204,8 @@ export interface Ui {
   friend: string | null;
   /** Friends' two tabs (owner, 17 Dec): Following (#friends) or Followers (#friends/followers). */
   friendsView: FriendsView;
-  /** The recipe page (P5, 21 Dec): which recipe (#diet/recipe/<code>), for which meal, and the size and portions to
-   *  start on (the list's pick, or what was added to a day); null on any other page. */
+  /** The recipe page (P5, 21 Dec): which recipe (#diet/recipe/<code>), for which meal, and the size to start on (the
+   *  list's pick); null on any other page. */
   recipe: RecipeView | null;
   /** Logged before or Recent (28 Dec): which, for which meal, from its address (#diet/recipelist/dinner/logged), so a
    *  reload shows the same list; null on any other page. */
@@ -253,7 +253,6 @@ export interface RecipeView {
   code: string;
   meal?: Slot;
   pct?: number;
-  portions?: 1 | 2 | 4;
   /** From the Recipes list: the switches it used (its own, from its Filters), so the page sizes it the same way. */
   sw?: FoodSwitches;
 }

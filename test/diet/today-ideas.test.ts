@@ -1,16 +1,11 @@
-// Food rework PR 4 (owner, 22 Dec 2026): meal ideas are gone, and nothing on screen changes pins, "Eating out" or the
-// Meal suggestions switch any more. So an unlogged meal's row on Today (and the timeline's meal row wherever it is
-// drawn) reads the same whatever of those is stored: no idea, no "Eating out", no shuffle, and drawing it chooses and
-// writes no ideas. Logged meals and days gone by are as before. Everything stored stays as it was. Made-up data only.
+// Food rework PR 4 (owner, 22 Dec 2026) took meal ideas off the screens, and the engine behind them went on 29 Dec.
+// An unlogged meal's row on Today (and the timeline's meal row wherever it is drawn) is its name alone, the same with
+// meal suggestions on or off: no idea, no "Eating out", no shuffle. Made-up data only.
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import * as A from '../../src/app/lib/actions.ts';
-import { cfg } from '../../src/app/lib/docs.ts';
 import { timeline } from '../../src/app/lib/dated.ts';
-import { ideaPrefs } from '../../src/app/lib/ideas.ts';
-import { IDEAS } from '../../src/app/lib/storage.ts';
 import { splitDay } from '../../src/app/lib/today.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -27,20 +22,6 @@ async function load(file: string, name: string): Promise<void> {
 }
 const html = (name: string, props: Record<string, unknown> = {}): string =>
   renderToStaticMarkup(createElement(S[name] as Screen, props));
-function fakeStorage(): Storage {
-  const m = new Map<string, string>();
-  return {
-    get length() {
-      return m.size;
-    },
-    key: (i: number) => [...m.keys()][i] ?? null,
-    getItem: (k: string) => m.get(k) ?? null,
-    setItem: (k: string, v: string) => void m.set(k, v),
-    removeItem: (k: string) => void m.delete(k),
-    clear: () => m.clear(),
-  };
-}
-
 const WED = addD(MON, 2),
   TUE = addD(MON, 1),
   THU = addD(MON, 3);
@@ -54,18 +35,8 @@ const plan = (tweak: (c: Cfg) => void = () => {}): void =>
     c.settings.protein = 100;
     tweak(c);
   });
-const EVERY = [0, 1, 2, 3, 4, 5, 6];
-/** Each stored idea setting no screen can change any more. */
+/** Each stored setting the meal rows don't read. */
 const STORED: Record<string, () => void> = {
-  'dinner pinned as eating out': () =>
-    A.saveIdeaPrefs({ ...ideaPrefs(), pins: [{ slot: 'dinner', id: 'out', days: [...EVERY] }] }),
-  'breakfast pinned to a meal': () =>
-    A.saveIdeaPrefs({ ...ideaPrefs(), pins: [{ slot: 'breakfast', id: 'lib-yog-granola', days: [...EVERY] }] }),
-  'lunch saved as eating out today and tomorrow': () =>
-    localStorage.setItem(
-      IDEAS,
-      JSON.stringify({ v: 4, days: { [WED]: { out: ['lunch'] }, [THU]: { out: ['lunch'] } } }),
-    ),
   'meal suggestions off': () => plan((c) => void (c.settings.show.mealIdeas = false)),
 };
 
@@ -92,23 +63,18 @@ beforeAll(async () => {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(`${WED}T12:00:00`));
-  vi.stubGlobal('localStorage', fakeStorage());
   plan();
 });
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
-describe('Today’s meal rows no longer read the stored idea settings', () => {
+describe('Today’s meal rows read no meal suggestions setting', () => {
   for (const d of [WED, THU, TUE])
     for (const [what, store] of Object.entries(STORED))
       it(`${d === WED ? 'today' : d === THU ? 'tomorrow' : 'yesterday'}: the same with ${what} as with nothing stored`, () => {
         const before = screens(d);
-        localStorage.clear();
-        plan();
         store();
-        const kept = localStorage.getItem(IDEAS);
         const after = screens(d);
         expect(after.today).toBe(before.today);
         expect(after.timeline).toBe(before.timeline);
@@ -118,21 +84,10 @@ describe('Today’s meal rows no longer read the stored idea settings', () => {
           expect(h).not.toContain('Another idea for');
           expect(h).not.toContain('No idea fits');
         }
-        // Drawing the rows chooses and writes no ideas; what was stored is kept as it was.
-        expect(localStorage.getItem(IDEAS)).toBe(kept);
       });
   it('an unlogged meal is its name alone, with no idea under it', () => {
     const { timeline: t } = screens(WED);
     expect(t).not.toContain('Idea');
     expect(t).not.toContain('Greek yoghurt');
-  });
-  it('a logged meal is as before; the stored pin and suggestions switch are kept', () => {
-    plan((c) => void (c.settings.show.mealIdeas = false));
-    A.saveIdeaPrefs({ ...ideaPrefs(), pins: [{ slot: 'dinner', id: 'out', days: [...EVERY] }] });
-    const { mealRow } = screens(TUE);
-    expect(mealRow).toContain('Tuna jacket potato');
-    expect(mealRow).toContain('520 kcal · 34 g protein');
-    expect(ideaPrefs().pins).toEqual([{ slot: 'dinner', id: 'out', days: EVERY }]);
-    expect(cfg().settings.show.mealIdeas).toBe(false);
   });
 });

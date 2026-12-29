@@ -5,8 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cfg, readDay } from '../../src/app/lib/docs.ts';
 import { commit } from '../../src/app/lib/changes/dated.ts';
 import { dayCounts } from '../../src/app/lib/plan.ts';
-import { logAte, logIdea, logRecent, mealRow } from '../../src/app/lib/mealweek.ts';
-import { loadIdeaPrefs } from '../../src/app/lib/mealweek.ts';
+import { logAte, logPortion, logRecent } from '../../src/app/lib/logfood.ts';
 import {
   DEFAULT_WINDOWS,
   mealAnchor,
@@ -120,9 +119,7 @@ describe('ticking records the time; it can be changed', () => {
     if (!r.ok) throw new Error(r.problem);
     expect(r.days[TODAY]?.meals?.lunch?.at).toBe('13:10');
     commit(r);
-    const idea = mealRow(cfg(), loadIdeaPrefs(cfg()).prefs, readDay, TODAY, 'dinner').idea;
-    if (!idea) throw new Error('no idea');
-    const i = logIdea(cfg(), readDay, TODAY, 'dinner', idea, { at: '19:45' });
+    const i = logPortion(cfg(), readDay, TODAY, 'dinner', { n: 'Bean stew', kcal: 500, p: 25 }, { at: '19:45' });
     expect(i.ok && i.days[TODAY]?.meals?.dinner?.at).toBe('19:45');
     const rc = logRecent(cfg(), readDay, TODAY, { n: 'Toast', kcal: 200, p: 8 }, 'breakfast', { at: 'nonsense' });
     expect(rc.ok && rc.days[TODAY]?.meals?.breakfast && 'at' in rc.days[TODAY].meals.breakfast).toBe(false);

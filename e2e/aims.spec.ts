@@ -10,14 +10,9 @@ import { goTab, openSettings, toTab } from './shell.ts';
 const AT = new Date(2026, 11, 16, 12, 30);
 type Mode = 'meal' | 'day' | 'tick';
 
-/** Before this release: lunch saved as eating out today and tomorrow (the phone's choices), and dinner pinned as
- *  eating out every day (the plan), with yesterday's lunch logged so Recent has a meal. */
-const OUT = {
-  pins: [{ slot: 'dinner', id: 'out', days: [0, 1, 2, 3, 4, 5, 6] }],
-  choices: JSON.stringify({ v: 4, days: { '2026-12-16': { out: ['lunch'] }, '2026-12-17': { out: ['lunch'] } } }),
-  month: {
-    '2026-12-15': { meals: { lunch: { id: 'own', n: 'Tuna jacket potato', kcal: 520, p: 34, done: true, own: true } } },
-  },
+/** Yesterday's lunch logged, so Recent has a meal. */
+const YESTERDAY = {
+  '2026-12-15': { meals: { lunch: { id: 'own', n: 'Tuna jacket potato', kcal: 520, p: 34, done: true, own: true } } },
 };
 
 async function open(
@@ -26,7 +21,7 @@ async function open(
   user: string,
   mode: Mode,
   width = 390,
-  out = false,
+  recent = false,
 ): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width, height: 844 } });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
@@ -40,24 +35,12 @@ async function open(
       c.settings.track.food = mode === 'tick' ? 'meals' : 'mfp';
       if (mode === 'meal') c.settings.macroBy = 'meal';
       else delete c.settings.macroBy;
-      if (out)
-        c.settings.mealPrefs = {
-          ...c.settings.mealPrefs,
-          ideas: { v: 1, quickWeekdays: false, protein: false, breakfast: 'any', pins: OUT.pins },
-        } as typeof c.settings.mealPrefs;
     }),
   ) as { docs: Record<string, unknown> };
-  if (out) file.docs['m-2026-12'] = { t: 1, data: OUT.month };
+  if (recent) file.docs['m-2026-12'] = { t: 1, data: YESTERDAY };
   await seed(page, JSON.stringify(file));
   await page.goto('/');
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
-  if (out) {
-    // The phone's choices, kept once the app has this account (it clears another account's on first load).
-    await page.evaluate((v) => localStorage.setItem('plantracker:ideas', v), OUT.choices);
-    await page.reload();
-    await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
-    expect(await page.evaluate(() => localStorage.getItem('plantracker:ideas'))).toBe(OUT.choices);
-  }
   await goTab(page, 'Nutrition');
   return page;
 }
@@ -224,10 +207,7 @@ test('320 px with text at 200%: the aims rows fit, the table fits its card with 
   await page.context().close();
 });
 
-test('a meal saved or pinned as Eating out before this release: its aim, Recent and Type what you had, and both log', async ({
-  browser,
-  baseURL,
-}) => {
+test('the meal sheet: its aim, Recent and Type what you had, and both log', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'aimse@example.com', 'meal', 390, true);
   await expect(rows(page).locator('small')).toHaveText([
@@ -236,33 +216,27 @@ test('a meal saved or pinned as Eating out before this release: its aim, Recent 
     'Aim 200 kcal · 12 g protein',
     'Aim 700 kcal · 42 g protein',
   ]);
-  await expect(meals(page)).not.toContainText('Eating out');
   const sheet = page.locator('#sheet');
-  // Lunch (saved as eating out today): one of the recent meals logs it.
+  // Lunch: one of the recent meals logs it.
   const lunch = rows(page).filter({ hasText: 'Lunch' });
   await lunch.locator('button.rowbtn').click();
   await expect(sheet).toContainText('Aim 600 kcal · 36 g protein');
   await expect(sheet.getByRole('button', { name: 'Type what you had' })).toBeVisible();
-  await expect(sheet).not.toContainText(/Eating (out|in)/);
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
-  await shot(page, '7-was-eating-out');
+  await shot(page, '7-recent');
   await sheet.getByRole('button', { name: /^Tuna jacket potato/ }).click();
   await expect(sheet).toBeHidden();
   await expect(lunch).toHaveClass(/\bdone\b/);
   await expect(lunch.locator('.what')).toHaveText('Tuna jacket potato');
-  // Dinner (pinned as eating out every day): typed.
+  // Dinner: typed.
   const dinner = rows(page).filter({ hasText: 'Dinner' });
   await dinner.locator('button.rowbtn').click();
   await expect(sheet).toContainText('Aim 700 kcal · 42 g protein');
-  await expect(sheet).not.toContainText(/Eating (out|in)/);
   await sheet.getByRole('button', { name: 'Type what you had' }).click();
   await sheet.getByLabel('What you ate').fill('Bean chilli');
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet).toBeHidden();
   await expect(dinner).toHaveClass(/\bdone\b/);
   await expect(dinner.locator('.what')).toHaveText('Bean chilli');
-  // Nothing stored about eating out was taken away: tomorrow's lunch is still saved as it was.
-  const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('plantracker:ideas') ?? '{}'));
-  expect(kept.days['2026-12-17']?.out).toEqual(['lunch']);
   await page.context().close();
 });

@@ -14,8 +14,8 @@ export type Kind = 'routine' | 'study' | 'gym' | 'optional' | 'note' | 'free';
 export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 /** The day's meal slots (eating times, 22 Dec): the four meal kinds (`snack` the afternoon snack, as logged days have
  *  it) and the morning and evening snacks of eating 5 or 6 times a day. A day logs by slot; anything about food rather
- *  than the day (your own options, ideas, recipes) goes by its kind (defaults.ts kindOf), so the plan's `meals` and
- *  `picks` keep the four kinds. */
+ *  than the day (your own options, recipes) goes by its kind (defaults.ts kindOf), so the plan's `meals` keep the
+ *  four kinds. */
 export type DaySlot = Slot | 'amsnack' | 'evesnack';
 /** How many times a day (eating times, 22 Dec): 3, 5 or 6 stored; absent, 4. */
 export type Eats = 3 | 5 | 6;
@@ -195,7 +195,7 @@ export interface Settings extends Record<NumSetting, number> {
   className: string;
   /** What the person studies, for tagging study sessions (e.g. "Subject A"). Up to 12. */
   subjects: string[];
-  /** The answers the meal ideas follow: diet, budget, cooking time, foods to avoid and allergens. Its diet
+  /** The meal preferences: diet, budget, cooking time, foods to avoid and allergens. Its diet
    *  is kept the same as `diet` (validate.ts), so readers of the answers follow the diet type. */
   mealPrefs: MealPrefs;
   /** Phase L5: the study plans (studyplans.ts), dated. Absent on plans from before (and null in the history for "not
@@ -322,7 +322,6 @@ export interface Cfg {
   order: string[];
   workouts: Record<string, Workout>;
   meals: Record<Slot, MealOpt[]>;
-  picks: Record<number, Partial<Record<Slot, string>>>;
   habits: Habit[];
   /** Exercises no longer in any workout (after a programme replaced them), kept so their history still has names. */
   retired: Record<string, { n: string; u?: 'sec' }>;
@@ -484,7 +483,6 @@ export interface Run {
 export interface Day {
   t?: Record<string, Tick>;
   meals?: Partial<Record<DaySlot, MealLog>>;
-  pick?: Partial<Record<DaySlot, string>>;
   extra?: Extra[];
   /** A block skipped (to: '') or moved just this week (to: the day). `plan` marks a skip the plan made, not the person
    *  (Phase I): 'next', a new workout that starts next week; 'aside', a rest day's own workout set aside. */
