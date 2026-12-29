@@ -629,7 +629,8 @@ export function Notify(): ReactNode {
                   </Row>
                 </Group>
               ) : null}
-              {/* No meal rows with Just show my targets (batch E): nothing is logged, so no meal reminders. */}
+              {/* No meal rows unless food is logged (batch E; final review S4): no meal reminders with Just show my targets or
+                  with Nutrition off. */}
               {allOn && mealRows().length ? (
                 <Group id="ntf-nutrition" title="Nutrition">
                   {mealRows().map((m) => {

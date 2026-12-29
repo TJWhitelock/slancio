@@ -40,6 +40,16 @@ describe('a change of how food is tracked sends the reminders again', () => {
     A.setArea('diet', true);
     expect(refresh).toHaveBeenCalledTimes(3);
   });
+  it('Nutrition off: no meal reminders sent or offered, and they come back with it (final review S4)', () => {
+    expect(notify.mealsEaten().length).toBeGreaterThan(0);
+    A.setArea('diet', false);
+    expect(cfg().settings.track.food).toBe('off');
+    expect(notify.mealsEaten()).toEqual([]);
+    expect(notify.mealRows()).toEqual([]);
+    expect(notify.mealsToSend({ breakfast: '08:00', dinner: '19:00' })).toEqual({});
+    A.setArea('diet', true);
+    expect(notify.mealsEaten().length).toBeGreaterThan(0);
+  });
   it('Nutrition set up again (Fine-tune) with another answer', () => {
     const d = { ...F.dietDraft(), diet: 'any' as const, allergens: [], food: 'aims' as const };
     expect(F.saveArea('diet', { ...d, targets: 'own', kcal: 3250, protein: 125, weigh: 'never' })).toBeNull();

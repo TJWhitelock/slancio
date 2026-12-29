@@ -1193,6 +1193,8 @@ describe('the re-review’s missed mutations', () => {
       )) as { Notify: FunctionComponent },
       words = (): string => text(renderToStaticMarkup(createElement(Notify)));
     await start('times');
+    // Food logged, so the breakfast reminder is sent and the page's sections show (final review S4).
+    cfg().settings.track = { ...cfg().settings.track, food: 'meals' };
     // Notifications on this phone, as saved on it (the page shows its sections while it checks).
     const { REMIND } = await import('../../src/app/lib/storage.ts');
     localStorage.setItem(
@@ -1225,7 +1227,8 @@ describe('Just the days: only the end-of-day reminder (owner, 26 Dec 20:59)', ()
       }),
     ).toBeNull();
     cfg().habits = [{ k: 'water', label: 'Water', kind: 'count', goal: 8 } as never, ...cfg().habits];
-    cfg().settings.track = { ...cfg().settings.track, weight: true, habits: true };
+    // Meals ticked, so the breakfast reminder is offered (no meal reminders unless food is logged, final review S4).
+    cfg().settings.track = { ...cfg().settings.track, weight: true, habits: true, food: 'meals' };
   };
   /** What the server sends this phone on 28 Dec with every reminder chosen (push.ts due), judged by the schedule. */
   const sentOn = async (): Promise<string[]> => {
