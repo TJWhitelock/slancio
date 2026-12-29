@@ -11,9 +11,9 @@ export const MAX_DOC_BYTES = 262_144; // 256 KB per saved document
 export const MAX_DOCS = 62;
 // Habits per plan (owner, 28 Dec: "ideally we don't need a cap"): far above real use. At it, a new habit is refused
 // with one line ("50 habits is the most there's room for."), so none is kept and then dropped by the plan's cleaner.
-// 50 keeps the habits themselves well inside a plan's 256 KB. It does not bound the plan's size: the history grows
-// with every rename, add and removal (ledger.names in history.ts, never pruned), which is tracked separately as review
-// item #8.
+// 50 keeps the habits themselves well inside a plan's 256 KB. Renames, adds and removals cost the history's ledger one
+// short entry each (ledger.habitNames in history.ts, review item 8): five years of heavy use stays under 256 KB
+// (test/goals/plan-size-five-years.test.ts).
 export const MAX_HABITS = 50;
 // Study reminders' blocks a day (the agreed study rule: 3 a day unless the person asks for more). The app sends the
 // first 3 by time; the server keeps no more (audit change 6, Tom, 28 Dec). "Also 10 min before" adds no blocks.
