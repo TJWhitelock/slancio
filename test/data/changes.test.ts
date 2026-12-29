@@ -176,10 +176,6 @@ describe('body log', () => {
     expect(body.addMeasure(TUE, m({ chest: 501 })).ok).toBe(false);
     expect(bodyLog().meas.map((x) => x.d)).toEqual([MON]);
   });
-  it('needs at least one blood result', () => {
-    expect(body.addBlood(MON, { f: null, h: null, b: null, v: null, n: ' ' }).ok).toBe(false);
-    expect(body.addBlood(MON, { f: 40, h: null, b: null, v: null, n: '' }).ok).toBe(true);
-  });
 });
 
 describe('the plan', () => {

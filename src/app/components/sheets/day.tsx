@@ -36,9 +36,7 @@ export function addPaths(d: string): AddPath[] {
     todo: AddPath[] = rec.off ? [] : [{ l: 'To-do', meta: 'Just this day, or every week', to: { k: 'addItem' } }];
   // A day to come has had no exercise, food, weigh-in or study yet: only something to do can be added to it.
   if (d > today()) return todo;
-  const xid = tr.train ? nextExtraId(rec.cardio) : null,
-    bloods = cfg().flags.bloods,
-    bodyLine = bodyLogWhat(tr.body, bloods);
+  const xid = tr.train ? nextExtraId(rec.cardio) : null;
   return [
     ...todo,
     ...(xid
@@ -54,7 +52,7 @@ export function addPaths(d: string): AddPath[] {
     ...(tr.weight
       ? [{ l: 'Weigh-in', meta: d === today() ? 'Today’s weight' : 'The day’s weight', to: { k: 'weigh', d } as Sheet }]
       : []),
-    ...(bodyLine ? [{ l: 'Body log', meta: bodyLine, page: 'body' }] : []),
+    ...(tr.body ? [{ l: 'Body log', meta: 'Measurements', page: 'body' }] : []),
     ...(tr.study ? [{ l: 'Study time', meta: 'Time you’ve already done', to: { k: 'logStudy' } as Sheet }] : []),
   ];
 }
@@ -515,21 +513,16 @@ function lastWeight(d: string): number | null {
   return null;
 }
 
-/** What the Body log holds besides the weight: "Measurements and blood results", either alone, or '' for neither. */
-export function bodyLogWhat(meas: boolean, bloods = cfg().flags.bloods): string {
-  const s = [meas ? 'Measurements' : '', bloods ? 'blood results' : ''].filter(Boolean).join(' and ');
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-/** Logging the body: today's weigh-in, or the Body log page for measurements and blood results. */
+/** Logging the body: today's weigh-in, or the Body log page for measurements. */
 export function BodySheet(): ReactNode {
   const tr = trackingOn(today()),
-    more = tr.body || cfg().flags.bloods;
+    more = tr.body;
   return (
     <SheetPage title="Log body" done>
       <div className="list">
         {tr.weight ? <RowBtn title="Weigh-in" chevron onClick={() => openSheet({ k: 'weigh', d: today() })} /> : null}
         <RowBtn
-          title={more ? bodyLogWhat(tr.body) : 'Body log'}
+          title={more ? 'Measurements' : 'Body log'}
           meta={more ? undefined : 'Every weigh-in, by week'}
           chevron
           onClick={() => {

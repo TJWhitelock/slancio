@@ -1,7 +1,7 @@
 // 200% text on the pages (owner, 22 Dec: the Recommended mockups). At 320 px in dark, with the app's largest type and
 // the phone's text at 200% as well, no page is wider than the screen: a heading's action, count or key goes to a line of
 // its own, segmented choices go one per row, a figure goes under its label, and the two tables (Trends, Body log)
-// scroll sideways inside their own card as Blood results' does. A word breaks only when it alone is wider than its
+// scroll sideways inside their own card. A word breaks only when it alone is wider than its
 // whole line. At the usual text size the same pages look as they did: headers on one row, the choices in one row with
 // their thumb, the figures beside their labels, each table the card's full width. A month of made-up logs fills the
 // tables, exams and week targets; the clock is a fixed date and stands still once the app is open. Each test signs in
@@ -50,7 +50,6 @@ const PAGES: Record<string, readonly [heading: string, tab?: string]> = {
   '#more/notify': ['Notifications'],
   '#more/data': ['Export and delete'],
   '#more/privacy': ['Privacy'],
-  '#more/guide': ['The plan in one page'],
   '#more/appearance': ['Appearance'],
   '#more/units': ['Units'],
   '#more/cardio': ['Cardio and classes'],
@@ -58,16 +57,15 @@ const PAGES: Record<string, readonly [heading: string, tab?: string]> = {
   '#more/work': ['Work'],
 };
 
-/** The month of logs in dark, with a line in the plan's one-page guide (its page shows only when there is one). With
- *  `food` 'mfp', the food is counted in calories and macros (Nutrition's long "Calories, daily average by week"). */
+/** The month of logs in dark. With `food` 'mfp', the food is counted in calories and macros (Nutrition's long
+ *  "Calories, daily average by week"). */
 function docs(food: 'meals' | 'mfp' = 'meals'): string {
   const o = JSON.parse(fixtureLogs(iso(AT), food)) as {
-    docs: { cfg: { data: { settings: Record<string, unknown>; copy: { guide: unknown[] } } } };
+    docs: { cfg: { data: { settings: Record<string, unknown> } } };
   };
   o.docs.cfg.data.settings.look = 'night';
   // Stretch at the end of sessions chosen, so its choices have their thumb.
   o.docs.cfg.data.settings.stretchEnd = 5;
-  o.docs.cfg.data.copy.guide = [{ t: 'Fixtureguide', b: 'A made-up line for the test.' }];
   return JSON.stringify(o);
 }
 async function open(

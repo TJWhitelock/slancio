@@ -12,12 +12,11 @@ describe('cleaning loaded data', () => {
   });
   it('drops prototype-pollution keys everywhere', () => {
     const evil = JSON.parse(
-      '{"settings":{"show":{"__proto__":{"x":1},"constructor":true}},"workouts":{"__proto__":{"name":"x"}},"cards":[{"k":"__proto__","title":"t"}]}',
+      '{"settings":{"show":{"__proto__":{"x":1},"constructor":true}},"workouts":{"__proto__":{"name":"x"}}}',
     );
     const c = cleanCfg(evil);
     expect(Object.keys(c.settings.show)).toEqual([]);
     expect(Object.keys(c.workouts)).toEqual(Object.keys(defaultCfg().workouts));
-    expect(c.cards).toEqual([]);
     expect(({} as Record<string, unknown>).x).toBeUndefined();
     const day = cleanDay(
       JSON.parse('{"hab":{"__proto__":true},"t":{"constructor":{"m":1}},"gym":{"choice":"__proto__"}}'),

@@ -37,7 +37,6 @@ import { Track, trackValue, WeighIns } from './track.tsx';
 import { Data } from './data.tsx';
 import { Privacy } from './privacy.tsx';
 import { Notify } from './notify.tsx';
-import { Guide } from './guide.tsx';
 import { RecipePage } from '../Recipe.tsx';
 import { RecipeListPage, RecipeSearchPage, RecipesPage } from '../Recipes.tsx';
 import { Appearance, appearanceText } from './appearance.tsx';
@@ -187,7 +186,6 @@ function Hub(): ReactNode {
         {/* Delete all my data lives in Export and delete only (14 Dec: one home each). */}
         <PageRow k="data" icon={<Download />} />
         <PageRow k="privacy" icon={<Shield />} />
-        {c.copy.guide.length ? <PageRow k="guide" icon={<Book />} /> : null}
       </Group>
       <Group id="st-out">
         <RowBtn
@@ -231,10 +229,6 @@ export function More(): ReactNode {
       return <Data />;
     case 'privacy':
       return <Privacy />;
-    // Only when the plan has one (its row shows only then): reached by its address without one, the hub (combined
-    // review, 14 Dec: never an empty page).
-    case 'guide':
-      return cfg().copy.guide.length ? <Guide /> : <Hub />;
     case 'notify':
       return <Notify />;
     case 'recipes':

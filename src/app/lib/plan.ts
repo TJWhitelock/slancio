@@ -48,8 +48,6 @@ import { logsFood } from './foodlog.ts';
 export const PROTEIN_OK = 0.9;
 
 export const classLabel = (): string => cfg().settings.className || 'Class';
-/** Whether to mention blood results in privacy, backup and delete wording: the feature is on, or some are stored. */
-export const hasBloods = (): boolean => cfg().flags.bloods || body().bloods.length > 0;
 /** "barre class" → "Barre class". */
 export const cap = (x: string): string => x.charAt(0).toUpperCase() + x.slice(1);
 /** The class's own name, or '' when it has none ('Class' is the name a plan gets when none was given). */

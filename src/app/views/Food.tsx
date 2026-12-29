@@ -7,12 +7,11 @@ import { dayCounts, dayTargets, isFrozen, trackingOn } from '../lib/dated.ts';
 import { aimLine, aimsFoot, aimsOn } from '../lib/aims.ts';
 import { daySlots } from '../lib/eats.ts';
 import { MealRow } from './today/Timeline.tsx';
-import { allDays, cfg, readDay } from '../lib/docs.ts';
+import { allDays, readDay } from '../lib/docs.ts';
 import { openSheet, ui } from '../lib/ui.ts';
 import * as A from '../lib/actions.ts';
-import { macroRows, proteinWeek, tipOfDay, weekLine } from '../lib/eat.ts';
+import { macroRows, proteinWeek, weekLine } from '../lib/eat.ts';
 import { words } from '../lib/words.ts';
-import { Acc } from '../components/ui.tsx';
 import { Spark } from './Progress.tsx';
 import { rolling7, weeklyTrend } from '../lib/progress.ts';
 import { macroBy, mealsWords } from '../lib/macroby.ts';
@@ -328,7 +327,6 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
         <LastWeek d={d} />
         {tr.weight ? <BodyCard /> : null}
         <Recalc d={d} />
-        <Tips d={d} />
       </>
     );
   // Just show my targets (batch E): the aims, each meal's aim as a guide, and the rest; nothing to log.
@@ -484,34 +482,5 @@ function AimTable({ d }: { d: string }): ReactNode {
         </table>
       </div>
     </section>
-  );
-}
-
-/** The tip of the day, and all of them. */
-function Tips({ d }: { d: string }): ReactNode {
-  const tips = cfg().copy.foodTips,
-    tip = tipOfDay(d, tips);
-  return (
-    <>
-      {tip ? (
-        <p className="callout tipday">
-          <b>Tip for today. </b>
-          {tip}
-        </p>
-      ) : null}
-      {tips.length > 1 ? (
-        <Acc k="tips" title={cfg().copy.tipsTitle || 'All tips'}>
-          <ul className="rows">
-            {tips.map((b, i) => (
-              <li key={i} className="row plain">
-                <span className="lbl">
-                  <span>{b}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Acc>
-      ) : null}
-    </>
   );
 }

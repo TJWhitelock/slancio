@@ -1,11 +1,9 @@
-// Phase 12, quick fixes: plain hours and minutes, a sensible class label, honest privacy wording, app colours that
-// match, and the screen kept awake during a workout.
+// Phase 12, quick fixes: plain hours and minutes, a sensible class label, app colours that match, and the screen kept awake during a workout.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { hm } from '../../src/shared/model/dates.ts';
 import { LOOKS } from '../../src/shared/model/defaults.ts';
-import { classesLabel, classNoun, hasBloods } from '../../src/app/lib/plan.ts';
-import { cleanBody } from '../../src/shared/model/validate.ts';
+import { classesLabel, classNoun } from '../../src/app/lib/plan.ts';
 import { _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { holdScreen } from '../../src/app/lib/wake.ts';
@@ -46,36 +44,6 @@ describe('class label', () => {
     c.settings.className = 'Barre';
     _setDocsForTest({ cfg: { t: 1, data: c } });
     expect(classNoun()).toBe('Barre class');
-  });
-});
-
-describe('privacy wording', () => {
-  // Blood results are a feature that is off unless switched on, so the copy only mentions them when it is on.
-  for (const f of [
-    'src/app/views/settings/privacy.tsx',
-    'src/app/views/settings/data.tsx',
-    'src/app/components/sheets/account.tsx',
-  ])
-    it(`${f} only mentions blood results when that feature is on`, () => {
-      const lines = readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8').split('\n');
-      lines.forEach((l, i) => {
-        if (!/blood results/i.test(l)) return;
-        // The words sit in a choice made on hasBloods() (or a value taken from it) on this line or just above.
-        expect(lines.slice(Math.max(0, i - 3), i + 1).join(' '), `${f}:${i + 1}`).toMatch(/hasBloods\(\)|\bbloods\b/);
-      });
-    });
-});
-
-describe('blood results are mentioned when there are any', () => {
-  it('follows the feature switch, or results already stored', () => {
-    const c = defaultCfg();
-    _setDocsForTest({ cfg: { t: 1, data: c }, body: { t: 1, data: { ...cleanBody({}), bloods: [] } } });
-    expect(hasBloods()).toBe(false);
-    _setDocsForTest({
-      cfg: { t: 1, data: c },
-      body: { t: 1, data: { ...cleanBody({}), bloods: [{ d: '2026-11-01', k: 'ferritin', v: 40 }] as never } },
-    });
-    expect(hasBloods()).toBe(true);
   });
 });
 

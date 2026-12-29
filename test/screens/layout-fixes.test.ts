@@ -128,18 +128,13 @@ describe('r1b #1: a day other than today opens on a page of its own in Exercise 
   });
   it("lists a day gone by's foods with Remove on its Diet page, without today's parts", () => {
     useDocs({ [MON2]: { food: [{ n: 'Testbar', kcal: 200, p: 20 }] } }, (c) => {
-      c.copy.foodTips = ['A made-up tip.', 'Another made-up tip.'];
       c.settings.track.food = 'mfp';
     });
     setUi({ date: MON2, settings: true, morePage: 'dietday' });
     const h = html('DietDayPage');
     expect(h).toContain('aria-label="Remove Testbar"');
     expect(h).toContain('Protein · Mon 23 Nov');
-    for (const gone of ['id="mac-h"', 'Shopping list', 'Tip for today', 'All tips'])
-      expect(h, gone).not.toContain(gone);
-    // The tab itself has them (the tips; the food by week is today's only).
-    setUi({ date: WED, settings: false, morePage: null, tab: 'food' });
-    expect(html('Food')).toContain('Tip for today');
+    for (const gone of ['id="mac-h"', 'Shopping list']) expect(h, gone).not.toContain(gone);
   });
   it("shows the goal's week and phase on that day (r1b #6)", () => {
     useDocs({}, (c) => {

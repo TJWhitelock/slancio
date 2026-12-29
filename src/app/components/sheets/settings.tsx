@@ -130,7 +130,6 @@ export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
             </div>
           </div>
         ) : null}
-        {k === 'kcal' && cfg().copy.kcalNote ? <small>{cfg().copy.kcalNote}</small> : null}
       </SheetPage>
     );
   }

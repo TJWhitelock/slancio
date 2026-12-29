@@ -1132,11 +1132,6 @@ export function addMeasure(d: string, v: body.MeasIn): boolean {
 export function deleteMeasure(d: string): void {
   undoable(['body'], 'Measurements removed', () => body.deleteMeasure(d));
 }
-export const addBlood = (v: body.Bloods): boolean => finish(body.addBlood(date(), v), 'Results saved', 'blood');
-export function deleteBlood(i: number): void {
-  undoable(['body'], 'Results removed', () => body.deleteBlood(i));
-}
-export const dismissCard = (k: string): void => body.dismissCard(k, today());
 
 /* ----- settings and editors ----- */
 /** A number target. A weekly one raised mid-week counts from next week (this week keeps the lowest it had): it says

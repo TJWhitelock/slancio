@@ -34,52 +34,19 @@ import { finishCard } from '../lib/goals.ts';
 import { goalsState } from '../lib/coaching.ts';
 
 const toBody = (): void => go('more', 'body');
-/** Reminders that come and go: measurements, and the plan's own check-in cards. */
+/** Reminders that come and go: measurements when due. */
 function notes(): ReactNode[] {
-  return reminders(today()).map((r) => {
-    if (r.k === 'meas')
-      return (
-        <div className="callout" key="meas">
-          <b>{r.first ? 'Take your starting measurements' : 'Measurements are due'}</b>
-          <p>Waist, hips, chest, upper arm and thigh. The Body log shows where to measure.</p>
-          <div className="btns">
-            <button type="button" className="btn sm" onClick={toBody}>
-              Add them
-            </button>
-          </div>
-        </div>
-      );
-    const c = r.card;
-    return (
-      <div className="callout" key={`c-${c.k}`}>
-        <b>{c.title}</b>
-        {c.text ? <p>{c.text}</p> : null}
-        {c.list.length ? (
-          <ul>
-            {c.list.map((x, i) => (
-              <li key={i}>{x}</li>
-            ))}
-          </ul>
-        ) : null}
-        <div className="btns">
-          {/* Stored cards still say 'progress': the figures are Trends, on You, now (Phase L1). */}
-          {c.go === 'progress' ? (
-            <button type="button" className="btn sm" onClick={() => go('more', 'trends')}>
-              See my numbers
-            </button>
-          ) : null}
-          {c.go === 'body' ? (
-            <button type="button" className="btn sm" onClick={toBody}>
-              Log it
-            </button>
-          ) : null}
-          <button type="button" className="btn tonal sm" onClick={() => A.dismissCard(c.k)}>
-            Done
-          </button>
-        </div>
+  return reminders(today()).map((r) => (
+    <div className="callout" key={r.k}>
+      <b>{r.first ? 'Take your starting measurements' : 'Measurements are due'}</b>
+      <p>Waist, hips, chest, upper arm and thigh. The Body log shows where to measure.</p>
+      <div className="btns">
+        <button type="button" className="btn sm" onClick={toBody}>
+          Add them
+        </button>
       </div>
-    );
-  });
+    </div>
+  ));
 }
 
 /** On Sunday evening and Monday: how the week went, one win, one tip, and a way into next week. */

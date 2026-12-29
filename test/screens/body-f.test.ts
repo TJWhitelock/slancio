@@ -40,7 +40,7 @@ beforeAll(async () => {
 const html = (file: string, name: string, p: Record<string, unknown> = {}): string =>
   renderToStaticMarkup(createElement(M[file]?.[name] as FunctionComponent<Record<string, unknown>>, p));
 const src = (p: string): string => readFileSync(fileURLToPath(new URL(`../../src/${p}`, import.meta.url)), 'utf8');
-const log = (meas: Body['meas']): Body => ({ meas, bloods: [], checks: {} });
+const log = (meas: Body['meas']): Body => ({ meas });
 const bodyOn = (c: Cfg): void => {
   c.settings.track.body = true;
 };

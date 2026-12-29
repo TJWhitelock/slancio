@@ -1,5 +1,5 @@
-// Eat: protein through the week, today's bars, and one tip a day. Pure reads of the store.
-import { addD, diffD, today } from '../../shared/model/dates.ts';
+// Eat: protein through the week and today's bars. Pure reads of the store.
+import { addD, today } from '../../shared/model/dates.ts';
 import { rolling7 } from './progress.ts';
 
 export interface ProteinDay {
@@ -26,14 +26,6 @@ export function weekLine(w: ProteinWeek): string {
   const now = w.days.find((x) => x.state === 'today');
   if (now) return now.v != null ? `${now.v} g so far today` : 'Nothing logged yet this week';
   return w.days.every((x) => x.state === 'future') ? 'This week hasn’t started yet' : 'Nothing logged that week';
-}
-
-/** One of the plan's food tips, the same all day and a different one the next day. */
-export function tipOfDay(d: string, tips: readonly string[]): string | null {
-  if (!tips.length) return null;
-  const n = tips.length,
-    i = ((diffD(d, '2026-01-05') % n) + n) % n;
-  return tips[i] ?? null;
 }
 
 /** An idea's numbers (Phase L6), as its meal sheet shows them before it is logged: "About 450 kcal · 30 g protein"
