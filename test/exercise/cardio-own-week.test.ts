@@ -217,6 +217,15 @@ describe('review fixes (batch 1)', () => {
     expect(w.sessions[0]?.mins).toBeUndefined();
     expect(w.sessions[0]?.desc).toBe('hard effort');
   });
+  it('build steps never pass 10% (down to the 5) or 5 minutes, whichever is larger (L1 re-review)', () => {
+    const p = own([75, 90, 135, 180].map((mins, i) => S({ id: `c${i + 1}`, act: 'cycle', day: (i + 1) % 7, mins })));
+    expect(buildSteps(p, BLOCK2, { by: { cycle: { mins: 300 } } })).toEqual([
+      { id: 'c1', mins: 80 },
+      { id: 'c2', mins: 95 },
+      { id: 'c3', mins: 145 },
+      { id: 'c4', mins: 195 },
+    ]);
+  });
   it('a build session as long as its longest can still step up by 5 minutes (final review S2)', () => {
     const p = own([S({ id: 'c1', act: 'cycle', day: 2, mins: 40 }), S({ id: 'c2', act: 'run', day: 4, mins: 45 })]);
     expect(buildSteps(p, BLOCK2, { by: { cycle: { mins: 40 }, run: { mins: 45 } } })).toEqual([

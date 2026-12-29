@@ -984,11 +984,9 @@ export function buildSteps(
         want = Math.min(s.act === 'run' ? Math.max(step, s.km + 0.5) : step, cap.km);
       if (want > s.km) out.push({ id: s.id, km: Math.floor(want * 10) / 10 });
     } else if (s.mins) {
-      // To the nearest 5 minutes (45 becomes 50) when that's within 15%; else down to the 5 below; 5 minutes more is
-      // always allowed (running.md row 6, as goal plans step; L1 review S2). Never past the cap.
-      const near = Math.round((s.mins * 1.1) / 5) * 5,
-        tenth = near - s.mins <= s.mins * 0.15 ? near : round5(s.mins * 1.1),
-        want = Math.min(Math.max(tenth, s.mins + 5), capMins(cap.mins));
+      // 10% more, down to the 5, or 5 minutes more, whichever is larger (running.md row 6, as goal plans step; L1
+      // review S2 and re-review). Never past the cap.
+      const want = Math.min(Math.max(round5(s.mins * 1.1), s.mins + 5), capMins(cap.mins));
       if (want > s.mins) out.push({ id: s.id, mins: want });
     }
   }
