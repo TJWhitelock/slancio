@@ -358,6 +358,7 @@ export function cleanWorkouts(raw: unknown): Record<string, Workout> {
         // Batch G: sets taken off for the physio's entries (whole, 1 to 19).
         const px = cleanNum(e.px, 1, 19);
         if (px != null) r.px = Math.round(px);
+        if (e.hand === true) r.hand = true;
         return r;
       }),
     };

@@ -88,6 +88,16 @@ export function saveEntry(id: string | null, f: PxForm): Outcome {
   quietly(() => save('cfg'));
   return done;
 }
+/** The weekly limit the entries are counted against: the level's, for a ready-made split (0 with none). */
+function capOf(c: Cfg, t = today()): number {
+  const split = exerciseOf(c).plan?.split;
+  if (!split || split.id === 'own') return 0;
+  const age = c.settings.born ? ageFrom(c.settings.born, t) : null;
+  return SET_BANDS[liftLevel(split.level, age)].cap;
+}
+/** What the entries were counted against (the workouts, the entries that count, the limit), as a fingerprint. */
+const printOf = (c: Cfg, workouts: Record<string, Workout>): string =>
+  liftsPrint(workouts, c.order, physioOf(c), capOf(c));
 /**
  * Agreed Q2 (batch G and its review): the physio's library lifts done with gym sessions count towards their muscles'
  * weekly sets. This counts them against the workouts as they are now: every set taken before goes back first, then
@@ -105,12 +115,12 @@ export function recount(c: Cfg, t = today()): { taken: Taken[]; back: Taken[]; b
   if (split && split.id !== 'own' && lifts > 0) {
     const built = chooseSplit({ ...c, workouts: next }, { ...split }, t),
       base = built.ok ? built.cfg.workouts : null,
-      own = (k: string, e: Exercise): boolean => base?.[k]?.items.find((x) => x.id === e.id)?.sets === e.sets,
-      age = c.settings.born ? ageFrom(c.settings.born, t) : null;
-    next = trimForPhysio(next, c.order, lifts, physioOf(c), SET_BANDS[liftLevel(split.level, age)].cap, own).workouts;
+      own = (k: string, e: Exercise): boolean =>
+        !e.hand && base?.[k]?.items.find((x) => x.id === e.id)?.sets === e.sets;
+    next = trimForPhysio(next, c.order, lifts, physioOf(c), capOf(c, t), own).workouts;
   }
   c.workouts = next;
-  c.physio = { ...store(c), seen: liftsPrint(next, c.order) };
+  c.physio = { ...store(c), seen: printOf(c, next) };
   return { ...trimChange(was, setsTaken(next, c.order)), before };
 }
 /** Counts the entries again after a change to them, saves, and says what changed with Undo (the workouts put back as
@@ -132,7 +142,7 @@ function sayChange(r: ReturnType<typeof recount>, why: string): void {
       if (JSON.stringify(now.workouts) !== after) return "It has changed since, so it wasn't put back";
       now.workouts = r.before;
       // As counted: the workouts put back aren't counted again by themselves.
-      now.physio = { ...store(now), seen: liftsPrint(r.before, now.order) };
+      now.physio = { ...store(now), seen: printOf(now, r.before) };
       quietly(() => save('cfg'));
       return undefined;
     },
@@ -147,11 +157,11 @@ function onSave(c: Cfg): void {
   const list = physioOf(c);
   if (!list.some(counts) && !Object.values(c.workouts).some((w) => w.items.some((e) => e.px))) return;
   if (c.physio && c.physio.v !== 1) return;
-  if (c.physio?.seen === liftsPrint(c.workouts, c.order)) return;
+  if (c.physio?.seen === printOf(c, c.workouts)) return;
   counting = true;
   try {
     const r = recount(c);
-    queueMicrotask(() => sayChange(r, 'Your workouts changed.'));
+    queueMicrotask(() => sayChange(r, 'Your workouts or My physio’s exercises changed.'));
   } finally {
     counting = false;
   }

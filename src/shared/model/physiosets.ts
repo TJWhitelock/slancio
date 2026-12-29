@@ -177,12 +177,24 @@ const lower = (n: string): string =>
     ? n.charAt(0).toLowerCase() + n.slice(1)
     : n;
 
-/** A short fingerprint of the workouts' lifts (their order, and each lift's id, sets and sets taken), so workouts
- *  rebuilt or changed since the entries were last counted show. */
-export function liftsPrint(workouts: Readonly<Record<string, Workout>>, order: readonly string[]): string {
-  const s = order
-    .map((k) => `${k}:${(workouts[k]?.items ?? []).map((e) => `${e.id}/${e.sets}/${e.px ?? 0}`).join(',')}`)
-    .join(';');
+/** A short fingerprint of what the entries were last counted against: the workouts' lifts (their order, and each
+ *  lift's id, sets, sets taken and whether it was changed by hand), the entries that count (re-review S2: one added or
+ *  removed on another phone shows) and the limit, so a change to any of them is counted again. */
+export function liftsPrint(
+  workouts: Readonly<Record<string, Workout>>,
+  order: readonly string[],
+  items: readonly PhysioItem[] = [],
+  cap = 0,
+): string {
+  const s = `${order
+    .map(
+      (k) =>
+        `${k}:${(workouts[k]?.items ?? []).map((e) => `${e.id}/${e.sets}/${e.px ?? 0}${e.hand ? 'h' : ''}`).join(',')}`,
+    )
+    .join(';')}|${items
+    .filter(counts)
+    .map((x) => `${x.id}/${x.lib}/${x.sets}`)
+    .join(',')}|${cap}`;
   let h = 5381;
   for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
   return h.toString(36);

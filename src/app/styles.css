@@ -1716,6 +1716,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* The physio note (batch G review): its words, then Undo and OK. */
 .pxnote{display:flex;flex-direction:column;gap:var(--s2);margin-top:var(--s2)}
 .pxnote .btns{justify-content:flex-start;gap:var(--s2)}
+.pxnote .btns .btn{min-width:var(--tap)}
 /* "+ 2 from your physio" on a workout's row (batch G). */
 .pxplus{display:inline-block;margin-top:var(--s1);padding:2px 8px;border-radius:var(--r-full);background:var(--good-soft);color:var(--good);font-size:var(--t-cap);font-weight:600}
 /* "Your workouts"' others (batch G): each split a row that picks it, with its workouts opened in place under it. */

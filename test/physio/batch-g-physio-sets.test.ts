@@ -19,7 +19,8 @@ import { addD } from '../../src/shared/model/dates.ts';
 import { chooseSplit, exerciseOf, exerciseOn } from '../../src/shared/model/exerciseplan.ts';
 import { fromSplit } from '../../src/shared/model/ownsplit.ts';
 import type { PhysioItem } from '../../src/shared/model/physio.ts';
-import { physioOf } from '../../src/shared/model/physio.ts';
+import { cleanPhysio, physioOf } from '../../src/shared/model/physio.ts';
+import { cleanCfg } from '../../src/shared/model/validate.ts';
 import {
   counts,
   countsTowards,
@@ -286,5 +287,75 @@ describe('workout rows and the note on the page (item 20; review S6)', () => {
     expect(h).toContain('>Undo</button>');
     putAwayPxNote();
     expect(await page()).not.toContain('pxnote');
+  });
+});
+
+describe('re-review: hand edits, other phones and loading (N2, S1, S2, S5)', () => {
+  const setUp = () => {
+    useDocs();
+    putPlan(ok(chooseSplit(cfg(), { id: 'ul4', level: 'new' }, MON)));
+    A.savePhysio(null, form());
+  };
+  const calf = (k: string) => cfg().workouts[k]?.items.find((e) => e.id === 'calf');
+  const edit = (k: string, o: Partial<{ sets: number; lo: number; w: number | null }>) => {
+    const i = cfg().workouts[k]?.items.findIndex((e) => e.id === 'calf') ?? -1,
+      e = cfg().workouts[k]?.items[i];
+    if (!e) throw new Error('no calf raise');
+    saveExercise(k, i, {
+      n: e.n,
+      sets: o.sets ?? e.sets,
+      lo: o.lo ?? e.lo,
+      hi: e.hi,
+      step: e.step,
+      w: o.w === undefined ? e.w : o.w,
+      blk: '',
+      cue: e.cue ?? '',
+    });
+  };
+  it('saving a trimmed lift with nothing changed keeps what was taken, and it comes back when the entry goes (N2)', async () => {
+    setUp();
+    expect(calf('lowa')).toMatchObject({ sets: 1, px: 1 });
+    edit('lowa', {});
+    await Promise.resolve();
+    expect(calf('lowa')).toMatchObject({ sets: 1, px: 1 });
+    expect(calf('lowa')?.hand).toBeUndefined();
+    A.removePhysio(physioOf(cfg())[0]?.id ?? '');
+    expect(calf('lowa')?.sets).toBe(2);
+    expect(calf('lowb')?.sets).toBe(2);
+  });
+  it('a lift changed by hand, any of it, is the person’s: its sets come back and it is never trimmed again (S1)', async () => {
+    setUp();
+    // The weight only: the lift is the person's now, its taken set back.
+    edit('lowa', { w: 30 });
+    await Promise.resolve();
+    expect(calf('lowa')).toMatchObject({ sets: 2, hand: true });
+    expect(calf('lowa')?.px).toBeUndefined();
+    // Set back to the number it was built with: still the person's, not trimmed again.
+    edit('lowb', { sets: 2 });
+    await Promise.resolve();
+    expect(calf('lowb')).toMatchObject({ sets: 2, hand: true });
+    A.savePhysio(physioOf(cfg())[0]?.id ?? '', form({ sets: 3 }));
+    expect(calf('lowa')?.sets).toBe(2);
+    expect(calf('lowb')?.sets).toBe(2);
+  });
+  it('an entry gone on another phone (the merged list) is counted again at the next save: the sets come back (S2)', async () => {
+    setUp();
+    expect(calf('lowa')?.sets).toBe(1);
+    // As a merge leaves it: the entry gone, the workouts and the fingerprint as they were.
+    const c = cfg();
+    c.physio = { ...(c.physio as NonNullable<typeof c.physio>), items: [] };
+    putPlan(c);
+    await Promise.resolve();
+    expect(calf('lowa')?.sets).toBe(2);
+    expect(calf('lowb')?.sets).toBe(2);
+  });
+  it('what was taken, a change by hand and the fingerprint all survive a load (S5)', () => {
+    setUp();
+    edit('lowb', { lo: 12 });
+    const loaded = cleanCfg(JSON.parse(JSON.stringify(cfg())));
+    expect(loaded.workouts.lowa?.items.find((e) => e.id === 'calf')).toMatchObject({ sets: 1, px: 1 });
+    expect(loaded.workouts.lowb?.items.find((e) => e.id === 'calf')?.hand).toBe(true);
+    expect(cleanPhysio(cfg().physio)?.seen).toBe(cfg().physio?.seen);
+    expect(cfg().physio?.seen).toMatch(/^[a-z0-9]+$/);
   });
 });
