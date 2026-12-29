@@ -7,6 +7,9 @@ import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+/** Every character a regular expression treats specially, backslash included, matched as itself. */
+const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 const read = (f: string): string => readFileSync(fileURLToPath(new URL(`../../src/app/${f}`, import.meta.url)), 'utf8');
 const css = read('styles.css').replace(/\/\*[\s\S]*?\*\//g, '');
 /** Every declaration block whose selector list has exactly `sel`. */
@@ -81,8 +84,6 @@ describe('the goal sheet’s two-choice bars go one per row at large text (L1 re
   it('Race day, How long you’ve been running and Easing off sit in a segbox, as Hold each rep does', () => {
     const goal = read('components/sheets/goal.tsx');
     for (const q of ["{run ? 'Race day' : 'Event day'}", 'How long you’ve been running', 'Easing off before the day'])
-      expect(goal, q).toMatch(
-        new RegExp(`<div className="f segbox">\\s*<span aria-hidden="true">${q.replace(/[{}?:'()]/g, '\\$&')}`),
-      );
+      expect(goal, q).toMatch(new RegExp(`<div className="f segbox">\\s*<span aria-hidden="true">${escapeRe(q)}`));
   });
 });
