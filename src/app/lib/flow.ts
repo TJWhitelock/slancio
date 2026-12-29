@@ -35,9 +35,9 @@ import * as plan from './changes/plan.ts';
 import { MAX_HABITS } from '../../shared/limits.ts';
 import { chooseSplit, exerciseOf, legsDays } from '../../shared/model/exerciseplan.ts';
 import { answersNow, setUpDiet, setUpExercise, setUpPlanner, setUpSubjects, usualTimes } from './changes/setup.ts';
-import { commit } from './changes/dated.ts';
+import { commit, dated } from './changes/dated.ts';
 import { done, type Outcome } from './changes/outcome.ts';
-import { cfg, snapshot } from './docs.ts';
+import { cfg, save, snapshot } from './docs.ts';
 import { emit } from './events.ts';
 import { freshIdeas } from './ideas.ts';
 import { IDEAS_READ_ONLY, loadIdeaPrefs, saveIdeaPrefs } from './mealweek.ts';
@@ -45,6 +45,7 @@ import {
   AIM,
   type Aim,
   DAY,
+  addMins,
   type DayKind,
   keptOf,
   PACE,
@@ -3007,7 +3008,19 @@ function carryGymTime(d: ExDraft): Outcome {
   const pf = plannerFrom(cfg().schedule),
     mins = gymMinsOf(weekDraft()),
     w = workNow(cfg());
-  if (t === plannedGymTime() && pf.gymMins === mins) return done;
+  // The same gym time (L1 review M2): only each timed gym block's end follows the new length. Each block keeps its own
+  // start and each day its own wake-up and bedtime; nothing else in the week is redone. Saved only on a change.
+  if (t === plannedGymTime()) {
+    const sch = cfg().schedule,
+      moved = Object.values(sch).some((bs) => bs.some((b) => b.kind === 'gym' && b.s && b.e !== addMins(b.s, mins)));
+    if (!moved) return done;
+    dated(() => {
+      for (const bs of Object.values(cfg().schedule))
+        for (const b of bs) if (b.kind === 'gym' && b.s) b.e = addMins(b.s, mins);
+    });
+    save('cfg');
+    return done;
+  }
   // The gym blocks' length from the workouts, as Your week's set-up does (Days and times, 26 Dec). No work is assumed:
   // a week without Work blocks gets none from plannerFrom's starting work days.
   return setUpPlanner({

@@ -157,6 +157,31 @@ describe('Your training week (Days and times)', () => {
     expect(Math.max(...short)).toBeLessThan(Math.min(...long));
     expect(short).toEqual(short.map(() => 45));
   });
+  it('a new length with the same gym time changes only each gym block’s end: other days’ own times stay (L1 review M2)', async () => {
+    await start('times');
+    expect(F.saveArea('exercise', training({ gymTime: '18:00', liftMins: 75, avail: [1, 3, 6] }))).toBeNull();
+    expect(exerciseOf(cfg()).plan?.split?.weekdays).toContain(6);
+    // Saturday made the person's own: the gym in the morning, a later wake-up.
+    const sat = cfg().schedule[6] ?? [];
+    for (const b of sat) {
+      if (b.kind === 'gym') Object.assign(b, { s: '10:00', e: '11:00' });
+      if (b.kind === 'note' && b.label === 'Wake up') b.s = '08:30';
+    }
+    const before = structuredClone(cfg().schedule);
+    F.finishFlow();
+    expect(F.saveArea('exercise', training({ gymTime: '18:00', liftMins: 30, avail: [1, 3, 6] }))).toBeNull();
+    const after = cfg().schedule,
+      gym = (d: number) => (after[d] ?? []).find((b) => b.kind === 'gym');
+    expect([gym(6)?.s, gym(6)?.e]).toEqual(['10:00', '10:45']);
+    expect((after[6] ?? []).find((b) => b.label === 'Wake up')?.s).toBe('08:30');
+    for (const d of [1, 3]) expect([gym(d)?.s, gym(d)?.e]).toEqual(['18:00', '18:45']);
+    // Everything else as it was: only the gym blocks' ends moved.
+    const ends = (sch: typeof after) =>
+      Object.fromEntries(
+        Object.entries(sch).map(([d, bs]) => [d, bs.map((b) => (b.kind === 'gym' ? { ...b, e: '' } : b))]),
+      );
+    expect(ends(after)).toEqual(ends(before));
+  });
   it('the split line: the split the sessions use, and a pick from the others sticks while the sessions offer it', async () => {
     await start('days');
     const d = training(),
