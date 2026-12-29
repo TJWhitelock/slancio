@@ -107,12 +107,6 @@ async function _seen(viewer: Who, handle: string): Promise<Card | null | number>
   if (r.status !== 200) return r.status;
   return (j(r).profile.card ?? null) as Card | null;
 }
-/** The cards of everyone `viewer` follows, by handle, as Friends gets them. */
-async function _cards(viewer: Who): Promise<Record<string, Card | null> | number> {
-  const r = await api(viewer, '/api/social/cards');
-  if (r.status !== 200) return r.status;
-  return Object.fromEntries((j(r).cards as { handle: string; card: Card | null }[]).map((x) => [x.handle, x.card]));
-}
 /** Sam shares everything and has sent a full card; Alex follows Sam (approved). */
 async function samShares(s: Share = ALL): Promise<void> {
   await four();

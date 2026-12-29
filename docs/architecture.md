@@ -51,7 +51,7 @@ phone ──► Cloudflare Access (sign-in, MFA) ──► Worker ──► D1 t
   blocked either way.
 - The server never reads one person's documents for another. Each person's own app builds their weekly card and sends
   it; the server checks it against an allow-list (`parseCard`), keeps only the areas switched on, and shows it only
-  through one permission check (`cards.ts readCards`): to the owner and their approved followers, with no block either
+  through one permission check (`cards.ts readCard`): to the owner and their approved followers, with no block either
   way, neither paused by a delete, and only for the current week. Weight, measurements and meals have no place on it.
 - React escapes all text. There is no `dangerouslySetInnerHTML`, and the Content Security Policy enforces Trusted Types.
 - The person's data never goes in the project files or the zip. The e2e test uses a made-up profile (`e2e/fixture.ts`).
