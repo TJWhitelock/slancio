@@ -44,6 +44,7 @@ const ok =
   (body: unknown, status = 200) =>
   () =>
     Response.json(body, { status });
+const down = () => () => Promise.reject(new TypeError('Failed to fetch'));
 const plan = (goal: string): Cfg => ({ ...defaultCfg(), settings: { ...defaultCfg().settings, goal } });
 const who = { user: 'alex@example.com' };
 const base = (): { t?: number; data?: Cfg } | null => JSON.parse(ls.getItem('plantracker:base-cfg') ?? 'null');
@@ -205,5 +206,161 @@ describe('only a reset or a new plan replaces the whole plan (PLAN_PART / WHOLE)
     docs.save('body');
     expect(journal.dirtyDays('m-2026-12')).toEqual(['2026-12-20']);
     expect(journal.dirtyDays('body')).toEqual(['*']);
+  });
+});
+
+describe('a clash combined field by field (the probe, through the real sync)', () => {
+  /** Phone B's newer plan: 2,500 kcal and a milk allergy. */
+  const newer = (): Cfg => {
+    const c = plan('old');
+    c.settings.kcal = 2500;
+    c.settings.mealPrefs = { ...c.settings.mealPrefs, allergens: ['milk'] };
+    return c;
+  };
+  it('online: a stale phone’s unrelated edit, refused (409), keeps B’s newer calories and allergy, and sends them', async () => {
+    const calls = fakeServer([
+      ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } }),
+      ok({ error: 'changed elsewhere', doc: { t: 900, data: newer() } }, 409),
+      ok({ ok: true, t: 901 }),
+    ]);
+    const { sync, docs, ui } = await load();
+    await sync.pull();
+    docs.cfg().settings.goal = 'Run a 10k';
+    docs.save('cfg');
+    await vi.runOnlyPendingTimersAsync(); // the save, refused: combined here
+    const c = docs.cfg();
+    expect([c.settings.kcal, c.settings.mealPrefs.allergens, c.settings.goal]).toEqual([2500, ['milk'], 'Run a 10k']);
+    expect(ui.toastMsg).toBe('Combined with changes from your other device.');
+    await vi.runOnlyPendingTimersAsync(); // sent again, on top of the other device's
+    const sent = calls[2]?.body as { data: Cfg; base: number };
+    expect(sent.base).toBe(900);
+    expect([sent.data.settings.kcal, sent.data.settings.mealPrefs.allergens, sent.data.settings.goal]).toEqual([
+      2500,
+      ['milk'],
+      'Run a 10k',
+    ]);
+  });
+  it('offline, then the account answers: the same', async () => {
+    fakeServer([
+      ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } }),
+      down(),
+      ok({ ...who, docs: { cfg: { t: 900, data: newer() } } }),
+      ok({ ok: true, t: 901 }),
+    ]);
+    const { sync, docs, ui } = await load();
+    await sync.pull();
+    docs.cfg().settings.goal = 'Run a 10k';
+    docs.save('cfg');
+    await vi.runOnlyPendingTimersAsync(); // no signal
+    expect(sync.sync).toBe('offline');
+    await sync.pull();
+    const c = docs.cfg();
+    expect([c.settings.kcal, c.settings.mealPrefs.allergens, c.settings.goal]).toEqual([2500, ['milk'], 'Run a 10k']);
+    expect(ui.toastMsg).toBe('Combined with changes from your other device.');
+  });
+  it('after a reload with the change still waiting, the base is still there to combine against', async () => {
+    fakeServer([ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } }), down()]);
+    const first = await load();
+    await first.sync.pull();
+    first.docs.cfg().settings.goal = 'Run a 10k';
+    first.docs.save('cfg');
+    await vi.runOnlyPendingTimersAsync();
+    vi.resetModules();
+    fakeServer([ok({ ...who, docs: { cfg: { t: 900, data: newer() } } }), ok({ ok: true, t: 901 })]);
+    const { sync, docs } = await load();
+    await sync.pull();
+    expect([docs.cfg().settings.kcal, docs.cfg().settings.goal]).toEqual([2500, 'Run a 10k']);
+  });
+  it('a group changed on both keeps this phone’s, and says so', async () => {
+    const theirs = plan('old');
+    theirs.settings.protein = 150;
+    fakeServer([
+      ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } }),
+      ok({ error: 'changed elsewhere', doc: { t: 900, data: theirs } }, 409),
+      ok({ ok: true, t: 901 }),
+    ]);
+    const { sync, docs, ui } = await load();
+    await sync.pull();
+    docs.cfg().settings.kcal = 1800;
+    docs.save('cfg');
+    await vi.runOnlyPendingTimersAsync();
+    expect([docs.cfg().settings.kcal, docs.cfg().settings.protein]).toEqual([1800, plan('old').settings.protein]);
+    expect(ui.toastMsg).toBe(
+      "Combined with your other device. Your targets were changed on both; this phone's were kept.",
+    );
+  });
+  it('combined into exactly the other device’s plan: nothing is sent', async () => {
+    const theirs = plan('Run a 10k');
+    const calls = fakeServer([
+      ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } }),
+      ok({ error: 'changed elsewhere', doc: { t: 900, data: theirs } }, 409),
+    ]);
+    const { sync, docs, journal } = await load();
+    await sync.pull();
+    docs.cfg().settings.goal = 'Run a 10k';
+    docs.save('cfg');
+    await vi.runOnlyPendingTimersAsync();
+    await vi.runOnlyPendingTimersAsync();
+    expect(journal.isPending('cfg')).toBe(false);
+    expect(journal.dirtyDays('cfg')).toBeUndefined();
+    expect(calls).toHaveLength(2);
+  });
+  it('a reset still replaces the other device’s whole plan, newer allergy and all (D5)', async () => {
+    fakeServer([
+      ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } }),
+      ok({ error: 'changed elsewhere', doc: { t: 900, data: newer() } }, 409),
+      ok({ ok: true, t: 901 }),
+    ]);
+    const { sync, docs, ui } = await load();
+    await sync.pull();
+    docs.resetPlan();
+    await vi.runOnlyPendingTimersAsync();
+    expect(docs.cfg().settings.mealPrefs.allergens).toEqual([]);
+    expect(ui.toastMsg).toMatch(/replaced the other one/);
+  });
+  it('with no base kept (no room for it), this phone’s plan is kept as before', async () => {
+    fakeServer([
+      ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } }),
+      ok({ error: 'changed elsewhere', doc: { t: 900, data: newer() } }, 409),
+      ok({ ok: true, t: 901 }),
+    ]);
+    const { sync, docs, ui } = await load();
+    await sync.pull();
+    ls.removeItem('plantracker:base-cfg');
+    docs.cfg().settings.goal = 'Run a 10k';
+    docs.save('cfg');
+    await vi.runOnlyPendingTimersAsync();
+    expect(docs.cfg().settings.kcal).not.toBe(2500);
+    expect(ui.toastMsg).toMatch(/replaced the other one/);
+  });
+  it('a combined plan past its history budget is compacted before it is sent', async () => {
+    const compacted = vi.fn();
+    fakeServer([
+      ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } }),
+      ok({ error: 'changed elsewhere', doc: { t: 900, data: newer() } }, 409),
+      ok({ ok: true, t: 901 }),
+    ]);
+    const { sync, docs } = await load();
+    docs.onPlanMerged(compacted);
+    await sync.pull();
+    docs.cfg().settings.goal = 'Run a 10k';
+    docs.save('cfg');
+    await vi.runOnlyPendingTimersAsync();
+    expect(compacted).toHaveBeenCalledTimes(1);
+    // changes/dated.ts registers the compaction itself.
+    vi.resetModules();
+    const d = await import('../../src/app/lib/docs.ts');
+    const seen: number[] = [];
+    vi.doMock('../../src/app/lib/history.ts', async (orig) => ({
+      ...(await orig<object>()),
+      overBudget: () => {
+        seen.push(1);
+        return false;
+      },
+    }));
+    await import('../../src/app/lib/changes/dated.ts');
+    d.planMerged();
+    expect(seen).toHaveLength(1);
+    vi.doUnmock('../../src/app/lib/history.ts');
   });
 });

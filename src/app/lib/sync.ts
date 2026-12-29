@@ -3,7 +3,8 @@
 //   pull()     loads the account's copy, merging it with anything changed here and not yet sent.
 //   pushAll()  sends each changed document with the server version it was based on ("base").
 //              If another device saved first, the server answers 409 with its copy, the two are merged
-//              (day by day for months) and the merged copy is sent on the next pass.
+//              (day by day for months; field by field for the plan, against the copy both started from:
+//              base.ts, shared/model/planmerge.ts) and the merged copy is sent on the next pass.
 //
 // Nothing is sent until the server has said who is signed in, and every save names that account,
 // so a change made for one person can never land in another person's account.
@@ -12,12 +13,14 @@
 // some letters changed (worker gen.ts). A phone whose copy is from before a delete made elsewhere has its saves refused as "wrong account", loads again, sees the new name, drops its copy (unsaved changes
 // included) and reloads, so it can never bring the deleted data back.
 import { MAX_DOC_BYTES, isDocName, type DocName, utf8Bytes } from '../../shared/limits.ts';
-import { mergeDoc, mergePlan } from '../../shared/model/merge.ts';
+import { stable } from '../../shared/model/history.ts';
+import { mergeDoc, mergePlan, PLAN_PART, WHOLE } from '../../shared/model/merge.ts';
+import { mergePlan3, mergeWords } from '../../shared/model/planmerge.ts';
 import { today } from '../../shared/model/dates.ts';
 import type { Cfg } from '../../shared/model/types.ts';
 import { cleanDoc, cleanDocs } from '../../shared/model/validate.ts';
-import { keepBase, keepBaseJson } from './base.ts';
-import { docNames, dropDoc, ensure, getDoc, loadLocal, putDoc, settlePlan, wipeLocal } from './docs.ts';
+import { baseAt, keepBase, keepBaseJson } from './base.ts';
+import { docNames, dropDoc, ensure, getDoc, loadLocal, planMerged, putDoc, settlePlan, wipeLocal } from './docs.ts';
 import { emit } from './events.ts';
 import {
   changeCount,
@@ -26,6 +29,7 @@ import {
   isPending,
   markPending,
   markSaved,
+  markSynced,
   onLocalChange,
   pendingCount,
   pendingNames,
@@ -148,25 +152,48 @@ export function loadPhoneCopy(): void {
   if (seen && Date.now() - seen > STALE_MS && !pendingCount()) forgetPhoneCopy();
 }
 
+/** What merging did: combined (`days`), or this phone's copy kept whole (`mine`); for the plan combined field by field,
+ *  what to tell the person (`words`). */
+interface MergedIn {
+  how: 'days' | 'mine';
+  words?: string;
+}
 /** Put this phone's unsaved changes on top of a newer copy from the server. */
-function mergeIn(n: DocName, theirs: { t: number; data: unknown }): 'days' | 'mine' {
-  const mine = getDoc(n);
+function mergeIn(n: DocName, theirs: { t: number; data: unknown }): MergedIn {
+  const mine = getDoc(n),
+    was = serverVersion(n);
   setServerVersion(n, theirs.t);
   if (!mine) {
     const kept = putDoc(n, theirs);
     if (n === 'cfg') keepBase(theirs.t, kept.data);
-    return 'days';
+    return { how: 'days' };
   }
   const other = cleanDoc(n, theirs).data,
-    m = mergeDoc(n, mine.data, other, dirtyDays(n)),
+    dirty = dirtyDays(n),
+    // The plan changed here (not a reset or a new plan), with the copy it was changed from: combined field by field.
+    base = n === 'cfg' && dirty?.includes(PLAN_PART) && !dirty.includes(WHOLE) ? baseAt(was) : undefined;
+  let out: MergedIn, data: unknown;
+  if (base !== undefined) {
+    const r = mergePlan3(base, mine.data, other, today());
+    data = r.cfg;
+    out = { how: 'days', words: mergeWords(r.clashes) };
+  } else {
+    const m = mergeDoc(n, mine.data, other, dirty);
     // The plan kept whole from this phone takes the other device's history, with this phone's plan from today.
     data = n === 'cfg' && m.how === 'mine' ? mergePlan(mine.data as Cfg, other as Cfg, today()) : m.data;
+    out = { how: m.how };
+  }
   putDoc(n, { t: Math.max(mine.t, theirs.t) + 1, data });
+  if (n !== 'cfg') return out;
   // What is combined from here on is based on the other device's plan, as the account has it.
-  if (n === 'cfg') keepBase(theirs.t, other);
+  keepBase(theirs.t, other);
+  // Past its budget, the history is compacted now (changes/dated.ts), not refused by the account as too large.
+  planMerged();
   // The other device's plan taken (here or on a 409 while sending): set-up's study placed once, as on arrival.
-  if (n === 'cfg') settlePlan();
-  return m.how;
+  settlePlan();
+  // Combined into exactly the other device's plan: there is nothing to send.
+  if (stable(getDoc(n)?.data) === stable(other)) markSynced(n);
+  return out;
 }
 
 /* ---------- talking to the server ---------- */
@@ -287,15 +314,18 @@ async function load(): Promise<void> {
     const srv = cleanDocs(body.docs);
     let changed = false,
       merged = false,
-      replaced: DocName | null = null;
+      replaced: DocName | null = null,
+      words = '';
     for (const n of Object.keys(srv)) {
       const theirs = isDocName(n) ? srv[n] : undefined;
       if (!isDocName(n) || !theirs) continue;
       if (isPending(n)) {
         // Changed here and not saved yet: if the server has moved on, combine the two now.
         if (serverVersion(n) !== theirs.t) {
-          if (mergeIn(n, theirs) === 'mine') replaced = n;
+          const r = mergeIn(n, theirs);
+          if (r.how === 'mine') replaced = n;
           else merged = true;
+          if (r.words) words = r.words;
           changed = true;
         }
       } else if (serverVersion(n) !== theirs.t || !getDoc(n)) {
@@ -319,7 +349,7 @@ async function load(): Promise<void> {
     // Set-up's study on a workout in a plan that arrived: placed once now (saved, so sent with the rest).
     if (changed) settlePlan();
     if (replaced) toast(keptMine(replaced));
-    else if (merged) toast('Combined with changes from your other device');
+    else if (merged) toast(words || mergeWords([]));
     sync = 'ok';
     booted = true;
     emit();
@@ -373,12 +403,12 @@ async function sendAll(keepalive: boolean): Promise<void> {
       } else if (r.status === 409) {
         const theirs = (r.json as { doc?: { t?: unknown; data?: unknown } | null } | null)?.doc;
         if (theirs && typeof theirs.t === 'number') {
-          const how = mergeIn(n, { t: theirs.t, data: theirs.data });
+          const r = mergeIn(n, { t: theirs.t, data: theirs.data });
           clashed = true;
           ensure();
           emit();
-          toast(how === 'days' ? 'Combined with changes from your other device' : keptMine(n));
-          // Still pending: the combined copy is sent on the next pass.
+          toast(r.how === 'days' ? (r.words ?? mergeWords([])) : keptMine(n));
+          // Still pending (unless it came out as the other device's copy): the combined copy is sent on the next pass.
         } else clearPending(n);
       } else if (r.status === 413 || r.status === 507) {
         clearPending(n);

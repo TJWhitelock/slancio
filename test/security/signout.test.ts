@@ -103,9 +103,11 @@ describe('changes not yet saved (review of the security fixes)', () => {
     expect(savedFirst).toBe(true);
   });
   it('a copy not yet confirmed in this visit is loaded first, then saved', async () => {
+    // The account's copy differs from this phone's (one that came out the same would have nothing to send).
+    const theirs = { ...defaultCfg(), settings: { ...defaultCfg().settings, goal: 'from the account' } };
     answer = async (path) =>
       path === '/api/docs'
-        ? Response.json({ user: 'alex@example.com', docs: { cfg: { t: 5, data: defaultCfg() } } })
+        ? Response.json({ user: 'alex@example.com', docs: { cfg: { t: 5, data: theirs } } })
         : path === '/api/docs/cfg'
           ? Response.json({ ok: true, t: 10 })
           : Response.json({ ok: true });

@@ -1,7 +1,8 @@
 // Combining this phone's unsaved changes with a newer copy saved from another device.
 // A month of logs is merged day by day: days changed on this phone keep this phone's version,
-// every other day takes the other device's version. Settings and the body log are kept whole
-// from this phone, and the person is told.
+// every other day takes the other device's version. The plan is combined field by field against the copy both
+// started from (planmerge.ts); a reset, a new plan, or a plan with no such copy is kept whole from this phone
+// (mergePlan, below), as is the body log, and the person is told.
 
 import { type CoachStore, cleanCoach, loadCoach, mergeCoach } from './coach.ts';
 import { cleanGoals, type Goals, mergeGoals } from './goals.ts';

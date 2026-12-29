@@ -84,6 +84,10 @@ export function markSaved(n: DocName, sentAt: number): void {
   keepDirty();
 }
 export const dirtyDays = (n: DocName): string[] | undefined => dirty[n];
+/** Combined into exactly the account's copy (sync.ts mergeIn): nothing left to send or merge. */
+export function markSynced(n: DocName): void {
+  markSaved(n, changeCount(n));
+}
 
 export const serverVersion = (n: DocName): number | undefined => sv[n];
 export function setServerVersion(n: DocName, t: number | undefined): void {

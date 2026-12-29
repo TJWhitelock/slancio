@@ -1,17 +1,18 @@
 # Sync
 
 The phone keeps a full copy of the person's documents, so the app works with no signal. Changes are sent to the
-account in the background. Code: `src/app/lib/journal.ts`, `src/app/lib/sync.ts`, `src/shared/model/merge.ts`,
-and the `PUT` route in `src/worker/api.ts`.
+account in the background. Code: `src/app/lib/journal.ts`, `src/app/lib/sync.ts`, `src/app/lib/base.ts`,
+`src/shared/model/merge.ts`, `src/shared/model/planmerge.ts`, and the `PUT` route in `src/worker/api.ts`.
 
 ## What the phone remembers (journal)
 
 | | |
 |---|---|
 | `pending` | Documents changed here and not yet saved to the account |
-| `dirty` | For a month: which days changed here. For `cfg` and `body`: the whole document (`*`) |
+| `dirty` | For a month: which days changed here. For `cfg`: `plan` (any change), `recipes` (only saved recipes and Logged before), or `*` (a reset or a brand-new plan). For `body`: the whole document (`*`) |
 | `sv` | The server version each document was last seen at |
 | `gen` | A counter per document, so a save that finishes after a newer edit does not mark it as sent |
+| `base-cfg` | The plan as the account last had it, with its version: set on a clean load, after a merge, and after a save (from what was sent). It goes on a reset, and first when storage is full |
 
 All but `gen` are kept in storage and survive a reload.
 
@@ -26,8 +27,31 @@ All but `gen` are kept in storage and survive a reload.
    - **Same:** it saves, sets a new version from its own clock (`max(now, old + 1)`), and returns it.
    - **Different:** another device saved first. It returns `409` with its copy and changes nothing.
 5. On `409` the phone merges: for a month, the days changed on this phone are kept and every other day comes from
-   the server. For `cfg` and `body`, this phone's copy is kept and the person is told. The merged copy is sent on
-   the next pass, based on the server's version.
+   the server. The merged copy is sent on the next pass, based on the server's version. If it comes out exactly as
+   the server's copy, nothing is sent.
+
+## Merging the plan
+
+The plan is merged field by field against `base-cfg`, the copy both devices started from (review item 29). Fields go
+in groups that one tap writes together. A group changed on one device only takes that device's version. A group
+changed on both uses its own rule:
+
+| Group | Changed on both |
+|---|---|
+| Allergies and foods left out, subjects, busy weeks, saved routes | Merged as sets: anything added on either device is kept, anything removed on one is removed |
+| Habits, study plans (with their topics, hours needed and monthly targets) | Merged by id: each item from the device that changed it. An edit beats a delete. Over the limit (habits, 6 study plans), this phone's come first |
+| The week | Weekday by weekday, blocks by id. Gym blocks come from the device whose training plan was used |
+| Goals, the trainer's notes, the physio's exercises, saved recipes | Their own merges, as before |
+| Targets (with the Recipes switches); training plan (split, workouts, their order, days, home kit); cardio plan; weigh-in days (with their row); areas (with the set-up and macros by meal); diet; food preferences; colours; name; and every other setting on its own | This phone's version is kept, and the person is told which |
+
+The person sees "Combined with changes from your other device.", or, when both changed a group, for example
+"Combined with your other device. Your targets were changed on both; this phone's were kept." The dated history
+stays the server's, with the merged plan recorded as a change from today, so no day gone by is judged again. A
+history past its budget is compacted straight after.
+
+A reset or a brand-new plan (`*`) still replaces the server's whole plan, as does a plan with no `base-cfg` (no room
+in storage): this phone's plan is kept, with the goals, trainer's notes, physio's exercises and saved recipes
+merged as before, and the person is told. The body log is kept whole from this phone too.
 
 ## Loading
 

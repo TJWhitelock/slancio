@@ -5,7 +5,7 @@
 import { clone, earlier, today } from '../../../shared/model/dates.ts';
 import { cleanSetup } from '../../../shared/model/validate.ts';
 import { ledgerJudge } from '../dated.ts';
-import { allDays, cfg, putDay, putPlan, readDay } from '../docs.ts';
+import { allDays, cfg, onPlanMerged, putDay, putPlan, readDay } from '../docs.ts';
 import { compactHistory, type Judge, overBudget, withHistory } from '../history.ts';
 import { exerciseJudge } from '../../../shared/model/exerciseplan.ts';
 import { longestFor } from '../exercise.ts';
@@ -24,6 +24,8 @@ export function compactIfDue(t = today()): void {
     next = compactHistory(c, judgeFor(t), { from, today: t });
   if (next !== c) putPlan(Object.assign(c, { history: (next as { history?: unknown }).history }));
 }
+// A plan combined with another device's carries that device's history and today's change: compacted then too.
+onPlanMerged(() => compactIfDue());
 /** How compaction judges past days: the app's date-aware readers, and what each day read from the exercise plan
  *  (Phase L4, r1 #4), so freezing never rewrites past cardio sessions, easier weeks or the split. */
 export function judgeFor(t: string): Judge {
