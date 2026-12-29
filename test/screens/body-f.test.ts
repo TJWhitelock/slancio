@@ -184,6 +184,15 @@ describe('Settings', () => {
     expect(h).toContain('Waist, hips, chest, upper arm and thigh, every 4 weeks');
     expect(h).not.toMatch(/photo/i);
   });
+  it('the hub’s What you track row names measurements when they are on', async () => {
+    const { trackValue } = (await import(
+      /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/settings/track.tsx', import.meta.url))
+    )) as { trackValue: () => string };
+    seedDocs({}, bodyOn);
+    expect(trackValue()).toMatch(/measurements$/);
+    seedDocs();
+    expect(trackValue()).not.toMatch(/measurements/);
+  });
   it('Weigh-ins: the same switch, named the same', () => {
     seedDocs();
     const h = html('views/settings/track.tsx', 'WeighIns');
