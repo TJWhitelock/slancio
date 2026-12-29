@@ -376,8 +376,7 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
           ) : null}
         </section>
       )}
-      {macros && by === 'day' && !frozen && aimDay ? <AimTable d={d} /> : null}
-      {/* Recipes is the top bar's book icon (the one way in, no copy here). */}
+      {totalsDay && aimDay ? <AimTable d={d} /> : null}
       {todayOnly}
     </>
   );
