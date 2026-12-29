@@ -63,8 +63,8 @@ describe('the coach: L4’s easier weeks and L5’s exams of every plan, on a pl
         out[D(w * 7 + k)] = { gym: { choice: 'a', done: true, sets: { squat: sets(60 + w * 2.5, 8, 8, 8) } } };
     return out;
   };
-  /** Two study plans from the start, Spanish's exam on D(59) (a Thursday) eased for; the plans changed on D(70), when
-   *  the old single exam became Part A's (D(200)). A Vegan diet. */
+  /** Two study plans from the start, Spanish's exam on D(59) (a Thursday) eased for; Spanish removed on D(70), leaving
+   *  Part A's (D(200)). A Vegan diet. */
   function plan(): Cfg {
     setDocs(days(), (c) => {
       c.settings.track.train = true;
