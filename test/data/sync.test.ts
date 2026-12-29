@@ -536,3 +536,62 @@ describe('signing out (review leftovers, 13 Dec)', () => {
     expect(location.assign).not.toHaveBeenCalled();
   });
 });
+
+// Review S4 (28 Dec): a meal ticked just before the app goes to the background has its reminder stopped: the schedule,
+// waiting its few seconds after a change, goes at once (kept alive) when the app is hidden, so a suspended app's timer
+// can't hold it back. Hidden with nothing waiting, nothing extra goes.
+describe('the reminders schedule when the app is hidden', () => {
+  it('a change still waiting is sent at once, kept alive; with none waiting, nothing is sent', async () => {
+    const listeners: Record<string, () => void> = {},
+      doc = {
+        addEventListener: (t: string, f: () => void) => {
+          listeners[t] = f;
+        },
+        visibilityState: 'visible',
+      };
+    vi.stubGlobal('document', doc);
+    vi.stubGlobal('setInterval', () => 0);
+    const calls: { path: string; keepalive: boolean; body: unknown }[] = [];
+    let first = true;
+    vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+      calls.push({ path, keepalive: init.keepalive === true, body: init.body ? JSON.parse(String(init.body)) : null });
+      if (first) {
+        first = false;
+        return Response.json({ user: 'alex@example.com', docs: { cfg: { t: 100, data: defaultCfg() } } });
+      }
+      return Response.json({ ok: true });
+    });
+    const { sync, docs } = await load();
+    await sync.pull();
+    const notify = await import('../../src/app/lib/notify.ts'),
+      { emit } = await import('../../src/app/lib/events.ts'),
+      { today } = await import('../../src/shared/model/dates.ts');
+    notify.watchSchedule();
+    await vi.waitFor(() => expect(calls.some((c) => c.path === '/api/push/schedule')).toBe(true));
+    const before = calls.length;
+    // Hidden with nothing waiting: nothing more.
+    doc.visibilityState = 'hidden';
+    listeners.visibilitychange?.();
+    await Promise.resolve();
+    expect(calls.length).toBe(before);
+    doc.visibilityState = 'visible';
+    // Lunch ticked: the schedule waits its few seconds...
+    docs.putDay(today(), { meals: { lunch: { id: 'own', n: 'Soup', kcal: 300, p: 12, done: true } } } as never);
+    emit();
+    await Promise.resolve();
+    expect(calls.slice(before).some((c) => c.path === '/api/push/schedule')).toBe(false);
+    // ...and goes at once, kept alive, when the app is hidden, with the meal had.
+    doc.visibilityState = 'hidden';
+    listeners.visibilitychange?.();
+    await vi.waitFor(() => expect(calls.slice(before).some((c) => c.path === '/api/push/schedule')).toBe(true));
+    const sent = calls.slice(before).find((c) => c.path === '/api/push/schedule');
+    expect(sent?.keepalive).toBe(true);
+    expect(JSON.stringify(sent?.body)).toContain(`${today()}|l`);
+    // The timer then sends the schedule no more (the day itself is saved to the account as usual).
+    const sched = () => calls.filter((c) => c.path === '/api/push/schedule').length,
+      n = sched();
+    vi.advanceTimersByTime(5000);
+    await Promise.resolve();
+    expect(sched()).toBe(n);
+  });
+});

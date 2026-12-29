@@ -621,7 +621,7 @@ export function scheduleBody(): { items: ReturnType<typeof planSchedule>; endOnl
  *  a tick on a laptop counts, so the phone's evening reminder knows). The server keeps it only while the person has a
  *  phone with reminders. `force`: send it even if the same, as when a reminder has just been switched on. Quiet: tried
  *  again at the next change. */
-export async function sendSchedule(force = false): Promise<void> {
+export async function sendSchedule(force = false, keepalive = false): Promise<void> {
   if (!account) return;
   // Never before the first check with the server: an empty copy would wipe the schedule (review).
   if (!booted) return;
@@ -629,27 +629,40 @@ export async function sendSchedule(force = false): Promise<void> {
     body = JSON.stringify([account, sched.items, sched.endOnly ?? false]);
   if (!force && !needsSend(lastSent(), body, Date.now())) return;
   try {
-    const r = await call('PUT', '/api/push/schedule', { stamp: Date.now(), ...sched });
+    const r = await call('PUT', '/api/push/schedule', { stamp: Date.now(), ...sched }, keepalive);
     if (r.ok) lsPut(REMIND_SENT, `${Date.now()}\n${body}`);
   } catch {
     /* sent at the next change */
   }
 }
-/** Sends the schedule again a few seconds after the plan or a day changes (a tick, a move, a skip). Once per run. */
+/** Sends the schedule again a few seconds after the plan or a day changes (a tick, a move, a skip). Once per run. A
+ *  change still waiting goes at once when the app is hidden (review S4, 28 Dec): a meal ticked just before the phone is
+ *  locked stops its reminder, though a suspended app's timer would never fire. Kept alive, so it goes as the app
+ *  leaves. */
 let watching = false,
+  waiting = false,
   timer: ReturnType<typeof setTimeout> | undefined;
 export function watchSchedule(): void {
   if (watching) return;
   watching = true;
   void sendSchedule();
   subscribe(() => {
+    waiting = true;
     clearTimeout(timer);
-    timer = setTimeout(() => void sendSchedule(), 4000);
+    timer = setTimeout(() => {
+      waiting = false;
+      void sendSchedule();
+    }, 4000);
   });
   // Kept fresh while the app stays open for days, and each time it comes back to the front (review).
   setInterval(() => void sendSchedule(), 3_600_000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void sendSchedule();
+    else if (waiting) {
+      waiting = false;
+      clearTimeout(timer);
+      void sendSchedule(false, true);
+    }
   });
 }
 
