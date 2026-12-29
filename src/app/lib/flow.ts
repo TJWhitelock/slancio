@@ -3011,6 +3011,8 @@ function carryGymTime(d: ExDraft): Outcome {
   // The same gym time (L1 review M2): only each timed gym block's end follows the new length. Each block keeps its own
   // start and each day its own wake-up and bedtime; nothing else in the week is redone. Saved only on a change.
   if (t === plannedGymTime()) {
+    // The length unchanged too (L1 re-review): nothing to do, so a block the person made longer or shorter stays.
+    if (pf.gymMins === mins) return done;
     const sch = cfg().schedule,
       moved = Object.values(sch).some((bs) => bs.some((b) => b.kind === 'gym' && b.s && b.e !== addMins(b.s, mins)));
     if (!moved) return done;

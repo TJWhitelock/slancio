@@ -182,6 +182,35 @@ describe('Your training week (Days and times)', () => {
       );
     expect(ends(after)).toEqual(ends(before));
   });
+  it('an Exercise save that leaves the length as it is leaves every gym block alone (L1 re-review must-fix)', async () => {
+    await start('times');
+    const d = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
+      training({
+        gymTime: '18:00',
+        liftMins: 75,
+        avail: [1, 3, 6],
+        cardio: 'yes',
+        cardioActs: ['run'],
+        cardioPer: 1,
+        cardioMins: 30,
+        cardioLong: 0,
+        cardioRun: '20',
+        ...o,
+      });
+    expect(F.saveArea('exercise', d({ cardioTime: '07:00' }))).toBeNull();
+    for (const b of cfg().schedule[6] ?? []) if (b.kind === 'gym') Object.assign(b, { s: '10:00', e: '11:00' });
+    const gyms = () =>
+      Object.fromEntries(
+        Object.entries(cfg().schedule).map(([k, bs]) => [k, bs.filter((b) => b.kind === 'gym').map((b) => [b.s, b.e])]),
+      );
+    const before = gyms();
+    F.finishFlow();
+    // Only the Cardio start time changes.
+    expect(F.saveArea('exercise', d({ cardioTime: '07:30' }))).toBeNull();
+    expect(exerciseOf(cfg()).plan?.cardio?.at).toBe('07:30');
+    expect(gyms()).toEqual(before);
+    expect((cfg().schedule[6] ?? []).find((b) => b.kind === 'gym')?.e).toBe('11:00');
+  });
   it('the split line: the split the sessions use, and a pick from the others sticks while the sessions offer it', async () => {
     await start('days');
     const d = training(),
