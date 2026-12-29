@@ -44,6 +44,8 @@ describe('the privacy page matches the code (security D-02)', () => {
       'the Lower saturated fat, Less salt and Moderate protein switches',
       'exercises you said to avoid',
       'the names of saved cardio routes',
+      // Final review S10: saved recipes and Logged before.
+      'the recipes you save or log',
     ])
       expect(kept, bit).toContain(bit);
   });
