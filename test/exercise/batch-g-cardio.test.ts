@@ -68,7 +68,8 @@ describe('each activity’s count, kept and checked', () => {
     putPlan(
       ok(saveCardio(cfg(), { ...plan({ acts: ['cycle', 'swim'], perWeek: 3 }), per: { cycle: 2, swim: 2 } }, later)),
     );
-    expect(exerciseOn(cfg(), addD(MON, 3))?.cardio?.per).toBeUndefined();
+    // Before: the plan's own count shared out (review, M1).
+    expect(exerciseOn(cfg(), addD(MON, 3))?.cardio?.per).toEqual({ cycle: 2, swim: 1 });
     expect(exerciseOn(cfg(), addD(MON, 3))?.cardio?.perWeek).toBe(3);
     expect(exerciseOn(cfg(), later)?.cardio?.per).toEqual({ cycle: 2, swim: 2 });
     expect(exerciseOn(cfg(), later)?.cardio?.perWeek).toBe(4);
@@ -317,6 +318,69 @@ describe('the week builder with several activities, for any plan (property-style
         expect(x.p).toEqual(before);
       }),
       { numRuns: 100 },
+    );
+  });
+});
+
+/* ---------- review of batch G: M1, S2, S3 ---------- */
+describe('a plan of several activities without counts keeps its week (review, M1)', () => {
+  it('its count is shared out as evenly as it goes, the spare ones to the earlier activities', () => {
+    expect(cleanCardio(plan({ acts: ['swim', 'cycle'], perWeek: 4 }))?.per).toEqual({ cycle: 2, swim: 2 });
+    expect(cleanCardio(plan({ acts: ['row', 'swim', 'cycle'], perWeek: 5 }))?.per).toEqual({
+      cycle: 2,
+      swim: 2,
+      row: 1,
+    });
+    // Set sessions aren't counted.
+    const fixed: CardioSession[] = [{ id: 'c1', day: 6, act: 'class', type: 'easy', cls: 'yoga' }];
+    expect(cleanCardio(plan({ acts: ['cycle', 'swim'], perWeek: 4, fixed }))?.per).toEqual({ cycle: 2, swim: 1 });
+    // Fewer than one each: one count for all, as it was.
+    expect(cleanCardio(plan({ acts: ['cycle', 'swim', 'row'], perWeek: 2 }))?.per).toBeUndefined();
+  });
+  it('the week holds as many sessions as before, and a count missing for one activity is worked out too', () => {
+    const c = cleanCardio(plan({ acts: ['cycle', 'swim'], perWeek: 4 })) as CardioPlan;
+    expect(week(c).sessions).toHaveLength(4);
+    expect(
+      cleanCardio({ ...plan({ acts: ['run', 'cycle', 'swim'], perWeek: 4 }), per: { cycle: 2, swim: 2 } })?.per,
+    ).toEqual({ run: 2, cycle: 1, swim: 1 });
+  });
+});
+
+describe('a mid-week change keeps the week’s counts (review, S3)', () => {
+  it('Cycle 2 and Swim 2 changed after any day: two of each across the week', () => {
+    const q = cleanCardio({
+        ...plan({ acts: ['cycle', 'swim'], perWeek: 4 }),
+        per: { cycle: 2, swim: 2 },
+      }) as CardioPlan,
+      full = weekPlan({ plan: q, date: MON });
+    for (let a = 1; a < 6; a++) {
+      const closed = Array.from({ length: a }, (_, i) => (i + 1) % 7),
+        locked = full.sessions.filter((s) => closed.includes(s.day)),
+        all = [...locked, ...weekPlan({ plan: q, date: MON, locked, closed }).sessions];
+      expect(
+        all.filter((s) => s.act === 'cycle'),
+        `after ${a}`,
+      ).toHaveLength(2);
+      expect(
+        all.filter((s) => s.act === 'swim'),
+        `after ${a}`,
+      ).toHaveLength(2);
+    }
+  });
+  it('for any plan and any day it changes on: never more of an activity than its count across the week', () => {
+    fc.assert(
+      fc.property(arbPlan, fc.integer({ min: 1, max: 6 }), (x, k) => {
+        const legs = x.legs.map((day) => ({ day })),
+          full = weekPlan({ plan: x.p, date: x.date, legs }),
+          closed = [1, 2, 3, 4, 5, 6, 0].slice(0, k),
+          locked = full.sessions.filter((s) => closed.includes(s.day)),
+          rest = weekPlan({ plan: x.p, date: x.date, legs, locked, closed }).sessions,
+          all = [...locked, ...rest].filter((s) => !s.fixed);
+        for (const a of SPORTS) expect(all.filter((s) => s.act === a).length).toBeLessThanOrEqual(x.p.per?.[a] ?? 0);
+        // Nothing new on a day before the change.
+        for (const s of rest) expect(closed).not.toContain(s.day);
+      }),
+      { numRuns: 300 },
     );
   });
 });

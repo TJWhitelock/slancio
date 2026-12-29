@@ -77,6 +77,7 @@ import {
   hardBudget,
   isHard,
   isSport,
+  perOf,
   type LegsDay,
   loadsLegs,
   longActOf,
@@ -1705,8 +1706,12 @@ export const cardioPerOf = (d: ExDraft): number => {
 export function perActOf(d: ExDraft): Per | null {
   const sp = sportsOf(d);
   if (sp.length < 2) return null;
+  // None yet (review, M1): the one count asked so far, shared out as the plan's cleaner does (perOf); an activity
+  // picked after the counts were set starts at 1.
+  if (!d.cardioPerAct || !Object.keys(d.cardioPerAct).length)
+    return perOf({ acts: sp, perWeek: d.cardioPer ?? 2, fixed: [] }) as Per;
   const out: Per = {};
-  for (const a of sp) out[a] = d.cardioPerAct?.[a] ?? 1;
+  for (const a of sp) out[a] = d.cardioPerAct[a] ?? 1;
   return out;
 }
 /** One activity's count changed (batch G). */
@@ -2127,15 +2132,54 @@ export function cardioActs(p: CardioPlan, acts: Activity[]): CardioPlan {
   const sp = acts.filter(isSport),
     was = p.acts.filter(isSport),
     one = Math.max(1, p.perWeek - p.fixed.length),
+    // The counts as they are (review, M1: a plan without its own counts has them shared out from its count).
+    now = perOf(p),
     { per: _p, ...rest } = p;
   if (p.own || p.goal) return { ...rest, acts };
   if (sp.length < 2) {
-    const n = sp[0] && p.per ? (p.per[sp[0]] ?? one) : one;
+    const n = sp[0] && now ? (now[sp[0]] ?? one) : one;
     return { ...rest, acts, perWeek: Math.min(7, n + p.fixed.length) };
   }
   const per: Per = {};
-  for (const a of sp) per[a] = p.per?.[a] ?? (!p.per && was.length === 1 && was[0] === a ? one : 1);
-  return cardioCounts({ ...rest, acts }, per);
+  for (const a of sp) per[a] = now?.[a] ?? (!now && was.length === 1 && was[0] === a ? one : 1);
+  return cardioCounts({ ...rest, acts }, fitPer(per, actsMost({ ...rest, acts })).per);
+}
+/** The most sessions a week the Cardio plan's counts can add up to. */
+const actsMost = (p: CardioPlan): number => Math.min(7, cardioCountMost(p));
+/** What changing the activities says (S2): which counts came down to fit, or nothing. */
+export function cardioActsWords(p: CardioPlan, acts: Activity[]): string {
+  const sp = acts.filter(isSport),
+    now = perOf(p),
+    after = cardioActs(p, acts).per;
+  if (!after || sp.length < 2) return '';
+  const before: Per = {};
+  for (const a of sp) before[a] = now?.[a] ?? after[a] ?? 1;
+  return fitWords(before, after, actsMost({ ...p, acts }));
+}
+/**
+ * Review of batch G, S2: counts that fit `most` sessions a week, the biggest coming down a session at a time (the later
+ * activity on a tie), never below 1; and which came down, so it can be said.
+ */
+export function fitPer(per: Per, most: number): { per: Per; lowered: Sport[] } {
+  const out: Per = { ...per },
+    lowered: Sport[] = [];
+  const order: Sport[] = ['run', 'cycle', 'swim', 'row'];
+  while (perTotal(out) > Math.max(most, Object.keys(out).length)) {
+    const big = [...order]
+      .reverse()
+      .reduce<Sport | null>((m, a) => ((out[a] ?? 0) > (m ? (out[m] ?? 0) : 1) ? a : m), null);
+    if (!big) break;
+    out[big] = (out[big] ?? 1) - 1;
+    if (!lowered.includes(big)) lowered.push(big);
+  }
+  return { per: out, lowered };
+}
+/** "7 sessions a week is the most: Cycle is 3 now." (S2), or nothing when nothing came down. */
+export function fitWords(before: Per, after: Per, most: number): string {
+  const down = (['run', 'cycle', 'swim', 'row'] as const).filter((a) => (after[a] ?? 0) < (before[a] ?? 0));
+  if (!down.length) return '';
+  const head = most >= 7 ? '7 sessions a week is the most' : `The days you could train have room for ${most}`;
+  return `${head}: ${listAnd(down.map((a) => `${ACT_NAME[a]} is ${after[a]}`))} now.`;
 }
 /** Exercise's pages (Your week, Option A). */
 export type ExPage = 'ex-plan' | 'ex-training' | 'ex-lift-week' | 'ex-cardio' | 'ex-sets' | 'ex-preview';
@@ -2187,6 +2231,8 @@ export function exGaps(page: ExPage, d: ExDraft): Gap[] {
         add('cardio-run-for', 'Running regularly for', 'Choose how long you’ve been running regularly');
     }
     if (noCardioDay(d)) add('cardio-per', 'Cardio sessions a week', NO_CARDIO_DAY);
+    // Review of batch G, S2: counts past the room the days have (or past 7) are never saved cut down quietly.
+    else if (perTotalLine(d)?.over) add('cardio-per', 'Sessions a week', perTotalLine(d)?.over ?? '');
     if (cardioMinsAsked(d) && !d.cardioMins)
       add('cardio-mins', 'Each one lasts about', 'Choose how long each cardio session lasts');
     if (longAsked(d) && d.cardioLong == null)

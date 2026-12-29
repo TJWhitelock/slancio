@@ -1705,6 +1705,12 @@ export function logCardio(
   if (r.ok && !was) buzz(TICK_BUZZ);
   return finish(r, was ? 'Saved' : 'Ticked off');
 }
+/** Batch G (the cross-training research, changes 2 and 3): an easy goal-plan session done as a ride, swim or row, for
+ *  the minutes given: ticked off under the activity done, so it counts there and never in the planned activity's
+ *  longest in the last 30 days. */
+export function logSwap(d: string, s: { id: string }, as: 'cycle' | 'swim' | 'row', mins: number | null): boolean {
+  return logCardio(d, { id: s.id, act: as, type: 'easy' }, { mins, km: null, at: null });
+}
 /** Cardio extras: a saved route taken off the list, with Undo (Settings › Cardio and classes). */
 export function removeRoute(name: string): void {
   undoable(['cfg'], 'Route removed', () => {

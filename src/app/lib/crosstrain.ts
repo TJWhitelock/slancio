@@ -8,6 +8,8 @@ import { type CardioLog, type Planned, swappable, totalsBy } from '../../shared/
 import { addD, wkStart } from '../../shared/model/dates.ts';
 import { type Goal, goalAct } from '../../shared/model/goalplan.ts';
 import { totalsLines } from './cardiowords.ts';
+import { dismissKey } from './changes/goals.ts';
+import { storedCoach } from './coaching.ts';
 import { readDay } from './docs.ts';
 import { cardioWeekOf, exercisePlanOn } from './exercise.ts';
 
@@ -71,8 +73,10 @@ export function floorNote(t: string): { line: string; keep: string; both: string
   if (!g) return null;
   const act = goalAct(g.dist),
     mon = wkStart(t),
-    weeks = [addD(mon, -14), addD(mon, -7)];
-  if (weeks.some((w) => w < g.start || (g.floor != null && w < g.floor))) return null;
+    weeks = [addD(mon, -14), addD(mon, -7)],
+    // The Monday it was answered (kept with the coach's answers, outside the dated plan: answering changes no week).
+    answered = storedCoach().store.dismissed[floorKey(g)];
+  if (weeks.some((w) => w < g.start || (answered != null && w < answered))) return null;
   for (const w of weeks) {
     let own = 0,
       swapped = 0;
@@ -80,7 +84,8 @@ export function floorNote(t: string): { line: string; keep: string; both: string
       const l = logOf(s);
       if (!l) continue;
       if (l.act === act) own++;
-      else swapped++;
+      // A swap only when done as another activity than planned: the fourth ride, done as a ride, is no swap (S1).
+      else if (l.act !== s.act) swapped++;
     }
     if (!swapped || own >= 2) return null;
   }
@@ -88,6 +93,12 @@ export function floorNote(t: string): { line: string; keep: string; both: string
   return { line: `Two ${n.many} a week keep this plan on its steps.`, keep: 'Keep swapping', both: `${n.verb} both` };
 }
 
+/** Where the note's answer is kept: per goal plan (its start), so a new plan starts afresh. */
+export const floorKey = (g: Pick<Goal, 'start' | 'dist'>): string => `floor:${g.dist}:${g.start}`;
+/** The note answered (Keep swapping or Run both): it goes from this week. */
+export function floorAnswer(g: Pick<Goal, 'start' | 'dist'>, t: string): void {
+  dismissKey(floorKey(g), wkStart(t));
+}
 /** The short help on a goal plan's page (research change 7): what stays, what can be swapped and what can't. */
 export function crossHelp(g: Goal): string {
   const opts = (['cycle', 'swim', 'row'] as const).filter((a) => a !== goalAct(g.dist)).map((a) => NOUN[a].one),

@@ -26,7 +26,14 @@ import { DayChip, DayChips } from '../DayChips.tsx';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { cardioPlannedOn, exercisePlan, exercisePlanOn } from '../../lib/exercise.ts';
-import { cardioActs, cardioCount, cardioCountLine, cardioCountMost, cardioCounts } from '../../lib/flow.ts';
+import {
+  cardioActs,
+  cardioActsWords,
+  cardioCount,
+  cardioCountLine,
+  cardioCountMost,
+  cardioCounts,
+} from '../../lib/flow.ts';
 import { PerActRows } from '../PerActRows.tsx';
 import { holdScreen } from '../../lib/wake.ts';
 import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
@@ -309,7 +316,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
                     fail('Enter the minutes, or leave the box blank.');
                     return;
                   }
-                  A.logCardio(d, { id, act: as, type: 'easy' }, { mins: m, km: null, at: null });
+                  A.logSwap(d, { id }, as, m);
                 }}
               >
                 {`Save as ${SWAP_ONE[as]}`}
@@ -1302,7 +1309,7 @@ export function CardioActsSheet(): ReactNode {
             return;
           }
           // Batch G: each activity keeps its own count; one newly picked starts at 1.
-          A.saveCardioPlan(cardioActs(p, acts), 'Activities saved');
+          A.saveCardioPlan(cardioActs(p, acts), cardioActsWords(p, acts) || 'Activities saved');
         },
       }}
     >

@@ -14,13 +14,13 @@ vi.mock('../../src/app/components/sheets/frame.tsx', async (orig) => ({
   SheetPage: (p: { children?: unknown }) => p.children ?? null,
 }));
 
-const { cfg } = await import('../../src/app/lib/docs.ts');
+const { cfg, readDay } = await import('../../src/app/lib/docs.ts');
 const { cardioDone, cardioWeekOf, longestOf, runsNow } = await import('../../src/app/lib/exercise.ts');
-const { crossHelp, doneByLine, floorNote } = await import('../../src/app/lib/crosstrain.ts');
+const { crossHelp, doneByLine, floorAnswer, floorNote } = await import('../../src/app/lib/crosstrain.ts');
 const A = await import('../../src/app/lib/actions.ts');
 const { setUi } = await import('../../src/app/lib/ui.ts');
 const { cleanCardio, defaultCardio, FOURTH_ID, swappable, weekPlan } = await import('../../src/shared/model/cardio.ts');
-const { addD, wkStart } = await import('../../src/shared/model/dates.ts');
+const { addD } = await import('../../src/shared/model/dates.ts');
 const { saveCardio } = await import('../../src/shared/model/exerciseplan.ts');
 const { buildGoal, fourthFits, fourthMins, fourthOn, swapActs } = await import('../../src/shared/model/goalplan.ts');
 const { MON, useDocs } = await import('../fixtures.ts');
@@ -84,7 +84,6 @@ describe('a swapped session is logged as the activity done (rule 5; change 3, wi
     withPlan(HALF);
     at(easy.date);
     expect(A.logCardio(easy.date, { id: easy.id, act: 'cycle', type: 'easy' }, { mins: 100, km: null })).toBe(true);
-    expect(cfg()).toBeTruthy();
     expect(cardioDone(easy.date, easy.id)).toBe(true);
     const later = addD(easy.date, 3);
     // The run's longest is untouched by a 100-minute ride; the ride's is it.
@@ -94,17 +93,14 @@ describe('a swapped session is logged as the activity done (rule 5; change 3, wi
     // On its own activity's line.
     expect(doneByLine(cardioWeekOf(easy.date)?.sessions ?? [])).toBe('Ride · 1 h 40 min');
   });
-  it('the next weeks’ runs are built as they would be without it: the ride never steps the long run up', () => {
-    const wk = addD(MON, 7),
-      { easy } = weekOf(HALF, wk),
-      days: Record<string, Day> = {
-        [easy.date]: { cardio: [{ id: easy.id, act: 'cycle', type: 'easy', mins: 120 }] } as Day,
-      };
-    withPlan(HALF, days);
-    const next = addD(wk, 7),
-      withRide = cardioWeekOf(next)?.sessions.map((s) => [s.id, s.mins]);
+  it('the log sheet’s “Save as a ride” ticks it off as a ride: the run’s longest stays as it was (the guard)', () => {
+    const { easy } = weekOf(HALF, addD(MON, 7));
     withPlan(HALF);
-    expect(cardioWeekOf(next)?.sessions.map((s) => [s.id, s.mins])).toEqual(withRide);
+    at(easy.date);
+    expect(A.logSwap(easy.date, easy, 'cycle', 90)).toBe(true);
+    expect(readDay(easy.date).cardio).toEqual([{ id: easy.id, act: 'cycle', type: 'easy', mins: 90 }]);
+    expect(longestOf(addD(easy.date, 2), 'run')).toBeNull();
+    expect(longestOf(addD(easy.date, 2), 'cycle')).toBe(90);
   });
 });
 
@@ -143,14 +139,44 @@ describe('the two-sessions note (change 4)', () => {
     withPlan(HALF, swaps(false, []));
     expect(floorNote(T)).toBeNull();
   });
-  it('answered, it goes, and comes back only after two more such weeks (the answer is dated with the plan)', () => {
+  it('answered, it goes, and comes back only after two more such weeks; the plan and its weeks are untouched (M2)', () => {
     withPlan(HALF, swaps());
-    at(T);
-    const p = cleanCardio(cfg().exercise && (cfg().exercise as { cardio: unknown }).cardio) as CardioPlan;
-    expect(A.saveCardioPlan({ ...p, goal: { ...(p.goal as Goal), floor: wkStart(T) } }, '')).toBe(true);
-    expect(floorNote(T)).toBeNull();
+    at(addD(T, 2));
+    const before = JSON.stringify({ e: cfg().exercise, h: (cfg() as { history?: unknown }).history }),
+      week = JSON.stringify(cardioWeekOf(addD(T, 2)));
+    floorAnswer(HALF, addD(T, 2));
+    expect(floorNote(addD(T, 2))).toBeNull();
     // The weeks before the answer don't bring it back.
     expect(floorNote(addD(T, 7))).toBeNull();
+    // Kept outside the dated plan: no plan change, the week as it was ("Your plan changed on …" never shows).
+    expect(JSON.stringify({ e: cfg().exercise, h: (cfg() as { history?: unknown }).history })).toBe(before);
+    expect(JSON.stringify(cardioWeekOf(addD(T, 2)))).toBe(week);
+    expect(cardioWeekOf(addD(T, 2))?.changed).toBeUndefined();
+  });
+  it('a planned fourth ride done as a ride is no swap (S1)', () => {
+    const MAR: Goal = {
+        dist: 'marathon',
+        date: addD(MON, 7 * 20 + 6),
+        days: [2, 4, 6],
+        longDay: 6,
+        from: 100,
+        start: MON,
+        fourth: 'cycle',
+      },
+      weeks = buildGoal(MAR).weeks.filter((w) => fourthOn(MAR, w.monday)),
+      [w1, w2] = [weeks[0]?.monday ?? MON, weeks[1]?.monday ?? MON],
+      days: Record<string, Day> = {};
+    expect(addD(w1, 7)).toBe(w2);
+    for (const m of [w1, w2]) {
+      const w = weekPlan({ plan: plan(MAR), date: m }),
+        f = w.sessions.find((x) => x.id === FOURTH_ID),
+        long = w.sessions.find((x) => x.type === 'long');
+      if (!f || !long) throw new Error('no fourth or long');
+      days[f.date] = { cardio: [{ id: f.id, act: 'cycle', type: 'easy', mins: f.mins }] } as Day;
+      days[long.date] = { cardio: [{ id: long.id, act: 'run', type: 'long', mins: long.mins }] } as Day;
+    }
+    withPlan(MAR, days);
+    expect(floorNote(addD(w2, 7))).toBeNull();
   });
 });
 
@@ -192,6 +218,23 @@ describe('the fourth easy session (change 5; running row 20)', () => {
     }
     expect(seen).toBeGreaterThan(0);
     expect(fourthMins(g)).toBe(weeks.find((w) => (w.long ?? 0) > 120)?.easy);
+  });
+  it('a mid-week change to the plan keeps one fourth session in the week (review, M2)', () => {
+    const g: Goal = { ...MAR, fourth: 'cycle' },
+      wk = buildGoal(g).weeks.find((w) => fourthOn(g, w.monday))?.monday ?? MON;
+    useDocs({}, (c) => {
+      Object.assign(c, ok(saveCardio(c, plan(g), MON)));
+    });
+    const before = cardioWeekOf(wk)?.sessions.filter((s) => s.id === FOURTH_ID) ?? [];
+    expect(before).toHaveLength(1);
+    // Pick-ups switched on on the Wednesday: a plan change from then.
+    const c1 = ok(saveCardio(cfg(), plan({ ...g, pickups: true }), addD(wk, 2)));
+    useDocs({}, (c) => {
+      Object.assign(c, c1);
+    });
+    const after = cardioWeekOf(wk);
+    expect(after?.changed).toBe(addD(wk, 2));
+    expect(after?.sessions.filter((s) => s.id === FOURTH_ID)).toHaveLength(1);
   });
   it('No fourth session, or no answer: none (nothing assumed)', () => {
     const wk = buildGoal(MAR).weeks.find((w) => w.kind === 'build' && (w.long ?? 0) > 120)?.monday ?? MON;

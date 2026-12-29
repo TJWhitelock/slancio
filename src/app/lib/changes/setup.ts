@@ -294,7 +294,9 @@ export function setCardio(perWeek: number, act: Act, t = todayNow()): Outcome {
   // Never fewer than the fixed sessions, and never raised quietly: refused with the reason (as the cardio plan's own
   // "Runs a week" sheet, which offers no fewer).
   if (n < base.fixed.length) return refuse(fixedText(base.fixed.length));
-  return exCh.saveCardio({ ...base, from: base.from || wkStart(t), perWeek: n, acts }, t);
+  // One count for all here: each activity's own is shared out from it again (cardio.ts perOf).
+  const { per: _per, ...rest } = base;
+  return exCh.saveCardio({ ...rest, from: base.from || wkStart(t), perWeek: n, acts }, t);
 }
 
 /**

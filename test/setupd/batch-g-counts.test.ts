@@ -144,3 +144,34 @@ describe('the Cardio plan: activities and counts', () => {
     expect(q.perWeek).toBe(5);
   });
 });
+
+describe('review of batch G: counts kept, never cut quietly (M1, S2)', () => {
+  it('a plan of two activities with one count: the sheet starts from it, and an unchanged save keeps 4', () => {
+    const p = { ...defaultCardio('2026-12-28'), acts: ['cycle' as const, 'swim' as const], perWeek: 4 };
+    expect(F.cardioActs(p, p.acts).per).toEqual({ cycle: 2, swim: 2 });
+    expect(F.cardioActs(p, p.acts).perWeek).toBe(4);
+  });
+  it('set-up: a second activity picked shares the count asked so far', () => {
+    expect(F.perActOf(three({ cardioActs: ['cycle', 'swim'], cardioPer: 3, cardioPerAct: undefined }))).toEqual({
+      cycle: 2,
+      swim: 1,
+    });
+  });
+  it('an activity added past 7: the biggest count comes down, and the save says so', () => {
+    const p = {
+      ...defaultCardio('2026-12-28'),
+      acts: ['cycle' as const, 'swim' as const],
+      per: { cycle: 4, swim: 3 },
+      perWeek: 7,
+    };
+    const q = F.cardioActs(p, ['cycle', 'swim', 'row']);
+    expect(q.per).toEqual({ cycle: 3, swim: 3, row: 1 });
+    expect(q.perWeek).toBe(7);
+    expect(F.cardioActsWords(p, ['cycle', 'swim', 'row'])).toBe('7 sessions a week is the most: Cycle is 3 now.');
+    expect(F.cardioActsWords(p, ['cycle', 'swim'])).toBe('');
+  });
+  it('set-up: counts past the room the days have stop Next with the line, never saved cut down', () => {
+    const d = three({ gym: false, avail: [1, 3], cardioPerAct: { cycle: 2, swim: 1, row: 1 } });
+    expect(F.problemOf('exercise', d)).toBe('2 fit the days you could train: take 2 off, or add a day.');
+  });
+});

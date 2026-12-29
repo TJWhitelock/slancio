@@ -119,9 +119,6 @@ export interface Goal {
    *  run passes two hours, the fourth easy session picked ("A fourth easy session fits here"): a run, a ride, a swim or
    *  a row in the weeks the long run passes two hours, or none. Absent: not answered (nothing is assumed). */
   fourth?: Fourth;
-  /** Batch G (exercise 2.7.5; research change 4): the Monday the two-sessions note was answered (Keep swapping or Run
-   *  both); it comes back only after two more weeks below two goal sessions. */
-  floor?: string;
 }
 export type Fourth = 'run' | 'cycle' | 'swim' | 'row' | 'none';
 export const FOURTHS: readonly Fourth[] = ['run', 'cycle', 'swim', 'row', 'none'];
@@ -920,7 +917,6 @@ export function cleanGoal(raw: unknown): Goal | undefined {
   }
   // Batch G: the fourth session only where it is asked; the note's answer on a Monday.
   if (FOURTHS.includes(r.fourth as Fourth) && fourthFits(out)) out.fourth = r.fourth as Fourth;
-  if (isDate(r.floor) && dow(r.floor) === 1) out.floor = r.floor;
   if (r.lighter && typeof r.lighter === 'object' && !Array.isArray(r.lighter)) {
     const kept = Object.entries(r.lighter as Record<string, unknown>)
       .filter(

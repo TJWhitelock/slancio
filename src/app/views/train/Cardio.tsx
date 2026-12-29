@@ -81,7 +81,7 @@ import {
   eventWord,
 } from '../../../shared/model/goalplan.ts';
 import { blockText, clampStage, doneOnStage, LAST_STAGE, stageName, toStage } from '../../../shared/model/runwalk.ts';
-import { crossHelp, doneAs, doneByLine, floorNote, SWAP_ONE } from '../../lib/crosstrain.ts';
+import { crossHelp, doneAs, doneByLine, floorAnswer, floorNote, SWAP_ONE } from '../../lib/crosstrain.ts';
 
 export { activityLine, ownMeta, ownTitle };
 
@@ -354,9 +354,7 @@ function GoalPlanPage({
     done = all.filter((s) => cardioDone(s.date, s.id)).length,
     doneBy = doneByLine(all),
     floor = floorNote(t),
-    answerFloor = (): void => {
-      save({ ...p, goal: { ...g, floor: wkStart(t) } }, '');
-    },
+    answerFloor = (): void => floorAnswer(g, t),
     gw = goalWeekAt(g, t),
     weeks = buildGoal(g).weeks,
     others = p.fixed.filter((x) => x.act !== goalAct(g.dist)),

@@ -246,6 +246,26 @@ export function cleanPer(raw: unknown, acts: readonly Activity[]): Per | undefin
   const n = Object.values(out).reduce((t, v) => t + v, 0);
   return Object.keys(out).length >= 2 && n <= 7 ? out : undefined;
 }
+/**
+ * Review of batch G, M1: each activity's count for a suggested week of two or more of run, ride, swim and row that
+ * has none: the plan's own count (sessions a week less the set sessions) shared out as evenly as it goes, the spare
+ * ones to the earlier activities in the chips' order; each at least 1. Its own counts when it has them; null for one
+ * activity, your own week or a goal plan.
+ */
+export function perOf(p: Pick<CardioPlan, 'acts' | 'per' | 'perWeek' | 'fixed' | 'own' | 'goal'>): Per | null {
+  const sports = SPORT_ORDER.filter((a) => p.acts.includes(a));
+  if (sports.length < 2 || p.own || p.goal) return null;
+  const kept = cleanPer(p.per, p.acts);
+  if (kept && sports.every((a) => kept[a] != null)) return kept;
+  const total = Math.max(1, Math.round(p.perWeek) - p.fixed.length),
+    each = Math.floor(total / sports.length),
+    spare = total % sports.length,
+    out: Per = {};
+  sports.forEach((a, i) => {
+    out[a] = Math.max(1, each + (i < spare ? 1 : 0));
+  });
+  return out;
+}
 /** The sessions a week the counts add up to. */
 export const perTotal = (per: Per): number => Object.values(per).reduce((t, v) => t + (v ?? 0), 0);
 /**
@@ -674,8 +694,13 @@ function suggestWeek(input: WeekInput): CardioWeek {
   const week: CardioSession[] = [...locked, ...fixed.map((s) => ({ ...s }))];
   const rules = (): CardioSession[] => ruleList(week, xs),
     open = (d: number): boolean => !closed.has(d) && !off.has(d) && !rules().some((x) => x.day === d);
-  // Batch G: what each activity still has to place, with counts.
+  // Batch G: what each activity still has to place, with counts: less what the days before a mid-week change already
+  // had of it (review, S3), so the week as a whole keeps the counts.
   const left: Per | null = per ? { ...per } : null;
+  if (left)
+    for (const s of locked)
+      if (isSport(s.act) && !(s as Partial<Planned>).fixed && (left[s.act] ?? 0) > 0)
+        left[s.act] = (left[s.act] ?? 0) - 1;
   const act = primary(plan),
     // C9 (R11, EX): on the run/walk start every suggested run is a run/walk session, with no long run and no hard
     // session; a new runner has no hard session for the first six weeks. Only for a week with runs.
@@ -731,6 +756,9 @@ function suggestWeek(input: WeekInput): CardioWeek {
     let easyNo = 0;
     for (const slot of slots) {
       if (free <= 0) break;
+      // With counts, nothing past them: an activity whose sessions the days before a change already had gets no more
+      // (review, S3), the long one included.
+      if (left && (mostOf(left, SPORT_ORDER) == null || (slot === 'long' && (left[longAct] ?? 0) <= 0))) continue;
       const s: CardioSession =
         slot === 'long'
           ? { id: '', day: 0, act: longAct, type: 'long' }
@@ -982,10 +1010,13 @@ function ownWeek(input: WeekInput): CardioWeek {
     week: CardioSession[] = [...locked, ...listed.filter((s) => !s.any).map((s) => ({ ...s }))],
     rules = (): CardioSession[] => ruleList(week, xs),
     open = (d: number): boolean => !closed.has(d) && !rules().some((x) => x.day === d);
-  const anys = listed
-    .filter((s) => s.any)
-    .map((s) => ({ ...s }))
-    .sort((a, b) => Number(isKey(b)) - Number(isKey(a)));
+  // An any-day session already in the week from before a mid-week change (locked) isn't placed a second time
+  // (review of batch G, M2).
+  const lockedIds = new Set(locked.filter((s) => s.any).map((s) => s.id)),
+    anys = listed
+      .filter((s) => s.any && !lockedIds.has(s.id))
+      .map((s) => ({ ...s }))
+      .sort((a, b) => Number(isKey(b)) - Number(isKey(a)));
   for (const s of anys) {
     const pref = isHard(s) ? PREFER.hard1 : s.act !== 'class' && s.type === 'long' ? PREFER.long : PREFER.easy,
       order = [s.day, ...pref.filter((d) => d !== s.day)];
@@ -1773,8 +1804,16 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
   }
   const usual = cleanUsual(r.usual);
   if (usual) out.usual = usual;
-  // Batch G: each activity's count, in a suggested week only; the total is then theirs with the set sessions.
-  const per = out.own ? undefined : cleanPer(r.per, out.acts);
+  // Batch G: each activity's count, in a suggested week only; the total is then theirs with the set sessions. A plan of
+  // two or more activities without counts (or missing one) has them worked out from its own count (perOf), so a save
+  // never changes its week (review, M1); not where that count is fewer than the activities.
+  const derived = out.own ? null : perOf({ ...out, per: cleanPer(r.per, out.acts) }),
+    per =
+      derived &&
+      perTotal(derived) <= 7 &&
+      (cleanPer(r.per, out.acts) || perTotal(derived) === out.perWeek - fixed.length)
+        ? derived
+        : undefined;
   if (per) {
     out.per = per;
     out.perWeek = Math.min(7, perTotal(per) + fixed.length);
