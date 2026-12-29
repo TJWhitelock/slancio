@@ -475,6 +475,8 @@ export function saveExercise(workout: string, i: number, o: ExerciseEdit): void 
   if (!e) return;
   if (o.n.trim()) e.n = cleanText(o.n.trim(), 80);
   if (o.sets != null && o.sets >= 1) e.sets = Math.min(20, Math.round(o.sets));
+  // Changed by hand: the person's numbers now, never put back or taken off for the physio's entries (batch G).
+  delete e.px;
   if (o.lo != null && o.lo >= 1) e.lo = Math.round(o.lo);
   if (o.hi != null && o.hi >= 1) e.hi = Math.round(o.hi);
   if (o.step != null && o.step >= 0) e.step = o.step;

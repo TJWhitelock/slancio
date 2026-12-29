@@ -234,24 +234,35 @@ test('Physio from the library counts towards weekly sets: the app takes its own 
   await sheet.getByRole('radio', { name: '15', exact: true }).click();
   await sheet.getByRole('radio', { name: 'With gym' }).click();
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
-  // Said once, with Undo: what counts and what the app took off its own lifts.
-  const toast = page.locator('#toast');
-  await expect(toast).toContainText(
+  // Said on the page, with Undo, until put away (review S6): what counts and what the app took off its own lifts.
+  const note = list.locator('.pxnote');
+  await expect(note).toContainText(
     'Standing calf raise from your physio counts towards calves. Taken off: 2 sets of standing calf raise (Lower A, Lower B).',
   );
-  await shoot(page, 'physio-note');
+  await page.waitForTimeout(8000);
+  await expect(note).toBeVisible();
+  await shoot(page, 'physio-note', '#app section[aria-labelledby="px-h"]');
+  // At 320 px with the app's largest type and the phone's text at 200%: on the screen, 44 px buttons, no word split.
+  await big(page, true);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await note.scrollIntoViewIfNeeded();
+  await shoot(page, 'physio-note-320-200pc', '#app section[aria-labelledby="px-h"]');
+  await big(page, false);
+  await page.setViewportSize({ width: 390, height: 844 });
   // The physio's numbers stay as given.
   await expect(list).toContainText('2 × 15 · with gym sessions');
-  // Each workout the entry joins says so.
+  // Each workout the entry joins says so, and the note is there too.
   await page.getByRole('button', { name: /^Your programme/ }).click();
-  const rows = page.locator('#app section[aria-labelledby="pg-wk"] .rowb');
+  const rows = page.locator('#app section[aria-labelledby="pg-wk"] .rowb'),
+    pnote = page.locator('#app section[aria-labelledby="pg-wk"] .pxnote');
   await expect(rows.locator('.pxplus')).toHaveText(Array(4).fill('+ 1 from your physio'));
-  await shoot(page, 'physio-workout-rows');
-  // Undo: the calf sets come back, and the entry stays.
+  await expect(pnote).toBeVisible();
+  await shoot(page, 'physio-workout-rows', '#app section[aria-labelledby="pg-wk"]');
+  // Undo: the calf sets come back, the note goes, and the entry stays.
+  await pnote.getByRole('button', { name: 'Undo' }).click();
+  await expect(pnote).toHaveCount(0);
   await rows.filter({ hasText: 'Lower B' }).click();
   const calf = page.locator('#app .row').filter({ hasText: 'Standing calf raise' }).first();
-  await expect(calf).toContainText('1 × 10–15');
-  await toast.getByRole('button', { name: 'Undo' }).click();
   await expect(calf).toContainText('2 × 10–15');
   await ctx.close();
 });
@@ -325,7 +336,13 @@ test('An easy goal-plan run done as a ride: logged as a ride, said on its row an
   const mins = sheet.getByLabel('Minutes');
   await expect(mins).not.toHaveValue('');
   await expect(sheet.getByText('Logged as a ride.')).toBeVisible();
-  await shoot(page, 'swap-picked');
+  await shoot(page, 'swap-picked', '#sheet');
+  // The swap sheet at 320 px with the app's largest type and the phone's text at 200% (review S8).
+  await big(page, true);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await shoot(page, 'swap-picked-320-200pc', '#sheet');
+  await big(page, false);
+  await page.setViewportSize({ width: 390, height: 844 });
   // Tapped again, the pick goes, and the usual buttons are back (nothing assumed).
   await as.getByRole('button', { name: 'Ride' }).click();
   await expect(sheet.getByRole('button', { name: 'Done as planned' })).toBeVisible();

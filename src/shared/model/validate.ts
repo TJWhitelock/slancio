@@ -355,6 +355,9 @@ export function cleanWorkouts(raw: unknown): Record<string, Workout> {
         // Its own rest between sets (Phase L4's splits): whole seconds, 15 s to 10 minutes.
         const rest = cleanNum(e.rest, 15, 600);
         if (rest != null) r.rest = Math.round(rest);
+        // Batch G: sets taken off for the physio's entries (whole, 1 to 19).
+        const px = cleanNum(e.px, 1, 19);
+        if (px != null) r.px = Math.round(px);
         return r;
       }),
     };

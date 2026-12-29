@@ -223,7 +223,9 @@ export function workoutsEdited(t = todayNow()): boolean {
   if (sp.id === 'own') return true;
   const r = chooseSplit(c, { ...sp }, t);
   if (!r.ok) return false;
-  const items = (x: typeof c): unknown => x.order.map((k) => x.workouts[k]?.items ?? []);
+  // Sets taken off for the physio's entries (batch G) are the app's, not a change by hand: read with them back.
+  const items = (x: typeof c): unknown =>
+    x.order.map((k) => (x.workouts[k]?.items ?? []).map(({ px, ...e }) => ({ ...e, sets: e.sets + (px ?? 0) })));
   return JSON.stringify(items(r.cfg)) !== JSON.stringify(items(c));
 }
 /** Saving Fine-tune (from Settings) would rebuild the workouts over the person's changes: a gym answer changed and the

@@ -40,6 +40,9 @@ export interface PhysioStore {
   items: PhysioItem[];
   /** Entries removed, by id, with when (ms): another phone's older copy doesn't bring them back (the latest PX_GONE). */
   gone?: Record<string, number>;
+  /** Batch G: the workouts' lifts (a short fingerprint) the last time the entries were counted against them, so a new
+   *  set of workouts (a programme rebuilt, a split changed) is counted again, once. */
+  seen?: string;
 }
 /** A day's ticks: how many goes of each entry, by its id. */
 export type PhysioTicks = Record<string, number>;
@@ -138,8 +141,9 @@ export function cleanPhysio(v: unknown): PhysioStore | undefined {
     items.push(it);
     if (items.length >= PX_MAX) break;
   }
-  const gone = cleanGone(v.gone);
-  return gone ? { v: 1, items, gone } : { v: 1, items };
+  const gone = cleanGone(v.gone),
+    fp = typeof v.seen === 'string' && /^[a-z0-9]{1,16}$/.test(v.seen) ? v.seen : undefined;
+  return { v: 1, items, ...(gone ? { gone } : {}), ...(fp ? { seen: fp } : {}) };
 }
 /** Two phones' lists as one (review, 21 Dec): every entry on either is kept (this phone's first, in its order, then the
  *  other's new ones); of an entry on both, the one changed last; an entry removed on either stays removed unless it was
@@ -161,8 +165,9 @@ export function mergePhysio(mine: PhysioStore, theirs: PhysioStore): PhysioStore
     gone.delete(x.id);
     if (items.length < PX_MAX) items.push(JSON.parse(JSON.stringify(x)) as PhysioItem);
   }
-  const kept = keepGone([...gone]);
-  return kept ? { v: 1, items, gone: kept } : { v: 1, items };
+  const kept = keepGone([...gone]),
+    seen = mine.seen ?? theirs.seen;
+  return { v: 1, items, ...(kept ? { gone: kept } : {}), ...(seen ? { seen } : {}) };
 }
 /** The entries of a plan (none for none, or for another version this app can't read). */
 export function physioOf(c: { physio?: unknown }): PhysioItem[] {

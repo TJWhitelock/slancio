@@ -7,7 +7,8 @@ import { goesOf, type PhysioItem, physioOf, rowLine, timed, withGym } from '../.
 import { today } from '../../../shared/model/dates.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { openSheet } from '../../lib/ui.ts';
+import { openSheet, say } from '../../lib/ui.ts';
+import { pxNote, putAwayPxNote } from '../../lib/pxnote.ts';
 import { Check } from '../../components/ui.tsx';
 import { Play, Plus } from '../../components/icons.tsx';
 
@@ -81,10 +82,42 @@ export function PhysioList({ d }: { d: string }): ReactNode {
         <Plus />
         Add an exercise
       </button>
+      <PxNoteCard />
     </section>
   );
 }
 
+/** Agreed Q2 (review of batch G, S6): the note on what the app took off its own sets, or put back, for the physio's
+ *  entries, on the page until it is put away, with Undo while it can still put things back. */
+export function PxNoteCard(): ReactNode {
+  const n = pxNote();
+  if (!n) return null;
+  return (
+    <section className="card coachcard pxnote" aria-label="My physio’s exercises">
+      <p className="m0" role="status">
+        {n.text}
+      </p>
+      <div className="btns">
+        {n.undo ? (
+          <button
+            type="button"
+            className="btn text sm"
+            onClick={() => {
+              const why = n.undo?.();
+              putAwayPxNote();
+              if (why) say(why);
+            }}
+          >
+            Undo
+          </button>
+        ) : null}
+        <button type="button" className="btn text sm" onClick={() => putAwayPxNote()}>
+          OK
+        </button>
+      </div>
+    </section>
+  );
+}
 /** Workout mode: the entries done with gym sessions, after the workout's own exercises (mockup 1's "In workouts").
  *  Each has one tick for the session, and a timer for a hold. They are not part of the workout: no sets, no pips, and
  *  Finish never waits for them. Today only. */

@@ -4,6 +4,7 @@
 // session; and how long it runs.
 import type { ReactNode } from 'react';
 import { physioOf, withGym } from '../../../shared/model/physio.ts';
+import { PxNoteCard } from './Physio.tsx';
 import { CADENCES } from '../../../shared/model/cadence.ts';
 import { cfg } from '../../lib/docs.ts';
 import { EXERCISE_READ_ONLY, exercisePlan } from '../../lib/exercise.ts';
@@ -105,6 +106,8 @@ export function ProgrammePage(): ReactNode {
           {/* Without a split, the workouts a week are set here (a split sets its own). */}
           {s || readOnly ? null : <NumRow k="lifts" />}
         </div>
+        {/* Batch G (review S6): the note on sets taken off or put back, until put away. */}
+        <PxNoteCard />
         {/* "Help with a sport" (21 Dec, Q8, mockup 6): one line, the fact-checked wording; no season switch. */}
         {s?.aim === 'run' ? <small>{IN_SEASON}</small> : null}
       </section>

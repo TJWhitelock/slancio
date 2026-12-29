@@ -54,6 +54,9 @@ export interface Exercise {
   /** Rest between sets in seconds, when the exercise came with its own (the prebuilt splits, Phase L4). Without it the
    *  rest comes from the exercise library (defaults.ts restSeconds). */
   rest?: number;
+  /** Agreed Q2 (batch G; physiosets.ts): the sets the app took off this lift of its own for the physio's entries, put
+   *  back when they stop counting. A change by hand drops it (the person's numbers then). */
+  px?: number;
 }
 export interface Workout {
   name: string;
