@@ -515,3 +515,52 @@ describe('one toast for a pass (review of K, must-fix 2)', () => {
     expect(ui.toastMsg).toMatch(/Your body log was also changed on another device/);
   });
 });
+
+describe('a reset saved while another change was made (review of K, should-fix 2)', () => {
+  it('once the reset is saved, the change made meanwhile is a part of the plan, so a later clash is combined', async () => {
+    let release: (r: Response) => void = () => {};
+    const theirs = defaultCfg();
+    theirs.settings.kcal = 2500;
+    fakeServer([
+      ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } }),
+      () =>
+        new Promise<Response>((r) => {
+          release = r;
+        }),
+      ok({ error: 'changed elsewhere', doc: { t: 200, data: theirs } }, 409),
+      ok({ ok: true, t: 201 }),
+    ]);
+    const { sync, docs, journal } = await load();
+    await sync.pull();
+    docs.resetPlan();
+    const sending = sync.pushAll();
+    await Promise.resolve();
+    docs.cfg().settings.goal = 'after the reset';
+    docs.save('cfg');
+    release(Response.json({ ok: true, t: 101 }));
+    await sending;
+    expect(journal.dirtyDays('cfg')).toEqual(['plan']);
+    await vi.runOnlyPendingTimersAsync();
+    expect([docs.cfg().settings.kcal, docs.cfg().settings.goal]).toEqual([2500, 'after the reset']);
+  });
+  it('a reset made while another save was on its way stays a reset', async () => {
+    let release: (r: Response) => void = () => {};
+    fakeServer([
+      ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } }),
+      () =>
+        new Promise<Response>((r) => {
+          release = r;
+        }),
+    ]);
+    const { sync, docs, journal } = await load();
+    await sync.pull();
+    docs.cfg().settings.goal = 'changed';
+    docs.save('cfg');
+    const sending = sync.pushAll();
+    await Promise.resolve();
+    docs.resetPlan();
+    release(Response.json({ ok: true, t: 101 }));
+    await sending;
+    expect(journal.dirtyDays('cfg')).toEqual(['*']);
+  });
+});
