@@ -618,7 +618,7 @@ test('a recipe added to a day before the cookbook still opens from its meal’s 
     await page.goto('/#diet');
     // The meal's row shows its aim, not the recipe (food rework, 22 Dec); the recipe is in its sheet.
     const row = mealRow(page, 'Dinner');
-    await expect(row).toContainText(/Aim \d+ kcal · \d+ g protein/);
+    await expect(row).toContainText(/Aim [\d,]+ kcal · \d+ g protein/);
     await row.getByRole('button').first().click();
     const see = sheet(page).getByRole('button', { name: /^See the recipe/ });
     await expect(see).toContainText(' kcal · ');

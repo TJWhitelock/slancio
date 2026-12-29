@@ -470,7 +470,7 @@ function AimTable({ d }: { d: string }): ReactNode {
                 {kcal ? (
                   // biome-ignore lint/a11y/noRedundantRoles: as above
                   <td role="cell" className="r num">
-                    {a.kcal ?? ''}
+                    {a.kcal?.toLocaleString('en-GB') ?? ''}
                   </td>
                 ) : null}
                 {protein ? (

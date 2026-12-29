@@ -155,3 +155,15 @@ describe('the Food page without “Anything else”', () => {
     expect(eat.QUICK).toBeUndefined();
   });
 });
+
+// The aims read as UK numbers (the approved mockup: "1,140"): a thousands comma in the meal rows and the table.
+describe('the aims’ calories', () => {
+  it('have a thousands comma', async () => {
+    const { aimLine } = await at<{ aimLine: (a: { kcal: number | null; protein: number | null }) => string }>(
+      'lib/aims.ts',
+    );
+    expect(aimLine({ kcal: 1138, protein: 44 })).toBe('Aim 1,138 kcal · 44 g protein');
+    plan0(totals);
+    expect(text(page())).toMatch(/Dinner 1,138 44 g/);
+  });
+});

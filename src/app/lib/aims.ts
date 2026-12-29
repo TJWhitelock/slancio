@@ -23,7 +23,10 @@ export function aimsOn(d: string, slot: DaySlot): MealAims | null {
 
 /** "Aim 600 kcal · 36 g protein" (either part alone when only one is in use). */
 export function aimLine(a: MealAims): string {
-  const parts = [a.kcal !== null ? `${a.kcal} kcal` : '', a.protein !== null ? `${a.protein} g protein` : ''];
+  const parts = [
+    a.kcal !== null ? `${a.kcal.toLocaleString('en-GB')} kcal` : '',
+    a.protein !== null ? `${a.protein} g protein` : '',
+  ];
   return `Aim ${parts.filter(Boolean).join(' · ')}`;
 }
 
