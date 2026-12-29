@@ -1372,6 +1372,15 @@ export function longStep(
  *  id, or one for a session not planned), what it was, and the time or distance if given. */
 export type { CardioLog };
 export const MAX_LOGS_A_DAY = 6;
+/** The id for the next session logged that wasn't planned ("x1", "x2"…), or null once the day has as many as it can
+ *  take. */
+export function nextExtraId(logs: readonly { id: string }[] | undefined): string | null {
+  const all = logs ?? [];
+  if (all.length >= MAX_LOGS_A_DAY) return null;
+  let n = 1;
+  while (all.some((l) => l.id === `x${n}`)) n++;
+  return `x${n}`;
+}
 /** The day's logs with a session ticked (or its time and distance changed): one entry per id. */
 export function tickLog(
   logs: readonly CardioLog[] | undefined,

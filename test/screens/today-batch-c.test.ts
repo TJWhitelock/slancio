@@ -30,6 +30,7 @@ const text = (h: string): string =>
 
 beforeAll(async () => {
   await load('views/Today.tsx', 'Today');
+  await load('components/sheets/day.tsx', 'AddSheet');
 });
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -109,5 +110,70 @@ describe('#17 audit: the "Want a reminder before your next workout?" offer', () 
     expect(t).toContain('Check these');
     expect(t).not.toMatch(/reminder before your/i);
     vi.unstubAllGlobals();
+  });
+});
+
+/** The + sheet's rows as "Name · line". */
+const rows = (h: string): string[] =>
+  [...h.matchAll(/<button[^>]*class="row[^"]*"[^>]*>([\s\S]*?)<\/button>/g)].map((m) =>
+    text((m[1] ?? '').replace(/<span class="what">([\s\S]*?)<\/span>/, '$1 ·')).replace(/ ·$/, ''),
+  );
+
+describe('#18: the + sheet, "Add to today"', () => {
+  beforeEach(() => vi.setSystemTime(new Date(`${MON}T10:00:00`)));
+  it('has Exercise while workouts are tracked, and a short line on every row', () => {
+    useDocs({}, (c) => {
+      c.settings.track.body = true;
+      c.flags.bloods = true;
+    });
+    setUi({ date: MON });
+    expect(rows(html('AddSheet'))).toEqual([
+      'To-do · Just this day, or every week',
+      'Exercise · A run, ride, class or workout',
+      'Food · A snack, drink or meal out',
+      'Weigh-in · Today’s weight',
+      'Body log · Measurements and blood results',
+      'Study time · Time you’ve already done',
+    ]);
+  });
+  it('closes with Close: there is nothing to finish, so no Done', () => {
+    useDocs();
+    setUi({ date: MON });
+    const h = html('AddSheet');
+    expect(h).toMatch(/<h2 id="sheet-title">Add to today<\/h2>/);
+    expect(h).toMatch(/<button type="button" class="btn text sm hb[^"]*">Close<\/button>/);
+    expect(text(h)).not.toMatch(/\bDone\b|Cancel/);
+  });
+  it('another day: the day’s weight; each row only while its area is on', () => {
+    useDocs({}, (c) => {
+      c.settings.track = { ...c.settings.track, train: false, study: false, food: 'mfp', body: true };
+    });
+    const SAT = '2026-11-14';
+    setUi({ date: SAT });
+    const h = html('AddSheet');
+    expect(text(h)).toContain('Add to Sat 14 Nov');
+    expect(rows(h)).toEqual([
+      'To-do · Just this day, or every week',
+      'Food · The day’s totals',
+      'Weigh-in · The day’s weight',
+      'Body log · Measurements',
+    ]);
+  });
+  it('a day to come: only To-do (no Exercise: it is logged on the day or after)', () => {
+    useDocs();
+    setUi({ date: '2026-11-18' });
+    expect(rows(html('AddSheet'))).toEqual(['To-do · Just this day, or every week']);
+  });
+  it('Exercise opens Log something else for the day on screen', async () => {
+    useDocs({ [MON]: { cardio: [{ id: 'x1', act: 'run', mins: 20 }] } });
+    setUi({ date: MON });
+    const sheet = 'sheets/day.tsx',
+      { addPaths } = (await import(`../../src/app/components/${sheet}`)) as {
+        addPaths: (d: string) => { l: string }[];
+      };
+    expect(addPaths(MON).find((x) => x.l === 'Exercise')).toMatchObject({ to: { k: 'cardioLog', d: MON, id: 'x2' } });
+    // A day holds six sessions at most (as Exercise's own Log something else): then no row.
+    useDocs({ [MON]: { cardio: [1, 2, 3, 4, 5, 6].map((n) => ({ id: `x${n}`, act: 'run' as const, mins: 20 })) } });
+    expect(addPaths(MON).map((x) => x.l)).not.toContain('Exercise');
   });
 });

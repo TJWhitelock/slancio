@@ -17,6 +17,7 @@ import {
   defaultCardio,
   isSport,
   MAX_EXTRA_SESSIONS,
+  nextExtraId,
   type Planned,
   type Sport,
   sessionName,
@@ -1008,12 +1009,6 @@ export function CardioFixedPage(): ReactNode {
   );
 }
 
-/** The next id for a session logged that wasn't planned: "x1", "x2"… */
-const nextExtraId = (logs: readonly { id: string }[]): string => {
-  let n = 1;
-  while (logs.some((l) => l.id === `x${n}`)) n++;
-  return `x${n}`;
-};
 /**
  * The cardio sessions planned on a day, each ticked off with one tap (Day.cardio), with "···" for its time and
  * distance. Ticked on the day or after it, never before; a day saved as it was only shows what was ticked.
@@ -1027,7 +1022,8 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
   // With nothing planned or logged, only "Log something else", and only where there's a cardio plan (batch 1 review).
   if (!planned.length && !logs.length && (frozen || later || !exercisePlanOn(d)?.cardio)) return null;
   // Logged sessions not in the plan (an older plan's, or one added another way) show too.
-  const extra = logs.filter((l) => !planned.some((s) => s.id === l.id));
+  const extra = logs.filter((l) => !planned.some((s) => s.id === l.id)),
+    xid = nextExtraId(logs);
   // What was logged: minutes, distance and when it was done (as Today shows it). Never the Planner's suggested time:
   // this is no timeline, and a plan shown here would read as what happened. Cardio extras: a row's own split, and a
   // ride to work.
@@ -1103,12 +1099,12 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
         )}
       </ul>
       {/* Running batch 1, item 6: something done that wasn't planned. */}
-      {frozen || later || logs.length >= 6 ? null : (
+      {frozen || later || !xid ? null : (
         <button
           type="button"
           className="btn text self-start"
           aria-haspopup="dialog"
-          onClick={() => openSheet({ k: 'cardioLog', d, id: nextExtraId(logs) })}
+          onClick={() => openSheet({ k: 'cardioLog', d, id: xid })}
         >
           Log something else
         </button>

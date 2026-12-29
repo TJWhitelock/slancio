@@ -115,6 +115,8 @@ test('the add button reaches every way of adding to the day, and the focus comes
   // Each row opens the sheet for it, and closing that sheet puts the focus back on the add button.
   const paths: [RegExp, RegExp][] = [
     [/^To-do/, /^Add to your day$/],
+    // End-to-end review #18 (28 Dec): exercise that wasn't planned, as Exercise's own "Log something else".
+    [/^Exercise/, /^Log something else$/],
     [/^Food/, /^Add food$/],
     [/^Weigh-in/, /^Morning weigh-in$/],
     // Phase L5: the Log time sheet (today's is "Log study time").
@@ -166,6 +168,54 @@ test('the add button reaches every way of adding to the day, and the focus comes
   await expect(sheet(page).getByRole('button', { name: /^To-do/ })).toHaveCount(0);
   await expect(sheet(page).getByRole('button', { name: /^Food/ })).toBeVisible();
   await page.keyboard.press('Escape');
+  await page.context().close();
+});
+
+// End-to-end review #18 (28 Dec): Exercise in the + sheet, a short line on every row, and Close in place of Done.
+test('the + sheet: a line on every row, Close, and Exercise logs a session on the day on screen', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'fabexercise@example.com', day(2, 15, 10));
+  const fab = page.getByRole('button', { name: 'Add to today' });
+  await fab.click();
+  await expect(sheet(page).getByRole('heading', { name: 'Add to today' })).toBeVisible();
+  const rows = sheet(page).locator('.list').getByRole('button');
+  await expect(rows).toHaveText([
+    /^To-do\s*Just this day, or every week$/,
+    /^Exercise\s*A run, ride, class or workout$/,
+    /^Food\s*A snack, drink or meal out$/,
+    /^Weigh-in\s*Today’s weight$/,
+    /^Body log\s*Measurements( and blood results)?$/,
+    /^Study time\s*Time you’ve already done$/,
+  ]);
+  // Close, as the sheet has only links: no Done, no Cancel. It puts the focus back on the add button.
+  const head = sheet(page).locator('.shead');
+  await expect(head.getByRole('button', { name: 'Done' })).toHaveCount(0);
+  await expect(head.getByRole('button', { name: 'Cancel' })).toHaveCount(0);
+  const close = head.getByRole('button', { name: 'Close', exact: true });
+  expect((await close.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await close.click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(fab).toBeFocused();
+  // Monday, a day gone by: the day's weight, and Exercise logs to that day.
+  await page.locator('.daynav .dayb').first().click();
+  await page.getByRole('button', { name: 'Add to this day' }).click();
+  await expect(sheet(page).locator('.shead h2')).toHaveText(/^Add to Mon \d{1,2} [A-Z][a-z]{2}$/);
+  await expect(sheet(page).getByRole('button', { name: /^Weigh-in/ })).toHaveText(/The day’s weight$/);
+  await sheet(page)
+    .getByRole('button', { name: /^Exercise/ })
+    .click();
+  await expect(sheet(page).locator('.shead h2')).toHaveText('Log something else');
+  await sheet(page).getByRole('radio', { name: 'Cycling' }).click();
+  await sheet(page).getByLabel('Minutes (optional)').fill('35');
+  await sheet(page).locator('.shead').getByRole('button', { name: 'Save' }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(page.locator('ul.timeline li.row.done', { hasText: /ride|cycl/i })).toBeVisible();
+  // Not on today: today's timeline has no ride.
+  await page.getByRole('button', { name: 'Back to today' }).click();
+  await expect(page.locator('ul.timeline li.row', { hasText: /ride|cycl/i })).toHaveCount(0);
   await page.context().close();
 });
 

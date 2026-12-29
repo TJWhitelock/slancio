@@ -89,12 +89,14 @@ export interface SheetAction {
 
 /**
  * What a sheet draws: its header and body. `cancel` puts Cancel at the start (default: when there is a Save);
- * `lead` replaces it (the demo's way back to the exercise). With `done`, Done at the end just closes the sheet.
+ * `lead` replaces it (the demo's way back to the exercise). With `done`, Done at the end just closes the sheet; with
+ * `close`, Close does, for a sheet of links with nothing to finish (end-to-end review #18, 28 Dec).
  */
 export function SheetPage(p: {
   title: string;
   save?: SheetAction;
   done?: boolean;
+  close?: boolean;
   cancel?: boolean;
   lead?: ReactNode;
   size?: 'auto' | 'full';
@@ -133,7 +135,7 @@ export function SheetPage(p: {
       if (el.isConnected) el.focus();
     }
   }, [on, body]);
-  const cancel = p.cancel ?? (!!p.save || !p.done);
+  const cancel = p.cancel ?? (!!p.save || !(p.done || p.close));
   // Escape on a step goes back to the sheet's body; on the body, the sheet's own handler closes it.
   const onKey = (e: ReactKeyboardEvent): void => {
     if (step && e.key === 'Escape') {
@@ -180,9 +182,9 @@ export function SheetPage(p: {
               <button type="button" className="btn text sm hb save" disabled={p.save.off} onClick={p.save.on}>
                 {p.save.l}
               </button>
-            ) : p.done ? (
+            ) : p.done || p.close ? (
               <button type="button" className="btn text sm hb save" onClick={closeSheet}>
-                Done
+                {p.close ? 'Close' : 'Done'}
               </button>
             ) : null}
           </span>
