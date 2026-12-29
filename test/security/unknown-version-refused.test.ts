@@ -42,7 +42,6 @@ const PARTS: [string, (c: Plan) => void][] = [
   ['the history', (c) => void (c.history = newer())],
   ['the meal-idea preferences', (c) => void ((c.settings.mealPrefs as Record<string, unknown>).ideas = newer())],
   ['the work hours', (c) => void (c.settings.work = newer())],
-  ['the meal times', (c) => void (c.settings.mealTimes = newer())],
   [
     'the work hours in the history',
     (c) => void (c.history = { v: 1, changes: [{ on: '2026-11-20', before: { settings: { work: newer() } } }] }),

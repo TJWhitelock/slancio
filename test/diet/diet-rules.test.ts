@@ -34,7 +34,6 @@ import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg, SLOTS } from '../../src/shared/model/defaults.ts';
 import {
   cleanDiet,
-  cleanMealTimes,
   type Diet,
   DIETS,
   EXCLUDES,
@@ -73,7 +72,6 @@ afterEach(() => vi.useRealTimers());
 function oldPlan(answer: Diet = 'any'): Record<string, unknown> {
   const c = JSON.parse(JSON.stringify(defaultCfg())) as Cfg;
   delete (c.settings as Partial<Cfg['settings']>).diet;
-  delete c.settings.mealTimes;
   c.settings.mealPrefs.diet = answer;
   return c as unknown as Record<string, unknown>;
 }
@@ -173,21 +171,14 @@ describe('the diet type is stored, checked and moved over (validate.ts)', () => 
       'vegetarian',
     );
   });
-  it('keeps the meal times part and a meal’s tick time, dropping junk', () => {
+  // Batch J (Tom, 28 Dec): the plan's own meal reminder store went (reminders live in Notification settings, per phone).
+  it('keeps a meal’s tick time, dropping junk; the plan holds no meal reminder times', () => {
     const c = cleanCfg({
       ...defaultCfg(),
-      settings: {
-        ...defaultCfg().settings,
-        mealTimes: { v: 1, remind: { lunch: '12:30', dinner: '25:00', junk: '10:00' }, rough: { breakfast: '7:00' } },
-      },
+      settings: { ...defaultCfg().settings, mealTimes: { v: 1, remind: { lunch: '12:30' } } },
     });
-    expect(c.settings.mealTimes).toEqual({ v: 1, remind: { lunch: '12:30' } });
-    // Always there once this version has saved the plan (none set: empty), so a save without it is an older app's.
-    expect(cleanCfg(defaultCfg()).settings.mealTimes).toEqual({ v: 1, remind: {} });
-    expect(cleanCfg(oldPlan()).settings.mealTimes).toEqual({ v: 1, remind: {} });
-    expect(cleanMealTimes({ v: 2, x: 1 })).toEqual({ v: 2, x: 1 });
-    expect(cleanMealTimes({ v: 2, x: 'y'.repeat(5000) })).toBeUndefined();
-    expect(cleanMealTimes('nope')).toBeUndefined();
+    expect(c.settings).not.toHaveProperty('mealTimes');
+    expect(cleanCfg(defaultCfg()).settings).not.toHaveProperty('mealTimes');
     const d = cleanDay({
       meals: {
         lunch: { id: 'own', n: 'Soup', kcal: 300, p: 12, done: true, at: '13:05' },

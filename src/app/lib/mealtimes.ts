@@ -1,14 +1,13 @@
 // Phase L6, flexible meal times (the owner's decision, 10 Dec 15:23): meals have no clock time. They sit in the day by
 // part of day (Breakfast · morning, Lunch · midday, Dinner · evening, snacks between); ticking a meal records the time
 // it was ticked, which can be changed. The Planner keeps rough meal windows, never shown, only so it doesn't put things
-// on top of a meal (not the gym straight after lunch). Meal reminders are optional, each with its own time.
+// on top of a meal (not the gym straight after lunch). Meal reminders live in Notification settings (notify.ts).
 //
 // Pure, like planchange.ts: each change takes the plan (and a way to read days) and hands back a Done. Nothing here
 // changes what a past day counts: a meal's time is only where it sits.
 import { pad } from '../../shared/model/dates.ts';
-import { SLOTN, SLOTS } from '../../shared/model/defaults.ts';
-import { type MealTimes, newerMealTimes, readMealTimes } from '../../shared/model/diet.ts';
-import type { Block, Cfg, Day, DaySlot, MealLog, Slot } from '../../shared/model/types.ts';
+import { SLOTN } from '../../shared/model/defaults.ts';
+import type { Block, Cfg, DaySlot, MealLog } from '../../shared/model/types.ts';
 import { cleanTime } from '../../shared/model/validate.ts';
 import { type DayOf, type Done, draft, type Refused, refused } from './planchange.ts';
 
@@ -164,36 +163,4 @@ export function setMealTime(
   const dr = draft(cfg, dayOf);
   (dr.day(d).meals?.[slot] as MealLog).at = at;
   return dr.done({});
-}
-
-/* ----- meal reminders (Settings > Diet) ----- */
-/** The meal reminders set: a time for each meal that has one. None by default. */
-export const mealReminders = (cfg: Cfg): Partial<Record<Slot, string>> => readMealTimes(cfg.settings.mealTimes).remind;
-/** Sets a meal's reminder time, or turns it off (null), with Undo. Not dated (nothing past is judged by it). Refuses a
- *  time that isn't HH:MM, and meal times saved by a newer version of the app (never written over). */
-export function setMealReminder(cfg: Cfg, slot: Slot, hhmm: string | null): Done | Refused<'bad-time' | 'read-only'> {
-  if (newerMealTimes(cfg.settings.mealTimes))
-    return refused(
-      'read-only',
-      'Your meal times were saved by a newer version of Slancio. Update the app to change them.',
-    );
-  const at = hhmm == null ? null : cleanTime(hhmm);
-  if (hhmm != null && !at) return refused('bad-time', 'Enter a time like 12:30');
-  const cur = readMealTimes(cfg.settings.mealTimes),
-    remind = { ...cur.remind };
-  if (at) remind[slot] = at;
-  else delete remind[slot];
-  const dr = draft(cfg, () => undefined);
-  dr.setting('mealTimes', { ...cur, remind } satisfies MealTimes);
-  return dr.done({});
-}
-/** The meals whose reminder is due at `hhmm` on a day: its time has come and the meal isn't logged yet. Only while
- *  meals are how food is tracked; none on a day off. Earliest first. */
-export function dueReminders(cfg: Cfg, day: Day | undefined, hhmm: string): Slot[] {
-  if (cfg.settings.track.food !== 'meals' || day?.off) return [];
-  const r = mealReminders(cfg);
-  return SLOTS.filter((s) => {
-    const t = r[s];
-    return !!t && t <= hhmm && !day?.meals?.[s]?.done;
-  }).sort((a, b) => (r[a] as string).localeCompare(r[b] as string));
 }
