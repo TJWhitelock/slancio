@@ -541,9 +541,12 @@ export function choose(
     out.push(
       `${name} needs ${numWord(days)} days and you have ${numWord(a.days)}, so some sessions would wait until the next week.`,
     );
+  // The NHS and UK CMOs ask for strength work on two or more days a week, so a one-day split doesn't claim it.
   if (days != null && days < a.days)
     out.push(
-      `${name} uses ${numWord(days)} of your ${numWord(a.days)} days, which still meets the NHS guidance; the other days suit walking or cardio.`,
+      days >= 2
+        ? `${name} uses ${numWord(days)} of your ${numWord(a.days)} days, which still meets the NHS guidance; the other days suit walking or cardio.`
+        : `${name} uses one of your ${numWord(a.days)} days; the other days suit walking or cardio.`,
     );
   // Facts, never a ranking (research §1.8, H): at the same weekly sets the split makes little difference to growth.
   // For strength, practising a lift twice a week does help (§1.3.4), so with a strength aim the note says how strength
