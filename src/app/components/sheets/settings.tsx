@@ -296,13 +296,14 @@ export function CalendarSheet(): ReactNode {
     >
       {timesMode() ? (
         <p>
-          Saves your timed gym, study and to-do blocks as a calendar file that repeats each week until the plan ends.
-          Open it to add them to your phone's calendar, which reminds you 10 minutes before gym and study.
+          Saves your timed gym, cardio, study and to-do blocks as a calendar file that repeats each week until the plan
+          ends. Open it to add them to your phone's calendar, which reminds you 10 minutes before gym and study.
         </p>
       ) : (
         <p>
           Saves your timed to-do blocks as a calendar file that repeats each week until the plan ends. Open it to add
-          them to your phone's calendar. Gym and study have no set times with Just the days, so they aren’t in it.
+          them to your phone's calendar. Gym, cardio and study have no set times with Just the days, so they aren’t in
+          it.
         </p>
       )}
       <small>If you change your schedule later, delete the old events and save the file again.</small>

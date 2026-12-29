@@ -5,6 +5,8 @@ import type { Block, Cfg } from '../../shared/model/types.ts';
 import { allExams, examTitle, studyPlansOf } from '../../shared/model/studyplans.ts';
 import { hiddenKind } from './plan.ts';
 import { planByOf } from './areas.ts';
+import { type Planned, sessionName } from '../../shared/model/cardio.ts';
+import { cardioPlannedOn } from './exercise.ts';
 
 /** Escape text for a calendar field: backslash, semicolon, comma and new lines. */
 export const icsText = (s: string): string => s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\r\n|\r|\n/g, '\\n');
@@ -37,10 +39,19 @@ const ALARM = new Set(['study', 'gym']);
  * One repeating event per timed block, starting on its first day on or after `from` and repeating weekly
  * until `until` (inclusive). Times are "floating", so they stay at the same clock time wherever the phone is.
  * Reminders ("note") and free time are left out; gym and study get a reminder 10 minutes before. Study blocks of
- * every study plan are in the schedule; each plan's exams are added as all-day events (Phase L5). With Just the days
- * (Plan by, 26 Dec) gym and study have no planned time, so neither is in the file, and nothing reminds at one.
+ * every study plan are in the schedule; each plan's exams are added as all-day events (Phase L5). Each planned cardio
+ * session with a start time is a weekly event too, as long as the session (final review S7); one with no time is left
+ * out. With Just the days (Plan by, 26 Dec) gym, study and cardio have no planned time, so none is in the file, and
+ * nothing reminds at one.
  */
-export function buildIcs(c: Cfg, from: string, until: string, now: Date): string {
+export function buildIcs(
+  c: Cfg,
+  from: string,
+  until: string,
+  now: Date,
+  /** The cardio sessions planned on a day (the plan in effect that day). */
+  cardioOn: (d: string) => readonly Planned[] = cardioPlannedOn,
+): string {
   const L: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -75,6 +86,21 @@ export function buildIcs(c: Cfg, from: string, until: string, now: Date): string
       if (ALARM.has(b.kind))
         L.push('BEGIN:VALARM', 'ACTION:DISPLAY', fold(`DESCRIPTION:${icsText(label)}`), 'TRIGGER:-PT10M', 'END:VALARM');
       L.push('END:VEVENT');
+    }
+    // Planned cardio with a start time (the plan's Cardio start time, or a session's own), at that time each week.
+    if (byDays || !c.settings.track.train) continue;
+    for (const s of cardioOn(day)) {
+      if (!s.at || !/^\d{2}:\d{2}$/.test(s.at)) continue;
+      L.push(
+        'BEGIN:VEVENT',
+        `UID:cardio-${s.id}-${dow(day)}@slancio`,
+        `DTSTAMP:${dtstamp}`,
+        `DTSTART:${stamp(day, s.at)}`,
+        ...(s.mins ? [`DURATION:PT${s.mins}M`] : []),
+        `RRULE:FREQ=WEEKLY;UNTIL=${end}`,
+        fold(`SUMMARY:${icsText(sessionName(s))}`),
+        'END:VEVENT',
+      );
     }
   }
   // Phase L5: every study plan's exams from the first day to the last, as all-day events (each plan's name, and the exam's).

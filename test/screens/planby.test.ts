@@ -11,6 +11,7 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, type FirstRun, firstRunProblem } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { nowItem, timeline } from '../../src/app/lib/dated.ts';
+import { addD } from '../../src/shared/model/dates.ts';
 import { planSchedule } from '../../src/app/lib/remind.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { SPLITS } from '../../src/shared/model/splits.ts';
@@ -137,12 +138,12 @@ describe('Your training week (Days and times)', () => {
     await start('times');
     expect(F.saveArea('exercise', training({ gymTime: '18:00', liftMins: 75 }))).toBeNull();
     const mins = (): number[] =>
-      (exerciseOf(cfg()).plan?.split?.weekdays ?? []).map((d) => {
-        const g = (cfg().schedule[d] ?? []).find((b) => b.kind === 'gym');
-        if (!g?.s || !g.e) return 0;
-        const m = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
-        return m(g.e) - m(g.s);
-      }),
+        (exerciseOf(cfg()).plan?.split?.weekdays ?? []).map((d) => {
+          const g = (cfg().schedule[d] ?? []).find((b) => b.kind === 'gym');
+          if (!g?.s || !g.e) return 0;
+          const m = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+          return m(g.e) - m(g.s);
+        }),
       starts = (): string[] =>
         (exerciseOf(cfg()).plan?.split?.weekdays ?? []).map(
           (d) => (cfg().schedule[d] ?? []).find((b) => b.kind === 'gym')?.s ?? '',
@@ -641,11 +642,67 @@ describe('Add to Calendar (review must-fix 3)', () => {
       { createElement } = await import('react'),
       { renderToStaticMarkup } = await import('react-dom/server'),
       words = (): string => text(renderToStaticMarkup(createElement(CalendarSheet)));
-    expect(words()).toContain('Gym and study have no set times with Just the days, so they aren’t in it.');
+    expect(words()).toContain('Gym, cardio and study have no set times with Just the days, so they aren’t in it.');
     expect(words()).not.toContain('reminds you 10 minutes before gym and study');
     F.setPlanBy('times');
     expect(ics()).toMatch(/DTSTART:\d{8}T180000/);
     expect(words()).toContain('reminds you 10 minutes before gym and study');
+    // Planned cardio with a start time is in the file too (final review S7).
+    expect(words()).toContain('Saves your timed gym, cardio, study and to-do blocks');
+  });
+});
+
+describe('Add to Calendar: planned cardio at its start time (final review S7)', () => {
+  const runs = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
+    training({
+      gymTime: '18:00',
+      avail: [0, 1, 2, 3, 4, 5, 6],
+      cardio: 'yes',
+      cardioActs: ['run'],
+      cardioPer: 2,
+      cardioMins: 30,
+      cardioLong: 0,
+      cardioRun: '20',
+      ...o,
+    });
+  const ics = async (): Promise<string> =>
+    (await import('../../src/app/lib/ics.ts')).buildIcs(
+      cfg(),
+      '2026-12-28',
+      '2027-01-31',
+      new Date('2026-12-26T12:00:00Z'),
+    );
+  const events = (t: string): string[] => t.split('BEGIN:VEVENT').slice(1);
+  it('each planned session with a time: a weekly event, as long as the session', async () => {
+    await start('times');
+    expect(F.saveArea('exercise', runs({ cardioTime: '07:15' }))).toBeNull();
+    const { cardioPlannedOn } = await import('../../src/app/lib/exercise.ts');
+    const planned = Array.from({ length: 7 }, (_, i) => addD('2026-12-28', i)).flatMap((d) =>
+      cardioPlannedOn(d).map((s) => ({ d, s })),
+    );
+    expect(planned.length).toBeGreaterThan(0);
+    const cardio = events(await ics()).filter((e) => e.includes('UID:cardio-'));
+    expect(cardio).toHaveLength(planned.length);
+    for (const { d, s } of planned) {
+      const e = cardio.find((x) => x.includes(`DTSTART:${d.replace(/-/g, '')}T071500`));
+      expect(e, d).toBeTruthy();
+      expect(e).toContain('RRULE:FREQ=WEEKLY;UNTIL=20270131T235959');
+      if (s.mins) expect(e).toContain(`DURATION:PT${s.mins}M`);
+    }
+  });
+  it('sessions with no time are left out; so is all cardio with Just the days or Exercise off', async () => {
+    await start('times');
+    expect(F.saveArea('exercise', runs())).toBeNull();
+    expect(await ics()).not.toContain('UID:cardio-');
+    F.finishFlow();
+    expect(F.saveArea('exercise', runs({ cardioTime: '07:15' }))).toBeNull();
+    expect(await ics()).toContain('UID:cardio-');
+    F.setPlanBy('days');
+    expect(await ics()).not.toContain('UID:cardio-');
+    F.setPlanBy('times');
+    const A = await import('../../src/app/lib/actions.ts');
+    A.setArea('exercise', false);
+    expect(await ics()).not.toContain('UID:cardio-');
   });
 });
 
