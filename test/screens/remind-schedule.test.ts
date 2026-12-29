@@ -6,6 +6,7 @@ import { DAYS_AHEAD, eveningStart, inQuiet, planSchedule, quietNight } from '../
 import { needsSend } from '../../src/app/lib/notify.ts';
 import { showRemindOffer } from '../../src/app/lib/remindoffer.ts';
 import { MON, useDocs } from '../fixtures.ts';
+import { BUSY_HABITS_FROM } from '../../src/app/lib/habits.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 
 describe('the schedule', () => {
@@ -78,6 +79,17 @@ describe('the schedule', () => {
     const t = planSchedule(MON).filter(([, k]) => k === 'h');
     expect(t).toContainEqual([`${MON}|read`, 'h']);
     expect(t.some(([at]) => at.startsWith(`${addD(MON, 1)}|`))).toBe(false);
+  });
+  it('a Busy week, where habits are optional, sends no habit reminders (review of batch B, S2)', () => {
+    const W = BUSY_HABITS_FROM;
+    useDocs({}, (c) => {
+      habitsOnly()(c);
+      c.busy = [W];
+    });
+    const h = planSchedule(W).filter(([, k]) => k === 'h');
+    expect(h.some(([at]) => at < addD(W, 7))).toBe(false);
+    // The week after, not Busy: sent again.
+    expect(h).toContainEqual([`${addD(W, 7)}|read`, 'h']);
   });
   it('a habit switched off Today is not sent', () => {
     useDocs({}, (c) => {

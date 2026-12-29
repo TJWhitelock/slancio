@@ -19,7 +19,7 @@ import { addD, dow, today } from '../../shared/model/dates.ts';
 import { areaOn, endOfDayOnly } from './areas.ts';
 import { planOn, timeline, trackingOn } from './dated.ts';
 import { readDay } from './docs.ts';
-import { habitDue, habitOwed } from './habits.ts';
+import { busyCovers, habitDue, habitOwed } from './habits.ts';
 import type { Item } from './today.ts';
 import { wakeBed } from './setup.ts';
 import { MAX_HABITS } from '../../shared/limits.ts';
@@ -118,8 +118,8 @@ export function planSchedule(from: string = today()): Entry[] {
     if (items.some((x) => x.k === 'habit' && x.key === 'weigh' && !x.done)) out.push([d, 'g']);
     // Habits on the day's list by their own rule, ticked or not (Tom, 28 Dec: "at this time"): their keys only, never
     // names; each phone sends a habit's reminder at its own time only on a day it is in this list. A tick doesn't take
-    // it off, nor put a habit on a day that isn't its own.
-    const listed = items
+    // it off, nor put a habit on a day that isn't its own. None in a Busy week, where habits are optional (as before).
+    const listed = (busyCovers(d) ? [] : items)
       .filter((x): x is Extract<Item, { k: 'habit' }> => x.k === 'habit' && x.key !== 'weigh' && x.key !== 'brisk')
       .filter((x) => {
         // Due by its own rule on a day with nothing ticked: what was ticked that day doesn't change the list.
