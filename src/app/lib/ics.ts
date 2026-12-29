@@ -8,7 +8,9 @@ import { planByOf } from './areas.ts';
 import { type Planned, sessionName } from '../../shared/model/cardio.ts';
 import { exerciseOf } from '../../shared/model/exerciseplan.ts';
 import { cardioPlannedOn } from './exercise.ts';
-import { cardioMins } from './planner.ts';
+import { cardioAt, cardioMins } from './planner.ts';
+import { readDay } from './docs.ts';
+import { inDist } from './units.ts';
 
 /** Escape text for a calendar field: backslash, semicolon, comma and new lines. */
 export const icsText = (s: string): string => s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\r\n|\r|\n/g, '\\n');
@@ -43,8 +45,10 @@ const ALARM = new Set(['study', 'gym']);
  * Reminders ("note") and free time are left out; gym and study get a reminder 10 minutes before. Study blocks of
  * every study plan are in the schedule; each plan's exams are added as all-day events (Phase L5). Each planned cardio
  * session with a start time is a weekly event too, as long as the session (final review S7); one with no time is left
- * out. A goal plan's sessions change week by week, so each is its own dated event instead (L1 review M3). With Just the days (Plan by, 26 Dec) gym, study and cardio have no planned time, so none is in the file, and
- * nothing reminds at one.
+ * out. A goal plan's sessions change week by week, so each is its own dated event instead, to race day when that is
+ * later, at a day's own time when it was moved, with race day as an all-day event (L1 review M3 and re-review). With
+ * Just the days (Plan by, 26 Dec) gym, study and cardio have no planned time, so none is in the file, and nothing
+ * reminds at one.
  */
 export function buildIcs(
   c: Cfg,
@@ -69,17 +73,20 @@ export function buildIcs(
   const end = `${until.replace(/-/g, '')}T235959`,
     byDays = planByOf(c) === 'days',
     cardioIn = !byDays && c.settings.track.train,
-    goal = !!exerciseOf(c).plan?.cardio?.goal;
-  /** One planned cardio session with a start time: weekly (a suggested or own week), or on its date (a goal plan). */
+    goal = exerciseOf(c).plan?.cardio?.goal ?? null;
+  /** One planned cardio session with a start time: weekly (a suggested or own week), or on its date (a goal plan, at
+   *  the day's own time when it was moved for that day). */
   const cardioEvent = (s: Planned, day: string, weekly: boolean): void => {
-    if (!s.at || !/^\d{2}:\d{2}$/.test(s.at)) return;
+    const own = weekly ? undefined : readDay(day).at?.[cardioAt(s.id)],
+      at = own?.s ?? s.at;
+    if (!at || !/^\d{2}:\d{2}$/.test(at)) return;
     L.push(
       'BEGIN:VEVENT',
       `UID:cardio-${s.id}-${weekly ? dow(day) : day}@slancio`,
       `DTSTAMP:${dtstamp}`,
-      `DTSTART:${stamp(day, s.at)}`,
-      // Its minutes, or from its distance as the planner places it (planner.ts cardioMins).
-      `DURATION:PT${cardioMins(s)}M`,
+      `DTSTART:${stamp(day, at)}`,
+      // Its minutes (or that day's), or from its distance as the planner places it (planner.ts cardioMins).
+      `DURATION:PT${(own && mins(own.s, own.e)) || cardioMins(s)}M`,
       ...(weekly ? [`RRULE:FREQ=WEEKLY;UNTIL=${end}`] : []),
       fold(`SUMMARY:${icsText(sessionName(s))}`),
       'END:VEVENT',
@@ -109,9 +116,25 @@ export function buildIcs(
     // Planned cardio with a start time (the plan's Cardio start time, or a session's own), at that time each week.
     if (cardioIn && !goal) for (const s of cardioOn(day)) cardioEvent(s, day, true);
   }
-  // A goal plan: every date from the first day to the last, each session as that week has it.
-  if (cardioIn && goal)
-    for (let day = from; day <= until; day = addD(day, 1)) for (const s of cardioOn(day)) cardioEvent(s, day, false);
+  // A goal plan: every date from the first day to the last (race day, when that is later), each session as that week
+  // has it; race day itself as an all-day event, as exams are.
+  if (goal && c.settings.track.train) {
+    const last = goal.date && goal.date > until ? goal.date : until;
+    if (cardioIn)
+      for (let day = from; day <= last; day = addD(day, 1)) for (const s of cardioOn(day)) cardioEvent(s, day, false);
+    if (goal.date && goal.date >= from) {
+      const race = cardioOn(goal.date).find((s) => s.id === 'race');
+      L.push(
+        'BEGIN:VEVENT',
+        `UID:race-${goal.start}@slancio`,
+        `DTSTAMP:${dtstamp}`,
+        `DTSTART;VALUE=DATE:${goal.date.replace(/-/g, '')}`,
+        `DTEND;VALUE=DATE:${addD(goal.date, 1).replace(/-/g, '')}`,
+        fold(`SUMMARY:${icsText(race?.desc ? inDist(race.desc) : 'Race day')}`),
+        'END:VEVENT',
+      );
+    }
+  }
   // Phase L5: every study plan's exams from the first day to the last, as all-day events (each plan's name, and the exam's).
   if (!hiddenKind('study', c.settings.track))
     for (const { plan, exam } of allExams(studyPlansOf(c.settings))) {

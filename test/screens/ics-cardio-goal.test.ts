@@ -33,7 +33,9 @@ describe('Add to Calendar: a goal plan’s sessions, each on its own date', () =
     const until = addD(MON, 20),
       cardio = events(buildIcs(cfg(), MON, until, NOW)).filter((e) => e.includes('UID:cardio-'));
     const want: { d: string; s: Planned }[] = [];
-    for (let d = MON; d <= until; d = addD(d, 1)) for (const s of cardioPlannedOn(d)) if (s.at) want.push({ d, s });
+    // To race day, which is later than `until` (re-review: a goal plan's file runs to it).
+    for (let d = MON; d <= (HALF.date ?? until); d = addD(d, 1))
+      for (const s of cardioPlannedOn(d)) if (s.at) want.push({ d, s });
     expect(want.length).toBeGreaterThanOrEqual(6);
     expect(cardio).toHaveLength(want.length);
     for (const { d, s } of want) {
@@ -46,6 +48,33 @@ describe('Add to Calendar: a goal plan’s sessions, each on its own date', () =
     // The long run grows across the weeks: the events say so, which a weekly repeat couldn't.
     const longs = want.filter((x) => x.s.type === 'long').map((x) => x.s.mins);
     expect(new Set(longs).size).toBeGreaterThan(1);
+  });
+  it('a race past the usual 12 weeks: the sessions run to race day, which is an all-day event (L1 re-review)', () => {
+    useDocs({}, (c) => {
+      Object.assign(c, ok(saveCardio(c, { ...defaultCardio(MON), own: true, at: '07:00', goal: HALF }, MON)));
+    });
+    const until = addD(MON, 12 * 7 - 1),
+      race = HALF.date ?? '',
+      t = buildIcs(cfg(), MON, until, NOW),
+      cardio = events(t).filter((e) => e.includes('UID:cardio-'));
+    expect(race > until).toBe(true);
+    // The taper's sessions, after the usual end, are there.
+    expect(cardio.some((e) => (/UID:cardio-[^-]+-(\d{4}-\d{2}-\d{2})@/.exec(e)?.[1] ?? '') > until)).toBe(true);
+    const day = events(t).find((e) => e.includes('UID:race-'));
+    expect(day).toContain(`DTSTART;VALUE=DATE:${race.replace(/-/g, '')}`);
+    expect(day).toContain(`DTEND;VALUE=DATE:${addD(race, 1).replace(/-/g, '')}`);
+    expect(day).toContain('SUMMARY:Race day: 21.1 km');
+    expect(day).not.toContain('RRULE');
+  });
+  it('a session moved on its day (Plan week) is in the file at that day’s time', () => {
+    const TUE = addD(MON, 1);
+    useDocs({ [TUE]: { at: { 'cardio-g2': { s: '18:30', e: '19:15' } } } }, (c) => {
+      Object.assign(c, ok(saveCardio(c, { ...defaultCardio(MON), own: true, at: '07:00', goal: HALF }, MON)));
+    });
+    expect(cardioPlannedOn(TUE).map((s) => s.id)).toContain('g2');
+    const e = events(buildIcs(cfg(), MON, addD(MON, 6), NOW)).find((x) => x.includes(`UID:cardio-g2-${TUE}@`));
+    expect(e).toContain(`DTSTART:${TUE.replace(/-/g, '')}T183000`);
+    expect(e).toContain('DURATION:PT45M');
   });
   it('a session with a distance only: its length from the distance (6 minutes a km), as the planner places it', () => {
     useDocs({}, (c) => {
