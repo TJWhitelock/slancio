@@ -38,7 +38,7 @@ import { toast } from '../lib/ui.ts';
 // Exercise (LiftsSection), the food by week to Diet (MacroSection), and the rest to Trends (#you/trends), opened from
 // You, as is the Body log. Logging the body is a + on the body charts and in Today's + button (review N2).
 
-/** The + on a body chart: a weigh-in, or the Body log page with measurements, photos and blood results. */
+/** The + on a body chart: a weigh-in, or the Body log page with measurements and blood results. */
 function LogBody(): ReactNode {
   return (
     <button
@@ -461,7 +461,7 @@ function PeriodCard({ d }: { d: string }): ReactNode {
   );
 }
 
-/** The Body log page (#you/body): the day's weight, measurements, photos and blood results, with their history. */
+/** The Body log page (#you/body): the day's weight, measurements and blood results, with their history. */
 export function BodyLog(): ReactNode {
   const d = ui.date,
     rec = readDay(d),
@@ -615,35 +615,6 @@ export function BodyLog(): ReactNode {
                       ))}
                   </tbody>
                 </table>
-              </div>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
-      {tr.body ? (
-        <section className="tsec">
-          <div className="secth">
-            <h2>Photos</h2>
-          </div>
-          <div className="surf">
-            <button type="button" className="btn tonal" onClick={A.logPhotos}>
-              I took photos on {fmtS(d)}
-            </button>
-            {b.photos.length ? (
-              <div className="chips">
-                {b.photos.map((p) => (
-                  <span key={p} className="chip">
-                    {fmtS(p)}{' '}
-                    <button
-                      type="button"
-                      className="iconbtn x"
-                      onClick={() => A.deletePhoto(p)}
-                      aria-label={`Remove photos for ${fmtS(p)}`}
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
               </div>
             ) : null}
           </div>

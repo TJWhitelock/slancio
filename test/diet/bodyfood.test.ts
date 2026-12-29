@@ -1,4 +1,4 @@
-// Phase 15, body and food by choice: weigh-ins are their own switch, body measurements and photos are opt-in (off for
+// Phase 15, body and food by choice: weigh-ins are their own switch, body measurements are opt-in (off for
 // new plans), and calories can be hidden.
 import { describe, expect, it } from 'vitest';
 import { _setDocsForTest, body } from '../../src/app/lib/docs.ts';
@@ -25,7 +25,7 @@ function setup(t: Partial<Track>, days: Record<string, Day> = {}) {
 const hasWeigh = (d: string): boolean => timeline(d).some((x) => x.k === 'habit' && x.key === 'weigh');
 
 describe('the new switches', () => {
-  it('new plans: weigh-ins on, body measurements and photos off, calories shown', () => {
+  it('new plans: weigh-ins on, body measurements off, calories shown', () => {
     for (const c of [defaultCfg(), buildPlan(defaultAnswers())]) {
       expect(c.settings.track.weight).toBe(true);
       expect(c.settings.track.body).toBe(false);
@@ -60,10 +60,10 @@ describe('weigh-ins on their own switch', () => {
   });
 });
 
-describe('body measurements and photos by choice', () => {
-  it('only reminds about measurements and photos when they are switched on', () => {
+describe('body measurements by choice', () => {
+  it('only reminds about measurements when they are switched on', () => {
     setup({ body: false });
-    expect(reminders('2026-11-20').some((r) => r.k === 'meas' || r.k === 'photo')).toBe(false);
+    expect(reminders('2026-11-20').some((r) => r.k === 'meas')).toBe(false);
     setup({ body: true });
     expect(reminders('2026-11-20').some((r) => r.k === 'meas')).toBe(true);
   });

@@ -144,7 +144,7 @@ export interface Track {
   food: FoodTrack;
   /** Weigh-ins, on their own switch (they used to come with the habits). */
   weight: boolean;
-  /** Body measurements (waist, hips) and progress photos: reminders, and the measurements on Progress. */
+  /** Body measurements (waist, hips): reminders, and the measurements on Progress. */
   body: boolean;
   /** Calories shown beside protein. Off is protein-only: no calorie numbers or target anywhere. */
   kcal: boolean;
@@ -377,7 +377,6 @@ export interface Blood {
 }
 export interface Body {
   meas: Meas[];
-  photos: string[];
   bloods: Blood[];
   checks: Record<string, string>;
 }

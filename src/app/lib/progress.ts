@@ -88,11 +88,10 @@ export function sinceFirst(
   };
 }
 
-/** Whether anything has been logged yet: a tick, a meal, a set, a habit, a weigh-in, totals, study, a measurement or
- *  a photo. Choices alone (a skipped block, a picked meal) don't count. */
+/** Whether anything has been logged yet: a tick, a meal, a set, a habit, a weigh-in, totals, study or a measurement.
+ *  Choices alone (a skipped block, a picked meal) don't count. */
 export function hasAnyData(): boolean {
-  const b = body();
-  if (b.meas.length || b.photos.length) return true;
+  if (body().meas.length) return true;
   return allDays().some((d) => {
     const r = readDay(d);
     return !!(

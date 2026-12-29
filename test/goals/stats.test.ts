@@ -71,17 +71,17 @@ describe('ranges and series', () => {
 });
 
 describe('Today reminders', () => {
-  const log = (meas: Body['meas'], photos: string[] = []): Body => ({ meas, photos, bloods: [], checks: {} });
-  // Measurements and photos are opt-in (off for new plans); these tests switch them on.
+  const log = (meas: Body['meas']): Body => ({ meas, bloods: [], checks: {} });
+  // Measurements are opt-in (off for new plans); these tests switch them on.
   const bodyOn = (c: Cfg): void => {
     c.settings.track.body = true;
   };
-  it('asks for starting measurements and photos early on, with no getting-started list (28 Dec)', () => {
+  it('asks for starting measurements early on, with no getting-started list (28 Dec), and never for photos (batch F)', () => {
     useDocs({}, bodyOn);
-    expect(reminders('2026-11-18').map((r) => r.k)).toEqual(['meas', 'photo']);
+    expect(reminders('2026-11-18').map((r) => r.k)).toEqual(['meas']);
   });
   it(`asks for measurements again ${MEASURE_EVERY} days after the last ones, on a weigh-in day (16 Dec)`, () => {
-    useDocs({}, bodyOn, log([{ d: MON, waist: 70, hips: 95 }], ['2026-12-01']));
+    useDocs({}, bodyOn, log([{ d: MON, waist: 70, hips: 95 }]));
     expect(reminders('2026-12-13').map((r) => r.k)).toEqual([]);
     // 28 days on is a Monday, one of the plan's weigh-in days (Mon, Wed, Fri).
     expect(reminders('2026-12-14')).toEqual([{ k: 'meas', first: false }]);
@@ -91,7 +91,7 @@ describe('Today reminders', () => {
   });
   it("shows the plan's check-in cards for their weeks until dismissed", () => {
     const card = { k: 'wk4', from: 4, to: 5, title: 'Check in', text: '', list: [], go: '' as const };
-    useDocs({}, (c) => void c.cards.push(card), log([{ d: '2026-12-07', waist: 70, hips: 95 }], ['2026-12-07']));
+    useDocs({}, (c) => void c.cards.push(card), log([{ d: '2026-12-07', waist: 70, hips: 95 }]));
     expect(reminders('2026-12-07')).toEqual([{ k: 'card', card }]); // week 4
     expect(reminders('2026-11-30')).toEqual([]); // week 3
   });

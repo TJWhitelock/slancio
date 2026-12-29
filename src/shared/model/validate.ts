@@ -678,9 +678,6 @@ export function cleanBody(raw: unknown): Body {
         return { d: cleanDate(x.d) ?? '', waist: n(x.waist, 500), hips: n(x.hips, 500) };
       })
       .filter((x) => x.d),
-    photos: asList(b.photos, 600)
-      .map(cleanDate)
-      .filter((x): x is string => !!x),
     bloods: asList(b.bloods, 300)
       .map((y) => {
         const x = asObject(y);

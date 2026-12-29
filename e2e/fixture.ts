@@ -128,7 +128,6 @@ export function fixtureLogs(today: string, food: 'meals' | 'mfp' = 'meals'): str
         { d: day(-14), waist: 73.5, hips: 97.6 },
         { d: day(-1), waist: 72.8, hips: 97.4 },
       ],
-      photos: [],
       bloods: [],
       checks: {},
     },

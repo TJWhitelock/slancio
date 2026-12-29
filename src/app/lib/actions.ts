@@ -1091,13 +1091,6 @@ export const addMeasure = (w: number | null, h: number | null): boolean =>
 export function deleteMeasure(d: string): void {
   undoable(['body'], 'Measurements removed', () => body.deleteMeasure(d));
 }
-export function logPhotos(): void {
-  body.logPhotos(date());
-  say('Photos logged');
-}
-export function deletePhoto(d: string): void {
-  undoable(['body'], 'Photo date removed', () => body.deletePhoto(d));
-}
 export const addBlood = (v: body.Bloods): boolean => finish(body.addBlood(date(), v), 'Results saved', 'blood');
 export function deleteBlood(i: number): void {
   undoable(['body'], 'Results removed', () => body.deleteBlood(i));

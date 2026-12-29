@@ -292,7 +292,7 @@ test('clearing a weigh-in can be undone, and saving from the first-week card kee
   await sheet.getByRole('button', { name: 'Cancel' }).click();
   // The Body log page refuses a typo rather than deleting the weigh-in.
   await page.getByRole('button', { name: 'Log body' }).first().click();
-  await sheet.getByRole('button', { name: /^Measurements, photos|^Body log/ }).click();
+  await sheet.getByRole('button', { name: /^Measurements|^Body log/ }).click();
   const lb = page.getByLabel(/^Weight on .* in kg$/);
   await lb.fill('725');
   await lb.blur();

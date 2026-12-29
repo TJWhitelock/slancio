@@ -221,7 +221,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   // Trends (Progress's charts, on You since Phase L1) and the body log.
   await toTrends(a);
   await a.click('button[aria-label="Log body"] >> nth=0');
-  await a.click('#sheet button:has-text("Measurements, photos")');
+  await a.click('#sheet button:has-text("Measurements")');
   await a.fill('input[aria-label^="Weight on"]', '58.4');
   await a.press('input[aria-label^="Weight on"]', 'Enter');
   await a.fill('label:has-text("Waist (cm)") input', '70');

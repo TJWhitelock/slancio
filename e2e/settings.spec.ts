@@ -559,7 +559,7 @@ test('You has Week review and Trends; body logging is a + on the weight chart an
   await app.getByRole('button', { name: 'Log body' }).first().click();
   await expect(sheet(page).getByRole('heading', { name: 'Log body' })).toBeVisible();
   await sheet(page)
-    .getByRole('button', { name: /^Measurements, photos/ })
+    .getByRole('button', { name: /^Measurements/ })
     .click();
   await expect(title(page, 'Body log')).toBeVisible();
   await expect(app.getByLabel('Waist (cm)')).toBeVisible();

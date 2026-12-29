@@ -235,12 +235,14 @@ describe('data', () => {
   });
   it('cleans documents on the server too, keeping only fields the app understands', async () => {
     const raw =
-      '{"base":0,"data":{"meas":[{"d":"2026-11-01","waist":70}],"junk":"x","__proto__":{"admin":true},"bloods":"nope"}}';
+      '{"base":0,"data":{"meas":[{"d":"2026-11-01","waist":70}],"photos":["2026-11-01"],"junk":"x","__proto__":{"admin":true},"bloods":"nope"}}';
     expect((await call('/api/docs/body', { method: 'PUT', jwt: good, body: raw })).status).toBe(200);
     const b = JSON.parse((await call('/api/docs', { jwt: good })).text).docs.body.data;
     expect(b.junk).toBeUndefined();
     expect(Object.hasOwn(b, '__proto__')).toBe(false);
     expect(b.meas).toEqual([{ d: '2026-11-01', waist: 70, hips: null }]);
+    // Progress photo dates went with the photos (batch F): never kept.
+    expect(b.photos).toBeUndefined();
     expect(b.bloods).toEqual([]);
   });
   it('holds the storage cap per person', async () => {

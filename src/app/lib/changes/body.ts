@@ -1,4 +1,4 @@
-// Changes to the body log: measurements, progress photo dates, blood results, and dismissed reminder cards.
+// Changes to the body log: measurements, blood results, and dismissed reminder cards.
 import { cleanText } from '../../../shared/model/validate.ts';
 import { body, save } from '../docs.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
@@ -15,17 +15,6 @@ export function addMeasure(day: string, w: number | null, h: number | null): Out
 }
 export function deleteMeasure(d: string): void {
   body().meas = body().meas.filter((x) => x.d !== d);
-  save('body');
-}
-export function logPhotos(day: string): void {
-  const b = body();
-  if (b.photos.includes(day)) return;
-  b.photos.push(day);
-  b.photos.sort();
-  save('body');
-}
-export function deletePhoto(d: string): void {
-  body().photos = body().photos.filter((x) => x !== d);
   save('body');
 }
 export interface Bloods {
