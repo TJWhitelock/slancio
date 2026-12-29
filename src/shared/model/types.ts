@@ -102,6 +102,9 @@ export type HabitWhen = { days: number[] } | { times: number } | { open: true };
  *  habits?" lists them; Yoga is offered in Settings only. */
 export const HABIT_STARTS = ['steps', 'water', 'stretch', 'meditate', 'read', 'yoga'] as const;
 export type HabitStart = (typeof HABIT_STARTS)[number];
+/** The daily starts (Tom's review, 28 Dec): every day, so no "How often" is kept for them; Steps alone keeps a count
+ *  (its goal a day), the others are ticks. */
+export const DAILY_STARTS: readonly HabitStart[] = ['steps', 'water', 'stretch', 'meditate', 'read'];
 export interface Pair {
   t: string;
   b: string;

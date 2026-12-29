@@ -9,7 +9,7 @@ import { needsSetup } from '../../src/app/lib/areas.ts';
 import { finishFirstRun, firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import { habitDue, habitOwed, habitRecent, whenText } from '../../src/app/lib/habits.ts';
 import { addD } from '../../src/shared/model/dates.ts';
-import { type Habit, NUM_SETTINGS } from '../../src/shared/model/types.ts';
+import { DAILY_STARTS, type Habit, NUM_SETTINGS } from '../../src/shared/model/types.ts';
 import { cleanCfg, cleanHabits, cleanSetup } from '../../src/shared/model/validate.ts';
 import { buildPlan, defaultAnswers } from '../../src/app/lib/setup.ts';
 import {
@@ -27,6 +27,34 @@ import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 describe('stored', () => {
+  it('a daily start keeps no How often; Water, Stretch, Meditate and Read keep no count (review of batch B, S1)', () => {
+    const got = cleanHabits([
+      { k: 's', label: 'Steps', start: 'steps', t: 'count', goal: 6000, when: { times: 3 } },
+      { k: 'w', label: 'Water', start: 'water', t: 'count', goal: 8, when: { open: true } },
+      { k: 'r', label: 'Read', start: 'read', size: 5, when: { open: true } },
+      { k: 'm', label: 'Meditate', start: 'meditate', t: 'mins', goal: 10, routine: 'meditate', when: { days: [1] } },
+      { k: 't', label: 'Stretch', start: 'stretch', size: 2, routine: 'stretch' },
+      // Yoga and one of your own keep theirs.
+      { k: 'y', label: 'Yoga', start: 'yoga', routine: 'yoga', when: { times: 2 } },
+      { k: 'o', label: 'Glasses', t: 'count', goal: 8, when: { open: true } },
+    ]);
+    expect(got).toEqual([
+      { k: 's', label: 'Steps', start: 'steps', t: 'count', goal: 6000 },
+      { k: 'w', label: 'Water', start: 'water' },
+      { k: 'r', label: 'Read', start: 'read', size: 5 },
+      { k: 'm', label: 'Meditate', start: 'meditate', routine: 'meditate' },
+      { k: 't', label: 'Stretch', start: 'stretch', size: 2, routine: 'stretch' },
+      { k: 'y', label: 'Yoga', start: 'yoga', routine: 'yoga', when: { times: 2 } },
+      { k: 'o', label: 'Glasses', t: 'count', goal: 8, when: { open: true } },
+    ]);
+    // So each counts as daily, and Water reads as a tick.
+    expect(rowText(got[0] as Habit)).toBe('6,000 a day');
+    expect(rowText(got[1] as Habit)).toBe('A tick each day');
+    expect(habitOwed(got[2] as Habit, MON)).toBe(true);
+  });
+  it('the daily starts named in the plan’s cleaner are the five on "Which habits?"', () => {
+    expect([...DAILY_STARTS]).toEqual(STARTS.filter((s) => START[s].daily));
+  });
   it('keeps the start and the size; no Note (nothing writes one any more)', () => {
     const [h] = cleanHabits([
       {
@@ -38,7 +66,8 @@ describe('stored', () => {
         when: { days: [1, 3] },
       },
     ]);
-    expect(h).toEqual({ k: 'h1', label: 'Read', start: 'read', size: 10, when: { days: [1, 3] } });
+    // Read is daily, so its old How often goes too.
+    expect(h).toEqual({ k: 'h1', label: 'Read', start: 'read', size: 10 });
   });
   it('"Is this new for you?", the day added, "No set moment" and a Note are not kept (Tom’s review, 28 Dec)', () => {
     expect(
