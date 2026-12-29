@@ -1,4 +1,5 @@
-// Settings → Your week (Phase I, "Plan your week"): seven weekday rows, each with what is on it; tapping one opens that
+// Settings → Your day ("Your week" until batch D, Tom's review item 28: the name was also Exercise's week preview's;
+// Phase I, "Plan your week"): work, then seven weekday rows, each with what is on it; tapping one opens that
 // weekday's editor (Edit a day). "Add a workout day" adds one, and offers one more workout a week when the week had no
 // spare gym day. Every change applies from today: days gone by keep the plan they had.
 import type { ReactNode } from 'react';
@@ -19,6 +20,51 @@ import { isWorkBlock, readWork, workOn } from '../../../shared/model/work.ts';
 import { shiftText } from '../../components/WorkEditor.tsx';
 import { WEEK } from './parts.tsx';
 import { timesMode } from '../../lib/areas.ts';
+
+const MON_FIRST = [1, 2, 3, 4, 5, 6, 0];
+/** The time most days have ("HH:MM"), Monday first on a tie; '' when no day has one. */
+function mostOften(times: readonly string[]): string {
+  const n = new Map<string, number>();
+  for (const t of times) n.set(t, (n.get(t) ?? 0) + 1);
+  let best = '';
+  for (const t of times) if ((n.get(t) ?? 0) > (n.get(best) ?? 0)) best = t;
+  return best;
+}
+/** Weekdays as words, Monday first: "Mon to Fri" for three or more in a row, else "Mon, Wed, Fri". */
+function daysText(ds: readonly number[]): string {
+  const at = MON_FIRST.filter((d) => ds.includes(d)).map((d) => MON_FIRST.indexOf(d)),
+    run = at.length >= 3 && at.every((x, i) => i === 0 || x === (at[i - 1] as number) + 1);
+  const name = (i: number): string => DN[MON_FIRST[i] as number] ?? '';
+  return run ? `${name(at[0] as number)} to ${name(at.at(-1) as number)}` : at.map(name).join(', ');
+}
+/**
+ * The Settings row's value (batch D, Tom's review item 28: "None" counted work days only): what's set, kept short.
+ * With work, its days and the wake time ("Work Mon to Fri · up 07:00", "Rota · up 07:00"); without, the wake and bed
+ * times ("Up 07:00 · bed 22:30"), each the time most days have. "Not set" when nothing is.
+ */
+export function dayValue(): string {
+  const c = cfg(),
+    marks = (re: RegExp): string[] =>
+      MON_FIRST.flatMap((d) =>
+        (c.schedule[d] ?? []).filter((b) => !b.e && re.test(b.label.trim()) && /^\d\d:\d\d$/.test(b.s)).map((b) => b.s),
+      ),
+    wake = mostOften(marks(/^wake/i)),
+    bed = mostOften(marks(/bed/i)),
+    w = workNow(c),
+    days = w.week.flatMap((x, d) => (x ? [d] : [])),
+    work =
+      w.mode === 'rota'
+        ? 'Rota'
+        : w.mode === 'weekly'
+          ? 'Work changes weekly'
+          : days.length
+            ? `Work ${daysText(days)}`
+            : '';
+  if (work) return wake ? `${work} · up ${wake}` : work;
+  return (
+    [wake ? `Up ${wake}` : '', bed ? `${wake ? 'bed' : 'Bed'} ${bed}` : ''].filter(Boolean).join(' · ') || 'Not set'
+  );
+}
 
 /** A row's time: with Just the days (Plan by, 26 Dec) a workout or study shows its length, never its planned time. */
 function rowTime(b: Parameters<typeof timeOf>[0] & { kind: string; m?: number }): string {
@@ -77,9 +123,9 @@ export function Schedule(): ReactNode {
     );
   return (
     <>
-      <NavBar title="Your week" />
+      <NavBar title="Your day" />
       {train ? <p className="m0 hsub">{checkLine(check)}</p> : null}
-      {/* One "Your week" page (combined review, 14 Dec): work hours, then each day's wake, bed, gym and class. */}
+      {/* One page (combined review, 14 Dec): work hours, then each day's wake, bed, gym and class. */}
       <div className="list group">
         <RowBtn title="Work" value={workValue()} chevron opener="page-work" onClick={() => go('more', 'work')} />
       </div>

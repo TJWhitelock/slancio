@@ -27,8 +27,8 @@ import { cfg } from '../../lib/docs.ts';
 import { loadSocialSoon, social } from '../../lib/social.ts';
 import { go, openSheet, PAGES, ui } from '../../lib/ui.ts';
 
-import { WorkPage, workValue } from './work.tsx';
-import { Schedule, Weekday } from './schedule.tsx';
+import { WorkPage } from './work.tsx';
+import { dayValue, Schedule, Weekday } from './schedule.tsx';
 import { ProgrammePage } from '../train/Programme.tsx';
 import { ExerciseSettings, exerciseValue, NutritionSettings, nutritionValue } from './areas.tsx';
 import { Workouts } from './workouts.tsx';
@@ -138,7 +138,7 @@ function Hub(): ReactNode {
         {areaOn('diet', c) ? <PageRow k="nutrition" icon={<Utensils />} value={nutritionValue()} /> : null}
         {areaOn('study', c) ? <PageRow k="studyset" title="Study" icon={<Book />} value={plansValue()} /> : null}
         {areaOn('planner', c) ? (
-          <PageRow k="schedule" icon={<Clock />} value={workValue()} opener="page-yourweek" />
+          <PageRow k="schedule" icon={<Clock />} value={dayValue()} opener="page-yourweek" />
         ) : null}
         <PageRow k="habits" title="Habits" icon={<Repeat />} value={v.habits} />
         <PageRow k="track" icon={<Sliders />} value={v.track} />

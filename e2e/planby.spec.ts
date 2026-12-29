@@ -265,7 +265,10 @@ test('Just the days on Today: no gym or study time; Your week on again brings th
   // switched on by itself.
   const reminders = async (): Promise<void> => {
     await openSettings(page);
-    await page.getByRole('button', { name: /^Notification settings/ }).click();
+    await page
+      .locator('#app')
+      .getByRole('button', { name: /^Notifications$/ })
+      .click();
     await expect(page.getByText('Checking this phone…')).toHaveCount(0);
     const main = page.getByRole('switch', { name: 'Notifications on this phone' });
     if ((await main.getAttribute('aria-checked')) !== 'true') await main.click();

@@ -36,9 +36,9 @@ test('work hours: a rota from Settings, a day of leave and a late shift from Pla
   const page = await open(browser, baseURL, 'workhours@example.com', [8, 0]);
   const app = page.locator('#app'),
     sheet = page.locator('#sheet');
-  // Settings › Your week › Work: a rota of four days on and four off, from this Monday.
+  // Settings › Your day › Work: a rota of four days on and four off, from this Monday.
   await openSettings(page);
-  await app.getByRole('button', { name: /^Your week/ }).tap();
+  await app.getByRole('button', { name: /^Your day/ }).tap();
   await app.getByRole('button', { name: 'Work, 5 days a week' }).tap();
   await pickChoice(page, 'Pattern', 'Repeating rota');
   await app.getByRole('radiogroup', { name: 'How it repeats' }).getByRole('radio', { name: 'Days on and off' }).tap();

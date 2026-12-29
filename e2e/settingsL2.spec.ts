@@ -101,10 +101,10 @@ test('Settings addresses open their pages', async ({ browser, baseURL }) => {
   const page = await open(browser, baseURL, 'oldaddr@example.com');
   for (const [h, t] of [
     ['#more/track', 'What you track'],
-    ['#more/schedule', 'Your week'],
+    ['#more/schedule', 'Your day'],
     ['#exercise/workouts', 'Workouts'],
     ['#more/habits', 'Habits'],
-    ['#more/notify', 'Notification settings'],
+    ['#more/notify', 'Notifications'],
     ['#more/appearance', 'Appearance'],
     ['#exercise/programme', 'Your programme'],
     ['#more/cardio', 'Cardio and classes'],

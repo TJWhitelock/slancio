@@ -334,8 +334,11 @@ test('meal reminders follow: a morning snack’s reminder, kept but not sent at 
   });
   const notifications = async (): Promise<void> => {
     await openSettings(page);
-    await page.getByRole('button', { name: /^Notification settings/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Notification settings' })).toBeVisible();
+    await page
+      .locator('#app')
+      .getByRole('button', { name: /^Notifications$/ })
+      .click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeVisible();
     await expect(page.getByText('Checking this phone…')).toHaveCount(0);
     const main = page.getByRole('switch', { name: 'Notifications on this phone' });
     if ((await main.getAttribute('aria-checked')) !== 'true') await main.click();
