@@ -131,6 +131,9 @@ export interface SplitCard {
   sessionRange: [number, number];
   /** The session names, in order (none for "Your own"). */
   sessions: string[];
+  /** The most sets any one exercise has, as built for the person (0 for "Your own"): Your training week's line under
+   *  How long (batch D). */
+  topSets: number;
   /** The weekdays the sessions usually fall on (0 Sunday to 6 Saturday). */
   weekdays: number[];
   notes: string[];
@@ -344,6 +347,7 @@ function card(id: SplitId, a: Answers, ctx: BuildCtx = {}): SplitCard {
       ? [Math.min(...ws.map((w) => w.mins ?? 0)), Math.max(...ws.map((w) => w.mins ?? 0))]
       : [0, 0],
     sessions: ws.map((w) => w.name),
+    topSets: Math.max(0, ...ws.flatMap((w) => w.items.map((e) => e.sets))),
     weekdays: def ? [...def.weekdays] : [],
     notes: [],
     honest: built && def ? honestLine(def.id, built, a) : null,

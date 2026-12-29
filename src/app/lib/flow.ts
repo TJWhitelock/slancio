@@ -580,8 +580,12 @@ export interface ExDraft {
   /** C6: a layout offered when the split can't be placed (nothing fits), as picked: which offer, and the split and
    *  workouts a week it replaced, so the offers stay on screen and can be changed. */
   gymOffer?: { pick: string; was: SplitKey | 'own'; lifts: number } | null;
-  /** "Workout time" with Days and times (26 Dec), carried to Your week's gym blocks. '' until picked. */
+  /** "Start time" with Days and times (26 Dec; "Workout time" until batch D), carried to Your week's gym blocks. ''
+   *  until picked. */
   gymTime?: string;
+  /** "Cardio start time" with Days and times (batch D): the time planned cardio starts (the plan's `at`); '' is none
+   *  set, and the Planner finds a time (after work, or 09:00 on a day without work). */
+  cardioTime?: string;
   /** Cardio, the other half of "What do you want to plan?": "yes" when picked; unpicked adds nothing. Steps moved to
    *  Habits (owner, 18 Dec). */
   cardio?: 'yes' | 'no' | null;
@@ -614,7 +618,7 @@ export interface ExDraft {
   /** "Days you could train", null until picked: the gym days are placed in them and cardio goes on the rest
    *  (fillExercise). */
   avail?: number[] | null;
-  /** Your week (27 Dec, D7): "Each workout lasts about", in minutes; null until picked. */
+  /** Your week (27 Dec, D7): "How long" ("Each workout lasts about" until batch D), in minutes; null until picked. */
   liftMins?: Length | null;
   /** Your week (D10): "A longer one on" Saturday (6) or Sunday (0), or None; null until picked. A swap on the preview
    *  moves it with the session (review, 27 Dec), so it can be any day. */
@@ -631,7 +635,7 @@ export type MoreAct = 'walk' | 'class' | 'other';
 export const MORE_ACTS: readonly MoreAct[] = ['walk', 'class', 'other'];
 /** A usual cardio session's lengths in set-up, in minutes. */
 export const CARDIO_MINS = [20, 30, 45, 60] as const;
-/** "Each workout lasts about" (Your week, D7), in minutes. */
+/** "How long" each workout is (Your week, D7), in minutes. */
 export const LIFT_MINS: readonly Length[] = [30, 45, 60, 75];
 export interface DietDraft {
   diet: Diet | null;
@@ -723,6 +727,7 @@ export const exDraft = (): ExDraft => ({
   dbMax: null,
   split: null,
   gymTime: '',
+  cardioTime: '',
   cardio: null,
   cardioWay: null,
   cardioList: [],
@@ -808,26 +813,34 @@ export function timesTargets(): ('exercise' | 'study')[] {
       : []),
   ];
 }
+/** The times planned cardio has in the week from `mon` (its Cardio start time, or the Planner's), earliest first. */
+function plannedCardioTimes(mon: string): string[] {
+  return [
+    ...new Set(
+      [0, 1, 2, 3, 4, 5, 6].flatMap((i) =>
+        placeDay(addD(mon, i))
+          .filter((p) => p.kind === 'cardio' && (p.found || !p.cardio?.fixed))
+          .map((p) => p.s),
+      ),
+    ),
+  ].sort();
+}
+/** The planned cardio's times for Your first week's Times sheet ("cardio 09:00 and 18:00"), or ''. */
+export const cardioTimesNow = (): string => {
+  const ts = areaOn('exercise') ? plannedCardioTimes(lookMonday()) : [];
+  return ts.length ? `cardio ${ts.join(' and ')}` : '';
+};
 /** The Times row on Your first week (owner, 26 Dec): the gym time, the study time and each set session's, as the week
  *  has them ("Gym 18:00 · study 19:30 · football Sat 10:00"), or '' when none is set. */
 export function timesNow(): string {
   const gym = liftsNow() ? plannedGymTime() : '',
     study = areaOn('study') ? studyTimeNow() : '',
     fixed = areaOn('exercise') ? (exerciseOf(cfg()).plan?.cardio?.fixed ?? []).filter((x) => !!x.at && !x.any) : [],
-    // The planned cardio with no time of its own (Tom's review, 28 Dec: the runs were at 09:00, the row said only the
-    // gym): when the week puts it, the free time after work or 09:00 on a day without work.
+    // The planned cardio (Tom's review, 28 Dec: the runs were at 09:00, the row said only the gym): at its Cardio start
+    // time (batch D), or with none set when the week puts it, the free time after work or 09:00 on a day without work.
+    // A set session with a time of its own is listed by its name below.
     mon = lookMonday(),
-    cardio = areaOn('exercise')
-      ? [
-          ...new Set(
-            [0, 1, 2, 3, 4, 5, 6].flatMap((i) =>
-              placeDay(addD(mon, i))
-                .filter((p) => p.kind === 'cardio' && p.found)
-                .map((p) => p.s),
-            ),
-          ),
-        ].sort()
-      : [];
+    cardio = areaOn('exercise') ? plannedCardioTimes(mon) : [];
   return [
     gym ? `Gym ${gym}` : '',
     cardio.length ? `cardio ${cardio.join(' and ')}` : '',
@@ -976,6 +989,7 @@ function savedDraft(k: SetupArea): AnyDraft {
                   : null
               : null,
             ...(cardio.extra?.length ? { cardioExtra: structuredClone(cardio.extra) } : {}),
+            cardioTime: cardio.at ?? '',
             cardioMore: classes ? (['class'] as MoreAct[]) : [],
             cardioSet: cardio.fixed.length || cardio.extra?.length ? ('yes' as const) : ('no' as const),
           }
@@ -1106,6 +1120,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
       // A split picked with Change on the slim Your week, kept with the step's answers (re-review S3).
       ...(oneOf(o.splitPick, SPLIT_KEYS) ? { splitPick: oneOf(o.splitPick, SPLIT_KEYS) } : {}),
       gymTime: hhmm(o.gymTime),
+      cardioTime: hhmm(o.cardioTime),
       ...(o.gymDays == null ? {} : { gymDays: weekdaysOf(o.gymDays) }),
       ...(o.gymOffer == null
         ? {}
@@ -1378,24 +1393,66 @@ export function quickSplit(d: ExDraft): { key: SplitKey; name: string; days: num
   const q = fillExercise(d);
   return q.split && q.split !== 'own' ? { key: q.split, name: SPLITS[q.split].name, days: q.gymDays ?? null } : null;
 }
-/** Your training week, under "Each workout lasts about" (owner, 28 Dec: show the real time): when the workouts as
- *  built come out shorter than the length chosen (the weekly sets for the level are reached first), how long they are
- *  and why, said once; null when they are as long, or nothing is chosen yet. The workouts are never padded to fill it. */
-export function lengthNote(d: ExDraft): string | null {
-  const line = d.gym === true && d.liftMins ? quickSplit(d) : null;
-  if (!line || !d.liftMins) return null;
+/** "7 exercises", or "5 to 6 exercises" when the workouts differ. */
+const exWords = (ns: readonly number[]): string => {
+  const lo = Math.min(...ns),
+    hi = Math.max(...ns);
+  return `${lo === hi ? hi : `${lo} to ${hi}`} ${hi === 1 ? 'exercise' : 'exercises'}`;
+};
+/**
+ * Your training week, under "How long" (batch D, Tom's review item 6: one line saying what the answer changes, from the
+ * workouts as built for it): before a length is picked, what it sets; once picked, the exercises and the most sets an
+ * exercise has ("75 min: 7 exercises, up to 4 sets each."), and when the workouts as built come out shorter than the
+ * length (owner, 28 Dec: show the real time; the weekly sets for the level are reached first) how long they are and
+ * the real reason. The workouts are never padded to fill it. Null without a ready-made split to build.
+ */
+export function liftMinsLine(d: ExDraft): string | null {
+  const line = d.gym === true ? quickSplit(d) : null;
+  if (!line) return null;
+  if (!d.liftMins) return 'Sets how many exercises and sets each workout has.';
   const a = trainerOf(fillExercise(d)),
-    c = recommend(a, ageNow(), d.liftMins).cards.find((x) => x.id === line.key),
-    hi = c?.sessionRange[1] ?? 0;
-  if (!c || !hi || hi >= d.liftMins) return null;
+    c = recommend(a, ageNow(), d.liftMins).cards.find((x) => x.id === line.key);
+  if (!c?.workouts.length) return null;
+  const what = `${d.liftMins} min: ${exWords(c.workouts.map((w) => w.items.length))}, up to ${c.topSets} ${c.topSets === 1 ? 'set' : 'sets'} each.`,
+    hi = c.sessionRange[1];
+  if (!hi || hi >= d.liftMins) return what;
   const words = minsWords(c.sessionRange),
     about = `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
   // The real reason (review 3): new lifters are never given more sets for a longer workout; at home without weights the
   // exercises there are the limit; otherwise the week's sets for the level, shared over its days.
-  if (liftLevel(a.level, ageNow()) === 'new') return `${about}: new lifters start with fewer sets.`;
-  if (a.place === 'home' && !hasNeed(a.kit ?? [], 'weight')) return `${about} with what you have at home.`;
-  return `${about}: your weekly sets are spread over ${c.days} ${c.days === 1 ? 'day' : 'days'}.`;
+  const why =
+    liftLevel(a.level, ageNow()) === 'new'
+      ? `${about}, as new lifters start with fewer sets.`
+      : a.place === 'home' && !hasNeed(a.kit ?? [], 'weight')
+        ? `${about} with what you have at home.`
+        : `${about}, as your weekly sets are spread over ${c.days} ${c.days === 1 ? 'day' : 'days'}.`;
+  return `${what} ${why}`;
 }
+/** The line under "Days you could train" (batch D): what goes on them, by what is planned. */
+export function daysLine(d: ExDraft): string {
+  const gym = d.gym === true,
+    cardio = d.cardio === 'yes';
+  return gym && cardio
+    ? 'Workouts and cardio only go on these days.'
+    : gym
+      ? 'Workouts only go on these days.'
+      : 'Cardio only goes on these days.';
+}
+/** The line under "Weight training sessions a week" (batch D): the count is exact (D1), and a new lifter's limit. */
+export const liftsLine = (d: ExDraft): string =>
+  d.level === 'new' ? 'Exactly this many each week. New lifters start with up to 3.' : 'Exactly this many each week.';
+/** The line under "Start time" (batch D). */
+export const GYM_TIME_LINE = 'Workouts go in your week at this time.';
+/** "Cardio start time" is asked (batch D): with Days and times, beside the gym's Start time when both are planned, or
+ *  on the Cardio page when only cardio is (with a run, ride, swim or row to plan). */
+export const cardioTimeOn = (d: ExDraft, page: 'ex-lift-week' | 'ex-cardio'): boolean =>
+  timesMode() &&
+  (page === 'ex-lift-week' ? d.gym === true && d.cardio === 'yes' : d.gym !== true && sportsOf(d).length > 0);
+/** The line under "Cardio start time" (batch D): what it changes, and with none set the automatic rule, said. */
+export const cardioTimeLine = (d: ExDraft): string =>
+  d.cardioTime
+    ? 'Planned cardio goes in your week at this time. Set sessions keep their own.'
+    : 'Not set: after work, or 09:00 on a day without work.';
 /** Set sessions on Your week (owner, 25 Dec: listed on the same page, no page after it): answered Yes. With No the
  *  sessions added before are kept, but not used. */
 export const quickSets = (d: ExDraft): boolean => d.cardioSet === 'yes';
@@ -1728,6 +1785,7 @@ export function fillCardio(f: ExDraft, t = todayNow()): CardioPlan {
       runLevel: _rl,
       runFrom: _rf,
       rw: _rw,
+      at: _at,
       ...rest
     } = toSuggested(from),
     keepRun = acts.includes('run') && !!from.runAns,
@@ -1758,11 +1816,13 @@ export function fillCardio(f: ExDraft, t = todayNow()): CardioPlan {
         ? { longDay: f.cardioLong }
         : {}),
     ...(f.cardioExtra?.length ? { extra: structuredClone(f.cardioExtra) } : {}),
+    // Cardio start time (batch D): as set; none keeps the Planner's own times.
+    ...(f.cardioTime ? { at: f.cardioTime } : {}),
   };
   if (acts.includes('run') && f.cardioRun) c = setRunAnswer(c, f.cardioRun, f.cardioRunFor, t);
   return c;
 }
-/** The saved split's "Each workout lasts about" (Change programme's minutes are the workouts as built for it). */
+/** The saved split's length, "How long" (Change programme's minutes are the workouts as built for it). */
 export const splitLength = (): Length | undefined => exerciseOf(cfg()).plan?.split?.length;
 /** A ready-made split's days when it is picked on Change programme (Your week, 27 Dec: its days come from the days
  *  you could train, by set-up's rules, and change on Your week): the days it has now when it keeps as many, else
@@ -1895,8 +1955,8 @@ export function exGaps(page: ExPage, d: ExDraft): Gap[] {
   }
   if (page === 'ex-lift-week') {
     g.push(...daysGaps(d));
-    if (!d.liftMins) add('lift-mins', 'Each workout lasts about', 'Choose how long each workout lasts');
-    if (timesMode() && !d.gymTime) add('gym-time', 'Workout time', 'Choose your workout time');
+    if (!d.liftMins) add('lift-mins', 'How long', 'Choose how long each workout lasts');
+    if (timesMode() && !d.gymTime) add('gym-time', 'Start time', 'Choose when workouts start');
   }
   if (page === 'ex-cardio') {
     // Cardio only (D4): the days are asked here, at the top.

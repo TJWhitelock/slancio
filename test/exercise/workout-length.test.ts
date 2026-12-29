@@ -79,20 +79,27 @@ describe('when the workouts come out shorter than the length chosen (owner, 28 D
       avail: [0, 1, 2, 3, 4, 5, 6],
       ...o,
     });
-    expect(F.lengthNote(d({ liftMins: 75 }))).toBe('About 55 to 60 min: your weekly sets are spread over 3 days.');
+    // Batch D: one line under How long, what the answer changes, then the real time and why when shorter.
+    expect(F.liftMinsLine(d({ liftMins: 75 }))).toMatch(
+      /^75 min: \d+( to \d+)? exercises, up to 3 sets each\. About 55 to 60 min, as your weekly sets are spread over 3 days\.$/,
+    );
+    // Some experience, general fitness: the mockup's person (7 exercises, 4 sets on the main lifts, about 65 min).
+    expect(F.liftMinsLine(d({ level: 'some', aim: 'general', liftMins: 75 }))).toBe(
+      '75 min: 7 exercises, up to 4 sets each. About 65 min, as your weekly sets are spread over 3 days.',
+    );
     // Its reason is the real one (review 3): one day said as one; new lifters' fewer sets; the kit at home.
-    expect(F.lengthNote(d({ level: 'some', aim: 'general', lifts: 1, liftMins: 75 }))).toMatch(
-      /^About \d+ min: your weekly sets are spread over 1 day\.$/,
+    expect(F.liftMinsLine(d({ level: 'some', aim: 'general', lifts: 1, liftMins: 75 }))).toMatch(
+      /About \d+ min, as your weekly sets are spread over 1 day\.$/,
     );
-    expect(F.lengthNote(d({ level: 'new', aim: 'general', liftMins: 75 }))).toMatch(
-      /^About [\d to]+ min: new lifters start with fewer sets\.$/,
+    expect(F.liftMinsLine(d({ level: 'new', aim: 'general', liftMins: 75 }))).toMatch(
+      /About [\d to]+ min, as new lifters start with fewer sets\.$/,
     );
-    expect(F.lengthNote(d({ place: 'home', kit: [], liftMins: 75 }))).toMatch(
-      /^About [\d to]+ min with what you have at home\.$/,
+    expect(F.liftMinsLine(d({ place: 'home', kit: [], liftMins: 75 }))).toMatch(
+      /About [\d to]+ min with what you have at home\.$/,
     );
-    // As long as chosen, or nothing chosen yet: no line.
-    expect(F.lengthNote(d({ liftMins: 45 }))).toBeNull();
-    expect(F.lengthNote(d({ liftMins: null }))).toBeNull();
+    // As long as chosen: what it changes only. Nothing chosen yet: what it sets.
+    expect(F.liftMinsLine(d({ liftMins: 45 }))).toMatch(/^45 min: \d+( to \d+)? exercises, up to \d sets each\.$/);
+    expect(F.liftMinsLine(d({ liftMins: null }))).toBe('Sets how many exercises and sets each workout has.');
   });
 });
 

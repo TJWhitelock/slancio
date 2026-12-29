@@ -204,6 +204,8 @@ function LastLook(): ReactNode {
       else if (one) openTimes(one);
     },
     gymAt = lifts ? F.plannedGymTime() : '',
+    // Planned cardio's times beside the gym's (batch D: its Cardio start time, or the automatic one).
+    cardioAt = F.cardioTimesNow(),
     studyAt = F.studyTimeNow(),
     unplaced = F.studyUnplaced();
   usePageSheet(timesId, {
@@ -212,7 +214,7 @@ function LastLook(): ReactNode {
       <div className="list group">
         <ChangeRow
           what={lifts ? 'Gym and sessions' : 'Sessions'}
-          line={gymAt ? `Gym ${gymAt}` : ''}
+          line={[gymAt ? `Gym ${gymAt}` : '', cardioAt].filter(Boolean).join(' · ')}
           open={() => {
             closeSheet();
             openTimes('exercise');

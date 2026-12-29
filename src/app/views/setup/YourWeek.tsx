@@ -85,6 +85,8 @@ function TrainDays({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
           }
         }}
       />
+      {/* What the answer changes (batch D, Tom's review item 6), and a set session's day kept on, when tapped. */}
+      <small className="fhint">{F.daysLine(d)}</small>
       {msg ? (
         <small className="fhint" role="status">
           {msg}
@@ -93,14 +95,54 @@ function TrainDays({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
     </div>
   );
 }
+/** A time with its line under it (batch D): what it changes, read as the field's description. */
+function TimeQ(p: {
+  q: string;
+  label: string;
+  value: string;
+  line: string;
+  optional?: boolean;
+  onChange: (v: string) => void;
+}): ReactNode {
+  const id = useId();
+  return (
+    <div className="f" data-q={p.q}>
+      <TimeField
+        label={p.label}
+        value={p.value}
+        onChange={p.onChange}
+        describedBy={id}
+        {...(p.optional ? { optional: true } : {})}
+      />
+      <small className="fhint" id={id}>
+        {p.line}
+      </small>
+    </div>
+  );
+}
+/** "Cardio start time" (batch D): planned cardio's time, optional; none keeps the automatic one, and its line says so. */
+function CardioTime({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  return (
+    <TimeQ
+      q="cardio-time"
+      label="Cardio start time"
+      value={d.cardioTime ?? ''}
+      line={F.cardioTimeLine(d)}
+      optional
+      onChange={(v) => set({ ...d, cardioTime: v })}
+    />
+  );
+}
 
-/** Round chips for one answer, named by a label above them. */
+/** Round chips for one answer, named by a label above them, with the line saying what the answer changes under them
+ *  (batch D). */
 function Chips<T extends string | number>(p: {
   q: string;
   label: string;
   items: readonly { v: T; l: string }[];
   value: T | null;
   onPick: (v: T) => void;
+  line?: string | null;
 }): ReactNode {
   const id = useId();
   return (
@@ -109,12 +151,15 @@ function Chips<T extends string | number>(p: {
         {p.label}
       </span>
       <OptionList chips labelledBy={id} items={p.items} value={p.value} onPick={p.onPick} />
+      {p.line ? <small className="fhint">{p.line}</small> : null}
     </div>
   );
 }
 
 /** "Your training week" (mockup screen 1): the days you could train, weight training sessions a week (exactly that
- *  many, D1), how long each workout lasts (D7), the split with Change, and with Days and times the workout time. */
+ *  many, D1), how long each workout lasts (D7), the split with Change, and with Days and times the start time (and
+ *  with cardio planned too, the cardio start time). Each answer has one line under it saying what it changes (batch
+ *  D, Tom's review item 6). */
 export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   return (
     <>
@@ -127,22 +172,27 @@ export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         max={F.quickMax(d)}
         onChange={(n) => set({ ...d, lifts: n })}
       />
-      {d.level === 'new' ? <small className="fhint">New lifters start with up to 3 a week.</small> : null}
+      <small className="fhint">{F.liftsLine(d)}</small>
       <Chips
         q="lift-mins"
-        label="Each workout lasts about"
+        label="How long"
         items={F.LIFT_MINS.map((v) => ({ v, l: `${v} min` }))}
         value={d.liftMins ?? null}
         onPick={(v) => set({ ...d, liftMins: v })}
+        line={F.liftMinsLine(d)}
       />
-      {F.lengthNote(d) ? <small className="fhint">{F.lengthNote(d)}</small> : null}
       <SplitLine d={d} set={set} />
       {/* Days and times (26 Dec): one time for the workouts; Just the days asks none. */}
       {timesMode() ? (
-        <div className="f" data-q="gym-time">
-          <TimeField label="Workout time" value={d.gymTime ?? ''} onChange={(v) => set({ ...d, gymTime: v })} />
-        </div>
+        <TimeQ
+          q="gym-time"
+          label="Start time"
+          value={d.gymTime ?? ''}
+          line={F.GYM_TIME_LINE}
+          onChange={(v) => set({ ...d, gymTime: v })}
+        />
       ) : null}
+      {F.cardioTimeOn(d, 'ex-lift-week') ? <CardioTime d={d} set={set} /> : null}
     </>
   );
 }
@@ -261,6 +311,7 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
           onPick={(v) => set({ ...d, cardioLong: v, longPicked: null })}
         />
       ) : null}
+      {F.cardioTimeOn(d, 'ex-cardio') ? <CardioTime d={d} set={set} /> : null}
     </>
   );
 }

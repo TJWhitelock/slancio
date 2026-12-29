@@ -39,10 +39,7 @@ async function toSets(page: Page, classes = false): Promise<void> {
       .getByRole('group', { name: 'Days you could train', exact: true })
       .getByRole('button', { name: d })
       .click();
-  await page
-    .getByRole('group', { name: 'Each workout lasts about', exact: true })
-    .getByRole('button', { name: '45 min' })
-    .click();
+  await page.getByRole('group', { name: 'How long', exact: true }).getByRole('button', { name: '45 min' }).click();
   await next(page).click();
   if (classes) {
     await expect(q(page)).toHaveText('Cardio');

@@ -205,6 +205,10 @@ export interface CardioPlan {
   longDay?: number;
   /** "A longer one on: None": no long session in a suggested week. */
   noLong?: true;
+  /** "Cardio start time" (Tom's review, 28 Dec; batch D): the time planned cardio starts ("HH:MM"), as the gym has one.
+   *  Every session the plan suggests (or a goal plan's runs) takes it; a set session keeps its own. Absent: the Planner
+   *  finds a time (after work, or mid-morning on a day without it). */
+  at?: string;
 }
 export interface HardSteps {
   noStart?: true;
@@ -570,10 +574,14 @@ function detail(
  * they break, for the coach's cards.
  */
 export function weekPlan(input: WeekInput): CardioWeek {
-  if (input.plan.goal) {
-    return goalWeek(input, input.plan.goal);
-  }
-  if (input.plan.own) return ownWeek(input);
+  const w = input.plan.goal ? goalWeek(input, input.plan.goal) : input.plan.own ? ownWeek(input) : suggestWeek(input),
+    at = input.plan.at;
+  // Cardio start time (batch D): the sessions the plan made take it; set sessions and walks keep their own.
+  if (at) w.sessions = w.sessions.map((s) => (s.fixed || s.at ? s : { ...s, at }));
+  return w;
+}
+/** A suggested week (weekPlan without a goal or your own week). */
+function suggestWeek(input: WeekInput): CardioWeek {
   const plan = input.plan,
     bw = blockWeek(plan.from, input.date, plan.cadence),
     monday = bw.monday,
@@ -1641,6 +1649,7 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
     ].sort();
     if (days.length && days.length < 7) out.days = days;
   }
+  if (typeof r.at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.at)) out.at = r.at;
   if (r.noLong === true) out.noLong = true;
   else if (typeof r.longDay === 'number' && Number.isInteger(r.longDay) && r.longDay >= 0 && r.longDay <= 6)
     out.longDay = r.longDay;

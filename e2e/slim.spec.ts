@@ -57,7 +57,7 @@ async function slimRun(page: Page, shot?: (name: string) => Promise<void>, cardi
   for (const d of ['Monday', 'Tuesday', 'Thursday', 'Friday', 'Saturday'])
     await days(page).getByRole('button', { name: d }).click();
   await page.getByRole('button', { name: 'More, weight training sessions a week' }).click();
-  await chip(page, 'Each workout lasts about', '45 min');
+  await chip(page, 'How long', '45 min');
   await shot?.('4-ex-lift-week');
   await next(page).click();
   await expect(q(page)).toHaveText('Cardio');
@@ -135,7 +135,7 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await page.getByRole('button', { name: 'More, weight training sessions a week' }).click();
   await next(page).click();
   await expect(page.getByRole('alert')).toHaveText('Choose how long each workout lasts');
-  await chip(page, 'Each workout lasts about', '60 min');
+  await chip(page, 'How long', '60 min');
   await next(page).click();
 
   // Cardio: what you like (no Walk); Run asks the running question, one tap; unpicked, it goes.
@@ -234,7 +234,7 @@ test('a new runner: A minute or two under Run gives the run/walk start; at home 
   await expect(page.getByText('New lifters start with up to 3 a week.')).toBeVisible();
   for (const d of ['Monday', 'Wednesday', 'Friday', 'Saturday'])
     await days(page).getByRole('button', { name: d }).click();
-  await chip(page, 'Each workout lasts about', '30 min');
+  await chip(page, 'How long', '30 min');
   await expect(page.locator('#app')).not.toContainText(/\bgym\b/i);
   await next(page).click();
   await page.getByRole('group', { name: 'Cardio you like', exact: true }).getByRole('button', { name: 'Run' }).click();

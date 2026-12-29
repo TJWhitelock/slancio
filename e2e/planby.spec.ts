@@ -38,10 +38,7 @@ async function toYourWeek(page: Page, planBy: 'Just the days' | 'Days and times'
       .getByRole('group', { name: 'Days you could train', exact: true })
       .getByRole('button', { name: d })
       .click();
-  await page
-    .getByRole('group', { name: 'Each workout lasts about', exact: true })
-    .getByRole('button', { name: '45 min' })
-    .click();
+  await page.getByRole('group', { name: 'How long', exact: true }).getByRole('button', { name: '45 min' }).click();
 }
 /** "What do you want to plan?": Weight training, then Next. */
 async function weightTraining(page: Page): Promise<void> {
@@ -90,7 +87,7 @@ test('Days and times: the gym, session and study times asked, shown on Your firs
   // The workout time: asked, one for every workout.
   await next(page).click();
   await expect(page.getByRole('alert')).toHaveText('Choose your workout time');
-  await pickTime(page, 'Workout time', '18:00');
+  await pickTime(page, 'Start time', '18:00');
   await next(page).click();
   // Set sessions: one with its time (optional).
   await expect(q(page)).toHaveText('Set sessions');
@@ -163,7 +160,7 @@ test('Just the days: no time asked on Your week, the session sheet or Study, and
   await toYourWeek(page, 'Just the days');
   // The split only: its days come with the cardio, on Your week (re-review, 27 Dec).
   await expect(splitLine(page)).toHaveText(/^Workouts: Full body, 3 days\s*Change$/);
-  await expect(page.getByRole('button', { name: /^Workout time/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Start time/ })).toHaveCount(0);
   await next(page).click();
   await expect(q(page)).toHaveText('Set sessions');
   await page
@@ -202,7 +199,7 @@ const MONDAY = new Date('2026-12-28T09:00:00');
 /** Days and times through to Your first week: the gym at 18:00 and study on weekdays at 19:30. */
 async function timedWeek(page: Page): Promise<void> {
   await toYourWeek(page, 'Days and times');
-  await pickTime(page, 'Workout time', '18:00');
+  await pickTime(page, 'Start time', '18:00');
   await next(page).click();
   await pastSets(page);
   await expect(page.locator('#fl-h')).toHaveText('Study');
@@ -400,11 +397,8 @@ for (const [w, u] of [
         .getByRole('group', { name: 'Days you could train', exact: true })
         .getByRole('button', { name: d })
         .click();
-    await page
-      .getByRole('group', { name: 'Each workout lasts about', exact: true })
-      .getByRole('button', { name: '45 min' })
-      .click();
-    await pickTime(page, 'Workout time', '18:00');
+    await page.getByRole('group', { name: 'How long', exact: true }).getByRole('button', { name: '45 min' }).click();
+    await pickTime(page, 'Start time', '18:00');
     await both('Your week');
     if (w === 320) {
       await page.evaluate(() => {
