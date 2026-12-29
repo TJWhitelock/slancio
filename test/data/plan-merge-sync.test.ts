@@ -605,3 +605,29 @@ describe('a reset that clashes replaces everything (review of K, should-fix 3; D
     ]);
   });
 });
+
+describe('clashes in a row start afresh (review of K, nit)', () => {
+  const clash = (t: number) => ok({ error: 'changed elsewhere', doc: { t, data: plan(`there ${t}`) } }, 409);
+  it('after a load that brings the phone up to date, the next clash is the first again', async () => {
+    const calls = fakeServer([
+      ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } }),
+      clash(901),
+      clash(902),
+      clash(903),
+      ok({ ...who, docs: { cfg: { t: 904, data: plan('there 904') } } }),
+      clash(905),
+      ok({ ok: true, t: 906 }),
+    ]);
+    const { sync, docs } = await load();
+    await sync.pull();
+    const puts = () => calls.filter((c) => c.method === 'PUT').length;
+    docs.cfg().settings.kcal = 1800;
+    docs.save('cfg');
+    await vi.advanceTimersByTimeAsync(1200 + 800 + 800);
+    expect(puts()).toBe(3);
+    await sync.pull(); // up to date: its save goes at once, and is refused once more
+    expect(puts()).toBe(4);
+    await vi.advanceTimersByTimeAsync(800);
+    expect(puts()).toBe(5);
+  });
+});

@@ -122,6 +122,7 @@ export function whenLoaded(then: () => void): void {
 function forgetPhoneCopy(): void {
   wipeLocal();
   resetJournal();
+  conflicts = 0;
   account = '';
   for (const forget of onAccountChange) forget();
 }
@@ -358,6 +359,8 @@ async function load(): Promise<void> {
     // Set-up's study on a workout in a plan that arrived: placed once now (saved, so sent with the rest).
     if (changed) settlePlan();
     if (said.length) toast(oneToast(said));
+    // Up to date with the account: clashes in a row start afresh.
+    conflicts = 0;
     sync = 'ok';
     booted = true;
     emit();
