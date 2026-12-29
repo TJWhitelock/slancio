@@ -1000,19 +1000,22 @@ export function NotificationsPage(): ReactNode {
           </button>
         </p>
       ) : null}
+      {sentItems === null && !waiting ? <p className="ntnote">Reminders sent couldn’t be loaded.</p> : null}
       {waiting ? (
         <p className="empty" aria-busy="true">
           Loading…
         </p>
       ) : !requests.length && !posts.length && !sent.length ? (
-        <section className="card ntempty">
-          <p className="m0">No notifications.</p>
-          {onHere() ? null : (
-            <button type="button" className="btn tonal self-center" onClick={() => go('more', 'notify')}>
-              Notification settings
-            </button>
-          )}
-        </section>
+        sentItems === null ? null : (
+          <section className="card ntempty">
+            <p className="m0">No notifications.</p>
+            {onHere() ? null : (
+              <button type="button" className="btn tonal self-center" onClick={() => go('more', 'notify')}>
+                Notification settings
+              </button>
+            )}
+          </section>
+        )
       ) : (
         <div className="ntlists" ref={list} tabIndex={-1}>
           {requests.length ? (
@@ -1067,13 +1070,14 @@ export function NotificationsPage(): ReactNode {
               </h2>
               {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
               <ul role="list" className="ntlist">
-                {posts.map((r) => {
+                {posts.map((r, i) => {
                   const fresh = r.at > seen,
                     who = r.k === 'kudos' ? r.who : [r.x],
                     pid = r.k === 'kudos' ? r.pid : r.x.pid;
                   return (
                     <li
-                      key={r.k === 'kudos' ? `k-${r.pid}` : `c-${r.x.handle}-${r.at}`}
+                      // A comment's time is to the minute, so the place in the list keeps two from one person apart.
+                      key={r.k === 'kudos' ? `k-${r.pid}` : `c-${r.x.handle}-${r.x.pid ?? ''}-${r.at}-${i}`}
                       className={fresh ? 'new' : undefined}
                     >
                       <button type="button" className="ntrow" onClick={() => (pid ? openPost(pid) : undefined)}>

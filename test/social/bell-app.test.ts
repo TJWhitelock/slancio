@@ -180,6 +180,18 @@ describe('the Notifications page', () => {
   });
 });
 
+// Review nit (28 Dec): reminders sent that couldn't be read never read as "No notifications.".
+describe('reminders sent that could not be read', () => {
+  it('says so, and never "No notifications."', () => {
+    _setSocialForTest({ ...ME, activity: { items: [], seen: 0 } });
+    _setSentForTest(null);
+    const t = text(renderToStaticMarkup(createElement(NotificationsPage)));
+    expect(t).toContain('Reminders sent couldn’t be loaded.');
+    expect(t).not.toContain('No notifications.');
+    _setSentForTest([]);
+  });
+});
+
 describe('the Friends switches as sent', () => {
   it('keep only r, k and c, once each, in that order', () => {
     expect(friendsOf('ckr')).toBe('rkc');
