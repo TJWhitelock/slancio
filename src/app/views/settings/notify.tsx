@@ -31,6 +31,7 @@ import {
   watchReminders,
 } from '../../lib/notify.ts';
 import { closeSheet, openSheet, say, toast } from '../../lib/ui.ts';
+import { loadSocial, social } from '../../lib/social.ts';
 import { addD, today } from '../../../shared/model/dates.ts';
 import { trackingOn } from '../../lib/dated.ts';
 import { endOfDayOnly, timesMode } from '../../lib/areas.ts';
@@ -222,6 +223,10 @@ export function Notify(): ReactNode {
       setSt(s);
     });
   };
+  // Whether there is a Friends profile (the Feed switches wait for one: Tom, 28 Dec).
+  useEffect(() => {
+    if (!social.loaded) void loadSocial();
+  }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: check only reads refs and setSt; it runs once, on opening
   useEffect(() => {
     let live = true;
@@ -547,22 +552,26 @@ export function Notify(): ReactNode {
                   <QuietNote before={earliest} some={quietOn(ready.evening) < nights.length} />
                 ) : null}
               </Group>
-              <Group id="ntf-feed" title="Feed">
-                {FRIENDS.map((f) => {
-                  const on = ready.friends.includes(f.k);
-                  return (
-                    <Row
-                      key={f.k}
-                      id={`ntf-f${f.k}`}
-                      label={f.t}
-                      words={arrives(f.n)}
-                      on={on}
-                      busy={busy}
-                      flip={() => void save(withFriend(ready, f.k, !on))}
-                    />
-                  );
-                })}
-              </Group>
+              {/* Only with a Friends profile (Tom, 28 Dec): nothing can come before one. A switch still on keeps the group,
+                  so it can be switched off. */}
+              {social.me || ready.friends ? (
+                <Group id="ntf-feed" title="Feed">
+                  {FRIENDS.map((f) => {
+                    const on = ready.friends.includes(f.k);
+                    return (
+                      <Row
+                        key={f.k}
+                        id={`ntf-f${f.k}`}
+                        label={f.t}
+                        words={arrives(f.n)}
+                        on={on}
+                        busy={busy}
+                        flip={() => void save(withFriend(ready, f.k, !on))}
+                      />
+                    );
+                  })}
+                </Group>
+              ) : null}
               {byTimes ? (
                 <Group id="ntf-exercise" title="Exercise">
                   <Row

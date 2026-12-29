@@ -15,6 +15,21 @@ async function open(browser: Browser, baseURL: string, user: string, o: { ua?: s
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
+/** Sets up a Friends profile (Feed's search button opens it the first time), so the Feed switches show (Tom, 28 Dec). */
+async function friendsProfile(page: Page, handle: string): Promise<void> {
+  await page.goto('/#feed');
+  await page
+    .locator('#app .topbar')
+    .getByRole('button', { name: /^(Friends|Search people)/ })
+    .click();
+  const sheet = page.locator('#sheet');
+  await expect(sheet.getByRole('heading', { name: 'Your profile' })).toBeVisible();
+  await sheet.getByRole('textbox', { name: 'Username' }).fill(handle);
+  const name = sheet.getByLabel('Name shown to friends');
+  if (await name.count()) await name.fill('Kim');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toHaveCount(0);
+}
 /** Opens Settings › Notifications and, unless `on` is false, turns the main switch on when it is off (17 Dec: the sections show only
  *  while it is on). */
 async function reminders(page: Page, o: { on?: boolean } = {}): Promise<void> {
@@ -391,6 +406,11 @@ test('Friends notifications (stage 4): three switches, off at first, on alone, k
   const page = await open(browser, baseURL, 'notifyfriends@example.com');
   await page.addInitScript(fakePush, 'granted');
   await page.reload();
+  // No Friends profile yet: no Feed switches (nothing could come).
+  await reminders(page);
+  await expect(page.getByRole('heading', { name: 'Feed' })).toHaveCount(0);
+  await expect(page.getByRole('switch', { name: 'Follow requests' })).toHaveCount(0);
+  await friendsProfile(page, 'nt_kim');
   await reminders(page);
   await expect(page.getByRole('heading', { name: 'Feed' })).toBeVisible();
   const req = page.getByRole('switch', { name: 'Follow requests' }),
@@ -523,8 +543,10 @@ test('the main switch: off hides the sections and is kept; on brings the choices
   expect((await main.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   await main.click();
   // The sections, named as the tabs, as Settings' lists; nothing written under the reminders.
-  for (const h of ['Today', 'Feed', 'Exercise', 'Nutrition'])
+  for (const h of ['Today', 'Exercise', 'Nutrition'])
     await expect(page.getByRole('heading', { level: 2, name: h, exact: true })).toBeVisible();
+  // Feed only once there is a Friends profile (Tom, 28 Dec).
+  await expect(page.getByRole('heading', { level: 2, name: 'Feed', exact: true })).toHaveCount(0);
   await switchOnAt(page, 'Today’s plan', '07:30');
   await expect(page.getByRole('status').filter({ hasText: 'Notifications saved.' })).toBeVisible();
   // Quiet hours say tonight's times and what doesn't come then (ranked list 4, 17 Dec); under each reminder only the

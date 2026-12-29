@@ -137,3 +137,40 @@ describe('each row’s second line: the words that arrive (Tom, 28 Dec)', () => 
     expect(arrives('nope')).toBe('');
   });
 });
+
+describe('the Feed switches wait for a Friends profile (Tom, 28 Dec)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', fakeStorage());
+    useDocs();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  const page = async (friends: string): Promise<string> => {
+    const { REMIND } = await import('../../src/app/lib/storage.ts');
+    localStorage.setItem(
+      REMIND,
+      JSON.stringify({ account: '', endpoint: 'https://push.example/e1', morning: '07:30', friends }),
+    );
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { Notify } = await import('../../src/app/views/settings/notify.tsx');
+    return renderToStaticMarkup(createElement(Notify));
+  };
+  it('hidden with no profile; shown with one, or while a switch is still on', async () => {
+    const { _setSocialForTest } = await import('../../src/app/lib/social.ts');
+    const base = {
+      loaded: true,
+      requests: [],
+      following: [],
+      followers: [],
+      blocked: [],
+      counts: { requests: 0, following: 0, followers: 0 },
+    };
+    _setSocialForTest({ ...base, me: null });
+    expect(await page('')).not.toContain('ntf-feed');
+    expect(await page('k')).toContain('id="ntf-feed"');
+    _setSocialForTest({ ...base, me: { handle: 'alex_k', name: 'Alex' } });
+    expect(await page('')).toContain('id="ntf-feed"');
+  });
+});
