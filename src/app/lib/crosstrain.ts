@@ -4,7 +4,8 @@
 // done and in that activity's minutes, and never in the goal activity's longest in the last 30 days, which the long
 // run steps from). After two weeks running with swaps and fewer than two goal sessions done, one note on the plan's
 // card. Never a reason or a health claim, never a swap made for the person, nothing on Today.
-import { type CardioLog, type Planned, swappable, totalsBy } from '../../shared/model/cardio.ts';
+import { type CardioLog, type CardioPlan, type Planned, swappable, totalsBy } from '../../shared/model/cardio.ts';
+import { afterForCardio } from '../../shared/content/stretch.ts';
 import { addD, wkStart } from '../../shared/model/dates.ts';
 import { type Goal, goalAct } from '../../shared/model/goalplan.ts';
 import { totalsLines } from './cardiowords.ts';
@@ -38,6 +39,18 @@ export function doneAs(s: Pick<Planned, 'date' | 'id' | 'act'>): CardioLog['act'
   const l = logOf(s);
   return l && l.act !== s.act ? l.act : null;
 }
+/**
+ * The minutes "Do it as…" opens with (open point 1): the session's own; a swim or row plan's sessions are by the metre,
+ * and the plan has no minutes for a distance of its own, so its easy-session minutes (`easyMins`, 30 by default), which
+ * the person can change before saving.
+ */
+export const swapMins = (
+  s: { mins?: number; km?: number },
+  p: Pick<CardioPlan, 'easyMins'> | null | undefined,
+): number => s.mins ?? p?.easyMins ?? 30;
+/** The stretch "Last step" for a session, as soon as "Do it as…" has an activity picked (open point 2). */
+export const lastStepFor = (s: { act: string; cls?: string }, as: SwapAct | null): ReturnType<typeof afterForCardio> =>
+  afterForCardio({ act: as ?? s.act, ...(s.cls ? { cls: s.cls } : {}) });
 /** Whether a planned session of the goal plan on day `d` offers "Do it as…" (rule 3). */
 export function canSwap(d: string, s: Pick<Planned, 'id' | 'act' | 'type' | 'rw' | 'hard'>): boolean {
   return swappable(exercisePlanOn(d)?.cardio?.goal, s);

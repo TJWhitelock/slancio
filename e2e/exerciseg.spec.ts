@@ -9,7 +9,7 @@ import { addD, dow, iso, wkStart } from '../src/shared/model/dates.ts';
 import type { Goal } from '../src/shared/model/goalplan.ts';
 import { chooseSplit, saveCardio } from '../src/shared/model/exerciseplan.ts';
 import { fixturePlan, seed, who } from './fixture.ts';
-import { aboutYou, DEFAULTS, setupFlow, toPage, toTab } from './shell.ts';
+import { aboutYou, DEFAULTS, openSettings, setupFlow, toPage, toTab } from './shell.ts';
 
 const SHOTS = process.env.EG_SHOTS ?? 'test-results/exerciseg';
 async function phone(browser: Browser, baseURL: string, user: string, width = 390): Promise<Page> {
@@ -194,6 +194,15 @@ test('Cardio with Cycle, Swim and Row: a count for each with its usual length, t
   await expect(sheet2).toHaveCount(0);
   await expect(page.locator('#app .cwk .what').filter({ hasText: /swim/i })).toHaveCount(2);
   await expect(page.locator('#app .cwk .what').filter({ hasText: /ride/i })).toHaveCount(1);
+  // Settings › Exercise: each activity's own length (open point 4).
+  await openSettings(page);
+  await page
+    .locator('#app')
+    .getByRole('button', { name: /^Exercise/ })
+    .click();
+  await expect(page.locator('#app').getByRole('button', { name: /^Cardio Cycle, / })).toContainText(
+    'Cycle 45 min, Swim 30 min, Row 30 min',
+  );
   await page.context().close();
 });
 
@@ -269,19 +278,19 @@ test('Physio from the library counts towards weekly sets: the app takes its own 
 
 /** A half marathon plan that started two weeks ago, its runs on today's weekday and two days after (the long one last,
  *  no hard session: newer), and in each of the two weeks before, the easy run done as a ride and the long run run. */
-function swapPlan(): string {
+function swapPlan(dist: Goal['dist'] = 'half'): string {
   const t = iso(new Date()),
     mon = wkStart(t),
     start = addD(mon, -14),
     d0 = dow(t),
     g: Goal = {
-      dist: 'half',
+      dist,
       date: addD(mon, 7 * 12 + 6),
       days: [d0, (d0 + 2) % 7, (d0 + 4) % 7].sort((a, b) => a - b),
       longDay: (d0 + 4) % 7,
-      from: 60,
+      from: dist === 'half' ? 60 : 400,
       start,
-      newer: true,
+      ...(dist === 'half' ? { newer: true as const } : {}),
     },
     plan = { ...defaultCardio(start), own: true as const, goal: g },
     text = JSON.parse(
@@ -289,6 +298,8 @@ function swapPlan(): string {
         const r = saveCardio(c, plan, start);
         if (!r.ok) throw new Error(r.problem);
         Object.assign(c, r.cfg);
+        // The stretch step after sessions, 5 minutes (open point 2: it follows the activity picked).
+        c.settings.stretchEnd = 5;
       }),
     ) as { docs: Record<string, { t: number; data: Record<string, unknown> }> };
   for (const back of [14, 7]) {
@@ -331,7 +342,10 @@ test('An easy goal-plan run done as a ride: logged as a ride, said on its row an
   await expect(as.getByRole('button')).toHaveText(['Ride', 'Swim', 'Row']);
   for (const b of await as.getByRole('button').all()) await expect(b).toHaveAttribute('aria-pressed', 'false');
   await expect(sheet.getByRole('button', { name: 'Done as planned' })).toBeVisible();
+  // The last step is the run's until a swap is picked, then the ride's at once (open point 2).
+  await expect(sheet.getByRole('button', { name: /^Stretch, 5 minutes/ })).toContainText('After a run');
   await as.getByRole('button', { name: 'Ride' }).click();
+  await expect(sheet.getByRole('button', { name: /^Stretch, 5 minutes/ })).toContainText('After a ride or row');
   // The session's own minutes, which can be changed; then it is saved as a ride.
   const mins = sheet.getByLabel('Minutes');
   await expect(mins).not.toHaveValue('');
@@ -346,7 +360,10 @@ test('An easy goal-plan run done as a ride: logged as a ride, said on its row an
   // Tapped again, the pick goes, and the usual buttons are back (nothing assumed).
   await as.getByRole('button', { name: 'Ride' }).click();
   await expect(sheet.getByRole('button', { name: 'Done as planned' })).toBeVisible();
+  // The last step is the run's until a swap is picked, then the ride's at once (open point 2).
+  await expect(sheet.getByRole('button', { name: /^Stretch, 5 minutes/ })).toContainText('After a run');
   await as.getByRole('button', { name: 'Ride' }).click();
+  await expect(sheet.getByRole('button', { name: /^Stretch, 5 minutes/ })).toContainText('After a ride or row');
   await mins.fill('35');
   await sheet.getByRole('button', { name: 'Save as a ride' }).click();
   await expect(sheet).toHaveCount(0);
@@ -429,5 +446,64 @@ test('The goal sheet: a fourth easy session on a three-run marathon plan, equal 
     .first()
     .click();
   await expect(four).toHaveCount(0);
+  await ctx.close();
+});
+
+test('A swim plan’s easy session done as a ride opens with the plan’s easy-session minutes, not an empty box', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    colorScheme: 'dark',
+    reducedMotion: 'reduce',
+  });
+  await ctx.addCookies([{ name: 'testuser', value: who('egswimswap@example.com'), url: baseURL }]);
+  const page = await ctx.newPage();
+  await seed(page, swapPlan('swim1500'));
+  await page.goto('/');
+  await toTab(page, 'Exercise');
+  // Named by the metre, as the plan sets it.
+  await page.getByRole('button', { name: /^Time and distance: \d+ m easy swim$/ }).click();
+  const sheet = page.locator('#sheet'),
+    as = sheet.getByRole('group', { name: 'Do it as… (optional)' });
+  await expect(as.getByRole('button')).toHaveText(['Ride', 'Row']);
+  await as.getByRole('button', { name: 'Ride' }).click();
+  // By the metre in the plan: the plan's easy-session minutes (30), which can be changed.
+  await expect(sheet.getByLabel('Minutes')).toHaveValue('30');
+  await ctx.close();
+});
+
+test('The goal sheet: no day left for a fourth session says so, and offers none', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  await ctx.addCookies([{ name: 'testuser', value: who('egnofourth@example.com'), url: baseURL }]);
+  const page = await ctx.newPage();
+  const t = iso(new Date()),
+    mon = wkStart(t),
+    g: Goal = { dist: 'marathon', date: addD(mon, 7 * 20 + 6), days: [2, 4, 6], longDay: 6, from: 100, start: mon };
+  await seed(
+    page,
+    fixturePlan(undefined, (c) => {
+      const r = saveCardio(c, { ...defaultCardio(mon), own: true, goal: g }, t);
+      if (!r.ok) throw new Error(r.problem);
+      Object.assign(c, r.cfg);
+      // The days you could train are the run days only.
+      c.settings.trainDays = [2, 4, 6];
+    }),
+  );
+  await page.goto('/');
+  await toTab(page, 'Exercise');
+  await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
+  await page.getByRole('button', { name: 'Change the plan' }).click();
+  const row = page.locator('#sheet [data-q="goal-fourth"]');
+  await row.scrollIntoViewIfNeeded();
+  await expect(row).toHaveText(
+    'A fourth easy session would fit this plan, but every day you could train has a run or weights.',
+  );
+  await expect(row.getByRole('button')).toHaveCount(0);
   await ctx.close();
 });

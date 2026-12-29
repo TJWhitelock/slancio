@@ -13,6 +13,7 @@ import {
   FROM_RANGE,
   fromOnPick,
   type Fourth,
+  fourthDays,
   fourthFits,
   fourthMins,
   goalAct,
@@ -64,6 +65,12 @@ function weeks0(g: Goal | null): string | null {
 
 /** The days you could train (set-up's "Days you could train") without the gym days: where a goal plan's sessions go
  *  to start with. [] when they weren't given. */
+/** Some day is left for the fourth session with these run days (open point 3): never saved without one. */
+function fourthFreeOk(days: readonly number[]): boolean {
+  const c = cfg(),
+    gym = c.settings.lifts > 0 ? (exerciseOf(c).plan?.split?.weekdays ?? []) : [];
+  return fourthDays({ days: [...days] }, c.settings.trainDays, gym).length > 0;
+}
 function freeTrainDays(): number[] {
   const gym = exerciseOf(cfg()).plan?.split?.weekdays ?? [];
   return (cfg().settings.trainDays ?? []).filter((d) => !gym.includes(d));
@@ -148,7 +155,7 @@ export function GoalSheet(): ReactNode {
           // fits), its gym days, leg exercises for after the race, and lighter weeks in the same activity.
           ...goalCarry(cur, dist),
           // Kept only where it is asked (cleanGoal).
-          ...(fourth ? { fourth } : {}),
+          ...(fourth && fourthFreeOk(days) ? { fourth } : {}),
         }
       : null,
     built = goal ? buildGoal(goal) : null,
@@ -228,6 +235,14 @@ export function GoalSheet(): ReactNode {
     switches = gymOpts.some((o) => o.split !== curSplit?.id),
     // D1: the plan's easier weeks, to line the gym's up with (asked only with a split, and easier weeks to line up).
     lined = chosen && curSplit ? easierWeekNos(chosen) : [];
+  // Open point 3: the days the fourth session could take (the days you could train less weights and the runs).
+  const fourthFree = chosen
+    ? fourthDays(
+        chosen,
+        cfg().settings.trainDays,
+        gymOpts.find((o) => o.n === gymN)?.days ?? (cfg().settings.lifts > 0 ? (curSplit?.weekdays ?? []) : []),
+      )
+    : [];
   const weeks = (() => {
     const g = final() ?? goal;
     return g ? buildGoal(g).weeks : [];
@@ -357,7 +372,14 @@ export function GoalSheet(): ReactNode {
           ) : null}
         </section>
       ) : null}
-      {chosen && fourthFits(chosen) ? (
+      {chosen && fourthFits(chosen) && !fourthFree.length ? (
+        // Open point 3: no day for it, said instead of offering it.
+        <div className="f fourth" data-q="goal-fourth">
+          <small className="fhint">
+            A fourth easy session would fit this plan, but every day you could train has a run or weights.
+          </small>
+        </div>
+      ) : chosen && fourthFits(chosen) ? (
         // Batch G (running row 20; the cross-training research, change 5): equal choices, none picked.
         <div className="f fourth" data-q="goal-fourth">
           <span className="flab" id="goal-fourth">

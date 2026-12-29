@@ -68,11 +68,10 @@ import {
   whereIn,
 } from '../../../shared/model/runwalk.ts';
 import { ratioOf, swapActs, walksOn } from '../../../shared/model/goalplan.ts';
-import { canSwap, SWAP_NAME, SWAP_ONE } from '../../lib/crosstrain.ts';
+import { canSwap, lastStepFor, SWAP_NAME, SWAP_ONE, swapMins } from '../../lib/crosstrain.ts';
 import { DurationField, TimeField } from '../pickers.tsx';
 import { Gone } from './parts.tsx';
 import { SheetPage } from './frame.tsx';
-import { afterForCardio } from '../../../shared/content/stretch.ts';
 import { stretchSize } from '../../lib/stretch.ts';
 import { StretchStep } from './stretch.tsx';
 
@@ -139,7 +138,8 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     // Batch G (the cross-training research, change 2): "Do it as…" on an easy goal-plan session, nothing picked; the
     // minutes are the session's own, and can be changed.
     [as, setAs] = useState<'cycle' | 'swim' | 'row' | null>(null),
-    [asMins, setAsMins] = useState(planned?.mins != null ? String(planned.mins) : '');
+    // A swim or row plan's sessions are by the metre: the plan's easy-session minutes then (swapMins).
+    [asMins, setAsMins] = useState(planned ? String(swapMins(planned, exercisePlanOn(d)?.cardio)) : '');
   if (!planned && !l && !extra) return <Gone />;
   // A session ticked as done in another activity (a swap) is that activity's: its log says which.
   const s = {
@@ -156,7 +156,8 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
         : sessionName({ act: s.act, type: s.type ?? 'easy' }),
     later = d > today(),
     locked = later || isFrozen(d),
-    stepAfter = afterForCardio({ act: s.act, cls: planned?.cls }),
+    // The last step follows the activity picked under "Do it as…", before it is saved (open point 2).
+    stepAfter = lastStepFor({ act: s.act, ...(planned?.cls ? { cls: planned.cls } : {}) }, as),
     // Review of 6b: a ride says rides, a swim swims (a ride or swim plan's sessions); a class, or something not yet
     // said, sessions; a run as before.
     many = s.act === 'class' || (extra && !xact) ? 'sessions' : ACT_WORDS[s.act].many,

@@ -28,6 +28,22 @@ import { numWord } from '../../shared/model/trainer.ts';
 import type { CardioLog } from '../../shared/model/types.ts';
 import { fmtDist } from './units.ts';
 
+/**
+ * The cardio's length on Settings' row (open point 4): one length when every activity has it ("30 min"); each
+ * activity's own when they differ ("Run 30 min, Cycle 45 min"), a swim or row by the metre when set by distance.
+ */
+export function cardioLengths(p: Pick<CardioPlan, 'acts' | 'easyMins' | 'usual'>): string {
+  const NAMES: Record<string, string> = { run: 'Run', cycle: 'Cycle', swim: 'Swim', row: 'Row' },
+    sports = (['run', 'cycle', 'swim', 'row'] as const).filter((a) => p.acts.includes(a)),
+    each = sports.map((a) => {
+      const u = p.usual?.[a];
+      if (u?.km != null) return a === 'swim' || a === 'row' ? `${Math.round(u.km * 1000)} m` : fmtDist(u.km);
+      return `${u?.mins ?? p.easyMins} min`;
+    });
+  if (new Set(each).size <= 1) return each[0] ?? `${p.easyMins} min`;
+  return sports.map((a, i) => `${NAMES[a]} ${each[i]}`).join(', ');
+}
+
 /** Review of cardio extras: a logged distance as the session's own unit: a row in metres (as the row goal), everything
  *  else as before (km or miles). The stored km is unchanged. */
 export const logDist = (l: Pick<CardioLog, 'act' | 'km'>): string =>

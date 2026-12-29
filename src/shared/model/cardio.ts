@@ -430,6 +430,9 @@ export interface WeekInput {
   locked?: readonly CardioSession[];
   /** Weekdays nothing new can go on (the days of the week before the plan changed). */
   closed?: readonly number[];
+  /** Batch G (open point 3): the days you could train without weights, which a goal plan's fourth session may take
+   *  (all seven when left out). */
+  free?: readonly number[];
 }
 export interface Planned extends CardioSession {
   date: string;
@@ -1167,25 +1170,9 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
     .filter((x) => !beforeRuns(plan, x));
   // Batch G (running row 20): the fourth easy session picked, in the weeks the long run passes two hours; placed as an
   // any-day session of your own week is, round the runs.
-  const four = fourthOn(g, input.date),
-    fourth: CardioSession[] = four
-      ? [
-          {
-            id: FOURTH_ID,
-            day: WEEK_ORDER.find((d) => !runs.some((r) => r.day === d)) ?? 3,
-            act: four.act,
-            type: 'easy',
-            any: true,
-            // The goal plan's weeks set its length (its easy runs'), not your own week's easier weeks.
-            keep: true,
-            // By minutes, a swim or row too (the research's rule 4: a swim may be set in minutes).
-            mins: four.mins,
-          },
-        ]
-      : [];
   // Your other sessions, placed round the runs as your own week does (6b: round a ride or swim plan's sessions).
-  const others = [...plan.fixed.filter((s) => s.act !== act), ...fourth],
-    rest =
+  const others = plan.fixed.filter((s) => s.act !== act),
+    placed =
       others.length || plan.extra?.length
         ? ownWeek({
             ...input,
@@ -1193,6 +1180,33 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
             locked: [...(input.locked ?? []), ...runs],
           }).sessions
         : [];
+  // Batch G (running row 20; open point 3): the fourth easy session picked, in the weeks the long run passes two hours,
+  // on the first day in the easy order that you could train without weights (`free`), with no run or other session
+  // of yours, and not closed; none that week when no day is left. Once in the week before a change, never again.
+  const four = fourthOn(g, input.date),
+    taken = new Set([...(input.locked ?? []), ...runs, ...placed].filter((x) => x.act !== 'walk').map((x) => x.day)),
+    free = new Set(input.free ?? [0, 1, 2, 3, 4, 5, 6]),
+    day =
+      four && !(input.locked ?? []).some((x) => x.id === FOURTH_ID)
+        ? PREFER.easy.find((d) => free.has(d) && !taken.has(d) && !closed.has(d))
+        : undefined,
+    fourth =
+      four && day != null
+        ? ownWeek({
+            ...input,
+            plan: {
+              ...plan,
+              goal: undefined,
+              own: true,
+              extra: [],
+              // The goal plan's weeks set its length (its easy runs'), not your own week's easier weeks; by minutes,
+              // a swim or row too (the research's rule 4: a swim may be set in minutes).
+              fixed: [{ id: FOURTH_ID, day, act: four.act, type: 'easy', keep: true, mins: four.mins }],
+            },
+            locked: [...(input.locked ?? []), ...runs, ...placed],
+          }).sessions
+        : [],
+    rest = [...placed, ...fourth];
   const sessions = [...runs, ...rest].sort((a, b) => WEEK_ORDER.indexOf(a.day) - WEEK_ORDER.indexOf(b.day));
   return {
     monday,

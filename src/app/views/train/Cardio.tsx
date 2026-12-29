@@ -108,7 +108,9 @@ function sessionsWord(p: CardioPlan, n: number): string {
 /** A session's name with its distance when it has one: "10 km long run", "Intervals", "Spin class". */
 export function sessionTitle(s: Pick<CardioSession, 'act' | 'type' | 'cls' | 'km'>): string {
   const n = sessionName(s);
-  return s.km && s.act !== 'class' ? `${fmtDist(s.km)} ${lower(n)}` : n;
+  if (!s.km || s.act === 'class') return n;
+  // A swim or row by the metre, as its plan sets it ("300 m easy swim"), never "0.3 km".
+  return `${s.act === 'swim' || s.act === 'row' ? `${Math.round(s.km * 1000)} m` : fmtDist(s.km)} ${lower(n)}`;
 }
 /** A planned session's name: the race is "Race day"; a goal plan's runs ("g" ids) and suggested sessions by their
  *  kind ("Long run"); your own week's by what they are ("Run 10 km"). */
