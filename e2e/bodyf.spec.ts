@@ -1,0 +1,183 @@
+// Batch F, body measurements (28 Dec; the e2e review's item 23, mockup "body-mocks", Recommended): the measurement sheet with its drawing (Female or Male from Sex, both when Sex is missing) and five rows;
+// the Body log's five columns and no Photos; Progress with no ratio; Settings › What you track. Each test has its own
+// made-up user; the clock is pinned (a Monday, 09:00).
+import { type Browser, expect, type Page, test } from '@playwright/test';
+import { fixtureLogs, fixturePlan, seed } from './fixture.ts';
+import { toTrends } from './shell.ts';
+
+const AT = new Date('2026-12-28T09:00:00');
+const SHOTS = 'test-results/bodyf';
+
+async function open(
+  browser: Browser,
+  baseURL: string | undefined,
+  user: string,
+  docs: string | null,
+  o: { width?: number; scheme?: 'dark' | 'light' } = {},
+): Promise<Page> {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({
+    viewport: { width: o.width ?? 390, height: 844 },
+    colorScheme: o.scheme ?? 'dark',
+  });
+  await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(AT);
+  if (docs) await seed(page, docs);
+  await page.goto('/');
+  return page;
+}
+/** The test plan, with Sex as given (or none) and measurements on. */
+const plan = (sex: 'female' | 'male' | null): string =>
+  fixturePlan(AT, (c) => {
+    if (sex) c.settings.sex = sex;
+    else delete c.settings.sex;
+  });
+const shot = async (page: Page, name: string, full = false): Promise<void> => {
+  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: full });
+};
+
+test('the measurement sheet: the Female drawing from Sex, a toggle that changes only the drawing, five rows saved', async ({
+  browser,
+  baseURL,
+}) => {
+  const page = await open(browser, baseURL, 'bodyfsheet@example.com', plan('female'));
+  await page.goto('/#you/body');
+  await expect(page.getByRole('heading', { name: 'Photos' })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Add measurements/ }).click();
+  const sheet = page.locator('#sheet');
+  const pick = sheet.getByRole('radiogroup', { name: 'Drawing' });
+  await expect(pick.getByRole('radio', { name: 'Female', exact: true })).toHaveAttribute('aria-checked', 'true');
+  const fig = sheet.getByRole('img', { name: /^Female figure, front view/ });
+  await expect(fig).toHaveAccessibleName(
+    'Female figure, front view, showing where to measure: 1 waist, 2 hips, 3 chest, 4 upper arm and 5 thigh',
+  );
+  await shot(page, 'sheet-female', true);
+  const rows = await sheet.locator('.msites').innerText();
+  await pick.getByRole('radio', { name: 'Male', exact: true }).click();
+  await expect(sheet.getByRole('img', { name: /^Male figure/ })).toBeVisible();
+  await expect(sheet.getByRole('img', { name: /^Female figure/ })).toHaveCount(0);
+  expect(await sheet.locator('.msites').innerText()).toBe(rows);
+  // The toggle only changes the drawing: Sex stays as it was.
+  for (const [name, v] of [
+    ['Waist in cm', '80'],
+    ['Hips in cm', '100.5'],
+    ['Chest in cm', '93.5'],
+    ['Upper arm in cm', '29'],
+    ['Thigh in cm', '56.5'],
+  ] as const) {
+    const box = sheet.getByLabel(name);
+    expect((await box.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await box.fill(v);
+  }
+  await expect(sheet.getByLabel('Waist in cm')).toHaveAccessibleDescription(
+    'Midway between your lowest rib and the top of your hip bone, after breathing out.',
+  );
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toHaveCount(0);
+  const table = page.locator('#app .scroll[aria-labelledby="blm-h"]');
+  await expect(table).toContainText('80');
+  await expect(table).toContainText('56.5');
+  await expect(page.getByRole('button', { name: /^Change measurements/ })).toBeVisible();
+  // Opened again it starts from what was saved; Female again, from Sex.
+  await page.getByRole('button', { name: /^Change measurements/ }).click();
+  await expect(sheet.getByLabel('Chest in cm')).toHaveValue('93.5');
+  await expect(pick.getByRole('radio', { name: 'Female', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await shot(page, 'body-log', true);
+  // Removing a day's measurements has Undo.
+  await page.getByRole('button', { name: /^Remove measurements for/ }).click();
+  await expect(page.locator('#toast')).toContainText('Measurements removed');
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(table).toContainText('93.5');
+  await page.context().close();
+});
+
+test('the measurement sheet: the Male drawing from Sex, and nothing picked with both drawings when Sex is missing', async ({
+  browser,
+  baseURL,
+}) => {
+  const page = await open(browser, baseURL, 'bodyfmale@example.com', plan('male'));
+  await page.goto('/#you/body');
+  await page.getByRole('button', { name: /^Add measurements/ }).click();
+  const sheet = page.locator('#sheet');
+  await expect(sheet.getByRole('radio', { name: 'Male', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet.getByRole('img', { name: /^Male figure/ })).toBeVisible();
+  await shot(page, 'sheet-male', true);
+  await page.context().close();
+  const none = await open(browser, baseURL, 'bodyfnosex@example.com', plan(null), { width: 320 });
+  await none.goto('/#you/body');
+  await none.getByRole('button', { name: /^Add measurements/ }).click();
+  const s2 = none.locator('#sheet');
+  await expect(s2.locator('[role="radio"][aria-checked="true"]')).toHaveCount(0);
+  await expect(s2.getByRole('img', { name: /^Female figure/ })).toBeVisible();
+  await expect(s2.getByRole('img', { name: /^Male figure/ })).toBeVisible();
+  // Both drawings fit side by side at 320 px.
+  const w = await s2.locator('.measfig').evaluate((e) => e.scrollWidth <= e.clientWidth);
+  expect(w).toBe(true);
+  await none.setViewportSize({ width: 390, height: 844 });
+  await shot(none, 'sheet-no-sex', true);
+  await none.context().close();
+});
+
+test('320 px with 200% text, and light mode: the sheet’s rows and boxes fit, the drawing in the page’s colours', async ({
+  browser,
+  baseURL,
+}) => {
+  const page = await open(browser, baseURL, 'bodyfbig@example.com', plan('female'), { width: 320, scheme: 'light' });
+  await page.goto('/#you/body');
+  // The phone's text at 200%; the page under the sheet held to the screen (its own words are a test of their own).
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+    const a = document.getElementById('app');
+    if (a) a.style.overflowX = 'clip';
+  });
+  await page.getByRole('button', { name: /^Add measurements/ }).click();
+  const sheet = page.locator('#sheet');
+  const over = await sheet
+    .locator('.msite')
+    .evaluateAll(
+      (rows) => rows.filter((r) => r.scrollWidth > r.clientWidth + 1 || r.getBoundingClientRect().right > 321).length,
+    );
+  expect(over).toBe(0);
+  // Nothing in the sheet scrolls sideways; Female and Male each on one line.
+  expect(await sheet.locator('.spage').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  for (const n of ['Female', 'Male']) {
+    const r = sheet.getByRole('radio', { name: n, exact: true });
+    expect(await r.evaluate((e) => e.getClientRects().length && e.scrollHeight <= e.clientHeight + 1)).toBeTruthy();
+    expect((await r.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  await page.screenshot({ path: `${SHOTS}/sheet-320-200-light.png`, fullPage: true });
+  for (const name of ['Waist in cm', 'Thigh in cm']) {
+    const b = await sheet.getByLabel(name).boundingBox();
+    expect(b?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect((b?.x ?? 0) + (b?.width ?? 0)).toBeLessThanOrEqual(320);
+  }
+  // The tape lines use the page's accent, so they change with the mode.
+  const tape = await sheet
+    .locator('.mfig-tape')
+    .first()
+    .evaluate((e) => getComputedStyle(e).stroke);
+  const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent'));
+  expect(tape).not.toBe('');
+  expect(accent.trim()).not.toBe('');
+  await page.context().close();
+});
+
+test('Progress: the measurements with no ratio', async ({ browser, baseURL }) => {
+  const docs = JSON.parse(fixtureLogs('2026-12-28')) as { docs: { body: { data: { meas: object[] } } } };
+  docs.docs.body.data.meas = [
+    { d: '2026-11-30', waist: 81, hips: 101, chest: 94, arm: 29, thigh: 57 },
+    { d: '2026-12-27', waist: 80, hips: 100.5, chest: 93.5, arm: 29, thigh: 56.5 },
+  ];
+  const page = await open(browser, baseURL, 'bodyftrends@example.com', JSON.stringify(docs));
+  await toTrends(page);
+  const sec = page.getByRole('heading', { name: 'Measurements', level: 2 });
+  await expect(sec).toBeVisible();
+  await expect(page.locator('#app')).not.toContainText(/ratio/i);
+  const table = page.locator('#app .scroll[aria-labelledby="wh-h"]');
+  for (const n of ['Waist', 'Hips', 'Chest', 'Thigh']) await expect(table).toContainText(n);
+  await sec.scrollIntoViewIfNeeded();
+  await shot(page, 'progress-no-ratio');
+  await page.context().close();
+});

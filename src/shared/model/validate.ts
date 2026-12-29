@@ -53,6 +53,8 @@ import {
   type Kind,
   type MealLog,
   type MealOpt,
+  type Meas,
+  MEAS_KEYS,
   type Month,
   type MonthName,
   type Off,
@@ -675,7 +677,9 @@ export function cleanBody(raw: unknown): Body {
     meas: asList(b.meas, 600)
       .map((y) => {
         const x = asObject(y);
-        return { d: cleanDate(x.d) ?? '', waist: n(x.waist, 500), hips: n(x.hips, 500) };
+        const m = { d: cleanDate(x.d) ?? '' } as Meas;
+        for (const k of MEAS_KEYS) m[k] = n(x[k], 500);
+        return m;
       })
       .filter((x) => x.d),
     bloods: asList(b.bloods, 300)

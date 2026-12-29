@@ -224,8 +224,9 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   await a.click('#sheet button:has-text("Measurements")');
   await a.fill('input[aria-label^="Weight on"]', '58.4');
   await a.press('input[aria-label^="Weight on"]', 'Enter');
-  await a.fill('label:has-text("Waist (cm)") input', '70');
-  await a.click('button:has-text("Save for") >> nth=0');
+  await a.click('button:has-text("Add measurements")');
+  await a.fill('#sheet input[aria-label="Waist in cm"]', '70');
+  await a.click('#sheet button:has-text("Save")');
   await a.click('button[aria-label="Back to Trends"]');
   await a.waitForTimeout(300);
   check('weight shows on the chart', (await a.locator('.chart svg[aria-label="Weight trend"]').count()) === 1);

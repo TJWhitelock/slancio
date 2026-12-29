@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { numbersHidden } from '../lib/hidenumbers.ts';
 import type { Pt } from '../lib/stats.ts';
-import { cmFrom, fmtLen, fmtWeight, kgText, lenAxis, unitsNow, weightAxis } from '../lib/units.ts';
+import { fmtLen, fmtWeight, kgText, lenAxis, unitsNow, weightAxis } from '../lib/units.ts';
 import { addD, diffD, DN, fmtD, fmtS, num, pd, stlb, today } from '../../shared/model/dates.ts';
 import { fig } from '../lib/studyview.ts';
 import { MAC, type MacKey } from '../../shared/model/defaults.ts';
@@ -33,6 +33,8 @@ import { Plus } from '../components/icons.tsx';
 import { InfoButton } from '../components/sheets/about.tsx';
 import { cycleNow, lastCycleWeight, periodOn } from '../lib/period.ts';
 import { toast } from '../lib/ui.ts';
+import { MEAS_PLACES } from '../lib/measures.ts';
+import { MEAS_KEYS, type MeasKey } from '../../shared/model/types.ts';
 
 // Phase L1: Progress is no longer a tab. Its parts moved: the week view to You's Week review (Week.tsx), the lifts to
 // Exercise (LiftsSection), the food by week to Diet (MacroSection), and the rest to Trends (#you/trends), opened from
@@ -52,6 +54,14 @@ function LogBody(): ReactNode {
     </button>
   );
 }
+/** Each measurement's line on Progress, in the areas' colours. */
+const MEAS_COLOUR: Record<MeasKey, string> = {
+  waist: 'var(--plan)',
+  hips: 'var(--move)',
+  chest: 'var(--eat)',
+  arm: 'var(--study)',
+  thigh: 'var(--train)',
+};
 const RANGES: { v: Range; l: string }[] = [
   { v: '1m', l: 'Month' },
   { v: '3m', l: '3 months' },
@@ -160,7 +170,7 @@ function aboutTrends(tr: Shown): string[] {
       ? `Weight trend: dots are weigh-ins; the line is the seven-day average${weeklyTrend(today()) ? ', or with weigh-ins about once a week the average of your last 4' : ''}, which is what counts.`
       : '',
     tr.body
-      ? `Waist and hips: the change since your first measurement, in ${unitsNow().m === 'in' ? 'inches' : 'cm'}.`
+      ? `Measurements: each one's change since you first took it, in ${unitsNow().m === 'in' ? 'inches' : 'cm'}.`
       : '',
     tr.habits ? 'Activity minutes (brisk walking and cardio): the dashed line is your weekly target.' : '',
   ].filter(Boolean);
@@ -200,14 +210,20 @@ function Stats(): ReactNode {
     goodN = scores.filter((x) => x.good && addD(x.w, 6) < t).length,
     pastN = scores.filter((x) => addD(x.w, 6) < t).length,
     summ = summary(from, t, r7);
-  const { all } = measureSeries();
-  const f0 = all[0],
-    f1 = all[all.length - 1];
+  // Each measurement's first and latest, from all of them (any one can be left out on a day).
+  const { all } = measureSeries(),
+    firstLast = MEAS_PLACES.flatMap((p) => {
+      const has = all.filter((m) => m[p.k] != null),
+        a = has[0]?.[p.k],
+        b = has[has.length - 1]?.[p.k];
+      return has.length > 1 && a != null && b != null ? [{ p, a, b }] : [];
+    }),
+    measured = MEAS_KEYS.some((k) => sf[k].length > 0);
   const bb = briskByWeek(weeks);
   // An area switched off today still shows when this range has data for it (the owner's rule, I-int r4).
   const on: Shown = {
     weight: tr.weight || wd.length > 0,
-    body: tr.body || sf.waist.length > 0 || sf.hips.length > 0,
+    body: tr.body || measured,
     train: tr.train || lifts.length > 0 || tot.lifts > 0 || tot.classes > 0,
     // Protein and calories show only with macros (18 Dec); kept while this range has macros logged (Nutrition off,
     // or Just show my targets, where nothing is logged now).
@@ -301,15 +317,17 @@ function Stats(): ReactNode {
         </Sec>
       ) : null}
       {on.body ? (
-        <Sec id="wh-h" title="Waist and hips" action={<LogBody />}>
-          {sf.waist.length || sf.hips.length ? (
-            // No ratio or verdict on body shape (batch F, 28 Dec): only each measurement's change.
+        <Sec id="wh-h" title="Measurements" action={<LogBody />}>
+          {measured ? (
             <LineChart
-              label="Waist and hips, change since week 1"
-              series={[
-                { name: 'Waist', pts: inL(sf.waist), color: 'var(--plan)' },
-                { name: 'Hips', pts: inL(sf.hips), color: 'var(--move)', dash: true },
-              ]}
+              label="Measurements, change since first taken"
+              series={MEAS_PLACES.map((p, i) => ({
+                name: p.name,
+                pts: inL(sf[p.k]),
+                color: MEAS_COLOUR[p.k],
+                // Every other line dashed, so colour is never the only way to tell them apart (names at their ends too).
+                dash: i % 2 === 1,
+              }))}
               unit={lax.unit}
               fmtX={fx}
               minSpan={2}
@@ -317,7 +335,7 @@ function Stats(): ReactNode {
           ) : (
             <Empty>Measurements in this period show here.</Empty>
           )}
-          {all.length > 1 && f0 && f1 ? (
+          {firstLast.length ? (
             // Scrolls sideways inside the card when it is wider (200% text), as Blood results' table does. Nothing in
             // the table takes focus, so the box does, named by the section's heading.
             // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs focus to scroll from the keyboard
@@ -334,14 +352,11 @@ function Stats(): ReactNode {
                   </tr>
                 </thead>
                 <tbody>
-                  {(['waist', 'hips'] as const).map((k) => {
-                    const a = f0[k],
-                      b = f1[k];
-                    if (!a || !b) return null;
+                  {firstLast.map(({ p, a, b }) => {
                     const ch = Math.round((b - a) * 10) / 10;
                     return (
-                      <tr key={k}>
-                        <td>{k === 'waist' ? 'Waist' : 'Hips'}</td>
+                      <tr key={p.k}>
+                        <td>{p.name}</td>
                         <td className="r">{lax.of(a)}</td>
                         <td className="r">{lax.of(b)}</td>
                         <td className="r">{(ch > 0 ? '+' : ch < 0 ? '−' : '') + fmtLen(Math.abs(ch))}</td>
@@ -459,10 +474,9 @@ export function BodyLog(): ReactNode {
     tr = trackingOn(d),
     b = body(),
     wa = weeklyAvg('0000', '9999').slice(-6).reverse();
-  const [waist, setWaist] = useState(''),
-    [hips, setHips] = useState(''),
-    wu = unitsNow().w,
-    mu = unitsNow().m;
+  const wu = unitsNow().w,
+    lax = lenAxis(),
+    hasMeas = b.meas.some((x) => x.d === d);
   const blank = { f: '', h: '', b: '', v: '', n: '' };
   const [bl, setBl] = useState(blank);
   return (
@@ -551,62 +565,74 @@ export function BodyLog(): ReactNode {
             <h2 id="blm-h">Measurements</h2>
           </div>
           <div className="surf">
-            <div className="grid2">
-              <Input type="number" label={`Waist (${mu})`} value={waist} onChange={setWaist} step="0.5" />
-              <Input type="number" label={`Hips (${mu})`} value={hips} onChange={setHips} step="0.5" />
-            </div>
-            <FormError at="meas" />
+            {/* The measurement sheet (batch F): the drawing of where to measure, and a box for each place. */}
             <button
               type="button"
               className="btn tonal"
-              onClick={() => {
-                if (A.addMeasure(cmFrom(mu, num(waist)), cmFrom(mu, num(hips)))) {
-                  setWaist('');
-                  setHips('');
-                }
-              }}
+              aria-haspopup="dialog"
+              aria-label={`${hasMeas ? 'Change' : 'Add'} measurements for ${fmtD(d)}`}
+              onClick={() => openSheet({ k: 'meas', d })}
             >
-              Save for {fmtS(d)}
+              {hasMeas ? 'Change measurements' : 'Add measurements'}
             </button>
             {b.meas.length ? (
-              // Scrolls sideways inside the card when it is wider (200% text); its × buttons bring themselves into view.
-              // A region named by the section's heading, as the other scrolling tables.
-              <div className="scroll" role="region" aria-labelledby="blm-h">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th className="r">Waist</th>
-                      <th className="r">Hips</th>
-                      <th>
-                        <span className="sr">Remove</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {b.meas
-                      .slice()
-                      .reverse()
-                      .map((x) => (
-                        <tr key={x.d}>
-                          <td>{fmtS(x.d)}</td>
-                          <td className="r">{x.waist != null ? fmtLen(x.waist) : '–'}</td>
-                          <td className="r">{x.hips != null ? fmtLen(x.hips) : '–'}</td>
-                          <td className="r">
-                            <button
-                              type="button"
-                              className="iconbtn x"
-                              onClick={() => A.deleteMeasure(x.d)}
-                              aria-label={`Remove measurements for ${fmtS(x.d)}`}
-                            >
-                              ×
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
+              <>
+                {/* Scrolls sideways inside the card when it is wider (200% text); its × buttons bring themselves into
+                    view. A region named by the section's heading, as the other scrolling tables. */}
+                <div className="scroll" role="region" aria-labelledby="blm-h">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        {MEAS_PLACES.map((p) =>
+                          p.short === p.name ? (
+                            <th key={p.k} className="r">
+                              {p.name}
+                            </th>
+                          ) : (
+                            <th key={p.k} className="r">
+                              <span aria-hidden="true">{p.short}</span>
+                              <span className="sr">{p.name}</span>
+                            </th>
+                          ),
+                        )}
+                        <th>
+                          <span className="sr">Remove</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {b.meas
+                        .slice()
+                        .reverse()
+                        .map((x) => (
+                          <tr key={x.d}>
+                            <td>{fmtS(x.d)}</td>
+                            {MEAS_PLACES.map((p) => {
+                              const v = x[p.k];
+                              return (
+                                <td key={p.k} className="r num">
+                                  {v != null ? lax.of(v) : '–'}
+                                </td>
+                              );
+                            })}
+                            <td className="r">
+                              <button
+                                type="button"
+                                className="iconbtn x"
+                                onClick={() => A.deleteMeasure(x.d)}
+                                aria-label={`Remove measurements for ${fmtS(x.d)}`}
+                              >
+                                ×
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+                <small>In {lax.unit.trim() === 'in' ? 'inches' : 'cm'}.</small>
+              </>
             ) : null}
           </div>
         </section>

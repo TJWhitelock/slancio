@@ -91,7 +91,7 @@ test('Activity minutes (16 Dec): brisk walking off Today, a weekly card on Exerc
   await page.context().close();
 });
 
-test('Settings → Units (16 Dec): stone and pounds in the weigh-in, Trends and the Body log; inches for waist', async ({
+test('Settings → Units (16 Dec): stone and pounds in the weigh-in, Trends and the Body log; inches for measurements', async ({
   browser,
   baseURL,
 }) => {
@@ -113,9 +113,10 @@ test('Settings → Units (16 Dec): stone and pounds in the weigh-in, Trends and 
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.locator('ul.timeline li.row', { hasText: 'Morning weigh-in' })).toContainText('11 st 0 lb');
-  // The Body log: waist and hips in inches.
+  // The Body log: measurements in inches, on their sheet.
   await page.goto('/#you/body');
-  await expect(page.getByLabel('Waist (in)')).toBeVisible();
+  await page.getByRole('button', { name: /^Add measurements/ }).click();
+  await expect(page.locator('#sheet').getByLabel('Waist in inches')).toBeVisible();
   await page.context().close();
 });
 
@@ -166,12 +167,12 @@ test('weigh-ins, body measurements and calories each have a switch', async ({ br
   await expect(bodySw).toHaveAttribute('aria-checked', 'false');
   await toTrends(page);
   await expect(page.getByRole('button', { name: 'Log body' })).toHaveCount(1);
-  await expect(page.getByRole('heading', { name: 'Waist and hips' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Measurements' })).toHaveCount(0);
   // Measurements back on: the Body log page shows them, with the weight.
   await trackPage(page);
   await page.getByRole('switch', { name: 'Body measurements and photos' }).click();
   await page.goto('/#you/body');
-  await expect(page.getByLabel('Waist (cm)')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Add measurements/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Weight', exact: true })).toHaveCount(1);
   await page.context().close();
 });

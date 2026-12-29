@@ -8,6 +8,7 @@ import { blkChoices, blkText, blockRanges, phase, weeksText } from '../../src/ap
 import { hasAnyData } from '../../src/app/lib/progress.ts';
 import { buildPlan, defaultAnswers, planEndFrom, suggestTargets, weeksUntil } from '../../src/app/lib/setup.ts';
 import type { Cfg, Day, Meas } from '../../src/shared/model/types.ts';
+import { measOf } from '../fixtures.ts';
 
 const MON = '2026-11-16';
 function setup(days: Record<string, Day> = {}, tweak: (c: Cfg) => void = () => {}, meas: Meas[] = []) {
@@ -130,7 +131,7 @@ describe('a brand-new account', () => {
     expect(hasAnyData()).toBe(false);
     setup({ [MON]: { brisk: 20 } });
     expect(hasAnyData()).toBe(true);
-    setup({}, () => {}, [{ d: MON, waist: 80, hips: null }]);
+    setup({}, () => {}, [measOf(MON, { waist: 80, hips: null })]);
     expect(hasAnyData()).toBe(true);
     setup({ [MON]: { food: [{ n: 'Apple', kcal: 80, p: 0 }] } as Day });
     expect(hasAnyData()).toBe(true);

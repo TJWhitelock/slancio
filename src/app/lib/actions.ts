@@ -1086,8 +1086,8 @@ export function toggleSet(ex: string, i: number, reps: number | null, weight: nu
 }
 
 /* ----- body ----- */
-export const addMeasure = (w: number | null, h: number | null): boolean =>
-  finish(body.addMeasure(date(), w, h), 'Measurements saved', 'meas');
+/** The measurement sheet's Save, for day `d`: the sheet closes once they're saved. */
+export const addMeasure = (d: string, v: body.MeasIn): boolean => finish(body.addMeasure(d, v), 'Measurements saved');
 export function deleteMeasure(d: string): void {
   undoable(['body'], 'Measurements removed', () => body.deleteMeasure(d));
 }
@@ -1336,10 +1336,11 @@ export async function saveFile(name: string, text: string, type: string): Promis
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 /** The spreadsheet files on Export and delete. */
-export type CsvKind = 'lifts' | 'weigh' | 'study' | 'food';
+export type CsvKind = 'lifts' | 'weigh' | 'meas' | 'study' | 'food';
 const CSV: Record<CsvKind, { name: string; text: () => string }> = {
   lifts: { name: 'lifts', text: csv.liftsCsv },
   weigh: { name: 'weigh-ins', text: csv.weighCsv },
+  meas: { name: 'measurements', text: csv.measuresCsv },
   study: { name: 'study', text: csv.studyCsv },
   food: { name: 'food', text: csv.foodCsv },
 };

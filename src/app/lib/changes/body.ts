@@ -1,14 +1,22 @@
 // Changes to the body log: measurements, blood results, and dismissed reminder cards.
+import { MEAS_KEYS, type Meas, type MeasKey } from '../../../shared/model/types.ts';
 import { cleanText } from '../../../shared/model/validate.ts';
 import { body, save } from '../docs.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 
+/** The measurements as typed, each in cm (null: not taken). */
+export type MeasIn = Record<MeasKey, number | null>;
+/** The most a measurement can be, in cm (as the stored body log keeps them). */
+export const MEAS_MAX = 500;
 /** One set of measurements per day; a second entry on the same day replaces the first. */
-export function addMeasure(day: string, w: number | null, h: number | null): Outcome {
-  if (w == null && h == null) return refuse('Enter waist or hips');
-  const b = body();
+export function addMeasure(day: string, v: MeasIn): Outcome {
+  if (MEAS_KEYS.every((k) => v[k] == null)) return refuse('Enter at least one measurement');
+  if (MEAS_KEYS.some((k) => (v[k] ?? 0) > MEAS_MAX)) return refuse('Check your measurements');
+  const b = body(),
+    m = { d: day } as Meas;
+  for (const k of MEAS_KEYS) m[k] = v[k];
   b.meas = b.meas.filter((x) => x.d !== day);
-  b.meas.push({ d: day, waist: w, hips: h });
+  b.meas.push(m);
   b.meas.sort((a, c) => a.d.localeCompare(c.d));
   save('body');
   return done;

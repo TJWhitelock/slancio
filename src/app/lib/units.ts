@@ -1,5 +1,5 @@
 // Settings → Units (owner, 16 Dec, the recommended option): one setting for the whole app. Body weight in kg, stone and
-// pounds or pounds; height in cm or feet and inches; distance in km or miles; waist and hips in cm or inches. Data is
+// pounds or pounds; height in cm or feet and inches; distance in km or miles; body measurements in cm or inches. Data is
 // always kept in kg, cm and km, so switching never changes it. Lifting weights stay in kg (the gym's plates).
 import type { Units } from '../../shared/model/types.ts';
 import { cfg } from './docs.ts';
@@ -60,7 +60,7 @@ export function kgText(v: string, u: Units['w']): string {
   return String(r1(n / KG_LB));
 }
 
-/* ---------- waist and hips ---------- */
+/* ---------- body measurements ---------- */
 export function fmtLen(cm: number, u: Units['m'] = unitsNow().m): string {
   return u === 'in' ? `${r1(cm / IN_CM)} in` : `${r1(cm)} cm`;
 }

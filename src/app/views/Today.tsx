@@ -41,7 +41,7 @@ function notes(): ReactNode[] {
       return (
         <div className="callout" key="meas">
           <b>{r.first ? 'Take your starting measurements' : 'Measurements are due'}</b>
-          <p>Waist at the navel, and hips at the widest point.</p>
+          <p>Waist, hips, chest, upper arm and thigh. The Body log shows where to measure.</p>
           <div className="btns">
             <button type="button" className="btn sm" onClick={toBody}>
               Add them

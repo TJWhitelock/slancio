@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { reminders, MEASURE_EVERY } from '../../src/app/lib/reminders.ts';
 import { change, macroBars, rangeStart, targets, totals, weeksIn, weightSeries } from '../../src/app/lib/stats.ts';
 import type { Body, Day } from '../../src/shared/model/types.ts';
-import { MON, useDocs } from '../fixtures.ts';
+import { MON, measOf, useDocs } from '../fixtures.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 
 const days: Record<string, Day> = {
@@ -81,7 +81,7 @@ describe('Today reminders', () => {
     expect(reminders('2026-11-18').map((r) => r.k)).toEqual(['meas']);
   });
   it(`asks for measurements again ${MEASURE_EVERY} days after the last ones, on a weigh-in day (16 Dec)`, () => {
-    useDocs({}, bodyOn, log([{ d: MON, waist: 70, hips: 95 }]));
+    useDocs({}, bodyOn, log([measOf(MON, { waist: 70, hips: 95 })]));
     expect(reminders('2026-12-13').map((r) => r.k)).toEqual([]);
     // 28 days on is a Monday, one of the plan's weigh-in days (Mon, Wed, Fri).
     expect(reminders('2026-12-14')).toEqual([{ k: 'meas', first: false }]);
@@ -91,7 +91,7 @@ describe('Today reminders', () => {
   });
   it("shows the plan's check-in cards for their weeks until dismissed", () => {
     const card = { k: 'wk4', from: 4, to: 5, title: 'Check in', text: '', list: [], go: '' as const };
-    useDocs({}, (c) => void c.cards.push(card), log([{ d: '2026-12-07', waist: 70, hips: 95 }]));
+    useDocs({}, (c) => void c.cards.push(card), log([measOf('2026-12-07', { waist: 70, hips: 95 })]));
     expect(reminders('2026-12-07')).toEqual([{ k: 'card', card }]); // week 4
     expect(reminders('2026-11-30')).toEqual([]); // week 3
   });

@@ -562,7 +562,7 @@ test('You has Week review and Trends; body logging is a + on the weight chart an
     .getByRole('button', { name: /^Measurements/ })
     .click();
   await expect(title(page, 'Body log')).toBeVisible();
-  await expect(app.getByLabel('Waist (cm)')).toBeVisible();
+  await expect(app.getByRole('button', { name: /^Add measurements/ })).toBeVisible();
 });
 
 test('Your week: a day opens its editor (segmented days), and copying is a sheet', async ({ browser, baseURL }) => {

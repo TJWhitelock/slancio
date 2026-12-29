@@ -240,7 +240,7 @@ describe('data', () => {
     const b = JSON.parse((await call('/api/docs', { jwt: good })).text).docs.body.data;
     expect(b.junk).toBeUndefined();
     expect(Object.hasOwn(b, '__proto__')).toBe(false);
-    expect(b.meas).toEqual([{ d: '2026-11-01', waist: 70, hips: null }]);
+    expect(b.meas).toEqual([{ d: '2026-11-01', waist: 70, hips: null, chest: null, arm: null, thigh: null }]);
     // Progress photo dates went with the photos (batch F): never kept.
     expect(b.photos).toBeUndefined();
     expect(b.bloods).toEqual([]);
