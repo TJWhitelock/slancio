@@ -47,4 +47,8 @@ describe('the plan’s meal options (cfg.meals)', () => {
     const stored = { ...defaultCfg(), meals: { breakfast: [{ id: 'b1', n: 'Toast', kcal: 200, p: 8 }] } };
     expect(cleanCfg(stored)).not.toHaveProperty('meals');
   });
+  it('the privacy page says what the plan keeps instead: meals a day', () => {
+    const page = readFileSync(join(SRC, 'app/views/settings/privacy.tsx'), 'utf8').replace(/\s+/g, ' ');
+    expect(page).toContain('your plan (schedule, workouts, meals a day, targets');
+  });
 });

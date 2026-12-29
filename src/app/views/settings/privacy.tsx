@@ -40,7 +40,7 @@ export function Privacy(): ReactNode {
         <h2>What is kept</h2>
         <small>
           Your email address (from sign-in), your first and last name, sex and month and year of birth (set once, so
-          they can’t be changed), your plan (schedule, workouts, meal times, targets and goal, habits, work hours, wake
+          they can’t be changed), your plan (schedule, workouts, meals a day, targets and goal, habits, work hours, wake
           and bed times, and study plans with exam names and dates, hours needed and any extra time), your diet type,
           allergies and foods to leave out, the Lower saturated fat, Less salt and Moderate protein switches, exercises
           you said to avoid, yoga positions to leave out, the names of saved cardio routes, the recipes you save or log,
