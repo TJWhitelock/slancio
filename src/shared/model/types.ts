@@ -1,5 +1,6 @@
 import type { MonthName } from '../limits.ts';
 import type { PhysioStore, PhysioTicks } from './physio.ts';
+import type { RecipeMarks } from './recipemarks.ts';
 import type { HomeKit, Level } from './library.ts';
 import type { FoodPrefs } from './foodprefs.ts';
 import type { LeaveOut } from './leaveout.ts';
@@ -111,19 +112,6 @@ export type HabitStart = (typeof HABIT_STARTS)[number];
 /** The daily starts (Tom's review, 28 Dec): every day, so no "How often" is kept for them; Steps alone keeps a count
  *  (its goal a day), the others are ticks. */
 export const DAILY_STARTS: readonly HabitStart[] = ['steps', 'water', 'stretch', 'meditate', 'read'];
-export interface Pair {
-  t: string;
-  b: string;
-}
-export interface Card {
-  k: string;
-  from: number;
-  to: number;
-  title: string;
-  text: string;
-  list: string[];
-  go: '' | 'progress' | 'body';
-}
 
 export const NUM_SETTINGS = [
   'kcal',
@@ -327,14 +315,6 @@ export interface Setup {
   /** Habits set-up (28 Dec): Habits was ticked on "What should Slancio plan?" and its pages are not finished yet. */
   habits?: true;
 }
-export interface Copy {
-  rules: Pair[];
-  guide: Pair[];
-  foodTips: string[];
-  tipsTitle: string;
-  kcalNote: string;
-  classNote: string;
-}
 export interface Cfg {
   v: 4;
   settings: Settings;
@@ -344,9 +324,6 @@ export interface Cfg {
   meals: Record<Slot, MealOpt[]>;
   picks: Record<number, Partial<Record<Slot, string>>>;
   habits: Habit[];
-  flags: { bloods: boolean };
-  copy: Copy;
-  cards: Card[];
   /** Exercises no longer in any workout (after a programme replaced them), kept so their history still has names. */
   retired: Record<string, { n: string; u?: 'sec' }>;
   /** Weeks planned as busy (their Mondays): a workout fewer and half the study target. */
@@ -365,6 +342,9 @@ export interface Cfg {
    *  in its own part of the plan so a change of split never drops it. Not dated. Private: never in a share card, the
    *  feed, a CSV, a calendar file or a notification. Absent: never used. */
   physio?: PhysioStore;
+  /** Saved recipes and Logged before (batch H, 28 Dec; recipemarks.ts): recipe codes only, so they go with the
+   *  account. Absent until a recipe is saved or logged with Log it; another version is kept as it is. */
+  recipes?: RecipeMarks;
 }
 
 /** The five body measurements (batch F, 28 Dec), in the order the sheet numbers them. */
@@ -372,18 +352,8 @@ export const MEAS_KEYS = ['waist', 'hips', 'chest', 'arm', 'thigh'] as const;
 export type MeasKey = (typeof MEAS_KEYS)[number];
 /** One day's measurements, each in cm (null: not taken that day). `arm` is the upper arm. */
 export type Meas = { d: string } & Record<MeasKey, number | null>;
-export interface Blood {
-  d: string;
-  f: number | null;
-  h: number | null;
-  b: number | null;
-  v: number | null;
-  n: string;
-}
 export interface Body {
   meas: Meas[];
-  bloods: Blood[];
-  checks: Record<string, string>;
 }
 
 export interface MealLog {

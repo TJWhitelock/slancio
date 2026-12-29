@@ -99,7 +99,7 @@ describe("The owner's example: a 10k long run every Saturday and intervals on Su
       { kind: 'back-to-back', id: 'c2', day: 0, other: 6, otherId: 'c1', moveTo: 3, canEase: true },
     ]);
   });
-  it('flags a run more than 10% longer than the longest in the last 30 days, with the smaller step to take', () => {
+  it('flags a run longer than the cap (10% or 0.5 km more, to 0.1 km), with the smaller step to take', () => {
     const w = weekPlan({ plan: p, date: MON, longest: { km: 8 } });
     expect(w.sessions.find((s) => s.id === 'c1')?.over).toEqual({ km: 8.8 });
     expect(weekPlan({ plan: p, date: MON, longest: { km: 9.1 } }).sessions.find((s) => s.id === 'c1')?.over).toBe(
@@ -214,22 +214,38 @@ describe('3 build weeks and 1 easier week', () => {
   });
 });
 
-describe('never longer than 1.1 × the longest session in the last 30 days (research §2.5, [17])', () => {
-  it('caps the long and easy sessions', () => {
+describe('never longer than 1.1 × the longest session in the last 30 days, or 5 minutes or 0.5 km more (research §2.5, [17]; running.md row 6)', () => {
+  it('caps the long and easy sessions, with 5 minutes more always allowed (final review S2)', () => {
     const w = weekPlan({ plan: plan({ perWeek: 3, longMins: 90 }), date: MON, longest: { mins: 40 } });
-    for (const s of w.sessions) expect(s.mins ?? 0).toBeLessThanOrEqual(44);
-    expect(w.sessions.find((s) => s.type === 'long')?.mins).toBe(40);
+    for (const s of w.sessions) expect(s.mins ?? 0).toBeLessThanOrEqual(45);
+    expect(w.sessions.find((s) => s.type === 'long')?.mins).toBe(45);
+    const long = (mins: number) =>
+      weekPlan({ plan: plan({ perWeek: 3, longMins: 120 }), date: MON, longest: { mins } }).sessions.find(
+        (s) => s.type === 'long',
+      )?.mins;
+    // 5 more below 50 minutes; 10% (down to the 5) from there.
+    expect([30, 45, 50, 60, 80].map(long)).toEqual([35, 50, 55, 65, 85]);
   });
   it('shortens intervals to fit, and suggests an easy session when even two repeats won’t', () => {
     const w = weekPlan({ plan: plan({ perWeek: 3 }), date: MON, longest: { mins: 35 } });
-    expect(w.sessions.find((s) => s.hard)?.mins).toBeLessThanOrEqual(38);
+    expect(w.sessions.find((s) => s.hard)?.mins).toBeLessThanOrEqual(40);
     const tiny = weekPlan({ plan: plan({ perWeek: 3 }), date: MON, longest: { mins: 15 } });
     expect(tiny.hard).toBe(0);
-    for (const s of tiny.sessions) expect(s.mins ?? 0).toBeLessThanOrEqual(16);
+    for (const s of tiny.sessions) expect(s.mins ?? 0).toBeLessThanOrEqual(20);
   });
-  it('caps a suggested distance', () => {
-    const w = weekPlan({ plan: plan({ perWeek: 3, longKm: 12 }), date: MON, longest: { km: 8 } });
-    expect(w.sessions.find((s) => s.type === 'long')?.km).toBe(8.8);
+  it('caps a suggested run distance: 10% or 0.5 km more, whichever is larger, to 0.1 km (final review S2; L1 review M1)', () => {
+    const km = (k: number) =>
+      weekPlan({ plan: plan({ perWeek: 3, longKm: 30 }), date: MON, longest: { km: k } }).sessions.find(
+        (s) => s.type === 'long',
+      )?.km;
+    expect([3, 4.2, 8, 10, 15].map(km)).toEqual([3.5, 4.7, 8.8, 11, 16.5]);
+    // Never lower than the old 1.1 × figure, never above the larger of 1.1 × and 0.5 km more.
+    for (let t = 10; t <= 250; t += 3) {
+      const k = t / 10,
+        cap = km(k) ?? 0;
+      expect(cap, `${k}`).toBeGreaterThanOrEqual(Math.floor(k * 1.1 * 10) / 10);
+      expect(cap, `${k}`).toBeLessThanOrEqual(Math.max(k * 1.1, k + 0.5) + 1e-9);
+    }
   });
   it('the longest session is read from the 30 days before (not the day itself), classes aside', () => {
     const logs: Record<string, { id: string; act: Activity; mins?: number; km?: number }[]> = {
@@ -251,6 +267,13 @@ describe('never longer than 1.1 × the longest session in the last 30 days (rese
     expect(longStep(p, addD(MON, 28), null)).toBeNull();
     expect(longStep(p, addD(MON, 28), { mins: 90 }, { mins: 50 })).toBeNull();
     expect(longStep(plan({ longKm: 8 }), addD(MON, 28), { km: 9 })).toEqual({ longKm: 8.8 });
+  });
+  it('a long session under 50 minutes (or 5 km) still steps up: 5 minutes or 0.5 km always allowed (L1 review S2)', () => {
+    expect(longStep(plan({ longMins: 40 }), addD(MON, 28), { mins: 45 })).toEqual({ longMins: 45 });
+    expect(longStep(plan({ longMins: 30 }), addD(MON, 28), { mins: 30 })).toEqual({ longMins: 35 });
+    expect(longStep(plan({ longKm: 3 }), addD(MON, 28), { km: 3.5 })).toEqual({ longKm: 3.5 });
+    // The cap still holds: a longest of 30 minutes caps a 40-minute plan at 35, under what it has.
+    expect(longStep(plan({ longMins: 40 }), addD(MON, 28), { mins: 30 })).toBeNull();
   });
 });
 
@@ -408,10 +431,10 @@ describe('the suggestion engine (property)', () => {
         const fixedHard = w.sessions.filter((s) => s.fixed && s.hard).length,
           hardSuggested = suggested.filter((s) => s.hard).length;
         expect(hardSuggested).toBeLessThanOrEqual(Math.max(0, hardBudget(Math.min(7, p.perWeek)) - fixedHard));
-        // Nothing suggested longer than 1.1 × the longest in the last 30 days.
+        // Nothing suggested longer than 1.1 × the longest in the last 30 days, or 5 minutes or 0.5 km more.
         for (const s of suggested) {
-          if (longest?.mins) expect(s.mins ?? 0).toBeLessThanOrEqual(longest.mins * 1.1);
-          if (longest?.km) expect(s.km ?? 0).toBeLessThanOrEqual(longest.km * 1.1 + 1e-9);
+          if (longest?.mins) expect(s.mins ?? 0).toBeLessThanOrEqual(Math.max(longest.mins * 1.1, longest.mins + 5));
+          if (longest?.km) expect(s.km ?? 0).toBeLessThanOrEqual(Math.max(longest.km * 1.1, longest.km + 0.5) + 1e-9);
         }
         // At most one long session.
         expect(w.sessions.filter((s) => s.type === 'long' && s.act !== 'class').length).toBeLessThanOrEqual(

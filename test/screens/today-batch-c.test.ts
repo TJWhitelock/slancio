@@ -124,7 +124,6 @@ describe('#18: the + sheet, "Add to today"', () => {
   it('has Exercise while workouts are tracked, and a short line on every row', () => {
     useDocs({}, (c) => {
       c.settings.track.body = true;
-      c.flags.bloods = true;
     });
     setUi({ date: MON });
     expect(rows(html('AddSheet'))).toEqual([
@@ -132,7 +131,7 @@ describe('#18: the + sheet, "Add to today"', () => {
       'Exercise · A run, ride, swim or class',
       'Food · A snack, drink or meal out',
       'Weigh-in · Today’s weight',
-      'Body log · Measurements and blood results',
+      'Body log · Measurements',
       'Study time · Time you’ve already done',
     ]);
   });

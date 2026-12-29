@@ -29,9 +29,9 @@ export interface StartInfo {
 }
 /** "2, 5 or 10 minutes". */
 const sizesNote = (m: readonly number[]): string => `${m.slice(0, -1).join(', ')} or ${m.at(-1)} minutes`;
-/** Water's guide (Tom, 28 Dec: the NHS's 6 to 8, all drinks, said as "recommended", never "have to"), on its sheet
- *  and under its name on Today. */
-export const WATER_LINE = '6 to 8 glasses of any drink a day (recommended)';
+/** Water's guide (Tom, 28 Dec; final review S3): the NHS's 6 to 8 glasses of fluid, said as "recommended", never
+ *  "have to", on its sheet and under its name on Today. */
+export const WATER_LINE = '6 to 8 glasses of fluid a day (recommended)';
 /** Under it on the sheet only (the approved mockup's optional line). */
 export const WATER_MORE = 'Tea and coffee count too.';
 export const START: Record<HabitStart, StartInfo> = {
@@ -42,7 +42,7 @@ export const START: Record<HabitStart, StartInfo> = {
     daily: true,
     help: 'Your usual day plus 500 to 1,000 is a good start.',
   },
-  water: { l: 'Water', kind: 'water', note: '6 to 8 glasses of any drink a day', daily: true },
+  water: { l: 'Water', kind: 'water', note: '6 to 8 glasses of fluid a day', daily: true },
   stretch: {
     l: 'Stretch',
     kind: 'size',
@@ -70,7 +70,7 @@ export const startsFor = (settings: boolean): readonly HabitStart[] => (settings
 export const isDaily = (h: Pick<Habit, 'start'>): boolean => !!h.start && START[h.start].daily;
 /** The Steps info sheet, opened only from its i button (owner allowed it, 28 Dec). Never shown because a goal is low. */
 export const STEPS_INFO =
-  'There’s no official UK step target. In large studies the pattern levels off at about 7,000 to 8,000 a day. 10,000 began as a pedometer’s name.';
+  'There’s no official UK step target. In large studies the pattern levels off at about 7,000 to 8,000 a day. 10,000 appears to have begun as a pedometer’s name.';
 /** The set-up hint on "Which habits?" (the two-months line went, Tom's review, 28 Dec). */
 export const PICK_HINT = 'Pick any, or add your own. One to three is a good start.';
 /** Under Every day (the agreed rules' slack line). */

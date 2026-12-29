@@ -65,6 +65,14 @@ describe('undo for changes that would lose something', () => {
     ui.runUndo();
     expect(docs.cfg().settings.goal).toBe('my own plan');
   });
+  it('resetting the plan keeps saved recipes and Logged before (28 Dec): a record, not a setting', async () => {
+    const marks = { v: 1 as const, saved: [{ c: 'r-a', m: 'dinner' as const, at: 1 }], logged: [] };
+    const { docs, A } = await setup({}, (c) => {
+      c.recipes = marks;
+    });
+    A.resetPlan();
+    expect(docs.cfg().recipes).toEqual(marks);
+  });
   it('offers no Undo when unticking a planned meal, which loses nothing', async () => {
     const { ui, A } = await setup();
     A.toggleMeal('lunch'); // tick the planned lunch

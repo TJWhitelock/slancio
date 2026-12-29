@@ -41,8 +41,12 @@ async function problems(page: Page, within?: string): Promise<string[]> {
       const name = (e.textContent ?? '').trim().slice(0, 40);
       if (r.left < -0.5 || r.right > w + 0.5) out.push(`${name}: off the screen`);
       // A segmented control's hit area reaches past its drawn box, as everywhere in the app (physio.spec's big()).
-      // A chip's hit area reaches 4px above and below it, as everywhere in the app (physio.spec's big()).
-      const pad = e.classList.contains('chip') ? 8 : 0;
+      // The hit area the button's ::after adds above and below, as drawn (physio.spec's big()).
+      const after = getComputedStyle(e, '::after'),
+        pad =
+          after.content !== 'none' && after.display !== 'none' && after.position === 'absolute'
+            ? Math.max(0, -(Number.parseFloat(after.top) || 0) - (Number.parseFloat(after.bottom) || 0))
+            : 0;
       if (e.tagName === 'BUTTON' && !e.closest('.seg') && (r.height + pad < 43.5 || r.width < 43.5))
         out.push(`${name}: under 44px`);
       const cs = getComputedStyle(e),

@@ -204,6 +204,67 @@ describe('what the person is told', () => {
   });
 });
 
+describe('a recipe saved or logged on an out-of-date phone (batch H review, 28 Dec)', () => {
+  /** The other device's newer plan: a milk allergy and 2,500 kcal, and one recipe saved there. */
+  const newer = (): Cfg => {
+    const c = plan('the other device');
+    c.settings.kcal = 2500;
+    c.settings.mealPrefs = { ...c.settings.mealPrefs, allergens: ['milk'] };
+    c.recipes = { v: 1, saved: [{ c: 't-there', m: 'lunch', at: 5 }], logged: [] };
+    return c;
+  };
+  it('a save on the stale phone keeps the newer allergy and calories, and both phones’ saves (from the account)', async () => {
+    fakeServer([
+      ok({ user: 'alex@example.com', docs: { cfg: { t: 50, data: plan('old') } } }),
+      ok({ error: 'changed elsewhere', doc: { t: 900, data: newer() } }, 409),
+      ok({ ok: true, t: 901 }),
+    ]);
+    const { sync, docs } = await load();
+    const ui = await import('../../src/app/lib/ui.ts');
+    const r = await import('../../src/app/lib/recipes.ts');
+    await sync.pull();
+    expect(docs.cfg().settings.kcal).not.toBe(2500);
+    r.setSaved('t-here', 'dinner', true);
+    await vi.runOnlyPendingTimersAsync();
+    const c = docs.cfg();
+    expect(c.settings.kcal).toBe(2500);
+    expect(c.settings.mealPrefs.allergens).toEqual(['milk']);
+    expect(c.recipes?.saved.map((x) => x.c).sort()).toEqual(['t-here', 't-there']);
+    expect(ui.toastMsg).not.toMatch(/replac/);
+  });
+  it('Log it on a stale phone with no connection, then the account answers: the newer settings stay, the log too', async () => {
+    ls.setItem('plantracker:who', 'alex@example.com');
+    ls.setItem('plantracker:cfg', JSON.stringify({ t: 50, data: plan('old') }));
+    fakeServer([
+      down(),
+      ok({ user: 'alex@example.com', docs: { cfg: { t: 900, data: newer() } } }),
+      ok({ ok: true, t: 901 }),
+    ]);
+    const { sync, docs } = await load();
+    const r = await import('../../src/app/lib/recipes.ts');
+    await sync.pull();
+    r.noteLogged('t-here', 'dinner', '2026-12-28');
+    await sync.pull();
+    const c = docs.cfg();
+    expect(c.settings.kcal).toBe(2500);
+    expect(c.settings.mealPrefs.allergens).toEqual(['milk']);
+    expect(c.recipes?.logged).toEqual([{ c: 't-here', m: 'dinner', d: '2026-12-28' }]);
+  });
+  it('a save and another plan change: the whole plan counts as changed, as before', async () => {
+    fakeServer([ok({ user: 'alex@example.com', docs: {} })]);
+    const { sync, docs, journal } = await load();
+    const r = await import('../../src/app/lib/recipes.ts');
+    await sync.pull();
+    r.setSaved('t-here', 'dinner', true);
+    expect(journal.dirtyDays('cfg')).toEqual(['recipes']);
+    docs.cfg().settings.goal = 'this phone';
+    docs.save('cfg');
+    expect(journal.dirtyDays('cfg')).toEqual(['*']);
+    r.setSaved('t-two', 'dinner', true);
+    expect(journal.dirtyDays('cfg')).toEqual(['*']);
+  });
+});
+
 describe('Plan by: a plan combined on a 409 while sending (re-review 4)', () => {
   /** Monday's set-up study at 18:30 beside a 07:00 workout; with `run`, a run at 18:00 on Monday, set on the other
    *  device in a cardio plan this phone doesn't have yet (so the combined plan takes it). */

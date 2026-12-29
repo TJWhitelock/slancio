@@ -67,8 +67,8 @@ function plainList(body: SearchBody): boolean {
     f.diet ||
     f.fuel ||
     f.cuisines?.length ||
-    f.family ||
     f.families?.length ||
+    f.codes ||
     f.proteins?.length ||
     f.must?.length ||
     f.avoid?.length ||

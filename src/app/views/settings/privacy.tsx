@@ -1,12 +1,10 @@
 // More: What is kept, where, and who can see it.
 import type { ReactNode } from 'react';
 import { go } from '../../lib/ui.ts';
-import { hasBloods } from '../../lib/plan.ts';
 
 import { NavBar } from '../../components/NavBar.tsx';
 
 export function Privacy(): ReactNode {
-  const bloods = hasBloods();
   return (
     <>
       <NavBar title="Privacy" />
@@ -45,11 +43,11 @@ export function Privacy(): ReactNode {
           they can’t be changed), your plan (schedule, workouts, meals, targets and goal, habits, work hours, wake and
           bed times, and study plans with exam names and dates, hours needed and any extra time), your diet type,
           allergies and foods to leave out, the Lower saturated fat, Less salt and Moderate protein switches, exercises
-          you said to avoid, yoga positions to leave out, the names of saved cardio routes, and what you log: ticks,
-          days off and why (such as a sick day), meals, workouts, weight, brisk minutes, period days if you use that,{' '}
-          {bloods ? 'measurements, and blood results with any notes' : 'and measurements'}. If you keep the calorie
-          calculator’s answers: your height, weight when worked out, your day and exercise sessions, and your weight aim
-          and pace, so your targets can be worked out again. Turn “Keep these answers” off and they’re not kept.
+          you said to avoid, yoga positions to leave out, the names of saved cardio routes, the recipes you save or log,
+          and what you log: ticks, days off and why (such as a sick day), meals, workouts, weight, brisk minutes, period
+          days if you use that, and measurements. If you keep the calorie calculator’s answers: your height, weight when
+          worked out, your day and exercise sessions, and your weight aim and pace, so your targets can be worked out
+          again. Turn “Keep these answers” off and they’re not kept.
         </small>
         <h2>My physio’s exercises, if you add them</h2>
         <small>

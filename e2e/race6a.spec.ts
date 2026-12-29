@@ -85,7 +85,13 @@ async function big(where: Locator): Promise<void> {
   for (const b of await where.locator('button:visible, [role="radio"]:visible').all()) {
     const r = await b.boundingBox();
     if (!r) continue;
-    const pad = (await b.evaluate((e) => e.classList.contains('chip') || !!e.closest('.seg.thumb:not(.tap)'))) ? 8 : 0;
+    // The hit area the button's ::after adds above and below, as drawn (L1 review: read, not assumed from the class).
+    const pad = await b.evaluate((e) => {
+      const a = getComputedStyle(e, '::after');
+      return a.content !== 'none' && a.display !== 'none' && a.position === 'absolute'
+        ? Math.max(0, -(Number.parseFloat(a.top) || 0) - (Number.parseFloat(a.bottom) || 0))
+        : 0;
+    });
     const name = (await b.getAttribute('aria-label')) ?? (await b.innerText());
     expect.soft(Math.round(r.height + pad), `${name} height`).toBeGreaterThanOrEqual(44);
     expect.soft(Math.round(r.width), `${name} width`).toBeGreaterThanOrEqual(44);

@@ -449,7 +449,7 @@ export interface Planned extends CardioSession {
   desc: string;
   /** On the same day as heavy legs: keep 3 hours between them. */
   sameDayLegs?: true;
-  /** A fixed session more than 10% longer than the longest in the last 30 days, and a smaller step to take this week. */
+  /** A fixed session longer than the cap (capOf), and a smaller step to take this week. */
   over?: { mins?: number; km?: number };
   /** Running batch 1 (Q11): a run more than double the longest run in the last 30 days, that longest, and the usual
    *  next step (the 10% one). Size only: never a block. */
@@ -472,14 +472,22 @@ export interface CardioWeek {
    *  (or, with some running, the end of the two in a row), and a day turned off that would take it (null: none). */
   r10?: { day: number; next: number; add: number | null }[];
 }
-/** The single-session cap: 10% more than the longest in the last 30 days, rounded down. */
+/** The single-session cap: 10% more than the longest in the last 30 days, rounded down, or 5 minutes (a run 0.5 km)
+ *  more where that is larger (running.md row 6; final review S2). */
 export const SESSION_CAP = 1.1;
 /** Whether an easier week shortens fixed sessions by itself. C14 (owner, R5; Fable's section 3): no. A fixed session
  *  with an amount is offered shorter on a card (cardiocards.ts) and shortened only for the week it was accepted. */
 export const EASIER_SHORTENS_FIXED = false;
-const capOf = (longest: Longest | null | undefined): { mins: number; km: number } => ({
-  mins: longest?.mins ? Math.floor(longest.mins * SESSION_CAP) : Number.POSITIVE_INFINITY,
-  km: longest?.km ? Math.floor(longest.km * SESSION_CAP * 10) / 10 : Number.POSITIVE_INFINITY,
+/** A session's cap from the longest: minutes 10% or 5 more, whichever is larger (to 5 minutes where used); a run's
+ *  distance 10% or 0.5 km more, whichever is larger, to 0.1 km (never below the 10% figure, L1 review M1); other
+ *  distances 10% to 0.1 km. Without an activity, as a run's. */
+const capOf = (longest: Longest | null | undefined, act?: Activity): { mins: number; km: number } => ({
+  mins: longest?.mins ? Math.max(Math.floor(longest.mins * SESSION_CAP), longest.mins + 5) : Number.POSITIVE_INFINITY,
+  km: !longest?.km
+    ? Number.POSITIVE_INFINITY
+    : act && act !== 'run'
+      ? Math.floor(longest.km * SESSION_CAP * 10) / 10
+      : Math.floor(Math.max(longest.km * SESSION_CAP, longest.km + 0.5) * 10) / 10,
 });
 /** Mondays first: the order a week is shown and filled in. */
 export const WEEK_ORDER: readonly number[] = [1, 2, 3, 4, 5, 6, 0];
@@ -971,12 +979,14 @@ export function buildSteps(
     if (!mine?.km && !mine?.mins) continue;
     const cap = capFor(longest, s.act);
     if (s.km) {
-      const want = Math.min(Math.floor(s.km * 11) / 10, cap.km);
+      // A run: 10% or 0.5 km more, whichever is larger (running.md row 6); others 10%. Never past the cap.
+      const step = Math.floor(s.km * 11) / 10,
+        want = Math.min(s.act === 'run' ? Math.max(step, s.km + 0.5) : step, cap.km);
       if (want > s.km) out.push({ id: s.id, km: Math.floor(want * 10) / 10 });
     } else if (s.mins) {
-      // To the nearest 5 minutes (45 becomes 50) when that's within 15%; else down to the 5 below. Never past the cap.
-      const near = Math.round((s.mins * 1.1) / 5) * 5,
-        want = Math.min(near - s.mins <= s.mins * 0.15 ? near : round5(s.mins * 1.1), capMins(cap.mins));
+      // 10% more, down to the 5, or 5 minutes more, whichever is larger (running.md row 6, as goal plans step; L1
+      // review S2 and re-review). Never past the cap.
+      const want = Math.min(Math.max(round5(s.mins * 1.1), s.mins + 5), capMins(cap.mins));
       if (want > s.mins) out.push({ id: s.id, mins: want });
     }
   }
@@ -984,7 +994,7 @@ export function buildSteps(
 }
 /** The cap for one activity: its own longest when known (running batch 1), else the longest of any. */
 const capFor = (longest: Longest | null | undefined, act: Activity) =>
-  capOf(longest?.by ? (longest.by[act] ?? null) : longest);
+  capOf(longest?.by ? (longest.by[act] ?? null) : longest, act);
 /** Running batch 1, Q11: a run more than double its longest in the last 30 days (size only, with the usual step). */
 function doubleOf(
   p: Pick<Planned, 'act' | 'km' | 'mins'>,
@@ -992,10 +1002,10 @@ function doubleOf(
 ): Planned['double'] | undefined {
   if (p.act !== 'run') return undefined;
   const l = longest?.by ? longest.by.run : longest;
-  if (p.km != null && l?.km && p.km > 2 * l.km)
-    return { longest: l.km, next: Math.floor(l.km * SESSION_CAP * 10) / 10, unit: 'km' };
+  // The usual next step is the cap (capOf), so the card and the cap agree.
+  if (p.km != null && l?.km && p.km > 2 * l.km) return { longest: l.km, next: capOf(l, 'run').km, unit: 'km' };
   if (p.km == null && p.mins != null && l?.mins && p.mins > 2 * l.mins)
-    return { longest: l.mins, next: capMins(Math.floor(l.mins * SESSION_CAP)), unit: 'min' };
+    return { longest: l.mins, next: capMins(capOf(l, 'run').mins), unit: 'min' };
   return undefined;
 }
 /**
@@ -1545,10 +1555,14 @@ export function longStep(
   const cap = capOf(longest),
     out: { longMins?: number; longKm?: number } = {};
   if (plan.longKm != null && longest.km) {
-    const want = Math.min(Math.floor(plan.longKm * 11) / 10, cap.km, ceiling?.km ?? Number.POSITIVE_INFINITY);
+    // 10% or 0.5 km more, whichever is larger (running.md row 6; L1 review S2), within the cap and any ceiling.
+    const step = Math.max(Math.floor(plan.longKm * 11) / 10, plan.longKm + 0.5),
+      want = Math.min(step, cap.km, ceiling?.km ?? Number.POSITIVE_INFINITY);
     if (want > plan.longKm) out.longKm = Math.floor(want * 10) / 10;
   } else if (plan.longKm == null && longest.mins) {
-    const want = Math.min(round5(plan.longMins * 1.1), round5(cap.mins), ceiling?.mins ?? Number.POSITIVE_INFINITY);
+    // 10% (down to the 5) or 5 minutes more, whichever is larger, within the cap and any ceiling.
+    const step = Math.max(round5(plan.longMins * 1.1), plan.longMins + 5),
+      want = Math.min(step, round5(cap.mins), ceiling?.mins ?? Number.POSITIVE_INFINITY);
     if (want > plan.longMins) out.longMins = want;
   }
   return Object.keys(out).length ? out : null;

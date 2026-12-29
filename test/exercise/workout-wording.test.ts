@@ -48,6 +48,11 @@ describe('names with their days', () => {
       'Full body needs three days and you have two, so some sessions would wait until the next week.',
     );
   });
+  it('one day a week: what it works, with no promise about strength (final review, nit 1)', () => {
+    expect(recommend(A({ days: 1 })).reason).toBe(
+      'With one day a week, Full body works every big muscle in one full session.',
+    );
+  });
 });
 
 describe('the honest figure', () => {
@@ -58,7 +63,7 @@ describe('the honest figure', () => {
   it('Full body, 1 day says what it gives when it falls short of the usual sets', () => {
     const c = card(A({ days: 1, level: 'experienced' }), 'fb1');
     expect(c?.honest).toMatch(
-      /^About [a-z]+ hard sets for each main muscle a week\. Enough to hold strength; building is slower than on two or three days\.$/,
+      /^About [a-z]+ hard sets for each main muscle a week\. Building is slower than on two or three days\.$/,
     );
     // It's also a note, so Change programme's card shows it.
     expect(c?.notes[0]).toBe(c?.honest);
@@ -118,10 +123,10 @@ describe('back after a break, and 65 and over', () => {
     expect(liftLevel('some', 64)).toBe('some');
     expect(liftLevel('some', null)).toBe('some');
     expect(weeklySetsLine({ level: 'some', aim: 'general' }, 66)).toBe(
-      'About 6 hard sets for each main muscle a week at 65 and over, whichever you pick.',
+      'About 6 hard sets for each main muscle a week at 65 and over.',
     );
     expect(weeklySetsLine({ level: 'some', aim: 'general' }, 40)).toBe(
-      'About 10 hard sets for each main muscle a week at your level, whichever you pick.',
+      'About 10 hard sets for each main muscle a week at your level.',
     );
     expect(recommend(A({ days: 4, level: 'some' }), 70).reason).toContain('a gentler start');
   });

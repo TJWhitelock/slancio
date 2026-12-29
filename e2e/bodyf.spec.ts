@@ -179,7 +179,7 @@ test('inches: what is typed is saved as cm, and boxes left as they were keep the
       c.settings.units = { w: 'kg', h: 'cm', d: 'km', m: 'in' };
     }),
   ) as { docs: Record<string, unknown> };
-  docs.docs.body = { t: 1, data: { meas: [{ d: '2026-12-28', arm: 28, thigh: 56 }], bloods: [], checks: {} } };
+  docs.docs.body = { t: 1, data: { meas: [{ d: '2026-12-28', arm: 28, thigh: 56 }] } };
   const page = await open(browser, baseURL, 'bodyfinch@example.com', JSON.stringify(docs));
   await page.goto('/#you/body');
   await page
@@ -219,8 +219,6 @@ test('the Body log at 320 px: the five columns inside the card, each date on one
         { d: '2026-11-30', waist: 101.5, hips: 120.5, chest: 110.5, arm: 39.5, thigh: 70.5 },
         { d: '2026-12-28', waist: 100.5, hips: 119.5, chest: 109.5, arm: 38.5, thigh: 69.5 },
       ],
-      bloods: [],
-      checks: {},
     },
   };
   const page = await open(browser, baseURL, 'bodyfnarrow@example.com', JSON.stringify(docs), { width: 320 });

@@ -187,9 +187,12 @@ label.f,div.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t-cap);
 .seg{position:relative;display:grid;grid-template-columns:1fr 1fr;background:var(--fill);border-radius:var(--r-ctl);padding:4px;gap:0}
 .seg button{position:relative;z-index:1;border:0;background:transparent;border-radius:9px;padding:var(--s2);font-weight:400;font-size:var(--t-sub);color:var(--ink2);min-height:36px}
 /* 36 to look at, 44 to tap (combined review, 14 Dec): the tap area takes in the bar's 4px above and below, only in a
-   one-row bar (a wrapped one would reach into the next row; .tap bars are 44 already). */
-.seg.thumb:not(.tap) button::after{content:"";position:absolute;inset:-4px 0}
-:is(.daysbox .seg.days,.macbox .seg.sm,.cardiobox .seg) button::after{display:none}
+   one-row bar, chosen or not (final review S9; a wrapped one would reach into the next row; .tap bars are 44
+   already). */
+.seg.onerow:not(.tap) button::after{content:"";position:absolute;inset:-4px 0}
+/* Cardio's count bar can wrap, so none there. Edit a day's weekdays and Progress's macro bar keep it in one row and
+   drop it only in their wrapped layouts, in their container queries below (L1 review). */
+.cardiobox .seg button::after{display:none}
 .seg button.on{color:var(--ink);font-weight:600}
 /* Schedule's seven days: when they no longer fit one row at 44px each (a small phone or large text; measured in em,
    so it follows the text size), they go two rows, and the chosen day is filled rather than a sliding thumb. */
@@ -197,7 +200,7 @@ label.f,div.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t-cap);
 @container (max-width:19em){
   /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
   .daysbox .seg.days{grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:4px}
-  .daysbox .seg.days.thumb::before{display:none}
+  .daysbox .seg.days.thumb::before,.daysbox .seg.days button::after{display:none}
   .daysbox .seg.days button{min-height:44px}
   .daysbox .seg.days button.on{background:var(--surface);box-shadow:var(--e1)}
 }
@@ -1094,7 +1097,7 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 @container (max-width:18em){
   /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
   .macbox .seg.sm{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:4px}
-  .macbox .seg.sm.thumb::before{display:none}
+  .macbox .seg.sm.thumb::before,.macbox .seg.sm button::after{display:none}
   .macbox .seg.sm button{min-height:44px}
   .macbox .seg.sm button.on{background:var(--surface);box-shadow:var(--e1)}
 }
@@ -1669,6 +1672,9 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .hrtx{flex:1 1 12rem;min-width:0}
 .hsq i{width:10px;height:10px;border-radius:3px;border:1.5px solid var(--ink2);box-sizing:border-box}
 .hsq i.on{background:var(--accent);border-color:var(--accent)}
+/* Chips already 44px tall take no tap area beyond themselves, so a wrapped row's never reaches into the next row
+   (final review N2). */
+.daychips .chip::after,.chips.days .chip::after,.chips.tap .chip::after{display:none}
 .chips.days{gap:var(--s1)}
 .chips.days button.chip{min-width:var(--tap);min-height:var(--tap);justify-content:center;padding:0 var(--s2)}
 /* The one day control (Fable's review M3, mockup 8, 20 Dec): letters in 44px circles that wrap onto a second line
@@ -1864,7 +1870,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .pxring .pxdone svg{width:64px;height:64px;fill:none;stroke:var(--good);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 /* Recipes (P4, 21 Dec): the chips under the box; a figure not known in the row; the Filters sheet's Show button stays
    at the bottom while its body scrolls. */
-.rcchips{margin-top:var(--s3)}
 /* Filters (owner's mockup, 25 Dec): the chips over the list (on, with ×; a leave-out word in red), "+ Add filter"
    dashed, Clear all under them; in the sheet each group's heading with its own Clear, counts in lighter type, an option
    with none dimmed; the ingredient step's box and Add. */
@@ -1885,20 +1890,34 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .rfword{display:flex;gap:var(--s2);align-items:stretch}
 .rfword input{flex:1;min-width:0;min-height:var(--tap);border:0;border-radius:var(--r-ctl);background:var(--fill);color:var(--ink);padding:0 var(--s3);font-size:max(var(--t3),16px)}
 .rfword .btn{min-height:var(--tap);min-width:var(--tap)}
-/* The Recipes page (owner's mockup, 25 Dec): what already applies with Change, the tiles (two columns, one with large
-   text on a small phone: measured in em), and the search screen's bar (Back and the box). */
-.rcapplied{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 var(--s2);margin:var(--s2) 0 0;color:var(--ink2);font-size:var(--t-sub);overflow-wrap:break-word}
+/* The Recipes page as the list (batch H, 28 Dec): the search box (a button that opens the search, drawn as the box),
+   what applies from Settings with Nutrition settings, the chips' icons, Logged before and Recent, and each row's muted
+   kind line. */
+.rcfindbtn{display:flex;align-items:center;gap:var(--s2);width:100%;min-height:var(--tap);border:0;border-radius:var(--r-ctl);background:var(--fill);color:var(--ink2);padding:var(--s2) var(--s3);font:inherit;font-size:max(var(--t3),16px);text-align:start;font-weight:400;cursor:pointer}
+.rcfindbtn svg.ic{flex:none;width:20px;height:20px}
+.rcfindbtn span{min-width:0;overflow-wrap:break-word}
+.rcapplied{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 var(--s2);margin:0;color:var(--ink2);font-size:var(--t-sub);overflow-wrap:break-word}
 .rcapplied > span{min-width:0;flex:1 1 12em}
 .rcapplied .textbtn{flex:none;font-size:var(--t-sub);margin-right:calc(-1 * var(--s3))}
-.rckinds{container-type:inline-size}
-.rctiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2)}
-.rctiles > li{min-width:0;display:flex}
-.rctiles > li.all{grid-column:1 / -1}
-@container (max-width:17em){.rctiles{grid-template-columns:minmax(0,1fr)}}
-.rctile{flex:1;min-width:0;min-height:72px;border:0;border-radius:var(--r-card);background:var(--surface);color:var(--ink);padding:var(--s3);display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:var(--s1);text-align:start;font:inherit;cursor:pointer}
-.rctile .what{font-weight:600;overflow-wrap:anywhere}
-.rctile small{color:var(--ink2)}
-.rctiles > li.all .rctile{min-height:56px;flex-direction:row;align-items:center;justify-content:space-between}
+.rcchips .chip:is(.rfadd,.rfkind){display:inline-flex;align-items:center;gap:6px}
+.rcchips .chip svg.ic{flex:none;width:16px;height:16px}
+.rcmarks .rowbtn{width:100%}
+.rowbtn small.rckind{color:var(--ink2);font-size:var(--t-cap);font-weight:400}
+/* Save on the recipe page's bar: its own button, the bookmark filled once saved. */
+.rcsave{display:inline-flex;align-items:center;gap:var(--s1);min-width:var(--tap)}
+.navbar .rcsave{padding-left:var(--s2)}
+/* A small phone with large text: the icon alone, the word kept for screen readers, so it never runs into the title. */
+.navbar:has(.rcsave){container-type:inline-size}
+@container (max-width:11.5em){.navbar .rcsavet{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+.ic.mark{fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linejoin:round;width:18px;height:18px}
+.ic.mark.on{fill:var(--accent)}
+/* The Kind sheet: each kind a row to tick, its count, then a round box. */
+.rkkinds{margin-top:var(--s2)}
+.rkpick{width:100%}
+.rkpick small{flex:none;color:var(--ink2)}
+.rkbox{flex:none;display:grid;place-items:center;width:max(24px,1.5em);height:max(24px,1.5em);border:1.5px solid var(--ink-3);border-radius:50%;color:var(--on-good)}
+.rkbox svg{width:16px;height:16px}
+[aria-checked="true"]>.rkbox{background:var(--good);border-color:var(--good)}
 .rcfindbar{grid-template-columns:44px minmax(0,1fr);padding-right:var(--s4)}
 .rcfindbar .frfind{margin:var(--s1) 0}
 .btn.tonal.rcmore{color:var(--accent)}
@@ -2014,7 +2033,7 @@ p.foot.rcfoot{margin:0}
 /* The day's column fits its name at the type size and is the same on every day, so the sessions line up (review). */
 .fwday{display:grid;grid-template-columns:max(44px,calc(2.6 * var(--t-sub))) 1fr;gap:var(--s2);align-items:center;min-height:46px;padding:var(--s2) 0}
 .fwday + .fwday{border-top:.5px solid var(--line)}
-.fwd{font-size:var(--t-sub);color:var(--ink2);font-weight:600}
+.fwdname{font-size:var(--t-sub);color:var(--ink2);font-weight:600}
 .fwrows{display:flex;flex-direction:column;gap:2px;min-width:0}
 .fwrow{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s2)}
 /* A word breaks only when it is wider than its whole box (a long made-up name), never past the screen (review). */

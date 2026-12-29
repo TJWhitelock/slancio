@@ -9,9 +9,10 @@ import { type ReactNode, useEffect, useReducer, useRef, useState } from 'react';
 import { today } from '../../shared/model/dates.ts';
 import { slotName } from '../../shared/model/defaults.ts';
 import { FUEL } from '../../shared/recipes/browse.ts';
-import { LINE_PORTIONS, RECIPE_WORDS } from '../../shared/recipes/words.ts';
+import type { Meal } from '../../shared/recipes/types.ts';
+import { LINE_PORTIONS, LIST_WORDS, RECIPE_WORDS } from '../../shared/recipes/words.ts';
 import { NavBar } from '../components/NavBar.tsx';
-import { Info, Minus, Plus, Tick } from '../components/icons.tsx';
+import { Bookmark, Info, Minus, Plus, Tick } from '../components/icons.tsx';
 import { RadioGrid } from '../components/ui.tsx';
 import * as A from '../lib/actions.ts';
 import { answersNow } from '../lib/diet.ts';
@@ -38,7 +39,7 @@ import {
   setCook,
   yourMeal,
 } from '../lib/recipepage.ts';
-import { logItOn, logMeals, noteRecent } from '../lib/recipes.ts';
+import { logItOn, logMeals, noteRecent, savedNow, setSaved } from '../lib/recipes.ts';
 import { keptRecipe } from '../lib/recipestore.ts';
 import { openSheet, type RecipeView, ui } from '../lib/ui.ts';
 import { holdScreen } from '../lib/wake.ts';
@@ -51,8 +52,6 @@ export function RecipePage(): ReactNode {
   // biome-ignore lint/correctness/useExhaustiveDependencies: `tries` asks again (Try again)
   useEffect(() => {
     if (!code) return undefined;
-    // First in Recent as soon as it is opened (only its code is kept on the phone).
-    noteRecent(code);
     const stop = new AbortController();
     setRes(null);
     void fetchRecipe(code, stop.signal).then((r) => {
@@ -60,14 +59,19 @@ export function RecipePage(): ReactNode {
       // No connection (or a problem): this phone's copy of a recipe added to a day.
       const kept = r.k === 'offline' || r.k === 'error' ? keptRecipe(code) : null;
       const out: RecipeResult = kept ? { k: 'ok', r: kept } : r;
-      if (out.k === 'ok') rememberRecipe(out.r);
+      if (out.k === 'ok') {
+        rememberRecipe(out.r);
+        // First in Recent once it is shown, with its own meal (only these are kept on the phone).
+        noteRecent(out.r.code, out.r.body.meal);
+      }
       setRes(out);
     });
     return () => stop.abort();
   }, [code, tries]);
+  const d = res?.k === 'ok' ? res.r : null;
   return (
     <>
-      <NavBar title="Recipe" />
+      <NavBar title="Recipe" trailing={d ? <SaveButton code={d.code} meal={d.body.meal} /> : null} />
       {!v ? (
         <p className="muted rcstate">{RECIPE_WORDS.gone}</p>
       ) : res === null ? (
@@ -89,6 +93,18 @@ export function RecipePage(): ReactNode {
         </div>
       )}
     </>
+  );
+}
+
+/** Save (28 Dec): its own button in the top bar, pressed once saved ("Saved", the icon filled); the same button takes
+ *  it off. One list, no folders; it goes with the account. */
+function SaveButton({ code, meal }: { code: string; meal: Meal }): ReactNode {
+  const on = savedNow(code);
+  return (
+    <button type="button" className="btn text sm rcsave" aria-pressed={on} onClick={() => setSaved(code, meal, !on)}>
+      <Bookmark on={on} />
+      <span className="rcsavet">{on ? LIST_WORDS.savedOn : LIST_WORDS.save}</span>
+    </button>
   );
 }
 

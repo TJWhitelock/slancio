@@ -4,7 +4,7 @@
 // share of the calorie target, or of protein with calories off), the salt and saturated-fat caps from the switches,
 // the moderate protein share with Moderate protein on, diet and allergies (always on), and the filters. The Worker picks
 // each recipe's size with the same rules (shared/recipes/rules.ts). Nothing here reads or changes a day.
-import { LEAVE_OUT_LINE, type LeaveOut, leaveOutAllows } from '../../shared/model/leaveout.ts';
+import { LEAVE_OUT_LINE, type LeaveOut } from '../../shared/model/leaveout.ts';
 import { ALLERGEN_NAME, type Allergen, type Diet } from '../../shared/model/prefs.ts';
 import { DIET_NAME } from '../../shared/model/diet.ts';
 import { kindOf, slotsFor } from '../../shared/model/defaults.ts';
@@ -12,7 +12,6 @@ import type { DaySlot } from '../../shared/model/types.ts';
 import {
   DIET_ALLOWS,
   DIET_FILTERS,
-  dietAllows,
   type DietFilter,
   type EatingTimes,
   type EquipmentFilter,
@@ -51,16 +50,27 @@ import {
 } from '../../shared/recipes/types.ts';
 import { FILTER_WORDS, LINE_OVERNIGHT, LIST_WORDS, NUTRIENT_WORDS, SWITCH_WORDS } from '../../shared/recipes/words.ts';
 import { FOOD_SWITCHES } from '../../shared/model/foodprefs.ts';
+import { RECIPES_PART } from '../../shared/model/merge.ts';
+import {
+  isRecipeCode,
+  isSavedIn,
+  type LoggedMark,
+  loggedOf,
+  type RecipeMarks,
+  SAVED_MAX,
+  savedOf,
+  withLogged,
+  withLoggedBack,
+  withSaved,
+} from '../../shared/model/recipemarks.ts';
 import { answersNow, dietNow } from './diet.ts';
-import { cfg } from './docs.ts';
+import { cfg, save } from './docs.ts';
 import { emit } from './events.ts';
 import { leaveOutNow, moderateShare, switchesNow, timesNow } from './foodprefs.ts';
-import type { RecipeData } from './recipepage.ts';
 import { fuelLive } from './recipestatus.ts';
 import { DEFAULT_WINDOWS, type MainMeal, type MealWindow, mealAnchor } from './mealtimes.ts';
 import { lsPut, RECENT, readJson } from './storage.ts';
 import { account } from './sync.ts';
-import type { RecipeListView } from './ui.ts';
 import { logsFood } from './foodlog.ts';
 
 /** Ready in: the Filters sheet's choices (and Any), as the Worker takes them (rules.ts READY_IN). */
@@ -87,11 +97,11 @@ export interface ListFilters {
   fuel: boolean;
   /** Any of these cuisines (offered from the cuisines the meal has; owner, 23 Dec). */
   cuisines: Cuisine[];
-  /** One dish family, from a tile on the Recipes page (owner, 24 and 25 Dec); null is All. Not one of the Filters. */
-  family: Family | null;
-  /** Any of these dish families: the Recipes page's Something different (the small ones, 25 Dec). Not one of the
-   *  Filters. */
+  /** Kind (batch H, 28 Dec): any of these dish families, picked in the Kind sheet or the Filters sheet; none is every
+   *  kind. */
   families: Family[];
+  /** Saved: only the recipes saved (the Saved chip, 28 Dec). */
+  saved: boolean;
   /** Any of these main proteins (Filters, 25 Dec; offered once the live import's rows carry one). */
   proteins: Protein[];
   /** Ingredient words (Filters › Ingredients): each in the name or an ingredient's name, or in neither. Lower case,
@@ -112,8 +122,8 @@ export const noFilters = (meal: Meal, sw: Partial<FoodSwitches> = {}): ListFilte
   sw: { ...sw },
   fuel: false,
   cuisines: [],
-  family: null,
   families: [],
+  saved: false,
   proteins: [],
   must: [],
   avoid: [],
@@ -140,6 +150,8 @@ export const filterCount = (f: ListFilters, base: FoodSwitches = switchesNow()):
     f.keeps.length +
     (f.diet ? 1 : 0) +
     (f.fuel && fuelLive() ? 1 : 0) +
+    (f.saved ? 1 : 0) +
+    f.families.length +
     f.cuisines.length +
     f.proteins.length +
     f.must.length +
@@ -234,20 +246,27 @@ export interface SearchBody {
     /** Before training, only while the live import has a pre-training recipe. */
     fuel?: true;
     cuisines?: Cuisine[];
-    family?: Family;
     families?: Family[];
     proteins?: Protein[];
     must?: string[];
     avoid?: string[];
     sort?: Sort;
+    /** Only these recipes: the meal's saved ones (Saved), or Logged before's or Recent's. */
+    codes?: string[];
   };
   /** "Also leave out" (Settings › Nutrition), only when something is ticked. */
   leaveOut?: LeaveOut[];
 }
 
 /** What the search asks for, from the plan now and the filters, with the list's switches. A meal not offered now is the
- *  first one that is; a diet that no longer narrows the one in Settings is left out. */
-export function searchBody(f: ListFilters, q: string, sw: FoodSwitches = listSwitches(f)): SearchBody {
+ *  first one that is; a diet that no longer narrows the one in Settings is left out. Saved sends the meal's saved
+ *  codes; `codes` (Logged before, Recent) asks for only those. */
+export function searchBody(
+  f: ListFilters,
+  q: string,
+  sw: FoodSwitches = listSwitches(f),
+  codes: string[] | null = null,
+): SearchBody {
   const s = cfg().settings,
     times = timesNow(),
     offered = mealsOffered(times),
@@ -261,12 +280,13 @@ export function searchBody(f: ListFilters, q: string, sw: FoodSwitches = listSwi
   if (f.diet && dietNarrows(dietNow(cfg()), f.diet)) filters.diet = f.diet;
   if (f.fuel && fuelLive()) filters.fuel = true;
   if (f.cuisines.length) filters.cuisines = [...f.cuisines];
-  if (f.family) filters.family = f.family;
   if (f.families.length) filters.families = [...f.families];
   if (f.proteins.length) filters.proteins = [...f.proteins];
   if (f.must.length) filters.must = [...f.must];
   if (f.avoid.length) filters.avoid = [...f.avoid];
   if (f.sort !== 'fit') filters.sort = f.sort;
+  if (codes) filters.codes = codes.slice(0, SAVED_MAX);
+  else if (f.saved) filters.codes = savedFor(meal);
   return {
     diet: dietNow(cfg()),
     allergens: answersNow(cfg()).allergens,
@@ -306,6 +326,10 @@ export interface ListRow {
   fuel: Fuel | null;
   /** Its carbohydrate for your portion, in grams (null when not known, or not a pre-training recipe). */
   carbs: number | null;
+  /** Its dish family, for the row's kind line (null from a Worker that doesn't send it). */
+  family: Family | null;
+  /** It freezes: "Freezes" on the kind line. */
+  freezes: boolean;
 }
 export interface SearchAnswer {
   rows: ListRow[];
@@ -314,16 +338,13 @@ export interface SearchAnswer {
   /** The cuisines the meal has within diet and allergies (none from an import before them). */
   cuisines: Cuisine[];
   /** The dish families the meal has under everything else asked, with how many recipes each, biggest first (none
-   *  from an import before them): the Dish row. */
+   *  from an import before them): Kind's options. */
   families: { family: Family; n: number }[];
   /** The recipes opened on this phone moved a recipe of this list later: the foot says so. */
   unopenedFirst: boolean;
   /** Which order the list is in (the live import and the week; null from an older Worker): a later page in another
    *  starts the list again. */
   order: string | null;
-  /** How many of the list are ready in 30 minutes, freeze, and are for before training (0 from an older Worker): the
-   *  Recipes page's Or start from offers only the ones with a recipe. */
-  quick: Quick;
   /** How many each option of the Filters sheet would give, each group counted with every other one applied (none
    *  from an older Worker); `proteins` only once the live import's rows carry a main protein, else null. */
   facets: Facets;
@@ -331,16 +352,13 @@ export interface SearchAnswer {
 export const GOOD_FOR = ['freezes', 'packed-lunch', 'fuel', 'microwave-only', 'no-cook'] as const;
 export type GoodFor = (typeof GOOD_FOR)[number];
 export interface Facets {
+  /** Kind: each dish family the meal has under everything else asked (the answer's families). */
+  families: Partial<Record<Family, number>>;
   cuisines: Partial<Record<Cuisine, number>>;
   /** By "15" … "60", and "any". */
   readyIn: Partial<Record<string, number>>;
   proteins: Partial<Record<Protein, number>> | null;
   good: Partial<Record<GoodFor, number>>;
-}
-export interface Quick {
-  ready30: number;
-  freezes: number;
-  fuel: number;
 }
 
 type Obj = Record<string, unknown>;
@@ -367,12 +385,15 @@ function parseRow(v: unknown): ListRow | null {
     reason: typeof v.reason === 'string' ? v.reason.slice(0, 40) : '',
     fuel: FUEL_KEYS.includes(v.fuel as Fuel) ? (v.fuel as Fuel) : null,
     carbs: FUEL_KEYS.includes(v.fuel as Fuel) ? figure(v.carbs) : null,
+    family: FAMILY_KEYS.includes(v.family as Family) ? (v.family as Family) : null,
+    freezes: Array.isArray(v.keeps) && v.keeps.includes('freezes'),
   };
 }
 /** The Worker's answer, checked: rows it can't read are dropped. Null when it isn't a search answer at all. */
 export function parseAnswer(v: unknown): SearchAnswer | null {
   if (!isObj(v) || !Array.isArray(v.rows)) return null;
   const lo = isObj(v.left_out) ? v.left_out : {};
+  const families = parseFamilies(v.families);
   return {
     rows: v.rows.map(parseRow).filter((r): r is ListRow => r !== null),
     matched: count(v.matched),
@@ -383,19 +404,14 @@ export function parseAnswer(v: unknown): SearchAnswer | null {
       filters: count(lo.filters),
     },
     cuisines: Array.isArray(v.cuisines) ? CUISINE_KEYS.filter((c) => (v.cuisines as unknown[]).includes(c)) : [],
-    families: parseFamilies(v.families),
+    families,
     unopenedFirst: v.unopened_first === true,
     order: typeof v.order === 'string' && v.order.length <= 120 ? v.order : null,
-    facets: parseFacets(v.facets),
-    quick: {
-      ready30: count(isObj(v.quick) ? v.quick.ready30 : 0),
-      freezes: count(isObj(v.quick) ? v.quick.freezes : 0),
-      fuel: count(isObj(v.quick) ? v.quick.fuel : 0),
-    },
+    facets: { ...parseFacets(v.facets), families: Object.fromEntries(families.map((x) => [x.family, x.n])) },
   };
 }
 /** The answer's counts per option: known keys with whole counts only. */
-function parseFacets(v: unknown): Facets {
+function parseFacets(v: unknown): Omit<Facets, 'families'> {
   const pick = <K extends string>(o: unknown, keys: readonly K[]): Partial<Record<K, number>> => {
     const out: Partial<Record<K, number>> = {};
     if (isObj(o))
@@ -438,6 +454,18 @@ export const cuisineOrder = (list: readonly Cuisine[]): Cuisine[] => [
   ...list.filter((c) => !BIG_FOUR.includes(c)).sort((a, b) => CUISINES[a].localeCompare(CUISINES[b], 'en-GB')),
 ];
 
+/** Kind's options: the meal's dish families with a recipe under everything else asked, biggest first (as the answer
+ *  has them), then any picked that has none now, so it can be taken off. */
+export function kindOrder(facets: Pick<Facets, 'families'> | null, picked: readonly Family[]): Family[] {
+  const have = Object.keys(facets?.families ?? {}).filter((k): k is Family => FAMILY_KEYS.includes(k as Family));
+  return [...have, ...picked.filter((k) => !have.includes(k))];
+}
+/** "Show N breakfasts" in the Kind sheet: the kinds picked (each recipe has one, so their counts add up), or every
+ *  kind with none picked. */
+export function kindCount(facets: Pick<Facets, 'families'>, picked: readonly Family[]): number {
+  const n = (k: string): number => facets.families[k as Family] ?? 0;
+  return (picked.length ? picked : Object.keys(facets.families)).reduce((t, k) => t + n(k), 0);
+}
 /** Diet and allergies left out more than half of the recipes looked at: how many, of how many, and how many are left
  *  before the filters. */
 export function dietMost(a: SearchAnswer | null): { out: number; total: number; left: number } | null {
@@ -566,222 +594,145 @@ export function keptOther(key: string, now = Date.now()): ListRow[] | null {
   return otherKept && otherKept.key === key && now - otherKept.at < KEEP_LIST_MS ? otherKept.rows : null;
 }
 
-// --- recent recipes (UX review, 23 Dec) ------------------------------------------------------------------------------
+// --- recent recipes (UX review, 23 Dec; the meal's last 10 on a list of their own, 28 Dec) ---------------------------
 
-/** A recipe opened lately, as Recent on the list shows it. */
-export interface Recent {
-  code: string;
-  name: string;
-  meal: Meal;
-}
-const RECENT_MAX = 3;
-/** How many opened codes are kept, for the search to put after the rest of their band (the Worker's SEEN_MAX). */
+/** How many the Recent list shows: the meal's latest opened. */
+export const RECENT_MAX = 10;
+/** How many opened recipes are kept, for the search to put after the rest of their band (the Worker's SEEN_MAX). */
 const OPENED_MAX = 50;
-const CODE_RE = /^[A-Za-z0-9_-]{1,16}$/;
-/** The codes of the recipes opened lately on this phone, newest first, at most OPENED_MAX (only the codes are kept). */
-export function openedCodes(): string[] {
+/** A recipe opened on this phone: its code and its meal (only these are kept). */
+interface Opened {
+  c: string;
+  m: Meal;
+}
+function openedList(): Opened[] {
   const list = readJson(RECENT).list;
   if (!Array.isArray(list)) return [];
-  const out: string[] = [];
-  for (const c of list)
-    if (typeof c === 'string' && CODE_RE.test(c) && !out.includes(c) && out.length < OPENED_MAX) out.push(c);
-  return out;
-}
-/** The codes of the last few recipes opened on this phone, newest first: Recent. */
-export const recentCodes = (): string[] => openedCodes().slice(0, RECENT_MAX);
-/** A recipe opened: first in Recent, at once. */
-export function noteRecent(code: string): void {
-  if (!CODE_RE.test(code)) return;
-  lsPut(RECENT, JSON.stringify({ list: [code, ...openedCodes().filter((c) => c !== code)].slice(0, OPENED_MAX) }));
-}
-/** Recent as the list shows it: each code's name and meal from the phone's copy of its page (`find`), and only those
- *  the diet, allergies and "Also leave out" ticks always on allow, as the list itself. One with no copy yet is left
- *  out until it has one. */
-export function recentRows(
-  codes: readonly string[],
-  find: (code: string) => RecipeData | null,
-  diet: Diet,
-  allergens: readonly Allergen[],
-  leave: readonly LeaveOut[] = [],
-): Recent[] {
-  const out: Recent[] = [];
-  for (const code of codes) {
-    const b = find(code)?.body;
-    if (!b || !MEALS.includes(b.meal)) continue;
-    if (!dietAllows({ diet: b.diet, allergens: b.allergens.contains }, diet, allergens)) continue;
-    if (!leaveOutAllows((b as { tags?: unknown }).tags, leave)) continue;
-    out.push({ code, name: b.name, meal: b.meal });
+  const out: Opened[] = [];
+  for (const x of list) {
+    const o = isObj(x) ? x : {};
+    if (isRecipeCode(o.c) && MEALS.includes(o.m as Meal) && !out.some((y) => y.c === o.c) && out.length < OPENED_MAX)
+      out.push({ c: o.c, m: o.m as Meal });
   }
   return out;
 }
+/** The codes of the recipes opened lately on this phone, newest first, at most OPENED_MAX. */
+export const openedCodes = (): string[] => openedList().map((x) => x.c);
+/** Recent: the meal's last RECENT_MAX recipes opened on this phone, newest first. */
+export const recentFor = (meal: Meal): string[] =>
+  openedList()
+    .filter((x) => x.m === meal)
+    .slice(0, RECENT_MAX)
+    .map((x) => x.c);
+/** A recipe shown: first in Recent, at once, with its own meal. */
+export function noteRecent(code: string, meal: Meal): void {
+  if (!isRecipeCode(code) || !MEALS.includes(meal)) return;
+  const list = [{ c: code, m: meal }, ...openedList().filter((x) => x.c !== code)].slice(0, OPENED_MAX);
+  lsPut(RECENT, JSON.stringify({ list }));
+}
 
-// --- the list's own state, shared by the page and its Filters sheet -------------------------------------------------
+// --- Saved and Logged before (28 Dec): in the plan, so they go with the account (shared/model/recipemarks.ts) ----------
+
+/** The plan's marks, when this version can read them (another version is left as it is). */
+const marks = (): RecipeMarks | undefined => {
+  const m = cfg().recipes;
+  return m?.v === 1 ? m : undefined;
+};
+/** Whether this version can change the marks (none yet, or its own version). */
+const marksOurs = (): boolean => cfg().recipes === undefined || cfg().recipes?.v === 1;
+export const savedNow = (code: string): boolean => isSavedIn(marks(), code);
+/** The meal's saved codes, the latest first: what the Saved chip sends. */
+export const savedFor = (meal: Meal): string[] => savedOf(marks(), meal);
+/** Saves a recipe, or takes it off Saved. */
+export function setSaved(code: string, meal: Meal, on: boolean): void {
+  if (!marksOurs() || !isRecipeCode(code) || savedNow(code) === on) return;
+  cfg().recipes = withSaved(marks(), code, meal, on, Date.now());
+  save('cfg', RECIPES_PART);
+}
+/** The most recipes the Logged before list asks for (one answer, newest first). */
+export const LOGGED_LIST_MAX = 50;
+/** The meal's Logged before, the latest first. */
+export const loggedFor = (meal: Meal): LoggedMark[] => loggedOf(marks(), meal).slice(0, LOGGED_LIST_MAX);
+/** Log it: the recipe first in Logged before, with today. Returns what puts it back as it was (Undo). */
+export function noteLogged(code: string, meal: Meal, d: string): () => void {
+  if (!marksOurs() || !isRecipeCode(code)) return () => undefined;
+  const was = marks()?.logged.find((x) => x.c === code) ?? null;
+  cfg().recipes = withLogged(marks(), code, meal, d);
+  save('cfg', RECIPES_PART);
+  return () => {
+    if (!marksOurs()) return;
+    cfg().recipes = withLoggedBack(marks(), code, was);
+    save('cfg', RECIPES_PART);
+  };
+}
+/** A list's rows in the order of `codes` (Logged before and Recent: the latest first), any others after. */
+export function inOrder(rows: readonly ListRow[], codes: readonly string[]): ListRow[] {
+  const at = new Map(codes.map((c, i) => [c, i]));
+  return [...rows].sort((a, b) => (at.get(a.code) ?? codes.length) - (at.get(b.code) ?? codes.length));
+}
+
+// --- the list's own state, shared by the page and its sheets --------------------------------------------------------
 
 let filters: ListFilters | null = null;
 /** The list's filters now (a meal picked by the time of day the first time). */
 export function listFilters(): ListFilters {
   const offered = mealsNow();
   if (!filters) filters = noFilters(defaultMeal(new Date().getHours(), offered, timesNow()));
-  if (!offered.includes(filters.meal)) filters = { ...filters, meal: offered[0] ?? 'dinner' };
+  if (!offered.includes(filters.meal)) filters = { ...filters, meal: offered[0] ?? 'dinner', families: [] };
   return filters;
 }
 export function setListFilters(f: ListFilters): void {
   filters = f;
-  // The dish dropped (the Recipes page's chips and sheet work on its filters, with no dish): the list last opened is
-  // no longer the one in memory, so its address is put back when it is shown again (Forward).
-  // Its dish and start only: a meal not offered now stands in for the address's (listFilters), and is not another list.
-  if (lastView && !sameView({ ...listView(f, listStart), meal: lastView.meal }, lastView)) lastView = null;
   emit();
 }
 /** Clear all and Clear filters: every filter added on the list off, the switches back as Settings › Nutrition has
- *  them (the person's own choices: never all off; owner, 25 Dec), the list's meal and dish kept (its family, or
- *  Something different's families). */
-export const clearedFor = (f: ListFilters): ListFilters => ({
-  ...noFilters(f.meal),
-  family: f.family,
-  families: [...f.families],
-});
+ *  them (the person's own choices: never all off; owner, 25 Dec), the list's meal kept. */
+export const clearedFor = (f: ListFilters): ListFilters => noFilters(f.meal);
+/** Another meal on the Recipes page: the filters stay, but not Kind (each meal has its own kinds). */
+export function setPageMeal(m: Meal): void {
+  filters = { ...listFilters(), meal: m, families: [] };
+  emit();
+}
+/** An old list's address (before 28 Dec: a dish, the small dishes, a start chip or All) as the Recipes page's filters:
+ *  that meal, those kinds, the start chip's filter on, nothing else. */
+export function linkFilters(v: { meal: Meal; families: readonly Family[]; start: QuickStart | null }): ListFilters {
+  const f: ListFilters = { ...noFilters(v.meal), families: [...v.families] };
+  if (v.start === 'ready30') f.readyIn = 30;
+  if (v.start === 'freezes') f.keeps = ['freezes'];
+  if (v.start === 'fuel') f.fuel = true;
+  return f;
+}
+/** The Recipes page opened from an old list's address: its filters put in place, quietly, before it is drawn. */
+export function takeLink(v: Parameters<typeof linkFilters>[0]): void {
+  filters = linkFilters(v);
+}
+/** An old list address's start chip. */
+export type QuickStart = 'ready30' | 'freezes' | 'fuel';
 
-// --- the Recipes page: pick first, then the list; search behind the magnifier (owner's mockup, 25 Dec) ---------------
-
-/** A dish family with fewer recipes than this (for the meal, your diet and allergies) goes in Something different. */
-export const FOLD_UNDER = 3;
-/** The Recipes page's tiles: All with how many, each dish family with FOLD_UNDER or more (biggest first, as the answer
- *  has them), and the rest folded into Something different. With no family that big there is only All: Something
- *  different would be the same list. */
-export function pickTiles(
-  families: SearchAnswer['families'],
-  matched: number,
-): { all: number; tiles: SearchAnswer['families']; other: { families: Family[]; n: number } | null } {
-  const tiles = families.filter((x) => x.n >= FOLD_UNDER),
-    small = families.filter((x) => x.n < FOLD_UNDER);
-  return {
-    all: matched,
-    tiles,
-    other:
-      tiles.length && small.length
-        ? { families: small.map((x) => x.family), n: small.reduce((t, x) => t + x.n, 0) }
-        : null,
-  };
-}
-/** Or start from: a list with one of these on from the start. */
-export type Start = 'ready30' | 'freezes' | 'fuel';
-const START_ORDER: readonly Start[] = ['ready30', 'freezes', 'fuel'];
-/** Or start from's chips: only those with a recipe (Before training only once the live import has one). */
-export function startChips(quick: Quick, fuel = fuelLive()): { key: Start; text: string }[] {
-  return START_ORDER.filter((k) => quick[k] > 0 && (k !== 'fuel' || fuel)).map((key) => ({
-    key,
-    text: LIST_WORDS.start[key],
-  }));
-}
-/** Whether the start chip's filter is still on. */
-const startOn = (f: ListFilters, k: Start): boolean =>
-  k === 'ready30' ? f.readyIn === 30 : k === 'freezes' ? f.keeps.includes('freezes') : f.fuel;
-/** The list's title: its dish, Something different, the start chip it came from while that is still on, else "All
- *  dinners". */
-export function listTitle(f: ListFilters, from: Start | null = null): string {
-  if (f.family) return FAMILIES[f.family].name;
-  if (f.families.length) return LIST_WORDS.other;
-  if (from && startOn(f, from)) return LIST_WORDS.start[from];
-  return LIST_WORDS.allOf(f.meal);
-}
-/** What already applies from your settings, on the Recipes page: "Vegetarian · no peanuts · less salt · sized for your
- *  dinner" (as written for one when there is no aim). */
+/** What already applies from your settings, over the list: "Vegetarian · no peanuts · less salt"; null with nothing
+ *  to say (the sizing is in the list's heading). */
 export function appliedLine(
   diet: Diet,
   allergens: readonly Allergen[],
   leave: readonly LeaveOut[],
   sw: Partial<FoodSwitches>,
-  meal: Meal,
-  asWritten: boolean,
-): string {
+): string | null {
   const t = [
     ...(diet === 'any' ? [] : [DIET_NAME[diet]]),
     ...allergens.map((a) => `no ${ALLERGEN_NAME[a].toLowerCase()}`),
     ...leave.map((k) => LEAVE_OUT_LINE[k]),
     ...FOOD_SWITCHES.filter((k) => sw[k]).map((k) => SWITCH_WORDS[k].label.toLowerCase()),
-    asWritten ? LIST_WORDS.asWrittenShort : LIST_WORDS.sizedFor(meal),
   ].join(' · ');
-  return `${t.charAt(0).toUpperCase()}${t.slice(1)}`;
+  return t ? `${t.charAt(0).toUpperCase()}${t.slice(1)}` : null;
 }
 /** What applies on the Recipes page, from Settings and the list's switches now (so it always matches what is asked). */
-export function pageLine(f: ListFilters): string {
-  return appliedLine(
-    dietNow(cfg()),
-    answersNow(cfg()).allergens,
-    leaveOutNow(),
-    listSwitches(f),
-    f.meal,
-    aimNow(f.meal).by === 'none',
-  );
+export function pageLine(f: ListFilters): string | null {
+  return appliedLine(dietNow(cfg()), answersNow(cfg()).allergens, leaveOutNow(), listSwitches(f));
 }
-/** Where the list was opened from: a start chip names it (for its title), a tile none. */
-let listStart: Start | null = null;
-export const listFrom = (): Start | null => listStart;
-/** The list for a tile or a start chip: its own filters, from the start. */
-export function setListFrom(f: ListFilters, from: Start | null): void {
-  listStart = from;
-  filters = f;
-  lastView = listView(f, from);
-  emit();
-}
-/** The list for a tile or a start chip (Filters, 25 Dec: the filters on carry over): its meal and dish, and a start
- *  chip's own filter added. */
-export function dishFilters(
-  meal: Meal,
-  dish: { family?: Family; families?: Family[] },
-  start: Start | null,
-): ListFilters {
-  const f = { ...listFilters(), meal, family: dish.family ?? null, families: [...(dish.families ?? [])] };
-  return start ? withStart(f, start) : f;
-}
-/** A start chip's filter on, the rest as they are. */
-function withStart(f: ListFilters, k: Start): ListFilters {
-  // A stricter time already on stays (30 min or less never widens 15).
-  if (k === 'ready30') return { ...f, readyIn: f.readyIn && f.readyIn < 30 ? f.readyIn : 30 };
-  if (k === 'freezes') return { ...f, keeps: f.keeps.includes('freezes') ? f.keeps : [...f.keeps, 'freezes'] };
-  return { ...f, fuel: true };
-}
-/** What the Recipes page (and the search, for each meal) asks with: the filters on, no dish. */
-export const pageFilters = (meal: Meal = listFilters().meal): ListFilters => ({
-  ...listFilters(),
-  meal,
-  family: null,
-  families: [],
-});
-/** A list's meal and dish (for its address). */
-export const listView = (f: ListFilters, from: Start | null): RecipeListView => ({
-  meal: f.meal,
-  family: f.family,
-  families: [...f.families],
-  start: from,
-});
-/** The same list, whatever filters are on now. */
-export const sameView = (a: RecipeListView, b: RecipeListView): boolean =>
-  a.meal === b.meal &&
-  a.family === b.family &&
-  a.start === b.start &&
-  a.families.length === b.families.length &&
-  a.families.every((x, i) => b.families[i] === x);
-/** The list last opened or put back, by its address: an address is put back once, so filters changed on it since
- *  (a quick chip, or a meal not offered now standing in for its own) stay. */
-let lastView: RecipeListView | null = null;
-/** Another meal on the Recipes page: its own filters, and the next list drawn puts its address back (Forward to the
- *  list last opened shows that list, not this meal's). */
-export function setPageMeal(m: Meal): void {
-  filters = { ...listFilters(), meal: m, family: null, families: [] };
-  lastView = null;
-  emit();
-}
-/** The list its address names (a reload, a link, Back or Forward to another list), when it isn't the one last opened
- *  or put back: put back quietly, before it is drawn. */
-export function restoreList(v: RecipeListView | null): void {
-  if (!v || (lastView && sameView(lastView, v))) return;
-  // The filters on stay (none after a reload).
-  filters = dishFilters(v.meal, { ...(v.family ? { family: v.family } : {}), families: v.families }, v.start);
-  listStart = v.start;
-  lastView = v;
-}
+/** The list's heading (28 Dec): "59 breakfasts · sized for yours", "· as written" with no aim, and the order when it
+ *  isn't best fit. */
+export const listHeading = (n: number, meal: Meal, asWritten: boolean, sort: Sort = 'fit'): string =>
+  LIST_WORDS.heading(n, meal, asWritten, sort);
 /** The search screen's words (its own: the list's Filters never see them). */
 let searchText = '';
 export const searchWords = (): string => searchText;
@@ -819,10 +770,13 @@ export interface AppliedChip {
   off: ListFilters;
   avoid?: true;
 }
-/** Every filter on, as chips that take it off (the list's quick chips show 30 min or less, Freezes and Before
- *  training themselves when `quick`), in the sheet's order; the switches the list uses among them. */
+/** Every filter on, as chips that take it off (the page's quick chips show Saved, 30 min or less, Freezes and Before
+ *  training themselves when `quick`), in the sheet's order (Kind first); the switches the list uses among them. */
 export function appliedChips(f: ListFilters, quick: boolean, fuel = fuelLive()): AppliedChip[] {
   const out: AppliedChip[] = [];
+  for (const k of f.families)
+    out.push({ key: `f-${k}`, text: FAMILIES[k].name, off: { ...f, families: f.families.filter((x) => x !== k) } });
+  if (f.saved && !quick) out.push({ key: 'saved', text: LIST_WORDS.saved, off: { ...f, saved: false } });
   for (const c of f.cuisines)
     out.push({ key: `c-${c}`, text: CUISINES[c], off: { ...f, cuisines: f.cuisines.filter((x) => x !== c) } });
   if (f.readyIn && !(quick && f.readyIn === 30))

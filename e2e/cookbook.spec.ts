@@ -91,16 +91,12 @@ async function allOf(page: Page, meal: string): Promise<void> {
   if (!(await page.locator('#app .rcmeal').count()))
     await page.getByRole('button', { name: 'Back to Recipes' }).click();
   await page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: meal }).click();
-  await expect(page.locator('#rc-kind')).toHaveText(`What kind of ${meal.toLowerCase()}?`);
-  await page.locator('#app .rctiles .rctile').first().click();
-  await expect(page.locator('#app .navbar h1')).toHaveText(/^All /);
+  await expect(page.locator('#rc-h')).toHaveText(new RegExp(`^\\d+ ${meal.toLowerCase()}`));
   await page.waitForFunction(() => !document.querySelector('#app')?.getAnimations().length);
 }
-/** The Recipes page, then All dinners (the clock is at dinner time). */
+/** The Recipes page: the dinners (the clock is at dinner time). */
 async function toRecipes(page: Page): Promise<void> {
   await toPage(page);
-  await page.locator('#app .rctiles .rctile').first().click();
-  await expect(h1(page, 'All dinners')).toBeVisible();
   await expect(rows(page).first()).toBeVisible();
   await page.waitForFunction(() => !document.querySelector('#app')?.getAnimations().length);
 }
@@ -193,7 +189,7 @@ test('Back from a recipe: the list is still there, where it was on screen, with 
   });
   // The app's own back arrow, then the phone's Back.
   await page.getByRole('button', { name: /^Back to/ }).click();
-  await expect(h1(page, 'All dinners')).toBeVisible();
+  await expect(h1(page, 'Recipes')).toBeVisible();
   await expect(page.getByText('Loading recipes…')).toHaveCount(0);
   // The row opened is still where it was on screen. (Within a pixel: the page can come back at a fraction of one.)
   const was = await tapped();
@@ -202,7 +198,7 @@ test('Back from a recipe: the list is still there, where it was on screen, with 
   await last.getByRole('button').click();
   await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();
   await page.goBack();
-  await expect(h1(page, 'All dinners')).toBeVisible();
+  await expect(h1(page, 'Recipes')).toBeVisible();
   const again = await tapped();
   await expect.poll(async () => Math.abs((await top()) - again)).toBeLessThanOrEqual(1);
   await page.waitForTimeout(500);
@@ -262,7 +258,7 @@ test('the screen stays on while a recipe is open, and is let go on leaving it', 
   await expect(page.getByRole('heading', { level: 2, name: 'Test bowl, every unit' })).toBeVisible();
   await expect.poll(wl).toBe('on');
   await page.getByRole('button', { name: /^Back to/ }).click();
-  await expect(h1(page, 'All dinners')).toBeVisible();
+  await expect(h1(page, 'Recipes')).toBeVisible();
   await expect.poll(wl).toBe('on,off');
   await page.context().close();
 });
@@ -275,7 +271,9 @@ test('20 at a time: Show 20 more adds the next page, with the focus on its first
   await importRecipes(baseURL);
   const page = await open(browser, baseURL, { user: 'cookrxe@example.com' });
   // A recipe opened on this phone before (only its code is kept).
-  await page.evaluate(() => localStorage.setItem('plantracker:recentrecipes', JSON.stringify({ list: ['t-many-3'] })));
+  await page.evaluate(() =>
+    localStorage.setItem('plantracker:recentrecipes', JSON.stringify({ list: [{ c: 't-many-3', m: 'dinner' }] })),
+  );
   // The Worker's answer, a page of 20 from the offset asked, for more made-up recipes than one page.
   const asked: { offset?: number; seen?: string[] }[] = [];
   await page.route('**/api/recipes/search', (r) => {
@@ -497,15 +495,15 @@ test('the Recipes page has the meal, not the diet chips; the list its quick chip
   // The meal is not counted as a filter.
   await expect(page.getByRole('button', { name: 'Clear all' })).toHaveCount(0);
   const quick = (name: string) => page.locator('#app .rcchips').getByRole('button', { name, exact: true });
-  for (const q of ['30 min or less', 'Freezes', 'Before training'])
+  for (const q of ['Saved', '30 min or less', 'Freezes', 'Before training'])
     await expect(quick(q)).toHaveAttribute('aria-pressed', 'false');
   await expect(quick('Vegan')).toHaveCount(0);
   // A row: time first, whole grams of protein; no diet word.
-  await expect(rows(page).first().locator('small').first()).toHaveText(/^\d+ min · \d+ kcal · \d+ g protein$/);
+  await expect(rows(page).first().locator('small.num')).toHaveText(/^\d+ min · \d+ kcal · \d+ g protein$/);
   await page.screenshot({ path: 'test-results/cookbook-7-list.png' });
   // A vegan snack: All snacks, then Vegan in Filters.
   await allOf(page, 'Snack');
-  await page.getByRole('button', { name: 'Add filter' }).click();
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await sheet(page).getByRole('button', { name: 'Vegan', exact: true }).click();
   await sheet(page)
     .getByRole('button', { name: /^Show \d+ / })
@@ -517,10 +515,9 @@ test('the Recipes page has the meal, not the diet chips; the list its quick chip
   const shrink = rows(page).filter({ hasText: 'Test bowl, the 2% rule stops it shrinking' });
   await expect(shrink).toHaveCount(1);
   await expect(rows(page).filter({ hasText: 'Test bowl, before training' })).toHaveCount(1);
-  await expect(shrink.locator('small').first()).toHaveText(/^4 min · .* g protein$/);
+  await expect(shrink.locator('small.num')).toHaveText(/^4 min · .* g protein$/);
   // Dinner, still vegan (filters carry over, 25 Dec): the Recipes page says nothing matches, with the chip and Clear
   // all as the way out.
-  await page.getByRole('button', { name: 'Back to Recipes' }).click();
   await page.locator('#app').getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Dinner' }).click();
   await expect(page.locator('#app .callout').getByText('No recipes match.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove Vegan' })).toBeVisible();
@@ -554,14 +551,14 @@ test('vegetarian in Settings: only Vegan is offered to narrow; the switches in F
   // Vegetarian in Settings: the made-up dinners are all meat, so the page says nothing matches, and what applies.
   await toPage(page);
   await expect(page.getByText('No recipes match.')).toBeVisible();
-  await expect(page.locator('.rcapplied > span')).toHaveText('Vegetarian · less salt · sized for your dinner');
+  await expect(page.locator('.rcapplied > span')).toHaveText('Vegetarian · less salt');
   // The snacks have a vegan one: their list, and Filters there.
   await allOf(page, 'Snack');
   const chips = page.locator('#app .rcchips');
   // Less salt is on in Settings, so the list starts with it (the person's own choice: no chip for it, 25 Dec); taking it
   // off here leaves Settings as it was.
   await expect(chips.getByRole('button', { name: 'Remove Less salt' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Add filter' }).click();
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
   const s = sheet(page);
   await expect(s.getByRole('radiogroup', { name: 'Meal' })).toHaveCount(0);
   await expect(s.getByRole('button', { name: 'Vegan', exact: true })).toBeVisible();
@@ -645,7 +642,7 @@ test('the recipe page: one line for your dinner, ingredients first with the amou
   await page.context().close();
 });
 
-test('recent recipes: the ones opened lately, on the Recipes page, one tap back to them; not in the search', async ({
+test('Recent: the meal’s recipes opened lately, a row over the list opening its own list; not in the search; after a reload too', async ({
   browser,
   baseURL,
 }) => {
@@ -653,31 +650,30 @@ test('recent recipes: the ones opened lately, on the Recipes page, one tap back 
   await importRecipes(baseURL);
   const page = await open(browser, baseURL, { user: 'cookrxi@example.com' });
   await toPage(page);
-  const recent = page.locator('#app section[aria-labelledby="rc-recent"]');
-  await expect(page.locator('#app .rctiles')).toBeVisible();
-  await expect(recent).toHaveCount(0);
-  await allOf(page, 'Dinner');
+  const marks = page.locator('#app .rcmarks');
+  await expect(rows(page).first()).toBeVisible();
+  await expect(marks).toHaveCount(0);
   await rows(page).filter({ hasText: 'Test bowl, a counted anchor' }).getByRole('button').click();
   await expect(page.getByRole('heading', { level: 2, name: 'Test bowl, a counted anchor', exact: true })).toBeVisible();
-  // Back to the list, then to the Recipes page: Recent has it at once, after the tiles (since 25 Dec).
+  // Back to the Recipes page: Recent at once, over the list.
   await page.getByRole('button', { name: /^Back to/ }).click();
-  await expect(h1(page, 'All dinners')).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Recipes' }).click();
   await expect(h1(page, 'Recipes')).toBeVisible();
-  await expect(recent.getByRole('heading', { name: 'Recent' })).toBeVisible();
-  await expect(recent.getByRole('button')).toHaveText(['Test bowl, a counted anchor']);
-  await page.screenshot({ path: 'test-results/cookbook-9-recent.png', fullPage: true });
-  await page.locator('#app .navbar').getByRole('button', { name: 'Search recipes' }).click();
+  await expect(marks.getByRole('button')).toHaveText(['Recent']);
+  await page.getByRole('button', { name: 'Search recipes: name or ingredient' }).click();
   await page.getByRole('searchbox', { name: 'Search recipes' }).fill('bowl');
   await expect(rows(page).first()).toBeVisible();
-  await expect(page.locator('#app .rcrecent')).toHaveCount(0);
+  await expect(page.locator('#app .rcmarks')).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to Recipes' }).click();
-  // After a reload too (only the codes are on the phone).
+  // After a reload too (only the codes and meals are on the phone).
   await page.reload();
   await expect(h1(page, 'Recipes')).toBeVisible();
-  await expect(recent.getByRole('button')).toHaveText(['Test bowl, a counted anchor']);
-  expect(await page.evaluate(() => localStorage.getItem('plantracker:recentrecipes'))).toBe('{"list":["t-count-01"]}');
-  await recent.getByRole('button', { name: 'Test bowl, a counted anchor' }).click();
+  expect(await page.evaluate(() => localStorage.getItem('plantracker:recentrecipes'))).toBe(
+    '{"list":[{"c":"t-count-01","m":"dinner"}]}',
+  );
+  await marks.getByRole('button', { name: 'Recent' }).click();
+  await expect(h1(page, 'Recent')).toBeVisible();
+  await expect(rows(page).locator('.what')).toHaveText(['Test bowl, a counted anchor']);
+  await rows(page).first().getByRole('button').click();
   await expect(page.getByRole('heading', { level: 2, name: 'Test bowl, a counted anchor', exact: true })).toBeVisible();
   await page.context().close();
 });
@@ -691,18 +687,16 @@ test('Recent keeps to your diet and allergies: a recipe they leave out is not sh
   await allOf(page, 'Snack');
   await rows(page).filter({ hasText: 'Test bowl, the 2% rule stops it shrinking' }).getByRole('button').click();
   await page.getByRole('button', { name: /^Back to/ }).click();
-  await page.getByRole('button', { name: 'Back to Recipes' }).click();
-  const recent = page.locator('#app .rcrecent');
-  await expect(recent.getByRole('button')).toHaveText([
-    'Test bowl, the 2% rule stops it shrinking',
-    'Test bowl, every unit',
-  ]);
+  await page.locator('#app .rcmarks').getByRole('button', { name: 'Recent' }).click();
+  await expect(rows(page).locator('.what')).toHaveText(['Test bowl, the 2% rule stops it shrinking']);
+  await page.goto('/#diet/recipelist/dinner/recent');
+  await expect(rows(page).locator('.what')).toHaveText(['Test bowl, every unit']);
   await page.goto('/#more/nutrition');
   await page.getByRole('radiogroup', { name: 'Diet' }).getByRole('radio', { name: 'Vegetarian' }).click();
-  await page.goto('/#diet');
-  await book(page).click();
-  await expect(h1(page, 'Recipes')).toBeVisible();
-  await expect(recent.getByRole('button')).toHaveText(['Test bowl, the 2% rule stops it shrinking']);
+  await page.goto('/#diet/recipelist/dinner/recent');
+  await expect(page.locator('#app .callout')).toHaveText('No recipes match.');
+  await page.goto('/#diet/recipelist/snack/recent');
+  await expect(rows(page).locator('.what')).toHaveText(['Test bowl, the 2% rule stops it shrinking']);
   await page.context().close();
 });
 
@@ -733,7 +727,7 @@ test('320 px, 200% text: the search box’s placeholder fits', async ({ browser,
   await importRecipes(baseURL);
   const page = await open(browser, baseURL, { user: 'cookrxl@example.com', width: 320, big: true });
   await toPage(page);
-  await page.locator('#app .navbar').getByRole('button', { name: 'Search recipes' }).click();
+  await page.getByRole('button', { name: 'Search recipes: name or ingredient' }).click();
   const box = page.getByRole('searchbox', { name: 'Search recipes' });
   const fits = await box.evaluate((el: HTMLInputElement) => {
     const st = getComputedStyle(el),

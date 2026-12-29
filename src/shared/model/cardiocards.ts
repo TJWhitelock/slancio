@@ -790,7 +790,7 @@ function runWalkCards(i: CardioCardInput, _plan: ExercisePlan, c: CardioPlan, ea
   }
   return out.filter((x) => i.store.dismissed[x.id] !== x.sig);
 }
-/** The words for a fixed session more than 10% longer than the longest in the last 30 days (research §6, [17]), with
+/** The words for a fixed session longer than the cap (cardio.ts capOf; research §6, [17]), with
  *  the usual next step (R36: never "safe" or "safer"). */
 export const bigJump = (next: string): string =>
   `This is a big jump from your longest recent session. The usual next step is ${next}.`;

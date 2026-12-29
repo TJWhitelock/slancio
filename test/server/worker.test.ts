@@ -243,7 +243,8 @@ describe('data', () => {
     expect(b.meas).toEqual([{ d: '2026-11-01', waist: 70, hips: null, chest: null, arm: null, thigh: null }]);
     // Progress photo dates went with the photos (batch F): never kept.
     expect(b.photos).toBeUndefined();
-    expect(b.bloods).toEqual([]);
+    // Blood results went too (final review S8): never kept.
+    expect(b.bloods).toBeUndefined();
   });
   it('holds the storage cap per person', async () => {
     const other = await token({ email: 'sam@example.com' });

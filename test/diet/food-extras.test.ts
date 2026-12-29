@@ -13,7 +13,7 @@ import { liftsNow } from '../../src/app/lib/flow.ts';
 import { foodWeek } from '../../src/app/lib/foodweek.ts';
 import { recalcOffer } from '../../src/app/lib/recalc.ts';
 import { loadRecipeStatus, tagsLive } from '../../src/app/lib/recipestatus.ts';
-import { dietLine, noFilters, recentRows, searchBody } from '../../src/app/lib/recipes.ts';
+import { dietLine, noFilters, searchBody } from '../../src/app/lib/recipes.ts';
 import { bodyOf, suggestTargets } from '../../src/app/lib/setup.ts';
 import { saidMsg, setUi, toastMsg, toastUndo } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -107,14 +107,8 @@ describe('Also leave out', () => {
     await status({ live: true, import_id: 'i1' });
     expect(page()).toMatch(/aria-pressed="true"[^>]*><span aria-hidden="true">✓ <\/span>Beef</);
   });
-  it('Recent and the diet line follow the ticks; a recipe with no tags is left out while one is on', () => {
-    const body = (code: string, tags?: string[]) => ({
-      body: { code, name: code, meal: 'dinner', diet: 'meat', allergens: { contains: [] }, ...(tags ? { tags } : {}) },
-    });
-    const find = (c: string) =>
-      (({ a: body('a', ['pork']), b: body('b', []), c: body('c') }) as Record<string, unknown>)[c] as never;
-    expect(recentRows(['a', 'b', 'c'], find, 'any', [], []).map((x) => x.code)).toEqual(['a', 'b', 'c']);
-    expect(recentRows(['a', 'b', 'c'], find, 'any', [], ['pork']).map((x) => x.code)).toEqual(['b']);
+  it('the diet line follows the ticks (Recent is asked of the Worker with them, as every list is: 28 Dec)', () => {
+    expect(searchBody(noFilters('dinner'), '', undefined, ['a', 'b']).filters.codes).toEqual(['a', 'b']);
     expect(dietLine('any', ['milk'], ['pork', 'allium'])).toContain('no pork');
     expect(dietLine('any', [], ['alcohol', 'allium'])).toBe('No alcohol in cooking, no onion or garlic.');
   });

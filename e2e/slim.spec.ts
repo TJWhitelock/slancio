@@ -199,7 +199,7 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   // Your first week: seven days, Change rows, no Habits step, Start.
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
   const week = page.getByRole('list', { name: 'Your first week' });
-  await expect(week.locator('.fwd')).toHaveText(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+  await expect(week.locator('.fwdname')).toHaveText(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
   await expect(week.locator('.fwrest')).toHaveText(['Rest', 'Rest']);
   await expect(page.getByRole('button', { name: /^Change workouts/ })).toBeVisible();
   // No gym times without Your week (as on main for the same picks): no Times row.

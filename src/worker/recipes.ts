@@ -5,17 +5,18 @@
 //   GET  /api/recipes/status   { live, import_id }: the app shows the Recipes row only once an import is live; with
 //        tags: true once the live import's recipes carry their "Also leave out" tags (the ticks are offered from then),
 //        and fuel: true once one of them is for before training (the Before training filter is offered from then).
-//   POST /api/recipes/search   a JSON body (so the search text is never in an address or a log), at most 4 KB:
+//   POST /api/recipes/search   a JSON body (so the search text is never in an address or a log), at most 8 KB:
 //        diet and allergens (required, always on), the meal (required, filters.meal: one meal's list at a time), the
 //        meal's aim, its salt and saturated-fat caps (the app works them out from the Meal preferences switches),
 //        whether Moderate protein is on and its share, Lower saturated fat, words to look for (each in the name or an ingredient's name, in any order), and the filters (Diet among
-//        them narrows within the diet always on, and what it leaves out is counted as a filter; cuisines, family and
-//        Before training, fuel: true, from tool version 14's browsing fields). Each recipe gets the size nearest the
+//        them narrows within the diet always on, and what it leaves out is counted as a filter; cuisines, families
+//        (Kind) and Before training, fuel: true, from tool version 14's browsing fields; codes: only these recipes, for the Saved
+//        chip, Logged before and Recent, 28 Dec). Each row names its dish family (the list's kind line). Each recipe gets the size nearest the
 //        aim within the caps (the shared rules, src/shared/recipes/rules.ts), then the filters and the ranking. Up to
 //        50 recipes (with `offset`, a page of 20 from it; `limit` asks for up to 50), how many matched, how many diet,
 //        allergies, the caps and the filters left out, and the cuisines with a recipe under everything else asked (all
-//        but the cuisines picked), for the Filters sheet to offer; the dish families likewise (all but the family
-//        picked), each with how many recipes it has, biggest first, for the list's Dish row (24 Dec); and whether the
+//        but the cuisines picked), for the Filters sheet to offer; the dish families likewise (all but the families
+//        picked), each with how many recipes it has, biggest first, for Kind's counts (28 Dec); and whether the
 //        recipes opened on the phone (`seen`) moved any recipe of this list later (`unopened_first`); and which order
 //        the list is in (`order`: the live import and the week), so the app notices a later page from another.
 //        Among near-equal fits (rules.ts rank), recipes not in `seen` (codes opened on the phone, at most 50) come
@@ -70,8 +71,8 @@ import { json } from './headers.ts';
 import { localNow } from './push.ts';
 import { ensureRecipeTables } from './recipesdb.ts';
 
-/** The largest search body. */
-export const SEARCH_MAX_BYTES = 4096;
+/** The largest search body: room for CODES_MAX codes (Saved) beside SEEN_MAX opened codes. */
+export const SEARCH_MAX_BYTES = 8192;
 /** The most recipes one search returns with no offset (the list as it is now). */
 export const SEARCH_ROWS = 50;
 /** One page, with an offset (paging, 23 Dec). */
@@ -80,6 +81,8 @@ export const PAGE_ROWS = 20;
 export const Q_MAX = 60;
 /** The most codes of recipes opened on the phone a search takes (`seen`). */
 export const SEEN_MAX = 50;
+/** The most codes a search narrows to (`filters.codes`: the Saved chip, Logged before and Recent, 28 Dec). */
+export const CODES_MAX = 200;
 /** How many codes go in one IN (...) list: D1 allows 100 bound values a statement. */
 const CHUNK = 90;
 
@@ -142,13 +145,13 @@ const FILTER_KEYS = [
   'keeps',
   'diet',
   'cuisines',
-  'family',
   'families',
   'fuel',
   'proteins',
   'must',
   'avoid',
   'sort',
+  'codes',
 ];
 /** Must have and leave out words, as the app sends them: at most WORDS_MAX, each trimmed, 1 to WORD_MAX characters,
  *  no control characters, each once whatever its case. */
@@ -166,6 +169,8 @@ const isWords = (v: unknown): v is string[] =>
   ) &&
   new Set(v.map((w: string) => w.toLowerCase())).size === v.length;
 const DIETS = Object.keys(DIET_ALLOWS) as Diet[];
+/** A recipe code as the import writes them. */
+const isCode = (c: unknown): c is string => typeof c === 'string' && c.length <= CODE_MAX && cleanId(c) !== null;
 
 function parseAim(v: unknown): MealAim | null {
   if (v === undefined) return { by: 'none' };
@@ -223,10 +228,6 @@ function parseFilters(v: unknown): Filters | null {
     if (!setOf(v.cuisines, CUISINE_KEYS)) return null;
     f.cuisines = v.cuisines;
   }
-  if (own(v, 'family')) {
-    if (!inList(v.family, FAMILY_KEYS)) return null;
-    f.family = v.family;
-  }
   if (own(v, 'families')) {
     if (!setOf(v.families, FAMILY_KEYS) || !v.families.length) return null;
     f.families = v.families;
@@ -247,6 +248,13 @@ function parseFilters(v: unknown): Filters | null {
   if (own(v, 'sort')) {
     if (!inList(v.sort, SORTS)) return null;
     f.sort = v.sort;
+  }
+  // Only these recipes (28 Dec): each a code, each once, at most CODES_MAX; none listed (Saved with nothing saved) is
+  // none. Checked against each row below, never put in the SQL (D1's 100 bound values).
+  if (own(v, 'codes')) {
+    const c = v.codes;
+    if (!Array.isArray(c) || c.length > CODES_MAX || new Set(c).size !== c.length || !c.every(isCode)) return null;
+    f.codes = c as string[];
   }
   if (own(v, 'nutrients')) {
     if (!Array.isArray(v.nutrients) || v.nutrients.length > NUTRIENTS.length) return null;
@@ -277,12 +285,7 @@ export function parseSearch(v: unknown): Search | null {
   if (!(m === undefined || m === null || isInt(m, 1, 5000))) return null;
   if (own(v, 'leaveOut') && !setOf(v.leaveOut, LEAVE_OUT)) return null;
   const seen = own(v, 'seen') ? v.seen : [];
-  if (
-    !Array.isArray(seen) ||
-    seen.length > SEEN_MAX ||
-    new Set(seen).size !== seen.length ||
-    !seen.every((c) => typeof c === 'string' && c.length <= CODE_MAX && cleanId(c) !== null)
-  )
+  if (!Array.isArray(seen) || seen.length > SEEN_MAX || new Set(seen).size !== seen.length || !seen.every(isCode))
     return null;
   if (own(v, 'offset') && !isInt(v.offset, 0, MAX_RECIPES)) return null;
   if (own(v, 'limit') && !isInt(v.limit, 1, SEARCH_ROWS)) return null;
@@ -381,6 +384,8 @@ function listRow(row: RecipeRow, p: Picked, unknown: boolean, overModerate: bool
     protein: s.protein,
     salt_cg: s.salt_most_cg,
     reason: p.reason,
+    // Its dish family, for the list's kind line (28 Dec).
+    family: row.family ?? null,
     sat_fat_unknown: p.satFatUnknown,
     figure_unknown: unknown,
     // Which filtered figures are not known (an ingredient with no UK food data), for the list to say so.
@@ -464,7 +469,9 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
   // failing two counts nowhere and is never sized. The rest (diet narrowing, nutrients, caps) apply to every count.
   const f = s.filters,
     baseRow: Filters = { diet: f.diet },
-    goodPicked: Filters = { keeps: f.keeps, fuel: f.fuel };
+    goodPicked: Filters = { keeps: f.keeps, fuel: f.fuel },
+    // Only these recipes (Saved, Logged before, Recent): applies to every count, as the diet narrowing does.
+    onlyCodes = f.codes ? new Set(f.codes) : null;
   const GROUPS = ['cuisine', 'ready', 'protein', 'good', 'equip', 'dish'] as const;
   type Group = (typeof GROUPS)[number];
   const fails = (row: RecipeRow): Group[] => {
@@ -474,7 +481,7 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     if (!rowMatches(row, { proteins: f.proteins })) out.push('protein');
     if (!rowMatches(row, goodPicked)) out.push('good');
     if (!rowMatches(row, { equipment: f.equipment })) out.push('equip');
-    if (!rowMatches(row, { family: f.family, families: f.families })) out.push('dish');
+    if (!rowMatches(row, { families: f.families })) out.push('dish');
     return out;
   };
   const rows = new Map<string, { row: RecipeRow; fail: Group[] }>(),
@@ -499,7 +506,7 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
       if (Object.hasOwn(row, 'main_protein')) proteinsLive = true;
       if (row.main_protein && PROTEIN_KEYS.includes(row.main_protein) && !proteinN.has(row.main_protein))
         proteinN.set(row.main_protein, 0);
-      const fail = rowMatches(row, baseRow) && r.words_ok ? fails(row) : null;
+      const fail = rowMatches(row, baseRow) && r.words_ok && (!onlyCodes || onlyCodes.has(r.code)) ? fails(row) : null;
       if (!fail || fail.length > 1) left_out.filters++;
       else {
         rows.set(r.code, { row, fail });
@@ -589,15 +596,6 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
     // Only once the live import's rows carry a main protein (tool version 15).
     ...(proteinsLive ? { proteins: Object.fromEntries(proteinN) } : {}),
   };
-  // The Recipes page's Or start from (25 Dec): how many of the list are ready in 30 minutes, freeze, and are for
-  // before training, so a chip with none isn't offered.
-  const quick = { ready30: 0, freezes: 0, fuel: 0 };
-  for (const { row } of items) {
-    // As the filters read them (rules.ts rowMatches): never an overnight recipe for a time.
-    if (!row.overnight && row.minutes <= 30) quick.ready30++;
-    if (row.keeps.includes('freezes')) quick.freezes++;
-    if (row.fuel) quick.fuel++;
-  }
   // Near-equal fits: what wasn't opened first, then this person's own order for this week (rules.ts rank).
   const now = Date.now(),
     fair = { seed: rankSeed(user, now), seen: new Set(s.seen) };
@@ -653,7 +651,6 @@ async function search(request: Request, db: Db, url: URL, user: string): Promise
         .sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1))
         .map(([family, n]) => ({ family, n })),
       unopened_first: unopenedFirst,
-      quick,
       facets,
     }),
   };

@@ -234,7 +234,7 @@ function ClassCard({ d, g }: { d: string; g: GymLog }): ReactNode {
           <h2 id="next-h" className="exn">
             {cap(classNoun())}
           </h2>
-          <small>{cfg().copy.classNote || 'Counts towards your sessions this week.'}</small>
+          <small>Counts towards your sessions this week.</small>
         </div>
         {/* Ticked off on the day or after it, never before. */}
         {later ? null : (
@@ -349,11 +349,10 @@ function ThisWeek({ d }: { d: string }): ReactNode {
 
 /** The rules for every session (on Your programme since 14 Dec). */
 export function Rules(): ReactNode {
-  const r = cfg().copy.rules;
   return (
     <Acc k="rules" title="Rules for every session">
       <ul className="rows">
-        {(r.length ? r : RULES0.map((x) => (x.t === 'Effort' ? { ...x, b: effortOn(today()) } : x))).map((x, i) => (
+        {RULES0.map((x) => (x.t === 'Effort' ? { ...x, b: effortOn(today()) } : x)).map((x, i) => (
           <li key={i} className="row plain">
             <span className="lbl">
               <span>

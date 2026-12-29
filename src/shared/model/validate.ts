@@ -26,6 +26,7 @@ import {
 import { cleanDiet, cleanHas } from './diet.ts';
 import { cleanWork } from './work.ts';
 import { cleanPhysio, cleanPhysioTicks } from './physio.ts';
+import { cleanMarks } from './recipemarks.ts';
 import { cleanFoodPrefs } from './foodprefs.ts';
 import { cleanLeaveOut } from './leaveout.ts';
 import {
@@ -40,7 +41,6 @@ import {
   type HabitStart,
   type HabitWhen,
   type Body,
-  type Card,
   type Cfg,
   type Day,
   type DocName,
@@ -58,7 +58,6 @@ import {
   type Month,
   type MonthName,
   type Off,
-  type Pair,
   type SetLog,
   type Setup,
   type SetupArea,
@@ -555,30 +554,6 @@ export function cleanCfg(raw: unknown): Cfg {
     picks[i] = row;
   }
   const habits = cleanHabits(c.habits);
-  const cp = asObject(c.copy);
-  const pair = (a: unknown): Pair[] =>
-    asList(a, 12)
-      .map((x) => {
-        const o = asObject(x);
-        return { t: cleanText(o.t, 40), b: cleanText(o.b, 400) };
-      })
-      .filter((x) => x.b);
-  const cards: Card[] = asList(c.cards, 20)
-    .map((y) => {
-      const x = asObject(y);
-      return {
-        k: cleanId(x.k) ?? '',
-        from: Math.round(cleanNum(x.from, 1, 99) ?? 1),
-        to: Math.round(cleanNum(x.to, 1, 99) ?? 99),
-        title: cleanText(x.title, 80),
-        text: cleanText(x.text, 500),
-        list: asList(x.list, 8)
-          .map((q) => cleanText(q, 300))
-          .filter(Boolean),
-        go: x.go === 'progress' || x.go === 'body' ? x.go : '',
-      } satisfies Card;
-    })
-    .filter((x) => x.k && x.title);
 
   // Names of exercises no longer in a workout, for their history: up to 120, short names only.
   const retired: Cfg['retired'] = {},
@@ -601,18 +576,6 @@ export function cleanCfg(raw: unknown): Cfg {
     meals,
     picks,
     habits,
-    flags: { bloods: asObject(c.flags).bloods === true },
-    copy: {
-      rules: pair(cp.rules),
-      guide: pair(cp.guide),
-      foodTips: asList(cp.foodTips, 12)
-        .map((x) => cleanText(x, 300))
-        .filter(Boolean),
-      tipsTitle: cleanText(cp.tipsTitle, 40),
-      kcalNote: cleanText(cp.kcalNote, 200),
-      classNote: cleanText(cp.classNote, 200),
-    },
-    cards,
     retired,
     // Busy weeks: Mondays only, each once, the latest 60.
     busy: [
@@ -638,6 +601,9 @@ export function cleanCfg(raw: unknown): Cfg {
   // "My physio's exercises" (21 Dec): the list as given; another version as it is.
   const physio = cleanPhysio(c.physio);
   if (physio) out.physio = physio;
+  // Saved recipes and Logged before (28 Dec): codes only; another version as it is.
+  const recipes = cleanMarks(c.recipes);
+  if (recipes) out.recipes = recipes;
   return out;
 }
 
@@ -649,7 +615,16 @@ export function unknownVersion(clean: unknown): boolean {
   const o = asObject(clean),
     s = asObject(o.settings),
     h = asObject(o.history);
-  const parts: unknown[] = [o.exercise, o.goals, o.coach, o.physio, o.history, asObject(s.mealPrefs).ideas, s.work];
+  const parts: unknown[] = [
+    o.exercise,
+    o.goals,
+    o.coach,
+    o.physio,
+    o.recipes,
+    o.history,
+    asObject(s.mealPrefs).ideas,
+    s.work,
+  ];
   for (const c of Array.isArray(h.changes) ? h.changes : []) {
     const b = asObject(asObject(c).before);
     parts.push(asObject(b.settings).work, asObject(b.exercise).whole);
@@ -660,12 +635,6 @@ export function unknownVersion(clean: unknown): boolean {
 export function cleanBody(raw: unknown): Body {
   const b = asObject(raw),
     n = (v: unknown, hi = 100000) => cleanNum(v, 0, hi);
-  const checks: Record<string, string> = {};
-  const ck = asObject(b.checks);
-  for (const k of Object.keys(ck).slice(0, 100)) {
-    const d = cleanDate(ck[k]);
-    if (cleanId(k) && d) checks[k] = d;
-  }
   return {
     meas: asList(b.meas, 600)
       .map((y) => {
@@ -679,13 +648,6 @@ export function cleanBody(raw: unknown): Body {
         return m;
       })
       .filter((x) => x.d && MEAS_KEYS.some((k) => x[k] != null)),
-    bloods: asList(b.bloods, 300)
-      .map((y) => {
-        const x = asObject(y);
-        return { d: cleanDate(x.d) ?? '', f: n(x.f), h: n(x.h), b: n(x.b), v: n(x.v), n: cleanText(x.n, 300) };
-      })
-      .filter((x) => x.d),
-    checks,
   };
 }
 

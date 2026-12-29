@@ -3,8 +3,7 @@
 // day (never synced). Made-up text only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cookNow, durationParts, type Figure, headline, otherFigures, setCook } from '../../src/app/lib/recipepage.ts';
-import type { RecipeData } from '../../src/app/lib/recipepage.ts';
-import { noteRecent, openedCodes, recentCodes, recentRows } from '../../src/app/lib/recipes.ts';
+import { noteRecent, openedCodes, RECENT_MAX, recentFor } from '../../src/app/lib/recipes.ts';
 import { BOOKKEEPING, COOK, RECENT } from '../../src/app/lib/storage.ts';
 
 const F = (key: Figure['key'], value: string, label: string): Figure => ({ key, value, label });
@@ -94,46 +93,53 @@ describe('recent recipes, kept on this phone', () => {
     });
   });
   afterEach(() => vi.unstubAllGlobals());
-  it('the last three opened, newest first, each once; only their codes on the phone, never a document', () => {
+  it('Recent (28 Dec): the meal’s last 10 opened, newest first, each once; only codes and meals on the phone, never a document', () => {
     expect(BOOKKEEPING.has(RECENT)).toBe(true);
-    expect(recentCodes()).toEqual([]);
-    for (const c of ['t-a', 't-b', 't-c', 't-a', 't-d']) noteRecent(c);
-    expect(recentCodes()).toEqual(['t-d', 't-a', 't-c']);
-    expect(JSON.parse(store.get(RECENT) ?? '{}')).toEqual({ list: ['t-d', 't-a', 't-c', 't-b'] });
+    expect(recentFor('dinner')).toEqual([]);
+    for (const c of ['t-a', 't-b', 't-c', 't-a', 't-d']) noteRecent(c, c === 't-b' ? 'lunch' : 'dinner');
+    expect(recentFor('dinner')).toEqual(['t-d', 't-a', 't-c']);
+    expect(recentFor('lunch')).toEqual(['t-b']);
+    expect(JSON.parse(store.get(RECENT) ?? '{}')).toEqual({
+      list: [
+        { c: 't-d', m: 'dinner' },
+        { c: 't-a', m: 'dinner' },
+        { c: 't-c', m: 'dinner' },
+        { c: 't-b', m: 'lunch' },
+      ],
+    });
+    for (let i = 0; i < 15; i++) noteRecent(`t-${i}`, 'dinner');
+    expect(recentFor('dinner')).toHaveLength(RECENT_MAX);
+    expect(recentFor('dinner')[0]).toBe('t-14');
   });
-  it('keeps the last 50 opened for the list to put after the rest of their band; Recent still shows three', () => {
-    for (let i = 0; i < 60; i++) noteRecent(`t-${i}`);
-    expect(recentCodes()).toEqual(['t-59', 't-58', 't-57']);
+  it('keeps the last 50 opened, whatever the meal, for the list to put after the rest of their band', () => {
+    for (let i = 0; i < 60; i++) noteRecent(`t-${i}`, i % 2 ? 'lunch' : 'dinner');
     const opened = openedCodes();
     expect(opened).toHaveLength(50);
     expect(opened[0]).toBe('t-59');
     expect(opened.at(-1)).toBe('t-10');
-    noteRecent('t-30');
+    noteRecent('t-30', 'dinner');
     expect(openedCodes().slice(0, 2)).toEqual(['t-30', 't-59']);
     expect(openedCodes()).toHaveLength(50);
   });
   it('anything it can’t read is left out', () => {
-    store.set(RECENT, JSON.stringify({ list: ['t-a', 'bad code!', 3, { code: 't-b' }, 't-a'] }));
-    expect(recentCodes()).toEqual(['t-a']);
+    store.set(
+      RECENT,
+      JSON.stringify({
+        list: [
+          { c: 't-a', m: 'dinner' },
+          { c: 'bad code!', m: 'dinner' },
+          3,
+          't-b',
+          { c: 't-c', m: 'supper' },
+          { c: 't-a', m: 'lunch' },
+        ],
+      }),
+    );
+    expect(recentFor('dinner')).toEqual(['t-a']);
+    expect(recentFor('lunch')).toEqual([]);
+    noteRecent('bad code!', 'dinner');
+    expect(openedCodes()).toEqual(['t-a']);
     store.set(RECENT, 'not json');
-    expect(recentCodes()).toEqual([]);
-  });
-  it('shown with the name and meal from the phone’s copy of each, only those your diet and allergies allow', () => {
-    const page = (code: string, diet: string, contains: string[], meal = 'dinner') =>
-      ({ code, body: { name: `Made-up ${code}`, meal, diet, allergens: { contains } } }) as unknown as RecipeData;
-    const copies: Record<string, RecipeData> = {
-      't-a': page('t-a', 'meat', []),
-      't-b': page('t-b', 'vegan', ['peanuts'], 'snack'),
-      't-c': page('t-c', 'vegetarian', ['milk'], 'lunch'),
-    };
-    const find = (c: string): RecipeData | null => copies[c] ?? null;
-    expect(recentRows(['t-x', 't-c', 't-b', 't-a'], find, 'any', [])).toEqual([
-      { code: 't-c', name: 'Made-up t-c', meal: 'lunch' },
-      { code: 't-b', name: 'Made-up t-b', meal: 'snack' },
-      { code: 't-a', name: 'Made-up t-a', meal: 'dinner' },
-    ]);
-    expect(recentRows(['t-c', 't-b', 't-a'], find, 'vegetarian', []).map((r) => r.code)).toEqual(['t-c', 't-b']);
-    expect(recentRows(['t-c', 't-b', 't-a'], find, 'vegetarian', ['peanuts']).map((r) => r.code)).toEqual(['t-c']);
-    expect(recentRows(['t-c', 't-b', 't-a'], find, 'any', ['milk']).map((r) => r.code)).toEqual(['t-b', 't-a']);
+    expect(openedCodes()).toEqual([]);
   });
 });

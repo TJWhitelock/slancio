@@ -393,13 +393,13 @@ describe('filters', () => {
     expect(rowMatches(r, { cuisines: ['italian', 'thai'] })).toBe(true);
     expect(rowMatches(r, { cuisines: ['thai'] })).toBe(false);
     expect(rowMatches(r, { cuisines: [] })).toBe(true);
-    expect(rowMatches(r, { family: 'pasta' })).toBe(true);
-    expect(rowMatches(r, { family: 'curry' })).toBe(false);
+    expect(rowMatches(r, { families: ['pasta', 'soup'] })).toBe(true);
+    expect(rowMatches(r, { families: ['curry'] })).toBe(false);
     expect(rowMatches(r, { fuel: true })).toBe(false);
     expect(rowMatches(row({ fuel: 'snack-1-3h', family: 'pre-training' }), { fuel: true })).toBe(true);
-    expect(rowMatches(row({ fuel: 'meal-3-4h' }), { fuel: true, family: 'pasta' })).toBe(false);
+    expect(rowMatches(row({ fuel: 'meal-3-4h' }), { fuel: true, families: ['pasta'] })).toBe(false);
     // An older import: no fields at all.
-    for (const f of [{ cuisines: ['italian' as const] }, { family: 'pasta' as const }, { fuel: true as const }])
+    for (const f of [{ cuisines: ['italian' as const] }, { families: ['pasta' as const] }, { fuel: true as const }])
       expect(rowMatches(row({}), f)).toBe(false);
     expect(rowMatches(row({}), {})).toBe(true);
   });

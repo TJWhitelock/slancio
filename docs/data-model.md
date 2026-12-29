@@ -6,8 +6,8 @@ the document; `data` is JSON. Types are in `src/shared/model/types.ts` and every
 
 | Name | Holds | Size |
 |---|---|---|
-| `cfg` | The plan: settings and targets, the weekly schedule, workouts, meal options, check-in cards, guide text | about 6 KB for the starter plan; 12 KB for a fully filled-in plan |
-| `body` | Measurements (waist, hips, chest, upper arm, thigh), blood results, dismissed cards | grows slowly, by one short entry per measurement or result |
+| `cfg` | The plan: settings and targets, the weekly schedule, workouts, meal options | about 6 KB for the starter plan; 12 KB for a fully filled-in plan |
+| `body` | Measurements (waist, hips, chest, upper arm, thigh) | grows slowly, by one short entry per measurement |
 | `m-YYYY-MM` | One month of days, keyed by date (`2026-11-21`) | up to about 80 KB for a heavily used month |
 
 A document may not be larger than 256 KB (`MAX_DOC_BYTES`).
@@ -37,7 +37,7 @@ Again nothing is in the documents.
 
 | Table | Holds |
 |---|---|
-| `shares (user, workouts, tops, target, names, protein, updated)` | The switches on "What I share", once saved (no row: nothing is shared) |
+| `shares (user, workouts, tops, target, names, updated)` | The switches on "What I share", once saved (no row: nothing is shared) |
 | `cards (user, week, data, updated)` | The weekly card the person's own app last sent (`src/shared/social.ts` `Card`, at most 2 KB): the week's Monday, and only the areas switched on |
 
 A card from another week shows nothing, and the 15-minute run erases cards from before this week; every read filters

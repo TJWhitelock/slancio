@@ -40,7 +40,7 @@ beforeAll(async () => {
 const html = (file: string, name: string, p: Record<string, unknown> = {}): string =>
   renderToStaticMarkup(createElement(M[file]?.[name] as FunctionComponent<Record<string, unknown>>, p));
 const src = (p: string): string => readFileSync(fileURLToPath(new URL(`../../src/${p}`, import.meta.url)), 'utf8');
-const log = (meas: Body['meas']): Body => ({ meas, bloods: [], checks: {} });
+const log = (meas: Body['meas']): Body => ({ meas });
 const bodyOn = (c: Cfg): void => {
   c.settings.track.body = true;
 };
@@ -114,6 +114,13 @@ describe('the measurement sheet', () => {
     expect(MEAS_PLACES.map((p) => p.name)).toEqual(['Waist', 'Hips', 'Chest', 'Upper arm', 'Thigh']);
     // The NHS method for the waist.
     expect(h).toContain('Midway between your lowest rib and the top of your hip bone, after breathing out.');
+    // A landmark for the thigh and a chest line that can't read as a high-chest measure (final review S4).
+    expect(MEAS_PLACES.find((p) => p.k === 'thigh')?.how).toBe(
+      'Around the widest part, just below your bottom, standing. Same leg each time.',
+    );
+    expect(MEAS_PLACES.find((p) => p.k === 'chest')?.how).toBe(
+      'Around the fullest part, tape under your arms and level.',
+    );
   });
   it('follows the cm or inches setting, and starts from the day’s measurements in those units', () => {
     const h = sheet('female', (c) => {

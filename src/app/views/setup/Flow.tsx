@@ -163,7 +163,7 @@ function WeekDay({ date }: { date: string }): ReactNode {
     day = dow(date);
   return (
     <li className="fwday">
-      <b className="fwd">{DN[day]}</b>
+      <b className="fwdname">{DN[day]}</b>
       {rows.length ? (
         <span className="fwrows">
           {rows.map((r, i) => (

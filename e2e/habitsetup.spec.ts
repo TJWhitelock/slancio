@@ -73,7 +73,7 @@ test('first run with Habits alone: Which habits?, Your habits, the Steps and Wat
   await expect(list.locator('button .what')).toHaveText(['Steps', 'Water', 'Stretch', 'Meditate', 'Read']);
   await expect(list.locator('button small')).toHaveText([
     'A goal a day',
-    '6 to 8 glasses of any drink a day',
+    '6 to 8 glasses of fluid a day',
     '2, 5 or 10 minutes',
     '2, 5 or 10 minutes',
     '5, 10 or 20 minutes',
@@ -105,7 +105,7 @@ test('first run with Habits alone: Which habits?, Your habits, the Steps and Wat
       await expect(sheet.getByText(x, { exact: false }), x).toHaveCount(0);
   };
   await page.getByRole('button', { name: /^Edit Water/ }).click();
-  await expect(sheet.getByText('6 to 8 glasses of any drink a day (recommended)')).toBeVisible();
+  await expect(sheet.getByText('6 to 8 glasses of fluid a day (recommended)')).toBeVisible();
   await expect(sheet.getByText('Tea and coffee count too.')).toBeVisible();
   await expect(sheet.locator('input')).toHaveCount(0);
   await gone();
@@ -123,7 +123,7 @@ test('first run with Habits alone: Which habits?, Your habits, the Steps and Wat
   await expect(sheet.locator('.shead h2')).toHaveText('About steps');
   await expect(
     sheet.getByText(
-      'There’s no official UK step target. In large studies the pattern levels off at about 7,000 to 8,000 a day. 10,000 began as a pedometer’s name.',
+      'There’s no official UK step target. In large studies the pattern levels off at about 7,000 to 8,000 a day. 10,000 appears to have begun as a pedometer’s name.',
     ),
   ).toBeVisible();
   await sheet.getByRole('button', { name: 'Back to Steps' }).click();
@@ -141,7 +141,7 @@ test('first run with Habits alone: Which habits?, Your habits, the Steps and Wat
   await expect(habits.locator('li.row')).toHaveCount(4);
   await expect(habits.locator('li.row', { hasText: 'Read' })).toBeVisible();
   const water = habits.locator('li.row', { hasText: 'Water' });
-  await expect(water).toContainText('6 to 8 glasses of any drink a day (recommended)');
+  await expect(water).toContainText('6 to 8 glasses of fluid a day (recommended)');
   await expect(water.locator('input')).toHaveCount(0);
   await water.locator('button.rowbtn').click();
   await expect(water.locator('button.rowbtn')).toHaveAttribute('aria-pressed', 'true');
@@ -251,7 +251,7 @@ test('320 px with text at 200%, dark: the habit rows and the sheet fit, with no 
   await page.keyboard.press('Escape');
   await expect(page.locator('#sheet')).toHaveCount(0);
   await page.getByRole('button', { name: /^Edit Water/ }).click();
-  await expect(page.locator('#sheet').getByText('6 to 8 glasses of any drink a day (recommended)')).toBeVisible();
+  await expect(page.locator('#sheet').getByText('6 to 8 glasses of fluid a day (recommended)')).toBeVisible();
   expect(await split('#sheet .sbody')).toEqual([]);
   expect(await sideways(page)).toBe(0);
   await page.keyboard.press('Escape');

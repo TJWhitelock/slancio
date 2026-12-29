@@ -594,11 +594,12 @@ export function Notify(): ReactNode {
                     );
                   })}
                   <div className="row plain ntfnote">
-                    <small>Kudos and comments come together, at most one an hour.</small>
+                    <small>At most one notification an hour for kudos and comments.</small>
                   </div>
                 </Group>
               ) : null}
-              {byTimes ? (
+              {/* Only with Exercise on (final review N14), as Study and Habits follow their areas. */}
+              {byTimes && track.train ? (
                 <Group id="ntf-exercise" title="Exercise">
                   <Row
                     id="ntf-work"
@@ -629,7 +630,8 @@ export function Notify(): ReactNode {
                   </Row>
                 </Group>
               ) : null}
-              {/* No meal rows with Just show my targets (batch E): nothing is logged, so no meal reminders. */}
+              {/* No meal rows unless food is logged (batch E; final review S4): no meal reminders with Just show my targets or
+                  with Nutrition off. */}
               {allOn && mealRows().length ? (
                 <Group id="ntf-nutrition" title="Nutrition">
                   {mealRows().map((m) => {

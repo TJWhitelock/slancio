@@ -8,6 +8,7 @@ import { cleanGoals, type Goals, mergeGoals } from './goals.ts';
 import { cleanExercise, isPlan } from './exercise.ts';
 import { type DatedCfg, withHistory } from './history.ts';
 import { cleanPhysio, mergePhysio } from './physio.ts';
+import { cleanMarks, mergeMarks } from './recipemarks.ts';
 import { cleanExamPace, cleanTopics, MAX_TOPICS, plansStored, withStudyPlans } from './studyplans.ts';
 import type { Cfg } from './types.ts';
 import { newerWork } from './work.ts';
@@ -22,7 +23,22 @@ export interface Merged {
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
+/** The plan's dirty mark when only its saved recipes and Logged before changed here (a bookmark, Log it: 28 Dec). */
+export const RECIPES_PART = 'recipes';
+/** The plan as the other device saved it, with this phone's saved recipes and Logged before merged in: a save or a
+ *  log never takes back a setting changed elsewhere (batch H review, 28 Dec). Another version on the other device is
+ *  kept as it is. */
+function theirsWithRecipes(mine: Record<string, unknown>, theirs: Record<string, unknown>): Record<string, unknown> {
+  const rm = cleanMarks(mine.recipes),
+    rt = cleanMarks(theirs.recipes);
+  if (rm?.v !== 1 || (rt && rt.v !== 1)) return { ...theirs };
+  return { ...theirs, recipes: rt ? mergeMarks(rm, rt) : rm };
+}
+
 export function mergeDoc(name: string, mine: unknown, theirs: unknown, dirty: readonly string[] | undefined): Merged {
+  // Only saved recipes or Logged before changed on this phone: the other device's plan, with them merged in.
+  if (name === 'cfg' && isObj(mine) && isObj(theirs) && dirty?.length === 1 && dirty[0] === RECIPES_PART)
+    return { data: theirsWithRecipes(mine, theirs), how: 'days' };
   if (name.startsWith('m-') && isObj(mine) && isObj(theirs) && dirty?.length && !dirty.includes(WHOLE)) {
     const out: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     for (const d of Object.keys(theirs)) out[d] = theirs[d];
@@ -113,6 +129,12 @@ export function mergePlan(mine: Cfg, theirs: Cfg, today: string): Cfg {
     pm = cleanPhysio(next.physio);
   if (pt && (pm === undefined || pt.v !== 1)) next.physio = JSON.parse(JSON.stringify(theirs.physio));
   else if (pt && pm?.v === 1) next.physio = mergePhysio(pm, pt);
+  // Saved recipes and Logged before (28 Dec), the same way: both phones' saves (less any taken off after), each logged
+  // recipe with its latest day.
+  const rt = cleanMarks(theirs.recipes),
+    rm = cleanMarks(next.recipes);
+  if (rt && (rm === undefined || rt.v !== 1)) next.recipes = JSON.parse(JSON.stringify(theirs.recipes));
+  else if (rt && rm?.v === 1) next.recipes = mergeMarks(rm, rt);
   // Study round two (review, 23 Dec): the other device's topics and hours needed are kept, not overwritten: each plan's
   // topics are both lists together (this phone's first), and an exam's figures this phone lacks are the other's. Nothing
   // added on either device is lost; only plans this phone still has keep them.

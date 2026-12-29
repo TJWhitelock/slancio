@@ -268,7 +268,7 @@ export function GoalSheet(): ReactNode {
           ))}
         </ChoiceRows>
       </div>
-      <div className="f">
+      <div className="f segbox">
         <span aria-hidden="true">{run ? 'Race day' : 'Event day'}</span>
         <RadioGrid
           label={run ? 'Race day' : 'Event day'}
@@ -298,7 +298,7 @@ export function GoalSheet(): ReactNode {
       />
       {logged && !cur && run ? <small className="fhint">From your runs.</small> : null}
       {run ? (
-        <div className="f">
+        <div className="f segbox">
           <span aria-hidden="true">How long you’ve been running</span>
           <RadioGrid
             label="How long you’ve been running"
@@ -320,12 +320,13 @@ export function GoalSheet(): ReactNode {
             items={[...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => ({ v: d, l: DN[d] ?? '' }))}
             value={ld}
             onPick={setLongDay}
+            className="chips tap"
             wrap
           />
         </div>
       ) : null}
       {dist === 'marathon' ? (
-        <div className="f">
+        <div className="f segbox">
           <span aria-hidden="true">Easing off before the day</span>
           <RadioGrid
             label="Easing off before the day"

@@ -151,3 +151,9 @@ export const Search = (): ReactNode => (
     <circle cx="11" cy="11" r="8" />
   </Svg>
 );
+/** Save on a recipe's page (28 Dec): filled once saved, as Kudos's heart. */
+export const Bookmark = ({ on }: { on: boolean }): ReactNode => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" className={on ? 'ic mark on' : 'ic mark'}>
+    <path d="M6 3.5h12v17l-6-4.5-6 4.5z" />
+  </svg>
+);

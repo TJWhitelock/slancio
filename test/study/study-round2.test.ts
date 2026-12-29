@@ -354,7 +354,7 @@ describe('block types and practice papers (audit "next in line"; AR 45, 46)', ()
   });
 });
 
-describe('topics with spaced reviews (AR 44, minimal: 1, 3 and 7 days)', () => {
+describe('topics with spaced reviews (AR 44; the agreed 1, 3, 7, 14 and 30 days, final review nit 4)', () => {
   it('a plan’s topics are added and removed on its sheet, with Undo for a removal', () => {
     let t = text(html('StudyPlanSheet', { id: 'p1' }));
     expect(t).toContain('Topics');
@@ -384,7 +384,7 @@ describe('topics with spaced reviews (AR 44, minimal: 1, 3 and 7 days)', () => {
     stopRun(MON, at(MON, '12:15'));
     expect(readDay(MON).extra?.find((x) => x.mins === 15)).toMatchObject({ tp: ['Topic A'], ty: 'recall' });
   });
-  it('reviews come 1, 3 and 7 days after the first session, each done by a later session on or after its day', () => {
+  it('reviews come 1, 3, 7, 14 and 30 days after the first session, each done by a later session on or after its day', () => {
     expect(nextReview([], MON)).toBeNull();
     expect(nextReview([MON], MON)).toBe(D(1));
     // Not done on the day: still due, never piled up.
@@ -392,7 +392,9 @@ describe('topics with spaced reviews (AR 44, minimal: 1, 3 and 7 days)', () => {
     expect(nextReview([MON, D(1)], D(1))).toBe(D(3));
     // Done late (day 5): the next is counted on from that day (review, 23 Dec).
     expect(nextReview([MON, D(1), D(5)], D(5))).toBe(D(9));
-    expect(nextReview([MON, D(1), D(3), D(7)], D(7))).toBeNull();
+    expect(nextReview([MON, D(1), D(3), D(7)], D(7))).toBe(D(14));
+    expect(nextReview([MON, D(1), D(3), D(7), D(14)], D(14))).toBe(D(30));
+    expect(nextReview([MON, D(1), D(3), D(7), D(14), D(30)], D(30))).toBeNull();
   });
   it('shown on the plan card only, at most 5, in words: today, tomorrow, or the day', () => {
     A.addTopic('p1', 'Topic A');

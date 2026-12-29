@@ -1,14 +1,14 @@
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { numbersHidden } from '../lib/hidenumbers.ts';
 import type { Pt } from '../lib/stats.ts';
 import { fmtLen, fmtWeight, kgText, lenAxis, unitsNow, weightAxis } from '../lib/units.ts';
-import { addD, diffD, DN, fmtD, fmtS, num, pd, stlb, today } from '../../shared/model/dates.ts';
+import { addD, diffD, DN, fmtD, fmtS, pd, stlb, today } from '../../shared/model/dates.ts';
 import { fig } from '../lib/studyview.ts';
 import { MAC, type MacKey } from '../../shared/model/defaults.ts';
 import { cap, classLabel, weeklyAvg } from '../lib/plan.ts';
 import { GOOD_WEEK, planOn, trackingOn, weekScore } from '../lib/dated.ts';
 import { hasGymPlan } from '../lib/areas.ts';
-import { body, cfg, frozenDay, readDay } from '../lib/docs.ts';
+import { body, frozenDay, readDay } from '../lib/docs.ts';
 import { go, isOpen, openSheet, setUi, toggleOpen, ui } from '../lib/ui.ts';
 import { hasAnyData, liftTrends, rolling7, sinceFirst, summary, weeklyTrend } from '../lib/progress.ts';
 import {
@@ -25,7 +25,7 @@ import {
   type Range,
 } from '../lib/stats.ts';
 import * as A from '../lib/actions.ts';
-import { Empty, FormError, Input, RadioGrid, RowLink, SaveOnLeave } from '../components/ui.tsx';
+import { Empty, FormError, RadioGrid, RowLink, SaveOnLeave } from '../components/ui.tsx';
 import { DayStrip } from '../components/TopBar.tsx';
 import { BarChart, EmptyChart, Ghost, LineChart, NumberTiles, type NumTile } from '../components/Charts.tsx';
 import { NavBar } from '../components/NavBar.tsx';
@@ -40,7 +40,7 @@ import { MEAS_KEYS, type MeasKey } from '../../shared/model/types.ts';
 // Exercise (LiftsSection), the food by week to Diet (MacroSection), and the rest to Trends (#you/trends), opened from
 // You, as is the Body log. Logging the body is a + on the body charts and in Today's + button (review N2).
 
-/** The + on a body chart: a weigh-in, or the Body log page with measurements and blood results. */
+/** The + on a body chart: a weigh-in, or the Body log page with measurements. */
 function LogBody(): ReactNode {
   return (
     <button
@@ -336,8 +336,8 @@ function Stats(): ReactNode {
             <Empty>Measurements in this period show here.</Empty>
           )}
           {firstLast.length ? (
-            // Scrolls sideways inside the card when it is wider (200% text), as Blood results' table does. Nothing in
-            // the table takes focus, so the box does, named by the section's heading.
+            // Scrolls sideways inside the card when it is wider (200% text), as the measurements' table does. Nothing
+            // in the table takes focus, so the box does, named by the section's heading.
             // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs focus to scroll from the keyboard
             <div className="scroll" tabIndex={0} role="region" aria-labelledby="wh-h">
               <table>
@@ -467,7 +467,7 @@ function PeriodCard({ d }: { d: string }): ReactNode {
   );
 }
 
-/** The Body log page (#you/body): the day's weight, measurements and blood results, with their history. */
+/** The Body log page (#you/body): the day's weight and measurements, with their history. */
 export function BodyLog(): ReactNode {
   const d = ui.date,
     rec = readDay(d),
@@ -477,8 +477,6 @@ export function BodyLog(): ReactNode {
   const wu = unitsNow().w,
     lax = lenAxis(),
     hasMeas = b.meas.some((x) => x.d === d);
-  const blank = { f: '', h: '', b: '', v: '', n: '' };
-  const [bl, setBl] = useState(blank);
   return (
     <>
       <NavBar title="Body log" />
@@ -635,92 +633,6 @@ export function BodyLog(): ReactNode {
             ) : null}
           </div>
         </section>
-      ) : null}
-      {cfg().flags.bloods ? (
-        <section className="tsec">
-          <div className="secth">
-            <h2>Blood results</h2>
-          </div>
-          <div className="surf">
-            <div className="grid2">
-              <Input type="number" label="Ferritin" value={bl.f} onChange={(v) => setBl({ ...bl, f: v })} />
-              <Input type="number" label="Haemoglobin" value={bl.h} onChange={(v) => setBl({ ...bl, h: v })} />
-              <Input type="number" label="B12" value={bl.b} onChange={(v) => setBl({ ...bl, b: v })} />
-              <Input type="number" label="Vitamin D" value={bl.v} onChange={(v) => setBl({ ...bl, v })} />
-            </div>
-            <label className="f">
-              Notes
-              <input
-                type="text"
-                maxLength={300}
-                placeholder="Supplement dose, anything to remember"
-                value={bl.n}
-                onChange={(e) => setBl({ ...bl, n: e.target.value })}
-              />
-            </label>
-            <FormError at="blood" />
-            <button
-              type="button"
-              className="btn tonal"
-              onClick={() => {
-                if (A.addBlood({ f: num(bl.f), h: num(bl.h), b: num(bl.b), v: num(bl.v), n: bl.n })) setBl(blank);
-              }}
-            >
-              Save for {fmtS(d)}
-            </button>
-            {b.bloods.length ? (
-              <div className="scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th className="r">Ferr.</th>
-                      <th className="r">Hb</th>
-                      <th className="r">B12</th>
-                      <th className="r">Vit D</th>
-                      <th>
-                        <span className="sr">Remove</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {b.bloods
-                      .map((x, i) => ({ x, i }))
-                      .reverse()
-                      .map(({ x, i }) => (
-                        <BloodRows key={x.d + i} x={x} onDelete={() => A.deleteBlood(i)} />
-                      ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : null}
-          </div>
-        </section>
-      ) : null}
-    </>
-  );
-}
-function BloodRows({ x, onDelete }: { x: ReturnType<typeof body>['bloods'][number]; onDelete: () => void }): ReactNode {
-  return (
-    <>
-      <tr>
-        <td>{fmtS(x.d)}</td>
-        <td className="r">{x.f ?? '–'}</td>
-        <td className="r">{x.h ?? '–'}</td>
-        <td className="r">{x.b ?? '–'}</td>
-        <td className="r">{x.v ?? '–'}</td>
-        <td className="r">
-          <button type="button" className="iconbtn x" onClick={onDelete} aria-label={`Remove results for ${fmtS(x.d)}`}>
-            ×
-          </button>
-        </td>
-      </tr>
-      {x.n ? (
-        <tr>
-          <td colSpan={6}>
-            <small>{x.n}</small>
-          </td>
-        </tr>
       ) : null}
     </>
   );

@@ -11,6 +11,7 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, type FirstRun, firstRunProblem } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { nowItem, timeline } from '../../src/app/lib/dated.ts';
+import { addD } from '../../src/shared/model/dates.ts';
 import { planSchedule } from '../../src/app/lib/remind.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import { SPLITS } from '../../src/shared/model/splits.ts';
@@ -132,6 +133,83 @@ describe('Your training week (Days and times)', () => {
         .flat()
         .filter((b) => b.label === 'Work'),
     ).toEqual([]);
+  });
+  it('a new workout length later: the time held for the gym follows it, at the same start (final review S6)', async () => {
+    await start('times');
+    expect(F.saveArea('exercise', training({ gymTime: '18:00', liftMins: 75 }))).toBeNull();
+    const mins = (): number[] =>
+        (exerciseOf(cfg()).plan?.split?.weekdays ?? []).map((d) => {
+          const g = (cfg().schedule[d] ?? []).find((b) => b.kind === 'gym');
+          if (!g?.s || !g.e) return 0;
+          const m = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+          return m(g.e) - m(g.s);
+        }),
+      starts = (): string[] =>
+        (exerciseOf(cfg()).plan?.split?.weekdays ?? []).map(
+          (d) => (cfg().schedule[d] ?? []).find((b) => b.kind === 'gym')?.s ?? '',
+        );
+    const long = mins();
+    expect(long.length).toBe(3);
+    F.finishFlow();
+    expect(F.saveArea('exercise', training({ gymTime: '18:00', liftMins: 30 }))).toBeNull();
+    const short = mins();
+    expect(starts()).toEqual(['18:00', '18:00', '18:00']);
+    expect(Math.max(...short)).toBeLessThan(Math.min(...long));
+    expect(short).toEqual(short.map(() => 45));
+  });
+  it('a new length with the same gym time changes only each gym block’s end: other days’ own times stay (L1 review M2)', async () => {
+    await start('times');
+    expect(F.saveArea('exercise', training({ gymTime: '18:00', liftMins: 75, avail: [1, 3, 6] }))).toBeNull();
+    expect(exerciseOf(cfg()).plan?.split?.weekdays).toContain(6);
+    // Saturday made the person's own: the gym in the morning, a later wake-up.
+    const sat = cfg().schedule[6] ?? [];
+    for (const b of sat) {
+      if (b.kind === 'gym') Object.assign(b, { s: '10:00', e: '11:00' });
+      if (b.kind === 'note' && b.label === 'Wake up') b.s = '08:30';
+    }
+    const before = structuredClone(cfg().schedule);
+    F.finishFlow();
+    expect(F.saveArea('exercise', training({ gymTime: '18:00', liftMins: 30, avail: [1, 3, 6] }))).toBeNull();
+    const after = cfg().schedule,
+      gym = (d: number) => (after[d] ?? []).find((b) => b.kind === 'gym');
+    expect([gym(6)?.s, gym(6)?.e]).toEqual(['10:00', '10:45']);
+    expect((after[6] ?? []).find((b) => b.label === 'Wake up')?.s).toBe('08:30');
+    for (const d of [1, 3]) expect([gym(d)?.s, gym(d)?.e]).toEqual(['18:00', '18:45']);
+    // Everything else as it was: only the gym blocks' ends moved.
+    const ends = (sch: typeof after) =>
+      Object.fromEntries(
+        Object.entries(sch).map(([d, bs]) => [d, bs.map((b) => (b.kind === 'gym' ? { ...b, e: '' } : b))]),
+      );
+    expect(ends(after)).toEqual(ends(before));
+  });
+  it('an Exercise save that leaves the length as it is leaves every gym block alone (L1 re-review must-fix)', async () => {
+    await start('times');
+    const d = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
+      training({
+        gymTime: '18:00',
+        liftMins: 75,
+        avail: [1, 3, 6],
+        cardio: 'yes',
+        cardioActs: ['run'],
+        cardioPer: 1,
+        cardioMins: 30,
+        cardioLong: 0,
+        cardioRun: '20',
+        ...o,
+      });
+    expect(F.saveArea('exercise', d({ cardioTime: '07:00' }))).toBeNull();
+    for (const b of cfg().schedule[6] ?? []) if (b.kind === 'gym') Object.assign(b, { s: '10:00', e: '11:00' });
+    const gyms = () =>
+      Object.fromEntries(
+        Object.entries(cfg().schedule).map(([k, bs]) => [k, bs.filter((b) => b.kind === 'gym').map((b) => [b.s, b.e])]),
+      );
+    const before = gyms();
+    F.finishFlow();
+    // Only the Cardio start time changes.
+    expect(F.saveArea('exercise', d({ cardioTime: '07:30' }))).toBeNull();
+    expect(exerciseOf(cfg()).plan?.cardio?.at).toBe('07:30');
+    expect(gyms()).toEqual(before);
+    expect((cfg().schedule[6] ?? []).find((b) => b.kind === 'gym')?.e).toBe('11:00');
   });
   it('the split line: the split the sessions use, and a pick from the others sticks while the sessions offer it', async () => {
     await start('days');
@@ -618,11 +696,67 @@ describe('Add to Calendar (review must-fix 3)', () => {
       { createElement } = await import('react'),
       { renderToStaticMarkup } = await import('react-dom/server'),
       words = (): string => text(renderToStaticMarkup(createElement(CalendarSheet)));
-    expect(words()).toContain('Gym and study have no set times with Just the days, so they aren’t in it.');
+    expect(words()).toContain('Gym, cardio and study have no set times with Just the days, so they aren’t in it.');
     expect(words()).not.toContain('reminds you 10 minutes before gym and study');
     F.setPlanBy('times');
     expect(ics()).toMatch(/DTSTART:\d{8}T180000/);
     expect(words()).toContain('reminds you 10 minutes before gym and study');
+    // Planned cardio with a start time is in the file too (final review S7).
+    expect(words()).toContain('Saves your timed gym, cardio, study and to-do blocks');
+  });
+});
+
+describe('Add to Calendar: planned cardio at its start time (final review S7)', () => {
+  const runs = (o: Partial<F.ExDraft> = {}): F.ExDraft =>
+    training({
+      gymTime: '18:00',
+      avail: [0, 1, 2, 3, 4, 5, 6],
+      cardio: 'yes',
+      cardioActs: ['run'],
+      cardioPer: 2,
+      cardioMins: 30,
+      cardioLong: 0,
+      cardioRun: '20',
+      ...o,
+    });
+  const ics = async (): Promise<string> =>
+    (await import('../../src/app/lib/ics.ts')).buildIcs(
+      cfg(),
+      '2026-12-28',
+      '2027-01-31',
+      new Date('2026-12-26T12:00:00Z'),
+    );
+  const events = (t: string): string[] => t.split('BEGIN:VEVENT').slice(1);
+  it('each planned session with a time: a weekly event, as long as the session', async () => {
+    await start('times');
+    expect(F.saveArea('exercise', runs({ cardioTime: '07:15' }))).toBeNull();
+    const { cardioPlannedOn } = await import('../../src/app/lib/exercise.ts');
+    const planned = Array.from({ length: 7 }, (_, i) => addD('2026-12-28', i)).flatMap((d) =>
+      cardioPlannedOn(d).map((s) => ({ d, s })),
+    );
+    expect(planned.length).toBeGreaterThan(0);
+    const cardio = events(await ics()).filter((e) => e.includes('UID:cardio-'));
+    expect(cardio).toHaveLength(planned.length);
+    for (const { d, s } of planned) {
+      const e = cardio.find((x) => x.includes(`DTSTART:${d.replace(/-/g, '')}T071500`));
+      expect(e, d).toBeTruthy();
+      expect(e).toContain('RRULE:FREQ=WEEKLY;UNTIL=20270131T235959');
+      if (s.mins) expect(e).toContain(`DURATION:PT${s.mins}M`);
+    }
+  });
+  it('sessions with no time are left out; so is all cardio with Just the days or Exercise off', async () => {
+    await start('times');
+    expect(F.saveArea('exercise', runs())).toBeNull();
+    expect(await ics()).not.toContain('UID:cardio-');
+    F.finishFlow();
+    expect(F.saveArea('exercise', runs({ cardioTime: '07:15' }))).toBeNull();
+    expect(await ics()).toContain('UID:cardio-');
+    F.setPlanBy('days');
+    expect(await ics()).not.toContain('UID:cardio-');
+    F.setPlanBy('times');
+    const A = await import('../../src/app/lib/actions.ts');
+    A.setArea('exercise', false);
+    expect(await ics()).not.toContain('UID:cardio-');
   });
 });
 
@@ -1012,11 +1146,12 @@ describe('re-review 2: study re-placed where every plan save goes through (docs.
     expect(A.planAt('2026-12-28', st.id, { s: '07:00', e: '08:00' })).toBe(true);
     const { save } = await import('../../src/app/lib/docs.ts');
     save('cfg');
-    expect(items('2026-12-28')).toEqual(['gym 07:00–08:00', 'study 07:00–08:00']);
+    // The gym holds the 45-minute workouts' time (final review S6).
+    expect(items('2026-12-28')).toEqual(['gym 07:00–07:45', 'study 07:00–08:00']);
     // The weekly plan as it was, and "Back to its usual time" puts it back.
     expect(studyOn(1)?.s).toBe('18:00');
     expect(A.planAt('2026-12-28', st.id, null)).toBe(true);
-    expect(items('2026-12-28')).toEqual(['gym 07:00–08:00', 'study 18:00–19:00']);
+    expect(items('2026-12-28')).toEqual(['gym 07:00–07:45', 'study 18:00–19:00']);
   });
   it('a day taken off a subject in Settings loses its study; added back, it gets it again at the study time', async () => {
     await morning('18:30');
@@ -1193,6 +1328,8 @@ describe('the re-review’s missed mutations', () => {
       )) as { Notify: FunctionComponent },
       words = (): string => text(renderToStaticMarkup(createElement(Notify)));
     await start('times');
+    // Food logged, so the breakfast reminder is sent and the page's sections show (final review S4).
+    cfg().settings.track = { ...cfg().settings.track, food: 'meals' };
     // Notifications on this phone, as saved on it (the page shows its sections while it checks).
     const { REMIND } = await import('../../src/app/lib/storage.ts');
     localStorage.setItem(
@@ -1210,6 +1347,25 @@ describe('the re-review’s missed mutations', () => {
     expect(words()).not.toContain('Before each workout');
     expect(words()).not.toContain('Each study block');
   });
+  it('Notification settings: the workout reminder only with Exercise on (final review N14)', async () => {
+    const { createElement } = await import('react'),
+      { renderToStaticMarkup } = await import('react-dom/server'),
+      { Notify } = (await import(
+        /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/settings/notify.tsx', import.meta.url))
+      )) as { Notify: FunctionComponent },
+      words = (): string => text(renderToStaticMarkup(createElement(Notify)));
+    await start('times');
+    const { REMIND } = await import('../../src/app/lib/storage.ts');
+    localStorage.setItem(
+      REMIND,
+      JSON.stringify({ account: '', endpoint: 'https://push.example/e1', morning: '07:30', paused: false }),
+    );
+    expect(words()).toContain('Before each workout');
+    const A = await import('../../src/app/lib/actions.ts');
+    A.setArea('exercise', false);
+    expect(words()).not.toContain('Before each workout');
+    expect(words()).toContain('Each study block');
+  });
 });
 
 describe('Just the days: only the end-of-day reminder (owner, 26 Dec 20:59)', () => {
@@ -1225,7 +1381,8 @@ describe('Just the days: only the end-of-day reminder (owner, 26 Dec 20:59)', ()
       }),
     ).toBeNull();
     cfg().habits = [{ k: 'water', label: 'Water', kind: 'count', goal: 8 } as never, ...cfg().habits];
-    cfg().settings.track = { ...cfg().settings.track, weight: true, habits: true };
+    // Meals ticked, so the breakfast reminder is offered (no meal reminders unless food is logged, final review S4).
+    cfg().settings.track = { ...cfg().settings.track, weight: true, habits: true, food: 'meals' };
   };
   /** What the server sends this phone on 28 Dec with every reminder chosen (push.ts due), judged by the schedule. */
   const sentOn = async (): Promise<string[]> => {
