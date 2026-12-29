@@ -39,7 +39,7 @@ test('Planner off: Today hides Wake up, Work and Go to bed, and shows them again
   await expect(day.getByText('Go to bed', { exact: true })).toBeVisible();
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
-  await setSwitch(page, 'Your week', false);
+  await setSwitch(page, 'Your day', false);
   await closeSettings(page);
   await toTab(page, 'Today');
   for (const x of ['Wake up', 'Work', 'Go to bed']) await expect(day.getByText(x, { exact: true }), x).toHaveCount(0);
@@ -48,7 +48,7 @@ test('Planner off: Today hides Wake up, Work and Go to bed, and shows them again
   // Switched on again: back as they were.
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
-  await setSwitch(page, 'Your week', true);
+  await setSwitch(page, 'Your day', true);
   await closeSettings(page);
   await toTab(page, 'Today');
   // Back on, Your week is to set up again (its card starts from the times kept), and nothing made up shows until then
@@ -56,7 +56,7 @@ test('Planner off: Today hides Wake up, Work and Go to bed, and shows them again
   await expect(day.getByText('Wake up', { exact: true })).toHaveCount(0);
   await page
     .getByRole('region', { name: /fill in your day|New in your plan/ })
-    .getByRole('button', { name: 'Set up Your week' })
+    .getByRole('button', { name: 'Set up Your day' })
     .click();
   await page.getByRole('region', { name: 'Set up Planner' }).getByRole('button', { name: 'Done' }).click();
   await page.keyboard.press('Escape');

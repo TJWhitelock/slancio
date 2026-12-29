@@ -282,7 +282,7 @@ test('Just the days on Today: no gym or study time; Your week on again brings th
   // Your week on again (Settings › What you track): the times it kept are back at once, before its set-up card.
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
-  const sw = page.getByRole('switch', { name: /^Your week/ });
+  const sw = page.getByRole('switch', { name: /^Your day/ });
   await sw.click();
   await expect(sw).toHaveAttribute('aria-checked', 'true');
   await closeSettings(page);
@@ -290,7 +290,7 @@ test('Just the days on Today: no gym or study time; Your week on again brings th
   await expect(
     page
       .getByRole('region', { name: /fill in your day|New in your plan/ })
-      .getByRole('button', { name: 'Set up Your week' }),
+      .getByRole('button', { name: 'Set up Your day' }),
   ).toBeVisible();
   await expect(day.getByText('18:00', { exact: true }).first()).toBeVisible();
   await expect(day.getByText('19:30', { exact: true }).first()).toBeVisible();

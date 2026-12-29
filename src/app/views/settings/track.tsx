@@ -24,7 +24,7 @@ export const AREAS: Record<SetupArea, { t: string; d: string }> = {
   exercise: { t: 'Exercise', d: 'Workouts, classes, cardio and steps' },
   study: { t: 'Study', d: 'Study plans, hours and exams' },
   diet: { t: 'Nutrition', d: 'Meals, protein and your diet type' },
-  planner: { t: 'Your week', d: 'Work, waking, bedtime and when you train' },
+  planner: { t: 'Your day', d: 'Work, waking, bedtime and when you train' },
 };
 /** Body measurements' one line (batch F, 28 Dec): what they are and how often, as set-up says it. */
 export const BODY_LINE = 'Waist, hips, chest, upper arm and thigh, every 4 weeks';

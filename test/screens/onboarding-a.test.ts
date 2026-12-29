@@ -177,14 +177,14 @@ describe('M4: progress people can read and hear', () => {
       'Exercise',
       'Nutrition',
       'Study',
-      'Your week',
+      'Your day',
       'Habits',
       'Your plan',
     ]);
     expect(partsOf(['study', 'planner']).map((x) => x.name)).toEqual([
       'About you',
       'Study',
-      'Your week',
+      'Your day',
       'Habits',
       'Your plan',
     ]);

@@ -554,7 +554,7 @@ describe('Today’s set-up card (combined review, 14 Dec)', () => {
     fresh();
     const h = html('Today');
     expect(h).toMatch(/>Set up Exercise</);
-    for (const x of ['Study', 'Nutrition', 'Your week']) expect(h, x).toContain(`>${x}<`);
+    for (const x of ['Study', 'Nutrition', 'Your day']) expect(h, x).toContain(`>${x}<`);
     A.hideSetupNudge();
     expect(html('Today')).not.toContain('Set up Exercise');
     // The cards stay on their tabs.

@@ -306,7 +306,7 @@ export function Notify(): ReactNode {
                       Tonight {hhmm(quiet.from)} – {hhmm(quiet.until)}
                     </span>
                     <small>
-                      {quiet.planner ? 'An hour before bed until you wake, from Your week. ' : ''}
+                      {quiet.planner ? 'An hour before bed until you wake, from Your day. ' : ''}
                       Feed notifications and “Anything left to tick” don’t come then.
                       {allOn ? ' Times you set yourself still come.' : ''}
                     </small>
