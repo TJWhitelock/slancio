@@ -2064,6 +2064,12 @@ p.foot.rcfoot{margin:0}
 .hbpick{display:flex;flex-direction:column;gap:var(--s4)}
 .hbopts .row{--inset:0px}
 .hbopts .what{font-weight:600}
+/* At 320 px with large text a start's name and line stay whole words, as set-up's other lines do (review of batch B). */
+.hbopts .what{font-size:min(var(--t3),11vw)}
+.hbopts .lbl small{font-size:min(var(--t-sub),10.5vw)}
+/* Water's line ends in its longest word, "(recommended)", which must fit whole on its sheet and its row on Today. */
+.hbwater small{font-size:min(var(--t-sub),9.5vw)}
+ul.habits .lbl small{font-size:min(var(--t-sub),8.5vw)}
 .hrows .rowbtn{flex-wrap:wrap;column-gap:var(--s2);row-gap:0}
 .hrows .rowbtn > .lbl{flex:1 1 10em;min-width:0}
 .hrows .hact{flex:none;margin-left:auto;color:var(--accent);font-weight:600;min-width:var(--tap);min-height:var(--tap);display:grid;place-items:center;padding:0 var(--s2)}

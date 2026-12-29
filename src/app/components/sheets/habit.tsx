@@ -206,7 +206,7 @@ export function HabitSheet({ k, fill }: { k: string | null; fill?: HabitFill }):
       ) : info0?.kind === 'water' ? (
         // Water (Tom, 28 Dec): a yes-or-no tick each day, no glasses counted; the guide as a guide.
         <>
-          <div className="list group">
+          <div className="list group hbwater">
             <div className="row">
               <span className="lbl">
                 <span className="what">A tick each day</span>

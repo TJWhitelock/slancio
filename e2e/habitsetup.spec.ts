@@ -26,6 +26,31 @@ async function small(page: Page, sel: string): Promise<string[]> {
       .filter(Boolean),
   );
 }
+/** Words drawn over two lines inside `sel`. */
+const splitWords = (page: Page, sel: string): Promise<string[]> =>
+  page.locator(sel).evaluateAll((els) =>
+    els.flatMap((el) => {
+      const out: string[] = [];
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+        const s = t.textContent ?? '';
+        for (const m of s.matchAll(/\S+/g)) {
+          const rg = document.createRange();
+          rg.setStart(t, m.index ?? 0);
+          rg.setEnd(t, (m.index ?? 0) + m[0].length);
+          const tops = new Set([...rg.getClientRects()].filter((q) => q.width).map((q) => Math.round(q.top)));
+          if (tops.size > 1) out.push(m[0]);
+        }
+      }
+      return out;
+    }),
+  );
+/** Text at 200% (as the 320 px checks use). */
+const bigText = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    document.documentElement.style.setProperty('--fs', '1.35');
+    document.documentElement.style.fontSize = '200%';
+  });
 const sideways = (page: Page): Promise<number> =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -207,38 +232,34 @@ test('320 px with text at 200%, dark: the habit rows and the sheet fit, with no 
       c.habits = [
         { k: 'hs0', label: 'Steps', start: 'steps', t: 'count', goal: 4500 },
         { k: 'hs1', label: 'Clean between teeth', when: { open: true } },
+        { k: 'hs2', label: 'Water', start: 'water' },
+        { k: 'hs3', label: 'Stretch', start: 'stretch', routine: 'stretch' },
       ];
     }),
   );
   await page.goto('/#more/habits');
   await expect(page.locator('#app h1').first()).toHaveText('Habits');
-  await page.evaluate(() => {
-    document.documentElement.style.setProperty('--fs', '1.35');
-    document.documentElement.style.fontSize = '200%';
-  });
-  const split = (sel: string): Promise<string[]> =>
-    page.locator(sel).evaluateAll((els) =>
-      els.flatMap((el) => {
-        const out: string[] = [];
-        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-        for (let t = walk.nextNode(); t; t = walk.nextNode()) {
-          const s = t.textContent ?? '';
-          for (const m of s.matchAll(/\S+/g)) {
-            const rg = document.createRange();
-            rg.setStart(t, m.index ?? 0);
-            rg.setEnd(t, (m.index ?? 0) + m[0].length);
-            const tops = new Set([...rg.getClientRects()].filter((q) => q.width).map((q) => Math.round(q.top)));
-            if (tops.size > 1) out.push(m[0]);
-          }
-        }
-        return out;
-      }),
-    );
+  await bigText(page);
+  const split = (sel: string): Promise<string[]> => splitWords(page, sel);
   expect(await split('ul.hrows')).toEqual([]);
   expect(await sideways(page)).toBe(0);
   await page.getByRole('button', { name: /^Edit Steps/ }).click();
   await expect(page.locator('#sheet').getByLabel('Goal a day')).toHaveValue('4500');
   expect(await split('#sheet .sbody')).toEqual([]);
+  expect(await sideways(page)).toBe(0);
+  // Water's sheet, with its long line, and Stretch's size chips (review of batch B).
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sheet')).toHaveCount(0);
+  await page.getByRole('button', { name: /^Edit Water/ }).click();
+  await expect(page.locator('#sheet').getByText('6 to 8 glasses of any drink a day (recommended)')).toBeVisible();
+  expect(await split('#sheet .sbody')).toEqual([]);
+  expect(await sideways(page)).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#sheet')).toHaveCount(0);
+  await page.getByRole('button', { name: /^Set up Stretch/ }).click();
+  await expect(page.locator('#sheet').getByRole('group', { name: 'How long' })).toBeVisible();
+  expect(await split('#sheet .sbody')).toEqual([]);
+  expect(await small(page, '#sheet .chips button')).toEqual([]);
   expect(await sideways(page)).toBe(0);
   // The one list of starts on "Add a habit": each name and line whole.
   await page.keyboard.press('Escape');
@@ -253,9 +274,27 @@ test('320 px with text at 200%, dark: the habit rows and the sheet fit, with no 
     location.hash = '#today';
   });
   await expect(page.locator('ul.habits')).toBeVisible();
+  // Water's long line among them.
+  await expect(page.locator('ul.habits li.row', { hasText: 'Water' })).toContainText('6 to 8 glasses');
   expect(await split('ul.habits')).toEqual([]);
   expect(await sideways(page)).toBe(0);
   await ctx.close();
+});
+
+test('320 px with text at 200%: set-up’s "Which habits?" fits, every row 44 px, no word split over lines', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'habitsetupe@example.com', 320, 640);
+  await aboutYou(page, { areas: ['Habits'], quick: true, planBy: 'Just the days' });
+  await expect(page.locator('#fl-q')).toHaveText('Which habits?');
+  await page.locator('section.flowstep').getByRole('button', { name: 'Water', exact: true }).click();
+  await bigText(page);
+  expect(await splitWords(page, 'section.flowstep')).toEqual([]);
+  expect(await small(page, 'section.flowstep button')).toEqual([]);
+  expect(await sideways(page)).toBe(0);
+  await page.context().close();
 });
 
 test('Habits as the only tick, with nothing picked: Next switches Habits off and goes on to Today', async ({
