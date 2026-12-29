@@ -4,7 +4,7 @@
 import { lsDel, lsGet, lsPut, readJson, REMIND, REMIND_SENT } from './storage.ts';
 import { account, booted } from './sync.ts';
 import { subscribe } from './events.ts';
-import { planSchedule } from './remind.ts';
+import { type Entry, planSchedule } from './remind.ts';
 import { cfg } from './docs.ts';
 import { eatsOf, slotName, slotsFor } from '../../shared/model/defaults.ts';
 import { endOfDayOnly } from './areas.ts';
@@ -99,6 +99,38 @@ export const sendsAny = (r: Reminders): boolean => anyOn({ ...r, meals: mealsToS
  *  schedule closes the rest, remind.ts); the phone keeps every choice for Days and times. */
 export const sentNow = (r: Reminders): Reminders =>
   endOfDayOnly() ? { ...r, morning: null, weigh: false, meals: {}, work: null, study: null, habits: {} } : r;
+/** The most reminders one day of the schedule brings this phone (the habits research: say so above 5 a day, "Up to 7 on
+ *  a busy day."). Each is counted once per minute, as reminders due together come as one notification; Friends
+ *  notifications aren't reminders and aren't counted. `sched` is the schedule as sent (remind.ts). */
+export function busiestDay(r: Reminders, sched: readonly Entry[] = planSchedule()): number {
+  const want = sentNow(r),
+    meals = Object.values(mealsToSend(want.meals)),
+    days = new Map<string, Set<string>>(),
+    at = (d: string): Set<string> => {
+      let x = days.get(d);
+      if (!x) days.set(d, (x = new Set()));
+      return x;
+    },
+    less = (t: string, mins: number): string => {
+      const m = (Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) - mins + 1440) % 1440;
+      return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    };
+  const off = new Set(sched.filter(([, k]) => k === 'o').map(([d]) => d));
+  for (const [a, k] of sched) {
+    const d = a.slice(0, 10);
+    if (k === 'x' && want.evening) at(d).add(want.evening);
+    if (k === 'w' && want.work) at(d).add(less(a.slice(11), want.work));
+    if (k === 'y' && want.study !== null) {
+      at(d).add(a.slice(11));
+      if (want.study === 10) at(d).add(less(a.slice(11), 10));
+    }
+    if (k === 'h') for (const key of a.slice(11).split(',')) if (want.habits[key]) at(d).add(want.habits[key]);
+  }
+  // Every day the schedule covers that isn't a day off has the morning and meal reminders.
+  for (const d of new Set(sched.filter(([, k]) => k !== 'u').map(([a]) => a.slice(0, 10))))
+    if (!off.has(d)) for (const t of [want.morning, ...meals]) if (t) at(d).add(t);
+  return Math.max(0, ...[...days.values()].map((x) => x.size));
+}
 export const NONE: Reminders = {
   morning: null,
   evening: null,

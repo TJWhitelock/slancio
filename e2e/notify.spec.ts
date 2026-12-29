@@ -146,6 +146,35 @@ test('a meal already had goes in the schedule by its letter only, so its reminde
   await ctx.close();
 });
 
+// The habits research (Tom, 28 Dec): above 5 a day, one line under the main switch says how many a busy day brings.
+test('above 5 reminders a day, "Up to 6 on a busy day." under the main switch; at 5 or fewer, nothing', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'notifybusy@example.com');
+  await page.addInitScript(fakePush, 'granted');
+  await page.reload();
+  await reminders(page);
+  const note = page.getByText(/on a busy day\.$/);
+  await switchOnAt(page, 'Today’s plan', '07:30');
+  for (const [n, at] of [
+    ['Breakfast', '08:00'],
+    ['Lunch', '12:30'],
+    ['Snack', '16:00'],
+    ['Dinner', '19:00'],
+  ] as const)
+    await switchOnAt(page, `${n} reminder`, at);
+  await expect(note).toHaveCount(0);
+  await switchOnAt(page, 'Anything left to tick', '21:00');
+  await expect(note).toHaveText('Up to 6 on a busy day.');
+  const main = page.getByRole('switch', { name: 'Notifications on this phone' });
+  expect((await note.boundingBox())?.y ?? 0).toBeGreaterThan((await main.boundingBox())?.y ?? 0);
+  await page.getByRole('switch', { name: 'Anything left to tick' }).click();
+  await expect(note).toHaveCount(0);
+  await page.context().close();
+});
+
 test('a reminder time set on its wheels is saved at once and kept; Cancel keeps the old time', async ({
   browser,
   baseURL,

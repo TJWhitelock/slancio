@@ -9,6 +9,7 @@ import { BlankTimeWheels, ChoiceField, TimeField, usePageSheet } from '../../com
 import { RadioGrid } from '../../components/ui.tsx';
 import { validTime } from '../../lib/pickers.ts';
 import {
+  busiestDay,
   type FriendSwitch,
   friendsOf,
   type Lead,
@@ -355,7 +356,9 @@ export function Notify(): ReactNode {
     byTimes = timesMode(),
     // Just the days as the person chose it (owner, 26 Dec): only "Anything left to tick" is sent, so only it is
     // offered; one worked out from an older plan keeps every reminder (re-review 5).
-    allOn = !endOfDayOnly();
+    allOn = !endOfDayOnly(),
+    // The most reminders a day of the coming two weeks brings (from the schedule the server is sent).
+    most = ready && mainOn ? busiestDay(ready) : 0;
   // What a sheet's choice is saved onto: the page as it is when the choice is made, not when the sheet opened.
   now.current = ready;
   const onto =
@@ -384,6 +387,12 @@ export function Notify(): ReactNode {
               busy={busy}
               flip={() => void flipMain(ready, mainOn)}
             />
+            {/* The habits research (Tom, 28 Dec): above 5 a day, say how many a busy day brings. */}
+            {mainOn && most > 5 ? (
+              <div className="row plain ntfnote ntfmost">
+                <small>Up to {most} on a busy day.</small>
+              </div>
+            ) : null}
           </Group>
           {mainOn ? (
             <>
