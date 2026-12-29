@@ -76,6 +76,15 @@ let saving: Promise<void> = Promise.resolve();
  *  phone's copy wins, and the person is told the other device's changes were replaced rather than combined. */
 const keptMine = (n: DocName): string =>
   `${n === 'cfg' ? 'Your plan' : n === 'body' ? 'Your body log' : 'This month'} was also changed on another device. This phone's version was kept and replaced the other one.`;
+/** What one merge says: this phone's copy kept whole, the plan's words, or that it was combined. */
+const saying = (n: DocName, r: MergedIn): string => (r.how === 'mine' ? keptMine(n) : (r.words ?? mergeWords([])));
+/** Several documents' messages as one toast: "Combined…" said once, and only when nothing more is said, since what
+ *  names something kept or lost says the plans were combined too. */
+function oneToast(said: readonly string[]): string {
+  const plain = mergeWords([]),
+    rest = [...new Set(said.filter((m) => m !== plain))];
+  return rest.length ? rest.join(' ') : plain;
+}
 /** If the server hasn't confirmed the sign-in for this long, the phone's copy is removed (unless it holds unsaved changes). */
 export const STALE_MS = 14 * 86_400_000;
 /** How long start-up waits for the server before using the phone's copy. Until then it shows "Loading", never
@@ -314,20 +323,15 @@ async function load(): Promise<void> {
     confirmed = true;
     lsPut(SEEN, String(Date.now()));
     const srv = cleanDocs(body.docs);
-    let changed = false,
-      merged = false,
-      replaced: DocName | null = null,
-      words = '';
+    let changed = false;
+    const said: string[] = [];
     for (const n of Object.keys(srv)) {
       const theirs = isDocName(n) ? srv[n] : undefined;
       if (!isDocName(n) || !theirs) continue;
       if (isPending(n)) {
         // Changed here and not saved yet: if the server has moved on, combine the two now.
         if (serverVersion(n) !== theirs.t) {
-          const r = mergeIn(n, theirs);
-          if (r.how === 'mine') replaced = n;
-          else merged = true;
-          if (r.words) words = r.words;
+          said.push(saying(n, mergeIn(n, theirs)));
           changed = true;
         }
       } else if (serverVersion(n) !== theirs.t || !getDoc(n)) {
@@ -350,8 +354,7 @@ async function load(): Promise<void> {
     if (changed) ensure();
     // Set-up's study on a workout in a plan that arrived: placed once now (saved, so sent with the rest).
     if (changed) settlePlan();
-    if (replaced) toast(keptMine(replaced));
-    else if (merged) toast(words || mergeWords([]));
+    if (said.length) toast(oneToast(said));
     sync = 'ok';
     booted = true;
     emit();
@@ -377,6 +380,9 @@ export function pushAll(keepalive = false): Promise<void> {
 }
 async function sendAll(keepalive: boolean): Promise<void> {
   clearTimeout(pushT);
+  // What the pass has to tell the person, said once at the end: one toast shows at a time, so a later document's
+  // "Combined…" must never take the place of the plan's words about what was kept.
+  const said: string[] = [];
   try {
     for (const n of pendingNames()) {
       // A plan too large to save is compacted harder and tried once more before it is given up (review item 29).
@@ -411,16 +417,15 @@ async function sendAll(keepalive: boolean): Promise<void> {
           conflicts++;
           const theirs = (r.json as { doc?: { t?: unknown; data?: unknown } | null } | null)?.doc;
           if (theirs && typeof theirs.t === 'number') {
-            const m = mergeIn(n, { t: theirs.t, data: theirs.data });
+            said.push(saying(n, mergeIn(n, { t: theirs.t, data: theirs.data })));
             clashed = true;
             ensure();
             emit();
-            toast(m.how === 'days' ? (m.words ?? mergeWords([])) : keptMine(n));
             // Still pending (unless it came out as the other device's copy): the combined copy is sent on the next pass.
           } else clearPending(n);
         } else if (r.status === 413 || r.status === 507) {
           clearPending(n);
-          toast(
+          said.push(
             r.status === 413
               ? 'That change was too large to save to your account'
               : "Your account is full, so this change wasn't saved.",
@@ -447,6 +452,7 @@ async function sendAll(keepalive: boolean): Promise<void> {
     }
   }
   pushing = false;
+  if (said.length) toast(oneToast(said));
   emit();
   // Another device keeps saving first: from the third clash in a row, wait 5 seconds, doubling up to 5 minutes.
   if (pendingCount() && sync === 'ok')

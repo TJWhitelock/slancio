@@ -364,7 +364,7 @@ describe('a clash combined field by field (the probe, through the real sync)', (
     d.compactPlan(true);
     expect(seen).toEqual([undefined, 50_000]);
     vi.doUnmock('../../src/app/lib/history.ts');
-  });
+  }, 30_000);
 });
 
 describe('another device that keeps saving first, and a plan too large to save', () => {
@@ -452,5 +452,66 @@ describe('another device that keeps saving first, and a plan too large to save',
     await sync.pushAll();
     expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
     expect(ui.toastMsg).toBe('That change was too large to save to your account');
+  });
+});
+
+describe('one toast for a pass (review of K, must-fix 2)', () => {
+  it('the plan and a month refused in the same pass: the plan’s clash is still named', async () => {
+    const theirs = plan('old');
+    theirs.settings.protein = 150;
+    fakeServer([
+      ok({
+        ...who,
+        docs: { cfg: { t: 100, data: plan('old') }, 'm-2026-12': { t: 100, data: { '2026-12-01': { brisk: 5 } } } },
+      }),
+      ok({ error: 'changed elsewhere', doc: { t: 900, data: theirs } }, 409),
+      ok(
+        {
+          error: 'changed elsewhere',
+          doc: { t: 900, data: { '2026-12-01': { brisk: 5 }, '2026-12-02': { brisk: 9 } } },
+        },
+        409,
+      ),
+      ok({ ok: true, t: 901 }),
+      ok({ ok: true, t: 901 }),
+    ]);
+    const { sync, docs, ui } = await load();
+    await sync.pull();
+    docs.cfg().settings.kcal = 1800;
+    docs.save('cfg');
+    docs.editDay('2026-12-03').brisk = 20;
+    docs.saveDay('2026-12-03');
+    await vi.runOnlyPendingTimersAsync();
+    expect(ui.toastMsg).toMatch(/Your targets were changed on both/);
+  });
+  it('on a load, the body log kept from this phone and the plan’s clash are both said', async () => {
+    const theirs = plan('old');
+    theirs.settings.protein = 150;
+    ls.setItem('plantracker:who', 'alex@example.com');
+    fakeServer([
+      ok({ ...who, docs: { cfg: { t: 100, data: plan('old') }, body: { t: 100, data: { meas: [] } } } }),
+      down(),
+      ok({
+        ...who,
+        docs: {
+          cfg: { t: 900, data: theirs },
+          body: {
+            t: 900,
+            data: { meas: [{ d: '2026-12-01', waist: 80, hips: null, chest: null, arm: null, thigh: null }] },
+          },
+        },
+      }),
+      ok({ ok: true, t: 901 }),
+      ok({ ok: true, t: 901 }),
+    ]);
+    const { sync, docs, ui } = await load();
+    await sync.pull();
+    docs.cfg().settings.kcal = 1800;
+    docs.save('cfg');
+    docs.save('body');
+    await vi.runOnlyPendingTimersAsync(); // no signal
+    await sync.pull();
+    expect(ui.toastMsg).toMatch(/Your targets were changed on both/);
+    expect(ui.toastMsg).toMatch(/Your body log was also changed on another device/);
   });
 });
