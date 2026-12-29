@@ -136,7 +136,7 @@ test('copying a day never copies it onto itself', async ({ browser, baseURL }) =
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await openSettings(page);
-  await page.getByRole('button', { name: /^Your week/ }).click(); // Settings' Your week row opens the week (14 Dec)
+  await page.getByRole('button', { name: /^Your day/ }).click(); // Settings' Your day row (Your week until batch D) opens the week (14 Dec)
   await page.getByRole('button', { name: /^Monday/ }).click();
   // Monday is on screen, so "copy to" offers every day but Monday, and nothing until a day is ticked.
   const sheet = page.locator('#sheet');

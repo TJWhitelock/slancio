@@ -209,10 +209,10 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   ).toBeVisible();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('#tabs')).toBeVisible();
-  // Your week stays off (nothing new on Today): no wake-up or bedtime rows, and Settings has no Your week row.
+  // Your week stays off (nothing new on Today): no wake-up or bedtime rows, and Settings has no Your day row.
   await expect(page.locator('#app').getByText('Wake up', { exact: true })).toHaveCount(0);
   await openSettings(page);
-  await expect(page.locator('#app').getByRole('button', { name: /^Your week/ })).toHaveCount(0);
+  await expect(page.locator('#app').getByRole('button', { name: /^Your day/ })).toHaveCount(0);
   await page.context().close();
 });
 
