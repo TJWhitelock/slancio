@@ -440,6 +440,7 @@ export function saveExercise(workout: string, i: number, o: ExerciseEdit): void 
     e = items?.[i];
   if (!items || !e) return;
   const was = asGiven(e),
+    counts = [e.sets, e.lo, e.hi].join(),
     before = structuredClone(e);
   if (o.n.trim()) e.n = cleanText(o.n.trim(), 80);
   // Sets changed by hand (re-review N2): the person's number now, so what was taken off for the physio's entries
@@ -472,13 +473,14 @@ export function saveExercise(workout: string, i: number, o: ExerciseEdit): void 
     if (o.side) e.side = true;
     else delete e.side;
   }
-  // Anything changed by hand (re-review S1): the person's lift, never one the physio's entries take sets from.
   // A Save with nothing changed is no change (third review, M1): the lift stays exactly as it was.
   if (asGiven(e) === was) {
     items[i] = before;
     return;
   }
-  e.hand = true;
+  // Sets or reps changed by hand (re-review S1; Tom, 29 Dec): the person's lift, never one the physio's entries take
+  // sets from. The weight, cue, unit and the rest leave it the app's own.
+  if ([e.sets, e.lo, e.hi].join() !== counts) e.hand = true;
   save('cfg');
 }
 const libCue = (e: Exercise): string => cleanText(meta({ ...e, cue: undefined }).cue, 240);

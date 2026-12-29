@@ -58,7 +58,7 @@ export interface Exercise {
   /** Agreed Q2 (batch G; physiosets.ts): the sets the app took off this lift of its own for the physio's entries, put
    *  back when they stop counting. A change by hand drops it (the person's numbers then). */
   px?: number;
-  /** Re-review S1: changed by hand in the workout's editor (any of its numbers or words): the person's lift, which the
+  /** Re-review S1 (Tom, 29 Dec): its sets or reps changed by hand in the workout's editor: the person's lift, which the
    *  physio's entries never take sets from. */
   hand?: true;
 }

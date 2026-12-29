@@ -3,9 +3,10 @@
 // own sets are counted (weeklySets: a muscle doing most of the work a whole set, a helping one half). If that takes a
 // muscle past the weekly limit for the level, the app takes sets off its own accessory lifts for that muscle, a set at
 // a time from the one with the most (a later workout's on a tie), down to one set, until it is back within the limit
-// or nothing of its own is left to take. Only the app's own sets: never a lift the person added, swapped or changed by
-// hand (`own`). No lift is taken out, and what was taken is kept on the lift (`px`), so it all goes back when the
-// entries stop counting. The physio's entry is never changed; a typed-in entry counts nothing. Pure.
+// or nothing of its own is left to take. Only the app's own sets: never a lift the person added or swapped, or whose
+// sets or reps they changed by hand (`own`). No lift is taken out, and what was taken is kept on the lift (`px`), so
+// it all goes back when the entries stop counting. The physio's entry is never changed; a typed-in entry counts
+// nothing. Pure.
 //
 // Kept apart from the split builder and the coach (test/physio/physio-boundary.test.ts): only the physio list's own
 // change and a new set of workouts (changes/physio.ts) read it.

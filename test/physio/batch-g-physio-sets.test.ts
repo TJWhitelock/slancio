@@ -357,12 +357,12 @@ describe('re-review: hand edits, other phones and loading (N2, S1, S2, S5)', () 
     expect(calf('lowa')?.sets).toBe(2);
     expect(calf('lowb')?.sets).toBe(2);
   });
-  it('a lift changed by hand, any of it, is the person’s: its sets come back and it is never trimmed again (S1)', async () => {
+  it('a lift whose sets or reps are changed by hand is the person’s: its sets come back and it is never trimmed again (S1; 29 Dec)', async () => {
     setUp();
-    // The weight only: the lift is the person's now, its taken set back.
-    edit('lowa', { w: 30 });
+    // The reps only: the lift is the person's now, its taken set back.
+    edit('lowa', { lo: 12 });
     await Promise.resolve();
-    expect(calf('lowa')).toMatchObject({ sets: 2, hand: true });
+    expect(calf('lowa')).toMatchObject({ sets: 2, lo: 12, hand: true });
     expect(calf('lowa')?.px).toBeUndefined();
     // Set back to the number it was built with: still the person's, not trimmed again.
     edit('lowb', { sets: 2 });
@@ -371,6 +371,32 @@ describe('re-review: hand edits, other phones and loading (N2, S1, S2, S5)', () 
     A.savePhysio(physioOf(cfg())[0]?.id ?? '', form({ sets: 3 }));
     expect(calf('lowa')?.sets).toBe(2);
     expect(calf('lowb')?.sets).toBe(2);
+  });
+  it('the weight, the cue or the unit changed: still the app’s own lift, so what was taken stays (Tom, 29 Dec)', async () => {
+    setUp();
+    expect(calf('lowa')).toMatchObject({ sets: 1, px: 1 });
+    edit('lowa', { w: 30 });
+    await Promise.resolve();
+    expect(calf('lowa')).toMatchObject({ sets: 1, px: 1, w: 30 });
+    expect(calf('lowa')?.hand).toBeUndefined();
+    const i = cfg().workouts.lowa?.items.findIndex((e) => e.id === 'calf') ?? -1;
+    saveExercise('lowa', i, { ...asSheet('lowa', i), cue: 'Slow on the way down.' });
+    saveExercise('lowa', i, { ...asSheet('lowa', i), u: 'sec' });
+    await Promise.resolve();
+    expect(calf('lowa')).toMatchObject({ sets: 1, px: 1, cue: 'Slow on the way down.' });
+    expect(calf('lowa')?.hand).toBeUndefined();
+    // The entry gone: the app's own set comes back, the person's weight and cue kept.
+    A.removePhysio(physioOf(cfg())[0]?.id ?? '');
+    expect(calf('lowa')).toMatchObject({ sets: 2, w: 30, cue: 'Slow on the way down.' });
+  });
+  it('a lift with its own rest, its weight changed: still the app’s own (Tom, 29 Dec)', () => {
+    setUp();
+    const k = cfg().order.find((x) => cfg().workouts[x]?.items.some((e) => e.rest != null)) ?? '',
+      i = cfg().workouts[k]?.items.findIndex((e) => e.rest != null) ?? -1;
+    expect(i).toBeGreaterThanOrEqual(0);
+    saveExercise(k, i, { ...asSheet(k, i), w: 40 });
+    expect(cfg().workouts[k]?.items[i]).toMatchObject({ w: 40 });
+    expect(cfg().workouts[k]?.items[i]?.hand).toBeUndefined();
   });
   it('an entry gone on another phone (the merged list) is counted again at the next save: the sets come back (S2)', async () => {
     setUp();
