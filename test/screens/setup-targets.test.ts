@@ -91,6 +91,13 @@ describe('suggested food targets', () => {
     });
     expect(r && r.kcal >= r.bmr).toBe(true);
   });
+  it('the info names the usual need as what a loss stays within 600 kcal of (final review M2)', () => {
+    const info = readFileSync(new URL('../../src/app/views/onboarding/fields.tsx', import.meta.url), 'utf8');
+    expect(info).toContain(
+      'With Lose, they stay within 600 kcal of your usual need, and no lower than 1,400 for women or 1,900 for men, unless your usual need is lower.',
+    );
+    expect(info).not.toContain('within 600 kcal of that');
+  });
   it('the range never shows a figure under the lowest the calculator allows (review, 17 Dec)', () => {
     const small = {
       sex: 'female' as const,

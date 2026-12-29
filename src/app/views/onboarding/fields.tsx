@@ -111,7 +111,7 @@ function howWorkedOut(kcal: boolean, r: ReturnType<typeof suggestTargets>): stri
   return [
     'Fill in your month and year of birth, height and weight to see a suggestion. Sex is used for the formula and the lowest target.',
     kcal
-      ? `Uses the Mifflin–St Jeor formula, a standard estimate of the energy your body uses at rest${r ? ` (${r.bmr} kcal)` : ''}, times an activity level from your day and your exercise${r ? ` (${r.tdee} kcal)` : ''}. Calories are never set below the resting estimate. With Lose, they stay within 600 kcal of that, and no lower than 1,400 for women or 1,900 for men, unless your usual need is lower.`
+      ? `Uses the Mifflin–St Jeor formula, a standard estimate of the energy your body uses at rest${r ? ` (${r.bmr} kcal)` : ''}, times an activity level from your day and your exercise${r ? ` (${r.tdee} kcal)` : ''}. Calories are never set below the resting estimate. With Lose, they stay within 600 kcal of your usual need, and no lower than 1,400 for women or 1,900 for men, unless your usual need is lower.`
       : '',
     'Protein is set by your weight aim and whether you lift: 1.0 to 1.8 g per kg, at least 1.2 from 65. From BMI 30 it is worked from the weight at BMI 25 for your height.',
   ].filter(Boolean);
