@@ -203,7 +203,9 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await expect(page.getByRole('button', { name: /^Change workouts/ })).toBeVisible();
   // No gym times without Your week (as on main for the same picks): no Times row.
   await expect(page.getByRole('button', { name: /^Change times/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Change food\. No limits · [\d,]+ kcal/ })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /^Change food\. No limits · day’s totals · [\d,]+ kcal/ }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('#tabs')).toBeVisible();
   // Your week stays off (nothing new on Today): no wake-up or bedtime rows, and Settings has no Your week row.

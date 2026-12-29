@@ -425,7 +425,7 @@ test('areas not chosen are hidden; switching one on brings its set-up back, and 
   await openSettings(page);
   await expect(page.getByRole('heading', { level: 2, name: 'Study', exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 2, name: 'Planner' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'What you track, 2 of 4 areas' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^What you track, Study\b/ })).toBeVisible();
   await page.getByRole('button', { name: /^What you track/ }).click();
   await setSwitch(page, 'Study', true);
   await setSwitch(page, 'Your week', true);

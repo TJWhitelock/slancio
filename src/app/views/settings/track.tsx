@@ -33,6 +33,20 @@ const MORE: { k: 'habits' | 'body'; t: string; d: string }[] = [
   { k: 'body', t: 'Body measurements and photos', d: 'Waist and hips every 4 weeks, and reminders for photos' },
 ];
 
+/** The hub's What you track row (review #28): what is on, in words ("Workouts, food, study, habits"), not a count. */
+export function trackValue(): string {
+  const t = cfg().settings.track,
+    on = [
+      t.train ? 'workouts' : '',
+      t.food !== 'off' ? 'food' : '',
+      t.study ? 'study' : '',
+      t.habits ? 'habits' : '',
+      t.body ? 'measurements' : '',
+    ].filter(Boolean),
+    line = on.join(', ');
+  return line ? line.charAt(0).toUpperCase() + line.slice(1) : 'Nothing';
+}
+
 /** One switch row in a list. */
 function SwitchRow(p: { id: string; t: string; d: string; on: boolean; flip: () => void }): ReactNode {
   return (

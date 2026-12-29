@@ -33,7 +33,7 @@ import { cardioValue } from './groups.tsx';
 import { DietPicker, Nutrients } from './diet.tsx';
 import { Group, Switch } from './parts.tsx';
 import { NumRow } from './targets.tsx';
-import { showsTargets } from '../../lib/foodlog.ts';
+import { pickOf, pickWord, showsTargets } from '../../lib/foodlog.ts';
 
 /** A row that opens page `k`. */
 function Go({ k, value, title }: { k: string; value?: string; title?: string }): ReactNode {
@@ -433,7 +433,7 @@ function RecipeSwitches(): ReactNode {
   );
 }
 
-/** The hub's rows' values: "Your own · 3 days · Pilates weekly", "Vegetarian · 100 g protein". */
+/** The hub's rows' values: "Your own · 3 days · Pilates weekly", "No limits · targets only · 125 g protein". */
 export function exerciseValue(): string {
   const s = cfg().settings,
     cardio = cardioValue();
@@ -441,9 +441,16 @@ export function exerciseValue(): string {
     .filter(Boolean)
     .join(' · ');
 }
+/** The diet, how food is tracked (batch E, review #28) and, with targets, the protein a day. */
 export const nutritionValue = (): string => {
-  const c = cfg();
-  return c.settings.track.food === 'mfp'
-    ? `${DIET_NAME[dietNow(c)]} · ${c.settings.protein} g protein`
-    : DIET_NAME[dietNow(c)];
+  const c = cfg(),
+    s = c.settings,
+    pick = pickOf(s.track.food, s.macroBy === 'meal');
+  return [
+    DIET_NAME[dietNow(c)],
+    pick ? pickWord(pick) : '',
+    showsTargets(s.track) && s.protein > 0 ? `${s.protein} g protein` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 };
