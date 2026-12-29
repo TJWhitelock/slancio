@@ -167,7 +167,17 @@ test('the add button reaches every way of adding to the day, and the focus comes
   await fab.click();
   await expect(sheet(page).getByRole('button', { name: /^To-do/ })).toHaveCount(0);
   await expect(sheet(page).getByRole('button', { name: /^Food/ })).toBeVisible();
-  await page.keyboard.press('Escape');
+  // Exercise logged on a day off shows on the schedule, done (batch C review): nothing was planned, but it was done.
+  await expect(page.getByText('Nothing planned on a day off.')).toBeVisible();
+  await sheet(page)
+    .getByRole('button', { name: /^Exercise/ })
+    .click();
+  await sheet(page).getByRole('radio', { name: 'Running' }).click();
+  await sheet(page).getByLabel('Minutes (optional)').fill('20');
+  await sheet(page).locator('.shead').getByRole('button', { name: 'Save' }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(page.locator('ul.timeline li.row.done', { hasText: /Run/ })).toContainText('20 min');
+  await expect(page.getByText('Nothing planned on a day off.')).toHaveCount(0);
   await page.context().close();
 });
 

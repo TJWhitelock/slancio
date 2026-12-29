@@ -195,3 +195,18 @@ describe('the "Check these" card', () => {
     for (const x of ['Check these', 'Check what was filled in for you', 'These are right']) expect(t).not.toContain(x);
   });
 });
+
+describe('review: exercise logged on a day off', () => {
+  const SICK = '2026-11-17';
+  beforeEach(() => vi.setSystemTime(new Date(`${SICK}T15:00:00`)));
+  it('a day off lists what was logged, done; with nothing logged it still says nothing is planned', () => {
+    setUi({ date: SICK });
+    useDocs({ [SICK]: { off: 'Sick day', cardio: [{ id: 'x1', act: 'run', mins: 20 }] } });
+    const t = text(html('Today'));
+    expect(t).not.toContain('Nothing planned on a day off.');
+    expect(t).toMatch(/Run\b/);
+    expect(t).toContain('20 min');
+    useDocs({ [SICK]: { off: 'Sick day' } });
+    expect(text(html('Today'))).toContain('Nothing planned on a day off.');
+  });
+});
