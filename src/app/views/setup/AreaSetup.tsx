@@ -5,6 +5,7 @@ import { AreaStep } from './Flow.tsx';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { useState, type ReactNode } from 'react';
 import { answersNow } from '../../lib/changes/setup.ts';
+import { fail } from '../../lib/ui.ts';
 import type { Block, SetupArea } from '../../../shared/model/types.ts';
 import { addD, dayFull, dow, today, wkStart } from '../../../shared/model/dates.ts';
 import { isWorkBlock, workBlocks, type WorkHours } from '../../../shared/model/work.ts';
@@ -15,7 +16,7 @@ import { MAX_EXAMS } from '../../../shared/model/studyplans.ts';
 import { AREA_NAME, liftsNow } from '../../lib/areas.ts';
 import { DIET_NAME, DIETS } from '../../lib/diet.ts';
 import { cfg } from '../../lib/docs.ts';
-import { type PlannerAnswers, plannerFrom, plannerNext, type SetupAnswers } from '../../lib/setup.ts';
+import { dietCardProblem, type PlannerAnswers, plannerFrom, plannerNext, type SetupAnswers } from '../../lib/setup.ts';
 import { timeOf } from '../../lib/plan.ts';
 import { dateLimits } from '../../lib/pickers.ts';
 import { pos, span } from '../../lib/weekgrid.ts';
@@ -26,8 +27,7 @@ import { InfoButton } from '../../components/sheets/about.tsx';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
 import { weighFreq } from '../../lib/weighins.ts';
 import { DayPicker, Num, WEEK } from '../onboarding/fields.tsx';
-import { FOOD_PICKS, type FoodPick, pickOf, trackOf } from '../../lib/foodlog.ts';
-import { macroPref } from '../../lib/macroby.ts';
+import { FOOD_PICKS, type FoodPick, showsTargets, trackOf } from '../../lib/foodlog.ts';
 import { FoodPart, Part, type SetAll, type SetAnswer } from '../onboarding/steps.tsx';
 
 /** Puts the focus on the screen's heading once the card has gone, so a screen reader carries on from the top. */
@@ -206,18 +206,29 @@ function StudySetup(): ReactNode {
   );
 }
 
-/** Diet: the diet type, how food is tracked (batch E: the same four as set-up), the day's targets and the weigh-in
- *  days. */
+/** Diet: the diet type, how food is tracked (batch E: the same four as set-up, nothing picked), and with an answer that
+ *  shows them the day's targets and Show calories; then the weigh-in days. Done needs an answer, and Just show my
+ *  targets a goal (as set-up). */
 function DietSetup(): ReactNode {
   const [a, set, setA] = useAnswers(),
+    [pick, setPick] = useState<FoodPick | null>(null),
     track = (p: Partial<SetupAnswers['track']>): void => setA((o) => ({ ...o, track: { ...o.track, ...p } })),
-    pick = pickOf(a.track.food, (a.macroBy ?? macroPref()) === 'meal'),
     choose = (v: FoodPick): void => {
       const t = trackOf(v);
+      setPick(v);
       setA((o) => ({ ...o, track: { ...o.track, food: t.food }, macroBy: t.byMeal ? 'meal' : 'day' }));
+    },
+    targets = pick !== null && showsTargets(trackOf(pick)),
+    done = (): boolean => {
+      const bad = dietCardProblem(pick, a);
+      if (bad) {
+        fail(bad, 'setup-diet');
+        return false;
+      }
+      return A.finishSetup('diet', a);
     };
   return (
-    <SetupCard area="diet" onDone={() => A.finishSetup('diet', a)}>
+    <SetupCard area="diet" onDone={done}>
       <Part title="What you eat">
         <ChoiceRows label="Diet" className="group">
           {DIETS.map((v) => (
@@ -234,15 +245,17 @@ function DietSetup(): ReactNode {
             <RowBtn key={f.v} title={f.t} meta={f.d} checked={pick === f.v} onClick={() => choose(f.v)} />
           ))}
         </ChoiceRows>
-        <SwitchRow
-          id="su-kcal"
-          t="Show calories"
-          d="Off for protein only"
-          on={a.track.kcal}
-          flip={() => track({ kcal: !a.track.kcal })}
-        />
+        {targets ? (
+          <SwitchRow
+            id="su-kcal"
+            t="Show calories"
+            d="Off for protein only"
+            on={a.track.kcal}
+            flip={() => track({ kcal: !a.track.kcal })}
+          />
+        ) : null}
       </Part>
-      <FoodPart a={a} set={set} setA={setA} />
+      {targets ? <FoodPart a={a} set={set} setA={setA} /> : null}
       {a.track.weight ? (
         <Part
           title="Weigh-ins"

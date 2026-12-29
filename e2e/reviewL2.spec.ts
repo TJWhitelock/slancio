@@ -71,6 +71,11 @@ test('Undo after a set-up’s Done brings the card back with the focus on its he
   const page = await phone(browser, baseURL, 'setupundo@example.com');
   await firstRun(page);
   await toTab(page, 'Nutrition');
+  // How food is tracked is asked with nothing picked (batch E): Tick meals, then Done.
+  await card(page, 'Nutrition')
+    .getByRole('radiogroup', { name: 'How you log food' })
+    .getByRole('radio', { name: /^Tick meals/ })
+    .click();
   await card(page, 'Nutrition').getByRole('button', { name: 'Done' }).click();
   await expect(card(page, 'Nutrition')).toHaveCount(0);
   await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();

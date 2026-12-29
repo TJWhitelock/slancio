@@ -190,3 +190,47 @@ describe('Settings › What you track › Food', () => {
     expect(t).not.toContain('Track macros');
   });
 });
+
+// Nutrition's set-up card (batch E review, should-fix 3): the card for an area still to set up asks how food is
+// tracked with nothing picked, shows the targets only with an answer that shows them, refuses Just show my targets
+// with no goal (as set-up does), and never says "0 g protein" on a blank plan.
+describe('Nutrition’s set-up card', () => {
+  const card = (): string => html('AreaSetup', { area: 'diet' });
+  const pressed = (h: string): string[] =>
+    [...h.matchAll(/aria-checked="true"[^>]*>(?:(?!<\/button>).)*?<span class="what">([^<]+)</g)].map(
+      (m) => m[1] ?? '',
+    );
+  it('nothing picked on a new plan, and no targets or calories until an answer shows them', () => {
+    const h = card(),
+      t = text(h);
+    for (const w of WORDS) expect(t).toContain(w);
+    // The diet the plan has is checked (the reading works); no answer to how food is tracked is.
+    expect(pressed(h)).toContain('No limits');
+    expect(pressed(h).filter((n) => WORDS.includes(n))).toEqual([]);
+    expect(t).not.toContain('Food targets');
+    expect(t).not.toContain('Show calories');
+    expect(t).not.toMatch(/\b0 g protein/);
+  });
+  it('a blank plan never reads 0 g protein', async () => {
+    const { FoodPart } = await import(
+      /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/onboarding/steps.tsx', import.meta.url))
+    );
+    const { answersNow } = await import('../../src/app/lib/changes/setup.ts');
+    const t = text(renderToStaticMarkup(createElement(FoodPart, { a: answersNow(), set: () => {}, setA: () => {} })));
+    expect(cfg().settings.protein).toBe(0);
+    expect(t).not.toMatch(/\b0 g protein|0 g carbs/);
+    expect(t).toContain('Food targets');
+  });
+  it('Done needs an answer, and Just show my targets needs a goal', async () => {
+    const { dietCardProblem } = await import('../../src/app/lib/setup.ts');
+    const { answersNow } = await import('../../src/app/lib/changes/setup.ts');
+    const a = answersNow();
+    expect(dietCardProblem(null, a)).toBe('Choose how you’ll log food');
+    expect(dietCardProblem('aims', { ...a, protein: 0, kcal: 0 })).toBe(
+      'Work out your targets, or set your own, to show them',
+    );
+    expect(dietCardProblem('aims', { ...a, protein: 125, kcal: 3250 })).toBeNull();
+    expect(dietCardProblem('meals', { ...a, protein: 0, kcal: 0 })).toBeNull();
+    expect(dietCardProblem('day', { ...a, protein: 0, kcal: 0 })).toBeNull();
+  });
+});

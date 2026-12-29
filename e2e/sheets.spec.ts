@@ -1015,6 +1015,12 @@ test('on a set-up page, each list of choices and each calendar opens in a sheet 
   const sheet = page.locator('#sheet');
   await goTab(page, 'Nutrition');
   await expect(page.getByRole('region', { name: 'Set up Nutrition' })).toBeVisible();
+  // The targets come with an answer that shows them (batch E).
+  await page
+    .getByRole('region', { name: 'Set up Nutrition' })
+    .getByRole('radiogroup', { name: 'How you log food' })
+    .getByRole('radio', { name: /^Enter the day’s totals/ })
+    .click();
   // Sex is asked in About you now (15 Dec), so the calculator's first list is Your day, mostly (17 Dec).
   await expect(page.getByRole('button', { name: /^Sex/ })).toHaveCount(0);
   const week = page.getByRole('button', { name: /^Your day, mostly/ });

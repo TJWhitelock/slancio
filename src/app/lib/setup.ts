@@ -10,6 +10,7 @@ import { buildSplit } from '../../shared/model/splits.ts';
 import { DEFAULT_CADENCE } from '../../shared/model/cadence.ts';
 import type { SplitChoice } from '../../shared/model/exercise.ts';
 import type { Length } from '../../shared/model/library.ts';
+import type { FoodPick } from './foodlog.ts';
 import { cleanAnswers, type Answers, type SplitId } from '../../shared/model/trainer.ts';
 import { cleanCfg, cleanName, SETUP_AREAS } from '../../shared/model/validate.ts';
 import type { Block, CalcAnswers, Cfg, Kind, SetupArea, Track } from '../../shared/model/types.ts';
@@ -89,6 +90,14 @@ export interface SetupAnswers {
   clean?: true;
 }
 
+/** What Nutrition's set-up card is missing before Done (batch E review): how food is tracked, asked with nothing
+ *  picked, and for Just show my targets a goal to show (set-up's rule: it has no "No goal"). */
+export function dietCardProblem(pick: FoodPick | null, a: Pick<SetupAnswers, 'protein' | 'kcal'>): string | null {
+  if (!pick) return 'Choose how you’ll log food';
+  if (pick === 'aims' && !(a.protein > 0) && !(a.kcal > 0))
+    return 'Work out your targets, or set your own, to show them';
+  return null;
+}
 /** A number typed in "Set my own numbers": the calculator's kept answers no longer match, so they go (review, 17 Dec). */
 export function withOwn(o: SetupAnswers, k: 'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre', v: number): SetupAnswers {
   return { ...o, [k]: v, calcKept: null };

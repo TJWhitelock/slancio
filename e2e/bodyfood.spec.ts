@@ -322,6 +322,11 @@ test('set-up: weigh-ins without daily habits get their own part, and protein onl
   await page.getByRole('switch', { name: /^Nutrition/ }).click();
   await toTab(page, 'Nutrition');
   const diet = page.getByRole('region', { name: 'Set up Nutrition' });
+  // The targets and Show calories come with an answer that shows them (batch E).
+  await diet
+    .getByRole('radiogroup', { name: 'How you log food' })
+    .getByRole('radio', { name: /^Enter the day’s totals/ })
+    .click();
   const kcal = diet.getByRole('switch', { name: /^Show calories/ });
   if ((await kcal.getAttribute('aria-checked')) === 'true') await kcal.click();
   await expect(kcal).toHaveAttribute('aria-checked', 'false');
