@@ -115,6 +115,42 @@ export interface Goal {
   /** D2: the weeks made lighter, by Monday, with the step of the ladder reached (1 to 5). Dated by week, so a week gone
    *  by keeps what it had. */
   lighter?: Record<string, number>;
+  /** Batch G (running row 20; the cross-training research, change 5): on a three-run half or marathon plan whose long
+   *  run passes two hours, the fourth easy session picked ("A fourth easy session fits here"): a run, a ride, a swim or
+   *  a row in the weeks the long run passes two hours, or none. Absent: not answered (nothing is assumed). */
+  fourth?: Fourth;
+  /** Batch G (exercise 2.7.5; research change 4): the Monday the two-sessions note was answered (Keep swapping or Run
+   *  both); it comes back only after two more weeks below two goal sessions. */
+  floor?: string;
+}
+export type Fourth = 'run' | 'cycle' | 'swim' | 'row' | 'none';
+export const FOURTHS: readonly Fourth[] = ['run', 'cycle', 'swim', 'row', 'none'];
+/* ---------- cross-training (batch G; the cross-training research of 28 Dec, sections 5.1 to 5.4) ---------- */
+/** What an easy session of the goal's own activity can be done as: a ride, a swim or a row, the goal's own left out.
+ *  Never a run inside a ride, swim or row plan (rule 8: the app never proposes one). */
+export const swapActs = (g: Pick<Goal, 'dist'>): ('cycle' | 'swim' | 'row')[] =>
+  (['cycle', 'swim', 'row'] as const).filter((a) => a !== goalAct(g.dist));
+/** Two-hour long runs (running row 20). */
+const TWO_HOURS = 120;
+/** "A fourth easy session fits here" is asked: a half or marathon plan on three run days whose long run passes two
+ *  hours at some point. */
+export function fourthFits(g: Goal): boolean {
+  return (
+    (g.dist === 'half' || g.dist === 'marathon') &&
+    g.days.length === 3 &&
+    buildGoal(g).weeks.some((w) => (w.long ?? 0) > TWO_HOURS)
+  );
+}
+/** The fourth easy session's minutes: the plan's easy runs in its first week with a long run past two hours. */
+export function fourthMins(g: Goal): number {
+  return buildGoal(g).weeks.find((w) => (w.long ?? 0) > TWO_HOURS)?.easy ?? 30;
+}
+/** The week has the fourth session picked: a build or hold week whose long run passes two hours. Null otherwise. */
+export function fourthOn(g: Goal, date: string): { act: Exclude<Fourth, 'none'>; mins: number } | null {
+  if (!g.fourth || g.fourth === 'none' || !fourthFits(g)) return null;
+  const w = goalWeekAt(g, date);
+  if (!w || (w.kind !== 'build' && w.kind !== 'hold') || (w.long ?? 0) <= TWO_HOURS) return null;
+  return { act: g.fourth, mins: w.easy };
 }
 export interface GoalGym {
   n: 0 | 1 | 2 | 3;
@@ -882,6 +918,9 @@ export function cleanGoal(raw: unknown): Goal | undefined {
     ].slice(0, MAX_LATER);
     if (later.length) out.later = later;
   }
+  // Batch G: the fourth session only where it is asked; the note's answer on a Monday.
+  if (FOURTHS.includes(r.fourth as Fourth) && fourthFits(out)) out.fourth = r.fourth as Fourth;
+  if (isDate(r.floor) && dow(r.floor) === 1) out.floor = r.floor;
   if (r.lighter && typeof r.lighter === 'object' && !Array.isArray(r.lighter)) {
     const kept = Object.entries(r.lighter as Record<string, unknown>)
       .filter(

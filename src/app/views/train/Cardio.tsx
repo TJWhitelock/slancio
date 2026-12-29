@@ -81,6 +81,7 @@ import {
   eventWord,
 } from '../../../shared/model/goalplan.ts';
 import { blockText, clampStage, doneOnStage, LAST_STAGE, stageName, toStage } from '../../../shared/model/runwalk.ts';
+import { crossHelp, doneAs, doneByLine, floorNote, SWAP_ONE } from '../../lib/crosstrain.ts';
 
 export { activityLine, ownMeta, ownTitle };
 
@@ -151,11 +152,13 @@ function overText(s: Planned): string {
 /** A planned session's second line: what to do, then fixed or suggested, the big-jump and same-day notes. In your own
  *  week: any day or not, and the rest. */
 function sessionSub(s: Planned, done: boolean, own = false, goal = false): string {
+  // Batch G: a goal session done as a ride, swim or row says so (it is logged as that activity).
+  const as = done && goal ? doneAs(s) : null;
   return [
     inDist(s.desc),
     goal ? '' : own ? (s.any ? 'any day' : '') : s.fixed ? 'your fixed day' : 'suggested',
     s.easier ? 'easier week' : '',
-    done ? 'done' : '',
+    as && as !== 'class' && as !== 'walk' && as !== 'other' ? `done as ${SWAP_ONE[as]}` : done ? 'done' : '',
     s.sameDayLegs ? 'keep 3 hours from legs' : '',
   ]
     .filter(Boolean)
@@ -314,6 +317,11 @@ function RunWalkSection({
   );
 }
 
+/** Batch G: "done as a ride" for a goal session ticked as done in another activity. */
+function asWords(s: Planned): string {
+  const as = doneAs(s);
+  return as && as !== 'class' && as !== 'walk' && as !== 'other' ? `done as ${SWAP_ONE[as]}` : '';
+}
 /** "Week 6 of 14 · 2 of 3 done", or "Week 6 · 2 of 3 done" with no date. */
 export function goalLine(g: Goal, d: string, n?: { n: number; of: number }): string {
   const w = goalWeekAt(g, d);
@@ -344,6 +352,11 @@ function GoalPlanPage({
     week = cardioWeekOf(t),
     all = week?.sessions ?? [],
     done = all.filter((s) => cardioDone(s.date, s.id)).length,
+    doneBy = doneByLine(all),
+    floor = floorNote(t),
+    answerFloor = (): void => {
+      save({ ...p, goal: { ...g, floor: wkStart(t) } }, '');
+    },
     gw = goalWeekAt(g, t),
     weeks = buildGoal(g).weeks,
     others = p.fixed.filter((x) => x.act !== goalAct(g.dist)),
@@ -405,13 +418,32 @@ function GoalPlanPage({
         {lastLegs ? (
           <p className="m0 lastlegs">{`Last leg session before your ${eventWord(g)}: ${dayFull(dow(lastLegs))} ${fmtS(lastLegs)}.`}</p>
         ) : null}
+        {/* Batch G (research rule 5): what's done, by the activity done, so a swapped session is on its own line. */}
+        {doneBy ? <p className="m0 hsub doneby">{`Done: ${doneBy}.`}</p> : null}
       </section>
+      {floor ? (
+        // Batch G (exercise 2.7.5; research change 4): one line after two weeks of swaps below two goal sessions, two
+        // equal answers, either of which puts it away.
+        <section className="card coachcard floornote" aria-label="Your plan">
+          <p className="m0">{floor.line}</p>
+          <div className="btns fill mt">
+            <button type="button" className="btn tonal sm" onClick={() => answerFloor()}>
+              {floor.keep}
+            </button>
+            <button type="button" className="btn tonal sm" onClick={() => answerFloor()}>
+              {floor.both}
+            </button>
+          </div>
+        </section>
+      ) : null}
       <section className="sgroup" aria-labelledby="cp-week">
         <h2 className="sect" id="cp-week">
           This week
         </h2>
         {week?.changed ? <small>{`Your plan changed on ${dayFull(dow(week.changed))}.`}</small> : null}
         <WeekList sessions={all} goal />
+        {/* Batch G (research change 7): what stays, what can be done as something else, and what can't. */}
+        <small className="crosshelp">{crossHelp(g)}</small>
       </section>
       {step ? (
         <section className="card coachcard lighter" aria-labelledby="cp-light">
@@ -1066,7 +1098,7 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
               key={`${s.date}:${s.id}`}
               on={on}
               label={name}
-              sub={[inDist(s.desc), got].filter(Boolean).join(' · ')}
+              sub={[inDist(s.desc), asWords(s), got].filter(Boolean).join(' · ')}
               onTap={() => A.toggleCardio(d, { id: s.id, act: s.act, type: s.type })}
               onMenu={() => openSheet({ k: 'cardioLog', d, id: s.id })}
               menuLabel={`Time and distance: ${name}`}

@@ -4,8 +4,10 @@
 // Each changed screen at 390 px in dark (screenshots to EG_SHOTS), with no sideways scroll, no button under 44 px and
 // no word split. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { iso } from '../src/shared/model/dates.ts';
-import { chooseSplit } from '../src/shared/model/exerciseplan.ts';
+import { defaultCardio, swappable, weekPlan } from '../src/shared/model/cardio.ts';
+import { addD, dow, iso, wkStart } from '../src/shared/model/dates.ts';
+import type { Goal } from '../src/shared/model/goalplan.ts';
+import { chooseSplit, saveCardio } from '../src/shared/model/exerciseplan.ts';
 import { fixturePlan, seed, who } from './fixture.ts';
 import { aboutYou, DEFAULTS, setupFlow, toPage, toTab } from './shell.ts';
 
@@ -24,21 +26,24 @@ async function phone(browser: Browser, baseURL: string, user: string, width = 39
   return page;
 }
 /** What breaks the layout rules: sideways scroll, buttons under 44 px or off the screen, a word split over two lines. */
-async function problems(page: Page): Promise<string[]> {
+async function problems(page: Page, within?: string): Promise<string[]> {
   await page.waitForTimeout(250);
-  return page.evaluate(() => {
+  return page.evaluate((scope) => {
     const out: string[] = [],
       w = document.documentElement.clientWidth;
     if (document.documentElement.scrollWidth > w + 0.5) out.push('scrolls sideways');
-    for (const e of document.querySelectorAll<HTMLElement>(
-      '#app button, #app small, #app h1, #app .what, #app p, #sheet button, #sheet small, #sheet .what',
-    )) {
+    const sel = scope
+      ? `${scope} button, ${scope} small, ${scope} p, ${scope} .what`
+      : '#app button, #app small, #app h1, #app .what, #app p, #sheet button, #sheet small, #sheet .what';
+    for (const e of document.querySelectorAll<HTMLElement>(sel)) {
       const r = e.getBoundingClientRect();
       if (!r.width || getComputedStyle(e).visibility === 'hidden') continue;
       const name = (e.textContent ?? '').trim().slice(0, 40);
       if (r.left < -0.5 || r.right > w + 0.5) out.push(`${name}: off the screen`);
       // A segmented control's hit area reaches past its drawn box, as everywhere in the app (physio.spec's big()).
-      if (e.tagName === 'BUTTON' && !e.closest('.seg') && (r.height < 43.5 || r.width < 43.5))
+      // A chip's hit area reaches 4px above and below it, as everywhere in the app (physio.spec's big()).
+      const pad = e.classList.contains('chip') ? 8 : 0;
+      if (e.tagName === 'BUTTON' && !e.closest('.seg') && (r.height + pad < 43.5 || r.width < 43.5))
         out.push(`${name}: under 44px`);
       const cs = getComputedStyle(e),
         line = e.clientWidth - Number.parseFloat(cs.paddingLeft) - Number.parseFloat(cs.paddingRight),
@@ -54,7 +59,7 @@ async function problems(page: Page): Promise<string[]> {
         }
     }
     return [...new Set(out)];
-  });
+  }, within);
 }
 /** The app's largest type with the phone's text at 200%, or back to normal. */
 const big = (page: Page, on: boolean) =>
@@ -62,10 +67,12 @@ const big = (page: Page, on: boolean) =>
     document.documentElement.style.setProperty('--fs', o ? '1.35' : '');
     document.documentElement.style.fontSize = o ? '200%' : '';
   }, on);
-async function shoot(page: Page, name: string): Promise<void> {
+/** A picture at 390 px, and the layout rules checked (on the whole screen, or only on what `within` names: the rest of
+ *  some screens is older than this batch and checked by its own specs). */
+async function shoot(page: Page, name: string, within?: string): Promise<void> {
   await page.waitForTimeout(400);
-  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
-  expect(await problems(page), name).toEqual([]);
+  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: !within });
+  expect(await problems(page, within), name).toEqual([]);
 }
 
 test('“Your workouts”: every other split opens in place with its workouts, what it suits and its skip line', async ({
@@ -246,5 +253,164 @@ test('Physio from the library counts towards weekly sets: the app takes its own 
   await expect(calf).toContainText('1 × 10–15');
   await toast.getByRole('button', { name: 'Undo' }).click();
   await expect(calf).toContainText('2 × 10–15');
+  await ctx.close();
+});
+
+/** A half marathon plan that started two weeks ago, its runs on today's weekday and two days after (the long one last,
+ *  no hard session: newer), and in each of the two weeks before, the easy run done as a ride and the long run run. */
+function swapPlan(): string {
+  const t = iso(new Date()),
+    mon = wkStart(t),
+    start = addD(mon, -14),
+    d0 = dow(t),
+    g: Goal = {
+      dist: 'half',
+      date: addD(mon, 7 * 12 + 6),
+      days: [d0, (d0 + 2) % 7, (d0 + 4) % 7].sort((a, b) => a - b),
+      longDay: (d0 + 4) % 7,
+      from: 60,
+      start,
+      newer: true,
+    },
+    plan = { ...defaultCardio(start), own: true as const, goal: g },
+    text = JSON.parse(
+      fixturePlan(undefined, (c) => {
+        const r = saveCardio(c, plan, start);
+        if (!r.ok) throw new Error(r.problem);
+        Object.assign(c, r.cfg);
+      }),
+    ) as { docs: Record<string, { t: number; data: Record<string, unknown> }> };
+  for (const back of [14, 7]) {
+    const w = weekPlan({ plan, date: addD(mon, -back) }),
+      easy = w.sessions.find((x) => swappable(g, x)),
+      long = w.sessions.find((x) => x.type === 'long');
+    for (const [x, act] of [
+      [easy, 'cycle'],
+      [long, 'run'],
+    ] as const)
+      if (x)
+        (text.docs[`m-${x.date.slice(0, 7)}`] ??= { t: 1, data: {} }).data[x.date] = {
+          cardio: [{ id: x.id, act, type: x.type, mins: x.mins }],
+        };
+  }
+  return JSON.stringify(text);
+}
+
+test('An easy goal-plan run done as a ride: logged as a ride, said on its row and line; the note after two weeks; the help', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    colorScheme: 'dark',
+    reducedMotion: 'reduce',
+  });
+  await ctx.addCookies([{ name: 'testuser', value: who('egswap@example.com'), url: baseURL }]);
+  const page = await ctx.newPage();
+  await seed(page, swapPlan());
+  await page.goto('/');
+  await toTab(page, 'Exercise');
+  // Today's easy run, from the Exercise tab's Cardio: "Do it as…", nothing picked.
+  await page.getByRole('button', { name: 'Time and distance: Easy run' }).click();
+  const sheet = page.locator('#sheet'),
+    as = sheet.getByRole('group', { name: 'Do it as… (optional)' });
+  await expect(as.getByRole('button')).toHaveText(['Ride', 'Swim', 'Row']);
+  for (const b of await as.getByRole('button').all()) await expect(b).toHaveAttribute('aria-pressed', 'false');
+  await expect(sheet.getByRole('button', { name: 'Done as planned' })).toBeVisible();
+  await as.getByRole('button', { name: 'Ride' }).click();
+  // The session's own minutes, which can be changed; then it is saved as a ride.
+  const mins = sheet.getByLabel('Minutes');
+  await expect(mins).not.toHaveValue('');
+  await expect(sheet.getByText('Logged as a ride.')).toBeVisible();
+  await shoot(page, 'swap-picked');
+  // Tapped again, the pick goes, and the usual buttons are back (nothing assumed).
+  await as.getByRole('button', { name: 'Ride' }).click();
+  await expect(sheet.getByRole('button', { name: 'Done as planned' })).toBeVisible();
+  await as.getByRole('button', { name: 'Ride' }).click();
+  await mins.fill('35');
+  await sheet.getByRole('button', { name: 'Save as a ride' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(
+    page
+      .locator('#app')
+      .getByText(/done as a ride/)
+      .first(),
+  ).toBeVisible();
+  // The Cardio plan: done as a ride on its row, on the ride's line, the note after two weeks of swaps, and the help.
+  await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
+  await expect(page.locator('#app .cwk')).toContainText('done as a ride');
+  await expect(page.locator('#app .doneby')).toHaveText('Done: Ride · 35 min.');
+  const note = page.locator('#app .floornote');
+  await expect(note).toContainText('Two runs a week keep this plan on its steps.');
+  await expect(note.getByRole('button')).toHaveText(['Keep swapping', 'Run both']);
+  await expect(page.locator('#app .crosshelp')).toHaveText(
+    'Your other cardio stays in your week. An easy session can be done as a ride, swim or row for the same time and effort. The long and hard sessions stay as they are.',
+  );
+  await expect(page.locator('#app')).not.toContainText(/\b(rests?|protects?|easier on|safe|safer)\b/);
+  await shoot(page, 'goal-plan-swap');
+  await note.getByRole('button', { name: 'Keep swapping' }).click();
+  await expect(note).toHaveCount(0);
+  // Undone from its sheet: "Not done after all" (the run is as planned again).
+  await toTab(page, 'Exercise');
+  await page.getByRole('button', { name: 'Time and distance: Easy run' }).click();
+  await expect(sheet.getByText('Done as a ride.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Not done after all' }).click();
+  await expect(page.locator('#app').getByText(/done as a ride/)).toHaveCount(0);
+  // Today has nothing new: no "Do it as…" there.
+  await toTab(page, 'Today');
+  await expect(page.locator('#app')).not.toContainText('Do it as');
+  await ctx.close();
+});
+
+test('The goal sheet: a fourth easy session on a three-run marathon plan, equal choices and none picked', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    colorScheme: 'dark',
+    reducedMotion: 'reduce',
+  });
+  await ctx.addCookies([{ name: 'testuser', value: who('egfourth@example.com'), url: baseURL }]);
+  const page = await ctx.newPage();
+  const t = iso(new Date()),
+    mon = wkStart(t),
+    g: Goal = { dist: 'marathon', date: addD(mon, 7 * 20 + 6), days: [2, 4, 6], longDay: 6, from: 100, start: mon };
+  await seed(
+    page,
+    fixturePlan(undefined, (c) => {
+      const r = saveCardio(c, { ...defaultCardio(mon), own: true, goal: g }, t);
+      if (!r.ok) throw new Error(r.problem);
+      Object.assign(c, r.cfg);
+    }),
+  );
+  await page.goto('/');
+  await toTab(page, 'Exercise');
+  await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
+  await page.getByRole('button', { name: 'Change the plan' }).click();
+  const sheet = page.locator('#sheet'),
+    four = sheet.getByRole('group', { name: 'A fourth easy session fits here: a run, or a ride, swim or row.' });
+  await four.scrollIntoViewIfNeeded();
+  await expect(four.getByRole('button')).toHaveText(['Run', 'Ride', 'Swim', 'Row', 'No fourth session']);
+  for (const b of await four.getByRole('button').all()) await expect(b).toHaveAttribute('aria-pressed', 'false');
+  await expect(sheet.locator('[data-q="goal-fourth"] .fhint')).toHaveText(
+    /^Easy effort, about \d+ min, in the weeks the long run passes two hours\.$/,
+  );
+  await four.getByRole('button', { name: 'Ride' }).click();
+  await expect(four.getByRole('button', { name: 'Ride' })).toHaveAttribute('aria-pressed', 'true');
+  await shoot(page, 'goal-fourth', '[data-q="goal-fourth"]');
+  // Four days: not asked.
+  await sheet
+    .getByRole('group', { name: /^Days you could run/ })
+    .getByRole('button', { name: /^M/ })
+    .first()
+    .click();
+  await expect(four).toHaveCount(0);
   await ctx.close();
 });

@@ -60,7 +60,8 @@ import {
   walkParts,
   whereIn,
 } from '../../../shared/model/runwalk.ts';
-import { ratioOf, walksOn } from '../../../shared/model/goalplan.ts';
+import { ratioOf, swapActs, walksOn } from '../../../shared/model/goalplan.ts';
+import { canSwap, SWAP_NAME, SWAP_ONE } from '../../lib/crosstrain.ts';
 import { DurationField, TimeField } from '../pickers.tsx';
 import { Gone } from './parts.tsx';
 import { SheetPage } from './frame.tsx';
@@ -127,13 +128,20 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
       walksOn(dated.goal)
         ? ratioOf(dated.goal)
         : null,
-    [timing, setTiming] = useState<{ ctx: AudioContext | null } | null>(null);
+    [timing, setTiming] = useState<{ ctx: AudioContext | null } | null>(null),
+    // Batch G (the cross-training research, change 2): "Do it as…" on an easy goal-plan session, nothing picked; the
+    // minutes are the session's own, and can be changed.
+    [as, setAs] = useState<'cycle' | 'swim' | 'row' | null>(null),
+    [asMins, setAsMins] = useState(planned?.mins != null ? String(planned.mins) : '');
   if (!planned && !l && !extra) return <Gone />;
+  // A session ticked as done in another activity (a swap) is that activity's: its log says which.
   const s = {
       id,
-      act: (planned ?? l)?.act ?? xact ?? 'run',
-      ...((planned ?? l)?.type ? { type: (planned ?? l)?.type } : {}),
+      act: (l ?? planned)?.act ?? xact ?? 'run',
+      ...((l ?? planned)?.type ? { type: (l ?? planned)?.type } : {}),
     },
+    swap = !l && planned && canSwap(d, planned) ? swapActs(dated?.goal ?? { dist: 'half' }) : [],
+    swappedAs = l && planned && l.act !== planned.act ? l.act : null,
     title = extra
       ? 'Log something else'
       : planned
@@ -198,6 +206,9 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
       }
     >
       <p className="m0 hsub">{[fmtD(d), planned?.desc ? inDist(planned.desc) : ''].filter(Boolean).join(' · ')}</p>
+      {swappedAs && swappedAs !== 'class' && swappedAs !== 'walk' && swappedAs !== 'other' ? (
+        <p className="m0 hsub">{`Done as ${SWAP_ONE[swappedAs as keyof typeof SWAP_ONE]}.`}</p>
+      ) : null}
       {locked ? (
         <small>
           {later
@@ -256,16 +267,68 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
               Start the timer
             </button>
           ) : null}
-          <button
-            type="button"
-            className="btn wide"
-            onClick={() => A.logCardio(d, s, { mins: planned.mins ?? null, km: planned.km ?? null, at: null })}
-          >
-            Done as planned
-          </button>
-          <button type="button" className="btn tonal wide" onClick={() => setPart(true)}>
-            Did part of it
-          </button>
+          {swap.length ? (
+            <div className="f swapas">
+              <span className="flab" id={`swp-${id}`}>
+                Do it as… (optional)
+              </span>
+              <div className="chips tap" role="group" aria-labelledby={`swp-${id}`}>
+                {swap.map((a) => (
+                  <button
+                    key={a}
+                    type="button"
+                    className={`chip${as === a ? ' on' : ''}`}
+                    aria-pressed={as === a}
+                    onClick={() => setAs(as === a ? null : a)}
+                  >
+                    {as === a ? <span aria-hidden="true">✓ </span> : null}
+                    {SWAP_NAME[a]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {as ? (
+            <>
+              <Input
+                type="number"
+                label="Minutes"
+                value={asMins}
+                onChange={setAsMins}
+                mode="numeric"
+                step="1"
+                describedBy={`swp-${id}-l`}
+              />
+              <small id={`swp-${id}-l`}>{`Logged as ${SWAP_ONE[as]}.`}</small>
+              <button
+                type="button"
+                className="btn wide"
+                onClick={() => {
+                  const m = optNum(asMins);
+                  if (asMins.trim() && m == null) {
+                    fail('Enter the minutes, or leave the box blank.');
+                    return;
+                  }
+                  A.logCardio(d, { id, act: as, type: 'easy' }, { mins: m, km: null, at: null });
+                }}
+              >
+                {`Save as ${SWAP_ONE[as]}`}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="btn wide"
+                onClick={() => A.logCardio(d, s, { mins: planned.mins ?? null, km: planned.km ?? null, at: null })}
+              >
+                Done as planned
+              </button>
+              <button type="button" className="btn tonal wide" onClick={() => setPart(true)}>
+                Did part of it
+              </button>
+            </>
+          )}
         </div>
       ) : (
         <>

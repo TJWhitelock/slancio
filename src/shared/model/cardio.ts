@@ -19,6 +19,7 @@ import {
   lighterRuns,
   lighterStep,
   byMetre,
+  fourthOn,
   ratioOf,
   walksOn,
 } from './goalplan.ts';
@@ -104,6 +105,13 @@ export function intervalText(k: IntervalKey, reps = INTERVALS[k].reps): string {
   return `${reps} × ${t(f.work)}, ${t(f.rest)} easy`;
 }
 
+/** Batch G: a goal plan's fourth easy session (goalplan.ts fourthOn). */
+export const FOURTH_ID = 'gx';
+/** Batch G (the cross-training research, rule 3): a goal plan's session that can be done as a ride, swim or row: one
+ *  of its easy sessions in the goal's own activity, never the long, hard or race session, a run/walk one or the fourth
+ *  session picked. */
+export const swappable = (g: Goal | undefined, s: Pick<Planned, 'id' | 'act' | 'type' | 'rw' | 'hard'>): boolean =>
+  !!g && /^g\d$/.test(s.id) && s.type === 'easy' && !s.rw && !s.hard && s.act === goalAct(g.dist);
 /* ---------- the plan ---------- */
 export interface CardioSession {
   /** Fixed sessions: "c1", "c2" and so on. Suggested ones: "s" and their weekday ("s3" on Wednesday). */
@@ -634,7 +642,7 @@ export function weekPlan(input: WeekInput): CardioWeek {
  */
 function plannedAt(plan: CardioPlan, s: Planned): boolean {
   if (s.at || isExtraAct(s.act)) return false;
-  if (plan.goal) return /^g\d$/.test(s.id);
+  if (plan.goal) return /^g\d$/.test(s.id) || s.id === FOURTH_ID;
   if (plan.own) return s.act !== 'class';
   return !s.fixed;
 }
@@ -1126,8 +1134,26 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
     })
     // F4: with running starting later ("Start running in two weeks"), the runs before that day are left out.
     .filter((x) => !beforeRuns(plan, x));
+  // Batch G (running row 20): the fourth easy session picked, in the weeks the long run passes two hours; placed as an
+  // any-day session of your own week is, round the runs.
+  const four = fourthOn(g, input.date),
+    fourth: CardioSession[] = four
+      ? [
+          {
+            id: FOURTH_ID,
+            day: WEEK_ORDER.find((d) => !runs.some((r) => r.day === d)) ?? 3,
+            act: four.act,
+            type: 'easy',
+            any: true,
+            // The goal plan's weeks set its length (its easy runs'), not your own week's easier weeks.
+            keep: true,
+            // By minutes, a swim or row too (the research's rule 4: a swim may be set in minutes).
+            mins: four.mins,
+          },
+        ]
+      : [];
   // Your other sessions, placed round the runs as your own week does (6b: round a ride or swim plan's sessions).
-  const others = plan.fixed.filter((s) => s.act !== act),
+  const others = [...plan.fixed.filter((s) => s.act !== act), ...fourth],
     rest =
       others.length || plan.extra?.length
         ? ownWeek({
