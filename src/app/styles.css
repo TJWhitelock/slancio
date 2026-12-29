@@ -1408,7 +1408,8 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .ntrow .lbl{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:break-word}
 .ntrow b{font-size:var(--t3);font-weight:700}
 .ntrow small{color:var(--ink2);font-size:var(--t-cap)}
-.ntlist .frbtns{margin-left:calc(44px + var(--s3) + var(--s1))}
+.ntlist .frbtns{margin-left:calc(44px + var(--s3) + var(--s1));flex:1 1 auto;flex-wrap:wrap;min-width:0;max-width:calc(100% - 44px - var(--s3) - var(--s1))}
+.ntlist .frbtns .btn{flex:1 1 auto}
 .nthead{font-size:var(--t-head);font-weight:700;margin:var(--s4) 0 0}
 .ntlists:focus{outline:none}
 .ntfaces{flex:none;display:flex}

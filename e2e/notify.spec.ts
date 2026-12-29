@@ -764,3 +764,90 @@ test('opening the page shows the saved switches straight away, while it checks',
   await expect(page.getByRole('switch', { name: 'Today’s plan' })).toHaveAttribute('aria-checked', 'true');
   await page.context().close();
 });
+
+// Batch J at 320 px in dark, with the app's largest type and the phone's text at 200% (Tom's rules): Notification
+// settings with its second lines and the 4-week check, the empty time wheels, and the people-first Notifications page
+// fit the screen, with 44 px targets.
+test('at 320 px and 200% text: Notification settings, its time sheet and Notifications fit, 44 px targets', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, colorScheme: 'dark' });
+  await ctx.addCookies([{ name: 'testuser', value: 'notifybig@example.com', url: baseURL }]);
+  const page = await ctx.newPage();
+  await seed(page, fixturePlan());
+  await page.addInitScript(fakePush, 'granted');
+  await page.goto('/');
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
+  await reminders(page);
+  await switchOnAt(page, 'Today’s plan', '07:30');
+  await switchOnAt(page, 'Dinner reminder', '19:00');
+  // On for 5 weeks: the check shows at the top.
+  await page.evaluate(() => {
+    const who = localStorage.getItem('plantracker:who'),
+      since = new Date(Date.now() - 35 * 86_400_000).toISOString().slice(0, 10);
+    localStorage.setItem(
+      'plantracker:remindask',
+      JSON.stringify({ account: who, r: { morning: { since }, 'meal:dinner': { since } } }),
+    );
+  });
+  await page.reload();
+  await expect(page.locator('section.ntfcheck')).toBeVisible();
+  const big = () =>
+    page.evaluate(() => {
+      document.documentElement.style.setProperty('--fs', '1.35');
+      document.documentElement.style.fontSize = '200%';
+    });
+  const fits = async (where: string): Promise<void> => {
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => {
+      const w = document.documentElement.clientWidth,
+        out: string[] = [];
+      for (const e of document.querySelectorAll<HTMLElement>('#app button, #app [role="switch"], #sheet button')) {
+        const b = e.getBoundingClientRect();
+        if (!b.width) continue;
+        const name = (e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 30);
+        if (b.right > w + 0.5) out.push(`${name}: off the screen`);
+        if (b.height < 43.5) out.push(`${name}: under 44px`);
+      }
+      return { over: document.documentElement.scrollWidth - w, out };
+    });
+    expect(r.over, where).toBeLessThanOrEqual(0);
+    expect(r.out, where).toEqual([]);
+  };
+  await big();
+  await fits('Notification settings');
+  // The empty wheels, with the plan's time offered.
+  await page.getByRole('switch', { name: 'Anything left to tick' }).click();
+  await expect(page.locator('#sheet').getByText('Nothing chosen.', { exact: false })).toBeVisible();
+  await fits('the time sheet');
+  await page.locator('#sheet').getByRole('button', { name: 'Cancel' }).click();
+  // Notifications, people first, with made-up people and reminders sent.
+  await friendsProfile(page, 'nt_big');
+  const now = Date.now(),
+    pid = 'c'.repeat(16),
+    post = { kind: 'w', d: '2026-12-14', data: { name: 'Lower A', mins: 52 } };
+  await page.route('**/api/social/activity', (r) =>
+    r.fulfill({
+      json: {
+        seen: 0,
+        items: [
+          { kind: 'r', handle: 'pri_m', name: 'Priya Mahalingam', at: now - 30 * 60_000 },
+          { kind: 'k', handle: 'sam_k', name: 'Sam Kerr', pid, post, at: now - 60 * 60_000 },
+          { kind: 'k', handle: 'al_x', name: 'Al', pid, post, at: now - 2 * 3_600_000 },
+          { kind: 'c', handle: 'jo_b', name: 'Jo', pid, post, text: 'Strong work today', at: now - 3 * 3_600_000 },
+        ],
+      },
+    }),
+  );
+  await page.route('**/api/push/sent', (r) =>
+    r.fulfill({ json: { items: [{ k: 'w', a: '18:00', at: now - 3_600_000, title: 'Workout at 18:00' }] } }),
+  );
+  await page.goto('/#friends/notifications');
+  await expect(page.getByRole('region', { name: 'Requests' })).toBeVisible();
+  await page.getByRole('button', { name: /^Sent to this phone/ }).click();
+  await big();
+  await fits('Notifications');
+  await ctx.close();
+});
