@@ -206,3 +206,57 @@ test('Settings: the four choices, and the rows say how food is tracked and what 
   ).toBeVisible();
   await page.context().close();
 });
+
+test('320 px with text at 200%: the set-up question and the aims card fit, nothing sideways, 44 px taps', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const big = async (page: Page): Promise<void> => {
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--fs', '1.35');
+      document.documentElement.style.fontSize = '200%';
+    });
+  };
+  const sideways = (page: Page): Promise<number> =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 640 }, colorScheme: 'dark' });
+  await ctx.addCookies([{ name: 'testuser', value: 'foodnarrowa@example.com', url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.goto('/');
+  await aboutYou(page, { areas: ['Nutrition'], quick: true });
+  await setupFlow(page, { until: 'food-what' });
+  await big(page);
+  const log = page.getByRole('group', { name: 'How you’ll log food', exact: true });
+  await log.scrollIntoViewIfNeeded();
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  for (const b of await log.getByRole('button').all()) {
+    const r = await b.boundingBox();
+    expect(r?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect((r?.x ?? 0) + (r?.width ?? 0)).toBeLessThanOrEqual(320.5);
+  }
+  await page.screenshot({ path: `${SHOTS}/10-setup-question-320-200.png` });
+  await ctx.close();
+  // The aims card and Today's tile, seeded.
+  const p2 = await phone(browser, baseURL, 'foodnarrowb@example.com');
+  await p2.setViewportSize({ width: 320, height: 640 });
+  await seed(
+    p2,
+    fixturePlan(undefined, (c) => {
+      c.settings.protein = 125;
+      c.settings.kcal = 3250;
+      c.settings.track.kcal = true;
+      c.settings.track.food = 'aims';
+    }),
+  );
+  await p2.goto('/');
+  await expect(p2.locator('#tabs')).toBeVisible({ timeout: 15000 });
+  await big(p2);
+  await expect(p2.locator('#app dl.figs .s-eat')).toHaveText(/^Protein aim\s*125\s*g$/);
+  expect(await sideways(p2)).toBeLessThanOrEqual(0);
+  await goTab(p2, 'Nutrition');
+  await expect(hero(p2)).toContainText('Aim for about 125 g protein · 3,250 kcal');
+  expect(await sideways(p2)).toBeLessThanOrEqual(0);
+  await p2.screenshot({ path: `${SHOTS}/11-nutrition-targets-320-200.png` });
+  await p2.context().close();
+});
