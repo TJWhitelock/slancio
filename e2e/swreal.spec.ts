@@ -35,6 +35,52 @@ test('the real service worker installs under the real security policy, with no T
   await ctx.close();
 });
 
+// Batch J (Tom, 28 Dec): the real service worker shows a reminder pushed to it with the address it belongs to: a
+// workout's Exercise, a meal's Nutrition, the rest Today (the tap itself is unit-tested: test/security/sw-taps).
+test('the real service worker: a pushed reminder opens where it belongs', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const local = `http://localhost:${new URL(baseURL).port}`;
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.grantPermissions(['notifications'], { origin: local });
+  await ctx.addCookies([{ name: 'testuser', value: 'swtaps@example.com', url: local }]);
+  const page = await ctx.newPage();
+  await seed(page, fixturePlan(), local);
+  const cdp = await ctx.newCDPSession(page),
+    regs: string[] = [];
+  cdp.on('ServiceWorker.workerRegistrationUpdated', (e: { registrations: { registrationId: string }[] }) => {
+    for (const r of e.registrations) regs.push(r.registrationId);
+  });
+  await cdp.send('ServiceWorker.enable');
+  await page.goto(`${local}/`);
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => regs.length).toBeGreaterThan(0);
+  const shown = async (m: object): Promise<string[]> => {
+    await cdp.send('ServiceWorker.deliverPushMessage', {
+      origin: local,
+      registrationId: regs.at(-1) ?? '',
+      data: JSON.stringify(m),
+    });
+    let urls: string[] = [];
+    await expect
+      .poll(async () => {
+        urls = await page.evaluate(async () =>
+          (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => (n.data as { url: string }).url),
+        );
+        return urls.length;
+      })
+      .toBeGreaterThan(0);
+    await page.evaluate(async () => {
+      for (const n of await (await navigator.serviceWorker.ready).getNotifications()) n.close();
+    });
+    return urls;
+  };
+  expect(await shown({ k: 'w', a: '18:00' })).toEqual(['/#exercise']);
+  expect(await shown({ k: 'd' })).toEqual(['/#diet']);
+  expect(await shown({ k: 'm' })).toEqual(['/#today']);
+  await ctx.close();
+});
+
 test('if the service worker can’t start, Notification settings says so plainly (not “this browser can’t”)', async ({
   browser,
   baseURL,

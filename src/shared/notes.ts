@@ -52,6 +52,13 @@ export function reminderNote(k: unknown, a: unknown): Note | null {
   if (k === 'mg') return { title: 'Weigh-in today', body: '' };
   return typeof k === 'string' && Object.hasOwn(NOTES, k) && !FRIEND_KINDS.has(k) ? (NOTES[k] ?? null) : null;
 }
+/** Where a tapped reminder opens (Tom, 28 Dec): a workout's Exercise, a study block's Study, a meal's Nutrition, the
+ *  rest Today. The app's list of reminders sent opens the same (lib/notify.ts sentTab; a test holds them together). */
+export function reminderHome(k: unknown): '/#exercise' | '/#study' | '/#diet' | '/#today' {
+  if (k === 'w') return '/#exercise';
+  if (k === 'y') return '/#study';
+  return typeof k === 'string' && ['b', 'ma', 'l', 's', 'd', 'me'].includes(k) ? '/#diet' : '/#today';
+}
 /** Friends notifications are never merged with reminders. */
 const FRIEND_KINDS: ReadonlySet<string> = new Set(['fr', 'fk', 'fc']);
 /** Two or more reminders due at once (phase 3.5), as one notification: their titles joined ("Workout at 18:00 ·
