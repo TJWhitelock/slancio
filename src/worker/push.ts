@@ -886,7 +886,19 @@ export async function sendFriendPush(
     if (!claimed) continue;
     const status = await sendPush(s, posts ? 'fp' : 'fr', env, fetchFn, { ttl: FRIENDS_TTL });
     if (status >= 200 && status < 300) sent++;
-    else if (status === 404 || status === 410) {
+    // Busy, a server error or no answer: the claim goes back (only if still this one), so the next can go. A refusal
+    // keeps it.
+    else if (status === 0 || status === 429 || status >= 500) {
+      const before = readMap(s.friends_sent)[posts ? 'p' : 'r'];
+      await db
+        .prepare(
+          typeof before === 'number'
+            ? `UPDATE push SET friends_sent = json_set(${FRIENDS_SENT}, ?, ?) WHERE endpoint = ? AND json_extract(friends_sent, ?) = ?`
+            : `UPDATE push SET friends_sent = json_remove(${FRIENDS_SENT}, ?) WHERE endpoint = ? AND json_extract(friends_sent, ?) = ?`,
+        )
+        .bind(...(typeof before === 'number' ? [path, before] : [path]), s.endpoint, path, now)
+        .run();
+    } else if (status === 404 || status === 410) {
       await db.prepare('DELETE FROM push WHERE endpoint = ?').bind(s.endpoint).run();
       await forgetScheduleIfNoPhones(db, s.user);
     }

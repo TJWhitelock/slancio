@@ -1342,6 +1342,23 @@ describe('before a workout (16 Dec, phase 1)', () => {
     sqlite.exec(`UPDATE push SET t = ${at - day}`);
     expect((await run('2026-12-14T07:34:00Z')).sent).toBe(1);
   });
+  // Review nit (28 Dec): a Friends push the push service fails (busy, a server error, no answer) gives its claim back,
+  // so one failure doesn't silence "New on your posts" for an hour; a refusal keeps it.
+  it('a failed Friends push gives its claim back; a refused one keeps it', async () => {
+    await phone({ morning: null, work: null, friends: 'k' });
+    const t0 = Date.parse('2026-12-08T12:00:00Z'),
+      send = (at: number) => sendFriendPush({ ...env, DB: db }, { to: 'alex@example.com', kind: 'k' }, at);
+    reply = 500;
+    expect(await send(t0)).toBe(0);
+    reply = 201;
+    expect(await send(t0 + 60_000)).toBe(1);
+    expect(await send(t0 + 120_000)).toBe(0);
+    sqlite.exec('UPDATE push SET friends_sent = NULL');
+    reply = 400;
+    expect(await send(t0 + 180_000)).toBe(0);
+    reply = 201;
+    expect(await send(t0 + 240_000)).toBe(0);
+  });
   // Phase 2 (16 Dec): the bell lists reminders already sent, for 2 days: kind and time only, one row per reminder even
   // with two phones, only for its own person.
   const sentList = async (jwt = alex) =>
