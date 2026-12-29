@@ -271,6 +271,10 @@ test('the 4- and 10-week check: Keep, Don’t ask again and Turn off, one remind
   for (const b of ['Keep', 'Turn off', 'Don’t ask again'])
     expect((await card.getByRole('button', { name: b }).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   await card.getByRole('button', { name: 'Keep' }).click();
+  // One a visit: the next waits for the next visit, and the focus goes to the main switch.
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole('switch', { name: 'Notifications on this phone' })).toBeFocused();
+  await page.reload();
   await expect(card).toHaveText(/^Dinner: on for 4 weeks\. Still want it\?/);
   await card.getByRole('button', { name: 'Don’t ask again' }).click();
   await expect(card).toHaveCount(0);

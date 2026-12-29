@@ -213,8 +213,9 @@ export function Notify(): ReactNode {
     [picked, setPicked] = useState(''),
     opening = useRef(false),
     now = useRef<Reminders | null>(null),
-    // Drawn again once the 4- or 10-week check is answered.
-    [, answered] = useState(0);
+    // The 4- or 10-week check is asked once a visit (review nit, 28 Dec): answered, the next one waits for the next
+    // visit, so a run of them never comes one after another under the same buttons.
+    [answered, setAnswered] = useState(false);
   const check = (live: () => boolean = () => true): void => {
     const n = ++seq.current;
     void checked().then((s) => {
@@ -391,7 +392,14 @@ export function Notify(): ReactNode {
     // The most reminders a day of the coming two weeks brings (from the schedule the server is sent).
     most = ready && mainOn ? busiestDay(ready) : 0,
     // A reminder on for 4 or 10 weeks, asked about once each time (only once the page knows where it stands).
-    still = st.k === 'ready' && mainOn ? askDue(sentNow(st), t) : null;
+    still = st.k === 'ready' && mainOn && !answered ? askDue(sentNow(st), t) : null;
+  // Answered: the card goes, and the focus moves to the main switch rather than being lost with it.
+  const done = (): void => {
+    setAnswered(true);
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>('[role="switch"][aria-labelledby="ntf-on"]')?.focus(),
+    );
+  };
   // What a sheet's choice is saved onto: the page as it is when the choice is made, not when the sheet opened.
   now.current = ready;
   const onto =
@@ -423,7 +431,7 @@ export function Notify(): ReactNode {
                   className="btn tonal sm"
                   onClick={() => {
                     answerAsk(still.id, still.weeks);
-                    answered((n) => n + 1);
+                    done();
                     say(`${still.name}: kept.`);
                   }}
                 >
@@ -433,7 +441,10 @@ export function Notify(): ReactNode {
                   type="button"
                   className="btn tonal sm"
                   disabled={busy}
-                  onClick={() => void save(withoutReminder(ready, still.id))}
+                  onClick={() => {
+                    done();
+                    void save(withoutReminder(ready, still.id));
+                  }}
                 >
                   Turn off
                 </button>
@@ -442,7 +453,7 @@ export function Notify(): ReactNode {
                   className="btn tonal sm"
                   onClick={() => {
                     answerAsk(still.id, still.weeks, true);
-                    answered((n) => n + 1);
+                    done();
                     say(`${still.name}: won’t ask again.`);
                   }}
                 >
