@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { chooseSplit } from '../../src/shared/model/exerciseplan.ts';
+import { applyGymDays } from '../../src/shared/model/gymdays.ts';
 import { defaultGoals, type Goals, setDated, setOngoing } from '../../src/shared/model/goals.ts';
 import { historyOf, stable, versionOn, withHistory } from '../../src/shared/model/history.ts';
 import { byId, mergePlan3, mergeWords, set3 } from '../../src/shared/model/planmerge.ts';
@@ -337,6 +338,65 @@ describe('goals, area by area (review of K, must-fix 1)', () => {
       r = merge(base, edit(base, dated('study', '2027-03-28')), edit(base, dated('study', '2027-05-30')));
     expect((r.cfg.goals as Goals).study).toMatchObject({ kind: 'dated', end: '2027-03-28' });
     expect(r.clashes.map((c) => c.label)).toEqual(['training and study goals']);
+  });
+});
+
+describe('the week follows the part of the plan kept (review of K, must-fix 3 and should-fix 1c)', () => {
+  const gymDays = (c: Cfg) =>
+    Object.entries(c.schedule)
+      .filter(([, l]) => l.some((b) => b.kind === 'gym'))
+      .map(([w]) => Number(w))
+      .sort();
+  it('a programme changed on both: this phone’s is kept, and so are its gym days', () => {
+    const s = chooseSplit(plan(), { id: 'fb3' }, '2026-12-01');
+    if (!s.ok) throw new Error(s.problem);
+    const base = cleanCfg(s.cfg),
+      days = (base.exercise as { split: { weekdays: number[] } }).split.weekdays,
+      g = applyGymDays(base, days.includes(2) ? [0, 3, 6] : [2, 4, 6], TODAY);
+    if (!g.ok) throw new Error(g.problem);
+    const mine = edit(base, (c) => {
+        const w = c.workouts[c.order[0] as string];
+        if (w?.items[0]) w.items[0].sets += 1;
+      }),
+      r = merge(base, mine, cleanCfg(g.cfg));
+    expect(r.clashes.map((c) => c.label)).toContain('training plan');
+    // This phone's split and its gym blocks, not the other phone's new gym days.
+    expect(r.cfg.exercise).toEqual(mine.exercise);
+    expect(gymDays(r.cfg)).toEqual(gymDays(mine));
+    expect(gymDays(cleanCfg(g.cfg))).not.toEqual(gymDays(mine));
+  });
+  it('the same study plan changed on both: this phone’s, with the study blocks set-up placed for it', () => {
+    const block = (w: number) => ({
+      id: `s${w}`,
+      s: '18:00',
+      e: '19:00',
+      label: 'Spanish',
+      kind: 'study' as const,
+      m: 60,
+      p: 'p1',
+      by: 'setup' as const,
+    });
+    const days = (on: number[]) => (c: Cfg) => {
+      c.settings.studyPlans = [
+        {
+          ...(c.settings.studyPlans?.[0] as StudyPlan),
+          target: 'daily',
+          days: [0, 1, 2, 3, 4, 5, 6].map((d) => (on.includes(d) ? 60 : 0)),
+        },
+      ];
+      for (let w = 0; w < 7; w++)
+        c.schedule[w] = [
+          ...(c.schedule[w] ?? []).filter((b) => b.by !== 'setup'),
+          ...(on.includes(w) ? [block(w)] : []),
+        ];
+    };
+    const base = edit(plan(), days([1, 3])),
+      r = merge(base, edit(base, days([1, 5])), edit(base, days([2, 3])));
+    const placed = Object.entries(r.cfg.schedule)
+      .filter(([, l]) => l.some((b) => b.by === 'setup'))
+      .map(([w]) => Number(w));
+    expect(r.cfg.settings.studyPlans?.[0]?.days.map((m, d) => (m ? d : -1)).filter((d) => d >= 0)).toEqual([1, 5]);
+    expect(placed).toEqual([1, 5]);
   });
 });
 

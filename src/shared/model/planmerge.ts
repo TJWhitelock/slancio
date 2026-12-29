@@ -42,7 +42,13 @@ interface Ctx {
   today: string;
   /** How each group already settled was settled, by its label. */
   side: Record<string, Side>;
+  /** The groups already settled where both phones changed the same thing and this phone's was kept, by label. */
+  clashed: Set<string>;
+  /** A study plan changed on both phones (this phone's kept). */
+  studyClash?: boolean;
 }
+/** The groups other groups follow, by label. */
+const TRAINING = 'training plan';
 interface Group {
   label: string;
   plural: boolean;
@@ -50,6 +56,8 @@ interface Group {
   /** Both devices changed it: the combined fields (with `clash` when part of it kept this phone's), or undefined to
    *  keep this phone's whole group, named. */
   both?: (b: Val, m: Val, t: Val, x: Ctx) => { v: Val; clash?: boolean } | undefined;
+  /** `both` decides whenever either phone changed it: it follows a group settled before it. */
+  always?: true;
 }
 
 const same = (a: unknown, b: unknown): boolean => stable(a) === stable(b);
@@ -160,6 +168,7 @@ function study(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash?: boolean } | un
       .map(String)
       .filter((id) => ids.has(id));
   let clash = plans.clash;
+  x.studyClash = plans.clash;
   const v: Val = { [P]: plans.list, 'settings.pausedPlans': paused.length ? paused : undefined };
   for (const k of ['settings.studyMonth', 'settings.topics', 'settings.examPace']) {
     const r = byKey(b[k], m[k], t[k]),
@@ -179,29 +188,46 @@ function study(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash?: boolean } | un
   return { v, clash };
 }
 
-/** The week, weekday by weekday, its blocks by id. Gym blocks come from the side whose training plan was used, so the
- *  week's gym days always match the workouts. */
+/** The week, weekday by weekday, its blocks by id. Blocks that follow another part of the plan come from the phone
+ *  whose part was used: gym blocks from the training plan's, so the week's gym days always match the workouts; and,
+ *  when a study plan was changed on both, the study blocks set-up placed, from this phone's (its plan is kept). When
+ *  this phone's part was kept over a change on the other phone, its blocks are used even on days only the other phone
+ *  changed. */
 function week(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash: boolean } {
   const days = (s: Val) => (s.schedule ?? {}) as Record<number, Block[]>,
     B = days(b),
     M = days(m),
     T = days(t),
     out: Record<number, Block[]> = {},
-    gymFrom = x.side['training plan'];
+    trained = x.clashed.has(TRAINING),
+    gymFrom = trained ? 'mine' : x.side[TRAINING];
+  const follow: { is: (y: Block) => boolean; from: 'mine' | 'theirs' | null; kept: boolean }[] = [
+    {
+      is: (y) => y.kind === 'gym',
+      from: gymFrom === 'mine' || gymFrom === 'theirs' ? gymFrom : null,
+      kept: trained,
+    },
+    { is: (y) => y.kind === 'study' && y.by === 'setup', from: x.studyClash ? 'mine' : null, kept: !!x.studyClash },
+  ];
+  const byTime = (l: Block[]) => l.sort((p, q) => (p.s < q.s ? -1 : p.s > q.s ? 1 : 0)),
+    kept = (y: Block) => follow.some((f) => f.kept && f.is(y)),
+    led = (y: Block) => follow.some((f) => f.from && f.is(y));
   let clash = false;
   for (let w = 0; w < 7; w++) {
     const vb = B[w] ?? [],
       vm = M[w] ?? [],
       vt = T[w] ?? [];
-    if (same(vm, vb)) out[w] = vt;
+    if (same(vm, vb))
+      out[w] = follow.some((f) => f.kept) ? byTime([...vt.filter((y) => !kept(y)), ...vm.filter(kept)]) : vt;
     else if (same(vt, vb) || same(vm, vt)) out[w] = vm;
     else {
-      const gym = (l: Block[]) => l.filter((y) => y.kind === 'gym'),
-        rest = (l: Block[]) => (gymFrom === 'mine' || gymFrom === 'theirs' ? l.filter((y) => y.kind !== 'gym') : l),
-        r = byId(rest(vb), rest(vm), rest(vt), (y) => y.id),
-        all = [...r.list, ...(gymFrom === 'mine' ? gym(vm) : gymFrom === 'theirs' ? gym(vt) : [])];
+      const rest = (l: Block[]) => l.filter((y) => !led(y)),
+        r = byId(rest(vb), rest(vm), rest(vt), (y) => y.id);
       clash ||= r.clash;
-      out[w] = all.sort((p, q) => (p.s < q.s ? -1 : p.s > q.s ? 1 : 0));
+      out[w] = byTime([
+        ...r.list,
+        ...follow.flatMap((f) => (f.from ? (f.from === 'mine' ? vm : vt).filter(f.is) : [])),
+      ]);
     }
   }
   return { v: { schedule: out }, clash };
@@ -323,7 +349,7 @@ const GROUPS: readonly Group[] = [
   },
   // A split chosen writes its workouts, their order, how many a week and where (exerciseplan.ts chooseSplit).
   {
-    label: 'training plan',
+    label: TRAINING,
     plural: false,
     paths: [
       'exercise.split',
@@ -349,7 +375,7 @@ const GROUPS: readonly Group[] = [
     },
   },
   { label: 'cardio plan', plural: false, paths: ['exercise.cardio'] },
-  { label: 'week', plural: false, paths: ['schedule'], both: week },
+  { label: 'week', plural: false, paths: ['schedule'], both: week, always: true },
   { label: 'work hours', plural: true, paths: ['settings.work'] },
   { label: 'meal options', plural: true, paths: ['meals'] },
   { label: 'training and study goals', plural: true, paths: ['goals'], both: goals },
@@ -451,7 +477,7 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
   const [b, m, t] = [base, mine, theirs].map((c) => cleanCfg(c)) as [Cfg, Cfg, Cfg];
   const out = clone(t) as unknown as Record<string, unknown>;
   delete out.history;
-  const x: Ctx = { today, side: {} },
+  const x: Ctx = { today, side: {}, clashed: new Set() },
     clashes: Clash[] = [];
   for (const g of groupsFor([b, m, t])) {
     const vb = read(b, g),
@@ -459,7 +485,17 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
       vt = read(t, g);
     let v = vt,
       side: Side = same(vt, vb) ? 'none' : 'theirs';
-    if (same(vm, vb)) {
+    if (g.always && g.both && !(side === 'none' && same(vm, vb))) {
+      const r = g.both(vb, vm, vt, x);
+      if (r) {
+        v = r.v;
+        side = 'both';
+        if (r.clash && !clashes.some((c) => c.label === g.label)) {
+          clashes.push({ label: g.label, plural: g.plural });
+          x.clashed.add(g.label);
+        }
+      }
+    } else if (same(vm, vb)) {
       /* theirs */
     } else if (same(vt, vb) || same(vm, vt)) {
       v = vm;
@@ -468,8 +504,10 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
       const r = g.both?.(vb, vm, vt, x);
       v = r?.v ?? vm;
       side = r ? 'both' : 'mine';
-      if ((!r || r.clash) && !clashes.some((c) => c.label === g.label))
+      if ((!r || r.clash) && !clashes.some((c) => c.label === g.label)) {
         clashes.push({ label: g.label, plural: g.plural });
+        x.clashed.add(g.label);
+      }
     }
     x.side[g.label] = side;
     if (side === 'mine' || side === 'both') for (const p of g.paths) put(out, p, v[p]);
