@@ -9,7 +9,7 @@ import { loadGoals, weeksOf } from '../../shared/model/goals.ts';
 import { kcalCheck, kcalCheckText, kcalStopText } from './kcalfloor.ts';
 import { kcalRuleNow, noLossFor, noLossNow } from './noloss.ts';
 import { moderateOn } from './foodprefs.ts';
-import { unitsNow } from './units.ts';
+import { fmtDist, unitsNow } from './units.ts';
 import { type Allergen, ALLERGENS } from '../../shared/model/meals.ts';
 import type { Diet } from '../../shared/model/prefs.ts';
 import { cleanAnswers, type Answers, minsWords, recommend } from '../../shared/model/trainer.ts';
@@ -1743,7 +1743,7 @@ export function setUsualMins(d: ExDraft, a: Sport, mins: number | null): ExDraft
 /** "Usual length: 45 min", or Choose with none (batch G). */
 export function usualWords(d: ExDraft, a: Sport): string {
   const u = d.cardioUsual?.[a];
-  if (u?.km != null) return a === 'swim' || a === 'row' ? `${Math.round(u.km * 1000)} m` : `${u.km} km`;
+  if (u?.km != null) return a === 'swim' || a === 'row' ? `${Math.round(u.km * 1000)} m` : fmtDist(u.km);
   return u?.mins != null ? `${u.mins} min` : 'Choose';
 }
 /** Under the counts (batch G): how many in all, and how many the days you could train have room for. */
@@ -1759,10 +1759,12 @@ export function perTotalLine(d: ExDraft): { all: string; room: string; over: str
     over:
       n <= room
         ? null
-        : // Every count at 1 already (re-review S4): the way out is fewer activities or another day, said so.
-          room < acts
-          ? `Room for ${room} ${room === 1 ? 'session' : 'sessions'} a week: pick ${room === 1 ? 'one activity' : `up to ${room} activities`}, or add a day you could train.`
-          : `${room} fit${room === 1 ? 's' : ''} the days you could train: take ${n - room === 1 ? 'one' : n - room} off, or add a day.`,
+        : room === 0
+          ? 'Pick the days you could train first.'
+          : // Every count at 1 already (re-review S4): the way out is fewer activities or another day, said so.
+            room < acts
+            ? `Room for ${room} ${room === 1 ? 'session' : 'sessions'} a week: pick ${room === 1 ? 'one activity' : `up to ${room} activities`}, or add a day you could train.`
+            : `${room} fit${room === 1 ? 's' : ''} the days you could train: take ${n - room === 1 ? 'one' : n - room} off, or add a day.`,
   };
 }
 /** The sports picked under "Cardio you like", with Cardio picked. */
@@ -2155,7 +2157,8 @@ export function cardioActs(p: CardioPlan, acts: Activity[]): CardioPlan {
     { per: _p, ...rest } = p;
   if (p.own || p.goal) return { ...rest, acts };
   // The same activities: nothing changes (re-review S4: an unchanged Save adds nothing).
-  if (sp.join() === was.join() && acts.length === p.acts.length) return p;
+  // In any order (third review): switched off and on again in the sheet is the same activities.
+  if (sameSet(acts, p.acts)) return p;
   // Fewer sessions than activities: no counts can say it, so it stays one count for all (re-review S4).
   if (sp.length >= 2 && !p.per && Math.max(1, p.perWeek - p.fixed.length) < sp.length) return { ...rest, acts };
   if (sp.length < 2) {
@@ -2166,6 +2169,8 @@ export function cardioActs(p: CardioPlan, acts: Activity[]): CardioPlan {
   for (const a of sp) per[a] = now?.[a] ?? (!now && was.length === 1 && was[0] === a ? one : 1);
   return cardioCounts({ ...rest, acts }, fitPer(per, actsMost({ ...rest, acts })).per);
 }
+const sameSet = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && new Set(a).size === new Set([...a, ...b]).size;
 /** The most sessions a week the Cardio plan's counts can add up to. */
 const actsMost = (p: CardioPlan): number => Math.min(7, cardioCountMost(p));
 /** What changing the activities says (S2): which counts came down to fit, or nothing. */

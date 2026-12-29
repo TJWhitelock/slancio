@@ -249,6 +249,24 @@ function ok2<T>(r: { ok: true; cfg: T } | { ok: false; problem: string }): T {
   if (!r.ok) throw new Error(r.problem);
   return r.cfg;
 }
+describe('third review of batch G: the small ones', () => {
+  it('no days you could train picked: the line asks for one, never “pick up to 0 activities”', () => {
+    const d = three({ gym: false, avail: [] });
+    expect(F.perTotalLine(d)?.over).toBe('Pick the days you could train first.');
+  });
+  it('a run’s usual distance in the units set; a swim’s in metres', () => {
+    const d = three({ cardioActs: ['run', 'swim'], cardioUsual: { run: { km: 8 }, swim: { km: 1.5 } } });
+    expect(F.usualWords(d, 'swim')).toBe('1500 m');
+    expect(F.usualWords(d, 'run')).toBe('8 km');
+    const c = cfg();
+    c.settings.units = { ...(c.settings.units ?? {}), d: 'mi' } as typeof c.settings.units;
+    expect(F.usualWords(d, 'run')).toBe('5 mi');
+  });
+  it('Activities with the same ones picked in another order: no change', () => {
+    const p = { ...defaultCardio('2026-12-28'), acts: ['cycle' as const, 'swim' as const, 'row' as const], perWeek: 3 };
+    expect(F.cardioActs(p, ['swim', 'row', 'cycle'])).toBe(p);
+  });
+});
 describe('Settings › Exercise’s “Cardio and classes” row names every activity with its count', () => {
   const value = async (): Promise<string> =>
     (
