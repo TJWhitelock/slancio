@@ -190,7 +190,9 @@ label.f,div.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t-cap);
    one-row bar, chosen or not (final review S9; a wrapped one would reach into the next row; .tap bars are 44
    already). */
 .seg.onerow:not(.tap) button::after{content:"";position:absolute;inset:-4px 0}
-:is(.daysbox .seg.days,.macbox .seg.sm,.cardiobox .seg) button::after{display:none}
+/* Cardio's count bar can wrap, so none there. Edit a day's weekdays and Progress's macro bar keep it in one row and
+   drop it only in their wrapped layouts, in their container queries below (L1 review). */
+.cardiobox .seg button::after{display:none}
 .seg button.on{color:var(--ink);font-weight:600}
 /* Schedule's seven days: when they no longer fit one row at 44px each (a small phone or large text; measured in em,
    so it follows the text size), they go two rows, and the chosen day is filled rather than a sliding thumb. */
@@ -198,7 +200,7 @@ label.f,div.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t-cap);
 @container (max-width:19em){
   /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
   .daysbox .seg.days{grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:4px}
-  .daysbox .seg.days.thumb::before{display:none}
+  .daysbox .seg.days.thumb::before,.daysbox .seg.days button::after{display:none}
   .daysbox .seg.days button{min-height:44px}
   .daysbox .seg.days button.on{background:var(--surface);box-shadow:var(--e1)}
 }
@@ -1095,7 +1097,7 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 @container (max-width:18em){
   /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
   .macbox .seg.sm{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:4px}
-  .macbox .seg.sm.thumb::before{display:none}
+  .macbox .seg.sm.thumb::before,.macbox .seg.sm button::after{display:none}
   .macbox .seg.sm button{min-height:44px}
   .macbox .seg.sm button.on{background:var(--surface);box-shadow:var(--e1)}
 }

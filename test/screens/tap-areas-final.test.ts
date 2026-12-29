@@ -46,6 +46,25 @@ describe('a one-row segmented bar: 44px to tap, chosen or not', () => {
   });
 });
 
+describe('Edit a day’s weekdays and Progress’s macro bar: 44px to tap in one row, none extra once wrapped', () => {
+  it('only their wrapped layouts (in their own container queries) drop the tap area (L1 review S3)', () => {
+    // Outside any container query: never hidden for these two.
+    const top = css.replace(/@container[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+    for (const m of top.matchAll(/([^{}]+)\{display:none\}/g)) {
+      const sel = m[1] ?? '';
+      expect(sel).not.toMatch(/\.daysbox \.seg\.days[^,]*button::after/);
+      expect(sel).not.toMatch(/\.macbox \.seg\.sm[^,]*button::after/);
+    }
+    const inBlock = (q: string, sel: string): boolean => {
+      const at = css.indexOf(q),
+        end = css.indexOf('\n}', at);
+      return at >= 0 && css.slice(at, end).includes(`${sel} button::after{display:none}`);
+    };
+    expect(inBlock('@container (max-width:19em){', '.daysbox .seg.days')).toBe(true);
+    expect(inBlock('@container (max-width:18em){', '.macbox .seg.sm')).toBe(true);
+  });
+});
+
 describe('wrapped chip rows: no tap area reaches into the next row', () => {
   it('the day chips (already 44px) and 44px chips have no extra tap area', () => {
     for (const sel of ['.daychips .chip::after', '.chips.days .chip::after', '.chips.tap .chip::after'])
