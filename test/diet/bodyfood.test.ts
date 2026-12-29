@@ -33,7 +33,7 @@ describe('the new switches', () => {
       expect(c.settings.track.kcal).toBe(true);
     }
   });
-  it('older plans keep what they had: body on, weigh-ins following habits, calories shown', () => {
+  it('a plan with no answer for them: body off, weigh-ins following habits, calories shown', () => {
     const c = defaultCfg() as unknown as { settings: { track: Record<string, unknown> } };
     c.settings.track = { train: true, study: true, habits: false, food: 'meals' };
     const t = cleanCfg(c).settings.track;
@@ -43,7 +43,7 @@ describe('the new switches', () => {
       habits: false,
       food: 'meals',
       weight: false,
-      body: true,
+      body: false,
       kcal: true,
     });
     c.settings.track = { train: true, study: true, habits: true, food: 'meals' };

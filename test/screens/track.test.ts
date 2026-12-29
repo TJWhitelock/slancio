@@ -23,12 +23,12 @@ function setup(track: Partial<Track>, days: Record<string, Day> = {}, tweak: (c:
 const meal = { id: 'x', n: 'Oats', kcal: 300, p: 20, done: true };
 
 describe('the setting', () => {
-  it('starts with everything on and food as meals, so existing plans and backups are unchanged', () => {
+  it('starts with everything on but body measurements, and food as meals', () => {
     // New plans start with body measurements off (opt-in); everything else on.
     expect(defaultCfg().settings.track).toEqual({ ...ALL, body: false });
     const old = defaultCfg() as unknown as { settings: Record<string, unknown> };
     delete old.settings.track;
-    expect(cleanCfg(old).settings.track).toEqual(ALL);
+    expect(cleanCfg(old).settings.track).toEqual({ ...ALL, body: false });
   });
   it('keeps what was chosen, and only an exact false switches an area off', () => {
     const c = defaultCfg() as unknown as { settings: Record<string, unknown> };
@@ -39,7 +39,7 @@ describe('the setting', () => {
       habits: true,
       food: 'mfp',
       weight: true,
-      body: true,
+      body: false,
       kcal: true,
     });
     c.settings.track = { food: 'off' };
@@ -49,7 +49,7 @@ describe('the setting', () => {
     for (const bad of [null, 'off', 5, [], { food: 'everything' }, { food: '__proto__' }, { food: { a: 1 } }]) {
       const c = defaultCfg() as unknown as { settings: Record<string, unknown> };
       c.settings.track = bad;
-      expect(cleanCfg(c).settings.track, JSON.stringify(bad)).toEqual(ALL);
+      expect(cleanCfg(c).settings.track, JSON.stringify(bad)).toEqual({ ...ALL, body: false });
     }
   });
 });

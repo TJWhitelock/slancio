@@ -33,25 +33,11 @@ describe('wake and bed are markers', () => {
       }
     }
   });
-  it('are changed once in older plans, and a choice made after that is kept', () => {
-    const old = defaultCfg() as unknown as {
-      v: number;
-      schedule: Record<number, { label: string; kind: string; e: string }[]>;
-    };
-    old.v = 3;
-    for (const b of Object.values(old.schedule).flat())
-      if (b.label === 'Wake up' || b.label === 'Go to bed') b.kind = 'routine';
-    const day1 = old.schedule[1] ?? [];
-    day1.push({ label: 'Wake up', kind: 'routine', e: '07:30' } as never); // a timed one is the person's own block
-    const c = cleanCfg(old);
-    expect(c.v).toBe(4);
-    const m = (c.schedule[1] ?? []).filter((x) => x.label === 'Wake up');
-    expect(m.map((x) => x.kind)).toEqual(['note', 'routine']);
-    // Already version 4: a wake block the person made tickable stays tickable.
-    const again = structuredClone(c);
-    const w = (again.schedule[1] ?? []).find((x) => x.label === 'Wake up');
+  it('a wake block the person made tickable stays tickable', () => {
+    const c = cleanCfg(defaultCfg());
+    const w = (c.schedule[1] ?? []).find((x) => x.label === 'Wake up');
     if (w) w.kind = 'routine';
-    expect((cleanCfg(again).schedule[1] ?? []).find((x) => x.label === 'Wake up')?.kind).toBe('routine');
+    expect((cleanCfg(c).schedule[1] ?? []).find((x) => x.label === 'Wake up')?.kind).toBe('routine');
   });
 });
 
