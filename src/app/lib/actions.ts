@@ -24,7 +24,7 @@ import { cleanDate, cleanTime } from '../../shared/model/validate.ts';
 import { after, asInput, moveStudyEvery, moveStudyWeek, skipOn } from './moves.ts';
 import { combine, type Done } from './planchange.ts';
 import { words } from './words.ts';
-import { isFrozen, lastNightOf, macrosOnDay } from './dated.ts';
+import { isFrozen, lastNightOf, macrosOnDay, trackingOn } from './dated.ts';
 import { macroBy } from './macroby.ts';
 import { slotNameOn } from './eats.ts';
 import { refreshReminders } from './notify.ts';
@@ -792,6 +792,8 @@ export function toggleMeal(s: DaySlot): void {
   else buzzIf(meals.toggleMeal(d, s));
 }
 /* ----- meals as ideas (Phase I): nothing is logged until the person says what they had ----- */
+/** A log on day `d`: when it was ticked, and how food was tracked that day (a day gone by is logged as it was then). */
+const ateOn = (d: string): mw.AteOpts => ({ at: tickTime(d), food: trackingOn(d).food });
 /** Stores a log, or says why not; in MyFitnessPal mode it opens the totals instead. */
 function logged(r: ReturnType<typeof mw.logAte>, msg: string, d = date(), quiet = false): boolean {
   if (frozen(d)) return false;
@@ -847,7 +849,7 @@ export function logRecipe(s: DaySlot, idea: mw.Idea, shown: string | null = null
   }
   const had = readDay(t).meals?.[s];
   if (had?.done && had.n !== shown) return false;
-  const o = { at: tickTime(t) },
+  const o = ateOn(t),
     back = snapshot(names, t);
   const ok = logged(
     macrosOnDay(t)
@@ -883,15 +885,15 @@ export function unlogMeal(s: DaySlot): void {
 /** "I had the idea": logged exactly as typing it would. */
 export const logIdea = (s: DaySlot, idea: mw.Idea): boolean =>
   logged(
-    mw.logIdea(fresh(), readDay, date(), s, idea, { at: tickTime(date()) }),
+    mw.logIdea(fresh(), readDay, date(), s, idea, ateOn(date())),
     idea.out ? 'Logged: eating out' : `Logged: ${idea.n}`,
   );
 /** One of the recent meals again. */
 export const logRecent = (s: DaySlot, f: { n: string; kcal: number; p: number }): boolean =>
-  logged(mw.logRecent(fresh(), readDay, date(), f, s, { at: tickTime(date()) }), `Logged: ${f.n}`);
+  logged(mw.logRecent(fresh(), readDay, date(), f, s, ateOn(date())), `Logged: ${f.n}`);
 /** What was typed, with optional numbers; kept as an option for the meal when asked, with its allergens. */
 export const logAte = (s: DaySlot, o: Omit<mw.AteInput, 'slot'>): boolean =>
-  logged(mw.logAte(fresh(), readDay, date(), { ...o, slot: s }, { at: tickTime(date()) }), 'Saved');
+  logged(mw.logAte(fresh(), readDay, date(), { ...o, slot: s }, ateOn(date())), 'Saved');
 /** Saves the meal preferences (with Undo when asked for), and chooses the ideas again under them from today. `focus`
  *  (selectors) is where the focus goes now, as a removed row goes, and after Undo. */
 export function saveIdeaPrefs(prefs: mw.IdeaPrefs, msg?: string, focus?: { now: string; undo: string }): void {

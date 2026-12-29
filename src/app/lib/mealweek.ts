@@ -26,7 +26,7 @@ import { IDEA_LIBRARY, libMeal, type LibMeal } from '../../shared/model/meals.ts
 import { avoidWords, cleanPrefs, fits, type MealPrefs } from '../../shared/model/rotations.ts';
 import { cleanDate, cleanId, cleanTime } from '../../shared/model/validate.ts';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../shared/model/prefs.ts';
-import type { Cfg, Day, DaySlot, MealLog, Slot } from '../../shared/model/types.ts';
+import type { Cfg, Day, DaySlot, FoodTrack, MealLog, Slot } from '../../shared/model/types.ts';
 import { cleanIdeas, cleanPins, type Pin, type StoredIdeas, type Taste } from '../../shared/model/ideas.ts';
 import { dietAllows } from '../../shared/recipes/rules.ts';
 import { dietNow, dietOn, suggestionsOn } from './diet.ts';
@@ -960,6 +960,9 @@ export interface AteInput {
 export interface AteOpts {
   newId?: () => string;
   at?: string;
+  /** How food was tracked on that day (dated.ts trackingOn): a day gone by is logged as it was tracked then, as its
+   *  screens draw it (batch E review). Left out: as it is now. */
+  food?: FoodTrack;
 }
 export type AteRefusal = 'bad-date' | 'food-off' | 'mfp-mode' | 'no-name' | 'empty' | 'bad-number' | 'day-full';
 /** Whether a number typed in is usable: '' when it is, else what's wrong with it. */
@@ -994,7 +997,7 @@ export function logAte(
   | (Done & { where: 'slot' | 'other'; slot: DaySlot | null; replaced: MealLog | null; kept: boolean })
   | Refused<AteRefusal> {
   if (!cleanDate(d)) return refused('bad-date', 'Pick a day');
-  const food = cfg.settings.track.food;
+  const food = opts.food ?? cfg.settings.track.food;
   if (food === 'off') return refused('food-off', 'Food tracking is off');
   // Just show my targets (batch E): nothing is logged.
   if (food === 'aims') return refused('food-off', 'Nothing is logged with Just show my targets');

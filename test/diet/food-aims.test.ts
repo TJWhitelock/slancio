@@ -274,3 +274,28 @@ describe('the other places that show targets', () => {
     expect(recalcOffer(TODAY)).not.toBeNull();
   });
 });
+
+// A day gone by is logged as it was tracked that day (batch E review, should-fix 2), as its screens draw it: ticking
+// meals yesterday, Just show my targets today, yesterday's Lunch can still be saved; today's can't.
+describe('a day gone by keeps how it was tracked', () => {
+  it('its meals can be saved after switching to Just show my targets', () => {
+    plan0('meals', (c) => {
+      c.settings.start = MON;
+    });
+    const y = addD(TODAY, -1);
+    plan.setFood('aims');
+    expect(trackingOn(y).food).toBe('meals');
+    setUi({ date: y });
+    expect(A.logAte('lunch', { n: 'Soup' })).toBe(true);
+    expect(readDay(y).meals?.lunch).toMatchObject({ n: 'Soup', done: true });
+    setUi({ date: TODAY });
+    expect(A.logAte('lunch', { n: 'Soup' })).toBe(false);
+    expect(readDay(TODAY).meals?.lunch).toBeUndefined();
+  });
+  it('the store judges by the day’s own way when told it', () => {
+    plan0('aims');
+    const y = addD(TODAY, -1);
+    expect(logAte(cfg(), readDay, y, { n: 'Soup', slot: 'lunch' }).ok).toBe(false);
+    expect(logAte(cfg(), readDay, y, { n: 'Soup', slot: 'lunch' }, { food: 'meals' }).ok).toBe(true);
+  });
+});
