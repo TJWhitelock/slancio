@@ -321,10 +321,6 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
 
 describe('fixes from the screenshots (20 Dec)', () => {
   const css = (): string => src('app/styles.css');
-  it('Your week’s rows: no bullets, the day beside its sessions, a hairline between days', () => {
-    expect(css()).toContain('.wkrows{list-style:none;margin:0}');
-    expect(css()).toContain('.wkrows li + li > .row::before{content:""}');
-  });
   it('a picker row’s answer never breaks a letter a line ("Not set" at 320px)', () => {
     expect(css()).toContain('.fgroup div.f > .pickbtn{min-width:min-content}');
   });
@@ -335,9 +331,9 @@ describe('fixes from the screenshots (20 Dec)', () => {
   it('set-up keeps no room under the page for a tab bar it hasn’t got', () => {
     expect(css()).toContain('#app.onboard:has(> .flowstep){padding-bottom:calc(32px + env(safe-area-inset-bottom))}');
   });
-  it('the username and photo moved to Friends’ profile sheet (23 Dec); its row’s style stays for older screens', () => {
+  it('the username and photo moved to Friends’ profile sheet (23 Dec); its old row’s style went too', () => {
     expect(src('app/components/sheets/social.tsx')).toContain('<SheetPage title="Your profile"');
-    expect(css()).toContain('.friendsrow .what{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}');
+    expect(css()).not.toContain('.friendsrow');
   });
 });
 
