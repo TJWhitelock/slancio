@@ -2662,6 +2662,8 @@ export function saveArea(area: SetupArea, d: AnyDraft): string | null {
     back();
     return o.problem;
   }
+  // Meal reminders follow how food is tracked (batch E review).
+  if (area === 'diet') A.foodRemindersFollow();
   // Your training week's split: kept with the plan when it was picked with Change and is the one saved.
   if (ex) plan.setSplitPick(ex.splitPick && ex.split === ex.splitPick ? ex.splitPick : '');
   // Study keeps its own draft, with the new plans' ids (saveStudy).

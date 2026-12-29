@@ -1192,9 +1192,20 @@ export const savePlan = (start: string, weeks: number): void => plan.savePlan(st
 export const setUnits = (u: Units): void => plan.setUnits(u);
 export const setAppearance = (a: { look: Look; matchPhone: boolean; tint?: Tint }): void => plan.setAppearance(a);
 export const toggleShow = (k: string): void => plan.toggleShow(k);
-export const setTrack = (p: Parameters<typeof plan.setTrack>[0]): void => plan.setTrack(p);
+export function setTrack(p: Parameters<typeof plan.setTrack>[0]): void {
+  plan.setTrack(p);
+  if (p.food) foodRemindersFollow();
+}
 /** How food is tracked, one of the four answers (batch E), from today. */
-export const setFood = (p: Parameters<typeof plan.setFood>[0]): void => plan.setFood(p);
+export function setFood(p: Parameters<typeof plan.setFood>[0]): void {
+  plan.setFood(p);
+  foodRemindersFollow();
+}
+/** How food is tracked changed (batch E review): meal reminders stop with Just show my targets and come back with a
+ *  way of logging (notify.ts mealsEaten), so this phone's reminders are sent again at once, as for eating times. */
+export function foodRemindersFollow(): void {
+  void refreshReminders();
+}
 
 /* ----- Phase L2: the short set-up and each area's own ----- */
 /** An area's set-up, finished on its tab: one Undo for all of it, which brings the card back. Nothing is kept when a
@@ -1208,6 +1219,7 @@ export function finishSetup(area: SetupArea, a: SetupAnswers | PlannerAnswers): 
     return false;
   }
   clearFail();
+  if (area === 'diet') foodRemindersFollow();
   setUpToast(area, back);
   return true;
 }
@@ -1245,6 +1257,7 @@ export function setArea(a: SetupArea, v: boolean): void {
   else if (a === 'diet') {
     if (v) plan.setTrack({ food: plan.lastFood() });
     else plan.dietOff();
+    foodRemindersFollow();
   } else plan.setPlanner(v);
 }
 /** The Planner area on or off (on again brings its set-up card back to Plan week). */
