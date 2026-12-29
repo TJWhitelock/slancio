@@ -331,9 +331,9 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
     expect(LL.lookMonday('2026-12-21')).toBe('2026-12-21');
     expect(LL.lookMonday('2026-12-22')).toBe('2026-12-28');
   });
-  it('Welcome’s example is the same card', () => {
-    expect(src('app/views/onboarding/welcome.tsx')).toContain('<DayCard');
-    expect(src('app/views/onboarding/welcome.tsx')).not.toContain('className="exday"');
+  it('Welcome has no example card (batch D, Tom’s review item 2), and its card and styles are gone with it', () => {
+    expect(src('app/views/onboarding/welcome.tsx')).not.toMatch(/DayCard|exday|Example/);
+    expect(src('app/styles.css')).not.toContain('.exday');
   });
 });
 

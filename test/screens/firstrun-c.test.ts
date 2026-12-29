@@ -147,10 +147,14 @@ describe('the screens', () => {
     return renderToStaticMarkup(createElement(m[name] as Screen, props));
   };
   const text = (h: string): string => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  it('Welcome: what it does, an example day read out as one line, Get started, and no profile file (21 Dec)', async () => {
+  it('Welcome: what it does, the four areas, Get started, and no profile file (21 Dec; batch D: no example day)', async () => {
     const h = await draw('welcome.tsx', 'Welcome', { onStart: () => {} });
     expect(h).toMatch(/<h1[^>]*>Your whole day, on one plan<\/h1>/);
-    expect(h).toMatch(/role="img" aria-label="Example: Tuesday/);
+    // Tom's review, 28 Dec (item 2): the four areas, planned round the week; no "hour by hour" (Just the days plans no
+    // times), and no made-up example day.
+    expect(text(h)).toContain('Training, meals, study and habits, planned round your week.');
+    expect(text(h)).not.toMatch(/hour by hour|Example|Tuesday/);
+    expect(h).not.toContain('aria-label="Example');
     for (const x of ['Get started', 'How your data is handled']) expect(text(h)).toContain(x);
     expect(text(h)).not.toMatch(/profile|import/i);
     // Nothing untrue about Friends, and none of the old page.
