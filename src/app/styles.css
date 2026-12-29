@@ -2103,3 +2103,8 @@ li.row:has(> .numin) > .numin{margin-left:auto}
 .bodyask{container-type:inline-size}
 .bodyask button{flex-wrap:wrap}
 .bodyask .lbl b{font-size:min(1em,10.8cqi)}
+/* The Body log's measurements (batch F review): each date opens that day's sheet, on one line; the six columns sit closer
+   so the table fits a 320 px card at the usual size; the table's scrolling box shows its focus ring inside the card. */
+.mtab :is(td,th){padding-inline:2px}
+.mdate{border:0;background:transparent;color:var(--accent);font:inherit;font-weight:600;min-height:var(--tap);padding:0;white-space:nowrap;text-align:left}
+.scroll[tabindex]:focus-visible{outline-offset:-2px;border-radius:var(--r-ctl)}

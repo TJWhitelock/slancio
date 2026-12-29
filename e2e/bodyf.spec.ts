@@ -151,11 +151,21 @@ test('the measurement sheet: the Female drawing from Sex, a toggle that changes 
   await expect(page.locator('#toast')).toContainText('Measurements changed');
   await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
   await expect(table).toContainText('80');
-  // Removing a day's measurements has Undo.
-  await page.getByRole('button', { name: /^Remove measurements for/ }).click();
+  // Removing a day's measurements, from its row's date, has Undo too.
+  await table.getByRole('button', { name: /^Change measurements for/ }).click();
+  await sheet.getByRole('button', { name: 'Remove these measurements' }).click();
   await expect(page.locator('#toast')).toContainText('Measurements removed');
+  await expect(table).toHaveCount(0);
   await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
   await expect(table).toContainText('93.5');
+  // The table's box takes focus, to scroll from the keyboard, with its ring.
+  await page
+    .getByRole('button', { name: /^Change measurements/ })
+    .first()
+    .focus();
+  await page.keyboard.press('Tab');
+  await expect(table).toBeFocused();
+  expect(await table.evaluate((e) => getComputedStyle(e).outlineStyle)).toBe('solid');
   await page.context().close();
 });
 
@@ -194,6 +204,52 @@ test('inches: what is typed is saved as cm, and boxes left as they were keep the
       return j.docs.body?.data.meas.map((m) => [m.waist, m.arm, m.thigh]) ?? null;
     });
   await expect.poll(saved, { timeout: 15000 }).toEqual([[81.3, 28, 56]]);
+  await page.context().close();
+});
+
+test('the Body log at 320 px: the five columns inside the card, each date on one line and its sheet one tap away', async ({
+  browser,
+  baseURL,
+}) => {
+  const docs = JSON.parse(plan('female')) as { docs: Record<string, unknown> };
+  docs.docs.body = {
+    t: 1,
+    data: {
+      meas: [
+        { d: '2026-11-30', waist: 101.5, hips: 120.5, chest: 110.5, arm: 39.5, thigh: 70.5 },
+        { d: '2026-12-28', waist: 100.5, hips: 119.5, chest: 109.5, arm: 38.5, thigh: 69.5 },
+      ],
+      bloods: [],
+      checks: {},
+    },
+  };
+  const page = await open(browser, baseURL, 'bodyfnarrow@example.com', JSON.stringify(docs), { width: 320 });
+  await page.goto('/#you/body');
+  const region = page.locator('#app .scroll[aria-labelledby="blm-h"]');
+  // Once the page has slid in.
+  await expect.poll(() => page.locator('#app').evaluate((e) => Math.round(e.getBoundingClientRect().left))).toBe(0);
+  const box = await region.evaluate((e) => {
+    const card = e.closest('.surf')?.getBoundingClientRect(),
+      r = e.getBoundingClientRect();
+    return {
+      inCard: !!card && r.left >= card.left - 0.5 && r.right <= card.right + 0.5,
+      cardOn: !!card && card.right <= 320.5,
+      // Wider than its box only by scrolling inside it.
+      fitsOrScrolls: e.scrollWidth <= e.clientWidth + 0.5 || getComputedStyle(e).overflowX === 'auto',
+      // Each date's words on one line (its text's line boxes), not "28 / Dec".
+      dates: [...e.querySelectorAll('.mdate')].map((d) => {
+        const rg = document.createRange();
+        rg.selectNodeContents(d);
+        return new Set([...rg.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top))).size === 1;
+      }),
+    };
+  });
+  expect(box).toEqual({ inCard: true, cardOn: true, fitsOrScrolls: true, dates: [true, true] });
+  const date = region.getByRole('button', { name: /^Change measurements for .*30 Nov/ });
+  expect((await date.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await date.click();
+  await expect(page.locator('#sheet').getByLabel('Waist in cm')).toHaveValue('101.5');
+  await shot(page, 'body-log-320', false);
   await page.context().close();
 });
 

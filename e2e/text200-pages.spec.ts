@@ -357,11 +357,7 @@ test('at the usual text size the pages look as before', async ({ browser, baseUR
           inner = card.clientWidth - Number.parseFloat(cs.paddingLeft) - Number.parseFloat(cs.paddingRight);
         return Math.round(t.getBoundingClientRect().width - inner);
       }, id);
-      // The Body log's five measurements, a date and × (batch F) are wider than a 320 px card: that table fills the
-      // card and scrolls inside it (its region scrolls; the × buttons bring themselves into view).
-      if (w === 320 && h === '#you/body' && id === 'Measurements')
-        expect.soft(fit, `${w} ${h} table at least the card's width`).toBeGreaterThanOrEqual(0);
-      else expect.soft(fit, `${w} ${h} table the card's width`).toBe(0);
+      expect.soft(fit, `${w} ${h} table the card's width`).toBe(0);
     }
     // Up and Down still move a row in History's two by two Show.
     await visit(page, '#you/history');

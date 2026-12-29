@@ -3,7 +3,7 @@
 // a row for each place, numbered as on the drawing, with its one line and a box in cm or inches. The choice only
 // changes the drawing; the rows are the same. Save keeps the day's measurements (a second set that day replaces it, with
 // Undo); a box left as it started keeps its stored value, and 0, a minus or junk is refused, naming the box (batch F
-// review).
+// review). Remove takes the day's measurements away, with Undo.
 import { type ReactNode, useId, useState } from 'react';
 import { fmtD } from '../../../shared/model/dates.ts';
 import type { MeasKey } from '../../../shared/model/types.ts';
@@ -11,6 +11,7 @@ import * as A from '../../lib/actions.ts';
 import { body, cfg } from '../../lib/docs.ts';
 import { measProblem } from '../../lib/changes/body.ts';
 import { boxesFrom, boxesToCm, type MeasBoxes, MEAS_PLACES } from '../../lib/measures.ts';
+import { closeSheet } from '../../lib/ui.ts';
 import { unitsNow } from '../../lib/units.ts';
 import { RadioGrid } from '../ui.tsx';
 import { type FigureKind, MeasureFigure } from '../MeasureFigure.tsx';
@@ -82,6 +83,18 @@ export function MeasureSheet({ d }: { d: string }): ReactNode {
           </li>
         ))}
       </ol>
+      {was ? (
+        <button
+          type="button"
+          className="btn text bad"
+          onClick={() => {
+            closeSheet();
+            A.deleteMeasure(d);
+          }}
+        >
+          Remove these measurements
+        </button>
+      ) : null}
     </SheetPage>
   );
 }

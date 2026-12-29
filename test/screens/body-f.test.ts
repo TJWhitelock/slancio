@@ -315,6 +315,17 @@ describe('review fixes (batch F review, 29 Dec)', () => {
     expect(ui.toastMsg).toBe('');
     expect(ui.saidMsg).toBe('Measurements saved');
   });
+  it('the sheet removes a day’s measurements; the Body log opens each row’s sheet from its date, with no × column', () => {
+    seedDocs({}, bodyOn, log([measOf(MON, { waist: 80 })]));
+    expect(html('components/sheets/measure.tsx', 'MeasureSheet', { d: MON })).toContain('>Remove these measurements<');
+    expect(html('components/sheets/measure.tsx', 'MeasureSheet', { d: '2026-12-14' })).not.toContain('Remove these');
+    setUi({ date: '2026-12-14', sheet: null });
+    const h = html('views/Progress.tsx', 'BodyLog');
+    expect(h).toMatch(/aria-haspopup="dialog" aria-label="Change measurements for [^"]+"[^>]*>[^<]*Nov</);
+    expect(h).not.toContain('Remove measurements for');
+    // The table's box scrolls from the keyboard, named by the section's heading.
+    expect(h).toMatch(/<div class="scroll" tabindex="0" role="region" aria-labelledby="blm-h">/);
+  });
   it('the server keeps no entry with nothing in it, and takes 0 or a minus as not measured', () => {
     const b = cleanBody({ meas: [{ d: MON, waist: -5, hips: 98 }, { d: '2026-12-14' }] });
     expect(b.meas).toEqual([measOf(MON, { hips: 98 })]);

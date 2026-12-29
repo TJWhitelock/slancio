@@ -577,10 +577,12 @@ export function BodyLog(): ReactNode {
             </button>
             {b.meas.length ? (
               <>
-                {/* Scrolls sideways inside the card when it is wider (200% text); its × buttons bring themselves into
-                    view. A region named by the section's heading, as the other scrolling tables. */}
-                <div className="scroll" role="region" aria-labelledby="blm-h">
-                  <table>
+                {/* Scrolls sideways inside the card when it is wider (200% text). Its box takes focus to scroll from the
+                    keyboard, named by the section's heading, as the other scrolling tables. Each date opens that day's
+                    sheet, which changes or removes them (batch F review: no × column off the card at 320 px). */}
+                {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region needs focus to scroll from the keyboard */}
+                <div className="scroll" tabIndex={0} role="region" aria-labelledby="blm-h">
+                  <table className="mtab">
                     <thead>
                       <tr>
                         <th>Date</th>
@@ -596,9 +598,6 @@ export function BodyLog(): ReactNode {
                             </th>
                           ),
                         )}
-                        <th>
-                          <span className="sr">Remove</span>
-                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -607,7 +606,17 @@ export function BodyLog(): ReactNode {
                         .reverse()
                         .map((x) => (
                           <tr key={x.d}>
-                            <td>{fmtS(x.d)}</td>
+                            <td>
+                              <button
+                                type="button"
+                                className="mdate"
+                                aria-haspopup="dialog"
+                                aria-label={`Change measurements for ${fmtD(x.d)}`}
+                                onClick={() => openSheet({ k: 'meas', d: x.d })}
+                              >
+                                {fmtS(x.d)}
+                              </button>
+                            </td>
                             {MEAS_PLACES.map((p) => {
                               const v = x[p.k];
                               return (
@@ -616,16 +625,6 @@ export function BodyLog(): ReactNode {
                                 </td>
                               );
                             })}
-                            <td className="r">
-                              <button
-                                type="button"
-                                className="iconbtn x"
-                                onClick={() => A.deleteMeasure(x.d)}
-                                aria-label={`Remove measurements for ${fmtS(x.d)}`}
-                              >
-                                ×
-                              </button>
-                            </td>
                           </tr>
                         ))}
                     </tbody>
