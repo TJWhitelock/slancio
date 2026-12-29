@@ -43,8 +43,9 @@ const OLD_STAMP = [
   'CREATE TABLE remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER)',
 ];
 
-// Tom, 28 Dec: the protein share went. A shares table that still has its column (NOT NULL) would refuse every save of
-// What I share, and keep switches people were told had gone: refused the same way until the column is dropped.
+// Batch J review S1 (28 Dec): the protein share went, and its column is dropped by hand after the deploy. A shares
+// table that still has it is not the kind of risk A-7 guards against (new code never reads it), so it never takes the
+// whole app down: only What I share saves fail until the column is dropped.
 const PROTEIN_SHARES = [
   'DROP TABLE shares',
   'CREATE TABLE shares (user TEXT PRIMARY KEY, workouts INTEGER NOT NULL, tops INTEGER NOT NULL, target INTEGER NOT NULL, names INTEGER NOT NULL, protein INTEGER NOT NULL, updated INTEGER NOT NULL)',
@@ -73,11 +74,10 @@ describe('a database from before #166 is refused', () => {
     dbWith(...OLD_STAMP);
     await refused('/api/docs');
   });
-  it('a shares table that still has `protein`, until the column is dropped', async () => {
-    const d = dbWith(...PROTEIN_SHARES);
-    await refused('/api/docs');
-    d.sqlite.exec('ALTER TABLE shares DROP COLUMN protein');
+  it('a shares table that still has `protein` is served, not refused (no whole-app 503)', async () => {
+    dbWith(...PROTEIN_SHARES);
     expect((await call('/api/docs', { jwt })).status).toBe(200);
+    expect((await call('/', { jwt })).status).toBe(200);
   });
   it('all three together', async () => {
     dbWith(...OLD_PROFILES, ...OLD_STAMP);
