@@ -225,7 +225,7 @@ test('at 320px in dark with the largest type and 200% text, no page is wider tha
   }
   // The tables scroll inside their card, which ends on the screen; a hidden column header ("Remove") goes with them.
   for (const [h, id] of [
-    ['#you/trends', 'Waist and hips'],
+    ['#you/trends', 'Measurements'],
     ['#you/body', 'Weight'],
     ['#you/body', 'Measurements'],
   ] as const) {
@@ -240,7 +240,7 @@ test('at 320px in dark with the largest type and 200% text, no page is wider tha
   // Trends' table and Body log's weekly weights have nothing to focus, so their box takes focus to scroll from the
   // keyboard, named by the section's heading.
   await visit(page, '#you/trends');
-  expect.soft(await tableBox(page, 'Waist and hips')).toMatchObject({ focus: 0, role: 'region', label: 'wh-h' });
+  expect.soft(await tableBox(page, 'Measurements')).toMatchObject({ focus: 0, role: 'region', label: 'wh-h' });
   await visit(page, '#you/body');
   expect.soft(await tableBox(page, 'Weight')).toMatchObject({ focus: 0, role: 'region', label: 'blw-h' });
   // The measurements' box is a region named by its heading too; its × buttons take focus, so the box needn't.
@@ -341,7 +341,7 @@ test('at the usual text size the pages look as before', async ({ browser, baseUR
     expect.soft(lines, `${w} figures on their labels' lines`).toEqual(lines.map(() => 0));
     // Each table the full width of its card.
     for (const [h, id] of [
-      ['#you/trends', 'Waist and hips'],
+      ['#you/trends', 'Measurements'],
       ['#you/body', 'Weight'],
       ['#you/body', 'Measurements'],
     ] as const) {

@@ -36,7 +36,7 @@ const MONTH = { '2026-11-20': { brisk: 30 } };
 describe('deleting everything', () => {
   it('erases the documents at once, keeps no copy, and offers nothing to restore', async () => {
     expect((await save(alex, 'm-2026-11', MONTH)).status).toBe(200);
-    expect((await save(alex, 'body', { meas: [], photos: [], bloods: [], checks: {} })).status).toBe(200);
+    expect((await save(alex, 'body', { meas: [], bloods: [], checks: {} })).status).toBe(200);
     const r = await del();
     expect(r.status).toBe(200);
     const j = JSON.parse(r.text) as Record<string, unknown>;

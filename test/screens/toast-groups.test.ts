@@ -72,13 +72,10 @@ describe('group b: what is there on screen is the confirmation', () => {
     expect(A.saveBlock(1, 'a', { label: 'Wake up', s: '07:15', e: '', kind: 'routine' })).toBe(true);
     saidOnly('Saved');
   });
-  it('a weekly target with nothing to wait for, photos, and study time', () => {
+  it('a weekly target with nothing to wait for', () => {
     start();
     expect(A.setWeeklyTarget('lifts', cfg().settings.lifts - 1)).toBe(true);
     saidOnly('Saved');
-    start();
-    A.logPhotos();
-    saidOnly('Photos logged');
   });
   it('a workout moved to another day: its row says so, with its own Undo', () => {
     start();
@@ -257,7 +254,7 @@ describe('confirmations of what is on screen cannot creep back as messages', () 
   const src = files('src/app').map((p) => [p, readFileSync(p, 'utf8')] as const);
   it("no toast('Saved'), toast('Added') or a sheet's finish(…, 'Saved') shows a message", () => {
     for (const [p, s] of src) {
-      expect(s, p).not.toMatch(/\btoast\(\s*'(Saved|Added|Habit added|Habit saved|Totals saved|Photos logged)'/);
+      expect(s, p).not.toMatch(/\btoast\(\s*'(Saved|Added|Habit added|Habit saved|Totals saved)'/);
       expect(s, p).not.toMatch(/\btoast\(\s*`Period started/);
       expect(s, p).not.toMatch(/\btoast\(\s*`Diet: /);
     }

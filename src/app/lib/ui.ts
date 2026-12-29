@@ -87,6 +87,8 @@ export type Sheet =
   | { k: 'addItem'; weekday?: number; study?: true }
   /** The morning weigh-in for day `d`. */
   | { k: 'weigh'; d: string }
+  /** Body measurements for day `d` (batch F): where to measure, drawn, and a box for each of the five places. */
+  | { k: 'meas'; d: string }
   /** One of your own habits, or null to add one. */
   | { k: 'habit'; id: string | null; fill?: HabitFill }
   /** "My physio's exercises" (21 Dec): an entry's sheet, adding (null) or changing one, and an entry's hold timer. */

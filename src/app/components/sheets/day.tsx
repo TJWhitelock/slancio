@@ -38,7 +38,7 @@ export function addPaths(d: string): AddPath[] {
   if (d > today()) return todo;
   const xid = tr.train ? nextExtraId(rec.cardio) : null,
     bloods = cfg().flags.bloods,
-    bodyLine = [tr.body ? 'Measurements' : '', bloods ? 'blood results' : ''].filter(Boolean).join(' and ');
+    bodyLine = bodyLogWhat(tr.body, bloods);
   return [
     ...todo,
     ...(xid
@@ -54,7 +54,7 @@ export function addPaths(d: string): AddPath[] {
     ...(tr.weight
       ? [{ l: 'Weigh-in', meta: d === today() ? 'Today’s weight' : 'The day’s weight', to: { k: 'weigh', d } as Sheet }]
       : []),
-    ...(bodyLine ? [{ l: 'Body log', meta: bodyLine.charAt(0).toUpperCase() + bodyLine.slice(1), page: 'body' }] : []),
+    ...(bodyLine ? [{ l: 'Body log', meta: bodyLine, page: 'body' }] : []),
     ...(tr.study ? [{ l: 'Study time', meta: 'Time you’ve already done', to: { k: 'logStudy' } as Sheet }] : []),
   ];
 }
@@ -515,7 +515,12 @@ function lastWeight(d: string): number | null {
   return null;
 }
 
-/** Logging the body: today's weigh-in, or the Body log page for measurements, photos and blood results. */
+/** What the Body log holds besides the weight: "Measurements and blood results", either alone, or '' for neither. */
+export function bodyLogWhat(meas: boolean, bloods = cfg().flags.bloods): string {
+  const s = [meas ? 'Measurements' : '', bloods ? 'blood results' : ''].filter(Boolean).join(' and ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+/** Logging the body: today's weigh-in, or the Body log page for measurements and blood results. */
 export function BodySheet(): ReactNode {
   const tr = trackingOn(today()),
     more = tr.body || cfg().flags.bloods;
@@ -524,7 +529,7 @@ export function BodySheet(): ReactNode {
       <div className="list">
         {tr.weight ? <RowBtn title="Weigh-in" chevron onClick={() => openSheet({ k: 'weigh', d: today() })} /> : null}
         <RowBtn
-          title={more ? 'Measurements, photos and blood results' : 'Body log'}
+          title={more ? bodyLogWhat(tr.body) : 'Body log'}
           meta={more ? undefined : 'Every weigh-in, by week'}
           chevron
           onClick={() => {

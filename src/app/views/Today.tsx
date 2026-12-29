@@ -34,29 +34,17 @@ import { finishCard } from '../lib/goals.ts';
 import { goalsState } from '../lib/coaching.ts';
 
 const toBody = (): void => go('more', 'body');
-/** Reminders that come and go: measurements, photos, and the plan's own check-in cards. */
+/** Reminders that come and go: measurements, and the plan's own check-in cards. */
 function notes(): ReactNode[] {
   return reminders(today()).map((r) => {
     if (r.k === 'meas')
       return (
         <div className="callout" key="meas">
           <b>{r.first ? 'Take your starting measurements' : 'Measurements are due'}</b>
-          <p>Waist at the navel, and hips at the widest point.</p>
+          <p>Waist, hips, chest, upper arm and thigh. The Body log shows where to measure.</p>
           <div className="btns">
             <button type="button" className="btn sm" onClick={toBody}>
               Add them
-            </button>
-          </div>
-        </div>
-      );
-    if (r.k === 'photo')
-      return (
-        <div className="callout" key="photo">
-          <b>{r.first ? 'Take your starting photos' : 'Progress photos are due'}</b>
-          <p>Same spot, same light, same clothes. Keep them in your phone's album.</p>
-          <div className="btns">
-            <button type="button" className="btn sm" onClick={A.logPhotos}>
-              I took them today
             </button>
           </div>
         </div>

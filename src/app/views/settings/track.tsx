@@ -26,11 +26,13 @@ export const AREAS: Record<SetupArea, { t: string; d: string }> = {
   diet: { t: 'Nutrition', d: 'Meals, protein and your diet type' },
   planner: { t: 'Your week', d: 'Work, waking, bedtime and when you train' },
 };
+/** Body measurements' one line (batch F, 28 Dec): what they are and how often, as set-up says it. */
+export const BODY_LINE = 'Waist, hips, chest, upper arm and thigh, every 4 weeks';
 // Weigh-ins are one row below that opens their page (readiness R12: a switch beside it could disagree with it). Never
 // there means no weigh-in days; the weight is still tracked.
 const MORE: { k: 'habits' | 'body'; t: string; d: string }[] = [
   { k: 'habits', t: 'Daily habits', d: 'Steps, brisk minutes and your own habits' },
-  { k: 'body', t: 'Body measurements and photos', d: 'Waist and hips every 4 weeks, and reminders for photos' },
+  { k: 'body', t: 'Body measurements', d: BODY_LINE },
 ];
 
 /** The hub's What you track row (review #28): what is on, in words ("Workouts, food, study, habits"), not a count. */
@@ -205,8 +207,8 @@ export function Track(): ReactNode {
 }
 
 /**
- * Weigh-ins (16 Dec, the owner's choice of the recommended option): how often, the day for once a week, and waist and
- * hips every 4 weeks on that day. From What you track.
+ * Weigh-ins (16 Dec, the owner's choice of the recommended option): how often, the day for once a week, and body
+ * measurements every 4 weeks on that day. From What you track.
  */
 export function WeighIns(): ReactNode {
   const c = cfg(),
@@ -227,11 +229,11 @@ export function WeighIns(): ReactNode {
         <ul className="rows">
           <SwitchRow
             id="meas"
-            t="Waist and hips every 4 weeks"
+            t="Body measurements"
             d={
               s.track.body
                 ? `${days.length ? 'On your weigh-in day' : 'Every 4 weeks'} · ${whenNext(nextMeasure(t, lastMeasure(), days), t)}`
-                : 'With a progress photo'
+                : BODY_LINE
             }
             on={s.track.body}
             flip={() => A.setTrack({ body: !s.track.body })}

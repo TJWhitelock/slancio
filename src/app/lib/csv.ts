@@ -1,7 +1,9 @@
-// Spreadsheet (CSV) files of what has been logged: lifts, weigh-ins, study and food. Pure reads of the store.
+// Spreadsheet (CSV) files of what has been logged: lifts, weigh-ins, measurements, study and food. Pure reads of the
+// store.
 // Dates are written YYYY-MM-DD so spreadsheets sort them; text that a spreadsheet could run as a formula is defused.
 import { ALL_SLOTS, CLASS_ID } from '../../shared/model/defaults.ts';
-import { allDays, cfg, readDay } from './docs.ts';
+import { allDays, body, cfg, readDay } from './docs.ts';
+import { MEAS_KEYS } from '../../shared/model/types.ts';
 import { knownExercises } from './exercises.ts';
 import { classNoun } from './plan.ts';
 import { plannedTimes, trackingOn } from './dated.ts';
@@ -58,6 +60,13 @@ export function weighCsv(): string {
     const r = readDay(d);
     if (r.w != null) rows.push([d, r.w]);
   }
+  return toCsv(rows);
+}
+
+/** Every set of body measurements (batch F), in cm, oldest first: a place not measured that day is left blank. */
+export function measuresCsv(): string {
+  const rows: Cell[][] = [['date', 'waist_cm', 'hips_cm', 'chest_cm', 'upper_arm_cm', 'thigh_cm']];
+  for (const m of body().meas) rows.push([m.d, ...MEAS_KEYS.map((k) => m[k])]);
   return toCsv(rows);
 }
 

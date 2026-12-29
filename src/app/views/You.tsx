@@ -195,12 +195,7 @@ function Rows(): ReactNode {
     fresh = !hasAnyData(),
     tr = trackingOn(t),
     // The Body log: with weigh-ins or measurements on, or any kept from before.
-    bodyOn =
-      tr.weight ||
-      tr.body ||
-      allDays().some((d) => (readDay(d).w ?? 0) > 0) ||
-      body().meas.length > 0 ||
-      body().photos.length > 0;
+    bodyOn = tr.weight || tr.body || allDays().some((d) => (readDay(d).w ?? 0) > 0) || body().meas.length > 0;
   return (
     <div className="group">
       <RowBtn

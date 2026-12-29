@@ -320,7 +320,7 @@ describe('the card the app sends', () => {
         },
       },
       plan,
-      { m: [{ d: WEEK, waist: 80 }], photos: [], bloods: [], dismissed: [] } as never,
+      { m: [{ d: WEEK, waist: 80 }], bloods: [], dismissed: [] } as never,
     );
     const c = buildCard(ALL, TODAY);
     expect(parseCard(JSON.parse(JSON.stringify(c)), WEEK)).toEqual(c);

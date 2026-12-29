@@ -1,6 +1,6 @@
 // Weigh-ins and measurements on a chosen day (owner, 16 Dec, the recommended option; sleep and weight research): how
 // often is asked first, every day, once a week or never, with nothing picked for the person. Once a week asks for one
-// day, Saturday offered first. Waist and hips come every 4 weeks on the weigh-in day, so there is one day to remember.
+// day, Saturday offered first. Body measurements come every 4 weeks on the weigh-in day, so there is one day to remember.
 import { addD, diffD, dow } from '../../shared/model/dates.ts';
 
 export type WeighFreq = 'daily' | 'weekly' | 'never' | 'custom';
@@ -33,7 +33,7 @@ export function weighText(days: readonly number[], on = true): string {
   return f === 'weekly' ? `Once a week, ${FULL[v[0] ?? WEIGH_FIRST_DAY]}` : v.map((d) => SHORT[d]).join(', ');
 }
 /**
- * Whether waist and hips are due on `d`: the first set any day; after that 4 weeks on, on a weigh-in day, or on any day
+ * Whether body measurements are due on `d`: the first set any day; after that 4 weeks on, on a weigh-in day, or on any day
  * once 5 weeks have gone (so a skipped weigh-in day never holds them back for long), or any day with no weigh-in days.
  */
 export function measureDue(d: string, last: string | null, weighDays: readonly number[]): boolean {
@@ -42,7 +42,7 @@ export function measureDue(d: string, last: string | null, weighDays: readonly n
   if (gap < MEASURE_EVERY) return false;
   return !weighDays.length || weighDays.includes(dow(d)) || gap >= MEASURE_LATE;
 }
-/** The next day waist and hips are due, from `d` on: for "next Sat 9 Jan" on the weigh-ins page. */
+/** The next day body measurements are due, from `d` on: for "next Sat 9 Jan" on the weigh-ins page. */
 export function nextMeasure(d: string, last: string | null, weighDays: readonly number[]): string {
   for (let i = 0; i < 400; i++) if (measureDue(addD(d, i), last, weighDays)) return addD(d, i);
   return d;

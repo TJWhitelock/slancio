@@ -2078,3 +2078,33 @@ li.row:has(> .numin) > .numin{margin-left:auto}
 .row.tipitem h3{font-size:var(--t-head);text-wrap:pretty;letter-spacing:0;text-transform:none;color:var(--ink)}
 .row.tipitem p{margin:0;font-size:var(--t-sub);line-height:1.5;color:var(--ink2)}
 .row.tipitem .tiplink{align-self:flex-start;padding-left:0;text-align:left;font-size:var(--t-sub)}
+/* The measurement sheet (batch F, 28 Dec): the drawing of where to measure, then a numbered row for each place. In the
+   page's own colours, so it reads in dark and light; nothing moves. */
+.measfig{display:flex;justify-content:center;gap:var(--s1);background:var(--fill);border-radius:var(--r-card);padding:var(--s2) 0}
+.measfig .mfig{width:100%;max-width:190px;height:auto}
+.measfig.two .mfig{flex:1 1 0;min-width:0;max-width:150px}
+.mfig-line{stroke:var(--ink2);stroke-width:1.6;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.mfig-tape{stroke:var(--accent);stroke-width:2.4;stroke-dasharray:4 3;fill:none}
+.mfig-lead{stroke:var(--accent);stroke-width:1;opacity:.6;fill:none}
+.mfig-badge circle{fill:var(--accent)}
+.mfig-badge text{fill:var(--accent-ink);font-size:13px;font-weight:700;font-family:var(--body)}
+.msites{list-style:none;margin:0;padding:0}
+.msite{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s3);align-items:flex-start;padding:var(--s3) 0;border-top:.5px solid var(--line)}
+.msite:first-child{border-top:0}
+.mnum{width:24px;height:24px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:13px;display:grid;place-items:center;flex:none;margin-top:2px}
+.mwhat{flex:1 1 10em;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mwhat label{font-weight:600}
+.mwhat small{color:var(--ink2)}
+.munit{flex:0 1 7em;max-width:100%;margin-left:auto;display:flex;align-items:center;gap:var(--s1);color:var(--ink2)}
+.munit input{flex:1 1 0;width:0;min-width:0;text-align:right}
+/* Set-up's Body measurements choice (batch F): at 320 px with the largest type and 200% text, "measurements" is wider
+   than the page, so its title stops growing at the width that still holds the word whole (no smaller than 200% at the
+   usual type), and the tick goes under the words when they need the room. */
+.bodyask{container-type:inline-size}
+.bodyask button{flex-wrap:wrap}
+.bodyask .lbl b{font-size:min(1em,10.8cqi)}
+/* The Body log's measurements (batch F review): each date opens that day's sheet, on one line; the six columns sit closer
+   so the table fits a 320 px card at the usual size; the table's scrolling box shows its focus ring inside the card. */
+.mtab :is(td,th){padding-inline:2px}
+.mdate{border:0;background:transparent;color:var(--accent);font:inherit;font-weight:600;min-height:var(--tap);padding:0;white-space:nowrap;text-align:left}
+.scroll[tabindex]:focus-visible{outline-offset:-2px;border-radius:var(--r-ctl)}

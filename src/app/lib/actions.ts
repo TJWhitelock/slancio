@@ -85,6 +85,7 @@ import type { Area } from './goals.ts';
 import type { Answers, SplitId } from './trainer.ts';
 import {
   allDays,
+  body as bodyLog,
   cfg,
   fingerprint,
   frozenDay,
@@ -1086,17 +1087,19 @@ export function toggleSet(ex: string, i: number, reps: number | null, weight: nu
 }
 
 /* ----- body ----- */
-export const addMeasure = (w: number | null, h: number | null): boolean =>
-  finish(body.addMeasure(date(), w, h), 'Measurements saved', 'meas');
+/** The measurement sheet's Save, for day `d`: the sheet closes once they're saved. A first set for the day is there to
+ *  see, so only read out; changing a day's measurements replaces them, so it offers Undo (batch F review). */
+export function addMeasure(d: string, v: body.MeasIn): boolean {
+  const had = bodyLog().meas.some((x) => x.d === d),
+    back = snapshot(['body']),
+    o = body.addMeasure(d, v);
+  if (!o.ok || !had) return finish(o, 'Measurements saved');
+  closeSheet();
+  toast('Measurements changed', guarded(back, ['body']));
+  return true;
+}
 export function deleteMeasure(d: string): void {
   undoable(['body'], 'Measurements removed', () => body.deleteMeasure(d));
-}
-export function logPhotos(): void {
-  body.logPhotos(date());
-  say('Photos logged');
-}
-export function deletePhoto(d: string): void {
-  undoable(['body'], 'Photo date removed', () => body.deletePhoto(d));
 }
 export const addBlood = (v: body.Bloods): boolean => finish(body.addBlood(date(), v), 'Results saved', 'blood');
 export function deleteBlood(i: number): void {
@@ -1343,10 +1346,11 @@ export async function saveFile(name: string, text: string, type: string): Promis
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 /** The spreadsheet files on Export and delete. */
-export type CsvKind = 'lifts' | 'weigh' | 'study' | 'food';
+export type CsvKind = 'lifts' | 'weigh' | 'meas' | 'study' | 'food';
 const CSV: Record<CsvKind, { name: string; text: () => string }> = {
   lifts: { name: 'lifts', text: csv.liftsCsv },
   weigh: { name: 'weigh-ins', text: csv.weighCsv },
+  meas: { name: 'measurements', text: csv.measuresCsv },
   study: { name: 'study', text: csv.studyCsv },
   food: { name: 'food', text: csv.foodCsv },
 };

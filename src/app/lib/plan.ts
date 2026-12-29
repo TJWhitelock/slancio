@@ -602,14 +602,10 @@ export function weeklyAvg(from: string, to: string): { d: string; v: number; n: 
     });
 }
 
-/** Reminders for Today: measurements, photos, lighter weeks and the plan's own cards. */
+/** The day of the latest measurements, for Today's reminder. */
 export function lastMeasure(): string | null {
   const m = body().meas;
   return m.length ? (m[m.length - 1]?.d ?? null) : null;
-}
-export function lastPhoto(): string | null {
-  const p = body().photos;
-  return p.length ? (p[p.length - 1] ?? null) : null;
 }
 
 /** The block happening now, or the next one today, for the Now card. Null when nothing is left. */

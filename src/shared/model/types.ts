@@ -144,13 +144,14 @@ export interface Track {
   food: FoodTrack;
   /** Weigh-ins, on their own switch (they used to come with the habits). */
   weight: boolean;
-  /** Body measurements (waist, hips) and progress photos: reminders, and the measurements on Progress. */
+  /** Body measurements (waist, hips, chest, upper arm and thigh, every 4 weeks): reminders, the Body log's entries and
+   *  the measurements on Progress. */
   body: boolean;
   /** Calories shown beside protein. Off is protein-only: no calorie numbers or target anywhere. */
   kcal: boolean;
 }
-/** Body weight in kg, stone and pounds or pounds; height in cm or feet and inches; distance in km or miles; waist and
- *  hips in cm or inches. */
+/** Body weight in kg, stone and pounds or pounds; height in cm or feet and inches; distance in km or miles; body
+ *  measurements in cm or inches. */
 export interface Units {
   w: 'kg' | 'st' | 'lb';
   h: 'cm' | 'ft';
@@ -362,11 +363,11 @@ export interface Cfg {
   physio?: PhysioStore;
 }
 
-export interface Meas {
-  d: string;
-  waist: number | null;
-  hips: number | null;
-}
+/** The five body measurements (batch F, 28 Dec), in the order the sheet numbers them. */
+export const MEAS_KEYS = ['waist', 'hips', 'chest', 'arm', 'thigh'] as const;
+export type MeasKey = (typeof MEAS_KEYS)[number];
+/** One day's measurements, each in cm (null: not taken that day). `arm` is the upper arm. */
+export type Meas = { d: string } & Record<MeasKey, number | null>;
 export interface Blood {
   d: string;
   f: number | null;
@@ -377,7 +378,6 @@ export interface Blood {
 }
 export interface Body {
   meas: Meas[];
-  photos: string[];
   bloods: Blood[];
   checks: Record<string, string>;
 }

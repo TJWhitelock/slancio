@@ -1,5 +1,5 @@
 // Settings → Units (owner, 16 Dec, the recommended option): one setting for the whole app. Body weight in kg, stone and
-// pounds or pounds; height in cm or feet and inches; distance in km or miles; waist and hips in cm or inches. Data is
+// pounds or pounds; height in cm or feet and inches; distance in km or miles; body measurements in cm or inches. Data is
 // always kept in kg, cm and km, so switching never changes it. Lifting weights stay in kg (the gym's plates).
 import type { Units } from '../../shared/model/types.ts';
 import { cfg } from './docs.ts';
@@ -60,14 +60,14 @@ export function kgText(v: string, u: Units['w']): string {
   return String(r1(n / KG_LB));
 }
 
-/* ---------- waist and hips ---------- */
+/* ---------- body measurements ---------- */
 export function fmtLen(cm: number, u: Units['m'] = unitsNow().m): string {
   return u === 'in' ? `${r1(cm / IN_CM)} in` : `${r1(cm)} cm`;
 }
 export const lenAxis = (u: Units['m'] = unitsNow().m): { of: (cm: number) => number; unit: string } =>
   u === 'in' ? { of: (cm) => r1(cm / IN_CM), unit: ' in' } : { of: (cm) => cm, unit: ' cm' };
-export const cmFrom = (u: Units['m'], v: number | null): number | null =>
-  v == null || v <= 0 ? null : u === 'in' ? r1(v * IN_CM) : v;
+/** A measurement as typed, in cm: a minus or 0 is kept as it is, for the check to refuse (never dropped). */
+export const lenToCm = (u: Units['m'], v: number): number => (u === 'in' ? r1(v * IN_CM) : v);
 
 /* ---------- distance ---------- */
 export function fmtDist(km: number, u: Units['d'] = unitsNow().d): string {

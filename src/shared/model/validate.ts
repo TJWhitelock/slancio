@@ -53,6 +53,8 @@ import {
   type Kind,
   type MealLog,
   type MealOpt,
+  type Meas,
+  MEAS_KEYS,
   type Month,
   type MonthName,
   type Off,
@@ -675,12 +677,15 @@ export function cleanBody(raw: unknown): Body {
     meas: asList(b.meas, 600)
       .map((y) => {
         const x = asObject(y);
-        return { d: cleanDate(x.d) ?? '', waist: n(x.waist, 500), hips: n(x.hips, 500) };
+        const m = { d: cleanDate(x.d) ?? '' } as Meas;
+        // 0 or a minus is no measurement (the app refuses them); more than 500 cm is held to 500, as numbers are here.
+        for (const k of MEAS_KEYS) {
+          const v = n(x[k], 500);
+          m[k] = v != null && v > 0 ? v : null;
+        }
+        return m;
       })
-      .filter((x) => x.d),
-    photos: asList(b.photos, 600)
-      .map(cleanDate)
-      .filter((x): x is string => !!x),
+      .filter((x) => x.d && MEAS_KEYS.some((k) => x[k] != null)),
     bloods: asList(b.bloods, 300)
       .map((y) => {
         const x = asObject(y);

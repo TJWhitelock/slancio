@@ -40,7 +40,11 @@ const rows = (table: 'docs', user = ALEX) =>
     data: string;
   }[];
 const MONTH = { '2026-11-20': { brisk: 30 }, '2026-11-21': { w: 70.2 } };
-const BODY = { meas: [{ d: '2026-11-20', waist: 80, hips: 95 }], photos: [], bloods: [], checks: {} };
+const BODY = {
+  meas: [{ d: '2026-11-20', waist: 80, hips: 95, chest: null, arm: null, thigh: null }],
+  bloods: [],
+  checks: {},
+};
 /** Alex's account with a month and a body log, saved as this version of the app saves them. */
 async function seed(): Promise<void> {
   expect((await save(alex, 'm-2026-11', MONTH)).status).toBe(200);

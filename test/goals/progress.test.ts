@@ -7,6 +7,7 @@ import { placeLabels } from '../../src/app/components/chartLabels.ts';
 import { cleanBody } from '../../src/shared/model/validate.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { Cfg, Day, Meas } from '../../src/shared/model/types.ts';
+import { measOf } from '../fixtures.ts';
 
 function setup(days: Record<string, Day> = {}, meas: Meas[] = [], tweak: (c: Cfg) => void = () => {}) {
   const c = defaultCfg();
@@ -56,11 +57,11 @@ describe('weight trend with weigh-ins once a week (16 Dec)', () => {
   });
 });
 
-describe('waist and hips since week 1', () => {
+describe('body measurements since week 1', () => {
   const meas: Meas[] = [
-    { d: '2026-11-02', waist: 80, hips: 100 },
-    { d: '2026-11-16', waist: 79.4, hips: 100.2 },
-    { d: '2026-12-01', waist: 78.8, hips: 100.5 },
+    measOf('2026-11-02', { waist: 80, hips: 100 }),
+    measOf('2026-11-16', { waist: 79.4, hips: 100.2 }),
+    measOf('2026-12-01', { waist: 78.8, hips: 100.5 }),
   ];
   it('gives each measurement as the change from the first one ever, in the range', () => {
     setup({}, meas);
@@ -68,13 +69,27 @@ describe('waist and hips since week 1', () => {
     expect(s.waist.map((p) => p.y)).toEqual([-0.6, -1.2]);
     expect(s.hips.map((p) => p.y)).toEqual([0.2, 0.5]);
   });
-  it('gives the waist to hip ratio now and at the start', () => {
-    setup({}, meas);
-    expect(sinceFirst('2026-11-10', '2026-12-07').ratio).toEqual({ now: 0.78, was: 0.8 });
+  it('gives chest, upper arm and thigh the same way, each from its own first (batch F)', () => {
+    setup({}, [
+      measOf('2026-11-02', { chest: 94 }),
+      measOf('2026-11-16', { chest: 93.5, arm: 29, thigh: 57 }),
+      measOf('2026-12-01', { chest: 93, arm: 29.5, thigh: 56.5 }),
+    ]);
+    const s = sinceFirst('2026-11-10', '2026-12-07');
+    expect(s.chest.map((p) => p.y)).toEqual([-0.5, -1]);
+    expect(s.arm.map((p) => p.y)).toEqual([0, 0.5]);
+    expect(s.thigh.map((p) => p.y)).toEqual([0, -0.5]);
+    expect(s.waist).toEqual([]);
   });
-  it('has no ratio without both measurements on one day', () => {
-    setup({}, [{ d: '2026-11-02', waist: 80, hips: null }]);
-    expect(sinceFirst('2026-11-01', '2026-12-07').ratio).toBeNull();
+  it('works out no ratio of any kind (batch F: no ratios or verdicts on body shape)', () => {
+    setup({}, meas);
+    expect(Object.keys(sinceFirst('2026-11-10', '2026-12-07')).sort()).toEqual([
+      'arm',
+      'chest',
+      'hips',
+      'thigh',
+      'waist',
+    ]);
   });
 });
 
@@ -100,10 +115,17 @@ describe('lift trends', () => {
 describe('the one-line summary', () => {
   it('says what moved, in plain words', () => {
     setup({ '2026-11-10': { w: 68.4 }, '2026-12-01': { w: 67.5 } }, [
-      { d: '2026-11-10', waist: 80, hips: 100 },
-      { d: '2026-12-01', waist: 78.8, hips: 100.5 },
+      measOf('2026-11-10', { waist: 80, hips: 100 }),
+      measOf('2026-12-01', { waist: 78.8, hips: 100.5 }),
     ]);
     expect(summary('2026-11-09', '2026-12-07')).toBe('Waist down 1.2 cm, hips up 0.5 cm and weight down 0.9 kg.');
+  });
+  it('names chest, upper arm and thigh too (batch F)', () => {
+    setup({}, [
+      measOf('2026-11-10', { chest: 94, arm: 29, thigh: 57 }),
+      measOf('2026-12-01', { chest: 93, arm: 29.5, thigh: 57 }),
+    ]);
+    expect(summary('2026-11-09', '2026-12-07')).toBe('Chest down 1 cm and upper arm up 0.5 cm.');
   });
   it('says so when there is nothing to compare yet', () => {
     setup();
@@ -139,14 +161,11 @@ describe('more cases', () => {
     expect(liftTrends('2026-11-01', '2026-12-07')).toEqual([]);
   });
   it('writes one or two parts, and skips anything that did not change', () => {
-    setup({}, [
-      { d: '2026-11-10', waist: 80, hips: 100 },
-      { d: '2026-12-01', waist: 78.8, hips: 100 },
-    ]);
+    setup({}, [measOf('2026-11-10', { waist: 80, hips: 100 }), measOf('2026-12-01', { waist: 78.8, hips: 100 })]);
     expect(summary('2026-11-09', '2026-12-07')).toBe('Waist down 1.2 cm.');
     setup({ '2026-11-10': { w: 68.4 }, '2026-12-01': { w: 67.5 } }, [
-      { d: '2026-11-10', waist: 80, hips: 100 },
-      { d: '2026-12-01', waist: 80, hips: 100.5 },
+      measOf('2026-11-10', { waist: 80, hips: 100 }),
+      measOf('2026-12-01', { waist: 80, hips: 100.5 }),
     ]);
     expect(summary('2026-11-09', '2026-12-07')).toBe('Hips up 0.5 cm and weight down 0.9 kg.');
   });

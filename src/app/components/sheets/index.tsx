@@ -27,6 +27,7 @@ import {
   WorkoutMenuSheet,
 } from './gym.tsx';
 import { AboutSheet } from './about.tsx';
+import { MeasureSheet } from './measure.tsx';
 import { DemoSheet } from './demo.tsx';
 import { PoseSheet, RoutineSheet, RoutinesSheet } from './routines.tsx';
 import { StretchesSheet, StretchSheet } from './stretch.tsx';
@@ -152,6 +153,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <AteSheet slot={sh.slot} />;
     case 'weigh':
       return <WeighSheet d={sh.d} />;
+    case 'meas':
+      return <MeasureSheet d={sh.d} />;
     case 'habit':
       return <HabitSheet k={sh.id} {...(sh.fill ? { fill: sh.fill } : {})} />;
     case 'physio':

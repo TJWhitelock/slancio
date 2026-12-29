@@ -9,6 +9,8 @@ import { signed } from './home.ts';
 import { trackingOn } from './dated.ts';
 import { exerciseNames, liftSessions, type Pt } from './stats.ts';
 import { setText } from './train.ts';
+import { MEAS_WORD } from './measures.ts';
+import { MEAS_KEYS, type MeasKey } from '../../shared/model/types.ts';
 
 const r1 = (v: number): number => Math.round(v * 10) / 10;
 
@@ -64,35 +66,24 @@ export function rolling7(from: string, to: string): Pt[] {
   return out;
 }
 
-/** Waist and hips in the range as the change from the very first measurement, and the waist-to-hip ratio now and at
- *  the start (from the first and latest days with both). */
-export function sinceFirst(
-  from: string,
-  to: string,
-): { waist: Pt[]; hips: Pt[]; ratio: { now: number; was: number } | null } {
+/** Each measurement in the range as the change from its very first one (no ratios: batch F, 28 Dec). */
+export function sinceFirst(from: string, to: string): Record<MeasKey, Pt[]> {
   const ms = body()
     .meas.filter((m) => m.d <= to)
     .sort((a, b) => a.d.localeCompare(b.d));
-  const line = (k: 'waist' | 'hips'): Pt[] => {
+  const line = (k: MeasKey): Pt[] => {
     const has = ms.filter((m) => m[k] != null),
       base = has[0]?.[k];
     if (base == null) return [];
     return has.filter((m) => m.d >= from).map((m) => ({ x: diffD(m.d, from), y: r1((m[k] ?? 0) - base) }));
   };
-  const both = ms.filter((m) => m.waist && m.hips),
-    q = (m: (typeof both)[number] | undefined): number => Math.round(((m?.waist ?? 0) / (m?.hips ?? 1)) * 100) / 100;
-  return {
-    waist: line('waist'),
-    hips: line('hips'),
-    ratio: both.length ? { now: q(both[both.length - 1]), was: q(both[0]) } : null,
-  };
+  return Object.fromEntries(MEAS_KEYS.map((k) => [k, line(k)])) as Record<MeasKey, Pt[]>;
 }
 
-/** Whether anything has been logged yet: a tick, a meal, a set, a habit, a weigh-in, totals, study, a measurement or
- *  a photo. Choices alone (a skipped block, a picked meal) don't count. */
+/** Whether anything has been logged yet: a tick, a meal, a set, a habit, a weigh-in, totals, study or a measurement.
+ *  Choices alone (a skipped block, a picked meal) don't count. */
 export function hasAnyData(): boolean {
-  const b = body();
-  if (b.meas.length || b.photos.length) return true;
+  if (body().meas.length) return true;
   return allDays().some((d) => {
     const r = readDay(d);
     return !!(
@@ -167,12 +158,9 @@ export function summary(from: string, to: string, r7?: Pt[]): string | null {
   // Only what the person tracks: measurements with body on, weight with weigh-ins on.
   const tr = trackingOn(to);
   if (tr.body)
-    for (const [k, l] of [
-      ['waist', 'waist'],
-      ['hips', 'hips'],
-    ] as const) {
+    for (const k of MEAS_KEYS) {
       const has = ms.filter((m) => m[k] != null);
-      if (has.length > 1) say(l, has[0]?.[k] ?? undefined, has[has.length - 1]?.[k] ?? undefined, lenAxis());
+      if (has.length > 1) say(MEAS_WORD[k], has[0]?.[k] ?? undefined, has[has.length - 1]?.[k] ?? undefined, lenAxis());
     }
   if (tr.weight) {
     const w = r7 ?? rolling7(from, to);

@@ -19,7 +19,7 @@ import { CalcResult } from '../../components/CalcParts.tsx';
 import { Minus, Plus } from '../../components/icons.tsx';
 import { AimPage, LEVELS } from './ExerciseParts.tsx';
 import { BodyUnits, FoodLog } from './DietStep.tsx';
-import { dietLabel, DIET_ORDER, Grp, Seg } from './parts.tsx';
+import { BodyChoice, dietLabel, DIET_ORDER, Grp, Seg } from './parts.tsx';
 
 type SetEx = (d: F.ExDraft) => void;
 type SetDiet = (d: F.DietDraft) => void;
@@ -155,6 +155,10 @@ export function QuickFood({ d, set }: { d: F.DietDraft; set: SetDiet }): ReactNo
     <>
       <QuickFoodWhat d={d} set={set} />
       <FoodLog value={d.food} onPick={(v) => set({ ...d, food: v })} />
+      {/* Tick meals asks no goal, so Nutrition ends here: body measurements are asked here then (batch F). */}
+      {d.food === 'meals' ? (
+        <BodyChoice on={d.body === true} onFlip={() => set({ ...d, body: d.body !== true })} />
+      ) : null}
     </>
   );
 }
@@ -248,7 +252,15 @@ export function QuickTargets({ d, set }: { d: F.DietDraft; set: SetDiet }): Reac
     held = noLossNow(),
     q = F.quickDiet(d),
     r = F.calcResult(q);
-  if (F.calcOutOfAge(d)) return <OwnTargets d={d} set={set} />;
+  // Nutrition's last page: body measurements are asked at its end (batch F, 28 Dec), never ticked to start.
+  const bodyAsk = <BodyChoice on={d.body === true} onFlip={() => set({ ...d, body: d.body !== true })} />;
+  if (F.calcOutOfAge(d))
+    return (
+      <>
+        <OwnTargets d={d} set={set} />
+        {bodyAsk}
+      </>
+    );
   return (
     <>
       <Grp>
@@ -291,6 +303,7 @@ export function QuickTargets({ d, set }: { d: F.DietDraft; set: SetDiet }): Reac
       {r && q.aim ? (
         <CalcResult r={r} b={{ aim: q.aim, lifts: F.liftsNow(), age: q.age ?? 0, weight: q.weight ?? 0 }} kcal />
       ) : null}
+      {bodyAsk}
     </>
   );
 }

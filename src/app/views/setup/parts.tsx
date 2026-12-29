@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import { DIET_NAME } from '../../../shared/model/diet.ts';
 import type { Diet } from '../../../shared/model/prefs.ts';
 import type { SetupArea } from '../../../shared/model/types.ts';
 import { RadioGrid } from '../../components/ui.tsx';
+import { BODY_LINE } from '../settings/track.tsx';
 
 export const NAME: Record<SetupArea, string> = {
   exercise: 'Exercise',
@@ -36,6 +37,34 @@ export function Grp({
         </h2>
       ) : null}
       <div className="group fgroup">{children}</div>
+    </div>
+  );
+}
+
+/** Body measurements in set-up (batch F, 28 Dec; mockup "body-mocks"): one choice, never ticked to start, beside the
+ *  weigh-in question (or on Nutrition's last page when the calculator isn't asked), with its one line. */
+export function BodyChoice({ on, onFlip }: { on: boolean; onFlip: () => void }): ReactNode {
+  const id = useId();
+  return (
+    // No overline: the choice's own title says it (an overline's capitals split "measurements" at 200% text).
+    <div className="fsec" data-q="body-meas">
+      <div className="areapick bodyask">
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={on}
+          aria-labelledby={`${id}t`}
+          aria-describedby={`${id}d`}
+          className={`s-plan${on ? ' on' : ''}`}
+          onClick={onFlip}
+        >
+          <span className="lbl">
+            <b id={`${id}t`}>Body measurements</b>
+            <small id={`${id}d`}>{BODY_LINE}</small>
+          </span>
+          <span className="box" aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 }

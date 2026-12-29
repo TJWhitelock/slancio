@@ -383,6 +383,8 @@ export function setUpDiet(a: SetupAnswers, t = todayNow()): Outcome {
     plan.setFood(pickOf(a.track.food, by === 'meal') ?? 'meals');
   }
   if (a.track.kcal !== cfg().settings.track.kcal) plan.setTrack({ kcal: a.track.kcal });
+  // Body measurements (batch F, 28 Dec): asked beside the weigh-ins.
+  if (a.track.body !== cfg().settings.track.body) plan.setTrack({ body: a.track.body });
   for (const k of ['kcal', 'protein', 'carbs', 'fat', 'fibre'] as const) num(k, a[k], { lowOk: a.kcalOk === a.kcal });
   // The calculator's answers (17 Dec): kept, or cleared, when the targets came from it.
   if (a.calcKept !== undefined) plan.setCalc(a.calcKept);

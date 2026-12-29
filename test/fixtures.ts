@@ -1,9 +1,19 @@
 // A made-up plan and days for the app-logic tests. No real person's data.
 import { _setDocsForTest } from '../src/app/lib/docs.ts';
 import { defaultCfg } from '../src/shared/model/defaults.ts';
-import type { Body, Cfg, Day, Docs } from '../src/shared/model/types.ts';
+import type { Body, Cfg, Day, Docs, Meas, MeasKey } from '../src/shared/model/types.ts';
 
 export const MON = '2026-11-16'; // a Monday, and the plan's start
+/** One day's measurements: the ones given, the rest not taken. */
+export const measOf = (d: string, m: Partial<Record<MeasKey, number | null>> = {}): Meas => ({
+  d,
+  waist: null,
+  hips: null,
+  chest: null,
+  arm: null,
+  thigh: null,
+  ...m,
+});
 /** The starter plan starting on MON, with a test schedule on Mondays, plus any days and body log given. */
 export function useDocs(days: Record<string, Day> = {}, tweak: (c: Cfg) => void = () => {}, body?: Body): void {
   const c = defaultCfg();

@@ -151,15 +151,30 @@ describe('gym', () => {
 });
 
 describe('body log', () => {
+  const m = (o: Partial<body.MeasIn>): body.MeasIn => ({
+    waist: null,
+    hips: null,
+    chest: null,
+    arm: null,
+    thigh: null,
+    ...o,
+  });
   it('keeps one set of measurements per day, in date order', () => {
-    body.addMeasure(TUE, 70, 95);
-    body.addMeasure(MON, 71, null);
-    body.addMeasure(TUE, 69, 94);
+    body.addMeasure(TUE, m({ waist: 70, hips: 95 }));
+    body.addMeasure(MON, m({ waist: 71 }));
+    body.addMeasure(TUE, m({ waist: 69, hips: 94, chest: 92, arm: 28.5, thigh: 55 }));
     expect(bodyLog().meas).toEqual([
-      { d: MON, waist: 71, hips: null },
-      { d: TUE, waist: 69, hips: 94 },
+      { d: MON, waist: 71, hips: null, chest: null, arm: null, thigh: null },
+      { d: TUE, waist: 69, hips: 94, chest: 92, arm: 28.5, thigh: 55 },
     ]);
-    expect(body.addMeasure(MON, null, null).ok).toBe(false);
+  });
+  it('needs at least one measurement, any of the five (batch F), and refuses one past 500 cm', () => {
+    const r = body.addMeasure(MON, m({}));
+    expect(r.ok).toBe(false);
+    expect(r.ok ? '' : r.problem).toBe('Enter at least one measurement');
+    expect(body.addMeasure(MON, m({ thigh: 56 })).ok).toBe(true);
+    expect(body.addMeasure(TUE, m({ chest: 501 })).ok).toBe(false);
+    expect(bodyLog().meas.map((x) => x.d)).toEqual([MON]);
   });
   it('needs at least one blood result', () => {
     expect(body.addBlood(MON, { f: null, h: null, b: null, v: null, n: ' ' }).ok).toBe(false);

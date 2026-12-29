@@ -179,7 +179,8 @@ describe('8: Nutrition, and the calculator as pages', () => {
       "'Calories and protein from your weight aim, with recipes'",
     );
     expect(src('app/views/onboarding/fields.tsx')).toContain('Protein is set by your weight aim and whether you lift');
-    expect(src('app/views/settings/privacy.tsx')).toContain('and your weight aim and pace');
+    // Its text wraps where the formatter puts it, so line breaks read as spaces.
+    expect(src('app/views/settings/privacy.tsx').replace(/\s+/g, ' ')).toContain('and your weight aim and pace');
   });
   it('the older calculator: Your weight is a group of its own, apart from the Weight (kg) box', () => {
     F.flowView();
