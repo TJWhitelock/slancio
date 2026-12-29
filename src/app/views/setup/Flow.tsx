@@ -130,10 +130,13 @@ function summary(area: SetupArea): string {
     const kcal = kcalInUse(s.kcal, s.sex);
     return `${dietLabel(s.diet ?? 'any')} · ${kcal || s.protein ? `${kcal ? `${kcal.toLocaleString('en-GB')} kcal · ` : ''}${s.protein} g protein` : 'No targets'}`;
   }
-  if (area === 'study')
+  if (area === 'study') {
+    // A paused plan says so, as Study and Settings do (review 4).
+    const paused = s.pausedPlans ?? [];
     return studyPlans()
-      .map((p) => `${p.name} · ${planWords(p)}`)
+      .map((p) => `${p.name} · ${paused.includes(p.id) ? 'Paused' : planWords(p)}`)
       .join('; ');
+  }
   // The gym's days and time are Exercise's now (onboarding redesign, 20 Dec; mockup 18).
   return 'Wake-up, bedtime and work';
 }

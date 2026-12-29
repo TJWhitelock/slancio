@@ -416,4 +416,40 @@ describe('Your first week’s Study line (Tom’s review, 28 Dec)', () => {
     expect(V.planWords(plan({ target: 'weekly', week: 300 }))).toBe('5 h a week');
     expect(V.planWords(plan({}))).toBe('No study days yet');
   });
+  it('set-up’s subject rows say the same, never "1 h a day · Weekends" (review 4)', async () => {
+    useDocs();
+    await load('views/setup/StudyStep.tsx', 'StudyStep');
+    const sub = (o: Record<string, unknown>) => ({
+      name: 'Practice Exam',
+      target: 'daily',
+      mins: 60,
+      preset: null,
+      days: [],
+      exam: '',
+      ...o,
+    });
+    const t = text(
+      html('StudyStep', {
+        d: {
+          gone: [],
+          subjects: [
+            sub({ preset: 'weekends', days: [6, 0] }),
+            sub({ name: 'Part A', mins: 30, preset: 'weekdays', days: [1, 2, 3, 4, 5] }),
+            sub({ name: 'Part B', preset: 'every', days: [1, 2, 3, 4, 5, 6, 0] }),
+            sub({ name: 'Part C', preset: 'custom', days: [4, 1] }),
+            sub({ name: 'Part D', target: 'weekly', mins: 300 }),
+            sub({ name: 'Part E', target: null, mins: 0 }),
+          ],
+        },
+        set: () => {},
+      }),
+    );
+    expect(t).toContain('Practice Exam 1 h on Sat, Sun ');
+    expect(t).toContain('Part A 30 min on Mon to Fri ');
+    expect(t).toContain('Part B 1 h every day ');
+    expect(t).toContain('Part C 1 h on Mon, Thu ');
+    expect(t).toContain('Part D 5 h a week ');
+    expect(t).toContain('Part E Not finished ');
+    expect(t).not.toMatch(/a day|Weekends|Weekdays ·|· Every day/);
+  });
 });

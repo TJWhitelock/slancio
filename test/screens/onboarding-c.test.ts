@@ -317,6 +317,15 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
     expect(h).toContain('<button type="button" class="btn">Start</button>');
     expect(t).not.toContain('Wake-up, bedtime and work');
   });
+  it('Your first week: a paused plan says Paused, as Study and Settings do (review 4)', async () => {
+    await plan();
+    const { setPaused } = await import('../../src/app/lib/changes/study.ts');
+    const { studyPlans } = await import('../../src/app/lib/studyplans.ts');
+    const sp = studyPlans().find((p) => p.name === 'Spanish');
+    expect(setPaused(sp?.id ?? '', true).ok).toBe(true);
+    const t = text(renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view: 'last' })));
+    expect(t).toMatch(/ Study Spanish · Paused Change /);
+  });
   it('Your Monday is the next Monday, or today on a Monday', () => {
     expect(LL.lookMonday('2026-12-20')).toBe('2026-12-21');
     expect(LL.lookMonday('2026-12-21')).toBe('2026-12-21');

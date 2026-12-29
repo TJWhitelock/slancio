@@ -327,7 +327,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await pickDate(page, 'Exam date (optional)', await isoIn(page, 70));
   await sub.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(sub).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Course A/ })).toContainText('45 min a day');
+  await expect(page.getByRole('button', { name: /^Course A/ })).toContainText('45 min on Mon, Tue, Wed');
   // A second subject, by the week.
   await page.getByRole('button', { name: '+ Add another subject' }).click();
   await sub.getByLabel('What are you studying?').fill('Spanish');
