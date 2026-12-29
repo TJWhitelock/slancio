@@ -76,3 +76,13 @@ describe('wrapped chip rows: no tap area reaches into the next row', () => {
     );
   });
 });
+
+describe('the goal sheet’s two-choice bars go one per row at large text (L1 review S4)', () => {
+  it('Race day, How long you’ve been running and Easing off sit in a segbox, as Hold each rep does', () => {
+    const goal = read('components/sheets/goal.tsx');
+    for (const q of ["{run ? 'Race day' : 'Event day'}", 'How long you’ve been running', 'Easing off before the day'])
+      expect(goal, q).toMatch(
+        new RegExp(`<div className="f segbox">\\s*<span aria-hidden="true">${q.replace(/[{}?:'()]/g, '\\$&')}`),
+      );
+  });
+});
