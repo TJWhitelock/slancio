@@ -50,8 +50,8 @@ interface Ctx {
   side: Record<string, Side>;
   /** The groups already settled where both phones changed the same thing and this phone's was kept, by label. */
   clashed: Set<string>;
-  /** A study plan changed on both phones (this phone's kept). */
-  studyClash?: boolean;
+  /** The study plans changed on both phones (this phone's kept), by id. */
+  studyClash: Set<string>;
   told: Told;
 }
 /** The groups other groups follow, by label. */
@@ -85,14 +85,15 @@ export function byId<T>(
   t: readonly T[],
   key: (x: T) => string,
   cap = Infinity,
-): { list: T[]; clash: boolean; revived: string[]; dropped: string[] } {
+): { list: T[]; clash: boolean; clashed: string[]; revived: string[]; dropped: string[] } {
   const mapOf = (l: readonly T[]) => new Map(l.map((x) => [key(x), x])),
     B = mapOf(b),
     M = mapOf(m),
     T = mapOf(t),
     out = new Map<string, T>(),
     revived: string[] = [],
-    dropped: string[] = [];
+    dropped: string[] = [],
+    clashed: string[] = [];
   let clash = false;
   for (const id of new Set([...M.keys(), ...T.keys()])) {
     const vb = B.get(id),
@@ -104,6 +105,7 @@ export function byId<T>(
       else {
         out.set(id, vm);
         clash = true;
+        clashed.push(id);
       }
     } else if (vm !== undefined) {
       // Not on the other device: added here, or removed there (kept only if changed here since).
@@ -137,7 +139,7 @@ export function byId<T>(
     for (const x of list) if (!keep.has(key(x))) dropped.push(key(x));
     list = list.filter((x) => keep.has(key(x)));
   }
-  return { list, clash, revived: revived.filter((id) => !dropped.includes(id)), dropped };
+  return { list, clash, clashed, revived: revived.filter((id) => !dropped.includes(id)), dropped };
 }
 /** A list used as a set, combined against the base: anything added on either side is kept, anything removed on one side
  *  is removed (byId with each item its own id). */
@@ -184,7 +186,7 @@ function study(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash?: boolean } | un
       .map(String)
       .filter((id) => ids.has(id));
   let clash = plans.clash;
-  x.studyClash = plans.clash;
+  x.studyClash = new Set(plans.clashed);
   x.told.revived.plans = plans.revived.length;
   x.told.dropped.plans = plans.dropped.length;
   const v: Val = { [P]: plans.list, 'settings.pausedPlans': paused.length ? paused : undefined };
@@ -208,7 +210,7 @@ function study(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash?: boolean } | un
 
 /** The week, weekday by weekday, its blocks by id. Blocks that follow another part of the plan come from the phone
  *  whose part was used: gym blocks from the training plan's, so the week's gym days always match the workouts; and,
- *  when a study plan was changed on both, the study blocks set-up placed, from this phone's (its plan is kept). When
+ *  for a study plan changed on both, the study blocks set-up placed for it, from this phone's (its plan is kept). When
  *  this phone's part was kept over a change on the other phone, its blocks are used even on days only the other phone
  *  changed. */
 function week(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash: boolean } {
@@ -225,7 +227,11 @@ function week(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash: boolean } {
       from: gymFrom === 'mine' || gymFrom === 'theirs' ? gymFrom : null,
       kept: trained,
     },
-    { is: (y) => y.kind === 'study' && y.by === 'setup', from: x.studyClash ? 'mine' : null, kept: !!x.studyClash },
+    {
+      is: (y) => y.kind === 'study' && y.by === 'setup' && x.studyClash.has(y.p ?? ''),
+      from: x.studyClash.size ? 'mine' : null,
+      kept: x.studyClash.size > 0,
+    },
   ];
   const byTime = (l: Block[]) => l.sort((p, q) => (p.s < q.s ? -1 : p.s > q.s ? 1 : 0)),
     kept = (y: Block) => follow.some((f) => f.kept && f.is(y)),
@@ -527,6 +533,7 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
       today,
       side: {},
       clashed: new Set(),
+      studyClash: new Set(),
       told: { revived: { habits: 0, plans: 0 }, dropped: { habits: 0, plans: 0 } },
     },
     clashes: Clash[] = [];
