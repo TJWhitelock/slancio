@@ -433,7 +433,7 @@ async function sendAll(keepalive: boolean): Promise<void> {
           clearPending(n);
           said.push(
             r.status === 413
-              ? 'That change was too large to save to your account'
+              ? 'That change was too large to save to your account.'
               : "Your account is full, so this change wasn't saved.",
           );
         } else throw new Error(`save refused (status ${r.status})`);

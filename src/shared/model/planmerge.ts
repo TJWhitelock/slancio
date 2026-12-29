@@ -58,6 +58,8 @@ interface Ctx {
 }
 /** The groups other groups follow, by label. */
 const TRAINING = 'programme';
+/** The clashes named first, in this order (the rest in the groups' order). */
+const FIRST = ['programme', 'targets', 'Recipes switches', 'diet', 'study plans and exams', 'habits'];
 const CARDIO = 'cardio plan';
 interface Group {
   label: string;
@@ -68,6 +70,8 @@ interface Group {
   both?: (b: Val, m: Val, t: Val, x: Ctx) => { v: Val; clash?: boolean } | undefined;
   /** `both` decides whenever either phone changed it: it follows a group settled before it. */
   always?: true;
+  /** The words for a clash, when they depend on which of its fields the phones changed differently. */
+  name?: (m: Val, t: Val) => string;
 }
 
 const same = (a: unknown, b: unknown): boolean => stable(a) === stable(b);
@@ -358,6 +362,12 @@ const GROUPS: readonly Group[] = [
       // A Recipes switch can set the protein target (setFoodSwitch), so they go together.
       'settings.foodPrefs',
     ],
+    // Named for what differs: the targets, the Recipes switches (Settings › Nutrition › Recipes), or both.
+    name: (m, t) => {
+      const sw = !same(m['settings.foodPrefs'], t['settings.foodPrefs']),
+        tg = Object.keys(m).some((p) => p !== 'settings.foodPrefs' && !same(m[p], t[p]));
+      return sw && tg ? 'targets and Recipes switches' : sw ? 'Recipes switches' : 'targets';
+    },
   },
   {
     label: 'allergies and foods left out',
@@ -491,7 +501,7 @@ const ALONE: Record<string, [string, boolean]> = {
   'settings.units': ['units', true],
   'settings.goal': ['goal', false],
   'settings.eats': ['eating times', true],
-  'settings.brisk': ['brisk walking target', false],
+  'settings.brisk': ['activity minutes target', false],
   'settings.pilates': ['classes target', false],
   'settings.className': ['class name', false],
   'settings.taper': ['Ease training before the exam choice', false],
@@ -580,8 +590,8 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
       if (r) {
         v = r.v;
         side = same(v, vt) && !same(vt, vb) ? 'theirs' : same(v, vm) ? 'mine' : 'both';
-        if (r.clash && !clashes.some((c) => c.label === g.label)) {
-          clashes.push({ label: g.label, plural: g.plural });
+        if (r.clash && !x.clashed.has(g.label)) {
+          clashes.push({ label: g.name?.(vm, vt) ?? g.label, plural: g.plural });
           x.clashed.add(g.label);
         }
       }
@@ -594,8 +604,8 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
       const r = g.both?.(vb, vm, vt, x);
       v = r?.v ?? vm;
       side = r ? 'both' : 'mine';
-      if ((!r || r.clash) && !clashes.some((c) => c.label === g.label)) {
-        clashes.push({ label: g.label, plural: g.plural });
+      if ((!r || r.clash) && !x.clashed.has(g.label)) {
+        clashes.push({ label: g.name?.(vm, vt) ?? g.label, plural: g.plural });
         x.clashed.add(g.label);
       }
     }
@@ -605,6 +615,12 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
   const merged = cleanCfg(out);
   // Exercise names kept only for exercises no longer in a workout (as Pick a programme keeps them).
   for (const w of Object.values(merged.workouts)) for (const e of w.items) delete merged.retired[e.id];
+  // The most important first, so a long list never hides them in "other settings".
+  const rank = (c: Clash): number => {
+    const i = FIRST.findIndex((f) => c.label.startsWith(f));
+    return i < 0 ? FIRST.length : i;
+  };
+  clashes.sort((p, q) => rank(p) - rank(q));
   return { cfg: withHistory(t, merged, today), clashes, ...x.told };
 }
 

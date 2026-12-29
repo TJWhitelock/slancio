@@ -219,3 +219,50 @@ describe('a habit that didn’t fit (should-fix 6)', () => {
     );
   });
 });
+
+describe('the names and their order (nits)', () => {
+  it('only the Recipes switches changed on both: named as such, not as targets', () => {
+    const base = person(),
+      r = mergePlan3(
+        base,
+        edit(base, (c) => void (c.settings.foodPrefs = { lessSalt: true })),
+        edit(base, (c) => void (c.settings.foodPrefs = { lowerSatFat: true })),
+        TODAY,
+      );
+    expect(r.clashes.map((c) => c.label)).toEqual(['Recipes switches']);
+  });
+  it('targets and the Recipes switches both changed on both: both named', () => {
+    const base = person(),
+      both = (kcal: number, p: 'lessSalt' | 'lowerSatFat') => (c: Cfg) => {
+        c.settings.kcal = kcal;
+        c.settings.foodPrefs = { [p]: true };
+      },
+      r = mergePlan3(base, edit(base, both(1800, 'lessSalt')), edit(base, both(2400, 'lowerSatFat')), TODAY);
+    expect(r.clashes.map((c) => c.label)).toEqual(['targets and Recipes switches']);
+  });
+  it('the activity minutes target is named as the screens name it', () => {
+    const base = person(),
+      r = mergePlan3(
+        base,
+        edit(base, (c) => void (c.settings.brisk = 120)),
+        edit(base, (c) => void (c.settings.brisk = 200)),
+        TODAY,
+      );
+    expect(r.clashes.map((c) => c.label)).toEqual(['activity minutes target']);
+  });
+  it('with more than three, the programme comes first and is never hidden in "other settings"', () => {
+    const base = person(),
+      change = (n: number) => (c: Cfg) => {
+        c.settings.name = `Name ${n}`;
+        c.settings.diet = n === 1 ? 'vegan' : 'pescatarian';
+        c.settings.kcal = 1800 + n;
+        c.habits = [{ k: 'h-a', label: `Habit ${n}` }];
+        const w = c.workouts[c.order[0] as string];
+        if (w?.items[0]) w.items[0].sets += n;
+      },
+      base2 = edit(base, (c) => void (c.habits = [{ k: 'h-a', label: 'Habit' }])),
+      r = mergePlan3(base2, edit(base2, change(1)), edit(base2, change(2)), TODAY);
+    expect(r.clashes.map((c) => c.label).slice(0, 4)).toEqual(['programme', 'targets', 'diet', 'habits']);
+    expect(mergeWords(r.clashes, r)).toMatch(/Your programme, targets and other settings were changed on both/);
+  });
+});

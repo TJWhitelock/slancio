@@ -439,7 +439,7 @@ describe('another device that keeps saving first, and a plan too large to save',
     expect(n).toBe(1);
     expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(2);
     expect(journal.isPending('cfg')).toBe(false);
-    expect(ui.toastMsg).toBe('That change was too large to save to your account');
+    expect(ui.toastMsg).toBe('That change was too large to save to your account.');
   });
   it('nothing to compact: given up at once', async () => {
     const calls = fakeServer([
@@ -452,7 +452,7 @@ describe('another device that keeps saving first, and a plan too large to save',
     docs.save('cfg');
     await sync.pushAll();
     expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
-    expect(ui.toastMsg).toBe('That change was too large to save to your account');
+    expect(ui.toastMsg).toBe('That change was too large to save to your account.');
   });
 });
 
