@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { withHistory } from '../../src/app/lib/history.ts';
-import { buildCard, cardRows, summaryLine, weekDates } from '../../src/app/lib/sharecard.ts';
+import { buildCard, cardRows, weekDates } from '../../src/app/lib/sharecard.ts';
 import { _setSocialForTest, type SocialState } from '../../src/app/lib/social.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -317,29 +317,6 @@ const CARD: Card = {
   names: { hit: ['Practice Exam'], done: [{ plan: 'Practice Exam', exam: 'Part A', d: addD(WEEK, 1) }] },
 };
 
-describe('the summary line on Friends', () => {
-  it('a card from last week (still held after Monday midnight) is not “this week” (review leftovers, 13 Dec)', () => {
-    const last = { ...CARD, week: addD(WEEK, -7) };
-    expect(summaryLine(last)).toBe('Not sharing yet');
-    expect(summaryLine(CARD)).toContain('this week');
-  });
-  it('says what the card has, in a line; or "Not sharing yet"', () => {
-    expect(summaryLine({ week: WEEK, workouts: CARD.workouts, target: true })).toBe(
-      '3 workouts this week · study target hit',
-    );
-    expect(summaryLine({ week: WEEK, workouts: { n: 1, last: { name: 'Lower A', d: WEEK } } })).toBe(
-      '1 workout this week',
-    );
-    expect(summaryLine(CARD)).toBe('3 workouts this week · study target hit');
-    expect(summaryLine({ week: WEEK, tops: CARD.tops })).toBe('Top sets for 1 lift');
-    expect(summaryLine({ week: WEEK, names: { done: [{ plan: 'Practice Exam', end: true, d: WEEK }] } })).toBe(
-      'Finished Practice Exam',
-    );
-    expect(summaryLine({ week: WEEK })).toBe('Not sharing yet');
-    expect(summaryLine(null)).toBe('Not sharing yet');
-  });
-});
-
 describe('the rows of a card', () => {
   it('workouts with the last one, the study target with its plan, exams and each lift', () => {
     expect(cardRows(CARD, TODAY)).toEqual([
@@ -374,18 +351,16 @@ const NONE: SocialState = {
 };
 
 describe('the pages', () => {
-  it('Friends: each person you follow with their line, tapping opens their profile', () => {
-    _setSocialForTest({ ...NONE, cards: { sam_p: CARD, kim_r: null } });
+  // The habits research (Tom, 28 Dec): no weekly totals side by side in a list; a person's week is on their profile.
+  it('Friends: each person you follow by name and @handle, with no weekly totals; tapping opens their profile', () => {
+    _setSocialForTest(NONE);
     setUi({ tab: 'today', settings: true, morePage: 'friends', friendsView: 'following' });
     const h = html('FriendsPage'),
       t = text(h);
-    expect(t).toContain('3 workouts this week · study target hit');
-    expect(t).toContain('Not sharing yet');
-    expect(h).toContain('aria-label="Sam, @sam_p. 3 workouts this week · study target hit"');
+    expect(t).toContain('@sam_p');
+    expect(t).not.toMatch(/this week|study target|Not sharing yet|workouts?\b/);
+    expect(h).toContain('aria-label="Sam, @sam_p"');
     expect(h).toContain('aria-label="More for Sam"');
-    // Before the cards have come: no line yet, never a wrong one.
-    _setSocialForTest(NONE);
-    expect(text(html('FriendsPage'))).not.toContain('Not sharing yet');
   });
   it('a profile you follow whose card is from last week (held over Monday midnight): nothing shared this week (review r1)', () => {
     _setSocialForTest({

@@ -59,8 +59,6 @@ export interface SocialState {
   seenFor?: string;
   /** What you share: undefined until asked in this visit, null before "What I share" has been saved. */
   share?: Share | null;
-  /** This week's card of each person you follow, by handle (null: nothing this week), once loaded. */
-  cards?: Record<string, Card | null>;
   /** Stage 3: the feed (newest first), once loaded; `feedMore` when there are older posts to load. */
   feed?: FeedPost[];
   feedMore?: boolean;
@@ -289,7 +287,6 @@ export function loadSocial(): Promise<void> {
         ...(social.activity ? { activity: social.activity } : {}),
         ...(social.seenFor !== undefined ? { seen: social.seen ?? null, seenFor: social.seenFor } : {}),
         ...(social.share !== undefined ? { share: social.share } : {}),
-        ...(social.cards ? { cards: social.cards } : {}),
         ...(social.feed ? { feed: social.feed, feedMore: social.feedMore ?? false } : {}),
         ...(social.postFor !== undefined ? { post: social.post ?? null, postFor: social.postFor } : {}),
       };
@@ -422,7 +419,7 @@ export async function socialAct(what: SocialAct, handle: string, since?: number)
   return true;
 }
 
-/* ---------- stage 2: what you share, and the cards of the people you follow ---------- */
+/* ---------- stage 2: what you share, and the card on a profile you follow ---------- */
 /** A card as the account sent it, read as strictly as the account reads it (this week's, or nothing). */
 function cardOf(v: unknown): Card | null {
   const week = v && typeof v === 'object' ? (v as { week?: unknown }).week : undefined;
@@ -456,18 +453,6 @@ export async function sendCard(c: Card): Promise<true | string> {
   // Not shared any more: ask again what is shared next time.
   if (a?.status === 409) forgetShare();
   return whyNot(a);
-}
-/** This week's card of each person you follow, for Friends' lines. */
-export async function loadCards(): Promise<void> {
-  const a = await ask('GET', '/api/social/cards');
-  if (a?.status !== 200) return;
-  const list = Array.isArray(a.json.cards) ? (a.json.cards as Record<string, unknown>[]) : [];
-  const cards: Record<string, Card | null> = {};
-  for (const x of list) if (typeof x.handle === 'string') cards[x.handle] = cardOf(x.card);
-  if (JSON.stringify(cards) !== JSON.stringify(social.cards)) {
-    social = { ...social, cards };
-    emit();
-  }
 }
 
 /* ---------- your profile picture ---------- */

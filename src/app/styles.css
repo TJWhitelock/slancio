@@ -1442,7 +1442,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .athandle > span{position:absolute;left:var(--s3);color:var(--ink2);font-size:max(var(--t3),16px);pointer-events:none}
 .athandle input[type=text]{padding-left:calc(var(--s3) + 1.1em)}
 /* Social, stage 2: a person's line from their card, and their week on their profile. */
-.frsum{display:block;color:var(--ink2);overflow-wrap:anywhere}
 .frweek{margin-top:var(--s4)}
 .frweekh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--s1) var(--s3)}
 .frweekh small{color:var(--ink2)}

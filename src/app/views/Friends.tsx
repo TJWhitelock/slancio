@@ -11,7 +11,6 @@ import {
   type Found,
   findPeople,
   giveKudos,
-  loadCards,
   loadFeed,
   loadFriend,
   loadActivity,
@@ -26,7 +25,7 @@ import {
   socialAct,
   type Standing,
 } from '../lib/social.ts';
-import { cardRows, summaryLine, thisWeeksCard, weekDates } from '../lib/sharecard.ts';
+import { cardRows, thisWeeksCard, weekDates } from '../lib/sharecard.ts';
 import { addD, dayName, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
 import type { Card } from '../../shared/social.ts';
 import {
@@ -49,14 +48,11 @@ import { cachedSent, loadSent, onHere, type SentItem, sentTab, sentWhen } from '
 import { MoreIcon } from '../components/ui.tsx';
 import { Group } from './settings/parts.tsx';
 
-/** Asks the account for your profile and lists (and the cards of the people you follow) when the page opens, and
- *  again when the app comes back to the front. */
+/** Asks the account for your profile and lists when the page opens, and again when the app comes back to the front. */
 function useSocial(): void {
   useEffect(() => {
     const look = (): void => {
-      void loadSocial().then(() => {
-        if (social.me) void loadCards();
-      });
+      void loadSocial();
     };
     look();
     const back = (): void => {
@@ -288,7 +284,7 @@ export function FriendsPage(): ReactNode {
           <FriendsTabs />
           <div id="fr-panel" role="tabpanel" aria-labelledby={`frtab-${ui.friendsView}`}>
             {followers ? <Requests /> : <PeopleSearch />}
-            <Lists view={ui.friendsView} following={s.following} followers={s.followers} cards={s.cards} />
+            <Lists view={ui.friendsView} following={s.following} followers={s.followers} />
           </div>
         </>
       )}
@@ -610,12 +606,10 @@ function Lists({
   view,
   following,
   followers,
-  cards,
 }: {
   view: FriendsView;
   following: Person[];
   followers: Person[];
-  cards: Record<string, Card | null> | undefined;
 }): ReactNode {
   const menu = (p: Person, list: 'following' | 'followers') => (
     <button
@@ -640,23 +634,21 @@ function Lists({
   return view === 'following' ? (
     <Group id="fr-following" title="People you follow" count={following.length}>
       {following.length ? (
+        // No weekly totals side by side (the habits research; Tom, 28 Dec): a person's week is on their profile.
         following.map((p) => {
-          // Their line from this week's card, once the cards have come (never a guess before).
-          const line = cards ? summaryLine(cards[p.handle]) : null;
           return (
             <div className="row frrow" key={p.handle}>
               <button
                 type="button"
                 className="frwho"
                 data-opener={`fr-p-${p.handle}`}
-                aria-label={`${p.name}, @${p.handle}${line ? `. ${line}` : ''}`}
+                aria-label={`${p.name}, @${p.handle}`}
                 onClick={() => openFriend(p.handle)}
               >
                 <Face name={p.name} handle={p.handle} {...(p.pic ? { pic: p.pic } : {})} size="sm" />
                 <span className="lbl">
                   <span className="what clip">{p.name}</span>
                   <small className="clip">@{p.handle}</small>
-                  {line ? <small className="frsum">{line}</small> : null}
                 </span>
               </button>
               {menu(p, 'following')}

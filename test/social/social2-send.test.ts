@@ -190,21 +190,12 @@ describe('reading someone’s card', () => {
   const card = { week: WEEK, workouts: { n: 1, last: { name: 'Lower A', d: WEEK } } };
   it('is read as strictly as the account reads it: anything off the list and the card is nothing', async () => {
     const { calls } = await app({
-      'GET /api/social/cards': ok({
-        cards: [
-          { handle: 'sam_p', card },
-          { handle: 'kim_r', card: { ...card, weight: 70 } },
-          { handle: 'jo_b', card: null },
-        ],
-      }),
       'GET /api/social/p/kim_r': ok({
         profile: { handle: 'kim_r', name: 'Kim', state: 'following', card: { ...card, meals: [] } },
       }),
       'GET /api/social/p/sam_p': ok({ profile: { handle: 'sam_p', name: 'Sam', state: 'following', card } }),
     });
     const social = await import('../../src/app/lib/social.ts');
-    await social.loadCards();
-    expect(social.social.cards).toEqual({ sam_p: card, kim_r: null, jo_b: null });
     await social.loadFriend('kim_r');
     expect(social.social.seen).toEqual({ handle: 'kim_r', name: 'Kim', state: 'following', card: null });
     await social.loadFriend('sam_p');

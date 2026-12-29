@@ -8,7 +8,7 @@
 // It is sent when it changes: once the account has loaded, a moment after a change made here, when the app comes back
 // to the front, when the week turns, and when the switches change. Older app versions never send one.
 //
-// Also here: what Friends and a profile show of someone else's card (summaryLine, cardRows).
+// Also here: what a profile shows of someone else's card (cardRows).
 import { addD, dayFull, diffD, dow, fmtS, pd, today, wkStart } from '../../shared/model/dates.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
 import { examLabel } from '../../shared/model/studyplans.ts';
@@ -225,21 +225,6 @@ const londonToday = (): string => {
  *  load, is nothing this week. */
 export const thisWeeksCard = (c: Card | null | undefined, week: string = wkStart(londonToday())): Card | null =>
   c && c.week === week ? c : null;
-/** Friends' one line for someone you follow: "3 workouts this week · study target hit", or "Not sharing yet". */
-export function summaryLine(held: Card | null | undefined, week?: string): string {
-  const c = thisWeeksCard(held, week);
-  if (!c) return 'Not sharing yet';
-  const parts: string[] = [];
-  if (c.workouts) parts.push(`${plural(c.workouts.n, 'workout', 'workouts')} this week`);
-  if (c.target) parts.push('study target hit');
-  if (!parts.length) {
-    const done = c.names?.done?.[0];
-    if (done) parts.push(done.end ? `finished ${done.plan}` : `exam done: ${done.exam ?? done.plan}`);
-    else if (c.tops) parts.push(`top sets for ${plural(c.tops.length, 'lift', 'lifts')}`);
-  }
-  return parts.length ? capital(parts.join(' · ')) : 'Not sharing yet';
-}
-
 export interface CardRow {
   title: string;
   sub?: string;
