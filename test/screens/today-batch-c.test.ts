@@ -129,7 +129,7 @@ describe('#18: the + sheet, "Add to today"', () => {
     setUi({ date: MON });
     expect(rows(html('AddSheet'))).toEqual([
       'To-do · Just this day, or every week',
-      'Exercise · A run, ride, class or workout',
+      'Exercise · A run, ride, swim or class',
       'Food · A snack, drink or meal out',
       'Weigh-in · Today’s weight',
       'Body log · Measurements and blood results',

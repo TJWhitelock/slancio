@@ -184,7 +184,7 @@ test('the + sheet: a line on every row, Close, and Exercise logs a session on th
   const rows = sheet(page).locator('.list').getByRole('button');
   await expect(rows).toHaveText([
     /^To-do\s*Just this day, or every week$/,
-    /^Exercise\s*A run, ride, class or workout$/,
+    /^Exercise\s*A run, ride, swim or class$/,
     /^Food\s*A snack, drink or meal out$/,
     /^Weigh-in\s*Today’s weight$/,
     /^Body log\s*Measurements( and blood results)?$/,

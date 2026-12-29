@@ -40,7 +40,7 @@ export function addPaths(d: string): AddPath[] {
   return [
     ...todo,
     ...(xid
-      ? [{ l: 'Exercise', meta: 'A run, ride, class or workout', to: { k: 'cardioLog', d, id: xid } as Sheet }]
+      ? [{ l: 'Exercise', meta: 'A run, ride, swim or class', to: { k: 'cardioLog', d, id: xid } as Sheet }]
       : []),
     ...(tr.food === 'meals' ? [{ l: 'Food', meta: 'A snack, drink or meal out', to: { k: 'food' } as Sheet }] : []),
     ...(tr.food === 'mfp' ? [{ l: 'Food', meta: 'The day’s totals', to: { k: 'mfp' } as Sheet }] : []),
