@@ -270,8 +270,8 @@ test('a day saved as it was (its plan compacted away) reads "Saved as it was", s
           days: { [mon]: [1, 3, 0, 1, 0, 4, 0, 2, 0, 0, 0, 0] },
           targets: { [mon]: [100, 1800, 0, 0, 0, 255, 150, 1] },
           weeks: { [mon]: [3, 1, 5, 150, 100, 255, 0, 5] },
-          // The habit's name that day, since renamed (I-int r3).
-          names: { [mon]: { steps: 'Steps then' } },
+          // The habit's name that day, since renamed (I-int r3; each habit's own list since review item 8).
+          habitNames: { steps: [[mon, 'Steps then']] },
         },
       };
     },

@@ -1628,7 +1628,7 @@ export function runPace(d: string, logsOn: (d: string) => readonly CardioLog[] |
 /* ---------- frozen weeks (history.ts ledger) ---------- */
 /** A planned session as the history's ledger keeps it once its week is frozen (L4 r1 #4): [id, activity, type, class
  *  kind or '', minutes or 0, km or 0, interval format or '', flags (fixed 1, hard 2, key 4, easier 8, legs that day
- *  16), what to do, time of day or '']. Its date says the weekday. */
+ *  16), what to do, time of day or '']. Its place in the frozen week says the weekday (history.ts ex.cardioWeeks). */
 export type Frozen = [string, Activity, SessionType, string, number, number, string, number, string, string, string?];
 /** C8: an Other's name is kept as an 11th entry, only when it has one. */
 export const freezeSession = (p: Planned): Frozen => [

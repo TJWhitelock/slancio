@@ -391,12 +391,17 @@ describe('compacting the history never re-judges a past day or week (r4a #7, r4b
           [addD(MON, 1)]: [3, 0, 5, 150, 100, 7, 1, 5],
           [addD(MON, 7)]: [3, 0, 5, 150, 100, 7, 1, 5],
         },
-        names: {
-          [MON]: { steps: 'Daily steps', 'not a key': 'x', read: '', water: 7 },
-          [addD(MON, 3)]: {},
-          [addD(MON, 4)]: 'x',
-          [addD(MON, 30)]: { steps: 'Steps' },
-          nope: { steps: 'Steps' },
+        // The old copy of every habit's name per change: dropped (review item 8, 29 Dec).
+        names: { [MON]: { steps: 'Daily steps' } },
+        habitNames: {
+          steps: [
+            [MON, 'Daily steps'],
+            [addD(MON, 30), 'Steps'],
+          ],
+          'not a key': [[MON, 'x']],
+          read: [[MON, '']],
+          water: [[MON, 7]],
+          walk: 'x',
         },
       }),
     ).toEqual({
@@ -404,8 +409,8 @@ describe('compacting the history never re-judges a past day or week (r4a #7, r4b
       days: { [MON]: [1, 2, 0, 0, 0, 0, 0, 0, 1, 0, 60, 1] },
       targets: { [addD(MON, 3)]: [100, 2000, 0, 0, 0, 7, 150, 1] },
       weeks: { [addD(MON, 7)]: [3, 0, 5, 150, 100, 7, 1, 5] },
-      // A day's habit names: real keys with a name (a number is a name as text); a day with none keeps none.
-      names: { [MON]: { steps: 'Daily steps', water: '7' }, [addD(MON, 3)]: {} },
+      // Each habit's names: real keys, real names, by dates in the ledger's span (ledger-habit-names.test.ts has more).
+      habitNames: { steps: [[MON, 'Daily steps']] },
     });
     // A ledger with no changes left is still a history.
     expect(historyOf({ ...defaultCfg(), history: { v: 1, changes: [], ledger: ok } } as DatedCfg)).not.toBeNull();

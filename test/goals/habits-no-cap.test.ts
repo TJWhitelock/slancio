@@ -70,11 +70,11 @@ describe('no habit limit', () => {
     expect(cleanShow(show)[keys(40)[39] as string]).toBe(false);
   });
   it('a frozen day keeps every habit’s name', () => {
-    const names = Object.fromEntries(many(40).map((h) => [h.k, h.label])),
-      h = cleanHistory({ v: 1, changes: [], ledger: { from: MON, until: '2026-11-23', names: { [MON]: names } } }) as
+    const habitNames = Object.fromEntries(many(40).map((h) => [h.k, [[MON, h.label]]])),
+      h = cleanHistory({ v: 1, changes: [], ledger: { from: MON, until: '2026-11-23', habitNames } }) as
         | History
         | undefined;
-    expect(Object.keys(h?.ledger?.names?.[MON] ?? {})).toHaveLength(40);
+    expect(Object.keys(h?.ledger?.habitNames ?? {})).toHaveLength(40);
   });
   it('reminders: every habit owed is in the schedule, and every habit’s time is kept', () => {
     useDocs({}, (c) => {

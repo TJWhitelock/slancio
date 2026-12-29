@@ -1,11 +1,12 @@
 // One plan at the habits' ceiling inside the 256 KB a saved document may be (review of the no-habit-limit change, 28
-// Dec, S1): the most habits, each with the longest name, added one a day, then one renamed each month for a year. This one case only: more renames grow the history past the limit whatever the ceiling
-// (ledger.names, tracked separately as review item #8). Made-up people only.
+// Dec, S1): the most habits, each with the longest name, added one a day, then one renamed each month for a year. Many
+// more renames are covered by ledger-habit-names.test.ts and plan-size-five-years.test.ts (review item 8). Made-up people
+// only.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { addHabit, editHabit } from '../../src/app/lib/changes/plan.ts';
 import { addD } from '../../src/shared/model/dates.ts';
-import { MAX_DOC_BYTES, MAX_HABITS } from '../../src/shared/limits.ts';
+import { MAX_DOC_BYTES, MAX_HABITS, utf8Bytes } from '../../src/shared/limits.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
@@ -13,7 +14,7 @@ const at = (d: string): void => {
   vi.setSystemTime(new Date(`${d}T10:00:00`));
 };
 /** What sync sends for the plan (sync.ts: the payload is refused past MAX_DOC_BYTES). */
-const sent = (): number => JSON.stringify({ data: cfg(), base: 1 }).length;
+const sent = (): number => utf8Bytes(JSON.stringify({ data: cfg(), base: 1 }));
 const name = (i: number, d: string): string => `${i} ${d} `.padEnd(60, 'n');
 
 describe('the plan with the most habits', () => {

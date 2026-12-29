@@ -42,8 +42,8 @@ import {
   type Judge,
   ledgerDay,
   ledgerExam,
+  ledgerHabitName,
   ledgerMacro,
-  ledgerNames,
   ledgerTargets,
   ledgerWeek,
   viewOn,
@@ -409,7 +409,7 @@ export function studyPlanned(d: string): number {
 /** A daily habit's name as a day had it: from the day's plan, or kept in the ledger once the day is frozen (I-int r3).
  *  Null for a habit the day's plan doesn't have. */
 export function habitLabel(d: string, k: string): string | null {
-  if (isFrozen(d)) return ledgerNames(cfg(), d)?.[k] ?? null;
+  if (isFrozen(d)) return ledgerHabitName(cfg(), d, k);
   const h = planOn(d).habits.find((x) => x.k === k);
   return h ? h.label : null;
 }
