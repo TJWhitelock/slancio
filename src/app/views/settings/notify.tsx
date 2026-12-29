@@ -8,6 +8,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { BlankTimeWheels, ChoiceField, TimeField, usePageSheet } from '../../components/pickers.tsx';
 import { RadioGrid } from '../../components/ui.tsx';
 import { validTime } from '../../lib/pickers.ts';
+import { answerAsk, askDue, noteReminders, withoutReminder } from '../../lib/remindask.ts';
 import {
   busiestDay,
   type FriendSwitch,
@@ -202,11 +203,16 @@ export function Notify(): ReactNode {
     [ask, setAsk] = useState<Ask | null>(null),
     [picked, setPicked] = useState(''),
     opening = useRef(false),
-    now = useRef<Reminders | null>(null);
+    now = useRef<Reminders | null>(null),
+    // Drawn again once the 4- or 10-week check is answered.
+    [, answered] = useState(0);
   const check = (live: () => boolean = () => true): void => {
     const n = ++seq.current;
     void checked().then((s) => {
-      if (live() && n === seq.current) setSt(s);
+      if (!live() || n !== seq.current) return;
+      // What is on now, for the 4- and 10-week check (an older phone's reminders start their weeks from today).
+      if (s.k === 'ready') noteReminders(s, today(), false);
+      setSt(s);
     });
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: check only reads refs and setSt; it runs once, on opening
@@ -261,6 +267,7 @@ export function Notify(): ReactNode {
     }
     setSt(r);
     if (r.k === 'ready') {
+      noteReminders(r, today(), true);
       last.current = r;
       // The switches show it: read out.
       say(
@@ -358,7 +365,9 @@ export function Notify(): ReactNode {
     // offered; one worked out from an older plan keeps every reminder (re-review 5).
     allOn = !endOfDayOnly(),
     // The most reminders a day of the coming two weeks brings (from the schedule the server is sent).
-    most = ready && mainOn ? busiestDay(ready) : 0;
+    most = ready && mainOn ? busiestDay(ready) : 0,
+    // A reminder on for 4 or 10 weeks, asked about once each time (only once the page knows where it stands).
+    still = st.k === 'ready' && mainOn ? askDue(sentNow(st), t) : null;
   // What a sheet's choice is saved onto: the page as it is when the choice is made, not when the sheet opened.
   now.current = ready;
   const onto =
@@ -378,6 +387,46 @@ export function Notify(): ReactNode {
       ) : null}
       {ready ? (
         <div className="ntfpage" aria-busy={checking} inert={checking}>
+          {/* The habits research (Tom, 28 Dec): at 4 weeks and again at 10, one reminder at a time. */}
+          {still ? (
+            <section className="card ntfcheck" aria-labelledby="ntf-check">
+              <p id="ntf-check" className="m0">
+                <b>{still.name}</b>: on for {still.weeks} weeks. Still want it?
+              </p>
+              <div className="ntfcheckbtns">
+                <button
+                  type="button"
+                  className="btn tonal sm"
+                  onClick={() => {
+                    answerAsk(still.id, still.weeks);
+                    answered((n) => n + 1);
+                    say(`${still.name}: kept.`);
+                  }}
+                >
+                  Keep
+                </button>
+                <button
+                  type="button"
+                  className="btn tonal sm"
+                  disabled={busy}
+                  onClick={() => void save(withoutReminder(ready, still.id))}
+                >
+                  Turn off
+                </button>
+                <button
+                  type="button"
+                  className="btn tonal sm"
+                  onClick={() => {
+                    answerAsk(still.id, still.weeks, true);
+                    answered((n) => n + 1);
+                    say(`${still.name}: won’t ask again.`);
+                  }}
+                >
+                  Don’t ask again
+                </button>
+              </div>
+            </section>
+          ) : null}
           <Group id="ntf-main">
             <Row
               id="ntf-on"

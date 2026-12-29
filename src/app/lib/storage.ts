@@ -19,6 +19,9 @@ export const CLOCK = `${LS}clock`;
 export const REMIND = `${LS}reminders`;
 /** The plan schedule this phone last sent for reminders (16 Dec), so it is sent again only when it changes. */
 export const REMIND_SENT = `${LS}remindsent`;
+/** When each reminder on this phone was switched on, and its "Still want it?" answers at 4 and 10 weeks (Tom, 28 Dec;
+ *  lib/remindask.ts). Not a document and never synced. */
+export const REMIND_ASK = `${LS}remindask`;
 /** What was ticked off on the shopping list (its page went in food rework PR 4; lib/shopping.ts still reads it until
  *  PR 5, and the ticks age out). Not a document and never synced. */
 export const SHOP = `${LS}shop`;
@@ -66,6 +69,7 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   CLOCK,
   REMIND,
   REMIND_SENT,
+  REMIND_ASK,
   SHOP,
   IDEAS,
   RECIPES,

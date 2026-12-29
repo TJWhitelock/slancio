@@ -175,6 +175,61 @@ test('above 5 reminders a day, "Up to 6 on a busy day." under the main switch; a
   await page.context().close();
 });
 
+// The habits research (Tom, 28 Dec): at 4 weeks and again at 10, "On for 4 weeks. Still want it?" at the top of the
+// page, one reminder at a time: Keep, Turn off or Don't ask again.
+test('the 4- and 10-week check: Keep, Don’t ask again and Turn off, one reminder at a time', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.addCookies([{ name: 'testuser', value: 'notifycheck@example.com', url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'));
+  await seed(page, fixturePlan(new Date('2026-12-01T12:00:00')));
+  await page.addInitScript(fakePush, 'granted');
+  await page.goto('/');
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
+  await reminders(page);
+  await switchOnAt(page, 'Dinner reminder', '19:00');
+  await switchOnAt(page, 'Lunch reminder', '12:30');
+  const card = page.locator('section.ntfcheck');
+  await expect(card).toHaveCount(0);
+  // Days go by with the app opened every 12 days (a copy not confirmed for 14 days is removed from the phone).
+  const opened = async (...days: string[]): Promise<void> => {
+    for (const d of days) {
+      await page.clock.setFixedTime(new Date(`${d}T12:00:00`));
+      await page.reload();
+      await expect(page.getByRole('switch', { name: 'Lunch reminder' })).toBeVisible();
+      await expect(page.locator('.ntfpage[aria-busy="true"]')).toHaveCount(0);
+    }
+  };
+  await opened('2026-12-13', '2026-12-25');
+  await expect(card).toHaveCount(0);
+  // 4 weeks on: Lunch first (in the order of the day), then Dinner.
+  await opened('2026-12-29');
+  await expect(card).toHaveText(/^Lunch: on for 4 weeks\. Still want it\?/);
+  for (const b of ['Keep', 'Turn off', 'Don’t ask again'])
+    expect((await card.getByRole('button', { name: b }).boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await card.getByRole('button', { name: 'Keep' }).click();
+  await expect(card).toHaveText(/^Dinner: on for 4 weeks\. Still want it\?/);
+  await card.getByRole('button', { name: 'Don’t ask again' }).click();
+  await expect(card).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('switch', { name: 'Dinner reminder' })).toHaveAttribute('aria-checked', 'true');
+  await expect(card).toHaveCount(0);
+  // 10 weeks on: Lunch again (Dinner is never asked again); Turn off switches it off.
+  await opened('2027-01-10', '2027-01-22', '2027-02-03');
+  await expect(card).toHaveCount(0);
+  await opened('2027-02-09');
+  await expect(card).toHaveText(/^Lunch: on for 10 weeks\. Still want it\?/);
+  await card.getByRole('button', { name: 'Turn off' }).click();
+  await expect(page.getByRole('switch', { name: 'Lunch reminder' })).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByRole('switch', { name: 'Dinner reminder' })).toHaveAttribute('aria-checked', 'true');
+  await expect(card).toHaveCount(0);
+  await ctx.close();
+});
+
 test('a reminder time set on its wheels is saved at once and kept; Cancel keeps the old time', async ({
   browser,
   baseURL,
