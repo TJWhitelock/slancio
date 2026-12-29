@@ -18,6 +18,7 @@ import { numbersHidden } from './hidenumbers.ts';
 import { noLossNow } from './noloss.ts';
 
 import { bodyOf, keptOf, suggestTargets, type Used } from './setup.ts';
+import { showsTargets } from './foodlog.ts';
 
 /** How far the weight moves before the offer comes, in kg. */
 export const RECALC_KG = 2;
@@ -36,7 +37,7 @@ export function recalcOffer(t: string): (Used & { kg: number }) | null {
   const s = cfg().settings,
     k = s.calc,
     kg = weightNow(t);
-  if (!k || kg == null || !s.born || !s.sex || s.track.food !== 'mfp' || numbersHidden()) return null;
+  if (!k || kg == null || !s.born || !s.sex || !showsTargets(s.track) || numbersHidden()) return null;
   // A kept pace the calculator no longer offers ("Faster" once experienced, CalcParts.tsx paceItems): it would ask
   // the pace again, so there is nothing to offer here.
   if (k.pace === 'faster' && answers()?.level === 'experienced') return null;

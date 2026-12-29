@@ -197,7 +197,7 @@ const editArb: fc.Arbitrary<Edit> = fc.oneof(
       weight: fc.boolean(),
       body: fc.boolean(),
       kcal: fc.boolean(),
-      food: fc.constantFrom('meals' as const, 'mfp' as const, 'off' as const),
+      food: fc.constantFrom('meals' as const, 'mfp' as const, 'off' as const, 'aims' as const),
     })
     .map((t) => (c: Cfg) => {
       c.settings.track = { ...c.settings.track, ...t };

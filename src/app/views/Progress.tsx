@@ -209,8 +209,9 @@ function Stats(): ReactNode {
     weight: tr.weight || wd.length > 0,
     body: tr.body || sf.waist.length > 0 || sf.hips.length > 0,
     train: tr.train || lifts.length > 0 || tot.lifts > 0 || tot.classes > 0,
-    // Protein and calories show only with Track macros (18 Dec); kept while this range has macros logged.
-    food: tr.food === 'mfp' || (tr.food === 'off' && tot.loggedDays > 0),
+    // Protein and calories show only with Track macros (18 Dec); kept while this range has macros logged (Nutrition off,
+    // or Just show my targets, where nothing is logged now).
+    food: tr.food === 'mfp' || ((tr.food === 'off' || tr.food === 'aims') && tot.loggedDays > 0),
     habits: tr.habits || tot.brisk > 0,
   };
   const tile = (k: string, l: string, shown: string, v: number, target: number, area: string, u = ''): NumTile => ({

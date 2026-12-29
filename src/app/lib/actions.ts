@@ -1201,6 +1201,8 @@ export const setUnits = (u: Units): void => plan.setUnits(u);
 export const setAppearance = (a: { look: Look; matchPhone: boolean; tint?: Tint }): void => plan.setAppearance(a);
 export const toggleShow = (k: string): void => plan.toggleShow(k);
 export const setTrack = (p: Parameters<typeof plan.setTrack>[0]): void => plan.setTrack(p);
+/** How food is tracked, one of the four answers (batch E), from today. */
+export const setFood = (p: Parameters<typeof plan.setFood>[0]): void => plan.setFood(p);
 
 /* ----- Phase L2: the short set-up and each area's own ----- */
 /** An area's set-up, finished on its tab: one Undo for all of it, which brings the card back. Nothing is kept when a

@@ -267,6 +267,32 @@ function EatHero({ d }: { d: string }): ReactNode {
   );
 }
 
+/** Eat's hero with Just show my targets (batch E, review #25): the day's aims as text, with no "0 of", no bar and no
+ *  button. With no targets yet it says so, with the way to work them out. */
+function AimsHero({ d }: { d: string }): ReactNode {
+  const s = dayTargets(d),
+    isToday = d === today(),
+    kcal = s.track.kcal ? s.kcal : 0,
+    aims = [s.protein > 0 ? `${s.protein} g protein` : '', kcal > 0 ? `${kcal.toLocaleString('en-GB')} kcal` : '']
+      .filter(Boolean)
+      .join(' · ');
+  return (
+    <section className="card hero tabhero eathero" aria-labelledby="eh-o">
+      <div className="herotext">
+        <p id="eh-o" className="over hl">
+          {isToday ? 'Your aims today' : `Your aims · ${fmtD(d)}`}
+        </p>
+        <h2 className="daytitle num">{aims ? `Aim for about ${aims}` : 'No daily targets yet'}</h2>
+      </div>
+      {aims || isFrozen(d) ? null : (
+        <button type="button" className="btn wide" aria-haspopup="dialog" onClick={() => openSheet({ k: 'calc' })}>
+          Work out my targets
+        </button>
+      )}
+    </section>
+  );
+}
+
 /** Eat's hero with "Tick it's done" (owner, 18 Dec): how many of the day's meals are ticked, and nothing weighed. */
 function TickHero({ d }: { d: string }): ReactNode {
   const m = dayCounts(d).meals,
@@ -325,6 +351,25 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
     slots = daySlots(d),
     aims = slots.map((sl) => (aimDay ? aimsOn(d, sl) : null)),
     aimShown = slots.some((sl, i) => aims[i] && !rec.meals?.[sl]?.done);
+  // The parts about today only: last week, the body, the recalculate offer and the tips.
+  const todayOnly =
+    day || !isToday ? null : (
+      <>
+        <LastWeek d={d} />
+        {tr.weight ? <BodyCard /> : null}
+        <Recalc d={d} />
+        <Tips d={d} />
+      </>
+    );
+  // Just show my targets (batch E): the aims, each meal's aim as a guide, and the rest; nothing to log.
+  if (tr.food === 'aims')
+    return (
+      <>
+        <AimsHero d={d} />
+        {aimDay ? <AimTable d={d} /> : null}
+        {todayOnly}
+      </>
+    );
   return (
     <>
       <EatHero d={d} />
@@ -416,14 +461,7 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
           </>
         )}
       </section>
-      {day || !isToday ? null : (
-        <>
-          <LastWeek d={d} />
-          {tr.weight ? <BodyCard /> : null}
-          <Recalc d={d} />
-          <Tips d={d} />
-        </>
-      )}
+      {todayOnly}
     </>
   );
 }

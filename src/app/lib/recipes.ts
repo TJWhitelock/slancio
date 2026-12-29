@@ -61,6 +61,7 @@ import { DEFAULT_WINDOWS, type MainMeal, type MealWindow, mealAnchor } from './m
 import { lsPut, RECENT, readJson } from './storage.ts';
 import { account } from './sync.ts';
 import type { RecipeListView } from './ui.ts';
+import { logsFood } from './foodlog.ts';
 
 /** Ready in: the Filters sheet's choices (and Any), as the Worker takes them (rules.ts READY_IN). */
 export const READY_CHOICES = [15, 20, 30, 45, 60] as const;
@@ -198,7 +199,7 @@ export function startSlot(
 }
 
 /** Whether a recipe's Log it shows: only with food tracked (its page can stay open as tracking is switched off). */
-export const logItOn = (): boolean => cfg().settings.track.food !== 'off';
+export const logItOn = (): boolean => logsFood(cfg().settings.track);
 /** Calories are tracked with a target: the aim is the meal's share of it. */
 export function caloriesOn(): boolean {
   const s = cfg().settings;

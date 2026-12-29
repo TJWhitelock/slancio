@@ -11,6 +11,7 @@ import { legacyEdit, plansStored } from '../../../shared/model/studyplans.ts';
 import type {
   Cfg,
   Exercise,
+  FoodTrack,
   Habit,
   HabitStart,
   HabitType,
@@ -37,6 +38,7 @@ import { EXERCISES } from '../../../shared/model/library.ts';
 import { setOff } from './day.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 import { dated } from './dated.ts';
+import { type FoodPick, trackOf } from '../foodlog.ts';
 import { historyOf } from '../../../shared/model/history.ts';
 import { MAX_HABITS } from '../../../shared/limits.ts';
 import { cleanPrefs, type MealPrefs, type Rotation, rotations } from '../../../shared/model/rotations.ts';
@@ -194,7 +196,7 @@ export function setTrack(p: Partial<Track>): void {
     const t = cfg().settings.track;
     for (const k of ['train', 'study', 'habits', 'weight', 'body', 'kcal'] as const)
       if (typeof p[k] === 'boolean') t[k] = p[k];
-    if (p.food === 'meals' || p.food === 'mfp' || p.food === 'off') t.food = p.food;
+    if (p.food === 'aims' || p.food === 'meals' || p.food === 'mfp' || p.food === 'off') t.food = p.food;
     // Phase L2: an area switched on again brings its set-up card back (the card starts from what the plan has); dated
     // with the switch, so the days it was set up keep their counts (follow-ups, 14 Dec).
     for (const a of SETUP_AREAS) if (areaOn(a) && !was.includes(a)) toSetUp(a);
@@ -204,16 +206,16 @@ export function setTrack(p: Partial<Track>): void {
       cfg().settings.setup = rest;
     }
   });
-  // Food logged again: what Diet was switched off from has done its job.
-  if ((p.food === 'meals' || p.food === 'mfp') && cfg().settings.setup?.food) {
+  // Nutrition on again: what Diet was switched off from has done its job.
+  if ((p.food === 'aims' || p.food === 'meals' || p.food === 'mfp') && cfg().settings.setup?.food) {
     const { food: _, ...rest } = cleanSetup(cfg().settings.setup);
     cfg().settings.setup = rest;
   }
   save('cfg');
 }
-/** How food was logged before Diet was last switched off (L2 r1 #4): ticking meals or MyFitnessPal, from the plan's
- *  dated history (its changes, newest first, then the frozen ledger's areas); ticking meals when none is kept. */
-export function lastFood(c: Cfg = cfg()): 'meals' | 'mfp' {
+/** How food was tracked before Diet was last switched off (L2 r1 #4): the aims only, ticking meals or macros, from the
+ *  plan's dated history (its changes, newest first, then the frozen ledger's areas); ticking meals when none is kept. */
+export function lastFood(c: Cfg = cfg()): Exclude<FoodTrack, 'off'> {
   // Kept when Diet was switched off (dietOff): it holds even when food logging changed earlier the same day.
   const kept = cleanSetup(c.settings.setup).food;
   if (kept) return kept;
@@ -221,13 +223,14 @@ export function lastFood(c: Cfg = cfg()): 'meals' | 'mfp' {
     ch = h?.changes ?? [];
   for (let i = ch.length - 1; i >= 0; i--) {
     const f = ch[i]?.before.settings?.track?.food;
-    if (f === 'meals' || f === 'mfp') return f;
+    if (f === 'aims' || f === 'meals' || f === 'mfp') return f;
   }
   const runs = Object.entries(h?.ledger?.targets ?? {}).sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0));
   for (const [, row] of runs) {
     const areas = row[5] ?? 0;
     if (areas & 128) return 'mfp';
     if (areas & 64) return 'meals';
+    if (areas & 256) return 'aims';
   }
   return 'meals';
 }
@@ -235,8 +238,22 @@ export function lastFood(c: Cfg = cfg()): 'meals' | 'mfp' {
  *  logs it the same way (lastFood). */
 export function dietOff(): void {
   const f = cfg().settings.track.food;
-  if (f === 'meals' || f === 'mfp') cfg().settings.setup = { ...cleanSetup(cfg().settings.setup), food: f };
+  if (f !== 'off') cfg().settings.setup = { ...cleanSetup(cfg().settings.setup), food: f };
   setTrack({ food: 'off' });
+}
+/** How food is tracked (batch E): one of the four answers, from today, as one dated change (for macros, by the day or
+ *  meal by meal with it: settings.macroBy). Nothing changes when it is already the answer. */
+export function setFood(p: FoodPick): void {
+  const { food, byMeal } = trackOf(p),
+    s = cfg().settings;
+  if (s.track.food === food && (food !== 'mfp' || (s.macroBy === 'meal') === byMeal)) return;
+  dated(() => {
+    const st = cfg().settings;
+    st.track.food = food;
+    if (food === 'mfp' && byMeal) st.macroBy = 'meal';
+    else if (food === 'mfp') delete st.macroBy;
+  });
+  save('cfg');
 }
 /** Phase L2: puts an area back on the list still to set up (and the nudge back on Today). The set-up is dated (a day
  *  doesn't count an area still to set up, dated.ts waitingOn), so the caller runs this inside dated() and saves. */

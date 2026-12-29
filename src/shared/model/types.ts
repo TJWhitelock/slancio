@@ -132,8 +132,10 @@ export const NUM_SETTINGS = [
 ] as const;
 export type NumSetting = (typeof NUM_SETTINGS)[number];
 
-/** How food is tracked: ticking meals, entering the day's MyFitnessPal totals, or not at all. */
-export type FoodTrack = 'meals' | 'mfp' | 'off';
+/** How food is tracked (batch E, 29 Dec: app/lib/foodlog.ts has the four answers): the day's aims shown with nothing to
+ *  log ('aims', "Just show my targets"), ticking meals, macros by the day or meal by meal ('mfp', with
+ *  Settings.macroBy), or Nutrition off. */
+export type FoodTrack = 'aims' | 'meals' | 'mfp' | 'off';
 /** Which areas the person tracks. An area switched off is hidden and never counts; nothing in it is deleted. */
 export interface Track {
   train: boolean;
@@ -298,7 +300,7 @@ export interface Setup {
   /** How food was logged when Diet was last switched off in Settings, while it stays off, so on again it comes back as
    *  it was, even switched the same day (the dated history keeps only how the day started). It goes along with the
    *  dated set-up, but nothing reads it from a day gone by. */
-  food?: 'meals' | 'mfp';
+  food?: Exclude<FoodTrack, 'off'>;
   /** First run (15 Dec): a new plan's set-up flow is under way. Only a first run goes through it; an area switched on
    *  later in Settings is set up with its card. Gone once every area is set up. */
   flow?: true;

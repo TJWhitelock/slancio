@@ -198,12 +198,12 @@ const trackBits = (t: Track): number =>
   (t.weight ? 8 : 0) |
   (t.body ? 16 : 0) |
   (t.kcal ? 32 : 0) |
-  (t.food === 'meals' ? 64 : t.food === 'mfp' ? 128 : 0);
+  (t.food === 'meals' ? 64 : t.food === 'mfp' ? 128 : t.food === 'aims' ? 256 : 0);
 const fromBits = (n: number): Track => ({
   train: !!(n & 1),
   study: !!(n & 2),
   habits: !!(n & 4),
-  food: n & 64 ? 'meals' : n & 128 ? 'mfp' : 'off',
+  food: n & 64 ? 'meals' : n & 128 ? 'mfp' : n & 256 ? 'aims' : 'off',
   weight: !!(n & 8),
   body: !!(n & 16),
   kcal: !!(n & 32),

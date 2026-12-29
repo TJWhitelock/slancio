@@ -996,6 +996,8 @@ export function logAte(
   if (!cleanDate(d)) return refused('bad-date', 'Pick a day');
   const food = cfg.settings.track.food;
   if (food === 'off') return refused('food-off', 'Food tracking is off');
+  // Just show my targets (batch E): nothing is logged.
+  if (food === 'aims') return refused('food-off', 'Nothing is logged with Just show my targets');
   // Track macros (18 Dec): meal by meal is allowed; a day with its totals entered counts those, so it asks for them.
   if (food === 'mfp' && dayOf(d)?.mfp) return refused('mfp-mode', "This day's totals are entered: change them instead");
   const bad = [
