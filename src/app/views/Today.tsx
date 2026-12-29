@@ -12,6 +12,7 @@ import { dayCounts, dayTargets, firstDay, isFrozen, pctText, recordTimeline, tra
 import { mealsWords } from '../lib/macroby.ts';
 import { areaOn, displayName, needsSetup, SETUP_AREAS, setupName, toFinish } from '../lib/areas.ts';
 import { cfg, readDay } from '../lib/docs.ts';
+import { actName } from '../lib/cardiowords.ts';
 import { activeGym, cap, classNoun, foodTotals } from '../lib/plan.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
 import { review } from '../lib/week.ts';
@@ -187,13 +188,25 @@ function planWeek(date: string): void {
 function DayPages({ d }: { d: string }): ReactNode {
   const tr = trackingOn(d),
     g = activeGym(d),
+    // Cardio and classes logged that day count too (batch C review: a ride logged from + read "Nothing logged").
+    runs = readDay(d).cardio ?? [],
+    runWords = runs.length === 1 ? actName(runs[0]?.act ?? 'run') : runs.length ? `${runs.length} sessions` : '',
     gymWords = !g?.choice
-      ? 'Nothing logged'
-      : g.choice === 'none'
-        ? 'No workout'
-        : g.choice === CLASS_ID
-          ? `${cap(classNoun())}${g.done ? ' · done' : ''}`
-          : `${cfg().workouts[g.choice]?.name ?? 'Workout'} · ${g.done ? 'done' : d > today() ? 'planned' : 'not finished'}`,
+      ? runs.length === 1
+        ? `${runWords} · done`
+        : runs.length
+          ? `${runWords} done`
+          : 'Nothing logged'
+      : [
+          g.choice === 'none'
+            ? 'No workout'
+            : g.choice === CLASS_ID
+              ? `${cap(classNoun())}${g.done ? ' · done' : ''}`
+              : `${cfg().workouts[g.choice]?.name ?? 'Workout'} · ${g.done ? 'done' : d > today() ? 'planned' : 'not finished'}`,
+          runWords,
+        ]
+          .filter(Boolean)
+          .join(' · '),
     p = Math.round(foodTotals(d).p),
     target = dayTargets(d).protein;
   // Nothing before the plan began (L1 r2 #1): its pages would have nothing to show.

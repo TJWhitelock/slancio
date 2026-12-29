@@ -196,7 +196,7 @@ describe('the "Check these" card', () => {
   });
 });
 
-describe('review: exercise logged on a day off', () => {
+describe('review: exercise logged on a day off, or on a day gone by', () => {
   const SICK = '2026-11-17';
   beforeEach(() => vi.setSystemTime(new Date(`${SICK}T15:00:00`)));
   it('a day off lists what was logged, done; with nothing logged it still says nothing is planned', () => {
@@ -208,5 +208,27 @@ describe('review: exercise logged on a day off', () => {
     expect(t).toContain('20 min');
     useDocs({ [SICK]: { off: 'Sick day' } });
     expect(text(html('Today'))).toContain('Nothing planned on a day off.');
+  });
+  it('a day gone by: its Exercise row says what was logged, not "Nothing logged"', () => {
+    const WED = '2026-11-18';
+    vi.setSystemTime(new Date(`${WED}T15:00:00`));
+    setUi({ date: MON });
+    useDocs({ [MON]: { cardio: [{ id: 'x1', act: 'cycle', mins: 35 }] } });
+    const exercise = (): string =>
+      text(/<button[^>]*data-opener="day-gym-[^"]*"[^>]*>([\s\S]*?)<\/button>/.exec(html('Today'))?.[1] ?? '');
+    expect(exercise()).toBe('Exercise Ride · done');
+    useDocs({
+      [MON]: {
+        cardio: [
+          { id: 'x1', act: 'cycle', mins: 35 },
+          { id: 'x2', act: 'swim', mins: 20 },
+        ],
+      },
+    });
+    expect(exercise()).toBe('Exercise 2 sessions done');
+    useDocs({ [MON]: { gym: { choice: 'lowerA', done: true }, cardio: [{ id: 'x1', act: 'class', mins: 45 }] } });
+    expect(exercise()).toBe('Exercise Lower A · done · Class');
+    useDocs({});
+    expect(exercise()).toBe('Exercise Nothing logged');
   });
 });

@@ -223,6 +223,8 @@ test('the + sheet: a line on every row, Close, and Exercise logs a session on th
   await sheet(page).locator('.shead').getByRole('button', { name: 'Save' }).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(page.locator('ul.timeline li.row.done', { hasText: /ride|cycl/i })).toBeVisible();
+  // The day's Exercise row counts it (batch C review: it read "Nothing logged").
+  await expect(page.locator('.daypages').getByRole('button', { name: /^Exercise/ })).toContainText('Ride · done');
   // Not on today: today's timeline has no ride.
   await page.getByRole('button', { name: 'Back to today' }).click();
   await expect(page.locator('ul.timeline li.row', { hasText: /ride|cycl/i })).toHaveCount(0);
