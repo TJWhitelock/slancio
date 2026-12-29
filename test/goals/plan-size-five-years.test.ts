@@ -13,7 +13,7 @@ import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import { defaultGoals } from '../../src/shared/model/goals.ts';
 import { ledgerOf } from '../../src/shared/model/history.ts';
-import { MAX_DOC_BYTES } from '../../src/shared/limits.ts';
+import { MAX_DOC_BYTES, utf8Bytes } from '../../src/shared/limits.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
@@ -21,7 +21,7 @@ const at = (d: string): void => {
   vi.setSystemTime(new Date(`${d}T10:00:00`));
 };
 /** What sync sends for the plan (sync.ts: the payload is refused past MAX_DOC_BYTES). */
-const sent = (): number => JSON.stringify({ data: cfg(), base: 1 }).length;
+const sent = (): number => utf8Bytes(JSON.stringify({ data: cfg(), base: 1 }));
 const HABITS = 20;
 const name = (d: string, i: number): string => `Habit ${d} ${i}`.padEnd(20, 'n');
 /** A habit's key, as long as the app's (`h-` and a 8-character id). */

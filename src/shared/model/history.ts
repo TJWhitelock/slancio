@@ -10,6 +10,7 @@
 import { addD, clone, dow, earlier } from './dates.ts';
 import { defaultCfg } from './defaults.ts';
 import { cleanFrozen, type Frozen } from './cardio.ts';
+import { utf8Bytes } from '../limits.ts';
 import {
   applyOwnDelta,
   cleanExercise,
@@ -342,7 +343,7 @@ export interface Judge {
   macro?(d: string): number;
 }
 /** The size of a stored history, in characters of JSON. */
-export const historyBytes = (cfg: Cfg): number => JSON.stringify((cfg as DatedCfg).history ?? null).length;
+export const historyBytes = (cfg: Cfg): number => utf8Bytes(JSON.stringify((cfg as DatedCfg).history ?? null));
 /** Whether the history is past its budget and should be compacted. */
 export const overBudget = (cfg: Cfg, budget = MAX_HISTORY_BYTES): boolean =>
   historyBytes(cfg) > budget || (historyOf(cfg)?.changes.length ?? 0) > MAX_CHANGES;
@@ -364,7 +365,7 @@ export function compactHistory(cfg: Cfg, judge: Judge, opts: { from: string; tod
   const target = opts.target ?? Math.floor(MAX_HISTORY_BYTES * 0.6),
     changes = [...h.changes],
     limit = freezeLimit(opts.today);
-  const size = () => JSON.stringify({ v: 1, changes, ledger: h.ledger }).length;
+  const size = () => utf8Bytes(JSON.stringify({ v: 1, changes, ledger: h.ledger }));
   const dropped: Change[] = [];
   while (changes.length && (size() > target || changes.length > MAX_CHANGES) && (changes[0]?.on ?? '') < limit)
     dropped.push(changes.shift() as Change);
@@ -548,7 +549,7 @@ export function cleanHistory(raw: unknown): History | undefined | { v: number } 
   // A newer version is kept as it is (never downgraded), up to the history's budget: anything bigger can't be a history
   // this app would have written, and is dropped rather than carried along on every save (I-int r1b #8).
   if (typeof o.v === 'number' && o.v > 1)
-    return JSON.stringify(o).length <= MAX_HISTORY_BYTES ? (o as { v: number }) : undefined;
+    return utf8Bytes(JSON.stringify(o)) <= MAX_HISTORY_BYTES ? (o as { v: number }) : undefined;
   if (o.v !== 1 || !Array.isArray(o.changes)) return undefined;
   const out: Change[] = [];
   // Each part is cleaned by the plan's own rules for it directly, not through a whole cleanCfg (I-int r1b #8: that made
