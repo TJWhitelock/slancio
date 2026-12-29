@@ -65,6 +65,11 @@ describe('Settings › Notifications', () => {
     expect(page).not.toMatch(/study: ready\.study === null \? 0/);
     expect(page).toContain('setOff: !validTime(picked)');
   });
+  it('Friends: says what is sent, as the server drops a second one within the hour (final review, nit 5)', () => {
+    const page = src('views/settings/notify.tsx');
+    expect(page).toContain('<small>At most one notification an hour for kudos and comments.</small>');
+    expect(page).not.toContain('come together');
+  });
   it('is called Notifications in Settings (batch D, Tom’s review item 28), as the bell’s page is', () => {
     expect(PAGES.notify).toBe('Notifications');
     expect(PAGES.notifications).toBe('Notifications');

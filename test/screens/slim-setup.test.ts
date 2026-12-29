@@ -276,10 +276,11 @@ describe('Settings › Exercise and Fine-tune', () => {
 });
 
 describe('Why this? under a suggested split', () => {
-  it('twice a week or more said beside the research; the sets for the level', () => {
+  it('how often, with no research claim (frequency is contested: final review S1); the sets for the level', () => {
     const w = splitWhy({ days: 3, perMuscle: 'Three times a week' }, { level: 'back', aim: 'muscle' });
-    expect(w).toMatch(/^At 3 workouts a week it trains each muscle three times a week, and twice a week or more/);
-    expect(w).toMatch(/hard sets for each main muscle a week at your level/);
+    expect(w).toBe(
+      'At 3 workouts a week it trains each muscle three times a week. About 8 hard sets for each main muscle a week at your level.',
+    );
   });
   it('once a week: no research line', () => {
     const w = splitWhy({ days: 1, perMuscle: 'Once a week' }, { level: 'new', aim: 'general' });

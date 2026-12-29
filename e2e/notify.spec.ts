@@ -461,7 +461,7 @@ test('Friends notifications (stage 4): three switches, off at first, on alone, k
   await expect(page.locator('#ntf-fr-w')).toHaveText('“New follow request”');
   await expect(page.locator('#ntf-fk-w')).toHaveText('“New on your posts”');
   await expect(page.locator('#ntf-fc-w')).toHaveText('“New on your posts”');
-  await expect(page.getByText('Kudos and comments come together, at most one an hour.')).toBeVisible();
+  await expect(page.getByText('At most one notification an hour for kudos and comments.')).toBeVisible();
   const req = page.getByRole('switch', { name: 'Follow requests' }),
     kudos = page.getByRole('switch', { name: 'Kudos on your posts' }),
     comments = page.getByRole('switch', { name: 'Comments on your posts' });

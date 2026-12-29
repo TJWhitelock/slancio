@@ -594,7 +594,7 @@ export function Notify(): ReactNode {
                     );
                   })}
                   <div className="row plain ntfnote">
-                    <small>Kudos and comments come together, at most one an hour.</small>
+                    <small>At most one notification an hour for kudos and comments.</small>
                   </div>
                 </Group>
               ) : null}
