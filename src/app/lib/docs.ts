@@ -9,7 +9,8 @@ import { today } from '../../shared/model/dates.ts';
 import { placeStudyIn } from './studyplace.ts';
 import { emit } from './events.ts';
 import { noteChange } from './journal.ts';
-import { BOOKKEEPING, LS, lsClear, lsDel, lsKeys, lsGet, lsPut } from './storage.ts';
+import { dropBase } from './base.ts';
+import { BASE, BOOKKEEPING, LS, lsClear, lsDel, lsKeys, lsGet, lsPut } from './storage.ts';
 
 let docs: Docs = {};
 
@@ -24,14 +25,16 @@ export function putDoc(n: DocName, raw: { t: number; data: unknown }): AnyStored
   writeLocal(n, doc);
   return doc;
 }
-/** Writes a document to this phone's storage. */
+/** Writes a document to this phone's storage. With storage full, the plan's base (base.ts) goes first to make room. */
 function writeLocal(n: DocName, doc: AnyStored): void {
-  lsPut(LS + n, JSON.stringify(doc));
+  const json = JSON.stringify(doc);
+  for (let tries = 0; !lsPut(LS + n, json) && tries < 1 && lsGet(BASE) !== null; tries++) dropBase();
 }
 /** Removes a document here (it was deleted from another device). */
 export function dropDoc(n: DocName): void {
   delete docs[n];
   lsDel(LS + n);
+  if (n === 'cfg') dropBase();
 }
 export const docNames = (): DocName[] => Object.keys(docs).filter(isDocName);
 export const allDocs = (): Docs => docs;
@@ -164,6 +167,7 @@ export function setPlan(c: Cfg): void {
 export function resetPlan(): void {
   // Saved recipes and Logged before stay (28 Dec): they are a record, like history, not a plan setting.
   const recipes = docs.cfg?.data.recipes;
+  dropBase();
   docs.cfg = { t: docs.cfg?.t ?? 0, data: cleanCfg({ ...defaultCfg(), ...(recipes ? { recipes } : {}) }) };
   save('cfg');
 }

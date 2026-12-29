@@ -1185,7 +1185,10 @@ describe('re-review 2: study re-placed where every plan save goes through (docs.
     // The plan's storage key is written in writeLocal alone: no other lsPut of a document key, in docs.ts or anywhere.
     const lsDoc = /lsPut\(\s*(?:LS\b|`\$\{LS\}|['"`]plantracker:)/g;
     expect([...docs.matchAll(lsDoc)].length).toBe(1);
-    expect(docs).toMatch(/function writeLocal\([^)]*\): void \{\n\s*lsPut\(LS \+ n,/);
+    // (Tried a second time, once the plan's base has made room: base.ts.)
+    expect(docs).toMatch(
+      /function writeLocal\([^)]*\): void \{\n[^\n]*\n\s*for \([^\n]*!lsPut\(LS \+ n, json\)[^\n]*dropBase\(\);\n\}/,
+    );
     // A plan that arrives from the account is placed once, on arrival.
     expect(readFileSync(join(root, 'lib/sync.ts'), 'utf8')).toMatch(/if \(changed\) settlePlan\(\);/);
     for (const f of files) {

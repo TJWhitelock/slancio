@@ -1,0 +1,165 @@
+// Combining the plan field by field when two phones clash (review item 29): the sync's side, with storage and the server
+// replaced by fakes in memory, as sync.test.ts does.
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { defaultCfg } from '../../src/shared/model/defaults.ts';
+import type { Cfg } from '../../src/shared/model/types.ts';
+
+function fakeStorage(init: Record<string, string> = {}, limit = { room: Infinity }): Storage & { used(): number } {
+  const m = new Map(Object.entries(init));
+  const size = () => [...m].reduce((n, [k, v]) => n + k.length + v.length, 0);
+  const room = () => limit.room;
+  return {
+    used: size,
+    get length() {
+      return m.size;
+    },
+    key: (i: number) => [...m.keys()][i] ?? null,
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      const was = m.get(k);
+      m.set(k, v);
+      if (size() > room()) {
+        if (was === undefined) m.delete(k);
+        else m.set(k, was);
+        throw new DOMException('full', 'QuotaExceededError');
+      }
+    },
+    removeItem: (k: string) => void m.delete(k),
+    clear: () => m.clear(),
+  };
+}
+type Call = { method: string; path: string; body: unknown };
+function fakeServer(answers: ((c: Call) => Response | Promise<Response>)[]) {
+  const calls: Call[] = [];
+  vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+    const c: Call = { method: init.method ?? 'GET', path, body: init.body ? JSON.parse(String(init.body)) : undefined };
+    calls.push(c);
+    const a = answers.shift();
+    if (!a) throw new Error(`no answer left for ${c.method} ${path}`);
+    return a(c);
+  });
+  return calls;
+}
+const ok =
+  (body: unknown, status = 200) =>
+  () =>
+    Response.json(body, { status });
+const plan = (goal: string): Cfg => ({ ...defaultCfg(), settings: { ...defaultCfg().settings, goal } });
+const who = { user: 'alex@example.com' };
+const base = (): { t?: number; data?: Cfg } | null => JSON.parse(ls.getItem('plantracker:base-cfg') ?? 'null');
+
+let ls: Storage & { used(): number };
+beforeEach(() => {
+  vi.resetModules();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  ls = fakeStorage();
+  vi.stubGlobal('localStorage', ls);
+  vi.stubGlobal('location', { assign: vi.fn() });
+  vi.stubGlobal('caches', { keys: async () => [], delete: async () => true });
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+async function load() {
+  const sync = await import('../../src/app/lib/sync.ts');
+  const docs = await import('../../src/app/lib/docs.ts');
+  const journal = await import('../../src/app/lib/journal.ts');
+  const ui = await import('../../src/app/lib/ui.ts');
+  sync.loadPhoneCopy();
+  return { sync, docs, journal, ui };
+}
+
+describe('the base: the plan as last saved to the account', () => {
+  it('is kept on a clean load, with its version', async () => {
+    fakeServer([ok({ ...who, docs: { cfg: { t: 100, data: plan('from the account') } } })]);
+    const { sync } = await load();
+    await sync.pull();
+    expect(base()?.t).toBe(100);
+    expect(base()?.data?.settings.goal).toBe('from the account');
+  });
+  it('after a save, is what was sent, at the version the account gave it, never a later edit', async () => {
+    let release = (): void => {};
+    const held = new Promise<void>((r) => {
+      release = r;
+    });
+    fakeServer([
+      ok({ ...who, docs: { cfg: { t: 100, data: plan('from the account') } } }),
+      async () => {
+        await held;
+        return Response.json({ ok: true, t: 101 });
+      },
+    ]);
+    const { sync, docs } = await load();
+    await sync.pull();
+    docs.cfg().settings.goal = 'sent';
+    docs.save('cfg');
+    const sending = sync.pushAll();
+    docs.cfg().settings.goal = 'edited while sending';
+    release();
+    await sending;
+    expect(base()?.t).toBe(101);
+    expect(base()?.data?.settings.goal).toBe('sent');
+  });
+  it('after a clash, is the other device’s plan as the account has it', async () => {
+    fakeServer([
+      ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } }),
+      ok({ error: 'changed elsewhere', doc: { t: 900, data: plan('the other device') } }, 409),
+      ok({ ok: true, t: 901 }),
+    ]);
+    const { sync, docs } = await load();
+    await sync.pull();
+    docs.cfg().settings.goal = 'this phone';
+    docs.save('cfg');
+    await sync.pushAll();
+    expect(base()?.t).toBe(900);
+    expect(base()?.data?.settings.goal).toBe('the other device');
+  });
+  it('goes on a reset, and with the rest of this phone’s copy when someone else signs in', async () => {
+    fakeServer([
+      ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } }),
+      ok({ user: 'sam@example.com', docs: {} }),
+    ]);
+    const { sync, docs } = await load();
+    await sync.pull();
+    expect(base()).not.toBeNull();
+    docs.resetPlan();
+    expect(base()).toBeNull();
+    const k = await import('../../src/app/lib/base.ts');
+    k.keepBase(100, plan('old'));
+    await sync.pull();
+    expect(base()).toBeNull();
+  });
+  it('is only used at the version kept', async () => {
+    const k = await import('../../src/app/lib/base.ts');
+    k.keepBase(100, plan('kept'));
+    expect((k.baseAt(100) as Cfg).settings.goal).toBe('kept');
+    expect(k.baseAt(99)).toBeUndefined();
+    expect(k.baseAt(undefined)).toBeUndefined();
+    ls.setItem('plantracker:base-cfg', '{not json');
+    expect(k.baseAt(100)).toBeUndefined();
+  });
+  it('is never loaded as a document', async () => {
+    ls.setItem('plantracker:who', 'alex@example.com');
+    ls.setItem('plantracker:base-cfg', JSON.stringify({ t: 100, data: plan('kept') }));
+    const { docs } = await load();
+    expect(docs.docNames()).not.toContain('base-cfg');
+  });
+  it('with storage full, goes first: the plan itself is still written', async () => {
+    const limit = { room: Infinity };
+    ls = fakeStorage({}, limit);
+    vi.stubGlobal('localStorage', ls);
+    fakeServer([ok({ ...who, docs: { cfg: { t: 100, data: plan('from the account') } } })]);
+    const { sync, docs } = await load();
+    await sync.pull();
+    expect(base()).not.toBeNull();
+    // Room for the plan as it is and a little more, not for a longer plan beside its base.
+    limit.room = ls.used() + 100;
+    docs.cfg().settings.goal = 'y'.repeat(190);
+    docs.save('cfg');
+    expect(JSON.parse(ls.getItem('plantracker:cfg') ?? 'null')?.data.settings.goal).toBe('y'.repeat(190));
+    expect(base()).toBeNull();
+  });
+});

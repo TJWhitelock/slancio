@@ -16,6 +16,7 @@ import { mergeDoc, mergePlan } from '../../shared/model/merge.ts';
 import { today } from '../../shared/model/dates.ts';
 import type { Cfg } from '../../shared/model/types.ts';
 import { cleanDoc, cleanDocs } from '../../shared/model/validate.ts';
+import { keepBase, keepBaseJson } from './base.ts';
 import { docNames, dropDoc, ensure, getDoc, loadLocal, putDoc, settlePlan, wipeLocal } from './docs.ts';
 import { emit } from './events.ts';
 import {
@@ -152,7 +153,8 @@ function mergeIn(n: DocName, theirs: { t: number; data: unknown }): 'days' | 'mi
   const mine = getDoc(n);
   setServerVersion(n, theirs.t);
   if (!mine) {
-    putDoc(n, theirs);
+    const kept = putDoc(n, theirs);
+    if (n === 'cfg') keepBase(theirs.t, kept.data);
     return 'days';
   }
   const other = cleanDoc(n, theirs).data,
@@ -160,6 +162,8 @@ function mergeIn(n: DocName, theirs: { t: number; data: unknown }): 'days' | 'mi
     // The plan kept whole from this phone takes the other device's history, with this phone's plan from today.
     data = n === 'cfg' && m.how === 'mine' ? mergePlan(mine.data as Cfg, other as Cfg, today()) : m.data;
   putDoc(n, { t: Math.max(mine.t, theirs.t) + 1, data });
+  // What is combined from here on is based on the other device's plan, as the account has it.
+  if (n === 'cfg') keepBase(theirs.t, other);
   // The other device's plan taken (here or on a 409 while sending): set-up's study placed once, as on arrival.
   if (n === 'cfg') settlePlan();
   return m.how;
@@ -295,8 +299,9 @@ async function load(): Promise<void> {
           changed = true;
         }
       } else if (serverVersion(n) !== theirs.t || !getDoc(n)) {
-        putDoc(n, theirs);
+        const kept = putDoc(n, theirs);
         setServerVersion(n, theirs.t);
+        if (n === 'cfg') keepBase(theirs.t, kept.data);
         changed = true;
       }
     }
@@ -347,9 +352,10 @@ async function sendAll(keepalive: boolean): Promise<void> {
         clearPending(n);
         continue;
       }
-      const sentAt = changeCount(n);
+      const sentAt = changeCount(n),
+        sent = JSON.stringify(doc.data);
       // "base" is the server version this change was made on top of; the server refuses it if that has moved on.
-      const payload = JSON.stringify({ data: doc.data, base: serverVersion(n) ?? 0 });
+      const payload = `{"data":${sent},"base":${serverVersion(n) ?? 0}}`;
       if (payloadTooLarge(payload)) {
         clearPending(n);
         toast('That change was too large to save to your account');
@@ -358,7 +364,11 @@ async function sendAll(keepalive: boolean): Promise<void> {
       const r = await api('PUT', `/api/docs/${n}`, payload, keepalive);
       if (r.status === 200) {
         const t = (r.json as { t?: unknown } | null)?.t;
-        if (typeof t === 'number') setServerVersion(n, t);
+        if (typeof t === 'number') {
+          setServerVersion(n, t);
+          // The plan as sent is now the account's: what any later change here is combined against.
+          if (n === 'cfg') keepBaseJson(t, sent);
+        }
         markSaved(n, sentAt); // finished only if nothing else changed here while it was being sent
       } else if (r.status === 409) {
         const theirs = (r.json as { doc?: { t?: unknown; data?: unknown } | null } | null)?.doc;
