@@ -20,7 +20,10 @@ export const STUDY_TIPS: readonly StudyTipSection[] = [
     heading: 'For everyone',
     tips: [
       { t: 'Test yourself rather than re-read', b: 'Close the book, write or say what you remember, then check.' },
-      { t: 'Space your reviews out', b: 'Come back to a topic after a day, then a few days, then a week or two.' },
+      {
+        t: 'Space your reviews out',
+        b: 'Come back to a topic after a day, then a few days, then a week or two, then about a month.',
+      },
       {
         t: 'Take short breaks',
         b: 'About 5 to 10 minutes each hour. Get up and move if you can. The study timer is there if you want it.',
