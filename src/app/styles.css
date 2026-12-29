@@ -1419,6 +1419,10 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .ntfold[aria-expanded="true"] svg{transform:rotate(180deg)}
 .ntsent .ntlist{margin:0;padding:0 var(--s2) var(--s2)}
 .ntempty{display:flex;flex-direction:column;align-items:center;gap:var(--s3);text-align:center}
+.shsee{display:flex;flex-direction:column;gap:var(--s2);margin-top:var(--s4)}
+.shseeh{display:flex;align-items:center;gap:var(--s2)}
+.shrule{margin:var(--s1) 0 0;color:var(--ink2);font-size:var(--t-sub)}
+.shrule b{color:var(--ink)}
 /* A request's two buttons go under the name when the row is too narrow for both and the name (320px). */
 .frwrap{flex-wrap:wrap}
 .frwrap .lbl{flex:1 1 5em;min-width:5em}

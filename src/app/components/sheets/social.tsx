@@ -17,7 +17,7 @@ import { cfg } from '../../lib/docs.ts';
 import { suggestHandle } from '../../lib/firstrun.ts';
 import { Preview, statusOf, useHandleCheck } from '../ProfileParts.tsx';
 import { Camera } from '../icons.tsx';
-import { publishNow } from '../../lib/sharecard.ts';
+import { buildCard, cardRows, publishNow } from '../../lib/sharecard.ts';
 import {
   blockedName,
   deleteComment,
@@ -391,16 +391,52 @@ export function ShareSheet(): ReactNode {
         {row('target', 'Hit the week’s target', 'For any study plan, once it’s hit')}
         {row('names', 'Finished a plan or an exam', 'Plan and exam names')}
       </div>
-      <h3>Nutrition and body</h3>
-      <div className="list">
-        <div className="row">
-          <span className="lbl">
-            <span className="what">Weight and measurements</span>
-          </span>
-          <span className="val">Never shared</span>
-        </div>
-      </div>
+      <FollowersSee on={on} name={me.name} handle={me.handle} {...(me.pic ? { pic: me.pic } : {})} />
+      <h3>Posts</h3>
+      <p className="shrule">
+        A post is made when you finish a workout, hit the week’s study target, or finish an exam or plan you share.
+      </p>
+      <p className="shrule">
+        <b>Never shared:</b> weight, measurements, meals, habits, physio.
+      </p>
     </SheetPage>
+  );
+}
+
+/** "What followers see" (Tom, 28 Dec): this week's card as the switches stand now, drawn as a follower's "This week";
+ *  it changes as they are switched. With none on, nothing is shared. */
+function FollowersSee(p: { on: Share; name: string; handle: string; pic?: number }): ReactNode {
+  const any = Object.values(p.on).some(Boolean),
+    rows = any ? cardRows(buildCard(p.on)) : [];
+  return (
+    <section className="card shsee" aria-labelledby="sh-see" aria-live="polite">
+      <h3 id="sh-see" className="over">
+        What followers see
+      </h3>
+      <div className="shseeh">
+        <Face name={p.name} handle={p.handle} {...(p.pic ? { pic: p.pic } : {})} size="sm" />
+        <b>This week</b>
+      </div>
+      {rows.length ? (
+        <ul className="frrows">
+          {rows.map((r, i) => (
+            <li key={`${i}-${r.title}`}>
+              <span className="what">{r.title}</span>
+              {r.sub ? <small>{r.sub}</small> : null}
+              {r.lines ? (
+                <ul className="frtops">
+                  {r.lines.map((l, j) => (
+                    <li key={`${j}-${l}`}>{l}</li>
+                  ))}
+                </ul>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <small>{any ? 'Nothing yet this week.' : 'Nothing is shared.'}</small>
+      )}
+    </section>
   );
 }
 

@@ -437,7 +437,7 @@ describe('the pages', () => {
     expect(text(html('FriendPage'))).toContain('Kim isn’t sharing anything yet.');
     expect(text(html('FriendPage'))).not.toContain('This week');
   });
-  it('What I share: everything off before saving, "Never shared" for weight, and no search switch (13 Dec)', () => {
+  it('What I share: everything off before saving, what is never shared, and no search switch (13 Dec)', () => {
     _setSocialForTest({ ...NONE, share: null });
     const h = html('ShareSheet'),
       t = text(h);
@@ -448,9 +448,13 @@ describe('the pages', () => {
       'Study',
       'Hit the week’s target',
       'Finished a plan or an exam',
-      'Nutrition and body',
-      'Weight and measurements',
-      'Never shared',
+      // Tom, 28 Dec: the preview, the posts rule and what never leaves.
+      'What followers see',
+      'This week',
+      'Nothing is shared.',
+      'Posts',
+      'A post is made when you finish a workout, hit the week’s study target, or finish an exam or plan you share.',
+      'Never shared: weight, measurements, meals, habits, physio.',
     ])
       expect(t, s).toContain(s);
     expect(t).not.toContain('find me in search');
@@ -465,6 +469,22 @@ describe('the pages', () => {
     _setSocialForTest({ ...NONE, share: { ...SHARE_OFF, names: true } });
     expect(html('ShareSheet')).toMatch(/aria-checked="true"[^>]*aria-labelledby="sh-names-t"/);
     expect(html('ShareSheet')).toMatch(/aria-checked="false"[^>]*aria-labelledby="sh-workouts-t"/);
+  });
+  // Tom, 28 Dec: "What followers see", this week's card as the switches stand, drawn as a follower's "This week".
+  it('What followers see: this week’s card as the switches stand now; nothing on, nothing is shared', () => {
+    vi.useFakeTimers({ now: new Date(`${TODAY}T12:00:00`), toFake: ['Date'] });
+    useDocs({ [WEEK]: lift('lowerA', {}, '18:00', '18:52') }, plan);
+    _setSocialForTest({ ...NONE, share: { ...SHARE_OFF, target: true } });
+    let t = text(html('ShareSheet'));
+    expect(t).toContain('Nothing yet this week.');
+    expect(t).not.toContain('Nothing is shared.');
+    _setSocialForTest({ ...NONE, share: { ...SHARE_OFF, workouts: true } });
+    t = text(html('ShareSheet'));
+    expect(t).toContain('1 workout');
+    expect(t).toContain('Last: Lower A · 52 min');
+    _setSocialForTest({ ...NONE, share: SHARE_OFF });
+    expect(text(html('ShareSheet'))).toContain('Nothing is shared.');
+    vi.useRealTimers();
   });
   it('Friends settings: What I share is a row; search is no longer there', () => {
     _setSocialForTest({ ...NONE, share: null });

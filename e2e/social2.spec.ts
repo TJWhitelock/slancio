@@ -127,9 +127,15 @@ test('nothing until saved; a finished workout reaches a follower; switched off i
     await expect(s.getByRole('switch', { name: n })).toHaveAttribute('aria-checked', 'false');
   // Food is never shared (Tom, 28 Dec): no protein switch, whatever the food tracking.
   await expect(s.getByRole('switch', { name: 'Protein target hit' })).toHaveCount(0);
+  // What followers see (Tom, 28 Dec): live, as a follower's "This week"; nothing until a switch is on.
+  const see = s.getByRole('region', { name: 'What followers see' });
+  await expect(see).toContainText('Nothing is shared.');
   await s.getByRole('switch', { name: 'Finished workouts' }).click();
   await expect(s.getByRole('switch', { name: 'Finished workouts' })).toHaveAttribute('aria-checked', 'true');
-  await expect(s.getByText('Never shared')).toBeVisible();
+  await expect(see).toContainText('1 workout');
+  await expect(see).not.toContainText('Nothing is shared.');
+  await expect(s.getByText('A post is made when you finish a workout')).toBeVisible();
+  await expect(s.getByText('Never shared: weight, measurements, meals, habits, physio.')).toBeVisible();
   await expect(s.getByRole('switch', { name: /Weight/ })).toHaveCount(0);
   await s.getByRole('button', { name: 'Save' }).click();
   await expect(said(b)).toContainText('Saved');
