@@ -34,8 +34,16 @@ const plan = (sex: 'female' | 'male' | null): string =>
     if (sex) c.settings.sex = sex;
     else delete c.settings.sex;
   });
+/** A picture of the screen; `full`, the whole page, or a sheet at its whole height (the phone made tall enough, then
+ *  back), once nothing is moving. */
 const shot = async (page: Page, name: string, full = false): Promise<void> => {
-  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: full });
+  const vp = page.viewportSize();
+  const tall = full && (await page.locator('#sheet').count()) > 0;
+  if (tall && vp) await page.setViewportSize({ width: vp.width, height: 1700 });
+  // Once sheets and pages have finished moving.
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: full && !tall });
+  if (tall && vp) await page.setViewportSize(vp);
 };
 
 test('set-up: Body measurements beside the targets, never ticked to start; ticked, it is on in What you track', async ({
@@ -122,6 +130,7 @@ test('the measurement sheet: the Female drawing from Sex, a toggle that changes 
   await expect(sheet.getByLabel('Chest in cm')).toHaveValue('93.5');
   await expect(pick.getByRole('radio', { name: 'Female', exact: true })).toHaveAttribute('aria-checked', 'true');
   await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await expect(sheet).toHaveCount(0);
   await shot(page, 'body-log', true);
   // Removing a day's measurements has Undo.
   await page.getByRole('button', { name: /^Remove measurements for/ }).click();
@@ -219,7 +228,7 @@ test('Progress: the measurements with no ratio; Settings › What you track says
   const table = page.locator('#app .scroll[aria-labelledby="wh-h"]');
   for (const n of ['Waist', 'Hips', 'Chest', 'Thigh']) await expect(table).toContainText(n);
   await sec.scrollIntoViewIfNeeded();
-  await shot(page, 'progress-no-ratio');
+  await shot(page, 'progress-no-ratio', true);
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
   const sw = page.getByRole('switch', { name: 'Body measurements' });
