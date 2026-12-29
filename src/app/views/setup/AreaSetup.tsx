@@ -26,7 +26,7 @@ import { InfoButton } from '../../components/sheets/about.tsx';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
 import { weighFreq } from '../../lib/weighins.ts';
 import { DayPicker, Num, WEEK } from '../onboarding/fields.tsx';
-import { FOOD_PICKS, type FoodPick, pickOf, showsTargets, trackOf } from '../../lib/foodlog.ts';
+import { FOOD_PICKS, type FoodPick, pickOf, trackOf } from '../../lib/foodlog.ts';
 import { macroPref } from '../../lib/macroby.ts';
 import { FoodPart, Part, type SetAll, type SetAnswer } from '../onboarding/steps.tsx';
 
@@ -234,15 +234,13 @@ function DietSetup(): ReactNode {
             <RowBtn key={f.v} title={f.t} meta={f.d} checked={pick === f.v} onClick={() => choose(f.v)} />
           ))}
         </ChoiceRows>
-        {showsTargets(a.track) ? (
-          <SwitchRow
-            id="su-kcal"
-            t="Show calories"
-            d="Off for protein only"
-            on={a.track.kcal}
-            flip={() => track({ kcal: !a.track.kcal })}
-          />
-        ) : null}
+        <SwitchRow
+          id="su-kcal"
+          t="Show calories"
+          d="Off for protein only"
+          on={a.track.kcal}
+          flip={() => track({ kcal: !a.track.kcal })}
+        />
       </Part>
       <FoodPart a={a} set={set} setA={setA} />
       {a.track.weight ? (

@@ -4,7 +4,7 @@
 // had". Today is unchanged. The clock is pinned (a Wednesday at 12:30), so nothing depends on the day the run is on.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { goTab } from './shell.ts';
+import { goTab, openSettings, toTab } from './shell.ts';
 
 /** Wednesday 16 Dec 2026, 12:30. */
 const AT = new Date(2026, 11, 16, 12, 30);
@@ -160,11 +160,11 @@ test('daily total: Enter today’s totals, then a small Aim per meal table of kc
   expect(
     await page.locator('table.aims').evaluate((t) => t.scrollWidth <= (t.parentElement as HTMLElement).clientWidth),
   ).toBe(true);
-  await shot(page, '3-daily-total');
+  await shot(page, '3-daily-total', 'table.aims');
   await page.context().close();
 });
 
-test('Tick it’s done: each meal is its name and a tick, with no aim and no idea', async ({ browser, baseURL }) => {
+test('Tick meals: each meal is its name and a tick, with no aim and no idea', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'aimsc@example.com', 'tick');
   await expect(rows(page).locator('.what')).toHaveText([
@@ -197,9 +197,10 @@ test('320 px with text at 200%: the aims rows fit, the table fits its card with 
   await tapsAndWidth(page, 'section[aria-labelledby="mp-h"]', 320);
   await shot(page, '5-narrow-per-meal');
   // Enter the day's totals (batch E: chosen in Settings › What you track): the table fits too.
-  await page.goto('/#more/track');
+  await openSettings(page);
+  await page.getByRole('button', { name: /^What you track/ }).click();
   await page.getByLabel('Enter the day’s totals').check();
-  await page.goto('/#diet');
+  await toTab(page, 'Nutrition');
   await expect(page.getByRole('table', { name: 'Aim per meal' })).toBeVisible();
   // At this size each meal's name goes above its figures, so the table fits its card: nothing scrolls inside it, and
   // every meal, figure and header (Protein too) is inside the card without scrolling.
@@ -218,7 +219,7 @@ test('320 px with text at 200%: the aims rows fit, the table fits its card with 
   expect(fit).toEqual({ scrolls: false, out: [], overflowing: [] });
   await expect(page.getByRole('columnheader', { name: 'Protein' })).toBeInViewport();
   await expect(page.getByRole('row', { name: /Dinner/ })).toContainText('42 g');
-  await tapsAndWidth(page, 'section[aria-labelledby="mp-h"]', 320);
+  await tapsAndWidth(page, 'section[aria-labelledby="ap-h"]', 320);
   await shot(page, '6-narrow-daily-total', 'table.aims');
   await page.context().close();
 });

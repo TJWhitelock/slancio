@@ -14,7 +14,7 @@ import {
   setupFlow,
   closeSettings,
 } from './shell.ts';
-import { addSubject, pickBorn, pickOption, pickTicks, pickPlanBy } from './pick.ts';
+import { addSubject, logFood, pickBorn, pickOption, pickTicks, pickPlanBy } from './pick.ts';
 
 /** Track macros meal by meal (18 Dec): the meals list with Add food on the hero. */
 function withMacroBy(backup: string, macros: boolean): string {
@@ -511,6 +511,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
       'food-what': async () => {
         await pick('Diet', 'Pescatarian');
         await pickTicks(page, 'Allergies', ['None']);
+        await logFood(page, 'Enter the day’s totals');
         await fits('What you eat');
       },
       'food-targets': async () => {

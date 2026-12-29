@@ -3,7 +3,7 @@
 // or choose No." and moves to "+ Add a session". No hides the list and the sessions aren't used; Yes again shows them.
 // Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { addSetSession, pickOption, pickTicks } from './pick.ts';
+import { addSetSession, logFood, pickOption, pickTicks } from './pick.ts';
 import { aboutYou } from './shell.ts';
 import { who } from './fixture.ts';
 
@@ -120,6 +120,7 @@ test('Set sessions: Yes lists them with + Add, × removes one, No and Yes keep i
   await expect(q(page)).toHaveText('What you eat');
   await page.getByRole('radiogroup', { name: 'Diet' }).getByRole('radio', { name: 'No limits', exact: true }).click();
   await pickTicks(page, 'Allergies', ['None']);
+  await logFood(page, 'Enter the day’s totals');
   await next(page).click();
   await expect(q(page)).toHaveText('Your targets');
   await page.getByLabel('Height (cm)').fill('170');

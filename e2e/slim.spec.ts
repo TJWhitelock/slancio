@@ -73,6 +73,7 @@ async function slimRun(page: Page, shot?: (name: string) => Promise<void>, cardi
   await expect(q(page)).toHaveText('What you eat');
   await radio(page, 'Diet', 'Vegetarian');
   await pickTicks(page, 'Allergies', ['None']);
+  await logFood(page, 'Enter the day’s totals');
   await shot?.('5-food-what');
   await next(page).click();
   await expect(q(page)).toHaveText('Your targets');

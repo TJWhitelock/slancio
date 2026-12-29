@@ -66,7 +66,7 @@ test('a day gone by: its foods removed on its Diet page, and Back goes to Today 
   await expect(page.locator('#app .navbar h1')).toHaveText(`Nutrition · ${fmtD(day(0, 12))}`);
   await expect(page).toHaveURL(/#diet\/day\/\d{4}-\d{2}-\d{2}$/);
   await expect(page.locator('#tabs')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Remove Protein +20 g' }).click();
+  await page.getByRole('button', { name: 'Remove Shake' }).click();
   await expect(page.locator('#toast')).toContainText('Removed');
   await expect(page.locator('ul.foods li.row')).toHaveCount(0);
   // Back: Today, still on Monday, with the focus back on the row that opened the page.
