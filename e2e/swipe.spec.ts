@@ -151,6 +151,9 @@ test('a workout row: a swipe left offers the workout menu’s options, a swipe r
   if (!baseURL) throw new Error('no baseURL');
   // Monday morning: the 18:00 workout is still to come today.
   const page = await open(browser, baseURL, 'swipegym@example.com', day(0, 11, 10));
+  // Centred, as below: with the top of Today shorter (no Check these notice, 28 Dec), the row can sit under the add
+  // button or the tab bar, which take the touch.
+  await gymRow(page).evaluate((e) => e.scrollIntoView({ block: 'center' }));
   // Right: a workout is ticked off by finishing it, so nothing happens (and Train does not open).
   await swipe(page, gymRow(page), 130);
   await expect(here(page)).toHaveText('Today');
