@@ -1235,6 +1235,7 @@ describe('Just the days: only the end-of-day reminder (owner, 26 Dec 20:59)', ()
       sub = {
         user: 'u',
         endpoint: 'e',
+        t: 0,
         p256dh: '',
         auth: '',
         tz: 'UTC',

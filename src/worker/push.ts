@@ -66,6 +66,11 @@ export const WORK_LATE_MINS = 10;
  *  not opened), the evening reminder stops until the app sends one again: nightly pings to someone who has stopped
  *  opening the app are nagging. */
 export const FRESH_MS = 7 * 86_400_000;
+/** The same for the morning and meal reminders (audit change 2, Tom, 28 Dec): they go only while this person has sent a
+ *  schedule, or this phone was saved, in the last 7 days (the app sends both when it is opened, the phone at least once a
+ *  day), and come back on the next open. */
+export const opened = (scheduleAt: number | null | undefined, phoneAt: number, now: number): boolean =>
+  (scheduleAt ?? 0) >= now - FRESH_MS || phoneAt >= now - FRESH_MS;
 /** Friends notifications (stage 4): a follow request, kudos, a comment. The push says only which, and for kudos and
  *  comments the post's random id (so a tap opens it): no names, no text. */
 export type FriendKind = 'fr' | 'fk' | 'fc';
@@ -247,6 +252,8 @@ export function localNow(now: Date, tz: string): { date: string; mins: number } 
 export interface Sub {
   user: string;
   endpoint: string;
+  /** When this phone was last saved (ms): the app saves it again at least once a day while it is opened. */
+  t: number;
   p256dh: string;
   auth: string;
   tz: string;
@@ -599,6 +606,8 @@ export async function runReminders(
     stamps = new Map(
       stampRows.map((r) => [r.user, r.t == null ? undefined : r.t >= now.getTime() - FRESH_MS] as const),
     ),
+    // When each person last sent a schedule (ms), for the morning and meal reminders.
+    stampAt = new Map(stampRows.map((r) => [r.user, r.t] as const)),
     // Just the days (26 Dec): only "Anything left to tick", on any day, covered by the schedule or not.
     endOnly = new Set(stampRows.filter((r) => r.endonly === 1).map((r) => r.user)),
     works = new Map<string, string[]>(),
@@ -714,8 +723,9 @@ export async function runReminders(
     const quietUser = quiets.get(s.user),
       eveningQuiet =
         !!quietUser && !!s.evening && TIME.test(s.evening) && quietAt(today, timeMins(s.evening), quietUser);
-    for (const k of due(s, now, offs.has(`${s.user}|${today}`) || endOnly.has(s.user)).filter(
-      (k) => k !== 'e' || (eveningOk(s.user, today) && !eveningQuiet),
+    const recent = opened(stampAt.get(s.user), Number(s.t), now.getTime());
+    for (const k of due(s, now, offs.has(`${s.user}|${today}`) || endOnly.has(s.user)).filter((k) =>
+      k === 'e' ? eveningOk(s.user, today) && !eveningQuiet : recent,
     )) {
       const date = today,
         meal = k === 'm' || k === 'e' ? null : (MEAL_SLOTS.find((m) => MEAL_KINDS[m] === k) ?? null),

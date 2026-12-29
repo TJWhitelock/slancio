@@ -142,6 +142,7 @@ describe('when a reminder is due', () => {
   const s = (o: Partial<Sub> = {}): Sub => ({
     user: 'alex@example.com',
     endpoint: FCM,
+    t: 0,
     p256dh: '',
     auth: '',
     tz: 'Europe/London',
@@ -1282,6 +1283,33 @@ describe('before a workout (16 Dec, phase 1)', () => {
     await put([['2026-12-14', 'x']], 2000);
     expect((await run('2026-12-14T21:02:00Z')).sent).toBe(1);
   });
+  // Audit change 2 (Tom, 28 Dec): as the evening one, the morning and meal reminders stop after 7 days with no schedule
+  // sent (the app not opened), and come back on the next open: a schedule sent, or this phone saved again.
+  it('morning and meal reminders stop after 7 days with no schedule sent, and come back on the next open', async () => {
+    await phone({ morning: '07:30', meals: { lunch: '12:30' }, work: null });
+    await put([['2026-12-20', 'x']]);
+    const day = 86_400_000,
+      at = Date.parse('2026-12-14T07:31:00Z'),
+      age = (d: number) => {
+        sqlite.exec(`UPDATE remind_stamp SET t = ${at - d * day}`);
+        sqlite.exec(`UPDATE push SET t = ${at - d * day}, m_sent = NULL, meals_sent = NULL`);
+      };
+    age(6);
+    expect((await run('2026-12-14T07:31:00Z')).sent).toBe(1);
+    expect((await run('2026-12-14T12:31:00Z')).sent).toBe(1);
+    age(8);
+    expect((await run('2026-12-14T07:31:00Z')).sent).toBe(0);
+    expect((await run('2026-12-14T12:31:00Z')).sent).toBe(0);
+    // Opened again: a new schedule, and they come back.
+    await put([['2026-12-20', 'x']], 2000);
+    expect((await run('2026-12-14T07:32:00Z')).sent).toBe(1);
+    // Or this phone saved again (the app sends it once a day when opened), with no schedule at all.
+    sqlite.exec('DELETE FROM remind_stamp');
+    sqlite.exec(`UPDATE push SET t = ${at - 8 * day}, m_sent = NULL`);
+    expect((await run('2026-12-14T07:33:00Z')).sent).toBe(0);
+    sqlite.exec(`UPDATE push SET t = ${at - day}`);
+    expect((await run('2026-12-14T07:34:00Z')).sent).toBe(1);
+  });
   // Phase 2 (16 Dec): the bell lists reminders already sent, for 2 days: kind and time only, one row per reminder even
   // with two phones, only for its own person.
   const sentList = async (jwt = alex) =>
@@ -1341,6 +1369,7 @@ describe('before a workout (16 Dec, phase 1)', () => {
 const base = (): Sub => ({
   user: 'alex@example.com',
   endpoint: FCM,
+  t: 0,
   p256dh: '',
   auth: '',
   tz: 'Europe/London',
