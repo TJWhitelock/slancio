@@ -303,26 +303,17 @@ function Stats(): ReactNode {
       {on.body ? (
         <Sec id="wh-h" title="Waist and hips" action={<LogBody />}>
           {sf.waist.length || sf.hips.length ? (
-            <>
-              <LineChart
-                label="Waist and hips, change since week 1"
-                series={[
-                  { name: 'Waist', pts: inL(sf.waist), color: 'var(--plan)' },
-                  { name: 'Hips', pts: inL(sf.hips), color: 'var(--move)', dash: true },
-                ]}
-                unit={lax.unit}
-                fmtX={fx}
-                minSpan={2}
-              />
-              {sf.ratio ? (
-                <small className="num">
-                  Waist to hip ratio {sf.ratio.now.toFixed(2)}
-                  {sf.ratio.now !== sf.ratio.was
-                    ? `, ${sf.ratio.now < sf.ratio.was ? 'down' : 'up'} from ${sf.ratio.was.toFixed(2)}`
-                    : ''}
-                </small>
-              ) : null}
-            </>
+            // No ratio or verdict on body shape (batch F, 28 Dec): only each measurement's change.
+            <LineChart
+              label="Waist and hips, change since week 1"
+              series={[
+                { name: 'Waist', pts: inL(sf.waist), color: 'var(--plan)' },
+                { name: 'Hips', pts: inL(sf.hips), color: 'var(--move)', dash: true },
+              ]}
+              unit={lax.unit}
+              fmtX={fx}
+              minSpan={2}
+            />
           ) : (
             <Empty>Measurements in this period show here.</Empty>
           )}

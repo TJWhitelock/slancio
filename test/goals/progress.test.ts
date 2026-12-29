@@ -68,13 +68,9 @@ describe('waist and hips since week 1', () => {
     expect(s.waist.map((p) => p.y)).toEqual([-0.6, -1.2]);
     expect(s.hips.map((p) => p.y)).toEqual([0.2, 0.5]);
   });
-  it('gives the waist to hip ratio now and at the start', () => {
+  it('works out no ratio of any kind (batch F: no ratios or verdicts on body shape)', () => {
     setup({}, meas);
-    expect(sinceFirst('2026-11-10', '2026-12-07').ratio).toEqual({ now: 0.78, was: 0.8 });
-  });
-  it('has no ratio without both measurements on one day', () => {
-    setup({}, [{ d: '2026-11-02', waist: 80, hips: null }]);
-    expect(sinceFirst('2026-11-01', '2026-12-07').ratio).toBeNull();
+    expect(Object.keys(sinceFirst('2026-11-10', '2026-12-07')).sort()).toEqual(['hips', 'waist']);
   });
 });
 

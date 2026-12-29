@@ -64,12 +64,8 @@ export function rolling7(from: string, to: string): Pt[] {
   return out;
 }
 
-/** Waist and hips in the range as the change from the very first measurement, and the waist-to-hip ratio now and at
- *  the start (from the first and latest days with both). */
-export function sinceFirst(
-  from: string,
-  to: string,
-): { waist: Pt[]; hips: Pt[]; ratio: { now: number; was: number } | null } {
+/** Waist and hips in the range as the change from the very first measurement (no ratios: batch F, 28 Dec). */
+export function sinceFirst(from: string, to: string): { waist: Pt[]; hips: Pt[] } {
   const ms = body()
     .meas.filter((m) => m.d <= to)
     .sort((a, b) => a.d.localeCompare(b.d));
@@ -79,13 +75,7 @@ export function sinceFirst(
     if (base == null) return [];
     return has.filter((m) => m.d >= from).map((m) => ({ x: diffD(m.d, from), y: r1((m[k] ?? 0) - base) }));
   };
-  const both = ms.filter((m) => m.waist && m.hips),
-    q = (m: (typeof both)[number] | undefined): number => Math.round(((m?.waist ?? 0) / (m?.hips ?? 1)) * 100) / 100;
-  return {
-    waist: line('waist'),
-    hips: line('hips'),
-    ratio: both.length ? { now: q(both[both.length - 1]), was: q(both[0]) } : null,
-  };
+  return { waist: line('waist'), hips: line('hips') };
 }
 
 /** Whether anything has been logged yet: a tick, a meal, a set, a habit, a weigh-in, totals, study or a measurement.
