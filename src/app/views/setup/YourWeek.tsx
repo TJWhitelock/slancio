@@ -236,7 +236,8 @@ const LIKES: { v: Activity | 'class'; l: string }[] = [
 ];
 /** "Cardio" (mockup screen 2; D3, D4): the days you could train when Weight training isn't picked, the cardio you like,
  *  the run question with Run ticked, then cardio sessions a week (set sessions apart, D2), how long each one is and
- *  the day of the longer one, each only when it applies. */
+ *  the day of the longer one, each only when it applies, each with a line saying what it changes (batch D); with Days
+ *  and times and no weight training, the cardio start time; and in the first run, "Training for an event?". */
 export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   const id = useId(),
     acts = d.cardioActs ?? [],
@@ -282,6 +283,7 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
               onChange={(n) => set({ ...d, cardioPer: n })}
             />
           </div>
+          <small className="fhint">{F.CARDIO_PER_LINE}</small>
           {F.cardioCapLine(d) ? <small className="fhint">{F.cardioCapLine(d)}</small> : null}
         </>
       ) : null}
@@ -292,6 +294,7 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
           items={F.CARDIO_MINS.map((v) => ({ v, l: `${v} min` }))}
           value={d.cardioMins ?? null}
           onPick={(v) => set({ ...d, cardioMins: v })}
+          line={F.cardioMinsLine(d)}
         />
       ) : null}
       {F.longAsked(d) ? (
@@ -309,10 +312,41 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
           ]}
           value={d.cardioLong ?? null}
           onPick={(v) => set({ ...d, cardioLong: v, longPicked: null })}
+          line={F.longLine(d)}
         />
       ) : null}
       {F.cardioTimeOn(d, 'ex-cardio') ? <CardioTime d={d} set={set} /> : null}
+      {F.eventRowOn() ? <EventRow /> : null}
     </>
+  );
+}
+/** "Training for an event? Set it up after this." (batch D; Fable's 28 Dec research, change 1): a tap ticks the wish,
+ *  and Your first week opens the goal sheet once set-up is saved. Nothing about the goal is asked here. */
+function EventRow(): ReactNode {
+  const on = F.eventWanted();
+  return (
+    <div className="list group optlist" data-q="event">
+      <button
+        type="button"
+        className="row rowb"
+        aria-pressed={on}
+        aria-labelledby="xp-event"
+        aria-describedby="xp-eventd"
+        onClick={() => F.wantEvent(!on)}
+      >
+        <span className="lbl">
+          <span className="what" id="xp-event">
+            Training for an event?
+          </span>
+          <small id="xp-eventd">Set it up after this.</small>
+        </span>
+        {on ? (
+          <span className="mark">
+            <Check />
+          </span>
+        ) : null}
+      </button>
+    </div>
   );
 }
 

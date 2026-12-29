@@ -18,6 +18,8 @@ import { ownMeta, ownTitle } from '../train/Cardio.tsx';
 import { extraMeta, extraTitle } from '../../lib/cardiowords.ts';
 import { SPORT_CHOICES } from '../../../shared/model/trainer.ts';
 import * as F from '../../lib/flow.ts';
+import { cfg } from '../../lib/docs.ts';
+import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { timesMode } from '../../lib/areas.ts';
 import { OptionList } from '../../components/ui.tsx';
 import { usePageSheet } from '../../components/pickers.tsx';
@@ -134,6 +136,9 @@ export function useSessionSheet(
       <SessionEditor
         key={opened}
         light
+        // The cardio picked on the Cardio page comes first (batch D), and How hard's lines follow the plan's setting.
+        mine={[...(d.cardioActs ?? []), ...(d.cardioMore?.includes('class') ? (['class'] as Activity[]) : [])]}
+        afterHard={exerciseOf(cfg()).plan?.cardio?.noHardBeforeLegs ?? true}
         askTime={timesMode()}
         start={cur}
         {...(curX ? { startExtra: curX } : {})}

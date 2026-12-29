@@ -208,6 +208,10 @@ function LastLook(): ReactNode {
     cardioAt = F.cardioTimesNow(),
     studyAt = F.studyTimeNow(),
     unplaced = F.studyUnplaced();
+  // "Training for an event?" ticked on the Cardio page (batch D): the goal sheet opens over this page, once.
+  useEffect(() => {
+    F.openEventWish();
+  }, []);
   usePageSheet(timesId, {
     title: 'Times',
     body: (
@@ -300,7 +304,8 @@ function LastLook(): ReactNode {
           Study has no set time on {unplaced.map((d) => DN[d]).join(', ')}: no room around the workouts before bed.
         </p>
       ) : null}
-      {/* C15 (Fable's Q3): Train for something stays out of set-up; one link, opened after Today. */}
+      {/* C15 (Fable's Q3): no goal questions in set-up. The link is on the Cardio page too (batch D); this one stays
+          as a backup. */}
       {areas.includes('exercise') ? (
         <button type="button" className="btn text sm self-start lastlink" onClick={F.trainForEvent}>
           Training for an event?

@@ -72,19 +72,40 @@ describe('7: Cardio, short pages', () => {
         pick: { current: () => ({ ok: false, problem: '' }) },
       }),
     );
-    expect([...h.matchAll(/role="radio"[^>]*>([^<]+)</g)].map((m) => m[1]).slice(0, 7)).toEqual([
+    expect([...h.matchAll(/role="radio"[^>]*>([^<]+)</g)].map((m) => m[1]).slice(0, 6)).toEqual([
       'Run',
       'Cycle',
       'Swim',
       'Row',
       'A class',
-      'Walk',
       'Something else',
     ]);
     expect(h).not.toContain('Any day');
     expect(h).not.toContain('How it’s measured');
     expect(h).toContain('aria-expanded="false">More');
-    expect(h).toContain('Left closed: a tick when it’s done, kept the same each week.');
+    // Batch D (Tom's review item 11): no Walk, and the "Left closed" line is gone; nothing picked, so no headings.
+    expect(h).not.toMatch(/>Walk<|Left closed|rghead/);
+    // The cardio picked on the Cardio page comes first, then the rest, each run under its heading (one radio group).
+    const mine = renderToStaticMarkup(
+      el('components/sheets/cardio.tsx', 'SessionEditor', {
+        light: true,
+        taken: new Set(),
+        extras: true,
+        mine: ['cycle', 'class'],
+        pick: { current: () => ({ ok: false, problem: '' }) },
+      }),
+    );
+    expect([...mine.matchAll(/role="radio"[^>]*>([^<]+)</g)].map((m) => m[1]).slice(0, 6)).toEqual([
+      'Cycle',
+      'A class',
+      'Run',
+      'Swim',
+      'Row',
+      'Something else',
+    ]);
+    expect([...mine.matchAll(/class="rghead"[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(['Your cardio', 'Others']);
+    expect(mine.match(/role="radiogroup" aria-label="Activity"/g)).toHaveLength(1);
+    expect(mine).not.toMatch(/role="radio"[^>]*aria-checked="true"/);
     // A run kept the same with no amount: More stays closed, and saves a tick, kept the same.
     const pick = { current: (() => ({ ok: false, problem: '' })) as () => unknown };
     renderToStaticMarkup(

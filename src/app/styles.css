@@ -87,6 +87,9 @@ html:has(#app > .youtabs){scroll-padding-top:calc(var(--youbar-h) + max(57px,cal
 .card.hero,.todayhero{padding:var(--s5);box-shadow:var(--e1)}
 .card > .head{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .chips{display:flex;gap:var(--s2);flex-wrap:wrap}
+/* A heading inside a run of chips (set-up's Add a session: "Your cardio", then "Others"), on a line of its own. */
+.chips .rghead{flex-basis:100%;font-size:var(--t-cap);font-weight:600;color:var(--ink2)}
+.chips .rghead:not(:first-child){margin-top:var(--s1)}
 /* A chip on its own ("How to do it") wraps rather than run off the screen at very large text. */
 :not(.chips) > .chip{max-width:100%;white-space:normal}
 /* A long chip wraps (no clipping, which would also clip its tap area). */

@@ -116,7 +116,8 @@ export function QuickTraining({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNo
 }
 
 /** Run liked (23 Dec): the running question under the chips, one tap, with its one follow-up for 30 minutes or more
- *  (the same answers and rules as the cardio sheet and the full pages), so a new runner starts on run/walk. */
+ *  (the same answers and rules as the cardio sheet and the full pages), so a new runner starts on run/walk. Each answer
+ *  has a line saying where it starts you (batch D). */
 export function QuickRun({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   const id = useId();
   return (
@@ -125,9 +126,10 @@ export function QuickRun({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         <span className="flab" id={`${id}r`}>
           {RUN_QUESTION}
         </span>
+        {/* Each answer says where it starts you (batch D, Tom's review item 9). */}
         <OptionList
           labelledBy={`${id}r`}
-          items={RUN_ANSWERS}
+          items={RUN_ANSWERS.map((x) => ({ ...x, meta: F.runMeta(x.v) }))}
           value={d.cardioRun ?? null}
           onPick={(v) => set({ ...d, cardioRun: v, ...(v === '30' ? {} : { cardioRunFor: null }) })}
         />

@@ -58,7 +58,7 @@ import {
   suggestTargets,
 } from './setup.ts';
 import { go, openSheet } from './ui.ts';
-import { lsDel, lsGet, lsPut, SETUP_DRAFT, SETUP_QUICK } from './storage.ts';
+import { lsDel, lsGet, lsPut, SETUP_DRAFT, SETUP_EVENT, SETUP_QUICK } from './storage.ts';
 import { ageFrom, ageNow } from './born.ts';
 import { addD, DN, dayFull, fmtD, today as todayNow } from '../../shared/model/dates.ts';
 import { placeDay } from './planner.ts';
@@ -87,14 +87,7 @@ import {
   toSuggested,
   withRunAnswer,
 } from '../../shared/model/cardio.ts';
-import {
-  RUN_ANSWERS,
-  RUN_FOR,
-  RUN_QUESTION,
-  type RunAnswer,
-  type RunFor,
-  stageFor,
-} from '../../shared/model/runwalk.ts';
+import { RUN_ANSWERS, RUN_FOR, type RunAnswer, type RunFor, stageFor } from '../../shared/model/runwalk.ts';
 import { daysFor, type WeighFreq, weighFreq } from './weighins.ts';
 import { workNow } from './workplan.ts';
 import { longestFor } from './exercise.ts';
@@ -359,6 +352,7 @@ export function backOf(
 /** The last look's "Go to Today". */
 export function finishFlow(): void {
   lsDel(SETUP_DRAFT);
+  lsDel(SETUP_EVENT);
   endQuick();
   editing = null;
   fineFromSettings = false;
@@ -441,6 +435,24 @@ export function startBothNow(): void {
  *  it: Cancel comes back to the last look, and a goal saved shows in its Workouts row. Start finishes set-up. */
 export function trainForEvent(): void {
   openSheet({ k: 'goal' });
+}
+/** "Training for an event? Set it up after this." on set-up's Cardio page (batch D; Fable's 28 Dec research, change
+ *  1): offered in the first run while no goal plan is in place. No goal questions in set-up. */
+export const eventRowOn = (): boolean => inFlow() && !goalNow();
+/** It was ticked: the wish is kept on this phone until Your first week opens the goal sheet. */
+export const eventWanted = (): boolean => lsGet(SETUP_EVENT) === '1';
+export function wantEvent(on: boolean): void {
+  if (on) lsPut(SETUP_EVENT, '1');
+  else lsDel(SETUP_EVENT);
+  emit();
+}
+/** Your first week, once set-up is saved: the goal sheet opens over it when the wish was ticked (as the link at its
+ *  foot opens it: set-up isn't finished, and Cancel comes back to it). Once only. */
+export function openEventWish(): boolean {
+  if (!eventWanted()) return false;
+  lsDel(SETUP_EVENT);
+  trainForEvent();
+  return true;
 }
 export function _resetFlowForTest(): void {
   bothNow = false;
@@ -1443,6 +1455,31 @@ export const liftsLine = (d: ExDraft): string =>
   d.level === 'new' ? 'Exactly this many each week. New lifters start with up to 3.' : 'Exactly this many each week.';
 /** The line under "Start time" (batch D). */
 export const GYM_TIME_LINE = 'Workouts go in your week at this time.';
+export { runMeta } from './cardiowords.ts';
+/** The line under "Cardio sessions a week" (batch D). */
+export const CARDIO_PER_LINE = 'Set sessions (matches, classes) aren’t counted here.';
+const USUAL_NOUN: Record<Sport, string> = { run: 'easy runs', cycle: 'rides', swim: 'swims', row: 'rows' };
+/** The line under "Each one lasts about" (batch D): which sessions take the length; a run/walk start keeps its own. */
+export function cardioMinsLine(d: ExDraft): string {
+  const sp = sportsOf(d),
+    rw = sp.includes('run') && (!d.cardioRun || onLadder(d)),
+    nouns = sp.filter((a) => a !== 'run' || !onLadder(d)).map((a) => USUAL_NOUN[a]),
+    list = nouns.length > 1 ? `${nouns.slice(0, -1).join(', ')} and ${nouns.at(-1)}` : (nouns[0] ?? '');
+  return [list ? `Your usual ${list}.` : '', rw ? 'Run/walk sessions keep their own length.' : '']
+    .filter(Boolean)
+    .join(' ');
+}
+/** The line under "A longer one on" (batch D): the longer session, by its activity (a run when Run is picked, as the
+ *  plan makes it), and its length as the plan will have it; None: there is none. */
+export function longLine(d: ExDraft): string {
+  if (d.cardioLong === 'none') return 'No longer session: each one is the usual length.';
+  const sp = sportsOf(d),
+    noun = LONG_NOUN[sp.includes('run') ? 'run' : (sp[0] ?? 'run')],
+    mins = fillCardio(fillExercise(d)).longMins;
+  return d.cardioMins
+    ? `One long ${noun} a week, about ${mins} min.`
+    : `One long ${noun} a week, 1.5 times the usual and at least 45 min.`;
+}
 /** "Cardio start time" is asked (batch D): with Days and times, beside the gym's Start time when both are planned, or
  *  on the Cardio page when only cardio is (with a run, ride, swim or row to plan). */
 export const cardioTimeOn = (d: ExDraft, page: 'ex-lift-week' | 'ex-cardio'): boolean =>
@@ -1964,7 +2001,8 @@ export function exGaps(page: ExPage, d: ExDraft): Gap[] {
     if (!sportsOf(d).length && !d.cardioMore?.includes('class'))
       add('cardio-acts', 'Cardio you like', 'Choose at least one kind of cardio');
     if (sportsOf(d).includes('run')) {
-      if (!d.cardioRun) add('cardio-run', RUN_QUESTION, 'Choose how long you can run without stopping');
+      // The shorter label (batch D, Tom's review item 9): "1 left: How long you can run".
+      if (!d.cardioRun) add('cardio-run', 'How long you can run', 'Choose how long you can run without stopping');
       else if (d.cardioRun === '30' && !d.cardioRunFor)
         add('cardio-run-for', 'Running regularly for', 'Choose how long you’ve been running regularly');
     }

@@ -23,6 +23,7 @@ import {
   lighterRuns,
   longWord,
 } from '../../shared/model/goalplan.ts';
+import { blockText, type RunAnswer, stageFor } from '../../shared/model/runwalk.ts';
 import { numWord } from '../../shared/model/trainer.ts';
 import type { CardioLog } from '../../shared/model/types.ts';
 import { fmtDist } from './units.ts';
@@ -276,3 +277,23 @@ export function lighterWords(g: Goal, d: string, step: number, gymDays: number):
 /** A logged session's activity as one word ("Ride", "Class"): for one done without being planned. */
 export const actName = (a: Activity): string =>
   ({ run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row', walk: 'Walk', other: 'Other', class: 'Class' })[a];
+/** The line under each answer to the run question (batch D, Tom's review item 9), from the code: where it puts you
+ *  (the run/walk stage's block, as runwalk.ts has it), or ordinary runs. Set-up's Cardio page and the session sheet. */
+export function runMeta(a: RunAnswer): string {
+  const st = stageFor(a);
+  if (st == null) return 'Ordinary runs from the start';
+  return st === 0 ? 'Brisk walks first, then run/walk' : `Run/walk: ${blockText(st)}`;
+}
+/** "How hard" on set-up's Add a session (batch D, Tom's review item 11: Recommended), one line each from the built
+ *  rules: every set session keeps its day free of weights and other cardio (flow.ts setDaysOf); a long one is the
+ *  week's long session (none is suggested beside it, weekPlan) and a hard one counts in the week's hard sessions; both
+ *  keep legs off the day before (and after, while the cardio plan's setting is on), where the days allow (placeInDays).
+ *  A swim doesn't load the legs, so no legs rule is said for it. */
+export function howLine(how: 'easy' | 'long' | 'tempo', act: Activity | null, afterHard: boolean): string {
+  if (how === 'easy') return 'Only its day is kept free of weights and other cardio.';
+  const legs =
+    act === 'swim'
+      ? ''
+      : ` No legs the day before${afterHard || how === 'long' ? ' or after' : ''}, where there’s room.`;
+  return `${how === 'long' ? 'The week’s long session.' : 'One of the week’s hard sessions.'}${legs}`;
+}
