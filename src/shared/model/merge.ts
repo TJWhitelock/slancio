@@ -13,8 +13,12 @@ import { cleanExamPace, cleanTopics, MAX_TOPICS, plansStored, withStudyPlans } f
 import type { Cfg } from './types.ts';
 import { newerWork } from './work.ts';
 
-/** '*' means the whole document changed here (an undo of a whole document, a restore, or an older change with no detail). */
+/** '*' means the whole document changed here: for the plan, only a brand-new plan or a reset, which replaces the
+ *  other device's whole plan; for a month or the body log, any change with no day detail. */
 export const WHOLE = '*';
+/** The plan's dirty mark for any other change to it (review item 29): combined field by field with the other device's
+ *  (planmerge.ts). */
+export const PLAN_PART = 'plan';
 
 export interface Merged {
   data: unknown;

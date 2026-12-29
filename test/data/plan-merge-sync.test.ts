@@ -163,3 +163,47 @@ describe('the base: the plan as last saved to the account', () => {
     expect(base()).toBeNull();
   });
 });
+
+describe('only a reset or a new plan replaces the whole plan (PLAN_PART / WHOLE)', () => {
+  it('any other change to the plan is marked as a part of it', async () => {
+    fakeServer([ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } })]);
+    const { sync, docs, journal } = await load();
+    await sync.pull();
+    docs.cfg().settings.goal = 'changed';
+    docs.save('cfg');
+    expect(journal.dirtyDays('cfg')).toEqual(['plan']);
+    // An Undo that puts a whole copy back is a change like any other.
+    const back = docs.snapshot(['cfg']);
+    docs.cfg().settings.kcal = 1900;
+    docs.save('cfg');
+    back();
+    expect(journal.dirtyDays('cfg')).toEqual(['plan']);
+  });
+  it('a reset marks the whole plan, and a change after it leaves it so', async () => {
+    fakeServer([ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } })]);
+    const { sync, docs, journal } = await load();
+    await sync.pull();
+    docs.resetPlan();
+    expect(journal.dirtyDays('cfg')).toEqual(['*']);
+    docs.cfg().settings.goal = 'after the reset';
+    docs.save('cfg');
+    expect(journal.dirtyDays('cfg')).toEqual(['*']);
+  });
+  it('a brand-new plan marks the whole plan', async () => {
+    fakeServer([ok({ ...who, docs: {} })]);
+    const { sync, docs, journal } = await load();
+    await sync.pull();
+    docs.setPlan(plan('new'));
+    expect(journal.dirtyDays('cfg')).toEqual(['*']);
+  });
+  it('a month and the body log keep their marks', async () => {
+    fakeServer([ok({ ...who, docs: {} })]);
+    const { sync, docs, journal } = await load();
+    await sync.pull();
+    docs.editDay('2026-12-20').brisk = 10;
+    docs.saveDay('2026-12-20');
+    docs.save('body');
+    expect(journal.dirtyDays('m-2026-12')).toEqual(['2026-12-20']);
+    expect(journal.dirtyDays('body')).toEqual(['*']);
+  });
+});

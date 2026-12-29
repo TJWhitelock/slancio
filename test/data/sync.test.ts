@@ -250,7 +250,7 @@ describe('a recipe saved or logged on an out-of-date phone (batch H review, 28 D
     expect(c.settings.mealPrefs.allergens).toEqual(['milk']);
     expect(c.recipes?.logged).toEqual([{ c: 't-here', m: 'dinner', d: '2026-12-28' }]);
   });
-  it('a save and another plan change: the whole plan counts as changed, as before', async () => {
+  it('a save and another plan change: both parts count as changed (review item 29: never the whole plan)', async () => {
     fakeServer([ok({ user: 'alex@example.com', docs: {} })]);
     const { sync, docs, journal } = await load();
     const r = await import('../../src/app/lib/recipes.ts');
@@ -259,9 +259,9 @@ describe('a recipe saved or logged on an out-of-date phone (batch H review, 28 D
     expect(journal.dirtyDays('cfg')).toEqual(['recipes']);
     docs.cfg().settings.goal = 'this phone';
     docs.save('cfg');
-    expect(journal.dirtyDays('cfg')).toEqual(['*']);
+    expect(journal.dirtyDays('cfg')).toEqual(['recipes', 'plan']);
     r.setSaved('t-two', 'dinner', true);
-    expect(journal.dirtyDays('cfg')).toEqual(['*']);
+    expect(journal.dirtyDays('cfg')).toEqual(['recipes', 'plan']);
   });
 });
 
