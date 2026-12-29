@@ -29,6 +29,7 @@ import { weighFreq } from '../../lib/weighins.ts';
 import { DayPicker, Num, WEEK } from '../onboarding/fields.tsx';
 import { FOOD_PICKS, type FoodPick, showsTargets, trackOf } from '../../lib/foodlog.ts';
 import { FoodPart, Part, type SetAll, type SetAnswer } from '../onboarding/steps.tsx';
+import { BodyChoice } from './parts.tsx';
 
 /** Puts the focus on the screen's heading once the card has gone, so a screen reader carries on from the top. */
 function afterDone(): void {
@@ -207,8 +208,8 @@ function StudySetup(): ReactNode {
 }
 
 /** Diet: the diet type, how food is tracked (batch E: the same four as set-up, nothing picked), and with an answer that
- *  shows them the day's targets and Show calories; then the weigh-in days. Done needs an answer, and Just show my
- *  targets a goal (as set-up). */
+ *  shows them the day's targets and Show calories; then the weigh-in days and body measurements (batch F, unticked).
+ *  Done needs an answer, and Just show my targets a goal (as set-up). */
 function DietSetup(): ReactNode {
   const [a, set, setA] = useAnswers(),
     [pick, setPick] = useState<FoodPick | null>(null),
@@ -270,6 +271,8 @@ function DietSetup(): ReactNode {
           <WeighInChoice freq={weighFreq(a.weighDays)} days={a.weighDays} onPick={(v) => set('weighDays', v)} />
         </Part>
       ) : null}
+      {/* Body measurements beside the weigh-ins (batch F, 28 Dec), as the plan has them. */}
+      <BodyChoice on={a.track.body} onFlip={() => track({ body: !a.track.body })} />
     </SetupCard>
   );
 }

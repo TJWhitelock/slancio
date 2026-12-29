@@ -668,6 +668,8 @@ export interface DietDraft {
   /** Weigh-ins (16 Dec): how often, asked with nothing picked, and the day for once a week. */
   weigh?: Exclude<WeighFreq, 'custom'> | null;
   weighDays?: number[];
+  /** Body measurements (batch F, 28 Dec): ticked or not, never ticked to start; left out, the plan's stays. */
+  body?: boolean;
 }
 /** Study days as people pick them (owner, 18 Dec): every day, weekdays, weekends, or the days chosen. */
 export type DayPreset = 'every' | 'weekdays' | 'weekends' | 'custom';
@@ -996,6 +998,7 @@ function savedDraft(k: SetupArea): AnyDraft {
       protein: s.protein || null,
       weigh: f === 'custom' ? 'weekly' : f,
       weighDays: [...s.weighDays],
+      body: s.track.body,
       // The calculator's answers kept with the targets, and what it was worked out from (so the slim run's Your
       // targets, opened again after a reload, keeps them).
       ...(s.calc
@@ -1204,6 +1207,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
       protein: positive(o.protein),
       ...(o.weigh === undefined ? {} : { weigh: oneOf(o.weigh, ['daily', 'weekly', 'never'] as const) }),
       ...(o.weighDays === undefined ? {} : { weighDays: weekdaysOf(o.weighDays) ?? [] }),
+      ...(typeof o.body === 'boolean' ? { body: o.body } : {}),
     };
   }
   if (k === 'study') {
@@ -2470,6 +2474,8 @@ function saveDiet(d0: DietDraft): Outcome {
       ...base.track,
       food: pick?.food ?? 'meals',
       kcal: d.food === 'meals' ? base.track.kcal : d.targets !== 'none',
+      // Body measurements (batch F): the set-up choice, or the plan's when it wasn't answered.
+      body: d.body ?? base.track.body,
     },
     // The day's totals or meal by meal (batch E: two of the four answers).
     ...(pick?.food === 'mfp' ? { macroBy: pick.byMeal ? ('meal' as const) : ('day' as const) } : {}),

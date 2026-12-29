@@ -8,6 +8,8 @@ import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { measuresCsv } from '../../src/app/lib/csv.ts';
+import { body, cfg } from '../../src/app/lib/docs.ts';
+import * as F from '../../src/app/lib/flow.ts';
 import { MEAS_PLACES, MEAS_POINTS } from '../../src/app/lib/measures.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { cleanBody } from '../../src/shared/model/validate.ts';
@@ -24,6 +26,8 @@ const FILES = [
   'views/settings/track.tsx',
   'views/settings/privacy.tsx',
   'views/settings/data.tsx',
+  'views/setup/DietStep.tsx',
+  'views/setup/QuickSteps.tsx',
 ];
 beforeAll(async () => {
   for (const f of FILES)
@@ -185,5 +189,79 @@ describe('Settings', () => {
   it('Privacy says nothing of photo dates', () => {
     seedDocs();
     expect(html('views/settings/privacy.tsx', 'Privacy')).not.toMatch(/dates you took photos/);
+  });
+});
+
+describe('set-up: Body measurements beside the weigh-ins, never ticked to start', () => {
+  const calc = (p: Partial<F.DietDraft> = {}): F.DietDraft => ({
+    ...F.dietDraft(),
+    diet: 'any',
+    allergens: [],
+    food: 'day',
+    targets: 'calc',
+    age: 30,
+    height: 170,
+    weight: 70,
+    day: 'sit',
+    sessions: 1,
+    aim: 'keep',
+    ...p,
+  });
+  const ask =
+    /role="checkbox" aria-checked="false"[^>]*><span class="lbl"><b id="[^"]+">Body measurements<\/b><small id="[^"]+">Waist, hips, chest, upper arm and thigh, every 4 weeks<\/small>/;
+  it('under the weigh-in question on Your targets', () => {
+    seedDocs({}, (c) => {
+      c.settings.sex = 'female';
+    });
+    const h = html('views/setup/DietStep.tsx', 'DietStep', { page: 'calc-result', d: calc(), set: () => {} });
+    expect(h).toMatch(ask);
+    expect(h.indexOf('How often do you want to weigh in?')).toBeLessThan(h.indexOf('>Body measurements<'));
+  });
+  it('without the calculator, on Nutrition’s page itself; with it, only beside the weigh-ins', () => {
+    seedDocs();
+    const own = html('views/setup/DietStep.tsx', 'DietStep', {
+      page: 'diet-main',
+      d: calc({ food: 'meals', targets: null }),
+      set: () => {},
+    });
+    expect(own).toMatch(ask);
+    const withCalc = html('views/setup/DietStep.tsx', 'DietStep', { page: 'diet-main', d: calc(), set: () => {} });
+    expect(withCalc).not.toContain('>Body measurements<');
+  });
+  it('on the slim first run’s What you eat with Tick meals (it asks no goal, so Nutrition ends there)', () => {
+    seedDocs();
+    const meals = html('views/setup/QuickSteps.tsx', 'QuickFood', { d: calc({ food: 'meals' }), set: () => {} });
+    expect(meals).toMatch(ask);
+    const aims = html('views/setup/QuickSteps.tsx', 'QuickFood', { d: calc({ food: 'aims' }), set: () => {} });
+    expect(aims).not.toContain('>Body measurements<');
+  });
+  it('at the end of the slim first run’s Your targets', () => {
+    seedDocs({}, (c) => {
+      c.settings.sex = 'male';
+    });
+    expect(html('views/setup/QuickSteps.tsx', 'QuickTargets', { d: calc(), set: () => {} })).toMatch(ask);
+  });
+  it('saved as ticked, and left as it was when not answered', () => {
+    seedDocs({}, (c) => {
+      c.settings.sex = 'female';
+    });
+    F._resetFlowForTest();
+    expect(F.saveArea('diet', calc({ weigh: 'never', keep: false, body: true }))).toBeNull();
+    expect(cfg().settings.track.body).toBe(true);
+    expect(F.saveArea('diet', calc({ weigh: 'never', keep: false, body: false }))).toBeNull();
+    expect(cfg().settings.track.body).toBe(false);
+    expect(F.saveArea('diet', calc({ weigh: 'never', keep: false }))).toBeNull();
+    expect(cfg().settings.track.body).toBe(false);
+    expect(body().meas).toEqual([]);
+  });
+  it('a first set-up starts unticked; opening Nutrition again starts from what was saved', () => {
+    seedDocs({}, (c) => {
+      c.settings.sex = 'female';
+    });
+    F._resetFlowForTest();
+    expect(F.draftOf('diet').body ?? false).toBe(false);
+    expect(F.saveArea('diet', calc({ weigh: 'never', keep: false, body: true }))).toBeNull();
+    F._resetFlowForTest();
+    expect(F.draftOf('diet').body).toBe(true);
   });
 });

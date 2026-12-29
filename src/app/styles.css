@@ -2097,3 +2097,9 @@ li.row:has(> .numin) > .numin{margin-left:auto}
 .mwhat small{color:var(--ink2)}
 .munit{flex:0 1 7em;max-width:100%;margin-left:auto;display:flex;align-items:center;gap:var(--s1);color:var(--ink2)}
 .munit input{flex:1 1 0;width:0;min-width:0;text-align:right}
+/* Set-up's Body measurements choice (batch F): at 320 px with the largest type and 200% text, "measurements" is wider
+   than the page, so its title stops growing at the width that still holds the word whole (no smaller than 200% at the
+   usual type), and the tick goes under the words when they need the room. */
+.bodyask{container-type:inline-size}
+.bodyask button{flex-wrap:wrap}
+.bodyask .lbl b{font-size:min(1em,10.8cqi)}

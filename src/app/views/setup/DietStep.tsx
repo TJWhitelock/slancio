@@ -1,6 +1,6 @@
 // The set-up flow's Nutrition step (split from Flow.tsx, 20 Dec): food, how it is logged and targets, then the
 // calculator as pages ending on your targets and weigh-ins.
-import { dietLabel, DIET_ORDER, Grp, Seg } from './parts.tsx';
+import { BodyChoice, dietLabel, DIET_ORDER, Grp, Seg } from './parts.tsx';
 import { unitsNow } from '../../lib/units.ts';
 import { useEffect, useId, type ReactNode } from 'react';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/meals.ts';
@@ -194,6 +194,8 @@ function DietMain({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
       {F.targetsAsked(d) && d.targets === 'own' && d.kcal ? (
         <KcalAsk kcal={d.kcal} ok={d.kcalOk} onOk={(n) => set({ ...d, kcalOk: n })} id="fl-kcal-floor" />
       ) : null}
+      {/* Without the calculator this is Nutrition's last page: body measurements are asked here (batch F). */}
+      {F.calcAsked(d) ? null : <BodyChoice on={d.body === true} onFlip={() => set({ ...d, body: d.body !== true })} />}
     </>
   );
 }
@@ -323,6 +325,7 @@ function CalcTargets({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void
           onPick={(days, f) => set({ ...d, weigh: f, weighDays: days })}
         />
       </Grp>
+      <BodyChoice on={d.body === true} onFlip={() => set({ ...d, body: d.body !== true })} />
     </>
   );
 }

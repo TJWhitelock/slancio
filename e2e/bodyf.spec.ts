@@ -1,10 +1,10 @@
-// Batch F, body measurements (28 Dec; the e2e review's item 23, mockup "body-mocks", Recommended): the measurement
-// sheet with its drawing (Female or Male from Sex, both when Sex is missing) and five rows; the Body log's five columns
-// and no Photos; Progress with no ratio; Settings › What you track. Each test has its own made-up user; the clock is
-// pinned (a Monday, 09:00).
+// Batch F, body measurements (28 Dec; the e2e review's item 23, mockup "body-mocks", Recommended): an unticked choice
+// in set-up; the measurement sheet with its drawing (Female or Male from Sex, both when Sex is missing) and five rows;
+// the Body log's five columns and no Photos; Progress with no ratio; Settings › What you track. Each test has its own
+// made-up user; the clock is pinned (a Monday, 09:00).
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { fixtureLogs, fixturePlan, seed } from './fixture.ts';
-import { openSettings, toTrends } from './shell.ts';
+import { firstRun, openSettings, setupFlow, toTrends } from './shell.ts';
 
 const AT = new Date('2026-12-28T09:00:00');
 const SHOTS = 'test-results/bodyf';
@@ -37,6 +37,43 @@ const plan = (sex: 'female' | 'male' | null): string =>
 const shot = async (page: Page, name: string, full = false): Promise<void> => {
   await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: full });
 };
+
+test('set-up: Body measurements beside the targets, never ticked to start; ticked, it is on in What you track', async ({
+  browser,
+  baseURL,
+}) => {
+  const page = await open(browser, baseURL, 'bodyfsetup@example.com', null);
+  await firstRun(page, { areas: ['Nutrition'], quick: true, flow: 'stay' });
+  await setupFlow(page, {
+    on: {
+      'food-targets': async (p) => {
+        await p.getByLabel('Height (cm)').fill('170');
+        await p.getByLabel('Weight (kg)').fill('70');
+        await p.getByRole('radiogroup', { name: 'Day to day' }).getByRole('radio', { name: 'On my feet' }).click();
+        const ask = p.getByRole('radiogroup', { name: 'Exercise sessions a week' });
+        if (await ask.isVisible()) await ask.getByRole('radio', { name: '1–2', exact: true }).click();
+        await p.getByRole('radiogroup', { name: 'Your weight' }).getByRole('radio', { name: 'Keep steady' }).click();
+        const box = p.getByRole('checkbox', { name: 'Body measurements' });
+        await expect(box).toHaveAttribute('aria-checked', 'false');
+        await expect(box).toHaveAccessibleDescription('Waist, hips, chest, upper arm and thigh, every 4 weeks');
+        await box.scrollIntoViewIfNeeded();
+        await shot(p, 'setup-choice');
+        // A second tap takes it off again; then on.
+        await box.click();
+        await expect(box).toHaveAttribute('aria-checked', 'true');
+        await box.click();
+        await expect(box).toHaveAttribute('aria-checked', 'false');
+        await box.click();
+        expect((await box.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      },
+    },
+  });
+  await expect(page.locator('#tabs')).toBeVisible();
+  await openSettings(page);
+  await page.getByRole('button', { name: /^What you track/ }).click();
+  await expect(page.getByRole('switch', { name: 'Body measurements' })).toHaveAttribute('aria-checked', 'true');
+  await page.context().close();
+});
 
 test('the measurement sheet: the Female drawing from Sex, a toggle that changes only the drawing, five rows saved', async ({
   browser,
