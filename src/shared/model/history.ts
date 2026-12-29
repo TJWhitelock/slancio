@@ -105,8 +105,8 @@ export type ExBefore = Partial<Record<ExercisePart, unknown>> & { whole?: unknow
  *   (Today's study figure, I-int r3 #1) and whether a habit of its plan was done (1 or 0, for whether the day was
  *   active). A day with nothing (all 0, mark 2) is left out.
  * - `targets`: the day's targets and areas tracked, [protein, kcal, carbs, fat, fibre, areas, brisk (weekly minutes),
- *   brisk shown (1 or 0), period tracked (1 or 0, 29 Dec: Trends' period bands)], kept as runs: each applies from its
- *   date to the next one's.
+ *   brisk shown (1 or 0), period tracked (1 or 0, 29 Dec: Trends' period bands), eating times (3 to 6, 29 Dec: the
+ *   day's meal rows and their names)], kept as runs: each applies from its date to the next one's.
  * - `weeks`: [liftTarget, classTarget, studyTarget (hours), briskTarget, protein target, areas, good, study
  *   hours a week as set]. Good was 1 or 0 before 14 Dec; since, 100 plus the week's score as a whole percentage
  *   (100 to 200), or 99 when it had nothing to score (app dated.ts frozenScore). Older apps read either as not good.
@@ -136,7 +136,7 @@ export interface Ledger {
 }
 /** Lengths of the ledger's rows, and a day with nothing in it. */
 export const LEDGER_DAY = 12,
-  LEDGER_TARGETS = 9,
+  LEDGER_TARGETS = 10,
   LEDGER_WEEK = 8;
 const EMPTY_DAY = [0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0];
 /** A week with no cardio sessions. */

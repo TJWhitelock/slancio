@@ -383,7 +383,7 @@ describe('compacting the history never re-judges a past day or week (r4a #7, r4b
         targets: {
           [MON]: [100, 2000, 0, 0, 0, Number.NaN, 150, 1],
           [addD(MON, 2)]: [100, 2000, 0, 0, 0, 7],
-          [addD(MON, 3)]: [100, 2000, 0, 0, 0, 7, 150, 1, 0],
+          [addD(MON, 3)]: [100, 2000, 0, 0, 0, 7, 150, 1, 0, 4],
           [addD(MON, 4)]: [100, 2000, 0, 0, 0, 7, 150],
           // The length before the period switch was kept (29 Dec: beta, no old formats).
           [addD(MON, 5)]: [100, 2000, 0, 0, 0, 7, 150, 1],
@@ -409,7 +409,7 @@ describe('compacting the history never re-judges a past day or week (r4a #7, r4b
     ).toEqual({
       ...ok,
       days: { [MON]: [1, 2, 0, 0, 0, 0, 0, 0, 1, 0, 60, 1] },
-      targets: { [addD(MON, 3)]: [100, 2000, 0, 0, 0, 7, 150, 1, 0] },
+      targets: { [addD(MON, 3)]: [100, 2000, 0, 0, 0, 7, 150, 1, 0, 4] },
       weeks: { [addD(MON, 7)]: [3, 0, 5, 150, 100, 7, 1, 5] },
       // Each habit's names: real keys, real names, by dates in the ledger's span (ledger-habit-names.test.ts has more).
       habitNames: { steps: [[MON, 'Daily steps']] },

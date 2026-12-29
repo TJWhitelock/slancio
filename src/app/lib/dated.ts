@@ -21,6 +21,7 @@ import { activityMins, briskDaily } from './activemins.ts';
 import { habitDone, habitDue, habitOwed } from './habits.ts';
 import { addD, diffD, dow, earlier, mins, today, wkStart } from '../../shared/model/dates.ts';
 import { ALL_SLOTS, CLASS_ID, eatsOf, MAC, type MacKey, slotsFor } from '../../shared/model/defaults.ts';
+import type { EatingTimes } from '../../shared/recipes/rules.ts';
 import {
   type Block,
   type Cfg,
@@ -188,6 +189,8 @@ type DayTargets = {
   showBrisk: boolean;
   /** Period tracking switched on (29 Dec: Trends' period bands, period.ts periodOn). */
   showPeriod: boolean;
+  /** The eating times (29 Dec): the day's meal rows and their names (daySlotsOf). */
+  eats: EatingTimes;
 };
 /** A day's targets and areas tracked: frozen in the ledger, or the day's plan. Every figure shown for a day reads its
  *  targets here (Today's tiles, Eat's hero), never the plan as it is now. */
@@ -205,6 +208,7 @@ export function dayTargets(d: string): DayTargets {
       brisk: row[6] ?? 0,
       showBrisk: row[7] === 1,
       showPeriod: row[8] === 1,
+      eats: eatsOf(row[9]),
     };
   const s = planOn(d).settings;
   return {
@@ -219,6 +223,7 @@ export function dayTargets(d: string): DayTargets {
     brisk: s.brisk,
     showBrisk: s.show.brisk !== false,
     showPeriod: s.show.period === true,
+    eats: eatsOf(s.eats),
   };
 }
 /** A week's targets and areas: frozen in the ledger (with whether it was good), or the week's plan (the targets are
@@ -568,9 +573,10 @@ export function dayCounts(d: string): DayCounts {
     ...(byMeal ? { byMeal: true } : {}),
   };
 }
-/** A day's meal rows (eating times, 22 Dec): its eating times' slots, from that day's plan (`eats`), in the day's
- *  order, and any other slot logged that day (a snack logged before switching down still shows and counts). */
-export function daySlotsOf(d: string, eats: unknown = planOn(d).settings.eats): DaySlot[] {
+/** A day's meal rows (eating times, 22 Dec): its eating times' slots, from that day's plan (`eats`; frozen in the
+ *  ledger once the day is compacted, 29 Dec), in the day's order, and any other slot logged that day (a snack logged
+ *  before switching down still shows and counts). */
+export function daySlotsOf(d: string, eats: unknown = dayTargets(d).eats): DaySlot[] {
   const want = slotsFor(eatsOf(eats)),
     m = readDay(d).meals;
   return ALL_SLOTS.filter((sl) => want.includes(sl) || !!m?.[sl]?.done);
@@ -1224,6 +1230,7 @@ export function ledgerJudge(now: string = today()): Judge {
         t.brisk,
         t.showBrisk ? 1 : 0,
         t.showPeriod ? 1 : 0,
+        t.eats,
       ];
     },
     habits: (d: string) => planOn(d).habits,
