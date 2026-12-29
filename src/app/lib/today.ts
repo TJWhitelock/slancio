@@ -29,7 +29,7 @@ export type Item =
    *  added to this day only. */
   | { k: 'marker'; b: Block | Extra; label: string; t: string; extra?: boolean }
   | { k: 'meal'; slot: DaySlot; t: string; done: boolean }
-  /** In MyFitnessPal mode, the day's totals. */
+  /** With the day’s totals, the day's totals. */
   | { k: 'mfp'; t: string; done: boolean }
   /** A daily habit: one of the person's habits, brisk minutes, or the weigh-in. */
   | { k: 'habit'; key: string; t: string; done: boolean }

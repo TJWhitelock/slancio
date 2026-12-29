@@ -1,7 +1,7 @@
 // Log it (food rework PR 3, 22 Dec 2026; mockup F2 D-2): the recipe on screen logged today, at the size shown, one
 // portion of it. Meal by meal: the meal (today's meals: as many as the eating times, 3 to 6), one line with that portion's
-// figures (Track macros only: "Tick it's done" logs a name), a meal logged already said first, then the button. With
-// Track macros counted by the day's totals (Daily total, the default, or totals entered): no meal to pick, what it adds
+// figures (macros only: "Tick meals" logs a name), a meal logged already said first, then the button. With
+// macros counted by the day's totals (Enter the day’s totals, or totals entered): no meal to pick, what it adds
 // to today's totals, then the button. Undo is in the toast. Nothing about a day ahead, and nothing kept on the phone.
 import { type ReactNode, useReducer, useState } from 'react';
 import { today } from '../../../shared/model/dates.ts';

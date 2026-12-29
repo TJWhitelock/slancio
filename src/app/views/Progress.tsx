@@ -209,7 +209,7 @@ function Stats(): ReactNode {
     weight: tr.weight || wd.length > 0,
     body: tr.body || sf.waist.length > 0 || sf.hips.length > 0,
     train: tr.train || lifts.length > 0 || tot.lifts > 0 || tot.classes > 0,
-    // Protein and calories show only with Track macros (18 Dec); kept while this range has macros logged (Nutrition off,
+    // Protein and calories show only with macros (18 Dec); kept while this range has macros logged (Nutrition off,
     // or Just show my targets, where nothing is logged now).
     food: tr.food === 'mfp' || ((tr.food === 'off' || tr.food === 'aims') && tot.loggedDays > 0),
     habits: tr.habits || tot.brisk > 0,
@@ -809,7 +809,7 @@ export function MacroSection({ trends = false }: { trends?: boolean }): ReactNod
   if (ui.date !== t && !trends) return null;
   const tr = planOn(t).settings.track,
     s = planOn(t).settings;
-  // Macros never with "Tick it's done" (18 Dec).
+  // Macros never with "Tick meals" (18 Dec).
   if (tr.food === 'meals') return null;
   const weeks = weeksIn(rangeStart(range, t), t),
     keys = (Object.keys(MAC) as MacKey[]).filter((k) => (k !== 'kcal' || tr.kcal) && (k !== 'p' || trends)),

@@ -19,7 +19,7 @@ import { SheetPage } from './frame.tsx';
 import { MacroFields, macroNums, macroText } from './parts.tsx';
 
 /**
- * A meal's sheet (food rework, 22 Dec): log what you had. Its aim at the top (Track macros), one of the meals logged
+ * A meal's sheet (food rework, 22 Dec): log what you had. Its aim at the top (with macros), one of the meals logged
  * lately, or type it (numbers optional). A recipe added to the day before the rework still opens from here until its
  * day has passed. Nothing is logged unless one of these is picked, and a day still to come can only be looked at.
  */
@@ -29,7 +29,7 @@ export function MealSheet({ slot: sl }: { slot: DaySlot }): ReactNode {
     logged = m?.done ? m : null,
     later = d > today(),
     kcal = cfg().settings.track.kcal,
-    // With "Tick it's done" (18 Dec) no macros here: a meal is its name.
+    // With "Tick meals" (18 Dec) no macros here: a meal is its name.
     on = macrosOnDay(d),
     macros = (x: { kcal: number; p: number }): string =>
       on ? `${kcal ? `${x.kcal} kcal · ` : ''}${x.p} g protein` : '',
@@ -140,7 +140,7 @@ export function AteSheet({ slot: sl }: { slot: DaySlot }): ReactNode {
     >
       <p className="over">{slotNameOn(sl, ui.date)}</p>
       <Input label="What you ate" value={n} onChange={setN} placeholder="e.g. Pesto pasta with halloumi" />
-      {/* Macros only with Track macros (18 Dec). */}
+      {/* Macros only with macros (18 Dec). */}
       {macrosOnDay(ui.date) ? (
         <>
           <h3>Macros</h3>
@@ -159,7 +159,7 @@ export function FoodSheet(): ReactNode {
   return (
     <SheetPage title="Add food" save={{ l: 'Add', on: () => A.addFood(n, num(k), num(p)) }}>
       <Input label="What was it" value={n} onChange={setN} placeholder="e.g. latte, restaurant meal" />
-      {/* Calories and protein only with Track macros (18 Dec): with "Tick it's done" a name is all. */}
+      {/* Calories and protein only with macros (18 Dec): with "Tick meals" a name is all. */}
       {macrosOnDay(ui.date) ? (
         <div className="grid2">
           {cfg().settings.track.kcal ? (

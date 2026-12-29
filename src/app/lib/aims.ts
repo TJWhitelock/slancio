@@ -10,7 +10,7 @@ import { dayTargets } from './dated.ts';
 import { eatsOn } from './eats.ts';
 import { showsTargets } from './foodlog.ts';
 
-/** A meal's aims on day `d`, or null (Tick it's done, a meal not eaten that day, or no targets). */
+/** A meal's aims on day `d`, or null (Tick meals, a meal not eaten that day, or no targets). */
 export function aimsOn(d: string, slot: DaySlot): MealAims | null {
   const t = dayTargets(d),
     times = eatsOn(d);

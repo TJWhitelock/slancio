@@ -794,7 +794,7 @@ export function toggleMeal(s: DaySlot): void {
 /* ----- meals as ideas (Phase I): nothing is logged until the person says what they had ----- */
 /** A log on day `d`: when it was ticked, and how food was tracked that day (a day gone by is logged as it was then). */
 const ateOn = (d: string): mw.AteOpts => ({ at: tickTime(d), food: trackingOn(d).food });
-/** Stores a log, or says why not; in MyFitnessPal mode it opens the totals instead. */
+/** Stores a log, or says why not; with the day’s totals it opens the totals instead. */
 function logged(r: ReturnType<typeof mw.logAte>, msg: string, d = date(), quiet = false): boolean {
   if (frozen(d)) return false;
   if (!r.ok) {
@@ -821,10 +821,10 @@ export function eatingOut(d: string, s: Slot, on: boolean): void {
   say(`${SLOTN[s]}: ${on ? 'eating out' : 'eating in'}`);
 }
 /** Log it (food rework PR 3, 22 Dec): a recipe logged today, at the moment of logging, whatever day is on screen (a
- *  sheet left open past midnight logs to the new day). With Track macros counted by the day's totals (Daily total, or
+ *  sheet left open past midnight logs to the new day). With macros counted by the day's totals (Enter the day’s totals, or
  *  totals entered), one portion's figures of the size shown are added to today's totals, with Undo putting them back
- *  exactly; no meal is logged. Otherwise to meal `s`: with Track macros its figures, as "I had the idea" logged them,
- *  with "Tick it's done" its name only. A meal logged already is replaced only if the sheet named it (`shown`, checked
+ *  exactly; no meal is logged. Otherwise to meal `s`: with macros its figures, as "I had the idea" logged them,
+ *  with "Tick meals" its name only. A meal logged already is replaced only if the sheet named it (`shown`, checked
  *  again now): if not, nothing is logged and false lets the sheet say what it would replace. From a recipe's page
  *  (`code`), the page's bar says what was logged and carries the Undo (UX review, 23 Dec), so it is only read out. */
 export function logRecipe(s: DaySlot, idea: mw.Idea, shown: string | null = null, code?: string): boolean {

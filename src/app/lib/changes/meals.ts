@@ -55,7 +55,7 @@ export function saveMfp(day: string, m: Mfp): Outcome {
   saveDay(day);
   return done;
 }
-/** Figures added to the day's totals (Log it in Daily total mode, food rework PR 3): to the totals entered, or else to
+/** Figures added to the day's totals (Log it with the day’s totals, food rework PR 3): to the totals entered, or else to
  *  what counts now (the meals and food logged), so nothing drops out. A figure not known adds nothing; fibre is kept. */
 export function addToMfp(
   day: string,

@@ -733,12 +733,12 @@ const kindOf = (x: Item): string =>
       : keyOf(x);
 const sameKind = (a: Item, b: Item): boolean => kindOf(a) === kindOf(b);
 
-/** A ticked meal with no macros shown (18 Dec, "Tick it's done"): what it was, or that it was eaten out. */
+/** A ticked meal with no macros shown (18 Dec, "Tick meals"): what it was, or that it was eaten out. */
 const macrosFree = (m: { n: string; out?: boolean }): string => (m.out ? 'Eating out' : m.n);
 
 /**
  * A meal: what was logged, or (not logged) its name, with its aim on the Nutrition tab. Tapping it opens its sheet, to
- * log what you had (in MyFitnessPal mode, the day's totals); nothing is ever logged by the row itself. Also used on
+ * log what you had (with the day’s totals, the day's totals); nothing is ever logged by the row itself. Also used on
  * Nutrition. Meal ideas are gone (food rework PR 4, 22 Dec): an unlogged meal never shows an idea, "Eating out" or a
  * shuffle, and drawing it reads none of the stored pins, choices or the Meal suggestions switch (all kept as they were).
  */
@@ -750,7 +750,7 @@ export function MealRow(p: {
   part?: boolean;
   readOnly?: boolean;
   /** The Nutrition tab (food rework, 22 Dec): an unlogged meal says its aim ("Aim 600 kcal · 36 g protein"), or null
-   *  for none (Tick it's done, a day gone by, a meal with no aim). Left out (the timeline): no line under it. */
+   *  for none (Tick meals, a day gone by, a meal with no aim). Left out (the timeline): no line under it. */
   aim?: string | null;
 }): ReactNode {
   const done = readDay(p.d).meals?.[p.slot],
@@ -759,7 +759,7 @@ export function MealRow(p: {
     past = p.d < today(),
     // Calories as the day tracked them, not as the plan is now (I-int r3).
     kcal = trackingOn(p.d).kcal,
-    // With "Tick it's done" (18 Dec) a meal is its name and a tick: no macros.
+    // With "Tick meals" (18 Dec) a meal is its name and a tick: no macros.
     macros = trackingOn(p.d).food === 'mfp',
     // Tracking macros (18 Dec): the day's totals, unless today is logged meal by meal.
     open = (): void =>

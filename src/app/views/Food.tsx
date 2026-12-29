@@ -167,7 +167,7 @@ function Recalc({ d }: { d: string }): ReactNode {
  * one button: add food, or enter the MyFitnessPal totals in that mode.
  */
 function EatHero({ d }: { d: string }): ReactNode {
-  // "Tick it's done" (owner, 18 Dec): the meals ticked, no protein or calories.
+  // "Tick meals" (owner, 18 Dec): the meals ticked, no protein or calories.
   if (dayTargets(d).track.food === 'meals') return <TickHero d={d} />;
   // The targets in effect that day (Phase I): a day gone by keeps the one it had, from the ledger once it is frozen
   // (I-int r3 #2).
@@ -175,7 +175,7 @@ function EatHero({ d }: { d: string }): ReactNode {
     ft = foodTotals(d),
     isToday = d === today(),
     kcalOn = s.track.kcal,
-    // Track macros (18 Dec): the day's total, or meal by meal (Add food then, as when ticking meals).
+    // Macros (18 Dec): the day's total, or meal by meal (Add food then, as when ticking meals).
     mfpMode = s.track.food === 'mfp' && macroBy(d) === 'day',
     p = Math.round(ft.p),
     f = s.protein > 0 ? Math.min(1, p / s.protein) : 0,
@@ -261,7 +261,7 @@ function AimsHero({ d }: { d: string }): ReactNode {
   );
 }
 
-/** Eat's hero with "Tick it's done" (owner, 18 Dec): how many of the day's meals are ticked, and nothing weighed. */
+/** Eat's hero with "Tick meals" (owner, 18 Dec): how many of the day's meals are ticked, and nothing weighed. */
 function TickHero({ d }: { d: string }): ReactNode {
   const m = dayCounts(d).meals,
     isToday = d === today();
@@ -344,9 +344,9 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
     <>
       <EatHero d={d} />
       {/* The shared order (combined review, 14 Dec): now, this week, the meals, the body, your plan. */}
-      {/* Protein by day only with Track macros (18 Dec). */}
+      {/* Protein by day only with macros (18 Dec). */}
       {macros ? <ProteinWeek d={d} /> : null}
-      {/* Track macros by the day: the hero's button enters the totals (readiness P5: no second row for it), so the
+      {/* The day’s totals: the hero's button enters the totals (readiness P5: no second row for it), so the
           section shows only for food added with no meal, or a day saved as it was. */}
       {totalsDay && !foods.length && !frozen ? null : (
         <section className="tsec" aria-labelledby="mp-h">
@@ -395,7 +395,7 @@ function FoodRows({ d }: { d: string }): ReactNode {
         <li key={i} className="row">
           <span className="lbl">
             <span className="what">{f.n}</span>
-            {/* Its macros only with Track macros (18 Dec). */}
+            {/* Its macros only with macros (18 Dec). */}
             {macros ? (
               <small className="num">
                 {[tr.kcal ? `${(f.kcal || 0).toLocaleString('en-GB')} kcal` : '', `${f.p || 0} g protein`]

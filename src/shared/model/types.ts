@@ -213,7 +213,7 @@ export interface Settings extends Record<NumSetting, number> {
    *  weekly share (studyplans.ts monthShare), so an older app plans it the same; it counts as monthly only while its
    *  weekly figure is still that share (dated, as the plans are). */
   studyMonth?: Record<string, number>;
-  /** Track macros, day to day (owner, 18 Dec): 'meal' logs meal by meal; absent, the day's total. Dated, so a switch
+  /** Macros, day to day (owner, 18 Dec): 'meal' logs meal by meal; absent, the day's total. Dated, so a switch
    *  applies from today and a day gone by keeps how it was logged. */
   macroBy?: 'meal';
   /** Eating times (owner, 22 Dec): how many times a day, 3, 5 or 6 (absent: 4). Dated, so a change applies from the

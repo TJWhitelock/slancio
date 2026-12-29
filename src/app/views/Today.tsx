@@ -228,7 +228,7 @@ function DayPages({ d }: { d: string }): ReactNode {
         <RowBtn
           title="Nutrition"
           meta={
-            // With "Tick it's done" (18 Dec): the meals ticked, no macros.
+            // With "Tick meals" (18 Dec): the meals ticked, no macros.
             tr.food === 'mfp'
               ? target > 0
                 ? `${p} of ${target} g protein`

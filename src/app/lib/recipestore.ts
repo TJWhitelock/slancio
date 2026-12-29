@@ -107,7 +107,7 @@ export function recipeLog(r: RecipeData, pct: number): RecipeIdea | null {
   const s = sizeByPct(r, pct);
   return s ? sizeIdea(r, s, { code: r.code, pct, portions: 1 }) : null;
 }
-/** What Log it adds to today's totals in Daily total mode: one portion's calories, protein, carbs and fat as the recipe
+/** What Log it adds to today's totals with the day’s totals: one portion's calories, protein, carbs and fat as the recipe
  *  page shows them (null: not known, so nothing is added). */
 export function totalsAdd(idea: Idea): { kcal: number | null; p: number | null; c: number | null; f: number | null } {
   const g = (x: number | null | undefined): number | null =>
