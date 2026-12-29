@@ -481,7 +481,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
         for (const d of ['Monday', 'Tuesday', 'Thursday', 'Friday', 'Saturday'])
           await days.getByRole('button', { name: d }).click();
         await page
-          .getByRole('group', { name: 'Each workout lasts about', exact: true })
+          .getByRole('group', { name: 'How long', exact: true })
           .getByRole('button', { name: '45 min' })
           .click();
         await fits('Your training week');

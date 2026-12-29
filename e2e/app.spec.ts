@@ -233,14 +233,14 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
 
   // More: editors and sheets.
   await tab(a, 'Settings');
-  // The week's schedule is Settings' Your week row (14 Dec: one row per area).
-  await a.getByRole('button', { name: /^Your week/ }).click();
+  // The week's schedule is Settings' Your day row (14 Dec: one row per area; Your week until batch D).
+  await a.getByRole('button', { name: /^Your day/ }).click();
   await a.getByRole('button', { name: /^Monday/ }).click();
   await a.click('ul.rows li.row > button.rowbtn >> nth=0');
   await a.keyboard.press('Escape');
   await a.waitForTimeout(200);
   check('Escape closes a sheet', (await a.locator('#sheet').count()) === 0);
-  await a.getByRole('button', { name: 'Back to Your week' }).click();
+  await a.getByRole('button', { name: 'Back to Your day' }).click();
   await a.getByRole('button', { name: 'Back to Settings' }).click();
   const bg = async () =>
     (await a.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg'))).trim();

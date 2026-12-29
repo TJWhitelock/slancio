@@ -38,10 +38,7 @@ async function toYourWeek(page: Page, planBy: 'Just the days' | 'Days and times'
       .getByRole('group', { name: 'Days you could train', exact: true })
       .getByRole('button', { name: d })
       .click();
-  await page
-    .getByRole('group', { name: 'Each workout lasts about', exact: true })
-    .getByRole('button', { name: '45 min' })
-    .click();
+  await page.getByRole('group', { name: 'How long', exact: true }).getByRole('button', { name: '45 min' }).click();
 }
 /** "What do you want to plan?": Weight training, then Next. */
 async function weightTraining(page: Page): Promise<void> {
@@ -89,8 +86,8 @@ test('Days and times: the gym, session and study times asked, shown on Your firs
   expect(`Workouts: ${name}`).not.toBe(first);
   // The workout time: asked, one for every workout.
   await next(page).click();
-  await expect(page.getByRole('alert')).toHaveText('Choose your workout time');
-  await pickTime(page, 'Workout time', '18:00');
+  await expect(page.getByRole('alert')).toHaveText('Choose when workouts start');
+  await pickTime(page, 'Start time', '18:00');
   await next(page).click();
   // Set sessions: one with its time (optional).
   await expect(q(page)).toHaveText('Set sessions');
@@ -163,7 +160,7 @@ test('Just the days: no time asked on Your week, the session sheet or Study, and
   await toYourWeek(page, 'Just the days');
   // The split only: its days come with the cardio, on Your week (re-review, 27 Dec).
   await expect(splitLine(page)).toHaveText(/^Workouts: Full body, 3 days\s*Change$/);
-  await expect(page.getByRole('button', { name: /^Workout time/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Start time/ })).toHaveCount(0);
   await next(page).click();
   await expect(q(page)).toHaveText('Set sessions');
   await page
@@ -202,7 +199,7 @@ const MONDAY = new Date('2026-12-28T09:00:00');
 /** Days and times through to Your first week: the gym at 18:00 and study on weekdays at 19:30. */
 async function timedWeek(page: Page): Promise<void> {
   await toYourWeek(page, 'Days and times');
-  await pickTime(page, 'Workout time', '18:00');
+  await pickTime(page, 'Start time', '18:00');
   await next(page).click();
   await pastSets(page);
   await expect(page.locator('#fl-h')).toHaveText('Study');
@@ -265,7 +262,10 @@ test('Just the days on Today: no gym or study time; Your week on again brings th
   // switched on by itself.
   const reminders = async (): Promise<void> => {
     await openSettings(page);
-    await page.getByRole('button', { name: /^Notification settings/ }).click();
+    await page
+      .locator('#app')
+      .getByRole('button', { name: /^Notifications$/ })
+      .click();
     await expect(page.getByText('Checking this phone…')).toHaveCount(0);
     const main = page.getByRole('switch', { name: 'Notifications on this phone' });
     if ((await main.getAttribute('aria-checked')) !== 'true') await main.click();
@@ -282,7 +282,7 @@ test('Just the days on Today: no gym or study time; Your week on again brings th
   // Your week on again (Settings › What you track): the times it kept are back at once, before its set-up card.
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
-  const sw = page.getByRole('switch', { name: /^Your week/ });
+  const sw = page.getByRole('switch', { name: /^Your day/ });
   await sw.click();
   await expect(sw).toHaveAttribute('aria-checked', 'true');
   await closeSettings(page);
@@ -290,7 +290,7 @@ test('Just the days on Today: no gym or study time; Your week on again brings th
   await expect(
     page
       .getByRole('region', { name: /fill in your day|New in your plan/ })
-      .getByRole('button', { name: 'Set up Your week' }),
+      .getByRole('button', { name: 'Set up Your day' }),
   ).toBeVisible();
   await expect(day.getByText('18:00', { exact: true }).first()).toBeVisible();
   await expect(day.getByText('19:30', { exact: true }).first()).toBeVisible();
@@ -397,11 +397,8 @@ for (const [w, u] of [
         .getByRole('group', { name: 'Days you could train', exact: true })
         .getByRole('button', { name: d })
         .click();
-    await page
-      .getByRole('group', { name: 'Each workout lasts about', exact: true })
-      .getByRole('button', { name: '45 min' })
-      .click();
-    await pickTime(page, 'Workout time', '18:00');
+    await page.getByRole('group', { name: 'How long', exact: true }).getByRole('button', { name: '45 min' }).click();
+    await pickTime(page, 'Start time', '18:00');
     await both('Your week');
     if (w === 320) {
       await page.evaluate(() => {

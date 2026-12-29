@@ -554,7 +554,7 @@ describe('Today’s set-up card (combined review, 14 Dec)', () => {
     fresh();
     const h = html('Today');
     expect(h).toMatch(/>Set up Exercise</);
-    for (const x of ['Study', 'Nutrition', 'Your week']) expect(h, x).toContain(`>${x}<`);
+    for (const x of ['Study', 'Nutrition', 'Your day']) expect(h, x).toContain(`>${x}<`);
     A.hideSetupNudge();
     expect(html('Today')).not.toContain('Set up Exercise');
     // The cards stay on their tabs.
@@ -577,14 +577,14 @@ describe('Settings: one row per area, each opening one page with all its setting
       // The protein target only with the targets shown (18 Dec); this plan ticks meals (batch E: said).
       ['Nutrition', 'Vegetarian · tick meals'],
       ['Study', '1 plan'],
-      ['Your week', '[^<]+'],
+      ['Your day', '[^<]+'],
       ['Habits', '\\d+ habits?'],
       ['What you track', 'Workouts, food, study, habits'],
       ['Appearance', 'Berry · Auto'],
       ['Your name', 'Not set'],
     ])
       expect(h, row).toMatch(new RegExp(`>${row}</span></span><span class="val num">${value}<`));
-    for (const x of ['Notification settings', 'Add to Calendar', 'Export and delete', 'Privacy', 'Sign out'])
+    for (const x of ['Notifications', 'Add to Calendar', 'Export and delete', 'Privacy', 'Sign out'])
       expect(h, x).toContain(`>${x}<`);
     // Seasonal fun is no longer a switch (festive mode, 15 Dec).
     expect(h).not.toContain('Seasonal fun');
@@ -603,7 +603,7 @@ describe('Settings: one row per area, each opening one page with all its setting
     setUi({ settings: true, morePage: null });
     const h = html('More');
     for (const x of ['Exercise', 'Study', 'Nutrition']) expect(h, x).not.toContain(`>${x}</span>`);
-    expect(h).toContain('>Your week</span>');
+    expect(h).toContain('>Your day</span>');
     expect(h).toMatch(/>What you track<\/span><\/span><span class="val num">Habits</);
   });
   it('each area’s page holds its settings, the old pages’ values included', () => {

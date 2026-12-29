@@ -87,6 +87,9 @@ html:has(#app > .youtabs){scroll-padding-top:calc(var(--youbar-h) + max(57px,cal
 .card.hero,.todayhero{padding:var(--s5);box-shadow:var(--e1)}
 .card > .head{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .chips{display:flex;gap:var(--s2);flex-wrap:wrap}
+/* A heading inside a run of chips (set-up's Add a session: "Your cardio", then "Others"), on a line of its own. */
+.chips .rghead{flex-basis:100%;font-size:var(--t-cap);font-weight:600;color:var(--ink2)}
+.chips .rghead:not(:first-child){margin-top:var(--s1)}
 /* A chip on its own ("How to do it") wraps rather than run off the screen at very large text. */
 :not(.chips) > .chip{max-width:100%;white-space:normal}
 /* A long chip wraps (no clipping, which would also clip its tap area). */
@@ -1491,20 +1494,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* A narrow phone: Log time is its clock only, so the tab's name keeps its room (the name stays its label). */
 @media (max-width:360px){.topbar .iconbtn.tbtext{width:44px;padding:0}.topbar .iconbtn.tbtext span{display:none}}
 /* First run (14 Dec): Welcome and About you. */
-.exday{position:relative;margin:-48px var(--s4) 0;background:var(--surface);border-radius:var(--r2);box-shadow:var(--e2);padding:var(--s3) var(--s4);color:var(--ink)}
-.exday .exhead{display:flex;align-items:center;gap:var(--s3)}
-.exday .exhead .miniring{width:48px;height:48px;flex:none}
-.exday .exhead b{display:block;font-size:var(--t-head)}
-.exday .exhead h2{margin:0;font-size:var(--t-head)}
-/* The last look's Your Monday (mockup 18): the example's card, in place on the page. */
-.exday.lastday{margin:0;box-shadow:none}
-.exday .exhead small{color:var(--ink2)}
-.exday .extag{position:absolute;top:var(--s2);right:var(--s3);font-size:var(--t-over);font-weight:700;color:var(--ink2);background:var(--fill);border-radius:var(--r-full);padding:2px 8px}
-.exday ul{list-style:none;margin:var(--s2) 0 0;padding:0}
-.exday li{display:flex;align-items:center;gap:var(--s2);padding:6px 0;border-top:1px solid var(--line);font-size:var(--t-sub)}
-.exday li .tm{width:3em;color:var(--ink2);font-size:var(--t-cap)}
-.exday li i{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink-3);flex:none}
-.exday li i.on{background:var(--c);border-color:var(--c)}
 .wtrust{font-size:var(--t-cap);color:var(--ink2);text-align:center;margin:0}
 /* Set-up's habits step (17 Dec): each habit picked, with its optional goal and when. */
 /* Welcome, revamped (owner, 17 Dec): the whole screen, the areas in their tab colours, Get started at the foot. */
@@ -1521,13 +1510,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .wareas .wic .ic{width:20px;height:20px}
 .wareas b{display:block;font-size:var(--t-body)}
 .wareas small{display:block;color:var(--ink2);font-size:var(--t-sub)}
-.welcome3 .exday{margin:0;box-shadow:none;background:var(--surface)}
-/* With very large text "Example" goes under the day rather than push the welcome past the screen (owner, 25 Dec). */
-.welcome3 .exday .exhead{justify-content:space-between;flex-wrap:wrap;row-gap:var(--s1)}
-/* And an item's words go under its time and ring when even one word won't fit beside them (12em: very large text only). */
-.welcome3 .exday{container-type:inline-size}
-@container (max-width:12em){.welcome3 .exday li{flex-wrap:wrap}}
-.welcome3 .exday .extag{position:static}
 .wfoot{margin-top:auto;display:flex;flex-direction:column;gap:var(--s2);padding:var(--s4) 0 calc(var(--s5) + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) var(--s4))}
 .wfoot .wtrust .textbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;font-size:inherit;font-weight:400;color:var(--ink2);text-decoration:underline}
 .about h2{font-size:var(--t-head);margin:var(--s2) 0 0}
@@ -2022,6 +2004,8 @@ p.foot.rcfoot{margin:0}
 .p-r{color:var(--ink2)}
 .ywswap{min-width:var(--tap);padding-inline:var(--s2)}
 .ywsum{background:var(--fill);border-radius:var(--r-ctl);padding:var(--s3) var(--s4);font-size:var(--t-sub);overflow-wrap:break-word}
+/* Why the days fall there (batch D): one line under the count, when it holds. */
+.ywwhy{color:var(--ink2);font-size:var(--t-sub);overflow-wrap:break-word}
 /* With very large text the day's name, what it holds and Swap each take a line of their own, so what the day holds
    has the whole width and no word breaks ("Card/io", 27 Dec at 320px). */
 @container (max-width:12em){

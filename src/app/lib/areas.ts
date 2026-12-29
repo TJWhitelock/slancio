@@ -15,7 +15,7 @@ export const AREA_NAME: Record<SetupArea, string> = {
   planner: 'Planner',
 };
 /** An area as its "Set up …" button names it: Planner is "Your week" (first-run review, 14 Dec). */
-export const setupName = (area: SetupArea): string => (area === 'planner' ? 'Your week' : AREA_NAME[area]);
+export const setupName = (area: SetupArea): string => (area === 'planner' ? 'Your day' : AREA_NAME[area]);
 /** The area a tab belongs to (Today belongs to none). */
 export const areaOfTab = (tab: TabName): SetupArea | null =>
   tab === 'gym' ? 'exercise' : tab === 'study' ? 'study' : tab === 'food' ? 'diet' : null;

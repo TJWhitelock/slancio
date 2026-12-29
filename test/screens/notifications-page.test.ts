@@ -55,9 +55,9 @@ describe('the bell: on Home only (Today and Feed), the last button on the bar', 
   });
 });
 
-describe('Notification settings', () => {
-  it('is named apart from the bell’s Notifications page', () => {
-    expect(PAGES.notify).toBe('Notification settings');
+describe('Settings › Notifications', () => {
+  it('is called Notifications in Settings (batch D, Tom’s review item 28), as the bell’s page is', () => {
+    expect(PAGES.notify).toBe('Notifications');
     expect(PAGES.notifications).toBe('Notifications');
   });
   it('while it checks: the main switch as this phone last saved it, not greyed, the check said only to a screen reader', () => {

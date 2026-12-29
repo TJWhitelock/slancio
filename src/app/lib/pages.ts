@@ -102,7 +102,7 @@ const PAGES0: Registry = {
     { ...calc('calc-result'), sub: 'Your targets' },
   ],
   study: [{ key: 'study', sub: 'Study', kind: 'form', when: always, gaps: (d) => F.studyGaps(d) }],
-  planner: [{ key: 'week', sub: 'Your week', kind: 'form', when: always, gaps: (d) => F.weekGaps(d) }],
+  planner: [{ key: 'week', sub: 'Your day', kind: 'form', when: always, gaps: (d) => F.weekGaps(d) }],
 };
 /** The slim first run's own pages, and the pages both runs show (Study's one page, and Exercise's). */
 const QUICK_ONLY = new Set(['food-what', 'food-targets']),
@@ -153,7 +153,8 @@ const AREA_NAME: Record<SetupArea, string> = {
   exercise: 'Exercise',
   diet: 'Nutrition',
   study: 'Study',
-  planner: 'Your week',
+  // Batch D (Tom's review item 28): the planner is "Your day"; "Your week" is Exercise's week preview.
+  planner: 'Your day',
 };
 /** The parts of the first run: About you, each area chosen in the flow's order, Habits and Your plan. */
 export function partsOf(areas: readonly SetupArea[]): { part: Part; name: string }[] {

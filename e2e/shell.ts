@@ -446,12 +446,9 @@ export const DEFAULTS: Record<string, PageDo> = {
   },
   'ex-lift-week': async (page, a) => {
     await tapDays(page, [a['ex-days'] ?? ['Monday', 'Wednesday', 'Friday']].flat());
-    await pickChip(
-      page.getByRole('group', { name: 'Each workout lasts about', exact: true }),
-      String(a['ex-mins'] ?? '45 min'),
-    );
-    const t = page.getByRole('button', { name: /^Workout time / });
-    if (await t.count()) await pickTime(page, 'Workout time', String(a['gym-time'] ?? '18:00'));
+    await pickChip(page.getByRole('group', { name: 'How long', exact: true }), String(a['ex-mins'] ?? '45 min'));
+    const t = page.getByRole('button', { name: /^Start time / });
+    if (await t.count()) await pickTime(page, 'Start time', String(a['gym-time'] ?? '18:00'));
   },
   'ex-cardio': async (page, a) => {
     if (await page.getByRole('group', { name: 'Days you could train', exact: true }).count())

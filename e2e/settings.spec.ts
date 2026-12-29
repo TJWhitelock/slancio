@@ -570,7 +570,7 @@ test('Your week: a day opens its editor (segmented days), and copying is a sheet
   const page = await open(browser, baseURL, 'choicesheets@example.com');
   const app = page.locator('#app');
   await page.goto('/#more/schedule');
-  await expect(title(page, 'Your week')).toBeVisible();
+  await expect(title(page, 'Your day')).toBeVisible();
   await app.getByRole('button', { name: /^Wednesday/ }).click();
   await expect(title(page, 'Edit a day')).toBeVisible();
   const days = app.getByRole('radiogroup', { name: 'Day' });

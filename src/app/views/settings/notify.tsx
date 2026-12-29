@@ -1,4 +1,4 @@
-// Settings › Notification settings (renamed from Reminders, owner, 17 Dec): one main switch, then one section per tab
+// Settings › Notifications (renamed from Reminders, owner, 17 Dec; "Notification settings" until batch D): one main switch, then one section per tab
 // (Today, Feed, Exercise, Nutrition, Study) styled as Settings, each on one line saying what it is, with its time. "Anything
 // left to tick" comes only on days with something left; study follows the plan, at the start of up to 3 blocks a day.
 import { cfg } from '../../lib/docs.ts';
@@ -276,7 +276,7 @@ export function Notify(): ReactNode {
     allOn = !endOfDayOnly();
   return (
     <>
-      <NavBar title="Notification settings" />
+      <NavBar title="Notifications" />
       {/* Said outside the inert rows, so a screen reader hears it (polish review M1); nothing shows on screen. */}
       {checking ? (
         <p className="sr" role="status">
@@ -306,7 +306,7 @@ export function Notify(): ReactNode {
                       Tonight {hhmm(quiet.from)} – {hhmm(quiet.until)}
                     </span>
                     <small>
-                      {quiet.planner ? 'An hour before bed until you wake, from Your week. ' : ''}
+                      {quiet.planner ? 'An hour before bed until you wake, from Your day. ' : ''}
                       Feed notifications and “Anything left to tick” don’t come then.
                       {allOn ? ' Times you set yourself still come.' : ''}
                     </small>

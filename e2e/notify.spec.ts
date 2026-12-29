@@ -15,12 +15,15 @@ async function open(browser: Browser, baseURL: string, user: string, o: { ua?: s
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
 }
-/** Opens Notification settings and, unless `on` is false, turns the main switch on when it is off (17 Dec: the sections show only
+/** Opens Settings › Notifications and, unless `on` is false, turns the main switch on when it is off (17 Dec: the sections show only
  *  while it is on). */
 async function reminders(page: Page, o: { on?: boolean } = {}): Promise<void> {
   await openSettings(page);
-  await page.getByRole('button', { name: /^Notification settings/ }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Notification settings' })).toBeVisible();
+  await page
+    .locator('#app')
+    .getByRole('button', { name: /^Notifications$/ })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeVisible();
   await expect(page.getByText('Checking this phone…')).toHaveCount(0);
   const main = page.getByRole('switch', { name: 'Notifications on this phone' });
   if (o.on === false || !(await main.count()) || (await main.getAttribute('aria-checked')) === 'true') return;
@@ -53,7 +56,7 @@ test('reminders: on, a new time, kept on the server, and off again', { tag: '@sm
   await expect(page.getByRole('button', { name: 'Send a test' })).toBeVisible();
   // Coming back reads the times from the server (a reload stays on the page).
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: 'Notification settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeVisible();
   await expect(timeField(page, 'Today’s plan time', '08:15')).toBeVisible();
   await expect(timeField(page, 'Anything left to tick time', '21:00')).toBeVisible();
   // A test goes to the push service; from here it can't arrive, and the page says so.
@@ -95,7 +98,7 @@ test('meal reminders: lunch on its own, a new time, kept on the server, and off 
   await expect(page.getByRole('button', { name: 'Send a test' })).toBeVisible();
   await pickTime(page, 'Lunch reminder time', '13:15');
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: 'Notification settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeVisible();
   await expect(timeField(page, 'Lunch reminder time', '13:15')).toBeVisible();
   // Off, with nothing else on: this phone is forgotten.
   await lunch.click();
@@ -218,7 +221,7 @@ test('reminders keep coming when the browser renews the subscription, and nothin
   const put = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/api/push'), { timeout: 10000 });
   await page.reload();
   expect(JSON.parse((await put).postData() ?? '{}')).toMatchObject({ morning: '07:30', evening: null });
-  await expect(page.getByRole('heading', { level: 1, name: 'Notification settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Today’s plan' })).toHaveAttribute('aria-checked', 'true');
   await page.context().close();
 });
@@ -275,7 +278,7 @@ test('Friends notifications (stage 4): three switches, off at first, on alone, k
   await req.click();
   await expect(req).toHaveAttribute('aria-checked', 'true');
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: 'Notification settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeVisible();
   await expect(req).toHaveAttribute('aria-checked', 'true');
   await expect(kudos).toHaveAttribute('aria-checked', 'true');
   await expect(comments).toHaveAttribute('aria-checked', 'false');
@@ -325,7 +328,7 @@ test('before a workout: on, a lead time, kept on the server, and the plan’s wo
   expect(sent.items.some(([, k]) => k === 'q')).toBe(true);
   expect(schedule.at(-1)).not.toMatch(/Gym|Upper|Lower|Push|Pull|Legs/);
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: 'Notification settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'How long before: 30 min' })).toBeVisible();
   await page.context().close();
 });
@@ -583,7 +586,7 @@ test('opening the page shows the saved switches straight away, while it checks',
     return r.continue();
   });
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: 'Notification settings' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeVisible();
   // Still checking: the rows are inert while the check is held.
   await expect(page.locator('.ntfpage[aria-busy="true"]')).toHaveCount(1);
   await expect(page.getByRole('switch', { name: 'Notifications on this phone' })).toHaveAttribute(

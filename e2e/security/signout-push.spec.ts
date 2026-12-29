@@ -34,7 +34,10 @@ test('signing out stops the reminders in the browser first, even with the site s
   await page.addInitScript(fakePush, 'granted');
   await page.reload();
   await openSettings(page);
-  await page.getByRole('button', { name: /^Notification settings/ }).click();
+  await page
+    .locator('#app')
+    .getByRole('button', { name: /^Notifications$/ })
+    .click();
   await expect(page.getByText('Checking this phone…')).toHaveCount(0);
   const main = page.getByRole('switch', { name: 'Notifications on this phone' });
   if ((await main.count()) && (await main.getAttribute('aria-checked')) !== 'true') await main.click();

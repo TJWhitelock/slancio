@@ -1,6 +1,7 @@
 // Small building blocks shared by every screen.
 import {
   type CSSProperties,
+  Fragment,
   isValidElement,
   useEffect,
   useId,
@@ -286,8 +287,9 @@ function onScreenRow(grid: HTMLElement | null, fallback: number): number {
 export function RadioGrid<T extends string | number>(p: {
   /** `off` options are shown but can't be picked, and the arrow keys pass over them. `aria`, when given, is read out
    *  instead of `l` (Schedule's "Wed" is read as "Wednesday"). `sub` follows `l` in lighter type (the Dish row's
-   *  counts). */
-  items: readonly { v: T; l: string; off?: boolean; aria?: string; dot?: string; sub?: string }[];
+   *  counts). `head` starts a run of chips with a small heading on its own line (set-up's Add a session: "Your cardio",
+   *  then "Others"); the group stays one radio group, in that order. */
+  items: readonly { v: T; l: string; off?: boolean; aria?: string; dot?: string; sub?: string; head?: string }[];
   value: T | null;
   onPick: (v: T) => void;
   label: string;
@@ -348,45 +350,51 @@ export function RadioGrid<T extends string | number>(p: {
       {p.items.map((it, i) => {
         const on = i === at;
         return (
-          <button
-            type="button"
-            role="radio"
-            key={String(it.v)}
-            aria-checked={on}
-            aria-disabled={it.off && !on ? true : undefined}
-            className={`${p.wrap ? 'chip' : ''}${on ? ' on' : ''}`.trim()}
-            tabIndex={on || (at < 0 && i === first) ? 0 : -1}
-            onClick={() => {
-              if (!it.off || on) p.onPick(it.v);
-            }}
-            onKeyDown={(e) => {
-              // Up and Down move a row in a grid, and one step in a single row (as in any radio group). The row is the
-              // one on screen: at large text CSS can lay a grid out in fewer columns, or one per row.
-              const r = p.wrap ? row : onScreenRow(ref.current, row);
-              const step: Record<string, number> = {
-                ArrowRight: 1,
-                ArrowLeft: -1,
-                ArrowDown: r,
-                ArrowUp: -r,
-                Home: -n,
-                End: n,
-              };
-              const d = step[e.key];
-              if (d === undefined || e.altKey || e.metaKey || e.ctrlKey) return;
-              e.preventDefault();
-              move(i, d);
-            }}
-            aria-label={it.aria}
-          >
-            {it.dot ? <span className="swatch" style={{ background: it.dot }} aria-hidden="true" /> : null}
-            {it.l}
-            {it.sub !== undefined ? (
-              <>
-                {' '}
-                <small>{it.sub}</small>
-              </>
+          <Fragment key={String(it.v)}>
+            {it.head ? (
+              <span className="rghead" aria-hidden="true">
+                {it.head}
+              </span>
             ) : null}
-          </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={on}
+              aria-disabled={it.off && !on ? true : undefined}
+              className={`${p.wrap ? 'chip' : ''}${on ? ' on' : ''}`.trim()}
+              tabIndex={on || (at < 0 && i === first) ? 0 : -1}
+              onClick={() => {
+                if (!it.off || on) p.onPick(it.v);
+              }}
+              onKeyDown={(e) => {
+                // Up and Down move a row in a grid, and one step in a single row (as in any radio group). The row is the
+                // one on screen: at large text CSS can lay a grid out in fewer columns, or one per row.
+                const r = p.wrap ? row : onScreenRow(ref.current, row);
+                const step: Record<string, number> = {
+                  ArrowRight: 1,
+                  ArrowLeft: -1,
+                  ArrowDown: r,
+                  ArrowUp: -r,
+                  Home: -n,
+                  End: n,
+                };
+                const d = step[e.key];
+                if (d === undefined || e.altKey || e.metaKey || e.ctrlKey) return;
+                e.preventDefault();
+                move(i, d);
+              }}
+              aria-label={it.aria}
+            >
+              {it.dot ? <span className="swatch" style={{ background: it.dot }} aria-hidden="true" /> : null}
+              {it.l}
+              {it.sub !== undefined ? (
+                <>
+                  {' '}
+                  <small>{it.sub}</small>
+                </>
+              ) : null}
+            </button>
+          </Fragment>
         );
       })}
     </div>

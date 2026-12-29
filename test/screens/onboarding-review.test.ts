@@ -148,8 +148,8 @@ describe('words on the session sheet: only what the review and mockups have', ()
     const c = src('app/components/sheets/cardio.tsx');
     expect(c).toContain('>Build adds a little each week.</small>');
     expect(c).not.toContain('Keep the same stays as it is');
-    // The review's line for More left closed, and mockup 08's line on the gym days, stay.
-    expect(c).toContain('Left closed: a tick when it’s done, kept the same each week.');
+    // The line for More left closed went (batch D, Tom's review item 11: it read as fluff).
+    expect(c).not.toContain('Left closed');
   });
 });
 

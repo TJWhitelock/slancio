@@ -95,7 +95,7 @@ for (const [width, user] of [
     // Work: a rota of weeks (How it repeats, Weeks in the rota, Week of the rota) and a day's Working / Day off.
     await openSettings(page);
     await app(page)
-      .getByRole('button', { name: /^Your week/ })
+      .getByRole('button', { name: /^Your day/ })
       .tap();
     await app(page)
       .getByRole('button', { name: /^Work, / })

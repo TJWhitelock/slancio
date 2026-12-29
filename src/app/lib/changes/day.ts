@@ -127,7 +127,7 @@ export function addItem(day: string, o: NewItem): Outcome {
   const m = mins(o.s, o.e) || o.mins || 0;
   if (o.kind === 'study' && !m) return refuse('Add times or minutes so the study hours count');
   // Every week (o.weekly or o.day) is a change to the weekday, made in actions.ts through weekplan.ts (Phase I).
-  if (o.day != null || o.weekly) return refuse('Add it to every week from Your week');
+  if (o.day != null || o.weekly) return refuse('Add it to every week from Your day');
   (editDay(day).extra ??= []).push({ id: uid(), label, kind: o.kind, mins: m, s: o.s, e: o.e });
   saveDay(day);
   return done;

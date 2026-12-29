@@ -304,7 +304,8 @@ export const PAGES: Record<string, string> = {
   track: 'What you track',
   // 16 Dec: how often you weigh in, and measurements on that day.
   weighins: 'Weigh-ins',
-  schedule: 'Your week',
+  // Batch D (Tom's review item 28): "Your day", not "Your week" (also the name of Exercise's week preview).
+  schedule: 'Your day',
   weekday: 'Edit a day',
   workouts: 'Workouts',
   // Combined review, 14 Dec: one Programme page and one Change programme (the split page); the older programme list is
@@ -320,7 +321,7 @@ export const PAGES: Record<string, string> = {
   // P5 (21 Dec): one recipe, from the Recipes list or a meal's sheet (#diet/recipe/<code>).
   recipe: 'Recipe',
   habits: 'Habits',
-  notify: 'Notification settings',
+  notify: 'Notifications',
   data: 'Export and delete',
   privacy: 'Privacy',
   guide: 'The plan in one page',

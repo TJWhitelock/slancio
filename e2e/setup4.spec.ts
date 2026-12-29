@@ -107,8 +107,9 @@ test('C15: the last look: the cardio in the summary, new to both with two equal 
   });
   // Your first week (23 Dec; it was the last look). No habits pages: Habits was not ticked (28 Dec).
   await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  // With the programme's settings (batch D): the real length, the easier week and how long it runs.
   await expect(page.getByRole('button', { name: /^Change workouts/ })).toContainText(
-    'Full body, 2 days · Cardio: 2 sessions a week',
+    /Full body, 2 days · about \d+( to \d+)? min · easier week every 5th · ongoing · Cardio: 2 sessions a week/,
   );
   const both = page.getByRole('group', { name: 'New to running and lifting' });
   await expect(both).toContainText('New to running and lifting: start lifting first and running two weeks later?');

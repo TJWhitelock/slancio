@@ -354,10 +354,10 @@ describe('what each page is missing, by the names on the page (bugs 7 and 8)', (
     ]);
     expect(gaps('ex-lift-week', lifter({ avail: [1, 3, 5], lifts: 3 }))).toEqual([]);
   });
-  it('Days and times: the workout time, by that name (never "gym")', () => {
+  it('Days and times: the start time, by that name (never "gym"; "Workout time" before batch D)', () => {
     F.setPlanBy('times');
     const g = gaps('ex-lift-week', lifter({ avail: [1, 3, 5], lifts: 3, place: 'home', gymTime: '' }));
-    expect(g.map((x) => [x.label, x.problem])).toEqual([['Workout time', 'Choose your workout time']]);
+    expect(g.map((x) => [x.label, x.problem])).toEqual([['Start time', 'Choose when workouts start']]);
   });
   it('Cardio: what you like, the run question, the length and the long day', () => {
     const d: F.ExDraft = { ...F.exDraft(), gym: true, cardio: 'yes', avail: ALL };

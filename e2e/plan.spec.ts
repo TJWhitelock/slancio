@@ -79,8 +79,8 @@ test('Your week: edit a day, copy it, add a workout day with Keep or Raise, Undo
     profile((c) => (c.settings.lifts = 4)),
   );
   const lastTue = await rowsOn(page, -1, 1);
-  await settings(page, /^Your week/); // Settings' Your week row opens the week (14 Dec)
-  await expect(page.getByRole('heading', { level: 1, name: 'Your week' })).toBeVisible();
+  await settings(page, /^Your day/); // Settings' Your day row (Your week until batch D) opens the week (14 Dec)
+  await expect(page.getByRole('heading', { level: 1, name: 'Your day' })).toBeVisible();
   await expect(page.locator('#app')).toContainText(
     'Five workout days for four workouts and one Fixtureclass Barre class a week.',
   );
@@ -197,7 +197,7 @@ test('Move…: just this week or every week, a swap, the reasons a day can’t b
   await sheet(page).getByRole('button', { name: "Keep this week's on Wednesday" }).click();
   await expect(toast(page)).toContainText('Moved to every Tuesday');
   await expect(gymRow(page)).toHaveCount(1);
-  await settings(page, /^Your week/); // Settings' Your week row opens the week (14 Dec)
+  await settings(page, /^Your day/); // Settings' Your day row (Your week until batch D) opens the week (14 Dec)
   await expect(page.getByRole('button', { name: /^Tuesday/ })).toContainText('Workout');
   await expect(page.getByRole('button', { name: /^Wednesday/ })).not.toContainText('Workout');
   await undo(page);
@@ -211,7 +211,7 @@ test('Move…: just this week or every week, a swap, the reasons a day can’t b
   await page.keyboard.press('Escape');
   await more.click();
   await sheet(page).getByRole('button', { name: 'Change your week' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Your week' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Your day' })).toBeVisible();
   await page.context().close();
 });
 

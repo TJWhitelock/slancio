@@ -1,11 +1,11 @@
-// The first screen (14 Dec; revamped 17 Dec, owner): what Slancio does, in a line and four rows in the tabs' colours, a
-// small made-up example day, and Get started at the foot of the screen, with how data is handled under it.
+// The first screen (14 Dec; revamped 17 Dec, owner): what Slancio does, in a line and four rows in the tabs' colours,
+// and Get started at the foot of the screen, with how data is handled under it. The made-up example day went (Tom's
+// review, 28 Dec, item 2): it wasn't his plan, and its times didn't fit Just the days.
 import type { ReactNode } from 'react';
 import { sync } from '../../lib/sync.ts';
 import { openSheet } from '../../lib/ui.ts';
 import { Logo } from '../../components/Logo.tsx';
 import { Book, Dumbbell, Tick, Utensils } from '../../components/icons.tsx';
-import { DayCard } from '../../components/DayCard.tsx';
 
 /** What the app covers, one row each, in the tab's colour. */
 const AREAS: { cls: string; icon: ReactNode; b: string; s: string }[] = [
@@ -34,27 +34,13 @@ const DATA_LINES = [
   'You can delete everything at any time, under Export and delete.',
 ];
 
-/** A made-up day, to show what the app is like (labelled "Example"; read out as one line). */
-const ExampleDay = (): ReactNode => (
-  <DayCard
-    title="Tuesday"
-    tag="Example"
-    label="Example: Tuesday. Breakfast with 20 g protein done, Lower A done, study to do."
-    rows={[
-      { at: '07:30', label: 'Breakfast · 20 g protein', cls: 's-eat', done: true },
-      { at: '18:00', label: 'Lower A · 45 min', cls: 's-train', done: true },
-      { at: '19:30', label: 'Study · 1 h', cls: 's-study' },
-    ]}
-  />
-);
-
 export function Welcome({ onStart }: { onStart: () => void }): ReactNode {
   return (
     <section className="welcome3">
       <div className="whead">
         <Logo size={40} />
         <h1 tabIndex={-1}>Your whole day, on one plan</h1>
-        <p>Training, meals and study, hour by hour.</p>
+        <p>Training, meals, study and habits, planned round your week.</p>
       </div>
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
       <ul className="wareas" role="list">
@@ -70,7 +56,6 @@ export function Welcome({ onStart }: { onStart: () => void }): ReactNode {
           </li>
         ))}
       </ul>
-      <ExampleDay />
       <div className="wfoot">
         {sync === 'offline' ? (
           <small>You are offline. You can still set up now; it saves to your account when you're back online.</small>

@@ -39,10 +39,7 @@ async function toSets(page: Page, classes = false): Promise<void> {
       .getByRole('group', { name: 'Days you could train', exact: true })
       .getByRole('button', { name: d })
       .click();
-  await page
-    .getByRole('group', { name: 'Each workout lasts about', exact: true })
-    .getByRole('button', { name: '45 min' })
-    .click();
+  await page.getByRole('group', { name: 'How long', exact: true }).getByRole('button', { name: '45 min' }).click();
   await next(page).click();
   if (classes) {
     await expect(q(page)).toHaveText('Cardio');
@@ -104,7 +101,7 @@ test('Set sessions: Yes lists them with + Add, × removes one, No and Yes keep i
   await expect(sat).toHaveAttribute('aria-pressed', 'true');
   await sat.click();
   await expect(sat).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-q="avail"] .fhint')).toHaveText(/^Saturday stays on: your /);
+  await expect(page.locator('[data-q="avail"] .fhint[role="status"]')).toHaveText(/^Saturday stays on: your /);
   await next(page).click();
   // Cardio: Classes still liked (No then Yes kept the class).
   await expect(q(page)).toHaveText('Cardio');

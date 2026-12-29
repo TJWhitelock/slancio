@@ -3,8 +3,7 @@
 // rows. (C9's running question and C10's days and sessions are on the Cardio page now: yourweek.spec.ts.) On a touch
 // phone.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { firstRun, setupFlow, toPage } from './shell.ts';
-import { addSetSession } from './pick.ts';
+import { firstRun, toPage } from './shell.ts';
 
 async function phone(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -22,53 +21,42 @@ async function start(page: Page): Promise<void> {
 }
 const sheet = (page: Page) => page.locator('#sheet');
 
-test('C8: a walk every day beside three runs, set up at once, and on Today as a session row', async ({
+test('C8 in set-up (batch D): Run picked comes first, Walk isn’t offered, and each How hard says what it does', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'dailywalk@example.com');
-  // Walk left set-up's cardio choices (owner, 23 Dec: steps cover it); one can still be added as a set session.
+  // Walk left set-up's cardio choices (owner, 23 Dec: steps cover it), and Add a session too (Tom's review, 28 Dec,
+  // item 11): a walking group is Something else.
   await start(page);
-  await addSetSession(page, { act: 'Run', day: 'Monday', how: 'Easy', mins: 30, build: true });
-  // The walk: Every day in one tap, outside the one-a-day limit.
-  await page.getByRole('button', { name: '+ Add another' }).click();
-  const ss = sheet(page);
-  const acts = ss.getByRole('radiogroup', { name: 'Activity' });
-  await expect(acts.getByRole('radio')).toHaveText([
-    'Run',
-    'Cycle',
-    'Swim',
-    'Row',
-    'A class',
-    'Walk',
-    'Something else',
-  ]);
-  await acts.getByRole('radio', { name: 'Walk' }).click();
-  await ss.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(ss.getByRole('alert')).toContainText('Choose the days.');
-  const days = ss.getByRole('group', { name: 'Days' });
-  await days.getByRole('button', { name: 'Every day' }).click();
-  await expect(days.getByRole('button', { pressed: true })).toHaveCount(8);
-  for (const b of await days.getByRole('button').all())
+  const ss = page.locator('#sheet'),
+    acts = ss.getByRole('radiogroup', { name: 'Activity' });
+  // "Yes, add them" may open it a moment after the tap (as addSetSession waits for).
+  if (
+    !(await acts
+      .waitFor({ timeout: 1500 })
+      .then(() => true)
+      .catch(() => false))
+  )
+    await page.getByRole('button', { name: /^\+ Add (a session|another)$/ }).click();
+  await expect(acts).toBeVisible();
+  // The cardio picked on the Cardio page first, under "Your cardio", then the rest under "Others"; nothing picked.
+  await expect(acts.getByRole('radio')).toHaveText(['Run', 'Cycle', 'Swim', 'Row', 'A class', 'Something else']);
+  await expect(acts.locator('.rghead')).toHaveText(['Your cardio', 'Others']);
+  await expect(acts.getByRole('radio', { checked: true })).toHaveCount(0);
+  await acts.getByRole('radio', { name: 'Run', exact: true }).click();
+  const how = ss.getByRole('radiogroup', { name: 'How hard' });
+  await expect(how.getByRole('radio')).toHaveCount(3);
+  await expect(how.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(how.getByRole('radio', { name: /^Easy/ })).toContainText(
+    'Only its day is kept free of weights and other cardio.',
+  );
+  await expect(how.getByRole('radio', { name: /^Long/ })).toContainText('The week’s long session.');
+  await expect(how.getByRole('radio', { name: /^Hard/ })).toContainText('One of the week’s hard sessions.');
+  for (const b of await how.getByRole('radio').all())
     expect((await b.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-  await expect(ss.getByRole('button', { name: /^Time \(optional\)/ })).toContainText('Not set');
-  await expect(ss.getByText('How hard')).toHaveCount(0);
-  await ss.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(ss).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Walk/ })).toContainText('Every day');
-  await page.getByRole('button', { name: 'Next', exact: true }).click();
-  // Your week: one walk a day beside the cardio.
-  await expect(page.locator('#fl-q')).toHaveText('Your week');
-  for (const r of await page.locator('.ywrows > li').all()) await expect(r).toContainText('Walk');
-  await page.getByRole('button', { name: 'Looks good' }).click();
-  await setupFlow(page);
-  // Today: the walk is an ordinary session row, ticked like any other.
-  const row = page
-    .locator('#app')
-    .getByRole('button', { name: /^(\d\d:\d\d )?Walk\b/ })
-    .first();
-  await expect(row).toBeVisible();
+  await expect(ss.getByText(/Left closed/)).toHaveCount(0);
   await page.context().close();
 });
 

@@ -23,6 +23,8 @@ import { PageFrame } from './Page.tsx';
 import { HabitsStep } from './HabitsSetup.tsx';
 import { ctxNow, type Gap, pageGaps, pagesOf, qOf } from '../../lib/pages.ts';
 import { lookMonday, weekRows } from '../../lib/lastlook.ts';
+import { loadIdeaPrefs } from '../../lib/mealweek.ts';
+import { ALLERGEN_NAME } from '../../../shared/model/meals.ts';
 
 /** The slim first run's Nutrition pages (QuickSteps.tsx). */
 const QUICK = new Set(['food-what', 'food-targets']);
@@ -121,8 +123,9 @@ export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean
   );
 }
 
-/** Nutrition in a line, for the last look: the diet, how food is tracked (batch E) and, with targets shown, the
- *  targets ("No limits · targets only · 3,250 kcal · 125 g protein"; "No limits · tick meals"). */
+/** Nutrition in a line, for the last look: the diet, the allergies (batch D, frame f), how food is tracked (batch E)
+ *  and, with targets shown, the targets ("No limits · No allergies · targets only · 3,250 kcal · 125 g protein";
+ *  "No limits · Milk · tick meals"). */
 export function dietSummary(): string {
   const s = cfg().settings,
     pick = pickOf(s.track.food, s.macroBy === 'meal'),
@@ -133,7 +136,9 @@ export function dietSummary(): string {
       : kcal || s.protein
         ? `${kcal ? `${kcal.toLocaleString('en-GB')} kcal · ` : ''}${s.protein} g protein`
         : 'No targets';
-  return [dietLabel(s.diet ?? 'any'), pick ? pickWord(pick) : '', targets].filter(Boolean).join(' · ');
+  const al = loadIdeaPrefs(cfg()).prefs.allergens,
+    allergies = al.length ? al.map((a) => ALLERGEN_NAME[a]).join(', ') : 'No allergies';
+  return [dietLabel(s.diet ?? 'any'), allergies, pick ? pickWord(pick) : '', targets].filter(Boolean).join(' · ');
 }
 /** What an area was set up with, in a line, for the last look. */
 function summary(area: SetupArea): string {
@@ -204,15 +209,23 @@ function LastLook(): ReactNode {
       else if (one) openTimes(one);
     },
     gymAt = lifts ? F.plannedGymTime() : '',
+    // Planned cardio's times beside the gym's (batch D: its Cardio start time, or the automatic one).
+    cardioAt = F.cardioTimesNow(),
     studyAt = F.studyTimeNow(),
     unplaced = F.studyUnplaced();
+  // "Training for an event?" ticked on the Cardio page (batch D): the goal sheet opens over this page, once.
+  useEffect(() => {
+    F.openEventWish();
+  }, []);
   usePageSheet(timesId, {
     title: 'Times',
     body: (
       <div className="list group">
         <ChangeRow
           what={lifts ? 'Gym and sessions' : 'Sessions'}
-          line={gymAt ? `Gym ${gymAt}` : ''}
+          line={((t) => t.charAt(0).toUpperCase() + t.slice(1))(
+            [gymAt ? `Gym ${gymAt}` : '', cardioAt].filter(Boolean).join(' · '),
+          )}
           open={() => {
             closeSheet();
             openTimes('exercise');
@@ -298,7 +311,8 @@ function LastLook(): ReactNode {
           Study has no set time on {unplaced.map((d) => DN[d]).join(', ')}: no room around the workouts before bed.
         </p>
       ) : null}
-      {/* C15 (Fable's Q3): Train for something stays out of set-up; one link, opened after Today. */}
+      {/* C15 (Fable's Q3): no goal questions in set-up. The link is on the Cardio page too (batch D); this one stays
+          as a backup. */}
       {areas.includes('exercise') ? (
         <button type="button" className="btn text sm self-start lastlink" onClick={F.trainForEvent}>
           Training for an event?

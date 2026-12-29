@@ -112,9 +112,9 @@ async function walk(page: Page, tag: string, large: boolean): Promise<void> {
   for (const d of ['Monday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])
     await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();
   await expect(page.getByRole('group', { name: 'Weight training sessions a week' }).locator('output')).toHaveText('3');
-  await pickChip(page.getByRole('group', { name: 'Each workout lasts about', exact: true }), '45 min');
+  await pickChip(page.getByRole('group', { name: 'How long', exact: true }), '45 min');
   await expect(page.getByRole('button', { name: /^Change workouts: full body, 3 days/ })).toBeVisible();
-  const time = page.getByRole('button', { name: /^Workout time/ });
+  const time = page.getByRole('button', { name: /^Start time/ });
   if (await time.count()) await expect(page.locator('#app')).not.toContainText(/\bgym\b/i);
   await shoot(page, `${tag}-2-training-week`);
   await DEFAULTS['ex-lift-week']?.(page, { 'ex-days': [], 'ex-mins': '45 min' });

@@ -136,7 +136,7 @@ test('in Night, a next-week note is a dark card whose words read clearly, with U
   await openSettings(page);
   await page
     .locator('#app')
-    .getByRole('button', { name: /^Your week/ })
+    .getByRole('button', { name: /^Your day/ })
     .click();
   await page.getByRole('button', { name: 'Add a workout day' }).click();
   await page.locator('#sheet').getByRole('button', { name: 'Add', exact: true }).click();

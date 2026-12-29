@@ -9,7 +9,7 @@ export const NAME: Record<SetupArea, string> = {
   exercise: 'Exercise',
   diet: 'Nutrition',
   study: 'Study',
-  planner: 'Your week',
+  planner: 'Your day',
 };
 export const DIET_ORDER: readonly Diet[] = ['any', 'pescatarian', 'vegetarian', 'vegan'];
 /** A diet's name in set-up: the same word as Settings (review #28: "No limits" for no restriction). */

@@ -113,9 +113,9 @@ describe('the question on "What should Slancio plan?"', () => {
 
 describe('Your training week (Days and times)', () => {
   const gaps = (d: F.ExDraft) => F.exGaps('ex-lift-week', d);
-  it('Days and times: the workout time is asked; Just the days: never', async () => {
+  it('Days and times: the start time is asked; Just the days: never', async () => {
     await start('times');
-    expect(gaps(training()).map((g) => [g.q, g.problem])).toContainEqual(['gym-time', 'Choose your workout time']);
+    expect(gaps(training()).map((g) => [g.q, g.problem])).toContainEqual(['gym-time', 'Choose when workouts start']);
     expect(gaps(training({ gymTime: '18:00' }))).toEqual([]);
     await start('days');
     expect(gaps(training())).toEqual([]);
@@ -1383,21 +1383,29 @@ describe('Just the days: only the end-of-day reminder (owner, 26 Dec 20:59)', ()
 });
 
 describe('the pages as drawn', () => {
-  it('Days and times: Workout time on Your training week, with the split line; Just the days: the line, no time', async () => {
+  it('Days and times: Start time on Your training week, with the split line; Just the days: the line, no time', async () => {
     await start('times');
     F.flowView();
     F.keepDraft('exercise', training());
     F.goPage('exercise', 'ex-lift-week');
     let h = await draw('exercise');
-    expect(h).toContain('Workout time');
+    // Batch D (Tom's review item 6): "Start time" ("Workout time" before), with its line read as its description.
+    expect(h).toContain('Start time');
+    expect(h).toContain('Workouts go in your week at this time.');
+    expect(h).not.toMatch(/Workout time|Cardio start time/);
     expect(h).not.toContain('Each gym day');
     expect(h).toMatch(/Workouts: [^<]+</);
+    // With cardio planned too: its own start time beside it, none set, and the automatic rule said.
+    F.keepDraft('exercise', training({ cardio: 'yes' }));
+    h = await draw('exercise');
+    expect(h).toContain('Cardio start time');
+    expect(h).toContain('Not set: after work, or 09:00 on a day without work.');
     await start('days');
     F.flowView();
-    F.keepDraft('exercise', training());
+    F.keepDraft('exercise', training({ cardio: 'yes' }));
     F.goPage('exercise', 'ex-lift-week');
     h = await draw('exercise');
-    expect(h).not.toContain('Workout time');
+    expect(h).not.toMatch(/Start time|start time/);
     expect(h).toMatch(/Workouts: [^<]+</);
   });
 });

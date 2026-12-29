@@ -33,7 +33,16 @@ import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
 import { isFrozen } from '../../lib/dated.ts';
 import { placeDay } from '../../lib/planner.ts';
 import { ACT_WORDS, ownTitle, plannedTitle, sessionTitle } from '../../views/train/Cardio.tsx';
-import { easyLines, extraTitle, hardSteps, keyRunLine, logDist, rowSplit } from '../../lib/cardiowords.ts';
+import {
+  easyLines,
+  extraTitle,
+  hardSteps,
+  keyRunLine,
+  logDist,
+  rowSplit,
+  runMeta,
+  howLine,
+} from '../../lib/cardiowords.ts';
 import { gymPlannedOn } from '../../lib/plan.ts';
 import { ChoiceRows, Input, RadioGrid, RowBtn } from '../ui.tsx';
 import {
@@ -516,13 +525,36 @@ const LIGHT_HOWS: { v: How; l: string }[] = [
   { v: 'long', l: 'Long' },
   { v: 'tempo', l: 'Hard' },
 ];
+/** Set-up's activities (batch D, Tom's review item 11): the cardio picked on the Cardio page first, under "Your
+ *  cardio", then the rest under "Others" (nothing picked for the person). Walk isn't offered, as on "Cardio you like"
+ *  (a walking group is Something else), unless it is the walk being changed. */
+function lightActs(
+  mine: readonly Activity[],
+  extras: boolean,
+  walk: boolean,
+): { v: Activity; l: string; head?: string }[] {
+  const all = [
+      ...LIGHT_ACTS,
+      ...(extras
+        ? [...(walk ? [{ v: 'walk' as Activity, l: 'Walk' }] : []), { v: 'other' as Activity, l: 'Something else' }]
+        : []),
+    ],
+    first = all.filter((a) => mine.includes(a.v)),
+    rest = all.filter((a) => !mine.includes(a.v));
+  if (!first.length) return all;
+  return [
+    ...first.map((a, i) => (i ? a : { ...a, head: 'Your cardio' })),
+    ...rest.map((a, i) => (i ? a : { ...a, head: 'Others' })),
+  ];
+}
 /**
  * A session in your own week (running batch 1, owner 18 Dec): what it is, which day or any day, how it's measured
  * (time, distance, or just a tick), how much, how it's done, and "Keep the same" or "Build". Nothing is picked for a
  * new one; saving names what's missing. Shared by the cardio plan's sheet and set-up.
  *
- * `light` (set-up only, onboarding redesign 20 Dec; Fable's review section 5): what it is, the day (letters, no Any
- * day) and how hard; "Track by" and "Each week" under More, which left closed is a tick, kept the same each week.
+ * `light` (set-up only, onboarding redesign 20 Dec; Fable's review section 5): what it is (the cardio picked first,
+ * batch D), the day (letters, no Any day) and how hard, each choice saying what it does to the week (batch D); "Track
+ * by" and "Each week" under More, which left closed is a tick, kept the same each week.
  */
 export function SessionEditor({
   start,
@@ -534,6 +566,8 @@ export function SessionEditor({
   pick,
   run,
   light = false,
+  mine = [],
+  afterHard = true,
   askTime = false,
   day: startDay,
   act: startAct,
@@ -555,6 +589,10 @@ export function SessionEditor({
   run?: { ans?: RunAnswer; onLadder: boolean; noRun?: boolean };
   /** The set-up's lighter sheet. */
   light?: boolean;
+  /** Light: the cardio picked on set-up's Cardio page, offered first. */
+  mine?: readonly Activity[];
+  /** Light: the cardio plan's "no hard session the day before legs" (and the day after), for How hard's lines. */
+  afterHard?: boolean;
   /** Days and times (owner, 26 Dec): "Time (optional)", the time of day it is at. */
   askTime?: boolean;
   /** A new session's day, when it was added from a day (set-up's week). */
@@ -597,20 +635,22 @@ export function SessionEditor({
   const extraOn = isExtraAct(act),
     actItems = [
       // C8: a fixed session stays one; a walk or an Other stays one of those.
-      ...(startExtra || onlyExtras
+      ...(light && !startExtra && !onlyExtras
+        ? lightActs(mine, !!extras && !cur, false).filter((a) => !(run?.noRun && a.v === 'run'))
+        : []),
+      ...(startExtra || onlyExtras || light
         ? []
-        : light
-          ? LIGHT_ACTS.filter((a) => !(run?.noRun && a.v === 'run'))
-          : [
-              ...SPORTS.filter((a) => !(run?.noRun && a === 'run')).map((a) => ({
-                v: a as Activity,
-                l: ACT_WORDS[a].n,
-              })),
-              { v: 'class' as Activity, l: 'A class' },
-            ]),
-      ...(extras && !cur
+        : [
+            ...SPORTS.filter((a) => !(run?.noRun && a === 'run')).map((a) => ({
+              v: a as Activity,
+              l: ACT_WORDS[a].n,
+            })),
+            { v: 'class' as Activity, l: 'A class' },
+          ]),
+      ...(extras && !cur && !(light && !startExtra && !onlyExtras)
         ? [
-            { v: 'walk' as Activity, l: 'Walk' },
+            // Set-up's sheet offers no Walk (batch D), but a walk being changed keeps its own choice.
+            ...(light && startExtra?.act !== 'walk' ? [] : [{ v: 'walk' as Activity, l: 'Walk' }]),
             { v: 'other' as Activity, l: light ? 'Something else' : 'Other' },
           ]
         : []),
@@ -772,7 +812,18 @@ export function SessionEditor({
         <>
           <div className="f">
             <span aria-hidden="true">How hard</span>
-            <RadioGrid label="How hard" items={LIGHT_HOWS} value={how} onPick={setHow} className="chips tap" wrap />
+            {/* Each choice says what it does to the week, from the rules (batch D, Tom's review item 11). */}
+            <ChoiceRows label="How hard" className="group">
+              {LIGHT_HOWS.map((x) => (
+                <RowBtn
+                  key={x.v}
+                  title={x.l}
+                  meta={howLine(x.v, act, afterHard)}
+                  checked={how === x.v}
+                  onClick={() => setHow(x.v)}
+                />
+              ))}
+            </ChoiceRows>
           </div>
           <button
             type="button"
@@ -825,9 +876,7 @@ export function SessionEditor({
                 <small className="fhint">Build adds a little each week.</small>
               </div>
             </>
-          ) : (
-            <small className="fhint">Left closed: a tick when it’s done, kept the same each week.</small>
-          )}
+          ) : null}
         </>
       ) : null}
       {light || ladder || extraOn ? null : cls_ ? (
@@ -901,7 +950,7 @@ export function RunQuestion(p: {
         <span aria-hidden="true">{RUN_QUESTION}</span>
         <ChoiceRows label={RUN_QUESTION}>
           {RUN_ANSWERS.map((x) => (
-            <RowBtn key={x.v} title={x.l} checked={p.ans === x.v} onClick={() => p.setAns(x.v)} />
+            <RowBtn key={x.v} title={x.l} meta={runMeta(x.v)} checked={p.ans === x.v} onClick={() => p.setAns(x.v)} />
           ))}
         </ChoiceRows>
       </div>

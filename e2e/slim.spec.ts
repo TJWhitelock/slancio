@@ -57,7 +57,7 @@ async function slimRun(page: Page, shot?: (name: string) => Promise<void>, cardi
   for (const d of ['Monday', 'Tuesday', 'Thursday', 'Friday', 'Saturday'])
     await days(page).getByRole('button', { name: d }).click();
   await page.getByRole('button', { name: 'More, weight training sessions a week' }).click();
-  await chip(page, 'Each workout lasts about', '45 min');
+  await chip(page, 'How long', '45 min');
   await shot?.('4-ex-lift-week');
   await next(page).click();
   await expect(q(page)).toHaveText('Cardio');
@@ -135,7 +135,7 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await page.getByRole('button', { name: 'More, weight training sessions a week' }).click();
   await next(page).click();
   await expect(page.getByRole('alert')).toHaveText('Choose how long each workout lasts');
-  await chip(page, 'Each workout lasts about', '60 min');
+  await chip(page, 'How long', '60 min');
   await next(page).click();
 
   // Cardio: what you like (no Walk); Run asks the running question, one tap; unpicked, it goes.
@@ -205,14 +205,14 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   // No gym times without Your week (as on main for the same picks): no Times row.
   await expect(page.getByRole('button', { name: /^Change times/ })).toHaveCount(0);
   await expect(
-    page.getByRole('button', { name: /^Change food\. No limits · day’s totals · [\d,]+ kcal/ }),
+    page.getByRole('button', { name: /^Change food\. No limits · No allergies · day’s totals · [\d,]+ kcal/ }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('#tabs')).toBeVisible();
-  // Your week stays off (nothing new on Today): no wake-up or bedtime rows, and Settings has no Your week row.
+  // Your week stays off (nothing new on Today): no wake-up or bedtime rows, and Settings has no Your day row.
   await expect(page.locator('#app').getByText('Wake up', { exact: true })).toHaveCount(0);
   await openSettings(page);
-  await expect(page.locator('#app').getByRole('button', { name: /^Your week/ })).toHaveCount(0);
+  await expect(page.locator('#app').getByRole('button', { name: /^Your day/ })).toHaveCount(0);
   await page.context().close();
 });
 
@@ -231,10 +231,10 @@ test('a new runner: A minute or two under Run gives the run/walk start; at home 
   await pickOption(page, 'Main aim', 'General fitness');
   await next(page).click();
   await expect(q(page)).toHaveText('Your training week');
-  await expect(page.getByText('New lifters start with up to 3 a week.')).toBeVisible();
+  await expect(page.getByText('Exactly this many each week. New lifters start with up to 3.')).toBeVisible();
   for (const d of ['Monday', 'Wednesday', 'Friday', 'Saturday'])
     await days(page).getByRole('button', { name: d }).click();
-  await chip(page, 'Each workout lasts about', '30 min');
+  await chip(page, 'How long', '30 min');
   await expect(page.locator('#app')).not.toContainText(/\bgym\b/i);
   await next(page).click();
   await page.getByRole('group', { name: 'Cardio you like', exact: true }).getByRole('button', { name: 'Run' }).click();

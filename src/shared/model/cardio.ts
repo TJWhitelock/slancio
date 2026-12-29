@@ -205,6 +205,11 @@ export interface CardioPlan {
   longDay?: number;
   /** "A longer one on: None": no long session in a suggested week. */
   noLong?: true;
+  /** "Cardio start time" (Tom's review, 28 Dec; batch D): the time planned cardio starts ("HH:MM"), as the gym has one.
+   *  Taken by each planned session with no time of its own (weekPlan's plannedAt: a suggested week's suggestions, a
+   *  goal plan's runs, your own week's sessions but classes); a session with its own time, a walk or an Other keeps
+   *  its own. Absent: the Planner finds a time (after work, or mid-morning on a day without it). */
+  at?: string;
 }
 export interface HardSteps {
   noStart?: true;
@@ -570,10 +575,26 @@ function detail(
  * they break, for the coach's cards.
  */
 export function weekPlan(input: WeekInput): CardioWeek {
-  if (input.plan.goal) {
-    return goalWeek(input, input.plan.goal);
-  }
-  if (input.plan.own) return ownWeek(input);
+  const plan = input.plan,
+    w = plan.goal ? goalWeek(input, plan.goal) : plan.own ? ownWeek(input) : suggestWeek(input),
+    at = plan.at;
+  if (at) w.sessions = w.sessions.map((s) => (plannedAt(plan, s) ? { ...s, at } : s));
+  return w;
+}
+/**
+ * Whether a session takes the plan's Cardio start time (batch D; its review, must-fix 1): only one with no time of its
+ * own. In a suggested week, the sessions the plan suggests (set sessions keep theirs); in a goal plan, its runs (not
+ * the race, nor your other sessions beside it); in your own week, every listed session but a class (a timetable's) —
+ * walks and Others (a match) never.
+ */
+function plannedAt(plan: CardioPlan, s: Planned): boolean {
+  if (s.at || isExtraAct(s.act)) return false;
+  if (plan.goal) return /^g\d$/.test(s.id);
+  if (plan.own) return s.act !== 'class';
+  return !s.fixed;
+}
+/** A suggested week (weekPlan without a goal or your own week). */
+function suggestWeek(input: WeekInput): CardioWeek {
   const plan = input.plan,
     bw = blockWeek(plan.from, input.date, plan.cadence),
     monday = bw.monday,
@@ -1641,6 +1662,7 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
     ].sort();
     if (days.length && days.length < 7) out.days = days;
   }
+  if (typeof r.at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.at)) out.at = r.at;
   if (r.noLong === true) out.noLong = true;
   else if (typeof r.longDay === 'number' && Number.isInteger(r.longDay) && r.longDay >= 0 && r.longDay <= 6)
     out.longDay = r.longDay;

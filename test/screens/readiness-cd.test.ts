@@ -184,11 +184,11 @@ describe('R11: one name for each thing', () => {
     expect(priv).not.toMatch(/\bhandles?\b/i);
     expect(priv).toContain('username');
   });
-  it('What you track calls the planner area Your week', () => {
+  it('What you track calls the planner area Your day (Your week until batch D)', () => {
     useDocs();
     setUi({ settings: true, morePage: 'track' });
     const h = html('More');
-    expect(h).toContain('>Your week</b>');
+    expect(h).toContain('>Your day</b>');
     expect(h).not.toContain('>Planner<');
   });
 });

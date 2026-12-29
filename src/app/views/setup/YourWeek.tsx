@@ -42,7 +42,7 @@ export function ExPlan({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
             aria-pressed={r.on}
             aria-labelledby={`xp-${r.k}`}
             aria-describedby={`xp-${r.k}d`}
-            onClick={() => set(r.k === 'gym' ? { ...d, gym: !r.on } : { ...d, cardio: r.on ? 'no' : 'yes' })}
+            onClick={() => set(F.pickPlan(d, r.k))}
           >
             <span className="lbl">
               <span className="what" id={`xp-${r.k}`}>
@@ -85,6 +85,8 @@ function TrainDays({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
           }
         }}
       />
+      {/* What the answer changes (batch D, Tom's review item 6), and a set session's day kept on, when tapped. */}
+      <small className="fhint">{F.daysLine(d)}</small>
       {msg ? (
         <small className="fhint" role="status">
           {msg}
@@ -93,14 +95,54 @@ function TrainDays({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
     </div>
   );
 }
+/** A time with its line under it (batch D): what it changes, read as the field's description. */
+function TimeQ(p: {
+  q: string;
+  label: string;
+  value: string;
+  line: string;
+  optional?: boolean;
+  onChange: (v: string) => void;
+}): ReactNode {
+  const id = useId();
+  return (
+    <div className="f" data-q={p.q}>
+      <TimeField
+        label={p.label}
+        value={p.value}
+        onChange={p.onChange}
+        describedBy={id}
+        {...(p.optional ? { optional: true } : {})}
+      />
+      <small className="fhint" id={id}>
+        {p.line}
+      </small>
+    </div>
+  );
+}
+/** "Cardio start time" (batch D): planned cardio's time, optional; none keeps the automatic one, and its line says so. */
+function CardioTime({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  return (
+    <TimeQ
+      q="cardio-time"
+      label="Cardio start time"
+      value={d.cardioTime ?? ''}
+      line={F.cardioTimeLine(d)}
+      optional
+      onChange={(v) => set({ ...d, cardioTime: v })}
+    />
+  );
+}
 
-/** Round chips for one answer, named by a label above them. */
+/** Round chips for one answer, named by a label above them, with the line saying what the answer changes under them
+ *  (batch D). */
 function Chips<T extends string | number>(p: {
   q: string;
   label: string;
   items: readonly { v: T; l: string }[];
   value: T | null;
   onPick: (v: T) => void;
+  line?: string | null;
 }): ReactNode {
   const id = useId();
   return (
@@ -109,12 +151,15 @@ function Chips<T extends string | number>(p: {
         {p.label}
       </span>
       <OptionList chips labelledBy={id} items={p.items} value={p.value} onPick={p.onPick} />
+      {p.line ? <small className="fhint">{p.line}</small> : null}
     </div>
   );
 }
 
 /** "Your training week" (mockup screen 1): the days you could train, weight training sessions a week (exactly that
- *  many, D1), how long each workout lasts (D7), the split with Change, and with Days and times the workout time. */
+ *  many, D1), how long each workout lasts (D7), the split with Change, and with Days and times the start time (and
+ *  with cardio planned too, the cardio start time). Each answer has one line under it saying what it changes (batch
+ *  D, Tom's review item 6). */
 export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   return (
     <>
@@ -127,22 +172,27 @@ export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
         max={F.quickMax(d)}
         onChange={(n) => set({ ...d, lifts: n })}
       />
-      {d.level === 'new' ? <small className="fhint">New lifters start with up to 3 a week.</small> : null}
+      <small className="fhint">{F.liftsLine(d)}</small>
       <Chips
         q="lift-mins"
-        label="Each workout lasts about"
+        label="How long"
         items={F.LIFT_MINS.map((v) => ({ v, l: `${v} min` }))}
         value={d.liftMins ?? null}
         onPick={(v) => set({ ...d, liftMins: v })}
+        line={F.liftMinsLine(d)}
       />
-      {F.lengthNote(d) ? <small className="fhint">{F.lengthNote(d)}</small> : null}
       <SplitLine d={d} set={set} />
       {/* Days and times (26 Dec): one time for the workouts; Just the days asks none. */}
       {timesMode() ? (
-        <div className="f" data-q="gym-time">
-          <TimeField label="Workout time" value={d.gymTime ?? ''} onChange={(v) => set({ ...d, gymTime: v })} />
-        </div>
+        <TimeQ
+          q="gym-time"
+          label="Start time"
+          value={d.gymTime ?? ''}
+          line={F.GYM_TIME_LINE}
+          onChange={(v) => set({ ...d, gymTime: v })}
+        />
       ) : null}
+      {F.cardioTimeOn(d, 'ex-lift-week') ? <CardioTime d={d} set={set} /> : null}
     </>
   );
 }
@@ -186,7 +236,8 @@ const LIKES: { v: Activity | 'class'; l: string }[] = [
 ];
 /** "Cardio" (mockup screen 2; D3, D4): the days you could train when Weight training isn't picked, the cardio you like,
  *  the run question with Run ticked, then cardio sessions a week (set sessions apart, D2), how long each one is and
- *  the day of the longer one, each only when it applies. */
+ *  the day of the longer one, each only when it applies, each with a line saying what it changes (batch D); with Days
+ *  and times and no weight training, the cardio start time; and in the first run, "Training for an event?". */
 export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   const id = useId(),
     acts = d.cardioActs ?? [],
@@ -232,6 +283,7 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
               onChange={(n) => set({ ...d, cardioPer: n })}
             />
           </div>
+          <small className="fhint">{F.CARDIO_PER_LINE}</small>
           {F.cardioCapLine(d) ? <small className="fhint">{F.cardioCapLine(d)}</small> : null}
         </>
       ) : null}
@@ -242,6 +294,7 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
           items={F.CARDIO_MINS.map((v) => ({ v, l: `${v} min` }))}
           value={d.cardioMins ?? null}
           onPick={(v) => set({ ...d, cardioMins: v })}
+          line={F.cardioMinsLine(d)}
         />
       ) : null}
       {F.longAsked(d) ? (
@@ -259,9 +312,41 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
           ]}
           value={d.cardioLong ?? null}
           onPick={(v) => set({ ...d, cardioLong: v, longPicked: null })}
+          line={F.longLine(d)}
         />
       ) : null}
+      {F.cardioTimeOn(d, 'ex-cardio') ? <CardioTime d={d} set={set} /> : null}
+      {F.eventRowOn() ? <EventRow /> : null}
     </>
+  );
+}
+/** "Training for an event? Set it up after this." (batch D; Fable's 28 Dec research, change 1): a tap ticks the wish,
+ *  and Your first week opens the goal sheet once set-up is saved. Nothing about the goal is asked here. */
+function EventRow(): ReactNode {
+  const on = F.eventWanted();
+  return (
+    <div className="list group optlist" data-q="event">
+      <button
+        type="button"
+        className="row rowb"
+        aria-pressed={on}
+        aria-labelledby="xp-event"
+        aria-describedby="xp-eventd"
+        onClick={() => F.wantEvent(!on)}
+      >
+        <span className="lbl">
+          <span className="what" id="xp-event">
+            Training for an event?
+          </span>
+          <small id="xp-eventd">Set it up after this.</small>
+        </span>
+        {on ? (
+          <span className="mark">
+            <Check />
+          </span>
+        ) : null}
+      </button>
+    </div>
   );
 }
 
@@ -358,6 +443,8 @@ export function WeekPreview({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode
       <p className="m0 ywsum" role="status">
         {w.summary}
       </p>
+      {/* Why the days fall there (batch D, Tom's review item 12), only when it holds for this week. */}
+      {w.why ? <p className="m0 ywwhy">{w.why}</p> : null}
       {w.notes.map((n) => (
         <p key={n} className="m0 muted" role="status">
           {n}

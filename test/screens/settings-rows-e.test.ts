@@ -93,21 +93,22 @@ describe('the What you track row', () => {
 });
 
 describe('the last look’s Nutrition line', () => {
+  // The allergies after the diet word (batch D, frame f).
   it('says how food is tracked, and the targets only when they are shown', async () => {
     const { dietSummary } = await at<{ dietSummary: () => string }>('views/setup/Flow.tsx');
     plan0('aims');
-    expect(dietSummary()).toBe('No limits · targets only · 3,250 kcal · 125 g protein');
+    expect(dietSummary()).toBe('No limits · No allergies · targets only · 3,250 kcal · 125 g protein');
     plan0('aims', (c) => {
       c.settings.track.kcal = false;
     });
-    expect(dietSummary()).toBe('No limits · targets only · 125 g protein');
+    expect(dietSummary()).toBe('No limits · No allergies · targets only · 125 g protein');
     plan0('meals');
-    expect(dietSummary()).toBe('No limits · tick meals');
+    expect(dietSummary()).toBe('No limits · No allergies · tick meals');
     plan0('mfp', (c) => {
       c.settings.protein = 0;
       c.settings.kcal = 0;
     });
-    expect(dietSummary()).toBe('No limits · day’s totals · No targets');
+    expect(dietSummary()).toBe('No limits · No allergies · day’s totals · No targets');
   });
 });
 
