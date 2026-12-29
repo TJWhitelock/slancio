@@ -507,7 +507,7 @@ describe('areas switched off and on again', () => {
       from: MON,
       until: MON2,
       days: {},
-      targets: { [MON]: [100, 2000, 250, 70, 30, 1 | 128, 150, 1] },
+      targets: { [MON]: [100, 2000, 250, 70, 30, 1 | 128, 150, 1, 0] },
       weeks: {},
     };
     expect(plan.lastFood({ ...cfg(), history: { v: 1, changes: [], ledger } } as Cfg)).toBe('mfp');

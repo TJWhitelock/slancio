@@ -186,6 +186,8 @@ type DayTargets = {
   /** The weekly brisk minutes and whether Today shows the brisk figure (I-int r2 #1). */
   brisk: number;
   showBrisk: boolean;
+  /** Period tracking switched on (29 Dec: Trends' period bands, period.ts periodOn). */
+  showPeriod: boolean;
 };
 /** A day's targets and areas tracked: frozen in the ledger, or the day's plan. Every figure shown for a day reads its
  *  targets here (Today's tiles, Eat's hero), never the plan as it is now. */
@@ -202,6 +204,7 @@ export function dayTargets(d: string): DayTargets {
       byMeal: ledgerMacro(cfg(), d) === true,
       brisk: row[6] ?? 0,
       showBrisk: row[7] === 1,
+      showPeriod: row[8] === 1,
     };
   const s = planOn(d).settings;
   return {
@@ -215,6 +218,7 @@ export function dayTargets(d: string): DayTargets {
     byMeal: s.track.food === 'mfp' && s.macroBy === 'meal',
     brisk: s.brisk,
     showBrisk: s.show.brisk !== false,
+    showPeriod: s.show.period === true,
   };
 }
 /** A week's targets and areas: frozen in the ledger (with whether it was good), or the week's plan (the targets are
@@ -1219,6 +1223,7 @@ export function ledgerJudge(now: string = today()): Judge {
         trackBits(t.track),
         t.brisk,
         t.showBrisk ? 1 : 0,
+        t.showPeriod ? 1 : 0,
       ];
     },
     habits: (d: string) => planOn(d).habits,
