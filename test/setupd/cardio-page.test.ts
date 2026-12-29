@@ -88,7 +88,7 @@ describe('the Cardio page (item 9)', () => {
       F.previewWeek(d)
         .days.flatMap((x) => x.items.map((i) => i.line))
         .join(),
-    ).not.toMatch(/^Long run|,Long run/);
+    ).not.toMatch(/(?:^|,)Long run/);
   });
   it('the gap names the run question shortly: “1 left: How long you can run”', () => {
     const g = F.exGaps('ex-cardio', both({ cardioRun: null }));
