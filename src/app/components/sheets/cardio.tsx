@@ -574,6 +574,16 @@ const HOWS: { v: How; l: string }[] = [
 ];
 /** Swims and rows by the metre; runs and rides in km (or miles). */
 const metres = (a: Activity | null): boolean => a === 'swim' || a === 'row';
+/** A distance kept in km as its box shows it: metres for a swim or a row, else in the units set. */
+export const distBox = (a: Activity | null, km: number | null | undefined): string =>
+  km == null ? '' : metres(a) ? String(Math.round(km * 1000)) : String(distIn(km));
+/** What is typed in a distance box, in km: metres for a swim or a row, else the units set; null for blank or not a
+ *  number. */
+export function kmOfBox(a: Activity | null, text: string): number | null {
+  const n = optNum(text);
+  if (n == null) return null;
+  return metres(a) ? n / 1000 : kmFrom(unitsNow().d, n);
+}
 /** What the session editor hands back: the session to store (its id, if any, kept), a walk or an Other (C8), or
  *  what's missing. */
 export type SessionPick = () =>
@@ -1191,12 +1201,13 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
     [type, setType] = useState<SessionType>(cur?.type ?? 'long'),
     [cls, setCls] = useState<ClassKind>(cur?.cls ?? 'spin'),
     [mins, setMins] = useState(cur?.mins != null ? String(cur.mins) : ''),
-    seedKm = cur?.km != null ? String(distIn(cur.km)) : '',
+    // Third review of batch G (S2): a swim or a row in metres, as the log sheet has it.
+    seedKm = distBox(cur?.act ?? null, cur?.km),
     [km, setKm] = useState(seedKm);
   if (!p) return <SheetPage title="Set session">Start a cardio plan first.</SheetPage>;
   const save = (): void => {
     const m = optNum(mins),
-      k = act === 'class' ? null : km === seedKm && cur?.km != null ? cur.km : kmFrom(unitsNow().d, optNum(km));
+      k = act === 'class' ? null : km === seedKm && cur?.km != null && act === cur.act ? cur.km : kmOfBox(act, km);
     if ((mins.trim() && (m == null || m < 5 || m > 600)) || (act !== 'class' && km.trim() && (k == null || k <= 0))) {
       fail('Enter minutes from 5 to 600 and a distance above 0, or leave them blank.');
       return;
@@ -1251,7 +1262,12 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
                 ]),
           ]}
           value={act}
-          onPick={(a: Activity) => (isExtraAct(a) ? openSheet({ k: 'cardioFixed', id: 'e' }) : setAct(a))}
+          onPick={(a: Activity) => {
+            if (isExtraAct(a)) return openSheet({ k: 'cardioFixed', id: 'e' });
+            // Metres and km don't carry over.
+            if (metres(a) !== metres(act)) setKm('');
+            setAct(a);
+          }}
           wrap
         />
       </div>
@@ -1275,7 +1291,13 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
       <div className="grid2">
         <Input type="number" label="Minutes (optional)" value={mins} onChange={setMins} mode="numeric" step="1" />
         {act === 'class' ? null : (
-          <Input type="number" label={`Distance in ${distWord()} (optional)`} value={km} onChange={setKm} step="0.1" />
+          <Input
+            type="number"
+            label={`Distance in ${metres(act) ? 'metres' : distWord()} (optional)`}
+            value={km}
+            onChange={setKm}
+            step={metres(act) ? '50' : '0.1'}
+          />
         )}
       </div>
       {cur ? (
