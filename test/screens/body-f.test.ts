@@ -26,6 +26,7 @@ const FILES = [
   'components/sheets/measure.tsx',
   'components/MeasureFigure.tsx',
   'views/Progress.tsx',
+  'views/setup/AreaSetup.tsx',
   'views/settings/track.tsx',
   'views/settings/privacy.tsx',
   'views/settings/data.tsx',
@@ -325,6 +326,20 @@ describe('review fixes (batch F review, 29 Dec)', () => {
     expect(h).not.toContain('Remove measurements for');
     // The table's box scrolls from the keyboard, named by the section's heading.
     expect(h).toMatch(/<div class="scroll" tabindex="0" role="region" aria-labelledby="blm-h">/);
+  });
+  it('Nutrition set up on its tab asks too, unticked', () => {
+    seedDocs();
+    const h = html('views/setup/AreaSetup.tsx', 'AreaSetup', { area: 'diet' });
+    expect(h).toMatch(/role="checkbox" aria-checked="false"[^>]*><span class="lbl"><b id="[^"]+">Body measurements</);
+  });
+  it('the slim first run asks under 18 too (own numbers or No goal in place of the calculator)', () => {
+    seedDocs({}, (c) => {
+      c.settings.sex = 'female';
+    });
+    const d = { ...F.dietDraft(), age: 16, diet: 'any' as const, allergens: [] };
+    const h = html('views/setup/QuickSteps.tsx', 'QuickTargets', { d, set: () => {} });
+    expect(h).not.toContain('Height (cm)');
+    expect(h).toMatch(/role="checkbox" aria-checked="false"[^>]*><span class="lbl"><b id="[^"]+">Body measurements</);
   });
   it('the server keeps no entry with nothing in it, and takes 0 or a minus as not measured', () => {
     const b = cleanBody({ meas: [{ d: MON, waist: -5, hips: 98 }, { d: '2026-12-14' }] });

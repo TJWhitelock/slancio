@@ -726,7 +726,7 @@ function BloodRows({ x, onDelete }: { x: ReturnType<typeof body>['bloods'][numbe
   );
 }
 
-/** Trends (#you/trends), opened from You: the figures for a time range, weight, waist and hips, your weekly
+/** Trends (#you/trends), opened from You: the figures for a time range, weight, body measurements, your weekly
  *  scores and brisk minutes. Each area's own charts are on its tab. */
 export function Trends(): ReactNode {
   return <Stats />;

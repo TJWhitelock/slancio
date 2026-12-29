@@ -313,14 +313,35 @@ test('320 px with 200% text, and light mode: the sheet’s rows and boxes fit, t
     expect(b?.height ?? 0).toBeGreaterThanOrEqual(44);
     expect((b?.x ?? 0) + (b?.width ?? 0)).toBeLessThanOrEqual(320);
   }
-  // The tape lines use the page's accent, so they change with the mode.
-  const tape = await sheet
-    .locator('.mfig-tape')
-    .first()
-    .evaluate((e) => getComputedStyle(e).stroke);
-  const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent'));
-  expect(tape).not.toBe('');
-  expect(accent.trim()).not.toBe('');
+  // The tape lines and the outline are the page's accent and second ink, in light and in dark.
+  const colours = () =>
+    sheet.locator('.measfig').evaluate((box) => {
+      const probe = document.createElement('span');
+      box.append(probe);
+      const as = (v: string): string => {
+        probe.style.color = v;
+        return getComputedStyle(probe).color;
+      };
+      const r = {
+        tape: getComputedStyle(box.querySelector('.mfig-tape') as Element).stroke,
+        accent: as('var(--accent)'),
+        line: getComputedStyle(box.querySelector('.mfig-line') as Element).stroke,
+        ink: as('var(--ink2)'),
+      };
+      probe.remove();
+      return r;
+    });
+  const light = await colours();
+  expect(light.tape).toBe(light.accent);
+  expect(light.line).toBe(light.ink);
+  // Another palette (dark, or a colour of your own, sets these on the page): the drawing follows it.
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty('--accent', '#7fa2f5');
+    document.documentElement.style.setProperty('--ink2', '#b3aebd');
+  });
+  const other = await colours();
+  expect(other).toMatchObject({ tape: 'rgb(127, 162, 245)', line: 'rgb(179, 174, 189)' });
+  expect(other.tape).toBe(other.accent);
   await page.context().close();
 });
 
