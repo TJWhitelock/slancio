@@ -6,7 +6,7 @@ the document; `data` is JSON. Types are in `src/shared/model/types.ts` and every
 
 | Name | Holds | Size |
 |---|---|---|
-| `cfg` | The plan: settings and targets, the weekly schedule, workouts, meal options | about 6 KB for the starter plan; 12 KB for a fully filled-in plan |
+| `cfg` | The plan: settings and targets, the weekly schedule, workouts, habits | about 6 KB for the starter plan; 12 KB for a fully filled-in plan |
 | `body` | Measurements (waist, hips, chest, upper arm, thigh) | grows slowly, by one short entry per measurement |
 | `m-YYYY-MM` | One month of days, keyed by date (`2026-11-21`) | up to about 80 KB for a heavily used month |
 
@@ -125,7 +125,7 @@ history, so never restore a database to a point before its wipe.
 | `t` | Schedule blocks ticked, by block id, with the minutes, kind and label at the time |
 | `extra` | Things added for this day only (or study moved here: `from` and `src` say where from) |
 | `skip` | Blocks skipped today, or moved (`to` is the day it moved to) |
-| `meals`, `pick` | Meals eaten, and which planned option was chosen |
+| `meals` | Meals eaten or ticked, by slot |
 | `food`, `mfp` | Extra food, and totals copied from MyFitnessPal (these replace the estimates) |
 | `gym` | The session chosen (`choice`: a workout key, `pilates` for the class, or `none` for a rest day), `done`, and each set's weight `w`, reps done `r`, or planned reps `pr`; `swap`: that day's swaps, by library id |
 | `off`, `period`, `w`, `brisk`, `hab` | Day off, period, weight in kg, brisk minutes, habits ticked |

@@ -22,7 +22,7 @@ export function shapeFor(weeks: number): Shape {
  *  because that is what existing saved days use; the name shown comes from settings.className. */
 export const CLASS_ID = 'pilates';
 
-/** The four meal kinds (the plan's own meal options go by these). Not the day's rows: a day's
+/** The four meal kinds (anything about food rather than the day goes by these: kindOf). Not the day's rows: a day's
  *  meals are slotsFor(eats) (and ALL_SLOTS for reading or cleaning everything a day may hold). */
 export const SLOTS: readonly Slot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 /** Every slot a day may hold, in the day's order. */

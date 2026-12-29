@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import type { PxForm } from '../../src/app/lib/changes/physio.ts';
 import * as exCh from '../../src/app/lib/changes/exercise.ts';
-import { type ExerciseEdit, saveExercise } from '../../src/app/lib/changes/plan.ts';
+import { addExercise, type ExerciseEdit, saveExercise } from '../../src/app/lib/changes/plan.ts';
 import { meta } from '../../src/shared/model/defaults.ts';
 import { cfg, putPlan, readDay } from '../../src/app/lib/docs.ts';
 import { pxNote, putAwayPxNote } from '../../src/app/lib/pxnote.ts';
@@ -381,10 +381,15 @@ describe('re-review: hand edits, other phones and loading (N2, S1, S2, S5)', () 
     expect(calf('lowa')?.hand).toBeUndefined();
     const i = cfg().workouts.lowa?.items.findIndex((e) => e.id === 'calf') ?? -1;
     saveExercise('lowa', i, { ...asSheet('lowa', i), cue: 'Slow on the way down.' });
-    saveExercise('lowa', i, { ...asSheet('lowa', i), u: 'sec' });
     await Promise.resolve();
     expect(calf('lowa')).toMatchObject({ sets: 1, px: 1, cue: 'Slow on the way down.' });
     expect(calf('lowa')?.hand).toBeUndefined();
+    // The unit, on a lift of the person's own making (a library lift keeps the library's): counted in seconds now,
+    // and still not marked as changed by hand.
+    const j = addExercise('lowa');
+    saveExercise('lowa', j, { ...asSheet('lowa', j), u: 'sec' });
+    expect(cfg().workouts.lowa?.items[j]?.u).toBe('sec');
+    expect(cfg().workouts.lowa?.items[j]?.hand).toBeUndefined();
     // The entry gone: the app's own set comes back, the person's weight and cue kept.
     A.removePhysio(physioOf(cfg())[0]?.id ?? '');
     expect(calf('lowa')).toMatchObject({ sets: 2, w: 30, cue: 'Slow on the way down.' });

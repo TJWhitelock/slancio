@@ -194,7 +194,7 @@ test('Tick it’s done: the top bar has Recipes, not Meal ideas; Meal preference
   const bar = page.locator('#app .topbar'),
     h1 = (t: string) => app(page).locator('.navbar h1', { hasText: t });
   // The cookbook (food rework PR 3): the book icon, Recipes, is the bar's one shortcut; Meal ideas and the shopping
-  // list went, and with them Meal ideas' Meal suggestions switch (its stored value is kept).
+  // list went, and with them Meal ideas' Meal suggestions switch.
   await goTab(page, 'Nutrition');
   await expect(bar.getByRole('button')).toHaveCount(1);
   await expect(bar.getByRole('button', { name: 'Recipes', exact: true })).toBeVisible();

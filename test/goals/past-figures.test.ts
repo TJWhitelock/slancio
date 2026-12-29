@@ -244,9 +244,9 @@ const editArb: fc.Arbitrary<Edit> = fc.oneof(
     const w = readWork(c.settings.work) ?? fromBlocks(c.schedule);
     c.settings.work = withOnce(w, addD(MON, n), leave ? { k: 'leave' } : { k: 'shift', s: '06:00', e: '14:00' });
   }),
-  // The rows shown: brisk, the weigh-in, the period switch, each habit and meal suggestions (Phase L6).
+  // The rows shown: brisk, the weigh-in, the period switch, each habit, and a habit's key the plan doesn't have.
   fc
-    .tuple(fc.constantFrom('brisk', 'weigh', 'period', 'steps', 'read', 'water', 'mealIdeas'), fc.boolean())
+    .tuple(fc.constantFrom('brisk', 'weigh', 'period', 'steps', 'read', 'water', 'stretch'), fc.boolean())
     .map(([k, b]) => (c: Cfg) => {
       c.settings.show = { ...c.settings.show, [k]: b };
     }),
@@ -361,7 +361,7 @@ const everything: Edit = (c) => {
     kcal: !t.kcal,
     food: t.food === 'meals' ? 'mfp' : t.food === 'mfp' ? 'off' : 'meals',
   };
-  for (const k of ['brisk', 'weigh', 'period', 'steps', 'read', 'water', 'mealIdeas'])
+  for (const k of ['brisk', 'weigh', 'period', 'steps', 'read', 'water', 'stretch'])
     c.settings.show = { ...c.settings.show, [k]: c.settings.show[k] === false };
   // Phase L4: the exercise plan changed the other way: a split dropped for a cardio plan, or a split chosen and the
   // cardio plan stopped (their easier weeks and planned sessions are dated).

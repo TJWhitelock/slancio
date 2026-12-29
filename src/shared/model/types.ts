@@ -180,8 +180,8 @@ export interface Settings extends Record<NumSetting, number> {
   className: string;
   /** What the person studies, for tagging study sessions (e.g. "Subject A"). Up to 12. */
   subjects: string[];
-  /** The meal preferences: diet, budget, cooking time, foods to avoid and allergens. Its diet
-   *  is kept the same as `diet` (validate.ts), so readers of the answers follow the diet type. */
+  /** The meal preferences: the diet and allergens. Its diet is kept the same as `diet` (validate.ts), so readers of
+   *  the answers follow the diet type. */
   mealPrefs: MealPrefs;
   /** Phase L5: the study plans (studyplans.ts), dated. Absent on plans from before (and null in the history for "not
    *  stored yet"): one plan is then worked out from studyMin, exam and examName. */
