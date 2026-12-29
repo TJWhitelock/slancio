@@ -342,14 +342,25 @@ export function Notify(): ReactNode {
         : {
             title: ask.title,
             body: (
-              <div className="pick choice">
+              // Arrow keys move the choice and save nothing; a tap, Enter or Space (each a click) picks it, saves and
+              // closes (review S3, as ChoiceField does).
+              // biome-ignore lint/a11y/useKeyWithClickEvents: Enter and Space on an option fire this click too
+              <div
+                className="pick choice"
+                role="group"
+                onClick={(e) => {
+                  const b = (e.target as Element).closest('[role="radio"]'),
+                    all = [...e.currentTarget.querySelectorAll('[role="radio"]')],
+                    it = b ? ask.items[all.indexOf(b)] : undefined;
+                  if (!it) return;
+                  ask.put(it.v);
+                  closeSheet();
+                }}
+              >
                 <RadioGrid
                   items={ask.items}
-                  value={null}
-                  onPick={(v) => {
-                    ask.put(v);
-                    closeSheet();
-                  }}
+                  value={ask.items.some((x) => x.v === picked) ? picked : null}
+                  onPick={setPicked}
                   label={ask.title}
                   cols={1}
                   className="optlist"

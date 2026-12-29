@@ -129,6 +129,50 @@ test('meal reminders: lunch on its own, a new time, kept on the server, and off 
   await page.context().close();
 });
 
+// Review S3 (28 Dec): in the lead and study sheets, the arrow keys move the choice and save nothing; Enter or Space
+// picks it, saves and closes.
+test('the keyboard: arrows move a reminder’s choice without saving; Enter or Space picks it', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'notifykeys@example.com');
+  await page.addInitScript(fakePush, 'granted');
+  await page.reload();
+  await reminders(page);
+  const puts: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'PUT' && r.url().endsWith('/api/push')) puts.push(r.postData() ?? '');
+  });
+  const sheet = page.locator('#sheet'),
+    work = page.getByRole('switch', { name: 'Before each workout' });
+  await work.click();
+  await sheet.getByRole('radio', { name: '15 min' }).focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(sheet.getByRole('radio', { name: '60 min' })).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet.getByRole('radio', { name: '60 min' })).toBeFocused();
+  await expect(sheet).toBeVisible();
+  await expect(work).toHaveAttribute('aria-checked', 'false');
+  expect(puts).toEqual([]);
+  await page.keyboard.press('Enter');
+  await expect(sheet).toHaveCount(0);
+  await expect(work).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('button', { name: 'How long before: 60 min' })).toBeVisible();
+  await expect.poll(() => puts.length).toBe(1);
+  expect(JSON.parse(puts[0] ?? '{}')).toMatchObject({ work: 60 });
+  // Study: Down to "Also 10 min before", then Space.
+  await page.getByRole('switch', { name: 'Each study block' }).click();
+  await sheet.getByRole('radio', { name: 'At the start' }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(sheet).toBeVisible();
+  expect(puts).toHaveLength(1);
+  await page.keyboard.press(' ');
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'When, for each study block: Also 10 min before' })).toBeVisible();
+  await page.context().close();
+});
+
 // Audit change 3 (Tom, 28 Dec): no meal reminder once that meal is logged or ticked. The schedule says which meals were
 // had each day, by their letters only.
 test('a meal already had goes in the schedule by its letter only, so its reminder doesn’t come', async ({
