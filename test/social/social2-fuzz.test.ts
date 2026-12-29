@@ -215,7 +215,7 @@ async function check(): Promise<void> {
         expect(c ?? null, `${me} sees ${owner}`).toBeNull();
         continue;
       }
-      if (c === undefined) continue; // not on that read (e.g. a profile of someone blocked)
+      expect(c, `${me} gets ${owner}'s card`).not.toBeUndefined();
       const areas = c ? SHARE_KEYS.filter((a) => c[a] !== undefined) : [];
       expect(areas, `${me} sees ${owner}`).toEqual(may);
       if (c) {
