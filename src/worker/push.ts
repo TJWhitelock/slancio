@@ -40,7 +40,7 @@ const PUSH_TABLES: readonly string[] = [
   'CREATE TABLE IF NOT EXISTS sent (user TEXT NOT NULL, k TEXT NOT NULL, ref TEXT NOT NULL, at INTEGER NOT NULL, a TEXT, PRIMARY KEY (user, k, ref))',
 ];
 
-export type Kind = 'm' | 'mg' | 'e' | 't' | 'w' | 'y' | 'h' | MealKind | FriendKind | '+';
+export type Kind = 'm' | 'mg' | 'e' | 'w' | 'y' | 'h' | MealKind | FriendKind | '+';
 /** One reminder due for a phone in a run (phase 3.5): how it is claimed (so two runs can never both send it), and
  *  how the claim is given back if the push doesn't get through. */
 interface Due {

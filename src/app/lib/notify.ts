@@ -20,8 +20,8 @@ export type Reminders = {
   friends: string;
   /** Before a workout (16 Dec): minutes of warning, 15, 30 or 60; null: off. */
   work: Lead | null;
-  /** "Reminders on this phone" switched off (17 Dec; "Pause all" before): nothing is sent here, Friends and the test
-   *  included, until it is switched on. The switches keep their settings meanwhile. */
+  /** "Reminders on this phone" switched off (17 Dec; "Pause all" before): nothing is sent here, Friends included, until
+   *  it is switched on. The switches keep their settings meanwhile. */
   paused: boolean;
   /** Phase 3.3: the morning reminder says so on a weigh-in day. */
   weigh: boolean;
@@ -496,17 +496,6 @@ async function readSent(): Promise<SentItem[] | null> {
       : null;
   } catch {
     return null;
-  }
-}
-
-/** Sends a test reminder to this phone now. True if the push service took it. */
-export async function testReminder(): Promise<boolean> {
-  const sub = await (await registration())?.pushManager.getSubscription();
-  if (!sub) return false;
-  try {
-    return (await call('POST', '/api/push/test', { endpoint: sub.endpoint })).ok;
-  } catch {
-    return false;
   }
 }
 

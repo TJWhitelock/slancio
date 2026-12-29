@@ -56,7 +56,6 @@ describe('the words Notification settings shows are the words that arrive', () =
     for (const [k, n] of Object.entries(ARRIVES))
       expect(n, k).toEqual(k === 'w' ? workoutNote('18:00') : k === 'y' ? studyNote('19:00') : NOTES[k]);
     // Every kind a person can switch on is there.
-    // (The test notification isn't a choice: "Send a test" is a button.)
-    for (const k of Object.keys(NOTES).filter((x) => x !== 't')) expect(Object.keys(ARRIVES), k).toContain(k);
+    for (const k of Object.keys(NOTES)) expect(Object.keys(ARRIVES), k).toContain(k);
   });
 });

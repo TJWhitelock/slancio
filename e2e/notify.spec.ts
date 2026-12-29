@@ -58,7 +58,6 @@ test('reminders: on, a new time, kept on the server, and off again', { tag: '@sm
   const morning = page.getByRole('switch', { name: 'Today’s plan' }),
     evening = page.getByRole('switch', { name: 'Anything left to tick' });
   await expect(morning).toHaveAttribute('aria-checked', 'false');
-  await expect(page.getByRole('button', { name: 'Send a test' })).toHaveCount(0);
   // Nothing pre-filled (Tom, 28 Dec): the switch opens empty wheels with Set greyed; Cancel leaves it off, unsaved.
   await morning.click();
   const sheet = page.locator('#sheet');
@@ -76,15 +75,13 @@ test('reminders: on, a new time, kept on the server, and off again', { tag: '@sm
   await pickTime(page, 'Today’s plan time', '08:15');
   await switchOnAt(page, 'Anything left to tick', '21:00');
   await expect(evening).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByRole('button', { name: 'Send a test' })).toBeVisible();
+  // "Send a test" went with the end of beta testing (Tom, 28 Dec).
+  await expect(page.getByRole('button', { name: 'Send a test' })).toHaveCount(0);
   // Coming back reads the times from the server (a reload stays on the page).
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeVisible();
   await expect(timeField(page, 'Today’s plan time', '08:15')).toBeVisible();
   await expect(timeField(page, 'Anything left to tick time', '21:00')).toBeVisible();
-  // A test goes to the push service; from here it can't arrive, and the page says so.
-  await page.getByRole('button', { name: 'Send a test' }).click();
-  await expect(page.getByRole('status').filter({ hasText: /Couldn’t send a test|Test sent/ })).toBeVisible();
   // Both off: this phone is forgotten, and the main switch stays on with nothing chosen.
   await morning.click();
   await expect(morning).toHaveAttribute('aria-checked', 'false');
@@ -121,7 +118,6 @@ test('meal reminders: lunch on its own, a new time, kept on the server, and off 
   await expect(page.getByRole('status').filter({ hasText: 'Notifications saved.' })).toBeVisible();
   await expect(timeField(page, 'Lunch reminder time', '12:30')).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Today’s plan' })).toHaveAttribute('aria-checked', 'false');
-  await expect(page.getByRole('button', { name: 'Send a test' })).toBeVisible();
   await pickTime(page, 'Lunch reminder time', '13:15');
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeVisible();
@@ -530,7 +526,7 @@ test('a browser with no reminders on still sends the schedule when the app opens
   await page.context().close();
 });
 
-// 17 Dec (owner): one main switch. Off keeps the choices, sends nothing (the test included) and hides every section;
+// 17 Dec (owner): one main switch. Off keeps the choices, sends nothing and hides every section;
 // on again brings them back. No count, quiet-hours or "can arrive late" lines. Made-up plan only.
 test('the main switch: off hides the sections and is kept; on brings the choices back', async ({
   browser,
@@ -568,7 +564,6 @@ test('the main switch: off hides the sections and is kept; on brings the choices
   expect(JSON.parse((await put).postData() ?? '{}')).toMatchObject({ paused: true, morning: '07:30' });
   await expect(page.getByRole('status').filter({ hasText: 'Notifications are off on this phone.' })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Today’s plan' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Send a test' })).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('switch', { name: 'Notifications on this phone' })).toHaveAttribute(
     'aria-checked',

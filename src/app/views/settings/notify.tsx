@@ -27,7 +27,6 @@ import {
   savedReminders,
   sendsAny,
   sentNow,
-  testReminder,
   watchReminders,
 } from '../../lib/notify.ts';
 import { closeSheet, openSheet, say, toast } from '../../lib/ui.ts';
@@ -722,22 +721,6 @@ export function Notify(): ReactNode {
                     ) : null}
                   </Row>
                 </Group>
-              ) : null}
-              {sendsAny(sentNow(ready)) ? (
-                // Only while testing (owner, 17 Dec): it goes once testing is finished.
-                <button
-                  type="button"
-                  className="btn tonal ntftest"
-                  disabled={busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    const ok = await testReminder();
-                    setBusy(false);
-                    toast(ok ? 'Test sent. It should arrive in a moment.' : 'Couldn’t send a test. Try again.');
-                  }}
-                >
-                  Send a test
-                </button>
               ) : null}
             </>
           ) : null}

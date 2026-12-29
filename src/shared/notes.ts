@@ -15,7 +15,6 @@ export const NOTES: Readonly<Record<string, Note>> = {
   // Phase 3.3: the morning reminder on a weigh-in day, if this phone asked for it. Never a weight or a trend.
   mg: { title: 'Good morning', body: 'Weigh-in today.' },
   e: { title: 'Evening check-in', body: 'A minute to tick off today?' },
-  t: { title: 'Reminders are working', body: 'This is how Slancio will remind you.' },
   // Meals: only which meal it is.
   b: { title: 'Breakfast', body: 'Time for breakfast.' },
   l: { title: 'Lunch', body: 'Time for lunch.' },

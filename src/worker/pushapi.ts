@@ -7,7 +7,7 @@
 // friends (stage 4): letters from "rkc" for Friends notifications (requests, kudos, comments); "" off. A phone may
 // have only these on, with no reminder times.
 // work (16 Dec): minutes of warning before a workout (15, 30 or 60); null off.
-// paused (phase 2, 16 Dec): true sends this phone nothing at all, the test included, until false.
+// paused (phase 2, 16 Dec): true sends this phone nothing at all until false.
 // study (phase 3.2): 0 reminds at a study block's start, 10 also 10 minutes before; null off.
 // habits (18 Dec): habit key → "HH:MM", sent at that time, ticked or not (Tom, 28 Dec) (up to the habits' ceiling,
 // MAX_HABITS); {} for none.
@@ -23,7 +23,6 @@
 // reminders, and otherwise answered 200 and dropped.
 //   GET    /api/push/sent  the bell's reminders sent in the last 2 days → { items: [{ k, a, at, title }] } (phase 2)
 //   DELETE /api/push       { endpoint }
-//   POST   /api/push/test  { endpoint }                                sends a test reminder to that phone (409 if off)
 import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse } from './api.ts';
 import { json } from './headers.ts';
 import { NOTES, PLAIN, studyNote, workoutNote } from '../shared/notes.ts';
@@ -45,7 +44,6 @@ import {
   readMap,
   isTz,
   type PushEnv,
-  sendPush,
   studyCapped,
   type Sub,
   TIME,
@@ -203,7 +201,7 @@ export async function handlePush(
   }
   const known =
     (path === '/api/push' && (method === 'PUT' || method === 'DELETE')) ||
-    ((path === '/api/push/get' || path === '/api/push/test') && method === 'POST');
+    (path === '/api/push/get' && method === 'POST');
   if (!known) return refuse(404, 'not found', 'not found');
   // Removing a phone always works, even on a site whose reminder keys have since been taken away.
   if (method !== 'DELETE' && !(await vapidReady(env))) return refuse(404, 'not set up', 'push not set up');
@@ -233,21 +231,6 @@ export async function handlePush(
           : { sub: null },
       ),
     };
-  }
-  if (path === '/api/push/test') {
-    if (overLimit(user, 'test')) return refuse(429, 'too many requests', 'rate limit');
-    const row = await mine(db, user, endpoint);
-    if (!row) return refuse(404, 'no reminders on this phone', 'push test unknown');
-    // Reminders switched off on this phone (17 Dec): nothing comes, the test included.
-    if (row.paused === '1') return refuse(409, 'reminders are off on this phone', 'push test paused');
-    const status = await sendPush(row, 't', env);
-    if (status === 404 || status === 410) {
-      await db.prepare('DELETE FROM push WHERE endpoint = ? AND user = ?').bind(endpoint, user).run();
-      await forgetScheduleIfNoPhones(db, user);
-      return refuse(410, 'subscription expired', 'push gone');
-    }
-    if (status < 200 || status >= 300) return refuse(502, 'push service refused', `push failed ${status}`);
-    return { res: json(200, { ok: true }) };
   }
   if (overLimit(user, 'write')) return refuse(429, 'too many requests', 'rate limit');
   if (method === 'DELETE') {
