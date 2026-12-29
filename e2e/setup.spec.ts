@@ -267,7 +267,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(allergies.getByRole('button')).toHaveText(['None', /^Choose/]);
   await pickTicks(page, 'Allergies', ['Peanuts']);
   await expect(allergies.getByRole('button', { name: /^Peanuts/ })).toBeVisible();
-  await logFood(page, 'Track macros');
+  await logFood(page, 'Enter the day’s totals');
   await pick('A daily goal for calories and protein', 'Work them out for me');
   // No weigh-ins here (owner, 20 Dec: asked with the calculator only).
   await expect(page.getByText('How often do you want to weigh in?')).toHaveCount(0);
@@ -551,7 +551,7 @@ test('the set-up flow at 320px with large text: choices 44px or more to tap, not
   for (let i = 0; i < 8 && !(await page.getByRole('button', { name: 'Don’t plan Exercise' }).isVisible()); i++)
     await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: 'Don’t plan Exercise' }).click();
-  await logFood(page, 'Track macros');
+  await logFood(page, 'Enter the day’s totals');
   await pick('A daily goal for calories and protein', 'Work them out for me');
   await check('Nutrition');
   await page.getByRole('button', { name: 'Don’t plan Nutrition' }).click();
@@ -631,7 +631,7 @@ test('the flow takes feet and inches, stone and pounds, and study in hours and m
   // Nutrition: the calculator in feet and inches, stone and pounds.
   await pick('What do you eat?', 'No limits');
   await pickTicks(page, 'Allergies', ['None']);
-  await logFood(page, 'Track macros');
+  await logFood(page, 'Enter the day’s totals');
   await pick('A daily goal for calories and protein', 'Work them out for me');
   // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
   await expect(page.getByLabel('Age')).toHaveCount(0);

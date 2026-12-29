@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { aboutYou, openSettings, toTab } from './shell.ts';
-import { pickOption, pickTicks } from './pick.ts';
+import { logFood, pickOption, pickTicks } from './pick.ts';
 
 const AT = new Date('2026-12-23T12:30:00');
 const SHOTS = 'test-results/slim';
@@ -163,11 +163,20 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await expect(page.locator('#app .ywsum')).toHaveText('4 weights · 1 cardio · 2 rest days');
   await next(page).click();
 
-  // Nutrition: diet and allergies, then the targets worked out on the page.
+  // Nutrition: diet, allergies and how food is tracked (batch E: four rows, nothing picked), then the targets worked
+  // out on the page.
   await expect(q(page)).toHaveText('What you eat');
-  await expect(page.getByRole('radiogroup', { name: 'How you’ll log food' })).toHaveCount(0);
+  const log = page.getByRole('group', { name: 'How you’ll log food', exact: true });
+  await expect(log.getByRole('button')).toHaveText([
+    /^Just show my targets/,
+    /^Tick meals/,
+    /^Enter the day’s totals/,
+    /^Meal by meal/,
+  ]);
+  await expect(log.getByRole('button', { pressed: true })).toHaveCount(0);
   await radio(page, 'Diet', 'No limits');
   await pickTicks(page, 'Allergies', ['None']);
+  await logFood(page, 'Enter the day’s totals');
   await next(page).click();
   await expect(q(page)).toHaveText('Your targets');
   // Exercise sessions come from the plan: not asked.

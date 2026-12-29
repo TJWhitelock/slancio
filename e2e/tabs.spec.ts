@@ -313,7 +313,7 @@ test('G review: Eat says when MyFitnessPal totals leave out protein or calories,
   await toTab(page, 'Nutrition');
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
-  await page.getByLabel('Track macros').check();
+  await page.getByLabel('Enter the day’s totals').check();
   await toTab(page, 'Nutrition');
   // A unit after a target has its space: "of 2000 kcal" (r1b #8; the macro tiles went on 14 Dec). Track macros only
   // (18 Dec).

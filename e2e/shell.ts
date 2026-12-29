@@ -3,6 +3,7 @@ import { type CDPSession, expect, type Locator, type Page } from '@playwright/te
 import {
   addSubject,
   exerciseSessions,
+  type FoodAnswer,
   logFood,
   pickBorn,
   pickChip,
@@ -467,7 +468,7 @@ export const DEFAULTS: Record<string, PageDo> = {
   'diet-main': async (page) => {
     await radio(page, 'What do you eat?', 'No limits');
     await pickTicks(page, 'Allergies', ['None']);
-    await logFood(page, 'Track macros');
+    await logFood(page, 'Enter the day’s totals');
     await radio(page, 'A daily goal for calories and protein', 'I know my numbers');
     await page.getByLabel('Calories', { exact: true }).fill('2000');
     await page.getByLabel('Protein (g)').fill('100');
@@ -494,9 +495,10 @@ export const DEFAULTS: Record<string, PageDo> = {
     await pickOption(page, 'Lifting so far', String(a['ex-level'] ?? 'Some'));
     await pickOption(page, 'Main aim', String(a['ex-aim'] ?? 'General fitness'));
   },
-  'food-what': async (page) => {
+  'food-what': async (page, a) => {
     await radio(page, 'Diet', 'No limits');
     await pickTicks(page, 'Allergies', ['None']);
+    await logFood(page, (a['food-log'] as FoodAnswer | undefined) ?? 'Enter the day’s totals');
   },
   'food-targets': async (page) => {
     await page.getByLabel('Height (cm)').fill('170');

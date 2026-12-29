@@ -26,7 +26,8 @@ import { InfoButton } from '../../components/sheets/about.tsx';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
 import { weighFreq } from '../../lib/weighins.ts';
 import { DayPicker, Num, WEEK } from '../onboarding/fields.tsx';
-import { FOOD } from '../settings/track.tsx';
+import { FOOD_PICKS, type FoodPick, pickOf, showsTargets, trackOf } from '../../lib/foodlog.ts';
+import { macroPref } from '../../lib/macroby.ts';
 import { FoodPart, Part, type SetAll, type SetAnswer } from '../onboarding/steps.tsx';
 
 /** Puts the focus on the screen's heading once the card has gone, so a screen reader carries on from the top. */
@@ -205,10 +206,16 @@ function StudySetup(): ReactNode {
   );
 }
 
-/** Diet: the diet type, how food is logged, the day's targets and the weigh-in days. */
+/** Diet: the diet type, how food is tracked (batch E: the same four as set-up), the day's targets and the weigh-in
+ *  days. */
 function DietSetup(): ReactNode {
   const [a, set, setA] = useAnswers(),
-    track = (p: Partial<SetupAnswers['track']>): void => setA((o) => ({ ...o, track: { ...o.track, ...p } }));
+    track = (p: Partial<SetupAnswers['track']>): void => setA((o) => ({ ...o, track: { ...o.track, ...p } })),
+    pick = pickOf(a.track.food, (a.macroBy ?? macroPref()) === 'meal'),
+    choose = (v: FoodPick): void => {
+      const t = trackOf(v);
+      setA((o) => ({ ...o, track: { ...o.track, food: t.food }, macroBy: t.byMeal ? 'meal' : 'day' }));
+    };
   return (
     <SetupCard area="diet" onDone={() => A.finishSetup('diet', a)}>
       <Part title="What you eat">
@@ -223,23 +230,19 @@ function DietSetup(): ReactNode {
           ))}
         </ChoiceRows>
         <ChoiceRows label="How you log food" className="group">
-          {FOOD.map((f) => (
-            <RowBtn
-              key={f.k}
-              title={f.t}
-              meta={f.d}
-              checked={(a.track.food === 'mfp' ? 'mfp' : 'meals') === f.k}
-              onClick={() => track({ food: f.k })}
-            />
+          {FOOD_PICKS.map((f) => (
+            <RowBtn key={f.v} title={f.t} meta={f.d} checked={pick === f.v} onClick={() => choose(f.v)} />
           ))}
         </ChoiceRows>
-        <SwitchRow
-          id="su-kcal"
-          t="Show calories"
-          d="Off for protein only"
-          on={a.track.kcal}
-          flip={() => track({ kcal: !a.track.kcal })}
-        />
+        {showsTargets(a.track) ? (
+          <SwitchRow
+            id="su-kcal"
+            t="Show calories"
+            d="Off for protein only"
+            on={a.track.kcal}
+            flip={() => track({ kcal: !a.track.kcal })}
+          />
+        ) : null}
       </Part>
       <FoodPart a={a} set={set} setA={setA} />
       {a.track.weight ? (

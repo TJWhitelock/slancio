@@ -102,6 +102,7 @@ import { previewText } from './cardiowords.ts';
 import { buildSplit, OLDER } from '../../shared/model/splits.ts';
 import { studyPlans } from './studyplans.ts';
 import { areaGaps, ctxNow, pageGaps, pagesOf, registryOf } from './pages.ts';
+import { type FoodPick, pickOf, trackOf } from './foodlog.ts';
 import { MAX_PLANS, monthOf } from '../../shared/model/studyplans.ts';
 
 /** The order the areas are set up in: the order of About you and the tabs, with Your week last, as it places what
@@ -636,7 +637,8 @@ export interface DietDraft {
   diet: Diet | null;
   /** null: not answered; []: None. */
   allergens: Allergen[] | null;
-  food: 'meals' | 'mfp' | null;
+  /** How food is tracked (batch E): one of the four answers, asked with nothing picked. */
+  food: FoodPick | null;
   targets: 'calc' | 'own' | 'none' | null;
   /** Month and year of birth (17 Dec): from About you, or asked here for a plan made before it was asked. */
   born: string | null;
@@ -988,7 +990,7 @@ function savedDraft(k: SetupArea): AnyDraft {
       ...dietDraft(),
       diet: a.diet ?? 'any',
       allergens: [...loadIdeaPrefs(c).prefs.allergens],
-      food: s.track.food === 'mfp' ? 'mfp' : s.track.food === 'meals' ? 'meals' : null,
+      food: pickOf(s.track.food, s.macroBy === 'meal'),
       targets: s.kcal > 0 || s.protein > 0 ? 'own' : 'none',
       kcal: s.kcal || null,
       protein: s.protein || null,
@@ -1175,7 +1177,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
       ...dietDraft(),
       diet: oneOf(o.diet, ['any', 'pescatarian', 'vegetarian', 'vegan'] as const),
       allergens: al,
-      food: oneOf(o.food, ['meals', 'mfp'] as const),
+      food: oneOf(o.food, ['aims', 'meals', 'day', 'meal'] as const),
       targets: oneOf(o.targets, ['calc', 'own', 'none'] as const),
       born: typeof o.born === 'string' && /^\d{4}-\d{2}$/.test(o.born) ? o.born : null,
       age: whole(o.age, 1, 120),
@@ -2333,8 +2335,13 @@ export function calcResult(d: DietDraft): Suggested | null {
 /** Nutrition's pages (onboarding redesign, 20 Dec; Fable's review S6, S7): the main page, then for "Work them out"
  *  the calculator as three pages (your height and weight, your day, your weight) and your targets. */
 export type DietPage = 'diet-main' | 'calc-body' | 'calc-day' | 'calc-aim' | 'calc-result';
-/** The calculator is asked: Track macros, worked out. */
-export const calcAsked = (d: DietDraft): boolean => d.food === 'mfp' && d.targets === 'calc';
+/** The daily goal for calories and protein is asked (batch E): with the targets shown, the day's totals or meal by
+ *  meal; never when ticking meals. */
+export const targetsAsked = (d: Pick<DietDraft, 'food'>): boolean => !!d.food && d.food !== 'meals';
+/** Just show my targets has nothing to show without a goal, so "No goal" isn't one of its answers. */
+export const noGoalOffered = (d: Pick<DietDraft, 'food'>): boolean => d.food !== 'aims';
+/** The calculator is asked: a goal asked, worked out. */
+export const calcAsked = (d: DietDraft): boolean => targetsAsked(d) && d.targets === 'calc';
 export function dietGaps(page: DietPage, d: DietDraft): Gap[] {
   const { g, add } = gapList();
   if (page === 'diet-main') {
@@ -2343,10 +2350,14 @@ export function dietGaps(page: DietPage, d: DietDraft): Gap[] {
     // Never skipped quietly: suggestions would offer what someone is allergic to.
     else if (d.allergens.length && loadIdeaPrefs(cfg()).readOnly) add('allergens', 'Allergies', IDEAS_READ_ONLY);
     if (!d.food) add('food', 'How you’ll log food', 'Choose how you’ll log food');
-    // "Tick it's done" asks nothing about calories or protein (owner, 18 Dec).
-    if (d.food === 'mfp') {
-      if (!d.targets)
-        add('targets', 'A daily goal for calories and protein', 'Choose a calorie and protein goal, or No goal');
+    // "Tick meals" asks nothing about calories or protein (owner, 18 Dec).
+    if (targetsAsked(d)) {
+      if (!d.targets || (d.targets === 'none' && !noGoalOffered(d)))
+        add(
+          'targets',
+          'A daily goal for calories and protein',
+          noGoalOffered(d) ? 'Choose a calorie and protein goal, or No goal' : 'Choose a calorie and protein goal',
+        );
       else if (d.targets === 'own') {
         if (!(d.kcal && d.kcal > 0 && d.protein && d.protein > 0))
           add(d.kcal && d.kcal > 0 ? 'protein' : 'kcal', 'Calories and protein', 'Enter your calories and protein');
@@ -2394,22 +2405,23 @@ export function dietGaps(page: DietPage, d: DietDraft): Gap[] {
   return g;
 }
 export const dietProblem = (d: DietDraft): string | null => areaGaps('diet', d)[0]?.problem ?? null;
-/** The slim first run's two Nutrition pages: "What you eat" (diet, allergies) and "Your targets" (height, weight, day
- *  to day, aim; the targets shown). */
+/** The slim first run's two Nutrition pages: "What you eat" (diet, allergies, how food is tracked) and "Your targets"
+ *  (height, weight, day to day, aim; the targets shown), which "Tick meals" skips. */
 export type QuickDietPage = 'food-what' | 'food-targets';
-/** The full answers a slim first run's Nutrition stands for: Track macros, worked out, at the first pace the aim offers
- *  (Gentle, Slow), height and weight kept; weigh-ins as they are (as unanswered on the full pages). */
+/** The full answers a slim first run's Nutrition stands for: food tracked as chosen and, unless meals are ticked, the
+ *  targets worked out at the first pace the aim offers (Gentle, Slow), height and weight kept; weigh-ins as they are
+ *  (as unanswered on the full pages). */
 /** The calculator is for adults up to 100 (dietGaps calc-body): outside that, Your targets offers what the full pages
  *  do for those ages, your own numbers or No goal. */
 export const calcOutOfAge = (d: Pick<DietDraft, 'age'>): boolean => d.age != null && (d.age < 18 || d.age > 100);
 export function quickDiet(d: DietDraft): DietDraft {
   const paces = pacesFor(d.aim);
+  // Ticking meals asks no goal (saveDiet keeps none).
+  if (d.food === 'meals') return { ...d, targets: 'none' };
   // Under 18 or over 100: the goal as chosen here (own numbers, or No goal), never the calculator.
-  if (calcOutOfAge(d))
-    return { ...d, food: 'mfp', targets: d.targets === 'own' || d.targets === 'none' ? d.targets : null };
+  if (calcOutOfAge(d)) return { ...d, targets: d.targets === 'own' || d.targets === 'none' ? d.targets : null };
   return {
     ...d,
-    food: 'mfp',
     targets: 'calc',
     // The sessions a week Exercise planned, as the full pages follow them (DietStep), so a change there carries on.
     sessions: planSessions()?.s ?? d.sessions,
@@ -2419,15 +2431,18 @@ export function quickDiet(d: DietDraft): DietDraft {
   };
 }
 export function quickDietGaps(page: QuickDietPage, d: DietDraft): Gap[] {
-  if (page === 'food-what') return dietGaps('diet-main', { ...d, food: 'meals' });
+  // What you eat asks the diet, allergies and how food is tracked; the goal is Your targets' (as ticking meals, which
+  // asks none, so the main page's goal gaps are left out).
+  if (page === 'food-what') return dietGaps('diet-main', { ...d, food: d.food ? 'meals' : null });
   const q = quickDiet(d);
   // Outside the calculator's ages: the goal, and own numbers as the full pages check them (floors included).
   if (calcOutOfAge(d)) return dietGaps('diet-main', q);
   return [...dietGaps('calc-body', q), ...dietGaps('calc-day', q), ...dietGaps('calc-aim', q)];
 }
 function saveDiet(d0: DietDraft): Outcome {
-  // "Tick it's done" (owner, 18 Dec): no calorie or protein goal is kept.
-  const d: DietDraft = d0.food === 'meals' ? { ...d0, targets: 'none' } : d0;
+  // "Tick meals" (owner, 18 Dec): no calorie or protein goal is kept.
+  const d: DietDraft = d0.food === 'meals' ? { ...d0, targets: 'none' } : d0,
+    pick = d.food ? trackOf(d.food) : null;
   const base = answersNow(),
     r = d.targets === 'calc' ? calcResult(d) : null,
     t =
@@ -2450,7 +2465,9 @@ function saveDiet(d0: DietDraft): Outcome {
     ...t,
     weighDays: weigh ? (d.weighDays ?? daysFor(weigh)) : base.weighDays,
     ...(d.diet ? { diet: d.diet } : {}),
-    track: { ...base.track, food: d.food ?? 'meals', kcal: d.targets !== 'none' },
+    track: { ...base.track, food: pick?.food ?? 'meals', kcal: d.targets !== 'none' },
+    // The day's totals or meal by meal (batch E: two of the four answers).
+    ...(pick?.food === 'mfp' ? { macroBy: pick.byMeal ? ('meal' as const) : ('day' as const) } : {}),
     // The calculator's own answer needs no "Use anyway?"; own numbers only as confirmed (17 Dec).
     ...(r ? { kcalOk: r.kcal } : d.kcalOk === undefined ? {} : { kcalOk: d.kcalOk }),
   });

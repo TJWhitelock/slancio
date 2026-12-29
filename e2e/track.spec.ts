@@ -66,7 +66,7 @@ test('switching Exercise off hides the Exercise tab, the workout and its part of
   const page = await withPlan(browser, baseURL);
   await trackPage(page);
   await setSwitch(page, 'Exercise', true);
-  await page.getByLabel('Tick it’s done').check();
+  await page.getByLabel('Tick meals').check();
   expect(await tabNames(page)).toContain('Exercise');
   await toTab(page, 'Today');
   // Next week's Monday has a gym block in the starter plan. (A switch applies from today: days gone by keep the plan
@@ -116,7 +116,7 @@ test('in MyFitnessPal mode, food on Today is one row for the day’s totals', as
   if (!baseURL) throw new Error('no baseURL');
   const page = await withPlan(browser, baseURL);
   await trackPage(page);
-  await page.getByLabel('Track macros').check();
+  await page.getByLabel('Enter the day’s totals').check();
   await toTab(page, 'Today');
   // One row for the day's totals, and no meal rows.
   const food = page.locator('ul.timeline').first();
@@ -132,10 +132,10 @@ test('in MyFitnessPal mode, food on Today is one row for the day’s totals', as
   await toTab(page, 'Nutrition');
   await expect(page.getByRole('button', { name: 'Change today’s totals', exact: true })).toHaveCount(1);
   await trackPage(page);
-  await page.getByLabel('Tick it’s done').check();
+  await page.getByLabel('Tick meals').check();
   await toTab(page, 'Nutrition');
   await expect(page.getByRole('heading', { name: /^Meals/ })).toBeVisible();
-  // Tick it's done shows no macros (18 Dec), so no totals either, even ones entered earlier that day.
+  // Tick meals shows no macros (18 Dec), so no totals either, even ones entered earlier that day.
   await expect(page.getByRole('button', { name: /today’s totals/i })).toHaveCount(0);
   await page.context().close();
 });

@@ -350,7 +350,7 @@ test('in MyFitnessPal mode, Eat starts with the totals, and quick adds go once t
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'mfporder@example.com');
   await trackPage(page);
-  await page.getByLabel('Track macros').check();
+  await page.getByLabel('Enter the day’s totals').check();
   await toTab(page, 'Nutrition');
   // The totals lead (the hero, with their button), the meals after.
   const plan = page.getByRole('region', { name: 'Meals today' });

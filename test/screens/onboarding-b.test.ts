@@ -112,7 +112,7 @@ describe('7: Cardio, short pages', () => {
 
 describe('8: Nutrition, and the calculator as pages', () => {
   beforeEach(() => fresh({ exercise: false, study: false, diet: true, planner: false }));
-  const main: Partial<F.DietDraft> = { diet: 'any', allergens: [], food: 'mfp' };
+  const main: Partial<F.DietDraft> = { diet: 'any', allergens: [], food: 'day' };
   const calc = (p: Partial<F.DietDraft> = {}): F.DietDraft => ({
     ...F.dietDraft(),
     ...main,
@@ -134,7 +134,7 @@ describe('8: Nutrition, and the calculator as pages', () => {
   it('weigh-ins only with the calculator; keeping height and weight asked, nothing set', () => {
     const tick = { ...F.dietDraft(), diet: 'any' as const, allergens: [], food: 'meals' as const };
     expect(F.dietProblem(tick)).toBeNull();
-    expect(F.dietProblem({ ...tick, food: 'mfp', targets: 'none' })).toBeNull();
+    expect(F.dietProblem({ ...tick, food: 'day', targets: 'none' })).toBeNull();
     expect(F.dietDraft().keep).toBeUndefined();
     expect(areaGaps('diet', calc()).map((g) => g.problem)).toEqual([
       'Choose whether to keep your height and weight',

@@ -36,6 +36,7 @@ import * as exCh from './exercise.ts';
 import { done, type Outcome, refuse } from './outcome.ts';
 import * as plan from './plan.ts';
 import * as studyCh from './study.ts';
+import { pickOf } from '../foodlog.ts';
 
 /** Monday first, as the week is shown. */
 const WEEK = [1, 2, 3, 4, 5, 6, 0] as const;
@@ -376,7 +377,11 @@ export function setUpDiet(a: SetupAnswers, t = todayNow()): Outcome {
     commit(setSuggestions(cfg(), a.mealIdeas !== false, t));
     ideas = true;
   }
-  if (a.track.food !== 'off' && a.track.food !== cfg().settings.track.food) plan.setTrack({ food: a.track.food });
+  // How food is tracked (batch E: one of four answers), with the day's totals or meal by meal for macros.
+  if (a.track.food !== 'off') {
+    const by = a.macroBy ?? (cfg().settings.macroBy === 'meal' ? 'meal' : 'day');
+    plan.setFood(pickOf(a.track.food, by === 'meal') ?? 'meals');
+  }
   if (a.track.kcal !== cfg().settings.track.kcal) plan.setTrack({ kcal: a.track.kcal });
   for (const k of ['kcal', 'protein', 'carbs', 'fat', 'fibre'] as const) num(k, a[k], { lowOk: a.kcalOk === a.kcal });
   // The calculator's answers (17 Dec): kept, or cleared, when the targets came from it.

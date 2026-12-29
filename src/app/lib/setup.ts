@@ -72,6 +72,8 @@ export interface SetupAnswers {
   weighDays: number[];
   /** Phase L6: the diet type (Vegetarian when not asked) and whether meal suggestions show (on when not asked). */
   diet?: Diet;
+  /** With macros (batch E): the day's totals or meal by meal. Left out: as it is. */
+  macroBy?: 'day' | 'meal';
   mealIdeas?: boolean;
   /** Phase L2, Exercise's set-up: cardio sessions a week (0: no cardio plan), and the activity. */
   cardio?: number;

@@ -1,0 +1,192 @@
+// Set-up asks how you track food (batch E, 29 Dec; review #25): one of four, nothing picked, each with its line:
+// Just show my targets, Tick meals, Enter the day's totals, Meal by meal. The day's totals against meal by meal is
+// Track macros' day or meal choice (macroBy). The full pages, the slim first run, Nutrition's set-up card and
+// Settings › What you track › Food offer the same four. Made-up people only.
+import { fileURLToPath } from 'node:url';
+import { createElement, type FunctionComponent } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import * as A from '../../src/app/lib/actions.ts';
+import { cfg } from '../../src/app/lib/docs.ts';
+import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
+import * as F from '../../src/app/lib/flow.ts';
+import { FOOD_PICKS, type FoodPick } from '../../src/app/lib/foodlog.ts';
+import { macroBy } from '../../src/app/lib/macroby.ts';
+import { pagesOf } from '../../src/app/lib/pages.ts';
+import { setUi } from '../../src/app/lib/ui.ts';
+import { today } from '../../src/shared/model/dates.ts';
+import { useDocs } from '../fixtures.ts';
+
+/** The made-up plan (named apart from the hook rule). */
+const docs = useDocs;
+
+type Screen = FunctionComponent<Record<string, unknown>>;
+const S: Record<string, Screen> = {};
+async function load(file: string, name: string): Promise<void> {
+  const m = (await import(
+    /* @vite-ignore */ fileURLToPath(new URL(`../../src/app/${file}`, import.meta.url))
+  )) as Record<string, Screen>;
+  S[name] = m[name] as Screen;
+}
+const html = (name: string, props: Record<string, unknown> = {}): string =>
+  renderToStaticMarkup(createElement(S[name] as Screen, props));
+const text = (h: string): string =>
+  h
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;| /g, ' ')
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ');
+const WORDS = ['Just show my targets', 'Tick meals', 'Enter the day’s totals', 'Meal by meal'];
+const LINES = [
+  'Your daily aims, with nothing to log.',
+  'Tick each meal when you’ve had it.',
+  'Calories and protein once a day, from any tracker.',
+  'Add what you eat at each meal.',
+];
+const run: FirstRun = {
+  first: 'Sam',
+  last: 'Kerr',
+  handle: '',
+  sex: 'female',
+  born: '1996-03',
+  areas: { exercise: true, study: true, diet: true, planner: true },
+  planBy: 'days',
+  pic: null,
+};
+const deps = { saveProfile: async () => true as const, savePic: async () => true as const, makePic: async () => null };
+async function fresh(): Promise<void> {
+  docs();
+  F._resetFlowForTest();
+  expect(await finishFirstRun(run, false, deps)).toBe(true);
+}
+const answered = (food: FoodPick | null): F.DietDraft => ({ ...F.dietDraft(), diet: 'any', allergens: [], food });
+/** The answers, pressed or not, in the order shown. */
+const answers = (h: string): string[] =>
+  [...h.matchAll(/aria-pressed="(true|false)"[^>]*>\s*<span class="lbl"><span class="what"[^>]*>([^<]+)</g)].map(
+    ([, on, n]) => `${n}${on === 'true' ? '*' : ''}`,
+  );
+
+beforeAll(async () => {
+  await load('views/setup/DietStep.tsx', 'DietStep');
+  await load('views/setup/QuickSteps.tsx', 'QuickFood');
+  await load('views/settings/track.tsx', 'Track');
+  await load('views/setup/AreaSetup.tsx', 'AreaSetup');
+});
+beforeEach(() => fresh());
+
+describe('the question', () => {
+  it('offers the four, each with its line, nothing picked, and says which ask the goal next', () => {
+    const h = html('DietStep', { page: 'diet-main', d: F.dietDraft(), set: () => {} }),
+      t = text(h);
+    expect(answers(h)).toEqual(WORDS);
+    for (const l of LINES) expect(t).toContain(l);
+    expect(t).toContain('How you’ll log food');
+    expect(t).toContain('With targets, totals or meal by meal, the daily goal for calories and protein is asked next.');
+    // The old two choices are gone.
+    expect(t).not.toContain('Tick it’s done');
+    expect(t).not.toContain('Track macros');
+    // Picked: that one is pressed, and the line about the goal has done its job.
+    const p = html('DietStep', { page: 'diet-main', d: answered('aims'), set: () => {} });
+    expect(answers(p)).toEqual(['Just show my targets*', ...WORDS.slice(1)]);
+    expect(text(p)).not.toContain('is asked next');
+  });
+  it('the slim first run asks it on What you eat', () => {
+    const h = html('QuickFood', { d: F.dietDraft(), set: () => {} });
+    expect(answers(h)).toEqual(WORDS);
+    expect(F.quickDietGaps('food-what', answered(null))[0]?.problem).toBe('Choose how you’ll log food');
+    expect(F.quickDietGaps('food-what', answered('aims'))).toEqual([]);
+  });
+  it('is never answered for the person', () => {
+    expect(F.dietDraft().food).toBeNull();
+    expect(F.dietProblem(answered(null))).toBe('Choose how you’ll log food');
+  });
+});
+
+describe('what each answer asks next', () => {
+  it('Tick meals asks no goal; the others ask one, and Just show my targets has no No goal', () => {
+    expect(F.dietProblem(answered('meals'))).toBeNull();
+    for (const p of ['day', 'meal'] as const) {
+      expect(F.dietProblem(answered(p))).toBe('Choose a calorie and protein goal, or No goal');
+      expect(F.dietProblem({ ...answered(p), targets: 'none' })).toBeNull();
+    }
+    expect(F.dietProblem(answered('aims'))).toBe('Choose a calorie and protein goal');
+    expect(F.dietProblem({ ...answered('aims'), targets: 'none' })).toBe('Choose a calorie and protein goal');
+    expect(F.dietProblem({ ...answered('aims'), targets: 'own', kcal: 3250, protein: 125 })).toBeNull();
+    const h = text(html('DietStep', { page: 'diet-main', d: answered('aims'), set: () => {} }));
+    expect(h).toContain('Work them out for me');
+    expect(h).not.toContain('No goal');
+  });
+  it('the calculator is asked for any answer with a goal worked out', () => {
+    for (const p of ['aims', 'day', 'meal'] as const)
+      expect(F.calcAsked({ ...answered(p), targets: 'calc' })).toBe(true);
+    expect(F.calcAsked({ ...answered('meals'), targets: 'calc' })).toBe(false);
+  });
+  it('the slim first run skips Your targets for Tick meals only', () => {
+    const keys = (food: FoodPick | null): string[] =>
+      pagesOf('diet', answered(food), { planner: true, quick: true }).map((p) => p.key);
+    expect(keys('meals')).toEqual(['food-what']);
+    for (const p of [null, 'aims', 'day', 'meal'] as const) expect(keys(p)).toEqual(['food-what', 'food-targets']);
+    expect(F.quickDiet(answered('aims')).food).toBe('aims');
+    expect(F.quickDiet(answered('meals')).targets).toBe('none');
+  });
+});
+
+describe('what each answer saves', () => {
+  const own = { targets: 'own' as const, kcal: 3250, protein: 125, weigh: 'never' as const };
+  it('Just show my targets: the aims, calories shown', () => {
+    expect(F.saveArea('diet', { ...answered('aims'), ...own })).toBeNull();
+    expect(cfg().settings.track.food).toBe('aims');
+    expect(cfg().settings.track.kcal).toBe(true);
+    expect(cfg().settings.protein).toBe(125);
+  });
+  it('Tick meals: no goal', () => {
+    expect(F.saveArea('diet', { ...answered('meals'), ...own })).toBeNull();
+    expect([cfg().settings.track.food, cfg().settings.protein]).toEqual(['meals', 0]);
+  });
+  it('Enter the day’s totals and Meal by meal: macros, by the day or meal by meal', () => {
+    expect(F.saveArea('diet', { ...answered('meal'), ...own })).toBeNull();
+    expect(cfg().settings.track.food).toBe('mfp');
+    expect(macroBy(today())).toBe('meal');
+    expect(F.saveArea('diet', { ...answered('day'), ...own })).toBeNull();
+    expect(cfg().settings.track.food).toBe('mfp');
+    expect(macroBy(today())).toBe('day');
+  });
+  it('a plan opened again in set-up comes back with its answer', () => {
+    expect(F.saveArea('diet', { ...answered('meal'), ...own })).toBeNull();
+    expect(F.draftOf('diet').food).toBe('meal');
+  });
+});
+
+describe('Settings › What you track › Food', () => {
+  const radios = (h: string): string[] =>
+    [
+      ...h.matchAll(/<input type="radio" name="track-food"( checked="")?[^>]*\/?>\s*<span class="lbl"><b>([^<]+)</g),
+    ].map(([, on, n]) => `${n}${on ? '*' : ''}`);
+  beforeEach(() => {
+    docs({}, (c) => {
+      c.settings.track.food = 'meals';
+    });
+    setUi({ settings: true, morePage: 'track' });
+  });
+  it('offers the same four, the one in use checked', () => {
+    const h = html('Track');
+    expect(radios(h)).toEqual(['Just show my targets', 'Tick meals*', 'Enter the day’s totals', 'Meal by meal']);
+    for (const p of FOOD_PICKS) expect(text(h)).toContain(p.d);
+    expect(text(h)).not.toContain('Track macros');
+  });
+  it('picking one changes it from today, and Show calories comes with the targets', () => {
+    expect(text(html('Track'))).not.toContain('Show calories');
+    A.setFood('aims');
+    expect(radios(html('Track'))[0]).toBe('Just show my targets*');
+    expect(text(html('Track'))).toContain('Show calories');
+    A.setFood('meal');
+    expect(radios(html('Track'))[3]).toBe('Meal by meal*');
+    expect(cfg().settings.macroBy).toBe('meal');
+  });
+  it('Nutrition’s set-up card offers the same four', () => {
+    const t = text(html('AreaSetup', { area: 'diet' }));
+    for (const w of WORDS) expect(t).toContain(w);
+    expect(t).not.toContain('Track macros');
+  });
+});

@@ -48,7 +48,7 @@ test('a new person builds a plan that runs until their exam, and can change its 
       'diet-main': async () => {
         await radio('What do you eat?', 'No limits').click();
         await pickTicks(page, 'Allergies', ['None']);
-        await logFood(page, 'Track macros');
+        await logFood(page, 'Enter the day’s totals');
         await radio('A daily goal for calories and protein', 'Work them out').click();
         await expect(page.getByRole('radiogroup', { name: 'Sex' })).toHaveCount(0);
       },

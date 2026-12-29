@@ -2,7 +2,7 @@
 // calculator as pages ending on your targets and weigh-ins.
 import { dietLabel, DIET_ORDER, Grp, Seg } from './parts.tsx';
 import { unitsNow } from '../../lib/units.ts';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useId, type ReactNode } from 'react';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/meals.ts';
 import { today } from '../../../shared/model/dates.ts';
 import { cfg } from '../../lib/docs.ts';
@@ -13,7 +13,8 @@ import { CalcResult, paceItems } from '../../components/CalcParts.tsx';
 import { BornField, TickListField } from '../../components/pickers.tsx';
 import { ageFrom } from '../../lib/born.ts';
 import { Num } from '../onboarding/fields.tsx';
-import { RadioGrid } from '../../components/ui.tsx';
+import { OptionList, RadioGrid } from '../../components/ui.tsx';
+import { FOOD_PICKS, type FoodPick } from '../../lib/foodlog.ts';
 import { KcalAsk } from '../../components/KcalAsk.tsx';
 import { kcalCheck } from '../../lib/kcalfloor.ts';
 import { aimsFor, holdFloor, kcalRuleNow, noLossFor, noLossNow, noLossText } from '../../lib/noloss.ts';
@@ -90,31 +91,27 @@ export function BodyUnits({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) =>
   );
 }
 
-/** How food is logged (owner, 18 Dec): "Tick it's done" or "Track macros", as chips (onboarding redesign, 20 Dec: no
- *  empty segmented control), with one line on the one picked. */
-const FOOD_LOG: { v: 'meals' | 'mfp'; t: string; d: string }[] = [
-  { v: 'meals', t: 'Tick it’s done', d: 'Tick each meal when you’ve had it.' },
-  { v: 'mfp', t: 'Track macros', d: 'Calories and protein, by the day or meal by meal.' },
-];
-function FoodLog({
-  value,
-  onPick,
-}: {
-  value: 'meals' | 'mfp' | null;
-  onPick: (v: 'meals' | 'mfp') => void;
-}): ReactNode {
-  const said = FOOD_LOG.find((x) => x.v === value);
+/** How food is tracked (batch E, review #25; the Recommended mockup): one of four rows, each with its line, nothing
+ *  picked. Until one is, a line says which ask the daily goal next. The slim first run's "What you eat" asks it too. */
+export function FoodLog({ value, onPick }: { value: FoodPick | null; onPick: (v: FoodPick) => void }): ReactNode {
+  const id = useId();
   return (
-    <Grp title="How you’ll log food">
-      <Seg
-        label="How you’ll log food"
-        wrap
-        items={FOOD_LOG.map((x) => ({ v: x.v, l: x.t }))}
+    <div className="fsec" data-q="food">
+      <h2 className="over" id={id}>
+        How you’ll log food
+      </h2>
+      <OptionList
+        labelledBy={id}
+        items={FOOD_PICKS.map((x) => ({ v: x.v, l: x.t, meta: `${x.d}.` }))}
         value={value}
-        onPick={(v: 'meals' | 'mfp') => onPick(v)}
+        onPick={onPick}
       />
-      {said ? <small className="fhint">{said.d}</small> : null}
-    </Grp>
+      {value ? null : (
+        <small className="fhint">
+          With targets, totals or meal by meal, the daily goal for calories and protein is asked next.
+        </small>
+      )}
+    </div>
   );
 }
 
@@ -132,7 +129,7 @@ export function DietStep({ page, d, set }: { page: string; d: F.DietDraft; set: 
   return <DietMain d={d} set={set} />;
 }
 
-/** What you eat, allergies (None beside Choose), how you'll log food and, with Track macros, the daily goal. */
+/** What you eat, allergies (None beside Choose), how you'll log food and, unless meals are ticked, the daily goal. */
 function DietMain({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void }): ReactNode {
   return (
     <>
@@ -157,18 +154,19 @@ function DietMain({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
         </div>
       </Grp>
       <FoodLog value={d.food} onPick={(v) => set({ ...d, food: v })} />
-      {/* Calories and protein only with Track macros (owner, 18 Dec): "Tick it's done" weighs nothing. */}
-      {d.food !== 'mfp' ? null : (
+      {/* Calories and protein only with the targets shown (owner, 18 Dec; batch E): "Tick meals" weighs nothing, and
+          Just show my targets needs a goal to show. */}
+      {!F.targetsAsked(d) ? null : (
         <Grp title="Calories and protein">
           <Seg
             label="A daily goal for calories and protein"
             wrap
             items={[
-              { v: 'calc', l: 'Work them out for me' },
-              { v: 'own', l: 'I know my numbers' },
-              { v: 'none', l: 'No goal' },
+              { v: 'calc' as const, l: 'Work them out for me' },
+              { v: 'own' as const, l: 'I know my numbers' },
+              ...(F.noGoalOffered(d) ? [{ v: 'none' as const, l: 'No goal' }] : []),
             ]}
-            value={d.targets}
+            value={d.targets === 'none' && !F.noGoalOffered(d) ? null : d.targets}
             onPick={(v: 'calc' | 'own' | 'none') => set({ ...d, targets: v })}
           />
           {d.targets === 'own' ? (
@@ -193,7 +191,7 @@ function DietMain({ d, set }: { d: F.DietDraft; set: (d: F.DietDraft) => void })
           ) : null}
         </Grp>
       )}
-      {d.food === 'mfp' && d.targets === 'own' && d.kcal ? (
+      {F.targetsAsked(d) && d.targets === 'own' && d.kcal ? (
         <KcalAsk kcal={d.kcal} ok={d.kcalOk} onOk={(n) => set({ ...d, kcalOk: n })} id="fl-kcal-floor" />
       ) : null}
     </>

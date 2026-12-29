@@ -2,7 +2,8 @@
 // the smaller things tracked beside them, and how food is logged. An area switched off is hidden everywhere and never
 // counts; nothing in it is deleted. Switched on again, its set-up card comes back on its tab.
 import type { ReactNode } from 'react';
-import type { FoodTrack, SetupArea, Track as TrackSetting } from '../../../shared/model/types.ts';
+import type { SetupArea, Track as TrackSetting } from '../../../shared/model/types.ts';
+import { FOOD_PICKS, pickOf, showsTargets } from '../../lib/foodlog.ts';
 import { areaOn, SETUP_AREAS } from '../../lib/areas.ts';
 import { cfg } from '../../lib/docs.ts';
 import { periodOffered, periodOn } from '../../lib/period.ts';
@@ -30,14 +31,6 @@ export const AREAS: Record<SetupArea, { t: string; d: string }> = {
 const MORE: { k: 'habits' | 'body'; t: string; d: string }[] = [
   { k: 'habits', t: 'Daily habits', d: 'Steps, brisk minutes and your own habits' },
   { k: 'body', t: 'Body measurements and photos', d: 'Waist and hips every 4 weeks, and reminders for photos' },
-];
-export const FOOD: { k: Exclude<FoodTrack, 'off'>; t: string; d: string }[] = [
-  { k: 'meals', t: 'Tick it’s done', d: 'Tick each meal when you’ve had it' },
-  {
-    k: 'mfp',
-    t: 'Track macros',
-    d: 'Calories, protein, carbs and fat for the day or meal by meal, from MyFitnessPal or any tracker',
-  },
 ];
 
 /** One switch row in a list. */
@@ -80,8 +73,9 @@ export function AreaChoices({
   );
 }
 
-/** The smaller things tracked, and how food is logged while Diet is on. */
+/** The smaller things tracked, and how food is tracked while Nutrition is on (batch E: the same four as set-up). */
 function MoreChoices({ t, set }: { t: TrackSetting; set: (p: Partial<TrackSetting>) => void }): ReactNode {
+  const pick = pickOf(t.food, cfg().settings.macroBy === 'meal');
   return (
     <>
       <ul className="rows">
@@ -93,9 +87,9 @@ function MoreChoices({ t, set }: { t: TrackSetting; set: (p: Partial<TrackSettin
         <>
           <fieldset className="opts">
             <legend>Food</legend>
-            {FOOD.map((f) => (
-              <label key={f.k} className="row">
-                <input type="radio" name="track-food" checked={t.food === f.k} onChange={() => set({ food: f.k })} />
+            {FOOD_PICKS.map((f) => (
+              <label key={f.v} className="row">
+                <input type="radio" name="track-food" checked={pick === f.v} onChange={() => A.setFood(f.v)} />
                 <span className="lbl">
                   <b>{f.t}</b>
                   <small>{f.d}</small>
@@ -103,8 +97,8 @@ function MoreChoices({ t, set }: { t: TrackSetting; set: (p: Partial<TrackSettin
               </label>
             ))}
           </fieldset>
-          {/* Calories only matter with Track macros (18 Dec): ticking meals shows no numbers at all. */}
-          {t.food === 'mfp' ? (
+          {/* Calories only matter with the targets shown (18 Dec; batch E): ticking meals shows no numbers at all. */}
+          {showsTargets(t) ? (
             <ul className="rows">
               <SwitchRow
                 id="kcal"

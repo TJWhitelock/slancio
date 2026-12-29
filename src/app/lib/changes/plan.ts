@@ -253,6 +253,11 @@ export function setFood(p: FoodPick): void {
     if (food === 'mfp' && byMeal) st.macroBy = 'meal';
     else if (food === 'mfp') delete st.macroBy;
   });
+  // As setTrack: what Diet was switched off from has done its job.
+  if (cfg().settings.setup?.food) {
+    const { food: _, ...rest } = cleanSetup(cfg().settings.setup);
+    cfg().settings.setup = rest;
+  }
   save('cfg');
 }
 /** Phase L2: puts an area back on the list still to set up (and the nudge back on Today). The set-up is dated (a day
