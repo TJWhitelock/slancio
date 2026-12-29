@@ -9,8 +9,6 @@ import { areaOfTab, displayName, initialOf, needsSetup, toFinish } from '../../s
 import { dayPageShown, timeline } from '../../src/app/lib/dated.ts';
 import { setSuggestions, suggestionsOn } from '../../src/app/lib/diet.ts';
 import { allDocs, cfg } from '../../src/app/lib/docs.ts';
-import { shuffleIdea } from '../../src/app/lib/ideas.ts';
-import { IDEAS } from '../../src/app/lib/storage.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import * as plan from '../../src/app/lib/changes/plan.ts';
 import {
@@ -246,19 +244,14 @@ describe('each area’s set-up, in place on its tab', () => {
     expect(h).not.toContain('1 h a day');
     expect(h).toContain('45 min on Mon, Wed');
   });
-  it('Study: the old exam row shows the plan’s exam by its name, and its sheet moves the date without renaming', () => {
+  it('Study: Plans and exams shows the plan’s exam by its name', () => {
     fresh();
     const exam = addD(WED, 60);
     setUpStudy({ ...defaultAnswers(), planName: 'Course A', exam, examName: 'Practice Exam' }, WED);
     // Plans and exams lists each plan's exams (Targets and dates went on 14 Dec).
     setUi({ settings: true, morePage: 'studyset' });
     expect(html('More')).toContain('Practice Exam');
-    // The sheet shows the exam's own name; saved as shown, only the date moves.
-    A.saveExam('Practice Exam', addD(exam, 7), 'Practice Exam');
-    expect(studyPlans()[0]).toMatchObject({
-      name: 'Course A',
-      exams: [{ name: 'Practice Exam', date: addD(exam, 7) }],
-    });
+    expect(studyPlans()[0]).toMatchObject({ name: 'Course A', exams: [{ name: 'Practice Exam', date: exam }] });
   });
   it('Diet: the diet type, meal suggestions, MyFitnessPal and the targets', () => {
     fresh();
@@ -342,21 +335,7 @@ describe('Done with nothing changed keeps the plan as it is', () => {
       c.history.changes = c.history.changes.filter((ch) => Object.keys(ch.before).length);
       if (!c.history.changes.length && !('ledger' in c.history)) delete c.history;
     }
-    return JSON.stringify([Object.entries(all).map(([k, v]) => [k, v.data]), localStorage.getItem(IDEAS)]);
-  };
-  // The meal ideas chosen for the week live on the phone: Done must keep them (a shuffle included).
-  beforeEach(() => {
-    const m = new Map<string, string>();
-    vi.stubGlobal('localStorage', {
-      getItem: (k: string) => m.get(k) ?? null,
-      setItem: (k: string, v: string) => void m.set(k, v),
-      removeItem: (k: string) => void m.delete(k),
-    });
-  });
-  afterEach(() => vi.unstubAllGlobals());
-  const withIdeas = (): void => {
-    shuffleIdea(WED, 'dinner');
-    expect(localStorage.getItem(IDEAS)).toContain('dinner');
+    return JSON.stringify(Object.entries(all).map(([k, v]) => [k, v.data]));
   };
   const doneAsIs = (area: SetupArea): void => {
     const o = area === 'planner' ? setUpPlanner(plannerFrom(cfg().schedule)) : SET_UP[area](answersNow(WED), WED);
@@ -423,7 +402,6 @@ describe('Done with nothing changed keeps the plan as it is', () => {
   for (const area of AREAS) {
     it(`${area}: the default plan`, () => {
       fresh();
-      withIdeas();
       const before = plain();
       doneAsIs(area);
       expect(plain()).toBe(before);
@@ -431,7 +409,6 @@ describe('Done with nothing changed keeps the plan as it is', () => {
     });
     it(`${area}: an awkward plan`, () => {
       awkward();
-      withIdeas();
       const before = plain();
       doneAsIs(area);
       expect(plain()).toBe(before);

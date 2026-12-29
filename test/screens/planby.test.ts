@@ -448,8 +448,8 @@ describe('study time', () => {
     expect(
       F.saveArea('study', { subjects: [spanish({ days: [1, 2, 3, 4, 5, 6] })], gone: [], time: '18:00' }),
     ).toBeNull();
-    const { setGymDays } = await import('../../src/app/lib/actions.ts');
-    expect(setGymDays([2, 4, 6])).toBe(true);
+    const { setGymDays } = await import('../../src/app/lib/changes/exercise.ts');
+    expect(setGymDays([2, 4, 6]).ok).toBe(true);
     for (const d of [1, 2, 3, 4, 5, 6]) clear(d);
     for (const d of [1, 3, 5]) expect(studyOn(d)?.s, `day ${d}`).toBe('18:00');
   });

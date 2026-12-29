@@ -42,8 +42,8 @@ Again nothing is in the documents.
 
 A card from another week shows nothing, and the 15-minute run erases cards from before this week; every read filters
 it again by the switches as they are now. Routes: `GET` and
-`PUT /api/social/share`, `PUT /api/social/card` (its own budget, 20 a minute), `GET /api/social/cards` (the people you
-follow) and the card on `GET /api/social/p/:handle` once you follow them.
+`PUT /api/social/share`, `PUT /api/social/card` (its own budget, 20 a minute) and the card on
+`GET /api/social/p/:handle` once you follow them.
 
 ## Social: profile pictures
 

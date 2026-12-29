@@ -6,7 +6,6 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { suggestTargets } from '../../src/app/lib/setup.ts';
-import { loadIdeaPrefs } from '../../src/app/lib/mealweek.ts';
 import { studyPlans } from '../../src/app/lib/studyplans.ts';
 import * as A from '../../src/app/lib/actions.ts';
 import { useDocs } from '../fixtures.ts';
@@ -186,22 +185,22 @@ describe('Nutrition', () => {
   beforeEach(() => fresh());
   it('asks the diet, allergies, how you log and targets', () => {
     const d = F.dietDraft();
-    expect(F.dietProblem(d)).toBe('Choose what you eat');
+    expect(F.problemOf('diet', d)).toBe('Choose what you eat');
     d.diet = 'any';
-    expect(F.dietProblem(d)).toBe('Choose your allergies, or None');
+    expect(F.problemOf('diet', d)).toBe('Choose your allergies, or None');
     d.allergens = [];
-    expect(F.dietProblem(d)).toBe('Choose how you’ll log food');
+    expect(F.problemOf('diet', d)).toBe('Choose how you’ll log food');
     // "Tick it's done" asks nothing about calories or protein (18 Dec), nor weigh-ins (owner, 20 Dec: with the
     // calculator only).
     d.food = 'meals';
-    expect(F.dietProblem(d)).toBeNull();
+    expect(F.problemOf('diet', d)).toBeNull();
     d.food = 'day';
-    expect(F.dietProblem(d)).toBe('Choose a calorie and protein goal, or No goal');
+    expect(F.problemOf('diet', d)).toBe('Choose a calorie and protein goal, or No goal');
     d.targets = 'own';
-    expect(F.dietProblem(d)).toBe('Enter your calories and protein');
+    expect(F.problemOf('diet', d)).toBe('Enter your calories and protein');
     d.kcal = 2100;
     d.protein = 120;
-    expect(F.dietProblem(d)).toBeNull();
+    expect(F.problemOf('diet', d)).toBeNull();
     // Saved with "Tick it's done", no goal is kept whatever was typed before.
     expect(F.saveArea('diet', { ...d, food: 'meals' })).toBeNull();
     expect([cfg().settings.protein, cfg().settings.kcal, cfg().settings.track.food]).toEqual([0, 0, 'meals']);
@@ -246,7 +245,7 @@ describe('Nutrition', () => {
     ).toBeNull();
     const s = cfg().settings;
     expect([s.diet, s.kcal, s.protein, s.track.kcal, s.track.food]).toEqual(['vegan', 0, 0, false, 'mfp']);
-    expect(loadIdeaPrefs(cfg()).prefs.allergens).toEqual(['peanuts']);
+    expect(s.mealPrefs.allergens).toEqual(['peanuts']);
     expect(cfg().settings.setup?.todo).not.toContain('diet');
   });
   it('Work them out: the calculator from the sex in About you, with its result', () => {
@@ -265,7 +264,7 @@ describe('Nutrition', () => {
       weigh: 'daily' as const,
       keep: false,
     };
-    expect(F.dietProblem(d)).toBe('Choose Lose, Keep steady or Gain');
+    expect(F.problemOf('diet', d)).toBe('Choose Lose, Keep steady or Gain');
     const r = suggestTargets({
       sex: 'female',
       age: 30,
@@ -297,7 +296,7 @@ describe('Nutrition', () => {
       sessions: 1 as const,
       aim: 'keep' as const,
     };
-    expect(F.dietProblem(d)).toBe('The calculator is for adults. Enter your own numbers or choose No targets');
+    expect(F.problemOf('diet', d)).toBe('The calculator is for adults. Enter your own numbers or choose No targets');
   });
 });
 
@@ -305,7 +304,7 @@ describe('Study', () => {
   beforeEach(() => fresh());
   it('asks for at least one subject, each with what it is, a target by day, week or month, and its time', () => {
     const d = F.studyDraft();
-    expect(F.studyProblem(d)).toBe('Add what you are studying');
+    expect(F.studyGaps(d)[0]?.problem ?? null).toBe('Add what you are studying');
     const x = F.subjectDraft();
     expect(F.subjectProblem(x)).toBe('Enter what you are studying');
     x.name = 'Course A';
@@ -318,7 +317,7 @@ describe('Study', () => {
     expect(F.subjectProblem(x)).toBe('Choose the days you study');
     x.days = F.PRESET_DAYS.weekdays;
     expect(F.subjectProblem(x)).toBeNull();
-    expect(F.studyProblem({ subjects: [x, { ...F.subjectDraft(), name: 'AWS' }], gone: [] })).toBe(
+    expect(F.studyGaps({ subjects: [x, { ...F.subjectDraft(), name: 'AWS' }], gone: [] })[0]?.problem ?? null).toBe(
       'AWS: Choose a target: a day, a week or a month',
     );
   });
@@ -367,15 +366,15 @@ describe('Your week', () => {
   beforeEach(() => fresh());
   it('asks wake and bed and whether you work set hours (the gym is asked in Exercise, 20 Dec)', () => {
     const d = F.weekDraft();
-    expect(F.weekProblem(d)).toBe('Choose when you wake up');
+    expect(F.weekGaps(d)[0]?.problem ?? null).toBe('Choose when you wake up');
     d.wake = '07:00';
-    expect(F.weekProblem(d)).toBe('Choose when you go to bed');
+    expect(F.weekGaps(d)[0]?.problem ?? null).toBe('Choose when you go to bed');
     d.bed = '23:00';
-    expect(F.weekProblem(d)).toBe('Choose whether you work set hours');
+    expect(F.weekGaps(d)[0]?.problem ?? null).toBe('Choose whether you work set hours');
     d.works = false;
-    expect(F.weekProblem(d)).toBeNull();
+    expect(F.weekGaps(d)[0]?.problem ?? null).toBeNull();
     d.works = true;
-    expect(F.weekProblem(d)).toBe('Add your work hours');
+    expect(F.weekGaps(d)[0]?.problem ?? null).toBe('Add your work hours');
   });
   it('saves the week; the flow is then done', () => {
     for (const a of ['exercise', 'diet', 'study'] as const) F.dropArea(a);
@@ -452,7 +451,7 @@ describe('review fixes (15 Dec)', () => {
       sessions: 1 as const,
       aim: 'keep' as const,
     };
-    expect(F.dietProblem(d)).toBe('Check your age');
+    expect(F.problemOf('diet', d)).toBe('Check your age');
   });
   it('a first run’s flag left with nothing to set up never sends an area switched on later through the flow', () => {
     // Every area set up, but the flag left behind (an app closed between the two saves).
@@ -469,7 +468,6 @@ describe('phase 2 (15 Dec)', () => {
   beforeEach(() => fresh());
   it('a new plan has no starter meals, meal rotation or exam taper', () => {
     expect(Object.values(cfg().meals).map((x) => x.length)).toEqual([0, 0, 0, 0]);
-    for (const day of Object.values(cfg().picks)) expect(day).toEqual({});
     expect(cfg().settings.taper).toBe(false);
   });
 });

@@ -6,14 +6,21 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { judgeFor } from '../../src/app/lib/changes/dated.ts';
 import * as ex from '../../src/app/lib/changes/exercise.ts';
 import { cardioCardsNow, cardioWeekOf } from '../../src/app/lib/exercise.ts';
-import { type CardioPlan, defaultCardio, loadsLegs, hardBudget, weekPlan } from '../../src/shared/model/cardio.ts';
+import {
+  type CardioPlan,
+  defaultCardio,
+  loadsLegs,
+  hardBudget,
+  weekPlan,
+  type Longest,
+  type Planned,
+} from '../../src/shared/model/cardio.ts';
 import { cardioCards } from '../../src/shared/model/cardiocards.ts';
 import { emptyStore, lighterWeek } from '../../src/shared/model/coach.ts';
 import { addD, diffD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanExercise } from '../../src/shared/model/exercise.ts';
 import {
-  cardioOn,
   cardioWeek,
   chooseSplit,
   clearSplit,
@@ -23,7 +30,6 @@ import {
   exerciseOn,
   legsDays,
   saveCardio,
-  saveOwn,
 } from '../../src/shared/model/exerciseplan.ts';
 import { defaultGoals } from '../../src/shared/model/goals.ts';
 import {
@@ -37,10 +43,20 @@ import {
 } from '../../src/shared/model/history.ts';
 import { mergePlan } from '../../src/shared/model/merge.ts';
 import { addDay, addExercise, fromSplit, type OwnSplit, setNumbers } from '../../src/shared/model/ownsplit.ts';
-import { buildSplit, splitSets } from '../../src/shared/model/splits.ts';
+import { buildSplit, weeklySets, type BuildOpts, type SplitKey, type Muscle } from '../../src/shared/model/splits.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { MON, useDocs } from '../fixtures.ts';
+
+/** The cardio sessions planned on a day, as its week had them (the app reads them through cardioWeek). */
+const cardioOn = (c: Cfg, d: string, longest: Longest | null): Planned[] =>
+  (cardioWeek(c, d, longest)?.sessions ?? []).filter((s) => s.date === d);
+
+/** Weekly sets for a split as built (the split's own workouts, as the app builds them). */
+const splitSets = (id: SplitKey, o: BuildOpts = {}): Record<Muscle, number> => {
+  const b = buildSplit(id, o);
+  return b ? weeklySets(b.workouts, b.order, b.lifts) : weeklySets({}, [], 0);
+};
 
 const D = (n: number): string => addD(MON, n);
 const ok = (r: { ok: true; cfg: Cfg } | { ok: false; problem: string }): Cfg => {
@@ -220,12 +236,6 @@ describe('#3 "Your own" weekdays', () => {
     expect(chooseSplit(base(), { id: 'ul4', weekdays: [1, 2, 3, 3] }, MON)).toMatchObject({ ok: false });
     expect(ok(chooseSplit(base(), { id: 'ul4', weekdays: [0, 2, 3, 6] }, MON)).settings.lifts).toBe(4);
   });
-  it('saving "Your own" with a day fewer takes weekdays for the new number of days', () => {
-    const own = fromSplit('ul4');
-    const c = ok(chooseSplit(base(), { id: 'own', own }, MON));
-    const three: OwnSplit = { ...own, days: own.days.slice(0, 3) };
-    expect(exerciseOf(ok(saveOwn(c, three, D(2)))).plan?.split?.weekdays).toEqual([1, 3, 5]);
-  });
 });
 
 describe('#4 compaction never rewrites what past days read', () => {
@@ -249,7 +259,6 @@ describe('#4 compaction never rewrites what past days read', () => {
     for (let i = 0; i < 60; i++) {
       const r = setNumbers(own, 'own1', 0, { sets: 2 + (i % 3) });
       if (r.ok) own = r.own;
-      c = ok(saveOwn(c, own, D(3 + i)));
     }
     expect(historyBytes(c)).toBeLessThan(60_000);
   });

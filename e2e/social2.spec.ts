@@ -179,7 +179,7 @@ test('nothing until saved; a finished workout reaches a follower; switched off i
     await expect(app(a).getByText('1 workout', { exact: true })).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 30000 });
 
-  // Alex unfollows: Sam's profile has no card, and the account gives none.
+  // Alex unfollows: Sam's profile has no card.
   await toFriends(a);
   await app(a).getByRole('button', { name: 'More for Sam' }).click();
   await sheet(a).getByRole('button', { name: 'Unfollow' }).click();
@@ -190,8 +190,6 @@ test('nothing until saved; a finished workout reaches a follower; switched off i
   await expect(app(a).getByText('1 workout', { exact: true })).toHaveCount(0);
   const profile = await a.request.get('/api/social/p/sh_sam');
   expect(await profile.json()).toEqual({ profile: { handle: 'sh_sam', name: 'Sam', state: 'none' } });
-  const list = await a.request.get('/api/social/cards');
-  expect(await list.json()).toEqual({ cards: [] });
   for (const p of [a, b]) expect(await app(p).innerText()).not.toContain('example.com');
 });
 

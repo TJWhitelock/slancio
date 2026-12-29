@@ -2,7 +2,7 @@
 // again at 10, Notification settings asks once "On for 4 weeks. Still want it?" (Keep · Turn off · Don't ask again).
 // Kept on this phone, as the reminders are: when each was switched on and what was answered. Switching one off
 // forgets it, so on again starts the weeks afresh. Friends notifications are about people and are never asked about.
-import { addD, diffD } from '../../shared/model/dates.ts';
+import { diffD } from '../../shared/model/dates.ts';
 import { cfg } from './docs.ts';
 import { mealRows, type MealSlot, type Reminders } from './notify.ts';
 import { lsPut, readJson, REMIND_ASK } from './storage.ts';
@@ -83,8 +83,4 @@ export function answerAsk(id: string, weeks: AskWeeks, never = false): void {
   if (!rec) return;
   recs[id] = never ? { ...rec, never: true } : { ...rec, asked: weeks };
   write(recs);
-}
-/** For tests: a reminder switched on `days` ago. */
-export function _onSinceForTest(id: string, day: string, days: number): void {
-  write({ ...read(), [id]: { since: addD(day, -days) } });
 }

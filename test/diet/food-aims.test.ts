@@ -22,7 +22,7 @@ import { allDocs, cfg, readDay } from '../../src/app/lib/docs.ts';
 import { FOOD_PICKS, logsFood, pickOf, showsTargets, trackOf } from '../../src/app/lib/foodlog.ts';
 import { foodWeek } from '../../src/app/lib/foodweek.ts';
 import { macroBy } from '../../src/app/lib/macroby.ts';
-import { logAte } from '../../src/app/lib/mealweek.ts';
+import { logAte } from '../../src/app/lib/logfood.ts';
 import { mealRows, mealsEaten } from '../../src/app/lib/notify.ts';
 import { activeParts } from '../../src/app/lib/plan.ts';
 import { recalcOffer } from '../../src/app/lib/recalc.ts';

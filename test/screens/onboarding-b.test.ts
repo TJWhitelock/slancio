@@ -154,14 +154,14 @@ describe('8: Nutrition, and the calculator as pages', () => {
   });
   it('weigh-ins only with the calculator; keeping height and weight asked, nothing set', () => {
     const tick = { ...F.dietDraft(), diet: 'any' as const, allergens: [], food: 'meals' as const };
-    expect(F.dietProblem(tick)).toBeNull();
-    expect(F.dietProblem({ ...tick, food: 'day', targets: 'none' })).toBeNull();
+    expect(F.problemOf('diet', tick)).toBeNull();
+    expect(F.problemOf('diet', { ...tick, food: 'day', targets: 'none' })).toBeNull();
     expect(F.dietDraft().keep).toBeUndefined();
     expect(areaGaps('diet', calc()).map((g) => g.problem)).toEqual([
       'Choose whether to keep your height and weight',
       'Choose how often you weigh in',
     ]);
-    expect(F.dietProblem(calc({ keep: false, weigh: 'never' }))).toBeNull();
+    expect(F.problemOf('diet', calc({ keep: false, weigh: 'never' }))).toBeNull();
   });
   it('saved: weigh-ins not asked leave them as they are; height and weight kept only on Yes', () => {
     const tick = {

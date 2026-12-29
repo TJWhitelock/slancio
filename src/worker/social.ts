@@ -15,7 +15,6 @@
 //   GET  /api/social/share        { share }  what you share (null until you have saved "What I share")
 //   PUT  /api/social/share        { workouts, tops, target, names }  the switches, all four
 //   PUT  /api/social/card         your card for this week (shared/social.ts Card), from your own app
-//   GET  /api/social/cards        { cards: [{ handle, card }] }  this week's card of each person you follow
 //   POST /api/social/request | cancel | approve | decline | unfollow | remove | block | unblock   { handle, since? }
 //   POST /api/social/unblock      { ref }   lifts a block on someone who has since left (their row in Blocked)
 //   PUT | DELETE /api/social/pic, GET /api/social/pic/:handle   your profile picture, and others' (pics.ts); each
@@ -27,7 +26,7 @@
 // Every change comes from this site, for the signed-in account (api.ts checkWrite), and acts only on that person's own
 // follows and blocks, or their own switches and card. Every query uses bound parameters. Search, a profile and trying
 // a handle share a stricter rate limit than the rest, and sending a card has a budget of its own. Every read of a card
-// goes through one permission check (cards.ts readCards). An answer never says whether a handle exists for someone you can't see:
+// goes through one permission check (cards.ts readCard). An answer never says whether a handle exists for someone you can't see:
 // that is the same "not found" as for a handle nobody has (and unblock always says yes).
 // `since`, from a list: when the follow or request on that row began. Unfollow, Remove and Block then act only if that
 // is still the follow between you, so a handle that has changed hands since the list was drawn is "not found".
@@ -44,7 +43,7 @@ import {
   fold,
 } from '../shared/social.ts';
 import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse, sameGen } from './api.ts';
-import { readCards, readShare, weekNow, writeCard, writeShare } from './cards.ts';
+import { readCard, readShare, weekNow, writeCard, writeShare } from './cards.ts';
 import { json } from './headers.ts';
 import { changePic, servePic } from './pics.ts';
 import { changePost, markSeen, readActivity, readFeed, readPost, recordPosts, unseenCount } from './posts.ts';
@@ -322,7 +321,7 @@ async function profile(db: Db, user: string, handle: string): Promise<ApiResult>
   if (!p) return refuse(404, 'not found', 'not found');
   const state = stateOf(p.status);
   // Stage 2: once you follow them, their card, through the one permission check.
-  const card = state === 'following' ? ((await readCards(db, user, { handle: p.handle }))[0]?.card ?? null) : undefined;
+  const card = state === 'following' ? await readCard(db, user, p.handle) : undefined;
   return ok({
     profile: withPic({ handle: p.handle, name: p.name, state, ...(card === undefined ? {} : { card }) }, p.pic),
   });
@@ -391,13 +390,6 @@ async function putCard(request: Request, db: Db, url: URL, user: string): Promis
   // Stage 3: the posts this card makes (posts.ts), from the same areas switched on.
   await recordPosts(db, user, kept, localNow(new Date(), 'Europe/London').date);
   return ok({ ok: true });
-}
-/** GET /api/social/cards: this week's card of everyone you follow (approved), through the one permission check. */
-async function followingCards(db: Db, user: string): Promise<ApiResult> {
-  if (overLimit(user, 'read')) return refuse(429, 'too many requests', 'rate limit');
-  const me = await needMe(db, user);
-  if (failed(me)) return me;
-  return ok({ cards: await readCards(db, user, 'following') });
 }
 
 const notFound = (): ApiResult => refuse(404, 'not found', 'not found');
@@ -556,7 +548,6 @@ export async function handleSocial(request: Request, db: Db, url: URL, user: str
     (p !== undefined && method === 'GET') ||
     (sub === '/share' && (method === 'GET' || method === 'PUT')) ||
     (sub === '/card' && method === 'PUT') ||
-    (sub === '/cards' && method === 'GET') ||
     (sub === '/pic' && (method === 'PUT' || method === 'DELETE')) ||
     (picOf !== undefined && method === 'GET') ||
     (sub === '/feed' && method === 'GET') ||
@@ -573,7 +564,6 @@ export async function handleSocial(request: Request, db: Db, url: URL, user: str
   if (sub === '/handle') return handleFree(db, url, user);
   if (sub === '/share') return method === 'GET' ? getShare(db, user) : putShare(request, db, url, user);
   if (sub === '/card') return putCard(request, db, url, user);
-  if (sub === '/cards') return followingCards(db, user);
   if (p !== undefined) return profile(db, user, p);
   if (picOf !== undefined) return pic(db, url, user, picOf);
   if (

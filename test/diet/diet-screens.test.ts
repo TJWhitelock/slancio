@@ -1,8 +1,6 @@
 // Phase L6 (screens): the diet type picker (Settings › Nutrition since 22 Dec, the Diet set-up card), what the Diet
 // tab shows with meal suggestions off (their switch went with Meal ideas in food rework PR 4; the stored value is
-// kept), ideas that follow the diet (protein-only and "Check the pack" ideas), "What's in it" stored for the person's
-// own meals, the protein suggestion (shown, used only on "Use it", with Undo) and the nutrients note. Past days keep
-// their diet and ideas. Made-up data only.
+// kept), meals whose calories aren't known, the protein suggestion (gone) and the nutrients note. Made-up data only.
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -10,13 +8,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import * as A from '../../src/app/lib/actions.ts';
 import { cfg, readDay } from '../../src/app/lib/docs.ts';
 import { commit } from '../../src/app/lib/changes/dated.ts';
-import { dietNow, dietOn, setSuggestions, suggestionsOn } from '../../src/app/lib/diet.ts';
-import { ideaMacros } from '../../src/app/lib/eat.ts';
-import { ideaPrefs, mealIdeas } from '../../src/app/lib/ideas.ts';
-import { ideaPool, type IdeaPrefs, mealRow } from '../../src/app/lib/mealweek.ts';
+import { dietNow, setSuggestions, suggestionsOn } from '../../src/app/lib/diet.ts';
 import { setUi, toastMsg, toastUndo } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
-import { fitsDiet } from '../../src/shared/model/diet.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
@@ -53,7 +47,7 @@ const setNow = (d: string, hm = '12:00'): void => {
 const FROM_TODAY = 'Changes apply from today. Days gone by keep what they had.';
 /** A weigh-in a day from Monday to Tuesday, so the week's average is 70 kg. */
 const weighIns = (): Record<string, Day> => ({ [MON]: { w: 69 } as Day, [TUE]: { w: 71 } as Day });
-// Track macros, meal by meal: these tests are about the macros an idea or a meal shows (18 Dec: "Tick it's done" shows
+// Track macros, meal by meal: these tests are about the macros a meal shows (18 Dec: "Tick it's done" shows
 // none).
 const plan = (tweak: (c: Cfg) => void = () => {}, days: Record<string, Day> = weighIns()): void =>
   useDocs(days, (c) => {
@@ -86,24 +80,13 @@ describe('the diet type picker', () => {
   it('the Diet set-up card no longer repeats that changes apply from today (the Settings hub says it once)', () => {
     expect(text(html('AreaSetup', { area: 'diet' }))).not.toContain(FROM_TODAY);
   });
-  it('picking a diet applies from today with Undo: days gone by keep their diet and their ideas', () => {
-    const pool = (d: string): string[] =>
-      ideaPool(cfg(), ideaPrefs(), 'dinner', 3, d)
-        .filter((i) => !fitsDiet('vegetarian', i.tags ?? []))
-        .map((i) => i.n);
-    expect(pool(TUE)).toEqual([]);
+  it('picking a diet applies from today: a tap on the old one puts it back', () => {
     A.setDietType('any');
     expect(dietNow(cfg())).toBe('any');
-    expect(dietOn(cfg(), WED)).toBe('any');
-    expect(dietOn(cfg(), TUE)).toBe('vegetarian');
-    // Today's ideas may now have meat or fish; Tuesday's never.
-    expect(pool(WED).length).toBeGreaterThan(0);
-    expect(pool(TUE)).toEqual([]);
     // The radio shows it, and a tap on the old one puts it back: no message (toast plan Q3).
     expect(toastMsg).toBe('');
     A.setDietType('vegetarian');
     expect(dietNow(cfg())).toBe('vegetarian');
-    expect(pool(WED)).toEqual([]);
   });
   it('picking a diet keeps the meal preferences’ diet in step, saved on the tap with no Undo bar', () => {
     A.setDietType('vegan');
@@ -122,7 +105,7 @@ describe('Meal suggestions, as stored', () => {
     expect(text(html('NutritionSettings'))).not.toContain('Meal suggestions');
     expect(suggestionsOn(cfg(), WED)).toBe(false);
   });
-  it('off: the Diet tab shows no ideas, no "No idea fits", no shuffle, no Meal ideas or Shopping list rows', () => {
+  it('off: the Diet tab shows no Meal ideas or Shopping list rows, and logging still works', () => {
     suggestionsOff();
     const h = html('Food'),
       t = text(h);
@@ -143,54 +126,36 @@ describe('Meal suggestions, as stored', () => {
     expect(A.logAte('lunch', { n: 'Bean chilli', kcal: 500, p: 25 })).toBe(true);
     expect(readDay(WED).meals?.lunch?.n).toBe('Bean chilli');
   });
-  it('on: the Diet tab shows no ideas either (food rework, 22 Dec: the tab shows aims)', () => {
+  it('on: the Diet tab shows no ideas either (the tab shows aims)', () => {
     const h = html('Food'),
       t = text(h);
     expect(h).not.toContain('Another idea for');
     expect(t).not.toContain('Idea:');
     expect(t).not.toContain('Shopping list');
   });
-  it('off from today: days gone by keep their ideas', () => {
+  it('off from today: days gone by keep it on', () => {
     suggestionsOff();
     expect(suggestionsOn(cfg(), TUE)).toBe(true);
     expect(suggestionsOn(cfg(), WED)).toBe(false);
-    const m = mealIdeas();
-    expect(mealRow(cfg(), m.prefs, readDay, TUE, 'dinner', m.st).idea).not.toBeNull();
   });
 });
 
-describe('ideas that follow the diet', () => {
-  const pinned = (id: string, slot: 'snack' | 'dinner' = 'snack'): void => {
-    const p: IdeaPrefs = ideaPrefs();
-    A.saveIdeaPrefs({ ...p, pins: [{ slot, id, days: [0, 1, 2, 3, 4, 5, 6] }] });
-  };
-  it('a protein-only idea shows its protein and "kcal not known"; a pack idea "Check the pack"', () => {
-    expect(ideaMacros({ kcal: 0, p: 12, noKcal: true }, true)).toBe('12 g protein · kcal not known');
-    expect(ideaMacros({ kcal: 0, p: 12, noKcal: true }, false)).toBe('12 g protein');
-    expect(ideaMacros({ kcal: 0, p: 0, label: true }, true)).toBe('Check the pack');
-    expect(ideaMacros({ kcal: 450, p: 30 }, true)).toBe('About 450 kcal · 30 g protein');
-    expect(ideaMacros({ kcal: 450, p: 30 }, false)).toBe('About 30 g protein');
-    // The meal sheet no longer shows the idea or its figures (food rework, 22 Dec): its aim instead.
+describe('meals whose calories aren’t known', () => {
+  const meal = (n: string, p: number) => ({ id: 'own', n, kcal: 0, p, done: true, at: '12:05', nokcal: true });
+  it('the meal sheet shows the meal’s aim', () => {
     A.setDietType('pescatarian');
-    pinned('lib-pf-tuna');
     const ms = text(html('MealSheet', { slot: 'snack' }));
     expect(ms).not.toContain('kcal not known');
     expect(ms).toContain('Aim 200 kcal');
   });
-  it('a meal logged from a protein-only idea says its calories are not known, never 0 kcal', () => {
-    A.setDietType('pescatarian');
-    pinned('lib-pf-tuna');
-    const idea = mealIdeas();
-    const r = mealRow(cfg(), idea.prefs, readDay, WED, 'snack', idea.st).idea;
-    if (!r) throw new Error('no idea');
-    A.logIdea('snack', r);
+  it('a meal logged with protein only says its calories are not known, never 0 kcal', () => {
+    plan(undefined, { ...weighIns(), [WED]: { meals: { snack: meal('Made-up tin', 19) } } as unknown as Day });
     const t = text(html('Food'));
     expect(t).toContain('Calories not known for one meal');
     expect(t).toContain('19 g protein · kcal not known');
     expect(t).not.toContain('0 kcal · 19 g protein');
   });
   it('two meals with no known calories are counted in words (final review r1 N3)', () => {
-    const meal = (n: string, p: number) => ({ id: 'own', n, kcal: 0, p, done: true, at: '12:05', nokcal: true });
     plan(undefined, {
       ...weighIns(),
       [WED]: { meals: { lunch: meal('Made-up tin', 19), snack: meal('Made-up pot', 12) } } as unknown as Day,
@@ -198,37 +163,6 @@ describe('ideas that follow the diet', () => {
     const t = text(html('Food'));
     expect(t).toContain('Calories not known for two meals');
     expect(t).not.toContain('for 2 meals');
-  });
-});
-
-describe('"What\'s in it" for the person\'s own meals', () => {
-  // The Meals editor and its option sheet went (food rework PR 4); options stored before still steer the ideas until
-  // their engine goes (PR 5), by what was ticked for them.
-  const option = (n: string, o: Partial<Cfg['meals']['lunch'][number]> = {}): void =>
-    plan((c) => {
-      c.meals.lunch.push({ id: `own-${n}`, n, kcal: 400, p: 18, ...o });
-    });
-  const offered = (n: string): boolean =>
-    [0, 1, 2, 3, 4, 5, 6].some((w) => ideaPool(cfg(), ideaPrefs(), 'lunch', w).some((x) => x.n === n));
-  it('ticks stored on an option decide its ideas: "Has meat" keeps it out of a Vegetarian plan', () => {
-    option('Friday special');
-    expect(offered('Friday special')).toBe(true);
-    option('Friday special', { has: ['meat'] });
-    expect(offered('Friday special')).toBe(false);
-  });
-  it('"Contains none of these": a Vegan plan may offer it, whatever its name suggests', () => {
-    option('Cheese toastie', { none: true });
-    A.setDietType('vegan');
-    expect(offered('Cheese toastie')).toBe(true);
-  });
-  it('an allergen stored on it counts as its tag: Milk keeps it out of a Vegan plan', () => {
-    option('Bean wrap', { allergens: ['milk'] });
-    A.setDietType('vegan');
-    expect(offered('Bean wrap')).toBe(false);
-  });
-  it('"Keep it as one of my options" keeps the ticks with the option', () => {
-    expect(A.logAte('lunch', { n: 'Ham sandwich', p: 20, keep: true, has: ['meat'] })).toBe(true);
-    expect(cfg().meals.lunch.at(-1)?.has).toEqual(['meat']);
   });
 });
 

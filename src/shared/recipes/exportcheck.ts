@@ -7,13 +7,13 @@
 //  * equipment from the app's six, or the kitchen's ['none'] (no equipment), which the checked entries carry as [];
 //  * allergens only from the app's 14 (src/shared/model/prefs.ts);
 //  * tags ("Also leave out": pork, beef, alcohol, allium; src/shared/model/leaveout.ts) on the search row and the page:
-//    from those four, the same on both; every entry has them from tool version 14 (the kitchen's export always writes
-//    them from then, in that order; [] means none of the four);
-//  * from tool version 14, the browsing fields on the search row and the page, the same on both (browse.ts): `cuisine`
+//    from those four, the same on both; every entry has them (the kitchen's export always writes them, in that order;
+//    [] means none of the four);
+//  * the browsing fields on the search row and the page, the same on both (browse.ts): `cuisine`
 //    and `family` from the kitchen's lists, never null, the family one of its meal's; `fuel` a pre-training band or
 //    null (always there), a snack band only on a pre-training snack and every pre-training snack with one, the meal
 //    band only on a breakfast, lunch or dinner;
-//  * from tool version 15, `main_protein` on the search row only (not the page): one of the kitchen's keys (browse.ts
+//  * `main_protein` on the search row only (not the page): one of the kitchen's keys (browse.ts
 //    PROTEINS), or null when none stands out; always there;
 //  * none of the banned foods (grapefruit, cranberry juice, kelp, sea moss, liquorice, potassium salt substitutes);
 //  * no size over 2.00 g salt;
@@ -99,14 +99,11 @@ const ROW_FIELDS = [
   'fixed',
   'portions',
 ] as const;
-/** On the search row and the page alike: needed from tool version 14 (TAGS_FROM), with the browsing fields. */
+/** On the search row and the page alike, with the browsing fields. */
 const TAGS = 'tags';
-const TAGS_FROM = 14;
 const BROWSE = ['cuisine', 'family', 'fuel'] as const;
-const FROM_14 = [TAGS, ...BROWSE];
-/** On the search row only, needed from tool version 15 (PROTEIN_FROM). */
+/** On the search row only. */
 const MAIN_PROTEIN = 'main_protein';
-const PROTEIN_FROM = 15;
 const BODY_REQUIRED = [
   'code',
   'id',
@@ -303,12 +300,11 @@ function checkFood(P: Problems, where: string, f: unknown): void {
   }
 }
 
-function checkRow(P: Problems, where: string, r: unknown, tags: boolean, protein: boolean): r is RecipeRow {
-  const fields = [...ROW_FIELDS, ...(tags ? FROM_14 : []), ...(protein ? [MAIN_PROTEIN] : [])];
-  if (!P.fields(where, r, fields, tags ? [] : [TAGS])) return false;
-  if (Object.hasOwn(r, TAGS)) checkTags(P, `${where}.tags`, r.tags);
-  if (tags) checkBrowse(P, where, r);
-  if (protein && r.main_protein !== null) P.oneOf(`${where}.main_protein`, r.main_protein, PROTEIN_KEYS);
+function checkRow(P: Problems, where: string, r: unknown): r is RecipeRow {
+  if (!P.fields(where, r, [...ROW_FIELDS, TAGS, ...BROWSE, MAIN_PROTEIN])) return false;
+  checkTags(P, `${where}.tags`, r.tags);
+  checkBrowse(P, where, r);
+  if (r.main_protein !== null) P.oneOf(`${where}.main_protein`, r.main_protein, PROTEIN_KEYS);
   if (typeof r.code !== 'string' || r.code.length > CODE_MAX || cleanId(r.code) === null)
     P.add(`${where}.code`, `must be ${CODE_MAX} characters or fewer: letters, digits, - or _`);
   if (!(typeof r.id === 'string' && SLUG_RE.test(r.id) && r.id.length <= 64)) P.add(`${where}.id`, 'must be a slug');
@@ -340,18 +336,10 @@ function checkRow(P: Problems, where: string, r: unknown, tags: boolean, protein
   return true;
 }
 
-function checkBody(P: Problems, where: string, b: unknown, tags: boolean): b is Obj & RecipeV2 {
-  if (
-    !P.fields(
-      where,
-      b,
-      tags ? [...BODY_REQUIRED, ...FROM_14] : BODY_REQUIRED,
-      tags ? BODY_OPTIONAL : [...BODY_OPTIONAL, TAGS],
-    )
-  )
-    return false;
-  if (Object.hasOwn(b, TAGS)) checkTags(P, `${where}.tags`, b.tags);
-  if (tags) checkBrowse(P, where, b);
+function checkBody(P: Problems, where: string, b: unknown): b is Obj & RecipeV2 {
+  if (!P.fields(where, b, [...BODY_REQUIRED, TAGS, ...BROWSE], BODY_OPTIONAL)) return false;
+  checkTags(P, `${where}.tags`, b.tags);
+  checkBrowse(P, where, b);
   P.int(`${where}.serves`, b.serves, 1, 1);
   if (P.fields(`${where}.scale`, b.scale, ['min', 'max'])) {
     P.num(`${where}.scale.min`, (b.scale as Obj).min, 0.75, 1);
@@ -494,14 +482,12 @@ export function checkExport(doc: unknown): ExportCheck {
     for (const [food, re] of BANNED_FOODS) if (re.test(t)) P.add(w, `names a banned food (${food})`);
   }
 
-  const codes = new Set<string>(),
-    tags = Number(doc.tool_version) >= TAGS_FROM,
-    protein = Number(doc.tool_version) >= PROTEIN_FROM;
+  const codes = new Set<string>();
   recipes.forEach((e, i) => {
     const where = `recipes[${i}]`;
     if (!P.fields(where, e, ['code', 'row', 'body', 'sizes'], ['sizes_nofloor'])) return;
-    const rowOk = checkRow(P, `${where}.row`, e.row, tags, protein);
-    const bodyOk = checkBody(P, `${where}.body`, e.body, tags);
+    const rowOk = checkRow(P, `${where}.row`, e.row);
+    const bodyOk = checkBody(P, `${where}.body`, e.body);
     const sizesOk = checkSizesShape(P, `${where}.sizes`, e.sizes);
     const nf = Object.hasOwn(e, 'sizes_nofloor');
     const nofloorOk = !nf || checkSizesShape(P, `${where}.sizes_nofloor`, e.sizes_nofloor, true);
@@ -519,17 +505,15 @@ export function checkExport(doc: unknown): ExportCheck {
     if (!sameJson(row.allergens, (body.allergens as unknown as Obj).contains))
       P.add(`${where}.row.allergens`, 'must match the body');
     if (!sameJson(row.tags, body.tags)) P.add(`${where}.row.tags`, 'must match the body');
-    if (tags) {
-      for (const k of BROWSE) if (!sameJson(row[k], body[k])) P.add(`${where}.row.${k}`, 'must match the body');
-      const fam = row.family as Family,
-        fuel = (row.fuel ?? null) as Fuel | null;
-      // Values off the lists are refused above; the fit with the meal only for values on them.
-      const why =
-        FAMILY_KEYS.includes(fam) && (fuel === null || FUEL_KEYS.includes(fuel))
-          ? browseProblem(row.meal, fam, fuel)
-          : null;
-      if (why) P.add(`${where}.row`, why);
-    }
+    for (const k of BROWSE) if (!sameJson(row[k], body[k])) P.add(`${where}.row.${k}`, 'must match the body');
+    const fam = row.family as Family,
+      fuel = (row.fuel ?? null) as Fuel | null;
+    // Values off the lists are refused above; the fit with the meal only for values on them.
+    const why =
+      FAMILY_KEYS.includes(fam) && (fuel === null || FUEL_KEYS.includes(fuel))
+        ? browseProblem(row.meal, fam, fuel)
+        : null;
+    if (why) P.add(`${where}.row`, why);
     if (row.minutes !== (body.prep_mins as number) + (body.cook_mins as number))
       P.add(`${where}.row.minutes`, 'must be prep plus cook minutes');
     if (row.overnight !== Object.hasOwn(body, 'overnight')) P.add(`${where}.row.overnight`, 'must match the body');

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import * as A from '../../src/app/lib/actions.ts';
+import { setName } from '../../src/app/lib/changes/plan.ts';
 import { displayName, fullName } from '../../src/app/lib/areas.ts';
 import { cfg, _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
@@ -56,13 +56,13 @@ describe('your full name', () => {
     const h = html('SettingSheet', { k: 'name' });
     expect(h).toContain('First name');
     expect(h).toContain('Last name');
-    A.setName('  Sam ', ' Hale ');
+    setName('  Sam ', ' Hale ');
     expect(cfg().settings.name).toBe('Sam');
     expect(cfg().settings.lastName).toBe('Hale');
-    A.setName('Sam', '');
+    setName('Sam', '');
     expect(fullName()).toBe('Sam Hale');
     useDocs();
-    A.setName('Sam', '');
+    setName('Sam', '');
     expect(fullName()).toBe('Sam');
   });
   it('the first run keeps the last name too', async () => {

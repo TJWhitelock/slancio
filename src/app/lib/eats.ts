@@ -3,7 +3,6 @@
 // count (Q7). The day's meal rows follow it (Q2): 3 has no snack (Q8), 5 adds a morning snack (Q18) and 6 an evening
 // one too. A snack logged on a day before it was switched down still shows and counts on that day. Each row's aim is
 // its share (aims.ts), and reminders follow (notify.ts).
-import { today } from '../../shared/model/dates.ts';
 import { eatsOf, slotName, storedEats } from '../../shared/model/defaults.ts';
 import type { DaySlot } from '../../shared/model/types.ts';
 import type { EatingTimes } from '../../shared/recipes/rules.ts';
@@ -31,5 +30,3 @@ export function setEats(t: EatingTimes): void {
   });
   save('cfg');
 }
-/** Today's meal rows. */
-export const todaySlots = (): DaySlot[] => daySlots(today());

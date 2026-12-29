@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { type MealAim, pickSize, type SizeReason } from '../../src/shared/recipes/rules.ts';
 import type { Meal, Size, Sizes } from '../../src/shared/recipes/types.ts';
 import * as words from '../../src/shared/recipes/words.ts';
-import { reasonLine, rowFigures } from '../../src/shared/recipes/words.ts';
+import { reasonLine } from '../../src/shared/recipes/words.ts';
 
 const FIX = join(import.meta.dirname, 'fixtures', 'expected');
 const sizesOf = (name: string): Sizes => JSON.parse(readFileSync(join(FIX, `test-bowl-${name}.json`), 'utf8')).sizes;
@@ -78,13 +78,6 @@ describe('reason lines, word for word', () => {
     expect([words.FILTER_WORDS.microwaveOnly, words.FILTER_WORDS.noCook]).toEqual(['Microwave only', 'No-cook']);
     expect([words.FILTER_WORDS.freezes, words.FILTER_WORDS.packedLunch]).toEqual(['Freezes', 'Packed lunch']);
   });
-
-  it("shows a row's figures for your portion", () => {
-    const s = sizesOf('pouch').stepper[2] as Size;
-    expect(rowFigures(s, 25, true)).toBe('610 kcal · 41.8 g protein · 25 min');
-    expect(rowFigures(s, 25, false)).toBe('41.8 g protein · 25 min');
-    expect(rowFigures(s, 5, true, true)).toBe('610 kcal · 41.8 g protein · 5 min plus overnight in the fridge');
-  });
 });
 
 // --- banned wording ------------------------------------------------------------------------------------------------
@@ -111,11 +104,7 @@ function everyString(): string[] {
     else if (typeof v === 'function') out.push(String((v as (n: number) => string)(15)));
     else if (v && typeof v === 'object') for (const x of Object.values(v)) walk(x);
   };
-  walk(
-    Object.fromEntries(
-      Object.entries(words).filter(([k]) => k !== 'reasonLine' && k !== 'rowFigures' && k !== 'sizeFigure'),
-    ),
-  );
+  walk(Object.fromEntries(Object.entries(words).filter(([k]) => k !== 'reasonLine' && k !== 'sizeFigure')));
   const size = sizesOf('basic').stepper[0] as Size;
   const reasons: SizeReason[] = [
     'fixed',
@@ -137,7 +126,6 @@ function everyString(): string[] {
   for (const r of reasons)
     for (const m of ['breakfast', 'lunch', 'dinner', 'snack'] as Meal[])
       for (const a of aims) out.push(reasonLine(r, m, a, size, 30));
-  out.push(rowFigures(size, 20, true, true));
   return out;
 }
 

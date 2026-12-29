@@ -5,25 +5,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cfg, readDay } from '../../src/app/lib/docs.ts';
 import { commit } from '../../src/app/lib/changes/dated.ts';
 import { dayCounts } from '../../src/app/lib/plan.ts';
-import { SLOT_TIME } from '../../src/app/lib/today.ts';
-import { logAte, logIdea, logRecent, mealRow } from '../../src/app/lib/mealweek.ts';
-import { loadIdeaPrefs } from '../../src/app/lib/mealweek.ts';
+import { logAte, logPortion, logRecent } from '../../src/app/lib/logfood.ts';
 import {
   DEFAULT_WINDOWS,
-  MEAL_PART,
   mealAnchor,
-  mealClash,
   mealKey,
   mealWhen,
   mealWindows,
-  partLabel,
-  partOf,
   placeMeals,
   setMealTime,
   tickTime,
 } from '../../src/app/lib/mealtimes.ts';
 import { addD } from '../../src/shared/model/dates.ts';
-import { SLOTS } from '../../src/shared/model/defaults.ts';
 import type { Block, MealLog, Slot } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
@@ -43,29 +36,12 @@ const B = (id: string, s: string, e: string, label: string, kind: Block['kind'] 
 });
 
 describe('meals sit by part of the day', () => {
-  it('Breakfast · morning, Lunch · midday, Dinner · evening, snacks between', () => {
-    expect(SLOTS.map(partLabel)).toEqual([
-      'Breakfast · morning',
-      'Lunch · midday',
-      'Dinner · evening',
-      'Snack · between meals',
-    ]);
-    // The old fixed times each fall in their meal's part of the day (the move from clock times to parts).
-    for (const s of SLOTS) expect(partOf(SLOT_TIME[s]), s).toBe(MEAL_PART[s]);
-    expect([partOf('06:00'), partOf('10:59'), partOf('11:00'), partOf('14:30'), partOf('17:30')]).toEqual([
-      'morning',
-      'morning',
-      'midday',
-      'between',
-      'evening',
-    ]);
-  });
   it('a meal logged with a tick time shows it; one logged before tick times (or with none) its name only (14 Dec)', () => {
     const old: MealLog = { id: 'own', n: 'Soup', kcal: 300, p: 12, done: true },
       now: MealLog = { ...old, at: '13:05' };
-    expect(mealWhen('lunch', old)).toEqual({ part: 'midday', label: 'Lunch', at: null });
-    expect(mealWhen('lunch', now)).toEqual({ part: 'midday', label: 'Lunch · 13:05', at: '13:05' });
-    expect(mealWhen('dinner')).toEqual({ part: 'evening', label: 'Dinner', at: null });
+    expect(mealWhen('lunch', old)).toEqual({ label: 'Lunch', at: null });
+    expect(mealWhen('lunch', now)).toEqual({ label: 'Lunch · 13:05', at: '13:05' });
+    expect(mealWhen('dinner')).toEqual({ label: 'Dinner', at: null });
     expect(mealWhen('lunch', { ...now, done: false }).at).toBeNull();
   });
 });
@@ -79,16 +55,6 @@ describe('the Planner’s rough windows (hidden) and clashes', () => {
       lunch: DEFAULT_WINDOWS.lunch,
       dinner: DEFAULT_WINDOWS.dinner,
     });
-  });
-  it('a span overlapping a window clashes, and with a gap, so does one straight after it', () => {
-    const w = mealWindows([]);
-    expect(mealClash('12:30', '13:30', w)).toBe('lunch');
-    expect(mealClash('14:30', '15:30', w)).toBeNull();
-    expect(mealClash('14:30', '15:30', w, 60)).toBe('lunch');
-    expect(mealClash('15:00', '16:00', w, 60)).toBeNull();
-    expect(mealClash('17:45', '', w)).toBe('dinner'); // no end counts as 30 minutes
-    expect(mealClash('10:00', '11:00', w)).toBeNull();
-    expect(mealClash('', '11:00', w)).toBeNull();
   });
 });
 
@@ -153,9 +119,7 @@ describe('ticking records the time; it can be changed', () => {
     if (!r.ok) throw new Error(r.problem);
     expect(r.days[TODAY]?.meals?.lunch?.at).toBe('13:10');
     commit(r);
-    const idea = mealRow(cfg(), loadIdeaPrefs(cfg()).prefs, readDay, TODAY, 'dinner').idea;
-    if (!idea) throw new Error('no idea');
-    const i = logIdea(cfg(), readDay, TODAY, 'dinner', idea, { at: '19:45' });
+    const i = logPortion(cfg(), readDay, TODAY, 'dinner', { n: 'Bean stew', kcal: 500, p: 25 }, { at: '19:45' });
     expect(i.ok && i.days[TODAY]?.meals?.dinner?.at).toBe('19:45');
     const rc = logRecent(cfg(), readDay, TODAY, { n: 'Toast', kcal: 200, p: 8 }, 'breakfast', { at: 'nonsense' });
     expect(rc.ok && rc.days[TODAY]?.meals?.breakfast && 'at' in rc.days[TODAY].meals.breakfast).toBe(false);

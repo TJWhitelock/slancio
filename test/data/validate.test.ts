@@ -1,6 +1,6 @@
 // Anything loaded from a file, the server or storage is cleaned before the app uses it.
 import { describe, it, expect } from 'vitest';
-import { cleanCfg, cleanDay, cleanDocs, cleanBody } from '../../src/shared/model/validate.ts';
+import { cleanCfg, cleanDay, cleanDocs, cleanBody, cleanTrack } from '../../src/shared/model/validate.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 
 const XSS = '<img src=x onerror=alert(1)>';
@@ -9,6 +9,26 @@ describe('cleaning loaded data', () => {
   it('keeps a normal plan as it is', () => {
     const d = defaultCfg();
     expect(cleanCfg(d)).toEqual(d);
+  });
+  it('reads measurements as off when a plan has no answer for them, as a new plan stores it (beta: no older plans)', () => {
+    expect(cleanTrack({}).body).toBe(false);
+    expect(cleanTrack({ body: true }).body).toBe(true);
+    expect(cleanTrack({ body: 'yes' }).body).toBe(false);
+    expect(cleanCfg({ settings: { track: { train: true } } }).settings.track.body).toBe(false);
+  });
+  it('reads weigh-ins and calories as off when a plan has no answer for them: a new plan stores both (beta)', () => {
+    expect([cleanTrack({}).weight, cleanTrack({}).kcal]).toEqual([false, false]);
+    expect([cleanTrack({ habits: true }).weight, cleanTrack({ habits: false }).weight]).toEqual([false, false]);
+    expect(cleanTrack({ weight: true, kcal: true })).toMatchObject({ weight: true, kcal: true });
+    expect(cleanTrack({ weight: 'yes', kcal: 1 })).toMatchObject({ weight: false, kcal: false });
+    // A new plan, and set-up's plan, store both as they mean them.
+    expect(defaultCfg().settings.track).toMatchObject({ weight: true, kcal: true });
+    expect(cleanCfg(defaultCfg()).settings.track).toMatchObject({ weight: true, kcal: true });
+  });
+  it('keeps a "Wake up" routine a routine, whatever version saved the plan (beta: no plan from before version 4)', () => {
+    const wake = { id: 'w', s: '07:00', e: '', label: 'Wake up', kind: 'routine' };
+    expect(cleanCfg({ v: 3, schedule: { 1: [wake] } }).schedule[1]?.[0]?.kind).toBe('routine');
+    expect(cleanCfg({ schedule: { 1: [wake] } }).schedule[1]?.[0]?.kind).toBe('routine');
   });
   it('drops prototype-pollution keys everywhere', () => {
     const evil = JSON.parse(

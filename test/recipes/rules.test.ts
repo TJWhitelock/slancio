@@ -13,9 +13,7 @@ import {
   mealAim,
   mealShare,
   mealsOffered,
-  moderateCapDg,
   moderateShareDg,
-  NO_SWITCHES,
   overModerateShare,
   pickModerate,
   pickSize,
@@ -28,6 +26,9 @@ import {
   sizeMatches,
 } from '../../src/shared/recipes/rules.ts';
 import type { RecipeRow, Size, Sizes } from '../../src/shared/recipes/types.ts';
+
+/** The three Recipes switches, all off. */
+const NO_SWITCHES: FoodSwitches = { lowerSatFat: false, lessSalt: false, moderateProtein: false };
 
 const FIX = join(import.meta.dirname, 'fixtures', 'expected');
 const sizesOf = (name: string): Sizes => JSON.parse(readFileSync(join(FIX, `test-bowl-${name}.json`), 'utf8')).sizes;
@@ -207,11 +208,6 @@ describe('Moderate protein', () => {
     expect(moderateShareDg('snack', 4, 85)).toBe(68);
     expect(moderateShareDg('dinner', 3, 75)).toBe(233);
     expect(moderateShareDg('snack', 3, 75)).toBeNull();
-  });
-
-  it('never lets the protein target go above 1.3 g per kg', () => {
-    expect(moderateCapDg(150, 75)).toBe(975);
-    expect(moderateCapDg(60, 75)).toBe(600);
   });
 
   it('ranks by closeness to the share and never drops a recipe for being over it', () => {

@@ -8,13 +8,10 @@ import {
   type Goals,
   cleanGoals,
   defaultGoals,
-  followLabel,
-  followedGoal,
   follows,
   mergeGoals,
   setDated,
   setFollow,
-  setOngoing,
 } from '../../src/shared/model/goals.ts';
 
 const MON = '2026-11-16';
@@ -31,34 +28,6 @@ describe('following training’s dates', () => {
     const g = dated();
     expect(follows(g, 'classes', D(9))).toBe(true);
     expect(follows(g, 'eating', D(9))).toBe(false);
-    expect(followedGoal(g, 'classes', D(9))).toMatchObject({ start: MON, end: D(83) });
-    expect(followedGoal(g, 'eating', D(9))).toBeNull();
-    expect(followLabel(g, 'classes', D(9))).toBe('Week 2 of 12');
-  });
-  it('eating follows from the day it is switched on; the days before stay ongoing', () => {
-    const g = ok(setFollow(dated(), 'eating', true, D(9)));
-    expect(followLabel(g, 'eating', D(9))).toBe('Week 2 of 12');
-    expect(followLabel(g, 'eating', D(8))).toBeNull();
-  });
-  it('switching off keeps the days it followed', () => {
-    const on = ok(setFollow(dated(), 'eating', true, D(2))),
-      off = ok(setFollow(on, 'eating', false, D(20)));
-    expect(followLabel(off, 'eating', D(10))).toBe('Week 2 of 12');
-    expect(followLabel(off, 'eating', D(20))).toBeNull();
-    const classesOff = ok(setFollow(dated(), 'classes', false, D(20)));
-    expect(followLabel(classesOff, 'classes', D(19))).toBe('Week 3 of 12');
-    expect(followLabel(classesOff, 'classes', D(20))).toBeNull();
-  });
-  it('training ongoing: nothing to follow; a later dated goal is followed from the day it is set', () => {
-    const g = ok(setFollow(defaultGoals(), 'eating', true, MON));
-    expect(followedGoal(g, 'eating', D(5))).toBeNull();
-    const later = ok(setDated(g, 'training', { start: D(14), end: D(41) }, D(10)));
-    expect(followedGoal(later, 'eating', D(9))).toBeNull();
-    expect(followedGoal(later, 'eating', D(10))).toMatchObject({ start: D(14), end: D(41) });
-    // Training made ongoing again later: the days it was dated keep following it.
-    const stopped = ok(setOngoing(later, 'training', D(20)));
-    expect(followedGoal(stopped, 'eating', D(15))).toMatchObject({ start: D(14) });
-    expect(followedGoal(stopped, 'eating', D(20))).toBeNull();
   });
   it('switching twice on one day leaves one run, and switching back to the default leaves none', () => {
     const a = ok(setFollow(ok(setFollow(dated(), 'eating', true, D(9))), 'eating', false, D(9)));

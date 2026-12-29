@@ -6,6 +6,7 @@ import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
+import { setName } from '../../src/app/lib/changes/plan.ts';
 import { cfg, _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
@@ -430,8 +431,8 @@ describe('R2 (review): set once on this phone too', () => {
     A.setSex('female');
     A.setSex('male');
     expect(cfg().settings.sex).toBe('female');
-    A.setName('Robin', 'Kerr');
-    A.setName('Sam', 'Hale');
+    setName('Robin', 'Kerr');
+    setName('Sam', 'Hale');
     expect([cfg().settings.name, cfg().settings.lastName]).toEqual(['Robin', 'Kerr']);
     A.setBorn('1996-03');
     A.setBorn('1990-01');

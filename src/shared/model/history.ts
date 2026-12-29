@@ -44,7 +44,7 @@ import { type Block, type Cfg, type Habit, NUM_SETTINGS, type Settings } from '.
 /** The settings the counts read, and so are dated: the number targets, the weigh-in days, the areas tracked, the
  *  rows shown, and the exam date and easing before it (their fortnight changes a week's targets and sets, I-int r4 #1),
  *  the study plans (Phase L5: their targets and exams; null in a change for "not stored yet", studyplans.ts) and the
- *  diet type (Phase L6: which meal ideas a day offers) and the work hours (Phase L3: where the Planner fits the day
+ *  diet type (Phase L6) and the work hours (Phase L3: where the Planner fits the day
  *  around; null in a change for "not stored yet", work.ts) and the set-up (follow-ups, 14 Dec: the areas still to set
  *  up, whose rows a day neither shows nor counts; null in a change for "not stored yet"). Everything else in settings
  *  (look, names, the plan's start and length) is not. */
@@ -128,10 +128,6 @@ export interface Ledger {
    *  cardio sessions (cardio.ts Frozen), the Mondays of the gym split's easier weeks, and the split chosen (runs, as
    *  `targets` are; null for none). */
   ex?: { cardio: Record<string, Frozen[]>; easier: string[]; split: Record<string, unknown> };
-  /** Phase L5: which exam a frozen day's exam was, as runs: [plan id, exam id, the exam's own name, its plan's name]
-   *  ('' four times for none). Names show as they are now (renames reach days gone by, L5 r2 #1): the app looks the
-   *  ids up in the plans as they are, and uses the names kept here only for a plan or exam removed since. */
-  examRefs?: Record<string, [string, string, string, string]>;
   /** Macros tracked meal by meal (18 Dec), as runs: 1 or 0. */
   macro?: Record<string, number>;
 }
@@ -149,8 +145,6 @@ export interface History {
  *  changes into the ledger (compactHistory); MAX_CHANGES is only a backstop. */
 export const MAX_HISTORY_BYTES = 150_000;
 export const MAX_CHANGES = 2_000;
-/** The plan version a history is cleaned for when none is given: the one validate.ts writes. */
-const PLAN_V = 4;
 
 /** JSON with object keys in a fixed order, so the same value always gives the same text however it was built. */
 export function stable(v: unknown): string {
@@ -341,8 +335,6 @@ export interface Judge {
   exam?(d: string): [string, number];
   /** Phase L4: what a day reads from the exercise plan (exerciseplan.ts exerciseJudge). */
   exercise?(d: string): { cardio: Frozen[]; easier: boolean; split: unknown };
-  /** Which exam the day's exam is (Phase L5): [plan id, exam id, its own name, its plan's name]. */
-  examRef?(d: string): [string, string, string, string];
   /** Macros tracked meal by meal that day (18 Dec): 1 or 0. */
   macro?(d: string): number;
 }
@@ -399,7 +391,6 @@ function freeze(ledger: Ledger, judge: Judge, a: string, b: string, on: boolean)
     lastNames = on ? latest(ledger.names ?? {}, addD(a, -1)) : null,
     lastExam = on ? latest(ledger.exam ?? {}, addD(a, -1)) : null,
     lastSplit: { v: unknown } | null = on && ledger.ex ? { v: latest(ledger.ex.split, addD(a, -1)) } : null,
-    lastRef = on ? latest(ledger.examRefs ?? {}, addD(a, -1)) : null,
     lastMacro = on ? latest(ledger.macro ?? {}, addD(a, -1)) : null;
   for (let d = a; d < b; d = addD(d, 1)) {
     const all = judge.day(d),
@@ -424,10 +415,6 @@ function freeze(ledger: Ledger, judge: Judge, a: string, b: string, on: boolean)
         L.split[d] = clone(x.split ?? null);
         lastSplit = { v: x.split ?? null };
       }
-    }
-    if (judge.examRef) {
-      const r = judge.examRef(d);
-      if (!lastRef || stable(lastRef) !== stable(r)) (ledger.examRefs ??= {})[d] = lastRef = r;
     }
     if (judge.macro) {
       const m = judge.macro(d);
@@ -482,10 +469,6 @@ export function ledgerMacro(cfg: Cfg, d: string): boolean | null {
   const l = ledgerOf(cfg);
   return frozen(l, d) ? latest(l.macro ?? {}, d) === 1 : null;
 }
-export function ledgerExamRef(cfg: Cfg, d: string): [string, string, string, string] | null {
-  const l = ledgerOf(cfg);
-  return frozen(l, d) ? latest(l.examRefs ?? {}, d) : null;
-}
 /** A frozen week's row (LEDGER_WEEK numbers), by any day of the week, or null when the week isn't frozen. */
 export function ledgerWeek(cfg: Cfg, d: string): number[] | null {
   const l = ledgerOf(cfg),
@@ -502,12 +485,11 @@ export function withHistory(prev: Cfg, next: Cfg, today: string): Cfg {
 }
 
 /** A stored history from anywhere (a saved plan, a backup), for validate.ts: junk and anything malformed go; dates
- *  must be real and in order, each once; blocks, habits and settings are cleaned by the plan's own rules, for the
- *  plan's version `v` (r5b #1: without it, the version 4 "Wake up" change would run again on every load and turn a
- *  person's own "Wake up" tick into a marker in the past). Nothing is cut by count (r5b #6): a saved plan is at most
+ *  must be real and in order, each once; blocks, habits and settings are cleaned by the plan's own rules. Nothing is
+ *  cut by count (r5b #6): a saved plan is at most
  *  256 KB anyway, and compaction keeps the history inside its budget. Returns undefined for none, or the value
  *  untouched when it is a newer version (never downgraded). */
-export function cleanHistory(raw: unknown, v = PLAN_V): History | undefined | { v: number } {
+export function cleanHistory(raw: unknown): History | undefined | { v: number } {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const o = raw as { v?: unknown; changes?: unknown };
   // A newer version is kept as it is (never downgraded), up to the history's budget: anything bigger can't be a history
@@ -530,7 +512,7 @@ export function cleanHistory(raw: unknown, v = PLAN_V): History | undefined | { 
     if (raw2.schedule && typeof raw2.schedule === 'object' && !Array.isArray(raw2.schedule)) {
       const sc = raw2.schedule as Record<string, unknown>;
       for (const k of Object.keys(sc).filter((x) => /^[0-6]$/.test(x)))
-        (before.schedule ??= {})[Number(k)] = cleanBlocks(sc[k], v);
+        (before.schedule ??= {})[Number(k)] = cleanBlocks(sc[k]);
     }
     if (Array.isArray(raw2.habits)) before.habits = cleanHabits(raw2.habits);
     if (raw2.settings && typeof raw2.settings === 'object' && !Array.isArray(raw2.settings)) {
@@ -606,7 +588,6 @@ function cleanLedger(raw: unknown): Ledger | undefined {
       names?: unknown;
       exam?: unknown;
       ex?: unknown;
-      examRefs?: unknown;
       macro?: unknown;
     },
     from = cleanDate(o.from),
@@ -654,20 +635,6 @@ function cleanLedger(raw: unknown): Ledger | undefined {
         (r[1] === 0 || r[1] === 1)
       )
         exam[d] = [r[0] as string, r[1] as number];
-  // The exams' runs (Phase L5): two ids ('' or an id) and two names (text, at most 60 characters).
-  const examRefs: Record<string, [string, string, string, string]> = {};
-  if (o.examRefs && typeof o.examRefs === 'object' && !Array.isArray(o.examRefs))
-    for (const [d, r] of Object.entries(o.examRefs as Record<string, unknown>).slice(0, 8000))
-      if (
-        cleanDate(d) &&
-        d >= from &&
-        d < until &&
-        Array.isArray(r) &&
-        r.length === 4 &&
-        r.every((x) => typeof x === 'string') &&
-        [r[0], r[1]].every((x) => x === '' || cleanId(x) === x)
-      )
-        examRefs[d] = [r[0] as string, r[1] as string, cleanText(r[2], 60), cleanText(r[3], 60)];
   // Meal by meal's runs (18 Dec): 1 or 0.
   const macro: Record<string, number> = {};
   if (o.macro && typeof o.macro === 'object' && !Array.isArray(o.macro))
@@ -682,7 +649,6 @@ function cleanLedger(raw: unknown): Ledger | undefined {
     ...(Object.keys(names).length ? { names } : {}),
     ...(Object.keys(exam).length ? { exam } : {}),
     ...(cleanLedgerEx(o.ex, from, until) ?? {}),
-    ...(Object.keys(examRefs).length ? { examRefs } : {}),
     ...(Object.keys(macro).length ? { macro } : {}),
   };
 }

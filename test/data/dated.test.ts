@@ -1,16 +1,9 @@
-// Dated plan history (owner's decision 8 Dec): the stored shape, the readers, and what they prove. Old data (no history)
-// must load and count exactly as before, so every drop-in reader in dated.ts is checked against the app's own on the
-// fixtures, day by day. Then a change made today must leave past days and weeks exactly as they were, and change
-// today and later. Made-up data only.
+// Dated plan history (owner's decision 8 Dec): the stored shape, the readers, and what they prove. A change made today
+// must leave past days and weeks exactly as they were, and change today and later. Made-up data only.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { allDocs, cfg, readDay } from '../../src/app/lib/docs.ts';
-// The app's readers as they were before Phase I (the app now uses the dated ones), to check old data against.
-import * as app from '../legacy.ts';
-import * as appToday from '../legacy.ts';
-import * as appWeek from '../legacy.ts';
-import * as appEat from '../legacy.ts';
-import { monthStudy } from '../../src/app/lib/study.ts';
+import { blockMinutes } from '../../src/app/lib/plan.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
@@ -69,7 +62,7 @@ function lived(): Record<string, Day> {
   };
 }
 
-describe('old data: no history counts exactly as before', () => {
+describe('a plan with no history yet', () => {
   it('has no history, and the plan in effect is the plan as it is, on every day', () => {
     useDocs(lived());
     expect(historyOf(cfg())).toBeNull();
@@ -79,51 +72,12 @@ describe('old data: no history counts exactly as before', () => {
       expect(dated.planOn(d)).toBe(cfg());
     }
   });
-  it('every date-aware reader gives what the app’s own gives, day by day', () => {
-    useDocs(lived());
-    for (const d of DAYS) {
-      expect(dated.blocksFor(d)).toEqual(app.blocksFor(d));
-      // The one intended difference (the integration gate): a workout moved to a day is that day's workout, settled by
-      // the day's gym log. The old readers counted it as a plain tick in the schedule only.
-      const want = app.dayCounts(d);
-      for (const x of readDay(d).extra ?? []) if (x.kind === 'gym') want.train.total++;
-      expect(dated.dayCounts(d)).toEqual(want);
-      expect(dated.onPlan(d)).toEqual(app.onPlan(d));
-      expect(dated.weekOnPlan(d, TODAY)).toEqual(app.weekOnPlan(d, TODAY));
-      expect(dated.weekStats(d)).toEqual(app.weekStats(d));
-      expect(dated.freedStudy(d)).toEqual(app.freedStudy(d));
-      // Phase L3, on purpose: meals have no clock time now, they sit by part of the day (mealtimes.ts placeMeals), so
-      // only where they sit differs; every other row, and which meals show and whether done, are as before.
-      const noMeals = (xs: ReturnType<typeof dated.timeline>) => xs.filter((x) => x.k !== 'meal');
-      const meals = (xs: ReturnType<typeof dated.timeline>) =>
-        xs.flatMap((x) => (x.k === 'meal' ? [`${x.slot}:${x.done}`] : [])).sort();
-      expect(noMeals(dated.timeline(d))).toEqual(noMeals(appToday.timeline(d)));
-      expect(meals(dated.timeline(d))).toEqual(meals(appToday.timeline(d)));
-      // Days on plan left the week's targets on 14 Dec (the weekly score replaced it), and protein counts only with
-      // Track macros (18 Dec: "Tick it's done" weighs nothing); the rest is as before.
-      const macros = dated.trackingOn(d).food === 'mfp';
-      expect(dated.weekTargets(d, TODAY)).toEqual(
-        appWeek.weekTargets(d, TODAY).filter((x: { k: string }) => x.k !== 'plan' && (macros || x.k !== 'protein')),
-      );
-      expect(dated.proteinWeek(d, TODAY)).toEqual(appEat.proteinWeek(d, TODAY));
-      expect(dated.macroRows(d)).toEqual(appEat.macroRows(d));
-      expect(dated.weekDays(d).parts).toEqual(appWeek.weekDays(d).parts);
-      for (const t of ['07:10', '18:30', '21:15']) expect(dated.nowItem(d, t)).toEqual(app.nowItem(d, t));
-    }
-    expect(dated.sessionMinutes(MON)).toBe(app.sessionMinutes());
-    // Study due over a month: the same total as the app's month target.
-    const due = Array.from({ length: 30 }, (_, i) => addD('2026-11-01', i))
-      .filter((d) => d >= MON && !readDay(d).off)
-      .reduce((a, d) => a + dated.studyDueOn(d), 0);
-    expect(Math.round(due)).toBe(monthStudy('2026-11-30').target);
-  });
-  it('a block past midnight is "now" until the day ends (the app’s nowItem misses it: integration to-do)', () => {
+  it('a block past midnight is "now" until the day ends', () => {
     useDocs({}, (c) => {
       c.schedule[2] = [{ id: 'n', s: '23:30', e: '00:30', label: 'Night study', kind: 'study', m: 60 }];
     });
     const tue = addD(MON, 1);
     expect(dated.nowItem(tue, '23:45')).toMatchObject({ id: 'n', current: true });
-    expect(app.nowItem(tue, '23:45')).toBeNull();
   });
 });
 
@@ -297,8 +251,6 @@ describe('past weeks no longer change; today and later do', () => {
     const r = setWeekday(cfg(), 1, [], { today: TODAY, dayOf });
     if (!r.ok) throw new Error(r.problem);
     commit(r);
-    // The app's own reader (the plan as it is now) changes last Monday; the dated one doesn't.
-    expect(app.dayCounts(LAST_WEEK).sched.total).toBe(0);
     expect(snapshot([...past, ...thisWeekPast])).toBe(was);
     expect(dated.dayCounts(addD(THIS_WEEK, 7))).not.toEqual(wasNextMon);
     expect(dated.dayCounts(addD(THIS_WEEK, 7)).sched.total).toBe(0);
@@ -314,7 +266,6 @@ describe('past weeks no longer change; today and later do', () => {
     const r = setWeeklyTarget(cfg(), 'lifts', 4, { today: TODAY });
     if (!r.ok) throw new Error(r.problem);
     commit(r);
-    expect(app.weekStats(LAST_WEEK).liftTarget).toBe(4); // the app's reader rewrites the past
     expect(snapshot(past)).toBe(was);
     // This week takes the lower of its first and last day's targets (r4a #9): 3 until next week.
     expect([dated.weekStats(THIS_WEEK).liftTarget, dated.weekStats(addD(THIS_WEEK, 7)).liftTarget]).toEqual([3, 4]);
@@ -328,7 +279,6 @@ describe('past weeks no longer change; today and later do', () => {
     })();
     commit({ cfg: r, days: {} });
     expect(dated.proteinWeek(LAST_WEEK, TODAY).days[0]?.ok).toBe(true);
-    expect(appEat.proteinWeek(LAST_WEEK, TODAY).days[0]?.ok).toBe(false);
     expect(dated.macroRows(LAST_WEEK)[0]?.t).toBe(100);
     // This week: the week's target is the lower of its first and last day's (100), and Monday (gone) is judged by
     // its own day's target.
@@ -482,13 +432,8 @@ describe('round 5 fixes', () => {
     const before = JSON.stringify(dated.dayCounts(MON));
     expect(dated.dayCounts(MON).sched.done).toBe(1);
     const saved = JSON.parse(JSON.stringify(cfg())) as DatedCfg;
-    commit({ cfg: { ...cleanCfg(saved), history: cleanHistory(saved.history, saved.v) } as Cfg, days: {} });
+    commit({ cfg: { ...cleanCfg(saved), history: cleanHistory(saved.history) } as Cfg, days: {} });
     expect(JSON.stringify(dated.dayCounts(MON))).toBe(before);
-    // An old plan's history (before version 4) still has the change made once.
-    const h = cleanHistory(saved.history, 3) as {
-      changes: { before: { schedule?: Record<number, { kind: string }[]> } }[];
-    };
-    expect(h.changes[0]?.before.schedule?.[1]?.[0]?.kind).toBe('note');
   });
   it('loading never cuts a long history by count (r5b #6)', () => {
     let c = defaultCfg();
@@ -657,7 +602,7 @@ describe('round 7', () => {
     });
     const plan = cfg(),
       study = (w: number) =>
-        (plan.schedule[w] ?? []).filter((b) => b.kind === 'study').reduce((m, b) => m + app.blockMinutes(b), 0),
+        (plan.schedule[w] ?? []).filter((b) => b.kind === 'study').reduce((m, b) => m + blockMinutes(b), 0),
       total = [0, 1, 2, 3, 4, 5, 6].reduce((a, w) => a + study(w), 0);
     for (let i = 0; i < 7; i++) {
       const d = addD(MON, i);

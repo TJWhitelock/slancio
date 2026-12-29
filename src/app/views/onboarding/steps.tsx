@@ -14,9 +14,6 @@ import { kcalRuleNow } from '../../lib/noloss.ts';
 export type SetAnswer = <K extends keyof SetupAnswers>(k: K, v: SetupAnswers[K]) => void;
 export type SetAll = (f: (o: SetupAnswers) => SetupAnswers) => void;
 
-/** A heading inside a part. */
-export const Sub = ({ children }: { children: ReactNode }): ReactNode => <h3>{children}</h3>;
-
 /** A part of a set-up: its own heading and no buttons. */
 export function Part({ title, info, children }: { title: string; info?: ReactNode; children: ReactNode }): ReactNode {
   return (

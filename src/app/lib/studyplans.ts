@@ -7,7 +7,6 @@ import {
   dailyMins,
   examLabel,
   FIRST_PLAN_ID,
-  nextExamOf,
   type StudyExam,
   type StudyPlan,
   studyPlansOf,
@@ -257,13 +256,4 @@ export function examsAhead(d: string): ExamLine[] {
   const out: ExamLine[] = [];
   for (const p of plansOn(d)) for (const e of p.exams) if (e.date >= d) out.push(line(p, e, d));
   return out.sort((a, b) => a.days - b.days);
-}
-/** Each plan's next exam on `d` (on it or later), by plan; a plan with none is left out. */
-export function nextExamByPlan(d: string): Record<string, ExamLine> {
-  const out: Record<string, ExamLine> = {};
-  for (const p of plansOn(d)) {
-    const e = nextExamOf(p, d);
-    if (e) out[p.id] = line(p, e, d);
-  }
-  return out;
 }

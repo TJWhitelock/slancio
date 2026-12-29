@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { LOOKS, appearanceOf, effectiveLook, lookFor } from '../../src/shared/model/defaults.ts';
 import { cleanCfg, cleanDocs } from '../../src/shared/model/validate.ts';
 import type { Look } from '../../src/shared/model/types.ts';
-import PRE_F from '../looks-pre-f.json';
 
 const ALL: Look[] = ['berry', 'night', 'sage', 'ocean'];
 
@@ -289,24 +288,13 @@ describe('Appearance: Theme (Auto, Light, Dark) and Accent (Berry, Sage)', () =>
     expect([shown('light', 'berry', true), shown('dark', 'berry', false)]).toEqual(['berry', 'night']);
     expect([shown('light', 'sage', true), shown('dark', 'sage', false)]).toEqual(['sage', 'ocean']);
   });
-  it('keeps the colours from before Phase F: Berry and Night exactly, Sage but for its teal done colour', () => {
-    // Frozen copy of the palettes at 5139385 (Phase E). Phase F's two deliberate changes, both approved: Ocean became
-    // Sage dark (the review's spec), and Sage's done colour moved to teal (F review r1a #5).
-    // Colours (15 Dec, approved): area colours are fixed in every palette, so Sage's plan, train and eat are Berry's.
-    const GOOD = ['good', 'good-soft', 'on-good', 'plan', 'train', 'eat'];
-    const pre = PRE_F as unknown as typeof LOOKS;
-    expect(LOOKS.berry.tokens).toEqual(pre.berry.tokens);
-    expect(LOOKS.night.tokens).toEqual(pre.night.tokens);
-    const butGood = (t: Record<string, string>): Record<string, string> =>
-      Object.fromEntries(Object.entries(t).filter(([k]) => !GOOD.includes(k)));
-    expect(butGood(LOOKS.sage.tokens)).toEqual(butGood(pre.sage.tokens));
+  it('Sage’s area colours are Berry’s, and Ocean is Sage dark: the Night neutrals with Sage dark’s accent', () => {
+    // Colours (15 Dec, approved): area colours are fixed in every palette. Ocean became Sage dark in Phase F.
     for (const k of ['plan', 'train', 'eat', 'move', 'study'])
-      expect(LOOKS.sage.tokens[k], k).toBe(pre.berry.tokens[k]);
-    expect(LOOKS.ocean.tokens).not.toEqual(pre.ocean.tokens);
-    // Ocean is Sage dark: the night neutrals, the Sage dark accent, and the same teal done colour as Sage dark.
+      expect(LOOKS.sage.tokens[k], k).toBe(LOOKS.berry.tokens[k]);
     expect(LOOKS.ocean.tokens).toMatchObject({ accent: '#6fcf9c', 'accent-ink': '#0b2a1a', 'accent-soft': '#1c3327' });
     for (const k of ['bg', 'surface', 'fill', 'ink', 'ink2', 'line'])
-      expect(LOOKS.ocean.tokens[k], k).toBe(pre.night.tokens[k]);
+      expect(LOOKS.ocean.tokens[k], k).toBe(LOOKS.night.tokens[k]);
   });
   it('tells done apart from the accent in every palette: at least 35° apart in hue (F review r2 #3)', () => {
     const hue = (hex: string): number => {

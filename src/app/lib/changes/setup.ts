@@ -14,7 +14,6 @@ import { cfg, save } from '../docs.ts';
 import { dietNow, setDiet, setSuggestions, suggestionsOn } from '../diet.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { inSessionOrder } from '../../../shared/model/gymdays.ts';
-import { freshIdeas } from '../ideas.ts';
 import {
   defaultAnswers,
   hasWorkBlocks,
@@ -368,17 +367,12 @@ export function setUpDiet(a: SetupAnswers, t = todayNow()): Outcome {
     if (c === 'check' && a.kcalOk !== a.kcal) return refuse(kcalCheckText(a.kcal, sex, r));
   }
   const was = answersNow(t);
-  let ideas = false;
   if (a.diet && a.diet !== was.diet) {
     const r = setDiet(cfg(), a.diet, t);
     if (!r.ok) return refuse(r.problem);
     commit(r);
-    ideas = true;
   }
-  if (suggestionsOn(cfg(), t) !== (a.mealIdeas !== false)) {
-    commit(setSuggestions(cfg(), a.mealIdeas !== false, t));
-    ideas = true;
-  }
+  if (suggestionsOn(cfg(), t) !== (a.mealIdeas !== false)) commit(setSuggestions(cfg(), a.mealIdeas !== false, t));
   // How food is tracked (batch E: one of four answers), with the day's totals or meal by meal for macros.
   if (a.track.food !== 'off') {
     const by = a.macroBy ?? (cfg().settings.macroBy === 'meal' ? 'meal' : 'day');
@@ -391,8 +385,6 @@ export function setUpDiet(a: SetupAnswers, t = todayNow()): Outcome {
   // The calculator's answers (17 Dec): kept, or cleared, when the targets came from it.
   if (a.calcKept !== undefined) plan.setCalc(a.calcKept);
   if (cfg().settings.track.weight) plan.setWeighDays(a.weighDays);
-  // The ideas follow a new diet or suggestions switched on; left as they were, today's ideas stay as they are.
-  if (ideas) freshIdeas();
   plan.setUpDone('diet');
   return done;
 }

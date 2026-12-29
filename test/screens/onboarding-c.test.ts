@@ -9,7 +9,6 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { finishFirstRun, firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import { _setDocsForTest, cfg } from '../../src/app/lib/docs.ts';
 import { fullName } from '../../src/app/lib/areas.ts';
-import { aboutProgress } from '../../src/app/lib/pages.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { socialName } from '../../src/shared/social.ts';
 import * as F from '../../src/app/lib/flow.ts';
@@ -85,13 +84,6 @@ describe('9: About you in two pages', () => {
       true,
     );
     expect(e.saveProfile).not.toHaveBeenCalled();
-  });
-  it('progress: About you, page 1 or 2 of 2', () => {
-    expect(aboutProgress(NONE).text).toBe('About you, page 1 of 2. Part 1 of 7.');
-    expect(aboutProgress({ ...NONE, study: true }, 2)).toMatchObject({
-      text: 'About you, page 2 of 2. Part 1 of 4.',
-      fill: [1, 0, 0, 0],
-    });
   });
   it('page 1: names, sex and born with why, one quiet row for the username and photo, Next; Back in the header', async () => {
     const social = await import('../../src/app/lib/social.ts');
@@ -281,16 +273,6 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
     expect(F.saveArea('study', { subjects: [{ ...w, target: 'weekly', mins: 300, days: [] }], gone: [] })).toBeNull();
     expect(study()).toEqual([]);
   });
-  it('the week chart and its words come from the timeline; the walk and the gym are drawn, untimed study is in the words', async () => {
-    const mon = await plan();
-    const wk = LL.weekLook(mon);
-    expect(wk.text[1]).toBe('Monday: Walk, Full body A, study');
-    expect(wk.text[6]).toBe('Saturday: Walk');
-    expect(wk.cardio && wk.walk).toBe(true);
-    const drawn = (wk.schedule[1] ?? []).map((b) => `${b.kind}${b.e ? '' : ' mark'}`);
-    expect(drawn.filter((x) => x === 'gym')).toHaveLength(2);
-    expect(drawn).not.toContain('study');
-  });
   it('Your Monday: training, cardio, walks and study in time order, five at most, no meals, waking or work', async () => {
     const mon = await plan();
     expect(LL.dayRows(mon)).toEqual([
@@ -339,10 +321,6 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
 
 describe('fixes from the screenshots (20 Dec)', () => {
   const css = (): string => src('app/styles.css');
-  it('Your week’s rows: no bullets, the day beside its sessions, a hairline between days', () => {
-    expect(css()).toContain('.wkrows{list-style:none;margin:0}');
-    expect(css()).toContain('.wkrows li + li > .row::before{content:""}');
-  });
   it('a picker row’s answer never breaks a letter a line ("Not set" at 320px)', () => {
     expect(css()).toContain('.fgroup div.f > .pickbtn{min-width:min-content}');
   });
@@ -353,9 +331,9 @@ describe('fixes from the screenshots (20 Dec)', () => {
   it('set-up keeps no room under the page for a tab bar it hasn’t got', () => {
     expect(css()).toContain('#app.onboard:has(> .flowstep){padding-bottom:calc(32px + env(safe-area-inset-bottom))}');
   });
-  it('the username and photo moved to Friends’ profile sheet (23 Dec); its row’s style stays for older screens', () => {
+  it('the username and photo moved to Friends’ profile sheet (23 Dec); its old row’s style went too', () => {
     expect(src('app/components/sheets/social.tsx')).toContain('<SheetPage title="Your profile"');
-    expect(css()).toContain('.friendsrow .what{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}');
+    expect(css()).not.toContain('.friendsrow');
   });
 });
 

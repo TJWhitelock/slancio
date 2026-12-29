@@ -449,8 +449,6 @@ describe('exams across plans', () => {
       'Part A in 39 days · 25 Dec',
       'Part B in 80 days · 4 Feb',
     ]);
-    expect(Object.keys(P.nextExamByPlan(D(40)))).toEqual(['pe']);
-    expect(P.nextExamByPlan(D(40)).pe?.label).toBe('Part B');
     expect(P.examsAhead(D(80))[0]?.text).toBe('today');
     expect(P.examsAhead(D(79))[0]?.text).toBe('tomorrow · 4 Feb');
   });

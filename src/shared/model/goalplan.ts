@@ -750,13 +750,6 @@ export function lighterRuns(runs: readonly GoalRun[], step: number): (GoalRun & 
   if (step >= 5) for (const r of out) if (r.kind === 'long' && r.mins) r.mins = round5((r.mins * 2) / 3);
   return out;
 }
-/** Heavy legs the day before the long run, the hard session or the race (#25): the days of those runs. */
-export function legsBefore(g: Goal, date: string, legs: readonly number[]): number[] {
-  const set = new Set(legs);
-  return goalRuns(g, date)
-    .filter((r) => r.kind !== 'easy' && set.has((r.day + 6) % 7))
-    .map((r) => r.day);
-}
 
 /** Race plans 6a, D1: the plan's easier weeks by number ("weeks 4, 8, 12 and 16"), as the preview names them. */
 export const easierWeekNos = (g: Goal): number[] =>

@@ -41,10 +41,8 @@ import { dated } from './dated.ts';
 import { type FoodPick, trackOf } from '../foodlog.ts';
 import { historyOf } from '../../../shared/model/history.ts';
 import { MAX_HABITS } from '../../../shared/limits.ts';
-import { cleanPrefs, type MealPrefs, type Rotation, rotations } from '../../../shared/model/rotations.ts';
-import { LOOKS, meta, SLOTS } from '../../../shared/model/defaults.ts';
+import { LOOKS, meta } from '../../../shared/model/defaults.ts';
 import { cleanTint, type Tint } from '../../../shared/model/tint.ts';
-import { IDEAS_READ_ONLY, loadIdeaPrefs, pinFavourite, saveIdeaPrefs } from '../mealweek.ts';
 
 /* The weekly schedule is changed through weekplan.ts (Phase I: setWeekday, copyWeekday, addWorkoutDay), from actions.ts,
    so every change keeps the next seven days right and has Undo. */
@@ -109,37 +107,10 @@ export function setCalc(c: CalcAnswers | null): void {
   else delete s.calc;
   save('cfg');
 }
-/** The exam date can be cleared; the plan start date cannot. The exam date is dated, as in saveExam (K-int r2 #6):
- *  from today, so days gone by keep the exam they had. */
-export function setDateSetting(k: 'start' | 'exam', raw: string): void {
-  const s = cfg().settings,
-    v = cleanDate(raw);
-  if (k === 'exam' && viaPlans({ exam: v ?? '' }) !== null) return;
-  if (k === 'exam')
-    dated(() => {
-      s.exam = v ?? '';
-    });
-  else if (v) s.start = v;
-  save('cfg');
-}
 export function setTextSetting(k: 'goal' | 'className' | 'examName', raw: string): void {
   const v = cleanText(raw, k === 'goal' ? 200 : k === 'examName' ? 60 : 30);
   if (k === 'examName' && viaPlans({ examName: v }) !== null) return;
   cfg().settings[k] = v;
-  save('cfg');
-}
-/** The exam sheet's Save: the name and the date (which can be cleared) in one save, and none when nothing changed. */
-export function saveExam(name: string | null, rawDate: string): void {
-  const s = cfg().settings,
-    n = name === null ? s.examName : cleanText(name, 60),
-    d = cleanDate(rawDate) ?? '';
-  if (n === s.examName && d === s.exam) return;
-  if (viaPlans(name === null ? { exam: d } : { examName: n, exam: d }) !== null) return;
-  // The date is dated (I-int r4 #1): from today, so days gone by keep the exam they had. The name is not.
-  dated(() => {
-    s.examName = n;
-    s.exam = d;
-  });
   save('cfg');
 }
 /** The plan sheet's Save: the start date and the length in one save, and none when nothing changed. */
@@ -150,12 +121,6 @@ export function savePlan(rawStart: string, weeks: number): void {
   if (st === s.start && w === s.weeks) return;
   s.start = st;
   s.weeks = w;
-  save('cfg');
-}
-/** How long the plan runs: whole weeks from 4 to 52. */
-export function setPlanWeeks(n: number): void {
-  if (!Number.isFinite(n)) return;
-  cfg().settings.weeks = Math.min(52, Math.max(4, Math.round(n)));
   save('cfg');
 }
 /** Settings → Appearance: the palette and whether it follows the phone, saved together (see lookFor). */
@@ -673,46 +638,6 @@ export function setStretchTick(v: 'always' | 'never' | null): void {
   if (v == null) delete s.stretchTick;
   else s.stretchTick = v;
   save('cfg');
-}
-
-/* ----- weeks of meals ----- */
-/** Saves the answers used to suggest weeks of meals. */
-export function saveMealPrefs(p: MealPrefs): void {
-  // Phase I's preferences for ideas (pins and the rest) are kept beside these answers.
-  const ideas = cfg().settings.mealPrefs.ideas,
-    next = { ...cleanPrefs(p), ...(ideas ? { ideas } : {}) };
-  // Phase L6: the diet answer is the plan's diet type, which applies from today (dated).
-  if (next.diet !== cfg().settings.diet)
-    dated(() => {
-      cfg().settings.diet = next.diet;
-    });
-  cfg().settings.mealPrefs = next;
-  save('cfg');
-}
-/** Uses one of the suggested weeks: its meals become the options, and each weekday's meal is pinned as that day's
- *  favourite (Phase I: pins replace the planned meal for each day). Worked out again from the saved answers, so it is
- *  always the week that was on screen. Meals of the day that nothing fits are left as they were, and so is a weekday
- *  pinned to eating out. */
-export function applyWeek(id: Rotation['id']): Outcome {
-  const c = cfg(),
-    r = rotations(c.settings.mealPrefs, c.settings.protein).list.find((x) => x.id === id);
-  if (!r) return refuse('That week is no longer available. Check your answers and pick again.');
-  const loaded = loadIdeaPrefs(c);
-  // Preferences saved by a newer version of the app are never written over (I-int r1b #7).
-  if (loaded.readOnly) return refuse(IDEAS_READ_ONLY);
-  let prefs = loaded.prefs;
-  for (const sl of SLOTS) {
-    if (!r.meals[sl].length) continue;
-    c.meals[sl] = r.meals[sl].map((x) => ({ id: x.id, n: x.n, kcal: x.kcal, p: x.p }));
-    for (const wd of [0, 1, 2, 3, 4, 5, 6]) {
-      const v = r.picks[wd]?.[sl],
-        out = prefs.pins.some((p) => p.slot === sl && p.id === 'out' && p.days.includes(wd));
-      if (v && !out) prefs = pinFavourite(prefs, { slot: sl, id: v, days: [wd] }, c);
-    }
-  }
-  c.settings.mealPrefs = saveIdeaPrefs(c, prefs).cfg.settings.mealPrefs;
-  save('cfg');
-  return done;
 }
 
 /* ----- week presets ----- */

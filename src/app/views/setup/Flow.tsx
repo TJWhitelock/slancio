@@ -23,8 +23,8 @@ import { PageFrame } from './Page.tsx';
 import { HabitsStep } from './HabitsSetup.tsx';
 import { ctxNow, type Gap, pageGaps, pagesOf, qOf } from '../../lib/pages.ts';
 import { lookMonday, weekRows } from '../../lib/lastlook.ts';
-import { loadIdeaPrefs } from '../../lib/mealweek.ts';
-import { ALLERGEN_NAME } from '../../../shared/model/meals.ts';
+import { answersNow } from '../../lib/diet.ts';
+import { ALLERGEN_NAME } from '../../../shared/model/prefs.ts';
 
 /** The slim first run's Nutrition pages (QuickSteps.tsx). */
 const QUICK = new Set(['food-what', 'food-targets']);
@@ -136,7 +136,7 @@ export function dietSummary(): string {
       : kcal || s.protein
         ? `${kcal ? `${kcal.toLocaleString('en-GB')} kcal · ` : ''}${s.protein} g protein`
         : 'No targets';
-  const al = loadIdeaPrefs(cfg()).prefs.allergens,
+  const al = answersNow(cfg()).allergens,
     allergies = al.length ? al.map((a) => ALLERGEN_NAME[a]).join(', ') : 'No allergies';
   return [dietLabel(s.diet ?? 'any'), allergies, pick ? pickWord(pick) : '', targets].filter(Boolean).join(' · ');
 }

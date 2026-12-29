@@ -33,7 +33,6 @@ import {
   stageFor,
   stageMins,
   toStage,
-  whereAt,
 } from '../../src/shared/model/runwalk.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 import { MON } from '../fixtures.ts';
@@ -80,14 +79,6 @@ describe('the ladder', () => {
   });
   it('the starting question: walking first, 1, 5, 7, 10, or no ladder at 30 minutes', () => {
     expect(['walk', '1', '5', '10', '20', '30'].map((a) => stageFor(a as never))).toEqual([0, 1, 5, 7, 10, null]);
-  });
-  it('the timer works from the clock: the part now, the time left, halfway, done', () => {
-    expect(whereAt(1, 0)).toMatchObject({ part: { k: 'walk', m: 5 }, at: 0, left: 300, half: false });
-    expect(whereAt(1, 301)).toMatchObject({ part: { k: 'run', m: 1 }, at: 1, left: 59 });
-    const total = stageMins(1) * 60;
-    expect(whereAt(1, total / 2).half).toBe(true);
-    expect(whereAt(1, total)).toMatchObject({ done: true, part: null });
-    expect(whereAt(1, -5).at).toBe(0);
   });
 });
 

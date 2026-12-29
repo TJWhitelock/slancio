@@ -1,7 +1,7 @@
 // Phase I, "Plan your week": the weekday templates (cfg.schedule), adding a workout day, and moving a workout just
 // this week or every week. Pure: every function takes the plan and a way to read days and returns new copies with an
-// Undo patch (see planchange.ts). A move just this week has the same stored shape as the app's moveStudy (Day.skip on
-// the old day, an Extra with `from` and `src` on the new one).
+// Undo patch (see planchange.ts). A move just this week has the same stored shape as a study block's (moves.ts
+// moveStudyWeek: Day.skip on the old day, an Extra with `from` and `src` on the new one).
 //
 // Every change to the plan is dated (history.ts): it applies from `today`, and past days keep the plan they had. A
 // week is put together from three sources (the template in effect each day, skips, and copies), so every change that
@@ -685,9 +685,9 @@ function homeOf(cfg: Cfg, item: Item, from: string): { home: string; src: string
 }
 
 /**
- * Moves a workout. "Just this week" ('week') uses the same stored shape as the app's moveStudy: the old day gets
- * `skip[id] = { to }`, the new day an Extra with `from` and `src` (keeping the block's times, where moveStudy leaves a
- * study copy untimed), so Today's "Moved to …" row and its Undo (unskip) work unchanged. A weekly block already moved
+ * Moves a workout. "Just this week" ('week') uses the same stored shape as moves.ts moveStudyWeek: the old day gets
+ * `skip[id] = { to }`, the new day an Extra with `from` and `src` (keeping the block's times, where a study copy is
+ * left untimed), so Today's "Moved to …" row and its Undo (unskip) work unchanged. A weekly block already moved
  * is moved from where it is now. It moves from any of the last seven days or the next six, to any day from today to
  * six days on. Moving the copy back to its own day puts it back; a gym extra added for one day just moves. "Every week"
  * ('every') moves the gym block to the new day's weekday in the weekly plan from today, then keeps the next seven days

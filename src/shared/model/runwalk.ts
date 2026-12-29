@@ -168,9 +168,6 @@ export interface Now {
   half: boolean;
   done: boolean;
 }
-export function whereAt(stage: number, elapsedSec: number): Now {
-  return whereIn(parts(stage), elapsedSec);
-}
 /** Race plans 6b, F2: a long run with walk breaks as timed parts: run and walk in turn from the start, the last part
  *  cut to fit the run's minutes. */
 export function walkParts(mins: number, [run, walk]: readonly [number, number]): Part[] {

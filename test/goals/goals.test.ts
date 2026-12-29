@@ -27,7 +27,6 @@ import {
   areaLabel,
   goalOn,
   trainingPhase,
-  undoGoals,
   weeksOf,
   type Dated,
   type Goals,
@@ -440,12 +439,11 @@ describe('switching between ongoing and dated loses nothing', () => {
   it('every change gives an undo that puts back exactly what was there', () => {
     const a = setOngoing(g, 'training', addD(MON, 20));
     if (!a.ok) throw new Error(a.problem);
-    expect(undoGoals(a.undo)).toEqual(g);
+    expect(a.undo).toEqual(g);
     // With no stored goals, undo removes them again: a new plan's goals come back.
     const b = setOngoing(defaultGoals(), 'training', MON, false);
     if (!b.ok) throw new Error(b.problem);
     expect(b.undo).toBeNull();
-    expect(undoGoals(b.undo)).toEqual(defaultGoals());
   });
   it('setting the same thing again is still a change with an undo (nothing is lost)', () => {
     const a = setOngoing(defaultGoals(), 'study', MON);

@@ -5,7 +5,6 @@ import type { ReactNode } from 'react';
 import { fmtD, today, wkStart } from '../../shared/model/dates.ts';
 import { planEndFrom, weeksUntil } from '../lib/setup.ts';
 import { ChoiceRows, RowBtn } from './ui.tsx';
-import { ChoiceField } from './pickers.tsx';
 import { words } from '../lib/words.ts';
 
 export const LENGTHS = [8, 12, 16, 26, 52] as const;
@@ -49,22 +48,6 @@ const endLine = (start: string, weeks: number, keep = ''): string =>
     : weeks
       ? `Ends ${fmtD(planEndFrom(start, weeks))}.`
       : 'No end date: no week count and no phases.';
-
-/** On set-up's page: a field showing the length, opening the choices in a sheet. */
-export function PlanLengthField(p: Props): ReactNode {
-  const { items } = lengths(p);
-  return (
-    <>
-      <ChoiceField
-        label={p.label ?? 'Plan length'}
-        value={String(p.weeks)}
-        items={items.map((x) => ({ v: String(x.v), l: x.l }))}
-        onChange={(v) => p.onPick(Number(v))}
-      />
-      <small className="num">{endLine(p.start, p.weeks, p.keep)}</small>
-    </>
-  );
-}
 
 export function PlanLength(p: Props): ReactNode {
   const { weeks, start } = p,

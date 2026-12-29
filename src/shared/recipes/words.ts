@@ -194,13 +194,6 @@ export function reasonLine(reason: SizeReason, meal: Meal, aim: MealAim, size: S
   return `Smallest size: ${sizeFigure(size, aim.by)}.`;
 }
 
-/** The list row's figures for your portion: "610 kcal · 38 g protein · 25 min" (calories off: no kcal). */
-export function rowFigures(size: Size, minutes: number, caloriesOn: boolean, overnight = false): string {
-  const parts = [`${grams(size.protein ?? 0)} g protein`, `${minutes} min${overnight ? ` ${LINE_OVERNIGHT}` : ''}`];
-  if (caloriesOn) parts.unshift(`${size.kcal ?? 0} kcal`);
-  return parts.join(' · ');
-}
-
 /** The recipe page (P5, the approved mockup, screen 3), its Log it sheet (food rework PR 3, F2 D-2) and the meal
  *  sheet's row (screen 5). The figures are always for one portion; Portions 2 and 4 only change the amounts to cook. */
 export const RECIPE_WORDS = {
@@ -239,6 +232,4 @@ export const RECIPE_WORDS = {
   // On the recipe's bar once logged (UX review, 23 Dec): "Logged as dinner", with Undo.
   loggedAs: (meal: string): string => `Logged as ${meal}`,
   undo: 'Undo',
-  see: 'See the recipe',
-  seeSized: (meal: string): string => `sized for your ${meal}`,
 } as const;

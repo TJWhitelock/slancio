@@ -1,9 +1,10 @@
 // The reminders API. Each phone that switches reminders on has one row, which only its own person can read or change.
 //   GET    /api/push/key   the site's public key, or 404 if reminders are not set up on this site
-//   POST   /api/push/get   { endpoint }                                → { morning, evening, meals } or { sub: null }
+//   POST   /api/push/get   { endpoint }   → this phone's { morning, evening, meals, friends, work, paused, weigh, study,
+//                                          habits }, as PUT takes them, or { sub: null }
 //   PUT    /api/push       { endpoint, keys: { p256dh, auth }, tz, morning, evening, meals, friends, work, paused, weigh,
 //                            study, habits }   every field is required; anything left out or wrong is refused
-// meals: an object of meal (breakfast, lunch, snack, dinner) → "HH:MM"; {} for none.
+// meals: an object of meal (breakfast, amsnack, lunch, snack, dinner, evesnack) → "HH:MM"; {} for none.
 // friends (stage 4): letters from "rkc" for Friends notifications (requests, kudos, comments); "" off. A phone may
 // have only these on, with no reminder times.
 // work (16 Dec): minutes of warning before a workout (15, 30 or 60); null off.
@@ -15,9 +16,11 @@
 //   PUT    /api/push/schedule { stamp, items: [[at, k], …], endOnly? }   the person's plan schedule, replaced whole
 // endOnly (Just the days, 26 Dec): true sends only "Anything left to tick", on any day, whatever days the schedule
 // covers; the app leaves it out with Days and times (false means the same). Anything else is refused.
-// items: up to 200, 'w' with "YYYY-MM-DDTHH:MM" (a workout's start), 'x' with "YYYY-MM-DD" (something is owed that
-// day), 'o' with "YYYY-MM-DD" (a day off: no morning or meal reminders) or 'n' with "YYYY-MM-DD|b,l" (meals had that
-// day, by their letters: no reminder for them). stamp: when the phone worked it out (ms); an
+// items: up to 200, each [at, kind]: 'w' (a workout's start) and 'y' (a study block's start, the first 3 a day kept),
+// 'q' and 'u' (quiet hours from and until) with "YYYY-MM-DDTHH:MM"; 'x' (something is owed that day), 'o' (a day off:
+// no morning or meal reminders) and 'g' (a weigh-in day) with "YYYY-MM-DD"; 'n' with "YYYY-MM-DD|b,l" (meals had that
+// day, by their letters b ma l s d me: no reminder for them); 'h' with "YYYY-MM-DD|key,key" (the habits on that day's
+// list). stamp: when the phone worked it out (ms); an
 // older one than the stored one is refused (409), so a phone that was behind can't replace a newer schedule. Every
 // signed-in copy of the app sends it (a tick on a laptop counts); it is kept only while the person has a phone with
 // reminders, and otherwise answered 200 and dropped.

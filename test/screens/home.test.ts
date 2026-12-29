@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { dayCounts, onPlan, ringParts, weekOnPlan } from '../../src/app/lib/plan.ts';
-import { greeting, signed } from '../../src/app/lib/home.ts';
+import { signed } from '../../src/app/lib/home.ts';
 import { cleanBody } from '../../src/shared/model/validate.ts';
 import type { Cfg, Day, Meas } from '../../src/shared/model/types.ts';
 
@@ -115,16 +115,6 @@ describe('small wording helpers', () => {
       '+0.5 cm',
       '+10 kg',
       'No change',
-    ]);
-  });
-  it('greets by the time of day', () => {
-    expect([greeting(5), greeting(11), greeting(12), greeting(17), greeting(18), greeting(23)]).toEqual([
-      'Good morning',
-      'Good morning',
-      'Good afternoon',
-      'Good afternoon',
-      'Good evening',
-      'Good evening',
     ]);
   });
 });

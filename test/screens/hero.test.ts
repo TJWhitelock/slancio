@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanBody } from '../../src/shared/model/validate.ts';
-import { stillOpen, examLine } from '../../src/app/lib/today.ts';
+import { stillOpen } from '../../src/app/lib/today.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 
 const MON = '2026-11-16'; // the starter plan's Monday: wake 07:00, work 09:00–17:30, gym 18:00–19:00, study 19:30–20:30
@@ -78,37 +78,5 @@ describe('still open', () => {
   it('is empty on a day off', () => {
     setup({ [MON]: { off: 'Sick day' } as Day });
     expect(labels(MON, '23:00')).toEqual([]);
-  });
-});
-
-describe('the exam line', () => {
-  it('says how long until the exam and how much study is done since the plan began', () => {
-    const c = defaultCfg();
-    const study = c.schedule[1]?.find((b) => b.kind === 'study');
-    if (!study) throw new Error('no study block');
-    setup({ [MON]: { t: { [study.id]: { m: 60, k: 'study', l: 'Study' } } } }, (x) => {
-      x.settings.exam = '2026-12-29';
-      x.settings.examName = 'Practice Exam';
-    });
-    expect(examLine('2026-11-17')).toBe('Practice Exam in 42 days · 1 h studied so far');
-  });
-  it('names it "Your exam" without a name, says "tomorrow" and "today", drops a zero, and is empty without a date', () => {
-    setup({}, (x) => {
-      x.settings.exam = '2026-11-18';
-    });
-    expect(examLine('2026-11-17')).toBe('Your exam is tomorrow'); // nothing studied yet: no "0 min" clause
-    expect(examLine('2026-11-18')).toBe('Your exam is today');
-    // Under ten days, in words (G review r1a #5).
-    expect(examLine('2026-11-13')).toBe('Your exam in five days');
-    expect(examLine('2026-11-19')).toBeNull();
-    setup();
-    expect(examLine('2026-11-17')).toBeNull();
-  });
-  it('is empty when study is switched off', () => {
-    setup({}, (x) => {
-      x.settings.exam = '2026-12-29';
-      x.settings.track.study = false;
-    });
-    expect(examLine('2026-11-17')).toBeNull();
   });
 });

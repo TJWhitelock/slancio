@@ -1,21 +1,16 @@
 // Phase I integration review fixes (I-int r1b): the past never changes through sync or a day saved as it
-// was; past days on Today and the week view read what they had; Phase I changes compact first; preferences saved by a
-// newer version are never written over; and cleaning a large history stays well inside the Worker's CPU limit.
+// was; past days on Today and the week view read what they had; Phase I changes compact first; and cleaning a large
+// history stays well inside the Worker's CPU limit.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
-import { applyWeek } from '../../src/app/lib/changes/plan.ts';
 import { figureTargets, weekStudy } from '../../src/app/lib/dated.ts';
 import { cfg, editDay, putPlan, readDay, saveDay } from '../../src/app/lib/docs.ts';
 import { historyBytes, historyOf, MAX_HISTORY_BYTES, versionOn, withHistory } from '../../src/app/lib/history.ts';
-import { IDEAS_READ_ONLY, ideaFor, loadIdeaPrefs, saveIdeaPrefs } from '../../src/app/lib/mealweek.ts';
-import { saveShopTicks, shopTicks } from '../../src/app/lib/shopping.ts';
 import { toastMsg } from '../../src/app/lib/ui.ts';
 import { addD, clone } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanHistory, type DatedCfg } from '../../src/shared/model/history.ts';
-import { cleanIdeas, MAX_IDEAS_BYTES } from '../../src/shared/model/ideas.ts';
 import { mergePlan } from '../../src/shared/model/merge.ts';
-import { proteinLine, rotations } from '../../src/shared/model/rotations.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { MON, useDocs } from '../fixtures.ts';
@@ -26,20 +21,6 @@ beforeEach(() => {
   vi.setSystemTime(new Date(`${TODAY}T10:00:00`));
 });
 afterEach(() => vi.useRealTimers());
-
-function fakeStorage(): Storage {
-  const m = new Map<string, string>();
-  return {
-    get length() {
-      return m.size;
-    },
-    key: (i: number) => [...m.keys()][i] ?? null,
-    getItem: (k: string) => m.get(k) ?? null,
-    setItem: (k: string, v: string) => void m.set(k, v),
-    removeItem: (k: string) => void m.delete(k),
-    clear: () => m.clear(),
-  };
-}
 
 /** The plan with lifts changed from 3 to 5 on last week's Monday, so the weeks before have 3. */
 function withChange(c: Cfg = cfg()): Cfg {
@@ -147,37 +128,18 @@ describe('Phase I changes compact an over-budget history first (r1b #4)', () => 
   }, 60_000);
 });
 
-describe('meal preferences saved by a newer version are never written over (r1b #7)', () => {
-  const newer = (c: Cfg): void => {
-    (c.settings.mealPrefs as { ideas?: unknown }).ideas = { v: 2, future: true };
-  };
-  it('using a ready-made week is refused, and saving preferences changes nothing', () => {
-    useDocs({}, newer);
-    expect(loadIdeaPrefs(cfg()).readOnly).toBe(true);
-    const id = rotations(cfg().settings.mealPrefs, cfg().settings.protein).list[0]?.id;
-    if (!id) throw new Error('no week');
-    const was = JSON.stringify(cfg());
-    expect(applyWeek(id)).toEqual({ ok: false, problem: IDEAS_READ_ONLY });
-    expect(JSON.stringify(cfg())).toBe(was);
-    const r = saveIdeaPrefs(cfg(), loadIdeaPrefs(cfg()).prefs);
-    expect(r.cfg.settings.mealPrefs).toEqual(cfg().settings.mealPrefs);
-    A.saveIdeaPrefs(loadIdeaPrefs(cfg()).prefs);
-    expect(JSON.stringify(cfg())).toBe(was);
-  });
-});
-
 describe('cleaning a history is fast and the same as before (r1b #8)', () => {
   /** The cleaning as it was, through a whole cleanCfg per part, to compare with. */
-  const reference = (raw: { changes: { on: string; before: Record<string, unknown> }[] }, v = 4) =>
+  const reference = (raw: { changes: { on: string; before: Record<string, unknown> }[] }) =>
     raw.changes.map(({ on, before }) => {
       const out: Record<string, unknown> = {};
       if (before.schedule) {
-        const s = cleanCfg({ v, schedule: before.schedule }).schedule;
+        const s = cleanCfg({ schedule: before.schedule }).schedule;
         out.schedule = Object.fromEntries(Object.keys(before.schedule).map((k) => [k, s[Number(k)]]));
       }
-      if (before.habits) out.habits = cleanCfg({ v, habits: before.habits }).habits;
+      if (before.habits) out.habits = cleanCfg({ habits: before.habits }).habits;
       if (before.settings) {
-        const s = cleanCfg({ v, settings: before.settings }).settings as unknown as Record<string, unknown>;
+        const s = cleanCfg({ settings: before.settings }).settings as unknown as Record<string, unknown>;
         out.settings = Object.fromEntries(Object.keys(before.settings).map((k) => [k, s[k]]));
       }
       return { on, before: out };
@@ -209,15 +171,13 @@ describe('cleaning a history is fast and the same as before (r1b #8)', () => {
       });
     return { v: 1, changes };
   };
-  it('gives exactly what a whole cleanCfg per part gave, for old and new plan versions', () => {
+  it('gives exactly what a whole cleanCfg per part gave', () => {
     const h = big(30);
-    for (const v of [3, 4]) {
-      const out = cleanHistory(JSON.parse(JSON.stringify(h)), v) as { changes: unknown[] };
-      expect(out.changes).toEqual(reference(JSON.parse(JSON.stringify(h)), v));
-      // Version 4's change (waking up is a marker) is made only to plans saved before it.
-      const wake = (out.changes[0] as { before: { schedule: Record<number, { kind: string }[]> } }).before.schedule[1];
-      expect(wake?.[0]?.kind).toBe(v < 4 ? 'note' : 'routine');
-    }
+    const out = cleanHistory(JSON.parse(JSON.stringify(h))) as { changes: unknown[] };
+    expect(out.changes).toEqual(reference(JSON.parse(JSON.stringify(h))));
+    // A "Wake up" routine stays a routine (beta: no plan from before version 4).
+    const wake = (out.changes[0] as { before: { schedule: Record<number, { kind: string }[]> } }).before.schedule[1];
+    expect(wake?.[0]?.kind).toBe('routine');
   });
   it('cleans a 250 KB history well inside the Worker’s 10 ms CPU limit (free plan)', () => {
     const h = big(350),
@@ -247,80 +207,13 @@ describe('cleaning a history is fast and the same as before (r1b #8)', () => {
   it('a newer version is kept as it is only up to its budget', () => {
     expect(cleanHistory({ v: 2, x: 1 })).toEqual({ v: 2, x: 1 });
     expect(cleanHistory({ v: 2, x: 'y'.repeat(MAX_HISTORY_BYTES) })).toBeUndefined();
-    expect(cleanIdeas({ v: 2, x: 1 })).toEqual({ v: 2, x: 1 });
-    expect(cleanIdeas({ v: 2, x: 'y'.repeat(MAX_IDEAS_BYTES) })).toBeUndefined();
   });
 });
 
 describe('needs and copy (I-int r1a)', () => {
-  it('#5: a ready-made week fills its snacks so it reaches the protein target where snacks can', () => {
-    const { list } = rotations({ diet: 'any', budget: 'any', time: 'any', avoid: '', allergens: [] }, 80);
-    expect(list.map((r) => [r.id, r.meets])).toEqual([
-      ['protein', true],
-      ['easy', true],
-      ['variety', true],
-    ]);
-  });
   it('#6: a weekly target raised mid-week says the number in words', () => {
     useDocs();
     A.setWeeklyTarget('lifts', cfg().settings.lifts + 1);
     expect(toastMsg).toBe('From next week: four workouts a week.');
-  });
-});
-
-describe('a shuffle comes back round to a pinned favourite (I-int r1a #11)', () => {
-  it('after going through the other ideas, the pinned one is the idea again', () => {
-    useDocs();
-    const own = cfg().meals.breakfast[0]?.id ?? '',
-      prefs = {
-        ...loadIdeaPrefs(cfg()).prefs,
-        pins: [{ slot: 'breakfast' as const, id: own, days: [0, 1, 2, 3, 4, 5, 6] }],
-      };
-    expect(ideaFor(cfg(), prefs, TODAY, 'breakfast', 0)?.id).toBe(own);
-    const back = Array.from({ length: 40 }, (_, i) => i + 1).find(
-      (n) => ideaFor(cfg(), prefs, TODAY, 'breakfast', n)?.id === own,
-    );
-    expect(back).toBeGreaterThan(1);
-  });
-});
-
-describe('round 2 (I-int r2)', () => {
-  it('#3: a ready-made week’s protein says what is true: every day, the average only, or under', () => {
-    expect(proteinLine([100, 110, 120, 100, 100, 100, 104], 100)).toBe(
-      'About 105 g of protein a day, at least 100 g on every day.',
-    );
-    expect(proteinLine([84, 90, 90, 90, 84, 84, 84], 80)).toBe(
-      'About 87 g of protein a day, at least 84 g on every day.',
-    );
-    expect(proteinLine([70, 90, 90, 90, 84, 84, 84], 80)).toBe('About 85 g a day, some days come to 70 g.');
-    expect(proteinLine([87, 87, 87, 87, 87, 87, 87], 100)).toBe('About 87 g a day, a little under your 100 g.');
-    expect(proteinLine([60, 60, 60, 60, 60, 60, 60], 100)).toBe('About 60 g a day, under your 100 g.');
-  });
-  it('#4: shopping ticks last the seven days of the list they were started on, never cleared part-way', () => {
-    vi.stubGlobal('localStorage', fakeStorage());
-    const sun = '2026-12-13';
-    saveShopTicks(sun, ['eggs']);
-    // Monday's list covers most of the same days: the ticks stay (per-week keys cleared them here).
-    expect([...shopTicks(addD(sun, 1))]).toEqual(['eggs']);
-    saveShopTicks(addD(sun, 3), ['eggs', 'rice']);
-    expect([...shopTicks(addD(sun, 6))]).toEqual(['eggs', 'rice']);
-    // A week on from each tick, it goes: eggs from Sunday's list, then rice from Wednesday's (I-int r3 #5).
-    expect([...shopTicks(addD(sun, 7))]).toEqual(['rice']);
-    expect([...shopTicks(addD(sun, 10))]).toEqual([]);
-    vi.unstubAllGlobals();
-  });
-  it('#5 (I-int r3): a tick made on the seventh day of a list lasts its own seven days', () => {
-    vi.stubGlobal('localStorage', fakeStorage());
-    const sun = '2026-12-13';
-    saveShopTicks(sun, ['eggs']);
-    // Saturday: rice ticked off on that day's list, which runs to the next Friday.
-    saveShopTicks(addD(sun, 6), ['eggs', 'rice']);
-    expect([...shopTicks(addD(sun, 7))]).toEqual(['rice']);
-    expect([...shopTicks(addD(sun, 12))]).toEqual(['rice']);
-    expect([...shopTicks(addD(sun, 13))]).toEqual([]);
-    // Unticked, a tick goes at once; ticked again, it starts again from that day.
-    saveShopTicks(addD(sun, 7), []);
-    expect([...shopTicks(addD(sun, 8))]).toEqual([]);
-    vi.unstubAllGlobals();
   });
 });

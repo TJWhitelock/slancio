@@ -2,7 +2,8 @@
 // code doesn't know (a "newer" one), so a hand-made save could keep up to 256 KB that no rule had looked at. The app
 // and the Worker ship together, so the server is never older than the app: the Worker now refuses such a save with a
 // clear 400 and stores nothing. The same goes for the two copies the dated history keeps (work hours, and the whole
-// exercise plan as it was). Made-up people only.
+// exercise plan as it was). The meal-idea preferences went on 29 Dec: anything sent there is dropped, never stored.
+// Made-up people only.
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
@@ -40,7 +41,6 @@ const PARTS: [string, (c: Plan) => void][] = [
   ['the coach’s store', (c) => void (c.coach = newer())],
   ['the physio list', (c) => void (c.physio = newer())],
   ['the history', (c) => void (c.history = newer())],
-  ['the meal-idea preferences', (c) => void ((c.settings.mealPrefs as Record<string, unknown>).ideas = newer())],
   ['the work hours', (c) => void (c.settings.work = newer())],
   [
     'the work hours in the history',
@@ -63,6 +63,13 @@ describe('a plan part with a version this server doesn’t know is refused', () 
       expect(stored()).not.toContain(JUNK);
       expect(stored()).toBe('');
     });
+  it('the old meal-idea preferences are dropped, never stored', async () => {
+    const c = plan();
+    (c.settings.mealPrefs as Record<string, unknown>).ideas = newer();
+    expect((await save(c)).status).toBe(200);
+    expect(stored()).not.toContain(JUNK);
+    expect(stored()).not.toContain('"ideas"');
+  });
   it('an ordinary plan is still saved', async () => {
     const r = await save(plan());
     expect(r.status).toBe(200);

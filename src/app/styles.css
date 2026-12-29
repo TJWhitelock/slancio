@@ -65,10 +65,7 @@ html:has(#app > .topbar){scroll-padding-top:calc(60px + env(safe-area-inset-top)
 /* On You, below the bar and its stuck tabs as well: the tabs are at least 57px, or their icon (22px), gap (4px), one
    line of caption and border with large text (13 Dec), and 9px to spare. */
 html:has(#app > .youtabs){scroll-padding-top:calc(var(--youbar-h) + max(57px,calc(27px + 1.4 * var(--t-cap))) + 9px)}
-.a-today{--area:var(--plan)}
 .a-gym{--area:var(--train)}
-.a-study{--area:var(--study)}
-.a-food{--area:var(--eat)}
 .over{margin:0;font-size:var(--t-over);line-height:calc(14 / 11);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
 /* A pushed page's bar (NavBar.tsx): back chevron, centred title, one action at the end. It stays at the top. */
 .navbar{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:minmax(44px,1fr) minmax(0,auto) minmax(44px,1fr);align-items:center;gap:var(--s1);min-height:44px;margin:0 calc(-1 * var(--s5));padding:env(safe-area-inset-top) var(--s2) 0;background:var(--bar)}
@@ -101,8 +98,8 @@ html:has(#app > .youtabs){scroll-padding-top:calc(var(--youbar-h) + max(57px,cal
 ul.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 /* ---------- Controls (design review 3.2) ---------- */
 /* Every control answers a press the same way: its ground goes to --fill-2 in 120ms, with no scale. */
-:is(.btn.tonal,.btn.text,.iconbtn,.textbtn,.wkarrow,.rowbtn,.rowb,.chip,.seg button,.stp button,.cald button){transition:background-color var(--d1) var(--ease-out)}
-:is(.btn.tonal,.btn.text,.iconbtn,.textbtn,.wkarrow,.rowbtn,.rowb,.chip:not(.on),.stp button,.cald button:not(.on)):active{background:var(--fill-2)}
+:is(.btn.tonal,.btn.text,.iconbtn,.textbtn,.wkarrow,.rowbtn,.rowb,.chip,.seg button,.cald button){transition:background-color var(--d1) var(--ease-out)}
+:is(.btn.tonal,.btn.text,.iconbtn,.textbtn,.wkarrow,.rowbtn,.rowb,.chip:not(.on),.cald button:not(.on)):active{background:var(--fill-2)}
 /* A row to read, not press (Settings' name and sex, 16 Dec): laid out as a row button, with no press. */
 .rowb.info:active{background:none}
 /* Button: filled (the one main action on a screen), tonal (on the fill) or text (accent words). 44px (Phase L1: was
@@ -177,12 +174,6 @@ label.f,div.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t-cap);
 .pickbtn svg.ic{color:var(--ink-3)}
 .pickbtn[aria-expanded=true]{box-shadow:inset 0 0 0 2px var(--ink)}
 /* Stepper: a pill on the fill, ink signs, the value between them. */
-.stp{display:grid;grid-template-columns:var(--tap) minmax(0,1fr) var(--tap);border-radius:var(--r-full);overflow:hidden;background:var(--fill)}
-.stp button{border:0;background:transparent;font-size:var(--t4);font-weight:600;color:var(--ink);height:var(--tap);padding:0}
-.stp button svg.ic{width:18px;height:18px;margin:auto}
-.stp input{border:0;background:transparent;text-align:center;padding:0;font-weight:600;font-size:max(var(--t3),16px);width:100%;min-height:var(--tap);border-radius:0;-moz-appearance:textfield}
-.stp input:focus{box-shadow:none}
-.stp:focus-within{box-shadow:inset 0 0 0 2px var(--ink)}
 /* Segmented: on the fill, the choice on a white thumb that slides to it. 36 tall inside a 44 track. */
 .seg{position:relative;display:grid;grid-template-columns:1fr 1fr;background:var(--fill);border-radius:var(--r-ctl);padding:4px;gap:0}
 .seg button{position:relative;z-index:1;border:0;background:transparent;border-radius:9px;padding:var(--s2);font-weight:400;font-size:var(--t-sub);color:var(--ink2);min-height:36px}
@@ -190,9 +181,8 @@ label.f,div.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t-cap);
    one-row bar, chosen or not (final review S9; a wrapped one would reach into the next row; .tap bars are 44
    already). */
 .seg.onerow:not(.tap) button::after{content:"";position:absolute;inset:-4px 0}
-/* Cardio's count bar can wrap, so none there. Edit a day's weekdays and Progress's macro bar keep it in one row and
-   drop it only in their wrapped layouts, in their container queries below (L1 review). */
-.cardiobox .seg button::after{display:none}
+/* Edit a day's weekdays and Progress's macro bar keep it in one row and drop it only in their wrapped layouts, in
+   their container queries below (L1 review). */
 .seg button.on{color:var(--ink);font-weight:600}
 /* Schedule's seven days: when they no longer fit one row at 44px each (a small phone or large text; measured in em,
    so it follows the text size), they go two rows, and the chosen day is filled rather than a sliding thumb. */
@@ -425,8 +415,6 @@ html.moving,html.moving body{overflow-x:clip}
 .grid3{display:grid;gap:8px;min-width:0;grid-template-columns:repeat(auto-fit,minmax(min(90px,100%),1fr))}
 
 .exn{margin:0;font-size:var(--t5);line-height:calc(28 / 22);letter-spacing:-.015em}
-.stp input::placeholder{color:var(--ink2);font-weight:400;font-size:var(--t2)}
-.stp input::-webkit-outer-spin-button,.stp input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .mrow{display:flex;gap:12px;align-items:center}
 .mrow .lbl{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 
@@ -592,12 +580,6 @@ td.r{white-space:nowrap}
 .ringkey .sw{width:12px;height:12px;border-radius:50%;background:var(--c)}
 .ringkey b{font-size:var(--t3)}
 .ringkey small{grid-column:2;color:var(--ink2);font-size:var(--t2)}
-.miniring{width:26px;height:26px;display:block}
-.miniring circle{fill:none;stroke-width:3.5}
-.miniring .trk{stroke:var(--line)}
-.miniring .val{stroke:var(--accent);stroke-linecap:round}
-.miniring.future .trk{stroke-dasharray:2.5 3}
-.miniring .val{transition:stroke-dasharray .3s}
 @media (prefers-reduced-motion:reduce){.dayring .val{transition:none}}
 
 /* ---------- Home ---------- */
@@ -744,7 +726,6 @@ body:has(.fab):has(#wip) #toast{bottom:calc(190px + env(safe-area-inset-bottom))
 
 .self-center{align-self:center}
 
-@media (prefers-reduced-motion:reduce){.miniring .val{transition:none}}
 /* iPhones: follow the phone's text size (Settings, Display, Text Size). Touch screens only: on a Mac the same rule
    makes text smaller. iOS starts at 17 px, so --fs brings the default back to 16. */
 @media (pointer:coarse){@supports (font:-apple-system-body){
@@ -1108,22 +1089,6 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 .seg.tap.thumb::before{top:2px;bottom:2px;left:2px;width:calc((100% - 4px) / var(--n))}
 .chip.tap{min-height:var(--tap)}
 .chips.tap .chip{min-height:var(--tap);min-width:var(--tap)}
-/* Phase L2: cardio sessions a week (None and 1 to 5): one row on a phone, two rows of three when that doesn't fit (a
-   small phone with large text). */
-.cardiobox{container-type:inline-size}
-/* Its question under the Cardio plan row's card: the space a section's parts have, not tight under it. */
-.sgroup > .list + .cardiobox{margin-top:var(--s3)}
-@container (max-width:22em){
-  /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
-  .cardiobox .seg{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:4px}
-  .cardiobox .seg.thumb::before{display:none}
-  .cardiobox .seg button.on{background:var(--surface);box-shadow:var(--e1)}
-}
-/* At 200% text "None" no longer fits a third: two to a row. */
-@container (max-width:12em){
-  /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
-  .cardiobox .seg{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
-}
 /* Narrow tiles (three across a small phone, or large text): less side padding, so a label such as "Practice" fits
    on its line. */
 .figs{container-type:inline-size}
@@ -1156,13 +1121,13 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 .swa .mid{background:var(--ink2);color:var(--bg)}
 .swa .bad{background:var(--bad);color:var(--bg)}
 
-/* ---------- Plan your week and meals as ideas (Phase I) ---------- */
+/* ---------- Plan your week (Phase I) ---------- */
 /* A day saved as it was (frozen in the plan's history): one kind line above its rows. */
 .hsub.saved{color:var(--ink2);margin:0 0 var(--s2)}
 /* A row that can't be picked (a day a workout can't move to): its words stay readable, in the quieter ink. */
 .rowb:disabled{cursor:default}
 .rowb:disabled .what{color:var(--ink2)}
-/* "I had the idea", with the idea's name under it. */
+/* A button's second line, smaller ("That day only"). */
 .btn .btnsub{display:block;font-size:var(--t2);font-weight:400;color:inherit}
 /* ---------- Phase L1: Option A shell ---------- */
 /* A hero's actions: its one main button, and "···" for the rest, a square on the fill as tall as the button. */
@@ -1537,11 +1502,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .wfoot{margin-top:auto;display:flex;flex-direction:column;gap:var(--s2);padding:var(--s4) 0 calc(var(--s5) + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) var(--s4))}
 .wfoot .wtrust .textbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;font-size:inherit;font-weight:400;color:var(--ink2);text-decoration:underline}
 .about h2{font-size:var(--t-head);margin:var(--s2) 0 0}
-.aboutpic{display:flex;align-items:center;gap:var(--s3)}
-.aboutpic .av{position:relative;overflow:hidden}
-.aboutpic .av canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}
-.aboutpic label input{position:absolute;width:1px;height:1px;opacity:0}
-.aboutpic label{display:inline-flex;align-items:center;cursor:pointer}
 .about .uname small.ok{color:var(--good)}
 .about small.err{color:var(--bad)}
 .areapick{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s2)}
@@ -1555,22 +1515,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .signedin{display:flex;flex-direction:column;align-items:center;gap:0;color:var(--ink2)}
 /* A long address wraps at 320px rather than run off the page (Fable's review: cut off at 320px, 119). */
 .signedin small{max-width:100%;text-align:center;overflow-wrap:anywhere}
-/* About you's quiet row for Friends (onboarding redesign, 20 Dec; mockup 1): the photo or initial, @handle, Change. */
-.friendsrow .av{position:relative;overflow:hidden}
-.friendsrow .av canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}
-.friendsrow .lbl{min-width:0}
-.friendsrow .lbl small{overflow-wrap:normal}
-/* A long @handle ends in … here rather than break (it is whole in the sheet). */
-.friendsrow .what{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.friendsrow .lbl small{color:var(--ink2)}
-.friendsrow .lbl small.err{color:var(--bad)}
-.friendsrow > .accent{flex:none;color:var(--accent);font-weight:600}
-.sheetform{display:flex;flex-direction:column;gap:var(--s4)}
-.sheetform .uname{display:flex;flex-direction:column;gap:var(--s1)}
-.sheetform .uname small.ok{color:var(--good)}
-.sheetform .uname small.err{color:var(--bad)}
 .timeline .setupline{color:var(--ink2);font-size:var(--t-sub);padding-top:var(--s2);padding-bottom:var(--s2)}
-.aboutpic label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
 /* Settings → Appearance → Colour (15 Dec): swatches over names, four to a row; the chosen one ringed, not colour alone. */
 .swgrid{display:grid;gap:var(--s2)}
 .swgrid button{display:flex;flex-direction:column;align-items:center;gap:6px;min-height:76px;min-width:0;padding:var(--s2) 0;border:0;border-radius:var(--r-ctl);background:none;color:var(--ink);font:inherit;font-size:var(--t-cap)}
@@ -1634,8 +1579,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .fsec > :is(h2,h3).over{margin:0;padding:0 var(--s4);font-size:var(--t-over)}
 /* The section's gap is the space under its heading: a list doesn't tuck up under an h3 here. */
 .fsec > h3 + .list{margin-top:0}
-/* "Your workouts" (owner, 25 Dec): the suggested card, See others or Others, spaced as the page around them. */
-.sppage{display:flex;flex-direction:column;gap:var(--s4)}
 .fsec > h2.over.secdot{display:flex;align-items:center;gap:var(--s2)}
 .fsec > h2.over.secdot > .sdot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--area,var(--ink2))}
 .fgroup{display:flex;flex-direction:column}
@@ -1684,7 +1627,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .daychips .chip.wide,.daychips .chip:not([aria-label]){width:auto;padding:0 var(--s3);margin-left:var(--s1)}
 .daychips .cell{display:flex;flex-direction:column;align-items:center;gap:2px}
 .daychips .cell small{font-size:var(--t-cap);color:var(--ink2);min-height:1.3em;line-height:1.3}
-.gymhint:empty{margin:0}
 /* A split's facts card (Your workouts, in set-up and settings): why it's suggested, chips, week strip, workouts. */
 .spfacts{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s1) 0 var(--s2)}
 /* The week strip goes four days to a row when a day's workout ("FB") no longer fits a seventh of the card (200% text). */
@@ -1767,17 +1709,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* Race plans 6a: a gym-days row says its days, then whether it fits, each on its own line. */
 .gymdays,.gymline{display:block}
 .fgroup div.f > span small.fsub{display:block;color:var(--ink2);font-size:var(--t-cap);margin-top:2px}
-/* Set-up rework C12: the switch note (approved mockups, screen 9). */
-.switchnote{margin-top:var(--s2)}
-.switchnote .btns.eq{display:flex;gap:var(--s2)}
-.switchnote .btns.eq .btn{flex:1}
-/* Set-up rework C13: a note on the row it concerns, one line and one text-button fix (approved mockup, screen 8). */
-.rownote{display:flex;flex-direction:column;align-items:flex-start}
-.rownote small{display:block;color:var(--warn);font-size:var(--t-sub)}
-.rownote .btn.text{padding-left:0;padding-right:0}
-.fgroup > .rownote{border-top:0;padding-top:0}
-.subjrow.hasnote{flex-wrap:wrap}
-.subjrow > .rownote{flex-basis:100%;padding:0 var(--s1) var(--s2)}
 /* Set-up rework C15: the last look's two equal choices (approved mockup, screen 11). */
 .callout .btns.eq{display:flex;gap:var(--s2);flex-wrap:wrap}
 /* The older calculator's Your weight and How fast: a group of their own under a line, apart from the weight box. */
@@ -1804,12 +1735,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .meddark .btn.tonal,.meddark .btn.text{background:#151515;color:#9a9a9a}
 .meddark .pacer .ring{border-color:#333}
 
-/* Cardio's Your week (mockup 14): a row a day, the day beside what is on it, a hairline between days. */
-.wkrows{list-style:none;margin:0}
-.wkrows li + li > .row::before{content:""}
-.wkrows .lbl{flex-direction:row;align-items:baseline;gap:var(--s3)}
-.wkrows .lbl > b{flex:none;width:2.6em}
-.wkrows .lbl > span{flex:1;min-width:0}
 /* A picker row's answer gives way by whole words, never a letter a line ("Not set" at 320px with large text). */
 .fgroup div.f > .pickbtn{min-width:min-content}
 .fgroup div.f > .pickbtn .num{overflow-wrap:break-word}
@@ -2046,8 +1971,6 @@ p.foot.rcfoot{margin:0}
   .fwday{grid-template-columns:1fr;gap:var(--s1)}
   /* The time goes under a session's words when both won't fit on one line, so the words have the whole width. */
   .fwrow{flex-wrap:wrap}
-  .wkrows .lbl{flex-direction:column;align-items:flex-start;gap:0}
-  .wkrows .lbl > b{width:auto}
 }
 .fwrest{color:var(--ink2)}
 /* Exercise › Your week (27 Dec, Option A; mockup screens 4 and 5): a row a day, the day's pills and lines, and Swap

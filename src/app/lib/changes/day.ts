@@ -1,6 +1,6 @@
 // Changes to one day: ticking things off, extras added for the day, skipping or moving, and the day's numbers.
 // Every function takes the day it changes ("YYYY-MM-DD") and saves it.
-import { fmtD, mins, uid } from '../../../shared/model/dates.ts';
+import { mins, uid } from '../../../shared/model/dates.ts';
 import type { Block, Kind, Off } from '../../../shared/model/types.ts';
 import { cfg, editDay, frozenDay, readDay, saveDay } from '../docs.ts';
 import { blockMinutes } from '../plan.ts';
@@ -57,41 +57,6 @@ export function skipToday(day: string, id: string): void {
   const r = editDay(day);
   (r.skip ??= {})[id] = { to: '' };
   if (r.t) delete r.t[id];
-  saveDay(day);
-}
-/** Moves a study block to another day (or just skips it when `to` is empty). Returns a message for a move. */
-export function moveStudy(day: string, id: string, to: string): string | null {
-  const b = blockOn(day, id);
-  if (!b) return null;
-  const r = editDay(day);
-  (r.skip ??= {})[id] = { to };
-  if (r.t) delete r.t[id];
-  saveDay(day);
-  if (!to) return null;
-  (editDay(to).extra ??= []).push({
-    id: uid(),
-    label: b.label,
-    mins: blockMinutes(b),
-    kind: 'study',
-    s: '',
-    e: '',
-    from: day,
-    src: id,
-  });
-  saveDay(to);
-  return `Moved to ${fmtD(to)}`;
-}
-/** Adds study to a day: planned for later (not done), or logged as done (study that already happened). */
-export function addStudy(day: string, m: number, isDone = false): void {
-  (editDay(day).extra ??= []).push({
-    id: uid(),
-    label: 'Extra study',
-    mins: Math.round(m),
-    kind: 'study',
-    s: '',
-    e: '',
-    ...(isDone ? { done: true } : {}),
-  });
   saveDay(day);
 }
 /** Corrects how long a ticked study block (or extra study added to the day) really took. Refuses anything that isn't

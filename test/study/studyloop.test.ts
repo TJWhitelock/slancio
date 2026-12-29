@@ -3,16 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { _setDocsForTest, cfg, readDay } from '../../src/app/lib/docs.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanBody, cleanCfg, cleanDay } from '../../src/shared/model/validate.ts';
-import {
-  RUN_MAX,
-  discardRun,
-  moveStudy,
-  setRunSub,
-  skipToday,
-  startRun,
-  stopRun,
-  tick,
-} from '../../src/app/lib/changes/day.ts';
+import { RUN_MAX, discardRun, setRunSub, skipToday, startRun, stopRun, tick } from '../../src/app/lib/changes/day.ts';
 import { addSubject, removeSubject } from '../../src/app/lib/changes/plan.ts';
 import { bySubject, lastSubject, running, runs, studyOn } from '../../src/app/lib/study.ts';
 import type { Day } from '../../src/shared/model/types.ts';
@@ -73,14 +64,6 @@ describe('the study timer', () => {
     });
     expect(readDay(MON).extra ?? []).toEqual([]);
     expect(studyOn(MON)).toBe(40);
-  });
-  it('if the block was skipped or moved while the timer ran, the time is logged as a session instead', () => {
-    setup();
-    startRun(MON, at(MON, '19:30'), 'mon-study');
-    moveStudy(MON, 'mon-study', '2026-11-17');
-    expect(stopRun(MON, at(MON, '20:00'))).toBe(30);
-    expect(readDay(MON).t?.['mon-study']).toBeUndefined();
-    expect(readDay(MON).extra?.[0]).toMatchObject({ mins: 30, done: true });
   });
   it('if the block was skipped while the timer ran, the time is logged as a session', () => {
     setup();

@@ -3,14 +3,13 @@
 // training's dates while study follows the exam of any plan. Made-up plans and days only.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveExam } from '../../src/app/lib/changes/study.ts';
-import { setFollow } from '../../src/app/lib/changes/exercise.ts';
 import { followExam, setTrainingWeeks } from '../../src/app/lib/changes/goals.ts';
 import { coachCards, goals } from '../../src/app/lib/coaching.ts';
 import { examOn } from '../../src/app/lib/dated.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { chooseSplit } from '../../src/shared/model/exerciseplan.ts';
-import { areaLabel, followLabel } from '../../src/shared/model/goals.ts';
+import { areaLabel } from '../../src/shared/model/goals.ts';
 import { withHistory } from '../../src/shared/model/history.ts';
 import { type StudyPlan, withStudyPlans } from '../../src/shared/model/studyplans.ts';
 import type { Cfg, Day, SetLog } from '../../src/shared/model/types.ts';
@@ -64,8 +63,8 @@ describe('the coach: L4’s easier weeks and L5’s exams of every plan, on a pl
         out[D(w * 7 + k)] = { gym: { choice: 'a', done: true, sets: { squat: sets(60 + w * 2.5, 8, 8, 8) } } };
     return out;
   };
-  /** Two study plans from the start, Spanish's exam on D(59) (a Thursday) eased for; the plans changed on D(70), when
-   *  the old single exam became Part A's (D(200)). A Vegan diet. */
+  /** Two study plans from the start, Spanish's exam on D(59) (a Thursday) eased for; Spanish removed on D(70), leaving
+   *  Part A's (D(200)). A Vegan diet. */
   function plan(): Cfg {
     setDocs(days(), (c) => {
       c.settings.track.train = true;
@@ -110,23 +109,15 @@ describe('eating and classes follow training’s dates; study follows the exam o
     const c = cleanCfg(cfg());
     putPlanDoc(withHistory(c, { ...c, settings: withStudyPlans(c.settings, plans(D(200), D(40)), MON) }, MON));
     expect(setTrainingWeeks(12, MON).ok).toBe(true);
-    expect(setFollow('eating', true, MON).ok).toBe(true);
     followExam(MON);
     // Spanish's exam (D(40), a Saturday) is the next one: study is dated to it; eating and classes read training's weeks.
     expect(areaLabel(goals(), 'study', D(10))).toBe('30 days to your exam');
-    expect(followLabel(goals(), 'eating', D(10))).toBe('Week 2 of 12');
-    expect(followLabel(goals(), 'classes', D(10))).toBe('Week 2 of 12');
     // Spanish's exam moved later on D(14): study follows it from then; eating and classes don't move.
     vi.setSystemTime(new Date(`${D(14)}T12:00:00`));
     expect(saveExam('sp', '', D(47), 'b', D(14)).ok).toBe(true);
     followExam(D(14));
     expect(areaLabel(goals(), 'study', D(20))).toBe('27 days to your exam');
     expect(areaLabel(goals(), 'study', D(10))).toBe('30 days to your exam');
-    expect(followLabel(goals(), 'eating', D(20))).toBe('Week 3 of 12');
-    // Eating stops following from D(14): days before keep the block's weeks.
-    expect(setFollow('eating', false, D(14)).ok).toBe(true);
-    expect(followLabel(goals(), 'eating', D(20))).toBeNull();
-    expect(followLabel(goals(), 'eating', D(10))).toBe('Week 2 of 12');
     expect(cfg().settings.studyPlans?.find((p) => p.id === 'sp')?.exams[0]?.date).toBe(D(47));
   });
 });

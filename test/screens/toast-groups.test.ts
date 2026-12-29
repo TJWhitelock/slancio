@@ -95,8 +95,6 @@ describe('the Q3 list: a second tap on the same control puts it back, so no Undo
   const Q3: [string, () => void][] = [
     ['the diet', () => A.setDietType('vegetarian')],
     ['Home version today', () => void A.homeToday(true, [])],
-    ['eating out', () => A.eatingOut(TODAY, 'lunch', true)],
-    ['gym days', () => void A.setGymDays([2, 4, 6])],
     ['period started', () => void A.periodStarted(TODAY)],
   ];
   for (const [what, tap] of Q3)
@@ -109,7 +107,6 @@ describe('the Q3 list: a second tap on the same control puts it back, so no Undo
   it('each still makes its change', () => {
     start({ [TODAY]: { gym: { choice: 'lowerA' } } });
     A.setDietType('vegetarian');
-    A.eatingOut(TODAY, 'lunch', true);
     A.periodStarted(TODAY);
     expect(readDay(TODAY).period).toBe(true);
     expect(dietNow(cfg())).toBe('vegetarian');

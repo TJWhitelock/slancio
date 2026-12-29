@@ -8,7 +8,6 @@ import {
   type CardioPlan,
   type CardioWeek,
   cleanCardio,
-  clashes,
   type Clash,
   type LegsDay,
   type Longest,
@@ -199,18 +198,6 @@ export function restoreSplit(cfg: Cfg, kept: KeptSplit, today: string): PlanChan
     return null;
   });
 }
-/** Saves "Your own" split as edited. When it is the split in use, its workouts go into the plan from today too. */
-export function saveOwn(cfg: Cfg, own: OwnSplit, today: string): PlanChange {
-  const c = cleanOwn(own);
-  if (!c) return { ok: false, problem: 'Your own split needs at least one day.' };
-  const bad = check(c);
-  if (bad) return { ok: false, problem: bad };
-  if (exerciseOf(cfg).plan?.split?.id === 'own') return chooseSplit(cfg, { id: 'own', own: c }, today);
-  return store(cfg, today, (p) => {
-    p.own = c;
-    return null;
-  });
-}
 /** Changes the easier-week cadence (3 + 1, 4 + 1 or 5 + 1) of the gym split, from today. */
 export function setGymCadence(cfg: Cfg, cadence: Cadence, today: string): PlanChange {
   return store(cfg, today, (p) => {
@@ -390,13 +377,6 @@ function summed(
   );
   return { monday, block, week, easier, sessions, hard: sessions.filter((s) => s.hard).length, totals, across };
 }
-/** The cardio sessions planned on a day, as the day had them, so a change (or compacting the history) never rewrites
- *  past days. */
-export function cardioOn(cfg: Cfg, d: string, longest: Longest | null): Planned[] {
-  const f = ledgerExercise(cfg, d);
-  if (f) return f.cardio.map((x) => thawSession(x, d));
-  return (cardioWeek(cfg, d, longest)?.sessions ?? []).filter((s) => s.date === d);
-}
 /** Whether the gym split in place on a day made its week an easier one (fewer sets, the same weights). */
 export function easierOn(cfg: Cfg, d: string): boolean {
   const f = ledgerExercise(cfg, d);
@@ -427,9 +407,4 @@ export function clearSplit(cfg: Cfg, today: string): PlanChange {
     delete p.split;
     return null;
   });
-}
-/** What the cardio plan's fixed sessions break now, with the legs days of the split now. */
-export function cardioClashes(cfg: Cfg): Clash[] {
-  const p = exerciseOf(cfg).plan;
-  return p?.cardio ? clashes(p.cardio, legsDays(p)) : [];
 }

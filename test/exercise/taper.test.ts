@@ -1,7 +1,7 @@
 // Phase 16b, easing training before the exam: in the two weeks up to the exam, a session fewer a week, a set fewer of
 // each exercise, the same weights, and the freed session time added to study.
 import { describe, expect, it } from 'vitest';
-import { _setDocsForTest, cfg } from '../../src/app/lib/docs.ts';
+import { _setDocsForTest, cfg, readDay } from '../../src/app/lib/docs.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanBody, cleanCfg } from '../../src/shared/model/validate.ts';
 import {
@@ -13,7 +13,8 @@ import {
   taperWeek,
   weekStats,
 } from '../../src/app/lib/plan.ts';
-import { monthStudy } from '../../src/app/lib/study.ts';
+import { studyDueOn } from '../../src/app/lib/dated.ts';
+import { addD } from '../../src/shared/model/dates.ts';
 import { weekChoices } from '../../src/app/lib/week.ts';
 import type { Day } from '../../src/shared/model/types.ts';
 
@@ -31,8 +32,18 @@ function setup(days: Record<string, Day> = {}, set: (c: ReturnType<typeof defaul
   _setDocsForTest({ cfg: { t: 1, data: c }, body: { t: 1, data: cleanBody({}) }, ...months });
 }
 
-/** The study due in November and December together, each month's target (days off and days before the plan left out). */
-const due = (): number => monthStudy('2026-11-15').target + monthStudy('2026-12-15').target;
+/** A month's study target in minutes: each day's due study (dated.ts studyDueOn), less days off and days before the
+ *  plan started. */
+const monthDue = (from: string): number => {
+  let target = 0;
+  for (let x = from; x.slice(0, 7) === from.slice(0, 7); x = addD(x, 1)) {
+    if (x < cfg().settings.start || readDay(x).off) continue;
+    target += studyDueOn(x);
+  }
+  return Math.round(target);
+};
+/** The study due in November and December together, each month's target. */
+const due = (): number => monthDue('2026-11-01') + monthDue('2026-12-01');
 
 describe('the exam fortnight', () => {
   it('is the fourteen days up to and including the exam, only with an exam and the setting on', () => {
@@ -211,12 +222,12 @@ describe('more cases', () => {
     setup({}, (c) => {
       c.settings.exam = '2026-12-31'; // so the whole eased week is before the exam
     });
-    const m = monthStudy('2026-12-31'),
-      jan = monthStudy('2027-01-31');
+    const m = monthDue('2026-12-01'),
+      jan = monthDue('2027-01-01');
     // December's two eased weeks (from 21 Dec, dated.ts FREED_STUDY_UNTIL) keep 5 h a week, as do the days after.
     cfg().settings.taper = false;
-    expect(m.target - monthStudy('2026-12-31').target).toBe(0);
-    expect(jan.target - monthStudy('2027-01-31').target).toBe(0);
+    expect(m - monthDue('2026-12-01')).toBe(0);
+    expect(jan - monthDue('2027-01-01')).toBe(0);
     cfg().settings.taper = true;
     expect(weekStats('2026-12-23').studyTarget).toBe(5);
   });

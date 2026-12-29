@@ -3,7 +3,7 @@
 // Each plan's progress is shown in the unit its person chose (owner, 9 Dec 22:32): a DAILY plan against today's minutes
 // ("0 of 30 min today"), a WEEKLY plan against the week's ("55 min of 5 h this week"). What is left is only ever
 // counted against that target, never against a block (owner, 10 Dec 15:18).
-import { addD, dayName, diffD, DN, dow, earlier, fmtS, today as todayNow, wkStart } from '../../shared/model/dates.ts';
+import { addD, dayName, diffD, DN, dow, earlier, fmtS, today as todayNow } from '../../shared/model/dates.ts';
 import {
   examLabel,
   monthOf,
@@ -307,8 +307,6 @@ export function defaultPlan(t = todayNow()): string {
     next = nextStudyFor(t, '')?.plan?.id;
   return next && plans.some((x) => x.id === next) ? next : (plans[0]?.id ?? '');
 }
-/** Monday of this week, for Plan week's address. */
-export const thisWeek = (t = todayNow()): string => wkStart(t);
 
 /* ----- topic reviews (study round two, AR 44) ----- */
 /** The gaps between reviews, in days: on time, reviews fall 1, 3, 7, 14 and 30 days after a topic's first session

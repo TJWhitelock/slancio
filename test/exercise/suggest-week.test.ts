@@ -7,8 +7,6 @@ import {
   cleanCardio,
   daysOn,
   defaultCardio,
-  missingActs,
-  runsLine,
   weekPlan,
 } from '../../src/shared/model/cardio.ts';
 import { MON } from '../fixtures.ts';
@@ -56,32 +54,5 @@ describe('C10: fixed sessions inside a suggested week', () => {
       date: MON,
     });
     expect(w.sessions.filter((s) => s.hard).map((s) => s.act)).toEqual(['class']);
-  });
-  it('M3: an activity left with no session is named', () => {
-    // One session a week (race plans 6a, E1: with two, the hard one is the swim).
-    const p = plan({ perWeek: 1, acts: ['run', 'swim'] });
-    const w = weekPlan({ plan: p, date: MON });
-    expect(missingActs(p, w)).toEqual(['swim']);
-    expect(
-      missingActs(
-        plan({ perWeek: 4, acts: ['run', 'swim'] }),
-        weekPlan({ plan: plan({ perWeek: 4, acts: ['run', 'swim'] }), date: MON }),
-      ),
-    ).toEqual([]);
-  });
-});
-
-describe('C10: the runs line (R10), text only', () => {
-  it('New: 2 beside lifting (approved mockup), else 3; Some 3; Lots 3–4', () => {
-    expect(runsLine('new', true, 0)).toBe('Suggested: 2 a week beside lifting');
-    expect(runsLine('new', false, 0)).toBe('Suggested: 3 a week');
-    expect(runsLine('some', true, 0)).toBe('Suggested: 3 a week');
-    expect(runsLine('lots', false, 0)).toBe('Suggested: 3–4 a week');
-  });
-  it('never below the fixed count, and none without a level', () => {
-    expect(runsLine('new', true, 3)).toBe('Suggested: 3 a week');
-    expect(runsLine('lots', false, 4)).toBe('Suggested: 4 a week');
-    expect(runsLine('some', false, 4)).toBeNull();
-    expect(runsLine(null, true, 0)).toBeNull();
   });
 });
