@@ -2995,7 +2995,8 @@ function saveWeek(d: WeekDraft): Outcome {
   });
 }
 /** Exercise saved with a gym time (onboarding redesign, 20 Dec): Your week's gym blocks take it. Your week still to
- *  set up: its answers keep it for then. Set up already: its gym blocks move to it, the rest as it is. */
+ *  set up: its answers keep it for then. Set up already: its gym blocks move to it, the rest as it is. The time held
+ *  follows the rebuilt workouts' length too (final review S6), so a shorter workout holds less time. */
 function carryGymTime(d: ExDraft): Outcome {
   const t = d.gym && d.gymTime ? d.gymTime : '';
   if (!t || !areaOn('planner') || !liftsNow()) return done;
@@ -3003,18 +3004,19 @@ function carryGymTime(d: ExDraft): Outcome {
     keepDraft('planner', { ...draftOf('planner'), gymTime: t });
     return done;
   }
-  if (t === plannedGymTime()) return done;
   const pf = plannerFrom(cfg().schedule),
+    mins = gymMinsOf(weekDraft()),
     w = workNow(cfg());
-  // No gym blocks yet (Days and times, 26 Dec): their length from the workouts, as Your week's set-up does. No work is
-  // assumed: a week without Work blocks gets none from plannerFrom's starting work days.
+  if (t === plannedGymTime() && pf.gymMins === mins) return done;
+  // The gym blocks' length from the workouts, as Your week's set-up does (Days and times, 26 Dec). No work is assumed:
+  // a week without Work blocks gets none from plannerFrom's starting work days.
   return setUpPlanner({
     ...pf,
     workDays: hasWorkBlocks(cfg().schedule) ? pf.workDays : [],
     gymDays: splitGymDays(),
     gymWeekday: t,
     gymWeekend: t,
-    gymMins: pf.gymMins > 0 ? pf.gymMins : gymMinsOf(weekDraft()),
+    gymMins: mins,
     work: w,
   });
 }

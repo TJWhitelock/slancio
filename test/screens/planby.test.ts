@@ -133,6 +133,29 @@ describe('Your training week (Days and times)', () => {
         .filter((b) => b.label === 'Work'),
     ).toEqual([]);
   });
+  it('a new workout length later: the time held for the gym follows it, at the same start (final review S6)', async () => {
+    await start('times');
+    expect(F.saveArea('exercise', training({ gymTime: '18:00', liftMins: 75 }))).toBeNull();
+    const mins = (): number[] =>
+      (exerciseOf(cfg()).plan?.split?.weekdays ?? []).map((d) => {
+        const g = (cfg().schedule[d] ?? []).find((b) => b.kind === 'gym');
+        if (!g?.s || !g.e) return 0;
+        const m = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+        return m(g.e) - m(g.s);
+      }),
+      starts = (): string[] =>
+        (exerciseOf(cfg()).plan?.split?.weekdays ?? []).map(
+          (d) => (cfg().schedule[d] ?? []).find((b) => b.kind === 'gym')?.s ?? '',
+        );
+    const long = mins();
+    expect(long.length).toBe(3);
+    F.finishFlow();
+    expect(F.saveArea('exercise', training({ gymTime: '18:00', liftMins: 30 }))).toBeNull();
+    const short = mins();
+    expect(starts()).toEqual(['18:00', '18:00', '18:00']);
+    expect(Math.max(...short)).toBeLessThan(Math.min(...long));
+    expect(short).toEqual(short.map(() => 45));
+  });
   it('the split line: the split the sessions use, and a pick from the others sticks while the sessions offer it', async () => {
     await start('days');
     const d = training(),
@@ -1012,11 +1035,12 @@ describe('re-review 2: study re-placed where every plan save goes through (docs.
     expect(A.planAt('2026-12-28', st.id, { s: '07:00', e: '08:00' })).toBe(true);
     const { save } = await import('../../src/app/lib/docs.ts');
     save('cfg');
-    expect(items('2026-12-28')).toEqual(['gym 07:00–08:00', 'study 07:00–08:00']);
+    // The gym holds the 45-minute workouts' time (final review S6).
+    expect(items('2026-12-28')).toEqual(['gym 07:00–07:45', 'study 07:00–08:00']);
     // The weekly plan as it was, and "Back to its usual time" puts it back.
     expect(studyOn(1)?.s).toBe('18:00');
     expect(A.planAt('2026-12-28', st.id, null)).toBe(true);
-    expect(items('2026-12-28')).toEqual(['gym 07:00–08:00', 'study 18:00–19:00']);
+    expect(items('2026-12-28')).toEqual(['gym 07:00–07:45', 'study 18:00–19:00']);
   });
   it('a day taken off a subject in Settings loses its study; added back, it gets it again at the study time', async () => {
     await morning('18:30');
