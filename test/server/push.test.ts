@@ -21,7 +21,9 @@ import {
   vapidReady,
 } from '../../src/worker/push.ts';
 import { MAX_PHONES, MAX_SCHEDULE } from '../../src/worker/pushapi.ts';
+import { MAX_HABITS } from '../../src/shared/limits.ts';
 import { call, db, env, sqlite, setUpServerTests, token } from '../harness.ts';
+import type { Db } from '../../src/worker/api.ts';
 
 setUpServerTests();
 
@@ -336,7 +338,7 @@ describe('the reminders API', () => {
       { meals: 'lunch' },
     ])
       expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub(o) })).status, JSON.stringify(o)).toBe(400);
-    expect((await call('/api/push', { method: 'PUT', jwt: alex, body: 'x'.repeat(3000) })).status).toBe(413);
+    expect((await call('/api/push', { method: 'PUT', jwt: alex, body: 'x'.repeat(9000) })).status).toBe(413);
   });
   it('saves a phone and reads it back, for its own person only', async () => {
     expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub({ evening: '21:00' }) })).status).toBe(200);
@@ -604,14 +606,14 @@ describe('the scheduled run', () => {
     // The second habit at its own time; more than 30 minutes late, nothing.
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T21:01:00Z'))).sent).toBe(1);
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-09T20:45:00Z'))).sent).toBe(0);
-    // The API keeps the times, and refuses names, junk and more than 12.
+    // The API keeps the times, and refuses names, junk and more than the silent ceiling (no habit limit, 28 Dec).
     const got = await call('/api/push/get', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) });
     expect(JSON.parse(got.text).habits).toEqual({ hab1: '20:00', hab2: '21:00' });
     for (const habits of [
       { 'Read a book': '20:00' },
       { hab1: '25:00' },
       ['hab1'],
-      Object.fromEntries(Array.from({ length: 13 }, (_, i) => [`h${i}`, '20:00'])),
+      Object.fromEntries(Array.from({ length: MAX_HABITS + 1 }, (_, i) => [`h${i}`, '20:00'])),
     ])
       expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub({ habits }) })).status).toBe(400);
     expect((await put(3000, [['2026-12-08|Read a book', 'h']])).status).toBe(400);
@@ -620,6 +622,93 @@ describe('the scheduled run', () => {
       (await call('/api/push', { method: 'PUT', jwt: alex, body: sub({ morning: null, habits: { hab1: '20:00' } }) }))
         .status,
     ).toBe(200);
+  });
+  it('no habit limit (owner, 28 Dec): every habit’s time is kept, and every habit owed can be in the schedule', async () => {
+    // The longest keys the plan allows, as many as the plan keeps: the save and the 14 days' schedule both fit.
+    const ks = Array.from({ length: MAX_HABITS }, (_, i) => `h${String(i).padStart(39, '0')}`),
+      habits = Object.fromEntries(ks.map((k) => [k, '20:00']));
+    expect((await call('/api/push', { method: 'PUT', jwt: alex, body: sub({ morning: null, habits }) })).status).toBe(
+      200,
+    );
+    const got = await call('/api/push/get', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) });
+    expect(Object.keys(JSON.parse(got.text).habits)).toHaveLength(MAX_HABITS);
+    const days = Array.from({ length: 14 }, (_, i) => `2026-12-${String(8 + i).padStart(2, '0')}`),
+      items = days.map((d) => [`${d}|${ks.join(',')}`, 'h']);
+    expect(
+      (await call('/api/push/schedule', { method: 'PUT', jwt: alex, body: JSON.stringify({ stamp: 1000, items }) }))
+        .status,
+    ).toBe(200);
+    // The 13th habit's reminder comes, as the first's does.
+    expect(
+      (
+        await call('/api/push', {
+          method: 'PUT',
+          jwt: alex,
+          body: sub({ morning: null, habits: { [ks[12] as string]: '20:00' } }),
+        })
+      ).status,
+    ).toBe(200);
+    expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T20:05:00Z'))).sent).toBe(1);
+  });
+  it('two runs at the same minute send a habit due once (re-review, 28 Dec: the claim only while the record is as read)', async () => {
+    await add({ morning: null, habits: { hab1: '20:00', hab2: '20:00' } });
+    expect(
+      (
+        await call('/api/push/schedule', {
+          method: 'PUT',
+          jwt: alex,
+          body: JSON.stringify({ stamp: 1000, items: [['2026-12-08|hab1,hab2', 'h']] }),
+        })
+      ).status,
+    ).toBe(200);
+    const before = sent.length,
+      at = new Date('2026-12-08T20:05:00Z'),
+      runs = await Promise.all([runReminders({ ...env, DB: db }, at), runReminders({ ...env, DB: db }, at)]);
+    expect(runs.map((r) => r.sent).sort()).toEqual([0, 1]);
+    expect(sent.length - before).toBe(1);
+  });
+  it('every habit due on a phone is claimed, and given back, in one statement, however many (review, 28 Dec)', async () => {
+    const ks = Array.from({ length: MAX_HABITS }, (_, i) => `hab${i}`),
+      habits = Object.fromEntries(ks.map((k) => [k, '20:00']));
+    await add({ morning: null, habits });
+    expect(
+      (
+        await call('/api/push/schedule', {
+          method: 'PUT',
+          jwt: alex,
+          body: JSON.stringify({ stamp: 1000, items: [[`2026-12-08|${ks.join(',')}`, 'h']] }),
+        })
+      ).status,
+    ).toBe(200);
+    // The test database, noting each statement that writes the habits' "sent" record (a batch's each counted).
+    const writes: string[] = [];
+    const counted: Db = {
+      prepare(q) {
+        if (/UPDATE push SET habits_sent/.test(q)) writes.push(q);
+        return db.prepare(q);
+      },
+      batch(list) {
+        return db.batch(list);
+      },
+    };
+    const sentRec = () =>
+      JSON.parse(
+        (sqlite.prepare('SELECT habits_sent FROM push WHERE endpoint = ?').get(FCM) as { habits_sent: string | null })
+          .habits_sent ?? '{}',
+      ) as Record<string, string>;
+    // A failed send gives every habit back at once, so the next run sends them.
+    reply = 500;
+    expect((await runReminders({ ...env, DB: counted }, new Date('2026-12-08T20:05:00Z'))).failed).toBe(1);
+    expect(writes).toHaveLength(2);
+    expect(sentRec()).toEqual({});
+    reply = 201;
+    writes.length = 0;
+    expect((await runReminders({ ...env, DB: counted }, new Date('2026-12-08T20:06:00Z'))).sent).toBe(1);
+    expect(writes).toHaveLength(1);
+    expect(Object.keys(sentRec())).toHaveLength(MAX_HABITS);
+    expect(Object.values(sentRec()).every((d) => d === '2026-12-08')).toBe(true);
+    // Claimed: not sent again that day.
+    expect((await runReminders({ ...env, DB: counted }, new Date('2026-12-08T20:10:00Z'))).sent).toBe(0);
   });
   it('sends each meal reminder once, saying only which meal', async () => {
     await add({ morning: null, meals: { lunch: '12:30', dinner: '19:00' } });

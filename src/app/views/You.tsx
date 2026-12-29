@@ -26,7 +26,7 @@ import { RadioGrid, RowBtn, RowLink } from '../components/ui.tsx';
 import { Activity, BarChart, Camera } from '../components/icons.tsx';
 import { NumberTiles, type NumTile } from '../components/Charts.tsx';
 import { SyncLine } from '../components/SyncBar.tsx';
-import { setYouChooser, YOU_VIEWS } from '../lib/subtabs.ts';
+import { YOU_VIEWS } from '../lib/subtabs.ts';
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
@@ -281,11 +281,10 @@ const VIEW: Record<YouView, { l: string; icon: ReactNode }> = {
   progress: { l: 'Progress', icon: <BarChart /> },
   activity: { l: 'History', icon: <Activity /> },
 };
-// In the order a swipe goes through them (subtabs.ts).
+// In their order on screen (subtabs.ts).
 const VIEWS = YOU_VIEWS.map((v) => ({ v, ...VIEW[v] }));
 /** Opens one of You's views: chosen while stuck under the bar (scrolled down), the new view opens at its start, just
- *  under the tabs, not part-way down. `focus`: the tab is focused without scrolling, so the page doesn't nudge. A swipe
- *  (subtabs.ts) opens them this way too. */
+ *  under the tabs, not part-way down. `focus`: the tab is focused without scrolling, so the page doesn't nudge. */
 function chooseYouView(v: YouView, focus: boolean): void {
   const bar = document.querySelector<HTMLElement>('.youtabs'),
     stuck =
@@ -301,7 +300,6 @@ function chooseYouView(v: YouView, focus: boolean): void {
       if (panel) window.scrollBy(0, panel.getBoundingClientRect().top - bar.getBoundingClientRect().bottom);
     });
 }
-setYouChooser((v) => chooseYouView(v, false));
 const tabId = (v: YouView): string => `you-t-${v}`;
 
 /** Progress | History: real tabs (the arrow keys, Home and End move between them and choose, as tabs do),

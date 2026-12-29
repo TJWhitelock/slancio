@@ -21,6 +21,7 @@ import { readDay } from './docs.ts';
 import { habitOwed } from './habits.ts';
 import type { Item } from './today.ts';
 import { wakeBed } from './setup.ts';
+import { MAX_HABITS } from '../../shared/limits.ts';
 
 export type Entry = [at: string, k: 'w' | 'x' | 'o' | 'y' | 'g' | 'q' | 'u' | 'h'];
 /** How far ahead the schedule goes (Fable's review): two weeks, so a phone left closed for days still gets them. */
@@ -121,7 +122,7 @@ export function planSchedule(from: string = today()): Entry[] {
       .filter((x) => open(x, d))
       .map((x) => x.key)
       .filter((k) => /^[A-Za-z0-9_-]{1,40}$/.test(k))
-      .slice(0, 12);
+      .slice(0, MAX_HABITS);
     if (owed.length) out.push([`${d}|${owed.join(',')}`, 'h']);
     for (const x of items) if (workout(x) && 'done' in x && !x.done && TIME.test(x.t)) out.push([`${d}T${x.t}`, 'w']);
     // The day's first 3 study blocks by time (ticking one doesn't bring a fourth in), only while study is tracked.

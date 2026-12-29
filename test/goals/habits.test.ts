@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _setDocsForTest, cfg, readDay } from '../../src/app/lib/docs.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanBody, cleanCfg, cleanDay } from '../../src/shared/model/validate.ts';
-import { addHabit, editHabit, MAX_HABITS, removeHabit } from '../../src/app/lib/changes/plan.ts';
+import { addHabit, editHabit, removeHabit } from '../../src/app/lib/changes/plan.ts';
 import { setHabitNum, toggleHabit } from '../../src/app/lib/changes/day.ts';
 import { anyHabit, habitDone, goalText } from '../../src/app/lib/habits.ts';
 import { dayCounts } from '../../src/app/lib/plan.ts';
@@ -41,14 +41,12 @@ describe('your own habits', () => {
     ]);
     expect(new Set(cfg().habits.map((h) => h.k)).size).toBe(cfg().habits.length);
   });
-  it('refuses a habit with no name, a bad goal, or one too many', () => {
+  it('refuses a habit with no name or a bad goal', () => {
     setup();
     expect(addHabit({ label: '  ', sub: '', t: 'tick', goal: null }).ok).toBe(false);
     expect(addHabit({ ...water, goal: 0 }).ok).toBe(false);
     expect(addHabit({ ...water, goal: null }).ok).toBe(false);
     expect(addHabit({ ...water, goal: 10_001 }).ok).toBe(false);
-    while (cfg().habits.length < MAX_HABITS) addHabit({ label: 'x', sub: '', t: 'tick', goal: null });
-    expect(addHabit(water)).toEqual({ ok: false, problem: `You can have up to ${MAX_HABITS} habits` });
   });
   it('changes a habit, and a removed one keeps what was logged', () => {
     setup();

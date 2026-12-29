@@ -5,7 +5,7 @@
 // (r1a #16). Made-up data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { lastWeek, openSettings, openYou, toTab } from './shell.ts';
+import { lastWeek, openSettings, openYou, stripWeek, toTab } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
@@ -93,7 +93,7 @@ test('Plan week and Week review have their own week: Today stays on its day (r1a
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'ownweek@example.com', day(2, 10));
   // Today on last Wednesday.
-  await page.getByRole('button', { name: 'Last week' }).click();
+  await stripWeek(page, -1);
   const lastWed = day(-5, 10);
   await expect(chosen(page)).toContainText(String(lastWed.getDate()));
   // Plan week opens on Today's week, and its arrows move its own week only.
@@ -118,15 +118,17 @@ test('Plan week and Week review have their own week: Today stays on its day (r1a
   await page.context().close();
 });
 
-test('the week arrows keep 44px on small phones, and the days stay round (r1a #2)', async ({ browser, baseURL }) => {
+test('the days keep 44px on small phones, and stay round (r1a #2; the week arrows went, 28 Dec)', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'arrows@example.com', day(2, 10), 320);
   for (const w of [320, 360, 375, 390]) {
     await page.setViewportSize({ width: w, height: 844 });
-    for (const a of ['Last week', 'Next week']) {
-      const b = await page.getByRole('button', { name: a }).boundingBox();
-      expect(b?.width ?? 0, `${a} at ${w}`).toBeGreaterThanOrEqual(44);
-      expect(b?.height ?? 0, `${a} at ${w}`).toBeGreaterThanOrEqual(44);
+    for (const b of await page.locator('.daynav .dayb').evaluateAll((x) => x.map((e) => e.getBoundingClientRect()))) {
+      expect(b.width, `a day at ${w}`).toBeGreaterThanOrEqual(44);
+      expect(b.height, `a day at ${w}`).toBeGreaterThanOrEqual(44);
     }
     // Every day fits its column, its date still a circle.
     const dn = await page.locator('.daynav .dayb .dn').first().boundingBox();

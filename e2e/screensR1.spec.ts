@@ -50,7 +50,7 @@ test('a 40-character plan name takes the card’s width at 320px, and no word br
   await sheet(page).getByRole('button', { name: 'Add', exact: true }).tap();
   await expect(sheet(page)).toHaveCount(0);
   const card = plans.locator('.plancard', { hasText: LONG });
-  await expect(card.locator('.ptgt')).toHaveText('Daily · 30 min · no exam');
+  await expect(card.locator('.ptgt')).toHaveText('30 min every day · no exam');
   const m = await card.locator('.phead').evaluate((head) => {
     const name = head.querySelector('.pname') as HTMLElement,
       tgt = head.querySelector('.ptgt') as HTMLElement,

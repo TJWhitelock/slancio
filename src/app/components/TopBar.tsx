@@ -1,10 +1,19 @@
-import { type KeyboardEvent, type ReactNode, useEffect } from 'react';
+import {
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+} from 'react';
 import { addD, dayName, dow, fmtD, pd, today, wkStart } from '../../shared/model/dates.ts';
 import { dayCounts } from '../lib/plan.ts';
 import { readDay } from '../lib/docs.ts';
 import { longDate } from '../lib/pickers.ts';
 import {
   claimFocus,
+  closeSheet,
   go,
   GROUP_TITLES,
   groupOf,
@@ -22,7 +31,8 @@ import { goDay, shiftDay } from '../lib/actions.ts';
 import { loadSocialSoon, social } from '../lib/social.ts';
 import { Bell, FindButton } from './Bell.tsx';
 import { MoreIcon } from './ui.tsx';
-import { Book, Calendar, ChevronLeft, ChevronRight, Clock, Gear, History, People, Route, Target } from './icons.tsx';
+import { Calendar as CalendarGrid, usePageSheet } from './pickers.tsx';
+import { Book, Calendar, Clock, Gear, History, People, Route, Target } from './icons.tsx';
 
 /** Screens where you can move between days (the week strip): Today, and the Body log page. Exercise and Diet show
  *  today only (Phase L1). */
@@ -130,9 +140,16 @@ export function TopBar(): ReactNode {
       {/* The tab's name (layout D: Home, Track or You); the segment chosen is said by the segments under it. */}
       {/* Home is titled with its day (combined review, 14 Dec: the month showed nowhere): the day on Today, today on Feed. */}
       <h1 tabIndex={-1}>
-        {/* Today says its day (combined review, 14 Dec); every other page the bottom tab's name. */}
-        {tab === 'today' ? fmtD(ui.date) : GROUP_TITLES[groupOf(tab)]}
+        {/* Today says its day (combined review, 14 Dec), a button that picks any date (owner, 28 Dec: one tap for
+            another week, beside the strip's swipe); every other page the bottom tab's name. */}
+        {tab === 'today' ? <DateTitle /> : GROUP_TITLES[groupOf(tab)]}
       </h1>
+      {/* The date button's description, outside the heading so the heading reads as the date alone. */}
+      {tab === 'today' ? (
+        <span id="tbdate-how" hidden>
+          Choose a date
+        </span>
+      ) : null}
       {/* Feed's search (13 Dec), only for someone who can use it (Friends loaded, a handle chosen). */}
       {tab === 'feed' && social.loaded && social.me ? <FindButton /> : null}
       {shortcutsFor(tab).map((s) => (
@@ -154,6 +171,44 @@ export function TopBar(): ReactNode {
           notices from Slancio, in one place. */}
       {tab === 'today' || tab === 'feed' ? <Bell /> : null}
     </header>
+  );
+}
+
+/**
+ * Today's title, its day, is a button that opens the app's calendar in a sheet (never the phone's own date box, owner
+ * 16 Dec): a date picked is the day shown, and the week strip moves to its week, with the focus back on the date;
+ * Cancel changes nothing. Named by its date, so the heading reads as the date, with its year when it isn't this year
+ * (review 3); what it does is its description.
+ */
+function DateTitle(): ReactNode {
+  const id = useId(),
+    year = ui.date.slice(0, 4),
+    label = year === today().slice(0, 4) ? fmtD(ui.date) : `${fmtD(ui.date)} ${year}`;
+  usePageSheet(id, {
+    title: 'Choose a date',
+    body: (
+      <CalendarGrid
+        label="The day to show"
+        value={ui.date}
+        focus
+        onPick={(d) => {
+          closeSheet();
+          if (d !== ui.date) refocusThen('.topbar .tbdate', () => goDay(d))();
+        }}
+      />
+    ),
+  });
+  return (
+    <button
+      type="button"
+      className="tbdate"
+      aria-describedby="tbdate-how"
+      aria-haspopup="dialog"
+      data-opener="tb-date"
+      onClick={() => openSheet({ k: 'pick', id })}
+    >
+      {label}
+    </button>
   );
 }
 
@@ -197,15 +252,106 @@ function DayArc({ f }: { f: number }): ReactNode {
   );
 }
 
+/** Zoomed in (pinched past 1:1), where a sideways drag pans the screen: no week swipe starts. */
+export const zoomedIn = (scale: number): boolean => scale > 1.01;
+/** How far sideways a drag across the strip must go to change week, and how far it moves under the finger. */
+const WEEK_SWIPE = 50,
+  WEEK_PULL = 0.4,
+  WEEK_PULL_MAX = 60;
+const stillMotion = (): boolean => {
+  try {
+    return matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+};
 /**
- * The week strip: seven days across the width, in the page so it scrolls away, with the week arrows at its ends (Phase
- * L1: they were a row of their own). Each date has an arc for how much of the day is done (a day off counts as
- * complete). The arrows change week (its swipe went, the owner, 15 Dec: a swipe changes subtab); the arrow keys
- * move a day (past Monday or Sunday into the next week) and Home and End go to the ends of the week. Every day is still a Tab stop. Under it, "Back to today" when another day is showing.
+ * A swipe across the week strip changes week (owner, 28 Dec: layout B, the week arrows went): to the left the next
+ * week, to the right the last, the same weekday chosen. It starts only once the finger has gone further sideways than
+ * down, so a scroll stays a scroll (touch-action: pan-y) and a tap stays a tap; the strip follows the finger a little,
+ * except with reduced motion. Zoomed in, no week swipe starts (a pinch still zooms). One finger at a time; the focus, if it was on the strip, stays on its chosen day.
+ * Spread the result on the days' row.
  */
-export function DayStrip(): ReactNode {
+function useWeekSwipe(): {
+  ref: RefObject<HTMLDivElement | null>;
+  onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => void;
+  onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => void;
+  onPointerUp: (e: ReactPointerEvent<HTMLDivElement>) => void;
+  onPointerCancel: (e: ReactPointerEvent<HTMLDivElement>) => void;
+} {
+  const ref = useRef<HTMLDivElement | null>(null),
+    drag = useRef<{ id: number; x: number; y: number; dx: number; lock: '' | 'x' | 'y' } | null>(null);
+  const pull = (dx: number): void => {
+    const el = ref.current;
+    if (!el) return;
+    if (!dx) {
+      el.style.removeProperty('transition');
+      el.style.removeProperty('transform');
+    } else if (!stillMotion()) {
+      el.style.transition = 'none';
+      el.style.transform = `translateX(${Math.max(-WEEK_PULL_MAX, Math.min(WEEK_PULL_MAX, dx * WEEK_PULL))}px)`;
+    }
+  };
+  return {
+    ref,
+    onPointerDown: (e) => {
+      if ((e.pointerType === 'mouse' && e.button !== 0) || !e.isPrimary) return;
+      if (zoomedIn(window.visualViewport?.scale ?? 1)) return;
+      drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, lock: '' };
+    },
+    onPointerMove: (e) => {
+      const d = drag.current;
+      if (!d || d.id !== e.pointerId) return;
+      // A mouse let go off the strip never sent it its pointerup: with no button held, that drag is over.
+      if (e.pointerType === 'mouse' && !(e.buttons & 1)) {
+        drag.current = null;
+        pull(0);
+        return;
+      }
+      if (d.lock === 'y') return;
+      const dx = e.clientX - d.x,
+        dy = e.clientY - d.y;
+      if (!d.lock) {
+        if (Math.abs(dx) > 10 && Math.abs(dx) > 2 * Math.abs(dy)) {
+          d.lock = 'x';
+          // Held by the strip from here, so the tap it ends with is not a tap on a day.
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        } else if (Math.abs(dy) > 10) d.lock = 'y';
+      }
+      if (d.lock === 'x') {
+        d.dx = dx;
+        pull(dx);
+      }
+    },
+    onPointerUp: (e) => {
+      const d = drag.current;
+      if (!d || d.id !== e.pointerId) return;
+      drag.current = null;
+      pull(0);
+      if (d.lock !== 'x' || Math.abs(d.dx) < WEEK_SWIPE) return;
+      const week = (): void => shiftDay(d.dx < 0 ? 7 : -7);
+      if (ref.current?.contains(document.activeElement)) refocusThen(DAY, week)();
+      else week();
+    },
+    onPointerCancel: (e) => {
+      if (drag.current?.id !== e.pointerId) return;
+      drag.current = null;
+      pull(0);
+    },
+  };
+}
+
+/**
+ * The week strip: seven days across the width, in the page so it scrolls away (owner, 28 Dec: layout B, no week arrows,
+ * so every day keeps 44px or more on the smallest phone). Each date has an arc for how much of the day is done (a day
+ * off counts as complete). A swipe across the days changes week; the arrow keys move a day (past Monday or Sunday into
+ * the next week) and Home and End go to the ends of the week. Every day is a Tab stop. For screen readers, Last week and
+ * Next week buttons, off the screen and out of the Tab order. Under it, "Back to today" when another day is showing.
+ */
+export function DayStrip({ dateTop = false }: { dateTop?: boolean } = {}): ReactNode {
   const ws = wkStart(ui.date),
-    t = today();
+    t = today(),
+    swipe = useWeekSwipe();
   useRefocus();
   const onKey = (e: KeyboardEvent): void => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -224,18 +370,22 @@ export function DayStrip(): ReactNode {
     refocusThen(DAY, () => goDay(to))();
   };
   return (
-    <nav className="daynav" aria-label="Choose a day">
+    <nav className="daynav" aria-label="Choose a day" aria-describedby="daynav-how">
+      <span className="sr" id="daynav-how">
+        {dateTop
+          ? 'Use the arrow keys, Last week and Next week, or the date at the top for another week.'
+          : 'Use the arrow keys, or Last week and Next week, for another week.'}
+      </span>
       <div className="dayrow">
         <button
           type="button"
-          className="wkarrow wk-prev"
+          className="sr wk-prev"
+          tabIndex={-1}
           aria-label="Last week"
           onClick={refocusThen('.daynav .wk-prev', () => shiftDay(-7))}
-        >
-          <ChevronLeft />
-        </button>
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: the keys only add to the day buttons inside, each a real button */}
-        <div className="days" onKeyDown={onKey}>
+        />
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: the keys and the swipe only add to the day buttons inside, each a real button; screen readers have Last week and Next week */}
+        <div className="days" onKeyDown={onKey} {...swipe}>
           {Array.from({ length: 7 }, (_, i) => addD(ws, i)).map((d) => {
             const c = dayCounts(d),
               off = !!readDay(d).off,
@@ -276,12 +426,11 @@ export function DayStrip(): ReactNode {
         </div>
         <button
           type="button"
-          className="wkarrow wk-next"
+          className="sr wk-next"
+          tabIndex={-1}
           aria-label="Next week"
           onClick={refocusThen('.daynav .wk-next', () => shiftDay(7))}
-        >
-          <ChevronRight />
-        </button>
+        />
       </div>
       {ui.date === t ? null : (
         <button type="button" className="btn tonal sm today-back" onClick={refocusThen(DAY, () => shiftDay(0))}>

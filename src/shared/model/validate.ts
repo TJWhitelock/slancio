@@ -2,7 +2,7 @@
 // Each field is checked for type, length and range, and anything unexpected is dropped,
 // so a damaged or malicious file cannot put code or odd values into the app.
 import { cleanKit, EXERCISES, type Level } from './library.ts';
-import { isMonthName } from '../limits.ts';
+import { isMonthName, MAX_HABITS } from '../limits.ts';
 import { iso, pd, uid } from './dates.ts';
 import { ALL_SLOTS, KINDS, LOOKS, MAX_EXTRA, OFFS, SLOTS, defaultCfg } from './defaults.ts';
 import { ALLERGENS, cleanPrefs } from './prefs.ts';
@@ -124,11 +124,13 @@ export const cleanWeighDays = (v: unknown): number[] =>
     .map((x) => cleanNum(x, 0, 6))
     .filter((x): x is number => x != null)
     .map(Math.round);
-/** Which daily items show: up to 30 short keys, each on unless false. */
+/** A day's or Show on Today's keys: every habit, with room for the built-in daily items (no habit limit, 28 Dec). */
+const DAILY_KEYS = MAX_HABITS + 30;
+/** Which daily items show: short keys, each on unless false. */
 export function cleanShow(v: unknown): Record<string, boolean> {
   const out: Record<string, boolean> = {},
     sh = asObject(v);
-  for (const k of Object.keys(sh).slice(0, 30)) if (cleanId(k)) out[k] = sh[k] !== false;
+  for (const k of Object.keys(sh).slice(0, DAILY_KEYS)) if (cleanId(k)) out[k] = sh[k] !== false;
   return out;
 }
 /** The areas tracked. Missing or strange: everything on, food as meals, so plans from before this setting are
@@ -271,9 +273,10 @@ export function cleanWhen(v: unknown): HabitWhen | undefined {
   const t = w.times;
   return typeof t === 'number' && Number.isInteger(t) && t >= 1 && t <= 7 ? { times: t } : undefined;
 }
-/** The habits: up to 12, never one of the built-in daily items' keys, each key once (the first valid one wins). */
+/** The habits: up to the habits' ceiling, never one of the built-in daily items' keys, each key once (the first valid one
+ *  wins). */
 export function cleanHabits(v: unknown): Habit[] {
-  return asList(v, 12)
+  return asList(v, MAX_HABITS)
     .map((x) => {
       const h = asObject(x);
       const out: Habit = { k: cleanId(h.k) ?? '', label: cleanText(h.label, 60), sub: cleanText(h.sub, 160) };
@@ -813,13 +816,13 @@ export function cleanDay(raw: unknown): Day {
   const br = cleanNum(r.brisk, 0, 1440);
   if (br) o.brisk = Math.round(br);
   const hb = asObject(r.hab),
-    hk = Object.keys(hb).slice(0, 30);
+    hk = Object.keys(hb).slice(0, DAILY_KEYS);
   if (hk.length) {
     o.hab = {};
     for (const k of hk) if (cleanId(k) && hb[k] === true) o.hab[k] = true;
   }
   const hn = asObject(r.habn),
-    nk = Object.keys(hn).slice(0, 30);
+    nk = Object.keys(hn).slice(0, DAILY_KEYS);
   for (const k of nk) {
     const v = Math.round(cleanNum(hn[k], 0, MAX_HABIT_NUM) ?? 0);
     if (cleanId(k) && v > 0) (o.habn ??= {})[k] = v;

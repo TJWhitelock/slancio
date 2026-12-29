@@ -101,10 +101,10 @@ describe('each plan in its own unit', () => {
     // What is left that nothing planned covers: 5 h less 55 min done less the 1 h 30 block still to come.
     expect(V.notPlannedText(p)).toBe('2 h 35 not planned');
     expect(V.notPlannedText(sp)).toBe('30 min not planned');
-    expect(V.targetText(PRACTICE)).toBe('Weekly · 5 h');
-    expect(V.targetText(SPANISH)).toBe('Daily · 30 min');
-    expect(V.targetText({ ...SPANISH, days: [0, 30, 30, 30, 30, 30, 0] })).toBe('Daily · 30 min · Mon–Fri');
-    expect(V.targetText({ ...SPANISH, days: [0, 60, 30, 30, 30, 30, 0] })).toBe('Daily · 3 h a week');
+    expect(V.targetText(PRACTICE)).toBe('5 h a week');
+    expect(V.targetText(SPANISH)).toBe('30 min every day');
+    expect(V.targetText({ ...SPANISH, days: [0, 30, 30, 30, 30, 30, 0] })).toBe('30 min on Mon to Fri');
+    expect(V.targetText({ ...SPANISH, days: [0, 60, 30, 30, 30, 30, 0] })).toBe('3 h a week on Mon to Fri');
     expect(V.ofText(65, 120)).toBe('1 h 05 of 2 h');
     expect(V.weekFigureText([25, 25, 25, 25, 25, 25, 25])).toBe('About 2 h 55 a week');
   });
@@ -119,8 +119,8 @@ describe('each plan in its own unit', () => {
   it('the Study tab shows both cards, their units, the exams with countdowns and "Plan it"', () => {
     const h = html('Study'),
       t = text(h);
-    expect(t).toContain('Practice Exam Weekly · 5 h');
-    expect(t).toContain('Spanish Daily · 30 min · no exam');
+    expect(t).toContain('Practice Exam 5 h a week');
+    expect(t).toContain('Spanish 30 min every day · no exam');
     expect(t).toContain('0 min of 5 h this week');
     expect(t).toContain('0 of 30 min today');
     expect(t).toContain('3 h 30 not planned · Plan it');
@@ -152,8 +152,8 @@ describe('Settings › Plans and exams', () => {
     setUi({ settings: true, morePage: 'studyset' });
     const h = html('More'),
       t = text(h);
-    expect(h).toContain('aria-label="Practice Exam, Weekly · 5 h, edit plan"');
-    expect(h).toContain('aria-label="Spanish, Daily · 30 min, edit plan"');
+    expect(h).toContain('aria-label="Practice Exam, 5 h a week, edit plan"');
+    expect(h).toContain('aria-label="Spanish, 30 min every day, edit plan"');
     expect(h).toContain('aria-label="Exam Part A, in 60 days · 15 Jan"');
     expect(h).toContain('aria-label="Exam Part B, in 150 days · 15 Apr"');
     expect(h).toContain('aria-label="Add an exam to Spanish"');
@@ -301,7 +301,7 @@ describe('screen-reader names', () => {
     expect(h).toContain('aria-label="More for the study timer"');
     expect(h).toContain('aria-label="Plan: Practice Exam"');
     expect(h).toContain('aria-label="Plan it for Practice Exam, 3 h 30 not planned"');
-    expect(h).toContain('aria-label="Spanish, Daily · 30 min, edit plan"');
+    expect(h).toContain('aria-label="Spanish, 30 min every day, edit plan"');
     expect(h).toContain('aria-label="Options for Practice Exam"');
     expect(h).toContain('aria-label="Exams for Practice Exam"');
     expect(h).toContain('aria-labelledby="pl-h"');
@@ -391,5 +391,65 @@ describe('plan shades', () => {
           expect(contrast(c, look.tokens[bg] ?? ''), `${k}: ${c} on ${bg}`).toBeGreaterThanOrEqual(3);
     expect(V.SHADE_NAMES).toHaveLength(6);
     expect(V.shadeClass({ shade: 9 })).toBe('sh0');
+  });
+});
+
+describe('Your first week’s Study line (Tom’s review, 28 Dec)', () => {
+  it('worded from the actual days, never "Daily" beside "Weekends"', async () => {
+    const V = await import('../../src/app/lib/studyview.ts');
+    const plan = (o: Partial<import('../../src/shared/model/studyplans.ts').StudyPlan>) => ({
+      id: 'x',
+      name: 'test2',
+      shade: 0,
+      target: 'daily' as const,
+      week: 0,
+      days: [0, 0, 0, 0, 0, 0, 0],
+      exams: [],
+      ...o,
+    });
+    expect(V.planWords(plan({ days: [60, 0, 0, 0, 0, 0, 60] }))).toBe('1 h on Sat, Sun');
+    expect(V.planWords(plan({ name: 'TEST', days: [120, 120, 120, 120, 120, 120, 120] }))).toBe('2 h every day');
+    expect(V.planWords(plan({ days: [0, 30, 30, 30, 30, 30, 0] }))).toBe('30 min on Mon to Fri');
+    expect(V.planWords(plan({ days: [0, 60, 30, 0, 30, 0, 0] }))).toBe('2 h a week on Mon, Tue, Thu');
+    // Different minutes on all seven days: one figure, then the days (review 4).
+    expect(V.planWords(plan({ days: [120, 60, 60, 60, 60, 60, 120] }))).toBe('9 h a week, every day');
+    expect(V.planWords(plan({ target: 'weekly', week: 300 }))).toBe('5 h a week');
+    expect(V.planWords(plan({}))).toBe('No study days yet');
+  });
+  it('set-up’s subject rows say the same, never "1 h a day · Weekends" (review 4)', async () => {
+    useDocs();
+    await load('views/setup/StudyStep.tsx', 'StudyStep');
+    const sub = (o: Record<string, unknown>) => ({
+      name: 'Practice Exam',
+      target: 'daily',
+      mins: 60,
+      preset: null,
+      days: [],
+      exam: '',
+      ...o,
+    });
+    const t = text(
+      html('StudyStep', {
+        d: {
+          gone: [],
+          subjects: [
+            sub({ preset: 'weekends', days: [6, 0] }),
+            sub({ name: 'Part A', mins: 30, preset: 'weekdays', days: [1, 2, 3, 4, 5] }),
+            sub({ name: 'Part B', preset: 'every', days: [1, 2, 3, 4, 5, 6, 0] }),
+            sub({ name: 'Part C', preset: 'custom', days: [4, 1] }),
+            sub({ name: 'Part D', target: 'weekly', mins: 300 }),
+            sub({ name: 'Part E', target: null, mins: 0 }),
+          ],
+        },
+        set: () => {},
+      }),
+    );
+    expect(t).toContain('Practice Exam 1 h on Sat, Sun ');
+    expect(t).toContain('Part A 30 min on Mon to Fri ');
+    expect(t).toContain('Part B 1 h every day ');
+    expect(t).toContain('Part C 1 h on Mon, Thu ');
+    expect(t).toContain('Part D 5 h a week ');
+    expect(t).toContain('Part E Not finished ');
+    expect(t).not.toMatch(/a day|Weekends|Weekdays ·|· Every day/);
   });
 });

@@ -4,6 +4,7 @@
 // - Signing (VAPID, RFC 8292) and encrypting (aes128gcm, RFC 8291) a push. The message itself only says which
 //   reminder it is, so nothing from anyone's data goes through Apple's, Google's or anyone else's push servers.
 import type { Db } from './api.ts';
+import { MAX_HABITS } from '../shared/limits.ts';
 
 /** The reminders tables (schema.sql has the same statements, with a note on each column). */
 const PUSH_TABLES: readonly string[] = [
@@ -98,15 +99,16 @@ export function cleanMeals(v: unknown): Partial<Record<MealSlot, string>> | null
 /** Habit reminders (owner, 18 Dec): per habit on each phone, "if not done by" a time. The phone's times are habit key
  *  → "HH:MM" (habit keys are the plan's random ids, never names); the schedule says, per day, which habits are still
  *  owed and unticked ('h' "YYYY-MM-DD|key,key"). The push says only "Habits". */
-export const MAX_HABIT_TIMES = 12;
 const HABIT_KEY = /^[A-Za-z0-9_-]{1,40}$/;
-export const AT_HABITS =
-  /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\|[A-Za-z0-9_-]{1,40}(,[A-Za-z0-9_-]{1,40}){0,11}$/;
-/** A phone's habit reminder times, as sent: at most 12, each a key and "HH:MM". Null if anything is off or missing. */
+export const AT_HABITS = new RegExp(
+  `^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])\\|[A-Za-z0-9_-]{1,40}(,[A-Za-z0-9_-]{1,40}){0,${MAX_HABITS - 1}}$`,
+);
+/** A phone's habit reminder times, as sent: up to the habits' ceiling, each a key and "HH:MM". Null if anything is off
+ *  or missing. */
 export function cleanHabitTimes(v: unknown): Record<string, string> | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const e = Object.entries(v);
-  if (e.length > MAX_HABIT_TIMES) return null;
+  if (e.length > MAX_HABITS) return null;
   const out: Record<string, string> = {};
   for (const [k, at] of e) {
     if (!HABIT_KEY.test(k) || typeof at !== 'string' || !TIME.test(at)) return null;
@@ -677,43 +679,31 @@ export async function runReminders(
     // chose still comes in quiet hours, as their other chosen times do.
     const hk = habitsDue(s, now, owedHabits.get(`${s.user}|${today}`) ?? new Set());
     if (hk.length) {
-      const claimed: string[] = [];
+      // All of them claimed in one statement, however many (review, 28 Dec): only while the "sent" record is as this run
+      // read it, so another run that got there first sends them and this one sends nothing.
       items.push({
         kind: 'h',
         a: null,
         ref: `${today}|h`,
         ttl: LATE_MINS * 60,
-        claim: async () => {
-          for (const k of hk) {
-            const path = `$."${k}"`;
-            if (
-              await db
-                .prepare(
-                  `UPDATE push SET habits_sent = json_set(${H_SENT_OBJ}, ?, ?)
-                 WHERE endpoint = ? AND COALESCE(CASE WHEN ${H_IS_OBJ} THEN json_extract(habits_sent, ?) END, '') IS NOT ?
-                 RETURNING endpoint`,
-                )
-                .bind(path, today, s.endpoint, path, today)
-                .first()
+        claim: async () =>
+          !!(await db
+            .prepare(
+              `UPDATE push SET habits_sent = json_patch(${H_SENT_OBJ}, ?) WHERE endpoint = ? AND habits_sent IS ?
+               RETURNING endpoint`,
             )
-              claimed.push(k);
-          }
-          return claimed.length > 0;
-        },
+            .bind(JSON.stringify(Object.fromEntries(hk.map((k) => [k, today]))), s.endpoint, s.habits_sent ?? null)
+            .first()),
+        // Each one back as it was (null takes it out), in one statement too.
         giveBack: async () => {
           const was = readMap(s.habits_sent);
-          for (const k of claimed) {
-            const path = `$."${k}"`,
-              before = was[k];
-            await db
-              .prepare(
-                typeof before === 'string'
-                  ? `UPDATE push SET habits_sent = json_set(${H_SENT_OBJ}, ?, ?) WHERE endpoint = ?`
-                  : `UPDATE push SET habits_sent = json_remove(${H_SENT_OBJ}, ?) WHERE endpoint = ?`,
-              )
-              .bind(...(typeof before === 'string' ? [path, before, s.endpoint] : [path, s.endpoint]))
-              .run();
-          }
+          await db
+            .prepare(`UPDATE push SET habits_sent = json_patch(${H_SENT_OBJ}, ?) WHERE endpoint = ?`)
+            .bind(
+              JSON.stringify(Object.fromEntries(hk.map((k) => [k, typeof was[k] === 'string' ? was[k] : null]))),
+              s.endpoint,
+            )
+            .run();
         },
       });
     }

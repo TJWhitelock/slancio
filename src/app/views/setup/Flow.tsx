@@ -12,7 +12,7 @@ import { addD, DN, dow } from '../../../shared/model/dates.ts';
 import { cfg } from '../../lib/docs.ts';
 import * as F from '../../lib/flow.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
-import { targetText } from '../../lib/studyview.ts';
+import { planWords } from '../../lib/studyview.ts';
 import { usePageSheet } from '../../components/pickers.tsx';
 import { OptionList } from '../../components/ui.tsx';
 import { timesMode } from '../../lib/areas.ts';
@@ -130,10 +130,13 @@ function summary(area: SetupArea): string {
     const kcal = kcalInUse(s.kcal, s.sex);
     return `${dietLabel(s.diet ?? 'any')} · ${kcal || s.protein ? `${kcal ? `${kcal.toLocaleString('en-GB')} kcal · ` : ''}${s.protein} g protein` : 'No targets'}`;
   }
-  if (area === 'study')
+  if (area === 'study') {
+    // A paused plan says so, as Study and Settings do (review 4).
+    const paused = s.pausedPlans ?? [];
     return studyPlans()
-      .map((p) => `${p.name} · ${targetText(p)}`)
+      .map((p) => `${p.name} · ${paused.includes(p.id) ? 'Paused' : planWords(p)}`)
       .join('; ');
+  }
   // The gym's days and time are Exercise's now (onboarding redesign, 20 Dec; mockup 18).
   return 'Wake-up, bedtime and work';
 }
@@ -258,6 +261,18 @@ function LastLook(): ReactNode {
         ) : null}
         {areas.includes('study') ? (
           <ChangeRow what="Study" line={summary('study')} open={() => F.openArea('study')} />
+        ) : null}
+        {/* Habits, the fourth area (Tom's review, 28 Dec): their names, and Change opens Your habits again. */}
+        {cfg().settings.track.habits ? (
+          <ChangeRow
+            what="Habits"
+            line={
+              cfg()
+                .habits.map((h) => h.label)
+                .join(', ') || 'None yet'
+            }
+            open={F.openHabitsAgain}
+          />
         ) : null}
         <ChangeRow
           what="Plan by"

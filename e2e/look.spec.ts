@@ -3,7 +3,7 @@
 // no tick animation when the phone asks for reduced motion.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { toWorkout, openSettings, goTab } from './shell.ts';
+import { toWorkout, openSettings, goTab, stripWeek } from './shell.ts';
 
 const USER = 'look@example.com';
 
@@ -55,8 +55,8 @@ test('the top bar shows the tab’s name and stays; the day is shown once', asyn
   for (const n of ['Previous day', 'Next day']) await expect(page.getByRole('button', { name: n })).toHaveCount(0);
   await expect(page.locator('.todayhero')).not.toContainText('Today ·');
   await expect(page.getByRole('button', { name: 'Back to today' })).toHaveCount(0);
-  // Week arrows sit at the ends of the strip; away from today, a way back appears under it.
-  await page.locator('.daynav').getByRole('button', { name: 'Next week' }).click();
+  // Away from today (another week), a way back appears under the strip.
+  await stripWeek(page, 1);
   const back = page.getByRole('button', { name: 'Back to today' });
   await expect(back).toBeVisible();
   // A button, not a text link: it sits on a fill.

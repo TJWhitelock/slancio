@@ -18,6 +18,11 @@ function workoutOn(d: string, b: { label: string }): string {
     w = cfg().workouts[choice];
   return choice === CLASS_ID ? cap(classNoun()) : (w?.name ?? b.label);
 }
+/** That workout's own minutes as built (one source for a workout's length, Tom's review 28 Dec), or 0 for a class. */
+function workoutMins(d: string): number {
+  const choice = suggestion(d).choice;
+  return choice === CLASS_ID ? 0 : (cfg().workouts[choice]?.mins ?? 0);
+}
 const isWorkMark = (x: Item): boolean =>
   x.k === 'marker' && !!x.b.e && (x.b.kind === 'note' || x.b.kind === 'free') && /work/i.test(x.b.label);
 
@@ -93,7 +98,8 @@ export function dayRows(d: string, max = 5): DayRow[] {
       const m = x.session.mins ?? (x.t && x.e ? mins(x.t, x.e) : 0);
       out.push({ at: x.t, label: [x.label, m > 0 ? hm(m) : ''].filter(Boolean).join(' · '), cls: 's-train' });
     } else if (x.k === 'block' && !x.skip && (x.b.kind === 'gym' || x.b.kind === 'study')) {
-      const m = blockMinutes(x.b);
+      // A gym time says its workout's own length (the time held for it can be longer); study the time it has.
+      const m = (x.b.kind === 'gym' && workoutMins(d)) || blockMinutes(x.b);
       out.push(
         x.b.kind === 'gym'
           ? {

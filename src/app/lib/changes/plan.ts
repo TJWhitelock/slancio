@@ -38,6 +38,7 @@ import { setOff } from './day.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 import { dated } from './dated.ts';
 import { historyOf } from '../../../shared/model/history.ts';
+import { MAX_HABITS } from '../../../shared/limits.ts';
 import { cleanPrefs, type MealPrefs, type Rotation, rotations } from '../../../shared/model/rotations.ts';
 import { LOOKS, SLOTS } from '../../../shared/model/defaults.ts';
 import { cleanTint, type Tint } from '../../../shared/model/tint.ts';
@@ -512,7 +513,8 @@ export function removeSubject(n: string): void {
 }
 
 /* ----- habits ----- */
-export const MAX_HABITS = 12;
+/** At the habits' ceiling (re-review, 28 Dec): refused with this, never kept and then dropped by the plan's cleaner. */
+export const HABITS_FULL = `${MAX_HABITS} habits is the most there’s room for.`;
 export interface HabitForm {
   label: string;
   sub: string;
@@ -572,10 +574,10 @@ function details(h: Habit | undefined): Partial<Habit> {
     ...(noCue ? { noCue } : {}),
   };
 }
-/** Adds a habit (up to 12), switched on for Today. */
+/** Adds a habit, switched on for Today (up to the ceiling). */
 export function addHabit(f: HabitForm): Outcome {
   const c = cfg();
-  if (c.habits.length >= MAX_HABITS) return refuse(`You can have up to ${MAX_HABITS} habits`);
+  if (c.habits.length >= MAX_HABITS) return refuse(HABITS_FULL);
   const h = habitFrom(f);
   if (typeof h === 'string') return refuse(h);
   const taken = new Set(c.habits.map((x) => x.k));

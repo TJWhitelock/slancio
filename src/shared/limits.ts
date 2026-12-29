@@ -9,3 +9,9 @@ export const MAX_DOC_BYTES = 262_144; // 256 KB per saved document
 // Documents per person: settings, body log, and one per month of logs (a little over five years).
 // 62 × 256 KB caps one person at about 16 MB. A heavily used month is about 80 KB.
 export const MAX_DOCS = 62;
+// Habits per plan (owner, 28 Dec: "ideally we don't need a cap"): far above real use. At it, a new habit is refused
+// with one line ("50 habits is the most there's room for."), so none is kept and then dropped by the plan's cleaner.
+// 50 keeps the habits themselves well inside a plan's 256 KB. It does not bound the plan's size: the history grows
+// with every rename, add and removal (ledger.names in history.ts, never pruned), which is tracked separately as review
+// item #8.
+export const MAX_HABITS = 50;

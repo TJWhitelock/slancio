@@ -3,7 +3,7 @@
 // day's workout on Today and Train, the past staying as it was after a plan change, and a day saved as it was.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, MARK, seed } from './fixture.ts';
-import { said, finishWorkout, lastWeek, openSettings, goTab, dayOff } from './shell.ts';
+import { said, finishWorkout, lastWeek, openSettings, goTab, dayOff, stripWeek } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
@@ -43,8 +43,7 @@ const settings = async (p: Page, ...rows: RegExp[]): Promise<void> => {
 /** The labels of the rows on the day picked in the week strip (`back` weeks back, `n`th day, Monday first). */
 async function rowsOn(p: Page, weeks: number, n: number): Promise<string[]> {
   await p.goto('/#today');
-  for (let i = 0; i < Math.abs(weeks); i++)
-    await p.getByRole('button', { name: weeks < 0 ? /^‹ Last week|^Last week/ : /^Next week/ }).click();
+  for (let i = 0; i < Math.abs(weeks); i++) await stripWeek(p, weeks < 0 ? -1 : 1);
   await p.locator('.daynav .dayb').nth(n).click();
   const labels = await p.locator('ul.timeline li.row .what').allInnerTexts();
   await p.getByRole('button', { name: 'Back to today' }).click();
@@ -292,8 +291,8 @@ test('a day saved as it was (its plan compacted away) reads "Saved as it was", s
     },
   );
   const page = await open(browser, baseURL, 'planfrozen@example.com', day(2, 10), text);
-  await page.getByRole('button', { name: /Last week/ }).click();
-  await page.getByRole('button', { name: /Last week/ }).click();
+  await stripWeek(page, -1);
+  await stripWeek(page, -1);
   await page.locator('.daynav .dayb').first().click();
   await expect(page.locator('#app .saved')).toHaveText('Saved as it was');
   // Its rows come from its record: what was ticked, by the name it had, with nothing to tap.
@@ -357,7 +356,7 @@ test('a day and a week gone by show the targets they had: Today’s protein figu
   );
   const page = await open(browser, baseURL, 'planpastfig@example.com', day(2, 10), text);
   await expect(page.locator('#app')).toContainText('/ 100 g');
-  await page.getByRole('button', { name: /Last week/ }).click();
+  await stripWeek(page, -1);
   await page.locator('.daynav .dayb').first().click();
   await expect(page.locator('#app')).toContainText('/ 80 g');
   await expect(page.locator('#app')).not.toContainText('/ 100 g');

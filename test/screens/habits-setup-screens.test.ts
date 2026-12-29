@@ -26,6 +26,22 @@ const text = (h: string): string =>
     .replace(/&#x27;|&#39;/g, "'")
     .replace(/&amp;/g, '&')
     .replace(/\s+/g, ' ');
+const VOID = new Set(['area', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+/** The opening tags of the first element whose tag has `mark`, and of every element it is inside, in static markup. */
+function openTagsAround(h: string, mark: string): string[] {
+  const open: string[] = [];
+  for (const m of h.matchAll(/<\/?([a-zA-Z][\w-]*)[^>]*>/g)) {
+    const tag = m[0],
+      name = (m[1] ?? '').toLowerCase();
+    if (tag.startsWith('</')) {
+      open.pop();
+      continue;
+    }
+    if (tag.includes(mark)) return [...open, tag];
+    if (!VOID.has(name) && !tag.endsWith('/>')) open.push(tag);
+  }
+  throw new Error(`no element with ${mark}`);
+}
 beforeAll(async () => {
   for (const f of [
     'views/onboarding/about.tsx',
@@ -131,6 +147,11 @@ const made = (s: string): string => {
 const pressed = (h: string): number => (h.match(/aria-pressed="true"|aria-checked="true"/g) ?? []).length;
 
 describe('the habit sheet', () => {
+  it('nothing assumed (Tom’s review, 28 Dec): one of your own opens with no way to log it chosen, and asks for one', () => {
+    docs();
+    expect(pressed(sheet(null, { label: '', own: true }))).toBe(0);
+    expect(pressed(sheet(null))).toBe(0);
+  });
   it('Steps: the goal a day empty, its one helper line, the i button; nothing selected anywhere', () => {
     const h = sheet(made('steps')),
       t = text(h);
@@ -210,7 +231,8 @@ describe('the habit sheet', () => {
     expect(t).toContain('Name');
     expect(t).toContain('How you log it');
     expect(t).not.toMatch(/Done or not|like 8 glasses|20 minutes of reading|two months|Start from|Body/);
-    expect(t).toContain('How long (optional) Not set');
+    // No way to log it chosen yet, so no length is asked (it comes with Tick).
+    expect(t).not.toContain('How long');
     expect(h).not.toMatch(/value="\d+"/);
   });
   it('no number is filled in for any start, and nothing says "safe"', () => {
@@ -219,6 +241,20 @@ describe('the habit sheet', () => {
       expect(h, s).not.toMatch(/value="\d+"/);
       expect(text(h), s).not.toMatch(/\bsafer?\b|streak|NHS|GP\b/i);
     }
+  });
+});
+
+describe('Your first week', () => {
+  it('a Habits row with the habits and Change, when habits are tracked (Tom’s review, 28 Dec)', () => {
+    docs({}, (c) => {
+      c.settings.start = addD(MON, -14);
+      c.habits = [
+        { k: 'a', label: 'Steps', sub: '', start: 'steps', t: 'count', goal: 4500 },
+        { k: 'b', label: 'Water', sub: '', start: 'water' },
+      ];
+    });
+    const t = text(renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view: 'last' })));
+    expect(t).toContain('Habits Steps, Water Change');
   });
 });
 
@@ -240,6 +276,38 @@ describe('Settings › Habits', () => {
     // One Steps (review, 28 Dec): no separate steps switch beside the Steps habit.
     expect(h).not.toContain('set-steps');
     expect(t).not.toMatch(/Steps,? Off/);
+  });
+  it('at the ceiling (re-review, 28 Dec): one line in place of + Add a habit, and only then', () => {
+    for (const n of [49, 50]) {
+      docs({}, (c) => {
+        c.settings.start = addD(MON, -14);
+        c.habits = Array.from({ length: n }, (_, i) => ({ k: `h${i}`, label: `Habit ${i + 1}`, sub: '' }));
+      });
+      const t = text(renderToStaticMarkup(el('views/settings/look.tsx', 'Look', {})));
+      if (n === 49) {
+        expect(t).toContain('+ Add a habit');
+        expect(t).not.toContain('the most there');
+      } else {
+        expect(t).not.toContain('+ Add a habit');
+        expect(t).toContain('50 habits is the most there’s room for.');
+      }
+    }
+  });
+  it('no limit (owner, 28 Dec): + Add a habit with 12 habits, and with 30, never hidden', () => {
+    for (const n of [12, 30, 49]) {
+      docs({}, (c) => {
+        c.settings.start = addD(MON, -14);
+        c.habits = Array.from({ length: n }, (_, i) => ({ k: `h${i}`, label: `Habit ${i + 1}`, sub: '' }));
+      });
+      const h = renderToStaticMarkup(el('views/settings/look.tsx', 'Look', {})),
+        t = text(h);
+      expect(t, String(n)).toContain('+ Add a habit');
+      expect(t, String(n)).not.toMatch(/the most you can have/);
+      // Neither the button nor anything round it is hidden (the hidden attribute, or display: none).
+      expect(openTagsAround(h, 'data-opener="habit-add"'), String(n)).not.toContainEqual(
+        expect.stringMatching(/\shidden(?=[\s=>/])|display:\s*none/),
+      );
+    }
   });
 });
 

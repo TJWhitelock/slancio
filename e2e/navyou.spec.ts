@@ -71,7 +71,8 @@ test('three tabs (layout D), You last; a top bar on every tab with its name and 
     const b = await box(page, '#app .topbar');
     expect(b.h, name).toBeGreaterThanOrEqual(50);
     expect(b.h, name).toBeLessThanOrEqual(54);
-    const btns = bar(page).getByRole('button');
+    // Today's title is itself a button that picks a date (28 Dec); the shortcuts come after it.
+    const btns = bar(page).locator('button:not(.tbdate)');
     // The segment's shortcuts, then the bell last on Home only (Today and Feed, 17 Dec).
     const all = name === 'Today' || name === 'Feed' ? [...labels, 'Notifications'] : [...labels];
     await expect(btns, name).toHaveCount(all.length);
@@ -253,7 +254,7 @@ test('at 320px with large text in dark: every tab fits, targets are 44px, and th
     await goTab(page, name);
     await expect(
       name === 'Today'
-        ? page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ })
+        ? page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( \d{4})?$/ })
         : h1(page, title),
     ).toBeVisible();
     // The segments fit too, each a 44px target.

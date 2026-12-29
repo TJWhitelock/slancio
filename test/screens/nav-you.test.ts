@@ -24,7 +24,9 @@ async function load(file: string, name: string): Promise<void> {
 const html = (name: string): string => renderToStaticMarkup(createElement(V[name] as Screen));
 const text = (h: string): string => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 /** The aria-labels of the top bar's buttons, in order. */
-const shortcuts = (h: string): string[] => [...h.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((m) => m[1] ?? '');
+const shortcuts = (h: string): string[] =>
+  // The shortcuts after the title (Today's title is itself a button that picks a date, 28 Dec).
+  [...h.matchAll(/<button(?![^>]*class="tbdate")[^>]*aria-label="([^"]+)"/g)].map((m) => m[1] ?? '');
 
 const TODAY = addD(MON, 30); // a Wednesday, the plan's fifth week
 const youAt = { tab: 'you', settings: false, morePage: null, workout: false };
@@ -75,7 +77,12 @@ describe('the top bar', () => {
       const h = html('TopBar');
       // Layout D: the bottom tab's name (Home, Health, Study or You); Today says its day (combined review, 14 Dec).
       const title = tab === 'today' ? fmtD(ui.date) : GROUP_TITLES[groupOf(tab)];
-      expect(h, tab).toContain(`<h1 tabindex="-1">${title}</h1>`);
+      // Today's title is a button that picks a date (owner, 28 Dec), with its day as its words.
+      expect(h, tab).toMatch(
+        tab === 'today'
+          ? new RegExp(`<h1 tabindex="-1"><button[^>]*class="tbdate"[^>]*>${title}</button></h1>`)
+          : new RegExp(`<h1 tabindex="-1">${title}</h1>`),
+      );
       expect(h, tab).not.toContain('class="sr"');
       expect(h, tab).not.toContain('class="me"');
       expect(h, tab).not.toContain('ctx');

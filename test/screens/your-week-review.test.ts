@@ -317,7 +317,8 @@ describe('should-fixes', () => {
       )) as { SplitSheet: FunctionComponent<{ id: string; a: unknown }> },
       a = cleanAnswers(cfg().trainer ?? {}),
       h = renderToStaticMarkup(createElement(SplitSheet, { id: 'fb3', a }));
-    const m = /about (\d+) minutes each/.exec(h);
+    // The sessions' own range, or one figure (one source for a workout's length, Tom's review 28 Dec).
+    const m = /about (?:\d+ to )?(\d+) min each/.exec(h);
     expect(Number(m?.[1])).toBeLessThanOrEqual(35);
   });
   it('the trainer’s answers keep 75 minutes', () => {

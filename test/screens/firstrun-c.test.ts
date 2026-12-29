@@ -157,6 +157,18 @@ describe('the screens', () => {
     for (const x of ['Welcome to Slancio', 'Off until', 'Private to you', 'One ring', 'Signed in as'])
       expect(h, x).not.toContain(x);
   });
+  it('Welcome lists the same areas as "What should Slancio plan?", in its order: Habits fourth (23 Dec rule)', async () => {
+    const h = await draw('welcome.tsx', 'Welcome', { onStart: () => {} }),
+      file = 'about.tsx',
+      about = (await import(`../../src/app/views/onboarding/${file}`)) as unknown as {
+        PLAN_AREAS: { name: string; cls: string; line: string }[];
+      };
+    const rows = [...(h.match(/<ul class="wareas"[\s\S]*?<\/ul>/)?.[0] ?? '').matchAll(/<li class="([^"]+)"/g)].map(
+      (m) => m[1],
+    );
+    expect(rows).toEqual(about.PLAN_AREAS.map((a) => a.cls));
+    expect(text(h)).toContain('Small things you want to do regularly');
+  });
   it('About you (page 1 of 2, 20 Dec; slimmed 23 Dec): names, sex and born, no username or progress bar, Next never dimmed', async () => {
     const social = await import('../../src/app/lib/social.ts');
     social._setSocialForTest({

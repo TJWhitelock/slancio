@@ -84,7 +84,13 @@ function WhichHabits(): ReactNode {
       area="habits"
       page="habits-pick"
       q="Which habits?"
-      back={back ? { label: `Back to ${NAME[back]}`, go: F.habitsBack } : null}
+      back={
+        F.habitsFromLook()
+          ? { label: 'Back to Your first week', go: F.habitsBack }
+          : back
+            ? { label: `Back to ${NAME[back]}`, go: F.habitsBack }
+            : null
+      }
       gaps={[]}
       said={err}
       tries={tries}

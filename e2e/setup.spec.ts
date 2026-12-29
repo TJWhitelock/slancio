@@ -327,7 +327,7 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await pickDate(page, 'Exam date (optional)', await isoIn(page, 70));
   await sub.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(sub).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Course A/ })).toContainText('45 min a day');
+  await expect(page.getByRole('button', { name: /^Course A/ })).toContainText('45 min on Mon, Tue, Wed');
   // A second subject, by the week.
   await page.getByRole('button', { name: '+ Add another subject' }).click();
   await sub.getByLabel('What are you studying?').fill('Spanish');
@@ -657,7 +657,7 @@ test('the flow takes feet and inches, stone and pounds, and study in hours and m
   await addSubject(page, 'Course A', 'Week', 4, 30);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   // Your first week's Change rows (23 Dec).
-  await expect(page.getByRole('button', { name: /^Change study/ })).toContainText('Course A · Weekly · 4 h 30');
+  await expect(page.getByRole('button', { name: /^Change study/ })).toContainText('Course A · 4 h 30 a week');
   await expect(page.getByRole('button', { name: /^Change workouts/ })).toContainText('Full body, 3 days');
   await page.context().close();
 });

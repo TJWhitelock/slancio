@@ -242,9 +242,9 @@ describe('each area’s set-up, in place on its tab', () => {
     });
     setUi({ settings: true, morePage: 'studyset' });
     const h = html('More');
-    expect(h).toContain('Daily · 4 h a week');
+    expect(h).toContain('4 h a week on Mon to Fri');
     expect(h).not.toContain('1 h a day');
-    expect(h).toContain('Daily · 45 min · Mon, Wed');
+    expect(h).toContain('45 min on Mon, Wed');
   });
   it('Study: the old exam row shows the plan’s exam by its name, and its sheet moves the date without renaming', () => {
     fresh();

@@ -4,15 +4,15 @@
 // what is missing; each area is saved on Next through the change Settings makes, and the flow carries on at the first
 // area still to set up, so closing the app part-way resumes there. Only new plans go through it (areas still to set
 // up, marked by the first run): an import, a plan already in use, or an area switched on later never does.
-import { goalAct } from '../../shared/model/goalplan.ts';
+import { GOAL_WORDS, goalAct } from '../../shared/model/goalplan.ts';
 import { kcalCheck, kcalCheckText, kcalStopText } from './kcalfloor.ts';
 import { kcalRuleNow, noLossFor, noLossNow } from './noloss.ts';
 import { moderateOn } from './foodprefs.ts';
 import { unitsNow } from './units.ts';
 import { type Allergen, ALLERGENS } from '../../shared/model/meals.ts';
 import type { Diet } from '../../shared/model/prefs.ts';
-import { cleanAnswers, type Answers } from '../../shared/model/trainer.ts';
-import { cleanKit, type Equip, type HomeKit, type Length, OLD_HOME_KIT } from '../../shared/model/library.ts';
+import { cleanAnswers, type Answers, minsWords, recommend } from '../../shared/model/trainer.ts';
+import { cleanKit, type Equip, hasNeed, type HomeKit, type Length, OLD_HOME_KIT } from '../../shared/model/library.ts';
 import {
   AIM_SPORTS,
   type AimSport,
@@ -31,6 +31,7 @@ import * as exCh from './changes/exercise.ts';
 import * as A from './actions.ts';
 import { areaOn, liftsNow as liftsOn, needsSetup, setupOf, timesMode } from './areas.ts';
 import * as plan from './changes/plan.ts';
+import { MAX_HABITS } from '../../shared/limits.ts';
 import { chooseSplit, exerciseOf, legsDays } from '../../shared/model/exerciseplan.ts';
 import { answersNow, setUpDiet, setUpExercise, setUpPlanner, setUpSubjects, usualTimes } from './changes/setup.ts';
 import { commit } from './changes/dated.ts';
@@ -60,6 +61,8 @@ import { go, openSheet } from './ui.ts';
 import { lsDel, lsGet, lsPut, SETUP_DRAFT, SETUP_QUICK } from './storage.ts';
 import { ageFrom, ageNow } from './born.ts';
 import { addD, DN, dayFull, fmtD, today as todayNow } from '../../shared/model/dates.ts';
+import { placeDay } from './planner.ts';
+import { lookMonday } from './lastlook.ts';
 import {
   type Activity,
   type CardioExtra,
@@ -155,7 +158,7 @@ export function flowView(): SetupArea | 'habits' | 'last' | null {
     started = true;
     return flowAt();
   }
-  if (habitsDue()) return 'habits';
+  if (habitsDue() || habitsAgain) return 'habits';
   return last ? 'last' : null;
 }
 /** The area before the one shown, for Back (never About you: the Friends profile is already saved). */
@@ -381,10 +384,18 @@ export function exerciseLine(t = todayNow()): string {
         : '';
   let cl = '';
   if (cardio) {
-    const n = cardio.own
-      ? cardio.fixed.length + (cardio.extra ?? []).reduce((k, x) => k + x.days.length, 0)
-      : cardio.perWeek;
-    cl = `Cardio: ${cardio.own ? 'your own week, ' : ''}${n} ${n === 1 ? 'session' : 'sessions'}${cardio.own ? '' : ' a week'}`;
+    const others = cardio.fixed.length + (cardio.extra ?? []).reduce((k, x) => k + x.days.length, 0),
+      g = cardio.goal;
+    if (g) {
+      // Train for something, chosen from Your first week (Tom's review, 28 Dec): what for and when, and the week's
+      // sessions: a run (ride, swim or row) on each of the goal's days, and any others kept beside it (review 3).
+      const n = g.days.length + others,
+        what = GOAL_WORDS[g.dist].replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
+      cl = `Cardio: training for a ${what}${g.date ? `, ${fmtD(g.date)}` : ''} · ${n} ${n === 1 ? 'session' : 'sessions'} a week`;
+    } else {
+      const n = cardio.own ? others : cardio.perWeek;
+      cl = `Cardio: ${cardio.own ? 'your own week, ' : ''}${n} ${n === 1 ? 'session' : 'sessions'}${cardio.own ? '' : ' a week'}`;
+    }
     if (cardio.runStart && cardio.runStart > t) cl += `, runs from ${fmtD(cardio.runStart)}`;
   }
   return [gym, cl].filter(Boolean).join(' · ') || 'Nothing planned';
@@ -425,9 +436,9 @@ export function startBothNow(): void {
   bothNow = true;
   emit();
 }
-/** "Training for an event?": Today, then Train for something. */
+/** "Training for an event?" (Tom's review, 28 Dec): Train for something over Your first week. Set-up isn't finished by
+ *  it: Cancel comes back to the last look, and a goal saved shows in its Workouts row. Start finishes set-up. */
 export function trainForEvent(): void {
-  finishFlow();
   openSheet({ k: 'goal' });
 }
 export function _resetFlowForTest(): void {
@@ -437,6 +448,7 @@ export function _resetFlowForTest(): void {
   last = false;
   started = false;
   habitsAt = 'pick';
+  habitsAgain = false;
   replaceOk = false;
   fineStart = null;
   quickKept = new Set();
@@ -453,7 +465,17 @@ export function _resetFlowForTest(): void {
 // the habits pages (setup.habits, kept with the plan, so a reload comes back to them).
 /** Habits still to set up: ticked, still on, and its pages not finished. */
 export const habitsDue = (): boolean => !!setupOf().habits && cfg().settings.track.habits;
-let habitsAt: 'pick' | 'list' = 'pick';
+let habitsAt: 'pick' | 'list' = 'pick',
+  /** Your habits opened again from Your first week's Habits row (Tom's review, 28 Dec): Next or Back goes back. */
+  habitsAgain = false;
+/** Your habits was opened again from Your first week: Back from Which habits? goes back there. */
+export const habitsFromLook = (): boolean => habitsAgain;
+/** Your first week's Habits row: Change opens Your habits again, over the last look. */
+export function openHabitsAgain(): void {
+  habitsAgain = true;
+  habitsAt = 'list';
+  emit();
+}
 /** Which habits page shows. */
 export const habitsPage = (): 'pick' | 'list' => habitsAt;
 /** The area before the habits pages, for Back on "Which habits?" (none when Habits was the only tick). */
@@ -462,6 +484,11 @@ export const habitsBackTo = (): SetupArea | null => flowAreas().at(-1) ?? null;
 export function habitsBack(): void {
   if (habitsAt === 'list') {
     habitsAt = 'pick';
+    emit();
+    return;
+  }
+  if (habitsAgain) {
+    habitsAgain = false;
     emit();
     return;
   }
@@ -502,10 +529,11 @@ export function savePicks(starts: ReadonlySet<HabitStart>, own: ReadonlySet<stri
     plan.endHabitsSetup();
     endQuick();
     habitsAt = 'pick';
+    habitsAgain = false;
     emit();
     return null;
   }
-  if (kept.length + adds.length > plan.MAX_HABITS) return `You can have up to ${plan.MAX_HABITS} habits`;
+  if (kept.length + adds.length > MAX_HABITS) return plan.HABITS_FULL;
   for (const h of c.habits) if (!kept.includes(h)) plan.removeHabit(h.k);
   // In the groups' order.
   for (const s of GROUPS.flatMap((g) => g.starts).filter((x) => adds.includes(x))) {
@@ -527,6 +555,7 @@ export function savePicks(starts: ReadonlySet<HabitStart>, own: ReadonlySet<stri
 }
 /** "Your habits"'s Next: the habits pages are done. Then the last look, or Today. */
 export function finishHabits(): string | null {
+  habitsAgain = false;
   plan.endHabitsSetup();
   if (!inFlow()) endQuick();
   habitsAt = 'pick';
@@ -795,9 +824,24 @@ export function timesTargets(): ('exercise' | 'study')[] {
 export function timesNow(): string {
   const gym = liftsNow() ? plannedGymTime() : '',
     study = areaOn('study') ? studyTimeNow() : '',
-    fixed = areaOn('exercise') ? (exerciseOf(cfg()).plan?.cardio?.fixed ?? []).filter((x) => !!x.at && !x.any) : [];
+    fixed = areaOn('exercise') ? (exerciseOf(cfg()).plan?.cardio?.fixed ?? []).filter((x) => !!x.at && !x.any) : [],
+    // The planned cardio with no time of its own (Tom's review, 28 Dec: the runs were at 09:00, the row said only the
+    // gym): when the week puts it, the free time after work or 09:00 on a day without work.
+    mon = lookMonday(),
+    cardio = areaOn('exercise')
+      ? [
+          ...new Set(
+            [0, 1, 2, 3, 4, 5, 6].flatMap((i) =>
+              placeDay(addD(mon, i))
+                .filter((p) => p.kind === 'cardio' && p.found)
+                .map((p) => p.s),
+            ),
+          ),
+        ].sort()
+      : [];
   return [
     gym ? `Gym ${gym}` : '',
+    cardio.length ? `cardio ${cardio.join(' and ')}` : '',
     study ? `study ${study}` : '',
     ...fixed.map((x) => `${sessionName(x).toLowerCase()} ${DN[x.day]} ${x.at}`),
   ]
@@ -1342,6 +1386,24 @@ export function quickSplit(d: ExDraft): { key: SplitKey; name: string; days: num
   if (!d.gym || !d.place || !d.level) return null;
   const q = fillExercise(d);
   return q.split && q.split !== 'own' ? { key: q.split, name: SPLITS[q.split].name, days: q.gymDays ?? null } : null;
+}
+/** Your training week, under "Each workout lasts about" (owner, 28 Dec: show the real time): when the workouts as
+ *  built come out shorter than the length chosen (the weekly sets for the level are reached first), how long they are
+ *  and why, said once; null when they are as long, or nothing is chosen yet. The workouts are never padded to fill it. */
+export function lengthNote(d: ExDraft): string | null {
+  const line = d.gym === true && d.liftMins ? quickSplit(d) : null;
+  if (!line || !d.liftMins) return null;
+  const a = trainerOf(fillExercise(d)),
+    c = recommend(a, ageNow(), d.liftMins).cards.find((x) => x.id === line.key),
+    hi = c?.sessionRange[1] ?? 0;
+  if (!c || !hi || hi >= d.liftMins) return null;
+  const words = minsWords(c.sessionRange),
+    about = `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+  // The real reason (review 3): new lifters are never given more sets for a longer workout; at home without weights the
+  // exercises there are the limit; otherwise the week's sets for the level, shared over its days.
+  if (liftLevel(a.level, ageNow()) === 'new') return `${about}: new lifters start with fewer sets.`;
+  if (a.place === 'home' && !hasNeed(a.kit ?? [], 'weight')) return `${about} with what you have at home.`;
+  return `${about}: your weekly sets are spread over ${c.days} ${c.days === 1 ? 'day' : 'days'}.`;
 }
 /** Set sessions on Your week (owner, 25 Dec: listed on the same page, no page after it): answered Yes. With No the
  *  sessions added before are kept, but not used. */

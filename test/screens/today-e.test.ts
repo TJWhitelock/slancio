@@ -28,7 +28,9 @@ const text = (h: string): string =>
     .trim();
 const src = (f: string): string => readFileSync(fileURLToPath(new URL(`../../src/app/${f}`, import.meta.url)), 'utf8');
 const title = (h: string): string => text(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(h)?.[1] ?? '');
-const labels = (h: string): string[] => [...h.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((m) => m[1] ?? '');
+const labels = (h: string): string[] =>
+  // The shortcuts after the title (Today's title is itself a button that picks a date, 28 Dec).
+  [...h.matchAll(/<button(?![^>]*class="tbdate")[^>]*aria-label="([^"]+)"/g)].map((m) => m[1] ?? '');
 
 // A Monday in December, with last week's review due (Monday morning): two notices at once.
 const DAY = '2026-12-14';
@@ -57,6 +59,17 @@ describe('the top of Today', () => {
     expect(title(html('TopBar'))).toBe(fmtD(DAY));
     setUi({ date: addD(DAY, 2) });
     expect(title(html('TopBar'))).toBe(fmtD(addD(DAY, 2)));
+  });
+  it('says the year only when the day on screen is in another year (review 3), whatever the date today', () => {
+    useSettled();
+    // Mid-year, so a few weeks on is still this year.
+    vi.setSystemTime(new Date('2027-06-15T09:00:00'));
+    setUi({ date: '2027-07-06' });
+    expect(title(html('TopBar'))).toBe(fmtD('2027-07-06'));
+    setUi({ date: '2028-03-01' });
+    expect(title(html('TopBar'))).toBe(`${fmtD('2028-03-01')} 2028`);
+    setUi({ date: '2026-11-30' });
+    expect(title(html('TopBar'))).toBe(`${fmtD('2026-11-30')} 2026`);
   });
   it('has "This day" beside Plan week: day off, editing the weekday and the period switch live there', () => {
     useSettled();

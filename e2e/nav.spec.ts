@@ -213,7 +213,7 @@ test('tab links open the right tab inside the app; a fresh start opens on Today'
     await expect(current(page), hash).toHaveText('Today');
     // Today says its day (combined review, 14 Dec).
     await expect(
-      page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ }),
+      page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( \d{4})?$/ }),
       hash,
     ).toBeVisible();
     await page.goto('/#study');
@@ -221,7 +221,7 @@ test('tab links open the right tab inside the app; a fresh start opens on Today'
     await expect(current(page), `${hash} in the app`).toHaveText(tab);
     await expect(
       tab === 'Today'
-        ? page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ })
+        ? page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( \d{4})?$/ })
         : title(page, h1),
       `${hash} in the app`,
     ).toBeVisible();
@@ -341,6 +341,7 @@ test('focus goes back to the row that opened a page after its value changed, and
   await page.getByRole('button', { name: '+ Add a habit' }).click();
   await page.locator('#sheet').getByRole('button', { name: 'Your own', exact: true }).click();
   await page.locator('#sheet').getByRole('textbox', { name: 'Name' }).fill('Stretch');
+  await page.locator('#sheet').getByRole('radio', { name: 'Tick', exact: true }).click();
   await page.locator('#sheet').getByRole('button', { name: 'Add' }).click();
   await expect(page.locator('#sheet')).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to Settings' }).click();

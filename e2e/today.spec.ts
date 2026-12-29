@@ -1,7 +1,7 @@
 // One Today: Today opens first with the ring and the day as one timeline; finished things fold away; the tabs are
 // Today, Study, Train, Eat and Progress; Settings is behind the initial button.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { goTab, here } from './shell.ts';
+import { goTab, here, stripWeek } from './shell.ts';
 import { fixturePlan, seed } from './fixture.ts';
 
 const USER = 'home@example.com';
@@ -155,7 +155,8 @@ test('a visible title on each tab, in a top bar with no line and no initial; no 
     // The bottom tab's name (Home, Health or Study); the segment says which.
     const h1 = head.getByRole('heading', {
       level: 1,
-      name: t === 'Today' ? /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ : t === 'Study' ? 'Study' : 'Health',
+      // Today's is its date (a button that picks a date, 28 Dec; the year when it isn't this year).
+      name: t === 'Today' ? /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( \d{4})?$/ : t === 'Study' ? 'Study' : 'Health',
     });
     await expect(h1).toBeVisible();
     expect(await h1.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(20);
@@ -281,8 +282,7 @@ test('Study always acts on today, even if Today was left on another day', async 
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await goTab(page, 'Today');
-  // Exact: from 17:00 on a Sunday, Today's week card has a "Plan next week" button too.
-  await page.getByRole('button', { name: 'Next week', exact: true }).click();
+  await stripWeek(page, 1);
   await goTab(page, 'Study');
   await goTab(page, 'Today');
   await expect(page.locator('.daynav .dayb.tdy')).toHaveAttribute('aria-current', 'true');

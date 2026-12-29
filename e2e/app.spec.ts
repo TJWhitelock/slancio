@@ -3,7 +3,7 @@
 // Every check is a soft assertion, so one run reports all of them.
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { fixturePlan, MARK, seed } from './fixture.ts';
-import { addToToday, openSettings, toTrends, goTab, here, setupFlow } from './shell.ts';
+import { addToToday, openSettings, toTrends, goTab, here, setupFlow, stripWeek } from './shell.ts';
 import { pickBorn, pickPlanBy } from './pick.ts';
 
 type Row = { user: string; name: string; t: number };
@@ -145,7 +145,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
         .first();
     // Weeks start on Monday, so on a Monday yesterday is in last week's strip: step back a week first.
     const showYesterday = async (p: Page): Promise<void> => {
-      if (td.getDay() === 1) await p.getByRole('button', { name: 'Last week' }).first().click();
+      if (td.getDay() === 1) await stripWeek(p, -1);
       await yBtn(p).click();
     };
     await showYesterday(bp);

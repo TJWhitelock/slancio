@@ -248,6 +248,14 @@ export async function swipe(
   return lift;
 }
 
+/** Today's week strip one week back (-1) or on (1), as a screen reader does it: the strip's Last week and Next week
+ *  buttons are off the screen (owner, 28 Dec: the arrows went; a swipe or the arrow keys change week). */
+export async function stripWeek(page: Page, dir: -1 | 1): Promise<void> {
+  await page
+    .locator('.daynav')
+    .getByRole('button', { name: dir < 0 ? 'Last week' : 'Next week' })
+    .dispatchEvent('click');
+}
 /**
  * A time last week for the phone's clock: Monday of last week plus `plus` days, at h:m on the runner's clock.
  * - Tuesday to Sunday (`plus` 1 to 6) has earlier days in its week on whatever day the tests run. This week has none

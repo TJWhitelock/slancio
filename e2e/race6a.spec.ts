@@ -541,6 +541,22 @@ test('set-up’s Your week: a new runner’s run left out is said in one line', 
     .click();
   await p2.getByRole('button', { name: 'More, cardio sessions a week' }).click();
   await expect(p2.getByRole('group', { name: 'Cardio sessions a week' }).locator('output')).toHaveText('3');
+  // The cardio count is drawn as the weight training one is (Tom's review, 28 Dec: it was small and grey): the
+  // set-up stepper's large ink figure.
+  const fig = await p2
+    .getByRole('group', { name: 'Cardio sessions a week' })
+    .locator('output')
+    .evaluate((e) => {
+      const s = getComputedStyle(e),
+        h1 = getComputedStyle(document.querySelector('section.flowstep .qh, section.flowstep h2') as Element);
+      return {
+        size: Number.parseFloat(s.fontSize),
+        body: Number.parseFloat(getComputedStyle(document.body).fontSize),
+        ink: s.color === h1.color,
+      };
+    });
+  expect(fig.size).toBeGreaterThan(fig.body);
+  expect(fig.ink).toBe(true);
   for (const k of ['ex-cardio', 'ex-sets']) {
     await p2.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();
     await expect(p2.locator(`section.flowstep[data-page="${k}"]`)).toHaveCount(0);

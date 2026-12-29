@@ -5,11 +5,16 @@ import { fixturePlan, seed } from './fixture.ts';
 import { toTab, openSettings } from './shell.ts';
 import { pickDuration } from './pick.ts';
 
-async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
+async function open(
+  browser: Browser,
+  baseURL: string,
+  user: string,
+  tweak?: Parameters<typeof fixturePlan>[1],
+): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
-  await seed(page, fixturePlan());
+  await seed(page, fixturePlan(undefined, tweak));
   await page.goto('/');
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   return page;
@@ -183,5 +188,26 @@ test('Hide numbers takes habit counts and goals off the Habits page and Today (r
   await expect(today).toBeVisible();
   await expect(today).not.toContainText('of 3');
   await expect(today).not.toContainText('Goal');
+  await page.context().close();
+});
+
+test('the 50th habit added: the line in place of + Add a habit says so, and has the focus', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'habitsfull@example.com', (c) => {
+    c.habits = Array.from({ length: 49 }, (_, i) => ({ k: `h${i}`, label: `Habit ${i + 1}`, sub: '' }));
+  });
+  await habitsPage(page);
+  await page.getByRole('button', { name: '+ Add a habit' }).click();
+  const sheet = page.locator('#sheet');
+  await sheet.getByRole('button', { name: 'Your own', exact: true }).click();
+  await sheet.getByLabel('Name').fill('The fiftieth');
+  await sheet.getByRole('radio', { name: 'Tick', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '+ Add a habit' })).toHaveCount(0);
+  await expect(page.getByText('50 habits is the most there’s room for.')).toBeFocused();
   await page.context().close();
 });
