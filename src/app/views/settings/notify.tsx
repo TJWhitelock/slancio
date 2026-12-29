@@ -53,8 +53,8 @@ const WHY: Record<Exclude<ReminderState['k'], 'ready' | 'loading'>, string> = {
  *  the kind that arrives. */
 const FRIENDS: { k: FriendSwitch; t: string; n: string }[] = [
   { k: 'r', t: 'Follow requests', n: 'fr' },
-  { k: 'k', t: 'Kudos on your posts', n: 'fk' },
-  { k: 'c', t: 'Comments on your posts', n: 'fc' },
+  { k: 'k', t: 'Kudos on your posts', n: 'fp' },
+  { k: 'c', t: 'Comments on your posts', n: 'fp' },
 ];
 /** The meals with `slot` set to `at`, or taken out (null). */
 const withMeal = (r: Reminders, slot: MealSlot, at: string | null): Reminders => {
@@ -570,6 +570,9 @@ export function Notify(): ReactNode {
                       />
                     );
                   })}
+                  <div className="row plain ntfnote">
+                    <small>Kudos and comments come together, at most one an hour.</small>
+                  </div>
                 </Group>
               ) : null}
               {byTimes ? (

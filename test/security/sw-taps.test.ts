@@ -64,8 +64,12 @@ describe('a tapped reminder opens where it belongs', () => {
     for (const k of ['m', 'mg', 'e', 'h']) expect(await pushed({ k }), k).toBe('/#today');
     expect(await pushed({ k: '+', x: [{ k: 'w', a: '18:00' }, { k: 'd' }] })).toBe('/#exercise');
     expect(await pushed({ k: '+', x: [{ k: 'd' }, { k: 'w', a: '18:00' }] })).toBe('/#diet');
-    // Friends' as before; a message that can't be read opens Today.
+    // A follow request opens Friends; "New on your posts" (kudos and comments together) opens Notifications.
     expect(await pushed({ k: 'fr' })).toBe('/#friends');
+    expect(await pushed({ k: 'fp' })).toBe('/#friends/notifications');
+    expect(shown.at(-1)?.title).toBe('New on your posts');
+    // The old kinds, and a message that can't be read, open the app's start.
+    expect(await pushed({ k: 'fk', p: 'a'.repeat(16) })).toBe('/');
     expect(await pushed({ k: 'nonsense' })).toBe('/');
   });
   it('with the app open on another tab, it goes there; with none open, it opens there', async () => {

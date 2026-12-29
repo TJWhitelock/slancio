@@ -92,13 +92,12 @@ self.addEventListener('fetch', (e) => {
 
 // Reminders. The push only says which reminder it is; the words are in src/shared/notes.ts (F7), so nothing personal
 // goes through the push service. Tapping one opens Slancio where it belongs (or brings it to the front, there).
-/** Where a tap on a notification opens: Friends for a request, the post for kudos or a comment (by its random id,
- *  checked), and a reminder's own tab (Tom, 28 Dec: a workout's Exercise, study's Study, a meal's Nutrition, the rest
- *  Today; two at once go by the first). */
-function whereTo(kind: string, pid: unknown, x?: unknown): string {
+/** Where a tap on a notification opens: Friends for a request, Notifications for "New on your posts", and a reminder's
+ *  own tab (Tom, 28 Dec: a workout's Exercise, study's Study, a meal's Nutrition, the rest Today; two at once go by the
+ *  first). */
+function whereTo(kind: string, x?: unknown): string {
   if (kind === 'fr') return '/#friends';
-  if (kind === 'fk' || kind === 'fc')
-    return typeof pid === 'string' && /^[0-9a-f]{16}$/.test(pid) ? `/#friends/post/${pid}` : '/#feed';
+  if (kind === 'fp') return '/#friends/notifications';
   if (kind === '+') return reminderHome(Array.isArray(x) ? (x[0] as { k?: unknown } | undefined)?.k : undefined);
   return reminderHome(kind);
 }
@@ -107,27 +106,27 @@ self.addEventListener('push', (e) => {
     kind = 'plain',
     url = '/';
   try {
-    const m = e.data?.json() as { k?: unknown; p?: unknown; a?: unknown; x?: unknown; d?: unknown } | undefined,
+    const m = e.data?.json() as { k?: unknown; a?: unknown; x?: unknown } | undefined,
       v = m?.k;
     // Two or more due at once (phase 3.5): one notification, "Workout at 18:00 · Dinner".
     const both = v === '+' ? mergedNote(m?.x) : null;
     if (both) {
       n = both;
       kind = '+';
-      url = whereTo('+', null, m?.x);
+      url = whereTo('+', m?.x);
     } else if (v === 'w') {
       n = workoutNote(m?.a);
       kind = 'w';
-      url = whereTo('w', null);
+      url = whereTo('w');
     } else if (v === 'y') {
       // Before a study block (phase 3.2): "Study at 19:00".
       n = studyNote(m?.a);
       kind = 'y';
-      url = whereTo('y', null);
+      url = whereTo('y');
     } else if (typeof v === 'string' && Object.hasOwn(NOTES, v)) {
       n = NOTES[v] ?? n;
       kind = v;
-      url = whereTo(v, m?.p);
+      url = whereTo(v);
     }
   } catch {
     /* browsers require something to be shown for every push, so the plain note above is used */

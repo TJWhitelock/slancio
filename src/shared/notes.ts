@@ -25,12 +25,11 @@ export const NOTES: Readonly<Record<string, Note>> = {
   me: { title: 'Snack', body: 'Time for a snack.' },
   d: { title: 'Dinner', body: 'Time for dinner.' },
   // Friends (stage 4): which kind only, never who (the lock screen can be seen by anyone). No body (F6): "Open
-  // Slancio to see who" reads as a teaser.
+  // Slancio to see who" reads as a teaser. Kudos and comments come together, at most one an hour (Tom, 28 Dec).
   // Habits at the time chosen, ticked or not (Tom, 28 Dec): "Habits" only, no body, never which habit.
   h: { title: 'Habits', body: '' },
   fr: { title: 'New follow request', body: '' },
-  fk: { title: 'New kudos', body: '' },
-  fc: { title: 'New comment', body: '' },
+  fp: { title: 'New on your posts', body: '' },
 };
 /** If the message can't be read (browsers need something shown for every push). */
 export const PLAIN: Note = { title: 'Slancio', body: 'Time to look at your plan.' };
@@ -60,7 +59,7 @@ export function reminderHome(k: unknown): '/#exercise' | '/#study' | '/#diet' | 
   return typeof k === 'string' && ['b', 'ma', 'l', 's', 'd', 'me'].includes(k) ? '/#diet' : '/#today';
 }
 /** Friends notifications are never merged with reminders. */
-const FRIEND_KINDS: ReadonlySet<string> = new Set(['fr', 'fk', 'fc']);
+const FRIEND_KINDS: ReadonlySet<string> = new Set(['fr', 'fp']);
 /** Two or more reminders due at once (phase 3.5), as one notification: their titles joined ("Workout at 18:00 ·
  *  Dinner"), no body. Null if none of them can be read. */
 export function mergedNote(x: unknown): Note | null {

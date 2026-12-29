@@ -434,8 +434,7 @@ export const ARRIVES: Readonly<Record<string, { title: string; body: string }>> 
   me: { title: 'Snack', body: 'Time for a snack.' },
   h: { title: 'Habits', body: '' },
   fr: { title: 'New follow request', body: '' },
-  fk: { title: 'New kudos', body: '' },
-  fc: { title: 'New comment', body: '' },
+  fp: { title: 'New on your posts', body: '' },
 };
 /** A row's second line in Notification settings (Tom, 28 Dec): the words that arrive, in quotes. Its title is left
  *  out where the row is already named it ("Lunch": “Time for lunch.”). */

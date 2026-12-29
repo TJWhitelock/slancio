@@ -71,9 +71,9 @@ export const FRESH_MS = 7 * 86_400_000;
  *  day), and come back on the next open. */
 export const opened = (scheduleAt: number | null | undefined, phoneAt: number, now: number): boolean =>
   (scheduleAt ?? 0) >= now - FRESH_MS || phoneAt >= now - FRESH_MS;
-/** Friends notifications (stage 4): a follow request, kudos, a comment. The push says only which, and for kudos and
- *  comments the post's random id (so a tap opens it): no names, no text. */
-export type FriendKind = 'fr' | 'fk' | 'fc';
+/** Friends notifications (stage 4): a follow request ('fr'), or kudos and comments together ("New on your posts", 'fp':
+ *  Tom, 28 Dec). The push says only which: no names, no text, no post. */
+export type FriendKind = 'fr' | 'fp';
 /** The switch letter of each: requests, kudos, comments. */
 export type FriendSwitch = 'r' | 'k' | 'c';
 /** A phone's Friends switches: letters from "rkc", each once (none: off). */
@@ -517,20 +517,13 @@ export async function sendPush(
   kind: Kind,
   env: PushEnv,
   fetchFn: typeof fetch = fetch,
-  pid?: string,
   /** A workout's start ("HH:MM", shown as "Workout at 18:00"), how long the push may wait before it is pointless, and
    *  for '+' (phase 3.5) the reminders it carries, each with its start where it has one. */
   opts?: { a?: string; ttl?: number; x?: { k: Kind; a?: string }[] },
 ): Promise<number> {
   if (!isPushEndpoint(s.endpoint)) return 0;
   try {
-    const msg = pid
-      ? { k: kind, p: pid }
-      : opts?.x
-        ? { k: kind, x: opts.x }
-        : opts?.a
-          ? { k: kind, a: opts.a }
-          : { k: kind };
+    const msg = opts?.x ? { k: kind, x: opts.x } : opts?.a ? { k: kind, a: opts.a } : { k: kind };
     const body = await encrypt(utf8(JSON.stringify(msg)), s.p256dh, s.auth);
     const r = await fetchFn(s.endpoint, {
       method: 'POST',
@@ -803,8 +796,8 @@ export async function runReminders(
         // One reminder: as it always was. Two or more: one push listing them, kept only as long as the shortest may.
         const status =
           mine.length === 1
-            ? await sendPush(s, one.kind, env, fetchFn, undefined, { ...(one.a ? { a: one.a } : {}), ttl: one.ttl })
-            : await sendPush(s, '+', env, fetchFn, undefined, {
+            ? await sendPush(s, one.kind, env, fetchFn, { ...(one.a ? { a: one.a } : {}), ttl: one.ttl })
+            : await sendPush(s, '+', env, fetchFn, {
                 x: mine.map((i) => (i.a ? { k: i.kind, a: i.a } : { k: i.kind })),
                 ttl: Math.min(...mine.map((i) => i.ttl)),
               });
@@ -836,17 +829,20 @@ export async function runReminders(
   return n;
 }
 
-/** Friends notifications: at most one of each kind per phone in this long (the owner, 13 Dec). */
+/** Follow requests: at most one per phone in this long (the owner, 13 Dec), so they come at once. */
 export const FRIEND_GAP_MS = 15 * 60_000;
+/** Kudos and comments together: at most one push per phone an hour, "New on your posts" (Tom, 28 Dec). */
+export const POSTS_GAP_MS = 60 * 60_000;
 /** Something a friend did that the person `to` may hear about (stage 4): set by the social routes, sent after the
  *  answer (index.ts). Never for something people did themselves (the routes see to that). */
 export interface FriendNote {
   to: string;
   kind: FriendSwitch;
-  pid?: string;
 }
-/** Sends a Friends notification to each of `to`'s phones with that switch on, at most one of each kind per phone in
- *  15 minutes (claimed in the database first, so two at once can't both go). Forgets phones that have gone. */
+/** Sends a Friends notification to each of `to`'s phones with that switch on: a follow request at most once per phone
+ *  in 15 minutes; kudos and comments as one "New on your posts", at most once per phone an hour (claimed in the
+ *  database first, so two at once can't both go). One that can't go then is dropped: the bell lists it. Forgets phones
+ *  that have gone. */
 export async function sendFriendPush(
   env: PushEnv & { DB?: Db },
   n: FriendNote,
@@ -863,7 +859,10 @@ export async function sendFriendPush(
     .bind(n.to, n.kind)
     .all<Sub>();
   let sent = 0;
-  const path = `$.${n.kind}`;
+  // Kudos and comments share one record ('p': on your posts) and one push.
+  const posts = n.kind !== 'r',
+    path = posts ? '$.p' : '$.r',
+    gap = posts ? POSTS_GAP_MS : FRIEND_GAP_MS;
   // Their nights from the schedule (phase 3.4); without them, 22:00 to 07:00.
   const marks = results.length
     ? (
@@ -882,12 +881,10 @@ export async function sendFriendPush(
            AND COALESCE(CASE WHEN ${FRIENDS_IS_OBJ} THEN json_extract(friends_sent, ?) END, 0) <= ?
          RETURNING endpoint`,
       )
-      .bind(path, now, s.endpoint, n.to, n.kind, path, now - FRIEND_GAP_MS)
+      .bind(path, now, s.endpoint, n.to, n.kind, path, now - gap)
       .first();
     if (!claimed) continue;
-    const status = await sendPush(s, `f${n.kind}` as FriendKind, env, fetchFn, n.kind === 'r' ? undefined : n.pid, {
-      ttl: FRIENDS_TTL,
-    });
+    const status = await sendPush(s, posts ? 'fp' : 'fr', env, fetchFn, { ttl: FRIENDS_TTL });
     if (status >= 200 && status < 300) sent++;
     else if (status === 404 || status === 410) {
       await db.prepare('DELETE FROM push WHERE endpoint = ?').bind(s.endpoint).run();

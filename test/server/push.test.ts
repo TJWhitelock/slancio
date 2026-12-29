@@ -529,7 +529,7 @@ describe('the scheduled run', () => {
     expect(
       await sendFriendPush(
         { ...env, DB: db },
-        { to: 'alex@example.com', kind: 'k', pid: 'p1' },
+        { to: 'alex@example.com', kind: 'k' },
         Date.parse('2026-12-08T12:00:00Z'),
       ),
     ).toBe(0);
@@ -557,7 +557,7 @@ describe('the scheduled run', () => {
     expect(
       await sendFriendPush(
         { ...env, DB: db },
-        { to: 'alex@example.com', kind: 'k', pid: 'p1' },
+        { to: 'alex@example.com', kind: 'k' },
         Date.parse('2026-12-09T12:00:00Z'),
       ),
     ).toBe(1);
@@ -947,14 +947,14 @@ describe('before a workout (16 Dec, phase 1)', () => {
     expect(
       await sendFriendPush(
         { ...env, DB: db },
-        { to: 'alex@example.com', kind: 'k', pid: 'p1' },
+        { to: 'alex@example.com', kind: 'k' },
         Date.parse('2026-12-08T23:00:00Z'),
       ),
     ).toBe(0);
     expect(
       await sendFriendPush(
         { ...env, DB: db },
-        { to: 'alex@example.com', kind: 'k', pid: 'p1' },
+        { to: 'alex@example.com', kind: 'k' },
         Date.parse('2026-12-08T12:00:00Z'),
       ),
     ).toBe(1);
@@ -989,7 +989,7 @@ describe('before a workout (16 Dec, phase 1)', () => {
     expect(quietNow('Europe/London', new Date('2026-12-10T23:30:00Z'), marks)).toBe(true);
     expect(quietNow('Europe/London', new Date('2026-12-10T21:45:00Z'), marks)).toBe(false);
     const friend = (iso: string) =>
-      sendFriendPush({ ...env, DB: db }, { to: 'alex@example.com', kind: 'k', pid: 'p1' }, Date.parse(iso));
+      sendFriendPush({ ...env, DB: db }, { to: 'alex@example.com', kind: 'k' }, Date.parse(iso));
     // Kudos at 21:40 waits (the fixed hours would have let it through); at 06:05 it comes (they would have held it).
     expect(await friend('2026-12-08T21:40:00Z')).toBe(0);
     expect(await friend('2026-12-09T06:05:00Z')).toBe(1);
@@ -1062,14 +1062,14 @@ describe('before a workout (16 Dec, phase 1)', () => {
     expect(
       await sendFriendPush(
         { ...env, DB: db },
-        { to: 'alex@example.com', kind: 'k', pid: 'p1' },
+        { to: 'alex@example.com', kind: 'k' },
         Date.parse('2026-12-08T12:30:00Z'),
       ),
     ).toBe(1);
     expect(
       await sendFriendPush(
         { ...env, DB: db },
-        { to: 'sam@example.com', kind: 'k', pid: 'p1' },
+        { to: 'sam@example.com', kind: 'k' },
         Date.parse('2026-12-08T12:30:00Z'),
       ),
     ).toBe(0);
@@ -1214,7 +1214,7 @@ describe('before a workout (16 Dec, phase 1)', () => {
     expect((await run('2026-12-08T17:46:00Z')).sent).toBe(0);
     // Words: "Workout at 18:00 · Dinner", no body; unknown kinds and Friends left out.
     expect(mergedNote([{ k: 'w', a: '18:00' }, { k: 'd' }])).toEqual({ title: 'Workout at 18:00 · Dinner', body: '' });
-    expect(mergedNote([{ k: 'zz' }, { k: 'fk' }])).toBeNull();
+    expect(mergedNote([{ k: 'zz' }, { k: 'fp' }])).toBeNull();
     expect(mergedNote('x')).toBeNull();
   });
   it('a failed merged push gives each back by its own rule; one alone is sent as before', async () => {

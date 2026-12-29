@@ -25,7 +25,7 @@ describe('notification words', () => {
     for (const n of ALL) for (const re of NEVER) expect(`${n.title} ${n.body}`, `${n.title} / ${re}`).not.toMatch(re);
   });
   it('Friends ones name only the kind, with no teaser and no name (F6)', () => {
-    for (const k of ['fr', 'fk', 'fc']) {
+    for (const k of ['fr', 'fp']) {
       expect(NOTES[k]?.body).toBe('');
       expect(NOTES[k]?.title).toMatch(/^New /);
     }
