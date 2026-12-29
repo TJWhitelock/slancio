@@ -1,5 +1,7 @@
 // Notifications and Friends, batch J (Tom, 28 Dec; the audit's changes): the count of a busy day's reminders, said
 // above 5 a day. Made-up plan only.
+import { fileURLToPath } from 'node:url';
+import type { FunctionComponent } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { busiestDay, NONE } from '../../src/app/lib/notify.ts';
 import type { Entry } from '../../src/app/lib/remind.ts';
@@ -154,7 +156,9 @@ describe('the Feed switches wait for a Friends profile (Tom, 28 Dec)', () => {
     );
     const { createElement } = await import('react');
     const { renderToStaticMarkup } = await import('react-dom/server');
-    const { Notify } = await import('../../src/app/views/settings/notify.tsx');
+    const { Notify } = (await import(
+      /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/settings/notify.tsx', import.meta.url))
+    )) as { Notify: FunctionComponent };
     return renderToStaticMarkup(createElement(Notify));
   };
   it('hidden with no profile; shown with one, or while a switch is still on', async () => {
