@@ -70,7 +70,7 @@ export const startsFor = (settings: boolean): readonly HabitStart[] => (settings
 export const isDaily = (h: Pick<Habit, 'start'>): boolean => !!h.start && START[h.start].daily;
 /** The Steps info sheet, opened only from its i button (owner allowed it, 28 Dec). Never shown because a goal is low. */
 export const STEPS_INFO =
-  'There’s no official UK step target. In large studies the pattern levels off at about 7,000 to 8,000 a day. 10,000 appears to have begun as a pedometer’s name.';
+  'There’s no official UK step target. In large studies most of the benefit comes by about 7,000 a day, and more still helps. 10,000 appears to have begun as a pedometer’s name.';
 /** The set-up hint on "Which habits?" (the two-months line went, Tom's review, 28 Dec). */
 export const PICK_HINT = 'Pick any, or add your own. One to three is a good start.';
 /** Under Every day (the agreed rules' slack line). */

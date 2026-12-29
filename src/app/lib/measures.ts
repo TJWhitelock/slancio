@@ -21,7 +21,12 @@ export const MEAS_PLACES: readonly MeasPlace[] = [
     how: 'Midway between your lowest rib and the top of your hip bone, after breathing out.',
   },
   { k: 'hips', name: 'Hips', short: 'Hips', how: 'Around the widest part of your bottom, feet together.' },
-  { k: 'chest', name: 'Chest', short: 'Chest', how: 'Around the fullest part, tape under your arms and level.' },
+  {
+    k: 'chest',
+    name: 'Chest',
+    short: 'Chest',
+    how: 'Around the fullest part, tape under your arms and level, after breathing out.',
+  },
   {
     k: 'arm',
     name: 'Upper arm',

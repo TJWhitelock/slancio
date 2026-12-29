@@ -83,7 +83,9 @@ describe('the content (the approved mockup)', () => {
     expect(b).toContain(
       'iPhone: Settings › Accessibility › Read & Speak (Spoken Content on older iPhones), then turn on Speak Selection.',
     );
-    expect(b).toContain('Android: Settings › Accessibility › Select to Speak, then turn it on (the name can vary).');
+    expect(b).toContain(
+      'Android: Settings › Accessibility › Select to Speak, then turn on Select to Speak shortcut (the name can vary).',
+    );
   });
   it('Plan extra time says where it is set, with the choices the exam sheet has', () => {
     const b = STUDY_TIPS[1]?.tips[0]?.b ?? '';

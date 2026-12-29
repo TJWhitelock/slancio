@@ -40,8 +40,9 @@ export const STUDY_TIPS: readonly StudyTipSection[] = [
       },
       {
         t: 'Use your phone’s read-aloud',
-        // iOS 26 renamed Spoken Content to Read & Speak (Apple, AbilityNet's iOS 26 guide; checked 28 Dec).
-        b: 'Have notes and long text read to you. It needs turning on once. iPhone: Settings › Accessibility › Read & Speak (Spoken Content on older iPhones), then turn on Speak Selection. Android: Settings › Accessibility › Select to Speak, then turn it on (the name can vary).',
+        // iOS 26 renamed Spoken Content to Read & Speak (Apple, AbilityNet's iOS 26 guide; checked 28 Dec). Android: the
+        // shortcut is what turns it on (checked 29 Dec).
+        b: 'Have notes and long text read to you. It needs turning on once. iPhone: Settings › Accessibility › Read & Speak (Spoken Content on older iPhones), then turn on Speak Selection. Android: Settings › Accessibility › Select to Speak, then turn on Select to Speak shortcut (the name can vary).',
       },
       { t: 'Keep notes short and structured', b: 'Headings, one idea per line, key point first.' },
       {

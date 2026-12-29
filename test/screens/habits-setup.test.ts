@@ -159,7 +159,7 @@ describe('the starts', () => {
     expect(STARTS.every((x) => START[x].daily)).toBe(true);
     expect(START.yoga.daily).toBe(false);
     expect(STEPS_INFO).toBe(
-      'There’s no official UK step target. In large studies the pattern levels off at about 7,000 to 8,000 a day. 10,000 appears to have begun as a pedometer’s name.',
+      'There’s no official UK step target. In large studies most of the benefit comes by about 7,000 a day, and more still helps. 10,000 appears to have begun as a pedometer’s name.',
     );
   });
   it('Settings adds Yoga at the end; set-up does not', () => {
