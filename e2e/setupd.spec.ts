@@ -326,7 +326,7 @@ test('Your week says why the days fall there; Your first week shows the programm
     /^Change times\. Gym 18:00 · cardio \d\d:\d\d/,
   );
   await expect(app.getByRole('button', { name: /^Change food\./ })).toHaveAccessibleName(
-    /^Change food\. Everything · No allergies · /,
+    /^Change food\. No limits · No allergies · /,
   );
   await shoot(page, 'first-week');
   await page.context().close();
