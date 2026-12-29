@@ -41,6 +41,8 @@ test('day one: the top card is what is on now, with its button and the day ring,
     await expect(hero.getByText('Start here')).toHaveCount(0);
     await expect(hero.getByText('Tick something on your schedule')).toHaveCount(0);
     await expect(hero.getByRole('img', { name: /steps done/ })).toHaveCount(0);
+    // Nor the old "Check these" notice (28 Dec), though the test plan holds the old starting point it listed.
+    await expect(page.getByText('Check what was filled in for you')).toHaveCount(0);
   };
   await asAnyDay();
   await logMeal(page);

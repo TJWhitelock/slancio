@@ -28,7 +28,6 @@ import { Figures, Hero, subjectKey, subjectOf } from './today/Hero.tsx';
 import { Timeline } from './today/Timeline.tsx';
 import { Habits } from './today/Habits.tsx';
 import { FinishCard } from '../components/Coach.tsx';
-import { showCheck } from '../lib/checkthese.ts';
 import { finishCard } from '../lib/goals.ts';
 import { goalsState } from '../lib/coaching.ts';
 
@@ -242,34 +241,6 @@ export function Today(): ReactNode {
   );
 }
 
-/** First run phase 2: what of the old starting point is still in the plan, each row opening where it changes. */
-function CheckCard(): ReactNode {
-  const items = showCheck();
-  return (
-    <section className="card" aria-labelledby="td-check">
-      <h2 className="title2" id="td-check">
-        Check these
-      </h2>
-      <div className="list group">
-        {items.map((x) => (
-          <button key={x.k} type="button" className="row rowb" onClick={() => go('more', x.page)}>
-            <span className="lbl">
-              <span className="what">{x.title}</span>
-            </span>
-            <span className="val num">{x.value}</span>
-            <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M9 5l7 7-7 7" />
-            </svg>
-          </button>
-        ))}
-      </div>
-      <button type="button" className="btn tonal" onClick={() => A.checkedDefaults(items.map((x) => x.k).join(' '))}>
-        These are right
-      </button>
-    </section>
-  );
-}
-
 /**
  * The notices of the day (combined review, 14 Dec): a goal finished and the
  * week's review, stacked into one slim row (the first, and how many more) so the schedule starts on the first
@@ -293,8 +264,6 @@ function Notices(): ReactNode {
       line: `${rv.title === 'Last week' ? 'Last week’s' : 'Your week’s'} review is ready`,
       card: <WeekReview />,
     });
-  // First run phase 2: a plan made before the set-up flow, with the old starting point still in it.
-  if (showCheck().length) list.push({ k: 'check', line: 'Check what was filled in for you', card: <CheckCard /> });
   const first = list[0],
     open = isOpen('td-notices', false),
     shownKeys = list.map((x) => x.k).join(' ');

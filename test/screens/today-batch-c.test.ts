@@ -107,7 +107,7 @@ describe('#17 audit: the "Want a reminder before your next workout?" offer', () 
     ui.open['td-notices'] = true;
     const t = text(html('Today'));
     delete ui.open['td-notices'];
-    expect(t).toContain('Check these');
+    expect(t).toContain('Schedule');
     expect(t).not.toMatch(/reminder before your/i);
     vi.unstubAllGlobals();
   });
@@ -175,5 +175,23 @@ describe('#18: the + sheet, "Add to today"', () => {
     // A day holds six sessions at most (as Exercise's own Log something else): then no row.
     useDocs({ [MON]: { cardio: [1, 2, 3, 4, 5, 6].map((n) => ({ id: `x${n}`, act: 'run' as const, mins: 20 })) } });
     expect(addPaths(MON).map((x) => x.l)).not.toContain('Exercise');
+  });
+});
+
+describe('the "Check these" card', () => {
+  it('is gone: a plan with the old starting point in it gets no notice to check it', () => {
+    const TUE = '2026-11-17';
+    vi.setSystemTime(new Date(`${TUE}T10:00:00`));
+    setUi({ date: TUE });
+    // The fixture is the old starter plan (vegetarian, 150 brisk minutes, Lower A / Upper / Lower B), made with no
+    // set-up flow: where the card showed.
+    useDocs({ [MON]: { brisk: 20 } }, (c) => {
+      c.settings.start = MON;
+    });
+    ui.open['td-notices'] = true;
+    const t = text(html('Today'));
+    delete ui.open['td-notices'];
+    expect(t).toContain('Schedule');
+    for (const x of ['Check these', 'Check what was filled in for you', 'These are right']) expect(t).not.toContain(x);
   });
 });
