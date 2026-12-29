@@ -307,10 +307,7 @@ test('the date at the top is a button that opens the calendar: a date picked is 
   await page.context().close();
 });
 
-test('zoomed in, a swipe across the strip never changes week (a sideways drag pans then)', async ({
-  browser,
-  baseURL,
-}) => {
+test('zoomed in, a swipe across the strip never changes week', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'weekzoom@example.com', 390, 844);
   // Pinched in to twice the size, as the phone reports it.
