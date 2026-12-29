@@ -110,7 +110,8 @@ describe('a run more than double its longest (Q11): size only, with the usual st
     expect(longest?.by?.run).toEqual({ km: 9 });
     const p = own([S({ id: 'c1', act: 'run', type: 'long', km: 20 }), S({ id: 'c2', act: 'cycle', day: 2, km: 42 })]),
       w = weekPlan({ plan: p, date: MON, longest });
-    expect(w.sessions.find((s) => s.id === 'c1')?.double).toEqual({ longest: 9, next: 9.9, unit: 'km' });
+    // The usual next step is the cap: 10% or 0.5 km more, down to the half km (final review S2).
+    expect(w.sessions.find((s) => s.id === 'c1')?.double).toEqual({ longest: 9, next: 9.5, unit: 'km' });
     // A ride is checked against rides (40 km), not the run: 42 km is within 10%.
     expect(w.sessions.find((s) => s.id === 'c2')?.double).toBeUndefined();
     expect(w.sessions.find((s) => s.id === 'c2')?.over).toBeUndefined();
@@ -185,8 +186,8 @@ describe('the cards', () => {
       );
     expect(card).toMatchObject({
       title: 'Saturday run',
-      body: 'More than double your longest run in the last 30 days (9 km). 9.9 km is the usual next step.',
-      label: 'Make it 9.9 km',
+      body: 'More than double your longest run in the last 30 days (9 km). 9.5 km is the usual next step.',
+      label: 'Make it 9.5 km',
     });
     expect(card?.body).not.toMatch(/injur/i);
   });
@@ -215,6 +216,13 @@ describe('review fixes (batch 1)', () => {
     const w = weekPlan({ plan: own([S({ id: 'c1', act: 'run', type: 'tempo', day: 2 })]), date: MON });
     expect(w.sessions[0]?.mins).toBeUndefined();
     expect(w.sessions[0]?.desc).toBe('hard effort');
+  });
+  it('a build session as long as its longest can still step up by 5 minutes (final review S2)', () => {
+    const p = own([S({ id: 'c1', act: 'cycle', day: 2, mins: 40 }), S({ id: 'c2', act: 'run', day: 4, mins: 45 })]);
+    expect(buildSteps(p, BLOCK2, { by: { cycle: { mins: 40 }, run: { mins: 45 } } })).toEqual([
+      { id: 'c1', mins: 45 },
+      { id: 'c2', mins: 50 },
+    ]);
   });
   it('build steps: none for an activity with no log of its own, small sessions not by 20%, once a block', () => {
     const p = own([
