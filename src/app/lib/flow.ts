@@ -76,7 +76,9 @@ import {
   isHard,
   isSport,
   type LegsDay,
+  loadsLegs,
   MAX_EXTRA_SESSIONS,
+  type Planned,
   sessionName,
   type Sport,
   type Usual,
@@ -2108,7 +2110,10 @@ const daysWords = (ds: readonly number[]): string => {
   const w = ds.map((x) => dayFull(x));
   return w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w.at(-1)}` : (w[0] ?? '');
 };
-export function previewWeek(d: ExDraft, t = todayNow()): { days: PreviewDay[]; summary: string; notes: string[] } {
+export function previewWeek(
+  d: ExDraft,
+  t = todayNow(),
+): { days: PreviewDay[]; summary: string; notes: string[]; why: string } {
   const { f, built, legs, w } = weekOfDraft(d, t),
     avail = f.avail ?? [],
     kinds = kindsOf(f),
@@ -2229,7 +2234,31 @@ export function previewWeek(d: ExDraft, t = todayNow()): { days: PreviewDay[]; s
   }
   if (w?.r10?.length)
     notes.push(`${w.r10.length === 1 ? 'One run' : `${w.r10.length} runs`} left out: runs on days in a row.`);
-  return { days, summary, notes };
+  return { days, summary, notes, why: whyLine(w?.sessions ?? [], gym, legsAt) };
+}
+/**
+ * Why the days fall where they do (batch D, Tom's review item 12), in one line from the rules that placed them, each
+ * part said only when it holds for this week: weights and planned cardio on different days (where there's room, the
+ * research's advice), and no legs the day before a long or hard session (or on its day). '' when neither holds.
+ */
+function whyLine(sessions: readonly Planned[], gym: readonly number[], legsAt: readonly number[]): string {
+  const planned = sessions.filter((s) => !s.fixed && s.act !== 'walk'),
+    apart = gym.length > 0 && planned.length > 0 && !planned.some((s) => gym.includes(s.day)),
+    keys = sessions.filter((s) => s.key && loadsLegs(s) && s.act !== 'walk'),
+    long = keys.some((s) => !isHard(s)),
+    hard = keys.some((s) => isHard(s)),
+    clear =
+      legsAt.length > 0 &&
+      keys.length > 0 &&
+      !keys.some((k) => legsAt.includes(k.day) || legsAt.includes((k.day + 6) % 7));
+  return [
+    apart ? 'Weights and cardio on different days.' : '',
+    clear
+      ? `No legs the day before ${long && hard ? 'your long session or a hard one' : long ? 'your long session' : 'a hard session'}.`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 /** The Swap sheet's choices for a day (D5): each other kind of day there is, swapping with the nearest day of that kind
  *  (null for the kind the day is already). */

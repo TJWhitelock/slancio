@@ -2004,6 +2004,8 @@ p.foot.rcfoot{margin:0}
 .p-r{color:var(--ink2)}
 .ywswap{min-width:var(--tap);padding-inline:var(--s2)}
 .ywsum{background:var(--fill);border-radius:var(--r-ctl);padding:var(--s3) var(--s4);font-size:var(--t-sub);overflow-wrap:break-word}
+/* Why the days fall there (batch D): one line under the count, when it holds. */
+.ywwhy{color:var(--ink2);font-size:var(--t-sub);overflow-wrap:break-word}
 /* With very large text the day's name, what it holds and Swap each take a line of their own, so what the day holds
    has the whole width and no word breaks ("Card/io", 27 Dec at 320px). */
 @container (max-width:12em){

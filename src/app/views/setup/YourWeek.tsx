@@ -443,6 +443,8 @@ export function WeekPreview({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode
       <p className="m0 ywsum" role="status">
         {w.summary}
       </p>
+      {/* Why the days fall there (batch D, Tom's review item 12), only when it holds for this week. */}
+      {w.why ? <p className="m0 ywwhy">{w.why}</p> : null}
       {w.notes.map((n) => (
         <p key={n} className="m0 muted" role="status">
           {n}
