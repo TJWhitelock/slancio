@@ -22,13 +22,19 @@ import type { Block, Cfg, Habit } from './types.ts';
 import { cleanCfg } from './validate.ts';
 import { MAX_HABITS } from '../limits.ts';
 
-export interface PlanMerge {
+export interface PlanMerge extends Told {
   cfg: Cfg;
   /** The groups changed on both devices where this phone's were kept, in plain words, each once. */
   clashes: Clash[];
 }
+/** How many habits and study plans were removed here but kept, changed on the other device (an edit beats a delete:
+ *  D6), and how many of the other device's new ones didn't fit. */
+export interface Told {
+  revived: { habits: number; plans: number };
+  dropped: { habits: number; plans: number };
+}
 export interface Clash {
-  /** "targets", "training plan". */
+  /** "targets", "programme". */
   label: string;
   /** Whether it reads "were" (targets) or "was" (training plan). */
   plural: boolean;
@@ -46,6 +52,7 @@ interface Ctx {
   clashed: Set<string>;
   /** A study plan changed on both phones (this phone's kept). */
   studyClash?: boolean;
+  told: Told;
 }
 /** The groups other groups follow, by label. */
 const TRAINING = 'programme';
@@ -68,7 +75,9 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
  * A list kept by id, combined item by item against the base: an item changed on one side takes that side, changed on
  * both keeps this phone's (a clash); added on either side is kept; removed on one side and unchanged on the other is
  * removed, but an edit beats a delete. The order is the side that reordered (else this phone's), and an item added on
- * the other side goes after the one it followed there. Over `cap`, the other device's additions go first (a clash).
+ * the other side goes after the one it followed there. Over `cap`, this phone's items come first, then the other
+ * device's additions; those that don't fit are left out and reported (`dropped`). `revived`: items removed here and kept
+ * because the other device changed them.
  */
 export function byId<T>(
   b: readonly T[],
@@ -76,12 +85,14 @@ export function byId<T>(
   t: readonly T[],
   key: (x: T) => string,
   cap = Infinity,
-): { list: T[]; clash: boolean } {
+): { list: T[]; clash: boolean; revived: string[]; dropped: string[] } {
   const mapOf = (l: readonly T[]) => new Map(l.map((x) => [key(x), x])),
     B = mapOf(b),
     M = mapOf(m),
     T = mapOf(t),
-    out = new Map<string, T>();
+    out = new Map<string, T>(),
+    revived: string[] = [],
+    dropped: string[] = [];
   let clash = false;
   for (const id of new Set([...M.keys(), ...T.keys()])) {
     const vb = B.get(id),
@@ -99,6 +110,7 @@ export function byId<T>(
       if (vb === undefined || !same(vm, vb)) out.set(id, vm);
     } else if (vt !== undefined) {
       if (vb === undefined || !same(vt, vb)) out.set(id, vt);
+      if (vb !== undefined && !same(vt, vb)) revived.push(id);
     }
   }
   // The order: the side that moved items about (the items both had, as the base had them), else this phone's.
@@ -122,10 +134,10 @@ export function byId<T>(
     // This phone's items first, then the other device's, until there is room.
     const mineFirst = [...list.filter((x) => M.has(key(x))), ...list.filter((x) => !M.has(key(x)))].slice(0, cap),
       keep = new Set(mineFirst.map(key));
+    for (const x of list) if (!keep.has(key(x))) dropped.push(key(x));
     list = list.filter((x) => keep.has(key(x)));
-    clash = true;
   }
-  return { list, clash };
+  return { list, clash, revived: revived.filter((id) => !dropped.includes(id)), dropped };
 }
 /** A list used as a set, combined against the base: anything added on either side is kept, anything removed on one side
  *  is removed (byId with each item its own id). */
@@ -173,6 +185,8 @@ function study(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash?: boolean } | un
       .filter((id) => ids.has(id));
   let clash = plans.clash;
   x.studyClash = plans.clash;
+  x.told.revived.plans = plans.revived.length;
+  x.told.dropped.plans = plans.dropped.length;
   const v: Val = { [P]: plans.list, 'settings.pausedPlans': paused.length ? paused : undefined };
   for (const k of ['settings.studyMonth', 'settings.topics', 'settings.examPace']) {
     const r = byKey(b[k], m[k], t[k]),
@@ -372,7 +386,7 @@ const GROUPS: readonly Group[] = [
     label: 'habits',
     plural: true,
     paths: ['habits'],
-    both: (b, m, t) => {
+    both: (b, m, t, x) => {
       const r = byId(
         list(b.habits) as Habit[],
         list(m.habits) as Habit[],
@@ -380,6 +394,8 @@ const GROUPS: readonly Group[] = [
         (h) => h.k,
         MAX_HABITS,
       );
+      x.told.revived.habits = r.revived.length;
+      x.told.dropped.habits = r.dropped.length;
       return { v: { habits: r.list }, clash: r.clash };
     },
   },
@@ -507,7 +523,12 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
   const [b, m, t] = [base, mine, theirs].map((c) => cleanCfg(c)) as [Cfg, Cfg, Cfg];
   const out = clone(t) as unknown as Record<string, unknown>;
   delete out.history;
-  const x: Ctx = { today, side: {}, clashed: new Set() },
+  const x: Ctx = {
+      today,
+      side: {},
+      clashed: new Set(),
+      told: { revived: { habits: 0, plans: 0 }, dropped: { habits: 0, plans: 0 } },
+    },
     clashes: Clash[] = [];
   for (const g of groupsFor([b, m, t])) {
     const vb = read(b, g),
@@ -545,7 +566,7 @@ export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today:
   const merged = cleanCfg(out);
   // Exercise names kept only for exercises no longer in a workout (as Pick a programme keeps them).
   for (const w of Object.values(merged.workouts)) for (const e of w.items) delete merged.retired[e.id];
-  return { cfg: withHistory(t, merged, today), clashes };
+  return { cfg: withHistory(t, merged, today), clashes, ...x.told };
 }
 
 /** The groups that differ between two plans, by label: what one change touches (the coupling test). */
@@ -556,12 +577,28 @@ export function changedGroups(a: unknown, b: unknown): string[] {
     .map((g) => g.label);
 }
 
-/** What the person is told: that the plans were combined, and which of this phone's were kept where both changed. */
-export function mergeWords(clashes: readonly Clash[]): string {
-  if (!clashes.length) return 'Combined with changes from your other device.';
-  const labels = clashes.map((c) => c.label),
-    shown = labels.length > 3 ? [...new Set([...labels.slice(0, 2), 'other settings'])] : labels,
-    plural = shown.length > 1 || (clashes[0]?.plural ?? true),
-    list = shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : shown[0];
-  return `Combined with changes from your other device. Your ${list} ${plural ? 'were' : 'was'} changed on both; this phone's ${plural ? 'were' : 'was'} kept.`;
+/** What the person is told: that the plans were combined; which of this phone's were kept where both changed; a habit
+ *  or study plan removed here and kept because the other device changed it (D6); and the other device's new ones that
+ *  didn't fit. */
+export function mergeWords(clashes: readonly Clash[], told?: Told): string {
+  const out = ['Combined with changes from your other device.'];
+  if (clashes.length) {
+    const labels = clashes.map((c) => c.label),
+      shown = labels.length > 3 ? [...new Set([...labels.slice(0, 2), 'other settings'])] : labels,
+      plural = shown.length > 1 || (clashes[0]?.plural ?? true),
+      list = shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : shown[0];
+    out.push(`Your ${list} ${plural ? 'were' : 'was'} changed on both; this phone's ${plural ? 'were' : 'was'} kept.`);
+  }
+  const removed = (n: number, one: string, many: string): void => {
+    if (n === 1) out.push(`${one} you removed was kept because it was changed on your other device.`);
+    else if (n > 1) out.push(`${many} you removed were kept because they were changed on your other device.`);
+  };
+  removed(told?.revived.habits ?? 0, 'A habit', 'Habits');
+  removed(told?.revived.plans ?? 0, 'A study plan', 'Study plans');
+  const noRoom = (n: number, what: string, room: number): void => {
+    if (n) out.push(`Your other device's new ${what}${n > 1 ? 's' : ''} didn't fit: there's room for ${room}.`);
+  };
+  noRoom(told?.dropped.habits ?? 0, 'habit', MAX_HABITS);
+  noRoom(told?.dropped.plans ?? 0, 'study plan', MAX_PLANS);
+  return out.join(' ');
 }

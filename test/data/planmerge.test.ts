@@ -451,6 +451,62 @@ describe('what goes with the programme (review of K, should-fix 1a and 1b)', () 
   });
 });
 
+describe('what the person is told about a removal undone or a habit that didn’t fit (review of K, should-fix 4)', () => {
+  it('a habit removed here but changed on the other phone is kept, and said', () => {
+    const base = plan(),
+      a = edit(base, (c) => void (c.habits = c.habits.filter((h) => h.k !== 'h-a'))),
+      b = edit(base, (c) => void (c.habits = c.habits.map((h) => (h.k === 'h-a' ? { ...h, label: 'Read more' } : h)))),
+      r = merge(base, a, b);
+    expect(r.cfg.habits.map((h) => h.label)).toContain('Read more');
+    expect(mergeWords(r.clashes, r)).toBe(
+      'Combined with changes from your other device. A habit you removed was kept because it was changed on your other device.',
+    );
+  });
+  it('a study plan removed here but changed on the other phone is kept, and said', () => {
+    const p2: StudyPlan = {
+        id: 'p2',
+        name: 'Maths',
+        shade: 1,
+        target: 'weekly',
+        week: 60,
+        days: [0, 0, 0, 0, 0, 0, 0],
+        exams: [],
+      },
+      base = edit(plan(), (c) => void (c.settings.studyPlans = [...(c.settings.studyPlans ?? []), p2])),
+      a = edit(base, (c) => void (c.settings.studyPlans = c.settings.studyPlans?.filter((p) => p.id !== 'p2'))),
+      b = edit(
+        base,
+        (c) =>
+          void (c.settings.studyPlans = c.settings.studyPlans?.map((p) => (p.id === 'p2' ? { ...p, week: 90 } : p))),
+      ),
+      r = merge(base, a, b);
+    expect(r.cfg.settings.studyPlans?.map((p) => p.id)).toEqual(['p1', 'p2']);
+    expect(mergeWords(r.clashes, r)).toMatch(
+      /A study plan you removed was kept because it was changed on your other device\.$/,
+    );
+  });
+  it('a new habit from the other phone that didn’t fit is said', () => {
+    const full = (n: number, pre: string) =>
+        Array.from({ length: n }, (_, i) => ({ k: `${pre}${i}`, label: `${pre} ${i}` })),
+      base = edit(plan(), (c) => void (c.habits = full(48, 'h'))),
+      r = merge(
+        base,
+        edit(base, (c) => void (c.habits = [...c.habits, ...full(2, 'm')])),
+        edit(base, (c) => void (c.habits = [...c.habits, ...full(1, 't')])),
+      );
+    expect(r.cfg.habits).toHaveLength(50);
+    expect(r.clashes).toEqual([]);
+    expect(mergeWords(r.clashes, r)).toBe(
+      "Combined with changes from your other device. Your other device's new habit didn't fit: there's room for 50.",
+    );
+  });
+  it('several of each', () => {
+    expect(mergeWords([], { revived: { habits: 2, plans: 0 }, dropped: { habits: 0, plans: 2 } })).toBe(
+      "Combined with changes from your other device. Habits you removed were kept because they were changed on your other device. Your other device's new study plans didn't fit: there's room for 6.",
+    );
+  });
+});
+
 describe('lists', () => {
   it('an item added on the other side goes after the one it followed there', () => {
     const k = (x: string) => x;
@@ -467,9 +523,9 @@ describe('lists', () => {
     // m followed c here, so it follows c in the other device's order.
     expect(byId(['a', 'b', 'c'], ['a', 'b', 'c', 'm'], ['c', 'b', 'a'], k).list).toEqual(['c', 'm', 'b', 'a']);
   });
-  it('over the cap, this phone’s come first and the clash is named, never dropped silently', () => {
+  it('over the cap, this phone’s come first, then the other device’s additions; those that don’t fit are reported', () => {
     const k = (x: string) => x;
-    expect(byId(['a'], ['a', 'm'], ['a', 't'], k, 2)).toEqual({ list: ['a', 'm'], clash: true });
+    expect(byId(['a'], ['a', 'm'], ['a', 't'], k, 2)).toMatchObject({ list: ['a', 'm'], clash: false, dropped: ['t'] });
   });
   it('a set keeps what either side added and drops what either side removed', () => {
     expect(set3([1, 2], [1, 3], [2, 4]).sort()).toEqual([3, 4]);

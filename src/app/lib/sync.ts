@@ -187,7 +187,7 @@ function mergeIn(n: DocName, theirs: { t: number; data: unknown }): MergedIn {
   if (base !== undefined) {
     const r = mergePlan3(base, mine.data, other, today());
     data = r.cfg;
-    out = { how: 'days', words: mergeWords(r.clashes) };
+    out = { how: 'days', words: mergeWords(r.clashes, r) };
   } else {
     const m = mergeDoc(n, mine.data, other, dirty);
     // The plan kept whole from this phone takes the other device's history, with this phone's plan from today.
