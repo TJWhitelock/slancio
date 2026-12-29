@@ -66,9 +66,9 @@ export function Units(): ReactNode {
           />
         </div>
         <div className="f">
-          <span aria-hidden="true">Waist and hips</span>
+          <span aria-hidden="true">Body measurements</span>
           <RadioGrid
-            label="Waist and hips"
+            label="Body measurements"
             className="seg tap"
             items={[
               { v: 'cm', l: 'cm' },

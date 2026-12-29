@@ -1,9 +1,10 @@
-// Batch F, body measurements (28 Dec; the e2e review's item 23, mockup "body-mocks", Recommended): the measurement sheet with its drawing (Female or Male from Sex, both when Sex is missing) and five rows;
-// the Body log's five columns and no Photos; Progress with no ratio; Settings › What you track. Each test has its own
-// made-up user; the clock is pinned (a Monday, 09:00).
+// Batch F, body measurements (28 Dec; the e2e review's item 23, mockup "body-mocks", Recommended): the measurement
+// sheet with its drawing (Female or Male from Sex, both when Sex is missing) and five rows; the Body log's five columns
+// and no Photos; Progress with no ratio; Settings › What you track. Each test has its own made-up user; the clock is
+// pinned (a Monday, 09:00).
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { fixtureLogs, fixturePlan, seed } from './fixture.ts';
-import { toTrends } from './shell.ts';
+import { openSettings, toTrends } from './shell.ts';
 
 const AT = new Date('2026-12-28T09:00:00');
 const SHOTS = 'test-results/bodyf';
@@ -164,7 +165,10 @@ test('320 px with 200% text, and light mode: the sheet’s rows and boxes fit, t
   await page.context().close();
 });
 
-test('Progress: the measurements with no ratio', async ({ browser, baseURL }) => {
+test('Progress: the measurements with no ratio; Settings › What you track says Body measurements', async ({
+  browser,
+  baseURL,
+}) => {
   const docs = JSON.parse(fixtureLogs('2026-12-28')) as { docs: { body: { data: { meas: object[] } } } };
   docs.docs.body.data.meas = [
     { d: '2026-11-30', waist: 81, hips: 101, chest: 94, arm: 29, thigh: 57 },
@@ -179,5 +183,11 @@ test('Progress: the measurements with no ratio', async ({ browser, baseURL }) =>
   for (const n of ['Waist', 'Hips', 'Chest', 'Thigh']) await expect(table).toContainText(n);
   await sec.scrollIntoViewIfNeeded();
   await shot(page, 'progress-no-ratio');
+  await openSettings(page);
+  await page.getByRole('button', { name: /^What you track/ }).click();
+  const sw = page.getByRole('switch', { name: 'Body measurements' });
+  await expect(sw).toHaveAccessibleDescription('Waist, hips, chest, upper arm and thigh, every 4 weeks');
+  await expect(page.locator('#app')).not.toContainText(/photo/i);
+  await shot(page, 'settings-track');
   await page.context().close();
 });

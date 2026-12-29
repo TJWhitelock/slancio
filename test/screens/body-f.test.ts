@@ -21,6 +21,8 @@ const FILES = [
   'components/sheets/measure.tsx',
   'components/MeasureFigure.tsx',
   'views/Progress.tsx',
+  'views/settings/track.tsx',
+  'views/settings/privacy.tsx',
   'views/settings/data.tsx',
 ];
 beforeAll(async () => {
@@ -163,5 +165,25 @@ describe('Progress', () => {
     expect(h).not.toContain('Waist and hips');
     expect(h).toMatch(/<td>Waist<\/td><td class="r">80<\/td><td class="r">79<\/td>/);
     expect(src('app/lib/progress.ts')).not.toMatch(/ratio\s*[:=(]/);
+  });
+});
+
+describe('Settings', () => {
+  it('Track: “Body measurements”, with the five places and how often', () => {
+    seedDocs();
+    const h = html('views/settings/track.tsx', 'Track');
+    expect(h).toContain('>Body measurements<');
+    expect(h).toContain('Waist, hips, chest, upper arm and thigh, every 4 weeks');
+    expect(h).not.toMatch(/photo/i);
+  });
+  it('Weigh-ins: the same switch, named the same', () => {
+    seedDocs();
+    const h = html('views/settings/track.tsx', 'WeighIns');
+    expect(h).toContain('>Body measurements<');
+    expect(h).not.toMatch(/photo|Waist and hips/i);
+  });
+  it('Privacy says nothing of photo dates', () => {
+    seedDocs();
+    expect(html('views/settings/privacy.tsx', 'Privacy')).not.toMatch(/dates you took photos/);
   });
 });

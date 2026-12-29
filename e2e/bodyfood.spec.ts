@@ -58,7 +58,7 @@ test('Weigh-ins (16 Dec): how often, the day for once a week, and measurements e
   await day.getByRole('radio', { name: 'Sunday' }).click();
   await expect(day.getByRole('radio', { name: 'Sunday' })).toHaveAttribute('aria-checked', 'true');
   // Measurements: every 4 weeks, on the weigh-in day.
-  const meas = page.getByRole('switch', { name: 'Waist and hips every 4 weeks' });
+  const meas = page.getByRole('switch', { name: 'Body measurements' });
   await expect(meas).toHaveAttribute('aria-checked', 'true');
   await expect(meas).toHaveAccessibleDescription(/^On your weigh-in day · (next |due today)/);
   await page.getByRole('button', { name: 'Back' }).first().click();
@@ -103,7 +103,7 @@ test('Settings → Units (16 Dec): stone and pounds in the weigh-in, Trends and 
   await row.click();
   await expect(page.getByRole('heading', { level: 1, name: 'Units' })).toBeVisible();
   await page.getByRole('radiogroup', { name: 'Weight' }).getByRole('radio', { name: 'st and lb' }).click();
-  await page.getByRole('radiogroup', { name: 'Waist and hips' }).getByRole('radio', { name: 'inches' }).click();
+  await page.getByRole('radiogroup', { name: 'Body measurements' }).getByRole('radio', { name: 'inches' }).click();
   await expect(page.getByText('12 st 8 lb')).toBeVisible();
   // The weigh-in asks in stone and pounds, and saves kg underneath.
   await weighToday(page);
@@ -127,7 +127,7 @@ test('weigh-ins, body measurements and calories each have a switch', async ({ br
   const weighRow = page.locator('ul.timeline li.row', { hasText: 'Morning weigh-in' });
   await expect(weighRow).toHaveCount(1);
   await trackPage(page);
-  for (const n of ['Body measurements and photos', 'Show calories'])
+  for (const n of ['Body measurements', 'Show calories'])
     await expect(page.getByRole('switch', { name: n })).toBeVisible();
   // Weigh-ins: one row that opens their page (readiness R12); Never leaves no weigh-in days.
   await expect(page.getByRole('switch', { name: 'Weigh-ins' })).toHaveCount(0);
@@ -161,7 +161,7 @@ test('weigh-ins, body measurements and calories each have a switch', async ({ br
   // Weigh-ins Never stops the weigh-in days only (review of R12): the weight is still tracked, so Progress keeps its +
   // to log the body, with measurements off too.
   await trackPage(page);
-  const bodySw = page.getByRole('switch', { name: 'Body measurements and photos' });
+  const bodySw = page.getByRole('switch', { name: 'Body measurements' });
   await expect(bodySw).toHaveAttribute('aria-checked', 'true'); // the test plan predates the switch
   await bodySw.click();
   await expect(bodySw).toHaveAttribute('aria-checked', 'false');
@@ -170,7 +170,7 @@ test('weigh-ins, body measurements and calories each have a switch', async ({ br
   await expect(page.getByRole('heading', { name: 'Measurements' })).toHaveCount(0);
   // Measurements back on: the Body log page shows them, with the weight.
   await trackPage(page);
-  await page.getByRole('switch', { name: 'Body measurements and photos' }).click();
+  await page.getByRole('switch', { name: 'Body measurements' }).click();
   await page.goto('/#you/body');
   await expect(page.getByRole('button', { name: /^Add measurements/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Weight', exact: true })).toHaveCount(1);
