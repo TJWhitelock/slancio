@@ -325,8 +325,6 @@ function SetupCard(): ReactNode {
           ))}
         </div>
       ) : null}
-      {/* The score from day one (first-run review). */}
-      {numbersHidden() ? null : <p className="m0 small">A good week is 75% of what you plan.</p>}
       <button
         type="button"
         className="textbtn self-start"

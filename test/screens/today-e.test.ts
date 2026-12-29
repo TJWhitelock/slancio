@@ -165,7 +165,8 @@ describe('a first run', () => {
     expect(t).toMatch(/Let’s fill in your day\./);
     expect(h).toMatch(/class="btn"[^>]*>Set up Exercise</);
     for (const a of ['Study', 'Nutrition']) expect(t).toContain(a);
-    expect(t).toContain('A good week is 75% of what you plan.');
+    // No teaching line about the score (28 Dec: no fluff).
+    expect(t).not.toContain('A good week is');
     expect(h).toMatch(/>Later</);
     for (const x of ['Set up your plan', 'Finish setting up', 'Start here', '>Hide<']) expect(h, x).not.toContain(x);
   });
