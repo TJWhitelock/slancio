@@ -494,7 +494,7 @@ const saveLoadCmd = cmd('save/load', (m) => {
   const past = pastSnap(m);
   const saved = JSON.parse(JSON.stringify(cfg())) as DatedCfg & { settings: { mealPrefs: { ideas?: unknown } } };
   const loaded = cleanCfg(saved) as DatedCfg;
-  const h = cleanHistory(saved.history, (saved as { v?: number }).v);
+  const h = cleanHistory(saved.history);
   if (h) loaded.history = h;
   const ideas = cleanIdeas(saved.settings.mealPrefs?.ideas);
   if (ideas) (loaded.settings.mealPrefs as { ideas?: unknown }).ideas = ideas;

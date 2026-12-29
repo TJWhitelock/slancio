@@ -145,9 +145,10 @@ export function cleanTrack(v: unknown): Track {
     study: tr.study !== false,
     habits: habitsOn,
     food: tr.food === 'mfp' || tr.food === 'off' || tr.food === 'aims' ? tr.food : 'meals',
-    // Added later: a plan from before keeps what it had (weigh-ins came with the habits; measurements were always on).
+    // Added later: a plan from before keeps what it had (weigh-ins came with the habits).
     weight: typeof tr.weight === 'boolean' ? tr.weight : habitsOn,
-    body: tr.body !== false,
+    // Measurements are off until switched on, as a new plan stores them (beta: no plan from before they were stored).
+    body: tr.body === true,
     kcal: tr.kcal !== false,
   };
 }
@@ -240,8 +241,7 @@ export function cleanSetup(v: unknown): Setup {
 }
 /** One weekday's blocks, up to 60, for a plan saved with version `v`. Version 4: waking up and going to bed are time
  *  markers, not ticks. Older plans are changed once; after that a person's own choice for those blocks is kept. */
-export function cleanBlocks(v: unknown, planV: unknown): Block[] {
-  const old = !(Number(planV) >= 4);
+export function cleanBlocks(v: unknown): Block[] {
   return asList(v, 60).map((x) => {
     const b = asObject(x);
     const r: Block = {
@@ -259,7 +259,6 @@ export function cleanBlocks(v: unknown, planV: unknown): Block[] {
     const p = cleanId(b.p);
     if (p && r.kind === 'study') r.p = p;
     if (b.by === 'setup' && r.kind === 'study') r.by = 'setup';
-    if (old && (r.label === 'Wake up' || r.label === 'Go to bed') && !r.e && r.kind === 'routine') r.kind = 'note';
     return r;
   });
 }
@@ -514,7 +513,7 @@ export function cleanCfg(raw: unknown): Cfg {
 
   const schedule: Record<number, Block[]> = {};
   const sc = asObject(c.schedule);
-  for (let i = 0; i < 7; i++) schedule[i] = cleanBlocks(sc[i], c.v);
+  for (let i = 0; i < 7; i++) schedule[i] = cleanBlocks(sc[i]);
 
   let workouts = cleanWorkouts(c.workouts);
   if (!Object.keys(workouts).length) workouts = d.workouts;
@@ -564,9 +563,8 @@ export function cleanCfg(raw: unknown): Cfg {
       n = cleanText(x.n, 80).trim();
     if (id && n) retired[id] = x.u === 'sec' ? { n, u: 'sec' } : { n };
   }
-  // The dated plan history (Phase I), cleaned for the version the plan was saved with, so a change the version made
-  // once (waking up as a marker) isn't made again to the plan as it was in the past.
-  const history = cleanHistory(c.history, typeof c.v === 'number' ? c.v : 0);
+  // The dated plan history (Phase I).
+  const history = cleanHistory(c.history);
   const out: Cfg & { history?: unknown } = {
     v: 4,
     settings: st,

@@ -432,13 +432,8 @@ describe('round 5 fixes', () => {
     const before = JSON.stringify(dated.dayCounts(MON));
     expect(dated.dayCounts(MON).sched.done).toBe(1);
     const saved = JSON.parse(JSON.stringify(cfg())) as DatedCfg;
-    commit({ cfg: { ...cleanCfg(saved), history: cleanHistory(saved.history, saved.v) } as Cfg, days: {} });
+    commit({ cfg: { ...cleanCfg(saved), history: cleanHistory(saved.history) } as Cfg, days: {} });
     expect(JSON.stringify(dated.dayCounts(MON))).toBe(before);
-    // An old plan's history (before version 4) still has the change made once.
-    const h = cleanHistory(saved.history, 3) as {
-      changes: { before: { schedule?: Record<number, { kind: string }[]> } }[];
-    };
-    expect(h.changes[0]?.before.schedule?.[1]?.[0]?.kind).toBe('note');
   });
   it('loading never cuts a long history by count (r5b #6)', () => {
     let c = defaultCfg();

@@ -149,8 +149,6 @@ export interface History {
  *  changes into the ledger (compactHistory); MAX_CHANGES is only a backstop. */
 export const MAX_HISTORY_BYTES = 150_000;
 export const MAX_CHANGES = 2_000;
-/** The plan version a history is cleaned for when none is given: the one validate.ts writes. */
-const PLAN_V = 4;
 
 /** JSON with object keys in a fixed order, so the same value always gives the same text however it was built. */
 export function stable(v: unknown): string {
@@ -498,12 +496,11 @@ export function withHistory(prev: Cfg, next: Cfg, today: string): Cfg {
 }
 
 /** A stored history from anywhere (a saved plan, a backup), for validate.ts: junk and anything malformed go; dates
- *  must be real and in order, each once; blocks, habits and settings are cleaned by the plan's own rules, for the
- *  plan's version `v` (r5b #1: without it, the version 4 "Wake up" change would run again on every load and turn a
- *  person's own "Wake up" tick into a marker in the past). Nothing is cut by count (r5b #6): a saved plan is at most
+ *  must be real and in order, each once; blocks, habits and settings are cleaned by the plan's own rules. Nothing is
+ *  cut by count (r5b #6): a saved plan is at most
  *  256 KB anyway, and compaction keeps the history inside its budget. Returns undefined for none, or the value
  *  untouched when it is a newer version (never downgraded). */
-export function cleanHistory(raw: unknown, v = PLAN_V): History | undefined | { v: number } {
+export function cleanHistory(raw: unknown): History | undefined | { v: number } {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const o = raw as { v?: unknown; changes?: unknown };
   // A newer version is kept as it is (never downgraded), up to the history's budget: anything bigger can't be a history
@@ -526,7 +523,7 @@ export function cleanHistory(raw: unknown, v = PLAN_V): History | undefined | { 
     if (raw2.schedule && typeof raw2.schedule === 'object' && !Array.isArray(raw2.schedule)) {
       const sc = raw2.schedule as Record<string, unknown>;
       for (const k of Object.keys(sc).filter((x) => /^[0-6]$/.test(x)))
-        (before.schedule ??= {})[Number(k)] = cleanBlocks(sc[k], v);
+        (before.schedule ??= {})[Number(k)] = cleanBlocks(sc[k]);
     }
     if (Array.isArray(raw2.habits)) before.habits = cleanHabits(raw2.habits);
     if (raw2.settings && typeof raw2.settings === 'object' && !Array.isArray(raw2.settings)) {

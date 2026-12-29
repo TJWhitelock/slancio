@@ -147,16 +147,16 @@ describe('meal preferences saved by a newer version are never written over (r1b 
 
 describe('cleaning a history is fast and the same as before (r1b #8)', () => {
   /** The cleaning as it was, through a whole cleanCfg per part, to compare with. */
-  const reference = (raw: { changes: { on: string; before: Record<string, unknown> }[] }, v = 4) =>
+  const reference = (raw: { changes: { on: string; before: Record<string, unknown> }[] }) =>
     raw.changes.map(({ on, before }) => {
       const out: Record<string, unknown> = {};
       if (before.schedule) {
-        const s = cleanCfg({ v, schedule: before.schedule }).schedule;
+        const s = cleanCfg({ schedule: before.schedule }).schedule;
         out.schedule = Object.fromEntries(Object.keys(before.schedule).map((k) => [k, s[Number(k)]]));
       }
-      if (before.habits) out.habits = cleanCfg({ v, habits: before.habits }).habits;
+      if (before.habits) out.habits = cleanCfg({ habits: before.habits }).habits;
       if (before.settings) {
-        const s = cleanCfg({ v, settings: before.settings }).settings as unknown as Record<string, unknown>;
+        const s = cleanCfg({ settings: before.settings }).settings as unknown as Record<string, unknown>;
         out.settings = Object.fromEntries(Object.keys(before.settings).map((k) => [k, s[k]]));
       }
       return { on, before: out };
@@ -188,15 +188,13 @@ describe('cleaning a history is fast and the same as before (r1b #8)', () => {
       });
     return { v: 1, changes };
   };
-  it('gives exactly what a whole cleanCfg per part gave, for old and new plan versions', () => {
+  it('gives exactly what a whole cleanCfg per part gave', () => {
     const h = big(30);
-    for (const v of [3, 4]) {
-      const out = cleanHistory(JSON.parse(JSON.stringify(h)), v) as { changes: unknown[] };
-      expect(out.changes).toEqual(reference(JSON.parse(JSON.stringify(h)), v));
-      // Version 4's change (waking up is a marker) is made only to plans saved before it.
-      const wake = (out.changes[0] as { before: { schedule: Record<number, { kind: string }[]> } }).before.schedule[1];
-      expect(wake?.[0]?.kind).toBe(v < 4 ? 'note' : 'routine');
-    }
+    const out = cleanHistory(JSON.parse(JSON.stringify(h))) as { changes: unknown[] };
+    expect(out.changes).toEqual(reference(JSON.parse(JSON.stringify(h))));
+    // A "Wake up" routine stays a routine (beta: no plan from before version 4).
+    const wake = (out.changes[0] as { before: { schedule: Record<number, { kind: string }[]> } }).before.schedule[1];
+    expect(wake?.[0]?.kind).toBe('routine');
   });
   it('cleans a 250 KB history well inside the Worker’s 10 ms CPU limit (free plan)', () => {
     const h = big(350),
