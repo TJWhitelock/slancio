@@ -264,6 +264,38 @@ function goals(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash: boolean } | und
   return { v: { goals: mergeGoals(m2, theirs, x.today) }, clash };
 }
 
+/** One group's fields settled the usual way: the phone that changed them, or, changed on both, this phone's (a clash). */
+function usual(b: Val, m: Val, t: Val): { v: Val; clash?: boolean } {
+  if (same(m, b)) return { v: t };
+  if (same(t, b) || same(m, t)) return { v: m };
+  return { v: m, clash: true };
+}
+/** The cardio plan goes with the programme when that was changed on both and this phone's was kept: a goal plan's race
+ *  and the split it eased travel together. Named when the other phone had changed it. */
+function cardio(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash?: boolean } {
+  return x.clashed.has(TRAINING) ? { v: m, clash: !same(t, b) && !same(t, m) } : usual(b, m, t);
+}
+/** The trainer's notes: both phones' combined (coach.ts mergeCoach). When the programme was changed on both and this
+ *  phone's kept, a weight accepted only on the other phone since the base goes, so its card can come back. */
+function coach(b: Val, m: Val, t: Val, x: Ctx): { v: Val } {
+  let v = usual(b, m, t).v.coach;
+  if (!same(m, b) && !same(t, b) && !same(m, t)) {
+    const cm = loadCoach(m.coach),
+      ct = loadCoach(t.coach);
+    if (cm && ct) v = mergeCoach(cm, ct);
+  }
+  const s = v === undefined || !x.clashed.has(TRAINING) ? null : loadCoach(v);
+  if (s) {
+    const had = new Set([
+      ...Object.keys(loadCoach(b.coach)?.next ?? {}),
+      ...Object.keys(loadCoach(m.coach)?.next ?? {}),
+    ]);
+    for (const k of Object.keys(s.next)) if (!had.has(k)) delete s.next[k];
+    v = s;
+  }
+  return { v: { coach: v } };
+}
+
 const GROUPS: readonly Group[] = [
   {
     label: 'targets',
@@ -374,21 +406,12 @@ const GROUPS: readonly Group[] = [
       return { v: { retired: r.v ?? {} } };
     },
   },
-  { label: 'cardio plan', plural: false, paths: ['exercise.cardio'] },
+  { label: 'cardio plan', plural: false, paths: ['exercise.cardio'], both: cardio, always: true },
   { label: 'week', plural: false, paths: ['schedule'], both: week, always: true },
   { label: 'work hours', plural: true, paths: ['settings.work'] },
   { label: 'meal options', plural: true, paths: ['meals'] },
   { label: 'training and study goals', plural: true, paths: ['goals'], both: goals },
-  {
-    label: "trainer's notes",
-    plural: true,
-    paths: ['coach'],
-    both: own('coach', (m, t) => {
-      const cm = loadCoach(m),
-        ct = loadCoach(t);
-      return cm && ct ? mergeCoach(cm, ct) : m;
-    }),
-  },
+  { label: "trainer's notes", plural: true, paths: ['coach'], both: coach, always: true },
   {
     // Never named: its own merge never keeps one side over the other.
     label: 'physio',

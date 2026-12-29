@@ -1,6 +1,7 @@
 // The plan combined field by field when two devices changed it (review item 29): shared/model/planmerge.ts, pure.
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
+import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { chooseSplit } from '../../src/shared/model/exerciseplan.ts';
 import { applyGymDays } from '../../src/shared/model/gymdays.ts';
@@ -397,6 +398,49 @@ describe('the week follows the part of the plan kept (review of K, must-fix 3 an
       .map(([w]) => Number(w));
     expect(r.cfg.settings.studyPlans?.[0]?.days.map((m, d) => (m ? d : -1)).filter((d) => d >= 0)).toEqual([1, 5]);
     expect(placed).toEqual([1, 5]);
+  });
+});
+
+describe('what goes with the programme (review of K, should-fix 1a and 1b)', () => {
+  const split = (): Cfg => {
+    const s = chooseSplit(plan(), { id: 'fb3' }, '2026-12-01');
+    if (!s.ok) throw new Error(s.problem);
+    return cleanCfg(s.cfg);
+  };
+  const moreSets = (c: Cfg) => {
+    const w = c.workouts[c.order[0] as string];
+    if (w?.items[0]) w.items[0].sets += 1;
+  };
+  it('the programme kept from this phone brings its cardio plan, named when the other phone changed it', () => {
+    const base = split(),
+      t = edit(base, (c) => {
+        moreSets(c);
+        moreSets(c);
+        c.exercise = { ...(c.exercise as object), cardio: { ...defaultCardio('2026-12-28'), perWeek: 3 } };
+      }),
+      r = merge(base, edit(base, moreSets), t);
+    expect((r.cfg.exercise as { cardio?: unknown }).cardio).toEqual((base.exercise as { cardio?: unknown }).cardio);
+    expect(r.clashes.map((c) => c.label)).toEqual(expect.arrayContaining(['training plan', 'cardio plan']));
+  });
+  it('a weight accepted only on the other phone is dropped with its programme, so the card can come back', () => {
+    const base = edit(
+        split(),
+        (c) => void (c.coach = { v: 1, dismissed: {}, next: { bench: { w: 40, on: '2026-12-20' } }, lighter: [] }),
+      ),
+      t = edit(base, (c) => {
+        moreSets(c);
+        moreSets(c);
+        c.coach = {
+          v: 1,
+          dismissed: { x: 'y' },
+          next: { bench: { w: 40, on: '2026-12-20' }, squat: { w: 60, on: TODAY } },
+          lighter: [],
+        };
+      }),
+      r = merge(base, edit(base, moreSets), t);
+    const coach = r.cfg.coach as { next: Record<string, unknown>; dismissed: Record<string, string> };
+    expect(Object.keys(coach.next)).toEqual(['bench']);
+    expect(coach.dismissed).toEqual({ x: 'y' });
   });
 });
 
