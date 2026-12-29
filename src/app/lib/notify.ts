@@ -275,10 +275,19 @@ function withKept(meals: Partial<Record<MealSlot, string>>, endpoint: string): P
   return { ...meals, ...Object.fromEntries(kept) };
 }
 /** Whether saving these choices sends the schedule at once: it decides workout, evening, study and habit reminders,
- *  and with a chosen Just the days it is what stops kept morning and meal reminders (re-review 5), so a phone that
- *  subscribes again never gets those while the server has no schedule. */
+ *  the morning and meal ones' days off and meals had (audit change 3), and with a chosen Just the days it is what stops
+ *  kept morning and meal reminders (re-review 5), so a phone that subscribes again never gets those while the server
+ *  has no schedule. */
 export const scheduleNeeded = (want: Reminders): boolean =>
-  !!(want.work || want.evening || want.study !== null || Object.keys(want.habits).length || endOfDayOnly());
+  !!(
+    want.morning ||
+    Object.keys(want.meals).length ||
+    want.work ||
+    want.evening ||
+    want.study !== null ||
+    Object.keys(want.habits).length ||
+    endOfDayOnly()
+  );
 /** Sends this phone's subscription and times to the server, and remembers what was sent. */
 async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
   if (leaving) return false;

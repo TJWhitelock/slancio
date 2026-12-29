@@ -880,6 +880,18 @@ describe('before a workout (16 Dec, phase 1)', () => {
     // Ttl follows F4: 30 minutes.
     expect(sent.at(-1)?.headers.get('TTL')).toBe('1800');
   });
+  // Audit change 3 (Tom, 28 Dec): a meal logged or ticked ('n', by the meals' letters) has no reminder that day.
+  it('a meal logged or ticked ("n") gets no reminder that day; the others, and the next day, still come', async () => {
+    await phone({ morning: null, meals: { breakfast: '08:00', lunch: '12:30', evesnack: '21:00' }, work: null });
+    expect((await put([['2026-12-08|l,me', 'n']])).status).toBe(200);
+    expect((await run('2026-12-08T08:01:00Z')).sent).toBe(1);
+    expect((await run('2026-12-08T12:31:00Z')).sent).toBe(0);
+    expect((await run('2026-12-08T21:01:00Z')).sent).toBe(0);
+    expect((await run('2026-12-09T12:31:00Z')).sent).toBe(1);
+    // Only the six letters, each once at most, after a day: anything else is refused.
+    for (const bad of ['2026-12-08|x', '2026-12-08|', '2026-12-08|l,l,l,l,l,l,l', '2026-12-08T12:00', 'l'])
+      expect((await put([[bad, 'n']], 3000)).status, bad).toBe(400);
+  });
   // Review (16 Dec): the last phone gone by itself (its push service says so) takes the schedule with it too.
   it('a phone whose push service says it has gone takes the schedule with it when it was the last', async () => {
     await phone({ morning: '07:30', work: null });

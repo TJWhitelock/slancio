@@ -108,6 +108,9 @@ const HABIT_KEY = /^[A-Za-z0-9_-]{1,40}$/;
 export const AT_HABITS = new RegExp(
   `^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])\\|[A-Za-z0-9_-]{1,40}(,[A-Za-z0-9_-]{1,40}){0,${MAX_HABITS - 1}}$`,
 );
+/** The meals logged or ticked on a day (audit change 3, Tom, 28 Dec): 'n' "YYYY-MM-DD|b,l", by the meals' letters, up
+ *  to six. No reminder goes for a meal already had that day. */
+export const AT_MEALS = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\|(b|ma|l|s|d|me)(,(b|ma|l|s|d|me)){0,5}$/;
 /** A phone's habit reminder times, as sent: up to the habits' ceiling, each a key and "HH:MM". Null if anything is off
  *  or missing. */
 export function cleanHabitTimes(v: unknown): Record<string, string> | null {
@@ -617,7 +620,9 @@ export async function runReminders(
     offs = new Set<string>(),
     weighs = new Set<string>(),
     // Habits on each day's list, by person and day: "user|day" → keys.
-    listedHabits = new Map<string, Set<string>>();
+    listedHabits = new Map<string, Set<string>>(),
+    // Meals had, by person and day: "user|day" → the meals' letters.
+    mealsHad = new Map<string, Set<string>>();
   for (const r of sched)
     if (r.k === 'w') works.set(r.user, [...(works.get(r.user) ?? []), r.at]);
     else if (r.k === 'y') studies.set(r.user, [...(studies.get(r.user) ?? []), r.at]);
@@ -627,6 +632,8 @@ export async function runReminders(
     else if (r.k === 'g') weighs.add(`${r.user}|${r.at}`);
     else if (r.k === 'h' && AT_HABITS.test(r.at))
       listedHabits.set(`${r.user}|${r.at.slice(0, 10)}`, new Set(r.at.slice(11).split(',')));
+    else if (r.k === 'n' && AT_MEALS.test(r.at))
+      mealsHad.set(`${r.user}|${r.at.slice(0, 10)}`, new Set(r.at.slice(11).split(',')));
   /** The evening reminder: only on a day the schedule says has something left, and only while it is fresh. */
   const eveningOk = (user: string, day: string): boolean => stamps.get(user) === true && left.has(`${user}|${day}`);
   const jobs: (() => Promise<void>)[] = [];
@@ -723,9 +730,10 @@ export async function runReminders(
     const quietUser = quiets.get(s.user),
       eveningQuiet =
         !!quietUser && !!s.evening && TIME.test(s.evening) && quietAt(today, timeMins(s.evening), quietUser);
-    const recent = opened(stampAt.get(s.user), Number(s.t), now.getTime());
+    const recent = opened(stampAt.get(s.user), Number(s.t), now.getTime()),
+      had = mealsHad.get(`${s.user}|${today}`);
     for (const k of due(s, now, offs.has(`${s.user}|${today}`) || endOnly.has(s.user)).filter((k) =>
-      k === 'e' ? eveningOk(s.user, today) && !eveningQuiet : recent,
+      k === 'e' ? eveningOk(s.user, today) && !eveningQuiet : recent && !had?.has(k),
     )) {
       const date = today,
         meal = k === 'm' || k === 'e' ? null : (MEAL_SLOTS.find((m) => MEAL_KINDS[m] === k) ?? null),

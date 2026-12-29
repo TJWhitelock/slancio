@@ -16,7 +16,8 @@
 // endOnly (Just the days, 26 Dec): true sends only "Anything left to tick", on any day, whatever days the schedule
 // covers; the app leaves it out with Days and times (false means the same). Anything else is refused.
 // items: up to 200, 'w' with "YYYY-MM-DDTHH:MM" (a workout's start), 'x' with "YYYY-MM-DD" (something is owed that
-// day) or 'o' with "YYYY-MM-DD" (a day off: no morning or meal reminders). stamp: when the phone worked it out (ms); an
+// day), 'o' with "YYYY-MM-DD" (a day off: no morning or meal reminders) or 'n' with "YYYY-MM-DD|b,l" (meals had that
+// day, by their letters: no reminder for them). stamp: when the phone worked it out (ms); an
 // older one than the stored one is refused (409), so a phone that was behind can't replace a newer schedule. Every
 // signed-in copy of the app sends it (a tick on a laptop counts); it is kept only while the person has a phone with
 // reminders, and otherwise answered 200 and dropped.
@@ -40,6 +41,7 @@ import {
   cleanMeals,
   cleanHabitTimes,
   AT_HABITS,
+  AT_MEALS,
   readMap,
   isTz,
   type PushEnv,
@@ -96,6 +98,7 @@ async function putSchedule(request: Request, db: Db, url: URL, user: string): Pr
           typeof x[0] === 'string' &&
           AT_WORK.test(x[0])) ||
           (x[1] === 'h' && typeof x[0] === 'string' && AT_HABITS.test(x[0])) ||
+          (x[1] === 'n' && typeof x[0] === 'string' && AT_MEALS.test(x[0])) ||
           ((x[1] === 'x' || x[1] === 'o' || x[1] === 'g') && typeof x[0] === 'string' && AT_DAY.test(x[0]))),
     )
   )

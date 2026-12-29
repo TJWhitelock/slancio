@@ -12,6 +12,8 @@
 // - 'q' and 'u' "YYYY-MM-DDTHH:MM": each night's quiet hours, from and until (phase 3.4, 16 Dec): an hour before the
 //   Planner's "Go to bed" until its "Wake up" the next day, or 22:00 to 07:00 without them. No Friends notifications
 //   or evening check-in then; a time the person chose (a workout, the morning, a meal) still comes.
+// - 'n' "YYYY-MM-DD|b,l": the meals logged or ticked that day (audit change 3, Tom, 28 Dec), by the server's letter for
+//   each (push.ts MEAL_KINDS), so no meal reminder comes for a meal already had. Never what was eaten.
 // - 'h' "YYYY-MM-DD|key,key": the habits on that day's list, ticked or not (Tom, 28 Dec: a habit's reminder comes at
 //   its time, no longer "if not done by"), by their random keys.
 // Nothing else: no names, no meals, no weights.
@@ -21,10 +23,20 @@ import { planOn, timeline, trackingOn } from './dated.ts';
 import { readDay } from './docs.ts';
 import { busyCovers, habitDue, habitOwed } from './habits.ts';
 import type { Item } from './today.ts';
+import type { DaySlot } from '../../shared/model/types.ts';
 import { wakeBed } from './setup.ts';
 import { MAX_HABITS } from '../../shared/limits.ts';
 
-export type Entry = [at: string, k: 'w' | 'x' | 'o' | 'y' | 'g' | 'q' | 'u' | 'h'];
+export type Entry = [at: string, k: 'w' | 'x' | 'o' | 'y' | 'g' | 'q' | 'u' | 'h' | 'n'];
+/** Each meal's letter, as the server names its reminder (push.ts MEAL_KINDS), in the order of the day. */
+const MEAL_LETTER: readonly [DaySlot, string][] = [
+  ['breakfast', 'b'],
+  ['amsnack', 'ma'],
+  ['lunch', 'l'],
+  ['snack', 's'],
+  ['dinner', 'd'],
+  ['evesnack', 'me'],
+];
 /** How far ahead the schedule goes (Fable's review): two weeks, so a phone left closed for days still gets them. */
 export const DAYS_AHEAD = 14;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -117,7 +129,10 @@ export function planSchedule(from: string = today()): Entry[] {
       out.push([d, 'o']);
       continue;
     }
-    const items = timeline(d);
+    const items = timeline(d),
+      had = readDay(d).meals ?? {},
+      ate = MEAL_LETTER.filter(([slot]) => had[slot]?.done === true).map(([, l]) => l);
+    if (ate.length) out.push([`${d}|${ate.join(',')}`, 'n']);
     if (items.some((x) => open(x, d))) out.push([d, 'x']);
     if (endOnly) {
       out.push([d, 'o']);

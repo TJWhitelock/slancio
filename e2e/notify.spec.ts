@@ -114,6 +114,38 @@ test('meal reminders: lunch on its own, a new time, kept on the server, and off 
   await page.context().close();
 });
 
+// Audit change 3 (Tom, 28 Dec): no meal reminder once that meal is logged or ticked. The schedule says which meals were
+// had each day, by their letters only.
+test('a meal already had goes in the schedule by its letter only, so its reminder doesn’t come', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const day = '2026-12-08',
+    ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.addCookies([{ name: 'testuser', value: 'notifyhad@example.com', url: baseURL }]);
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(new Date(`${day}T13:00:00`));
+  const plan = JSON.parse(fixturePlan(new Date(`${day}T12:00:00`))) as { docs: Record<string, unknown> };
+  plan.docs['m-2026-12'] = {
+    t: 1,
+    data: { [day]: { meals: { lunch: { id: 'own', n: 'Invented soup', kcal: 300, p: 12, done: true } } } },
+  };
+  await seed(page, JSON.stringify(plan));
+  await page.addInitScript(fakePush, 'granted');
+  const schedule: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/push/schedule') && r.method() === 'PUT') schedule.push(r.postData() ?? '');
+  });
+  await page.goto('/');
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
+  await reminders(page);
+  await switchOnAt(page, 'Lunch reminder', '12:30');
+  await expect.poll(() => schedule.some((b) => b.includes(`"${day}|l","n"`))).toBe(true);
+  expect(schedule.join('')).not.toContain('Invented soup');
+  await ctx.close();
+});
+
 test('a reminder time set on its wheels is saved at once and kept; Cancel keeps the old time', async ({
   browser,
   baseURL,

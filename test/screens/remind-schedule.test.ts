@@ -37,6 +37,25 @@ describe('the schedule', () => {
     expect(s).not.toContainEqual([addD(MON, 7), 'x']);
     expect(w.length).toBeLessThan(before.length);
   });
+  // Audit change 3 (Tom, 28 Dec): no meal reminder once that meal is logged or ticked. Each day's meals done go as their
+  // letters only (as the server names them), never what was eaten.
+  it('meals logged or ticked go as "n" with their letters, that day only; none done sends nothing', () => {
+    useDocs();
+    expect(planSchedule(MON).filter(([, k]) => k === 'n')).toEqual([]);
+    useDocs({
+      [MON]: {
+        meals: {
+          lunch: { id: 'own', n: 'Soup', kcal: 300, p: 12, done: true },
+          breakfast: { id: 'own', n: 'Oats', kcal: 300, p: 10, done: true },
+          dinner: { id: 'own', n: 'Pasta', kcal: 500, p: 20, done: false },
+          evesnack: { id: 'own', n: 'Fruit', kcal: 80, p: 1, done: true },
+        },
+      } as never,
+    });
+    const n = planSchedule(MON).filter(([, k]) => k === 'n');
+    expect(n).toEqual([[`${MON}|b,l,me`, 'n']]);
+    expect(JSON.stringify(n)).not.toMatch(/Soup|Oats|Fruit/);
+  });
   // F1 (16 Dec, habits research): "something left" counts only what is owed that day, or the evening reminder comes
   // nearly every day and turns into a daily ping.
   const habitsOnly = (when?: { times: number } | { days: number[] }) => (c: Cfg) => {
