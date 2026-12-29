@@ -53,12 +53,7 @@ const BANNED: { what: string; re: RegExp; code?: RegExp[]; allow?: string[] }[] 
   { what: 'detox', re: /\bdetox\w*/gi },
   // "Helps" as a claim ("...more than once a week helps"). "Help my running", "Help me choose" and the like never say
   // "helps", so the word boundary leaves them out.
-  {
-    what: 'helps',
-    re: /\bhelps\b/gi,
-    // Steps' info sheet (Tom, 29 Dec, from the web checks): what large studies found, opened only from its i button.
-    allow: ['In large studies most of the benefit comes by about 7,000 a day, and more still helps.'],
-  },
+  { what: 'helps', re: /\bhelps\b/gi },
   // Referral words, with no-referrals' own exceptions: the person's own physio list, and the word as code.
   {
     what: 'referral',

@@ -123,7 +123,7 @@ test('first run with Habits alone: Which habits?, Your habits, the Steps and Wat
   await expect(sheet.locator('.shead h2')).toHaveText('About steps');
   await expect(
     sheet.getByText(
-      'There’s no official UK step target. In large studies most of the benefit comes by about 7,000 a day, and more still helps. 10,000 appears to have begun as a pedometer’s name.',
+      'There’s no official UK step target. In large studies most of the benefit came by about 7,000 a day, with smaller gains above that. 10,000 appears to have begun as a pedometer’s name.',
     ),
   ).toBeVisible();
   await sheet.getByRole('button', { name: 'Back to Steps' }).click();
