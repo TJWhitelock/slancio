@@ -128,10 +128,6 @@ export interface Ledger {
    *  cardio sessions (cardio.ts Frozen), the Mondays of the gym split's easier weeks, and the split chosen (runs, as
    *  `targets` are; null for none). */
   ex?: { cardio: Record<string, Frozen[]>; easier: string[]; split: Record<string, unknown> };
-  /** Phase L5: which exam a frozen day's exam was, as runs: [plan id, exam id, the exam's own name, its plan's name]
-   *  ('' four times for none). Names show as they are now (renames reach days gone by, L5 r2 #1): the app looks the
-   *  ids up in the plans as they are, and uses the names kept here only for a plan or exam removed since. */
-  examRefs?: Record<string, [string, string, string, string]>;
   /** Macros tracked meal by meal (18 Dec), as runs: 1 or 0. */
   macro?: Record<string, number>;
 }
@@ -339,8 +335,6 @@ export interface Judge {
   exam?(d: string): [string, number];
   /** Phase L4: what a day reads from the exercise plan (exerciseplan.ts exerciseJudge). */
   exercise?(d: string): { cardio: Frozen[]; easier: boolean; split: unknown };
-  /** Which exam the day's exam is (Phase L5): [plan id, exam id, its own name, its plan's name]. */
-  examRef?(d: string): [string, string, string, string];
   /** Macros tracked meal by meal that day (18 Dec): 1 or 0. */
   macro?(d: string): number;
 }
@@ -397,7 +391,6 @@ function freeze(ledger: Ledger, judge: Judge, a: string, b: string, on: boolean)
     lastNames = on ? latest(ledger.names ?? {}, addD(a, -1)) : null,
     lastExam = on ? latest(ledger.exam ?? {}, addD(a, -1)) : null,
     lastSplit: { v: unknown } | null = on && ledger.ex ? { v: latest(ledger.ex.split, addD(a, -1)) } : null,
-    lastRef = on ? latest(ledger.examRefs ?? {}, addD(a, -1)) : null,
     lastMacro = on ? latest(ledger.macro ?? {}, addD(a, -1)) : null;
   for (let d = a; d < b; d = addD(d, 1)) {
     const all = judge.day(d),
@@ -422,10 +415,6 @@ function freeze(ledger: Ledger, judge: Judge, a: string, b: string, on: boolean)
         L.split[d] = clone(x.split ?? null);
         lastSplit = { v: x.split ?? null };
       }
-    }
-    if (judge.examRef) {
-      const r = judge.examRef(d);
-      if (!lastRef || stable(lastRef) !== stable(r)) (ledger.examRefs ??= {})[d] = lastRef = r;
     }
     if (judge.macro) {
       const m = judge.macro(d);
@@ -599,7 +588,6 @@ function cleanLedger(raw: unknown): Ledger | undefined {
       names?: unknown;
       exam?: unknown;
       ex?: unknown;
-      examRefs?: unknown;
       macro?: unknown;
     },
     from = cleanDate(o.from),
@@ -647,20 +635,6 @@ function cleanLedger(raw: unknown): Ledger | undefined {
         (r[1] === 0 || r[1] === 1)
       )
         exam[d] = [r[0] as string, r[1] as number];
-  // The exams' runs (Phase L5): two ids ('' or an id) and two names (text, at most 60 characters).
-  const examRefs: Record<string, [string, string, string, string]> = {};
-  if (o.examRefs && typeof o.examRefs === 'object' && !Array.isArray(o.examRefs))
-    for (const [d, r] of Object.entries(o.examRefs as Record<string, unknown>).slice(0, 8000))
-      if (
-        cleanDate(d) &&
-        d >= from &&
-        d < until &&
-        Array.isArray(r) &&
-        r.length === 4 &&
-        r.every((x) => typeof x === 'string') &&
-        [r[0], r[1]].every((x) => x === '' || cleanId(x) === x)
-      )
-        examRefs[d] = [r[0] as string, r[1] as string, cleanText(r[2], 60), cleanText(r[3], 60)];
   // Meal by meal's runs (18 Dec): 1 or 0.
   const macro: Record<string, number> = {};
   if (o.macro && typeof o.macro === 'object' && !Array.isArray(o.macro))
@@ -675,7 +649,6 @@ function cleanLedger(raw: unknown): Ledger | undefined {
     ...(Object.keys(names).length ? { names } : {}),
     ...(Object.keys(exam).length ? { exam } : {}),
     ...(cleanLedgerEx(o.ex, from, until) ?? {}),
-    ...(Object.keys(examRefs).length ? { examRefs } : {}),
     ...(Object.keys(macro).length ? { macro } : {}),
   };
 }

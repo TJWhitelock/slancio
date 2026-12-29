@@ -5,7 +5,8 @@ import * as A from '../../src/app/lib/actions.ts';
 import { setStudyMinutes, startRun, stopRun, tick, tickExtra } from '../../src/app/lib/changes/day.ts';
 import * as S from '../../src/app/lib/changes/study.ts';
 import { cfg, readDay } from '../../src/app/lib/docs.ts';
-import { cleanHistory } from '../../src/app/lib/history.ts';
+import { ledgerJudge } from '../../src/app/lib/dated.ts';
+import { cleanHistory, compactHistory, type DatedCfg, historyOf, withHistory } from '../../src/app/lib/history.ts';
 import { studyOn } from '../../src/app/lib/study.ts';
 import * as U from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -26,28 +27,24 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('#1 the ledger keeps which exam a frozen day had, checked on load', () => {
-  it('keeps ids and names, drops junk', () => {
-    const ok = { from: MON, until: D(14), days: {}, targets: {}, weeks: {} };
-    const clean = (examRefs: unknown) =>
-      (cleanHistory({ v: 1, changes: [], ledger: { ...ok, examRefs } }) as { ledger?: { examRefs?: unknown } })?.ledger
-        ?.examRefs;
-    expect(
-      clean({
-        [MON]: ['p1', 'e1', '', 'Study'],
-        [D(1)]: ['', '', '', ''],
-        [D(2)]: ['sp', 'x', 'Part A', `Spanish${'s'.repeat(80)}`],
-        [D(3)]: ['bad id', 'x', '', ''],
-        [D(4)]: ['p1', 'e1', ''],
-        [D(5)]: ['p1', 'e1', 1, ''],
-        [D(30)]: ['p1', 'e1', '', ''],
-      }),
-    ).toEqual({
-      [MON]: ['p1', 'e1', '', 'Study'],
-      [D(1)]: ['', '', '', ''],
-      [D(2)]: ['sp', 'x', 'Part A', `Spanish${'s'.repeat(53)}`],
+describe('the ledger keeps no exam names or ids: nothing reads them', () => {
+  it('compaction writes none, and a stored ledger’s are dropped on load', () => {
+    setDocs({}, (c) => {
+      c.settings.exam = D(20);
+      c.settings.examName = 'Practice Exam';
     });
-    expect(clean([['p1', 'e1', '', '']])).toBeUndefined();
+    const c = withHistory(cfg(), { ...structuredClone(cfg()), settings: { ...cfg().settings, lifts: 4 } }, D(1));
+    const out = compactHistory(c, ledgerJudge(D(30)), { from: MON, today: D(30), target: 0 }) as DatedCfg;
+    const ledger = historyOf(out)?.ledger as Record<string, unknown> | undefined;
+    expect(ledger?.exam).toBeDefined();
+    expect(ledger && 'examRefs' in ledger).toBe(false);
+    const ok = { from: MON, until: D(14), days: {}, targets: {}, weeks: {} };
+    const loaded = cleanHistory({
+      v: 1,
+      changes: [],
+      ledger: { ...ok, examRefs: { [MON]: ['p1', 'e1', '', 'Study'] } },
+    });
+    expect(Object.keys((loaded as { ledger?: object })?.ledger ?? {})).not.toContain('examRefs');
   });
 });
 

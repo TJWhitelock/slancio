@@ -126,16 +126,6 @@ export function examDatesOn(d: string): string[] {
     paused = s.pausedPlans ?? [];
   return allExams(studyPlansOf(s).filter((p) => !paused.includes(p.id))).map((x) => x.exam.date);
 }
-/** Which exam the day's exam is, by its date, from the day's plans (not the ledger), else the plans now: [plan id,
- *  exam id, own name, plan name]. */
-function examRefOfPlan(d: string): [string, string, string, string] {
-  const date = examOn(d).exam,
-    hit = date
-      ? (allExams(studyPlansOf(planOn(d).settings)).find((x) => x.exam.date === date) ??
-        allExams(studyPlansOf(cfg().settings)).find((x) => x.exam.date === date))
-      : undefined;
-  return hit ? [hit.plan.id, hit.exam.id, hit.exam.name, hit.plan.name] : ['', '', '', ''];
-}
 /** The plan in effect for a week: its last day's, with each number target the lowest in effect on any of its seven
  *  days (r4a #9, r5a #7). A target raised mid-week never makes that week fall short, a dip mid-week counts for the
  *  whole week, and a target raised for good takes effect from the next week. */
@@ -1236,7 +1226,6 @@ export function ledgerJudge(now: string = today()): Judge {
       const e = examOfPlan(d);
       return [e.exam, e.taper ? 1 : 0];
     },
-    examRef: examRefOfPlan,
     macro: (d: string) => (dayTargets(d).byMeal ? 1 : 0),
     week(ws: string): number[] {
       const w = weekStats(ws),
