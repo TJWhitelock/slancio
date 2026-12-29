@@ -124,19 +124,76 @@ test('the measurement sheet: the Female drawing from Sex, a toggle that changes 
   const table = page.locator('#app .scroll[aria-labelledby="blm-h"]');
   await expect(table).toContainText('80');
   await expect(table).toContainText('56.5');
-  await expect(page.getByRole('button', { name: /^Change measurements/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Change measurements/ }).first()).toBeVisible();
   // Opened again it starts from what was saved; Female again, from Sex.
-  await page.getByRole('button', { name: /^Change measurements/ }).click();
+  await page
+    .getByRole('button', { name: /^Change measurements/ })
+    .first()
+    .click();
   await expect(sheet.getByLabel('Chest in cm')).toHaveValue('93.5');
   await expect(pick.getByRole('radio', { name: 'Female', exact: true })).toHaveAttribute('aria-checked', 'true');
   await sheet.getByRole('button', { name: 'Cancel' }).click();
   await expect(sheet).toHaveCount(0);
   await shot(page, 'body-log', true);
+  // A minus over a saved value is refused, naming the box; nothing is lost.
+  await page
+    .getByRole('button', { name: /^Change measurements/ })
+    .first()
+    .click();
+  await sheet.getByLabel('Waist in cm').fill('-5');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet.getByRole('alert')).toHaveText('Check your waist');
+  await expect(sheet.getByLabel('Waist in cm')).toHaveAttribute('aria-invalid', 'true');
+  await expect(sheet.getByLabel('Waist in cm')).toBeFocused();
+  // Changed, it offers Undo.
+  await sheet.getByLabel('Waist in cm').fill('79.5');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('#toast')).toContainText('Measurements changed');
+  await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(table).toContainText('80');
   // Removing a day's measurements has Undo.
   await page.getByRole('button', { name: /^Remove measurements for/ }).click();
   await expect(page.locator('#toast')).toContainText('Measurements removed');
   await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
   await expect(table).toContainText('93.5');
+  await page.context().close();
+});
+
+test('inches: what is typed is saved as cm, and boxes left as they were keep their cm (28 stays 28)', async ({
+  browser,
+  baseURL,
+}) => {
+  const docs = JSON.parse(
+    fixturePlan(AT, (c) => {
+      c.settings.sex = 'female';
+      c.settings.units = { w: 'kg', h: 'cm', d: 'km', m: 'in' };
+    }),
+  ) as { docs: Record<string, unknown> };
+  docs.docs.body = { t: 1, data: { meas: [{ d: '2026-12-28', arm: 28, thigh: 56 }], bloods: [], checks: {} } };
+  const page = await open(browser, baseURL, 'bodyfinch@example.com', JSON.stringify(docs));
+  await page.goto('/#you/body');
+  await page
+    .getByRole('button', { name: /^Change measurements/ })
+    .first()
+    .click();
+  const sheet = page.locator('#sheet');
+  // 28 cm and 56 cm show as 11 and 22 in; only the waist is typed.
+  await expect(sheet.getByLabel('Upper arm in inches')).toHaveValue('11');
+  await expect(sheet.getByLabel('Thigh in inches')).toHaveValue('22');
+  await sheet.getByLabel('Waist in inches').fill('32');
+  await sheet.getByRole('button', { name: 'Save' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByText('In inches.')).toBeVisible();
+  // Kept in cm: 32 in is 81.3 cm; the arm and thigh as they were.
+  const saved = () =>
+    page.evaluate(async () => {
+      const r = await fetch('/api/docs', { headers: { Accept: 'application/json' } });
+      const j = (await r.json()) as {
+        docs: { body?: { data: { meas: { waist: number; arm: number; thigh: number }[] } } };
+      };
+      return j.docs.body?.data.meas.map((m) => [m.waist, m.arm, m.thigh]) ?? null;
+    });
+  await expect.poll(saved, { timeout: 15000 }).toEqual([[81.3, 28, 56]]);
   await page.context().close();
 });
 

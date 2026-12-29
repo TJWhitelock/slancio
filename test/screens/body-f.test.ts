@@ -10,7 +10,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { measuresCsv } from '../../src/app/lib/csv.ts';
 import { body, cfg } from '../../src/app/lib/docs.ts';
 import * as F from '../../src/app/lib/flow.ts';
-import { MEAS_PLACES, MEAS_POINTS } from '../../src/app/lib/measures.ts';
+import { boxesFrom, boxesToCm, MEAS_PLACES, MEAS_POINTS } from '../../src/app/lib/measures.ts';
+import * as A from '../../src/app/lib/actions.ts';
+import { measProblem, type MeasIn } from '../../src/app/lib/changes/body.ts';
+import * as ui from '../../src/app/lib/ui.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { cleanBody } from '../../src/shared/model/validate.ts';
 import type { Body, Cfg } from '../../src/shared/model/types.ts';
@@ -263,5 +266,57 @@ describe('set-up: Body measurements beside the weigh-ins, never ticked to start'
     expect(F.saveArea('diet', calc({ weigh: 'never', keep: false, body: true }))).toBeNull();
     F._resetFlowForTest();
     expect(F.draftOf('diet').body).toBe(true);
+  });
+});
+
+describe('review fixes (batch F review, 29 Dec)', () => {
+  const none: MeasIn = { waist: null, hips: null, chest: null, arm: null, thigh: null };
+  it('saving untouched in inches keeps the stored cm (28 stays 28); an edited box is worked out from inches', () => {
+    const was = measOf(MON, { arm: 28, thigh: 56, waist: 72.8 });
+    const start = boxesFrom(was, 'in');
+    expect(start.arm).toBe('11');
+    expect(boxesToCm(start, start, was, 'in')).toEqual({ ...none, arm: 28, thigh: 56, waist: 72.8 });
+    expect(boxesToCm({ ...start, arm: '11.5' }, start, was, 'in')).toEqual({
+      ...none,
+      arm: 29.2,
+      thigh: 56,
+      waist: 72.8,
+    });
+  });
+  it('inches typed are kept as cm', () => {
+    const start = boxesFrom(undefined, 'in');
+    expect(boxesToCm({ ...start, waist: '32' }, start, undefined, 'in')).toEqual({ ...none, waist: 81.3 });
+    expect(boxesToCm({ ...start, waist: '81.5' }, start, undefined, 'cm')).toEqual({ ...none, waist: 81.5 });
+  });
+  it('only an emptied box clears; 0, a minus or more than 500 cm is refused, naming the box', () => {
+    const was = measOf(MON, { waist: 72.8, hips: 98 });
+    const start = boxesFrom(was, 'cm');
+    expect(boxesToCm({ ...start, waist: '' }, start, was, 'cm')).toEqual({ ...none, hips: 98 });
+    expect(boxesToCm({ ...start, waist: '-5' }, start, was, 'cm').waist).toBe(-5);
+    expect(measProblem({ ...none, waist: -5, hips: 98 })).toEqual({ k: 'waist', problem: 'Check your waist' });
+    expect(measProblem({ ...none, arm: 0 })).toEqual({ k: 'arm', problem: 'Check your upper arm' });
+    expect(measProblem({ ...none, chest: 501 })).toEqual({ k: 'chest', problem: 'Check your chest' });
+    expect(measProblem({ ...none, thigh: Number.NaN })).toEqual({ k: 'thigh', problem: 'Check your thigh' });
+    expect(measProblem(none)).toEqual({ problem: 'Enter at least one measurement' });
+    expect(measProblem({ ...none, waist: 80 })).toBeNull();
+  });
+  it('a refused save keeps what was there; changing a day’s measurements offers Undo, a first set is only read out', () => {
+    seedDocs({}, bodyOn, log([measOf(MON, { waist: 72.8 })]));
+    ui.closeToast();
+    expect(A.addMeasure(MON, { ...none, waist: -5 })).toBe(false);
+    expect(body().meas).toEqual([measOf(MON, { waist: 72.8 })]);
+    expect(A.addMeasure(MON, { ...none, waist: 72 })).toBe(true);
+    expect(ui.toastMsg).toBe('Measurements changed');
+    expect(ui.toastUndo).not.toBeNull();
+    ui.toastUndo?.();
+    expect(body().meas).toEqual([measOf(MON, { waist: 72.8 })]);
+    ui.closeToast();
+    expect(A.addMeasure('2026-12-14', { ...none, hips: 99 })).toBe(true);
+    expect(ui.toastMsg).toBe('');
+    expect(ui.saidMsg).toBe('Measurements saved');
+  });
+  it('the server keeps no entry with nothing in it, and takes 0 or a minus as not measured', () => {
+    const b = cleanBody({ meas: [{ d: MON, waist: -5, hips: 98 }, { d: '2026-12-14' }] });
+    expect(b.meas).toEqual([measOf(MON, { hips: 98 })]);
   });
 });

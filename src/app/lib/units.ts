@@ -66,8 +66,8 @@ export function fmtLen(cm: number, u: Units['m'] = unitsNow().m): string {
 }
 export const lenAxis = (u: Units['m'] = unitsNow().m): { of: (cm: number) => number; unit: string } =>
   u === 'in' ? { of: (cm) => r1(cm / IN_CM), unit: ' in' } : { of: (cm) => cm, unit: ' cm' };
-export const cmFrom = (u: Units['m'], v: number | null): number | null =>
-  v == null || v <= 0 ? null : u === 'in' ? r1(v * IN_CM) : v;
+/** A measurement as typed, in cm: a minus or 0 is kept as it is, for the check to refuse (never dropped). */
+export const lenToCm = (u: Units['m'], v: number): number => (u === 'in' ? r1(v * IN_CM) : v);
 
 /* ---------- distance ---------- */
 export function fmtDist(km: number, u: Units['d'] = unitsNow().d): string {

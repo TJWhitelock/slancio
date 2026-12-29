@@ -85,6 +85,7 @@ import type { Area } from './goals.ts';
 import type { Answers, SplitId } from './trainer.ts';
 import {
   allDays,
+  body as bodyLog,
   cfg,
   fingerprint,
   frozenDay,
@@ -1086,8 +1087,17 @@ export function toggleSet(ex: string, i: number, reps: number | null, weight: nu
 }
 
 /* ----- body ----- */
-/** The measurement sheet's Save, for day `d`: the sheet closes once they're saved. */
-export const addMeasure = (d: string, v: body.MeasIn): boolean => finish(body.addMeasure(d, v), 'Measurements saved');
+/** The measurement sheet's Save, for day `d`: the sheet closes once they're saved. A first set for the day is there to
+ *  see, so only read out; changing a day's measurements replaces them, so it offers Undo (batch F review). */
+export function addMeasure(d: string, v: body.MeasIn): boolean {
+  const had = bodyLog().meas.some((x) => x.d === d),
+    back = snapshot(['body']),
+    o = body.addMeasure(d, v);
+  if (!o.ok || !had) return finish(o, 'Measurements saved');
+  closeSheet();
+  toast('Measurements changed', guarded(back, ['body']));
+  return true;
+}
 export function deleteMeasure(d: string): void {
   undoable(['body'], 'Measurements removed', () => body.deleteMeasure(d));
 }

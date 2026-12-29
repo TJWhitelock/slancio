@@ -678,10 +678,14 @@ export function cleanBody(raw: unknown): Body {
       .map((y) => {
         const x = asObject(y);
         const m = { d: cleanDate(x.d) ?? '' } as Meas;
-        for (const k of MEAS_KEYS) m[k] = n(x[k], 500);
+        // 0 or a minus is no measurement (the app refuses them); more than 500 cm is held to 500, as numbers are here.
+        for (const k of MEAS_KEYS) {
+          const v = n(x[k], 500);
+          m[k] = v != null && v > 0 ? v : null;
+        }
         return m;
       })
-      .filter((x) => x.d),
+      .filter((x) => x.d && MEAS_KEYS.some((k) => x[k] != null)),
     bloods: asList(b.bloods, 300)
       .map((y) => {
         const x = asObject(y);

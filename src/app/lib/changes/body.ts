@@ -2,16 +2,28 @@
 import { MEAS_KEYS, type Meas, type MeasKey } from '../../../shared/model/types.ts';
 import { cleanText } from '../../../shared/model/validate.ts';
 import { body, save } from '../docs.ts';
+import { MEAS_WORD } from '../measures.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 
 /** The measurements as typed, each in cm (null: not taken). */
 export type MeasIn = Record<MeasKey, number | null>;
 /** The most a measurement can be, in cm (as the stored body log keeps them). */
 export const MEAS_MAX = 500;
+/** What is wrong with a set of measurements, naming the box (batch F review): nothing entered, or one that isn't a
+ *  number above 0 and up to MEAS_MAX cm. Null when it can be saved. */
+export function measProblem(v: MeasIn): { k?: MeasKey; problem: string } | null {
+  if (MEAS_KEYS.every((k) => v[k] == null)) return { problem: 'Enter at least one measurement' };
+  for (const k of MEAS_KEYS) {
+    const x = v[k];
+    if (x != null && !(Number.isFinite(x) && x > 0 && x <= MEAS_MAX))
+      return { k, problem: `Check your ${MEAS_WORD[k]}` };
+  }
+  return null;
+}
 /** One set of measurements per day; a second entry on the same day replaces the first. */
 export function addMeasure(day: string, v: MeasIn): Outcome {
-  if (MEAS_KEYS.every((k) => v[k] == null)) return refuse('Enter at least one measurement');
-  if (MEAS_KEYS.some((k) => (v[k] ?? 0) > MEAS_MAX)) return refuse('Check your measurements');
+  const p = measProblem(v);
+  if (p) return refuse(p.problem);
   const b = body(),
     m = { d: day } as Meas;
   for (const k of MEAS_KEYS) m[k] = v[k];

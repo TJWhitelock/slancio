@@ -16,7 +16,7 @@ import {
   toStLb,
   unitsNow,
   weightAxis,
-  cmFrom,
+  lenToCm,
 } from '../../src/app/lib/units.ts';
 import { cleanCfg, cleanUnits } from '../../src/shared/model/validate.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
@@ -58,8 +58,10 @@ describe('units', () => {
     expect(kmFrom('mi', 3.1)).toBeCloseTo(4.99, 1);
     expect(distIn(10, 'mi')).toBe(6.2);
     expect(fmtLen(84, 'in')).toBe('33.1 in');
-    expect(cmFrom('in', 33)).toBe(83.8);
-    expect(cmFrom('cm', null)).toBeNull();
+    expect(lenToCm('in', 33)).toBe(83.8);
+    expect(lenToCm('cm', 80.5)).toBe(80.5);
+    // A mistaken minus is kept as typed, so the check can refuse it rather than dropping it (batch F review).
+    expect(lenToCm('in', -2)).toBe(-5.1);
   });
   it('is metric for plans from before, and kept only as known values', () => {
     expect(cleanUnits(undefined)).toBeUndefined();
