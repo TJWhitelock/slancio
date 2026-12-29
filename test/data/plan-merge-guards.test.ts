@@ -162,21 +162,21 @@ describe('the coupling audit: one tap writes parts the merge keeps together', ()
     );
   });
   it('weigh-in days show their row: one group', async () => {
-    expect(await touches((a) => a.plan.setWeighDays([2]), ['weigh-in days'])).toEqual(['weigh-in days']);
+    expect(await touches((a) => a.plan.setWeighDays([2]), ['weigh-ins'])).toEqual(['weigh-ins']);
   });
   it('how food is tracked, with macros by meal and the set-up: one group (areas)', async () => {
-    await touches((a) => a.plan.setFood('meal'), ['areas']);
-    await touches((a) => a.plan.setTrack({ study: false }), ['areas']);
+    await touches((a) => a.plan.setFood('meal'), ['choices in What you track']);
+    await touches((a) => a.plan.setTrack({ study: false }), ['choices in What you track']);
   });
   it('a split chosen: the training plan, the names of exercises it drops, and the week’s gym blocks', async () => {
     await touches(
       (a) => a.ex.chooseSplit({ id: 'ppl3' }),
       // Exercise names are combined from both (never lost); gym blocks follow the training plan used.
-      ['training plan', 'exercise names kept', 'week'],
+      ['programme', 'exercise names kept', 'times in Your day'],
     );
     await touches(
       (a) => a.ex.setGymDays([1, 3, 6]),
-      ['training plan', 'week'],
+      ['programme', 'times in Your day'],
       (a) => a.ex.chooseSplit({ id: 'ppl3' }),
     );
   });
@@ -187,7 +187,7 @@ describe('the coupling audit: one tap writes parts the merge keeps together', ()
           { id: 'p1', name: 'Spanish', shade: 0, target: 'daily', week: 180, days: [0, 60, 0, 60, 0, 0, 0], exams: [] },
         ]),
       // The week's blocks are combined by id, so the study blocks placed go with the device that placed them.
-      ['study plans', 'week'],
+      ['study plans and exams', 'times in Your day'],
     );
   });
   it('a habit removed: the habit and its row on Today, both combined by key', async () => {
@@ -196,7 +196,7 @@ describe('the coupling audit: one tap writes parts the merge keeps together', ()
         a.plan.toggleShow('h-a');
         a.plan.removeHabit('h-a');
       },
-      ['habits', 'rows shown on Today'],
+      ['habits', 'choices in Show on Today'],
     );
   });
   it('eating times and the cardio plan are groups of their own', async () => {

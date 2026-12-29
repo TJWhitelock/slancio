@@ -48,7 +48,7 @@ interface Ctx {
   studyClash?: boolean;
 }
 /** The groups other groups follow, by label. */
-const TRAINING = 'training plan';
+const TRAINING = 'programme';
 interface Group {
   label: string;
   plural: boolean;
@@ -335,9 +335,9 @@ const GROUPS: readonly Group[] = [
     both: sets((r) => lower((r as { n?: unknown }).n)),
   },
   // A weigh-in day shows the weigh-in row (setWeighDays).
-  { label: 'weigh-in days', plural: true, paths: ['settings.weighDays', 'settings.show.weigh'] },
+  { label: 'weigh-ins', plural: true, paths: ['settings.weighDays', 'settings.show.weigh'] },
   {
-    label: 'rows shown on Today',
+    label: 'choices in Show on Today',
     plural: true,
     paths: ['settings.show'],
     both: (b, m, t) => {
@@ -346,15 +346,15 @@ const GROUPS: readonly Group[] = [
     },
   },
   { label: 'diet', plural: false, paths: ['settings.diet', 'settings.mealPrefs.diet'] },
-  { label: 'food preferences', plural: true, paths: ['settings.mealPrefs'] },
-  { label: 'colours', plural: true, paths: ['settings.look', 'settings.tint', 'settings.matchPhone'] },
+  { label: 'other food settings', plural: true, paths: ['settings.mealPrefs'] },
+  { label: 'Appearance settings', plural: true, paths: ['settings.look', 'settings.tint', 'settings.matchPhone'] },
   { label: 'name', plural: false, paths: ['settings.name', 'settings.lastName'] },
-  { label: 'details in About you', plural: true, paths: ['settings.sex', 'settings.born'] },
-  { label: 'plan dates', plural: true, paths: ['settings.start', 'settings.weeks'] },
+  { label: 'sex and month of birth', plural: true, paths: ['settings.sex', 'settings.born'] },
+  { label: 'plan start and length', plural: true, paths: ['settings.start', 'settings.weeks'] },
   // An area switched on brings back its set-up, and how food is tracked comes with macros by meal (setTrack, setFood).
-  { label: 'areas', plural: true, paths: ['settings.track', 'settings.setup', 'settings.macroBy'] },
+  { label: 'choices in What you track', plural: true, paths: ['settings.track', 'settings.setup', 'settings.macroBy'] },
   {
-    label: 'study plans',
+    label: 'study plans and exams',
     plural: true,
     paths: [
       'settings.studyPlans',
@@ -411,7 +411,7 @@ const GROUPS: readonly Group[] = [
     },
   },
   { label: 'cardio plan', plural: false, paths: ['exercise.cardio'], both: cardio, always: true },
-  { label: 'week', plural: false, paths: ['schedule'], both: week, always: true },
+  { label: 'times in Your day', plural: true, paths: ['schedule'], both: week, always: true },
   { label: 'work hours', plural: true, paths: ['settings.work'] },
   { label: 'meal options', plural: true, paths: ['meals'] },
   { label: 'training and study goals', plural: true, paths: ['goals'], both: goals },
@@ -443,10 +443,10 @@ const ALONE: Record<string, [string, boolean]> = {
   'settings.units': ['units', true],
   'settings.goal': ['goal', false],
   'settings.eats': ['eating times', true],
-  'settings.brisk': ['brisk-minutes target', false],
+  'settings.brisk': ['brisk walking target', false],
   'settings.pilates': ['classes target', false],
   'settings.className': ['class name', false],
-  'settings.taper': ['easing before the exam', false],
+  'settings.taper': ['Ease training before the exam choice', false],
 };
 /** Never combined: the plan's version, and its history (the other device's, with today's change: withHistory). */
 const NOT_MERGED = new Set(['v', 'history']);
@@ -563,5 +563,5 @@ export function mergeWords(clashes: readonly Clash[]): string {
     shown = labels.length > 3 ? [...new Set([...labels.slice(0, 2), 'other settings'])] : labels,
     plural = shown.length > 1 || (clashes[0]?.plural ?? true),
     list = shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : shown[0];
-  return `Combined with your other device. Your ${list} ${plural ? 'were' : 'was'} changed on both; this phone's ${plural ? 'were' : 'was'} kept.`;
+  return `Combined with changes from your other device. Your ${list} ${plural ? 'were' : 'was'} changed on both; this phone's ${plural ? 'were' : 'was'} kept.`;
 }

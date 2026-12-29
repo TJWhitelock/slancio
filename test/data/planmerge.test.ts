@@ -245,7 +245,7 @@ describe('each group', () => {
     const r = merge(base, m, t);
     expect(r.cfg.settings.weighDays).toEqual([]);
     expect(r.cfg.settings.show).toMatchObject({ weigh: false, period: true });
-    expect(r.clashes.map((c) => c.label)).toEqual(['weigh-in days']);
+    expect(r.clashes.map((c) => c.label)).toEqual(['weigh-ins']);
   });
   it('how food is tracked comes with the set-up and macros by meal (setFood)', () => {
     const base = plan(),
@@ -262,7 +262,7 @@ describe('each group', () => {
       'meal',
       base.settings.track.habits,
     ]);
-    expect(r.clashes.map((c) => c.label)).toEqual(['areas']);
+    expect(r.clashes.map((c) => c.label)).toEqual(['choices in What you track']);
   });
   it('a block changed on both keeps this phone’s, named as the week', () => {
     const base = plan(),
@@ -271,7 +271,7 @@ describe('each group', () => {
       },
       r = merge(base, edit(base, move('20:00')), edit(base, move('18:00')));
     expect(r.cfg.schedule[2]?.find((b) => b.id === 'tue-study')?.s).toBe('20:00');
-    expect(r.clashes.map((c) => c.label)).toEqual(['week']);
+    expect(r.clashes.map((c) => c.label)).toEqual(['times in Your day']);
   });
   it('a setting no group names is a group of its own', () => {
     const base = plan(),
@@ -367,7 +367,7 @@ describe('the week follows the part of the plan kept (review of K, must-fix 3 an
         if (w?.items[0]) w.items[0].sets += 1;
       }),
       r = merge(base, mine, cleanCfg(g.cfg));
-    expect(r.clashes.map((c) => c.label)).toContain('training plan');
+    expect(r.clashes.map((c) => c.label)).toContain('programme');
     // This phone's split and its gym blocks, not the other phone's new gym days.
     expect(r.cfg.exercise).toEqual(mine.exercise);
     expect(gymDays(r.cfg)).toEqual(gymDays(mine));
@@ -427,7 +427,7 @@ describe('what goes with the programme (review of K, should-fix 1a and 1b)', () 
       }),
       r = merge(base, edit(base, moreSets), t);
     expect((r.cfg.exercise as { cardio?: unknown }).cardio).toEqual((base.exercise as { cardio?: unknown }).cardio);
-    expect(r.clashes.map((c) => c.label)).toEqual(expect.arrayContaining(['training plan', 'cardio plan']));
+    expect(r.clashes.map((c) => c.label)).toEqual(expect.arrayContaining(['programme', 'cardio plan']));
   });
   it('a weight accepted only on the other phone is dropped with its programme, so the card can come back', () => {
     const base = edit(
@@ -482,10 +482,10 @@ describe('what the person is told', () => {
   });
   it('one group, plural and singular', () => {
     expect(mergeWords([{ label: 'targets', plural: true }])).toBe(
-      "Combined with your other device. Your targets were changed on both; this phone's were kept.",
+      "Combined with changes from your other device. Your targets were changed on both; this phone's were kept.",
     );
-    expect(mergeWords([{ label: 'training plan', plural: false }])).toBe(
-      "Combined with your other device. Your training plan was changed on both; this phone's was kept.",
+    expect(mergeWords([{ label: 'programme', plural: false }])).toBe(
+      "Combined with changes from your other device. Your programme was changed on both; this phone's was kept.",
     );
   });
   it('several groups', () => {
@@ -494,9 +494,11 @@ describe('what the person is told', () => {
         { label: 'targets', plural: true },
         { label: 'diet', plural: false },
       ]),
-    ).toBe("Combined with your other device. Your targets and diet were changed on both; this phone's were kept.");
+    ).toBe(
+      "Combined with changes from your other device. Your targets and diet were changed on both; this phone's were kept.",
+    );
     expect(mergeWords(['a', 'b', 'c', 'd'].map((label) => ({ label, plural: true })))).toBe(
-      "Combined with your other device. Your a, b and other settings were changed on both; this phone's were kept.",
+      "Combined with changes from your other device. Your a, b and other settings were changed on both; this phone's were kept.",
     );
   });
 });
@@ -528,7 +530,7 @@ const ops: fc.Arbitrary<Op> = fc.oneof(
     run: (c: Cfg) => void (c.settings.diet = d),
   })),
   fc.string({ maxLength: 12 }).map((g) => ({ group: 'goal', run: (c: Cfg) => void (c.settings.goal = g) })),
-  fc.boolean().map((on) => ({ group: 'colours', run: (c: Cfg) => void (c.settings.matchPhone = on) })),
+  fc.boolean().map((on) => ({ group: 'Appearance settings', run: (c: Cfg) => void (c.settings.matchPhone = on) })),
   fc.tuple(fc.constantFrom('h-a', 'h-b', 'h-c', 'h-d'), fc.constantFrom('add', 'remove', 'rename')).map(([k, how]) => ({
     group: 'habits',
     run: (c: Cfg) => {

@@ -44,8 +44,9 @@ changed on both uses its own rule:
 | Goals, the trainer's notes, the physio's exercises, saved recipes | Their own merges, as before |
 | Targets (with the Recipes switches); training plan (split, workouts, their order, days, home kit); cardio plan; weigh-in days (with their row); areas (with the set-up and macros by meal); diet; food preferences; colours; name; and every other setting on its own | This phone's version is kept, and the person is told which |
 
-The person sees "Combined with changes from your other device.", or, when both changed a group, for example
-"Combined with your other device. Your targets were changed on both; this phone's were kept." The dated history
+The person sees "Combined with changes from your other device.", and, when both changed a group, which of this
+phone's were kept, in the words the screens use, for example "Combined with changes from your other device. Your
+targets were changed on both; this phone's were kept." The dated history
 stays the server's, with the merged plan recorded as a change from today, so no day gone by is judged again. A
 history past its budget is compacted straight after.
 

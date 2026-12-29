@@ -287,7 +287,7 @@ describe('a clash combined field by field (the probe, through the real sync)', (
     await vi.runOnlyPendingTimersAsync();
     expect([docs.cfg().settings.kcal, docs.cfg().settings.protein]).toEqual([1800, plan('old').settings.protein]);
     expect(ui.toastMsg).toBe(
-      "Combined with your other device. Your targets were changed on both; this phone's were kept.",
+      "Combined with changes from your other device. Your targets were changed on both; this phone's were kept.",
     );
   });
   it('combined into exactly the other device’s plan: nothing is sent', async () => {
