@@ -313,8 +313,9 @@ describe('Plan by: saving reminders sends the schedule at once when it decides t
     vi.stubGlobal('document', { addEventListener: () => undefined, visibilityState: 'visible' });
     vi.stubGlobal('setInterval', () => 0);
   };
+  // Audit changes 2 and 3 (Tom, 28 Dec): the morning reminder needs the schedule too (days off; the app opened lately).
   for (const mode of ['days', 'times'] as const)
-    it(`with ${mode === 'days' ? 'a chosen Just the days' : 'Days and times'}, saving only a morning reminder ${mode === 'days' ? 'sends' : "doesn't send"} the schedule`, async () => {
+    it(`with ${mode === 'days' ? 'a chosen Just the days' : 'Days and times'}, saving only a morning reminder sends the schedule${mode === 'days' ? ', with the end-of-day flag' : ''}`, async () => {
       browser();
       const calls = fakeServer([
         ok({ user: 'alex@example.com', docs: { cfg: { t: 100, data: plan(mode) } } }),
@@ -330,11 +331,8 @@ describe('Plan by: saving reminders sends the schedule at once when it decides t
       await Promise.resolve();
       await Promise.resolve();
       const sched = calls.filter((c) => c.path === '/api/push/schedule');
-      if (mode === 'times') expect(sched).toEqual([]);
-      else {
-        expect(sched.length).toBeGreaterThan(0);
-        for (const c of sched) expect((c.body as { endOnly?: boolean }).endOnly).toBe(true);
-      }
+      expect(sched.length).toBeGreaterThan(0);
+      for (const c of sched) expect((c.body as { endOnly?: boolean }).endOnly).toBe(mode === 'days' ? true : undefined);
     });
 });
 
