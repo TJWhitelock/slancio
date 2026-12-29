@@ -465,7 +465,7 @@ export const DEFAULTS: Record<string, PageDo> = {
   'ex-preview': async () => {},
   // Nutrition (20 Dec): the main page, then the calculator's pages when it is asked for.
   'diet-main': async (page) => {
-    await radio(page, 'What do you eat?', 'Everything');
+    await radio(page, 'What do you eat?', 'No limits');
     await pickTicks(page, 'Allergies', ['None']);
     await logFood(page, 'Track macros');
     await radio(page, 'A daily goal for calories and protein', 'I know my numbers');
@@ -495,7 +495,7 @@ export const DEFAULTS: Record<string, PageDo> = {
     await pickOption(page, 'Main aim', String(a['ex-aim'] ?? 'General fitness'));
   },
   'food-what': async (page) => {
-    await radio(page, 'Diet', 'Everything');
+    await radio(page, 'Diet', 'No limits');
     await pickTicks(page, 'Allergies', ['None']);
   },
   'food-targets': async (page) => {

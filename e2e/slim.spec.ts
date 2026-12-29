@@ -166,7 +166,7 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   // Nutrition: diet and allergies, then the targets worked out on the page.
   await expect(q(page)).toHaveText('What you eat');
   await expect(page.getByRole('radiogroup', { name: 'How you’ll log food' })).toHaveCount(0);
-  await radio(page, 'Diet', 'Everything');
+  await radio(page, 'Diet', 'No limits');
   await pickTicks(page, 'Allergies', ['None']);
   await next(page).click();
   await expect(q(page)).toHaveText('Your targets');
@@ -194,7 +194,7 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await expect(page.getByRole('button', { name: /^Change workouts/ })).toBeVisible();
   // No gym times without Your week (as on main for the same picks): no Times row.
   await expect(page.getByRole('button', { name: /^Change times/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Change food\. Everything · [\d,]+ kcal/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Change food\. No limits · [\d,]+ kcal/ })).toBeVisible();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('#tabs')).toBeVisible();
   // Your week stays off (nothing new on Today): no wake-up or bedtime rows, and Settings has no Your week row.

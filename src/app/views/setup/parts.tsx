@@ -11,7 +11,8 @@ export const NAME: Record<SetupArea, string> = {
   planner: 'Your week',
 };
 export const DIET_ORDER: readonly Diet[] = ['any', 'pescatarian', 'vegetarian', 'vegan'];
-export const dietLabel = (d: Diet): string => (d === 'any' ? 'Everything' : DIET_NAME[d]);
+/** A diet's name in set-up: the same word as Settings (review #28: "No limits" for no restriction). */
+export const dietLabel = (d: Diet): string => DIET_NAME[d];
 
 /** Questions that belong together as one surface split by hairlines, as in Settings, with an optional overline
  *  (owner, 17 Dec: the recommended mockup, "setup-grouped-rows"). A picker is a row, its answer on the right; chips and

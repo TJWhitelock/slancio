@@ -118,7 +118,7 @@ test('Set sessions: Yes lists them with + Add, × removes one, No and Yes keep i
   await expect(satRow.getByRole('button', { name: /^Swap/ })).toHaveCount(0);
   await next(page).click();
   await expect(q(page)).toHaveText('What you eat');
-  await page.getByRole('radiogroup', { name: 'Diet' }).getByRole('radio', { name: 'Everything', exact: true }).click();
+  await page.getByRole('radiogroup', { name: 'Diet' }).getByRole('radio', { name: 'No limits', exact: true }).click();
   await pickTicks(page, 'Allergies', ['None']);
   await next(page).click();
   await expect(q(page)).toHaveText('Your targets');

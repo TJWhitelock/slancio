@@ -77,9 +77,9 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('the diet type picker', () => {
-  it('Settings › Nutrition offers Vegetarian, Vegan, Pescatarian and Anything, the one in use checked', () => {
+  it('Settings › Nutrition offers Vegetarian, Vegan, Pescatarian and No limits, the one in use checked', () => {
     const h = html('NutritionSettings');
-    expect(radios(h, 'Diet')).toEqual(['Vegetarian*', 'Vegan', 'Pescatarian', 'Anything']);
+    expect(radios(h, 'Diet')).toEqual(['Vegetarian*', 'Vegan', 'Pescatarian', 'No limits']);
     // "Changes apply from today" is said once, on the Settings hub (13 Dec).
     expect(text(h)).not.toContain(FROM_TODAY);
   });

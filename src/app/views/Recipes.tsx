@@ -867,6 +867,6 @@ export function RecipeSearchPage(): ReactNode {
 export function dietAlways(): string | null {
   const prefs = answersNow(cfg()),
     line = dietLine(dietNow(cfg()), prefs.allergens, leaveOutNow());
-  // Nothing to say with diet Anything and no allergies (UX review, 23 Dec).
+  // Nothing to say with diet No limits and no allergies (UX review, 23 Dec).
   return line ? `${line} ${LIST_WORDS.changeThem}` : null;
 }

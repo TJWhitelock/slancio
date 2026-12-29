@@ -98,7 +98,7 @@ describe('Settings › Nutrition, one page', () => {
       [...g.matchAll(/role="radio" aria-checked="(true|false)".*?<span class="what">([^<]+)</g)].map(
         ([, on, n]) => `${n}${on === 'true' ? '*' : ''}`,
       ),
-    ).toEqual(['Vegetarian*', 'Vegan', 'Pescatarian', 'Anything']);
+    ).toEqual(['Vegetarian*', 'Vegan', 'Pescatarian', 'No limits']);
     A.setDietType('vegan');
     expect(cfg().settings.diet).toBe('vegan');
   });

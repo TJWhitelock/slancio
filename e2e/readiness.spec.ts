@@ -276,7 +276,7 @@ test('The calculator’s day page has no stray rule above Exercise (P5)', async 
       'diet-main': async () => {
         await page
           .getByRole('radiogroup', { name: 'What do you eat?' })
-          .getByRole('radio', { name: 'Everything', exact: true })
+          .getByRole('radio', { name: 'No limits', exact: true })
           .click();
         await page.getByRole('group', { name: 'Allergies' }).getByRole('button', { name: 'None', exact: true }).click();
         await page

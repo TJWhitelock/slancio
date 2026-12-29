@@ -255,12 +255,12 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(page.locator('.ywrows > li').filter({ hasText: /^Sat/ })).toContainText('Long run');
   await page.getByRole('button', { name: 'Looks good' }).click();
 
-  // Nutrition: the diet (Everything first), allergies, how food is logged and the targets, worked out from About you.
+  // Nutrition: the diet (No limits first), allergies, how food is logged and the targets, worked out from About you.
   await expect(step).toHaveText('Nutrition');
   await expect(step).toBeFocused();
   await expect(
     page.getByRole('radiogroup', { name: 'What do you eat?' }).getByRole('radio').first(),
-  ).toHaveAccessibleName('Everything');
+  ).toHaveAccessibleName('No limits');
   await pick('What do you eat?', 'Vegan');
   // Allergies (18 Dec; 20 Dec: None a chip of its own beside Choose, which opens the list).
   const allergies = page.getByRole('group', { name: 'Allergies', exact: true });
@@ -629,7 +629,7 @@ test('the flow takes feet and inches, stone and pounds, and study in hours and m
   await expect(page.getByRole('button', { name: /^Change workouts: full body, 3 days/ })).toBeVisible();
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: /^(Next|Looks good)$/ }).click();
   // Nutrition: the calculator in feet and inches, stone and pounds.
-  await pick('What do you eat?', 'Everything');
+  await pick('What do you eat?', 'No limits');
   await pickTicks(page, 'Allergies', ['None']);
   await logFood(page, 'Track macros');
   await pick('A daily goal for calories and protein', 'Work them out for me');
