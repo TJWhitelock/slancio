@@ -1,0 +1,559 @@
+// The plan combined field by field when two devices changed it (review item 29): shared/model/planmerge.ts, pure.
+import { describe, it, expect } from 'vitest';
+import fc from 'fast-check';
+import { defaultCfg } from '../../src/shared/model/defaults.ts';
+import { chooseSplit } from '../../src/shared/model/exerciseplan.ts';
+import { historyOf, stable, versionOn, withHistory } from '../../src/shared/model/history.ts';
+import { byId, mergePlan3, mergeWords, set3 } from '../../src/shared/model/planmerge.ts';
+import { ALLERGENS, type Allergen } from '../../src/shared/model/prefs.ts';
+import type { StudyPlan } from '../../src/shared/model/studyplans.ts';
+import type { Cfg, Habit } from '../../src/shared/model/types.ts';
+import { cleanCfg } from '../../src/shared/model/validate.ts';
+
+const TODAY = '2026-12-29';
+const copy = (c: Cfg): Cfg => JSON.parse(JSON.stringify(c)) as Cfg;
+/** The plan without its history, as text with its keys in order. */
+const plain = (c: Cfg): string => {
+  const { history: _, ...rest } = c as Cfg & { history?: unknown };
+  return stable(rest);
+};
+const plan = (): Cfg => {
+  const c = cleanCfg(defaultCfg());
+  c.settings.start = '2026-11-02';
+  c.settings.studyPlans = [
+    { id: 'p1', name: 'Spanish', shade: 0, target: 'weekly', week: 180, days: [0, 0, 0, 0, 0, 0, 0], exams: [] },
+  ];
+  c.habits = [
+    { k: 'h-a', label: 'Read' },
+    { k: 'h-b', label: 'Water' },
+  ];
+  return cleanCfg(c);
+};
+const edit = (c: Cfg, f: (c: Cfg) => void): Cfg => {
+  const n = copy(c);
+  f(n);
+  return cleanCfg(n);
+};
+const merge = (b: Cfg, m: Cfg, t: Cfg) => mergePlan3(b, m, t, TODAY);
+
+describe('the probe: a stale phone’s unrelated edit never takes back the other phone’s newer settings', () => {
+  it('2,500 kcal and a milk allergy set on phone B survive a goal changed on phone A', () => {
+    const base = plan(),
+      b = edit(base, (c) => {
+        c.settings.kcal = 2500;
+        c.settings.mealPrefs.allergens = ['milk'];
+      }),
+      a = edit(base, (c) => {
+        c.settings.goal = 'Run a 10k';
+      });
+    const r = merge(base, a, b);
+    expect(r.cfg.settings.kcal).toBe(2500);
+    expect(r.cfg.settings.mealPrefs.allergens).toEqual(['milk']);
+    expect(r.cfg.settings.goal).toBe('Run a 10k');
+    expect(r.clashes).toEqual([]);
+  });
+});
+
+describe('each group', () => {
+  it('targets go as one set: both changed keeps this phone’s whole set, named', () => {
+    const base = plan(),
+      m = edit(base, (c) => {
+        c.settings.kcal = 1800;
+      }),
+      t = edit(base, (c) => {
+        c.settings.protein = 150;
+      });
+    const r = merge(base, m, t);
+    expect([r.cfg.settings.kcal, r.cfg.settings.protein]).toEqual([1800, base.settings.protein]);
+    expect(r.clashes.map((c) => c.label)).toEqual(['targets']);
+  });
+  it('a Recipes switch and the protein target it set go together (setFoodSwitch)', () => {
+    const base = plan(),
+      m = edit(base, (c) => {
+        c.settings.foodPrefs = { moderateProtein: true };
+        c.settings.protein = 90;
+      }),
+      t = edit(base, (c) => {
+        c.settings.kcal = 2600;
+      });
+    const r = merge(base, m, t);
+    expect(r.cfg.settings.foodPrefs).toEqual({ moderateProtein: true });
+    expect(r.cfg.settings.protein).toBe(90);
+    expect(r.cfg.settings.kcal).toBe(base.settings.kcal);
+  });
+  it('allergies and foods left out are combined as sets, never a clash', () => {
+    const base = edit(plan(), (c) => {
+        c.settings.mealPrefs.allergens = ['eggs', 'fish'];
+        c.settings.leaveOut = ['wrists'];
+      }),
+      m = edit(base, (c) => {
+        c.settings.mealPrefs.allergens = ['eggs', 'milk'];
+        c.settings.leaveOut = ['wrists', 'back'];
+      }),
+      t = edit(base, (c) => {
+        c.settings.mealPrefs.allergens = ['eggs', 'fish', 'nuts'];
+        c.settings.leaveOut = [];
+      });
+    const r = merge(base, m, t);
+    // Fish removed here stays removed; milk and nuts added on each phone are both kept; wrists removed there goes.
+    expect([...r.cfg.settings.mealPrefs.allergens].sort()).toEqual(['eggs', 'milk', 'nuts']);
+    expect(r.cfg.settings.leaveOut).toEqual(['back']);
+    expect(r.clashes).toEqual([]);
+  });
+  it('the diet and the food preferences around the allergies are groups of their own', () => {
+    const base = plan(),
+      m = edit(base, (c) => {
+        c.settings.diet = 'vegan';
+        c.settings.mealPrefs.allergens = ['soya'];
+      }),
+      t = edit(base, (c) => {
+        c.settings.mealPrefs.budget = 'tight';
+      });
+    const r = merge(base, m, t);
+    expect(r.cfg.settings.diet).toBe('vegan');
+    expect(r.cfg.settings.mealPrefs).toMatchObject({ diet: 'vegan', budget: 'tight', allergens: ['soya'] });
+  });
+  it('subjects and busy weeks are sets', () => {
+    const base = edit(plan(), (c) => {
+        c.settings.subjects = ['Maths'];
+        c.busy = ['2026-12-07'];
+      }),
+      m = edit(base, (c) => {
+        c.settings.subjects = ['Maths', 'Physics'];
+        c.busy = [];
+      }),
+      t = edit(base, (c) => {
+        c.settings.subjects = ['Maths', 'Art'];
+        c.busy = ['2026-12-07', '2026-12-14'];
+      });
+    const r = merge(base, m, t);
+    // Art goes after the subject it followed on the other device.
+    expect(r.cfg.settings.subjects).toEqual(['Maths', 'Art', 'Physics']);
+    expect(r.cfg.busy).toEqual(['2026-12-14']);
+  });
+  it('habits by key: an edit on each phone kept, both additions kept, an edit beats a delete', () => {
+    const base = plan(),
+      m = edit(base, (c) => {
+        c.habits = [
+          { k: 'h-a', label: 'Read 20 minutes' },
+          { k: 'h-c', label: 'Stretch' },
+        ];
+      }),
+      t = edit(base, (c) => {
+        c.habits = [
+          { k: 'h-a', label: 'Read' },
+          { k: 'h-b', label: 'Water 2 litres' },
+          { k: 'h-d', label: 'Walk' },
+        ];
+      });
+    const r = merge(base, m, t);
+    // h-b deleted here but edited there: kept, with the edit.
+    expect(r.cfg.habits.map((h) => h.label)).toEqual(['Read 20 minutes', 'Water 2 litres', 'Walk', 'Stretch']);
+    expect(r.clashes).toEqual([]);
+  });
+  it('habits: the same habit edited on both keeps this phone’s, named', () => {
+    const base = plan(),
+      m = edit(base, (c) => {
+        (c.habits[0] as Habit).label = 'Read here';
+      }),
+      t = edit(base, (c) => {
+        (c.habits[0] as Habit).label = 'Read there';
+      });
+    const r = merge(base, m, t);
+    expect(r.cfg.habits[0]?.label).toBe('Read here');
+    expect(r.clashes.map((c) => c.label)).toEqual(['habits']);
+  });
+  it('study plans by id, with the old single target kept in step and extras only for plans still there', () => {
+    const base = plan(),
+      p2: StudyPlan = {
+        id: 'p2',
+        name: 'Maths',
+        shade: 1,
+        target: 'weekly',
+        week: 120,
+        days: [0, 0, 0, 0, 0, 0, 0],
+        exams: [],
+      },
+      m = edit(base, (c) => {
+        c.settings.studyPlans = [...(c.settings.studyPlans ?? []), p2];
+        c.settings.topics = { p2: ['Algebra'] };
+      }),
+      t = edit(base, (c) => {
+        c.settings.studyPlans = [{ ...(c.settings.studyPlans?.[0] as StudyPlan), week: 300 }];
+        c.settings.topics = { p1: ['Verbs'] };
+      });
+    const r = merge(base, m, t);
+    expect(r.cfg.settings.studyPlans?.map((p) => [p.id, p.week])).toEqual([
+      ['p1', 300],
+      ['p2', 120],
+    ]);
+    expect(r.cfg.settings.studyMin).toBe(7);
+    expect(r.cfg.settings.topics).toEqual({ p1: ['Verbs'], p2: ['Algebra'] });
+    expect(r.clashes).toEqual([]);
+  });
+  it('a phone that hasn’t stored study plans yet takes the other device’s', () => {
+    const base = edit(plan(), (c) => {
+        delete c.settings.studyPlans;
+      }),
+      m = edit(base, (c) => {
+        c.settings.studyMin = 4;
+      }),
+      t = plan();
+    const r = merge(base, m, t);
+    expect(r.cfg.settings.studyPlans?.map((p) => p.id)).toEqual(['p1']);
+  });
+  it('training goes as one bundle with the week’s gym blocks; other blocks merge by id', () => {
+    const base = plan(),
+      split = chooseSplit(base, { id: 'fb3' }, TODAY);
+    if (!split.ok) throw new Error(split.problem);
+    const chosen = split.cfg,
+      m = edit(chosen, (c) => {
+        const mon = c.schedule[1] ?? [];
+        c.schedule[1] = mon.filter((b) => b.kind !== 'gym');
+      }),
+      t = edit(base, (c) => {
+        const mon = c.schedule[1] ?? [];
+        c.schedule[1] = mon.map((b) => (b.id === 'mon-work' ? { ...b, s: '10:00' } : b));
+      });
+    const r = merge(base, m, t);
+    expect(r.cfg.workouts).toEqual(chosen.workouts);
+    expect(r.cfg.exercise).toEqual(chosen.exercise);
+    const mon = r.cfg.schedule[1] ?? [];
+    expect(mon.some((b) => b.kind === 'gym')).toBe(false);
+    expect(mon.find((b) => b.id === 'mon-work')?.s).toBe('10:00');
+  });
+  it('weigh-in days go with the weigh-in row (setWeighDays)', () => {
+    const base = plan(),
+      m = edit(base, (c) => {
+        c.settings.weighDays = [];
+        c.settings.show = { ...c.settings.show, weigh: false };
+      }),
+      t = edit(base, (c) => {
+        c.settings.weighDays = [...c.settings.weighDays, 3].sort();
+        c.settings.show = { ...c.settings.show, period: true };
+      });
+    const r = merge(base, m, t);
+    expect(r.cfg.settings.weighDays).toEqual([]);
+    expect(r.cfg.settings.show).toMatchObject({ weigh: false, period: true });
+    expect(r.clashes.map((c) => c.label)).toEqual(['weigh-in days']);
+  });
+  it('how food is tracked comes with the set-up and macros by meal (setFood)', () => {
+    const base = plan(),
+      m = edit(base, (c) => {
+        c.settings.track.food = 'mfp';
+        c.settings.macroBy = 'meal';
+      }),
+      t = edit(base, (c) => {
+        c.settings.track.habits = !c.settings.track.habits;
+      });
+    const r = merge(base, m, t);
+    expect([r.cfg.settings.track.food, r.cfg.settings.macroBy, r.cfg.settings.track.habits]).toEqual([
+      'mfp',
+      'meal',
+      base.settings.track.habits,
+    ]);
+    expect(r.clashes.map((c) => c.label)).toEqual(['areas']);
+  });
+  it('a block changed on both keeps this phone’s, named as the week', () => {
+    const base = plan(),
+      move = (s: string) => (c: Cfg) => {
+        c.schedule[2] = (c.schedule[2] ?? []).map((b) => (b.id === 'tue-study' ? { ...b, s } : b));
+      },
+      r = merge(base, edit(base, move('20:00')), edit(base, move('18:00')));
+    expect(r.cfg.schedule[2]?.find((b) => b.id === 'tue-study')?.s).toBe('20:00');
+    expect(r.clashes.map((c) => c.label)).toEqual(['week']);
+  });
+  it('a setting no group names is a group of its own', () => {
+    const base = plan(),
+      m = edit(base, (c) => {
+        c.settings.hideNumbers = true;
+      }),
+      t = edit(base, (c) => {
+        c.settings.units = { w: 'st', h: 'ft', d: 'mi', m: 'in' };
+      });
+    const r = merge(base, m, t);
+    expect(r.cfg.settings.hideNumbers).toBe(true);
+    expect(r.cfg.settings.units?.w).toBe('st');
+  });
+  it('the goals, the coach’s notes, the physio’s list and saved recipes use their own merges', () => {
+    const base = plan(),
+      m = edit(base, (c) => {
+        c.recipes = { v: 1, saved: [{ c: 't-here', m: 'lunch', at: 5 }], logged: [] };
+      }),
+      t = edit(base, (c) => {
+        c.recipes = { v: 1, saved: [{ c: 't-there', m: 'dinner', at: 6 }], logged: [] };
+      });
+    const r = merge(base, m, t);
+    expect(r.cfg.recipes?.saved.map((x) => x.c).sort()).toEqual(['t-here', 't-there']);
+    expect(r.clashes).toEqual([]);
+  });
+  it('the history stays the other device’s, with the combined plan from today', () => {
+    const base = plan(),
+      t0 = edit(base, (c) => {
+        c.settings.lifts = 5;
+      }),
+      t = withHistory(base, t0, '2026-12-10'),
+      m = edit(base, (c) => {
+        c.settings.kcal = 1700;
+      });
+    const r = merge(base, m, t);
+    expect(versionOn(r.cfg, '2026-12-01').settings.lifts).toBe(base.settings.lifts);
+    expect(versionOn(r.cfg, '2026-12-15').settings.kcal).toBe(base.settings.kcal);
+    expect(versionOn(r.cfg, TODAY).settings.kcal).toBe(1700);
+    expect(historyOf(r.cfg)?.changes.map((c) => c.on)).toEqual(['2026-12-10', TODAY]);
+  });
+});
+
+describe('lists', () => {
+  it('an item added on the other side goes after the one it followed there', () => {
+    const k = (x: string) => x;
+    expect(byId(['a', 'b', 'c'], ['a', 'b', 'c', 'm'], ['a', 'x', 'b', 'c'], k).list).toEqual([
+      'a',
+      'x',
+      'b',
+      'c',
+      'm',
+    ]);
+  });
+  it('the order is from the side that reordered', () => {
+    const k = (x: string) => x;
+    // m followed c here, so it follows c in the other device's order.
+    expect(byId(['a', 'b', 'c'], ['a', 'b', 'c', 'm'], ['c', 'b', 'a'], k).list).toEqual(['c', 'm', 'b', 'a']);
+  });
+  it('over the cap, this phone’s come first and the clash is named, never dropped silently', () => {
+    const k = (x: string) => x;
+    expect(byId(['a'], ['a', 'm'], ['a', 't'], k, 2)).toEqual({ list: ['a', 'm'], clash: true });
+  });
+  it('a set keeps what either side added and drops what either side removed', () => {
+    expect(set3([1, 2], [1, 3], [2, 4]).sort()).toEqual([3, 4]);
+  });
+});
+
+describe('what the person is told', () => {
+  it('no clashes', () => {
+    expect(mergeWords([])).toBe('Combined with changes from your other device.');
+  });
+  it('one group, plural and singular', () => {
+    expect(mergeWords([{ label: 'targets', plural: true }])).toBe(
+      "Combined with your other device. Your targets were changed on both; this phone's were kept.",
+    );
+    expect(mergeWords([{ label: 'training plan', plural: false }])).toBe(
+      "Combined with your other device. Your training plan was changed on both; this phone's was kept.",
+    );
+  });
+  it('several groups', () => {
+    expect(
+      mergeWords([
+        { label: 'targets', plural: true },
+        { label: 'diet', plural: false },
+      ]),
+    ).toBe("Combined with your other device. Your targets and diet were changed on both; this phone's were kept.");
+    expect(mergeWords(['a', 'b', 'c', 'd'].map((label) => ({ label, plural: true })))).toBe(
+      "Combined with your other device. Your a, b and other settings were changed on both; this phone's were kept.",
+    );
+  });
+});
+
+/* ---------- properties ---------- */
+interface Op {
+  group: string;
+  run: (c: Cfg) => void;
+}
+const ops: fc.Arbitrary<Op> = fc.oneof(
+  fc.integer({ min: 1200, max: 3500 }).map((n) => ({ group: 'targets', run: (c: Cfg) => void (c.settings.kcal = n) })),
+  fc.integer({ min: 40, max: 200 }).map((n) => ({ group: 'targets', run: (c: Cfg) => void (c.settings.protein = n) })),
+  fc.tuple(fc.constantFrom(...ALLERGENS), fc.boolean()).map(([a, on]) => ({
+    group: 'allergies',
+    run: (c: Cfg) => {
+      const l = c.settings.mealPrefs.allergens.filter((x) => x !== a);
+      c.settings.mealPrefs.allergens = on ? [...l, a] : l;
+    },
+  })),
+  fc.tuple(fc.constantFrom('Maths', 'Art', 'Physics', 'Music'), fc.boolean()).map(([s, on]) => ({
+    group: 'subjects',
+    run: (c: Cfg) => {
+      const l = c.settings.subjects.filter((x) => x !== s);
+      c.settings.subjects = on ? [...l, s] : l;
+    },
+  })),
+  fc.constantFrom<Cfg['settings']['diet']>('any', 'vegan', 'vegetarian', 'pescatarian').map((d) => ({
+    group: 'diet',
+    run: (c: Cfg) => void (c.settings.diet = d),
+  })),
+  fc.string({ maxLength: 12 }).map((g) => ({ group: 'goal', run: (c: Cfg) => void (c.settings.goal = g) })),
+  fc.boolean().map((on) => ({ group: 'colours', run: (c: Cfg) => void (c.settings.matchPhone = on) })),
+  fc.tuple(fc.constantFrom('h-a', 'h-b', 'h-c', 'h-d'), fc.constantFrom('add', 'remove', 'rename')).map(([k, how]) => ({
+    group: 'habits',
+    run: (c: Cfg) => {
+      if (how === 'remove') c.habits = c.habits.filter((h) => h.k !== k);
+      else if (how === 'add' && !c.habits.some((h) => h.k === k)) c.habits = [...c.habits, { k, label: `New ${k}` }];
+      else c.habits = c.habits.map((h) => (h.k === k ? { ...h, label: `${h.label}!`.slice(0, 50) } : h));
+    },
+  })),
+  fc.constantFrom('2026-12-07', '2026-12-14', '2026-12-21').map((ws) => ({
+    group: 'busy',
+    run: (c: Cfg) => void (c.busy = c.busy.includes(ws) ? c.busy.filter((x) => x !== ws) : [...c.busy, ws]),
+  })),
+  fc.tuple(fc.integer({ min: 0, max: 6 }), fc.constantFrom('20:00', '06:30', '12:15')).map(([w, s]) => ({
+    group: `week${w}`,
+    run: (c: Cfg) => {
+      const l = c.schedule[w] ?? [];
+      const i = l.findIndex((b) => b.kind === 'note');
+      if (i >= 0) c.schedule[w] = l.map((b, j) => (j === i ? { ...b, s } : b));
+    },
+  })),
+  fc.constantFrom<'kg' | 'st' | 'lb'>('kg', 'st', 'lb').map((w) => ({
+    group: 'units',
+    run: (c: Cfg) => void (c.settings.units = { w, h: 'cm', d: 'km', m: 'cm' }),
+  })),
+  fc.integer({ min: 30, max: 600 }).map((week) => ({
+    group: 'study',
+    run: (c: Cfg) =>
+      void (c.settings.studyPlans = (c.settings.studyPlans ?? []).map((p) => ({ ...p, week }) as StudyPlan)),
+  })),
+);
+const apply = (c: Cfg, list: readonly Op[]): Cfg =>
+  edit(c, (n) => {
+    for (const o of list) o.run(n);
+  });
+/** Arrays sorted, so two plans can be compared whatever order the lists came in. */
+const unordered = (c: Cfg): string =>
+  JSON.stringify(JSON.parse(plain(c)), (_, v: unknown) =>
+    Array.isArray(v) ? [...v].sort((a, b) => (stable(a) < stable(b) ? -1 : 1)) : v,
+  );
+const opList = fc.array(ops, { maxLength: 6 });
+
+describe('properties', () => {
+  it('identity: unchanged on one side takes the other side whole', () => {
+    fc.assert(
+      fc.property(opList, (list) => {
+        const base = plan(),
+          x = apply(base, list);
+        expect(plain(merge(base, base, base).cfg)).toBe(plain(base));
+        expect(plain(merge(base, x, base).cfg)).toBe(plain(x));
+        expect(plain(merge(base, base, x).cfg)).toBe(plain(x));
+      }),
+      { numRuns: 60 },
+    );
+  });
+  it('changes to different groups all survive, with no clash', () => {
+    fc.assert(
+      fc.property(opList, opList, (a, b) => {
+        const mineGroups = new Set(a.map((o) => o.group)),
+          theirs = b.filter((o) => !mineGroups.has(o.group)),
+          base = plan(),
+          r = merge(base, apply(base, a), apply(base, theirs));
+        expect(r.clashes).toEqual([]);
+        expect(plain(r.cfg)).toBe(plain(apply(base, [...a, ...theirs])));
+      }),
+      { numRuns: 120 },
+    );
+  });
+  it('symmetry: with no clash either way, the same plan whichever phone is "this phone"', () => {
+    fc.assert(
+      fc.property(opList, opList, (a, b) => {
+        const base = plan(),
+          m = apply(base, a),
+          t = apply(base, b),
+          r1 = merge(base, m, t),
+          r2 = merge(base, t, m);
+        fc.pre(!r1.clashes.length && !r2.clashes.length);
+        expect(unordered(r1.cfg)).toBe(unordered(r2.cfg));
+      }),
+      { numRuns: 120 },
+    );
+  });
+  it('an allergen added on either phone is never lost, and none appears from nowhere', () => {
+    fc.assert(
+      fc.property(opList, opList, opList, (z, a, b) => {
+        const base = apply(plan(), z),
+          m = apply(base, a),
+          t = apply(base, b),
+          got = new Set(merge(base, m, t).cfg.settings.mealPrefs.allergens),
+          had = new Set<Allergen>(base.settings.mealPrefs.allergens);
+        for (const x of [...m.settings.mealPrefs.allergens, ...t.settings.mealPrefs.allergens])
+          if (!had.has(x)) expect(got.has(x)).toBe(true);
+        for (const x of got)
+          expect(m.settings.mealPrefs.allergens.includes(x) || t.settings.mealPrefs.allergens.includes(x)).toBe(true);
+      }),
+      { numRuns: 120 },
+    );
+  });
+  it('the result is a sound plan, and merging it again changes nothing (idempotent)', () => {
+    fc.assert(
+      fc.property(opList, opList, (a, b) => {
+        const base = plan(),
+          m = apply(base, a),
+          t = apply(base, b),
+          r = merge(base, m, t).cfg;
+        expect(plain(cleanCfg(r))).toBe(plain(r));
+        expect(plain(merge(base, r, t).cfg)).toBe(plain(r));
+      }),
+      { numRuns: 120 },
+    );
+  });
+  it('days gone by are judged by the other device’s plan, as they were', () => {
+    fc.assert(
+      fc.property(opList, opList, (a, b) => {
+        const base = plan(),
+          t = withHistory(base, apply(base, b), '2026-12-10'),
+          r = merge(base, apply(base, a), t).cfg;
+        for (const d of ['2026-11-15', '2026-12-09', '2026-12-10', '2026-12-28'])
+          expect(stable(versionOn(r, d))).toBe(stable(versionOn(t, d)));
+      }),
+      { numRuns: 80 },
+    );
+  });
+  it('two devices editing and syncing at random end on the same plan', () => {
+    type Phone = { base: Cfg; t: number; local: Cfg; pending: boolean };
+    const step = fc.oneof(
+      fc.tuple(fc.constantFrom(0, 1), ops).map(([p, op]) => ({ kind: 'edit' as const, p, op })),
+      fc.constantFrom(0, 1).map((p) => ({ kind: 'push' as const, p })),
+      fc.constantFrom(0, 1).map((p) => ({ kind: 'pull' as const, p })),
+    );
+    fc.assert(
+      fc.property(fc.array(step, { maxLength: 20 }), (steps) => {
+        let server = { t: 1, data: plan() };
+        const phones: Phone[] = [0, 1].map(() => ({ base: server.data, t: 1, local: server.data, pending: false }));
+        const push = (ph: Phone) => {
+          if (!ph.pending) return;
+          if (ph.t === server.t) {
+            server = { t: server.t + 1, data: ph.local };
+            Object.assign(ph, { base: ph.local, t: server.t, pending: false });
+          } else
+            Object.assign(ph, { local: merge(ph.base, ph.local, server.data).cfg, base: server.data, t: server.t });
+        };
+        const pull = (ph: Phone) => {
+          if (ph.t === server.t) return;
+          if (!ph.pending) Object.assign(ph, { local: server.data, base: server.data, t: server.t });
+          else Object.assign(ph, { local: merge(ph.base, ph.local, server.data).cfg, base: server.data, t: server.t });
+        };
+        for (const s of steps) {
+          const ph = phones[s.p] as Phone;
+          if (s.kind === 'edit') Object.assign(ph, { local: apply(ph.local, [s.op]), pending: true });
+          else if (s.kind === 'push') push(ph);
+          else pull(ph);
+        }
+        for (let i = 0; i < 6; i++)
+          for (const ph of phones) {
+            push(ph);
+            pull(ph);
+          }
+        for (const ph of phones) {
+          expect(ph.pending).toBe(false);
+          expect(plain(ph.local)).toBe(plain(server.data));
+        }
+      }),
+      { numRuns: 80 },
+    );
+  });
+  it('junk from anywhere never throws, and gives a sound plan', () => {
+    fc.assert(
+      fc.property(fc.anything(), fc.anything(), fc.anything(), (b, m, t) => {
+        const r = mergePlan3(b, m, t, TODAY);
+        expect(r.cfg.v).toBe(4);
+      }),
+      { numRuns: 200 },
+    );
+  });
+});

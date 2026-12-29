@@ -1,0 +1,477 @@
+// Combining the plan field by field when two devices changed it (review item 29). The sync keeps the plan as the account
+// last had it (the base: app/lib/base.ts); when another device saved first, this phone's plan (mine) and the other
+// device's (theirs) are compared with it in groups of fields that go together:
+//   - a group changed on one side only takes that side;
+//   - a group changed on both sides takes its own rule: lists used as sets are combined (an allergy added on either
+//     phone is never lost), lists kept by id are combined item by item (an edit beats a delete), the goals, the coach's
+//     notes, the physio's list and saved recipes keep their own merges; any other group keeps this phone's, and is
+//     named, so the person can be told.
+// Groups are the fields one tap writes together (the coupling audit: a split chosen writes its workouts, their order and
+// how many a week; a Recipes switch can set the protein target; a weigh-in day shows the weigh-in row; how food is
+// tracked comes with the set-up). Any field not named below is a group of its own, so a field added later is never
+// lost. The dated history stays the other device's, with the combined plan recorded as a change from today, so no day
+// gone by is judged again (history.ts).
+import { loadCoach, mergeCoach } from './coach.ts';
+import { clone } from './dates.ts';
+import { cleanGoals, type Goals, mergeGoals } from './goals.ts';
+import { stable, withHistory } from './history.ts';
+import { cleanPhysio, mergePhysio } from './physio.ts';
+import { cleanMarks, mergeMarks } from './recipemarks.ts';
+import { MAX_PLANS, studyMirrors, type StudyPlan } from './studyplans.ts';
+import type { Block, Cfg, Habit } from './types.ts';
+import { cleanCfg } from './validate.ts';
+import { MAX_HABITS } from '../limits.ts';
+
+export interface PlanMerge {
+  cfg: Cfg;
+  /** The groups changed on both devices where this phone's were kept, in plain words, each once. */
+  clashes: Clash[];
+}
+export interface Clash {
+  /** "targets", "training plan". */
+  label: string;
+  /** Whether it reads "were" (targets) or "was" (training plan). */
+  plural: boolean;
+}
+
+/** A group's fields, by path ("settings.kcal"), as one side has them. */
+type Val = Record<string, unknown>;
+/** How a group was settled: unchanged on both sides, one side's, or combined from both. */
+type Side = 'none' | 'mine' | 'theirs' | 'both';
+interface Ctx {
+  today: string;
+  /** How each group already settled was settled, by its label. */
+  side: Record<string, Side>;
+}
+interface Group {
+  label: string;
+  plural: boolean;
+  paths: readonly string[];
+  /** Both devices changed it: the combined fields (with `clash` when part of it kept this phone's), or undefined to
+   *  keep this phone's whole group, named. */
+  both?: (b: Val, m: Val, t: Val, x: Ctx) => { v: Val; clash?: boolean } | undefined;
+}
+
+const same = (a: unknown, b: unknown): boolean => stable(a) === stable(b);
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/* ---------- lists ---------- */
+/**
+ * A list kept by id, combined item by item against the base: an item changed on one side takes that side, changed on
+ * both keeps this phone's (a clash); added on either side is kept; removed on one side and unchanged on the other is
+ * removed, but an edit beats a delete. The order is the side that reordered (else this phone's), and an item added on
+ * the other side goes after the one it followed there. Over `cap`, the other device's additions go first (a clash).
+ */
+export function byId<T>(
+  b: readonly T[],
+  m: readonly T[],
+  t: readonly T[],
+  key: (x: T) => string,
+  cap = Infinity,
+): { list: T[]; clash: boolean } {
+  const mapOf = (l: readonly T[]) => new Map(l.map((x) => [key(x), x])),
+    B = mapOf(b),
+    M = mapOf(m),
+    T = mapOf(t),
+    out = new Map<string, T>();
+  let clash = false;
+  for (const id of new Set([...M.keys(), ...T.keys()])) {
+    const vb = B.get(id),
+      vm = M.get(id),
+      vt = T.get(id);
+    if (vm !== undefined && vt !== undefined) {
+      if (same(vm, vb)) out.set(id, vt);
+      else if (same(vt, vb) || same(vm, vt)) out.set(id, vm);
+      else {
+        out.set(id, vm);
+        clash = true;
+      }
+    } else if (vm !== undefined) {
+      // Not on the other device: added here, or removed there (kept only if changed here since).
+      if (vb === undefined || !same(vm, vb)) out.set(id, vm);
+    } else if (vt !== undefined) {
+      if (vb === undefined || !same(vt, vb)) out.set(id, vt);
+    }
+  }
+  // The order: the side that moved items about (the items both had, as the base had them), else this phone's.
+  const ids = (l: readonly T[]) => l.map(key),
+    common = (l: string[]) => l.filter((id) => B.has(id) && M.has(id) && T.has(id)),
+    bo = common(ids(b)),
+    tMoved = !same(common(ids(t)), bo) && same(common(ids(m)), bo),
+    first = tMoved ? ids(t) : ids(m),
+    other = tMoved ? ids(m) : ids(t),
+    order = first.filter((id) => out.has(id));
+  other.forEach((id, i) => {
+    if (!out.has(id) || order.includes(id)) return;
+    const after = other
+      .slice(0, i)
+      .reverse()
+      .find((x) => order.includes(x));
+    order.splice(after === undefined ? 0 : order.indexOf(after) + 1, 0, id);
+  });
+  let list = order.map((id) => out.get(id) as T);
+  if (list.length > cap) {
+    // This phone's items first, then the other device's, until there is room.
+    const mineFirst = [...list.filter((x) => M.has(key(x))), ...list.filter((x) => !M.has(key(x)))].slice(0, cap),
+      keep = new Set(mineFirst.map(key));
+    list = list.filter((x) => keep.has(key(x)));
+    clash = true;
+  }
+  return { list, clash };
+}
+/** A list used as a set, combined against the base: anything added on either side is kept, anything removed on one side
+ *  is removed (byId with each item its own id). */
+export const set3 = <T>(b: readonly T[], m: readonly T[], t: readonly T[], key: (x: T) => string = String): T[] =>
+  byId(b, m, t, key).list;
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+/** A record kept by key (settings.show, the study extras), combined key by key as byId does. */
+function byKey(b: unknown, m: unknown, t: unknown): { v: Record<string, unknown> | undefined; clash: boolean } {
+  const pairs = (o: unknown) => Object.entries(isObj(o) ? o : {}).map(([k, v]) => ({ k, v }));
+  const r = byId(pairs(b), pairs(m), pairs(t), (x) => x.k);
+  return { v: r.list.length ? Object.fromEntries(r.list.map((x) => [x.k, x.v])) : undefined, clash: r.clash };
+}
+
+/* ---------- the groups ---------- */
+/** Each list in the group combined as a set: never a clash. */
+const sets =
+  (key?: (x: unknown) => string) =>
+  (b: Val, m: Val, t: Val): { v: Val } => ({
+    v: Object.fromEntries(
+      Object.keys(m).map((p) => {
+        const out = set3(list(b[p]), list(m[p]), list(t[p]), key);
+        return [p, out.length ? out : undefined];
+      }),
+    ),
+  });
+const lower = (x: unknown): string => String(x).toLowerCase();
+
+/** The study plans by id (an edit beats a delete; up to MAX_PLANS), their paused list as a set, and the extras kept by
+ *  plan for plans that are still there, with the old single target and exam kept in step (studyplans.ts). A phone that
+ *  hasn't stored the plans yet takes the other device's (its single target is what they were made from). */
+function study(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash?: boolean } | undefined {
+  const P = 'settings.studyPlans',
+    pm = m[P] as StudyPlan[] | undefined,
+    pt = t[P] as StudyPlan[] | undefined;
+  if (!pm && pt) return { v: t };
+  if (!pm || !pt) return undefined;
+  const plans = byId((b[P] as StudyPlan[] | undefined) ?? [], pm, pt, (p) => p.id, MAX_PLANS),
+    ids = new Set(plans.list.map((p) => p.id)),
+    paused = set3(list(b['settings.pausedPlans']), list(m['settings.pausedPlans']), list(t['settings.pausedPlans']))
+      .map(String)
+      .filter((id) => ids.has(id));
+  let clash = plans.clash;
+  const v: Val = { [P]: plans.list, 'settings.pausedPlans': paused.length ? paused : undefined };
+  for (const k of ['settings.studyMonth', 'settings.topics', 'settings.examPace']) {
+    const r = byKey(b[k], m[k], t[k]),
+      kept = Object.entries(r.v ?? {}).filter(([id]) => ids.has(id));
+    clash ||= r.clash;
+    v[k] = kept.length ? Object.fromEntries(kept) : undefined;
+  }
+  const names = [b, m, t].map((s) => (s['settings.examName'] as string | undefined) ?? ''),
+    name = names[1] === names[0] ? names[2] : names[1];
+  clash ||= names[1] !== names[0] && names[2] !== names[0] && names[1] !== names[2];
+  Object.assign(
+    v,
+    Object.fromEntries(
+      Object.entries(studyMirrors(plans.list, x.today, name, paused)).map(([k, y]) => [`settings.${k}`, y]),
+    ),
+  );
+  return { v, clash };
+}
+
+/** The week, weekday by weekday, its blocks by id. Gym blocks come from the side whose training plan was used, so the
+ *  week's gym days always match the workouts. */
+function week(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash: boolean } {
+  const days = (s: Val) => (s.schedule ?? {}) as Record<number, Block[]>,
+    B = days(b),
+    M = days(m),
+    T = days(t),
+    out: Record<number, Block[]> = {},
+    gymFrom = x.side['training plan'];
+  let clash = false;
+  for (let w = 0; w < 7; w++) {
+    const vb = B[w] ?? [],
+      vm = M[w] ?? [],
+      vt = T[w] ?? [];
+    if (same(vm, vb)) out[w] = vt;
+    else if (same(vt, vb) || same(vm, vt)) out[w] = vm;
+    else {
+      const gym = (l: Block[]) => l.filter((y) => y.kind === 'gym'),
+        rest = (l: Block[]) => (gymFrom === 'mine' || gymFrom === 'theirs' ? l.filter((y) => y.kind !== 'gym') : l),
+        r = byId(rest(vb), rest(vm), rest(vt), (y) => y.id),
+        all = [...r.list, ...(gymFrom === 'mine' ? gym(vm) : gymFrom === 'theirs' ? gym(vt) : [])];
+      clash ||= r.clash;
+      out[w] = all.sort((p, q) => (p.s < q.s ? -1 : p.s > q.s ? 1 : 0));
+    }
+  }
+  return { v: { schedule: out }, clash };
+}
+
+/** One part merged by its own rule (goals, the coach's notes, the physio's list, saved recipes), never a clash. */
+const own =
+  (p: string, merge: (m: unknown, t: unknown, x: Ctx) => unknown) =>
+  (_b: Val, m: Val, t: Val, x: Ctx): { v: Val } | undefined => {
+    const v = m[p] === undefined ? t[p] : t[p] === undefined ? m[p] : merge(m[p], t[p], x);
+    return v === undefined ? undefined : { v: { [p]: v } };
+  };
+
+const GROUPS: readonly Group[] = [
+  {
+    label: 'targets',
+    plural: true,
+    paths: [
+      'settings.kcal',
+      'settings.protein',
+      'settings.carbs',
+      'settings.fat',
+      'settings.fibre',
+      'settings.calc',
+      // A Recipes switch can set the protein target (setFoodSwitch), so they go together.
+      'settings.foodPrefs',
+    ],
+  },
+  {
+    label: 'allergies and foods left out',
+    plural: true,
+    paths: ['settings.mealPrefs.allergens', 'settings.foodLeaveOut', 'settings.leaveOut'],
+    both: sets(),
+  },
+  { label: 'subjects', plural: true, paths: ['settings.subjects'], both: sets(lower) },
+  {
+    label: 'busy weeks',
+    plural: true,
+    paths: ['busy'],
+    both: (b, m, t) => ({ v: { busy: set3(list(b.busy), list(m.busy), list(t.busy)).map(String).sort() } }),
+  },
+  {
+    label: 'saved routes',
+    plural: true,
+    paths: ['settings.routes'],
+    both: sets((r) => lower((r as { n?: unknown }).n)),
+  },
+  // A weigh-in day shows the weigh-in row (setWeighDays).
+  { label: 'weigh-in days', plural: true, paths: ['settings.weighDays', 'settings.show.weigh'] },
+  {
+    label: 'rows shown on Today',
+    plural: true,
+    paths: ['settings.show'],
+    both: (b, m, t) => {
+      const r = byKey(b['settings.show'], m['settings.show'], t['settings.show']);
+      return { v: { 'settings.show': r.v ?? {} }, clash: r.clash };
+    },
+  },
+  { label: 'diet', plural: false, paths: ['settings.diet', 'settings.mealPrefs.diet'] },
+  { label: 'food preferences', plural: true, paths: ['settings.mealPrefs'] },
+  { label: 'colours', plural: true, paths: ['settings.look', 'settings.tint', 'settings.matchPhone'] },
+  { label: 'name', plural: false, paths: ['settings.name', 'settings.lastName'] },
+  { label: 'details in About you', plural: true, paths: ['settings.sex', 'settings.born'] },
+  { label: 'plan dates', plural: true, paths: ['settings.start', 'settings.weeks'] },
+  // An area switched on brings back its set-up, and how food is tracked comes with macros by meal (setTrack, setFood).
+  { label: 'areas', plural: true, paths: ['settings.track', 'settings.setup', 'settings.macroBy'] },
+  {
+    label: 'study plans',
+    plural: true,
+    paths: [
+      'settings.studyPlans',
+      'settings.pausedPlans',
+      'settings.studyMonth',
+      'settings.topics',
+      'settings.examPace',
+      'settings.studyMin',
+      'settings.exam',
+      'settings.examName',
+    ],
+    both: study,
+  },
+  {
+    label: 'habits',
+    plural: true,
+    paths: ['habits'],
+    both: (b, m, t) => {
+      const r = byId(
+        list(b.habits) as Habit[],
+        list(m.habits) as Habit[],
+        list(t.habits) as Habit[],
+        (h) => h.k,
+        MAX_HABITS,
+      );
+      return { v: { habits: r.list }, clash: r.clash };
+    },
+  },
+  // A split chosen writes its workouts, their order, how many a week and where (exerciseplan.ts chooseSplit).
+  {
+    label: 'training plan',
+    plural: false,
+    paths: [
+      'exercise.split',
+      'exercise.own',
+      'workouts',
+      'order',
+      'settings.lifts',
+      'settings.progPlace',
+      'settings.homeKit',
+      'settings.homeDbMax',
+      'settings.trainDays',
+      'settings.setup.splitPick',
+      'trainer',
+    ],
+  },
+  {
+    label: 'exercise names kept',
+    plural: true,
+    paths: ['retired'],
+    both: (b, m, t) => {
+      const r = byKey(b.retired, m.retired, t.retired);
+      return { v: { retired: r.v ?? {} } };
+    },
+  },
+  { label: 'cardio plan', plural: false, paths: ['exercise.cardio'] },
+  { label: 'week', plural: false, paths: ['schedule'], both: week },
+  { label: 'work hours', plural: true, paths: ['settings.work'] },
+  { label: 'meal options', plural: true, paths: ['meals'] },
+  {
+    label: 'goals',
+    plural: true,
+    paths: ['goals'],
+    both: own('goals', (m, t, x) => {
+      const gm = cleanGoals(m),
+        gt = cleanGoals(t);
+      return gm?.v === 1 && gt?.v === 1 ? mergeGoals(gm as Goals, gt as Goals, x.today) : m;
+    }),
+  },
+  {
+    label: "trainer's notes",
+    plural: true,
+    paths: ['coach'],
+    both: own('coach', (m, t) => {
+      const cm = loadCoach(m),
+        ct = loadCoach(t);
+      return cm && ct ? mergeCoach(cm, ct) : m;
+    }),
+  },
+  {
+    // Never named: its own merge never keeps one side over the other.
+    label: 'physio',
+    plural: true,
+    paths: ['physio'],
+    both: own('physio', (m, t) => {
+      const pm = cleanPhysio(m),
+        pt = cleanPhysio(t);
+      return pm?.v === 1 && pt?.v === 1 ? mergePhysio(pm, pt) : m;
+    }),
+  },
+  {
+    label: 'saved recipes',
+    plural: true,
+    paths: ['recipes'],
+    both: own('recipes', (m, t) => {
+      const rm = cleanMarks(m),
+        rt = cleanMarks(t);
+      return rm?.v === 1 && rt?.v === 1 ? mergeMarks(rm, rt) : m;
+    }),
+  },
+];
+/** Plain words for a setting that is a group of its own; anything else is "other settings". */
+const ALONE: Record<string, [string, boolean]> = {
+  'settings.units': ['units', true],
+  'settings.goal': ['goal', false],
+  'settings.eats': ['eating times', true],
+  'settings.brisk': ['brisk-minutes target', false],
+  'settings.pilates': ['classes target', false],
+  'settings.className': ['class name', false],
+  'settings.taper': ['easing before the exam', false],
+};
+/** Never combined: the plan's version, and its history (the other device's, with today's change: withHistory). */
+const NOT_MERGED = new Set(['v', 'history']);
+
+/* ---------- reading and writing a group's fields ---------- */
+const named = GROUPS.flatMap((g) => g.paths);
+/** The fields under a path that another group takes (settings.mealPrefs without its allergens and diet). */
+const takenUnder = (p: string): string[] =>
+  named.filter((q) => q.startsWith(`${p}.`)).map((q) => q.slice(p.length + 1).split('.')[0] ?? '');
+function get(c: Record<string, unknown>, p: string): unknown {
+  let v: unknown = c;
+  for (const k of p.split('.')) v = isObj(v) ? v[k] : undefined;
+  if (!isObj(v)) return v;
+  const taken = takenUnder(p);
+  return taken.length ? Object.fromEntries(Object.entries(v).filter(([k]) => !taken.includes(k))) : v;
+}
+function put(c: Record<string, unknown>, p: string, v: unknown): void {
+  const ks = p.split('.'),
+    last = ks.pop() as string;
+  let o = c;
+  for (const k of ks) {
+    if (!isObj(o[k])) o[k] = k === 'exercise' ? { v: 1 } : {};
+    o = o[k] as Record<string, unknown>;
+  }
+  // What other groups take under it stays as it is here.
+  const keep = isObj(o[last]) ? Object.entries(o[last]).filter(([k]) => takenUnder(p).includes(k)) : [];
+  if (v === undefined && !keep.length) delete o[last];
+  else o[last] = keep.length ? { ...(isObj(v) ? v : {}), ...Object.fromEntries(keep) } : clone(v);
+}
+const read = (c: Cfg, g: Group): Val =>
+  Object.fromEntries(g.paths.map((p) => [p, get(c as unknown as Record<string, unknown>, p)]));
+
+/** The groups for these plans: the named ones, then every other setting and part of the plan, each its own. */
+function groupsFor(cs: readonly Cfg[]): Group[] {
+  const tops = new Set(named.map((p) => p.split('.')[0])),
+    sets = new Set(named.filter((p) => p.startsWith('settings.')).map((p) => p.split('.')[1]));
+  const extra: Group[] = [];
+  const add = (p: string) => {
+    const [label, plural] = ALONE[p] ?? ['other settings', true];
+    if (!extra.some((g) => g.paths[0] === p)) extra.push({ label, plural, paths: [p] });
+  };
+  for (const c of cs) {
+    for (const k of Object.keys(c)) if (!NOT_MERGED.has(k) && !tops.has(k)) add(k);
+    for (const k of Object.keys(c.settings)) if (!sets.has(k)) add(`settings.${k}`);
+  }
+  return [...GROUPS, ...extra];
+}
+
+/**
+ * This phone's plan (`mine`) and the other device's newer one (`theirs`) combined against the plan both started from
+ * (`base`), group by group (above). Every plan is cleaned first, so anything from anywhere gives a sound plan. The
+ * result keeps the other device's dated history, with the combined plan recorded as a change from `today`.
+ */
+export function mergePlan3(base: unknown, mine: unknown, theirs: unknown, today: string): PlanMerge {
+  const [b, m, t] = [base, mine, theirs].map((c) => cleanCfg(c)) as [Cfg, Cfg, Cfg];
+  const out = clone(t) as unknown as Record<string, unknown>;
+  delete out.history;
+  const x: Ctx = { today, side: {} },
+    clashes: Clash[] = [];
+  for (const g of groupsFor([b, m, t])) {
+    const vb = read(b, g),
+      vm = read(m, g),
+      vt = read(t, g);
+    let v = vt,
+      side: Side = same(vt, vb) ? 'none' : 'theirs';
+    if (same(vm, vb)) {
+      /* theirs */
+    } else if (same(vt, vb) || same(vm, vt)) {
+      v = vm;
+      side = 'mine';
+    } else {
+      const r = g.both?.(vb, vm, vt, x);
+      v = r?.v ?? vm;
+      side = r ? 'both' : 'mine';
+      if ((!r || r.clash) && !clashes.some((c) => c.label === g.label))
+        clashes.push({ label: g.label, plural: g.plural });
+    }
+    x.side[g.label] = side;
+    if (side === 'mine' || side === 'both') for (const p of g.paths) put(out, p, v[p]);
+  }
+  const merged = cleanCfg(out);
+  // Exercise names kept only for exercises no longer in a workout (as Pick a programme keeps them).
+  for (const w of Object.values(merged.workouts)) for (const e of w.items) delete merged.retired[e.id];
+  return { cfg: withHistory(t, merged, today), clashes };
+}
+
+/** What the person is told: that the plans were combined, and which of this phone's were kept where both changed. */
+export function mergeWords(clashes: readonly Clash[]): string {
+  if (!clashes.length) return 'Combined with changes from your other device.';
+  const labels = clashes.map((c) => c.label),
+    shown = labels.length > 3 ? [...new Set([...labels.slice(0, 2), 'other settings'])] : labels,
+    plural = shown.length > 1 || (clashes[0]?.plural ?? true),
+    list = shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : shown[0];
+  return `Combined with your other device. Your ${list} ${plural ? 'were' : 'was'} changed on both; this phone's ${plural ? 'were' : 'was'} kept.`;
+}
