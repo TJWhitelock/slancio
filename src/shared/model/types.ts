@@ -79,7 +79,6 @@ export type HabitType = 'tick' | 'count' | 'mins';
 export interface Habit {
   k: string;
   label: string;
-  sub: string;
   /** Left out for a tick. */
   t?: 'count' | 'mins';
   /** For a count or minutes: the day's goal. Reaching it counts as done. */

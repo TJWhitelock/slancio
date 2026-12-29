@@ -43,7 +43,7 @@ describe('the schedule', () => {
     for (const k of Object.keys(c.schedule)) c.schedule[Number(k)] = [];
     c.settings.track = { ...c.settings.track, train: false, study: false, food: 'off', weight: false, body: false };
     c.settings.show = { ...c.settings.show, brisk: false };
-    c.habits = [{ k: 'read', label: 'Read', sub: '', ...(when ? { when } : {}) }];
+    c.habits = [{ k: 'read', label: 'Read', ...(when ? { when } : {}) }];
   };
   it('a times-a-week habit not yet met, with nothing else open, leaves nothing left that day (F1)', () => {
     useDocs({}, habitsOnly({ times: 3 }));

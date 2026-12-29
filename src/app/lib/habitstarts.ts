@@ -91,7 +91,7 @@ export interface SheetAnswers {
   times: number | null;
 }
 /** The habit to save from the sheet (`h`: the habit changed), or what is missing. A daily start is every day; for any
- *  other, no "How often" is kept as not chosen. A note written before stays exactly as it was. */
+ *  other, no "How often" is kept as not chosen. */
 export function formOf(a: SheetAnswers, h: Habit | undefined): HabitForm | string {
   const info = a.start ? START[a.start] : null,
     daily = !!info?.daily;
@@ -112,7 +112,6 @@ export function formOf(a: SheetAnswers, h: Habit | undefined): HabitForm | strin
     routine = h?.routine ?? info?.routine;
   return {
     label: own ? a.label : (info?.l ?? a.label),
-    sub: h?.sub ?? '',
     t: tt,
     goal: tt === 'tick' ? null : num(a.goal),
     when,
@@ -124,17 +123,17 @@ export function formOf(a: SheetAnswers, h: Habit | undefined): HabitForm | strin
 }
 
 /* ---------- a habit's row (set-up's Your habits and Settings › Habits) ---------- */
-/** Nothing set on the sheet yet: Steps with no goal, a size start with no size; any other habit with no goal, size,
- *  how often or note. Water has nothing to set. */
+/** Nothing set on the sheet yet: Steps with no goal, a size start with no size; any other habit with no goal, size or
+ *  how often. Water has nothing to set. */
 export function notSetUp(h: Habit): boolean {
   const kind = h.start ? START[h.start].kind : null;
   if (kind === 'water') return false;
   if (kind === 'goal') return !h.t;
   if (kind === 'size') return !h.size;
-  return !h.t && !h.size && isOpen(h) && !h.sub.trim();
+  return !h.t && !h.size && isOpen(h);
 }
 /** The row's line: "Tap to set up" until set, then "4,500 a day", "10 min" or "A tick each day" for a daily start
- *  (every day, so not said), or "Tick · 3 times a week · In bed". Goals left out while numbers are hidden. */
+ *  (every day, so not said), or "Tick · 3 times a week". Goals left out while numbers are hidden. */
 export function rowText(h: Habit, hideNumbers = false): string {
   if (notSetUp(h)) return 'Tap to set up';
   const amount =
@@ -151,7 +150,7 @@ export function rowText(h: Habit, hideNumbers = false): string {
           : h.start === 'water'
             ? 'A tick each day'
             : 'Tick';
-  return [amount, isDaily(h) ? '' : whenText(h), h.sub.trim()].filter(Boolean).join(' · ');
+  return [amount, isDaily(h) ? '' : whenText(h)].filter(Boolean).join(' · ');
 }
 /** The plan's Steps habit, if it has one: a Steps start opens it rather than make a second (re-review, 28 Dec). */
 export const stepsKey = (c: Cfg = cfg()): string | undefined => c.habits.find((h) => h.start === 'steps')?.k;

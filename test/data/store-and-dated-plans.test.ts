@@ -112,7 +112,7 @@ describe('the app’s own plan changes apply from today', () => {
     setNumSetting('protein', '160');
     setTrack({ habits: false });
     toggleShow('brisk');
-    addHabit({ label: 'Read', sub: '', t: 'tick', goal: null });
+    addHabit({ label: 'Read', t: 'tick', goal: null });
     setUi({ date: TODAY });
     A.addItem({ label: 'Yoga', s: '07:30', e: '08:00', kind: 'routine', mins: null, weekly: true });
     expect(snap()).toBe(was);

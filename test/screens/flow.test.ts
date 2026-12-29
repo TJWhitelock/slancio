@@ -173,10 +173,10 @@ describe('Exercise', () => {
     expect(F.saveArea('exercise', d)).toBeNull();
     // A Steps habit added since (the habits pages, or Settings › Habits).
     cfg().settings.track.habits = true;
-    cfg().habits = [{ k: 'hs', label: 'Steps', sub: '', start: 'steps', t: 'count', goal: 7000 }];
+    cfg().habits = [{ k: 'hs', label: 'Steps', start: 'steps', t: 'count', goal: 7000 }];
     expect(F.saveArea('exercise', d)).toBeNull();
     expect([cfg().habits, cfg().settings.lifts]).toEqual([
-      [{ k: 'hs', label: 'Steps', sub: '', start: 'steps', t: 'count', goal: 7000 }],
+      [{ k: 'hs', label: 'Steps', start: 'steps', t: 'count', goal: 7000 }],
       2,
     ]);
   });

@@ -279,7 +279,7 @@ export function cleanHabits(v: unknown): Habit[] {
   return asList(v, MAX_HABITS)
     .map((x) => {
       const h = asObject(x);
-      const out: Habit = { k: cleanId(h.k) ?? '', label: cleanText(h.label, 60), sub: cleanText(h.sub, 160) };
+      const out: Habit = { k: cleanId(h.k) ?? '', label: cleanText(h.label, 60) };
       // A count or minutes habit keeps a whole-number goal of 1 to 10,000; anything else is a tick.
       if (h.t === 'count' || h.t === 'mins') {
         out.t = h.t;

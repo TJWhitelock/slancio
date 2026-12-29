@@ -192,7 +192,7 @@ describe('habit reminders: at their time, ticked or not (Tom, 28 Dec)', () => {
     );
     useDocs({}, (c) => {
       c.settings.track.habits = true;
-      c.habits = [{ k: 'rd', label: 'Read', sub: '', start: 'read', size: 10 }];
+      c.habits = [{ k: 'rd', label: 'Read', start: 'read', size: 10 }];
     });
   });
   afterEach(() => vi.unstubAllGlobals());

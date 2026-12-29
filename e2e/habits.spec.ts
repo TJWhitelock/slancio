@@ -202,7 +202,7 @@ test('the 50th habit added: the line in place of + Add a habit says so, and has 
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'habitsfull@example.com', (c) => {
-    c.habits = Array.from({ length: 49 }, (_, i) => ({ k: `h${i}`, label: `Habit ${i + 1}`, sub: '' }));
+    c.habits = Array.from({ length: 49 }, (_, i) => ({ k: `h${i}`, label: `Habit ${i + 1}` }));
   });
   await habitsPage(page);
   await page.getByRole('button', { name: '+ Add a habit' }).click();

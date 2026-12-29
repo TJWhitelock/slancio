@@ -11,7 +11,7 @@ function day(plus: number, h: number, m = 0): Date {
 }
 /** A habit timed in minutes (16 Dec: brisk minutes left Today's habits, so the tests of a minutes box use this). */
 const withRead = (c: Parameters<NonNullable<Parameters<typeof fixturePlan>[1]>>[0]): void => {
-  c.habits.push({ k: 'read', label: 'Read', sub: '', t: 'mins', goal: 20 });
+  c.habits.push({ k: 'read', label: 'Read', t: 'mins', goal: 20 });
 };
 async function open(
   browser: Browser,

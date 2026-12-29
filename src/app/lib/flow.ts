@@ -526,7 +526,6 @@ export function savePicks(starts: ReadonlySet<HabitStart>, own: ReadonlySet<stri
     const info = START[s],
       o = plan.addHabit({
         label: info.l,
-        sub: '',
         t: 'tick',
         goal: null,
         start: s,

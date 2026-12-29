@@ -46,7 +46,7 @@ async function open(
 const shot = (p: Page | Locator, name: string) => p.screenshot({ path: `test-results/yogac-${name}.png` });
 const still = (sheet: Locator) =>
   sheet.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
-const STRETCH = { k: 'hs', label: 'Stretch', sub: '', routine: 'stretch' as const };
+const STRETCH = { k: 'hs', label: 'Stretch', routine: 'stretch' as const };
 
 test('the last step in workout mode, the player, the tick asked once, the library and the help', async ({
   browser,
@@ -163,8 +163,8 @@ test('Before bed and Wind-down, read then done, ticked for last night until midd
       baseURL,
       'stretchwind@example.com',
       fixturePlan(lastWeek, (c) => {
-        c.habits.push({ k: 'hy', label: 'Yoga', sub: '', routine: 'yoga' });
-        c.habits.push({ k: 'hm', label: 'Meditate', sub: '', routine: 'meditate' });
+        c.habits.push({ k: 'hy', label: 'Yoga', routine: 'yoga' });
+        c.habits.push({ k: 'hm', label: 'Meditate', routine: 'meditate' });
       }),
       { at: morning },
     ),

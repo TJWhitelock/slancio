@@ -38,9 +38,7 @@ export function Look(): ReactNode {
     const a = document.activeElement;
     if (!a || a === document.body || !a.isConnected) line.current?.focus({ preventScroll: true });
   });
-  const tg = (k: string, l: string, d: string) => (
-    <TickRow key={k} on={sh[k] !== false} onTap={() => A.toggleShow(k)} label={l} sub={d} />
-  );
+  const tg = (k: string, l: string) => <TickRow key={k} on={sh[k] !== false} onTap={() => A.toggleShow(k)} label={l} />;
   return (
     <>
       <NavBar title="Habits" />
@@ -89,7 +87,7 @@ export function Look(): ReactNode {
       {c.settings.track.habits && c.habits.length ? (
         <section className="card">
           <h2>Show on Today</h2>
-          <ul className="rows">{c.habits.map((h) => tg(h.k, h.label, h.sub))}</ul>
+          <ul className="rows">{c.habits.map((h) => tg(h.k, h.label))}</ul>
         </section>
       ) : null}
     </>

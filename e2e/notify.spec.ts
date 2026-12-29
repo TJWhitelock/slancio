@@ -512,7 +512,7 @@ test('a habit’s reminder: at this time each day, ticked or not; sent and kept'
     page,
     fixturePlan(undefined, (c) => {
       c.settings.track.habits = true;
-      c.habits = [{ k: 'rd', label: 'Read', sub: '', start: 'read', size: 10 }];
+      c.habits = [{ k: 'rd', label: 'Read', start: 'read', size: 10 }];
     }),
   );
   await page.addInitScript(fakePush, 'granted');

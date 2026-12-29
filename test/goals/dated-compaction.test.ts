@@ -19,14 +19,14 @@ describe('a plan change across a history compaction', () => {
     vi.useFakeTimers();
     at(MON);
     useDocs({}, (c) => {
-      c.habits = Array.from({ length: 12 }, (_, i) => ({ k: `h${i}`, label: `Habit ${i}`, sub: 'x'.repeat(150) }));
+      c.habits = Array.from({ length: 12 }, (_, i) => ({ k: `h${i}`, label: `Habit ${i}` }));
     });
     let d = MON;
     // Renames, one a day, until the history is over its budget.
     for (let i = 0; !overBudget(cfg()); i++) {
       d = addD(MON, i);
       at(d);
-      editHabit(`h${i % 12}`, { label: `Habit ${i % 12} on ${d}`, sub: 'y'.repeat(150), t: 'tick', goal: null });
+      editHabit(`h${i % 12}`, { label: `Habit ${i % 12} on ${d}`, t: 'tick', goal: null });
     }
     at(addD(d, 1));
     const held = cfg();
@@ -38,7 +38,7 @@ describe('a plan change across a history compaction', () => {
     vi.useFakeTimers();
     at(MON);
     useDocs({}, (c) => {
-      c.habits = Array.from({ length: 12 }, (_, i) => ({ k: `h${i}`, label: `Habit ${i}`, sub: '' }));
+      c.habits = Array.from({ length: 12 }, (_, i) => ({ k: `h${i}`, label: `Habit ${i}` }));
     });
     const lost: string[] = [];
     for (let i = 0; i < 250; i++) {
@@ -46,11 +46,11 @@ describe('a plan change across a history compaction', () => {
         k = `h${i % 12}`,
         label = `Habit ${i % 12} on ${d}`;
       at(d);
-      expect(editHabit(k, { label, sub: 'z'.repeat(150), t: 'tick', goal: null })).toEqual({ ok: true });
+      expect(editHabit(k, { label, t: 'tick', goal: null })).toEqual({ ok: true });
       if (cfg().habits.find((h) => h.k === k)?.label !== label) lost.push(`rename ${d}`);
       if (i >= 212) {
         const n = cfg().habits.length;
-        expect(addHabit({ label: `New on ${d}`, sub: 'n'.repeat(150), t: 'tick', goal: null })).toEqual({ ok: true });
+        expect(addHabit({ label: `New on ${d}`, t: 'tick', goal: null })).toEqual({ ok: true });
         if (cfg().habits.length !== n + 1) lost.push(`add ${d}`);
       }
     }

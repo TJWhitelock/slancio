@@ -75,7 +75,7 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
         on={!!rec.hab?.[k]}
         onTap={() => A.tapHabit(k, d)}
         label={h.label}
-        sub={[what, h.sub, week].filter(Boolean).join('. ')}
+        sub={[what, week].filter(Boolean).join('. ')}
         at={at}
         // Yoga batch A: a Yoga or Stretch habit's routines, from its menu; batch B: Meditate's techniques. A tap still
         // ticks it.
@@ -99,7 +99,7 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
       </label>
       <label className="lbl" htmlFor={id}>
         <span className="what">{h.label}</span>
-        <small>{[h.sub, goal, week].filter(Boolean).join('. ')}</small>
+        <small>{[goal, week].filter(Boolean).join('. ')}</small>
       </label>
       <span className="numin">
         <SaveOnLeave

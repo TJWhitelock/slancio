@@ -12,7 +12,7 @@ import type { Habit } from '../../src/shared/model/types.ts';
 import { useDocs } from '../fixtures.ts';
 
 const W = BUSY_HABITS_FROM, // a Monday
-  READ: Habit = { k: 'read', label: 'Read', sub: '' },
+  READ: Habit = { k: 'read', label: 'Read' },
   tick = (d: string): void => putDay(d, { ...readDay(d), hab: { ...(readDay(d).hab ?? {}), read: true } });
 const withBusy = (weeks: string[]): void =>
   useDocs({}, (c) => {

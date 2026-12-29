@@ -124,7 +124,7 @@ describe('the hero and the schedule', () => {
   });
   it('a habit is named as written (one Steps, 28 Dec: no target put in its name)', () => {
     useSettled({}, (c) => {
-      c.habits = [{ k: 'h1', label: 'Walk the dog', sub: '' }];
+      c.habits = [{ k: 'h1', label: 'Walk the dog' }];
     });
     expect(text(html('Today'))).toContain('Walk the dog');
     expect(text(html('Today'))).not.toMatch(/[\d,]+ steps/);

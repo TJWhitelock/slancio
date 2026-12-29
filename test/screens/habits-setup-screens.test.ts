@@ -115,7 +115,7 @@ describe('Which habits?', () => {
     expect(text(h)).toContain('Next · 2 picked');
   });
   it('own habits are in the list too, ticked, with "Your own" under the name', () => {
-    A.saveHabit(null, { label: 'Journal', sub: '', t: 'tick', goal: null });
+    A.saveHabit(null, { label: 'Journal', t: 'tick', goal: null });
     const t = text(draw());
     expect(t).toContain('Read 5, 10 or 20 minutes Journal Your own + Your own');
     expect(t).toContain('Next · 1 picked');
@@ -127,7 +127,7 @@ describe('Your habits', () => {
   it('a row per habit, nothing filled in: "Tap to set up" and Set up; one set up reads its details and Edit', () => {
     F.savePicks(new Set(['steps', 'stretch', 'read']), new Set());
     const read = cfg().habits.find((x) => x.start === 'read');
-    A.saveHabit(read?.k ?? '', { label: 'Read', sub: '', t: 'tick', goal: null, start: 'read', size: 10 });
+    A.saveHabit(read?.k ?? '', { label: 'Read', t: 'tick', goal: null, start: 'read', size: 10 });
     const h = draw(),
       t = text(h);
     expect(h).toMatch(/<h2 id="fl-q" class="qh" tabindex="-1">Your habits<\/h2>/);
@@ -184,7 +184,7 @@ describe('the habit sheet', () => {
     // The background is never on the sheet itself.
     expect(t).not.toContain('pedometer');
     expect(doneOff(h)).toBe(true);
-    A.saveHabit(k, { label: 'Steps', sub: '', t: 'count', goal: 6000, start: 'steps' });
+    A.saveHabit(k, { label: 'Steps', t: 'count', goal: 6000, start: 'steps' });
     expect(doneOff(sheet(k))).toBe(false);
   });
   it('Water: a tick each day with the recommended amount and "Tea and coffee count too."; nothing to fill in', () => {
@@ -218,7 +218,7 @@ describe('the habit sheet', () => {
   });
   it('Yoga (Settings only): a tick that asks how often, and no "When" or "new for you"', () => {
     docs({}, (c) => void (c.habits = []));
-    A.saveHabit(null, { label: 'Yoga', sub: '', t: 'tick', goal: null, start: 'yoga', routine: 'yoga' });
+    A.saveHabit(null, { label: 'Yoga', t: 'tick', goal: null, start: 'yoga', routine: 'yoga' });
     const t = text(sheet(cfg().habits[0]?.k ?? ''));
     expect(t).not.toMatch(/Goal a day|How long|Name|How you log it/);
     expect(t).toContain('Routines');
@@ -227,7 +227,7 @@ describe('the habit sheet', () => {
   });
   it('Every day shows the slack line under it, and only then', () => {
     docs({}, (c) => void (c.habits = []));
-    A.saveHabit(null, { label: 'Yoga', sub: '', t: 'tick', goal: null, start: 'yoga', routine: 'yoga' });
+    A.saveHabit(null, { label: 'Yoga', t: 'tick', goal: null, start: 'yoga', routine: 'yoga' });
     expect(text(sheet(cfg().habits[0]?.k ?? ''))).toContain(
       'Every day is the aim. A day or two off in a week is part of the plan.',
     );
@@ -282,8 +282,8 @@ describe('Your first week', () => {
     docs({}, (c) => {
       c.settings.start = addD(MON, -14);
       c.habits = [
-        { k: 'a', label: 'Steps', sub: '', start: 'steps', t: 'count', goal: 4500 },
-        { k: 'b', label: 'Water', sub: '', start: 'water' },
+        { k: 'a', label: 'Steps', start: 'steps', t: 'count', goal: 4500 },
+        { k: 'b', label: 'Water', start: 'water' },
       ];
     });
     const t = text(renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view: 'last' })));
@@ -296,8 +296,8 @@ describe('Settings › Habits', () => {
     docs({}, (c) => {
       c.settings.start = addD(MON, -14);
       c.habits = [
-        { k: 'a', label: 'Steps', sub: '', start: 'steps', t: 'count', goal: 4500 },
-        { k: 'b', label: 'Floss', sub: '', when: { open: true } },
+        { k: 'a', label: 'Steps', start: 'steps', t: 'count', goal: 4500 },
+        { k: 'b', label: 'Floss', when: { open: true } },
       ];
     });
     const h = renderToStaticMarkup(el('views/settings/look.tsx', 'Look', {})),
@@ -314,7 +314,7 @@ describe('Settings › Habits', () => {
     for (const n of [49, 50]) {
       docs({}, (c) => {
         c.settings.start = addD(MON, -14);
-        c.habits = Array.from({ length: n }, (_, i) => ({ k: `h${i}`, label: `Habit ${i + 1}`, sub: '' }));
+        c.habits = Array.from({ length: n }, (_, i) => ({ k: `h${i}`, label: `Habit ${i + 1}` }));
       });
       const t = text(renderToStaticMarkup(el('views/settings/look.tsx', 'Look', {})));
       if (n === 49) {
@@ -330,7 +330,7 @@ describe('Settings › Habits', () => {
     for (const n of [12, 30, 49]) {
       docs({}, (c) => {
         c.settings.start = addD(MON, -14);
-        c.habits = Array.from({ length: n }, (_, i) => ({ k: `h${i}`, label: `Habit ${i + 1}`, sub: '' }));
+        c.habits = Array.from({ length: n }, (_, i) => ({ k: `h${i}`, label: `Habit ${i + 1}` }));
       });
       const h = renderToStaticMarkup(el('views/settings/look.tsx', 'Look', {})),
         t = text(h);
@@ -354,19 +354,20 @@ describe('Today', () => {
     vi.useFakeTimers();
     docs({}, (c) => {
       c.settings.start = addD(MON, -14);
-      c.habits = [{ k: 'rd', label: 'Read', sub: 'In bed', start: 'read', size: 10 }];
+      c.habits = [{ k: 'rd', label: 'Read', start: 'read', size: 10 }];
     });
   });
   afterEach(() => vi.useRealTimers());
-  it('a tick’s row says its size and its moment under the name', () => {
+  it('a tick’s row says its size under the name, and nothing else', () => {
     vi.setSystemTime(new Date(`${TUE}T13:10:00`));
-    expect(text(row('rd', TUE))).toContain('Read 10 min. In bed');
+    expect(text(row('rd', TUE))).toContain('Read 10 min');
+    expect(text(row('rd', TUE))).not.toContain('10 min.');
   });
   it('Water: a tick, with the recommended amount under its name (Tom, 28 Dec)', () => {
     vi.setSystemTime(new Date(`${TUE}T13:10:00`));
     docs({}, (c) => {
       c.settings.start = addD(MON, -14);
-      c.habits = [{ k: 'wt', label: 'Water', sub: '', start: 'water' }];
+      c.habits = [{ k: 'wt', label: 'Water', start: 'water' }];
     });
     expect(text(row('wt', TUE))).toContain('Water 6 to 8 glasses of any drink a day (recommended)');
     expect(row('wt', TUE)).toContain('aria-pressed="false"');
@@ -388,7 +389,7 @@ describe('no note at a fourth new habit (Tom’s review, 28 Dec)', () => {
   it('Settings and the sheet carry none, with three habits added today', () => {
     docs({}, (c) => {
       c.settings.start = addD(MON, -14);
-      c.habits = ['A', 'B', 'C'].map((label, i) => ({ k: `n${i}`, label, sub: '' }));
+      c.habits = ['A', 'B', 'C'].map((label, i) => ({ k: `n${i}`, label }));
     });
     expect(text(renderToStaticMarkup(el('views/settings/look.tsx', 'Look', {})))).not.toContain('four new ones');
     expect(text(sheet(null))).not.toContain('four new ones');
@@ -419,8 +420,8 @@ describe('Health’s This week: no Steps line (Tom’s review, 28 Dec, item 21)'
   it('a Steps habit counted or ticked is seen on Today and in Settings, not among cardio', () => {
     vi.setSystemTime(new Date(`${TUE}T13:00:00`));
     for (const h of [
-      { k: 'hs', label: 'Steps', sub: '', start: 'steps' as const, t: 'count' as const, goal: 4500 },
-      { k: 'hs', label: 'Steps', sub: '', start: 'steps' as const },
+      { k: 'hs', label: 'Steps', start: 'steps' as const, t: 'count' as const, goal: 4500 },
+      { k: 'hs', label: 'Steps', start: 'steps' as const },
     ]) {
       docs({ [MON]: { habn: { hs: 5000 }, hab: { hs: true } }, [TUE]: { hab: { hs: true } } }, (c) => {
         c.settings.start = addD(MON, -14);
@@ -440,7 +441,7 @@ describe('Health’s This week: no Steps line (Tom’s review, 28 Dec, item 21)'
       c.settings.start = addD(MON, -14);
       c.settings.track = { ...c.settings.track, habits: true, train: false };
       c.settings.pilates = 0;
-      c.habits = [{ k: 'hs', label: 'Steps', sub: '', start: 'steps' }];
+      c.habits = [{ k: 'hs', label: 'Steps', start: 'steps' }];
     });
     setUi({ date: TUE, week: MON });
     const h = renderToStaticMarkup(el('views/train/Home.tsx', 'Train', {}));

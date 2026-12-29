@@ -145,7 +145,6 @@ test('Settings › Habits: + Add a habit from the one list, Stretch’s sizes, n
       c.habits = ['Read', 'Shower', 'Volunteer'].map((label, i) => ({
         k: `hs${i}`,
         label,
-        sub: '',
         when: { open: true },
       }));
     }),
@@ -206,8 +205,8 @@ test('320 px with text at 200%, dark: the habit rows and the sheet fit, with no 
       c.settings.look = 'night';
       c.settings.track.habits = true;
       c.habits = [
-        { k: 'hs0', label: 'Steps', sub: 'After lunch', start: 'steps', t: 'count', goal: 4500 },
-        { k: 'hs1', label: 'Clean between teeth', sub: '', when: { open: true } },
+        { k: 'hs0', label: 'Steps', start: 'steps', t: 'count', goal: 4500 },
+        { k: 'hs1', label: 'Clean between teeth', when: { open: true } },
       ];
     }),
   );
@@ -288,7 +287,7 @@ test('physio’s Make a habit for this: the habit sheet straight away, no note a
     page,
     fixturePlan(undefined, (c) => {
       c.settings.track.habits = true;
-      c.habits = ['Read', 'Shower', 'Volunteer'].map((label, i) => ({ k: `hs${i}`, label, sub: '' }));
+      c.habits = ['Read', 'Shower', 'Volunteer'].map((label, i) => ({ k: `hs${i}`, label }));
       c.physio = {
         v: 1,
         items: [{ id: 'px1', n: 'Single-leg stand', sets: 3, u: 'sec', hold: 30, often: { day: 1 } }],

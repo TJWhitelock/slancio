@@ -35,7 +35,7 @@ export function fixturePlan(week?: Date, tweak?: (c: ReturnType<typeof defaultCf
   cfg.settings.track.body = true;
   // A Steps habit (one Steps, 28 Dec: from the ready-made start), ticked when done, every day: the tests that tick a
   // habit or count the day's rows use it.
-  cfg.habits = [{ k: 'hsteps', label: 'Steps', sub: '', start: 'steps' }];
+  cfg.habits = [{ k: 'hsteps', label: 'Steps', start: 'steps' }];
   for (const [d, blocks] of Object.entries(cfg.schedule))
     blocks.splice(1, 0, { id: `fx${d}`, s: '12:00', e: '12:30', label: MARK.block, kind: 'routine' });
   tweak?.(cfg);
@@ -90,7 +90,7 @@ export function fixtureLogs(today: string, food: 'meals' | 'mfp' = 'meals'): str
   c.settings.track.body = true;
   c.settings.track.food = food;
   // The Steps habit, as fixturePlan has it.
-  c.habits = [{ k: 'hsteps', label: 'Steps', sub: '', start: 'steps' }];
+  c.habits = [{ k: 'hsteps', label: 'Steps', start: 'steps' }];
   const months: Record<string, { t: number; data: Record<string, unknown> }> = {};
   const rot = ['lowerA', 'upper', 'lowerB'] as const;
   let g = 0;

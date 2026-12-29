@@ -27,7 +27,7 @@ import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 describe('stored', () => {
-  it('keeps the start and the size', () => {
+  it('keeps the start and the size; no Note (nothing writes one any more)', () => {
     const [h] = cleanHabits([
       {
         k: 'h1',
@@ -38,34 +38,32 @@ describe('stored', () => {
         when: { days: [1, 3] },
       },
     ]);
-    expect(h).toEqual({ k: 'h1', label: 'Read', sub: 'In bed', start: 'read', size: 10, when: { days: [1, 3] } });
+    expect(h).toEqual({ k: 'h1', label: 'Read', start: 'read', size: 10, when: { days: [1, 3] } });
   });
-  it('"Is this new for you?", the day added and "No set moment" are not kept (Tom’s review, 28 Dec)', () => {
+  it('"Is this new for you?", the day added, "No set moment" and a Note are not kept (Tom’s review, 28 Dec)', () => {
     expect(
       cleanHabits([
-        { k: 'h1', label: 'Read', sub: '', start: 'read', fresh: true, added: '2026-12-28', noCue: true },
+        { k: 'h1', label: 'Read', sub: 'In bed', start: 'read', fresh: true, added: '2026-12-28', noCue: true },
       ])[0],
-    ).toEqual({ k: 'h1', label: 'Read', sub: '', start: 'read' });
+    ).toEqual({ k: 'h1', label: 'Read', start: 'read' });
   });
   it('drops anything else in them', () => {
-    const [h] = cleanHabits([{ k: 'h1', label: 'X', sub: '', start: 'juggle', size: 0, fresh: 'yes', added: 'x' }]);
-    expect(h).toEqual({ k: 'h1', label: 'X', sub: '' });
-    expect(cleanHabits([{ k: 'h2', label: 'Y', sub: '', size: 400, when: { open: 'yes' } }])[0]).toEqual({
+    const [h] = cleanHabits([{ k: 'h1', label: 'X', start: 'juggle', size: 0, fresh: 'yes', added: 'x' }]);
+    expect(h).toEqual({ k: 'h1', label: 'X' });
+    expect(cleanHabits([{ k: 'h2', label: 'Y', size: 400, when: { open: 'yes' } }])[0]).toEqual({
       k: 'h2',
       label: 'Y',
-      sub: '',
     });
   });
   it('the starts taken out (Tom’s review, 28 Dec) and their details are not kept', () => {
     for (const start of ['phone', 'upby', 'teeth', 'shower', 'paint', 'instrument', 'language', 'call', 'volunteer'])
-      expect(cleanHabits([{ k: 'h1', label: 'X', sub: '', start, where: 'across', at: '07:30' }])[0], start).toEqual({
+      expect(cleanHabits([{ k: 'h1', label: 'X', start, where: 'across', at: '07:30' }])[0], start).toEqual({
         k: 'h1',
         label: 'X',
-        sub: '',
       });
   });
   it('a count or minutes habit keeps no size (it has a goal)', () => {
-    expect(cleanHabits([{ k: 'h1', label: 'W', sub: '', t: 'count', goal: 6, size: 5 }])[0]?.size).toBeUndefined();
+    expect(cleanHabits([{ k: 'h1', label: 'W', t: 'count', goal: 6, size: 5 }])[0]?.size).toBeUndefined();
   });
   it('set-up keeps "habits still to set up"', () => {
     expect(cleanSetup({ todo: [], habits: true }).habits).toBe(true);
@@ -74,7 +72,7 @@ describe('stored', () => {
 });
 
 describe('how often not chosen', () => {
-  const OPEN: Habit = { k: 'h1', label: 'Shower', sub: '', when: { open: true } };
+  const OPEN: Habit = { k: 'h1', label: 'Shower', when: { open: true } };
   beforeEach(() =>
     useDocs({}, (c) => {
       c.settings.start = addD(MON, -14);
@@ -92,16 +90,16 @@ describe('how often not chosen', () => {
 describe('adding', () => {
   beforeEach(() => useDocs({}, (c) => void (c.habits = [])));
   it('keeps the start’s details, and no day it was added', () => {
-    A.saveHabit(null, { label: 'Read', sub: '', t: 'tick', goal: null, start: 'read', size: 10 });
+    A.saveHabit(null, { label: 'Read', t: 'tick', goal: null, start: 'read', size: 10 });
     const h = cfg().habits[0];
-    expect(h).toMatchObject({ label: 'Read', start: 'read', size: 10, sub: '' });
+    expect(h).toEqual({ k: h?.k, label: 'Read', start: 'read', size: 10 });
     expect(h && 'added' in h).toBe(false);
     expect(h?.when).toBeUndefined();
   });
-  it('a change keeps the Note there was', () => {
-    useDocs({}, (c) => void (c.habits = [{ k: 'r', label: 'Read', sub: 'In bed', start: 'read' }]));
-    A.saveHabit('r', { label: 'Read', sub: 'In bed', t: 'tick', goal: null, start: 'read', size: 5 });
-    expect(cfg().habits[0]).toMatchObject({ size: 5, sub: 'In bed' });
+  it('a change keeps the start and takes the new size, with no Note', () => {
+    useDocs({}, (c) => void (c.habits = [{ k: 'r', label: 'Read', start: 'read' }]));
+    A.saveHabit('r', { label: 'Read', t: 'tick', goal: null, start: 'read', size: 5 });
+    expect(cfg().habits[0]).toEqual({ k: 'r', label: 'Read', start: 'read', size: 5 });
   });
 });
 
@@ -143,20 +141,18 @@ describe('the starts', () => {
 });
 
 describe('a row’s words', () => {
-  const base: Habit = { k: 'h', label: 'Steps', sub: '', start: 'steps' };
+  const base: Habit = { k: 'h', label: 'Steps', start: 'steps' };
   it('"Tap to set up" until its amount is set; Water has nothing to set', () => {
     expect(rowText(base)).toBe('Tap to set up');
     expect(rowText({ ...base, label: 'Read', start: 'read' })).toBe('Tap to set up');
     expect(rowText({ ...base, label: 'Water', start: 'water' })).toBe('A tick each day');
-    expect(rowText({ k: 'o', label: 'Floss', sub: '', when: { open: true } })).toBe('Tap to set up');
+    expect(rowText({ k: 'o', label: 'Floss', when: { open: true } })).toBe('Tap to set up');
   });
-  it('a daily start says its amount only (every day is not said); others how often and the Note', () => {
+  it('a daily start says its amount only (every day is not said); others how often', () => {
     expect(rowText({ ...base, t: 'count', goal: 4500 })).toBe('4,500 a day');
     expect(rowText({ ...base, label: 'Read', start: 'read', size: 10 })).toBe('10 min');
-    expect(rowText({ k: 'o', label: 'Floss', sub: 'In bed', when: { times: 3 } })).toBe(
-      'Tick · 3 times a week · In bed',
-    );
-    expect(rowText({ k: 'y', label: 'Yoga', sub: '', start: 'yoga', routine: 'yoga' })).toBe('Tick · Every day');
+    expect(rowText({ k: 'o', label: 'Floss', when: { times: 3 } })).toBe('Tick · 3 times a week');
+    expect(rowText({ k: 'y', label: 'Yoga', start: 'yoga', routine: 'yoga' })).toBe('Tick · Every day');
   });
   it('no goal while numbers are hidden', () => {
     expect(rowText({ ...base, t: 'count', goal: 4500 }, true)).toBe('');
@@ -241,12 +237,12 @@ describe('the set-up flow’s habits pages', () => {
   it('Next saves each pick as a plain habit with nothing filled in, and goes to "Your habits"', async () => {
     await first({ ...NONE, habits: true });
     expect(F.savePicks(new Set(['read', 'meditate', 'stretch', 'water', 'steps']), new Set())).toBeNull();
-    expect(cfg().habits.map((h) => [h.label, h.start, h.t ?? null, h.goal ?? null, h.size ?? null, h.sub])).toEqual([
-      ['Steps', 'steps', null, null, null, ''],
-      ['Water', 'water', null, null, null, ''],
-      ['Stretch', 'stretch', null, null, null, ''],
-      ['Meditate', 'meditate', null, null, null, ''],
-      ['Read', 'read', null, null, null, ''],
+    expect(cfg().habits.map((h) => [h.label, h.start, h.t ?? null, h.goal ?? null, h.size ?? null])).toEqual([
+      ['Steps', 'steps', null, null, null],
+      ['Water', 'water', null, null, null],
+      ['Stretch', 'stretch', null, null, null],
+      ['Meditate', 'meditate', null, null, null],
+      ['Read', 'read', null, null, null],
     ]);
     // Every day (they are daily, Tom's review, 28 Dec); the routines menus as before.
     expect(cfg().habits.every((h) => h.when === undefined)).toBe(true);
@@ -257,15 +253,15 @@ describe('the set-up flow’s habits pages', () => {
     await first({ ...NONE, habits: true });
     F.savePicks(new Set(['steps', 'read']), new Set());
     const read = cfg().habits.find((h) => h.start === 'read') as Habit;
-    A.saveHabit(read.k, { label: 'Read', sub: 'In bed', t: 'tick', goal: null, start: 'read', size: 10 });
+    A.saveHabit(read.k, { label: 'Read', t: 'tick', goal: null, start: 'read', size: 10 });
     F.habitsBack();
     expect(F.habitsPage()).toBe('pick');
     expect(F.savePicks(new Set(['read']), new Set())).toBeNull();
-    expect(cfg().habits.map((h) => [h.label, h.size ?? null, h.sub])).toEqual([['Read', 10, 'In bed']]);
+    expect(cfg().habits.map((h) => [h.label, h.size ?? null])).toEqual([['Read', 10]]);
   });
   it('an own habit taken off is removed', async () => {
     await first({ ...NONE, habits: true });
-    A.saveHabit(null, { label: 'Journal', sub: '', t: 'tick', goal: null });
+    A.saveHabit(null, { label: 'Journal', t: 'tick', goal: null });
     const k = cfg().habits[0]?.k ?? '';
     expect(F.savePicks(new Set(['read']), new Set([k]))).toBeNull();
     expect(cfg().habits.map((h) => h.label)).toEqual(['Journal', 'Read']);
@@ -276,8 +272,7 @@ describe('the set-up flow’s habits pages', () => {
   it('at the ceiling (re-review, 28 Dec): picks that make more than 50 are refused, and nothing is saved', async () => {
     await first({ ...NONE, habits: true });
     const all = new Set(STARTS);
-    for (let i = 0; i < 51 - all.size; i++)
-      A.saveHabit(null, { label: `Own ${i + 1}`, sub: '', t: 'tick', goal: null });
+    for (let i = 0; i < 51 - all.size; i++) A.saveHabit(null, { label: `Own ${i + 1}`, t: 'tick', goal: null });
     const own = new Set(cfg().habits.map((h) => h.k)),
       before = JSON.stringify(cfg().habits);
     expect(all.size + own.size).toBe(51);
@@ -291,7 +286,7 @@ describe('the set-up flow’s habits pages', () => {
   });
   it('no limit (owner, 28 Dec): every start picked, with own habits too, is saved', async () => {
     await first({ ...NONE, habits: true });
-    for (let i = 0; i < 6; i++) A.saveHabit(null, { label: `Own ${i + 1}`, sub: '', t: 'tick', goal: null });
+    for (let i = 0; i < 6; i++) A.saveHabit(null, { label: `Own ${i + 1}`, t: 'tick', goal: null });
     const all = new Set(STARTS),
       own = new Set(cfg().habits.map((h) => h.k));
     expect(all.size + own.size).toBeGreaterThan(10);
@@ -347,7 +342,7 @@ describe('nothing pre-filled in the starter plan', () => {
 
 describe('a size in words', () => {
   it('an own tick’s longer size reads in hours and minutes', () => {
-    expect(rowText({ k: 'h', label: 'Walk', sub: '', size: 90 })).toBe('1 h 30 min · Every day');
+    expect(rowText({ k: 'h', label: 'Walk', size: 90 })).toBe('1 h 30 min · Every day');
   });
 });
 
@@ -367,10 +362,9 @@ describe('saving a sheet', () => {
     expect(formOf({ ...ANS, start: '', label: 'Journal', t: null }, undefined)).toBe('Choose how you log it');
     expect(formOf({ ...ANS, start: '', label: 'Journal', t: 'tick' }, undefined)).toMatchObject({ t: 'tick' });
   });
-  it('a Note written before stays exactly as it was; a new habit has none', () => {
-    const old: Habit = { k: 'h', label: 'Steps', sub: 'After lunch', start: 'steps' };
-    expect(formOf(ANS, old)).toMatchObject({ sub: 'After lunch' });
-    expect(formOf(ANS, undefined)).toMatchObject({ sub: '' });
+  it('no Note is saved, for a new habit or a changed one', () => {
+    const old: Habit = { k: 'h', label: 'Steps', start: 'steps' };
+    for (const h of [old, undefined]) expect('sub' in (formOf(ANS, h) as object)).toBe(false);
   });
   it('a daily start is every day, whatever was chosen before (Tom’s review, 28 Dec)', () => {
     for (const start of ['steps', 'water', 'stretch', 'meditate', 'read'] as const)
@@ -440,13 +434,13 @@ describe('a habit made while habits are off', () => {
       c.habits = [];
       c.settings.track.habits = false;
     });
-    expect(A.saveHabit(null, { label: 'Single-leg stand', sub: '', t: 'tick', goal: null })).toBe(true);
+    expect(A.saveHabit(null, { label: 'Single-leg stand', t: 'tick', goal: null })).toBe(true);
     expect(cfg().settings.track.habits).toBe(true);
   });
 });
 
 describe('a tick is for the day it is tapped on (Phone on charge went, Tom’s review, 28 Dec)', () => {
-  const READ: Habit = { k: 'rd', label: 'Read', sub: '', start: 'read', when: { times: 2 } };
+  const READ: Habit = { k: 'rd', label: 'Read', start: 'read', when: { times: 2 } };
   beforeEach(() => {
     vi.useFakeTimers();
     useDocs({}, (c) => {
@@ -529,7 +523,7 @@ describe('Habits alone with nothing picked ends the first run', () => {
 describe('never two Steps', () => {
   it('the Steps habit there already is the one a Steps start opens', () => {
     useDocs({}, (c) => {
-      c.habits = [{ k: 'hs', label: 'Steps', sub: '', start: 'steps' }];
+      c.habits = [{ k: 'hs', label: 'Steps', start: 'steps' }];
     });
     expect(stepsKey()).toBe('hs');
     useDocs({}, (c) => void (c.habits = []));

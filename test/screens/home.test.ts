@@ -70,7 +70,7 @@ describe('days on plan', () => {
   it('counts exactly 80% as on plan (4 of 5)', () => {
     setup({ [MON]: had(4) }, [], (c) => {
       mealsOnly(c);
-      c.habits = [{ k: 'steps', label: 'Steps', sub: '' }];
+      c.habits = [{ k: 'steps', label: 'Steps' }];
       c.settings.show.steps = true;
     });
     expect(dayCounts(MON)).toMatchObject({ done: 4, total: 5 });

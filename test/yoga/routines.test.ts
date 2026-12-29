@@ -113,9 +113,9 @@ describe('routines', () => {
 describe('stored', () => {
   it('a routine habit is a tick; anything else drops it', () => {
     const [a, b, c] = cleanHabits([
-      { k: 'h1', label: 'Yoga', sub: '', routine: 'yoga' },
-      { k: 'h2', label: 'Stretch', sub: '', routine: 'pilates' },
-      { k: 'h3', label: 'Yoga mins', sub: '', t: 'mins', goal: 10, routine: 'yoga' },
+      { k: 'h1', label: 'Yoga', routine: 'yoga' },
+      { k: 'h2', label: 'Stretch', routine: 'pilates' },
+      { k: 'h3', label: 'Yoga mins', t: 'mins', goal: 10, routine: 'yoga' },
     ]);
     expect(a?.routine).toBe('yoga');
     expect(b?.routine).toBeUndefined();

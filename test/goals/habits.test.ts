@@ -19,7 +19,7 @@ function setup(days: Record<string, Day> = {}, set: (c: ReturnType<typeof defaul
   for (const [d, v] of Object.entries(days)) (months[`m-${d.slice(0, 7)}`] ??= { t: 1, data: {} }).data[d] = v;
   _setDocsForTest({ cfg: { t: 1, data: cleanCfg(c) }, body: { t: 1, data: cleanBody({}) }, ...months });
 }
-const water = { label: 'Water', sub: 'Glasses', t: 'count' as const, goal: 8 };
+const water = { label: 'Water', t: 'count' as const, goal: 8 };
 
 describe('your own habits', () => {
   // A habit added applies from the day it is added (Phase I), so these run on the plan's Monday.
@@ -30,9 +30,9 @@ describe('your own habits', () => {
   afterEach(() => vi.useRealTimers());
   it('adds ticked, counted and timed habits, each with its own key', () => {
     setup();
-    expect(addHabit({ label: 'Vitamins', sub: '', t: 'tick', goal: null })).toEqual({ ok: true });
+    expect(addHabit({ label: 'Vitamins', t: 'tick', goal: null })).toEqual({ ok: true });
     expect(addHabit(water)).toEqual({ ok: true });
-    expect(addHabit({ label: 'Reading', sub: '', t: 'mins', goal: 20 })).toEqual({ ok: true });
+    expect(addHabit({ label: 'Reading', t: 'mins', goal: 20 })).toEqual({ ok: true });
     const hs = cfg().habits.slice(-3);
     expect(hs.map((h) => [h.label, h.t, h.goal])).toEqual([
       ['Vitamins', undefined, undefined],
@@ -43,7 +43,7 @@ describe('your own habits', () => {
   });
   it('refuses a habit with no name or a bad goal', () => {
     setup();
-    expect(addHabit({ label: '  ', sub: '', t: 'tick', goal: null }).ok).toBe(false);
+    expect(addHabit({ label: '  ', t: 'tick', goal: null }).ok).toBe(false);
     expect(addHabit({ ...water, goal: 0 }).ok).toBe(false);
     expect(addHabit({ ...water, goal: null }).ok).toBe(false);
     expect(addHabit({ ...water, goal: 10_001 }).ok).toBe(false);
@@ -57,7 +57,7 @@ describe('your own habits', () => {
     expect(cfg().habits.at(-1)).toMatchObject({ k, label: 'Glasses of water', goal: 6 });
     // Turning it into a tick drops the goal.
     editHabit(k, { ...water, t: 'tick', goal: 6 });
-    expect(cfg().habits.at(-1)).toEqual({ k, label: 'Water', sub: 'Glasses' });
+    expect(cfg().habits.at(-1)).toEqual({ k, label: 'Water' });
     removeHabit(k);
     expect(cfg().habits.some((h) => h.k === k)).toBe(false);
     expect(readDay(MON).habn).toEqual({ [k]: 5 });
@@ -83,7 +83,7 @@ describe('your own habits', () => {
   });
   it('counts as activity only for the plan’s own habits, by how each is logged', () => {
     setup({}, (c) => {
-      c.habits = [{ k: 'steps', label: 'Daily steps', sub: '' }];
+      c.habits = [{ k: 'steps', label: 'Daily steps' }];
     });
     addHabit(water);
     const k = cfg().habits.at(-1)?.k ?? '';
@@ -116,25 +116,25 @@ describe('your own habits', () => {
     expect(!!h?.k && h.k in cfg().settings.show).toBe(false);
   });
   it('says the goal in words', () => {
-    expect(goalText({ k: 'a', label: 'W', sub: '', t: 'count', goal: 8 })).toBe('Goal 8 a day');
-    expect(goalText({ k: 'a', label: 'R', sub: '', t: 'mins', goal: 20 })).toBe('Goal 20 minutes a day');
-    expect(goalText({ k: 'a', label: 'V', sub: '' })).toBe('');
+    expect(goalText({ k: 'a', label: 'W', t: 'count', goal: 8 })).toBe('Goal 8 a day');
+    expect(goalText({ k: 'a', label: 'R', t: 'mins', goal: 20 })).toBe('Goal 20 minutes a day');
+    expect(goalText({ k: 'a', label: 'V' })).toBe('');
   });
   it('keeps only sensible habit settings and numbers from any file', () => {
     const c = cleanCfg({
       ...defaultCfg(),
       habits: [
-        { k: 'a', label: 'Water', sub: '', t: 'count', goal: 8.4 },
-        { k: 'b', label: 'Odd', sub: '', t: 'weird', goal: 5 },
-        { k: 'c', label: 'Huge', sub: '', t: 'mins', goal: 1e9 },
-        { k: 'd', label: 'None', sub: '', t: 'count' },
+        { k: 'a', label: 'Water', t: 'count', goal: 8.4 },
+        { k: 'b', label: 'Odd', t: 'weird', goal: 5 },
+        { k: 'c', label: 'Huge', t: 'mins', goal: 1e9 },
+        { k: 'd', label: 'None', t: 'count' },
       ],
     });
     expect(c.habits).toEqual([
-      { k: 'a', label: 'Water', sub: '', t: 'count', goal: 8 },
-      { k: 'b', label: 'Odd', sub: '' },
-      { k: 'c', label: 'Huge', sub: '', t: 'mins', goal: 10_000 },
-      { k: 'd', label: 'None', sub: '', t: 'count', goal: 1 },
+      { k: 'a', label: 'Water', t: 'count', goal: 8 },
+      { k: 'b', label: 'Odd' },
+      { k: 'c', label: 'Huge', t: 'mins', goal: 10_000 },
+      { k: 'd', label: 'None', t: 'count', goal: 1 },
     ]);
     expect(cleanDay({ habn: { a: 3.6, b: -2, c: 'x', 'bad key!': 4, d: 1e9, e: 0.4 } }).habn).toEqual({
       a: 4,
@@ -144,10 +144,10 @@ describe('your own habits', () => {
     const dup = cleanCfg({
       ...defaultCfg(),
       habits: [
-        { k: 'x', label: '', sub: '' },
-        { k: 'x', label: 'One', sub: '' },
-        { k: 'x', label: 'Two', sub: '' },
-        { k: 'brisk', label: 'Sneaky', sub: '' },
+        { k: 'x', label: '' },
+        { k: 'x', label: 'One' },
+        { k: 'x', label: 'Two' },
+        { k: 'brisk', label: 'Sneaky' },
       ],
     });
     expect(dup.habits.map((h) => h.label)).toEqual(['One']);

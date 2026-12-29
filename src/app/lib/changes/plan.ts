@@ -517,7 +517,6 @@ export function removeSubject(n: string): void {
 export const HABITS_FULL = `${MAX_HABITS} habits is the most there’s room for.`;
 export interface HabitForm {
   label: string;
-  sub: string;
   t: HabitType;
   goal: number | null;
   /** Every day when left out (15 Dec). */
@@ -530,8 +529,7 @@ export interface HabitForm {
 }
 /** Checks a habit's details: a name, and for a count or minutes a goal of 1 to 10,000. */
 function habitFrom(f: HabitForm): Habit | string {
-  const label = cleanText(f.label, 60).trim(),
-    sub = cleanText(f.sub, 160).trim();
+  const label = cleanText(f.label, 60).trim();
   if (!label) return 'Give the habit a name';
   if (f.when && 'days' in f.when && !f.when.days.length) return 'Choose at least one day';
   const when = cleanWhen(f.when),
@@ -540,17 +538,16 @@ function habitFrom(f: HabitForm): Habit | string {
       {
         k: 'x',
         label,
-        sub: '',
         ...(f.t === 'tick' ? { size: f.size } : {}),
         start: f.start,
       },
     ]),
     w = { ...(when ? { when } : {}), ...details(x) };
-  if (f.t === 'tick') return { k: '', label, sub, ...w, ...(f.routine ? { routine: f.routine } : {}) };
+  if (f.t === 'tick') return { k: '', label, ...w, ...(f.routine ? { routine: f.routine } : {}) };
   const goal = f.goal != null ? Math.round(f.goal) : NaN;
   if (!(goal >= 1 && goal <= MAX_HABIT_GOAL))
     return `Set a goal between 1 and ${MAX_HABIT_GOAL.toLocaleString('en-GB')}`;
-  return { k: '', label, sub, t: f.t, goal, ...w };
+  return { k: '', label, t: f.t, goal, ...w };
 }
 /** A cleaned habit's start details only (start, size). */
 function details(h: Habit | undefined): Partial<Habit> {
