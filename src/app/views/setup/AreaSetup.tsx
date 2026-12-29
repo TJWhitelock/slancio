@@ -101,8 +101,8 @@ function Field({ label, children }: { label: string; children: ReactNode }): Rea
 }
 
 /** One area's answers, kept while its card is on screen. */
-function useAnswers(): [SetupAnswers, SetAnswer, SetAll] {
-  const [a, setA] = useState<SetupAnswers>(() => answersNow());
+function useAnswers(start: () => SetupAnswers = answersNow): [SetupAnswers, SetAnswer, SetAll] {
+  const [a, setA] = useState<SetupAnswers>(start);
   const set: SetAnswer = (k, v) => setA((o) => ({ ...o, [k]: v }));
   return [a, set, setA];
 }
@@ -207,11 +207,16 @@ function StudySetup(): ReactNode {
   );
 }
 
-/** Diet: the diet type, how food is tracked (batch E: the same four as set-up, nothing picked), and with an answer that
- *  shows them the day's targets and Show calories; then the weigh-in days and body measurements (batch F, unticked).
- *  Done needs an answer, and Just show my targets a goal (as set-up). */
+/** The plan's answers with no diet picked: Nutrition's card asks it with nothing picked (Tom, 29 Dec). */
+function noDiet(): SetupAnswers {
+  const { diet: _none, ...a } = answersNow();
+  return a;
+}
+/** Diet: the diet type and how food is tracked (batch E: the same four as set-up; both with nothing picked), and with
+ *  an answer that shows them the day's targets and Show calories; then the weigh-in days and body measurements (batch
+ *  F, unticked). Done needs both answers, and Just show my targets a goal (as set-up). */
 function DietSetup(): ReactNode {
-  const [a, set, setA] = useAnswers(),
+  const [a, set, setA] = useAnswers(noDiet),
     [pick, setPick] = useState<FoodPick | null>(null),
     track = (p: Partial<SetupAnswers['track']>): void => setA((o) => ({ ...o, track: { ...o.track, ...p } })),
     choose = (v: FoodPick): void => {
@@ -233,12 +238,7 @@ function DietSetup(): ReactNode {
       <Part title="What you eat">
         <ChoiceRows label="Diet" className="group">
           {DIETS.map((v) => (
-            <RowBtn
-              key={v}
-              title={DIET_NAME[v]}
-              checked={(a.diet ?? 'vegetarian') === v}
-              onClick={() => set('diet', v)}
-            />
+            <RowBtn key={v} title={DIET_NAME[v]} checked={a.diet === v} onClick={() => set('diet', v)} />
           ))}
         </ChoiceRows>
         <ChoiceRows label="How you log food" className="group">

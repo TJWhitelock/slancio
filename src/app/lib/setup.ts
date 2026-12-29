@@ -90,9 +90,14 @@ export interface SetupAnswers {
   clean?: true;
 }
 
-/** What Nutrition's set-up card is missing before Done (batch E review): how food is tracked, asked with nothing
- *  picked, and for Just show my targets a goal to show (set-up's rule: it has no "No goal"). */
-export function dietCardProblem(pick: FoodPick | null, a: Pick<SetupAnswers, 'protein' | 'kcal'>): string | null {
+/** What Nutrition's set-up card is missing before Done (batch E review; Tom, 29 Dec): the diet and how food is
+ *  tracked, each asked with nothing picked, and for Just show my targets a goal to show (set-up's rule: it has no
+ *  "No goal"). */
+export function dietCardProblem(
+  pick: FoodPick | null,
+  a: Pick<SetupAnswers, 'protein' | 'kcal' | 'diet'>,
+): string | null {
+  if (!a.diet) return 'Choose what you eat';
   if (!pick) return 'Choose how you’ll log food';
   if (pick === 'aims' && !(a.protein > 0) && !(a.kcal > 0))
     return 'Work out your targets, or set your own, to show them';

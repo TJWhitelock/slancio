@@ -191,8 +191,8 @@ describe('Settings › What you track › Food', () => {
   });
 });
 
-// Nutrition's set-up card (batch E review, should-fix 3): the card for an area still to set up asks how food is
-// tracked with nothing picked, shows the targets only with an answer that shows them, refuses Just show my targets
+// Nutrition's set-up card (batch E review, should-fix 3; Tom, 29 Dec): the card for an area still to set up asks the
+// diet and how food is tracked with nothing picked, shows the targets only with an answer that shows them, refuses Just show my targets
 // with no goal (as set-up does), and never says "0 g protein" on a blank plan.
 describe('Nutrition’s set-up card', () => {
   const card = (): string => html('AreaSetup', { area: 'diet' });
@@ -204,9 +204,9 @@ describe('Nutrition’s set-up card', () => {
     const h = card(),
       t = text(h);
     for (const w of WORDS) expect(t).toContain(w);
-    // The diet the plan has is checked (the reading works); no answer to how food is tracked is.
-    expect(pressed(h)).toContain('No limits');
-    expect(pressed(h).filter((n) => WORDS.includes(n))).toEqual([]);
+    // Nothing picked (Tom, 29 Dec): no diet, not even No limits, and no answer to how food is tracked.
+    expect(pressed(h)).toEqual([]);
+    expect(t).toContain('No limits');
     expect(t).not.toContain('Food targets');
     expect(t).not.toContain('Show calories');
     expect(t).not.toMatch(/\b0 g protein/);
@@ -225,6 +225,10 @@ describe('Nutrition’s set-up card', () => {
     const { dietCardProblem } = await import('../../src/app/lib/setup.ts');
     const { answersNow } = await import('../../src/app/lib/changes/setup.ts');
     const a = answersNow();
+    // The diet first, as the card asks it (Tom, 29 Dec: nothing picked); then how food is logged.
+    const { diet: _none, ...blank } = a;
+    expect(dietCardProblem('meals', blank)).toBe('Choose what you eat');
+    expect(dietCardProblem(null, blank)).toBe('Choose what you eat');
     expect(dietCardProblem(null, a)).toBe('Choose how you’ll log food');
     expect(dietCardProblem('aims', { ...a, protein: 0, kcal: 0 })).toBe(
       'Work out your targets, or set your own, to show them',
