@@ -1,14 +1,18 @@
-// Spreadsheet (CSV) files of what has been logged: lifts, weigh-ins, measurements, study and food. Pure reads of the
-// store.
+// Spreadsheet (CSV) files of what has been logged: lifts, weigh-ins, measurements, study, food, habits and cardio.
+// Pure reads of the store.
 // Dates are written YYYY-MM-DD so spreadsheets sort them; text that a spreadsheet could run as a formula is defused.
 import { ALL_SLOTS, CLASS_ID } from '../../shared/model/defaults.ts';
 import { allDays, body, cfg, readDay } from './docs.ts';
 import { MEAS_KEYS } from '../../shared/model/types.ts';
 import { knownExercises } from './exercises.ts';
 import { classNoun } from './plan.ts';
-import { plannedTimes, trackingOn } from './dated.ts';
+import { habitLabel, isFrozen, planOn, plannedTimes, trackingOn } from './dated.ts';
 import { slotNameOn } from './eats.ts';
-import { dow } from '../../shared/model/dates.ts';
+import { dow, wkStart } from '../../shared/model/dates.ts';
+import { habitDone } from './habits.ts';
+import { cardioWeekOf } from './exercise.ts';
+import { actName } from './cardiowords.ts';
+import { distIn, unitsNow } from './units.ts';
 
 type Cell = string | number | null | undefined;
 
@@ -125,4 +129,62 @@ export function foodCsv(): string {
   const kcal = cfg().settings.track.kcal || out.some((x) => kcalOn(x.d));
   const head: Cell[] = ['date', 'meal', 'food', 'protein_g', 'carbs_g', 'fat_g', 'fibre_g'];
   return toCsv([kcal ? [...head, 'kcal'] : head, ...out.map((x) => (kcal ? [...x.r, kcalOn(x.d) ? x.k : null] : x.r))]);
+}
+
+/** Every habit logged (final review S5): date, habit, done (yes or no) and the amount for a counted or timed one. Each
+ *  habit by the name it had that day (dated.ts habitLabel), so a renamed habit keeps its name on the days before. A
+ *  frozen day's plan is no longer kept, so a counted habit there has no goal to judge done by: left blank. */
+export function habitsCsv(): string {
+  const rows: Cell[][] = [['date', 'habit', 'done', 'amount']];
+  for (const d of allDays()) {
+    const r = readDay(d),
+      plan = isFrozen(d) ? [] : planOn(d).habits,
+      // In the order the day lists its habits (a frozen day: as the plan lists them now).
+      order = (plan.length ? plan : cfg().habits).map((h) => h.k),
+      at = (k: string): number => (order.includes(k) ? order.indexOf(k) : order.length),
+      keys = [...new Set([...Object.keys(r.hab ?? {}), ...Object.keys(r.habn ?? {})])].sort((a, b) => at(a) - at(b));
+    for (const k of keys) {
+      const n = r.habn?.[k],
+        ticked = r.hab?.[k];
+      if (!ticked && !(n != null && n > 0)) continue;
+      const name = habitLabel(d, k);
+      if (name == null) continue;
+      const h = plan.find((x) => x.k === k),
+        done = h ? habitDone(h, r) : n == null ? !!ticked : null;
+      rows.push([d, name, done == null ? '' : done ? 'yes' : 'no', n ?? null]);
+    }
+  }
+  return toCsv(rows);
+}
+
+/** Every cardio session logged (final review S5): date, activity, minutes, and the distance in the person's units
+ *  (metres for a swim or row), with what a session logged as a swap ("Do it as…") was planned as. */
+export function cardioCsv(): string {
+  const mi = unitsNow().d === 'mi',
+    rows: Cell[][] = [['date', 'activity', 'minutes', 'distance', 'unit', 'instead_of']],
+    weeks = new Map<string, ReturnType<typeof cardioWeekOf>>();
+  const plannedOn = (d: string) => {
+    const mon = wkStart(d);
+    if (!weeks.has(mon)) weeks.set(mon, cardioWeekOf(mon));
+    return (weeks.get(mon)?.sessions ?? []).filter((s) => s.date === d);
+  };
+  for (const d of allDays()) {
+    const logs = readDay(d).cardio ?? [];
+    if (!logs.length) continue;
+    const planned = plannedOn(d);
+    for (const l of logs) {
+      const metres = l.act === 'swim' || l.act === 'row',
+        p = planned.find((s) => s.id === l.id),
+        dist = l.km == null ? null : metres ? Math.round(l.km * 1000) : distIn(l.km);
+      rows.push([
+        d,
+        actName(l.act),
+        l.mins ?? null,
+        dist,
+        dist == null ? '' : metres ? 'm' : mi ? 'mi' : 'km',
+        p && p.act !== l.act ? actName(p.act) : '',
+      ]);
+    }
+  }
+  return toCsv(rows);
 }

@@ -91,6 +91,9 @@ test('downloads what has been logged as spreadsheets', async ({ browser, baseURL
     ['Weigh-ins', 'weigh-ins', 'date,weight_kg'],
     ['Study', 'study', 'date,planned_start,planned_end,what,minutes,subject'],
     ['Food', 'food', 'date,meal,food,protein_g,carbs_g,fat_g,fibre_g'],
+    // Final review S5: habits and cardio too.
+    ['Habits', 'habits', 'date,habit,done,amount'],
+    ['Cardio', 'cardio', 'date,activity,minutes,distance,unit,instead_of'],
   ] as const) {
     const [dl] = await Promise.all([
       page.waitForEvent('download'),
