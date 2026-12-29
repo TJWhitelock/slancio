@@ -11,7 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import type { PxForm } from '../../src/app/lib/changes/physio.ts';
 import * as exCh from '../../src/app/lib/changes/exercise.ts';
-import { saveExercise } from '../../src/app/lib/changes/plan.ts';
+import { type ExerciseEdit, saveExercise } from '../../src/app/lib/changes/plan.ts';
+import { meta } from '../../src/shared/model/defaults.ts';
 import { cfg, putPlan, readDay } from '../../src/app/lib/docs.ts';
 import { pxNote, putAwayPxNote } from '../../src/app/lib/pxnote.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
@@ -230,7 +231,7 @@ describe('in the app (agreed Q2; review S4, S6)', () => {
       i = cfg().workouts[k]?.items.findIndex((e) => e.id === 'calf') ?? -1,
       e = cfg().workouts[k]?.items[i];
     if (!e) throw new Error('no calf raise');
-    saveExercise(k, i, { n: e.n, sets: 3, lo: e.lo, hi: e.hi, step: e.step, w: e.w, blk: '' } as never);
+    saveExercise(k, i, { ...asSheet(k, i), sets: 3 });
     A.savePhysio(null, form({ sets: 3 }));
     // Lower A's 3 sets are the person's; only Lower B's (as built) gives.
     expect(calfSets()).toEqual([3, 1]);
@@ -290,6 +291,50 @@ describe('workout rows and the note on the page (item 20; review S6)', () => {
   });
 });
 
+/** What Edit exercise sends on Save for a lift, with nothing touched: every box as the sheet fills it (gym.tsx
+ *  ExerciseSheet), the cue from the library when the lift has none of its own (third review, M1). */
+function asSheet(k: string, i: number): ExerciseEdit {
+  const e = cfg().workouts[k]?.items[i];
+  if (!e) throw new Error(`no lift ${k} ${i}`);
+  const str = (v: number | null | undefined) => (v == null ? '' : String(v)),
+    num = (v: string): number | null => (v.trim() === '' ? null : Number(v)),
+    hold = String(e.hold ?? 0),
+    u = e.u === 'sec' ? 'sec' : 'reps';
+  return {
+    n: e.n,
+    sets: num(str(e.sets)),
+    lo: num(str(e.lo)),
+    hi: num(str(e.hi)),
+    w: num(str(e.w)),
+    step: num(str(e.step)),
+    blk: e.blk?.join(',') ?? '',
+    cue: meta(e).cue,
+    u,
+    hold: u === 'sec' || hold === '0' ? null : num(hold),
+    side: !!e.side,
+  };
+}
+describe('third review: a Save in Edit exercise with nothing changed is no change (M1)', () => {
+  it.each(['ul4', 'fb2'] as const)(
+    'every lift of %s saved as the sheet sends it: none changed by hand; a trimmed one stays',
+    (id) => {
+      useDocs();
+      putPlan(ok(chooseSplit(cfg(), { id, level: 'new' }, MON)));
+      A.savePhysio(null, form());
+      const before = structuredClone(cfg().workouts);
+      for (const k of cfg().order)
+        for (let i = 0; i < (cfg().workouts[k]?.items.length ?? 0); i++) saveExercise(k, i, asSheet(k, i));
+      for (const k of cfg().order)
+        for (const [i, e] of (cfg().workouts[k]?.items ?? []).entries()) {
+          expect(e.hand, `${k} ${e.id}`).toBeUndefined();
+          expect([e.sets, e.px], `${k} ${e.id}`).toEqual([before[k]?.items[i]?.sets, before[k]?.items[i]?.px]);
+        }
+      expect(before).toEqual(cfg().workouts);
+      const trimmed = Object.values(cfg().workouts).flatMap((w) => w.items.filter((e) => e.px));
+      if (id === 'ul4') expect(trimmed.length).toBeGreaterThan(0); // the calf raise, taken for the entry's calf work
+    },
+  );
+});
 describe('re-review: hand edits, other phones and loading (N2, S1, S2, S5)', () => {
   const setUp = () => {
     useDocs();
@@ -297,20 +342,9 @@ describe('re-review: hand edits, other phones and loading (N2, S1, S2, S5)', () 
     A.savePhysio(null, form());
   };
   const calf = (k: string) => cfg().workouts[k]?.items.find((e) => e.id === 'calf');
-  const edit = (k: string, o: Partial<{ sets: number; lo: number; w: number | null }>) => {
-    const i = cfg().workouts[k]?.items.findIndex((e) => e.id === 'calf') ?? -1,
-      e = cfg().workouts[k]?.items[i];
-    if (!e) throw new Error('no calf raise');
-    saveExercise(k, i, {
-      n: e.n,
-      sets: o.sets ?? e.sets,
-      lo: o.lo ?? e.lo,
-      hi: e.hi,
-      step: e.step,
-      w: o.w === undefined ? e.w : o.w,
-      blk: '',
-      cue: e.cue ?? '',
-    });
+  const edit = (k: string, o: Partial<{ sets: number; lo: number; w: number | null }>, id = 'calf') => {
+    const i = cfg().workouts[k]?.items.findIndex((e) => e.id === id) ?? -1;
+    saveExercise(k, i, { ...asSheet(k, i), ...o });
   };
   it('saving a trimmed lift with nothing changed keeps what was taken, and it comes back when the entry goes (N2)', async () => {
     setUp();
