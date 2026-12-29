@@ -111,14 +111,15 @@ const cfgHooks: ((c: Cfg) => void)[] = [];
 export function onCfgSave(f: (c: Cfg) => void): void {
   if (!cfgHooks.includes(f)) cfgHooks.push(f);
 }
-/** What runs once the plan has been combined with another device's (sync.ts): compaction when the history is past its
- *  budget (changes/dated.ts registers it, so this module and the sync import none of the app's judging). */
-const mergedHooks: (() => void)[] = [];
-export function onPlanMerged(f: () => void): void {
-  if (!mergedHooks.includes(f)) mergedHooks.push(f);
+/** Compaction of the plan's history (changes/dated.ts registers it, so this module and the sync import none of the
+ *  app's judging): after the plan is combined with another device's (sync.ts), when past its budget; and, `tight`, once
+ *  more before a plan too large to save is given up. */
+const compactHooks: ((tight: boolean) => void)[] = [];
+export function onCompact(f: (tight: boolean) => void): void {
+  if (!compactHooks.includes(f)) compactHooks.push(f);
 }
-export function planMerged(): void {
-  for (const h of mergedHooks) h();
+export function compactPlan(tight = false): void {
+  for (const h of compactHooks) h(tight);
 }
 export function save(name: DocName, part?: string): void {
   const doc = docs[name];

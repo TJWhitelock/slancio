@@ -5,27 +5,31 @@
 import { clone, earlier, today } from '../../../shared/model/dates.ts';
 import { cleanSetup } from '../../../shared/model/validate.ts';
 import { ledgerJudge } from '../dated.ts';
-import { allDays, cfg, onPlanMerged, putDay, putPlan, readDay } from '../docs.ts';
-import { compactHistory, type Judge, overBudget, withHistory } from '../history.ts';
+import { allDays, cfg, onCompact, putDay, putPlan, readDay } from '../docs.ts';
+import { compactHistory, type Judge, MAX_HISTORY_BYTES, overBudget, withHistory } from '../history.ts';
 import { exerciseJudge } from '../../../shared/model/exerciseplan.ts';
 import { longestFor } from '../exercise.ts';
 import { applyPatch, type Done, type Patch, patchDays, stateKey } from '../planchange.ts';
 
+/** The history's budget when a plan is too large to save (sync.ts): a third of the usual, tried once. */
+const TIGHT_BYTES = Math.round(MAX_HISTORY_BYTES / 3);
 /** Before a plan change: when the history is past its budget, its oldest changes are compacted (and saved) first, with
  *  every past day's and week's results frozen as they are judged now, so nothing anyone sees changes. It must come
  *  before the change, never after: an Undo checks the history. Only the history changes, and the plan stays the same
- *  object, so a change that took the plan before this still edits the plan that is saved (review, 28 Dec). */
-export function compactIfDue(t = today()): void {
+ *  object, so a change that took the plan before this still edits the plan that is saved (review, 28 Dec). `tight`:
+ *  down to a third of the budget, for a plan too large to save. */
+export function compactIfDue(t = today(), tight = false): void {
   const c = cfg();
-  if (!overBudget(c)) return;
+  if (!overBudget(c, tight ? TIGHT_BYTES : undefined)) return;
   const first = allDays()[0] ?? '',
     start = c.settings.start || '',
     from = first && start ? earlier(first, start) : first || start || t,
-    next = compactHistory(c, judgeFor(t), { from, today: t });
+    next = compactHistory(c, judgeFor(t), { from, today: t, ...(tight ? { target: TIGHT_BYTES * 0.6 } : {}) });
   if (next !== c) putPlan(Object.assign(c, { history: (next as { history?: unknown }).history }));
 }
-// A plan combined with another device's carries that device's history and today's change: compacted then too.
-onPlanMerged(() => compactIfDue());
+// A plan combined with another device's carries that device's history and today's change: compacted then too, and
+// harder once before a plan too large to save is given up.
+onCompact((tight) => compactIfDue(today(), tight));
 /** How compaction judges past days: the app's date-aware readers, and what each day read from the exercise plan
  *  (Phase L4, r1 #4), so freezing never rewrites past cardio sessions, easier weeks or the split. */
 export function judgeFor(t: string): Judge {

@@ -333,7 +333,7 @@ describe('a clash combined field by field (the probe, through the real sync)', (
     expect(docs.cfg().settings.kcal).not.toBe(2500);
     expect(ui.toastMsg).toMatch(/replaced the other one/);
   });
-  it('a combined plan past its history budget is compacted before it is sent', async () => {
+  it('a combined plan past its history budget is compacted before it is sent (and harder when too large)', async () => {
     const compacted = vi.fn();
     fakeServer([
       ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } }),
@@ -341,7 +341,7 @@ describe('a clash combined field by field (the probe, through the real sync)', (
       ok({ ok: true, t: 901 }),
     ]);
     const { sync, docs } = await load();
-    docs.onPlanMerged(compacted);
+    docs.onCompact(compacted);
     await sync.pull();
     docs.cfg().settings.goal = 'Run a 10k';
     docs.save('cfg');
@@ -350,17 +350,107 @@ describe('a clash combined field by field (the probe, through the real sync)', (
     // changes/dated.ts registers the compaction itself.
     vi.resetModules();
     const d = await import('../../src/app/lib/docs.ts');
-    const seen: number[] = [];
+    const seen: (number | undefined)[] = [];
     vi.doMock('../../src/app/lib/history.ts', async (orig) => ({
       ...(await orig<object>()),
-      overBudget: () => {
-        seen.push(1);
+      overBudget: (_c: unknown, budget?: number) => {
+        seen.push(budget);
         return false;
       },
     }));
     await import('../../src/app/lib/changes/dated.ts');
-    d.planMerged();
-    expect(seen).toHaveLength(1);
+    d.compactPlan();
+    // Too large to save: a third of the history's budget.
+    d.compactPlan(true);
+    expect(seen).toEqual([undefined, 50_000]);
     vi.doUnmock('../../src/app/lib/history.ts');
+  });
+});
+
+describe('another device that keeps saving first, and a plan too large to save', () => {
+  const clash = (t: number) => ok({ error: 'changed elsewhere', doc: { t, data: plan(`there ${t}`) } }, 409);
+  it('from the third clash in a row, the next try waits 5 seconds, then 10, up to 5 minutes; a save starts afresh', async () => {
+    const calls = fakeServer([
+      ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } }),
+      clash(901),
+      clash(902),
+      clash(903),
+      clash(904),
+      ok({ ok: true, t: 905 }),
+    ]);
+    const { sync, docs } = await load();
+    await sync.pull();
+    const puts = () => calls.filter((c) => c.method === 'PUT').length;
+    docs.cfg().settings.kcal = 1800; // kept from this phone each time, so there is always something to send
+    docs.save('cfg');
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(puts()).toBe(1);
+    await vi.advanceTimersByTimeAsync(800);
+    expect(puts()).toBe(2);
+    await vi.advanceTimersByTimeAsync(800);
+    expect(puts()).toBe(3);
+    // Third in a row: 5 seconds.
+    await vi.advanceTimersByTimeAsync(4900);
+    expect(puts()).toBe(3);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(puts()).toBe(4);
+    // Fourth: 10 seconds.
+    await vi.advanceTimersByTimeAsync(9900);
+    expect(puts()).toBe(4);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(puts()).toBe(5);
+    expect(sync.sync).toBe('ok');
+  });
+  it('a plan too large to save is compacted harder once, and sent when that is enough', async () => {
+    const calls = fakeServer([ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } }), ok({ ok: true, t: 101 })]);
+    const { sync, docs, ui } = await load();
+    const tight: boolean[] = [];
+    docs.onCompact((t) => {
+      tight.push(t);
+      docs.cfg().settings.goal = 'small';
+      docs.save('cfg');
+    });
+    await sync.pull();
+    docs.cfg().settings.goal = 'x'.repeat(300_000);
+    docs.save('cfg');
+    await sync.pushAll();
+    expect(tight).toEqual([true]);
+    expect((calls[1]?.body as { data: Cfg } | undefined)?.data.settings.goal).toBe('small');
+    expect(ui.toastMsg).not.toMatch(/too large/);
+  });
+  it('the account refusing it as too large: compacted once and tried again, then given up, saying so', async () => {
+    const calls = fakeServer([
+      ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } }),
+      ok({ error: 'too large' }, 413),
+      ok({ error: 'too large' }, 413),
+    ]);
+    const { sync, docs, journal, ui } = await load();
+    let n = 0;
+    docs.onCompact(() => {
+      n++;
+      docs.cfg().settings.goal = `smaller ${n}`;
+      docs.save('cfg');
+    });
+    await sync.pull();
+    docs.cfg().settings.goal = 'big';
+    docs.save('cfg');
+    await sync.pushAll();
+    expect(n).toBe(1);
+    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(2);
+    expect(journal.isPending('cfg')).toBe(false);
+    expect(ui.toastMsg).toBe('That change was too large to save to your account');
+  });
+  it('nothing to compact: given up at once', async () => {
+    const calls = fakeServer([
+      ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } }),
+      ok({ error: 'too large' }, 413),
+    ]);
+    const { sync, docs, ui } = await load();
+    await sync.pull();
+    docs.cfg().settings.goal = 'big';
+    docs.save('cfg');
+    await sync.pushAll();
+    expect(calls.filter((c) => c.method === 'PUT')).toHaveLength(1);
+    expect(ui.toastMsg).toBe('That change was too large to save to your account');
   });
 });

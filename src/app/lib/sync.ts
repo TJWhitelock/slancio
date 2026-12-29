@@ -20,7 +20,7 @@ import { today } from '../../shared/model/dates.ts';
 import type { Cfg } from '../../shared/model/types.ts';
 import { cleanDoc, cleanDocs } from '../../shared/model/validate.ts';
 import { baseAt, keepBase, keepBaseJson } from './base.ts';
-import { docNames, dropDoc, ensure, getDoc, loadLocal, planMerged, putDoc, settlePlan, wipeLocal } from './docs.ts';
+import { compactPlan, docNames, dropDoc, ensure, getDoc, loadLocal, putDoc, settlePlan, wipeLocal } from './docs.ts';
 import { emit } from './events.ts';
 import {
   changeCount,
@@ -65,6 +65,8 @@ export function _setConfirmedForTest(v: boolean): void {
 let pushT: ReturnType<typeof setTimeout> | undefined,
   pushing = false,
   backoff = 0,
+  /** Saves refused in a row because another device saved first (409): from the third, the next try waits longer. */
+  conflicts = 0,
   /** A save was refused because another device saved first (409), and was combined here, still to send. */
   clashed = false;
 /** The save under way (while `pushing`), so a change to the whole account can wait for it to land. */
@@ -188,7 +190,7 @@ function mergeIn(n: DocName, theirs: { t: number; data: unknown }): MergedIn {
   // What is combined from here on is based on the other device's plan, as the account has it.
   keepBase(theirs.t, other);
   // Past its budget, the history is compacted now (changes/dated.ts), not refused by the account as too large.
-  planMerged();
+  compactPlan();
   // The other device's plan taken (here or on a 409 while sending): set-up's study placed once, as on arrival.
   settlePlan();
   // Combined into exactly the other device's plan: there is nothing to send.
@@ -377,47 +379,55 @@ async function sendAll(keepalive: boolean): Promise<void> {
   clearTimeout(pushT);
   try {
     for (const n of pendingNames()) {
-      const doc = getDoc(n);
-      if (!doc) {
-        clearPending(n);
-        continue;
-      }
-      const sentAt = changeCount(n),
-        sent = JSON.stringify(doc.data);
-      // "base" is the server version this change was made on top of; the server refuses it if that has moved on.
-      const payload = `{"data":${sent},"base":${serverVersion(n) ?? 0}}`;
-      if (payloadTooLarge(payload)) {
-        clearPending(n);
-        toast('That change was too large to save to your account');
-        continue;
-      }
-      const r = await api('PUT', `/api/docs/${n}`, payload, keepalive);
-      if (r.status === 200) {
-        const t = (r.json as { t?: unknown } | null)?.t;
-        if (typeof t === 'number') {
-          setServerVersion(n, t);
-          // The plan as sent is now the account's: what any later change here is combined against.
-          if (n === 'cfg') keepBaseJson(t, sent);
+      // A plan too large to save is compacted harder and tried once more before it is given up (review item 29).
+      for (let tries = n === 'cfg' ? 2 : 1; tries > 0; tries--) {
+        const doc = getDoc(n);
+        if (!doc) {
+          clearPending(n);
+          break;
         }
-        markSaved(n, sentAt); // finished only if nothing else changed here while it was being sent
-      } else if (r.status === 409) {
-        const theirs = (r.json as { doc?: { t?: unknown; data?: unknown } | null } | null)?.doc;
-        if (theirs && typeof theirs.t === 'number') {
-          const r = mergeIn(n, { t: theirs.t, data: theirs.data });
-          clashed = true;
-          ensure();
-          emit();
-          toast(r.how === 'days' ? (r.words ?? mergeWords([])) : keptMine(n));
-          // Still pending (unless it came out as the other device's copy): the combined copy is sent on the next pass.
-        } else clearPending(n);
-      } else if (r.status === 413 || r.status === 507) {
-        clearPending(n);
-        toast(
-          r.status === 413
-            ? 'That change was too large to save to your account'
-            : "Your account is full, so this change wasn't saved.",
-        );
-      } else throw new Error(`save refused (status ${r.status})`);
+        const sentAt = changeCount(n),
+          sent = JSON.stringify(doc.data);
+        // "base" is the server version this change was made on top of; the server refuses it if that has moved on.
+        const payload = `{"data":${sent},"base":${serverVersion(n) ?? 0}}`;
+        // Too large for the server (counted in bytes, as it counts): as its own refusal would be, without sending it.
+        const r = payloadTooLarge(payload)
+          ? { status: 413, json: null }
+          : await api('PUT', `/api/docs/${n}`, payload, keepalive);
+        if (r.status === 413 && tries > 1) {
+          compactPlan(true);
+          if (changeCount(n) !== sentAt) continue;
+        }
+        if (r.status === 200) {
+          conflicts = 0;
+          const t = (r.json as { t?: unknown } | null)?.t;
+          if (typeof t === 'number') {
+            setServerVersion(n, t);
+            // The plan as sent is now the account's: what any later change here is combined against.
+            if (n === 'cfg') keepBaseJson(t, sent);
+          }
+          markSaved(n, sentAt); // finished only if nothing else changed here while it was being sent
+        } else if (r.status === 409) {
+          conflicts++;
+          const theirs = (r.json as { doc?: { t?: unknown; data?: unknown } | null } | null)?.doc;
+          if (theirs && typeof theirs.t === 'number') {
+            const m = mergeIn(n, { t: theirs.t, data: theirs.data });
+            clashed = true;
+            ensure();
+            emit();
+            toast(m.how === 'days' ? (m.words ?? mergeWords([])) : keptMine(n));
+            // Still pending (unless it came out as the other device's copy): the combined copy is sent on the next pass.
+          } else clearPending(n);
+        } else if (r.status === 413 || r.status === 507) {
+          clearPending(n);
+          toast(
+            r.status === 413
+              ? 'That change was too large to save to your account'
+              : "Your account is full, so this change wasn't saved.",
+          );
+        } else throw new Error(`save refused (status ${r.status})`);
+        break;
+      }
     }
     backoff = 0;
     sync = 'ok';
@@ -438,7 +448,9 @@ async function sendAll(keepalive: boolean): Promise<void> {
   }
   pushing = false;
   emit();
-  if (pendingCount() && sync === 'ok') schedulePush(800);
+  // Another device keeps saving first: from the third clash in a row, wait 5 seconds, doubling up to 5 minutes.
+  if (pendingCount() && sync === 'ok')
+    schedulePush(conflicts >= 3 ? Math.min(5000 * 2 ** (conflicts - 3), 300000) : 800);
 }
 function schedulePush(ms: number): void {
   clearTimeout(pushT);

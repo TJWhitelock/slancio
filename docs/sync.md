@@ -73,6 +73,8 @@ the app says it can't reach the account yet.
 | Server answers with a problem | "Not saving" | The error is logged on the phone; same retries |
 | Sign-in expired | A sign-in banner | Nothing is sent until they sign in again |
 | Save is for a different account | Nothing | The phone checks who is signed in, and drops the old copy if it changed |
+| Another device keeps saving first | A toast each time it is combined | From the third clash in a row, the next try waits 5 seconds, doubling up to 5 minutes |
+| A plan too large to save | "That change was too large to save to your account" | Its history is compacted harder (to a third of its budget) and it is tried once more before it is given up |
 | No server confirmation for 14 days | "Can't reach your account yet" until the server answers | The phone's copy is removed, unless it holds unsaved changes |
 
 ## Deleting
