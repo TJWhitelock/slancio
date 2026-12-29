@@ -224,7 +224,9 @@ describe('review fixes (batch 1)', () => {
       { id: 'c2', mins: 50 },
     ]);
   });
-  it('build steps: none for an activity with no log of its own, small sessions not by 20%, once a block', () => {
+  // A small session steps up 5 minutes, as the agreed rule allows (running.md row 6; L1 review S2): no longer held at
+  // its length because 10% of it rounds to nothing.
+  it('build steps: none for an activity with no log of its own, 5 minutes always allowed, once a block', () => {
     const p = own([
       S({ id: 'c1', act: 'swim', day: 1, km: 1.5 }),
       S({ id: 'c2', act: 'cycle', day: 2, mins: 25 }),
@@ -232,9 +234,15 @@ describe('review fixes (batch 1)', () => {
     ]);
     const longest = { by: { cycle: { mins: 90 } } },
       steps = buildSteps(p, BLOCK2, longest);
-    expect(steps).toEqual([{ id: 'c3', mins: 65 }]);
+    expect(steps).toEqual([
+      { id: 'c2', mins: 30 },
+      { id: 'c3', mins: 65 },
+    ]);
     expect(buildSteps({ ...p, grown: BLOCK2 }, BLOCK2, longest)).toEqual([]);
-    expect(buildSteps({ ...p, grown: MON }, BLOCK2, longest)).toEqual([{ id: 'c3', mins: 65 }]);
+    expect(buildSteps({ ...p, grown: MON }, BLOCK2, longest)).toEqual(steps);
+    // A run by distance: 10% or 0.5 km more, whichever is larger, within the cap.
+    const r = own([S({ id: 'r1', act: 'run', day: 3, km: 3 })]);
+    expect(buildSteps(r, BLOCK2, { by: { run: { km: 4 } } })).toEqual([{ id: 'r1', km: 3.5 }]);
   });
   it('to a suggested week: set-day sessions stay as fixed ones, any-day ones go, keep goes', () => {
     const q = toSuggested(tom());

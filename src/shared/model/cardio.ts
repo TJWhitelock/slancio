@@ -979,12 +979,16 @@ export function buildSteps(
     if (!mine?.km && !mine?.mins) continue;
     const cap = capFor(longest, s.act);
     if (s.km) {
-      const want = Math.min(Math.floor(s.km * 11) / 10, cap.km);
+      // A run: 10% or 0.5 km more, whichever is larger (running.md row 6); others 10%. Never past the cap.
+      const step = Math.floor(s.km * 11) / 10,
+        want = Math.min(s.act === 'run' ? Math.max(step, s.km + 0.5) : step, cap.km);
       if (want > s.km) out.push({ id: s.id, km: Math.floor(want * 10) / 10 });
     } else if (s.mins) {
-      // To the nearest 5 minutes (45 becomes 50) when that's within 15%; else down to the 5 below. Never past the cap.
+      // To the nearest 5 minutes (45 becomes 50) when that's within 15%; else down to the 5 below; 5 minutes more is
+      // always allowed (running.md row 6, as goal plans step; L1 review S2). Never past the cap.
       const near = Math.round((s.mins * 1.1) / 5) * 5,
-        want = Math.min(near - s.mins <= s.mins * 0.15 ? near : round5(s.mins * 1.1), capMins(cap.mins));
+        tenth = near - s.mins <= s.mins * 0.15 ? near : round5(s.mins * 1.1),
+        want = Math.min(Math.max(tenth, s.mins + 5), capMins(cap.mins));
       if (want > s.mins) out.push({ id: s.id, mins: want });
     }
   }
@@ -1553,10 +1557,14 @@ export function longStep(
   const cap = capOf(longest),
     out: { longMins?: number; longKm?: number } = {};
   if (plan.longKm != null && longest.km) {
-    const want = Math.min(Math.floor(plan.longKm * 11) / 10, cap.km, ceiling?.km ?? Number.POSITIVE_INFINITY);
+    // 10% or 0.5 km more, whichever is larger (running.md row 6; L1 review S2), within the cap and any ceiling.
+    const step = Math.max(Math.floor(plan.longKm * 11) / 10, plan.longKm + 0.5),
+      want = Math.min(step, cap.km, ceiling?.km ?? Number.POSITIVE_INFINITY);
     if (want > plan.longKm) out.longKm = Math.floor(want * 10) / 10;
   } else if (plan.longKm == null && longest.mins) {
-    const want = Math.min(round5(plan.longMins * 1.1), round5(cap.mins), ceiling?.mins ?? Number.POSITIVE_INFINITY);
+    // 10% (down to the 5) or 5 minutes more, whichever is larger, within the cap and any ceiling.
+    const step = Math.max(round5(plan.longMins * 1.1), plan.longMins + 5),
+      want = Math.min(step, round5(cap.mins), ceiling?.mins ?? Number.POSITIVE_INFINITY);
     if (want > plan.longMins) out.longMins = want;
   }
   return Object.keys(out).length ? out : null;

@@ -268,6 +268,13 @@ describe('never longer than 1.1 × the longest session in the last 30 days, or 5
     expect(longStep(p, addD(MON, 28), { mins: 90 }, { mins: 50 })).toBeNull();
     expect(longStep(plan({ longKm: 8 }), addD(MON, 28), { km: 9 })).toEqual({ longKm: 8.8 });
   });
+  it('a long session under 50 minutes (or 5 km) still steps up: 5 minutes or 0.5 km always allowed (L1 review S2)', () => {
+    expect(longStep(plan({ longMins: 40 }), addD(MON, 28), { mins: 45 })).toEqual({ longMins: 45 });
+    expect(longStep(plan({ longMins: 30 }), addD(MON, 28), { mins: 30 })).toEqual({ longMins: 35 });
+    expect(longStep(plan({ longKm: 3 }), addD(MON, 28), { km: 3.5 })).toEqual({ longKm: 3.5 });
+    // The cap still holds: a longest of 30 minutes caps a 40-minute plan at 35, under what it has.
+    expect(longStep(plan({ longMins: 40 }), addD(MON, 28), { mins: 30 })).toBeNull();
+  });
 });
 
 describe('fixed sessions and logs', () => {
