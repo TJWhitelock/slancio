@@ -17,8 +17,8 @@ const week = (wake: string | null, bed: string | null, more?: (c: Cfg) => void) 
   useDocs({}, (c) => {
     for (const d of [0, 1, 2, 3, 4, 5, 6])
       c.schedule[d] = [
-        ...(wake ? [{ id: `a${d}`, s: wake, e: '', label: 'Wake up', kind: 'routine' as const }] : []),
-        ...(bed ? [{ id: `b${d}`, s: bed, e: '', label: 'Go to bed', kind: 'routine' as const }] : []),
+        ...(wake ? [{ id: `a${d}`, s: wake, e: '', label: 'Wake up', kind: 'note' as const }] : []),
+        ...(bed ? [{ id: `b${d}`, s: bed, e: '', label: 'Go to bed', kind: 'note' as const }] : []),
       ];
     c.settings.work = fromBlocks({});
     more?.(c);
@@ -47,7 +47,14 @@ describe('“Your day”', () => {
   });
   it('the time most days have, when they differ', () => {
     week('07:00', '22:30', (c) => {
-      for (const d of [0, 6]) c.schedule[d] = [{ id: `a${d}`, s: '09:00', e: '', label: 'Wake up', kind: 'routine' }];
+      for (const d of [0, 6]) c.schedule[d] = [{ id: `a${d}`, s: '09:00', e: '', label: 'Wake up', kind: 'note' }];
+    });
+    expect(dayValue()).toBe('Up 07:00 · bed 22:30');
+  });
+  it('only the wake and bed markers count (review of batch D): "Read in bed" at 21:00 isn’t a bedtime', () => {
+    week('07:00', '22:30', (c) => {
+      for (const d of [0, 1, 2, 3, 4, 5, 6])
+        c.schedule[d]?.unshift({ id: `r${d}`, s: '21:00', e: '', label: 'Read in bed', kind: 'routine' });
     });
     expect(dayValue()).toBe('Up 07:00 · bed 22:30');
   });

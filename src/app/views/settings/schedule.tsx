@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { addD, DN, dayFull, hm, mins, today, wkStart } from '../../../shared/model/dates.ts';
 import { gymOverlaps } from '../../../shared/model/gymdays.ts';
 import { workNow } from '../../lib/workplan.ts';
+import { wakeBed } from '../../lib/setup.ts';
 import { KINDS } from '../../../shared/model/defaults.ts';
 import { cfg } from '../../lib/docs.ts';
 import { classesNoun, classNoun, timeOf } from '../../lib/plan.ts';
@@ -44,12 +45,10 @@ function daysText(ds: readonly number[]): string {
  */
 export function dayValue(): string {
   const c = cfg(),
-    marks = (re: RegExp): string[] =>
-      MON_FIRST.flatMap((d) =>
-        (c.schedule[d] ?? []).filter((b) => !b.e && re.test(b.label.trim()) && /^\d\d:\d\d$/.test(b.s)).map((b) => b.s),
-      ),
-    wake = mostOften(marks(/^wake/i)),
-    bed = mostOften(marks(/bed/i)),
+    // The planner's own wake and bed markers (setup.ts wakeBed), never a block that only mentions bed.
+    marks = MON_FIRST.map((d) => wakeBed(c.schedule[d] ?? [])),
+    wake = mostOften(marks.flatMap((x) => (x.wake ? [x.wake] : []))),
+    bed = mostOften(marks.flatMap((x) => (x.bed ? [x.bed] : []))),
     w = workNow(c),
     days = w.week.flatMap((x, d) => (x ? [d] : [])),
     work =
