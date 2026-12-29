@@ -59,6 +59,7 @@ import * as meals from './changes/meals.ts';
 import type { Outcome } from './changes/outcome.ts';
 import * as plan from './changes/plan.ts';
 import * as px from './changes/physio.ts';
+import { physioOf } from '../../shared/model/physio.ts';
 import * as goalsCh from './changes/goals.ts';
 import type { TaperOffer } from './taperoffer.ts';
 import { INBED_KEY, inBedSig, type Night } from './inbed.ts';
@@ -530,8 +531,17 @@ export function pauseHabit(k: string): void {
 }
 /* ----- "My physio's exercises" (owner, 21 Dec) ----- */
 /** Adds an entry (null) or saves changes to one, from the entry sheet. */
-export const savePhysio = (id: string | null, f: px.PxForm): boolean =>
-  finish(px.saveEntry(id, f), id ? 'Saved' : 'Added');
+export function savePhysio(id: string | null, f: px.PxForm): boolean {
+  const had = new Set(physioOf(cfg()).map((x) => x.id)),
+    ok = finish(px.saveEntry(id, f), id ? 'Saved' : 'Added');
+  if (!ok) return false;
+  // Agreed Q2 (batch G): a library lift with gym sessions counts towards its muscles; what the app took off its own
+  // sets is said, with Undo (the entry stays as given).
+  const nid = id ?? physioOf(cfg()).find((x) => !had.has(x.id))?.id,
+    t = nid ? px.trimAfter(nid) : null;
+  if (t) toast(t.note, guarded(t.undo, ['cfg']));
+  return true;
+}
 /** Takes an entry off the list, with Undo. Days already ticked keep their ticks. */
 export function removePhysio(id: string): void {
   const back = px.removeEntry(id);

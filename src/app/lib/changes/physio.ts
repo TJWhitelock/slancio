@@ -1,7 +1,10 @@
 // "My physio's exercises" (owner, 21 Dec): adding, changing and removing an entry, and ticking each go off. The list is
 // held exactly as given: these are the only changes to it, and each is the person's tap. Not dated (shared/model/
 // physio.ts): nothing that judges a day reads it. A go is ticked on the day given (the actions always pass today).
-import { uid } from '../../../shared/model/dates.ts';
+import { ageFrom, today, uid } from '../../../shared/model/dates.ts';
+import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
+import { counts, trimForPhysio, trimNote } from '../../../shared/model/physiosets.ts';
+import { liftLevel, SET_BANDS } from '../../../shared/model/splits.ts';
 import {
   cleanItem,
   goesOf,
@@ -72,6 +75,44 @@ export function saveEntry(id: string | null, f: PxForm): Outcome {
   c.physio = { ...store(c), items: id ? list.map((x) => (x.id === id ? it : x)) : [...list, it] };
   save('cfg');
   return done;
+}
+/**
+ * Agreed Q2 (batch G): after an entry is added or changed, a library lift done with gym sessions counts as sets for its
+ * muscles. Where that takes a muscle past the weekly limit for the level, the app's own accessory sets come off (a
+ * ready-made split only: your own split is yours). Returns the note saying what counts and what was taken off, and
+ * what puts the workouts back (Undo); null when nothing was taken off. The entry itself is never changed.
+ */
+export function trimAfter(id: string): { note: string; undo: () => void } | null {
+  const c = cfg(),
+    it = physioOf(c).find((x) => x.id === id),
+    split = exerciseOf(c).plan?.split;
+  if (!it || !counts(it) || !split || split.id === 'own') return null;
+  const age = c.settings.born ? ageFrom(c.settings.born, today()) : null,
+    cap = SET_BANDS[liftLevel(split.level, age)].cap,
+    t = trimForPhysio(c.workouts, c.order, c.settings.lifts, physioOf(c), cap),
+    note = trimNote(it, t);
+  if (!note) return null;
+  const before = structuredClone(c.workouts),
+    retired = structuredClone(c.retired);
+  // A lift that comes out keeps its name, so its history still reads (as a programme change does).
+  for (const x of t.taken)
+    if (x.gone && !Object.values(t.workouts).some((w) => w.items.some((e) => e.id === x.id))) {
+      const e = Object.values(before)
+        .flatMap((w) => w.items)
+        .find((y) => y.id === x.id);
+      if (e) c.retired[e.id] = e.u === 'sec' ? { n: e.n, u: 'sec' } : { n: e.n };
+    }
+  c.workouts = t.workouts;
+  save('cfg');
+  return {
+    note,
+    undo: () => {
+      const now = cfg();
+      now.workouts = before;
+      now.retired = retired;
+      save('cfg');
+    },
+  };
 }
 /** The list as kept, with its removals. */
 const store = (c: { physio?: PhysioStore }): PhysioStore =>

@@ -41,7 +41,7 @@ import { WorkoutRows, workoutDays } from './History.tsx';
 import { LiftsSection } from '../Progress.tsx';
 import { CoachCards, FinishCard } from '../../components/Coach.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
-import { physioOf } from '../../../shared/model/physio.ts';
+import { physioOf, withGym } from '../../../shared/model/physio.ts';
 import { PhysioList } from './Physio.tsx';
 
 /** The effort line for the person's level on a day (AR "Effort"): 3 or more reps left in an easier or lighter week. */
@@ -113,6 +113,8 @@ function NextCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
     n ? `${n} ${n === 1 ? 'exercise' : 'exercises'}` : '',
     // "About 60 min", as the design writes it, with no full stop: the line is a list, not a sentence (L1 r1a #15).
     mn ? `About ${mn} min` : '',
+    // Batch G (Tom's review item 20): the physio entries done with gym sessions, after the workout's own.
+    n && physioOf(cfg()).some(withGym) ? `+ ${physioOf(cfg()).filter(withGym).length} from your physio` : '',
     // Phase L4: the split's easier week (dated: as that week's Monday planned it).
     easierWeekOn(d) ? 'Easier week: fewer sets, same weights' : '',
     ph.light ? `${ph.name}: one fewer set of everything this week` : tipShown ? '' : ph.name,

@@ -1713,6 +1713,8 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .peract .stepbtns output{min-width:1.6em;font-size:var(--t-title2);color:var(--ink)}
 .pertot{display:flex;justify-content:space-between;gap:var(--s3);margin:var(--s2) var(--s1) 0}
 .pertot small{color:var(--ink2);font-size:var(--t-sub)}
+/* "+ 2 from your physio" on a workout's row (batch G). */
+.pxplus{display:inline-block;margin-top:var(--s1);padding:2px 8px;border-radius:var(--r-full);background:var(--good-soft);color:var(--good);font-size:var(--t-cap);font-weight:600}
 /* "Your workouts"' others (batch G): each split a row that picks it, with its workouts opened in place under it. */
 .spothers{display:flex;flex-direction:column}
 .spitem{position:relative;display:flex;flex-direction:column}

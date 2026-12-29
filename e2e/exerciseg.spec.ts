@@ -4,7 +4,9 @@
 // Each changed screen at 390 px in dark (screenshots to EG_SHOTS), with no sideways scroll, no button under 44 px and
 // no word split. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { who } from './fixture.ts';
+import { iso } from '../src/shared/model/dates.ts';
+import { chooseSplit } from '../src/shared/model/exerciseplan.ts';
+import { fixturePlan, seed, who } from './fixture.ts';
 import { aboutYou, DEFAULTS, setupFlow, toPage, toTab } from './shell.ts';
 
 const SHOTS = process.env.EG_SHOTS ?? 'test-results/exerciseg';
@@ -35,7 +37,9 @@ async function problems(page: Page): Promise<string[]> {
       if (!r.width || getComputedStyle(e).visibility === 'hidden') continue;
       const name = (e.textContent ?? '').trim().slice(0, 40);
       if (r.left < -0.5 || r.right > w + 0.5) out.push(`${name}: off the screen`);
-      if (e.tagName === 'BUTTON' && (r.height < 43.5 || r.width < 43.5)) out.push(`${name}: under 44px`);
+      // A segmented control's hit area reaches past its drawn box, as everywhere in the app (physio.spec's big()).
+      if (e.tagName === 'BUTTON' && !e.closest('.seg') && (r.height < 43.5 || r.width < 43.5))
+        out.push(`${name}: under 44px`);
       const cs = getComputedStyle(e),
         line = e.clientWidth - Number.parseFloat(cs.paddingLeft) - Number.parseFloat(cs.paddingRight),
         walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
@@ -184,4 +188,63 @@ test('Cardio with Cycle, Swim and Row: a count for each with its usual length, t
   await expect(page.locator('#app .cwk .what').filter({ hasText: /swim/i })).toHaveCount(2);
   await expect(page.locator('#app .cwk .what').filter({ hasText: /ride/i })).toHaveCount(1);
   await page.context().close();
+});
+
+test('Physio from the library counts towards weekly sets: the app takes its own calf sets off, says which, with Undo', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    colorScheme: 'dark',
+    reducedMotion: 'reduce',
+  });
+  await ctx.addCookies([{ name: 'testuser', value: who('egphysio@example.com'), url: baseURL }]);
+  const page = await ctx.newPage();
+  // Upper/lower over four days, new to lifting (10 sets a muscle at most): a standing calf raise in each lower day.
+  await seed(
+    page,
+    fixturePlan(undefined, (c) => {
+      const r = chooseSplit(c, { id: 'ul4', level: 'new' }, iso(new Date()));
+      if (!r.ok) throw new Error(r.problem);
+      Object.assign(c, r.cfg);
+    }),
+  );
+  await page.goto('/');
+  await toTab(page, 'Exercise');
+  const list = page.locator('#app section[aria-labelledby="px-h"]'),
+    sheet = page.locator('#sheet');
+  await list.getByRole('button', { name: 'Add an exercise' }).click();
+  await sheet.getByRole('button', { name: /^Exercise/ }).click();
+  await sheet.getByLabel('Search').fill('calf');
+  await sheet.getByRole('radio', { name: 'Standing calf raise' }).click();
+  await sheet.getByRole('button', { name: 'Sets 3' }).click();
+  await sheet.getByRole('radio', { name: '2', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Reps 10' }).click();
+  await sheet.getByRole('radio', { name: '15', exact: true }).click();
+  await sheet.getByRole('radio', { name: 'With gym' }).click();
+  await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+  // Said once, with Undo: what counts and what the app took off its own lifts.
+  const toast = page.locator('#toast');
+  await expect(toast).toContainText(
+    'Standing calf raise from your physio counts towards calves. Taken off: 2 sets of standing calf raise (Lower A, Lower B).',
+  );
+  await shoot(page, 'physio-note');
+  // The physio's numbers stay as given.
+  await expect(list).toContainText('2 × 15 · with gym sessions');
+  // Each workout the entry joins says so.
+  await page.getByRole('button', { name: /^Your programme/ }).click();
+  const rows = page.locator('#app section[aria-labelledby="pg-wk"] .rowb');
+  await expect(rows.locator('.pxplus')).toHaveText(Array(4).fill('+ 1 from your physio'));
+  await shoot(page, 'physio-workout-rows');
+  // Undo: the calf sets come back, and the entry stays.
+  await rows.filter({ hasText: 'Lower B' }).click();
+  const calf = page.locator('#app .row').filter({ hasText: 'Standing calf raise' }).first();
+  await expect(calf).toContainText('1 × 10–15');
+  await toast.getByRole('button', { name: 'Undo' }).click();
+  await expect(calf).toContainText('2 × 10–15');
+  await ctx.close();
 });

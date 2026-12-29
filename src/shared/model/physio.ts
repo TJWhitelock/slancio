@@ -3,7 +3,9 @@
 // each side; times a day, days a week or with gym sessions; kit; a note. Each go is ticked off on the list in Exercise.
 //
 // Held exactly as given: nothing in the app changes, progresses, swaps, trims, caps or reorders an entry, and nothing
-// that coaches or plans reads it (test/physio/physio-boundary.test.ts). It lives in its own part of the plan
+// that coaches or plans reads it (test/physio/physio-boundary.test.ts). The one exception is agreed Q2 (batch G,
+// physiosets.ts): when an entry picked from the library and done with gym sessions is added or changed, it counts
+// towards that muscle's weekly sets, and the app takes sets off its own accessory lifts, never the entry's. It lives in its own part of the plan
 // (`physio`), so a change of split or "Suggest a week" never drops it. The ticks
 // are on the day (`px`, a count of goes per entry), only ever for today, so a day gone by never changes.
 //

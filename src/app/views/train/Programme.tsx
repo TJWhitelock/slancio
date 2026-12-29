@@ -3,6 +3,7 @@
 // long it runs) and one way to change it; its workouts, each opening its editor; the easier weeks; the rules for every
 // session; and how long it runs.
 import type { ReactNode } from 'react';
+import { physioOf, withGym } from '../../../shared/model/physio.ts';
 import { CADENCES } from '../../../shared/model/cadence.ts';
 import { cfg } from '../../lib/docs.ts';
 import { EXERCISE_READ_ONLY, exercisePlan } from '../../lib/exercise.ts';
@@ -28,7 +29,9 @@ export function ProgrammePage(): ReactNode {
     s = plan?.split,
     keys = c.order.filter((k) => c.workouts[k]),
     mins = keys.map((k) => c.workouts[k]?.mins ?? 0).filter((m) => m > 0),
-    about = mins.length ? Math.round(mins.reduce((a, b) => a + b, 0) / mins.length / 5) * 5 : 0;
+    about = mins.length ? Math.round(mins.reduce((a, b) => a + b, 0) / mins.length / 5) * 5 : 0,
+    // "My physio's exercises" done with gym sessions (they come after each workout's own).
+    px = physioOf(c).filter(withGym).length;
   // How long it runs says itself further down (its own section): not repeated here (programme review M6).
   const meta = [s?.weekdays.length ? daysText(s.weekdays) : '', about ? `about ${about} min` : '']
     .filter(Boolean)
@@ -61,14 +64,26 @@ export function ProgrammePage(): ReactNode {
         <div className="list group">
           {keys.map((k) => {
             const w = c.workouts[k],
-              n = exFor(k, today()).length;
+              n = exFor(k, today()).length,
+              line = [`${n} ${n === 1 ? 'exercise' : 'exercises'}`, w?.mins ? `about ${w.mins} min` : '']
+                .filter(Boolean)
+                .join(' · ');
             return (
               <RowBtn
                 key={k}
                 title={w?.name ?? k}
-                meta={[`${n} ${n === 1 ? 'exercise' : 'exercises'}`, w?.mins ? `about ${w.mins} min` : '']
-                  .filter(Boolean)
-                  .join(' · ')}
+                meta={
+                  // Batch G (Tom's review item 20): the physio entries done with gym sessions join every workout.
+                  px ? (
+                    <>
+                      {line}
+                      <br />
+                      <span className="pxplus">{`+ ${px} from your physio`}</span>
+                    </>
+                  ) : (
+                    line
+                  )
+                }
                 chevron
                 opener={`edit-exercises-${k}`}
                 onClick={() => {
