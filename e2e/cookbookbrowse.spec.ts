@@ -225,8 +225,8 @@ async function dishStandIn(
           import_id: 'imp-made-up',
           order: 'imp-made-up 2026-12-14',
           rows: Array.from({ length: Math.max(0, Math.min(20, how.n - from)) }, (_, i) => ({
-            code: `t-${b.filters.meal}-${b.filters.family ?? 'all'}-${from + i}`,
-            name: `Made-up ${b.filters.meal} ${b.filters.family ?? 'dish'} ${from + i + 1}`,
+            code: `t-${b.filters.meal}-all-${from + i}`,
+            name: `Made-up ${b.filters.meal} dish ${from + i + 1}`,
             meal: b.filters.meal,
             diet: 'vegan',
             minutes: 10,
