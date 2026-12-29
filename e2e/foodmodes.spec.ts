@@ -194,6 +194,8 @@ test('Settings: the four choices, and the rows say how food is tracked and what 
   await expect(
     app.getByRole('button', { name: /^Nutrition, No limits · targets only · 125 g protein$/ }),
   ).toBeVisible();
+  // Once the page has finished sliding back.
+  await page.waitForTimeout(1200);
   await page.screenshot({ path: `${SHOTS}/9-settings-rows.png` });
   // Meal by meal from here: macros, meal by meal, said on the row.
   await app.getByRole('button', { name: /^What you track/ }).click();
