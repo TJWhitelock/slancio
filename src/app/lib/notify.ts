@@ -407,16 +407,29 @@ export async function saveReminders(want: Reminders): Promise<SaveResult> {
 /** A reminder already sent (the bell, phase 2): its kind ("m", "e", "w", a meal's letter), a workout's time, when, and
  *  the words its notification had ("Workout at 18:00"). */
 export type SentItem = { k: string; a: string | null; at: number; title: string };
-/** "at 17:45", "yesterday at 07:30", or "on Mon 14 Dec at 07:30", on this device's clock. */
+/** "Today 17:45", "Yesterday 07:30", or "Mon 14 Dec 07:30", on this device's clock. */
 export function sentWhen(at: number, now = new Date()): string {
   const d = new Date(at),
     hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
     day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(),
     gap = Math.round((day(now) - day(d)) / 86_400_000);
-  if (gap <= 0) return `at ${hm}`;
-  if (gap === 1) return `yesterday at ${hm}`;
-  return `on ${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} at ${hm}`;
+  if (gap <= 0) return `Today ${hm}`;
+  if (gap === 1) return `Yesterday ${hm}`;
+  return `${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} ${hm}`;
 }
+/** The tab a reminder belongs to (Tom, 28 Dec): a workout's Exercise, study's Study, a meal's Nutrition, the rest
+ *  Today. The service worker opens the same (shared/notes.ts reminderHome; a test holds them together). */
+export function sentTab(k: string): 'gym' | 'study' | 'food' | 'today' {
+  if (k === 'w') return 'gym';
+  if (k === 'y') return 'study';
+  return ['b', 'ma', 'l', 's', 'd', 'me'].includes(k) ? 'food' : 'today';
+}
+/** Whether this phone sends anything now, as it last saved (the bell's empty page offers Notification settings when
+ *  not). */
+export const onHere = (): boolean => {
+  const r = savedReminders();
+  return !r.paused && sendsAny(sentNow(r));
+};
 /** The last list read, so the bell opens with it at once (and tests can set it). */
 let sentCache: SentItem[] | null | undefined;
 export const cachedSent = (): SentItem[] | null | undefined => sentCache;

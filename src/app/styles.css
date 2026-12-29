@@ -1408,6 +1408,17 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .ntrow b{font-size:var(--t3);font-weight:700}
 .ntrow small{color:var(--ink2);font-size:var(--t-cap)}
 .ntlist .frbtns{margin-left:calc(44px + var(--s3) + var(--s1))}
+.nthead{font-size:var(--t-head);font-weight:700;margin:var(--s4) 0 0}
+.ntlists:focus{outline:none}
+.ntfaces{flex:none;display:flex}
+.ntfaces .av + .av{margin-left:-22px;box-shadow:0 0 0 2px var(--bg)}
+.ntsent{margin-top:var(--s4);border-radius:var(--r-card);background:var(--card)}
+.ntsent > .ntrow{width:100%;align-items:center;padding:var(--s3)}
+.ntsent > .ntrow .lbl{flex:1}
+.ntfold svg{flex:none;transition:transform var(--d2) var(--ease-out)}
+.ntfold[aria-expanded="true"] svg{transform:rotate(180deg)}
+.ntsent .ntlist{margin:0;padding:0 var(--s2) var(--s2)}
+.ntempty{display:flex;flex-direction:column;align-items:center;gap:var(--s3);text-align:center}
 /* A request's two buttons go under the name when the row is too narrow for both and the name (320px). */
 .frwrap{flex-wrap:wrap}
 .frwrap .lbl{flex:1 1 5em;min-width:5em}

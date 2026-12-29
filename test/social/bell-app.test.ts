@@ -1,5 +1,5 @@
 // Stage 4 in the app: the bell's words, how long ago, its button, and the Friends switches as sent. Made-up people.
-import { _setSentForTest, sentWhen } from '../../src/app/lib/notify.ts';
+import { _setSentForTest, sentTab, sentWhen } from '../../src/app/lib/notify.ts';
 import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -10,13 +10,13 @@ import { _setSocialForTest, type BellItem, type SocialState } from '../../src/ap
 let Bell: FunctionComponent;
 let NotificationsPage: FunctionComponent;
 let ago: (at: number, now?: number) => string;
-let bellWords: (x: BellItem) => { what: string; sub: string };
+let kudosWords: (who: { name: string }[]) => string;
 let TopBar: FunctionComponent;
 beforeAll(async () => {
   const m = (await import(
     /* @vite-ignore */ fileURLToPath(new URL('../../src/app/components/Bell.tsx', import.meta.url))
-  )) as { Bell: FunctionComponent; ago: typeof ago; bellWords: typeof bellWords };
-  ({ Bell, ago, bellWords } = m);
+  )) as { Bell: FunctionComponent; ago: typeof ago; kudosWords: typeof kudosWords };
+  ({ Bell, ago, kudosWords } = m);
   NotificationsPage = (
     (await import(/* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/Friends.tsx', import.meta.url)))) as {
       NotificationsPage: FunctionComponent;
@@ -59,26 +59,11 @@ const ITEMS: BellItem[] = [
 ];
 
 describe('the bell', () => {
-  it('says what each is, in the app’s words: a title and a line, as Strava does (the owner, 13 Dec)', () => {
-    expect(bellWords({ kind: 'r', handle: 'jo_b', name: 'Jo', at: 0 })).toEqual({
-      what: 'Jo wants to follow you',
-      sub: '@jo_b',
-    });
-    expect(bellWords({ kind: 'k', handle: 'sam_p', name: 'Sam', pid: 'a'.repeat(16), post: POST, at: 0 })).toEqual({
-      what: 'New kudos',
-      sub: 'Sam gave you kudos on Finished Lower A',
-    });
-    expect(
-      bellWords({
-        kind: 'c',
-        handle: 'kim_r',
-        name: 'Kim',
-        pid: 'a'.repeat(16),
-        post: POST,
-        text: 'Strong session!',
-        at: 0,
-      }),
-    ).toEqual({ what: 'New comment', sub: 'Kim on Finished Lower A: “Strong session!”' });
+  // People first (Tom, 28 Dec): a post's kudos grouped, first names.
+  it('says who gave kudos in one line, grouped: "Sam and 2 others gave you kudos"', () => {
+    expect(kudosWords([{ name: 'Sam Kerr' }])).toBe('Sam gave you kudos');
+    expect(kudosWords([{ name: 'Sam Kerr' }, { name: 'Jo' }])).toBe('Sam and Jo gave you kudos');
+    expect(kudosWords([{ name: 'Sam' }, { name: 'Jo' }, { name: 'Pat' }])).toBe('Sam and 2 others gave you kudos');
   });
   it('says how long ago in words', () => {
     const now = Date.parse('2026-12-14T12:00:00Z');
@@ -129,25 +114,42 @@ describe('the Notifications page', () => {
     expect(hashOf({ tab: 'feed', settings: true, morePage: 'notifications' })).toBe('#friends/notifications');
     expect(hashTitle('#friends/notifications')).toBe('Notifications');
   });
-  it('lists each with a face, a bold title, its line and when; a request has Approve and Decline', () => {
-    _setSocialForTest({ ...ME, activity: { items: ITEMS, seen: 0 } });
-    const h = renderToStaticMarkup(createElement(NotificationsPage));
+  it('people first: Requests, then On your posts (kudos grouped per post), then Sent to this phone folded', () => {
+    const more: BellItem[] = [
+      ...ITEMS,
+      { kind: 'k', handle: 'pat_l', name: 'Pat Lee', pid: 'a'.repeat(16), post: POST, at: NOW - 2 * 86_400_000 },
+      { kind: 'k', handle: 'lee_m', name: 'Lee', pid: 'a'.repeat(16), post: POST, at: NOW - 2.5 * 86_400_000 },
+    ];
+    _setSocialForTest({ ...ME, activity: { items: more, seen: 0 } });
+    _setSentForTest([
+      { k: 'w', a: '18:00', at: NOW - 3_600_000, title: 'Workout at 18:00' },
+      { k: 'd', a: null, at: NOW - 7_200_000, title: 'Dinner' },
+    ]);
+    const h = renderToStaticMarkup(createElement(NotificationsPage)),
+      t = text(h);
     expect(h).toContain('<h1');
-    expect(text(h)).toContain('Notifications');
-    for (const t of [
+    expect(t.indexOf('Requests')).toBeLessThan(t.indexOf('On your posts'));
+    expect(t.indexOf('On your posts')).toBeLessThan(t.indexOf('Sent to this phone'));
+    for (const s of [
       'Jo wants to follow you',
       '@jo_b',
-      '4 hours ago',
-      'New comment',
-      'Kim on Finished Lower A: “Strong session!”',
-      '1 day ago',
-      'New kudos',
-      'Sam gave you kudos on Finished Lower A',
-      '3 days ago',
+      'Kim: “Strong session!”',
+      'Finished Lower A · 1 day ago',
+      'Pat and 2 others gave you kudos',
+      'Finished Lower A · 2 days ago',
+      '2 reminders in the last 2 days',
     ])
-      expect(text(h), t).toContain(t);
+      expect(t, s).toContain(s);
+    // One row for the post's three kudos; no "New kudos" or "New comment" titles any more.
+    expect(t.match(/gave you kudos/g)).toHaveLength(1);
+    expect(t).not.toMatch(/New kudos|New comment/);
+    // Folded: the reminders show once it is opened.
+    expect(h).toMatch(/aria-expanded="false"[^>]*aria-controls="nt-sent"/);
+    expect(t).not.toContain('Workout at 18:00');
     expect(h).toContain('aria-label="Approve Jo"');
     expect(h).toContain('aria-label="Decline Jo"');
+    // The gear opens Notification settings.
+    expect(h).toContain('aria-label="Notification settings"');
     expect(h).not.toContain('role="dialog"');
   });
   // 16 Dec: the bell is on every tab and holds reminders too, so without a handle it just shows those.
@@ -155,12 +157,17 @@ describe('the Notifications page', () => {
     _setSocialForTest({ ...ME, me: null });
     const none = text(renderToStaticMarkup(createElement(NotificationsPage)));
     expect(none).not.toContain('Choose your username');
-    expect(none).toContain('Nothing new yet.');
+    expect(none).toContain('No notifications.');
   });
   it('says when there is nothing, and while it loads', () => {
     vi.useFakeTimers({ now: new Date('2026-11-18T12:00:00Z'), toFake: ['Date'] });
     _setSocialForTest({ ...ME, activity: { items: [], seen: 0 } });
-    expect(text(renderToStaticMarkup(createElement(NotificationsPage)))).toContain('Nothing new yet.');
+    _setSentForTest([]);
+    // Honest (Tom, 28 Dec): "No notifications.", and with nothing sent on this phone, one way to Notification settings.
+    const empty = text(renderToStaticMarkup(createElement(NotificationsPage)));
+    expect(empty).toContain('No notifications.');
+    expect(empty).not.toContain('Nothing new yet');
+    expect(empty.match(/Notification settings/g)).toHaveLength(1);
     _setSocialForTest({ ...ME });
     expect(renderToStaticMarkup(createElement(NotificationsPage))).toContain('aria-busy="true"');
     // Reminders sent not read yet: still loading, never "Nothing new yet" first (review).
@@ -168,7 +175,7 @@ describe('the Notifications page', () => {
     _setSentForTest(undefined);
     const h = renderToStaticMarkup(createElement(NotificationsPage));
     expect(h).toContain('aria-busy="true"');
-    expect(h).not.toContain('Nothing new yet.');
+    expect(h).not.toContain('No notifications.');
     vi.useRealTimers();
   });
 });
@@ -184,10 +191,26 @@ describe('the Friends switches as sent', () => {
 
 describe('when a reminder was sent (the bell, phase 2)', () => {
   const now = new Date(2026, 11, 16, 9, 0);
-  it('says the time today, "yesterday", or the day before that', () => {
-    expect(sentWhen(new Date(2026, 11, 16, 7, 30).getTime(), now)).toBe('at 07:30');
-    expect(sentWhen(new Date(2026, 11, 16, 0, 0).getTime(), now)).toBe('at 00:00');
-    expect(sentWhen(new Date(2026, 11, 15, 23, 59).getTime(), now)).toBe('yesterday at 23:59');
-    expect(sentWhen(new Date(2026, 11, 14, 18, 5).getTime(), now)).toBe('on Mon 14 Dec at 18:05');
+  it('says "Today", "Yesterday", or the day before that, with the time', () => {
+    expect(sentWhen(new Date(2026, 11, 16, 7, 30).getTime(), now)).toBe('Today 07:30');
+    expect(sentWhen(new Date(2026, 11, 16, 0, 0).getTime(), now)).toBe('Today 00:00');
+    expect(sentWhen(new Date(2026, 11, 15, 23, 59).getTime(), now)).toBe('Yesterday 23:59');
+    expect(sentWhen(new Date(2026, 11, 14, 18, 5).getTime(), now)).toBe('Mon 14 Dec 18:05');
+  });
+  it('each opens where it belongs: a workout Exercise, study Study, a meal Nutrition, the rest Today', () => {
+    expect(['w', 'y', 'b', 'ma', 'l', 's', 'd', 'me', 'm', 'mg', 'e', 'h'].map(sentTab)).toEqual([
+      'gym',
+      'study',
+      'food',
+      'food',
+      'food',
+      'food',
+      'food',
+      'food',
+      'today',
+      'today',
+      'today',
+      'today',
+    ]);
   });
 });
