@@ -598,7 +598,8 @@ export function Notify(): ReactNode {
                   </div>
                 </Group>
               ) : null}
-              {byTimes ? (
+              {/* Only with Exercise on (final review N14), as Study and Habits follow their areas. */}
+              {byTimes && track.train ? (
                 <Group id="ntf-exercise" title="Exercise">
                   <Row
                     id="ntf-work"

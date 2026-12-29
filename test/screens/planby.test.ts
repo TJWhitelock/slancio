@@ -1212,6 +1212,25 @@ describe('the re-review’s missed mutations', () => {
     expect(words()).not.toContain('Before each workout');
     expect(words()).not.toContain('Each study block');
   });
+  it('Notification settings: the workout reminder only with Exercise on (final review N14)', async () => {
+    const { createElement } = await import('react'),
+      { renderToStaticMarkup } = await import('react-dom/server'),
+      { Notify } = (await import(
+        /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/settings/notify.tsx', import.meta.url))
+      )) as { Notify: FunctionComponent },
+      words = (): string => text(renderToStaticMarkup(createElement(Notify)));
+    await start('times');
+    const { REMIND } = await import('../../src/app/lib/storage.ts');
+    localStorage.setItem(
+      REMIND,
+      JSON.stringify({ account: '', endpoint: 'https://push.example/e1', morning: '07:30', paused: false }),
+    );
+    expect(words()).toContain('Before each workout');
+    const A = await import('../../src/app/lib/actions.ts');
+    A.setArea('exercise', false);
+    expect(words()).not.toContain('Before each workout');
+    expect(words()).toContain('Each study block');
+  });
 });
 
 describe('Just the days: only the end-of-day reminder (owner, 26 Dec 20:59)', () => {
