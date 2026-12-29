@@ -5,7 +5,7 @@
 // no word split. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { who } from './fixture.ts';
-import { aboutYou, DEFAULTS, toPage } from './shell.ts';
+import { aboutYou, DEFAULTS, setupFlow, toPage, toTab } from './shell.ts';
 
 const SHOTS = process.env.EG_SHOTS ?? 'test-results/exerciseg';
 async function phone(browser: Browser, baseURL: string, user: string, width = 390): Promise<Page> {
@@ -52,6 +52,12 @@ async function problems(page: Page): Promise<string[]> {
     return [...new Set(out)];
   });
 }
+/** The app's largest type with the phone's text at 200%, or back to normal. */
+const big = (page: Page, on: boolean) =>
+  page.evaluate((o) => {
+    document.documentElement.style.setProperty('--fs', o ? '1.35' : '');
+    document.documentElement.style.fontSize = o ? '200%' : '';
+  }, on);
 async function shoot(page: Page, name: string): Promise<void> {
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
@@ -94,5 +100,88 @@ test('“Your workouts”: every other split opens in place with its workouts, w
   await others.locator('.spitem > .rowb').first().click();
   await expect(sheet).toHaveCount(0);
   await expect(page.locator('[data-q="split-line"] .what')).toHaveText(`Workouts: ${name}`);
+  await page.context().close();
+});
+
+test('Cardio with Cycle, Swim and Row: a count for each with its usual length, the total, and the week holds them', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'egcounts@example.com');
+  await aboutYou(page, { areas: ['Exercise'], quick: true, planBy: 'Just the days' });
+  await toPage(page, 'ex-cardio', { 'ex-plan': ['Cardio'] });
+  const days = page.getByRole('group', { name: 'Days you could train', exact: true });
+  for (const d of ['Monday', 'Tuesday', 'Thursday', 'Saturday', 'Sunday'])
+    await days.getByRole('button', { name: new RegExp(`^${d}`) }).click();
+  const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
+  for (const c of ['Cycle', 'Swim', 'Row']) await likes.getByRole('button', { name: c, exact: true }).click();
+  // One stepper each under "Sessions a week", 1 each to start with, and no one length for all.
+  const counts = page.getByRole('group', { name: 'Sessions a week', exact: true });
+  await expect(counts.locator('.peract .what')).toHaveText(['Cycle', 'Swim', 'Row']);
+  await expect(counts.locator('output')).toHaveText(['1', '1', '1']);
+  await expect(page.getByRole('group', { name: 'Each one lasts about', exact: true })).toHaveCount(0);
+  await expect(page.locator('.pertot')).toHaveText(/3 a week in all\s*Room for 5/);
+  await counts.getByRole('button', { name: 'More cycle sessions' }).click();
+  await expect(counts.locator('output')).toHaveText(['2', '1', '1']);
+  await expect(page.locator('.pertot')).toHaveText(/4 a week in all\s*Room for 5/);
+  // A usual length for Cycle, picked from its own sheet; Swim and Row left to Choose.
+  await counts.getByRole('button', { name: 'Cycle, Usual length: Choose' }).click();
+  const sheet = page.locator('#sheet');
+  await sheet.getByRole('button', { name: '45 min', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(counts.getByRole('button', { name: 'Cycle, Usual length: 45 min' })).toBeVisible();
+  // The longer session goes to the activity with the most sessions, and the line says so.
+  const long = page.locator('[data-q="cardio-long"]');
+  await long.getByRole('button', { name: 'Sun', exact: true }).click();
+  await expect(long.locator('.fhint')).toHaveText('One long ride a week, about 65 min: Cycle has the most sessions.');
+  await shoot(page, 'cardio-counts');
+  // The minus undoes the plus.
+  await counts.getByRole('button', { name: 'Fewer cycle sessions' }).click();
+  await expect(counts.locator('output')).toHaveText(['1', '1', '1']);
+  await expect(long.locator('.fhint')).toHaveText(
+    'One long ride a week, about 65 min: Cycle, Swim and Row have the most sessions, and Cycle comes first.',
+  );
+  await counts.getByRole('button', { name: 'More swim sessions' }).click();
+  await counts.getByRole('button', { name: 'More swim sessions' }).click();
+  await expect(counts.locator('output')).toHaveText(['1', '3', '1']);
+  // At the room the days have, every plus stops.
+  await expect(counts.getByRole('button', { name: /^More / })).toHaveCount(3);
+  for (const b of await counts.getByRole('button', { name: /^More / }).all()) await expect(b).toBeDisabled();
+  await expect(long.locator('.fhint')).toHaveText('One long swim a week, about 45 min: Swim has the most sessions.');
+  // At 320 px with the app's largest type and the phone's text at 200%: still on the screen, 44 px buttons.
+  await big(page, true);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await shoot(page, 'cardio-counts-320-200pc');
+  await big(page, false);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page
+    .getByRole('radiogroup', { name: 'Matches, team training or classes on set days?' })
+    .getByRole('radio', { name: 'No', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  // Your week: three swims (the long one among them), a ride and a row.
+  const week = page.getByRole('list', { name: 'Your week' });
+  await expect(week.locator('.ywitem small').filter({ hasText: /swim/i })).toHaveCount(3);
+  await expect(week.locator('.ywitem small').filter({ hasText: /ride/i })).toHaveCount(1);
+  await expect(week.locator('.ywitem small').filter({ hasText: /row/i })).toHaveCount(1);
+  await expect(week.locator('.ywitem small').filter({ hasText: /^Long swim/ })).toHaveCount(1);
+  await shoot(page, 'cardio-counts-week');
+  // Saved: the Cardio plan's "Cardio sessions a week" has the same count for each, and a change there is the week's.
+  await setupFlow(page, {});
+  await toTab(page, 'Exercise');
+  await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).click();
+  await page.getByRole('button', { name: /^Cardio sessions a week/ }).click();
+  const sheet2 = page.locator('#sheet');
+  await expect(sheet2.locator('.peract .what')).toHaveText(['Cycle', 'Swim', 'Row']);
+  await expect(sheet2.locator('.peract output')).toHaveText(['1', '3', '1']);
+  await expect(sheet2.locator('.pertot')).toHaveText(/5 a week in all\s*Room for 5/);
+  await shoot(page, 'cardio-plan-counts');
+  await sheet2.getByRole('button', { name: 'Fewer swim sessions' }).click();
+  await sheet2.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(sheet2).toHaveCount(0);
+  await expect(page.locator('#app .cwk .what').filter({ hasText: /swim/i })).toHaveCount(2);
+  await expect(page.locator('#app .cwk .what').filter({ hasText: /ride/i })).toHaveCount(1);
   await page.context().close();
 });

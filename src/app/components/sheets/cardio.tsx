@@ -6,7 +6,6 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   type Activity,
   type CardioExtra,
-  type CardioPlan,
   type CardioSession,
   type ClassKind,
   type ExtraAct,
@@ -27,7 +26,8 @@ import { DayChip, DayChips } from '../DayChips.tsx';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { cardioPlannedOn, exercisePlan, exercisePlanOn } from '../../lib/exercise.ts';
-import { cardioCount, cardioCountLine, cardioCountMost } from '../../lib/flow.ts';
+import { cardioActs, cardioCount, cardioCountLine, cardioCountMost, cardioCounts } from '../../lib/flow.ts';
+import { PerActRows } from '../PerActRows.tsx';
 import { holdScreen } from '../../lib/wake.ts';
 import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
 import { isFrozen } from '../../lib/dated.ts';
@@ -1238,7 +1238,8 @@ export function CardioActsSheet(): ReactNode {
             fail('Pick at least one.');
             return;
           }
-          A.saveCardioPlan({ ...p, acts } satisfies CardioPlan, 'Activities saved');
+          // Batch G: each activity keeps its own count; one newly picked starts at 1.
+          A.saveCardioPlan(cardioActs(p, acts), 'Activities saved');
         },
       }}
     >
@@ -1262,7 +1263,11 @@ export function CardioActsSheet(): ReactNode {
           );
         })}
       </div>
-      <small>The first one is used for the suggested sessions. Classes come from your set sessions.</small>
+      <small>
+        {sports.length > 1
+          ? 'Each one has its own sessions a week. Classes come from your set sessions.'
+          : 'Classes come from your set sessions.'}
+      </small>
     </SheetPage>
   );
 }
@@ -1274,8 +1279,31 @@ export const COUNT_NAME = 'Cardio sessions a week';
 export function CardioCountSheet(): ReactNode {
   const p = exercisePlan().plan?.cardio,
     fixed = p?.fixed.length ?? 0,
-    [n, setN] = useState(Math.max(1, (p?.perWeek ?? 3) - fixed));
+    [n, setN] = useState(Math.max(1, (p?.perWeek ?? 3) - fixed)),
+    // Batch G: with two or more activities, a count for each (one newly picked at 1).
+    many = !!p && !p.own && !p.goal && p.acts.filter((a) => a !== 'class' && a !== 'walk' && a !== 'other').length > 1,
+    [per, setPer] = useState(() => (p && many ? (cardioActs(p, p.acts).per ?? {}) : {}));
   if (!p) return <SheetPage title={COUNT_NAME}>Start a cardio plan first.</SheetPage>;
+  if (many) {
+    const all = Object.values(per).reduce((t, v) => t + (v ?? 0), 0),
+      room = cardioCountMost(p);
+    return (
+      <SheetPage
+        title={COUNT_NAME}
+        save={{ l: 'Save', on: () => A.saveCardioPlan(cardioCounts(p, per), `${COUNT_NAME}: ${all}`) }}
+      >
+        <span hidden id="cc-l">
+          {COUNT_NAME}
+        </span>
+        <PerActRows labelledBy="cc-l" per={per} room={room} onChange={(a, k) => setPer({ ...per, [a]: k })} />
+        <div className="pertot">
+          <small>{`${all} a week in all`}</small>
+          <small>{`Room for ${room}`}</small>
+        </div>
+        {fixed ? <small>{`Your ${fixed} set ${fixed === 1 ? 'session comes' : 'sessions come'} on top.`}</small> : null}
+      </SheetPage>
+    );
+  }
   // As many days as sessions, from the days you could train (review, 27 Dec): never more than there are.
   const most = cardioCountMost(p),
     line = cardioCountLine(p);
