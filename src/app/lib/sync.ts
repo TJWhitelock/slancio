@@ -191,7 +191,10 @@ function mergeIn(n: DocName, theirs: { t: number; data: unknown }): MergedIn {
   } else {
     const m = mergeDoc(n, mine.data, other, dirty);
     // The plan kept whole from this phone takes the other device's history, with this phone's plan from today.
-    data = n === 'cfg' && m.how === 'mine' ? mergePlan(mine.data as Cfg, other as Cfg, today()) : m.data;
+    data =
+      n === 'cfg' && m.how === 'mine'
+        ? mergePlan(mine.data as Cfg, other as Cfg, today(), !!dirty?.includes(WHOLE))
+        : m.data;
     out = { how: m.how };
   }
   putDoc(n, { t: Math.max(mine.t, theirs.t) + 1, data });

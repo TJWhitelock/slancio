@@ -49,9 +49,10 @@ The person sees "Combined with changes from your other device.", or, when both c
 stays the server's, with the merged plan recorded as a change from today, so no day gone by is judged again. A
 history past its budget is compacted straight after.
 
-A reset or a brand-new plan (`*`) still replaces the server's whole plan, as does a plan with no `base-cfg` (no room
-in storage): this phone's plan is kept, with the goals, trainer's notes, physio's exercises and saved recipes
-merged as before, and the person is told. The body log is kept whole from this phone too.
+A reset or a brand-new plan (`*`) still replaces the server's whole plan: only saved recipes, which a reset keeps, are
+combined. Once the reset is saved, a change made while it was being sent is a part of the plan again. A plan with no
+`base-cfg` (no room in storage) is kept from this phone, with the goals, trainer's notes, physio's exercises and saved
+recipes merged as before. Either way the person is told. The body log is kept whole from this phone too.
 
 ## Loading
 

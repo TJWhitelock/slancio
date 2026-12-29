@@ -1,6 +1,7 @@
 // Combining the plan field by field when two phones clash (review item 29): the sync's side, with storage and the server
 // replaced by fakes in memory, as sync.test.ts does.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { defaultCardio } from '../../src/shared/model/cardio.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 
@@ -562,5 +563,45 @@ describe('a reset saved while another change was made (review of K, should-fix 2
     release(Response.json({ ok: true, t: 101 }));
     await sending;
     expect(journal.dirtyDays('cfg')).toEqual(['*']);
+  });
+});
+
+describe('a reset that clashes replaces everything (review of K, should-fix 3; D5)', () => {
+  it('the other device’s goals, study plans, work hours, exercise plan, trainer’s notes and physio list don’t come back', async () => {
+    const theirs = plan('old') as Cfg & Record<string, unknown>;
+    theirs.goals = {
+      v: 1,
+      training: { kind: 'dated', start: '2026-12-28', end: '2027-03-28', set: '2026-12-20' },
+      study: { kind: 'ongoing' },
+      eating: { kind: 'ongoing' },
+    };
+    theirs.coach = { v: 1, dismissed: { a: 'b' }, next: {}, lighter: [] };
+    theirs.physio = {
+      v: 1,
+      items: [{ id: 'p1', n: 'Calf raise', sets: 3, u: 'reps', reps: 15, often: 'gym' }],
+    } as never;
+    theirs.exercise = { v: 1, cardio: { ...defaultCardio('2026-12-28'), perWeek: 3 } };
+    theirs.settings.work = { v: 1, mode: 'same', week: {} } as never;
+    theirs.settings.studyPlans = [
+      { id: 'p1', name: 'Spanish', shade: 0, target: 'weekly', week: 180, days: [0, 0, 0, 0, 0, 0, 0], exams: [] },
+    ];
+    fakeServer([
+      ok({ ...who, docs: { cfg: { t: 100, data: plan('old') } } }),
+      ok({ error: 'changed elsewhere', doc: { t: 900, data: theirs } }, 409),
+      ok({ ok: true, t: 901 }),
+    ]);
+    const { sync, docs } = await load();
+    await sync.pull();
+    docs.resetPlan();
+    await vi.runOnlyPendingTimersAsync();
+    const c = docs.cfg();
+    expect([c.goals, c.coach, c.physio, c.exercise, c.settings.work, c.settings.studyPlans]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
   });
 });
