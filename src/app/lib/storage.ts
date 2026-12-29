@@ -69,6 +69,9 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   SETUP_EVENT,
   COOK,
   RECENT,
+  // Left over on phones from the meal ideas and the kept recipes (both gone, 29 Dec): never read, so not loaded.
+  `${LS}ideas`,
+  `${LS}recipes`,
 ]);
 
 export function lsGet(k: string): string | null {

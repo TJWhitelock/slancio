@@ -39,7 +39,7 @@ export function setSuggestions(cfg: Cfg, on: boolean, today: string): Done {
 }
 /** The meal preferences' answers, with the plan's diet type now (whatever an older copy saved). */
 export const answersNow = (cfg: Cfg) => ({ ...cleanPrefs(cfg.settings.mealPrefs), diet: dietNow(cfg) });
-/** Saves the allergies (kept with the meal preferences), from today, as a Done to commit with Undo. Only the 14 known,
+/** Saves the allergies (kept with the meal preferences; not dated: recipes read them as they are now), as a Done to commit with Undo. Only the 14 known,
  *  each once. */
 export function setAllergens(cfg: Cfg, allergens: readonly Allergen[], today: string): Done {
   const dr = draft(cfg, () => undefined, today),

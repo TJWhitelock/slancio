@@ -133,8 +133,8 @@ export function cleanShow(v: unknown): Record<string, boolean> {
   for (const k of Object.keys(sh).slice(0, DAILY_KEYS)) if (cleanId(k)) out[k] = sh[k] !== false;
   return out;
 }
-/** The areas tracked. Missing or strange: everything on, food as meals, so plans from before this setting are
- *  unchanged. */
+/** The areas tracked. Missing or strange: training, study and habits on, food as meals; weigh-ins, measurements and
+ *  calories off unless stored true. */
 export function cleanTrack(v: unknown): Track {
   const tr = asObject(v);
   return {

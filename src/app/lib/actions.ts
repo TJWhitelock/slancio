@@ -902,7 +902,7 @@ export const logRecent = (s: DaySlot, f: { n: string; kcal: number; p: number })
 /** What was typed, with optional numbers. */
 export const logAte = (s: DaySlot, o: Omit<mw.AteInput, 'slot'>): boolean =>
   logged(mw.logAte(fresh(), readDay, date(), { ...o, slot: s }, ateOn(date())), 'Saved');
-/** Settings › Nutrition's allergies, from today. The chips show them, and a tap puts one back: no message. */
+/** Settings › Nutrition's allergies (not dated: recipes read them as they are now). The chips show them, and a tap puts one back: no message. */
 export function setAllergies(list: readonly Allergen[]): void {
   commit(setAllergens(fresh(), list, today()));
 }

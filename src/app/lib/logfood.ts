@@ -1,6 +1,7 @@
 // Logging what you ate: a meal (typed, one of the recent ones, or a recipe's portion from Log it) or food with no
 // meal. Pure, like planchange.ts: each takes the plan and a way to read days and hands back a Done (or why not). What
-// is stored is Day.meals with `own` and Day.food (food added with no meal).
+// is stored is Day.meals with `own` and Day.food (food added with no meal). Days where a planned meal was ticked under
+// the old way keep their MealLog and still count as eaten.
 import { addD } from '../../shared/model/dates.ts';
 import { cleanDate, cleanTime } from '../../shared/model/validate.ts';
 import type { Cfg, DaySlot, FoodTrack, MealLog } from '../../shared/model/types.ts';

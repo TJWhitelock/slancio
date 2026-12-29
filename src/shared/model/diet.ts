@@ -1,4 +1,7 @@
-// Phase L6: the diet types, and what a food may contain that some diet leaves out.
+// Phase L6: the diet types, and what a food may contain that some diet leaves out (research brief §4.1,
+// notes/research/phaseL-research.md). The diet is a dated setting (settings.diet, history.ts DATED_SETTINGS): a change
+// applies from today and past days keep the diet they had. A new plan is Vegetarian until set-up asks (the owner's
+// decision, 9 Dec).
 import type { Diet } from './prefs.ts';
 
 export type { Diet } from './prefs.ts';
