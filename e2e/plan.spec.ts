@@ -223,8 +223,7 @@ test('a workout moved to today is today’s workout: on Today’s schedule and r
   // Thursday morning: no workout of its own. Friday's is moved to today.
   const page = await open(browser, baseURL, 'planblocker@example.com', day(3, 10));
   await expect(gymRow(page)).toHaveCount(0);
-  // The day's count, as the week strip says it for the chosen day (on day one the hero's ring counts the
-  // getting-started steps instead, L1 r1a #9).
+  // The day's count, as the week strip says it for the chosen day.
   const ring = async (): Promise<string> =>
     (await page.locator('.daynav .dayb[aria-current="true"] .sr').textContent()) ?? '';
   const before = await ring();

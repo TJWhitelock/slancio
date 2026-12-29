@@ -41,8 +41,13 @@ test('day one: the top card is what is on now, with its button and the day ring,
     await expect(hero.getByText('Start here')).toHaveCount(0);
     await expect(hero.getByText('Tick something on your schedule')).toHaveCount(0);
     await expect(hero.getByRole('img', { name: /steps done/ })).toHaveCount(0);
-    // Nor the old "Check these" notice (28 Dec), though the test plan holds the old starting point it listed.
+    // Nor the old "Check these" notice (28 Dec), though the test plan holds the old starting point it listed. The
+    // notices row shows only its first line, so it is opened to see every card behind it.
+    const notices = page.locator('button.noticerow');
+    if ((await notices.count()) && (await notices.getAttribute('aria-expanded')) === 'false') await notices.click();
     await expect(page.getByText('Check what was filled in for you')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Check these' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'These are right' })).toHaveCount(0);
   };
   await asAnyDay();
   await logMeal(page);

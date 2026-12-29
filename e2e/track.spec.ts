@@ -95,7 +95,7 @@ test('switching Exercise off hides the Exercise tab, the workout and its part of
   await toTab(page, 'Today');
   await nextMonday();
   await expect(page.locator('ul.timeline li.row.gym')).toHaveCount(0);
-  // The ring of that day (today is day one here, whose ring counts the getting-started steps: L1 r1a #9).
+  // The ring of that day.
   expect(await ringKey(page)).toEqual(['Plan', 'Nutrition', 'Move']);
   await page.getByRole('button', { name: 'Back to today' }).click();
   // A saved link to the hidden area lands on Health's other area, Nutrition (13 Dec).
@@ -166,7 +166,7 @@ test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring wit
   await page.getByRole('button', { name: /^Weigh-ins/ }).click();
   await page.getByRole('radiogroup', { name: 'How often you weigh in' }).getByRole('radio', { name: 'Never' }).click();
   await toTab(page, 'Today');
-  // A day's ring (next week's Monday: today is day one, whose ring counts the getting-started steps, L1 r1a #9).
+  // A day's ring (next week's Monday).
   await stripWeek(page, 1);
   await page.locator('.daynav .dayb').first().click();
   // The weight is still tracked with weigh-ins Never (review of R12), so Move stays in the ring.
