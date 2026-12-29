@@ -106,7 +106,8 @@ export type ExBefore = Partial<Record<ExercisePart, unknown>> & { whole?: unknow
  *   active). A day with nothing (all 0, mark 2) is left out.
  * - `targets`: the day's targets and areas tracked, [protein, kcal, carbs, fat, fibre, areas, brisk (weekly minutes),
  *   brisk shown (1 or 0), period tracked (1 or 0, 29 Dec: Trends' period bands), eating times (3 to 6, 29 Dec: the
- *   day's meal rows and their names)], kept as runs: each applies from its date to the next one's.
+ *   day's meal rows and their names), areas still to set up (bits, 29 Dec: the rows a day hides, app dated.ts
+ *   waitingOn)], kept as runs: each applies from its date to the next one's.
  * - `weeks`: [liftTarget, classTarget, studyTarget (hours), briskTarget, protein target, areas, good, study
  *   hours a week as set]. Good was 1 or 0 before 14 Dec; since, 100 plus the week's score as a whole percentage
  *   (100 to 200), or 99 when it had nothing to score (app dated.ts frozenScore). Older apps read either as not good.
@@ -116,7 +117,8 @@ export type ExBefore = Partial<Record<ExercisePart, unknown>> & { whole?: unknow
  *   that day, and a rename costs one entry, not a copy of every habit's name.
  * - `exam`: the exam date ('' for none) and whether training eased before it (1 or 0), for a frozen day's exam line
  *   and exam fortnight (I-int r4 #1), as their plan is no longer kept. Kept as runs, as `targets` are.
- * Areas are bits: train 1, study 2, habits 4, weight 8, body 16, kcal 32, food meals 64, food mfp 128.
+ * Areas are bits: train 1, study 2, habits 4, weight 8, body 16, kcal 32, food meals 64, food mfp 128. Areas still to
+ * set up: exercise 1, study 2, diet 4, planner 8.
  */
 export interface Ledger {
   from: string;
@@ -136,7 +138,7 @@ export interface Ledger {
 }
 /** Lengths of the ledger's rows, and a day with nothing in it. */
 export const LEDGER_DAY = 12,
-  LEDGER_TARGETS = 10,
+  LEDGER_TARGETS = 11,
   LEDGER_WEEK = 8;
 const EMPTY_DAY = [0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0];
 /** A week with no cardio sessions. */

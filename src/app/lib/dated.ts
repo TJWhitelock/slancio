@@ -191,6 +191,8 @@ type DayTargets = {
   showPeriod: boolean;
   /** The eating times (29 Dec): the day's meal rows and their names (daySlotsOf). */
   eats: EatingTimes;
+  /** The areas still to set up that day (29 Dec), as bits (SETUP_BITS): the rows it hides (waitingOn). */
+  waits: number;
 };
 /** A day's targets and areas tracked: frozen in the ledger, or the day's plan. Every figure shown for a day reads its
  *  targets here (Today's tiles, Eat's hero), never the plan as it is now. */
@@ -209,8 +211,10 @@ export function dayTargets(d: string): DayTargets {
       showBrisk: row[7] === 1,
       showPeriod: row[8] === 1,
       eats: eatsOf(row[9]),
+      waits: row[10] ?? 0,
     };
-  const s = planOn(d).settings;
+  const c = planOn(d),
+    s = c.settings;
   return {
     protein: s.protein,
     // Calorie floors (17 Dec): a target under the floor (an older app, a file, a backup) is kept but not in use.
@@ -224,6 +228,7 @@ export function dayTargets(d: string): DayTargets {
     showBrisk: s.show.brisk !== false,
     showPeriod: s.show.period === true,
     eats: eatsOf(s.eats),
+    waits: SETUP_BITS.reduce((n, [a, bit]) => (waitedOn(a, d, c) ? n | bit : n), 0),
   };
 }
 /** A week's targets and areas: frozen in the ledger (with whether it was good), or the week's plan (the targets are
@@ -437,10 +442,18 @@ export const SETUP_DATED_FROM = '2026-12-16';
  *  dated), so a day keeps its figure once the area is set up, and the days it was set up keep theirs if it is switched
  *  on again. Never before SETUP_DATED_FROM. */
 const waitedOn = (area: SetupArea, d: string, c: Cfg): boolean => d >= SETUP_DATED_FROM && needsSetup(area, c);
+/** The areas still to set up as the ledger keeps them (dayTargets' `waits`). */
+const SETUP_BITS: [SetupArea, number][] = [
+  ['exercise', 1],
+  ['study', 2],
+  ['diet', 4],
+  ['planner', 8],
+];
 /** Whether a day hides an area's made-up rows (a workout, study, meals, waking, work and bedtime): the days it waited
- *  (waitedOn), whose rows aren't counted either, and from today on while it is still to set up. */
+ *  (waitedOn; frozen in the ledger once the day is compacted, 29 Dec), whose rows aren't counted either, and from today
+ *  on while it is still to set up. */
 export const waitingOn = (area: SetupArea, d: string): boolean =>
-  waitedOn(area, d, planOn(d)) || (d >= today() && needsSetup(area));
+  (dayTargets(d).waits & (SETUP_BITS.find(([a]) => a === area)?.[1] ?? 0)) !== 0 || (d >= today() && needsSetup(area));
 /** plan.ts dayCounts, with the day's own plan. The rows of an area still to set up that day aren't counted, as they
  *  aren't shown (waitedOn). */
 export function dayCounts(d: string): DayCounts {
@@ -1231,6 +1244,7 @@ export function ledgerJudge(now: string = today()): Judge {
         t.showBrisk ? 1 : 0,
         t.showPeriod ? 1 : 0,
         t.eats,
+        t.waits,
       ];
     },
     habits: (d: string) => planOn(d).habits,
