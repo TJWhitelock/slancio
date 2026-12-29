@@ -3,7 +3,7 @@
 // the Study tab.
 import { macroBy } from '../../lib/macroby.ts';
 import { inDist } from '../../lib/units.ts';
-import { logDist } from '../../lib/cardiowords.ts';
+import { actName, logDist } from '../../lib/cardiowords.ts';
 import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
@@ -855,11 +855,7 @@ const habitName = (d: string, k: string): string =>
 
 /** A cardio session's name: the plan's, or (one done without being planned) its activity. */
 function cardioName(x: Extract<Item, { k: 'cardio' }>): string {
-  if (x.label) return x.label;
-  const a = x.log?.act ?? 'run';
-  return a === 'class'
-    ? 'Class'
-    : { run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row', walk: 'Walk', other: 'Other' }[a];
+  return x.label || actName(x.log?.act ?? 'run');
 }
 /** What a cardio tick logged: "32 min · 5 km" (a row in metres, review of cardio extras). */
 const cardioDone = (x: Extract<Item, { k: 'cardio' }>): string =>

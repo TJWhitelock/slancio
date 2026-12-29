@@ -736,20 +736,18 @@ describe('L1 round 2 carry-over', () => {
     expect(h).not.toContain('Not finished');
     expect(h).toMatch(/Until 19:00 · Planned</);
   });
-  it('#7: on day one, something on now keeps its button near the top: one step, and the old plan’s note under it', () => {
+  it('#7: on day one, something on now has its button at the top (no getting-started list since 28 Dec)', () => {
     const MON3 = addD(MON, 14);
     vi.setSystemTime(new Date(`${MON3}T19:40:00`));
     useDocs({}, (c) => {
       c.settings.start = MON3;
     });
     setUi({ date: MON3 });
-    const h = html('Today');
-    expect(h).toContain('>Start here<');
-    expect(h.match(/<li class="[^"]*"><span class="tick/g) ?? []).toHaveLength(1);
-    expect(h).toMatch(/>\d more</);
-    // At another time, with nothing on now, two steps as before.
-    vi.setSystemTime(new Date(`${MON3}T08:00:00`));
-    expect(html('Today').match(/<li class="[^"]*"><span class="tick/g) ?? []).toHaveLength(2);
+    const h = html('Today'),
+      top = h.slice(h.indexOf('class="card hero todayhero"'), h.indexOf('</section>', h.indexOf('todayhero')));
+    expect(h).not.toContain('>Start here<');
+    expect(top).toMatch(/>Now · 19:30–21:00</);
+    expect(top).toMatch(/>Start timer</);
   });
   it('#6: Plan week keeps its week in its address', () => {
     const next = addD(MON2, 7);

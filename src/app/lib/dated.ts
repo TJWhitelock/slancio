@@ -940,29 +940,31 @@ export function timeline(d: string): Item[] {
       else if (x.kind === 'gym') put({ k: 'extra', x, t: gymT(x.s), done: gymSettled(rec.gym) });
       else put({ k: 'extra', x, t: x.s, done: !!x.done, ...(x.kind === 'optional' ? { opt: true } : {}) });
     }
-    if (tr.train) {
-      const planned = cardioSessionsOn(d, c),
-        places = planned.length ? placeDay(d) : [];
-      for (const x of planned) {
-        const log = rec.cardio?.find((l) => l.id === x.id),
-          p = places.find((y) => y.key === `c${x.id}`);
-        put({
-          k: 'cardio',
-          id: x.id,
-          label: p?.label ?? 'Cardio',
-          // Just the days: at no planned time; once logged, at the time it was done.
-          t: log?.at || (times ? p?.s : '') || '',
-          e: times ? (p?.e ?? '') : '',
-          done: !!log,
-          session: x,
-          ...(log ? { log } : {}),
-        });
-      }
-      // One done that wasn't planned: its own row, done.
-      for (const l of rec.cardio ?? [])
-        if (!planned.some((x) => x.id === l.id))
-          put({ k: 'cardio', id: l.id, label: '', t: l.at ?? '', e: '', done: true, log: l });
+  }
+  // Cardio: what was planned, and anything logged. On a day off nothing is planned, but a session logged is still
+  // something done, so it shows (batch C review: added from + on a sick day, it was saved and never shown).
+  if (tr.train) {
+    const planned = rec.off ? [] : cardioSessionsOn(d, c),
+      places = planned.length ? placeDay(d) : [];
+    for (const x of planned) {
+      const log = rec.cardio?.find((l) => l.id === x.id),
+        p = places.find((y) => y.key === `c${x.id}`);
+      put({
+        k: 'cardio',
+        id: x.id,
+        label: p?.label ?? 'Cardio',
+        // Just the days: at no planned time; once logged, at the time it was done.
+        t: log?.at || (times ? p?.s : '') || '',
+        e: times ? (p?.e ?? '') : '',
+        done: !!log,
+        session: x,
+        ...(log ? { log } : {}),
+      });
     }
+    // One done that wasn't planned (or on a day off): its own row, done.
+    for (const l of rec.cardio ?? [])
+      if (!planned.some((x) => x.id === l.id))
+        put({ k: 'cardio', id: l.id, label: '', t: l.at ?? '', e: '', done: true, log: l });
   }
   timed.sort((p, q) => p.t.localeCompare(q.t));
   let rows = timed;

@@ -8,7 +8,7 @@ import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanBody, cleanCfg } from '../../src/shared/model/validate.ts';
 import { dayCounts, ringParts } from '../../src/app/lib/plan.ts';
 import { timeline } from '../../src/app/lib/today.ts';
-import { reminders, starterItems } from '../../src/app/lib/reminders.ts';
+import { reminders } from '../../src/app/lib/reminders.ts';
 import { buildPlan, defaultAnswers } from '../../src/app/lib/setup.ts';
 import { recentFoods } from '../../src/app/lib/eat.ts';
 import type { Day, Track } from '../../src/shared/model/types.ts';
@@ -58,18 +58,15 @@ describe('weigh-ins on their own switch', () => {
     expect(ringParts(dayCounts(MON)).move.total).toBe(1); // just the weigh-in
     setup({ weight: false });
     expect(hasWeigh(MON)).toBe(false);
-    expect(starterItems().some((x) => /weigh-in/.test(x.l))).toBe(false);
-    setup({ weight: true, habits: false });
-    expect(starterItems().some((x) => /weigh-in/.test(x.l))).toBe(true);
   });
 });
 
 describe('body measurements and photos by choice', () => {
   it('only reminds about measurements and photos when they are switched on', () => {
     setup({ body: false });
-    expect(reminders('2026-11-20', false).some((r) => r.k === 'meas' || r.k === 'photo')).toBe(false);
+    expect(reminders('2026-11-20').some((r) => r.k === 'meas' || r.k === 'photo')).toBe(false);
     setup({ body: true });
-    expect(reminders('2026-11-20', false).some((r) => r.k === 'meas')).toBe(true);
+    expect(reminders('2026-11-20').some((r) => r.k === 'meas')).toBe(true);
   });
 });
 

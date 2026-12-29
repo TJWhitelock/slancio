@@ -116,18 +116,19 @@ test('each tab keeps its scroll, and tapping the open tab goes to the top', asyn
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await expect(current(page)).toHaveText('Today');
-  await page.evaluate(() => window.scrollTo(0, 600));
-  await expect.poll(() => scrollY(page)).toBe(600);
+  // 400: day one's Today is shorter since the getting-started list went (28 Dec), about 480 px of scroll at 844.
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await expect.poll(() => scrollY(page)).toBe(400);
   await goTab(page, 'Study');
   await expect(current(page)).toHaveText('Study');
   await expect.poll(() => scrollY(page)).toBe(0);
   await page.evaluate(() => window.scrollTo(0, 200));
   await goTab(page, 'Today');
-  await expect.poll(() => scrollY(page)).toBe(600);
+  await expect.poll(() => scrollY(page)).toBe(400);
   await goTab(page, 'Study');
   await expect.poll(() => scrollY(page)).toBe(200);
   await goTab(page, 'Today');
-  await expect.poll(() => scrollY(page)).toBe(600);
+  await expect.poll(() => scrollY(page)).toBe(400);
   // A Settings page opened from further down Today (This day's Edit row, 14 Dec) starts at its top, and Back gives
   // Today back where it was.
   await page.evaluate(() => window.scrollTo(0, 300));

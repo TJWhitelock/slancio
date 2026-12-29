@@ -74,8 +74,6 @@ import { exerciseOf } from '../../shared/model/exerciseplan.ts';
 import type { GymDaysOption } from '../../shared/model/gymdays.ts';
 import type { Cadence } from '../../shared/model/cadence.ts';
 import { AREA_NAME, needsSetup, SETUP_AREAS, setupName } from './areas.ts';
-import { OFFER_KEY } from './remindoffer.ts';
-import { CHECK_KEY } from './checkthese.ts';
 import { cleanSetup } from '../../shared/model/validate.ts';
 import { setDiet } from './diet.ts';
 import type { PlannerAnswers, SetupAnswers } from './setup.ts';
@@ -1691,12 +1689,6 @@ export function removeRoute(name: string): void {
   });
 }
 
-/** The reminder offer's "No thanks" (16 Dec): hidden for good, on every phone, with Undo. */
-export function noRemindOffer(): void {
-  undoable(['cfg'], 'Hidden', () => {
-    goalsCh.dismissKey(OFFER_KEY, 'no');
-  });
-}
 /** The exam taper's question on Study (ranked list 1, 17 Dec): Ease or Keep as it is, from today, kept for that exam on
  *  every phone, with Undo. */
 export function answerTaper(o: TaperOffer, ease: boolean): void {
@@ -1719,12 +1711,6 @@ export function answerInBed(n: Night): void {
   }
   undoable(['cfg'], 'Noted', () => {
     goalsCh.dismissKey(INBED_KEY, inBedSig(n, today()));
-  });
-}
-/** First run phase 2: Today's check of a plan's old defaults, "These are right" (with Undo). */
-export function checkedDefaults(sig: string): void {
-  undoable(['cfg'], 'Hidden', () => {
-    goalsCh.dismissKey(CHECK_KEY, sig);
   });
 }
 export const setWeighDays = (days: number[]): void => plan.setWeighDays(days);

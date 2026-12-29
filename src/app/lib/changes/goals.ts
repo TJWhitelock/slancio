@@ -170,8 +170,8 @@ export function dismissCard(card: C.Card): Outcome {
   return done;
 }
 
-/** First run phase 2: "These are right" on Today's check of a plan's old defaults, kept with the coach's dismissed
- *  cards (so every phone of the account hides it, and older apps keep it). */
+/** A one-off answer (a question or offer put away), kept with the coach's dismissed cards, so every phone of the
+ *  account hides it, and older apps keep it. */
 export function dismissKey(key: string, sig: string): Outcome {
   const cs = storedCoach();
   if (cs.readOnly) return refuse(COACH_READ_ONLY);

@@ -272,3 +272,7 @@ export function lighterWords(g: Goal, d: string, step: number, gymDays: number):
   if (step >= 5 && after.some((r) => r.kind === 'long')) out.push('The long run is a third shorter.');
   return out.join(' ');
 }
+
+/** A logged session's activity as one word ("Ride", "Class"): for one done without being planned. */
+export const actName = (a: Activity): string =>
+  ({ run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row', walk: 'Walk', other: 'Other', class: 'Class' })[a];

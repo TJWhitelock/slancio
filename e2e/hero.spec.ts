@@ -1,5 +1,5 @@
 // Today's hero (Phase 13, redesigned in D): one card about the next thing to do, with its button; what is still open
-// late in the day; the exam line; a single count; a neutral ring at zero; and "Start here" on day one.
+// late in the day; the exam line; a single count; a neutral ring at zero; and day one like any other day.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, MARK, seed } from './fixture.ts';
 import { logMeal, toTab, openSettings, dayOff } from './shell.ts';
@@ -24,22 +24,39 @@ async function open(browser: Browser, baseURL: string, user: string, at?: [numbe
   return page;
 }
 
-test('day one starts with "Start here" and the getting-started list, until the first tick', async ({
+// End-to-end review #17 (28 Dec): no "Start here" getting-started list; the top card is what's next from day one.
+test('day one: the top card is what is on now, with its button and the day ring, before and after the first log', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'dayone@example.com', [12, 15]);
   const hero = page.locator('.todayhero');
-  await expect(hero.getByRole('heading', { name: 'Start here' })).toBeVisible();
-  await expect(hero.getByText('Tick something on your schedule')).toBeVisible();
-  // Log breakfast; the day takes over: at 12:15 on Monday, the reading block is on now.
+  const asAnyDay = async (): Promise<void> => {
+    // At 12:15 on Monday, the reading block is on now.
+    await expect(hero.getByRole('heading', { level: 2 })).toHaveText(MARK.block);
+    await expect(hero.locator('.over')).toHaveText('Now · 12:00–12:30');
+    await expect(hero.getByRole('button', { name: 'Mark as done' })).toBeVisible();
+    await expect(hero.getByRole('button', { name: /^\d+ of \d+ done today$/ })).toBeVisible();
+    await expect(hero.getByText('Start here')).toHaveCount(0);
+    await expect(hero.getByText('Tick something on your schedule')).toHaveCount(0);
+    await expect(hero.getByRole('img', { name: /steps done/ })).toHaveCount(0);
+    // Nor the old "Check these" notice (28 Dec), though the test plan holds the old starting point it listed. The
+    // notices row shows only its first line, so it is opened to see every card behind it.
+    const notices = page.locator('button.noticerow');
+    if ((await notices.count()) && (await notices.getAttribute('aria-expanded')) === 'false') await notices.click();
+    await expect(page.getByText('Check what was filled in for you')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Check these' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'These are right' })).toHaveCount(0);
+  };
+  await asAnyDay();
   await logMeal(page);
-  await expect(hero.getByRole('heading', { level: 2 })).toHaveText(MARK.block);
-  await expect(hero.locator('.over')).toHaveText('Now · 12:00–12:30');
-  await expect(hero.getByRole('button', { name: 'Mark as done' })).toBeVisible();
-  await expect(hero.getByRole('heading', { name: 'Start here' })).toHaveCount(0);
-  await expect(hero.getByText('Tick something on your schedule')).toHaveCount(0);
+  await asAnyDay();
+  // Nor is the list repeated in the notes once something is logged (the "Getting started" note went too).
+  await page.getByRole('button', { name: /Notes for today/ }).click();
+  await expect(page.getByText('Take your starting photos')).toBeVisible();
+  await expect(page.getByText('Getting started')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Hide this' })).toHaveCount(0);
   await page.context().close();
 });
 

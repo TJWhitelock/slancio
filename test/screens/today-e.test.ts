@@ -82,12 +82,25 @@ describe('the top of Today', () => {
 
 describe('notices', () => {
   it('stack into one slim row: the first, a count of the rest, and Open', () => {
-    useSettled();
+    // A training goal that finished three days ago, as well as last week's review.
+    useSettled({}, (c) => {
+      c.goals = {
+        v: 1,
+        training: {
+          kind: 'dated',
+          start: addD(DAY, -31),
+          end: addD(DAY, -3),
+          set: addD(DAY, -31),
+          phases: { settleIn: 1, lighter: [] },
+        },
+        study: { kind: 'ongoing' },
+        eating: { kind: 'ongoing' },
+      };
+    });
     const h = html('Today');
     expect(h).toContain('class="notices"');
-    // The week's review leads (it comes first), with the check of what the plan was filled in with (first run phase 2)
-    // counted behind it.
-    expect(text(h)).toMatch(/Last week’s review is ready · 1 more Open/);
+    // The finished goal leads (it comes first), with the week's review counted behind it.
+    expect(text(h)).toMatch(/Your training goal has finished · 1 more Open/);
     // The cards themselves wait until it is opened.
     expect(h).not.toContain('Plan next week');
   });
@@ -98,8 +111,8 @@ describe('notices', () => {
     const h = html('Today');
     expect(h).toContain('id="td-notice-cards"');
     expect(h).toMatch(/aria-expanded="true" aria-controls="td-notice-cards"/);
-    expect(text(h)).toMatch(/· 1 more Close/);
-    expect(h).toContain('Check these');
+    expect(text(h)).toMatch(/review is ready Close/);
+    expect(h).toContain('Plan next week');
     setUi({ open: {} });
   });
   it('a finished goal is only in the notices, never a second card above the hero (review r1 H2)', () => {
@@ -152,7 +165,8 @@ describe('a first run', () => {
     expect(t).toMatch(/Let’s fill in your day\./);
     expect(h).toMatch(/class="btn"[^>]*>Set up Exercise</);
     for (const a of ['Study', 'Nutrition']) expect(t).toContain(a);
-    expect(t).toContain('A good week is 75% of what you plan.');
+    // No teaching line about the score (28 Dec: no fluff).
+    expect(t).not.toContain('A good week is');
     expect(h).toMatch(/>Later</);
     for (const x of ['Set up your plan', 'Finish setting up', 'Start here', '>Hide<']) expect(h, x).not.toContain(x);
   });

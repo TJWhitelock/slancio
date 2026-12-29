@@ -50,7 +50,7 @@ function readSig(s: string | undefined): { bed: number; wake: number; on: string
 }
 /** The night to ask about on Plan week for the week of `ws`, or null. */
 export function inBedAsk(ws: string, t: string): Night | null {
-  // A coach store saved by a newer app can't keep the answer here, so it isn't asked (as checkthese.ts).
+  // A coach store saved by a newer app can't keep the answer here, so it isn't asked.
   if (!areaOn('planner') || needsSetup('planner') || storedCoach().readOnly) return null;
   const n = shortestNight(ws, t);
   if (!n || n.len >= INBED_FLOOR) return null;

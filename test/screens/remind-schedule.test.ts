@@ -1,10 +1,9 @@
-// Reminders from the plan (16 Dec, phase 1): the schedule the phone sends (kind and local time only), and when the
-// offer card shows. Made-up plan only.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+// Reminders from the plan (16 Dec, phase 1): the schedule the phone sends (kind and local time only). Made-up plan
+// only.
+import { describe, expect, it } from 'vitest';
 import { addD } from '../../src/shared/model/dates.ts';
 import { DAYS_AHEAD, eveningStart, inQuiet, planSchedule, quietNight } from '../../src/app/lib/remind.ts';
 import { needsSend } from '../../src/app/lib/notify.ts';
-import { showRemindOffer } from '../../src/app/lib/remindoffer.ts';
 import { MON, useDocs } from '../fixtures.ts';
 import { BUSY_HABITS_FROM } from '../../src/app/lib/habits.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
@@ -107,14 +106,6 @@ describe('the schedule', () => {
   it('a workout moved to another time that day goes at its new time', () => {
     useDocs({ [MON]: { at: { g: { s: '19:15', e: '20:15' } } } });
     expect(planSchedule(MON).filter(([, k]) => k === 'w')[0]).toEqual([`${MON}T19:15`, 'w']);
-  });
-});
-
-describe('the offer card', () => {
-  afterEach(() => vi.unstubAllGlobals());
-  it('never shows where this browser can’t show notifications', () => {
-    useDocs({ [MON]: { t: { a: { m: 0, k: 'routine', l: 'Wake up' } } } });
-    expect(showRemindOffer()).toBe(false);
   });
 });
 

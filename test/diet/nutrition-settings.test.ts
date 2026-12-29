@@ -15,7 +15,6 @@ import { cfg } from '../../src/app/lib/docs.ts';
 import { loadIdeaPrefs } from '../../src/app/lib/mealweek.ts';
 import { loadRecipeStatus } from '../../src/app/lib/recipestatus.ts';
 import { noFilters, searchBody } from '../../src/app/lib/recipes.ts';
-import { checkItems } from '../../src/app/lib/checkthese.ts';
 import { parseHash, setUi } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
@@ -217,10 +216,6 @@ describe('the meal-idea screens are gone', () => {
     expect(shortcutsFor('food').map((x) => x.label)).toEqual(['Recipes']);
     commit(setSuggestions(cfg(), true, MON));
     expect(shortcutsFor('food').map((x) => x.label)).toEqual(['Recipes']);
-  });
-  it('Today’s check opens no Meals editor (food rework PR 3: its options change nothing on screen)', () => {
-    useDocs();
-    expect(checkItems().some((x) => x.page === 'meals' || x.page === 'mealprefs')).toBe(false);
   });
 });
 

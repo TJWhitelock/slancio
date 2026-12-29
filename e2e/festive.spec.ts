@@ -13,7 +13,7 @@ async function open(browser: Browser, baseURL: string, user: string): Promise<Pa
   await ctx.addCookies([{ name: 'testuser', value: user, url: baseURL }]);
   const page = await ctx.newPage();
   await page.clock.setFixedTime(DEC9);
-  // A month of logs: a first day's Start here has no countdown (readiness P11).
+  // A month of logs.
   await seed(page, fixtureLogs('2026-12-09'));
   return page;
 }
