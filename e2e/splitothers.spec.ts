@@ -18,7 +18,11 @@ async function toOthers(browser: Browser, baseURL: string, user: string, width: 
   await page.getByRole('button', { name: /^Change workouts/ }).click();
   const sheet = page.locator('#sheet');
   await sheet.getByRole('button', { name: 'See others' }).click();
-  await expect(sheet.getByRole('group', { name: 'Others' }).getByRole('button')).toHaveCount(2);
+  // Batch G: each split a row that picks it and its own "See the workouts".
+  await expect(sheet.getByRole('group', { name: 'Others' }).locator('.spitem > .rowb')).toHaveCount(2);
+  await expect(
+    sheet.getByRole('group', { name: 'Others' }).getByRole('button', { name: /^See the workouts/ }),
+  ).toHaveCount(2);
   if (big)
     await page.evaluate(() => {
       document.documentElement.style.setProperty('--fs', '1.35');
@@ -38,7 +42,7 @@ async function measure(page: Page) {
       d.remove();
       return h;
     };
-    const list = document.querySelector('#sheet [role=group][aria-labelledby]:has(> .rowb)') as HTMLElement,
+    const list = document.querySelector('#sheet [role=group][aria-labelledby]:has(> .spitem)') as HTMLElement,
       h = document.getElementById(list.getAttribute('aria-labelledby') ?? '') as HTMLElement,
       card = document.querySelector('#sheet .spsugg') as HTMLElement,
       r = (e: Element) => e.getBoundingClientRect(),
@@ -53,9 +57,9 @@ async function measure(page: Page) {
       headWords: words.getBoundingClientRect().toJSON() as DOMRect,
       pageWidth: document.documentElement.scrollWidth,
       list: r(list).toJSON() as DOMRect,
-      rows: [...list.querySelectorAll(':scope > .rowb')].map((b) => {
+      rows: [...list.querySelectorAll(':scope > .spitem > .rowb')].map((b) => {
         const what = b.querySelector('.what') as Element,
-          meta = b.querySelector('small');
+          meta = b.querySelector('small:last-child');
         return {
           name: what.textContent ?? '',
           box: r(b).toJSON() as DOMRect,
