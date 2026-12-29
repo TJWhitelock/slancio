@@ -407,7 +407,8 @@ export function Notify(): ReactNode {
                   </Row>
                 </Group>
               ) : null}
-              {allOn ? (
+              {/* No meal rows with Just show my targets (batch E): nothing is logged, so no meal reminders. */}
+              {allOn && mealRows().length ? (
                 <Group id="ntf-nutrition" title="Nutrition">
                   {mealRows().map((m) => {
                     const at = ready.meals[m.k];

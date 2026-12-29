@@ -18,6 +18,7 @@ import { OptionList } from '../../components/ui.tsx';
 import { timesMode } from '../../lib/areas.ts';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
 import { kcalInUse } from '../../lib/kcalfloor.ts';
+import { pickOf, pickWord, showsTargets } from '../../lib/foodlog.ts';
 import { PageFrame } from './Page.tsx';
 import { HabitsStep } from './HabitsSetup.tsx';
 import { ctxNow, type Gap, pageGaps, pagesOf, qOf } from '../../lib/pages.ts';
@@ -120,16 +121,26 @@ export function AreaStep({ area, tab = false }: { area: SetupArea; tab?: boolean
   );
 }
 
+/** Nutrition in a line, for the last look: the diet, how food is tracked (batch E) and, with targets shown, the
+ *  targets ("No limits · targets only · 3,250 kcal · 125 g protein"; "No limits · tick meals"). */
+export function dietSummary(): string {
+  const s = cfg().settings,
+    pick = pickOf(s.track.food, s.macroBy === 'meal'),
+    // A target under the floor is kept but not in use (calorie floors, 17 Dec), so it isn't shown as one.
+    kcal = s.track.kcal ? kcalInUse(s.kcal, s.sex) : 0,
+    targets = !showsTargets(s.track)
+      ? ''
+      : kcal || s.protein
+        ? `${kcal ? `${kcal.toLocaleString('en-GB')} kcal · ` : ''}${s.protein} g protein`
+        : 'No targets';
+  return [dietLabel(s.diet ?? 'any'), pick ? pickWord(pick) : '', targets].filter(Boolean).join(' · ');
+}
 /** What an area was set up with, in a line, for the last look. */
 function summary(area: SetupArea): string {
   const s = cfg().settings;
   // C15: the split (its name says its days) and the cardio.
   if (area === 'exercise') return F.exerciseLine();
-  if (area === 'diet') {
-    // A target under the floor is kept but not in use (calorie floors, 17 Dec), so it isn't shown as one.
-    const kcal = kcalInUse(s.kcal, s.sex);
-    return `${dietLabel(s.diet ?? 'any')} · ${kcal || s.protein ? `${kcal ? `${kcal.toLocaleString('en-GB')} kcal · ` : ''}${s.protein} g protein` : 'No targets'}`;
-  }
+  if (area === 'diet') return dietSummary();
   if (area === 'study') {
     // A paused plan says so, as Study and Settings do (review 4).
     const paused = s.pausedPlans ?? [];

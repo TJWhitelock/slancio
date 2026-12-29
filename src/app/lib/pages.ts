@@ -90,7 +90,8 @@ const PAGES0: Registry = {
       sub: 'Nutrition',
       kind: 'form',
       q: 'Your targets',
-      when: (_, x) => !!x.quick,
+      // "Tick meals" asks no goal (batch E); until food is answered the page counts, as most answers ask one.
+      when: (d, x) => !!x.quick && d.food !== 'meals',
       gaps: (d) => F.quickDietGaps('food-targets', d),
     },
     { key: 'diet-main', sub: 'Nutrition', kind: 'form', when: always, gaps: (d) => F.dietGaps('diet-main', d) },

@@ -197,7 +197,7 @@ const editArb: fc.Arbitrary<Edit> = fc.oneof(
       weight: fc.boolean(),
       body: fc.boolean(),
       kcal: fc.boolean(),
-      food: fc.constantFrom('meals' as const, 'mfp' as const, 'off' as const),
+      food: fc.constantFrom('meals' as const, 'mfp' as const, 'off' as const, 'aims' as const),
     })
     .map((t) => (c: Cfg) => {
       c.settings.track = { ...c.settings.track, ...t };
@@ -601,7 +601,7 @@ const BY_DESIGN = new RegExp(
     'class="fab"', // the add button
     'class="btn\\b[^"]*"', // buttons that change the day (Eat's add food, the snack buttons)
     'class="chips"', // Eat's quick add
-    'class="iconbtn x"', // Remove on Eat's "Anything else" rows (I-int r3 leftover)
+    'class="iconbtn x"', // Remove on Eat's rows of food added with no meal (I-int r3 leftover)
   ].join('|'),
 );
 const frozenView = (k: string, v: string): string =>

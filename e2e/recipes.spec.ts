@@ -177,7 +177,7 @@ test('no book icon until an import is live; then the list sized for your dinner,
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, { user: 'recipesa@example.com' });
   await page.goto('/#diet');
-  await expect(page.getByRole('heading', { name: 'Meals today' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enter today’s totals' })).toBeVisible();
   await expect(book(page)).toHaveCount(0);
   await importRecipes(baseURL);
   await page.reload();
@@ -618,7 +618,7 @@ test('a recipe added to a day before the cookbook still opens from its meal’s 
     await page.goto('/#diet');
     // The meal's row shows its aim, not the recipe (food rework, 22 Dec); the recipe is in its sheet.
     const row = mealRow(page, 'Dinner');
-    await expect(row).toContainText(/Aim \d+ kcal · \d+ g protein/);
+    await expect(row).toContainText(/Aim [\d,]+ kcal · \d+ g protein/);
     await row.getByRole('button').first().click();
     const see = sheet(page).getByRole('button', { name: /^See the recipe/ });
     await expect(see).toContainText(' kcal · ');

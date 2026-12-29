@@ -1709,7 +1709,6 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 /* Plan week's weekly check (ranked list 6): two questions on one surface, each a row of chips. */
 .wcheck{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s4)}
 .wcheck .ql + .chips,.wcheck .ql + [role=radiogroup]{margin-bottom:var(--s2)}
-.macroby{margin-bottom:var(--s2)}
 .subjrow{display:flex;align-items:center}
 .subjrow .rowbtn{flex:1;min-width:0}
 .subjadd .what.accent{color:var(--accent);font-weight:600}

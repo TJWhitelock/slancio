@@ -255,19 +255,19 @@ test('first run for a new person: About you and the areas, then each tab’s own
   await expect(page.locator('.ywrows > li').filter({ hasText: /^Sat/ })).toContainText('Long run');
   await page.getByRole('button', { name: 'Looks good' }).click();
 
-  // Nutrition: the diet (Everything first), allergies, how food is logged and the targets, worked out from About you.
+  // Nutrition: the diet (No limits first), allergies, how food is logged and the targets, worked out from About you.
   await expect(step).toHaveText('Nutrition');
   await expect(step).toBeFocused();
   await expect(
     page.getByRole('radiogroup', { name: 'What do you eat?' }).getByRole('radio').first(),
-  ).toHaveAccessibleName('Everything');
+  ).toHaveAccessibleName('No limits');
   await pick('What do you eat?', 'Vegan');
   // Allergies (18 Dec; 20 Dec: None a chip of its own beside Choose, which opens the list).
   const allergies = page.getByRole('group', { name: 'Allergies', exact: true });
   await expect(allergies.getByRole('button')).toHaveText(['None', /^Choose/]);
   await pickTicks(page, 'Allergies', ['Peanuts']);
   await expect(allergies.getByRole('button', { name: /^Peanuts/ })).toBeVisible();
-  await logFood(page, 'Track macros');
+  await logFood(page, 'Enter the day’s totals');
   await pick('A daily goal for calories and protein', 'Work them out for me');
   // No weigh-ins here (owner, 20 Dec: asked with the calculator only).
   await expect(page.getByText('How often do you want to weigh in?')).toHaveCount(0);
@@ -425,7 +425,7 @@ test('areas not chosen are hidden; switching one on brings its set-up back, and 
   await openSettings(page);
   await expect(page.getByRole('heading', { level: 2, name: 'Study', exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 2, name: 'Planner' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'What you track, 2 of 4 areas' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^What you track, Workouts, food(?!.*study)/ })).toBeVisible();
   await page.getByRole('button', { name: /^What you track/ }).click();
   await setSwitch(page, 'Study', true);
   await setSwitch(page, 'Your week', true);
@@ -551,7 +551,7 @@ test('the set-up flow at 320px with large text: choices 44px or more to tap, not
   for (let i = 0; i < 8 && !(await page.getByRole('button', { name: 'Don’t plan Exercise' }).isVisible()); i++)
     await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: 'Don’t plan Exercise' }).click();
-  await logFood(page, 'Track macros');
+  await logFood(page, 'Enter the day’s totals');
   await pick('A daily goal for calories and protein', 'Work them out for me');
   await check('Nutrition');
   await page.getByRole('button', { name: 'Don’t plan Nutrition' }).click();
@@ -629,9 +629,9 @@ test('the flow takes feet and inches, stone and pounds, and study in hours and m
   await expect(page.getByRole('button', { name: /^Change workouts: full body, 3 days/ })).toBeVisible();
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: /^(Next|Looks good)$/ }).click();
   // Nutrition: the calculator in feet and inches, stone and pounds.
-  await pick('What do you eat?', 'Everything');
+  await pick('What do you eat?', 'No limits');
   await pickTicks(page, 'Allergies', ['None']);
-  await logFood(page, 'Track macros');
+  await logFood(page, 'Enter the day’s totals');
   await pick('A daily goal for calories and protein', 'Work them out for me');
   // Born comes from About you (17 Dec): the calculator asks neither it nor an age.
   await expect(page.getByLabel('Age')).toHaveCount(0);

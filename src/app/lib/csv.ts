@@ -102,7 +102,8 @@ export function foodCsv(): string {
       // Logged without numbers: blank, not zero.
       if (m?.done) row(d, slotNameOn(s, d), m.n, m.nomac ? null : m.p, m.c, m.f, m.fi, m.nomac ? null : m.kcal);
     }
-    for (const x of r.food ?? []) row(d, 'Quick add', x.n, x.p, null, null, null, x.kcal);
+    // Food added with no meal (the + sheet's or the card's Add food).
+    for (const x of r.food ?? []) row(d, 'Other', x.n, x.p, null, null, null, x.kcal);
     const t = r.mfp;
     if (t && (t.kcal != null || t.p != null)) row(d, 'MyFitnessPal totals', 'Day total', t.p, t.c, t.f, t.fi, t.kcal);
   }

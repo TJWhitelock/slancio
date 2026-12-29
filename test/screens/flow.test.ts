@@ -195,7 +195,7 @@ describe('Nutrition', () => {
     // calculator only).
     d.food = 'meals';
     expect(F.dietProblem(d)).toBeNull();
-    d.food = 'mfp';
+    d.food = 'day';
     expect(F.dietProblem(d)).toBe('Choose a calorie and protein goal, or No goal');
     d.targets = 'own';
     expect(F.dietProblem(d)).toBe('Enter your calories and protein');
@@ -211,7 +211,7 @@ describe('Nutrition', () => {
       ...F.dietDraft(),
       diet: 'any' as const,
       allergens: [],
-      food: 'mfp' as const,
+      food: 'day' as const,
       targets: 'calc' as const,
       age: 30,
       height: 170,
@@ -239,7 +239,7 @@ describe('Nutrition', () => {
         ...F.dietDraft(),
         diet: 'vegan',
         allergens: ['peanuts'],
-        food: 'mfp',
+        food: 'day',
         targets: 'none',
         weigh: 'never',
       }),
@@ -254,7 +254,7 @@ describe('Nutrition', () => {
       ...F.dietDraft(),
       diet: 'any' as const,
       allergens: [],
-      food: 'mfp' as const,
+      food: 'day' as const,
       targets: 'calc' as const,
       age: 30,
       height: 170,
@@ -288,7 +288,7 @@ describe('Nutrition', () => {
       ...F.dietDraft(),
       diet: 'any' as const,
       allergens: [],
-      food: 'mfp' as const,
+      food: 'day' as const,
       targets: 'calc' as const,
       age: 16,
       height: 170,
@@ -443,7 +443,7 @@ describe('review fixes (15 Dec)', () => {
       ...F.dietDraft(),
       diet: 'any' as const,
       allergens: [],
-      food: 'mfp' as const,
+      food: 'day' as const,
       targets: 'calc' as const,
       age: 110,
       height: 170,
@@ -483,7 +483,7 @@ describe('answers in the flow count from the plan’s start', () => {
         ...F.dietDraft(),
         diet: 'any',
         allergens: [],
-        food: 'mfp',
+        food: 'day',
         targets: 'own',
         kcal: 2000,
         protein: 110,

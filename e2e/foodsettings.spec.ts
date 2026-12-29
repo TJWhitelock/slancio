@@ -165,6 +165,15 @@ test('set-up’s Nutrition card asks no "Meal suggestions"', async ({ browser, b
   const card = page.getByRole('region', { name: 'Set up Nutrition' });
   await expect(card.getByRole('radiogroup', { name: 'Diet' })).toBeVisible();
   await expect(card).not.toContainText(/Meal suggestions|Ideas for each meal/);
+  // How food is tracked, nothing picked (batch E); the targets and Show calories come with an answer that shows them.
+  await expect(
+    card.getByRole('radiogroup', { name: 'How you log food' }).getByRole('radio', { checked: true }),
+  ).toHaveCount(0);
+  await expect(card.getByRole('switch', { name: /^Show calories/ })).toHaveCount(0);
+  await card
+    .getByRole('radiogroup', { name: 'How you log food' })
+    .getByRole('radio', { name: /^Enter the day’s totals/ })
+    .click();
   await expect(card.getByRole('switch', { name: /^Show calories/ })).toBeVisible();
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'test-results/food-settings-5-setup.png' });

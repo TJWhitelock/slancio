@@ -276,12 +276,12 @@ test('The calculator’s day page has no stray rule above Exercise (P5)', async 
       'diet-main': async () => {
         await page
           .getByRole('radiogroup', { name: 'What do you eat?' })
-          .getByRole('radio', { name: 'Everything', exact: true })
+          .getByRole('radio', { name: 'No limits', exact: true })
           .click();
         await page.getByRole('group', { name: 'Allergies' }).getByRole('button', { name: 'None', exact: true }).click();
         await page
-          .getByRole('radiogroup', { name: 'How you’ll log food' })
-          .getByRole('radio', { name: /^Track macros/ })
+          .getByRole('group', { name: 'How you’ll log food', exact: true })
+          .getByRole('button', { name: 'Enter the day’s totals', exact: true })
           .click();
         await page
           .getByRole('radiogroup', { name: 'A daily goal for calories and protein' })

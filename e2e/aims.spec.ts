@@ -1,10 +1,10 @@
 // Aims per meal (food rework PR 1, owner 22 Dec 2026): the Nutrition tab's meals show each meal's aim (the day's
-// targets split 25 : 30 : 35 : 10) in place of an idea, with no shuffle and one foot line; Daily total has a small
-// aims table; "Tick it's done" shows the meal and its tick only; the meal sheet is the aim, Recent and "Type what you
+// targets split 25 : 30 : 35 : 10) in place of an idea, with no shuffle and one foot line; the day's totals have a
+// small aims table; "Tick meals" shows the meal and its tick only; the meal sheet is the aim, Recent and "Type what you
 // had". Today is unchanged. The clock is pinned (a Wednesday at 12:30), so nothing depends on the day the run is on.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { goTab } from './shell.ts';
+import { goTab, openSettings, toTab } from './shell.ts';
 
 /** Wednesday 16 Dec 2026, 12:30. */
 const AT = new Date(2026, 11, 16, 12, 30);
@@ -144,7 +144,8 @@ test('daily total: Enter today’s totals, then a small Aim per meal table of kc
   const page = await open(browser, baseURL, 'aimsb@example.com', 'day');
   // The hero's button enters the totals: no second row for it (readiness P5).
   await expect(page.getByRole('button', { name: 'Enter today’s totals' })).toBeVisible();
-  await expect(meals(page)).not.toContainText('Today’s totals');
+  // No meals to log, so no Meals today section (batch E: it held only an empty heading).
+  await expect(meals(page)).toHaveCount(0);
   const t = page.getByRole('table', { name: 'Aim per meal' });
   await expect(t.locator('thead th')).toHaveText(['kcal', 'Protein']);
   await expect(t.locator('tbody tr')).toHaveText([
@@ -159,11 +160,11 @@ test('daily total: Enter today’s totals, then a small Aim per meal table of kc
   expect(
     await page.locator('table.aims').evaluate((t) => t.scrollWidth <= (t.parentElement as HTMLElement).clientWidth),
   ).toBe(true);
-  await shot(page, '3-daily-total');
+  await shot(page, '3-daily-total', 'table.aims');
   await page.context().close();
 });
 
-test('Tick it’s done: each meal is its name and a tick, with no aim and no idea', async ({ browser, baseURL }) => {
+test('Tick meals: each meal is its name and a tick, with no aim and no idea', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'aimsc@example.com', 'tick');
   await expect(rows(page).locator('.what')).toHaveText([
@@ -195,8 +196,11 @@ test('320 px with text at 200%: the aims rows fit, the table fits its card with 
   await expect(rows(page)).toHaveCount(4);
   await tapsAndWidth(page, 'section[aria-labelledby="mp-h"]', 320);
   await shot(page, '5-narrow-per-meal');
-  // Daily total, switched on the tab: the table fits too.
-  await meals(page).getByRole('radio', { name: 'Daily total' }).click();
+  // Enter the day's totals (batch E: chosen in Settings › What you track): the table fits too.
+  await openSettings(page);
+  await page.getByRole('button', { name: /^What you track/ }).click();
+  await page.getByLabel('Enter the day’s totals').check();
+  await toTab(page, 'Nutrition');
   await expect(page.getByRole('table', { name: 'Aim per meal' })).toBeVisible();
   // At this size each meal's name goes above its figures, so the table fits its card: nothing scrolls inside it, and
   // every meal, figure and header (Protein too) is inside the card without scrolling.
@@ -215,7 +219,7 @@ test('320 px with text at 200%: the aims rows fit, the table fits its card with 
   expect(fit).toEqual({ scrolls: false, out: [], overflowing: [] });
   await expect(page.getByRole('columnheader', { name: 'Protein' })).toBeInViewport();
   await expect(page.getByRole('row', { name: /Dinner/ })).toContainText('42 g');
-  await tapsAndWidth(page, 'section[aria-labelledby="mp-h"]', 320);
+  await tapsAndWidth(page, 'section[aria-labelledby="ap-h"]', 320);
   await shot(page, '6-narrow-daily-total', 'table.aims');
   await page.context().close();
 });

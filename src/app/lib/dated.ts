@@ -198,12 +198,12 @@ const trackBits = (t: Track): number =>
   (t.weight ? 8 : 0) |
   (t.body ? 16 : 0) |
   (t.kcal ? 32 : 0) |
-  (t.food === 'meals' ? 64 : t.food === 'mfp' ? 128 : 0);
+  (t.food === 'meals' ? 64 : t.food === 'mfp' ? 128 : t.food === 'aims' ? 256 : 0);
 const fromBits = (n: number): Track => ({
   train: !!(n & 1),
   study: !!(n & 2),
   habits: !!(n & 4),
-  food: n & 64 ? 'meals' : n & 128 ? 'mfp' : 'off',
+  food: n & 64 ? 'meals' : n & 128 ? 'mfp' : n & 256 ? 'aims' : 'off',
   weight: !!(n & 8),
   body: !!(n & 16),
   kcal: !!(n & 32),
@@ -309,7 +309,7 @@ export function lastNightOf(k: string, now: Date = new Date()): string | null {
 }
 /** Which areas were tracked on a date. */
 export const trackingOn = (d: string): Track => dayTargets(d).track;
-/** Whether a day shows protein and calories (owner, 18 Dec): only with Track macros. With "Tick it's done" the day has
+/** Whether a day shows protein and calories (owner, 18 Dec): only with macros. With "Tick meals" the day has
  *  no macros anywhere but recipes: meals are ticked, nothing is weighed against a target. */
 export const macrosOnDay = (d: string): boolean => trackingOn(d).food === 'mfp';
 /** What Today's figures measure a day against, as it was that day: the areas tracked, the protein target, and the
@@ -1079,7 +1079,7 @@ export function weekTargets(d: string, upTo?: string): Target[] {
     out.push({ k: 'class', label: cap(classesNoun()), done: w.classes, of: w.classTarget, unit: 'n' });
   if (tr.study && w.studyTarget > 0)
     out.push({ k: 'study', label: 'Study', done: w.study, of: Math.round(w.studyTarget * 60), unit: 'min' });
-  // Only with Track macros (18 Dec): with "Tick it's done" there is no protein target to count.
+  // Only with macros (18 Dec): with "Tick meals" there is no protein target to count.
   if (tr.food === 'mfp' && s.protein > 0)
     out.push({
       k: 'protein',

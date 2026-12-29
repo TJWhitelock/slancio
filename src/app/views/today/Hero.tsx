@@ -309,15 +309,19 @@ export function Hero({ d, rec, hhmm, subj }: { d: string; rec: Day; hhmm: string
 export { shortHm } from '../../lib/words.ts';
 
 /**
- * The day's key figures as a strip of tiles: protein against the target, study done against what is planned, and brisk
- * walking against a day's share of the weekly goal. Each only while its area is tracked; none on a day off.
+ * The day's key figures as a strip of tiles: protein against the target (with Just show my targets, the aim alone),
+ * study done against what is planned, and brisk walking against a day's share of the weekly goal. Each only while its
+ * area is tracked; none on a day off.
  */
 export function Figures({ d, rec }: { d: string; rec: Day }): ReactNode {
   // A day gone by is measured against what it had then (Phase I): its areas, protein target and brisk goal.
   const ft = figureTargets(d),
     tr = ft.track;
   if (rec.off) return null;
-  const tiles: { k: string; l: string; v: string; of: string; f: number; ok: boolean }[] = [];
+  const tiles: { k: string; l: string; v: string; of: string; f?: number; ok: boolean }[] = [];
+  // Just show my targets (batch E): "Protein aim 125 g", with nothing logged against it (no "0 /" and no bar).
+  if (tr.food === 'aims' && ft.protein > 0)
+    tiles.push({ k: 'eat', l: 'Protein aim', v: String(ft.protein), of: 'g', ok: false });
   if (tr.food === 'mfp' && ft.protein > 0) {
     const p = Math.round(foodTotals(d).p);
     tiles.push({

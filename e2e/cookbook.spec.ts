@@ -531,10 +531,9 @@ test('the Recipes page has the meal, not the diet chips; the list its quick chip
   await expect(rows(page)).toHaveCount(7);
   // The diet in Settings is untouched.
   await page.goto('/#more/nutrition');
-  await expect(page.getByRole('radiogroup', { name: 'Diet' }).getByRole('radio', { name: 'Anything' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
+  await expect(
+    page.getByRole('radiogroup', { name: 'Diet' }).getByRole('radio', { name: 'No limits' }),
+  ).toHaveAttribute('aria-checked', 'true');
   await page.context().close();
 });
 

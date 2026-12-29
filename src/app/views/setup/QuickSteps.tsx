@@ -18,7 +18,7 @@ import { TickListField } from '../../components/pickers.tsx';
 import { CalcResult } from '../../components/CalcParts.tsx';
 import { Minus, Plus } from '../../components/icons.tsx';
 import { AimPage, LEVELS } from './ExerciseParts.tsx';
-import { BodyUnits } from './DietStep.tsx';
+import { BodyUnits, FoodLog } from './DietStep.tsx';
 import { dietLabel, DIET_ORDER, Grp, Seg } from './parts.tsx';
 
 type SetEx = (d: F.ExDraft) => void;
@@ -149,8 +149,16 @@ export function QuickRun({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   );
 }
 
-/** "What you eat": the diet, and allergies (None beside Choose). */
+/** "What you eat": the diet, allergies (None beside Choose), and how food is tracked (batch E). */
 export function QuickFood({ d, set }: { d: F.DietDraft; set: SetDiet }): ReactNode {
+  return (
+    <>
+      <QuickFoodWhat d={d} set={set} />
+      <FoodLog value={d.food} onPick={(v) => set({ ...d, food: v })} />
+    </>
+  );
+}
+function QuickFoodWhat({ d, set }: { d: F.DietDraft; set: SetDiet }): ReactNode {
   return (
     <Grp>
       <div data-q="diet">
@@ -177,11 +185,17 @@ export function QuickFood({ d, set }: { d: F.DietDraft; set: SetDiet }): ReactNo
 }
 
 /** Your targets under 18 or over 100 (the review, 23 Dec): the calculator isn't for those ages, so what the full pages
- *  offer then: your own calories and protein (the calorie floors as everywhere), or No goal. */
+ *  offer then: your own calories and protein (the calorie floors as everywhere), or No goal (not with Just show my
+ *  targets, which needs a goal to show). */
 function OwnTargets({ d, set }: { d: F.DietDraft; set: SetDiet }): ReactNode {
+  const none = F.noGoalOffered(d);
   return (
     <>
-      <p className="m0 muted qlead">The calculator is for ages 18 to 100. Enter your own numbers, or choose No goal.</p>
+      <p className="m0 muted qlead">
+        {none
+          ? 'The calculator is for ages 18 to 100. Enter your own numbers, or choose No goal.'
+          : 'The calculator is for ages 18 to 100. Enter your own numbers.'}
+      </p>
       <Grp>
         <div data-q="targets">
           <Seg
@@ -189,9 +203,9 @@ function OwnTargets({ d, set }: { d: F.DietDraft; set: SetDiet }): ReactNode {
             wrap
             items={[
               { v: 'own' as const, l: 'I know my numbers' },
-              { v: 'none' as const, l: 'No goal' },
+              ...(none ? [{ v: 'none' as const, l: 'No goal' }] : []),
             ]}
-            value={d.targets === 'own' || d.targets === 'none' ? d.targets : null}
+            value={d.targets === 'own' || (d.targets === 'none' && none) ? d.targets : null}
             onPick={(v) => set({ ...d, targets: v })}
           />
         </div>

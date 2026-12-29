@@ -71,6 +71,7 @@ const food = (o: Partial<F.DietDraft> = {}): F.DietDraft => ({
   ...F.dietDraft(),
   diet: 'any',
   allergens: [],
+  food: 'day',
   height: 170,
   weight: 70,
   day: 'sit',
@@ -89,7 +90,7 @@ describe('MUST 2: under 18 or over 100, Your targets offers own numbers or No ta
       ]);
       // Own numbers under the floor: the full pages' own words (kcalfloor.ts), nothing new.
       const own = { ...d, targets: 'own' as const, kcal: 600, protein: 60 };
-      const main = F.dietGaps('diet-main', { ...own, food: 'mfp' });
+      const main = F.dietGaps('diet-main', { ...own, food: 'day' });
       expect(F.quickDietGaps('food-targets', own)).toEqual(main);
       expect(main.length).toBeGreaterThan(0);
       // No goal: saved with no targets.

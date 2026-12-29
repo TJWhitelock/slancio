@@ -109,7 +109,7 @@ describe('protections from what the person entered stay', () => {
     ...F.dietDraft(),
     diet: 'any',
     allergens: [],
-    food: 'mfp',
+    food: 'day',
     targets: 'calc',
     age,
     height: 170,
@@ -121,12 +121,12 @@ describe('protections from what the person entered stay', () => {
   });
   it('the plain floors: under 1,200 refused for women', () => {
     useDocs({}, her());
-    const d = { ...F.dietDraft(), diet: 'any', allergens: [], food: 'mfp', targets: 'own', kcal: 1100, protein: 90 };
+    const d = { ...F.dietDraft(), diet: 'any', allergens: [], food: 'day', targets: 'own', kcal: 1100, protein: 90 };
     expect(F.dietGaps('diet-main', d as F.DietDraft).map((g) => g.q)).toContain('kcal');
   });
   it('under 18 from Born: typed targets held at 1,400 with no "use anyway"', () => {
     useDocs({}, her(undefined, `${Number(today().slice(0, 4)) - 16}-01`));
-    const d = { ...F.dietDraft(), diet: 'any', allergens: [], food: 'mfp', targets: 'own', kcal: 1300, kcalOk: 1300 };
+    const d = { ...F.dietDraft(), diet: 'any', allergens: [], food: 'day', targets: 'own', kcal: 1300, kcalOk: 1300 };
     expect(F.dietGaps('diet-main', { ...d, protein: 90 } as F.DietDraft).map((g) => g.q)).toContain('kcal');
   });
   it('BMI under 18.5: no Lose fat', () => {

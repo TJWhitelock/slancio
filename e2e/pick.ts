@@ -239,11 +239,12 @@ export async function pickTicks(page: Page, label: string, names: string[]): Pro
   await sheet.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(list).toHaveCount(0);
 }
-/** How you'll log food in set-up (owner, 18 Dec): "Tick it's done" or "Track macros", each a card. */
-export async function logFood(page: Page, which: 'Tick it’s done' | 'Track macros'): Promise<void> {
+/** How you'll log food in set-up (batch E, 29 Dec): one of four rows, each with its line. */
+export type FoodAnswer = 'Just show my targets' | 'Tick meals' | 'Enter the day’s totals' | 'Meal by meal';
+export async function logFood(page: Page, which: FoodAnswer): Promise<void> {
   await page
-    .getByRole('radiogroup', { name: 'How you’ll log food' })
-    .getByRole('radio', { name: new RegExp(`^${esc(which)}`) })
+    .getByRole('group', { name: 'How you’ll log food', exact: true })
+    .getByRole('button', { name: which, exact: true })
     .click();
 }
 /** The calculator's exercise (owner, 18 Dec): from the Exercise step when it was planned there, asked otherwise. */

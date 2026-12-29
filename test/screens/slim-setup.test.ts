@@ -125,12 +125,13 @@ describe('who sees the slim pages', () => {
 
 describe('the slim pages say what is missing', () => {
   beforeEach(() => slim());
-  it('What you eat: diet and allergies only; Your targets: body, day and aim', () => {
+  it('What you eat: diet, allergies and how food is tracked; Your targets: body, day and aim', () => {
     expect(F.quickDietGaps('food-what', F.dietDraft()).map((g) => g.problem)).toEqual([
       'Choose what you eat',
       'Choose your allergies, or None',
+      'Choose how you’ll log food',
     ]);
-    const d: F.DietDraft = { ...F.dietDraft(), diet: 'any', allergens: [] };
+    const d: F.DietDraft = { ...F.dietDraft(), diet: 'any', allergens: [], food: 'day' };
     expect(F.quickDietGaps('food-what', d)).toEqual([]);
     // Exercise isn't set up yet here, so the sessions a week are asked (from Exercise once it is).
     expect(F.quickDietGaps('food-targets', d).map((g) => g.label)).toEqual([
@@ -163,12 +164,13 @@ describe('what the slim answers plan (the same rules as the full pages)', () => 
     expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
     expect(exerciseOf(cfg()).plan?.cardio ?? null).toBeNull();
   });
-  it('Nutrition: Track macros worked out, height and weight kept, weigh-ins as they were', () => {
+  it('Nutrition: food tracked as chosen, targets worked out, height and weight kept, weigh-ins as they were', () => {
     expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
     const d: F.DietDraft = {
       ...F.dietDraft(),
       diet: 'vegetarian',
       allergens: [],
+      food: 'day',
       height: 170,
       weight: 70,
       day: 'sit',
@@ -183,6 +185,29 @@ describe('what the slim answers plan (the same rules as the full pages)', () => 
     expect(s.weighDays).toEqual([]);
     expect(s.diet).toBe('vegetarian');
   });
+  it('Just show my targets keeps the worked-out targets', () => {
+    expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
+    const d: F.DietDraft = {
+      ...F.dietDraft(),
+      diet: 'any',
+      allergens: [],
+      food: 'aims',
+      height: 170,
+      weight: 70,
+      day: 'sit',
+      aim: 'keep',
+    };
+    expect(F.saveArea('diet', d)).toBeNull();
+    expect(cfg().settings.track.food).toBe('aims');
+    expect(cfg().settings.protein).toBeGreaterThan(0);
+  });
+  it('Tick meals: no targets, and nothing about height or weight asked', () => {
+    expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
+    const d: F.DietDraft = { ...F.dietDraft(), diet: 'any', allergens: [], food: 'meals' };
+    expect(F.dietProblem(d)).toBeNull();
+    expect(F.saveArea('diet', d)).toBeNull();
+    expect([cfg().settings.track.food, cfg().settings.protein, cfg().settings.kcal]).toEqual(['meals', 0, 0]);
+  });
 });
 
 describe('Your week, and the end of the slim first run', () => {
@@ -195,6 +220,7 @@ describe('Your week, and the end of the slim first run', () => {
       ...F.dietDraft(),
       diet: 'any',
       allergens: [],
+      food: 'day',
       height: 170,
       weight: 70,
       day: 'sit',
@@ -220,6 +246,7 @@ describe('Settings › Exercise and Fine-tune', () => {
         ...F.dietDraft(),
         diet: 'any',
         allergens: [],
+        food: 'day',
         height: 170,
         weight: 70,
         day: 'sit',

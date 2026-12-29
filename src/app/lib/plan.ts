@@ -42,6 +42,7 @@ import { setsOn } from '../../shared/model/exercise.ts';
 import { firstSession } from '../../shared/model/gymdays.ts';
 import { asDone, type HomeFor } from '../../shared/model/swaps.ts';
 import { cleanAnswers } from '../../shared/model/trainer.ts';
+import { logsFood } from './foodlog.ts';
 
 /** Protein counts as on target at 90% of the target or more. The one rule for every screen. */
 export const PROTEIN_OK = 0.9;
@@ -576,7 +577,8 @@ export type PartKey = 'plan' | 'train' | 'eat' | 'move';
 export function activeParts(t: Track = tracking()): PartKey[] {
   const out: PartKey[] = ['plan'];
   if (t.train) out.push('train');
-  if (t.food !== 'off') out.push('eat');
+  // Nutrition counts its meals or totals: none with Just show my targets (nothing to log).
+  if (logsFood(t)) out.push('eat');
   // Move holds the habits and the weigh-in, so it shows when either is on.
   if (t.habits || t.weight) out.push('move');
   return out;

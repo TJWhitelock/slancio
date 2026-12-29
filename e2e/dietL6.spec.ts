@@ -51,7 +51,7 @@ test('Settings › Nutrition: the diet with Undo, allergies, protein only on "Us
   const page = await open(browser, baseURL, 'dietpage@example.com', undefined, 'mfp');
   await dietPage(page);
   const diet = app(page).getByRole('radiogroup', { name: 'Diet' });
-  await expect(diet.getByRole('radio')).toHaveText(['Vegetarian', 'Vegan', 'Pescatarian', 'Anything']);
+  await expect(diet.getByRole('radio')).toHaveText(['Vegetarian', 'Vegan', 'Pescatarian', 'No limits']);
   await expect(diet.getByRole('radio', { name: 'Vegetarian' })).toHaveAttribute('aria-checked', 'true');
   // Said once, on the Settings hub (13 Dec).
   await expect(app(page)).not.toContainText(FROM_TODAY);

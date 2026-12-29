@@ -39,7 +39,7 @@ export const LARGEST = `${LS}largest`;
  *  rather than the initial until Friends has loaded (the owner, 13 Dec). Not a document and never synced; it goes with
  *  the rest of this phone's copy when someone else signs in. */
 export const MYPIC = `${LS}mypic`;
-/** Track macros (owner, 18 Dec): whether this phone last logged the day's total or meal by meal ('day' or 'meal').
+/** Macros (owner, 18 Dec): whether this phone last logged the day's total or meal by meal ('day' or 'meal').
  *  Not a document and never synced: only which way the meals card opens. */
 /** Set-up answers not yet saved (owner, 19 Dec): `{v:1, exercise: {...}}`, so closing the app part-way through a
  *  set-up step keeps them. On this phone only, never synced; gone once the area is saved or dropped, or set-up ends. */

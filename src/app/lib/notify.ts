@@ -62,8 +62,11 @@ export function mealTimes(v: unknown): Partial<Record<MealSlot, string>> {
   }
   return out;
 }
-/** The meals eaten now (eating times, 22 Dec), whose reminders are sent. */
-export const mealsEaten = (): readonly MealSlot[] => slotsFor(eatsOf(cfg().settings.eats));
+/** The meals eaten now (eating times, 22 Dec), whose reminders are sent: none with Just show my targets (batch E), where
+ *  nothing is logged. Their times are kept on this phone, as for a snack no longer eaten (Q20), and are sent again once
+ *  food is logged. */
+export const mealsEaten = (): readonly MealSlot[] =>
+  cfg().settings.track.food === 'aims' ? [] : slotsFor(eatsOf(cfg().settings.eats));
 /** Notification settings' meal rows: the meals eaten now, named as the day names them. A reminder for a snack no
  *  longer eaten is kept but not sent, and not shown (Q20). */
 export function mealRows(): { k: MealSlot; t: string }[] {

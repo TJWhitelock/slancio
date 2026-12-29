@@ -574,12 +574,12 @@ describe('Settings: one row per area, each opening one page with all its setting
     expect(heads).toEqual(['Your plan', 'App', 'Your data']);
     for (const [row, value] of [
       ['Exercise', '[^<]* · Spin, 1 a week'],
-      // The protein target only with Track macros (18 Dec); this plan ticks meals.
-      ['Nutrition', 'Vegetarian'],
+      // The protein target only with the targets shown (18 Dec); this plan ticks meals (batch E: said).
+      ['Nutrition', 'Vegetarian · tick meals'],
       ['Study', '1 plan'],
       ['Your week', '[^<]+'],
       ['Habits', '\\d+ habits?'],
-      ['What you track', '4 of 4 areas'],
+      ['What you track', 'Workouts, food, study, habits'],
       ['Appearance', 'Berry · Auto'],
       ['Your name', 'Not set'],
     ])
@@ -604,7 +604,7 @@ describe('Settings: one row per area, each opening one page with all its setting
     const h = html('More');
     for (const x of ['Exercise', 'Study', 'Nutrition']) expect(h, x).not.toContain(`>${x}</span>`);
     expect(h).toContain('>Your week</span>');
-    expect(h).toMatch(/>What you track<\/span><\/span><span class="val num">1 of 4 areas</);
+    expect(h).toMatch(/>What you track<\/span><\/span><span class="val num">Habits</);
   });
   it('each area’s page holds its settings, the old pages’ values included', () => {
     useDocs();

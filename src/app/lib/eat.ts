@@ -1,6 +1,5 @@
 // Eat: protein through the week, today's bars, and one tip a day. Pure reads of the store.
 import { addD, diffD, today } from '../../shared/model/dates.ts';
-import { readDay } from './docs.ts';
 import { rolling7 } from './progress.ts';
 
 export interface ProteinDay {
@@ -50,25 +49,4 @@ export function ideaMacros(x: { kcal: number; p: number; noKcal?: true; label?: 
  *  `d` (today), or null when there are none (then the person may type one in, which is never kept). */
 export function weightNow(d: string = today()): number | null {
   return rolling7(addD(d, -27), d).at(-1)?.y ?? null;
-}
-
-/** The quick protein adds' names: they have their own buttons, so they are never offered again as recent foods. */
-export const QUICK = /^Protein \+\d+ g$/;
-/** The latest different foods logged under "Anything else" in the two weeks before `d`, newest first, at most five:
- *  for adding again with one tap. Names match whatever their case or spaces. */
-export function recentFoods(d: string): { n: string; kcal: number; p: number }[] {
-  const out: { n: string; kcal: number; p: number }[] = [],
-    seen = new Set<string>();
-  for (let i = 1; i <= 14 && out.length < 5; i++) {
-    const food = readDay(addD(d, -i)).food ?? [];
-    for (let j = food.length - 1; j >= 0 && out.length < 5; j--) {
-      const f = food[j],
-        n = f?.n.trim() ?? '',
-        key = n.toLowerCase();
-      if (!f || !n || QUICK.test(n) || seen.has(key)) continue;
-      seen.add(key);
-      out.push({ n, kcal: f.kcal || 0, p: f.p || 0 });
-    }
-  }
-  return out;
 }

@@ -36,8 +36,8 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
   expect(heads.map((h) => h.toLowerCase())).toEqual(['Your plan', 'App', 'Your data'].map((h) => h.toLowerCase()));
   for (const name of [
     /^Exercise, Your own · 3 days · Fixtureclass Barre, 1 a week$/,
-    // Tick it's done (18 Dec): the diet only, no protein.
-    /^Nutrition, Vegetarian$/,
+    // Tick meals (18 Dec): the diet and how food is tracked, no protein (review #28).
+    /^Nutrition, Vegetarian · tick meals$/,
     /^Study, 1 plan$/,
     /^Your week, 5 days a week$/,
     /^Habits, /,

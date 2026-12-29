@@ -16,7 +16,7 @@ export const DIET_NAME: Record<Diet, string> = {
   vegetarian: 'Vegetarian',
   vegan: 'Vegan',
   pescatarian: 'Pescatarian',
-  any: 'Anything',
+  any: 'No limits',
 };
 /** A new plan's diet until set-up asks, and the diet of a plan whose diet can't be read. */
 export const DEFAULT_DIET: Diet = 'vegetarian';

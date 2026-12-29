@@ -1,19 +1,20 @@
 // Aims per meal (food rework PR 1, owner 22 Dec 2026): what the Nutrition tab shows for a meal in place of an idea.
 // A meal's aim is the day's targets (dated: dayTargets) split by that day's eating times (dated: eats.ts; 25 : 30 :
 // 35 : 10, 25 : 30 : 35 eating 3 times a day, 20 : 25 : 30 and the snacks sharing 25% at 5 or 6), kcal and protein
-// only, and only with Track macros ("Tick it's done" shows no macros). Each snack's aim is its share (Q2). Nothing is
+// only, and only with the targets shown (macros, or Just show my targets; ticking meals shows no macros). Each snack's aim is its share (Q2). Nothing is
 // stored.
 import { kindOf, SLOTS } from '../../shared/model/defaults.ts';
 import type { DaySlot } from '../../shared/model/types.ts';
 import { MAIN_SPLIT_MORE, MEAL_SPLIT, type MealAims, mealAims, SNACKS } from '../../shared/recipes/rules.ts';
 import { dayTargets } from './dated.ts';
 import { eatsOn } from './eats.ts';
+import { showsTargets } from './foodlog.ts';
 
-/** A meal's aims on day `d`, or null (Tick it's done, a meal not eaten that day, or no targets). */
+/** A meal's aims on day `d`, or null (Tick meals, a meal not eaten that day, or no targets). */
 export function aimsOn(d: string, slot: DaySlot): MealAims | null {
   const t = dayTargets(d),
     times = eatsOn(d);
-  if (t.track.food !== 'mfp') return null;
+  if (!showsTargets(t.track)) return null;
   // A snack logged before switching down has no share that day: no aim.
   if (slot === 'amsnack' && times < 5) return null;
   if (slot === 'evesnack' && times < 6) return null;
@@ -22,7 +23,10 @@ export function aimsOn(d: string, slot: DaySlot): MealAims | null {
 
 /** "Aim 600 kcal · 36 g protein" (either part alone when only one is in use). */
 export function aimLine(a: MealAims): string {
-  const parts = [a.kcal !== null ? `${a.kcal} kcal` : '', a.protein !== null ? `${a.protein} g protein` : ''];
+  const parts = [
+    a.kcal !== null ? `${a.kcal.toLocaleString('en-GB')} kcal` : '',
+    a.protein !== null ? `${a.protein} g protein` : '',
+  ];
   return `Aim ${parts.filter(Boolean).join(' · ')}`;
 }
 

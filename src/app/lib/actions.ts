@@ -24,7 +24,7 @@ import { cleanDate, cleanTime } from '../../shared/model/validate.ts';
 import { after, asInput, moveStudyEvery, moveStudyWeek, skipOn } from './moves.ts';
 import { combine, type Done } from './planchange.ts';
 import { words } from './words.ts';
-import { isFrozen, lastNightOf, macrosOnDay } from './dated.ts';
+import { isFrozen, lastNightOf, macrosOnDay, trackingOn } from './dated.ts';
 import { macroBy } from './macroby.ts';
 import { slotNameOn } from './eats.ts';
 import { refreshReminders } from './notify.ts';
@@ -98,7 +98,6 @@ import {
 import type { HomeKit } from '../../shared/model/library.ts';
 import { cleanAnswers } from '../../shared/model/trainer.ts';
 import { activeGym, cap, classLabel, isWorkout, liteCuts, setsIn, workoutUnderWay } from './plan.ts';
-import { QUICK } from './eat.ts';
 import { running, runs } from './study.ts';
 import { hasAnyData } from './progress.ts';
 import {
@@ -793,7 +792,9 @@ export function toggleMeal(s: DaySlot): void {
   else buzzIf(meals.toggleMeal(d, s));
 }
 /* ----- meals as ideas (Phase I): nothing is logged until the person says what they had ----- */
-/** Stores a log, or says why not; in MyFitnessPal mode it opens the totals instead. */
+/** A log on day `d`: when it was ticked, and how food was tracked that day (a day gone by is logged as it was then). */
+const ateOn = (d: string): mw.AteOpts => ({ at: tickTime(d), food: trackingOn(d).food });
+/** Stores a log, or says why not; with the day’s totals it opens the totals instead. */
 function logged(r: ReturnType<typeof mw.logAte>, msg: string, d = date(), quiet = false): boolean {
   if (frozen(d)) return false;
   if (!r.ok) {
@@ -820,10 +821,10 @@ export function eatingOut(d: string, s: Slot, on: boolean): void {
   say(`${SLOTN[s]}: ${on ? 'eating out' : 'eating in'}`);
 }
 /** Log it (food rework PR 3, 22 Dec): a recipe logged today, at the moment of logging, whatever day is on screen (a
- *  sheet left open past midnight logs to the new day). With Track macros counted by the day's totals (Daily total, or
+ *  sheet left open past midnight logs to the new day). With macros counted by the day's totals (Enter the day’s totals, or
  *  totals entered), one portion's figures of the size shown are added to today's totals, with Undo putting them back
- *  exactly; no meal is logged. Otherwise to meal `s`: with Track macros its figures, as "I had the idea" logged them,
- *  with "Tick it's done" its name only. A meal logged already is replaced only if the sheet named it (`shown`, checked
+ *  exactly; no meal is logged. Otherwise to meal `s`: with macros its figures, as "I had the idea" logged them,
+ *  with "Tick meals" its name only. A meal logged already is replaced only if the sheet named it (`shown`, checked
  *  again now): if not, nothing is logged and false lets the sheet say what it would replace. From a recipe's page
  *  (`code`), the page's bar says what was logged and carries the Undo (UX review, 23 Dec), so it is only read out. */
 export function logRecipe(s: DaySlot, idea: mw.Idea, shown: string | null = null, code?: string): boolean {
@@ -848,7 +849,7 @@ export function logRecipe(s: DaySlot, idea: mw.Idea, shown: string | null = null
   }
   const had = readDay(t).meals?.[s];
   if (had?.done && had.n !== shown) return false;
-  const o = { at: tickTime(t) },
+  const o = ateOn(t),
     back = snapshot(names, t);
   const ok = logged(
     macrosOnDay(t)
@@ -884,15 +885,15 @@ export function unlogMeal(s: DaySlot): void {
 /** "I had the idea": logged exactly as typing it would. */
 export const logIdea = (s: DaySlot, idea: mw.Idea): boolean =>
   logged(
-    mw.logIdea(fresh(), readDay, date(), s, idea, { at: tickTime(date()) }),
+    mw.logIdea(fresh(), readDay, date(), s, idea, ateOn(date())),
     idea.out ? 'Logged: eating out' : `Logged: ${idea.n}`,
   );
 /** One of the recent meals again. */
 export const logRecent = (s: DaySlot, f: { n: string; kcal: number; p: number }): boolean =>
-  logged(mw.logRecent(fresh(), readDay, date(), f, s, { at: tickTime(date()) }), `Logged: ${f.n}`);
+  logged(mw.logRecent(fresh(), readDay, date(), f, s, ateOn(date())), `Logged: ${f.n}`);
 /** What was typed, with optional numbers; kept as an option for the meal when asked, with its allergens. */
 export const logAte = (s: DaySlot, o: Omit<mw.AteInput, 'slot'>): boolean =>
-  logged(mw.logAte(fresh(), readDay, date(), { ...o, slot: s }, { at: tickTime(date()) }), 'Saved');
+  logged(mw.logAte(fresh(), readDay, date(), { ...o, slot: s }, ateOn(date())), 'Saved');
 /** Saves the meal preferences (with Undo when asked for), and chooses the ideas again under them from today. `focus`
  *  (selectors) is where the focus goes now, as a removed row goes, and after Undo. */
 export function saveIdeaPrefs(prefs: mw.IdeaPrefs, msg?: string, focus?: { now: string; undo: string }): void {
@@ -934,13 +935,6 @@ export function clearMfp(): void {
 }
 export const addFood = (n: string, kcal: number | null, p: number | null): boolean =>
   finish(meals.addFood(date(), n, kcal, p));
-/** One tap on Eat: adds a quick protein amount or a recent food to the day, and reads it out. */
-export function quickFood(n: string, kcal: number, p: number): void {
-  if (!meals.addFood(date(), n, kcal, p).ok) return;
-  buzz();
-  // The totals move on screen, and the line can be deleted: read out.
-  say(`Added ${QUICK.test(n) ? `${p} g protein` : n}`);
-}
 export function deleteFood(i: number): void {
   // Not "Removed" with an Undo on a day saved as it was: the store keeps it as it was.
   if (frozen()) return;
@@ -1200,7 +1194,20 @@ export const savePlan = (start: string, weeks: number): void => plan.savePlan(st
 export const setUnits = (u: Units): void => plan.setUnits(u);
 export const setAppearance = (a: { look: Look; matchPhone: boolean; tint?: Tint }): void => plan.setAppearance(a);
 export const toggleShow = (k: string): void => plan.toggleShow(k);
-export const setTrack = (p: Parameters<typeof plan.setTrack>[0]): void => plan.setTrack(p);
+export function setTrack(p: Parameters<typeof plan.setTrack>[0]): void {
+  plan.setTrack(p);
+  if (p.food) foodRemindersFollow();
+}
+/** How food is tracked, one of the four answers (batch E), from today. */
+export function setFood(p: Parameters<typeof plan.setFood>[0]): void {
+  plan.setFood(p);
+  foodRemindersFollow();
+}
+/** How food is tracked changed (batch E review): meal reminders stop with Just show my targets and come back with a
+ *  way of logging (notify.ts mealsEaten), so this phone's reminders are sent again at once, as for eating times. */
+export function foodRemindersFollow(): void {
+  void refreshReminders();
+}
 
 /* ----- Phase L2: the short set-up and each area's own ----- */
 /** An area's set-up, finished on its tab: one Undo for all of it, which brings the card back. Nothing is kept when a
@@ -1214,6 +1221,7 @@ export function finishSetup(area: SetupArea, a: SetupAnswers | PlannerAnswers): 
     return false;
   }
   clearFail();
+  if (area === 'diet') foodRemindersFollow();
   setUpToast(area, back);
   return true;
 }
@@ -1251,6 +1259,7 @@ export function setArea(a: SetupArea, v: boolean): void {
   else if (a === 'diet') {
     if (v) plan.setTrack({ food: plan.lastFood() });
     else plan.dietOff();
+    foodRemindersFollow();
   } else plan.setPlanner(v);
 }
 /** The Planner area on or off (on again brings its set-up card back to Plan week). */

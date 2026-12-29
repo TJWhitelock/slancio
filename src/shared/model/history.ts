@@ -62,7 +62,7 @@ export const DATED_SETTINGS = [
   // Ranked list 7 (17 Dec): the study plans paused (null in a change for "none paused yet").
   'pausedPlans',
   'studyMonth',
-  // Track macros meal by meal or by the day's total (18 Dec), from the day it was switched.
+  // Macros meal by meal or by the day's total (18 Dec), from the day it was switched.
   'macroBy',
   // Eating times (22 Dec): the day's meal rows and count, from the day it was changed (null in a change: 4).
   'eats',

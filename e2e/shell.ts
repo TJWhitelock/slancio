@@ -3,6 +3,7 @@ import { type CDPSession, expect, type Locator, type Page } from '@playwright/te
 import {
   addSubject,
   exerciseSessions,
+  type FoodAnswer,
   logFood,
   pickBorn,
   pickChip,
@@ -118,6 +119,16 @@ export const here = (p: Page): Locator =>
  * Health's (with no segment bar when only one is on). Goes to any of them by its old tab name, as a person would: the
  * bottom tab, then the segment.
  */
+/** Adds food with no meal from the Nutrition tab's Add food (meal by meal): what it was and its protein. The "Anything
+ *  else" section and its quick protein chips went (batch E, review #22). */
+export async function addFoodNow(page: Page, name: string, protein: number): Promise<void> {
+  await page.locator('#app').getByRole('button', { name: 'Add food', exact: true }).click();
+  const sheet = page.locator('#sheet');
+  await sheet.getByLabel('What was it').fill(name);
+  await sheet.getByLabel('Protein (g)').fill(String(protein));
+  await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+}
 export async function goTab(page: Page, name: string): Promise<void> {
   const group =
     name === 'Today' || name === 'Feed' ? 'Home' : name === 'You' ? 'You' : name === 'Study' ? 'Study' : 'Health';
@@ -465,9 +476,9 @@ export const DEFAULTS: Record<string, PageDo> = {
   'ex-preview': async () => {},
   // Nutrition (20 Dec): the main page, then the calculator's pages when it is asked for.
   'diet-main': async (page) => {
-    await radio(page, 'What do you eat?', 'Everything');
+    await radio(page, 'What do you eat?', 'No limits');
     await pickTicks(page, 'Allergies', ['None']);
-    await logFood(page, 'Track macros');
+    await logFood(page, 'Enter the day’s totals');
     await radio(page, 'A daily goal for calories and protein', 'I know my numbers');
     await page.getByLabel('Calories', { exact: true }).fill('2000');
     await page.getByLabel('Protein (g)').fill('100');
@@ -494,9 +505,10 @@ export const DEFAULTS: Record<string, PageDo> = {
     await pickOption(page, 'Lifting so far', String(a['ex-level'] ?? 'Some'));
     await pickOption(page, 'Main aim', String(a['ex-aim'] ?? 'General fitness'));
   },
-  'food-what': async (page) => {
-    await radio(page, 'Diet', 'Everything');
+  'food-what': async (page, a) => {
+    await radio(page, 'Diet', 'No limits');
     await pickTicks(page, 'Allergies', ['None']);
+    await logFood(page, (a['food-log'] as FoodAnswer | undefined) ?? 'Enter the day’s totals');
   },
   'food-targets': async (page) => {
     await page.getByLabel('Height (cm)').fill('170');

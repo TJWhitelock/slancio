@@ -1,6 +1,6 @@
 // Phase I, meals as ideas (owner's decision, 8 Dec 19:10). A meal row shows "not logged yet" and an idea; nothing is
 // logged until the person says what they had. Pure, like weekplan.ts. What is stored when they log is exactly what the
-// app's own changes store: Day.meals with `own` ("I had something else") and Day.food ("Anything else"). Days where a
+// app's own changes store: Day.meals with `own` ("I had something else") and Day.food (food added with no meal). Days where a
 // planned meal was ticked under the old way keep their MealLog and still count as eaten.
 //
 // - ideaFor(): today's idea for a meal: the same for a date, meal and number of shuffles; it respects the meal
@@ -26,7 +26,7 @@ import { IDEA_LIBRARY, libMeal, type LibMeal } from '../../shared/model/meals.ts
 import { avoidWords, cleanPrefs, fits, type MealPrefs } from '../../shared/model/rotations.ts';
 import { cleanDate, cleanId, cleanTime } from '../../shared/model/validate.ts';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../shared/model/prefs.ts';
-import type { Cfg, Day, DaySlot, MealLog, Slot } from '../../shared/model/types.ts';
+import type { Cfg, Day, DaySlot, FoodTrack, MealLog, Slot } from '../../shared/model/types.ts';
 import { cleanIdeas, cleanPins, type Pin, type StoredIdeas, type Taste } from '../../shared/model/ideas.ts';
 import { dietAllows } from '../../shared/recipes/rules.ts';
 import { dietNow, dietOn, suggestionsOn } from './diet.ts';
@@ -911,7 +911,7 @@ export function shoppingIdeas(
 }
 
 /** Meals logged lately, newest first, each name once (whatever its case), at most `max`: what was typed or ticked for a
- *  meal, and foods under "Anything else", from the two weeks before `d`. For one-tap logging again. */
+ *  meal, and food added with no meal, from the two weeks before `d`. For one-tap logging again. */
 const RECENT_ORDER: readonly DaySlot[] = ['evesnack', 'snack', 'dinner', 'lunch', 'amsnack', 'breakfast'];
 export function recentMeals(dayOf: DayOf, d: string, max = 6): { n: string; kcal: number; p: number }[] {
   const out: { n: string; kcal: number; p: number }[] = [],
@@ -937,14 +937,14 @@ export function recentMeals(dayOf: DayOf, d: string, max = 6): { n: string; kcal
 
 /* ----- logging what you ate ----- */
 export interface AteInput {
-  /** What it was. Needed for a meal; for "Anything else" it may be blank if a number is given. */
+  /** What it was. Needed for a meal; with no meal it may be blank if a number is given. */
   n: string;
   p?: number | null;
   kcal?: number | null;
   c?: number | null;
   f?: number | null;
   fi?: number | null;
-  /** The meal it was. Left out, it goes under "Anything else" (Day.food), ticking no meal. */
+  /** The meal it was. Left out, it is food added with no meal (Day.food), ticking none. */
   slot?: DaySlot;
   /** With a meal: also keep it as one of that meal's options in the plan. */
   keep?: boolean;
@@ -960,6 +960,9 @@ export interface AteInput {
 export interface AteOpts {
   newId?: () => string;
   at?: string;
+  /** How food was tracked on that day (dated.ts trackingOn): a day gone by is logged as it was tracked then, as its
+   *  screens draw it (batch E review). Left out: as it is now. */
+  food?: FoodTrack;
 }
 export type AteRefusal = 'bad-date' | 'food-off' | 'mfp-mode' | 'no-name' | 'empty' | 'bad-number' | 'day-full';
 /** Whether a number typed in is usable: '' when it is, else what's wrong with it. */
@@ -980,9 +983,9 @@ export function logRoute(cfg: Cfg): 'sheet' | 'mfp' | null {
 /**
  * One "log what you ate" for Eat and Today's + menu. With a meal (`slot`) it is the meal sheet's "I had something
  * else" (changes/meals.ts saveAte): the meal counts as had, with what was typed; anything already logged for that meal
- * is replaced and returned as `replaced`, so the UI can say so. With no meal it is Eat's "Add food" (addFood), under
- * "Anything else". Tracking macros, a day with its totals entered refuses with 'mfp-mode' (the totals are what count), so the UI
- * should open the totals sheet instead. Use suggestSlot() for the meal to offer first.
+ * is replaced and returned as `replaced`, so the UI can say so. With no meal it is Eat's "Add food" (addFood): food
+ * added with no meal. Tracking macros, a day with its totals entered refuses with 'mfp-mode' (the totals are what
+ * count), so the UI should open the totals sheet instead. Use suggestSlot() for the meal to offer first.
  */
 export function logAte(
   cfg: Cfg,
@@ -994,9 +997,11 @@ export function logAte(
   | (Done & { where: 'slot' | 'other'; slot: DaySlot | null; replaced: MealLog | null; kept: boolean })
   | Refused<AteRefusal> {
   if (!cleanDate(d)) return refused('bad-date', 'Pick a day');
-  const food = cfg.settings.track.food;
+  const food = opts.food ?? cfg.settings.track.food;
   if (food === 'off') return refused('food-off', 'Food tracking is off');
-  // Track macros (18 Dec): meal by meal is allowed; a day with its totals entered counts those, so it asks for them.
+  // Just show my targets (batch E): nothing is logged.
+  if (food === 'aims') return refused('food-off', 'Nothing is logged with Just show my targets');
+  // Macros (18 Dec): meal by meal is allowed; a day with its totals entered counts those, so it asks for them.
   if (food === 'mfp' && dayOf(d)?.mfp) return refused('mfp-mode', "This day's totals are entered: change them instead");
   const bad = [
     numProblem(o.p, MAX_P),
@@ -1100,7 +1105,7 @@ export function logIdea(
   }
   return r;
 }
-/** One of the recent meals again, for a meal (or under "Anything else" with no meal). */
+/** One of the recent meals again, for a meal (or as food added with no meal). */
 export const logRecent = (
   cfg: Cfg,
   dayOf: DayOf,

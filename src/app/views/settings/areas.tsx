@@ -33,6 +33,7 @@ import { cardioValue } from './groups.tsx';
 import { DietPicker, Nutrients } from './diet.tsx';
 import { Group, Switch } from './parts.tsx';
 import { NumRow } from './targets.tsx';
+import { pickOf, pickWord, showsTargets } from '../../lib/foodlog.ts';
 
 /** A row that opens page `k`. */
 function Go({ k, value, title }: { k: string; value?: string; title?: string }): ReactNode {
@@ -243,17 +244,18 @@ const TICK_ANSWERS: readonly { v: 'always' | 'never'; l: string }[] = [
 ];
 
 /** Settings → Nutrition (food rework, 22 Dec): every diet setting on one page. The diet, allergies (recipes with them
- *  are never shown), meals a day (the aims and recipe portions follow it), the targets (Track macros only), the protein
- *  guide, the nutrients worth watching and, once a recipe import is live, the Recipes switches. The answers that only
- *  steered meal ideas (pins, budget, time to cook, foods to leave out and the rest) are not shown; their stored values
- *  are kept. */
+ *  are never shown), meals a day (the aims and recipe portions follow it), the targets (with macros or Just show my
+ *  targets), the protein guide, the nutrients worth watching and, once a recipe import is live, the Recipes switches.
+ *  The answers that only steered meal ideas (pins, budget, time to cook, foods to leave out and the rest) are not
+ *  shown; their stored values are kept. */
 export function NutritionSettings(): ReactNode {
   useEffect(() => {
     void loadRecipeStatus();
   }, []);
   const c = cfg(),
     s = c.settings,
-    macros = s.track.food === 'mfp',
+    // The targets show with macros and with Just show my targets (batch E); ticking meals weighs nothing.
+    targets = showsTargets(s.track),
     recipes = recipeStatus() === true;
   return (
     <>
@@ -273,8 +275,8 @@ export function NutritionSettings(): ReactNode {
       {/* Meals a day (eating times, 22 Dec): the day's meal rows follow it (from today), and so do the aims and recipe
           portions. A 3 4 5 6 bar with that choice's split written underneath (Q16), and the "another snack" offer. */}
       {s.track.food !== 'off' || recipes ? <MealsADay recipes={recipes} /> : null}
-      {/* Targets only with Track macros (18 Dec): "Tick it's done" weighs nothing. */}
-      {macros ? (
+      {/* Targets only while they are shown (18 Dec; batch E): "Tick meals" weighs nothing. */}
+      {targets ? (
         <Group id="nu-tg" title="Targets">
           {s.track.kcal ? <NumRow k="kcal" /> : null}
           <NumRow k="protein" />
@@ -431,7 +433,7 @@ function RecipeSwitches(): ReactNode {
   );
 }
 
-/** The hub's rows' values: "Your own · 3 days · Pilates weekly", "Vegetarian · 100 g protein". */
+/** The hub's rows' values: "Your own · 3 days · Pilates weekly", "No limits · targets only · 125 g protein". */
 export function exerciseValue(): string {
   const s = cfg().settings,
     cardio = cardioValue();
@@ -439,9 +441,18 @@ export function exerciseValue(): string {
     .filter(Boolean)
     .join(' · ');
 }
+/** The diet, how food is tracked (batch E, review #28) and, with targets, the protein a day; "Not set up" until
+ *  Nutrition is (nobody chose its starting values). */
 export const nutritionValue = (): string => {
-  const c = cfg();
-  return c.settings.track.food === 'mfp'
-    ? `${DIET_NAME[dietNow(c)]} · ${c.settings.protein} g protein`
-    : DIET_NAME[dietNow(c)];
+  const c = cfg(),
+    s = c.settings,
+    pick = pickOf(s.track.food, s.macroBy === 'meal');
+  if (needsSetup('diet', c)) return 'Not set up';
+  return [
+    DIET_NAME[dietNow(c)],
+    pick ? pickWord(pick) : '',
+    showsTargets(s.track) && s.protein > 0 ? `${s.protein} g protein` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 };

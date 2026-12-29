@@ -221,7 +221,7 @@ describe('spreadsheet downloads', () => {
       'date,meal,food,protein_g,carbs_g,fat_g,fibre_g,kcal',
       `${MON},Breakfast,"Oats, berries",25,,,,400`,
       `${MON},Lunch,Café lunch,,,,,`,
-      `${MON},Quick add,'=cmd,10,,,,100`,
+      `${MON},Other,'=cmd,10,,,,100`,
       '',
     ]);
   });

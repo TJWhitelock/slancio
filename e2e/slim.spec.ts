@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { aboutYou, openSettings, toTab } from './shell.ts';
-import { pickOption, pickTicks } from './pick.ts';
+import { logFood, pickOption, pickTicks } from './pick.ts';
 
 const AT = new Date('2026-12-23T12:30:00');
 const SHOTS = 'test-results/slim';
@@ -73,6 +73,7 @@ async function slimRun(page: Page, shot?: (name: string) => Promise<void>, cardi
   await expect(q(page)).toHaveText('What you eat');
   await radio(page, 'Diet', 'Vegetarian');
   await pickTicks(page, 'Allergies', ['None']);
+  await logFood(page, 'Enter the day’s totals');
   await shot?.('5-food-what');
   await next(page).click();
   await expect(q(page)).toHaveText('Your targets');
@@ -163,11 +164,20 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await expect(page.locator('#app .ywsum')).toHaveText('4 weights · 1 cardio · 2 rest days');
   await next(page).click();
 
-  // Nutrition: diet and allergies, then the targets worked out on the page.
+  // Nutrition: diet, allergies and how food is tracked (batch E: four rows, nothing picked), then the targets worked
+  // out on the page.
   await expect(q(page)).toHaveText('What you eat');
-  await expect(page.getByRole('radiogroup', { name: 'How you’ll log food' })).toHaveCount(0);
-  await radio(page, 'Diet', 'Everything');
+  const log = page.getByRole('group', { name: 'How you’ll log food', exact: true });
+  await expect(log.getByRole('button')).toHaveText([
+    /^Just show my targets/,
+    /^Tick meals/,
+    /^Enter the day’s totals/,
+    /^Meal by meal/,
+  ]);
+  await expect(log.getByRole('button', { pressed: true })).toHaveCount(0);
+  await radio(page, 'Diet', 'No limits');
   await pickTicks(page, 'Allergies', ['None']);
+  await logFood(page, 'Enter the day’s totals');
   await next(page).click();
   await expect(q(page)).toHaveText('Your targets');
   // Exercise sessions come from the plan: not asked.
@@ -194,7 +204,9 @@ test('the slim first run: two pages each for Exercise and Nutrition, Next on eve
   await expect(page.getByRole('button', { name: /^Change workouts/ })).toBeVisible();
   // No gym times without Your week (as on main for the same picks): no Times row.
   await expect(page.getByRole('button', { name: /^Change times/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Change food\. Everything · [\d,]+ kcal/ })).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /^Change food\. No limits · day’s totals · [\d,]+ kcal/ }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.locator('#tabs')).toBeVisible();
   // Your week stays off (nothing new on Today): no wake-up or bedtime rows, and Settings has no Your week row.

@@ -395,7 +395,7 @@ export function ShareSheet(): ReactNode {
       </div>
       <h3>Nutrition and body</h3>
       <div className="list">
-        {/* Tick it's done has no protein target (18 Dec). */}
+        {/* Tick meals has no protein target (18 Dec). */}
         {macrosOnDay(today()) ? row('protein', 'Protein target hit', 'The days you hit it, never your meals') : null}
         <div className="row">
           <span className="lbl">

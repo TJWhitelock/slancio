@@ -16,7 +16,7 @@ const unitFor = (unit: string, n: number): string => {
   const one = unit.replace(/s$/, '');
   return n === 1 ? one : `${one}s`;
 };
-/** "3 of 5 done", or "Nothing today" when a part has nothing in it. In MyFitnessPal mode Eat is one item: the
+/** "3 of 5 done", or "Nothing today" when a part has nothing in it. With the day’s totals Eat is one item: the
  *  day's totals. `t` is what the day tracked (dated.ts trackingOn), never the plan as it is now (I-int r3). */
 export const partText = (x: Count, unit: string, t: Track, byMeal = false): string =>
   !x.total

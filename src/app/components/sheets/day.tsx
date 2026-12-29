@@ -14,6 +14,8 @@ import { cfg, readDay } from '../../lib/docs.ts';
 import { blockMinutes, hiddenKind, isReminder, isWorkout } from '../../lib/plan.ts';
 import { isFrozen, plannedTimes, trackingOn } from '../../lib/dated.ts';
 import { timesMode } from '../../lib/areas.ts';
+import { logsFood } from '../../lib/foodlog.ts';
+import { macroBy } from '../../lib/macroby.ts';
 import { closeSheet, go, openSheet, setUi, type Sheet, ui } from '../../lib/ui.ts';
 import { ChoiceRows, Input, RowBtn } from '../ui.tsx';
 import { ChoiceField, TimeField, TimeWheelsField } from '../pickers.tsx';
@@ -42,8 +44,13 @@ export function addPaths(d: string): AddPath[] {
     ...(xid
       ? [{ l: 'Exercise', meta: 'A run, ride, swim or class', to: { k: 'cardioLog', d, id: xid } as Sheet }]
       : []),
-    ...(tr.food === 'meals' ? [{ l: 'Food', meta: 'A snack, drink or meal out', to: { k: 'food' } as Sheet }] : []),
-    ...(tr.food === 'mfp' ? [{ l: 'Food', meta: 'The day’s totals', to: { k: 'mfp' } as Sheet }] : []),
+    // Food follows how it is tracked (batch E): the day's totals, or food added (ticking meals, or meal by meal); none
+    // with Just show my targets.
+    ...(tr.food === 'mfp' && macroBy(d) === 'day'
+      ? [{ l: 'Food', meta: 'The day’s totals', to: { k: 'mfp' } as Sheet }]
+      : logsFood(tr)
+        ? [{ l: 'Food', meta: 'A snack, drink or meal out', to: { k: 'food' } as Sheet }]
+        : []),
     ...(tr.weight
       ? [{ l: 'Weigh-in', meta: d === today() ? 'Today’s weight' : 'The day’s weight', to: { k: 'weigh', d } as Sheet }]
       : []),

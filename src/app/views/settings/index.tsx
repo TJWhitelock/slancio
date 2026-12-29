@@ -33,7 +33,7 @@ import { ProgrammePage } from '../train/Programme.tsx';
 import { ExerciseSettings, exerciseValue, NutritionSettings, nutritionValue } from './areas.tsx';
 import { Workouts } from './workouts.tsx';
 import { Look } from './look.tsx';
-import { Track, WeighIns } from './track.tsx';
+import { Track, trackValue, WeighIns } from './track.tsx';
 import { Data } from './data.tsx';
 import { Privacy } from './privacy.tsx';
 import { Notify } from './notify.tsx';
@@ -56,7 +56,7 @@ import { FriendPage, FriendsPage, NotificationsPage, PostPage } from '../Friends
 import { Group, Tile } from './parts.tsx';
 import { StudySet } from './plans.tsx';
 import { Cardio, plansValue } from './groups.tsx';
-import { areaOn, fullName, SETUP_AREAS } from '../../lib/areas.ts';
+import { areaOn, fullName } from '../../lib/areas.ts';
 
 /** A row that opens page `k`, with its icon and current value. */
 function PageRow(p: { k: string; icon: ReactNode; value?: string; title?: string; opener?: string }): ReactNode {
@@ -111,10 +111,9 @@ function OnceRow(p: { title: string; k: 'name' | 'sex' | 'born'; value: string }
 /** The rows' values: short, and only what is true now. */
 function values(): Record<string, string> {
   const c = cfg(),
-    s = c.settings,
-    areas = SETUP_AREAS.filter((a) => areaOn(a, c)).length;
+    s = c.settings;
   return {
-    track: `${areas} of ${SETUP_AREAS.length} areas`,
+    track: trackValue(),
     habits: s.track.habits ? `${c.habits.length} ${c.habits.length === 1 ? 'habit' : 'habits'}` : 'Off',
     appearance: appearanceText(),
   };

@@ -143,7 +143,7 @@ export function cleanTrack(v: unknown): Track {
     train: tr.train !== false,
     study: tr.study !== false,
     habits: habitsOn,
-    food: tr.food === 'mfp' || tr.food === 'off' ? tr.food : 'meals',
+    food: tr.food === 'mfp' || tr.food === 'off' || tr.food === 'aims' ? tr.food : 'meals',
     // Added later: a plan from before keeps what it had (weigh-ins came with the habits; measurements were always on).
     weight: typeof tr.weight === 'boolean' ? tr.weight : habitsOn,
     body: tr.body !== false,
@@ -227,7 +227,7 @@ export function cleanSetup(v: unknown): Setup {
     todo: SETUP_AREAS.filter((a) => todo.includes(a)),
     planner: o.planner !== false,
     nudge: o.nudge !== false,
-    ...(o.food === 'meals' || o.food === 'mfp' ? { food: o.food } : {}),
+    ...(o.food === 'meals' || o.food === 'mfp' || o.food === 'aims' ? { food: o.food } : {}),
     ...(o.flow === true ? { flow: true as const } : {}),
     ...(o.times === true ? { times: true as const } : {}),
     planBy: o.planBy === 'days' ? 'days' : 'times',

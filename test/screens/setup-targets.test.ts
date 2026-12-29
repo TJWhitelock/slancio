@@ -146,7 +146,7 @@ describe('set-up keeps the answers (on unless switched off), and Settings works 
     ...F.dietDraft(),
     diet: 'any' as const,
     allergens: [],
-    food: 'mfp' as const,
+    food: 'day' as const,
     targets: 'calc' as const,
     age: 30,
     height: 170,

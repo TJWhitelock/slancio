@@ -38,9 +38,11 @@ export function Part({ title, info, children }: { title: string; info?: ReactNod
 export function FoodPart({ a, set, setA }: { a: SetupAnswers; set: SetAnswer; setA: SetAll }): ReactNode {
   const [own, setOwn] = useState(false),
     [used, setUsed] = useState(false);
-  // Targets that differ from the starting ones were chosen, even after hiding the numbers.
+  // Targets that differ from the starting ones were chosen, even after hiding the numbers. A blank plan has none to
+  // say (batch E review: never "0 g protein").
   const d0 = defaultAnswers(),
-    chosen = (['kcal', 'protein', 'carbs', 'fat', 'fibre'] as const).some((k) => a[k] !== d0[k]);
+    any = a.protein > 0 || a.kcal > 0,
+    chosen = any && (['kcal', 'protein', 'carbs', 'fat', 'fibre'] as const).some((k) => a[k] !== d0[k]);
   const mine = (k: 'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre', v: number): void => setA((o) => withOwn(o, k, v));
   return (
     <Part title="Food targets">
@@ -55,7 +57,7 @@ export function FoodPart({ a, set, setA }: { a: SetupAnswers; set: SetAnswer; se
           say('Targets filled in. You can still change them.');
         }}
       />
-      {used || own || chosen ? (
+      {!any ? null : used || own || chosen ? (
         <p className="m0 num">
           Your targets: {a.track.kcal ? <b>{a.kcal} kcal</b> : null}
           {a.track.kcal ? ' and ' : null}

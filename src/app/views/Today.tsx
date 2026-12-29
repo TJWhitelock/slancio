@@ -10,6 +10,7 @@ import { addD, dayFull, dow, pad, today } from '../../shared/model/dates.ts';
 import { splitDay, timeline } from '../lib/today.ts';
 import { dayCounts, dayTargets, firstDay, isFrozen, pctText, recordTimeline, trackingOn } from '../lib/dated.ts';
 import { mealsWords } from '../lib/macroby.ts';
+import { logsFood } from '../lib/foodlog.ts';
 import { areaOn, displayName, needsSetup, SETUP_AREAS, setupName, toFinish } from '../lib/areas.ts';
 import { cfg, readDay } from '../lib/docs.ts';
 import { actName } from '../lib/cardiowords.ts';
@@ -210,7 +211,7 @@ function DayPages({ d }: { d: string }): ReactNode {
     p = Math.round(foodTotals(d).p),
     target = dayTargets(d).protein;
   // Nothing before the plan began (L1 r2 #1): its pages would have nothing to show.
-  if (d < firstDay() || (!tr.train && (tr.food === 'off' || d > today()))) return null;
+  if (d < firstDay() || (!tr.train && (!logsFood(tr) || d > today()))) return null;
   return (
     <div className="list group daypages" role="group" aria-label={`${dayFull(dow(d))}, by area`}>
       {tr.train ? (
@@ -222,12 +223,12 @@ function DayPages({ d }: { d: string }): ReactNode {
           onClick={() => openDay('gym', d)}
         />
       ) : null}
-      {/* Food is logged on the day or after it. */}
-      {tr.food === 'off' || d > today() ? null : (
+      {/* Food is logged on the day or after it; with Just show my targets there is nothing logged to open. */}
+      {!logsFood(tr) || d > today() ? null : (
         <RowBtn
           title="Nutrition"
           meta={
-            // With "Tick it's done" (18 Dec): the meals ticked, no macros.
+            // With "Tick meals" (18 Dec): the meals ticked, no macros.
             tr.food === 'mfp'
               ? target > 0
                 ? `${p} of ${target} g protein`
