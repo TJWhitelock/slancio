@@ -233,6 +233,7 @@ export function cleanSetup(v: unknown): Setup {
     ...(typeof o.studyAt === 'string' && cleanTime(o.studyAt) ? { studyAt: cleanTime(o.studyAt) } : {}),
     ...((SPLIT_KEYS as readonly unknown[]).includes(o.splitPick) ? { splitPick: o.splitPick as string } : {}),
     ...(o.habits === true ? { habits: true as const } : {}),
+    ...(o.dietChosen === true ? { dietChosen: true as const } : {}),
   };
 }
 /** One weekday's blocks, up to 60, each cleaned: its id, times, label, kind, short text and minutes, and for a study

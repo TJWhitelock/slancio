@@ -1,6 +1,7 @@
 // Phase L2: each area's own set-up, in place on its tab the first time it is opened (Planner's on Plan week), and
 // Today's quiet "Finish setting up …" rows. Every card starts filled in from the plan as it is (set-up's usual answers
 // for a new plan, and Planner from the areas already set up), so Done with nothing changed keeps the plan as it is.
+// Nutrition's diet and how food is logged start with nothing picked, but a diet the person chose comes back (29 Dec).
 import { AreaStep } from './Flow.tsx';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { useState, type ReactNode } from 'react';
@@ -13,7 +14,7 @@ import { workNow } from '../../lib/workplan.ts';
 import { WorkEditor } from '../../components/WorkEditor.tsx';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { MAX_EXAMS } from '../../../shared/model/studyplans.ts';
-import { AREA_NAME, liftsNow } from '../../lib/areas.ts';
+import { AREA_NAME, liftsNow, setupOf } from '../../lib/areas.ts';
 import { DIET_NAME, DIETS } from '../../lib/diet.ts';
 import { cfg } from '../../lib/docs.ts';
 import { dietCardProblem, type PlannerAnswers, plannerFrom, plannerNext, type SetupAnswers } from '../../lib/setup.ts';
@@ -207,16 +208,17 @@ function StudySetup(): ReactNode {
   );
 }
 
-/** The plan's answers with no diet picked: Nutrition's card asks it with nothing picked (Tom, 29 Dec). */
-function noDiet(): SetupAnswers {
-  const { diet: _none, ...a } = answersNow();
-  return a;
+/** The plan's answers, with the diet only when the person chose it (set-up or Settings): a new plan's default is no
+ *  choice, so Nutrition's card asks it with nothing picked (Tom, 29 Dec). */
+function chosenDiet(): SetupAnswers {
+  const { diet, ...a } = answersNow();
+  return diet && setupOf(cfg()).dietChosen ? { ...a, diet } : a;
 }
 /** Diet: the diet type and how food is tracked (batch E: the same four as set-up; both with nothing picked), and with
  *  an answer that shows them the day's targets and Show calories; then the weigh-in days and body measurements (batch
  *  F, unticked). Done needs both answers, and Just show my targets a goal (as set-up). */
 function DietSetup(): ReactNode {
-  const [a, set, setA] = useAnswers(noDiet),
+  const [a, set, setA] = useAnswers(chosenDiet),
     [pick, setPick] = useState<FoodPick | null>(null),
     track = (p: Partial<SetupAnswers['track']>): void => setA((o) => ({ ...o, track: { ...o.track, ...p } })),
     choose = (v: FoodPick): void => {

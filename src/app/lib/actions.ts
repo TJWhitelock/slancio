@@ -1255,6 +1255,8 @@ export function setDietType(d: Diet): void {
     return;
   }
   commit(r);
+  // The person's choice now (29 Dec): Nutrition's set-up card brings it back.
+  plan.setDietChosen();
   // The radio shows it and a tap on the old one puts it back, so there is no message (toast plan Q3).
 }
 

@@ -7,7 +7,10 @@ import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
+import { needsSetup, setupOf } from '../../src/app/lib/areas.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
+import { defaultAnswers } from '../../src/app/lib/setup.ts';
+import { cleanSetup } from '../../src/shared/model/validate.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
 import { FOOD_PICKS, type FoodPick } from '../../src/app/lib/foodlog.ts';
@@ -210,6 +213,27 @@ describe('Nutrition’s set-up card', () => {
     expect(t).not.toContain('Food targets');
     expect(t).not.toContain('Show calories');
     expect(t).not.toMatch(/\b0 g protein/);
+  });
+  it('a diet the person chose comes back: picked in Settings, then Nutrition off and on again (29 Dec)', () => {
+    expect(setupOf(cfg()).dietChosen).toBeUndefined();
+    A.setDietType('vegan');
+    expect(setupOf(cfg()).dietChosen).toBe(true);
+    A.setArea('diet', false);
+    A.setArea('diet', true);
+    expect(needsSetup('diet')).toBe(true);
+    expect(pressed(card())).toEqual(['Vegan']);
+    // A new plan's default (Vegetarian) is no choice: blank, as above.
+    docs();
+    expect(pressed(card())).toEqual([]);
+  });
+  it('set-up records the diet as chosen, even when it is the one the plan had; the cleaner keeps it', () => {
+    docs({}, (c) => {
+      c.settings.diet = 'vegetarian';
+    });
+    expect(A.finishSetup('diet', { ...defaultAnswers(), diet: 'vegetarian' })).toBe(true);
+    expect(setupOf(cfg()).dietChosen).toBe(true);
+    expect(cleanSetup({ ...setupOf(cfg()) }).dietChosen).toBe(true);
+    expect(cleanSetup({ dietChosen: 'yes' }).dietChosen).toBeUndefined();
   });
   it('a blank plan never reads 0 g protein', async () => {
     const { FoodPart } = await import(

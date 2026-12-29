@@ -371,6 +371,8 @@ export function setUpDiet(a: SetupAnswers, t = todayNow()): Outcome {
     if (!r.ok) return refuse(r.problem);
     commit(r);
   }
+  // Chosen, even the diet the plan already had (29 Dec): set-up records it as the person's.
+  if (a.diet) plan.setDietChosen();
   // How food is tracked (batch E: one of four answers), with the day's totals or meal by meal for macros.
   if (a.track.food !== 'off') {
     const by = a.macroBy ?? (cfg().settings.macroBy === 'meal' ? 'meal' : 'day');

@@ -299,6 +299,9 @@ export interface Setup {
   splitPick?: string;
   /** Habits set-up (28 Dec): Habits was ticked on "What should Slancio plan?" and its pages are not finished yet. */
   habits?: true;
+  /** The diet was chosen by the person (set-up or Settings, 29 Dec), so Nutrition's card brings it back; a new plan's
+   *  default diet is no choice, and the card starts with none picked. */
+  dietChosen?: true;
 }
 export interface Cfg {
   v: 4;

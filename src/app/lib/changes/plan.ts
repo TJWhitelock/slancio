@@ -293,6 +293,16 @@ export function setUpDone(a: SetupArea): void {
   });
   save('cfg');
 }
+/** The diet is the person's choice (set-up or Settings, 29 Dec): Nutrition's set-up card brings it back. */
+export function setDietChosen(): void {
+  const s = cfg().settings,
+    st = cleanSetup(s.setup);
+  if (st.dietChosen) return;
+  dated(() => {
+    s.setup = { ...st, dietChosen: true };
+  });
+  save('cfg');
+}
 /** First run (15 Dec): the set-up flow is over. */
 export function endFlow(): void {
   const s = cfg().settings,
