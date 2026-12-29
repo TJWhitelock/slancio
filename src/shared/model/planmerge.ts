@@ -13,7 +13,7 @@
 // gone by is judged again (history.ts).
 import { loadCoach, mergeCoach } from './coach.ts';
 import { clone } from './dates.ts';
-import { cleanGoals, type Goals, mergeGoals } from './goals.ts';
+import { cleanGoals, defaultGoals, type Goals, mergeGoals } from './goals.ts';
 import { stable, withHistory } from './history.ts';
 import { cleanPhysio, mergePhysio } from './physio.ts';
 import { cleanMarks, mergeMarks } from './recipemarks.ts';
@@ -268,9 +268,15 @@ const own =
     return v === undefined ? undefined : { v: { [p]: v } };
   };
 
-/** The goals, area by area against the base: an area changed on one phone only takes that phone's (so the other
- *  phone's goals are never put back over it), changed on both keeps this phone's (a clash); then mergeGoals keeps the
- *  other device's past goals and makes this choice from today (goals.ts). Following training's dates goes the same way. */
+/** A goal as compared between phones: without the day it was set or its card was shown, which change without the
+ *  goal changing (Today showing the finished card, or the same goal set on another day). */
+const goalOf = (g: unknown): string =>
+  stable(JSON.parse(JSON.stringify(g ?? null, (k, v: unknown) => (k === 'set' || k === 'shown' ? undefined : v))));
+/** The goals, area by area against the base (a new plan's goals when none were stored): an area changed on one phone
+ *  only takes that phone's (so the other phone's goals are never put back over it), changed on both keeps this phone's
+ *  (a clash, unless both set the same goal); then mergeGoals keeps the other device's past goals, makes this choice
+ *  from today, and keeps the first day either phone showed a finished card (goals.ts). Following training's dates goes
+ *  the same way. */
 function goals(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash: boolean } | undefined {
   const gb = cleanGoals(b.goals),
     gm = cleanGoals(m.goals),
@@ -279,14 +285,15 @@ function goals(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash: boolean } | und
   if (gt?.v !== 1) return { v: { goals: m.goals }, clash: false };
   const mine = gm as Goals,
     theirs = gt as Goals,
-    base = gb?.v === 1 ? (gb as Goals) : undefined,
+    base = gb?.v === 1 ? (gb as Goals) : defaultGoals(),
     m2 = clone(mine);
   let clash = false;
   for (const k of ['training', 'study', 'follow'] as const) {
-    if (same(mine[k], base?.[k])) {
+    const changed = (g: Goals): boolean => goalOf(g[k]) !== goalOf(base[k]);
+    if (!changed(mine) && changed(theirs)) {
       if (theirs[k] === undefined) delete m2[k];
       else (m2 as unknown as Record<string, unknown>)[k] = clone(theirs[k]);
-    } else if (!same(theirs[k], base?.[k]) && !same(mine[k], theirs[k])) clash = true;
+    } else if (changed(mine) && changed(theirs) && goalOf(mine[k]) !== goalOf(theirs[k])) clash = true;
   }
   return { v: { goals: mergeGoals(m2, theirs, x.today) }, clash };
 }

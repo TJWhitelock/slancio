@@ -6,7 +6,7 @@ import { addD } from '../../src/shared/model/dates.ts';
 import { chooseSplit, exerciseOf, saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import type { Goal as RaceGoal } from '../../src/shared/model/goalplan.ts';
 import { gymDayOptions, startGoal } from '../../src/shared/model/gymdays.ts';
-import { defaultGoals } from '../../src/shared/model/goals.ts';
+import { defaultGoals, finishWith, type Goals, markShown, setDated, setFollow } from '../../src/shared/model/goals.ts';
 import { mergePlan3, mergeWords } from '../../src/shared/model/planmerge.ts';
 import type { StudyPlan } from '../../src/shared/model/studyplans.ts';
 import type { Block, Cfg } from '../../src/shared/model/types.ts';
@@ -107,5 +107,72 @@ describe('a cardio plan changed on both keeps this phone’s programme with it (
     expect(mergeWords(r.clashes, r)).toMatch(
       /Your programme and cardio plan were changed on both; this phone's were kept\./,
     );
+  });
+});
+
+describe('goals (should-fix 1 and 2, and the same goal set on both)', () => {
+  it('base with no goals stored: eating following here, training dated there: both kept', () => {
+    const base = edit(person(), (c) => void delete (c as { goals?: unknown }).goals);
+    const mine = edit(base, (c) => {
+      const r = setFollow(defaultGoals(), 'eating', true, TODAY, false);
+      if (!r.ok) throw new Error(r.problem);
+      c.goals = r.goals;
+    });
+    const theirs = edit(base, (c) => {
+      const r = setDated(defaultGoals(), 'training', { start: '2026-12-28', end: '2027-03-21' }, TODAY, false);
+      if (!r.ok) throw new Error(r.problem);
+      c.goals = r.goals;
+    });
+    const r = mergePlan3(base, mine, theirs, TODAY);
+    const g = r.cfg.goals as Goals;
+    expect(g.training.kind).toBe('dated');
+    expect(g.follow?.eating).toBeDefined();
+    expect(r.clashes).toEqual([]);
+  });
+  it('the finished card shown here, Run again chosen there: the new run stands, no clash', () => {
+    const base = edit(person(), (c) => {
+      const r = setDated(c.goals as Goals, 'training', { start: '2026-11-16', end: '2026-12-20' }, '2026-11-16');
+      if (!r.ok) throw new Error(r.problem);
+      c.goals = r.goals;
+    });
+    const mine = edit(base, (c) => {
+      const r = markShown(c.goals as Goals, 'training', TODAY);
+      if (!r.ok) throw new Error(r.problem);
+      c.goals = r.goals;
+    });
+    const theirs = edit(base, (c) => {
+      const r = finishWith(c.goals as Goals, 'training', 'again', TODAY);
+      if (!r.ok) throw new Error(r.problem);
+      c.goals = r.goals;
+    });
+    const r = mergePlan3(base, mine, theirs, TODAY);
+    expect(((r.cfg.goals as Goals).training as { end: string }).end).not.toBe('2026-12-20');
+    expect(r.clashes).toEqual([]);
+  });
+  it('the card shown here only: kept', () => {
+    const base = edit(person(), (c) => {
+      const r = setDated(c.goals as Goals, 'training', { start: '2026-11-16', end: '2026-12-20' }, '2026-11-16');
+      if (!r.ok) throw new Error(r.problem);
+      c.goals = r.goals;
+    });
+    const mine = edit(base, (c) => {
+      const r = markShown(c.goals as Goals, 'training', TODAY);
+      if (!r.ok) throw new Error(r.problem);
+      c.goals = r.goals;
+    });
+    const theirs = edit(base, (c) => void (c.settings.goal = 'there'));
+    const r = mergePlan3(base, mine, theirs, TODAY);
+    expect(((r.cfg.goals as Goals).training as { shown?: string }).shown).toBe(TODAY);
+  });
+  it('the same goal set on both phones on different days: no clash', () => {
+    const base = person(),
+      dated = (on: string) => (c: Cfg) => {
+        const r = setDated(c.goals as Goals, 'study', { start: '2026-12-28', end: '2027-03-28' }, on);
+        if (!r.ok) throw new Error(r.problem);
+        c.goals = r.goals;
+      },
+      r = mergePlan3(base, edit(base, dated('2026-12-27')), edit(base, dated(TODAY)), TODAY);
+    expect((r.cfg.goals as Goals).study).toMatchObject({ kind: 'dated', end: '2027-03-28' });
+    expect(r.clashes).toEqual([]);
   });
 });
