@@ -411,6 +411,8 @@ describe('Your first week’s Study line (Tom’s review, 28 Dec)', () => {
     expect(V.planWords(plan({ name: 'TEST', days: [120, 120, 120, 120, 120, 120, 120] }))).toBe('2 h every day');
     expect(V.planWords(plan({ days: [0, 30, 30, 30, 30, 30, 0] }))).toBe('30 min on Mon to Fri');
     expect(V.planWords(plan({ days: [0, 60, 30, 0, 30, 0, 0] }))).toBe('2 h a week on Mon, Tue, Thu');
+    // Different minutes on all seven days: one figure, then the days (review 4).
+    expect(V.planWords(plan({ days: [120, 60, 60, 60, 60, 60, 120] }))).toBe('9 h a week, every day');
     expect(V.planWords(plan({ target: 'weekly', week: 300 }))).toBe('5 h a week');
     expect(V.planWords(plan({}))).toBe('No study days yet');
   });
