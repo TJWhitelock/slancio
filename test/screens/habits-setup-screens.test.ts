@@ -375,6 +375,18 @@ describe('Today', () => {
     tick(TUE, 'wt');
     expect(row('wt', TUE)).toContain('aria-pressed="true"');
   });
+  it('Water with Hide numbers on: the tick, without the amount line', () => {
+    vi.setSystemTime(new Date(`${TUE}T13:10:00`));
+    docs({}, (c) => {
+      c.settings.start = addD(MON, -14);
+      c.settings.hideNumbers = true;
+      c.habits = [{ k: 'wt', label: 'Water', start: 'water' }];
+    });
+    const h = row('wt', TUE);
+    expect(text(h)).toContain('Water');
+    expect(text(h)).not.toContain('glasses');
+    expect(h).toContain('aria-pressed="false"');
+  });
   it('a habit is not ticked for last night', () => {
     vi.setSystemTime(new Date(`${TUE}T08:00:00`));
     tick(MON, 'rd');

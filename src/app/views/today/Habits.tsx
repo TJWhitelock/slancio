@@ -68,8 +68,9 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
     week = wk ? `${wk.done} of ${wk.of} this week` : '',
     goal = hide ? '' : goalText(h);
   if (!h.t) {
-    // Water (Tom, 28 Dec): the recommended amount under its name, a guide for the yes-or-no tick.
-    const what = h.size ? durWords(h.size) : h.start === 'water' ? WATER_LINE : '';
+    // Water (Tom, 28 Dec): the recommended amount under its name, a guide for the yes-or-no tick; not while numbers are
+    // hidden.
+    const what = h.size ? durWords(h.size) : h.start === 'water' && !hide ? WATER_LINE : '';
     return (
       <TickRow
         on={!!rec.hab?.[k]}

@@ -501,7 +501,8 @@ export const ownHabits = (): Habit[] => cfg().habits.filter((h) => !h.start || !
 export const pickedStarts = (): Set<HabitStart> =>
   new Set(cfg().habits.flatMap((h) => (h.start && !ownHabits().includes(h) ? [h.start] : [])));
 /** "Which habits?"'s Next: each start picked and not saved yet is added with nothing filled in, every day (they are
- *  daily, Tom's review, 28 Dec); a start or own habit taken off is removed. Checked whole first. Then "Your habits". Nothing picked: Habits goes off. */
+ *  daily, Tom's review, 28 Dec); a start or own habit taken off is removed. Checked whole first. Then "Your habits".
+ *  Nothing picked: Habits goes off. */
 export function savePicks(starts: ReadonlySet<HabitStart>, own: ReadonlySet<string>): string | null {
   const c = cfg(),
     mine = ownHabits(),
