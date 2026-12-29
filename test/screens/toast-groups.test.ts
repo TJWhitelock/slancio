@@ -72,13 +72,10 @@ describe('group b: what is there on screen is the confirmation', () => {
     expect(A.saveBlock(1, 'a', { label: 'Wake up', s: '07:15', e: '', kind: 'routine' })).toBe(true);
     saidOnly('Saved');
   });
-  it('a weekly target with nothing to wait for, a quick food, photos, and study time', () => {
+  it('a weekly target with nothing to wait for, photos, and study time', () => {
     start();
     expect(A.setWeeklyTarget('lifts', cfg().settings.lifts - 1)).toBe(true);
     saidOnly('Saved');
-    start();
-    A.quickFood('Protein +20 g', 80, 20);
-    saidOnly('Added 20 g protein');
     start();
     A.logPhotos();
     saidOnly('Photos logged');

@@ -698,7 +698,7 @@ describe('logging what you ate', () => {
     commit(r);
     expect(dayCounts(addD(MON, 3)).meals.done).toBe(1);
   });
-  it('with no meal chosen: adds it under "Anything else", as the app’s Add food does', () => {
+  it('with no meal chosen: adds it as food with no meal, as the app’s Add food does', () => {
     useMixed();
     const r = logAte(plan(), dayOf, MON, { n: 'Latte', p: 8, kcal: 120 });
     if (!r.ok) throw new Error(r.problem);

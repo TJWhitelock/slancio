@@ -110,3 +110,48 @@ describe('the Food page has no Daily total / Per meal switch', () => {
       expect(text(h)).not.toContain('Per meal');
     });
 });
+
+// "Anything else" (review #22, Tom: "remove it all"): the +10/+20/+30 g protein chips, the add-again chips and "+ Add a
+// snack, drink or meal out" go. Food is added from the card's Add food, a meal, or the + sheet; what was added with no
+// meal still shows with the meals, with Remove.
+describe('the Food page without “Anything else”', () => {
+  const added = { food: [{ n: 'Latte', kcal: 120, p: 8 }] };
+  for (const [name, tw] of [
+    ['tick meals', ticks],
+    ['meal by meal', byMeal],
+    ['totals', totals],
+  ] as const)
+    it(`${name}: no section, no protein chips, no add link`, () => {
+      plan0(tw);
+      const h = page(),
+        t = text(h);
+      expect(t).not.toContain('Anything else');
+      expect(t).not.toMatch(/\+\d+ g protein/);
+      expect(t).not.toContain('Add a snack, drink or meal out');
+      expect(h).not.toContain('Quick protein');
+      expect(h).not.toContain('Add again');
+    });
+  it('food added with no meal still shows with the meals, with Remove', () => {
+    setDocs({ [TODAY]: added }, byMeal);
+    setUi({ date: TODAY, tab: 'food' });
+    const h = page();
+    expect(text(h)).toMatch(/Latte 120 kcal · 8 g protein/);
+    expect(h).toContain('aria-label="Remove Latte"');
+    // In the meals' own list, not a section of its own.
+    expect(h.split('aria-labelledby="mp-h"')[1]?.split('</section>')[0]).toContain('Remove Latte');
+  });
+  it('with the day’s totals entered, it says that food added isn’t counted', () => {
+    setDocs({ [TODAY]: { ...added, mfp: { kcal: 2000, p: 110, c: null, f: null, fi: null } } }, totals);
+    setUi({ date: TODAY, tab: 'food' });
+    const t = text(page());
+    expect(t).toContain('Latte');
+    expect(t).toContain('This day’s totals count, so food added isn’t counted.');
+  });
+  it('the quick adds’ code is gone', async () => {
+    const A = await at<Record<string, unknown>>('lib/actions.ts'),
+      eat = await at<Record<string, unknown>>('lib/eat.ts');
+    expect(A.quickFood).toBeUndefined();
+    expect(eat.recentFoods).toBeUndefined();
+    expect(eat.QUICK).toBeUndefined();
+  });
+});

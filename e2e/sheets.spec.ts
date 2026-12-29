@@ -976,9 +976,12 @@ test('the delete step suggests skipping for a row that can be skipped; a note on
 test('chips look 36px tall and take a tap across 44px', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'sheetchipsmacros@example.com');
-  // Today has no chips now (single choices are rows); Eat's quick protein amounts are chips (Track macros).
-  await toTab(page, 'Nutrition');
-  const chip = page.locator('button.chip').first();
+  // Today has no chips now (single choices are rows); a stretch from the library asks how long with chips.
+  await openSettings(page);
+  await page.getByRole('button', { name: /^Exercise/ }).click();
+  await page.getByRole('button', { name: 'Stretches', exact: true }).click();
+  await page.locator('#sheet .list button').first().click();
+  const chip = page.locator('#sheet button.chip').first();
   // Into the middle of the screen: at its bottom edge the tab bar, which floats over the page, would take the taps.
   await chip.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   const b = await chip.boundingBox();

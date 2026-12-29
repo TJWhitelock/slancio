@@ -2,7 +2,7 @@
 // message, and no tap ever ended that, so after one tap (on Undo, say) every later message stayed up for good.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { addToToday, lastWeek, said, toTab } from './shell.ts';
+import { addFoodNow, addToToday, lastWeek, said, toTab } from './shell.ts';
 
 /** The phone's clock, the same on every run: last week's Wednesday, mid-morning. Timers still run, so messages go on
  *  their own time. */
@@ -49,10 +49,9 @@ async function addThenRemove(page: Page, name: string, touch: boolean): Promise<
 test('on a phone, tapping Undo does not keep that message or later ones up', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'toasttouch@example.com', true);
-  // A quick add is there on screen: no message, the words read out.
+  // Food added is there on screen: no message.
   await toTab(page, 'Nutrition');
-  await page.getByRole('button', { name: '+20 g protein' }).tap();
-  await expect(said(page)).toContainText('Added 20 g protein');
+  await addFoodNow(page, 'Shake', 20);
   await expect(shown(page)).toHaveCount(0);
   await toTab(page, 'Today');
   await addThenRemove(page, 'Touch test', true);

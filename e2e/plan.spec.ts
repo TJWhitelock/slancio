@@ -282,7 +282,7 @@ test('a day saved as it was (its plan compacted away) reads "Saved as it was", s
           [mon]: {
             t: { fx1: { m: 0, k: 'routine', l: MARK.block } },
             hab: { steps: true },
-            // Something under "Anything else", which the day keeps as it was.
+            // Food added with no meal, which the day keeps as it was.
             food: [{ n: 'Fixturesnack', kcal: 100, p: 10 }],
           },
         },
@@ -308,7 +308,7 @@ test('a day saved as it was (its plan compacted away) reads "Saved as it was", s
   const dayRows = page.locator('#app .daypages');
   await dayRows.getByRole('button', { name: /^Nutrition/ }).click();
   await expect(page.locator('#app .saved')).toHaveText('Saved as it was');
-  // What it had under "Anything else" shows, with no Remove: the day can't change (I-int r3 leftover).
+  // The food it had added with no meal shows, with no Remove: the day can't change (I-int r3 leftover).
   await expect(page.locator('ul.foods li.row')).toContainText('Fixturesnack');
   await expect(page.getByRole('button', { name: 'Remove Fixturesnack' })).toHaveCount(0);
   // Nothing on it changes the day: only the macros toggle and the way back are left.
@@ -330,8 +330,10 @@ test('a day saved as it was (its plan compacted away) reads "Saved as it was", s
   await page.getByRole('button', { name: 'Back to Today' }).click();
   await goTab(page, 'Nutrition');
   await expect(page.locator('#app .saved')).toHaveCount(0);
-  // Tick it's done (18 Dec): the hero counts meals; adding is the list's own button.
-  await expect(page.locator('#app').getByRole('button', { name: 'Add a snack, drink or meal out' })).toBeVisible();
+  // Tick meals (18 Dec): the hero counts meals; food is added from the + sheet or a meal ("Anything else" went,
+  // review #22).
+  await expect(page.locator('#app').getByRole('button', { name: 'Add a snack, drink or meal out' })).toHaveCount(0);
+  await expect(page.locator('#app .meals li.row').first()).toBeVisible();
   await page.context().close();
 });
 

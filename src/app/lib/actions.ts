@@ -98,7 +98,6 @@ import {
 import type { HomeKit } from '../../shared/model/library.ts';
 import { cleanAnswers } from '../../shared/model/trainer.ts';
 import { activeGym, cap, classLabel, isWorkout, liteCuts, setsIn, workoutUnderWay } from './plan.ts';
-import { QUICK } from './eat.ts';
 import { running, runs } from './study.ts';
 import { hasAnyData } from './progress.ts';
 import {
@@ -934,13 +933,6 @@ export function clearMfp(): void {
 }
 export const addFood = (n: string, kcal: number | null, p: number | null): boolean =>
   finish(meals.addFood(date(), n, kcal, p));
-/** One tap on Eat: adds a quick protein amount or a recent food to the day, and reads it out. */
-export function quickFood(n: string, kcal: number, p: number): void {
-  if (!meals.addFood(date(), n, kcal, p).ok) return;
-  buzz();
-  // The totals move on screen, and the line can be deleted: read out.
-  say(`Added ${QUICK.test(n) ? `${p} g protein` : n}`);
-}
 export function deleteFood(i: number): void {
   // Not "Removed" with an Undo on a day saved as it was: the store keeps it as it was.
   if (frozen()) return;

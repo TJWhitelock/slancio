@@ -1,5 +1,5 @@
 // Phase 15, body and food by choice: weigh-ins are their own switch, body measurements and photos are opt-in (off for
-// new plans), calories can be hidden, and quick protein adds and recent foods make logging food one tap.
+// new plans), and calories can be hidden.
 import { describe, expect, it } from 'vitest';
 import { _setDocsForTest, body } from '../../src/app/lib/docs.ts';
 import { addD } from '../../src/shared/model/dates.ts';
@@ -10,7 +10,6 @@ import { dayCounts, ringParts } from '../../src/app/lib/plan.ts';
 import { timeline } from '../../src/app/lib/today.ts';
 import { reminders } from '../../src/app/lib/reminders.ts';
 import { buildPlan, defaultAnswers } from '../../src/app/lib/setup.ts';
-import { recentFoods } from '../../src/app/lib/eat.ts';
 import type { Day, Track } from '../../src/shared/model/types.ts';
 
 const MON = '2026-11-16'; // the starter plan weighs in on Mondays
@@ -67,34 +66,6 @@ describe('body measurements and photos by choice', () => {
     expect(reminders('2026-11-20').some((r) => r.k === 'meas' || r.k === 'photo')).toBe(false);
     setup({ body: true });
     expect(reminders('2026-11-20').some((r) => r.k === 'meas')).toBe(true);
-  });
-});
-
-describe('recent foods', () => {
-  it('lists the latest different things logged in the last two weeks, newest first, at most five', () => {
-    const f = (n: string, p: number) => ({ n, kcal: p * 4, p });
-    setup(
-      {},
-      {
-        '2026-11-10': { food: [f('Old soup', 5)] } as Day,
-        '2026-11-25': { food: [f('Yoghurt', 15), f('Shake', 25)] } as Day,
-        '2026-11-26': { food: [f('Shake', 25), f('Wrap', 30), f('Bar', 20), f('Eggs', 18), f('Tuna', 28)] } as Day,
-      },
-    );
-    expect(recentFoods('2026-11-27').map((x) => x.n)).toEqual(['Tuna', 'Eggs', 'Bar', 'Wrap', 'Shake']);
-    expect(recentFoods('2026-11-27').some((x) => x.n === 'Old soup')).toBe(false); // over two weeks ago
-  });
-  it('leaves out today, the quick protein adds, and repeats that differ only in case or spaces', () => {
-    const f = (n: string, p: number) => ({ n, kcal: p * 4, p });
-    setup(
-      {},
-      {
-        '2026-11-25': { food: [f('shake ', 25), f('Protein +20 g', 20)] } as Day,
-        '2026-11-26': { food: [f('Shake', 25)] } as Day,
-        '2026-11-27': { food: [f('Today only', 10)] } as Day,
-      },
-    );
-    expect(recentFoods('2026-11-27').map((x) => x.n)).toEqual(['Shake']);
   });
 });
 

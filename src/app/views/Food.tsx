@@ -10,14 +10,13 @@ import { MealRow } from './today/Timeline.tsx';
 import { allDays, cfg, readDay } from '../lib/docs.ts';
 import { openSheet, ui } from '../lib/ui.ts';
 import * as A from '../lib/actions.ts';
-import { macroRows, proteinWeek, recentFoods, tipOfDay, weekLine } from '../lib/eat.ts';
+import { macroRows, proteinWeek, tipOfDay, weekLine } from '../lib/eat.ts';
 import { words } from '../lib/words.ts';
 import { Acc } from '../components/ui.tsx';
 import { Spark } from './Progress.tsx';
 import { rolling7, weeklyTrend } from '../lib/progress.ts';
 import { macroBy, mealsWords } from '../lib/macroby.ts';
 import { NavBar } from '../components/NavBar.tsx';
-import { Plus } from '../components/icons.tsx';
 import { foodWeek } from '../lib/foodweek.ts';
 import { recalcOffer } from '../lib/recalc.ts';
 
@@ -160,37 +159,6 @@ function Recalc({ d }: { d: string }): ReactNode {
         </button>
       </div>
     </div>
-  );
-}
-
-/** One tap to log protein: +10, +20 or +30 g, and the last few things logged here, to add again. */
-function QuickAdd({ d }: { d: string }): ReactNode {
-  const recent = recentFoods(d);
-  return (
-    <>
-      <div className="chips" role="group" aria-label="Quick protein">
-        {[10, 20, 30].map((g) => (
-          <button type="button" key={g} className="chip" onClick={() => A.quickFood(`Protein +${g} g`, g * 4, g)}>
-            +{g} g protein
-          </button>
-        ))}
-      </div>
-      {recent.length ? (
-        <div className="chips" role="group" aria-label="Add again">
-          {recent.map((f) => (
-            <button
-              type="button"
-              key={f.n}
-              className="chip"
-              aria-label={`Add ${f.n} again`}
-              onClick={() => A.quickFood(f.n, f.kcal, f.p)}
-            >
-              {f.n}
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </>
   );
 }
 
@@ -340,7 +308,6 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
     isToday = d === today(),
     // What the day tracked, not the plan as it is now (I-int r3).
     tr = trackingOn(d),
-    kcalOn = tr.kcal,
     macros = tr.food === 'mfp',
     by = macroBy(d),
     // Meal by meal that day (dated); a day with its totals entered counts them whatever it says.
@@ -350,7 +317,10 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
     // The day's meal rows follow its eating times (owner, 22 Dec: 3 to 6), with any other meal logged that day.
     slots = daySlots(d),
     aims = slots.map((sl) => (aimDay ? aimsOn(d, sl) : null)),
-    aimShown = slots.some((sl, i) => aims[i] && !rec.meals?.[sl]?.done);
+    aimShown = slots.some((sl, i) => aims[i] && !rec.meals?.[sl]?.done),
+    // The day's totals are what is logged: no meal rows.
+    totalsDay = macros && by === 'day',
+    foods = rec.food ?? [];
   // The parts about today only: last week, the body, the recalculate offer and the tips.
   const todayOnly =
     day || !isToday ? null : (
@@ -373,87 +343,80 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
   return (
     <>
       <EatHero d={d} />
-      {/* The shared order (combined review, 14 Dec): now, this week, the meals, quick add, the body, your plan. */}
+      {/* The shared order (combined review, 14 Dec): now, this week, the meals, the body, your plan. */}
       {/* Protein by day only with Track macros (18 Dec). */}
       {macros ? <ProteinWeek d={d} /> : null}
-      <section className="tsec" aria-labelledby="mp-h">
-        <div className="secth">
-          <h2 id="mp-h">{isToday ? 'Meals today' : 'Meals'}</h2>
-        </div>
-        {frozen ? <p className="m0 hsub saved">Saved as it was</p> : null}
-        {/* Track macros by the day: the hero's button enters the totals (readiness P5: no second row for it). */}
-        {macros && by === 'day' && !frozen ? null : (
-          // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
-          <ul className="rows group meals" role="list">
-            {slots.map((sl, i) => {
-              const a = aims[i];
-              return <MealRow key={sl} slot={sl} d={d} aim={a ? aimLine(a) : null} readOnly={frozen} />;
-            })}
-          </ul>
-        )}
-        {aimShown && !(macros && by === 'day') ? <small className="foot">{aimsFoot(d)}</small> : null}
-        {ft.mfp && macros && byMealDay ? (
-          <small className="foot">
-            This day’s totals are entered, so they count. Clear them to count meal by meal.
-          </small>
-        ) : null}
-      </section>
+      {/* Track macros by the day: the hero's button enters the totals (readiness P5: no second row for it), so the
+          section shows only for food added with no meal, or a day saved as it was. */}
+      {totalsDay && !foods.length && !frozen ? null : (
+        <section className="tsec" aria-labelledby="mp-h">
+          <div className="secth">
+            <h2 id="mp-h">{isToday ? 'Meals today' : 'Meals'}</h2>
+          </div>
+          {frozen ? <p className="m0 hsub saved">Saved as it was</p> : null}
+          {totalsDay && !frozen ? null : (
+            // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
+            <ul className="rows group meals" role="list">
+              {slots.map((sl, i) => {
+                const a = aims[i];
+                return <MealRow key={sl} slot={sl} d={d} aim={a ? aimLine(a) : null} readOnly={frozen} />;
+              })}
+            </ul>
+          )}
+          {/* Food added with no meal (the + sheet's or the card's Add food; "Anything else" went, review #22). */}
+          {foods.length ? <FoodRows d={d} /> : null}
+          {aimShown && !totalsDay ? <small className="foot">{aimsFoot(d)}</small> : null}
+          {ft.mfp && macros && byMealDay ? (
+            <small className="foot">
+              This day’s totals are entered, so they count. Clear them to count meal by meal.
+            </small>
+          ) : null}
+          {ft.mfp && foods.length ? (
+            <small className="foot">This day’s totals count, so food added isn’t counted.</small>
+          ) : null}
+        </section>
+      )}
       {macros && by === 'day' && !frozen && aimDay ? <AimTable d={d} /> : null}
       {/* Recipes is the top bar's book icon (the one way in, no copy here). */}
-      <section className="tsec" aria-labelledby="ae-h">
-        <div className="secth">
-          <h2 id="ae-h">Anything else</h2>
-        </div>
-        {rec.food?.length ? (
-          // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
-          <ul className="rows group foods" role="list">
-            {rec.food.map((f, i) => (
-              <li key={i} className="row">
-                <span className="lbl">
-                  <span className="what">{f.n}</span>
-                  {/* Its macros only with Track macros (18 Dec). */}
-                  {macros ? (
-                    <small className="num">
-                      {[kcalOn ? `${(f.kcal || 0).toLocaleString('en-GB')} kcal` : '', `${f.p || 0} g protein`]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </small>
-                  ) : null}
-                </span>
-                {/* A day saved as it was keeps what it had: no Remove (the store refuses it). */}
-                {frozen ? null : (
-                  <button
-                    type="button"
-                    className="iconbtn x"
-                    onClick={() => A.deleteFood(i)}
-                    aria-label={`Remove ${f.n}`}
-                  >
-                    ×
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {ft.mfp ? (
-          <small className="foot">This day’s totals count, so food added here isn’t counted.</small>
-        ) : frozen ? null : (
-          <>
-            {/* "+20 g protein" and the like only with Track macros (18 Dec). */}
-            {macros ? <QuickAdd d={d} /> : null}
-            <button type="button" className="btn text sm self-start" onClick={() => openSheet({ k: 'food' })}>
-              <Plus />
-              Add a snack, drink or meal out
-            </button>
-          </>
-        )}
-      </section>
       {todayOnly}
     </>
   );
 }
 
-/** Daily total (food rework, 22 Dec): no meal rows to carry the aims, so a small table of each meal's kcal and protein
+/** Food added to day `d` with no meal, under the meals: each with its figures (with macros) and Remove (not on a day
+ *  saved as it was, which the store refuses). */
+function FoodRows({ d }: { d: string }): ReactNode {
+  const tr = trackingOn(d),
+    macros = tr.food === 'mfp',
+    frozen = isFrozen(d);
+  return (
+    // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
+    <ul className="rows group foods" role="list">
+      {(readDay(d).food ?? []).map((f, i) => (
+        <li key={i} className="row">
+          <span className="lbl">
+            <span className="what">{f.n}</span>
+            {/* Its macros only with Track macros (18 Dec). */}
+            {macros ? (
+              <small className="num">
+                {[tr.kcal ? `${(f.kcal || 0).toLocaleString('en-GB')} kcal` : '', `${f.p || 0} g protein`]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </small>
+            ) : null}
+          </span>
+          {frozen ? null : (
+            <button type="button" className="iconbtn x" onClick={() => A.deleteFood(i)} aria-label={`Remove ${f.n}`}>
+              ×
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The day's totals (food rework, 22 Dec): no meal rows to carry the aims, so a small table of each meal's kcal and protein
  *  (protein alone with calories off; no snack eating 3 times a day). */
 function AimTable({ d }: { d: string }): ReactNode {
   const slots = daySlots(d),
