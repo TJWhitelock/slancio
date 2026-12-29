@@ -199,23 +199,38 @@ function LastLook(): ReactNode {
     times = F.timesNow(),
     planId = useId(),
     timesId = useId(),
-    // Where the times are changed: the gym's days and time (or planned cardio's, or the set sessions), and Study;
-    // both: which, in a sheet.
+    // Where the times are changed: the gym's time or the set sessions', planned cardio's (on the Cardio page, 29 Dec)
+    // and Study's; two or more: which, in a sheet.
     targets = F.timesTargets(),
-    openTimes = (a: 'exercise' | 'study'): void =>
-      a === 'exercise' ? F.openArea('exercise', F.exTimesPage()) : F.openArea('study'),
+    openTimes = (a: F.TimesTarget): void =>
+      a === 'exercise'
+        ? F.openArea('exercise', lifts ? 'ex-lift-week' : 'ex-sets')
+        : a === 'cardio'
+          ? F.openArea('exercise', 'ex-cardio')
+          : F.openArea('study'),
     timesAt = (): void => {
       const [one, two] = targets;
       if (two) openSheet({ k: 'pick', id: timesId });
       else if (one) openTimes(one);
     },
+    // The gym's time and the set sessions' own ("football Sat 10:00"), as the Times row lists them.
     gymAt = lifts ? F.plannedGymTime() : '',
-    // Planned cardio's times (batch D: its Cardio start time, or the automatic one), with a row of their own that
-    // opens the Cardio page, where that time is (29 Dec).
-    cardioAt = F.cardioTimesNow(),
-    cardioRow = F.cardioTimesAt(),
+    exAt = [gymAt ? `Gym ${gymAt}` : '', ...F.setTimesNow()].filter(Boolean).join(' · '),
+    cardioAt = F.cardioTimes(),
     studyAt = F.studyTimeNow(),
-    unplaced = F.studyUnplaced();
+    unplaced = F.studyUnplaced(),
+    row = (a: F.TimesTarget, what: string, line: string): ReactNode => (
+      <ChangeRow
+        key={a}
+        what={what}
+        line={line || 'Not set'}
+        value={line ? 'Change' : 'Add'}
+        open={() => {
+          closeSheet();
+          openTimes(a);
+        }}
+      />
+    );
   // "Training for an event?" ticked on the Cardio page (batch D): the goal sheet opens over this page, once.
   useEffect(() => {
     F.openEventWish();
@@ -224,35 +239,9 @@ function LastLook(): ReactNode {
     title: 'Times',
     body: (
       <div className="list group">
-        <ChangeRow
-          what={lifts ? 'Gym and sessions' : 'Sessions'}
-          line={((t) => t.charAt(0).toUpperCase() + t.slice(1))(
-            [gymAt ? `Gym ${gymAt}` : '', cardioRow ? '' : cardioAt].filter(Boolean).join(' · '),
-          )}
-          open={() => {
-            closeSheet();
-            F.openArea('exercise', lifts ? 'ex-lift-week' : 'ex-sets');
-          }}
-        />
-        {cardioRow ? (
-          <ChangeRow
-            what="Cardio"
-            line={cardioAt.replace(/^cardio /, '')}
-            open={() => {
-              closeSheet();
-              F.openArea('exercise', 'ex-cardio');
-            }}
-          />
-        ) : null}
-        <ChangeRow
-          what="Study"
-          line={studyAt || 'Not set'}
-          value={studyAt ? 'Change' : 'Add'}
-          open={() => {
-            closeSheet();
-            openTimes('study');
-          }}
-        />
+        {targets.includes('exercise') ? row('exercise', lifts ? 'Gym and sessions' : 'Sessions', exAt) : null}
+        {targets.includes('cardio') ? row('cardio', 'Cardio', cardioAt) : null}
+        {targets.includes('study') ? row('study', 'Study', studyAt) : null}
       </div>
     ),
   });

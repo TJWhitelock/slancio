@@ -860,17 +860,33 @@ export function studyUnplaced(): number[] {
     (sch[d] ?? []).some((b) => b.kind === 'study' && b.by === 'setup' && !!b.p && !b.s),
   );
 }
+/** What Your first week's Times row changes the times of. */
+export type TimesTarget = 'exercise' | 'cardio' | 'study';
 /** Where Your first week's Times row changes the times (review nit, 26 Dec): Exercise (the gym time, or the set
- *  sessions' times) and Study when a subject has study days (a weekly target has no time). None: no Times row. */
-export function timesTargets(): ('exercise' | 'study')[] {
-  const areas = flowAreas();
+ *  sessions' times), planned cardio's on the Cardio page (29 Dec: its Cardio start time is there), and Study when a
+ *  subject has study days (a weekly target has no time). Two or more: a sheet asks which. None: no Times row. */
+export function timesTargets(): TimesTarget[] {
+  const areas = flowAreas(),
+    ex = areas.includes('exercise'),
+    cardio = ex && cardioTimesAt(),
+    c = exerciseOf(cfg()).plan?.cardio,
+    sets = (c?.fixed ?? []).some((x) => !x.any) || (c?.extra ?? []).length > 0;
   return [
-    ...(areas.includes('exercise') ? ['exercise' as const] : []),
+    // Exercise's own times: the gym's, or the set sessions'; with neither, still the row (its times can be added).
+    ...(ex && (liftsNow() || sets || !cardio) ? ['exercise' as const] : []),
+    ...(cardio ? ['cardio' as const] : []),
     ...(areas.includes('study') && studyPlans().some((p) => p.target === 'daily' && p.days.some((m) => m > 0))
       ? ['study' as const]
       : []),
   ];
 }
+/** The set sessions with a time of their own, as Your first week names them ("football Sat 10:00"). */
+export const setTimesNow = (): string[] =>
+  areaOn('exercise')
+    ? (exerciseOf(cfg()).plan?.cardio?.fixed ?? [])
+        .filter((x) => !!x.at && !x.any)
+        .map((x) => `${sessionName(x).toLowerCase()} ${DN[x.day]} ${x.at}`)
+    : [];
 /** The times planned cardio has in the week from `mon` (its Cardio start time, or the Planner's), earliest first. */
 function plannedCardioTimes(mon: string): string[] {
   return [
@@ -883,23 +899,18 @@ function plannedCardioTimes(mon: string): string[] {
     ),
   ].sort();
 }
-/** The planned cardio's times for Your first week's Times sheet ("cardio 09:00 and 18:00"), or ''. */
-export const cardioTimesNow = (): string => {
-  const ts = areaOn('exercise') ? plannedCardioTimes(lookMonday()) : [];
-  return ts.length ? `cardio ${ts.join(' and ')}` : '';
-};
+/** The planned cardio's times this week, bare ("09:00 and 18:00"), or ''. */
+export const cardioTimes = (): string => (areaOn('exercise') ? plannedCardioTimes(lookMonday()).join(' and ') : '');
+/** The planned cardio's times as the Times row says them ("cardio 09:00 and 18:00"), or ''. */
+export const cardioTimesNow = (): string => (cardioTimes() ? `cardio ${cardioTimes()}` : '');
 /** Planned cardio has a time to change, by Days and times: the Times sheet's Cardio row, which opens the Cardio page
  *  (its Cardio start time is there, 29 Dec). */
-export const cardioTimesAt = (): boolean => timesMode() && !!cardioTimesNow();
-/** Where the Times row opens Exercise: the gym's Start time on Your training week; with no weight training, planned
- *  cardio's on the Cardio page; else the set sessions'. */
-export const exTimesPage = (): ExPage => (liftsNow() ? 'ex-lift-week' : cardioTimesAt() ? 'ex-cardio' : 'ex-sets');
+export const cardioTimesAt = (): boolean => timesMode() && !!cardioTimes();
 /** The Times row on Your first week (owner, 26 Dec): the gym time, the study time and each set session's, as the week
  *  has them ("Gym 18:00 · study 19:30 · football Sat 10:00"), or '' when none is set. */
 export function timesNow(): string {
   const gym = liftsNow() ? plannedGymTime() : '',
     study = areaOn('study') ? studyTimeNow() : '',
-    fixed = areaOn('exercise') ? (exerciseOf(cfg()).plan?.cardio?.fixed ?? []).filter((x) => !!x.at && !x.any) : [],
     // The planned cardio (Tom's review, 28 Dec: the runs were at 09:00, the row said only the gym): at its Cardio start
     // time (batch D), or with none set when the week puts it, the free time after work or 09:00 on a day without work.
     // A set session with a time of its own is listed by its name below.
@@ -909,7 +920,7 @@ export function timesNow(): string {
     gym ? `Gym ${gym}` : '',
     cardio.length ? `cardio ${cardio.join(' and ')}` : '',
     study ? `study ${study}` : '',
-    ...fixed.map((x) => `${sessionName(x).toLowerCase()} ${DN[x.day]} ${x.at}`),
+    ...setTimesNow(),
   ]
     .filter(Boolean)
     .join(' · ');

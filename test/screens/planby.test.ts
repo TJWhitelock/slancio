@@ -596,30 +596,48 @@ describe('the Times row opens where the times are', () => {
     expect(F.timesTargets()).toEqual([]);
     expect(text(await draw('last'))).not.toMatch(/Times (Not set|.* )?(Add|Change)/);
   });
-  it('planned cardio: a Cardio row in Times opens the Cardio page, where its start time is (29 Dec)', async () => {
+  it('planned cardio is a Times target of its own: the sheet opens whenever there are two (29 Dec)', async () => {
     const run: Partial<F.ExDraft> = { cardio: 'yes', cardioActs: ['run'], cardioPer: 2, cardioMins: 30, cardioLong: 0 };
+    // Weights and cardio, no timed study (the usual "both"): the gym's time and the cardio's, so the sheet asks which.
     await start('times');
     expect(
       F.saveArea('exercise', training({ avail: [1, 2, 3, 4, 5, 6, 0], gymTime: '18:00', cardioRun: '20', ...run })),
     ).toBeNull();
-    expect(F.cardioTimesAt()).toBe(true);
-    // The gym's time on Your training week; the cardio's on the Cardio page.
-    expect(F.exTimesPage()).toBe('ex-lift-week');
+    expect(F.timesTargets()).toEqual(['exercise', 'cardio']);
+    expect(F.cardioTimes()).toMatch(/^\d\d:\d\d( and \d\d:\d\d)*$/);
+    expect(F.cardioTimesNow()).toBe(`cardio ${F.cardioTimes()}`);
     const flow = readFileSync(fileURLToPath(new URL('../../src/app/views/setup/Flow.tsx', import.meta.url)), 'utf8');
-    expect(flow).toMatch(/what="Cardio"[\s\S]*?F\.openArea\('exercise', 'ex-cardio'\)/);
-    // Cardio only: the one Times target opens the Cardio page.
+    expect(flow).toContain("targets.includes('cardio') ? row('cardio', 'Cardio', cardioAt)");
+    expect(flow).toMatch(/a === 'cardio'[\s\S]*?'ex-cardio'/);
+    // Cardio only, nothing else timed: the one target, the Cardio page.
     await start('times');
     expect(F.saveArea('exercise', { ...F.exDraft(), avail: [1, 3, 5], cardioRun: '20', ...run })).toBeNull();
-    expect(F.exTimesPage()).toBe('ex-cardio');
-    // Weight training with no planned cardio: no Cardio row.
+    expect(F.timesTargets()).toEqual(['cardio']);
+    // Cardio only with a set session at its own time (on Set sessions): both, so both pages can be reached (S2), and
+    // the Sessions row names it.
+    await start('times');
+    const ride = { id: 'c1', day: 6, act: 'cycle' as const, type: 'tempo' as const, keep: true as const, at: '10:00' };
+    expect(
+      F.saveArea('exercise', {
+        ...F.exDraft(),
+        avail: [1, 3, 5, 6],
+        cardioRun: '20',
+        ...run,
+        cardioSet: 'yes',
+        cardioList: [ride],
+      }),
+    ).toBeNull();
+    expect(F.timesTargets()).toEqual(['exercise', 'cardio']);
+    expect(F.setTimesNow()).toEqual([expect.stringMatching(/ Sat 10:00$/)]);
+    // Weight training with no planned cardio: no Cardio target.
     await start('times');
     expect(F.saveArea('exercise', training({ gymTime: '18:00' }))).toBeNull();
-    expect(F.cardioTimesAt()).toBe(false);
-    // Just the days: no planned time to change, so cardio only opens the set sessions as before.
+    expect(F.timesTargets()).toEqual(['exercise']);
+    expect(F.setTimesNow()).toEqual([]);
+    // Just the days: no planned time, so no Cardio target.
     await start('days');
     expect(F.saveArea('exercise', { ...F.exDraft(), avail: [1, 3, 5], cardioRun: '20', ...run })).toBeNull();
-    expect(F.cardioTimesAt()).toBe(false);
-    expect(F.exTimesPage()).toBe('ex-sets');
+    expect(F.timesTargets()).not.toContain('cardio');
   });
   it('study with no room on a day: Your first week says which days', async () => {
     await start('times');
