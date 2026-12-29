@@ -1,5 +1,5 @@
-// Phase K integration review, round 2 (K-int r2): sync keeps any newer version of the goals or the coach's store from
-// the other device; the coach reads the exam as it was on each day; undos survive a merge; and the review's small fixes.
+// Phase K integration review, round 2 (K-int r2): the coach reads the exam as it was on each day; undos survive a merge;
+// and the review's small fixes.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { dated as datedChange } from '../../src/app/lib/changes/dated.ts';
@@ -21,8 +21,6 @@ import {
 } from '../../src/shared/model/coach.ts';
 import { addD, wkStart } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
-import type { Goals } from '../../src/shared/model/goals.ts';
-import { mergePlan } from '../../src/shared/model/merge.ts';
 import type { Cfg, Day, Exercise, SetLog } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
@@ -34,21 +32,6 @@ const at = (d: string): void => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(`${d}T10:00:00`));
 };
-
-/* ---------- #2: a newer version on the server is kept ---------- */
-describe('sync keeps another version’s goals and coach store from the other device (r2 #2)', () => {
-  it('this phone’s version 1 never overwrites them', () => {
-    const mine = defaultCfg(),
-      theirs = defaultCfg();
-    mine.goals = { v: 1, training: { kind: 'ongoing' }, study: { kind: 'ongoing' }, eating: { kind: 'ongoing' } };
-    mine.coach = { ...emptyStore(), lighter: [MON] };
-    theirs.goals = { v: 2, areas: ['x'] } as unknown as Goals;
-    theirs.coach = { v: 2, notes: [1] } as unknown as CoachStore;
-    const out = mergePlan(mine, theirs, D(3));
-    expect(out.goals).toEqual({ v: 2, areas: ['x'] });
-    expect(out.coach).toEqual({ v: 2, notes: [1] });
-  });
-});
 
 /* ---------- #4: the coach reads the exam as it was on each day ---------- */
 const ex = (id: string, n: string, step: number): Exercise => ({ id, n, sets: 3, lo: 6, hi: 10, w: null, step });

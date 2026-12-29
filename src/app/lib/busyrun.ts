@@ -21,7 +21,7 @@ export const busyNextOffer = (ws: string, t: string): boolean =>
 /** The first Monday of the run of Busy weeks that `ws` ends, or null when `ws` and the BUSY_RUN - 1 weeks before it
  *  aren't all Busy. Only this week or later is asked about; answered for this run, it isn't asked again. */
 export function busyRunAsk(ws: string, t: string): string | null {
-  if (ws < wkStart(t) || storedCoach().readOnly) return null;
+  if (ws < wkStart(t)) return null;
   for (let i = 0; i < BUSY_RUN; i++) if (!busy(addD(ws, -7 * i))) return null;
   let start = addD(ws, -7 * (BUSY_RUN - 1));
   while (busy(addD(start, -7))) start = addD(start, -7);

@@ -7,7 +7,7 @@ import { type ReactNode, useState } from 'react';
 import { SPLITS } from '../../../shared/model/splits.ts';
 import { cleanAnswers, type Answers } from '../../../shared/model/trainer.ts';
 import { cfg } from '../../lib/docs.ts';
-import { EXERCISE_READ_ONLY, exercisePlan, exercisePlanOn } from '../../lib/exercise.ts';
+import { exercisePlanOn } from '../../lib/exercise.ts';
 import { planOn } from '../../lib/dated.ts';
 import { today } from '../../../shared/model/dates.ts';
 import { NavBar } from '../../components/NavBar.tsx';
@@ -23,21 +23,17 @@ export function programmeValue(): string {
 }
 
 export function SplitPage(): ReactNode {
-  const { readOnly } = exercisePlan(),
-    lifts = cfg().settings.lifts,
+  const lifts = cfg().settings.lifts,
     [a, setA] = useState<Answers>(() => cleanAnswers({ ...startAnswers(), days: Math.min(6, Math.max(1, lifts)) })),
     // Home-kit plan: the splits at home are built from what there is (kept in Settings, from the row above).
     aa: Answers = a.place === 'home' ? { ...a, kit: [...kitShown(a)] } : a;
   return (
     <>
       <NavBar title="Change programme" />
-      {readOnly ? <p className="callout">{EXERCISE_READ_ONLY}</p> : null}
-      {readOnly ? null : (
-        <section className="card">
-          <TrainerQuestions a={a} set={setA} />
-        </section>
-      )}
-      {readOnly ? null : <SplitChoice a={aa} onChoose={onChooseSplit(aa)} />}
+      <section className="card">
+        <TrainerQuestions a={a} set={setA} />
+      </section>
+      <SplitChoice a={aa} onChoose={onChooseSplit(aa)} />
     </>
   );
 }

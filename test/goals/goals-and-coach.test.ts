@@ -6,14 +6,13 @@ import {
   changeGoals,
   dismissCard,
   followExam,
-  READ_ONLY,
   restoreDated,
   setOngoing,
   setStudyExam,
   setTrainingWeeks,
   applySplit,
 } from '../../src/app/lib/changes/goals.ts';
-import { coachCards, coachStore, goals, goalsState } from '../../src/app/lib/coaching.ts';
+import { coachCards, coachStore, goals } from '../../src/app/lib/coaching.ts';
 import { cfg, putPlan } from '../../src/app/lib/docs.ts';
 import { exFor, setVals, target } from '../../src/app/lib/plan.ts';
 import { standardPhases, trainingPhase, type Goals } from '../../src/app/lib/goals.ts';
@@ -79,17 +78,6 @@ describe('what the app keeps when a plan loads (validate.ts, shared with the Wor
     const plain = cleanCfg(defaultCfg());
     expect('goals' in plain || 'coach' in plain || 'trainer' in plain).toBe(false);
     expect(cleanCfg(JSON.parse(JSON.stringify(plain)))).toEqual(plain);
-  });
-});
-
-describe('goals saved by another version', () => {
-  it('leaves another version of the goals alone and refuses to change them', () => {
-    useDocs({}, (c) => {
-      c.goals = { v: 2, x: 1 };
-    });
-    expect(goalsState().readOnly).toBe(true);
-    expect(setTrainingWeeks(12)).toEqual({ ok: false, problem: READ_ONLY });
-    expect(cfg().goals).toEqual({ v: 2, x: 1 });
   });
 });
 
@@ -196,15 +184,10 @@ describe('the coach’s cards in the app', () => {
     expect(r.undo()).toBe("It has changed since, so it wasn't put back");
     expect(coachStore().next.hipthrust?.w).toBe(45);
   });
-  it('no cards when training isn’t tracked, or the coach’s store is another version', () => {
+  it('no cards when training isn’t tracked', () => {
     useDocs(two(), (c) => {
       c.goals = ongoing();
       c.settings.track = { ...c.settings.track, train: false };
-    });
-    expect(coachCards(TODAY)).toEqual([]);
-    useDocs(two(), (c) => {
-      c.goals = ongoing();
-      c.coach = { v: 2 };
     });
     expect(coachCards(TODAY)).toEqual([]);
   });

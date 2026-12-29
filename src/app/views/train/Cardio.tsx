@@ -34,7 +34,6 @@ import {
   cardioDone,
   cardioPlannedOn,
   cardioWeekOf,
-  EXERCISE_READ_ONLY,
   exercisePlan,
   exercisePlanOn,
   longestFor,
@@ -720,16 +719,9 @@ function RunsStart({
 
 /** Exercise → Your plan → Cardio plan. */
 export function CardioPlanPage(): ReactNode {
-  const { plan, readOnly } = exercisePlan(),
+  const { plan } = exercisePlan(),
     p = plan?.cardio,
     t = today();
-  if (readOnly)
-    return (
-      <>
-        <NavBar title="Cardio plan" />
-        <p className="callout">{EXERCISE_READ_ONLY}</p>
-      </>
-    );
   if (!p)
     return (
       <>
@@ -997,14 +989,13 @@ export function CardioPlanPage(): ReactNode {
 
 /** Exercise → Cardio plan → Set sessions: each session set to a day, to change or remove, and one to add. */
 export function CardioFixedPage(): ReactNode {
-  const { plan, readOnly } = exercisePlan(),
+  const { plan } = exercisePlan(),
     p = plan?.cardio,
     order = (d: number): number => (d + 6) % 7;
   return (
     <>
       <NavBar title="Set sessions" />
-      {readOnly ? <p className="callout">{EXERCISE_READ_ONLY}</p> : null}
-      {p && !readOnly ? (
+      {p ? (
         <>
           {p.fixed.length ? (
             <div className="list group">
@@ -1039,10 +1030,10 @@ export function CardioFixedPage(): ReactNode {
           <ExtraRows p={p} />
           <AddExtra p={p} />
         </>
-      ) : !p && !readOnly ? (
+      ) : (
         // Reached by its address with no cardio plan yet: never a blank page (combined review, 14 Dec).
         <p className="m0 hsub">No cardio plan yet. Set one up in Cardio plan.</p>
-      ) : null}
+      )}
     </>
   );
 }

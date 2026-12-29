@@ -170,13 +170,11 @@ export function cleanOwnDelta(raw: unknown): OwnDelta | undefined {
   return { delta: 1, base: head?.base ?? 'fb3', place: head?.place ?? 'gym', order, days };
 }
 export const isPlan = (x: ExercisePlan | Unknown | undefined | null): x is ExercisePlan => !!x && x.v === 1;
-/**
- * The exercise plan from whatever a plan stores: `plan` is null when there is none yet or it is another version, and
- * `readOnly` says it is another version (never save over it).
- */
-export function loadExercise(raw: unknown): { plan: ExercisePlan | null; readOnly: boolean } {
+/** The exercise plan from whatever a plan stores: `plan` is null when there is none yet. (The account refuses a plan
+ *  of another version, so this app never holds one: validate.ts unknownVersion.) */
+export function loadExercise(raw: unknown): { plan: ExercisePlan | null } {
   const c = cleanExercise(raw);
-  return isPlan(c) ? { plan: c, readOnly: false } : { plan: null, readOnly: !!c };
+  return { plan: isPlan(c) ? c : null };
 }
 
 /** Whether the gym split makes a day's week an easier one (4 + 1 by default, the agreed rule). No split chosen: never. */

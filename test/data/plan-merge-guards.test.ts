@@ -204,3 +204,17 @@ describe('the coupling audit: one tap writes parts the merge keeps together', ()
     await touches((a) => a.ex.saveCardio({ ...defaultCardio('2026-12-28'), perWeek: 2 }), ['cardio plan']);
   });
 });
+
+describe('no read-only "newer version" paths (final review S11)', () => {
+  it('the app never says a part of the plan was saved by a newer version: the account refuses one', () => {
+    const files = (d: string): string[] =>
+      readdirSync(d).flatMap((f) => {
+        const p = join(d, f);
+        return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(f) ? [p] : [];
+      });
+    const found = [...files('src/app'), ...files('src/shared')].filter((f) =>
+      /saved by a newer version|changed on a newer version|READ_ONLY|newerWork/.test(readFileSync(f, 'utf8')),
+    );
+    expect(found).toEqual([]);
+  });
+});

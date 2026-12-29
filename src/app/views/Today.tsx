@@ -221,7 +221,7 @@ function Notices(): ReactNode {
     rv = review(t, new Date().getHours()),
     list: { k: string; line: string; card: ReactNode }[] = [];
   for (const area of ['training', 'study'] as const)
-    if (!st.readOnly && !(area === 'study' && examStillOn(t)) && finishCard(st.goals, area, t, 'today'))
+    if (!(area === 'study' && examStillOn(t)) && finishCard(st.goals, area, t, 'today'))
       list.push({
         k: `fin-${area}`,
         line: area === 'study' ? 'Your study goal has finished' : 'Your training goal has finished',

@@ -280,13 +280,12 @@ export const fixedText = (n: number): string => `You have ${n} fixed ${n === 1 ?
  *  kept, its activities too unless the activity shown changes; a new one starts from the usual plan (cardio.ts
  *  defaultCardio). */
 export function setCardio(perWeek: number, act: Act, t = todayNow()): Outcome {
-  const { plan: ex, readOnly } = exerciseOf(cfg()),
+  const { plan: ex } = exerciseOf(cfg()),
     cur = ex?.cardio ?? null,
     n = Math.max(0, Math.min(7, Math.round(perWeek)));
   if (!n && !cur) return done;
   const acts = cur && act === shownAct(cur.acts) ? cur.acts : [act];
   if (cur && cur.perWeek === n && acts === cur.acts) return done;
-  if (readOnly) return refuse('This plan was changed on a newer version of the app. Update it here first.');
   if (!n) return exCh.saveCardio(null, t);
   const base = cur ?? defaultCardio(t);
   // Never fewer than the fixed sessions, and never raised quietly: refused with the reason (as the cardio plan's own

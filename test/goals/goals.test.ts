@@ -491,17 +491,9 @@ describe('storing goals: versioned and junk-tolerant', () => {
   it('junk or nothing stored reads as a new plan’s goals, and can be saved', () => {
     for (const raw of [undefined, null, 3, 'x', [], {}, { v: 1 }]) {
       const r = loadGoals(raw);
-      expect(r.readOnly).toBe(false);
       expect(r.goals.eating).toEqual({ kind: 'ongoing' });
     }
-    expect(loadGoals(undefined)).toEqual({ goals: defaultGoals(), stored: false, readOnly: false });
-  });
-  it('a newer version is read as a new plan’s goals but marked read-only: never save over it', () => {
-    const r = loadGoals({ v: 2, anything: true });
-    expect(r.readOnly).toBe(true);
-    expect(r.goals).toEqual(defaultGoals());
-    // Any version but 1 is unknown: read-only too.
-    for (const v of ['2', 'one', null, 1.5]) expect(loadGoals({ v }).readOnly).toBe(true);
+    expect(loadGoals(undefined)).toEqual({ goals: defaultGoals(), stored: false });
   });
   it('validators keep another version exactly as it is, never downgraded', () => {
     const newer = { v: 2, training: { kind: 'x' }, future: [1, 2] };
@@ -552,7 +544,6 @@ describe('storing goals: versioned and junk-tolerant', () => {
     expect(loadGoals(JSON.parse(JSON.stringify(saveGoals(r.goals))))).toEqual({
       goals: r.goals,
       stored: true,
-      readOnly: false,
     });
   });
 });

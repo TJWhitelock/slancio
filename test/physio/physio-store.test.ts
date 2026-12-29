@@ -122,11 +122,6 @@ describe('two phones', () => {
     expect(out.gone).not.toHaveProperty('g0');
     expect(out.gone).toHaveProperty(`g${PX_GONE + 4}`);
   });
-  it('another version on the other phone is kept as it is; on this phone only, this phone’s stays', () => {
-    const v2 = { v: 2, items: [{ x: 1 }] };
-    expect(merged(STORE, v2)).toEqual(v2);
-    expect(merged(v2, STORE)).toEqual(v2);
-  });
   it('the merged list is as cleaning keeps it', () => {
     const out = merged({ v: 1, items: [item('a', 100)], gone: { b: 9 } }, { v: 1, items: [item('c', 50)] });
     expect(cleanCfg(plan(out)).physio).toEqual(out);

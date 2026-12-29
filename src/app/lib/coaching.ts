@@ -14,16 +14,13 @@ import { LEG_PATTERNS, nearRace, racePhase } from '../../shared/model/goalplan.t
 import { EXERCISES } from '../../shared/model/library.ts';
 import { stillBack } from '../../shared/model/backcard.ts';
 
-/** The goals as the plan holds them (cfg.goals), or, before they are stored, a new plan's (every area ongoing).
- *  `readOnly` when another version of the app stored them: they are shown as ongoing and never saved over. */
+/** The goals as the plan holds them (cfg.goals), or, before they are stored, a new plan's (every area ongoing). */
 export const goalsState = (): ReturnType<typeof loadGoals> => loadGoals(cfg().goals);
 export const goals = (): Goals => goalsState().goals;
 
-/** The coach's store as stored (cfg.coach): what a change starts from. Another version of the app's store is
- *  read-only: no cards, and never saved over. */
-export function storedCoach(): { store: CoachStore; readOnly: boolean } {
-  const s = loadCoach(cfg().coach);
-  return s ? { store: s, readOnly: false } : { store: emptyStore(), readOnly: true };
+/** The coach's store as stored (cfg.coach): what a change starts from. */
+export function storedCoach(): { store: CoachStore } {
+  return { store: loadCoach(cfg().coach) ?? emptyStore() };
 }
 /** The coach's store to read from. */
 export const coachStore = (): CoachStore => storedCoach().store;
@@ -96,7 +93,7 @@ function coachInput(t: string, store: CoachStore): CoachInput {
 export function coachCards(t: string): Card[] {
   const st = storedCoach();
   // Training tracked as dated (a change from a later week leaves today's cards as they were, I-int r3).
-  if (st.readOnly || !trackingOn(t).train) return [];
+  if (!trackingOn(t).train) return [];
   const input = coachInput(t, st.store),
     // C16: "Still back after a break?" after 8 weeks of logged workouts at Back after 3 months or more.
     all = [...suggestions(input), ...stillBack(input)];

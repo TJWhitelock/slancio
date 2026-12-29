@@ -54,10 +54,6 @@ describe('splits review r1 (16 Dec)', () => {
     expect(theirs.exercise).toMatchObject({ v: 1 });
     // This phone's plan stands from today.
     expect(mergePlan(mine, theirs, D(9)).exercise).toMatchObject({ v: 1, split: { id: 'ulfb3' } });
-    // A version this app can't read still comes over untouched.
-    const newer = base();
-    (newer as { exercise?: unknown }).exercise = { v: 3, x: 1 };
-    expect(mergePlan(mine, newer, D(9)).exercise).toEqual({ v: 3, x: 1 });
   });
   it('Your own is version 1 whatever split it was built from', () => {
     for (const b of ['fb1', 'ulfb3', 'fb3'] as const) {

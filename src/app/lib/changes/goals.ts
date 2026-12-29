@@ -16,11 +16,6 @@ import { chooseSplit } from '../../../shared/model/exerciseplan.ts';
 import { compactIfDue } from './dated.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 
-/** What a change says when the goals were saved by a newer version of the app: they are never saved over. */
-export const READ_ONLY = 'Your goals were saved by a newer version of Slancio. Update the app to change them.';
-export const COACH_READ_ONLY =
-  'Your trainer’s notes were saved by a newer version of Slancio. Update the app to change them.';
-
 /** Stores a change to the goals (one of goals.ts's changes), and anything else that goes with it in the same save. */
 export function changeGoals(
   f: (g: G.Goals, stored: boolean) => G.GoalChange,
@@ -28,7 +23,6 @@ export function changeGoals(
   t = today(),
 ): Outcome {
   const st = goalsState();
-  if (st.readOnly) return refuse(READ_ONLY);
   const r = f(st.goals, st.stored);
   if (!r.ok) return refuse(r.problem);
   const next = clone(cfg());
@@ -43,7 +37,6 @@ export function changeGoals(
  *  refused loudly: there is nothing to tell anyone. */
 export function markShownToday(area: G.Area, t = today()): void {
   const st = goalsState();
-  if (st.readOnly) return;
   const r = G.markShown(st.goals, area, t, st.stored);
   if (!r.ok || JSON.stringify(G.saveGoals(r.goals)) === JSON.stringify(cfg().goals)) return;
   const next = clone(cfg());
@@ -106,7 +99,6 @@ export function setStudyExam(rawDate: string, t = today()): Outcome {
  *  clearing it makes study ongoing. Run after the exam sheet has saved. Nothing changes when they already agree. */
 export function followExam(t = today()): void {
   const st = goalsState();
-  if (st.readOnly) return;
   // Phase L5: the exam that matters today across the study plans (L5 r1 #2), not the old field.
   const exam = examOn(t).exam,
     cur = st.goals.study;
@@ -129,7 +121,6 @@ export function acceptCard(
   t = today(),
 ): { ok: true; undo: () => string | undefined } | { ok: false; problem: string } {
   const cs = storedCoach();
-  if (cs.readOnly) return { ok: false, problem: COACH_READ_ONLY };
   compactIfDue(t);
   const r = card.accept({ cfg: clone(cfg()), store: cs.store, today: t, record: withHistory });
   if (!r.ok) return { ok: false, problem: r.problem };
@@ -163,7 +154,6 @@ export function acceptAltCard(
 /** "Not now": the card stays away while what it was worked out from is the same. */
 export function dismissCard(card: C.Card): Outcome {
   const cs = storedCoach();
-  if (cs.readOnly) return refuse(COACH_READ_ONLY);
   const next = clone(cfg());
   next.coach = C.saveCoach(C.dismiss(cs.store, card).store);
   putPlan(next);
@@ -174,7 +164,6 @@ export function dismissCard(card: C.Card): Outcome {
  *  account hides it, and older apps keep it. */
 export function dismissKey(key: string, sig: string): Outcome {
   const cs = storedCoach();
-  if (cs.readOnly) return refuse(COACH_READ_ONLY);
   const next = clone(cfg());
   next.coach = C.saveCoach({ ...cs.store, dismissed: { ...cs.store.dismissed, [key]: sig } });
   putPlan(next);
@@ -197,8 +186,6 @@ export function applySplit(
   /** "Each workout lasts about" from set-up (Your week, D7); the one chosen before when left out. */
   length?: Length,
 ): Outcome {
-  // Before the split changes: nothing at all is stored while the goals can't be.
-  if (goalsState().readOnly) return refuse(READ_ONLY);
   const a = cleanAnswers(raw);
   compactIfDue(t);
   const r = chooseSplit(

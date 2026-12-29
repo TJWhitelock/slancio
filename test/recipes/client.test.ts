@@ -637,16 +637,6 @@ describe('Saved, Logged before and Recent (28 Dec)', () => {
     expect(savedFor('dinner')).toEqual(['t-c']);
     expect(cfg_().recipes?.saved.map((x) => x.c)).toEqual(['t-c', 't-b']);
   });
-  it('another version of the marks is read as none and never changed', () => {
-    her((c) => {
-      (c as unknown as { recipes: unknown }).recipes = { v: 2, saved: 'later' };
-    });
-    expect(savedFor('dinner')).toEqual([]);
-    expect(loggedFor('dinner')).toEqual([]);
-    setSaved('t-a', 'dinner', true);
-    noteLogged('t-a', 'dinner', '2026-12-28')();
-    expect(cfg_().recipes).toEqual({ v: 2, saved: 'later' });
-  });
   it('Logged before: the meal’s, the latest first, with the day; Undo puts the entry back', () => {
     her();
     noteLogged('t-a', 'dinner', '2026-12-20');

@@ -7,7 +7,7 @@ import { physioOf, withGym } from '../../../shared/model/physio.ts';
 import { PxNoteCard } from './Physio.tsx';
 import { CADENCES } from '../../../shared/model/cadence.ts';
 import { cfg } from '../../lib/docs.ts';
-import { EXERCISE_READ_ONLY, exercisePlan } from '../../lib/exercise.ts';
+import { exercisePlan } from '../../lib/exercise.ts';
 import { exFor } from '../../lib/plan.ts';
 import { today } from '../../../shared/model/dates.ts';
 import { go, setUi } from '../../lib/ui.ts';
@@ -26,7 +26,7 @@ export const IN_SEASON =
 
 export function ProgrammePage(): ReactNode {
   const c = cfg(),
-    { plan, readOnly } = exercisePlan(),
+    { plan } = exercisePlan(),
     s = plan?.split,
     keys = c.order.filter((k) => c.workouts[k]),
     mins = keys.map((k) => c.workouts[k]?.mins ?? 0).filter((m) => m > 0),
@@ -40,23 +40,20 @@ export function ProgrammePage(): ReactNode {
   return (
     <>
       <NavBar title="Your programme" />
-      {readOnly ? <p className="callout">{EXERCISE_READ_ONLY}</p> : null}
       <section className="card hero" aria-labelledby="pg-now">
         <p className="over hl">In use</p>
         <h2 id="pg-now" className="exn">
           {programmeValue()}
         </h2>
         {meta ? <p className="hsub num">{meta}</p> : null}
-        {readOnly ? null : (
-          <button
-            type="button"
-            className="btn tonal self-start"
-            data-opener="page-split"
-            onClick={() => go('more', 'split')}
-          >
-            Change programme
-          </button>
-        )}
+        <button
+          type="button"
+          className="btn tonal self-start"
+          data-opener="page-split"
+          onClick={() => go('more', 'split')}
+        >
+          Change programme
+        </button>
       </section>
       <section className="sgroup" aria-labelledby="pg-wk">
         <h2 className="sect" id="pg-wk">
@@ -104,14 +101,14 @@ export function ProgrammePage(): ReactNode {
             />
           ) : null}
           {/* Without a split, the workouts a week are set here (a split sets its own). */}
-          {s || readOnly ? null : <NumRow k="lifts" />}
+          {s ? null : <NumRow k="lifts" />}
         </div>
         {/* Batch G (review S6): the note on sets taken off or put back, until put away. */}
         <PxNoteCard />
         {/* "Help with a sport" (21 Dec, Q8, mockup 6): one line, the fact-checked wording; no season switch. */}
         {s?.aim === 'run' ? <small>{IN_SEASON}</small> : null}
       </section>
-      {s && !readOnly ? (
+      {s ? (
         <section className="sgroup" aria-labelledby="pg-easy">
           <h2 className="sect" id="pg-easy">
             Easier week

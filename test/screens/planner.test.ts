@@ -218,7 +218,7 @@ describe('work hours are dated: changes apply from today, days gone by keep thei
     // This week is still open (only its days to come read the change).
     expect(wk.setWorkWeek(cfg(), wkStart(TODAY), SAME.week, TODAY).ok).toBe(true);
   });
-  it('a junk or half-made rota is refused, and a newer version’s hours are never saved over', () => {
+  it('a junk or half-made rota is refused', () => {
     useDocs();
     expect(
       wk.saveWork(
@@ -227,11 +227,6 @@ describe('work hours are dated: changes apply from today, days gone by keep thei
         TODAY,
       ),
     ).toMatchObject({ ok: false });
-    useDocs({}, (c) => {
-      c.settings.work = { v: 2, later: true };
-    });
-    expect(wk.saveWork(cfg(), SAME, TODAY)).toMatchObject({ ok: false, reason: 'read-only' });
-    expect(wk.setWorkDay(cfg(), TODAY, { k: 'off' }, TODAY)).toMatchObject({ ok: false, reason: 'read-only' });
   });
 });
 

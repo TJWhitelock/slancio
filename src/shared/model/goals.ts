@@ -582,12 +582,8 @@ export function saveGoals(g: Goals): Goals {
   const c = cleanGoals(copy(g));
   return isGoals(c) ? c : defaultGoals();
 }
-/**
- * The goals to use, from whatever cfg.goals holds. Nothing or junk: a new plan's, every area ongoing (stored: false).
- * Another version: the same, but readOnly, so never save over it.
- */
-export function loadGoals(raw: unknown): { goals: Goals; stored: boolean; readOnly: boolean } {
+/** The goals to use, from whatever cfg.goals holds. Nothing or junk: a new plan's, every area ongoing (stored: false). */
+export function loadGoals(raw: unknown): { goals: Goals; stored: boolean } {
   const g = cleanGoals(raw);
-  if (isGoals(g)) return { goals: g, stored: true, readOnly: false };
-  return { goals: defaultGoals(), stored: false, readOnly: !!g };
+  return isGoals(g) ? { goals: g, stored: true } : { goals: defaultGoals(), stored: false };
 }

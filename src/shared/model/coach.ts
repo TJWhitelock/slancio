@@ -95,8 +95,8 @@ export function cleanCoach(raw: unknown): CoachStore | Unknown {
   return out;
 }
 const isStore = (s: CoachStore | Unknown): s is CoachStore => s.v === 1;
-/** The store from whatever was saved: junk or nothing gives an empty store; another version gives null, so don't
- *  save over it. */
+/** The store from whatever was saved: junk or nothing gives an empty store (another version, which the account refuses,
+ *  gives null). */
 export function loadCoach(raw: unknown): CoachStore | null {
   const s = cleanCoach(raw);
   return isStore(s) ? s : null;
