@@ -105,7 +105,7 @@ describe('a cardio plan changed on both keeps this phone’s programme with it (
     expect(p?.cardio).toEqual(exerciseOf(mine).plan?.cardio);
     expect(gymDays(r.cfg)).toEqual(gymDays(mine));
     expect(mergeWords(r.clashes, r)).toMatch(
-      /Your programme and cardio plan were changed on both; this phone's were kept\./,
+      /Your programme, cardio plan and times in Your day were changed on both; this phone's were kept\./,
     );
   });
 });
@@ -174,5 +174,34 @@ describe('goals (should-fix 1 and 2, and the same goal set on both)', () => {
       r = mergePlan3(base, edit(base, dated('2026-12-27')), edit(base, dated(TODAY)), TODAY);
     expect((r.cfg.goals as Goals).study).toMatchObject({ kind: 'dated', end: '2027-03-28' });
     expect(r.clashes).toEqual([]);
+  });
+});
+
+describe('the week’s gym times (should-fix 3 and 4)', () => {
+  const later = (c: Cfg) => {
+    for (const d of [1, 3, 5])
+      c.schedule[d] = (c.schedule[d] ?? []).map((b) => (b.kind === 'gym' ? { ...b, s: '07:00', e: '08:00' } : b));
+  };
+  const sets = (n: number) => (c: Cfg) => {
+    const w = c.workouts[c.order[0] as string];
+    if (w?.items[0]) w.items[0].sets += n;
+  };
+  const note = (c: Cfg) =>
+    void (c.schedule[1] = [
+      ...(c.schedule[1] ?? []),
+      { id: 'n1', s: '12:00', e: '', label: 'Lunch', kind: 'note' } as Block,
+    ]);
+  it('the programme changed here only, a note added here on Monday, the gym time moved there: both kept', () => {
+    const base = person(),
+      r = mergePlan3(base, edit(edit(base, sets(1)), note), edit(base, later), TODAY);
+    expect(r.cfg.schedule[1]?.find((b) => b.kind === 'gym')?.s).toBe('07:00');
+    expect(r.cfg.schedule[1]?.some((b) => b.id === 'n1')).toBe(true);
+    expect(r.clashes).toEqual([]);
+  });
+  it('the programme changed on both and the gym time moved there: this phone’s times, and that is said', () => {
+    const base = person(),
+      r = mergePlan3(base, edit(base, sets(1)), edit(edit(base, later), sets(2)), TODAY);
+    expect(r.cfg.schedule[1]?.find((b) => b.kind === 'gym')?.s).toBe('18:00');
+    expect(mergeWords(r.clashes, r)).toMatch(/Your programme and times in Your day were changed on both/);
   });
 });

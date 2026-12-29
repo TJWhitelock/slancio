@@ -216,6 +216,7 @@ function study(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash?: boolean } | un
  *  for a study plan changed on both, the study blocks set-up placed for it, from this phone's (its plan is kept). When
  *  this phone's part was kept over a change on the other phone, its blocks are used even on days only the other phone
  *  changed. */
+const isGym = (y: Block): boolean => y.kind === 'gym';
 function week(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash: boolean } {
   const days = (s: Val) => (s.schedule ?? {}) as Record<number, Block[]>,
     B = days(b),
@@ -226,7 +227,7 @@ function week(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash: boolean } {
     gymFrom = trained ? 'mine' : x.side[TRAINING];
   const follow: { is: (y: Block) => boolean; from: 'mine' | 'theirs' | null; kept: boolean }[] = [
     {
-      is: (y) => y.kind === 'gym',
+      is: isGym,
       from: gymFrom === 'mine' || gymFrom === 'theirs' ? gymFrom : null,
       kept: trained,
     },
@@ -237,24 +238,31 @@ function week(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash: boolean } {
     },
   ];
   const byTime = (l: Block[]) => l.sort((p, q) => (p.s < q.s ? -1 : p.s > q.s ? 1 : 0)),
-    kept = (y: Block) => follow.some((f) => f.kept && f.is(y)),
-    led = (y: Block) => follow.some((f) => f.from && f.is(y));
+    kept = (y: Block) => follow.some((f) => f.kept && f.is(y));
   let clash = false;
   for (let w = 0; w < 7; w++) {
     const vb = B[w] ?? [],
       vm = M[w] ?? [],
       vt = T[w] ?? [];
+    // This phone's programme kept over the other phone's: a gym time moved there is lost, and said.
+    if (trained && !same(vt.filter(isGym), vb.filter(isGym)) && !same(vt.filter(isGym), vm.filter(isGym))) clash = true;
     if (same(vm, vb))
       out[w] = follow.some((f) => f.kept) ? byTime([...vt.filter((y) => !kept(y)), ...vm.filter(kept)]) : vt;
     else if (same(vt, vb) || same(vm, vt)) out[w] = vm;
     else {
-      const rest = (l: Block[]) => l.filter((y) => !led(y)),
+      // A follower leads on a day when its blocks are kept from this phone, or its side changed them that day;
+      // otherwise its blocks are combined by id with the rest (a gym time moved on the other phone stays).
+      const lead = follow.filter((f) => {
+          if (!f.from) return false;
+          if (f.kept) return true;
+          const side = f.from === 'mine' ? vm : vt;
+          return !same(side.filter(f.is), vb.filter(f.is));
+        }),
+        led = (y: Block) => lead.some((f) => f.is(y)),
+        rest = (l: Block[]) => l.filter((y) => !led(y)),
         r = byId(rest(vb), rest(vm), rest(vt), (y) => y.id);
       clash ||= r.clash;
-      out[w] = byTime([
-        ...r.list,
-        ...follow.flatMap((f) => (f.from ? (f.from === 'mine' ? vm : vt).filter(f.is) : [])),
-      ]);
+      out[w] = byTime([...r.list, ...lead.flatMap((f) => (f.from === 'mine' ? vm : vt).filter(f.is))]);
     }
   }
   return { v: { schedule: out }, clash };
