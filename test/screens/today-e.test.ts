@@ -60,6 +60,17 @@ describe('the top of Today', () => {
     setUi({ date: addD(DAY, 2) });
     expect(title(html('TopBar'))).toBe(fmtD(addD(DAY, 2)));
   });
+  it('says the year only when the day on screen is in another year (review 3), whatever the date today', () => {
+    useSettled();
+    // Mid-year, so a few weeks on is still this year.
+    vi.setSystemTime(new Date('2027-06-15T09:00:00'));
+    setUi({ date: '2027-07-06' });
+    expect(title(html('TopBar'))).toBe(fmtD('2027-07-06'));
+    setUi({ date: '2028-03-01' });
+    expect(title(html('TopBar'))).toBe(`${fmtD('2028-03-01')} 2028`);
+    setUi({ date: '2026-11-30' });
+    expect(title(html('TopBar'))).toBe(`${fmtD('2026-11-30')} 2026`);
+  });
   it('has "This day" beside Plan week: day off, editing the weekday and the period switch live there', () => {
     useSettled();
     expect(labels(html('TopBar'))).toEqual(['This day', 'Plan week', 'Notifications']);
