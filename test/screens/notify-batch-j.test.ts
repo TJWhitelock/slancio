@@ -124,3 +124,16 @@ describe('the 4- and 10-week check (habits research: "On for 4 weeks. Still want
     expect(withoutReminder(all, 'habit:rd').habits).toEqual({});
   });
 });
+
+describe('each row’s second line: the words that arrive (Tom, 28 Dec)', () => {
+  it('in quotes, the title left out where the row already has it', async () => {
+    const { arrives } = await import('../../src/app/lib/notify.ts');
+    expect(arrives('m')).toBe('“Good morning. Your plan for today is ready.”');
+    expect(arrives('e')).toBe('“Evening check-in. A minute to tick off today?”');
+    expect(arrives('l', 'Lunch')).toBe('“Time for lunch.”');
+    expect(arrives('ma', 'Morning snack')).toBe('“Snack. Time for a snack.”');
+    expect(arrives('h')).toBe('“Habits”');
+    expect(arrives('w')).toBe('“Workout at 18:00”');
+    expect(arrives('nope')).toBe('');
+  });
+});

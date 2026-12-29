@@ -96,8 +96,12 @@ test('meal reminders: lunch on its own, a new time, kept on the server, and off 
   for (const n of ['Breakfast', 'Snack', 'Dinner'])
     await expect(page.getByRole('switch', { name: `${n} reminder` })).toHaveAttribute('aria-checked', 'false');
   await expect(lunch).toHaveAttribute('aria-checked', 'false');
-  // No example or description under a reminder (owner, 17 Dec).
-  await expect(page.getByText('“Time for lunch.”')).toHaveCount(0);
+  // Each row's second line is the words that arrive (Tom, 28 Dec), its title left out where the row has it.
+  await expect(page.locator('#ntf-lunch-w')).toHaveText('“Time for lunch.”');
+  await expect(page.locator('#ntf-morning-w')).toHaveText('“Good morning. Your plan for today is ready.”');
+  await expect(page.locator('#ntf-evening-w')).toHaveText('“Evening check-in. A minute to tick off today?”');
+  await expect(page.locator('#ntf-work-w')).toHaveText('“Workout at 18:00”');
+  await expect(lunch).toHaveAccessibleDescription('“Time for lunch.”');
   await switchOnAt(page, 'Lunch reminder', '12:30');
   await expect(page.getByRole('status').filter({ hasText: 'Notifications saved.' })).toBeVisible();
   await expect(timeField(page, 'Lunch reminder time', '12:30')).toBeVisible();
@@ -523,12 +527,13 @@ test('the main switch: off hides the sections and is kept; on brings the choices
     await expect(page.getByRole('heading', { level: 2, name: h, exact: true })).toBeVisible();
   await switchOnAt(page, 'Today’s plan', '07:30');
   await expect(page.getByRole('status').filter({ hasText: 'Notifications saved.' })).toBeVisible();
-  // Quiet hours say tonight's times and what doesn't come then (ranked list 4, 17 Dec); the reminders themselves stay
-  // one line each, apart from the one note beside a time inside quiet hours.
+  // Quiet hours say tonight's times and what doesn't come then (ranked list 4, 17 Dec); under each reminder only the
+  // words that arrive (Tom, 28 Dec), apart from the one note beside a time inside quiet hours.
   await expect(page.getByRole('heading', { level: 2, name: 'Quiet hours', exact: true })).toBeVisible();
-  await expect(
-    page.locator('.ntfpage section.sgroup:not([aria-labelledby="ntf-quiet"]) small:not(.ntfnote small)'),
-  ).toHaveCount(0);
+  for (const t of await page
+    .locator('.ntfpage section.sgroup:not([aria-labelledby="ntf-quiet"]) small:not(.ntfnote small)')
+    .allInnerTexts())
+    expect(t).toMatch(/^“.+”$/);
   await expect(page.getByText(/busy day|arrive late|Discreet/)).toHaveCount(0);
   // Off: sent to the server, said, the sections go, and it's kept after a reload.
   const put = page.waitForRequest((r) => r.method() === 'PUT' && r.url().endsWith('/api/push'));

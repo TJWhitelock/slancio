@@ -417,6 +417,42 @@ export function sentWhen(at: number, now = new Date()): string {
   if (gap === 1) return `Yesterday ${hm}`;
   return `${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} ${hm}`;
 }
+/** The words each notification arrives with (title and body), as the service worker shows them: shared/notes.ts,
+ *  which the app may not import (it would become a chunk the classic service worker can't load), so they are written
+ *  here too and a test holds the two together. A workout's and study's carry their own start time. */
+export const ARRIVES: Readonly<Record<string, { title: string; body: string }>> = {
+  m: { title: 'Good morning', body: 'Your plan for today is ready.' },
+  mg: { title: 'Good morning', body: 'Weigh-in today.' },
+  e: { title: 'Evening check-in', body: 'A minute to tick off today?' },
+  w: { title: 'Workout at 18:00', body: '' },
+  y: { title: 'Study at 19:00', body: '' },
+  b: { title: 'Breakfast', body: 'Time for breakfast.' },
+  ma: { title: 'Snack', body: 'Time for a snack.' },
+  l: { title: 'Lunch', body: 'Time for lunch.' },
+  s: { title: 'Snack', body: 'Time for a snack.' },
+  d: { title: 'Dinner', body: 'Time for dinner.' },
+  me: { title: 'Snack', body: 'Time for a snack.' },
+  h: { title: 'Habits', body: '' },
+  fr: { title: 'New follow request', body: '' },
+  fk: { title: 'New kudos', body: '' },
+  fc: { title: 'New comment', body: '' },
+};
+/** A row's second line in Notification settings (Tom, 28 Dec): the words that arrive, in quotes. Its title is left
+ *  out where the row is already named it ("Lunch": “Time for lunch.”). */
+export function arrives(k: string, row = ''): string {
+  const n = ARRIVES[k];
+  if (!n) return '';
+  return `“${!n.body ? n.title : n.title === row ? n.body : `${n.title}. ${n.body}`}”`;
+}
+/** The meal reminders' kinds, by meal (as the server names them). */
+export const MEAL_KIND: Readonly<Record<MealSlot, string>> = {
+  breakfast: 'b',
+  amsnack: 'ma',
+  lunch: 'l',
+  snack: 's',
+  dinner: 'd',
+  evesnack: 'me',
+};
 /** The tab a reminder belongs to (Tom, 28 Dec): a workout's Exercise, study's Study, a meal's Nutrition, the rest
  *  Today. The service worker opens the same (shared/notes.ts reminderHome; a test holds them together). */
 export function sentTab(k: string): 'gym' | 'study' | 'food' | 'today' {

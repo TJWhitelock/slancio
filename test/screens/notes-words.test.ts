@@ -46,3 +46,17 @@ describe('the service worker stays one file', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+// Tom, 28 Dec: Notification settings shows under each row the words that arrive. The app keeps its own copy (it may
+// not import these); here the two are held together.
+describe('the words Notification settings shows are the words that arrive', () => {
+  it('each kind, title and body, as the service worker shows it', async () => {
+    const { ARRIVES } = await import('../../src/app/lib/notify.ts');
+    const { studyNote } = await import('../../src/shared/notes.ts');
+    for (const [k, n] of Object.entries(ARRIVES))
+      expect(n, k).toEqual(k === 'w' ? workoutNote('18:00') : k === 'y' ? studyNote('19:00') : NOTES[k]);
+    // Every kind a person can switch on is there.
+    // (The test notification isn't a choice: "Send a test" is a button.)
+    for (const k of Object.keys(NOTES).filter((x) => x !== 't')) expect(Object.keys(ARRIVES), k).toContain(k);
+  });
+});

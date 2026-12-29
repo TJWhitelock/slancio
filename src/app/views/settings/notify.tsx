@@ -10,12 +10,14 @@ import { RadioGrid } from '../../components/ui.tsx';
 import { validTime } from '../../lib/pickers.ts';
 import { answerAsk, askDue, noteReminders, withoutReminder } from '../../lib/remindask.ts';
 import {
+  arrives,
   busiestDay,
   type FriendSwitch,
   friendsOf,
   type Lead,
   LEADS,
   loadReminders,
+  MEAL_KIND,
   mealRows,
   type MealSlot,
   type Reminders,
@@ -46,11 +48,12 @@ const WHY: Record<Exclude<ReminderState['k'], 'ready' | 'loading'>, string> = {
   error: 'Couldn’t reach Slancio to check your notifications. Check your signal and try again.',
 };
 
-/** Friends notifications (stage 4, approved 13 Dec): off until switched on; the lock screen never names anyone. */
-const FRIENDS: { k: FriendSwitch; t: string }[] = [
-  { k: 'r', t: 'Follow requests' },
-  { k: 'k', t: 'Kudos on your posts' },
-  { k: 'c', t: 'Comments on your posts' },
+/** Friends notifications (stage 4, approved 13 Dec): off until switched on; the lock screen never names anyone. `n`:
+ *  the kind that arrives. */
+const FRIENDS: { k: FriendSwitch; t: string; n: string }[] = [
+  { k: 'r', t: 'Follow requests', n: 'fr' },
+  { k: 'k', t: 'Kudos on your posts', n: 'fk' },
+  { k: 'c', t: 'Comments on your posts', n: 'fc' },
 ];
 /** The meals with `slot` set to `at`, or taken out (null). */
 const withMeal = (r: Reminders, slot: MealSlot, at: string | null): Reminders => {
@@ -125,12 +128,14 @@ const checked = (): Promise<ReminderState> => {
 /**
  * One reminder (owner, 17 Dec): its name, its time when it is on, and its switch, on one line. The switch's tap area
  * covers the whole row; the time sits above it, so a tap on the time opens the wheels. `name` is read out where the
- * short words on screen need their section ("Lunch" → "Lunch reminder").
+ * short words on screen need their section ("Lunch" → "Lunch reminder"). `words` (Tom, 28 Dec): the second line, the
+ * words that arrive.
  */
 function Row(p: {
   id: string;
   label: string;
   name?: string;
+  words?: string;
   on: boolean;
   busy: boolean;
   sub?: boolean;
@@ -144,6 +149,7 @@ function Row(p: {
         <span className="what" id={p.id}>
           {p.label}
         </span>
+        {p.words ? <small id={`${p.id}-w`}>{p.words}</small> : null}
       </span>
       {p.children}
       <button
@@ -152,6 +158,7 @@ function Row(p: {
         role="switch"
         aria-checked={p.on}
         {...(p.name ? { 'aria-label': p.name } : { 'aria-labelledby': p.id })}
+        {...(p.words ? { 'aria-describedby': `${p.id}-w` } : {})}
         aria-busy={p.busy}
         onClick={p.flip}
       >
@@ -471,6 +478,7 @@ export function Notify(): ReactNode {
                   <Row
                     id="ntf-morning"
                     label="Today’s plan"
+                    words={arrives('m')}
                     on={!!ready.morning}
                     busy={busy}
                     flip={() => {
@@ -500,6 +508,7 @@ export function Notify(): ReactNode {
                   <Row
                     id="ntf-weigh"
                     label="Say when it’s weigh-in day"
+                    words={arrives('mg')}
                     sub
                     on={ready.weigh}
                     busy={busy}
@@ -510,6 +519,7 @@ export function Notify(): ReactNode {
                 <Row
                   id="ntf-evening"
                   label="Anything left to tick"
+                  words={arrives('e')}
                   on={!!ready.evening}
                   busy={busy}
                   flip={() => {
@@ -545,6 +555,7 @@ export function Notify(): ReactNode {
                       key={f.k}
                       id={`ntf-f${f.k}`}
                       label={f.t}
+                      words={arrives(f.n)}
                       on={on}
                       busy={busy}
                       flip={() => void save(withFriend(ready, f.k, !on))}
@@ -557,6 +568,7 @@ export function Notify(): ReactNode {
                   <Row
                     id="ntf-work"
                     label="Before each workout"
+                    words={arrives('w')}
                     on={!!ready.work}
                     busy={busy}
                     flip={() =>
@@ -593,6 +605,7 @@ export function Notify(): ReactNode {
                         id={`ntf-${m.k}`}
                         label={m.t}
                         name={`${m.t} reminder`}
+                        words={arrives(MEAL_KIND[m.k], m.t)}
                         on={!!at}
                         busy={busy}
                         flip={() =>
@@ -633,6 +646,7 @@ export function Notify(): ReactNode {
                         id={`ntf-h-${h.k}`}
                         label={h.label}
                         name={`${h.label}: remind me`}
+                        words={arrives('h')}
                         on={!!at}
                         busy={busy}
                         flip={() =>
@@ -671,6 +685,7 @@ export function Notify(): ReactNode {
                   <Row
                     id="ntf-studyon"
                     label="Each study block"
+                    words={arrives('y')}
                     on={ready.study !== null}
                     busy={busy}
                     flip={() =>
