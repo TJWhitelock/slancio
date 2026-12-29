@@ -55,25 +55,28 @@ test('the real service worker: a pushed reminder opens where it belongs', async 
   await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
   await page.evaluate(() => navigator.serviceWorker.ready);
   await expect.poll(() => regs.length).toBeGreaterThan(0);
+  // Read what the worker asked to show, not the phone's list of shown notifications: Playwright's headless browser
+  // (in CI) doesn't keep shown notifications, so getNotifications() stays empty there even when one was shown.
+  const sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
+  await sw.evaluate(() => {
+    const g = self as unknown as { shownUrls: string[]; registration: ServiceWorkerRegistration };
+    g.shownUrls = [];
+    const show = g.registration.showNotification.bind(g.registration);
+    g.registration.showNotification = (title: string, o?: NotificationOptions) => {
+      g.shownUrls.push((o?.data as { url?: string } | undefined)?.url ?? '');
+      return show(title, o).catch(() => undefined);
+    };
+  });
   const shown = async (m: object): Promise<string[]> => {
     await cdp.send('ServiceWorker.deliverPushMessage', {
       origin: local,
       registrationId: regs.at(-1) ?? '',
       data: JSON.stringify(m),
     });
-    let urls: string[] = [];
     await expect
-      .poll(async () => {
-        urls = await page.evaluate(async () =>
-          (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => (n.data as { url: string }).url),
-        );
-        return urls.length;
-      })
+      .poll(() => sw.evaluate(() => (self as unknown as { shownUrls: string[] }).shownUrls.length))
       .toBeGreaterThan(0);
-    await page.evaluate(async () => {
-      for (const n of await (await navigator.serviceWorker.ready).getNotifications()) n.close();
-    });
-    return urls;
+    return sw.evaluate(() => (self as unknown as { shownUrls: string[] }).shownUrls.splice(0));
   };
   expect(await shown({ k: 'w', a: '18:00' })).toEqual(['/#exercise']);
   expect(await shown({ k: 'd' })).toEqual(['/#diet']);
