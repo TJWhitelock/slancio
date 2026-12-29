@@ -144,7 +144,8 @@ test('daily total: Enter today’s totals, then a small Aim per meal table of kc
   const page = await open(browser, baseURL, 'aimsb@example.com', 'day');
   // The hero's button enters the totals: no second row for it (readiness P5).
   await expect(page.getByRole('button', { name: 'Enter today’s totals' })).toBeVisible();
-  await expect(meals(page)).not.toContainText('Today’s totals');
+  // No meals to log, so no Meals today section (batch E: it held only an empty heading).
+  await expect(meals(page)).toHaveCount(0);
   const t = page.getByRole('table', { name: 'Aim per meal' });
   await expect(t.locator('thead th')).toHaveText(['kcal', 'Protein']);
   await expect(t.locator('tbody tr')).toHaveText([
