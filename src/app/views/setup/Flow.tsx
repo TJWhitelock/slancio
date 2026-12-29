@@ -199,18 +199,21 @@ function LastLook(): ReactNode {
     times = F.timesNow(),
     planId = useId(),
     timesId = useId(),
-    // Where the times are changed: the gym's days and time or the set sessions, and Study; both: which, in a sheet.
+    // Where the times are changed: the gym's days and time (or planned cardio's, or the set sessions), and Study;
+    // both: which, in a sheet.
     targets = F.timesTargets(),
     openTimes = (a: 'exercise' | 'study'): void =>
-      a === 'exercise' ? F.openArea('exercise', lifts ? 'ex-lift-week' : 'ex-sets') : F.openArea('study'),
+      a === 'exercise' ? F.openArea('exercise', F.exTimesPage()) : F.openArea('study'),
     timesAt = (): void => {
       const [one, two] = targets;
       if (two) openSheet({ k: 'pick', id: timesId });
       else if (one) openTimes(one);
     },
     gymAt = lifts ? F.plannedGymTime() : '',
-    // Planned cardio's times beside the gym's (batch D: its Cardio start time, or the automatic one).
+    // Planned cardio's times (batch D: its Cardio start time, or the automatic one), with a row of their own that
+    // opens the Cardio page, where that time is (29 Dec).
     cardioAt = F.cardioTimesNow(),
+    cardioRow = F.cardioTimesAt(),
     studyAt = F.studyTimeNow(),
     unplaced = F.studyUnplaced();
   // "Training for an event?" ticked on the Cardio page (batch D): the goal sheet opens over this page, once.
@@ -224,13 +227,23 @@ function LastLook(): ReactNode {
         <ChangeRow
           what={lifts ? 'Gym and sessions' : 'Sessions'}
           line={((t) => t.charAt(0).toUpperCase() + t.slice(1))(
-            [gymAt ? `Gym ${gymAt}` : '', cardioAt].filter(Boolean).join(' · '),
+            [gymAt ? `Gym ${gymAt}` : '', cardioRow ? '' : cardioAt].filter(Boolean).join(' · '),
           )}
           open={() => {
             closeSheet();
-            openTimes('exercise');
+            F.openArea('exercise', lifts ? 'ex-lift-week' : 'ex-sets');
           }}
         />
+        {cardioRow ? (
+          <ChangeRow
+            what="Cardio"
+            line={cardioAt.replace(/^cardio /, '')}
+            open={() => {
+              closeSheet();
+              F.openArea('exercise', 'ex-cardio');
+            }}
+          />
+        ) : null}
         <ChangeRow
           what="Study"
           line={studyAt || 'Not set'}

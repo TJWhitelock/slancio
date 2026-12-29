@@ -888,6 +888,12 @@ export const cardioTimesNow = (): string => {
   const ts = areaOn('exercise') ? plannedCardioTimes(lookMonday()) : [];
   return ts.length ? `cardio ${ts.join(' and ')}` : '';
 };
+/** Planned cardio has a time to change, by Days and times: the Times sheet's Cardio row, which opens the Cardio page
+ *  (its Cardio start time is there, 29 Dec). */
+export const cardioTimesAt = (): boolean => timesMode() && !!cardioTimesNow();
+/** Where the Times row opens Exercise: the gym's Start time on Your training week; with no weight training, planned
+ *  cardio's on the Cardio page; else the set sessions'. */
+export const exTimesPage = (): ExPage => (liftsNow() ? 'ex-lift-week' : cardioTimesAt() ? 'ex-cardio' : 'ex-sets');
 /** The Times row on Your first week (owner, 26 Dec): the gym time, the study time and each set session's, as the week
  *  has them ("Gym 18:00 · study 19:30 · football Sat 10:00"), or '' when none is set. */
 export function timesNow(): string {

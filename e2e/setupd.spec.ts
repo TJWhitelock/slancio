@@ -5,7 +5,7 @@
 // Notifications. Each changed screen at 390 px in dark (screenshots to SD_SHOTS), and at 320 px with the phone's text
 // at 200%: buttons at least 44 px, no sideways scroll, no word split. Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { pickChip, pickTime } from './pick.ts';
+import { addSubject, pickChip, pickTime } from './pick.ts';
 import { aboutYou, DEFAULTS, openSettings, setupFlow, toPage } from './shell.ts';
 import { who } from './fixture.ts';
 
@@ -219,6 +219,46 @@ test('the Cardio page: what each answer changes, “1 left: How long you can run
   await big(page);
   await page.setViewportSize({ width: 320, height: 844 });
   await shoot(page, 'cardio-320-200pc');
+  await page.context().close();
+});
+
+test('Your first week’s Times: planned cardio has a Cardio row that opens the Cardio page, where its time is (29 Dec)', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await phone(browser, baseURL, 'sdtimescardio@example.com');
+  await aboutYou(page, { areas: ['Exercise', 'Study'], quick: true, planBy: 'Days and times' });
+  await setupFlow(page, {
+    answers: {
+      'ex-plan': ['Weight training', 'Cardio'],
+      'ex-days': ['Monday', 'Wednesday', 'Friday', 'Saturday', 'Sunday'],
+      'ex-cardio': ['Run'],
+    },
+    on: {
+      'ex-cardio': async (p) => {
+        await DEFAULTS['ex-cardio']?.(p, { 'ex-cardio': ['Run'] });
+        await pickTime(p, 'Cardio start time', '07:30');
+      },
+      study: async (p) => {
+        await addSubject(p, 'Spanish', 'Day', 1, 30, { days: 'Weekdays' });
+        await pickTime(p, 'Study time (optional)', '19:30');
+      },
+    },
+    until: 'Your first week',
+  });
+  await expect(page.locator('#fl-h')).toHaveText('Your first week');
+  await page.getByRole('button', { name: /^Change times\./ }).click();
+  const sheet = page.locator('#sheet');
+  await expect(sheet.getByRole('heading', { name: 'Times' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /^Change gym and sessions\. Gym 18:00$/ })).toBeVisible();
+  const cardio = sheet.getByRole('button', { name: /^Change cardio\. 07:30$/ });
+  await expect(cardio).toBeVisible();
+  await shoot(page, 'times-sheet');
+  await cardio.click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator('section.flowstep[data-page="ex-cardio"]')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Cardio start time/ })).toContainText('07:30');
   await page.context().close();
 });
 

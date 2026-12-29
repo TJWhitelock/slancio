@@ -3,6 +3,7 @@
 // asked in set-up), and asks only the gym time, a session's time and the study time; Just the days leaves Your week off
 // and asks no time, and shows, exports and reminds at none. The slim Your week names the split it will use, and a pick
 // there sticks. Made-up people only; the clock is pinned.
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { FunctionComponent } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -594,6 +595,31 @@ describe('the Times row opens where the times are', () => {
     expect(F.saveArea('study', { subjects: [sub({ target: 'weekly', days: [], mins: 300 })], gone: [] })).toBeNull();
     expect(F.timesTargets()).toEqual([]);
     expect(text(await draw('last'))).not.toMatch(/Times (Not set|.* )?(Add|Change)/);
+  });
+  it('planned cardio: a Cardio row in Times opens the Cardio page, where its start time is (29 Dec)', async () => {
+    const run: Partial<F.ExDraft> = { cardio: 'yes', cardioActs: ['run'], cardioPer: 2, cardioMins: 30, cardioLong: 0 };
+    await start('times');
+    expect(
+      F.saveArea('exercise', training({ avail: [1, 2, 3, 4, 5, 6, 0], gymTime: '18:00', cardioRun: '20', ...run })),
+    ).toBeNull();
+    expect(F.cardioTimesAt()).toBe(true);
+    // The gym's time on Your training week; the cardio's on the Cardio page.
+    expect(F.exTimesPage()).toBe('ex-lift-week');
+    const flow = readFileSync(fileURLToPath(new URL('../../src/app/views/setup/Flow.tsx', import.meta.url)), 'utf8');
+    expect(flow).toMatch(/what="Cardio"[\s\S]*?F\.openArea\('exercise', 'ex-cardio'\)/);
+    // Cardio only: the one Times target opens the Cardio page.
+    await start('times');
+    expect(F.saveArea('exercise', { ...F.exDraft(), avail: [1, 3, 5], cardioRun: '20', ...run })).toBeNull();
+    expect(F.exTimesPage()).toBe('ex-cardio');
+    // Weight training with no planned cardio: no Cardio row.
+    await start('times');
+    expect(F.saveArea('exercise', training({ gymTime: '18:00' }))).toBeNull();
+    expect(F.cardioTimesAt()).toBe(false);
+    // Just the days: no planned time to change, so cardio only opens the set sessions as before.
+    await start('days');
+    expect(F.saveArea('exercise', { ...F.exDraft(), avail: [1, 3, 5], cardioRun: '20', ...run })).toBeNull();
+    expect(F.cardioTimesAt()).toBe(false);
+    expect(F.exTimesPage()).toBe('ex-sets');
   });
   it('study with no room on a day: Your first week says which days', async () => {
     await start('times');
