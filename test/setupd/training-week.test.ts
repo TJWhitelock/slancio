@@ -1,5 +1,6 @@
 // Your training week (batch D; Tom's review, 28 Dec, item 6, and the agreed batch A follow-up): "How long" and "Start
-// time", a line under each answer saying what it changes, and a "Cardio start time" beside the gym's. Made-up people.
+// time", a line under each answer saying what it changes, and the "Cardio start time" on the Cardio page (29 Dec).
+// Made-up people.
 import { describe, expect, it } from 'vitest';
 import * as F from '../../src/app/lib/flow.ts';
 import { both, firstRun, freshEach, src } from './helpers.ts';
@@ -27,17 +28,23 @@ describe('Your training week: How long and Start time, each answer with its line
 });
 
 describe('Cardio start time (the agreed batch A follow-up)', () => {
-  it('asked beside the gym’s Start time with both planned, on the Cardio page with cardio only; never with Just the days', () => {
+  it('asked on the Cardio page whenever cardio is planned, gym or not (Tom, 29 Dec); never with Just the days', () => {
     firstRun();
-    expect(F.cardioTimeOn(both(), 'ex-lift-week')).toBe(true);
-    expect(F.cardioTimeOn(both(), 'ex-cardio')).toBe(false);
-    expect(F.cardioTimeOn(both({ gym: false }), 'ex-cardio')).toBe(true);
-    expect(F.cardioTimeOn(both({ gym: false, cardioActs: [] }), 'ex-cardio')).toBe(false);
-    expect(F.cardioTimeOn(both({ cardio: 'no' }), 'ex-lift-week')).toBe(false);
+    expect(F.cardioTimeOn(both())).toBe(true);
+    expect(F.cardioTimeOn(both({ gym: false }))).toBe(true);
+    expect(F.cardioTimeOn(both({ cardioActs: [] }))).toBe(false);
+    expect(F.cardioTimeOn(both({ cardio: 'no' }))).toBe(false);
     firstRun((c) => {
       if (c.settings.setup) c.settings.setup.planBy = 'days';
     });
-    expect(F.cardioTimeOn(both(), 'ex-lift-week')).toBe(false);
+    expect(F.cardioTimeOn(both())).toBe(false);
+  });
+  it('Your training week asks only about workouts: the Cardio start time is on the Cardio page alone', () => {
+    const page = src('app/views/setup/YourWeek.tsx'),
+      lift = page.slice(page.indexOf('export function LiftWeek'), page.indexOf('function SplitLine')),
+      cardio = page.slice(page.indexOf('export function CardioStep'), page.indexOf('function PerActs'));
+    expect(lift).not.toContain('CardioTime');
+    expect(cardio).toContain('<CardioTime');
   });
   it('none set: the automatic rule, said; set: what it does', () => {
     expect(F.cardioTimeLine(both())).toBe('Not set: after work, or 09:00 on a day without work.');

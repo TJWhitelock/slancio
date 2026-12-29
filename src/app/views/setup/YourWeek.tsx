@@ -158,9 +158,9 @@ function Chips<T extends string | number>(p: {
 }
 
 /** "Your training week" (mockup screen 1): the days you could train, weight training sessions a week (exactly that
- *  many, D1), how long each workout lasts (D7), the split with Change, and with Days and times the start time (and
- *  with cardio planned too, the cardio start time). Each answer has one line under it saying what it changes (batch
- *  D, Tom's review item 6). */
+ *  many, D1), how long each workout lasts (D7), the split with Change, and with Days and times the start time. Only
+ *  workouts: the cardio start time is on the Cardio page (Tom, 29 Dec). Each answer has one line under it saying what
+ *  it changes (batch D, Tom's review item 6). */
 export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   return (
     <>
@@ -193,7 +193,6 @@ export function LiftWeek({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
           onChange={(v) => set({ ...d, gymTime: v })}
         />
       ) : null}
-      {F.cardioTimeOn(d, 'ex-lift-week') ? <CardioTime d={d} set={set} /> : null}
     </>
   );
 }
@@ -238,7 +237,7 @@ const LIKES: { v: Activity | 'class'; l: string }[] = [
 /** "Cardio" (mockup screen 2; D3, D4): the days you could train when Weight training isn't picked, the cardio you like,
  *  the run question with Run ticked, then cardio sessions a week (set sessions apart, D2), how long each one is and
  *  the day of the longer one, each only when it applies, each with a line saying what it changes (batch D); with Days
- *  and times and no weight training, the cardio start time; and in the first run, "Training for an event?". */
+ *  and times, the cardio start time (gym or not, Tom, 29 Dec); and in the first run, "Training for an event?". */
 export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
   const id = useId(),
     acts = d.cardioActs ?? [],
@@ -318,7 +317,7 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
           line={F.longLine(d)}
         />
       ) : null}
-      {F.cardioTimeOn(d, 'ex-cardio') ? <CardioTime d={d} set={set} /> : null}
+      {F.cardioTimeOn(d) ? <CardioTime d={d} set={set} /> : null}
       {F.eventRowOn() ? <EventRow /> : null}
     </>
   );

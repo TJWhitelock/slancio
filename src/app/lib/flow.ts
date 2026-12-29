@@ -1583,11 +1583,9 @@ export function longLine(d: ExDraft): string {
 export const ACT_NAME: Record<Sport, string> = { run: 'Run', cycle: 'Cycle', swim: 'Swim', row: 'Row' };
 const listAnd = (xs: readonly string[]): string =>
   xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : (xs[0] ?? '');
-/** "Cardio start time" is asked (batch D): with Days and times, beside the gym's Start time when both are planned, or
- *  on the Cardio page when only cardio is (with a run, ride, swim or row to plan). */
-export const cardioTimeOn = (d: ExDraft, page: 'ex-lift-week' | 'ex-cardio'): boolean =>
-  timesMode() &&
-  (page === 'ex-lift-week' ? d.gym === true && d.cardio === 'yes' : d.gym !== true && sportsOf(d).length > 0);
+/** "Cardio start time" is asked on the Cardio page (Tom, 29 Dec: Your training week asks only about workouts): with
+ *  Days and times and a run, ride, swim or row to plan, gym or not. */
+export const cardioTimeOn = (d: ExDraft): boolean => timesMode() && sportsOf(d).length > 0;
 /** The line under "Cardio start time" (batch D): what it changes, and with none set the automatic rule, said. */
 export const cardioTimeLine = (d: ExDraft): string =>
   d.cardioTime

@@ -1556,8 +1556,11 @@ describe('the pages as drawn', () => {
     expect(h).not.toMatch(/Workout time|Cardio start time/);
     expect(h).not.toContain('Each gym day');
     expect(h).toMatch(/Workouts: [^<]+</);
-    // With cardio planned too: its own start time beside it, none set, and the automatic rule said.
-    F.keepDraft('exercise', training({ cardio: 'yes' }));
+    // With cardio planned too: its start time is on the Cardio page (Tom, 29 Dec), none set, the automatic rule said.
+    F.keepDraft('exercise', training({ cardio: 'yes', cardioActs: ['run'] }));
+    h = await draw('exercise');
+    expect(h).not.toContain('Cardio start time');
+    F.goPage('exercise', 'ex-cardio');
     h = await draw('exercise');
     expect(h).toContain('Cardio start time');
     expect(h).toContain('Not set: after work, or 09:00 on a day without work.');
