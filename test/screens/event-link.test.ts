@@ -81,8 +81,10 @@ describe('Training for an event?', () => {
     putPlan(r.cfg);
     // The whole row (review 3: it said "your own week, 0 sessions" beside three runs): the goal, and a run on each of
     // its three days.
+    // Batch D: the workouts' real length and how long the training runs come after them (no split saved here, so no
+    // easier week of its own is said).
     expect(F.exerciseLine(MON)).toBe(
-      `3 workouts a week · Your own · Cardio: training for a 10k, ${fmtD(addD(MON, 47))} · 3 sessions a week`,
+      `3 workouts a week · Your own · about 60 min · ongoing · Cardio: training for a 10k, ${fmtD(addD(MON, 47))} · 3 sessions a week`,
     );
   });
 });

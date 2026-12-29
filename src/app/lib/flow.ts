@@ -5,6 +5,7 @@
 // area still to set up, so closing the app part-way resumes there. Only new plans go through it (areas still to set
 // up, marked by the first run): an import, a plan already in use, or an area switched on later never does.
 import { GOAL_WORDS, goalAct } from '../../shared/model/goalplan.ts';
+import { loadGoals, weeksOf } from '../../shared/model/goals.ts';
 import { kcalCheck, kcalCheckText, kcalStopText } from './kcalfloor.ts';
 import { kcalRuleNow, noLossFor, noLossNow } from './noloss.ts';
 import { moderateOn } from './foodprefs.ts';
@@ -365,8 +366,25 @@ export function finishFlow(): void {
   emit();
 }
 /* ---------- C15: the last look ---------- */
-/** The last look's Exercise line (C15): the gym split, then the cardio ("Push, pull, legs, 3 days · Cardio: 3
- *  sessions a week", "Cardio: your own week, 4 sessions"), and the day runs start when it's later. */
+/** The programme's settings set-up chose quietly (batch D, Tom's review item 19): the workouts' real length as built,
+ *  the easier week and how long the training runs ("about 55 to 60 min · easier week every 5th · ongoing"). */
+function programmeWords(): string {
+  const c = cfg(),
+    split = exerciseOf(c).plan?.split,
+    mins = c.order.map((k) => c.workouts[k]?.mins ?? 0).filter((m) => m > 0),
+    tr = loadGoals(c.goals).goals.training,
+    weeks = tr.kind === 'dated' ? weeksOf(tr) : 0;
+  return [
+    mins.length ? minsWords([Math.min(...mins), Math.max(...mins)]) : '',
+    split ? `easier week every ${split.cadence + 1}th` : '',
+    weeks ? `${weeks} ${weeks === 1 ? 'week' : 'weeks'}` : 'ongoing',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+/** The last look's Exercise line (C15): the gym split with its programme's settings (batch D), then the cardio ("Push,
+ *  pull, legs, 3 days · about 55 to 60 min · easier week every 5th · ongoing · Cardio: 3 sessions a week", "Cardio:
+ *  your own week, 4 sessions"), and the day runs start when it's later. */
 export function exerciseLine(t = todayNow()): string {
   const c = cfg(),
     s = c.settings,
@@ -375,9 +393,14 @@ export function exerciseLine(t = todayNow()): string {
     cardio = ex?.cardio,
     gym =
       s.lifts > 0
-        ? id && id !== 'own'
-          ? SPLITS[id].name
-          : `${s.lifts} ${s.lifts === 1 ? 'workout' : 'workouts'} a week · Your own`
+        ? [
+            id && id !== 'own'
+              ? SPLITS[id].name
+              : `${s.lifts} ${s.lifts === 1 ? 'workout' : 'workouts'} a week · Your own`,
+            programmeWords(),
+          ]
+            .filter(Boolean)
+            .join(' · ')
         : '';
   let cl = '';
   if (cardio) {
