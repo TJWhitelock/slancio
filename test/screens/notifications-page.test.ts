@@ -56,6 +56,15 @@ describe('the bell: on Home only (Today and Feed), the last button on the bar', 
 });
 
 describe('Settings › Notifications', () => {
+  // Tom, 28 Dec: nothing pre-filled. A switch opens its time wheels (or its choices) with nothing chosen.
+  it('nothing pre-filled: no clock time, lead or timing written in as a reminder’s first value', () => {
+    for (const f of ['views/settings/notify.tsx', 'lib/notify.ts'])
+      expect(src(f).match(/'([01]\d|2[0-3]):[0-5]\d'/g), f).toBeNull();
+    const page = src('views/settings/notify.tsx');
+    expect(page).not.toMatch(/work: ready\.work \? null : \d+/);
+    expect(page).not.toMatch(/study: ready\.study === null \? 0/);
+    expect(page).toContain('setOff: !validTime(picked)');
+  });
   it('is called Notifications in Settings (batch D, Tom’s review item 28), as the bell’s page is', () => {
     expect(PAGES.notify).toBe('Notifications');
     expect(PAGES.notifications).toBe('Notifications');

@@ -906,6 +906,7 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
 .ntfquiet .lbl{display:flex;flex-direction:column;gap:2px}
 .ntfquiet small,.ntfnote small{color:var(--ink2)}
 .ntfnote{min-height:0;padding-top:0}
+.ntfask{text-align:center;margin-bottom:var(--s3)}
 .ntfnote::before{content:none}
 /* A note leading a group (Just the days, 26 Dec): room above it, as a row's. */
 .ntfnote.ntflead{padding-top:var(--s3)}

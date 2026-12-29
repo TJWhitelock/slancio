@@ -2,7 +2,7 @@
 // only.
 import { describe, expect, it } from 'vitest';
 import { addD } from '../../src/shared/model/dates.ts';
-import { DAYS_AHEAD, eveningStart, inQuiet, planSchedule, quietNight } from '../../src/app/lib/remind.ts';
+import { DAYS_AHEAD, eveningOffer, inQuiet, morningOffer, planSchedule, quietNight } from '../../src/app/lib/remind.ts';
 import { needsSend } from '../../src/app/lib/notify.ts';
 import { MON, useDocs } from '../fixtures.ts';
 import { BUSY_HABITS_FROM } from '../../src/app/lib/habits.ts';
@@ -180,13 +180,21 @@ describe('quiet hours', () => {
     expect(quietNight(TUE).planner).toBe(false);
     expect(quietNight(addD(MON, 2)).planner).toBe(true);
   });
-  it('the evening check-in starts 90 minutes before bed', () => {
+  // Tom, 28 Dec: nothing pre-filled. What the plan knows is offered as a labelled choice; without it, nothing.
+  it('the evening check-in offers 90 minutes before bed, and nothing without the Planner’s bedtime', () => {
     useDocs();
-    expect(eveningStart(TUE)).toBe('21:00');
+    expect(eveningOffer(TUE)).toBe('21:00');
     useDocs({}, bedTue('23:30'));
-    expect(eveningStart(TUE)).toBe('22:00');
+    expect(eveningOffer(TUE)).toBe('22:00');
     useDocs({}, plannerOff);
-    expect(eveningStart(TUE)).toBe('21:00');
+    expect(eveningOffer(TUE)).toBeNull();
+  });
+  it('the morning one offers the Planner’s waking time that day, and nothing without one', () => {
+    useDocs();
+    expect(morningOffer(addD(MON, 2))).toBe('07:00');
+    expect(morningOffer(MON)).toBeNull();
+    useDocs({}, plannerOff);
+    expect(morningOffer(addD(MON, 2))).toBeNull();
   });
 });
 

@@ -41,16 +41,8 @@ export type FriendSwitch = 'r' | 'k' | 'c';
 export function friendsOf(v: unknown): string {
   return typeof v === 'string' ? (['r', 'k', 'c'] as const).filter((k) => v.includes(k)).join('') : '';
 }
-/** Meal reminders' first times, when one is switched on. */
-export const MEAL_AT: Record<MealSlot, string> = {
-  breakfast: '08:00',
-  amsnack: '10:30',
-  lunch: '12:30',
-  snack: '16:00',
-  dinner: '19:00',
-  evesnack: '21:00',
-};
-const MEAL_SLOTS = Object.keys(MEAL_AT) as MealSlot[];
+/** The meals, in the order of the day. A reminder has no time until one is picked (Tom, 28 Dec: nothing pre-filled). */
+const MEAL_SLOTS: readonly MealSlot[] = ['breakfast', 'amsnack', 'lunch', 'snack', 'dinner', 'evesnack'];
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** Meal times as stored or sent back: only the six meals, each "HH:MM". */
 export function mealTimes(v: unknown): Partial<Record<MealSlot, string>> {
@@ -130,8 +122,6 @@ export type ReminderState =
 /** What saving can come back with, besides a new state: the prompt was dismissed, or the save didn't reach the server. */
 export type SaveResult = ReminderState | { k: 'dismissed' } | { k: 'not-saved' };
 
-export const MORNING = '07:30',
-  EVENING = '21:00';
 /** What this phone last saved, so it can be sent again if the browser renews its subscription or the phone moves time
  *  zone. Cleared on sign-out with everything else. */
 const SAVED = REMIND;

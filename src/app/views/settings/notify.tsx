@@ -1,20 +1,21 @@
 // Settings › Notifications (renamed from Reminders, owner, 17 Dec; "Notification settings" until batch D): one main switch, then one section per tab
 // (Today, Feed, Exercise, Nutrition, Study) styled as Settings, each on one line saying what it is, with its time. "Anything
 // left to tick" comes only on days with something left; study follows the plan, at the start of up to 3 blocks a day.
+// Nothing is pre-filled (Tom, 28 Dec): switching one on opens its time wheels, or its choices, with nothing chosen, and it
+// turns on only once one is; what the plan knows (bedtime, waking) is offered there as a labelled choice.
 import { cfg } from '../../lib/docs.ts';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { ChoiceField, TimeField } from '../../components/pickers.tsx';
+import { BlankTimeWheels, ChoiceField, TimeField, usePageSheet } from '../../components/pickers.tsx';
+import { RadioGrid } from '../../components/ui.tsx';
+import { validTime } from '../../lib/pickers.ts';
 import {
-  EVENING,
   type FriendSwitch,
   friendsOf,
   type Lead,
   LEADS,
   loadReminders,
-  MEAL_AT,
   mealRows,
   type MealSlot,
-  MORNING,
   type Reminders,
   type ReminderState,
   type SaveResult,
@@ -25,11 +26,11 @@ import {
   testReminder,
   watchReminders,
 } from '../../lib/notify.ts';
-import { openSheet, say, toast } from '../../lib/ui.ts';
+import { closeSheet, openSheet, say, toast } from '../../lib/ui.ts';
 import { addD, today } from '../../../shared/model/dates.ts';
 import { trackingOn } from '../../lib/dated.ts';
 import { endOfDayOnly, timesMode } from '../../lib/areas.ts';
-import { eveningStart, hhmm, inQuiet, quietNight } from '../../lib/remind.ts';
+import { eveningOffer, hhmm, inQuiet, morningOffer, quietNight } from '../../lib/remind.ts';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Group } from './parts.tsx';
 
@@ -63,8 +64,6 @@ const withHabit = (r: Reminders, k: string, at: string | null): Reminders => {
   else delete habits[k];
   return { ...r, habits };
 };
-/** When a habit's reminder starts, once switched on. */
-const HABIT_AT = '20:00';
 /** The switches with `k` on or off, in their order. */
 const withFriend = (r: Reminders, k: FriendSwitch, on: boolean): Reminders => ({
   ...r,
@@ -76,6 +75,38 @@ const STUDY_ITEMS = [
   { v: '0' as const, l: 'At the start' },
   { v: '10' as const, l: 'Also 10 min before' },
 ];
+
+/** What a reminder switched on asks for (Tom, 28 Dec: nothing pre-filled): a time, with what the plan knows offered as a
+ *  labelled choice, or one of a few choices (a workout's lead, study's timing). `put` saves the one chosen. */
+type Ask =
+  | { k: 'time'; title: string; offer: { l: string; at: string } | null; put: (at: string) => void }
+  | { k: 'choice'; title: string; items: readonly { v: string; l: string }[]; put: (v: string) => void };
+/** The sheet a reminder's switch opens. */
+const ASK_ID = 'ntf-ask';
+/** The wheels with nothing chosen, a line while nothing is, and the plan's time as a choice of its own. */
+function TimeAsk(p: {
+  label: string;
+  value: string;
+  offer: { l: string; at: string } | null;
+  onChange: (v: string) => void;
+}): ReactNode {
+  return (
+    <>
+      <BlankTimeWheels label={p.label} value={p.value} onChange={p.onChange} />
+      {validTime(p.value) ? null : <p className="m0 muted ntfask">Nothing chosen. It turns on once a time is set.</p>}
+      {p.offer ? (
+        <RadioGrid
+          items={[{ v: p.offer.at, l: p.offer.l, sub: p.offer.at }]}
+          value={p.value === p.offer.at ? p.offer.at : null}
+          onPick={p.onChange}
+          label={`${p.label}: from your plan`}
+          cols={1}
+          className="optlist"
+        />
+      ) : null}
+    </>
+  );
+}
 
 /** How long the check may take before the page says it couldn't (combined review, 14 Dec: never stuck on checking). */
 const CHECK_MS = 10_000;
@@ -165,7 +196,12 @@ export function Notify(): ReactNode {
     [open, setOpen] = useState(false),
     // Only the latest check or save may set the page (polish review M2): an older check finishing late (or its time
     // limit) never overwrites a newer state.
-    seq = useRef(0);
+    seq = useRef(0),
+    // A reminder being switched on: what its sheet asks for, and what is picked so far ("--:--" style until a time).
+    [ask, setAsk] = useState<Ask | null>(null),
+    [picked, setPicked] = useState(''),
+    opening = useRef(false),
+    now = useRef<Reminders | null>(null);
   const check = (live: () => boolean = () => true): void => {
     const n = ++seq.current;
     void checked().then((s) => {
@@ -255,6 +291,52 @@ export function Notify(): ReactNode {
     if (r.paused) setSt({ k: 'ready', ...r, paused: false });
     setOpen(true);
   };
+  // The sheet opens once its body is registered (a layout effect of this draw), never before.
+  useEffect(() => {
+    if (ask && opening.current) {
+      opening.current = false;
+      openSheet({ k: 'pick', id: ASK_ID });
+    }
+  }, [ask]);
+  const askFor = (a: Ask): void => {
+    opening.current = true;
+    setPicked('');
+    setAsk(a);
+  };
+  usePageSheet(
+    ASK_ID,
+    !ask
+      ? null
+      : ask.k === 'time'
+        ? {
+            title: ask.title,
+            body: <TimeAsk label={ask.title} value={picked} offer={ask.offer} onChange={setPicked} />,
+            set: () => {
+              if (!validTime(picked)) return;
+              ask.put(picked);
+              closeSheet();
+            },
+            setOff: !validTime(picked),
+          }
+        : {
+            title: ask.title,
+            body: (
+              <div className="pick choice">
+                <RadioGrid
+                  items={ask.items}
+                  value={null}
+                  onPick={(v) => {
+                    ask.put(v);
+                    closeSheet();
+                  }}
+                  label={ask.title}
+                  cols={1}
+                  className="optlist"
+                />
+              </div>
+            ),
+          },
+  );
   // While checking, the page shows what this phone last saved, inert, not greyed: no flash of "all off" before the real
   // state (owner, 17 Dec; greyed "all off" from the combined review).
   const checking = st.k === 'loading',
@@ -274,6 +356,14 @@ export function Notify(): ReactNode {
     // Just the days as the person chose it (owner, 26 Dec): only "Anything left to tick" is sent, so only it is
     // offered; one worked out from an older plan keeps every reminder (re-review 5).
     allOn = !endOfDayOnly();
+  // What a sheet's choice is saved onto: the page as it is when the choice is made, not when the sheet opened.
+  now.current = ready;
+  const onto =
+    (f: (r: Reminders, v: string) => Reminders) =>
+    (v: string): void => {
+      const r = now.current;
+      if (r) void save(f(r, v));
+    };
   return (
     <>
       <NavBar title="Notifications" />
@@ -325,7 +415,16 @@ export function Notify(): ReactNode {
                     label="Today’s plan"
                     on={!!ready.morning}
                     busy={busy}
-                    flip={() => void save({ ...ready, morning: ready.morning ? null : MORNING })}
+                    flip={() => {
+                      if (ready.morning) return void save({ ...ready, morning: null });
+                      const at = morningOffer(t);
+                      askFor({
+                        k: 'time',
+                        title: 'Today’s plan',
+                        offer: at ? { l: 'When you wake', at } : null,
+                        put: onto((r, v) => ({ ...r, morning: v })),
+                      });
+                    }}
                   >
                     {ready.morning ? (
                       <TimeField
@@ -355,7 +454,16 @@ export function Notify(): ReactNode {
                   label="Anything left to tick"
                   on={!!ready.evening}
                   busy={busy}
-                  flip={() => void save({ ...ready, evening: ready.evening ? null : eveningStart(t, EVENING) })}
+                  flip={() => {
+                    if (ready.evening) return void save({ ...ready, evening: null });
+                    const at = eveningOffer(t);
+                    askFor({
+                      k: 'time',
+                      title: 'Anything left to tick',
+                      offer: at ? { l: '90 min before bed', at } : null,
+                      put: onto((r, v) => ({ ...r, evening: v })),
+                    });
+                  }}
                 >
                   {ready.evening ? (
                     <TimeField
@@ -393,7 +501,16 @@ export function Notify(): ReactNode {
                     label="Before each workout"
                     on={!!ready.work}
                     busy={busy}
-                    flip={() => void save({ ...ready, work: ready.work ? null : 15 })}
+                    flip={() =>
+                      ready.work
+                        ? void save({ ...ready, work: null })
+                        : askFor({
+                            k: 'choice',
+                            title: 'How long before',
+                            items: LEAD_ITEMS,
+                            put: onto((r, v) => ({ ...r, work: Number(v) as Lead })),
+                          })
+                    }
                   >
                     {ready.work ? (
                       <ChoiceField
@@ -420,7 +537,16 @@ export function Notify(): ReactNode {
                         name={`${m.t} reminder`}
                         on={!!at}
                         busy={busy}
-                        flip={() => void save(withMeal(ready, m.k, at ? null : MEAL_AT[m.k]))}
+                        flip={() =>
+                          at
+                            ? void save(withMeal(ready, m.k, null))
+                            : askFor({
+                                k: 'time',
+                                title: m.t,
+                                offer: null,
+                                put: onto((r, v) => withMeal(r, m.k, v)),
+                              })
+                        }
                       >
                         {at ? (
                           <TimeField
@@ -451,7 +577,16 @@ export function Notify(): ReactNode {
                         name={`${h.label}: remind me`}
                         on={!!at}
                         busy={busy}
-                        flip={() => void save(withHabit(ready, h.k, at ? null : HABIT_AT))}
+                        flip={() =>
+                          at
+                            ? void save(withHabit(ready, h.k, null))
+                            : askFor({
+                                k: 'time',
+                                title: h.label,
+                                offer: null,
+                                put: onto((r, v) => withHabit(r, h.k, v)),
+                              })
+                        }
                       >
                         {at ? (
                           <TimeField
@@ -480,7 +615,16 @@ export function Notify(): ReactNode {
                     label="Each study block"
                     on={ready.study !== null}
                     busy={busy}
-                    flip={() => void save({ ...ready, study: ready.study === null ? 0 : null })}
+                    flip={() =>
+                      ready.study !== null
+                        ? void save({ ...ready, study: null })
+                        : askFor({
+                            k: 'choice',
+                            title: 'When, for each study block',
+                            items: STUDY_ITEMS,
+                            put: onto((r, v) => ({ ...r, study: v === '10' ? 10 : 0 })),
+                          })
+                    }
                   >
                     {ready.study !== null ? (
                       <ChoiceField

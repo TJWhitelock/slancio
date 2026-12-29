@@ -84,11 +84,19 @@ export function inQuiet(t: string, q: { from: string; until: string }): boolean 
     b = hhmm(q.until);
   return a <= b ? t >= a && t < b : t >= a || t < b;
 }
-/** The evening check-in's starting time when first switched on: 90 minutes before bed (half an hour before quiet
- *  hours) with the Planner's bedtime, or 21:00. */
-export function eveningStart(d: string = today(), fallback = '21:00'): string {
+/** What the plan knows of a reminder's time, offered as a labelled choice when it is switched on and never set by
+ *  itself (Tom, 28 Dec: nothing pre-filled). The evening check-in: 90 minutes before bed (half an hour before quiet
+ *  hours), from the Planner's bedtime; null without one. */
+export function eveningOffer(d: string = today()): string | null {
   const q = quietNight(d);
-  return q.planner ? hhmm(atOf(q.from.slice(0, 10), toMins(hhmm(q.from)) - 30)) : fallback;
+  return q.planner ? hhmm(atOf(q.from.slice(0, 10), toMins(hhmm(q.from)) - 30)) : null;
+}
+/** The morning one: the Planner's "Wake up" that day; null without one. */
+export function morningOffer(d: string = today()): string | null {
+  const c = planOn(d);
+  if (!areaOn('planner', c)) return null;
+  const { wake } = wakeBed(c.schedule[dow(d)] ?? []);
+  return wake && TIME.test(wake) ? wake : null;
 }
 
 /** The schedule from `from` for DAYS_AHEAD days, in time order. */
