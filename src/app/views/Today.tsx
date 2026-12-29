@@ -15,7 +15,7 @@ import { cfg, readDay } from '../lib/docs.ts';
 import { activeGym, cap, classNoun, foodTotals } from '../lib/plan.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
 import { review } from '../lib/week.ts';
-import { go, isOpen, openDay, openSheet, openWeekPage, toast, toggleOpen, ui } from '../lib/ui.ts';
+import { go, isOpen, openDay, openSheet, openWeekPage, toggleOpen, ui } from '../lib/ui.ts';
 import { reminders } from '../lib/reminders.ts';
 import { hasAnyData } from '../lib/progress.ts';
 import * as A from '../lib/actions.ts';
@@ -29,8 +29,6 @@ import { Timeline } from './today/Timeline.tsx';
 import { Habits } from './today/Habits.tsx';
 import { FinishCard } from '../components/Coach.tsx';
 import { showCheck } from '../lib/checkthese.ts';
-import { support } from '../lib/notify.ts';
-import { showRemindOffer, turnOn } from '../lib/remindoffer.ts';
 import { finishCard } from '../lib/goals.ts';
 import { goalsState } from '../lib/coaching.ts';
 
@@ -272,61 +270,6 @@ function CheckCard(): ReactNode {
   );
 }
 
-/** The offer of a reminder before workouts (16 Dec): once, after the first tick. */
-function RemindOffer(): ReactNode {
-  const [busy, setBusy] = useState(false);
-  // An iPhone not yet on the Home Screen (phase 2): the same card, with the steps in place of Turn on.
-  if (support() === 'install')
-    return (
-      <section className="card" aria-labelledby="td-remind">
-        <h2 className="title2" id="td-remind">
-          Want a reminder before your next workout?
-        </h2>
-        <small>On iPhone, notifications work once Slancio is on your Home Screen.</small>
-        <div className="btns">
-          <button type="button" className="btn" aria-haspopup="dialog" onClick={() => openSheet({ k: 'iphoneSteps' })}>
-            Show me how
-          </button>
-          <button type="button" className="btn tonal" onClick={() => A.noRemindOffer()}>
-            No thanks
-          </button>
-        </div>
-      </section>
-    );
-  return (
-    <section className="card" aria-labelledby="td-remind">
-      <h2 className="title2" id="td-remind">
-        Want a reminder before your next workout?
-      </h2>
-      <small>“Workout at 18:00”, 15 minutes before. Change it in Notification settings.</small>
-      <div className="btns">
-        <button
-          type="button"
-          className="btn"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            const r = await turnOn();
-            setBusy(false);
-            toast(
-              r === 'on'
-                ? 'Reminder on. You’ll get it 15 minutes before each workout.'
-                : r === 'blocked'
-                  ? 'Notifications are switched off for Slancio. Allow them in your settings, then try again.'
-                  : 'Couldn’t turn it on. Try again in Notification settings.',
-            );
-          }}
-        >
-          Turn on
-        </button>
-        <button type="button" className="btn tonal" disabled={busy} onClick={() => A.noRemindOffer()}>
-          No thanks
-        </button>
-      </div>
-    </section>
-  );
-}
-
 /**
  * The notices of the day (combined review, 14 Dec): a goal finished and the
  * week's review, stacked into one slim row (the first, and how many more) so the schedule starts on the first
@@ -352,7 +295,6 @@ function Notices(): ReactNode {
     });
   // First run phase 2: a plan made before the set-up flow, with the old starting point still in it.
   if (showCheck().length) list.push({ k: 'check', line: 'Check what was filled in for you', card: <CheckCard /> });
-  if (showRemindOffer()) list.push({ k: 'remind', line: 'A reminder before your workouts?', card: <RemindOffer /> });
   const first = list[0],
     open = isOpen('td-notices', false),
     shownKeys = list.map((x) => x.k).join(' ');

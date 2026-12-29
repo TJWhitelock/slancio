@@ -330,24 +330,30 @@ test('before a workout: on, a lead time, kept on the server, and the plan’s wo
   await page.context().close();
 });
 
-test('the offer on Today: once, after a tick; No thanks hides it for good', async ({ browser, baseURL }) => {
+/** Ticks the first open row on Today, then opens the notices row if there is one, so every notice shows. */
+async function tickThenNotices(page: Page): Promise<void> {
+  await toTab(page, 'Today');
+  const before = await page.locator('#app li.row button.rowbtn[aria-pressed="true"]').count();
+  await page.locator('#app li.row button.rowbtn[aria-pressed="false"]').first().click();
+  await expect(page.locator('#app li.row button.rowbtn[aria-pressed="true"]')).toHaveCount(before + 1);
+  if (await page.locator('button.noticerow').count()) await openNotices(page);
+}
+
+// End-to-end review #17 (28 Dec): the offer of a reminder before workouts pre-dated "nothing new on Today", so it went.
+// Reminders are offered in Notification settings.
+test('Today never offers a reminder, even after the first tick; Notification settings has them', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'remindoffer@example.com');
   await page.addInitScript(fakePush, 'default');
   await page.reload();
-  await toTab(page, 'Today');
-  const tick = page.locator('#app li.row button.rowbtn[aria-pressed="false"]').first();
-  await tick.click();
-  await openNotices(page);
-  const card = page.getByRole('heading', { name: 'Want a reminder before your next workout?' });
-  await expect(card).toBeVisible();
-  const box = page.locator('section.card', { has: card });
-  await expect(box.getByRole('button', { name: 'Turn on' })).toBeVisible();
-  await box.getByRole('button', { name: 'No thanks' }).click();
-  await expect(card).toHaveCount(0);
-  await page.reload();
-  await toTab(page, 'Today');
-  await expect(page.getByRole('heading', { name: 'Want a reminder before your next workout?' })).toHaveCount(0);
+  await tickThenNotices(page);
+  await expect(page.getByText(/reminder before your/i)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Turn on' })).toHaveCount(0);
+  await reminders(page, { on: false });
+  await expect(page.getByRole('switch', { name: 'Notifications on this phone' })).toBeVisible();
   await page.context().close();
 });
 
@@ -425,9 +431,8 @@ test('the main switch: off hides the sections and is kept; on brings the choices
   await page.context().close();
 });
 
-// Phase 2 (16 Dec, owner's choice): on an iPhone not yet on the Home Screen the offer still shows, with "Show me how"
-// in place of Turn on.
-test('the offer on an iPhone not on the Home Screen: Show me how opens the steps', async ({ browser, baseURL }) => {
+// Nor on an iPhone not yet on the Home Screen (it had "Show me how"): Notification settings has the steps.
+test('no offer on an iPhone not on the Home Screen either', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'remindofferios@example.com', {
     ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
@@ -436,15 +441,9 @@ test('the offer on an iPhone not on the Home Screen: Show me how opens the steps
     delete (window as unknown as Record<string, unknown>).PushManager;
   });
   await page.reload();
-  await toTab(page, 'Today');
-  await page.locator('#app li.row button.rowbtn[aria-pressed="false"]').first().click();
-  await openNotices(page);
-  const card = page.getByRole('heading', { name: 'Want a reminder before your next workout?' });
-  await expect(card).toBeVisible();
-  const box = page.locator('section.card', { has: card });
-  await expect(box.getByRole('button', { name: 'Turn on' })).toHaveCount(0);
-  await box.getByRole('button', { name: 'Show me how' }).click();
-  await expect(page.locator('#sheet').getByText('Step 1 of 3: Share')).toBeVisible();
+  await tickThenNotices(page);
+  await expect(page.getByText(/reminder before your/i)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Show me how' })).toHaveCount(0);
   await page.context().close();
 });
 

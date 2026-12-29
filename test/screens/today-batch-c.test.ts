@@ -3,8 +3,15 @@
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setUi } from '../../src/app/lib/ui.ts';
+import { setUi, ui } from '../../src/app/lib/ui.ts';
 import { MON, useDocs } from '../fixtures.ts';
+
+// A browser that can show notifications, with none switched on: where the old reminder offer showed.
+vi.mock('../../src/app/lib/notify.ts', async (orig) => ({
+  ...(await orig<typeof import('../../src/app/lib/notify.ts')>()),
+  support: () => 'ok',
+  savedReminders: () => ({}),
+}));
 
 type Screen = FunctionComponent<Record<string, unknown>>;
 const V: Record<string, Screen> = {};
@@ -82,5 +89,25 @@ describe('#17 audit: the "Getting started" note', () => {
     expect(t).not.toContain('Hide this');
     // It was the only note on such a day: no notes at all.
     expect(t).not.toContain('Notes for today');
+  });
+});
+
+describe('#17 audit: the "Want a reminder before your next workout?" offer', () => {
+  it('is never on Today: reminders are offered in Notification settings', () => {
+    vi.stubGlobal('Notification', { permission: 'default' });
+    const TUE = '2026-11-17';
+    vi.setSystemTime(new Date(`${TUE}T10:00:00`));
+    setUi({ date: TUE });
+    // Something ticked the day before, and workouts with a time coming up.
+    useDocs({ [MON]: { brisk: 20 } }, (c) => {
+      c.settings.start = MON;
+    });
+    // The notices row open, so every notice shows as its card.
+    ui.open['td-notices'] = true;
+    const t = text(html('Today'));
+    delete ui.open['td-notices'];
+    expect(t).toContain('Check these');
+    expect(t).not.toMatch(/reminder before your/i);
+    vi.unstubAllGlobals();
   });
 });
