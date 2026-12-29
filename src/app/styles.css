@@ -294,8 +294,6 @@ button.row,label.row{width:100%;border:0;background:transparent;color:var(--ink)
 .tick.sq svg{width:24px;height:24px}
 .tick.dashed{border-style:dashed}
 .tick.dotted{border-style:dotted}
-.check li::before{content:"";flex:none;width:20px;height:20px;border-radius:50%;border:1.75px solid var(--ink-3)}
-.check li.on::before{background:var(--good);border-color:var(--good)}
 
 /* ---------- Sheet ---------- */
 /* The scrim fades to 40% while the sheet slides up from below (320ms). Its top corners are 28; the grabber and the
@@ -548,9 +546,6 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;border:1px s
 
 .chips.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * var(--s4));padding:0 var(--s4)}
 .chips.scroll::-webkit-scrollbar{display:none}
-.check{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--sp2)}
-.check li{display:flex;gap:10px;align-items:flex-start;font-size:var(--t2)}
-.check li.on{color:var(--ink2)}
 /* Larger text and wide screens: let rows and grids wrap, and use two columns on a desktop. */
 
 #app > *{min-width:0}

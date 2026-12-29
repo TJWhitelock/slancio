@@ -5,7 +5,6 @@ import { _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanCfg, cleanBody } from '../../src/shared/model/validate.ts';
 import { activeParts, blocksFor, dayCounts, onPlan, ringParts, totalsIn } from '../../src/app/lib/plan.ts';
-import { starterItems } from '../../src/app/lib/reminders.ts';
 import type { Cfg, Day, Track } from '../../src/shared/model/types.ts';
 
 const MON = '2026-11-16'; // a Monday: the starter plan has a gym block and a study block
@@ -162,25 +161,5 @@ describe('the ring and days on plan', () => {
       studyOnly,
     );
     expect(onPlan(MON)).toBe(true);
-  });
-});
-
-describe('the getting-started list', () => {
-  it('only asks for what is tracked', () => {
-    setup({});
-    expect(starterItems().map((x) => x.l)).toEqual([
-      'Tick something on your schedule',
-      'Log a meal',
-      'Start a workout from the Exercise tab',
-      'Add your first weigh-in',
-    ]);
-    setup({ train: false, habits: false, food: 'off' });
-    expect(starterItems().map((x) => x.l)).toEqual(['Tick something on your schedule']);
-  });
-  it('asks for the day’s totals when tracking macros, ticked once any day has them', () => {
-    setup({ food: 'mfp' });
-    expect(starterItems().find((x) => /day’s totals/.test(x.l))?.on).toBe(false);
-    setup({ food: 'mfp' }, { [MON]: { mfp: { kcal: 1500, p: null, c: null, f: null, fi: null } } });
-    expect(starterItems().find((x) => /day’s totals/.test(x.l))?.on).toBe(true);
   });
 });

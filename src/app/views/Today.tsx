@@ -16,7 +16,7 @@ import { activeGym, cap, classNoun, foodTotals } from '../lib/plan.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
 import { review } from '../lib/week.ts';
 import { go, isOpen, openDay, openSheet, openWeekPage, toast, toggleOpen, ui } from '../lib/ui.ts';
-import { reminders, type StarterItem } from '../lib/reminders.ts';
+import { reminders } from '../lib/reminders.ts';
 import { hasAnyData } from '../lib/progress.ts';
 import * as A from '../lib/actions.ts';
 import { Acc, RowBtn } from '../components/ui.tsx';
@@ -34,91 +34,65 @@ import { showRemindOffer, turnOn } from '../lib/remindoffer.ts';
 import { finishCard } from '../lib/goals.ts';
 import { goalsState } from '../lib/coaching.ts';
 
-function Starter({ items }: { items: StarterItem[] }): ReactNode {
-  return (
-    <div className="callout" key="start">
-      <b>Getting started</b>
-      <ul className="check">
-        {items.map((x) => (
-          <li key={x.l} className={x.on ? 'on' : ''}>
-            {x.l}
-            <span className="sr">{x.on ? ', done' : ', not done yet'}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="btns">
-        <button type="button" className="btn tonal sm" onClick={() => toggleOpen('td-start', true)}>
-          Hide this
-        </button>
-      </div>
-    </div>
-  );
-}
-
 const toBody = (): void => go('more', 'body');
-/** Reminders that come and go: getting started, measurements, photos, and the plan's own check-in cards. */
+/** Reminders that come and go: measurements, photos, and the plan's own check-in cards. */
 function notes(): ReactNode[] {
-  // On day one the top card already shows the getting-started list, so it isn't repeated here.
-  const fresh = !hasAnyData();
-  return reminders(today(), isOpen('td-start', true))
-    .filter((r) => !(fresh && r.k === 'start'))
-    .map((r) => {
-      if (r.k === 'start') return <Starter key="start" items={r.items} />;
-      if (r.k === 'meas')
-        return (
-          <div className="callout" key="meas">
-            <b>{r.first ? 'Take your starting measurements' : 'Measurements are due'}</b>
-            <p>Waist at the navel, and hips at the widest point.</p>
-            <div className="btns">
-              <button type="button" className="btn sm" onClick={toBody}>
-                Add them
-              </button>
-            </div>
-          </div>
-        );
-      if (r.k === 'photo')
-        return (
-          <div className="callout" key="photo">
-            <b>{r.first ? 'Take your starting photos' : 'Progress photos are due'}</b>
-            <p>Same spot, same light, same clothes. Keep them in your phone's album.</p>
-            <div className="btns">
-              <button type="button" className="btn sm" onClick={A.logPhotos}>
-                I took them today
-              </button>
-            </div>
-          </div>
-        );
-      const c = r.card;
+  return reminders(today()).map((r) => {
+    if (r.k === 'meas')
       return (
-        <div className="callout" key={`c-${c.k}`}>
-          <b>{c.title}</b>
-          {c.text ? <p>{c.text}</p> : null}
-          {c.list.length ? (
-            <ul>
-              {c.list.map((x, i) => (
-                <li key={i}>{x}</li>
-              ))}
-            </ul>
-          ) : null}
+        <div className="callout" key="meas">
+          <b>{r.first ? 'Take your starting measurements' : 'Measurements are due'}</b>
+          <p>Waist at the navel, and hips at the widest point.</p>
           <div className="btns">
-            {/* Stored cards still say 'progress': the figures are Trends, on You, now (Phase L1). */}
-            {c.go === 'progress' ? (
-              <button type="button" className="btn sm" onClick={() => go('more', 'trends')}>
-                See my numbers
-              </button>
-            ) : null}
-            {c.go === 'body' ? (
-              <button type="button" className="btn sm" onClick={toBody}>
-                Log it
-              </button>
-            ) : null}
-            <button type="button" className="btn tonal sm" onClick={() => A.dismissCard(c.k)}>
-              Done
+            <button type="button" className="btn sm" onClick={toBody}>
+              Add them
             </button>
           </div>
         </div>
       );
-    });
+    if (r.k === 'photo')
+      return (
+        <div className="callout" key="photo">
+          <b>{r.first ? 'Take your starting photos' : 'Progress photos are due'}</b>
+          <p>Same spot, same light, same clothes. Keep them in your phone's album.</p>
+          <div className="btns">
+            <button type="button" className="btn sm" onClick={A.logPhotos}>
+              I took them today
+            </button>
+          </div>
+        </div>
+      );
+    const c = r.card;
+    return (
+      <div className="callout" key={`c-${c.k}`}>
+        <b>{c.title}</b>
+        {c.text ? <p>{c.text}</p> : null}
+        {c.list.length ? (
+          <ul>
+            {c.list.map((x, i) => (
+              <li key={i}>{x}</li>
+            ))}
+          </ul>
+        ) : null}
+        <div className="btns">
+          {/* Stored cards still say 'progress': the figures are Trends, on You, now (Phase L1). */}
+          {c.go === 'progress' ? (
+            <button type="button" className="btn sm" onClick={() => go('more', 'trends')}>
+              See my numbers
+            </button>
+          ) : null}
+          {c.go === 'body' ? (
+            <button type="button" className="btn sm" onClick={toBody}>
+              Log it
+            </button>
+          ) : null}
+          <button type="button" className="btn tonal sm" onClick={() => A.dismissCard(c.k)}>
+            Done
+          </button>
+        </div>
+      </div>
+    );
+  });
 }
 
 /** On Sunday evening and Monday: how the week went, one win, one tip, and a way into next week. */

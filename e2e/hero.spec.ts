@@ -45,6 +45,11 @@ test('day one: the top card is what is on now, with its button and the day ring,
   await asAnyDay();
   await logMeal(page);
   await asAnyDay();
+  // Nor is the list repeated in the notes once something is logged (the "Getting started" note went too).
+  await page.getByRole('button', { name: /Notes for today/ }).click();
+  await expect(page.getByText('Take your starting photos')).toBeVisible();
+  await expect(page.getByText('Getting started')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Hide this' })).toHaveCount(0);
   await page.context().close();
 });
 

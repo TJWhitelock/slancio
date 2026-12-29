@@ -68,3 +68,19 @@ describe('#17: the top card on day one', () => {
     expect(text(first)).toContain('Now · 18:00–19:00');
   });
 });
+
+describe('#17 audit: the "Getting started" note', () => {
+  it('is gone from the notes in the first two weeks, once something is logged', () => {
+    const WED = '2026-11-18';
+    vi.setSystemTime(new Date(`${WED}T10:00:00`));
+    setUi({ date: WED });
+    useDocs({ [MON]: { brisk: 20 } }, (c) => {
+      c.settings.start = MON;
+    });
+    const t = text(html('Today'));
+    expect(t).not.toContain('Getting started');
+    expect(t).not.toContain('Hide this');
+    // It was the only note on such a day: no notes at all.
+    expect(t).not.toContain('Notes for today');
+  });
+});
