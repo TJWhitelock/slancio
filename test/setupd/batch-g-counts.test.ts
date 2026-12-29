@@ -194,6 +194,30 @@ describe('review of batch G: counts kept, never cut quietly (M1, S2)', () => {
     expect(JSON.stringify({ e: cfg().exercise, h: (cfg() as { history?: unknown }).history })).toBe(before);
     expect(exerciseOf(cfg()).plan?.cardio?.per).toBeUndefined();
   });
+  it.each([
+    [['cycle', 'swim'] as const, 1],
+    [['cycle', 'swim', 'row'] as const, 2],
+  ])(
+    'set-up: %j at %i a week (fewer sessions than activities) keeps its one count when something else changes (third review, S1)',
+    (acts, n) => {
+      expect(F.saveArea('exercise', three({ cardioActs: ['cycle', 'swim'], cardioPer: 4, cardioLong: 0 }))).toBeNull();
+      const p0 = exerciseOf(cfg()).plan?.cardio;
+      if (!p0) throw new Error('no cardio');
+      const { per: _p, longDay: _l, ...rest } = p0;
+      putPlan(ok2(saveCardio(cfg(), { ...rest, acts: [...acts], perWeek: n, noLong: true }, '2026-12-28')));
+      F._resetFlowForTest();
+      const back = F.draftOf('exercise') as F.ExDraft;
+      // One count for all, as saved: the one stepper, at that count; at 1 no longer session to ask about.
+      expect(F.perActOf(back)).toBeNull();
+      expect(F.cardioPerOf(back)).toBe(n);
+      expect(F.longAsked(back)).toBe(n >= 2);
+      // Another Exercise answer changed and saved: the plan keeps its one count.
+      F.saveArea('exercise', { ...back, cardioTime: '07:00' });
+      const p = exerciseOf(cfg()).plan?.cardio;
+      expect(p?.at).toBe('07:00');
+      expect([p?.perWeek, p?.per, p?.acts]).toEqual([n, undefined, [...acts]]);
+    },
+  );
   it('set-up: a second activity picked shares the count asked so far', () => {
     expect(F.perActOf(three({ cardioActs: ['cycle', 'swim'], cardioPer: 3, cardioPerAct: undefined }))).toEqual({
       cycle: 2,

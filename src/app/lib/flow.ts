@@ -659,6 +659,9 @@ export interface ExDraft {
   /** Batch G (Tom's review item 7): with two or more of run, ride, swim and row picked, each one's sessions a week
    *  ("Sessions a week", one stepper each), 1 each until changed. */
   cardioPerAct?: Per;
+  /** Third review S1: the saved plan has one count for several activities, fewer sessions than activities; set-up
+   *  keeps it as one count (one stepper) until it is enough to share out. */
+  cardioShared?: true;
   /** "Each one lasts about" (Your week, 27 Dec). */
   cardioMins?: number | null;
   /** C8: walks and Others (several days or every day at once), outside the sessions a week, in either way. */
@@ -1043,6 +1046,10 @@ function savedDraft(k: SetupArea): AnyDraft {
             cardioMins: sports && (CARDIO_MINS as readonly number[]).includes(cardio.easyMins) ? cardio.easyMins : null,
             // Batch G: each activity's count and usual length, as saved.
             ...(sports && cardio.per && !cardio.own ? { cardioPerAct: { ...cardio.per } } : {}),
+            // One count for several activities, fewer sessions than activities (third review, S1): kept as one count.
+            ...(sports && !cardio.per && !cardio.own && cardio.acts.filter(isSport).length >= 2 && !perOf(cardio)
+              ? { cardioShared: true as const }
+              : {}),
             ...(sports && cardio.usual ? { cardioUsual: structuredClone(cardio.usual) } : {}),
             cardioLong: sports
               ? cardio.noLong
@@ -1234,6 +1241,7 @@ function cleanDraft(k: SetupArea, o: Record<string, unknown>): AnyDraft {
       cardioActs: [...new Set(acts)],
       cardioPer: whole(o.cardioPer, 1, 7),
       ...(cleanPerDraft(o.cardioPerAct) ? { cardioPerAct: cleanPerDraft(o.cardioPerAct) } : {}),
+      ...(o.cardioShared === true ? { cardioShared: true as const } : {}),
       ...(o.cardioDays == null ? {} : { cardioDays: weekdaysOf(o.cardioDays) }),
       ...(o.cardioUsual == null ? {} : { cardioUsual: cleanUsual(o.cardioUsual) ?? {} }),
       cardioMins: oneOf(o.cardioMins, CARDIO_MINS),
@@ -1713,6 +1721,8 @@ export function perActOf(d: ExDraft): Per | null {
   if (!d.cardioPerAct || !Object.keys(d.cardioPerAct).length) {
     const shared = perOf({ acts: sp, perWeek: d.cardioPer ?? 2, fixed: [] });
     if (shared) return shared;
+    // A saved plan's one count, fewer sessions than activities (third review, S1): one count, as it is.
+    if (d.cardioShared) return null;
   }
   const out: Per = {};
   for (const a of sp) out[a] = d.cardioPerAct?.[a] ?? 1;
