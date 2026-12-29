@@ -15,3 +15,6 @@ export const MAX_DOCS = 62;
 // with every rename, add and removal (ledger.names in history.ts, never pruned), which is tracked separately as review
 // item #8.
 export const MAX_HABITS = 50;
+// Study reminders' blocks a day (the agreed study rule: 3 a day unless the person asks for more). The app sends the
+// first 3 by time; the server keeps no more (audit change 6, Tom, 28 Dec). "Also 10 min before" adds no blocks.
+export const STUDY_PER_DAY = 3;

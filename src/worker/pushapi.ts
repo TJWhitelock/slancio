@@ -46,6 +46,7 @@ import {
   isTz,
   type PushEnv,
   sendPush,
+  studyCapped,
   type Sub,
   TIME,
   vapidReady,
@@ -113,7 +114,11 @@ async function putSchedule(request: Request, db: Db, url: URL, user: string): Pr
   const was = await db.prepare('SELECT stamp FROM remind_stamp WHERE user = ?').bind(user).first<{ stamp: number }>();
   if (was && was.stamp > (v.stamp as number)) return refuse(409, 'older schedule', 'schedule older');
   const seen = new Set<string>(),
-    rows = (items as [string, string][]).filter(([at, k]) => !seen.has(`${at}|${k}`) && seen.add(`${at}|${k}`));
+    // Study: the first 3 blocks a day by time, however many are sent (audit change 6, Tom, 28 Dec).
+    study = new Set(studyCapped((items as [string, string][]).filter(([, k]) => k === 'y').map(([at]) => at))),
+    rows = (items as [string, string][]).filter(
+      ([at, k]) => (k !== 'y' || study.has(at)) && !seen.has(`${at}|${k}`) && seen.add(`${at}|${k}`),
+    );
   // Replaced only if no newer schedule landed since the check above (two devices at once: review). The batch runs as
   // one transaction, in order, so the stamp is read before it is raised below.
   const newer = 'EXISTS (SELECT 1 FROM remind_stamp WHERE user = ? AND stamp > ?)';

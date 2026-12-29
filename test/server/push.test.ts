@@ -1104,6 +1104,32 @@ describe('before a workout (16 Dec, phase 1)', () => {
     expect((await phone({ morning: '07:30', work: null, weigh: undefined })).status).toBe(400);
     expect((await put([['2026-12-10T07:00', 'g']], 3000)).status).toBe(400);
   });
+  // Audit change 6 (Tom, 28 Dec): the study cap of 3 blocks a day is kept by the server too; "10 min before" adds no
+  // blocks, only a second push for each of the 3.
+  it('study: 3 blocks a day per person on the server, the first by time; "10 min before" adds no blocks', async () => {
+    expect((await phone({ morning: null, work: null, study: 10 })).status).toBe(200);
+    // Five on one day, out of order, and one the next day.
+    await put([
+      ['2026-12-08T21:00', 'y'],
+      ['2026-12-08T08:00', 'y'],
+      ['2026-12-08T19:00', 'y'],
+      ['2026-12-08T12:00', 'y'],
+      ['2026-12-08T15:00', 'y'],
+      ['2026-12-09T21:00', 'y'],
+    ]);
+    expect(
+      (sqlite.prepare("SELECT at FROM remind WHERE k = 'y' ORDER BY at").all() as { at: string }[]).map((r) => r.at),
+    ).toEqual(['2026-12-08T08:00', '2026-12-08T12:00', '2026-12-08T15:00', '2026-12-09T21:00']);
+    // Rows stored some other way (an older schedule) are capped when sending too.
+    sqlite.exec("INSERT INTO remind (user, at, k) VALUES ('alex@example.com', '2026-12-08T19:00', 'y')");
+    let pushes = 0;
+    for (let m = 7 * 60; m < 23 * 60; m++) {
+      const at = `2026-12-08T${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00Z`;
+      pushes += (await run(at)).sent;
+    }
+    // Three blocks, each 10 minutes before and at the start.
+    expect(pushes).toBe(6);
+  });
   // Phase 3.2 (16 Dec): before study blocks, at the start (it may go up to 10 minutes in), and 10 minutes before
   // only if asked. A chosen time, so quiet hours don't hold it.
   it('study reminders: at the start, and 10 minutes before when asked; each once; the bell names them', async () => {

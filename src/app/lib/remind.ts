@@ -25,7 +25,7 @@ import { busyCovers, habitDue, habitOwed } from './habits.ts';
 import type { Item } from './today.ts';
 import type { DaySlot } from '../../shared/model/types.ts';
 import { wakeBed } from './setup.ts';
-import { MAX_HABITS } from '../../shared/limits.ts';
+import { MAX_HABITS, STUDY_PER_DAY } from '../../shared/limits.ts';
 
 export type Entry = [at: string, k: 'w' | 'x' | 'o' | 'y' | 'g' | 'q' | 'u' | 'h' | 'n'];
 /** Each meal's letter, as the server names its reminder (push.ts MEAL_KINDS), in the order of the day. */
@@ -47,8 +47,6 @@ const workout = (x: Item): boolean =>
 /** A study block: from the plan (not moved or skipped) or added for the day. */
 const studyRow = (x: Item): boolean =>
   (x.k === 'block' && x.b.kind === 'study' && !x.skip) || (x.k === 'extra' && x.x.kind === 'study');
-/** At most this many study reminders' blocks a day (the agreed study rule), unless the person asks for more. */
-export const STUDY_PER_DAY = 3;
 /** Something that can be ticked, isn't yet, and is owed that day (markers and "nice to do" rows are never "left"; nor
  *  is a times-a-week habit, or a chosen-days one on another day: F1, 16 Dec, habits research). */
 const open = (x: Item, d: string): boolean =>

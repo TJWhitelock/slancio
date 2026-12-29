@@ -4,7 +4,7 @@
 // - Signing (VAPID, RFC 8292) and encrypting (aes128gcm, RFC 8291) a push. The message itself only says which
 //   reminder it is, so nothing from anyone's data goes through Apple's, Google's or anyone else's push servers.
 import type { Db } from './api.ts';
-import { MAX_HABITS } from '../shared/limits.ts';
+import { MAX_HABITS, STUDY_PER_DAY } from '../shared/limits.ts';
 
 /** The reminders tables (schema.sql has the same statements, with a note on each column). */
 const PUSH_TABLES: readonly string[] = [
@@ -328,6 +328,17 @@ export function studyDue(s: Sub, ats: readonly string[], now: Date): { at: strin
       if (n >= from && n < to && (!s.y_sent || key > s.y_sent)) pick = { at, key, until: start + STUDY_LATE_MINS - n };
   }
   return pick;
+}
+/** The study blocks a reminder may be for: the first 3 a day by time (STUDY_PER_DAY), sorted. Kept by the schedule
+ *  route and again when sending (audit change 6, Tom, 28 Dec). */
+export function studyCapped(ats: readonly string[]): string[] {
+  const n = new Map<string, number>();
+  return [...new Set(ats)].sort().filter((at) => {
+    const d = at.slice(0, 10),
+      k = (n.get(d) ?? 0) + 1;
+    n.set(d, k);
+    return k <= STUDY_PER_DAY;
+  });
 }
 /** Minutes from now until a workout's start, on the phone's clock (null if the zone is unknown). */
 export function minsTo(at: string, tz: string, now: Date): number | null {
@@ -667,7 +678,7 @@ export async function runReminders(
               .run();
         },
       });
-    const y = studyDue(s, studies.get(s.user) ?? [], now);
+    const y = studyDue(s, studyCapped(studies.get(s.user) ?? []), now);
     if (y)
       items.push({
         kind: 'y',
