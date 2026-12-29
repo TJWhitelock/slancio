@@ -7,9 +7,10 @@ import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import * as F from '../../src/app/lib/flow.ts';
-import { cfg } from '../../src/app/lib/docs.ts';
+import { cfg, putPlan } from '../../src/app/lib/docs.ts';
 import { defaultCardio, weekPlan } from '../../src/shared/model/cardio.ts';
-import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
+import { exerciseOf, saveCardio } from '../../src/shared/model/exerciseplan.ts';
+import { useDocs } from '../fixtures.ts';
 import { both, freshEach } from './helpers.ts';
 
 freshEach();
@@ -173,5 +174,45 @@ describe('review of batch G: counts kept, never cut quietly (M1, S2)', () => {
   it('set-up: counts past the room the days have stop Next with the line, never saved cut down', () => {
     const d = three({ gym: false, avail: [1, 3], cardioPerAct: { cycle: 2, swim: 1, row: 1 } });
     expect(F.problemOf('exercise', d)).toBe('2 fit the days you could train: take 2 off, or add a day.');
+  });
+});
+
+describe('Settings › Exercise’s “Cardio and classes” row names every activity with its count', () => {
+  const value = async (): Promise<string> =>
+    (
+      (await import(
+        /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/settings/groups.tsx', import.meta.url))
+      )) as { cardioValue: () => string }
+    ).cardioValue();
+  const save = (p: Parameters<typeof saveCardio>[1]): void => {
+    const r = saveCardio(cfg(), p, '2026-12-28');
+    if (!r.ok) throw new Error(r.problem);
+    putPlan(r.cfg);
+  };
+  it('several activities: each with its count, in the chips’ order; a class after it', async () => {
+    const p = {
+      ...defaultCardio('2026-12-28'),
+      acts: ['row' as const, 'cycle' as const, 'swim' as const],
+      per: { cycle: 2, swim: 1, row: 1 },
+      perWeek: 4,
+    };
+    useDocs({}, (c) => {
+      c.settings.pilates = 0;
+    });
+    save(p);
+    expect(await value()).toBe('Cycle 2, Swim 1, Row 1 a week');
+    useDocs({}, (c) => {
+      c.settings.pilates = 1;
+      c.settings.className = 'Barre';
+    });
+    save(p);
+    expect(await value()).toBe('Cycle 2, Swim 1, Row 1 a week · Barre');
+  });
+  it('one activity: as before', async () => {
+    useDocs({}, (c) => {
+      c.settings.pilates = 0;
+    });
+    save({ ...defaultCardio('2026-12-28'), acts: ['run'], perWeek: 3 });
+    expect(await value()).toBe('Running, 3 a week');
   });
 });

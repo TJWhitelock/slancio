@@ -2,6 +2,7 @@
 // is in plans.tsx, Phase L5), and the values the hub's rows show. Each page gathers what was spread over Targets and dates, Workouts and the
 // rest, so nothing moved out of reach: those pages are still there, opened from here.
 import type { ReactNode } from 'react';
+import { perOf } from '../../../shared/model/cardio.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { cfg } from '../../lib/docs.ts';
 import { fmtDist } from '../../lib/units.ts';
@@ -31,6 +32,14 @@ export function cardioValue(): string {
     cardio = exerciseOf(cfg()).plan?.cardio,
     run = cardio ? ACTS.find((x) => x.v === shownAct(cardio.acts))?.n : '',
     cls = s.pilates ? s.className : '';
+  // Batch G: several activities, each with its count ("Cycle 2, Swim 1, Row 1 a week"), the class after it.
+  const per = cardio ? perOf(cardio) : null;
+  if (per) {
+    const each = `${ACTS.filter((x) => per[x.v] != null)
+      .map((x) => `${x.l} ${per[x.v]}`)
+      .join(', ')} a week`;
+    return cls ? `${each} · ${cls}` : each;
+  }
   if (run && cls) return `${run} · ${cls}`;
   if (run && cardio) return `${run}, ${cardio.perWeek} a week`;
   return cls ? `${cls}, ${s.pilates} a week` : 'None';
