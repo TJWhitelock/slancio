@@ -100,14 +100,16 @@ function TimeAsk(p: {
       <BlankTimeWheels label={p.label} value={p.value} onChange={p.onChange} />
       {validTime(p.value) ? null : <p className="m0 muted ntfask">Nothing chosen. It turns on once a time is set.</p>}
       {p.offer ? (
-        <RadioGrid
-          items={[{ v: p.offer.at, l: p.offer.l, sub: p.offer.at }]}
-          value={p.value === p.offer.at ? p.offer.at : null}
-          onPick={p.onChange}
-          label={`${p.label}: from your plan`}
-          cols={1}
-          className="optlist"
-        />
+        <div className="ntfoffer">
+          <RadioGrid
+            items={[{ v: p.offer.at, l: p.offer.l, sub: p.offer.at }]}
+            value={p.value === p.offer.at ? p.offer.at : null}
+            onPick={p.onChange}
+            label={`${p.label}: from your plan`}
+            cols={1}
+            className="optlist"
+          />
+        </div>
       ) : null}
     </>
   );

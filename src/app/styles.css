@@ -909,6 +909,8 @@ fieldset.q > legend{padding:0;margin-bottom:6px}
 .ntfquiet small,.ntfnote small{color:var(--ink2)}
 .ntfnote{min-height:0;padding-top:0}
 .ntfask{text-align:center;margin-bottom:var(--s3)}
+.ntfoffer .optlist button{width:100%;gap:var(--s3);border-top:.5px solid var(--line)}
+.ntfoffer .optlist small{margin-left:auto;color:var(--ink2);font-variant-numeric:tabular-nums}
 .ntfcheck{display:flex;flex-direction:column;gap:var(--s3);margin-bottom:var(--s4)}
 .ntfcheckbtns{display:flex;flex-wrap:wrap;gap:var(--s2)}
 .ntfnote::before{content:none}
@@ -1413,7 +1415,7 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .nthead{font-size:var(--t-head);font-weight:700;margin:var(--s4) 0 0}
 .ntlists:focus{outline:none}
 .ntfaces{flex:none;display:flex}
-.ntfaces .av + .av{margin-left:-22px;box-shadow:0 0 0 2px var(--bg)}
+.ntfaces .av + .av{margin-left:-18px;box-shadow:0 0 0 2px var(--bg)}
 .ntsent{margin-top:var(--s4);border-radius:var(--r-card);background:var(--card)}
 .ntsent > .ntrow{width:100%;align-items:center;padding:var(--s3)}
 .ntsent > .ntrow .lbl{flex:1}
