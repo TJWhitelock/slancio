@@ -148,7 +148,10 @@ export async function pickSplit(page: Page, option: 'suggested' | string | RegEx
   else {
     const more = app.getByRole('button', { name: 'See others' });
     if (await more.isVisible()) await more.click();
-    await app.getByRole('group', { name: 'Others', exact: true }).getByRole('button', { name: option }).click();
+    await app
+      .getByRole('group', { name: 'Others', exact: true })
+      .getByRole('button', { name: option, exact: typeof option === 'string' })
+      .click();
   }
   // Next on every page (23 Dec), as a person now does after picking.
   await page.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();

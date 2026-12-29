@@ -568,7 +568,11 @@ describe('cardio and habits in set-up (owner, 17 Dec)', () => {
     expect(F.problemOf('exercise', { ...d, cardio: 'yes', cardioActs: ['run', 'swim'] })).toBe(
       'Choose how long you can run without stopping',
     );
+    // Batch G: runs and swims, each with its own count and usual length (optional): the longer one's day is next.
     expect(F.problemOf('exercise', { ...d, cardio: 'yes', cardioActs: ['run', 'swim'], ...ran })).toBe(
+      'Choose a day for the longer one, or None',
+    );
+    expect(F.problemOf('exercise', { ...d, cardio: 'yes', cardioActs: ['run'], ...ran })).toBe(
       'Choose how long each cardio session lasts',
     );
     expect(

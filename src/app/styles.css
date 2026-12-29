@@ -1702,7 +1702,31 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .stepbtns .iconbtn{width:var(--tap);height:var(--tap);border-radius:50%;background:var(--fill);font-size:20px;font-weight:700}
 .stepbtns .iconbtn:disabled{opacity:.4}
 .stepbtns output{min-width:4.5em;text-align:center;font-weight:700}
-.spfacts.short{padding-left:var(--s6)}
+.spfacts.short{padding:0 0 var(--s1)}
+/* Sessions a week for each activity (batch G): name and usual length beside minus and plus, the total under. */
+.peracts .peract{min-height:60px;flex-wrap:wrap;row-gap:var(--s1)}
+.peract .lbl{flex:1 1 7em;min-width:min(7em,100%)}
+.peract .stepbtns{flex:none;margin-left:auto}
+.peract .stepbtns .iconbtn{flex:none}
+.peract .what{font-weight:600;font-size:var(--t-body);color:var(--ink)}
+.usualbtn{align-self:flex-start;min-height:var(--tap);margin:calc(-1 * var(--s2)) 0;padding:0;border:0;background:transparent;color:var(--ink2);font-size:var(--t-sub);text-align:left}
+.peract .stepbtns output{min-width:1.6em;font-size:var(--t-title2);color:var(--ink)}
+.pertot{display:flex;justify-content:space-between;gap:var(--s3);margin:var(--s2) var(--s1) 0}
+.pertot small{color:var(--ink2);font-size:var(--t-sub)}
+/* The physio note (batch G review): its words, then Undo and OK. */
+.pxnote{display:flex;flex-direction:column;gap:var(--s2);margin-top:var(--s2)}
+.pxnote .btns{justify-content:flex-start;gap:var(--s2)}
+.pxnote .btns .btn{min-width:var(--tap)}
+/* "+ 2 from your physio" on a workout's row (batch G). */
+.pxplus{display:inline-block;margin-top:var(--s1);padding:2px 8px;border-radius:var(--r-full);background:var(--good-soft);color:var(--good);font-size:var(--t-cap);font-weight:600}
+/* "Your workouts"' others (batch G): each split a row that picks it, with its workouts opened in place under it. */
+.spothers{display:flex;flex-direction:column}
+.spitem{position:relative;display:flex;flex-direction:column}
+.spitem + .spitem::before{content:"";position:absolute;top:0;left:0;right:0;border-top:.5px solid var(--line)}
+.spitem > .row::before{content:none}
+.spitem > .rowb{text-align:left;width:100%;border:0;background:transparent;color:var(--ink);padding:var(--s2) 0;font-size:var(--t3);font-weight:400}
+.spitem .spmeta{display:flex;flex-direction:column}
+.spitem > .spmore{min-height:var(--tap);padding-left:0;margin-top:calc(-1 * var(--s1))}
 
 /* How you'll log food (18 Dec): one line under the two-way choice. */
 .fhint{display:block;color:var(--ink2);font-size:var(--t-sub);margin:var(--s2) var(--s1) 0}

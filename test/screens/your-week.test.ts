@@ -611,7 +611,8 @@ describe('Your week, the preview: what each day holds, from the plan as it will 
 describe('the longer session with Run on the run/walk start', () => {
   it('is not asked: the long one would be a run, and the ladder has none', () => {
     const d: F.ExDraft = { ...F.exDraft(), gym: true, cardio: 'yes', cardioActs: ['run', 'cycle'], cardioRun: '20' };
-    expect([F.cardioMinsAsked(d), F.longAsked(d)]).toEqual([true, false]);
+    // Batch G: with runs and rides, each has its own usual length, so one length for all isn't asked either.
+    expect([F.cardioMinsAsked(d), F.longAsked(d)]).toEqual([false, false]);
     // Nothing stored for it (review, 27 Dec), and the plan has no long session.
     const p = F.fillCardio(F.fillExercise({ ...d, cardioMins: 30, avail: ALL }), '2026-12-28');
     expect([p.noLong ?? null, p.longDay ?? null]).toEqual([null, null]);

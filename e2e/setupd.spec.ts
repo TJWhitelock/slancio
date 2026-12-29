@@ -189,10 +189,11 @@ test('the Cardio page: what each answer changes, “1 left: How long you can run
     await expect(runq.getByRole('button', { name: a, exact: true })).toHaveAccessibleDescription(line as string);
   await expect(runq.getByRole('button', { pressed: true })).toHaveCount(0);
   await expect(hint(page, 'Set sessions (matches, classes) aren’t counted here.')).toBeVisible();
-  // From the week as it will be planned (review of batch D): run/walk and hard sessions keep their own length.
-  await expect(hint(page, /^Your usual [a-z ]+\. Run\/walk and hard sessions keep their own length\.$/)).toBeVisible();
+  // Batch G: each activity's usual length under its name, Choose until picked.
+  await expect(page.getByRole('button', { name: 'Run, Usual length: Choose' })).toBeVisible();
   // The shorter gap: "1 left: How long you can run", not the whole question.
-  await pickChip(page.getByRole('group', { name: 'Each one lasts about', exact: true }), '30 min');
+  // Batch G: runs and rides have a count and a usual length each, so no one length for all is asked.
+  await expect(page.getByRole('group', { name: 'Each one lasts about', exact: true })).toHaveCount(0);
   await pickChip(page.getByRole('group', { name: 'A longer one on', exact: true }), 'Sun');
   await next(page).click();
   await expect(page.locator('#fl-left')).toHaveText('1 left: How long you can run');
@@ -201,8 +202,7 @@ test('the Cardio page: what each answer changes, “1 left: How long you can run
     .getByRole('group', { name: 'Running regularly for', exact: true })
     .getByRole('button', { name: '3–12 months' })
     .click();
-  await expect(hint(page, /^Your usual [a-z ]+\. Hard sessions keep their own length\.$/)).toBeVisible();
-  await expect(hint(page, 'One long run a week, about 45 min.')).toBeVisible();
+  await expect(hint(page, 'One long run a week, about 45 min: with Run picked, the long one is a run.')).toBeVisible();
   // Training for an event?: a row with its line; a tap ticks the wish, nothing more.
   const ev = page.getByRole('button', { name: 'Training for an event?' });
   await expect(ev).toHaveAccessibleDescription('Set it up after this.');

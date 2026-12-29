@@ -27,6 +27,8 @@ const REFERRAL = /\b(GPs?|doctors?|dietitians?|pharmacists?|physio(therapists?)?
 const ALLOWED: string[] = [
   'My physio’s exercises',
   'From your physio',
+  // Batch G (agreed Q2, Tom's review item 20): the person's own entries counted in a workout and in its weekly sets.
+  'from your physio',
   'Your physio may teach this differently. Go with their version.',
 ];
 /** "My physio's exercises" (owner, 21 Dec) is kept in the plan's `physio` key: the word as code (a property, an object

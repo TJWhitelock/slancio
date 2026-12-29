@@ -6,13 +6,13 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   type Activity,
   type CardioExtra,
-  type CardioPlan,
   type CardioSession,
   type ClassKind,
   type ExtraAct,
   isExtraAct,
   MAX_EXTRA_NAME,
   MAX_ROUTE_NAME,
+  perOf,
   removeExtra,
   removeFixed,
   setExtra,
@@ -27,7 +27,15 @@ import { DayChip, DayChips } from '../DayChips.tsx';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { cardioPlannedOn, exercisePlan, exercisePlanOn } from '../../lib/exercise.ts';
-import { cardioCount, cardioCountLine, cardioCountMost } from '../../lib/flow.ts';
+import {
+  cardioActs,
+  cardioActsWords,
+  cardioCount,
+  cardioCountLine,
+  cardioCountMost,
+  cardioCounts,
+} from '../../lib/flow.ts';
+import { PerActRows } from '../PerActRows.tsx';
 import { holdScreen } from '../../lib/wake.ts';
 import { closeSheet, fail, openSheet } from '../../lib/ui.ts';
 import { isFrozen } from '../../lib/dated.ts';
@@ -60,11 +68,11 @@ import {
   walkParts,
   whereIn,
 } from '../../../shared/model/runwalk.ts';
-import { ratioOf, walksOn } from '../../../shared/model/goalplan.ts';
+import { ratioOf, swapActs, walksOn } from '../../../shared/model/goalplan.ts';
+import { canSwap, lastStepFor, SWAP_NAME, SWAP_ONE, swapMins } from '../../lib/crosstrain.ts';
 import { DurationField, TimeField } from '../pickers.tsx';
 import { Gone } from './parts.tsx';
 import { SheetPage } from './frame.tsx';
-import { afterForCardio } from '../../../shared/content/stretch.ts';
 import { stretchSize } from '../../lib/stretch.ts';
 import { StretchStep } from './stretch.tsx';
 
@@ -102,7 +110,8 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     placed = placeDay(d).find((x) => x.key === `c${id}`),
     [mins, setMins] = useState(l?.mins != null ? String(l.mins) : ''),
     // Review of cardio extras: a row by the metre, as the row goal (kept in km, so a day gone by reads the same).
-    seedKm = l?.km != null ? (l.act === 'row' ? String(Math.round(l.km * 1000)) : String(distIn(l.km))) : '',
+    // Re-review S6: a swim by the metre too, as its plan and its name are.
+    seedKm = l?.km != null ? (metres(l.act) ? String(Math.round(l.km * 1000)) : String(distIn(l.km))) : '',
     [km, setKm] = useState(seedKm),
     [at, setAt] = useState(l?.at ?? ''),
     // Cardio extras (running list #30): a saved route's name, and a ride to work.
@@ -127,13 +136,21 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
       walksOn(dated.goal)
         ? ratioOf(dated.goal)
         : null,
-    [timing, setTiming] = useState<{ ctx: AudioContext | null } | null>(null);
+    [timing, setTiming] = useState<{ ctx: AudioContext | null } | null>(null),
+    // Batch G (the cross-training research, change 2): "Do it as…" on an easy goal-plan session, nothing picked; the
+    // minutes are the session's own, and can be changed.
+    [as, setAs] = useState<'cycle' | 'swim' | 'row' | null>(null),
+    // A swim or row plan's sessions are by the metre: the plan's easy-session minutes then (swapMins).
+    [asMins, setAsMins] = useState(planned ? String(swapMins(planned, exercisePlanOn(d)?.cardio)) : '');
   if (!planned && !l && !extra) return <Gone />;
+  // A session ticked as done in another activity (a swap) is that activity's: its log says which.
   const s = {
       id,
-      act: (planned ?? l)?.act ?? xact ?? 'run',
-      ...((planned ?? l)?.type ? { type: (planned ?? l)?.type } : {}),
+      act: (l ?? planned)?.act ?? xact ?? 'run',
+      ...((l ?? planned)?.type ? { type: (l ?? planned)?.type } : {}),
     },
+    swap = !l && planned && canSwap(d, planned) ? swapActs(dated?.goal ?? { dist: 'half' }) : [],
+    swappedAs = l && planned && l.act !== planned.act ? l.act : null,
     title = extra
       ? 'Log something else'
       : planned
@@ -141,7 +158,8 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
         : sessionName({ act: s.act, type: s.type ?? 'easy' }),
     later = d > today(),
     locked = later || isFrozen(d),
-    stepAfter = afterForCardio({ act: s.act, cls: planned?.cls }),
+    // The last step follows the activity picked under "Do it as…", before it is saved (open point 2).
+    stepAfter = lastStepFor({ act: s.act, ...(planned?.cls ? { cls: planned.cls } : {}) }, as),
     // Review of 6b: a ride says rides, a swim swims (a ride or swim plan's sessions); a class, or something not yet
     // said, sessions; a run as before.
     many = s.act === 'class' || (extra && !xact) ? 'sessions' : ACT_WORDS[s.act].many,
@@ -177,7 +195,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
                     k =
                       km === seedKm && l?.km != null
                         ? l.km
-                        : s.act === 'row'
+                        : metres(s.act)
                           ? optNum(km) == null
                             ? null
                             : (optNum(km) ?? 0) / 1000
@@ -198,6 +216,9 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
       }
     >
       <p className="m0 hsub">{[fmtD(d), planned?.desc ? inDist(planned.desc) : ''].filter(Boolean).join(' · ')}</p>
+      {swappedAs && swappedAs !== 'class' && swappedAs !== 'walk' && swappedAs !== 'other' ? (
+        <p className="m0 hsub">{`Done as ${SWAP_ONE[swappedAs as keyof typeof SWAP_ONE]}.`}</p>
+      ) : null}
       {locked ? (
         <small>
           {later
@@ -256,16 +277,68 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
               Start the timer
             </button>
           ) : null}
-          <button
-            type="button"
-            className="btn wide"
-            onClick={() => A.logCardio(d, s, { mins: planned.mins ?? null, km: planned.km ?? null, at: null })}
-          >
-            Done as planned
-          </button>
-          <button type="button" className="btn tonal wide" onClick={() => setPart(true)}>
-            Did part of it
-          </button>
+          {swap.length ? (
+            <div className="f swapas">
+              <span className="flab" id={`swp-${id}`}>
+                Do it as… (optional)
+              </span>
+              <div className="chips tap" role="group" aria-labelledby={`swp-${id}`}>
+                {swap.map((a) => (
+                  <button
+                    key={a}
+                    type="button"
+                    className={`chip${as === a ? ' on' : ''}`}
+                    aria-pressed={as === a}
+                    onClick={() => setAs(as === a ? null : a)}
+                  >
+                    {as === a ? <span aria-hidden="true">✓ </span> : null}
+                    {SWAP_NAME[a]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {as ? (
+            <>
+              <Input
+                type="number"
+                label="Minutes"
+                value={asMins}
+                onChange={setAsMins}
+                mode="numeric"
+                step="1"
+                describedBy={`swp-${id}-l`}
+              />
+              <small id={`swp-${id}-l`}>{`Logged as ${SWAP_ONE[as]}.`}</small>
+              <button
+                type="button"
+                className="btn wide"
+                onClick={() => {
+                  const m = optNum(asMins);
+                  if (asMins.trim() && m == null) {
+                    fail('Enter the minutes, or leave the box blank.');
+                    return;
+                  }
+                  A.logSwap(d, { id }, as, m);
+                }}
+              >
+                {`Save as ${SWAP_ONE[as]}`}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="btn wide"
+                onClick={() => A.logCardio(d, s, { mins: planned.mins ?? null, km: planned.km ?? null, at: null })}
+              >
+                Done as planned
+              </button>
+              <button type="button" className="btn tonal wide" onClick={() => setPart(true)}>
+                Did part of it
+              </button>
+            </>
+          )}
         </div>
       ) : (
         <>
@@ -281,7 +354,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
                 value={xact}
                 onPick={(a) => {
                   // Metres and km don't carry over.
-                  if ((a === 'row') !== (xact === 'row')) setKm('');
+                  if (metres(a) !== metres(xact)) setKm('');
                   setXact(a);
                 }}
                 wrap
@@ -324,10 +397,10 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
             {s.act === 'class' || s.act === 'other' ? null : (
               <Input
                 type="number"
-                label={`Distance in ${s.act === 'row' ? 'metres' : distWord()} (optional)`}
+                label={`Distance in ${metres(s.act) ? 'metres' : distWord()} (optional)`}
                 value={km}
                 onChange={setKm}
-                step={s.act === 'row' ? '50' : '0.1'}
+                step={metres(s.act) ? '50' : '0.1'}
               />
             )}
           </div>
@@ -501,6 +574,16 @@ const HOWS: { v: How; l: string }[] = [
 ];
 /** Swims and rows by the metre; runs and rides in km (or miles). */
 const metres = (a: Activity | null): boolean => a === 'swim' || a === 'row';
+/** A distance kept in km as its box shows it: metres for a swim or a row, else in the units set. */
+export const distBox = (a: Activity | null, km: number | null | undefined): string =>
+  km == null ? '' : metres(a) ? String(Math.round(km * 1000)) : String(distIn(km));
+/** What is typed in a distance box, in km: metres for a swim or a row, else the units set; null for blank or not a
+ *  number. */
+export function kmOfBox(a: Activity | null, text: string): number | null {
+  const n = optNum(text);
+  if (n == null) return null;
+  return metres(a) ? n / 1000 : kmFrom(unitsNow().d, n);
+}
 /** What the session editor hands back: the session to store (its id, if any, kept), a walk or an Other (C8), or
  *  what's missing. */
 export type SessionPick = () =>
@@ -1118,12 +1201,13 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
     [type, setType] = useState<SessionType>(cur?.type ?? 'long'),
     [cls, setCls] = useState<ClassKind>(cur?.cls ?? 'spin'),
     [mins, setMins] = useState(cur?.mins != null ? String(cur.mins) : ''),
-    seedKm = cur?.km != null ? String(distIn(cur.km)) : '',
+    // Third review of batch G (S2): a swim or a row in metres, as the log sheet has it.
+    seedKm = distBox(cur?.act ?? null, cur?.km),
     [km, setKm] = useState(seedKm);
   if (!p) return <SheetPage title="Set session">Start a cardio plan first.</SheetPage>;
   const save = (): void => {
     const m = optNum(mins),
-      k = act === 'class' ? null : km === seedKm && cur?.km != null ? cur.km : kmFrom(unitsNow().d, optNum(km));
+      k = act === 'class' ? null : km === seedKm && cur?.km != null && act === cur.act ? cur.km : kmOfBox(act, km);
     if ((mins.trim() && (m == null || m < 5 || m > 600)) || (act !== 'class' && km.trim() && (k == null || k <= 0))) {
       fail('Enter minutes from 5 to 600 and a distance above 0, or leave them blank.');
       return;
@@ -1178,7 +1262,12 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
                 ]),
           ]}
           value={act}
-          onPick={(a: Activity) => (isExtraAct(a) ? openSheet({ k: 'cardioFixed', id: 'e' }) : setAct(a))}
+          onPick={(a: Activity) => {
+            if (isExtraAct(a)) return openSheet({ k: 'cardioFixed', id: 'e' });
+            // Metres and km don't carry over.
+            if (metres(a) !== metres(act)) setKm('');
+            setAct(a);
+          }}
           wrap
         />
       </div>
@@ -1202,7 +1291,13 @@ function FixedSessionSheet({ id }: { id: string | null }): ReactNode {
       <div className="grid2">
         <Input type="number" label="Minutes (optional)" value={mins} onChange={setMins} mode="numeric" step="1" />
         {act === 'class' ? null : (
-          <Input type="number" label={`Distance in ${distWord()} (optional)`} value={km} onChange={setKm} step="0.1" />
+          <Input
+            type="number"
+            label={`Distance in ${metres(act) ? 'metres' : distWord()} (optional)`}
+            value={km}
+            onChange={setKm}
+            step={metres(act) ? '50' : '0.1'}
+          />
         )}
       </div>
       {cur ? (
@@ -1238,7 +1333,8 @@ export function CardioActsSheet(): ReactNode {
             fail('Pick at least one.');
             return;
           }
-          A.saveCardioPlan({ ...p, acts } satisfies CardioPlan, 'Activities saved');
+          // Batch G: each activity keeps its own count; one newly picked starts at 1.
+          A.saveCardioPlan(cardioActs(p, acts), cardioActsWords(p, acts) || 'Activities saved');
         },
       }}
     >
@@ -1262,7 +1358,11 @@ export function CardioActsSheet(): ReactNode {
           );
         })}
       </div>
-      <small>The first one is used for the suggested sessions. Classes come from your set sessions.</small>
+      <small>
+        {sports.length > 1
+          ? 'Each one has its own sessions a week. Classes come from your set sessions.'
+          : 'Classes come from your set sessions.'}
+      </small>
     </SheetPage>
   );
 }
@@ -1274,8 +1374,41 @@ export const COUNT_NAME = 'Cardio sessions a week';
 export function CardioCountSheet(): ReactNode {
   const p = exercisePlan().plan?.cardio,
     fixed = p?.fixed.length ?? 0,
-    [n, setN] = useState(Math.max(1, (p?.perWeek ?? 3) - fixed));
+    [n, setN] = useState(Math.max(1, (p?.perWeek ?? 3) - fixed)),
+    // Batch G: with two or more activities, a count for each (one newly picked at 1).
+    // Batch G: with two or more activities, a count for each, from the saved ones or the plan's one count shared out
+    // (perOf); fewer sessions than activities stays one count for all (re-review S4).
+    start = p ? perOf(p) : null,
+    many = !!start,
+    [per, setPer] = useState(() => start ?? {});
   if (!p) return <SheetPage title={COUNT_NAME}>Start a cardio plan first.</SheetPage>;
+  if (many) {
+    const all = Object.values(per).reduce((t, v) => t + (v ?? 0), 0),
+      room = cardioCountMost(p);
+    return (
+      <SheetPage
+        title={COUNT_NAME}
+        save={{
+          l: 'Save',
+          on: () =>
+            // Unchanged on a plan with one count: nothing is saved (re-review N1), so its weeks stay as they were.
+            !p.per && JSON.stringify(per) === JSON.stringify(start)
+              ? closeSheet()
+              : A.saveCardioPlan(cardioCounts(p, per), `${COUNT_NAME}: ${all}`),
+        }}
+      >
+        <span hidden id="cc-l">
+          {COUNT_NAME}
+        </span>
+        <PerActRows labelledBy="cc-l" per={per} room={room} onChange={(a, k) => setPer({ ...per, [a]: k })} />
+        <div className="pertot">
+          <small>{`${all} a week in all`}</small>
+          <small>{`Room for ${room}`}</small>
+        </div>
+        {fixed ? <small>{`Your ${fixed} set ${fixed === 1 ? 'session comes' : 'sessions come'} on top.`}</small> : null}
+      </SheetPage>
+    );
+  }
   // As many days as sessions, from the days you could train (review, 27 Dec): never more than there are.
   const most = cardioCountMost(p),
     line = cardioCountLine(p);

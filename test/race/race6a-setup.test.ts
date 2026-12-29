@@ -123,7 +123,10 @@ describe('set-up with a goal plan in place', () => {
     const cur = exerciseOf(cfg()).plan?.cardio ?? null,
       back = F.draftOf('exercise');
     expect(F.sameSuggested(cur, F.fillCardio(F.fillExercise(back)))).toBe(true);
-    expect(F.sameSuggested(cur, F.fillCardio(F.fillExercise({ ...back, cardioMins: 45 })))).toBe(false);
+    // Batch G: runs and rides have a count each; a changed count is a changed answer.
+    expect(F.sameSuggested(cur, F.fillCardio(F.fillExercise({ ...back, cardioPerAct: { run: 2, cycle: 2 } })))).toBe(
+      false,
+    );
     const history = (): string => JSON.stringify((cfg() as { history?: unknown }).history ?? null),
       plan = (): string => JSON.stringify(exerciseOf(cfg()).plan),
       h0 = history(),

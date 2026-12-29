@@ -59,6 +59,7 @@ import * as meals from './changes/meals.ts';
 import type { Outcome } from './changes/outcome.ts';
 import * as plan from './changes/plan.ts';
 import * as px from './changes/physio.ts';
+import { physioOf } from '../../shared/model/physio.ts';
 import * as goalsCh from './changes/goals.ts';
 import type { TaperOffer } from './taperoffer.ts';
 import { INBED_KEY, inBedSig, type Night } from './inbed.ts';
@@ -530,14 +531,32 @@ export function pauseHabit(k: string): void {
 }
 /* ----- "My physio's exercises" (owner, 21 Dec) ----- */
 /** Adds an entry (null) or saves changes to one, from the entry sheet. */
-export const savePhysio = (id: string | null, f: px.PxForm): boolean =>
-  finish(px.saveEntry(id, f), id ? 'Saved' : 'Added');
-/** Takes an entry off the list, with Undo. Days already ticked keep their ticks. */
+export function savePhysio(id: string | null, f: px.PxForm): boolean {
+  const was = id ? physioOf(cfg()).find((x) => x.id === id) : undefined,
+    ok = finish(px.saveEntry(id, f), id ? 'Saved' : 'Added');
+  // Agreed Q2 (batch G): a library lift with gym sessions counts towards its muscles; what the app took off its own
+  // sets, or put back, is said on the page with Undo (the entry stays as given).
+  if (ok) px.recountAndSay(`${(was?.n ?? f.n).trim()} isn’t done with gym sessions now.`);
+  return ok;
+}
+/** Takes an entry off the list, with Undo. Days already ticked keep their ticks; sets taken off for it go back. */
 export function removePhysio(id: string): void {
-  const back = px.removeEntry(id);
+  const name =
+      physioOf(cfg())
+        .find((x) => x.id === id)
+        ?.n.trim() ?? 'That exercise',
+    back = px.removeEntry(id);
   closeSheet();
-  // Undo brings it back as changed now, so the removal, if another phone has it, doesn't win (merge.ts).
-  if (back) toast('Removed', guarded(back, ['cfg']));
+  if (!back) return;
+  px.recountAndSay(`${name} is off the list.`);
+  // Undo brings it back as changed now, so the removal, if another phone has it, doesn't win (merge.ts); it counts again.
+  toast(
+    'Removed',
+    guarded(() => {
+      back();
+      px.recountAndSay('');
+    }, ['cfg']),
+  );
 }
 /** A go ticked (on) or unticked: always today, whatever day the screen shows (the list shows today's goes). */
 export const physioTick = (id: string, on: boolean): void => {
@@ -1694,6 +1713,12 @@ export function logCardio(
   if (r.ok && o.route && o.km != null) exCh.keepRoute(o.route, o.km);
   if (r.ok && !was) buzz(TICK_BUZZ);
   return finish(r, was ? 'Saved' : 'Ticked off');
+}
+/** Batch G (the cross-training research, changes 2 and 3): an easy goal-plan session done as a ride, swim or row, for
+ *  the minutes given: ticked off under the activity done, so it counts there and never in the planned activity's
+ *  longest in the last 30 days. */
+export function logSwap(d: string, s: { id: string }, as: 'cycle' | 'swim' | 'row', mins: number | null): boolean {
+  return logCardio(d, { id: s.id, act: as, type: 'easy' }, { mins, km: null, at: null });
 }
 /** Cardio extras: a saved route taken off the list, with Undo (Settings › Cardio and classes). */
 export function removeRoute(name: string): void {

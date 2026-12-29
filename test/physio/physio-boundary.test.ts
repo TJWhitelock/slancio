@@ -2,7 +2,9 @@
 // "Privacy"). Nothing that coaches, plans or suggests reads the list or its ticks: the coach's cards, easier weeks and
 // tapers, goal plans, the split builder, "Suggest a week". Nothing that leaves the phone or another person sees reads
 // them either: share cards, the feed, spreadsheets, the calendar file, notifications. Nor does anything that judges a day. Walked through the imports, then checked by what
-// each gives with and without a list. Made-up data only.
+// each gives with and without a list. Agreed Q2 (batch G) is the list's own change, not a reader: adding a library lift
+// done with gym sessions takes the app's own accessory sets off (physiosets.ts, test/physio/batch-g-physio-sets.test.ts).
+// Made-up data only.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

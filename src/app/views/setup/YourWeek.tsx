@@ -4,12 +4,13 @@
 // lib/flow.ts fillExercise; the preview is the week as it will be saved.
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { dayFull, DN } from '../../../shared/model/dates.ts';
-import type { Activity } from '../../../shared/model/cardio.ts';
+import type { Activity, Sport } from '../../../shared/model/cardio.ts';
 import { timesMode } from '../../lib/areas.ts';
 import * as F from '../../lib/flow.ts';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
 import { DayChips } from '../../components/DayChips.tsx';
 import { Check, OptionList, RadioGrid } from '../../components/ui.tsx';
+import { PerActRows } from '../../components/PerActRows.tsx';
 import { TimeField, usePageSheet } from '../../components/pickers.tsx';
 import { OwnCardioList } from './ExerciseParts.tsx';
 import { ChangeRow } from './parts.tsx';
@@ -270,7 +271,9 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
         </div>
       </div>
       {acts.includes('run') ? <QuickRun d={d} set={set} /> : null}
-      {sports ? (
+      {F.perActOf(d) ? (
+        <PerActs d={d} set={set} />
+      ) : sports ? (
         <>
           <div data-q="cardio-per">
             <Stepper
@@ -318,6 +321,60 @@ export function CardioStep({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode 
       {F.cardioTimeOn(d, 'ex-cardio') ? <CardioTime d={d} set={set} /> : null}
       {F.eventRowOn() ? <EventRow /> : null}
     </>
+  );
+}
+/** "Sessions a week" with several activities (batch G, Tom's review item 7; the approved mockup's frame (b)): a stepper
+ *  for each, its usual length under its name (optional: Choose opens the lengths), how many in all and the room the
+ *  days you could train have; the plus stops at that room. */
+function PerActs({ d, set }: { d: F.ExDraft; set: SetEx }): ReactNode {
+  const id = useId(),
+    per = F.perActOf(d) ?? {},
+    tot = F.perTotalLine(d),
+    [which, setWhich] = useState<Sport | null>(null);
+  usePageSheet(id, {
+    title: which ? `${F.ACT_NAME[which]}: usual length` : 'Usual length',
+    body: which ? (
+      <OptionList
+        labelledBy={`${id}h`}
+        items={[...F.CARDIO_MINS.map((v) => ({ v: String(v), l: `${v} min` })), { v: 'none', l: 'Not set' }]}
+        value={d.cardioUsual?.[which]?.mins != null ? String(d.cardioUsual[which]?.mins) : null}
+        onPick={(v) => set(F.setUsualMins(d, which, v === 'none' ? null : Number(v)))}
+        onDone={() => closeSheet()}
+      />
+    ) : null,
+  });
+  return (
+    <div className="f" data-q="cardio-per">
+      <span className="flab" id={`${id}l`}>
+        Sessions a week
+      </span>
+      <PerActRows
+        labelledBy={`${id}l`}
+        per={per}
+        room={F.cardioMax(d)}
+        usual={(a) => `Usual length: ${F.usualWords(d, a)}`}
+        onUsual={(a) => {
+          setWhich(a);
+          openSheet({ k: 'pick', id });
+        }}
+        onChange={(a, n) => set(F.setPerAct(d, a, n))}
+      />
+      {tot ? (
+        <div className="pertot">
+          <small>{tot.all}</small>
+          <small>{tot.room}</small>
+        </div>
+      ) : null}
+      {tot?.over ? (
+        <small className="fhint" role="status">
+          {tot.over}
+        </small>
+      ) : null}
+      <small className="fhint">{F.CARDIO_PER_LINE}</small>
+      <span hidden id={`${id}h`}>
+        Usual length
+      </span>
+    </div>
   );
 }
 /** "Training for an event? Set it up after this." (batch D; Fable's 28 Dec research, change 1): a tap ticks the wish,

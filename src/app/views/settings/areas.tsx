@@ -1,6 +1,7 @@
 // Settings, one home each (combined review, 14 Dec): the hub has a row per area, each opening its own page with every
 // setting of that area (no Targets and dates or Goals pages repeating them). Exercise: Your programme, Cardio and
 // classes, steps. Nutrition: every diet setting (food rework, 22 Dec).
+import { cardioLengths } from '../../lib/cardiowords.ts';
 import { type ReactNode, useEffect } from 'react';
 import { FOOD_SWITCHES } from '../../../shared/model/foodprefs.ts';
 import { EATS_CHOICES } from '../../../shared/model/defaults.ts';
@@ -133,7 +134,8 @@ function ExerciseRows(): ReactNode {
                 .filter(Boolean)
                 .join(', '),
               `${Math.max(1, cardio.perWeek - cardio.fixed.length)} a week`,
-              `${cardio.easyMins} min`,
+              // Each activity's own length when they have one (open point 4).
+              cardioLengths(cardio),
               cardio.longDay != null ? `longer one ${DN[cardio.longDay]}` : '',
             ]
               .filter(Boolean)

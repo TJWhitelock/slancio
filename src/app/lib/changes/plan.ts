@@ -42,7 +42,7 @@ import { type FoodPick, trackOf } from '../foodlog.ts';
 import { historyOf } from '../../../shared/model/history.ts';
 import { MAX_HABITS } from '../../../shared/limits.ts';
 import { cleanPrefs, type MealPrefs, type Rotation, rotations } from '../../../shared/model/rotations.ts';
-import { LOOKS, SLOTS } from '../../../shared/model/defaults.ts';
+import { LOOKS, meta, SLOTS } from '../../../shared/model/defaults.ts';
 import { cleanTint, type Tint } from '../../../shared/model/tint.ts';
 import { IDEAS_READ_ONLY, loadIdeaPrefs, pinFavourite, saveIdeaPrefs } from '../mealweek.ts';
 
@@ -471,18 +471,29 @@ export const unitFixed = (id: string): boolean =>
   Object.hasOwn(EXERCISES, id) ||
   allDays().some((d) => (readDay(d).gym?.sets?.[id] ?? []).some((x) => (x?.r ?? 0) > 0));
 export function saveExercise(workout: string, i: number, o: ExerciseEdit): void {
-  const e = cfg().workouts[workout]?.items[i];
-  if (!e) return;
+  const items = cfg().workouts[workout]?.items,
+    e = items?.[i];
+  if (!items || !e) return;
+  const was = asGiven(e),
+    before = structuredClone(e);
   if (o.n.trim()) e.n = cleanText(o.n.trim(), 80);
-  if (o.sets != null && o.sets >= 1) e.sets = Math.min(20, Math.round(o.sets));
+  // Sets changed by hand (re-review N2): the person's number now, so what was taken off for the physio's entries
+  // goes; a save that leaves the sets as they are keeps it (and the sets come back when the entries stop counting).
+  if (o.sets != null && o.sets >= 1 && Math.min(20, Math.round(o.sets)) !== e.sets) {
+    e.sets = Math.min(20, Math.round(o.sets));
+    delete e.px;
+  }
   if (o.lo != null && o.lo >= 1) e.lo = Math.round(o.lo);
   if (o.hi != null && o.hi >= 1) e.hi = Math.round(o.hi);
   if (o.step != null && o.step >= 0) e.step = o.step;
   if (e.hi < e.lo) e.hi = e.lo;
-  e.w = o.w;
+  if (o.w != null || e.w != null) e.w = o.w;
   if (o.blk) e.blk = o.blk.split(',').map(Number);
   else delete e.blk;
-  e.cue = cleanText(o.cue, 240);
+  // The sheet shows the library's cue when the lift has none of its own (third review, M1): that one sent back is not
+  // the person's words.
+  const cue = cleanText(o.cue, 240);
+  if (e.cue !== undefined || cue !== libCue(e)) e.cue = cue;
   if (o.u && !unitFixed(e.id)) {
     if (o.u === 'sec') e.u = 'sec';
     else delete e.u;
@@ -496,8 +507,34 @@ export function saveExercise(workout: string, i: number, o: ExerciseEdit): void 
     if (o.side) e.side = true;
     else delete e.side;
   }
+  // Anything changed by hand (re-review S1): the person's lift, never one the physio's entries take sets from.
+  // A Save with nothing changed is no change (third review, M1): the lift stays exactly as it was.
+  if (asGiven(e) === was) {
+    items[i] = before;
+    return;
+  }
+  e.hand = true;
   save('cfg');
 }
+const libCue = (e: Exercise): string => cleanText(meta({ ...e, cue: undefined }).cue, 240);
+/** A lift as Edit exercise shows it (gym.tsx ExerciseSheet: the library's cue when it has none of its own, no weight,
+ *  reps, no hold, both sides, every block), to tell a change by hand from a save with nothing changed. */
+const asGiven = (e: Exercise): string =>
+  JSON.stringify([
+    e.id,
+    e.n,
+    e.sets,
+    e.lo,
+    e.hi,
+    e.w ?? null,
+    e.step,
+    e.blk?.join(',') ?? '',
+    e.cue === undefined ? libCue(e) : cleanText(e.cue, 240),
+    e.u ?? 'reps',
+    e.hold ?? 0,
+    !!e.side,
+    e.rest ?? null,
+  ]);
 export function deleteExercise(workout: string, i: number): void {
   const cf = cfg(),
     gone = cf.workouts[workout]?.items.splice(i, 1) ?? [];

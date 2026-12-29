@@ -2,21 +2,24 @@
 // and "I'll build my own" one line each, and "See the workouts". The card is the same facts Train shows (trainer.ts):
 // how it works, how often each muscle is trained, about how long a session takes, the usual days, what skipping a day
 // costs, room for cardio, and the workouts. Facts only: never which split is better (research §1.8, H).
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useState } from 'react';
 import { DN } from '../../../shared/model/dates.ts';
 import type { SplitKey } from '../../../shared/model/splits.ts';
 import type { Length } from '../../../shared/model/library.ts';
 import { type Answers, minsWords, recommend, type SplitCard, splitWhy, weeklySetsLine } from '../../lib/trainer.ts';
 import { ageNow } from '../../lib/born.ts';
 import { usePageSheet } from '../../components/pickers.tsx';
-import { OptionList } from '../../components/ui.tsx';
+import { Check } from '../../components/ui.tsx';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
+import { optionTap } from '../../lib/optiontap.ts';
 
 const LETTER = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 /** The exercises in a sentence: each starts lower case, and a name's own capitals stay ("floor Y raise", "one-leg
  *  Romanian deadlift"). */
 const lowList = (items: readonly string[]): string =>
-  items.map((n) => (/^[A-Z][a-z]/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n)).join(', ');
+  items.map((n) => (/^[A-Z][a-z]/.test(n) && !NAMED.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n)).join(', ');
+/** Names that start with a name of their own and keep its capital at the start too ("Romanian deadlift"). */
+const NAMED = /^(Romanian|Smith|Bulgarian|Pallof|Copenhagen|Nordic)\b/;
 /** Which session falls on each weekday in the first week, for the strip ("A", "Pu"). Shown to the eye only. */
 function weekStrip(c: SplitCard): ReactNode {
   const abbr = (n: string): string => {
@@ -58,16 +61,12 @@ export function SplitFacts({
   example?: boolean;
   /** For the radio that describes it, and to take the focus when "About this split" opens it. */
   id?: string;
-  /** The short version under a split in set-up's list (owner, 18 Dec): the week, skipping a day, the workouts. */
+  /** The short version opened under another split in the list (batch G): its workouts and what skipping a day costs. */
   short?: boolean;
 }): ReactNode {
   if (short)
     return (
       <div className="spfacts short" id={id}>
-        {c.weekdays.length ? weekStrip(c) : null}
-        <p className="m0">
-          <b>If you skip a day:</b> {c.ifSkip.charAt(0).toLowerCase() + c.ifSkip.slice(1)}.
-        </p>
         {c.workouts.length ? (
           <ul className="spwork">
             {c.workouts.map((w) => (
@@ -77,6 +76,9 @@ export function SplitFacts({
             ))}
           </ul>
         ) : null}
+        <p className="m0">
+          <b>If you skip a day:</b> {c.ifSkip.charAt(0).toLowerCase() + c.ifSkip.slice(1)}.
+        </p>
       </div>
     );
   return (
@@ -164,15 +166,7 @@ export function SplitPage(p: {
   });
   const rest = [...p.options.slice(1), ...(p.noOwn ? [] : ['own' as const])].flatMap((k) => {
     const c = by(k);
-    return c
-      ? [
-          {
-            v: k,
-            l: k === 'own' ? 'I’ll build my own' : c.name,
-            meta: k === 'own' ? `Starts from ${fc?.name ?? 'a ready-made split'}` : lineOf(c),
-          },
-        ]
-      : [];
+    return c ? [{ v: k, c }] : [];
   });
   return (
     <>
@@ -216,7 +210,14 @@ export function SplitPage(p: {
           <h3 className="over" id={`${id}o`}>
             Others
           </h3>
-          <OptionList labelledBy={`${id}o`} items={rest} value={p.value} onPick={p.onPick} onDone={p.onDone} />
+          <SplitOthers
+            labelledBy={`${id}o`}
+            items={rest}
+            own={fc?.name ?? 'a ready-made split'}
+            value={p.value}
+            onPick={p.onPick}
+            onDone={p.onDone}
+          />
         </div>
       ) : (
         <button type="button" className="btn text sm self-start" aria-expanded={false} onClick={() => setOthers(true)}>
@@ -226,3 +227,77 @@ export function SplitPage(p: {
     </>
   );
 }
+
+/**
+ * The other splits (Tom's review item 4, batch G; the approved mockup's Recommended frame): each as the suggested one
+ * is, not second class. A row picks it (its name, how often each muscle and about how long, and who it suits), and
+ * "See the workouts" opens its workouts and what skipping a day costs in place, under it; "Hide the workouts" closes
+ * them. Minutes are the workouts as built for the length chosen (one source, lib/trainer.ts). "I'll build my own" is
+ * a row only. Nothing is picked until tapped.
+ */
+function SplitOthers(p: {
+  labelledBy: string;
+  items: readonly { v: SplitKey | 'own'; c: SplitCard }[];
+  /** The split "I'll build my own" starts from. */
+  own: string;
+  value: SplitKey | 'own' | null;
+  onPick: (v: SplitKey | 'own') => void;
+  onDone: (v: SplitKey | 'own') => void;
+}): ReactNode {
+  const [t] = useState(optionTap),
+    uid = useId(),
+    [open, setOpen] = useState<SplitKey | 'own' | null>(null);
+  useEffect(() => () => t.stop(), [t]);
+  return (
+    <div className="list group spothers" role="group" aria-labelledby={p.labelledBy}>
+      {p.items.map(({ v, c }, i) => {
+        const on = v === p.value,
+          lid = `${uid}-${i}`,
+          shown = open === v;
+        return (
+          <div key={v} className="spitem">
+            <button
+              type="button"
+              className="row rowb"
+              aria-pressed={on}
+              aria-labelledby={lid}
+              aria-describedby={`${lid}d`}
+              onClick={() => t.tap(v, p.onPick, p.onDone)}
+            >
+              <span className="lbl">
+                <span className="what" id={lid}>
+                  {v === 'own' ? 'I’ll build my own' : c.name}
+                </span>
+                <span id={`${lid}d`} className="spmeta">
+                  <small>{v === 'own' ? `Starts from ${p.own}` : lineOf(c)}</small>
+                  {v === 'own' ? null : <small>{`Suits: ${lowFirst(c.suits)}`}</small>}
+                </span>
+              </span>
+              {on ? (
+                <span className="mark">
+                  <Check />
+                </span>
+              ) : null}
+            </button>
+            {v === 'own' ? null : (
+              <>
+                {shown ? <SplitFacts c={c} short id={`${lid}f`} /> : null}
+                <button
+                  type="button"
+                  className="btn text sm self-start spmore"
+                  aria-expanded={shown}
+                  aria-controls={shown ? `${lid}f` : undefined}
+                  aria-label={`${shown ? 'Hide' : 'See'} the workouts: ${c.name}`}
+                  onClick={() => setOpen(shown ? null : v)}
+                >
+                  {shown ? 'Hide the workouts' : 'See the workouts'}
+                </button>
+              </>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+const lowFirst = (s: string): string => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);

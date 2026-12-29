@@ -135,8 +135,12 @@ async function walk(page: Page, tag: string, large: boolean): Promise<void> {
     .getByRole('group', { name: 'Running regularly for', exact: true })
     .getByRole('button', { name: '3–12 months' })
     .click();
-  await expect(page.getByRole('group', { name: 'Cardio sessions a week' }).locator('output')).toHaveText('2');
-  await pickChip(page.getByRole('group', { name: 'Each one lasts about', exact: true }), '30 min');
+  // Batch G: runs and rides, a count each (1 to start with) and no one length for all.
+  await expect(page.getByRole('group', { name: 'Sessions a week', exact: true }).locator('output')).toHaveText([
+    '1',
+    '1',
+  ]);
+  await expect(page.getByRole('group', { name: 'Each one lasts about', exact: true })).toHaveCount(0);
   await pickChip(page.getByRole('group', { name: 'A longer one on', exact: true }), 'Sun');
   await shoot(page, `${tag}-3-cardio`);
   await next(page).click();

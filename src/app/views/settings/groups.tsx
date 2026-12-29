@@ -31,6 +31,20 @@ export function cardioValue(): string {
     cardio = exerciseOf(cfg()).plan?.cardio,
     run = cardio ? ACTS.find((x) => x.v === shownAct(cardio.acts))?.n : '',
     cls = s.pilates ? s.className : '';
+  // Batch G: several activities, each with its count ("Cycle 2, Swim 1, Row 1 a week"), the class after it.
+  // Only counts that were saved: a plan with one count says its one count (re-review S4: the real one).
+  const per = cardio && !cardio.own && !cardio.goal ? (cardio.per ?? null) : null,
+    many = cardio && !cardio.own && !cardio.goal ? ACTS.filter((x) => cardio.acts.includes(x.v)) : [];
+  if (!per && many.length > 1 && cardio) {
+    const one = `${many.map((x) => x.l).join(', ')}: ${Math.max(1, cardio.perWeek - cardio.fixed.length)} a week`;
+    return cls ? `${one} · ${cls}` : one;
+  }
+  if (per) {
+    const each = `${ACTS.filter((x) => per[x.v] != null)
+      .map((x) => `${x.l} ${per[x.v]}`)
+      .join(', ')} a week`;
+    return cls ? `${each} · ${cls}` : each;
+  }
   if (run && cls) return `${run} · ${cls}`;
   if (run && cardio) return `${run}, ${cardio.perWeek} a week`;
   return cls ? `${cls}, ${s.pilates} a week` : 'None';

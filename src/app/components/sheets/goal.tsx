@@ -12,6 +12,10 @@ import {
   fitWords,
   FROM_RANGE,
   fromOnPick,
+  type Fourth,
+  fourthDays,
+  fourthFits,
+  fourthMins,
   goalAct,
   goalCarry,
   goalAmt,
@@ -100,6 +104,9 @@ export function GoalSheet(): ReactNode {
     // the plan leaves the gym as it is until a row is picked.
     [gymN, setGymN] = useState<number | null>(null),
     [lineUp, setLineUp] = useState<'yes' | 'no' | null>(cur ? (cur.lineUp ? 'yes' : null) : null),
+    // Batch G (running row 20): the fourth easy session, nothing picked until tapped (a plan being changed keeps its
+    // answer).
+    [fourth, setFourth] = useState<Fourth | null>(cur?.fourth ?? null),
     // 6b: another activity (a run to a ride) asks its own longest session, from its logs; a value typed for the same
     // activity stays (review).
     setDist = reset((d: GoalDist) => {
@@ -141,6 +148,8 @@ export function GoalSheet(): ReactNode {
           // Kept from the plan being changed: a run plan's pick-ups, walk breaks and recent time (cleanGoal keeps what
           // fits), its gym days, leg exercises for after the race, and lighter weeks in the same activity.
           ...goalCarry(cur, dist),
+          // Kept only where it is asked (cleanGoal).
+          ...(fourth ? { fourth } : {}),
         }
       : null,
     built = goal ? buildGoal(goal) : null,
@@ -197,8 +206,10 @@ export function GoalSheet(): ReactNode {
       fail('Choose one of the options.');
       return;
     }
-    const { lineUp: _l, ...rest } = g,
-      pick = gymOpts.find((o) => o.n === gymN) ?? null;
+    const { lineUp: _l, fourth: _f, ...kept } = g,
+      pick = gymOpts.find((o) => o.n === gymN) ?? null,
+      // Re-review nit: the fourth session only with a day for it, as the row says, with the gym days picked here.
+      rest = g.fourth && fourthFree.length ? { ...kept, fourth: g.fourth } : kept;
     A.startGoalPlan(
       { ...base, own: true, goal: lineUp === 'yes' && lined.length ? { ...rest, lineUp: true } : rest },
       pick,
@@ -220,6 +231,14 @@ export function GoalSheet(): ReactNode {
     switches = gymOpts.some((o) => o.split !== curSplit?.id),
     // D1: the plan's easier weeks, to line the gym's up with (asked only with a split, and easier weeks to line up).
     lined = chosen && curSplit ? easierWeekNos(chosen) : [];
+  // Open point 3: the days the fourth session could take (the days you could train less weights and the runs).
+  const fourthFree = chosen
+    ? fourthDays(
+        chosen,
+        cfg().settings.trainDays,
+        gymOpts.find((o) => o.n === gymN)?.days ?? (cfg().settings.lifts > 0 ? (curSplit?.weekdays ?? []) : []),
+      )
+    : [];
   const weeks = (() => {
     const g = final() ?? goal;
     return g ? buildGoal(g).weeks : [];
@@ -348,6 +367,44 @@ export function GoalSheet(): ReactNode {
             <small className="foot">{`With 1 or 2 days the plan uses full-body workouts. ${splitWord(curSplit.id)} is offered back when the plan ends.`}</small>
           ) : null}
         </section>
+      ) : null}
+      {chosen && fourthFits(chosen) && !fourthFree.length ? (
+        // Open point 3: no day for it, said instead of offering it.
+        <div className="f fourth" data-q="goal-fourth">
+          <small className="fhint">
+            A fourth easy session would fit this plan, but every day you could train has a run or weights.
+          </small>
+        </div>
+      ) : chosen && fourthFits(chosen) ? (
+        // Batch G (running row 20; the cross-training research, change 5): equal choices, none picked.
+        <div className="f fourth" data-q="goal-fourth">
+          <span className="flab" id="goal-fourth">
+            A fourth easy session fits here: a run, or a ride, swim or row.
+          </span>
+          <div className="chips tap" role="group" aria-labelledby="goal-fourth">
+            {(
+              [
+                ['run', 'Run'],
+                ['cycle', 'Ride'],
+                ['swim', 'Swim'],
+                ['row', 'Row'],
+                ['none', 'No fourth session'],
+              ] as const
+            ).map(([v, l]) => (
+              <button
+                key={v}
+                type="button"
+                className={`chip${fourth === v ? ' on' : ''}`}
+                aria-pressed={fourth === v}
+                onClick={() => setFourth(fourth === v ? null : v)}
+              >
+                {fourth === v ? <span aria-hidden="true">✓ </span> : null}
+                {l}
+              </button>
+            ))}
+          </div>
+          <small className="fhint">{`Easy effort, about ${fourthMins(chosen)} min, in the weeks the long run passes two hours.`}</small>
+        </div>
       ) : null}
       {goal && built ? (
         <section className="sgroup" aria-labelledby="goal-plan">

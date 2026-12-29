@@ -496,10 +496,7 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
           .getByRole('group', { name: 'Running regularly for' })
           .getByRole('button', { name: '3–12 months' })
           .click();
-        await page
-          .getByRole('group', { name: 'Each one lasts about', exact: true })
-          .getByRole('button', { name: '30 min' })
-          .click();
+        // Batch G: a count and a usual length for each of the four, no one length for all.
         await page
           .getByRole('group', { name: 'A longer one on', exact: true })
           .getByRole('button', { name: 'Sun' })
