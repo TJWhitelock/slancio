@@ -1,5 +1,6 @@
 // Phase L6 (logic): diet types, exclusion tags, the meal suggestions switch, protein guidance and the nutrients worth
 // watching. Made-up plans and days only.
+import { readFileSync } from 'node:fs';
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cfg, putPlan, readDay } from '../../src/app/lib/docs.ts';
@@ -602,6 +603,14 @@ describe('protein-rich foods from the research table', () => {
 });
 
 describe('nutrients worth watching: short lines per diet (research §4.3)', () => {
+  it('vegan: the three supplement lines stay (NHS and BDA advice; Tom, 29 Dec), and the comment says so', () => {
+    const lines = NUTRIENTS.vegan.map((x) => x.line);
+    expect(lines).toContain('Fortified foods; a supplement may be needed.');
+    expect(lines).toContain('Linseed, chia, hemp, walnuts, rapeseed oil or an algae supplement.');
+    expect(lines).toContain('Fortified plant drinks or a supplement.');
+    const src = readFileSync(new URL('../../src/shared/model/nutrition.ts', import.meta.url), 'utf8');
+    expect(src).not.toContain('no supplement line');
+  });
   it('names what the brief lists for each diet, briefly and without lessons', () => {
     const keys = (d: Diet) => NUTRIENTS[d].map((x) => x.k);
     expect(keys('any')).toEqual(['vitd', 'omega3']);

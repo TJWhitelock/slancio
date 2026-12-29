@@ -328,12 +328,14 @@ export function RadioGrid<T extends string | number>(p: {
     } else ref.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[to]?.focus();
   };
   const cls = p.className ?? (p.wrap ? 'chips' : 'seg'),
-    // A segmented control in one row has a thumb that slides to the choice (see .seg in styles.css).
-    thumb = cls.split(' ').includes('seg') && row === 1 && at >= 0;
+    // A segmented control in one row (`onerow`: its 44px tap area, chosen or not, final review S9) has a thumb that
+    // slides to the choice (see .seg in styles.css).
+    onerow = cls.split(' ').includes('seg') && cols >= n,
+    thumb = onerow && at >= 0;
   return (
     <div
       ref={ref}
-      className={`${cls}${thumb ? ' thumb' : ''}`}
+      className={`${cls}${onerow ? ' onerow' : ''}${thumb ? ' thumb' : ''}`}
       role="radiogroup"
       aria-label={p.label}
       aria-describedby={p.describedBy}

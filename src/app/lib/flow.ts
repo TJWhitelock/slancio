@@ -35,9 +35,9 @@ import * as plan from './changes/plan.ts';
 import { MAX_HABITS } from '../../shared/limits.ts';
 import { chooseSplit, exerciseOf, legsDays } from '../../shared/model/exerciseplan.ts';
 import { answersNow, setUpDiet, setUpExercise, setUpPlanner, setUpSubjects, usualTimes } from './changes/setup.ts';
-import { commit } from './changes/dated.ts';
+import { commit, dated } from './changes/dated.ts';
 import { done, type Outcome } from './changes/outcome.ts';
-import { cfg, snapshot } from './docs.ts';
+import { cfg, save, snapshot } from './docs.ts';
 import { emit } from './events.ts';
 import { freshIdeas } from './ideas.ts';
 import { IDEAS_READ_ONLY, loadIdeaPrefs, saveIdeaPrefs } from './mealweek.ts';
@@ -45,6 +45,7 @@ import {
   AIM,
   type Aim,
   DAY,
+  addMins,
   type DayKind,
   keptOf,
   PACE,
@@ -2995,7 +2996,8 @@ function saveWeek(d: WeekDraft): Outcome {
   });
 }
 /** Exercise saved with a gym time (onboarding redesign, 20 Dec): Your week's gym blocks take it. Your week still to
- *  set up: its answers keep it for then. Set up already: its gym blocks move to it, the rest as it is. */
+ *  set up: its answers keep it for then. Set up already: its gym blocks move to it, the rest as it is. The time held
+ *  follows the rebuilt workouts' length too (final review S6), so a shorter workout holds less time. */
 function carryGymTime(d: ExDraft): Outcome {
   const t = d.gym && d.gymTime ? d.gymTime : '';
   if (!t || !areaOn('planner') || !liftsNow()) return done;
@@ -3003,18 +3005,33 @@ function carryGymTime(d: ExDraft): Outcome {
     keepDraft('planner', { ...draftOf('planner'), gymTime: t });
     return done;
   }
-  if (t === plannedGymTime()) return done;
   const pf = plannerFrom(cfg().schedule),
+    mins = gymMinsOf(weekDraft()),
     w = workNow(cfg());
-  // No gym blocks yet (Days and times, 26 Dec): their length from the workouts, as Your week's set-up does. No work is
-  // assumed: a week without Work blocks gets none from plannerFrom's starting work days.
+  // The same gym time (L1 review M2): only each timed gym block's end follows the new length. Each block keeps its own
+  // start and each day its own wake-up and bedtime; nothing else in the week is redone. Saved only on a change.
+  if (t === plannedGymTime()) {
+    // The length unchanged too (L1 re-review): nothing to do, so a block the person made longer or shorter stays.
+    if (pf.gymMins === mins) return done;
+    const sch = cfg().schedule,
+      moved = Object.values(sch).some((bs) => bs.some((b) => b.kind === 'gym' && b.s && b.e !== addMins(b.s, mins)));
+    if (!moved) return done;
+    dated(() => {
+      for (const bs of Object.values(cfg().schedule))
+        for (const b of bs) if (b.kind === 'gym' && b.s) b.e = addMins(b.s, mins);
+    });
+    save('cfg');
+    return done;
+  }
+  // The gym blocks' length from the workouts, as Your week's set-up does (Days and times, 26 Dec). No work is assumed:
+  // a week without Work blocks gets none from plannerFrom's starting work days.
   return setUpPlanner({
     ...pf,
     workDays: hasWorkBlocks(cfg().schedule) ? pf.workDays : [],
     gymDays: splitGymDays(),
     gymWeekday: t,
     gymWeekend: t,
-    gymMins: pf.gymMins > 0 ? pf.gymMins : gymMinsOf(weekDraft()),
+    gymMins: mins,
     work: w,
   });
 }

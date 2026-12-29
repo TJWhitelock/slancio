@@ -16,6 +16,8 @@ const SHEETS: { k: A.CsvKind; l: string }[] = [
   { k: 'meas', l: 'Measurements' },
   { k: 'study', l: 'Study' },
   { k: 'food', l: 'Food' },
+  { k: 'habits', l: 'Habits' },
+  { k: 'cardio', l: 'Cardio' },
 ];
 
 export function Data(): ReactNode {

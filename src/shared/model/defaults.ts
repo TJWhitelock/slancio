@@ -357,9 +357,6 @@ export function defaultCfg(): Cfg {
       0: { breakfast: 'b1', lunch: 'l1', dinner: 'out', snack: 's1' },
     },
     habits: [],
-    flags: { bloods: false },
-    copy: { rules: [], guide: [], foodTips: [], tipsTitle: '', kcalNote: '', classNote: '' },
-    cards: [],
     retired: {},
     busy: [],
   };

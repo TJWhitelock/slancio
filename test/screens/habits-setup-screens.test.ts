@@ -83,7 +83,7 @@ describe('Which habits?', () => {
     expect(t).not.toContain('two months');
     expect(h).not.toMatch(/<h3/);
     expect(t).toContain(
-      'Steps A goal a day Water 6 to 8 glasses of any drink a day Stretch 2, 5 or 10 minutes Meditate 2, 5 or 10 minutes Read 5, 10 or 20 minutes + Your own',
+      'Steps A goal a day Water 6 to 8 glasses of fluid a day Stretch 2, 5 or 10 minutes Meditate 2, 5 or 10 minutes Read 5, 10 or 20 minutes + Your own',
     );
     for (const x of [
       'Clean between teeth',
@@ -190,7 +190,7 @@ describe('the habit sheet', () => {
   it('Water: a tick each day with the recommended amount and "Tea and coffee count too."; nothing to fill in', () => {
     const h = sheet(made('water')),
       t = text(h);
-    expect(t).toContain('A tick each day 6 to 8 glasses of any drink a day (recommended) Tea and coffee count too.');
+    expect(t).toContain('A tick each day 6 to 8 glasses of fluid a day (recommended) Tea and coffee count too.');
     expect(h).not.toMatch(/<input/);
     expect(t).not.toContain('Goal a day');
     for (const x of GONE) expect(t, x).not.toContain(x);
@@ -249,7 +249,7 @@ describe('the habit sheet', () => {
     const h = sheet(null),
       t = text(h);
     expect(t).toContain(
-      'Steps A goal a day Water 6 to 8 glasses of any drink a day Stretch 2, 5 or 10 minutes Meditate 2, 5 or 10 minutes Read 5, 10 or 20 minutes Yoga Routines to follow + Your own',
+      'Steps A goal a day Water 6 to 8 glasses of fluid a day Stretch 2, 5 or 10 minutes Meditate 2, 5 or 10 minutes Read 5, 10 or 20 minutes Yoga Routines to follow + Your own',
     );
     expect(h).not.toMatch(/<h3/);
     expect(t).not.toMatch(/Phone on charge|Up by|Clean between teeth|Shower|Volunteer/);
@@ -369,7 +369,7 @@ describe('Today', () => {
       c.settings.start = addD(MON, -14);
       c.habits = [{ k: 'wt', label: 'Water', start: 'water' }];
     });
-    expect(text(row('wt', TUE))).toContain('Water 6 to 8 glasses of any drink a day (recommended)');
+    expect(text(row('wt', TUE))).toContain('Water 6 to 8 glasses of fluid a day (recommended)');
     expect(row('wt', TUE)).toContain('aria-pressed="false"');
     expect(row('wt', TUE)).not.toMatch(/<input/);
     tick(TUE, 'wt');

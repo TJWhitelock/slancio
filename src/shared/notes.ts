@@ -24,7 +24,7 @@ export const NOTES: Readonly<Record<string, Note>> = {
   me: { title: 'Snack', body: 'Time for a snack.' },
   d: { title: 'Dinner', body: 'Time for dinner.' },
   // Friends (stage 4): which kind only, never who (the lock screen can be seen by anyone). No body (F6): "Open
-  // Slancio to see who" reads as a teaser. Kudos and comments come together, at most one an hour (Tom, 28 Dec).
+  // Slancio to see who" reads as a teaser. At most one an hour for kudos and comments (Tom, 28 Dec).
   // Habits at the time chosen, ticked or not (Tom, 28 Dec): "Habits" only, no body, never which habit.
   h: { title: 'Habits', body: '' },
   fr: { title: 'New follow request', body: '' },

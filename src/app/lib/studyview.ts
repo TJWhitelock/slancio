@@ -310,13 +310,14 @@ export function defaultPlan(t = todayNow()): string {
 /** Monday of this week, for Plan week's address. */
 export const thisWeek = (t = todayNow()): string => wkStart(t);
 
-/* ----- topic reviews (study round two, AR 44 minimal) ----- */
-/** The gaps between reviews, in days: on time, reviews fall 1, 3 and 7 days after a topic's first session. */
-export const REVIEW_GAPS = [1, 2, 4] as const;
+/* ----- topic reviews (study round two, AR 44) ----- */
+/** The gaps between reviews, in days: on time, reviews fall 1, 3, 7, 14 and 30 days after a topic's first session
+ *  (the agreed rule; final review, nit 4). */
+export const REVIEW_GAPS = [1, 2, 4, 7, 16] as const;
 /** When a topic is next due for review, from the days it was studied (YYYY-MM-DD, any order) up to `t`. A review is
  *  done by a session on or after its day, and the next one is counted on from that session (review, 23 Dec: a review
  *  done late moves the next one on). A review not done stays due; null when there is none (never studied, or all
- *  three done). */
+ *  five done). */
 export function nextReview(days: readonly string[], t: string): string | null {
   const on = [...new Set(days.filter((d) => d <= t))].sort(),
     first = on[0];

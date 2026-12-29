@@ -178,7 +178,8 @@ export function chosenAreas(a: Pick<SetupAnswers, 'track' | 'planner'>): SetupAr
   return SETUP_AREAS.filter((x) => on[x]);
 }
 
-const addMins = (t: string, m: number): string => {
+/** A clock time `m` minutes later, held at 23:59. */
+export const addMins = (t: string, m: number): string => {
   const [h = 0, mm = 0] = t.split(':').map(Number);
   const total = Math.min(23 * 60 + 59, h * 60 + mm + m);
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;

@@ -399,7 +399,7 @@ function honestLine(id: SplitKey, built: NonNullable<ReturnType<typeof buildSpli
   if (avg >= target - 2) return null;
   const about = `About ${numWord(Math.max(1, Math.round(avg)))} hard sets for each main muscle a week.`;
   return id === 'fb1'
-    ? `${about} Enough to hold strength; building is slower than on two or three days.`
+    ? `${about} Building is slower than on two or three days.`
     : `${about} Building is slower than on three or more days.`;
 }
 
@@ -478,7 +478,7 @@ function reasonFor(pick: SplitKey, a: Answers, extra: number): string {
     name = spoken(PREBUILT[pick].name);
   switch (pick) {
     case 'fb1':
-      return `With one day a week, ${name} works every big muscle in one full session, which keeps strength going.`;
+      return `With one day a week, ${name} works every big muscle in one full session.`;
     case 'fb2':
       return `With ${days} days a week, ${name} works every muscle twice a week and meets the NHS strength guidance.`;
     case 'fb3':
@@ -541,9 +541,12 @@ export function choose(
     out.push(
       `${name} needs ${numWord(days)} days and you have ${numWord(a.days)}, so some sessions would wait until the next week.`,
     );
+  // The NHS and UK CMOs ask for strength work on two or more days a week, so a one-day split doesn't claim it.
   if (days != null && days < a.days)
     out.push(
-      `${name} uses ${numWord(days)} of your ${numWord(a.days)} days, which still meets the NHS guidance; the other days suit walking or cardio.`,
+      days >= 2
+        ? `${name} uses ${numWord(days)} of your ${numWord(a.days)} days, which still meets the NHS guidance; the other days suit walking or cardio.`
+        : `${name} uses one of your ${numWord(a.days)} days; the other days suit walking or cardio.`,
     );
   // Facts, never a ranking (research §1.8, H): at the same weekly sets the split makes little difference to growth.
   // For strength, practising a lift twice a week does help (§1.3.4), so with a strength aim the note says how strength
@@ -578,11 +581,12 @@ const opts = (a: Answers, ctx: BuildCtx = {}): BuildOpts => ({
 export function weeklySetsLine(a: Pick<Answers, 'level' | 'aim'>, age?: number | null): string {
   const lv = liftLevel(a.level, age),
     b = SET_BANDS[lv];
-  return `About ${a.aim === 'muscle' ? b.muscleAim : b.aim} hard sets for each main muscle a week ${lv !== a.level ? 'at 65 and over' : 'at your level'}, whichever you pick.`;
+  return `About ${a.aim === 'muscle' ? b.muscleAim : b.aim} hard sets for each main muscle a week ${lv !== a.level ? 'at 65 and over' : 'at your level'}.`;
 }
 /**
  * "Why this?" under a suggested split (owner, 23 Dec, point 6): how often it trains each muscle at that many workouts a
- * week, beside the research's twice a week or more when it reaches it, then the sets for the level (weeklySetsLine).
+ * week (no research claim: frequency is contested at equal sets, final review S1), then the sets for the level
+ * (weeklySetsLine).
  */
 export function splitWhy(
   c: Pick<SplitCard, 'days' | 'perMuscle'>,
@@ -592,9 +596,6 @@ export function splitWhy(
   const n = c.days,
     often = c.perMuscle.toLowerCase(),
     known = /^(twice|three times|once)/.test(often),
-    twice = /^(twice|three times)/.test(often),
-    freq = !known
-      ? ''
-      : `At ${n} ${n === 1 ? 'workout' : 'workouts'} a week it trains each muscle ${often}${twice ? ', and twice a week or more is what the research suggests' : ''}.`;
+    freq = !known ? '' : `At ${n} ${n === 1 ? 'workout' : 'workouts'} a week it trains each muscle ${often}.`;
   return [freq, weeklySetsLine(a, age)].filter(Boolean).join(' ');
 }

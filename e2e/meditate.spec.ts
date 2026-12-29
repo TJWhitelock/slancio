@@ -13,8 +13,13 @@ async function big(page: Page, where: string): Promise<void> {
   for (const b of await page.locator(`${where} button:visible, ${where} [role="switch"]:visible`).all()) {
     const r = await b.boundingBox();
     if (!r) continue;
-    // A chip's hit area reaches 4px above and below it (button.chip::after), as everywhere in the app.
-    const pad = (await b.getAttribute('class'))?.includes('chip') ? 8 : 0;
+    // The hit area the button's ::after adds above and below, as drawn (L1 review: read, not assumed from the class).
+    const pad = await b.evaluate((e) => {
+      const a = getComputedStyle(e, '::after');
+      return a.content !== 'none' && a.display !== 'none' && a.position === 'absolute'
+        ? Math.max(0, -(Number.parseFloat(a.top) || 0) - (Number.parseFloat(a.bottom) || 0))
+        : 0;
+    });
     expect(Math.round(r.height + pad), `${await b.innerText()} height`).toBeGreaterThanOrEqual(44);
     expect(Math.round(r.width), `${await b.innerText()} width`).toBeGreaterThanOrEqual(44);
   }

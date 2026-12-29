@@ -21,14 +21,19 @@ export const MEAS_PLACES: readonly MeasPlace[] = [
     how: 'Midway between your lowest rib and the top of your hip bone, after breathing out.',
   },
   { k: 'hips', name: 'Hips', short: 'Hips', how: 'Around the widest part of your bottom, feet together.' },
-  { k: 'chest', name: 'Chest', short: 'Chest', how: 'Around the fullest part, under your armpits, tape level.' },
+  { k: 'chest', name: 'Chest', short: 'Chest', how: 'Around the fullest part, tape under your arms and level.' },
   {
     k: 'arm',
     name: 'Upper arm',
     short: 'Arm',
     how: 'Halfway between shoulder and elbow, arm relaxed. Same arm each time.',
   },
-  { k: 'thigh', name: 'Thigh', short: 'Thigh', how: 'Around the widest part, standing. Same leg each time.' },
+  {
+    k: 'thigh',
+    name: 'Thigh',
+    short: 'Thigh',
+    how: 'Around the widest part, just below your bottom, standing. Same leg each time.',
+  },
 ];
 /** Each measurement's name in a sentence ("waist down 1 cm, upper arm up 0.5 cm"). */
 export const MEAS_WORD = Object.fromEntries(MEAS_PLACES.map((p) => [p.k, p.name.toLowerCase()])) as Record<

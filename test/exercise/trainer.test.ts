@@ -218,6 +218,14 @@ describe('choosing a split', () => {
       'Upper/lower uses four of your six days, which still meets the NHS guidance; the other days suit walking or cardio.',
     );
   });
+  it('a one-day split never says it meets the NHS guidance (two strength days a week; final review M1)', () => {
+    for (let days = 2; days <= 6; days++) {
+      const note = choose(A({ days }), 'fb1').note ?? '';
+      expect(note).not.toMatch(/NHS/);
+      expect(note).toMatch(/ uses one of your [a-z]+ days; the other days suit walking or cardio\./);
+    }
+    expect(choose(A({ days: 4 }), 'fb2').note).toMatch(/two of your four days, which still meets the NHS guidance/);
+  });
   it('one style everywhere: straight apostrophes, as the app’s own copy, and numbers in words', () => {
     for (let days = 2; days <= 6; days++)
       for (const level of ['new', 'back', 'some', 'experienced'] as const)

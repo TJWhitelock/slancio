@@ -71,7 +71,7 @@ describe('ranges and series', () => {
 });
 
 describe('Today reminders', () => {
-  const log = (meas: Body['meas']): Body => ({ meas, bloods: [], checks: {} });
+  const log = (meas: Body['meas']): Body => ({ meas });
   // Measurements are opt-in (off for new plans); these tests switch them on.
   const bodyOn = (c: Cfg): void => {
     c.settings.track.body = true;
@@ -88,11 +88,5 @@ describe('Today reminders', () => {
     // Tuesday isn't a weigh-in day: it waits for Wednesday.
     expect(reminders('2026-12-15')).toEqual([]);
     expect(reminders('2026-12-16')).toEqual([{ k: 'meas', first: false }]);
-  });
-  it("shows the plan's check-in cards for their weeks until dismissed", () => {
-    const card = { k: 'wk4', from: 4, to: 5, title: 'Check in', text: '', list: [], go: '' as const };
-    useDocs({}, (c) => void c.cards.push(card), log([measOf('2026-12-07', { waist: 70, hips: 95 })]));
-    expect(reminders('2026-12-07')).toEqual([{ k: 'card', card }]); // week 4
-    expect(reminders('2026-11-30')).toEqual([]); // week 3
   });
 });

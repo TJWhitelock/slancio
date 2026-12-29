@@ -72,6 +72,11 @@ describe('the content (the approved mockup)', () => {
     ]);
     for (const s of STUDY_TIPS) for (const t of s.tips) expect(t.b.length, t.t).toBeGreaterThan(0);
   });
+  it('spacing follows the topic reviews: a day, a few days, a week or two, then about a month (L1 review)', () => {
+    expect(STUDY_TIPS[0]?.tips[1]?.b).toBe(
+      'Come back to a topic after a day, then a few days, then a week or two, then about a month.',
+    );
+  });
   it('the read-aloud paths are the phones’ own settings (iOS 26 on and older), turned on once', () => {
     const b = STUDY_TIPS[1]?.tips[1]?.b ?? '';
     expect(b).toContain('It needs turning on once.');

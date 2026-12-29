@@ -136,7 +136,7 @@ describe('the starts', () => {
   it('researched ones only, in one list, each with what it asks for, none with a number in its name', () => {
     expect(STARTS.map((s) => [START[s].l, START[s].note])).toEqual([
       ['Steps', 'A goal a day'],
-      ['Water', '6 to 8 glasses of any drink a day'],
+      ['Water', '6 to 8 glasses of fluid a day'],
       ['Stretch', '2, 5 or 10 minutes'],
       ['Meditate', '2, 5 or 10 minutes'],
       ['Read', '5, 10 or 20 minutes'],
@@ -153,13 +153,13 @@ describe('the starts', () => {
     expect(START.steps.help).toBe('Your usual day plus 500 to 1,000 is a good start.');
     expect(START.water).toMatchObject({ kind: 'water', daily: true });
     expect(START.water.help).toBeUndefined();
-    expect(WATER_LINE).toBe('6 to 8 glasses of any drink a day (recommended)');
+    expect(WATER_LINE).toBe('6 to 8 glasses of fluid a day (recommended)');
     expect(WATER_MORE).toBe('Tea and coffee count too.');
     // Daily, so no "How often": the five on "Which habits?"; Yoga keeps it.
     expect(STARTS.every((x) => START[x].daily)).toBe(true);
     expect(START.yoga.daily).toBe(false);
     expect(STEPS_INFO).toBe(
-      'There’s no official UK step target. In large studies the pattern levels off at about 7,000 to 8,000 a day. 10,000 began as a pedometer’s name.',
+      'There’s no official UK step target. In large studies the pattern levels off at about 7,000 to 8,000 a day. 10,000 appears to have begun as a pedometer’s name.',
     );
   });
   it('Settings adds Yoga at the end; set-up does not', () => {

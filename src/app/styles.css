@@ -187,9 +187,12 @@ label.f,div.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t-cap);
 .seg{position:relative;display:grid;grid-template-columns:1fr 1fr;background:var(--fill);border-radius:var(--r-ctl);padding:4px;gap:0}
 .seg button{position:relative;z-index:1;border:0;background:transparent;border-radius:9px;padding:var(--s2);font-weight:400;font-size:var(--t-sub);color:var(--ink2);min-height:36px}
 /* 36 to look at, 44 to tap (combined review, 14 Dec): the tap area takes in the bar's 4px above and below, only in a
-   one-row bar (a wrapped one would reach into the next row; .tap bars are 44 already). */
-.seg.thumb:not(.tap) button::after{content:"";position:absolute;inset:-4px 0}
-:is(.daysbox .seg.days,.macbox .seg.sm,.cardiobox .seg) button::after{display:none}
+   one-row bar, chosen or not (final review S9; a wrapped one would reach into the next row; .tap bars are 44
+   already). */
+.seg.onerow:not(.tap) button::after{content:"";position:absolute;inset:-4px 0}
+/* Cardio's count bar can wrap, so none there. Edit a day's weekdays and Progress's macro bar keep it in one row and
+   drop it only in their wrapped layouts, in their container queries below (L1 review). */
+.cardiobox .seg button::after{display:none}
 .seg button.on{color:var(--ink);font-weight:600}
 /* Schedule's seven days: when they no longer fit one row at 44px each (a small phone or large text; measured in em,
    so it follows the text size), they go two rows, and the chosen day is filled rather than a sliding thumb. */
@@ -197,7 +200,7 @@ label.f,div.f{display:flex;flex-direction:column;gap:6px;font-size:var(--t-cap);
 @container (max-width:19em){
   /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
   .daysbox .seg.days{grid-template-columns:repeat(4,minmax(0,1fr)) !important;gap:4px}
-  .daysbox .seg.days.thumb::before{display:none}
+  .daysbox .seg.days.thumb::before,.daysbox .seg.days button::after{display:none}
   .daysbox .seg.days button{min-height:44px}
   .daysbox .seg.days button.on{background:var(--surface);box-shadow:var(--e1)}
 }
@@ -1094,7 +1097,7 @@ body:has(.fab) #toast{bottom:calc(137px + env(safe-area-inset-bottom))}
 @container (max-width:18em){
   /* biome-ignore lint/complexity/noImportantStyles: RadioGrid sets its columns inline; here the width decides them */
   .macbox .seg.sm{grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:4px}
-  .macbox .seg.sm.thumb::before{display:none}
+  .macbox .seg.sm.thumb::before,.macbox .seg.sm button::after{display:none}
   .macbox .seg.sm button{min-height:44px}
   .macbox .seg.sm button.on{background:var(--surface);box-shadow:var(--e1)}
 }
@@ -1669,6 +1672,9 @@ html:has(#app > .segtabs.plain){scroll-padding-top:calc(var(--youbar-h) + max(48
 .hrtx{flex:1 1 12rem;min-width:0}
 .hsq i{width:10px;height:10px;border-radius:3px;border:1.5px solid var(--ink2);box-sizing:border-box}
 .hsq i.on{background:var(--accent);border-color:var(--accent)}
+/* Chips already 44px tall take no tap area beyond themselves, so a wrapped row's never reaches into the next row
+   (final review N2). */
+.daychips .chip::after,.chips.days .chip::after,.chips.tap .chip::after{display:none}
 .chips.days{gap:var(--s1)}
 .chips.days button.chip{min-width:var(--tap);min-height:var(--tap);justify-content:center;padding:0 var(--s2)}
 /* The one day control (Fable's review M3, mockup 8, 20 Dec): letters in 44px circles that wrap onto a second line

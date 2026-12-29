@@ -197,7 +197,7 @@ test('the + sheet: a line on every row, Close, and Exercise logs a session on th
     /^Exercise\s*A run, ride, swim or class$/,
     /^Food\s*A snack, drink or meal out$/,
     /^Weigh-in\s*Today’s weight$/,
-    /^Body log\s*Measurements( and blood results)?$/,
+    /^Body log\s*Measurements$/,
     /^Study time\s*Time you’ve already done$/,
   ]);
   // Close, as the sheet has only links: no Done, no Cancel. It puts the focus back on the add button.

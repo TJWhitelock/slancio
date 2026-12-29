@@ -1132,11 +1132,6 @@ export function addMeasure(d: string, v: body.MeasIn): boolean {
 export function deleteMeasure(d: string): void {
   undoable(['body'], 'Measurements removed', () => body.deleteMeasure(d));
 }
-export const addBlood = (v: body.Bloods): boolean => finish(body.addBlood(date(), v), 'Results saved', 'blood');
-export function deleteBlood(i: number): void {
-  undoable(['body'], 'Results removed', () => body.deleteBlood(i));
-}
-export const dismissCard = (k: string): void => body.dismissCard(k, today());
 
 /* ----- settings and editors ----- */
 /** A number target. A weekly one raised mid-week counts from next week (this week keeps the lowest it had): it says
@@ -1377,13 +1372,15 @@ export async function saveFile(name: string, text: string, type: string): Promis
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 /** The spreadsheet files on Export and delete. */
-export type CsvKind = 'lifts' | 'weigh' | 'meas' | 'study' | 'food';
+export type CsvKind = 'lifts' | 'weigh' | 'meas' | 'study' | 'food' | 'habits' | 'cardio';
 const CSV: Record<CsvKind, { name: string; text: () => string }> = {
   lifts: { name: 'lifts', text: csv.liftsCsv },
   weigh: { name: 'weigh-ins', text: csv.weighCsv },
   meas: { name: 'measurements', text: csv.measuresCsv },
   study: { name: 'study', text: csv.studyCsv },
   food: { name: 'food', text: csv.foodCsv },
+  habits: { name: 'habits', text: csv.habitsCsv },
+  cardio: { name: 'cardio', text: csv.cardioCsv },
 };
 export const saveCsv = (k: CsvKind): void =>
   void saveFile(`slancio-${CSV[k].name}-${today()}.csv`, CSV[k].text(), 'text/csv');

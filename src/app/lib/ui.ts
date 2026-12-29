@@ -337,7 +337,6 @@ export const PAGES: Record<string, string> = {
   notify: 'Notifications',
   data: 'Export and delete',
   privacy: 'Privacy',
-  guide: 'The plan in one page',
   appearance: 'Appearance',
   units: 'Units',
   body: 'Body log',

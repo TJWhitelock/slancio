@@ -53,10 +53,9 @@ describe('no blank pages', () => {
     const t = text(html('CardioFixedPage'));
     expect(t).toContain('No cardio plan yet. Set one up in Cardio plan.');
   });
-  it('"The plan in one page" opens only when the plan has one (its address without one is the hub)', () => {
-    expect(PAGES.guide).toBe('The plan in one page');
-    expect(src('views/settings/index.tsx')).toContain('cfg().copy.guide.length ? <Guide /> : <Hub />');
-    expect(src('views/settings/index.tsx')).toContain('c.copy.guide.length ? <PageRow k="guide"');
+  it('"The plan in one page" is gone with the plan’s own copy (final review S8): no page, no row', () => {
+    expect(PAGES).not.toHaveProperty('guide');
+    expect(src('views/settings/index.tsx')).not.toMatch(/guide/i);
   });
   it('Notification settings shows its main switch at once, inert (not greyed), while it checks', () => {
     fresh();
