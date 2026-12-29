@@ -101,12 +101,12 @@ export function mergePlan(mine: Cfg, theirs: Cfg, today: string): Cfg {
   if (ct && ct.v !== 1) next.coach = JSON.parse(JSON.stringify(theirs.coach));
   else if (cm && ct) next.coach = mergeCoach(cm, ct as CoachStore);
   // Phase L4: the exercise plan merges as the rest of the plan does (this phone's from today, the other device's dated
-  // history for the days gone by), except that an older copy from before it was chosen takes the other device's
-  // (once stored it is never removed, so none here means this phone never had one), and another version on the other
+  // history for the days gone by), except that a phone that hasn't stored it yet takes the other device's (once stored
+  // it is never removed, so none here means this phone never had one), and another version on the other
   // device is kept as it is: this version can't read it, and must never overwrite it.
   const et = cleanExercise(theirs.exercise);
   if (et && (next.exercise === undefined || !isPlan(et))) next.exercise = JSON.parse(JSON.stringify(theirs.exercise));
-  // Phase L5: an older copy from before the study plans were stored takes the other device's plans (with the single
+  // Phase L5: a phone that hasn't stored the study plans yet takes the other device's plans (with the single
   // target and exam kept in step), as with the goals above: its own single target and exam are what the other
   // device's plans were made from, so keeping them would undo that device's plans from today.
   if (!plansStored(next.settings) && plansStored(theirs.settings)) {
@@ -117,7 +117,7 @@ export function mergePlan(mine: Cfg, theirs: Cfg, today: string): Cfg {
       next.settings = { ...next.settings, studyMonth: { ...theirs.settings.studyMonth } };
     next.settings = withStudyPlans(next.settings, JSON.parse(JSON.stringify(theirs.settings.studyPlans)), today);
   }
-  // Phase L3: likewise an older copy from before the work hours were stored takes the other device's: its weekly
+  // Phase L3: likewise a phone that hasn't stored the work hours yet takes the other device's: its weekly
   // "Work" blocks are what they were made from, and once stored the hours are never removed. Another version on the
   // other device (a newer app) is kept as it is: this version can't read it, and must never overwrite it (screens r1).
   if (theirs.settings.work != null && (next.settings.work == null || newerWork(theirs.settings.work)))

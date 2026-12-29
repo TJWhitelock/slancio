@@ -125,7 +125,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 const onlyKeys = (o: Record<string, unknown>, keys: readonly string[], need: readonly string[] = []): boolean =>
   Object.keys(o).every((k) => keys.includes(k)) && need.every((k) => Object.hasOwn(o, k));
 
-/** The switches as sent or stored: exactly the five, each true or false. Null for anything else. */
+/** The switches as sent or stored: exactly the four, each true or false. Null for anything else. */
 export function parseShare(v: unknown): Share | null {
   if (!isObj(v) || !onlyKeys(v, SHARE_KEYS, SHARE_KEYS)) return null;
   if (!SHARE_KEYS.every((k) => typeof v[k] === 'boolean')) return null;
