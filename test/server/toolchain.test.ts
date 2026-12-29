@@ -390,3 +390,16 @@ describe('recipe import in the release package', () => {
       expect(doc, name).toContain(name);
   });
 });
+
+describe('the docs say what the code does (final review, docs)', () => {
+  it('the recipe import doc names the tool version the importer takes, and main_protein', async () => {
+    const { TOOL_VERSION } = await import('../../src/shared/recipes/exportcheck.ts');
+    const doc = read('docs/recipes-import.md');
+    expect(doc).toContain(`only \`"${TOOL_VERSION}"\` is accepted`);
+    expect(doc).toContain(`an export from any tool version but \`${TOOL_VERSION}\``);
+    expect(doc).toContain('`main_protein`');
+  });
+  it('the data model’s shares table has no protein column (the protein share went in batch J)', () => {
+    expect(read('docs/data-model.md')).toContain('`shares (user, workouts, tops, target, names, updated)`');
+  });
+});

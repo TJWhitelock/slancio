@@ -37,7 +37,7 @@ Again nothing is in the documents.
 
 | Table | Holds |
 |---|---|
-| `shares (user, workouts, tops, target, names, protein, updated)` | The switches on "What I share", once saved (no row: nothing is shared) |
+| `shares (user, workouts, tops, target, names, updated)` | The switches on "What I share", once saved (no row: nothing is shared) |
 | `cards (user, week, data, updated)` | The weekly card the person's own app last sent (`src/shared/social.ts` `Card`, at most 2 KB): the week's Monday, and only the areas switched on |
 
 A card from another week shows nothing, and the 15-minute run erases cards from before this week; every read filters
