@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
-import { exFor, phase, suggestion, target, weekNo, weekStats, dayCounts } from '../../src/app/lib/plan.ts';
+import { exFor, suggestion, target, weekNo, weekStats, dayCounts } from '../../src/app/lib/plan.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { standardPhases } from '../../src/app/lib/goals.ts';
 import { chooseSplit } from '../../src/shared/model/exerciseplan.ts';
@@ -24,12 +24,6 @@ describe('plan logic', () => {
     expect(weekNo('2026-11-22')).toBe(1);
     expect(weekNo('2026-11-23')).toBe(2);
     expect(weekNo('2026-11-15')).toBe(0);
-  });
-  it('has lighter weeks 9 and 18 and three blocks', () => {
-    expect(phase(9).light).toBe(true);
-    expect(phase(18).light).toBe(true);
-    expect([phase(5).blk, phase(12).blk, phase(20).blk]).toEqual([1, 2, 3]);
-    expect(phase(27).name).toBe('Plan complete');
   });
   it('takes one set off everything in a lighter week', () => {
     // Phase K: phases come from a dated training goal (an ongoing one has none); this one is the old 26-week plan.

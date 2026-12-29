@@ -8,8 +8,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
-import { aboutProgress, partsOf, progressOf } from '../../src/app/lib/pages.ts';
-import type { SetupArea } from '../../src/shared/model/types.ts';
 import { useDocs } from '../fixtures.ts';
 
 type Mod = Record<string, unknown>;
@@ -170,46 +168,7 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
 
 describe('M4: progress people can read and hear', () => {
   const docs = useDocs;
-  const ALL4: SetupArea[] = ['exercise', 'diet', 'study', 'planner'];
-  it('parts: About you, each area chosen, Habits, Your plan', () => {
-    expect(partsOf(ALL4).map((x) => x.name)).toEqual([
-      'About you',
-      'Exercise',
-      'Nutrition',
-      'Study',
-      'Your day',
-      'Habits',
-      'Your plan',
-    ]);
-    expect(partsOf(['study', 'planner']).map((x) => x.name)).toEqual([
-      'About you',
-      'Study',
-      'Your day',
-      'Habits',
-      'Your plan',
-    ]);
-  });
-  it('where you are, in words and as the bar fills', () => {
-    const p = progressOf('exercise', { i: 3, n: 7 }, ALL4);
-    expect(p).toMatchObject({ parts: 7, k: 2, text: 'Exercise, page 3 of 7. Part 2 of 7.' });
-    expect(p.fill).toEqual([1, 3 / 7, 0, 0, 0, 0, 0]);
-    expect(progressOf('study', null, ['study', 'planner'])).toMatchObject({
-      parts: 5,
-      k: 2,
-      text: 'Study. Part 2 of 5.',
-      fill: [1, 1, 0, 0, 0],
-    });
-    expect(progressOf('plan', null, ['study'])).toMatchObject({ parts: 4, k: 4, fill: [1, 1, 1, 1] });
-    // About you before anything is ticked: all four areas are counted.
-    // About you in two pages from part C (20 Dec).
-    expect(aboutProgress({ exercise: false, diet: false, study: false, planner: false }).text).toBe(
-      'About you, page 1 of 2. Part 1 of 7.',
-    );
-    expect(aboutProgress({ exercise: false, diet: false, study: true, planner: false }).text).toBe(
-      'About you, page 1 of 2. Part 1 of 4.',
-    );
-  });
-  // No progress bar at all (owner, 23 Dec, point 3): progressOf and aboutProgress stay (above) but no screen draws one.
+  // No progress bar at all (owner, 23 Dec, point 3).
   it('no progressbar on any set-up screen, and no hand-built bar', async () => {
     docs();
     F._resetFlowForTest();

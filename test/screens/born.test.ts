@@ -91,9 +91,9 @@ describe('the calculator', () => {
       keep: true,
     };
     expect(d.age).toBeNull();
-    expect(F.dietProblem(d)).toBe('Choose your month and year of birth');
+    expect(F.problemOf('diet', d)).toBe('Choose your month and year of birth');
     const born = { ...d, born: '1996-03', age: ageFrom('1996-03', new Date().toISOString().slice(0, 10)) };
-    expect(F.dietProblem(born)).toBeNull();
+    expect(F.problemOf('diet', born)).toBeNull();
     expect(F.saveArea('diet', born)).toBeNull();
     expect(cfg().settings.born).toBe('1996-03');
   });

@@ -19,8 +19,8 @@ import {
   weekStats,
 } from './dated.ts';
 import { workoutOfBlock } from './weekplan.ts';
-import { addD, diffD, dow, earlier, fmtS, later, mins, pad, today, wkStart } from '../../shared/model/dates.ts';
-import { ALL_SLOTS, CLASS_ID, blockIn, kindOf, lighterIn, shapeFor, type Shape } from '../../shared/model/defaults.ts';
+import { addD, diffD, dow, earlier, later, mins, pad, today, wkStart } from '../../shared/model/dates.ts';
+import { ALL_SLOTS, CLASS_ID, kindOf, type Shape } from '../../shared/model/defaults.ts';
 import { allDays, body, cfg, readDay } from './docs.ts';
 import { coachStore, goalShape, phaseOn } from './coaching.ts';
 import { backSets } from './coach.ts';
@@ -67,23 +67,6 @@ export const classesLabel = (): string => {
 export const blockMinutes = (b: Block): number => mins(b.s, b.e) || b.m || 0;
 export const planStart = (): string => wkStart(cfg().settings.start || today());
 export const weekNo = (d: string): number => Math.floor(diffD(d, planStart()) / 7) + 1;
-
-export interface Phase {
-  name: string;
-  blk: number;
-  light?: boolean;
-  tip?: string;
-}
-/** The plan's shape, from its length in the settings. */
-export const planShape = (): Shape => shapeFor(cfg().settings.weeks);
-export function phase(w: number): Phase {
-  const s = planShape();
-  if (w < 1) return { name: `Starts ${fmtS(planStart())}`, blk: 1 };
-  if (w <= s.settleIn) return { name: 'Settle in', blk: 1, tip: 'Use your current weights.' };
-  if (lighterIn(w, s)) return { name: 'Lighter week', blk: blockIn(w, s), light: true };
-  if (w <= s.weeks) return { name: `Block ${blockIn(w, s)}`, blk: blockIn(w, s) };
-  return { name: 'Plan complete', blk: blockIn(s.weeks, s) };
-}
 /** The weeks each block covers, e.g. [[1, 9], [10, 18], [19, 26]], for training's dated goal (goalShape); none while
  *  training is ongoing. A short goal has fewer blocks; a long one more (a lighter week on its last week ends the last
  *  block there). */

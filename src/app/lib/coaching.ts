@@ -7,16 +7,7 @@ import { emptyStore, loadCoach, suggestions, type Card, type CoachInput, type Co
 import { examDatesOn, examOn, planOn, trackingOn } from './dated.ts';
 import { allDays, cfg, readDay } from './docs.ts';
 import type { Shape } from '../../shared/model/defaults.ts';
-import {
-  areaLabel,
-  effective,
-  loadGoals,
-  todayLabel,
-  trainingPhase,
-  weeksOf,
-  type Goals,
-  type Phase,
-} from './goals.ts';
+import { effective, loadGoals, trainingPhase, weeksOf, type Goals, type Phase } from './goals.ts';
 import { cleanAnswers, type Answers } from './trainer.ts';
 import { easierOn, exerciseOn } from '../../shared/model/exerciseplan.ts';
 import { LEG_PATTERNS, nearRace, racePhase } from '../../shared/model/goalplan.ts';
@@ -56,17 +47,6 @@ export function goalShape(t = today()): Shape | null {
 }
 /** A week the coach's lighter-week card made lighter (accepted), as the plan's own lighter weeks are. */
 export const coachLighter = (d: string): boolean => coachStore().lighter.includes(wkStart(d));
-
-/**
- * A tab's words about the goals for its overline: Today says training's week or countdown (else study's),
- * Study says study's. Null when the area is ongoing, so "Week 1 of 26" only shows for a dated goal. A day gone by shows
- * what it showed then.
- */
-export function goalLabel(tab: string, d: string): string | null {
-  if (tab === 'today') return todayLabel(goals(), d);
-  if (tab === 'study') return areaLabel(goals(), 'study', d);
-  return null;
-}
 
 /** What the coach's cards are worked out from: the plan, every logged day, the goals and the trainer's answers. */
 function coachInput(t: string, store: CoachStore): CoachInput {

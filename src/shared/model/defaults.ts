@@ -18,12 +18,6 @@ export function shapeFor(weeks: number): Shape {
   if (weeks >= 8) return { weeks, settleIn: 2, lighter: [Math.round(weeks / 2)] };
   return { weeks, settleIn: 1, lighter: [] };
 }
-/** Which block a week is in: each block ends on its lighter week. */
-export function blockIn(week: number, s: Shape): 1 | 2 | 3 {
-  const [a, b] = s.lighter;
-  return a == null || week <= a ? 1 : b == null || week <= b ? 2 : 3;
-}
-export const lighterIn = (week: number, s: Shape): boolean => s.lighter.includes(week);
 /** The stored id for the person's class (Pilates, say) when it stands in for a gym session. Kept as "pilates"
  *  because that is what existing saved days use; the name shown comes from settings.className. */
 export const CLASS_ID = 'pilates';
@@ -33,8 +27,6 @@ export const CLASS_ID = 'pilates';
 export const SLOTS: readonly Slot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 /** Every slot a day may hold, in the day's order. */
 export const ALL_SLOTS: readonly DaySlot[] = ['breakfast', 'amsnack', 'lunch', 'snack', 'dinner', 'evesnack'];
-export const isDaySlot = (v: unknown): v is DaySlot =>
-  typeof v === 'string' && (ALL_SLOTS as readonly string[]).includes(v);
 export const EATS_CHOICES: readonly EatingTimes[] = [3, 4, 5, 6];
 /** The stored value read: 3, 5 or 6; anything else is 4. */
 export const eatsOf = (v: unknown): EatingTimes => (v === 3 || v === 5 || v === 6 ? v : 4);

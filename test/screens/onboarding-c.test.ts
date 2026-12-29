@@ -9,7 +9,6 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { finishFirstRun, firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import { _setDocsForTest, cfg } from '../../src/app/lib/docs.ts';
 import { fullName } from '../../src/app/lib/areas.ts';
-import { aboutProgress } from '../../src/app/lib/pages.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { socialName } from '../../src/shared/social.ts';
 import * as F from '../../src/app/lib/flow.ts';
@@ -85,13 +84,6 @@ describe('9: About you in two pages', () => {
       true,
     );
     expect(e.saveProfile).not.toHaveBeenCalled();
-  });
-  it('progress: About you, page 1 or 2 of 2', () => {
-    expect(aboutProgress(NONE).text).toBe('About you, page 1 of 2. Part 1 of 7.');
-    expect(aboutProgress({ ...NONE, study: true }, 2)).toMatchObject({
-      text: 'About you, page 2 of 2. Part 1 of 4.',
-      fill: [1, 0, 0, 0],
-    });
   });
   it('page 1: names, sex and born with why, one quiet row for the username and photo, Next; Back in the header', async () => {
     const social = await import('../../src/app/lib/social.ts');
@@ -280,16 +272,6 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
     const w = F.draftOf('study').subjects[0] as F.SubjectDraft;
     expect(F.saveArea('study', { subjects: [{ ...w, target: 'weekly', mins: 300, days: [] }], gone: [] })).toBeNull();
     expect(study()).toEqual([]);
-  });
-  it('the week chart and its words come from the timeline; the walk and the gym are drawn, untimed study is in the words', async () => {
-    const mon = await plan();
-    const wk = LL.weekLook(mon);
-    expect(wk.text[1]).toBe('Monday: Walk, Full body A, study');
-    expect(wk.text[6]).toBe('Saturday: Walk');
-    expect(wk.cardio && wk.walk).toBe(true);
-    const drawn = (wk.schedule[1] ?? []).map((b) => `${b.kind}${b.e ? '' : ' mark'}`);
-    expect(drawn.filter((x) => x === 'gym')).toHaveLength(2);
-    expect(drawn).not.toContain('study');
   });
   it('Your Monday: training, cardio, walks and study in time order, five at most, no meals, waking or work', async () => {
     const mon = await plan();

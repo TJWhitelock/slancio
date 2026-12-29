@@ -31,7 +31,6 @@ import * as dated from '../../src/app/lib/dated.ts';
 import { emit } from '../../src/app/lib/events.ts';
 import { cleanHistory, compactHistory, type DatedCfg, ledgerOf, withHistory } from '../../src/app/lib/history.ts';
 import { planStart } from '../../src/app/lib/plan.ts';
-import { examLine } from '../../src/app/lib/today.ts';
 import { setUi, ui } from '../../src/app/lib/ui.ts';
 import { addD, wkStart } from '../../src/shared/model/dates.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
@@ -400,7 +399,7 @@ const everything: Edit = (c) => {
       : twoPlans(addD(TODAY, 9), true),
     TODAY,
   );
-  // And renamed, plans and exams (L5 r2 #1): names show as they are now on every day, compacted or not (renamesShown).
+  // And renamed, plans and exams (L5 r2 #1).
   c.settings = withStudyPlans(
     c.settings,
     (c.settings.studyPlans ?? []).map((p) => ({
@@ -518,9 +517,6 @@ function screens(): Record<string, string> {
   for (const d of DAYS) {
     setUi({ date: d });
     out[`${d} Today`] = html(V.Today);
-    // Today no longer shows the exam line (combined review, 14 Dec); the line for each day (lib/today.ts examLine) is
-    // still compared, kept for Study's exam pace card (stage 7).
-    out[`${d} Exam`] = `<p class="examline">${examLine(d) ?? ''}</p>`;
     out[`${d} Eat`] = html(V.Food);
     out[`${d} Train`] = trainView(html(V.Train));
     // The day pages (L1 r1): the Exercise one shows the day's workout card, compared as Train is.
@@ -635,40 +631,6 @@ function firstDiff(a: Record<string, string>, b: Record<string, string>, keys = 
   }
   return null;
 }
-/** Each exam line a day showed for a study plan's exam ("Practice Exam …", "Part A …") now shows its new name, on
- *  every day, frozen or not (L5 r2 #1: renames reach every day gone by, never only some of them). */
-let renamedSeen = 0,
-  examsSeen = 0;
-function renamesShown(before: Record<string, string>, now: Record<string, string>): string | null {
-  const line = (page: string): string => /class="examline[^"]*">([^<]*)</.exec(page)?.[1] ?? '';
-  for (const k of Object.keys(before)) {
-    if (!/ Exam$/.test(k)) continue;
-    const was = line(before[k] ?? ''),
-      name = /^(Practice Exam|Part A)\b/.exec(was)?.[1];
-    // An exam removed since keeps the name it had that day (it can't be looked up); its plan's rename still shows.
-    const gone = name === 'Part A' && !studyPlansOf(cfg().settings).some((p) => p.exams.some((e) => e.id === 'a'));
-    if (name && !gone) {
-      renamedSeen++;
-      if (name === 'Part A') examsSeen++;
-    }
-    if (name && !gone && !line(now[k] ?? '').startsWith(`${name}${RENAMED}`))
-      return `${k}: "${was}" now "${line(now[k] ?? '')}"`;
-  }
-  return null;
-}
-/** Every Today that showed an exam line before now shows it by this name (the one exam renamed). */
-function allNamed(before: Record<string, string>, name: string): string | null {
-  const line = (page: string): string => /class="examline[^"]*">([^<]*)</.exec(page)?.[1] ?? '';
-  const now = screens();
-  let seen = 0;
-  for (const k of Object.keys(before)) {
-    if (!/ Exam$/.test(k) || !line(before[k] ?? '')) continue;
-    seen++;
-    if (!line(now[k] ?? '').startsWith(`${name} `))
-      return `${k}: "${line(before[k] ?? '')}" now "${line(now[k] ?? '')}"`;
-  }
-  return seen ? null : 'no exam line shown';
-}
 /** Whether a screen's day is frozen in the ledger now. */
 function isFrozen(k: string): boolean {
   const l = ledgerOf(cfg());
@@ -728,7 +690,6 @@ describe('every figure shown for a past day stays as it was (I-int r3)', () => {
         editFromNextWeek(h.later);
         const renamed = screens();
         expect(firstDiff(before, renamed)).toBeNull();
-        expect(renamesShown(before, renamed)).toBeNull();
         // Compaction: open days unchanged; frozen days keep everything but their rows, and their habits' names.
         setCfg(compact(1500));
         const after = screens(),
@@ -738,7 +699,6 @@ describe('every figure shown for a past day stays as it was (I-int r3)', () => {
         tally.names += Object.keys(before).filter((k) => once.has(k) && habitsDone(before[k] ?? '').length).length;
         expect(firstDiff(view(before), view(after))).toBeNull();
         expect(namesKept(before, after)).toBeNull();
-        expect(renamesShown(before, after)).toBeNull();
         // Saved and loaded again: exactly the same.
         saveAndLoad();
         expect(firstDiff(after, screens())).toBeNull();
@@ -764,9 +724,6 @@ describe('every figure shown for a past day stays as it was (I-int r3)', () => {
     // The runs really froze days, with habits done on them.
     expect(tally.frozen).toBeGreaterThan(tally.runs * 10);
     expect(tally.names).toBeGreaterThan(tally.runs);
-    // And exam lines were shown by a study plan's name, so the renames were really checked.
-    expect(renamedSeen).toBeGreaterThan(tally.runs);
-    expect(examsSeen).toBeGreaterThan(0);
   }, 600_000);
 
   it('storing the study plans as they are (Phase L5) changes no screen, on any day, compacted or saved and loaded', () => {
@@ -795,26 +752,6 @@ describe('every figure shown for a past day stays as it was (I-int r3)', () => {
         expect(firstDiff(before, screens())).toBeNull();
         setCfg(compact(0));
         expect(firstDiff(view(before), view(screens()))).toBeNull();
-        // Then the plan renamed (L5 r2 #1, the reviewer's case): every day that showed the exam, frozen or not, shows
-        // it by the new name, never "Study" or the old name on some days.
-        const was = cfg();
-        setCfg(
-          withHistory(
-            was,
-            {
-              ...structuredClone(was),
-              settings: withStudyPlans(
-                was.settings,
-                studyPlansOf(was.settings).map((p) => ({ ...p, name: `Practice Exam${RENAMED}` })),
-                TODAY,
-              ),
-            },
-            TODAY,
-          ),
-        );
-        expect(allNamed(before, `Practice Exam${RENAMED}`)).toBeNull();
-        saveAndLoad();
-        expect(allNamed(before, `Practice Exam${RENAMED}`)).toBeNull();
       }),
       { numRuns: Number(process.env.RUNS ?? 5), seed: Number(process.env.SEED ?? 7), endOnFailure: true },
     );

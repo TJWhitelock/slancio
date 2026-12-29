@@ -134,68 +134,8 @@ export const pageGaps = (p: AnyPage, d: unknown, x: Ctx = ctxNow()): Gap[] => p.
 export function areaGaps(area: SetupArea, d: unknown, x: Ctx = ctxNow()): Gap[] {
   return pagesOf(area, d, x).flatMap((p) => pageGaps(p, d, x));
 }
-/** Next's message: the first gap, or null when the area can be saved. */
-export const problemOf = (area: SetupArea, d: unknown): string | null => areaGaps(area, d)[0]?.problem ?? null;
 /** "2 left: Experience, Aim": the gaps by their questions' names, each named once. */
 export function leftLine(gaps: readonly Gap[]): string | null {
   const names = [...new Set(gaps.map((g) => g.label))];
   return names.length ? `${names.length} left: ${names.join(', ')}` : null;
-}
-
-/* ---------- progress (Fable's review M4): every part the person will see, read out ---------- */
-export type Part = 'you' | SetupArea | 'habits' | 'plan';
-const PART_NAME: Record<Exclude<Part, SetupArea>, string> = {
-  you: 'About you',
-  habits: 'Habits',
-  plan: 'Your plan',
-};
-const AREA_NAME: Record<SetupArea, string> = {
-  exercise: 'Exercise',
-  diet: 'Nutrition',
-  study: 'Study',
-  // Batch D (Tom's review item 28): the planner is "Your day"; "Your week" is Exercise's week preview.
-  planner: 'Your day',
-};
-/** The parts of the first run: About you, each area chosen in the flow's order, Habits and Your plan. */
-export function partsOf(areas: readonly SetupArea[]): { part: Part; name: string }[] {
-  const ps: Part[] = ['you', ...F.FLOW.filter((a) => areas.includes(a))];
-  return [...ps, 'habits' as const, 'plan' as const].map((part) => ({
-    part,
-    name: part in AREA_NAME ? AREA_NAME[part as SetupArea] : PART_NAME[part as Exclude<Part, SetupArea>],
-  }));
-}
-export interface Progress {
-  parts: number;
-  /** The part shown, from 1. */
-  k: number;
-  /** "Exercise, page 3 of 7. Part 3 of 8." */
-  text: string;
-  /** How full each part's bar is, 0 to 1: parts done full, the one shown up to its page. */
-  fill: number[];
-}
-export function progressOf(
-  part: Part,
-  page: { i: number; n: number } | null,
-  areas: readonly SetupArea[] = F.flowAreas(),
-): Progress {
-  const all = partsOf(areas),
-    at = Math.max(
-      0,
-      all.findIndex((x) => x.part === part),
-    ),
-    name = all[at]?.name ?? '',
-    paged = !!page && page.n > 1;
-  return {
-    parts: all.length,
-    k: at + 1,
-    text: `${name}${paged ? `, page ${page.i} of ${page.n}` : ''}. Part ${at + 1} of ${all.length}.`,
-    fill: all.map((_, j) => (j < at ? 1 : j > at ? 0 : paged ? page.i / page.n : 1)),
-  };
-}
-/** About you, before the plan exists: the parts from the areas ticked (none yet: all four), on its page (1 or 2 of 2,
- *  onboarding redesign). */
-export function aboutProgress(ticked: Record<SetupArea, boolean>, page: 1 | 2 = 1): Progress {
-  const on = F.FLOW.filter((a) => ticked[a]),
-    areas = on.length ? on : F.FLOW;
-  return progressOf('you', { i: page, n: 2 }, areas);
 }

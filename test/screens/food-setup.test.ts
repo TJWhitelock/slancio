@@ -99,20 +99,20 @@ describe('the question', () => {
   });
   it('is never answered for the person', () => {
     expect(F.dietDraft().food).toBeNull();
-    expect(F.dietProblem(answered(null))).toBe('Choose how you’ll log food');
+    expect(F.problemOf('diet', answered(null))).toBe('Choose how you’ll log food');
   });
 });
 
 describe('what each answer asks next', () => {
   it('Tick meals asks no goal; the others ask one, and Just show my targets has no No goal', () => {
-    expect(F.dietProblem(answered('meals'))).toBeNull();
+    expect(F.problemOf('diet', answered('meals'))).toBeNull();
     for (const p of ['day', 'meal'] as const) {
-      expect(F.dietProblem(answered(p))).toBe('Choose a calorie and protein goal, or No goal');
-      expect(F.dietProblem({ ...answered(p), targets: 'none' })).toBeNull();
+      expect(F.problemOf('diet', answered(p))).toBe('Choose a calorie and protein goal, or No goal');
+      expect(F.problemOf('diet', { ...answered(p), targets: 'none' })).toBeNull();
     }
-    expect(F.dietProblem(answered('aims'))).toBe('Choose a calorie and protein goal');
-    expect(F.dietProblem({ ...answered('aims'), targets: 'none' })).toBe('Choose a calorie and protein goal');
-    expect(F.dietProblem({ ...answered('aims'), targets: 'own', kcal: 3250, protein: 125 })).toBeNull();
+    expect(F.problemOf('diet', answered('aims'))).toBe('Choose a calorie and protein goal');
+    expect(F.problemOf('diet', { ...answered('aims'), targets: 'none' })).toBe('Choose a calorie and protein goal');
+    expect(F.problemOf('diet', { ...answered('aims'), targets: 'own', kcal: 3250, protein: 125 })).toBeNull();
     const h = text(html('DietStep', { page: 'diet-main', d: answered('aims'), set: () => {} }));
     expect(h).toContain('Work them out for me');
     expect(h).not.toContain('No goal');

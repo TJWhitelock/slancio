@@ -10,7 +10,6 @@ import { dayTargets } from '../../src/app/lib/dated.ts';
 import { floorDue, raiseFloor } from '../../src/app/lib/noloss.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
-import * as P from '../../src/app/lib/pages.ts';
 import { PAGES } from '../../src/app/lib/ui.ts';
 import { today } from '../../src/shared/model/dates.ts';
 import { defaultGoals } from '../../src/shared/model/goals.ts';
@@ -91,15 +90,6 @@ describe('the first run', () => {
     };
     expect(await finishFirstRun(run, false, deps)).toBe(true);
     expect(F.flowView()).toBe('exercise');
-    const all = { exercise: true, diet: true, study: true, planner: true };
-    expect(P.aboutProgress(all).parts).toBe(7);
-    expect(P.partsOf(['exercise', 'diet']).map((p) => p.name)).toEqual([
-      'About you',
-      'Exercise',
-      'Nutrition',
-      'Habits',
-      'Your plan',
-    ]);
     expect(F.backOf('exercise', F.exDraft())).toBeNull();
   });
 });

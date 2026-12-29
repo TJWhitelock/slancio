@@ -2,9 +2,9 @@
 // would rather not give their sex, and spotting a brand-new account.
 import { describe, expect, it, vi } from 'vitest';
 import { _setDocsForTest } from '../../src/app/lib/docs.ts';
-import { blockIn, defaultCfg, lighterIn, shapeFor } from '../../src/shared/model/defaults.ts';
+import { defaultCfg, shapeFor } from '../../src/shared/model/defaults.ts';
 import { cleanBody, cleanCfg } from '../../src/shared/model/validate.ts';
-import { blkChoices, blkText, blockRanges, phase, weeksText } from '../../src/app/lib/plan.ts';
+import { blkChoices, blkText, blockRanges, weeksText } from '../../src/app/lib/plan.ts';
 import { hasAnyData } from '../../src/app/lib/progress.ts';
 import { buildPlan, defaultAnswers, planEndFrom, suggestTargets, weeksUntil } from '../../src/app/lib/setup.ts';
 import type { Cfg, Day, Meas } from '../../src/shared/model/types.ts';
@@ -24,24 +24,12 @@ describe('the shape of a plan', () => {
   it('keeps the 26-week plan as it was: settle in for 2 weeks, lighter weeks 9 and 18, three blocks', () => {
     const s = shapeFor(26);
     expect(s).toEqual({ weeks: 26, settleIn: 2, lighter: [9, 18] });
-    expect([1, 9, 10, 18, 19, 26].map((w) => blockIn(w, s))).toEqual([1, 1, 2, 2, 3, 3]);
-    expect([8, 9, 18].map((w) => lighterIn(w, s))).toEqual([false, true, true]);
   });
   it('scales the blocks for shorter plans: two lighter weeks from 12 weeks, one from 8, none below', () => {
     expect(shapeFor(12)).toEqual({ weeks: 12, settleIn: 2, lighter: [4, 8] });
     expect(shapeFor(16).lighter).toEqual([6, 11]);
     expect(shapeFor(8)).toEqual({ weeks: 8, settleIn: 2, lighter: [4] });
     expect(shapeFor(6)).toEqual({ weeks: 6, settleIn: 1, lighter: [] });
-    expect(blockIn(7, shapeFor(8))).toBe(2);
-    expect(blockIn(5, shapeFor(6))).toBe(1);
-  });
-  it('follows the plan length in the settings', () => {
-    setup({}, (c) => {
-      c.settings.weeks = 12;
-    });
-    expect(phase(4)).toMatchObject({ name: 'Lighter week', light: true });
-    expect(phase(12).name).toBe('Block 3');
-    expect(phase(13).name).toBe('Plan complete');
   });
   it("describes each block's weeks", () => {
     expect(blockRanges(shapeFor(26))).toEqual([

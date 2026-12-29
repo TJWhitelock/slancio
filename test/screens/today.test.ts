@@ -5,7 +5,7 @@ import { _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanBody, cleanCfg } from '../../src/shared/model/validate.ts';
 import { dayCounts, tabShown } from '../../src/app/lib/plan.ts';
-import { countable, examCountdown, nowAt, splitDay, timeline } from '../../src/app/lib/today.ts';
+import { countable, nowAt, splitDay, timeline } from '../../src/app/lib/today.ts';
 import { DEFAULT_WINDOWS } from '../../src/app/lib/mealtimes.ts';
 import { buildPlan, defaultAnswers } from '../../src/app/lib/setup.ts';
 import type { Cfg, Day, Track } from '../../src/shared/model/types.ts';
@@ -202,23 +202,4 @@ describe('the Study tab', () => {
     expect(tabShown('study')).toBe(false);
   });
   afterEach(() => vi.useRealTimers());
-  it('counts the days to the exam, and stops once it has passed', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-11-16T12:00:00'));
-    setup({}, (c) => {
-      c.settings.exam = '2026-12-27';
-      c.settings.examName = 'Practice Exam';
-    });
-    expect(examCountdown()).toEqual({ days: 41, name: 'Practice Exam', date: '2026-12-27' });
-    setup({}, (c) => {
-      c.settings.exam = '2026-11-16';
-    });
-    expect(examCountdown()).toEqual({ days: 0, name: '', date: '2026-11-16' });
-    setup({}, (c) => {
-      c.settings.exam = '2026-11-01';
-    });
-    expect(examCountdown()).toBeNull();
-    setup();
-    expect(examCountdown()).toBeNull();
-  });
 });

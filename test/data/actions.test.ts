@@ -343,13 +343,14 @@ describe('choosing what you track', () => {
 describe('plan length and exam name', () => {
   it('sets the plan length in whole weeks from 4 to 52, and ignores anything else', async () => {
     const { docs, A } = await setup();
-    A.setPlanWeeks(12);
+    const start = docs.cfg().settings.start;
+    A.savePlan(start, 12);
     expect(docs.cfg().settings.weeks).toBe(12);
-    A.setPlanWeeks(2);
+    A.savePlan(start, 2);
     expect(docs.cfg().settings.weeks).toBe(4);
-    A.setPlanWeeks(80);
+    A.savePlan(start, 80);
     expect(docs.cfg().settings.weeks).toBe(52);
-    A.setPlanWeeks(Number.NaN);
+    A.savePlan(start, Number.NaN);
     expect(docs.cfg().settings.weeks).toBe(52);
   });
   it('keeps the exam name short', async () => {

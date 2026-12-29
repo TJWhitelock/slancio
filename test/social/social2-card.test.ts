@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest';
 import {
   CARD_MAX,
   type Card,
-  cardAreas,
   cardText,
   filterCard,
   fitCard,
@@ -218,17 +217,19 @@ describe('a card', () => {
 });
 
 describe('filtering a card by the switches', () => {
+  /** The areas a card has. */
+  const areas = (c: Card): string[] => SHARE_KEYS.filter((k) => c[k] !== undefined);
   it('keeps only the areas switched on, and the plans that hit only with the target on too', () => {
     expect(filterCard(FULL, ALL)).toEqual(FULL);
     expect(filterCard(FULL, SHARE_OFF)).toEqual({ week: WEEK });
-    expect(cardAreas(filterCard(FULL, WT))).toEqual(['workouts', 'target']);
+    expect(areas(filterCard(FULL, WT))).toEqual(['workouts', 'target']);
     // Names on, target off: finished plans and exams, but not which plans hit a target nobody sees.
     expect(filterCard(FULL, { ...SHARE_OFF, names: true }).names).toEqual({ done: FULL.names?.done });
     const onlyHit: Card = { week: WEEK, names: { hit: ['Practice Exam'] } };
     expect(filterCard(onlyHit, { ...SHARE_OFF, names: true })).toEqual({ week: WEEK });
     for (const k of SHARE_KEYS) {
       const one = filterCard(FULL, { ...SHARE_OFF, [k]: true, ...(k === 'names' ? { target: true } : {}) });
-      expect(cardAreas(one)).toContain(k);
+      expect(areas(one)).toContain(k);
     }
   });
 });

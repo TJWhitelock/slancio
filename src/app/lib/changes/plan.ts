@@ -107,37 +107,10 @@ export function setCalc(c: CalcAnswers | null): void {
   else delete s.calc;
   save('cfg');
 }
-/** The exam date can be cleared; the plan start date cannot. The exam date is dated, as in saveExam (K-int r2 #6):
- *  from today, so days gone by keep the exam they had. */
-export function setDateSetting(k: 'start' | 'exam', raw: string): void {
-  const s = cfg().settings,
-    v = cleanDate(raw);
-  if (k === 'exam' && viaPlans({ exam: v ?? '' }) !== null) return;
-  if (k === 'exam')
-    dated(() => {
-      s.exam = v ?? '';
-    });
-  else if (v) s.start = v;
-  save('cfg');
-}
 export function setTextSetting(k: 'goal' | 'className' | 'examName', raw: string): void {
   const v = cleanText(raw, k === 'goal' ? 200 : k === 'examName' ? 60 : 30);
   if (k === 'examName' && viaPlans({ examName: v }) !== null) return;
   cfg().settings[k] = v;
-  save('cfg');
-}
-/** The exam sheet's Save: the name and the date (which can be cleared) in one save, and none when nothing changed. */
-export function saveExam(name: string | null, rawDate: string): void {
-  const s = cfg().settings,
-    n = name === null ? s.examName : cleanText(name, 60),
-    d = cleanDate(rawDate) ?? '';
-  if (n === s.examName && d === s.exam) return;
-  if (viaPlans(name === null ? { exam: d } : { examName: n, exam: d }) !== null) return;
-  // The date is dated (I-int r4 #1): from today, so days gone by keep the exam they had. The name is not.
-  dated(() => {
-    s.examName = n;
-    s.exam = d;
-  });
   save('cfg');
 }
 /** The plan sheet's Save: the start date and the length in one save, and none when nothing changed. */
@@ -148,12 +121,6 @@ export function savePlan(rawStart: string, weeks: number): void {
   if (st === s.start && w === s.weeks) return;
   s.start = st;
   s.weeks = w;
-  save('cfg');
-}
-/** How long the plan runs: whole weeks from 4 to 52. */
-export function setPlanWeeks(n: number): void {
-  if (!Number.isFinite(n)) return;
-  cfg().settings.weeks = Math.min(52, Math.max(4, Math.round(n)));
   save('cfg');
 }
 /** Settings → Appearance: the palette and whether it follows the phone, saved together (see lookFor). */

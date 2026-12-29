@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { amountsOf, previews, render, renderText } from '../../src/shared/recipes/render.ts';
+import { amountsOf, render, renderText } from '../../src/shared/recipes/render.ts';
 import { choose, nutritionFor, Parsed, SALT_MAX_CG, sizes } from '../../src/shared/recipes/scale.ts';
 import type { Food, RawUnit, RecipeV2, Size, Sizes } from '../../src/shared/recipes/types.ts';
 import { rhu, Unit, UnitError } from '../../src/shared/recipes/units.ts';
@@ -88,7 +88,17 @@ describe.each(cases)('$recipe', (c) => {
   });
 
   it('renders the same ingredient lists and steps (as written, smallest, largest, Portions 2 and 4)', () => {
-    expect(previews(p, sz)).toStrictEqual(expected.render);
+    const st = sz.stepper,
+      auth = st[sz.authored_index] as Size,
+      first = st[0] as Size,
+      last = st[st.length - 1] as Size;
+    expect({
+      authored: render(p, amountsOf(auth), 100, 1),
+      smallest: render(p, amountsOf(first), first.pct, 1),
+      largest: render(p, amountsOf(last), last.pct, 1),
+      portions_2: render(p, amountsOf(auth), 100, 2),
+      portions_4: render(p, amountsOf(auth), 100, 4),
+    }).toStrictEqual(expected.render);
     expect(sz.stepper.map((s) => render(p, amountsOf(s), s.pct, 1).steps)).toStrictEqual(expected.render_every_size);
   });
 

@@ -4,11 +4,9 @@
 // counts its totals (plan.ts foodTotals); otherwise it counts as it was logged that day. The choice is a dated setting
 // (settings.macroBy), so a change applies from today, the same on every phone, and a day gone by never changes.
 import { dayTargets } from './dated.ts';
-import { cfg, readDay } from './docs.ts';
+import { readDay } from './docs.ts';
 
 export type MacroBy = 'day' | 'meal';
-/** The choice as it is now (the day's total unless switched). */
-export const macroPref = (): MacroBy => (cfg().settings.macroBy === 'meal' ? 'meal' : 'day');
 /** How a day is logged: by its totals when entered, else as that day's plan had it (frozen in the ledger once the day
  *  is compacted). */
 export function macroBy(d: string): MacroBy {

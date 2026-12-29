@@ -13,7 +13,7 @@ import {
   setTrainingWeeks,
   applySplit,
 } from '../../src/app/lib/changes/goals.ts';
-import { coachCards, coachStore, goalLabel, goals, goalsState } from '../../src/app/lib/coaching.ts';
+import { coachCards, coachStore, goals, goalsState } from '../../src/app/lib/coaching.ts';
 import { cfg, putPlan } from '../../src/app/lib/docs.ts';
 import { exFor, setVals, target } from '../../src/app/lib/plan.ts';
 import { standardPhases, trainingPhase, type Goals } from '../../src/app/lib/goals.ts';
@@ -94,36 +94,17 @@ describe('goals saved by another version', () => {
 });
 
 describe('the readers read the goals', () => {
-  it('the overline says the week only for a dated goal; a past day says what it said then', () => {
-    useDocs({}, (c) => {
-      c.goals = ongoing();
-    });
-    expect(goalLabel('today', TODAY)).toBeNull();
-    expect(goalLabel('study', TODAY)).toBeNull();
-    expect(goalLabel('gym', TODAY)).toBeNull();
-    expect(setTrainingWeeks(12).ok).toBe(true);
-    // The block starts this week (MON + 21), so today is in week 1 of 12.
-    expect(goalLabel('today', TODAY)).toBe('Week 1 of 12');
-    expect(goalLabel('today', addD(TODAY, 14))).toBe('Week 3 of 12');
-    // Progress is no longer a tab (Phase L1; L1 r1a #17): it has no words of its own.
-    expect(goalLabel('progress', addD(TODAY, 14))).toBeNull();
-    expect(goalLabel('today', addD(TODAY, -7))).toBeNull();
-  });
   it('a study goal counts down to the exam, and the exam date goes with it', () => {
     useDocs({}, (c) => {
       c.goals = ongoing();
     });
     expect(setStudyExam(addD(TODAY, 41)).ok).toBe(true);
     expect(cfg().settings.exam).toBe(addD(TODAY, 41));
-    expect(goalLabel('study', TODAY)).toBe('41 days to your exam');
-    expect(goalLabel('today', TODAY)).toBe('41 days to your exam');
     // Moving the exam in Targets and dates moves the goal's end with it; clearing it makes study ongoing.
     cfg().settings.exam = addD(TODAY, 50);
     followExam();
-    expect(goalLabel('study', TODAY)).toBe('50 days to your exam');
     cfg().settings.exam = '';
     followExam();
-    expect(goalLabel('study', TODAY)).toBeNull();
     expect(goals().study).toMatchObject({ kind: 'ongoing', was: { end: addD(TODAY, 50) } });
   });
   it('an ongoing goal has no lighter weeks; a dated one has them; an accepted lighter week counts too', () => {
@@ -230,13 +211,11 @@ describe('the coach’s cards in the app', () => {
 });
 
 describe('goal changes never change a past day', () => {
-  /** Every day's phase, headers and (while the workouts are the same) sets, from the plan's start to yesterday. */
+  /** Every day's phase and (while the workouts are the same) sets, from the plan's start to yesterday. */
   const past = (sets = true): string =>
     JSON.stringify(
       Array.from({ length: 23 }, (_, i) => addD(MON, i)).map((d) => [
         trainingPhase(goals(), d),
-        goalLabel('today', d),
-        goalLabel('study', d),
         sets ? exFor('lowerA', d).map((e) => e.sets) : null,
       ]),
     );
@@ -248,13 +227,9 @@ describe('goal changes never change a past day', () => {
       };
     });
     const was = past();
-    expect(goalLabel('today', TODAY)).toBe('Week 4 of 8');
     expect(setOngoing('training').ok).toBe(true);
-    expect(goalLabel('today', TODAY)).toBeNull();
     expect(restoreDated('training').ok).toBe(true);
-    expect(goalLabel('today', TODAY)).toBe('Week 4 of 8');
     expect(setTrainingWeeks(16).ok).toBe(true);
-    expect(goalLabel('today', TODAY)).toBe('Week 4 of 16');
     expect(setTrainingWeeks(0).ok).toBe(true);
     expect(setStudyExam(addD(TODAY, 20)).ok).toBe(true);
     expect(past()).toBe(was);
@@ -263,7 +238,6 @@ describe('goal changes never change a past day', () => {
     expect(
       applySplit({ days: 3, length: 45, level: 'some', aim: 'general', place: 'gym', avoid: [] }, 'fb3', 12).ok,
     ).toBe(true);
-    expect(goalLabel('today', TODAY)).toBe('Week 1 of 12');
     expect(past(false)).toBe(noSets);
   });
   it('a change refused by goals.ts stores nothing', () => {

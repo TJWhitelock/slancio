@@ -5,7 +5,7 @@
 //   {dish}          the dish
 
 import { Parsed, TokenError } from './scale.ts';
-import type { RecipeV2, Rendered, Size, Sizes } from './types.ts';
+import type { RecipeV2, Rendered, Size } from './types.ts';
 import { cgNumber, rhu, toCg, UnitError } from './units.ts';
 
 const TOKEN_RE = /\{(?:(ing|n|amt):([a-z][a-z0-9_]*)(?:\*(\d+)\/(\d+))?|(dish))\}/g;
@@ -181,23 +181,3 @@ export function render(recipe: RecipeV2 | Parsed, amounts: Record<string, number
 /** A size's amounts by ingredient key. */
 export const amountsOf = (s: Size): Record<string, number> =>
   Object.fromEntries(s.amounts.map((a) => [a.key, a.amount]));
-
-/** The authored size for 1, 2 and 4 portions (those offered), and the smallest and largest stepper sizes for 1. */
-export function previews(
-  recipe: RecipeV2 | Parsed,
-  sz: Sizes,
-  portions: readonly number[] = [1, 2, 4],
-): Record<string, Rendered> {
-  const p = parsed(recipe);
-  const st = sz.stepper;
-  const auth = st[sz.authored_index] as Size,
-    first = st[0] as Size,
-    last = st[st.length - 1] as Size;
-  const out: Record<string, Rendered> = {
-    authored: render(p, amountsOf(auth), 100, 1),
-    smallest: render(p, amountsOf(first), first.pct, 1),
-    largest: render(p, amountsOf(last), last.pct, 1),
-  };
-  for (const n of [2, 4]) if (portions.includes(n)) out[`portions_${n}`] = render(p, amountsOf(auth), 100, n);
-  return out;
-}

@@ -95,7 +95,6 @@ describe('the Q3 list: a second tap on the same control puts it back, so no Undo
   const Q3: [string, () => void][] = [
     ['the diet', () => A.setDietType('vegetarian')],
     ['Home version today', () => void A.homeToday(true, [])],
-    ['gym days', () => void A.setGymDays([2, 4, 6])],
     ['period started', () => void A.periodStarted(TODAY)],
   ];
   for (const [what, tap] of Q3)

@@ -21,7 +21,6 @@ import {
   finishedFrom,
   goalWeekAt,
   laterFit,
-  legsBefore,
   longSteps,
   nearRace,
   LEG_PATTERNS,
@@ -246,13 +245,6 @@ describe('pick-ups and legs (#20, #25)', () => {
     ).toEqual([2]);
     const easier = wk.find((w) => w.kind === 'easier');
     if (easier) expect(goalRuns(g, easier.monday).some((r) => r.pickups)).toBe(true);
-  });
-  it('heavy legs the day before the long run or the hard session are named', () => {
-    const g = G({ date: sat(20) }),
-      build = buildGoal(g).weeks.find((w) => w.kind === 'build')?.monday ?? MON;
-    expect(legsBefore(g, build, [5])).toEqual([6]); // Friday legs, Saturday long run
-    expect(legsBefore(g, build, [1])).toEqual([2]); // Monday legs, Tuesday hard run
-    expect(legsBefore(g, build, [3])).toEqual([]); // Wednesday legs, Thursday easy
   });
 });
 

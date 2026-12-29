@@ -94,10 +94,6 @@ export function Seg<T extends string | number>(p: {
   );
 }
 
-/** A list of numbers as a picker's choices ("3"). */
-export const nums = (xs: readonly number[], l: (n: number) => string = String): { v: string; l: string }[] =>
-  xs.map((n) => ({ v: String(n), l: l(n) }));
-
 /** A Change row (Your first week; the split line on the slim Your week): what is planned, and Change, which opens what
  *  changes it. `value` is what Change says (Add, before there is anything). */
 export function ChangeRow({

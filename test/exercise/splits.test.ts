@@ -18,19 +18,26 @@ import {
   SPLITS,
   buildSplit,
   heavyLegs,
-  nextLoad,
   scheme,
   splitForDays,
-  splitSets,
   splitsForDays,
   type Muscle,
   muscleName,
   worksOf,
+  weeklySets,
+  type BuildOpts,
+  type SplitKey,
 } from '../../src/shared/model/splits.ts';
 import { alternatives } from '../../src/shared/model/trainer.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import type { Exercise } from '../../src/shared/model/types.ts';
+
+/** Weekly sets for a split as built (the split's own workouts, as the app builds them). */
+const splitSets = (id: SplitKey, o: BuildOpts = {}): Record<Muscle, number> => {
+  const b = buildSplit(id, o);
+  return b ? weeklySets(b.workouts, b.order, b.lifts) : weeklySets({}, [], 0);
+};
 
 const AIMS: Aim[] = ['general', 'muscle', 'strength'];
 const LEVELS = ['new', 'some', 'experienced'] as const;
@@ -247,38 +254,6 @@ describe('rest between sets', () => {
     expect(w[0]?.rest).toBe(600);
     expect(w[1]?.rest).toBeUndefined();
     expect(w[2]?.rest).toBe(90);
-  });
-});
-
-describe('double progression (research §1.3)', () => {
-  const e: Exercise = { id: 'squat', n: 'Back squat', sets: 3, lo: 8, hi: 12, w: null, step: 2.5 };
-  const at = (w: number, r: number, n = 3) => Array.from({ length: n }, () => ({ w, r }));
-  it('goes up once every set reached the top of the range two sessions running', () => {
-    expect(nextLoad(e, [at(60, 12), at(60, 12)])).toEqual({ kind: 'up', w: 62.5, by: 2.5 });
-  });
-  it('one session at the top is not enough: aim for more reps first', () => {
-    expect(nextLoad(e, [at(60, 12), at(60, 11)])).toEqual({ kind: 'reps', w: 60 });
-    expect(nextLoad(e, [at(60, 12)])).toEqual({ kind: 'reps', w: 60 });
-  });
-  it('the jump is 2–10% in whole steps, at least one step', () => {
-    for (const w of [20, 40, 60, 100, 140, 200]) {
-      const r = nextLoad(e, [at(w, 12), at(w, 12)]);
-      expect(r.kind).toBe('up');
-      if (r.kind !== 'up') continue;
-      expect(r.by % 2.5).toBe(0);
-      expect(r.by).toBeGreaterThanOrEqual(2.5);
-      if (w * 0.1 >= 2.5) expect(r.by / w).toBeLessThanOrEqual(0.1);
-      expect(r.by / w).toBeGreaterThanOrEqual(0.02);
-    }
-  });
-  it('keeps the weight when the reps fell below the range two sessions running', () => {
-    expect(nextLoad(e, [at(60, 6), at(60, 7)])).toEqual({ kind: 'hold', w: 60, why: 'below' });
-    expect(nextLoad(e, [at(60, 6), at(60, 9)])).toEqual({ kind: 'reps', w: 60 });
-  });
-  it('nothing logged: start; holds and exercises with no weight step only add reps', () => {
-    expect(nextLoad(e, [])).toEqual({ kind: 'start' });
-    expect(nextLoad({ ...e, step: 0 }, [at(60, 12), at(60, 12)]).kind).toBe('reps');
-    expect(nextLoad({ ...e, u: 'sec' }, [at(0, 60), at(0, 60)]).kind).toBe('reps');
   });
 });
 

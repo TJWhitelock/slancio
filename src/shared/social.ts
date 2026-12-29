@@ -300,8 +300,6 @@ export function fitCard(c: Card): Card {
   if (!out.tops) delete out.tops;
   return out;
 }
-/** The areas a card has. */
-export const cardAreas = (c: Card): ShareKey[] => SHARE_KEYS.filter((k) => c[k] !== undefined);
 
 /* ---------- stage 3: the feed, kudos and comments ---------- */
 /** The most a comment may be, in characters. */

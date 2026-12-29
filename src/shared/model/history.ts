@@ -482,10 +482,6 @@ export function ledgerMacro(cfg: Cfg, d: string): boolean | null {
   const l = ledgerOf(cfg);
   return frozen(l, d) ? latest(l.macro ?? {}, d) === 1 : null;
 }
-export function ledgerExamRef(cfg: Cfg, d: string): [string, string, string, string] | null {
-  const l = ledgerOf(cfg);
-  return frozen(l, d) ? latest(l.examRefs ?? {}, d) : null;
-}
 /** A frozen week's row (LEDGER_WEEK numbers), by any day of the week, or null when the week isn't frozen. */
 export function ledgerWeek(cfg: Cfg, d: string): number[] | null {
   const l = ledgerOf(cfg),

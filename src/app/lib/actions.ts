@@ -454,9 +454,6 @@ export function setOff(v: Off | ''): void {
   if (!frozen()) day.setOff(date(), v);
   closeSheet();
 }
-export const togglePeriod = (): void => {
-  if (!frozen()) day.togglePeriod(date());
-};
 /** Period tracking (15 Dec): one day of Body log's strip. */
 export const togglePeriodOn = (d: string): void => day.togglePeriod(d);
 /** "Period started" on a day: marks it, and reads it out ("Day 1" shows; a tap on the day's toggle takes it off, so
@@ -580,14 +577,10 @@ export const toggleHabitToday = (k: string): void => {
 export function tapHabit(k: string, d: string): void {
   if (!frozen(d)) buzzIf(day.toggleHabit(d, k));
 }
-export const toggleHabit = (k: string): void => {
-  if (!frozen()) buzzIf(day.toggleHabit(date(), k));
-};
 // A box saves on leaving, which can come after the day on screen has changed (a week on while typing), so the boxes
 // pass the day they were drawn for (`d`), and the value never lands on another day.
 export const setBrisk = (v: number | null, d = date()): void => day.setBrisk(d, v);
 export const setHabitNum = (k: string, v: number | null, d = date()): void => day.setHabitNum(d, k, v);
-export const setWeight = (v: number | null): void => day.setWeight(date(), v);
 /** The weight box in Log body: blank clears the day's weigh-in; anything else must be a real weight, or it says so
  *  and keeps what was there. */
 export function logWeight(raw: string, d = date()): void {
@@ -1179,18 +1172,7 @@ const lowestThisWeek = (k: NumSetting): number => {
   const ws = wkStart(today());
   return Math.min(...Array.from({ length: 7 }, (_, i) => targetsOn(cfg(), addD(ws, i))[k]));
 };
-export const setDateSetting = (k: 'start' | 'exam', raw: string): void => plan.setDateSetting(k, raw);
 export const setTextSetting = (k: 'goal' | 'className' | 'examName', raw: string): void => plan.setTextSetting(k, raw);
-export const setPlanWeeks = (n: number): void => plan.setPlanWeeks(n);
-/** The exam's name and date. The study goal follows the date (Phase K): to the new exam from today, or ongoing when it
- *  is cleared. */
-/** The exam sheet's Save. A name left as the sheet showed it (`shown`) is not saved again, so only the date changes
- *  (Phase L2: with study plans stored, saving the exam's name would rename the first plan). */
-export function saveExam(name: string, date: string, shown?: string): void {
-  const was = cfg().settings.exam;
-  plan.saveExam(shown !== undefined && name === shown ? null : name, date);
-  if (cfg().settings.exam !== was) goalsCh.followExam();
-}
 export const savePlan = (start: string, weeks: number): void => plan.savePlan(start, weeks);
 export const setUnits = (u: Units): void => plan.setUnits(u);
 export const setAppearance = (a: { look: Look; matchPhone: boolean; tint?: Tint }): void => plan.setAppearance(a);
@@ -1269,8 +1251,6 @@ export const setPlanner = (on: boolean): void => plan.setPlanner(on);
 export function hideSetupNudge(): void {
   undoable(['cfg'], 'Hidden', plan.hideSetupNudge);
 }
-/** The name shown on You. */
-export const setName = (first: string, last = ''): void => plan.setName(first, last);
 export const setSex = (v: 'female' | 'male' | 'unsaid'): void => plan.setSex(v);
 /** The month and year of birth, set once. */
 export const setBorn = (v: string): void => plan.setBorn(v);
@@ -1287,17 +1267,6 @@ export function setDietType(d: Diet): void {
   commit(r);
   freshIdeas();
   // The radio shows it and a tap on the old one puts it back, so there is no message (toast plan Q3).
-}
-/** Settings → Cardio and classes: sessions a week (0 stops the cardio plan) and the activity, with Undo. */
-export function setCardio(perWeek: number, act: 'run' | 'cycle' | 'swim' | 'row'): void {
-  const back = snapshot(['cfg']),
-    o = setupCh.setCardio(perWeek, act);
-  if (!o.ok) {
-    toast(o.problem);
-    return;
-  }
-  if (perWeek) say('Cardio plan saved');
-  else toast('No cardio plan', guarded(back, ['cfg']));
 }
 
 export const addExercise = (): number => plan.addExercise(ui.editingWorkout);
@@ -1572,16 +1541,6 @@ export function applyOwnSplit(): boolean {
   toast('Your own split is in use', guarded(back, ['cfg']));
   return true;
 }
-/** The gym days (C5), from today: the split's days and the planner's gym blocks. The chips show them, and a tap puts
- *  one back, so there is no message (toast plan Q3). */
-export function setGymDays(days: readonly number[]): boolean {
-  const o = exCh.setGymDays(days);
-  if (!o.ok) {
-    toast(o.problem);
-    return false;
-  }
-  return true;
-}
 /** The gym split's easier week: every 4th, 5th or 6th week, from today. The choice shows it: no message. */
 export function setGymCadence(c: Cadence): void {
   const o = exCh.setGymCadence(c);
@@ -1732,7 +1691,6 @@ export function answerInBed(n: Night): void {
     goalsCh.dismissKey(INBED_KEY, inBedSig(n, today()));
   });
 }
-export const setWeighDays = (days: number[]): void => plan.setWeighDays(days);
 /** The Weigh-ins page (readiness R12): every day or a day of the week switches weight tracking on if it was off, as
  *  set-up does; Never leaves no weigh-in days (no reminders) and the weight is still tracked. */
 export function setWeighIns(days: number[], freq: 'daily' | 'weekly' | 'never'): void {

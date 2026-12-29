@@ -3,13 +3,19 @@
 // earlier day's own legs days; and the "this week" note names the right session.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { type CardioPlan, defaultCardio, isKey, loadsLegs } from '../../src/shared/model/cardio.ts';
+import {
+  type CardioPlan,
+  defaultCardio,
+  isKey,
+  loadsLegs,
+  type Longest,
+  type Planned,
+} from '../../src/shared/model/cardio.ts';
 import { cardioCards } from '../../src/shared/model/cardiocards.ts';
 import { emptyStore } from '../../src/shared/model/coach.ts';
 import { addD, dow, wkStart } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import {
-  cardioOn,
   cardioWeek,
   chooseSplit,
   clearSplit,
@@ -26,6 +32,10 @@ import type { SplitKey } from '../../src/shared/model/splits.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { MON } from '../fixtures.ts';
+
+/** The cardio sessions planned on a day, as its week had them (the app reads them through cardioWeek). */
+const cardioOn = (c: Cfg, d: string, longest: Longest | null): Planned[] =>
+  (cardioWeek(c, d, longest)?.sessions ?? []).filter((s) => s.date === d);
 
 const D = (n: number): string => addD(MON, n);
 const ok = (r: { ok: true; cfg: Cfg } | { ok: false; problem: string }): Cfg => {

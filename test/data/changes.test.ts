@@ -1,12 +1,12 @@
 // The data changes behind every tap, tested without a screen: each takes the day it changes.
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import * as body from '../../src/app/lib/changes/body.ts';
 import * as day from '../../src/app/lib/changes/day.ts';
 import * as files from '../../src/app/lib/changes/files.ts';
 import * as gym from '../../src/app/lib/changes/gym.ts';
 import * as meals from '../../src/app/lib/changes/meals.ts';
 import * as plan from '../../src/app/lib/changes/plan.ts';
-import { allDocs, body as bodyLog, cfg, readDay } from '../../src/app/lib/docs.ts';
+import { body as bodyLog, cfg, readDay } from '../../src/app/lib/docs.ts';
 import { pendingNames } from '../../src/app/lib/journal.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
@@ -24,14 +24,6 @@ describe('a day', () => {
   it('queues the changed month to be saved', () => {
     day.tick(MON, 'a');
     expect(pendingNames()).toContain('m-2026-11');
-  });
-  it('moves study to another day, and moving it back removes the copy', () => {
-    expect(day.moveStudy(MON, 's', TUE)).toMatch(/^Moved to /);
-    expect(readDay(MON).skip?.s).toEqual({ to: TUE });
-    expect(readDay(TUE).extra?.[0]).toMatchObject({ label: 'Study', mins: 90, kind: 'study', from: MON, src: 's' });
-    day.unskip(MON, 's');
-    expect(readDay(MON).skip?.s).toBeUndefined();
-    expect(readDay(TUE).extra).toEqual([]);
   });
   it('refuses an unnamed item, and study with no time', () => {
     expect(day.addItem(MON, { label: ' ', s: '', e: '', kind: 'routine', mins: null, weekly: false })).toEqual({
@@ -176,38 +168,12 @@ describe('the plan', () => {
     plan.setNumSetting('kcal', '2150');
     expect(cfg().settings.kcal).toBe(2150);
   });
-  it('saves the exam and the plan dates once, and not at all when nothing changed (F review r1a #7)', () => {
-    // With the clock at 0, each save moves the plan's stamp on by exactly one, so the stamp counts the saves.
-    vi.useFakeTimers({ now: 0 });
-    try {
-      const t0 = allDocs().cfg?.t ?? 0,
-        saves = (): number => (allDocs().cfg?.t ?? 0) - t0,
-        s = cfg().settings;
-      plan.saveExam(s.examName, s.exam);
-      plan.savePlan(s.start, s.weeks);
-      expect(saves()).toBe(0);
-      plan.saveExam('Finals', '2027-01-20');
-      expect(saves()).toBe(1);
-      expect(cfg().settings).toMatchObject({ examName: 'Finals', exam: '2027-01-20' });
-      plan.savePlan(s.start, 12);
-      expect(saves()).toBe(2);
-      expect(cfg().settings.weeks).toBe(12);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
   it('ignores a target above the most the validator keeps (F review r1b #3)', () => {
     plan.setNumSetting('protein', '5000');
     plan.setNumSetting('lifts', '15');
     expect(cfg().settings).toMatchObject({ protein: 100, lifts: 3 });
     plan.setNumSetting('protein', '1000');
     expect(cfg().settings.protein).toBe(1000);
-  });
-  it('lets the exam date be cleared but not the start date', () => {
-    plan.setDateSetting('exam', '2027-01-20');
-    plan.setDateSetting('exam', '');
-    plan.setDateSetting('start', 'not a date');
-    expect(cfg().settings).toMatchObject({ exam: '', start: MON });
   });
   it('keeps an exercise sensible when edited', () => {
     plan.saveExercise('upper', 0, { n: '', sets: 50, lo: 12, hi: 8, w: 30, step: 2.5, blk: '2', cue: 'x'.repeat(500) });

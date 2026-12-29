@@ -3,7 +3,6 @@
 import { addD } from '../../shared/model/dates.ts';
 import type { Paper, StudyType } from '../../shared/model/studyplans.ts';
 import { allDays, cfg, readDay } from './docs.ts';
-import { studyDueOn } from './dated.ts';
 
 /** Study minutes done on a day: ticked study blocks (at the time recorded) and extra study marked done. */
 export function studyOn(d: string): number {
@@ -12,27 +11,6 @@ export function studyOn(d: string): number {
   for (const t of Object.values(r.t ?? {})) if (t.k === 'study') m += t.m || 0;
   for (const e of r.extra ?? []) if (e.done && e.kind === 'study') m += e.mins || 0;
   return m;
-}
-
-/** How much study each day is due, in minutes: the week's target shared over the plan in effect on each day (Phase I,
- *  dated.ts studyDueOn), so a later change to the plan never moves a day already gone. */
-const dueOn = (d: string): number => studyDueOn(d);
-
-/** The month that holds `d`: minutes done, and the month's target in minutes (each day's due study, less days off and
- *  days before the plan started). Study never says how far behind you are, so neither does this. */
-export function monthStudy(d: string): { done: number; target: number; from: string; to: string } {
-  const s = cfg().settings,
-    from = `${d.slice(0, 7)}-01`;
-  let to = from;
-  while (addD(to, 1).slice(0, 7) === from.slice(0, 7)) to = addD(to, 1);
-  let done = 0,
-    target = 0;
-  for (let x = from; x <= to; x = addD(x, 1)) {
-    done += studyOn(x);
-    if ((s.start && x < s.start) || readDay(x).off) continue;
-    target += dueOn(x);
-  }
-  return { done, target: Math.round(target), from, to };
 }
 
 /** Study minutes by subject from `from` to `to`, most first. Study without a subject is grouped as "". */

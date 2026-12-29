@@ -336,11 +336,6 @@ export function tabNext(area: SetupArea, d: unknown): Gap | null {
   if (!g && !needsSetup(area)) A.setUpToast(area, back);
   return g;
 }
-/** A one-question page's move on, about 180 ms after the tap (components/ui.tsx OptionList): Next from the page tapped
- *  on, or undefined (nothing done) when another page shows by then (Back was pressed). */
-export function advanceFrom(area: SetupArea, at: string, d: unknown): Gap | null | undefined {
-  return pageOf(area, d) === at ? nextFrom(area, d) : undefined;
-}
 /** An area opened from the last look (the flow is over): "Save and see your plan" saves it from any page. */
 export const fromLast = (area: SetupArea): boolean => editing === area && !inFlow();
 export const saveAndSee = (area: SetupArea, d: unknown): Gap | null => saveFrom(area, d);
@@ -2798,7 +2793,6 @@ export function dietGaps(page: DietPage, d: DietDraft): Gap[] {
   }
   return g;
 }
-export const dietProblem = (d: DietDraft): string | null => areaGaps('diet', d)[0]?.problem ?? null;
 /** The slim first run's two Nutrition pages: "What you eat" (diet, allergies, how food is tracked) and "Your targets"
  *  (height, weight, day to day, aim; the targets shown), which "Tick meals" skips. */
 export type QuickDietPage = 'food-what' | 'food-targets';
@@ -2929,7 +2923,6 @@ export function studyGaps(d: StudyDraft): Gap[] {
     return p ? [{ q: 'subjects', label: name, problem: `${name}: ${p}` }] : [];
   });
 }
-export const studyProblem = (d: StudyDraft): string | null => studyGaps(d)[0]?.problem ?? null;
 function saveStudy(d: StudyDraft): Outcome {
   const was = (snaps.study as StudyDraft | undefined)?.subjects ?? [];
   const o = setUpSubjects(
@@ -2976,7 +2969,6 @@ export function weekGaps(d: WeekDraft): Gap[] {
   }
   return g;
 }
-export const weekProblem = (d: WeekDraft): string | null => weekGaps(d)[0]?.problem ?? null;
 /** The gym's length for Your week's gym blocks: as given, else from the workouts (owner, 20 Dec: not asked). */
 const gymMinsOf = (d: WeekDraft): number =>
   d.gymMins ?? (liftsNow() ? (lengthChoice(cfg().order.map((k) => cfg().workouts[k]?.mins ?? 0)) ?? 60) : 0);

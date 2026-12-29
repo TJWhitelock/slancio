@@ -1,11 +1,5 @@
 // Phase L4, cardio plans (owner's decision, 10 Dec 14:52): ongoing, with no end date. The person picks activities and
-// sessions a week, and can fix sessions to days (a 10k long run every Saturday, intervals on Sunday); the app suggests
-// the rest of the week. Defaults follow the research brief (notes/research/phaseL-research.md §2 and §7.2); where it
-// marks something as convention the copy calls it "a common approach", never "proven". Suggestions only ever propose:
-// the person accepts or keeps their own (cardiocards.ts turns clashes into the coach's cards). Cardio is logged by a
-// tick with an optional time or distance, not timed in the app. Pure and deterministic: the same plan, week, legs days
-// and longest recent session always give the same week, and nothing given is changed.
-import { addD, dayFull, diffD, dow, wkStart } from './dates.ts';
+import { addD, diffD, dow, wkStart } from './dates.ts';
 import { blockWeek, type Cadence, DEFAULT_CADENCE, EASIER_VOLUME, isCadence } from './cadence.ts';
 import type { CardioLog } from './types.ts';
 import {
@@ -345,24 +339,6 @@ export function daysOn(p: Pick<CardioPlan, 'days' | 'fixed'>): number[] {
   const on = new Set(p.days ?? [0, 1, 2, 3, 4, 5, 6]);
   for (const s of p.fixed) if (!s.any) on.add(s.day);
   return [...on].sort();
-}
-/**
- * C10 (R10, owner 19 Dec): the runs a week as text beside the picker, never picked for the person: New "2 a week
- * beside lifting" for someone who lifts (the approved mockup), else "3 a week"; Some "3", Lots "3–4". Never below the fixed count (a figure
- * under it is left out); null without a level, or when none is left.
- */
-export function runsLine(level: RunLevel | null | undefined, lifts: boolean, fixed: number): string | null {
-  if (!level) return null;
-  if (level === 'lots') {
-    if (fixed > 4) return null;
-    return `Suggested: ${fixed === 4 ? '4' : '3–4'} a week`;
-  }
-  if (fixed > 3) return null;
-  return level === 'new' && lifts && fixed <= 2 ? 'Suggested: 2 a week beside lifting' : 'Suggested: 3 a week';
-}
-/** C10 (M3): the activities picked that have no session in the week (each named on the row, never dropped quietly). */
-export function missingActs(p: Pick<CardioPlan, 'acts'>, w: Pick<CardioWeek, 'sessions'>): Sport[] {
-  return p.acts.filter(isSport).filter((a) => !w.sessions.some((s) => s.act === a));
 }
 /** C9 (R9): New (on the ladder, or under 3 months of regular running), Some (3 to 12 months), Lots (a year or more). */
 export type RunLevel = 'new' | 'some' | 'lots';
@@ -1329,9 +1305,6 @@ export function clashes(plan: CardioPlan, legs: readonly LegsDay[] = []): Clash[
     }
   return out;
 }
-
-/** "Saturday", for a weekday. */
-export const dayWord = (d: number): string => dayFull(d);
 /** A session's name: "Intervals", "Long run", "Easy ride", "Spin class". */
 export function sessionName(
   s: Pick<CardioSession, 'act' | 'type' | 'cls'> & { name?: string; walkStage?: true },

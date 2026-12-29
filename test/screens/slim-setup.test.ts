@@ -204,7 +204,7 @@ describe('what the slim answers plan (the same rules as the full pages)', () => 
   it('Tick meals: no targets, and nothing about height or weight asked', () => {
     expect(F.saveArea('exercise', training({ avail: [1, 3, 5] }))).toBeNull();
     const d: F.DietDraft = { ...F.dietDraft(), diet: 'any', allergens: [], food: 'meals' };
-    expect(F.dietProblem(d)).toBeNull();
+    expect(F.problemOf('diet', d)).toBeNull();
     expect(F.saveArea('diet', d)).toBeNull();
     expect([cfg().settings.track.food, cfg().settings.protein, cfg().settings.kcal]).toEqual(['meals', 0, 0]);
   });

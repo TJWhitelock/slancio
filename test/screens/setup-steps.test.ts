@@ -245,19 +245,14 @@ describe('each area’s set-up, in place on its tab', () => {
     expect(h).not.toContain('1 h a day');
     expect(h).toContain('45 min on Mon, Wed');
   });
-  it('Study: the old exam row shows the plan’s exam by its name, and its sheet moves the date without renaming', () => {
+  it('Study: Plans and exams shows the plan’s exam by its name', () => {
     fresh();
     const exam = addD(WED, 60);
     setUpStudy({ ...defaultAnswers(), planName: 'Course A', exam, examName: 'Practice Exam' }, WED);
     // Plans and exams lists each plan's exams (Targets and dates went on 14 Dec).
     setUi({ settings: true, morePage: 'studyset' });
     expect(html('More')).toContain('Practice Exam');
-    // The sheet shows the exam's own name; saved as shown, only the date moves.
-    A.saveExam('Practice Exam', addD(exam, 7), 'Practice Exam');
-    expect(studyPlans()[0]).toMatchObject({
-      name: 'Course A',
-      exams: [{ name: 'Practice Exam', date: addD(exam, 7) }],
-    });
+    expect(studyPlans()[0]).toMatchObject({ name: 'Course A', exams: [{ name: 'Practice Exam', date: exam }] });
   });
   it('Diet: the diet type, meal suggestions, MyFitnessPal and the targets', () => {
     fresh();

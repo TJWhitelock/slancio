@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { PAGES } from '../../src/app/lib/ui.ts';
 import { setupName } from '../../src/app/lib/areas.ts';
-import { partsOf, registryOf } from '../../src/app/lib/pages.ts';
+import { registryOf } from '../../src/app/lib/pages.ts';
 import { addItem } from '../../src/app/lib/changes/day.ts';
 import { fromBlocks, type WorkHours } from '../../src/shared/model/work.ts';
 import type { Cfg, Units } from '../../src/shared/model/types.ts';
@@ -90,7 +90,6 @@ describe('the planner is “Your day” everywhere; Notifications by its name', 
   const src = (f: string): string => readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8');
   it('the area’s name in set-up, Today’s set-up card and the parts of the first run', () => {
     expect(setupName('planner')).toBe('Your day');
-    expect(partsOf(['planner']).find((p) => p.part === 'planner')?.name).toBe('Your day');
     expect(registryOf('planner')[0]?.sub).toBe('Your day');
     expect(src('app/views/setup/parts.tsx')).toContain("planner: 'Your day',");
   });

@@ -40,8 +40,6 @@ export const LOWER_SAT_FAT_PCT = 7;
 export const KCAL_PER_G_FAT = 9;
 /** Moderate protein: 0.8 g per kg of body weight a day, in tenths of a gram per kg. */
 export const MODERATE_DG_PER_KG = 8;
-/** A protein target is never above 1.3 g per kg a day with Moderate protein on, in tenths of a gram per kg. */
-export const MODERATE_MAX_DG_PER_KG = 13;
 
 /** The three Recipes switches (Settings › Nutrition). */
 export interface FoodSwitches {
@@ -49,7 +47,6 @@ export interface FoodSwitches {
   lessSalt: boolean;
   moderateProtein: boolean;
 }
-export const NO_SWITCHES: FoodSwitches = { lowerSatFat: false, lessSalt: false, moderateProtein: false };
 
 /** A meal's share of the day as an exact fraction, or null when that meal isn't eaten. */
 export interface Share {
@@ -135,11 +132,6 @@ export function satFatCapDg(meal: Meal, times: EatingTimes, dayKcal: number | nu
   if (!sh || !positive(dayKcal)) return null;
   const pct = lower ? LOWER_SAT_FAT_PCT : SAT_FAT_PCT;
   return Math.floor((Math.round(dayKcal) * pct * 10 * sh.num) / (100 * KCAL_PER_G_FAT * sh.den));
-}
-
-/** A day's protein target with Moderate protein on, in tenths of a gram: never above 1.3 g per kg. */
-export function moderateCapDg(targetG: number, weightKg: number): number {
-  return Math.min(tenths(targetG), rhu(tenths(weightKg) * MODERATE_MAX_DG_PER_KG, 10));
 }
 
 /** A meal's moderate protein share, in tenths of a gram: 0.8 g per kg a day times the meal's share. */

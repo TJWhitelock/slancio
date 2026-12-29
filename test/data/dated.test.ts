@@ -10,7 +10,6 @@ import * as app from '../legacy.ts';
 import * as appToday from '../legacy.ts';
 import * as appWeek from '../legacy.ts';
 import * as appEat from '../legacy.ts';
-import { monthStudy } from '../../src/app/lib/study.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
@@ -111,11 +110,6 @@ describe('old data: no history counts exactly as before', () => {
       for (const t of ['07:10', '18:30', '21:15']) expect(dated.nowItem(d, t)).toEqual(app.nowItem(d, t));
     }
     expect(dated.sessionMinutes(MON)).toBe(app.sessionMinutes());
-    // Study due over a month: the same total as the app's month target.
-    const due = Array.from({ length: 30 }, (_, i) => addD('2026-11-01', i))
-      .filter((d) => d >= MON && !readDay(d).off)
-      .reduce((a, d) => a + dated.studyDueOn(d), 0);
-    expect(Math.round(due)).toBe(monthStudy('2026-11-30').target);
   });
   it('a block past midnight is "now" until the day ends (the app’s nowItem misses it: integration to-do)', () => {
     useDocs({}, (c) => {

@@ -132,9 +132,6 @@ export function nearestExam(plans: readonly StudyPlan[], d: string): ExamRef | n
   const all = allExams(plans);
   return all.find((x) => x.exam.date >= d) ?? all[all.length - 1] ?? null;
 }
-/** A plan's next exam on or after a date, or null. */
-export const nextExamOf = (p: StudyPlan, d: string): StudyExam | null =>
-  [...p.exams].sort((a, b) => (a.date < b.date ? -1 : 1)).find((e) => e.date >= d) ?? null;
 
 /**
  * The old single-target fields, kept in step with the plans: the weekly total (hours), the exam that matters today,

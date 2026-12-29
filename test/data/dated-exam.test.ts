@@ -5,12 +5,12 @@ import { fileURLToPath } from 'node:url';
 import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { saveExam, setTaper, setTrack } from '../../src/app/lib/changes/plan.ts';
+import { dated } from '../../src/app/lib/changes/dated.ts';
+import { setTaper, setTrack } from '../../src/app/lib/changes/plan.ts';
 import { examOn, ledgerJudge } from '../../src/app/lib/dated.ts';
-import { allDocs, cfg } from '../../src/app/lib/docs.ts';
+import { allDocs, cfg, save } from '../../src/app/lib/docs.ts';
 import { cleanHistory, compactHistory, type DatedCfg, historyOf } from '../../src/app/lib/history.ts';
 import { examFortnight } from '../../src/app/lib/plan.ts';
-import { examLine } from '../../src/app/lib/today.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { Day } from '../../src/shared/model/types.ts';
@@ -44,15 +44,21 @@ describe('the exam date and easing before it are dated (r4 #1)', () => {
     expect(examFortnight(inFortnight)).toBe(3);
     expect(examFortnight(TODAY)).toBeNull();
   });
+  /** The exam moved or cleared from today, dated, as a study plan's change stores it (changes/plan.ts viaPlans). */
+  const moveExam = (date: string): void => {
+    dated(() => {
+      cfg().settings.exam = date;
+    });
+    save('cfg');
+  };
   it('the exam moved or cleared today leaves days gone by with the exam they had', () => {
     setup();
-    const line = examLine(inFortnight);
-    expect(line).toMatch(/^Practice Exam in three days/);
-    saveExam('Practice Exam', addD(TODAY, 40));
-    expect(examLine(inFortnight)).toBe(line);
+    expect(examOn(inFortnight)).toMatchObject({ exam: EXAM, taper: true });
+    moveExam(addD(TODAY, 40));
+    expect(examOn(inFortnight)).toMatchObject({ exam: EXAM, taper: true });
     expect(examFortnight(inFortnight)).toBe(3);
-    saveExam('Practice Exam', '');
-    expect(examLine(inFortnight)).toBe(line);
+    moveExam('');
+    expect(examOn(inFortnight)).toMatchObject({ exam: EXAM, taper: true });
     expect(examOn(TODAY).exam).toBe('');
   });
   it('compaction keeps a frozen day’s exam in the ledger, as runs', () => {

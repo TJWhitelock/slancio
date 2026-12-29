@@ -4,11 +4,24 @@ import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanExercise, loadExercise } from '../../src/shared/model/exercise.ts';
 import { chooseSplit, exerciseOn } from '../../src/shared/model/exerciseplan.ts';
-import { buildSplit, splitsForDays, splitSets } from '../../src/shared/model/splits.ts';
+import {
+  buildSplit,
+  splitsForDays,
+  weeklySets,
+  type BuildOpts,
+  type SplitKey,
+  type Muscle,
+} from '../../src/shared/model/splits.ts';
 import { recommend } from '../../src/shared/model/trainer.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
 import { splitChoices } from '../../src/app/lib/flow.ts';
 import { MON } from '../fixtures.ts';
+
+/** Weekly sets for a split as built (the split's own workouts, as the app builds them). */
+const splitSets = (id: SplitKey, o: BuildOpts = {}): Record<Muscle, number> => {
+  const b = buildSplit(id, o);
+  return b ? weeklySets(b.workouts, b.order, b.lifts) : weeklySets({}, [], 0);
+};
 
 const D = (n: number): string => addD(MON, n);
 const ok = (r: { ok: true; cfg: Cfg } | { ok: false; problem: string }): Cfg => {

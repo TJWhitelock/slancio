@@ -244,17 +244,6 @@ export function follows(goals: Goals, area: Follower, d: string): boolean {
   for (const [day, v] of goals.follow?.[area] ?? []) if (day <= d && day >= at) [at, on] = [day, v === 1];
   return on ?? FOLLOW_DEFAULT[area];
 }
-/** The dated goal an area had on a day by following training's: training's goal in place that day, when the area
- *  followed it then; null when ongoing. Eating and classes never have dates of their own. */
-export function followedGoal(goals: Goals, area: Follower, d: string): Dated | null {
-  return follows(goals, area, d) ? goalOn(goals, 'training', d) : null;
-}
-/** The header's words for eating or classes on a day ("Week 3 of 12", "41 days to go"), from training's goal when the
- *  area follows it; null when ongoing. */
-export function followLabel(goals: Goals, area: Follower, d: string): string | null {
-  const g = followedGoal(goals, area, d);
-  return g ? headerLabel(g, d) : null;
-}
 /** Makes eating or classes follow training's dates, or not, from today: days before keep what they had. */
 export function setFollow(goals: Goals, area: Follower, on: boolean, today: string, stored = true): GoalChange {
   const next = copy(goals),
@@ -479,9 +468,6 @@ export function mergeGoals(mine: Goals, theirs: Goals, today: string): Goals {
   else delete out.follow;
   return out;
 }
-
-/** What the goals are after an undo: the stored value put back, or, for null, a new plan's (nothing stored). */
-export const undoGoals = (undo: Goals | null): Goals => undo ?? defaultGoals();
 
 function cleanPhases(raw: unknown, weeks: number): Phases | undefined {
   if (!raw || typeof raw !== 'object') return undefined;

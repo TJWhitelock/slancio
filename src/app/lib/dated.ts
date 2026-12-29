@@ -31,15 +31,7 @@ import {
   type SetupArea,
   type Track,
 } from '../../shared/model/types.ts';
-import {
-  allExams,
-  dailyMins,
-  examTitle,
-  nearestExam,
-  type StudyPlan,
-  studyPlansOf,
-  weeklyMins,
-} from '../../shared/model/studyplans.ts';
+import { allExams, dailyMins, nearestExam, studyPlansOf, weeklyMins } from '../../shared/model/studyplans.ts';
 import { allDays, cfg, readDay } from './docs.ts';
 import { getVersion } from './events.ts';
 import { macroBy } from './macroby.ts';
@@ -50,7 +42,6 @@ import {
   type Judge,
   ledgerDay,
   ledgerExam,
-  ledgerExamRef,
   ledgerMacro,
   ledgerNames,
   ledgerTargets,
@@ -134,21 +125,6 @@ export function examDatesOn(d: string): string[] {
   const s = planOn(d).settings,
     paused = s.pausedPlans ?? [];
   return allExams(studyPlansOf(s).filter((p) => !paused.includes(p.id))).map((x) => x.exam.date);
-}
-/** What the exam that matters on a date is called, in the old wording's terms ('' for "Your exam"; studyplans.ts
- *  examTitle). Names show as they are now (the owner's rule; L5 r2 #1): the exam is found by its date in the day's
- *  plans (frozen in the ledger once compacted), then its plan and its own name are read from the plans as they are
- *  now, by id. Only a plan or exam removed since keeps the name it had that day. '' without an exam. */
-export function examTitleOn(d: string): string {
-  if (!examOn(d).exam) return '';
-  const s = cfg().settings,
-    ref = (isFrozen(d) ? ledgerExamRef(cfg(), d) : null) ?? examRefOfPlan(d);
-  if (!ref[0]) return s.examName.trim();
-  const [planId, examId, own, planName] = ref,
-    now = studyPlansOf(s).find((p) => p.id === planId),
-    p: StudyPlan = now ?? { id: planId, name: planName, shade: 0, target: 'weekly', week: 0, days: [], exams: [] },
-    e = p.exams.find((x) => x.id === examId) ?? { id: examId, name: own, date: '' };
-  return examTitle(p, e, s.examName);
 }
 /** Which exam the day's exam is, by its date, from the day's plans (not the ledger), else the plans now: [plan id,
  *  exam id, own name, plan name]. */
@@ -1153,8 +1129,7 @@ export function proteinDay(d: string): boolean {
 }
 
 /* ----- study.ts ----- */
-/** study.ts dueOn (private there): the study due on a date, by the week's target spread over the plan in effect on
- *  each day. monthStudy calls it. */
+/** The study due on a date, by the week's target spread over the plan in effect on each day. */
 export function studyDueOn(d: string): number {
   const frozen = ledgerDay(cfg(), d);
   if (frozen) return frozen[9] ?? 0;
