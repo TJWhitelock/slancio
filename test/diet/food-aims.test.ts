@@ -80,6 +80,7 @@ beforeAll(async () => {
   await load('views/Food.tsx', 'Food');
   await load('views/Today.tsx', 'Today');
   await load('views/settings/areas.tsx', 'NutritionSettings');
+  await load('views/Progress.tsx', 'Trends');
 });
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -297,5 +298,32 @@ describe('a day gone by keeps how it was tracked', () => {
     const y = addD(TODAY, -1);
     expect(logAte(cfg(), readDay, y, { n: 'Soup', slot: 'lunch' }).ok).toBe(false);
     expect(logAte(cfg(), readDay, y, { n: 'Soup', slot: 'lunch' }, { food: 'meals' }).ok).toBe(true);
+  });
+});
+
+// Progress keeps the food a range logged (batch E review, nit 1): macros logged, then Just show my targets today,
+// Trends still shows protein days and the food by week.
+describe('Progress after switching to Just show my targets', () => {
+  it('still shows the protein and calories logged in the range', () => {
+    const logged = { mfp: { kcal: 3000, p: 120, c: null, f: null, fi: null } };
+    plan0(
+      'mfp',
+      (c) => {
+        c.settings.start = MON;
+      },
+      { [addD(TODAY, -2)]: logged, [addD(TODAY, -3)]: logged },
+    );
+    plan.setFood('aims');
+    setUi({ settings: true, morePage: 'trends' });
+    const h = html('Trends');
+    expect(text(h)).toContain('Protein days');
+    expect(h).toContain('id="mac-h"');
+  });
+  it('and with nothing logged, nothing about food', () => {
+    plan0('aims', (c) => {
+      c.settings.start = MON;
+    });
+    setUi({ settings: true, morePage: 'trends' });
+    expect(text(html('Trends'))).not.toContain('Protein days');
   });
 });

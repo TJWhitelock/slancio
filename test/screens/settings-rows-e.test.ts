@@ -110,3 +110,13 @@ describe('the last look’s Nutrition line', () => {
     expect(dietSummary()).toBe('No limits · day’s totals · No targets');
   });
 });
+
+// An area never set up says so (batch E review, nit 3): nobody chose "tick meals" on a plan still to set up.
+describe('the Nutrition row before Nutrition is set up', () => {
+  it('reads Not set up', () => {
+    plan0('meals', (c) => {
+      c.settings.setup = { todo: ['diet'], planner: false, nudge: true, planBy: 'times', planChosen: 'times' };
+    });
+    expect(nutritionValue()).toBe('Not set up');
+  });
+});

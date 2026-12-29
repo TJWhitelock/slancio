@@ -2465,7 +2465,12 @@ function saveDiet(d0: DietDraft): Outcome {
     ...t,
     weighDays: weigh ? (d.weighDays ?? daysFor(weigh)) : base.weighDays,
     ...(d.diet ? { diet: d.diet } : {}),
-    track: { ...base.track, food: pick?.food ?? 'meals', kcal: d.targets !== 'none' },
+    // Calories as they were with Tick meals (it shows none), so a later switch to a mode with targets keeps them.
+    track: {
+      ...base.track,
+      food: pick?.food ?? 'meals',
+      kcal: d.food === 'meals' ? base.track.kcal : d.targets !== 'none',
+    },
     // The day's totals or meal by meal (batch E: two of the four answers).
     ...(pick?.food === 'mfp' ? { macroBy: pick.byMeal ? ('meal' as const) : ('day' as const) } : {}),
     // The calculator's own answer needs no "Use anyway?"; own numbers only as confirmed (17 Dec).

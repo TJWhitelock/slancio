@@ -234,3 +234,17 @@ describe('Nutrition’s set-up card', () => {
     expect(dietCardProblem('day', { ...a, protein: 0, kcal: 0 })).toBeNull();
   });
 });
+
+// Calories stay as the person had them (batch E review, nit 2): Tick meals in set-up doesn't switch them off, so
+// a later switch to a mode with targets shows calories as before.
+describe('calories through a change of mode', () => {
+  it('Tick meals keeps Show calories as it was', () => {
+    cfg().settings.track.kcal = true;
+    expect(
+      F.saveArea('diet', { ...answered('meals'), targets: 'own', kcal: 3250, protein: 125, weigh: 'never' }),
+    ).toBeNull();
+    expect(cfg().settings.track.kcal).toBe(true);
+    A.setFood('aims');
+    expect(cfg().settings.track.kcal).toBe(true);
+  });
+});

@@ -441,11 +441,13 @@ export function exerciseValue(): string {
     .filter(Boolean)
     .join(' · ');
 }
-/** The diet, how food is tracked (batch E, review #28) and, with targets, the protein a day. */
+/** The diet, how food is tracked (batch E, review #28) and, with targets, the protein a day; "Not set up" until
+ *  Nutrition is (nobody chose its starting values). */
 export const nutritionValue = (): string => {
   const c = cfg(),
     s = c.settings,
     pick = pickOf(s.track.food, s.macroBy === 'meal');
+  if (needsSetup('diet', c)) return 'Not set up';
   return [
     DIET_NAME[dietNow(c)],
     pick ? pickWord(pick) : '',
