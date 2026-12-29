@@ -227,14 +227,18 @@ describe('the fourth easy session (change 5; running row 20)', () => {
     });
     const before = cardioWeekOf(wk)?.sessions.filter((s) => s.id === FOURTH_ID) ?? [];
     expect(before).toHaveLength(1);
-    // Pick-ups switched on on the Wednesday: a plan change from then.
-    const c1 = ok(saveCardio(cfg(), plan({ ...g, pickups: true }), addD(wk, 2)));
+    // Pick-ups switched on the day after the fourth session (re-review S3): that session is in the days before the
+    // change, so the plan from then must not place it again.
+    const on = addD(before[0]?.date ?? wk, 1);
+    expect(on > (before[0]?.date ?? '')).toBe(true);
+    const c1 = ok(saveCardio(cfg(), plan({ ...g, pickups: true }), on));
     useDocs({}, (c) => {
       Object.assign(c, c1);
     });
     const after = cardioWeekOf(wk);
-    expect(after?.changed).toBe(addD(wk, 2));
+    expect(after?.changed).toBe(on);
     expect(after?.sessions.filter((s) => s.id === FOURTH_ID)).toHaveLength(1);
+    expect(after?.sessions.find((s) => s.id === FOURTH_ID)?.date).toBe(before[0]?.date);
   });
   it('No fourth session, or no answer: none (nothing assumed)', () => {
     const wk = buildGoal(MAR).weeks.find((w) => w.kind === 'build' && (w.long ?? 0) > 120)?.monday ?? MON;

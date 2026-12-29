@@ -244,7 +244,9 @@ export function cleanPer(raw: unknown, acts: readonly Activity[]): Per | undefin
     if (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 7) out[a] = v;
   }
   const n = Object.values(out).reduce((t, v) => t + v, 0);
-  return Object.keys(out).length >= 2 && n <= 7 ? out : undefined;
+  // A count for every activity picked (one missing: one count for all, as the plan was before).
+  const all = SPORT_ORDER.filter((a) => acts.includes(a)).every((a) => out[a] != null);
+  return Object.keys(out).length >= 2 && n <= 7 && all ? out : undefined;
 }
 /**
  * Review of batch G, M1: each activity's count for a suggested week of two or more of run, ride, swim and row that
@@ -256,9 +258,11 @@ export function perOf(p: Pick<CardioPlan, 'acts' | 'per' | 'perWeek' | 'fixed' |
   const sports = SPORT_ORDER.filter((a) => p.acts.includes(a));
   if (sports.length < 2 || p.own || p.goal) return null;
   const kept = cleanPer(p.per, p.acts);
-  if (kept && sports.every((a) => kept[a] != null)) return kept;
-  const total = Math.max(1, Math.round(p.perWeek) - p.fixed.length),
-    each = Math.floor(total / sports.length),
+  if (kept) return kept;
+  const total = Math.max(1, Math.round(p.perWeek) - p.fixed.length);
+  // Fewer sessions than activities (re-review, S4): no counts can say it; it stays one count for all.
+  if (total < sports.length) return null;
+  const each = Math.floor(total / sports.length),
     spare = total % sports.length,
     out: Per = {};
   sports.forEach((a, i) => {
@@ -1818,16 +1822,10 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
   }
   const usual = cleanUsual(r.usual);
   if (usual) out.usual = usual;
-  // Batch G: each activity's count, in a suggested week only; the total is then theirs with the set sessions. A plan of
-  // two or more activities without counts (or missing one) has them worked out from its own count (perOf), so a save
-  // never changes its week (review, M1); not where that count is fewer than the activities.
-  const derived = out.own ? null : perOf({ ...out, per: cleanPer(r.per, out.acts) }),
-    per =
-      derived &&
-      perTotal(derived) <= 7 &&
-      (cleanPer(r.per, out.acts) || perTotal(derived) === out.perWeek - fixed.length)
-        ? derived
-        : undefined;
+  // Batch G: each activity's count, in a suggested week only, as saved; the total is then theirs with the set
+  // sessions. Never made up here (re-review, N1): a plan with one count builds its weeks exactly as before, past ones
+  // included; the screens share its count out to start from (perOf), and counts are kept once a change is saved.
+  const per = out.own ? undefined : cleanPer(r.per, out.acts);
   if (per) {
     out.per = per;
     out.perWeek = Math.min(7, perTotal(per) + fixed.length);

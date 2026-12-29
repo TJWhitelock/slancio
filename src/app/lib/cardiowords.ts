@@ -44,10 +44,10 @@ export function cardioLengths(p: Pick<CardioPlan, 'acts' | 'easyMins' | 'usual'>
   return sports.map((a, i) => `${NAMES[a]} ${each[i]}`).join(', ');
 }
 
-/** Review of cardio extras: a logged distance as the session's own unit: a row in metres (as the row goal), everything
- *  else as before (km or miles). The stored km is unchanged. */
+/** Review of cardio extras: a logged distance as the session's own unit: a swim or a row in metres (as their goals and
+ *  plans; re-review S6), everything else as before (km or miles). The stored km is unchanged. */
 export const logDist = (l: Pick<CardioLog, 'act' | 'km'>): string =>
-  !l.km ? '' : l.act === 'row' ? `${Math.round(l.km * 1000)} m` : fmtDist(l.km);
+  !l.km ? '' : l.act === 'row' || l.act === 'swim' ? `${Math.round(l.km * 1000)} m` : fmtDist(l.km);
 /** Cardio extras (23 Dec, running list #30): a row's own split per 500 m, on a row logged with a time and a distance:
  *  "2:05 /500 m". Never a target, never compared. */
 export function rowSplit(l: Pick<CardioLog, 'act' | 'mins' | 'km'>): string | null {

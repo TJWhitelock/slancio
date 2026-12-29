@@ -138,10 +138,16 @@ export function planTitle(p: CardioPlan): string {
 export function fixedText(p: CardioPlan): string {
   if (!p.fixed.length) return 'None';
   const order = (d: number): number => (d + 6) % 7;
-  return [...p.fixed]
-    .sort((a, b) => order(a.day) - order(b.day))
-    .map((s) => `${DN[s.day]} ${s.km && s.act !== 'class' ? fmtDist(s.km) : lower(sessionName(s))}`)
-    .join(', ');
+  return (
+    [...p.fixed]
+      .sort((a, b) => order(a.day) - order(b.day))
+      // Re-review S6: a swim or row set session by the metre ("Sat 300 m").
+      .map(
+        (s) =>
+          `${DN[s.day]} ${s.km && s.act !== 'class' ? (s.act === 'swim' || s.act === 'row' ? `${Math.round(s.km * 1000)} m` : fmtDist(s.km)) : lower(sessionName(s))}`,
+      )
+      .join(', ')
+  );
 }
 
 /** The usual next step for a fixed session past the cap: its distance (runs and rides in the person's unit), else

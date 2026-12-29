@@ -12,6 +12,7 @@ import {
   isExtraAct,
   MAX_EXTRA_NAME,
   MAX_ROUTE_NAME,
+  perOf,
   removeExtra,
   removeFixed,
   setExtra,
@@ -109,7 +110,8 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
     placed = placeDay(d).find((x) => x.key === `c${id}`),
     [mins, setMins] = useState(l?.mins != null ? String(l.mins) : ''),
     // Review of cardio extras: a row by the metre, as the row goal (kept in km, so a day gone by reads the same).
-    seedKm = l?.km != null ? (l.act === 'row' ? String(Math.round(l.km * 1000)) : String(distIn(l.km))) : '',
+    // Re-review S6: a swim by the metre too, as its plan and its name are.
+    seedKm = l?.km != null ? (metres(l.act) ? String(Math.round(l.km * 1000)) : String(distIn(l.km))) : '',
     [km, setKm] = useState(seedKm),
     [at, setAt] = useState(l?.at ?? ''),
     // Cardio extras (running list #30): a saved route's name, and a ride to work.
@@ -193,7 +195,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
                     k =
                       km === seedKm && l?.km != null
                         ? l.km
-                        : s.act === 'row'
+                        : metres(s.act)
                           ? optNum(km) == null
                             ? null
                             : (optNum(km) ?? 0) / 1000
@@ -352,7 +354,7 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
                 value={xact}
                 onPick={(a) => {
                   // Metres and km don't carry over.
-                  if ((a === 'row') !== (xact === 'row')) setKm('');
+                  if (metres(a) !== metres(xact)) setKm('');
                   setXact(a);
                 }}
                 wrap
@@ -395,10 +397,10 @@ export function CardioLogSheet({ d, id }: { d: string; id: string }): ReactNode 
             {s.act === 'class' || s.act === 'other' ? null : (
               <Input
                 type="number"
-                label={`Distance in ${s.act === 'row' ? 'metres' : distWord()} (optional)`}
+                label={`Distance in ${metres(s.act) ? 'metres' : distWord()} (optional)`}
                 value={km}
                 onChange={setKm}
-                step={s.act === 'row' ? '50' : '0.1'}
+                step={metres(s.act) ? '50' : '0.1'}
               />
             )}
           </div>
@@ -1352,8 +1354,11 @@ export function CardioCountSheet(): ReactNode {
     fixed = p?.fixed.length ?? 0,
     [n, setN] = useState(Math.max(1, (p?.perWeek ?? 3) - fixed)),
     // Batch G: with two or more activities, a count for each (one newly picked at 1).
-    many = !!p && !p.own && !p.goal && p.acts.filter((a) => a !== 'class' && a !== 'walk' && a !== 'other').length > 1,
-    [per, setPer] = useState(() => (p && many ? (cardioActs(p, p.acts).per ?? {}) : {}));
+    // Batch G: with two or more activities, a count for each, from the saved ones or the plan's one count shared out
+    // (perOf); fewer sessions than activities stays one count for all (re-review S4).
+    start = p ? perOf(p) : null,
+    many = !!start,
+    [per, setPer] = useState(() => start ?? {});
   if (!p) return <SheetPage title={COUNT_NAME}>Start a cardio plan first.</SheetPage>;
   if (many) {
     const all = Object.values(per).reduce((t, v) => t + (v ?? 0), 0),
@@ -1361,7 +1366,14 @@ export function CardioCountSheet(): ReactNode {
     return (
       <SheetPage
         title={COUNT_NAME}
-        save={{ l: 'Save', on: () => A.saveCardioPlan(cardioCounts(p, per), `${COUNT_NAME}: ${all}`) }}
+        save={{
+          l: 'Save',
+          on: () =>
+            // Unchanged on a plan with one count: nothing is saved (re-review N1), so its weeks stay as they were.
+            !p.per && JSON.stringify(per) === JSON.stringify(start)
+              ? closeSheet()
+              : A.saveCardioPlan(cardioCounts(p, per), `${COUNT_NAME}: ${all}`),
+        }}
       >
         <span hidden id="cc-l">
           {COUNT_NAME}

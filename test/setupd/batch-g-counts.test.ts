@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import * as F from '../../src/app/lib/flow.ts';
 import { cfg, putPlan } from '../../src/app/lib/docs.ts';
-import { defaultCardio, weekPlan } from '../../src/shared/model/cardio.ts';
+import { defaultCardio, perOf, weekPlan } from '../../src/shared/model/cardio.ts';
 import { exerciseOf, saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import { useDocs } from '../fixtures.ts';
 import { both, freshEach } from './helpers.ts';
@@ -30,13 +30,22 @@ describe('set-up: a count for each activity', () => {
   it('the total and the room the days you could train have, and what to do when it is past it', () => {
     // Cardio can use every day you could train (weights days too, once no other is left).
     expect(F.perTotalLine(three())).toEqual({ all: '3 a week in all', room: 'Room for 7', over: null });
-    const d = three({ gym: false, avail: [1, 3], cardioPerAct: { cycle: 2, swim: 1, row: 1 } });
+    const d = three({ gym: false, avail: [1, 3, 5], cardioPerAct: { cycle: 3, swim: 1, row: 1 } });
     expect(F.perTotalLine(d)).toEqual({
-      all: '4 a week in all',
-      room: 'Room for 2',
-      over: '2 fit the days you could train: take 2 off, or add a day.',
+      all: '5 a week in all',
+      room: 'Room for 3',
+      over: '3 fit the days you could train: take 2 off, or add a day.',
     });
-    expect(F.cardioPerOf(d)).toBe(2);
+    expect(F.cardioPerOf(d)).toBe(3);
+    // Every count at 1 and still too many (re-review S4): the line says the way out (no minus can help).
+    const e = three({ gym: false, avail: [1, 3], cardioPerAct: { cycle: 1, swim: 1, row: 1 } });
+    expect(F.perTotalLine(e)?.over).toBe(
+      'Room for 2 sessions a week: pick up to 2 activities, or add a day you could train.',
+    );
+    const one = three({ gym: false, avail: [1], cardioActs: ['cycle', 'swim'], cardioPerAct: { cycle: 1, swim: 1 } });
+    expect(F.perTotalLine(one)?.over).toBe(
+      'Room for 1 session a week: pick one activity, or add a day you could train.',
+    );
   });
   it('no one length for all: each activity’s usual length, optional, and Choose until picked', () => {
     expect(F.cardioMinsAsked(three())).toBe(false);
@@ -147,10 +156,43 @@ describe('the Cardio plan: activities and counts', () => {
 });
 
 describe('review of batch G: counts kept, never cut quietly (M1, S2)', () => {
-  it('a plan of two activities with one count: the sheet starts from it, and an unchanged save keeps 4', () => {
+  it('a plan of two activities with one count: the sheets start from it shared out, and an unchanged Save changes nothing', () => {
     const p = { ...defaultCardio('2026-12-28'), acts: ['cycle' as const, 'swim' as const], perWeek: 4 };
-    expect(F.cardioActs(p, p.acts).per).toEqual({ cycle: 2, swim: 2 });
-    expect(F.cardioActs(p, p.acts).perWeek).toBe(4);
+    expect(perOf(p)).toEqual({ cycle: 2, swim: 2 });
+    expect(F.cardioActs(p, p.acts)).toBe(p);
+  });
+  it('fewer sessions than activities (re-review S4): an unchanged Save adds nothing, another activity keeps one count', () => {
+    const p = { ...defaultCardio('2026-12-28'), acts: ['cycle' as const, 'swim' as const], perWeek: 1 };
+    expect(perOf(p)).toBeNull();
+    expect(F.cardioActs(p, p.acts)).toBe(p);
+    const q = F.cardioActs(p, ['cycle', 'swim', 'row']);
+    expect(q.per).toBeUndefined();
+    expect(q.perWeek).toBe(1);
+    expect(F.cardioActsWords(p, ['cycle', 'swim', 'row'])).toBe('');
+  });
+  it('set-up saved again with nothing changed writes nothing to a plan with one count (re-review N1)', () => {
+    expect(
+      F.saveArea(
+        'exercise',
+        three({ cardioActs: ['cycle', 'swim'], cardioPer: 4, cardioPerAct: undefined, cardioLong: 0 }),
+      ),
+    ).toBeNull();
+    // As a plan saved before batch G: one count, no counts of its own.
+    const p0 = exerciseOf(cfg()).plan?.cardio;
+    if (!p0) throw new Error('no cardio');
+    const { per: _p, ...old } = p0;
+    putPlan(ok2(saveCardio(cfg(), old, '2026-12-28')));
+    const before = JSON.stringify({ e: cfg().exercise, h: (cfg() as { history?: unknown }).history });
+    F._resetFlowForTest();
+    const back = F.draftOf('exercise') as F.ExDraft;
+    // The plan set-up makes from it shares the one count out, as the screen starts from: no change to save.
+    expect(F.fillCardio(F.fillExercise(back), '2026-12-28').per).toEqual({ cycle: 2, swim: 2 });
+    expect(
+      F.sameSuggested(exerciseOf(cfg()).plan?.cardio ?? null, F.fillCardio(F.fillExercise(back), '2026-12-28')),
+    ).toBe(true);
+    expect(F.saveArea('exercise', back)).toBeNull();
+    expect(JSON.stringify({ e: cfg().exercise, h: (cfg() as { history?: unknown }).history })).toBe(before);
+    expect(exerciseOf(cfg()).plan?.cardio?.per).toBeUndefined();
   });
   it('set-up: a second activity picked shares the count asked so far', () => {
     expect(F.perActOf(three({ cardioActs: ['cycle', 'swim'], cardioPer: 3, cardioPerAct: undefined }))).toEqual({
@@ -173,10 +215,16 @@ describe('review of batch G: counts kept, never cut quietly (M1, S2)', () => {
   });
   it('set-up: counts past the room the days have stop Next with the line, never saved cut down', () => {
     const d = three({ gym: false, avail: [1, 3], cardioPerAct: { cycle: 2, swim: 1, row: 1 } });
-    expect(F.problemOf('exercise', d)).toBe('2 fit the days you could train: take 2 off, or add a day.');
+    expect(F.problemOf('exercise', d)).toBe(
+      'Room for 2 sessions a week: pick up to 2 activities, or add a day you could train.',
+    );
   });
 });
 
+function ok2<T>(r: { ok: true; cfg: T } | { ok: false; problem: string }): T {
+  if (!r.ok) throw new Error(r.problem);
+  return r.cfg;
+}
 describe('Settings › Exercise’s “Cardio and classes” row names every activity with its count', () => {
   const value = async (): Promise<string> =>
     (
@@ -207,6 +255,13 @@ describe('Settings › Exercise’s “Cardio and classes” row names every act
     });
     save(p);
     expect(await value()).toBe('Cycle 2, Swim 1, Row 1 a week · Barre');
+  });
+  it('one count for several (fewer sessions than activities, or a plan from before): that count, as it is', async () => {
+    useDocs({}, (c) => {
+      c.settings.pilates = 0;
+    });
+    save({ ...defaultCardio('2026-12-28'), acts: ['cycle', 'swim'], perWeek: 1 });
+    expect(await value()).toBe('Cycle, Swim: 1 a week');
   });
   it('one activity: as before', async () => {
     useDocs({}, (c) => {

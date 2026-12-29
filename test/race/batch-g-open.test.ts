@@ -98,3 +98,20 @@ describe('a swim or row session is named by the metre (found on the way)', () =>
     expect(sessionTitle({ act: 'run', type: 'long', km: 10 })).toMatch(/^10 km long run$|^6\.2 mi long run$/);
   });
 });
+
+describe('swims and rows read by the metre everywhere (re-review S6)', () => {
+  it('a set session (“Sat 300 m”) and a logged swim (“300 m”)', async () => {
+    const { fixedText } = (await import(
+      /* @vite-ignore */ fileURLToPath(new URL('../../src/app/views/train/Cardio.tsx', import.meta.url))
+    )) as { fixedText: (p: CardioPlan) => string };
+    const { logDist } = await import('../../src/app/lib/cardiowords.ts');
+    expect(
+      fixedText({ ...defaultCardio(MON), fixed: [{ id: 'c1', day: 6, act: 'swim', type: 'easy', km: 0.3 }] }),
+    ).toBe('Sat 300 m');
+    expect(fixedText({ ...defaultCardio(MON), fixed: [{ id: 'c1', day: 3, act: 'row', type: 'easy', km: 2 }] })).toBe(
+      'Wed 2000 m',
+    );
+    expect(logDist({ act: 'swim', km: 0.3 })).toBe('300 m');
+    expect(logDist({ act: 'row', km: 2 })).toBe('2000 m');
+  });
+});

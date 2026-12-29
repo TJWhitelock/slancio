@@ -65,12 +65,6 @@ function weeks0(g: Goal | null): string | null {
 
 /** The days you could train (set-up's "Days you could train") without the gym days: where a goal plan's sessions go
  *  to start with. [] when they weren't given. */
-/** Some day is left for the fourth session with these run days (open point 3): never saved without one. */
-function fourthFreeOk(days: readonly number[]): boolean {
-  const c = cfg(),
-    gym = c.settings.lifts > 0 ? (exerciseOf(c).plan?.split?.weekdays ?? []) : [];
-  return fourthDays({ days: [...days] }, c.settings.trainDays, gym).length > 0;
-}
 function freeTrainDays(): number[] {
   const gym = exerciseOf(cfg()).plan?.split?.weekdays ?? [];
   return (cfg().settings.trainDays ?? []).filter((d) => !gym.includes(d));
@@ -155,7 +149,7 @@ export function GoalSheet(): ReactNode {
           // fits), its gym days, leg exercises for after the race, and lighter weeks in the same activity.
           ...goalCarry(cur, dist),
           // Kept only where it is asked (cleanGoal).
-          ...(fourth && fourthFreeOk(days) ? { fourth } : {}),
+          ...(fourth ? { fourth } : {}),
         }
       : null,
     built = goal ? buildGoal(goal) : null,
@@ -212,8 +206,10 @@ export function GoalSheet(): ReactNode {
       fail('Choose one of the options.');
       return;
     }
-    const { lineUp: _l, ...rest } = g,
-      pick = gymOpts.find((o) => o.n === gymN) ?? null;
+    const { lineUp: _l, fourth: _f, ...kept } = g,
+      pick = gymOpts.find((o) => o.n === gymN) ?? null,
+      // Re-review nit: the fourth session only with a day for it, as the row says, with the gym days picked here.
+      rest = g.fourth && fourthFree.length ? { ...kept, fourth: g.fourth } : kept;
     A.startGoalPlan(
       { ...base, own: true, goal: lineUp === 'yes' && lined.length ? { ...rest, lineUp: true } : rest },
       pick,

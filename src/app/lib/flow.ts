@@ -1710,10 +1710,12 @@ export function perActOf(d: ExDraft): Per | null {
   if (sp.length < 2) return null;
   // None yet (review, M1): the one count asked so far, shared out as the plan's cleaner does (perOf); an activity
   // picked after the counts were set starts at 1.
-  if (!d.cardioPerAct || !Object.keys(d.cardioPerAct).length)
-    return perOf({ acts: sp, perWeek: d.cardioPer ?? 2, fixed: [] }) as Per;
+  if (!d.cardioPerAct || !Object.keys(d.cardioPerAct).length) {
+    const shared = perOf({ acts: sp, perWeek: d.cardioPer ?? 2, fixed: [] });
+    if (shared) return shared;
+  }
   const out: Per = {};
-  for (const a of sp) out[a] = d.cardioPerAct[a] ?? 1;
+  for (const a of sp) out[a] = d.cardioPerAct?.[a] ?? 1;
   return out;
 }
 /** One activity's count changed (batch G). */
@@ -1739,14 +1741,18 @@ export function perTotalLine(d: ExDraft): { all: string; room: string; over: str
   const per = perActOf(d);
   if (!per) return null;
   const n = perTotal(per),
-    room = cardioMax(d);
+    room = cardioMax(d),
+    acts = Object.keys(per).length;
   return {
     all: `${n} a week in all`,
     room: `Room for ${room}`,
     over:
-      n > room
-        ? `${room} fit${room === 1 ? 's' : ''} the days you could train: take ${n - room === 1 ? 'one' : n - room} off, or add a day.`
-        : null,
+      n <= room
+        ? null
+        : // Every count at 1 already (re-review S4): the way out is fewer activities or another day, said so.
+          room < acts
+          ? `Room for ${room} ${room === 1 ? 'session' : 'sessions'} a week: pick ${room === 1 ? 'one activity' : `up to ${room} activities`}, or add a day you could train.`
+          : `${room} fit${room === 1 ? 's' : ''} the days you could train: take ${n - room === 1 ? 'one' : n - room} off, or add a day.`,
   };
 }
 /** The sports picked under "Cardio you like", with Cardio picked. */
@@ -2138,6 +2144,10 @@ export function cardioActs(p: CardioPlan, acts: Activity[]): CardioPlan {
     now = perOf(p),
     { per: _p, ...rest } = p;
   if (p.own || p.goal) return { ...rest, acts };
+  // The same activities: nothing changes (re-review S4: an unchanged Save adds nothing).
+  if (sp.join() === was.join() && acts.length === p.acts.length) return p;
+  // Fewer sessions than activities: no counts can say it, so it stays one count for all (re-review S4).
+  if (sp.length >= 2 && !p.per && Math.max(1, p.perWeek - p.fixed.length) < sp.length) return { ...rest, acts };
   if (sp.length < 2) {
     const n = sp[0] && now ? (now[sp[0]] ?? one) : one;
     return { ...rest, acts, perWeek: Math.min(7, n + p.fixed.length) };
@@ -2573,7 +2583,16 @@ const keepGoal = (cur: CardioPlan | null, p: CardioPlan): CardioPlan =>
  *  plan in place, as the goal keeps it (keepGoal; review: it is own then, so an unchanged re-run wrote it again). */
 export function sameSuggested(cur: CardioPlan | null, want: CardioPlan | null): boolean {
   if (!want || !cur || (cur.own && !cur.goal)) return false;
-  return JSON.stringify(cleanCardio(keepGoal(cur, want))) === JSON.stringify(cleanCardio(cur));
+  return JSON.stringify(cleanCardio(keepGoal(cur, asSaved(cur, want)))) === JSON.stringify(cleanCardio(cur));
+}
+/** Re-review N1: counts that only share out a one-count plan's own count, as set-up starts from (perOf), are no change:
+ *  the plan keeps its one count until something is changed. */
+function asSaved(cur: CardioPlan, want: CardioPlan): CardioPlan {
+  if (cur.per || !want.per) return want;
+  const start = perOf({ ...cur, acts: want.acts });
+  if (!start || JSON.stringify(start) !== JSON.stringify(perOf(want))) return want;
+  const { per: _p, ...rest } = want;
+  return { ...rest, perWeek: cur.perWeek };
 }
 /** Saves Your week's filled-in answers (fillExercise): the lifting (built for its length, on the preview's days), the
  *  days you could train, and the cardio plan (suggested, or your own week of set sessions, or none). Unchanged parts

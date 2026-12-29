@@ -4,6 +4,7 @@
 // other, some running never three days in a row), one longer session, set sessions on their days, the days you can
 // train, and the legs rules. The longer session goes to a run when Run is picked (the running reference's rule, race
 // plans 6a), else to the activity with the most sessions (ties: Cycle, Swim, Row). Made-up data only.
+import { readFileSync } from 'node:fs';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
@@ -18,13 +19,14 @@ import {
   loadsLegs,
   longActOf,
   type Per,
+  perOf,
   perTotal,
   type Sport,
   weekPlan,
 } from '../../src/shared/model/cardio.ts';
 import { cfg, putPlan } from '../../src/app/lib/docs.ts';
 import { addD } from '../../src/shared/model/dates.ts';
-import { exerciseOn, saveCardio } from '../../src/shared/model/exerciseplan.ts';
+import { cardioWeek, exerciseOn, saveCardio } from '../../src/shared/model/exerciseplan.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 const plan = (o: Partial<CardioPlan>): CardioPlan => ({ ...defaultCardio(MON), ...o });
@@ -68,8 +70,8 @@ describe('each activity’s count, kept and checked', () => {
     putPlan(
       ok(saveCardio(cfg(), { ...plan({ acts: ['cycle', 'swim'], perWeek: 3 }), per: { cycle: 2, swim: 2 } }, later)),
     );
-    // Before: the plan's own count shared out (review, M1).
-    expect(exerciseOn(cfg(), addD(MON, 3))?.cardio?.per).toEqual({ cycle: 2, swim: 1 });
+    // Before: one count for all, as saved (re-review, N1: no counts made up on load).
+    expect(exerciseOn(cfg(), addD(MON, 3))?.cardio?.per).toBeUndefined();
     expect(exerciseOn(cfg(), addD(MON, 3))?.cardio?.perWeek).toBe(3);
     expect(exerciseOn(cfg(), later)?.cardio?.per).toEqual({ cycle: 2, swim: 2 });
     expect(exerciseOn(cfg(), later)?.cardio?.perWeek).toBe(4);
@@ -323,26 +325,24 @@ describe('the week builder with several activities, for any plan (property-style
 });
 
 /* ---------- review of batch G: M1, S2, S3 ---------- */
-describe('a plan of several activities without counts keeps its week (review, M1)', () => {
-  it('its count is shared out as evenly as it goes, the spare ones to the earlier activities', () => {
-    expect(cleanCardio(plan({ acts: ['swim', 'cycle'], perWeek: 4 }))?.per).toEqual({ cycle: 2, swim: 2 });
-    expect(cleanCardio(plan({ acts: ['row', 'swim', 'cycle'], perWeek: 5 }))?.per).toEqual({
-      cycle: 2,
-      swim: 2,
-      row: 1,
-    });
-    // Set sessions aren't counted.
+describe('a plan of several activities with one count: its count shared out to start from (review, M1)', () => {
+  it('as evenly as it goes, the spare ones to the earlier activities; set sessions not counted', () => {
+    expect(perOf(plan({ acts: ['swim', 'cycle'], perWeek: 4 }))).toEqual({ cycle: 2, swim: 2 });
+    expect(perOf(plan({ acts: ['row', 'swim', 'cycle'], perWeek: 5 }))).toEqual({ cycle: 2, swim: 2, row: 1 });
     const fixed: CardioSession[] = [{ id: 'c1', day: 6, act: 'class', type: 'easy', cls: 'yoga' }];
-    expect(cleanCardio(plan({ acts: ['cycle', 'swim'], perWeek: 4, fixed }))?.per).toEqual({ cycle: 2, swim: 1 });
-    // Fewer than one each: one count for all, as it was.
-    expect(cleanCardio(plan({ acts: ['cycle', 'swim', 'row'], perWeek: 2 }))?.per).toBeUndefined();
+    expect(perOf(plan({ acts: ['cycle', 'swim'], perWeek: 4, fixed }))).toEqual({ cycle: 2, swim: 1 });
   });
-  it('the week holds as many sessions as before, and a count missing for one activity is worked out too', () => {
-    const c = cleanCardio(plan({ acts: ['cycle', 'swim'], perWeek: 4 })) as CardioPlan;
-    expect(week(c).sessions).toHaveLength(4);
+  it('fewer sessions than activities: none (it stays one count for all); saved counts as saved', () => {
+    expect(perOf(plan({ acts: ['cycle', 'swim', 'row'], perWeek: 2 }))).toBeNull();
+    expect(perOf({ ...plan({ acts: ['cycle', 'swim'], perWeek: 4 }), per: { cycle: 3, swim: 1 } })).toEqual({
+      cycle: 3,
+      swim: 1,
+    });
+  });
+  it('saved counts missing an activity picked are not kept: one count for all, as before', () => {
     expect(
       cleanCardio({ ...plan({ acts: ['run', 'cycle', 'swim'], perWeek: 4 }), per: { cycle: 2, swim: 2 } })?.per,
-    ).toEqual({ run: 2, cycle: 1, swim: 1 });
+    ).toBeUndefined();
   });
 });
 
@@ -382,5 +382,49 @@ describe('a mid-week change keeps the week’s counts (review, S3)', () => {
       }),
       { numRuns: 300 },
     );
+  });
+});
+
+/* ---------- re-review N1: a plan with one count builds exactly as before batch G ---------- */
+describe('a plan of several activities with one count keeps its weeks (re-review, N1)', () => {
+  // The weeks the plan code before batch G (ec075a9d) built for these plans, kept as they were
+  // (test/exercise/batch-g-old-weeks.json, made by building each plan with that code).
+  const OLD = JSON.parse(readFileSync(new URL('./batch-g-old-weeks.json', import.meta.url), 'utf8')) as Record<
+    string,
+    string[]
+  >;
+  it('loaded and cleaned, every one builds the week it built before, in past and later weeks alike', () => {
+    expect(Object.keys(OLD)).toHaveLength(108);
+    for (const [key, want] of Object.entries(OLD)) {
+      const [acts = '', n = '0', wk = '0'] = key.split('/'),
+        list = acts.split('+') as Sport[],
+        p = cleanCardio({
+          ...plan({ acts: list, perWeek: Number(n) }),
+          ...(list.includes('run') ? { runLevel: 'some' as const, runFrom: MON } : {}),
+        }) as CardioPlan;
+      expect(p.per, key).toBeUndefined();
+      const got = weekPlan({ plan: p, date: addD(MON, Number(wk)) }).sessions.map(
+        (s) => `${s.day}:${s.act}:${s.type}:${s.mins ?? ''}`,
+      );
+      expect(got, key).toEqual(want);
+    }
+  });
+  it('a past week read through the dated history is the one it had', () => {
+    useDocs();
+    putPlan(ok(saveCardio(cfg(), plan({ acts: ['cycle', 'swim'], perWeek: 4 }), MON)));
+    // A later change (counts set from today) never reaches the weeks before it.
+    putPlan(
+      ok(
+        saveCardio(
+          cfg(),
+          { ...plan({ acts: ['cycle', 'swim'], perWeek: 4 }), per: { cycle: 1, swim: 3 } },
+          addD(MON, 14),
+        ),
+      ),
+    );
+    const past = cardioWeek(cfg(), addD(MON, 7), null)?.sessions.map(
+      (s) => `${s.day}:${s.act}:${s.type}:${s.mins ?? ''}`,
+    );
+    expect(past).toEqual(OLD['cycle+swim/4/7']);
   });
 });
