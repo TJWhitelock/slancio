@@ -1,6 +1,6 @@
 // Aims per meal (food rework PR 1, owner 22 Dec 2026): the Nutrition tab's meals show each meal's aim (the day's
-// targets split 25 : 30 : 35 : 10) in place of an idea, with no shuffle and one foot line; Daily total has a small
-// aims table; "Tick it's done" shows the meal and its tick only; the meal sheet is the aim, Recent and "Type what you
+// targets split 25 : 30 : 35 : 10) in place of an idea, with no shuffle and one foot line; the day's totals have a
+// small aims table; "Tick meals" shows the meal and its tick only; the meal sheet is the aim, Recent and "Type what you
 // had". Today is unchanged. The clock is pinned (a Wednesday at 12:30), so nothing depends on the day the run is on.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
@@ -195,8 +195,10 @@ test('320 px with text at 200%: the aims rows fit, the table fits its card with 
   await expect(rows(page)).toHaveCount(4);
   await tapsAndWidth(page, 'section[aria-labelledby="mp-h"]', 320);
   await shot(page, '5-narrow-per-meal');
-  // Daily total, switched on the tab: the table fits too.
-  await meals(page).getByRole('radio', { name: 'Daily total' }).click();
+  // Enter the day's totals (batch E: chosen in Settings › What you track): the table fits too.
+  await page.goto('/#more/track');
+  await page.getByLabel('Enter the day’s totals').check();
+  await page.goto('/#diet');
   await expect(page.getByRole('table', { name: 'Aim per meal' })).toBeVisible();
   // At this size each meal's name goes above its figures, so the table fits its card: nothing scrolls inside it, and
   // every meal, figure and header (Protein too) is inside the card without scrolling.

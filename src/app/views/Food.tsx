@@ -12,10 +12,10 @@ import { openSheet, ui } from '../lib/ui.ts';
 import * as A from '../lib/actions.ts';
 import { macroRows, proteinWeek, recentFoods, tipOfDay, weekLine } from '../lib/eat.ts';
 import { words } from '../lib/words.ts';
-import { Acc, RadioGrid } from '../components/ui.tsx';
+import { Acc } from '../components/ui.tsx';
 import { Spark } from './Progress.tsx';
 import { rolling7, weeklyTrend } from '../lib/progress.ts';
-import { type MacroBy, macroBy, macroPref, mealsWords, setMacroBy } from '../lib/macroby.ts';
+import { macroBy, mealsWords } from '../lib/macroby.ts';
 import { NavBar } from '../components/NavBar.tsx';
 import { Plus } from '../components/icons.tsx';
 import { foodWeek } from '../lib/foodweek.ts';
@@ -343,8 +343,8 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
     kcalOn = tr.kcal,
     macros = tr.food === 'mfp',
     by = macroBy(d),
-    // The switch shows the choice from today on (dated); a day with its totals entered counts them whatever it says.
-    pref = macroPref(),
+    // Meal by meal that day (dated); a day with its totals entered counts them whatever it says.
+    byMealDay = dayTargets(d).byMeal,
     // Aims per meal (food rework, 22 Dec): today and the days ahead, in place of the ideas; none on a day gone by.
     aimDay = d >= today() && !frozen,
     // The day's meal rows follow its eating times (owner, 22 Dec: 3 to 6), with any other meal logged that day.
@@ -381,19 +381,6 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
           <h2 id="mp-h">{isToday ? 'Meals today' : 'Meals'}</h2>
         </div>
         {frozen ? <p className="m0 hsub saved">Saved as it was</p> : null}
-        {/* Track macros (owner, 18 Dec): the day's total or meal by meal, switched on any day. */}
-        {macros && !frozen && isToday ? (
-          <RadioGrid
-            label="How you log today"
-            items={[
-              { v: 'day', l: 'Daily total' },
-              { v: 'meal', l: 'Per meal' },
-            ]}
-            value={pref}
-            onPick={(v: MacroBy) => setMacroBy(v)}
-            className="seg tap macroby"
-          />
-        ) : null}
         {/* Track macros by the day: the hero's button enters the totals (readiness P5: no second row for it). */}
         {macros && by === 'day' && !frozen ? null : (
           // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
@@ -405,7 +392,7 @@ export function Food({ day = false }: { day?: boolean }): ReactNode {
           </ul>
         )}
         {aimShown && !(macros && by === 'day') ? <small className="foot">{aimsFoot(d)}</small> : null}
-        {ft.mfp && macros && pref === 'meal' ? (
+        {ft.mfp && macros && byMealDay ? (
           <small className="foot">
             This day’s totals are entered, so they count. Clear them to count meal by meal.
           </small>
