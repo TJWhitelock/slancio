@@ -1,7 +1,7 @@
 // Offline helper. It keeps a copy of the app's own files so Slancio opens with no signal.
 // It never stores anyone's data: requests to /api/ always go straight to the server.
 /// <reference lib="webworker" />
-import { mergedNote, type Note, NOTES, PLAIN, studyNote, workoutNote } from './shared/notes.ts';
+import { mergedNote, type Note, NOTES, PLAIN, reminderHome, studyNote, workoutNote } from './shared/notes.ts';
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -91,38 +91,42 @@ self.addEventListener('fetch', (e) => {
 });
 
 // Reminders. The push only says which reminder it is; the words are in src/shared/notes.ts (F7), so nothing personal
-// goes through the push service. Tapping one opens Slancio (or brings it to the front).
-/** Where a tap on a notification opens: Friends for a request, the post for kudos or a comment (by its random id,
- *  checked), and the app's start for a reminder. */
-function whereTo(kind: string, pid: unknown): string {
+// goes through the push service. Tapping one opens Slancio where it belongs (or brings it to the front, there).
+/** Where a tap on a notification opens: Friends for a request, Notifications for "New on your posts", and a reminder's
+ *  own tab (Tom, 28 Dec: a workout's Exercise, study's Study, a meal's Nutrition, the rest Today; two at once go by the
+ *  first). */
+function whereTo(kind: string, x?: unknown): string {
   if (kind === 'fr') return '/#friends';
-  if (kind === 'fk' || kind === 'fc')
-    return typeof pid === 'string' && /^[0-9a-f]{16}$/.test(pid) ? `/#friends/post/${pid}` : '/#feed';
-  return '/';
+  if (kind === 'fp') return '/#friends/notifications';
+  if (kind === '+') return reminderHome(Array.isArray(x) ? (x[0] as { k?: unknown } | undefined)?.k : undefined);
+  return reminderHome(kind);
 }
 self.addEventListener('push', (e) => {
   let n: Note = PLAIN, // if the message can't be read
     kind = 'plain',
     url = '/';
   try {
-    const m = e.data?.json() as { k?: unknown; p?: unknown; a?: unknown; x?: unknown; d?: unknown } | undefined,
+    const m = e.data?.json() as { k?: unknown; a?: unknown; x?: unknown } | undefined,
       v = m?.k;
     // Two or more due at once (phase 3.5): one notification, "Workout at 18:00 · Dinner".
     const both = v === '+' ? mergedNote(m?.x) : null;
     if (both) {
       n = both;
       kind = '+';
+      url = whereTo('+', m?.x);
     } else if (v === 'w') {
       n = workoutNote(m?.a);
       kind = 'w';
+      url = whereTo('w');
     } else if (v === 'y') {
       // Before a study block (phase 3.2): "Study at 19:00".
       n = studyNote(m?.a);
       kind = 'y';
+      url = whereTo('y');
     } else if (typeof v === 'string' && Object.hasOwn(NOTES, v)) {
       n = NOTES[v] ?? n;
       kind = v;
-      url = whereTo(v, m?.p);
+      url = whereTo(v);
     }
   } catch {
     /* browsers require something to be shown for every push, so the plain note above is used */
@@ -153,7 +157,7 @@ self.addEventListener('notificationclick', (e) => {
       const mine = open.find((c) => new URL(c.url).origin === self.location.origin);
       if (mine) {
         await mine.focus();
-        // A friend's: to the right page (the app follows its address).
+        // To its page, whatever tab the app was on (the app follows its address).
         if (url !== '/') await mine.navigate(url).catch(() => undefined);
       } else await self.clients.openWindow(url);
     })(),

@@ -63,11 +63,12 @@ export function Privacy(): ReactNode {
           reminders were last sent, and the address and encryption keys its push service (Apple, Google, Mozilla or
           Microsoft, depending on the phone) gave it for notifications. While any of your phones has notifications on:
           the dates and times of your workouts and study blocks for the next 14 days, which days still have something
-          left, which are days off, which are weigh-in days not yet weighed, which habits are on each day’s list (by a
-          code, never their names), and each night's quiet hours. No names, meals or weights. Which reminders were sent
-          and when, for 2 days, so the bell can list them. The notification itself says only which reminder it is, and a
-          workout's or study block's start time. It is encrypted, so the push service can see that one was sent and
-          when, but not what it says.
+          left, which are days off, which are weigh-in days not yet weighed, which of each day’s meals you have logged
+          or ticked (which meal only, never what you ate), so no reminder comes for a meal already had, which habits are
+          on each day’s list (by a code, never their names), and each night's quiet hours. No names, what you ate, or
+          weights. Which reminders were sent and when, for 2 days, so the bell can list them. The notification itself
+          says only which reminder it is, and a workout's or study block's start time. It is encrypted, so the push
+          service can see that one was sent and when, but not what it says.
         </small>
         <h2>Friends, if you use it</h2>
         <small>
@@ -78,9 +79,9 @@ export function Privacy(): ReactNode {
         <small>
           The people you approve as followers also see what you switch on in What I share, and nothing else: a card for
           the week that your phone makes from your data and sends to the database, with your finished workouts, your top
-          sets, whether you hit your study target or finished a plan or an exam, and how many days you hit your protein
-          target. The database keeps your switches, and that card until its week is over. Nothing is shared until you
-          switch it on and save, and your weight, measurements and meals are never shared.
+          sets, and whether you hit your study target or finished a plan or an exam. The database keeps your switches,
+          and that card until its week is over. Nothing is shared until you switch it on and save, and your weight,
+          measurements, meals and habits are never shared.
         </small>
         <small>
           From that card come posts in your followers' feed (a finished workout, the week's study target hit, a plan or

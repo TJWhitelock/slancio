@@ -43,6 +43,14 @@ const OLD_STAMP = [
   'CREATE TABLE remind_stamp (user TEXT PRIMARY KEY, stamp INTEGER NOT NULL, t INTEGER)',
 ];
 
+// Batch J review S1 (28 Dec): the protein share went, and its column is dropped by hand after the deploy. A shares
+// table that still has it is not the kind of risk A-7 guards against (new code never reads it), so it never takes the
+// whole app down: only What I share saves fail until the column is dropped.
+const PROTEIN_SHARES = [
+  'DROP TABLE shares',
+  'CREATE TABLE shares (user TEXT PRIMARY KEY, workouts INTEGER NOT NULL, tops INTEGER NOT NULL, target INTEGER NOT NULL, names INTEGER NOT NULL, protein INTEGER NOT NULL, updated INTEGER NOT NULL)',
+];
+
 async function refused(path: string) {
   const spy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
   const r = await call(path, { jwt });
@@ -65,6 +73,11 @@ describe('a database from before #166 is refused', () => {
   it('a reminder stamp table with no `endonly`', async () => {
     dbWith(...OLD_STAMP);
     await refused('/api/docs');
+  });
+  it('a shares table that still has `protein` is served, not refused (no whole-app 503)', async () => {
+    dbWith(...PROTEIN_SHARES);
+    expect((await call('/api/docs', { jwt })).status).toBe(200);
+    expect((await call('/', { jwt })).status).toBe(200);
   });
   it('all three together', async () => {
     dbWith(...OLD_PROFILES, ...OLD_STAMP);

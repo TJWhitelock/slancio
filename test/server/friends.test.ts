@@ -142,7 +142,7 @@ async function follows(a: Who, b: Who, bHandle: string, aHandle: string): Promis
   expect((await act(a, 'request', bHandle)).status).toBe(200);
   expect((await act(b, 'approve', aHandle)).status).toBe(200);
 }
-const ALL: Share = { workouts: true, tops: true, target: true, names: true, protein: true };
+const ALL: Share = { workouts: true, tops: true, target: true, names: true };
 const card = (week = weekNow()): Card => ({ week, workouts: { n: 1, last: { name: 'Lower A', d: week, mins: 52 } } });
 /** Sam's post (a finished workout), seen by Alex and Kim, who follow Sam. */
 async function samsPost(): Promise<string> {
@@ -237,37 +237,37 @@ describe('what is sent, and to whom', () => {
     expect((await act(ALEX, 'request', 'sam_p')).status).toBe(200);
     expect(sent).toHaveLength(0);
   });
-  it('kudos and a comment: "fk" and "fc" with the post’s id to its owner; never your own', async () => {
+  // Tom, 28 Dec: kudos and comments go combined, "New on your posts" ("fp", no post id), at most one an hour per phone.
+  it('kudos and a comment: one "fp" to the post’s owner, with no post id; never for your own', async () => {
     const pid = await samsPost();
     await phone(SAM, 'rkc');
     await phone(ALEX, 'rkc');
     expect((await kudos(ALEX, pid)).status).toBe(200);
     expect((await comment(ALEX, pid, 'Strong session!')).status).toBe(200);
-    expect(await got()).toEqual([
-      { url: ENDPOINTS[`${SAM}1`], msg: { k: 'fk', p: pid } },
-      { url: ENDPOINTS[`${SAM}1`], msg: { k: 'fc', p: pid } },
-    ]);
+    expect(await got()).toEqual([{ url: ENDPOINTS[`${SAM}1`], msg: { k: 'fp' } }]);
     sent.length = 0;
     // Sam's own kudos and comment on Sam's own post: nothing.
     expect((await kudos(SAM, pid)).status).toBe(200);
     expect((await comment(SAM, pid, 'Thanks!')).status).toBe(200);
     expect(sent).toHaveLength(0);
   });
-  it('at most one of each kind per phone in 15 minutes', async () => {
+  it('kudos and comments: at most one push an hour per phone, together; follow requests still come at once', async () => {
     await at('2026-12-14T09:00:00Z');
     const pid = await samsPost();
-    await phone(SAM, 'k');
+    await phone(SAM, 'rkc');
     await kudos(ALEX, pid);
-    await kudos(KIM, pid);
+    await comment(KIM, pid, 'Nice one');
     expect(sent).toHaveLength(1);
-    await at('2026-12-14T09:14:00Z');
-    await kudos(ALEX, pid, false);
-    await kudos(ALEX, pid);
-    expect(sent).toHaveLength(1);
-    await at('2026-12-14T09:16:00Z');
-    await kudos(KIM, pid, false);
+    await at('2026-12-14T09:59:00Z');
     await kudos(KIM, pid);
-    expect(sent).toHaveLength(2);
+    await comment(ALEX, pid, 'Again');
+    expect(sent).toHaveLength(1);
+    // A follow request in that hour still comes at once.
+    await act(JO, 'request', 'sam_p');
+    expect((await got()).map((g) => g.msg)).toEqual([{ k: 'fp' }, { k: 'fr' }]);
+    await at('2026-12-14T10:00:00Z');
+    await comment(KIM, pid, 'Later');
+    expect(sent).toHaveLength(3);
   });
   it('a phone the push service says is gone is forgotten', async () => {
     const pid = await samsPost();
@@ -392,16 +392,16 @@ describe('review r1', () => {
     await kudos(ALEX, pid);
     expect(sent).toHaveLength(1);
   });
-  it('kudos given again (not taken back first) after the 15 minutes sends nothing: only new kudos count (review r2)', async () => {
+  it('kudos given again (not taken back first) after the hour sends nothing: only new kudos count (review r2)', async () => {
     await at('2026-12-14T09:00:00Z');
     const pid = await samsPost();
     await phone(SAM, 'k');
     await kudos(ALEX, pid);
     expect(sent).toHaveLength(1);
-    await at('2026-12-14T09:20:00Z');
+    await at('2026-12-14T10:20:00Z');
     await kudos(ALEX, pid);
     expect(sent).toHaveLength(1);
-    // Someone new does send one, now the 15 minutes are up.
+    // Someone new does send one, now the hour is up (Tom, 28 Dec: at most one an hour).
     await kudos(KIM, pid);
     expect(sent).toHaveLength(2);
   });
@@ -412,7 +412,7 @@ describe('review r1', () => {
     expect(j(await api(SAM, '/api/social')).unseen).toBe(1);
     await api(SAM, '/api/social/share', {
       method: 'PUT',
-      body: { workouts: false, tops: true, target: true, names: true, protein: true },
+      body: { workouts: false, tops: true, target: true, names: true },
     });
     expect((await bell(SAM)).items).toEqual([]);
     expect(j(await api(SAM, '/api/social')).unseen).toBe(0);
@@ -423,16 +423,16 @@ describe('review r1', () => {
     expect((await bell(SAM)).items).toHaveLength(1);
     await api(SAM, '/api/social/share', {
       method: 'PUT',
-      body: { workouts: false, tops: true, target: true, names: true, protein: true },
+      body: { workouts: false, tops: true, target: true, names: true },
     });
     expect((await bell(SAM)).items).toEqual([]);
   });
-  it('the 15-minute record stays with the phone for the same person, and starts again for someone else', async () => {
+  it('the hour’s record stays with the phone for the same person, and starts again for someone else', async () => {
     const pid = await samsPost();
     await phone(SAM, 'k');
     await kudos(ALEX, pid);
     expect(sent).toHaveLength(1);
-    // Sam saves the phone again (another switch on): still within the 15 minutes.
+    // Sam saves the phone again (another switch on): still within the hour.
     await phone(SAM, 'kc');
     await kudos(KIM, pid);
     expect(sent).toHaveLength(1);

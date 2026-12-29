@@ -8,6 +8,7 @@ import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fakePush } from './fakepush.ts';
 import { fixturePlan, seed, who } from './fixture.ts';
 import { closeSettings, goTab, openSettings } from './shell.ts';
+import { switchOnAt } from './pick.ts';
 
 /** Wednesday 16 Dec 2026, 12:30. */
 const AT = new Date(2026, 11, 16, 12, 30);
@@ -347,7 +348,8 @@ test('meal reminders follow: a morning snack’s reminder, kept but not sent at 
   for (const n of ['Breakfast', 'Morning snack', 'Lunch', 'Afternoon snack', 'Dinner'])
     await expect(page.getByRole('switch', { name: `${n} reminder` })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Evening snack reminder' })).toHaveCount(0);
-  await page.getByRole('switch', { name: 'Morning snack reminder' }).click();
+  // Nothing pre-filled (batch J): its time is picked on the wheels.
+  await switchOnAt(page, 'Morning snack reminder', '10:30');
   await expect(page.getByRole('status').filter({ hasText: 'Notifications saved.' })).toBeVisible();
   await expect.poll(() => sent.at(-1)).toEqual({ amsnack: '10:30' });
   await page.getByRole('switch', { name: 'Breakfast reminder' }).scrollIntoViewIfNeeded();

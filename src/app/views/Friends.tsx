@@ -11,7 +11,6 @@ import {
   type Found,
   findPeople,
   giveKudos,
-  loadCards,
   loadFeed,
   loadFriend,
   loadActivity,
@@ -26,12 +25,13 @@ import {
   socialAct,
   type Standing,
 } from '../lib/social.ts';
-import { cardRows, summaryLine, thisWeeksCard, weekDates } from '../lib/sharecard.ts';
+import { cardRows, thisWeeksCard, weekDates } from '../lib/sharecard.ts';
 import { addD, dayName, dow, fmtD, today, wkStart } from '../../shared/model/dates.ts';
 import type { Card } from '../../shared/social.ts';
 import {
   claimFocus,
   type FriendsView,
+  go,
   openFriend,
   openFriends,
   openPost,
@@ -42,20 +42,17 @@ import {
 } from '../lib/ui.ts';
 import { COMMENT_MAX, looksLikeEmail, searchQuery } from '../../shared/social.ts';
 import { NavBar } from '../components/NavBar.tsx';
-import { ago, bellWords, takeTypeNext } from '../components/Bell.tsx';
-import { Bubble, Clock, Kudos, Search } from '../components/icons.tsx';
-import { cachedSent, loadSent, type SentItem, sentWhen } from '../lib/notify.ts';
+import { ago, commentWords, kudosWords, postRows, takeTypeNext } from '../components/Bell.tsx';
+import { Bubble, ChevronDown, Clock, Gear, Kudos, Search } from '../components/icons.tsx';
+import { cachedSent, loadSent, onHere, type SentItem, sentTab, sentWhen } from '../lib/notify.ts';
 import { MoreIcon } from '../components/ui.tsx';
 import { Group } from './settings/parts.tsx';
 
-/** Asks the account for your profile and lists (and the cards of the people you follow) when the page opens, and
- *  again when the app comes back to the front. */
+/** Asks the account for your profile and lists when the page opens, and again when the app comes back to the front. */
 function useSocial(): void {
   useEffect(() => {
     const look = (): void => {
-      void loadSocial().then(() => {
-        if (social.me) void loadCards();
-      });
+      void loadSocial();
     };
     look();
     const back = (): void => {
@@ -287,7 +284,7 @@ export function FriendsPage(): ReactNode {
           <FriendsTabs />
           <div id="fr-panel" role="tabpanel" aria-labelledby={`frtab-${ui.friendsView}`}>
             {followers ? <Requests /> : <PeopleSearch />}
-            <Lists view={ui.friendsView} following={s.following} followers={s.followers} cards={s.cards} />
+            <Lists view={ui.friendsView} following={s.following} followers={s.followers} />
           </div>
         </>
       )}
@@ -609,12 +606,10 @@ function Lists({
   view,
   following,
   followers,
-  cards,
 }: {
   view: FriendsView;
   following: Person[];
   followers: Person[];
-  cards: Record<string, Card | null> | undefined;
 }): ReactNode {
   const menu = (p: Person, list: 'following' | 'followers') => (
     <button
@@ -639,23 +634,21 @@ function Lists({
   return view === 'following' ? (
     <Group id="fr-following" title="People you follow" count={following.length}>
       {following.length ? (
+        // No weekly totals side by side (the habits research; Tom, 28 Dec): a person's week is on their profile.
         following.map((p) => {
-          // Their line from this week's card, once the cards have come (never a guess before).
-          const line = cards ? summaryLine(cards[p.handle]) : null;
           return (
             <div className="row frrow" key={p.handle}>
               <button
                 type="button"
                 className="frwho"
                 data-opener={`fr-p-${p.handle}`}
-                aria-label={`${p.name}, @${p.handle}${line ? `. ${line}` : ''}`}
+                aria-label={`${p.name}, @${p.handle}`}
                 onClick={() => openFriend(p.handle)}
               >
                 <Face name={p.name} handle={p.handle} {...(p.pic ? { pic: p.pic } : {})} size="sm" />
                 <span className="lbl">
                   <span className="what clip">{p.name}</span>
                   <small className="clip">@{p.handle}</small>
-                  {line ? <small className="frsum">{line}</small> : null}
                 </span>
               </button>
               {menu(p, 'following')}
@@ -913,9 +906,8 @@ function WeekCard({ name, card }: { name: string; card: Card | null }): ReactNod
   );
 }
 
-/** The bell's page (13 Dec, like Strava's; on every tab since 16 Dec): see components/Bell.tsx. Friends and reminders
- *  already sent, newest first, in one list. */
-type Entry = { k: 'friend'; at: number; x: BellItem } | { k: 'sent'; at: number; x: SentItem };
+/** The bell's page (13 Dec, like Strava's): see components/Bell.tsx. People first (Tom, 28 Dec): requests, then what
+ *  people did on your posts, then the reminders sent to this phone, folded into one row. */
 export function NotificationsPage(): ReactNode {
   // Opened from a link or a reload: your profile first (review r1 #2).
   useEffect(() => {
@@ -927,7 +919,9 @@ export function NotificationsPage(): ReactNode {
     [before, setBefore] = useState<number | null>(null),
     // Reminders sent (phase 2): null while loading or if they couldn't be read (the rest still shows).
     [sentItems, setSent] = useState<SentItem[] | null | undefined>(cachedSent),
-    list = useRef<HTMLUListElement>(null),
+    // "Sent to this phone": folded until opened.
+    [unfolded, setUnfolded] = useState(false),
+    list = useRef<HTMLDivElement>(null),
     here = useRef(true);
   const load = (): void => {
     setFailed(false);
@@ -965,32 +959,38 @@ export function NotificationsPage(): ReactNode {
   }, [ready]);
   const friendItems = ready ? social.activity?.items : [],
     seen = before ?? social.activity?.seen ?? 0,
-    // Still loading Friends (with a handle) or the reminders sent: the list waits, so "Nothing new yet" never shows
+    // Still loading Friends (with a handle) or the reminders sent: the page waits, so "No notifications." never shows
     // before they come (review).
     waiting = (ready && !friendItems && !failed) || (!social.loaded && !social.failed) || sentItems === undefined,
-    entries: Entry[] = [
-      ...(friendItems ?? []).map((x) => ({ k: 'friend' as const, at: x.at, x })),
-      ...(sentItems ?? []).map((x) => ({ k: 'sent' as const, at: x.at, x })),
-    ].sort((a, b) => b.at - a.at);
-  const tap = (x: BellItem): void => {
-    if (x.kind === 'r') openFriends('followers');
-    else if (x.pid) openPost(x.pid);
-  };
+    requests = (friendItems ?? []).filter((x) => x.kind === 'r'),
+    posts = postRows(friendItems ?? []),
+    sent = sentItems ?? [];
   const answer = async (x: BellItem, what: 'approve' | 'decline'): Promise<void> => {
     const r = await socialAct(what, x.handle);
     if (r === true) say(what === 'approve' ? `${x.name} now follows you` : `Declined ${x.name}`);
     else toast(r);
     if (r === true) await loadActivity();
-    // The buttons went with the request: the focus goes to the list, or the page's heading if that was the last one
+    // The buttons went with the request: the focus goes to the lists, or the page's heading if that was the last one
     // (review r1). If it failed they are still there, and so is the focus.
     if (r !== true) return;
     if (list.current) {
       if (!list.current.contains(document.activeElement)) list.current.focus();
     } else document.querySelector<HTMLElement>('#app .navbar h1')?.focus();
   };
+  const gear = (
+    <button
+      type="button"
+      className="iconbtn"
+      aria-label="Notification settings"
+      data-opener="nt-settings"
+      onClick={() => go('more', 'notify')}
+    >
+      <Gear />
+    </button>
+  );
   return (
     <>
-      <NavBar title="Notifications" />
+      <NavBar title="Notifications" trailing={gear} />
       {/* No handle: nothing about Friends here (the bell is for reminders too, 16 Dec). */}
       {failed || (!social.loaded && social.failed) ? (
         <p className="ntnote">
@@ -1000,71 +1000,147 @@ export function NotificationsPage(): ReactNode {
           </button>
         </p>
       ) : null}
+      {sentItems === null && !waiting ? <p className="ntnote">Reminders sent couldn’t be loaded.</p> : null}
       {waiting ? (
         <p className="empty" aria-busy="true">
           Loading…
         </p>
-      ) : !entries.length ? (
-        <p className="empty">Nothing new yet.</p>
+      ) : !requests.length && !posts.length && !sent.length ? (
+        sentItems === null ? null : (
+          <section className="card ntempty">
+            <p className="m0">No notifications.</p>
+            {onHere() ? null : (
+              <button type="button" className="btn tonal self-center" onClick={() => go('more', 'notify')}>
+                Notification settings
+              </button>
+            )}
+          </section>
+        )
       ) : (
-        // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
-        <ul role="list" className="ntlist" ref={list} tabIndex={-1} aria-label="Notifications">
-          {entries.map((e, idx) => {
-            if (e.k === 'sent') {
-              return (
-                <li key={`sent-${e.x.k}-${e.x.at}-${idx}`} className="sent">
-                  <span className="ntrow">
-                    <span className="av ntic" aria-hidden="true">
-                      <Clock />
-                    </span>
-                    <span className="lbl">
-                      <b>{e.x.title}</b>
-                      <small>Reminder sent {sentWhen(e.x.at)}</small>
-                    </span>
-                  </span>
-                </li>
-              );
-            }
-            const x = e.x,
-              w = bellWords(x),
-              fresh = x.at > seen;
-            return (
-              <li key={`${x.kind}-${x.handle}-${x.pid ?? ''}-${x.at}`} className={fresh ? 'new' : undefined}>
-                <button type="button" className="ntrow" onClick={() => tap(x)}>
-                  <Face name={x.name} handle={x.handle} {...(x.pic ? { pic: x.pic } : {})} />
-                  <span className="lbl">
-                    <b>
-                      {w.what}
-                      {fresh ? <span className="sr">, unread</span> : null}
-                    </b>
-                    <span>{w.sub}</span>
-                    <small>{ago(x.at)}</small>
-                  </span>
-                </button>
-                {x.kind === 'r' ? (
-                  <span className="frbtns">
-                    <button
-                      type="button"
-                      className="btn tonal sm"
-                      aria-label={`Decline ${x.name}`}
-                      onClick={() => void answer(x, 'decline')}
+        <div className="ntlists" ref={list} tabIndex={-1}>
+          {requests.length ? (
+            <section aria-labelledby="nt-req">
+              <h2 id="nt-req" className="nthead">
+                Requests
+              </h2>
+              {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+              <ul role="list" className="ntlist">
+                {requests.map((x) => {
+                  const fresh = x.at > seen;
+                  return (
+                    <li key={`r-${x.handle}-${x.at}`} className={fresh ? 'new' : undefined}>
+                      <button type="button" className="ntrow" onClick={() => openFriends('followers')}>
+                        <Face name={x.name} handle={x.handle} {...(x.pic ? { pic: x.pic } : {})} />
+                        <span className="lbl">
+                          <b>
+                            {x.name} wants to follow you
+                            {fresh ? <span className="sr">, unread</span> : null}
+                          </b>
+                          <small>@{x.handle}</small>
+                        </span>
+                      </button>
+                      <span className="frbtns">
+                        <button
+                          type="button"
+                          className="btn tonal sm"
+                          aria-label={`Decline ${x.name}`}
+                          onClick={() => void answer(x, 'decline')}
+                        >
+                          Decline
+                        </button>
+                        <button
+                          type="button"
+                          className="btn sm"
+                          aria-label={`Approve ${x.name}`}
+                          onClick={() => void answer(x, 'approve')}
+                        >
+                          Approve
+                        </button>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
+          {posts.length ? (
+            <section aria-labelledby="nt-posts">
+              <h2 id="nt-posts" className="nthead">
+                On your posts
+              </h2>
+              {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
+              <ul role="list" className="ntlist">
+                {posts.map((r, i) => {
+                  const fresh = r.at > seen,
+                    who = r.k === 'kudos' ? r.who : [r.x],
+                    pid = r.k === 'kudos' ? r.pid : r.x.pid;
+                  return (
+                    <li
+                      // A comment's time is to the minute, so the place in the list keeps two from one person apart.
+                      key={r.k === 'kudos' ? `k-${r.pid}` : `c-${r.x.handle}-${r.x.pid ?? ''}-${r.at}-${i}`}
+                      className={fresh ? 'new' : undefined}
                     >
-                      Decline
-                    </button>
-                    <button
-                      type="button"
-                      className="btn sm"
-                      aria-label={`Approve ${x.name}`}
-                      onClick={() => void answer(x, 'approve')}
-                    >
-                      Approve
-                    </button>
-                  </span>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
+                      <button type="button" className="ntrow" onClick={() => (pid ? openPost(pid) : undefined)}>
+                        <span className={`ntfaces n${Math.min(3, who.length)}`}>
+                          {who.slice(0, 3).map((p) => (
+                            <Face key={p.handle} name={p.name} handle={p.handle} {...(p.pic ? { pic: p.pic } : {})} />
+                          ))}
+                        </span>
+                        <span className="lbl">
+                          <b>
+                            {r.k === 'kudos' ? kudosWords(r.who) : commentWords(r.x)}
+                            {fresh ? <span className="sr">, unread</span> : null}
+                          </b>
+                          <small>
+                            {r.post} · {ago(r.at)}
+                          </small>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ) : null}
+          {sent.length ? (
+            // Reminders already came as notifications: never shaded, and they never light the dot.
+            <section className="ntsent" aria-label="Sent to this phone">
+              <button
+                type="button"
+                className="ntrow ntfold"
+                aria-expanded={unfolded}
+                aria-controls="nt-sent"
+                onClick={() => setUnfolded((v) => !v)}
+              >
+                <span className="lbl">
+                  <b>Sent to this phone</b>
+                  <small>
+                    {sent.length} {sent.length === 1 ? 'reminder' : 'reminders'} in the last 2 days
+                  </small>
+                </span>
+                <ChevronDown />
+              </button>
+              {unfolded ? (
+                // biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none
+                <ul role="list" className="ntlist" id="nt-sent">
+                  {sent.map((x, idx) => (
+                    <li key={`sent-${x.k}-${x.at}-${idx}`} className="sent">
+                      <button type="button" className="ntrow" onClick={() => go(sentTab(x.k))}>
+                        <span className="av ntic" aria-hidden="true">
+                          <Clock />
+                        </span>
+                        <span className="lbl">
+                          <b>{x.title}</b>
+                          <small>{sentWhen(x.at)}</small>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </section>
+          ) : null}
+        </div>
       )}
     </>
   );

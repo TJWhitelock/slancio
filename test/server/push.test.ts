@@ -142,6 +142,7 @@ describe('when a reminder is due', () => {
   const s = (o: Partial<Sub> = {}): Sub => ({
     user: 'alex@example.com',
     endpoint: FCM,
+    t: 0,
     p256dh: '',
     auth: '',
     tz: 'Europe/London',
@@ -356,11 +357,8 @@ describe('the reminders API', () => {
       habits: {},
     });
     expect(JSON.parse((await get(sam)).text)).toEqual({ sub: null });
-    // Someone else can't delete it, or send to it.
+    // Someone else can't delete it.
     await call('/api/push', { method: 'DELETE', jwt: sam, body: JSON.stringify({ endpoint: FCM }) });
-    expect(
-      (await call('/api/push/test', { method: 'POST', jwt: sam, body: JSON.stringify({ endpoint: FCM }) })).status,
-    ).toBe(404);
     expect(JSON.parse((await get(alex)).text)).toEqual({
       morning: '07:30',
       evening: '21:00',
@@ -435,9 +433,8 @@ describe('the reminders API', () => {
     sqlite.exec(`UPDATE push SET m_sent = '2026-12-08'`);
     await call('/api/push', { method: 'PUT', jwt: sam, body: sub() });
     expect(sqlite.prepare('SELECT user, m_sent FROM push').all()).toEqual([{ user: 'sam@example.com', m_sent: null }]);
-    // The first person no longer has it: no test, and their delete doesn't touch it.
+    // The first person no longer has it: their delete doesn't touch it.
     const ep = JSON.stringify({ endpoint: FCM });
-    expect((await call('/api/push/test', { method: 'POST', jwt: alex, body: ep })).status).toBe(404);
     await call('/api/push', { method: 'DELETE', jwt: alex, body: ep });
     expect(sqlite.prepare('SELECT user FROM push').all()).toEqual([{ user: 'sam@example.com' }]);
   });
@@ -455,19 +452,27 @@ describe('the reminders API', () => {
         .status,
     ).toBe(200);
   });
-  it('sends a test, encrypted and signed, and forgets a phone that has gone', async () => {
+  // "Send a test" went with the end of beta testing (owner, 17 Dec; Tom, 28 Dec): its route is gone.
+  it('has no test route any more', async () => {
     await call('/api/push', { method: 'PUT', jwt: alex, body: sub() });
-    const test = () => call('/api/push/test', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) });
-    expect((await test()).status).toBe(200);
+    expect(
+      (await call('/api/push/test', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) })).status,
+    ).toBe(404);
+    expect(sent).toHaveLength(0);
+  });
+  it('sends a reminder encrypted and signed, and forgets a phone that has gone', async () => {
+    await call('/api/push', { method: 'PUT', jwt: alex, body: sub() });
+    const morning = (iso: string) => runReminders({ ...env, DB: db }, new Date(iso));
+    expect((await morning('2026-12-08T07:31:00Z')).sent).toBe(1);
     expect(sent).toHaveLength(1);
     expect(sent[0]?.url).toBe(FCM);
     expect(sent[0]?.headers.get('content-encoding')).toBe('aes128gcm');
     expect(sent[0]?.headers.get('authorization')).toMatch(/^vapid t=.+, k=/);
     expect(sent[0]?.headers.get('ttl')).toBe('1800');
     expect(sent[0]?.headers.get('urgency')).toBe('normal');
-    expect(await decrypt(sent[0]?.body ?? new Uint8Array())).toBe('{"k":"t"}');
+    expect(await decrypt(sent[0]?.body ?? new Uint8Array())).toBe('{"k":"m"}');
     reply = 410;
-    expect((await test()).status).toBe(410);
+    expect((await morning('2026-12-09T07:31:00Z')).gone).toBe(1);
     expect(sqlite.prepare('SELECT COUNT(*) AS n FROM push').get()).toEqual({ n: 0 });
   });
   it('still lets a phone be removed after the site’s keys are taken away', async () => {
@@ -510,7 +515,7 @@ describe('the scheduled run', () => {
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-08T21:05:00Z'))).sent).toBe(1);
     expect((await runReminders({ ...env, DB: db }, new Date('2026-12-09T07:31:00Z'))).sent).toBe(1);
   });
-  it('a paused phone gets nothing: no morning, meal, workout or Friends notification, and no test', async () => {
+  it('a paused phone gets nothing: no morning, meal, workout or Friends notification', async () => {
     await add({ evening: '21:00', meals: { lunch: '12:30' }, work: 15, friends: 'k', paused: true });
     await call('/api/push/schedule', {
       method: 'PUT',
@@ -528,16 +533,10 @@ describe('the scheduled run', () => {
     expect(
       await sendFriendPush(
         { ...env, DB: db },
-        { to: 'alex@example.com', kind: 'k', pid: 'p1' },
+        { to: 'alex@example.com', kind: 'k' },
         Date.parse('2026-12-08T12:00:00Z'),
       ),
     ).toBe(0);
-    // Reminders off on this phone (17 Dec): the test is refused too, and nothing goes to the push service.
-    const before = sent.length;
-    expect(
-      (await call('/api/push/test', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) })).status,
-    ).toBe(409);
-    expect(sent.length).toBe(before);
     // Back on, the same switches: each kind comes again (so the zeros above were the pause, not something else).
     await add({ evening: '21:00', meals: { lunch: '12:30' }, work: 15, friends: 'k', paused: false });
     await call('/api/push/schedule', {
@@ -556,7 +555,7 @@ describe('the scheduled run', () => {
     expect(
       await sendFriendPush(
         { ...env, DB: db },
-        { to: 'alex@example.com', kind: 'k', pid: 'p1' },
+        { to: 'alex@example.com', kind: 'k' },
         Date.parse('2026-12-09T12:00:00Z'),
       ),
     ).toBe(1);
@@ -879,6 +878,18 @@ describe('before a workout (16 Dec, phase 1)', () => {
     // Ttl follows F4: 30 minutes.
     expect(sent.at(-1)?.headers.get('TTL')).toBe('1800');
   });
+  // Audit change 3 (Tom, 28 Dec): a meal logged or ticked ('n', by the meals' letters) has no reminder that day.
+  it('a meal logged or ticked ("n") gets no reminder that day; the others, and the next day, still come', async () => {
+    await phone({ morning: null, meals: { breakfast: '08:00', lunch: '12:30', evesnack: '21:00' }, work: null });
+    expect((await put([['2026-12-08|l,me', 'n']])).status).toBe(200);
+    expect((await run('2026-12-08T08:01:00Z')).sent).toBe(1);
+    expect((await run('2026-12-08T12:31:00Z')).sent).toBe(0);
+    expect((await run('2026-12-08T21:01:00Z')).sent).toBe(0);
+    expect((await run('2026-12-09T12:31:00Z')).sent).toBe(1);
+    // Only the six letters, each once at most, after a day: anything else is refused.
+    for (const bad of ['2026-12-08|x', '2026-12-08|', '2026-12-08|l,l,l,l,l,l,l', '2026-12-08T12:00', 'l'])
+      expect((await put([[bad, 'n']], 3000)).status, bad).toBe(400);
+  });
   // Review (16 Dec): the last phone gone by itself (its push service says so) takes the schedule with it too.
   it('a phone whose push service says it has gone takes the schedule with it when it was the last', async () => {
     await phone({ morning: '07:30', work: null });
@@ -934,14 +945,14 @@ describe('before a workout (16 Dec, phase 1)', () => {
     expect(
       await sendFriendPush(
         { ...env, DB: db },
-        { to: 'alex@example.com', kind: 'k', pid: 'p1' },
+        { to: 'alex@example.com', kind: 'k' },
         Date.parse('2026-12-08T23:00:00Z'),
       ),
     ).toBe(0);
     expect(
       await sendFriendPush(
         { ...env, DB: db },
-        { to: 'alex@example.com', kind: 'k', pid: 'p1' },
+        { to: 'alex@example.com', kind: 'k' },
         Date.parse('2026-12-08T12:00:00Z'),
       ),
     ).toBe(1);
@@ -976,7 +987,7 @@ describe('before a workout (16 Dec, phase 1)', () => {
     expect(quietNow('Europe/London', new Date('2026-12-10T23:30:00Z'), marks)).toBe(true);
     expect(quietNow('Europe/London', new Date('2026-12-10T21:45:00Z'), marks)).toBe(false);
     const friend = (iso: string) =>
-      sendFriendPush({ ...env, DB: db }, { to: 'alex@example.com', kind: 'k', pid: 'p1' }, Date.parse(iso));
+      sendFriendPush({ ...env, DB: db }, { to: 'alex@example.com', kind: 'k' }, Date.parse(iso));
     // Kudos at 21:40 waits (the fixed hours would have let it through); at 06:05 it comes (they would have held it).
     expect(await friend('2026-12-08T21:40:00Z')).toBe(0);
     expect(await friend('2026-12-09T06:05:00Z')).toBe(1);
@@ -1049,14 +1060,14 @@ describe('before a workout (16 Dec, phase 1)', () => {
     expect(
       await sendFriendPush(
         { ...env, DB: db },
-        { to: 'alex@example.com', kind: 'k', pid: 'p1' },
+        { to: 'alex@example.com', kind: 'k' },
         Date.parse('2026-12-08T12:30:00Z'),
       ),
     ).toBe(1);
     expect(
       await sendFriendPush(
         { ...env, DB: db },
-        { to: 'sam@example.com', kind: 'k', pid: 'p1' },
+        { to: 'sam@example.com', kind: 'k' },
         Date.parse('2026-12-08T12:30:00Z'),
       ),
     ).toBe(0);
@@ -1090,6 +1101,32 @@ describe('before a workout (16 Dec, phase 1)', () => {
     expect((await phone({ morning: '07:30', work: null, weigh: 'yes' })).status).toBe(400);
     expect((await phone({ morning: '07:30', work: null, weigh: undefined })).status).toBe(400);
     expect((await put([['2026-12-10T07:00', 'g']], 3000)).status).toBe(400);
+  });
+  // Audit change 6 (Tom, 28 Dec): the study cap of 3 blocks a day is kept by the server too; "10 min before" adds no
+  // blocks, only a second push for each of the 3.
+  it('study: 3 blocks a day per person on the server, the first by time; "10 min before" adds no blocks', async () => {
+    expect((await phone({ morning: null, work: null, study: 10 })).status).toBe(200);
+    // Five on one day, out of order, and one the next day.
+    await put([
+      ['2026-12-08T21:00', 'y'],
+      ['2026-12-08T08:00', 'y'],
+      ['2026-12-08T19:00', 'y'],
+      ['2026-12-08T12:00', 'y'],
+      ['2026-12-08T15:00', 'y'],
+      ['2026-12-09T21:00', 'y'],
+    ]);
+    expect(
+      (sqlite.prepare("SELECT at FROM remind WHERE k = 'y' ORDER BY at").all() as { at: string }[]).map((r) => r.at),
+    ).toEqual(['2026-12-08T08:00', '2026-12-08T12:00', '2026-12-08T15:00', '2026-12-09T21:00']);
+    // Rows stored some other way (an older schedule) are capped when sending too.
+    sqlite.exec("INSERT INTO remind (user, at, k) VALUES ('alex@example.com', '2026-12-08T19:00', 'y')");
+    let pushes = 0;
+    for (let m = 7 * 60; m < 23 * 60; m++) {
+      const at = `2026-12-08T${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00Z`;
+      pushes += (await run(at)).sent;
+    }
+    // Three blocks, each 10 minutes before and at the start.
+    expect(pushes).toBe(6);
   });
   // Phase 3.2 (16 Dec): before study blocks, at the start (it may go up to 10 minutes in), and 10 minutes before
   // only if asked. A chosen time, so quiet hours don't hold it.
@@ -1175,7 +1212,7 @@ describe('before a workout (16 Dec, phase 1)', () => {
     expect((await run('2026-12-08T17:46:00Z')).sent).toBe(0);
     // Words: "Workout at 18:00 · Dinner", no body; unknown kinds and Friends left out.
     expect(mergedNote([{ k: 'w', a: '18:00' }, { k: 'd' }])).toEqual({ title: 'Workout at 18:00 · Dinner', body: '' });
-    expect(mergedNote([{ k: 'zz' }, { k: 'fk' }])).toBeNull();
+    expect(mergedNote([{ k: 'zz' }, { k: 'fp' }])).toBeNull();
     expect(mergedNote('x')).toBeNull();
   });
   it('a failed merged push gives each back by its own rule; one alone is sent as before', async () => {
@@ -1233,10 +1270,6 @@ describe('before a workout (16 Dec, phase 1)', () => {
     expect((await run('2026-12-08T07:31:00Z')).sent).toBe(1);
     expect(await body()).toEqual({ k: 'm' });
     expect(
-      (await call('/api/push/test', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) })).status,
-    ).toBe(200);
-    expect(await body()).toEqual({ k: 't' });
-    expect(
       JSON.parse(
         (await call('/api/push/get', { method: 'POST', jwt: alex, body: JSON.stringify({ endpoint: FCM }) })).text,
       ),
@@ -1281,6 +1314,50 @@ describe('before a workout (16 Dec, phase 1)', () => {
     // Opened again: a new schedule, and it comes back.
     await put([['2026-12-14', 'x']], 2000);
     expect((await run('2026-12-14T21:02:00Z')).sent).toBe(1);
+  });
+  // Audit change 2 (Tom, 28 Dec): as the evening one, the morning and meal reminders stop after 7 days with no schedule
+  // sent (the app not opened), and come back on the next open: a schedule sent, or this phone saved again.
+  it('morning and meal reminders stop after 7 days with no schedule sent, and come back on the next open', async () => {
+    await phone({ morning: '07:30', meals: { lunch: '12:30' }, work: null });
+    await put([['2026-12-20', 'x']]);
+    const day = 86_400_000,
+      at = Date.parse('2026-12-14T07:31:00Z'),
+      age = (d: number) => {
+        sqlite.exec(`UPDATE remind_stamp SET t = ${at - d * day}`);
+        sqlite.exec(`UPDATE push SET t = ${at - d * day}, m_sent = NULL, meals_sent = NULL`);
+      };
+    age(6);
+    expect((await run('2026-12-14T07:31:00Z')).sent).toBe(1);
+    expect((await run('2026-12-14T12:31:00Z')).sent).toBe(1);
+    age(8);
+    expect((await run('2026-12-14T07:31:00Z')).sent).toBe(0);
+    expect((await run('2026-12-14T12:31:00Z')).sent).toBe(0);
+    // Opened again: a new schedule, and they come back.
+    await put([['2026-12-20', 'x']], 2000);
+    expect((await run('2026-12-14T07:32:00Z')).sent).toBe(1);
+    // Or this phone saved again (the app sends it once a day when opened), with no schedule at all.
+    sqlite.exec('DELETE FROM remind_stamp');
+    sqlite.exec(`UPDATE push SET t = ${at - 8 * day}, m_sent = NULL`);
+    expect((await run('2026-12-14T07:33:00Z')).sent).toBe(0);
+    sqlite.exec(`UPDATE push SET t = ${at - day}`);
+    expect((await run('2026-12-14T07:34:00Z')).sent).toBe(1);
+  });
+  // Review nit (28 Dec): a Friends push the push service fails (busy, a server error, no answer) gives its claim back,
+  // so one failure doesn't silence "New on your posts" for an hour; a refusal keeps it.
+  it('a failed Friends push gives its claim back; a refused one keeps it', async () => {
+    await phone({ morning: null, work: null, friends: 'k' });
+    const t0 = Date.parse('2026-12-08T12:00:00Z'),
+      send = (at: number) => sendFriendPush({ ...env, DB: db }, { to: 'alex@example.com', kind: 'k' }, at);
+    reply = 500;
+    expect(await send(t0)).toBe(0);
+    reply = 201;
+    expect(await send(t0 + 60_000)).toBe(1);
+    expect(await send(t0 + 120_000)).toBe(0);
+    sqlite.exec('UPDATE push SET friends_sent = NULL');
+    reply = 400;
+    expect(await send(t0 + 180_000)).toBe(0);
+    reply = 201;
+    expect(await send(t0 + 240_000)).toBe(0);
   });
   // Phase 2 (16 Dec): the bell lists reminders already sent, for 2 days: kind and time only, one row per reminder even
   // with two phones, only for its own person.
@@ -1341,6 +1418,7 @@ describe('before a workout (16 Dec, phase 1)', () => {
 const base = (): Sub => ({
   user: 'alex@example.com',
   endpoint: FCM,
+  t: 0,
   p256dh: '',
   auth: '',
   tz: 'Europe/London',

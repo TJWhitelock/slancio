@@ -1,7 +1,9 @@
 // The Worker's own check that the database was wiped for #166 (27 Dec), which removed all code for older data. The
 // Worker makes its tables with CREATE TABLE IF NOT EXISTS, which leaves an existing table as it was, so on a database
 // that was not wiped an old table would stay, and with it data people were told had gone (security A-7, 28 Dec).
-// This refuses to serve on such a table (index.ts; not Delete all my data, which only erases). A table not made yet is fine: the Worker makes it in today's form.
+// This refuses to serve on such a table (index.ts; not Delete all my data, which only erases). A shares table that still
+// has the protein share's column (gone in batch J) is not refused: new code never reads it, and only What I share saves
+// fail until it is dropped by hand after the deploy (docs/data-model.md, "After a wipe"). A table not made yet is fine: the Worker makes it in today's form.
 // Cost: one query, once per Worker instance. The answer is kept once it passes; a failing one is asked again on the
 // next request, so a database wiped while the instance runs is served without a restart. A check that can't be made
 // (a D1 error) serves as usual, is logged by its error type only and is asked again: only a confirmed old table is

@@ -2,7 +2,7 @@
 // only.
 import { describe, expect, it } from 'vitest';
 import { addD } from '../../src/shared/model/dates.ts';
-import { DAYS_AHEAD, eveningStart, inQuiet, planSchedule, quietNight } from '../../src/app/lib/remind.ts';
+import { DAYS_AHEAD, eveningOffer, inQuiet, morningOffer, planSchedule, quietNight } from '../../src/app/lib/remind.ts';
 import { needsSend } from '../../src/app/lib/notify.ts';
 import { MON, useDocs } from '../fixtures.ts';
 import { BUSY_HABITS_FROM } from '../../src/app/lib/habits.ts';
@@ -36,6 +36,25 @@ describe('the schedule', () => {
     expect(w.some((at) => at.startsWith(addD(MON, 7)))).toBe(false);
     expect(s).not.toContainEqual([addD(MON, 7), 'x']);
     expect(w.length).toBeLessThan(before.length);
+  });
+  // Audit change 3 (Tom, 28 Dec): no meal reminder once that meal is logged or ticked. Each day's meals done go as their
+  // letters only (as the server names them), never what was eaten.
+  it('meals logged or ticked go as "n" with their letters, that day only; none done sends nothing', () => {
+    useDocs();
+    expect(planSchedule(MON).filter(([, k]) => k === 'n')).toEqual([]);
+    useDocs({
+      [MON]: {
+        meals: {
+          lunch: { id: 'own', n: 'Soup', kcal: 300, p: 12, done: true },
+          breakfast: { id: 'own', n: 'Oats', kcal: 300, p: 10, done: true },
+          dinner: { id: 'own', n: 'Pasta', kcal: 500, p: 20, done: false },
+          evesnack: { id: 'own', n: 'Fruit', kcal: 80, p: 1, done: true },
+        },
+      } as never,
+    });
+    const n = planSchedule(MON).filter(([, k]) => k === 'n');
+    expect(n).toEqual([[`${MON}|b,l,me`, 'n']]);
+    expect(JSON.stringify(n)).not.toMatch(/Soup|Oats|Fruit/);
   });
   // F1 (16 Dec, habits research): "something left" counts only what is owed that day, or the evening reminder comes
   // nearly every day and turns into a daily ping.
@@ -180,13 +199,21 @@ describe('quiet hours', () => {
     expect(quietNight(TUE).planner).toBe(false);
     expect(quietNight(addD(MON, 2)).planner).toBe(true);
   });
-  it('the evening check-in starts 90 minutes before bed', () => {
+  // Tom, 28 Dec: nothing pre-filled. What the plan knows is offered as a labelled choice; without it, nothing.
+  it('the evening check-in offers 90 minutes before bed, and nothing without the Planner’s bedtime', () => {
     useDocs();
-    expect(eveningStart(TUE)).toBe('21:00');
+    expect(eveningOffer(TUE)).toBe('21:00');
     useDocs({}, bedTue('23:30'));
-    expect(eveningStart(TUE)).toBe('22:00');
+    expect(eveningOffer(TUE)).toBe('22:00');
     useDocs({}, plannerOff);
-    expect(eveningStart(TUE)).toBe('21:00');
+    expect(eveningOffer(TUE)).toBeNull();
+  });
+  it('the morning one offers the Planner’s waking time that day, and nothing without one', () => {
+    useDocs();
+    expect(morningOffer(addD(MON, 2))).toBe('07:00');
+    expect(morningOffer(MON)).toBeNull();
+    useDocs({}, plannerOff);
+    expect(morningOffer(addD(MON, 2))).toBeNull();
   });
 });
 

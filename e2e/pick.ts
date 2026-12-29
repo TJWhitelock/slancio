@@ -289,3 +289,35 @@ export async function pickPlanBy(page: Page, v: 'Just the days' | 'Days and time
     .getByRole('button', { name: new RegExp(`^${v}`) })
     .click();
 }
+
+/** Switches a reminder on in Notification settings (Tom, 28 Dec: nothing pre-filled): its switch opens empty time
+ *  wheels, with Set greyed until a time is picked; the hour and minute are tapped and Set saves it. */
+export async function switchOnAt(page: Page, name: string, hhmm: string): Promise<void> {
+  const [h, m] = hhmm.split(':') as [string, string];
+  await page.getByRole('switch', { name, exact: true }).click();
+  const sheet = page.locator('#sheet'),
+    hours = sheet.getByRole('spinbutton', { name: 'Hours', exact: true }),
+    minutes = sheet.getByRole('spinbutton', { name: 'Minutes', exact: true }),
+    set = sheet.getByRole('button', { name: 'Set', exact: true });
+  await expect(hours).toHaveAttribute('aria-valuetext', 'Not chosen');
+  await expect(minutes).toHaveAttribute('aria-valuetext', 'Not chosen');
+  await expect(set).toBeDisabled();
+  await hours.locator(`[data-v="${h}"]`).click();
+  await expect(hours).toHaveAttribute('aria-valuetext', h);
+  await minutes.locator(`[data-v="${m}"]`).click();
+  await expect(minutes).toHaveAttribute('aria-valuetext', m);
+  await set.click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('switch', { name, exact: true })).toHaveAttribute('aria-checked', 'true');
+}
+/** As switchOnAt, for a reminder whose switch opens a few choices with none chosen (a workout's lead, study's timing):
+ *  the tap on one saves it. */
+export async function switchOnChoice(page: Page, name: string, choice: string): Promise<void> {
+  await page.getByRole('switch', { name, exact: true }).click();
+  const sheet = page.locator('#sheet');
+  await expect(sheet.getByRole('radio')).not.toHaveCount(0);
+  await expect(sheet.getByRole('radio', { checked: true })).toHaveCount(0);
+  await sheet.getByRole('radio', { name: choice }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('switch', { name, exact: true })).toHaveAttribute('aria-checked', 'true');
+}

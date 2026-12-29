@@ -1235,6 +1235,7 @@ describe('Just the days: only the end-of-day reminder (owner, 26 Dec 20:59)', ()
       sub = {
         user: 'u',
         endpoint: 'e',
+        t: 0,
         p256dh: '',
         auth: '',
         tz: 'UTC',
@@ -1304,11 +1305,14 @@ describe('Just the days: only the end-of-day reminder (owner, 26 Dec 20:59)', ()
   });
   it('saving reminders with a chosen Just the days sends the schedule at once, whatever is chosen (re-review 5)', async () => {
     const { NONE, scheduleNeeded } = await import('../../src/app/lib/notify.ts'),
-      morning = { ...NONE, morning: '07:30', meals: { breakfast: '08:00' } };
+      friends = { ...NONE, friends: 'k' };
     await start('times');
-    expect(scheduleNeeded(morning)).toBe(false);
+    expect(scheduleNeeded(friends)).toBe(false);
+    // Morning and meal reminders need it too (audit changes 2 and 3, Tom, 28 Dec): days off and meals had.
+    expect(scheduleNeeded({ ...NONE, morning: '07:30' })).toBe(true);
+    expect(scheduleNeeded({ ...NONE, meals: { breakfast: '08:00' } })).toBe(true);
     F.setPlanBy('days');
-    expect(scheduleNeeded(morning)).toBe(true);
+    expect(scheduleNeeded(friends)).toBe(true);
   });
   it('the schedule sent carries the end-of-day flag with Just the days, and leaves it out with Days and times', async () => {
     await busyPlan();

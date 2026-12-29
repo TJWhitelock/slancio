@@ -4,7 +4,7 @@
 import { lsDel, lsGet, lsPut, readJson, REMIND, REMIND_SENT } from './storage.ts';
 import { account, booted } from './sync.ts';
 import { subscribe } from './events.ts';
-import { planSchedule } from './remind.ts';
+import { type Entry, planSchedule } from './remind.ts';
 import { cfg } from './docs.ts';
 import { eatsOf, slotName, slotsFor } from '../../shared/model/defaults.ts';
 import { endOfDayOnly } from './areas.ts';
@@ -20,8 +20,8 @@ export type Reminders = {
   friends: string;
   /** Before a workout (16 Dec): minutes of warning, 15, 30 or 60; null: off. */
   work: Lead | null;
-  /** "Reminders on this phone" switched off (17 Dec; "Pause all" before): nothing is sent here, Friends and the test
-   *  included, until it is switched on. The switches keep their settings meanwhile. */
+  /** "Reminders on this phone" switched off (17 Dec; "Pause all" before): nothing is sent here, Friends included, until
+   *  it is switched on. The switches keep their settings meanwhile. */
   paused: boolean;
   /** Phase 3.3: the morning reminder says so on a weigh-in day. */
   weigh: boolean;
@@ -41,16 +41,8 @@ export type FriendSwitch = 'r' | 'k' | 'c';
 export function friendsOf(v: unknown): string {
   return typeof v === 'string' ? (['r', 'k', 'c'] as const).filter((k) => v.includes(k)).join('') : '';
 }
-/** Meal reminders' first times, when one is switched on. */
-export const MEAL_AT: Record<MealSlot, string> = {
-  breakfast: '08:00',
-  amsnack: '10:30',
-  lunch: '12:30',
-  snack: '16:00',
-  dinner: '19:00',
-  evesnack: '21:00',
-};
-const MEAL_SLOTS = Object.keys(MEAL_AT) as MealSlot[];
+/** The meals, in the order of the day. A reminder has no time until one is picked (Tom, 28 Dec: nothing pre-filled). */
+const MEAL_SLOTS: readonly MealSlot[] = ['breakfast', 'amsnack', 'lunch', 'snack', 'dinner', 'evesnack'];
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** Meal times as stored or sent back: only the six meals, each "HH:MM". */
 export function mealTimes(v: unknown): Partial<Record<MealSlot, string>> {
@@ -107,6 +99,38 @@ export const sendsAny = (r: Reminders): boolean => anyOn({ ...r, meals: mealsToS
  *  schedule closes the rest, remind.ts); the phone keeps every choice for Days and times. */
 export const sentNow = (r: Reminders): Reminders =>
   endOfDayOnly() ? { ...r, morning: null, weigh: false, meals: {}, work: null, study: null, habits: {} } : r;
+/** The most reminders one day of the schedule brings this phone (the habits research: say so above 5 a day, "Up to 7 on
+ *  a busy day."). Each is counted once per minute, as reminders due together come as one notification; Friends
+ *  notifications aren't reminders and aren't counted. `sched` is the schedule as sent (remind.ts). */
+export function busiestDay(r: Reminders, sched: readonly Entry[] = planSchedule()): number {
+  const want = sentNow(r),
+    meals = Object.values(mealsToSend(want.meals)),
+    days = new Map<string, Set<string>>(),
+    at = (d: string): Set<string> => {
+      let x = days.get(d);
+      if (!x) days.set(d, (x = new Set()));
+      return x;
+    },
+    less = (t: string, mins: number): string => {
+      const m = (Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) - mins + 1440) % 1440;
+      return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    };
+  const off = new Set(sched.filter(([, k]) => k === 'o').map(([d]) => d));
+  for (const [a, k] of sched) {
+    const d = a.slice(0, 10);
+    if (k === 'x' && want.evening) at(d).add(want.evening);
+    if (k === 'w' && want.work) at(d).add(less(a.slice(11), want.work));
+    if (k === 'y' && want.study !== null) {
+      at(d).add(a.slice(11));
+      if (want.study === 10) at(d).add(less(a.slice(11), 10));
+    }
+    if (k === 'h') for (const key of a.slice(11).split(',')) if (want.habits[key]) at(d).add(want.habits[key]);
+  }
+  // Every day the schedule covers that isn't a day off has the morning and meal reminders.
+  for (const d of new Set(sched.filter(([, k]) => k !== 'u').map(([a]) => a.slice(0, 10))))
+    if (!off.has(d)) for (const t of [want.morning, ...meals]) if (t) at(d).add(t);
+  return Math.max(0, ...[...days.values()].map((x) => x.size));
+}
 export const NONE: Reminders = {
   morning: null,
   evening: null,
@@ -130,8 +154,6 @@ export type ReminderState =
 /** What saving can come back with, besides a new state: the prompt was dismissed, or the save didn't reach the server. */
 export type SaveResult = ReminderState | { k: 'dismissed' } | { k: 'not-saved' };
 
-export const MORNING = '07:30',
-  EVENING = '21:00';
 /** What this phone last saved, so it can be sent again if the browser renews its subscription or the phone moves time
  *  zone. Cleared on sign-out with everything else. */
 const SAVED = REMIND;
@@ -285,10 +307,19 @@ function withKept(meals: Partial<Record<MealSlot, string>>, endpoint: string): P
   return { ...meals, ...Object.fromEntries(kept) };
 }
 /** Whether saving these choices sends the schedule at once: it decides workout, evening, study and habit reminders,
- *  and with a chosen Just the days it is what stops kept morning and meal reminders (re-review 5), so a phone that
- *  subscribes again never gets those while the server has no schedule. */
+ *  the morning and meal ones' days off and meals had (audit change 3), and with a chosen Just the days it is what stops
+ *  kept morning and meal reminders (re-review 5), so a phone that subscribes again never gets those while the server
+ *  has no schedule. */
 export const scheduleNeeded = (want: Reminders): boolean =>
-  !!(want.work || want.evening || want.study !== null || Object.keys(want.habits).length || endOfDayOnly());
+  !!(
+    want.morning ||
+    Object.keys(want.meals).length ||
+    want.work ||
+    want.evening ||
+    want.study !== null ||
+    Object.keys(want.habits).length ||
+    endOfDayOnly()
+  );
 /** Sends this phone's subscription and times to the server, and remembers what was sent. */
 async function send(sub: PushSubscription, want: Reminders): Promise<boolean> {
   if (leaving) return false;
@@ -376,16 +407,64 @@ export async function saveReminders(want: Reminders): Promise<SaveResult> {
 /** A reminder already sent (the bell, phase 2): its kind ("m", "e", "w", a meal's letter), a workout's time, when, and
  *  the words its notification had ("Workout at 18:00"). */
 export type SentItem = { k: string; a: string | null; at: number; title: string };
-/** "at 17:45", "yesterday at 07:30", or "on Mon 14 Dec at 07:30", on this device's clock. */
+/** "Today 17:45", "Yesterday 07:30", or "Mon 14 Dec 07:30", on this device's clock. */
 export function sentWhen(at: number, now = new Date()): string {
   const d = new Date(at),
     hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
     day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(),
     gap = Math.round((day(now) - day(d)) / 86_400_000);
-  if (gap <= 0) return `at ${hm}`;
-  if (gap === 1) return `yesterday at ${hm}`;
-  return `on ${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} at ${hm}`;
+  if (gap <= 0) return `Today ${hm}`;
+  if (gap === 1) return `Yesterday ${hm}`;
+  return `${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })} ${hm}`;
 }
+/** The words each notification arrives with (title and body), as the service worker shows them: shared/notes.ts,
+ *  which the app may not import (it would become a chunk the classic service worker can't load), so they are written
+ *  here too and a test holds the two together. A workout's and study's carry their own start time. */
+export const ARRIVES: Readonly<Record<string, { title: string; body: string }>> = {
+  m: { title: 'Good morning', body: 'Your plan for today is ready.' },
+  mg: { title: 'Good morning', body: 'Weigh-in today.' },
+  e: { title: 'Evening check-in', body: 'A minute to tick off today?' },
+  w: { title: 'Workout at 18:00', body: '' },
+  y: { title: 'Study at 19:00', body: '' },
+  b: { title: 'Breakfast', body: 'Time for breakfast.' },
+  ma: { title: 'Snack', body: 'Time for a snack.' },
+  l: { title: 'Lunch', body: 'Time for lunch.' },
+  s: { title: 'Snack', body: 'Time for a snack.' },
+  d: { title: 'Dinner', body: 'Time for dinner.' },
+  me: { title: 'Snack', body: 'Time for a snack.' },
+  h: { title: 'Habits', body: '' },
+  fr: { title: 'New follow request', body: '' },
+  fp: { title: 'New on your posts', body: '' },
+};
+/** A row's second line in Notification settings (Tom, 28 Dec): the words that arrive, in quotes. Its title is left
+ *  out where the row is already named it ("Lunch": “Time for lunch.”). */
+export function arrives(k: string, row = ''): string {
+  const n = ARRIVES[k];
+  if (!n) return '';
+  return `“${!n.body ? n.title : n.title === row ? n.body : `${n.title}. ${n.body}`}”`;
+}
+/** The meal reminders' kinds, by meal (as the server names them). */
+export const MEAL_KIND: Readonly<Record<MealSlot, string>> = {
+  breakfast: 'b',
+  amsnack: 'ma',
+  lunch: 'l',
+  snack: 's',
+  dinner: 'd',
+  evesnack: 'me',
+};
+/** The tab a reminder belongs to (Tom, 28 Dec): a workout's Exercise, study's Study, a meal's Nutrition, the rest
+ *  Today. The service worker opens the same (shared/notes.ts reminderHome; a test holds them together). */
+export function sentTab(k: string): 'gym' | 'study' | 'food' | 'today' {
+  if (k === 'w') return 'gym';
+  if (k === 'y') return 'study';
+  return ['b', 'ma', 'l', 's', 'd', 'me'].includes(k) ? 'food' : 'today';
+}
+/** Whether this phone sends anything now, as it last saved (the bell's empty page offers Notification settings when
+ *  not). */
+export const onHere = (): boolean => {
+  const r = savedReminders();
+  return !r.paused && sendsAny(sentNow(r));
+};
 /** The last list read, so the bell opens with it at once (and tests can set it). */
 let sentCache: SentItem[] | null | undefined;
 export const cachedSent = (): SentItem[] | null | undefined => sentCache;
@@ -417,17 +496,6 @@ async function readSent(): Promise<SentItem[] | null> {
       : null;
   } catch {
     return null;
-  }
-}
-
-/** Sends a test reminder to this phone now. True if the push service took it. */
-export async function testReminder(): Promise<boolean> {
-  const sub = await (await registration())?.pushManager.getSubscription();
-  if (!sub) return false;
-  try {
-    return (await call('POST', '/api/push/test', { endpoint: sub.endpoint })).ok;
-  } catch {
-    return false;
   }
 }
 
@@ -553,7 +621,7 @@ export function scheduleBody(): { items: ReturnType<typeof planSchedule>; endOnl
  *  a tick on a laptop counts, so the phone's evening reminder knows). The server keeps it only while the person has a
  *  phone with reminders. `force`: send it even if the same, as when a reminder has just been switched on. Quiet: tried
  *  again at the next change. */
-export async function sendSchedule(force = false): Promise<void> {
+export async function sendSchedule(force = false, keepalive = false): Promise<void> {
   if (!account) return;
   // Never before the first check with the server: an empty copy would wipe the schedule (review).
   if (!booted) return;
@@ -561,27 +629,40 @@ export async function sendSchedule(force = false): Promise<void> {
     body = JSON.stringify([account, sched.items, sched.endOnly ?? false]);
   if (!force && !needsSend(lastSent(), body, Date.now())) return;
   try {
-    const r = await call('PUT', '/api/push/schedule', { stamp: Date.now(), ...sched });
+    const r = await call('PUT', '/api/push/schedule', { stamp: Date.now(), ...sched }, keepalive);
     if (r.ok) lsPut(REMIND_SENT, `${Date.now()}\n${body}`);
   } catch {
     /* sent at the next change */
   }
 }
-/** Sends the schedule again a few seconds after the plan or a day changes (a tick, a move, a skip). Once per run. */
+/** Sends the schedule again a few seconds after the plan or a day changes (a tick, a move, a skip). Once per run. A
+ *  change still waiting goes at once when the app is hidden (review S4, 28 Dec): a meal ticked just before the phone is
+ *  locked stops its reminder, though a suspended app's timer would never fire. Kept alive, so it goes as the app
+ *  leaves. */
 let watching = false,
+  waiting = false,
   timer: ReturnType<typeof setTimeout> | undefined;
 export function watchSchedule(): void {
   if (watching) return;
   watching = true;
   void sendSchedule();
   subscribe(() => {
+    waiting = true;
     clearTimeout(timer);
-    timer = setTimeout(() => void sendSchedule(), 4000);
+    timer = setTimeout(() => {
+      waiting = false;
+      void sendSchedule();
+    }, 4000);
   });
   // Kept fresh while the app stays open for days, and each time it comes back to the front (review).
   setInterval(() => void sendSchedule(), 3_600_000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void sendSchedule();
+    else if (waiting) {
+      waiting = false;
+      clearTimeout(timer);
+      void sendSchedule(false, true);
+    }
   });
 }
 

@@ -30,30 +30,28 @@ const FULL: Card = {
   ],
   target: true,
   names: { hit: ['Practice Exam'], done: [{ plan: 'Practice Exam', exam: 'Part A', d: '2026-12-08' }] },
-  protein: { days: 4 },
 };
-const ALL: Share = { workouts: true, tops: true, target: true, names: true, protein: true };
+const ALL: Share = { workouts: true, tops: true, target: true, names: true };
 const copy = (): Record<string, unknown> => structuredClone(FULL) as unknown as Record<string, unknown>;
 
 describe('the share switches', () => {
-  it('are five, all off until saved, and the page starts with every one off (ranked list 12)', () => {
-    expect([...SHARE_KEYS]).toEqual(['workouts', 'tops', 'target', 'names', 'protein']);
-    expect(SHARE_OFF).toEqual({ workouts: false, tops: false, target: false, names: false, protein: false });
+  // Tom, 28 Dec: food is never shared; the protein switch went.
+  it('are four, all off until saved, and the page starts with every one off (ranked list 12)', () => {
+    expect([...SHARE_KEYS]).toEqual(['workouts', 'tops', 'target', 'names']);
+    expect(SHARE_OFF).toEqual({ workouts: false, tops: false, target: false, names: false });
     // Ranked list 12 (17 Dec): nothing is pre-ticked; every switch starts off.
     expect(SHARE_DEFAULTS).toEqual(SHARE_OFF);
   });
-  it('are read only as exactly those five booleans', () => {
+  it('are read only as exactly those four booleans', () => {
     expect(parseShare(ALL)).toEqual(ALL);
     expect(parseShare({ ...ALL, weight: true })).toBeNull();
-    expect(parseShare({ ...ALL, protein: 'yes' })).toBeNull();
+    expect(parseShare({ ...ALL, protein: true })).toBeNull();
     const { tops: _, ...four } = ALL;
     expect(parseShare(four)).toBeNull();
-    for (const bad of [null, [], 'x', 1, [true, true, true, true, true]]) expect(parseShare(bad)).toBeNull();
+    for (const bad of [null, [], 'x', 1, [true, true, true, true]]) expect(parseShare(bad)).toBeNull();
     // A prototype key is just another unknown key.
     expect(
-      parseShare(
-        JSON.parse('{"__proto__":{"x":1},"workouts":true,"tops":true,"target":true,"names":true,"protein":true}'),
-      ),
+      parseShare(JSON.parse('{"__proto__":{"x":1},"workouts":true,"tops":true,"target":true,"names":true}')),
     ).toBeNull();
   });
 });
@@ -116,8 +114,9 @@ describe('a card', () => {
       (c) => {
         (c.names as { done: Record<string, unknown>[] }).done[0] = { plan: 'P', d: '2026-12-08', score: 70 };
       },
+      // Food is never on a card (Tom, 28 Dec): a protein count is refused like any other extra.
       (c) => {
-        (c.protein as Record<string, unknown>).grams = 120;
+        c.protein = { days: 3 };
       },
       (c) => {
         c.target = { hit: true, hours: 4 };
@@ -148,10 +147,6 @@ describe('a card', () => {
       ['reps too many', (c) => ((c.tops as Record<string, unknown>[])[0] = { name: 'Squat', w: 80, r: 101 })],
       ['too many lifts', (c) => (c.tops = Array.from({ length: 11 }, (_, i) => ({ name: `Lift ${i}`, w: 10, r: 5 })))],
       ['no lifts', (c) => (c.tops = [])],
-      ['protein 0 days', (c) => (c.protein = { days: 0 })],
-      // The days so far would show the days missed, and when the app was last opened: never on a card.
-      ['protein with the days so far', (c) => (c.protein = { days: 2, of: 4 } as unknown as { days: number })],
-      ['protein 8 days', (c) => (c.protein = { days: 8 })],
       ['target not true', (c) => (c.target = false)],
       ['names empty', (c) => (c.names = {})],
       ['names hit empty', (c) => (c.names = { hit: [] })],

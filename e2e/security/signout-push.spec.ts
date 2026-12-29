@@ -4,6 +4,7 @@ import { test, expect, type Browser, type Page } from '@playwright/test';
 import { openSettings } from '../shell.ts';
 import { fixturePlan, seed, who } from '../fixture.ts';
 import { fakePush } from '../fakepush.ts';
+import { switchOnAt } from '../pick.ts';
 
 const DAY = new Date('2026-12-23T12:00:00');
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
@@ -41,7 +42,7 @@ test('signing out stops the reminders in the browser first, even with the site s
   await expect(page.getByText('Checking this phone…')).toHaveCount(0);
   const main = page.getByRole('switch', { name: 'Notifications on this phone' });
   if ((await main.count()) && (await main.getAttribute('aria-checked')) !== 'true') await main.click();
-  await page.getByRole('switch', { name: 'Today’s plan' }).click();
+  await switchOnAt(page, 'Today’s plan', '07:30');
   await expect(page.getByRole('status').filter({ hasText: 'Notifications saved.' })).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.getItem('__sub'))).not.toBeNull();
 

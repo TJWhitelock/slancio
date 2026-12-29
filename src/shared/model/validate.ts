@@ -23,7 +23,7 @@ import {
   cleanTopics,
   isStudyType,
 } from './studyplans.ts';
-import { cleanDiet, cleanHas, cleanMealTimes } from './diet.ts';
+import { cleanDiet, cleanHas } from './diet.ts';
 import { cleanWork } from './work.ts';
 import { cleanPhysio, cleanPhysioTicks } from './physio.ts';
 import { cleanFoodPrefs } from './foodprefs.ts';
@@ -402,8 +402,6 @@ export function cleanCfg(raw: unknown): Cfg {
   // Phase I's preferences for meal ideas (pins and the rest), kept beside the answers; a newer version as it is.
   const ideas = cleanIdeas(asObject(s.mealPrefs).ideas);
   if (ideas) st.mealPrefs.ideas = ideas;
-  // Phase L6: meal reminders (a newer version as it is).
-  st.mealTimes = cleanMealTimes(s.mealTimes) ?? { v: 1, remind: {} };
   st.show = cleanShow(s.show);
   st.track = cleanTrack(s.track);
   // Phase L2: the display name, always written.
@@ -651,16 +649,7 @@ export function unknownVersion(clean: unknown): boolean {
   const o = asObject(clean),
     s = asObject(o.settings),
     h = asObject(o.history);
-  const parts: unknown[] = [
-    o.exercise,
-    o.goals,
-    o.coach,
-    o.physio,
-    o.history,
-    asObject(s.mealPrefs).ideas,
-    s.work,
-    s.mealTimes,
-  ];
+  const parts: unknown[] = [o.exercise, o.goals, o.coach, o.physio, o.history, asObject(s.mealPrefs).ideas, s.work];
   for (const c of Array.isArray(h.changes) ? h.changes : []) {
     const b = asObject(asObject(c).before);
     parts.push(asObject(b.settings).work, asObject(b.exercise).whole);

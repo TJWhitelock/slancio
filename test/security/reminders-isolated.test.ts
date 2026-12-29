@@ -37,7 +37,8 @@ beforeEach(() => {
 const phone = (id: string, user: string) =>
   sqlite
     .prepare(
-      "INSERT INTO push (endpoint, user, p256dh, auth, tz, morning, evening, t) VALUES (?, ?, ?, ?, 'Europe/London', '07:30', NULL, 0)",
+      // Saved just before the run, as a phone in use is (the morning reminder stops after 7 days with the app not opened).
+      `INSERT INTO push (endpoint, user, p256dh, auth, tz, morning, evening, t) VALUES (?, ?, ?, ?, 'Europe/London', '07:30', NULL, ${Date.parse('2026-12-08T07:00:00Z')})`,
     )
     .run(FCM + id, user, p256dh, auth);
 /** The test database, but forgetting a phone fails, as a D1 error would. */

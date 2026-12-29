@@ -7,7 +7,7 @@
 // friends (stage 4): letters from "rkc" for Friends notifications (requests, kudos, comments); "" off. A phone may
 // have only these on, with no reminder times.
 // work (16 Dec): minutes of warning before a workout (15, 30 or 60); null off.
-// paused (phase 2, 16 Dec): true sends this phone nothing at all, the test included, until false.
+// paused (phase 2, 16 Dec): true sends this phone nothing at all until false.
 // study (phase 3.2): 0 reminds at a study block's start, 10 also 10 minutes before; null off.
 // habits (18 Dec): habit key → "HH:MM", sent at that time, ticked or not (Tom, 28 Dec) (up to the habits' ceiling,
 // MAX_HABITS); {} for none.
@@ -16,13 +16,13 @@
 // endOnly (Just the days, 26 Dec): true sends only "Anything left to tick", on any day, whatever days the schedule
 // covers; the app leaves it out with Days and times (false means the same). Anything else is refused.
 // items: up to 200, 'w' with "YYYY-MM-DDTHH:MM" (a workout's start), 'x' with "YYYY-MM-DD" (something is owed that
-// day) or 'o' with "YYYY-MM-DD" (a day off: no morning or meal reminders). stamp: when the phone worked it out (ms); an
+// day), 'o' with "YYYY-MM-DD" (a day off: no morning or meal reminders) or 'n' with "YYYY-MM-DD|b,l" (meals had that
+// day, by their letters: no reminder for them). stamp: when the phone worked it out (ms); an
 // older one than the stored one is refused (409), so a phone that was behind can't replace a newer schedule. Every
 // signed-in copy of the app sends it (a tick on a laptop counts); it is kept only while the person has a phone with
 // reminders, and otherwise answered 200 and dropped.
 //   GET    /api/push/sent  the bell's reminders sent in the last 2 days → { items: [{ k, a, at, title }] } (phase 2)
 //   DELETE /api/push       { endpoint }
-//   POST   /api/push/test  { endpoint }                                sends a test reminder to that phone (409 if off)
 import { type ApiResult, checkWrite, type Db, isJsonType, overLimit, readBody, refuse } from './api.ts';
 import { json } from './headers.ts';
 import { NOTES, PLAIN, studyNote, workoutNote } from '../shared/notes.ts';
@@ -40,10 +40,11 @@ import {
   cleanMeals,
   cleanHabitTimes,
   AT_HABITS,
+  AT_MEALS,
   readMap,
   isTz,
   type PushEnv,
-  sendPush,
+  studyCapped,
   type Sub,
   TIME,
   vapidReady,
@@ -96,6 +97,7 @@ async function putSchedule(request: Request, db: Db, url: URL, user: string): Pr
           typeof x[0] === 'string' &&
           AT_WORK.test(x[0])) ||
           (x[1] === 'h' && typeof x[0] === 'string' && AT_HABITS.test(x[0])) ||
+          (x[1] === 'n' && typeof x[0] === 'string' && AT_MEALS.test(x[0])) ||
           ((x[1] === 'x' || x[1] === 'o' || x[1] === 'g') && typeof x[0] === 'string' && AT_DAY.test(x[0]))),
     )
   )
@@ -110,7 +112,11 @@ async function putSchedule(request: Request, db: Db, url: URL, user: string): Pr
   const was = await db.prepare('SELECT stamp FROM remind_stamp WHERE user = ?').bind(user).first<{ stamp: number }>();
   if (was && was.stamp > (v.stamp as number)) return refuse(409, 'older schedule', 'schedule older');
   const seen = new Set<string>(),
-    rows = (items as [string, string][]).filter(([at, k]) => !seen.has(`${at}|${k}`) && seen.add(`${at}|${k}`));
+    // Study: the first 3 blocks a day by time, however many are sent (audit change 6, Tom, 28 Dec).
+    study = new Set(studyCapped((items as [string, string][]).filter(([, k]) => k === 'y').map(([at]) => at))),
+    rows = (items as [string, string][]).filter(
+      ([at, k]) => (k !== 'y' || study.has(at)) && !seen.has(`${at}|${k}`) && seen.add(`${at}|${k}`),
+    );
   // Replaced only if no newer schedule landed since the check above (two devices at once: review). The batch runs as
   // one transaction, in order, so the stamp is read before it is raised below.
   const newer = 'EXISTS (SELECT 1 FROM remind_stamp WHERE user = ? AND stamp > ?)';
@@ -195,7 +201,7 @@ export async function handlePush(
   }
   const known =
     (path === '/api/push' && (method === 'PUT' || method === 'DELETE')) ||
-    ((path === '/api/push/get' || path === '/api/push/test') && method === 'POST');
+    (path === '/api/push/get' && method === 'POST');
   if (!known) return refuse(404, 'not found', 'not found');
   // Removing a phone always works, even on a site whose reminder keys have since been taken away.
   if (method !== 'DELETE' && !(await vapidReady(env))) return refuse(404, 'not set up', 'push not set up');
@@ -225,21 +231,6 @@ export async function handlePush(
           : { sub: null },
       ),
     };
-  }
-  if (path === '/api/push/test') {
-    if (overLimit(user, 'test')) return refuse(429, 'too many requests', 'rate limit');
-    const row = await mine(db, user, endpoint);
-    if (!row) return refuse(404, 'no reminders on this phone', 'push test unknown');
-    // Reminders switched off on this phone (17 Dec): nothing comes, the test included.
-    if (row.paused === '1') return refuse(409, 'reminders are off on this phone', 'push test paused');
-    const status = await sendPush(row, 't', env);
-    if (status === 404 || status === 410) {
-      await db.prepare('DELETE FROM push WHERE endpoint = ? AND user = ?').bind(endpoint, user).run();
-      await forgetScheduleIfNoPhones(db, user);
-      return refuse(410, 'subscription expired', 'push gone');
-    }
-    if (status < 200 || status >= 300) return refuse(502, 'push service refused', `push failed ${status}`);
-    return { res: json(200, { ok: true }) };
   }
   if (overLimit(user, 'write')) return refuse(429, 'too many requests', 'rate limit');
   if (method === 'DELETE') {

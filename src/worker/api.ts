@@ -76,7 +76,6 @@ const LIMITS = {
   read: 60,
   write: 120,
   del: 5,
-  test: 5,
   search: 30,
   card: 20,
   pic: 300,

@@ -10,26 +10,21 @@ import { logAte, logIdea, logRecent, mealRow } from '../../src/app/lib/mealweek.
 import { loadIdeaPrefs } from '../../src/app/lib/mealweek.ts';
 import {
   DEFAULT_WINDOWS,
-  dueReminders,
   MEAL_PART,
   mealAnchor,
   mealClash,
   mealKey,
-  mealReminders,
   mealWhen,
   mealWindows,
   partLabel,
   partOf,
   placeMeals,
-  setMealReminder,
   setMealTime,
   tickTime,
 } from '../../src/app/lib/mealtimes.ts';
 import { addD } from '../../src/shared/model/dates.ts';
-import { defaultCfg, SLOTS } from '../../src/shared/model/defaults.ts';
-import { mergePlan } from '../../src/shared/model/merge.ts';
-import type { Block, Cfg, MealLog, Slot } from '../../src/shared/model/types.ts';
-import { cleanCfg } from '../../src/shared/model/validate.ts';
+import { SLOTS } from '../../src/shared/model/defaults.ts';
+import type { Block, MealLog, Slot } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 const TODAY = addD(MON, 16); // Wednesday of the plan's third week
@@ -179,49 +174,5 @@ describe('ticking records the time; it can be changed', () => {
     const before = JSON.stringify(dayCounts(TODAY));
     commit(setMealTime(cfg(), readDay, TODAY, 'lunch', '15:00') as never);
     expect(JSON.stringify(dayCounts(TODAY))).toBe(before);
-  });
-});
-
-describe('meal reminders (optional, each with its own time)', () => {
-  it('none by default; set, change and turn off with Undo; due only when not logged', () => {
-    useDocs();
-    expect(mealReminders(cfg())).toEqual({});
-    const r = setMealReminder(cfg(), 'lunch', '12:30');
-    if (!r.ok) throw new Error(r.problem);
-    const undo = commit(r);
-    commit(setMealReminder(cfg(), 'breakfast', '08:00') as never);
-    expect(mealReminders(cfg())).toEqual({ lunch: '12:30', breakfast: '08:00' });
-    // The first one's Undo would put back more than it changed.
-    expect(undo()).toBe("It has changed since, so it wasn't put back");
-    expect(dueReminders(cfg(), readDay(TODAY), '12:45')).toEqual(['breakfast', 'lunch']);
-    expect(
-      dueReminders(cfg(), { meals: { breakfast: { id: 'own', n: 'Toast', kcal: 0, p: 0, done: true } } }, '12:45'),
-    ).toEqual(['lunch']);
-    expect(dueReminders(cfg(), { off: 'Holiday' }, '12:45')).toEqual([]);
-    expect(dueReminders(cfg(), undefined, '07:00')).toEqual([]);
-    commit(setMealReminder(cfg(), 'breakfast', null) as never);
-    expect(mealReminders(cfg())).toEqual({ lunch: '12:30' });
-    expect(setMealReminder(cfg(), 'lunch', '25:00')).toMatchObject({ ok: false, reason: 'bad-time' });
-    // Back as it was after the first: its Undo works again.
-    expect(undo()).toBeUndefined();
-    expect(mealReminders(cfg())).toEqual({});
-    // Not while food isn't tracked as meals.
-    cfg().settings.track.food = 'mfp';
-    expect(dueReminders(cfg(), readDay(TODAY), '23:00')).toEqual([]);
-  });
-  it('never written over when a newer version saved them', () => {
-    useDocs({}, (c) => {
-      c.settings.mealTimes = { v: 2, remind: { lunch: '12:00' } };
-    });
-    expect(setMealReminder(cfg(), 'lunch', '13:00')).toMatchObject({ ok: false, reason: 'read-only' });
-    expect(mealReminders(cfg())).toEqual({});
-  });
-  it('sync: this phone’s plan, kept whole, keeps its own', () => {
-    const base = cleanCfg(defaultCfg()),
-      theirs = {
-        ...base,
-        settings: { ...base.settings, mealTimes: { v: 1, remind: { lunch: '12:30' } } },
-      } as Cfg;
-    expect(mergePlan(base, theirs, TODAY).settings.mealTimes).toEqual({ v: 1, remind: {} });
   });
 });

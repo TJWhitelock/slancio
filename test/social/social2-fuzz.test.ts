@@ -82,7 +82,6 @@ function cardWith(areas: ShareKey[]): Card {
     if (a === 'tops') c.tops = [{ name: 'Squat', w: 60, r: 5 }];
     if (a === 'target') c.target = true;
     if (a === 'names') c.names = { hit: ['Practice Exam'], done: [{ plan: 'Practice Exam', d: w }] };
-    if (a === 'protein') c.protein = { days: 1 };
   }
   return c;
 }

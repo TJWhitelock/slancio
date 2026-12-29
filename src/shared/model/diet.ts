@@ -6,7 +6,6 @@
 // Kept apart from the meal ideas so validate.ts (shared with the Worker) can check the setting without the meals.
 import type { Allergen, Diet } from './prefs.ts';
 import type { LibMeal } from './meals.ts';
-import type { Slot } from './types.ts';
 
 export type { Diet } from './prefs.ts';
 
@@ -316,43 +315,3 @@ export function ownTags(o: {
     named = nameTags(o.n).filter((t) => !confirmed || (t !== 'dairy' && t !== 'egg'));
   return tagSet(ticked, named);
 }
-
-/* ----- meal times: reminders (settings.mealTimes) ----- */
-/** Optional meal reminders (each meal's own time, none by default). Stored in settings.mealTimes; not dated (nothing
- *  past is judged by them). */
-export interface MealTimes {
-  v: 1;
-  remind: Partial<Record<Slot, string>>;
-}
-const SLOT_KEYS: readonly Slot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
-const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
-/** The most a newer version's meal times may take, kept as they are. */
-export const MAX_MEAL_TIMES_BYTES = 4_000;
-const times = (v: unknown): Partial<Record<Slot, string>> => {
-  const out: Partial<Record<Slot, string>> = {};
-  if (v && typeof v === 'object' && !Array.isArray(v))
-    for (const s of SLOT_KEYS) {
-      const t = (v as Record<string, unknown>)[s];
-      if (typeof t === 'string' && HHMM.test(t)) out[s] = t;
-    }
-  return out;
-};
-/** Stored meal times from anywhere: junk gives undefined (none set); a newer version is kept as it is, if small. */
-export function cleanMealTimes(raw: unknown): MealTimes | { v: number } | undefined {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
-  const o = raw as Record<string, unknown>;
-  if (typeof o.v === 'number' && o.v > 1)
-    return JSON.stringify(o).length <= MAX_MEAL_TIMES_BYTES ? (o as { v: number }) : undefined;
-  if (o.v !== 1) return undefined;
-  return { v: 1, remind: times(o.remind) };
-}
-/** The meal times to read: version 1, or none set (for a newer version, which this app doesn't change). */
-export function readMealTimes(raw: unknown): MealTimes {
-  const c = cleanMealTimes(raw);
-  return c && c.v === 1 ? (c as MealTimes) : { v: 1, remind: {} };
-}
-/** Whether stored meal times are a newer version than this app writes (then they are never written over). */
-export const newerMealTimes = (raw: unknown): boolean => {
-  const c = cleanMealTimes(raw);
-  return !!c && c.v !== 1;
-};
