@@ -7,7 +7,8 @@ export const isMonthName = (n: string): n is MonthName => MONTH_NAME.test(n);
 export const isDocName = (n: string): n is DocName => n === 'cfg' || n === 'body' || isMonthName(n);
 export const MAX_DOC_BYTES = 262_144; // 256 KB per saved document
 /** A text's size in bytes as it is sent and stored (UTF-8): what every size limit counts, on both sides. */
-export const utf8Bytes = (s: string): number => new TextEncoder().encode(s).length;
+const UTF8 = new TextEncoder();
+export const utf8Bytes = (s: string): number => UTF8.encode(s).length;
 // Documents per person: settings, body log, and one per month of logs (a little over five years).
 // 62 × 256 KB caps one person at about 16 MB. A heavily used month is about 80 KB.
 export const MAX_DOCS = 62;

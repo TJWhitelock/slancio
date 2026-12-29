@@ -342,7 +342,7 @@ export interface Judge {
   /** Macros tracked meal by meal that day (18 Dec): 1 or 0. */
   macro?(d: string): number;
 }
-/** The size of a stored history, in characters of JSON. */
+/** The size of a stored history, in bytes of JSON (UTF-8, as the server counts it). */
 export const historyBytes = (cfg: Cfg): number => utf8Bytes(JSON.stringify((cfg as DatedCfg).history ?? null));
 /** Whether the history is past its budget and should be compacted. */
 export const overBudget = (cfg: Cfg, budget = MAX_HISTORY_BYTES): boolean =>
@@ -365,10 +365,15 @@ export function compactHistory(cfg: Cfg, judge: Judge, opts: { from: string; tod
   const target = opts.target ?? Math.floor(MAX_HISTORY_BYTES * 0.6),
     changes = [...h.changes],
     limit = freezeLimit(opts.today);
-  const size = () => utf8Bytes(JSON.stringify({ v: 1, changes, ledger: h.ledger }));
+  // Measured once, then each dropped change's own bytes (and its comma) taken off: rebuilding the whole history's JSON
+  // on every pass took up to a second on a long history (byte-count review, 29 Dec).
+  let size = utf8Bytes(JSON.stringify({ v: 1, changes, ledger: h.ledger }));
   const dropped: Change[] = [];
-  while (changes.length && (size() > target || changes.length > MAX_CHANGES) && (changes[0]?.on ?? '') < limit)
-    dropped.push(changes.shift() as Change);
+  while (changes.length && (size > target || changes.length > MAX_CHANGES) && (changes[0]?.on ?? '') < limit) {
+    const c = changes.shift() as Change;
+    dropped.push(c);
+    size -= utf8Bytes(JSON.stringify(c)) + (changes.length ? 1 : 0);
+  }
   const last = dropped[dropped.length - 1];
   if (!last) return cfg;
   // A change made on a day alters how the days before it are judged: freeze them, to the end of that week.

@@ -207,6 +207,8 @@ describe('cleaning a history is fast and the same as before (r1b #8)', () => {
   it('a newer version is kept as it is only up to its budget', () => {
     expect(cleanHistory({ v: 2, x: 1 })).toEqual({ v: 2, x: 1 });
     expect(cleanHistory({ v: 2, x: 'y'.repeat(MAX_HISTORY_BYTES) })).toBeUndefined();
+    // Counted in bytes (29 Dec): half the budget in three-byte characters is over it.
+    expect(cleanHistory({ v: 2, x: '’'.repeat(MAX_HISTORY_BYTES / 2) })).toBeUndefined();
   });
 });
 

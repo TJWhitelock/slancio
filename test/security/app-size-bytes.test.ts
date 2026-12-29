@@ -33,3 +33,12 @@ describe('the app counts a plan’s size in bytes', () => {
     expect(overBudget(c)).toBe(true);
   });
 });
+
+describe('the save check is the one sync uses', () => {
+  it('sync.ts refuses a save with payloadTooLarge, not a character count', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('../../src/app/lib/sync.ts', import.meta.url), 'utf8');
+    expect(src).toMatch(/if \(payloadTooLarge\(payload\)\)/);
+    expect(src).not.toMatch(/payload\.length\s*>\s*MAX_DOC_BYTES/);
+  });
+});
