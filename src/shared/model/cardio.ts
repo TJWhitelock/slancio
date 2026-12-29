@@ -206,8 +206,9 @@ export interface CardioPlan {
   /** "A longer one on: None": no long session in a suggested week. */
   noLong?: true;
   /** "Cardio start time" (Tom's review, 28 Dec; batch D): the time planned cardio starts ("HH:MM"), as the gym has one.
-   *  Every session the plan suggests (or a goal plan's runs) takes it; a set session keeps its own. Absent: the Planner
-   *  finds a time (after work, or mid-morning on a day without it). */
+   *  Taken by each planned session with no time of its own (weekPlan's plannedAt: a suggested week's suggestions, a
+   *  goal plan's runs, your own week's sessions but classes); a session with its own time, a walk or an Other keeps
+   *  its own. Absent: the Planner finds a time (after work, or mid-morning on a day without it). */
   at?: string;
 }
 export interface HardSteps {
@@ -574,11 +575,23 @@ function detail(
  * they break, for the coach's cards.
  */
 export function weekPlan(input: WeekInput): CardioWeek {
-  const w = input.plan.goal ? goalWeek(input, input.plan.goal) : input.plan.own ? ownWeek(input) : suggestWeek(input),
-    at = input.plan.at;
-  // Cardio start time (batch D): the sessions the plan made take it; set sessions and walks keep their own.
-  if (at) w.sessions = w.sessions.map((s) => (s.fixed || s.at ? s : { ...s, at }));
+  const plan = input.plan,
+    w = plan.goal ? goalWeek(input, plan.goal) : plan.own ? ownWeek(input) : suggestWeek(input),
+    at = plan.at;
+  if (at) w.sessions = w.sessions.map((s) => (plannedAt(plan, s) ? { ...s, at } : s));
   return w;
+}
+/**
+ * Whether a session takes the plan's Cardio start time (batch D; its review, must-fix 1): only one with no time of its
+ * own. In a suggested week, the sessions the plan suggests (set sessions keep theirs); in a goal plan, its runs (not
+ * the race, nor your other sessions beside it); in your own week, every listed session but a class (a timetable's) —
+ * walks and Others (a match) never.
+ */
+function plannedAt(plan: CardioPlan, s: Planned): boolean {
+  if (s.at || isExtraAct(s.act)) return false;
+  if (plan.goal) return /^g\d$/.test(s.id);
+  if (plan.own) return s.act !== 'class';
+  return !s.fixed;
 }
 /** A suggested week (weekPlan without a goal or your own week). */
 function suggestWeek(input: WeekInput): CardioWeek {
