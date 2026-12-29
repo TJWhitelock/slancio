@@ -114,4 +114,28 @@ describe('at 65 and over (review 3): the cards and Change programme build as the
     expect(recommend(old, age, 75).cards.find((x) => x.id === 'fb3')?.sessionRange).toEqual(want);
     expect(choose(old, 'fb3', 75, age).card.sessionRange).toEqual(want);
   });
+  it('Change programme’s sheet says the minutes of the plan as it will be built, from the age in About you', async () => {
+    const { liftLevel } = await import('../../src/shared/model/splits.ts');
+    const old: Answers = { days: 3, length: 75, level: 'experienced', aim: 'muscle', place: 'gym', avoid: [] };
+    useDocs({}, (c) => {
+      c.settings.born = '1955-01';
+    });
+    const b = buildSplit('fb3', {
+        aim: 'muscle',
+        level: liftLevel('experienced', 70),
+        place: 'gym',
+        length: 75,
+        older: true,
+      } as never) as NonNullable<ReturnType<typeof buildSplit>>,
+      mins = b.order.map((k) => b.workouts[k]?.mins ?? 0),
+      want = minsWords([Math.min(...mins), Math.max(...mins)]),
+      young = minsWords(recommend(old, 30, 75).cards.find((x) => x.id === 'fb3')?.sessionRange ?? [0, 0]);
+    // Only a real test while the two differ.
+    expect(want).not.toBe(young);
+    const { SplitSheet } = (await import(
+      /* @vite-ignore */ fileURLToPath(new URL('../../src/app/components/sheets/trainer.tsx', import.meta.url))
+    )) as { SplitSheet: FunctionComponent<{ id: string; a: Answers }> };
+    const h = renderToStaticMarkup(createElement(SplitSheet, { id: 'fb3', a: old }));
+    expect(h).toContain(`, ${want} each.`);
+  });
 });
