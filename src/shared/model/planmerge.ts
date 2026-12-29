@@ -215,6 +215,29 @@ const own =
     return v === undefined ? undefined : { v: { [p]: v } };
   };
 
+/** The goals, area by area against the base: an area changed on one phone only takes that phone's (so the other
+ *  phone's goals are never put back over it), changed on both keeps this phone's (a clash); then mergeGoals keeps the
+ *  other device's past goals and makes this choice from today (goals.ts). Following training's dates goes the same way. */
+function goals(b: Val, m: Val, t: Val, x: Ctx): { v: Val; clash: boolean } | undefined {
+  const gb = cleanGoals(b.goals),
+    gm = cleanGoals(m.goals),
+    gt = cleanGoals(t.goals);
+  if (gm?.v !== 1) return gt === undefined ? undefined : { v: { goals: t.goals }, clash: false };
+  if (gt?.v !== 1) return { v: { goals: m.goals }, clash: false };
+  const mine = gm as Goals,
+    theirs = gt as Goals,
+    base = gb?.v === 1 ? (gb as Goals) : undefined,
+    m2 = clone(mine);
+  let clash = false;
+  for (const k of ['training', 'study', 'follow'] as const) {
+    if (same(mine[k], base?.[k])) {
+      if (theirs[k] === undefined) delete m2[k];
+      else (m2 as unknown as Record<string, unknown>)[k] = clone(theirs[k]);
+    } else if (!same(theirs[k], base?.[k]) && !same(mine[k], theirs[k])) clash = true;
+  }
+  return { v: { goals: mergeGoals(m2, theirs, x.today) }, clash };
+}
+
 const GROUPS: readonly Group[] = [
   {
     label: 'targets',
@@ -329,16 +352,7 @@ const GROUPS: readonly Group[] = [
   { label: 'week', plural: false, paths: ['schedule'], both: week },
   { label: 'work hours', plural: true, paths: ['settings.work'] },
   { label: 'meal options', plural: true, paths: ['meals'] },
-  {
-    label: 'goals',
-    plural: true,
-    paths: ['goals'],
-    both: own('goals', (m, t, x) => {
-      const gm = cleanGoals(m),
-        gt = cleanGoals(t);
-      return gm?.v === 1 && gt?.v === 1 ? mergeGoals(gm as Goals, gt as Goals, x.today) : m;
-    }),
-  },
+  { label: 'training and study goals', plural: true, paths: ['goals'], both: goals },
   {
     label: "trainer's notes",
     plural: true,

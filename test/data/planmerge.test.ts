@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { chooseSplit } from '../../src/shared/model/exerciseplan.ts';
+import { defaultGoals, type Goals, setDated, setOngoing } from '../../src/shared/model/goals.ts';
 import { historyOf, stable, versionOn, withHistory } from '../../src/shared/model/history.ts';
 import { byId, mergePlan3, mergeWords, set3 } from '../../src/shared/model/planmerge.ts';
 import { ALLERGENS, type Allergen } from '../../src/shared/model/prefs.ts';
@@ -301,6 +302,41 @@ describe('each group', () => {
     expect(versionOn(r.cfg, '2026-12-15').settings.kcal).toBe(base.settings.kcal);
     expect(versionOn(r.cfg, TODAY).settings.kcal).toBe(1700);
     expect(historyOf(r.cfg)?.changes.map((c) => c.on)).toEqual(['2026-12-10', TODAY]);
+  });
+});
+
+describe('goals, area by area (review of K, must-fix 1)', () => {
+  const withGoals = (c: Cfg): Cfg => edit(c, (n) => void (n.goals = defaultGoals()));
+  const dated =
+    (area: 'training' | 'study', end: string, on = TODAY) =>
+    (c: Cfg) => {
+      const r = setDated(c.goals as Goals, area, { start: '2026-12-28', end }, on);
+      if (!r.ok) throw new Error(r.problem);
+      c.goals = r.goals;
+    };
+  it('study dated on this phone and training dated on the other: both kept, no clash', () => {
+    const base = withGoals(plan()),
+      r = merge(base, edit(base, dated('study', '2027-03-28')), edit(base, dated('training', '2027-04-25')));
+    const g = r.cfg.goals as Goals;
+    expect([g.study.kind, g.training.kind]).toEqual(['dated', 'dated']);
+    expect(r.clashes).toEqual([]);
+  });
+  it('training stopped on the other phone stays stopped when this phone changed study', () => {
+    const base = edit(withGoals(plan()), dated('training', '2027-04-25', '2026-12-20')),
+      b = edit(base, (c) => {
+        const r = setOngoing(c.goals as Goals, 'training', TODAY);
+        if (!r.ok) throw new Error(r.problem);
+        c.goals = r.goals;
+      }),
+      r = merge(base, edit(base, dated('study', '2027-03-28')), b);
+    expect((r.cfg.goals as Goals).training.kind).toBe('ongoing');
+    expect(r.clashes).toEqual([]);
+  });
+  it('the same area changed differently on both: this phone’s, named', () => {
+    const base = withGoals(plan()),
+      r = merge(base, edit(base, dated('study', '2027-03-28')), edit(base, dated('study', '2027-05-30')));
+    expect((r.cfg.goals as Goals).study).toMatchObject({ kind: 'dated', end: '2027-03-28' });
+    expect(r.clashes.map((c) => c.label)).toEqual(['training and study goals']);
   });
 });
 
