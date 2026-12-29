@@ -97,7 +97,7 @@ export function studyCsv(): string {
   return toCsv(rows);
 }
 
-/** Every meal ticked or logged, quick adds and MyFitnessPal totals. Calories only where they were shown in the app:
+/** Every meal ticked or logged, quick adds and the day’s totals. Calories only where they were shown in the app:
  *  each day follows the setting it had then (Phase I), so the column is there when any day (or today) showed them, and
  *  a day that didn't leaves it blank. */
 export function foodCsv(): string {
@@ -118,7 +118,7 @@ export function foodCsv(): string {
     // Food added with no meal (the + sheet's or the card's Add food).
     for (const x of r.food ?? []) row(d, 'Other', x.n, x.p, null, null, null, x.kcal);
     const t = r.mfp;
-    if (t && (t.kcal != null || t.p != null)) row(d, 'MyFitnessPal totals', 'Day total', t.p, t.c, t.f, t.fi, t.kcal);
+    if (t && (t.kcal != null || t.p != null)) row(d, 'Day’s totals', 'Day total', t.p, t.c, t.f, t.fi, t.kcal);
   }
   const on = new Map<string, boolean>();
   const kcalOn = (d: string): boolean => {

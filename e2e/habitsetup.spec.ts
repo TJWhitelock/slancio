@@ -310,7 +310,7 @@ test('Habits as the only tick, with nothing picked: Next switches Habits off and
   await expect(page.locator('ul.habits')).toHaveCount(0);
   await openSettings(page);
   await page.getByRole('button', { name: /^Habits/ }).click();
-  await expect(page.getByText('Daily habits are switched off.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Habits are switched off.', { exact: false })).toBeVisible();
   await page.context().close();
 });
 

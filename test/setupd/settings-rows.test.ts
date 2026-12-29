@@ -95,6 +95,9 @@ describe('the planner is “Your day” everywhere; Notifications by its name', 
   });
   it('What you track’s switch, the quiet hours line, and adding to every week', () => {
     expect(src('app/views/settings/track.tsx')).toContain("planner: { t: 'Your day',");
+    // The area is "Habits" wherever it is named (final review N12).
+    expect(src('app/views/settings/track.tsx')).toContain("{ k: 'habits', t: 'Habits',");
+    expect(src('app/views/settings/look.tsx')).toContain('Habits are switched off.');
     expect(src('app/views/settings/notify.tsx')).toContain('An hour before bed until you wake, from Your day.');
     useDocs();
     const r = addItem('2026-11-16', {

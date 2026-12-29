@@ -225,6 +225,14 @@ describe('spreadsheet downloads', () => {
       '',
     ]);
   });
+  it('names a day’s entered totals as the app does: "Day’s totals"', () => {
+    setup({ [MON]: { mfp: { kcal: 1800, p: 110, c: 200, f: 60, fi: 25 } } });
+    expect(foodCsv().slice(1).split('\r\n')).toEqual([
+      'date,meal,food,protein_g,carbs_g,fat_g,fibre_g,kcal',
+      `${MON},Day’s totals,Day total,110,200,60,25,1800`,
+      '',
+    ]);
+  });
   it('leaves planned times blank for a study block renamed since', () => {
     setup({ [MON]: { t: { 'mon-study': { m: 45, k: 'study', l: 'Old name' } } } });
     expect(studyCsv()).toBe(`${BOM}date,planned_start,planned_end,what,minutes,subject\r\n${MON},,,Old name,45,\r\n`);

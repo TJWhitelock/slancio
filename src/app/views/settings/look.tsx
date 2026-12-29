@@ -81,7 +81,7 @@ export function Look(): ReactNode {
             )}
           </>
         ) : (
-          <small>Daily habits are switched off. Switch them on in What you track to add your own.</small>
+          <small>Habits are switched off. Switch them on in What you track to add your own.</small>
         )}
       </section>
       {c.settings.track.habits && c.habits.length ? (

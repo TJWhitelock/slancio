@@ -319,7 +319,7 @@ test('set-up: weigh-ins without daily habits get their own part, and protein onl
   // brings Nutrition's set-up card; calories off in it.
   await firstRun(page, { areas: ['Your week'] });
   await trackPage(page);
-  await page.getByRole('switch', { name: 'Daily habits' }).click();
+  await page.getByRole('switch', { name: 'Habits' }).click();
   await page.getByRole('switch', { name: /^Nutrition/ }).click();
   await toTab(page, 'Nutrition');
   const diet = page.getByRole('region', { name: 'Set up Nutrition' });
