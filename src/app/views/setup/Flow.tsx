@@ -223,7 +223,9 @@ function LastLook(): ReactNode {
       <div className="list group">
         <ChangeRow
           what={lifts ? 'Gym and sessions' : 'Sessions'}
-          line={[gymAt ? `Gym ${gymAt}` : '', cardioAt].filter(Boolean).join(' · ')}
+          line={((t) => t.charAt(0).toUpperCase() + t.slice(1))(
+            [gymAt ? `Gym ${gymAt}` : '', cardioAt].filter(Boolean).join(' · '),
+          )}
           open={() => {
             closeSheet();
             openTimes('exercise');
