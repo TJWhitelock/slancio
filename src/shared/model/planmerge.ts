@@ -140,17 +140,21 @@ function byKey(b: unknown, m: unknown, t: unknown): { v: Record<string, unknown>
 }
 
 /* ---------- the groups ---------- */
-/** Each list in the group combined as a set: never a clash. */
+/** Each list in the group combined as a set; an item kept by a key (a route by its name) and changed on both keeps this
+ *  phone's, a clash. */
 const sets =
   (key?: (x: unknown) => string) =>
-  (b: Val, m: Val, t: Val): { v: Val } => ({
-    v: Object.fromEntries(
+  (b: Val, m: Val, t: Val): { v: Val; clash: boolean } => {
+    let clash = false;
+    const v = Object.fromEntries(
       Object.keys(m).map((p) => {
-        const out = set3(list(b[p]), list(m[p]), list(t[p]), key);
-        return [p, out.length ? out : undefined];
+        const r = byId(list(b[p]), list(m[p]), list(t[p]), key ?? String);
+        clash ||= r.clash;
+        return [p, r.list.length ? r.list : undefined];
       }),
-    ),
-  });
+    );
+    return { v, clash };
+  };
 const lower = (x: unknown): string => String(x).toLowerCase();
 
 /** The study plans by id (an edit beats a delete; up to MAX_PLANS), their paused list as a set, and the extras kept by

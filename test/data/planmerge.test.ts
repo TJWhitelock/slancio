@@ -134,6 +134,13 @@ describe('each group', () => {
     expect(r.cfg.settings.subjects).toEqual(['Maths', 'Art', 'Physics']);
     expect(r.cfg.busy).toEqual(['2026-12-14']);
   });
+  it('a saved route changed on both keeps this phone’s, named (review of K, should-fix 6)', () => {
+    const base = edit(plan(), (c) => void (c.settings.routes = [{ n: 'Park loop', km: 5 }])),
+      km = (n: number) => (c: Cfg) => void (c.settings.routes = [{ n: 'Park loop', km: n }]),
+      r = merge(base, edit(base, km(6)), edit(base, km(7)));
+    expect(r.cfg.settings.routes).toEqual([{ n: 'Park loop', km: 6 }]);
+    expect(r.clashes.map((c) => c.label)).toEqual(['saved routes']);
+  });
   it('habits by key: an edit on each phone kept, both additions kept, an edit beats a delete', () => {
     const base = plan(),
       m = edit(base, (c) => {
