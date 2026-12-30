@@ -12,6 +12,7 @@ import { DateField, TimeField } from '../pickers.tsx';
 import { shiftText } from '../WorkEditor.tsx';
 import { SheetPage } from './frame.tsx';
 import { Gone } from './parts.tsx';
+import { MoveThisWeek } from './cardio.tsx';
 
 type Pick = 'usual' | 'hours' | 'off' | 'leave';
 
@@ -131,6 +132,7 @@ export function PlanAtSheet({ d, k }: { d: string; k: string }): ReactNode {
           />
         </div>
       ) : null}
+      {p.kind === 'cardio' && p.cardio && !p.done ? <MoveThisWeek d={d} id={p.cardio.id} /> : null}
     </SheetPage>
   );
 }

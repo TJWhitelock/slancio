@@ -66,10 +66,17 @@ import { INBED_KEY, inBedSig, type Night } from './inbed.ts';
 import * as studyCh from './changes/study.ts';
 import * as setupCh from './changes/setup.ts';
 import * as exCh from './changes/exercise.ts';
-import { raceAsk } from './exercise.ts';
+import { moveOffer, raceAsk } from './exercise.ts';
 import * as own from './ownedit.ts';
 import { stretchHabit } from './stretch.ts';
-import { type Activity, type CardioPlan, MAX_ROUTES, routeFull, type SessionType } from '../../shared/model/cardio.ts';
+import {
+  type Activity,
+  type CardioPlan,
+  MAX_ROUTES,
+  moveIn,
+  routeFull,
+  type SessionType,
+} from '../../shared/model/cardio.ts';
 import { exerciseOf } from '../../shared/model/exerciseplan.ts';
 import type { GymDaysOption } from '../../shared/model/gymdays.ts';
 import type { Cadence } from '../../shared/model/cadence.ts';
@@ -1590,6 +1597,22 @@ export function saveCardioPlan(p: CardioPlan | null, msg: string, undo = false):
   if (undo) toast(msg, guarded(back, ['cfg']));
   else say(msg);
   return true;
+}
+/** O5, Move… just this week: a set session on `d` to another day of its week from today on (`to`), or back to its
+ *  usual day (null), from today. A move says so with Undo; going back is there to see. */
+export function moveCardioWeek(d: string, id: string, to: string | null): boolean {
+  const t = today(),
+    o = moveOffer(d, id, t),
+    p = exerciseOf(cfg()).plan?.cardio;
+  if (!o || !p || (to != null && !o.days.some((x) => x.date === to && !x.taken)) || (to == null && !o.back)) {
+    fail('That day can’t take it.');
+    return false;
+  }
+  const next = moveIn(p, wkStart(d), id, to == null ? null : dow(to));
+  if (!next) return false;
+  return to == null
+    ? saveCardioPlan(next, `Back to ${dayFull(o.usual)}`)
+    : saveCardioPlan(next, `Moved to ${dayFull(dow(to))}`, true);
 }
 /** Race plans 6a, C (Q8): a leg exercise added "after the race" (`<workout>:<exercise>`), left out until then. */
 export function addAfterRace(workout: string, id: string): boolean {

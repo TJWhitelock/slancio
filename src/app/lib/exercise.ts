@@ -4,7 +4,14 @@
 // changes/exercise.ts. Nothing here changes anything.
 import { noStepUp } from './weekcheck.ts';
 import { cardioCards } from '../../shared/model/cardiocards.ts';
-import { type Longest, longestBefore, type Planned, runPace } from '../../shared/model/cardio.ts';
+import {
+  type Longest,
+  longestBefore,
+  type MoveDay,
+  moveDays,
+  type Planned,
+  runPace,
+} from '../../shared/model/cardio.ts';
 import type { DatedWeek } from '../../shared/model/exerciseplan.ts';
 import { addD, today, wkStart } from '../../shared/model/dates.ts';
 import { FROM_RANGE, nearRace } from '../../shared/model/goalplan.ts';
@@ -12,7 +19,7 @@ import type { ExercisePlan } from '../../shared/model/exercise.ts';
 import { EXERCISES, type HomeKit } from '../../shared/model/library.ts';
 import { buildSplit, liftLevel, OLDER } from '../../shared/model/splits.ts';
 import { ageNow } from './born.ts';
-import { cardioWeek, easierOn, exerciseOf, exerciseOn } from '../../shared/model/exerciseplan.ts';
+import { cardioWeek, easierOn, exerciseOf, exerciseOn, legsDays } from '../../shared/model/exerciseplan.ts';
 import type { Card } from '../../shared/model/coach.ts';
 import { storedCoach } from './coaching.ts';
 import { cfg, readDay } from './docs.ts';
@@ -112,6 +119,31 @@ export const cardioWeekOf = (d: string): DatedWeek | null => cardioWeek(cfg(), d
 export const cardioPlannedOn = (d: string): Planned[] => (cardioWeekOf(d)?.sessions ?? []).filter((s) => s.date === d);
 /** Whether a planned cardio session was ticked off on its day. */
 export const cardioDone = (d: string, id: string): boolean => !!readDay(d).cardio?.some((l) => l.id === id);
+/**
+ * O5, Move… just this week: a set session or class planned on `d`, today or later and not ticked off. Its usual day,
+ * the day to go back to when it is moved and that day is still to come ("Back to Friday"), and the days it could go to
+ * this week (cardio.ts moveDays, with the legs days of the plan that day). Null for anything else: a session the plan
+ * suggests or a goal plan's run (the plan places those), a day gone by.
+ */
+export function moveOffer(
+  d: string,
+  id: string,
+  t = today(),
+): { s: Planned; usual: number; back: string | null; days: MoveDay[] } | null {
+  const p = exerciseOf(cfg()).plan?.cardio,
+    set = p?.fixed.find((x) => x.id === id && !x.any);
+  if (!p || !set || d < t || cardioDone(d, id)) return null;
+  const week = cardioWeekOf(d),
+    s = week?.sessions.find((x) => x.id === id && x.date === d);
+  if (!week || !s?.fixed) return null;
+  const usual = addD(wkStart(d), (set.day + 6) % 7);
+  return {
+    s,
+    usual: set.day,
+    back: usual !== d && usual >= t ? usual : null,
+    days: moveDays(p, week.sessions, s, legsDays(exerciseOn(cfg(), d)), t),
+  };
+}
 /** Running batch 2: the days in the last 120 (today included) with a run/walk session of today's plan logged. */
 export function runWalkDays(t: string): string[] {
   const c = exercisePlanOn(t)?.cardio,

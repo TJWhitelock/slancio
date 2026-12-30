@@ -19,6 +19,7 @@ import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { logRoute } from '../../lib/logfood.ts';
 import { skipNote } from '../../lib/weekplan.ts';
+import { moveOffer } from '../../lib/exercise.ts';
 import {
   activeGym,
   blockMinutes,
@@ -718,7 +719,12 @@ function planRow(x: Item, d: string, cls: string): ReactNode | undefined {
         done={x.done}
         doneWord="Done"
         cls={cls}
-        {...(d <= today() ? { onOpen: () => openDay('gym', d) } : {})}
+        {...(d <= today()
+          ? { onOpen: () => openDay('gym', d) }
+          : // O5: a set session or class on a day to come opens its sheet, for Move… just this week.
+            moveOffer(d, x.id)
+            ? { onOpen: () => openSheet({ k: 'cardioLog', d, id: x.id }) }
+            : {})}
       />
     );
   return undefined;

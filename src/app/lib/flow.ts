@@ -2503,12 +2503,15 @@ function planOfFill(f: ExDraft, t: string): CardioPlan | null {
   const list = quickSets(f) ? (f.cardioList ?? []) : [],
     extra = quickSets(f) ? (f.cardioExtra ?? []) : [];
   if (!list.length && !extra.length) return null;
+  // O5: a set session moved just this week shows there, as the plan keeps it (fillCardio keeps it too).
+  const moved = exerciseOf(cfg()).plan?.cardio?.moved;
   return {
     ...defaultCardio(t),
     own: true,
     fixed: structuredClone(list),
     perWeek: Math.max(1, list.length),
     ...(extra.length ? { extra: structuredClone(extra) } : {}),
+    ...(moved ? { moved: [...moved] } : {}),
   };
 }
 const KIND_LABEL: Record<Exclude<WeekKind, 'set'>, string> = {

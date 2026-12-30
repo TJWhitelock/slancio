@@ -37,6 +37,7 @@ import {
   exercisePlan,
   exercisePlanOn,
   longestFor,
+  moveOffer,
   runWalkDays,
 } from '../../lib/exercise.ts';
 import { legsDays } from '../../../shared/model/exerciseplan.ts';
@@ -1081,13 +1082,29 @@ export function CardioTicks({ d }: { d: string }): ReactNode {
           const on = logs.some((l) => l.id === s.id),
             got = logText(s.id),
             name = plannedTitle(s, own);
-          return frozen || later ? (
+          const meta = [inDist(s.desc), got, on ? 'done' : later ? 'planned' : 'not ticked']
+            .filter(Boolean)
+            .join(' · ');
+          // O5: a set session or class on a day to come opens its sheet, for Move… just this week.
+          return later && !frozen && moveOffer(d, s.id) ? (
+            <li key={`${s.date}:${s.id}`} className="row">
+              <button
+                type="button"
+                className="rowbtn"
+                aria-haspopup="dialog"
+                onClick={() => openSheet({ k: 'cardioLog', d, id: s.id })}
+              >
+                <span className="lbl">
+                  <span className="what">{name}</span>
+                  <small>{meta}</small>
+                </span>
+              </button>
+            </li>
+          ) : frozen || later ? (
             <li key={`${s.date}:${s.id}`} className={`row${on ? ' done' : ''}`}>
               <span className="lbl">
                 <span className="what">{name}</span>
-                <small>
-                  {[inDist(s.desc), got, on ? 'done' : later ? 'planned' : 'not ticked'].filter(Boolean).join(' · ')}
-                </small>
+                <small>{meta}</small>
               </span>
             </li>
           ) : (

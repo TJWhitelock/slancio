@@ -1,0 +1,246 @@
+// O5 (30 Dec, Tom's partner): her spin class is usually on Friday, but which day it is can change with work and the
+// class's timetable. The cardio sheet (from Today, the Exercise tab and Plan week) has "Move… just this week": a day
+// from today to Sunday, a day with a session shown but not offered, a rule broken said but not refused. After a move
+// the sheet says "Back to Friday". Today, Plan week, the Exercise tab's week, the Cardio page's This week and Your week
+// all have it on the new day that week only; ticking it there counts as the planned one, and days gone by stay as they
+// were. Made-up data only; the clock is pinned.
+import { fileURLToPath } from 'node:url';
+import { createElement, type FunctionComponent } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as A from '../../src/app/lib/actions.ts';
+import * as exCh from '../../src/app/lib/changes/exercise.ts';
+import { cfg, putPlan } from '../../src/app/lib/docs.ts';
+import {
+  cardioDone,
+  cardioPlannedOn,
+  cardioWeekOf,
+  exercisePlan,
+  exerciseJudge,
+  longestFor,
+  moveOffer,
+} from '../../src/app/lib/exercise.ts';
+import * as F from '../../src/app/lib/flow.ts';
+import { placeDay } from '../../src/app/lib/planner.ts';
+import { timeline } from '../../src/app/lib/today.ts';
+import { closeSheet, setUi } from '../../src/app/lib/ui.ts';
+import { type CardioPlan, type CardioSession, defaultCardio } from '../../src/shared/model/cardio.ts';
+import { addD } from '../../src/shared/model/dates.ts';
+import { saveCardio } from '../../src/shared/model/exerciseplan.ts';
+import { MON, useDocs } from '../fixtures.ts';
+
+const W = addD(MON, 28), // a Monday
+  TUE = addD(W, 1),
+  WED = addD(W, 2),
+  THU = addD(W, 3),
+  FRI = addD(W, 4);
+const SPIN: CardioSession = { id: 'c1', day: 5, act: 'class', type: 'easy', cls: 'spin', at: '18:30', mins: 45 },
+  INTS: CardioSession = { id: 'c2', day: 3, act: 'run', type: 'intervals' };
+type Screen = FunctionComponent<Record<string, unknown>>;
+const S: Record<string, Screen> = {};
+beforeAll(async () => {
+  const load = async (file: string, name: string): Promise<void> => {
+    const m = (await import(
+      /* @vite-ignore */ fileURLToPath(new URL(`../../src/app/${file}`, import.meta.url))
+    )) as Record<string, Screen>;
+    S[name] = m[name] as Screen;
+  };
+  await load('components/sheets/cardio.tsx', 'CardioLogSheet');
+  await load('components/sheets/planner.tsx', 'PlanAtSheet');
+  await load('views/train/Cardio.tsx', 'CardioTicks');
+  await load('views/Today.tsx', 'Today');
+});
+const html = (name: string, props: Record<string, unknown> = {}): string =>
+  renderToStaticMarkup(createElement(S[name] as Screen, props));
+const at = (d: string, hhmm = '08:00'): void => {
+  vi.setSystemTime(new Date(`${d}T${hhmm}:00`));
+  setUi({ date: d, tab: 'today' });
+};
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  at(TUE);
+});
+afterEach(() => {
+  closeSheet();
+  vi.useRealTimers();
+});
+/** Her own week (spin on Fridays at 18:30, intervals on Wednesdays), or the plan given, from the fixture's Monday. */
+function usePlan(p: Partial<CardioPlan> = {}): void {
+  useDocs();
+  const r = saveCardio(
+    cfg(),
+    { ...defaultCardio(MON), own: true, acts: ['class', 'run'], fixed: [SPIN, INTS], perWeek: 2, ...p },
+    MON,
+  );
+  if (!r.ok) throw new Error(r.problem);
+  putPlan(r.cfg);
+}
+const ids = (d: string): string[] => cardioPlannedOn(d).map((s) => s.id);
+
+describe('the sheet: Move… just this week', () => {
+  it('on a set session or class, today or later, not ticked off', () => {
+    usePlan();
+    expect(html('CardioLogSheet', { d: FRI, id: 'c1' })).toContain('Move… just this week');
+    expect(html('CardioLogSheet', { d: WED, id: 'c2' })).toContain('Move… just this week');
+    expect(html('CardioLogSheet', { d: FRI, id: 'c1' })).not.toContain('Back to');
+    // A day gone by, or one ticked off: no move.
+    expect(html('CardioLogSheet', { d: addD(FRI, -7), id: 'c1' })).not.toContain('Move…');
+    at(FRI, '19:30');
+    exCh.tickCardio(FRI, { id: 'c1', act: 'class' });
+    expect(html('CardioLogSheet', { d: FRI, id: 'c1' })).not.toContain('Move…');
+  });
+  it('a day to come: its row opens the sheet on Today and the Exercise tab (it is only planned there)', () => {
+    usePlan();
+    const ticks = html('CardioTicks', { d: FRI });
+    expect(ticks).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*><span class="lbl"><span class="what">Spin class/);
+    setUi({ date: FRI, tab: 'today' });
+    expect(html('Today')).toMatch(/<button[^>]*class="rowbtn"[^>]*>(?:(?!<\/button>).)*Spin class/);
+    // A day to come with nothing to move: as before, nothing to open.
+    usePlan({ own: undefined, acts: ['run'], fixed: [], perWeek: 3 });
+    const d = [2, 3, 4, 5, 6].map((i) => addD(W, i)).find((x) => cardioPlannedOn(x).length) ?? '';
+    expect(html('CardioTicks', { d })).not.toContain('aria-haspopup');
+  });
+  it('not on a session the plan suggests (the plan places those itself)', () => {
+    usePlan({ own: undefined, acts: ['run', 'class'], fixed: [SPIN], perWeek: 4 });
+    const s = cardioPlannedOn(W)
+      .concat(...[1, 2, 3, 5, 6].map((i) => cardioPlannedOn(addD(W, i))))
+      .find((x) => !x.fixed);
+    if (!s) throw new Error('nothing suggested');
+    expect(html('CardioLogSheet', { d: s.date, id: s.id })).not.toContain('Move…');
+    expect(html('CardioLogSheet', { d: FRI, id: 'c1' })).toContain('Move… just this week');
+  });
+  it('the days: today to Sunday; Wednesday’s intervals shown, not offered; next to them said, not refused', () => {
+    usePlan();
+    const o = moveOffer(FRI, 'c1');
+    expect(o?.days.map((x) => [x.date, x.taken?.id ?? '', x.note ?? ''])).toEqual([
+      [TUE, '', 'day-before'],
+      [WED, 'c2', ''],
+      [THU, '', 'day-after'],
+      [addD(W, 5), '', ''],
+      [addD(W, 6), '', ''],
+    ]);
+    expect(o?.back).toBeNull();
+  });
+});
+
+describe('moved to Thursday: everywhere has it there this week only', () => {
+  it('Today, Plan week, the week (Exercise tab, Cardio page), Your week; the sheet says Back to Friday', () => {
+    usePlan();
+    const before = { mon: ids(W), tue: ids(TUE), last: cardioWeekOf(addD(W, -7))?.sessions };
+    expect(A.moveCardioWeek(FRI, 'c1', THU)).toBe(true);
+    expect(exercisePlan().plan?.cardio?.fixed.find((s) => s.id === 'c1')?.day).toBe(5);
+    expect(ids(THU)).toEqual(['c1']);
+    expect(ids(FRI)).toEqual([]);
+    expect(cardioPlannedOn(THU)[0]?.at).toBe('18:30');
+    // Today: on Thursday at its own time.
+    at(THU);
+    expect(timeline(THU).find((x) => x.k === 'cardio')).toMatchObject({ id: 'c1', t: '18:30' });
+    // Plan week: there, with Move… and Back to Friday on its sheet.
+    expect(placeDay(THU).find((p) => p.key === 'cc1')).toMatchObject({ s: '18:30' });
+    const pa = html('PlanAtSheet', { d: THU, k: 'cc1' });
+    expect(pa).toContain('Move… just this week');
+    expect(pa).toContain('Back to Friday');
+    // The cardio sheet.
+    expect(html('CardioLogSheet', { d: THU, id: 'c1' })).toContain('Back to Friday');
+    // The week the Exercise tab's strip and the Cardio page's This week read.
+    expect(cardioWeekOf(W)?.sessions.map((s) => [s.id, s.date])).toEqual([
+      ['c2', WED],
+      ['c1', THU],
+    ]);
+    // Your week (Settings › Exercise): Thursday has the class, Friday none.
+    const days = F.previewWeek(F.draftOf('exercise'), THU).days,
+      line = (i: number) => days[i]?.items.map((x) => x.pill).join(' ') ?? '';
+    expect(line(3)).toContain('Spin class');
+    expect(line(4)).not.toContain('Spin class');
+    // Next week: Friday again. The days before the move, and last week, as they were.
+    expect(ids(addD(FRI, 7))).toEqual(['c1']);
+    expect(ids(addD(THU, 7))).toEqual([]);
+    expect({ mon: ids(W), tue: ids(TUE), last: cardioWeekOf(addD(W, -7))?.sessions }).toEqual(before);
+  });
+  it('a suggested week: moved to a free day there too, Your week included; next week Friday', () => {
+    usePlan({ own: undefined, acts: ['run', 'class'], fixed: [SPIN], perWeek: 4 });
+    const to = moveOffer(FRI, 'c1')?.days.find((x) => !x.taken)?.date;
+    if (!to) throw new Error('no free day');
+    expect(A.moveCardioWeek(FRI, 'c1', to)).toBe(true);
+    expect(ids(to)).toEqual(['c1']);
+    expect(ids(FRI).includes('c1')).toBe(false);
+    const days = F.previewWeek(F.draftOf('exercise'), TUE).days,
+      i = (new Date(`${to}T12:00:00`).getDay() + 6) % 7;
+    expect(days[i]?.items.map((x) => x.pill)).toContain('Spin class');
+    expect(days[4]?.items.map((x) => x.pill)).not.toContain('Spin class');
+    expect(ids(addD(FRI, 7))).toContain('c1');
+  });
+  it('Back to Friday takes the move away', () => {
+    usePlan();
+    A.moveCardioWeek(FRI, 'c1', THU);
+    expect(A.moveCardioWeek(THU, 'c1', null)).toBe(true);
+    expect(ids(FRI)).toEqual(['c1']);
+    expect(ids(THU)).toEqual([]);
+    expect(exercisePlan().plan?.cardio?.moved).toBeUndefined();
+    expect(html('CardioLogSheet', { d: FRI, id: 'c1' })).not.toContain('Back to');
+  });
+  it('the plan changed later that week: the moved session stays where it was, never on Friday as well', () => {
+    usePlan();
+    at(W);
+    A.moveCardioWeek(FRI, 'c1', TUE);
+    at(THU);
+    const p = exercisePlan().plan?.cardio;
+    if (!p) throw new Error('no plan');
+    exCh.saveCardio({ ...p, fixed: p.fixed.map((s) => (s.id === 'c2' ? { ...s, mins: 40 } : s)) });
+    expect(ids(TUE)).toEqual(['c1']);
+    expect(ids(FRI)).toEqual([]);
+    expect(ids(addD(FRI, 7))).toEqual(['c1']);
+  });
+  it('a moved session on a day gone by: no Move…, no Back to Friday (it stays as it was)', () => {
+    usePlan();
+    at(W);
+    A.moveCardioWeek(FRI, 'c1', TUE);
+    at(WED);
+    expect(moveOffer(TUE, 'c1')).toBeNull();
+    expect(html('CardioLogSheet', { d: TUE, id: 'c1' })).not.toContain('Back to');
+    expect(A.moveCardioWeek(TUE, 'c1', null)).toBe(false);
+    expect(ids(TUE)).toEqual(['c1']);
+    expect(ids(FRI)).toEqual([]);
+  });
+  it('ticked off, or a goal plan’s run: nothing to move', () => {
+    usePlan();
+    at(FRI, '19:30');
+    exCh.tickCardio(FRI, { id: 'c1', act: 'class' });
+    expect(A.moveCardioWeek(FRI, 'c1', addD(W, 5))).toBe(false);
+    usePlan({
+      fixed: [SPIN],
+      goal: { dist: 'half', date: addD(MON, 7 * 12 + 6), days: [2, 4, 6], longDay: 6, from: 60, start: MON },
+    });
+    at(TUE);
+    const run = cardioPlannedOn(THU).find((s) => s.act === 'run');
+    expect(run?.fixed).toBe(true);
+    expect(moveOffer(THU, run?.id ?? '')).toBeNull();
+    expect(moveOffer(FRI, 'c1')).not.toBeNull();
+  });
+  it('no move to a day gone by, or out of its week', () => {
+    usePlan();
+    expect(A.moveCardioWeek(FRI, 'c1', W)).toBe(false);
+    expect(A.moveCardioWeek(FRI, 'c1', addD(FRI, 3))).toBe(false);
+    expect(ids(FRI)).toEqual(['c1']);
+  });
+  it('ticked on Thursday it is the planned one; the frozen week keeps it on Thursday', () => {
+    usePlan();
+    A.moveCardioWeek(FRI, 'c1', THU);
+    at(THU, '20:00');
+    exCh.tickCardio(THU, { id: 'c1', act: 'class' });
+    expect(cardioDone(THU, 'c1')).toBe(true);
+    expect(timeline(THU).filter((x) => x.k === 'cardio')).toMatchObject([
+      { id: 'c1', done: true, label: 'Spin class' },
+    ]);
+    // What the history's ledger freezes for the days, and the week read later on.
+    const judge = exerciseJudge(cfg(), longestFor);
+    expect(judge(THU).cardio.map((f) => f[0])).toEqual(['c1']);
+    expect(judge(FRI).cardio).toEqual([]);
+    at(addD(W, 15));
+    expect(cardioWeekOf(W)?.sessions.map((s) => [s.id, s.date])).toEqual([
+      ['c2', WED],
+      ['c1', THU],
+    ]);
+    expect(ids(addD(FRI, 7))).toEqual(['c1']);
+  });
+});
