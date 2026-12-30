@@ -1,12 +1,12 @@
 // The data changes behind every tap, tested without a screen: each takes the day it changes.
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import * as body from '../../src/app/lib/changes/body.ts';
 import * as day from '../../src/app/lib/changes/day.ts';
 import * as files from '../../src/app/lib/changes/files.ts';
 import * as gym from '../../src/app/lib/changes/gym.ts';
 import * as meals from '../../src/app/lib/changes/meals.ts';
 import * as plan from '../../src/app/lib/changes/plan.ts';
-import { allDocs, body as bodyLog, cfg, readDay } from '../../src/app/lib/docs.ts';
+import { body as bodyLog, cfg, readDay } from '../../src/app/lib/docs.ts';
 import { pendingNames } from '../../src/app/lib/journal.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
@@ -24,14 +24,6 @@ describe('a day', () => {
   it('queues the changed month to be saved', () => {
     day.tick(MON, 'a');
     expect(pendingNames()).toContain('m-2026-11');
-  });
-  it('moves study to another day, and moving it back removes the copy', () => {
-    expect(day.moveStudy(MON, 's', TUE)).toMatch(/^Moved to /);
-    expect(readDay(MON).skip?.s).toEqual({ to: TUE });
-    expect(readDay(TUE).extra?.[0]).toMatchObject({ label: 'Study', mins: 90, kind: 'study', from: MON, src: 's' });
-    day.unskip(MON, 's');
-    expect(readDay(MON).skip?.s).toBeUndefined();
-    expect(readDay(TUE).extra).toEqual([]);
   });
   it('refuses an unnamed item, and study with no time', () => {
     expect(day.addItem(MON, { label: ' ', s: '', e: '', kind: 'routine', mins: null, weekly: false })).toEqual({
@@ -56,21 +48,12 @@ describe('a day', () => {
 });
 
 describe('meals', () => {
-  it('ticks the planned meal with its numbers', () => {
-    expect(meals.toggleMeal(MON, 'breakfast')).toBe(true);
-    expect(readDay(MON).meals?.breakfast).toMatchObject({ id: 'b1', kcal: 300, p: 20, done: true });
-    expect(meals.toggleMeal(MON, 'breakfast')).toBe(false);
-  });
-  it('logs something else eaten, and can keep it as a new option', () => {
-    const before = cfg().meals.lunch.length;
-    expect(
-      meals.saveAte(MON, 'lunch', { n: 'Ramen', kcal: 600, p: 25, c: null, f: null, fi: null, keep: true }).ok,
-    ).toBe(true);
-    expect(readDay(MON).meals?.lunch).toMatchObject({ n: 'Ramen', own: true });
-    expect(cfg().meals.lunch).toHaveLength(before + 1);
-    expect(meals.saveAte(MON, 'lunch', { n: '', kcal: 1, p: 1, c: null, f: null, fi: null, keep: false }).ok).toBe(
-      false,
-    );
+  it('takes a logged meal off the day, and does nothing when none is logged', () => {
+    useDocs({ [MON]: { meals: { lunch: { id: 'own', n: 'Soup', kcal: 300, p: 12, done: true, own: true } } } });
+    meals.takeOffMeal(MON, 'lunch');
+    expect(readDay(MON).meals?.lunch).toBeUndefined();
+    meals.takeOffMeal(MON, 'breakfast');
+    expect(readDay(MON).meals?.breakfast).toBeUndefined();
   });
   it('needs calories or protein for MyFitnessPal totals', () => {
     expect(meals.saveMfp(MON, { kcal: null, p: null, c: 100, f: null, fi: null }).ok).toBe(false);
@@ -151,19 +134,30 @@ describe('gym', () => {
 });
 
 describe('body log', () => {
-  it('keeps one set of measurements per day, in date order', () => {
-    body.addMeasure(TUE, 70, 95);
-    body.addMeasure(MON, 71, null);
-    body.addMeasure(TUE, 69, 94);
-    expect(bodyLog().meas).toEqual([
-      { d: MON, waist: 71, hips: null },
-      { d: TUE, waist: 69, hips: 94 },
-    ]);
-    expect(body.addMeasure(MON, null, null).ok).toBe(false);
+  const m = (o: Partial<body.MeasIn>): body.MeasIn => ({
+    waist: null,
+    hips: null,
+    chest: null,
+    arm: null,
+    thigh: null,
+    ...o,
   });
-  it('needs at least one blood result', () => {
-    expect(body.addBlood(MON, { f: null, h: null, b: null, v: null, n: ' ' }).ok).toBe(false);
-    expect(body.addBlood(MON, { f: 40, h: null, b: null, v: null, n: '' }).ok).toBe(true);
+  it('keeps one set of measurements per day, in date order', () => {
+    body.addMeasure(TUE, m({ waist: 70, hips: 95 }));
+    body.addMeasure(MON, m({ waist: 71 }));
+    body.addMeasure(TUE, m({ waist: 69, hips: 94, chest: 92, arm: 28.5, thigh: 55 }));
+    expect(bodyLog().meas).toEqual([
+      { d: MON, waist: 71, hips: null, chest: null, arm: null, thigh: null },
+      { d: TUE, waist: 69, hips: 94, chest: 92, arm: 28.5, thigh: 55 },
+    ]);
+  });
+  it('needs at least one measurement, any of the five (batch F), and refuses one past 500 cm', () => {
+    const r = body.addMeasure(MON, m({}));
+    expect(r.ok).toBe(false);
+    expect(r.ok ? '' : r.problem).toBe('Enter at least one measurement');
+    expect(body.addMeasure(MON, m({ thigh: 56 })).ok).toBe(true);
+    expect(body.addMeasure(TUE, m({ chest: 501 })).ok).toBe(false);
+    expect(bodyLog().meas.map((x) => x.d)).toEqual([MON]);
   });
 });
 
@@ -176,38 +170,12 @@ describe('the plan', () => {
     plan.setNumSetting('kcal', '2150');
     expect(cfg().settings.kcal).toBe(2150);
   });
-  it('saves the exam and the plan dates once, and not at all when nothing changed (F review r1a #7)', () => {
-    // With the clock at 0, each save moves the plan's stamp on by exactly one, so the stamp counts the saves.
-    vi.useFakeTimers({ now: 0 });
-    try {
-      const t0 = allDocs().cfg?.t ?? 0,
-        saves = (): number => (allDocs().cfg?.t ?? 0) - t0,
-        s = cfg().settings;
-      plan.saveExam(s.examName, s.exam);
-      plan.savePlan(s.start, s.weeks);
-      expect(saves()).toBe(0);
-      plan.saveExam('Finals', '2027-01-20');
-      expect(saves()).toBe(1);
-      expect(cfg().settings).toMatchObject({ examName: 'Finals', exam: '2027-01-20' });
-      plan.savePlan(s.start, 12);
-      expect(saves()).toBe(2);
-      expect(cfg().settings.weeks).toBe(12);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
   it('ignores a target above the most the validator keeps (F review r1b #3)', () => {
     plan.setNumSetting('protein', '5000');
     plan.setNumSetting('lifts', '15');
     expect(cfg().settings).toMatchObject({ protein: 100, lifts: 3 });
     plan.setNumSetting('protein', '1000');
     expect(cfg().settings.protein).toBe(1000);
-  });
-  it('lets the exam date be cleared but not the start date', () => {
-    plan.setDateSetting('exam', '2027-01-20');
-    plan.setDateSetting('exam', '');
-    plan.setDateSetting('start', 'not a date');
-    expect(cfg().settings).toMatchObject({ exam: '', start: MON });
   });
   it('keeps an exercise sensible when edited', () => {
     plan.saveExercise('upper', 0, { n: '', sets: 50, lo: 12, hi: 8, w: 30, step: 2.5, blk: '2', cue: 'x'.repeat(500) });

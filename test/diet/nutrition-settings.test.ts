@@ -12,10 +12,8 @@ import { answersNow } from '../../src/app/lib/changes/setup.ts';
 import { commit } from '../../src/app/lib/changes/dated.ts';
 import { setSuggestions } from '../../src/app/lib/diet.ts';
 import { cfg } from '../../src/app/lib/docs.ts';
-import { loadIdeaPrefs } from '../../src/app/lib/mealweek.ts';
 import { loadRecipeStatus } from '../../src/app/lib/recipestatus.ts';
 import { noFilters, searchBody } from '../../src/app/lib/recipes.ts';
-import { checkItems } from '../../src/app/lib/checkthese.ts';
 import { parseHash, setUi } from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
@@ -99,7 +97,7 @@ describe('Settings › Nutrition, one page', () => {
       [...g.matchAll(/role="radio" aria-checked="(true|false)".*?<span class="what">([^<]+)</g)].map(
         ([, on, n]) => `${n}${on === 'true' ? '*' : ''}`,
       ),
-    ).toEqual(['Vegetarian*', 'Vegan', 'Pescatarian', 'Anything']);
+    ).toEqual(['Vegetarian*', 'Vegan', 'Pescatarian', 'No limits']);
     A.setDietType('vegan');
     expect(cfg().settings.diet).toBe('vegan');
   });
@@ -108,7 +106,7 @@ describe('Settings › Nutrition, one page', () => {
     let h = page();
     expect(text(h)).toContain('Ingredients differ between brands: check the label.');
     expect(h).toMatch(/aria-pressed="false"[^>]*>Peanuts</);
-    A.saveIdeaPrefs({ ...loadIdeaPrefs(cfg()).prefs, allergens: ['peanuts'] });
+    A.setAllergies(['peanuts']);
     h = page();
     expect(h).toMatch(/aria-pressed="true"[^>]*><span aria-hidden="true">✓ <\/span>Peanuts</);
     expect(cfg().settings.mealPrefs.allergens).toEqual(['peanuts']);
@@ -189,7 +187,7 @@ describe('Settings › Nutrition, one page', () => {
   it('the diet and an allergy picked here reach the recipe search', () => {
     macros();
     A.setDietType('vegan');
-    A.saveIdeaPrefs({ ...loadIdeaPrefs(cfg()).prefs, allergens: ['sesame'] });
+    A.setAllergies(['sesame']);
     const b = searchBody(noFilters('dinner'), '');
     expect(b.diet).toBe('vegan');
     expect(b.allergens).toEqual(['sesame']);
@@ -218,10 +216,6 @@ describe('the meal-idea screens are gone', () => {
     commit(setSuggestions(cfg(), true, MON));
     expect(shortcutsFor('food').map((x) => x.label)).toEqual(['Recipes']);
   });
-  it('Today’s check opens no Meals editor (food rework PR 3: its options change nothing on screen)', () => {
-    useDocs();
-    expect(checkItems().some((x) => x.page === 'meals' || x.page === 'mealprefs')).toBe(false);
-  });
 });
 
 // Food rework PR 4: the Meals editor and Meal preferences pages went. Their addresses (bookmarks, the back stack) open
@@ -240,19 +234,12 @@ describe('what the Meals and Meal preferences pages held', () => {
   it('the answers they held are kept as stored (no format change)', () => {
     useDocs({}, (c) => {
       c.meals.lunch = [{ id: 'own-1', n: 'Bean wrap', kcal: 400, p: 18, has: ['egg'] }];
-    });
-    A.saveIdeaPrefs({
-      ...loadIdeaPrefs(cfg()).prefs,
-      avoid: 'mushrooms',
-      budget: 'tight',
-      time: 'quick',
-      pins: [{ slot: 'dinner', id: 'out', days: [0] }],
+      c.settings.mealPrefs = { ...c.settings.mealPrefs, avoid: 'mushrooms', budget: 'tight', time: 'quick' };
     });
     const before = JSON.stringify({ p: cfg().settings.mealPrefs, m: cfg().meals });
     setUi({ settings: true, morePage: parseHash('#more/meals')?.morePage ?? null });
     html('More');
     expect(JSON.stringify({ p: cfg().settings.mealPrefs, m: cfg().meals })).toBe(before);
-    expect(loadIdeaPrefs(cfg()).prefs.pins).toEqual([{ slot: 'dinner', id: 'out', days: [0] }]);
   });
 });
 

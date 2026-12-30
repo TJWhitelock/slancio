@@ -1,5 +1,5 @@
 // Builds a new person's plan from the answers in the setup screens.
-// Workouts and meal ideas start from the general starter plan, and everything can be edited later.
+// Workouts start from the general starter plan, and everything can be edited later.
 import { MODERATE_G_PER_KG } from '../../shared/model/foodprefs.ts';
 import { kcalFloor } from './kcalfloor.ts';
 import { addD, diffD, earlier, mins, wkStart, today, uid } from '../../shared/model/dates.ts';
@@ -9,6 +9,8 @@ import { defaultGoals, saveGoals, setDated, type Goals } from '../../shared/mode
 import { buildSplit } from '../../shared/model/splits.ts';
 import { DEFAULT_CADENCE } from '../../shared/model/cadence.ts';
 import type { SplitChoice } from '../../shared/model/exercise.ts';
+import type { Length } from '../../shared/model/library.ts';
+import type { FoodPick } from './foodlog.ts';
 import { cleanAnswers, type Answers, type SplitId } from '../../shared/model/trainer.ts';
 import { cleanCfg, cleanName, SETUP_AREAS } from '../../shared/model/validate.ts';
 import type { Block, CalcAnswers, Cfg, Kind, SetupArea, Track } from '../../shared/model/types.ts';
@@ -37,6 +39,8 @@ export interface SetupAnswers {
   split: SplitId | null;
   /** C5: the split's weekdays in session order, when set-up's gym-day chips give them; else the usual ones. */
   weekdays?: number[];
+  /** Your week (D7): "Each workout lasts about", when set-up asked it; the workouts are built to fit. */
+  length?: Length;
   /** The exam date and name, when there is one. */
   exam: string;
   examName: string;
@@ -65,11 +69,12 @@ export interface SetupAnswers {
   carbs: number;
   fat: number;
   fibre: number;
-  steps: number;
   brisk: number;
   weighDays: number[];
   /** Phase L6: the diet type (Vegetarian when not asked) and whether meal suggestions show (on when not asked). */
   diet?: Diet;
+  /** With macros (batch E): the day's totals or meal by meal. Left out: as it is. */
+  macroBy?: 'day' | 'meal';
   mealIdeas?: boolean;
   /** Phase L2, Exercise's set-up: cardio sessions a week (0: no cardio plan), and the activity. */
   cardio?: number;
@@ -85,6 +90,14 @@ export interface SetupAnswers {
   clean?: true;
 }
 
+/** What Nutrition's set-up card is missing before Done (batch E review): how food is tracked, asked with nothing
+ *  picked, and for Just show my targets a goal to show (set-up's rule: it has no "No goal"). */
+export function dietCardProblem(pick: FoodPick | null, a: Pick<SetupAnswers, 'protein' | 'kcal'>): string | null {
+  if (!pick) return 'Choose how you’ll log food';
+  if (pick === 'aims' && !(a.protein > 0) && !(a.kcal > 0))
+    return 'Work out your targets, or set your own, to show them';
+  return null;
+}
 /** A number typed in "Set my own numbers": the calculator's kept answers no longer match, so they go (review, 17 Dec). */
 export function withOwn(o: SetupAnswers, k: 'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre', v: number): SetupAnswers {
   return { ...o, [k]: v, calcKept: null };
@@ -123,8 +136,6 @@ export function defaultAnswers(): SetupAnswers {
     carbs: 220,
     fat: 65,
     fibre: 30,
-    // Phase L2 (owner, 10 Dec): new plans start at 7,000 steps a day. Plans from before keep theirs.
-    steps: 7000,
     brisk: 150,
     weighDays: [1, 3, 5],
   };
@@ -149,7 +160,6 @@ export function blankAnswers(): SetupAnswers {
     carbs: 0,
     fat: 0,
     fibre: 0,
-    steps: 0,
     brisk: 0,
     weighDays: [],
     diet: 'any',
@@ -168,7 +178,8 @@ export function chosenAreas(a: Pick<SetupAnswers, 'track' | 'planner'>): SetupAr
   return SETUP_AREAS.filter((x) => on[x]);
 }
 
-const addMins = (t: string, m: number): string => {
+/** A clock time `m` minutes later, held at 23:59. */
+export const addMins = (t: string, m: number): string => {
   const [h = 0, mm = 0] = t.split(':').map(Number);
   const total = Math.min(23 * 60 + 59, h * 60 + mm + m);
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
@@ -217,14 +228,13 @@ export function buildPlan(a: SetupAnswers): Cfg {
     carbs: a.carbs,
     fat: a.fat,
     fibre: a.fibre,
-    steps: a.steps,
     brisk: a.brisk,
     lifts: a.lifts,
     pilates: cls ? a.classes : 0,
     className: cls || 'Class',
     studyMin: studyHours,
     weighDays: a.weighDays,
-    show: { steps: a.steps > 0, brisk: a.brisk > 0, weigh: a.weighDays.length > 0, period: false },
+    show: { brisk: a.brisk > 0, weigh: a.weighDays.length > 0, period: false },
     track: { ...tr },
     weeks: a.weeks,
     exam: tr.study ? a.exam : '',
@@ -276,20 +286,11 @@ export function buildPlan(a: SetupAnswers): Cfg {
   if (a.trainer) c.trainer = cleanAnswers(a.trainer);
   if (a.clean) {
     c.meals = { breakfast: [], lunch: [], dinner: [], snack: [] };
-    c.picks = {};
     c.settings.taper = false;
   }
   c.goals = setupGoals(a);
-  c.habits =
-    a.steps > 0
-      ? [
-          {
-            k: 'steps',
-            label: `${a.steps.toLocaleString('en-GB')} steps`,
-            sub: 'Check your phone at the end of the day',
-          },
-        ]
-      : [];
+  // Habits (Steps among them) are added on the habits pages or in Settings › Habits (28 Dec).
+  c.habits = [];
   return cleanCfg(c);
 }
 

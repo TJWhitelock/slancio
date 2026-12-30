@@ -26,7 +26,9 @@ const text = (h: string): string =>
     .replace(/\s+/g, ' ')
     .trim();
 /** The top bar's buttons, by their aria-labels, in order. */
-const shortcuts = (h: string): string[] => [...h.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((m) => m[1] ?? '');
+const shortcuts = (h: string): string[] =>
+  // The shortcuts after the title (Today's title is itself a button that picks a date, 28 Dec).
+  [...h.matchAll(/<button(?![^>]*class="tbdate")[^>]*aria-label="([^"]+)"/g)].map((m) => m[1] ?? '');
 /** The segments, by name, with * on the one chosen. */
 const segs = (h: string): string[] =>
   [...h.matchAll(/<button[^>]*role="tab"[^>]*aria-selected="(true|false)"[^>]*>([\s\S]*?)<\/button>/g)].map(

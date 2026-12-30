@@ -165,7 +165,7 @@ describe('the calculator', () => {
       ...F.dietDraft(),
       diet: 'any' as const,
       allergens: [],
-      food: 'mfp' as const,
+      food: 'day' as const,
       targets: 'calc' as const,
       age: 90,
       height: 130,
@@ -176,7 +176,7 @@ describe('the calculator', () => {
       weigh: 'never' as const,
       keep: false,
     };
-    expect(F.dietProblem(d)).toBeNull();
+    expect(F.problemOf('diet', d)).toBeNull();
     expect(F.saveArea('diet', d)).toBeNull();
     expect(cfg().settings.kcal).toBe(1200);
   });
@@ -187,7 +187,7 @@ describe('set-up', () => {
     ...F.dietDraft(),
     diet: 'any' as const,
     allergens: [],
-    food: 'mfp' as const,
+    food: 'day' as const,
     targets: 'own' as const,
     kcal,
     protein: 100,
@@ -195,13 +195,13 @@ describe('set-up', () => {
     ...(kcalOk === undefined ? {} : { kcalOk }),
   });
   it('first run, "I know my numbers": refused under the floor; asked under the check; the asked number once confirmed', () => {
-    expect(F.dietProblem(own(1000))).toBe('Slancio won’t set a target under 1,200 kcal a day.');
-    expect(F.dietProblem(own(1300))).toBe('That’s under 1,400, the lowest Slancio suggests. Use 1,300 anyway?');
+    expect(F.problemOf('diet', own(1000))).toBe('Slancio won’t set a target under 1,200 kcal a day.');
+    expect(F.problemOf('diet', own(1300))).toBe('That’s under 1,400, the lowest Slancio suggests. Use 1,300 anyway?');
     // Confirmed for that number only: another number asks again.
-    expect(F.dietProblem(own(1300, 1300))).toBeNull();
-    expect(F.dietProblem(own(1350, 1300))).toMatch(/Use 1,350 anyway\?/);
-    expect(F.dietProblem(own(1000, 1000))).toMatch(/won’t set a target under 1,200/);
-    expect(F.dietProblem(own(1800))).toBeNull();
+    expect(F.problemOf('diet', own(1300, 1300))).toBeNull();
+    expect(F.problemOf('diet', own(1350, 1300))).toMatch(/Use 1,350 anyway\?/);
+    expect(F.problemOf('diet', own(1000, 1000))).toMatch(/won’t set a target under 1,200/);
+    expect(F.problemOf('diet', own(1800))).toBeNull();
     expect(F.saveArea('diet', own(1300, 1300))).toBeNull();
     expect(cfg().settings.kcal).toBe(1300);
   });

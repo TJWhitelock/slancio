@@ -8,7 +8,7 @@ import { followExam, setStudyExam } from '../../src/app/lib/changes/goals.ts';
 import * as PC from '../../src/app/lib/changes/plan.ts';
 import * as S from '../../src/app/lib/changes/study.ts';
 import { goals } from '../../src/app/lib/coaching.ts';
-import { examDatesOn, ledgerJudge } from '../../src/app/lib/dated.ts';
+import { examDatesOn, examOn, ledgerJudge } from '../../src/app/lib/dated.ts';
 import { allDocs, cfg, readDay } from '../../src/app/lib/docs.ts';
 import { compactHistory, withHistory } from '../../src/app/lib/history.ts';
 import { buildIcs } from '../../src/app/lib/ics.ts';
@@ -16,7 +16,6 @@ import { taperWeek } from '../../src/app/lib/plan.ts';
 import { studyOn } from '../../src/app/lib/study.ts';
 import { placeSession } from '../../src/app/lib/studylog.ts';
 import * as P from '../../src/app/lib/studyplans.ts';
-import { examCountdown, examLine } from '../../src/app/lib/today.ts';
 import * as U from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
@@ -59,26 +58,18 @@ const storeAsTheyAre = (t: string): void => {
 };
 
 describe('#1 storing the plans never renames an exam', () => {
-  it('an unnamed exam stays "Your exam" on every day, in the countdown and the calendar', () => {
+  it('an unnamed exam stays "Your exam" in the calendar', () => {
     for (const name of ['', 'Practice Exam', ' Study ', 'Study']) {
       setDocs({ [MON]: { t: { s: { m: 30, k: 'study', l: 'Study' } } } }, (c) => {
         c.settings.exam = D(20);
         c.settings.examName = name;
       });
       setNow(D(3));
-      const days = [MON, D(1), D(2), D(3)],
-        was = {
-          lines: days.map(examLine),
-          countdown: examCountdown(),
-          ics: buildIcs(cfg(), MON, D(40), new Date(`${MON}T12:00:00Z`)).replace(/DTSTAMP:\S+/g, ''),
-        };
-      expect(was.lines[3]).toMatch(name.trim() ? new RegExp(`^${name.trim()} in`) : /^Your exam in/);
+      const was = buildIcs(cfg(), MON, D(40), new Date(`${MON}T12:00:00Z`)).replace(/DTSTAMP:\S+/g, '');
       storeAsTheyAre(D(3));
       expect(cfg().settings.examName).toBe(name);
-      expect(days.map(examLine)).toEqual(was.lines);
-      expect(examCountdown()).toEqual(was.countdown);
       const ics = buildIcs(cfg(), MON, D(40), new Date(`${MON}T12:00:00Z`)).replace(/DTSTAMP:\S+/g, '');
-      expect(ics).toBe(was.ics);
+      expect(ics).toBe(was);
       expect(ics).toContain(name.trim() ? `SUMMARY:Exam · ${name.trim()}` : 'SUMMARY:Exam\r\n');
     }
   });
@@ -95,7 +86,6 @@ describe('#1 storing the plans never renames an exam', () => {
     expect(cfg().settings.examName).toBe('');
     expect(S.editPlan(FIRST_PLAN_ID, { name: 'Practice Exam' }, MON).ok).toBe(true);
     expect(cfg().settings.examName).toBe('Practice Exam');
-    expect(examLine(MON)).toMatch(/^Practice Exam in/);
   });
 });
 
@@ -119,14 +109,12 @@ describe('#2 the exam readers follow the plans as days pass', () => {
       ).ok,
     ).toBe(true);
   }
-  it('after Part A, the countdown and the exam line move on to the next exam', () => {
+  it('after Part A, the exam read for a day moves on to the next exam', () => {
     twoExams();
-    expect(examLine(D(5))).toMatch(/^Part A in five days/);
     setNow(D(12));
     // The old field still says Part A (nothing has been saved since): the readers don't use it.
     expect(cfg().settings.exam).toBe(D(10));
-    expect(examCountdown()).toEqual({ days: 18, name: 'Spanish', date: D(30) });
-    expect(examLine(D(12))).toMatch(/^Spanish in 18 days/);
+    expect(examOn(D(12)).exam).toBe(D(30));
   });
   it('the study goal follows the next exam', () => {
     twoExams();
@@ -144,13 +132,8 @@ describe('#3 the old rows edit the plans once they are stored', () => {
     });
     storeAsTheyAre(MON);
   }
-  it('the exam sheet, the exam date and name, and Goals’ "until your exam" move the plan’s exam', () => {
+  it('the exam name and Goals’ "until your exam" move the plan’s exam', () => {
     stored();
-    PC.saveExam('Practice Exam', D(25));
-    expect(P.studyPlans()[0]?.exams.map((e) => e.date)).toEqual([D(25)]);
-    expect(cfg().settings.exam).toBe(D(25));
-    PC.setDateSetting('exam', D(26));
-    expect(P.studyPlans()[0]?.exams.map((e) => e.date)).toEqual([D(26)]);
     PC.setTextSetting('examName', 'Final course');
     expect(P.studyPlans()[0]?.name).toBe('Final course');
     expect(cfg().settings.examName).toBe('Final course');
@@ -160,10 +143,6 @@ describe('#3 the old rows edit the plans once they are stored', () => {
     expect(S.addPlan({ name: 'Spanish', target: 'weekly', week: 60 }, MON).ok).toBe(true);
     expect(P.studyPlans()[0]).toMatchObject({ name: 'Final course', exams: [{ date: D(30) }] });
     expect(cfg().settings).toMatchObject({ exam: D(30), examName: 'Final course' });
-    // Cleared: the exam goes, and the first plan back to unnamed ("Your exam").
-    PC.saveExam('', '');
-    expect(P.studyPlans()[0]?.exams).toEqual([]);
-    expect(cfg().settings).toMatchObject({ exam: '', examName: '' });
   });
   it('the study minimum sets the only plan’s weekly target, and is refused with several plans', () => {
     stored();
@@ -179,9 +158,8 @@ describe('#3 the old rows edit the plans once they are stored', () => {
   });
   it('before the plans are stored, the old rows work as they always did', () => {
     setDocs();
-    PC.saveExam('Practice Exam', D(20));
     PC.setNumSetting('studyMin', '6');
-    expect(cfg().settings).toMatchObject({ exam: D(20), examName: 'Practice Exam', studyMin: 6 });
+    expect(cfg().settings).toMatchObject({ studyMin: 6 });
     expect(cfg().settings.studyPlans).toBeUndefined();
   });
 });

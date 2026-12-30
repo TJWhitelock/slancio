@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode, type TouchEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { today } from '../shared/model/dates.ts';
 import { hasPlan } from './lib/docs.ts';
 import { areaOfTab, areaOn, needsSetup } from './lib/areas.ts';
 import { AreaSetup } from './views/setup/AreaSetup.tsx';
-import { SetupFlow } from './views/setup/Flow.tsx';
+import { AreaStep, SetupFlow } from './views/setup/Flow.tsx';
 import { flowView } from './lib/flow.ts';
 import { floorDue, raiseFloor } from './lib/noloss.ts';
 import { getVersion, subscribe } from './lib/events.ts';
@@ -44,7 +44,6 @@ import { Food } from './views/Food.tsx';
 import { YouTab } from './views/You.tsx';
 import { FeedTab } from './views/Friends.tsx';
 import { Segments } from './components/Segments.tsx';
-import { pageSwipeFrom, swipeStartOk, swipeSubtab } from './lib/subtabs.ts';
 import { More } from './views/settings/index.tsx';
 import { Onboarding } from './views/onboarding/index.tsx';
 
@@ -91,7 +90,6 @@ export function App(): ReactNode {
     ui.gymStep = stepOf(ui.date) ?? 0;
   }
   applyLook();
-  const touch = useRef({ x: 0, y: 0, t: 0, ok: false });
   const title = !booted
     ? 'Loading'
     : !hasPlan()
@@ -220,40 +218,6 @@ export function App(): ReactNode {
   const View = VIEWS[ui.tab],
     tabArea = areaOfTab(ui.tab),
     setupArea = tabArea && needsSetup(tabArea) ? tabArea : null;
-  // A quick sideways swipe on the page moves between the tab's subtabs (the owner, 15 Dec; subtabs.ts), in place of
-  // the week strip's swipe, which went. One that starts on a schedule row (its own swipe), a strip that scrolls sideways
-  // or a box being typed in is theirs: the page's swipe never takes priority.
-  const onStart = (e: TouchEvent): void => {
-    const t = e.touches[0];
-    if (t && e.touches.length === 1)
-      touch.current = {
-        x: t.clientX,
-        y: t.clientY,
-        t: Date.now(),
-        ok:
-          swipeStartOk(t.clientX, window.innerWidth, window.visualViewport?.scale ?? 1) &&
-          pageSwipeFrom(e.target as Element, e.currentTarget),
-      };
-    else touch.current.ok = false;
-  };
-  const onEnd = (e: TouchEvent): void => {
-    if (!touch.current.ok) return;
-    touch.current.ok = false;
-    const t = e.changedTouches[0];
-    if (!t) return;
-    const dx = t.clientX - touch.current.x,
-      dy = t.clientY - touch.current.y;
-    if (Date.now() - touch.current.t < 600 && Math.abs(dx) > 70 && Math.abs(dy) < 40) {
-      // The focus, if it was on the page, goes to the subtab now open (as choosing it does), not to the page's end.
-      const had = !!document.activeElement?.closest('#app');
-      if (swipeSubtab(dx < 0 ? 1 : -1) && had)
-        requestAnimationFrame(() =>
-          document
-            .querySelector<HTMLElement>('#app .segtabs [aria-selected="true"], #app .youtabs [aria-selected="true"]')
-            ?.focus({ preventScroll: true }),
-        );
-    }
-  };
   const viewKey = `${at}|${showDays() ? ui.date : ''}|${ui.gymStep}`;
   // How the new screen comes in (styles.css): a page pushed on slides in from the right, going back slides in from the
   // left, and a tab fades in. A new day or exercise on the same screen is drawn afresh without moving.
@@ -307,8 +271,6 @@ export function App(): ReactNode {
         onAnimationEnd={(e) => {
           if (e.target === e.currentTarget) document.documentElement.classList.remove('moving');
         }}
-        onTouchStart={onStart}
-        onTouchEnd={onEnd}
       >
         {ui.settings ? (
           <More />
@@ -319,8 +281,15 @@ export function App(): ReactNode {
             <TopBar />
             {/* Layout D: Home's and Track's segments, under the top bar. */}
             <Segments />
-            {/* Phase L2: an area chosen at the start is set up in place the first time its tab is opened. */}
-            {setupArea ? <AreaSetup area={setupArea} /> : <View />}
+            {/* Phase L2: an area chosen at the start is set up in place the first time its tab is opened; Exercise with
+                the same pages as set-up (Your week, D9). */}
+            {setupArea === 'exercise' ? (
+              <AreaStep area="exercise" tab />
+            ) : setupArea ? (
+              <AreaSetup area={setupArea} />
+            ) : (
+              <View />
+            )}
           </>
         )}
       </main>

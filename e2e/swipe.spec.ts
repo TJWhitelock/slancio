@@ -1,7 +1,7 @@
 // Redesign H, swipe on Today's schedule: a swipe right ticks a row, a swipe left shows its main actions (Skip today,
 // Move…, Delete; for a workout the workout menu's own), each of which is also in the row's menu. Delete still asks
 // first and has Undo; a workout starts or changes only on today; and a vertical scroll is never taken for a row's
-// swipe. A row's swipe is the row's: the page's own swipe (between subtabs, 15 Dec) never takes it.
+// swipe. A row's swipe is the row's (there is no page swipe between subtabs since 28 Dec).
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, MARK, seed } from './fixture.ts';
 import { swipe, here } from './shell.ts';
@@ -58,7 +58,7 @@ test('a swipe right ticks a row (and unticks a done one); a swipe left shows its
   await swipe(page, block(page), -170);
   const tray = block(page).locator('.swa');
   await expect(tray.getByRole('button', { name: 'Skip today' })).toBeVisible();
-  // Still on Today: a swipe left on a row is the row's, never a change of subtab (the owner, 15 Dec).
+  // Still on Today: a swipe left on a row is the row's.
   await expect(here(page)).toHaveText('Today');
   await expect(tray.getByRole('button', { name: 'Delete' })).toBeVisible();
   await expect(tray.getByRole('button', { name: /^Move/ })).toHaveCount(0);
@@ -70,8 +70,8 @@ test('a swipe right ticks a row (and unticks a done one); a swipe left shows its
   // So does a tap anywhere else.
   await swipe(page, block(page), -170);
   await expect(tray.getByRole('button', { name: 'Skip today' })).toBeVisible();
-  // (The tab's title in its top bar: the owner's navigation, 11 Dec.)
-  await page.locator('#app .topbar h1').tap();
+  // (The top bar's edge, beside its title: the title is a button that opens the calendar since 28 Dec.)
+  await page.locator('#app .topbar').tap({ position: { x: 3, y: 10 } });
   await expect(page.locator('.swa')).toHaveCount(0);
   // Skip today.
   await swipe(page, block(page), -170);
@@ -112,7 +112,7 @@ test('Delete from a swipe asks first, and Undo puts the block back', async ({ br
   await page.context().close();
 });
 
-test('a vertical scroll over the rows is a scroll: nothing is ticked, opened or swiped, and a swipe off the rows changes subtab', async ({
+test('a vertical scroll over the rows is a scroll: nothing is ticked, opened or swiped, and a swipe off the rows changes no subtab', async ({
   browser,
   baseURL,
 }) => {
@@ -132,10 +132,15 @@ test('a vertical scroll over the rows is a scroll: nothing is ticked, opened or 
   await expect(here(page)).toHaveText('Today');
   await expect(block(page)).not.toContainText('Skipped');
   await expect(chosen(page)).toHaveText(was);
-  // Off the rows (here the week strip, whose own swipe went, 15 Dec), a sideways swipe goes to the next subtab.
+  // Off the rows, a sideways swipe changes no subtab (owner, 28 Dec: tabs change by a tap); on the week strip it is the
+  // strip's (a week on).
   await page.evaluate(() => window.scrollTo(0, 0));
-  await swipe(page, page.locator('.daynav .days'), -150);
-  await expect(here(page)).toHaveText('Feed');
+  await swipe(page, page.locator('.daynav .days'), -120);
+  await expect(here(page)).toHaveText('Today');
+  await expect(page.getByRole('button', { name: 'Back to today' })).toBeVisible();
+  await swipe(page, page.locator('#app h1'), -120);
+  await page.waitForTimeout(300);
+  await expect(here(page)).toHaveText('Today');
   await page.context().close();
 });
 
@@ -146,6 +151,9 @@ test('a workout row: a swipe left offers the workout menu’s options, a swipe r
   if (!baseURL) throw new Error('no baseURL');
   // Monday morning: the 18:00 workout is still to come today.
   const page = await open(browser, baseURL, 'swipegym@example.com', day(0, 11, 10));
+  // Centred, as below: with the top of Today shorter (no Check these notice, 28 Dec), the row can sit under the add
+  // button or the tab bar, which take the touch.
+  await gymRow(page).evaluate((e) => e.scrollIntoView({ block: 'center' }));
   // Right: a workout is ticked off by finishing it, so nothing happens (and Train does not open).
   await swipe(page, gymRow(page), 130);
   await expect(here(page)).toHaveText('Today');
@@ -295,8 +303,8 @@ test('H review: at 320px with large text a workout row still shows when open, an
   expect(g.shown).toBeGreaterThanOrEqual(40);
   expect(g.left).toBeGreaterThanOrEqual(0);
   expect(g.narrow).toBeGreaterThanOrEqual(44);
-  // (The tab's title in its top bar: the owner's navigation, 11 Dec.)
-  await page.locator('#app .topbar h1').tap();
+  // (The top bar's edge, beside its title: the title is a button that opens the calendar since 28 Dec.)
+  await page.locator('#app .topbar').tap({ position: { x: 3, y: 10 } });
   // A note added to the day: its one action is named for what it does (H r1 #6).
   const note = row(page, 'Fixturenote');
   await swipe(page, note, -170);

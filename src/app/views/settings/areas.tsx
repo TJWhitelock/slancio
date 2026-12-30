@@ -1,23 +1,28 @@
 // Settings, one home each (combined review, 14 Dec): the hub has a row per area, each opening its own page with every
 // setting of that area (no Targets and dates or Goals pages repeating them). Exercise: Your programme, Cardio and
 // classes, steps. Nutrition: every diet setting (food rework, 22 Dec).
+import { cardioLengths } from '../../lib/cardiowords.ts';
 import { type ReactNode, useEffect } from 'react';
 import { FOOD_SWITCHES } from '../../../shared/model/foodprefs.ts';
 import { EATS_CHOICES } from '../../../shared/model/defaults.ts';
 import type { EatingTimes } from '../../../shared/recipes/rules.ts';
 import { ALLERGEN_NAME, ALLERGENS, type Allergen } from '../../../shared/model/prefs.ts';
 import { LIST_WORDS, SWITCH_WORDS } from '../../../shared/recipes/words.ts';
-import { DIET_NAME, dietNow } from '../../lib/diet.ts';
+import { answersNow, DIET_NAME, dietNow } from '../../lib/diet.ts';
 import { leaveOutNow, switchesNow } from '../../lib/foodprefs.ts';
 import { LEAVE_OUT, LEAVE_OUT_NAME } from '../../../shared/model/leaveout.ts';
 import { eatsNow } from '../../lib/eats.ts';
 import { largestSeen, offerWords, snackOffer } from '../../lib/largest.ts';
 import { aimFor } from '../../lib/recipes.ts';
-import { loadIdeaPrefs } from '../../lib/mealweek.ts';
 import { loadRecipeStatus, recipeStatus, tagsLive } from '../../lib/recipestatus.ts';
 import { cfg } from '../../lib/docs.ts';
 import { hasGymPlan, needsSetup } from '../../lib/areas.ts';
-import { fineTune } from '../../lib/flow.ts';
+import { editExercise, type ExPage, fineTune } from '../../lib/flow.ts';
+import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
+import { cleanAnswers } from '../../../shared/model/trainer.ts';
+import { DN } from '../../../shared/model/dates.ts';
+import { sessionName } from '../../../shared/model/cardio.ts';
+import { AIMS, LEVELS } from '../setup/ExerciseParts.tsx';
 import { go, openSheet, PAGES } from '../../lib/ui.ts';
 import { RadioGrid, RowBtn } from '../../components/ui.tsx';
 import * as A from '../../lib/actions.ts';
@@ -28,6 +33,7 @@ import { cardioValue } from './groups.tsx';
 import { DietPicker, Nutrients } from './diet.tsx';
 import { Group, Switch } from './parts.tsx';
 import { NumRow } from './targets.tsx';
+import { pickOf, pickWord, showsTargets } from '../../lib/foodlog.ts';
 
 /** A row that opens page `k`. */
 function Go({ k, value, title }: { k: string; value?: string; title?: string }): ReactNode {
@@ -42,11 +48,103 @@ function Go({ k, value, title }: { k: string; value?: string; title?: string }):
   );
 }
 
-/** Fine-tune (owner, 23 Dec: "plan first, fine-tune later"): the area's set-up again, a question a page, from what
- *  is saved. Once the area is set up. */
-function FineTune({ area }: { area: 'exercise' | 'diet' }): ReactNode {
+/** Fine-tune (owner, 23 Dec: "plan first, fine-tune later"): Nutrition's set-up again, a question a page, from what
+ *  is saved. Once the area is set up. (Exercise has its own rows: ExerciseRows.) */
+function FineTune({ area }: { area: 'diet' }): ReactNode {
   if (needsSetup(area)) return null;
   return <RowBtn title="Fine-tune set-up" chevron opener={`fine-${area}`} onClick={() => fineTune(area)} />;
+}
+
+const WEEK = [1, 2, 3, 4, 5, 6, 0];
+const daysText = (ds: readonly number[]): string =>
+  WEEK.filter((d) => ds.includes(d))
+    .map((d) => DN[d])
+    .join(', ');
+const ACT_NAME: Record<string, string> = { run: 'Run', cycle: 'Cycle', swim: 'Swim', row: 'Row' };
+/**
+ * Settings › Exercise (Your week, 27 Dec, D8): one row for each of set-up's pages, each opening that same page from
+ * what is saved, with Save: what you plan, Your training and Your training week (with Weight training), Cardio (with
+ * it), Set sessions and Your week. Once Exercise is set up.
+ */
+function ExerciseRows(): ReactNode {
+  if (needsSetup('exercise')) return null;
+  const c = cfg(),
+    s = c.settings,
+    ex = exerciseOf(c).plan,
+    cardio = ex?.cardio,
+    tr = c.trainer ? cleanAnswers(c.trainer) : null,
+    lifts = s.lifts > 0,
+    sports = !!cardio && !cardio.own,
+    classes = !!cardio?.fixed.some((x) => x.act === 'class'),
+    sets = [
+      ...(cardio?.fixed ?? []).filter((x) => !x.any).map((x) => `${sessionName(x)} ${DN[x.day]}`),
+      ...(cardio?.extra ?? []).filter((x) => x.act === 'other').map((x) => `${x.name || 'Other'} ${daysText(x.days)}`),
+    ],
+    row = (k: ExPage, title: string, value: string) => (
+      <RowBtn
+        key={k}
+        title={title}
+        meta={value || undefined}
+        chevron
+        opener={`ex-${k}`}
+        onClick={() => editExercise(k)}
+      />
+    );
+  return (
+    <>
+      {row(
+        'ex-plan',
+        'What you plan',
+        [lifts ? 'Weight training' : '', sports || classes ? 'Cardio' : ''].filter(Boolean).join(', '),
+      )}
+      {lifts
+        ? row(
+            'ex-training',
+            'Your training',
+            [
+              (tr?.place ?? 'gym') === 'home' ? 'Home' : 'Gym',
+              LEVELS.find((x) => x.v === tr?.level)?.l ?? '',
+              AIMS.find((x) => x.v === tr?.aim)?.l ?? '',
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          )
+        : null}
+      {lifts
+        ? row(
+            'ex-lift-week',
+            'Your training week',
+            [
+              daysText(ex?.split?.weekdays ?? []),
+              `${s.lifts} a week`,
+              ex?.split?.length ? `${ex.split.length} min` : '',
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          )
+        : null}
+      {sports && cardio
+        ? row(
+            'ex-cardio',
+            'Cardio',
+            [
+              cardio.acts
+                .map((a) => ACT_NAME[a] ?? '')
+                .filter(Boolean)
+                .join(', '),
+              `${Math.max(1, cardio.perWeek - cardio.fixed.length)} a week`,
+              // Each activity's own length when they have one (open point 4).
+              cardioLengths(cardio),
+              cardio.longDay != null ? `longer one ${DN[cardio.longDay]}` : '',
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          )
+        : null}
+      {row('ex-sets', 'Set sessions', sets.join(', ') || 'None')}
+      {row('ex-preview', 'Your week', '')}
+    </>
+  );
 }
 
 /** Activity minutes' weekly target (16 Dec: a weekly card on Exercise; 0 leaves them out). */
@@ -66,9 +164,11 @@ export function ExerciseSettings(): ReactNode {
     <>
       <NavBar title="Exercise" />
       <Group id="ex-set">
+        <ExerciseRows />
+      </Group>
+      <Group id="ex-more">
         <Go k="programme" value={programmeValue()} />
         <Go k="cardio" value={cardioValue()} />
-        <FineTune area="exercise" />
       </Group>
       {/* Workout extras (23 Dec, audit item 12): the optional effort tap, off until switched on. */}
       {s.track.train ? (
@@ -145,17 +245,18 @@ const TICK_ANSWERS: readonly { v: 'always' | 'never'; l: string }[] = [
 ];
 
 /** Settings → Nutrition (food rework, 22 Dec): every diet setting on one page. The diet, allergies (recipes with them
- *  are never shown), meals a day (the aims and recipe portions follow it), the targets (Track macros only), the protein
- *  guide, the nutrients worth watching and, once a recipe import is live, the Recipes switches. The answers that only
- *  steered meal ideas (pins, budget, time to cook, foods to leave out and the rest) are not shown; their stored values
- *  are kept. */
+ *  are never shown), meals a day (the aims and recipe portions follow it), the targets (with macros or Just show my
+ *  targets), the protein guide, the nutrients worth watching and, once a recipe import is live, the Recipes switches.
+ *  The answers that only steered meal ideas (budget, time to cook, foods to leave out) are not
+ *  shown; their stored values are kept. */
 export function NutritionSettings(): ReactNode {
   useEffect(() => {
     void loadRecipeStatus();
   }, []);
   const c = cfg(),
     s = c.settings,
-    macros = s.track.food === 'mfp',
+    // The targets show with macros and with Just show my targets (batch E); ticking meals weighs nothing.
+    targets = showsTargets(s.track),
     recipes = recipeStatus() === true;
   return (
     <>
@@ -175,8 +276,8 @@ export function NutritionSettings(): ReactNode {
       {/* Meals a day (eating times, 22 Dec): the day's meal rows follow it (from today), and so do the aims and recipe
           portions. A 3 4 5 6 bar with that choice's split written underneath (Q16), and the "another snack" offer. */}
       {s.track.food !== 'off' || recipes ? <MealsADay recipes={recipes} /> : null}
-      {/* Targets only with Track macros (18 Dec): "Tick it's done" weighs nothing. */}
-      {macros ? (
+      {/* Targets only while they are shown (18 Dec; batch E): "Tick meals" weighs nothing. */}
+      {targets ? (
         <Group id="nu-tg" title="Targets">
           {s.track.kcal ? <NumRow k="kcal" /> : null}
           <NumRow k="protein" />
@@ -243,26 +344,17 @@ function MealsADay({ recipes }: { recipes: boolean }): ReactNode {
   );
 }
 
-/** Allergies as chips (picked: a tick as well as the colour), kept with the meal preferences as before. The foot names
- *  recipes only once an import is live. */
+/** Allergies as chips (picked: a tick as well as the colour), kept with the meal preferences. The foot names recipes
+ *  only once an import is live. */
 function Allergies({ recipes }: { recipes: boolean }): ReactNode {
-  const { prefs, readOnly } = loadIdeaPrefs(cfg()),
-    on = (a: Allergen): boolean => prefs.allergens.includes(a),
-    toggle = (a: Allergen): void =>
-      A.saveIdeaPrefs({
-        ...prefs,
-        allergens: on(a) ? prefs.allergens.filter((x) => x !== a) : [...prefs.allergens, a],
-      });
+  const list = answersNow(cfg()).allergens,
+    on = (a: Allergen): boolean => list.includes(a),
+    toggle = (a: Allergen): void => A.setAllergies(on(a) ? list.filter((x) => x !== a) : [...list, a]);
   return (
     <section className="sgroup" aria-labelledby="nu-allergies">
       <h2 className="over" id="nu-allergies">
         Allergies
       </h2>
-      {readOnly ? (
-        <p className="callout" role="status">
-          These were saved by a newer version of Slancio. Update the app on this phone to change them.
-        </p>
-      ) : null}
       <div className="chips wrap tap" role="group" aria-labelledby="nu-allergies">
         {ALLERGENS.map((a) => (
           <button
@@ -270,7 +362,6 @@ function Allergies({ recipes }: { recipes: boolean }): ReactNode {
             type="button"
             className={`chip${on(a) ? ' on' : ''}`}
             aria-pressed={on(a)}
-            disabled={readOnly}
             onClick={() => toggle(a)}
           >
             {on(a) ? <span aria-hidden="true">✓ </span> : null}
@@ -333,7 +424,7 @@ function RecipeSwitches(): ReactNode {
   );
 }
 
-/** The hub's rows' values: "Your own · 3 days · Pilates weekly", "Vegetarian · 100 g protein". */
+/** The hub's rows' values: "Your own · 3 days · Pilates weekly", "No limits · targets only · 125 g protein". */
 export function exerciseValue(): string {
   const s = cfg().settings,
     cardio = cardioValue();
@@ -341,9 +432,18 @@ export function exerciseValue(): string {
     .filter(Boolean)
     .join(' · ');
 }
+/** The diet, how food is tracked (batch E, review #28) and, with targets, the protein a day; "Not set up" until
+ *  Nutrition is (nobody chose its starting values). */
 export const nutritionValue = (): string => {
-  const c = cfg();
-  return c.settings.track.food === 'mfp'
-    ? `${DIET_NAME[dietNow(c)]} · ${c.settings.protein} g protein`
-    : DIET_NAME[dietNow(c)];
+  const c = cfg(),
+    s = c.settings,
+    pick = pickOf(s.track.food, s.macroBy === 'meal');
+  if (needsSetup('diet', c)) return 'Not set up';
+  return [
+    DIET_NAME[dietNow(c)],
+    pick ? pickWord(pick) : '',
+    showsTargets(s.track) && s.protein > 0 ? `${s.protein} g protein` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 };

@@ -14,7 +14,7 @@ import {
   setupFlow,
   closeSettings,
 } from './shell.ts';
-import { addSubject, pickBorn, pickOption, pickTicks, pickPlanBy } from './pick.ts';
+import { addSubject, logFood, pickBorn, pickOption, pickTicks, pickPlanBy } from './pick.ts';
 
 /** Track macros meal by meal (18 Dec): the meals list with Add food on the hero. */
 function withMacroBy(backup: string, macros: boolean): string {
@@ -313,7 +313,7 @@ test('G review: Eat says when MyFitnessPal totals leave out protein or calories,
   await toTab(page, 'Nutrition');
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
-  await page.getByLabel('Track macros').check();
+  await page.getByLabel('Enter the day’s totals').check();
   await toTab(page, 'Nutrition');
   // A unit after a target has its space: "of 2000 kcal" (r1b #8; the macro tiles went on 14 Dec). Track macros only
   // (18 Dec).
@@ -470,11 +470,24 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
           .click();
         await fits('Your training');
       },
-      'ex-week': async () => {
+      'ex-plan': async () => {
+        const what = page.getByRole('group', { name: 'What do you want to plan?' });
+        await what.getByRole('button', { name: 'Weight training' }).click();
+        await what.getByRole('button', { name: 'Cardio' }).click();
+        await fits('What do you want to plan?');
+      },
+      'ex-lift-week': async () => {
         const days = page.getByRole('group', { name: 'Days you could train', exact: true });
         for (const d of ['Monday', 'Tuesday', 'Thursday', 'Friday', 'Saturday'])
           await days.getByRole('button', { name: d }).click();
-        const likes = page.getByRole('group', { name: 'Cardio you like (optional)' });
+        await page
+          .getByRole('group', { name: 'How long', exact: true })
+          .getByRole('button', { name: '45 min' })
+          .click();
+        await fits('Your training week');
+      },
+      'ex-cardio': async () => {
+        const likes = page.getByRole('group', { name: 'Cardio you like', exact: true });
         for (const c of ['Run', 'Cycle', 'Swim', 'Row']) await likes.getByRole('button', { name: c }).click();
         // Run picked: the running question and its follow-up, open, measured.
         const runQ = 'How long can you run without stopping, at a pace where you could chat?';
@@ -483,11 +496,19 @@ test('at 320px with large text, the first run, its set-up flow and a set-up card
           .getByRole('group', { name: 'Running regularly for' })
           .getByRole('button', { name: '3–12 months' })
           .click();
-        await fits('Your week');
+        // Batch G: a count and a usual length for each of the four, no one length for all.
+        await page
+          .getByRole('group', { name: 'A longer one on', exact: true })
+          .getByRole('button', { name: 'Sun' })
+          .click();
+        await fits('Cardio');
       },
+      'ex-sets': async () => fits('Set sessions'),
+      'ex-preview': async () => fits('Your week'),
       'food-what': async () => {
         await pick('Diet', 'Pescatarian');
         await pickTicks(page, 'Allergies', ['None']);
+        await logFood(page, 'Enter the day’s totals');
         await fits('What you eat');
       },
       'food-targets': async () => {

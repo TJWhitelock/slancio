@@ -1,17 +1,19 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import { DIET_NAME } from '../../../shared/model/diet.ts';
 import type { Diet } from '../../../shared/model/prefs.ts';
 import type { SetupArea } from '../../../shared/model/types.ts';
 import { RadioGrid } from '../../components/ui.tsx';
+import { BODY_LINE } from '../settings/track.tsx';
 
 export const NAME: Record<SetupArea, string> = {
   exercise: 'Exercise',
   diet: 'Nutrition',
   study: 'Study',
-  planner: 'Your week',
+  planner: 'Your day',
 };
 export const DIET_ORDER: readonly Diet[] = ['any', 'pescatarian', 'vegetarian', 'vegan'];
-export const dietLabel = (d: Diet): string => (d === 'any' ? 'Everything' : DIET_NAME[d]);
+/** A diet's name in set-up: the same word as Settings (review #28: "No limits" for no restriction). */
+export const dietLabel = (d: Diet): string => DIET_NAME[d];
 
 /** Questions that belong together as one surface split by hairlines, as in Settings, with an optional overline
  *  (owner, 17 Dec: the recommended mockup, "setup-grouped-rows"). A picker is a row, its answer on the right; chips and
@@ -35,6 +37,34 @@ export function Grp({
         </h2>
       ) : null}
       <div className="group fgroup">{children}</div>
+    </div>
+  );
+}
+
+/** Body measurements in set-up (batch F, 28 Dec; mockup "body-mocks"): one choice, never ticked to start, beside the
+ *  weigh-in question (or on Nutrition's last page when the calculator isn't asked), with its one line. */
+export function BodyChoice({ on, onFlip }: { on: boolean; onFlip: () => void }): ReactNode {
+  const id = useId();
+  return (
+    // No overline: the choice's own title says it (an overline's capitals split "measurements" at 200% text).
+    <div className="fsec" data-q="body-meas">
+      <div className="areapick bodyask">
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={on}
+          aria-labelledby={`${id}t`}
+          aria-describedby={`${id}d`}
+          className={`s-plan${on ? ' on' : ''}`}
+          onClick={onFlip}
+        >
+          <span className="lbl">
+            <b id={`${id}t`}>Body measurements</b>
+            <small id={`${id}d`}>{BODY_LINE}</small>
+          </span>
+          <span className="box" aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 }
@@ -64,10 +94,6 @@ export function Seg<T extends string | number>(p: {
   );
 }
 
-/** A list of numbers as a picker's choices ("3"). */
-export const nums = (xs: readonly number[], l: (n: number) => string = String): { v: string; l: string }[] =>
-  xs.map((n) => ({ v: String(n), l: l(n) }));
-
 /** A Change row (Your first week; the split line on the slim Your week): what is planned, and Change, which opens what
  *  changes it. `value` is what Change says (Add, before there is anything). */
 export function ChangeRow({
@@ -87,7 +113,7 @@ export function ChangeRow({
     <button
       type="button"
       className="row rowb chgrow"
-      aria-label={`${value} ${what.toLowerCase()}. ${line}`}
+      aria-label={`${value} ${what.toLowerCase()}${line ? `. ${line}` : ''}`}
       {...(haspopup ? { 'aria-haspopup': 'dialog' as const } : {})}
       onClick={open}
     >

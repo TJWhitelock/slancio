@@ -2,7 +2,7 @@
 // Card), and the switches that say what of it followers see ("What I share"). The server never reads one person's
 // documents for another: it only keeps the card it was sent, checked strictly, with the areas switched off left out.
 //
-// readCards is the one gate. Every read of a card goes through it, and it says yes only when the viewer is the owner
+// readCard is the one gate. Every read of a card goes through it, and it says yes only when the viewer is the owner
 // or an approved follower of theirs, there is no block either way, neither of them is paused (their deleted data kept
 // for 7 days) and the owner has a profile. It then shows only the areas switched on now (filtering again, whatever is
 // stored) and only a card for this week: last week's card shows nothing, never last week's numbers as this week's.
@@ -22,10 +22,7 @@ const shareOf = (r: ShareRow | null): Share | null =>
 /** Someone's saved switches, or null before they have saved "What I share" (then nothing is shared). */
 export async function readShare(db: Db, user: string): Promise<Share | null> {
   return shareOf(
-    await db
-      .prepare('SELECT workouts, tops, target, names, protein FROM shares WHERE user = ?')
-      .bind(user)
-      .first<ShareRow>(),
+    await db.prepare('SELECT workouts, tops, target, names FROM shares WHERE user = ?').bind(user).first<ShareRow>(),
   );
 }
 
@@ -47,43 +44,37 @@ function shown(row: { week: string | null; data: string | null } & ShareRow, wee
 }
 
 /**
- * THE permission check for cards: the cards `viewer` may see, either of the person with that handle or of everyone the
- * viewer follows. A person comes back only if the viewer is them or follows them (approved), with no block either
- * way, both shown (not paused by a delete) and the owner with a profile; anyone else is simply left out, so "not
- * allowed" and "no such person" look the same. Each card: only this week's, only the areas switched on now, or null.
+ * THE permission check for cards: the card `viewer` may see of the person with that handle. It comes back only if the
+ * viewer is them or follows them (approved), with no block either way, both shown (not paused by a delete) and the
+ * owner with a profile; otherwise undefined, so "not allowed" and "no such person" look the same. The card: only this
+ * week's, only the areas switched on now, or null.
  */
-export async function readCards(
+export async function readCard(
   db: Db,
   viewer: string,
-  which: { handle: string } | 'following',
+  handle: string,
   now: number = Date.now(),
-): Promise<{ handle: string; card: Card | null }[]> {
-  const pick =
-    which === 'following'
-      ? "p.user IN (SELECT followee FROM follows WHERE follower = ? AND status = 'approved')"
-      : 'p.handle = ?';
-  const { results } = await db
+): Promise<Card | null | undefined> {
+  const r = await db
     .prepare(
-      `SELECT p.handle, s.workouts, s.tops, s.target, s.names, s.protein, c.week, c.data
+      `SELECT p.handle, s.workouts, s.tops, s.target, s.names, c.week, c.data
        FROM profiles p LEFT JOIN shares s ON s.user = p.user LEFT JOIN cards c ON c.user = p.user
-       WHERE ${pick}
+       WHERE p.handle = ?
          AND EXISTS (SELECT 1 FROM profiles v WHERE v.user = ?)
          AND (p.user = ? OR EXISTS (SELECT 1 FROM follows f WHERE f.follower = ? AND f.followee = p.user
                                                           AND f.status = 'approved'))
          AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker = ? AND b.blocked = p.user)
-                                                 OR (b.blocker = p.user AND b.blocked = ?))
-       ORDER BY p.handle LIMIT 1000`,
+                                                 OR (b.blocker = p.user AND b.blocked = ?))`,
     )
-    .bind(which === 'following' ? viewer : which.handle, viewer, viewer, viewer, viewer, viewer)
-    .all<{ handle: string; week: string | null; data: string | null } & ShareRow>();
-  const week = weekNow(now);
-  return results.map((r) => ({ handle: r.handle, card: shown(r, week) }));
+    .bind(handle, viewer, viewer, viewer, viewer, viewer)
+    .first<{ handle: string; week: string | null; data: string | null } & ShareRow>();
+  return r ? shown(r, weekNow(now)) : undefined;
 }
 
 /** Takes out of the person's stored card every area their switches, as saved at that moment, have off: the study
  *  target also takes the plans that hit it, and a names area left empty goes too. Run in the same batch as each write
  *  of a card or of the switches, so a card and a switch-off landing at the same time can never leave a switched-off
- *  area stored (reads filter again anyway: readCards). A stored card that isn't good JSON (never written by the app)
+ *  area stored (reads filter again anyway: readCard). A stored card that isn't good JSON (never written by the app)
  *  is dropped rather than failing the write. Each statement only writes when it has something to take out. */
 function trims(db: Db, user: string): Stmt[] {
   const off = (k: string, paths: string[]) =>
@@ -100,7 +91,6 @@ function trims(db: Db, user: string): Stmt[] {
     off('tops', ['$.tops']),
     off('target', ['$.target', '$.names.hit']),
     off('names', ['$.names']),
-    off('protein', ['$.protein']),
     db
       .prepare(
         `UPDATE cards SET data = json_remove(data, '$.names') WHERE user = ? AND json_extract(data, '$.names') = '{}'`,
@@ -116,10 +106,10 @@ export async function writeShare(db: Db, user: string, s: Share): Promise<void> 
   await db.batch([
     db
       .prepare(
-        `INSERT INTO shares (user, workouts, tops, target, names, protein, updated)
-         SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM profiles WHERE user = ?)
+        `INSERT INTO shares (user, workouts, tops, target, names, updated)
+         SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM profiles WHERE user = ?)
          ON CONFLICT(user) DO UPDATE SET workouts = excluded.workouts, tops = excluded.tops, target = excluded.target,
-           names = excluded.names, protein = excluded.protein, updated = excluded.updated`,
+           names = excluded.names, updated = excluded.updated`,
       )
       .bind(user, ...v, Date.now(), user),
     ...trims(db, user),

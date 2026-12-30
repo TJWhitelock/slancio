@@ -11,7 +11,7 @@
 // Deleting erases the data on the server at once, and gives the account a new name: the same email with the case of
 // some letters changed (worker gen.ts). A phone whose copy is from before a delete made elsewhere has its saves refused as "wrong account", loads again, sees the new name, drops its copy (unsaved changes
 // included) and reloads, so it can never bring the deleted data back.
-import { MAX_DOC_BYTES, isDocName, type DocName } from '../../shared/limits.ts';
+import { MAX_DOC_BYTES, isDocName, type DocName, utf8Bytes } from '../../shared/limits.ts';
 import { mergeDoc, mergePlan } from '../../shared/model/merge.ts';
 import { today } from '../../shared/model/dates.ts';
 import type { Cfg } from '../../shared/model/types.ts';
@@ -34,6 +34,9 @@ import {
 } from './journal.ts';
 import { SEEN, WHO, freezeStorage, lsClear, lsGet, lsPut } from './storage.ts';
 import { toast } from './ui.ts';
+
+/** A save the server would refuse as too large: counted in bytes, as the Worker counts it (security A-6). */
+export const payloadTooLarge = (payload: string): boolean => utf8Bytes(payload) > MAX_DOC_BYTES;
 
 /** connecting: first check not finished. offline: no network. error: the server answered with a problem. */
 export type SyncState = 'connecting' | 'ok' | 'offline' | 'error' | 'signin';
@@ -347,7 +350,7 @@ async function sendAll(keepalive: boolean): Promise<void> {
       const sentAt = changeCount(n);
       // "base" is the server version this change was made on top of; the server refuses it if that has moved on.
       const payload = JSON.stringify({ data: doc.data, base: serverVersion(n) ?? 0 });
-      if (payload.length > MAX_DOC_BYTES) {
+      if (payloadTooLarge(payload)) {
         clearPending(n);
         toast('That change was too large to save to your account');
         continue;
@@ -471,7 +474,7 @@ export async function deleteAccountData(): Promise<true | string> {
   // delete (its own answer would wait for the cache to clear). Each gives up after 3 seconds.
   await Promise.race([
     Promise.all([
-      import('./notify.ts').then((m) => m.unsubscribeOnly()),
+      import('./notify.ts').then((m) => m.unsubscribeForGood()),
       typeof user === 'string'
         ? fetch('/api/forget', {
             method: 'POST',

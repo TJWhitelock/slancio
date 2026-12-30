@@ -54,7 +54,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-const STRETCH = { k: 'hs', label: 'Stretch', sub: '', routine: 'stretch' as const };
+const STRETCH = { k: 'hs', label: 'Stretch', routine: 'stretch' as const };
 const docs = (days: Record<string, Day> = {}, tweak: (c: Cfg) => void = () => {}): void => useDocs(days, tweak);
 
 describe('item 17: the Stretch step in workout mode', () => {
@@ -166,7 +166,7 @@ describe('item 18: before a session, holds of 30 s at most', () => {
   });
   it('a yoga routine opened then holds 30 s at most, says so, and has no +15 s', () => {
     docs({}, (c) => {
-      c.habits.push({ k: 'hy', label: 'Yoga', sub: '', routine: 'yoga' });
+      c.habits.push({ k: 'hy', label: 'Yoga', routine: 'yoga' });
     });
     at('17:30');
     const h = html('RoutineSheet', { id: 'floor', habit: 'hy' });
@@ -239,8 +239,8 @@ describe('item 19: “Tick Stretch for today too?”, asked once', () => {
 describe('item 20: wind-down, read then do, ticked until midday', () => {
   it('Before bed has “Read it, then put the phone down”; the Wind-down technique ticks last night before midday', () => {
     docs({}, (c) => {
-      c.habits.push({ k: 'hy', label: 'Yoga', sub: '', routine: 'yoga' });
-      c.habits.push({ k: 'hm', label: 'Meditate', sub: '', routine: 'meditate' });
+      c.habits.push({ k: 'hy', label: 'Yoga', routine: 'yoga' });
+      c.habits.push({ k: 'hm', label: 'Meditate', routine: 'meditate' });
     });
     expect(html('RoutineSheet', { id: 'bed', habit: 'hy' })).toContain('Read it, then put the phone down');
     expect(html('RoutineSheet', { id: 'floor', habit: 'hy' })).not.toContain('Read it, then put the phone down');
@@ -254,7 +254,7 @@ describe('item 20: wind-down, read then do, ticked until midday', () => {
   });
   it('the tick for last night goes to yesterday', () => {
     docs({}, (c) => {
-      c.habits.push({ k: 'hm', label: 'Meditate', sub: '', routine: 'meditate' });
+      c.habits.push({ k: 'hm', label: 'Meditate', routine: 'meditate' });
     });
     at('09:00');
     expect(A.tickLastNight('hm')).toBe(true);
@@ -268,7 +268,7 @@ describe('item 20: wind-down, read then do, ticked until midday', () => {
 describe('item 21: help screens, opened only by choice', () => {
   it('Meditate has “What the research says” as a row; the stretch library has no “What stretching does” (readiness P15)', () => {
     docs({}, (c) => {
-      c.habits.push({ k: 'hm', label: 'Meditate', sub: '', routine: 'meditate' });
+      c.habits.push({ k: 'hm', label: 'Meditate', routine: 'meditate' });
     });
     expect(html('TechniquesSheet', { habit: 'hm' })).toContain('What the research says');
     expect(html('StretchesSheet')).not.toContain('What stretching does');

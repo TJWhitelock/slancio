@@ -35,6 +35,55 @@ test('the real service worker installs under the real security policy, with no T
   await ctx.close();
 });
 
+// Batch J (Tom, 28 Dec): the real service worker shows a reminder pushed to it with the address it belongs to: a
+// workout's Exercise, a meal's Nutrition, the rest Today (the tap itself is unit-tested: test/security/sw-taps).
+test('the real service worker: a pushed reminder opens where it belongs', async ({ browser, baseURL }) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const local = `http://localhost:${new URL(baseURL).port}`;
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.grantPermissions(['notifications'], { origin: local });
+  await ctx.addCookies([{ name: 'testuser', value: 'swtaps@example.com', url: local }]);
+  const page = await ctx.newPage();
+  await seed(page, fixturePlan(), local);
+  const cdp = await ctx.newCDPSession(page),
+    regs: string[] = [];
+  cdp.on('ServiceWorker.workerRegistrationUpdated', (e: { registrations: { registrationId: string }[] }) => {
+    for (const r of e.registrations) regs.push(r.registrationId);
+  });
+  await cdp.send('ServiceWorker.enable');
+  await page.goto(`${local}/`);
+  await expect(page.locator('#tabs')).toBeVisible({ timeout: 15000 });
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(() => regs.length).toBeGreaterThan(0);
+  // Read what the worker asked to show, not the phone's list of shown notifications: Playwright's headless browser
+  // (in CI) doesn't keep shown notifications, so getNotifications() stays empty there even when one was shown.
+  const sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'));
+  await sw.evaluate(() => {
+    const g = self as unknown as { shownUrls: string[]; registration: ServiceWorkerRegistration };
+    g.shownUrls = [];
+    const show = g.registration.showNotification.bind(g.registration);
+    g.registration.showNotification = (title: string, o?: NotificationOptions) => {
+      g.shownUrls.push((o?.data as { url?: string } | undefined)?.url ?? '');
+      return show(title, o).catch(() => undefined);
+    };
+  });
+  const shown = async (m: object): Promise<string[]> => {
+    await cdp.send('ServiceWorker.deliverPushMessage', {
+      origin: local,
+      registrationId: regs.at(-1) ?? '',
+      data: JSON.stringify(m),
+    });
+    await expect
+      .poll(() => sw.evaluate(() => (self as unknown as { shownUrls: string[] }).shownUrls.length))
+      .toBeGreaterThan(0);
+    return sw.evaluate(() => (self as unknown as { shownUrls: string[] }).shownUrls.splice(0));
+  };
+  expect(await shown({ k: 'w', a: '18:00' })).toEqual(['/#exercise']);
+  expect(await shown({ k: 'd' })).toEqual(['/#diet']);
+  expect(await shown({ k: 'm' })).toEqual(['/#today']);
+  await ctx.close();
+});
+
 test('if the service worker can’t start, Notification settings says so plainly (not “this browser can’t”)', async ({
   browser,
   baseURL,

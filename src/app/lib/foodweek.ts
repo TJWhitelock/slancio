@@ -1,6 +1,6 @@
 // The weekly food summary (backlog batch 2, 23 Dec; nutrition audit 13, made minimal): on the Nutrition tab on a
 // Monday, last week (Monday to Sunday) as plain figures: the days at the protein target, the average calories and the
-// weight's change over two weeks. No advice, no question and no verdict. Only with Track macros: off with "Tick it's
+// weight's change over two weeks. No advice, no question and no verdict. Only with macros: off with "Tick it's
 // done", with Diet off and with Hide numbers. Each day is read against its own targets and tracking (dated.ts), so a
 // day gone by reads the same whatever changes later.
 import { addD, dow } from '../../shared/model/dates.ts';
@@ -11,7 +11,7 @@ import { foodTotals } from './plan.ts';
 import { rolling7 } from './progress.ts';
 
 export interface FoodWeek {
-  /** Days at the protein target, of the days with Track macros, something logged and a protein target. Null: none. */
+  /** Days at the protein target, of the days with macros, something logged and a protein target. Null: none. */
   protein: { on: number; of: number } | null;
   /** The average calories a day over the days they were counted and entered, whole. Null: none. */
   kcal: number | null;
@@ -19,7 +19,7 @@ export interface FoodWeek {
   weight: number | null;
 }
 
-/** Last week's summary on Monday `t`, or null: not a Monday, not Track macros now, numbers hidden, or nothing logged
+/** Last week's summary on Monday `t`, or null: not a Monday, not macros now, numbers hidden, or nothing logged
  *  all week. */
 export function foodWeek(t: string): FoodWeek | null {
   const s = cfg().settings;
@@ -34,7 +34,7 @@ export function foodWeek(t: string): FoodWeek | null {
   for (let i = 0; i < 7; i++) {
     const d = addD(mon, i),
       dt = dayTargets(d);
-    // Only a day with Track macros and something logged counts: a day left empty is no day at all.
+    // Only a day with macros and something logged counts: a day left empty is no day at all.
     if (dt.track.food !== 'mfp' || !foodTotals(d).any) continue;
     logged++;
     if (dt.protein > 0) {

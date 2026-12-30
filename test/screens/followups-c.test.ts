@@ -265,10 +265,10 @@ describe('5. after an area’s set-up, the next one', () => {
     expect(ui.tab).toBe('food');
     expect(toastMsg).toBe('');
   });
-  it('Your week is offered by that name, and opens Plan week', () => {
+  it('Your day (Your week until batch D) is offered by that name, and opens Plan week', () => {
     fresh(['study', 'planner']);
     expect(A.finishSetup('study', answersNow(MON2))).toBe(true);
-    expect(toastAct?.label).toBe('Set up Your week');
+    expect(toastAct?.label).toBe('Set up Your day');
     runToastAct();
     expect(ui.morePage).toBe('planweek');
   });

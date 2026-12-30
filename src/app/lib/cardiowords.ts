@@ -23,14 +23,31 @@ import {
   lighterRuns,
   longWord,
 } from '../../shared/model/goalplan.ts';
+import { blockText, type RunAnswer, stageFor } from '../../shared/model/runwalk.ts';
 import { numWord } from '../../shared/model/trainer.ts';
 import type { CardioLog } from '../../shared/model/types.ts';
 import { fmtDist } from './units.ts';
 
-/** Review of cardio extras: a logged distance as the session's own unit: a row in metres (as the row goal), everything
- *  else as before (km or miles). The stored km is unchanged. */
+/**
+ * The cardio's length on Settings' row (open point 4): one length when every activity has it ("30 min"); each
+ * activity's own when they differ ("Run 30 min, Cycle 45 min"), a swim or row by the metre when set by distance.
+ */
+export function cardioLengths(p: Pick<CardioPlan, 'acts' | 'easyMins' | 'usual'>): string {
+  const NAMES: Record<string, string> = { run: 'Run', cycle: 'Cycle', swim: 'Swim', row: 'Row' },
+    sports = (['run', 'cycle', 'swim', 'row'] as const).filter((a) => p.acts.includes(a)),
+    each = sports.map((a) => {
+      const u = p.usual?.[a];
+      if (u?.km != null) return a === 'swim' || a === 'row' ? `${Math.round(u.km * 1000)} m` : fmtDist(u.km);
+      return `${u?.mins ?? p.easyMins} min`;
+    });
+  if (new Set(each).size <= 1) return each[0] ?? `${p.easyMins} min`;
+  return sports.map((a, i) => `${NAMES[a]} ${each[i]}`).join(', ');
+}
+
+/** Review of cardio extras: a logged distance as the session's own unit: a swim or a row in metres (as their goals and
+ *  plans; re-review S6), everything else as before (km or miles). The stored km is unchanged. */
 export const logDist = (l: Pick<CardioLog, 'act' | 'km'>): string =>
-  !l.km ? '' : l.act === 'row' ? `${Math.round(l.km * 1000)} m` : fmtDist(l.km);
+  !l.km ? '' : l.act === 'row' || l.act === 'swim' ? `${Math.round(l.km * 1000)} m` : fmtDist(l.km);
 /** Cardio extras (23 Dec, running list #30): a row's own split per 500 m, on a row logged with a time and a distance:
  *  "2:05 /500 m". Never a target, never compared. */
 export function rowSplit(l: Pick<CardioLog, 'act' | 'mins' | 'km'>): string | null {
@@ -271,4 +288,28 @@ export function lighterWords(g: Goal, d: string, step: number, gymDays: number):
     );
   if (step >= 5 && after.some((r) => r.kind === 'long')) out.push('The long run is a third shorter.');
   return out.join(' ');
+}
+
+/** A logged session's activity as one word ("Ride", "Class"): for one done without being planned. */
+export const actName = (a: Activity): string =>
+  ({ run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row', walk: 'Walk', other: 'Other', class: 'Class' })[a];
+/** The line under each answer to the run question (batch D, Tom's review item 9), from the code: where it puts you
+ *  (the run/walk stage's block, as runwalk.ts has it), or ordinary runs. Set-up's Cardio page and the session sheet. */
+export function runMeta(a: RunAnswer): string {
+  const st = stageFor(a);
+  if (st == null) return 'Ordinary runs from the start';
+  return st === 0 ? 'Brisk walks first, then run/walk' : `Run/walk: ${blockText(st)}`;
+}
+/** "How hard" on set-up's Add a session (batch D, Tom's review item 11: Recommended), one line each from the built
+ *  rules: every set session keeps its day free of weights and other cardio (flow.ts setDaysOf); a long one is the
+ *  week's long session (none is suggested beside it, weekPlan) and a hard one counts in the week's hard sessions; both
+ *  keep legs off the day before (and after, while the cardio plan's setting is on), where the days allow (placeInDays).
+ *  A swim doesn't load the legs, so no legs rule is said for it. */
+export function howLine(how: 'easy' | 'long' | 'tempo', act: Activity | null, afterHard: boolean): string {
+  if (how === 'easy') return 'Only its day is kept free of weights and other cardio.';
+  const legs =
+    act === 'swim'
+      ? ''
+      : ` No legs the day before${afterHard || how === 'long' ? ' or after' : ''}, where there’s room.`;
+  return `${how === 'long' ? 'The week’s long session.' : 'One of the week’s hard sessions.'}${legs}`;
 }

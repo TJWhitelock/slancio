@@ -4,6 +4,7 @@
 // - Signing (VAPID, RFC 8292) and encrypting (aes128gcm, RFC 8291) a push. The message itself only says which
 //   reminder it is, so nothing from anyone's data goes through Apple's, Google's or anyone else's push servers.
 import type { Db } from './api.ts';
+import { MAX_HABITS, STUDY_PER_DAY } from '../shared/limits.ts';
 
 /** The reminders tables (schema.sql has the same statements, with a note on each column). */
 const PUSH_TABLES: readonly string[] = [
@@ -39,7 +40,7 @@ const PUSH_TABLES: readonly string[] = [
   'CREATE TABLE IF NOT EXISTS sent (user TEXT NOT NULL, k TEXT NOT NULL, ref TEXT NOT NULL, at INTEGER NOT NULL, a TEXT, PRIMARY KEY (user, k, ref))',
 ];
 
-export type Kind = 'm' | 'mg' | 'e' | 't' | 'w' | 'y' | 'h' | MealKind | FriendKind | '+';
+export type Kind = 'm' | 'mg' | 'e' | 'w' | 'y' | 'h' | MealKind | FriendKind | '+';
 /** One reminder due for a phone in a run (phase 3.5): how it is claimed (so two runs can never both send it), and
  *  how the claim is given back if the push doesn't get through. */
 interface Due {
@@ -65,9 +66,14 @@ export const WORK_LATE_MINS = 10;
  *  not opened), the evening reminder stops until the app sends one again: nightly pings to someone who has stopped
  *  opening the app are nagging. */
 export const FRESH_MS = 7 * 86_400_000;
-/** Friends notifications (stage 4): a follow request, kudos, a comment. The push says only which, and for kudos and
- *  comments the post's random id (so a tap opens it): no names, no text. */
-export type FriendKind = 'fr' | 'fk' | 'fc';
+/** The same for the morning and meal reminders (audit change 2, Tom, 28 Dec): they go only while this person has sent a
+ *  schedule, or this phone was saved, in the last 7 days (the app sends both when it is opened, the phone at least once a
+ *  day), and come back on the next open. */
+export const opened = (scheduleAt: number | null | undefined, phoneAt: number, now: number): boolean =>
+  (scheduleAt ?? 0) >= now - FRESH_MS || phoneAt >= now - FRESH_MS;
+/** Friends notifications (stage 4): a follow request ('fr'), or kudos and comments together ("New on your posts", 'fp':
+ *  Tom, 28 Dec). The push says only which: no names, no text, no post. */
+export type FriendKind = 'fr' | 'fp';
 /** The switch letter of each: requests, kudos, comments. */
 export type FriendSwitch = 'r' | 'k' | 'c';
 /** A phone's Friends switches: letters from "rkc", each once (none: off). */
@@ -95,18 +101,22 @@ export function cleanMeals(v: unknown): Partial<Record<MealSlot, string>> | null
   }
   return out;
 }
-/** Habit reminders (owner, 18 Dec): per habit on each phone, "if not done by" a time. The phone's times are habit key
- *  → "HH:MM" (habit keys are the plan's random ids, never names); the schedule says, per day, which habits are still
- *  owed and unticked ('h' "YYYY-MM-DD|key,key"). The push says only "Habits". */
-export const MAX_HABIT_TIMES = 12;
+/** Habit reminders (owner, 18 Dec; Tom, 28 Dec: "at this time", ticked or not): per habit on each phone, at a time.
+ *  The phone's times are habit key → "HH:MM" (habit keys are the plan's random ids, never names); the schedule says,
+ *  per day, which habits are on that day's list ('h' "YYYY-MM-DD|key,key"). The push says only "Habits". */
 const HABIT_KEY = /^[A-Za-z0-9_-]{1,40}$/;
-export const AT_HABITS =
-  /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\|[A-Za-z0-9_-]{1,40}(,[A-Za-z0-9_-]{1,40}){0,11}$/;
-/** A phone's habit reminder times, as sent: at most 12, each a key and "HH:MM". Null if anything is off or missing. */
+export const AT_HABITS = new RegExp(
+  `^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])\\|[A-Za-z0-9_-]{1,40}(,[A-Za-z0-9_-]{1,40}){0,${MAX_HABITS - 1}}$`,
+);
+/** The meals logged or ticked on a day (audit change 3, Tom, 28 Dec): 'n' "YYYY-MM-DD|b,l", by the meals' letters, up
+ *  to six. No reminder goes for a meal already had that day. */
+export const AT_MEALS = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\|(b|ma|l|s|d|me)(,(b|ma|l|s|d|me)){0,5}$/;
+/** A phone's habit reminder times, as sent: up to the habits' ceiling, each a key and "HH:MM". Null if anything is off
+ *  or missing. */
 export function cleanHabitTimes(v: unknown): Record<string, string> | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const e = Object.entries(v);
-  if (e.length > MAX_HABIT_TIMES) return null;
+  if (e.length > MAX_HABITS) return null;
   const out: Record<string, string> = {};
   for (const [k, at] of e) {
     if (!HABIT_KEY.test(k) || typeof at !== 'string' || !TIME.test(at)) return null;
@@ -114,16 +124,16 @@ export function cleanHabitTimes(v: unknown): Record<string, string> | null {
   }
   return out;
 }
-/** The habits due now on this phone: their time passed today by less than 30 minutes, not sent today, and still owed
- *  and unticked today by the schedule (`owed`: the keys for today). */
-export function habitsDue(s: Sub, now: Date, owed: ReadonlySet<string>): string[] {
-  if (!isTz(s.tz) || !owed.size) return [];
+/** The habits due now on this phone: their time passed today by less than 30 minutes, not sent today, and on today's
+ *  list by the schedule (`listed`: the keys for today). */
+export function habitsDue(s: Sub, now: Date, listed: ReadonlySet<string>): string[] {
+  if (!isTz(s.tz) || !listed.size) return [];
   const { date, mins } = localNow(now, s.tz),
     times = cleanHabitTimes(readMap(s.habits)) ?? {},
     sent = readMap(s.habits_sent);
   return Object.entries(times)
     .filter(([k, at]) => {
-      if (!owed.has(k) || sent[k] === date) return false;
+      if (!listed.has(k) || sent[k] === date) return false;
       const t = Number(at.slice(0, 2)) * 60 + Number(at.slice(3, 5));
       return mins >= t && mins < t + LATE_MINS;
     })
@@ -245,6 +255,8 @@ export function localNow(now: Date, tz: string): { date: string; mins: number } 
 export interface Sub {
   user: string;
   endpoint: string;
+  /** When this phone was last saved (ms): the app saves it again at least once a day while it is opened. */
+  t: number;
   p256dh: string;
   auth: string;
   tz: string;
@@ -316,6 +328,17 @@ export function studyDue(s: Sub, ats: readonly string[], now: Date): { at: strin
       if (n >= from && n < to && (!s.y_sent || key > s.y_sent)) pick = { at, key, until: start + STUDY_LATE_MINS - n };
   }
   return pick;
+}
+/** The study blocks a reminder may be for: the first 3 a day by time (STUDY_PER_DAY), sorted. Kept by the schedule
+ *  route and again when sending (audit change 6, Tom, 28 Dec). */
+export function studyCapped(ats: readonly string[]): string[] {
+  const n = new Map<string, number>();
+  return [...new Set(ats)].sort().filter((at) => {
+    const d = at.slice(0, 10),
+      k = (n.get(d) ?? 0) + 1;
+    n.set(d, k);
+    return k <= STUDY_PER_DAY;
+  });
 }
 /** Minutes from now until a workout's start, on the phone's clock (null if the zone is unknown). */
 export function minsTo(at: string, tz: string, now: Date): number | null {
@@ -494,20 +517,13 @@ export async function sendPush(
   kind: Kind,
   env: PushEnv,
   fetchFn: typeof fetch = fetch,
-  pid?: string,
   /** A workout's start ("HH:MM", shown as "Workout at 18:00"), how long the push may wait before it is pointless, and
    *  for '+' (phase 3.5) the reminders it carries, each with its start where it has one. */
   opts?: { a?: string; ttl?: number; x?: { k: Kind; a?: string }[] },
 ): Promise<number> {
   if (!isPushEndpoint(s.endpoint)) return 0;
   try {
-    const msg = pid
-      ? { k: kind, p: pid }
-      : opts?.x
-        ? { k: kind, x: opts.x }
-        : opts?.a
-          ? { k: kind, a: opts.a }
-          : { k: kind };
+    const msg = opts?.x ? { k: kind, x: opts.x } : opts?.a ? { k: kind, a: opts.a } : { k: kind };
     const body = await encrypt(utf8(JSON.stringify(msg)), s.p256dh, s.auth);
     const r = await fetchFn(s.endpoint, {
       method: 'POST',
@@ -597,6 +613,8 @@ export async function runReminders(
     stamps = new Map(
       stampRows.map((r) => [r.user, r.t == null ? undefined : r.t >= now.getTime() - FRESH_MS] as const),
     ),
+    // When each person last sent a schedule (ms), for the morning and meal reminders.
+    stampAt = new Map(stampRows.map((r) => [r.user, r.t] as const)),
     // Just the days (26 Dec): only "Anything left to tick", on any day, covered by the schedule or not.
     endOnly = new Set(stampRows.filter((r) => r.endonly === 1).map((r) => r.user)),
     works = new Map<string, string[]>(),
@@ -605,8 +623,10 @@ export async function runReminders(
     left = new Set<string>(),
     offs = new Set<string>(),
     weighs = new Set<string>(),
-    // Habits still owed and unticked, by person and day: "user|day" → keys.
-    owedHabits = new Map<string, Set<string>>();
+    // Habits on each day's list, by person and day: "user|day" → keys.
+    listedHabits = new Map<string, Set<string>>(),
+    // Meals had, by person and day: "user|day" → the meals' letters.
+    mealsHad = new Map<string, Set<string>>();
   for (const r of sched)
     if (r.k === 'w') works.set(r.user, [...(works.get(r.user) ?? []), r.at]);
     else if (r.k === 'y') studies.set(r.user, [...(studies.get(r.user) ?? []), r.at]);
@@ -615,7 +635,9 @@ export async function runReminders(
     else if (r.k === 'o') offs.add(`${r.user}|${r.at}`);
     else if (r.k === 'g') weighs.add(`${r.user}|${r.at}`);
     else if (r.k === 'h' && AT_HABITS.test(r.at))
-      owedHabits.set(`${r.user}|${r.at.slice(0, 10)}`, new Set(r.at.slice(11).split(',')));
+      listedHabits.set(`${r.user}|${r.at.slice(0, 10)}`, new Set(r.at.slice(11).split(',')));
+    else if (r.k === 'n' && AT_MEALS.test(r.at))
+      mealsHad.set(`${r.user}|${r.at.slice(0, 10)}`, new Set(r.at.slice(11).split(',')));
   /** The evening reminder: only on a day the schedule says has something left, and only while it is fresh. */
   const eveningOk = (user: string, day: string): boolean => stamps.get(user) === true && left.has(`${user}|${day}`);
   const jobs: (() => Promise<void>)[] = [];
@@ -649,7 +671,7 @@ export async function runReminders(
               .run();
         },
       });
-    const y = studyDue(s, studies.get(s.user) ?? [], now);
+    const y = studyDue(s, studyCapped(studies.get(s.user) ?? []), now);
     if (y)
       items.push({
         kind: 'y',
@@ -673,47 +695,35 @@ export async function runReminders(
         },
       });
     const today = localNow(now, s.tz).date;
-    // Habits not done by their time (18 Dec): one push for all due in this run, saying only "Habits". A time the person
-    // chose still comes in quiet hours, as their other chosen times do.
-    const hk = habitsDue(s, now, owedHabits.get(`${s.user}|${today}`) ?? new Set());
+    // Habits at their time, ticked or not (Tom, 28 Dec): one push for all due in this run, saying only "Habits". A time
+    // the person chose still comes in quiet hours, as their other chosen times do.
+    const hk = habitsDue(s, now, listedHabits.get(`${s.user}|${today}`) ?? new Set());
     if (hk.length) {
-      const claimed: string[] = [];
+      // All of them claimed in one statement, however many (review, 28 Dec): only while the "sent" record is as this run
+      // read it, so another run that got there first sends them and this one sends nothing.
       items.push({
         kind: 'h',
         a: null,
         ref: `${today}|h`,
         ttl: LATE_MINS * 60,
-        claim: async () => {
-          for (const k of hk) {
-            const path = `$."${k}"`;
-            if (
-              await db
-                .prepare(
-                  `UPDATE push SET habits_sent = json_set(${H_SENT_OBJ}, ?, ?)
-                 WHERE endpoint = ? AND COALESCE(CASE WHEN ${H_IS_OBJ} THEN json_extract(habits_sent, ?) END, '') IS NOT ?
-                 RETURNING endpoint`,
-                )
-                .bind(path, today, s.endpoint, path, today)
-                .first()
+        claim: async () =>
+          !!(await db
+            .prepare(
+              `UPDATE push SET habits_sent = json_patch(${H_SENT_OBJ}, ?) WHERE endpoint = ? AND habits_sent IS ?
+               RETURNING endpoint`,
             )
-              claimed.push(k);
-          }
-          return claimed.length > 0;
-        },
+            .bind(JSON.stringify(Object.fromEntries(hk.map((k) => [k, today]))), s.endpoint, s.habits_sent ?? null)
+            .first()),
+        // Each one back as it was (null takes it out), in one statement too.
         giveBack: async () => {
           const was = readMap(s.habits_sent);
-          for (const k of claimed) {
-            const path = `$."${k}"`,
-              before = was[k];
-            await db
-              .prepare(
-                typeof before === 'string'
-                  ? `UPDATE push SET habits_sent = json_set(${H_SENT_OBJ}, ?, ?) WHERE endpoint = ?`
-                  : `UPDATE push SET habits_sent = json_remove(${H_SENT_OBJ}, ?) WHERE endpoint = ?`,
-              )
-              .bind(...(typeof before === 'string' ? [path, before, s.endpoint] : [path, s.endpoint]))
-              .run();
-          }
+          await db
+            .prepare(`UPDATE push SET habits_sent = json_patch(${H_SENT_OBJ}, ?) WHERE endpoint = ?`)
+            .bind(
+              JSON.stringify(Object.fromEntries(hk.map((k) => [k, typeof was[k] === 'string' ? was[k] : null]))),
+              s.endpoint,
+            )
+            .run();
         },
       });
     }
@@ -724,8 +734,10 @@ export async function runReminders(
     const quietUser = quiets.get(s.user),
       eveningQuiet =
         !!quietUser && !!s.evening && TIME.test(s.evening) && quietAt(today, timeMins(s.evening), quietUser);
-    for (const k of due(s, now, offs.has(`${s.user}|${today}`) || endOnly.has(s.user)).filter(
-      (k) => k !== 'e' || (eveningOk(s.user, today) && !eveningQuiet),
+    const recent = opened(stampAt.get(s.user), Number(s.t), now.getTime()),
+      had = mealsHad.get(`${s.user}|${today}`);
+    for (const k of due(s, now, offs.has(`${s.user}|${today}`) || endOnly.has(s.user)).filter((k) =>
+      k === 'e' ? eveningOk(s.user, today) && !eveningQuiet : recent && !had?.has(k),
     )) {
       const date = today,
         meal = k === 'm' || k === 'e' ? null : (MEAL_SLOTS.find((m) => MEAL_KINDS[m] === k) ?? null),
@@ -784,8 +796,8 @@ export async function runReminders(
         // One reminder: as it always was. Two or more: one push listing them, kept only as long as the shortest may.
         const status =
           mine.length === 1
-            ? await sendPush(s, one.kind, env, fetchFn, undefined, { ...(one.a ? { a: one.a } : {}), ttl: one.ttl })
-            : await sendPush(s, '+', env, fetchFn, undefined, {
+            ? await sendPush(s, one.kind, env, fetchFn, { ...(one.a ? { a: one.a } : {}), ttl: one.ttl })
+            : await sendPush(s, '+', env, fetchFn, {
                 x: mine.map((i) => (i.a ? { k: i.kind, a: i.a } : { k: i.kind })),
                 ttl: Math.min(...mine.map((i) => i.ttl)),
               });
@@ -804,24 +816,33 @@ export async function runReminders(
         }
       });
   }
-  // A few at a time, so a slow push service can't hold everything up.
-  for (let i = 0; i < jobs.length; i += 6) await Promise.all(jobs.slice(i, i + 6).map((j) => j()));
+  // A few at a time, so a slow push service can't hold everything up. Each phone's part on its own (security A-10): a
+  // failure (a database error) is counted and logged by its type only, and the run goes on to the rest.
+  const alone = (j: () => Promise<void>) =>
+    j().catch((e: unknown) => {
+      n.failed++;
+      console.log(JSON.stringify({ at: 'slancio', job: 'reminder', error: e instanceof Error ? e.name : 'unknown' }));
+    });
+  for (let i = 0; i < jobs.length; i += 6) await Promise.all(jobs.slice(i, i + 6).map(alone));
   // Counts and push service status codes only: nothing about anyone.
   if (jobs.length) console.log(JSON.stringify({ at: 'slancio', job: 'reminders', ...n, codes }));
   return n;
 }
 
-/** Friends notifications: at most one of each kind per phone in this long (the owner, 13 Dec). */
+/** Follow requests: at most one per phone in this long (the owner, 13 Dec), so they come at once. */
 export const FRIEND_GAP_MS = 15 * 60_000;
+/** Kudos and comments together: at most one push per phone an hour, "New on your posts" (Tom, 28 Dec). */
+export const POSTS_GAP_MS = 60 * 60_000;
 /** Something a friend did that the person `to` may hear about (stage 4): set by the social routes, sent after the
  *  answer (index.ts). Never for something people did themselves (the routes see to that). */
 export interface FriendNote {
   to: string;
   kind: FriendSwitch;
-  pid?: string;
 }
-/** Sends a Friends notification to each of `to`'s phones with that switch on, at most one of each kind per phone in
- *  15 minutes (claimed in the database first, so two at once can't both go). Forgets phones that have gone. */
+/** Sends a Friends notification to each of `to`'s phones with that switch on: a follow request at most once per phone
+ *  in 15 minutes; kudos and comments as one "New on your posts", at most once per phone an hour (claimed in the
+ *  database first, so two at once can't both go). One that can't go then is dropped: the bell lists it. Forgets phones
+ *  that have gone. */
 export async function sendFriendPush(
   env: PushEnv & { DB?: Db },
   n: FriendNote,
@@ -838,7 +859,10 @@ export async function sendFriendPush(
     .bind(n.to, n.kind)
     .all<Sub>();
   let sent = 0;
-  const path = `$.${n.kind}`;
+  // Kudos and comments share one record ('p': on your posts) and one push.
+  const posts = n.kind !== 'r',
+    path = posts ? '$.p' : '$.r',
+    gap = posts ? POSTS_GAP_MS : FRIEND_GAP_MS;
   // Their nights from the schedule (phase 3.4); without them, 22:00 to 07:00.
   const marks = results.length
     ? (
@@ -857,14 +881,24 @@ export async function sendFriendPush(
            AND COALESCE(CASE WHEN ${FRIENDS_IS_OBJ} THEN json_extract(friends_sent, ?) END, 0) <= ?
          RETURNING endpoint`,
       )
-      .bind(path, now, s.endpoint, n.to, n.kind, path, now - FRIEND_GAP_MS)
+      .bind(path, now, s.endpoint, n.to, n.kind, path, now - gap)
       .first();
     if (!claimed) continue;
-    const status = await sendPush(s, `f${n.kind}` as FriendKind, env, fetchFn, n.kind === 'r' ? undefined : n.pid, {
-      ttl: FRIENDS_TTL,
-    });
+    const status = await sendPush(s, posts ? 'fp' : 'fr', env, fetchFn, { ttl: FRIENDS_TTL });
     if (status >= 200 && status < 300) sent++;
-    else if (status === 404 || status === 410) {
+    // Busy, a server error or no answer: the claim goes back (only if still this one), so the next can go. A refusal
+    // keeps it.
+    else if (status === 0 || status === 429 || status >= 500) {
+      const before = readMap(s.friends_sent)[posts ? 'p' : 'r'];
+      await db
+        .prepare(
+          typeof before === 'number'
+            ? `UPDATE push SET friends_sent = json_set(${FRIENDS_SENT}, ?, ?) WHERE endpoint = ? AND json_extract(friends_sent, ?) = ?`
+            : `UPDATE push SET friends_sent = json_remove(${FRIENDS_SENT}, ?) WHERE endpoint = ? AND json_extract(friends_sent, ?) = ?`,
+        )
+        .bind(...(typeof before === 'number' ? [path, before] : [path]), s.endpoint, path, now)
+        .run();
+    } else if (status === 404 || status === 410) {
       await db.prepare('DELETE FROM push WHERE endpoint = ?').bind(s.endpoint).run();
       await forgetScheduleIfNoPhones(db, s.user);
     }

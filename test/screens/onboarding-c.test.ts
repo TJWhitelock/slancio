@@ -9,7 +9,6 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { finishFirstRun, firstRunProblem, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import { _setDocsForTest, cfg } from '../../src/app/lib/docs.ts';
 import { fullName } from '../../src/app/lib/areas.ts';
-import { aboutProgress } from '../../src/app/lib/pages.ts';
 import { setUi } from '../../src/app/lib/ui.ts';
 import { socialName } from '../../src/shared/social.ts';
 import * as F from '../../src/app/lib/flow.ts';
@@ -86,13 +85,6 @@ describe('9: About you in two pages', () => {
     );
     expect(e.saveProfile).not.toHaveBeenCalled();
   });
-  it('progress: About you, page 1 or 2 of 2', () => {
-    expect(aboutProgress(NONE).text).toBe('About you, page 1 of 2. Part 1 of 7.');
-    expect(aboutProgress({ ...NONE, study: true }, 2)).toMatchObject({
-      text: 'About you, page 2 of 2. Part 1 of 4.',
-      fill: [1, 0, 0, 0],
-    });
-  });
   it('page 1: names, sex and born with why, one quiet row for the username and photo, Next; Back in the header', async () => {
     const social = await import('../../src/app/lib/social.ts');
     social._setSocialForTest({
@@ -132,7 +124,7 @@ describe('9: About you in two pages', () => {
     expect(s).toContain("{page === 1 ? 'About you' : 'What should Slancio plan?'}");
     expect(s).toContain("{busy ? 'Creating…' : 'Next'}");
     for (const x of [
-      'Gym workouts and cardio, placed on the days you can train',
+      'Weight training and cardio, placed on the days you could train',
       'Calories and protein from your weight aim, with recipes',
       'Study blocks and exams, fitted round your week',
     ])
@@ -167,6 +159,8 @@ describe('10: Your week', () => {
       level: 'some' as const,
       aim: 'general' as const,
       lifts: 3,
+      avail: [1, 3, 5],
+      liftMins: 45 as const,
     };
     return { ...d, split: F.suggested(d), gymTime };
   };
@@ -232,9 +226,9 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
       level: 'some' as const,
       aim: 'general' as const,
       lifts: 3,
-      cardio: 'yes' as const,
-      cardioWay: 'own' as const,
-      cardioMore: ['walk' as const],
+      avail: [1, 3, 5],
+      liftMins: 45 as const,
+      // A walk kept as a set session (walks left set-up's choices, 23 Dec; Your week, 27 Dec).
       cardioSet: 'yes' as const,
       cardioExtra: [WALK],
     };
@@ -279,16 +273,6 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
     expect(F.saveArea('study', { subjects: [{ ...w, target: 'weekly', mins: 300, days: [] }], gone: [] })).toBeNull();
     expect(study()).toEqual([]);
   });
-  it('the week chart and its words come from the timeline; the walk and the gym are drawn, untimed study is in the words', async () => {
-    const mon = await plan();
-    const wk = LL.weekLook(mon);
-    expect(wk.text[1]).toBe('Monday: Walk, Full body A, study');
-    expect(wk.text[6]).toBe('Saturday: Walk');
-    expect(wk.cardio && wk.walk).toBe(true);
-    const drawn = (wk.schedule[1] ?? []).map((b) => `${b.kind}${b.e ? '' : ' mark'}`);
-    expect(drawn.filter((x) => x === 'gym')).toHaveLength(2);
-    expect(drawn).not.toContain('study');
-  });
   it('Your Monday: training, cardio, walks and study in time order, five at most, no meals, waking or work', async () => {
     const mon = await plan();
     expect(LL.dayRows(mon)).toEqual([
@@ -302,7 +286,6 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
   // rows as Your Monday; Change rows that open each area's full pages; Start.
   it('Your first week: the days, Monday first, each with its rows or Rest; Change rows; Start', async () => {
     await plan();
-    F.skipHabits();
     const h = renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view: 'last' })),
       t = text(h);
     expect(h).toMatch(/<h1 id="fl-h" tabindex="-1">Your first week<\/h1>/);
@@ -311,56 +294,33 @@ describe('12: the last look, the whole week and Your Monday (and capture 098)', 
     expect(t).toContain('Study · Spanish · 1 h 30 min');
     expect(t).not.toMatch(/Breakfast|Wake up|Go to bed/);
     expect(t).toMatch(
-      /Workouts Full body, 3 days .* Change Times Gym 18:00 Change Study .* Change Plan by Days and times Change/,
+      /Workouts Full body, 3 days .* Change Times Gym 18:00( · cardio [\d: and]+)? Change Study .* Change Plan by Days and times Change/,
     );
     expect(h).toContain('<button type="button" class="btn">Start</button>');
     expect(t).not.toContain('Wake-up, bedtime and work');
+  });
+  it('Your first week: a paused plan says Paused, as Study and Settings do (review 4)', async () => {
+    await plan();
+    const { setPaused } = await import('../../src/app/lib/changes/study.ts');
+    const { studyPlans } = await import('../../src/app/lib/studyplans.ts');
+    const sp = studyPlans().find((p) => p.name === 'Spanish');
+    expect(setPaused(sp?.id ?? '', true).ok).toBe(true);
+    const t = text(renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view: 'last' })));
+    expect(t).toMatch(/ Study Spanish · Paused Change /);
   });
   it('Your Monday is the next Monday, or today on a Monday', () => {
     expect(LL.lookMonday('2026-12-20')).toBe('2026-12-21');
     expect(LL.lookMonday('2026-12-21')).toBe('2026-12-21');
     expect(LL.lookMonday('2026-12-22')).toBe('2026-12-28');
   });
-  it('Welcome’s example is the same card', () => {
-    expect(src('app/views/onboarding/welcome.tsx')).toContain('<DayCard');
-    expect(src('app/views/onboarding/welcome.tsx')).not.toContain('className="exday"');
-  });
-});
-
-describe('small items', () => {
-  it('Don’t plan says the area can be added later in Settings (mockup 1), on an area’s first page only', () => {
-    expect(src('app/views/setup/Flow.tsx')).toContain('Don’t plan {NAME[area]}. You can add it later in Settings.');
+  it('Welcome has no example card (batch D, Tom’s review item 2), and its card and styles are gone with it', () => {
+    expect(src('app/views/onboarding/welcome.tsx')).not.toMatch(/DayCard|exday|Example/);
+    expect(src('app/styles.css')).not.toContain('.exday');
   });
 });
 
 describe('fixes from the screenshots (20 Dec)', () => {
   const css = (): string => src('app/styles.css');
-  it('Your week (Cardio) names the workouts whole, as mockup 14 does ("Full body A", not "Full")', async () => {
-    docs();
-    F._resetFlowForTest();
-    const d0 = {
-      ...F.exDraft(),
-      gym: true,
-      place: 'gym' as const,
-      equip: 'mix' as const,
-      level: 'some' as const,
-      aim: 'general' as const,
-      lifts: 3,
-      cardio: 'yes' as const,
-      cardioWay: 'own' as const,
-      cardioList: [{ id: 'c1', day: 2, act: 'run' as const, type: 'easy' as const, mins: 20 }],
-    };
-    const d = { ...d0, split: F.suggested(d0) };
-    const items = F.weekPreview(d).flatMap((x) => x.items);
-    expect(items.filter((x) => /^Full body [AB]$/.test(x)).length).toBe(3);
-    expect(items).not.toContain('Full');
-    // The gym days' words under the letters stay short.
-    expect(F.gymWords(d)).toEqual(['Full', 'Full', 'Full']);
-  });
-  it('Your week’s rows: no bullets, the day beside its sessions, a hairline between days', () => {
-    expect(css()).toContain('.wkrows{list-style:none;margin:0}');
-    expect(css()).toContain('.wkrows li + li > .row::before{content:""}');
-  });
   it('a picker row’s answer never breaks a letter a line ("Not set" at 320px)', () => {
     expect(css()).toContain('.fgroup div.f > .pickbtn{min-width:min-content}');
   });
@@ -371,8 +331,14 @@ describe('fixes from the screenshots (20 Dec)', () => {
   it('set-up keeps no room under the page for a tab bar it hasn’t got', () => {
     expect(css()).toContain('#app.onboard:has(> .flowstep){padding-bottom:calc(32px + env(safe-area-inset-bottom))}');
   });
-  it('the username and photo moved to Friends’ profile sheet (23 Dec); its row’s style stays for older screens', () => {
+  it('the username and photo moved to Friends’ profile sheet (23 Dec); its old row’s style went too', () => {
     expect(src('app/components/sheets/social.tsx')).toContain('<SheetPage title="Your profile"');
-    expect(css()).toContain('.friendsrow .what{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}');
+    expect(css()).not.toContain('.friendsrow');
+  });
+});
+
+describe('small items', () => {
+  it('Don’t plan says the area can be added later in Settings (mockup 1), on an area’s first page only', () => {
+    expect(src('app/views/setup/Flow.tsx')).toContain('Don’t plan {NAME[area]}. You can add it later in Settings.');
   });
 });

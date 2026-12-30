@@ -8,7 +8,7 @@ import { addD, dow } from './dates.ts';
 import { type CardioPlan, cleanCardio } from './cardio.ts';
 import { lineUpOn } from './goalplan.ts';
 import { cleanOwn, type OwnSplit } from './ownsplit.ts';
-import { cleanKit, type Equip, type HomeKit, type Level, type Place } from './library.ts';
+import { cleanKit, type Equip, type HomeKit, type Length, type Level, type Place } from './library.ts';
 import { type Aim, type AimSport, type SplitKey, SPLIT_KEYS, storedSport } from './splits.ts';
 
 export interface SplitChoice {
@@ -24,6 +24,9 @@ export interface SplitChoice {
   /** What there was at home when it was built (home-kit plan): [] is Nothing. Left out at home: built before the kit
    *  was asked (dumbbells and a bench, owner's answer 9). */
   kit?: HomeKit[];
+  /** "Each workout lasts about" (Your week, 27 Dec, D7): the workouts were built to fit it. Left out: built as long as
+   *  the split makes them. */
+  length?: Length;
   /** The weekdays the sessions usually fall on (0 Sunday to 6 Saturday), in the order the sessions come round. */
   weekdays: number[];
   /** The Monday the build-and-easier cycle counts from. */
@@ -66,6 +69,7 @@ export function cleanChoice(raw: unknown): SplitChoice | undefined {
     place: r.place === 'home' ? 'home' : 'gym',
     ...(r.equip === 'free' || r.equip === 'machine' ? { equip: r.equip } : {}),
     ...(r.place === 'home' && cleanKit(r.kit) ? { kit: cleanKit(r.kit) as HomeKit[] } : {}),
+    ...(r.length === 30 || r.length === 45 || r.length === 60 || r.length === 75 ? { length: r.length } : {}),
     weekdays,
     from: r.from,
     cadence: isCadence(r.cadence) ? r.cadence : DEFAULT_CADENCE,

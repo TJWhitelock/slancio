@@ -14,7 +14,6 @@ import { cfg, save } from '../docs.ts';
 import { dietNow, setDiet, setSuggestions, suggestionsOn } from '../diet.ts';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { inSessionOrder } from '../../../shared/model/gymdays.ts';
-import { freshIdeas } from '../ideas.ts';
 import {
   defaultAnswers,
   hasWorkBlocks,
@@ -36,6 +35,7 @@ import * as exCh from './exercise.ts';
 import { done, type Outcome, refuse } from './outcome.ts';
 import * as plan from './plan.ts';
 import * as studyCh from './study.ts';
+import { pickOf } from '../foodlog.ts';
 
 /** Monday first, as the week is shown. */
 const WEEK = [1, 2, 3, 4, 5, 6, 0] as const;
@@ -67,7 +67,6 @@ export function answersNow(t = todayNow()): SetupAnswers {
     // (no classes) shows as none.
     className: s.pilates || s.className !== 'Class' ? s.className : '',
     classes: s.pilates,
-    steps: s.show.steps === false ? 0 : s.steps,
     trainer: c.trainer ? cleanAnswers(c.trainer) : null,
     split: null,
     dated,
@@ -107,13 +106,13 @@ function trainingWeeks(t: string): number {
 
 /**
  * Exercise: the split picker's (or the personal trainer's) split, else workouts a week, the class, how
- * long training runs, an optional cardio plan, and steps a day.
+ * long training runs and an optional cardio plan.
  */
 export function setUpExercise(a: SetupAnswers, t = todayNow()): Outcome {
   const weeks = a.dated ? a.weeks : 0;
   let programme = false;
   if (a.trainer && a.split) {
-    const o = goalsCh.applySplit(a.trainer, a.split, weeks, t, a.weekdays);
+    const o = goalsCh.applySplit(a.trainer, a.split, weeks, t, a.weekdays, a.length);
     if (!o.ok) return o;
     // Phase L4: every split writes its workouts a week itself.
     programme = true;
@@ -126,23 +125,9 @@ export function setUpExercise(a: SetupAnswers, t = todayNow()): Outcome {
   const cls = a.className.trim();
   if (cls && cls !== cfg().settings.className) plan.setTextSetting('className', cls);
   num('pilates', cls ? Math.max(0, Math.min(7, Math.round(a.classes))) : 0);
-  // 0 leaves steps out (the row goes from Today); the target is kept for when they come back.
-  const steps = Math.max(0, Math.round(a.steps));
-  if (steps) num('steps', steps);
-  if ((cfg().settings.show.steps !== false) !== steps > 0) plan.toggleShow('steps');
   const o = setCardio(a.cardio ?? 0, a.cardioAct ?? 'run', t);
   if (!o.ok) return o;
   plan.setUpDone('exercise');
-  return done;
-}
-
-/** A daily step goal from set-up's Habits (owner, 18 Dec: steps moved there from Exercise): the goal, and the steps row
- *  shown. */
-export function setStepGoal(n: number): Outcome {
-  const v = Math.round(n);
-  if (!(v >= 500 && v <= 30000)) return { ok: false, problem: 'Set a step goal between 500 and 30,000' };
-  num('steps', v);
-  if (cfg().settings.show.steps === false) plan.toggleShow('steps');
   return done;
 }
 
@@ -292,9 +277,6 @@ export function usualTimes(): Outcome {
 
 /** "You have 2 fixed sessions": why sessions a week can't go lower. */
 export const fixedText = (n: number): string => `You have ${n} fixed ${n === 1 ? 'session' : 'sessions'}`;
-/** The cardio plan's fixed sessions now (the lowest sessions a week can be), 0 with none. */
-export const fixedNow = (): number => exerciseOf(cfg()).plan?.cardio?.fixed.length ?? 0;
-
 /** The cardio plan's sessions a week and activity (0: no cardio plan). Everything else in a plan already there is
  *  kept, its activities too unless the activity shown changes; a new one starts from the usual plan (cardio.ts
  *  defaultCardio). */
@@ -311,7 +293,9 @@ export function setCardio(perWeek: number, act: Act, t = todayNow()): Outcome {
   // Never fewer than the fixed sessions, and never raised quietly: refused with the reason (as the cardio plan's own
   // "Runs a week" sheet, which offers no fewer).
   if (n < base.fixed.length) return refuse(fixedText(base.fixed.length));
-  return exCh.saveCardio({ ...base, from: base.from || wkStart(t), perWeek: n, acts }, t);
+  // One count for all here: each activity's own is shared out from it again (cardio.ts perOf).
+  const { per: _per, ...rest } = base;
+  return exCh.saveCardio({ ...rest, from: base.from || wkStart(t), perWeek: n, acts }, t);
 }
 
 /**
@@ -383,25 +367,24 @@ export function setUpDiet(a: SetupAnswers, t = todayNow()): Outcome {
     if (c === 'check' && a.kcalOk !== a.kcal) return refuse(kcalCheckText(a.kcal, sex, r));
   }
   const was = answersNow(t);
-  let ideas = false;
   if (a.diet && a.diet !== was.diet) {
     const r = setDiet(cfg(), a.diet, t);
     if (!r.ok) return refuse(r.problem);
     commit(r);
-    ideas = true;
   }
-  if (suggestionsOn(cfg(), t) !== (a.mealIdeas !== false)) {
-    commit(setSuggestions(cfg(), a.mealIdeas !== false, t));
-    ideas = true;
+  if (suggestionsOn(cfg(), t) !== (a.mealIdeas !== false)) commit(setSuggestions(cfg(), a.mealIdeas !== false, t));
+  // How food is tracked (batch E: one of four answers), with the day's totals or meal by meal for macros.
+  if (a.track.food !== 'off') {
+    const by = a.macroBy ?? (cfg().settings.macroBy === 'meal' ? 'meal' : 'day');
+    plan.setFood(pickOf(a.track.food, by === 'meal') ?? 'meals');
   }
-  if (a.track.food !== 'off' && a.track.food !== cfg().settings.track.food) plan.setTrack({ food: a.track.food });
   if (a.track.kcal !== cfg().settings.track.kcal) plan.setTrack({ kcal: a.track.kcal });
+  // Body measurements (batch F, 28 Dec): asked beside the weigh-ins.
+  if (a.track.body !== cfg().settings.track.body) plan.setTrack({ body: a.track.body });
   for (const k of ['kcal', 'protein', 'carbs', 'fat', 'fibre'] as const) num(k, a[k], { lowOk: a.kcalOk === a.kcal });
   // The calculator's answers (17 Dec): kept, or cleared, when the targets came from it.
   if (a.calcKept !== undefined) plan.setCalc(a.calcKept);
   if (cfg().settings.track.weight) plan.setWeighDays(a.weighDays);
-  // The ideas follow a new diet or suggestions switched on; left as they were, today's ideas stay as they are.
-  if (ideas) freshIdeas();
   plan.setUpDone('diet');
   return done;
 }

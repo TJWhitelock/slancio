@@ -73,7 +73,13 @@ async function big(where: Locator): Promise<void> {
   for (const b of await where.locator('button:visible, [role="radio"]:visible').all()) {
     const r = await b.boundingBox();
     if (!r) continue;
-    const pad = (await b.evaluate((e) => e.classList.contains('chip') || !!e.closest('.seg.thumb:not(.tap)'))) ? 8 : 0;
+    // The hit area the button's ::after adds above and below, as drawn (L1 review: read, not assumed from the class).
+    const pad = await b.evaluate((e) => {
+      const a = getComputedStyle(e, '::after');
+      return a.content !== 'none' && a.display !== 'none' && a.position === 'absolute'
+        ? Math.max(0, -(Number.parseFloat(a.top) || 0) - (Number.parseFloat(a.bottom) || 0))
+        : 0;
+    });
     const name = (await b.getAttribute('aria-label')) ?? (await b.innerText());
     expect.soft(Math.round(r.height + pad), `${name} height`).toBeGreaterThanOrEqual(44);
     expect.soft(Math.round(r.width), `${name} width`).toBeGreaterThanOrEqual(44);
@@ -116,7 +122,7 @@ test('Train for something: one grouped What for list, then a 100 km ride with a 
   const mon = wkStart(iso(at));
   await pickDate(page, 'The date', addD(mon, 7 * 11 + 6));
   await s.getByLabel('Your longest ride in the last 30 days, in minutes').fill('75');
-  const days = s.getByRole('group', { name: 'Days you can ride' });
+  const days = s.getByRole('group', { name: 'Days you could ride' });
   for (const d of ['Tue', 'Thu', 'Sun']) await days.getByRole('button', { name: d }).tap();
   await s.getByRole('radiogroup', { name: 'Long ride on' }).getByRole('radio', { name: 'Sun' }).tap();
   const yours = s.getByRole('region', { name: 'Your plan' });
@@ -154,7 +160,7 @@ test('a new marathon plan aims for a 210-minute long run; a marathon plan has no
     .getByRole('radiogroup', { name: 'How long you’ve been running' })
     .getByRole('radio', { name: '6 months or more' })
     .tap();
-  const days = s.getByRole('group', { name: 'Days you can run' });
+  const days = s.getByRole('group', { name: 'Days you could run' });
   for (const d of ['Tue', 'Thu', 'Sat']) await days.getByRole('button', { name: d }).tap();
   await s.getByRole('radiogroup', { name: 'Long run on' }).getByRole('radio', { name: 'Sat' }).tap();
   const yours = s.getByRole('region', { name: 'Your plan' });
@@ -296,7 +302,7 @@ test('a walk-break finish plan with its breaks off: saved again they stay off; p
   await expect(sw).toHaveAttribute('aria-checked', 'false');
   // An answer changed clears the choice; picking the walk-break finish again turns its breaks on.
   await app(page).getByRole('button', { name: 'Change the plan' }).click();
-  const days = s.getByRole('group', { name: 'Days you can run' });
+  const days = s.getByRole('group', { name: 'Days you could run' });
   await days.getByRole('button', { name: 'Thu' }).tap();
   await days.getByRole('button', { name: 'Thu' }).tap();
   await expect(walk).toHaveAttribute('aria-checked', 'false');
@@ -406,7 +412,7 @@ test('Train for something from the set-up’s answers: how long you’ve been ru
   await s.getByRole('radiogroup', { name: 'What for' }).getByRole('radio', { name: '5k', exact: true }).tap();
   await s.getByRole('radiogroup', { name: 'Race day' }).getByRole('radio', { name: 'No date' }).tap();
   await s.getByLabel('Your longest run in the last 30 days, in minutes').fill('25');
-  const days = s.getByRole('group', { name: 'Days you can run' });
+  const days = s.getByRole('group', { name: 'Days you could run' });
   for (const d of ['Tue', 'Sat']) await days.getByRole('button', { name: d }).tap();
   await s.getByRole('radiogroup', { name: 'Long run on' }).getByRole('radio', { name: 'Sat' }).tap();
   // The plan starts the week running starts.

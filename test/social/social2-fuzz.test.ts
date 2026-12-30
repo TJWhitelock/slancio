@@ -1,7 +1,7 @@
 // Social, stage 2, under random use: random sequences of asking, approving, unfollowing, removing, blocking and
 // unblocking, switching areas on and off, sending cards, the week turning, deleting (erased at once), a profile hidden
 // as a delete before 21 Dec left it, the run and coming back, by four made-up people. After every step, for every viewer and owner, the
-// cards the viewer receives (Friends' list and each profile) are exactly what the rules allow, worked out here from the
+// card the viewer receives on each profile is exactly what the rules allow, worked out here from the
 // tables independently of the server's own query: only areas switched on now, only from an owner the viewer follows
 // (approved), with no block either way, for the current week; and no answer holds an email.
 import fc from 'fast-check';
@@ -82,7 +82,6 @@ function cardWith(areas: ShareKey[]): Card {
     if (a === 'tops') c.tops = [{ name: 'Squat', w: 60, r: 5 }];
     if (a === 'target') c.target = true;
     if (a === 'names') c.names = { hit: ['Practice Exam'], done: [{ plan: 'Practice Exam', d: w }] };
-    if (a === 'protein') c.protein = { days: 1 };
   }
   return c;
 }
@@ -199,15 +198,6 @@ async function check(): Promise<void> {
   const week = weekNow();
   for (let i = 0; i < 4; i++) {
     const me = PEOPLE[i] as string;
-    const list = await call('/api/social/cards', { jwt: jwt[i] });
-    expect(list.text).not.toContain('example.com');
-    const got: Record<string, Card | null> =
-      list.status === 200
-        ? Object.fromEntries(
-            (JSON.parse(list.text).cards as { handle: string; card: Card | null }[]).map((x) => [x.handle, x.card]),
-          )
-        : {};
-    if (list.status !== 200) expect(list.status).toBe(409);
     for (let k = 0; k < 4; k++) {
       if (k === i) continue;
       const owner = PEOPLE[k] as string,
@@ -215,26 +205,23 @@ async function check(): Promise<void> {
           sqlite.prepare('SELECT handle FROM profiles WHERE user = ?').get(owner) as { handle: string } | undefined
         )?.handle,
         may = allowed(me, owner);
-      const fromList = handle ? got[handle] : undefined;
       const prof = handle ? await call(`/api/social/p/${handle}`, { jwt: jwt[i] }) : null;
       expect(prof?.text ?? '').not.toContain('example.com');
       const fromProfile =
         prof?.status === 200 ? (JSON.parse(prof.text).profile.card as Card | null | undefined) : undefined;
-      for (const c of [fromList, fromProfile]) {
-        if (may === null) {
-          // Not allowed: no card at all (not even an empty one).
-          expect(c ?? null, `${me} sees ${owner}`).toBeNull();
-          continue;
-        }
-        if (c === undefined) continue; // not on that read (e.g. a profile of someone blocked)
-        const areas = c ? SHARE_KEYS.filter((a) => c[a] !== undefined) : [];
-        expect(areas, `${me} sees ${owner}`).toEqual(may);
-        if (c) {
-          expect(c.week).toBe(week);
-          shown++;
-        }
+      const c = fromProfile;
+      if (may === null) {
+        // Not allowed: no card at all (not even an empty one).
+        expect(c ?? null, `${me} sees ${owner}`).toBeNull();
+        continue;
       }
-      if (may !== null) expect(handle && Object.hasOwn(got, handle), `${me} lists ${owner}`).toBe(true);
+      expect(c, `${me} gets ${owner}'s card`).not.toBeUndefined();
+      const areas = c ? SHARE_KEYS.filter((a) => c[a] !== undefined) : [];
+      expect(areas, `${me} sees ${owner}`).toEqual(may);
+      if (c) {
+        expect(c.week).toBe(week);
+        shown++;
+      }
     }
   }
 }

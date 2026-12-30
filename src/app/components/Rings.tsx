@@ -16,7 +16,7 @@ const unitFor = (unit: string, n: number): string => {
   const one = unit.replace(/s$/, '');
   return n === 1 ? one : `${one}s`;
 };
-/** "3 of 5 done", or "Nothing today" when a part has nothing in it. In MyFitnessPal mode Eat is one item: the
+/** "3 of 5 done", or "Nothing today" when a part has nothing in it. With the day’s totals Eat is one item: the
  *  day's totals. `t` is what the day tracked (dated.ts trackingOn), never the plan as it is now (I-int r3). */
 export const partText = (x: Count, unit: string, t: Track, byMeal = false): string =>
   !x.total
@@ -98,28 +98,6 @@ export function DayRing({
           <span className="num">/{c.total}</span>
         </span>
       ) : null}
-    </div>
-  );
-}
-
-/** Day one's ring (L1 r1a #9): the getting-started steps done of all of them, in one circle, with "1/4" in the middle,
- *  so it counts what the card lists rather than the day's items. */
-export function StepRing({ done, total }: { done: number; total: number }): ReactNode {
-  const f = total ? done / total : 0;
-  return (
-    <div className="dayring s-plan" role="img" aria-label={`${done} of ${total} steps done`}>
-      <svg viewBox="0 0 100 100" aria-hidden="true">
-        <g transform="rotate(-90 50 50)">
-          <circle className="trk" cx="50" cy="50" r={R} />
-          {f > 0 ? (
-            <circle className="val" cx="50" cy="50" r={R} strokeDasharray={`${(C * f).toFixed(2)} ${C.toFixed(2)}`} />
-          ) : null}
-        </g>
-      </svg>
-      <span className="mid" aria-hidden="true">
-        <b className="num">{done}</b>
-        <span className="num">/{total}</span>
-      </span>
     </div>
   );
 }

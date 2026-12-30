@@ -69,16 +69,15 @@ async function open(
 }
 const rows = (page: Page) => page.locator('.rclist > li');
 const heading = (page: Page) => page.locator('#rc-h');
-/** The Recipes page (25 Dec), then its All dinners tile (the clock is at dinner time). */
+/** The Recipes page: the dinners (the clock is at dinner time). */
 async function toRecipes(page: Page): Promise<void> {
   await page.goto('/#diet');
   await page.locator('#app .topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
-  await page.locator('#app .rctiles .rctile').first().click();
-  await expect(page.locator('#app .navbar h1')).toHaveText('All dinners');
+  await expect(page.locator('#app .navbar h1')).toHaveText('Recipes');
   await expect(rows(page).first()).toBeVisible();
   await page.waitForFunction(() => !document.querySelector('#app')?.getAnimations().length);
 }
-/** How many the heading says: "64 dinners · best fit first". */
+/** How many the heading says: "64 dinners · sized for yours". */
 async function matched(page: Page): Promise<number> {
   return Number(/^(\d+) /.exec((await heading(page).textContent()) ?? '')?.[1]);
 }
@@ -135,13 +134,11 @@ test('Show 20 more: the next 20 with the focus on the first, the status says how
   expect(asked).toBe(0);
   // A new list (another meal on the Recipes page, then dinner's again): the recipe opened goes after the others like
   // it, and the foot says so.
-  await page.getByRole('button', { name: 'Back to Recipes' }).click();
   const meal = page.locator('#app').getByRole('radiogroup', { name: 'Meal' });
   await meal.getByRole('radio', { name: 'Lunch' }).click();
   await expect(page.getByRole('radio', { name: 'Lunch' })).toHaveAttribute('aria-checked', 'true');
   await meal.getByRole('radio', { name: 'Dinner' }).click();
-  await expect(page.locator('#rc-kind')).toHaveText('What kind of dinner?');
-  await page.locator('#app .rctiles .rctile').first().click();
+  await expect(heading(page)).toHaveText(/^\d+ dinners/);
   await expect(page.locator('.rcfoot')).toHaveText(`20 of ${all} · Close matches you haven’t opened come first`);
   await expect(rows(page)).toHaveCount(20);
   await page.screenshot({ path: 'test-results/br/3-opened-foot-390-dark.png', fullPage: true });
@@ -228,8 +225,8 @@ async function dishStandIn(
           import_id: 'imp-made-up',
           order: 'imp-made-up 2026-12-14',
           rows: Array.from({ length: Math.max(0, Math.min(20, how.n - from)) }, (_, i) => ({
-            code: `t-${b.filters.meal}-${b.filters.family ?? 'all'}-${from + i}`,
-            name: `Made-up ${b.filters.meal} ${b.filters.family ?? 'dish'} ${from + i + 1}`,
+            code: `t-${b.filters.meal}-all-${from + i}`,
+            name: `Made-up ${b.filters.meal} dish ${from + i + 1}`,
             meal: b.filters.meal,
             diet: 'vegan',
             minutes: 10,

@@ -39,7 +39,7 @@ test('Planner off: Today hides Wake up, Work and Go to bed, and shows them again
   await expect(day.getByText('Go to bed', { exact: true })).toBeVisible();
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
-  await setSwitch(page, 'Your week', false);
+  await setSwitch(page, 'Your day', false);
   await closeSettings(page);
   await toTab(page, 'Today');
   for (const x of ['Wake up', 'Work', 'Go to bed']) await expect(day.getByText(x, { exact: true }), x).toHaveCount(0);
@@ -48,7 +48,7 @@ test('Planner off: Today hides Wake up, Work and Go to bed, and shows them again
   // Switched on again: back as they were.
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
-  await setSwitch(page, 'Your week', true);
+  await setSwitch(page, 'Your day', true);
   await closeSettings(page);
   await toTab(page, 'Today');
   // Back on, Your week is to set up again (its card starts from the times kept), and nothing made up shows until then
@@ -56,7 +56,7 @@ test('Planner off: Today hides Wake up, Work and Go to bed, and shows them again
   await expect(day.getByText('Wake up', { exact: true })).toHaveCount(0);
   await page
     .getByRole('region', { name: /fill in your day|New in your plan/ })
-    .getByRole('button', { name: 'Set up Your week' })
+    .getByRole('button', { name: 'Set up Your day' })
     .click();
   await page.getByRole('region', { name: 'Set up Planner' }).getByRole('button', { name: 'Done' }).click();
   await page.keyboard.press('Escape');
@@ -71,6 +71,11 @@ test('Undo after a set-up’s Done brings the card back with the focus on its he
   const page = await phone(browser, baseURL, 'setupundo@example.com');
   await firstRun(page);
   await toTab(page, 'Nutrition');
+  // How food is tracked is asked with nothing picked (batch E): Tick meals, then Done.
+  await card(page, 'Nutrition')
+    .getByRole('radiogroup', { name: 'How you log food' })
+    .getByRole('radio', { name: /^Tick meals/ })
+    .click();
   await card(page, 'Nutrition').getByRole('button', { name: 'Done' }).click();
   await expect(card(page, 'Nutrition')).toHaveCount(0);
   await page.locator('#toast').getByRole('button', { name: 'Undo' }).click();
@@ -97,25 +102,15 @@ for (const [w, h] of [
     };
     const noSideways = async (): Promise<void> =>
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // Exercise is set up on its tab with set-up's own pages (Your week, D9): the first page's choices.
     await toTab(page, 'Exercise');
-    const ex = card(page, 'Exercise');
-    await tall('Help me choose', ex.getByRole('button', { name: 'Help me choose' }));
-    const sessions = ex.getByRole('radiogroup', { name: 'Cardio sessions a week' });
-    await tall('Cardio sessions', sessions.getByRole('radio'));
-    await sessions.getByRole('radio', { name: '2' }).click();
-    await tall('Activity', ex.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio'));
+    await tall(
+      'What do you want to plan?',
+      page.getByRole('group', { name: 'What do you want to plan?' }).getByRole('button'),
+    );
     await noSideways();
     await toTab(page, 'Study');
     await tall('Target', card(page, 'Study').getByRole('radiogroup', { name: 'Target' }).getByRole('radio'));
-    await noSideways();
-    // Settings → Exercise → Cardio and classes has the same controls.
-    await openSettings(page);
-    await page.getByRole('button', { name: /^Exercise/ }).click();
-    await page.getByRole('button', { name: /^Cardio and classes/ }).click();
-    const set = page.getByRole('radiogroup', { name: 'Cardio sessions a week' });
-    await tall('Settings sessions', set.getByRole('radio'));
-    await set.getByRole('radio', { name: '2' }).click();
-    await tall('Settings activity', page.getByRole('radiogroup', { name: 'Activity' }).getByRole('radio'));
     await noSideways();
     await page.context().close();
   });

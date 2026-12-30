@@ -11,7 +11,9 @@ import { legacyEdit, plansStored } from '../../../shared/model/studyplans.ts';
 import type {
   Cfg,
   Exercise,
+  FoodTrack,
   Habit,
+  HabitStart,
   HabitType,
   HabitWhen,
   Look,
@@ -21,6 +23,7 @@ import type {
 } from '../../../shared/model/types.ts';
 import {
   cleanDate,
+  cleanHabits,
   cleanName,
   cleanSetup,
   cleanText,
@@ -35,11 +38,11 @@ import { EXERCISES } from '../../../shared/model/library.ts';
 import { setOff } from './day.ts';
 import { done, refuse, type Outcome } from './outcome.ts';
 import { dated } from './dated.ts';
+import { type FoodPick, trackOf } from '../foodlog.ts';
 import { historyOf } from '../../../shared/model/history.ts';
-import { cleanPrefs, type MealPrefs, type Rotation, rotations } from '../../../shared/model/rotations.ts';
-import { LOOKS, SLOTS } from '../../../shared/model/defaults.ts';
+import { MAX_HABITS } from '../../../shared/limits.ts';
+import { LOOKS, meta } from '../../../shared/model/defaults.ts';
 import { cleanTint, type Tint } from '../../../shared/model/tint.ts';
-import { IDEAS_READ_ONLY, loadIdeaPrefs, pinFavourite, saveIdeaPrefs } from '../mealweek.ts';
 
 /* The weekly schedule is changed through weekplan.ts (Phase I: setWeekday, copyWeekday, addWorkoutDay), from actions.ts,
    so every change keeps the next seven days right and has Undo. */
@@ -104,37 +107,10 @@ export function setCalc(c: CalcAnswers | null): void {
   else delete s.calc;
   save('cfg');
 }
-/** The exam date can be cleared; the plan start date cannot. The exam date is dated, as in saveExam (K-int r2 #6):
- *  from today, so days gone by keep the exam they had. */
-export function setDateSetting(k: 'start' | 'exam', raw: string): void {
-  const s = cfg().settings,
-    v = cleanDate(raw);
-  if (k === 'exam' && viaPlans({ exam: v ?? '' }) !== null) return;
-  if (k === 'exam')
-    dated(() => {
-      s.exam = v ?? '';
-    });
-  else if (v) s.start = v;
-  save('cfg');
-}
 export function setTextSetting(k: 'goal' | 'className' | 'examName', raw: string): void {
   const v = cleanText(raw, k === 'goal' ? 200 : k === 'examName' ? 60 : 30);
   if (k === 'examName' && viaPlans({ examName: v }) !== null) return;
   cfg().settings[k] = v;
-  save('cfg');
-}
-/** The exam sheet's Save: the name and the date (which can be cleared) in one save, and none when nothing changed. */
-export function saveExam(name: string | null, rawDate: string): void {
-  const s = cfg().settings,
-    n = name === null ? s.examName : cleanText(name, 60),
-    d = cleanDate(rawDate) ?? '';
-  if (n === s.examName && d === s.exam) return;
-  if (viaPlans(name === null ? { exam: d } : { examName: n, exam: d }) !== null) return;
-  // The date is dated (I-int r4 #1): from today, so days gone by keep the exam they had. The name is not.
-  dated(() => {
-    s.examName = n;
-    s.exam = d;
-  });
   save('cfg');
 }
 /** The plan sheet's Save: the start date and the length in one save, and none when nothing changed. */
@@ -145,12 +121,6 @@ export function savePlan(rawStart: string, weeks: number): void {
   if (st === s.start && w === s.weeks) return;
   s.start = st;
   s.weeks = w;
-  save('cfg');
-}
-/** How long the plan runs: whole weeks from 4 to 52. */
-export function setPlanWeeks(n: number): void {
-  if (!Number.isFinite(n)) return;
-  cfg().settings.weeks = Math.min(52, Math.max(4, Math.round(n)));
   save('cfg');
 }
 /** Settings → Appearance: the palette and whether it follows the phone, saved together (see lookFor). */
@@ -191,21 +161,26 @@ export function setTrack(p: Partial<Track>): void {
     const t = cfg().settings.track;
     for (const k of ['train', 'study', 'habits', 'weight', 'body', 'kcal'] as const)
       if (typeof p[k] === 'boolean') t[k] = p[k];
-    if (p.food === 'meals' || p.food === 'mfp' || p.food === 'off') t.food = p.food;
+    if (p.food === 'aims' || p.food === 'meals' || p.food === 'mfp' || p.food === 'off') t.food = p.food;
     // Phase L2: an area switched on again brings its set-up card back (the card starts from what the plan has); dated
     // with the switch, so the days it was set up keep their counts (follow-ups, 14 Dec).
     for (const a of SETUP_AREAS) if (areaOn(a) && !was.includes(a)) toSetUp(a);
+    // Habits switched off before its set-up pages were done (habits set-up, 28 Dec): they don't come back.
+    if (p.habits === false && cfg().settings.setup?.habits) {
+      const { habits: _, ...rest } = cleanSetup(cfg().settings.setup);
+      cfg().settings.setup = rest;
+    }
   });
-  // Food logged again: what Diet was switched off from has done its job.
-  if ((p.food === 'meals' || p.food === 'mfp') && cfg().settings.setup?.food) {
+  // Nutrition on again: what Diet was switched off from has done its job.
+  if ((p.food === 'aims' || p.food === 'meals' || p.food === 'mfp') && cfg().settings.setup?.food) {
     const { food: _, ...rest } = cleanSetup(cfg().settings.setup);
     cfg().settings.setup = rest;
   }
   save('cfg');
 }
-/** How food was logged before Diet was last switched off (L2 r1 #4): ticking meals or MyFitnessPal, from the plan's
- *  dated history (its changes, newest first, then the frozen ledger's areas); ticking meals when none is kept. */
-export function lastFood(c: Cfg = cfg()): 'meals' | 'mfp' {
+/** How food was tracked before Diet was last switched off (L2 r1 #4): the aims only, ticking meals or macros, from the
+ *  plan's dated history (its changes, newest first, then the frozen ledger's areas); ticking meals when none is kept. */
+export function lastFood(c: Cfg = cfg()): Exclude<FoodTrack, 'off'> {
   // Kept when Diet was switched off (dietOff): it holds even when food logging changed earlier the same day.
   const kept = cleanSetup(c.settings.setup).food;
   if (kept) return kept;
@@ -213,13 +188,14 @@ export function lastFood(c: Cfg = cfg()): 'meals' | 'mfp' {
     ch = h?.changes ?? [];
   for (let i = ch.length - 1; i >= 0; i--) {
     const f = ch[i]?.before.settings?.track?.food;
-    if (f === 'meals' || f === 'mfp') return f;
+    if (f === 'aims' || f === 'meals' || f === 'mfp') return f;
   }
   const runs = Object.entries(h?.ledger?.targets ?? {}).sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0));
   for (const [, row] of runs) {
     const areas = row[5] ?? 0;
     if (areas & 128) return 'mfp';
     if (areas & 64) return 'meals';
+    if (areas & 256) return 'aims';
   }
   return 'meals';
 }
@@ -227,8 +203,27 @@ export function lastFood(c: Cfg = cfg()): 'meals' | 'mfp' {
  *  logs it the same way (lastFood). */
 export function dietOff(): void {
   const f = cfg().settings.track.food;
-  if (f === 'meals' || f === 'mfp') cfg().settings.setup = { ...cleanSetup(cfg().settings.setup), food: f };
+  if (f !== 'off') cfg().settings.setup = { ...cleanSetup(cfg().settings.setup), food: f };
   setTrack({ food: 'off' });
+}
+/** How food is tracked (batch E): one of the four answers, from today, as one dated change (for macros, by the day or
+ *  meal by meal with it: settings.macroBy). Nothing changes when it is already the answer. */
+export function setFood(p: FoodPick): void {
+  const { food, byMeal } = trackOf(p),
+    s = cfg().settings;
+  if (s.track.food === food && (food !== 'mfp' || (s.macroBy === 'meal') === byMeal)) return;
+  dated(() => {
+    const st = cfg().settings;
+    st.track.food = food;
+    if (food === 'mfp' && byMeal) st.macroBy = 'meal';
+    else if (food === 'mfp') delete st.macroBy;
+  });
+  // As setTrack: what Diet was switched off from has done its job.
+  if (cfg().settings.setup?.food) {
+    const { food: _, ...rest } = cleanSetup(cfg().settings.setup);
+    cfg().settings.setup = rest;
+  }
+  save('cfg');
 }
 /** Phase L2: puts an area back on the list still to set up (and the nudge back on Today). The set-up is dated (a day
  *  doesn't count an area still to set up, dated.ts waitingOn), so the caller runs this inside dated() and saves. */
@@ -270,6 +265,15 @@ export function setStudyAt(t: string): void {
   save('cfg');
 }
 /** The split picked with Change on the slim Your week, kept with the plan ('' when it was the suggestion). */
+/** "Days you could train" from Exercise's set-up (Your week, 27 Dec): kept as the person gave them (an input only). */
+export function setTrainDays(days: readonly number[]): void {
+  const s = cfg().settings,
+    v = [...new Set(days)].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6).sort((a, b) => a - b);
+  if (JSON.stringify(s.trainDays ?? []) === JSON.stringify(v)) return;
+  if (v.length) s.trainDays = v;
+  else delete s.trainDays;
+  save('cfg');
+}
 export function setSplitPick(k: string): void {
   const s = cfg().settings,
     st = cleanSetup(s.setup);
@@ -299,6 +303,20 @@ export function endFlow(): void {
   // answers count from the plan's start).
   dated(() => {
     s.setup = rest;
+  });
+  save('cfg');
+}
+/** Habits set-up (28 Dec): its pages are done. A first run whose areas are all set up stops being one too (as
+ *  endFlow), so Habits alone ends it. */
+export function endHabitsSetup(): void {
+  const s = cfg().settings,
+    st = cleanSetup(s.setup);
+  if (!st.habits && !st.flow) return;
+  const { habits: _, flow, ...rest } = st,
+    still = !!flow && SETUP_AREAS.some((a) => areaOn(a) && st.todo.includes(a)),
+    next = { ...rest, ...(still ? { flow: true as const } : {}) };
+  dated(() => {
+    s.setup = next;
   });
   save('cfg');
 }
@@ -418,18 +436,29 @@ export const unitFixed = (id: string): boolean =>
   Object.hasOwn(EXERCISES, id) ||
   allDays().some((d) => (readDay(d).gym?.sets?.[id] ?? []).some((x) => (x?.r ?? 0) > 0));
 export function saveExercise(workout: string, i: number, o: ExerciseEdit): void {
-  const e = cfg().workouts[workout]?.items[i];
-  if (!e) return;
+  const items = cfg().workouts[workout]?.items,
+    e = items?.[i];
+  if (!items || !e) return;
+  const was = asGiven(e),
+    before = structuredClone(e);
   if (o.n.trim()) e.n = cleanText(o.n.trim(), 80);
-  if (o.sets != null && o.sets >= 1) e.sets = Math.min(20, Math.round(o.sets));
+  // Sets changed by hand (re-review N2): the person's number now, so what was taken off for the physio's entries
+  // goes; a save that leaves the sets as they are keeps it (and the sets come back when the entries stop counting).
+  if (o.sets != null && o.sets >= 1 && Math.min(20, Math.round(o.sets)) !== e.sets) {
+    e.sets = Math.min(20, Math.round(o.sets));
+    delete e.px;
+  }
   if (o.lo != null && o.lo >= 1) e.lo = Math.round(o.lo);
   if (o.hi != null && o.hi >= 1) e.hi = Math.round(o.hi);
   if (o.step != null && o.step >= 0) e.step = o.step;
   if (e.hi < e.lo) e.hi = e.lo;
-  e.w = o.w;
+  if (o.w != null || e.w != null) e.w = o.w;
   if (o.blk) e.blk = o.blk.split(',').map(Number);
   else delete e.blk;
-  e.cue = cleanText(o.cue, 240);
+  // The sheet shows the library's cue when the lift has none of its own (third review, M1): that one sent back is not
+  // the person's words.
+  const cue = cleanText(o.cue, 240);
+  if (e.cue !== undefined || cue !== libCue(e)) e.cue = cue;
   if (o.u && !unitFixed(e.id)) {
     if (o.u === 'sec') e.u = 'sec';
     else delete e.u;
@@ -443,8 +472,34 @@ export function saveExercise(workout: string, i: number, o: ExerciseEdit): void 
     if (o.side) e.side = true;
     else delete e.side;
   }
+  // Anything changed by hand (re-review S1): the person's lift, never one the physio's entries take sets from.
+  // A Save with nothing changed is no change (third review, M1): the lift stays exactly as it was.
+  if (asGiven(e) === was) {
+    items[i] = before;
+    return;
+  }
+  e.hand = true;
   save('cfg');
 }
+const libCue = (e: Exercise): string => cleanText(meta({ ...e, cue: undefined }).cue, 240);
+/** A lift as Edit exercise shows it (gym.tsx ExerciseSheet: the library's cue when it has none of its own, no weight,
+ *  reps, no hold, both sides, every block), to tell a change by hand from a save with nothing changed. */
+const asGiven = (e: Exercise): string =>
+  JSON.stringify([
+    e.id,
+    e.n,
+    e.sets,
+    e.lo,
+    e.hi,
+    e.w ?? null,
+    e.step,
+    e.blk?.join(',') ?? '',
+    e.cue === undefined ? libCue(e) : cleanText(e.cue, 240),
+    e.u ?? 'reps',
+    e.hold ?? 0,
+    !!e.side,
+    e.rest ?? null,
+  ]);
 export function deleteExercise(workout: string, i: number): void {
   const cf = cfg(),
     gone = cf.workouts[workout]?.items.splice(i, 1) ?? [];
@@ -482,35 +537,52 @@ export function removeSubject(n: string): void {
 }
 
 /* ----- habits ----- */
-export const MAX_HABITS = 12;
+/** At the habits' ceiling (re-review, 28 Dec): refused with this, never kept and then dropped by the plan's cleaner. */
+export const HABITS_FULL = `${MAX_HABITS} habits is the most there’s room for.`;
 export interface HabitForm {
   label: string;
-  sub: string;
   t: HabitType;
   goal: number | null;
   /** Every day when left out (15 Dec). */
   when?: HabitWhen;
   /** Yoga batch A: made from the Yoga or Stretch start (kept while it stays a tick); batch B: the Meditate start. */
   routine?: 'yoga' | 'stretch' | 'meditate';
+  /** Habits set-up (28 Dec): the start it came from and a tick's size (types.ts Habit). */
+  start?: HabitStart;
+  size?: number | null;
 }
 /** Checks a habit's details: a name, and for a count or minutes a goal of 1 to 10,000. */
 function habitFrom(f: HabitForm): Habit | string {
-  const label = cleanText(f.label, 60).trim(),
-    sub = cleanText(f.sub, 160).trim();
+  const label = cleanText(f.label, 60).trim();
   if (!label) return 'Give the habit a name';
   if (f.when && 'days' in f.when && !f.when.days.length) return 'Choose at least one day';
   const when = cleanWhen(f.when),
-    w = when ? { when } : {};
-  if (f.t === 'tick') return { k: '', label, sub, ...w, ...(f.routine ? { routine: f.routine } : {}) };
+    // The start's own details, kept as the plan's cleaner keeps them (validate.ts cleanHabits).
+    [x] = cleanHabits([
+      {
+        k: 'x',
+        label,
+        ...(f.t === 'tick' ? { size: f.size } : {}),
+        start: f.start,
+      },
+    ]),
+    w = { ...(when ? { when } : {}), ...details(x) };
+  if (f.t === 'tick') return { k: '', label, ...w, ...(f.routine ? { routine: f.routine } : {}) };
   const goal = f.goal != null ? Math.round(f.goal) : NaN;
   if (!(goal >= 1 && goal <= MAX_HABIT_GOAL))
     return `Set a goal between 1 and ${MAX_HABIT_GOAL.toLocaleString('en-GB')}`;
-  return { k: '', label, sub, t: f.t, goal, ...w };
+  return { k: '', label, t: f.t, goal, ...w };
 }
-/** Adds a habit (up to 12), switched on for Today. */
+/** A cleaned habit's start details only (start, size). */
+function details(h: Habit | undefined): Partial<Habit> {
+  if (!h) return {};
+  const { start, size } = h;
+  return { ...(start ? { start } : {}), ...(size ? { size } : {}) };
+}
+/** Adds a habit, switched on for Today (up to the ceiling). */
 export function addHabit(f: HabitForm): Outcome {
   const c = cfg();
-  if (c.habits.length >= MAX_HABITS) return refuse(`You can have up to ${MAX_HABITS} habits`);
+  if (c.habits.length >= MAX_HABITS) return refuse(HABITS_FULL);
   const h = habitFrom(f);
   if (typeof h === 'string') return refuse(h);
   const taken = new Set(c.habits.map((x) => x.k));
@@ -566,46 +638,6 @@ export function setStretchTick(v: 'always' | 'never' | null): void {
   if (v == null) delete s.stretchTick;
   else s.stretchTick = v;
   save('cfg');
-}
-
-/* ----- weeks of meals ----- */
-/** Saves the answers used to suggest weeks of meals. */
-export function saveMealPrefs(p: MealPrefs): void {
-  // Phase I's preferences for ideas (pins and the rest) are kept beside these answers.
-  const ideas = cfg().settings.mealPrefs.ideas,
-    next = { ...cleanPrefs(p), ...(ideas ? { ideas } : {}) };
-  // Phase L6: the diet answer is the plan's diet type, which applies from today (dated).
-  if (next.diet !== cfg().settings.diet)
-    dated(() => {
-      cfg().settings.diet = next.diet;
-    });
-  cfg().settings.mealPrefs = next;
-  save('cfg');
-}
-/** Uses one of the suggested weeks: its meals become the options, and each weekday's meal is pinned as that day's
- *  favourite (Phase I: pins replace the planned meal for each day). Worked out again from the saved answers, so it is
- *  always the week that was on screen. Meals of the day that nothing fits are left as they were, and so is a weekday
- *  pinned to eating out. */
-export function applyWeek(id: Rotation['id']): Outcome {
-  const c = cfg(),
-    r = rotations(c.settings.mealPrefs, c.settings.protein).list.find((x) => x.id === id);
-  if (!r) return refuse('That week is no longer available. Check your answers and pick again.');
-  const loaded = loadIdeaPrefs(c);
-  // Preferences saved by a newer version of the app are never written over (I-int r1b #7).
-  if (loaded.readOnly) return refuse(IDEAS_READ_ONLY);
-  let prefs = loaded.prefs;
-  for (const sl of SLOTS) {
-    if (!r.meals[sl].length) continue;
-    c.meals[sl] = r.meals[sl].map((x) => ({ id: x.id, n: x.n, kcal: x.kcal, p: x.p }));
-    for (const wd of [0, 1, 2, 3, 4, 5, 6]) {
-      const v = r.picks[wd]?.[sl],
-        out = prefs.pins.some((p) => p.slot === sl && p.id === 'out' && p.days.includes(wd));
-      if (v && !out) prefs = pinFavourite(prefs, { slot: sl, id: v, days: [wd] }, c);
-    }
-  }
-  c.settings.mealPrefs = saveIdeaPrefs(c, prefs).cfg.settings.mealPrefs;
-  save('cfg');
-  return done;
 }
 
 /* ----- week presets ----- */

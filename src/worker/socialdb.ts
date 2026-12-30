@@ -11,6 +11,7 @@
 // let go is held. The hold names them by a code (handleOwner: an unsalted SHA-256 of their key, so not anonymous to
 // anyone who can read the database and guess the email), never the email itself. The run lets holds go after 30 days.
 import type { Db } from './api.ts';
+import { weekNow } from './cards.ts';
 
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS profiles (
@@ -55,7 +56,6 @@ const TABLES = [
     tops     INTEGER NOT NULL,
     target   INTEGER NOT NULL,
     names    INTEGER NOT NULL,
-    protein  INTEGER NOT NULL,
     updated  INTEGER NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS cards (
@@ -183,5 +183,7 @@ export async function purgeSocial(db: Db, now: number): Promise<void> {
     db.prepare('DELETE FROM posts WHERE created <= ?').bind(now - POST_MS),
     db.prepare('DELETE FROM posts_gone WHERE created <= ?').bind(now - POST_MS),
     db.prepare('DELETE FROM held_handles WHERE at <= ?').bind(now - HOLD_MS),
+    // A card from a past week shows nothing (cards.ts): it goes, rather than waiting for the next (security D-06).
+    db.prepare('DELETE FROM cards WHERE week < ?').bind(weekNow(now)),
   ]);
 }

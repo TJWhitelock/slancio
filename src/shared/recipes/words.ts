@@ -48,7 +48,6 @@ export const FILTER_WORDS = {
   /** Under Before training, and under the list while it is on (research and owner, 23 Dec): facts, no claim. */
   beforeTrainingLine: 'Before training: mostly carbohydrate, low in fat and fibre.',
   // The Filters sheet's groups and the chips over the list (owner's mockup, 25 Dec).
-  addFilter: 'Add filter',
   clear: 'Clear',
   clearAll: 'Clear all',
   pickAny: 'pick any',
@@ -76,6 +75,9 @@ export const LIST_WORDS = {
   search: 'Search recipes',
   // The box's placeholder: the app's own "Search", which fits at 320 px with 200% text (its name stays "Search recipes").
   searchShort: 'Search',
+  // The Recipes page's search box (28 Dec): what it matches, and its name read out.
+  findBox: 'Name or ingredient',
+  findLabel: 'Search recipes: name or ingredient',
   footer: (meal: string): string => `Figures are for your ${meal} portion. Allergens: check each recipe.`,
   footerAsWritten: 'Figures are for one portion as written. Allergens: check each recipe.',
   notKnown: (figure: string): string => `${figure} not known`,
@@ -102,23 +104,27 @@ export const LIST_WORDS = {
   unopenedFirst: 'Close matches you haven’t opened come first',
   // A later page came from another order (a new import, or a new week): the list starts again.
   listChanged: 'The list was updated, so it’s back at the top.',
-  // The Recipes page (owner's mockup, 25 Dec): pick a meal and a dish first, then the list; search behind the magnifier.
-  change: 'Change',
-  changeLabel: 'Change in Settings › Nutrition',
-  sizedFor: (meal: Meal): string => `sized for your ${MEAL_WORDS[meal]}`,
-  asWrittenShort: 'one portion, as written',
-  whatKind: (meal: Meal): string => `What kind of ${MEAL_WORDS[meal]}?`,
-  allOf: (meal: Meal): string => `All ${MEAL_PLURAL[meal]}`,
-  other: 'Something different',
-  startFrom: 'Or start from',
-  start: { ready30: '30 min or less', freezes: 'Freezes', fuel: 'Before training' },
-  bestFit: (n: number, meal: Meal, sort: 'fit' | 'quick' | 'protein' = 'fit'): string =>
-    `${n} ${n === 1 ? MEAL_WORDS[meal] : MEAL_PLURAL[meal]} · ${SORT_FIRST[sort]}`,
+  // The Recipes page as the list (batch H, 28 Dec: list first): the chips, Kind, Saved, Logged before and Recent.
+  nutritionSettings: 'Nutrition settings',
+  ready30: '30 min or less',
+  saved: 'Saved',
+  kind: 'Kind',
+  kindPick: (meal: Meal): string => `Pick any. None picked shows every ${MEAL_WORDS[meal]}.`,
+  close: 'Close',
+  loggedBefore: 'Logged before',
+  /** The day as the app writes it ("Wed 16 Dec"). */
+  lastLogged: (day: string): string => `Last logged ${day}`,
+  save: 'Save',
+  savedOn: 'Saved',
+  /** The list's heading: "59 breakfasts · sized for yours" (or "· as written"), and the order unless best fit. */
+  heading: (n: number, meal: Meal, asWritten: boolean, sort: 'fit' | 'quick' | 'protein' = 'fit'): string =>
+    `${n} ${n === 1 ? MEAL_WORDS[meal] : MEAL_PLURAL[meal]} · ${asWritten ? 'as written' : 'sized for yours'}${sort === 'fit' ? '' : ` · ${SORT_FIRST[sort]}`}`,
+  /** Logged before and Recent: how many, as each recipe is sized. */
+  countOf: (n: number, meal: Meal): string => `${n} ${n === 1 ? MEAL_WORDS[meal] : MEAL_PLURAL[meal]}`,
   showN: (n: number, meal: Meal): string => `Show ${n} ${n === 1 ? MEAL_WORDS[meal] : MEAL_PLURAL[meal]}`,
   showAll: (meal: Meal): string => `Show ${MEAL_PLURAL[meal]}`,
   leaveOutChip: (w: string): string => `No ${w}`,
   switchOff: (label: string): string => `${label} off`,
-  count: (n: number): string => `${n} ${n === 1 ? 'recipe' : 'recipes'}`,
   otherMeals: 'Other meals',
   matchIn: (meal: Meal, n: number): string => `${MEAL_NAME[meal]} · ${n} ${n === 1 ? 'match' : 'matches'}`,
   inMeal: (name: string, meal: Meal): string => `${name} (${MEAL_WORDS[meal]})`,
@@ -188,13 +194,6 @@ export function reasonLine(reason: SizeReason, meal: Meal, aim: MealAim, size: S
   return `Smallest size: ${sizeFigure(size, aim.by)}.`;
 }
 
-/** The list row's figures for your portion: "610 kcal · 38 g protein · 25 min" (calories off: no kcal). */
-export function rowFigures(size: Size, minutes: number, caloriesOn: boolean, overnight = false): string {
-  const parts = [`${grams(size.protein ?? 0)} g protein`, `${minutes} min${overnight ? ` ${LINE_OVERNIGHT}` : ''}`];
-  if (caloriesOn) parts.unshift(`${size.kcal ?? 0} kcal`);
-  return parts.join(' · ');
-}
-
 /** The recipe page (P5, the approved mockup, screen 3), its Log it sheet (food rework PR 3, F2 D-2) and the meal
  *  sheet's row (screen 5). The figures are always for one portion; Portions 2 and 4 only change the amounts to cook. */
 export const RECIPE_WORDS = {
@@ -226,13 +225,11 @@ export const RECIPE_WORDS = {
   meal: 'Meal',
   logAs: (when: string): string => `Log as ${when}`,
   replaces: (n: string): string => `Replaces ${n}.`,
-  // Daily total mode: the figures go on today's totals, not a meal.
+  // The day’s totals: the figures go on today's totals, not a meal.
   adds: (figs: string): string => `Adds ${figs}`,
   addTotals: 'Add to today’s totals',
   addedTotals: 'Added to today’s totals.',
   // On the recipe's bar once logged (UX review, 23 Dec): "Logged as dinner", with Undo.
   loggedAs: (meal: string): string => `Logged as ${meal}`,
   undo: 'Undo',
-  see: 'See the recipe',
-  seeSized: (meal: string): string => `sized for your ${meal}`,
 } as const;

@@ -1,12 +1,10 @@
 // More: What is kept, where, and who can see it.
 import type { ReactNode } from 'react';
 import { go } from '../../lib/ui.ts';
-import { hasBloods } from '../../lib/plan.ts';
 
 import { NavBar } from '../../components/NavBar.tsx';
 
 export function Privacy(): ReactNode {
-  const bloods = hasBloods();
   return (
     <>
       <NavBar title="Privacy" />
@@ -45,15 +43,11 @@ export function Privacy(): ReactNode {
           they can’t be changed), your plan (schedule, workouts, meals, targets and goal, habits, work hours, wake and
           bed times, and study plans with exam names and dates, hours needed and any extra time), your diet type,
           allergies and foods to leave out, the Lower saturated fat, Less salt and Moderate protein switches, exercises
-          you said to avoid, yoga positions to leave out, the names of saved cardio routes, and what you log: ticks,
-          days off and why (such as a sick day), meals, workouts, weight, brisk minutes, period days if you use that,
-          measurements,{' '}
-          {bloods
-            ? 'the dates you took photos (not the photos), and blood results with any notes'
-            : 'and the dates you took photos (not the photos)'}
-          . If you keep the calorie calculator’s answers: your height, weight when worked out, your day and exercise
-          sessions, and your weight aim and pace, so your targets can be worked out again. Turn “Keep these answers” off
-          and they’re not kept.
+          you said to avoid, yoga positions to leave out, the names of saved cardio routes, the recipes you save or log,
+          and what you log: ticks, days off and why (such as a sick day), meals, workouts, weight, brisk minutes, period
+          days if you use that, and measurements. If you keep the calorie calculator’s answers: your height, weight when
+          worked out, your day and exercise sessions, and your weight aim and pace, so your targets can be worked out
+          again. Turn “Keep these answers” off and they’re not kept.
         </small>
         <h2>My physio’s exercises, if you add them</h2>
         <small>
@@ -67,11 +61,12 @@ export function Privacy(): ReactNode {
           reminders were last sent, and the address and encryption keys its push service (Apple, Google, Mozilla or
           Microsoft, depending on the phone) gave it for notifications. While any of your phones has notifications on:
           the dates and times of your workouts and study blocks for the next 14 days, which days still have something
-          left, which are days off, which are weigh-in days not yet weighed, which habits are still unticked each day
-          (by a code, never their names), and each night's quiet hours. No names, meals or weights. Which reminders were
-          sent and when, for 2 days, so the bell can list them. The notification itself says only which reminder it is,
-          and a workout's or study block's start time. It is encrypted, so the push service can see that one was sent
-          and when, but not what it says.
+          left, which are days off, which are weigh-in days not yet weighed, which of each day’s meals you have logged
+          or ticked (which meal only, never what you ate), so no reminder comes for a meal already had, which habits are
+          on each day’s list (by a code, never their names), and each night's quiet hours. No names, what you ate, or
+          weights. Which reminders were sent and when, for 2 days, so the bell can list them. The notification itself
+          says only which reminder it is, and a workout's or study block's start time. It is encrypted, so the push
+          service can see that one was sent and when, but not what it says.
         </small>
         <h2>Friends, if you use it</h2>
         <small>
@@ -82,9 +77,9 @@ export function Privacy(): ReactNode {
         <small>
           The people you approve as followers also see what you switch on in What I share, and nothing else: a card for
           the week that your phone makes from your data and sends to the database, with your finished workouts, your top
-          sets, whether you hit your study target or finished a plan or an exam, and how many days you hit your protein
-          target. The database keeps that card and your switches. Nothing is shared until you switch it on and save, and
-          your weight, measurements and meals are never shared.
+          sets, and whether you hit your study target or finished a plan or an exam. The database keeps your switches,
+          and that card until its week is over. Nothing is shared until you switch it on and save, and your weight,
+          measurements, meals and habits are never shared.
         </small>
         <small>
           From that card come posts in your followers' feed (a finished workout, the week's study target hit, a plan or

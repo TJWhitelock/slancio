@@ -471,7 +471,7 @@ test('motion: sheets slide up, pages push and tabs fade; reduced motion only fad
     expect(await page.locator('#app.enter').count()).toBe(0);
     // A sheet slides up (reduced: fades), and its toast rises (reduced: fades).
     await page.getByRole('button', { name: /^Habits/ }).click();
-    await page.getByRole('button', { name: 'Add a habit' }).click();
+    await page.getByRole('button', { name: '+ Add a habit' }).click();
     expect(await anim('#sheet .in')).toBe(reduce ? 'fade' : 'up');
     await page.keyboard.press('Escape');
     await closeSettings(page);
@@ -946,9 +946,13 @@ test('copy: short titles and labels, with no "(optional)" or "every" sentences',
   }
   await page.getByRole('button', { name: 'Back to Settings' }).click();
   await page.getByRole('button', { name: /^Habits/ }).click();
-  await page.getByRole('button', { name: 'Add a habit' }).click();
-  // The habit's note became its moment (ranked list 9, 17 Dec, the owner's mockup wording).
-  await expect(sheet(page).getByLabel('When will you do it? (optional)', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: '+ Add a habit' }).click();
+  // A start picked: its size, nothing selected, and no "When will you do it?" (Tom's review, 28 Dec).
+  await sheet(page).getByRole('button', { name: 'Read', exact: true }).click();
+  const size = sheet(page).getByRole('group', { name: 'How long', exact: true });
+  await expect(size.getByRole('button')).toHaveCount(3);
+  await expect(size.getByRole('button', { pressed: true })).toHaveCount(0);
+  await expect(sheet(page).getByText('When will you do it?', { exact: false })).toHaveCount(0);
   await page.context().close();
 });
 
@@ -972,9 +976,12 @@ test('the delete step suggests skipping for a row that can be skipped; a note on
 test('chips look 36px tall and take a tap across 44px', async ({ browser, baseURL }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'sheetchipsmacros@example.com');
-  // Today has no chips now (single choices are rows); Eat's quick protein amounts are chips (Track macros).
-  await toTab(page, 'Nutrition');
-  const chip = page.locator('button.chip').first();
+  // Today has no chips now (single choices are rows); a stretch from the library asks how long with chips.
+  await openSettings(page);
+  await page.getByRole('button', { name: /^Exercise/ }).click();
+  await page.getByRole('button', { name: 'Stretches', exact: true }).click();
+  await page.locator('#sheet .list button').first().click();
+  const chip = page.locator('#sheet button.chip').first();
   // Into the middle of the screen: at its bottom edge the tab bar, which floats over the page, would take the taps.
   await chip.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   const b = await chip.boundingBox();
@@ -1008,6 +1015,12 @@ test('on a set-up page, each list of choices and each calendar opens in a sheet 
   const sheet = page.locator('#sheet');
   await goTab(page, 'Nutrition');
   await expect(page.getByRole('region', { name: 'Set up Nutrition' })).toBeVisible();
+  // The targets come with an answer that shows them (batch E).
+  await page
+    .getByRole('region', { name: 'Set up Nutrition' })
+    .getByRole('radiogroup', { name: 'How you log food' })
+    .getByRole('radio', { name: /^Enter the day’s totals/ })
+    .click();
   // Sex is asked in About you now (15 Dec), so the calculator's first list is Your day, mostly (17 Dec).
   await expect(page.getByRole('button', { name: /^Sex/ })).toHaveCount(0);
   const week = page.getByRole('button', { name: /^Your day, mostly/ });

@@ -1051,6 +1051,34 @@ const minsOf = (items: readonly { sets: number; n: string }[], o: BuildOpts): nu
     items.reduce((n, e) => n + e.sets, 0),
     o.place === 'home' && o.kit ? items.reduce((n, e) => n + (perSide(e.n) ? e.sets : 0), 0) : 0,
   );
+/**
+ * A session made to fit `length` minutes (Your week, 27 Dec, D7), each step only while it is still too long:
+ * accessories down to 2 sets (from the end), then accessories out down to four exercises (a calf raise the runner
+ * check added last, review of C4), then muscle-building and main lifts down to 2 sets, then an accessory or
+ * muscle-building lift out down to three exercises. A main lift is never taken out.
+ */
+function fitTime(t: Tuned[], length: number, mins: (t: readonly Tuned[]) => number): void {
+  const over = (): boolean => mins(t) > length,
+    lower = (role: Role): boolean => {
+      const e = [...t].reverse().find((x) => x.role === role && x.sets > 2);
+      if (e) e.sets--;
+      return !!e;
+    },
+    cut = (roles: readonly Role[], floor: number): boolean => {
+      if (t.length <= floor) return false;
+      const at = t.map((x) => !!x.role && roles.includes(x.role) && !x.run).lastIndexOf(true),
+        calf = t.map((x) => !!x.run && /^calf/.test(EXERCISES[x.id]?.pattern ?? '')).lastIndexOf(true),
+        i = at >= 0 ? at : calf;
+      if (i < 0) return false;
+      t.splice(i, 1);
+      return true;
+    };
+  while (over() && lower('acc'));
+  while (over() && cut(['acc'], 4));
+  while (over() && lower('hyp'));
+  while (over() && lower('main'));
+  while (over() && cut(['acc', 'hyp'], 3));
+}
 /** The accessories a strength session keeps: the hamstring curl, trunk and rear shoulders. */
 const keepForStrength = (id: string): boolean => {
   const p = EXERCISES[id]?.pattern;
@@ -1169,20 +1197,32 @@ function tuneSets(workouts: Record<string, Workout>, order: string[], perWeek: n
         if (!e) break;
         e.sets--;
       }
+  // Your week (27 Dec, D7): 75 minutes keeps every accessory and lets the main and muscle-building lifts reach their
+  // most sets (4), within the session cap, the level's weekly cap for every muscle, and the time.
+  if (o.length && o.length >= 75 && level !== 'new')
+    for (let guard = 0; guard < 200; guard++) {
+      let done = false;
+      for (const role of ['main', 'hyp'] as const)
+        for (const k of order) {
+          if (done || sessionSets(k) >= SESSION_SET_CAP || minsOf(items(k), o) >= o.length) continue;
+          for (const e of items(k)) {
+            if (done || e.role !== role || e.sets >= band.perExercise) continue;
+            e.sets++;
+            const after = week();
+            if (
+              minsOf(items(k), o) > o.length ||
+              [...worksOf(e.id).primary, ...worksOf(e.id).secondary].some((m) => after[m] > band.cap)
+            )
+              e.sets--;
+            else done = true;
+          }
+        }
+      if (!done) break;
+    }
   for (const k of order) {
     const w = workouts[k];
     if (!w) continue;
-    if (o.length)
-      while (sessionMins(sessionSets(k)) > o.length && w.items.length > 4) {
-        const t = w.items as Tuned[],
-          // Accessories from the end; a calf raise the runner check added goes last (review of C4), the rest it added
-          // stay.
-          at = t.map((x) => x.role === 'acc' && !x.run).lastIndexOf(true),
-          calf = t.map((x) => !!x.run && /^calf/.test(EXERCISES[x.id]?.pattern ?? '')).lastIndexOf(true),
-          cut = at >= 0 ? at : calf;
-        if (cut < 0) break;
-        w.items.splice(cut, 1);
-      }
+    if (o.length) fitTime(w.items as Tuned[], o.length, (t) => minsOf(t, o));
     w.mins = minsOf(w.items, o);
     for (const e of w.items) {
       delete (e as Tuned).role;
@@ -1448,49 +1488,4 @@ export function weeklySets(
     }
   for (const m of MUSCLES) out[m] = Math.round(out[m] * 10) / 10;
   return out;
-}
-/** Weekly sets for a split as built. */
-export function splitSets(id: SplitKey, o: BuildOpts = {}): Record<Muscle, number> {
-  const b = buildSplit(id, o);
-  return b ? weeklySets(b.workouts, b.order, b.lifts) : weeklySets({}, [], 0);
-}
-
-/* ---------- progression ---------- */
-export type Next =
-  | { kind: 'up'; w: number; by: number }
-  | { kind: 'reps'; w: number | null }
-  | { kind: 'hold'; w: number | null; why: 'below' }
-  | { kind: 'start' };
-/**
- * Double progression (research §1.3, ACSM [7]): each exercise has a rep range. When every planned set reached the top of
- * the range, the next session goes up 2 to 10% (at least the exercise's weight step, rounded to it), and the reps start
- * again from the bottom. The app asks for that two sessions running (`need`, as the coach's card and the rules on Train
- * say), so one good day doesn't bring a jump. When the reps fell below the range two sessions running, keep the weight
- * (or go a step lighter): a common approach. Otherwise aim for more reps at the same weight. `sessions` are the latest
- * first; each is the sets logged that day (weight and reps). This only suggests: the coach's card (coach.ts) is how a
- * heavier weight gets into the plan.
- */
-export function nextLoad(
-  e: Exercise,
-  sessions: readonly (readonly { w?: number | null; r?: number }[])[],
-  need = 2,
-): Next {
-  const done = (s: readonly { w?: number | null; r?: number }[] | undefined) => (s ?? []).filter((x) => (x.r ?? 0) > 0),
-    last = done(sessions[0]);
-  if (!last.length) return { kind: 'start' };
-  const w = Math.max(0, ...last.map((s) => s.w ?? 0)) || null;
-  const below = (s: readonly { r?: number }[]): boolean => s.some((x) => (x.r ?? 0) < e.lo);
-  if (below(last) && below(done(sessions[1])) && done(sessions[1]).length) return { kind: 'hold', w, why: 'below' };
-  // At the top: every planned set at the top of the range, at the same weight, `need` sessions running.
-  const top = (s: readonly { w?: number | null; r?: number }[]): boolean =>
-    s.length >= e.sets && s.slice(0, e.sets).every((x) => (x.r ?? 0) >= e.hi && (x.w ?? 0) === (w ?? 0));
-  const recent = sessions.slice(0, need).map(done);
-  if (recent.length < need || !recent.every(top) || w == null || e.u === 'sec') return { kind: 'reps', w };
-  const step = Math.max(e.step, 0);
-  if (!step) return { kind: 'reps', w };
-  // +2% to +10%, as a whole number of steps: at least one step, never more than 10% unless one step is more.
-  const most = Math.max(step, Math.floor((w * 0.1) / step) * step),
-    want = Math.min(most, Math.max(step, Math.ceil((w * 0.02) / step) * step)),
-    up = Math.round((w + want) * 100) / 100;
-  return { kind: 'up', w: up, by: Math.round(want * 100) / 100 };
 }

@@ -1,8 +1,8 @@
-// Eat: protein through the week, today's bars, and one tip a day.
+// Eat: protein through the week and today's bars.
 import { describe, expect, it } from 'vitest';
 import { _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
-import { macroRows, proteinWeek, tipOfDay, weekLine } from '../../src/app/lib/eat.ts';
+import { macroRows, proteinWeek, weekLine } from '../../src/app/lib/eat.ts';
 import { PROTEIN_OK, weekStats } from '../../src/app/lib/plan.ts';
 import { totals } from '../../src/app/lib/stats.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
@@ -61,23 +61,6 @@ describe("today's bars", () => {
   it('shows nothing entered on a day with no food', () => {
     setup();
     expect(macroRows('2026-12-10').map((x) => x.v)).toEqual([null, null, null, null, null]);
-  });
-});
-
-describe('one tip a day', () => {
-  const tips = ['A', 'B', 'C'];
-  it('gives a different tip each day, going round the list', () => {
-    const week = Array.from({ length: 6 }, (_, i) => tipOfDay(`2026-12-1${i}`, tips));
-    expect(new Set(week)).toEqual(new Set(tips));
-    for (let i = 1; i < week.length; i++) expect(week[i]).not.toBe(week[i - 1]);
-  });
-  it('works for days before the counting starts too', () => {
-    const back = Array.from({ length: 4 }, (_, i) => tipOfDay(`2025-12-2${i}`, tips));
-    for (const t of back) expect(tips).toContain(t);
-    for (let i = 1; i < back.length; i++) expect(back[i]).not.toBe(back[i - 1]);
-  });
-  it('has no tip when the plan has none', () => {
-    expect(tipOfDay('2026-12-10', [])).toBeNull();
   });
 });
 

@@ -117,7 +117,8 @@ test('nothing until saved; a finished workout reaches a follower; switched off i
   await expect(app(a).getByText('✓ Following')).toBeVisible();
   await expect(app(a).getByText(NOTHING('Sam'))).toBeVisible();
   await toFriends(a);
-  await expect(app(a).getByRole('button', { name: 'Sam, @sh_sam. Not sharing yet' })).toBeVisible();
+  // No weekly totals in the list (Tom, 28 Dec): just who.
+  await expect(app(a).getByRole('button', { name: 'Sam, @sh_sam', exact: true })).toBeVisible();
 
   // Sam opens What I share: every switch off until chosen (ranked list 12, 17 Dec), weight never; turns on finished
   // workouts and saves.
@@ -125,11 +126,17 @@ test('nothing until saved; a finished workout reaches a follower; switched off i
   const s = sheet(b);
   for (const n of ['Finished workouts', 'Top sets', 'Hit the week’s target'])
     await expect(s.getByRole('switch', { name: n })).toHaveAttribute('aria-checked', 'false');
-  // Tick it's done (18 Dec): no protein target to share.
+  // Food is never shared (Tom, 28 Dec): no protein switch, whatever the food tracking.
   await expect(s.getByRole('switch', { name: 'Protein target hit' })).toHaveCount(0);
+  // What followers see (Tom, 28 Dec): live, as a follower's "This week"; nothing until a switch is on.
+  const see = s.getByRole('region', { name: 'What followers see' });
+  await expect(see).toContainText('Nothing is shared.');
   await s.getByRole('switch', { name: 'Finished workouts' }).click();
   await expect(s.getByRole('switch', { name: 'Finished workouts' })).toHaveAttribute('aria-checked', 'true');
-  await expect(s.getByText('Never shared')).toBeVisible();
+  await expect(see).toContainText('1 workout');
+  await expect(see).not.toContainText('Nothing is shared.');
+  await expect(s.getByText('A post is made when you finish a workout')).toBeVisible();
+  await expect(s.getByText('Never shared: weight, measurements, meals, habits, physio.')).toBeVisible();
   await expect(s.getByRole('switch', { name: /Weight/ })).toHaveCount(0);
   await s.getByRole('button', { name: 'Save' }).click();
   await expect(said(b)).toContainText('Saved');
@@ -138,19 +145,18 @@ test('nothing until saved; a finished workout reaches a follower; switched off i
   const sent = JSON.parse(cards.at(-1) ?? '{}') as Record<string, unknown>;
   expect(Object.keys(sent).sort()).toEqual(['week', 'workouts']);
 
-  // Alex: Friends' line, then Sam's profile with this week's card.
-  await expect(async () => {
-    await toFriends(a);
-    await expect(app(a).getByRole('button', { name: 'Sam, @sh_sam. 1 workout this week' })).toBeVisible({
-      timeout: 2000,
-    });
-  }).toPass({ timeout: 30000 });
-  await expect(app(a).getByText('1 workout this week')).toBeVisible();
+  // Alex: Friends lists Sam with no weekly totals (Tom, 28 Dec); Sam's profile has this week's card.
+  await toFriends(a);
+  await expect(app(a).getByRole('button', { name: 'Sam, @sh_sam', exact: true })).toBeVisible();
+  await expect(app(a).getByText(/this week/)).toHaveCount(0);
   await app(a)
     .getByRole('button', { name: /^Sam, @sh_sam/ })
     .click();
   await expect(a).toHaveURL(/#friends\/p\/sh_sam$/);
-  await expect(app(a).getByRole('heading', { name: 'This week' })).toBeVisible();
+  await expect(async () => {
+    await a.reload();
+    await expect(app(a).getByRole('heading', { name: 'This week' })).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30000 });
   await expect(app(a).getByText('1 workout', { exact: true })).toBeVisible();
   await expect(app(a).getByText(/^Last: .+, today$/)).toBeVisible();
   await expect(app(a).getByText('chooses what to share', { exact: false })).toHaveCount(0);
@@ -173,7 +179,7 @@ test('nothing until saved; a finished workout reaches a follower; switched off i
     await expect(app(a).getByText('1 workout', { exact: true })).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 30000 });
 
-  // Alex unfollows: Sam's profile has no card, and the account gives none.
+  // Alex unfollows: Sam's profile has no card.
   await toFriends(a);
   await app(a).getByRole('button', { name: 'More for Sam' }).click();
   await sheet(a).getByRole('button', { name: 'Unfollow' }).click();
@@ -184,8 +190,6 @@ test('nothing until saved; a finished workout reaches a follower; switched off i
   await expect(app(a).getByText('1 workout', { exact: true })).toHaveCount(0);
   const profile = await a.request.get('/api/social/p/sh_sam');
   expect(await profile.json()).toEqual({ profile: { handle: 'sh_sam', name: 'Sam', state: 'none' } });
-  const list = await a.request.get('/api/social/cards');
-  expect(await list.json()).toEqual({ cards: [] });
   for (const p of [a, b]) expect(await app(p).innerText()).not.toContain('example.com');
 });
 
@@ -230,6 +234,7 @@ test('at 320px in dark: What I share, a profile with its week, and Friends’ li
   await expect(app(c).getByText('Top sets')).toBeVisible();
   await fits(c, 'profile');
   await toFriends(c);
-  await expect(app(c).getByText('1 workout this week')).toBeVisible();
+  await expect(app(c).getByRole('button', { name: /^Jo, @sh_jo/ })).toBeVisible();
+  await expect(app(c).getByText('1 workout this week')).toHaveCount(0);
   await fits(c, 'Friends');
 });

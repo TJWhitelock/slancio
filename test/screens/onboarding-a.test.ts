@@ -8,8 +8,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
-import { aboutProgress, areaGaps, leftLine, pagesOf, partsOf, problemOf, progressOf } from '../../src/app/lib/pages.ts';
-import type { SetupArea } from '../../src/shared/model/types.ts';
 import { useDocs } from '../fixtures.ts';
 
 type Mod = Record<string, unknown>;
@@ -20,58 +18,14 @@ const load = async (file: string): Promise<Mod> =>
 const el = (file: string, name: string, p: Record<string, unknown>) =>
   createElement(M[file]?.[name] as FunctionComponent<Record<string, unknown>>, p);
 beforeAll(async () => {
-  for (const f of [
-    'views/setup/GymDays.tsx',
-    'components/sheets/cardio.tsx',
-    'views/setup/Flow.tsx',
-    'views/setup/Page.tsx',
-    'components/ui.tsx',
-  ])
+  for (const f of ['components/sheets/cardio.tsx', 'views/setup/Flow.tsx', 'views/setup/Page.tsx', 'components/ui.tsx'])
     M[f] = await load(f);
-});
-type SaysFull = (at: { days: number[]; n: number } | null, days: number[], n: number) => boolean;
-const saysFull: SaysFull = (...a) => (M['views/setup/GymDays.tsx'] as { saysFull: SaysFull }).saysFull(...a);
-
-describe('M7: "Turn a day off first" clears', () => {
-  it('shows only while the days and the number of workouts are as they were when a further day was refused', () => {
-    const at = { days: [1, 3, 5], n: 3 };
-    expect(saysFull(at, [1, 3, 5], 3)).toBe(true);
-    // A day turned off.
-    expect(saysFull(at, [1, 3], 3)).toBe(false);
-    // The number of workouts changed (the same days on).
-    expect(saysFull(at, [1, 3, 5], 4)).toBe(false);
-    // The days moved (placed again round a fixed session).
-    expect(saysFull(at, [1, 3, 6], 3)).toBe(false);
-    expect(saysFull(null, [1, 3, 5], 3)).toBe(false);
-  });
 });
 
 const src = (p: string): string => readFileSync(fileURLToPath(new URL(`../../src/${p}`, import.meta.url)), 'utf8');
 describe('M3: one day control, letters that wrap, 44px to tap', () => {
   const strip = (h: string): string => h.replace(/\s+/g, ' ');
   const css = src('app/styles.css').replace(/\/\*[\s\S]*?\*\//g, '');
-  it('gym days: letters M T W T F S S, each named in full, the workout word on a line under its chip', async () => {
-    const h = strip(
-      renderToStaticMarkup(
-        el('views/setup/GymDays.tsx', 'GymDays', {
-          label: 'Gym days',
-          days: [1, 3, 5],
-          n: 3,
-          words: ['Push', 'Pull', 'Legs'],
-          onChange: () => {},
-        }),
-      ),
-    );
-    expect(h).toContain('class="chips daychips words"');
-    const letters = [...h.matchAll(/<button[^>]*><span aria-hidden="true">([A-Z])<\/span><\/button>/g)].map(
-      (m) => m[1],
-    );
-    expect(letters).toEqual(['M', 'T', 'W', 'T', 'F', 'S', 'S']);
-    expect(h).toContain('aria-label="Monday, Push"');
-    expect(h).toContain('aria-label="Tuesday"');
-    // The word is outside the button, under it.
-    expect(h).toMatch(/aria-label="Friday, Legs"[^>]*>.*?<\/button><small aria-hidden="true">Legs<\/small>/);
-  });
   it('a session’s day in the editor is a radio group of the letters, "Any day" after them', async () => {
     const h = strip(
       renderToStaticMarkup(
@@ -102,10 +56,8 @@ describe('M3: one day control, letters that wrap, 44px to tap', () => {
     expect(h).toMatch(/aria-pressed="true" aria-label="Wednesday"><span aria-hidden="true">W</);
     expect(h).toMatch(/class="chip wide" aria-pressed="false">Every day</);
   });
-  it('Days you can train and Your week use the same control', () => {
-    expect(src('app/views/setup/ExerciseStep.tsx')).toMatch(/<DayChips[\s\S]{0,200}labelledBy=\{`\$\{id\}l`\}/);
-    expect(src('app/views/setup/GymDays.tsx')).toContain('<DayChips');
-    expect(src('app/views/setup/GymDays.tsx')).not.toContain('DN[');
+  it('Days you could train uses the same control', () => {
+    expect(src('app/views/setup/YourWeek.tsx')).toMatch(/<DayChips[\s\S]{0,200}labelledBy=\{`\$\{id\}d`\}/);
   });
   it('each letter is a 44px circle; the row wraps rather than running off the side', () => {
     const rule = (sel: string): string =>
@@ -152,76 +104,11 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
     aim: 'general',
     gymTime: '18:00',
   };
-  const ready = (): F.ExDraft => {
+  const _ready = (): F.ExDraft => {
     const d = { ...F.exDraft(), ...gym };
     return { ...d, split: F.suggested(d) };
   };
   beforeEach(() => fresh());
-  it('each area’s pages, and what it is missing is its pages’ gaps in order', () => {
-    expect(F.FLOW.map((a) => pagesOf(a, F.draftOf(a)).map((p) => p.key))).toEqual([
-      ['ex-what'],
-      ['diet-main'],
-      ['study'],
-      ['week'],
-    ]);
-    const d = { ...F.exDraft(), gym: true };
-    // Part B: the gym's pages in the order asked (where first).
-    expect(areaGaps('exercise', d).map((g) => g.label)).toEqual([
-      'Where',
-      'Experience',
-      'Aim',
-      'Workouts a week',
-      'Your workouts',
-    ]);
-    // Next says the first gap, as before.
-    expect(problemOf('exercise', d)).toBe('Choose where you train');
-    expect(F.problemOf('exercise', d)).toBe(problemOf('exercise', d));
-    expect(F.exProblem(d)).toBe('Choose where you train');
-    expect(problemOf('diet', F.dietDraft())).toBe('Choose what you eat');
-    expect(leftLine(areaGaps('diet', F.dietDraft()))).toBe('3 left: What do you eat?, Allergies, How you’ll log food');
-    expect(leftLine([])).toBeNull();
-    expect(areaGaps('exercise', ready())).toEqual([]);
-  });
-  it('Next: on a page with gaps nothing moves and the first is said; on the last page the area is saved', () => {
-    F.flowView();
-    expect(F.pageOf('exercise', F.exDraft())).toBe('ex-what');
-    expect(F.nextFrom('exercise', F.exDraft())).toMatchObject({ q: 'ex-what', problem: 'Choose Gym, Cardio or both' });
-    // The page shown is held while it is answered (the screen pins it).
-    F.pinPage('exercise', 'ex-what');
-    expect(F.pageOf('exercise', { ...F.exDraft(), gym: true })).toBe('ex-what');
-    expect(F.nextFrom('exercise', { ...F.exDraft(), gym: true })).toBeNull();
-    expect(F.pageOf('exercise', { ...F.exDraft(), gym: true })).toBe('gym-where');
-    expect(F.nextFrom('exercise', { ...F.exDraft(), gym: true })).toMatchObject({
-      q: 'place',
-      problem: 'Choose where you train',
-    });
-    expect(F.flowView()).toBe('exercise');
-    F.goPage('exercise', 'gym-days');
-    expect(F.nextFrom('exercise', ready())).toBeNull();
-    // Yoga batch C: "Stretch at the end of sessions?" is the area's last page.
-    expect(F.pageOf('exercise', ready())).toBe('ex-stretch');
-    expect(F.nextFrom('exercise', ready())).toBeNull();
-    expect(F.flowView()).toBe('diet');
-  });
-  it('Back: the area before at its last page, else none; opened from the last look, Save and see your plan', () => {
-    expect(F.backOf('diet', F.dietDraft())).toEqual({ k: 'area', area: 'exercise' });
-    expect(F.backOf('exercise', F.exDraft())).toBeNull();
-    F.flowView();
-    expect(F.nextFrom('exercise', ready())).toBeNull();
-    // In the first run an area gone back to is not "from the last look".
-    F.openArea('exercise', 'last');
-    expect(F.pageOf('exercise', ready())).toBe('ex-stretch');
-    expect(F.fromLast('exercise')).toBe(false);
-  });
-  it('the page: no "of 1", nothing "left" before Next is tapped, Next never switched off', () => {
-    const h = renderToStaticMarkup(el('views/setup/Flow.tsx', 'SetupFlow', { view: 'exercise' }));
-    expect(h).toContain('data-page="ex-what"');
-    expect(h).not.toContain('id="fl-prog"');
-    // Readiness R4: said only after Next is tapped with something missing.
-    expect(h).not.toContain('id="fl-left"');
-    expect(h).toMatch(/<button type="button" class="btn">Next<\/button>/);
-    expect(h).not.toMatch(/aria-disabled="true"[^>]*>Next</);
-  });
   it('a page of several: the question as a heading that takes the focus, what is left after Next, Save and see your plan', () => {
     const h = renderToStaticMarkup(
       el('views/setup/Page.tsx', 'PageFrame', {
@@ -281,46 +168,7 @@ describe('M5 and the page system: pages, gaps, Next in full colour', () => {
 
 describe('M4: progress people can read and hear', () => {
   const docs = useDocs;
-  const ALL4: SetupArea[] = ['exercise', 'diet', 'study', 'planner'];
-  it('parts: About you, each area chosen, Habits, Your plan', () => {
-    expect(partsOf(ALL4).map((x) => x.name)).toEqual([
-      'About you',
-      'Exercise',
-      'Nutrition',
-      'Study',
-      'Your week',
-      'Habits',
-      'Your plan',
-    ]);
-    expect(partsOf(['study', 'planner']).map((x) => x.name)).toEqual([
-      'About you',
-      'Study',
-      'Your week',
-      'Habits',
-      'Your plan',
-    ]);
-  });
-  it('where you are, in words and as the bar fills', () => {
-    const p = progressOf('exercise', { i: 3, n: 7 }, ALL4);
-    expect(p).toMatchObject({ parts: 7, k: 2, text: 'Exercise, page 3 of 7. Part 2 of 7.' });
-    expect(p.fill).toEqual([1, 3 / 7, 0, 0, 0, 0, 0]);
-    expect(progressOf('study', null, ['study', 'planner'])).toMatchObject({
-      parts: 5,
-      k: 2,
-      text: 'Study. Part 2 of 5.',
-      fill: [1, 1, 0, 0, 0],
-    });
-    expect(progressOf('plan', null, ['study'])).toMatchObject({ parts: 4, k: 4, fill: [1, 1, 1, 1] });
-    // About you before anything is ticked: all four areas are counted.
-    // About you in two pages from part C (20 Dec).
-    expect(aboutProgress({ exercise: false, diet: false, study: false, planner: false }).text).toBe(
-      'About you, page 1 of 2. Part 1 of 7.',
-    );
-    expect(aboutProgress({ exercise: false, diet: false, study: true, planner: false }).text).toBe(
-      'About you, page 1 of 2. Part 1 of 4.',
-    );
-  });
-  // No progress bar at all (owner, 23 Dec, point 3): progressOf and aboutProgress stay (above) but no screen draws one.
+  // No progress bar at all (owner, 23 Dec, point 3).
   it('no progressbar on any set-up screen, and no hand-built bar', async () => {
     docs();
     F._resetFlowForTest();

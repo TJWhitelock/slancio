@@ -265,7 +265,7 @@ describe('ride and pool-swim goals on screen', () => {
     for (const w of [
       'Event day',
       'Your longest ride in the last 30 days, in minutes',
-      'Days you can ride',
+      'Days you could ride',
       'Long ride on',
     ])
       expect(t).toContain(w);

@@ -1,6 +1,6 @@
-// Phase 12, quick fixes on screen: a swipe changes subtab, never the day (15 Dec; it was the day strip's), full-size
-// week arrows, no popup over a new plan, the streak explained, a quiet welcome screen, and
-// missed days drawn neutrally.
+// Phase 12, quick fixes on screen: no page swipe between subtabs (owner, 28 Dec: tabs change by a tap; the week strip
+// keeps its own swipe), no week arrows on the strip, no popup over a new plan, the streak explained, a quiet welcome screen,
+// and missed days drawn neutrally.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
 import { goTab, firstRun } from './shell.ts';
@@ -39,11 +39,10 @@ async function swipe(page: Page, sel: string, dx: number): Promise<void> {
   );
 }
 
-/** The strip's next-week arrow, pressed without taking the focus from a box still being typed in. */
+/** The strip's Next week (for screen readers, off the screen), pressed without taking the focus from a box still being
+ *  typed in, as a swipe across the strip leaves it. */
 async function nextWeek(page: Page): Promise<void> {
-  await page.evaluate(() =>
-    document.querySelector<HTMLButtonElement>('.daynav button[aria-label="Next week"]')?.click(),
-  );
+  await page.evaluate(() => document.querySelector<HTMLButtonElement>('.daynav .wk-next')?.click());
 }
 
 test('the welcome screen leads with one button, and the rest is quiet', async ({ browser, baseURL }) => {
@@ -60,61 +59,48 @@ test('the welcome screen leads with one button, and the rest is quiet', async ({
   await ctx.close();
 });
 
-test('a swipe on the page changes subtab, never the day; Study has none to change', async ({ browser, baseURL }) => {
+test('a swipe on the page changes nothing: subtabs change only by a tap (owner, 28 Dec); the strip keeps its own', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, USER, true);
   await goTab(page, 'Today');
   const chosen = page.locator('.daynav .dayb[aria-current="true"]');
   const tab = (name: string) => page.locator('#app .segtabs [role="tab"]', { hasText: name });
-  // The week strip's swipe went (the owner, 15 Dec): a swipe there, as anywhere on the page, goes on to Feed.
-  await swipe(page, '.daynav .days', -150);
-  await expect(tab('Feed')).toHaveAttribute('aria-selected', 'true');
-  // At the end: another swipe left stays on Feed; a swipe right comes back to Today, on today.
-  await swipe(page, '#app h1', -150);
+  for (const dx of [-150, 150]) {
+    await swipe(page, '#app h1', dx);
+    await page.waitForTimeout(300);
+    await expect(tab('Today')).toHaveAttribute('aria-selected', 'true');
+    await expect(chosen).toContainText('today');
+  }
+  // A tap still changes subtab.
+  await tab('Feed').click();
   await expect(tab('Feed')).toHaveAttribute('aria-selected', 'true');
   await swipe(page, '#app h1', 150);
-  await expect(tab('Today')).toHaveAttribute('aria-selected', 'true');
-  await expect(chosen).toContainText('today');
-  // A short swipe is not one: nothing changes. Nor is one from the screen's edge (the phone's own back gesture).
-  await swipe(page, '#app h1', -40);
-  await expect(tab('Today')).toHaveAttribute('aria-selected', 'true');
-  await page.evaluate(() => {
-    const el = document.querySelector('#app h1') as Element,
-      y = el.getBoundingClientRect().top + 10,
-      t = (cx: number): Touch => new Touch({ identifier: 1, target: el, clientX: cx, clientY: y });
-    el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [t(5)], changedTouches: [t(5)] }));
-    el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [t(200)] }));
-  });
   await page.waitForTimeout(300);
-  await expect(tab('Today')).toHaveAttribute('aria-selected', 'true');
-  // Study has no subtabs: a swipe changes nothing.
-  await goTab(page, 'Study');
-  await swipe(page, '#app h1', -150);
-  await page.waitForTimeout(300);
-  await expect(page).toHaveURL(/#study/);
+  await expect(tab('Feed')).toHaveAttribute('aria-selected', 'true');
   await page.context().close();
 });
 
-test('the week arrows sit at the ends of the strip, and nothing counts a streak', async ({ browser, baseURL }) => {
+test('the week strip has no arrows: seven days of 44px or more across the width, and nothing counts a streak', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await goTab(page, 'Today');
-  // Phase L1: the arrows are inside the strip, at its two ends (no row of their own), as tall as the days. At 390px the
-  // seven days keep 44px each and the arrows take what is left (41px wide, 58 tall: more than a 44px square to tap).
-  const days = await page.locator('.daynav .dayb').evaluateAll((b) => b.map((x) => x.getBoundingClientRect()));
-  for (const [n, end] of [
-    ['Last week', 'left'],
-    ['Next week', 'right'],
-  ] as const) {
-    const b = await page.locator('.daynav').getByRole('button', { name: n }).boundingBox();
-    expect(b?.width ?? 0, n).toBeGreaterThanOrEqual(40);
-    expect(b?.height ?? 0, n).toBeGreaterThanOrEqual(44);
-    expect((b?.width ?? 0) * (b?.height ?? 0), n).toBeGreaterThanOrEqual(44 * 44);
-    const first = days[0],
-      last = days[6];
-    if (end === 'left') expect((b?.x ?? 0) + (b?.width ?? 0), n).toBeLessThanOrEqual((first?.left ?? 0) + 0.5);
-    else expect(b?.x ?? 0, n).toBeGreaterThanOrEqual((last?.right ?? 0) - 0.5);
-    expect(Math.abs((b?.y ?? 0) - (first?.top ?? 0)), `${n} on the strip's row`).toBeLessThanOrEqual(8);
+  // Layout B (owner, 28 Dec): the week arrows went, so the seven days fill the width on every phone and wider; the week
+  // changes by a swipe or the arrow keys (weekstrip.spec.ts).
+  for (const w of [430, 390]) {
+    await page.setViewportSize({ width: w, height: 844 });
+    await expect(page.locator('.daynav .wkarrow')).toHaveCount(0);
+    const days = await page.locator('.daynav .dayb').evaluateAll((b) => b.map((x) => x.getBoundingClientRect()));
+    expect(days).toHaveLength(7);
+    for (const d of days) {
+      expect(d.width, `${w}: a day`).toBeGreaterThanOrEqual(44);
+      expect(d.height, `${w}: a day`).toBeGreaterThanOrEqual(44);
+    }
   }
   await expect(page.locator('.weekbar')).toHaveCount(0);
   // No streak (the owner's decision): no line that could show a broken run, and no pill.
@@ -198,21 +184,21 @@ test('the screen stays on during a workout, and is let go after', async ({ brows
   await ctx.close();
 });
 
-test('a number typed on one day and left by the week arrow, still typing, stays on that day', async ({
+test('a number typed on one day and left for another week, still typing, stays on that day', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   // A habit timed in minutes (16 Dec: brisk minutes left Today's habits).
   const page = await open(browser, baseURL, 'saveday@example.com', true, (c) => {
-    c.habits.push({ k: 'read', label: 'Read', sub: '', t: 'mins', goal: 20 });
+    c.habits.push({ k: 'read', label: 'Read', t: 'mins', goal: 20 });
   });
   await goTab(page, 'Today');
   const box = page.getByLabel(/^Read, minutes/);
   await box.fill('33');
   await expect(box).toBeFocused();
-  // Still typing (no blur, as the strip's swipe did before it went, 15 Dec): the strip moves a week on, and the box for
-  // today goes away with what was typed.
+  // Still typing (no blur, as a swipe across the strip leaves it): the strip moves a week on, and the box for today goes
+  // away with what was typed.
   await page.evaluate(() => window.scrollTo(0, 0));
   await nextWeek(page);
   await expect(page.getByRole('button', { name: 'Back to today' })).toBeVisible();
@@ -222,7 +208,7 @@ test('a number typed on one day and left by the week arrow, still typing, stays 
   await page.context().close();
 });
 
-test('a weight typed in the Body log and left by the week arrow, still typing, stays on its own day', async ({
+test('a weight typed in the Body log and left for another week, still typing, stays on its own day', async ({
   browser,
   baseURL,
 }) => {

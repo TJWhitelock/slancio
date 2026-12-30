@@ -100,9 +100,16 @@ export function allDays(): string[] {
 
 /* ---------- saving ---------- */
 /** Keeps a changed document on this phone and queues it for the account. Pass the day for a month document. */
+/** What runs on the plan as it is saved, after every change (review of batch G: the physio's entries counted against a
+ *  new set of workouts). Registered by the module that owns the rule, so this one imports none of them. */
+const cfgHooks: ((c: Cfg) => void)[] = [];
+export function onCfgSave(f: (c: Cfg) => void): void {
+  if (!cfgHooks.includes(f)) cfgHooks.push(f);
+}
 export function save(name: DocName, part?: string): void {
   const doc = docs[name];
   if (!doc) return;
+  if (name === 'cfg') for (const h of cfgHooks) h(doc.data as Cfg);
   // The plan: set-up's study comes off the week's workouts as part of this save, whatever moved them (re-review 2:
   // the one point every change to the week goes through; a test keeps every write of the plan coming here). Dated
   // with the save, except while a first run's plan is being made (changes/dated.ts dated()).
@@ -155,7 +162,9 @@ export function setPlan(c: Cfg): void {
   save('cfg');
 }
 export function resetPlan(): void {
-  docs.cfg = { t: docs.cfg?.t ?? 0, data: cleanCfg(defaultCfg()) };
+  // Saved recipes and Logged before stay (28 Dec): they are a record, like history, not a plan setting.
+  const recipes = docs.cfg?.data.recipes;
+  docs.cfg = { t: docs.cfg?.t ?? 0, data: cleanCfg({ ...defaultCfg(), ...(recipes ? { recipes } : {}) }) };
   save('cfg');
 }
 

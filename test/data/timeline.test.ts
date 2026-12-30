@@ -70,7 +70,7 @@ const editArb: fc.Arbitrary<Edit> = fc.oneof(
       habits: fc.boolean(),
       weight: fc.boolean(),
       kcal: fc.boolean(),
-      food: fc.constantFrom('meals' as const, 'mfp' as const, 'off' as const),
+      food: fc.constantFrom('meals' as const, 'mfp' as const, 'off' as const, 'aims' as const),
     })
     .map((t) => (c: Cfg) => {
       c.settings.track = { ...c.settings.track, ...t };
@@ -79,7 +79,7 @@ const editArb: fc.Arbitrary<Edit> = fc.oneof(
     c.settings.weighDays = w;
   }),
   fc.subarray(['steps', 'read', 'water']).map((ks) => (c: Cfg) => {
-    c.habits = ks.map((k) => ({ k, label: `Habit ${k}`, sub: '' }));
+    c.habits = ks.map((k) => ({ k, label: `Habit ${k}` }));
   }),
   fc.tuple(fc.constantFrom('brisk', 'weigh', 'steps'), fc.boolean()).map(([k, b]) => (c: Cfg) => {
     c.settings.show = { ...c.settings.show, [k]: b };

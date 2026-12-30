@@ -237,6 +237,19 @@ describe('a good export', () => {
   });
 });
 
+describe('another tool version', () => {
+  it('is refused for its version alone: the fields are checked as tool version 15 writes them (beta: no older exports)', () => {
+    for (const v of ['7', '14', '16']) {
+      const d = structuredClone(BASE);
+      d.tool_version = v;
+      const r = checkExport(d);
+      expect(r.ok ? [] : r.problems).toEqual([
+        `file.tool_version: is ${v}, but this app reads exports from tool version 15 only (its scaler and words match that version of the kitchen's tools exactly)`,
+      ]);
+    }
+  });
+});
+
 describe('the whole file is refused for', () => {
   const cases: [string, (d: DocJ) => void, string][] = [
     ['an unexpected top-level field', (d) => void (d.extra = 1), 'unexpected field(s) extra'],
@@ -276,7 +289,7 @@ describe('the whole file is refused for', () => {
       'file.tool_version: must be a version number',
     ],
     [
-      'a search row without its tags (every tool 14 entry has them)',
+      'a search row without its tags (every entry has them)',
       (d) => void delete entry(d).row.tags,
       'recipes[0].row: missing field(s) tags',
     ],

@@ -25,7 +25,7 @@ A JSON file written by the kitchen repo's tools. Its top-level fields are exactl
 |---|---|
 | `export_format` | `1` (`EXPORT_FORMAT`) |
 | `recipe_format` | `2` (`RECIPE_FORMAT`) |
-| `tool_version` | The kitchen tools' version: only `"14"` is accepted (`TOOL_VERSION`), the version the app's scaler and words match exactly |
+| `tool_version` | The kitchen tools' version: only `"15"` is accepted (`TOOL_VERSION`), the version the app's scaler and words match exactly |
 | `cofid_file`, `cofid_sha256` | The food data file the kitchen used, and its sha256 |
 | `credit` | The credit line |
 | `count` | The number of recipes |
@@ -40,13 +40,15 @@ listed in `exportcheck.ts`.
 The import refuses the whole file on any problem, and then writes nothing. It refuses:
 
 - any missing or extra field, and any length, value or number outside its allowed range;
-- an export from any tool version but `14`;
+- an export from any tool version but `15`;
 - an entry without `tags` ("Also leave out") on its row and page, or with tags outside `pork`, `beef`, `alcohol`,
   `allium`, out of that order, or different between the two;
 - an entry without `cuisine`, `family` and `fuel` on its row and page (`fuel` is `null` when the recipe isn't for
   before training), with a value off the kitchen's lists (`src/shared/recipes/browse.ts`), different between the two,
   a family that isn't one of its meal's, a snack band on anything but a `pre-training` snack, a `pre-training` snack
   with no band, or the meal band (`meal-3-4h`) on a snack;
+- an entry without `main_protein` on its search row (only there, not on the page), or with a value that isn't one of
+  the kitchen's keys (`PROTEINS` in `src/shared/recipes/browse.ts`) or `null` (none stands out);
 - a code over 16 characters, one that fails the app's id rule, one used twice, or one that is a Worker route name
   (`status`, `search`);
 - `<` or `>`, or a control character, in any text;

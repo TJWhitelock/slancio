@@ -59,21 +59,17 @@ async function open(browser: Browser, baseURL: string, user: string): Promise<Pa
 }
 const app = (p: Page) => p.locator('#app');
 const rows = (page: Page) => page.locator('.rclist > li');
-/** The Recipes page (25 Dec), then its first tile: All dinners (the clock is at dinner time). */
+/** The Recipes page: the dinners (the clock is at dinner time). */
 async function toList(page: Page): Promise<void> {
   await page.goto('/#diet');
   await app(page).locator('.topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
-  await app(page).locator('.rctiles .rctile').first().click();
-  await expect(app(page).locator('.navbar h1')).toHaveText('All dinners');
+  await expect(app(page).locator('.navbar h1')).toHaveText('Recipes');
   await expect(rows(page).first()).toBeVisible();
 }
-/** Back to the Recipes page, a meal, and its All tile. */
+/** Another meal on the Recipes page. */
 async function allOf(page: Page, meal: string): Promise<void> {
-  await page.getByRole('button', { name: 'Back to Recipes' }).click();
   await app(page).getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: meal }).click();
-  await expect(app(page).locator('#rc-kind')).toHaveText(`What kind of ${meal.toLowerCase()}?`);
-  await app(page).locator('.rctiles .rctile').first().click();
-  await expect(app(page).locator('.navbar h1')).toHaveText(/^All /);
+  await expect(app(page).locator('#rc-h')).toHaveText(new RegExp(`^\\d+ ${meal.toLowerCase()}`));
 }
 async function dinnerNames(page: Page): Promise<string[]> {
   await toList(page);
@@ -134,7 +130,7 @@ test('Before training: a quick chip and a Filters choice once the import has a p
   // The pre-training snack says its band in any list, with its carbohydrate.
   const fuelRow = rows(page).filter({ hasText: 'Test bowl, before training' });
   await expect(fuelRow).toContainText('Before training · 1 to 3 hours');
-  await expect(fuelRow.locator('small').first()).toHaveText(/^\d+ min · \d+ kcal · \d+ g protein · \d+ g carbs$/);
+  await expect(fuelRow.locator('small.num')).toHaveText(/^\d+ min · \d+ kcal · \d+ g protein · \d+ g carbs$/);
   await chip.click();
   await expect(chip).toHaveAttribute('aria-pressed', 'true');
   await expect(rows(page)).toHaveCount(1);
@@ -143,16 +139,13 @@ test('Before training: a quick chip and a Filters choice once the import has a p
   const box = await chip.boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   await page.screenshot({ path: 'test-results/cb/3-before-training-list.png', fullPage: true });
-  // Dinner, from the Recipes page's Before training (25 Dec): the dinner with the 3 to 4 hour band.
-  await page.getByRole('button', { name: 'Back to Recipes' }).click();
+  // Dinner, still with Before training on (filters carry over): the dinner with the 3 to 4 hour band.
   await app(page).getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Dinner' }).click();
-  await expect(app(page).locator('#rc-kind')).toHaveText('What kind of dinner?');
-  await app(page).locator('.rcstarts').getByRole('button', { name: 'Before training', exact: true }).click();
-  await expect(app(page).locator('.navbar h1')).toHaveText('Before training');
+  await expect(app(page).locator('#rc-h')).toHaveText(/^1 dinner/);
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first()).toContainText('Before training · 3 to 4 hours');
   // In Filters: its own choice, with the same line; Clear takes it off.
-  await page.getByRole('button', { name: 'Add filter' }).click();
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
   const sheet = page.locator('#sheet');
   const pick = sheet.getByRole('button', { name: /^Before training \d+$/ });
   await expect(pick).toHaveAttribute('aria-pressed', 'true');
@@ -182,12 +175,10 @@ test('Before training is not offered while no live recipe has a band', async ({ 
   await page.reload();
   await page.goto('/#diet');
   await app(page).locator('.topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
-  await expect(app(page).locator('.rctiles .rctile').first()).toBeVisible();
-  await expect(app(page).getByRole('button', { name: 'Before training' })).toHaveCount(0);
-  await app(page).locator('.rctiles .rctile').first().click();
   await expect(rows(page).first()).toBeVisible();
+  await expect(app(page).getByRole('button', { name: 'Before training', exact: true })).toHaveCount(0);
   await expect(app(page).locator('.rcchips').getByRole('button', { name: 'Before training' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Add filter' }).click();
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await expect(page.locator('#sheet').getByRole('heading', { name: 'Filters' })).toBeVisible();
   await expect(page.locator('#sheet').getByText('Before training')).toHaveCount(0);
 });
@@ -216,7 +207,7 @@ test('Cuisine in Filters: the cuisines the meal has, the big four first; picked 
   const page = await open(browser, baseURL, 'cbscalecuisine@example.com');
   await toList(page);
   await expect(rows(page)).toHaveCount(7);
-  await page.getByRole('button', { name: 'Add filter' }).click();
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
   const sheet = page.locator('#sheet');
   const group = sheet.getByRole('group', { name: 'Cuisine' });
   // The made-up dinners' cuisines: the big four first (Italian, Chinese, British, Indian), then the rest by name.
@@ -246,19 +237,17 @@ test('Cuisine in Filters: the cuisines the meal has, the big four first; picked 
   await expect(page.getByRole('button', { name: 'Clear all' })).toHaveCount(0);
   // Italian again, then Lunch (the made-up lunches have no Italian): the filter carries over (25 Dec), so the Recipes
   // page says nothing matches, with the chip to take it off; then Lunch lists its recipes.
-  await page.getByRole('button', { name: 'Add filter' }).click();
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await sheet
     .getByRole('group', { name: 'Cuisine' })
     .getByRole('button', { name: /^Italian \d+$/ })
     .click();
   await sheet.getByRole('button', { name: /^Show 1 / }).click();
   await expect(page.getByRole('button', { name: 'Remove Italian' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to Recipes' }).click();
   await app(page).getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Lunch' }).click();
   await expect(app(page).locator('.callout').getByText('No recipes match.')).toBeVisible();
   await page.getByRole('button', { name: 'Remove Italian' }).click();
-  await expect(app(page).locator('#rc-kind')).toHaveText('What kind of lunch?');
-  await app(page).locator('.rctiles .rctile').first().click();
+  await expect(app(page).locator('#rc-h')).toHaveText(/lunch/);
   await expect(page.getByRole('button', { name: 'Remove Italian' })).toHaveCount(0);
   await expect(rows(page)).toHaveCount(2);
   await expect(page.getByText('No recipes match.')).toHaveCount(0);
@@ -289,7 +278,7 @@ test('Cuisine past 8: More… shows the rest and moves the focus to it; a chip u
     document.documentElement.style.fontSize = '200%';
   });
   await toList(page);
-  await page.getByRole('button', { name: 'Add filter' }).click();
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
   const group = page.locator('#sheet').getByRole('group', { name: 'Cuisine' });
   await expect(group.getByRole('button')).toHaveText([
     /^Italian \d+$/,
@@ -328,7 +317,7 @@ test('Cuisine past 8: More… shows the rest and moves the focus to it; a chip u
   await expect(group.getByRole('button', { name: /^Turkish \d+$/ })).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#sheet').getByRole('button', { name: /^Show/ }).click();
   await expect(page.getByRole('button', { name: 'Remove Turkish' })).toBeVisible();
-  await page.getByRole('button', { name: 'Add filter' }).click();
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
   const again = page.locator('#sheet').getByRole('group', { name: 'Cuisine' });
   const turkish = again.getByRole('button', { name: /^Turkish \d+$/ });
   await expect(again.getByRole('button', { name: 'More…' })).toBeVisible();

@@ -1,4 +1,4 @@
-// The parts each area's own set-up uses (views/setup): the personal trainer and the food targets. (The first run's
+// The parts each area's own set-up uses (views/setup): the food targets. (The first run's
 // questions are onboarding/about.tsx since 14 Dec.)
 import { useState, type ReactNode } from 'react';
 import type { SetupAnswers } from '../../lib/setup.ts';
@@ -10,14 +10,9 @@ import { KcalAsk } from '../../components/KcalAsk.tsx';
 import { cfg } from '../../lib/docs.ts';
 import { kcalCheck } from '../../lib/kcalfloor.ts';
 import { kcalRuleNow } from '../../lib/noloss.ts';
-import { SplitChoice, TrainerQuestions } from '../settings/trainer.tsx';
-import { choose, cleanAnswers, type Answers } from '../../lib/trainer.ts';
 
 export type SetAnswer = <K extends keyof SetupAnswers>(k: K, v: SetupAnswers[K]) => void;
 export type SetAll = (f: (o: SetupAnswers) => SetupAnswers) => void;
-
-/** A heading inside a part. */
-export const Sub = ({ children }: { children: ReactNode }): ReactNode => <h3>{children}</h3>;
 
 /** A part of a set-up: its own heading and no buttons. */
 export function Part({ title, info, children }: { title: string; info?: ReactNode; children: ReactNode }): ReactNode {
@@ -36,48 +31,15 @@ export function Part({ title, info, children }: { title: string; info?: ReactNod
   );
 }
 
-/** The personal trainer: optional, the same six questions and split cards as on Exercise. A split chosen here sets the
- *  workouts a week and the workouts. */
-export function TrainerPart({ a, setA }: { a: SetupAnswers; setA: SetAll }): ReactNode {
-  const [open, setOpen] = useState(!!a.split),
-    ta: Answers = a.trainer ?? cleanAnswers({ days: a.lifts, length: 45 }),
-    setTa = (t: Answers): void => setA((o) => ({ ...o, trainer: t })),
-    ch = a.split ? choose(ta, a.split) : null;
-  return (
-    <>
-      <Sub>Personal trainer</Sub>
-      <small>Five questions and the trainer suggests a split. You can also do this later from Exercise.</small>
-      <button type="button" className="chip self-start tap" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? 'Hide the trainer' : 'Help me choose'}
-      </button>
-      {open ? (
-        <>
-          <TrainerQuestions a={ta} set={setTa} />
-          {ch ? (
-            <p className="callout" role="status">
-              <b>Chosen: {ch.card.name}. </b>
-              {ch.note ?? 'It fits your answers.'}
-            </p>
-          ) : null}
-          <SplitChoice
-            a={ta}
-            chosen={a.split}
-            own={false}
-            onChoose={(id) => setA((o) => ({ ...o, trainer: ta, split: id, lifts: choose(ta, id).card.days }))}
-          />
-        </>
-      ) : null}
-    </>
-  );
-}
-
 /** Food targets: worked out from a few details, or typed in. */
 export function FoodPart({ a, set, setA }: { a: SetupAnswers; set: SetAnswer; setA: SetAll }): ReactNode {
   const [own, setOwn] = useState(false),
     [used, setUsed] = useState(false);
-  // Targets that differ from the starting ones were chosen, even after hiding the numbers.
+  // Targets that differ from the starting ones were chosen, even after hiding the numbers. A blank plan has none to
+  // say (batch E review: never "0 g protein").
   const d0 = defaultAnswers(),
-    chosen = (['kcal', 'protein', 'carbs', 'fat', 'fibre'] as const).some((k) => a[k] !== d0[k]);
+    any = a.protein > 0 || a.kcal > 0,
+    chosen = any && (['kcal', 'protein', 'carbs', 'fat', 'fibre'] as const).some((k) => a[k] !== d0[k]);
   const mine = (k: 'kcal' | 'protein' | 'carbs' | 'fat' | 'fibre', v: number): void => setA((o) => withOwn(o, k, v));
   return (
     <Part title="Food targets">
@@ -92,7 +54,7 @@ export function FoodPart({ a, set, setA }: { a: SetupAnswers; set: SetAnswer; se
           say('Targets filled in. You can still change them.');
         }}
       />
-      {used || own || chosen ? (
+      {!any ? null : used || own || chosen ? (
         <p className="m0 num">
           Your targets: {a.track.kcal ? <b>{a.kcal} kcal</b> : null}
           {a.track.kcal ? ' and ' : null}

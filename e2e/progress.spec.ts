@@ -47,7 +47,7 @@ test('Trends: range, summary, and each section; the lifts on Exercise', { tag: '
   expect((await range.allInnerTexts()).map((x) => x.trim())).toEqual(['Month', '3 months', 'All']);
   await expect(page.locator('.summary')).toBeVisible();
   // The weekly score replaced days on plan (14 Dec): each week's %, and how many were good.
-  for (const h of ['Weight trend', 'Waist and hips', 'Your weeks'])
+  for (const h of ['Weight trend', 'Measurements', 'Your weeks'])
     await expect(page.getByRole('heading', { name: h, level: 2, exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Your weeks' })).toContainText(
     'A good week is 75% or more of your plan.',

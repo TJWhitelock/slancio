@@ -8,7 +8,6 @@ import {
   type CardioPlan,
   type CardioWeek,
   cleanCardio,
-  clashes,
   type Clash,
   type LegsDay,
   type Longest,
@@ -20,7 +19,7 @@ import {
 import { cleanPart, easierGymWeek, type ExercisePlan, loadExercise, type SplitChoice } from './exercise.ts';
 import { type Judge, ledgerExercise, versionOn, withHistory } from './history.ts';
 import { check, cleanOwn, type OwnSplit, toWorkouts } from './ownsplit.ts';
-import type { Equip, HomeKit, Level, Place } from './library.ts';
+import type { Equip, HomeKit, Length, Level, Place } from './library.ts';
 import {
   type Aim,
   type AimSport,
@@ -109,6 +108,8 @@ export interface SplitSpec {
   kit?: readonly HomeKit[];
   /** The weekdays, in session order; the split's usual ones when left out. */
   weekdays?: number[];
+  /** "Each workout lasts about" (Your week, D7); the one chosen before when left out. */
+  length?: Length;
   cadence?: Cadence;
   /** For "own": the split as edited. Without it, "own" starts from the split chosen before (or Full body 3). */
   own?: OwnSplit;
@@ -127,7 +128,8 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
       level = spec.level ?? p.split?.level ?? 'some',
       place = spec.place ?? p.split?.place ?? 'gym',
       equip = spec.equip ?? p.split?.equip,
-      kit = place === 'home' ? (spec.kit ?? (p.split?.place === 'home' ? p.split.kit : undefined)) : undefined;
+      kit = place === 'home' ? (spec.kit ?? (p.split?.place === 'home' ? p.split.kit : undefined)) : undefined,
+      length = spec.length ?? p.split?.length;
     let built: { workouts: Record<string, Workout>; order: string[]; lifts: number; weekdays: number[] };
     if (spec.id === 'own') {
       const own = spec.own ? cleanOwn(spec.own) : (p.own ?? undefined);
@@ -148,6 +150,7 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
           place,
           ...(equip && equip !== 'mix' ? { equip } : {}),
           ...(kit ? { kit } : {}),
+          ...(length ? { length } : {}),
           ...(age != null && age >= OLDER ? { older: true } : {}),
         });
       if (!b) return 'That split is not available.';
@@ -175,6 +178,7 @@ export function chooseSplit(cfg: Cfg, spec: SplitSpec, today: string): PlanChang
       place,
       ...(equip && equip !== 'mix' ? { equip } : {}),
       ...(kit ? { kit: [...kit] } : {}),
+      ...(length ? { length } : {}),
       weekdays: [...weekdays],
       from: same && p.split ? p.split.from : wkStart(today),
       cadence: spec.cadence ?? p.split?.cadence ?? DEFAULT_CADENCE,
@@ -191,18 +195,6 @@ export function restoreSplit(cfg: Cfg, kept: KeptSplit, today: string): PlanChan
   return store(cfg, today, (p, next) => {
     p.split = clone(kept.split);
     putWorkouts(next, kept, kept.split.place);
-    return null;
-  });
-}
-/** Saves "Your own" split as edited. When it is the split in use, its workouts go into the plan from today too. */
-export function saveOwn(cfg: Cfg, own: OwnSplit, today: string): PlanChange {
-  const c = cleanOwn(own);
-  if (!c) return { ok: false, problem: 'Your own split needs at least one day.' };
-  const bad = check(c);
-  if (bad) return { ok: false, problem: bad };
-  if (exerciseOf(cfg).plan?.split?.id === 'own') return chooseSplit(cfg, { id: 'own', own: c }, today);
-  return store(cfg, today, (p) => {
-    p.own = c;
     return null;
   });
 }
@@ -251,6 +243,7 @@ export function legsOfPlan(plan: ExercisePlan | null): boolean[] {
       place: s.place,
       ...(s.equip ? { equip: s.equip } : {}),
       ...(s.kit ? { kit: s.kit } : {}),
+      ...(s.length ? { length: s.length } : {}),
     });
     sessions = b ? b.order.map((k) => b.workouts[k]?.items ?? []) : [];
   }
@@ -353,6 +346,10 @@ export function cardioWeek(cfg: Cfg, d: string, longest: Longest | null): DatedW
           longest,
           locked: sessions,
           closed: dates.slice(0, a).map((x) => dow(x)),
+          // A goal plan's fourth session only on a day you could train without weights (batch G, open point 3).
+          free: (cfg.settings.trainDays ?? [0, 1, 2, 3, 4, 5, 6]).filter(
+            (x) => !(cfg.settings.lifts > 0 ? (p.split?.weekdays ?? []) : []).includes(x),
+          ),
         }),
         mine = w.sessions.filter((s) => s.date >= start && s.date <= end);
       across = [...across, ...crossClashes(mine, sessions)];
@@ -379,13 +376,6 @@ function summed(
     { mins: 0, km: 0 },
   );
   return { monday, block, week, easier, sessions, hard: sessions.filter((s) => s.hard).length, totals, across };
-}
-/** The cardio sessions planned on a day, as the day had them, so a change (or compacting the history) never rewrites
- *  past days. */
-export function cardioOn(cfg: Cfg, d: string, longest: Longest | null): Planned[] {
-  const f = ledgerExercise(cfg, d);
-  if (f) return f.cardio.map((x) => thawSession(x, d));
-  return (cardioWeek(cfg, d, longest)?.sessions ?? []).filter((s) => s.date === d);
 }
 /** Whether the gym split in place on a day made its week an easier one (fewer sets, the same weights). */
 export function easierOn(cfg: Cfg, d: string): boolean {
@@ -417,9 +407,4 @@ export function clearSplit(cfg: Cfg, today: string): PlanChange {
     delete p.split;
     return null;
   });
-}
-/** What the cardio plan's fixed sessions break now, with the legs days of the split now. */
-export function cardioClashes(cfg: Cfg): Clash[] {
-  const p = exerciseOf(cfg).plan;
-  return p?.cardio ? clashes(p.cardio, legsDays(p)) : [];
 }

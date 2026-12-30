@@ -5,7 +5,7 @@
 // the person accepts or keeps their own (cardiocards.ts turns clashes into the coach's cards). Cardio is logged by a
 // tick with an optional time or distance, not timed in the app. Pure and deterministic: the same plan, week, legs days
 // and longest recent session always give the same week, and nothing given is changed.
-import { addD, dayFull, diffD, dow, wkStart } from './dates.ts';
+import { addD, diffD, dow, wkStart } from './dates.ts';
 import { blockWeek, type Cadence, DEFAULT_CADENCE, EASIER_VOLUME, isCadence } from './cadence.ts';
 import type { CardioLog } from './types.ts';
 import {
@@ -19,6 +19,7 @@ import {
   lighterRuns,
   lighterStep,
   byMetre,
+  fourthOn,
   ratioOf,
   walksOn,
 } from './goalplan.ts';
@@ -104,6 +105,13 @@ export function intervalText(k: IntervalKey, reps = INTERVALS[k].reps): string {
   return `${reps} × ${t(f.work)}, ${t(f.rest)} easy`;
 }
 
+/** Batch G: a goal plan's fourth easy session (goalplan.ts fourthOn). */
+export const FOURTH_ID = 'gx';
+/** Batch G (the cross-training research, rule 3): a goal plan's session that can be done as a ride, swim or row: one
+ *  of its easy sessions in the goal's own activity, never the long, hard or race session, a run/walk one or the fourth
+ *  session picked. */
+export const swappable = (g: Goal | undefined, s: Pick<Planned, 'id' | 'act' | 'type' | 'rw' | 'hard'>): boolean =>
+  !!g && /^g\d$/.test(s.id) && s.type === 'easy' && !s.rw && !s.hard && s.act === goalAct(g.dist);
 /* ---------- the plan ---------- */
 export interface CardioSession {
   /** Fixed sessions: "c1", "c2" and so on. Suggested ones: "s" and their weekday ("s3" on Wednesday). */
@@ -195,18 +203,96 @@ export interface CardioPlan {
   /** C11 (Fable's D8): each activity's usual session, by time or by distance ("A run, usually 5 km"), in place of one
    *  session length for all. An activity without one uses `easyMins`. */
   usual?: Usual;
+  /** Batch G (Tom's review item 7): with two or more of run, ride, swim and row picked, each one's sessions a week
+   *  (set sessions apart), so the week holds that many of each. `perWeek` is then these added up with the set
+   *  sessions. Absent: one count for all, the activities taking the easy sessions in turn. A suggested week only. */
+  per?: Per;
   /** C15 (Fable's M14): new to running and lifting, the day running starts (two weeks after lifting, when asked):
    *  runs before it are left out of the week. */
   runStart?: string;
   /** Race plans 6b, G ("Steps in hard sessions" on the plan page): the easy start with pick-ups, and the easy minutes
    *  after, each shown on a hard session's sheet unless switched off. Never a gate. */
   steps?: HardSteps;
+  /** Your week (27 Dec): the day the longer session is tried on first (0 Sunday, 6 Saturday), as set-up asks it. */
+  longDay?: number;
+  /** "A longer one on: None": no long session in a suggested week. */
+  noLong?: true;
+  /** "Cardio start time" (Tom's review, 28 Dec; batch D): the time planned cardio starts ("HH:MM"), as the gym has one.
+   *  Taken by each planned session with no time of its own (weekPlan's plannedAt: a suggested week's suggestions, a
+   *  goal plan's runs, your own week's sessions but classes); a session with its own time, a walk or an Other keeps
+   *  its own. Absent: the Planner finds a time (after work, or mid-morning on a day without it). */
+  at?: string;
 }
 export interface HardSteps {
   noStart?: true;
   noAfter?: true;
 }
 export type Usual = Partial<Record<Sport, { mins?: number; km?: number }>>;
+/** Batch G: sessions a week for each activity. */
+export type Per = Partial<Record<Sport, number>>;
+/** The order activities are named in, and the tie-break for the longer session (the chips' order). */
+export const SPORT_ORDER: readonly Sport[] = ['run', 'cycle', 'swim', 'row'];
+/** Each activity's sessions a week as kept (batch G): only activities picked, each 1 to 7, two or more of them and 7 at
+ *  most in all; else none (one count for all). */
+export function cleanPer(raw: unknown, acts: readonly Activity[]): Per | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>,
+    out: Per = {};
+  for (const a of SPORT_ORDER) {
+    if (!acts.includes(a)) continue;
+    const v = r[a];
+    if (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 7) out[a] = v;
+  }
+  const n = Object.values(out).reduce((t, v) => t + v, 0);
+  // A count for every activity picked (one missing: one count for all, as the plan was before).
+  const all = SPORT_ORDER.filter((a) => acts.includes(a)).every((a) => out[a] != null);
+  return Object.keys(out).length >= 2 && n <= 7 && all ? out : undefined;
+}
+/**
+ * Review of batch G, M1: each activity's count for a suggested week of two or more of run, ride, swim and row that
+ * has none: the plan's own count (sessions a week less the set sessions) shared out as evenly as it goes, the spare
+ * ones to the earlier activities in the chips' order; each at least 1. Its own counts when it has them; null for one
+ * activity, your own week or a goal plan.
+ */
+export function perOf(p: Pick<CardioPlan, 'acts' | 'per' | 'perWeek' | 'fixed' | 'own' | 'goal'>): Per | null {
+  const sports = SPORT_ORDER.filter((a) => p.acts.includes(a));
+  if (sports.length < 2 || p.own || p.goal) return null;
+  const kept = cleanPer(p.per, p.acts);
+  if (kept) return kept;
+  const total = Math.max(1, Math.round(p.perWeek) - p.fixed.length);
+  // Fewer sessions than activities (re-review, S4): no counts can say it; it stays one count for all.
+  if (total < sports.length) return null;
+  const each = Math.floor(total / sports.length),
+    spare = total % sports.length,
+    out: Per = {};
+  sports.forEach((a, i) => {
+    out[a] = Math.max(1, each + (i < spare ? 1 : 0));
+  });
+  return out;
+}
+/** The sessions a week the counts add up to. */
+export const perTotal = (per: Per): number => Object.values(per).reduce((t, v) => t + (v ?? 0), 0);
+/**
+ * Which activity takes the week's longer session (batch G). The running reference's rule first (race plans 6a,
+ * contradiction 16): with Run picked, the long session is a run. Otherwise the activity with the most sessions a week,
+ * and of two with as many, the first in the chips' order (Cycle, Swim, Row). Without counts, the first picked (as
+ * before). Null with none of the four picked.
+ */
+export function longActOf(p: Pick<CardioPlan, 'acts' | 'per'>): Sport | null {
+  const sports = p.acts.filter(isSport);
+  if (!sports.length) return null;
+  if (sports.includes('run')) return 'run';
+  const per = p.per;
+  if (!per) return sports[0] ?? null;
+  return mostOf(per, sports);
+}
+/** The activity with the most left, ties in the chips' order; null when none has any. */
+function mostOf(left: Per, among: readonly Sport[]): Sport | null {
+  let best: Sport | null = null;
+  for (const a of SPORT_ORDER)
+    if (among.includes(a) && (left[a] ?? 0) > 0 && (best == null || (left[a] ?? 0) > (left[best] ?? 0))) best = a;
+  return best;
+}
 /** C11 (R3): the week's totals, one entry per activity in the order met, never added across activities: its
  *  distance, and minutes from the sessions with a time and no distance. */
 export function totalsBy(
@@ -259,24 +345,6 @@ export function daysOn(p: Pick<CardioPlan, 'days' | 'fixed'>): number[] {
   const on = new Set(p.days ?? [0, 1, 2, 3, 4, 5, 6]);
   for (const s of p.fixed) if (!s.any) on.add(s.day);
   return [...on].sort();
-}
-/**
- * C10 (R10, owner 19 Dec): the runs a week as text beside the picker, never picked for the person: New "2 a week
- * beside lifting" for someone who lifts (the approved mockup), else "3 a week"; Some "3", Lots "3–4". Never below the fixed count (a figure
- * under it is left out); null without a level, or when none is left.
- */
-export function runsLine(level: RunLevel | null | undefined, lifts: boolean, fixed: number): string | null {
-  if (!level) return null;
-  if (level === 'lots') {
-    if (fixed > 4) return null;
-    return `Suggested: ${fixed === 4 ? '4' : '3–4'} a week`;
-  }
-  if (fixed > 3) return null;
-  return level === 'new' && lifts && fixed <= 2 ? 'Suggested: 2 a week beside lifting' : 'Suggested: 3 a week';
-}
-/** C10 (M3): the activities picked that have no session in the week (each named on the row, never dropped quietly). */
-export function missingActs(p: Pick<CardioPlan, 'acts'>, w: Pick<CardioWeek, 'sessions'>): Sport[] {
-  return p.acts.filter(isSport).filter((a) => !w.sessions.some((s) => s.act === a));
 }
 /** C9 (R9): New (on the ladder, or under 3 months of regular running), Some (3 to 12 months), Lots (a year or more). */
 export type RunLevel = 'new' | 'some' | 'lots';
@@ -348,6 +416,9 @@ export interface WeekInput {
   locked?: readonly CardioSession[];
   /** Weekdays nothing new can go on (the days of the week before the plan changed). */
   closed?: readonly number[];
+  /** Batch G (open point 3): the days you could train without weights, which a goal plan's fourth session may take
+   *  (all seven when left out). */
+  free?: readonly number[];
 }
 export interface Planned extends CardioSession {
   date: string;
@@ -360,7 +431,7 @@ export interface Planned extends CardioSession {
   desc: string;
   /** On the same day as heavy legs: keep 3 hours between them. */
   sameDayLegs?: true;
-  /** A fixed session more than 10% longer than the longest in the last 30 days, and a smaller step to take this week. */
+  /** A fixed session longer than the cap (capOf), and a smaller step to take this week. */
   over?: { mins?: number; km?: number };
   /** Running batch 1 (Q11): a run more than double the longest run in the last 30 days, that longest, and the usual
    *  next step (the 10% one). Size only: never a block. */
@@ -383,14 +454,22 @@ export interface CardioWeek {
    *  (or, with some running, the end of the two in a row), and a day turned off that would take it (null: none). */
   r10?: { day: number; next: number; add: number | null }[];
 }
-/** The single-session cap: 10% more than the longest in the last 30 days, rounded down. */
+/** The single-session cap: 10% more than the longest in the last 30 days, rounded down, or 5 minutes (a run 0.5 km)
+ *  more where that is larger (running.md row 6; final review S2). */
 export const SESSION_CAP = 1.1;
 /** Whether an easier week shortens fixed sessions by itself. C14 (owner, R5; Fable's section 3): no. A fixed session
  *  with an amount is offered shorter on a card (cardiocards.ts) and shortened only for the week it was accepted. */
 export const EASIER_SHORTENS_FIXED = false;
-const capOf = (longest: Longest | null | undefined): { mins: number; km: number } => ({
-  mins: longest?.mins ? Math.floor(longest.mins * SESSION_CAP) : Number.POSITIVE_INFINITY,
-  km: longest?.km ? Math.floor(longest.km * SESSION_CAP * 10) / 10 : Number.POSITIVE_INFINITY,
+/** A session's cap from the longest: minutes 10% or 5 more, whichever is larger (to 5 minutes where used); a run's
+ *  distance 10% or 0.5 km more, whichever is larger, to 0.1 km (never below the 10% figure, L1 review M1); other
+ *  distances 10% to 0.1 km. Without an activity, as a run's. */
+const capOf = (longest: Longest | null | undefined, act?: Activity): { mins: number; km: number } => ({
+  mins: longest?.mins ? Math.max(Math.floor(longest.mins * SESSION_CAP), longest.mins + 5) : Number.POSITIVE_INFINITY,
+  km: !longest?.km
+    ? Number.POSITIVE_INFINITY
+    : act && act !== 'run'
+      ? Math.floor(longest.km * SESSION_CAP * 10) / 10
+      : Math.floor(Math.max(longest.km * SESSION_CAP, longest.km + 0.5) * 10) / 10,
 });
 /** Mondays first: the order a week is shown and filled in. */
 export const WEEK_ORDER: readonly number[] = [1, 2, 3, 4, 5, 6, 0];
@@ -566,18 +645,40 @@ function detail(
  * they break, for the coach's cards.
  */
 export function weekPlan(input: WeekInput): CardioWeek {
-  if (input.plan.goal) {
-    return goalWeek(input, input.plan.goal);
-  }
-  if (input.plan.own) return ownWeek(input);
+  const plan = input.plan,
+    w = plan.goal ? goalWeek(input, plan.goal) : plan.own ? ownWeek(input) : suggestWeek(input),
+    at = plan.at;
+  if (at) w.sessions = w.sessions.map((s) => (plannedAt(plan, s) ? { ...s, at } : s));
+  return w;
+}
+/**
+ * Whether a session takes the plan's Cardio start time (batch D; its review, must-fix 1): only one with no time of its
+ * own. In a suggested week, the sessions the plan suggests (set sessions keep theirs); in a goal plan, its runs (not
+ * the race, nor your other sessions beside it); in your own week, every listed session but a class (a timetable's) —
+ * walks and Others (a match) never.
+ */
+function plannedAt(plan: CardioPlan, s: Planned): boolean {
+  if (s.at || isExtraAct(s.act)) return false;
+  if (plan.goal) return /^g\d$/.test(s.id) || s.id === FOURTH_ID;
+  if (plan.own) return s.act !== 'class';
+  return !s.fixed;
+}
+/** A suggested week (weekPlan without a goal or your own week). */
+function suggestWeek(input: WeekInput): CardioWeek {
   const plan = input.plan,
     bw = blockWeek(plan.from, input.date, plan.cadence),
     monday = bw.monday,
     easier = bw.easier,
     legs = new Set((input.legs ?? []).map((l) => l.day)),
     cap = capOf(input.longest),
+    // Batch G: each activity's own count (set sessions on top), when there are counts.
+    per = cleanPer(plan.per, plan.acts),
     // C10: never more sessions than days that can take one (R14: never two in a day).
-    n = Math.min(7, Math.max(1, Math.round(plan.perWeek)), daysOn(plan).length),
+    n = Math.min(
+      7,
+      Math.max(1, Math.round(per ? perTotal(per) + plan.fixed.slice(0, MAX_FIXED).length : plan.perWeek)),
+      daysOn(plan).length,
+    ),
     closed = new Set(input.closed ?? []),
     // C10: days turned off take no suggestion (fixed sessions keep theirs).
     off = new Set([0, 1, 2, 3, 4, 5, 6].filter((d) => !daysOn(plan).includes(d))),
@@ -590,6 +691,13 @@ export function weekPlan(input: WeekInput): CardioWeek {
   const week: CardioSession[] = [...locked, ...fixed.map((s) => ({ ...s }))];
   const rules = (): CardioSession[] => ruleList(week, xs),
     open = (d: number): boolean => !closed.has(d) && !off.has(d) && !rules().some((x) => x.day === d);
+  // Batch G: what each activity still has to place, with counts: less what the days before a mid-week change already
+  // had of it (review, S3), so the week as a whole keeps the counts.
+  const left: Per | null = per ? { ...per } : null;
+  if (left)
+    for (const s of locked)
+      if (isSport(s.act) && !(s as Partial<Planned>).fixed && (left[s.act] ?? 0) > 0)
+        left[s.act] = (left[s.act] ?? 0) - 1;
   const act = primary(plan),
     // C9 (R11, EX): on the run/walk start every suggested run is a run/walk session, with no long run and no hard
     // session; a new runner has no hard session for the first six weeks. Only for a week with runs.
@@ -603,15 +711,32 @@ export function weekPlan(input: WeekInput): CardioWeek {
     const budget = onLadder || newRunner ? 0 : hardBudget(n),
       fixedHard = rules().filter(isHard).length,
       slots: ('hard1' | 'hard2' | 'long' | 'easy')[] = [];
-    if (free > 0 && n >= 2 && !(onLadder && act === 'run') && !week.some((s) => s.act !== 'class' && s.type === 'long'))
+    if (
+      free > 0 &&
+      n >= 2 &&
+      !plan.noLong &&
+      !(onLadder && act === 'run') &&
+      !week.some((s) => s.act !== 'class' && s.type === 'long')
+    )
       slots.push('long');
     for (let h = fixedHard; h < budget && slots.length < free; h++) slots.push(h === 0 ? 'hard1' : 'hard2');
     while (slots.length < free) slots.push('easy');
     // Race plans 6a, E1 (contradiction 16): with running picked, the long session is a run, and with a long run the
     // hard session goes to the first other activity picked, in a fixed order: ride, row, swim.
-    const longAct: Sport = runs ? 'run' : act,
-      other = runs && slots.includes('long') ? HARD_ORDER.find((a) => plan.acts.includes(a)) : undefined,
-      hardAct: Sport = other ?? act;
+    // Batch G: with counts the long session goes by longActOf (a run with Run picked, else the activity with the most
+    // sessions), and the hard one to the first of ride, row and swim with a session left, else the activity with the
+    // most left.
+    const longAct: Sport = runs ? 'run' : left ? (longActOf({ acts: plan.acts, per: left }) ?? act) : act,
+      other =
+        runs && slots.includes('long')
+          ? HARD_ORDER.find((a) => plan.acts.includes(a) && (!left || (left[a] ?? 0) > 0))
+          : undefined,
+      hardAct = (): Sport =>
+        left
+          ? ((runs && slots.includes('long') ? HARD_ORDER.find((a) => (left[a] ?? 0) > 0) : undefined) ??
+            mostOf(left, SPORT_ORDER) ??
+            act)
+          : (other ?? act);
     // E2 (R10): a new runner never has a suggested run next to a run; some running, never three run days in a row.
     const level = runs ? plan.runLevel : undefined,
       runOn = (d: number): boolean => rules().some((x) => x.day === d && x.act === 'run'),
@@ -628,14 +753,42 @@ export function weekPlan(input: WeekInput): CardioWeek {
     let easyNo = 0;
     for (const slot of slots) {
       if (free <= 0) break;
+      // With counts, nothing past them: an activity whose sessions the days before a change already had gets no more
+      // (review, S3), the long one included.
+      if (left && (mostOf(left, SPORT_ORDER) == null || (slot === 'long' && (left[longAct] ?? 0) <= 0))) continue;
       const s: CardioSession =
         slot === 'long'
           ? { id: '', day: 0, act: longAct, type: 'long' }
           : slot === 'easy'
-            ? { id: '', day: 0, act: easyAct(plan, act, easyNo), type: 'easy' }
-            : { id: '', day: 0, act: hardAct, type: slot === 'hard1' ? 'intervals' : 'tempo' };
+            ? {
+                id: '',
+                day: 0,
+                act: left ? (mostOf(left, SPORT_ORDER) ?? act) : easyAct(plan, act, easyNo),
+                type: 'easy',
+              }
+            : { id: '', day: 0, act: hardAct(), type: slot === 'hard1' ? 'intervals' : 'tempo' };
       let day: number | undefined;
       const easyDay = (): number | undefined => {
+        // Batch G: with counts, the activity keeps its count; where it can't go (a run next to a run, R10), another
+        // with a session left goes there instead, most left first, and the run waits for a day that takes it.
+        if (left) {
+          const me = s.act as Sport,
+            cands = [
+              me,
+              ...SPORT_ORDER.filter((a) => a !== me && (left[a] ?? 0) > 0).sort(
+                (a, b) => (left[b] ?? 0) - (left[a] ?? 0),
+              ),
+            ];
+          for (const a of cands) {
+            const d = PREFER.easy.find((x) => open(x) && runFits({ act: a }, x));
+            if (d != null) {
+              s.act = a;
+              return d;
+            }
+          }
+          if (cands.includes('run')) s.act = 'run';
+          return undefined;
+        }
         const d = PREFER.easy.find((x) => open(x) && runFits(s, x));
         if (d != null || s.act !== 'run') return d;
         // E2: a run that can't fit goes to another activity picked, if there is one.
@@ -650,11 +803,16 @@ export function weekPlan(input: WeekInput): CardioWeek {
       else {
         const ok = (sameDay: boolean) => (d: number) =>
           !closed.has(d) && !off.has(d) && keyAllowed(plan, rules(), legs, s, d, sameDay) && runFits(s, d);
-        day = PREFER[slot].find(ok(false)) ?? PREFER[slot].find(ok(true));
-        // Nowhere for it without breaking a rule: an easy session instead.
+        // The day picked for the longer session is tried first (Your week, 27 Dec).
+        const order =
+          slot === 'long' && plan.longDay != null
+            ? [plan.longDay, ...PREFER.long.filter((x) => x !== plan.longDay)]
+            : PREFER[slot];
+        day = order.find(ok(false)) ?? order.find(ok(true));
+        // Nowhere for it without breaking a rule: an easy session instead (batch G: of the same activity, with counts).
         if (day == null) {
           s.type = 'easy';
-          s.act = easyAct(plan, act, easyNo);
+          if (!left) s.act = easyAct(plan, act, easyNo);
           day = easyDay();
         }
       }
@@ -683,16 +841,18 @@ export function weekPlan(input: WeekInput): CardioWeek {
       // Too long for the cap even at its shortest: an easy session on the same day.
       if (isHard(s) && shortest(s) > cap.mins) {
         s.type = 'easy';
-        s.act = easyAct(plan, act, easyNo);
+        if (!left) s.act = easyAct(plan, act, easyNo);
         delete s.fmt;
       }
       if (isHard(s) && other && s.act === other) hardTo = other;
+      else if (left && isHard(s) && runs && slots.includes('long') && s.act !== 'run' && isSport(s.act)) hardTo = s.act;
       if (s.type === 'easy') easyNo++;
       if (onLadder && s.act === 'run') {
         s.type = 'easy';
         s.rw = true;
       }
       week.push(s);
+      if (left && isSport(s.act)) left[s.act] = Math.max(0, (left[s.act] ?? 0) - 1);
       free--;
     }
     // With five or more sessions, the first suggested easy one after the long session is a recovery session (research
@@ -801,12 +961,14 @@ export function buildSteps(
     if (!mine?.km && !mine?.mins) continue;
     const cap = capFor(longest, s.act);
     if (s.km) {
-      const want = Math.min(Math.floor(s.km * 11) / 10, cap.km);
+      // A run: 10% or 0.5 km more, whichever is larger (running.md row 6); others 10%. Never past the cap.
+      const step = Math.floor(s.km * 11) / 10,
+        want = Math.min(s.act === 'run' ? Math.max(step, s.km + 0.5) : step, cap.km);
       if (want > s.km) out.push({ id: s.id, km: Math.floor(want * 10) / 10 });
     } else if (s.mins) {
-      // To the nearest 5 minutes (45 becomes 50) when that's within 15%; else down to the 5 below. Never past the cap.
-      const near = Math.round((s.mins * 1.1) / 5) * 5,
-        want = Math.min(near - s.mins <= s.mins * 0.15 ? near : round5(s.mins * 1.1), capMins(cap.mins));
+      // 10% more, down to the 5, or 5 minutes more, whichever is larger (running.md row 6, as goal plans step; L1
+      // review S2 and re-review). Never past the cap.
+      const want = Math.min(Math.max(round5(s.mins * 1.1), s.mins + 5), capMins(cap.mins));
       if (want > s.mins) out.push({ id: s.id, mins: want });
     }
   }
@@ -814,7 +976,7 @@ export function buildSteps(
 }
 /** The cap for one activity: its own longest when known (running batch 1), else the longest of any. */
 const capFor = (longest: Longest | null | undefined, act: Activity) =>
-  capOf(longest?.by ? (longest.by[act] ?? null) : longest);
+  capOf(longest?.by ? (longest.by[act] ?? null) : longest, act);
 /** Running batch 1, Q11: a run more than double its longest in the last 30 days (size only, with the usual step). */
 function doubleOf(
   p: Pick<Planned, 'act' | 'km' | 'mins'>,
@@ -822,10 +984,10 @@ function doubleOf(
 ): Planned['double'] | undefined {
   if (p.act !== 'run') return undefined;
   const l = longest?.by ? longest.by.run : longest;
-  if (p.km != null && l?.km && p.km > 2 * l.km)
-    return { longest: l.km, next: Math.floor(l.km * SESSION_CAP * 10) / 10, unit: 'km' };
+  // The usual next step is the cap (capOf), so the card and the cap agree.
+  if (p.km != null && l?.km && p.km > 2 * l.km) return { longest: l.km, next: capOf(l, 'run').km, unit: 'km' };
   if (p.km == null && p.mins != null && l?.mins && p.mins > 2 * l.mins)
-    return { longest: l.mins, next: capMins(Math.floor(l.mins * SESSION_CAP)), unit: 'min' };
+    return { longest: l.mins, next: capMins(capOf(l, 'run').mins), unit: 'min' };
   return undefined;
 }
 /**
@@ -847,10 +1009,13 @@ function ownWeek(input: WeekInput): CardioWeek {
     week: CardioSession[] = [...locked, ...listed.filter((s) => !s.any).map((s) => ({ ...s }))],
     rules = (): CardioSession[] => ruleList(week, xs),
     open = (d: number): boolean => !closed.has(d) && !rules().some((x) => x.day === d);
-  const anys = listed
-    .filter((s) => s.any)
-    .map((s) => ({ ...s }))
-    .sort((a, b) => Number(isKey(b)) - Number(isKey(a)));
+  // An any-day session already in the week from before a mid-week change (locked) isn't placed a second time
+  // (review of batch G, M2).
+  const lockedIds = new Set(locked.filter((s) => s.any).map((s) => s.id)),
+    anys = listed
+      .filter((s) => s.any && !lockedIds.has(s.id))
+      .map((s) => ({ ...s }))
+      .sort((a, b) => Number(isKey(b)) - Number(isKey(a)));
   for (const s of anys) {
     const pref = isHard(s) ? PREFER.hard1 : s.act !== 'class' && s.type === 'long' ? PREFER.long : PREFER.easy,
       order = [s.day, ...pref.filter((d) => d !== s.day)];
@@ -999,9 +1164,11 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
     })
     // F4: with running starting later ("Start running in two weeks"), the runs before that day are left out.
     .filter((x) => !beforeRuns(plan, x));
+  // Batch G (running row 20): the fourth easy session picked, in the weeks the long run passes two hours; placed as an
+  // any-day session of your own week is, round the runs.
   // Your other sessions, placed round the runs as your own week does (6b: round a ride or swim plan's sessions).
   const others = plan.fixed.filter((s) => s.act !== act),
-    rest =
+    placed =
       others.length || plan.extra?.length
         ? ownWeek({
             ...input,
@@ -1009,6 +1176,33 @@ function goalWeek(input: WeekInput, g: Goal): CardioWeek {
             locked: [...(input.locked ?? []), ...runs],
           }).sessions
         : [];
+  // Batch G (running row 20; open point 3): the fourth easy session picked, in the weeks the long run passes two hours,
+  // on the first day in the easy order that you could train without weights (`free`), with no run or other session
+  // of yours, and not closed; none that week when no day is left. Once in the week before a change, never again.
+  const four = fourthOn(g, input.date),
+    taken = new Set([...(input.locked ?? []), ...runs, ...placed].filter((x) => x.act !== 'walk').map((x) => x.day)),
+    free = new Set(input.free ?? [0, 1, 2, 3, 4, 5, 6]),
+    day =
+      four && !(input.locked ?? []).some((x) => x.id === FOURTH_ID)
+        ? PREFER.easy.find((d) => free.has(d) && !taken.has(d) && !closed.has(d))
+        : undefined,
+    fourth =
+      four && day != null
+        ? ownWeek({
+            ...input,
+            plan: {
+              ...plan,
+              goal: undefined,
+              own: true,
+              extra: [],
+              // The goal plan's weeks set its length (its easy runs'), not your own week's easier weeks; by minutes,
+              // a swim or row too (the research's rule 4: a swim may be set in minutes).
+              fixed: [{ id: FOURTH_ID, day, act: four.act, type: 'easy', keep: true, mins: four.mins }],
+            },
+            locked: [...(input.locked ?? []), ...runs, ...placed],
+          }).sessions
+        : [],
+    rest = [...placed, ...fourth];
   const sessions = [...runs, ...rest].sort((a, b) => WEEK_ORDER.indexOf(a.day) - WEEK_ORDER.indexOf(b.day));
   return {
     monday,
@@ -1117,9 +1311,6 @@ export function clashes(plan: CardioPlan, legs: readonly LegsDay[] = []): Clash[
     }
   return out;
 }
-
-/** "Saturday", for a weekday. */
-export const dayWord = (d: number): string => dayFull(d);
 /** A session's name: "Intervals", "Long run", "Easy ride", "Spin class". */
 export function sessionName(
   s: Pick<CardioSession, 'act' | 'type' | 'cls'> & { name?: string; walkStage?: true },
@@ -1343,10 +1534,14 @@ export function longStep(
   const cap = capOf(longest),
     out: { longMins?: number; longKm?: number } = {};
   if (plan.longKm != null && longest.km) {
-    const want = Math.min(Math.floor(plan.longKm * 11) / 10, cap.km, ceiling?.km ?? Number.POSITIVE_INFINITY);
+    // 10% or 0.5 km more, whichever is larger (running.md row 6; L1 review S2), within the cap and any ceiling.
+    const step = Math.max(Math.floor(plan.longKm * 11) / 10, plan.longKm + 0.5),
+      want = Math.min(step, cap.km, ceiling?.km ?? Number.POSITIVE_INFINITY);
     if (want > plan.longKm) out.longKm = Math.floor(want * 10) / 10;
   } else if (plan.longKm == null && longest.mins) {
-    const want = Math.min(round5(plan.longMins * 1.1), round5(cap.mins), ceiling?.mins ?? Number.POSITIVE_INFINITY);
+    // 10% (down to the 5) or 5 minutes more, whichever is larger, within the cap and any ceiling.
+    const step = Math.max(round5(plan.longMins * 1.1), plan.longMins + 5),
+      want = Math.min(step, round5(cap.mins), ceiling?.mins ?? Number.POSITIVE_INFINITY);
     if (want > plan.longMins) out.longMins = want;
   }
   return Object.keys(out).length ? out : null;
@@ -1357,6 +1552,15 @@ export function longStep(
  *  id, or one for a session not planned), what it was, and the time or distance if given. */
 export type { CardioLog };
 export const MAX_LOGS_A_DAY = 6;
+/** The id for the next session logged that wasn't planned ("x1", "x2"…), or null once the day has as many as it can
+ *  take. */
+export function nextExtraId(logs: readonly { id: string }[] | undefined): string | null {
+  const all = logs ?? [];
+  if (all.length >= MAX_LOGS_A_DAY) return null;
+  let n = 1;
+  while (all.some((l) => l.id === `x${n}`)) n++;
+  return `x${n}`;
+}
 /** The day's logs with a session ticked (or its time and distance changed): one entry per id. */
 export function tickLog(
   logs: readonly CardioLog[] | undefined,
@@ -1424,7 +1628,7 @@ export function runPace(d: string, logsOn: (d: string) => readonly CardioLog[] |
 /* ---------- frozen weeks (history.ts ledger) ---------- */
 /** A planned session as the history's ledger keeps it once its week is frozen (L4 r1 #4): [id, activity, type, class
  *  kind or '', minutes or 0, km or 0, interval format or '', flags (fixed 1, hard 2, key 4, easier 8, legs that day
- *  16), what to do, time of day or '']. Its date says the weekday. */
+ *  16), what to do, time of day or '']. Its place in the frozen week says the weekday (history.ts ex.cardioWeeks). */
 export type Frozen = [string, Activity, SessionType, string, number, number, string, number, string, string, string?];
 /** C8: an Other's name is kept as an 11th entry, only when it has one. */
 export const freezeSession = (p: Planned): Frozen => [
@@ -1611,12 +1815,24 @@ export function cleanCardio(raw: unknown): CardioPlan | undefined {
   }
   const usual = cleanUsual(r.usual);
   if (usual) out.usual = usual;
+  // Batch G: each activity's count, in a suggested week only, as saved; the total is then theirs with the set
+  // sessions. Never made up here (re-review, N1): a plan with one count builds its weeks exactly as before, past ones
+  // included; the screens share its count out to start from (perOf), and counts are kept once a change is saved.
+  const per = out.own ? undefined : cleanPer(r.per, out.acts);
+  if (per) {
+    out.per = per;
+    out.perWeek = Math.min(7, perTotal(per) + fixed.length);
+  }
   if (Array.isArray(r.days)) {
     const days = [
       ...new Set(r.days.filter((d): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6)),
     ].sort();
     if (days.length && days.length < 7) out.days = days;
   }
+  if (typeof r.at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.at)) out.at = r.at;
+  if (r.noLong === true) out.noLong = true;
+  else if (typeof r.longDay === 'number' && Number.isInteger(r.longDay) && r.longDay >= 0 && r.longDay <= 6)
+    out.longDay = r.longDay;
   const goal = cleanGoal(r.goal);
   if (goal) out.goal = goal;
   const extra: CardioExtra[] = [];

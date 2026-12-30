@@ -50,7 +50,7 @@ test('a 40-character plan name takes the card’s width at 320px, and no word br
   await sheet(page).getByRole('button', { name: 'Add', exact: true }).tap();
   await expect(sheet(page)).toHaveCount(0);
   const card = plans.locator('.plancard', { hasText: LONG });
-  await expect(card.locator('.ptgt')).toHaveText('Daily · 30 min · no exam');
+  await expect(card.locator('.ptgt')).toHaveText('30 min every day · no exam');
   const m = await card.locator('.phead').evaluate((head) => {
     const name = head.querySelector('.pname') as HTMLElement,
       tgt = head.querySelector('.ptgt') as HTMLElement,
@@ -95,7 +95,7 @@ for (const [width, user] of [
     // Work: a rota of weeks (How it repeats, Weeks in the rota, Week of the rota) and a day's Working / Day off.
     await openSettings(page);
     await app(page)
-      .getByRole('button', { name: /^Your week/ })
+      .getByRole('button', { name: /^Your day/ })
       .tap();
     await app(page)
       .getByRole('button', { name: /^Work, / })
@@ -105,14 +105,13 @@ for (const [width, user] of [
       await segTall(app(page).getByRole('radiogroup', { name: g }));
     await app(page).locator('.workday').first().locator('button').first().tap();
     await segTall(app(page).getByRole('radiogroup', { name: /: working$/ }));
-    // Your split: Days a week, and once a split is chosen, Easier week.
+    // Your split: once a split is chosen, Easier week.
     await toTab(page, 'Exercise');
     await app(page)
       .getByRole('button', { name: /^Your programme, / })
       .tap();
     await app(page).getByRole('button', { name: 'Change programme' }).tap();
     await expect(app(page).locator('.navbar h1')).toHaveText('Change programme');
-    await segTall(app(page).getByRole('radiogroup', { name: 'Days a week you can train' }));
     await app(page).getByRole('button', { name: 'Choose Full body, 3 days' }).tap();
     await sheet(page).getByRole('button', { name: 'Use Full body, 3 days' }).tap();
     await expect(page.locator('#toast')).toContainText('Done. Your past workouts are kept.');
@@ -134,13 +133,13 @@ test('the cardio sheet: the planned time only as a hint, never later than now, a
   await toTab(page, 'Exercise');
   await page.locator('#app .topbar').getByRole('button', { name: 'Cardio plan' }).tap();
   await app(page).getByRole('button', { name: 'Start a cardio plan' }).tap();
-  await app(page).getByRole('button', { name: 'Fixed sessions, None' }).tap();
-  await app(page).getByRole('button', { name: 'Add a fixed session' }).tap();
+  await app(page).getByRole('button', { name: 'Set sessions, None' }).tap();
+  await app(page).getByRole('button', { name: 'Add a set session' }).tap();
   await sheet(page).getByRole('radiogroup', { name: 'Day' }).getByRole('radio', { name: 'Saturday' }).tap();
   await sheet(page).getByRole('radiogroup', { name: 'Kind of session' }).getByRole('radio', { name: 'Long' }).tap();
   await sheet(page).getByLabel('Distance in km (optional)').fill('10');
   await sheet(page).getByRole('button', { name: 'Save' }).tap();
-  await expect(said(page)).toContainText('Fixed session added');
+  await expect(said(page)).toContainText('Set session added');
   await page.getByRole('button', { name: 'Back to Cardio plan' }).click();
   await expect(app(page).locator('.navbar h1')).toHaveText('Cardio plan');
   await page.getByRole('button', { name: 'Back to Exercise' }).click();

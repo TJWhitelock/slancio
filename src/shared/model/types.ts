@@ -1,5 +1,6 @@
 import type { MonthName } from '../limits.ts';
 import type { PhysioStore, PhysioTicks } from './physio.ts';
+import type { RecipeMarks } from './recipemarks.ts';
 import type { HomeKit, Level } from './library.ts';
 import type { FoodPrefs } from './foodprefs.ts';
 import type { LeaveOut } from './leaveout.ts';
@@ -13,8 +14,8 @@ export type Kind = 'routine' | 'study' | 'gym' | 'optional' | 'note' | 'free';
 export type Slot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 /** The day's meal slots (eating times, 22 Dec): the four meal kinds (`snack` the afternoon snack, as logged days have
  *  it) and the morning and evening snacks of eating 5 or 6 times a day. A day logs by slot; anything about food rather
- *  than the day (your own options, ideas, recipes) goes by its kind (defaults.ts kindOf), so the plan's `meals` and
- *  `picks` keep the four kinds. */
+ *  than the day (your own options, recipes) goes by its kind (defaults.ts kindOf), so the plan's `meals` keep the
+ *  four kinds. */
 export type DaySlot = Slot | 'amsnack' | 'evesnack';
 /** How many times a day (eating times, 22 Dec): 3, 5 or 6 stored; absent, 4. */
 export type Eats = 3 | 5 | 6;
@@ -54,6 +55,12 @@ export interface Exercise {
   /** Rest between sets in seconds, when the exercise came with its own (the prebuilt splits, Phase L4). Without it the
    *  rest comes from the exercise library (defaults.ts restSeconds). */
   rest?: number;
+  /** Agreed Q2 (batch G; physiosets.ts): the sets the app took off this lift of its own for the physio's entries, put
+   *  back when they stop counting. A change by hand drops it (the person's numbers then). */
+  px?: number;
+  /** Re-review S1: changed by hand in the workout's editor (any of its numbers or words): the person's lift, which the
+   *  physio's entries never take sets from. */
+  hand?: true;
 }
 export interface Workout {
   name: string;
@@ -74,12 +81,11 @@ export interface MealOpt {
    *  set, even to none, it is the answer for the diet type and the name isn't read. */
   has?: FoodTag[];
 }
-/** How a habit is logged: ticked (the default), counted (glasses of water), or in minutes (reading). */
+/** How a habit is logged: ticked (the default), counted (steps), or in minutes. */
 export type HabitType = 'tick' | 'count' | 'mins';
 export interface Habit {
   k: string;
   label: string;
-  sub: string;
   /** Left out for a tick. */
   t?: 'count' | 'mins';
   /** For a count or minutes: the day's goal. Reaching it counts as done. */
@@ -89,27 +95,28 @@ export interface Habit {
   /** Yoga batch A (19 Dec): a Yoga or Stretch habit made from the ready-made start, which offers the routines. Batch B
    *  (20 Dec): a Meditate one, which offers the techniques. */
   routine?: 'yoga' | 'stretch' | 'meditate';
+  /** Habits set-up (28 Dec): the ready-made start it was made from, which sets the habit sheet's questions. Left out:
+   *  one of the person's own. */
+  start?: HabitStart;
+  /** A tick's size in minutes (Read 5, 10 or 20; Meditate and Stretch 2, 5 or 10; an own tick's How long). Left out:
+   *  no size. */
+  size?: number;
 }
-export type HabitWhen = { days: number[] } | { times: number };
-export interface Pair {
-  t: string;
-  b: string;
-}
-export interface Card {
-  k: string;
-  from: number;
-  to: number;
-  title: string;
-  text: string;
-  list: string[];
-  go: '' | 'progress' | 'body';
-}
+/** Chosen days, times a week, or (habits set-up, 28 Dec) how often not chosen: `open`, shown every day and never
+ *  counted against one. Left out (`when` absent): every day. */
+export type HabitWhen = { days: number[] } | { times: number } | { open: true };
+/** The ready-made starts (habits set-up, 28 Dec), researched ones only (Tom's review, 28 Dec), in the order "Which
+ *  habits?" lists them; Yoga is offered in Settings only. */
+export const HABIT_STARTS = ['steps', 'water', 'stretch', 'meditate', 'read', 'yoga'] as const;
+export type HabitStart = (typeof HABIT_STARTS)[number];
+/** The daily starts (Tom's review, 28 Dec): every day, so no "How often" is kept for them; Steps alone keeps a count
+ *  (its goal a day), the others are ticks. */
+export const DAILY_STARTS: readonly HabitStart[] = ['steps', 'water', 'stretch', 'meditate', 'read'];
 
 export const NUM_SETTINGS = [
   'kcal',
   'protein',
   'studyMin',
-  'steps',
   'lifts',
   'pilates',
   'carbs',
@@ -119,8 +126,10 @@ export const NUM_SETTINGS = [
 ] as const;
 export type NumSetting = (typeof NUM_SETTINGS)[number];
 
-/** How food is tracked: ticking meals, entering the day's MyFitnessPal totals, or not at all. */
-export type FoodTrack = 'meals' | 'mfp' | 'off';
+/** How food is tracked (batch E, 29 Dec: app/lib/foodlog.ts has the four answers): the day's aims shown with nothing to
+ *  log ('aims', "Just show my targets"), ticking meals, macros by the day or meal by meal ('mfp', with
+ *  Settings.macroBy), or Nutrition off. */
+export type FoodTrack = 'aims' | 'meals' | 'mfp' | 'off';
 /** Which areas the person tracks. An area switched off is hidden and never counts; nothing in it is deleted. */
 export interface Track {
   train: boolean;
@@ -129,13 +138,14 @@ export interface Track {
   food: FoodTrack;
   /** Weigh-ins, on their own switch (they used to come with the habits). */
   weight: boolean;
-  /** Body measurements (waist, hips) and progress photos: reminders, and the measurements on Progress. */
+  /** Body measurements (waist, hips, chest, upper arm and thigh, every 4 weeks): reminders, the Body log's entries and
+   *  the measurements on Progress. */
   body: boolean;
   /** Calories shown beside protein. Off is protein-only: no calorie numbers or target anywhere. */
   kcal: boolean;
 }
-/** Body weight in kg, stone and pounds or pounds; height in cm or feet and inches; distance in km or miles; waist and
- *  hips in cm or inches. */
+/** Body weight in kg, stone and pounds or pounds; height in cm or feet and inches; distance in km or miles; body
+ *  measurements in cm or inches. */
 export interface Units {
   w: 'kg' | 'st' | 'lb';
   h: 'cm' | 'ft';
@@ -173,6 +183,9 @@ export interface Settings extends Record<NumSetting, number> {
   homeKit?: HomeKit[];
   /** The heaviest dumbbell (each), kg, when given: only for the "outgrown" card. */
   homeDbMax?: number;
+  /** "Days you could train" from Exercise's set-up (Your week, 27 Dec), 0 Sunday to 6 Saturday, sorted: the days the
+   *  gym days are placed in, and cardio goes on the rest. An input only (not dated): left out, not asked. */
+  trainDays?: number[];
   /** Ease training in the two weeks before the exam: a session fewer, a set fewer, the same weights. Weeks before
    *  21 Dec 2026 also added the freed time to study (dated.ts FREED_STUDY_UNTIL); since then it's an offer (taperoffer.ts). */
   taper: boolean;
@@ -182,7 +195,7 @@ export interface Settings extends Record<NumSetting, number> {
   className: string;
   /** What the person studies, for tagging study sessions (e.g. "Subject A"). Up to 12. */
   subjects: string[];
-  /** The answers used to suggest weeks of meals: diet, budget, cooking time, foods to avoid and allergens. Its diet
+  /** The meal preferences: diet, budget, cooking time, foods to avoid and allergens. Its diet
    *  is kept the same as `diet` (validate.ts), so readers of the answers follow the diet type. */
   mealPrefs: MealPrefs;
   /** Phase L5: the study plans (studyplans.ts), dated. Absent on plans from before (and null in the history for "not
@@ -195,7 +208,7 @@ export interface Settings extends Record<NumSetting, number> {
    *  weekly share (studyplans.ts monthShare), so an older app plans it the same; it counts as monthly only while its
    *  weekly figure is still that share (dated, as the plans are). */
   studyMonth?: Record<string, number>;
-  /** Track macros, day to day (owner, 18 Dec): 'meal' logs meal by meal; absent, the day's total. Dated, so a switch
+  /** Macros, day to day (owner, 18 Dec): 'meal' logs meal by meal; absent, the day's total. Dated, so a switch
    *  applies from today and a day gone by keeps how it was logged. */
   macroBy?: 'meal';
   /** Eating times (owner, 22 Dec): how many times a day, 3, 5 or 6 (absent: 4). Dated, so a change applies from the
@@ -215,8 +228,6 @@ export interface Settings extends Record<NumSetting, number> {
   topics?: Topics;
   /** Phase L6: the diet type (Vegetarian, Vegan, Pescatarian, Anything). Dated: a change applies from today. */
   diet: Diet;
-  /** Phase L6: meal reminders (shared/model/diet.ts MealTimes). Always set (none set: empty). */
-  mealTimes?: unknown;
   /** Phase L2: what the person likes to be called, shown on You in place of the account's email. '' when not given. */
   name?: string;
   /** The last name given on About you (15 Dec), shown with `name` in Settings and on You. '' when not given. */
@@ -282,7 +293,7 @@ export interface Setup {
   /** How food was logged when Diet was last switched off in Settings, while it stays off, so on again it comes back as
    *  it was, even switched the same day (the dated history keeps only how the day started). It goes along with the
    *  dated set-up, but nothing reads it from a day gone by. */
-  food?: 'meals' | 'mfp';
+  food?: Exclude<FoodTrack, 'off'>;
   /** First run (15 Dec): a new plan's set-up flow is under way. Only a first run goes through it; an area switched on
    *  later in Settings is set up with its card. Gone once every area is set up. */
   flow?: true;
@@ -301,14 +312,8 @@ export interface Setup {
   /** The split picked with Change on the slim Your week (a ready-made split's key), so it stays the person's pick
    *  after a reload while the days allow it; absent when the split was the suggestion. */
   splitPick?: string;
-}
-export interface Copy {
-  rules: Pair[];
-  guide: Pair[];
-  foodTips: string[];
-  tipsTitle: string;
-  kcalNote: string;
-  classNote: string;
+  /** Habits set-up (28 Dec): Habits was ticked on "What should Slancio plan?" and its pages are not finished yet. */
+  habits?: true;
 }
 export interface Cfg {
   v: 4;
@@ -317,11 +322,7 @@ export interface Cfg {
   order: string[];
   workouts: Record<string, Workout>;
   meals: Record<Slot, MealOpt[]>;
-  picks: Record<number, Partial<Record<Slot, string>>>;
   habits: Habit[];
-  flags: { bloods: boolean };
-  copy: Copy;
-  cards: Card[];
   /** Exercises no longer in any workout (after a programme replaced them), kept so their history still has names. */
   retired: Record<string, { n: string; u?: 'sec' }>;
   /** Weeks planned as busy (their Mondays): a workout fewer and half the study target. */
@@ -340,26 +341,18 @@ export interface Cfg {
    *  in its own part of the plan so a change of split never drops it. Not dated. Private: never in a share card, the
    *  feed, a CSV, a calendar file or a notification. Absent: never used. */
   physio?: PhysioStore;
+  /** Saved recipes and Logged before (batch H, 28 Dec; recipemarks.ts): recipe codes only, so they go with the
+   *  account. Absent until a recipe is saved or logged with Log it; another version is kept as it is. */
+  recipes?: RecipeMarks;
 }
 
-export interface Meas {
-  d: string;
-  waist: number | null;
-  hips: number | null;
-}
-export interface Blood {
-  d: string;
-  f: number | null;
-  h: number | null;
-  b: number | null;
-  v: number | null;
-  n: string;
-}
+/** The five body measurements (batch F, 28 Dec), in the order the sheet numbers them. */
+export const MEAS_KEYS = ['waist', 'hips', 'chest', 'arm', 'thigh'] as const;
+export type MeasKey = (typeof MEAS_KEYS)[number];
+/** One day's measurements, each in cm (null: not taken that day). `arm` is the upper arm. */
+export type Meas = { d: string } & Record<MeasKey, number | null>;
 export interface Body {
   meas: Meas[];
-  photos: string[];
-  bloods: Blood[];
-  checks: Record<string, string>;
 }
 
 export interface MealLog {
@@ -490,7 +483,6 @@ export interface Run {
 export interface Day {
   t?: Record<string, Tick>;
   meals?: Partial<Record<DaySlot, MealLog>>;
-  pick?: Partial<Record<DaySlot, string>>;
   extra?: Extra[];
   /** A block skipped (to: '') or moved just this week (to: the day). `plan` marks a skip the plan made, not the person
    *  (Phase I): 'next', a new workout that starts next week; 'aside', a rest day's own workout set aside. */

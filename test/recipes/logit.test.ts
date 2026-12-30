@@ -3,8 +3,8 @@
 // recipe page's button is "Log it": one of today's meals (as many as the eating times: 3 or 4), and it logs the size
 // shown, one portion of it, to that meal today: with Track macros its figures, with "Tick it's done" its name. A meal
 // logged already is said first (and checked again as it logs), and Undo puts it back. In Daily total mode (the default)
-// it adds the figures to today's totals instead. Always today, at the moment it logs. A recipe added to a day before this release still reads from
-// what the phone kept, and logging writes nothing there. Made-up people and recipes only (the made-up export).
+// it adds the figures to today's totals instead. Always today, at the moment it logs. Made-up people and recipes only
+// (the made-up export).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -14,12 +14,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import * as A from '../../src/app/lib/actions.ts';
 import { readDay } from '../../src/app/lib/docs.ts';
 import { setEatingTimes } from '../../src/app/lib/foodprefs.ts';
-import { addedRecipe } from '../../src/app/lib/ideas.ts';
-import { parseRecipe, type RecipeData, rememberRecipe } from '../../src/app/lib/recipepage.ts';
+import { parseRecipe, type RecipeData, recipeLogged, rememberRecipe } from '../../src/app/lib/recipepage.ts';
 import { loadRecipeStatus, recipeStatus } from '../../src/app/lib/recipestatus.ts';
-import { logItOn } from '../../src/app/lib/recipes.ts';
-import { _rereadRecipesForTest, keepRecipe, recipeLog } from '../../src/app/lib/recipestore.ts';
-import { IDEAS } from '../../src/app/lib/storage.ts';
+import { loggedFor, logItOn } from '../../src/app/lib/recipes.ts';
+import { recipeLog } from '../../src/app/lib/recipelog.ts';
 import {
   back,
   backTitle,
@@ -134,7 +132,6 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(`${WED}T12:30:00`));
   vi.stubGlobal('localStorage', fakeStorage());
-  _rereadRecipesForTest();
   macros();
   rememberRecipe(R);
   setUi({ date: WED, tab: 'food', settings: true, morePage: 'recipe', workout: false, sheet: null });
@@ -178,22 +175,30 @@ describe('the Nutrition tab’s top bar: the book icon, "Recipes"', () => {
       setUi({ tab: 'food', settings: true, morePage: p, workout: false, sheet: null });
       expect(backTitle()).toBe('Recipes');
     }
-    // A list's address names its meal and dish (a family, Something different's families, or a start chip).
-    const view = (v: Partial<NonNullable<Parameters<typeof hashOf>[0]['recipeList']>>) => ({
+    // Logged before and Recent (28 Dec): a list of their own, for a meal.
+    for (const [h, v] of [
+      ['#diet/recipelist/dinner/logged', { meal: 'dinner', of: 'logged' }],
+      ['#diet/recipelist/breakfast/recent', { meal: 'breakfast', of: 'recent' }],
+    ] as const) {
+      expect(parseHash(h), h).toEqual({ tab: 'food', settings: true, morePage: 'recipelist', recipeList: v });
+      expect(hashOf({ tab: 'food', settings: true, morePage: 'recipelist', recipeList: v })).toBe(h);
+    }
+    // An old list's address (a dish, Something different's families, a start chip, All: 25 Dec) opens the Recipes page
+    // with the same filters, under its own address.
+    const link = (v: Partial<NonNullable<ReturnType<typeof parseHash>>['recipeLink']>) => ({
       meal: 'dinner' as const,
-      family: null,
       families: [],
       start: null,
       ...v,
     });
     for (const [h, v] of [
-      ['#diet/recipelist/lunch/curry', view({ meal: 'lunch', family: 'curry' })],
-      ['#diet/recipelist/dinner/other:soup+pie', view({ families: ['soup', 'pie'] })],
-      ['#diet/recipelist/dinner/freezes', view({ start: 'freezes' })],
-      ['#diet/recipelist/snack/all', view({ meal: 'snack' })],
+      ['#diet/recipelist/lunch/curry', link({ meal: 'lunch', families: ['curry'] })],
+      ['#diet/recipelist/dinner/other:soup+pie', link({ families: ['soup', 'pie'] })],
+      ['#diet/recipelist/dinner/freezes', link({ start: 'freezes' })],
+      ['#diet/recipelist/snack/all', link({ meal: 'snack' })],
     ] as const) {
-      expect(parseHash(h), h).toEqual({ tab: 'food', settings: true, morePage: 'recipelist', recipeList: v });
-      expect(hashOf({ tab: 'food', settings: true, morePage: 'recipelist', recipeList: v })).toBe(h);
+      expect(parseHash(h), h).toEqual({ tab: 'food', settings: true, morePage: 'recipes', recipeLink: v });
+      expect(hashOf({ tab: 'food', settings: true, morePage: 'recipes' })).toBe('#diet/recipes');
     }
     for (const h of [
       '#diet/recipelist/lunch/martian',
@@ -304,20 +309,6 @@ describe('Log it: what it logs', () => {
     expect(toastMsg).toBe('Logged: Test bowl, every unit, in place of Made-up omelette');
     runUndo();
     expect(readDay(WED).meals?.dinner?.n).toBe('Made-up omelette');
-  });
-  it('a recipe added to a day before this release still reads, and logging writes nothing to what was kept', () => {
-    keepRecipe(R, new Set(['t-basic-01']));
-    const kept = JSON.stringify({
-      v: 4,
-      days: { [WED]: { rec: { dinner: { code: 't-basic-01', pct: 90, portions: 2 } } } },
-    });
-    localStorage.setItem(IDEAS, kept);
-    expect(addedRecipe(WED, 'dinner')?.rec).toEqual({ code: 't-basic-01', pct: 90, portions: 2 });
-    const idea = recipeLog(R, 90);
-    if (!idea) throw new Error('no size');
-    A.logRecipe('lunch', idea);
-    expect(localStorage.getItem(IDEAS)).toBe(kept);
-    expect(addedRecipe(WED, 'dinner')?.n).toBe('Test bowl, every unit');
   });
 });
 
@@ -459,5 +450,44 @@ describe('the book icon offline', () => {
     });
     await loadRecipeStatus(true);
     expect(recipeStatus()).toBe(false);
+  });
+});
+
+describe('Log it: Logged before (28 Dec)', () => {
+  const idea = (): NonNullable<ReturnType<typeof recipeLog>> => {
+    const i = recipeLog(R, 90);
+    if (!i) throw new Error('no size');
+    return i;
+  };
+  it('meal by meal: first in Logged before with today; the bar’s Undo takes it off again', () => {
+    expect(A.logRecipe('dinner', idea(), null, R.code, R.body.meal)).toBe(true);
+    expect(loggedFor(R.body.meal)).toEqual([{ c: R.code, m: R.body.meal, d: WED }]);
+    const done = recipeLogged(R.code, WED);
+    if (!done) throw new Error('not logged');
+    A.unlogRecipe(done.undo);
+    expect(loggedFor(R.body.meal)).toEqual([]);
+    expect(readDay(WED).meals?.dinner).toBeUndefined();
+  });
+  it('Daily total: the same; logged again on a later day it moves to that day, and Undo brings back the earlier one', () => {
+    macros((c) => {
+      delete c.settings.macroBy;
+    });
+    expect(A.logRecipe('dinner', idea(), null, R.code, R.body.meal)).toBe(true);
+    vi.setSystemTime(new Date(`${THU}T12:30:00`));
+    expect(A.logRecipe('dinner', idea(), null, R.code, R.body.meal)).toBe(true);
+    expect(loggedFor(R.body.meal).map((x) => x.d)).toEqual([THU]);
+    const done = recipeLogged(R.code, THU);
+    if (!done) throw new Error('not logged');
+    A.unlogRecipe(done.undo);
+    expect(loggedFor(R.body.meal).map((x) => x.d)).toEqual([WED]);
+  });
+  it('nothing logged (a meal it would replace, not named): nothing in Logged before; no code, nothing noted', () => {
+    macros(() => {}, {
+      [WED]: { meals: { dinner: { id: 'own', n: 'Made-up omelette', kcal: 500, p: 30, done: true } } },
+    });
+    expect(A.logRecipe('dinner', idea(), null, R.code, R.body.meal)).toBe(false);
+    expect(loggedFor(R.body.meal)).toEqual([]);
+    expect(A.logRecipe('lunch', idea())).toBe(true);
+    expect(loggedFor(R.body.meal)).toEqual([]);
   });
 });

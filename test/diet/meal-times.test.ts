@@ -5,31 +5,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cfg, readDay } from '../../src/app/lib/docs.ts';
 import { commit } from '../../src/app/lib/changes/dated.ts';
 import { dayCounts } from '../../src/app/lib/plan.ts';
-import { SLOT_TIME } from '../../src/app/lib/today.ts';
-import { logAte, logIdea, logRecent, mealRow } from '../../src/app/lib/mealweek.ts';
-import { loadIdeaPrefs } from '../../src/app/lib/mealweek.ts';
+import { logAte, logPortion, logRecent } from '../../src/app/lib/logfood.ts';
 import {
   DEFAULT_WINDOWS,
-  dueReminders,
-  MEAL_PART,
   mealAnchor,
-  mealClash,
   mealKey,
-  mealReminders,
   mealWhen,
   mealWindows,
-  partLabel,
-  partOf,
   placeMeals,
-  setMealReminder,
   setMealTime,
   tickTime,
 } from '../../src/app/lib/mealtimes.ts';
 import { addD } from '../../src/shared/model/dates.ts';
-import { defaultCfg, SLOTS } from '../../src/shared/model/defaults.ts';
-import { mergePlan } from '../../src/shared/model/merge.ts';
-import type { Block, Cfg, MealLog, Slot } from '../../src/shared/model/types.ts';
-import { cleanCfg } from '../../src/shared/model/validate.ts';
+import type { Block, MealLog, Slot } from '../../src/shared/model/types.ts';
 import { MON, useDocs } from '../fixtures.ts';
 
 const TODAY = addD(MON, 16); // Wednesday of the plan's third week
@@ -48,29 +36,12 @@ const B = (id: string, s: string, e: string, label: string, kind: Block['kind'] 
 });
 
 describe('meals sit by part of the day', () => {
-  it('Breakfast · morning, Lunch · midday, Dinner · evening, snacks between', () => {
-    expect(SLOTS.map(partLabel)).toEqual([
-      'Breakfast · morning',
-      'Lunch · midday',
-      'Dinner · evening',
-      'Snack · between meals',
-    ]);
-    // The old fixed times each fall in their meal's part of the day (the move from clock times to parts).
-    for (const s of SLOTS) expect(partOf(SLOT_TIME[s]), s).toBe(MEAL_PART[s]);
-    expect([partOf('06:00'), partOf('10:59'), partOf('11:00'), partOf('14:30'), partOf('17:30')]).toEqual([
-      'morning',
-      'morning',
-      'midday',
-      'between',
-      'evening',
-    ]);
-  });
   it('a meal logged with a tick time shows it; one logged before tick times (or with none) its name only (14 Dec)', () => {
     const old: MealLog = { id: 'own', n: 'Soup', kcal: 300, p: 12, done: true },
       now: MealLog = { ...old, at: '13:05' };
-    expect(mealWhen('lunch', old)).toEqual({ part: 'midday', label: 'Lunch', at: null });
-    expect(mealWhen('lunch', now)).toEqual({ part: 'midday', label: 'Lunch · 13:05', at: '13:05' });
-    expect(mealWhen('dinner')).toEqual({ part: 'evening', label: 'Dinner', at: null });
+    expect(mealWhen('lunch', old)).toEqual({ label: 'Lunch', at: null });
+    expect(mealWhen('lunch', now)).toEqual({ label: 'Lunch · 13:05', at: '13:05' });
+    expect(mealWhen('dinner')).toEqual({ label: 'Dinner', at: null });
     expect(mealWhen('lunch', { ...now, done: false }).at).toBeNull();
   });
 });
@@ -84,16 +55,6 @@ describe('the Planner’s rough windows (hidden) and clashes', () => {
       lunch: DEFAULT_WINDOWS.lunch,
       dinner: DEFAULT_WINDOWS.dinner,
     });
-  });
-  it('a span overlapping a window clashes, and with a gap, so does one straight after it', () => {
-    const w = mealWindows([]);
-    expect(mealClash('12:30', '13:30', w)).toBe('lunch');
-    expect(mealClash('14:30', '15:30', w)).toBeNull();
-    expect(mealClash('14:30', '15:30', w, 60)).toBe('lunch');
-    expect(mealClash('15:00', '16:00', w, 60)).toBeNull();
-    expect(mealClash('17:45', '', w)).toBe('dinner'); // no end counts as 30 minutes
-    expect(mealClash('10:00', '11:00', w)).toBeNull();
-    expect(mealClash('', '11:00', w)).toBeNull();
   });
 });
 
@@ -158,9 +119,7 @@ describe('ticking records the time; it can be changed', () => {
     if (!r.ok) throw new Error(r.problem);
     expect(r.days[TODAY]?.meals?.lunch?.at).toBe('13:10');
     commit(r);
-    const idea = mealRow(cfg(), loadIdeaPrefs(cfg()).prefs, readDay, TODAY, 'dinner').idea;
-    if (!idea) throw new Error('no idea');
-    const i = logIdea(cfg(), readDay, TODAY, 'dinner', idea, { at: '19:45' });
+    const i = logPortion(cfg(), readDay, TODAY, 'dinner', { n: 'Bean stew', kcal: 500, p: 25 }, { at: '19:45' });
     expect(i.ok && i.days[TODAY]?.meals?.dinner?.at).toBe('19:45');
     const rc = logRecent(cfg(), readDay, TODAY, { n: 'Toast', kcal: 200, p: 8 }, 'breakfast', { at: 'nonsense' });
     expect(rc.ok && rc.days[TODAY]?.meals?.breakfast && 'at' in rc.days[TODAY].meals.breakfast).toBe(false);
@@ -179,49 +138,5 @@ describe('ticking records the time; it can be changed', () => {
     const before = JSON.stringify(dayCounts(TODAY));
     commit(setMealTime(cfg(), readDay, TODAY, 'lunch', '15:00') as never);
     expect(JSON.stringify(dayCounts(TODAY))).toBe(before);
-  });
-});
-
-describe('meal reminders (optional, each with its own time)', () => {
-  it('none by default; set, change and turn off with Undo; due only when not logged', () => {
-    useDocs();
-    expect(mealReminders(cfg())).toEqual({});
-    const r = setMealReminder(cfg(), 'lunch', '12:30');
-    if (!r.ok) throw new Error(r.problem);
-    const undo = commit(r);
-    commit(setMealReminder(cfg(), 'breakfast', '08:00') as never);
-    expect(mealReminders(cfg())).toEqual({ lunch: '12:30', breakfast: '08:00' });
-    // The first one's Undo would put back more than it changed.
-    expect(undo()).toBe("It has changed since, so it wasn't put back");
-    expect(dueReminders(cfg(), readDay(TODAY), '12:45')).toEqual(['breakfast', 'lunch']);
-    expect(
-      dueReminders(cfg(), { meals: { breakfast: { id: 'own', n: 'Toast', kcal: 0, p: 0, done: true } } }, '12:45'),
-    ).toEqual(['lunch']);
-    expect(dueReminders(cfg(), { off: 'Holiday' }, '12:45')).toEqual([]);
-    expect(dueReminders(cfg(), undefined, '07:00')).toEqual([]);
-    commit(setMealReminder(cfg(), 'breakfast', null) as never);
-    expect(mealReminders(cfg())).toEqual({ lunch: '12:30' });
-    expect(setMealReminder(cfg(), 'lunch', '25:00')).toMatchObject({ ok: false, reason: 'bad-time' });
-    // Back as it was after the first: its Undo works again.
-    expect(undo()).toBeUndefined();
-    expect(mealReminders(cfg())).toEqual({});
-    // Not while food isn't tracked as meals.
-    cfg().settings.track.food = 'mfp';
-    expect(dueReminders(cfg(), readDay(TODAY), '23:00')).toEqual([]);
-  });
-  it('never written over when a newer version saved them', () => {
-    useDocs({}, (c) => {
-      c.settings.mealTimes = { v: 2, remind: { lunch: '12:00' } };
-    });
-    expect(setMealReminder(cfg(), 'lunch', '13:00')).toMatchObject({ ok: false, reason: 'read-only' });
-    expect(mealReminders(cfg())).toEqual({});
-  });
-  it('sync: this phone’s plan, kept whole, keeps its own', () => {
-    const base = cleanCfg(defaultCfg()),
-      theirs = {
-        ...base,
-        settings: { ...base.settings, mealTimes: { v: 1, remind: { lunch: '12:30' } } },
-      } as Cfg;
-    expect(mergePlan(base, theirs, TODAY).settings.mealTimes).toEqual({ v: 1, remind: {} });
   });
 });

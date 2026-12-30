@@ -1,22 +1,18 @@
-// Phase L5 review r2 (L5-logic-r2.md): renames show the current name on every day, compacted or not; the exam sheet's
-// name is the first plan's; the timer's own block keeps an earlier tick; the same time logged twice on a ticked block
-// counts once; the Study minimum with no plans says so. Made-up data only ("Practice Exam", "Part A", "Spanish").
+// Phase L5 review r2 (L5-logic-r2.md): the ledger keeps no exam names or ids; the timer's own block keeps an earlier
+// tick; the same time logged twice on a ticked block counts once; the Study minimum with no plans says so. Made-up data
+// only ("Practice Exam", "Part A", "Spanish").
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
 import { setStudyMinutes, startRun, stopRun, tick, tickExtra } from '../../src/app/lib/changes/day.ts';
-import * as PC from '../../src/app/lib/changes/plan.ts';
 import * as S from '../../src/app/lib/changes/study.ts';
-import { examTitleOn, isFrozen, ledgerJudge } from '../../src/app/lib/dated.ts';
-import { allDocs, cfg, readDay } from '../../src/app/lib/docs.ts';
-import { cleanHistory, compactHistory, type DatedCfg } from '../../src/app/lib/history.ts';
+import { cfg, readDay } from '../../src/app/lib/docs.ts';
+import { ledgerJudge } from '../../src/app/lib/dated.ts';
+import { cleanHistory, compactHistory, type DatedCfg, historyOf, withHistory } from '../../src/app/lib/history.ts';
 import { studyOn } from '../../src/app/lib/study.ts';
-import * as P from '../../src/app/lib/studyplans.ts';
-import { examLine } from '../../src/app/lib/today.ts';
 import * as U from '../../src/app/lib/ui.ts';
 import { addD } from '../../src/shared/model/dates.ts';
-import { FIRST_PLAN_ID, type StudyPlan } from '../../src/shared/model/studyplans.ts';
 import type { Cfg } from '../../src/shared/model/types.ts';
-import { cleanCfg, cleanDay } from '../../src/shared/model/validate.ts';
+import { cleanDay } from '../../src/shared/model/validate.ts';
 import { MON, useDocs as setDocs } from '../fixtures.ts';
 
 const D = (n: number): string => addD(MON, n);
@@ -31,112 +27,25 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
-const plan = (o: Partial<StudyPlan> & { id: string; name: string }): StudyPlan => ({
-  shade: 0,
-  target: 'weekly',
-  week: 0,
-  days: [0, 0, 0, 0, 0, 0, 0],
-  exams: [],
-  ...o,
-});
-const DAYS = Array.from({ length: 20 }, (_, i) => D(i));
-/** The exam's name on each day's exam line ("Your exam" for none). */
-const names = (): string[] => DAYS.map((d) => (examLine(d) ?? '').replace(/ (in|is) .*$/, ''));
 
-describe('#1 renames show the current name on every day gone by, compacted or not', () => {
-  it('an unnamed exam, the plans stored, then the first plan renamed: every day reads the new name', () => {
+describe('the ledger keeps no exam names or ids: nothing reads them', () => {
+  it('compaction writes none, and a stored ledger’s are dropped on load', () => {
     setDocs({}, (c) => {
-      c.settings.exam = D(40);
-    });
-    expect(new Set(names())).toEqual(new Set(['Your exam']));
-    setNow(D(2));
-    expect(S.savePlans(P.studyPlans(), D(2)).ok).toBe(true);
-    setNow(D(10));
-    expect(S.editPlan(FIRST_PLAN_ID, { name: 'Practice Exam' }, D(10)).ok).toBe(true);
-    expect(new Set(names())).toEqual(new Set(['Practice Exam']));
-    // Compacted: the frozen days follow renames too.
-    allDocs().cfg = { t: 2, data: compactHistory(cfg(), ledgerJudge(D(30)), { from: MON, today: D(30), target: 0 }) };
-    expect(isFrozen(D(3))).toBe(true);
-    expect(new Set(names())).toEqual(new Set(['Practice Exam']));
-    setNow(D(30));
-    expect(S.editPlan(FIRST_PLAN_ID, { name: 'Bar course' }, D(30)).ok).toBe(true);
-    expect(new Set(names())).toEqual(new Set(['Bar course']));
-    // Saved and loaded: the same.
-    const saved = JSON.parse(JSON.stringify(cfg())) as DatedCfg;
-    allDocs().cfg = { t: 3, data: { ...cleanCfg(saved), history: cleanHistory(saved.history) } as Cfg };
-    expect(new Set(names())).toEqual(new Set(['Bar course']));
-    // Back to unnamed: "Your exam" again everywhere.
-    expect(S.editPlan(FIRST_PLAN_ID, { name: 'Study' }, D(30)).ok).toBe(true);
-    PC.saveExam('', D(40));
-    expect(new Set(names())).toEqual(new Set(['Your exam']));
-  });
-
-  it('an exam renamed, and a plan renamed, show the new names on days before', () => {
-    setDocs();
-    const on = (n: number): string => {
-      setNow(D(n));
-      return D(n);
-    };
-    S.savePlans(
-      [plan({ id: 'sp', name: 'Spanish', week: 60, exams: [{ id: 'x', name: 'Part A', date: D(40) }] })],
-      on(1),
-    );
-    expect(examTitleOn(D(5))).toBe('Part A');
-    S.saveExam('sp', 'Oral', D(40), 'x', on(10));
-    expect(new Set(DAYS.slice(1).map(examTitleOn))).toEqual(new Set(['Oral']));
-    S.saveExam('sp', '', D(40), 'x', on(11));
-    S.editPlan('sp', { name: 'Spanish B1' }, on(12));
-    expect(new Set(DAYS.slice(1).map(examTitleOn))).toEqual(new Set(['Spanish B1']));
-    // A plan removed since: its days keep the names they had then (they can no longer be looked up).
-    S.addPlan({ name: 'Other', target: 'weekly', week: 30 }, on(13));
-    S.removePlan('sp', D(13));
-    expect(examTitleOn(D(5))).toBe('Part A');
-    expect(examTitleOn(D(12))).toBe('Spanish B1');
-  });
-});
-
-describe('#1 the ledger keeps which exam a frozen day had, checked on load', () => {
-  it('keeps ids and names, drops junk', () => {
-    const ok = { from: MON, until: D(14), days: {}, targets: {}, weeks: {} };
-    const clean = (examRefs: unknown) =>
-      (cleanHistory({ v: 1, changes: [], ledger: { ...ok, examRefs } }) as { ledger?: { examRefs?: unknown } })?.ledger
-        ?.examRefs;
-    expect(
-      clean({
-        [MON]: ['p1', 'e1', '', 'Study'],
-        [D(1)]: ['', '', '', ''],
-        [D(2)]: ['sp', 'x', 'Part A', `Spanish${'s'.repeat(80)}`],
-        [D(3)]: ['bad id', 'x', '', ''],
-        [D(4)]: ['p1', 'e1', ''],
-        [D(5)]: ['p1', 'e1', 1, ''],
-        [D(30)]: ['p1', 'e1', '', ''],
-      }),
-    ).toEqual({
-      [MON]: ['p1', 'e1', '', 'Study'],
-      [D(1)]: ['', '', '', ''],
-      [D(2)]: ['sp', 'x', 'Part A', `Spanish${'s'.repeat(53)}`],
-    });
-    expect(clean([['p1', 'e1', '', '']])).toBeUndefined();
-  });
-});
-
-describe('#3 the exam sheet’s name is the first plan’s', () => {
-  it('renames the first plan, never the plan whose exam is next', () => {
-    setDocs({}, (c) => {
+      c.settings.exam = D(20);
       c.settings.examName = 'Practice Exam';
     });
-    S.savePlans(
-      [
-        plan({ id: FIRST_PLAN_ID, name: 'Practice Exam', week: 300, exams: [{ id: 'a', name: '', date: D(50) }] }),
-        plan({ id: 'sp', name: 'Spanish', week: 60, exams: [{ id: 'x', name: '', date: D(20) }] }),
-      ],
-      MON,
-    );
-    PC.saveExam('Bar finals', D(21));
-    expect(P.studyPlans().map((p) => p.name)).toEqual(['Bar finals', 'Spanish']);
-    expect(cfg().settings.examName).toBe('Bar finals');
-    // The date still goes to the exam the sheet shows (the next one).
-    expect(P.studyPlans()[1]?.exams[0]?.date).toBe(D(21));
+    const c = withHistory(cfg(), { ...structuredClone(cfg()), settings: { ...cfg().settings, lifts: 4 } }, D(1));
+    const out = compactHistory(c, ledgerJudge(D(30)), { from: MON, today: D(30), target: 0 }) as DatedCfg;
+    const ledger = historyOf(out)?.ledger as Record<string, unknown> | undefined;
+    expect(ledger?.exam).toBeDefined();
+    expect(ledger && 'examRefs' in ledger).toBe(false);
+    const ok = { from: MON, until: D(14), days: {}, targets: {}, weeks: {} };
+    const loaded = cleanHistory({
+      v: 1,
+      changes: [],
+      ledger: { ...ok, examRefs: { [MON]: ['p1', 'e1', '', 'Study'] } },
+    });
+    expect(Object.keys((loaded as { ledger?: object })?.ledger ?? {})).not.toContain('examRefs');
   });
 });
 

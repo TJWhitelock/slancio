@@ -1,7 +1,7 @@
 // One Today: Today opens first with the ring and the day as one timeline; finished things fold away; the tabs are
 // Today, Study, Train, Eat and Progress; Settings is behind the initial button.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { goTab, here } from './shell.ts';
+import { goTab, here, stripWeek } from './shell.ts';
 import { fixturePlan, seed } from './fixture.ts';
 
 const USER = 'home@example.com';
@@ -34,17 +34,17 @@ test('Today opens first, with the ring, what is next, and the day as one timelin
   await page.clock.setFixedTime(new Date(n.getFullYear(), n.getMonth(), n.getDate() - ((n.getDay() + 6) % 7), 12, 15));
   await page.goto('/');
   await expect(here(page)).toHaveText('Today');
-  // The page is titled Home (layout D), on Today; under it, the hero leads with "Start here" on day one, and after that with the next
-  // thing to do (or a line saying the day is clear).
+  // The page is titled Home (layout D), on Today; under it, the hero leads with the next thing to do (or a line saying
+  // the day is clear), on day one as on any other day (end-to-end review #17, 28 Dec).
   // Today says its day (combined review, 14 Dec).
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/);
-  // Day one: "Start here" leads, with what is on now under it (and that row marked in the schedule).
+  // Day one: what is on now leads (and that row is marked in the schedule), with the day's ring, as on any day.
   const hero = page.locator('.todayhero');
-  await expect(hero.getByRole('heading', { level: 2 })).toHaveText('Start here');
-  await expect(hero.locator('.next .over')).toHaveText('Now · 12:00–12:30');
+  await expect(hero.getByRole('heading', { level: 2 })).toHaveText('Fixtureblock Reading');
+  await expect(hero.locator('.over')).toHaveText('Now · 12:00–12:30');
   await expect(page.locator('ul.timeline li.row.next')).toContainText('Fixtureblock Reading');
-  // Day one's ring counts the getting-started steps the card lists (L1 r1a #9).
-  await expect(hero.getByRole('img', { name: /^0 of \d+ steps done$/ })).toBeVisible();
+  await expect(hero.getByRole('button', { name: /^0 of \d+ done today$/ })).toBeVisible();
+  await expect(hero.getByText('Start here')).toHaveCount(0);
   // Any other day has the day's ring: it says what it shows, in words, and its key opens on tap.
   await page.locator('.dayb').nth(1).click();
   const ringBtn = page.getByRole('button', { name: /^\d+ of \d+ done on this day/ });
@@ -67,7 +67,7 @@ test('Today opens first, with the ring, what is next, and the day as one timelin
   // Today is a day plan (option A, 16 Dec): a note is read, not opened (it is changed in Your week).
   await expect(wake.locator('button')).toHaveCount(0);
   // Ticking a row adds one to the day's count (there is no second count in a sticky bar any more). Read from the week
-  // strip, which says it for the chosen day: on day one the hero's ring counts the getting-started steps (L1 r1a #9).
+  // strip, which says it for the chosen day.
   const count = async () =>
     Number(
       ((await page.locator('.daynav .dayb[aria-current="true"] .sr').textContent()) ?? '').match(
@@ -155,7 +155,8 @@ test('a visible title on each tab, in a top bar with no line and no initial; no 
     // The bottom tab's name (Home, Health or Study); the segment says which.
     const h1 = head.getByRole('heading', {
       level: 1,
-      name: t === 'Today' ? /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ : t === 'Study' ? 'Study' : 'Health',
+      // Today's is its date (a button that picks a date, 28 Dec; the year when it isn't this year).
+      name: t === 'Today' ? /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( \d{4})?$/ : t === 'Study' ? 'Study' : 'Health',
     });
     await expect(h1).toBeVisible();
     expect(await h1.evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(20);
@@ -281,8 +282,7 @@ test('Study always acts on today, even if Today was left on another day', async 
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await goTab(page, 'Today');
-  // Exact: from 17:00 on a Sunday, Today's week card has a "Plan next week" button too.
-  await page.getByRole('button', { name: 'Next week', exact: true }).click();
+  await stripWeek(page, 1);
   await goTab(page, 'Study');
   await goTab(page, 'Today');
   await expect(page.locator('.daynav .dayb.tdy')).toHaveAttribute('aria-current', 'true');

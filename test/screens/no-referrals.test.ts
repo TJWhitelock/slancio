@@ -27,7 +27,11 @@ const REFERRAL = /\b(GPs?|doctors?|dietitians?|pharmacists?|physio(therapists?)?
 const ALLOWED: string[] = [
   'My physio’s exercises',
   'From your physio',
+  // Batch G (agreed Q2, Tom's review item 20): the person's own entries counted in a workout and in its weekly sets.
+  'from your physio',
   'Your physio may teach this differently. Go with their version.',
+  // What I share (Tom, 28 Dec): physio named as data that never leaves the phone, not a referral.
+  'weight, measurements, meals, habits, physio.',
 ];
 /** "My physio's exercises" (owner, 21 Dec) is kept in the plan's `physio` key: the word as code (a property, an object
  *  key or type field, a quoted key, an import path, a variable) is not something the app says. Its copy is in ALLOWED. */

@@ -13,8 +13,13 @@ async function big(page: Page, where: string): Promise<void> {
   for (const b of await page.locator(`${where} button:visible, ${where} [role="switch"]:visible`).all()) {
     const r = await b.boundingBox();
     if (!r) continue;
-    // A chip's hit area reaches 4px above and below it (button.chip::after), as everywhere in the app.
-    const pad = (await b.getAttribute('class'))?.includes('chip') ? 8 : 0;
+    // The hit area the button's ::after adds above and below, as drawn (L1 review: read, not assumed from the class).
+    const pad = await b.evaluate((e) => {
+      const a = getComputedStyle(e, '::after');
+      return a.content !== 'none' && a.display !== 'none' && a.position === 'absolute'
+        ? Math.max(0, -(Number.parseFloat(a.top) || 0) - (Number.parseFloat(a.bottom) || 0))
+        : 0;
+    });
     expect(Math.round(r.height + pad), `${await b.innerText()} height`).toBeGreaterThanOrEqual(44);
     expect(Math.round(r.width), `${await b.innerText()} width`).toBeGreaterThanOrEqual(44);
   }
@@ -43,9 +48,12 @@ test('a Meditate habit: techniques from its menu, steps first, breathing counts,
     sheet = page.locator('#sheet');
   await openSettings(page);
   await page.getByRole('button', { name: /^Habits/ }).tap();
-  await page.getByRole('button', { name: 'Add a habit' }).tap();
-  await sheet.getByRole('radio', { name: 'Meditate' }).tap();
-  await expect(sheet.getByLabel('Name')).toHaveValue('Meditate');
+  await page.getByRole('button', { name: '+ Add a habit' }).tap();
+  await sheet.getByRole('button', { name: 'Meditate', exact: true }).tap();
+  await expect(sheet.getByRole('heading', { name: 'Meditate' })).toBeVisible();
+  // Daily, with a size to pick (Tom's review, 28 Dec): Add waits for one.
+  await expect(sheet.getByRole('button', { name: 'Add', exact: true })).toBeDisabled();
+  await sheet.getByRole('group', { name: 'How long' }).getByRole('button', { name: '2 min' }).tap();
   await sheet.getByRole('button', { name: 'Add', exact: true }).tap();
   await expect(sheet).toHaveCount(0);
 
@@ -198,11 +206,12 @@ test('Wind-down is read, then ticked: no timer, no tone; Stop during the end ton
     sheet = page.locator('#sheet');
   await openSettings(page);
   await page.getByRole('button', { name: /^Habits/ }).tap();
-  await page.getByRole('button', { name: 'Add a habit' }).tap();
-  await sheet.getByRole('radio', { name: 'Meditate' }).tap();
+  await page.getByRole('button', { name: '+ Add a habit' }).tap();
+  await sheet.getByRole('button', { name: 'Meditate', exact: true }).tap();
+  await sheet.getByRole('group', { name: 'How long' }).getByRole('button', { name: '2 min' }).tap();
   await sheet.getByRole('button', { name: 'Add', exact: true }).tap();
   // The habit sheet offers the techniques too.
-  await page.getByRole('button', { name: /^Change Meditate/ }).tap();
+  await page.getByRole('button', { name: /^(Set up|Edit) Meditate/ }).tap();
   await sheet.getByRole('button', { name: 'Techniques' }).tap();
   await sheet.getByRole('button', { name: /^Wind-down/ }).tap();
   await expect(sheet.locator('ol.points li')).toHaveCount(5);
@@ -215,7 +224,7 @@ test('Wind-down is read, then ticked: no timer, no tone; Stop during the end ton
 
   // Stop while the end tone sounds counts as finished (review).
   await sheet.getByRole('button', { name: 'Done' }).tap();
-  await page.getByRole('button', { name: /^Change Meditate/ }).tap();
+  await page.getByRole('button', { name: /^(Set up|Edit) Meditate/ }).tap();
   await sheet.getByRole('button', { name: 'Techniques' }).tap();
   await sheet.getByRole('button', { name: /^Count the breath/ }).tap();
   await sheet.getByRole('group', { name: 'How long' }).getByRole('button', { name: '2 min' }).tap();

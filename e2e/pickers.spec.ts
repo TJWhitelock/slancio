@@ -3,7 +3,7 @@
 // changes.
 import { test, expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { fixturePlan, seed, who } from './fixture.ts';
-import { addToToday, openSettings, toTab } from './shell.ts';
+import { addFoodNow, addToToday, openSettings, toTab } from './shell.ts';
 import { pickDate, pickTime, spoken, timeField } from './pick.ts';
 
 const USER = 'pick@example.com';
@@ -343,7 +343,7 @@ test('single choices are one segmented control, read out as a group of options',
   // The food by week's macro choice, on Trends since 14 Dec (it was on Nutrition). Something logged first, so Trends
   // has charts.
   await toTab(page, 'Nutrition');
-  await page.getByRole('button', { name: '+20 g protein' }).click();
+  await addFoodNow(page, 'Shake', 20);
   await page.goto('/#you/trends');
   const show = page.getByRole('radiogroup', { name: 'Macro' });
   const first = show.getByRole('radio').first(),
@@ -397,7 +397,7 @@ test('keyboard focus stays on the day strip when the day changes', async ({ brow
   await page.getByRole('button', { name: 'Back to today' }).focus();
   await page.keyboard.press('Enter');
   await expect(strip.locator('.dayb.tdy')).toBeFocused();
-  // The week arrows at the strip's ends keep the focus too.
+  // Last week and Next week (off the screen, for screen readers) keep the focus too.
   const next = strip.getByRole('button', { name: 'Next week' }),
     last = strip.getByRole('button', { name: 'Last week' });
   await last.focus();

@@ -1,9 +1,9 @@
-// "Yes, add them" on the slim first run's Your week (owner, 25 Dec, the Recommended mockup): the sessions are listed
-// under the question on the same page, "+ Add a session" opens the session sheet over it, each row has ×, and there is
-// no page after it. Yes with none added: Next says "Add a session, or choose No." and moves to "+ Add a session". No
-// hides the list and the sessions aren't used; Yes again shows them. Made-up people only.
+// "Yes, add them" on Set sessions (owner, 25 Dec; Your week, 27 Dec): the sessions are listed under the question,
+// "+ Add a session" opens the session sheet over it, and each row has ×. Yes with none added: Next says "Add a session,
+// or choose No." and moves to "+ Add a session". No hides the list and the sessions aren't used; Yes again shows them.
+// Made-up people only.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { addSetSession, pickOption, pickTicks } from './pick.ts';
+import { addSetSession, logFood, pickOption, pickTicks } from './pick.ts';
 import { aboutYou } from './shell.ts';
 import { who } from './fixture.ts';
 
@@ -20,100 +20,104 @@ const next = (page: Page) => page.locator('section.flowstep > button.btn:not(.to
 const list = (page: Page) => page.locator('#app [data-q="cardio-list"]');
 const rows = (page: Page) => list(page).locator('.row.subjrow');
 
-/** About you and Your training, up to Your week with Monday, Wednesday and Friday. */
-async function toYourWeek(page: Page): Promise<void> {
+/** About you, Weight training and Cardio (Classes only), Your training and Your training week (Monday, Wednesday and
+ *  Friday), Cardio, then Set sessions. */
+async function toSets(page: Page, classes = false): Promise<void> {
   await aboutYou(page, { areas: ['Exercise', 'Nutrition'], quick: true });
+  const plan = page.getByRole('group', { name: 'What do you want to plan?' });
+  await plan.getByRole('button', { name: 'Weight training' }).click();
+  if (classes) await plan.getByRole('button', { name: 'Cardio' }).click();
+  await next(page).click();
   await expect(q(page)).toHaveText('Your training');
   await page.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();
   await pickOption(page, 'Lifting so far', 'Some');
   await pickOption(page, 'Main aim', 'General fitness');
   await next(page).click();
-  await expect(q(page)).toHaveText('Your week');
+  await expect(q(page)).toHaveText('Your training week');
   for (const d of ['Monday', 'Wednesday', 'Friday'])
     await page
       .getByRole('group', { name: 'Days you could train', exact: true })
       .getByRole('button', { name: d })
       .click();
+  await page.getByRole('group', { name: 'How long', exact: true }).getByRole('button', { name: '45 min' }).click();
+  await next(page).click();
+  if (classes) {
+    await expect(q(page)).toHaveText('Cardio');
+    await page
+      .getByRole('group', { name: 'Cardio you like', exact: true })
+      .getByRole('button', { name: 'Classes' })
+      .click();
+    await next(page).click();
+  }
+  await expect(q(page)).toHaveText('Set sessions');
 }
 const yesNo = (page: Page, v: 'No' | 'Yes, add them') =>
   page.getByRole('radiogroup', { name: SETQ }).getByRole('radio', { name: v }).click();
 
-test('Yes lists the sessions on Your week: add two, remove one, No and Yes keep it, then the plan has it', async ({
+test('Set sessions: Yes lists them with + Add, × removes one, No and Yes keep it; Classes answers Yes; the plan has it', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'slimseta@example.com');
-  await toYourWeek(page);
-  await expect(list(page)).toHaveCount(0);
-  // Classes and the answer agree: ticking Classes answers Yes and shows the list, with no class added by itself;
-  // No unticks Classes and hides the list.
-  const classes = page
-      .getByRole('group', { name: 'Cardio you like (optional)', exact: true })
-      .getByRole('button', { name: 'Classes' }),
-    yesRadio = page.getByRole('radiogroup', { name: SETQ }).getByRole('radio', { name: 'Yes, add them' });
-  await classes.click();
+  await toSets(page, true);
+  // Classes ticked on Cardio answers Yes here, with no class added by itself.
+  const yesRadio = page.getByRole('radiogroup', { name: SETQ }).getByRole('radio', { name: 'Yes, add them' });
   await expect(yesRadio).toHaveAttribute('aria-checked', 'true');
-  await expect(list(page).getByRole('button', { name: '+ Add a session' })).toBeVisible();
   await expect(rows(page)).toHaveCount(0);
   await expect(page.locator('#sheet')).toHaveCount(0);
-  await yesNo(page, 'No');
-  await expect(classes).toHaveAttribute('aria-pressed', 'false');
-  await expect(list(page)).toHaveCount(0);
-  await yesNo(page, 'Yes, add them');
-  // Yes doesn't open the sheet: the person taps "+ Add a session".
-  await page.waitForTimeout(800);
-  await expect(page.locator('#sheet')).toHaveCount(0);
-  await expect(list(page).getByRole('button', { name: '+ Add a session' })).toBeVisible();
   // Yes with none added: Next says so and moves to "+ Add a session"; the page stays.
   await next(page).click();
   await expect(page.getByRole('alert')).toHaveText('Add a session, or choose No.');
   await expect(list(page).getByRole('button', { name: '+ Add a session' })).toBeFocused();
-  await expect(q(page)).toHaveText('Your week');
-  // Two sessions from the sheet over the page, listed on it.
+  // Two sessions from the sheet over the page, listed on it; Classes liked still asks for a class.
   await addSetSession(page, { act: 'Swim', day: 'Tuesday', how: 'Easy' });
-  await expect(q(page)).toHaveText('Your week');
   await addSetSession(page, { act: 'Cycle', day: 'Saturday', how: 'Hard' });
   await expect(rows(page)).toHaveCount(2);
-  await expect(list(page).getByRole('button', { name: '+ Add another' })).toBeVisible();
-  // A set session's day stays a training day: Saturday's chip is on and won't go off.
+  await next(page).click();
+  await expect(page.getByRole('alert')).toHaveText('Add your class');
+  await addSetSession(page, { act: 'A class', day: 'Thursday' });
+  await expect(rows(page)).toHaveCount(3);
+  // × removes one (the swim); the others stay.
+  const swim = await rows(page).nth(0).locator('.what').textContent();
+  await rows(page)
+    .nth(0)
+    .getByRole('button', { name: /^Remove / })
+    .click();
+  await expect(rows(page)).toHaveCount(2);
+  // No hides the list; Yes shows it again, the sessions still there.
+  await yesNo(page, 'No');
+  await expect(list(page)).toHaveCount(0);
+  await yesNo(page, 'Yes, add them');
+  await expect(rows(page)).toHaveCount(2);
+  await page.screenshot({ path: 'test-results/slimsets/set-sessions-390.png', fullPage: true });
+  // A set session's day stays a training day: back on Your training week, Saturday's chip is on and stays on.
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(q(page)).toHaveText('Your training week');
   const sat = page
     .getByRole('group', { name: 'Days you could train', exact: true })
     .getByRole('button', { name: /^Saturday/ });
   await expect(sat).toHaveAttribute('aria-pressed', 'true');
   await sat.click();
   await expect(sat).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-q="avail"] .fhint')).toHaveText(/^Saturday stays on: your /);
-  // × removes one (the swim); the ride stays.
-  const swim = await rows(page).nth(0).locator('.what').textContent(),
-    ride = await rows(page).nth(1).locator('.what').textContent();
-  await rows(page)
-    .nth(0)
-    .getByRole('button', { name: /^Remove / })
-    .click();
-  await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page).locator('.what')).toHaveText(ride ?? '');
-  // Unticking Classes leaves the answer alone.
-  await classes.click();
-  await expect(classes).toHaveAttribute('aria-pressed', 'true');
-  await classes.click();
-  await expect(yesRadio).toHaveAttribute('aria-checked', 'true');
-  await expect(rows(page)).toHaveCount(1);
-  // No (with Classes ticked) unticks Classes and hides the list; Yes shows it again, the ride still there.
-  await classes.click();
-  await yesNo(page, 'No');
-  await expect(classes).toHaveAttribute('aria-pressed', 'false');
-  await expect(list(page)).toHaveCount(0);
-  // The "Saturday stays on" line goes with No (the session no longer holds the day).
-  await expect(page.locator('[data-q="avail"] .fhint')).not.toHaveText(/stays on/);
-  await yesNo(page, 'Yes, add them');
-  await expect(rows(page).locator('.what')).toHaveText(ride ?? '');
-  await page.screenshot({ path: 'test-results/slimsets/your-week-390.png', fullPage: true });
-  // Next goes on to Nutrition: no page after Your week.
+  await expect(page.locator('[data-q="avail"] .fhint[role="status"]')).toHaveText(/^Saturday stays on: your /);
+  await next(page).click();
+  // Cardio: Classes still liked (No then Yes kept the class).
+  await expect(q(page)).toHaveText('Cardio');
+  await next(page).click();
+  await expect(q(page)).toHaveText('Set sessions');
+  await next(page).click();
+  // Your week: the ride on Saturday, a set session (no Swap).
+  await expect(q(page)).toHaveText('Your week');
+  const satRow = page.locator('#app .ywrow').nth(5);
+  await expect(satRow).toContainText(/ride/i);
+  await expect(satRow.getByRole('button', { name: /^Swap/ })).toHaveCount(0);
   await next(page).click();
   await expect(q(page)).toHaveText('What you eat');
-  await page.getByRole('radiogroup', { name: 'Diet' }).getByRole('radio', { name: 'Everything', exact: true }).click();
+  await page.getByRole('radiogroup', { name: 'Diet' }).getByRole('radio', { name: 'No limits', exact: true }).click();
   await pickTicks(page, 'Allergies', ['None']);
+  await logFood(page, 'Enter the day’s totals');
   await next(page).click();
   await expect(q(page)).toHaveText('Your targets');
   await page.getByLabel('Height (cm)').fill('170');
@@ -133,13 +137,13 @@ test('Yes lists the sessions on Your week: add two, remove one, No and Yes keep 
   await page.context().close();
 });
 
-test('the sessions on Your week at 320 and 390 px with 200% text: no overlap, no word split, nothing off the screen', async ({
+test('the set sessions at 320 and 390 px with 200% text: no overlap, no word split, nothing off the screen', async ({
   browser,
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await phone(browser, baseURL, 'slimsetb@example.com');
-  await toYourWeek(page);
+  await toSets(page);
   await yesNo(page, 'Yes, add them');
   await addSetSession(page, { act: 'A class', day: 'Tuesday' });
   await addSetSession(page, { act: 'Cycle', day: 'Saturday', how: 'Hard' });
@@ -180,7 +184,7 @@ test('the sessions on Your week at 320 and 390 px with 200% text: no overlap, no
       expect.soft(m.out, `${w}px, type ${fs}`).toEqual([]);
       expect.soft(m.w, `${w}px, type ${fs}: width`).toBeLessThanOrEqual(w);
       if (fs === '1.35')
-        await page.screenshot({ path: `test-results/slimsets/your-week-${w}-text200.png`, fullPage: true });
+        await page.screenshot({ path: `test-results/slimsets/set-sessions-${w}-text200.png`, fullPage: true });
     }
   await page.context().close();
 });

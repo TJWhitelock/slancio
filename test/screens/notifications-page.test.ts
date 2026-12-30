@@ -55,9 +55,23 @@ describe('the bell: on Home only (Today and Feed), the last button on the bar', 
   });
 });
 
-describe('Notification settings', () => {
-  it('is named apart from the bell’s Notifications page', () => {
-    expect(PAGES.notify).toBe('Notification settings');
+describe('Settings › Notifications', () => {
+  // Tom, 28 Dec: nothing pre-filled. A switch opens its time wheels (or its choices) with nothing chosen.
+  it('nothing pre-filled: no clock time, lead or timing written in as a reminder’s first value', () => {
+    for (const f of ['views/settings/notify.tsx', 'lib/notify.ts'])
+      expect(src(f).match(/'([01]\d|2[0-3]):[0-5]\d'/g), f).toBeNull();
+    const page = src('views/settings/notify.tsx');
+    expect(page).not.toMatch(/work: ready\.work \? null : \d+/);
+    expect(page).not.toMatch(/study: ready\.study === null \? 0/);
+    expect(page).toContain('setOff: !validTime(picked)');
+  });
+  it('Friends: says what is sent, as the server drops a second one within the hour (final review, nit 5)', () => {
+    const page = src('views/settings/notify.tsx');
+    expect(page).toContain('<small>At most one notification an hour for kudos and comments.</small>');
+    expect(page).not.toContain('come together');
+  });
+  it('is called Notifications in Settings (batch D, Tom’s review item 28), as the bell’s page is', () => {
+    expect(PAGES.notify).toBe('Notifications');
     expect(PAGES.notifications).toBe('Notifications');
   });
   it('while it checks: the main switch as this phone last saved it, not greyed, the check said only to a screen reader', () => {
@@ -175,5 +189,33 @@ describe('a reminder only for a snack no longer eaten (review, 22 Dec)', () => {
     );
     const { loadReminders } = await import('../../src/app/lib/notify.ts');
     expect(await loadReminders()).toMatchObject({ k: 'ready', meals: { amsnack: '10:30' }, paused: true });
+  });
+});
+
+describe('habit reminders: at their time, ticked or not (Tom, 28 Dec)', () => {
+  beforeEach(() => {
+    const m = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+      removeItem: (k: string) => void m.delete(k),
+    });
+    localStorage.setItem(
+      REMIND,
+      JSON.stringify({ account: '', endpoint: 'https://push.example/e1', habits: { rd: '20:00' }, paused: false }),
+    );
+    useDocs({}, (c) => {
+      c.settings.track.habits = true;
+      c.habits = [{ k: 'rd', label: 'Read', start: 'read', size: 10 }];
+    });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  it('the habit row says when it comes, and no longer "if not done"', () => {
+    const h = html('Notify'),
+      t = text(h);
+    expect(t).toContain('At this time each day, ticked or not.');
+    expect(t).not.toMatch(/isn’t ticked by|if not done/);
+    expect(h).not.toMatch(/if not done/);
+    expect(h).toContain('aria-label="Read: remind me"');
   });
 });

@@ -30,7 +30,7 @@ test('a new person builds a plan that runs until their exam, and can change its 
   for (const name of ['Get started', 'How your data is handled'])
     expect((await page.getByRole('button', { name }).boundingBox())?.height ?? 0, name).toBeGreaterThanOrEqual(44);
   // The areas, in their tabs' colours.
-  await expect(page.locator('.wareas li')).toHaveText([/^Workouts/, /^Meals/, /^Study/]);
+  await expect(page.locator('.wareas li')).toHaveText([/^Workouts/, /^Meals/, /^Study/, /^Habits/]);
 
   // The first run is About you and the areas, then one set-up flow through them (first run phase 1, 15 Dec).
   await firstRun(page, { flow: 'stay' });
@@ -46,9 +46,9 @@ test('a new person builds a plan that runs until their exam, and can change its 
     on: {
       // Nutrition: the calculator doesn't ask Sex again (About you has, 15 Dec), and comes as pages (20 Dec).
       'diet-main': async () => {
-        await radio('What do you eat?', 'Everything').click();
+        await radio('What do you eat?', 'No limits').click();
         await pickTicks(page, 'Allergies', ['None']);
-        await logFood(page, 'Track macros');
+        await logFood(page, 'Enter the day’s totals');
         await radio('A daily goal for calories and protein', 'Work them out').click();
         await expect(page.getByRole('radiogroup', { name: 'Sex' })).toHaveCount(0);
       },

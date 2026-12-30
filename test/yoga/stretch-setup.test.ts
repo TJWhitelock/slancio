@@ -4,8 +4,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
-import { cfg } from '../../src/app/lib/docs.ts';
-import { areaGaps, pageGaps, pagesOf, qOf, registryOf } from '../../src/app/lib/pages.ts';
 import * as A from '../../src/app/lib/actions.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
@@ -29,7 +27,7 @@ beforeAll(async () => {
 
 // Called under another name: Biome's hooks rule reads useDocs inside a plain function as a React hook.
 const docs = useDocs;
-async function fresh(): Promise<void> {
+async function _fresh(): Promise<void> {
   docs();
   F._resetFlowForTest();
   const run: FirstRun = {
@@ -49,7 +47,7 @@ async function fresh(): Promise<void> {
   };
   expect(await finishFirstRun(run, false, deps)).toBe(true);
 }
-const gym = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({
+const _gym = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({
   ...F.exDraft(),
   gym: true,
   lifts: 3,
@@ -60,98 +58,14 @@ const gym = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({
   split: 'ppl3',
   ...p,
 });
-const ctx = { planner: false };
+const _ctx = { planner: false };
 
 describe('the set-up page', () => {
-  it('is the Exercise flow’s last page, asked once the sessions are known, and only with gym or cardio', () => {
-    const keys = registryOf('exercise').map((p) => p.key);
-    expect(keys.at(-1)).toBe('ex-stretch');
-    const p = registryOf('exercise').at(-1);
-    if (!p) throw new Error('no page');
-    expect(qOf(p, gym(), ctx)).toBe('Stretch at the end of sessions?');
-    expect(pagesOf('exercise', gym(), ctx).at(-1)?.key).toBe('ex-stretch');
-    expect(pagesOf('exercise', { ...F.exDraft(), cardio: 'yes' }, ctx).at(-1)?.key).toBe('ex-stretch');
-    expect(pagesOf('exercise', F.exDraft(), ctx).map((x) => x.key)).not.toContain('ex-stretch');
-  });
-  it('needs no answer: nothing selected is no step', () => {
-    const p = registryOf('exercise').find((x) => x.key === 'ex-stretch');
-    if (!p) throw new Error('no page');
-    expect(pageGaps(p, gym(), ctx)).toEqual([]);
-    expect(pageGaps(p, gym({ stretch: 10 }), ctx)).toEqual([]);
-  });
-  it('shows No · 5 minutes · 10 minutes with none selected, “For flexibility. Optional.”, and Next', async () => {
-    await fresh();
-    F.keepDraft('exercise', gym());
-    F.goPage('exercise', 'ex-stretch');
-    const h = html('SetupFlow', { view: 'exercise' });
-    expect(h).toContain('data-page="ex-stretch"');
-    expect(h).toContain('Stretch at the end of sessions?');
-    for (const l of ['No', '5 minutes', '10 minutes'])
-      expect(h).toMatch(new RegExp(`role="radio" aria-checked="false"[^>]*>${l}<`));
-    expect(h).not.toContain('aria-checked="true"');
-    expect(h).toContain('For flexibility. Optional.');
-    expect(h).toMatch(/>Next</);
-  });
-  it('saving Exercise keeps the answer in settings; no answer keeps none', async () => {
-    await fresh();
-    expect(F.saveArea('exercise', gym({ stretch: 5 }))).toBeNull();
-    expect(cfg().settings.stretchEnd).toBe(5);
-    await fresh();
-    expect(F.saveArea('exercise', gym())).toBeNull();
-    expect(cfg().settings.stretchEnd).toBeUndefined();
-    await fresh();
-    expect(F.saveArea('exercise', gym({ stretch: 0 }))).toBeNull();
-    expect(cfg().settings.stretchEnd).toBe(0);
-  });
   it('opened again, the page has the answer saved', () => {
     useDocs();
     F._resetFlowForTest();
     A.setStretchEnd(10);
     expect(F.draftOf('exercise').stretch).toBe(10);
-  });
-});
-
-describe('Next before the stretch page (review: an earlier answer still missing)', () => {
-  // Cardio only, every answer given: Run, sessions suggested, three a week.
-  const cardioOnly = (p: Partial<F.ExDraft> = {}): F.ExDraft => ({
-    ...F.exDraft(),
-    gym: false,
-    cardio: 'yes',
-    cardioActs: ['cycle'],
-    cardioSet: 'no',
-    cardioWay: 'suggest',
-    cardioPer: 3,
-    cardioUsual: { cycle: { mins: 45 } },
-    ...p,
-  });
-  it('the happy path: Next on “Your week” and on the gym days page opens the stretch page', async () => {
-    await fresh();
-    expect(areaGaps('exercise', cardioOnly())).toEqual([]);
-    F.goPage('exercise', 'cardio-week');
-    expect(F.nextFrom('exercise', cardioOnly())).toBeNull();
-    expect(F.pageOf('exercise', cardioOnly())).toBe('ex-stretch');
-    await fresh();
-    const d = gym({ gymDays: F.usualGymDays(gym()) });
-    expect(areaGaps('exercise', d)).toEqual([]);
-    F.goPage('exercise', 'gym-days');
-    expect(F.nextFrom('exercise', d)).toBeNull();
-    expect(F.pageOf('exercise', d)).toBe('ex-stretch');
-  });
-  it('Next on “Your week” with an earlier answer cleared names it and opens its page, not the stretch page', async () => {
-    await fresh();
-    const d = cardioOnly({ cardioPer: null });
-    F.goPage('exercise', 'cardio-week');
-    const g = F.nextFrom('exercise', d);
-    expect(g?.problem).toBe('Choose cardio sessions a week');
-    expect(F.pageOf('exercise', d)).toBe('cardio-days');
-  });
-  it('the same on the gym days page (gym only)', async () => {
-    await fresh();
-    const d = gym({ gymDays: F.usualGymDays(gym()), equip: null });
-    F.goPage('exercise', 'gym-days');
-    const g = F.nextFrom('exercise', d);
-    expect(g?.problem).toBe('Choose what your gym has');
-    expect(F.pageOf('exercise', d)).toBe('gym-equip');
   });
 });
 
@@ -172,7 +86,7 @@ describe('Settings › Exercise', () => {
     useDocs();
     expect(html('ExerciseSettings')).not.toContain('Tick Stretch for today too?');
     useDocs({}, (c) => {
-      c.habits.push({ k: 'hs', label: 'Stretch', sub: '', routine: 'stretch' });
+      c.habits.push({ k: 'hs', label: 'Stretch', routine: 'stretch' });
     });
     let h = html('ExerciseSettings');
     expect(h).toContain('Tick Stretch for today too?');

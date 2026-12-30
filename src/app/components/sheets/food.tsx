@@ -1,27 +1,23 @@
 // Sheets for food on the day on screen: logging a meal (a recent meal, or typed), extra food, MyFitnessPal totals.
 import { useState, type ReactNode } from 'react';
 import { fmtD, num, today } from '../../../shared/model/dates.ts';
-import { kindOf } from '../../../shared/model/defaults.ts';
 import type { DaySlot } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
 import { isFrozen, macrosOnDay } from '../../lib/dated.ts';
 import { aimLine, aimsOn } from '../../lib/aims.ts';
 import { slotNameOn } from '../../lib/eats.ts';
-import { addedRecipe } from '../../lib/ideas.ts';
-import { recentMeals } from '../../lib/mealweek.ts';
-import { ideaMacros } from '../../lib/eat.ts';
-import { openRecipe, openSheet, ui } from '../../lib/ui.ts';
-import { MEAL_WORDS, RECIPE_WORDS } from '../../../shared/recipes/words.ts';
+import { recentMeals } from '../../lib/logfood.ts';
+import { openSheet, ui } from '../../lib/ui.ts';
 import { Input, RowBtn } from '../ui.tsx';
 import { TimeField } from '../pickers.tsx';
 import { SheetPage } from './frame.tsx';
 import { MacroFields, macroNums, macroText } from './parts.tsx';
 
 /**
- * A meal's sheet (food rework, 22 Dec): log what you had. Its aim at the top (Track macros), one of the meals logged
- * lately, or type it (numbers optional). A recipe added to the day before the rework still opens from here until its
- * day has passed. Nothing is logged unless one of these is picked, and a day still to come can only be looked at.
+ * A meal's sheet (food rework, 22 Dec): log what you had. Its aim at the top (with macros), one of the meals logged
+ * lately, or type it (numbers optional). Nothing is logged unless one of these is picked, and a day still to come can
+ * only be looked at.
  */
 export function MealSheet({ slot: sl }: { slot: DaySlot }): ReactNode {
   const d = ui.date,
@@ -29,12 +25,11 @@ export function MealSheet({ slot: sl }: { slot: DaySlot }): ReactNode {
     logged = m?.done ? m : null,
     later = d > today(),
     kcal = cfg().settings.track.kcal,
-    // With "Tick it's done" (18 Dec) no macros here: a meal is its name.
+    // With "Tick meals" (18 Dec) no macros here: a meal is its name.
     on = macrosOnDay(d),
     macros = (x: { kcal: number; p: number }): string =>
       on ? `${kcal ? `${x.kcal} kcal · ` : ''}${x.p} g protein` : '',
     aim = !logged && d >= today() && !isFrozen(d) ? aimsOn(d, sl) : null,
-    idea = logged ? null : addedRecipe(d, sl),
     recent = later || logged ? [] : recentMeals(readDay, d);
   return (
     <SheetPage title={slotNameOn(sl, d)} done size="full">
@@ -63,24 +58,6 @@ export function MealSheet({ slot: sl }: { slot: DaySlot }): ReactNode {
             <p className="m0 num">
               <b>{aimLine(aim)}</b>
             </p>
-          ) : null}
-          {/* P5 (21 Dec): a recipe added to the day opens its page, at the size and portions added. */}
-          {idea?.rec ? (
-            <div className="list">
-              <RowBtn
-                title={RECIPE_WORDS.see}
-                meta={
-                  on
-                    ? `${idea.label || idea.noKcal ? ideaMacros(idea, kcal) : `${kcal ? `${idea.kcal} kcal · ` : ''}${idea.p} g protein`}, ${RECIPE_WORDS.seeSized(MEAL_WORDS[kindOf(sl)])}`
-                    : `${RECIPE_WORDS.seeSized(MEAL_WORDS[kindOf(sl)]).replace(/^s/, 'S')}`
-                }
-                chevron
-                onClick={() => {
-                  const rec = idea.rec;
-                  if (rec) openRecipe({ code: rec.code, meal: kindOf(sl), pct: rec.pct, portions: rec.portions });
-                }}
-              />
-            </div>
           ) : null}
           {recent.length ? (
             <>
@@ -140,7 +117,7 @@ export function AteSheet({ slot: sl }: { slot: DaySlot }): ReactNode {
     >
       <p className="over">{slotNameOn(sl, ui.date)}</p>
       <Input label="What you ate" value={n} onChange={setN} placeholder="e.g. Pesto pasta with halloumi" />
-      {/* Macros only with Track macros (18 Dec). */}
+      {/* Macros only with macros (18 Dec). */}
       {macrosOnDay(ui.date) ? (
         <>
           <h3>Macros</h3>
@@ -159,7 +136,7 @@ export function FoodSheet(): ReactNode {
   return (
     <SheetPage title="Add food" save={{ l: 'Add', on: () => A.addFood(n, num(k), num(p)) }}>
       <Input label="What was it" value={n} onChange={setN} placeholder="e.g. latte, restaurant meal" />
-      {/* Calories and protein only with Track macros (18 Dec): with "Tick it's done" a name is all. */}
+      {/* Calories and protein only with macros (18 Dec): with "Tick meals" a name is all. */}
       {macrosOnDay(ui.date) ? (
         <div className="grid2">
           {cfg().settings.track.kcal ? (

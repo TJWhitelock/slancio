@@ -19,12 +19,12 @@ import {
   weekStats,
 } from './dated.ts';
 import { workoutOfBlock } from './weekplan.ts';
-import { addD, diffD, dow, earlier, fmtS, later, mins, pad, today, wkStart } from '../../shared/model/dates.ts';
-import { ALL_SLOTS, CLASS_ID, blockIn, kindOf, lighterIn, shapeFor, type Shape } from '../../shared/model/defaults.ts';
+import { addD, diffD, dow, earlier, later, mins, pad, today, wkStart } from '../../shared/model/dates.ts';
+import { ALL_SLOTS, CLASS_ID, type Shape } from '../../shared/model/defaults.ts';
 import { allDays, body, cfg, readDay } from './docs.ts';
 import { coachStore, goalShape, phaseOn } from './coaching.ts';
 import { backSets } from './coach.ts';
-import type { Block, DaySlot, Exercise, GymLog, Kind, Mfp, SetLog, Track } from '../../shared/model/types.ts';
+import type { Block, Exercise, GymLog, Kind, Mfp, SetLog, Track } from '../../shared/model/types.ts';
 import { easierOn, exerciseOn } from '../../shared/model/exerciseplan.ts';
 import {
   eventWord,
@@ -42,13 +42,12 @@ import { setsOn } from '../../shared/model/exercise.ts';
 import { firstSession } from '../../shared/model/gymdays.ts';
 import { asDone, type HomeFor } from '../../shared/model/swaps.ts';
 import { cleanAnswers } from '../../shared/model/trainer.ts';
+import { logsFood } from './foodlog.ts';
 
 /** Protein counts as on target at 90% of the target or more. The one rule for every screen. */
 export const PROTEIN_OK = 0.9;
 
 export const classLabel = (): string => cfg().settings.className || 'Class';
-/** Whether to mention blood results in privacy, backup and delete wording: the feature is on, or some are stored. */
-export const hasBloods = (): boolean => cfg().flags.bloods || body().bloods.length > 0;
 /** "barre class" → "Barre class". */
 export const cap = (x: string): string => x.charAt(0).toUpperCase() + x.slice(1);
 /** The class's own name, or '' when it has none ('Class' is the name a plan gets when none was given). */
@@ -68,23 +67,6 @@ export const classesLabel = (): string => {
 export const blockMinutes = (b: Block): number => mins(b.s, b.e) || b.m || 0;
 export const planStart = (): string => wkStart(cfg().settings.start || today());
 export const weekNo = (d: string): number => Math.floor(diffD(d, planStart()) / 7) + 1;
-
-export interface Phase {
-  name: string;
-  blk: number;
-  light?: boolean;
-  tip?: string;
-}
-/** The plan's shape, from its length in the settings. */
-export const planShape = (): Shape => shapeFor(cfg().settings.weeks);
-export function phase(w: number): Phase {
-  const s = planShape();
-  if (w < 1) return { name: `Starts ${fmtS(planStart())}`, blk: 1 };
-  if (w <= s.settleIn) return { name: 'Settle in', blk: 1, tip: 'Use your current weights.' };
-  if (lighterIn(w, s)) return { name: 'Lighter week', blk: blockIn(w, s), light: true };
-  if (w <= s.weeks) return { name: `Block ${blockIn(w, s)}`, blk: blockIn(w, s) };
-  return { name: 'Plan complete', blk: blockIn(s.weeks, s) };
-}
 /** The weeks each block covers, e.g. [[1, 9], [10, 18], [19, 26]], for training's dated goal (goalShape); none while
  *  training is ongoing. A short goal has fewer blocks; a long one more (a lighter week on its last week ends the last
  *  block there). */
@@ -160,32 +142,6 @@ export function tabShown(tab: string, t: Track = tracking()): boolean {
 setAreaShown((a) => tabShown(a));
 /** MyFitnessPal totals count as entered once any one of the numbers is filled in. */
 export const totalsIn = (m: Mfp | undefined): boolean => !!m && [m.kcal, m.p, m.c, m.f, m.fi].some((x) => x != null);
-
-export interface MealView {
-  id: string;
-  n: string;
-  kcal: number;
-  p: number;
-  done?: boolean;
-  out?: boolean;
-  nomac?: boolean;
-  own?: boolean;
-  c?: number;
-  f?: number;
-  fi?: number;
-}
-export function mealFor(d: string, slot: DaySlot): MealView {
-  const rec = readDay(d),
-    m = rec.meals?.[slot],
-    // Every snack shares the snack's own options and weekday picks (eating times, 22 Dec).
-    kind = kindOf(slot);
-  if (m?.done) return m;
-  const pick = rec.pick?.[slot] ?? cfg().picks[dow(d)]?.[kind];
-  if (pick === 'out') return { id: 'out', n: 'Eating out', kcal: 0, p: 0, out: true };
-  const opts = cfg().meals[kind] ?? [];
-  const o = opts.find((x) => x.id === pick) ?? opts[0];
-  return o ? { id: o.id, n: o.n, kcal: o.kcal, p: o.p } : { id: '', n: 'No option set', kcal: 0, p: 0 };
-}
 
 export interface Totals {
   kcal: number;
@@ -576,7 +532,8 @@ export type PartKey = 'plan' | 'train' | 'eat' | 'move';
 export function activeParts(t: Track = tracking()): PartKey[] {
   const out: PartKey[] = ['plan'];
   if (t.train) out.push('train');
-  if (t.food !== 'off') out.push('eat');
+  // Nutrition counts its meals or totals: none with Just show my targets (nothing to log).
+  if (logsFood(t)) out.push('eat');
   // Move holds the habits and the weigh-in, so it shows when either is on.
   if (t.habits || t.weight) out.push('move');
   return out;
@@ -600,14 +557,10 @@ export function weeklyAvg(from: string, to: string): { d: string; v: number; n: 
     });
 }
 
-/** Reminders for Today: measurements, photos, lighter weeks and the plan's own cards. */
+/** The day of the latest measurements, for Today's reminder. */
 export function lastMeasure(): string | null {
   const m = body().meas;
   return m.length ? (m[m.length - 1]?.d ?? null) : null;
-}
-export function lastPhoto(): string | null {
-  const p = body().photos;
-  return p.length ? (p[p.length - 1] ?? null) : null;
 }
 
 /** The block happening now, or the next one today, for the Now card. Null when nothing is left. */

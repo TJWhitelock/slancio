@@ -148,7 +148,10 @@ export async function pickSplit(page: Page, option: 'suggested' | string | RegEx
   else {
     const more = app.getByRole('button', { name: 'See others' });
     if (await more.isVisible()) await more.click();
-    await app.getByRole('group', { name: 'Others', exact: true }).getByRole('button', { name: option }).click();
+    await app
+      .getByRole('group', { name: 'Others', exact: true })
+      .getByRole('button', { name: option, exact: typeof option === 'string' })
+      .click();
   }
   // Next on every page (23 Dec), as a person now does after picking.
   await page.locator('section.flowstep > button.btn:not(.tonal):not(.text)').click();
@@ -239,11 +242,12 @@ export async function pickTicks(page: Page, label: string, names: string[]): Pro
   await sheet.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(list).toHaveCount(0);
 }
-/** How you'll log food in set-up (owner, 18 Dec): "Tick it's done" or "Track macros", each a card. */
-export async function logFood(page: Page, which: 'Tick it’s done' | 'Track macros'): Promise<void> {
+/** How you'll log food in set-up (batch E, 29 Dec): one of four rows, each with its line. */
+export type FoodAnswer = 'Just show my targets' | 'Tick meals' | 'Enter the day’s totals' | 'Meal by meal';
+export async function logFood(page: Page, which: FoodAnswer): Promise<void> {
   await page
-    .getByRole('radiogroup', { name: 'How you’ll log food' })
-    .getByRole('radio', { name: new RegExp(`^${esc(which)}`) })
+    .getByRole('group', { name: 'How you’ll log food', exact: true })
+    .getByRole('button', { name: which, exact: true })
     .click();
 }
 /** The calculator's exercise (owner, 18 Dec): from the Exercise step when it was planned there, asked otherwise. */
@@ -284,4 +288,36 @@ export async function pickPlanBy(page: Page, v: 'Just the days' | 'Days and time
     .getByRole('group', { name: 'How should it plan your days?', exact: true })
     .getByRole('button', { name: new RegExp(`^${v}`) })
     .click();
+}
+
+/** Switches a reminder on in Notification settings (Tom, 28 Dec: nothing pre-filled): its switch opens empty time
+ *  wheels, with Set greyed until a time is picked; the hour and minute are tapped and Set saves it. */
+export async function switchOnAt(page: Page, name: string, hhmm: string): Promise<void> {
+  const [h, m] = hhmm.split(':') as [string, string];
+  await page.getByRole('switch', { name, exact: true }).click();
+  const sheet = page.locator('#sheet'),
+    hours = sheet.getByRole('spinbutton', { name: 'Hours', exact: true }),
+    minutes = sheet.getByRole('spinbutton', { name: 'Minutes', exact: true }),
+    set = sheet.getByRole('button', { name: 'Set', exact: true });
+  await expect(hours).toHaveAttribute('aria-valuetext', 'Not chosen');
+  await expect(minutes).toHaveAttribute('aria-valuetext', 'Not chosen');
+  await expect(set).toBeDisabled();
+  await hours.locator(`[data-v="${h}"]`).click();
+  await expect(hours).toHaveAttribute('aria-valuetext', h);
+  await minutes.locator(`[data-v="${m}"]`).click();
+  await expect(minutes).toHaveAttribute('aria-valuetext', m);
+  await set.click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('switch', { name, exact: true })).toHaveAttribute('aria-checked', 'true');
+}
+/** As switchOnAt, for a reminder whose switch opens a few choices with none chosen (a workout's lead, study's timing):
+ *  the tap on one saves it. */
+export async function switchOnChoice(page: Page, name: string, choice: string): Promise<void> {
+  await page.getByRole('switch', { name, exact: true }).click();
+  const sheet = page.locator('#sheet');
+  await expect(sheet.getByRole('radio')).not.toHaveCount(0);
+  await expect(sheet.getByRole('radio', { checked: true })).toHaveCount(0);
+  await sheet.getByRole('radio', { name: choice }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole('switch', { name, exact: true })).toHaveAttribute('aria-checked', 'true');
 }

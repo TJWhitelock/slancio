@@ -208,7 +208,8 @@ function Wheel(p: {
       aria-valuenow={p.value}
       aria-valuemin={p.values[0]}
       aria-valuemax={p.values.at(-1)}
-      aria-valuetext={show(p.value)}
+      // A dash (a time's wheel with nothing chosen yet) is read out in words.
+      aria-valuetext={p.value < 0 ? 'Not chosen' : show(p.value)}
       onKeyDown={(e) => {
         const step = { ArrowUp: -1, ArrowDown: 1, PageUp: -p.page, PageDown: p.page }[e.key];
         const n =
@@ -261,29 +262,64 @@ function Wheel(p: {
   );
 }
 
-/** The time being picked: hours and minutes, in 5-minute steps (a time set on another minute keeps it). */
-function TimeWheels(p: { label: string; value: string; onChange: (v: string) => void }): ReactNode {
-  const [h, m] = p.value.split(':').map(Number) as [number, number],
+/** One part of a time being picked ("07", or "--" for none yet): its number, or -1. */
+const partOf = (s: string | undefined): number => (s && /^\d\d$/.test(s) ? Number(s) : -1);
+/** A part as shown and read out: two digits, or a dash for none chosen yet. */
+const showPart = (v: number): string => (v < 0 ? '––' : pad(v));
+/**
+ * The time being picked: hours and minutes, in 5-minute steps (a time set on another minute keeps it). `blank` (Tom,
+ * 28 Dec: nothing pre-filled) starts each wheel on a dash, so nothing is chosen until a wheel is turned; the value is
+ * then "07:--" or "--:30" until both are, and only "HH:MM" is a time.
+ */
+function TimeWheels(p: { label: string; value: string; blank?: boolean; onChange: (v: string) => void }): ReactNode {
+  const [hs, ms] = (p.value || '--:--').split(':'),
+    h = partOf(hs),
+    m = partOf(ms),
     mins = Array.from({ length: 12 }, (_, n) => n * 5),
-    minutes = mins.includes(m) ? mins : [...mins, m].sort((a, b) => a - b);
+    minutes = m < 0 || mins.includes(m) ? mins : [...mins, m].sort((a, b) => a - b),
+    lead = p.blank ? [-1] : [],
+    put = (hh: number, mm: number): void => p.onChange(`${hh < 0 ? '--' : pad(hh)}:${mm < 0 ? '--' : pad(mm)}`);
   return (
     <div className="wheels" role="group" aria-label={`${p.label}: choose a time`}>
       <Wheel
         label="Hours"
         first
-        values={HOURS}
+        values={[...lead, ...HOURS]}
         value={h}
         page={3}
-        onChange={(v) => p.onChange(`${pad(v)}:${pad(m)}`)}
+        show={showPart}
+        onChange={(v) => put(v, m)}
       />
       <span className="wsep" aria-hidden="true">
         :
       </span>
-      <Wheel label="Minutes" values={minutes} value={m} page={3} onChange={(v) => p.onChange(`${pad(h)}:${pad(v)}`)} />
+      <Wheel
+        label="Minutes"
+        values={[...lead, ...minutes]}
+        value={m}
+        page={3}
+        show={showPart}
+        onChange={(v) => put(h, v)}
+      />
     </div>
   );
 }
 const HOURS = Array.from({ length: 24 }, (_, n) => n);
+/** Time wheels that start with nothing chosen (Tom, 28 Dec): see TimeWheels' `blank`. Focus starts on the hours. */
+export function BlankTimeWheels(p: { label: string; value: string; onChange: (v: string) => void }): ReactNode {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const t = requestAnimationFrame(() => {
+      if (!box.current?.contains(document.activeElement)) box.current?.querySelector<HTMLElement>('.wheel')?.focus();
+    });
+    return () => cancelAnimationFrame(t);
+  }, []);
+  return (
+    <div ref={box} className="pick timepick">
+      <TimeWheels label={p.label} value={p.value} blank onChange={p.onChange} />
+    </div>
+  );
+}
 /** The wheels on their own, for a step that is itself the time's picker ("When did you go?"): a step can't open a
  *  step of its own. */
 export function TimeWheelsField(p: { label: string; value: string; onChange: (v: string) => void }): ReactNode {
@@ -578,7 +614,7 @@ export function BornField(p: { label: string; value: string; onChange: (v: strin
 const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
 /** A month calendar that starts on Monday. Days outside min to max are greyed out and can't be picked. */
-function Calendar(p: {
+export function Calendar(p: {
   label: string;
   value: string;
   min?: string;
@@ -699,13 +735,20 @@ export interface PagePick {
   set?: () => void;
   /** The header button's word for `set` (Done for a list of ticks); Set by default. */
   setLabel?: string;
+  /** `set` greyed out: nothing is chosen yet (a reminder's time, Tom, 28 Dec). */
+  setOff?: boolean;
 }
 /** The fields on a page, by id, so the sheet one opens can draw its picker. Each field keeps its entry up to date once
  *  drawn (not while drawing) and takes it away when it goes. */
 const pagePicks = new Map<string, PagePick>();
+/** The open sheet of each field, told when its field draws again, so a sheet whose body or Set follows the field's
+ *  own state (a reminder's time, picked or not) is redrawn with it. */
+const pickWatch = new Map<string, () => void>();
 function usePagePick(id: string, pick: PagePick | null): void {
   useLayoutEffect(() => {
-    if (pick) pagePicks.set(id, pick);
+    if (!pick) return;
+    pagePicks.set(id, pick);
+    pickWatch.get(id)?.();
   });
   useEffect(() => () => void pagePicks.delete(id), [id]);
 }
@@ -715,6 +758,11 @@ function usePagePick(id: string, pick: PagePick | null): void {
  * that is set. Picking saves and closes it; the focus goes back to the field. (Review L7: pickers live in sheets.)
  */
 export function PickSheet({ id }: { id: string }): ReactNode {
+  const [, redraw] = useState(0);
+  useLayoutEffect(() => {
+    pickWatch.set(id, () => redraw((n) => n + 1));
+    return () => void pickWatch.delete(id);
+  }, [id]);
   const p = pagePicks.get(id);
   // Its field has gone (the page changed under it): close the sheet rather than leave an empty one open.
   useEffect(() => {
@@ -726,7 +774,7 @@ export function PickSheet({ id }: { id: string }): ReactNode {
     <SheetPage
       title={p.title}
       cancel
-      {...(set ? { save: { l: p.setLabel ?? 'Set', on: set } } : {})}
+      {...(set ? { save: { l: p.setLabel ?? 'Set', on: set, ...(p.setOff ? { off: true } : {}) } } : {})}
       {...(!set && clear
         ? {
             save: {

@@ -18,19 +18,26 @@ import {
   SPLITS,
   buildSplit,
   heavyLegs,
-  nextLoad,
   scheme,
   splitForDays,
-  splitSets,
   splitsForDays,
   type Muscle,
   muscleName,
   worksOf,
+  weeklySets,
+  type BuildOpts,
+  type SplitKey,
 } from '../../src/shared/model/splits.ts';
 import { alternatives } from '../../src/shared/model/trainer.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import type { Exercise } from '../../src/shared/model/types.ts';
+
+/** Weekly sets for a split as built (the split's own workouts, as the app builds them). */
+const splitSets = (id: SplitKey, o: BuildOpts = {}): Record<Muscle, number> => {
+  const b = buildSplit(id, o);
+  return b ? weeklySets(b.workouts, b.order, b.lifts) : weeklySets({}, [], 0);
+};
 
 const AIMS: Aim[] = ['general', 'muscle', 'strength'];
 const LEVELS = ['new', 'some', 'experienced'] as const;
@@ -250,38 +257,6 @@ describe('rest between sets', () => {
   });
 });
 
-describe('double progression (research §1.3)', () => {
-  const e: Exercise = { id: 'squat', n: 'Back squat', sets: 3, lo: 8, hi: 12, w: null, step: 2.5 };
-  const at = (w: number, r: number, n = 3) => Array.from({ length: n }, () => ({ w, r }));
-  it('goes up once every set reached the top of the range two sessions running', () => {
-    expect(nextLoad(e, [at(60, 12), at(60, 12)])).toEqual({ kind: 'up', w: 62.5, by: 2.5 });
-  });
-  it('one session at the top is not enough: aim for more reps first', () => {
-    expect(nextLoad(e, [at(60, 12), at(60, 11)])).toEqual({ kind: 'reps', w: 60 });
-    expect(nextLoad(e, [at(60, 12)])).toEqual({ kind: 'reps', w: 60 });
-  });
-  it('the jump is 2–10% in whole steps, at least one step', () => {
-    for (const w of [20, 40, 60, 100, 140, 200]) {
-      const r = nextLoad(e, [at(w, 12), at(w, 12)]);
-      expect(r.kind).toBe('up');
-      if (r.kind !== 'up') continue;
-      expect(r.by % 2.5).toBe(0);
-      expect(r.by).toBeGreaterThanOrEqual(2.5);
-      if (w * 0.1 >= 2.5) expect(r.by / w).toBeLessThanOrEqual(0.1);
-      expect(r.by / w).toBeGreaterThanOrEqual(0.02);
-    }
-  });
-  it('keeps the weight when the reps fell below the range two sessions running', () => {
-    expect(nextLoad(e, [at(60, 6), at(60, 7)])).toEqual({ kind: 'hold', w: 60, why: 'below' });
-    expect(nextLoad(e, [at(60, 6), at(60, 9)])).toEqual({ kind: 'reps', w: 60 });
-  });
-  it('nothing logged: start; holds and exercises with no weight step only add reps', () => {
-    expect(nextLoad(e, [])).toEqual({ kind: 'start' });
-    expect(nextLoad({ ...e, step: 0 }, [at(60, 12), at(60, 12)]).kind).toBe('reps');
-    expect(nextLoad({ ...e, u: 'sec' }, [at(0, 60), at(0, 60)]).kind).toBe('reps');
-  });
-});
-
 describe('the easier-week cadence (research §1.4, §2.5; the agreed default 4 + 1, 18 Dec)', () => {
   const from = '2026-11-16';
   it('by default builds 4 weeks, then 1 easier week, and repeats with no end', () => {
@@ -324,5 +299,49 @@ describe('the machine lifts and strength at home (review, 18 Dec)', () => {
               expect(w.items.length, `${k} ${place} ${level} ${aim} ${w.name}`).toBeGreaterThanOrEqual(
                 level === 'new' ? 3 : 4,
               );
+  });
+});
+
+describe('Your week (27 Dec, D7): each workout fits the length asked for', () => {
+  const mainIds = (b: ReturnType<typeof buildSplit>): string[] =>
+    (b?.order ?? []).flatMap((k) => (b?.workouts[k]?.items ?? []).map((e) => e.id));
+  for (const k of SPLIT_KEYS)
+    for (const level of LEVELS)
+      for (const aim of [...AIMS, 'run'] as Aim[])
+        it(`${k}, ${level}, ${aim}: 30, 45 and 60 fit; 75 is never shorter than 60; no main lift goes`, () => {
+          const at = (length?: number) => buildSplit(k, { level, aim, ...(length ? { length } : {}) });
+          for (const length of [30, 45, 60]) {
+            const b = at(length);
+            for (const w of Object.values(b?.workouts ?? {})) {
+              expect(w.mins).toBeLessThanOrEqual(length + 5);
+              expect(w.items.length).toBeGreaterThanOrEqual(3);
+            }
+          }
+          const sixty = at(60),
+            sf = at(75);
+          for (const x of sixty?.order ?? [])
+            expect(sf?.workouts[x]?.mins ?? 0).toBeGreaterThanOrEqual(sixty?.workouts[x]?.mins ?? 0);
+          // A lift built with no length and gone at 30 minutes is never one of the split's main lifts.
+          if (level !== 'new') {
+            const main = new Set(
+                SPLITS[k].sessions.flatMap((s) =>
+                  (aim === 'strength' && s.strength ? s.strength : s.items)
+                    .filter((x) => x[1] === 'main')
+                    .flatMap((x) => [x[0], x[0] === 'deadlift' ? 'rdl' : x[0]]),
+                ),
+              ),
+              kept = new Set(mainIds(at(30)));
+            for (const id of mainIds(at())) if (!kept.has(id)) expect(main.has(id)).toBe(false);
+          }
+        });
+  it('75 minutes is longer than 60 for someone with some lifting, within the session and weekly caps', () => {
+    const sixty = buildSplit('fb3', { level: 'some', aim: 'general', length: 60 }),
+      sf = buildSplit('fb3', { level: 'some', aim: 'general', length: 75 });
+    const total = (b: typeof sf): number => (b?.order ?? []).reduce((n, k) => n + (b?.workouts[k]?.mins ?? 0), 0);
+    expect(total(sf)).toBeGreaterThan(total(sixty));
+    for (const w of Object.values(sf?.workouts ?? {}))
+      expect(w.items.reduce((n, e) => n + e.sets, 0)).toBeLessThanOrEqual(SESSION_SET_CAP);
+    const sets = splitSets('fb3', { level: 'some', aim: 'general', length: 75 });
+    for (const m of MUSCLES) expect(sets[m]).toBeLessThanOrEqual(SET_BANDS.some.cap);
   });
 });

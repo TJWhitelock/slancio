@@ -2,11 +2,11 @@
 // the other device; the coach reads the exam as it was on each day; undos survive a merge; and the review's small fixes.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
+import { dated as datedChange } from '../../src/app/lib/changes/dated.ts';
 import { acceptCard } from '../../src/app/lib/changes/goals.ts';
-import * as plan from '../../src/app/lib/changes/plan.ts';
 import { coachCards } from '../../src/app/lib/coaching.ts';
 import { examOn } from '../../src/app/lib/dated.ts';
-import { cfg } from '../../src/app/lib/docs.ts';
+import { cfg, save } from '../../src/app/lib/docs.ts';
 import * as ui from '../../src/app/lib/ui.ts';
 import {
   type CoachInput,
@@ -105,7 +105,12 @@ describe('the coach judges past sessions by the exam they had (r2 #4)', () => {
       Object.assign(c, liftPlan(A_EXAM), { schedule: c.schedule });
     });
     at(moved);
-    A.saveExam('Part B', B_EXAM);
+    // Part B from today, dated, as a study plan's change stores it (changes/plan.ts viaPlans).
+    datedChange(() => {
+      cfg().settings.exam = B_EXAM;
+      cfg().settings.examName = 'Part B';
+    });
+    save('cfg');
     expect(examOn(D(18)).exam).toBe(A_EXAM);
     at(D(26));
     expect(coachCards(D(26)).filter((x) => x.kind === 'stall')).toEqual([]);
@@ -187,15 +192,6 @@ describe('an undo survives a merge with the other device’s older copy (r2 #5)'
 /* ---------- nits ---------- */
 describe('the review’s nits (r2 #6, #8)', () => {
   beforeEach(() => at(D(10)));
-  it('the exam date set through setDateSetting is dated: days gone by keep theirs', () => {
-    useDocs({}, (c) => {
-      c.settings.exam = D(40);
-    });
-    plan.setDateSetting('exam', D(50));
-    expect(cfg().settings.exam).toBe(D(50));
-    expect(examOn(D(9)).exam).toBe(D(40));
-    expect(examOn(D(10)).exam).toBe(D(50));
-  });
   it('"Got it" on a note card says it was noted, not hidden', () => {
     const e = log([
       [D(0), { pull: sets(20, 12, 12, 12) }],

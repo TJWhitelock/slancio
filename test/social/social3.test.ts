@@ -88,7 +88,7 @@ async function follows(a: Who, b: Who, bHandle: string, aHandle: string): Promis
   expect((await act(a, 'request', bHandle)).status).toBe(200);
   expect((await act(b, 'approve', aHandle)).status).toBe(200);
 }
-const ALL: Share = { workouts: true, tops: true, target: true, names: true, protein: true };
+const ALL: Share = { workouts: true, tops: true, target: true, names: true };
 const share = (who: Who, s: unknown, headers?: Record<string, string>) =>
   api(who, '/api/social/share', { method: 'PUT', body: s, ...(headers ? { headers } : {}) });
 const putCard = (who: Who, c: unknown, headers?: Record<string, string>) =>
@@ -100,19 +100,12 @@ const full = (week = weekNow()): Card => ({
   tops: [{ name: 'Squat', w: 80, r: 5 }],
   target: true,
   names: { hit: ['Practice Exam'], done: [{ plan: 'Practice Exam', exam: 'Part A', d: week }] },
-  protein: { days: 4 },
 });
 /** What `viewer` is shown of the person with `handle` on their profile: the card, null for nothing, or the status. */
 async function _seen(viewer: Who, handle: string): Promise<Card | null | number> {
   const r = await api(viewer, `/api/social/p/${handle}`);
   if (r.status !== 200) return r.status;
   return (j(r).profile.card ?? null) as Card | null;
-}
-/** The cards of everyone `viewer` follows, by handle, as Friends gets them. */
-async function _cards(viewer: Who): Promise<Record<string, Card | null> | number> {
-  const r = await api(viewer, '/api/social/cards');
-  if (r.status !== 200) return r.status;
-  return Object.fromEntries((j(r).cards as { handle: string; card: Card | null }[]).map((x) => [x.handle, x.card]));
 }
 /** Sam shares everything and has sent a full card; Alex follows Sam (approved). */
 async function samShares(s: Share = ALL): Promise<void> {

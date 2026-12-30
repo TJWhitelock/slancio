@@ -27,6 +27,7 @@ import {
   WorkoutMenuSheet,
 } from './gym.tsx';
 import { AboutSheet } from './about.tsx';
+import { MeasureSheet } from './measure.tsx';
 import { DemoSheet } from './demo.tsx';
 import { PoseSheet, RoutineSheet, RoutinesSheet } from './routines.tsx';
 import { StretchesSheet, StretchSheet } from './stretch.tsx';
@@ -44,6 +45,7 @@ import { CardioActsSheet, CardioCountSheet, CardioFixedSheet, CardioLogSheet } f
 import { GoalSheet, RecentSheet } from './goal.tsx';
 import { LogRecipeSheet } from './logrecipe.tsx';
 import { RecipeFiltersSheet } from './recipefilters.tsx';
+import { RecipeKindSheet } from './recipekind.tsx';
 import { OwnAddSheet, RaceAddSheet, OwnDaySheet, OwnExSheet } from './own.tsx';
 import {
   CommentMenuSheet,
@@ -78,7 +80,14 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
     case 'studyPlan':
       return <StudyPlanSheet id={sh.id} />;
     case 'studyExam':
-      return <StudyExamSheet plan={sh.plan} id={sh.id} {...(sh.date ? { date: true } : {})} />;
+      return (
+        <StudyExamSheet
+          plan={sh.plan}
+          id={sh.id}
+          {...(sh.date ? { date: true } : {})}
+          {...(sh.hours ? { hours: true } : {})}
+        />
+      );
     case 'studyMenu':
       return <StudyMenuSheet />;
     case 'paper':
@@ -97,6 +106,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <MoveSheet id={sh.id} d={sh.d} />;
     case 'recipeFilters':
       return <RecipeFiltersSheet />;
+    case 'recipeKind':
+      return <RecipeKindSheet />;
     case 'logRecipe':
       return <LogRecipeSheet code={sh.code} meal={sh.meal} pct={sh.pct} />;
     case 'extra':
@@ -145,6 +156,8 @@ function SheetBody({ sh }: { sh: SheetState }): ReactNode {
       return <AteSheet slot={sh.slot} />;
     case 'weigh':
       return <WeighSheet d={sh.d} />;
+    case 'meas':
+      return <MeasureSheet d={sh.d} />;
     case 'habit':
       return <HabitSheet k={sh.id} {...(sh.fill ? { fill: sh.fill } : {})} />;
     case 'physio':

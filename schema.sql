@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS push (
   weigh    TEXT, -- "1": the morning reminder says "Weigh-in today." on a weigh-in day (phase 3.3)
   study    TEXT, -- "0": a study block's start; "10": also 10 minutes before (phase 3.2); NULL: off
   y_sent   TEXT, -- the last study reminder sent: "<block start>#b" (10 before) or "#s" (at the start)
-  habits   TEXT, -- habit reminders (JSON: habit key -> "HH:MM", "if not done by")
+  habits   TEXT, -- habit reminders (JSON: habit key -> "HH:MM", at that time, ticked or not)
   habits_sent TEXT -- the day each habit reminder was last sent (JSON: habit key -> date)
 );
 CREATE INDEX IF NOT EXISTS push_user ON push (user);
@@ -98,7 +98,6 @@ CREATE TABLE IF NOT EXISTS shares (
   tops     INTEGER NOT NULL,
   target   INTEGER NOT NULL,
   names    INTEGER NOT NULL,
-  protein  INTEGER NOT NULL,
   updated  INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS cards (

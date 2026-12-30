@@ -70,8 +70,9 @@ export type Sheet =
   | { k: 'plan' | 'exam' | 'subject' | 'calendar' }
   /** Phase L5: a study plan (null: a new one) and one of its exams (null: a new one, `plan` null: the first plan's). */
   | { k: 'studyPlan'; id: string | null }
-  /** `date`: open on the exam's date (Study's "A later sitting"). */
-  | { k: 'studyExam'; plan: string | null; id: string | null; date?: true }
+  /** `date`: open on the exam's date (Study's "A later sitting"); `hours`: with Hours needed focused (Study tips' "Plan
+   *  with extra time": its choices show once the hours are in). */
+  | { k: 'studyExam'; plan: string | null; id: string | null; date?: true; hours?: true }
   /** Study round two: a practice paper (`day` and `id` null: a new one). */
   | { k: 'paper'; day: string | null; id: string | null }
   /** Your week: copy a weekday's blocks to other days ("Copy to other days…"). */
@@ -86,6 +87,8 @@ export type Sheet =
   | { k: 'addItem'; weekday?: number; study?: true }
   /** The morning weigh-in for day `d`. */
   | { k: 'weigh'; d: string }
+  /** Body measurements for day `d` (batch F): where to measure, drawn, and a box for each of the five places. */
+  | { k: 'meas'; d: string }
   /** One of your own habits, or null to add one. */
   | { k: 'habit'; id: string | null; fill?: HabitFill }
   /** "My physio's exercises" (21 Dec): an entry's sheet, adding (null) or changing one, and an entry's hold timer. */
@@ -135,6 +138,8 @@ export type Sheet =
   | { k: 'recent' }
   /** The Recipes list's Filters (P4, 21 Dec). */
   | { k: 'recipeFilters' }
+  /** The Recipes page's Kind (28 Dec): the meal's dish families, pick any. */
+  | { k: 'recipeKind' }
   /** Log it (food rework PR 3, 22 Dec): the recipe on screen, at size `pct`, logged to one of today's meals (`meal`
    *  first). */
   | { k: 'logRecipe'; code: string; meal: DaySlot; pct: number }
@@ -159,6 +164,8 @@ export type Sheet =
 export interface HabitFill {
   label: string;
   when?: HabitWhen;
+  /** "+ Your own" (habits set-up, 28 Dec): straight to an own habit, no ready-made starts. */
+  own?: true;
 }
 /** What a one-value Settings sheet can change (see sheets/settings.tsx). */
 export type SettingKey = NumSetting | 'className' | 'goal' | 'name' | 'sex' | 'born';
@@ -197,35 +204,45 @@ export interface Ui {
   friend: string | null;
   /** Friends' two tabs (owner, 17 Dec): Following (#friends) or Followers (#friends/followers). */
   friendsView: FriendsView;
-  /** The recipe page (P5, 21 Dec): which recipe (#diet/recipe/<code>), for which meal, and the size and portions to
-   *  start on (the list's pick, or what was added to a day); null on any other page. */
+  /** The recipe page (P5, 21 Dec): which recipe (#diet/recipe/<code>), for which meal, and the size to start on (the
+   *  list's pick); null on any other page. */
   recipe: RecipeView | null;
-  /** The Recipes page's list (25 Dec): its meal and dish, from its address (#diet/recipelist/dinner/curry), so a
+  /** Logged before or Recent (28 Dec): which, for which meal, from its address (#diet/recipelist/dinner/logged), so a
    *  reload shows the same list; null on any other page. */
   recipeList: RecipeListView | null;
+  /** An old list's address (25 Dec: #diet/recipelist/dinner/curry) followed: the Recipes page puts its filters in place
+   *  once, then this is null. */
+  recipeLink: RecipeLink | null;
 }
-/** A Recipes list's meal and what it is of: All (no family, no start), a family, Something different's families, or
- *  a start chip. */
+/** Logged before or Recent, for a meal. */
 export interface RecipeListView {
   meal: Meal;
-  family: Family | null;
+  of: 'logged' | 'recent';
+}
+/** An old list's meal and what it was of (before 28 Dec): All (no families, no start), a dish or Something
+ *  different's families, or a start chip. */
+export interface RecipeLink {
+  meal: Meal;
   families: Family[];
   start: 'ready30' | 'freezes' | 'fuel' | null;
 }
 const LIST_STARTS = ['ready30', 'freezes', 'fuel'] as const;
-/** A list's address after #diet/recipelist/: "dinner/curry", "dinner/other:soup+pie", "dinner/freezes", "dinner/all". */
-const listPath = (v: RecipeListView): string =>
-  `${v.meal}/${v.start ?? v.family ?? (v.families.length ? `other:${v.families.join('+')}` : 'all')}`;
-/** A list from its address, each part only ever a known value (never the address's own text), or null. */
-function listOfPath(meal: string, what: string): RecipeListView | null {
+const LIST_OF = ['logged', 'recent'] as const;
+/** A list's address after #diet/recipelist/: "dinner/logged", "breakfast/recent". */
+const listPath = (v: RecipeListView): string => `${v.meal}/${v.of}`;
+/** A list, or an old list's filters, from its address, each part only ever a known value (never the address's own
+ *  text), or null. Old ones: "dinner/curry", "dinner/other:soup+pie", "dinner/freezes", "dinner/all". */
+function listOfPath(meal: string, what: string): RecipeListView | RecipeLink | null {
   const m = MEALS.find((x) => x === meal);
   if (!m) return null;
-  const v: RecipeListView = { meal: m, family: null, families: [], start: null };
+  const of = LIST_OF.find((x) => x === what);
+  if (of) return { meal: m, of };
+  const v: RecipeLink = { meal: m, families: [], start: null };
   if (what === 'all') return v;
   const start = LIST_STARTS.find((x) => x === what);
   if (start) return { ...v, start };
   const family = FAMILY_KEYS.find((x) => x === what);
-  if (family) return { ...v, family };
+  if (family) return { ...v, families: [family] };
   if (!what.startsWith('other:')) return null;
   const parts = what.slice(6).split('+'),
     families = parts.map((x) => FAMILY_KEYS.find((k) => k === x));
@@ -236,7 +253,6 @@ export interface RecipeView {
   code: string;
   meal?: Slot;
   pct?: number;
-  portions?: 1 | 2 | 4;
   /** From the Recipes list: the switches it used (its own, from its Filters), so the page sizes it the same way. */
   sw?: FoodSwitches;
 }
@@ -267,6 +283,7 @@ export const ui: Ui = {
   friendsView: 'following',
   recipe: null,
   recipeList: null,
+  recipeLink: null,
 };
 
 /* ---------- open and closed sections ---------- */
@@ -299,7 +316,8 @@ export const PAGES: Record<string, string> = {
   track: 'What you track',
   // 16 Dec: how often you weigh in, and measurements on that day.
   weighins: 'Weigh-ins',
-  schedule: 'Your week',
+  // Batch D (Tom's review item 28): "Your day", not "Your week" (also the name of Exercise's week preview).
+  schedule: 'Your day',
   weekday: 'Edit a day',
   workouts: 'Workouts',
   // Combined review, 14 Dec: one Programme page and one Change programme (the split page); the older programme list is
@@ -315,10 +333,9 @@ export const PAGES: Record<string, string> = {
   // P5 (21 Dec): one recipe, from the Recipes list or a meal's sheet (#diet/recipe/<code>).
   recipe: 'Recipe',
   habits: 'Habits',
-  notify: 'Notification settings',
+  notify: 'Notifications',
   data: 'Export and delete',
   privacy: 'Privacy',
-  guide: 'The plan in one page',
   appearance: 'Appearance',
   units: 'Units',
   body: 'Body log',
@@ -333,13 +350,15 @@ export const PAGES: Record<string, string> = {
   // Phase L2: the Settings groups' own pages.
   cardio: 'Cardio and classes',
   studyset: 'Plans and exams',
+  // Batch I (28 Dec): Study tips, from the row at the end of the Study tab (#study/tips).
+  studytips: 'Study tips',
   // Phase L3: the Planner's work hours.
   work: 'Work',
   // Phase L4: the split picker, "Your own" split, the cardio plan and its fixed sessions, and the workouts done.
   split: 'Change programme',
   own: 'Your own split',
   cardioplan: 'Cardio plan',
-  cardiofixed: 'Fixed sessions',
+  cardiofixed: 'Set sessions',
   exhistory: 'Past workouts',
   // Social, stage 1: Friends (from You's top bar since 13 Dec), finding people, and someone's profile (FRIEND_PAGES).
   friends: 'Friends',
@@ -382,6 +401,7 @@ export const TAB_PAGES: Record<string, { tab: TabName; slug: string }> = {
   recipe: { tab: 'food', slug: 'recipe' },
   // Phase L1: planning the week, from Today's top bar (it was "Plan the week as" on Progress's week).
   planweek: { tab: 'today', slug: 'plan' },
+  studytips: { tab: 'study', slug: 'tips' },
 };
 /**
  * Phase L1: the pages that belong to You, not to a tab or to Settings (#you/week). They open over whichever tab is on
@@ -450,6 +470,7 @@ export type Route = Partial<
     | 'friendsView'
     | 'recipe'
     | 'recipeList'
+    | 'recipeLink'
   >
 >;
 /** Social's pages from their address. A handle is taken only when it is one (isHandle: the shape, not reserved), so
@@ -495,11 +516,15 @@ export function parseHash(hash: string): Route | null {
     const code = recipeCode(rc);
     return code ? { tab: 'food', settings: true, morePage: 'recipe', recipe: { code } } : null;
   }
-  // The Recipes page's list with its meal and dish (25 Dec): #diet/recipelist/dinner/curry.
+  // Logged before or Recent for a meal (28 Dec): #diet/recipelist/dinner/logged. An old list's address (25 Dec:
+  // #diet/recipelist/dinner/curry) is the Recipes page with the same filters.
   const rl = /^diet\/recipelist\/([a-z]+)\/([a-z0-9:+-]+)$/.exec(h);
   if (rl) {
-    const recipeList = listOfPath(rl[1] ?? '', rl[2] ?? '');
-    return recipeList ? { tab: 'food', settings: true, morePage: 'recipelist', recipeList } : null;
+    const v = listOfPath(rl[1] ?? '', rl[2] ?? '');
+    if (!v) return null;
+    return 'of' in v
+      ? { tab: 'food', settings: true, morePage: 'recipelist', recipeList: v }
+      : { tab: 'food', settings: true, morePage: 'recipes', recipeLink: v };
   }
   // A day page (#exercise/day/2026-12-07): over Today, on that day.
   const day = /^([a-z]+)\/day\/(\d{4}-\d{2}-\d{2})$/.exec(h),
@@ -1051,7 +1076,7 @@ export function openRecipe(v: RecipeView): void {
   }
   openSettings('recipe');
 }
-/** The Recipes page's list for a tile or a start chip (25 Dec): an entry of its own, its meal and dish in its address. */
+/** Logged before or Recent (28 Dec): an entry of its own, its meal and which in its address. */
 export function openRecipeList(v: RecipeListView): void {
   ui.recipeList = v;
   openSettings('recipelist');
@@ -1116,7 +1141,7 @@ export function followHash(): void {
   // The address says whether a profile is open: one that names none closes it.
   // A recipe's page keeps the size and portions it was opened on when its address is followed again (Back to it).
   const rv = r.recipe && ui.recipe?.code === r.recipe.code ? ui.recipe : r.recipe;
-  Object.assign(ui, { friend: null, recipe: null, recipeList: null }, r, rv ? { recipe: rv } : {});
+  Object.assign(ui, { friend: null, recipe: null, recipeList: null, recipeLink: null }, r, rv ? { recipe: rv } : {});
   // The canonical name for the place.
   replace(hashOf(ui));
 }

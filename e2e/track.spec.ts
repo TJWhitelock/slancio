@@ -3,7 +3,7 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { addSubject } from './pick.ts';
 import { fixturePlan, seed } from './fixture.ts';
-import { closeSettings, toTab, toTrends, openSettings, here, firstRun } from './shell.ts';
+import { closeSettings, toTab, toTrends, openSettings, here, firstRun, stripWeek } from './shell.ts';
 
 async function open(browser: Browser, baseURL: string, user: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -66,13 +66,13 @@ test('switching Exercise off hides the Exercise tab, the workout and its part of
   const page = await withPlan(browser, baseURL);
   await trackPage(page);
   await setSwitch(page, 'Exercise', true);
-  await page.getByLabel('Tick it’s done').check();
+  await page.getByLabel('Tick meals').check();
   expect(await tabNames(page)).toContain('Exercise');
   await toTab(page, 'Today');
   // Next week's Monday has a gym block in the starter plan. (A switch applies from today: days gone by keep the plan
   // they had, so a day to come is the one to look at.)
   const nextMonday = async (): Promise<void> => {
-    await page.getByRole('button', { name: /^Next week/ }).click();
+    await stripWeek(page, 1);
     await page.locator('.daynav .dayb').first().click();
   };
   await nextMonday();
@@ -95,7 +95,7 @@ test('switching Exercise off hides the Exercise tab, the workout and its part of
   await toTab(page, 'Today');
   await nextMonday();
   await expect(page.locator('ul.timeline li.row.gym')).toHaveCount(0);
-  // The ring of that day (today is day one here, whose ring counts the getting-started steps: L1 r1a #9).
+  // The ring of that day.
   expect(await ringKey(page)).toEqual(['Plan', 'Nutrition', 'Move']);
   await page.getByRole('button', { name: 'Back to today' }).click();
   // A saved link to the hidden area lands on Health's other area, Nutrition (13 Dec).
@@ -116,7 +116,7 @@ test('in MyFitnessPal mode, food on Today is one row for the day’s totals', as
   if (!baseURL) throw new Error('no baseURL');
   const page = await withPlan(browser, baseURL);
   await trackPage(page);
-  await page.getByLabel('Track macros').check();
+  await page.getByLabel('Enter the day’s totals').check();
   await toTab(page, 'Today');
   // One row for the day's totals, and no meal rows.
   const food = page.locator('ul.timeline').first();
@@ -132,10 +132,10 @@ test('in MyFitnessPal mode, food on Today is one row for the day’s totals', as
   await toTab(page, 'Nutrition');
   await expect(page.getByRole('button', { name: 'Change today’s totals', exact: true })).toHaveCount(1);
   await trackPage(page);
-  await page.getByLabel('Tick it’s done').check();
+  await page.getByLabel('Tick meals').check();
   await toTab(page, 'Nutrition');
   await expect(page.getByRole('heading', { name: /^Meals/ })).toBeVisible();
-  // Tick it's done shows no macros (18 Dec), so no totals either, even ones entered earlier that day.
+  // Tick meals shows no macros (18 Dec), so no totals either, even ones entered earlier that day.
   await expect(page.getByRole('button', { name: /today’s totals/i })).toHaveCount(0);
   await page.context().close();
 });
@@ -161,13 +161,13 @@ test('set-up can make a study-only plan: no Exercise or Diet tab, and a ring wit
   // Habits and weigh-ins off too (Settings: they are not areas of their own).
   await openSettings(page);
   await page.getByRole('button', { name: /^What you track/ }).click();
-  await setSwitch(page, 'Daily habits', false);
+  await setSwitch(page, 'Habits', false);
   // Weigh-ins are one row that opens their page (readiness R12): Never leaves no weigh-in days.
   await page.getByRole('button', { name: /^Weigh-ins/ }).click();
   await page.getByRole('radiogroup', { name: 'How often you weigh in' }).getByRole('radio', { name: 'Never' }).click();
   await toTab(page, 'Today');
-  // A day's ring (next week's Monday: today is day one, whose ring counts the getting-started steps, L1 r1a #9).
-  await page.getByRole('button', { name: /^Next week/ }).click();
+  // A day's ring (next week's Monday).
+  await stripWeek(page, 1);
   await page.locator('.daynav .dayb').first().click();
   // The weight is still tracked with weigh-ins Never (review of R12), so Move stays in the ring.
   expect(await ringKey(page)).toEqual(['Plan', 'Move']);

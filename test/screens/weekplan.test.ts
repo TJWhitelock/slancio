@@ -78,7 +78,6 @@ function undo(r: Done): void {
 function survivesValidation(r: { cfg: Cfg; days: Record<string, Day | null> }): void {
   const c = cleanCfg(r.cfg);
   expect(c.schedule).toEqual(r.cfg.schedule);
-  expect(c.picks).toEqual(r.cfg.picks);
   expect(c.meals).toEqual(r.cfg.meals);
   expect([c.settings.lifts, c.settings.pilates]).toEqual([r.cfg.settings.lifts, r.cfg.settings.pilates]);
   for (const v of Object.values(r.days)) if (v) expect(cleanDay(v)).toEqual(v);
@@ -707,10 +706,9 @@ describe('round 1 review: weekday templates', () => {
     );
     expect(r.ok && r.cfg.schedule[2]?.map((b) => b.id)).toEqual(['dup', 'n2', 'n3', 'n1']);
   });
-  it('Undo removes a weekday or pick row that was not there before, rather than leaving it empty (r1a #11)', () => {
+  it('Undo removes a weekday row that was not there before, rather than leaving it empty (r1a #11)', () => {
     useDocs({}, (c) => {
       delete (c.schedule as Record<number, unknown>)[4];
-      delete (c.picks as Record<number, unknown>)[3];
     });
     const original = plan(),
       r = moveWorkout(plan(), dayOf, { from: WED, id: 'wed-gym', to: THU, mode: 'every', today: TODAY });

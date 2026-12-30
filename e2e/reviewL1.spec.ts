@@ -5,7 +5,7 @@
 // (r1a #16). Made-up data only.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { lastWeek, openSettings, openYou, toTab } from './shell.ts';
+import { addFoodNow, lastWeek, openSettings, openYou, stripWeek, toTab } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
@@ -48,11 +48,11 @@ test('a day gone by: its foods removed on its Diet page, and Back goes to Today 
   baseURL,
 }) => {
   if (!baseURL) throw new Error('no baseURL');
-  // Monday: a quick protein add on Diet.
+  // Monday: food added on Diet.
   const page = await open(browser, baseURL, 'daypages@example.com', day(0, 12), 390, true);
   await toTab(page, 'Nutrition');
-  await page.getByRole('button', { name: '+20 g protein' }).click();
-  await expect(page.locator('ul.foods li.row')).toContainText('Protein +20 g');
+  await addFoodNow(page, 'Shake', 20);
+  await expect(page.locator('ul.foods li.row')).toContainText('Shake');
   // Tuesday: Diet is about Tuesday; Monday's food is on Monday's own page, opened from Today.
   await page.clock.setFixedTime(day(1, 9));
   await page.reload();
@@ -66,7 +66,7 @@ test('a day gone by: its foods removed on its Diet page, and Back goes to Today 
   await expect(page.locator('#app .navbar h1')).toHaveText(`Nutrition · ${fmtD(day(0, 12))}`);
   await expect(page).toHaveURL(/#diet\/day\/\d{4}-\d{2}-\d{2}$/);
   await expect(page.locator('#tabs')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Remove Protein +20 g' }).click();
+  await page.getByRole('button', { name: 'Remove Shake' }).click();
   await expect(page.locator('#toast')).toContainText('Removed');
   await expect(page.locator('ul.foods li.row')).toHaveCount(0);
   // Back: Today, still on Monday, with the focus back on the row that opened the page.
@@ -93,7 +93,7 @@ test('Plan week and Week review have their own week: Today stays on its day (r1a
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'ownweek@example.com', day(2, 10));
   // Today on last Wednesday.
-  await page.getByRole('button', { name: 'Last week' }).click();
+  await stripWeek(page, -1);
   const lastWed = day(-5, 10);
   await expect(chosen(page)).toContainText(String(lastWed.getDate()));
   // Plan week opens on Today's week, and its arrows move its own week only.
@@ -118,15 +118,17 @@ test('Plan week and Week review have their own week: Today stays on its day (r1a
   await page.context().close();
 });
 
-test('the week arrows keep 44px on small phones, and the days stay round (r1a #2)', async ({ browser, baseURL }) => {
+test('the days keep 44px on small phones, and stay round (r1a #2; the week arrows went, 28 Dec)', async ({
+  browser,
+  baseURL,
+}) => {
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL, 'arrows@example.com', day(2, 10), 320);
   for (const w of [320, 360, 375, 390]) {
     await page.setViewportSize({ width: w, height: 844 });
-    for (const a of ['Last week', 'Next week']) {
-      const b = await page.getByRole('button', { name: a }).boundingBox();
-      expect(b?.width ?? 0, `${a} at ${w}`).toBeGreaterThanOrEqual(44);
-      expect(b?.height ?? 0, `${a} at ${w}`).toBeGreaterThanOrEqual(44);
+    for (const b of await page.locator('.daynav .dayb').evaluateAll((x) => x.map((e) => e.getBoundingClientRect()))) {
+      expect(b.width, `a day at ${w}`).toBeGreaterThanOrEqual(44);
+      expect(b.height, `a day at ${w}`).toBeGreaterThanOrEqual(44);
     }
     // Every day fits its column, its date still a circle.
     const dn = await page.locator('.daynav .dayb .dn').first().boundingBox();
@@ -144,7 +146,7 @@ test("the food by week's choices fit one row on Trends; the lifts have their ran
   const page = await open(browser, baseURL, 'macrow@example.com', day(2, 10), 390, true);
   // The food by week is on Trends since 14 Dec (something logged first, so Trends has charts).
   await toTab(page, 'Nutrition');
-  await page.getByRole('button', { name: '+20 g protein' }).click();
+  await addFoodNow(page, 'Shake', 20);
   await page.goto('/#you/trends');
   const sec = page.getByRole('region', { name: /daily average by week/ });
   const tops = await sec

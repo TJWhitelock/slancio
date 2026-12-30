@@ -3,7 +3,7 @@
 // day's workout on Today and Train, the past staying as it was after a plan change, and a day saved as it was.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, MARK, seed } from './fixture.ts';
-import { said, finishWorkout, lastWeek, openSettings, goTab, dayOff } from './shell.ts';
+import { said, finishWorkout, lastWeek, openSettings, goTab, dayOff, stripWeek } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
@@ -43,8 +43,7 @@ const settings = async (p: Page, ...rows: RegExp[]): Promise<void> => {
 /** The labels of the rows on the day picked in the week strip (`back` weeks back, `n`th day, Monday first). */
 async function rowsOn(p: Page, weeks: number, n: number): Promise<string[]> {
   await p.goto('/#today');
-  for (let i = 0; i < Math.abs(weeks); i++)
-    await p.getByRole('button', { name: weeks < 0 ? /^‹ Last week|^Last week/ : /^Next week/ }).click();
+  for (let i = 0; i < Math.abs(weeks); i++) await stripWeek(p, weeks < 0 ? -1 : 1);
   await p.locator('.daynav .dayb').nth(n).click();
   const labels = await p.locator('ul.timeline li.row .what').allInnerTexts();
   await p.getByRole('button', { name: 'Back to today' }).click();
@@ -80,8 +79,8 @@ test('Your week: edit a day, copy it, add a workout day with Keep or Raise, Undo
     profile((c) => (c.settings.lifts = 4)),
   );
   const lastTue = await rowsOn(page, -1, 1);
-  await settings(page, /^Your week/); // Settings' Your week row opens the week (14 Dec)
-  await expect(page.getByRole('heading', { level: 1, name: 'Your week' })).toBeVisible();
+  await settings(page, /^Your day/); // Settings' Your day row (Your week until batch D) opens the week (14 Dec)
+  await expect(page.getByRole('heading', { level: 1, name: 'Your day' })).toBeVisible();
   await expect(page.locator('#app')).toContainText(
     'Five workout days for four workouts and one Fixtureclass Barre class a week.',
   );
@@ -114,7 +113,7 @@ test('Your week: edit a day, copy it, add a workout day with Keep or Raise, Undo
   await page.getByRole('button', { name: 'Add a workout day' }).click();
   await expect(sheet(page).getByRole('button', { name: /^Day/ })).toContainText('Tuesday');
   await sheet(page).getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(sheet(page).getByRole('heading', { name: 'Workouts a week' })).toBeVisible();
+  await expect(sheet(page).getByRole('heading', { name: 'Weight training sessions a week' })).toBeVisible();
   await expect(sheet(page).getByRole('button', { name: 'Keep 4' })).toBeVisible();
   await sheet(page).getByRole('button', { name: 'Raise to 5' }).click();
   // Raised mid-week, the new target counts from next week: a planned change, so it stays a message with Undo; the new
@@ -198,7 +197,7 @@ test('Move…: just this week or every week, a swap, the reasons a day can’t b
   await sheet(page).getByRole('button', { name: "Keep this week's on Wednesday" }).click();
   await expect(toast(page)).toContainText('Moved to every Tuesday');
   await expect(gymRow(page)).toHaveCount(1);
-  await settings(page, /^Your week/); // Settings' Your week row opens the week (14 Dec)
+  await settings(page, /^Your day/); // Settings' Your day row (Your week until batch D) opens the week (14 Dec)
   await expect(page.getByRole('button', { name: /^Tuesday/ })).toContainText('Workout');
   await expect(page.getByRole('button', { name: /^Wednesday/ })).not.toContainText('Workout');
   await undo(page);
@@ -212,7 +211,7 @@ test('Move…: just this week or every week, a swap, the reasons a day can’t b
   await page.keyboard.press('Escape');
   await more.click();
   await sheet(page).getByRole('button', { name: 'Change your week' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Your week' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Your day' })).toBeVisible();
   await page.context().close();
 });
 
@@ -224,8 +223,7 @@ test('a workout moved to today is today’s workout: on Today’s schedule and r
   // Thursday morning: no workout of its own. Friday's is moved to today.
   const page = await open(browser, baseURL, 'planblocker@example.com', day(3, 10));
   await expect(gymRow(page)).toHaveCount(0);
-  // The day's count, as the week strip says it for the chosen day (on day one the hero's ring counts the
-  // getting-started steps instead, L1 r1a #9).
+  // The day's count, as the week strip says it for the chosen day.
   const ring = async (): Promise<string> =>
     (await page.locator('.daynav .dayb[aria-current="true"] .sr').textContent()) ?? '';
   const before = await ring();
@@ -272,8 +270,8 @@ test('a day saved as it was (its plan compacted away) reads "Saved as it was", s
           days: { [mon]: [1, 3, 0, 1, 0, 4, 0, 2, 0, 0, 0, 0] },
           targets: { [mon]: [100, 1800, 0, 0, 0, 255, 150, 1] },
           weeks: { [mon]: [3, 1, 5, 150, 100, 255, 0, 5] },
-          // The habit's name that day, since renamed (I-int r3).
-          names: { [mon]: { steps: 'Steps then' } },
+          // The habit's name that day, since renamed (I-int r3; each habit's own list since review item 8).
+          habitNames: { steps: [[mon, 'Steps then']] },
         },
       };
     },
@@ -284,7 +282,7 @@ test('a day saved as it was (its plan compacted away) reads "Saved as it was", s
           [mon]: {
             t: { fx1: { m: 0, k: 'routine', l: MARK.block } },
             hab: { steps: true },
-            // Something under "Anything else", which the day keeps as it was.
+            // Food added with no meal, which the day keeps as it was.
             food: [{ n: 'Fixturesnack', kcal: 100, p: 10 }],
           },
         },
@@ -292,8 +290,8 @@ test('a day saved as it was (its plan compacted away) reads "Saved as it was", s
     },
   );
   const page = await open(browser, baseURL, 'planfrozen@example.com', day(2, 10), text);
-  await page.getByRole('button', { name: /Last week/ }).click();
-  await page.getByRole('button', { name: /Last week/ }).click();
+  await stripWeek(page, -1);
+  await stripWeek(page, -1);
   await page.locator('.daynav .dayb').first().click();
   await expect(page.locator('#app .saved')).toHaveText('Saved as it was');
   // Its rows come from its record: what was ticked, by the name it had, with nothing to tap.
@@ -310,7 +308,7 @@ test('a day saved as it was (its plan compacted away) reads "Saved as it was", s
   const dayRows = page.locator('#app .daypages');
   await dayRows.getByRole('button', { name: /^Nutrition/ }).click();
   await expect(page.locator('#app .saved')).toHaveText('Saved as it was');
-  // What it had under "Anything else" shows, with no Remove: the day can't change (I-int r3 leftover).
+  // The food it had added with no meal shows, with no Remove: the day can't change (I-int r3 leftover).
   await expect(page.locator('ul.foods li.row')).toContainText('Fixturesnack');
   await expect(page.getByRole('button', { name: 'Remove Fixturesnack' })).toHaveCount(0);
   // Nothing on it changes the day: only the macros toggle and the way back are left.
@@ -332,8 +330,10 @@ test('a day saved as it was (its plan compacted away) reads "Saved as it was", s
   await page.getByRole('button', { name: 'Back to Today' }).click();
   await goTab(page, 'Nutrition');
   await expect(page.locator('#app .saved')).toHaveCount(0);
-  // Tick it's done (18 Dec): the hero counts meals; adding is the list's own button.
-  await expect(page.locator('#app').getByRole('button', { name: 'Add a snack, drink or meal out' })).toBeVisible();
+  // Tick meals (18 Dec): the hero counts meals; food is added from the + sheet or a meal ("Anything else" went,
+  // review #22).
+  await expect(page.locator('#app').getByRole('button', { name: 'Add a snack, drink or meal out' })).toHaveCount(0);
+  await expect(page.locator('#app .meals li.row').first()).toBeVisible();
   await page.context().close();
 });
 
@@ -357,7 +357,7 @@ test('a day and a week gone by show the targets they had: Today’s protein figu
   );
   const page = await open(browser, baseURL, 'planpastfig@example.com', day(2, 10), text);
   await expect(page.locator('#app')).toContainText('/ 100 g');
-  await page.getByRole('button', { name: /Last week/ }).click();
+  await stripWeek(page, -1);
   await page.locator('.daynav .dayb').first().click();
   await expect(page.locator('#app')).toContainText('/ 80 g');
   await expect(page.locator('#app')).not.toContainText('/ 100 g');

@@ -3,7 +3,7 @@
 // Each plan's progress is shown in the unit its person chose (owner, 9 Dec 22:32): a DAILY plan against today's minutes
 // ("0 of 30 min today"), a WEEKLY plan against the week's ("55 min of 5 h this week"). What is left is only ever
 // counted against that target, never against a block (owner, 10 Dec 15:18).
-import { addD, dayName, diffD, DN, dow, earlier, fmtS, today as todayNow, wkStart } from '../../shared/model/dates.ts';
+import { addD, dayName, diffD, DN, dow, earlier, fmtS, today as todayNow } from '../../shared/model/dates.ts';
 import {
   examLabel,
   monthOf,
@@ -43,25 +43,29 @@ export function ofText(done: number, target: number): string {
   return `${fig(done)} of ${fig(target)}`;
 }
 
-/** A daily plan's study days, "Mon–Fri" or "Mon, Wed, Fri"; '' when every day. */
-function daysText(days: readonly number[]): string {
-  const on = [1, 2, 3, 4, 5, 6, 0].filter((d) => (days[d] ?? 0) > 0);
-  if (on.length === 7 || !on.length) return '';
-  if (on.join() === '1,2,3,4,5') return 'Mon–Fri';
-  if (on.join() === '6,0') return 'Weekends';
-  return on.map((d) => DN[d]).join(', ');
-}
-/** What a plan's target is: "Weekly · 5 h", "Daily · 30 min", "Daily · 30 min · Mon–Fri", or for a daily plan whose
- *  days differ, its weekly figure ("Daily · 3 h 30 a week"). */
-export function targetText(p: StudyPlan): string {
-  // A monthly target (18 Dec) is kept as weekly with its weekly share; it says the month.
+/** What a plan's target is, wherever it is summed up (Study, Settings, Your first week): planWords (Tom's review, 28 Dec:
+ *  "Daily · 1 h · Weekends" said two things). */
+export const targetText = (p: StudyPlan): string => planWords(p);
+/** A plan's target worded from its actual days (Tom's review, 28 Dec: "Daily · 1 h · Weekends"
+ *  said two things): "1 h on Sat, Sun", "2 h every day", "30 min on Mon to Fri", "2 h a week on Mon, Tue, Thu",
+ *  "9 h a week, every day" (different minutes on all seven), "5 h a week", "20 h a month". */
+export function planWords(p: StudyPlan): string {
   const m = monthOf(p, cfg().settings.studyMonth);
-  if (m) return `Monthly · ${fig(m)}`;
-  if (p.target === 'weekly') return `Weekly · ${p.week ? fig(p.week) : 'no target'}`;
-  const on = p.days.filter((m) => m > 0);
-  if (!on.length) return 'Daily · no target';
-  if (on.some((m) => m !== on[0])) return `Daily · ${fig(on.reduce((a, b) => a + b, 0))} a week`;
-  return ['Daily', fig(on[0] ?? 0), daysText(p.days)].filter(Boolean).join(' · ');
+  if (m) return `${fig(m)} a month`;
+  if (p.target === 'weekly') return p.week ? `${fig(p.week)} a week` : 'No target yet';
+  const on = [1, 2, 3, 4, 5, 6, 0].filter((d) => (p.days[d] ?? 0) > 0);
+  if (!on.length) return 'No study days yet';
+  const where = daysWords(on),
+    mins = on.map((d) => p.days[d] ?? 0);
+  if (mins.some((x) => x !== mins[0]))
+    return `${fig(mins.reduce((a, b) => a + b, 0))} a week${on.length === 7 ? ',' : ''} ${where}`;
+  return `${fig(mins[0] ?? 0)} ${where}`;
+}
+/** Study days in words, Monday first: "every day", "on Mon to Fri", "on Sat, Sun" (0 is Sunday). */
+export function daysWords(days: readonly number[]): string {
+  const on = [1, 2, 3, 4, 5, 6, 0].filter((d) => days.includes(d));
+  if (on.length === 7) return 'every day';
+  return on.join() === '1,2,3,4,5' ? 'on Mon to Fri' : `on ${on.map((d) => DN[d]).join(', ')}`;
 }
 /** A daily plan's weekly figure as set, for its form ("About 3 h 30 a week"): worked out, never asked (owner). */
 export const weekFigureText = (days: readonly number[]): string => {
@@ -303,16 +307,15 @@ export function defaultPlan(t = todayNow()): string {
     next = nextStudyFor(t, '')?.plan?.id;
   return next && plans.some((x) => x.id === next) ? next : (plans[0]?.id ?? '');
 }
-/** Monday of this week, for Plan week's address. */
-export const thisWeek = (t = todayNow()): string => wkStart(t);
 
-/* ----- topic reviews (study round two, AR 44 minimal) ----- */
-/** The gaps between reviews, in days: on time, reviews fall 1, 3 and 7 days after a topic's first session. */
-export const REVIEW_GAPS = [1, 2, 4] as const;
+/* ----- topic reviews (study round two, AR 44) ----- */
+/** The gaps between reviews, in days: on time, reviews fall 1, 3, 7, 14 and 30 days after a topic's first session
+ *  (the agreed rule; final review, nit 4). */
+export const REVIEW_GAPS = [1, 2, 4, 7, 16] as const;
 /** When a topic is next due for review, from the days it was studied (YYYY-MM-DD, any order) up to `t`. A review is
  *  done by a session on or after its day, and the next one is counted on from that session (review, 23 Dec: a review
  *  done late moves the next one on). A review not done stays due; null when there is none (never studied, or all
- *  three done). */
+ *  five done). */
 export function nextReview(days: readonly string[], t: string): string | null {
   const on = [...new Set(days.filter((d) => d <= t))].sort(),
     first = on[0];

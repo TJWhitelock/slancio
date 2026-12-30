@@ -204,6 +204,67 @@ describe('what the person is told', () => {
   });
 });
 
+describe('a recipe saved or logged on an out-of-date phone (batch H review, 28 Dec)', () => {
+  /** The other device's newer plan: a milk allergy and 2,500 kcal, and one recipe saved there. */
+  const newer = (): Cfg => {
+    const c = plan('the other device');
+    c.settings.kcal = 2500;
+    c.settings.mealPrefs = { ...c.settings.mealPrefs, allergens: ['milk'] };
+    c.recipes = { v: 1, saved: [{ c: 't-there', m: 'lunch', at: 5 }], logged: [] };
+    return c;
+  };
+  it('a save on the stale phone keeps the newer allergy and calories, and both phones’ saves (from the account)', async () => {
+    fakeServer([
+      ok({ user: 'alex@example.com', docs: { cfg: { t: 50, data: plan('old') } } }),
+      ok({ error: 'changed elsewhere', doc: { t: 900, data: newer() } }, 409),
+      ok({ ok: true, t: 901 }),
+    ]);
+    const { sync, docs } = await load();
+    const ui = await import('../../src/app/lib/ui.ts');
+    const r = await import('../../src/app/lib/recipes.ts');
+    await sync.pull();
+    expect(docs.cfg().settings.kcal).not.toBe(2500);
+    r.setSaved('t-here', 'dinner', true);
+    await vi.runOnlyPendingTimersAsync();
+    const c = docs.cfg();
+    expect(c.settings.kcal).toBe(2500);
+    expect(c.settings.mealPrefs.allergens).toEqual(['milk']);
+    expect(c.recipes?.saved.map((x) => x.c).sort()).toEqual(['t-here', 't-there']);
+    expect(ui.toastMsg).not.toMatch(/replac/);
+  });
+  it('Log it on a stale phone with no connection, then the account answers: the newer settings stay, the log too', async () => {
+    ls.setItem('plantracker:who', 'alex@example.com');
+    ls.setItem('plantracker:cfg', JSON.stringify({ t: 50, data: plan('old') }));
+    fakeServer([
+      down(),
+      ok({ user: 'alex@example.com', docs: { cfg: { t: 900, data: newer() } } }),
+      ok({ ok: true, t: 901 }),
+    ]);
+    const { sync, docs } = await load();
+    const r = await import('../../src/app/lib/recipes.ts');
+    await sync.pull();
+    r.noteLogged('t-here', 'dinner', '2026-12-28');
+    await sync.pull();
+    const c = docs.cfg();
+    expect(c.settings.kcal).toBe(2500);
+    expect(c.settings.mealPrefs.allergens).toEqual(['milk']);
+    expect(c.recipes?.logged).toEqual([{ c: 't-here', m: 'dinner', d: '2026-12-28' }]);
+  });
+  it('a save and another plan change: the whole plan counts as changed, as before', async () => {
+    fakeServer([ok({ user: 'alex@example.com', docs: {} })]);
+    const { sync, docs, journal } = await load();
+    const r = await import('../../src/app/lib/recipes.ts');
+    await sync.pull();
+    r.setSaved('t-here', 'dinner', true);
+    expect(journal.dirtyDays('cfg')).toEqual(['recipes']);
+    docs.cfg().settings.goal = 'this phone';
+    docs.save('cfg');
+    expect(journal.dirtyDays('cfg')).toEqual(['*']);
+    r.setSaved('t-two', 'dinner', true);
+    expect(journal.dirtyDays('cfg')).toEqual(['*']);
+  });
+});
+
 describe('Plan by: a plan combined on a 409 while sending (re-review 4)', () => {
   /** Monday's set-up study at 18:30 beside a 07:00 workout; with `run`, a run at 18:00 on Monday, set on the other
    *  device in a cardio plan this phone doesn't have yet (so the combined plan takes it). */
@@ -313,8 +374,9 @@ describe('Plan by: saving reminders sends the schedule at once when it decides t
     vi.stubGlobal('document', { addEventListener: () => undefined, visibilityState: 'visible' });
     vi.stubGlobal('setInterval', () => 0);
   };
+  // Audit changes 2 and 3 (Tom, 28 Dec): the morning reminder needs the schedule too (days off; the app opened lately).
   for (const mode of ['days', 'times'] as const)
-    it(`with ${mode === 'days' ? 'a chosen Just the days' : 'Days and times'}, saving only a morning reminder ${mode === 'days' ? 'sends' : "doesn't send"} the schedule`, async () => {
+    it(`with ${mode === 'days' ? 'a chosen Just the days' : 'Days and times'}, saving only a morning reminder sends the schedule${mode === 'days' ? ', with the end-of-day flag' : ''}`, async () => {
       browser();
       const calls = fakeServer([
         ok({ user: 'alex@example.com', docs: { cfg: { t: 100, data: plan(mode) } } }),
@@ -330,11 +392,8 @@ describe('Plan by: saving reminders sends the schedule at once when it decides t
       await Promise.resolve();
       await Promise.resolve();
       const sched = calls.filter((c) => c.path === '/api/push/schedule');
-      if (mode === 'times') expect(sched).toEqual([]);
-      else {
-        expect(sched.length).toBeGreaterThan(0);
-        for (const c of sched) expect((c.body as { endOnly?: boolean }).endOnly).toBe(true);
-      }
+      expect(sched.length).toBeGreaterThan(0);
+      for (const c of sched) expect((c.body as { endOnly?: boolean }).endOnly).toBe(mode === 'days' ? true : undefined);
     });
 });
 
@@ -536,5 +595,64 @@ describe('signing out (review leftovers, 13 Dec)', () => {
     const sync = await import('../../src/app/lib/sync.ts');
     expect(await sync.signOut()).toMatch(/connection/);
     expect(location.assign).not.toHaveBeenCalled();
+  });
+});
+
+// Review S4 (28 Dec): a meal ticked just before the app goes to the background has its reminder stopped: the schedule,
+// waiting its few seconds after a change, goes at once (kept alive) when the app is hidden, so a suspended app's timer
+// can't hold it back. Hidden with nothing waiting, nothing extra goes.
+describe('the reminders schedule when the app is hidden', () => {
+  it('a change still waiting is sent at once, kept alive; with none waiting, nothing is sent', async () => {
+    const listeners: Record<string, () => void> = {},
+      doc = {
+        addEventListener: (t: string, f: () => void) => {
+          listeners[t] = f;
+        },
+        visibilityState: 'visible',
+      };
+    vi.stubGlobal('document', doc);
+    vi.stubGlobal('setInterval', () => 0);
+    const calls: { path: string; keepalive: boolean; body: unknown }[] = [];
+    let first = true;
+    vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+      calls.push({ path, keepalive: init.keepalive === true, body: init.body ? JSON.parse(String(init.body)) : null });
+      if (first) {
+        first = false;
+        return Response.json({ user: 'alex@example.com', docs: { cfg: { t: 100, data: defaultCfg() } } });
+      }
+      return Response.json({ ok: true });
+    });
+    const { sync, docs } = await load();
+    await sync.pull();
+    const notify = await import('../../src/app/lib/notify.ts'),
+      { emit } = await import('../../src/app/lib/events.ts'),
+      { today } = await import('../../src/shared/model/dates.ts');
+    notify.watchSchedule();
+    await vi.waitFor(() => expect(calls.some((c) => c.path === '/api/push/schedule')).toBe(true));
+    const before = calls.length;
+    // Hidden with nothing waiting: nothing more.
+    doc.visibilityState = 'hidden';
+    listeners.visibilitychange?.();
+    await Promise.resolve();
+    expect(calls.length).toBe(before);
+    doc.visibilityState = 'visible';
+    // Lunch ticked: the schedule waits its few seconds...
+    docs.putDay(today(), { meals: { lunch: { id: 'own', n: 'Soup', kcal: 300, p: 12, done: true } } } as never);
+    emit();
+    await Promise.resolve();
+    expect(calls.slice(before).some((c) => c.path === '/api/push/schedule')).toBe(false);
+    // ...and goes at once, kept alive, when the app is hidden, with the meal had.
+    doc.visibilityState = 'hidden';
+    listeners.visibilitychange?.();
+    await vi.waitFor(() => expect(calls.slice(before).some((c) => c.path === '/api/push/schedule')).toBe(true));
+    const sent = calls.slice(before).find((c) => c.path === '/api/push/schedule');
+    expect(sent?.keepalive).toBe(true);
+    expect(JSON.stringify(sent?.body)).toContain(`${today()}|l`);
+    // The timer then sends the schedule no more (the day itself is saved to the account as usual).
+    const sched = () => calls.filter((c) => c.path === '/api/push/schedule').length,
+      n = sched();
+    vi.advanceTimersByTime(5000);
+    await Promise.resolve();
+    expect(sched()).toBe(n);
   });
 });

@@ -36,10 +36,10 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
   expect(heads.map((h) => h.toLowerCase())).toEqual(['Your plan', 'App', 'Your data'].map((h) => h.toLowerCase()));
   for (const name of [
     /^Exercise, Your own · 3 days · Fixtureclass Barre, 1 a week$/,
-    // Tick it's done (18 Dec): the diet only, no protein.
-    /^Nutrition, Vegetarian$/,
+    // Tick meals (18 Dec): the diet and how food is tracked, no protein (review #28).
+    /^Nutrition, Vegetarian · tick meals$/,
     /^Study, 1 plan$/,
-    /^Your week, 5 days a week$/,
+    /^Your day, Work Mon to Fri · up \d\d:\d\d$/,
     /^Habits, /,
     /^What you track, /,
   ])
@@ -49,11 +49,11 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
   await expect(title(page, 'Exercise')).toBeVisible();
   await expect.poll(() => page.evaluate(() => location.hash)).toBe('#more/exercise');
   await expect(app.getByRole('button', { name: 'Your programme, Your own · 3 days' })).toBeVisible();
-  // Cardio and classes: a cardio plan from there, shown on the row.
+  // Cardio and classes: its page and back (a cardio plan is made on set-up's Cardio page, Your week D8).
   await app.getByRole('button', { name: /^Cardio and classes/ }).tap();
-  await app.getByRole('radiogroup', { name: 'Cardio sessions a week' }).getByRole('radio', { name: '3' }).tap();
+  await expect(app.getByRole('radiogroup', { name: 'Cardio sessions a week' })).toHaveCount(0);
   await app.getByRole('button', { name: 'Back to Exercise' }).tap();
-  await expect(app.getByRole('button', { name: 'Cardio and classes, Running · Fixtureclass Barre' })).toBeVisible();
+  await expect(app.getByRole('button', { name: /^Cardio and classes/ })).toBeVisible();
   // A second Back straight after the first is taken as a double tap (one page up only): a moment between them.
   await page.waitForTimeout(700);
   await app.getByRole('button', { name: 'Back to Settings' }).tap();
@@ -72,19 +72,21 @@ test('Settings: one row per area with its value; each opens its one page, and Ba
   await page.waitForTimeout(700);
   await app.getByRole('button', { name: 'Back to Settings' }).tap();
   await expect(app.getByRole('button', { name: /^Nutrition, Pescatarian/ })).toBeFocused();
-  // Habits: steps opens its one-value sheet (reachable with Exercise off too).
+  // Habits: one Steps (28 Dec), the habit's own row opens its sheet; no separate steps switch.
   await app.getByRole('button', { name: /^Habits,/ }).tap();
-  await app.getByRole('button', { name: /^Steps/ }).tap();
-  await expect(page.locator('#sheet').getByRole('heading', { name: 'Steps a day' })).toBeVisible();
+  await expect(app.getByRole('button', { name: /^Steps,? / })).toHaveCount(0);
+  const stepsRow = app.getByRole('button', { name: /^(Edit|Set up) Steps/ });
+  await stepsRow.tap();
+  await expect(page.locator('#sheet')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(app.getByRole('button', { name: /^Steps/ })).toBeFocused();
+  await expect(stepsRow).toBeFocused();
   await app.getByRole('button', { name: 'Back to Settings' }).tap();
-  // Your week: the work hours' own page from its first row.
-  await app.getByRole('button', { name: /^Your week/ }).tap();
+  // Your day (Your week until batch D): the work hours' own page from its first row.
+  await app.getByRole('button', { name: /^Your day/ }).tap();
   await app.getByRole('button', { name: /^Work,/ }).tap();
   await expect(title(page, 'Work')).toBeVisible();
   await expect(app.getByRole('button', { name: /^Pattern / })).toBeVisible();
-  await app.getByRole('button', { name: 'Back to Your week' }).tap();
+  await app.getByRole('button', { name: 'Back to Your day' }).tap();
   await expect(app.getByRole('button', { name: /^Work,/ })).toBeFocused();
   // Plan week opens from Today's top bar only (13 Dec), and Delete all my data from Export and delete only (14 Dec).
   await page.waitForTimeout(700);
@@ -99,10 +101,10 @@ test('Settings addresses open their pages', async ({ browser, baseURL }) => {
   const page = await open(browser, baseURL, 'oldaddr@example.com');
   for (const [h, t] of [
     ['#more/track', 'What you track'],
-    ['#more/schedule', 'Your week'],
+    ['#more/schedule', 'Your day'],
     ['#exercise/workouts', 'Workouts'],
     ['#more/habits', 'Habits'],
-    ['#more/notify', 'Notification settings'],
+    ['#more/notify', 'Notifications'],
     ['#more/appearance', 'Appearance'],
     ['#exercise/programme', 'Your programme'],
     ['#more/cardio', 'Cardio and classes'],

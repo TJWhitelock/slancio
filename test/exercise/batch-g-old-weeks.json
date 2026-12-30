@@ -1,0 +1,308 @@
+{
+  "cycle+swim/1/0": ["4:cycle:easy:30"],
+  "cycle+swim/1/7": ["4:cycle:easy:30"],
+  "cycle+swim/1/21": ["4:cycle:easy:30"],
+  "cycle+swim/2/0": ["2:cycle:intervals:40", "6:cycle:long:45"],
+  "cycle+swim/2/7": ["2:cycle:intervals:40", "6:cycle:long:45"],
+  "cycle+swim/2/21": ["2:cycle:intervals:40", "6:cycle:long:45"],
+  "cycle+swim/3/0": ["2:cycle:intervals:40", "4:cycle:easy:30", "6:cycle:long:45"],
+  "cycle+swim/3/7": ["2:cycle:intervals:40", "4:cycle:easy:30", "6:cycle:long:45"],
+  "cycle+swim/3/21": ["2:cycle:intervals:40", "4:cycle:easy:30", "6:cycle:long:45"],
+  "cycle+swim/4/0": ["2:cycle:intervals:40", "3:swim:easy:30", "4:cycle:easy:30", "6:cycle:long:45"],
+  "cycle+swim/4/7": ["2:cycle:intervals:40", "3:swim:easy:30", "4:cycle:easy:30", "6:cycle:long:45"],
+  "cycle+swim/4/21": ["2:cycle:intervals:40", "3:swim:easy:30", "4:cycle:easy:30", "6:cycle:long:45"],
+  "cycle+swim/5/0": [
+    "1:swim:recovery:20",
+    "2:cycle:intervals:40",
+    "3:cycle:easy:30",
+    "4:cycle:tempo:35",
+    "6:cycle:long:45"
+  ],
+  "cycle+swim/5/7": [
+    "1:swim:recovery:20",
+    "2:cycle:intervals:40",
+    "3:cycle:easy:30",
+    "4:cycle:tempo:35",
+    "6:cycle:long:45"
+  ],
+  "cycle+swim/5/21": [
+    "1:swim:recovery:20",
+    "2:cycle:intervals:40",
+    "3:cycle:easy:30",
+    "4:cycle:tempo:35",
+    "6:cycle:long:45"
+  ],
+  "cycle+swim/6/0": [
+    "1:swim:recovery:20",
+    "2:cycle:intervals:40",
+    "3:cycle:easy:30",
+    "4:cycle:tempo:35",
+    "5:cycle:easy:30",
+    "6:cycle:long:45"
+  ],
+  "cycle+swim/6/7": [
+    "1:swim:recovery:20",
+    "2:cycle:intervals:40",
+    "3:cycle:easy:30",
+    "4:cycle:tempo:35",
+    "5:cycle:easy:30",
+    "6:cycle:long:45"
+  ],
+  "cycle+swim/6/21": [
+    "1:swim:recovery:20",
+    "2:cycle:intervals:40",
+    "3:cycle:easy:30",
+    "4:cycle:tempo:35",
+    "5:cycle:easy:30",
+    "6:cycle:long:45"
+  ],
+  "run+cycle/1/0": ["4:run:easy:30"],
+  "run+cycle/1/7": ["4:run:easy:30"],
+  "run+cycle/1/21": ["4:run:easy:30"],
+  "run+cycle/2/0": ["2:cycle:intervals:40", "6:run:long:45"],
+  "run+cycle/2/7": ["2:cycle:intervals:40", "6:run:long:45"],
+  "run+cycle/2/21": ["2:cycle:intervals:40", "6:run:long:45"],
+  "run+cycle/3/0": ["2:cycle:intervals:40", "4:run:easy:30", "6:run:long:45"],
+  "run+cycle/3/7": ["2:cycle:intervals:40", "4:run:easy:30", "6:run:long:45"],
+  "run+cycle/3/21": ["2:cycle:intervals:40", "4:run:easy:30", "6:run:long:45"],
+  "run+cycle/4/0": ["2:cycle:intervals:40", "3:cycle:easy:30", "4:run:easy:30", "6:run:long:45"],
+  "run+cycle/4/7": ["2:cycle:intervals:40", "3:cycle:easy:30", "4:run:easy:30", "6:run:long:45"],
+  "run+cycle/4/21": ["2:cycle:intervals:40", "3:cycle:easy:30", "4:run:easy:30", "6:run:long:45"],
+  "run+cycle/5/0": [
+    "1:cycle:recovery:20",
+    "2:cycle:intervals:40",
+    "3:run:easy:30",
+    "4:cycle:tempo:35",
+    "6:run:long:45"
+  ],
+  "run+cycle/5/7": [
+    "1:cycle:recovery:20",
+    "2:cycle:intervals:40",
+    "3:run:easy:30",
+    "4:cycle:tempo:35",
+    "6:run:long:45"
+  ],
+  "run+cycle/5/21": [
+    "1:cycle:recovery:20",
+    "2:cycle:intervals:40",
+    "3:run:easy:30",
+    "4:cycle:tempo:35",
+    "6:run:long:45"
+  ],
+  "run+cycle/6/0": [
+    "1:cycle:recovery:20",
+    "2:cycle:intervals:40",
+    "3:run:easy:30",
+    "4:cycle:tempo:35",
+    "5:run:easy:30",
+    "6:run:long:45"
+  ],
+  "run+cycle/6/7": [
+    "1:cycle:recovery:20",
+    "2:cycle:intervals:40",
+    "3:run:easy:30",
+    "4:cycle:tempo:35",
+    "5:run:easy:30",
+    "6:run:long:45"
+  ],
+  "run+cycle/6/21": [
+    "1:cycle:recovery:20",
+    "2:cycle:intervals:40",
+    "3:run:easy:30",
+    "4:cycle:tempo:35",
+    "5:run:easy:30",
+    "6:run:long:45"
+  ],
+  "run+swim/1/0": ["4:run:easy:30"],
+  "run+swim/1/7": ["4:run:easy:30"],
+  "run+swim/1/21": ["4:run:easy:30"],
+  "run+swim/2/0": ["2:swim:intervals:34", "6:run:long:45"],
+  "run+swim/2/7": ["2:swim:intervals:34", "6:run:long:45"],
+  "run+swim/2/21": ["2:swim:intervals:34", "6:run:long:45"],
+  "run+swim/3/0": ["2:swim:intervals:34", "4:run:easy:30", "6:run:long:45"],
+  "run+swim/3/7": ["2:swim:intervals:34", "4:run:easy:30", "6:run:long:45"],
+  "run+swim/3/21": ["2:swim:intervals:34", "4:run:easy:30", "6:run:long:45"],
+  "run+swim/4/0": ["2:swim:intervals:34", "3:swim:easy:30", "4:run:easy:30", "6:run:long:45"],
+  "run+swim/4/7": ["2:swim:intervals:34", "3:swim:easy:30", "4:run:easy:30", "6:run:long:45"],
+  "run+swim/4/21": ["2:swim:intervals:34", "3:swim:easy:30", "4:run:easy:30", "6:run:long:45"],
+  "run+swim/5/0": ["1:swim:recovery:20", "2:swim:intervals:34", "3:run:easy:30", "4:swim:tempo:35", "6:run:long:45"],
+  "run+swim/5/7": ["1:swim:recovery:20", "2:swim:intervals:34", "3:run:easy:30", "4:swim:tempo:35", "6:run:long:45"],
+  "run+swim/5/21": ["1:swim:recovery:20", "2:swim:intervals:34", "3:run:easy:30", "4:swim:tempo:35", "6:run:long:45"],
+  "run+swim/6/0": [
+    "1:swim:recovery:20",
+    "2:swim:intervals:34",
+    "3:run:easy:30",
+    "4:swim:tempo:35",
+    "5:run:easy:30",
+    "6:run:long:45"
+  ],
+  "run+swim/6/7": [
+    "1:swim:recovery:20",
+    "2:swim:intervals:34",
+    "3:run:easy:30",
+    "4:swim:tempo:35",
+    "5:run:easy:30",
+    "6:run:long:45"
+  ],
+  "run+swim/6/21": [
+    "1:swim:recovery:20",
+    "2:swim:intervals:34",
+    "3:run:easy:30",
+    "4:swim:tempo:35",
+    "5:run:easy:30",
+    "6:run:long:45"
+  ],
+  "swim+row/1/0": ["4:swim:easy:30"],
+  "swim+row/1/7": ["4:swim:easy:30"],
+  "swim+row/1/21": ["4:swim:easy:30"],
+  "swim+row/2/0": ["2:swim:intervals:34", "6:swim:long:45"],
+  "swim+row/2/7": ["2:swim:intervals:34", "6:swim:long:45"],
+  "swim+row/2/21": ["2:swim:intervals:34", "6:swim:long:45"],
+  "swim+row/3/0": ["2:swim:intervals:34", "4:swim:easy:30", "6:swim:long:45"],
+  "swim+row/3/7": ["2:swim:intervals:34", "4:swim:easy:30", "6:swim:long:45"],
+  "swim+row/3/21": ["2:swim:intervals:34", "4:swim:easy:30", "6:swim:long:45"],
+  "swim+row/4/0": ["2:swim:intervals:34", "3:row:easy:30", "4:swim:easy:30", "6:swim:long:45"],
+  "swim+row/4/7": ["2:swim:intervals:34", "3:row:easy:30", "4:swim:easy:30", "6:swim:long:45"],
+  "swim+row/4/21": ["2:swim:intervals:34", "3:row:easy:30", "4:swim:easy:30", "6:swim:long:45"],
+  "swim+row/5/0": ["1:row:recovery:20", "2:swim:intervals:34", "3:swim:easy:30", "4:swim:tempo:35", "6:swim:long:45"],
+  "swim+row/5/7": ["1:row:recovery:20", "2:swim:intervals:34", "3:swim:easy:30", "4:swim:tempo:35", "6:swim:long:45"],
+  "swim+row/5/21": ["1:row:recovery:20", "2:swim:intervals:34", "3:swim:easy:30", "4:swim:tempo:35", "6:swim:long:45"],
+  "swim+row/6/0": [
+    "1:row:recovery:20",
+    "2:swim:intervals:34",
+    "3:swim:easy:30",
+    "4:swim:tempo:35",
+    "5:swim:easy:30",
+    "6:swim:long:45"
+  ],
+  "swim+row/6/7": [
+    "1:row:recovery:20",
+    "2:swim:intervals:34",
+    "3:swim:easy:30",
+    "4:swim:tempo:35",
+    "5:swim:easy:30",
+    "6:swim:long:45"
+  ],
+  "swim+row/6/21": [
+    "1:row:recovery:20",
+    "2:swim:intervals:34",
+    "3:swim:easy:30",
+    "4:swim:tempo:35",
+    "5:swim:easy:30",
+    "6:swim:long:45"
+  ],
+  "cycle+swim+row/1/0": ["4:cycle:easy:30"],
+  "cycle+swim+row/1/7": ["4:cycle:easy:30"],
+  "cycle+swim+row/1/21": ["4:cycle:easy:30"],
+  "cycle+swim+row/2/0": ["2:cycle:intervals:40", "6:cycle:long:45"],
+  "cycle+swim+row/2/7": ["2:cycle:intervals:40", "6:cycle:long:45"],
+  "cycle+swim+row/2/21": ["2:cycle:intervals:40", "6:cycle:long:45"],
+  "cycle+swim+row/3/0": ["2:cycle:intervals:40", "4:cycle:easy:30", "6:cycle:long:45"],
+  "cycle+swim+row/3/7": ["2:cycle:intervals:40", "4:cycle:easy:30", "6:cycle:long:45"],
+  "cycle+swim+row/3/21": ["2:cycle:intervals:40", "4:cycle:easy:30", "6:cycle:long:45"],
+  "cycle+swim+row/4/0": ["2:cycle:intervals:40", "3:swim:easy:30", "4:cycle:easy:30", "6:cycle:long:45"],
+  "cycle+swim+row/4/7": ["2:cycle:intervals:40", "3:swim:easy:30", "4:cycle:easy:30", "6:cycle:long:45"],
+  "cycle+swim+row/4/21": ["2:cycle:intervals:40", "3:swim:easy:30", "4:cycle:easy:30", "6:cycle:long:45"],
+  "cycle+swim+row/5/0": [
+    "1:swim:recovery:20",
+    "2:cycle:intervals:40",
+    "3:cycle:easy:30",
+    "4:cycle:tempo:35",
+    "6:cycle:long:45"
+  ],
+  "cycle+swim+row/5/7": [
+    "1:swim:recovery:20",
+    "2:cycle:intervals:40",
+    "3:cycle:easy:30",
+    "4:cycle:tempo:35",
+    "6:cycle:long:45"
+  ],
+  "cycle+swim+row/5/21": [
+    "1:swim:recovery:20",
+    "2:cycle:intervals:40",
+    "3:cycle:easy:30",
+    "4:cycle:tempo:35",
+    "6:cycle:long:45"
+  ],
+  "cycle+swim+row/6/0": [
+    "1:swim:recovery:20",
+    "2:cycle:intervals:40",
+    "3:cycle:easy:30",
+    "4:cycle:tempo:35",
+    "5:row:easy:30",
+    "6:cycle:long:45"
+  ],
+  "cycle+swim+row/6/7": [
+    "1:swim:recovery:20",
+    "2:cycle:intervals:40",
+    "3:cycle:easy:30",
+    "4:cycle:tempo:35",
+    "5:row:easy:30",
+    "6:cycle:long:45"
+  ],
+  "cycle+swim+row/6/21": [
+    "1:swim:recovery:20",
+    "2:cycle:intervals:40",
+    "3:cycle:easy:30",
+    "4:cycle:tempo:35",
+    "5:row:easy:30",
+    "6:cycle:long:45"
+  ],
+  "run+cycle+row/1/0": ["4:run:easy:30"],
+  "run+cycle+row/1/7": ["4:run:easy:30"],
+  "run+cycle+row/1/21": ["4:run:easy:30"],
+  "run+cycle+row/2/0": ["2:cycle:intervals:40", "6:run:long:45"],
+  "run+cycle+row/2/7": ["2:cycle:intervals:40", "6:run:long:45"],
+  "run+cycle+row/2/21": ["2:cycle:intervals:40", "6:run:long:45"],
+  "run+cycle+row/3/0": ["2:cycle:intervals:40", "4:run:easy:30", "6:run:long:45"],
+  "run+cycle+row/3/7": ["2:cycle:intervals:40", "4:run:easy:30", "6:run:long:45"],
+  "run+cycle+row/3/21": ["2:cycle:intervals:40", "4:run:easy:30", "6:run:long:45"],
+  "run+cycle+row/4/0": ["2:cycle:intervals:40", "3:cycle:easy:30", "4:run:easy:30", "6:run:long:45"],
+  "run+cycle+row/4/7": ["2:cycle:intervals:40", "3:cycle:easy:30", "4:run:easy:30", "6:run:long:45"],
+  "run+cycle+row/4/21": ["2:cycle:intervals:40", "3:cycle:easy:30", "4:run:easy:30", "6:run:long:45"],
+  "run+cycle+row/5/0": [
+    "1:cycle:recovery:20",
+    "2:cycle:intervals:40",
+    "3:run:easy:30",
+    "4:cycle:tempo:35",
+    "6:run:long:45"
+  ],
+  "run+cycle+row/5/7": [
+    "1:cycle:recovery:20",
+    "2:cycle:intervals:40",
+    "3:run:easy:30",
+    "4:cycle:tempo:35",
+    "6:run:long:45"
+  ],
+  "run+cycle+row/5/21": [
+    "1:cycle:recovery:20",
+    "2:cycle:intervals:40",
+    "3:run:easy:30",
+    "4:cycle:tempo:35",
+    "6:run:long:45"
+  ],
+  "run+cycle+row/6/0": [
+    "1:cycle:recovery:20",
+    "2:cycle:intervals:40",
+    "3:run:easy:30",
+    "4:cycle:tempo:35",
+    "5:row:easy:30",
+    "6:run:long:45"
+  ],
+  "run+cycle+row/6/7": [
+    "1:cycle:recovery:20",
+    "2:cycle:intervals:40",
+    "3:run:easy:30",
+    "4:cycle:tempo:35",
+    "5:row:easy:30",
+    "6:run:long:45"
+  ],
+  "run+cycle+row/6/21": [
+    "1:cycle:recovery:20",
+    "2:cycle:intervals:40",
+    "3:run:easy:30",
+    "4:cycle:tempo:35",
+    "5:row:easy:30",
+    "6:run:long:45"
+  ]
+}

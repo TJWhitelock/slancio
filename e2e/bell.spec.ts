@@ -75,12 +75,11 @@ test('a request in Notifications: the dots, shaded as new, Approve there, and se
   await expect(app(a).getByRole('button', { name: 'Approve Sam' })).toBeVisible();
   // Opened: the request with its face, title, line and when, shaded as new; the dots go.
   await bell.click();
-  const list = app(a).getByRole('list', { name: 'Notifications' });
+  // People first (Tom, 28 Dec): requests under their own heading.
+  const list = app(a).getByRole('region', { name: 'Requests' });
   await expect(list.getByText('Sam wants to follow you')).toBeVisible();
   await expect(list.getByText('@bl_sam')).toBeVisible();
-  // When, in words: "Just now", or a minute or two on a slow runner (the clock is real here; the release run failed on
-  // "1 minute ago", 16 Dec). The words themselves are unit-tested (ago()).
-  await expect(list.getByText(/^(Just now|\d+ minutes? ago)$/)).toBeVisible();
+  // A request waits until answered, so it shows who, not when (the approved mockup, 28 Dec).
   await expect(list.locator('li.new')).toHaveCount(1);
   // Approve and Decline are 44px tall.
   for (const n of ['Approve Sam', 'Decline Sam'])
@@ -90,7 +89,7 @@ test('a request in Notifications: the dots, shaded as new, Approve there, and se
     ).toBeGreaterThanOrEqual(44);
   // Still seen after a reload: no longer shaded, and Approve there.
   await a.reload();
-  await expect(list.locator('li:not(:has(.ntic))')).toHaveCount(1);
+  await expect(list.locator('li')).toHaveCount(1);
   await expect(list.locator('li.new')).toHaveCount(0);
   await list.getByRole('button', { name: 'Approve Sam' }).click();
   await expect(said(a)).toContainText('Sam now follows you');
@@ -99,7 +98,7 @@ test('a request in Notifications: the dots, shaded as new, Approve there, and se
   await expect(app(a).getByText(/wants to follow you|New kudos|New comment/)).toHaveCount(0);
   // The last one answered: the focus goes to the list (a reminder sent can still be in it) or, with the list gone,
   // the page's heading; never lost (review r1).
-  expect(await a.evaluate(() => !!document.activeElement?.matches('#app .navbar h1, #app .ntlist'))).toBe(true);
+  expect(await a.evaluate(() => !!document.activeElement?.matches('#app .navbar h1, #app .ntlists'))).toBe(true);
   // Back on Feed, no dots anywhere.
   await app(a).getByRole('button', { name: 'Back to Feed' }).click();
   await expect(bell).toHaveAccessibleName('Notifications');
@@ -139,4 +138,49 @@ test('at 320px in dark, Notifications fits and its buttons are 44px', async ({ b
   );
   expect(wide).toEqual([]);
   await ctx.close();
+});
+
+// People first (Tom, 28 Dec): requests, then a post's kudos grouped in one row ("Sam and 2 others gave you kudos") and
+// each comment, newest first, then the reminders sent, folded. Made-up people, as the account would list them.
+test('people first: requests, then kudos grouped per post and comments, newest first; a row opens its post', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const a = await open(browser, baseURL, 'bellk@example.com', 'Alex');
+  await chooseHandle(a, 'bl_kudo');
+  const now = Date.now(),
+    pid = 'b'.repeat(16),
+    post = { kind: 'w', d: '2026-12-14', data: { name: 'Lower A', mins: 52 } };
+  await a.route('**/api/social/activity', (r) =>
+    r.fulfill({
+      json: {
+        seen: now - 90 * 60_000,
+        items: [
+          { kind: 'k', handle: 'sam_k', name: 'Sam Kerr', pid, post, at: now - 60 * 60_000 },
+          { kind: 'r', handle: 'pri_m', name: 'Priya M', at: now - 30 * 60_000 },
+          { kind: 'c', handle: 'jo_b', name: 'Jo', pid, post, text: 'Strong work', at: now - 3 * 3_600_000 },
+          { kind: 'k', handle: 'al_x', name: 'Al', pid, post, at: now - 4 * 3_600_000 },
+          { kind: 'k', handle: 'lee_m', name: 'Lee', pid, post, at: now - 5 * 3_600_000 },
+        ],
+      },
+    }),
+  );
+  await a.goto('/#friends/notifications');
+  const req = app(a).getByRole('region', { name: 'Requests' }),
+    posts = app(a).getByRole('region', { name: 'On your posts' });
+  await expect(req.locator('li')).toHaveCount(1);
+  await expect(req).toContainText('Priya M wants to follow you');
+  await expect(posts.locator('li')).toHaveCount(2);
+  await expect(posts.locator('li').nth(0)).toContainText('Sam and 2 others gave you kudos');
+  await expect(posts.locator('li').nth(0)).toContainText('Finished Lower A · 1 hour ago');
+  await expect(posts.locator('li').nth(1)).toContainText('Jo: “Strong work”');
+  await expect(posts.locator('li').nth(1)).toContainText('Finished Lower A · 3 hours ago');
+  // New since last opened: shaded (the kudos row, by its newest; the comment came before).
+  await expect(posts.locator('li.new')).toHaveCount(1);
+  await expect(posts.locator('li').nth(0)).toHaveClass(/new/);
+  expect((await posts.locator('li').nth(0).getByRole('button').boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await posts.locator('li').nth(0).getByRole('button').click();
+  await expect(a).toHaveURL(new RegExp(`#friends/post/${pid}$`));
+  await a.context().close();
 });

@@ -14,25 +14,22 @@ import { clone, today } from '../../../shared/model/dates.ts';
 import {
   exerciseOf,
   chooseSplit as choose,
+  clearSplit as clearSplitPure,
   type PlanChange,
   saveCardio as saveCardioPure,
-  saveOwn as saveOwnPure,
   setGymCadence as setCadencePure,
   type SplitSpec,
 } from '../../../shared/model/exerciseplan.ts';
-import { setFollow as setFollowPure, type Follower } from '../../../shared/model/goals.ts';
 import {
   applyGymDays,
   type GymDaysOption,
   startGoal as startGoalPure,
   stopGoal as stopGoalPure,
 } from '../../../shared/model/gymdays.ts';
-import type { OwnSplit } from '../../../shared/model/ownsplit.ts';
 import { cfg, putDay, putPlan, readDay, save } from '../docs.ts';
 import type { HomeKit } from '../../../shared/model/library.ts';
 import type { SplitKey } from '../../../shared/model/splits.ts';
 import { compactIfDue } from './dated.ts';
-import { changeGoals } from './goals.ts';
 import { done, type Outcome, refuse } from './outcome.ts';
 
 /** Stores a pure change to the plan, after compacting the history if it is due (as dated() does). */
@@ -43,6 +40,8 @@ function put(f: () => PlanChange, t: string): Outcome {
   putPlan(r.cfg);
   return done;
 }
+/** No gym split from today (Your week: Weight training turned off), so no legs days are read from one. */
+export const clearSplit = (t = today()): Outcome => put(() => clearSplitPure(cfg(), t), t);
 /** Uses a gym split from today: its workouts go into the plan (exercises leaving keep their history). */
 export const chooseSplit = (spec: SplitSpec, t = today()): Outcome => put(() => choose(cfg(), spec, t), t);
 /** What there is at home, and the heaviest dumbbell (home-kit plan): the one source set-up, Settings and "Home workout
@@ -61,8 +60,6 @@ export function kitPlan(): SplitKey | null {
   const s = exerciseOf(cfg()).plan?.split;
   return s && s.id !== 'own' && s.place === 'home' ? s.id : null;
 }
-/** Saves "Your own" split as edited (and uses it from today when it is the split in use). */
-export const saveOwn = (own: OwnSplit, t = today()): Outcome => put(() => saveOwnPure(cfg(), own, t), t);
 /** The gym split's easier week: every 4th (3 + 1), 5th (4 + 1, the default) or 6th week. */
 export const setGymCadence = (c: Cadence, t = today()): Outcome => put(() => setCadencePure(cfg(), c, t), t);
 /** The gym days from today (set-up rework C5: one place for them): the split's weekdays, in session order, and the
@@ -83,9 +80,6 @@ export const startGoal = (plan: CardioPlan, pick: GymDaysOption | null, t = toda
 /** Review: a goal plan stopped (the cardio plan without it) and, with `back`, the split it switched from put back. */
 export const stopGoal = (plan: CardioPlan, back: boolean, t = today()): Outcome =>
   put(() => stopGoalPure(cfg(), plan, back, t), t);
-/** Eating or classes follow training's dates, or not, from today. */
-export const setFollow = (area: Follower, on: boolean, t = today()): Outcome =>
-  changeGoals((g, stored) => setFollowPure(g, area, on, t, stored), undefined, t);
 
 /** Ticks a cardio session off on a day, with its minutes, distance or when you went if given (or changes them; the
  *  time is kept when left out). Cardio is a tick, not timed in the app (owner's decision, 10 Dec 15:21). The one way

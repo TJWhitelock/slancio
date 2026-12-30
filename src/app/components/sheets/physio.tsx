@@ -52,6 +52,7 @@ export function habitFill(it: PhysioItem): HabitFill {
 export function PhysioSheet({ id }: { id: string }): ReactNode {
   const it = entry(id);
   if (!it) return <Gone />;
+  const make = (): void => openSheet({ k: 'habit', id: null, fill: habitFill(it) });
   return (
     <SheetPage title={it.n} done>
       <p className="callout pxread">
@@ -63,12 +64,7 @@ export function PhysioSheet({ id }: { id: string }): ReactNode {
         {timed(it) ? (
           <RowBtn title="Start timer" chevron haspopup onClick={() => openSheet({ k: 'physioHold', id })} />
         ) : null}
-        <RowBtn
-          title="Make a habit for this"
-          chevron
-          haspopup
-          onClick={() => openSheet({ k: 'habit', id: null, fill: habitFill(it) })}
-        />
+        <RowBtn title="Make a habit for this" chevron haspopup onClick={make} />
         <RowBtn title="Edit" chevron haspopup onClick={() => openSheet({ k: 'physioEdit', id })} />
       </div>
       <button type="button" className="btn text bad self-start" onClick={() => A.removePhysio(id)}>

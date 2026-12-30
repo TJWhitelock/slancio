@@ -7,15 +7,17 @@ import { fmtDist, fmtWeight, unitsNow } from '../../lib/units.ts';
 import { RadioGrid } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 
-/** For the Settings row: "Metric", or the parts that differ ("st and lb, ft and in"). */
+/** For the Settings row (batch D, Tom's review item 28: the whole set, now measurements matter): "Metric",
+ *  "Imperial", or each unit in the page's order, weight, height, distance and measurements ("kg, ft and in, km, cm"). */
 export function unitsText(u: U = unitsNow()): string {
-  const parts = [
-    u.w === 'st' ? 'st and lb' : u.w === 'lb' ? 'lb' : '',
-    u.h === 'ft' ? 'ft and in' : '',
-    u.d === 'mi' ? 'miles' : '',
-    u.m === 'in' ? 'inches' : '',
-  ].filter(Boolean);
-  return parts.length ? parts.join(', ') : 'Metric';
+  if (u.w === 'kg' && u.h === 'cm' && u.d === 'km' && u.m === 'cm') return 'Metric';
+  if (u.w !== 'kg' && u.h === 'ft' && u.d === 'mi' && u.m === 'in') return 'Imperial';
+  return [
+    u.w === 'st' ? 'st and lb' : u.w,
+    u.h === 'ft' ? 'ft and in' : 'cm',
+    u.d === 'mi' ? 'miles' : 'km',
+    u.m === 'in' ? 'inches' : 'cm',
+  ].join(', ');
 }
 
 export function Units(): ReactNode {
@@ -66,9 +68,9 @@ export function Units(): ReactNode {
           />
         </div>
         <div className="f">
-          <span aria-hidden="true">Waist and hips</span>
+          <span aria-hidden="true">Body measurements</span>
           <RadioGrid
-            label="Waist and hips"
+            label="Body measurements"
             className="seg tap"
             items={[
               { v: 'cm', l: 'cm' },

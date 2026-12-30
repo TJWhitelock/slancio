@@ -1,20 +1,25 @@
-// Settings › Notification settings (renamed from Reminders, owner, 17 Dec): one main switch, then one section per tab
+// Settings › Notifications (renamed from Reminders, owner, 17 Dec; "Notification settings" until batch D): one main switch, then one section per tab
 // (Today, Feed, Exercise, Nutrition, Study) styled as Settings, each on one line saying what it is, with its time. "Anything
 // left to tick" comes only on days with something left; study follows the plan, at the start of up to 3 blocks a day.
+// Nothing is pre-filled (Tom, 28 Dec): switching one on opens its time wheels, or its choices, with nothing chosen, and it
+// turns on only once one is; what the plan knows (bedtime, waking) is offered there as a labelled choice.
 import { cfg } from '../../lib/docs.ts';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { ChoiceField, TimeField } from '../../components/pickers.tsx';
+import { BlankTimeWheels, ChoiceField, TimeField, usePageSheet } from '../../components/pickers.tsx';
+import { RadioGrid } from '../../components/ui.tsx';
+import { validTime } from '../../lib/pickers.ts';
+import { answerAsk, askDue, noteReminders, withoutReminder } from '../../lib/remindask.ts';
 import {
-  EVENING,
+  arrives,
+  busiestDay,
   type FriendSwitch,
   friendsOf,
   type Lead,
   LEADS,
   loadReminders,
-  MEAL_AT,
+  MEAL_KIND,
   mealRows,
   type MealSlot,
-  MORNING,
   type Reminders,
   type ReminderState,
   type SaveResult,
@@ -22,14 +27,14 @@ import {
   savedReminders,
   sendsAny,
   sentNow,
-  testReminder,
   watchReminders,
 } from '../../lib/notify.ts';
-import { openSheet, say, toast } from '../../lib/ui.ts';
+import { closeSheet, openSheet, say, toast } from '../../lib/ui.ts';
+import { loadSocial, social } from '../../lib/social.ts';
 import { addD, today } from '../../../shared/model/dates.ts';
 import { trackingOn } from '../../lib/dated.ts';
 import { endOfDayOnly, timesMode } from '../../lib/areas.ts';
-import { eveningStart, hhmm, inQuiet, quietNight } from '../../lib/remind.ts';
+import { eveningOffer, hhmm, inQuiet, morningOffer, quietNight } from '../../lib/remind.ts';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Group } from './parts.tsx';
 
@@ -43,11 +48,12 @@ const WHY: Record<Exclude<ReminderState['k'], 'ready' | 'loading'>, string> = {
   error: 'Couldn’t reach Slancio to check your notifications. Check your signal and try again.',
 };
 
-/** Friends notifications (stage 4, approved 13 Dec): off until switched on; the lock screen never names anyone. */
-const FRIENDS: { k: FriendSwitch; t: string }[] = [
-  { k: 'r', t: 'Follow requests' },
-  { k: 'k', t: 'Kudos on your posts' },
-  { k: 'c', t: 'Comments on your posts' },
+/** Friends notifications (stage 4, approved 13 Dec): off until switched on; the lock screen never names anyone. `n`:
+ *  the kind that arrives. */
+const FRIENDS: { k: FriendSwitch; t: string; n: string }[] = [
+  { k: 'r', t: 'Follow requests', n: 'fr' },
+  { k: 'k', t: 'Kudos on your posts', n: 'fp' },
+  { k: 'c', t: 'Comments on your posts', n: 'fp' },
 ];
 /** The meals with `slot` set to `at`, or taken out (null). */
 const withMeal = (r: Reminders, slot: MealSlot, at: string | null): Reminders => {
@@ -63,8 +69,6 @@ const withHabit = (r: Reminders, k: string, at: string | null): Reminders => {
   else delete habits[k];
   return { ...r, habits };
 };
-/** When a habit's reminder starts, once switched on. */
-const HABIT_AT = '20:00';
 /** The switches with `k` on or off, in their order. */
 const withFriend = (r: Reminders, k: FriendSwitch, on: boolean): Reminders => ({
   ...r,
@@ -76,6 +80,40 @@ const STUDY_ITEMS = [
   { v: '0' as const, l: 'At the start' },
   { v: '10' as const, l: 'Also 10 min before' },
 ];
+
+/** What a reminder switched on asks for (Tom, 28 Dec: nothing pre-filled): a time, with what the plan knows offered as a
+ *  labelled choice, or one of a few choices (a workout's lead, study's timing). `put` saves the one chosen. */
+type Ask =
+  | { k: 'time'; title: string; offer: { l: string; at: string } | null; put: (at: string) => void }
+  | { k: 'choice'; title: string; items: readonly { v: string; l: string }[]; put: (v: string) => void };
+/** The sheet a reminder's switch opens. */
+const ASK_ID = 'ntf-ask';
+/** The wheels with nothing chosen, a line while nothing is, and the plan's time as a choice of its own. */
+function TimeAsk(p: {
+  label: string;
+  value: string;
+  offer: { l: string; at: string } | null;
+  onChange: (v: string) => void;
+}): ReactNode {
+  return (
+    <>
+      <BlankTimeWheels label={p.label} value={p.value} onChange={p.onChange} />
+      {validTime(p.value) ? null : <p className="m0 muted ntfask">Nothing chosen. It turns on once a time is set.</p>}
+      {p.offer ? (
+        <div className="ntfoffer">
+          <RadioGrid
+            items={[{ v: p.offer.at, l: p.offer.l, sub: p.offer.at }]}
+            value={p.value === p.offer.at ? p.offer.at : null}
+            onPick={p.onChange}
+            label={`${p.label}: from your plan`}
+            cols={1}
+            className="optlist"
+          />
+        </div>
+      ) : null}
+    </>
+  );
+}
 
 /** How long the check may take before the page says it couldn't (combined review, 14 Dec: never stuck on checking). */
 const CHECK_MS = 10_000;
@@ -92,12 +130,14 @@ const checked = (): Promise<ReminderState> => {
 /**
  * One reminder (owner, 17 Dec): its name, its time when it is on, and its switch, on one line. The switch's tap area
  * covers the whole row; the time sits above it, so a tap on the time opens the wheels. `name` is read out where the
- * short words on screen need their section ("Lunch" → "Lunch reminder").
+ * short words on screen need their section ("Lunch" → "Lunch reminder"). `words` (Tom, 28 Dec): the second line, the
+ * words that arrive.
  */
 function Row(p: {
   id: string;
   label: string;
   name?: string;
+  words?: string;
   on: boolean;
   busy: boolean;
   sub?: boolean;
@@ -111,6 +151,7 @@ function Row(p: {
         <span className="what" id={p.id}>
           {p.label}
         </span>
+        {p.words ? <small id={`${p.id}-w`}>{p.words}</small> : null}
       </span>
       {p.children}
       <button
@@ -119,6 +160,7 @@ function Row(p: {
         role="switch"
         aria-checked={p.on}
         {...(p.name ? { 'aria-label': p.name } : { 'aria-labelledby': p.id })}
+        {...(p.words ? { 'aria-describedby': `${p.id}-w` } : {})}
         aria-busy={p.busy}
         onClick={p.flip}
       >
@@ -165,13 +207,28 @@ export function Notify(): ReactNode {
     [open, setOpen] = useState(false),
     // Only the latest check or save may set the page (polish review M2): an older check finishing late (or its time
     // limit) never overwrites a newer state.
-    seq = useRef(0);
+    seq = useRef(0),
+    // A reminder being switched on: what its sheet asks for, and what is picked so far ("--:--" style until a time).
+    [ask, setAsk] = useState<Ask | null>(null),
+    [picked, setPicked] = useState(''),
+    opening = useRef(false),
+    now = useRef<Reminders | null>(null),
+    // The 4- or 10-week check is asked once a visit (review nit, 28 Dec): answered, the next one waits for the next
+    // visit, so a run of them never comes one after another under the same buttons.
+    [answered, setAnswered] = useState(false);
   const check = (live: () => boolean = () => true): void => {
     const n = ++seq.current;
     void checked().then((s) => {
-      if (live() && n === seq.current) setSt(s);
+      if (!live() || n !== seq.current) return;
+      // What is on now, for the 4- and 10-week check (an older phone's reminders start their weeks from today).
+      if (s.k === 'ready') noteReminders(s, today(), false);
+      setSt(s);
     });
   };
+  // Whether there is a Friends profile (the Feed switches wait for one: Tom, 28 Dec).
+  useEffect(() => {
+    if (!social.loaded) void loadSocial();
+  }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: check only reads refs and setSt; it runs once, on opening
   useEffect(() => {
     let live = true;
@@ -224,6 +281,7 @@ export function Notify(): ReactNode {
     }
     setSt(r);
     if (r.k === 'ready') {
+      noteReminders(r, today(), true);
       last.current = r;
       // The switches show it: read out.
       say(
@@ -255,6 +313,63 @@ export function Notify(): ReactNode {
     if (r.paused) setSt({ k: 'ready', ...r, paused: false });
     setOpen(true);
   };
+  // The sheet opens once its body is registered (a layout effect of this draw), never before.
+  useEffect(() => {
+    if (ask && opening.current) {
+      opening.current = false;
+      openSheet({ k: 'pick', id: ASK_ID });
+    }
+  }, [ask]);
+  const askFor = (a: Ask): void => {
+    opening.current = true;
+    setPicked('');
+    setAsk(a);
+  };
+  usePageSheet(
+    ASK_ID,
+    !ask
+      ? null
+      : ask.k === 'time'
+        ? {
+            title: ask.title,
+            body: <TimeAsk label={ask.title} value={picked} offer={ask.offer} onChange={setPicked} />,
+            set: () => {
+              if (!validTime(picked)) return;
+              ask.put(picked);
+              closeSheet();
+            },
+            setOff: !validTime(picked),
+          }
+        : {
+            title: ask.title,
+            body: (
+              // Arrow keys move the choice and save nothing; a tap, Enter or Space (each a click) picks it, saves and
+              // closes (review S3, as ChoiceField does).
+              // biome-ignore lint/a11y/useKeyWithClickEvents: Enter and Space on an option fire this click too
+              <div
+                className="pick choice"
+                role="group"
+                onClick={(e) => {
+                  const b = (e.target as Element).closest('[role="radio"]'),
+                    all = [...e.currentTarget.querySelectorAll('[role="radio"]')],
+                    it = b ? ask.items[all.indexOf(b)] : undefined;
+                  if (!it) return;
+                  ask.put(it.v);
+                  closeSheet();
+                }}
+              >
+                <RadioGrid
+                  items={ask.items}
+                  value={ask.items.some((x) => x.v === picked) ? picked : null}
+                  onPick={setPicked}
+                  label={ask.title}
+                  cols={1}
+                  className="optlist"
+                />
+              </div>
+            ),
+          },
+  );
   // While checking, the page shows what this phone last saved, inert, not greyed: no flash of "all off" before the real
   // state (owner, 17 Dec; greyed "all off" from the combined review).
   const checking = st.k === 'loading',
@@ -273,10 +388,29 @@ export function Notify(): ReactNode {
     byTimes = timesMode(),
     // Just the days as the person chose it (owner, 26 Dec): only "Anything left to tick" is sent, so only it is
     // offered; one worked out from an older plan keeps every reminder (re-review 5).
-    allOn = !endOfDayOnly();
+    allOn = !endOfDayOnly(),
+    // The most reminders a day of the coming two weeks brings (from the schedule the server is sent).
+    most = ready && mainOn ? busiestDay(ready) : 0,
+    // A reminder on for 4 or 10 weeks, asked about once each time (only once the page knows where it stands).
+    still = st.k === 'ready' && mainOn && !answered ? askDue(sentNow(st), t) : null;
+  // Answered: the card goes, and the focus moves to the main switch rather than being lost with it.
+  const done = (): void => {
+    setAnswered(true);
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>('[role="switch"][aria-labelledby="ntf-on"]')?.focus(),
+    );
+  };
+  // What a sheet's choice is saved onto: the page as it is when the choice is made, not when the sheet opened.
+  now.current = ready;
+  const onto =
+    (f: (r: Reminders, v: string) => Reminders) =>
+    (v: string): void => {
+      const r = now.current;
+      if (r) void save(f(r, v));
+    };
   return (
     <>
-      <NavBar title="Notification settings" />
+      <NavBar title="Notifications" />
       {/* Said outside the inert rows, so a screen reader hears it (polish review M1); nothing shows on screen. */}
       {checking ? (
         <p className="sr" role="status">
@@ -285,6 +419,49 @@ export function Notify(): ReactNode {
       ) : null}
       {ready ? (
         <div className="ntfpage" aria-busy={checking} inert={checking}>
+          {/* The habits research (Tom, 28 Dec): at 4 weeks and again at 10, one reminder at a time. */}
+          {still ? (
+            <section className="card ntfcheck" aria-labelledby="ntf-check">
+              <p id="ntf-check" className="m0">
+                <b>{still.name}</b>: on for {still.weeks} weeks. Still want it?
+              </p>
+              <div className="ntfcheckbtns">
+                <button
+                  type="button"
+                  className="btn tonal sm"
+                  onClick={() => {
+                    answerAsk(still.id, still.weeks);
+                    done();
+                    say(`${still.name}: kept.`);
+                  }}
+                >
+                  Keep
+                </button>
+                <button
+                  type="button"
+                  className="btn tonal sm"
+                  disabled={busy}
+                  onClick={() => {
+                    done();
+                    void save(withoutReminder(ready, still.id));
+                  }}
+                >
+                  Turn off
+                </button>
+                <button
+                  type="button"
+                  className="btn tonal sm"
+                  onClick={() => {
+                    answerAsk(still.id, still.weeks, true);
+                    done();
+                    say(`${still.name}: won’t ask again.`);
+                  }}
+                >
+                  Don’t ask again
+                </button>
+              </div>
+            </section>
+          ) : null}
           <Group id="ntf-main">
             <Row
               id="ntf-on"
@@ -294,6 +471,12 @@ export function Notify(): ReactNode {
               busy={busy}
               flip={() => void flipMain(ready, mainOn)}
             />
+            {/* The habits research (Tom, 28 Dec): above 5 a day, say how many a busy day brings. */}
+            {mainOn && most > 5 ? (
+              <div className="row plain ntfnote ntfmost">
+                <small>Up to {most} on a busy day.</small>
+              </div>
+            ) : null}
           </Group>
           {mainOn ? (
             <>
@@ -306,7 +489,7 @@ export function Notify(): ReactNode {
                       Tonight {hhmm(quiet.from)} – {hhmm(quiet.until)}
                     </span>
                     <small>
-                      {quiet.planner ? 'An hour before bed until you wake, from Your week. ' : ''}
+                      {quiet.planner ? 'An hour before bed until you wake, from Your day. ' : ''}
                       Feed notifications and “Anything left to tick” don’t come then.
                       {allOn ? ' Times you set yourself still come.' : ''}
                     </small>
@@ -323,9 +506,19 @@ export function Notify(): ReactNode {
                   <Row
                     id="ntf-morning"
                     label="Today’s plan"
+                    words={arrives('m')}
                     on={!!ready.morning}
                     busy={busy}
-                    flip={() => void save({ ...ready, morning: ready.morning ? null : MORNING })}
+                    flip={() => {
+                      if (ready.morning) return void save({ ...ready, morning: null });
+                      const at = morningOffer(t);
+                      askFor({
+                        k: 'time',
+                        title: 'Today’s plan',
+                        offer: at ? { l: 'When you wake', at } : null,
+                        put: onto((r, v) => ({ ...r, morning: v })),
+                      });
+                    }}
                   >
                     {ready.morning ? (
                       <TimeField
@@ -343,6 +536,7 @@ export function Notify(): ReactNode {
                   <Row
                     id="ntf-weigh"
                     label="Say when it’s weigh-in day"
+                    words={arrives('mg')}
                     sub
                     on={ready.weigh}
                     busy={busy}
@@ -353,9 +547,19 @@ export function Notify(): ReactNode {
                 <Row
                   id="ntf-evening"
                   label="Anything left to tick"
+                  words={arrives('e')}
                   on={!!ready.evening}
                   busy={busy}
-                  flip={() => void save({ ...ready, evening: ready.evening ? null : eveningStart(t, EVENING) })}
+                  flip={() => {
+                    if (ready.evening) return void save({ ...ready, evening: null });
+                    const at = eveningOffer(t);
+                    askFor({
+                      k: 'time',
+                      title: 'Anything left to tick',
+                      offer: at ? { l: '90 min before bed', at } : null,
+                      put: onto((r, v) => ({ ...r, evening: v })),
+                    });
+                  }}
                 >
                   {ready.evening ? (
                     <TimeField
@@ -371,29 +575,48 @@ export function Notify(): ReactNode {
                   <QuietNote before={earliest} some={quietOn(ready.evening) < nights.length} />
                 ) : null}
               </Group>
-              <Group id="ntf-feed" title="Feed">
-                {FRIENDS.map((f) => {
-                  const on = ready.friends.includes(f.k);
-                  return (
-                    <Row
-                      key={f.k}
-                      id={`ntf-f${f.k}`}
-                      label={f.t}
-                      on={on}
-                      busy={busy}
-                      flip={() => void save(withFriend(ready, f.k, !on))}
-                    />
-                  );
-                })}
-              </Group>
-              {byTimes ? (
+              {/* Only with a Friends profile (Tom, 28 Dec): nothing can come before one. A switch still on keeps the group,
+                  so it can be switched off. */}
+              {social.me || ready.friends ? (
+                <Group id="ntf-feed" title="Feed">
+                  {FRIENDS.map((f) => {
+                    const on = ready.friends.includes(f.k);
+                    return (
+                      <Row
+                        key={f.k}
+                        id={`ntf-f${f.k}`}
+                        label={f.t}
+                        words={arrives(f.n)}
+                        on={on}
+                        busy={busy}
+                        flip={() => void save(withFriend(ready, f.k, !on))}
+                      />
+                    );
+                  })}
+                  <div className="row plain ntfnote">
+                    <small>At most one notification an hour for kudos and comments.</small>
+                  </div>
+                </Group>
+              ) : null}
+              {/* Only with Exercise on (final review N14), as Study and Habits follow their areas. */}
+              {byTimes && track.train ? (
                 <Group id="ntf-exercise" title="Exercise">
                   <Row
                     id="ntf-work"
                     label="Before each workout"
+                    words={arrives('w')}
                     on={!!ready.work}
                     busy={busy}
-                    flip={() => void save({ ...ready, work: ready.work ? null : 15 })}
+                    flip={() =>
+                      ready.work
+                        ? void save({ ...ready, work: null })
+                        : askFor({
+                            k: 'choice',
+                            title: 'How long before',
+                            items: LEAD_ITEMS,
+                            put: onto((r, v) => ({ ...r, work: Number(v) as Lead })),
+                          })
+                    }
                   >
                     {ready.work ? (
                       <ChoiceField
@@ -407,7 +630,9 @@ export function Notify(): ReactNode {
                   </Row>
                 </Group>
               ) : null}
-              {allOn ? (
+              {/* No meal rows unless food is logged (batch E; final review S4): no meal reminders with Just show my targets or
+                  with Nutrition off. */}
+              {allOn && mealRows().length ? (
                 <Group id="ntf-nutrition" title="Nutrition">
                   {mealRows().map((m) => {
                     const at = ready.meals[m.k];
@@ -417,9 +642,19 @@ export function Notify(): ReactNode {
                         id={`ntf-${m.k}`}
                         label={m.t}
                         name={`${m.t} reminder`}
+                        words={arrives(MEAL_KIND[m.k], m.t)}
                         on={!!at}
                         busy={busy}
-                        flip={() => void save(withMeal(ready, m.k, at ? null : MEAL_AT[m.k]))}
+                        flip={() =>
+                          at
+                            ? void save(withMeal(ready, m.k, null))
+                            : askFor({
+                                k: 'time',
+                                title: m.t,
+                                offer: null,
+                                put: onto((r, v) => withMeal(r, m.k, v)),
+                              })
+                        }
                       >
                         {at ? (
                           <TimeField
@@ -436,8 +671,8 @@ export function Notify(): ReactNode {
                   })}
                 </Group>
               ) : null}
-              {/* Habits (owner, 18 Dec): each its own "if not done by" time, off until switched on. The notification
-                  says only "Habits", and comes only while that habit is still to tick that day. */}
+              {/* Habits (owner, 18 Dec): each its own time, off until switched on. It comes at that time on the habit's
+                  days, ticked or not (Tom, 28 Dec), and says only "Habits". */}
               {allOn && track.habits && cfg().habits.length ? (
                 <Group id="ntf-habits" title="Habits">
                   {cfg().habits.map((h) => {
@@ -447,16 +682,26 @@ export function Notify(): ReactNode {
                         key={h.k}
                         id={`ntf-h-${h.k}`}
                         label={h.label}
-                        name={`${h.label}: remind me if not done`}
+                        name={`${h.label}: remind me`}
+                        words={arrives('h')}
                         on={!!at}
                         busy={busy}
-                        flip={() => void save(withHabit(ready, h.k, at ? null : HABIT_AT))}
+                        flip={() =>
+                          at
+                            ? void save(withHabit(ready, h.k, null))
+                            : askFor({
+                                k: 'time',
+                                title: h.label,
+                                offer: null,
+                                put: onto((r, v) => withHabit(r, h.k, v)),
+                              })
+                        }
                       >
                         {at ? (
                           <TimeField
                             lazy
                             chip
-                            label={`${h.label}, if not done by`}
+                            label={`${h.label}, reminder time`}
                             value={at}
                             onChange={(v) => void save(withHabit(ready, h.k, v))}
                           />
@@ -466,7 +711,7 @@ export function Notify(): ReactNode {
                     ];
                   })}
                   <div className="row plain ntfnote">
-                    <small>If one isn’t ticked by its time. The notification says only “Habits”.</small>
+                    <small>At this time each day, ticked or not.</small>
                   </div>
                 </Group>
               ) : null}
@@ -477,9 +722,19 @@ export function Notify(): ReactNode {
                   <Row
                     id="ntf-studyon"
                     label="Each study block"
+                    words={arrives('y')}
                     on={ready.study !== null}
                     busy={busy}
-                    flip={() => void save({ ...ready, study: ready.study === null ? 0 : null })}
+                    flip={() =>
+                      ready.study !== null
+                        ? void save({ ...ready, study: null })
+                        : askFor({
+                            k: 'choice',
+                            title: 'When, for each study block',
+                            items: STUDY_ITEMS,
+                            put: onto((r, v) => ({ ...r, study: v === '10' ? 10 : 0 })),
+                          })
+                    }
                   >
                     {ready.study !== null ? (
                       <ChoiceField
@@ -492,22 +747,6 @@ export function Notify(): ReactNode {
                     ) : null}
                   </Row>
                 </Group>
-              ) : null}
-              {sendsAny(sentNow(ready)) ? (
-                // Only while testing (owner, 17 Dec): it goes once testing is finished.
-                <button
-                  type="button"
-                  className="btn tonal ntftest"
-                  disabled={busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    const ok = await testReminder();
-                    setBusy(false);
-                    toast(ok ? 'Test sent. It should arrive in a moment.' : 'Couldn’t send a test. Try again.');
-                  }}
-                >
-                  Send a test
-                </button>
               ) : null}
             </>
           ) : null}

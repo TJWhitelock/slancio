@@ -1,10 +1,9 @@
 // The recipe page (P5, 21 Dec 2026; the approved mockup, screen 3): one recipe from the live import (GET
-// /api/recipes/<code>), or the copy this phone kept when it was added to a day (recipestore.ts), so an added recipe
-// opens offline. Its size is picked for your portion of the meal with the same rules as the list (shared/recipes/
-// rules.ts: the meal's aim, the salt and saturated-fat caps, the moderate share with the sizes that have no protein
-// floor), and Smaller | Larger step through the sizes within the caps (when none is, from the smallest, never over
-// 2 g salt, and it can't be added). The figures are always for one portion; Portions 2 and 4 only change the amounts
-// to cook. Nothing here reads or changes a day.
+// /api/recipes/<code>). Its size is picked for your portion of the meal with the same rules as the list
+// (shared/recipes/rules.ts: the meal's aim, the salt and saturated-fat caps, the moderate share with the sizes that
+// have no protein floor), and Smaller | Larger step through the sizes within the caps (when none is, from the smallest,
+// never over 2 g salt, and it can't be added). The figures are always for one portion; Portions 2 and 4 only change the
+// amounts to cook. Nothing here reads or changes a day.
 import { ALLERGEN_NAME, type Allergen } from '../../shared/model/prefs.ts';
 import { DIET_NAME } from '../../shared/model/diet.ts';
 import { FUEL_KEYS, type Fuel } from '../../shared/recipes/browse.ts';

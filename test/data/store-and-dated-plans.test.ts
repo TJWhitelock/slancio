@@ -28,7 +28,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('what the app keeps when a plan or a day loads (validate.ts, shared with the Worker)', () => {
-  it('keeps the dated history, the meal preferences for ideas, a meal’s allergens and a confirmed "none"', () => {
+  it('keeps the dated history, a meal’s allergens and a confirmed "none"; drops the old meal-idea preferences', () => {
     const c = defaultCfg() as Cfg & { history?: unknown };
     c.history = { v: 1, changes: [{ on: MON, before: { settings: { lifts: 2 } } }] };
     (c.settings.mealPrefs as { ideas?: unknown }).ideas = {
@@ -42,13 +42,7 @@ describe('what the app keeps when a plan or a day loads (validate.ts, shared wit
     c.meals.lunch[1] = { ...c.meals.lunch[1], none: 'yes' } as never;
     const out = cleanCfg(JSON.parse(JSON.stringify(c))) as Cfg & { history?: unknown };
     expect(out.history).toEqual({ v: 1, changes: [{ on: MON, before: { settings: { lifts: 2 } } }] });
-    expect((out.settings.mealPrefs as { ideas?: unknown }).ideas).toEqual({
-      v: 1,
-      quickWeekdays: true,
-      protein: false,
-      breakfast: 'sweet',
-      pins: [{ slot: 'lunch', id: 'l2', days: [1] }],
-    });
+    expect('ideas' in out.settings.mealPrefs).toBe(false);
     expect(out.meals.lunch[0]).toMatchObject({ allergens: ['milk'], none: true });
     expect(out.meals.lunch[1]?.none).toBeUndefined();
   });
@@ -112,7 +106,7 @@ describe('the app’s own plan changes apply from today', () => {
     setNumSetting('protein', '160');
     setTrack({ habits: false });
     toggleShow('brisk');
-    addHabit({ label: 'Read', sub: '', t: 'tick', goal: null });
+    addHabit({ label: 'Read', t: 'tick', goal: null });
     setUi({ date: TODAY });
     A.addItem({ label: 'Yoga', s: '07:30', e: '08:00', kind: 'routine', mins: null, weekly: true });
     expect(snap()).toBe(was);

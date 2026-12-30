@@ -3,9 +3,9 @@
 // page's question as a heading that takes the focus, its answers, and Next in full colour. Tapped with something
 // missing, Next says the first thing and moves to it, and "2 left: Experience, Aim" shows above it (readiness R4: not
 // before); it never looks switched off.
-import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import type { SetupArea } from '../../../shared/model/types.ts';
-import { type Gap, leftLine, type Progress as ProgressInfo } from '../../lib/pages.ts';
+import { type Gap, leftLine } from '../../lib/pages.ts';
 import { NAME } from './parts.tsx';
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -19,7 +19,8 @@ export function gapControl(root: ParentNode, g: Gap): HTMLElement | null {
 }
 
 export function PageFrame(p: {
-  area: SetupArea;
+  /** The area, or the habits pages (28 Dec), titled "Habits". */
+  area: SetupArea | 'habits';
   /** The page's key (data-page, for tests and the e2e walk). */
   page: string;
   /** The page's question; none: the area's title is the heading. */
@@ -27,8 +28,6 @@ export function PageFrame(p: {
   /** A one-question page not answered yet: a tap on an answer moves on, so there is no Next (and nothing "left"). */
   noNext?: boolean;
   back: { label: string; go: () => void } | null;
-  /** The progress, read out (lib/pages.ts progressOf). */
-  progress?: ReactNode;
   /** What this page is still missing. */
   gaps: readonly Gap[];
   /** What Next said, and a count of the taps, so the same words are read again. */
@@ -74,10 +73,9 @@ export function PageFrame(p: {
           </button>
         ) : null}
         <h1 id="fl-h" tabIndex={-1}>
-          {NAME[p.area]}
+          {p.area === 'habits' ? 'Habits' : NAME[p.area]}
         </h1>
       </div>
-      {p.progress}
       {p.q ? (
         <h2 id="fl-q" className="qh" tabIndex={-1}>
           {p.q}
@@ -106,31 +104,5 @@ export function PageFrame(p: {
       ) : null}
       {p.foot}
     </section>
-  );
-}
-
-/** The set-up's progress (Fable's review M4): one bar per part, the one shown filled up to its page, read out as
- *  "Exercise, page 3 of 7. Part 3 of 8." */
-export function Progress({ p }: { p: ProgressInfo }): ReactNode {
-  return (
-    <div
-      className="flowbar"
-      role="progressbar"
-      aria-label="Set-up"
-      aria-valuemin={0}
-      aria-valuemax={p.parts}
-      aria-valuenow={p.k}
-      aria-valuetext={p.text}
-    >
-      {p.fill.map((f, j) =>
-        f >= 1 ? (
-          <i key={j} className="on" />
-        ) : f > 0 ? (
-          <i key={j} className="part" style={{ '--p': `${Math.round(f * 100)}%` } as CSSProperties} />
-        ) : (
-          <i key={j} />
-        ),
-      )}
-    </div>
   );
 }

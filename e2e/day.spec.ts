@@ -3,7 +3,7 @@
 // adding to the day.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { lastWeek, goTab, here, dayOff } from './shell.ts';
+import { lastWeek, goTab, here, dayOff, stripWeek } from './shell.ts';
 
 /** Last week's Monday plus `plus` days, at a time: the page is never ahead of the server (lastWeek in shell.ts). */
 function day(plus: number, h: number, m = 0): Date {
@@ -11,7 +11,7 @@ function day(plus: number, h: number, m = 0): Date {
 }
 /** A habit timed in minutes (16 Dec: brisk minutes left Today's habits, so the tests of a minutes box use this). */
 const withRead = (c: Parameters<NonNullable<Parameters<typeof fixturePlan>[1]>>[0]): void => {
-  c.habits.push({ k: 'read', label: 'Read', sub: '', t: 'mins', goal: 20 });
+  c.habits.push({ k: 'read', label: 'Read', t: 'mins', goal: 20 });
 };
 async function open(
   browser: Browser,
@@ -115,6 +115,8 @@ test('the add button reaches every way of adding to the day, and the focus comes
   // Each row opens the sheet for it, and closing that sheet puts the focus back on the add button.
   const paths: [RegExp, RegExp][] = [
     [/^To-do/, /^Add to your day$/],
+    // End-to-end review #18 (28 Dec): exercise that wasn't planned, as Exercise's own "Log something else".
+    [/^Exercise/, /^Log something else$/],
     [/^Food/, /^Add food$/],
     [/^Weigh-in/, /^Morning weigh-in$/],
     // Phase L5: the Log time sheet (today's is "Log study time").
@@ -165,11 +167,71 @@ test('the add button reaches every way of adding to the day, and the focus comes
   await fab.click();
   await expect(sheet(page).getByRole('button', { name: /^To-do/ })).toHaveCount(0);
   await expect(sheet(page).getByRole('button', { name: /^Food/ })).toBeVisible();
-  await page.keyboard.press('Escape');
+  // Exercise logged on a day off shows on the schedule, done (batch C review): nothing was planned, but it was done.
+  await expect(page.getByText('Nothing planned on a day off.')).toBeVisible();
+  await sheet(page)
+    .getByRole('button', { name: /^Exercise/ })
+    .click();
+  await sheet(page).getByRole('radio', { name: 'Running' }).click();
+  await sheet(page).getByLabel('Minutes (optional)').fill('20');
+  await sheet(page).locator('.shead').getByRole('button', { name: 'Save' }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(page.locator('ul.timeline li.row.done', { hasText: /Run/ })).toContainText('20 min');
+  await expect(page.getByText('Nothing planned on a day off.')).toHaveCount(0);
   await page.context().close();
 });
 
-test('the week strip: seven days across the width, arrow keys to change day, and labelled week buttons', async ({
+// End-to-end review #18 (28 Dec): Exercise in the + sheet, a short line on every row, and Close in place of Done.
+test('the + sheet: a line on every row, Close, and Exercise logs a session on the day on screen', async ({
+  browser,
+  baseURL,
+}) => {
+  if (!baseURL) throw new Error('no baseURL');
+  const page = await open(browser, baseURL, 'fabexercise@example.com', day(2, 15, 10));
+  const fab = page.getByRole('button', { name: 'Add to today' });
+  await fab.click();
+  await expect(sheet(page).getByRole('heading', { name: 'Add to today' })).toBeVisible();
+  const rows = sheet(page).locator('.list').getByRole('button');
+  await expect(rows).toHaveText([
+    /^To-do\s*Just this day, or every week$/,
+    /^Exercise\s*A run, ride, swim or class$/,
+    /^Food\s*A snack, drink or meal out$/,
+    /^Weigh-in\s*Today’s weight$/,
+    /^Body log\s*Measurements$/,
+    /^Study time\s*Time you’ve already done$/,
+  ]);
+  // Close, as the sheet has only links: no Done, no Cancel. It puts the focus back on the add button.
+  const head = sheet(page).locator('.shead');
+  await expect(head.getByRole('button', { name: 'Done' })).toHaveCount(0);
+  await expect(head.getByRole('button', { name: 'Cancel' })).toHaveCount(0);
+  const close = head.getByRole('button', { name: 'Close', exact: true });
+  expect((await close.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await close.click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(fab).toBeFocused();
+  // Monday, a day gone by: the day's weight, and Exercise logs to that day.
+  await page.locator('.daynav .dayb').first().click();
+  await page.getByRole('button', { name: 'Add to this day' }).click();
+  await expect(sheet(page).locator('.shead h2')).toHaveText(/^Add to Mon \d{1,2} [A-Z][a-z]{2}$/);
+  await expect(sheet(page).getByRole('button', { name: /^Weigh-in/ })).toHaveText(/The day’s weight$/);
+  await sheet(page)
+    .getByRole('button', { name: /^Exercise/ })
+    .click();
+  await expect(sheet(page).locator('.shead h2')).toHaveText('Log something else');
+  await sheet(page).getByRole('radio', { name: 'Cycling' }).click();
+  await sheet(page).getByLabel('Minutes (optional)').fill('35');
+  await sheet(page).locator('.shead').getByRole('button', { name: 'Save' }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(page.locator('ul.timeline li.row.done', { hasText: /ride|cycl/i })).toBeVisible();
+  // The day's Exercise row counts it (batch C review: it read "Nothing logged").
+  await expect(page.locator('.daypages').getByRole('button', { name: /^Exercise/ })).toContainText('Ride · done');
+  // Not on today: today's timeline has no ride.
+  await page.getByRole('button', { name: 'Back to today' }).click();
+  await expect(page.locator('ul.timeline li.row', { hasText: /ride|cycl/i })).toHaveCount(0);
+  await page.context().close();
+});
+
+test('the week strip: seven days across the width, arrow keys to change day, and no week arrows', async ({
   browser,
   baseURL,
 }) => {
@@ -178,10 +240,7 @@ test('the week strip: seven days across the width, arrow keys to change day, and
   const strip = page.locator('.daynav');
   const days = strip.locator('.days .dayb');
   await expect(days).toHaveCount(7);
-  // The seven days fill the strip between the week arrows at its ends (Phase L1). The arrows keep their 44px and the
-  // days give way first (L1 r1a #2), so each day is at least 40px wide here (43 at 390px; review-L1 checks smaller).
-  for (const a of ['Last week', 'Next week'])
-    expect((await strip.getByRole('button', { name: a }).boundingBox())?.width ?? 0, a).toBeGreaterThanOrEqual(44);
+  // The seven days fill the width, edge to edge, each 44px or more (owner, 28 Dec: the week arrows went).
   const fit = await strip.evaluate((s) => {
     const b = [...s.querySelectorAll('.days .dayb')].map((x) => x.getBoundingClientRect()),
       r = (s.querySelector('.days') as Element).getBoundingClientRect(),
@@ -193,10 +252,10 @@ test('the week strip: seven days across the width, arrow keys to change day, and
       wide: r.width,
     };
   });
-  expect(fit.min).toBeGreaterThanOrEqual(40);
-  // Only an arrow (44px at most) between the days and each edge of the screen.
-  expect(fit.left).toBeLessThanOrEqual(44.5);
-  expect(fit.right).toBeLessThanOrEqual(44.5);
+  expect(fit.min).toBeGreaterThanOrEqual(44);
+  // Nothing between the days and the edges of the screen (the page's margin is bled through).
+  expect(fit.left).toBeLessThanOrEqual(0.5);
+  expect(fit.right).toBeLessThanOrEqual(0.5);
   const cur = strip.locator('.dayb[aria-current="true"]');
   const date = (plus: number) => String(day(plus, 9).getDate());
   // Each day says in words what its arc shows: the full date, today, and how much is done (or planned, to come).
@@ -230,15 +289,9 @@ test('the week strip: seven days across the width, arrow keys to change day, and
   await expect(cur).toBeFocused();
   // Every day is still a stop for Tab, so nobody needs the arrow keys.
   expect(await days.evaluateAll((b) => b.map((x) => (x as HTMLElement).tabIndex))).toEqual([0, 0, 0, 0, 0, 0, 0]);
-  // The week buttons are there to see, labelled and big enough to tap: at the strip's ends, as tall as the days, and
-  // as wide as the days leave them (41px at 390px; more than a 44px square in all).
-  for (const n of ['Last week', 'Next week']) {
-    const b = await strip.getByRole('button', { name: n }).boundingBox();
-    expect(b?.width ?? 0).toBeGreaterThanOrEqual(40);
-    expect(b?.height ?? 0).toBeGreaterThanOrEqual(44);
-    expect((b?.width ?? 0) * (b?.height ?? 0)).toBeGreaterThanOrEqual(44 * 44);
-  }
-  await strip.getByRole('button', { name: 'Next week' }).click();
+  // No week arrows on the screen (weekstrip.spec.ts: a swipe, the arrow keys and, for screen readers, buttons off it).
+  await expect(strip.locator('.wkarrow')).toHaveCount(0);
+  await stripWeek(page, 1);
   await expect(cur.locator('.dn')).toHaveText(date(7));
   await page.getByRole('button', { name: 'Back to today' }).click();
   await expect(cur).toContainText('Wednesday');
@@ -301,7 +354,7 @@ test('a workout starts only on today: another day shows it as planned or as logg
   await goTab(page, 'Today');
   await exerciseIsToday();
   // Last Sunday, past with nothing logged: "Planned: <workout>, no sets logged".
-  await page.locator('.daynav').getByRole('button', { name: 'Last week' }).click();
+  await stripWeek(page, -1);
   await page.locator('.daynav .dayb').nth(6).click();
   await expect(gymRow).toContainText(/Planned: .+, no sets logged/);
   await expect(start).toHaveCount(0);

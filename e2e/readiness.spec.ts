@@ -56,16 +56,18 @@ test('A cardio-only plan starting with walking: no gym screens, walks named as w
   await firstRun(page, { first: 'Jo', areas: ['Exercise'], flow: 'stay' });
   await setupFlow(page, {
     answers: {
-      'ex-what': ['Cardio'],
-      'cardio-acts': ['Run'],
+      'ex-plan': ['Cardio'],
+      // Any day you could train.
+      'ex-days': ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+      'ex-cardio': ['Run'],
       'cardio-run': 'I’d rather start with walking',
     },
   });
   await expect(page.locator('#tabs')).toBeVisible();
   const app = page.locator('#app');
-  // Today: Start here asks for nothing gym.
-  await expect(app.getByRole('region', { name: 'Start here' })).toBeVisible();
-  await expect.soft(app.getByRole('region', { name: 'Start here' })).not.toContainText('Start a workout');
+  // Today: the top card asks for nothing gym.
+  await expect(app.locator('.todayhero')).toBeVisible();
+  await expect.soft(app.locator('.todayhero')).not.toContainText(/Start (a )?workout/);
   await page.screenshot({ path: 'test-results/ready-b2-today.png', fullPage: true });
   // Exercise: no gym card, Lifts row, Lifts chart or programme row.
   await goTab(page, 'Exercise');
@@ -82,7 +84,9 @@ test('A cardio-only plan starting with walking: no gym screens, walks named as w
   await expect(app.locator('.navbar h1')).toHaveText('Cardio plan');
   await expect.soft(app).toContainText('2 walks a week');
   await expect.soft(app).toContainText('Thursday: Brisk walk');
-  await expect.soft(app).toContainText('This week: Walk · 1 h');
+  // The preview is the week (Your week, 27 Dec): the walks go on the days it showed (Monday and Thursday), so set up on
+  // this Wednesday only Thursday's is left this week (with every day open before, Thursday and Sunday were).
+  await expect.soft(app).toContainText('This week: Walk · 30 min.');
   await expect.soft(app).not.toContainText(/Easy run|runs a week|Run · /);
   await expect.poll(() => pastEdge(page), { message: 'Cardio plan wider than the screen by' }).toBeLessThanOrEqual(0);
   await page.screenshot({ path: 'test-results/ready-r5-cardioplan.png', fullPage: true });
@@ -101,7 +105,7 @@ test('A gym plan made on a Wednesday counts its workouts that week (B1)', async 
     app = page.locator('#app');
   // With Your week, so the gym days are on the schedule (as the review's walk had it).
   await firstRun(page, { first: 'Lee', areas: ['Exercise', 'Your week'], flow: 'stay' });
-  await setupFlow(page, { answers: { 'ex-what': ['Gym'], 'gym-split': 'suggested' } });
+  await setupFlow(page);
   await goTab(page, 'Exercise');
   await expect(app.locator('.thisweek .row', { hasText: 'Lifts' }).locator('.val')).toHaveText('0 of 3');
   await page.screenshot({ path: 'test-results/ready-b1-exercise.png', fullPage: true });
@@ -113,7 +117,7 @@ test('A gym plan without Your week counts its workouts a week', async ({ browser
   const page = await phone(browser, baseURL, 'readyrun@example.com'),
     app = page.locator('#app');
   await firstRun(page, { first: 'Ash', areas: ['Exercise'], flow: 'stay' });
-  await setupFlow(page, { answers: { 'ex-what': ['Gym'], 'gym-split': 'suggested' } });
+  await setupFlow(page);
   await goTab(page, 'Exercise');
   await expect(app.locator('.thisweek .row', { hasText: 'Lifts' }).locator('.val')).toHaveText('0 of 3');
   await page.context().close();
@@ -148,18 +152,12 @@ test('Settings, Week review, Trends and Nutrition look right with a month of dat
   const [fg, bg] = await on.evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor]);
   expect.soft(contrast(fg ?? '', bg ?? ''), `${fg} on ${bg}`).toBeGreaterThanOrEqual(4.5);
   await page.screenshot({ path: 'test-results/ready-r1-weighins.png', fullPage: true });
-  // R16: the sessions-a-week row has a visible label.
+  // Cardio and classes asks no sessions a week now: that is set-up's Cardio page (Your week, 27 Dec).
   await page.keyboard.press('Escape');
   await openSettings(page);
   await app.getByRole('button', { name: /^Exercise/ }).click();
   await app.getByRole('button', { name: /^Cardio and classes/ }).click();
-  await expect.soft(app.getByText('Sessions a week', { exact: true })).toBeVisible();
-  // With the usual space under the Cardio plan row's card, as between a section's parts.
-  const space = await app.getByText('Sessions a week', { exact: true }).evaluate((el) => {
-    const card = el.closest('.sgroup')?.querySelector('.list') as HTMLElement;
-    return el.getBoundingClientRect().top - card.getBoundingClientRect().bottom;
-  });
-  expect.soft(space).toBeGreaterThanOrEqual(16);
+  await expect.soft(app.getByText('Sessions a week', { exact: true })).toHaveCount(0);
   await page.screenshot({ path: 'test-results/ready-r16-cardio.png', fullPage: true });
   // R15: no "Ongoing · no end date" over "No cardio plan yet".
   await app.getByRole('button', { name: /^Cardio plan/ }).click();
@@ -278,12 +276,12 @@ test('The calculator’s day page has no stray rule above Exercise (P5)', async 
       'diet-main': async () => {
         await page
           .getByRole('radiogroup', { name: 'What do you eat?' })
-          .getByRole('radio', { name: 'Everything', exact: true })
+          .getByRole('radio', { name: 'No limits', exact: true })
           .click();
         await page.getByRole('group', { name: 'Allergies' }).getByRole('button', { name: 'None', exact: true }).click();
         await page
-          .getByRole('radiogroup', { name: 'How you’ll log food' })
-          .getByRole('radio', { name: /^Track macros/ })
+          .getByRole('group', { name: 'How you’ll log food', exact: true })
+          .getByRole('button', { name: 'Enter the day’s totals', exact: true })
           .click();
         await page
           .getByRole('radiogroup', { name: 'A daily goal for calories and protein' })

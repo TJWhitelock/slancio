@@ -9,8 +9,6 @@ import { areaOfTab, displayName, initialOf, needsSetup, toFinish } from '../../s
 import { dayPageShown, timeline } from '../../src/app/lib/dated.ts';
 import { setSuggestions, suggestionsOn } from '../../src/app/lib/diet.ts';
 import { allDocs, cfg } from '../../src/app/lib/docs.ts';
-import { shuffleIdea } from '../../src/app/lib/ideas.ts';
-import { IDEAS } from '../../src/app/lib/storage.ts';
 import { exerciseOf } from '../../src/shared/model/exerciseplan.ts';
 import * as plan from '../../src/app/lib/changes/plan.ts';
 import {
@@ -156,10 +154,10 @@ describe('first run: a name and the areas', () => {
     for (const x of ['Wake up', 'Work', 'Go to bed']) expect(labels, x).not.toContain(x);
     expect(labels).toContain('Gym session');
   });
-  it('starts a new plan at 7,000 steps a day (the owner’s default for new people)', () => {
+  it('a new plan holds no steps (one Steps, 28 Dec: it is a habit, added on the habits pages)', () => {
     const c = buildPlan(defaultAnswers());
-    expect(c.settings.steps).toBe(7000);
-    expect(c.habits[0]?.label).toBe('7,000 steps');
+    expect(c.habits).toEqual([]);
+    expect('steps' in c.settings).toBe(false);
   });
 });
 
@@ -169,7 +167,8 @@ describe('each area’s set-up, in place on its tab', () => {
     expect(areaOfTab('gym')).toBe('exercise');
     expect(areaOfTab('today')).toBeNull();
     expect(needsSetup('diet')).toBe(true);
-    expect(html('AreaSetup', { area: 'exercise' })).toContain('>Set up Exercise</h2>');
+    // Exercise: set-up's own pages, in place on the tab (Your week, D9), from "What do you want to plan?".
+    expect(html('AreaSetup', { area: 'exercise' })).toContain('data-page="ex-plan"');
     expect(html('AreaSetup', { area: 'study' })).toContain('>Set up Study</h2>');
     expect(html('AreaSetup', { area: 'diet' })).toContain('>Set up Nutrition</h2>');
     // Planner's is on Plan week.
@@ -182,40 +181,28 @@ describe('each area’s set-up, in place on its tab', () => {
     expect(needsSetup('diet')).toBe(false);
     expect(toFinish()).toEqual(['exercise', 'study', 'planner']);
   });
-  it('starts each card from the plan as it is (the class too)', () => {
-    fresh((c) => {
-      c.settings.lifts = 4;
-      c.settings.className = 'Spin';
-      c.settings.pilates = 2;
-    });
-    const h = html('AreaSetup', { area: 'exercise' });
-    expect(h).toMatch(/Workouts a week<input[^>]*value="4"/);
-    expect(h).toMatch(/Class name<input[^>]*value="Spin"/);
+  it('starts each card from the plan as it is (a class still called "Class" is a class)', () => {
     // A class still called "Class" (the default plan's, once a week) is a class, not none.
     fresh();
     expect(answersNow(WED)).toMatchObject({ className: 'Class', classes: 1 });
   });
-  it('Exercise: workouts a week, the class, steps (0 leaves them out) and a cardio plan, from today', () => {
+  it('Exercise: workouts a week, the class and a cardio plan, from today', () => {
     fresh();
     const a = {
       ...defaultAnswers(),
       lifts: 4,
       className: 'Spin',
       classes: 1,
-      steps: 0,
       cardio: 3,
       cardioAct: 'cycle' as const,
     };
     expect(setUpExercise(a, WED).ok).toBe(true);
     const s = cfg().settings;
-    // 0 steps hides the row and keeps the target, so it comes back as it was.
-    expect(s).toMatchObject({ lifts: 4, className: 'Spin', pilates: 1, steps: 8000 });
-    expect(s.show.steps).toBe(false);
-    // Set up again with the card as it starts (steps hidden: 0), nothing about steps changes.
+    expect(s).toMatchObject({ lifts: 4, className: 'Spin', pilates: 1 });
+    // Set up again with the card as it starts, and nothing else changes.
     plan.setTrack({ train: false });
     plan.setTrack({ train: true });
-    expect(setUpExercise({ ...a, steps: 0 }, WED).ok).toBe(true);
-    expect(cfg().settings.steps).toBe(8000);
+    expect(setUpExercise(a, WED).ok).toBe(true);
     expect(exerciseOf(cfg()).plan?.cardio).toMatchObject({ perWeek: 3, acts: ['cycle'] });
     expect(s.setup?.todo).toEqual(['study', 'diet', 'planner']);
     // The past never changes.
@@ -253,23 +240,18 @@ describe('each area’s set-up, in place on its tab', () => {
     });
     setUi({ settings: true, morePage: 'studyset' });
     const h = html('More');
-    expect(h).toContain('Daily · 4 h a week');
+    expect(h).toContain('4 h a week on Mon to Fri');
     expect(h).not.toContain('1 h a day');
-    expect(h).toContain('Daily · 45 min · Mon, Wed');
+    expect(h).toContain('45 min on Mon, Wed');
   });
-  it('Study: the old exam row shows the plan’s exam by its name, and its sheet moves the date without renaming', () => {
+  it('Study: Plans and exams shows the plan’s exam by its name', () => {
     fresh();
     const exam = addD(WED, 60);
     setUpStudy({ ...defaultAnswers(), planName: 'Course A', exam, examName: 'Practice Exam' }, WED);
     // Plans and exams lists each plan's exams (Targets and dates went on 14 Dec).
     setUi({ settings: true, morePage: 'studyset' });
     expect(html('More')).toContain('Practice Exam');
-    // The sheet shows the exam's own name; saved as shown, only the date moves.
-    A.saveExam('Practice Exam', addD(exam, 7), 'Practice Exam');
-    expect(studyPlans()[0]).toMatchObject({
-      name: 'Course A',
-      exams: [{ name: 'Practice Exam', date: addD(exam, 7) }],
-    });
+    expect(studyPlans()[0]).toMatchObject({ name: 'Course A', exams: [{ name: 'Practice Exam', date: exam }] });
   });
   it('Diet: the diet type, meal suggestions, MyFitnessPal and the targets', () => {
     fresh();
@@ -353,21 +335,7 @@ describe('Done with nothing changed keeps the plan as it is', () => {
       c.history.changes = c.history.changes.filter((ch) => Object.keys(ch.before).length);
       if (!c.history.changes.length && !('ledger' in c.history)) delete c.history;
     }
-    return JSON.stringify([Object.entries(all).map(([k, v]) => [k, v.data]), localStorage.getItem(IDEAS)]);
-  };
-  // The meal ideas chosen for the week live on the phone: Done must keep them (a shuffle included).
-  beforeEach(() => {
-    const m = new Map<string, string>();
-    vi.stubGlobal('localStorage', {
-      getItem: (k: string) => m.get(k) ?? null,
-      setItem: (k: string, v: string) => void m.set(k, v),
-      removeItem: (k: string) => void m.delete(k),
-    });
-  });
-  afterEach(() => vi.unstubAllGlobals());
-  const withIdeas = (): void => {
-    shuffleIdea(WED, 'dinner');
-    expect(localStorage.getItem(IDEAS)).toContain('dinner');
+    return JSON.stringify(Object.entries(all).map(([k, v]) => [k, v.data]));
   };
   const doneAsIs = (area: SetupArea): void => {
     const o = area === 'planner' ? setUpPlanner(plannerFrom(cfg().schedule)) : SET_UP[area](answersNow(WED), WED);
@@ -434,7 +402,6 @@ describe('Done with nothing changed keeps the plan as it is', () => {
   for (const area of AREAS) {
     it(`${area}: the default plan`, () => {
       fresh();
-      withIdeas();
       const before = plain();
       doneAsIs(area);
       expect(plain()).toBe(before);
@@ -442,7 +409,6 @@ describe('Done with nothing changed keeps the plan as it is', () => {
     });
     it(`${area}: an awkward plan`, () => {
       awkward();
-      withIdeas();
       const before = plain();
       doneAsIs(area);
       expect(plain()).toBe(before);
@@ -565,7 +531,7 @@ describe('Today’s set-up card (combined review, 14 Dec)', () => {
     fresh();
     const h = html('Today');
     expect(h).toMatch(/>Set up Exercise</);
-    for (const x of ['Study', 'Nutrition', 'Your week']) expect(h, x).toContain(`>${x}<`);
+    for (const x of ['Study', 'Nutrition', 'Your day']) expect(h, x).toContain(`>${x}<`);
     A.hideSetupNudge();
     expect(html('Today')).not.toContain('Set up Exercise');
     // The cards stay on their tabs.
@@ -585,17 +551,17 @@ describe('Settings: one row per area, each opening one page with all its setting
     expect(heads).toEqual(['Your plan', 'App', 'Your data']);
     for (const [row, value] of [
       ['Exercise', '[^<]* · Spin, 1 a week'],
-      // The protein target only with Track macros (18 Dec); this plan ticks meals.
-      ['Nutrition', 'Vegetarian'],
+      // The protein target only with the targets shown (18 Dec); this plan ticks meals (batch E: said).
+      ['Nutrition', 'Vegetarian · tick meals'],
       ['Study', '1 plan'],
-      ['Your week', '[^<]+'],
+      ['Your day', '[^<]+'],
       ['Habits', '\\d+ habits?'],
-      ['What you track', '4 of 4 areas'],
+      ['What you track', 'Workouts, food, study, habits'],
       ['Appearance', 'Berry · Auto'],
       ['Your name', 'Not set'],
     ])
       expect(h, row).toMatch(new RegExp(`>${row}</span></span><span class="val num">${value}<`));
-    for (const x of ['Notification settings', 'Add to Calendar', 'Export and delete', 'Privacy', 'Sign out'])
+    for (const x of ['Notifications', 'Add to Calendar', 'Export and delete', 'Privacy', 'Sign out'])
       expect(h, x).toContain(`>${x}<`);
     // Seasonal fun is no longer a switch (festive mode, 15 Dec).
     expect(h).not.toContain('Seasonal fun');
@@ -614,8 +580,8 @@ describe('Settings: one row per area, each opening one page with all its setting
     setUi({ settings: true, morePage: null });
     const h = html('More');
     for (const x of ['Exercise', 'Study', 'Nutrition']) expect(h, x).not.toContain(`>${x}</span>`);
-    expect(h).toContain('>Your week</span>');
-    expect(h).toMatch(/>What you track<\/span><\/span><span class="val num">1 of 4 areas</);
+    expect(h).toContain('>Your day</span>');
+    expect(h).toMatch(/>What you track<\/span><\/span><span class="val num">Habits</);
   });
   it('each area’s page holds its settings, the old pages’ values included', () => {
     useDocs();
@@ -626,10 +592,10 @@ describe('Settings: one row per area, each opening one page with all its setting
     const ex = page('exercise');
     for (const x of ['Your programme', 'Cardio and classes', 'Activity minutes a week'])
       expect(ex, x).toContain(`>${x}<`);
-    // Steps live on Habits; brisk minutes are in Exercise, and on Habits only while Exercise is off, so they can
-    // still be reached (programme review H2; 15 Dec decisions).
+    // Steps is a habit like the rest (one Steps, 28 Dec: no separate steps row); brisk minutes are in Exercise, and on
+    // Habits only while Exercise is off, so they can still be reached (programme review H2; 15 Dec decisions).
     const hb = page('habits');
-    expect(hb).toContain('>Steps<');
+    expect(hb).not.toContain('set-steps');
     expect(hb).not.toContain('Activity minutes a week');
     const nu = page('nutrition');
     for (const x of ['Diet', 'Allergies', 'Worth watching']) expect(nu, x).toContain(`>${x}<`);
@@ -747,20 +713,18 @@ describe('L1 round 2 carry-over', () => {
     expect(h).not.toContain('Not finished');
     expect(h).toMatch(/Until 19:00 · Planned</);
   });
-  it('#7: on day one, something on now keeps its button near the top: one step, and the old plan’s note under it', () => {
+  it('#7: on day one, something on now has its button at the top (no getting-started list since 28 Dec)', () => {
     const MON3 = addD(MON, 14);
     vi.setSystemTime(new Date(`${MON3}T19:40:00`));
     useDocs({}, (c) => {
       c.settings.start = MON3;
     });
     setUi({ date: MON3 });
-    const h = html('Today');
-    expect(h).toContain('>Start here<');
-    expect(h.match(/<li class="[^"]*"><span class="tick/g) ?? []).toHaveLength(1);
-    expect(h).toMatch(/>\d more</);
-    // At another time, with nothing on now, two steps as before.
-    vi.setSystemTime(new Date(`${MON3}T08:00:00`));
-    expect(html('Today').match(/<li class="[^"]*"><span class="tick/g) ?? []).toHaveLength(2);
+    const h = html('Today'),
+      top = h.slice(h.indexOf('class="card hero todayhero"'), h.indexOf('</section>', h.indexOf('todayhero')));
+    expect(h).not.toContain('>Start here<');
+    expect(top).toMatch(/>Now · 19:30–21:00</);
+    expect(top).toMatch(/>Start timer</);
   });
   it('#6: Plan week keeps its week in its address', () => {
     const next = addD(MON2, 7);

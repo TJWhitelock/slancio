@@ -41,7 +41,7 @@ export function withFoodPrefs(p: FoodPrefs | null | undefined, ch: Partial<FoodS
   return cleanFoodPrefs({ ...switchesOf(p), ...ch });
 }
 
-/** Moderate protein: 0.8 g per kg a day, never above 1.3 (rules.ts, in tenths). */
+/** Moderate protein: 0.8 g per kg a day (rules.ts MODERATE_DG_PER_KG, in tenths), never above 1.3. */
 export const MODERATE_G_PER_KG = 0.8;
 export const MODERATE_MAX_G_PER_KG = 1.3;
 /** The protein target Moderate protein sets for a weight: 0.8 g per kg, to the nearest 5 g (never above 1.3 g per kg). */

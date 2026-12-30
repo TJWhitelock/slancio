@@ -22,7 +22,7 @@ const TODAY = addD(MON, 9);
 /** Next week's Monday, whose weekly gym block moves, and its Tuesday. */
 const GYM = addD(MON, 14);
 const TUE = addD(MON, 15);
-const FORM = { label: 'Fixturehabit Walk', sub: '', t: 'tick' as const, goal: null };
+const FORM = { label: 'Fixturehabit Walk', t: 'tick' as const, goal: null };
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -72,16 +72,10 @@ describe('group b: what is there on screen is the confirmation', () => {
     expect(A.saveBlock(1, 'a', { label: 'Wake up', s: '07:15', e: '', kind: 'routine' })).toBe(true);
     saidOnly('Saved');
   });
-  it('a weekly target with nothing to wait for, a quick food, photos, and study time', () => {
+  it('a weekly target with nothing to wait for', () => {
     start();
     expect(A.setWeeklyTarget('lifts', cfg().settings.lifts - 1)).toBe(true);
     saidOnly('Saved');
-    start();
-    A.quickFood('Protein +20 g', 80, 20);
-    saidOnly('Added 20 g protein');
-    start();
-    A.logPhotos();
-    saidOnly('Photos logged');
   });
   it('a workout moved to another day: its row says so, with its own Undo', () => {
     start();
@@ -101,8 +95,6 @@ describe('the Q3 list: a second tap on the same control puts it back, so no Undo
   const Q3: [string, () => void][] = [
     ['the diet', () => A.setDietType('vegetarian')],
     ['Home version today', () => void A.homeToday(true, [])],
-    ['eating out', () => A.eatingOut(TODAY, 'lunch', true)],
-    ['gym days', () => void A.setGymDays([2, 4, 6])],
     ['period started', () => void A.periodStarted(TODAY)],
   ];
   for (const [what, tap] of Q3)
@@ -115,7 +107,6 @@ describe('the Q3 list: a second tap on the same control puts it back, so no Undo
   it('each still makes its change', () => {
     start({ [TODAY]: { gym: { choice: 'lowerA' } } });
     A.setDietType('vegetarian');
-    A.eatingOut(TODAY, 'lunch', true);
     A.periodStarted(TODAY);
     expect(readDay(TODAY).period).toBe(true);
     expect(dietNow(cfg())).toBe('vegetarian');
@@ -260,7 +251,7 @@ describe('confirmations of what is on screen cannot creep back as messages', () 
   const src = files('src/app').map((p) => [p, readFileSync(p, 'utf8')] as const);
   it("no toast('Saved'), toast('Added') or a sheet's finish(…, 'Saved') shows a message", () => {
     for (const [p, s] of src) {
-      expect(s, p).not.toMatch(/\btoast\(\s*'(Saved|Added|Habit added|Habit saved|Totals saved|Photos logged)'/);
+      expect(s, p).not.toMatch(/\btoast\(\s*'(Saved|Added|Habit added|Habit saved|Totals saved)'/);
       expect(s, p).not.toMatch(/\btoast\(\s*`Period started/);
       expect(s, p).not.toMatch(/\btoast\(\s*`Diet: /);
     }

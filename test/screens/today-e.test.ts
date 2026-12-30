@@ -28,7 +28,9 @@ const text = (h: string): string =>
     .trim();
 const src = (f: string): string => readFileSync(fileURLToPath(new URL(`../../src/app/${f}`, import.meta.url)), 'utf8');
 const title = (h: string): string => text(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(h)?.[1] ?? '');
-const labels = (h: string): string[] => [...h.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((m) => m[1] ?? '');
+const labels = (h: string): string[] =>
+  // The shortcuts after the title (Today's title is itself a button that picks a date, 28 Dec).
+  [...h.matchAll(/<button(?![^>]*class="tbdate")[^>]*aria-label="([^"]+)"/g)].map((m) => m[1] ?? '');
 
 // A Monday in December, with last week's review due (Monday morning): two notices at once.
 const DAY = '2026-12-14';
@@ -58,6 +60,17 @@ describe('the top of Today', () => {
     setUi({ date: addD(DAY, 2) });
     expect(title(html('TopBar'))).toBe(fmtD(addD(DAY, 2)));
   });
+  it('says the year only when the day on screen is in another year (review 3), whatever the date today', () => {
+    useSettled();
+    // Mid-year, so a few weeks on is still this year.
+    vi.setSystemTime(new Date('2027-06-15T09:00:00'));
+    setUi({ date: '2027-07-06' });
+    expect(title(html('TopBar'))).toBe(fmtD('2027-07-06'));
+    setUi({ date: '2028-03-01' });
+    expect(title(html('TopBar'))).toBe(`${fmtD('2028-03-01')} 2028`);
+    setUi({ date: '2026-11-30' });
+    expect(title(html('TopBar'))).toBe(`${fmtD('2026-11-30')} 2026`);
+  });
   it('has "This day" beside Plan week: day off, editing the weekday and the period switch live there', () => {
     useSettled();
     expect(labels(html('TopBar'))).toEqual(['This day', 'Plan week', 'Notifications']);
@@ -69,12 +82,25 @@ describe('the top of Today', () => {
 
 describe('notices', () => {
   it('stack into one slim row: the first, a count of the rest, and Open', () => {
-    useSettled();
+    // A training goal that finished three days ago, as well as last week's review.
+    useSettled({}, (c) => {
+      c.goals = {
+        v: 1,
+        training: {
+          kind: 'dated',
+          start: addD(DAY, -31),
+          end: addD(DAY, -3),
+          set: addD(DAY, -31),
+          phases: { settleIn: 1, lighter: [] },
+        },
+        study: { kind: 'ongoing' },
+        eating: { kind: 'ongoing' },
+      };
+    });
     const h = html('Today');
     expect(h).toContain('class="notices"');
-    // The week's review leads (it comes first), with the check of what the plan was filled in with (first run phase 2)
-    // counted behind it.
-    expect(text(h)).toMatch(/Last week’s review is ready · 1 more Open/);
+    // The finished goal leads (it comes first), with the week's review counted behind it.
+    expect(text(h)).toMatch(/Your training goal has finished · 1 more Open/);
     // The cards themselves wait until it is opened.
     expect(h).not.toContain('Plan next week');
   });
@@ -85,8 +111,8 @@ describe('notices', () => {
     const h = html('Today');
     expect(h).toContain('id="td-notice-cards"');
     expect(h).toMatch(/aria-expanded="true" aria-controls="td-notice-cards"/);
-    expect(text(h)).toMatch(/· 1 more Close/);
-    expect(h).toContain('Check these');
+    expect(text(h)).toMatch(/review is ready Close/);
+    expect(h).toContain('Plan next week');
     setUi({ open: {} });
   });
   it('a finished goal is only in the notices, never a second card above the hero (review r1 H2)', () => {
@@ -109,19 +135,12 @@ describe('the hero and the schedule', () => {
     expect(text(h)).not.toMatch(/Breakfast · morning/);
     expect(h).not.toContain('tick dashed');
   });
-  it('habits are named by their target', () => {
+  it('a habit is named as written (one Steps, 28 Dec: no target put in its name)', () => {
     useSettled({}, (c) => {
-      c.settings.steps = 8000;
-    });
-    expect(text(html('Today'))).toContain('8,000 steps');
-  });
-  it('a steps habit renamed or counted keeps its own name (review r1 M3)', () => {
-    useSettled({}, (c) => {
-      c.settings.steps = 8000;
-      c.habits = [{ k: 'steps', label: 'Walk the dog', sub: '' }];
+      c.habits = [{ k: 'h1', label: 'Walk the dog' }];
     });
     expect(text(html('Today'))).toContain('Walk the dog');
-    expect(text(html('Today'))).not.toContain('8,000 steps');
+    expect(text(html('Today'))).not.toMatch(/[\d,]+ steps/);
   });
 });
 
@@ -146,7 +165,8 @@ describe('a first run', () => {
     expect(t).toMatch(/Let’s fill in your day\./);
     expect(h).toMatch(/class="btn"[^>]*>Set up Exercise</);
     for (const a of ['Study', 'Nutrition']) expect(t).toContain(a);
-    expect(t).toContain('A good week is 75% of what you plan.');
+    // No teaching line about the score (28 Dec: no fluff).
+    expect(t).not.toContain('A good week is');
     expect(h).toMatch(/>Later</);
     for (const x of ['Set up your plan', 'Finish setting up', 'Start here', '>Hide<']) expect(h, x).not.toContain(x);
   });

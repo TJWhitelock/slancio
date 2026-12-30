@@ -1,4 +1,4 @@
-// Phase I: what a "Plan your week" change hands back. Every change in weekplan.ts and mealweek.ts is pure: it takes
+// Phase I: what a "Plan your week" change hands back. Every change in weekplan.ts and logfood.ts is pure: it takes
 // the plan and a way to read days, works on copies, and never changes what it was given. The caller stores the new
 // plan and days, and keeps `undo` for the Undo button. The shapes stored are the app's own (Cfg, Day); nothing new.
 import { clone } from '../../shared/model/dates.ts';
@@ -12,13 +12,12 @@ export type DayOf = (d: string) => Day | undefined;
  *  record) was not there before, so putting it back removes it. */
 export interface Patch {
   schedule?: Partial<Record<number, Block[] | null>>;
-  picks?: Partial<Record<number, Partial<Record<Slot, string>> | null>>;
   meals?: Partial<Record<Slot, MealOpt[] | null>>;
   lifts?: number;
   pilates?: number;
   /** The plan's dated history (history.ts), whole; null when there was none. */
   history?: unknown;
-  /** Other settings the change made (meal ideas' preferences, say), whole values by key. */
+  /** Other settings the change made (the meal preferences, say), whole values by key. */
   settings?: Record<string, unknown>;
   days?: Record<string, Day | null>;
   /** Days the change didn't alter but that an Undo would affect (the days a weekday template change reaches): if any
@@ -58,10 +57,6 @@ export function applyPatch(cfg: Cfg, p: Patch): Cfg {
     if (list) next.schedule[Number(w)] = clone(list);
     else if (list === null) delete next.schedule[Number(w)];
   }
-  for (const [w, row] of Object.entries(p.picks ?? {})) {
-    if (row) next.picks[Number(w)] = clone(row);
-    else if (row === null) delete next.picks[Number(w)];
-  }
   for (const [s, list] of Object.entries(p.meals ?? {})) {
     if (list) next.meals[s as Slot] = clone(list);
     else if (list === null) delete (next.meals as Partial<Record<Slot, MealOpt[]>>)[s as Slot];
@@ -94,7 +89,6 @@ export function stateKey(cfg: Cfg, dayOf: DayOf, undo: Patch): string {
     keys.sort().map((k) => [k, rec[k] ?? null]);
   return stable([
     pick(cfg.schedule, Object.keys(undo.schedule ?? {})),
-    pick(cfg.picks, Object.keys(undo.picks ?? {})),
     pick(cfg.meals, Object.keys(undo.meals ?? {})),
     undo.lifts != null ? cfg.settings.lifts : null,
     undo.pilates != null ? cfg.settings.pilates : null,
@@ -119,7 +113,6 @@ export function combine(first: Done, second: Done): Done {
     b = second.undo,
     undo: Patch = {};
   if (a.schedule || b.schedule) undo.schedule = { ...b.schedule, ...a.schedule };
-  if (a.picks || b.picks) undo.picks = { ...b.picks, ...a.picks };
   if (a.meals || b.meals) undo.meals = { ...b.meals, ...a.meals };
   const lifts = a.lifts ?? b.lifts,
     pilates = a.pilates ?? b.pilates;
@@ -142,7 +135,7 @@ export function combine(first: Done, second: Done): Done {
 /** Drops empty containers a change may leave behind (an empty skip list, no extras), so a day keeps the same shape it
  *  would have had if nothing had been added. */
 function tidy(d: Day): Day {
-  for (const k of ['skip', 'pick', 'meals', 'hab', 'habn'] as const) {
+  for (const k of ['skip', 'meals', 'hab', 'habn'] as const) {
     const v = d[k];
     if (v && !Object.keys(v).length) delete d[k];
   }
@@ -169,16 +162,6 @@ export function draft(cfg: Cfg, dayOf: DayOf, today?: string) {
       }
       next.schedule[w] ??= [];
       return next.schedule[w];
-    },
-    /** The weekday's planned meals, to change in place. */
-    picks(w: number): Partial<Record<Slot, string>> {
-      cfgTouched = true;
-      if (!undo.picks || !(w in undo.picks)) {
-        const was = cfg.picks[w];
-        (undo.picks ??= {})[w] = was ? clone(was) : null;
-      }
-      next.picks[w] ??= {};
-      return next.picks[w];
     },
     /** A slot's meal options, to change in place. */
     meals(s: Slot): MealOpt[] {

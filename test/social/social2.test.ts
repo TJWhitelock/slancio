@@ -1,10 +1,10 @@
 // Social, stage 2, on the server: "What I share" and the weekly card. The owner's app sends its own card; the server
 // checks it strictly, keeps only the areas switched on, and shows it only to the owner's approved followers (and the
 // owner), with no block either way, while neither is deleted, and only for the current week. One permission
-// function (cards.ts readCards) answers every read. No answer ever holds an email. Made-up people only.
+// function (cards.ts readCard) answers every read. No answer ever holds an email. Made-up people only.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _resetLimitsForTest } from '../../src/worker/api.ts';
-import { readCards, weekNow } from '../../src/worker/cards.ts';
+import { readCard, weekNow } from '../../src/worker/cards.ts';
 import { addD } from '../../src/shared/model/dates.ts';
 import { type Card, parseCard, SHARE_OFF, type Share } from '../../src/shared/social.ts';
 /** Finished workouts and the week's study target on (the page's defaults before 17 Dec; now off until chosen). */
@@ -72,7 +72,7 @@ async function follows(a: Who, b: Who, bHandle: string, aHandle: string): Promis
   expect((await act(a, 'request', bHandle)).status).toBe(200);
   expect((await act(b, 'approve', aHandle)).status).toBe(200);
 }
-const ALL: Share = { workouts: true, tops: true, target: true, names: true, protein: true };
+const ALL: Share = { workouts: true, tops: true, target: true, names: true };
 const share = (who: Who, s: unknown, headers?: Record<string, string>) =>
   api(who, '/api/social/share', { method: 'PUT', body: s, ...(headers ? { headers } : {}) });
 const putCard = (who: Who, c: unknown, headers?: Record<string, string>) =>
@@ -84,19 +84,12 @@ const full = (week = weekNow()): Card => ({
   tops: [{ name: 'Squat', w: 80, r: 5 }],
   target: true,
   names: { hit: ['Practice Exam'], done: [{ plan: 'Practice Exam', exam: 'Part A', d: week }] },
-  protein: { days: 4 },
 });
 /** What `viewer` is shown of the person with `handle` on their profile: the card, null for nothing, or the status. */
 async function seen(viewer: Who, handle: string): Promise<Card | null | number> {
   const r = await api(viewer, `/api/social/p/${handle}`);
   if (r.status !== 200) return r.status;
   return (j(r).profile.card ?? null) as Card | null;
-}
-/** The cards of everyone `viewer` follows, by handle, as Friends gets them. */
-async function cards(viewer: Who): Promise<Record<string, Card | null> | number> {
-  const r = await api(viewer, '/api/social/cards');
-  if (r.status !== 200) return r.status;
-  return Object.fromEntries((j(r).cards as { handle: string; card: Card | null }[]).map((x) => [x.handle, x.card]));
 }
 /** Sam shares everything and has sent a full card; Alex follows Sam (approved). */
 async function samShares(s: Share = ALL): Promise<void> {
@@ -131,15 +124,17 @@ async function del(who: Who): Promise<void> {
 const rowsOf = (t: 'shares' | 'cards', user: string) => sqlite.prepare(`SELECT * FROM ${t} WHERE user = ?`).all(user);
 
 describe('What I share', () => {
-  it('is nothing until saved, then exactly the five switches as saved', async () => {
+  it('is nothing until saved, then exactly the four switches as saved', async () => {
     await four();
     expect(j(await api(ALEX, '/api/social/share'))).toEqual({ share: null });
     const r = await share(ALEX, WT);
     expect(r.status).toBe(200);
     expect(j(r)).toEqual({ share: WT });
     expect(j(await api(ALEX, '/api/social/share'))).toEqual({ share: WT });
-    expect((await share(ALEX, { ...WT, protein: true })).status).toBe(200);
-    expect(j(await api(ALEX, '/api/social/share')).share.protein).toBe(true);
+    // Tom, 28 Dec: food is never shared. A protein switch is refused, like any other unknown key.
+    expect((await share(ALEX, { ...WT, protein: true })).status).toBe(400);
+    expect(j(await api(ALEX, '/api/social/share')).share).toEqual(WT);
+    expect(Object.keys(rowsOf('shares', ALEX)[0] as object)).not.toContain('protein');
   });
   it('refuses anything else: another key, a missing one, a string, too large, not JSON, another site or account', async () => {
     await four();
@@ -248,68 +243,58 @@ describe('who may see a card', () => {
   it('an approved follower: yes; not following, asked and waiting, or following the other way: no', async () => {
     await samShares();
     expect(await seen(ALEX, 'sam_p')).toEqual(full());
-    expect(await cards(ALEX)).toEqual({ sam_p: full() });
     // Kim doesn't follow Sam: the profile, but no card.
     expect(await seen(KIM, 'sam_p')).toBeNull();
-    expect(await cards(KIM)).toEqual({});
     // Jo has asked and is waiting.
     await act(JO, 'request', 'sam_p');
     expect(await seen(JO, 'sam_p')).toBeNull();
-    expect(await cards(JO)).toEqual({});
     // The permission check itself says no to a request still waiting, whatever asks it.
-    expect(await readCards(db, JO, { handle: 'sam_p' })).toEqual([]);
-    expect(await readCards(db, ALEX, { handle: 'sam_p' })).toEqual([{ handle: 'sam_p', card: full() }]);
+    expect(await readCard(db, JO, 'sam_p')).toBeUndefined();
+    expect(await readCard(db, ALEX, 'sam_p')).toEqual(full());
     // Sam follows Kim, so Kim is linked to Sam, but Kim doesn't follow Sam.
     await follows(SAM, KIM, 'kim_r', 'sam_p');
     expect(await seen(KIM, 'sam_p')).toBeNull();
-    expect(await cards(KIM)).toEqual({});
   });
   it('the owner: yes, through the same function', async () => {
     await samShares();
-    expect(await readCards(db, SAM, { handle: 'sam_p' })).toEqual([{ handle: 'sam_p', card: full() }]);
-    expect(await readCards(db, KIM, { handle: 'sam_p' })).toEqual([]);
+    expect(await readCard(db, SAM, 'sam_p')).toEqual(full());
+    expect(await readCard(db, KIM, 'sam_p')).toBeUndefined();
   });
   it('a block either way ends it', async () => {
     await samShares();
     await act(SAM, 'block', 'alex_k');
     expect(await seen(ALEX, 'sam_p')).toBe(404);
-    expect(await cards(ALEX)).toEqual({});
-    expect(await readCards(db, ALEX, { handle: 'sam_p' })).toEqual([]);
+    expect(await readCard(db, ALEX, 'sam_p')).toBeUndefined();
     await act(SAM, 'unblock', 'alex_k');
     await follows(ALEX, SAM, 'sam_p', 'alex_k');
     expect(await seen(ALEX, 'sam_p')).toEqual(full());
     // Alex blocks Sam: Alex no longer follows (the block ended it), and sees nothing.
     await act(ALEX, 'block', 'sam_p');
-    expect(await cards(ALEX)).toEqual({});
-    expect(await readCards(db, ALEX, { handle: 'sam_p' })).toEqual([]);
+    expect(await readCard(db, ALEX, 'sam_p')).toBeUndefined();
     // Even a follow row put back by hand doesn't get past a block.
     sqlite
       .prepare("INSERT INTO follows (follower, followee, status, created) VALUES (?, ?, 'approved', 1)")
       .run(ALEX, SAM);
-    expect(await readCards(db, ALEX, { handle: 'sam_p' })).toEqual([]);
+    expect(await readCard(db, ALEX, 'sam_p')).toBeUndefined();
     sqlite.exec('DELETE FROM blocks');
     sqlite.prepare('INSERT INTO blocks (blocker, blocked) VALUES (?, ?)').run(SAM, ALEX);
-    expect(await readCards(db, ALEX, { handle: 'sam_p' })).toEqual([]);
-    expect(await readCards(db, ALEX, 'following')).toEqual([]);
+    expect(await readCard(db, ALEX, 'sam_p')).toBeUndefined();
   });
   it('unfollow and remove end it at once', async () => {
     await samShares();
     await act(ALEX, 'unfollow', 'sam_p');
     expect(await seen(ALEX, 'sam_p')).toBeNull();
-    expect(await cards(ALEX)).toEqual({});
     await follows(ALEX, SAM, 'sam_p', 'alex_k');
     expect(await seen(ALEX, 'sam_p')).toEqual(full());
     await act(SAM, 'remove', 'alex_k');
     expect(await seen(ALEX, 'sam_p')).toBeNull();
-    expect(await cards(ALEX)).toEqual({});
   });
   it('the viewer deleted: nothing', async () => {
     await samShares();
     await saveMonth(ALEX);
     await del(ALEX);
     expect(await seen(ALEX, 'sam_p')).toBe(409);
-    expect(await cards(ALEX)).toBe(409);
-    expect(await readCards(db, ALEX, { handle: 'sam_p' })).toEqual([]);
+    expect(await readCard(db, ALEX, 'sam_p')).toBeUndefined();
   });
   it('a delete with data: card and switches gone', async () => {
     await samShares();
@@ -328,12 +313,10 @@ describe('who may see a card', () => {
 describe('the switches, read at once', () => {
   it('switching an area off hides it at once, from every read; on again, a new card brings it back', async () => {
     await samShares();
-    for (const k of ['workouts', 'tops', 'target', 'names', 'protein'] as const) {
+    for (const k of ['workouts', 'tops', 'target', 'names'] as const) {
       expect((await share(SAM, { ...ALL, [k]: false })).status).toBe(200);
-      const p = (await seen(ALEX, 'sam_p')) as Card,
-        l = ((await cards(ALEX)) as Record<string, Card>).sam_p as Card;
+      const p = (await seen(ALEX, 'sam_p')) as Card;
       expect(p[k], k).toBeUndefined();
-      expect(l[k], k).toBeUndefined();
       // And off in what is stored, too.
       expect(JSON.parse((rowsOf('cards', SAM)[0] as { data: string }).data)[k], k).toBeUndefined();
       await share(SAM, ALL);
@@ -345,7 +328,6 @@ describe('the switches, read at once', () => {
     // Everything off: nothing.
     await share(SAM, SHARE_OFF);
     expect(await seen(ALEX, 'sam_p')).toBeNull();
-    expect(await cards(ALEX)).toEqual({ sam_p: null });
   });
   it('re-filters at read time, even if what is stored has more (an old card, or a change landing meanwhile)', async () => {
     await samShares(WT);
@@ -370,7 +352,6 @@ describe('the week', () => {
       .prepare('UPDATE cards SET week = ?, data = ? WHERE user = ?')
       .run(addD(weekNow(), -7), JSON.stringify(full(addD(weekNow(), -7))), SAM);
     expect(await seen(ALEX, 'sam_p')).toBeNull();
-    expect(await cards(ALEX)).toEqual({ sam_p: null });
   });
   it('when the week turns, the card sent last week shows nothing until a new one comes', async () => {
     await samShares();
@@ -378,7 +359,6 @@ describe('the week', () => {
     vi.setSystemTime(new Date(`${addD(weekNow(), 7)}T09:00:00Z`));
     await sign();
     expect(await seen(ALEX, 'sam_p')).toBeNull();
-    expect(await cards(ALEX)).toEqual({ sam_p: null });
     // Last week's card can't be sent again now.
     expect((await putCard(SAM, full(addD(weekNow(), -7)))).status).toBe(400);
     expect((await putCard(SAM, full())).status).toBe(200);
@@ -490,7 +470,7 @@ describe('a change landing meanwhile', () => {
 });
 
 describe('budgets and answers', () => {
-  it('the profile with its card is on search’s budget; Friends’ cards on the read budget', async () => {
+  it('the profile with its card is on search’s budget; the rest on the read budget', async () => {
     await samShares();
     _resetLimitsForTest();
     const got: number[] = [];
@@ -498,7 +478,7 @@ describe('budgets and answers', () => {
     expect(got.indexOf(429)).toBe(30);
     _resetLimitsForTest();
     const list: number[] = [];
-    for (let i = 0; i < 61; i++) list.push((await api(ALEX, '/api/social/cards')).status);
+    for (let i = 0; i < 61; i++) list.push((await api(ALEX, '/api/social/share')).status);
     expect(list.indexOf(429)).toBe(60);
   });
   it('unknown methods and paths are "not found"', async () => {
@@ -507,6 +487,7 @@ describe('budgets and answers', () => {
       ['POST', '/api/social/share'],
       ['GET', '/api/social/card'],
       ['DELETE', '/api/social/card'],
+      ['GET', '/api/social/cards'],
       ['PUT', '/api/social/cards'],
       ['GET', '/api/social/cards/sam_p'],
     ] as const)
@@ -518,7 +499,6 @@ describe('budgets and answers', () => {
     await samShares();
     await putCard(SAM, { ...full(), weight: 1 });
     await api(ALEX, '/api/social/p/sam_p');
-    await api(ALEX, '/api/social/cards');
     spy.mockRestore();
     for (const l of logs) expect(l).not.toContain('example.com');
     // The card routes read no documents: only Sam's own app built Sam's card.
@@ -530,7 +510,6 @@ describe('budgets and answers', () => {
     };
     try {
       await api(ALEX, '/api/social/p/sam_p');
-      await api(ALEX, '/api/social/cards');
       await putCard(SAM, full());
     } finally {
       db.prepare = prep;

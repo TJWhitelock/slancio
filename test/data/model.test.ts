@@ -9,8 +9,8 @@
 //      one copy where its skip points; unless skipped by the person (skip to '');
 //   3. a workout done or started is never moved or removed;
 //   4. Undo puts back exactly what the change changed;
-// and no change, compaction, meal shuffle or log, preference save, start edit or save and load alters how a past day or
-// week was judged (round 6: the review's extended model); shuffles and logs never change another day's meal idea. The checks count for themselves, reading the store.
+// and no change, compaction, meal log, start edit or save and load alters how a past day or week was judged (round 6:
+// the review's extended model). The checks count for themselves, reading the store.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { allDocs, cfg, editDay, readDay, saveDay } from '../../src/app/lib/docs.ts';
@@ -29,26 +29,9 @@ import {
   type DatedCfg,
 } from '../../src/app/lib/history.ts';
 import { cleanCfg } from '../../src/shared/model/validate.ts';
-import { libMeal, MEAL_LIBRARY } from '../../src/shared/model/meals.ts';
 import { SLOTS } from '../../src/shared/model/defaults.ts';
-import type { Allergen } from '../../src/shared/model/prefs.ts';
 import type { Slot } from '../../src/shared/model/types.ts';
-import {
-  type Choices,
-  chooseIdeas,
-  cleanIdeas,
-  type IdeaPrefs,
-  ideaWeek,
-  loadChoices,
-  loadIdeaPrefs,
-  logIdea,
-  mealRow,
-  nextShuffle,
-  pinFavourite,
-  resetChoices,
-  saveIdeaPrefs,
-  shoppingIdeas,
-} from '../../src/app/lib/mealweek.ts';
+import { logAte } from '../../src/app/lib/logfood.ts';
 import { applyPatch, type Done, patchDays, stateKey } from '../../src/app/lib/planchange.ts';
 import {
   addWorkoutDay,
@@ -67,8 +50,6 @@ interface Model {
   /** Days with a workout done or started, and which workout (its id, or its label for a one-off). */
   settled: Map<string, { id: string; label: string }>;
   newId: () => string;
-  st: Choices;
-  allergens: Allergen[];
 }
 type Real = Record<string, never>;
 /** How much the random sequences really did, so the test can't pass by doing nothing. */
@@ -172,7 +153,6 @@ const cmd = (name: string, run: (m: Model) => void, check: (m: Readonly<Model>) 
   run: (m: Model) => {
     run(m);
     invariants(m);
-    mealsClean(m);
   },
   toString: () => name,
 });
@@ -419,92 +399,17 @@ function samePast(
   }
 }
 const tally3 = { ex: 0, lostDone: 0 };
-const MEATY = new Set(MEAL_LIBRARY.filter((x) => x.diet === 'meat' || x.diet === 'fish').map((x) => x.id));
-const OWN_ALLERGEN: Record<string, Allergen[]> = {
-  'Peanut noodles': ['peanuts', 'gluten'],
-  'Tofu scramble': ['soya'],
-  'Cheese omelette': ['milk', 'eggs'],
-};
-function prefsNow(m: Readonly<Model>): IdeaPrefs {
-  return { ...loadIdeaPrefs(cfg()).prefs, allergens: m.allergens };
-}
-function mealsClean(m: Readonly<Model>): void {
-  const p = prefsNow(m);
-  for (const ws of [wkS(m.today), addD(wkS(m.today), 7)]) {
-    for (const row of ideaWeek(cfg(), p, ws, dayOf, m.st).rows)
-      for (const s of SLOTS) {
-        const i = row.cells[s].idea;
-        if (!i || i.out) continue;
-        expect(MEATY.has(i.id), `meat idea ${i.id}`).toBe(false);
-        expect(i.n, 'starter meat').not.toBe('Chicken or tofu salad wrap');
-        const lib = libMeal(i.id);
-        if (lib)
-          expect(
-            lib.allergens.filter((a) => m.allergens.includes(a)),
-            `${i.id} allergen`,
-          ).toEqual([]);
-        for (const a of OWN_ALLERGEN[i.n] ?? []) expect(m.allergens.includes(a), `${i.n} has ${a}`).toBe(false);
-      }
-  }
-  for (const x of shoppingIdeas(cfg(), p, m.today, addD(m.today, 6), dayOf, m.st))
-    expect(MEATY.has(x.idea.id)).toBe(false);
-}
-const rowsSnap = (m: Readonly<Model>) =>
-  Array.from({ length: 7 }, (_, k) => addD(m.today, k)).flatMap((d) =>
-    SLOTS.map((s) => [d, s, stable(mealRow(cfg(), prefsNow(m), dayOf, d, s, m.st))] as const),
-  );
-const shuffleCmd = (o: number, si: number): Cmd =>
-  cmd(`shuffle(${o},${si})`, (m) => {
-    const d = addD(m.today, o),
-      s = SLOTS[si % 4] as Slot,
-      p = prefsNow(m);
-    m.st = chooseIdeas(cfg(), p, dayOf, m.st, m.today);
-    const was = rowsSnap(m),
-      past = pastSnap(m);
-    m.st = loadChoices(
-      JSON.parse(
-        JSON.stringify(chooseIdeas(cfg(), p, dayOf, nextShuffle(cfg(), p, dayOf, m.st, m.today, d, s), m.today)),
-      ),
-      m.today,
-    ) as Choices;
-    for (const [dd, ss, v] of was)
-      if (!(dd === d && ss === s))
-        expect(stable(mealRow(cfg(), p, dayOf, dd, ss, m.st)), `shuffle ${d} ${s} changed ${dd} ${ss}`).toBe(v);
-    samePast(m, past, [], false, 'shuffle');
-    tally2.shuffles++;
-  });
 const logCmd = (si: number): Cmd =>
-  cmd(`logIdea(${si})`, (m) => {
-    const d = m.today,
-      s = SLOTS[si % 4] as Slot,
-      p = prefsNow(m);
-    m.st = chooseIdeas(cfg(), p, dayOf, m.st, m.today);
-    const r = mealRow(cfg(), p, dayOf, d, s, m.st);
-    if (!r.idea || cfg().settings.track.food !== 'meals') return;
-    const was = rowsSnap(m),
-      past = pastSnap(m);
-    const res = logIdea(cfg(), dayOf, d, s, r.idea);
+  cmd(`logAte(${si})`, (m) => {
+    const s = SLOTS[si % 4] as Slot;
+    if (cfg().settings.track.food !== 'meals') return;
+    const past = pastSnap(m);
+    const res = logAte(cfg(), dayOf, m.today, { n: 'Soup', kcal: 300, p: 12, slot: s });
     if (!res.ok) return;
     commit(res);
     m.stack = [];
-    m.st = chooseIdeas(cfg(), p, dayOf, m.st, m.today);
-    for (const [dd, ss, v] of was)
-      if (!(dd === d && ss === s))
-        expect(stable(mealRow(cfg(), p, dayOf, dd, ss, m.st)), `log ${d} ${s} changed ${dd} ${ss}`).toBe(v);
     samePast(m, past, [], false, 'log');
     tally2.logs++;
-  });
-const prefsCmd = (allergens: Allergen[], pins: { slot: Slot; id: string; days: number[] }[]): Cmd =>
-  cmd(`prefs(${allergens.join('+')};${pins.map((x) => x.id).join('+')})`, (m) => {
-    let p: IdeaPrefs = { ...loadIdeaPrefs(cfg()).prefs, allergens };
-    for (const pin of pins) p = pinFavourite(p, pin, cfg());
-    const past = pastSnap(m);
-    const r = saveIdeaPrefs(cfg(), p);
-    commit(r);
-    m.stack = [];
-    m.allergens = allergens;
-    m.st = chooseIdeas(cfg(), prefsNow(m), dayOf, resetChoices(m.st, m.today), m.today);
-    samePast(m, past, [], false, 'prefs');
   });
 const startCmd = (delta: number): Cmd =>
   cmd(`start(${delta})`, (m) => {
@@ -518,19 +423,16 @@ const startCmd = (delta: number): Cmd =>
   });
 const saveLoadCmd = cmd('save/load', (m) => {
   const past = pastSnap(m);
-  const saved = JSON.parse(JSON.stringify(cfg())) as DatedCfg & { settings: { mealPrefs: { ideas?: unknown } } };
+  const saved = JSON.parse(JSON.stringify(cfg())) as DatedCfg;
   const loaded = cleanCfg(saved) as DatedCfg;
-  const h = cleanHistory(saved.history, (saved as { v?: number }).v);
+  const h = cleanHistory(saved.history);
   if (h) loaded.history = h;
-  const ideas = cleanIdeas(saved.settings.mealPrefs?.ideas);
-  if (ideas) (loaded.settings.mealPrefs as { ideas?: unknown }).ideas = ideas;
   expect(stable(loaded.history ?? null)).toBe(stable(saved.history ?? null));
   commit({ cfg: loaded, days: {} });
-  m.st = loadChoices(JSON.parse(JSON.stringify(m.st)), m.today) as Choices;
   m.stack = [];
   samePast(m, past, [], false, 'save/load');
 });
-const tally2 = { shuffles: 0, logs: 0, starts: 0, strict: 0 };
+const tally2 = { logs: 0, starts: 0, strict: 0 };
 
 const off = (a: number, b: number) => fc.integer({ min: a, max: b });
 /** The latest "today" a sequence reaches: four weeks on, so dated versions and compaction get old enough to matter. */
@@ -574,34 +476,7 @@ const commands: [number, fc.Arbitrary<Cmd>][] = [
   [1, fc.constant(weekCmd)],
   [3, off(0, 12).map(unmoveCmd)],
   [1, fc.constant(compactCmd)],
-  [3, fc.tuple(off(0, 6), off(0, 3)).map(([o, s]) => shuffleCmd(o, s))],
   [2, off(0, 3).map(logCmd)],
-  [
-    1,
-    fc
-      .tuple(
-        fc.subarray(['milk', 'eggs', 'gluten', 'nuts', 'peanuts', 'soya', 'sesame'] as Allergen[]),
-        fc.array(
-          fc.record({
-            slot: fc.constantFrom(...SLOTS),
-            id: fc.constantFrom(
-              'chicken-wrap',
-              'tuna-pasta',
-              'l1',
-              'b3',
-              'o1',
-              'o2',
-              'o3',
-              'out',
-              ...MEAL_LIBRARY.map((x) => x.id).slice(0, 12),
-            ),
-            days: fc.subarray([0, 1, 2, 3, 4, 5, 6], { minLength: 1 }),
-          }),
-          { maxLength: 3 },
-        ),
-      )
-      .map(([a, p]) => prefsCmd(a, p)),
-  ],
   [1, off(-21, 14).map(startCmd)],
   [1, fc.constant(saveLoadCmd)],
 ];
@@ -614,13 +489,6 @@ function useStart(): void {
     c.settings.start = addD(MON, -7);
   });
   let c = structuredClone(cfg());
-  c.meals.lunch = [...c.meals.lunch, { id: 'o1', n: 'Peanut noodles', kcal: 500, p: 20 }];
-  c.meals.breakfast = [
-    ...c.meals.breakfast,
-    { id: 'o2', n: 'Tofu scramble', kcal: 300, p: 20 },
-    { id: 'o3', n: 'Cheese omelette', kcal: 300, p: 20 },
-  ];
-  c.picks[2] = { ...c.picks[2], lunch: 'l1', dinner: 'chicken-wrap' } as never;
   for (const [i, k, v] of [
     [-6, 'lifts', 2],
     [-2, 'protein', 120],
@@ -644,8 +512,6 @@ describe('the week stays whole under any sequence of changes', () => {
           stack: [],
           settled: new Map(),
           newId: () => `m${++n}`,
-          st: { v: 4, days: {} },
-          allergens: [],
         };
         invariants(model);
         fc.modelRun(() => ({ model, real: {} }), cmds);
@@ -657,7 +523,6 @@ describe('the week stays whole under any sequence of changes', () => {
     expect(tally3.ex).toBeGreaterThan(0);
     expect(tally.applied).toBeGreaterThan(RUNS * 4);
     expect(tally.undone).toBeGreaterThan(RUNS / 4);
-    expect(tally2.shuffles).toBeGreaterThan(RUNS);
     expect(tally2.logs).toBeGreaterThan(RUNS / 2);
     expect(tally2.starts).toBeGreaterThan(RUNS / 10);
     expect(tally.settled).toBeGreaterThan(RUNS / 2);
@@ -675,8 +540,6 @@ describe('the week stays whole under any sequence of changes', () => {
       stack: [],
       settled: new Map(),
       newId: () => `m${++n}`,
-      st: { v: 4, days: {} },
-      allergens: [],
     };
     const seq = [
       nextDayCmd,

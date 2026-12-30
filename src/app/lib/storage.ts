@@ -19,15 +19,9 @@ export const CLOCK = `${LS}clock`;
 export const REMIND = `${LS}reminders`;
 /** The plan schedule this phone last sent for reminders (16 Dec), so it is sent again only when it changes. */
 export const REMIND_SENT = `${LS}remindsent`;
-/** What was ticked off on the shopping list (its page went in food rework PR 4; lib/shopping.ts still reads it until
- *  PR 5, and the ticks age out). Not a document and never synced. */
-export const SHOP = `${LS}shop`;
-/** The meal ideas chosen for the next seven days, shuffles and "Eating out" (lib/ideas.ts). On this phone only, never
- *  synced: an idea is only a suggestion. */
-export const IDEAS = `${LS}ideas`;
-/** Recipes added to a day (P5, 21 Dec): each one's page and sizes, so it works offline (lib/recipestore.ts). On this
- *  phone only, never synced, like the ideas. */
-export const RECIPES = `${LS}recipes`;
+/** When each reminder on this phone was switched on, and its "Still want it?" answers at 4 and 10 weeks (Tom, 28 Dec;
+ *  lib/remindask.ts). Not a document and never synced. */
+export const REMIND_ASK = `${LS}remindask`;
 /** Whether a recipe import was live when the server last said (lib/recipestatus.ts): '1' or '0', so the Nutrition
  *  tab's book icon still shows after a reload with no connection. Not a document and never synced. */
 export const RECIPE_LIVE = `${LS}recipelive`;
@@ -39,7 +33,7 @@ export const LARGEST = `${LS}largest`;
  *  rather than the initial until Friends has loaded (the owner, 13 Dec). Not a document and never synced; it goes with
  *  the rest of this phone's copy when someone else signs in. */
 export const MYPIC = `${LS}mypic`;
-/** Track macros (owner, 18 Dec): whether this phone last logged the day's total or meal by meal ('day' or 'meal').
+/** Macros (owner, 18 Dec): whether this phone last logged the day's total or meal by meal ('day' or 'meal').
  *  Not a document and never synced: only which way the meals card opens. */
 /** Set-up answers not yet saved (owner, 19 Dec): `{v:1, exercise: {...}}`, so closing the app part-way through a
  *  set-up step keeps them. On this phone only, never synced; gone once the area is saved or dropped, or set-up ends. */
@@ -47,6 +41,9 @@ export const SETUP_DRAFT = `${LS}setupdraft`;
 /** The slim first run (23 Dec): '1' while this phone's first run shows the short pages (lib/flow.ts quickNow). On this
  *  phone only, never synced; gone when the set-up flow ends. */
 export const SETUP_QUICK = `${LS}setupquick`;
+/** "Training for an event? Set it up after this." ticked on set-up's Cardio page (batch D): '1' until Your first week
+ *  opens the goal sheet over it. On this phone only, never synced; gone when it opens or the set-up flow ends. */
+export const SETUP_EVENT = `${LS}setupevent`;
 /** The recipe page while cooking (UX review, 23 Dec): the ingredients ticked and the method's step, per recipe, for
  *  today only (lib/recipepage.ts). On this phone only, never synced. */
 export const COOK = `${LS}cook`;
@@ -63,16 +60,18 @@ export const BOOKKEEPING: ReadonlySet<string> = new Set([
   CLOCK,
   REMIND,
   REMIND_SENT,
-  SHOP,
-  IDEAS,
-  RECIPES,
+  REMIND_ASK,
   RECIPE_LIVE,
   LARGEST,
   MYPIC,
   SETUP_DRAFT,
   SETUP_QUICK,
+  SETUP_EVENT,
   COOK,
   RECENT,
+  // Left over on phones from the meal ideas and the kept recipes (both gone, 29 Dec): never read, so not loaded.
+  `${LS}ideas`,
+  `${LS}recipes`,
 ]);
 
 export function lsGet(k: string): string | null {

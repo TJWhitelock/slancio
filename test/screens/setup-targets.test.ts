@@ -91,6 +91,13 @@ describe('suggested food targets', () => {
     });
     expect(r && r.kcal >= r.bmr).toBe(true);
   });
+  it('the info names the usual need as what a loss stays within 600 kcal of (final review M2)', () => {
+    const info = readFileSync(new URL('../../src/app/views/onboarding/fields.tsx', import.meta.url), 'utf8');
+    expect(info).toContain(
+      'With Lose, they stay within 600 kcal of your usual need, and no lower than 1,400 for women or 1,900 for men, unless your usual need is lower.',
+    );
+    expect(info).not.toContain('within 600 kcal of that');
+  });
   it('the range never shows a figure under the lowest the calculator allows (review, 17 Dec)', () => {
     const small = {
       sex: 'female' as const,
@@ -146,7 +153,7 @@ describe('set-up keeps the answers (on unless switched off), and Settings works 
     ...F.dietDraft(),
     diet: 'any' as const,
     allergens: [],
-    food: 'mfp' as const,
+    food: 'day' as const,
     targets: 'calc' as const,
     age: 30,
     height: 170,
@@ -162,8 +169,8 @@ describe('set-up keeps the answers (on unless switched off), and Settings works 
     useDocs({}, (c) => {
       c.settings.sex = 'female';
     });
-    expect(F.dietProblem({ ...draft(true), pace: null })).toBe('Choose how fast');
-    expect(F.dietProblem(draft())).toBe('Choose whether to keep your height and weight');
+    expect(F.problemOf('diet', { ...draft(true), pace: null })).toBe('Choose how fast');
+    expect(F.problemOf('diet', draft())).toBe('Choose whether to keep your height and weight');
     expect(F.saveArea('diet', draft(true))).toBeNull();
     expect(cfg().settings.calc).toMatchObject({
       height: 170,

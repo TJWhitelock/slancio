@@ -7,15 +7,20 @@
 // at the end of a gym session with that session's routine, and skipped. Made-up people.
 import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import { fixturePlan, seed } from './fixture.ts';
-import { finishWorkout, firstRun, openSettings, setupFlow, toPage, toTab, toWorkout } from './shell.ts';
+import { finishWorkout, openSettings, toTab, toWorkout } from './shell.ts';
 
 /** Every control on show is at least 44px tall and wide (the agreed rule), counting a hit area drawn wider. */
 async function big(where: Locator): Promise<void> {
   for (const b of await where.locator('button:visible, [role="switch"]:visible, [role="radio"]:visible').all()) {
     const r = await b.boundingBox();
     if (!r) continue;
-    // A chip's and a segmented choice's hit area reach 4px above and below them, as everywhere in the app.
-    const pad = (await b.evaluate((e) => e.classList.contains('chip') || !!e.closest('.seg.thumb:not(.tap)'))) ? 8 : 0;
+    // The hit area the button's ::after adds above and below, as drawn (L1 review: read, not assumed from the class).
+    const pad = await b.evaluate((e) => {
+      const a = getComputedStyle(e, '::after');
+      return a.content !== 'none' && a.display !== 'none' && a.position === 'absolute'
+        ? Math.max(0, -(Number.parseFloat(a.top) || 0) - (Number.parseFloat(a.bottom) || 0))
+        : 0;
+    });
     const name = (await b.getAttribute('aria-label')) ?? (await b.innerText());
     expect.soft(Math.round(r.height + pad), `${name} height`).toBeGreaterThanOrEqual(44);
     expect.soft(Math.round(r.width), `${name} width`).toBeGreaterThanOrEqual(44);
@@ -46,7 +51,7 @@ async function open(
 const shot = (p: Page | Locator, name: string) => p.screenshot({ path: `test-results/yogac-${name}.png` });
 const still = (sheet: Locator) =>
   sheet.evaluate((e) => Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)));
-const STRETCH = { k: 'hs', label: 'Stretch', sub: '', routine: 'stretch' as const };
+const STRETCH = { k: 'hs', label: 'Stretch', routine: 'stretch' as const };
 
 test('the last step in workout mode, the player, the tick asked once, the library and the help', async ({
   browser,
@@ -149,36 +154,6 @@ test('the last step in workout mode, the player, the tick asked once, the librar
   await page.context().close();
 });
 
-test('set-up asks “Stretch at the end of sessions?” last, nothing selected; the answer is kept', async ({
-  browser,
-  baseURL,
-}) => {
-  if (!baseURL) throw new Error('no baseURL');
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  await ctx.addCookies([{ name: 'testuser', value: 'stretchsetup@example.com', url: baseURL }]);
-  const page = await ctx.newPage();
-  await page.goto('/');
-  await firstRun(page, { first: 'Robin', areas: ['Exercise'], flow: 'stay' });
-  await toPage(page, 'ex-stretch');
-  await expect(page.locator('#fl-q')).toHaveText('Stretch at the end of sessions?');
-  const sizes = page.getByRole('radiogroup', { name: 'Stretch at the end of sessions?' });
-  for (const l of ['No', '5 minutes', '10 minutes'])
-    await expect(sizes.getByRole('radio', { name: l, exact: true })).toHaveAttribute('aria-checked', 'false');
-  await expect(page.locator('section.flowstep')).toContainText('For flexibility. Optional.');
-  await big(page.locator('section.flowstep'));
-  await shot(page, 'setup');
-  await sizes.getByRole('radio', { name: '10 minutes', exact: true }).click();
-  await setupFlow(page);
-  await openSettings(page);
-  await page.getByRole('button', { name: /^Exercise/ }).tap();
-  await expect(
-    page
-      .getByRole('radiogroup', { name: 'Stretch at the end of sessions?' })
-      .getByRole('radio', { name: '10 minutes' }),
-  ).toHaveAttribute('aria-checked', 'true');
-  await ctx.close();
-});
-
 test('Before bed and Wind-down, read then done, ticked for last night until midday; the research screen', async ({
   browser,
   baseURL,
@@ -193,8 +168,8 @@ test('Before bed and Wind-down, read then done, ticked for last night until midd
       baseURL,
       'stretchwind@example.com',
       fixturePlan(lastWeek, (c) => {
-        c.habits.push({ k: 'hy', label: 'Yoga', sub: '', routine: 'yoga' });
-        c.habits.push({ k: 'hm', label: 'Meditate', sub: '', routine: 'meditate' });
+        c.habits.push({ k: 'hy', label: 'Yoga', routine: 'yoga' });
+        c.habits.push({ k: 'hm', label: 'Meditate', routine: 'meditate' });
       }),
       { at: morning },
     ),

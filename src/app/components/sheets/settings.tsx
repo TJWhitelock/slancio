@@ -32,7 +32,6 @@ export const NUMS: Record<NumSetting, { t: () => string; f: string; v: (n: numbe
   lifts: { t: () => 'Lifts a week', f: 'Lifts a week', v: String },
   pilates: { t: classesLabel, f: '', v: String },
   brisk: { t: () => 'Activity minutes a week', f: 'Activity minutes a week', v: (n) => `${n} min` },
-  steps: { t: () => 'Steps a day', f: 'Steps a day', v: (n) => n.toLocaleString('en-GB') },
 };
 const TEXTS = {
   className: { t: 'Name of your class', max: 30 },
@@ -131,7 +130,6 @@ export function SettingSheet({ k }: { k: SettingKey }): ReactNode {
             </div>
           </div>
         ) : null}
-        {k === 'kcal' && cfg().copy.kcalNote ? <small>{cfg().copy.kcalNote}</small> : null}
       </SheetPage>
     );
   }
@@ -297,13 +295,14 @@ export function CalendarSheet(): ReactNode {
     >
       {timesMode() ? (
         <p>
-          Saves your timed gym, study and to-do blocks as a calendar file that repeats each week until the plan ends.
-          Open it to add them to your phone's calendar, which reminds you 10 minutes before gym and study.
+          Saves your timed gym, cardio, study and to-do blocks as a calendar file that repeats each week until the plan
+          ends. Open it to add them to your phone's calendar, which reminds you 10 minutes before gym and study.
         </p>
       ) : (
         <p>
           Saves your timed to-do blocks as a calendar file that repeats each week until the plan ends. Open it to add
-          them to your phone's calendar. Gym and study have no set times with Just the days, so they aren’t in it.
+          them to your phone's calendar. Gym, cardio and study have no set times with Just the days, so they aren’t in
+          it.
         </p>
       )}
       <small>If you change your schedule later, delete the old events and save the file again.</small>

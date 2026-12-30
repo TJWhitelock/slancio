@@ -1,8 +1,8 @@
 // The data API: load all of your documents, save one, and delete everything, erased at once with the person's Social
 // profile (gen.ts, socialdb.ts). Every query uses bound parameters, so nothing typed in the app can change the SQL.
 import type { FriendNote } from './push.ts';
-import { isDocName, MAX_DOC_BYTES, MAX_DOCS, type DocName } from '../shared/limits.ts';
-import { cleanDoc } from '../shared/model/validate.ts';
+import { isDocName, MAX_DOC_BYTES, MAX_DOCS, type DocName, utf8Bytes } from '../shared/limits.ts';
+import { cleanDoc, unknownVersion } from '../shared/model/validate.ts';
 import { accountTag, readGen } from './gen.ts';
 import { json } from './headers.ts';
 import { ensurePushTable } from './push.ts';
@@ -76,7 +76,6 @@ const LIMITS = {
   read: 60,
   write: 120,
   del: 5,
-  test: 5,
   search: 30,
   card: 20,
   pic: 300,
@@ -252,6 +251,9 @@ function keepSetOnce(clean: unknown, stored: unknown): void {
   }
 }
 
+/** The cleaned document is over the limit, in bytes as stored (security A-6): a character takes up to 4. */
+export const docTooLarge = (data: string): boolean => utf8Bytes(data) > MAX_DOC_BYTES;
+
 /** The body of a save: { data, base }, base being the saved version the change was made on (0: none yet). */
 function isSave(v: unknown): v is { data: Record<string, unknown>; base: number } {
   return isObj(v) && isObj(v.data) && typeof v.base === 'number' && Number.isFinite(v.base) && v.base >= 0;
@@ -273,9 +275,10 @@ async function putDoc(request: Request, db: Db, url: URL, user: string, name: Do
   const existing = await readRow(db, user, name);
   // Only the fields the app understands are kept, by the same rules the app uses, before anything is stored.
   const clean = cleanDoc(name, { t: 1, data: v.data }).data;
+  if (name === 'cfg' && unknownVersion(clean)) return refuse(400, 'unknown version', 'unknown version');
   if (name === 'cfg' && existing) keepSetOnce(clean, storedData(existing.data));
   const data = JSON.stringify(clean);
-  if (data.length > MAX_DOC_BYTES) return refuse(413, 'too large', 'too large');
+  if (docTooLarge(data)) return refuse(413, 'too large', 'too large');
 
   // The save says which saved version its change was based on. If the saved copy has moved on (another device saved
   // in between), nothing is overwritten.

@@ -49,18 +49,18 @@ test('form fields are at least 16 px, so iPhone does not zoom in on them', async
   await page.locator('#sheet').getByText('Type what you had').click();
   await expectFieldsBigEnough(page);
   await page.keyboard.press('Escape');
-  // The food targets are on Settings → Nutrition (14 Dec), with Track macros (18 Dec); each row opens a sheet with
+  // The food targets are on Settings → Nutrition (14 Dec), with the targets shown (18 Dec); each row opens a sheet with
   // its one field.
   await page.goto('/#more/track');
-  await page.getByLabel('Track macros').check();
+  await page.getByLabel('Enter the day’s totals').check();
   await page.goto('/#more/nutrition');
   await page.getByRole('button', { name: /^Protein a day/ }).click();
   await expectFieldsBigEnough(page);
-  // Back to Tick it's done, which the other tests here read.
+  // Back to Tick meals, which the other tests here read.
   await page.keyboard.press('Escape');
   await page.goto('/#more/track');
-  await page.getByLabel('Tick it’s done').check();
-  await expect(page.getByLabel('Tick it’s done')).toBeChecked();
+  await page.getByLabel('Tick meals').check();
+  await expect(page.getByLabel('Tick meals')).toBeChecked();
   await page.context().close();
 });
 

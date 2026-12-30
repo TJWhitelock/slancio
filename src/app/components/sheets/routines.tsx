@@ -4,6 +4,7 @@
 // count, with Back, Pause and Next always there and +15 s. "How to do it" for every position (owner, 09:34), as the
 // lifts have. Finishing ticks the habit for the day. No routine history is kept, and nothing is said about stress,
 // sleep, backs or recovery (the research: effects at this dose are small).
+import { lastNightOf } from '../../lib/dated.ts';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { frameFor, repShapes } from '../../../shared/content/draw.ts';
 import { LEAVE_KINDS, type PoseKind, type Position, positionFor } from '../../../shared/content/poses.ts';
@@ -20,7 +21,7 @@ import { SheetPage } from './frame.tsx';
 import { Gone } from './parts.tsx';
 import { useEverySecond } from '../useEverySecond.ts';
 import { CAP } from '../../../shared/content/stretch.ts';
-import { lastNight, sessionSoon } from '../../lib/stretch.ts';
+import { sessionSoon } from '../../lib/stretch.ts';
 
 const mmss = (s: number): string => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 /** "Anything to leave out?" as answered: for every routine and stretch (stretch.tsx too). */
@@ -187,7 +188,7 @@ export function RoutineSheet({ id, habit }: { id: string; habit: string }): Reac
   // Yoga batch C (item 20, Q11): the floor routine read first, then done with the phone down: the positions on one
   // screen, no timer and no tone, ticked now or, until midday, for last night.
   if (mode === 'read') {
-    const night = lastNight(habit);
+    const night = lastNightOf(habit);
     return (
       <SheetPage
         title={r.name}

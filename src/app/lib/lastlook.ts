@@ -1,13 +1,12 @@
 // The last look (onboarding redesign, 20 Dec; Fable's review M6 and S9, mockup 18): the coming week as the plan has it,
 // read from the same timeline as Today (so cardio, walks and study are there, not only the weekly blocks), and "Your
-// Monday" in the card Welcome's example uses. Pure reads of the store.
-import { addD, dayFull, dow, hm, mins, today as todayNow } from '../../shared/model/dates.ts';
+// Monday". Pure reads of the store.
+import { addD, dow, hm, mins, today as todayNow } from '../../shared/model/dates.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
-import type { Block } from '../../shared/model/types.ts';
 import { cfg } from './docs.ts';
 import { exerciseOf } from '../../shared/model/exerciseplan.ts';
 import { blockMinutes, cap, classNoun, suggestion } from './plan.ts';
-import { type Item, splitDay, timeline } from './today.ts';
+import { splitDay, timeline } from './today.ts';
 
 /** The Monday the last look shows: today on a Monday, else the next one. */
 export const lookMonday = (t = todayNow()): string => (dow(t) === 1 ? t : addD(t, (8 - dow(t)) % 7));
@@ -18,64 +17,10 @@ function workoutOn(d: string, b: { label: string }): string {
     w = cfg().workouts[choice];
   return choice === CLASS_ID ? cap(classNoun()) : (w?.name ?? b.label);
 }
-const isWorkMark = (x: Item): boolean =>
-  x.k === 'marker' && !!x.b.e && (x.b.kind === 'note' || x.b.kind === 'free') && /work/i.test(x.b.label);
-
-/** The words for one item in a day's line, or null for what the line leaves out (meals, habits, waking, bedtime). */
-function word(d: string, x: Item): string | null {
-  if (x.k === 'marker') return isWorkMark(x) ? 'work' : null;
-  if (x.k === 'cardio') return x.label || null;
-  if (x.k === 'block') {
-    if (x.skip) return null;
-    if (x.b.kind === 'gym') return workoutOn(d, x.b);
-    if (x.b.kind === 'study') return 'study';
-    return x.b.label;
-  }
-  if (x.k === 'extra') return x.x.kind === 'study' ? 'study' : x.x.label;
-  return null;
-}
-
-/** A timed item as a bar (or a mark) on the week chart; null for one with no clock time (it is in the words only). */
-function bar(x: Item): Block | null {
-  if (!x.t) return null;
-  if (x.k === 'marker') return { ...x.b, id: x.b.id, s: x.t, e: x.b.e ?? '', label: x.label } as Block;
-  if (x.k === 'block') return x.skip ? null : { ...x.b, s: x.t };
-  if (x.k === 'extra') return { id: x.x.id, s: x.t, e: x.x.e, label: x.x.label, kind: x.x.kind } as Block;
-  // Cardio and walks are drawn with training (mockup 18: "Training, cardio and walks").
-  if (x.k === 'cardio') return { id: x.id, s: x.t, e: x.e, label: x.label, kind: 'gym' };
-  return null;
-}
-
-/** The coming week (from `ws`, a Monday): each weekday's bars for the chart and its line ("Walk, work, Full body A,
- *  study"), and whether any cardio is drawn. */
-export function weekLook(ws: string = lookMonday()): {
-  schedule: Record<number, Block[]>;
-  text: Record<number, string>;
-  cardio: boolean;
-  walk: boolean;
-} {
-  const schedule: Record<number, Block[]> = {},
-    text: Record<number, string> = {};
-  let cardio = false,
-    walk = false;
-  for (let i = 0; i < 7; i++) {
-    const d = addD(ws, i),
-      day = dow(d),
-      items = timeline(d),
-      ws2: string[] = [];
-    for (const x of items) {
-      const w = word(d, x);
-      if (w && !ws2.includes(w)) ws2.push(w);
-      if (x.k === 'cardio' && x.t) {
-        cardio = true;
-        if (x.session?.act === 'walk') walk = true;
-      }
-    }
-    schedule[day] = items.map(bar).filter((b): b is Block => !!b);
-    const line = ws2.join(', ');
-    text[day] = `${dayFull(day)}: ${line ? line.charAt(0).toUpperCase() + line.slice(1) : 'nothing planned'}`;
-  }
-  return { schedule, text, cardio, walk };
+/** That workout's own minutes as built (one source for a workout's length, Tom's review 28 Dec), or 0 for a class. */
+function workoutMins(d: string): number {
+  const choice = suggestion(d).choice;
+  return choice === CLASS_ID ? 0 : (cfg().workouts[choice]?.mins ?? 0);
 }
 
 export interface DayRow {
@@ -93,7 +38,8 @@ export function dayRows(d: string, max = 5): DayRow[] {
       const m = x.session.mins ?? (x.t && x.e ? mins(x.t, x.e) : 0);
       out.push({ at: x.t, label: [x.label, m > 0 ? hm(m) : ''].filter(Boolean).join(' · '), cls: 's-train' });
     } else if (x.k === 'block' && !x.skip && (x.b.kind === 'gym' || x.b.kind === 'study')) {
-      const m = blockMinutes(x.b);
+      // A gym time says its workout's own length (the time held for it can be longer); study the time it has.
+      const m = (x.b.kind === 'gym' && workoutMins(d)) || blockMinutes(x.b);
       out.push(
         x.b.kind === 'gym'
           ? {

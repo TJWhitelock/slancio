@@ -45,7 +45,7 @@ test('Back closes the sheet, then the page, then Settings, and stays in the app'
   await page.getByRole('button', { name: /^Habits/ }).click();
   await expect(title(page, 'Habits')).toBeVisible();
   expect(page.url()).toMatch(/#more\/habits$/);
-  await page.getByRole('button', { name: 'Add a habit' }).click();
+  await page.getByRole('button', { name: '+ Add a habit' }).click();
   await expect(page.locator('#sheet')).toBeVisible();
 
   await goBack(page);
@@ -116,18 +116,19 @@ test('each tab keeps its scroll, and tapping the open tab goes to the top', asyn
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await expect(current(page)).toHaveText('Today');
-  await page.evaluate(() => window.scrollTo(0, 600));
-  await expect.poll(() => scrollY(page)).toBe(600);
+  // 400: day one's Today is shorter since the getting-started list went (28 Dec), about 480 px of scroll at 844.
+  await page.evaluate(() => window.scrollTo(0, 400));
+  await expect.poll(() => scrollY(page)).toBe(400);
   await goTab(page, 'Study');
   await expect(current(page)).toHaveText('Study');
   await expect.poll(() => scrollY(page)).toBe(0);
   await page.evaluate(() => window.scrollTo(0, 200));
   await goTab(page, 'Today');
-  await expect.poll(() => scrollY(page)).toBe(600);
+  await expect.poll(() => scrollY(page)).toBe(400);
   await goTab(page, 'Study');
   await expect.poll(() => scrollY(page)).toBe(200);
   await goTab(page, 'Today');
-  await expect.poll(() => scrollY(page)).toBe(600);
+  await expect.poll(() => scrollY(page)).toBe(400);
   // A Settings page opened from further down Today (This day's Edit row, 14 Dec) starts at its top, and Back gives
   // Today back where it was.
   await page.evaluate(() => window.scrollTo(0, 300));
@@ -183,7 +184,7 @@ test('Settings is a layer over You: focus goes in, and Back or Escape close it w
   await page.getByRole('button', { name: /^Habits/ }).click();
   await expect(title(page, 'Habits')).toBeFocused();
   // Escape with a sheet open closes only the sheet.
-  await page.getByRole('button', { name: 'Add a habit' }).click();
+  await page.getByRole('button', { name: '+ Add a habit' }).click();
   await page.keyboard.press('Escape');
   await expect(page.locator('#sheet')).toHaveCount(0);
   await expect(title(page, 'Habits')).toBeVisible();
@@ -213,7 +214,7 @@ test('tab links open the right tab inside the app; a fresh start opens on Today'
     await expect(current(page), hash).toHaveText('Today');
     // Today says its day (combined review, 14 Dec).
     await expect(
-      page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ }),
+      page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( \d{4})?$/ }),
       hash,
     ).toBeVisible();
     await page.goto('/#study');
@@ -221,7 +222,7 @@ test('tab links open the right tab inside the app; a fresh start opens on Today'
     await expect(current(page), `${hash} in the app`).toHaveText(tab);
     await expect(
       tab === 'Today'
-        ? page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ })
+        ? page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( \d{4})?$/ })
         : title(page, h1),
       `${hash} in the app`,
     ).toBeVisible();
@@ -312,7 +313,7 @@ test('Forward does not reopen a closed sheet, and the next Back still goes back'
   const page = await open(browser, baseURL);
   await toHub(page);
   await page.getByRole('button', { name: /^Habits/ }).click();
-  await page.getByRole('button', { name: 'Add a habit' }).click();
+  await page.getByRole('button', { name: '+ Add a habit' }).click();
   await expect(page.locator('#sheet')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#sheet')).toHaveCount(0);
@@ -338,8 +339,10 @@ test('focus goes back to the row that opened a page after its value changed, and
   const before = (await row.innerText()).trim();
   await row.click();
   await expect(title(page, 'Habits')).toBeVisible();
-  await page.getByRole('button', { name: 'Add a habit' }).click();
+  await page.getByRole('button', { name: '+ Add a habit' }).click();
+  await page.locator('#sheet').getByRole('button', { name: '+ Your own', exact: true }).click();
   await page.locator('#sheet').getByRole('textbox', { name: 'Name' }).fill('Stretch');
+  await page.locator('#sheet').getByRole('radio', { name: 'Tick', exact: true }).click();
   await page.locator('#sheet').getByRole('button', { name: 'Add' }).click();
   await expect(page.locator('#sheet')).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to Settings' }).click();

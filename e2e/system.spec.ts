@@ -125,15 +125,10 @@ test('cards are neutral, the open tab keeps its colour, and arrows are drawn', a
     ).toBe(true);
   }
   await toTab(page, 'Today');
-  // Phase L1 (the owner's Option A): the week arrows are chevrons at the strip's ends, named for screen readers, with
-  // a tap area as tall as the days (no row of words of their own any more).
-  for (const n of ['Last week', 'Next week']) {
-    const b = page.locator('.daynav').getByRole('button', { name: n });
-    await expect(b.locator('svg')).toHaveCount(1);
-    await expect(b).toHaveAccessibleName(n);
-    const box = await b.boundingBox();
-    expect((box?.width ?? 0) * (box?.height ?? 0)).toBeGreaterThanOrEqual(44 * 44);
-  }
+  // Layout B (owner, 28 Dec): no week arrows on the screen; Last week and Next week are there for screen readers only.
+  await expect(page.locator('.daynav .wkarrow')).toHaveCount(0);
+  for (const n of ['Last week', 'Next week'])
+    await expect(page.locator('.daynav').getByRole('button', { name: n })).toHaveAccessibleName(n);
   await page.context().close();
 });
 
@@ -141,7 +136,7 @@ test('copying a day never copies it onto itself', async ({ browser, baseURL }) =
   if (!baseURL) throw new Error('no baseURL');
   const page = await open(browser, baseURL);
   await openSettings(page);
-  await page.getByRole('button', { name: /^Your week/ }).click(); // Settings' Your week row opens the week (14 Dec)
+  await page.getByRole('button', { name: /^Your day/ }).click(); // Settings' Your day row (Your week until batch D) opens the week (14 Dec)
   await page.getByRole('button', { name: /^Monday/ }).click();
   // Monday is on screen, so "copy to" offers every day but Monday, and nothing until a day is ticked.
   const sheet = page.locator('#sheet');

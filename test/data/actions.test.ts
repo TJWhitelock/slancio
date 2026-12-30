@@ -40,9 +40,9 @@ beforeEach(() => {
 });
 
 describe('undo for changes that would lose something', () => {
-  it('unticking a meal someone typed in can be undone', async () => {
+  it('taking off a meal someone typed in can be undone', async () => {
     const { docs, ui, A } = await setup({ meals: { lunch: { ...ATE } } });
-    A.toggleMeal('lunch');
+    A.unlogMeal('lunch');
     expect(docs.readDay(DAY).meals?.lunch).toBeUndefined();
     expect(ui.toastUndo).not.toBeNull();
     ui.runUndo();
@@ -65,11 +65,13 @@ describe('undo for changes that would lose something', () => {
     ui.runUndo();
     expect(docs.cfg().settings.goal).toBe('my own plan');
   });
-  it('offers no Undo when unticking a planned meal, which loses nothing', async () => {
-    const { ui, A } = await setup();
-    A.toggleMeal('lunch'); // tick the planned lunch
-    A.toggleMeal('lunch'); // and untick it
-    expect(ui.toastUndo).toBeNull();
+  it('resetting the plan keeps saved recipes and Logged before (28 Dec): a record, not a setting', async () => {
+    const marks = { v: 1 as const, saved: [{ c: 'r-a', m: 'dinner' as const, at: 1 }], logged: [] };
+    const { docs, A } = await setup({}, (c) => {
+      c.recipes = marks;
+    });
+    A.resetPlan();
+    expect(docs.cfg().recipes).toEqual(marks);
   });
 });
 
@@ -227,11 +229,11 @@ describe('a workout from before a new programme', () => {
 describe('undo on a day', () => {
   it('does not wipe out a later change to the same day', async () => {
     const { docs, ui, A } = await setup({ meals: { lunch: { ...ATE } } });
-    A.toggleMeal('lunch'); // removes what was typed (Undo offered)
-    A.toggleMeal('dinner'); // then ticks the planned dinner
-    ui.runUndo();
-    expect(docs.readDay(DAY).meals?.dinner?.done).toBe(true); // the dinner tick is not undone
-    expect(ui.toastMsg).toMatch(/changed since/);
+    A.unlogMeal('lunch'); // takes off what was typed (Undo offered)
+    const undo = ui.toastUndo;
+    A.logAte('dinner', { n: 'Soup', kcal: null, p: null }); // then logs dinner (read out, so the bar goes)
+    expect(undo?.()).toMatch(/changed since/);
+    expect(docs.readDay(DAY).meals?.dinner?.done).toBe(true); // the dinner log is not undone
   });
   it('marks only that day as changed, so a merge keeps the other device’s days', async () => {
     const { docs, ui, A } = await setup({
@@ -341,13 +343,14 @@ describe('choosing what you track', () => {
 describe('plan length and exam name', () => {
   it('sets the plan length in whole weeks from 4 to 52, and ignores anything else', async () => {
     const { docs, A } = await setup();
-    A.setPlanWeeks(12);
+    const start = docs.cfg().settings.start;
+    A.savePlan(start, 12);
     expect(docs.cfg().settings.weeks).toBe(12);
-    A.setPlanWeeks(2);
+    A.savePlan(start, 2);
     expect(docs.cfg().settings.weeks).toBe(4);
-    A.setPlanWeeks(80);
+    A.savePlan(start, 80);
     expect(docs.cfg().settings.weeks).toBe(52);
-    A.setPlanWeeks(Number.NaN);
+    A.savePlan(start, Number.NaN);
     expect(docs.cfg().settings.weeks).toBe(52);
   });
   it('keeps the exam name short', async () => {
@@ -389,19 +392,15 @@ describe('weigh-ins', () => {
     A.logWeight(' ');
     expect(docs.readDay(DAY).w).toBeUndefined();
   });
-  it('quick food adds are read out (the totals move on screen), and a line deleted can be undone', async () => {
+  it('food added with no meal can be deleted, and the delete undone', async () => {
     const { docs, ui, A } = await setup();
-    A.quickFood('Protein +20 g', 80, 20);
-    expect(ui.saidMsg).toBe('Added 20 g protein');
-    A.quickFood('Shake', 100, 25);
-    expect(ui.saidMsg).toBe('Added Shake');
-    // No message on screen for an add (toast plan, 22 Dec).
-    expect(ui.toastMsg).toBe('');
-    expect(docs.readDay(DAY).food?.map((f) => f.n)).toEqual(['Protein +20 g', 'Shake']);
+    expect(A.addFood('Latte', 120, 8)).toBe(true);
+    expect(A.addFood('Shake', 100, 25)).toBe(true);
+    expect(docs.readDay(DAY).food?.map((f) => f.n)).toEqual(['Latte', 'Shake']);
     A.deleteFood(1);
-    expect(docs.readDay(DAY).food?.map((f) => f.n)).toEqual(['Protein +20 g']);
+    expect(docs.readDay(DAY).food?.map((f) => f.n)).toEqual(['Latte']);
     ui.runUndo();
-    expect(docs.readDay(DAY).food?.map((f) => f.n)).toEqual(['Protein +20 g', 'Shake']);
+    expect(docs.readDay(DAY).food?.map((f) => f.n)).toEqual(['Latte', 'Shake']);
   });
 });
 

@@ -3,7 +3,7 @@
 // Every check is a soft assertion, so one run reports all of them.
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { fixturePlan, MARK, seed } from './fixture.ts';
-import { addToToday, openSettings, toTrends, goTab, here, setupFlow } from './shell.ts';
+import { addToToday, openSettings, toTrends, goTab, here, setupFlow, stripWeek } from './shell.ts';
 import { pickBorn, pickPlanBy } from './pick.ts';
 
 type Row = { user: string; name: string; t: number };
@@ -145,7 +145,7 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
         .first();
     // Weeks start on Monday, so on a Monday yesterday is in last week's strip: step back a week first.
     const showYesterday = async (p: Page): Promise<void> => {
-      if (td.getDay() === 1) await p.getByRole('button', { name: 'Last week' }).first().click();
+      if (td.getDay() === 1) await stripWeek(p, -1);
       await yBtn(p).click();
     };
     await showYesterday(bp);
@@ -221,25 +221,26 @@ test('the whole app, end to end', { tag: '@smoke' }, async ({ browser, baseURL }
   // Trends (Progress's charts, on You since Phase L1) and the body log.
   await toTrends(a);
   await a.click('button[aria-label="Log body"] >> nth=0');
-  await a.click('#sheet button:has-text("Measurements, photos")');
+  await a.click('#sheet button:has-text("Measurements")');
   await a.fill('input[aria-label^="Weight on"]', '58.4');
   await a.press('input[aria-label^="Weight on"]', 'Enter');
-  await a.fill('label:has-text("Waist (cm)") input', '70');
-  await a.click('button:has-text("Save for") >> nth=0');
+  await a.click('button:has-text("Add measurements")');
+  await a.fill('#sheet input[aria-label="Waist in cm"]', '70');
+  await a.click('#sheet button:has-text("Save")');
   await a.click('button[aria-label="Back to Trends"]');
   await a.waitForTimeout(300);
   check('weight shows on the chart', (await a.locator('.chart svg[aria-label="Weight trend"]').count()) === 1);
 
   // More: editors and sheets.
   await tab(a, 'Settings');
-  // The week's schedule is Settings' Your week row (14 Dec: one row per area).
-  await a.getByRole('button', { name: /^Your week/ }).click();
+  // The week's schedule is Settings' Your day row (14 Dec: one row per area; Your week until batch D).
+  await a.getByRole('button', { name: /^Your day/ }).click();
   await a.getByRole('button', { name: /^Monday/ }).click();
   await a.click('ul.rows li.row > button.rowbtn >> nth=0');
   await a.keyboard.press('Escape');
   await a.waitForTimeout(200);
   check('Escape closes a sheet', (await a.locator('#sheet').count()) === 0);
-  await a.getByRole('button', { name: 'Back to Your week' }).click();
+  await a.getByRole('button', { name: 'Back to Your day' }).click();
   await a.getByRole('button', { name: 'Back to Settings' }).click();
   const bg = async () =>
     (await a.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg'))).trim();

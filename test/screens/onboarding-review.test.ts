@@ -78,36 +78,6 @@ describe('a one-question page’s answers: 180 ms on, once, and never after the 
     vi.advanceTimersByTime(OPTION_DELAY);
     expect(done).toHaveBeenCalledExactlyOnceWith('home');
   });
-  it('OptionList stops its timer when it goes; each page body is its own (keyed by the page)', () => {
-    const ui = src('app/components/ui.tsx'),
-      flow = src('app/views/setup/Flow.tsx');
-    expect(ui).toMatch(/useEffect\(\(\) => \(\) => t\.stop\(\), \[t\]\)/);
-    expect(flow).toMatch(/<ExerciseStep\s+key=\{key\}/);
-    expect(flow).toMatch(/<DietStep\s+key=\{key\}/);
-    // Next on every page (owner, 23 Dec): a tap never moves the page on; F.advanceFrom stays, tested below.
-    expect(flow).not.toMatch(/F\.advanceFrom\(area, key, /);
-  });
-});
-
-describe('a late move on after Back is ignored', () => {
-  const gym = { ...F.exDraft(), gym: true, place: 'gym' as const, equip: 'free' as const };
-  beforeEach(() => fresh({ exercise: true }));
-  it('tapped on Experience, then Back within 180 ms: the flow stays on the page before', () => {
-    F.flowView();
-    F.goPage('exercise', 'gym-level');
-    // Back, before the tap's move on.
-    F.goPage('exercise', 'gym-equip');
-    const answered = { ...gym, level: 'some' as const };
-    expect(F.advanceFrom('exercise', 'gym-level', answered)).toBeUndefined();
-    expect(F.pageOf('exercise', answered)).toBe('gym-equip');
-  });
-  it('still on the page tapped: on to the next page', () => {
-    F.flowView();
-    F.goPage('exercise', 'gym-level');
-    const answered = { ...gym, level: 'some' as const };
-    expect(F.advanceFrom('exercise', 'gym-level', answered)).toBeNull();
-    expect(F.pageOf('exercise', answered)).toBe('gym-aim');
-  });
 });
 
 describe('set-up’s study blocks never touch the person’s own', () => {
@@ -137,10 +107,10 @@ describe('set-up’s study blocks never touch the person’s own', () => {
     const b = study(1);
     expect(b).toHaveLength(1);
     expect(b[0]).toMatchObject({ by: 'setup', m: 90, s: '', e: '' });
-    expect(cleanBlocks(b, 4)[0]?.by).toBe('setup');
+    expect(cleanBlocks(b)[0]?.by).toBe('setup');
     // Only a study block can carry it, and only as "setup".
-    expect(cleanBlocks([{ ...b[0], kind: 'gym' }], 4)[0]?.by).toBeUndefined();
-    expect(cleanBlocks([{ ...b[0], by: 'other' }], 4)[0]?.by).toBeUndefined();
+    expect(cleanBlocks([{ ...b[0], kind: 'gym' }])[0]?.by).toBeUndefined();
+    expect(cleanBlocks([{ ...b[0], by: 'other' }])[0]?.by).toBeUndefined();
   });
   it('a block the person made (no mark, as from Plan or an older app) is never changed by saving Study again', () => {
     const p = studyPlans()[0]?.id ?? '';
@@ -173,49 +143,18 @@ describe('set-up’s study blocks never touch the person’s own', () => {
   });
 });
 
-describe('an old plan with the kit as Mix passes back through Exercise and saves nothing', () => {
-  beforeEach(() => fresh({ exercise: true }));
-  it('trainer kit stored as "mix" (an older app), or not at all', () => {
-    const d = {
-      ...F.exDraft(),
-      gym: true,
-      lifts: 3,
-      place: 'gym' as const,
-      equip: 'free' as const,
-      level: 'some' as const,
-      aim: 'general' as const,
-    };
-    expect(F.saveArea('exercise', { ...d, split: F.suggested(d) })).toBeNull();
-    for (const old of ['mix', undefined] as const) {
-      const tr = cfg().trainer as Record<string, unknown>;
-      if (old) tr.equip = old;
-      else delete tr.equip;
-      const before = JSON.stringify(cfg());
-      F._resetFlowForTest();
-      const back = F.draftOf('exercise');
-      expect(back.equip).toBe('mix');
-      expect(F.saveArea('exercise', back)).toBeNull();
-      expect(JSON.stringify(cfg())).toBe(before);
-    }
+describe('words on the session sheet: only what the review and mockups have', () => {
+  it('"Each week" keeps its line of help (review section 5); the line saying Keep the same stays the same is gone', () => {
+    const c = src('app/components/sheets/cardio.tsx');
+    expect(c).toContain('>Build adds a little each week.</small>');
+    expect(c).not.toContain('Keep the same stays as it is');
+    // The line for More left closed went (batch D, Tom's review item 11: it read as fluff).
+    expect(c).not.toContain('Left closed');
   });
 });
 
 describe('flow.ts and pages.ts', () => {
   it('pages.ts says no top-level use of F. (the two import each other)', () => {
     expect(src('app/lib/pages.ts').split('\n').slice(0, 12).join('\n')).toMatch(/no top-level use of `F\.`/);
-  });
-  it('the old exGaps is gone', () => {
-    expect(src('app/lib/flow.ts')).not.toMatch(/\bexGaps\b/);
-  });
-});
-
-describe('words on the session sheet: only what the review and mockups have', () => {
-  it('"Each week" keeps its line of help (review section 5); the line saying Keep the same stays the same is gone', () => {
-    const c = src('app/components/sheets/cardio.tsx');
-    expect(c).toContain('>Build adds a little each week.</small>');
-    expect(c).not.toContain('Keep the same stays as it is');
-    // The review's line for More left closed, and mockup 08's line on the gym days, stay.
-    expect(c).toContain('Left closed: a tick when it’s done, kept the same each week.');
-    expect(src('app/views/setup/ExerciseStep.tsx')).toContain('Filled from {SPLITS[k].name}. Tap a day to change it.');
   });
 });

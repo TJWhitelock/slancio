@@ -1,12 +1,14 @@
 // Today's daily habits: ticks, a box for minutes or a count, and the weigh-in. Untimed habits have a section of their
 // own under the schedule; a weigh-in placed after waking up sits in the schedule (Timeline.tsx uses HabitRow there).
-import { numbersHidden, shownLabel } from '../../lib/hidenumbers.ts';
+import { numbersHidden } from '../../lib/hidenumbers.ts';
 import { fmtWeight } from '../../lib/units.ts';
 import type { ReactNode } from 'react';
 import { num } from '../../../shared/model/dates.ts';
 import type { Day } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
-import { planOn, shownHabit } from '../../lib/dated.ts';
+import { planOn } from '../../lib/dated.ts';
+import { durWords } from '../../lib/durwords.ts';
+import { WATER_LINE } from '../../lib/habitstarts.ts';
 import { goalText, habitDone, habitWeek, routineOf } from '../../lib/habits.ts';
 import type { Item } from '../../lib/today.ts';
 import { go, openSheet } from '../../lib/ui.ts';
@@ -57,22 +59,24 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
       </li>
     );
   // The habit as the day had it (its plan then), so a past day keeps a habit renamed or removed since (I-int r3).
-  // Steps say their target (combined review, 14 Dec): "8,000 steps", not "Daily steps".
   const found = planOn(d).habits.find((x) => x.k === k);
   if (!found) return null;
-  const h = shownHabit(d, found),
+  const h = found,
     hide = numbersHidden(),
     // A times-a-week habit says how its week is going (Fable's review): "1 of 3 this week". Not while numbers are hidden.
     wk = h.when && 'times' in h.when && !hide ? habitWeek(h, d) : null,
     week = wk ? `${wk.done} of ${wk.of} this week` : '',
     goal = hide ? '' : goalText(h);
-  if (!h.t)
+  if (!h.t) {
+    // Water (Tom, 28 Dec): the recommended amount under its name, a guide for the yes-or-no tick; not while numbers are
+    // hidden.
+    const what = h.size ? durWords(h.size) : h.start === 'water' && !hide ? WATER_LINE : '';
     return (
       <TickRow
         on={!!rec.hab?.[k]}
-        onTap={() => A.toggleHabit(k)}
-        label={shownLabel(h.label)}
-        sub={[h.sub, week].filter(Boolean).join('. ')}
+        onTap={() => A.tapHabit(k, d)}
+        label={h.label}
+        sub={[what, week].filter(Boolean).join('. ')}
         at={at}
         // Yoga batch A: a Yoga or Stretch habit's routines, from its menu; batch B: Meditate's techniques. A tap still
         // ticks it.
@@ -80,10 +84,11 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
         {...(routineOf(h) === 'meditate'
           ? { onMenu: () => openSheet({ k: 'habitMenu', habit: k }) }
           : routineOf(h)
-            ? { onMenu: () => openSheet({ k: 'routines', habit: k }), menuLabel: `Routines for ${shownLabel(h.label)}` }
+            ? { onMenu: () => openSheet({ k: 'routines', habit: k }), menuLabel: `Routines for ${h.label}` }
             : {})}
       />
     );
+  }
   // Counted or timed: a number box, done once the day's goal is reached.
   const on = habitDone(h, rec),
     id = `hab-${k}-${d}`;
@@ -95,7 +100,7 @@ export function HabitRow({ k, d, rec, at }: { k: string; d: string; rec: Day; at
       </label>
       <label className="lbl" htmlFor={id}>
         <span className="what">{h.label}</span>
-        <small>{[h.sub, goal, week].filter(Boolean).join('. ')}</small>
+        <small>{[goal, week].filter(Boolean).join('. ')}</small>
       </label>
       <span className="numin">
         <SaveOnLeave

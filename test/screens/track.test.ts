@@ -5,7 +5,6 @@ import { _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanCfg, cleanBody } from '../../src/shared/model/validate.ts';
 import { activeParts, blocksFor, dayCounts, onPlan, ringParts, totalsIn } from '../../src/app/lib/plan.ts';
-import { starterItems } from '../../src/app/lib/reminders.ts';
 import type { Cfg, Day, Track } from '../../src/shared/model/types.ts';
 
 const MON = '2026-11-16'; // a Monday: the starter plan has a gym block and a study block
@@ -24,12 +23,12 @@ function setup(track: Partial<Track>, days: Record<string, Day> = {}, tweak: (c:
 const meal = { id: 'x', n: 'Oats', kcal: 300, p: 20, done: true };
 
 describe('the setting', () => {
-  it('starts with everything on and food as meals, so existing plans and backups are unchanged', () => {
+  it('starts with everything on but body measurements, and food as meals; with no answer, weigh-ins and calories off', () => {
     // New plans start with body measurements off (opt-in); everything else on.
     expect(defaultCfg().settings.track).toEqual({ ...ALL, body: false });
     const old = defaultCfg() as unknown as { settings: Record<string, unknown> };
     delete old.settings.track;
-    expect(cleanCfg(old).settings.track).toEqual(ALL);
+    expect(cleanCfg(old).settings.track).toEqual({ ...ALL, weight: false, body: false, kcal: false });
   });
   it('keeps what was chosen, and only an exact false switches an area off', () => {
     const c = defaultCfg() as unknown as { settings: Record<string, unknown> };
@@ -39,9 +38,9 @@ describe('the setting', () => {
       study: true,
       habits: true,
       food: 'mfp',
-      weight: true,
-      body: true,
-      kcal: true,
+      weight: false,
+      body: false,
+      kcal: false,
     });
     c.settings.track = { food: 'off' };
     expect(cleanCfg(c).settings.track.food).toBe('off');
@@ -50,7 +49,12 @@ describe('the setting', () => {
     for (const bad of [null, 'off', 5, [], { food: 'everything' }, { food: '__proto__' }, { food: { a: 1 } }]) {
       const c = defaultCfg() as unknown as { settings: Record<string, unknown> };
       c.settings.track = bad;
-      expect(cleanCfg(c).settings.track, JSON.stringify(bad)).toEqual(ALL);
+      expect(cleanCfg(c).settings.track, JSON.stringify(bad)).toEqual({
+        ...ALL,
+        weight: false,
+        body: false,
+        kcal: false,
+      });
     }
   });
 });
@@ -162,25 +166,5 @@ describe('the ring and days on plan', () => {
       studyOnly,
     );
     expect(onPlan(MON)).toBe(true);
-  });
-});
-
-describe('the getting-started list', () => {
-  it('only asks for what is tracked', () => {
-    setup({});
-    expect(starterItems().map((x) => x.l)).toEqual([
-      'Tick something on your schedule',
-      'Log a meal',
-      'Start a workout from the Exercise tab',
-      'Add your first weigh-in',
-    ]);
-    setup({ train: false, habits: false, food: 'off' });
-    expect(starterItems().map((x) => x.l)).toEqual(['Tick something on your schedule']);
-  });
-  it('asks for the day’s totals when tracking macros, ticked once any day has them', () => {
-    setup({ food: 'mfp' });
-    expect(starterItems().find((x) => /day’s totals/.test(x.l))?.on).toBe(false);
-    setup({ food: 'mfp' }, { [MON]: { mfp: { kcal: 1500, p: null, c: null, f: null, fi: null } } });
-    expect(starterItems().find((x) => /day’s totals/.test(x.l))?.on).toBe(true);
   });
 });

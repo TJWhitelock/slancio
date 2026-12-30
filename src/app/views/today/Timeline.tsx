@@ -2,9 +2,8 @@
 // row's "···" menu. Done rows stay where they are, ticked and dimmed. On today, a line marks now. Row is also used by
 // the Study tab.
 import { macroBy } from '../../lib/macroby.ts';
-import { shownLabel } from '../../lib/hidenumbers.ts';
 import { inDist } from '../../lib/units.ts';
-import { logDist } from '../../lib/cardiowords.ts';
+import { actName, logDist } from '../../lib/cardiowords.ts';
 import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
@@ -18,7 +17,7 @@ import { CLASS_ID } from '../../../shared/model/defaults.ts';
 import type { Block, Day, DaySlot } from '../../../shared/model/types.ts';
 import * as A from '../../lib/actions.ts';
 import { cfg, readDay } from '../../lib/docs.ts';
-import { logRoute } from '../../lib/mealweek.ts';
+import { logRoute } from '../../lib/logfood.ts';
 import { skipNote } from '../../lib/weekplan.ts';
 import {
   activeGym,
@@ -474,7 +473,7 @@ export function Row({
     );
   }
   // Meals have no clock time (Phase L3): they sit by part of the day, and show a time only once had.
-  // A Nutrition not set up yet (review r1 M4): each meal a placeholder, its ideas would be a made-up plan.
+  // A Nutrition not set up yet (review r1 M4): each meal a placeholder.
   // Said once, on the day's first meal (polish review: not four times).
   if (x.k === 'meal' && waitingOn('diet', d))
     return firstOfKind && needsSetup('diet') ? <SetupLine area="diet" /> : null;
@@ -734,14 +733,13 @@ const kindOf = (x: Item): string =>
       : keyOf(x);
 const sameKind = (a: Item, b: Item): boolean => kindOf(a) === kindOf(b);
 
-/** A ticked meal with no macros shown (18 Dec, "Tick it's done"): what it was, or that it was eaten out. */
+/** A ticked meal with no macros shown (18 Dec, "Tick meals"): what it was, or that it was eaten out. */
 const macrosFree = (m: { n: string; out?: boolean }): string => (m.out ? 'Eating out' : m.n);
 
 /**
  * A meal: what was logged, or (not logged) its name, with its aim on the Nutrition tab. Tapping it opens its sheet, to
- * log what you had (in MyFitnessPal mode, the day's totals); nothing is ever logged by the row itself. Also used on
- * Nutrition. Meal ideas are gone (food rework PR 4, 22 Dec): an unlogged meal never shows an idea, "Eating out" or a
- * shuffle, and drawing it reads none of the stored pins, choices or the Meal suggestions switch (all kept as they were).
+ * log what you had (with the day’s totals, the day's totals); nothing is ever logged by the row itself. Also used on
+ * Nutrition. Meal ideas are gone (food rework PR 4, 22 Dec): an unlogged meal shows only its name and aim.
  */
 export function MealRow(p: {
   slot: DaySlot;
@@ -751,7 +749,7 @@ export function MealRow(p: {
   part?: boolean;
   readOnly?: boolean;
   /** The Nutrition tab (food rework, 22 Dec): an unlogged meal says its aim ("Aim 600 kcal · 36 g protein"), or null
-   *  for none (Tick it's done, a day gone by, a meal with no aim). Left out (the timeline): no line under it. */
+   *  for none (Tick meals, a day gone by, a meal with no aim). Left out (the timeline): no line under it. */
   aim?: string | null;
 }): ReactNode {
   const done = readDay(p.d).meals?.[p.slot],
@@ -760,7 +758,7 @@ export function MealRow(p: {
     past = p.d < today(),
     // Calories as the day tracked them, not as the plan is now (I-int r3).
     kcal = trackingOn(p.d).kcal,
-    // With "Tick it's done" (18 Dec) a meal is its name and a tick: no macros.
+    // With "Tick meals" (18 Dec) a meal is its name and a tick: no macros.
     macros = trackingOn(p.d).food === 'mfp',
     // Tracking macros (18 Dec): the day's totals, unless today is logged meal by meal.
     open = (): void =>
@@ -852,19 +850,11 @@ function SavedRow({ x, d }: { x: Item; d: string }): ReactNode {
 /** A daily habit's name, for a saved day's row: as the day had it (kept in the ledger), and as its row said before it
  *  was saved (Habits.tsx). */
 const habitName = (d: string, k: string): string =>
-  k === 'weigh'
-    ? 'Morning weigh-in'
-    : k === 'brisk'
-      ? 'Brisk walking or cardio'
-      : shownLabel(habitLabel(d, k) ?? 'Habit');
+  k === 'weigh' ? 'Morning weigh-in' : k === 'brisk' ? 'Brisk walking or cardio' : (habitLabel(d, k) ?? 'Habit');
 
 /** A cardio session's name: the plan's, or (one done without being planned) its activity. */
 function cardioName(x: Extract<Item, { k: 'cardio' }>): string {
-  if (x.label) return x.label;
-  const a = x.log?.act ?? 'run';
-  return a === 'class'
-    ? 'Class'
-    : { run: 'Run', cycle: 'Ride', swim: 'Swim', row: 'Row', walk: 'Walk', other: 'Other' }[a];
+  return x.label || actName(x.log?.act ?? 'run');
 }
 /** What a cardio tick logged: "32 min · 5 km" (a row in metres, review of cardio extras). */
 const cardioDone = (x: Extract<Item, { k: 'cardio' }>): string =>

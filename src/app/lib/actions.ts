@@ -6,6 +6,7 @@ import { keptValue, RECALC_KEY, recalcOffer } from './recalc.ts';
 import type { LeaveOut } from '../../shared/model/leaveout.ts';
 import type { FoodSwitch } from '../../shared/model/foodprefs.ts';
 import type { EatingTimes } from '../../shared/recipes/rules.ts';
+import type { Meal } from '../../shared/recipes/types.ts';
 import * as wc from './weekcheck.ts';
 import { BUSY_RUN_KEY } from './busyrun.ts';
 import { fmtDist, fmtWeight, unitsNow } from './units.ts';
@@ -15,8 +16,7 @@ import { addD, dayFull, dow, fmtD, hm, num, today, wkStart } from '../../shared/
 import { commit, compactIfDue } from './changes/dated.ts';
 import { targetsOn } from './history.ts';
 import type { Used } from './setup.ts';
-import { freshIdeas, setOut } from './ideas.ts';
-import * as mw from './mealweek.ts';
+import * as mw from './logfood.ts';
 import { setMealTime as setMealTimePure, tickTime } from './mealtimes.ts';
 import * as wk from './workplan.ts';
 import type { OneOff, WorkHours, WorkWeek } from '../../shared/model/work.ts';
@@ -24,16 +24,17 @@ import { cleanDate, cleanTime } from '../../shared/model/validate.ts';
 import { after, asInput, moveStudyEvery, moveStudyWeek, skipOn } from './moves.ts';
 import { combine, type Done } from './planchange.ts';
 import { words } from './words.ts';
-import { isFrozen, macrosOnDay } from './dated.ts';
+import { isFrozen, lastNightOf, macrosOnDay, trackingOn } from './dated.ts';
 import { macroBy } from './macroby.ts';
 import { slotNameOn } from './eats.ts';
 import { refreshReminders } from './notify.ts';
 import { setRecipeLogged } from './recipepage.ts';
-import { totalsAdd } from './recipestore.ts';
+import { noteLogged } from './recipes.ts';
+import { totalsAdd } from './recipelog.ts';
 import { RECIPE_WORDS } from '../../shared/recipes/words.ts';
 import * as wp from './weekplan.ts';
 import type { BlockInput } from './weekplan.ts';
-import { CLASS_ID, SLOTN } from '../../shared/model/defaults.ts';
+import { CLASS_ID } from '../../shared/model/defaults.ts';
 import type {
   Cfg,
   DocName,
@@ -46,7 +47,6 @@ import type {
   Off,
   SetupArea,
   DaySlot,
-  Slot,
 } from '../../shared/model/types.ts';
 import type { Tint } from '../../shared/model/tint.ts';
 import type { ExamPace } from '../../shared/model/studyplans.ts';
@@ -59,6 +59,7 @@ import * as meals from './changes/meals.ts';
 import type { Outcome } from './changes/outcome.ts';
 import * as plan from './changes/plan.ts';
 import * as px from './changes/physio.ts';
+import { physioOf } from '../../shared/model/physio.ts';
 import * as goalsCh from './changes/goals.ts';
 import type { TaperOffer } from './taperoffer.ts';
 import { INBED_KEY, inBedSig, type Night } from './inbed.ts';
@@ -68,18 +69,17 @@ import * as setupCh from './changes/setup.ts';
 import * as exCh from './changes/exercise.ts';
 import { raceAsk } from './exercise.ts';
 import * as own from './ownedit.ts';
-import { lastNight, stretchHabit } from './stretch.ts';
+import { stretchHabit } from './stretch.ts';
 import { type Activity, type CardioPlan, MAX_ROUTES, routeFull, type SessionType } from '../../shared/model/cardio.ts';
 import { exerciseOf } from '../../shared/model/exerciseplan.ts';
 import type { GymDaysOption } from '../../shared/model/gymdays.ts';
 import type { Cadence } from '../../shared/model/cadence.ts';
 import { AREA_NAME, needsSetup, SETUP_AREAS, setupName } from './areas.ts';
-import { OFFER_KEY } from './remindoffer.ts';
-import { CHECK_KEY } from './checkthese.ts';
 import { cleanSetup } from '../../shared/model/validate.ts';
-import { setDiet } from './diet.ts';
+import { setAllergens, setDiet } from './diet.ts';
 import type { PlannerAnswers, SetupAnswers } from './setup.ts';
 import type { Diet } from '../../shared/model/diet.ts';
+import type { Allergen } from '../../shared/model/prefs.ts';
 import type { Card } from './coach.ts';
 import { swapFromNow as swapFromNowCard, versionChange } from '../../shared/model/coach.ts';
 import { EXERCISES } from '../../shared/model/library.ts';
@@ -87,6 +87,7 @@ import type { Area } from './goals.ts';
 import type { Answers, SplitId } from './trainer.ts';
 import {
   allDays,
+  body as bodyLog,
   cfg,
   fingerprint,
   frozenDay,
@@ -100,7 +101,6 @@ import {
 import type { HomeKit } from '../../shared/model/library.ts';
 import { cleanAnswers } from '../../shared/model/trainer.ts';
 import { activeGym, cap, classLabel, isWorkout, liteCuts, setsIn, workoutUnderWay } from './plan.ts';
-import { QUICK } from './eat.ts';
 import { running, runs } from './study.ts';
 import { hasAnyData } from './progress.ts';
 import {
@@ -401,8 +401,13 @@ export const addSubject = (n: string, at = 'subject'): boolean => finish(plan.ad
 /** Adds a habit, or saves changes to one, from the habit sheet. */
 /** Yoga batch A: the kinds of position left out of routines. */
 export const setLeaveOut = (kinds: Parameters<typeof plan.setLeaveOut>[0]): void => plan.setLeaveOut(kinds);
-export const saveHabit = (k: string | null, f: plan.HabitForm): boolean =>
-  finish(k ? plan.editHabit(k, f) : plan.addHabit(f), k ? 'Habit saved' : 'Habit added');
+export function saveHabit(k: string | null, f: plan.HabitForm, quiet = false): boolean {
+  const o = k ? plan.editHabit(k, f) : plan.addHabit(f);
+  // A habit made while habits are off (physio's "Make a habit for this"): habits switch on, so it shows (review, 28 Dec).
+  if (o.ok && !k && !cfg().settings.track.habits) plan.setTrack({ habits: true });
+  // In set-up's habits pages, no toast (no toasts inside the flow).
+  return finish(o, quiet ? undefined : k ? 'Habit saved' : 'Habit added');
+}
 /** Removes a habit, with Undo. Logged days keep their entries. */
 export function removeHabit(k: string): void {
   const h = cfg().habits.find((x) => x.k === k);
@@ -449,9 +454,6 @@ export function setOff(v: Off | ''): void {
   if (!frozen()) day.setOff(date(), v);
   closeSheet();
 }
-export const togglePeriod = (): void => {
-  if (!frozen()) day.togglePeriod(date());
-};
 /** Period tracking (15 Dec): one day of Body log's strip. */
 export const togglePeriodOn = (d: string): void => day.togglePeriod(d);
 /** "Period started" on a day: marks it, and reads it out ("Day 1" shows; a tap on the day's toggle takes it off, so
@@ -509,7 +511,7 @@ export function answerStretchTick(a: 'always' | 'once' | 'never'): boolean {
 /** Yoga batch C, wind-down: a read-then-do practice ticked the next morning, until midday, for last night. False when
  *  it can't be (after midday, the habit wasn't in yesterday's plan, or yesterday can't change). */
 export function tickLastNight(k: string): boolean {
-  const y = lastNight(k);
+  const y = lastNightOf(k);
   return !!y && tickHabitOn(y, k);
 }
 /** Yoga batch B (review): "Not for me right now" has been offered after a Stop. */
@@ -527,14 +529,32 @@ export function pauseHabit(k: string): void {
 }
 /* ----- "My physio's exercises" (owner, 21 Dec) ----- */
 /** Adds an entry (null) or saves changes to one, from the entry sheet. */
-export const savePhysio = (id: string | null, f: px.PxForm): boolean =>
-  finish(px.saveEntry(id, f), id ? 'Saved' : 'Added');
-/** Takes an entry off the list, with Undo. Days already ticked keep their ticks. */
+export function savePhysio(id: string | null, f: px.PxForm): boolean {
+  const was = id ? physioOf(cfg()).find((x) => x.id === id) : undefined,
+    ok = finish(px.saveEntry(id, f), id ? 'Saved' : 'Added');
+  // Agreed Q2 (batch G): a library lift with gym sessions counts towards its muscles; what the app took off its own
+  // sets, or put back, is said on the page with Undo (the entry stays as given).
+  if (ok) px.recountAndSay(`${(was?.n ?? f.n).trim()} isn’t done with gym sessions now.`);
+  return ok;
+}
+/** Takes an entry off the list, with Undo. Days already ticked keep their ticks; sets taken off for it go back. */
 export function removePhysio(id: string): void {
-  const back = px.removeEntry(id);
+  const name =
+      physioOf(cfg())
+        .find((x) => x.id === id)
+        ?.n.trim() ?? 'That exercise',
+    back = px.removeEntry(id);
   closeSheet();
-  // Undo brings it back as changed now, so the removal, if another phone has it, doesn't win (merge.ts).
-  if (back) toast('Removed', guarded(back, ['cfg']));
+  if (!back) return;
+  px.recountAndSay(`${name} is off the list.`);
+  // Undo brings it back as changed now, so the removal, if another phone has it, doesn't win (merge.ts); it counts again.
+  toast(
+    'Removed',
+    guarded(() => {
+      back();
+      px.recountAndSay('');
+    }, ['cfg']),
+  );
 }
 /** A go ticked (on) or unticked: always today, whatever day the screen shows (the list shows today's goes). */
 export const physioTick = (id: string, on: boolean): void => {
@@ -553,14 +573,14 @@ export const toggleHabitToday = (k: string): void => {
   const t = today();
   if (!frozen(t)) buzzIf(day.toggleHabit(t, k));
 };
-export const toggleHabit = (k: string): void => {
-  if (!frozen()) buzzIf(day.toggleHabit(date(), k));
-};
-// A box saves on leaving, which can come after the day on screen has changed (the week arrow while typing), so the boxes
+/** A tick habit's row tapped on day `d`: that day. */
+export function tapHabit(k: string, d: string): void {
+  if (!frozen(d)) buzzIf(day.toggleHabit(d, k));
+}
+// A box saves on leaving, which can come after the day on screen has changed (a week on while typing), so the boxes
 // pass the day they were drawn for (`d`), and the value never lands on another day.
 export const setBrisk = (v: number | null, d = date()): void => day.setBrisk(d, v);
 export const setHabitNum = (k: string, v: number | null, d = date()): void => day.setHabitNum(d, k, v);
-export const setWeight = (v: number | null): void => day.setWeight(date(), v);
 /** The weight box in Log body: blank clears the day's weigh-in; anything else must be a real weight, or it says so
  *  and keeps what was there. */
 export function logWeight(raw: string, d = date()): void {
@@ -777,16 +797,10 @@ export function resetPlan(): void {
 }
 
 /* ----- meals ----- */
-/** Ticks or unticks a meal. Unticking one that was typed in ("Had something else", or edited) offers Undo,
- *  because it removes what was typed. */
-export function toggleMeal(s: DaySlot): void {
-  const d = date(),
-    had = readDay(d).meals?.[s];
-  if (had?.done && had.own) undoable([monthDoc(d)], 'Removed what you had', () => meals.toggleMeal(d, s), d);
-  else buzzIf(meals.toggleMeal(d, s));
-}
-/* ----- meals as ideas (Phase I): nothing is logged until the person says what they had ----- */
-/** Stores a log, or says why not; in MyFitnessPal mode it opens the totals instead. */
+/* ----- logging what was eaten: nothing is logged until the person says what they had ----- */
+/** A log on day `d`: when it was ticked, and how food was tracked that day (a day gone by is logged as it was then). */
+const ateOn = (d: string): mw.AteOpts => ({ at: tickTime(d), food: trackingOn(d).food });
+/** Stores a log, or says why not; with the day’s totals it opens the totals instead. */
 function logged(r: ReturnType<typeof mw.logAte>, msg: string, d = date(), quiet = false): boolean {
   if (frozen(d)) return false;
   if (!r.ok) {
@@ -804,35 +818,43 @@ function logged(r: ReturnType<typeof mw.logAte>, msg: string, d = date(), quiet 
   else stored(r, msg);
   return true;
 }
-/** "Eating out" for a meal on a day (or eating in again): only the idea changes, nothing is logged. The same button
- *  puts it back, so there is no Undo bar (toast plan Q3); the sheet closes, so it is read out. */
-export function eatingOut(d: string, s: Slot, on: boolean): void {
-  setOut(d, s, on);
-  closeSheet();
-  // "Breakfast: eating out" (I-int r1a decision).
-  say(`${SLOTN[s]}: ${on ? 'eating out' : 'eating in'}`);
-}
 /** Log it (food rework PR 3, 22 Dec): a recipe logged today, at the moment of logging, whatever day is on screen (a
- *  sheet left open past midnight logs to the new day). With Track macros counted by the day's totals (Daily total, or
+ *  sheet left open past midnight logs to the new day). With macros counted by the day's totals (Enter the day’s totals, or
  *  totals entered), one portion's figures of the size shown are added to today's totals, with Undo putting them back
- *  exactly; no meal is logged. Otherwise to meal `s`: with Track macros its figures, as "I had the idea" logged them,
- *  with "Tick it's done" its name only. A meal logged already is replaced only if the sheet named it (`shown`, checked
+ *  exactly; no meal is logged. Otherwise to meal `s`: with macros its figures (logfood.ts logPortion),
+ *  with "Tick meals" its name only. A meal logged already is replaced only if the sheet named it (`shown`, checked
  *  again now): if not, nothing is logged and false lets the sheet say what it would replace. From a recipe's page
- *  (`code`), the page's bar says what was logged and carries the Undo (UX review, 23 Dec), so it is only read out. */
-export function logRecipe(s: DaySlot, idea: mw.Idea, shown: string | null = null, code?: string): boolean {
+ *  (`code`), the page's bar says what was logged and carries the Undo (UX review, 23 Dec), so it is only read out.
+ *  Logged, a recipe with its meal (`meal`) goes first in Logged before with today (28 Dec); Undo puts that back too. */
+export function logRecipe(
+  s: DaySlot,
+  portion: mw.Portion,
+  shown: string | null = null,
+  code?: string,
+  meal?: Meal,
+): boolean {
   const t = today(),
     names: DocName[] = [monthDoc(t)];
+  /** The day's Undo, then Logged before as it was (only once the day's was put back). */
+  const withMark = (undo: () => string | undefined): (() => string | undefined) => {
+    const putBack = code && meal ? noteLogged(code, meal, t) : null;
+    return () => {
+      const why = undo();
+      if (!why) putBack?.();
+      return why;
+    };
+  };
   if (macrosOnDay(t) && macroBy(t) === 'day') {
     if (frozen(t)) return false;
     const back = snapshot(names, t),
-      o = meals.addToMfp(t, totalsAdd(idea));
+      o = meals.addToMfp(t, totalsAdd(portion));
     if (!o.ok) {
       fail(o.problem);
       return false;
     }
     buzz();
     closeSheet();
-    const undo = guarded(back, names, t);
+    const undo = withMark(guarded(back, names, t));
     if (code) {
       setRecipeLogged({ code, day: t, slot: null, undo });
       say(RECIPE_WORDS.addedTotals);
@@ -841,17 +863,17 @@ export function logRecipe(s: DaySlot, idea: mw.Idea, shown: string | null = null
   }
   const had = readDay(t).meals?.[s];
   if (had?.done && had.n !== shown) return false;
-  const o = { at: tickTime(t) },
+  const o = ateOn(t),
     back = snapshot(names, t);
   const ok = logged(
     macrosOnDay(t)
-      ? mw.logIdea(fresh(), readDay, t, s, idea, o)
-      : mw.logAte(fresh(), readDay, t, { n: idea.n, slot: s }, o),
-    `Logged: ${idea.n}`,
+      ? mw.logPortion(fresh(), readDay, t, s, portion, o)
+      : mw.logAte(fresh(), readDay, t, { n: portion.n, slot: s }, o),
+    `Logged: ${portion.n}`,
     t,
     !!code,
   );
-  if (ok && code) setRecipeLogged({ code, day: t, slot: s, undo: guarded(back, names, t) });
+  if (ok && code) setRecipeLogged({ code, day: t, slot: s, undo: withMark(guarded(back, names, t)) });
   return ok;
 }
 /** Undo on a recipe page's bar: what Log it did, taken back (or the reason it can't be). */
@@ -868,48 +890,21 @@ export function unlogMeal(s: DaySlot): void {
     'Taken off',
     () => {
       const r = readDay(d);
-      if (r.meals?.[s]?.done) meals.toggleMeal(d, s);
+      if (r.meals?.[s]?.done) meals.takeOffMeal(d, s);
       closeSheet();
     },
     d,
   );
 }
-/** "I had the idea": logged exactly as typing it would. */
-export const logIdea = (s: DaySlot, idea: mw.Idea): boolean =>
-  logged(
-    mw.logIdea(fresh(), readDay, date(), s, idea, { at: tickTime(date()) }),
-    idea.out ? 'Logged: eating out' : `Logged: ${idea.n}`,
-  );
 /** One of the recent meals again. */
 export const logRecent = (s: DaySlot, f: { n: string; kcal: number; p: number }): boolean =>
-  logged(mw.logRecent(fresh(), readDay, date(), f, s, { at: tickTime(date()) }), `Logged: ${f.n}`);
-/** What was typed, with optional numbers; kept as an option for the meal when asked, with its allergens. */
+  logged(mw.logRecent(fresh(), readDay, date(), f, s, ateOn(date())), `Logged: ${f.n}`);
+/** What was typed, with optional numbers. */
 export const logAte = (s: DaySlot, o: Omit<mw.AteInput, 'slot'>): boolean =>
-  logged(mw.logAte(fresh(), readDay, date(), { ...o, slot: s }, { at: tickTime(date()) }), 'Saved');
-/** Saves the meal preferences (with Undo when asked for), and chooses the ideas again under them from today. `focus`
- *  (selectors) is where the focus goes now, as a removed row goes, and after Undo. */
-export function saveIdeaPrefs(prefs: mw.IdeaPrefs, msg?: string, focus?: { now: string; undo: string }): void {
-  if (mw.loadIdeaPrefs(cfg()).readOnly) {
-    toast(mw.IDEAS_READ_ONLY);
-    return;
-  }
-  const undo = commit(mw.saveIdeaPrefs(fresh(), prefs));
-  freshIdeas();
-  if (focus) focusWhenDrawn(focus.now);
-  if (msg)
-    toast(msg, () => {
-      const why = undo();
-      if (!why) {
-        freshIdeas();
-        if (focus) focusWhenDrawn(focus.undo);
-      }
-      return why;
-    });
-}
-export function saveAte(s: DaySlot, o: meals.Ate): boolean {
-  const ok = finish(meals.saveAte(date(), s, o), 'Saved');
-  if (ok) buzz();
-  return ok;
+  logged(mw.logAte(fresh(), readDay, date(), { ...o, slot: s }, ateOn(date())), 'Saved');
+/** Settings › Nutrition's allergies (not dated: recipes read them as they are now). The chips show them, and a tap puts one back: no message. */
+export function setAllergies(list: readonly Allergen[]): void {
+  commit(setAllergens(fresh(), list, today()));
 }
 export const saveMfp = (m: Parameters<typeof meals.saveMfp>[1]): boolean =>
   finish(meals.saveMfp(date(), m), 'Totals saved');
@@ -927,13 +922,6 @@ export function clearMfp(): void {
 }
 export const addFood = (n: string, kcal: number | null, p: number | null): boolean =>
   finish(meals.addFood(date(), n, kcal, p));
-/** One tap on Eat: adds a quick protein amount or a recent food to the day, and reads it out. */
-export function quickFood(n: string, kcal: number, p: number): void {
-  if (!meals.addFood(date(), n, kcal, p).ok) return;
-  buzz();
-  // The totals move on screen, and the line can be deleted: read out.
-  say(`Added ${QUICK.test(n) ? `${p} g protein` : n}`);
-}
 export function deleteFood(i: number): void {
   // Not "Removed" with an Undo on a day saved as it was: the store keeps it as it was.
   if (frozen()) return;
@@ -1085,23 +1073,20 @@ export function toggleSet(ex: string, i: number, reps: number | null, weight: nu
 }
 
 /* ----- body ----- */
-export const addMeasure = (w: number | null, h: number | null): boolean =>
-  finish(body.addMeasure(date(), w, h), 'Measurements saved', 'meas');
+/** The measurement sheet's Save, for day `d`: the sheet closes once they're saved. A first set for the day is there to
+ *  see, so only read out; changing a day's measurements replaces them, so it offers Undo (batch F review). */
+export function addMeasure(d: string, v: body.MeasIn): boolean {
+  const had = bodyLog().meas.some((x) => x.d === d),
+    back = snapshot(['body']),
+    o = body.addMeasure(d, v);
+  if (!o.ok || !had) return finish(o, 'Measurements saved');
+  closeSheet();
+  toast('Measurements changed', guarded(back, ['body']));
+  return true;
+}
 export function deleteMeasure(d: string): void {
   undoable(['body'], 'Measurements removed', () => body.deleteMeasure(d));
 }
-export function logPhotos(): void {
-  body.logPhotos(date());
-  say('Photos logged');
-}
-export function deletePhoto(d: string): void {
-  undoable(['body'], 'Photo date removed', () => body.deletePhoto(d));
-}
-export const addBlood = (v: body.Bloods): boolean => finish(body.addBlood(date(), v), 'Results saved', 'blood');
-export function deleteBlood(i: number): void {
-  undoable(['body'], 'Results removed', () => body.deleteBlood(i));
-}
-export const dismissCard = (k: string): void => body.dismissCard(k, today());
 
 /* ----- settings and editors ----- */
 /** A number target. A weekly one raised mid-week counts from next week (this week keeps the lowest it had): it says
@@ -1177,23 +1162,25 @@ const lowestThisWeek = (k: NumSetting): number => {
   const ws = wkStart(today());
   return Math.min(...Array.from({ length: 7 }, (_, i) => targetsOn(cfg(), addD(ws, i))[k]));
 };
-export const setDateSetting = (k: 'start' | 'exam', raw: string): void => plan.setDateSetting(k, raw);
 export const setTextSetting = (k: 'goal' | 'className' | 'examName', raw: string): void => plan.setTextSetting(k, raw);
-export const setPlanWeeks = (n: number): void => plan.setPlanWeeks(n);
-/** The exam's name and date. The study goal follows the date (Phase K): to the new exam from today, or ongoing when it
- *  is cleared. */
-/** The exam sheet's Save. A name left as the sheet showed it (`shown`) is not saved again, so only the date changes
- *  (Phase L2: with study plans stored, saving the exam's name would rename the first plan). */
-export function saveExam(name: string, date: string, shown?: string): void {
-  const was = cfg().settings.exam;
-  plan.saveExam(shown !== undefined && name === shown ? null : name, date);
-  if (cfg().settings.exam !== was) goalsCh.followExam();
-}
 export const savePlan = (start: string, weeks: number): void => plan.savePlan(start, weeks);
 export const setUnits = (u: Units): void => plan.setUnits(u);
 export const setAppearance = (a: { look: Look; matchPhone: boolean; tint?: Tint }): void => plan.setAppearance(a);
 export const toggleShow = (k: string): void => plan.toggleShow(k);
-export const setTrack = (p: Parameters<typeof plan.setTrack>[0]): void => plan.setTrack(p);
+export function setTrack(p: Parameters<typeof plan.setTrack>[0]): void {
+  plan.setTrack(p);
+  if (p.food) foodRemindersFollow();
+}
+/** How food is tracked, one of the four answers (batch E), from today. */
+export function setFood(p: Parameters<typeof plan.setFood>[0]): void {
+  plan.setFood(p);
+  foodRemindersFollow();
+}
+/** How food is tracked changed (batch E review): meal reminders stop with Just show my targets and come back with a
+ *  way of logging (notify.ts mealsEaten), so this phone's reminders are sent again at once, as for eating times. */
+export function foodRemindersFollow(): void {
+  void refreshReminders();
+}
 
 /* ----- Phase L2: the short set-up and each area's own ----- */
 /** An area's set-up, finished on its tab: one Undo for all of it, which brings the card back. Nothing is kept when a
@@ -1207,6 +1194,13 @@ export function finishSetup(area: SetupArea, a: SetupAnswers | PlannerAnswers): 
     return false;
   }
   clearFail();
+  if (area === 'diet') foodRemindersFollow();
+  setUpToast(area, back);
+  return true;
+}
+/** An area just set up on its tab (its card, or Exercise's own pages, Your week D9): "Exercise is set up", with Undo
+ *  (to `back`, the plan before) and the next area still to set up one tap away. */
+export function setUpToast(area: SetupArea, back: () => void): void {
   const undo = guarded(back, ['cfg']),
     // The next area still to set up, as Today's card lists them (follow-ups, 14 Dec): offered on the message, so it is
     // one tap away; you stay on the tab just set up. After the last one of a first run (nothing logged yet), all is
@@ -1223,7 +1217,6 @@ export function finishSetup(area: SetupArea, a: SetupAnswers | PlannerAnswers): 
     undefined,
     next ? { label: `Set up ${setupName(next)}`, run: () => goSetUp(next) } : undefined,
   );
-  return true;
 }
 /** Opens where an area is set up: its tab, or Plan week for Your week. */
 export const goSetUp = (area: SetupArea): void =>
@@ -1239,6 +1232,7 @@ export function setArea(a: SetupArea, v: boolean): void {
   else if (a === 'diet') {
     if (v) plan.setTrack({ food: plan.lastFood() });
     else plan.dietOff();
+    foodRemindersFollow();
   } else plan.setPlanner(v);
 }
 /** The Planner area on or off (on again brings its set-up card back to Plan week). */
@@ -1247,15 +1241,13 @@ export const setPlanner = (on: boolean): void => plan.setPlanner(on);
 export function hideSetupNudge(): void {
   undoable(['cfg'], 'Hidden', plan.hideSetupNudge);
 }
-/** The name shown on You. */
-export const setName = (first: string, last = ''): void => plan.setName(first, last);
 export const setSex = (v: 'female' | 'male' | 'unsaid'): void => plan.setSex(v);
 /** The month and year of birth, set once. */
 export const setBorn = (v: string): void => plan.setBorn(v);
 export const setFestive = (on: boolean): void => plan.setFestive(on);
 export const setHideNumbers = (on: boolean): void => plan.setHideNumbers(on);
 export const setEffortTap = (on: boolean): void => plan.setEffortTap(on);
-/** Settings → Diet: the diet type, from today, with Undo. The ideas follow it. */
+/** Settings → Diet: the diet type, from today, with Undo. */
 export function setDietType(d: Diet): void {
   const r = setDiet(cfg(), d, today());
   if (!r.ok) {
@@ -1263,19 +1255,7 @@ export function setDietType(d: Diet): void {
     return;
   }
   commit(r);
-  freshIdeas();
   // The radio shows it and a tap on the old one puts it back, so there is no message (toast plan Q3).
-}
-/** Settings → Cardio and classes: sessions a week (0 stops the cardio plan) and the activity, with Undo. */
-export function setCardio(perWeek: number, act: 'run' | 'cycle' | 'swim' | 'row'): void {
-  const back = snapshot(['cfg']),
-    o = setupCh.setCardio(perWeek, act);
-  if (!o.ok) {
-    toast(o.problem);
-    return;
-  }
-  if (perWeek) say('Cardio plan saved');
-  else toast('No cardio plan', guarded(back, ['cfg']));
 }
 
 export const addExercise = (): number => plan.addExercise(ui.editingWorkout);
@@ -1322,12 +1302,15 @@ export async function saveFile(name: string, text: string, type: string): Promis
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 /** The spreadsheet files on Export and delete. */
-export type CsvKind = 'lifts' | 'weigh' | 'study' | 'food';
+export type CsvKind = 'lifts' | 'weigh' | 'meas' | 'study' | 'food' | 'habits' | 'cardio';
 const CSV: Record<CsvKind, { name: string; text: () => string }> = {
   lifts: { name: 'lifts', text: csv.liftsCsv },
   weigh: { name: 'weigh-ins', text: csv.weighCsv },
+  meas: { name: 'measurements', text: csv.measuresCsv },
   study: { name: 'study', text: csv.studyCsv },
   food: { name: 'food', text: csv.foodCsv },
+  habits: { name: 'habits', text: csv.habitsCsv },
+  cardio: { name: 'cardio', text: csv.cardioCsv },
 };
 export const saveCsv = (k: CsvKind): void =>
   void saveFile(`slancio-${CSV[k].name}-${today()}.csv`, CSV[k].text(), 'text/csv');
@@ -1547,16 +1530,6 @@ export function applyOwnSplit(): boolean {
   toast('Your own split is in use', guarded(back, ['cfg']));
   return true;
 }
-/** The gym days (C5), from today: the split's days and the planner's gym blocks. The chips show them, and a tap puts
- *  one back, so there is no message (toast plan Q3). */
-export function setGymDays(days: readonly number[]): boolean {
-  const o = exCh.setGymDays(days);
-  if (!o.ok) {
-    toast(o.problem);
-    return false;
-  }
-  return true;
-}
 /** The gym split's easier week: every 4th, 5th or 6th week, from today. The choice shows it: no message. */
 export function setGymCadence(c: Cadence): void {
   const o = exCh.setGymCadence(c);
@@ -1670,6 +1643,12 @@ export function logCardio(
   if (r.ok && !was) buzz(TICK_BUZZ);
   return finish(r, was ? 'Saved' : 'Ticked off');
 }
+/** Batch G (the cross-training research, changes 2 and 3): an easy goal-plan session done as a ride, swim or row, for
+ *  the minutes given: ticked off under the activity done, so it counts there and never in the planned activity's
+ *  longest in the last 30 days. */
+export function logSwap(d: string, s: { id: string }, as: 'cycle' | 'swim' | 'row', mins: number | null): boolean {
+  return logCardio(d, { id: s.id, act: as, type: 'easy' }, { mins, km: null, at: null });
+}
 /** Cardio extras: a saved route taken off the list, with Undo (Settings › Cardio and classes). */
 export function removeRoute(name: string): void {
   undoable(['cfg'], 'Route removed', () => {
@@ -1677,12 +1656,6 @@ export function removeRoute(name: string): void {
   });
 }
 
-/** The reminder offer's "No thanks" (16 Dec): hidden for good, on every phone, with Undo. */
-export function noRemindOffer(): void {
-  undoable(['cfg'], 'Hidden', () => {
-    goalsCh.dismissKey(OFFER_KEY, 'no');
-  });
-}
 /** The exam taper's question on Study (ranked list 1, 17 Dec): Ease or Keep as it is, from today, kept for that exam on
  *  every phone, with Undo. */
 export function answerTaper(o: TaperOffer, ease: boolean): void {
@@ -1707,13 +1680,6 @@ export function answerInBed(n: Night): void {
     goalsCh.dismissKey(INBED_KEY, inBedSig(n, today()));
   });
 }
-/** First run phase 2: Today's check of a plan's old defaults, "These are right" (with Undo). */
-export function checkedDefaults(sig: string): void {
-  undoable(['cfg'], 'Hidden', () => {
-    goalsCh.dismissKey(CHECK_KEY, sig);
-  });
-}
-export const setWeighDays = (days: number[]): void => plan.setWeighDays(days);
 /** The Weigh-ins page (readiness R12): every day or a day of the week switches weight tracking on if it was off, as
  *  set-up does; Never leaves no weigh-in days (no reminders) and the weight is still tracked. */
 export function setWeighIns(days: number[], freq: 'daily' | 'weekly' | 'never'): void {

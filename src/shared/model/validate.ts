@@ -2,13 +2,12 @@
 // Each field is checked for type, length and range, and anything unexpected is dropped,
 // so a damaged or malicious file cannot put code or odd values into the app.
 import { cleanKit, EXERCISES, type Level } from './library.ts';
-import { isMonthName } from '../limits.ts';
+import { isMonthName, MAX_HABITS } from '../limits.ts';
 import { iso, pd, uid } from './dates.ts';
 import { ALL_SLOTS, KINDS, LOOKS, MAX_EXTRA, OFFS, SLOTS, defaultCfg } from './defaults.ts';
 import { ALLERGENS, cleanPrefs } from './prefs.ts';
 import { cleanTint } from './tint.ts';
 import { cleanHistory } from './history.ts';
-import { cleanIdeas } from './ideas.ts';
 import { cleanCoach } from './coach.ts';
 import { cleanGoals } from './goals.ts';
 import { SPLIT_KEYS } from './splits.ts';
@@ -23,9 +22,10 @@ import {
   cleanTopics,
   isStudyType,
 } from './studyplans.ts';
-import { cleanDiet, cleanHas, cleanMealTimes } from './diet.ts';
+import { cleanDiet, cleanHas } from './diet.ts';
 import { cleanWork } from './work.ts';
 import { cleanPhysio, cleanPhysioTicks } from './physio.ts';
+import { cleanMarks } from './recipemarks.ts';
 import { cleanFoodPrefs } from './foodprefs.ts';
 import { cleanLeaveOut } from './leaveout.ts';
 import {
@@ -35,9 +35,11 @@ import {
   type AnyStored,
   type Block,
   type Habit,
+  HABIT_STARTS,
+  DAILY_STARTS,
+  type HabitStart,
   type HabitWhen,
   type Body,
-  type Card,
   type Cfg,
   type Day,
   type DocName,
@@ -50,14 +52,14 @@ import {
   type Kind,
   type MealLog,
   type MealOpt,
+  type Meas,
+  MEAS_KEYS,
   type Month,
   type MonthName,
   type Off,
-  type Pair,
   type SetLog,
   type Setup,
   type SetupArea,
-  type Slot,
   type Stored,
   type Track,
   type Units,
@@ -94,6 +96,8 @@ export const cleanDate = (v: unknown): string | null =>
 export const asObject = (v: unknown): Obj => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {});
 /** The highest goal a counted or timed habit can have, and the most a day can log for one. */
 export const MAX_HABIT_GOAL = 10_000;
+/** A tick's longest size, in minutes (the How long wheels go to 3 hours). */
+export const MAX_HABIT_SIZE = 180;
 export const MAX_HABIT_NUM = 100_000;
 /** Keys the built-in daily items use on Today, so a habit can't take one. */
 const RESERVED_HABIT = new Set(['brisk', 'weigh', 'period']);
@@ -105,7 +109,6 @@ export const SETTING_MAX: Record<(typeof NUM_SETTINGS)[number], number> = {
   kcal: 20000,
   protein: 1000,
   studyMin: 168,
-  steps: 200000,
   lifts: 14,
   pilates: 14,
   carbs: 2000,
@@ -121,27 +124,29 @@ export const cleanWeighDays = (v: unknown): number[] =>
     .map((x) => cleanNum(x, 0, 6))
     .filter((x): x is number => x != null)
     .map(Math.round);
-/** Which daily items show: up to 30 short keys, each on unless false. */
+/** A day's or Show on Today's keys: every habit, with room for the built-in daily items (no habit limit, 28 Dec). */
+const DAILY_KEYS = MAX_HABITS + 30;
+/** Which daily items show: short keys, each on unless false. */
 export function cleanShow(v: unknown): Record<string, boolean> {
   const out: Record<string, boolean> = {},
     sh = asObject(v);
-  for (const k of Object.keys(sh).slice(0, 30)) if (cleanId(k)) out[k] = sh[k] !== false;
+  for (const k of Object.keys(sh).slice(0, DAILY_KEYS)) if (cleanId(k)) out[k] = sh[k] !== false;
   return out;
 }
-/** The areas tracked. Missing or strange: everything on, food as meals, so plans from before this setting are
- *  unchanged. */
+/** The areas tracked. Missing or strange: training, study and habits on, food as meals; weigh-ins, measurements and
+ *  calories off unless stored true. */
 export function cleanTrack(v: unknown): Track {
-  const tr = asObject(v),
-    habitsOn = tr.habits !== false;
+  const tr = asObject(v);
   return {
     train: tr.train !== false,
     study: tr.study !== false,
-    habits: habitsOn,
-    food: tr.food === 'mfp' || tr.food === 'off' ? tr.food : 'meals',
-    // Added later: a plan from before keeps what it had (weigh-ins came with the habits; measurements were always on).
-    weight: typeof tr.weight === 'boolean' ? tr.weight : habitsOn,
-    body: tr.body !== false,
-    kcal: tr.kcal !== false,
+    habits: tr.habits !== false,
+    food: tr.food === 'mfp' || tr.food === 'off' || tr.food === 'aims' ? tr.food : 'meals',
+    // Weigh-ins, measurements and calories are off unless the plan says on: a new plan, and set-up's, stores all three
+    // (beta: no plan from before they were stored).
+    weight: tr.weight === true,
+    body: tr.body === true,
+    kcal: tr.kcal === true,
   };
 }
 /** Phase L2: the set-up areas, in the order they are shown. */
@@ -221,19 +226,19 @@ export function cleanSetup(v: unknown): Setup {
     todo: SETUP_AREAS.filter((a) => todo.includes(a)),
     planner: o.planner !== false,
     nudge: o.nudge !== false,
-    ...(o.food === 'meals' || o.food === 'mfp' ? { food: o.food } : {}),
+    ...(o.food === 'meals' || o.food === 'mfp' || o.food === 'aims' ? { food: o.food } : {}),
     ...(o.flow === true ? { flow: true as const } : {}),
     ...(o.times === true ? { times: true as const } : {}),
     planBy: o.planBy === 'days' ? 'days' : 'times',
     planChosen: o.planChosen === 'days' ? 'days' : 'times',
     ...(typeof o.studyAt === 'string' && cleanTime(o.studyAt) ? { studyAt: cleanTime(o.studyAt) } : {}),
     ...((SPLIT_KEYS as readonly unknown[]).includes(o.splitPick) ? { splitPick: o.splitPick as string } : {}),
+    ...(o.habits === true ? { habits: true as const } : {}),
   };
 }
-/** One weekday's blocks, up to 60, for a plan saved with version `v`. Version 4: waking up and going to bed are time
- *  markers, not ticks. Older plans are changed once; after that a person's own choice for those blocks is kept. */
-export function cleanBlocks(v: unknown, planV: unknown): Block[] {
-  const old = !(Number(planV) >= 4);
+/** One weekday's blocks, up to 60, each cleaned: its id, times, label, kind, short text and minutes, and for a study
+ *  block its study plan and whether set-up made it. */
+export function cleanBlocks(v: unknown): Block[] {
   return asList(v, 60).map((x) => {
     const b = asObject(x);
     const r: Block = {
@@ -251,7 +256,6 @@ export function cleanBlocks(v: unknown, planV: unknown): Block[] {
     const p = cleanId(b.p);
     if (p && r.kind === 'study') r.p = p;
     if (b.by === 'setup' && r.kind === 'study') r.by = 'setup';
-    if (old && (r.label === 'Wake up' || r.label === 'Go to bed') && !r.e && r.kind === 'routine') r.kind = 'note';
     return r;
   });
 }
@@ -259,6 +263,7 @@ export function cleanBlocks(v: unknown, planV: unknown): Block[] {
  *  every day (none). */
 export function cleanWhen(v: unknown): HabitWhen | undefined {
   const w = asObject(v);
+  if (w.open === true) return { open: true };
   if (Array.isArray(w.days)) {
     const days = [...new Set(w.days.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
     return days.length && days.length < 7 ? { days } : undefined;
@@ -266,22 +271,31 @@ export function cleanWhen(v: unknown): HabitWhen | undefined {
   const t = w.times;
   return typeof t === 'number' && Number.isInteger(t) && t >= 1 && t <= 7 ? { times: t } : undefined;
 }
-/** The habits: up to 12, never one of the built-in daily items' keys, each key once (the first valid one wins). */
+/** The habits: up to the habits' ceiling, never one of the built-in daily items' keys, each key once (the first valid one
+ *  wins). */
 export function cleanHabits(v: unknown): Habit[] {
-  return asList(v, 12)
+  return asList(v, MAX_HABITS)
     .map((x) => {
       const h = asObject(x);
-      const out: Habit = { k: cleanId(h.k) ?? '', label: cleanText(h.label, 60), sub: cleanText(h.sub, 160) };
+      const out: Habit = { k: cleanId(h.k) ?? '', label: cleanText(h.label, 60) };
+      // Habits set-up (28 Dec): the start it was made from. A daily start is every day, and only Steps is counted.
+      const start = (HABIT_STARTS as readonly unknown[]).includes(h.start) ? (h.start as HabitStart) : undefined,
+        daily = !!start && DAILY_STARTS.includes(start);
       // A count or minutes habit keeps a whole-number goal of 1 to 10,000; anything else is a tick.
-      if (h.t === 'count' || h.t === 'mins') {
+      if ((h.t === 'count' || h.t === 'mins') && (!daily || start === 'steps')) {
         out.t = h.t;
         out.goal = Math.round(cleanNum(h.goal, 1, MAX_HABIT_GOAL) ?? 1);
       }
-      const when = cleanWhen(h.when);
+      const when = daily ? undefined : cleanWhen(h.when);
       if (when) out.when = when;
       // Yoga batch A: a routine habit is a tick (batch B: Meditate's techniques too).
       if (!out.t && (h.routine === 'yoga' || h.routine === 'stretch' || h.routine === 'meditate'))
         out.routine = h.routine;
+      // A tick's size.
+      if (start) out.start = start;
+      const size = h.size;
+      if (!out.t && typeof size === 'number' && Number.isInteger(size) && size >= 1 && size <= MAX_HABIT_SIZE)
+        out.size = size;
       return out;
     })
     .filter((h) => h.k && h.label && !RESERVED_HABIT.has(h.k))
@@ -336,6 +350,10 @@ export function cleanWorkouts(raw: unknown): Record<string, Workout> {
         // Its own rest between sets (Phase L4's splits): whole seconds, 15 s to 10 minutes.
         const rest = cleanNum(e.rest, 15, 600);
         if (rest != null) r.rest = Math.round(rest);
+        // Batch G: sets taken off for the physio's entries (whole, 1 to 19).
+        const px = cleanNum(e.px, 1, 19);
+        if (px != null) r.px = Math.round(px);
+        if (e.hand === true) r.hand = true;
         return r;
       }),
     };
@@ -373,14 +391,9 @@ export function cleanCfg(raw: unknown): Cfg {
     .filter((x, i, a) => x && a.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i)
     .slice(0, 12);
   st.mealPrefs = cleanPrefs(s.mealPrefs);
-  // Phase L6: the diet type; the answers' diet always follows it, so the ready-made weeks read the same diet.
+  // Phase L6: the diet type; the answers' diet always follows it.
   st.diet = cleanDiet(s.diet) ?? d.settings.diet;
   st.mealPrefs.diet = st.diet;
-  // Phase I's preferences for meal ideas (pins and the rest), kept beside the answers; a newer version as it is.
-  const ideas = cleanIdeas(asObject(s.mealPrefs).ideas);
-  if (ideas) st.mealPrefs.ideas = ideas;
-  // Phase L6: meal reminders (a newer version as it is).
-  st.mealTimes = cleanMealTimes(s.mealTimes) ?? { v: 1, remind: {} };
   st.show = cleanShow(s.show);
   st.track = cleanTrack(s.track);
   // Phase L2: the display name, always written.
@@ -425,6 +438,16 @@ export function cleanCfg(raw: unknown): Cfg {
   if (typeof s.homeDbMax === 'number' && s.homeDbMax >= 1 && s.homeDbMax <= 100 && Number.isInteger(s.homeDbMax * 2))
     st.homeDbMax = s.homeDbMax;
   else delete st.homeDbMax;
+  // Your week (27 Dec): the days you could train, each a weekday, kept once and sorted; anything else and it goes.
+  const td = s.trainDays;
+  if (
+    Array.isArray(td) &&
+    td.length &&
+    td.length <= 14 &&
+    td.every((d) => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6)
+  )
+    st.trainDays = [...new Set(td as number[])].sort((a, b) => a - b);
+  else delete st.trainDays;
   // Meal preferences for recipes (21 Dec): each switch on, eating 3 times a day, or not there at all.
   const foodPrefs = cleanFoodPrefs(s.foodPrefs);
   if (foodPrefs) st.foodPrefs = foodPrefs;
@@ -484,7 +507,7 @@ export function cleanCfg(raw: unknown): Cfg {
 
   const schedule: Record<number, Block[]> = {};
   const sc = asObject(c.schedule);
-  for (let i = 0; i < 7; i++) schedule[i] = cleanBlocks(sc[i], c.v);
+  for (let i = 0; i < 7; i++) schedule[i] = cleanBlocks(sc[i]);
 
   let workouts = cleanWorkouts(c.workouts);
   if (!Object.keys(workouts).length) workouts = d.workouts;
@@ -512,42 +535,7 @@ export function cleanCfg(raw: unknown): Cfg {
       return o;
     });
   }
-  const picks: Cfg['picks'] = {};
-  const pk = asObject(c.picks);
-  for (let i = 0; i < 7; i++) {
-    const q = asObject(pk[i]),
-      row: Partial<Record<Slot, string>> = {};
-    for (const sl of SLOTS) {
-      const v = q[sl] === 'out' ? 'out' : cleanId(q[sl]);
-      if (v) row[sl] = v;
-    }
-    picks[i] = row;
-  }
   const habits = cleanHabits(c.habits);
-  const cp = asObject(c.copy);
-  const pair = (a: unknown): Pair[] =>
-    asList(a, 12)
-      .map((x) => {
-        const o = asObject(x);
-        return { t: cleanText(o.t, 40), b: cleanText(o.b, 400) };
-      })
-      .filter((x) => x.b);
-  const cards: Card[] = asList(c.cards, 20)
-    .map((y) => {
-      const x = asObject(y);
-      return {
-        k: cleanId(x.k) ?? '',
-        from: Math.round(cleanNum(x.from, 1, 99) ?? 1),
-        to: Math.round(cleanNum(x.to, 1, 99) ?? 99),
-        title: cleanText(x.title, 80),
-        text: cleanText(x.text, 500),
-        list: asList(x.list, 8)
-          .map((q) => cleanText(q, 300))
-          .filter(Boolean),
-        go: x.go === 'progress' || x.go === 'body' ? x.go : '',
-      } satisfies Card;
-    })
-    .filter((x) => x.k && x.title);
 
   // Names of exercises no longer in a workout, for their history: up to 120, short names only.
   const retired: Cfg['retired'] = {},
@@ -558,9 +546,8 @@ export function cleanCfg(raw: unknown): Cfg {
       n = cleanText(x.n, 80).trim();
     if (id && n) retired[id] = x.u === 'sec' ? { n, u: 'sec' } : { n };
   }
-  // The dated plan history (Phase I), cleaned for the version the plan was saved with, so a change the version made
-  // once (waking up as a marker) isn't made again to the plan as it was in the past.
-  const history = cleanHistory(c.history, typeof c.v === 'number' ? c.v : 0);
+  // The dated plan history (Phase I).
+  const history = cleanHistory(c.history);
   const out: Cfg & { history?: unknown } = {
     v: 4,
     settings: st,
@@ -568,20 +555,7 @@ export function cleanCfg(raw: unknown): Cfg {
     order,
     workouts,
     meals,
-    picks,
     habits,
-    flags: { bloods: asObject(c.flags).bloods === true },
-    copy: {
-      rules: pair(cp.rules),
-      guide: pair(cp.guide),
-      foodTips: asList(cp.foodTips, 12)
-        .map((x) => cleanText(x, 300))
-        .filter(Boolean),
-      tipsTitle: cleanText(cp.tipsTitle, 40),
-      kcalNote: cleanText(cp.kcalNote, 200),
-      classNote: cleanText(cp.classNote, 200),
-    },
-    cards,
     retired,
     // Busy weeks: Mondays only, each once, the latest 60.
     busy: [
@@ -607,35 +581,44 @@ export function cleanCfg(raw: unknown): Cfg {
   // "My physio's exercises" (21 Dec): the list as given; another version as it is.
   const physio = cleanPhysio(c.physio);
   if (physio) out.physio = physio;
+  // Saved recipes and Logged before (28 Dec): codes only; another version as it is.
+  const recipes = cleanMarks(c.recipes);
+  if (recipes) out.recipes = recipes;
   return out;
+}
+
+/** Security A-9 (28 Dec): a cleaned plan holds a part kept exactly as sent because its version isn't 1 (a newer
+ *  app's). Read from the cleaned plan, so it follows each part's own rule above. The app and the Worker ship
+ *  together, so the server is never older than the app: the Worker refuses such a save (api.ts). The phone keeps
+ *  its own rule. Also the dated history's copies of the work hours and of the whole exercise plan. */
+export function unknownVersion(clean: unknown): boolean {
+  const o = asObject(clean),
+    s = asObject(o.settings),
+    h = asObject(o.history);
+  const parts: unknown[] = [o.exercise, o.goals, o.coach, o.physio, o.recipes, o.history, s.work];
+  for (const c of Array.isArray(h.changes) ? h.changes : []) {
+    const b = asObject(asObject(c).before);
+    parts.push(asObject(b.settings).work, asObject(b.exercise).whole);
+  }
+  return parts.some((p) => !!p && typeof p === 'object' && !Array.isArray(p) && (p as { v?: unknown }).v !== 1);
 }
 
 export function cleanBody(raw: unknown): Body {
   const b = asObject(raw),
     n = (v: unknown, hi = 100000) => cleanNum(v, 0, hi);
-  const checks: Record<string, string> = {};
-  const ck = asObject(b.checks);
-  for (const k of Object.keys(ck).slice(0, 100)) {
-    const d = cleanDate(ck[k]);
-    if (cleanId(k) && d) checks[k] = d;
-  }
   return {
     meas: asList(b.meas, 600)
       .map((y) => {
         const x = asObject(y);
-        return { d: cleanDate(x.d) ?? '', waist: n(x.waist, 500), hips: n(x.hips, 500) };
+        const m = { d: cleanDate(x.d) ?? '' } as Meas;
+        // 0 or a minus is no measurement (the app refuses them); more than 500 cm is held to 500, as numbers are here.
+        for (const k of MEAS_KEYS) {
+          const v = n(x[k], 500);
+          m[k] = v != null && v > 0 ? v : null;
+        }
+        return m;
       })
-      .filter((x) => x.d),
-    photos: asList(b.photos, 600)
-      .map(cleanDate)
-      .filter((x): x is string => !!x),
-    bloods: asList(b.bloods, 300)
-      .map((y) => {
-        const x = asObject(y);
-        return { d: cleanDate(x.d) ?? '', f: n(x.f), h: n(x.h), b: n(x.b), v: n(x.v), n: cleanText(x.n, 300) };
-      })
-      .filter((x) => x.d),
-    checks,
+      .filter((x) => x.d && MEAS_KEYS.some((k) => x[k] != null)),
   };
 }
 
@@ -685,11 +668,6 @@ export function cleanDay(raw: unknown): Day {
     const at = cleanTime(m.at);
     if (at) q.at = at;
     (o.meals ??= {})[sl] = q;
-  }
-  const pk = asObject(r.pick);
-  for (const sl of ALL_SLOTS) {
-    const v = pk[sl] === 'out' ? 'out' : cleanId(pk[sl]);
-    if (v) (o.pick ??= {})[sl] = v;
   }
   const ex = asList(r.extra, MAX_EXTRA);
   if (ex.length) {
@@ -761,13 +739,13 @@ export function cleanDay(raw: unknown): Day {
   const br = cleanNum(r.brisk, 0, 1440);
   if (br) o.brisk = Math.round(br);
   const hb = asObject(r.hab),
-    hk = Object.keys(hb).slice(0, 30);
+    hk = Object.keys(hb).slice(0, DAILY_KEYS);
   if (hk.length) {
     o.hab = {};
     for (const k of hk) if (cleanId(k) && hb[k] === true) o.hab[k] = true;
   }
   const hn = asObject(r.habn),
-    nk = Object.keys(hn).slice(0, 30);
+    nk = Object.keys(hn).slice(0, DAILY_KEYS);
   for (const k of nk) {
     const v = Math.round(cleanNum(hn[k], 0, MAX_HABIT_NUM) ?? 0);
     if (cleanId(k) && v > 0) (o.habn ??= {})[k] = v;

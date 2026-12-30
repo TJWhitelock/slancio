@@ -8,8 +8,8 @@ import { fmtDist } from '../../lib/units.ts';
 import { studyPlans } from '../../lib/studyplans.ts';
 import { go } from '../../lib/ui.ts';
 import * as A from '../../lib/actions.ts';
-import { fixedText, shownAct } from '../../lib/changes/setup.ts';
-import { RadioGrid, RowBtn } from '../../components/ui.tsx';
+import { shownAct } from '../../lib/changes/setup.ts';
+import { RowBtn } from '../../components/ui.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
 import { Group } from './parts.tsx';
 import { planTitle } from '../train/Cardio.tsx';
@@ -31,15 +31,24 @@ export function cardioValue(): string {
     cardio = exerciseOf(cfg()).plan?.cardio,
     run = cardio ? ACTS.find((x) => x.v === shownAct(cardio.acts))?.n : '',
     cls = s.pilates ? s.className : '';
+  // Batch G: several activities, each with its count ("Cycle 2, Swim 1, Row 1 a week"), the class after it.
+  // Only counts that were saved: a plan with one count says its one count (re-review S4: the real one).
+  const per = cardio && !cardio.own && !cardio.goal ? (cardio.per ?? null) : null,
+    many = cardio && !cardio.own && !cardio.goal ? ACTS.filter((x) => cardio.acts.includes(x.v)) : [];
+  if (!per && many.length > 1 && cardio) {
+    const one = `${many.map((x) => x.l).join(', ')}: ${Math.max(1, cardio.perWeek - cardio.fixed.length)} a week`;
+    return cls ? `${one} · ${cls}` : one;
+  }
+  if (per) {
+    const each = `${ACTS.filter((x) => per[x.v] != null)
+      .map((x) => `${x.l} ${per[x.v]}`)
+      .join(', ')} a week`;
+    return cls ? `${each} · ${cls}` : each;
+  }
   if (run && cls) return `${run} · ${cls}`;
   if (run && cardio) return `${run}, ${cardio.perWeek} a week`;
   return cls ? `${cls}, ${s.pilates} a week` : 'None';
 }
-/** Steps a day, or Off when the steps row isn't shown. */
-export const stepsValue = (): string => {
-  const s = cfg().settings;
-  return s.track.habits && s.show.steps !== false ? s.steps.toLocaleString('en-GB') : 'Off';
-};
 /** "2 plans". */
 export const plansValue = (): string => {
   const n = studyPlans().length;
@@ -82,14 +91,10 @@ function Routes(): ReactNode {
   );
 }
 
-/** Exercise → Cardio and classes: the cardio plan (its page, Phase L4) and a quick sessions a week and activity, the
- *  class, and brisk minutes. */
+/** Exercise → Cardio and classes: the cardio plan (its page, Phase L4), the class, and the saved routes. Cardio
+ *  sessions a week and what you like are Exercise's set-up's (Settings › Exercise › Cardio, Your week 27 Dec). */
 export function Cardio(): ReactNode {
-  const cardio = exerciseOf(cfg()).plan?.cardio,
-    n = cardio?.perWeek ?? 0,
-    act = shownAct(cardio?.acts),
-    // Never fewer than the fixed sessions (as the cardio plan's "Runs a week"); None stops the plan.
-    fixed = cardio?.fixed.length ?? 0;
+  const cardio = exerciseOf(cfg()).plan?.cardio;
   return (
     <>
       <NavBar title="Cardio and classes" />
@@ -100,22 +105,6 @@ export function Cardio(): ReactNode {
         <div className="list group">
           <Go k="cardioplan" title="Cardio plan" value={cardio ? planTitle(cardio) : 'None'} />
         </div>
-        <div className="cardiobox q">
-          <span className="ql" aria-hidden="true">
-            Sessions a week
-          </span>
-          <RadioGrid
-            label="Cardio sessions a week"
-            className="seg tap"
-            items={[0, 1, 2, 3, 4, 5].map((v) => ({ v, l: v ? String(v) : 'None', off: v > 0 && v < fixed }))}
-            value={n > 5 ? null : n}
-            onPick={(v) => A.setCardio(v, act)}
-          />
-          {fixed ? <small>{fixedText(fixed)}</small> : null}
-        </div>
-        {n ? (
-          <RadioGrid label="Activity" className="seg tap" items={ACTS} value={act} onPick={(v) => A.setCardio(n, v)} />
-        ) : null}
       </section>
       <Group id="cd-cls" title="Classes">
         <ClassNameRow />

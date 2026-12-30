@@ -105,7 +105,9 @@ describe('styles', () => {
     expect(outside).not.toContain('color-mix(');
   });
   it('keeps every typing box at 16px or more, so iPhones never zoom in when one is tapped', () => {
-    expect(css).toMatch(/\.stp input\{[^}]*font-size:max\(var\(--t3\),16px\)/);
+    expect(css).toMatch(
+      /input\[type=number\],input\[type=text\],input\[type=time\],textarea\{[^}]*font-size:max\(var\(--t3\),16px\)/,
+    );
     expect(css).toMatch(/textarea\{[^}]*font-size:max\(var\(--t3\),16px\)/);
   });
   it('starts with a Study colour that matches Berry and Night', () => {
@@ -130,7 +132,6 @@ describe('styles', () => {
     for (const [sel, prop] of [
       ['.tick path', 'transition:none'],
       ['.tick', 'transition:none'],
-      ['.miniring .val', 'transition:none'],
       ['.rowlink .chev', 'transition:none'],
       ['.sheet .in', 'animation:fade'],
       ['#app.fwd', 'animation:fade'],
@@ -183,7 +184,7 @@ describe('redesign A: tokens and type', () => {
     );
     expect(bodies('.fgroup > label.f > input[type=number]').join()).toContain('text-align:right');
     // Set-up is split into a file per step (20 Dec): read as one.
-    const SETUP = ['Flow', 'parts', 'ExerciseStep', 'DietStep', 'StudyStep', 'WeekStep'].map(
+    const SETUP = ['Flow', 'parts', 'ExerciseParts', 'DietStep', 'StudyStep', 'WeekStep'].map(
       (n) => `src/app/views/setup/${n}.tsx`,
     );
     for (const f of [SETUP, ['src/app/views/onboarding/about.tsx']]) {
@@ -279,14 +280,13 @@ describe('redesign A: tokens and type', () => {
       .map((s) => s.trim());
     // The segmented control's thumb is the one other thing that rests on e1 (spec 3.2, Segmented), and its stand-in
     // when Schedule's days go two rows on a narrow screen (Phase G).
-    // Progress's food choices on two rows (G review, 320px) do the same, and so do the cardio sessions a week (Phase L2),
+    // Progress's food choices on two rows (G review, 320px) do the same,
     // and the Recipes Filters sheet's Meal and Ready in on two rows (P4, 21 Dec), and other choices one per row at 200%
     // text (22 Dec: once for settings groups, You's views and Trends' range, once for the cards), Hold each rep's
     // five choices three or two to a row at large text (workout extras, 23 Dec), and a segment's options wrapped as
     // chips (readiness R1).
     expect(e1.sort()).toEqual([
       '.card.hero',
-      '.cardiobox .seg button.on',
       '.daysbox .seg.days button.on',
       '.macbox .seg.sm button.on',
       '.rcsegbox .seg button.on',
@@ -301,7 +301,7 @@ describe('redesign A: tokens and type', () => {
   it('keeps berry off steppers, add links, back links and row links', () => {
     // The back chevron is the NavBar's icon button now (.back is gone).
     // (.addrow went once every add link became a row.)
-    for (const sel of ['.stp button', '.iconbtn', '.rowlink']) {
+    for (const sel of ['.iconbtn', '.rowlink']) {
       const b = bodies(sel).join();
       expect(b, sel).not.toContain('var(--accent)');
       expect(b, sel).toMatch(/color:var\(--ink2?\)/);
@@ -649,8 +649,9 @@ describe('redesign G: Study, Eat, Progress, set-up and copy', () => {
     // Study's hero is the timer (one card for each of its two states, never both).
     expect(heroes(src('components/StudyTimer.tsx'))).toBe(2);
     expect(src('views/Study.tsx')).not.toMatch(/className="card\b/);
-    // Two forms of the one hero (18 Dec): protein with Track macros, meals ticked with "Tick it's done"; never both.
-    expect(heroes(src('views/Food.tsx'))).toBe(2);
+    // Three forms of the one hero (18 Dec; batch E): protein with macros, meals ticked with "Tick meals", the aims with
+    // "Just show my targets"; only one at a time.
+    expect(heroes(src('views/Food.tsx'))).toBe(3);
     // Phase L1: Progress is no longer a tab; its charts are pages (Trends) and sections, with no hero.
     expect(heroes(src('views/Progress.tsx'))).toBe(0);
     expect(heroes(src('views/Week.tsx'))).toBe(0);

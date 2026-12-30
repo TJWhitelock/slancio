@@ -27,17 +27,16 @@ import { cfg } from '../../lib/docs.ts';
 import { loadSocialSoon, social } from '../../lib/social.ts';
 import { go, openSheet, PAGES, ui } from '../../lib/ui.ts';
 
-import { WorkPage, workValue } from './work.tsx';
-import { Schedule, Weekday } from './schedule.tsx';
+import { WorkPage } from './work.tsx';
+import { dayValue, Schedule, Weekday } from './schedule.tsx';
 import { ProgrammePage } from '../train/Programme.tsx';
 import { ExerciseSettings, exerciseValue, NutritionSettings, nutritionValue } from './areas.tsx';
 import { Workouts } from './workouts.tsx';
 import { Look } from './look.tsx';
-import { Track, WeighIns } from './track.tsx';
+import { Track, trackValue, WeighIns } from './track.tsx';
 import { Data } from './data.tsx';
 import { Privacy } from './privacy.tsx';
 import { Notify } from './notify.tsx';
-import { Guide } from './guide.tsx';
 import { RecipePage } from '../Recipe.tsx';
 import { RecipeListPage, RecipeSearchPage, RecipesPage } from '../Recipes.tsx';
 import { Appearance, appearanceText } from './appearance.tsx';
@@ -51,11 +50,12 @@ import { OwnSplitPage } from '../train/OwnSplit.tsx';
 import { CardioFixedPage, CardioPlanPage } from '../train/Cardio.tsx';
 import { HistoryPage } from '../train/History.tsx';
 import { DietDayPage } from '../Food.tsx';
+import { StudyTipsPage } from '../StudyTips.tsx';
 import { FriendPage, FriendsPage, NotificationsPage, PostPage } from '../Friends.tsx';
 import { Group, Tile } from './parts.tsx';
 import { StudySet } from './plans.tsx';
 import { Cardio, plansValue } from './groups.tsx';
-import { areaOn, fullName, SETUP_AREAS } from '../../lib/areas.ts';
+import { areaOn, fullName } from '../../lib/areas.ts';
 
 /** A row that opens page `k`, with its icon and current value. */
 function PageRow(p: { k: string; icon: ReactNode; value?: string; title?: string; opener?: string }): ReactNode {
@@ -110,10 +110,9 @@ function OnceRow(p: { title: string; k: 'name' | 'sex' | 'born'; value: string }
 /** The rows' values: short, and only what is true now. */
 function values(): Record<string, string> {
   const c = cfg(),
-    s = c.settings,
-    areas = SETUP_AREAS.filter((a) => areaOn(a, c)).length;
+    s = c.settings;
   return {
-    track: `${areas} of ${SETUP_AREAS.length} areas`,
+    track: trackValue(),
     habits: s.track.habits ? `${c.habits.length} ${c.habits.length === 1 ? 'habit' : 'habits'}` : 'Off',
     appearance: appearanceText(),
   };
@@ -138,7 +137,7 @@ function Hub(): ReactNode {
         {areaOn('diet', c) ? <PageRow k="nutrition" icon={<Utensils />} value={nutritionValue()} /> : null}
         {areaOn('study', c) ? <PageRow k="studyset" title="Study" icon={<Book />} value={plansValue()} /> : null}
         {areaOn('planner', c) ? (
-          <PageRow k="schedule" icon={<Clock />} value={workValue()} opener="page-yourweek" />
+          <PageRow k="schedule" icon={<Clock />} value={dayValue()} opener="page-yourweek" />
         ) : null}
         <PageRow k="habits" title="Habits" icon={<Repeat />} value={v.habits} />
         <PageRow k="track" icon={<Sliders />} value={v.track} />
@@ -187,7 +186,6 @@ function Hub(): ReactNode {
         {/* Delete all my data lives in Export and delete only (14 Dec: one home each). */}
         <PageRow k="data" icon={<Download />} />
         <PageRow k="privacy" icon={<Shield />} />
-        {c.copy.guide.length ? <PageRow k="guide" icon={<Book />} /> : null}
       </Group>
       <Group id="st-out">
         <RowBtn
@@ -231,10 +229,6 @@ export function More(): ReactNode {
       return <Data />;
     case 'privacy':
       return <Privacy />;
-    // Only when the plan has one (its row shows only then): reached by its address without one, the hub (combined
-    // review, 14 Dec: never an empty page).
-    case 'guide':
-      return cfg().copy.guide.length ? <Guide /> : <Hub />;
     case 'notify':
       return <Notify />;
     case 'recipes':
@@ -265,6 +259,8 @@ export function More(): ReactNode {
       return <Cardio />;
     case 'studyset':
       return <StudySet />;
+    case 'studytips':
+      return <StudyTipsPage />;
     case 'work':
       return <WorkPage />;
     case 'split':

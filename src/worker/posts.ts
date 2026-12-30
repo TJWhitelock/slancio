@@ -242,7 +242,8 @@ export async function readPost(db: Db, viewer: string, pid: string, now = Date.n
       name: c.name,
       ...pic(c.pic),
       text: c.text,
-      created: c.created,
+      // To the minute, as the bell's (security D-09): when someone commented, never exactly when they were active.
+      created: Math.floor(c.created / 60_000) * 60_000,
       mine: c.author === viewer,
       canDelete: c.author === viewer || r.owner === viewer,
     })),
@@ -315,7 +316,7 @@ export async function changePost(
       .run()) as { meta?: { changes?: number } } | null;
     if (!r?.meta?.changes) return refuse(409, 'post full', 'too many comments');
     // The owner hears of it (stage 4), unless it is their own.
-    return withNote(ok({ ok: true }), post.owner, user, 'c', v.pid);
+    return withNote(ok({ ok: true }), post.owner, user, 'c');
   }
   if (typeof v.on !== 'boolean') return refuse(400, 'bad request', 'bad kudos');
   const post = await gate(db, user, v.pid, now);
@@ -329,11 +330,11 @@ export async function changePost(
     .bind(...(v.on ? [v.pid, user, now] : [v.pid, user]))
     .run()) as { meta?: { changes?: number } } | null;
   // Only new kudos is news (not one taken back, or given again while still there).
-  return v.on && k?.meta?.changes ? withNote(ok({ ok: true }), post.owner, user, 'k', v.pid) : ok({ ok: true });
+  return v.on && k?.meta?.changes ? withNote(ok({ ok: true }), post.owner, user, 'k') : ok({ ok: true });
 }
 /** A Friends notification for `owner` with the answer (stage 4): never for something people did themselves. */
-const withNote = (r: ApiResult, owner: string, actor: string, kind: 'k' | 'c', pid: string): ApiResult =>
-  owner === actor ? r : { ...r, notify: { to: owner, kind, pid } };
+const withNote = (r: ApiResult, owner: string, actor: string, kind: 'k' | 'c'): ApiResult =>
+  owner === actor ? r : { ...r, notify: { to: owner, kind } };
 
 /* ---------- the bell (stage 4, approved 13 Dec) ---------- */
 /** How far back the bell looks for kudos and comments (a request waiting stays until it is answered). */

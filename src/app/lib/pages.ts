@@ -8,7 +8,6 @@
 import type { SetupArea } from '../../shared/model/types.ts';
 import { areaOn } from './areas.ts';
 import * as F from './flow.ts';
-import { RUN_QUESTION } from '../../shared/model/runwalk.ts';
 
 export type PageKind = 'one' | 'form';
 export type Gap = F.Gap;
@@ -45,22 +44,18 @@ export interface Page<D = never> {
 }
 type Registry = { [K in SetupArea]: readonly Page<DraftOf[K]>[] };
 const always = (): boolean => true;
-/** A full page (the full first run and Fine-tune): never in the slim first run. */
+/** A full page (the full first run): never in the slim first run. */
 const full = <D>(p: Page<D>): Page<D> => ({ ...p, when: (d, x) => !x.quick && p.when(d, x) });
-const gymOn = (d: F.ExDraft): boolean => d.gym === true;
-const gym = (
-  key: F.GymPage,
-  q: Page<F.ExDraft>['q'],
-  kind: PageKind = 'one',
-  when: (d: F.ExDraft, x: Ctx) => boolean = gymOn,
-): Page<F.ExDraft> => ({ key, sub: 'Exercise', kind, q, when, gaps: (d, x) => F.gymGaps(key, d, x.planner) });
-const cardioOn = (d: F.ExDraft): boolean => d.cardio === 'yes';
-const cardio = (
-  key: F.CardioPage,
-  q: Page<F.ExDraft>['q'],
-  kind: PageKind = 'one',
-  when: (d: F.ExDraft, x: Ctx) => boolean = cardioOn,
-): Page<F.ExDraft> => ({ key, sub: 'Cardio', kind, q, when, gaps: (d) => F.cardioGaps(key, d) });
+const liftOn = (d: F.ExDraft): boolean => d.gym === true;
+/** One of Exercise's pages (Your week, 27 Dec): one form each, then Next. */
+const ex = (key: F.ExPage, q: string, when: (d: F.ExDraft) => boolean): Page<F.ExDraft> => ({
+  key,
+  sub: 'Exercise',
+  kind: 'form',
+  q,
+  when: (d) => when(d),
+  gaps: (d) => F.exGaps(key, d),
+});
 const calc = (key: F.DietPage, q?: string): Page<F.DietDraft> => ({
   key,
   sub: 'Calories and protein',
@@ -72,83 +67,13 @@ const calc = (key: F.DietPage, q?: string): Page<F.DietDraft> => ({
 /** Each area's pages, in order. */
 const PAGES0: Registry = {
   exercise: [
-    // The slim first run (owner, 23 Dec): two pages, the set sessions listed on the second (25 Dec).
-    {
-      key: 'ex-training',
-      sub: 'Exercise',
-      kind: 'form',
-      q: 'Your training',
-      when: (_, x) => !!x.quick,
-      gaps: (d) => F.quickExGaps('ex-training', d),
-    },
-    {
-      key: 'ex-week',
-      sub: 'Exercise',
-      kind: 'form',
-      q: 'Your week',
-      when: (_, x) => !!x.quick,
-      gaps: (d) => F.quickExGaps('ex-week', d),
-    },
-    {
-      key: 'ex-what',
-      sub: 'Exercise',
-      kind: 'form',
-      q: 'What do you want to plan?',
-      when: always,
-      gaps: (d) => F.exWhatGaps(d),
-    },
-    gym('gym-where', 'Where do you train?'),
-    gym('gym-equip', 'What does your gym have?', 'one', (d) => gymOn(d) && d.place === 'gym'),
-    // The home kit (home-kit plan, 20 Dec): pick all that apply, then Next.
-    gym('gym-kit', 'What do you have at home?', 'form', (d) => gymOn(d) && d.place === 'home'),
-    gym('gym-level', 'How much lifting have you done?'),
-    // "Help with a sport" (21 Dec, mockups 1 and 3): "Which sport?" opens on the same page; Team and Racket sport stay
-    // for their "Add your match or training days" link.
-    {
-      ...gym('gym-aim', 'What’s your aim?'),
-      follow: (d) => d.aim === 'run' && (!d.sport || d.sport === 'team' || d.sport === 'racket'),
-    },
-    gym('gym-lifts', 'How many workouts a week?'),
-    gym('gym-split', 'Your workouts'),
-    gym('gym-days', (_, x) => (x.planner ? 'Which days, and what time?' : 'Which days?'), 'form'),
-    cardio('cardio-acts', 'What cardio do you do, or want to do?', 'form'),
-    {
-      ...cardio('cardio-run', RUN_QUESTION, 'one', (d) => cardioOn(d) && !!d.cardioActs?.includes('run')),
-      follow: (d) => d.cardioRun === '30' && !d.cardioRunFor,
-    },
-    {
-      ...cardio('cardio-set', 'Matches, team training or classes on set days?'),
-      follow: (d) => d.cardioSet === 'yes' || F.sessionsIn(d) > 0 || !!d.cardioMore?.length,
-    },
-    {
-      ...cardio(
-        'cardio-way',
-        (d) => `Shall Slancio suggest ${F.sessionsIn(d) ? 'the rest of ' : ''}your week?`,
-        'one',
-        (d) => cardioOn(d) && F.suggestable(d),
-      ),
-      follow: (d) => d.cardioWay === 'own' && !F.sessionsIn(d),
-    },
-    {
-      ...cardio(
-        'cardio-days',
-        'Your days and sessions',
-        'form',
-        (d) => cardioOn(d) && F.suggestable(d) && d.cardioWay === 'suggest',
-      ),
-      next: 'See my week',
-    },
-    { ...cardio('cardio-week', 'Your week', 'form'), next: 'Looks right' },
-    // Yoga batch C (Q9, mockup): asked once the sessions are known, last; nothing selected, and no answer is no step.
-    {
-      key: 'ex-stretch',
-      sub: 'Exercise',
-      kind: 'form',
-      q: 'Stretch at the end of sessions?',
-      optional: true,
-      when: (d) => d.gym === true || d.cardio === 'yes',
-      gaps: () => [],
-    },
+    // Your week (Option A, owner's decisions of 27 Dec): the same pages in the first run, from Settings and on the tab.
+    ex('ex-plan', 'What do you want to plan?', always),
+    ex('ex-training', 'Your training', liftOn),
+    ex('ex-lift-week', 'Your training week', liftOn),
+    ex('ex-cardio', 'Cardio', (d) => d.cardio === 'yes'),
+    ex('ex-sets', 'Set sessions', always),
+    { ...ex('ex-preview', 'Your week', always), next: 'Looks good' },
   ],
   diet: [
     // The slim first run (owner, 23 Dec): what you eat, then your targets.
@@ -165,7 +90,8 @@ const PAGES0: Registry = {
       sub: 'Nutrition',
       kind: 'form',
       q: 'Your targets',
-      when: (_, x) => !!x.quick,
+      // "Tick meals" asks no goal (batch E); until food is answered the page counts, as most answers ask one.
+      when: (d, x) => !!x.quick && d.food !== 'meals',
       gaps: (d) => F.quickDietGaps('food-targets', d),
     },
     { key: 'diet-main', sub: 'Nutrition', kind: 'form', when: always, gaps: (d) => F.dietGaps('diet-main', d) },
@@ -176,11 +102,11 @@ const PAGES0: Registry = {
     { ...calc('calc-result'), sub: 'Your targets' },
   ],
   study: [{ key: 'study', sub: 'Study', kind: 'form', when: always, gaps: (d) => F.studyGaps(d) }],
-  planner: [{ key: 'week', sub: 'Your week', kind: 'form', when: always, gaps: (d) => F.weekGaps(d) }],
+  planner: [{ key: 'week', sub: 'Your day', kind: 'form', when: always, gaps: (d) => F.weekGaps(d) }],
 };
-/** The slim first run's own pages, and the pages both runs show (Study's one page). */
-const QUICK_ONLY = new Set(['ex-training', 'ex-week', 'food-what', 'food-targets']),
-  BOTH = new Set(['study']);
+/** The slim first run's own pages, and the pages both runs show (Study's one page, and Exercise's). */
+const QUICK_ONLY = new Set(['food-what', 'food-targets']),
+  BOTH = new Set(['study', 'ex-plan', 'ex-training', 'ex-lift-week', 'ex-cardio', 'ex-sets', 'ex-preview']);
 /** Each full page left out of the slim first run (its set sessions are listed on Your week itself, owner, 25 Dec). */
 function withModes(r: Registry): Registry {
   const mode = <D>(p: Page<D>): Page<D> => (QUICK_ONLY.has(p.key) || BOTH.has(p.key) ? p : full(p));
@@ -208,67 +134,8 @@ export const pageGaps = (p: AnyPage, d: unknown, x: Ctx = ctxNow()): Gap[] => p.
 export function areaGaps(area: SetupArea, d: unknown, x: Ctx = ctxNow()): Gap[] {
   return pagesOf(area, d, x).flatMap((p) => pageGaps(p, d, x));
 }
-/** Next's message: the first gap, or null when the area can be saved. */
-export const problemOf = (area: SetupArea, d: unknown): string | null => areaGaps(area, d)[0]?.problem ?? null;
 /** "2 left: Experience, Aim": the gaps by their questions' names, each named once. */
 export function leftLine(gaps: readonly Gap[]): string | null {
   const names = [...new Set(gaps.map((g) => g.label))];
   return names.length ? `${names.length} left: ${names.join(', ')}` : null;
-}
-
-/* ---------- progress (Fable's review M4): every part the person will see, read out ---------- */
-export type Part = 'you' | SetupArea | 'habits' | 'plan';
-const PART_NAME: Record<Exclude<Part, SetupArea>, string> = {
-  you: 'About you',
-  habits: 'Habits',
-  plan: 'Your plan',
-};
-const AREA_NAME: Record<SetupArea, string> = {
-  exercise: 'Exercise',
-  diet: 'Nutrition',
-  study: 'Study',
-  planner: 'Your week',
-};
-/** The parts of the first run: About you, each area chosen in the flow's order, Habits and Your plan. */
-export function partsOf(areas: readonly SetupArea[]): { part: Part; name: string }[] {
-  const ps: Part[] = ['you', ...F.FLOW.filter((a) => areas.includes(a))];
-  return [...ps, 'habits' as const, 'plan' as const].map((part) => ({
-    part,
-    name: part in AREA_NAME ? AREA_NAME[part as SetupArea] : PART_NAME[part as Exclude<Part, SetupArea>],
-  }));
-}
-export interface Progress {
-  parts: number;
-  /** The part shown, from 1. */
-  k: number;
-  /** "Exercise, page 3 of 7. Part 3 of 8." */
-  text: string;
-  /** How full each part's bar is, 0 to 1: parts done full, the one shown up to its page. */
-  fill: number[];
-}
-export function progressOf(
-  part: Part,
-  page: { i: number; n: number } | null,
-  areas: readonly SetupArea[] = F.flowAreas(),
-): Progress {
-  const all = partsOf(areas),
-    at = Math.max(
-      0,
-      all.findIndex((x) => x.part === part),
-    ),
-    name = all[at]?.name ?? '',
-    paged = !!page && page.n > 1;
-  return {
-    parts: all.length,
-    k: at + 1,
-    text: `${name}${paged ? `, page ${page.i} of ${page.n}` : ''}. Part ${at + 1} of ${all.length}.`,
-    fill: all.map((_, j) => (j < at ? 1 : j > at ? 0 : paged ? page.i / page.n : 1)),
-  };
-}
-/** About you, before the plan exists: the parts from the areas ticked (none yet: all four), on its page (1 or 2 of 2,
- *  onboarding redesign). */
-export function aboutProgress(ticked: Record<SetupArea, boolean>, page: 1 | 2 = 1): Progress {
-  const on = F.FLOW.filter((a) => ticked[a]),
-    areas = on.length ? on : F.FLOW;
-  return progressOf('you', { i: page, n: 2 }, areas);
 }

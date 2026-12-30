@@ -40,8 +40,6 @@ export const LOWER_SAT_FAT_PCT = 7;
 export const KCAL_PER_G_FAT = 9;
 /** Moderate protein: 0.8 g per kg of body weight a day, in tenths of a gram per kg. */
 export const MODERATE_DG_PER_KG = 8;
-/** A protein target is never above 1.3 g per kg a day with Moderate protein on, in tenths of a gram per kg. */
-export const MODERATE_MAX_DG_PER_KG = 13;
 
 /** The three Recipes switches (Settings › Nutrition). */
 export interface FoodSwitches {
@@ -49,7 +47,6 @@ export interface FoodSwitches {
   lessSalt: boolean;
   moderateProtein: boolean;
 }
-export const NO_SWITCHES: FoodSwitches = { lowerSatFat: false, lessSalt: false, moderateProtein: false };
 
 /** A meal's share of the day as an exact fraction, or null when that meal isn't eaten. */
 export interface Share {
@@ -135,11 +132,6 @@ export function satFatCapDg(meal: Meal, times: EatingTimes, dayKcal: number | nu
   if (!sh || !positive(dayKcal)) return null;
   const pct = lower ? LOWER_SAT_FAT_PCT : SAT_FAT_PCT;
   return Math.floor((Math.round(dayKcal) * pct * 10 * sh.num) / (100 * KCAL_PER_G_FAT * sh.den));
-}
-
-/** A day's protein target with Moderate protein on, in tenths of a gram: never above 1.3 g per kg. */
-export function moderateCapDg(targetG: number, weightKg: number): number {
-  return Math.min(tenths(targetG), rhu(tenths(weightKg) * MODERATE_MAX_DG_PER_KG, 10));
 }
 
 /** A meal's moderate protein share, in tenths of a gram: 0.8 g per kg a day times the meal's share. */
@@ -240,9 +232,7 @@ export interface Filters {
   diet?: DietFilter;
   /** Any of these cuisines (browse.ts; an empty list narrows nothing). */
   cuisines?: Cuisine[];
-  /** This dish family. */
-  family?: Family;
-  /** Any of these dish families (the Recipes page's Something different: the small ones, 25 Dec). */
+  /** Any of these dish families (Kind on the Recipes page, pick any: 28 Dec). */
   families?: Family[];
   /** Before training: only recipes with a pre-training band. */
   fuel?: boolean;
@@ -253,6 +243,9 @@ export interface Filters {
   avoid?: string[];
   /** The list's order: best fit (as ranked), quickest, or most protein for your portion. */
   sort?: Sort;
+  /** Only these recipes, by code (the Saved chip, Logged before and Recent, 28 Dec); an empty list is none. Read by the
+   *  Worker per row, never by rowMatches. */
+  codes?: string[];
 }
 export const SORTS = ['fit', 'quick', 'protein'] as const;
 export type Sort = (typeof SORTS)[number];
@@ -302,7 +295,6 @@ export function rowMatches(
     return false;
   for (const k of f.keeps ?? []) if (!row.keeps.includes(KEEPS_MAP[k])) return false;
   if (f.cuisines?.length && !(row.cuisine && f.cuisines.includes(row.cuisine))) return false;
-  if (f.family && row.family !== f.family) return false;
   if (f.families?.length && !(row.family && f.families.includes(row.family))) return false;
   if (f.fuel && !row.fuel) return false;
   if (f.proteins?.length && !(row.main_protein && f.proteins.includes(row.main_protein))) return false;

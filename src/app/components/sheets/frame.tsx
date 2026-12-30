@@ -89,15 +89,19 @@ export interface SheetAction {
 
 /**
  * What a sheet draws: its header and body. `cancel` puts Cancel at the start (default: when there is a Save);
- * `lead` replaces it (the demo's way back to the exercise). With `done`, Done at the end just closes the sheet.
+ * `lead` replaces it (the demo's way back to the exercise). With `done`, Done at the end just closes the sheet; with
+ * `close`, Close does, for a sheet of links with nothing to finish (end-to-end review #18, 28 Dec).
  */
 export function SheetPage(p: {
   title: string;
   save?: SheetAction;
   done?: boolean;
+  close?: boolean;
   cancel?: boolean;
   lead?: ReactNode;
   size?: 'auto' | 'full';
+  /** An i button beside the title (habits set-up, 28 Dec: the Steps background), opened only by choice. */
+  info?: { label: string; on: () => void } | undefined;
   children: ReactNode;
 }): ReactNode {
   const [body, setBody] = useState<HTMLDivElement | null>(null),
@@ -131,7 +135,7 @@ export function SheetPage(p: {
       if (el.isConnected) el.focus();
     }
   }, [on, body]);
-  const cancel = p.cancel ?? (!!p.save || !p.done);
+  const cancel = p.cancel ?? (!!p.save || !(p.done || p.close));
   // Escape on a step goes back to the sheet's body; on the body, the sheet's own handler closes it.
   const onKey = (e: ReactKeyboardEvent): void => {
     if (step && e.key === 'Escape') {
@@ -164,16 +168,23 @@ export function SheetPage(p: {
               ) : null))
             )}
           </span>
-          <h2 id="sheet-title">{step ? step.title : p.title}</h2>
+          <h2 id="sheet-title">
+            {step ? step.title : p.title}
+            {p.info && !step ? (
+              <button type="button" className="iconbtn info" aria-label={p.info.label} onClick={p.info.on}>
+                <span aria-hidden="true">i</span>
+              </button>
+            ) : null}
+          </h2>
           <span className="hr">
             <span ref={setTrail} className="steptrail" hidden={!step} />
             {step ? null : p.save ? (
               <button type="button" className="btn text sm hb save" disabled={p.save.off} onClick={p.save.on}>
                 {p.save.l}
               </button>
-            ) : p.done ? (
+            ) : p.done || p.close ? (
               <button type="button" className="btn text sm hb save" onClick={closeSheet}>
-                Done
+                {p.close ? 'Close' : 'Done'}
               </button>
             ) : null}
           </span>

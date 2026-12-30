@@ -5,7 +5,7 @@ import { _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanBody, cleanCfg } from '../../src/shared/model/validate.ts';
 import { dayCounts, tabShown } from '../../src/app/lib/plan.ts';
-import { countable, examCountdown, nowAt, splitDay, timeline } from '../../src/app/lib/today.ts';
+import { countable, nowAt, splitDay, timeline } from '../../src/app/lib/today.ts';
 import { DEFAULT_WINDOWS } from '../../src/app/lib/mealtimes.ts';
 import { buildPlan, defaultAnswers } from '../../src/app/lib/setup.ts';
 import type { Cfg, Day, Track } from '../../src/shared/model/types.ts';
@@ -33,25 +33,11 @@ describe('wake and bed are markers', () => {
       }
     }
   });
-  it('are changed once in older plans, and a choice made after that is kept', () => {
-    const old = defaultCfg() as unknown as {
-      v: number;
-      schedule: Record<number, { label: string; kind: string; e: string }[]>;
-    };
-    old.v = 3;
-    for (const b of Object.values(old.schedule).flat())
-      if (b.label === 'Wake up' || b.label === 'Go to bed') b.kind = 'routine';
-    const day1 = old.schedule[1] ?? [];
-    day1.push({ label: 'Wake up', kind: 'routine', e: '07:30' } as never); // a timed one is the person's own block
-    const c = cleanCfg(old);
-    expect(c.v).toBe(4);
-    const m = (c.schedule[1] ?? []).filter((x) => x.label === 'Wake up');
-    expect(m.map((x) => x.kind)).toEqual(['note', 'routine']);
-    // Already version 4: a wake block the person made tickable stays tickable.
-    const again = structuredClone(c);
-    const w = (again.schedule[1] ?? []).find((x) => x.label === 'Wake up');
+  it('a wake block the person made tickable stays tickable', () => {
+    const c = cleanCfg(defaultCfg());
+    const w = (c.schedule[1] ?? []).find((x) => x.label === 'Wake up');
     if (w) w.kind = 'routine';
-    expect((cleanCfg(again).schedule[1] ?? []).find((x) => x.label === 'Wake up')?.kind).toBe('routine');
+    expect((cleanCfg(c).schedule[1] ?? []).find((x) => x.label === 'Wake up')?.kind).toBe('routine');
   });
 });
 
@@ -72,7 +58,7 @@ describe('the timeline', () => {
     // Habits with no time come last.
     const firstUntimed = t.findIndex((x) => !x.t);
     expect(t.slice(firstUntimed).every((x) => !x.t)).toBe(true);
-    expect(t.slice(firstUntimed).map((x) => (x.k === 'habit' ? x.key : x.k))).toEqual(['steps', 'brisk']);
+    expect(t.slice(firstUntimed).map((x) => (x.k === 'habit' ? x.key : x.k))).toEqual(['brisk']);
   });
   it('counts exactly what the ring counts', () => {
     const ex = (id: string, kind: string, done = false) => ({ id, label: id, kind, mins: 30, s: '', e: '', done });
@@ -202,23 +188,4 @@ describe('the Study tab', () => {
     expect(tabShown('study')).toBe(false);
   });
   afterEach(() => vi.useRealTimers());
-  it('counts the days to the exam, and stops once it has passed', () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-11-16T12:00:00'));
-    setup({}, (c) => {
-      c.settings.exam = '2026-12-27';
-      c.settings.examName = 'Practice Exam';
-    });
-    expect(examCountdown()).toEqual({ days: 41, name: 'Practice Exam', date: '2026-12-27' });
-    setup({}, (c) => {
-      c.settings.exam = '2026-11-16';
-    });
-    expect(examCountdown()).toEqual({ days: 0, name: '', date: '2026-11-16' });
-    setup({}, (c) => {
-      c.settings.exam = '2026-11-01';
-    });
-    expect(examCountdown()).toBeNull();
-    setup();
-    expect(examCountdown()).toBeNull();
-  });
 });

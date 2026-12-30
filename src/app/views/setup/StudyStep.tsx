@@ -9,31 +9,25 @@ import { Input } from '../../components/ui.tsx';
 import { DateField, DurationField, durText, TimeField, usePageSheet } from '../../components/pickers.tsx';
 import { closeSheet, openSheet } from '../../lib/ui.ts';
 import { MAX_PLANS, monthShare } from '../../../shared/model/studyplans.ts';
-import { DN } from '../../../shared/model/dates.ts';
 import { DayPicker } from '../onboarding/fields.tsx';
+import { daysWords } from '../../lib/studyview.ts';
 
-/** A study target in words: "1 h a day", "3 h a week", "12 h a month". */
+/** A study target in words, as Study and Your first week say it (review 4): "1 h on Sat, Sun", "30 min every day",
+ *  "3 h a week", "12 h a month". */
 const subjectLine = (x: F.SubjectDraft): string =>
-  x.target && x.mins > 0
-    ? `${durText(x.mins)} ${x.target === 'daily' ? 'a day' : x.target === 'weekly' ? 'a week' : 'a month'}`
-    : 'Not finished';
+  !x.target || x.mins <= 0
+    ? 'Not finished'
+    : x.target === 'daily'
+      ? x.days.length
+        ? `${durText(x.mins)} ${daysWords(x.days)}`
+        : 'No study days yet'
+      : `${durText(x.mins)} ${x.target === 'weekly' ? 'a week' : 'a month'}`;
 const PRESETS: { v: F.DayPreset; l: string }[] = [
   { v: 'every', l: 'Every day' },
   { v: 'weekdays', l: 'Weekdays' },
   { v: 'weekends', l: 'Weekends' },
   { v: 'custom', l: 'Custom' },
 ];
-const presetText = (x: F.SubjectDraft): string =>
-  x.target !== 'daily'
-    ? ''
-    : x.preset && x.preset !== 'custom'
-      ? (PRESETS.find((p) => p.v === x.preset)?.l ?? '')
-      : x.days.length
-        ? [1, 2, 3, 4, 5, 6, 0]
-            .filter((d) => x.days.includes(d))
-            .map((d) => DN[d])
-            .join(', ')
-        : '';
 
 /** One subject's editor in its sheet (owner, 18 Dec): what it is, a target by day, week or month on the hours and
  *  minutes wheels, the days (daily), and an exam date if there is one. Held until Done (`pick`). */
@@ -176,7 +170,7 @@ export function StudyStep({ d, set }: { d: F.StudyDraft; set: (d: F.StudyDraft) 
                 {/* The time and days under the name, so a long name has the row's width at 320px. */}
                 <span className="lbl">
                   <span className="what">{x.name}</span>
-                  <small>{[subjectLine(x), presetText(x)].filter(Boolean).join(' · ')}</small>
+                  <small>{subjectLine(x)}</small>
                 </span>
               </button>
               <button

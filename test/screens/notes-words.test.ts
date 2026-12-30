@@ -25,7 +25,7 @@ describe('notification words', () => {
     for (const n of ALL) for (const re of NEVER) expect(`${n.title} ${n.body}`, `${n.title} / ${re}`).not.toMatch(re);
   });
   it('Friends ones name only the kind, with no teaser and no name (F6)', () => {
-    for (const k of ['fr', 'fk', 'fc']) {
+    for (const k of ['fr', 'fp']) {
       expect(NOTES[k]?.body).toBe('');
       expect(NOTES[k]?.title).toMatch(/^New /);
     }
@@ -44,5 +44,18 @@ describe('the service worker stays one file', () => {
       readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
     const offenders = walk('src/app').filter((f) => /shared\/notes(\.ts)?['"]/.test(readFileSync(f, 'utf8')));
     expect(offenders).toEqual([]);
+  });
+});
+
+// Tom, 28 Dec: Notification settings shows under each row the words that arrive. The app keeps its own copy (it may
+// not import these); here the two are held together.
+describe('the words Notification settings shows are the words that arrive', () => {
+  it('each kind, title and body, as the service worker shows it', async () => {
+    const { ARRIVES } = await import('../../src/app/lib/notify.ts');
+    const { studyNote } = await import('../../src/shared/notes.ts');
+    for (const [k, n] of Object.entries(ARRIVES))
+      expect(n, k).toEqual(k === 'w' ? workoutNote('18:00') : k === 'y' ? studyNote('19:00') : NOTES[k]);
+    // Every kind a person can switch on is there.
+    for (const k of Object.keys(NOTES)) expect(Object.keys(ARRIVES), k).toContain(k);
   });
 });

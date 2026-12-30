@@ -1,24 +1,22 @@
 // Phase L2: each area's own set-up, in place on its tab the first time it is opened (Planner's on Plan week), and
 // Today's quiet "Finish setting up …" rows. Every card starts filled in from the plan as it is (set-up's usual answers
 // for a new plan, and Planner from the areas already set up), so Done with nothing changed keeps the plan as it is.
+import { AreaStep } from './Flow.tsx';
 import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
-import { GymDays } from './GymDays.tsx';
 import { useState, type ReactNode } from 'react';
-import { answersNow, fixedNow, fixedText } from '../../lib/changes/setup.ts';
+import { answersNow } from '../../lib/changes/setup.ts';
+import { fail } from '../../lib/ui.ts';
 import type { Block, SetupArea } from '../../../shared/model/types.ts';
 import { addD, dayFull, dow, today, wkStart } from '../../../shared/model/dates.ts';
 import { isWorkBlock, workBlocks, type WorkHours } from '../../../shared/model/work.ts';
 import { workNow } from '../../lib/workplan.ts';
 import { WorkEditor } from '../../components/WorkEditor.tsx';
-import { cleanAnswers, recommend, type SplitCard } from '../../../shared/model/trainer.ts';
-import { liftLevel, SPLITS, type SplitKey, splitsForDays } from '../../../shared/model/splits.ts';
-import { ageNow } from '../../lib/born.ts';
 import { MAX_NAME } from '../../../shared/model/validate.ts';
 import { MAX_EXAMS } from '../../../shared/model/studyplans.ts';
 import { AREA_NAME, liftsNow } from '../../lib/areas.ts';
 import { DIET_NAME, DIETS } from '../../lib/diet.ts';
 import { cfg } from '../../lib/docs.ts';
-import { type PlannerAnswers, plannerFrom, plannerNext, type SetupAnswers } from '../../lib/setup.ts';
+import { dietCardProblem, type PlannerAnswers, plannerFrom, plannerNext, type SetupAnswers } from '../../lib/setup.ts';
 import { timeOf } from '../../lib/plan.ts';
 import { dateLimits } from '../../lib/pickers.ts';
 import { pos, span } from '../../lib/weekgrid.ts';
@@ -26,20 +24,12 @@ import * as A from '../../lib/actions.ts';
 import { ChoiceRows, FormError, Input, RadioGrid, RowBtn } from '../../components/ui.tsx';
 import { DateField, TimeField } from '../../components/pickers.tsx';
 import { InfoButton } from '../../components/sheets/about.tsx';
-import { PlanLengthField } from '../../components/PlanLength.tsx';
 import { WeighInChoice } from '../../components/WeighIn.tsx';
 import { weighFreq } from '../../lib/weighins.ts';
 import { DayPicker, Num, WEEK } from '../onboarding/fields.tsx';
-import { FOOD } from '../settings/track.tsx';
-import { FoodPart, Part, type SetAll, type SetAnswer, TrainerPart } from '../onboarding/steps.tsx';
-
-type Act = NonNullable<SetupAnswers['cardioAct']>;
-const ACTS: { v: Act; l: string }[] = [
-  { v: 'run', l: 'Run' },
-  { v: 'cycle', l: 'Cycle' },
-  { v: 'swim', l: 'Swim' },
-  { v: 'row', l: 'Row' },
-];
+import { FOOD_PICKS, type FoodPick, showsTargets, trackOf } from '../../lib/foodlog.ts';
+import { FoodPart, Part, type SetAll, type SetAnswer } from '../onboarding/steps.tsx';
+import { BodyChoice } from './parts.tsx';
 
 /** Puts the focus on the screen's heading once the card has gone, so a screen reader carries on from the top. */
 function afterDone(): void {
@@ -115,113 +105,6 @@ function useAnswers(): [SetupAnswers, SetAnswer, SetAll] {
   const [a, setA] = useState<SetupAnswers>(() => answersNow());
   const set: SetAnswer = (k, v) => setA((o) => ({ ...o, [k]: v }));
   return [a, set, setA];
-}
-
-/** The one-line facts of a split, as set-up's picker shows them. */
-const factLine = (c: SplitCard | undefined): string =>
-  c ? `Each muscle ${c.perMuscle.toLowerCase()} · about ${c.sessionMins} min` : '';
-/** Phase L4, the split picker in set-up: for 2 to 6 workouts a week, the suggested prebuilt split and the others for
- *  that many days (splits.ts), or the workouts as they are. The trainer below asks more and can choose any split. */
-function SplitPart({ a, setA }: { a: SetupAnswers; setA: SetAll }): ReactNode {
-  const n = Math.round(a.lifts);
-  if (n < 1 || n > 6) return null;
-  // As set-up's picker offers them (16 Dec review): one day too, and none marked not for beginners after the first.
-  const ta = cleanAnswers({ ...(a.trainer ?? {}), days: n }),
-    ids = splitsForDays(n, liftLevel(ta.level, ageNow())).filter(
-      (k, i) => i === 0 || !(ta.level === 'new' && SPLITS[k].notNew),
-    ),
-    cards = recommend(ta, ageNow()).cards;
-  return (
-    <Field label="Split">
-      <ChoiceRows label="Split" className="group">
-        {ids.map((id, i) => (
-          <RowBtn
-            key={id}
-            title={SPLITS[id].name}
-            meta={`${i === 0 ? 'Suggested · ' : ''}${factLine(cards.find((c) => c.id === id))}`}
-            checked={a.split === id}
-            onClick={() => setA((o) => ({ ...o, trainer: ta, split: id, lifts: SPLITS[id].days }))}
-          />
-        ))}
-        <RowBtn
-          title="Keep my workouts"
-          checked={!a.split || !ids.includes(a.split as SplitKey)}
-          onClick={() => setA((o) => ({ ...o, split: null }))}
-        />
-      </ChoiceRows>
-    </Field>
-  );
-}
-
-/** Exercise: workouts a week (or the personal trainer's split), how long training runs, a class, an optional cardio
- *  plan, and steps a day. */
-function ExerciseSetup(): ReactNode {
-  const [a, set, setA] = useAnswers(),
-    t = today(),
-    // A cardio plan's fixed sessions are the fewest sessions a week it can have (None stops the plan).
-    fixed = fixedNow();
-  return (
-    <SetupCard area="exercise" onDone={() => A.finishSetup('exercise', a)}>
-      <Part title="Weight training">
-        <Num
-          label="Workouts a week"
-          value={a.lifts}
-          onChange={(v) => setA((o) => ({ ...o, lifts: Math.round(v), split: null }))}
-          max={7}
-        />
-        <SplitPart a={a} setA={setA} />
-        <TrainerPart a={a} setA={setA} />
-        {/* Ongoing (no end date) unless a length is picked: then training runs to a date (Phase K). */}
-        <PlanLengthField
-          label="How long training runs"
-          ongoing
-          weeks={a.dated ? a.weeks : 0}
-          start={t}
-          exam={a.track.study ? a.exam : ''}
-          onPick={(w) => (w ? setA((o) => ({ ...o, dated: true, weeks: w })) : set('dated', false))}
-        />
-      </Part>
-      <Part title="Cardio and classes">
-        <Field label="Cardio sessions a week">
-          <div className="cardiobox">
-            <RadioGrid
-              label="Cardio sessions a week"
-              className="seg tap"
-              items={[0, 1, 2, 3, 4, 5].map((v) => ({ v, l: v ? String(v) : 'None', off: v > 0 && v < fixed }))}
-              value={a.cardio ?? 0}
-              onPick={(v) => set('cardio', v)}
-            />
-            {fixed ? <small>{fixedText(fixed)}</small> : null}
-          </div>
-        </Field>
-        {a.cardio ? (
-          <Field label="Activity">
-            <RadioGrid
-              label="Activity"
-              className="seg tap"
-              items={ACTS}
-              value={a.cardioAct ?? 'run'}
-              onPick={(v) => set('cardioAct', v)}
-            />
-          </Field>
-        ) : null}
-        <div className="grid2">
-          <Input
-            label="Class name"
-            value={a.className}
-            onChange={(v) => set('className', v)}
-            placeholder="e.g. Pilates"
-            max={30}
-          />
-          <Num label="Classes a week" value={a.classes} onChange={(v) => set('classes', Math.round(v))} max={7} />
-        </div>
-      </Part>
-      <Part title="Steps">
-        <Num label="Steps a day" value={a.steps} onChange={(v) => set('steps', Math.round(v))} max={200000} />
-        <small>Set it to 0 to leave steps out.</small>
-      </Part>
-    </SetupCard>
-  );
 }
 
 /** Study: the study plan's name, a daily or weekly target, and its exams if it has any (Phase L5: more than one). */
@@ -324,12 +207,29 @@ function StudySetup(): ReactNode {
   );
 }
 
-/** Diet: the diet type, how food is logged, the day's targets and the weigh-in days. */
+/** Diet: the diet type, how food is tracked (batch E: the same four as set-up, nothing picked), and with an answer that
+ *  shows them the day's targets and Show calories; then the weigh-in days and body measurements (batch F, unticked).
+ *  Done needs an answer, and Just show my targets a goal (as set-up). */
 function DietSetup(): ReactNode {
   const [a, set, setA] = useAnswers(),
-    track = (p: Partial<SetupAnswers['track']>): void => setA((o) => ({ ...o, track: { ...o.track, ...p } }));
+    [pick, setPick] = useState<FoodPick | null>(null),
+    track = (p: Partial<SetupAnswers['track']>): void => setA((o) => ({ ...o, track: { ...o.track, ...p } })),
+    choose = (v: FoodPick): void => {
+      const t = trackOf(v);
+      setPick(v);
+      setA((o) => ({ ...o, track: { ...o.track, food: t.food }, macroBy: t.byMeal ? 'meal' : 'day' }));
+    },
+    targets = pick !== null && showsTargets(trackOf(pick)),
+    done = (): boolean => {
+      const bad = dietCardProblem(pick, a);
+      if (bad) {
+        fail(bad, 'setup-diet');
+        return false;
+      }
+      return A.finishSetup('diet', a);
+    };
   return (
-    <SetupCard area="diet" onDone={() => A.finishSetup('diet', a)}>
+    <SetupCard area="diet" onDone={done}>
       <Part title="What you eat">
         <ChoiceRows label="Diet" className="group">
           {DIETS.map((v) => (
@@ -342,25 +242,21 @@ function DietSetup(): ReactNode {
           ))}
         </ChoiceRows>
         <ChoiceRows label="How you log food" className="group">
-          {FOOD.map((f) => (
-            <RowBtn
-              key={f.k}
-              title={f.t}
-              meta={f.d}
-              checked={(a.track.food === 'mfp' ? 'mfp' : 'meals') === f.k}
-              onClick={() => track({ food: f.k })}
-            />
+          {FOOD_PICKS.map((f) => (
+            <RowBtn key={f.v} title={f.t} meta={f.d} checked={pick === f.v} onClick={() => choose(f.v)} />
           ))}
         </ChoiceRows>
-        <SwitchRow
-          id="su-kcal"
-          t="Show calories"
-          d="Off for protein only"
-          on={a.track.kcal}
-          flip={() => track({ kcal: !a.track.kcal })}
-        />
+        {targets ? (
+          <SwitchRow
+            id="su-kcal"
+            t="Show calories"
+            d="Off for protein only"
+            on={a.track.kcal}
+            flip={() => track({ kcal: !a.track.kcal })}
+          />
+        ) : null}
       </Part>
-      <FoodPart a={a} set={set} setA={setA} />
+      {targets ? <FoodPart a={a} set={set} setA={setA} /> : null}
       {a.track.weight ? (
         <Part
           title="Weigh-ins"
@@ -375,11 +271,14 @@ function DietSetup(): ReactNode {
           <WeighInChoice freq={weighFreq(a.weighDays)} days={a.weighDays} onPick={(v) => set('weighDays', v)} />
         </Part>
       ) : null}
+      {/* Body measurements beside the weigh-ins (batch F, 28 Dec), as the plan has them. */}
+      <BodyChoice on={a.track.body} onFlip={() => track({ body: !a.track.body })} />
     </SetupCard>
   );
 }
 
-/** Planner: waking and bedtime, work, and the gym's days and times when Exercise is on, with the week they make. */
+/** Planner: waking and bedtime and work, with the week they make. The gym's days, time and length are Exercise's (Your
+ *  week, 27 Dec: its set-up asks them, and the workouts give the length), kept as they are here. */
 function PlannerSetup(): ReactNode {
   // C5: with a gym split, the gym days are the split's (one place for them), in session order.
   const split = liftsNow() ? exerciseOf(cfg()).plan?.split : undefined,
@@ -404,26 +303,6 @@ function PlannerSetup(): ReactNode {
         <WorkEditor w={w} set={setW} idp="su-wk" next={false} />
         <small>Work shows on your schedule for planning. It never needs ticking.</small>
       </Part>
-      {gym ? (
-        <Part title="Gym">
-          {split ? (
-            <GymDays
-              label="Gym days"
-              days={p.gymDays}
-              n={split.weekdays.length}
-              hint="Same days as Your workouts in Exercise."
-              onChange={(v) => set('gymDays', v)}
-            />
-          ) : (
-            <DayPicker label="Days you could go to the gym" value={p.gymDays} onChange={(v) => set('gymDays', v)} />
-          )}
-          <div className="grid2">
-            <TimeField label="Weekday time" value={p.gymWeekday} onChange={(v) => set('gymWeekday', v)} />
-            <TimeField label="Weekend time" value={p.gymWeekend} onChange={(v) => set('gymWeekend', v)} />
-          </div>
-          <Num label="Session length (min)" value={p.gymMins} onChange={(v) => set('gymMins', v)} max={240} />
-        </Part>
-      ) : null}
       <Part title="Your week">
         {/* This week, with the work the hours give each day. */}
         <WeekGrid
@@ -453,7 +332,8 @@ export function withWork(sc: Record<number, Block[]>, w: WorkHours, ws: string):
 
 /** An area's set-up card. */
 export function AreaSetup({ area }: { area: SetupArea }): ReactNode {
-  if (area === 'exercise') return <ExerciseSetup />;
+  // Exercise is set up with set-up's own pages, in place (Your week, D9).
+  if (area === 'exercise') return <AreaStep area="exercise" tab />;
   if (area === 'study') return <StudySetup />;
   if (area === 'diet') return <DietSetup />;
   return <PlannerSetup />;

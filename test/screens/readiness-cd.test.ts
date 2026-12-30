@@ -6,6 +6,7 @@ import { createElement, type FunctionComponent } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as A from '../../src/app/lib/actions.ts';
+import { setName } from '../../src/app/lib/changes/plan.ts';
 import { cfg, _setDocsForTest } from '../../src/app/lib/docs.ts';
 import { finishFirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
@@ -117,7 +118,7 @@ describe('R3: the set-up shows the area, with no "n of m" that changes as you go
   it('no line under the title on any page; no progress bar (owner, 23 Dec)', async () => {
     await fresh();
     for (const [page, d] of [
-      ['ex-what', F.exDraft()],
+      ['ex-plan', F.exDraft()],
       ['gym-where', { ...F.exDraft(), gym: true }],
       ['cardio-run', { ...F.exDraft(), cardio: true, cardioActs: ['run'] }],
     ] as const) {
@@ -136,7 +137,7 @@ describe('R4: what is left is said only after Next is tapped with something miss
   it('untouched: no "n left" line', async () => {
     await fresh();
     const h = html('SetupFlow', { view: 'exercise' });
-    expect(h).toContain('data-page="ex-what"');
+    expect(h).toContain('data-page="ex-plan"');
     expect(h).not.toContain('id="fl-left"');
     expect(h).not.toContain('1 left');
     expect(frame({})).not.toContain('2 left');
@@ -184,11 +185,11 @@ describe('R11: one name for each thing', () => {
     expect(priv).not.toMatch(/\bhandles?\b/i);
     expect(priv).toContain('username');
   });
-  it('What you track calls the planner area Your week', () => {
+  it('What you track calls the planner area Your day (Your week until batch D)', () => {
     useDocs();
     setUi({ settings: true, morePage: 'track' });
     const h = html('More');
-    expect(h).toContain('>Your week</b>');
+    expect(h).toContain('>Your day</b>');
     expect(h).not.toContain('>Planner<');
   });
 });
@@ -218,26 +219,6 @@ describe('R12: What you track has one Weigh-ins row', () => {
     expect(cfg().settings.weighDays).toEqual([]);
     setUi({ settings: true, morePage: 'track' });
     expect(html('More')).toMatch(/>Weigh-ins<.*?>Never</);
-  });
-});
-
-describe('R17: a repeated workout day', () => {
-  const day = (name: string) => ({ key: 'x', name, lower: false, items: [] });
-  it('lettered days go on with the next letter: Full body C, not Full body A (2)', () => {
-    expect(F.ownDays([day('Full body A'), day('Full body B')], 3).map((d) => d.name)).toEqual([
-      'Full body A',
-      'Full body B',
-      'Full body C',
-    ]);
-    expect(F.ownDays([day('Full body A'), day('Full body B')], 4).map((d) => d.name)).toEqual([
-      'Full body A',
-      'Full body B',
-      'Full body C',
-      'Full body D',
-    ]);
-  });
-  it('other names keep their number', () => {
-    expect(F.ownDays([day('Push'), day('Pull')], 3).map((d) => d.name)).toEqual(['Push', 'Pull', 'Push (2)']);
   });
 });
 
@@ -320,11 +301,11 @@ describe('P3: one way to write study time on Study and You', () => {
   });
 });
 
-describe("P11: no festive line on a first day's Start here", () => {
+describe('P11: the festive line on day one', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
-  it('Start here has no "days to Christmas"; a day with data still has it', async () => {
+  it('day one has "days to Christmas" as any day does (no Start here since 28 Dec)', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-22T10:00:00'));
     useDocs({}, (c) => {
@@ -333,8 +314,8 @@ describe("P11: no festive line on a first day's Start here", () => {
     await load('views/today/Hero.tsx', 'Hero');
     setUi({ tab: 'today', date: '2026-12-22' });
     const h = html('Hero', { d: '2026-12-22', rec: {}, hhmm: '10:00', subj: null });
-    expect(h).toContain('Start here');
-    expect(h).not.toContain('days to Christmas');
+    expect(h).not.toContain('Start here');
+    expect(h).toContain('3 days to Christmas');
     useDocs({ '2026-12-21': { brisk: 20 } }, (c) => {
       c.settings.start = '2026-12-21';
     });
@@ -450,8 +431,8 @@ describe('R2 (review): set once on this phone too', () => {
     A.setSex('female');
     A.setSex('male');
     expect(cfg().settings.sex).toBe('female');
-    A.setName('Robin', 'Kerr');
-    A.setName('Sam', 'Hale');
+    setName('Robin', 'Kerr');
+    setName('Sam', 'Hale');
     expect([cfg().settings.name, cfg().settings.lastName]).toEqual(['Robin', 'Kerr']);
     A.setBorn('1996-03');
     A.setBorn('1990-01');

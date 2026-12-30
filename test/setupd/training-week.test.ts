@@ -1,0 +1,61 @@
+// Your training week (batch D; Tom's review, 28 Dec, item 6, and the agreed batch A follow-up): "How long" and "Start
+// time", a line under each answer saying what it changes, and a "Cardio start time" beside the gym's. Made-up people.
+import { describe, expect, it } from 'vitest';
+import * as F from '../../src/app/lib/flow.ts';
+import { both, firstRun, freshEach, src } from './helpers.ts';
+
+freshEach();
+
+describe('Your training week: How long and Start time, each answer with its line (item 6)', () => {
+  it('the labels are How long and Start time; Next names them so', () => {
+    firstRun();
+    const g = F.exGaps('ex-lift-week', both({ liftMins: null, gymTime: '' })).map((x) => x.label);
+    expect(g).toEqual(['How long', 'Start time']);
+    const page = src('app/views/setup/YourWeek.tsx');
+    expect(page).toContain('label="How long"');
+    expect(page).toContain('label="Start time"');
+    expect(page).not.toMatch(/Each workout lasts about|Workout time/);
+  });
+  it('the days and the sessions say what they change', () => {
+    expect(F.daysLine(both())).toBe('Workouts and cardio only go on these days.');
+    expect(F.daysLine(both({ cardio: 'no' }))).toBe('Workouts only go on these days.');
+    expect(F.daysLine(both({ gym: false }))).toBe('Cardio only goes on these days.');
+    expect(F.liftsLine(both())).toBe('Exactly this many each week.');
+    expect(F.liftsLine(both({ level: 'new' }))).toBe('Exactly this many each week. New lifters start with up to 3.');
+    expect(F.GYM_TIME_LINE).toBe('Workouts go in your week at this time.');
+  });
+});
+
+describe('Cardio start time (the agreed batch A follow-up)', () => {
+  it('asked beside the gym’s Start time with both planned, on the Cardio page with cardio only; never with Just the days', () => {
+    firstRun();
+    expect(F.cardioTimeOn(both(), 'ex-lift-week')).toBe(true);
+    expect(F.cardioTimeOn(both(), 'ex-cardio')).toBe(false);
+    expect(F.cardioTimeOn(both({ gym: false }), 'ex-cardio')).toBe(true);
+    expect(F.cardioTimeOn(both({ gym: false, cardioActs: [] }), 'ex-cardio')).toBe(false);
+    expect(F.cardioTimeOn(both({ cardio: 'no' }), 'ex-lift-week')).toBe(false);
+    firstRun((c) => {
+      if (c.settings.setup) c.settings.setup.planBy = 'days';
+    });
+    expect(F.cardioTimeOn(both(), 'ex-lift-week')).toBe(false);
+  });
+  it('none set: the automatic rule, said; set: what it does', () => {
+    expect(F.cardioTimeLine(both())).toBe('Not set: after work, or 09:00 on a day without work.');
+    expect(F.cardioTimeLine(both({ cardioTime: '06:30' }))).toBe(
+      'Planned cardio goes in your week at this time. A session with its own time keeps it.',
+    );
+  });
+  it('kept with the plan, and comes back when Exercise is opened again; none set saves none', () => {
+    firstRun();
+    expect(F.fillCardio(F.fillExercise(both({ cardioTime: '06:30' }))).at).toBe('06:30');
+    expect(F.fillCardio(F.fillExercise(both({ cardioTime: '' }))).at).toBeUndefined();
+    expect(F.saveArea('exercise', both({ cardioTime: '06:30' }))).toBeNull();
+    expect(F.draftOf('exercise').cardioTime).toBe('06:30');
+  });
+  it('Your first week’s Times row says the time set', () => {
+    firstRun();
+    expect(F.saveArea('exercise', both({ cardioTime: '06:30' }))).toBeNull();
+    expect(F.timesNow()).toContain('cardio 06:30');
+    expect(F.cardioTimesNow()).toBe('cardio 06:30');
+  });
+});

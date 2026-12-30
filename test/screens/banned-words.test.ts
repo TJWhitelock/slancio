@@ -70,7 +70,11 @@ const BANNED: { what: string; re: RegExp; code?: RegExp[]; allow?: string[] }[] 
     allow: [
       'My physio’s exercises',
       'From your physio',
+      // Batch G (agreed Q2, Tom's review item 20): the person's own entries counted in a workout and in its weekly sets.
+      'from your physio',
       'Your physio may teach this differently. Go with their version.',
+      // What I share (Tom, 28 Dec): physio named as data that never leaves the phone, not a referral.
+      'weight, measurements, meals, habits, physio.',
     ],
   },
 ];

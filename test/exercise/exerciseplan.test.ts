@@ -9,30 +9,34 @@ import { acceptCard, dismissCard } from '../../src/app/lib/changes/goals.ts';
 import { coachCards } from '../../src/app/lib/coaching.ts';
 import { allDocs, cfg, readDay } from '../../src/app/lib/docs.ts';
 import { cardioCardsNow, cardioDone, cardioPlannedOn, easierWeekOn, longestFor } from '../../src/app/lib/exercise.ts';
-import { type CardioPlan, defaultCardio, setFixed } from '../../src/shared/model/cardio.ts';
+import { type CardioPlan, defaultCardio, setFixed, type Longest, type Planned } from '../../src/shared/model/cardio.ts';
 import { cardioCards } from '../../src/shared/model/cardiocards.ts';
 import { emptyStore, lighterWeek, undoAccept, undoKey } from '../../src/shared/model/coach.ts';
 import { addD, clone } from '../../src/shared/model/dates.ts';
 import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanExercise, type ExercisePlan } from '../../src/shared/model/exercise.ts';
 import {
-  cardioClashes,
-  cardioOn,
   chooseSplit,
   exerciseOf,
   exerciseOn,
   legsDays,
+  legsOfPlan,
   saveCardio,
-  saveOwn,
   setGymCadence,
+  cardioWeek,
 } from '../../src/shared/model/exerciseplan.ts';
 import { defaultGoals } from '../../src/shared/model/goals.ts';
 import { cleanHistory, versionOn, withHistory } from '../../src/shared/model/history.ts';
 import { mergePlan } from '../../src/shared/model/merge.ts';
 import { addExercise, fromSplit } from '../../src/shared/model/ownsplit.ts';
+import { legsPositions } from '../../src/shared/model/splits.ts';
 import type { Cfg, Day } from '../../src/shared/model/types.ts';
 import { cleanCfg, cleanDay } from '../../src/shared/model/validate.ts';
 import { MON, useDocs } from '../fixtures.ts';
+
+/** The cardio sessions planned on a day, as its week had them (the app reads them through cardioWeek). */
+const cardioOn = (c: Cfg, d: string, longest: Longest | null): Planned[] =>
+  (cardioWeek(c, d, longest)?.sessions ?? []).filter((s) => s.date === d);
 
 const D = (n: number): string => addD(MON, n);
 const ok = (r: { ok: true; cfg: Cfg } | { ok: false; problem: string }): Cfg => {
@@ -105,13 +109,6 @@ describe('choosing a split', () => {
     expect(c.workouts.own1?.items.map((e) => e.id)).toContain('reardelt');
     const r2 = addExercise(own, 'own2', 'calf');
     if (!r2.ok) throw new Error(r2.problem);
-    const c2 = ok(saveOwn(c, r2.own, D(12)));
-    expect(c2.workouts.own2?.items.map((e) => e.id)).toContain('calf');
-    expect(exerciseOn(c2, D(11))?.own?.days[1]?.items.map((e) => e.id)).not.toContain('calf');
-    // Saving "Your own" while a prebuilt split is in use keeps the workouts as they are.
-    const c3 = ok(saveOwn(ok(chooseSplit(base(), { id: 'ul4' }, D(9))), own, D(10)));
-    expect(c3.order).toEqual(['upa', 'lowa', 'upb', 'lowb']);
-    expect(exerciseOf(c3).plan?.own).toEqual(own);
   });
   it('refuses "Your own" with an empty day, or with nothing to start from', () => {
     const own = fromSplit('fb2');
@@ -142,13 +139,6 @@ describe('the legs days a split brings, for the cardio rules', () => {
     expect(at('fb3')).toEqual([1, 3, 5]);
     expect(at('ppl6')).toEqual([3, 6]);
     expect(legsDays(null)).toEqual([]);
-  });
-  it('the cardio plan’s clashes read them: intervals on Monday before Tuesday’s legs', () => {
-    let c = ok(chooseSplit(base(), { id: 'ul4' }, D(9)));
-    c = ok(
-      saveCardio(c, { ...defaultCardio(D(9)), fixed: [{ id: 'c1', day: 1, act: 'run', type: 'intervals' }] }, D(9)),
-    );
-    expect(cardioClashes(c)).toMatchObject([{ kind: 'before-legs', id: 'c1', other: 2 }]);
   });
 });
 
@@ -403,10 +393,6 @@ describe('in the app', () => {
     // Before the split was chosen: no easier weeks.
     expect(easierWeekOn(D(-5))).toBe(false);
   });
-  it('eating and classes follow training’s dates, from today', () => {
-    expect(ex.setFollow('eating', true, D(9)).ok).toBe(true);
-    expect((cfg().goals as { follow?: unknown }).follow).toEqual({ eating: [[D(9), 1]] });
-  });
 });
 
 describe('the coach leaves lighter weeks to the split’s easier weeks', () => {
@@ -459,4 +445,37 @@ it('nothing here writes to days it was not asked to', () => {
   expect(ex.chooseSplit({ id: 'fb3' }, D(9)).ok).toBe(true);
   expect(ex.saveCardio(TENK(), D(9)).ok).toBe(true);
   expect(months()).toEqual(before);
+});
+
+describe('Your week (27 Dec, D7): each workout lasts about the length asked for', () => {
+  it('is built to fit, kept with the split, and kept when the split is chosen again without one', () => {
+    const c = ok(chooseSplit(base(), { id: 'fb3', level: 'some', length: 30 }, D(9)));
+    expect(exerciseOf(c).plan?.split?.length).toBe(30);
+    for (const k of c.order) expect(c.workouts[k]?.mins ?? 99).toBeLessThanOrEqual(35);
+    const again = ok(chooseSplit(c, { id: 'fb3', aim: 'muscle' }, D(9)));
+    expect(exerciseOf(again).plan?.split?.length).toBe(30);
+    for (const k of again.order) expect(again.workouts[k]?.mins ?? 99).toBeLessThanOrEqual(35);
+  });
+  it('the legs days are read from the workouts as built for that length', () => {
+    const c = ok(chooseSplit(base(), { id: 'ul4', level: 'some', length: 30 }, D(9))),
+      plan = exerciseOf(c).plan ?? null;
+    expect(legsOfPlan(plan)).toEqual(
+      legsPositions(
+        c.order.map((k) => c.workouts[k]?.items ?? []),
+        4,
+      ),
+    );
+  });
+  it('cleaned on the phone and on the server: 30, 45, 60 or 75, anything else dropped', () => {
+    for (const length of [30, 45, 60, 75]) {
+      const c = ok(chooseSplit(base(), { id: 'fb2', length: length as 30 }, D(9)));
+      expect(exerciseOf(cleanCfg(c)).plan?.split?.length).toBe(length);
+    }
+    const c = ok(chooseSplit(base(), { id: 'fb2' }, D(9))),
+      raw = clone(exerciseOf(c).plan) as ExercisePlan;
+    for (const bad of [20, 50, '45', 90, null])
+      expect((cleanExercise({ ...raw, split: { ...raw.split, length: bad } }) as ExercisePlan).split?.length).toBe(
+        undefined,
+      );
+  });
 });

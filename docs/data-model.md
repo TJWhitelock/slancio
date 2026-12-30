@@ -6,8 +6,8 @@ the document; `data` is JSON. Types are in `src/shared/model/types.ts` and every
 
 | Name | Holds | Size |
 |---|---|---|
-| `cfg` | The plan: settings and targets, the weekly schedule, workouts, meal options, check-in cards, guide text | about 6 KB for the starter plan; 12 KB for a fully filled-in plan |
-| `body` | Measurements, progress photo dates, blood results, dismissed cards | grows slowly, by one short entry per measurement, photo date or result |
+| `cfg` | The plan: settings and targets, the weekly schedule, workouts, meal options | about 6 KB for the starter plan; 12 KB for a fully filled-in plan |
+| `body` | Measurements (waist, hips, chest, upper arm, thigh) | grows slowly, by one short entry per measurement |
 | `m-YYYY-MM` | One month of days, keyed by date (`2026-11-21`) | up to about 80 KB for a heavily used month |
 
 A document may not be larger than 256 KB (`MAX_DOC_BYTES`).
@@ -37,12 +37,13 @@ Again nothing is in the documents.
 
 | Table | Holds |
 |---|---|
-| `shares (user, workouts, tops, target, names, protein, updated)` | The switches on "What I share", once saved (no row: nothing is shared) |
+| `shares (user, workouts, tops, target, names, updated)` | The switches on "What I share", once saved (no row: nothing is shared) |
 | `cards (user, week, data, updated)` | The weekly card the person's own app last sent (`src/shared/social.ts` `Card`, at most 2 KB): the week's Monday, and only the areas switched on |
 
-A card from another week shows nothing; every read filters it again by the switches as they are now. Routes: `GET` and
-`PUT /api/social/share`, `PUT /api/social/card` (its own budget, 20 a minute), `GET /api/social/cards` (the people you
-follow) and the card on `GET /api/social/p/:handle` once you follow them.
+A card from another week shows nothing, and the 15-minute run erases cards from before this week; every read filters
+it again by the switches as they are now. Routes: `GET` and
+`PUT /api/social/share`, `PUT /api/social/card` (its own budget, 20 a minute) and the card on
+`GET /api/social/p/:handle` once you follow them.
 
 ## Social: profile pictures
 
@@ -88,6 +89,34 @@ data: written only by the import job (`scripts/recipe-import.ts`, see `docs/reci
 Routes: `GET /api/recipes/status`, `POST /api/recipes/search` (a JSON body, so the search is never in an address or a
 log; one meal at a time, `filters.meal` being required; with `offset`, a page of 20 from it; `seen`, the codes of recipes opened on the phone, puts them after the rest of
 their band) and `GET /api/recipes/:code`. Each reads the live import through the pointer in the same statement.
+
+## After a wipe
+
+The Worker makes its tables with `CREATE TABLE IF NOT EXISTS` and never changes a table that is already there, so a
+release that changes a table needs the database wiped first. The Worker checks the #166 wipe itself
+(`src/worker/schemacheck.ts`): on a Friends profile table with `until` or `findable`, or a reminder stamp table with no
+`endonly`, it answers every signed-in request but Delete all my data (which only erases) with 503 and logs the
+reason "old schema". If the check itself can't be made (a D1 error), it serves as usual and asks again. After any wipe, once the new
+release is on the database, run these five in the D1 console, on each database:
+
+```sql
+-- no kept and no oneoff; 21 tables (D1's own _cf_ tables aside) once the app has been used and recipes imported:
+SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name;
+-- no until and no findable:
+SELECT name FROM pragma_table_info('profiles');
+-- includes endonly:
+SELECT name FROM pragma_table_info('remind_stamp');
+-- no protein (the protein share went in batch J; on a database made before it, drop it with
+-- ALTER TABLE shares DROP COLUMN protein;):
+SELECT name FROM pragma_table_info('shares');
+-- 0:
+SELECT COUNT(*) FROM docs WHERE name = 'cfg' AND json_valid(data) AND json_type(data, '$.settings.health') IS NOT NULL;
+```
+
+The 21 are `blocks`, `cards`, `comments`, `docs`, `follows`, `gens`, `held_handles`, `kudos`, `pics`, `posts`,
+`posts_gone`, `profiles`, `push`, `recipe_imports`, `recipe_live`, `recipes`, `remind`, `remind_stamp`, `sent`,
+`shares` and `social_seen`. D1 Time Travel can still bring back the data from before the wipe for as long as it keeps
+history, so never restore a database to a point before its wipe.
 
 ## A day
 

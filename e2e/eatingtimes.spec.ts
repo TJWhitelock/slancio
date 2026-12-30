@@ -8,6 +8,7 @@ import { test, expect, type Browser, type Page } from '@playwright/test';
 import { fakePush } from './fakepush.ts';
 import { fixturePlan, seed, who } from './fixture.ts';
 import { closeSettings, goTab, openSettings } from './shell.ts';
+import { switchOnAt } from './pick.ts';
 
 /** Wednesday 16 Dec 2026, 12:30. */
 const AT = new Date(2026, 11, 16, 12, 30);
@@ -203,7 +204,7 @@ test('another snack: every lunch recipe at its largest size, then one line and a
   await goTab(page, 'Nutrition');
   await page.locator('#app .topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
   // The Recipes page's own search (the meal's whole list, 25 Dec) is enough: no list need be opened.
-  await expect(app(page).locator('.rctiles .rctile').first()).toHaveText('All lunches2 recipes');
+  await expect(app(page).locator('#rc-h')).toHaveText('2 lunches · sized for yours');
   await page.goto('/#more/nutrition');
   await expect(app(page).locator('.navbar h1', { hasText: 'Nutrition' })).toBeVisible();
   const offer = app(page).locator('.snackoffer');
@@ -254,7 +255,9 @@ test('another snack looks at the first 50 lunch recipes while the list shows 20 
       },
     });
   });
-  await page.evaluate(() => localStorage.setItem('plantracker:recentrecipes', JSON.stringify({ list: ['t-big-2'] })));
+  await page.evaluate(() =>
+    localStorage.setItem('plantracker:recentrecipes', JSON.stringify({ list: [{ c: 't-big-2', m: 'lunch' }] })),
+  );
   await goTab(page, 'Nutrition');
   await page.locator('#app .topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
   // The Recipes page's own page of the meal's list (25 Dec), then Another snack's look at the first 50, with the codes
@@ -263,8 +266,7 @@ test('another snack looks at the first 50 lunch recipes while the list shows 20 
   expect(asked[0]).toMatchObject({ offset: 0, seen: ['t-big-2'] });
   expect(asked[0]).not.toHaveProperty('limit');
   expect(asked[1]).toMatchObject({ offset: 0, limit: 50, seen: ['t-big-2'] });
-  // All lunches: that same page, 20 at a time, not asked again.
-  await app(page).locator('.rctiles .rctile').first().click();
+  // The page is the list: 20 at a time, not asked again.
   await expect(app(page).locator('.rclist > li')).toHaveCount(20);
   await expect(app(page).getByRole('button', { name: 'Show 20 more' })).toBeVisible();
   expect(asked).toHaveLength(2);
@@ -334,8 +336,11 @@ test('meal reminders follow: a morning snack’s reminder, kept but not sent at 
   });
   const notifications = async (): Promise<void> => {
     await openSettings(page);
-    await page.getByRole('button', { name: /^Notification settings/ }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Notification settings' })).toBeVisible();
+    await page
+      .locator('#app')
+      .getByRole('button', { name: /^Notifications$/ })
+      .click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Notifications' })).toBeVisible();
     await expect(page.getByText('Checking this phone…')).toHaveCount(0);
     const main = page.getByRole('switch', { name: 'Notifications on this phone' });
     if ((await main.getAttribute('aria-checked')) !== 'true') await main.click();
@@ -344,7 +349,8 @@ test('meal reminders follow: a morning snack’s reminder, kept but not sent at 
   for (const n of ['Breakfast', 'Morning snack', 'Lunch', 'Afternoon snack', 'Dinner'])
     await expect(page.getByRole('switch', { name: `${n} reminder` })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Evening snack reminder' })).toHaveCount(0);
-  await page.getByRole('switch', { name: 'Morning snack reminder' }).click();
+  // Nothing pre-filled (batch J): its time is picked on the wheels.
+  await switchOnAt(page, 'Morning snack reminder', '10:30');
   await expect(page.getByRole('status').filter({ hasText: 'Notifications saved.' })).toBeVisible();
   await expect.poll(() => sent.at(-1)).toEqual({ amsnack: '10:30' });
   await page.getByRole('switch', { name: 'Breakfast reminder' }).scrollIntoViewIfNeeded();

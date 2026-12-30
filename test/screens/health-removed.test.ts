@@ -10,7 +10,6 @@ import { dayTargets } from '../../src/app/lib/dated.ts';
 import { floorDue, raiseFloor } from '../../src/app/lib/noloss.ts';
 import { finishFirstRun, type FirstRun } from '../../src/app/lib/firstrun.ts';
 import * as F from '../../src/app/lib/flow.ts';
-import * as P from '../../src/app/lib/pages.ts';
 import { PAGES } from '../../src/app/lib/ui.ts';
 import { today } from '../../src/shared/model/dates.ts';
 import { defaultGoals } from '../../src/shared/model/goals.ts';
@@ -91,15 +90,6 @@ describe('the first run', () => {
     };
     expect(await finishFirstRun(run, false, deps)).toBe(true);
     expect(F.flowView()).toBe('exercise');
-    const all = { exercise: true, diet: true, study: true, planner: true };
-    expect(P.aboutProgress(all).parts).toBe(7);
-    expect(P.partsOf(['exercise', 'diet']).map((p) => p.name)).toEqual([
-      'About you',
-      'Exercise',
-      'Nutrition',
-      'Habits',
-      'Your plan',
-    ]);
     expect(F.backOf('exercise', F.exDraft())).toBeNull();
   });
 });
@@ -109,7 +99,7 @@ describe('protections from what the person entered stay', () => {
     ...F.dietDraft(),
     diet: 'any',
     allergens: [],
-    food: 'mfp',
+    food: 'day',
     targets: 'calc',
     age,
     height: 170,
@@ -121,12 +111,12 @@ describe('protections from what the person entered stay', () => {
   });
   it('the plain floors: under 1,200 refused for women', () => {
     useDocs({}, her());
-    const d = { ...F.dietDraft(), diet: 'any', allergens: [], food: 'mfp', targets: 'own', kcal: 1100, protein: 90 };
+    const d = { ...F.dietDraft(), diet: 'any', allergens: [], food: 'day', targets: 'own', kcal: 1100, protein: 90 };
     expect(F.dietGaps('diet-main', d as F.DietDraft).map((g) => g.q)).toContain('kcal');
   });
   it('under 18 from Born: typed targets held at 1,400 with no "use anyway"', () => {
     useDocs({}, her(undefined, `${Number(today().slice(0, 4)) - 16}-01`));
-    const d = { ...F.dietDraft(), diet: 'any', allergens: [], food: 'mfp', targets: 'own', kcal: 1300, kcalOk: 1300 };
+    const d = { ...F.dietDraft(), diet: 'any', allergens: [], food: 'day', targets: 'own', kcal: 1300, kcalOk: 1300 };
     expect(F.dietGaps('diet-main', { ...d, protein: 90 } as F.DietDraft).map((g) => g.q)).toContain('kcal');
   });
   it('BMI under 18.5: no Lose fat', () => {

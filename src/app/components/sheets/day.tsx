@@ -5,6 +5,7 @@ import { WeightInput } from '../UnitInputs.tsx';
 import { useState, type ReactNode } from 'react';
 import { addD, dayFull, dow, fmtD, hm, num, today } from '../../../shared/model/dates.ts';
 import { CLASS_ID, KINDS, OFFS } from '../../../shared/model/defaults.ts';
+import { nextExtraId } from '../../../shared/model/cardio.ts';
 import type { When } from '../../lib/workplan.ts';
 import type { Block, Extra, Kind } from '../../../shared/model/types.ts';
 import { templateOn } from '../../lib/history.ts';
@@ -13,34 +14,46 @@ import { cfg, readDay } from '../../lib/docs.ts';
 import { blockMinutes, hiddenKind, isReminder, isWorkout } from '../../lib/plan.ts';
 import { isFrozen, plannedTimes, trackingOn } from '../../lib/dated.ts';
 import { timesMode } from '../../lib/areas.ts';
+import { logsFood } from '../../lib/foodlog.ts';
+import { macroBy } from '../../lib/macroby.ts';
 import { closeSheet, go, openSheet, setUi, type Sheet, ui } from '../../lib/ui.ts';
 import { ChoiceRows, Input, RowBtn } from '../ui.tsx';
 import { ChoiceField, TimeField, TimeWheelsField } from '../pickers.tsx';
 import { SheetPage, Step } from './frame.tsx';
 import { ClearsSets, Gone, KindSelect } from './parts.tsx';
 
+/** A way of adding: a sheet of its own, or (the body log) a page, with a short line saying what it adds. */
+type AddPath = { l: string; meta: string } & ({ to: Sheet } | { page: string });
 /**
- * The ways of adding to day `d`, for Today's add button: something to do (not on a day off, where nothing is), food
- * (or the MyFitnessPal totals), a weigh-in and study time, each only while its area is tracked, and only up to today.
+ * The ways of adding to day `d`, for Today's add button: something to do (not on a day off, where nothing is), exercise
+ * that wasn't planned (Exercise's "Log something else"), food (or the day's totals), a weigh-in, the body log and study
+ * time, each only while its area is tracked, and only up to today. Every row has a short line (end-to-end review #18).
  */
-/** A way of adding: a sheet of its own, or (the body log) a page. */
-type AddPath = { l: string; meta?: string } & ({ to: Sheet } | { page: string });
 export function addPaths(d: string): AddPath[] {
   // What the day tracked (I-int r3): a day gone by offers what it had then.
   const tr = trackingOn(d),
     rec = readDay(d),
     todo: AddPath[] = rec.off ? [] : [{ l: 'To-do', meta: 'Just this day, or every week', to: { k: 'addItem' } }];
-  // A day to come has had no food, weigh-in or study yet: only something to do can be added to it.
+  // A day to come has had no exercise, food, weigh-in or study yet: only something to do can be added to it.
   if (d > today()) return todo;
+  const xid = tr.train ? nextExtraId(rec.cardio) : null;
   return [
     ...todo,
-    ...(tr.food === 'meals' ? [{ l: 'Food', meta: 'A snack, drink or meal out', to: { k: 'food' } as Sheet }] : []),
-    ...(tr.food === 'mfp' ? [{ l: 'Food', meta: 'The day’s totals', to: { k: 'mfp' } as Sheet }] : []),
-    ...(tr.weight ? [{ l: 'Weigh-in', to: { k: 'weigh', d } as Sheet }] : []),
-    ...(tr.body || cfg().flags.bloods
-      ? [{ l: 'Body log', meta: 'Measurements, photos and blood results', page: 'body' }]
+    ...(xid
+      ? [{ l: 'Exercise', meta: 'A run, ride, swim or class', to: { k: 'cardioLog', d, id: xid } as Sheet }]
       : []),
-    ...(tr.study ? [{ l: 'Study time', to: { k: 'logStudy' } as Sheet }] : []),
+    // Food follows how it is tracked (batch E): the day's totals, or food added (ticking meals, or meal by meal); none
+    // with Just show my targets.
+    ...(tr.food === 'mfp' && macroBy(d) === 'day'
+      ? [{ l: 'Food', meta: 'The day’s totals', to: { k: 'mfp' } as Sheet }]
+      : logsFood(tr)
+        ? [{ l: 'Food', meta: 'A snack, drink or meal out', to: { k: 'food' } as Sheet }]
+        : []),
+    ...(tr.weight
+      ? [{ l: 'Weigh-in', meta: d === today() ? 'Today’s weight' : 'The day’s weight', to: { k: 'weigh', d } as Sheet }]
+      : []),
+    ...(tr.body ? [{ l: 'Body log', meta: 'Measurements', page: 'body' }] : []),
+    ...(tr.study ? [{ l: 'Study time', meta: 'Time you’ve already done', to: { k: 'logStudy' } as Sheet }] : []),
   ];
 }
 
@@ -48,7 +61,7 @@ export function addPaths(d: string): AddPath[] {
 export function AddSheet(): ReactNode {
   const d = ui.date;
   return (
-    <SheetPage title={d === today() ? 'Add to today' : `Add to ${fmtD(d)}`} done>
+    <SheetPage title={d === today() ? 'Add to today' : `Add to ${fmtD(d)}`} close>
       <div className="list">
         {addPaths(d).map((x) => (
           <RowBtn
@@ -500,16 +513,16 @@ function lastWeight(d: string): number | null {
   return null;
 }
 
-/** Logging the body: today's weigh-in, or the Body log page for measurements, photos and blood results. */
+/** Logging the body: today's weigh-in, or the Body log page for measurements. */
 export function BodySheet(): ReactNode {
   const tr = trackingOn(today()),
-    more = tr.body || cfg().flags.bloods;
+    more = tr.body;
   return (
     <SheetPage title="Log body" done>
       <div className="list">
         {tr.weight ? <RowBtn title="Weigh-in" chevron onClick={() => openSheet({ k: 'weigh', d: today() })} /> : null}
         <RowBtn
-          title={more ? 'Measurements, photos and blood results' : 'Body log'}
+          title={more ? 'Measurements' : 'Body log'}
           meta={more ? undefined : 'Every weigh-in, by week'}
           chevron
           onClick={() => {

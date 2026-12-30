@@ -2,10 +2,9 @@
 // programme (its row opens the personal trainer), the lifts' progress (from the Progress tab), the workouts in the
 // plan, and the rules for every session. A finished workout shows its summary (Done.tsx); a workout under way opens full
 // screen (Workout.tsx). The tab shows today only (App.tsx); a workout starts, or changes to another, only on today.
-import { numbersHidden } from '../../lib/hidenumbers.ts';
 import { ActivityCard } from '../../components/ActivityCard.tsx';
 import type { ReactNode } from 'react';
-import { addD, fmtD, today, wkStart } from '../../../shared/model/dates.ts';
+import { fmtD, today } from '../../../shared/model/dates.ts';
 import { areaLabel } from '../../../shared/model/goals.ts';
 import { CLASS_ID, effortLine, RULES0 } from '../../../shared/model/defaults.ts';
 import type { GymLog } from '../../../shared/model/types.ts';
@@ -35,8 +34,6 @@ import { Acc, Check, HeroActions, RowBtn } from '../../components/ui.tsx';
 import { cardioDone, cardioWeekOf, easierWeekOn } from '../../lib/exercise.ts';
 import { planOn, trackingOn, weekStats } from '../../lib/dated.ts';
 import { hasGymPlan } from '../../lib/areas.ts';
-import { readDay } from '../../lib/docs.ts';
-import { habitDone, habitOwed } from '../../lib/habits.ts';
 import { CardioTicks } from './Cardio.tsx';
 import { programmeValue } from './Split.tsx';
 import { Done } from './Done.tsx';
@@ -44,7 +41,7 @@ import { WorkoutRows, workoutDays } from './History.tsx';
 import { LiftsSection } from '../Progress.tsx';
 import { CoachCards, FinishCard } from '../../components/Coach.tsx';
 import { NavBar } from '../../components/NavBar.tsx';
-import { physioOf } from '../../../shared/model/physio.ts';
+import { physioOf, withGym } from '../../../shared/model/physio.ts';
 import { PhysioList } from './Physio.tsx';
 
 /** The effort line for the person's level on a day (AR "Effort"): 3 or more reps left in an easier or lighter week. */
@@ -116,6 +113,8 @@ function NextCard({ d, g }: { d: string; g: GymLog | undefined }): ReactNode {
     n ? `${n} ${n === 1 ? 'exercise' : 'exercises'}` : '',
     // "About 60 min", as the design writes it, with no full stop: the line is a list, not a sentence (L1 r1a #15).
     mn ? `About ${mn} min` : '',
+    // Batch G (Tom's review item 20): the physio entries done with gym sessions, after the workout's own.
+    n && physioOf(cfg()).some(withGym) ? `+ ${physioOf(cfg()).filter(withGym).length} from your physio` : '',
     // Phase L4: the split's easier week (dated: as that week's Monday planned it).
     easierWeekOn(d) ? 'Easier week: fewer sets, same weights' : '',
     ph.light ? `${ph.name}: one fewer set of everything this week` : tipShown ? '' : ph.name,
@@ -235,7 +234,7 @@ function ClassCard({ d, g }: { d: string; g: GymLog }): ReactNode {
           <h2 id="next-h" className="exn">
             {cap(classNoun())}
           </h2>
-          <small>{cfg().copy.classNote || 'Counts towards your sessions this week.'}</small>
+          <small>Counts towards your sessions this week.</small>
         </div>
         {/* Ticked off on the day or after it, never before. */}
         {later ? null : (
@@ -290,32 +289,17 @@ function Recent(): ReactNode {
   );
 }
 
-/** This week (the design's first group): lifts as dots, cardio sessions, classes and steps, each "n of m". Each day by
- *  its own plan (dated.ts weekStats, the dated cardio week, the day's habits). */
+/** This week (the design's first group): lifts as dots, cardio sessions and classes, each "n of m". Each day by its
+ *  own plan (dated.ts weekStats, the dated cardio week). Habits, Steps among them, are seen on Today and in Settings,
+ *  not here (Tom's review, 28 Dec, item 21). With nothing to count, no card. */
 function ThisWeek({ d }: { d: string }): ReactNode {
   const st = weekStats(d),
     s = weekPlan(d).settings,
     cw = cardioWeekOf(d),
     cardio = cw?.sessions ?? [],
     cardioDoneN = cardio.filter((x) => cardioDone(x.date, x.id)).length,
-    ws = wkStart(d),
-    soFar = Array.from({ length: 7 }, (_, i) => addD(ws, i)).filter((x) => x <= today()),
-    stepsOn = (x: string) => planOn(x).habits.find((h) => h.k === 'steps'),
-    hidden = numbersHidden(),
-    showSteps = trackingOn(d).habits && s.show.steps !== false && !!stepsOn(d),
-    steps = soFar.filter((x) => {
-      const h = stepsOn(x);
-      return !!h && habitDone(h, readDay(x));
-    }).length,
-    // Habits (16 Dec): days the steps habit was due (every day unless it has chosen days); a times-a-week one counts
-    // of its times. Done on a day it wasn't due still counts as done (review).
-    owedDays = soFar.filter((x) => {
-      const h = stepsOn(x);
-      return !!h && habitOwed(h, x);
-    }).length,
-    sw = stepsOn(d)?.when,
-    stepsOf = sw && 'times' in sw ? sw.times : Math.max(owedDays, steps),
-    stepsUnit = sw && 'times' in sw ? 'this week' : stepsOf === 1 ? 'day' : 'days';
+    lifts = trackingOn(d).train && (hasGymPlan(weekPlan(d)) || st.lifts > 0);
+  if (!lifts && !cardio.length && !(s.pilates > 0)) return null;
   const dots = Array.from({ length: Math.min(7, st.liftTarget) }, (_, i) => i < st.lifts);
   return (
     <section className="sgroup" aria-labelledby="tw-h">
@@ -324,7 +308,7 @@ function ThisWeek({ d }: { d: string }): ReactNode {
       </h2>
       {/* biome-ignore lint/a11y/noRedundantRoles: Safari drops the list role when list-style is none */}
       <ul className="rows group thisweek" role="list">
-        {trackingOn(d).train && (hasGymPlan(weekPlan(d)) || st.lifts > 0) ? (
+        {lifts ? (
           <li className="row">
             <span className="dot a-gym" aria-hidden="true" />
             <span className="lbl">
@@ -358,20 +342,6 @@ function ThisWeek({ d }: { d: string }): ReactNode {
             <span className="val num">{`${st.classes} of ${st.classTarget}`}</span>
           </li>
         ) : null}
-        {/* A Busy week with nothing ticked owes no days (ranked list 18): no "0 of 0 days". */}
-        {showSteps && stepsOf > 0 ? (
-          <li className="row">
-            <span className="dot a-move" aria-hidden="true" />
-            <span className="lbl">
-              <span className="what">Steps</span>
-              {/* Hide numbers (ranked list 10): no target and no count. */}
-              {hidden ? null : <small className="num">{`${s.steps.toLocaleString('en-GB')} a day`}</small>}
-            </span>
-            {hidden ? null : (
-              <span className="val num">{`${Math.min(steps, stepsOf)} of ${stepsOf} ${stepsUnit}`}</span>
-            )}
-          </li>
-        ) : null}
       </ul>
     </section>
   );
@@ -379,11 +349,10 @@ function ThisWeek({ d }: { d: string }): ReactNode {
 
 /** The rules for every session (on Your programme since 14 Dec). */
 export function Rules(): ReactNode {
-  const r = cfg().copy.rules;
   return (
     <Acc k="rules" title="Rules for every session">
       <ul className="rows">
-        {(r.length ? r : RULES0.map((x) => (x.t === 'Effort' ? { ...x, b: effortOn(today()) } : x))).map((x, i) => (
+        {RULES0.map((x) => (x.t === 'Effort' ? { ...x, b: effortOn(today()) } : x)).map((x, i) => (
           <li key={i} className="row plain">
             <span className="lbl">
               <span>

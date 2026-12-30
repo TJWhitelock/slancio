@@ -10,13 +10,15 @@ import { addD, dayFull, dow, pad, today } from '../../shared/model/dates.ts';
 import { splitDay, timeline } from '../lib/today.ts';
 import { dayCounts, dayTargets, firstDay, isFrozen, pctText, recordTimeline, trackingOn } from '../lib/dated.ts';
 import { mealsWords } from '../lib/macroby.ts';
+import { logsFood } from '../lib/foodlog.ts';
 import { areaOn, displayName, needsSetup, SETUP_AREAS, setupName, toFinish } from '../lib/areas.ts';
 import { cfg, readDay } from '../lib/docs.ts';
+import { actName } from '../lib/cardiowords.ts';
 import { activeGym, cap, classNoun, foodTotals } from '../lib/plan.ts';
 import { CLASS_ID } from '../../shared/model/defaults.ts';
 import { review } from '../lib/week.ts';
-import { go, isOpen, openDay, openSheet, openWeekPage, toast, toggleOpen, ui } from '../lib/ui.ts';
-import { reminders, type StarterItem } from '../lib/reminders.ts';
+import { go, isOpen, openDay, openSheet, openWeekPage, toggleOpen, ui } from '../lib/ui.ts';
+import { reminders } from '../lib/reminders.ts';
 import { hasAnyData } from '../lib/progress.ts';
 import * as A from '../lib/actions.ts';
 import { Acc, RowBtn } from '../components/ui.tsx';
@@ -28,97 +30,23 @@ import { Figures, Hero, subjectKey, subjectOf } from './today/Hero.tsx';
 import { Timeline } from './today/Timeline.tsx';
 import { Habits } from './today/Habits.tsx';
 import { FinishCard } from '../components/Coach.tsx';
-import { showCheck } from '../lib/checkthese.ts';
-import { support } from '../lib/notify.ts';
-import { showRemindOffer, turnOn } from '../lib/remindoffer.ts';
 import { finishCard } from '../lib/goals.ts';
 import { goalsState } from '../lib/coaching.ts';
 
-function Starter({ items }: { items: StarterItem[] }): ReactNode {
-  return (
-    <div className="callout" key="start">
-      <b>Getting started</b>
-      <ul className="check">
-        {items.map((x) => (
-          <li key={x.l} className={x.on ? 'on' : ''}>
-            {x.l}
-            <span className="sr">{x.on ? ', done' : ', not done yet'}</span>
-          </li>
-        ))}
-      </ul>
+const toBody = (): void => go('more', 'body');
+/** Reminders that come and go: measurements when due. */
+function notes(): ReactNode[] {
+  return reminders(today()).map((r) => (
+    <div className="callout" key={r.k}>
+      <b>{r.first ? 'Take your starting measurements' : 'Measurements are due'}</b>
+      <p>Waist, hips, chest, upper arm and thigh. The Body log shows where to measure.</p>
       <div className="btns">
-        <button type="button" className="btn tonal sm" onClick={() => toggleOpen('td-start', true)}>
-          Hide this
+        <button type="button" className="btn sm" onClick={toBody}>
+          Add them
         </button>
       </div>
     </div>
-  );
-}
-
-const toBody = (): void => go('more', 'body');
-/** Reminders that come and go: getting started, measurements, photos, and the plan's own check-in cards. */
-function notes(): ReactNode[] {
-  // On day one the top card already shows the getting-started list, so it isn't repeated here.
-  const fresh = !hasAnyData();
-  return reminders(today(), isOpen('td-start', true))
-    .filter((r) => !(fresh && r.k === 'start'))
-    .map((r) => {
-      if (r.k === 'start') return <Starter key="start" items={r.items} />;
-      if (r.k === 'meas')
-        return (
-          <div className="callout" key="meas">
-            <b>{r.first ? 'Take your starting measurements' : 'Measurements are due'}</b>
-            <p>Waist at the navel, and hips at the widest point.</p>
-            <div className="btns">
-              <button type="button" className="btn sm" onClick={toBody}>
-                Add them
-              </button>
-            </div>
-          </div>
-        );
-      if (r.k === 'photo')
-        return (
-          <div className="callout" key="photo">
-            <b>{r.first ? 'Take your starting photos' : 'Progress photos are due'}</b>
-            <p>Same spot, same light, same clothes. Keep them in your phone's album.</p>
-            <div className="btns">
-              <button type="button" className="btn sm" onClick={A.logPhotos}>
-                I took them today
-              </button>
-            </div>
-          </div>
-        );
-      const c = r.card;
-      return (
-        <div className="callout" key={`c-${c.k}`}>
-          <b>{c.title}</b>
-          {c.text ? <p>{c.text}</p> : null}
-          {c.list.length ? (
-            <ul>
-              {c.list.map((x, i) => (
-                <li key={i}>{x}</li>
-              ))}
-            </ul>
-          ) : null}
-          <div className="btns">
-            {/* Stored cards still say 'progress': the figures are Trends, on You, now (Phase L1). */}
-            {c.go === 'progress' ? (
-              <button type="button" className="btn sm" onClick={() => go('more', 'trends')}>
-                See my numbers
-              </button>
-            ) : null}
-            {c.go === 'body' ? (
-              <button type="button" className="btn sm" onClick={toBody}>
-                Log it
-              </button>
-            ) : null}
-            <button type="button" className="btn tonal sm" onClick={() => A.dismissCard(c.k)}>
-              Done
-            </button>
-          </div>
-        </div>
-      );
-    });
+  ));
 }
 
 /** On Sunday evening and Monday: how the week went, one win, one tip, and a way into next week. */
@@ -216,17 +144,29 @@ function planWeek(date: string): void {
 function DayPages({ d }: { d: string }): ReactNode {
   const tr = trackingOn(d),
     g = activeGym(d),
+    // Cardio and classes logged that day count too (batch C review: a ride logged from + read "Nothing logged").
+    runs = readDay(d).cardio ?? [],
+    runWords = runs.length === 1 ? actName(runs[0]?.act ?? 'run') : runs.length ? `${runs.length} sessions` : '',
     gymWords = !g?.choice
-      ? 'Nothing logged'
-      : g.choice === 'none'
-        ? 'No workout'
-        : g.choice === CLASS_ID
-          ? `${cap(classNoun())}${g.done ? ' · done' : ''}`
-          : `${cfg().workouts[g.choice]?.name ?? 'Workout'} · ${g.done ? 'done' : d > today() ? 'planned' : 'not finished'}`,
+      ? runs.length === 1
+        ? `${runWords} · done`
+        : runs.length
+          ? `${runWords} done`
+          : 'Nothing logged'
+      : [
+          g.choice === 'none'
+            ? 'No workout'
+            : g.choice === CLASS_ID
+              ? `${cap(classNoun())}${g.done ? ' · done' : ''}`
+              : `${cfg().workouts[g.choice]?.name ?? 'Workout'} · ${g.done ? 'done' : d > today() ? 'planned' : 'not finished'}`,
+          runWords,
+        ]
+          .filter(Boolean)
+          .join(' · '),
     p = Math.round(foodTotals(d).p),
     target = dayTargets(d).protein;
   // Nothing before the plan began (L1 r2 #1): its pages would have nothing to show.
-  if (d < firstDay() || (!tr.train && (tr.food === 'off' || d > today()))) return null;
+  if (d < firstDay() || (!tr.train && (!logsFood(tr) || d > today()))) return null;
   return (
     <div className="list group daypages" role="group" aria-label={`${dayFull(dow(d))}, by area`}>
       {tr.train ? (
@@ -238,12 +178,12 @@ function DayPages({ d }: { d: string }): ReactNode {
           onClick={() => openDay('gym', d)}
         />
       ) : null}
-      {/* Food is logged on the day or after it. */}
-      {tr.food === 'off' || d > today() ? null : (
+      {/* Food is logged on the day or after it; with Just show my targets there is nothing logged to open. */}
+      {!logsFood(tr) || d > today() ? null : (
         <RowBtn
           title="Nutrition"
           meta={
-            // With "Tick it's done" (18 Dec): the meals ticked, no macros.
+            // With "Tick meals" (18 Dec): the meals ticked, no macros.
             tr.food === 'mfp'
               ? target > 0
                 ? `${p} of ${target} g protein`
@@ -270,89 +210,6 @@ export function Today(): ReactNode {
   );
 }
 
-/** First run phase 2: what of the old starting point is still in the plan, each row opening where it changes. */
-function CheckCard(): ReactNode {
-  const items = showCheck();
-  return (
-    <section className="card" aria-labelledby="td-check">
-      <h2 className="title2" id="td-check">
-        Check these
-      </h2>
-      <div className="list group">
-        {items.map((x) => (
-          <button key={x.k} type="button" className="row rowb" onClick={() => go('more', x.page)}>
-            <span className="lbl">
-              <span className="what">{x.title}</span>
-            </span>
-            <span className="val num">{x.value}</span>
-            <svg className="ic" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M9 5l7 7-7 7" />
-            </svg>
-          </button>
-        ))}
-      </div>
-      <button type="button" className="btn tonal" onClick={() => A.checkedDefaults(items.map((x) => x.k).join(' '))}>
-        These are right
-      </button>
-    </section>
-  );
-}
-
-/** The offer of a reminder before workouts (16 Dec): once, after the first tick. */
-function RemindOffer(): ReactNode {
-  const [busy, setBusy] = useState(false);
-  // An iPhone not yet on the Home Screen (phase 2): the same card, with the steps in place of Turn on.
-  if (support() === 'install')
-    return (
-      <section className="card" aria-labelledby="td-remind">
-        <h2 className="title2" id="td-remind">
-          Want a reminder before your next workout?
-        </h2>
-        <small>On iPhone, notifications work once Slancio is on your Home Screen.</small>
-        <div className="btns">
-          <button type="button" className="btn" aria-haspopup="dialog" onClick={() => openSheet({ k: 'iphoneSteps' })}>
-            Show me how
-          </button>
-          <button type="button" className="btn tonal" onClick={() => A.noRemindOffer()}>
-            No thanks
-          </button>
-        </div>
-      </section>
-    );
-  return (
-    <section className="card" aria-labelledby="td-remind">
-      <h2 className="title2" id="td-remind">
-        Want a reminder before your next workout?
-      </h2>
-      <small>“Workout at 18:00”, 15 minutes before. Change it in Notification settings.</small>
-      <div className="btns">
-        <button
-          type="button"
-          className="btn"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            const r = await turnOn();
-            setBusy(false);
-            toast(
-              r === 'on'
-                ? 'Reminder on. You’ll get it 15 minutes before each workout.'
-                : r === 'blocked'
-                  ? 'Notifications are switched off for Slancio. Allow them in your settings, then try again.'
-                  : 'Couldn’t turn it on. Try again in Notification settings.',
-            );
-          }}
-        >
-          Turn on
-        </button>
-        <button type="button" className="btn tonal" disabled={busy} onClick={() => A.noRemindOffer()}>
-          No thanks
-        </button>
-      </div>
-    </section>
-  );
-}
-
 /**
  * The notices of the day (combined review, 14 Dec): a goal finished and the
  * week's review, stacked into one slim row (the first, and how many more) so the schedule starts on the first
@@ -376,9 +233,6 @@ function Notices(): ReactNode {
       line: `${rv.title === 'Last week' ? 'Last week’s' : 'Your week’s'} review is ready`,
       card: <WeekReview />,
     });
-  // First run phase 2: a plan made before the set-up flow, with the old starting point still in it.
-  if (showCheck().length) list.push({ k: 'check', line: 'Check what was filled in for you', card: <CheckCard /> });
-  if (showRemindOffer()) list.push({ k: 'remind', line: 'A reminder before your workouts?', card: <RemindOffer /> });
   const first = list[0],
     open = isOpen('td-notices', false),
     shownKeys = list.map((x) => x.k).join(' ');
@@ -440,8 +294,6 @@ function SetupCard(): ReactNode {
           ))}
         </div>
       ) : null}
-      {/* The score from day one (first-run review). */}
-      {numbersHidden() ? null : <p className="m0 small">A good week is 75% of what you plan.</p>}
       <button
         type="button"
         className="textbtn self-start"
@@ -471,7 +323,7 @@ function DayView(): ReactNode {
     fresh = !hasAnyData();
   return (
     <>
-      <DayStrip />
+      <DayStrip dateTop />
       {/* A first run (combined review, 14 Dec): one set-up card with the areas as its checklist, in place of the hero,
           the tiles and the notices, until something is logged. */}
       {setup ? <SetupCard /> : null}

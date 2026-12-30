@@ -52,10 +52,11 @@ test('the hub: grouped rows with their values, Appearance, Add to Calendar and S
   for (const g of ['Your plan', 'App', 'Your data'])
     await expect(app.getByRole('heading', { level: 2, name: g, exact: true })).toBeVisible();
   // Rows say their current value, so it is read with the name.
-  await expect(app.getByRole('button', { name: 'What you track, 4 of 4 areas' })).toBeVisible();
+  // What you track lists what is on (review #28), not a count of areas.
+  await expect(app.getByRole('button', { name: /^What you track, Workouts, food, study, habits/ })).toBeVisible();
   await expect(app.getByRole('button', { name: /^Exercise, Your own · 3 days/ })).toBeVisible();
-  // Tick it's done (18 Dec): the diet only, no protein.
-  await expect(app.getByRole('button', { name: /^Nutrition, Vegetarian$/ })).toBeVisible();
+  // Tick meals (18 Dec): the diet and how food is tracked, no protein (review #28).
+  await expect(app.getByRole('button', { name: /^Nutrition, Vegetarian · tick meals$/ })).toBeVisible();
   await expect(app.getByRole('button', { name: 'Appearance, Berry · Auto' })).toBeVisible();
   // No Targets and dates or Goals pages (their values are on each area's page).
   await expect(app.getByRole('button', { name: /^(Targets and dates|Goals)/ })).toHaveCount(0);
@@ -472,7 +473,9 @@ test('programmes live on Exercise, meal ideas and the shopping list on Diet, the
   await expect(title(page, 'Week review')).toBeVisible();
   await expect(app.locator('table.weekgrid')).toBeVisible();
   await app.locator('.weekgrid tbody th button').nth(2).click(); // a day to a row since the small fixes (11 Dec)
-  await expect(page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( \d{4})?$/ }),
+  ).toBeVisible();
   await expect(here(page)).toHaveText('Today');
   await expect(page.locator('.daynav .dayb[aria-current="true"]')).toBeFocused();
   // Its own address too.
@@ -547,17 +550,19 @@ test('You has Week review and Trends; body logging is a + on the weight chart an
   await expect(title(page, 'Body log')).toBeVisible();
   await expect(app.getByRole('heading', { name: 'Measurements' })).toBeVisible();
   await app.getByRole('button', { name: 'Back to Today' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/ })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( \d{4})?$/ }),
+  ).toBeVisible();
   await expect(here(page)).toHaveText('Today');
   await toTrends(page);
   // The + on the weight chart: a weigh-in, or the whole body log.
   await app.getByRole('button', { name: 'Log body' }).first().click();
   await expect(sheet(page).getByRole('heading', { name: 'Log body' })).toBeVisible();
   await sheet(page)
-    .getByRole('button', { name: /^Measurements, photos/ })
+    .getByRole('button', { name: /^Measurements/ })
     .click();
   await expect(title(page, 'Body log')).toBeVisible();
-  await expect(app.getByLabel('Waist (cm)')).toBeVisible();
+  await expect(app.getByRole('button', { name: /^Add measurements/ })).toBeVisible();
 });
 
 test('Your week: a day opens its editor (segmented days), and copying is a sheet', async ({ browser, baseURL }) => {
@@ -565,7 +570,7 @@ test('Your week: a day opens its editor (segmented days), and copying is a sheet
   const page = await open(browser, baseURL, 'choicesheets@example.com');
   const app = page.locator('#app');
   await page.goto('/#more/schedule');
-  await expect(title(page, 'Your week')).toBeVisible();
+  await expect(title(page, 'Your day')).toBeVisible();
   await app.getByRole('button', { name: /^Wednesday/ }).click();
   await expect(title(page, 'Edit a day')).toBeVisible();
   const days = app.getByRole('radiogroup', { name: 'Day' });

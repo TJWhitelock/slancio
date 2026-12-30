@@ -1,5 +1,5 @@
 // Running batch 2, #14–#16 (owner 18 Dec, recommended answers): "Train for something". What for, a date or none, your
-// longest run in the last 30 days, how long you've been running, which days you can run (never "how many") and the
+// longest run in the last 30 days, how long you've been running, which days you could run (never "how many") and the
 // long run's day; then the plan shown before it's saved, with the date check (§2.13): when it's short, what it
 // reaches and four equal choices, nothing picked; far too short, the plan isn't built for that distance and date.
 import { Fragment, type ReactNode, useState } from 'react';
@@ -12,6 +12,10 @@ import {
   fitWords,
   FROM_RANGE,
   fromOnPick,
+  type Fourth,
+  fourthDays,
+  fourthFits,
+  fourthMins,
   goalAct,
   goalCarry,
   goalAmt,
@@ -39,6 +43,7 @@ import {
 import * as A from '../../lib/actions.ts';
 import { exercisePlan, longestOf, paceNow } from '../../lib/exercise.ts';
 import { cfg } from '../../lib/docs.ts';
+import { exerciseOf } from '../../../shared/model/exerciseplan.ts';
 import { gymDayOptions, splitWord } from '../../../shared/model/gymdays.ts';
 import { weekWords } from '../../lib/cardiowords.ts';
 import { fail } from '../../lib/ui.ts';
@@ -58,6 +63,12 @@ function weeks0(g: Goal | null): string | null {
   return (w.find((x) => x.kind === 'build') ?? w[0])?.monday ?? null;
 }
 
+/** The days you could train (set-up's "Days you could train") without the gym days: where a goal plan's sessions go
+ *  to start with. [] when they weren't given. */
+function freeTrainDays(): number[] {
+  const gym = exerciseOf(cfg()).plan?.split?.weekdays ?? [];
+  return (cfg().settings.trainDays ?? []).filter((d) => !gym.includes(d));
+}
 export function GoalSheet(): ReactNode {
   const t = today(),
     base: CardioPlan = exercisePlan().plan?.cardio ?? { ...defaultCardio(t), own: true },
@@ -85,13 +96,17 @@ export function GoalSheet(): ReactNode {
     [newer, setNewerRaw] = useState<'newer' | 'longer' | null>(
       cur ? (cur.newer ? 'newer' : 'longer') : runningFor(base.runLevel, base.runFrom, t),
     ),
-    [days, setDaysRaw] = useState<number[]>(cur?.days ?? []),
+    // Your week (27 Dec): a new plan's days start from the days you could train, without the gym days.
+    [days, setDaysRaw] = useState<number[]>(() => cur?.days ?? freeTrainDays()),
     [longDay, setLongDayRaw] = useState<number | null>(cur?.longDay ?? null),
     [taper2, setTaper2Raw] = useState<'three' | 'two'>(cur?.taper2 ? 'two' : 'three'),
     // Race plans 6a: the gym days for the plan (B3) and lining up the gym's easier weeks (D1), nothing picked. Changing
     // the plan leaves the gym as it is until a row is picked.
     [gymN, setGymN] = useState<number | null>(null),
     [lineUp, setLineUp] = useState<'yes' | 'no' | null>(cur ? (cur.lineUp ? 'yes' : null) : null),
+    // Batch G (running row 20): the fourth easy session, nothing picked until tapped (a plan being changed keeps its
+    // answer).
+    [fourth, setFourth] = useState<Fourth | null>(cur?.fourth ?? null),
     // 6b: another activity (a run to a ride) asks its own longest session, from its logs; a value typed for the same
     // activity stays (review).
     setDist = reset((d: GoalDist) => {
@@ -133,6 +148,8 @@ export function GoalSheet(): ReactNode {
           // Kept from the plan being changed: a run plan's pick-ups, walk breaks and recent time (cleanGoal keeps what
           // fits), its gym days, leg exercises for after the race, and lighter weeks in the same activity.
           ...goalCarry(cur, dist),
+          // Kept only where it is asked (cleanGoal).
+          ...(fourth ? { fourth } : {}),
         }
       : null,
     built = goal ? buildGoal(goal) : null,
@@ -155,7 +172,7 @@ export function GoalSheet(): ReactNode {
       !dated || (dated === 'date' && !date) ? 'the date' : '',
       from.trim() === '' ? `your longest ${noun}` : '',
       run && newer == null ? 'how long you’ve been running' : '',
-      !days.length ? `the days you can ${noun}` : '',
+      !days.length ? `the days you could ${noun}` : '',
       ld == null && days.length ? `the long ${noun}’s day` : '',
     ].filter(Boolean);
     if (missing.length) {
@@ -189,8 +206,10 @@ export function GoalSheet(): ReactNode {
       fail('Choose one of the options.');
       return;
     }
-    const { lineUp: _l, ...rest } = g,
-      pick = gymOpts.find((o) => o.n === gymN) ?? null;
+    const { lineUp: _l, fourth: _f, ...kept } = g,
+      pick = gymOpts.find((o) => o.n === gymN) ?? null,
+      // Re-review nit: the fourth session only with a day for it, as the row says, with the gym days picked here.
+      rest = g.fourth && fourthFree.length ? { ...kept, fourth: g.fourth } : kept;
     A.startGoalPlan(
       { ...base, own: true, goal: lineUp === 'yes' && lined.length ? { ...rest, lineUp: true } : rest },
       pick,
@@ -212,6 +231,14 @@ export function GoalSheet(): ReactNode {
     switches = gymOpts.some((o) => o.split !== curSplit?.id),
     // D1: the plan's easier weeks, to line the gym's up with (asked only with a split, and easier weeks to line up).
     lined = chosen && curSplit ? easierWeekNos(chosen) : [];
+  // Open point 3: the days the fourth session could take (the days you could train less weights and the runs).
+  const fourthFree = chosen
+    ? fourthDays(
+        chosen,
+        cfg().settings.trainDays,
+        gymOpts.find((o) => o.n === gymN)?.days ?? (cfg().settings.lifts > 0 ? (curSplit?.weekdays ?? []) : []),
+      )
+    : [];
   const weeks = (() => {
     const g = final() ?? goal;
     return g ? buildGoal(g).weeks : [];
@@ -241,7 +268,7 @@ export function GoalSheet(): ReactNode {
           ))}
         </ChoiceRows>
       </div>
-      <div className="f">
+      <div className="f segbox">
         <span aria-hidden="true">{run ? 'Race day' : 'Event day'}</span>
         <RadioGrid
           label={run ? 'Race day' : 'Event day'}
@@ -271,7 +298,7 @@ export function GoalSheet(): ReactNode {
       />
       {logged && !cur && run ? <small className="fhint">From your runs.</small> : null}
       {run ? (
-        <div className="f">
+        <div className="f segbox">
           <span aria-hidden="true">How long you’ve been running</span>
           <RadioGrid
             label="How long you’ve been running"
@@ -284,7 +311,7 @@ export function GoalSheet(): ReactNode {
           />
         </div>
       ) : null}
-      <DayPicker label={`Days you can ${noun}`} value={days} onChange={setDays} />
+      <DayPicker label={`Days you could ${noun}`} value={days} onChange={setDays} />
       {days.length ? (
         <div className="f">
           <span aria-hidden="true">{`Long ${noun} on`}</span>
@@ -293,12 +320,13 @@ export function GoalSheet(): ReactNode {
             items={[...days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => ({ v: d, l: DN[d] ?? '' }))}
             value={ld}
             onPick={setLongDay}
+            className="chips tap"
             wrap
           />
         </div>
       ) : null}
       {dist === 'marathon' ? (
-        <div className="f">
+        <div className="f segbox">
           <span aria-hidden="true">Easing off before the day</span>
           <RadioGrid
             label="Easing off before the day"
@@ -340,6 +368,44 @@ export function GoalSheet(): ReactNode {
             <small className="foot">{`With 1 or 2 days the plan uses full-body workouts. ${splitWord(curSplit.id)} is offered back when the plan ends.`}</small>
           ) : null}
         </section>
+      ) : null}
+      {chosen && fourthFits(chosen) && !fourthFree.length ? (
+        // Open point 3: no day for it, said instead of offering it.
+        <div className="f fourth" data-q="goal-fourth">
+          <small className="fhint">
+            A fourth easy session would fit this plan, but every day you could train has a run or weights.
+          </small>
+        </div>
+      ) : chosen && fourthFits(chosen) ? (
+        // Batch G (running row 20; the cross-training research, change 5): equal choices, none picked.
+        <div className="f fourth" data-q="goal-fourth">
+          <span className="flab" id="goal-fourth">
+            A fourth easy session fits here: a run, or a ride, swim or row.
+          </span>
+          <div className="chips tap" role="group" aria-labelledby="goal-fourth">
+            {(
+              [
+                ['run', 'Run'],
+                ['cycle', 'Ride'],
+                ['swim', 'Swim'],
+                ['row', 'Row'],
+                ['none', 'No fourth session'],
+              ] as const
+            ).map(([v, l]) => (
+              <button
+                key={v}
+                type="button"
+                className={`chip${fourth === v ? ' on' : ''}`}
+                aria-pressed={fourth === v}
+                onClick={() => setFourth(fourth === v ? null : v)}
+              >
+                {fourth === v ? <span aria-hidden="true">✓ </span> : null}
+                {l}
+              </button>
+            ))}
+          </div>
+          <small className="fhint">{`Easy effort, about ${fourthMins(chosen)} min, in the weeks the long run passes two hours.`}</small>
+        </div>
       ) : null}
       {goal && built ? (
         <section className="sgroup" aria-labelledby="goal-plan">

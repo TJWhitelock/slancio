@@ -10,6 +10,7 @@
 import { addD, clone, dow, earlier } from './dates.ts';
 import { defaultCfg } from './defaults.ts';
 import { cleanFrozen, type Frozen } from './cardio.ts';
+import { utf8Bytes } from '../limits.ts';
 import {
   applyOwnDelta,
   cleanExercise,
@@ -43,7 +44,7 @@ import { type Block, type Cfg, type Habit, NUM_SETTINGS, type Settings } from '.
 /** The settings the counts read, and so are dated: the number targets, the weigh-in days, the areas tracked, the
  *  rows shown, and the exam date and easing before it (their fortnight changes a week's targets and sets, I-int r4 #1),
  *  the study plans (Phase L5: their targets and exams; null in a change for "not stored yet", studyplans.ts) and the
- *  diet type (Phase L6: which meal ideas a day offers) and the work hours (Phase L3: where the Planner fits the day
+ *  diet type (Phase L6) and the work hours (Phase L3: where the Planner fits the day
  *  around; null in a change for "not stored yet", work.ts) and the set-up (follow-ups, 14 Dec: the areas still to set
  *  up, whose rows a day neither shows nor counts; null in a change for "not stored yet"). Everything else in settings
  *  (look, names, the plan's start and length) is not. */
@@ -61,7 +62,7 @@ export const DATED_SETTINGS = [
   // Ranked list 7 (17 Dec): the study plans paused (null in a change for "none paused yet").
   'pausedPlans',
   'studyMonth',
-  // Track macros meal by meal or by the day's total (18 Dec), from the day it was switched.
+  // Macros meal by meal or by the day's total (18 Dec), from the day it was switched.
   'macroBy',
   // Eating times (22 Dec): the day's meal rows and count, from the day it was changed (null in a change: 4).
   'eats',
@@ -108,9 +109,10 @@ export type ExBefore = Partial<Record<ExercisePart, unknown>> & { whole?: unknow
  * - `weeks`: [liftTarget, classTarget, studyTarget (hours), briskTarget, protein target, areas, good, study
  *   hours a week as set]. Good was 1 or 0 before 14 Dec; since, 100 plus the week's score as a whole percentage
  *   (100 to 200), or 99 when it had nothing to score (app dated.ts frozenScore). Older apps read either as not good.
- * - `names`: the daily habits' names by key ({ steps: "10,000 steps" }), for a frozen day's habit rows (I-int r3), as
- *   their plan is no longer kept. Kept as runs, as `targets` are, so a habit renamed within the frozen span keeps on
- *   each day the name it had that day.
+ * - `habitNames`: each daily habit's names by key, for a frozen day's habit rows (I-int r3), as their plan is no longer
+ *   kept: [first day, name] in date order, '' for not in that day's plan from then. An entry only where that habit
+ *   changes (review item 8, Tom, 29 Dec), so a habit renamed within the frozen span keeps on each day the name it had
+ *   that day, and a rename costs one entry, not a copy of every habit's name.
  * - `exam`: the exam date ('' for none) and whether training eased before it (1 or 0), for a frozen day's exam line
  *   and exam fortnight (I-int r4 #1), as their plan is no longer kept. Kept as runs, as `targets` are.
  * Areas are bits: train 1, study 2, habits 4, weight 8, body 16, kcal 32, food meals 64, food mfp 128.
@@ -121,16 +123,13 @@ export interface Ledger {
   days: Record<string, number[]>;
   targets: Record<string, number[]>;
   weeks: Record<string, number[]>;
-  names?: Record<string, Record<string, string>>;
+  habitNames?: Record<string, [string, string][]>;
   exam?: Record<string, [string, number]>;
-  /** Phase L4 (r1 #4): what frozen days read from the exercise plan, as they read it when frozen: each day's planned
-   *  cardio sessions (cardio.ts Frozen), the Mondays of the gym split's easier weeks, and the split chosen (runs, as
-   *  `targets` are; null for none). */
-  ex?: { cardio: Record<string, Frozen[]>; easier: string[]; split: Record<string, unknown> };
-  /** Phase L5: which exam a frozen day's exam was, as runs: [plan id, exam id, the exam's own name, its plan's name]
-   *  ('' four times for none). Names show as they are now (renames reach days gone by, L5 r2 #1): the app looks the
-   *  ids up in the plans as they are, and uses the names kept here only for a plan or exam removed since. */
-  examRefs?: Record<string, [string, string, string, string]>;
+  /** Phase L4 (r1 #4): what frozen days read from the exercise plan, as they read it when frozen: the planned cardio
+   *  sessions (cardio.ts Frozen) a week at a time, [Monday, each day's Monday to Sunday] in date order, an entry only
+   *  where the week differs from the week before (review item 8b, Tom, 29 Dec); the Mondays of the gym split's easier
+   *  weeks; and the split chosen (runs, as `targets` are; null for none). */
+  ex?: { cardioWeeks: [string, Frozen[][]][]; easier: string[]; split: Record<string, unknown> };
   /** Macros tracked meal by meal (18 Dec), as runs: 1 or 0. */
   macro?: Record<string, number>;
 }
@@ -139,6 +138,8 @@ export const LEDGER_DAY = 12,
   LEDGER_TARGETS = 8,
   LEDGER_WEEK = 8;
 const EMPTY_DAY = [0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0];
+/** A week with no cardio sessions. */
+const NO_CARDIO: Frozen[][] = [[], [], [], [], [], [], []];
 export interface History {
   v: 1;
   changes: Change[];
@@ -148,8 +149,6 @@ export interface History {
  *  changes into the ledger (compactHistory); MAX_CHANGES is only a backstop. */
 export const MAX_HISTORY_BYTES = 150_000;
 export const MAX_CHANGES = 2_000;
-/** The plan version a history is cleaned for when none is given: the one validate.ts writes. */
-const PLAN_V = 4;
 
 /** JSON with object keys in a fixed order, so the same value always gives the same text however it was built. */
 export function stable(v: unknown): string {
@@ -288,10 +287,10 @@ export function record(prev: Cfg, next: Cfg, today: string): History | undefined
   if (newer(prev)) return (prev as DatedCfg).history as History;
   const changes = clone(historyOf(prev)?.changes ?? []),
     d = diff(prev, next),
-    lastOn = changes[changes.length - 1]?.on;
+    lastChange = changes[changes.length - 1]?.on;
   // The exercise plan as it was before today's changes (the day before the last change, when that was today), so a
   // second change the same day is recorded against how the day started (r1 #4).
-  const startEx = lastOn && lastOn >= today ? versionOn(prev, addD(lastOn, -1)).exercise : prev.exercise,
+  const startEx = lastChange && lastChange >= today ? versionOn(prev, addD(lastChange, -1)).exercise : prev.exercise,
     ex = exDiff(startEx, next.exercise);
   if (d || ex) {
     const last = changes[changes.length - 1];
@@ -340,13 +339,11 @@ export interface Judge {
   exam?(d: string): [string, number];
   /** Phase L4: what a day reads from the exercise plan (exerciseplan.ts exerciseJudge). */
   exercise?(d: string): { cardio: Frozen[]; easier: boolean; split: unknown };
-  /** Which exam the day's exam is (Phase L5): [plan id, exam id, its own name, its plan's name]. */
-  examRef?(d: string): [string, string, string, string];
   /** Macros tracked meal by meal that day (18 Dec): 1 or 0. */
   macro?(d: string): number;
 }
-/** The size of a stored history, in characters of JSON. */
-export const historyBytes = (cfg: Cfg): number => JSON.stringify((cfg as DatedCfg).history ?? null).length;
+/** The size of a stored history, in bytes of JSON (UTF-8, as the server counts it). */
+export const historyBytes = (cfg: Cfg): number => utf8Bytes(JSON.stringify((cfg as DatedCfg).history ?? null));
 /** Whether the history is past its budget and should be compacted. */
 export const overBudget = (cfg: Cfg, budget = MAX_HISTORY_BYTES): boolean =>
   historyBytes(cfg) > budget || (historyOf(cfg)?.changes.length ?? 0) > MAX_CHANGES;
@@ -368,10 +365,15 @@ export function compactHistory(cfg: Cfg, judge: Judge, opts: { from: string; tod
   const target = opts.target ?? Math.floor(MAX_HISTORY_BYTES * 0.6),
     changes = [...h.changes],
     limit = freezeLimit(opts.today);
-  const size = () => JSON.stringify({ v: 1, changes, ledger: h.ledger }).length;
+  // Measured once, then each dropped change's own bytes (and its comma) taken off: rebuilding the whole history's JSON
+  // on every pass took up to a second on a long history (byte-count review, 29 Dec).
+  let size = utf8Bytes(JSON.stringify({ v: 1, changes, ledger: h.ledger }));
   const dropped: Change[] = [];
-  while (changes.length && (size() > target || changes.length > MAX_CHANGES) && (changes[0]?.on ?? '') < limit)
-    dropped.push(changes.shift() as Change);
+  while (changes.length && (size > target || changes.length > MAX_CHANGES) && (changes[0]?.on ?? '') < limit) {
+    const c = changes.shift() as Change;
+    dropped.push(c);
+    size -= utf8Bytes(JSON.stringify(c)) + (changes.length ? 1 : 0);
+  }
   const last = dropped[dropped.length - 1];
   if (!last) return cfg;
   // A change made on a day alters how the days before it are judged: freeze them, to the end of that week.
@@ -381,8 +383,10 @@ export function compactHistory(cfg: Cfg, judge: Judge, opts: { from: string; tod
   if (first < ledger.from) {
     // The plan's start moved earlier than the ledger (r5b #2). Those days are judged now by changes about to go, so
     // freeze them first. The old first day keeps its own targets run: the first freeze always starts one there.
-    if (ledger.until > ledger.from) freeze(ledger, judge, first, ledger.from, false);
-    else ledger.until = first;
+    if (ledger.until > ledger.from) {
+      freeze(ledger, judge, first, ledger.from, false);
+      joinAt(ledger, ledger.from);
+    } else ledger.until = first;
     ledger.from = first;
   }
   freeze(ledger, judge, ledger.until, until, ledger.until > ledger.from);
@@ -392,13 +396,20 @@ export function compactHistory(cfg: Cfg, judge: Judge, opts: { from: string; tod
   return out;
 }
 /** Freezes the days and weeks from `a` up to `b` (both Mondays) into the ledger, as the judge gives them now. `on`:
- *  the day before `a` is frozen already, so its targets and names runs carry on (a run starts only where they change). */
+ *  the day before `a` is frozen already, so its runs and lists carry on (an entry only where they change). */
 function freeze(ledger: Ledger, judge: Judge, a: string, b: string, on: boolean): void {
+  // Each habit's name as the day before had it ('' for not in its plan), and the cardio week before.
+  const names = new Map<string, string>();
+  if (on)
+    for (const [k, list] of Object.entries(ledger.habitNames ?? {})) {
+      const e = lastOn(list, addD(a, -1));
+      if (e) names.set(k, e[1]);
+    }
+  let lastWeek = stable((on && ledger.ex ? lastOn(ledger.ex.cardioWeeks, addD(a, -1))?.[1] : null) ?? NO_CARDIO),
+    week: Frozen[][] = [];
   let last = on ? latest(ledger.targets, addD(a, -1)) : null,
-    lastNames = on ? latest(ledger.names ?? {}, addD(a, -1)) : null,
     lastExam = on ? latest(ledger.exam ?? {}, addD(a, -1)) : null,
     lastSplit: { v: unknown } | null = on && ledger.ex ? { v: latest(ledger.ex.split, addD(a, -1)) } : null,
-    lastRef = on ? latest(ledger.examRefs ?? {}, addD(a, -1)) : null,
     lastMacro = on ? latest(ledger.macro ?? {}, addD(a, -1)) : null;
   for (let d = a; d < b; d = addD(d, 1)) {
     const all = judge.day(d),
@@ -407,8 +418,13 @@ function freeze(ledger: Ledger, judge: Judge, a: string, b: string, on: boolean)
     if (stable(row) !== stable(EMPTY_DAY)) ledger.days[d] = row;
     if (!last || stable(last) !== stable(t)) ledger.targets[d] = last = t;
     if (judge.habits) {
-      const n = Object.fromEntries(judge.habits(d).map((h) => [h.k, h.label]));
-      if (!lastNames || stable(lastNames) !== stable(n)) (ledger.names ??= {})[d] = lastNames = n;
+      const now = new Map(judge.habits(d).map((h) => [h.k, h.label])),
+        put = (k: string, label: string): void => {
+          ((ledger.habitNames ??= {})[k] ??= []).push([d, label]);
+          names.set(k, label);
+        };
+      for (const [k, label] of now) if (names.get(k) !== label) put(k, label);
+      for (const [k, label] of names) if (label && !now.has(k)) put(k, '');
     }
     if (judge.exam) {
       const e = judge.exam(d);
@@ -416,17 +432,20 @@ function freeze(ledger: Ledger, judge: Judge, a: string, b: string, on: boolean)
     }
     if (judge.exercise) {
       const x = judge.exercise(d),
-        L = (ledger.ex ??= { cardio: {}, easier: [], split: {} });
-      if (x.cardio.length) L.cardio[d] = clone(x.cardio);
+        L = (ledger.ex ??= { cardioWeeks: [], easier: [], split: {} });
+      week.push(clone(x.cardio));
+      // A whole week at a time (a and b are Mondays): kept only when it differs from the week before.
+      if (dow(d) === 0) {
+        const w = stable(week);
+        if (w !== lastWeek) L.cardioWeeks.push([addD(d, -6), week]);
+        lastWeek = w;
+        week = [];
+      }
       if (x.easier && dow(d) === 1 && !L.easier.includes(d)) L.easier.push(d);
       if (!lastSplit || stable(lastSplit.v ?? null) !== stable(x.split ?? null)) {
         L.split[d] = clone(x.split ?? null);
         lastSplit = { v: x.split ?? null };
       }
-    }
-    if (judge.examRef) {
-      const r = judge.examRef(d);
-      if (!lastRef || stable(lastRef) !== stable(r)) (ledger.examRefs ??= {})[d] = lastRef = r;
     }
     if (judge.macro) {
       const m = judge.macro(d);
@@ -435,6 +454,30 @@ function freeze(ledger: Ledger, judge: Judge, a: string, b: string, on: boolean)
     }
   }
   for (let ws = a; ws < b; ws = addD(ws, 7)) ledger.weeks[ws] = judge.week(ws);
+}
+/** After freezing the days before the ledger's old first day `at` (the plan's start moved earlier): each list back in
+ *  date order, ended on `at` where the new days end with a habit or cardio the old first day didn't have, and no entry
+ *  that changes nothing. */
+function joinAt(ledger: Ledger, at: string): void {
+  const join = <T>(list: [string, T][], none: T): [string, T][] => {
+    const before = list.filter((e) => e[0] < at),
+      after = list.filter((e) => e[0] >= at),
+      end = before[before.length - 1];
+    if (end && stable(end[1]) !== stable(none) && after[0]?.[0] !== at) after.unshift([at, none]);
+    const out = [...before, ...after];
+    return out.filter((e, i) => i === 0 || stable(e[1]) !== stable(out[i - 1]?.[1]));
+  };
+  const names = ledger.habitNames;
+  if (names) for (const [k, list] of Object.entries(names)) names[k] = join(list, '');
+  if (ledger.ex) ledger.ex.cardioWeeks = join(ledger.ex.cardioWeeks, NO_CARDIO);
+}
+/** The entry in effect on a day in a list of [first day, value] in date order: the last on or before it. */
+function lastOn<T>(list: readonly [string, T][], d: string): [string, T] | null {
+  for (let i = list.length - 1; i >= 0; i--) {
+    const e = list[i];
+    if (e && e[0] <= d) return e;
+  }
+  return null;
 }
 /** The run in effect on a day: the one with the latest date on or before it. */
 function latest<T>(runs: Record<string, T>, d: string): T | null {
@@ -447,7 +490,11 @@ function latest<T>(runs: Record<string, T>, d: string): T | null {
 export function ledgerExercise(cfg: Cfg, d: string): { cardio: Frozen[]; easier: boolean; split: unknown } | null {
   const l = ledgerOf(cfg);
   if (!frozen(l, d) || !l.ex) return null;
-  return { cardio: l.ex.cardio[d] ?? [], easier: l.ex.easier.includes(monday(d)), split: latest(l.ex.split, d) };
+  return {
+    cardio: lastOn(l.ex.cardioWeeks, d)?.[1][(dow(d) + 6) % 7] ?? [],
+    easier: l.ex.easier.includes(monday(d)),
+    split: latest(l.ex.split, d),
+  };
 }
 /** The ledger, when the history has one. */
 export const ledgerOf = (cfg: Cfg): Ledger | null => historyOf(cfg)?.ledger ?? null;
@@ -462,10 +509,10 @@ export function ledgerTargets(cfg: Cfg, d: string): number[] | null {
   const l = ledgerOf(cfg);
   return frozen(l, d) ? latest(l.targets, d) : null;
 }
-/** A frozen day's habit names by key, or null when the day isn't frozen (or was frozen with none kept). */
-export function ledgerNames(cfg: Cfg, d: string): Record<string, string> | null {
+/** A daily habit's name on a frozen day, or null when the day isn't frozen or its plan didn't have the habit. */
+export function ledgerHabitName(cfg: Cfg, d: string, k: string): string | null {
   const l = ledgerOf(cfg);
-  return frozen(l, d) ? latest(l.names ?? {}, d) : null;
+  return (frozen(l, d) && lastOn(l.habitNames?.[k] ?? [], d)?.[1]) || null;
 }
 /** A frozen day's exam date and easing before it, or null when the day isn't frozen (or was frozen before the exam
  *  was kept, I-int r4 #1). */
@@ -480,10 +527,6 @@ export function ledgerExam(cfg: Cfg, d: string): { exam: string; taper: boolean 
 export function ledgerMacro(cfg: Cfg, d: string): boolean | null {
   const l = ledgerOf(cfg);
   return frozen(l, d) ? latest(l.macro ?? {}, d) === 1 : null;
-}
-export function ledgerExamRef(cfg: Cfg, d: string): [string, string, string, string] | null {
-  const l = ledgerOf(cfg);
-  return frozen(l, d) ? latest(l.examRefs ?? {}, d) : null;
 }
 /** A frozen week's row (LEDGER_WEEK numbers), by any day of the week, or null when the week isn't frozen. */
 export function ledgerWeek(cfg: Cfg, d: string): number[] | null {
@@ -501,18 +544,17 @@ export function withHistory(prev: Cfg, next: Cfg, today: string): Cfg {
 }
 
 /** A stored history from anywhere (a saved plan, a backup), for validate.ts: junk and anything malformed go; dates
- *  must be real and in order, each once; blocks, habits and settings are cleaned by the plan's own rules, for the
- *  plan's version `v` (r5b #1: without it, the version 4 "Wake up" change would run again on every load and turn a
- *  person's own "Wake up" tick into a marker in the past). Nothing is cut by count (r5b #6): a saved plan is at most
+ *  must be real and in order, each once; blocks, habits and settings are cleaned by the plan's own rules. Nothing is
+ *  cut by count (r5b #6): a saved plan is at most
  *  256 KB anyway, and compaction keeps the history inside its budget. Returns undefined for none, or the value
  *  untouched when it is a newer version (never downgraded). */
-export function cleanHistory(raw: unknown, v = PLAN_V): History | undefined | { v: number } {
+export function cleanHistory(raw: unknown): History | undefined | { v: number } {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const o = raw as { v?: unknown; changes?: unknown };
   // A newer version is kept as it is (never downgraded), up to the history's budget: anything bigger can't be a history
   // this app would have written, and is dropped rather than carried along on every save (I-int r1b #8).
   if (typeof o.v === 'number' && o.v > 1)
-    return JSON.stringify(o).length <= MAX_HISTORY_BYTES ? (o as { v: number }) : undefined;
+    return utf8Bytes(JSON.stringify(o)) <= MAX_HISTORY_BYTES ? (o as { v: number }) : undefined;
   if (o.v !== 1 || !Array.isArray(o.changes)) return undefined;
   const out: Change[] = [];
   // Each part is cleaned by the plan's own rules for it directly, not through a whole cleanCfg (I-int r1b #8: that made
@@ -529,7 +571,7 @@ export function cleanHistory(raw: unknown, v = PLAN_V): History | undefined | { 
     if (raw2.schedule && typeof raw2.schedule === 'object' && !Array.isArray(raw2.schedule)) {
       const sc = raw2.schedule as Record<string, unknown>;
       for (const k of Object.keys(sc).filter((x) => /^[0-6]$/.test(x)))
-        (before.schedule ??= {})[Number(k)] = cleanBlocks(sc[k], v);
+        (before.schedule ??= {})[Number(k)] = cleanBlocks(sc[k]);
     }
     if (Array.isArray(raw2.habits)) before.habits = cleanHabits(raw2.habits);
     if (raw2.settings && typeof raw2.settings === 'object' && !Array.isArray(raw2.settings)) {
@@ -602,10 +644,9 @@ function cleanLedger(raw: unknown): Ledger | undefined {
       days?: unknown;
       targets?: unknown;
       weeks?: unknown;
-      names?: unknown;
+      habitNames?: unknown;
       exam?: unknown;
       ex?: unknown;
-      examRefs?: unknown;
       macro?: unknown;
     },
     from = cleanDate(o.from),
@@ -627,17 +668,22 @@ function cleanLedger(raw: unknown): Ledger | undefined {
         out[d] = r as number[];
     return out;
   };
-  // The habit names' runs: each a day's habits by key (as cleanHabits keeps keys and names, at most 12).
-  const names: Record<string, Record<string, string>> = {};
-  if (o.names && typeof o.names === 'object' && !Array.isArray(o.names))
-    for (const [d, r] of Object.entries(o.names as Record<string, unknown>).slice(0, 8000)) {
-      if (!cleanDate(d) || d < from || d >= until || !r || typeof r !== 'object' || Array.isArray(r)) continue;
-      const run: Record<string, string> = {};
-      for (const [k, label] of Object.entries(r as Record<string, unknown>).slice(0, 12)) {
-        const l = cleanText(label, 60);
-        if (cleanId(k) === k && l) run[k] = l;
+  // Each habit's names (review item 8): real keys (as cleanHabits keeps them), each with [day, name] by real dates in
+  // the span, in order, each once; names cut as cleanHabits cuts them, and '' (not in the plan) only after a name. The
+  // old copy of every name per change (`names`) is not read (beta: no old formats).
+  const habitNames: Record<string, [string, string][]> = {};
+  if (o.habitNames && typeof o.habitNames === 'object' && !Array.isArray(o.habitNames))
+    for (const [k, raw2] of Object.entries(o.habitNames as Record<string, unknown>).slice(0, 500)) {
+      if (cleanId(k) !== k || !Array.isArray(raw2)) continue;
+      const list: [string, string][] = [];
+      for (const e of raw2.slice(0, 4000)) {
+        if (!Array.isArray(e) || e.length !== 2 || typeof e[1] !== 'string') continue;
+        const [d, label] = e as [unknown, string],
+          l = cleanText(label, 60);
+        if (typeof d !== 'string' || !inSpan(d, from, until) || d <= (list[list.length - 1]?.[0] ?? '')) continue;
+        if (l || list.length) list.push([d, l]);
       }
-      names[d] = run;
+      if (list.length) habitNames[k] = list;
     }
   // The exam's runs: a real date or '' for none, and easing on (1) or off (0).
   const exam: Record<string, [string, number]> = {};
@@ -653,20 +699,6 @@ function cleanLedger(raw: unknown): Ledger | undefined {
         (r[1] === 0 || r[1] === 1)
       )
         exam[d] = [r[0] as string, r[1] as number];
-  // The exams' runs (Phase L5): two ids ('' or an id) and two names (text, at most 60 characters).
-  const examRefs: Record<string, [string, string, string, string]> = {};
-  if (o.examRefs && typeof o.examRefs === 'object' && !Array.isArray(o.examRefs))
-    for (const [d, r] of Object.entries(o.examRefs as Record<string, unknown>).slice(0, 8000))
-      if (
-        cleanDate(d) &&
-        d >= from &&
-        d < until &&
-        Array.isArray(r) &&
-        r.length === 4 &&
-        r.every((x) => typeof x === 'string') &&
-        [r[0], r[1]].every((x) => x === '' || cleanId(x) === x)
-      )
-        examRefs[d] = [r[0] as string, r[1] as string, cleanText(r[2], 60), cleanText(r[3], 60)];
   // Meal by meal's runs (18 Dec): 1 or 0.
   const macro: Record<string, number> = {};
   if (o.macro && typeof o.macro === 'object' && !Array.isArray(o.macro))
@@ -678,36 +710,47 @@ function cleanLedger(raw: unknown): Ledger | undefined {
     days: rows(o.days, LEDGER_DAY, 8000, false),
     targets: rows(o.targets, LEDGER_TARGETS, 8000, false),
     weeks: rows(o.weeks, LEDGER_WEEK, 1200, true),
-    ...(Object.keys(names).length ? { names } : {}),
+    ...(Object.keys(habitNames).length ? { habitNames } : {}),
     ...(Object.keys(exam).length ? { exam } : {}),
     ...(cleanLedgerEx(o.ex, from, until) ?? {}),
-    ...(Object.keys(examRefs).length ? { examRefs } : {}),
     ...(Object.keys(macro).length ? { macro } : {}),
   };
 }
 
-/** The ledger's exercise part: frozen sessions and runs by real dates in its span, Mondays for easier weeks. */
+/** A real date from `from` up to `until`. */
+const inSpan = (d: string, from: string, until: string): boolean => !!cleanDate(d) && d >= from && d < until;
+/** The ledger's exercise part: frozen cardio weeks and runs by real dates in its span, Mondays for weeks. */
 function cleanLedgerEx(raw: unknown, from: string, until: string): { ex: NonNullable<Ledger['ex']> } | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
-  const r = raw as { cardio?: unknown; easier?: unknown; split?: unknown },
-    inSpan = (d: string): boolean => !!cleanDate(d) && d >= from && d < until,
-    ex: NonNullable<Ledger['ex']> = { cardio: {}, easier: [], split: {} };
-  if (r.cardio && typeof r.cardio === 'object' && !Array.isArray(r.cardio))
-    for (const [d, list] of Object.entries(r.cardio as Record<string, unknown>).slice(0, 8000)) {
-      if (!inSpan(d) || !Array.isArray(list)) continue;
-      const kept = list
-        .slice(0, 7)
-        .map(cleanFrozen)
-        .filter((x): x is Frozen => !!x);
-      if (kept.length) ex.cardio[d] = kept;
+  const r = raw as { cardioWeeks?: unknown; easier?: unknown; split?: unknown },
+    span = (d: string): boolean => inSpan(d, from, until),
+    ex: NonNullable<Ledger['ex']> = { cardioWeeks: [], easier: [], split: {} };
+  // The cardio weeks (review item 8b): by Mondays in order, each once, seven days of up to seven sessions, junk sessions
+  // dropped. The old copy of each day's sessions (`cardio`) is not read (beta: no old formats).
+  if (Array.isArray(r.cardioWeeks))
+    for (const e of r.cardioWeeks.slice(0, 1200)) {
+      if (!Array.isArray(e) || e.length !== 2) continue;
+      const [d, week] = e as [unknown, unknown];
+      if (typeof d !== 'string' || !span(d) || dow(d) !== 1) continue;
+      if (d <= (ex.cardioWeeks[ex.cardioWeeks.length - 1]?.[0] ?? '')) continue;
+      if (!Array.isArray(week) || week.length !== 7 || !week.every((x) => Array.isArray(x))) continue;
+      ex.cardioWeeks.push([
+        d,
+        (week as unknown[][]).map((day) =>
+          day
+            .slice(0, 7)
+            .map(cleanFrozen)
+            .filter((x): x is Frozen => !!x),
+        ),
+      ]);
     }
   if (Array.isArray(r.easier))
-    ex.easier = [...new Set(r.easier.filter((d): d is string => typeof d === 'string' && inSpan(d) && dow(d) === 1))]
+    ex.easier = [...new Set(r.easier.filter((d): d is string => typeof d === 'string' && span(d) && dow(d) === 1))]
       .sort()
       .slice(0, 1200);
   if (r.split && typeof r.split === 'object' && !Array.isArray(r.split))
     for (const [d, v] of Object.entries(r.split as Record<string, unknown>).slice(0, 2000))
-      if (inSpan(d)) ex.split[d] = v == null ? null : (cleanPart('split', v) ?? null);
+      if (span(d)) ex.split[d] = v == null ? null : (cleanPart('split', v) ?? null);
   return { ex };
 }
 /** The dates from `a` to `b`, inclusive. */

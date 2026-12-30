@@ -13,9 +13,7 @@ import {
   mealAim,
   mealShare,
   mealsOffered,
-  moderateCapDg,
   moderateShareDg,
-  NO_SWITCHES,
   overModerateShare,
   pickModerate,
   pickSize,
@@ -28,6 +26,9 @@ import {
   sizeMatches,
 } from '../../src/shared/recipes/rules.ts';
 import type { RecipeRow, Size, Sizes } from '../../src/shared/recipes/types.ts';
+
+/** The three Recipes switches, all off. */
+const NO_SWITCHES: FoodSwitches = { lowerSatFat: false, lessSalt: false, moderateProtein: false };
 
 const FIX = join(import.meta.dirname, 'fixtures', 'expected');
 const sizesOf = (name: string): Sizes => JSON.parse(readFileSync(join(FIX, `test-bowl-${name}.json`), 'utf8')).sizes;
@@ -209,11 +210,6 @@ describe('Moderate protein', () => {
     expect(moderateShareDg('snack', 3, 75)).toBeNull();
   });
 
-  it('never lets the protein target go above 1.3 g per kg', () => {
-    expect(moderateCapDg(150, 75)).toBe(975);
-    expect(moderateCapDg(60, 75)).toBe(600);
-  });
-
   it('ranks by closeness to the share and never drops a recipe for being over it', () => {
     const share = moderateShareDg('dinner', 4, 75) as number; // 21.0 g
     const items = ['basic', 'narrow', 'salty'].map((code) => {
@@ -393,13 +389,13 @@ describe('filters', () => {
     expect(rowMatches(r, { cuisines: ['italian', 'thai'] })).toBe(true);
     expect(rowMatches(r, { cuisines: ['thai'] })).toBe(false);
     expect(rowMatches(r, { cuisines: [] })).toBe(true);
-    expect(rowMatches(r, { family: 'pasta' })).toBe(true);
-    expect(rowMatches(r, { family: 'curry' })).toBe(false);
+    expect(rowMatches(r, { families: ['pasta', 'soup'] })).toBe(true);
+    expect(rowMatches(r, { families: ['curry'] })).toBe(false);
     expect(rowMatches(r, { fuel: true })).toBe(false);
     expect(rowMatches(row({ fuel: 'snack-1-3h', family: 'pre-training' }), { fuel: true })).toBe(true);
-    expect(rowMatches(row({ fuel: 'meal-3-4h' }), { fuel: true, family: 'pasta' })).toBe(false);
+    expect(rowMatches(row({ fuel: 'meal-3-4h' }), { fuel: true, families: ['pasta'] })).toBe(false);
     // An older import: no fields at all.
-    for (const f of [{ cuisines: ['italian' as const] }, { family: 'pasta' as const }, { fuel: true as const }])
+    for (const f of [{ cuisines: ['italian' as const] }, { families: ['pasta' as const] }, { fuel: true as const }])
       expect(rowMatches(row({}), f)).toBe(false);
     expect(rowMatches(row({}), {})).toBe(true);
   });

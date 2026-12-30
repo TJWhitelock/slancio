@@ -12,7 +12,7 @@ import { chooseSplit } from '../src/shared/model/exerciseplan.ts';
 import type { HomeKit } from '../src/shared/model/library.ts';
 import { type AimSport, SPLITS, type SplitKey } from '../src/shared/model/splits.ts';
 import { fixturePlan, seed } from './fixture.ts';
-import { aboutYou, setupFlow, toWorkout } from './shell.ts';
+import { aboutYou, DEFAULTS, setupFlow, toWorkout } from './shell.ts';
 
 /** A name as a literal in a RegExp (every special character escaped, backslash included). */
 const esc = (x: string): string => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -33,7 +33,13 @@ async function big(where: Locator): Promise<void> {
   for (const b of await where.locator('button:visible, [role="radio"]:visible').all()) {
     const r = await b.boundingBox();
     if (!r) continue;
-    const pad = (await b.evaluate((e) => e.classList.contains('chip') || !!e.closest('.seg.thumb:not(.tap)'))) ? 8 : 0;
+    // The hit area the button's ::after adds above and below, as drawn (L1 review: read, not assumed from the class).
+    const pad = await b.evaluate((e) => {
+      const a = getComputedStyle(e, '::after');
+      return a.content !== 'none' && a.display !== 'none' && a.position === 'absolute'
+        ? Math.max(0, -(Number.parseFloat(a.top) || 0) - (Number.parseFloat(a.bottom) || 0))
+        : 0;
+    });
     const name = (await b.getAttribute('aria-label')) ?? (await b.innerText());
     expect.soft(Math.round(r.height + pad), `${name} height`).toBeGreaterThanOrEqual(44);
     expect.soft(Math.round(r.width), `${name} width`).toBeGreaterThanOrEqual(44);
@@ -93,11 +99,12 @@ test('set-up: Which sport? names Team and Racket sport’s own work; Team’s wo
   const page = await phone(browser, baseURL, 'teamsetupaim@example.com');
   await aboutYou(page, { areas: ['Exercise'] });
   await setupFlow(page, {
-    answers: { 'ex-what': ['Gym'] },
     on: {
-      'gym-aim': async (p) => {
+      'ex-training': async (p) => {
+        await p.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();
+        await p.getByRole('group', { name: 'Lifting so far' }).getByRole('button', { name: 'Some' }).click();
         await p
-          .getByRole('group', { name: 'What’s your aim?' })
+          .getByRole('group', { name: 'Main aim' })
           .getByRole('button', { name: 'Help with a sport', exact: true })
           .click();
         const sports = p.getByRole('group', { name: 'Which sport?' });
@@ -112,11 +119,11 @@ test('set-up: Which sport? names Team and Racket sport’s own work; Team’s wo
         await settle(p);
         await p.screenshot({ path: `${SHOTS}/01-aim-team.png`, fullPage: true });
       },
-      'gym-lifts': async (p) => {
-        await p.getByRole('group', { name: 'How many workouts a week?' }).getByRole('button', { name: '3' }).click();
-      },
-      'gym-split': async (p) => {
-        await p.getByRole('button', { name: 'See the workouts' }).click();
+      // Three workouts of about 75 minutes (nothing cut to fit), the split's workouts from its row.
+      'ex-lift-week': async (p) => {
+        await DEFAULTS['ex-lift-week']?.(p, { 'ex-mins': '75 min' });
+        await p.getByRole('button', { name: /^Change workouts/ }).click();
+        await sheet(p).getByRole('button', { name: 'See the workouts' }).click();
         const s = sheet(p);
         await expect(s.locator('.spwork li', { hasText: /^Full body A:/ })).toContainText('side plank (per side)');
         await expect(s.locator('.spwork li', { hasText: /^Full body A:/ })).not.toContainText(/\bplank,/);
@@ -130,7 +137,7 @@ test('set-up: Which sport? names Team and Racket sport’s own work; Team’s wo
         await settle(p);
         await s.screenshot({ path: `${SHOTS}/02-team-split-sheet.png` });
         await s.getByRole('button', { name: 'Done', exact: true }).click();
-        await p.getByRole('button', { name: /^Use / }).click();
+        await expect(s).toHaveCount(0);
       },
     },
   });
@@ -146,12 +153,13 @@ test('at 320px in dark with large text: Racket sport on one day a week says it h
   const page = await phone(browser, baseURL, 'racketoneday@example.com', { w: 320, h: 640, dark: true });
   await aboutYou(page, { areas: ['Exercise'] });
   await setupFlow(page, {
-    answers: { 'ex-what': ['Gym'] },
-    until: 'gym-split',
+    until: 'ex-lift-week',
     on: {
-      'gym-aim': async (p) => {
+      'ex-training': async (p) => {
+        await p.getByRole('radiogroup', { name: 'Where' }).getByRole('radio', { name: 'Gym' }).click();
+        await p.getByRole('group', { name: 'Lifting so far' }).getByRole('button', { name: 'Some' }).click();
         await p
-          .getByRole('group', { name: 'What’s your aim?' })
+          .getByRole('group', { name: 'Main aim' })
           .getByRole('button', { name: 'Help with a sport', exact: true })
           .click();
         await p
@@ -159,12 +167,17 @@ test('at 320px in dark with large text: Racket sport on one day a week says it h
           .getByRole('button', { name: /^Racket sport/ })
           .click();
       },
-      'gym-lifts': async (p) => {
-        await p.getByRole('group', { name: 'How many workouts a week?' }).getByRole('button', { name: '1' }).click();
-      },
     },
   });
-  await page.getByRole('button', { name: 'See the workouts' }).click();
+  // One workout a week of about 75 minutes, the split's workouts from its row.
+  await DEFAULTS['ex-lift-week']?.(page, { 'ex-mins': '75 min' });
+  const fewer = page.getByRole('button', { name: 'Fewer, weight training sessions a week' });
+  while (
+    (await page.getByRole('group', { name: 'Weight training sessions a week' }).locator('output').textContent()) !== '1'
+  )
+    await fewer.click();
+  await page.getByRole('button', { name: /^Change workouts/ }).click();
+  await sheet(page).getByRole('button', { name: 'See the workouts' }).click();
   const s = sheet(page);
   await expect(s.getByText(ONE_DAY, { exact: true })).toBeVisible();
   // After Room for cardio, before the workouts.

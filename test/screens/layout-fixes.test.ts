@@ -128,18 +128,13 @@ describe('r1b #1: a day other than today opens on a page of its own in Exercise 
   });
   it("lists a day gone by's foods with Remove on its Diet page, without today's parts", () => {
     useDocs({ [MON2]: { food: [{ n: 'Testbar', kcal: 200, p: 20 }] } }, (c) => {
-      c.copy.foodTips = ['A made-up tip.', 'Another made-up tip.'];
       c.settings.track.food = 'mfp';
     });
     setUi({ date: MON2, settings: true, morePage: 'dietday' });
     const h = html('DietDayPage');
     expect(h).toContain('aria-label="Remove Testbar"');
     expect(h).toContain('Protein · Mon 23 Nov');
-    for (const gone of ['id="mac-h"', 'Shopping list', 'Tip for today', 'All tips'])
-      expect(h, gone).not.toContain(gone);
-    // The tab itself has them (the tips; the food by week is today's only).
-    setUi({ date: WED, settings: false, morePage: null, tab: 'food' });
-    expect(html('Food')).toContain('Tip for today');
+    for (const gone of ['id="mac-h"', 'Shopping list']) expect(h, gone).not.toContain(gone);
   });
   it("shows the goal's week and phase on that day (r1b #6)", () => {
     useDocs({}, (c) => {
@@ -216,13 +211,15 @@ describe('r1a #3: the study hero has one main button', () => {
   });
 });
 
-describe('r1a #4, #2: the now line and the week arrows', () => {
+describe('r1a #4, #2: the now line and the week strip', () => {
   it('writes the time on the now line at the overline size, with its 11px floor', () => {
     expect(css).toMatch(/\.nowline \.nl b\{[^}]*font-size:var\(--t-over\)/);
   });
-  it('keeps the week arrows at 44px, the days giving way', () => {
-    expect(css).toMatch(/\.dayrow\{[^}]*grid-template-columns:var\(--tap\) minmax\(0,1fr\) var\(--tap\)/);
-    expect(css).not.toMatch(/\.dayrow\{[^}]*minmax\(24px/);
+  it('has no week arrows on the strip (owner, 28 Dec: layout B), and the days take a swipe of their own', () => {
+    expect(css).not.toMatch(/\.dayrow \.wkarrow|\.wk-(prev|next)\{/);
+    // A pinch still zooms on the strip, and the strip pulled by a swipe never widens the page.
+    expect(css).toMatch(/\.days\{[^}]*touch-action:pan-y pinch-zoom/);
+    expect(css).toMatch(/\.dayrow\{[^}]*overflow-x:clip/);
   });
 });
 
@@ -308,19 +305,6 @@ describe('r1a #8: the food choices on Diet', () => {
     setUi({ tab: 'food' });
     expect(html('Food')).not.toContain('class="macbox"');
     expect(css).toMatch(/@container \(max-width:18em\)\{\s*\/\*[^*]*\*\/\s*\.macbox \.seg\.sm/);
-  });
-});
-
-describe('r1a #9: day one', () => {
-  it('shows two of the getting-started steps and "2 more", and its ring counts the steps', () => {
-    setUi({ date: WED });
-    const h = html('Hero', { d: WED, rec: {}, hhmm: '10:00', subj: null });
-    expect(h).toContain('Start here');
-    const list = h.slice(h.indexOf('<ul class="starter"'), h.indexOf('</ul>', h.indexOf('<ul class="starter"')));
-    expect(list.match(/<li /g)).toHaveLength(2);
-    expect(h).toMatch(/>\d+ more</);
-    expect(h).toMatch(/aria-label="0 of \d steps done"/);
-    expect(h).not.toContain('class="ringbtn"');
   });
 });
 

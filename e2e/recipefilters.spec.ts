@@ -1,5 +1,5 @@
 // Filters (owner's mockup, 25 Dec 2026): the filters on as chips over the list, each with × to take it off (a leave-out
-// word as "No beans"), "+ Add filter" and Clear all; the Filters sheet's groups with a count on each option (everything
+// word as "No beans"), Filters and Clear all; the Filters sheet's groups with a count on each option (everything
 // else applied) and an option with none dimmed; Ingredients (must have, leave out) as a step; Sort; a live "Show N
 // dinners". The filters carry over between the Recipes page, its dishes and the search. The made-up export (tool 15,
 // test/recipes/export) goes through the real import script into the local server's throwaway database; the search is
@@ -78,16 +78,15 @@ const app = (p: Page) => p.locator('#app');
 const sheet = (p: Page) => p.locator('#sheet');
 const rows = (p: Page) => p.locator('.rclist > li');
 const h1 = (p: Page) => p.locator('#app .navbar h1');
-/** The Recipes page, then All dinners. */
+/** The Recipes page: the dinners. */
 async function toList(page: Page): Promise<void> {
   await page.goto('/#diet');
   await app(page).locator('.topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
-  await app(page).locator('.rctiles .rctile').first().click();
-  await expect(h1(page)).toHaveText('All dinners');
+  await expect(h1(page)).toHaveText('Recipes');
   await expect(rows(page).first()).toBeVisible();
 }
 async function addFilter(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Add filter' }).click();
+  await page.getByRole('button', { name: 'Filters', exact: true }).click();
   await expect(sheet(page).getByRole('heading', { name: 'Filters' })).toBeVisible();
 }
 /** An option in the sheet by its words, whatever its count. */
@@ -197,7 +196,7 @@ test('cuisines: pick several, each option counted with the rest applied, none di
   const chips = app(page).locator('.rcchips');
   await expect(chips.getByRole('button', { name: 'Remove Indian' })).toBeVisible();
   await expect(chips.getByRole('button', { name: 'Remove Italian' })).toBeVisible();
-  await expect(page.locator('#rc-h')).toHaveText('2 dinners · best fit first');
+  await expect(page.locator('#rc-h')).toHaveText('2 dinners · sized for yours');
   await settle(page);
   await page.screenshot({ path: 'test-results/recipefilters/2-list-390-light.png', fullPage: true });
   await chips.getByRole('button', { name: 'Remove Indian' }).click();
@@ -281,7 +280,7 @@ test('sort: quickest first, then most protein; the line over the list says so', 
   await addFilter(page);
   await sheet(page).getByRole('radiogroup', { name: 'Sort' }).getByRole('radio', { name: 'Quickest' }).click();
   await showList(page);
-  await expect(page.locator('#rc-h')).toHaveText('7 dinners · quickest first');
+  await expect(page.locator('#rc-h')).toHaveText('7 dinners · sized for yours · quickest first');
   // (The rows change once the answer comes: wait for the order, not a moment.)
   const figures = async (re: RegExp): Promise<number[]> =>
     (await rows(page).locator('small.num').allTextContents()).map((t) => Number(re.exec(t)?.[1]));
@@ -291,12 +290,12 @@ test('sort: quickest first, then most protein; the line over the list says so', 
   await addFilter(page);
   await sheet(page).getByRole('radiogroup', { name: 'Sort' }).getByRole('radio', { name: 'Most protein' }).click();
   await showList(page);
-  await expect(page.locator('#rc-h')).toHaveText('7 dinners · most protein first');
+  await expect(page.locator('#rc-h')).toHaveText('7 dinners · sized for yours · most protein first');
   await expect.poll(async () => ascending((await figures(/(\d+) g protein/)).reverse())).toBe(true);
   await page.context().close();
 });
 
-test('filters carry over: the list, the Recipes page and its other meals, the search, and back; Clear all clears them', async ({
+test('filters carry over: the Recipes page and its other meals, the search, and back; Clear all clears them', async ({
   browser,
   baseURL,
 }) => {
@@ -308,13 +307,10 @@ test('filters carry over: the list, the Recipes page and its other meals, the se
   await option(page, 'Main protein', 'Chicken').click();
   await showList(page);
   await expect(rows(page)).toHaveCount(3);
-  // The Recipes page: the chip, and the tiles counted with it.
-  await page.getByRole('button', { name: 'Back to Recipes' }).click();
-  await expect(h1(page)).toHaveText('Recipes');
   await expect(app(page).getByRole('button', { name: 'Remove Chicken' })).toBeVisible();
-  await expect(app(page).locator('.rctiles .rctile').first()).toHaveText('All dinners3 recipes');
+  await expect(page.locator('#rc-h')).toHaveText('3 dinners · sized for yours');
   // The search: the same chip; its words found within it.
-  await app(page).locator('.navbar').getByRole('button', { name: 'Search recipes' }).click();
+  await page.getByRole('button', { name: 'Search recipes: name or ingredient' }).click();
   await expect(app(page).getByRole('button', { name: 'Remove Chicken' })).toBeVisible();
   await page.getByRole('searchbox', { name: 'Search recipes' }).fill('test bowl');
   await expect(page.locator('#rc-h')).toHaveText('Dinner · 3 matches');
@@ -326,7 +322,7 @@ test('filters carry over: the list, the Recipes page and its other meals, the se
   // Clear all, on the page.
   await app(page).getByRole('button', { name: 'Clear all' }).click();
   await expect(app(page).getByRole('button', { name: 'Remove Chicken' })).toHaveCount(0);
-  await expect(app(page).locator('#rc-kind')).toHaveText('What kind of lunch?');
+  await expect(page.locator('#rc-h')).toHaveText(/^\d+ lunch/);
   await page.context().close();
 });
 
@@ -427,7 +423,7 @@ async function overlaps(page: Page, sel: string): Promise<string[]> {
   }, sel);
 }
 
-test('the chips over the list never overlap, "+ Add filter" and Clear all among them, at 320 to 390 px and 100% or 200% text', async ({
+test('the chips over the list never overlap, Filters and Clear all among them, at 320 to 390 px and 100% or 200% text', async ({
   browser,
   baseURL,
 }) => {
@@ -446,7 +442,7 @@ test('the chips over the list never overlap, "+ Add filter" and Clear all among 
         expect(await overlaps(page, '#app .rcfilters button'), `${what} at ${width} px, ${text}%`).toEqual([]);
         // In line with the rest: never at the screen's edge.
         const left = await app(page)
-          .getByRole('button', { name: 'Add filter' })
+          .getByRole('button', { name: 'Filters', exact: true })
           .evaluate((b) => b.getBoundingClientRect().left);
         expect(left, `${what} at ${width} px, ${text}%`).toBeGreaterThan(8);
       }
@@ -505,9 +501,8 @@ test('Clear all clears what was added on the list; the switches go back to Setti
   await page.goto('/#diet');
   await app(page).locator('.topbar').getByRole('button', { name: 'Recipes', exact: true }).click();
   const line = app(page).locator('.rcapplied > span');
-  await expect(line).toHaveText('Less salt · sized for your dinner');
+  await expect(line).toHaveText('Less salt');
   // Settings' switch is the person's own: no chip for it, nothing to clear.
-  await app(page).locator('.rctiles .rctile').first().click();
   await expect(app(page).getByRole('button', { name: 'Remove Less salt' })).toHaveCount(0);
   await expect(app(page).getByRole('button', { name: 'Clear all' })).toHaveCount(0);
   // Turned off for now in Filters, with Lower saturated fat on and a cuisine.
@@ -528,11 +523,10 @@ test('Clear all clears what was added on the list; the switches go back to Setti
   await showList(page);
   await expect(saltOff).toBeVisible();
   // The page says so, for every meal; so does the search's chips row.
-  await page.getByRole('button', { name: 'Back to Recipes' }).click();
-  await expect(line).toHaveText('Lower saturated fat · sized for your dinner');
+  await expect(line).toHaveText('Lower saturated fat');
   await app(page).getByRole('radiogroup', { name: 'Meal' }).getByRole('radio', { name: 'Lunch' }).click();
-  await expect(line).toHaveText('Lower saturated fat · sized for your lunch');
-  await app(page).locator('.navbar').getByRole('button', { name: 'Search recipes' }).click();
+  await expect(line).toHaveText('Lower saturated fat');
+  await page.getByRole('button', { name: 'Search recipes: name or ingredient' }).click();
   await expect(app(page).getByRole('button', { name: 'Remove Lower saturated fat' })).toBeVisible();
   await expect(app(page).getByRole('button', { name: 'Remove Indian' })).toBeVisible();
   // Clear all on the search: the cuisine and Lower saturated fat go; Less salt is back, as Settings has it.
@@ -540,8 +534,7 @@ test('Clear all clears what was added on the list; the switches go back to Setti
   await expect(app(page).getByRole('button', { name: /^Remove / })).toHaveCount(0);
   await expect(app(page).getByRole('button', { name: 'Clear all' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Back to Recipes' }).click();
-  await expect(line).toHaveText('Less salt · sized for your lunch');
-  await app(page).locator('.rctiles .rctile').first().click();
+  await expect(line).toHaveText('Less salt');
   await addFilter(page);
   await expect(sheet(page).getByRole('switch', { name: 'Less salt' })).toHaveAttribute('aria-checked', 'true');
   await expect(sheet(page).getByRole('switch', { name: 'Lower saturated fat' })).toHaveAttribute(
@@ -592,7 +585,7 @@ test('focus goes on, never to nothing: after a chip’s ×, a group’s Clear, a
   await sheet(page).getByRole('button', { name: 'Remove Olives' }).click();
   await sheet(page).getByRole('button', { name: 'Done' }).click();
   await showList(page);
-  // A chip's ×: on to the chip now in its place, then at the end to "+ Add filter"'s row.
+  // A chip's ×: on to the chip now in its place, then at the end to the one before it.
   const chips = app(page).locator('.rcchips');
   await chips.getByRole('button', { name: 'Remove Indian' }).click();
   await expect(chips.getByRole('button', { name: 'Remove Italian' })).toBeFocused();
@@ -688,8 +681,7 @@ test('a recipe opened from the search is sized with the switches the search used
   const fromList = await app(page).locator('.rchero').textContent();
   const why = await app(page).locator('.rcsize .rcwhy').textContent();
   await page.goBack();
-  await page.getByRole('button', { name: 'Back to Recipes' }).click();
-  await app(page).locator('.navbar').getByRole('button', { name: 'Search recipes' }).click();
+  await page.getByRole('button', { name: 'Search recipes: name or ingredient' }).click();
   await page.getByRole('searchbox', { name: 'Search recipes' }).fill('every unit');
   await rows(page).filter({ hasText: name }).getByRole('button').click();
   await expect(page.getByRole('heading', { level: 2, name, exact: true })).toBeVisible();

@@ -5,7 +5,6 @@ import { defaultCfg } from '../../src/shared/model/defaults.ts';
 import { cleanBody, cleanCfg, cleanDay } from '../../src/shared/model/validate.ts';
 import { review, weekDays, weekTargets } from '../../src/app/lib/week.ts';
 import { markReviewed, setOff } from '../../src/app/lib/changes/day.ts';
-import { monthStudy } from '../../src/app/lib/study.ts';
 import { planWeek, weekPlan } from '../../src/app/lib/changes/plan.ts';
 import { weekStats } from '../../src/app/lib/plan.ts';
 import { today, wkStart, addD } from '../../src/shared/model/dates.ts';
@@ -166,17 +165,13 @@ describe('more about week plans and saved data', () => {
     for (let i = 0; i < 7; i++) setOff(addD(next, i), 'Sick day');
     expect(weekPlan(next, today())).toBe('normal');
   });
-  it('busy and exam weeks drop one workout between them, and the halved study adds up across the days', () => {
+  it('busy and exam weeks drop one workout between them', () => {
     const c = defaultCfg();
     c.settings.start = '2026-11-02';
     c.settings.exam = '2026-12-04';
     c.busy = ['2026-11-30'];
     _setDocsForTest({ cfg: { t: 1, data: c }, body: { t: 1, data: cleanBody({}) } });
     expect(weekStats('2026-12-02')).toMatchObject({ liftTarget: 2, studyTarget: 3.5 }); // 2.5 h + the freed hour
-    cfg().settings.exam = '';
-    const busy = monthStudy('2026-11-30');
-    cfg().busy = [];
-    expect(monthStudy('2026-11-30').target - busy.target).toBe(30); // Monday 30 Nov: half its hour
   });
   it('keeps rv only as true, and up to 60 busy Mondays in order', () => {
     expect(cleanDay({ rv: true }).rv).toBe(true);

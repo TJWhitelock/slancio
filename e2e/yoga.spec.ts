@@ -28,9 +28,9 @@ test('a Yoga habit: routines from its menu, the list first, leave-outs, the play
     sheet = page.locator('#sheet');
   await openSettings(page);
   await page.getByRole('button', { name: /^Habits/ }).tap();
-  await page.getByRole('button', { name: 'Add a habit' }).tap();
-  await sheet.getByRole('radio', { name: 'Yoga' }).tap();
-  await expect(sheet.getByLabel('Name')).toHaveValue('Yoga');
+  await page.getByRole('button', { name: '+ Add a habit' }).tap();
+  await sheet.getByRole('button', { name: 'Yoga', exact: true }).tap();
+  await expect(sheet.getByRole('heading', { name: 'Yoga' })).toBeVisible();
   await sheet.getByRole('button', { name: 'Add', exact: true }).tap();
   await expect(sheet).toHaveCount(0);
 

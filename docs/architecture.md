@@ -51,7 +51,7 @@ phone ──► Cloudflare Access (sign-in, MFA) ──► Worker ──► D1 t
   blocked either way.
 - The server never reads one person's documents for another. Each person's own app builds their weekly card and sends
   it; the server checks it against an allow-list (`parseCard`), keeps only the areas switched on, and shows it only
-  through one permission check (`cards.ts readCards`): to the owner and their approved followers, with no block either
+  through one permission check (`cards.ts readCard`): to the owner and their approved followers, with no block either
   way, neither paused by a delete, and only for the current week. Weight, measurements and meals have no place on it.
 - React escapes all text. There is no `dangerouslySetInnerHTML`, and the Content Security Policy enforces Trusted Types.
 - The person's data never goes in the project files or the zip. The e2e test uses a made-up profile (`e2e/fixture.ts`).
@@ -83,5 +83,7 @@ from inside the package on a fresh worker, with package install scripts turned o
 `scripts/verify-provenance.sh`, which Octopus holds itself (a package can't vouch for itself): it looks up the
 package's attestation on GitHub, verifies it with a pinned GitHub CLI against the same rules (this repo,
 `release.yml`, `main`, a GitHub-hosted machine, and the repo's and owner's numeric ids), and only then unpacks that
-checked copy and runs the script inside. A package anything else put in Octopus's feed never runs. Database ids are filled into a
+checked copy and runs the script inside. A package anything else put in Octopus's feed never runs. The first line
+it prints in every deploy log is the sha256 of the copy Octopus holds: before promoting, compare it with
+`sha256sum scripts/verify-provenance.sh` on `main`, so a hand-pasted or edited copy shows. Database ids are filled into a
 git-ignored copy of `wrangler.jsonc` at deploy time (`scripts/deploy-config.ts`).

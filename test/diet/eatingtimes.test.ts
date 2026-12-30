@@ -56,10 +56,8 @@ describe('what is stored', () => {
   it('a day keeps the morning and evening snacks', () => {
     const d = cleanDay({
       meals: { amsnack: meal('Apple'), evesnack: meal('Yoghurt'), junk: meal('x') },
-      pick: { amsnack: 'a1' },
     });
     expect(Object.keys(d.meals ?? {})).toEqual(['amsnack', 'evesnack']);
-    expect(d.pick).toEqual({ amsnack: 'a1' });
   });
   it('eats is 3, 5 or 6, and nothing for 4 or junk', () => {
     for (const [v, want] of [
